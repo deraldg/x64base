@@ -8,14 +8,14 @@ from source by the [manifest-driven assembler](/docs/dev/manual-assembly). The
 links are stable addresses, but stable does not mean automatically current: a
 new build replaces them only after its own acceptance gate.
 
-> **Staged snapshot:** generated 2026-12-17; 93 parts (chapters), 898 PDF pages, 191 command pages,
-> and 38,257 lines. Built from source commit `4b416fef0` (full-stack run 3); it replaces the
-> 2026-12-14 build (source `daaffe8f9`, 87 parts, 852 pages) and adds six chapters: DEV-46 (UI
-> vocabulary: the industry names we use), DEV-47 (x64base_sqld and the XWP wire protocol),
-> DEV-48 (the Cascade ERP sample app), DEV-49 (the ODBC command), DEV-50 (coordination:
-> queues, landing and upkeep) and DEV-51 (DESCRIBE and self-describing objects). Its back-matter glossary is built from the same two
-> sources as the website's [Vocabulary Index](/docs/dev/coined-vocabulary-index): 126 terms in both.
-> The 2026-12-14 build had added DEV-44 (the LabTalk campus and house schema) and DEV-45 (the
+> **Staged snapshot:** generated 2026-12-22; 96 parts (chapters), 1,003 PDF pages, 191 command pages,
+> and 42,284 lines. Built from source commit `ad970bbe8` (full-stack run 5); it replaces the
+> 2026-12-17 build (source `4b416fef0`, 93 parts, 898 pages) and adds three parts: DEV-52 (the
+> x64base development environment, x64de), a user chapter on reading courses from Moodle and
+> Canvas, and a STEM article on where x64base could fill a need. It harvests 85 functions, up from 80.
+> Its back-matter glossary is built from the same two sources as the website's
+> [Vocabulary Index](/docs/dev/coined-vocabulary-index) and lists 161 terms.
+> The 2026-12-17 build had added DEV-46 to DEV-51; the 2026-12-14 build had added DEV-44 (the LabTalk campus and house schema) and DEV-45 (the
 > index engines). Diagrams
 > are placed as figures inside the chapters they explain, the same diagrams the
 > website pages show. See
@@ -44,8 +44,8 @@ diagrams:
 | Figures | 35 promoted diagrams placed as 44 figures in their chapters (co-anchored with the website, each captioned with its editable source) |
 | Back matter | AI Portal appendix, glossary, index, and a colophon that records how the manual assembled itself |
 
-The staged 2026-12-17 assembly contains 93 parts (chapters), 898 PDF pages, 191
-command pages, 38,257 lines, 3,025 headings and 44 figures. Its HTML, Markdown, and
+The staged 2026-12-22 assembly contains 96 parts (chapters), 1,003 PDF pages, 191
+command pages, 42,284 lines, 3,200 headings and 44 figures. Its HTML, Markdown, and
 PDF are bound together by the build manifest; the website staging gate rejects a
 missing or stale companion format. In the website copy, machine-specific paths in
 command examples are replaced with placeholders such as `<repo>`; the repository

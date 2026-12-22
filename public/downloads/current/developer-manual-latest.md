@@ -7,15 +7,15 @@
 | | |
 | --- | --- |
 | Manual id | `developer_manual_publication_v1` |
-| Repository HEAD (context only) | `4b416fef0` |
+| Repository HEAD (context only) | `ad970bbe8` |
 | Accepted reader baseline | `EA2E12A9D3E1` (accepted 2026-09-25T02:00:29Z) |
 | Command-reference pages (this build) | 191 |
 | Command-reference pages (accepted baseline) | 183 |
-| Build date (UTC) | 2026-12-17T23:04:09Z |
+| Build date (UTC) | 2026-12-22T18:19:04Z |
 | Machine (maintainer-attested) | unattested machine |
 <!-- MAN:END id=fm-title -->
 
-<!-- MAN:APPEND id=fm-provenance at=2026-12-17T23:04:09Z -->
+<!-- MAN:APPEND id=fm-provenance at=2026-12-22T18:19:05Z -->
 ## Provenance & attestation
 
 This manual is assembled from source, HELP/metadata, SelfDoc reports, and
@@ -77,6 +77,7 @@ _To be authored._
   - [10. Blanks, NULL, and memo fields](#10-blanks-null-and-memo-fields)
   - [11. Refusals that protect correctness](#11-refusals-that-protect-correctness)
   - [11a. Parallel read-only scans (added 2026-09-23; AIF-168, 2026-09-22)](#11a-parallel-read-only-scans-added-2026-09-23-aif-168-2026-09-22)
+  - [11b. Answers from the column copy (added 2026-12-22 PT)](#11b-answers-from-the-column-copy-added-2026-12-22-pt)
   - [12. Current development capability boundary](#12-current-development-capability-boundary)
   - [13. Maintainer verification](#13-maintainer-verification)
   - [Quick working checklist](#quick-working-checklist)
@@ -150,6 +151,17 @@ _To be authored._
   - [Updating a card clone made before 2026-11-30](#updating-a-card-clone-made-before-2026-11-30)
   - [What does not travel](#what-does-not-travel)
   - [Troubleshooting](#troubleshooting)
+- [Reading your courses from Moodle and Canvas (MOODLE, CANVAS)](#reading-your-courses-from-moodle-and-canvas-moodle-canvas)
+  - [1. Before you start](#1-before-you-start)
+  - [2. Point it at your site and store the token](#2-point-it-at-your-site-and-store-the-token)
+  - [2a. Or sign in through your browser (CANVAS, OAuth2)](#2a-or-sign-in-through-your-browser-canvas-oauth2)
+  - [3. Check the setup](#3-check-the-setup)
+  - [4. Read your data](#4-read-your-data)
+  - [5. Query the tables](#5-query-the-tables)
+  - [6. Anything else: CALL](#6-anything-else-call)
+  - [7. Practice without a school: the test sites](#7-practice-without-a-school-the-test-sites)
+  - [Caveats](#caveats-1)
+  - [Credits](#credits)
 - [DEV-00 Evidence Rules](#dev-00-evidence-rules)
   - [Purpose](#purpose)
   - [Governing doctrine](#governing-doctrine)
@@ -225,6 +237,7 @@ _To be authored._
   - [Open index architecture](#open-index-architecture)
   - [Index ownership rule](#index-ownership-rule)
   - [Mixed-surface rule](#mixed-surface-rule)
+  - [What an index stores](#what-an-index-stores)
   - [Current practical direction](#current-practical-direction)
   - [Future/maturing META feeders](#futurematuring-meta-feeders-2)
   - [SET ORDER canary](#set-order-canary)
@@ -588,6 +601,15 @@ _To be authored._
   - [6. Proofs](#6-proofs-1)
   - [7. Open rulings and what is NOT done](#7-open-rulings-and-what-is-not-done)
   - [8. References](#8-references-3)
+- [DEV-52 The x64base Development Environment (x64de)](#dev-52-the-x64base-development-environment-x64de)
+  - [1. What x64de is, and what it is not](#1-what-x64de-is-and-what-it-is-not)
+  - [2. The front door: `.\x64de.ps1`](#2-the-front-door-x64deps1)
+  - [3. The processes](#3-the-processes)
+  - [4. The scripts and their status](#4-the-scripts-and-their-status)
+  - [5. The check that keeps it honest](#5-the-check-that-keeps-it-honest)
+  - [6. Changing x64de](#6-changing-x64de)
+  - [7. Known gaps (2026-12-17 PT)](#7-known-gaps-2026-12-17-pt)
+  - [8. Credit](#8-credit)
 - [Command Reference](#command-reference)
   - [ALLTRIM](#alltrim)
   - [APPEND](#append)
@@ -809,6 +831,22 @@ _To be authored._
   - [11. Close the reporting run](#11-close-the-reporting-run)
   - [12. Build the native Portal/manual/website feed](#12-build-the-native-portalmanualwebsite-feed)
   - [Source and proof map](#source-and-proof-map)
+- [STEM: Where x64base Could Fill a Need](#stem-where-x64base-could-fill-a-need)
+  - [What STEM means here](#what-stem-means-here)
+  - [The fields](#the-fields)
+  - [How to read the field pages](#how-to-read-the-field-pages)
+  - [Credits](#credits-1)
+  - [Computer and data science](#computer-and-data-science)
+  - [Information systems](#information-systems)
+  - [Electronic communications](#electronic-communications)
+  - [Mathematics in support](#mathematics-in-support)
+  - [Software engineering](#software-engineering)
+  - [Cybersecurity](#cybersecurity)
+  - [Artificial intelligence](#artificial-intelligence)
+  - [Educational technology](#educational-technology)
+  - [Computer engineering and systems](#computer-engineering-and-systems)
+  - [Digital preservation](#digital-preservation)
+  - [Human-computer interaction and accessibility](#human-computer-interaction-and-accessibility)
 - [Diagrams](#diagrams)
 - [Appendices](#appendices)
 - [Appendix — Working with AI: the Portal & Pseudo-Chat](#appendix--working-with-ai-the-portal--pseudo-chat)
@@ -964,7 +1002,7 @@ Python line.
 
 ### Next
 
-[Getting started](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/getting-started.md).
+[Getting started](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/getting-started.md).
 <!-- MAN:END id=user-install -->
 
 <!-- MAN:BEGIN id=user-getting-started gen=authored src=docs/manuals/user/getting-started.md -->
@@ -980,7 +1018,7 @@ The website's Quickstart is built from this page. Do not edit it separately.
 ### 1. Build, sample data and the shell
 
 Build the engine, build the sample databases, then start the shell with
-`datarun.ps1`. [Installing DotTalk++](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/install.md) covers both routes: the
+`datarun.ps1`. [Installing DotTalk++](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/install.md) covers both routes: the
 release zip, and building from source with the sample databases.
 
 ```powershell
@@ -1218,16 +1256,16 @@ USR_GS_V1.
 
 ### Next
 
-- [Core commands](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/core-commands.md): change, delete, recall and pack.
-- [Indexes and orders](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/indexes-and-orders.md): put your own table in order.
-- [Troubleshooting and known issues](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/troubleshooting.md).
+- [Core commands](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/core-commands.md): change, delete, recall and pack.
+- [Indexes and orders](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/indexes-and-orders.md): put your own table in order.
+- [Troubleshooting and known issues](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/troubleshooting.md).
 - `HELP <command>` gives the current syntax of any command.
 <!-- MAN:END id=user-getting-started -->
 
 <!-- MAN:BEGIN id=user-core-commands gen=authored src=docs/manuals/user/core-commands.md -->
 ## Core commands: change, delete, recall, pack
 
-This page uses the USR_GS_V1 table from [Getting started](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/getting-started.md).
+This page uses the USR_GS_V1 table from [Getting started](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/getting-started.md).
 For the syntax of any command, `HELP <command>` is the authority. This page
 shows the steps in order and what you should see.
 
@@ -1430,6 +1468,13 @@ SEEK LNAME BROWN
 
 - `SEEK <value>` searches the active order.
 - `SEEK <field> <value>` names the field to search.
+- On a datetime field, write the value as digits: `SEEK "20240115180000"` finds
+  6:00 PM on January 15, 2024. A date alone, `SEEK "20240115"`, means midnight.
+
+An index on a datetime field orders rows by date and time. One built before
+December 22, 2026 held only the date. It is refused until you rebuild it: run
+`BUILDLMDB` for an x64 table, or `REINDEX` for an `.inx` file. Other indexes
+keep working.
 
 ### Back to physical order
 
@@ -1499,7 +1544,7 @@ rerun. The two rows still open are tracked as open items OI-053 and OI-054.
 - **KI-3:** LOCATE and CONTINUE both follow the active order.
 - **KI-4:** `INDEX ON <f> TAG <f>` on an x64 table adds the tag to the
   table's CDX, builds it and sets the order; a mismatched tag name is refused
-  with a hint ([Indexes and orders](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/indexes-and-orders.md)).
+  with a hint ([Indexes and orders](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/indexes-and-orders.md)).
 - **KI-5:** `DOTSCRIPT ... OUT <file>` captures the full output.
 - **KI-7:** HELP CONTINUE, HELP INDEX ON, HELP SET ORDER (`TO TAG`) and
   HELP DOTSCRIPT (`OUT`) are corrected, and INDEX STATUS reports the order.
@@ -1696,6 +1741,41 @@ SQLSEL MAJOR,LNAME,SID FROM STUDENTS
 SQLsel reports materialized sorting and reports when LIMIT hides additional
 rows. Without `ORDER BY`, observed output order is not a durable contract.
 
+#### Letter case: comparing and sorting are different
+
+Under the default `SET CASE OFF`, comparing text ignores letter case and
+sorting does not:
+
+| Where | `apple` and `APPLE` | Rule |
+|---|---|---|
+| `=`, `<>`, `<`, `>`, `IN`, `BETWEEN`, `LIKE` | equal | letter case is ignored |
+| `GROUP BY`, `DISTINCT` | one group | letter case is ignored; one spelling is shown |
+| `ORDER BY`, `MIN`, `MAX` | `APPLE` first | by bytes: `A` to `Z` come before `a` to `z` |
+
+So `WHERE NAME > 'A' ORDER BY NAME` picks rows by one rule and lists them by
+the other: `Banana` is listed before `apple`. To sort without regard to case,
+write `ORDER BY UPPER(NAME)` (add `, NAME` for a fixed order between equal
+names). `SET CASE ON` makes comparisons and groups follow letter case; the
+sort stays the same. Other engines differ: `=` follows letter case in
+PostgreSQL, DuckDB and SQLite, and the column's collation in SQL Server.
+
+#### Long numbers compare by all their digits
+
+Numbers in fields and in the values you type compare digit by digit, however
+long they are. So two order numbers that differ only in the 17th digit are two
+numbers in `=`, `<`, `IN`, `GROUP BY`, `DISTINCT`, `ORDER BY`, `MIN`, `MAX`,
+`COUNT(DISTINCT ...)` and joins, in `C` fields as well as `N` and `F` fields:
+
+```
+SQLSEL COUNT(*) FROM ORDERS WHERE REF = '12345678901234567'
+```
+
+Leading zeros and zeros at the end of a fraction still do not matter: `007`
+equals `7`, and `1.50` equals `1.5`. `B` fields hold a rounded number of about
+15 digits, so a comparison with a `B` field, a `SUM` or an `AVG` uses that
+rounded number. Before 2026-12-22 every comparison did, and numbers longer than
+15 digits could be taken for equal.
+
 Since 2026-12-11 (TPC-DS-derived round 2):
 
 - `CAST(x AS type)`: `DATE` over a `'YYYY-MM-DD'` literal is a date;
@@ -1704,6 +1784,14 @@ Since 2026-12-11 (TPC-DS-derived round 2):
   `REAL`, `FLOAT` and the text types (`VARCHAR`, `CHAR`, `TEXT`) leave the value
   as it is. Any other type is refused. `SUBSTRING(s, start, len)` is `SUBSTR`.
 - An alias may be quoted: `SUM(QTY) AS "total qty"`.
+- Since 2026-12-21, a table name, a table alias and a qualifier may be quoted
+  too: `SELECT O."OrderID" FROM "Orders" AS "O"`. The quoted name must be
+  letters, digits and `_`, and not a reserved word. A double-quoted word on its
+  own is still text, so `"OrderID"` without a qualifier is not a column.
+- Since 2026-12-21, `a || b` joins text, as `CONCAT(a, b)` does. A number joins
+  as `SELECT` prints it, and NULL on either side gives NULL.
+- Since 2026-12-21, a literal may stand beside `COUNT(*)` without an alias and
+  without `GROUP BY`: `SELECT 'orders', COUNT(*) FROM ORDERS`.
 - `*` and `alias.*` may stand beside other items: `SQLSEL UPPER(NAME) AS U, *
   FROM CUSTOMER`.
 - ORDER BY may name a column the select list does not carry, or a column under
@@ -1845,6 +1933,30 @@ the right key. It reports `CDX seek`, `nested-loop scan`, or an honest hybrid.
 Join chains currently report correctness-first nested-loop stages. Equal row
 sets do not prove the requested access path; read the report.
 
+#### Join order in a chain (added 2026-12-22 PT)
+
+In a chain of three or more INNER joins, SQLsel may run the tables in a
+different order from FROM. It picks the order with the fewest estimated rows
+in the middle: for each pair of tables it counts the distinct values of the
+key that links them, during the statement, and estimates each stage from
+those counts (the dynamic-programming join order of Selinger et al., System R,
+1979). When two equalities share a column, as in `c.NK = s.NK` and
+`s.NK = n.NK`, SQLsel also uses `c.NK = n.NK` if all three fields have one
+type, so a table can join through the table it is really tied to.
+
+The order never changes the answer. Rows come back in FROM order, and the
+full ON and WHERE still decide every row. The report says what was done:
+
+```text
+SQLSEL: join order planned by estimated stage size -- n, r, c, o, l, s (FROM order c, o, l, s, n, r); rows are returned in FROM order.
+SQLSEL: 1 equal-key term(s) implied by the join's equalities also bound the inner stages; the full ON and WHERE still decide every joined row.
+```
+
+On TPC-H-derived Q05 at SF1 (Linux, 4 cores) this took the query from 140 s
+to 16 s. The environment variable `DOTTALK_JOIN_ORDER=SIZE` brings back the
+rule used before: the smallest linked table next. Evidence: spec
+`SQLSEL_JOIN_ORDER`.
+
 ### 5. DISTINCT and set operations
 
 DISTINCT removes duplicate typed rows:
@@ -1914,6 +2026,13 @@ and only `COUNT(*)` accepts `*`. Measured on the student sample:
 `788.740000 | 588.74 | 200`, and `SQLSEL SUM(*) FROM STUDENTS` refuses with
 `SUM(*) is not supported; only COUNT(*) accepts '*'`. A computed aggregate
 prints with more decimals than a stored column's declared width.
+
+Since 2026-12-21 (DQ-0233): a B (double) field declares no decimals, so `SUM`
+over it shows as many as its values do (up to 10), and `AVG` shows at least six.
+On the Northwind sample `SQLSEL SUM(Discount) AS D FROM OrderDetails` returns
+`121.04`. Before, the sum was rounded to a whole number (`121`) and the average
+to two decimals, with no message; `HAVING` and expressions over the sum used
+the rounded value too. N, F, I and Y fields were not affected.
 
 Since 2026-12-11 (TPC-DS-derived round 2):
 
@@ -2114,6 +2233,50 @@ default suite proves the decision row and both members on every REGRESSION ALL.
 If COMMIT cannot clear the buffered work, the transaction remains available
 for retry or rollback. A caller-owned table lock remains owned by the caller.
 
+#### 9a. Write locks: rows first, then the whole table (added 2026-12-21 PT)
+
+Two writers can change the same table at the same time. Since 2026-12-19 a
+SQLsel UPDATE or DELETE locks only the rows it stages, each with its own lock
+file beside the table (`<table>.dbf.lock.<recno>`). Another writer may change
+other rows meanwhile, and an edit of a row someone else holds is refused with
+HYT00 (that statement only; the transaction stays open). INSERT takes no row
+lock: the new row is numbered when it commits. `DOTTALK_ROW_WRITE_LOCKS=0`
+goes back to one write lock for the whole table.
+
+A lock file is not free. Measured on Grimwood (Windows, 2026-12-21 PT): each
+row lock costs about 5.4 ms, so a 10,000-row UPDATE spent 55.3 s on its locks.
+On Linux the same lock costs about 35 microseconds.
+
+**Lock escalation.** When one transaction's row locks on a table would reach
+N rows, it locks the whole table instead (the table write intent) and removes
+its row lock files. The same 10,000-row UPDATE then took 0.85 s on Grimwood.
+While it holds the table, other writers on that table are refused (40001, as
+for `LOCK TABLE`; in a manual transaction that rolls their transaction back)
+until it commits or rolls back. Readers still read. If another writer already
+holds rows or is committing on that table, the transaction cannot take the
+whole table: it keeps its row locks and tries again once its count has
+doubled. Other databases do the same; SQL Server, whose locks live in memory,
+escalates at about 5,000.
+
+| Setting | Effect |
+|---|---|
+| `SET LOCKESCALATE` / `SET LOCKESCALATE STATUS` | Shows N and whether it was set or is the default |
+| `SET LOCKESCALATE TO <rows>` | Escalate at that many row locks per table per transaction (0..100000000) |
+| `SET LOCKESCALATE TO OFF` (or `TO 0`) | Never escalate: row locks only |
+| `SET LOCKESCALATE TO DEFAULT` | Back to `DOTTALK_ROW_LOCK_ESCALATE`, else 100 |
+| env `DOTTALK_ROW_LOCK_ESCALATE=<rows>` (`0`/`OFF`) | The value before any SET; read when a transaction starts on a table |
+
+The default is **100** (owner 2026-12-21 PT). At 5.4 ms a row that caps the
+lock cost of a statement near half a second on Windows, while edits of a few
+rows (a grid, a form, ODBC clients) keep row-level sharing. The setting is for
+the whole process, like `SET REPROCESS`. For one-user bulk work, `LOCK TABLE`
+before the statements is still the plainest choice: SQLsel uses the caller's
+lock and takes no row locks at all.
+
+Evidence: spec `LOCK_ESCALATE`; `uidef_two_client_test --row-locks` S10a/S10b
+(two writers); `tools/checks/pr/Check-LOCKESC-Windows.ps1` (the Windows sweep);
+lane doc `docs/maintenance/lanes/record_locks/RECORD_LOCKS_SCOPE_V1.md`, R5.
+
 ### 10. Blanks, NULL, and memo fields
 
 A field declared `NULL` at `CREATE` (x64 tables since AIF-169 P1, VFP-flavor
@@ -2208,7 +2371,49 @@ and subquery predicates scan serial with the reason printed. DML, joins and
 transactions are untouched; this is a read-side feature only. Measured on the
 1M-row fixture: the reference function-WHERE fell from 46.6s serial to 2.08s
 at 12 workers. Full treatment -- worker-count curve, decline rules, and why
-it was slow -- in the [Performance chapter](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/performance.md).
+it was slow -- in the [Performance chapter](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/performance.md).
+
+### 11b. Answers from the column copy (added 2026-12-22 PT)
+
+`BUILDCOL` writes a column copy of the open table (`<table>.xcol`): every
+field stored column by column in blocks of 8,192 rows, numbers as doubles,
+with each block's smallest and largest value. Under `SET COLUMNAR AUTO` (the
+default) SQLSEL answers some one-table statements from the copy instead of
+reading every row, with the same answer:
+
+- `COUNT(*)`, and `COUNT` / `SUM` / `AVG` / `MIN` / `MAX` of bare N and F
+  fields (D: `COUNT`, `MIN`, `MAX`);
+- `SUM` and `AVG` of `+ - * /` over N and F fields and numbers, such as
+  `SUM(PRICE * (1 - DISC))`, each row's value rounded exactly as the row path
+  rounds it;
+- `GROUP BY` of bare N, F, D and C fields, with `HAVING`, `ORDER BY`, `LIMIT`
+  and `DISTINCT` working on the group rows as before.
+
+```text
+USE LINEITEM
+BUILDCOL
+BUILDCOL TRACE ON
+SQLSEL L_RETURNFLAG, COUNT(*), SUM(L_EXTENDEDPRICE * (1 - L_DISCOUNT))
+       FROM LINEITEM WHERE L_SHIPDATE <= DATE '1998-09-02'
+       GROUP BY L_RETURNFLAG ORDER BY L_RETURNFLAG
+```
+
+`BUILDCOL TRACE ON` prints one line per statement, `XCOL: SQLSEL aggregate
+read from the column copy (S of B blocks skipped, U decided row by row, N
+group(s))`, or `not read from the column copy (<reason>)`. Whenever the copy
+cannot be sure of the row path's answer, the whole statement reads the rows.
+That happens for a function call inside an aggregate, a NULL operand, a blank
+or text-that-looks-like-a-number GROUP BY key (on the rows `'0012'` and `'12'`
+are one group), an expression key, more than 10,000 groups, a join, staged
+rows in a transaction, or a stale copy. A date constant in WHERE may be
+written `DATE '1998-09-02'` or `CTOD('1998-09-02')`.
+
+Measured on Linux over TPC-H-derived lineitem at SF1 (6.0 million rows): Q01
+took 3.2 s from the copy and 32.1 s from the rows, with peak memory of 19 MB
+and 5.1 GB. Q06 took 0.75 s and 13.8 s. `SET COLUMNAR OFF` always reads rows.
+`DROPCOL` removes the copy. After writes, `MERGECOL` refreshes it. How it
+works, with a worked block:
+`docs/maintenance/lanes/columnar_storage/COLUMN_COPY_BATCHES_EXPLAINED_V1.md`.
 
 ### 12. Current development capability boundary
 
@@ -2227,6 +2432,7 @@ it was slow -- in the [Performance chapter](https://github.com/deraldg/x64base/b
 | GROUP BY ROLLUP with GROUPING() | implemented (2026-12-11) |
 | window functions: RANK, DENSE_RANK, ROW_NUMBER, SUM/AVG/MIN/MAX/COUNT OVER (...) | implemented (2026-12-12) |
 | GROUP BY CUBE / GROUPING SETS, LAG/LEAD, sliding window frames | refused |
+| quoted table names and qualifiers, `\|\|` text join, a literal beside COUNT(*) | implemented (2026-12-21) |
 | CAST, SUBSTRING, STDDEV_SAMP / VAR_SAMP, quoted aliases, `*` beside other items | implemented (2026-12-11) |
 | RIGHT/FULL JOIN with a derived table or WITH name | implemented (2026-12-12) |
 | RIGHT/FULL inside a join chain | refused |
@@ -2342,7 +2548,7 @@ x64base tables: Excel and Power Query, .NET `System.Data.Odbc`, Python
 `pyodbc`, or anything else that speaks ODBC. It is not a second database. A
 write goes through the same SQL engine (SQLsel), table buffer, write-ahead
 journal, group commit, locks and index maintenance as the same statement typed
-in the DotTalk++ CLI. See [SQLsel](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/sqlsel.md) for the SQL itself.
+in the DotTalk++ CLI. See [SQLsel](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/sqlsel.md) for the SQL itself.
 
 ### 2. Installing it (development only)
 
@@ -2455,7 +2661,7 @@ send them); a non-empty one is refused, never ignored.
 
 Scripts: `tools\odbc_inspect\clients\` (see the README there).
 
-Every ODBC function, info answer and client status, derived from evidence: [ODBC capability matrix](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/odbc-capability-matrix.md).
+Every ODBC function, info answer and client status, derived from evidence: [ODBC capability matrix](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/odbc-capability-matrix.md).
 
 #### SQL Server linked server (2026-12-07)
 
@@ -2620,8 +2826,16 @@ finishes it the next time the table is opened.
 
 ### 7. Other users at the same time
 
-- Two writers on the same table: the second is refused `40001` while the
-  first holds it, in another connection, another process, or the CLI.
+- Two writers on the same table may work at the same time (record-level
+  write locks, the default since 2026-12-19): each UPDATE or DELETE locks only
+  the rows it stages, and an edit of a row another writer holds is refused
+  `HYT00` (that statement only; the transaction stays open). A transaction
+  that would hold 100 or more row locks on one table takes the whole table
+  instead (lock escalation, `SET LOCKESCALATE` in the CLI, env
+  `DOTTALK_ROW_LOCK_ESCALATE` for the server); while it does, other writers on
+  that table are refused `40001`. Details and measurements: the SQLsel user
+  manual, section 9a. `DOTTALK_ROW_WRITE_LOCKS=0` restores the older rule: the
+  second writer is refused `40001` while the first holds the table.
 - A reader can read a table that a writer is still staging (it sees the
   committed rows only). Once the writer starts its commit, a reader is
   refused `40001` for that moment rather than shown half a commit.
@@ -3504,6 +3718,13 @@ what bites you in a workspace context.
 - **Under RAM there is no disk for `.mdb` files**, so CDX falls back to sorted
   in-RAM indexes and does not use LMDB. This is why writeback's contract says
   the destination needs `BUILDLMDB`.
+- **A MiniDB carries its CDX orders WITH their keys** (since 2026-12-19,
+  DQ-0155). At save time the engine builds the in-RAM key list for each tag
+  from the table and carries that copy of the container, so a MiniDB loaded
+  into RAM answers `SEEK` and ordered `LIST` straight away. The container on
+  disk is never changed. A tag the in-RAM builder cannot serve (it keys on a
+  single field) is carried without keys and the loaded order is marked stale,
+  so `SEEK` scans the table and still answers correctly (DQ-0154).
 
 #### What the index refusal actually looks like
 
@@ -3856,6 +4077,14 @@ function-eval surcharge), scheduled only if a workload demands it.
 4. On a laptop on battery, fewer workers can beat more; measure once.
 5. A statement still slow at 12 workers has an expensive per-row
    expression -- simplify the WHERE before adding cores.
+6. A big UPDATE or DELETE pays for its row locks: each one is a file, about
+   5.4 ms a row on Windows. Past 100 rows a transaction takes the whole table
+   instead (`SET LOCKESCALATE`, SQLsel manual section 9a); for one-user bulk
+   work, `LOCK TABLE` first skips row locks altogether.
+7. For repeated aggregates or GROUP BY over a big table, `BUILDCOL` once and
+   let SQLSEL answer from the column copy (SQLsel manual section 11b): TPC-H
+   Q01 at SF1 fell from 32 s to 3.2 s on Linux, and its memory from 5.1 GB to
+   19 MB. `BUILDCOL TRACE ON` says when the copy was not used and why.
 
 ### 6. Verification
 
@@ -4545,6 +4774,332 @@ cd (git rev-parse --show-toplevel); git ls-files dottalkpp/data/metadata/identit
   `datarun.ps1` stages those DLLs beside the exe.
 <!-- MAN:END id=user-card-clone -->
 
+<!-- MAN:BEGIN id=user-lms-connectors gen=authored src=docs/manuals/user/lms-connectors.md -->
+## Reading your courses from Moodle and Canvas (MOODLE, CANVAS)
+
+Every step on this page was run (`proofs/user_lms_connectors_v1.console.txt`),
+and so was the refusal with the network switches off
+(`proofs/user_lms_connectors_v1_netoff_RED.console.txt`). The browser sign-in
+in section 2a was run too (`proofs/user_lms_connectors_oauth_v1.console.txt`).
+All runs were against local test sites holding fake data only.
+
+`MOODLE` and `CANVAS` copy **your own** course data out of a learning
+management system (LMS) into ordinary x64 tables. That data is your courses,
+the course contents, your assignments, your submissions, your grades and your
+calendar. Then you can query it with `SQLSEL`, `LIST` or anything else in
+DotTalk++. Both commands are **read-only**. They never change anything in the
+LMS, and they read only what the LMS lets your own account see.
+
+- **Moodle** is open-source software (GPL-3.0), run by Moodle HQ and by many
+  schools themselves.
+- **Canvas** is Instructure's LMS. canvas-lms is open-source software
+  (AGPL-3.0), and hosted Canvas is Instructure's own service. CANVAS talks only
+  to its documented REST API; nothing of canvas-lms is copied into DotTalk++.
+
+Both are **experimental** and exist only in DEVELOPMENT builds. They share
+one core (`src/cli/lms/lms_core`), so they behave the same way. The
+differences are noted below.
+
+### 1. Before you start
+
+**Purpose:** these commands reach the network with your token, so three
+switches must all be on.
+
+1. **Log in as yourself** at the dot prompt (`USER LOGIN <member>`, then the
+   password at the `Password:` prompt). AI members never may use the network
+   verbs: they may run `USAGE`, `STATUS`, `OUTBOX` and, for CANVAS,
+   `ENDPOINTS`.
+2. **Turn on both network switches** in the shell that starts DotTalk++:
+
+   ```powershell
+   $env:DOTTALK_ALLOW_HOST_COMMANDS = '1'
+   $env:DOTTALK_ALLOW_NETWORK = '1'
+   ```
+
+   The switches belong to that one window. Set them again in every new window.
+3. **Have a token from the LMS.** In Moodle it is under Preferences > Security
+   keys. In Canvas it is under Account > Settings > New access token. Your
+   school may not allow students to make tokens. If so, these commands cannot
+   reach that school's site; ask the school, and do not try to get around it.
+
+With a switch off, every network verb refuses and sends nothing:
+
+```text
+CANVAS PROBE: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+MOODLE PULL: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+```
+
+### 2. Point it at your site and store the token
+
+```text
+CANVAS SITE https://canvas.example.edu
+CANVAS TOKEN SET
+```
+
+- `SITE` takes **https** only. Plain http is allowed only for `localhost`,
+  `127.0.0.1` and `::1`, which is what the test sites use:
+
+  ```text
+  CANVAS SITE: only https sites are accepted (plain http only for localhost, 127.0.0.1 or ::1)
+  ```
+
+- `TOKEN SET` asks for the token **at a prompt that does not echo**. CANVAS
+  then asks for the expiry date Canvas showed you (Enter skips). A token
+  typed on the command line is refused, because it would stay in scrollback
+  and transcripts:
+
+  ```text
+  CANVAS TOKEN SET: refused -- a token typed on the command line lands in scrollback and transcripts; run CANVAS TOKEN SET and paste it at the prompt
+  ```
+
+- On Windows the token is encrypted for your Windows account (DPAPI) under
+  `%LOCALAPPDATA%\x64base\canvas\` (or `\moodle\`). On Linux it is a file
+  under `~/.local/share/x64base/...` that only you can read (mode 0600).
+  An unencrypted token file is accepted only for a loopback test site.
+- `TOKEN CLEAR` deletes the stored token.
+
+### 2a. Or sign in through your browser (CANVAS, OAuth2)
+
+A personal token is fine for your own data. For anything other people will
+use, Canvas's API policy wants OAuth2 instead: your school's Canvas admin
+issues a **developer key** for x64base, you sign in once in your browser, and
+CANVAS keeps a refresh token. You never paste a token.
+
+Ask the admin for a key whose redirect URI is `http://127.0.0.1`. They give
+you a **client id** (digits), and for a "confidential" key also a **client
+secret**. Then:
+
+```text
+CANVAS SITE https://canvas.example.edu
+CANVAS CLIENT SET 10000000000001
+CANVAS LOGIN
+```
+
+- `CLIENT SET` stores the client id, then asks for the secret **at a prompt
+  that does not echo**. Press Enter if the key is "public" and has none.
+  A secret typed on the command line is refused. If the key lists one fixed
+  redirect port, add it: `CLIENT SET <client_id> PORT 5317`.
+- `LOGIN` prints the sign-in address, opens your browser, and waits (up to
+  300 seconds; `WAIT <seconds>` changes it, `NOBROWSER` only prints the
+  address). Sign in to Canvas and press **Authorize**. The browser tab then
+  says it can be closed, and the console says who you are:
+
+  ```text
+  CANVAS LOGIN: signed in as Casey Student (fake) (user id 4001) on http://127.0.0.1:8790
+  CANVAS LOGIN: access token 60 min left; refresh token stored in <state>/127-0-0-1-8790.oauth (mode 0600)
+  CANVAS LOGIN: note -- no client secret, so Canvas ends this sign-in after about 2 hours without use
+  ```
+
+- From then on every read verb uses this sign-in, even if a personal token is
+  also stored. The access token lasts an hour, and CANVAS gets a new one by
+  itself when it is about to run out.
+- It is safe by design: the browser answers only to `127.0.0.1` on your own
+  machine, a one-time value (`state`) proves the answer belongs to this
+  sign-in, and PKCE ties the code to this run of CANVAS. Pressing Cancel, or
+  an answer that does not match, changes nothing:
+
+  ```text
+  CANVAS LOGIN: Canvas said access_denied -- you chose Cancel, or the key is off for this account; nothing changed
+  CANVAS LOGIN: refused -- the answer's state does not match this sign-in (an old tab, or not from Canvas); nothing changed
+  ```
+
+- `LOGOUT` revokes the token at Canvas and removes the sign-in here:
+
+  ```text
+  CANVAS LOGOUT: sign-in for 127-0-0-1-8790 removed here; revoked at Canvas
+  ```
+
+- The client secret and the sign-in are stored like the token: encrypted
+  for your Windows account (DPAPI), or mode 0600 on Linux. `CLIENT SHOW` and
+  `STATUS` show them without ever printing a secret.
+- A key with no secret is what Canvas calls "public". Canvas ends its
+  sign-in after about two hours without use, so run `LOGIN` again then.
+
+### 3. Check the setup
+
+```text
+CANVAS STATUS
+```
+
+```text
+  site        : http://127.0.0.1:8790  (127-0-0-1-8790)
+  token       : present (plain file; local sandbox)
+  expires     : 2027-02-11 (60 day(s) left)
+  tables      : <data>/lms/canvas/127-0-0-1-8790
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+```
+
+`STATUS` sends nothing and never prints the token. The name in brackets is the
+site's **slug**, which is the folder its tables go in. Canvas tokens expire. Inside 7 days of the
+date, STATUS and the read verbs warn you, and after it they refuse until you
+run `TOKEN SET` again.
+
+### 4. Read your data
+
+```text
+CANVAS PROBE
+CANVAS PULL
+```
+
+```text
+CANVAS PROBE: signed in as Casey Student (fake) (user id 4001) on http://127.0.0.1:8790
+CANVAS PULL: 2 module(s) -> CNVMODULE, 3 item(s) -> CNVITEM
+CANVAS PULL: 2 assignment(s) in 2 course(s) -> CNVASSIGN
+CANVAS PULL: 2 course total(s) and 2 assignment score(s) -> CNVGRADE
+CANVAS PULL: 2 event(s) in the next 30 day(s) -> CNVEVENT
+CANVAS PULL: 6 of 6 step(s) done; tables in <data>/lms/canvas/127-0-0-1-8790
+```
+
+- `PROBE` checks the token and shows who you are signed in as.
+- `PULL` runs every read in turn. Its first two steps are PROBE and COURSES,
+  which print their own lines. Then come CONTENTS, ASSIGNMENTS, GRADES and
+  CALENDAR.
+- Each read verb also runs alone: `COURSES`, `CONTENTS <courseid>`,
+  `ASSIGNMENTS [<courseid>]`, `GRADES [<courseid>]`, `CALENDAR [DAYS <n>]`,
+  and `SUBMISSION <courseid> <assignid>` (MOODLE: `SUBMISSION <assignid>`).
+- When one course refuses one part, for example because a teacher hid the
+  grades, that course is **skipped with a note** and the rest still lands:
+
+  ```text
+  CANVAS PULL: course 102 skipped (HTTP 404: The specified resource does not exist. -- not found: check the id (CANVAS COURSES lists your course ids))
+  ```
+
+- MOODLE's PULL has 5 steps (PROBE, COURSES, ASSIGNMENTS, GRADES, CALENDAR):
+
+  ```text
+  MOODLE PROBE: x64base LTI sandbox (Moodle 5.3.2+ (Build: 20261208)) as lti_student1, user id 4, 7 function(s) allowed
+  MOODLE PULL: 5 of 5 step(s) done; tables in <data>/lms/moodle/localhost-8000
+  ```
+
+**How CANVAS is careful with your token.** The token goes only in the
+`Authorization` header, never in a URL. Canvas sends long lists in pages, and
+CANVAS follows the next-page link only on the same site. A link or redirect
+to any other host is refused, so the token never leaves your site. When
+Canvas asks it to slow down (HTTP 429, or 403 "Rate Limit Exceeded"), it
+waits and tries again, up to 4 times. `CANVAS ENDPOINTS` lists every call the
+read verbs make.
+
+### 5. Query the tables
+
+Each read verb **replaces** its table with a fresh snapshot. Every row starts
+with `SITE` and `PULLED_AT`, the time of the pull in UTC.
+
+| CANVAS | MOODLE | What it holds |
+| --- | --- | --- |
+| CNVSITE | MDLSITE | who you are on the site |
+| CNVCOURSE | MDLCOURSE | your courses (CANVAS: with your current score) |
+| CNVMODULE, CNVITEM | MDLSECTION, MDLMODULE | course contents |
+| CNVASSIGN | MDLASSIGN | assignments, due dates, points |
+| CNVSUBMIT | MDLSUBMIT | your submission for one assignment |
+| CNVGRADE | MDLGRADE | course totals and per-assignment scores |
+| CNVEVENT | MDLEVENT | calendar events |
+
+They live under `DATA/lms/canvas/<slug>/` and `DATA/lms/moodle/<slug>/`.
+Open one by its path from the data folder:
+
+```text
+USE lms/canvas/127-0-0-1-8790/CNVGRADE
+SQLSEL NAME, SCORE FROM CNVGRADE WHERE KIND = 'ASSIGN' AND SCORE > 0
+```
+
+```text
+NAME | SCORE
+Lab 1 -- Database literacy | 87.50
+1 row(s) selected.
+```
+
+```text
+USE lms/moodle/localhost-8000/MDLGRADE
+SQLSEL ITEMNAME, GRADE, GRADEMAX FROM MDLGRADE WHERE ITEMMOD = 'assign'
+```
+
+```text
+ITEMNAME | GRADE | GRADEMAX
+Lab 1 -- Database literacy (sandbox) | 87.0000 | 100.0000
+1 row(s) selected.
+```
+
+### 6. Anything else: CALL
+
+`CALL` reads any other GET endpoint and prints the JSON, or writes it with
+`TO <file>`. It reads every page.
+
+```text
+CANVAS CALL /api/v1/courses/101/assignments per_page=5 TO tmp/assign.json
+MOODLE CALL core_webservice_get_site_info
+```
+
+CANVAS takes only paths under `/api/v1/`, and refuses `access_token=`
+because the token must stay in the header:
+
+```text
+CANVAS CALL: refused 'access_token' -- the token is sent only as an Authorization header
+```
+
+MOODLE takes only functions on its read-only list (`MOODLE STATUS` shows
+it) and refuses anything that would change the site.
+
+### 7. Practice without a school: the test sites
+
+You do not need a school account to try any of this. Two kinds of local test
+site come with the tree. Both hold fake data only and listen on this machine
+only:
+
+- **The CANVAS fixture server**, offline, Python standard library only:
+
+  ```text
+  python labtalk/canvas/fixtures/canvas_fixture_server.py --write-token
+  python labtalk/canvas/fixtures/canvas_fixture_server.py
+  ```
+
+  The first line writes its fake token (only this server accepts it) where
+  CANVAS reads it. The second starts it on `http://127.0.0.1:8790`.
+- **The real systems in Docker** (WSL on Windows): Moodle with
+  `labtalk/lti/sandbox/moodle_sandbox.sh up`, `seed`, `ws-token` on
+  `http://localhost:8000`, and canvas-lms with
+  `labtalk/canvas/sandbox/canvas_sandbox.sh up`, `token` on
+  `http://localhost:8791`. The first `up` downloads the images, so it needs
+  WSL egress (`NET EGRESS OPEN`).
+- **A developer key for LOGIN**: on the sandbox you are the admin, so
+  `canvas_sandbox.sh devkey` issues a key and stores it as `CLIENT SET`
+  would. Sign in as the fake student `cnv_student1`; `devkey` writes its
+  password to `~/.x64base/canvas-sandbox/student1.pass`. The fixture server
+  has fake keys too: `canvas_fixture_server.py --write-client --client public`.
+
+The graded checks `REGRESSION RUN MOODLERO` and `REGRESSION RUN CANVASRO`
+run the same steps and read the answers back from the tables. They only run
+when you point them at a test site (`DOTTALK_MOODLE_TEST_SITE`,
+`DOTTALK_CANVAS_TEST_SITE`). Otherwise they report UNMEASURED and send
+nothing.
+
+### Caveats
+
+- **Read-only, your own data.** No verb writes to the LMS. Grading,
+  launching tools from a course, and sending grades back to a course belong
+  to the LTI tool at the LabTalk level (`labtalk/lti/README.md`), not to
+  these commands.
+- **One person, one token.** A personal token is fine for your own data.
+  Canvas's API policy requires OAuth2 for an app that many people use: that
+  is `CLIENT SET` and `LOGIN` (section 2a), and it needs a developer key from
+  your school's admin.
+- **Snapshots.** A table shows the LMS at `PULLED_AT`. Run PULL again for
+  fresh data.
+- **Proven on Windows for CANVAS (2026-12-19).** The page's proofs ran on
+  Linux with libcurl. On Windows (WinHTTP, DPAPI, the Winsock listener for
+  `LOGIN`), the CANVAS checks passed too, against the fake server:
+  `REGRESSION RUN CANVASRO` and the browser sign-in test. MOODLE has not had
+  its own Windows run yet.
+
+### Credits
+
+Moodle (GPL-3.0, Moodle HQ and contributors) and moodle-docker; canvas-lms
+(AGPL-3.0, Instructure, Inc. and contributors). Canvas is a trademark of
+Instructure, Inc., and Moodle is a trademark of Moodle Pty Ltd. DotTalk++ is
+not affiliated with either. See `CREDITS.md`.
+<!-- MAN:END id=user-lms-connectors -->
+
 <!-- MAN:BEGIN id=dev-00 gen=authored src=docs/manuals/developer/dev/dev-00-evidence-rules.md -->
 ## DEV-00 Evidence Rules
 
@@ -4649,15 +5204,15 @@ Publish to website as an attached view.
 
 ### Figures
 
-![Important documents evidence spine](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/important-documents-evidence-spine-v2.svg)
+![Important documents evidence spine](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/important-documents-evidence-spine-v2.svg)
 
 *Figure DEV-00.1 -- Important documents evidence spine.* Source: `labtalk/diagrams/important_documents_evidence_spine_v2.mmd` (mermaid). Proof: governance-derived, reviewed. Matrix row `DIAG-EVIDSPINE-023`.
 
-![Manual / website artifact authority gates](../../../ccode.worktrees/claude-project-thread-txs7qe/labtalk/diagrams/important-documents-authority-gates.svg)
+![Manual / website artifact authority gates](../../_fullstack_run5/labtalk/diagrams/important-documents-authority-gates.svg)
 
 *Figure DEV-00.2 -- Manual / website artifact authority gates.* Source: `labtalk/diagrams/important-documents-authority-gates.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-AUTHGATES-024`.
 
-![Runtime proof loop](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/readback_proof_loop_v1.svg)
+![Runtime proof loop](../../_fullstack_run5/docs/manuals/assets/diagrams/readback_proof_loop_v1.svg)
 
 *Figure DEV-00.3 -- Runtime proof loop.* Source: `docs/manuals/assets/diagrams/readback_proof_loop_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-PROOFLOOP-038`.
 <!-- MAN:END id=dev-00 -->
@@ -4719,7 +5274,7 @@ These counts are identity evidence: HELP is broad and richly mined; META is sema
 
 ### Figures
 
-![x64base / DotTalk++ campus relationship map](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/x64base-dottalkpp-campus-relationship-map-v1.svg)
+![x64base / DotTalk++ campus relationship map](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/x64base-dottalkpp-campus-relationship-map-v1.svg)
 
 *Figure DEV-01.1 -- x64base / DotTalk++ campus relationship map.* Source: `labtalk/diagrams/x64base_dottalkpp_campus_relationship_map_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-CAMPUSREL-013`.
 <!-- MAN:END id=dev-01 -->
@@ -4942,11 +5497,11 @@ DotTalk++ is a visible database runtime whose documentation and metadata systems
 
 ### Figures
 
-![DotTalk++ architecture layers](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/dottalkpp_architecture_layers_v1.svg)
+![DotTalk++ architecture layers](../../_fullstack_run5/docs/manuals/assets/diagrams/dottalkpp_architecture_layers_v1.svg)
 
 *Figure DEV-04.1 -- DotTalk++ architecture layers.* Source: `docs/manuals/assets/diagrams/dottalkpp_architecture_layers_v1.svg` (hand-svg). Proof: source-evidenced. Matrix row `DIAG-ARCHLAYERS-009`.
 
-![x64base / DotTalk++ campus relationship map](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/x64base-dottalkpp-campus-relationship-map-v1.svg)
+![x64base / DotTalk++ campus relationship map](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/x64base-dottalkpp-campus-relationship-map-v1.svg)
 
 *Figure DEV-04.2 -- x64base / DotTalk++ campus relationship map.* Source: `labtalk/diagrams/x64base_dottalkpp_campus_relationship_map_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-CAMPUSREL-013`.
 <!-- MAN:END id=dev-04 -->
@@ -5184,7 +5739,7 @@ project already owns that truth.
 
 ### Figures
 
-![Command reference harvest](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/command_reference_harvest_v1.svg)
+![Command reference harvest](../../_fullstack_run5/docs/manuals/assets/diagrams/command_reference_harvest_v1.svg)
 
 *Figure DEV-05.1 -- Command reference harvest.* Source: `docs/manuals/assets/diagrams/command_reference_harvest_v1.svg` (svg-template). Proof: source-evidenced. Matrix row `DIAG-CMDAUTH-004`.
 <!-- MAN:END id=dev-05 -->
@@ -5269,7 +5824,7 @@ DbArea's authoritative cursor state is 64-bit (`_crn64`, `_rec_count64`, exposed
 
 ### Figures
 
-![Work areas and cursor control](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg)
+![Work areas and cursor control](../../_fullstack_run5/docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg)
 
 *Figure DEV-07.1 -- Work areas and cursor control.* Source: `docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-WORKAREA-008`.
 <!-- MAN:END id=dev-07 -->
@@ -5386,11 +5941,11 @@ So the current recommended proof strategy is:
 
 ### Figures
 
-![Trinity headers](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/trinity_headers_v1.svg)
+![Trinity headers](../../_fullstack_run5/docs/manuals/assets/diagrams/trinity_headers_v1.svg)
 
 *Figure DEV-08.1 -- Trinity headers.* Source: `docs/manuals/assets/diagrams/trinity_headers_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-X64GEOM-005`.
 
-![Self-describing x64 DBF](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/x64_self_describing_dbf_v1.svg)
+![Self-describing x64 DBF](../../_fullstack_run5/docs/manuals/assets/diagrams/x64_self_describing_dbf_v1.svg)
 
 *Figure DEV-08.2 -- Self-describing x64 DBF.* Source: `docs/manuals/assets/diagrams/x64_self_describing_dbf_v1.svg` (hand-svg). Proof: source-evidenced. Matrix row `DIAG-X64SELFDESC-006`.
 <!-- MAN:END id=dev-08 -->
@@ -5467,6 +6022,39 @@ Manual rule:
 - do not flatten `SCX`/`SIX` into the ordinary CNX/CDX/LMDB abstraction
 - do not let a browser or GUI description become the authority for index state
 
+### What an index stores
+
+- `CDX` over LMDB stores a key per row, built in one place
+  (`include/xindex/lmdb_key.hpp`): text upper-cased and padded, numbers and
+  datetimes as 8 bytes whose byte order is their value order. `2INX` files use
+  the same number and datetime keys (`include/cli/inx_key.hpp`).
+- `CNX` stores no keys. It compares the live field values
+  (`include/xindex/sort_key.hpp`).
+
+A datetime (`T`) key is the day number, then the milliseconds of the day, each
+4 bytes, high byte first (`include/xindex/datetime_key.hpp`, DQ-0250,
+2026-12-22). Before that a `T` key held the date alone: rows of one day came
+back in record order and `SEEK` for a time missed. All zero bytes are a blank,
+which sorts first. Text finer than a millisecond is kept as a lower bound and
+equals nothing.
+
+The `.cdx.meta` file beside a container says which keys it holds:
+
+| `KEY_FORMAT` | Meaning |
+| --- | --- |
+| 2 | numbers in number order |
+| 3 | and equal keys in record order |
+| 4 | and datetimes in time order; written only for a table with a `T` field |
+
+A container older than its table needs is refused with "run BUILDLMDB". A
+format-3 container of a table with a `T` field opens as long as no tag is on
+that field. An older program refuses a format-4 container. `2INX` files carry
+version 3, or 4 over a `T` field; an older one over a `T` field is refused with
+"rebuild it with REINDEX or INDEX ON". An older program does not check for the
+newer version: its `INDEXSEEK` misses in such a file. Specs: `DATETIME_INDEX`,
+`INXNUMKEY`; unit tests `dottalkpp_datetime_key_test`,
+`dottalkpp_lmdb_key_format_test`.
+
 ### Current practical direction
 
 The intended practical direction is:
@@ -5495,7 +6083,7 @@ Reported active order must agree with actual traversal order before marking an o
 
 ### Figures
 
-![Index order: CDX and LMDB](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/index_order_cdx_lmdb_v1.svg)
+![Index order: CDX and LMDB](../../_fullstack_run5/docs/manuals/assets/diagrams/index_order_cdx_lmdb_v1.svg)
 
 *Figure DEV-09.1 -- Index order: CDX and LMDB.* Source: `docs/manuals/assets/diagrams/index_order_cdx_lmdb_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-INDEXARCH-007`.
 <!-- MAN:END id=dev-09 -->
@@ -5541,7 +6129,7 @@ metadata alignment should mature through SYSFLDDIC, SYSMSG, SYSCMD, SYSARGS, and
 
 ### Figures
 
-![x64 memo DTX sidecar](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/memo_dtx_sidecar_v1.svg)
+![x64 memo DTX sidecar](../../_fullstack_run5/docs/manuals/assets/diagrams/memo_dtx_sidecar_v1.svg)
 
 *Figure DEV-10.1 -- x64 memo DTX sidecar.* Source: `docs/manuals/assets/diagrams/memo_dtx_sidecar_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-MEMODTX-037`.
 <!-- MAN:END id=dev-10 -->
@@ -5676,7 +6264,7 @@ manual, "Workspaces and MiniDBs", Part 3.
 
 ### Figures
 
-![Work areas and cursor control](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg)
+![Work areas and cursor control](../../_fullstack_run5/docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg)
 
 *Figure DEV-12.1 -- Work areas and cursor control.* Source: `docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-WORKAREA-008`.
 <!-- MAN:END id=dev-12 -->
@@ -5788,7 +6376,7 @@ must be repaired.
 
 ### Figures
 
-![Work areas and cursor control](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg)
+![Work areas and cursor control](../../_fullstack_run5/docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg)
 
 *Figure DEV-13.1 -- Work areas and cursor control.* Source: `docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-WORKAREA-008`.
 <!-- MAN:END id=dev-13 -->
@@ -6013,15 +6601,15 @@ CMDHELPCHK validates reflected structure. Source verifies. Runtime proves.
 
 ### Figures
 
-![Evidence to manual pipeline](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg)
+![Evidence to manual pipeline](../../_fullstack_run5/docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg)
 
 *Figure DEV-14.1 -- Evidence to manual pipeline.* Source: `docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SELFDOCCORE-001`.
 
-![HELP / SelfDoc context DFD](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-context-dfd-v1.svg)
+![HELP / SelfDoc context DFD](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-context-dfd-v1.svg)
 
 *Figure DEV-14.2 -- HELP / SelfDoc context DFD.* Source: `labtalk/diagrams/help_message_selfdoc_context_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, reviewed. Matrix row `DIAG-HELPCTX-017`.
 
-![HELP / SelfDoc level 1 DFD](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-level1-dfd-v1.svg)
+![HELP / SelfDoc level 1 DFD](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-level1-dfd-v1.svg)
 
 *Figure DEV-14.3 -- HELP / SelfDoc level 1 DFD.* Source: `labtalk/diagrams/help_message_selfdoc_level1_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, reviewed. Matrix row `DIAG-HELPL1-018`.
 <!-- MAN:END id=dev-14 -->
@@ -6258,23 +6846,23 @@ evidence, not invent a parallel prose-only truth.
 
 ### Figures
 
-![Evidence to manual pipeline](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg)
+![Evidence to manual pipeline](../../_fullstack_run5/docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg)
 
 *Figure DEV-15.1 -- Evidence to manual pipeline.* Source: `docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SELFDOCCORE-001`.
 
-![Procedural curation: six coordinated lanes](../../../ccode.worktrees/claude-project-thread-txs7qe/labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg)
+![Procedural curation: six coordinated lanes](../../_fullstack_run5/labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg)
 
 *Figure DEV-15.2 -- Procedural curation: six coordinated lanes.* Source: `labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SDLCCURATION-003`.
 
-![MDO / manualgen publication dataflow](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/mdo_manualgen_publication_dataflow_v0.svg)
+![MDO / manualgen publication dataflow](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/mdo_manualgen_publication_dataflow_v0.svg)
 
 *Figure DEV-15.3 -- MDO / manualgen publication dataflow.* Source: `labtalk/diagrams/mdo_manualgen_publication_dataflow_v0.mmd` (mermaid). Proof: generated-reviewed. Matrix row `DIAG-MDOFLOW-012`.
 
-![HELP / SelfDoc level 2: runtime](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-level2-runtime-dfd-v1.svg)
+![HELP / SelfDoc level 2: runtime](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-level2-runtime-dfd-v1.svg)
 
 *Figure DEV-15.4 -- HELP / SelfDoc level 2: runtime.* Source: `labtalk/diagrams/help_message_selfdoc_level2_runtime_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, reviewed. Matrix row `DIAG-HELPL2RT-019`.
 
-![SelfDoc full-stack doc push DFD](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/selfdoc-full-stack-docpush-dfd-v1.svg)
+![SelfDoc full-stack doc push DFD](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/selfdoc-full-stack-docpush-dfd-v1.svg)
 
 *Figure DEV-15.5 -- SelfDoc full-stack doc push DFD.* Source: `labtalk/diagrams/selfdoc_full_stack_docpush_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, review-needed. Matrix row `DIAG-DOCPUSH-022`.
 <!-- MAN:END id=dev-15 -->
@@ -6352,7 +6940,7 @@ Verified 2026-07-07 outcome:
 
 ### Figures
 
-![Runtime proof loop](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/readback_proof_loop_v1.svg)
+![Runtime proof loop](../../_fullstack_run5/docs/manuals/assets/diagrams/readback_proof_loop_v1.svg)
 
 *Figure DEV-16.1 -- Runtime proof loop.* Source: `docs/manuals/assets/diagrams/readback_proof_loop_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-PROOFLOOP-038`.
 <!-- MAN:END id=dev-16 -->
@@ -6436,7 +7024,7 @@ than hidden behind polished publication copy.
 
 ### Figures
 
-![Command reference harvest](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/command_reference_harvest_v1.svg)
+![Command reference harvest](../../_fullstack_run5/docs/manuals/assets/diagrams/command_reference_harvest_v1.svg)
 
 *Figure DEV-17.1 -- Command reference harvest.* Source: `docs/manuals/assets/diagrams/command_reference_harvest_v1.svg` (svg-template). Proof: source-evidenced. Matrix row `DIAG-CMDAUTH-004`.
 <!-- MAN:END id=dev-17 -->
@@ -6625,31 +7213,31 @@ docs/manuals/developer/manualgen/reports/help-topic-to-website-section-map-v1.cs
 
 ### Figures
 
-![Evidence to manual pipeline](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg)
+![Evidence to manual pipeline](../../_fullstack_run5/docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg)
 
 *Figure DEV-19.1 -- Evidence to manual pipeline.* Source: `docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SELFDOCCORE-001`.
 
-![Procedural curation: six coordinated lanes](../../../ccode.worktrees/claude-project-thread-txs7qe/labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg)
+![Procedural curation: six coordinated lanes](../../_fullstack_run5/labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg)
 
 *Figure DEV-19.2 -- Procedural curation: six coordinated lanes.* Source: `labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SDLCCURATION-003`.
 
-![MDO / manualgen publication dataflow](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/mdo_manualgen_publication_dataflow_v0.svg)
+![MDO / manualgen publication dataflow](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/mdo_manualgen_publication_dataflow_v0.svg)
 
 *Figure DEV-19.3 -- MDO / manualgen publication dataflow.* Source: `labtalk/diagrams/mdo_manualgen_publication_dataflow_v0.mmd` (mermaid). Proof: generated-reviewed. Matrix row `DIAG-MDOFLOW-012`.
 
-![HELP / SelfDoc level 2: promotion](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-level2-promotion-dfd-v1.svg)
+![HELP / SelfDoc level 2: promotion](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-level2-promotion-dfd-v1.svg)
 
 *Figure DEV-19.4 -- HELP / SelfDoc level 2: promotion.* Source: `labtalk/diagrams/help_message_selfdoc_level2_promotion_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, reviewed. Matrix row `DIAG-HELPL2PR-020`.
 
-![SelfDoc full-stack doc push DFD](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/selfdoc-full-stack-docpush-dfd-v1.svg)
+![SelfDoc full-stack doc push DFD](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/selfdoc-full-stack-docpush-dfd-v1.svg)
 
 *Figure DEV-19.5 -- SelfDoc full-stack doc push DFD.* Source: `labtalk/diagrams/selfdoc_full_stack_docpush_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, review-needed. Matrix row `DIAG-DOCPUSH-022`.
 
-![Manual family](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/manual_family_v1.svg)
+![Manual family](../../_fullstack_run5/docs/manuals/assets/diagrams/manual_family_v1.svg)
 
 *Figure DEV-19.6 -- Manual family.* Source: `docs/manuals/assets/diagrams/manual_family_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-MANFAMILY-039`.
 
-![Manual maturity model (M0-M6)](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/maturity_model_v1.svg)
+![Manual maturity model (M0-M6)](../../_fullstack_run5/docs/manuals/assets/diagrams/maturity_model_v1.svg)
 
 *Figure DEV-19.7 -- Manual maturity model (M0-M6).* Source: `docs/manuals/assets/diagrams/maturity_model_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-MATURITY-040`.
 <!-- MAN:END id=dev-19 -->
@@ -8086,11 +8674,11 @@ evidence, and this chapter asserts nothing that could be proved or disproved.
 
 ### Figures
 
-![Record and table locking lifecycle](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/locking_lifecycle_v1.svg)
+![Record and table locking lifecycle](../../_fullstack_run5/docs/manuals/assets/diagrams/locking_lifecycle_v1.svg)
 
 *Figure DEV-25.1 -- Record and table locking lifecycle.* Source: `docs/manuals/assets/diagrams/locking_lifecycle_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-LOCKING-035`.
 
-![Table buffering, commit and rollback](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/table_buffer_commit_rollback_v1.svg)
+![Table buffering, commit and rollback](../../_fullstack_run5/docs/manuals/assets/diagrams/table_buffer_commit_rollback_v1.svg)
 
 *Figure DEV-25.2 -- Table buffering, commit and rollback.* Source: `docs/manuals/assets/diagrams/table_buffer_commit_rollback_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-BUFFER-036`.
 <!-- MAN:END id=dev-25 -->
@@ -8383,19 +8971,19 @@ evidence, and this chapter asserts nothing that could be proved or disproved.
 
 ### Figures
 
-![AI Portal ERD](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/ai-portal-erd-v1.svg)
+![AI Portal ERD](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/ai-portal-erd-v1.svg)
 
 *Figure DEV-31.1 -- AI Portal ERD.* Source: `labtalk/diagrams/ai_portal_erd_v1.mmd` (mermaid). Proof: source-derived, review-needed. Matrix row `DIAG-PORTALERD-025`.
 
-![AI Portal DFD](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/ai-portal-dfd-v1.svg)
+![AI Portal DFD](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/ai-portal-dfd-v1.svg)
 
 *Figure DEV-31.2 -- AI Portal DFD.* Source: `labtalk/diagrams/ai_portal_dfd_v1.mmd` (mermaid). Proof: source-derived, review-needed. Matrix row `DIAG-PORTALDFD-026`.
 
-![AI Portal PFD](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/ai-portal-pfd-v1.svg)
+![AI Portal PFD](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/ai-portal-pfd-v1.svg)
 
 *Figure DEV-31.3 -- AI Portal PFD.* Source: `labtalk/diagrams/ai_portal_pfd_v1.mmd` (mermaid). Proof: source-derived, review-needed. Matrix row `DIAG-PORTALPFD-027`.
 
-![Frontal memory architecture](../../../ccode.worktrees/claude-project-thread-txs7qe/labtalk/diagrams/frontal-mem-architecture-v1.svg)
+![Frontal memory architecture](../../_fullstack_run5/labtalk/diagrams/frontal-mem-architecture-v1.svg)
 
 *Figure DEV-31.4 -- Frontal memory architecture.* Source: `labtalk/diagrams/frontal-mem-architecture-v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-FRONTALMEM-028`.
 <!-- MAN:END id=dev-31 -->
@@ -9464,7 +10052,7 @@ lone `.` line. A reply line that is exactly `.` is dot-stuffed to ` .`
 | --- | --- |
 | `--data` | `<cwd>/dottalkpp/data`; it must match the CLI's data root |
 | `--port` | 8765 |
-| `--model` | `qwen2.5-coder:7b` |
+| `--model` | `qwen3:8b` |
 | `--operator` | `member.derald` |
 
 `main` then:
@@ -9564,7 +10152,7 @@ On failure it answers `ERR connect to Ollama failed (is it running on
 - **The host and port are literals.** There is no environment or flag
   override, so pointing CHAT elsewhere is a code change.
 - **The model** comes from `serve`'s argument: `--model` on the daemon or
-  `MODEL` on `BBS SERVE`. The default is `qwen2.5-coder:7b`.
+  `MODEL` on `BBS SERVE`. The default is `qwen3:8b` (it was `qwen2.5-coder:7b` until 2026-12-21; the house roster is `SYSMODEL`).
 - **A CHAT turn blocks the server's single slot**, so one slow generation
   stalls every other client.
 - **On the owner's host there are two Ollama installs that can answer on that
@@ -10148,19 +10736,19 @@ No count is stated above; each is one command away. Run from the clone root in
 
 ### Figures
 
-![x64base.com site architecture](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/x64base-com-site-architecture-v1.svg)
+![x64base.com site architecture](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/x64base-com-site-architecture-v1.svg)
 
 *Figure DEV-39.1 -- x64base.com site architecture.* Source: `labtalk/diagrams/x64base_com_site_architecture_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-SITEX64-014`.
 
-![dottalkpp.com site architecture](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/dottalkpp-com-site-architecture-v1.svg)
+![dottalkpp.com site architecture](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/dottalkpp-com-site-architecture-v1.svg)
 
 *Figure DEV-39.2 -- dottalkpp.com site architecture.* Source: `labtalk/diagrams/dottalkpp_com_site_architecture_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-SITEDTPP-015`.
 
-![Public sites connection](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/x64base-dottalkpp-public-sites-connection-v1.svg)
+![Public sites connection](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/x64base-dottalkpp-public-sites-connection-v1.svg)
 
 *Figure DEV-39.3 -- Public sites connection.* Source: `labtalk/diagrams/x64base_dottalkpp_public_sites_connection_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-SITECONN-016`.
 
-![DotTalk++ runtime promotion path](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/dottalk-runtime-promotion-path-v2.svg)
+![DotTalk++ runtime promotion path](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/dottalk-runtime-promotion-path-v2.svg)
 
 *Figure DEV-39.4 -- DotTalk++ runtime promotion path.* Source: `labtalk/diagrams/dottalk_runtime_promotion_path_v2.mmd` (mermaid). Proof: contract-derived, reviewed. Matrix row `DIAG-PROMOPATH-021`.
 <!-- MAN:END id=dev-39 -->
@@ -10613,7 +11201,7 @@ flag, so nothing is posted or mailed. Never run `--install-hook`,
 
 ### Figures
 
-![Manual / website artifact authority gates](../../../ccode.worktrees/claude-project-thread-txs7qe/labtalk/diagrams/important-documents-authority-gates.svg)
+![Manual / website artifact authority gates](../../_fullstack_run5/labtalk/diagrams/important-documents-authority-gates.svg)
 
 *Figure DEV-40.1 -- Manual / website artifact authority gates.* Source: `labtalk/diagrams/important-documents-authority-gates.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-AUTHGATES-024`.
 <!-- MAN:END id=dev-40 -->
@@ -11706,6 +12294,17 @@ LMDB build. `INDEX_TXN` checks that COMMIT keeps the tags current. Since
 EXISTS / NOT EXISTS) and `SQLSEL_JOIN_KEYREAD` (11 row sets; every
 read-by-key and read-by-WHERE-seek line pinned), all explicit-run against
 SQLite.
+
+**Long numbers** (2026-12-22, DQ-0250 step 1). A double tells numbers apart
+only up to 15 significant digits, so number text is compared in two steps: the
+doubles first, and only when they tie the digits themselves
+(`include/cli/expr/exact_number.hpp`, unit test `dottalkpp_exact_number_test`).
+Different doubles never order two decimals wrongly, so the second step runs
+only on a tie of longer numbers. Text printed from a double (`B` fields, SUM,
+AVG, computed columns) is marked approximate and keeps the double comparison.
+Hash-join buckets still use the double, because the exact test follows.
+`SQLSEL_LONG_DIGITS` (31 row sets against SQLite, plus three COUNT FOR
+counts and two column copy counts) is explicit-run.
 
 **Joins over relations** (2026-12-11). `SQLSEL_DERIVED` (14 row sets) and
 `SQLSEL_COMMA_JOIN` (12 row sets, an intentional cross product, a WHERE
@@ -12911,7 +13510,7 @@ and `lab.history.data_systems_trail` [S, PR 138 description].
 
 ### Figures
 
-![LabTalk house schema and BBS tables (x64)](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/labtalk_house_bbs_schema_v1.svg)
+![LabTalk house schema and BBS tables (x64)](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/labtalk_house_bbs_schema_v1.svg)
 
 *Figure DEV-44.1 -- LabTalk house schema and BBS tables (x64).* Source: `labtalk/diagrams/labtalk_house_bbs_schema_v1.mmd` (mermaid). Proof: source-derived, review-needed. Matrix row `DIAG-HOUSESCHEMA-057`.
 <!-- MAN:END id=dev-44 -->
@@ -13583,7 +14182,7 @@ title: "x64base_sqld and the XWP Wire Protocol"
 status: DRAFT
 review: PENDING
 anchor: ANCHOR-SQLD-XWP
-last_verified: 2026-12-17
+last_verified: 2026-12-19
 evidence_classes: [SOURCE, CONTRACT]
 lane: sqld_server_readonly
 related_lanes: [AIF-196]
@@ -13727,8 +14326,9 @@ NULL; blank D/L is `22007`/`22018` unless `blank_as_null=1` (XWP 10.3).
 | 1.1 | META kind 6, display hints: 22 columns per field (caption, format, display width, alignment, hidden, help, domain, each with its `*_SOURCE` provenance); a 1.0 client asking kind 6 gets `0A000` | XWP 7.7; contract S, 9b |
 | 1.2 | writes: option `read_only=0`, INSERT / UPDATE / DELETE answered by COMPLETE with the affected count, the TXN message, READY `'T'` | XWP 7.11; contract S, 9c |
 | 1.3 | generated keys: an INSERT that commits answers with the primary keys the engine minted | XWP 7.12; contract S, 9f |
+| 1.4 | META kind 4, indexes (JDBC `getIndexInfo` shape, one row per tag) and kind 7, imported keys (JDBC `getImportedKeys` shape, the relations a table's DDL sidecar declares), each with `X64_*` columns after the JDBC ones, read by the same code as `DESCRIBE DATABASE`; an older client asking either gets `0A000` | XWP 7.7; contract S, 9i |
 
-Codec: `kMajor = 1`, `kMinor = 3` (`include/xwp/xwp.hpp`). Minor versions only add
+Codec: `kMajor = 1`, `kMinor = 4` (`include/xwp/xwp.hpp`). Minor versions only add
 (XWP 13). The server's own release, "alpha 1.a (1.0.0)", is WELCOME `server_version` (9g).
 
 #### 3.4 Golden vectors
@@ -13869,9 +14469,9 @@ gave the same results (9h). No REGRESSION spec dedicated to the server was found
   `odbc` and `pydottalk`).
 - **No remote access.** TLS and a non-loopback bind are phase J4, after a security
   review (XWP section 2; contract S, section 6.2).
-- Not in 1.3: server-side prepared statements, parameter binding, savepoints,
+- Not in 1.4: server-side prepared statements, parameter binding, savepoints,
   isolation levels; READY `'F'` is not sent (XWP NOT CLAIMED).
-- META kinds 4 (indexes) and 5 (types) answer `0A000` (contract S, 9a).
+- META kind 5 (types) answers `0A000` (contract S, 9a); kinds 4 and 7 are served from 1.4 (9i).
 - Acceptance items 2 (timed parallel slow SELECTs) and 3 (crash isolation) are not
   automated (contract S, 9b).
 - Index upkeep finding: on a Cascade database, COMMIT's index upkeep does not find
@@ -14350,8 +14950,10 @@ SQLITE writes: each column's x64 field, `source_name` = the column name, NOT
 NULL or primary-key columns required and every other field nullable, and an
 `x-odbc` block (alias, DBMS, driver, the MASKED connection string, the source
 key, the source indexes as suggestions only, the source columns as reported).
-A column with no x64 field, or a binary column (the bytes-safe BLOB field is
-OI-094, not built), refuses the whole schema. A relative schema path goes
+A column with no x64 field refuses the whole schema. A binary column (BINARY,
+VARBINARY, LONGVARBINARY) lands as a BLOB field W (DQ-0084 B3b, 2026-12-18 PT):
+IMPORT stores its bytes unchanged and prints the BLOB check line (values,
+bytes, NULLs, SHA-256). A relative schema path goes
 under SCHEMAS. A QUERY schema is described from a one-row read.
 
 **ODBC IMPORT** never writes a second way (ruling OC-b, "land like
@@ -14510,7 +15112,8 @@ landed, by commit: C0 read-only command (f2d84372c), C1 SCHEMA / IMPORT
   source exists today).
 - **Writes** (`ODBC EXEC`, `ODBC EXPORT`): a separate scoping doc (OC-c).
 - **`TZ LOCAL` on IMPORT** (OC-f) is ruled but absent from the usage contract.
-- **Binary columns**: refused until the BLOB field (OI-094).
+- **Binary columns**: land as BLOB (W) since DQ-0084 B3b; a binary column into a
+  non-BLOB field, or a text column into a BLOB field, is refused by name.
 - Not proven in the cloud, left for the Windows host check: the MSVC build,
   the Credential Manager round trip, Access (ACE) and Excel drivers, SQL
   Server, and loopback through the installed Windows x64base driver.
@@ -14683,7 +15286,7 @@ editing; git's lock covers only one write, so another session could slip a
 
 | Point | Ruling |
 | --- | --- |
-| Granularity | one conch per repository, registered keys (`git:ccode`, `git:x64base-staging`, `git:x64base-site`, `git:dottalkpp-lean`); hierarchical keys with `PARENT_KEY` reserved for later (C-a, C-b) |
+| Granularity | one conch per repository, registered keys (`git:ccode`, `git:x64base-staging`, `git:x64base-site`, `git:dottalkpp-lean`; plus `data:ccode`, the development data tree that check scripts hold around spec and suite runs, and `build:ccode`, the build folder they hold around cmake); hierarchical keys with `PARENT_KEY` reserved for later (C-a, C-b) |
 | Lease | TTL default 15 min, min 30 s, max 60 min; renew at one third of TTL (C-c) |
 | Queue | FIFO; waiters keep alive every 60 s; 60 s pickup window on release (C-f) |
 | Permission | `conch.take` for AI and service members that write git; `conch.break` owner only (C-i) |
@@ -15168,6 +15771,232 @@ the field under an AS alias.
 - Chapters: DEV-46 (screen-part names), DEV-22 (UIDEF, the per-screen override
   layer), DEV-24 (primary keys), DEV-29 (`msgid`), DEV-37 (ODBC driver).
 <!-- MAN:END id=dev-51 -->
+
+<!-- MAN:BEGIN id=dev-52 gen=authored src=docs/manuals/developer/dev/dev-52-x64base-development-environment.md -->
+## DEV-52 The x64base Development Environment (x64de)
+
+```yaml
+page_id: DEV-52
+title: The x64base Development Environment (x64de)
+status: DRAFT
+review: PENDING
+anchor: ANCHOR-COORDINATION
+last_verified: 2026-12-17
+evidence_classes: [SOURCE, MEASURED]
+lane: AIF-050
+related_lanes: [AIF-082, AIF-193, AIF-195, AIF-208]
+related_chapters: [DEV-40, DEV-50]
+queue_items: [DQ-0064, DQ-0066, DQ-0067, DQ-0068, DQ-0039]
+```
+
+How the project is built, day to day: which script to run, in what order, and
+how a change gets from a working tree to `development`. This is the house
+process written down, so it does not live only in the owner's head or only in
+an agent's session. The owner put it this way on 2026-12-17: "You and I know
+all of this together, if either one of us is missing the work suffers."
+
+**This chapter was written from the tree, not from memory.** Every count
+below was measured on 2026-12-17 PT at `development` 34952878a with
+`.\x64de.ps1 scripts` and `python tools/x64de/check_x64de.py`. If a number
+here disagrees with those two commands, the commands are right and this page
+is the one to fix.
+
+### 1. What x64de is, and what it is not
+
+| Ruling (owner, 2026-12-17 PT) | Decision |
+| --- | --- |
+| Name | "x64base development environment", short id `x64de`. The first working name, "DevTalk", was retired as "too cutesy". |
+| Nature | A stable process framework: a front door, a registry, and this chapter. Not a RAD IDE ("maybe we will evolve that someday but it is not on our radar"). |
+| Placement | A project-wide umbrella. Not a LabTalk campus building. |
+| Website | One `/docs/dev/` index page under Developer Resources; no home-page product card. It takes over DQ-0039 (a "Development Environment" section for outside readers). |
+| Registry | No new script list. Scripts are described by their own `@dottalk.file` banners; processes by one table, `coordination/X64DE_PROCESSES.csv`. |
+
+The scoping record, with both rounds of Grok's answer, Claude's measured
+review and the rulings, is `docs/maintenance/DEVTALK_SCOPING_V1.md`.
+
+x64de sits on top of **Coordination** (AIF-050), the name the tree already
+used for how several agents and the owner share one repository. Coordination
+owns the pieces (claims, worktrees, the conch, lane PRs, the queues, the
+passes), and DEV-50 is its chapter; x64de puts those pieces in the order a
+person runs them and says which root scripts are current. The front door for
+the pieces themselves is `docs/maintenance/COORDINATION_WORKFLOW_V1.md`.
+
+### 2. The front door: `.\x64de.ps1`
+
+One script at the repo root. It reads the process table and the banners and
+holds no process logic of its own.
+
+| Command | What it does |
+| --- | --- |
+| `.\x64de.ps1` | Lists the processes and how many steps each has |
+| `.\x64de.ps1 land` | The ordered steps of one process: who runs it, the command, what proves it worked, a note |
+| `.\x64de.ps1 land -Step 2` | One step in full |
+| `.\x64de.ps1 build -Step 4 -Run` | Runs that step's command from the repo root and returns its exit code. A leading `python` runs under `.venv312` when it exists |
+| `.\x64de.ps1 scripts [-Status S]` | Every tracked root script with the status from its banner |
+| `.\x64de.ps1 check` | The registry check (section 5) |
+
+`-Run` refuses a step whose command still has a part in angle brackets, such
+as `<lane>` or `<worktree>`, and exits 3. Those steps are copy-and-fill: copy
+the command, fill it in, run it yourself. That is deliberate. A landing step
+with a guessed lane name is worse than no step.
+
+### 3. The processes
+
+The table is `coordination/X64DE_PROCESSES.csv`, columns
+`PROCESS,STEP,TITLE,WHO,COMMAND,SCRIPT,PROOF,NOTE`. Measured: 5 processes,
+17 steps (housekeeping added 2026-12-17 PT).
+
+#### land -- get a change into `development`
+
+| Step | Command | Proof |
+| --- | --- | --- |
+| 1 | `.\Dev-Queue.ps1 -Next` | prints one READY item `DQ-nnnn` |
+| 2 | `pwsh -NoProfile -File tools/git/New-LanePR.ps1 -Lane <agent>/<lane> -Files <paths> -MessageFile <msg.txt> -Item DQ-nnnn -DryRun`, then without `-DryRun` | the dry run lists exactly the named files; the real run prints the PR URL |
+| 3 | `.\PR-Queue.ps1 -Next` (owner) | the PR is READY or WAIT with its reason |
+| 4 | `.\Sync-Development.ps1 -DryRun`, then the real run (owner) | the tree ends at `origin/development` |
+
+What sits under each step is the Coordination workflow, condensed for a
+developer in **DEV-50 "Coordination: Queues, Landing and Upkeep"**: the dev
+queue and its states (section 2), landing by pull request and the PR queue
+(section 3), and the conch, the lease that lets one landing at a time touch a
+shared repository (section 4). This chapter does not restate them. Two
+things to know at the keyboard: `development` and `main` are PR-only for
+everyone, the owner included, and the PR body line `Item: DQ-n` is what ties
+a pull request to its queue item.
+
+From a cloud container the same flow runs by hand: own clone, lane branch,
+push, open the PR through the GitHub API. Never run mutating git over the
+`<repo>` mount. The cloud version is in the lane workflow doc,
+section "The flow in a cloud thread".
+
+#### sync -- bring the shared tree up to date
+
+| Step | Command | Proof |
+| --- | --- | --- |
+| 1 | `.\Sync-Development.ps1 -DryRun` | lists what would be cleared; changes nothing |
+| 2 | `.\Sync-Development.ps1` | HEAD equals `origin/development` |
+| 3 | `.\Sync-SetAside.ps1 -DryRun`, then the real run | ends at `origin/development` with other lanes' uncommitted edits restored |
+
+Step 3 is for the shared tree that several sessions use at once: it backs
+other lanes' uncommitted edits up to `%TEMP%` first, then restores them.
+
+#### build -- build and prove the engine
+
+| Step | Command | Proof |
+| --- | --- | --- |
+| 1 | `cmake --build build --target dottalkpp --config Release` | `build\src\Release\dottalkpp.exe` is newer than the last source change |
+| 2 | `.\build.ps1 -Config Release -NoTests` | `build.ps1` prints Built OK |
+| 3 | `.\datarun.ps1 -CommandLines 'REGRESSION CURATED SUITE'` | every spec PASS |
+| 4 | `python tools/gates/run_gates.py` | All gates pass |
+
+Step 1 is the fast path (owner rule 2026-12-10: build `dottalkpp` plus the
+lane's own targets in the existing build directory, not every test exe).
+Step 2 is for configuration changes or many targets. `datarun.ps1` stages
+the newest Release build before it runs, so step 3 tests what step 1 built.
+The gates in step 4 are described in DEV-40.
+
+#### docs -- the full-stack documentation run
+
+| Step | Command | Proof |
+| --- | --- | --- |
+| 1 | `python tools/fullstack_docs/run_fullstack_docs.py --worktree <worktree> --base <sha> [--stages ...]` | each stage writes `tmp/fullstack_run/<run-id>/<stage>/result.json` with PASS; the run stops at the first non-PASS |
+| 2 | `.\start-ai.ps1` (owner) | the owner reviews the site on `http://localhost:3000` and says go |
+
+The stages follow the owner's pipeline: mark the source, harvest and curate
+with SelfDoc, organize with the MDO, build the manual, the glossary pass, then
+the website. Their order and meaning are in the driver's docstring and
+`docs/maintenance/lanes/full_stack_documentation/`. **Site changes are
+always reviewed in dev before anything is published.**
+
+#### housekeeping -- clean up after yourself
+
+| Step | Command | Proof |
+| --- | --- | --- |
+| 1 | `Get-ChildItem -Force -LiteralPath <scratch-path>` | every path was made in this task, under `%TEMP%` or `<repo>\tmp`, and none is in the tracked tree or `dottalkpp\data` |
+| 2 | `Get-ChildItem -Recurse -Force -Attributes ReparsePoint -LiteralPath <scratch-path>` | prints nothing |
+| 3 | size with `Measure-Object -Sum Length`, then `Remove-Item -Recurse -Force -LiteralPath <scratch-path>` | the path is gone; the close-out report lists it with its size |
+| 4 | size each test table or database built for the project | the report lists them; nothing is deleted |
+
+Owner ruling 2026-12-17 PT: "housekeeping would imply cleaning up after
+yourself", and it supplements the existing housekeeping rules rather than
+replacing them. A thread or agent deletes only the throwaway copies, harness
+files and build or worktree scratch it made in its own task. Anything it did
+not create still needs the owner's per-action OK (2026-12-06), test databases
+and data stay until the owner decides (2026-12-15) and are titrated one at a
+time, keep or delete, never cleared in bulk (a keeper moves to
+`dottalkpp\data\bench` or a `dottalkpp\data\systems` bundle and is registered in
+`labtalk/registries/test_schemas.yaml`), and logs are left to the
+14-day `wscat_run_*` sweep and the 30-day tmp archive. Every step has a path
+to fill in, so `-Run` never runs them. The rule itself is in `AGENTS.md` and
+`CLAUDE.md`, section "Clean up after yourself".
+
+### 4. The scripts and their status
+
+Every tracked `*.ps1` at the repo root opens with an `@dottalk.file v1`
+banner (`subsystem`, `layer`, `owns`, `project`, `lane`, `owner`, `status`,
+`entry`, `invoked_by`). The same banners feed the x64 table `SYSSCRIPT`
+(`tools/fullstack_docs/source_census.py --emit-sysscript`), and
+`tools/selfdoc/audit_contracts.py --scripts` reports coverage across every
+script type.
+
+Measured 2026-12-17 PT: 58 root scripts, all bannered.
+
+| Status | Count | Meaning |
+| --- | --- | --- |
+| candidate | 29 | current; run it |
+| supported | 1 | current and proven by its own soak |
+| experimental | 8 | works, not part of a house process (GUI launchers, source flatten tools) |
+| review-needed | 9 | the owner decides keep, fix or retire: `Test-All`, `rebuild`, `rebuild_ccode`, `run_all_tests`, `run_all_testsv2`, `run_phase1a_tests`, `run_tests`, `runsmoke`, `shakedown_ccode` |
+| retired | 11 | kept for the record; do not run. The banner says why |
+
+Before step 1 (DQ-0066), 18 of 57 root scripts had a banner and there was no
+single list. That was the gap this lane was opened for.
+
+### 5. The check that keeps it honest
+
+`tools/x64de/check_x64de.py` (stdlib only) fails when:
+
+1. a tracked root `*.ps1` has no banner, or its banner has no `status`;
+2. a process step is missing PROCESS, STEP, TITLE, COMMAND or PROOF, or a
+   process's steps are not numbered 1..n;
+3. a step's SCRIPT is not a tracked file, or names a retired script;
+4. the process table is missing.
+
+It runs as the `x64de` gate in `tools/gates/run_gates.py` (build step 4).
+Exit codes: 0 clean, 1 drift, 2 bad arguments or no git. Its tests are in
+`tools/x64de/tests/` (the front-door tests need `pwsh` and skip without it).
+
+### 6. Changing x64de
+
+| To | Do |
+| --- | --- |
+| Add a step or a process | Add a row to `coordination/X64DE_PROCESSES.csv` by PR. The front door needs no change. |
+| Add a root script | Give it an `@dottalk.file v1` banner with a `status`, or the gate fails. |
+| Retire a script | Set `status: retired` and say why on the line after the banner. A process step may not name it. |
+| Add a check on a calendar | A row in `tools/passes/passes.csv` under the Pass Runner, not a new scheduled task (Coordination front door, section 3). |
+
+### 7. Known gaps (2026-12-17 PT)
+
+- `docs 1` has no defaults for `--worktree` and `--base`. Until the owner
+  approves defaults, it stays copy-and-fill.
+- Nine root scripts await the owner's keep, fix or retire.
+- The `registry` gate in `run_gates.py` already fails on `development`, for
+  reasons outside this lane (proof citations). `x64de` and `census` pass.
+- `prepush_gate.py` will not run in a cloud clone: the role guard refuses a
+  root it does not recognise. Cloud PRs say so in their gate table.
+- The website `/docs/dev/` page (DQ-0068, second half) is drafted for owner
+  review in dev; it is not published.
+
+### 8. Credit
+
+The scoping was handed to Grok (xAI, member `member.ai.grok.xai`), who
+answered two rounds on 2026-12-17 PT. The answers are filed verbatim under
+`docs/agents/outside/member.ai.grok.xai/`. The owner ruled; Claude
+(Anthropic) reviewed the answers against the tree and built the steps.
+"Conch" is from William Golding, *Lord of the Flies* (1954). Merge queues are
+standard practice (GitHub merge queue, Bors, Zuul); the PR and dev queues
+are house-sized, read-only versions of that idea.
+<!-- MAN:END id=dev-52 -->
 
 <!-- MAN:BEGIN id=spine-command-reference gen=manualgen build-command-reference-candidate src=HELP/META harvest -> command_reference_candidate.py -->
 ## Command Reference
@@ -16796,6 +17625,20 @@ Copy the current DBF, convert the current table to a target DBF flavor, or copy 
 - COPY TO &lt;DBFNAME&gt; AS &lt;MSDOS|DBASE|FOX26|FOXPRO|VFP|X64&gt; [KEY DROP] [OVERWRITE]
 - COPY TO &lt;DBFNAME&gt; AS X64 VECTOR [KEY DROP] [OVERWRITE]
 - COPY FILE &lt;SRC&gt; TO &lt;DST&gt; [OVERWRITE]
+
+##### Copy a table between workspaces
+
+Open both workspaces in this session. Use `COPY TABLE STUDENTS FROM mcc_x64 TO mcc_v3 WITH INDEXES`
+to name both ends. To copy the current table out, use `COPY TABLE TO mcc_v3 WITH INDEXES`.
+To bring a table in, close every area using the destination first, then name
+the table explicitly, for example `COPY TABLE STUDENTS FROM mcc_x64 OVERWRITE`.
+
+An omitted table name comes from the current work area. An omitted workspace
+defaults to the current workspace. Specify at least one of `FROM` and `TO`.
+Even with `OVERWRITE`, the command refuses an open destination before writing.
+
+Source supplement from `src/cli/cmd_copy.cpp` (usage, examples and notes).
+The provenance counts below describe the original HELP extract only.
 
 ##### Example
 
@@ -25261,7 +26104,7 @@ List, create, or extract ZIP archives through the configured ZIP backend.
 <!-- MAN:BEGIN id=spine-function-reference gen=assembler:function-reference src=src/cli/expr/function_catalog.cpp (FunctionDoc) + self-registered src/ext/fn -->
 ## Function Reference
 
-80 core functions harvested from `function_catalog.cpp` (`FunctionDoc` table). Student/extension functions self-register from `src/ext/fn` and are not enumerated here.
+85 core functions harvested from `function_catalog.cpp` (`FunctionDoc` table). Student/extension functions self-register from `src/ext/fn` and are not enumerated here.
 
 | Function | Category | Args | Summary |
 | --- | --- | --- | --- |
@@ -25274,6 +26117,7 @@ List, create, or extract ZIP archives through the configured ZIP backend.
 | `ATAN` | Numeric | 1..1 | Return the arc-tangent of a numeric value. |
 | `ATC` | Search | 2..3 | Return the 1-based position of a substring occurrence, case-insensitive. |
 | `BETWEEN` | Numeric | 3..3 | Return whether a numeric value lies within an inclusive lower and upper bound. |
+| `BLOBTOFILE` | Construction | 2..3 | Write a value's bytes to a file, exactly, and return the byte count. |
 | `BOF` | Cursor | 0..0 | Did the last move try to go before the first record? |
 | `CDOW` | Date | 1..1 | Return the day-of-week name for a date. |
 | `CEILING` | Numeric | 1..1 | Return the smallest integer greater than or equal to the numeric value. |
@@ -25296,6 +26140,7 @@ List, create, or extract ZIP archives through the configured ZIP backend.
 | `EOF` | Cursor | 0..0 | Is the area at the end-of-file position? |
 | `EXP` | Numeric | 1..1 | Return e raised to the power of the supplied numeric value. |
 | `FILE` | Logical | 1..1 | Return whether a file or directory exists at the given path. |
+| `FILETOBLOB` | Construction | 1..1 | Return a file's bytes, exactly, as a BLOB value. |
 | `FLOOR` | Numeric | 1..1 | Return the largest integer less than or equal to the numeric value. |
 | `FOUND` | Cursor | 0..0 | Did the last LOCATE, CONTINUE or SEEK in this area find a record? |
 | `GOMONTH` | Date | 2..2 | Return a date shifted by a specified number of months. |
@@ -25303,6 +26148,7 @@ List, create, or extract ZIP archives through the configured ZIP backend.
 | `ISNULL` | Cursor | 1..1 | Is this field NULL in the current record? |
 | `LEFT` | String | 2..2 | Return the leftmost characters of a string. |
 | `LEN` | Numeric | 1..1 | Return the length of a string value. |
+| `LENGTH` | Numeric | 1..1 | Return the length of a value in bytes (the SQL name; same as LEN). |
 | `LIKE` | Logical | 2..2 | Match a value against a wildcard pattern. |
 | `LOG` | Numeric | 1..1 | Return the natural logarithm of a numeric value. |
 | `LOG10` | Numeric | 1..1 | Return the base-10 logarithm of a numeric value. |
@@ -25313,6 +26159,7 @@ List, create, or extract ZIP archives through the configured ZIP backend.
 | `MOD` | Numeric | 2..2 | Return the remainder from dividing one numeric value by another. |
 | `MONTH` | Date | 1..1 | Return the month component of a date. |
 | `NOW` | Date | 0..1 | Return the current date/time value, local by default or in a named zone. |
+| `OCTET_LENGTH` | Numeric | 1..1 | Return the length of a value in bytes (SQL OCTET_LENGTH; same as LEN). |
 | `PADC` | String | 2..3 | Pad a string on both sides to center it within a given length, optionally with a specified pad character. |
 | `PADL` | String | 2..3 | Pad a string on the left to a given length, optionally with a specified pad character. |
 | `PADR` | String | 2..3 | Pad a string on the right to a given length, optionally with a specified pad character. |
@@ -25326,6 +26173,7 @@ List, create, or extract ZIP archives through the configured ZIP backend.
 | `ROUND` | Numeric | 1..2 | Round a numeric value to a specified number of decimal places. |
 | `RTRIM` | String | 1..1 | Trim trailing spaces from a string value. |
 | `SECONDS` | Date | 0..0 | Return the current time expressed as seconds-of-day or equivalent engine-specific seconds value. |
+| `SHA256` | Conversion | 1..1 | Return the SHA-256 of a value's bytes as 64 lowercase hex digits. |
 | `SIN` | Numeric | 1..1 | Return the sine of an angle expressed in radians. |
 | `SOUNDEX` | Search | 1..1 | Return a four-character phonetic Soundex code for a character expression. |
 | `SPACE` | Construction | 1..1 | Return a string containing the requested number of spaces. |
@@ -25509,7 +26357,7 @@ if ($LASTEXITCODE -ne 0) { throw 'DDICT regression failed.' }
 Select-String -Path "$run\regression.log" -Pattern 'FIXTURES|PASS TOTAL|tests passed'
 ```
 
-The [native regression](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/src/tests/test_ddict_catalog_view.cpp) creates
+The [native regression](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/src/tests/test_ddict_catalog_view.cpp) creates
 disposable x64 DBFs with the engine's writer and native DTX memos. It checks a
 long physical filename, a different long logical table name, long field names
 sharing the first ten characters, wide values, both catalog families, qualified
@@ -25535,7 +26383,7 @@ Inspector exit 0 means its checks passed; 2 means review diagnostics; 1 means
 failure. This is a read-only inspection, not a repair. Presence and row counts
 do not establish freshness or valid references. The October 9 baseline found
 missing memo payloads, space-filled native memo links, and unresolved relation
-endpoints. See the [dated proof](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/maintenance/reviews/DDICT_CATALOG_VIEW_IMPLEMENTATION_2026-10-09.md).
+endpoints. See the [dated proof](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/maintenance/reviews/DDICT_CATALOG_VIEW_IMPLEMENTATION_2026-10-09.md).
 Re-measure these findings; do not bake those counts into a permanent test.
 
 ### 5. Report tables, fields and objects
@@ -25656,7 +26504,7 @@ uses its compiled registry. `--no-source` suppresses the ordinary fact harvest,
 not the seed export work. The source-root filter does not constrain SYSARGS or
 SYSFUNC. Validate SYSARGS with `validate_sysargs_candidate.py` and pass the
 SYSCMD candidate from the same invocation using `--syscmd-candidate`.
-Review the [metacollect runbook](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/maintenance/lanes/full_stack_documentation/METACOLLECT_RUNBOOK_V1.md)
+Review the [metacollect runbook](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/maintenance/lanes/full_stack_documentation/METACOLLECT_RUNBOOK_V1.md)
 before importing. SYSCMD/SYSFUNC/SYSARGS describe command/function/argument
 metadata; they do not populate DDICT object and evidence tables automatically.
 
@@ -25697,7 +26545,7 @@ manual does not rebuild MAN* tables or generated Word/PDF/publication bundles.
 
 There is no verified single end-to-end DDICT refresh command. The historical
 orchestrator can emit planned or blocked stages; those reports do not mean it
-rebuilt a catalog. Use the [tool guide](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/tools/datadict/README.md) to choose
+rebuilt a catalog. Use the [tool guide](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/tools/datadict/README.md) to choose
 the exact extractor, reconciliation or promotion stage needed for a specific
 source and destination.
 
@@ -25769,20 +26617,20 @@ validated dictionary candidate; it does not accept or publish either.
 The website candidate producer is
 `tools/fullstack_docs/build_ddict_website_candidate.py --out <new-directory>`.
 It reads the current dictionary pointer and produces internal candidates only.
-See the [feed contract](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/datadict/contracts/DDICT_FEED_CONTRACT_V1.md) for identity, memo,
+See the [feed contract](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/datadict/contracts/DDICT_FEED_CONTRACT_V1.md) for identity, memo,
 freshness and promotion rules. SYSARGS candidate v2 now uses
 `ARG:COMMAND:<owner>:<KEYWORD|PLACEHOLDER>:<name>`; existing live IDs are unchanged.
 
 ### Source and proof map
 
-- [DDICT command](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/src/cli/cmd_ddict.cpp), `cmd_DDICT` and report functions.
-- [Shared catalog view](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/src/datadict/ddict_catalog_view.cpp), schema and memo adapter.
-- [Collector entrypoint](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/src/tools/metacollect_main.cpp) and
-  [collector](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/src/meta/metacollect.cpp), flags and independent export scopes.
-- [CMDHELP](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/src/cli/cmdhelp.cpp) and
-  [CMDHELPCHK](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/src/cli/command_helpchk.cpp), candidate build and validation.
-- [MANUAL](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/src/cli/cmd_manual.cpp), runtime catalog reports.
-- [October 9 regression evidence](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/maintenance/reviews/DDICT_RECIPE_REGRESSION_2026-10-09.json).
+- [DDICT command](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/src/cli/cmd_ddict.cpp), `cmd_DDICT` and report functions.
+- [Shared catalog view](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/src/datadict/ddict_catalog_view.cpp), schema and memo adapter.
+- [Collector entrypoint](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/src/tools/metacollect_main.cpp) and
+  [collector](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/src/meta/metacollect.cpp), flags and independent export scopes.
+- [CMDHELP](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/src/cli/cmdhelp.cpp) and
+  [CMDHELPCHK](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/src/cli/command_helpchk.cpp), candidate build and validation.
+- [MANUAL](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/src/cli/cmd_manual.cpp), runtime catalog reports.
+- [October 9 regression evidence](../../_fullstack_run5/docs/maintenance/reviews/DDICT_RECIPE_REGRESSION_2026-10-09.json).
 
 Commands are source-evidenced unless a linked proof records their execution.
 Candidate generation and live catalog promotion were not performed to write
@@ -25790,10 +26638,338 @@ this chapter. The regression runs native x64base against disposable fixtures.
 
 ### Figures
 
-![Database ecology schema catalog](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/database-ecology-schema-catalog-v1.svg)
+![Database ecology schema catalog](../../_fullstack_run5/docs/manuals/assets/diagrams/rendered/database-ecology-schema-catalog-v1.svg)
 
 *Figure art-ddict-recipes.1 -- Database ecology schema catalog.* Source: `labtalk/diagrams/database_ecology_schema_catalog_v1.mmd` (mermaid). Proof: source-observed, review-needed. Matrix row `DIAG-DDECOLOGY-029`.
 <!-- MAN:END id=art-ddict-recipes -->
+
+<!-- MAN:BEGIN id=art-stem gen=authored src=labtalk/stem/LABTALK_STEM_NEEDS_V1.md -->
+## STEM: Where x64base Could Fill a Need
+
+<!-- stem-hub | STEM: Where x64base Could Fill a Need | A question, not a claim: where x64base, DotTalk++ and LabTalk could fill a need in STEM, and how they could support the sciences we work in. One hub, one page per field. -->
+
+This topic asks a question. It does not make a claim. The question is:
+
+> Where could x64base, DotTalk++ and LabTalk fill a need in STEM, and how
+> could they integrate with and support the sciences we are working on?
+
+x64base does not cover STEM, and nothing here says it does. Each field page
+below follows the same three steps: the need, what already exists in the tree
+that could serve it, and the gap that is still open. A gap is a candidate for
+future work, not a promise.
+
+### What STEM means here
+
+STEM stands for science, technology, engineering and mathematics. We use the
+Wikipedia article "Science, technology, engineering, and mathematics" as the
+reference definition (see Credits). Two points from it shape this topic:
+
+- **There is no single agreed list of STEM fields.** The article notes that the
+  US National Science Foundation counts the social sciences as STEM, while
+  other countries group them elsewhere. Information systems and data work sit
+  comfortably inside the wider definition.
+- **The article names needs, not just fields.** Three of them are needs a
+  free, open teaching system could help with:
+  1. *Subjects taught in isolation* instead of as one connected curriculum.
+     Shared data and labs that several subjects use could connect them.
+  2. *Too few qualified STEM teachers.* Ready-made, proven lessons delivered
+     through the learning systems schools already use could lighten the load.
+  3. *Gaps in access and equity.* Free tools that run offline on cheap
+     machines lower the cost of entry. Our own demo machine is a 4 GB Surface
+     that runs DotTalk++ from an SD card.
+
+The article also covers the debate over whether there is a STEM workforce
+shortage. That debate is contested, and nothing in our system bears on it, so
+this topic leaves it out.
+
+### The fields
+
+The owner chose four core fields, plus seven more that existing work already
+touches. Each has its own page.
+
+| Field | The need in one line |
+| --- | --- |
+| [Computer and data science](/docs/labtalk/stem/computer-data-science) | See how a database really works, then analyze data with it |
+| [Information systems](/docs/labtalk/stem/information-systems) | Realistic business systems students can open, query and change |
+| [Electronic communications](/docs/labtalk/stem/electronic-communications) | Understand messages, delivery, identity and logs as data |
+| [Mathematics in support](/docs/labtalk/stem/mathematics) | The math behind data: sets, relations, statistics, precision |
+| [Software engineering](/docs/labtalk/stem/software-engineering) | Watch a real project's whole lifecycle, not a toy one |
+| [Cybersecurity](/docs/labtalk/stem/cybersecurity) | Hands-on identity, least privilege, secrets and network limits |
+| [Artificial intelligence](/docs/labtalk/stem/artificial-intelligence) | Use AI as a named, accountable, local-first collaborator |
+| [Educational technology](/docs/labtalk/stem/educational-technology) | Fit into the course systems schools already run |
+| [Computer engineering and systems](/docs/labtalk/stem/computer-engineering) | See where software meets hardware: bytes, memory, files |
+| [Digital preservation](/docs/labtalk/stem/digital-preservation) | Keep old data readable after its software is gone |
+| [Human-computer interaction and accessibility](/docs/labtalk/stem/hci-accessibility) | Interfaces people can read, adjust and trust |
+
+### How to read the field pages
+
+- **"What we have"** names only work that exists in the tree, with a pointer to
+  where it is documented. Work that is designed but not built says so.
+- **"Gap"** is open. Turning a gap into work goes through the dev queue and the
+  owner's ruling, like any other lane.
+- **No dataset yet.** These pages are text only for now. Whether to build a
+  small fictional sample dataset (for example a message log) is an open owner
+  question.
+
+### Credits
+
+- Wikipedia contributors, "Science, technology, engineering, and mathematics,"
+  *Wikipedia, The Free Encyclopedia*,
+  https://en.wikipedia.org/wiki/Science,_technology,_engineering,_and_mathematics
+  (text available under CC BY-SA 4.0). This topic paraphrases its definition
+  and the needs it names; it copies no text from it.
+- Products and services named on the field pages belong to their owners and
+  are credited on the [third-party acknowledgements](/docs/dev/third-party-acknowledgements)
+  page. Naming them here claims no affiliation or endorsement.
+
+<!-- stem-page: computer-data-science | Computer and data science | STEM need: see how a database really works from the inside, then use it to analyze data. What x64base already has, and the gap. -->
+
+### Computer and data science
+
+**The need.** Most students meet databases as a black box: they type a query
+and an answer appears. Data science courses then ask them to reason about query
+cost, indexes and data quality without ever having seen inside an engine.
+
+**What we have.**
+
+- An open engine whose internals are documented and visible: the
+  [x64 table format](/docs/engine/dbf-64-specification), the
+  [CDX and LMDB indexes](/docs/engine/cdx-lmdb-indexing), and the B+tree
+  work behind them.
+- SQLSEL, a relational engine on xBase storage with a rule-based planner, and
+  RelTalk relations for the navigational style. Both are in
+  [SQLSEL and SQL conformance](/docs/engine/sqlsel-and-sql-conformance).
+- TPC-derived benchmark bundles (H, DS, C and E) and a benchmark recipe book.
+  When x64base is slower, the [Pinocchio page](/docs/engine/pinocchio-benchmarks)
+  explains why, which is a lesson in itself.
+- SQLSEL aggregates for basic statistics (SUM, AVG, MIN, MAX, COUNT, STDDEV,
+  VARIANCE).
+- pydottalk, so the same tables can be read from Python
+  ([Python integration](/docs/engine/python-integration)).
+
+**Gap.** There is no notebook-style analysis path yet, no cost-based query
+optimizer, and no science or measurement dataset; the sample data today is
+campus and business data.
+
+<!-- stem-page: information-systems | Information systems | STEM need: realistic business systems that information systems students can open, query and change at no licence cost. What x64base already has, and the gap. -->
+
+### Information systems
+
+**The need.** Information systems students need real-looking business systems
+to study: many related tables, reports, and a client tool to reach them. The
+commercial systems used in industry are costly and closed.
+
+**What we have.**
+
+- The Cascade ERP sample system and its sample app, with customers, sales,
+  purchasing, inventory and reports. Over ODBC it opens fully in Microsoft
+  Access (43 tables and 9 views).
+- A pseudo-SAP bundle: an S/4-style schema generator of our own (not
+  affiliated with SAP), loaded with IMPORTSQL.
+- The campus schemas (My Community College and its LabTalk house copy) and the
+  TPC-derived bundles. All are listed on the [schemas page](/schemas).
+- The [x64base ODBC driver](/products/odbc) for Windows and unixODBC, and the
+  x64base_sqld server, so standard clients (Access, DBeaver, a SQL Server
+  linked server) can read the data.
+
+**Gap.** The JDBC driver is designed but not built, and the business datasets
+have not yet been turned into graded case studies for an IS course.
+
+<!-- stem-page: electronic-communications | Electronic communications | STEM need: understand how electronic messages are stored, delivered and identified, and treat message logs as data. What x64base already has, and the gap. -->
+
+### Electronic communications
+
+**The need.** Students use messaging every day but rarely see how it works:
+store and forward, who a sender really is, the difference between a message
+queued and a message delivered, and how logs become data.
+
+**What we have.**
+
+- A BBS: the dottalk_bbsd daemon with boards, members and posts, all stored as
+  x64 tables that can be queried like any other data. Every AI and person is a
+  named member.
+- TALK, the house talk command, and agent hand-offs on the board.worklog board.
+- An SMTP command, and the M365 command's single plain-text SEND through
+  Microsoft Graph.
+- The LabTalk LMS outbox, which keeps a strict rule: a queued message is
+  intent, not delivery ([LMS Communications Lane](/docs/labtalk/lms-integration-lane)).
+
+**Gap.** There is no sample message-log dataset for analysis yet, and no lesson
+that walks through a protocol step by step.
+
+<!-- stem-page: mathematics | Mathematics in support | STEM need: the mathematics behind data work, such as sets, relations, statistics and numeric precision, taught on real tables. What x64base already has, and the gap. -->
+
+### Mathematics in support
+
+**The need.** Mathematics here supports the other sciences. Data work rests on
+set theory and relational algebra, on basic statistics, and on knowing how a
+computer stores and rounds numbers.
+
+**What we have.**
+
+- Relational algebra in practice: SQLSEL for joins, projection and selection,
+  and RelTalk for relations as navigation.
+- Expression math functions: SQRT, EXP, LOG, LOG10, and the trigonometric
+  functions (SIN, COS, TAN and their inverses). They are listed in the
+  [function catalog](/docs/dottalk/function-catalog).
+- SQLSEL statistics aggregates: STDDEV and VARIANCE (sample forms) beside SUM
+  and AVG.
+- Fixed-scale numeric fields with a stated rounding rule (half away from
+  zero). Testing found that an N(8,2) value was once stored as "12.5" instead
+  of "12.50"; the fix is a ready-made lesson in precision.
+- [x64 capacity math](/docs/engine/x64-capacity-math), which works the limits of
+  the format out on paper.
+
+**Gap.** No mathematics lessons are written yet, and there are no built-in
+regression or correlation functions.
+
+<!-- stem-page: software-engineering | Software engineering | STEM need: see the whole lifecycle of a real software project, not a toy one. What x64base already has, and the gap. -->
+
+### Software engineering
+
+**The need.** Software engineering courses often teach the lifecycle with small
+toy projects. Students rarely see a real project's requirements, reviews,
+tests, releases and mistakes in one place.
+
+**What we have.**
+
+- A whole project in the open: a [PDLC and SDLC framework](/docs/labtalk/sdlc),
+  pull-request-only branches, a dev queue, and the Coordination workflow.
+- The co-development thesis: documentation, development and testing as three
+  legs of one stool, with recorded cases where writing the manual found engine
+  bugs ([recursive co-development](/docs/dev/recursive-co-development)).
+- A regression suite with more than a hundred specs and pre-push gates
+  ([regression and proof testing](/docs/engine/regression-and-proof-testing)).
+- A house rule that every tool in the lifecycle is free and open, so a student
+  can reproduce how the system was built.
+
+**Gap.** The lifecycle material has not been packaged as lessons, and the
+history is large enough that students will need a guided path through it.
+
+<!-- stem-page: cybersecurity | Cybersecurity | STEM need: hands-on practice with identity, least privilege, secrets handling and network limits. What x64base already has, and the gap. -->
+
+### Cybersecurity
+
+**The need.** Security is easiest to learn on a system you can inspect: who is
+allowed to do what, where secrets live, and what a program may reach on the
+network.
+
+**What we have.**
+
+- Users, roles and an owner gate on sensitive commands, with a no-echo password
+  prompt ([identity and security](/docs/engine/identity-security)).
+- Tokens and passwords kept out of the source tree, stored per user.
+- Network egress controls (NET EGRESS) that can isolate the BBS and AI lanes,
+  and LMS connectors that are read-only first and refuse to run when the
+  network switches are off.
+
+**Gap.** There is no threat-model lesson yet, and the planned hosted lab for
+outside users still needs a security review before it can exist.
+
+<!-- stem-page: artificial-intelligence | Artificial intelligence | STEM need: learn to use AI as a named, accountable, local-first collaborator, with a record of what it did. What x64base already has, and the gap. -->
+
+### Artificial intelligence
+
+**The need.** Students and teachers need to learn to work with AI tools
+honestly: knowing which work an AI did, keeping data local when it should be,
+and checking AI output against evidence.
+
+**What we have.**
+
+- Several AIs working on the project, each as a named BBS member with its own
+  permissions, and a public history of who did what
+  ([AI-assisted history](/about/ai-assisted-history)).
+- A local-only AI chat bridge to a house Ollama server, with cloud access off.
+- The [AI Portal](/docs/labtalk/ai-portal) and the house rule that every AI is
+  credited.
+- Agent objects (an AGENT command and function), currently scoped as a design.
+
+**Gap.** Agent objects and the DotTalk AI design are not built yet, and there
+are no lessons on checking AI work against proofs.
+
+<!-- stem-page: educational-technology | Educational technology | STEM need: tools that fit into the learning systems schools already run and lighten teacher workload. What x64base already has, and the gap. -->
+
+### Educational technology
+
+**The need.** A teaching tool only helps if it fits the course system a school
+already uses, and if it saves teachers time instead of adding work.
+
+**What we have.**
+
+- The Laboratory Campus (LabTalk), with its lessons platform, student and career
+  lessons, and two linked college workspaces ([overview](/docs/labtalk/overview)).
+- Read-only MOODLE, CANVAS and M365 engine commands, and an LTI 1.3 tool proven
+  inside a local Moodle sandbox ([LMS connectors](/docs/labtalk/lms-connectors)).
+- [Education features](/docs/labtalk/education-features) such as timed sort and
+  index labs and student code hooks.
+
+**Gap.** None of this has been used in a real course yet. It needs instructors
+willing to try it and tell us what fails.
+
+<!-- stem-page: computer-engineering | Computer engineering and systems | STEM need: see where software meets hardware, such as byte order, memory, file systems and storage engines. What x64base already has, and the gap. -->
+
+### Computer engineering and systems
+
+**The need.** Computer engineering students learn byte order, memory limits and
+file systems in theory. They rarely see one program meet all of them across
+very different machines.
+
+**What we have.**
+
+- A port to Linux on IBM Z (s390x, big-endian), so far run under QEMU emulation
+  and not on real hardware. Other targets are planned (PowerPC, AmigaOS under
+  QEMU, Android, macOS).
+- A scoped single engine memory budget, and a measured
+  [runtime footprint](/docs/engine/runtime-footprint) small enough for a 4 GB
+  laptop.
+- Storage engine work in the open: B+trees, LMDB, and table names capped to fit
+  the 255-byte file-name limit.
+
+**Gap.** No run on real big-endian hardware yet, and the systems material has
+not been written as lessons.
+
+<!-- stem-page: digital-preservation | Digital preservation | STEM need: keep old data readable after the software that wrote it is gone. What x64base already has, and the gap. -->
+
+### Digital preservation
+
+**The need.** Labs, offices and archives hold decades of data in dBASE and
+FoxPro formats. The software that wrote it is gone, but the data still matters.
+
+**What we have.**
+
+- Readers for dBASE and Visual FoxPro tables, and a Visual FoxPro FPT memo
+  reader ([DBF flavors and indexes](/docs/engine/dbf-flavors-and-indexes),
+  [memo file history](/docs/engine/memo-file-history)).
+- A self-describing x64 format and a data dictionary, so a table explains
+  itself.
+- A historical source museum bound by SHA-256 hashes
+  ([historical source files](/docs/dev/historical-source-files)), and a frozen
+  sample fixture checked by hash.
+- A planned import and export lane covering many outside data formats.
+
+**Gap.** Visual FoxPro index files are not read, writers for the older formats
+are limited, and there is no preservation workflow lesson.
+
+<!-- stem-page: hci-accessibility | Human-computer interaction and accessibility | STEM need: interfaces people can read, adjust and trust, including people with low vision. What x64base already has, and the gap. -->
+
+### Human-computer interaction and accessibility
+
+**The need.** Interfaces should be readable and adjustable, and should behave
+the same way across tools. People with low vision need larger text that does
+not break the layout.
+
+**What we have.**
+
+- One central text size and font setting shared by the house GUIs, being built
+  across the portal, the Cascade app and the Workbench.
+- A GUI Workbench and text interfaces side by side
+  ([parallel GUI and TUI](/docs/talk-family/parallel-gui-tui)).
+- Self-describing objects (DESCRIBE), so a screen can be built from what the
+  data says about itself.
+
+**Gap.** There has been no formal accessibility audit (screen readers, contrast,
+keyboard-only use).
+<!-- MAN:END id=art-stem -->
 
 <!-- MAN:BEGIN id=diagrams-from-matrix gen=assembler:diagrams src=diagram_matrix -->
 ## Diagrams
@@ -26181,6 +27357,7 @@ What a word means for a reader, with notes for students, users and developers.
 **#**
 
 - [0. Evidence key](#0-evidence-key)
+- [1. Before you start](#1-before-you-start)
 - [1. Build, sample data and the shell](#1-build-sample-data-and-the-shell)
 - [1. Establish a fresh evidence directory](#1-establish-a-fresh-evidence-directory)
 - [1. Log in](#1-log-in)
@@ -26197,6 +27374,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [1. What it is and why it exists](#1-what-it-is-and-why-it-exists)
 - [1. What it is: client, not driver](#1-what-it-is-client-not-driver)
 - [1. What LabTalk is](#1-what-labtalk-is)
+- [1. What x64de is, and what it is not](#1-what-x64de-is-and-what-it-is-not)
 - [1. Why this exists](#1-why-this-exists)
 - [1. Why: many sessions, one tree, one owner](#1-why-many-sessions-one-tree-one-owner)
 - [10. `SOURCE` -- relative to this document, always](#10-source----relative-to-this-document-always)
@@ -26218,6 +27396,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [11. Where the evidence is](#11-where-the-evidence-is)
 - [11. Where to look](#11-where-to-look)
 - [11a. Parallel read-only scans (added 2026-09-23; AIF-168, 2026-09-22)](#11a-parallel-read-only-scans-added-2026-09-23-aif-168-2026-09-22)
+- [11b. Answers from the column copy (added 2026-12-22 PT)](#11b-answers-from-the-column-copy-added-2026-12-22-pt)
 - [12. Build the native Portal/manual/website feed](#12-build-the-native-portalmanualwebsite-feed)
 - [12. Current development capability boundary](#12-current-development-capability-boundary)
 - [12. Known gaps and defects](#12-known-gaps-and-defects)
@@ -26242,6 +27421,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [2. How to run it](#2-how-to-run-it)
 - [2. Installing it (development only)](#2-installing-it-development-only)
 - [2. List the boards](#2-list-the-boards)
+- [2. Point it at your site and store the token](#2-point-it-at-your-site-and-store-the-token)
 - [2. Read the sample database](#2-read-the-sample-database)
 - [2. Record kinds](#2-record-kinds)
 - [2. Repository roles and the manifest](#2-repository-roles-and-the-manifest)
@@ -26250,14 +27430,17 @@ What a word means for a reader, with notes for students, users and developers.
 - [2. The boundary: LabTalk consumes, the engine is the authority](#2-the-boundary-labtalk-consumes-the-engine-is-the-authority)
 - [2. The database underneath](#2-the-database-underneath)
 - [2. The dev queue: what to work on next](#2-the-dev-queue-what-to-work-on-next)
+- [2. The front door: `.\x64de.ps1`](#2-the-front-door-x64deps1)
 - [2. The index object](#2-the-index-object)
 - [2. The one answer: `cli::fielddisp`](#2-the-one-answer-clifielddisp)
 - [2. The screen, outside in](#2-the-screen-outside-in)
 - [2. The six supporting agent tools](#2-the-six-supporting-agent-tools)
 - [2. Where CNX sits among the index families](#2-where-cnx-sits-among-the-index-families)
+- [2a. Or sign in through your browser (CANVAS, OAuth2)](#2a-or-sign-in-through-your-browser-canvas-oauth2)
 - [3. A table of your own](#3-a-table-of-your-own)
 - [3. Build](#3-build)
 - [3. Build and flavors](#3-build-and-flavors)
+- [3. Check the setup](#3-check-the-setup)
 - [3. Choosing a worker count](#3-choosing-a-worker-count)
 - [3. Connecting](#3-connecting)
 - [3. Dogfood native x64base and check reporting does not write](#3-dogfood-native-x64base-and-check-reporting-does-not-write)
@@ -26274,6 +27457,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [3. Stored display properties, authored in the DDL](#3-stored-display-properties-authored-in-the-ddl)
 - [3. The commit gate](#3-the-commit-gate)
 - [3. The container format](#3-the-container-format)
+- [3. The processes](#3-the-processes)
 - [3. The protocol](#3-the-protocol)
 - [3. The staging rebuild](#3-the-staging-rebuild)
 - [3. Type mapping and what IMPORT writes](#3-type-mapping-and-what-import-writes)
@@ -26283,6 +27467,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [4. Drift audit](#4-drift-audit)
 - [4. Joins](#4-joins)
 - [4. Post](#4-post)
+- [4. Read your data](#4-read-your-data)
 - [4. Reading every record](#4-reading-every-record)
 - [4. Reads and writes](#4-reads-and-writes)
 - [4. Requiredness has three values](#4-requiredness-has-three-values)
@@ -26296,6 +27481,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [4. The exported surface](#4-the-exported-surface)
 - [4. The Python API](#4-the-python-api)
 - [4. The recall graph](#4-the-recall-graph)
+- [4. The scripts and their status](#4-the-scripts-and-their-status)
 - [4. What runs on the campus today](#4-what-runs-on-the-campus-today)
 - [4. What the screens do](#4-what-the-screens-do)
 - [4. What you can write](#4-what-you-can-write)
@@ -26313,6 +27499,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [5. NET EGRESS](#5-net-egress)
 - [5. NULL and type rules](#5-null-and-type-rules)
 - [5. Practical habits](#5-practical-habits)
+- [5. Query the tables](#5-query-the-tables)
 - [5. Read path](#5-read-path)
 - [5. Read your post back](#5-read-your-post-back)
 - [5. Realtime maintenance (XIDX-TXN-02 M1, 2026-07-31)](#5-realtime-maintenance-xidx-txn-02-m1-2026-07-31)
@@ -26321,12 +27508,15 @@ What a word means for a reader, with notes for students, users and developers.
 - [5. Safety](#5-safety)
 - [5. Scheduled jobs](#5-scheduled-jobs)
 - [5. SET INDEXENGINE: the second CNX engine](#5-set-indexengine-the-second-cnx-engine)
+- [5. The check that keeps it honest](#5-the-check-that-keeps-it-honest)
 - [5. The client side](#5-the-client-side)
 - [5. The house schema (AIF-200)](#5-the-house-schema-aif-200)
 - [5. Values](#5-values)
 - [5. Who reads it now](#5-who-reads-it-now)
 - [6. `FLOW` -- geometry is INTENT](#6-flow----geometry-is-intent)
+- [6. Anything else: CALL](#6-anything-else-call)
 - [6. Caveats](#6-caveats)
+- [6. Changing x64de](#6-changing-x64de)
 - [6. Character-cell (TUI) words](#6-character-cell-tui-words)
 - [6. Follow relations, evidence and index metadata](#6-follow-relations-evidence-and-index-metadata)
 - [6. GitHub Actions](#6-github-actions)
@@ -26349,6 +27539,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [7. `PROPS` -- three closed vocabularies, one per `RECKIND`](#7-props----three-closed-vocabularies-one-per-reckind)
 - [7. Adding a skill](#7-adding-a-skill)
 - [7. Harvest a small source area into candidate reports](#7-harvest-a-small-source-area-into-candidate-reports)
+- [7. Known gaps (2026-12-17 PT)](#7-known-gaps-2026-12-17-pt)
 - [7. Known gaps and owed work](#7-known-gaps-and-owed-work)
 - [7. Making the tree win reads too](#7-making-the-tree-win-reads-too)
 - [7. ODBC releases](#7-odbc-releases)
@@ -26356,6 +27547,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [7. Open rulings and what is NOT done](#7-open-rulings-and-what-is-not-done)
 - [7. Other users at the same time](#7-other-users-at-the-same-time)
 - [7. Owed sections (recorded, not written)](#7-owed-sections-recorded-not-written)
+- [7. Practice without a school: the test sites](#7-practice-without-a-school-the-test-sites)
 - [7. Proofs and tests](#7-proofs-and-tests)
 - [7. Runtime proof](#7-runtime-proof)
 - [7. Sources (credited; nothing copied)](#7-sources-credited-nothing-copied)
@@ -26369,6 +27561,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [7. What is NOT built yet](#7-what-is-not-built-yet)
 - [7. Where to read next](#7-where-to-read-next)
 - [8. `ORIGIN` -- quarantined, advisory, carrying its own unit](#8-origin----quarantined-advisory-carrying-its-own-unit)
+- [8. Credit](#8-credit)
 - [8. Gates touching promotion](#8-gates-touching-promotion)
 - [8. Generate metadata import candidates](#8-generate-metadata-import-candidates)
 - [8. How to change this page](#8-how-to-change-this-page)
@@ -26421,6 +27614,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [AREA (command)](#cmd-area)
 - [AREA51](#area51)
 - [AREA51 (command)](#cmd-area51)
+- [Artificial intelligence](#artificial-intelligence)
 - [ASC](#asc)
 - [ASC (command)](#cmd-asc)
 - [ASC (function)](#function-reference)
@@ -26447,6 +27641,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [BETWEEN (function)](#function-reference)
 - [BIBLETALK](#bibletalk)
 - [BIBLETALK (command)](#cmd-bibletalk)
+- [BLOBTOFILE (function)](#function-reference)
 - [BOF (function)](#function-reference)
 - [BOTTOM](#bottom)
 - [BOTTOM (command)](#cmd-bottom)
@@ -26512,6 +27707,8 @@ What a word means for a reader, with notes for students, users and developers.
 - [COMMIT (command)](#cmd-commit)
 - [Common surprises (by design)](#common-surprises-by-design)
 - [Compliance summary](#compliance-summary)
+- [Computer and data science](#computer-and-data-science)
+- [Computer engineering and systems](#computer-engineering-and-systems)
 - [CONCAT](#concat)
 - [CONCAT (command)](#cmd-concat)
 - [CONCAT (function)](#function-reference)
@@ -26528,6 +27725,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [COS (function)](#function-reference)
 - [CREATE](#create)
 - [CREATE (command)](#cmd-create)
+- [Credits](#credits)
 - [Crosswalk artifacts](#crosswalk-artifacts)
 - [Crosswalk purpose](#crosswalk-purpose)
 - [Crosswalk target](#crosswalk-target)
@@ -26552,6 +27750,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [Current truth](#current-truth)
 - [Current x64 evidence](#current-x64-evidence)
 - [Current x64 geometry status](#current-x64-geometry-status)
+- [Cybersecurity](#cybersecurity)
 
 **D**
 
@@ -26634,7 +27833,9 @@ What a word means for a reader, with notes for students, users and developers.
 - [DEV-49 The ODBC Command: Reading Other Databases](#dev-49-the-odbc-command-reading-other-databases)
 - [DEV-50 Coordination: Queues, Landing and Upkeep](#dev-50-coordination-queues-landing-and-upkeep)
 - [DEV-51 DESCRIBE and Self-Describing Objects](#dev-51-describe-and-self-describing-objects)
+- [DEV-52 The x64base Development Environment (x64de)](#dev-52-the-x64base-development-environment-x64de)
 - [Diagrams](#diagrams)
+- [Digital preservation](#digital-preservation)
 - [DIR](#dir)
 - [DIR (command)](#cmd-dir)
 - [DO](#do)
@@ -26662,8 +27863,10 @@ What a word means for a reader, with notes for students, users and developers.
 - [Each time you plug the card into a machine](#each-time-you-plug-the-card-into-a-machine)
 - [EDIT](#edit)
 - [EDIT (command)](#cmd-edit)
+- [Educational technology](#educational-technology)
 - [EDUCATIONAL_USE](#educational_use)
 - [EDUCATIONAL_USE (command)](#cmd-educationaluse)
+- [Electronic communications](#electronic-communications)
 - [ELSE](#else)
 - [ELSE (command)](#cmd-else)
 - [EMPTY (function)](#function-reference)
@@ -26709,6 +27912,7 @@ What a word means for a reader, with notes for students, users and developers.
 **F**
 
 - [FILE (function)](#function-reference)
+- [FILETOBLOB (function)](#function-reference)
 - [FIND](#find)
 - [FIND (command)](#cmd-find)
 - [First-time setup](#first-time-setup)
@@ -26756,6 +27960,8 @@ What a word means for a reader, with notes for students, users and developers.
 - [HELP/META evidence canaries](#helpmeta-evidence-canaries)
 - [How this page is made](#how-this-page-is-made)
 - [How to add to this page](#how-to-add-to-this-page)
+- [How to read the field pages](#how-to-read-the-field-pages)
+- [Human-computer interaction and accessibility](#human-computer-interaction-and-accessibility)
 
 **I**
 
@@ -26777,6 +27983,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [Index ownership rule](#index-ownership-rule)
 - [Indexes and orders on x64 tables](#indexes-and-orders-on-x64-tables)
 - [Indexing, Tags, Relations & Views](#indexing-tags-relations--views)
+- [Information systems](#information-systems)
 - [INIT](#init)
 - [INIT (command)](#cmd-init)
 - [Installing DotTalk++](#installing-dottalk)
@@ -26799,6 +28006,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [LEN](#len)
 - [LEN (command)](#cmd-len)
 - [LEN (function)](#function-reference)
+- [LENGTH (function)](#function-reference)
 - [Lifecycle and diagnostics hooks](#lifecycle-and-diagnostics-hooks)
 - [Lifecycle and safety classes](#lifecycle-and-safety-classes)
 - [LIKE (function)](#function-reference)
@@ -26836,6 +28044,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [Manual and website derivation rule](#manual-and-website-derivation-rule)
 - [Manual and website source policy](#manual-and-website-source-policy)
 - [MANUALCHK relationship](#manualchk-relationship)
+- [Mathematics in support](#mathematics-in-support)
 - [MAX (function)](#function-reference)
 - [MCC](#mcc)
 - [MCC (command)](#cmd-mcc)
@@ -26866,6 +28075,7 @@ What a word means for a reader, with notes for students, users and developers.
 
 **O**
 
+- [OCTET_LENGTH (function)](#function-reference)
 - [ODBC Capability Matrix](#odbc-capability-matrix)
 - [Open architecture doctrine](#open-architecture-doctrine)
 - [Open architecture implications](#open-architecture-implications)
@@ -26943,6 +28153,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [RAND (function)](#function-reference)
 - [RAT (function)](#function-reference)
 - [Reading tables from Python (pydottalk)](#reading-tables-from-python-pydottalk)
+- [Reading your courses from Moodle and Canvas (MOODLE, CANVAS)](#reading-your-courses-from-moodle-and-canvas-moodle-canvas)
 - [REBUILD](#rebuild)
 - [REBUILD (command)](#cmd-rebuild)
 - [RECALL](#recall)
@@ -27030,6 +28241,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [SEX and PRONOUNS Relationship Options](#sex-and-pronouns-relationship-options)
 - [SFTP](#sftp)
 - [SFTP (command)](#cmd-sftp)
+- [SHA256 (function)](#function-reference)
 - [SHELLO](#shello)
 - [SHELLO (command)](#cmd-shello)
 - [Short form](#short-form)
@@ -27044,6 +28256,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [SKIP (command)](#cmd-skip)
 - [SMARTLIST](#smartlist)
 - [SMARTLIST (command)](#cmd-smartlist)
+- [Software engineering](#software-engineering)
 - [SOUNDEX (function)](#function-reference)
 - [Source and proof map](#source-and-proof-map)
 - [Source estate](#source-estate)
@@ -27069,6 +28282,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [STATE](#state)
 - [STATE (command)](#cmd-state)
 - [Status of this chapter](#status-of-this-chapter)
+- [STEM: Where x64base Could Fill a Need](#stem-where-x64base-could-fill-a-need)
 - [STOP_ON_ERROR](#stop_on_error)
 - [STOP_ON_ERROR (command)](#cmd-stoponerror)
 - [STR](#str)
@@ -27104,6 +28318,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [TEXT](#text)
 - [TEXT (command)](#cmd-text)
 - [The BBS (boards and posts)](#the-bbs-boards-and-posts)
+- [The fields](#the-fields)
 - [The governing rule, and it is not new](#the-governing-rule-and-it-is-not-new)
 - [The two axes, which are independent](#the-two-axes-which-are-independent)
 - [Three estates](#three-estates)
@@ -27183,12 +28398,14 @@ What a word means for a reader, with notes for students, users and developers.
 
 - [WEB](#web)
 - [WEB (command)](#cmd-web)
+- [What an index stores](#what-an-index-stores)
 - [What changed in this revision (2026-09-01)](#what-changed-in-this-revision-2026-09-01)
 - [What does not travel](#what-does-not-travel)
 - [What is different on a card](#what-is-different-on-a-card)
 - [What it is](#what-it-is)
 - [What it is not](#what-it-is-not)
 - [What reattaches on reopen](#what-reattaches-on-reopen)
+- [What STEM means here](#what-stem-means-here)
 - [What the build produces](#what-the-build-produces)
 - [What this chapter must cover](#what-this-chapter-must-cover)
 - [Where the evidence comes from](#where-the-evidence-comes-from)
@@ -27220,7 +28437,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [ZIP (command)](#cmd-zip)
 <!-- MAN:END id=bm-index -->
 
-<!-- MAN:APPEND id=bm-colophon at=2026-12-17T23:04:10Z -->
+<!-- MAN:APPEND id=bm-colophon at=2026-12-22T18:19:05Z -->
 ## Colophon — build provenance
 
 This manual assembled itself. The record below is emitted by the assembler
@@ -27230,11 +28447,11 @@ so the self-documentation claim is auditable end to end.
 | --- | --- |
 | Assembler | `manual-assembler/0.1.0 (MANUAL-ASSEMBLY M3)` |
 | Manifest | `tools/manualgen/manual_assembly_manifest.yaml` (dottalk.manual.assembly_manifest.v1) |
-| Parts assembled | 93 (of 93 declared) |
+| Parts assembled | 96 (of 96 declared) |
 | Greenfield parts generated | 7 |
-| Repository HEAD (context only) | `4b416fef0` |
+| Repository HEAD (context only) | `ad970bbe8` |
 | Python (build) | 3.12.10 (target 3.12) |
-| Build timestamp (UTC) | 2026-12-17T23:04:09Z |
+| Build timestamp (UTC) | 2026-12-22T18:19:04Z |
 | Machine | n/a — n/a |
 | Accepted reader baseline | `EA2E12A9D3E1` |
 <!-- MAN:END id=bm-colophon -->
@@ -27242,32 +28459,13 @@ so the self-documentation claim is auditable end to end.
 <!-- MAN:BEGIN id=appendix-ddict-snapshot gen=assembler:ddict src=labtalk/registries/current_ddict_feed.json -->
 ## Data dictionary candidate
 
-Status: REVIEW. Internal, unaccepted, not published.
+Status: READY. Internal, unaccepted, not published.
 
 This snapshot preserves native names and explicit memo failures. Reference mappings are source declarations, not runtime reachability proof.
 
 ### Review diagnostics
 
-| ID | Category | Scope | Cells | Disposition |
-| --- | --- | --- | ---: | --- |
-| DDICT-DIAG-A03426B63389E0C8 | MEMO_PAYLOAD_UNAVAILABLE | DATA_DICTIONARY_EVIDENCE_RECORDS | 7 | RECOVER_OR_RECREATE_MEMO_PAYLOAD |
-| DDICT-DIAG-BCF24ACFB6D6A38E | MEMO_PAYLOAD_UNAVAILABLE | DATA_DICTIONARY_GATE_RECORDS | 3 | RECOVER_OR_RECREATE_MEMO_PAYLOAD |
-| DDICT-DIAG-3D37BE01920C63F1 | RELATION_ENDPOINT_UNRESOLVED | DATA_DICTIONARY_RELATION_EDGES | 0 | RESTORE_ENDPOINT_OR_REMOVE_EDGE_WITH_OWNER_APPROVAL |
-| DDICT-DIAG-3912762EDC0EF253 | RELATION_ENDPOINT_UNRESOLVED | DATA_DICTIONARY_RELATION_EDGES | 0 | RESTORE_ENDPOINT_OR_REMOVE_EDGE_WITH_OWNER_APPROVAL |
-| DDICT-DIAG-08A5EF8D82E31980 | RELATION_ENDPOINT_UNRESOLVED | DATA_DICTIONARY_RELATION_EDGES | 0 | RESTORE_ENDPOINT_OR_REMOVE_EDGE_WITH_OWNER_APPROVAL |
-| DDICT-DIAG-C75672FFFC684956 | RELATION_ENDPOINT_UNRESOLVED | DATA_DICTIONARY_RELATION_EDGES | 0 | RESTORE_ENDPOINT_OR_REMOVE_EDGE_WITH_OWNER_APPROVAL |
-| DDICT-DIAG-4922ED48970B8A7A | RELATION_ENDPOINT_UNRESOLVED | DATA_DICTIONARY_RELATION_EDGES | 0 | RESTORE_ENDPOINT_OR_REMOVE_EDGE_WITH_OWNER_APPROVAL |
-| DDICT-DIAG-0487A544451D8EDC | RELATION_ENDPOINT_UNRESOLVED | DATA_DICTIONARY_RELATION_EDGES | 0 | RESTORE_ENDPOINT_OR_REMOVE_EDGE_WITH_OWNER_APPROVAL |
-| DDICT-DIAG-267B1B03B72E520C | RELATION_ENDPOINT_UNRESOLVED | DATA_DICTIONARY_RELATION_EDGES | 0 | RESTORE_ENDPOINT_OR_REMOVE_EDGE_WITH_OWNER_APPROVAL |
-| DDICT-DIAG-5728475FA804D602 | RELATION_ENDPOINT_UNRESOLVED | DATA_DICTIONARY_RELATION_EDGES | 0 | RESTORE_ENDPOINT_OR_REMOVE_EDGE_WITH_OWNER_APPROVAL |
-| DDICT-DIAG-4C134117FD980C5E | RELATION_ENDPOINT_UNRESOLVED | DATA_DICTIONARY_RELATION_EDGES | 0 | RESTORE_ENDPOINT_OR_REMOVE_EDGE_WITH_OWNER_APPROVAL |
-| DDICT-DIAG-9D9923482BB269CD | RELATION_ENDPOINT_UNRESOLVED | DATA_DICTIONARY_RELATION_EDGES | 0 | RESTORE_ENDPOINT_OR_REMOVE_EDGE_WITH_OWNER_APPROVAL |
-| DDICT-DIAG-E36AEBD30BA5C7AC | RELATION_ENDPOINT_UNRESOLVED | DATA_DICTIONARY_RELATION_EDGES | 0 | RESTORE_ENDPOINT_OR_REMOVE_EDGE_WITH_OWNER_APPROVAL |
-| DDICT-DIAG-BA07D0E8B7329731 | RELATION_ENDPOINT_UNRESOLVED | DATA_DICTIONARY_RELATION_EDGES | 0 | RESTORE_ENDPOINT_OR_REMOVE_EDGE_WITH_OWNER_APPROVAL |
-| DDICT-DIAG-1D29A80E5C46A5E3 | RELATION_ENDPOINT_UNRESOLVED | DATA_DICTIONARY_RELATION_EDGES | 0 | RESTORE_ENDPOINT_OR_REMOVE_EDGE_WITH_OWNER_APPROVAL |
-| DDICT-DIAG-17421B2E84848BB6 | RELATION_ENDPOINT_UNRESOLVED | DATA_DICTIONARY_RELATION_EDGES | 0 | RESTORE_ENDPOINT_OR_REMOVE_EDGE_WITH_OWNER_APPROVAL |
-| DDICT-DIAG-B0B4F17304408FD9 | RELATION_ENDPOINT_UNRESOLVED | DATA_DICTIONARY_RELATION_EDGES | 0 | RESTORE_ENDPOINT_OR_REMOVE_EDGE_WITH_OWNER_APPROVAL |
-| DDICT-DIAG-F6DF85B0431C72C8 | MEMO_PAYLOAD_UNAVAILABLE | DATA_DICTIONARY_RUNS | 2 | RECOVER_OR_RECREATE_MEMO_PAYLOAD |
+No native review diagnostics.
 
 ### Physical schemas
 
@@ -27368,10 +28566,16 @@ Logical name: ddattr; family: LEGACY; state: READY; rows: 423.
 
 #### DATA_DICTIONARY_OBJECT_ATTRIBUTES
 
-Logical name: ; family: X64; state: MISSING; rows: 0.
+Logical name: DATA_DICTIONARY_OBJECT_ATTRIBUTES; family: X64; state: READY; rows: 127.
 
 | Field | Type | Width |
 | --- | --- | --- |
+| CATALOG_ATTRIBUTE_ID | C | 32 |
+| CATALOG_OBJECT_ID | C | 32 |
+| CATALOG_ATTRIBUTE_NAME | C | 128 |
+| CATALOG_ATTRIBUTE_VALUE | C | 254 |
+| CATALOG_ATTRIBUTE_DETAIL | M | 8 |
+| EVIDENCE_RECORD_ID | C | 64 |
 
 #### DDEDGE
 
@@ -28033,6 +29237,133 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | DDICT:LEGACY:DDATTR:ATTR_B0C8BEDA94D1B5CC07DC |  | UNMAPPED |
 | DDICT:LEGACY:DDATTR:ATTR_29AA6577F69C81877589 |  | UNMAPPED |
 | DDICT:LEGACY:DDATTR:ATTR_C377297AC1FF3056AF69 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_DD096X_0001 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_D09E4A33692BAF10A261 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_782CF3616B579213D2A6 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_E8668C5760EFA918D1FF |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_95A4A5E245522C4DFC31 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_BDC4D93D9F4727E2B49F |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_B65C95BA59DB4BDF6644 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_BA1CAEC619D70F7B6421 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_12F4BB6E0DF568B5F70F |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_6EA4EFFFFFADB6CA3DC8 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_C57325C7E4F5F7E05173 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_F868AD401A8A916AB7C9 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_5B0CC0CE34435B24667B |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_B68BACE0F0B55E17B2C3 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_845CFF588CECFF7D478F |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_3D79F713A95A241EB468 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_9C54D46B57165BBD0833 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_6EDCE485048D83FBD688 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_DB89C5AC125D38932314 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_A0FD8271E8D18E755D57 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_B388D68473F27AD7813F |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_148A47431F3B0852507C |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_B66187697F71C6BC541A |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_B3C3DAA881EBF5C45703 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_705F980DE584ADB28B15 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_734657B223B1E1A19FF1 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_8E5C4BE44C0E23EA02AD |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_CE74548811841776A458 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_7EE438B7B3B2C3016C88 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_3AF76B14FD8F6FF0E98A |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_2FEF0CE1A2C6F58D1CBF |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_763DFAD37387B318F88F |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_7144195C79D8969A5801 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_EB027F0CFEE7820A051C |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_7B10BECFC2D7CF7E1ACF |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_C79D4EA1FFD64968697A |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_C4C4630DCF92FD11499E |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_63A76A757E19933AAD70 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_8353B2DA272DF37066E7 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_AAA59CA71D4C0C0AECEA |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_8390D60942D92C5422BD |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_A9E93716AF8871AF950E |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_41B9FD1865E380998064 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_65817E13E03BC0EF5137 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_7083220A1928A413D2EB |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_8E0B2BC309E6C14289BC |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_06D4D4B4E382E75DDF4C |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_4EE00ECA95F5C7B42C4D |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_7717EF7FA3E0318C97C3 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_B564F0F550DB17F2936A |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_F2B79AB5031F54BD7DCC |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_CFA22E519819E4D0707F |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_682B65719787A010E734 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_153048DA8F506FBAB165 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_7CF6C3F4C1C99B71E8B9 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_C56811D006C330DE5419 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_1BF439A1578E158ED0B3 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_30BB19A41BD8A163637F |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_2ED0CC733014900832F0 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_40E5E0635D51DBA8805E |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_F8A145D5D91EE84DC846 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_F8429AFBFC2987654C87 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_E14F0D28AE939D8B06A7 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_DD0FAEE58C77EA4FEA1F |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_9CEAF4465DE4BAE3CBDB |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_BD018E659ED964DC6B85 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_1420C2BE4E169349F190 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_4AEA81C7D4D5B93DDF66 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_030F3E4A127AA9AE0C2F |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_9F01EA40C7AF93070470 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_E2C6B58423419AF27FAD |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_36182F2C030AC62C887E |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_3CC7C52D294E1B581315 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_628AADE94C073AEEE873 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_DA755D0C967BF59F4045 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_4073636A9B16A297E14E |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_B9A846C234B61E908F96 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_437504E564016BC67C86 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_AFDF438CA484D0173463 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_32E287557CEF6F3CC117 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_9C339835EFBBBFD717E9 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_D2D5E89052442823BF25 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_F2983737F00BAB221EE3 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_A38C524F9FC9F0FDB242 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_856C6546A1AD07A7AE21 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_4CADAB6C7750E94DA664 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_6F676273BDB935D06AD7 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_01F7FC6A10B1D80F4D3F |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_E8AEF619431716CFD835 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_AD3C63C86B51C247CBDF |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_9A8F20949398DFDCDD22 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_4B83AFCC48FB03C60704 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_505A63AA9DE42FD35C50 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_A341ED59B3A8E9C679A0 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_FB6D89013999EE3FB872 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_812AD35020DFCC01DBEB |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_A30514F62520845E5757 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_6BC184E90BF44207DAB8 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_35E44E7407A4CF0097C9 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_8D03F79618534C1E7E4E |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_0645FD267EF24D6C801A |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_A4C49855FC273CC9A0C5 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_67840151657E9D0C43E7 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_2BEF43F633F6F0116902 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_FF5D04EE5F5E54E08E20 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_968705168ACE4F07FEF8 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_BC6D3FFDF6DFCFFFE12D |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_10E4593D0FE7E72BEA75 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_3C5D01BFCD95978A7703 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_F977709F5D37F44268E6 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_AF52B135C6878DF227BA |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_C0486417ADA7BDC7B4B2 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_C6EA4A117172090F3B67 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_66F96A653BDE4F6BA7EF |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_6B930F37537710B43A6F |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_3E23289E4D1503894AD4 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_02CF4FAFCBD91458C368 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_716872CEC6FB606BA22C |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_5EEE558C29D66DA271F0 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_EF82D4744FA5ACBC0964 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_F5915EE09194714D1C79 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_FD68B17DB7F3134426F2 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_153793632E78A49D88C6 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_D50759FE73E3F99B511E |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_3854EFAA22E807646393 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_CF9EE0864D76D7BAA482 |  | UNMAPPED |
+| DDICT:X64:DATA_DICTIONARY_OBJECT_ATTRIBUTES:ATTR_3C796EA04602D1B9FB46 |  | UNMAPPED |
 | DDICT:LEGACY:DDEDGE:EDGE_A9E918929967A628C007 |  | UNMAPPED |
 | DDICT:LEGACY:DDEDGE:EDGE_1CAC132CD4E34C459FF4 |  | UNMAPPED |
 | DDICT:LEGACY:DDEDGE:EDGE_4E23B4216662149E3112 |  | UNMAPPED |
@@ -36236,6 +37567,2673 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | _DD_MEMO_STATE:ATTRMEMO | RESOLVED |
 | _DD_TABLE | DDATTR |
 
+#### X64:ATTR_DD096X_0001
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_DD096X_0001 |
+| ATTRMEMO | Long detail: this memo proves attribute detail text can stay out of fixed-width fields. |
+| ATTRNAME | schema_promotion_policy |
+| ATTRVAL | Use x64 long identity names for Data Dictionary proof schema while keeping data widths deliberate. |
+| CATALOG_ATTRIBUTE_DETAIL | Long detail: this memo proves attribute detail text can stay out of fixed-width fields. |
+| CATALOG_ATTRIBUTE_ID | ATTR_DD096X_0001 |
+| CATALOG_ATTRIBUTE_NAME | schema_promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | Use x64 long identity names for Data Dictionary proof schema while keeping data widths deliberate. |
+| CATALOG_OBJECT_ID | OBJ_DD096X_COMMAND_SURFACE_01 |
+| EVID | x64:EVID_DD096X_SCHEMA_PROOF_0001 |
+| EVIDENCE_RECORD_ID | EVID_DD096X_SCHEMA_PROOF_0001 |
+| OBJID | x64:OBJ_DD096X_COMMAND_SURFACE_01 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_DD096X_0001 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | RESOLVED |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_D09E4A33692BAF10A261
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_D09E4A33692BAF10A261 |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096A candidate catalog-row design |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_D09E4A33692BAF10A261 |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096A candidate catalog-row design |
+| CATALOG_OBJECT_ID | OBJ_92818B77DFCD62590870 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_92818B77DFCD62590870 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_D09E4A33692BAF10A261 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_782CF3616B579213D2A6
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_782CF3616B579213D2A6 |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_782CF3616B579213D2A6 |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_92818B77DFCD62590870 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_92818B77DFCD62590870 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_782CF3616B579213D2A6 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_E8668C5760EFA918D1FF
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_E8668C5760EFA918D1FF |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_E8668C5760EFA918D1FF |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_92818B77DFCD62590870 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_92818B77DFCD62590870 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_E8668C5760EFA918D1FF |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_95A4A5E245522C4DFC31
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_95A4A5E245522C4DFC31 |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | Catalog artifact/report references |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_95A4A5E245522C4DFC31 |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | Catalog artifact/report references |
+| CATALOG_OBJECT_ID | OBJ_92818B77DFCD62590870 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_92818B77DFCD62590870 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_95A4A5E245522C4DFC31 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_BDC4D93D9F4727E2B49F
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_BDC4D93D9F4727E2B49F |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_dbf_root |
+| ATTRVAL | dottalkpp/data/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_BDC4D93D9F4727E2B49F |
+| CATALOG_ATTRIBUTE_NAME | canonical_dbf_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/datadict |
+| CATALOG_OBJECT_ID | OBJ_92818B77DFCD62590870 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_92818B77DFCD62590870 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_BDC4D93D9F4727E2B49F |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_B65C95BA59DB4BDF6644
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_B65C95BA59DB4BDF6644 |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_index_root |
+| ATTRVAL | dottalkpp/data/indexes/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_B65C95BA59DB4BDF6644 |
+| CATALOG_ATTRIBUTE_NAME | canonical_index_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/indexes/datadict |
+| CATALOG_OBJECT_ID | OBJ_92818B77DFCD62590870 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_92818B77DFCD62590870 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_B65C95BA59DB4BDF6644 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_BA1CAEC619D70F7B6421
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_BA1CAEC619D70F7B6421 |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_lmdb_root |
+| ATTRVAL | dottalkpp/data/lmdb/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_BA1CAEC619D70F7B6421 |
+| CATALOG_ATTRIBUTE_NAME | canonical_lmdb_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/lmdb/datadict |
+| CATALOG_OBJECT_ID | OBJ_92818B77DFCD62590870 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_92818B77DFCD62590870 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_BA1CAEC619D70F7B6421 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_12F4BB6E0DF568B5F70F
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_12F4BB6E0DF568B5F70F |
+| ATTRMEMO |  |
+| ATTRNAME | primary_tag |
+| ATTRVAL | ARTID |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_12F4BB6E0DF568B5F70F |
+| CATALOG_ATTRIBUTE_NAME | primary_tag |
+| CATALOG_ATTRIBUTE_VALUE | ARTID |
+| CATALOG_OBJECT_ID | OBJ_92818B77DFCD62590870 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_92818B77DFCD62590870 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_12F4BB6E0DF568B5F70F |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_6EA4EFFFFFADB6CA3DC8
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_6EA4EFFFFFADB6CA3DC8 |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096A candidate catalog-row design |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_6EA4EFFFFFADB6CA3DC8 |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096A candidate catalog-row design |
+| CATALOG_OBJECT_ID | OBJ_57266DFAD7BF21A758E2 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_57266DFAD7BF21A758E2 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_6EA4EFFFFFADB6CA3DC8 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_C57325C7E4F5F7E05173
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_C57325C7E4F5F7E05173 |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_C57325C7E4F5F7E05173 |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_57266DFAD7BF21A758E2 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_57266DFAD7BF21A758E2 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_C57325C7E4F5F7E05173 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_F868AD401A8A916AB7C9
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_F868AD401A8A916AB7C9 |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_F868AD401A8A916AB7C9 |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_57266DFAD7BF21A758E2 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_57266DFAD7BF21A758E2 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_F868AD401A8A916AB7C9 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_5B0CC0CE34435B24667B
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_5B0CC0CE34435B24667B |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | Catalog object attributes |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_5B0CC0CE34435B24667B |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | Catalog object attributes |
+| CATALOG_OBJECT_ID | OBJ_57266DFAD7BF21A758E2 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_57266DFAD7BF21A758E2 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_5B0CC0CE34435B24667B |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_B68BACE0F0B55E17B2C3
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_B68BACE0F0B55E17B2C3 |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_dbf_root |
+| ATTRVAL | dottalkpp/data/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_B68BACE0F0B55E17B2C3 |
+| CATALOG_ATTRIBUTE_NAME | canonical_dbf_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/datadict |
+| CATALOG_OBJECT_ID | OBJ_57266DFAD7BF21A758E2 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_57266DFAD7BF21A758E2 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_B68BACE0F0B55E17B2C3 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_845CFF588CECFF7D478F
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_845CFF588CECFF7D478F |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_index_root |
+| ATTRVAL | dottalkpp/data/indexes/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_845CFF588CECFF7D478F |
+| CATALOG_ATTRIBUTE_NAME | canonical_index_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/indexes/datadict |
+| CATALOG_OBJECT_ID | OBJ_57266DFAD7BF21A758E2 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_57266DFAD7BF21A758E2 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_845CFF588CECFF7D478F |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_3D79F713A95A241EB468
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_3D79F713A95A241EB468 |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_lmdb_root |
+| ATTRVAL | dottalkpp/data/lmdb/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_3D79F713A95A241EB468 |
+| CATALOG_ATTRIBUTE_NAME | canonical_lmdb_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/lmdb/datadict |
+| CATALOG_OBJECT_ID | OBJ_57266DFAD7BF21A758E2 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_57266DFAD7BF21A758E2 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_3D79F713A95A241EB468 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_9C54D46B57165BBD0833
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_9C54D46B57165BBD0833 |
+| ATTRMEMO |  |
+| ATTRNAME | primary_tag |
+| ATTRVAL | ATTRNAME |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_9C54D46B57165BBD0833 |
+| CATALOG_ATTRIBUTE_NAME | primary_tag |
+| CATALOG_ATTRIBUTE_VALUE | ATTRNAME |
+| CATALOG_OBJECT_ID | OBJ_57266DFAD7BF21A758E2 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_57266DFAD7BF21A758E2 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_9C54D46B57165BBD0833 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_6EDCE485048D83FBD688
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_6EDCE485048D83FBD688 |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096A candidate catalog-row design |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_6EDCE485048D83FBD688 |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096A candidate catalog-row design |
+| CATALOG_OBJECT_ID | OBJ_E5DD5DB46A44911D24C7 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_E5DD5DB46A44911D24C7 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_6EDCE485048D83FBD688 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_DB89C5AC125D38932314
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_DB89C5AC125D38932314 |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_DB89C5AC125D38932314 |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_E5DD5DB46A44911D24C7 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_E5DD5DB46A44911D24C7 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_DB89C5AC125D38932314 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_A0FD8271E8D18E755D57
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_A0FD8271E8D18E755D57 |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_A0FD8271E8D18E755D57 |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_E5DD5DB46A44911D24C7 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_E5DD5DB46A44911D24C7 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_A0FD8271E8D18E755D57 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_B388D68473F27AD7813F
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_B388D68473F27AD7813F |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | Catalog/base-level metadata |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_B388D68473F27AD7813F |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | Catalog/base-level metadata |
+| CATALOG_OBJECT_ID | OBJ_E5DD5DB46A44911D24C7 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_E5DD5DB46A44911D24C7 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_B388D68473F27AD7813F |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_148A47431F3B0852507C
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_148A47431F3B0852507C |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_dbf_root |
+| ATTRVAL | dottalkpp/data/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_148A47431F3B0852507C |
+| CATALOG_ATTRIBUTE_NAME | canonical_dbf_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/datadict |
+| CATALOG_OBJECT_ID | OBJ_E5DD5DB46A44911D24C7 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_E5DD5DB46A44911D24C7 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_148A47431F3B0852507C |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_B66187697F71C6BC541A
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_B66187697F71C6BC541A |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_index_root |
+| ATTRVAL | dottalkpp/data/indexes/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_B66187697F71C6BC541A |
+| CATALOG_ATTRIBUTE_NAME | canonical_index_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/indexes/datadict |
+| CATALOG_OBJECT_ID | OBJ_E5DD5DB46A44911D24C7 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_E5DD5DB46A44911D24C7 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_B66187697F71C6BC541A |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_B3C3DAA881EBF5C45703
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_B3C3DAA881EBF5C45703 |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_lmdb_root |
+| ATTRVAL | dottalkpp/data/lmdb/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_B3C3DAA881EBF5C45703 |
+| CATALOG_ATTRIBUTE_NAME | canonical_lmdb_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/lmdb/datadict |
+| CATALOG_OBJECT_ID | OBJ_E5DD5DB46A44911D24C7 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_E5DD5DB46A44911D24C7 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_B3C3DAA881EBF5C45703 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_705F980DE584ADB28B15
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_705F980DE584ADB28B15 |
+| ATTRMEMO |  |
+| ATTRNAME | primary_tag |
+| ATTRVAL | BASEID |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_705F980DE584ADB28B15 |
+| CATALOG_ATTRIBUTE_NAME | primary_tag |
+| CATALOG_ATTRIBUTE_VALUE | BASEID |
+| CATALOG_OBJECT_ID | OBJ_E5DD5DB46A44911D24C7 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_E5DD5DB46A44911D24C7 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_705F980DE584ADB28B15 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_734657B223B1E1A19FF1
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_734657B223B1E1A19FF1 |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096A candidate catalog-row design |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_734657B223B1E1A19FF1 |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096A candidate catalog-row design |
+| CATALOG_OBJECT_ID | OBJ_D5E236EFEE19CF302007 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_D5E236EFEE19CF302007 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_734657B223B1E1A19FF1 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_8E5C4BE44C0E23EA02AD
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_8E5C4BE44C0E23EA02AD |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_8E5C4BE44C0E23EA02AD |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_D5E236EFEE19CF302007 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_D5E236EFEE19CF302007 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_8E5C4BE44C0E23EA02AD |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_CE74548811841776A458
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_CE74548811841776A458 |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_CE74548811841776A458 |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_D5E236EFEE19CF302007 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_D5E236EFEE19CF302007 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_CE74548811841776A458 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_7EE438B7B3B2C3016C88
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_7EE438B7B3B2C3016C88 |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | Catalog object relationship edges |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_7EE438B7B3B2C3016C88 |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | Catalog object relationship edges |
+| CATALOG_OBJECT_ID | OBJ_D5E236EFEE19CF302007 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_D5E236EFEE19CF302007 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_7EE438B7B3B2C3016C88 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_3AF76B14FD8F6FF0E98A
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_3AF76B14FD8F6FF0E98A |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_dbf_root |
+| ATTRVAL | dottalkpp/data/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_3AF76B14FD8F6FF0E98A |
+| CATALOG_ATTRIBUTE_NAME | canonical_dbf_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/datadict |
+| CATALOG_OBJECT_ID | OBJ_D5E236EFEE19CF302007 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_D5E236EFEE19CF302007 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_3AF76B14FD8F6FF0E98A |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_2FEF0CE1A2C6F58D1CBF
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_2FEF0CE1A2C6F58D1CBF |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_index_root |
+| ATTRVAL | dottalkpp/data/indexes/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_2FEF0CE1A2C6F58D1CBF |
+| CATALOG_ATTRIBUTE_NAME | canonical_index_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/indexes/datadict |
+| CATALOG_OBJECT_ID | OBJ_D5E236EFEE19CF302007 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_D5E236EFEE19CF302007 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_2FEF0CE1A2C6F58D1CBF |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_763DFAD37387B318F88F
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_763DFAD37387B318F88F |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_lmdb_root |
+| ATTRVAL | dottalkpp/data/lmdb/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_763DFAD37387B318F88F |
+| CATALOG_ATTRIBUTE_NAME | canonical_lmdb_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/lmdb/datadict |
+| CATALOG_OBJECT_ID | OBJ_D5E236EFEE19CF302007 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_D5E236EFEE19CF302007 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_763DFAD37387B318F88F |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_7144195C79D8969A5801
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_7144195C79D8969A5801 |
+| ATTRMEMO |  |
+| ATTRNAME | primary_tag |
+| ATTRVAL | EDGEID |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_7144195C79D8969A5801 |
+| CATALOG_ATTRIBUTE_NAME | primary_tag |
+| CATALOG_ATTRIBUTE_VALUE | EDGEID |
+| CATALOG_OBJECT_ID | OBJ_D5E236EFEE19CF302007 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_D5E236EFEE19CF302007 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_7144195C79D8969A5801 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_EB027F0CFEE7820A051C
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_EB027F0CFEE7820A051C |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096A candidate catalog-row design |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_EB027F0CFEE7820A051C |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096A candidate catalog-row design |
+| CATALOG_OBJECT_ID | OBJ_5D7F72EAF174C4798A0E |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_5D7F72EAF174C4798A0E |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_EB027F0CFEE7820A051C |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_7B10BECFC2D7CF7E1ACF
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_7B10BECFC2D7CF7E1ACF |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_7B10BECFC2D7CF7E1ACF |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_5D7F72EAF174C4798A0E |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_5D7F72EAF174C4798A0E |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_7B10BECFC2D7CF7E1ACF |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_C79D4EA1FFD64968697A
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_C79D4EA1FFD64968697A |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_C79D4EA1FFD64968697A |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_5D7F72EAF174C4798A0E |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_5D7F72EAF174C4798A0E |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_C79D4EA1FFD64968697A |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_C4C4630DCF92FD11499E
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_C4C4630DCF92FD11499E |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | Evidence links for catalog objects and artifacts |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_C4C4630DCF92FD11499E |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | Evidence links for catalog objects and artifacts |
+| CATALOG_OBJECT_ID | OBJ_5D7F72EAF174C4798A0E |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_5D7F72EAF174C4798A0E |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_C4C4630DCF92FD11499E |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_63A76A757E19933AAD70
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_63A76A757E19933AAD70 |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_dbf_root |
+| ATTRVAL | dottalkpp/data/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_63A76A757E19933AAD70 |
+| CATALOG_ATTRIBUTE_NAME | canonical_dbf_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/datadict |
+| CATALOG_OBJECT_ID | OBJ_5D7F72EAF174C4798A0E |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_5D7F72EAF174C4798A0E |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_63A76A757E19933AAD70 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_8353B2DA272DF37066E7
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_8353B2DA272DF37066E7 |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_index_root |
+| ATTRVAL | dottalkpp/data/indexes/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_8353B2DA272DF37066E7 |
+| CATALOG_ATTRIBUTE_NAME | canonical_index_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/indexes/datadict |
+| CATALOG_OBJECT_ID | OBJ_5D7F72EAF174C4798A0E |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_5D7F72EAF174C4798A0E |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_8353B2DA272DF37066E7 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_AAA59CA71D4C0C0AECEA
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_AAA59CA71D4C0C0AECEA |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_lmdb_root |
+| ATTRVAL | dottalkpp/data/lmdb/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_AAA59CA71D4C0C0AECEA |
+| CATALOG_ATTRIBUTE_NAME | canonical_lmdb_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/lmdb/datadict |
+| CATALOG_OBJECT_ID | OBJ_5D7F72EAF174C4798A0E |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_5D7F72EAF174C4798A0E |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_AAA59CA71D4C0C0AECEA |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_8390D60942D92C5422BD
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_8390D60942D92C5422BD |
+| ATTRMEMO |  |
+| ATTRNAME | primary_tag |
+| ATTRVAL | EVID |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_8390D60942D92C5422BD |
+| CATALOG_ATTRIBUTE_NAME | primary_tag |
+| CATALOG_ATTRIBUTE_VALUE | EVID |
+| CATALOG_OBJECT_ID | OBJ_5D7F72EAF174C4798A0E |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_5D7F72EAF174C4798A0E |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_8390D60942D92C5422BD |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_A9E93716AF8871AF950E
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_A9E93716AF8871AF950E |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096A candidate catalog-row design |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_A9E93716AF8871AF950E |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096A candidate catalog-row design |
+| CATALOG_OBJECT_ID | OBJ_BEEBBBB7C3B6C1ECE4D2 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_BEEBBBB7C3B6C1ECE4D2 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_A9E93716AF8871AF950E |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_41B9FD1865E380998064
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_41B9FD1865E380998064 |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_41B9FD1865E380998064 |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_BEEBBBB7C3B6C1ECE4D2 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_BEEBBBB7C3B6C1ECE4D2 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_41B9FD1865E380998064 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_65817E13E03BC0EF5137
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_65817E13E03BC0EF5137 |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_65817E13E03BC0EF5137 |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_BEEBBBB7C3B6C1ECE4D2 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_BEEBBBB7C3B6C1ECE4D2 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_65817E13E03BC0EF5137 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_7083220A1928A413D2EB
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_7083220A1928A413D2EB |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | Gate/checkpoint records |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_7083220A1928A413D2EB |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | Gate/checkpoint records |
+| CATALOG_OBJECT_ID | OBJ_BEEBBBB7C3B6C1ECE4D2 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_BEEBBBB7C3B6C1ECE4D2 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_7083220A1928A413D2EB |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_8E0B2BC309E6C14289BC
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_8E0B2BC309E6C14289BC |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_dbf_root |
+| ATTRVAL | dottalkpp/data/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_8E0B2BC309E6C14289BC |
+| CATALOG_ATTRIBUTE_NAME | canonical_dbf_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/datadict |
+| CATALOG_OBJECT_ID | OBJ_BEEBBBB7C3B6C1ECE4D2 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_BEEBBBB7C3B6C1ECE4D2 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_8E0B2BC309E6C14289BC |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_06D4D4B4E382E75DDF4C
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_06D4D4B4E382E75DDF4C |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_index_root |
+| ATTRVAL | dottalkpp/data/indexes/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_06D4D4B4E382E75DDF4C |
+| CATALOG_ATTRIBUTE_NAME | canonical_index_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/indexes/datadict |
+| CATALOG_OBJECT_ID | OBJ_BEEBBBB7C3B6C1ECE4D2 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_BEEBBBB7C3B6C1ECE4D2 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_06D4D4B4E382E75DDF4C |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_4EE00ECA95F5C7B42C4D
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_4EE00ECA95F5C7B42C4D |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_lmdb_root |
+| ATTRVAL | dottalkpp/data/lmdb/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_4EE00ECA95F5C7B42C4D |
+| CATALOG_ATTRIBUTE_NAME | canonical_lmdb_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/lmdb/datadict |
+| CATALOG_OBJECT_ID | OBJ_BEEBBBB7C3B6C1ECE4D2 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_BEEBBBB7C3B6C1ECE4D2 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_4EE00ECA95F5C7B42C4D |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_7717EF7FA3E0318C97C3
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_7717EF7FA3E0318C97C3 |
+| ATTRMEMO |  |
+| ATTRNAME | primary_tag |
+| ATTRVAL | GATEID |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_7717EF7FA3E0318C97C3 |
+| CATALOG_ATTRIBUTE_NAME | primary_tag |
+| CATALOG_ATTRIBUTE_VALUE | GATEID |
+| CATALOG_OBJECT_ID | OBJ_BEEBBBB7C3B6C1ECE4D2 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_BEEBBBB7C3B6C1ECE4D2 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_7717EF7FA3E0318C97C3 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_B564F0F550DB17F2936A
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_B564F0F550DB17F2936A |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096A candidate catalog-row design |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_B564F0F550DB17F2936A |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096A candidate catalog-row design |
+| CATALOG_OBJECT_ID | OBJ_F145DDC879A1964EB5D0 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_F145DDC879A1964EB5D0 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_B564F0F550DB17F2936A |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_F2B79AB5031F54BD7DCC
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_F2B79AB5031F54BD7DCC |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_F2B79AB5031F54BD7DCC |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_F145DDC879A1964EB5D0 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_F145DDC879A1964EB5D0 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_F2B79AB5031F54BD7DCC |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_CFA22E519819E4D0707F
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_CFA22E519819E4D0707F |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_CFA22E519819E4D0707F |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_F145DDC879A1964EB5D0 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_F145DDC879A1964EB5D0 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_CFA22E519819E4D0707F |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_682B65719787A010E734
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_682B65719787A010E734 |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | Catalog objects such as tables, fields, tags, commands, and surfaces |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_682B65719787A010E734 |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | Catalog objects such as tables, fields, tags, commands, and surfaces |
+| CATALOG_OBJECT_ID | OBJ_F145DDC879A1964EB5D0 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_F145DDC879A1964EB5D0 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_682B65719787A010E734 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_153048DA8F506FBAB165
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_153048DA8F506FBAB165 |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_dbf_root |
+| ATTRVAL | dottalkpp/data/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_153048DA8F506FBAB165 |
+| CATALOG_ATTRIBUTE_NAME | canonical_dbf_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/datadict |
+| CATALOG_OBJECT_ID | OBJ_F145DDC879A1964EB5D0 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_F145DDC879A1964EB5D0 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_153048DA8F506FBAB165 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_7CF6C3F4C1C99B71E8B9
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_7CF6C3F4C1C99B71E8B9 |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_index_root |
+| ATTRVAL | dottalkpp/data/indexes/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_7CF6C3F4C1C99B71E8B9 |
+| CATALOG_ATTRIBUTE_NAME | canonical_index_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/indexes/datadict |
+| CATALOG_OBJECT_ID | OBJ_F145DDC879A1964EB5D0 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_F145DDC879A1964EB5D0 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_7CF6C3F4C1C99B71E8B9 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_C56811D006C330DE5419
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_C56811D006C330DE5419 |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_lmdb_root |
+| ATTRVAL | dottalkpp/data/lmdb/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_C56811D006C330DE5419 |
+| CATALOG_ATTRIBUTE_NAME | canonical_lmdb_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/lmdb/datadict |
+| CATALOG_OBJECT_ID | OBJ_F145DDC879A1964EB5D0 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_F145DDC879A1964EB5D0 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_C56811D006C330DE5419 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_1BF439A1578E158ED0B3
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_1BF439A1578E158ED0B3 |
+| ATTRMEMO |  |
+| ATTRNAME | primary_tag |
+| ATTRVAL | OBJID |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_1BF439A1578E158ED0B3 |
+| CATALOG_ATTRIBUTE_NAME | primary_tag |
+| CATALOG_ATTRIBUTE_VALUE | OBJID |
+| CATALOG_OBJECT_ID | OBJ_F145DDC879A1964EB5D0 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_F145DDC879A1964EB5D0 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_1BF439A1578E158ED0B3 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_30BB19A41BD8A163637F
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_30BB19A41BD8A163637F |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096A candidate catalog-row design |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_30BB19A41BD8A163637F |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096A candidate catalog-row design |
+| CATALOG_OBJECT_ID | OBJ_EBCCC0F457303F2D5649 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_EBCCC0F457303F2D5649 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_30BB19A41BD8A163637F |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_2ED0CC733014900832F0
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_2ED0CC733014900832F0 |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_2ED0CC733014900832F0 |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_EBCCC0F457303F2D5649 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_EBCCC0F457303F2D5649 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_2ED0CC733014900832F0 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_40E5E0635D51DBA8805E
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_40E5E0635D51DBA8805E |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_40E5E0635D51DBA8805E |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_EBCCC0F457303F2D5649 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_EBCCC0F457303F2D5649 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_40E5E0635D51DBA8805E |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_F8A145D5D91EE84DC846
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_F8A145D5D91EE84DC846 |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | Profile definitions |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_F8A145D5D91EE84DC846 |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | Profile definitions |
+| CATALOG_OBJECT_ID | OBJ_EBCCC0F457303F2D5649 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_EBCCC0F457303F2D5649 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_F8A145D5D91EE84DC846 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_F8429AFBFC2987654C87
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_F8429AFBFC2987654C87 |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_dbf_root |
+| ATTRVAL | dottalkpp/data/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_F8429AFBFC2987654C87 |
+| CATALOG_ATTRIBUTE_NAME | canonical_dbf_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/datadict |
+| CATALOG_OBJECT_ID | OBJ_EBCCC0F457303F2D5649 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_EBCCC0F457303F2D5649 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_F8429AFBFC2987654C87 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_E14F0D28AE939D8B06A7
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_E14F0D28AE939D8B06A7 |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_index_root |
+| ATTRVAL | dottalkpp/data/indexes/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_E14F0D28AE939D8B06A7 |
+| CATALOG_ATTRIBUTE_NAME | canonical_index_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/indexes/datadict |
+| CATALOG_OBJECT_ID | OBJ_EBCCC0F457303F2D5649 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_EBCCC0F457303F2D5649 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_E14F0D28AE939D8B06A7 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_DD0FAEE58C77EA4FEA1F
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_DD0FAEE58C77EA4FEA1F |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_lmdb_root |
+| ATTRVAL | dottalkpp/data/lmdb/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_DD0FAEE58C77EA4FEA1F |
+| CATALOG_ATTRIBUTE_NAME | canonical_lmdb_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/lmdb/datadict |
+| CATALOG_OBJECT_ID | OBJ_EBCCC0F457303F2D5649 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_EBCCC0F457303F2D5649 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_DD0FAEE58C77EA4FEA1F |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_9CEAF4465DE4BAE3CBDB
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_9CEAF4465DE4BAE3CBDB |
+| ATTRMEMO |  |
+| ATTRNAME | primary_tag |
+| ATTRVAL | PROFID |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_9CEAF4465DE4BAE3CBDB |
+| CATALOG_ATTRIBUTE_NAME | primary_tag |
+| CATALOG_ATTRIBUTE_VALUE | PROFID |
+| CATALOG_OBJECT_ID | OBJ_EBCCC0F457303F2D5649 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_EBCCC0F457303F2D5649 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_9CEAF4465DE4BAE3CBDB |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_BD018E659ED964DC6B85
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_BD018E659ED964DC6B85 |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096A candidate catalog-row design |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_BD018E659ED964DC6B85 |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096A candidate catalog-row design |
+| CATALOG_OBJECT_ID | OBJ_92D957D39F59C251F128 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_92D957D39F59C251F128 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_BD018E659ED964DC6B85 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_1420C2BE4E169349F190
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_1420C2BE4E169349F190 |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_1420C2BE4E169349F190 |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_92D957D39F59C251F128 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_92D957D39F59C251F128 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_1420C2BE4E169349F190 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_4AEA81C7D4D5B93DDF66
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_4AEA81C7D4D5B93DDF66 |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_4AEA81C7D4D5B93DDF66 |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_92D957D39F59C251F128 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_92D957D39F59C251F128 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_4AEA81C7D4D5B93DDF66 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_030F3E4A127AA9AE0C2F
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_030F3E4A127AA9AE0C2F |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | Review records |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_030F3E4A127AA9AE0C2F |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | Review records |
+| CATALOG_OBJECT_ID | OBJ_92D957D39F59C251F128 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_92D957D39F59C251F128 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_030F3E4A127AA9AE0C2F |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_9F01EA40C7AF93070470
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_9F01EA40C7AF93070470 |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_dbf_root |
+| ATTRVAL | dottalkpp/data/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_9F01EA40C7AF93070470 |
+| CATALOG_ATTRIBUTE_NAME | canonical_dbf_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/datadict |
+| CATALOG_OBJECT_ID | OBJ_92D957D39F59C251F128 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_92D957D39F59C251F128 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_9F01EA40C7AF93070470 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_E2C6B58423419AF27FAD
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_E2C6B58423419AF27FAD |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_index_root |
+| ATTRVAL | dottalkpp/data/indexes/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_E2C6B58423419AF27FAD |
+| CATALOG_ATTRIBUTE_NAME | canonical_index_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/indexes/datadict |
+| CATALOG_OBJECT_ID | OBJ_92D957D39F59C251F128 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_92D957D39F59C251F128 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_E2C6B58423419AF27FAD |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_36182F2C030AC62C887E
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_36182F2C030AC62C887E |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_lmdb_root |
+| ATTRVAL | dottalkpp/data/lmdb/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_36182F2C030AC62C887E |
+| CATALOG_ATTRIBUTE_NAME | canonical_lmdb_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/lmdb/datadict |
+| CATALOG_OBJECT_ID | OBJ_92D957D39F59C251F128 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_92D957D39F59C251F128 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_36182F2C030AC62C887E |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_3CC7C52D294E1B581315
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_3CC7C52D294E1B581315 |
+| ATTRMEMO |  |
+| ATTRNAME | primary_tag |
+| ATTRVAL | REVID |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_3CC7C52D294E1B581315 |
+| CATALOG_ATTRIBUTE_NAME | primary_tag |
+| CATALOG_ATTRIBUTE_VALUE | REVID |
+| CATALOG_OBJECT_ID | OBJ_92D957D39F59C251F128 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_92D957D39F59C251F128 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_3CC7C52D294E1B581315 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_628AADE94C073AEEE873
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_628AADE94C073AEEE873 |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096A candidate catalog-row design |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_628AADE94C073AEEE873 |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096A candidate catalog-row design |
+| CATALOG_OBJECT_ID | OBJ_A05DB9F99A7AD6B36069 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_A05DB9F99A7AD6B36069 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_628AADE94C073AEEE873 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_DA755D0C967BF59F4045
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_DA755D0C967BF59F4045 |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_DA755D0C967BF59F4045 |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_A05DB9F99A7AD6B36069 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_A05DB9F99A7AD6B36069 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_DA755D0C967BF59F4045 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_4073636A9B16A297E14E
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_4073636A9B16A297E14E |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_4073636A9B16A297E14E |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_A05DB9F99A7AD6B36069 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_A05DB9F99A7AD6B36069 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_4073636A9B16A297E14E |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_B9A846C234B61E908F96
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_B9A846C234B61E908F96 |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | Run records |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_B9A846C234B61E908F96 |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | Run records |
+| CATALOG_OBJECT_ID | OBJ_A05DB9F99A7AD6B36069 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_A05DB9F99A7AD6B36069 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_B9A846C234B61E908F96 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_437504E564016BC67C86
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_437504E564016BC67C86 |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_dbf_root |
+| ATTRVAL | dottalkpp/data/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_437504E564016BC67C86 |
+| CATALOG_ATTRIBUTE_NAME | canonical_dbf_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/datadict |
+| CATALOG_OBJECT_ID | OBJ_A05DB9F99A7AD6B36069 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_A05DB9F99A7AD6B36069 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_437504E564016BC67C86 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_AFDF438CA484D0173463
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_AFDF438CA484D0173463 |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_index_root |
+| ATTRVAL | dottalkpp/data/indexes/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_AFDF438CA484D0173463 |
+| CATALOG_ATTRIBUTE_NAME | canonical_index_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/indexes/datadict |
+| CATALOG_OBJECT_ID | OBJ_A05DB9F99A7AD6B36069 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_A05DB9F99A7AD6B36069 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_AFDF438CA484D0173463 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_32E287557CEF6F3CC117
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_32E287557CEF6F3CC117 |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_lmdb_root |
+| ATTRVAL | dottalkpp/data/lmdb/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_32E287557CEF6F3CC117 |
+| CATALOG_ATTRIBUTE_NAME | canonical_lmdb_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/lmdb/datadict |
+| CATALOG_OBJECT_ID | OBJ_A05DB9F99A7AD6B36069 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_A05DB9F99A7AD6B36069 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_32E287557CEF6F3CC117 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_9C339835EFBBBFD717E9
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_9C339835EFBBBFD717E9 |
+| ATTRMEMO |  |
+| ATTRNAME | primary_tag |
+| ATTRVAL | RUNID |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_9C339835EFBBBFD717E9 |
+| CATALOG_ATTRIBUTE_NAME | primary_tag |
+| CATALOG_ATTRIBUTE_VALUE | RUNID |
+| CATALOG_OBJECT_ID | OBJ_A05DB9F99A7AD6B36069 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_A05DB9F99A7AD6B36069 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_9C339835EFBBBFD717E9 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_D2D5E89052442823BF25
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_D2D5E89052442823BF25 |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096A candidate catalog-row design |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_D2D5E89052442823BF25 |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096A candidate catalog-row design |
+| CATALOG_OBJECT_ID | OBJ_3122F33830CB2DB8DCBE |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_3122F33830CB2DB8DCBE |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_D2D5E89052442823BF25 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_F2983737F00BAB221EE3
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_F2983737F00BAB221EE3 |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_F2983737F00BAB221EE3 |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_3122F33830CB2DB8DCBE |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_3122F33830CB2DB8DCBE |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_F2983737F00BAB221EE3 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_A38C524F9FC9F0FDB242
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_A38C524F9FC9F0FDB242 |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_A38C524F9FC9F0FDB242 |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_3122F33830CB2DB8DCBE |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_3122F33830CB2DB8DCBE |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_A38C524F9FC9F0FDB242 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_856C6546A1AD07A7AE21
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_856C6546A1AD07A7AE21 |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | Source/provenance roots |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_856C6546A1AD07A7AE21 |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | Source/provenance roots |
+| CATALOG_OBJECT_ID | OBJ_3122F33830CB2DB8DCBE |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_3122F33830CB2DB8DCBE |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_856C6546A1AD07A7AE21 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_4CADAB6C7750E94DA664
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_4CADAB6C7750E94DA664 |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_dbf_root |
+| ATTRVAL | dottalkpp/data/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_4CADAB6C7750E94DA664 |
+| CATALOG_ATTRIBUTE_NAME | canonical_dbf_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/datadict |
+| CATALOG_OBJECT_ID | OBJ_3122F33830CB2DB8DCBE |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_3122F33830CB2DB8DCBE |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_4CADAB6C7750E94DA664 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_6F676273BDB935D06AD7
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_6F676273BDB935D06AD7 |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_index_root |
+| ATTRVAL | dottalkpp/data/indexes/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_6F676273BDB935D06AD7 |
+| CATALOG_ATTRIBUTE_NAME | canonical_index_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/indexes/datadict |
+| CATALOG_OBJECT_ID | OBJ_3122F33830CB2DB8DCBE |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_3122F33830CB2DB8DCBE |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_6F676273BDB935D06AD7 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_01F7FC6A10B1D80F4D3F
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_01F7FC6A10B1D80F4D3F |
+| ATTRMEMO |  |
+| ATTRNAME | canonical_lmdb_root |
+| ATTRVAL | dottalkpp/data/lmdb/datadict |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_01F7FC6A10B1D80F4D3F |
+| CATALOG_ATTRIBUTE_NAME | canonical_lmdb_root |
+| CATALOG_ATTRIBUTE_VALUE | dottalkpp/data/lmdb/datadict |
+| CATALOG_OBJECT_ID | OBJ_3122F33830CB2DB8DCBE |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_3122F33830CB2DB8DCBE |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_01F7FC6A10B1D80F4D3F |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_E8AEF619431716CFD835
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_E8AEF619431716CFD835 |
+| ATTRMEMO |  |
+| ATTRNAME | primary_tag |
+| ATTRVAL | SRCID |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_E8AEF619431716CFD835 |
+| CATALOG_ATTRIBUTE_NAME | primary_tag |
+| CATALOG_ATTRIBUTE_VALUE | SRCID |
+| CATALOG_OBJECT_ID | OBJ_3122F33830CB2DB8DCBE |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_3122F33830CB2DB8DCBE |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_E8AEF619431716CFD835 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_AD3C63C86B51C247CBDF
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_AD3C63C86B51C247CBDF |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096A candidate catalog-row design |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_AD3C63C86B51C247CBDF |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096A candidate catalog-row design |
+| CATALOG_OBJECT_ID | OBJ_67BE39160E7A7E46FF37 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_67BE39160E7A7E46FF37 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_AD3C63C86B51C247CBDF |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_9A8F20949398DFDCDD22
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_9A8F20949398DFDCDD22 |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_9A8F20949398DFDCDD22 |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_67BE39160E7A7E46FF37 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_67BE39160E7A7E46FF37 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_9A8F20949398DFDCDD22 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_4B83AFCC48FB03C60704
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_4B83AFCC48FB03C60704 |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_4B83AFCC48FB03C60704 |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_67BE39160E7A7E46FF37 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_67BE39160E7A7E46FF37 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_4B83AFCC48FB03C60704 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_505A63AA9DE42FD35C50
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_505A63AA9DE42FD35C50 |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | runtime_help_surface |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_505A63AA9DE42FD35C50 |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | runtime_help_surface |
+| CATALOG_OBJECT_ID | OBJ_67BE39160E7A7E46FF37 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_67BE39160E7A7E46FF37 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_505A63AA9DE42FD35C50 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_A341ED59B3A8E9C679A0
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_A341ED59B3A8E9C679A0 |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096A candidate catalog-row design |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_A341ED59B3A8E9C679A0 |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096A candidate catalog-row design |
+| CATALOG_OBJECT_ID | OBJ_626DAEBB8D1F7BDCB2EE |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_626DAEBB8D1F7BDCB2EE |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_A341ED59B3A8E9C679A0 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_FB6D89013999EE3FB872
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_FB6D89013999EE3FB872 |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_FB6D89013999EE3FB872 |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_626DAEBB8D1F7BDCB2EE |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_626DAEBB8D1F7BDCB2EE |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_FB6D89013999EE3FB872 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_812AD35020DFCC01DBEB
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_812AD35020DFCC01DBEB |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_812AD35020DFCC01DBEB |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_626DAEBB8D1F7BDCB2EE |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_626DAEBB8D1F7BDCB2EE |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_812AD35020DFCC01DBEB |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_A30514F62520845E5757
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_A30514F62520845E5757 |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | runtime_status_surface |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_A30514F62520845E5757 |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | runtime_status_surface |
+| CATALOG_OBJECT_ID | OBJ_626DAEBB8D1F7BDCB2EE |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_626DAEBB8D1F7BDCB2EE |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_A30514F62520845E5757 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_6BC184E90BF44207DAB8
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_6BC184E90BF44207DAB8 |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096A candidate catalog-row design |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_6BC184E90BF44207DAB8 |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096A candidate catalog-row design |
+| CATALOG_OBJECT_ID | OBJ_038D3910E2A03EC3C8E3 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_038D3910E2A03EC3C8E3 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_6BC184E90BF44207DAB8 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_35E44E7407A4CF0097C9
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_35E44E7407A4CF0097C9 |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_35E44E7407A4CF0097C9 |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_038D3910E2A03EC3C8E3 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_038D3910E2A03EC3C8E3 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_35E44E7407A4CF0097C9 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_8D03F79618534C1E7E4E
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_8D03F79618534C1E7E4E |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_8D03F79618534C1E7E4E |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_038D3910E2A03EC3C8E3 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_038D3910E2A03EC3C8E3 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_8D03F79618534C1E7E4E |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_0645FD267EF24D6C801A
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_0645FD267EF24D6C801A |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | runtime_tables_surface |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_0645FD267EF24D6C801A |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | runtime_tables_surface |
+| CATALOG_OBJECT_ID | OBJ_038D3910E2A03EC3C8E3 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_038D3910E2A03EC3C8E3 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_0645FD267EF24D6C801A |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_A4C49855FC273CC9A0C5
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_A4C49855FC273CC9A0C5 |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096A candidate catalog-row design |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_A4C49855FC273CC9A0C5 |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096A candidate catalog-row design |
+| CATALOG_OBJECT_ID | OBJ_3A2AD7136EA14A09404D |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_3A2AD7136EA14A09404D |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_A4C49855FC273CC9A0C5 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_67840151657E9D0C43E7
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_67840151657E9D0C43E7 |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_67840151657E9D0C43E7 |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_3A2AD7136EA14A09404D |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_3A2AD7136EA14A09404D |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_67840151657E9D0C43E7 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_2BEF43F633F6F0116902
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_2BEF43F633F6F0116902 |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_2BEF43F633F6F0116902 |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_3A2AD7136EA14A09404D |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_3A2AD7136EA14A09404D |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_2BEF43F633F6F0116902 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_FF5D04EE5F5E54E08E20
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_FF5D04EE5F5E54E08E20 |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | runtime_objects_surface |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_FF5D04EE5F5E54E08E20 |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | runtime_objects_surface |
+| CATALOG_OBJECT_ID | OBJ_3A2AD7136EA14A09404D |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_3A2AD7136EA14A09404D |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_FF5D04EE5F5E54E08E20 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_968705168ACE4F07FEF8
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_968705168ACE4F07FEF8 |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096A candidate catalog-row design |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_968705168ACE4F07FEF8 |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096A candidate catalog-row design |
+| CATALOG_OBJECT_ID | OBJ_67EB8A48769CE3CF37F6 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_67EB8A48769CE3CF37F6 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_968705168ACE4F07FEF8 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_BC6D3FFDF6DFCFFFE12D
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_BC6D3FFDF6DFCFFFE12D |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_BC6D3FFDF6DFCFFFE12D |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_67EB8A48769CE3CF37F6 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_67EB8A48769CE3CF37F6 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_BC6D3FFDF6DFCFFFE12D |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_10E4593D0FE7E72BEA75
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_10E4593D0FE7E72BEA75 |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_10E4593D0FE7E72BEA75 |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_67EB8A48769CE3CF37F6 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_67EB8A48769CE3CF37F6 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_10E4593D0FE7E72BEA75 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_3C5D01BFCD95978A7703
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_3C5D01BFCD95978A7703 |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | runtime_fields_surface |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_3C5D01BFCD95978A7703 |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | runtime_fields_surface |
+| CATALOG_OBJECT_ID | OBJ_67EB8A48769CE3CF37F6 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_67EB8A48769CE3CF37F6 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_3C5D01BFCD95978A7703 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_F977709F5D37F44268E6
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_F977709F5D37F44268E6 |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096A candidate catalog-row design |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_F977709F5D37F44268E6 |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096A candidate catalog-row design |
+| CATALOG_OBJECT_ID | OBJ_4532A5B1FB126FC1C1FA |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_4532A5B1FB126FC1C1FA |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_F977709F5D37F44268E6 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_AF52B135C6878DF227BA
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_AF52B135C6878DF227BA |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_AF52B135C6878DF227BA |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_4532A5B1FB126FC1C1FA |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_4532A5B1FB126FC1C1FA |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_AF52B135C6878DF227BA |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_C0486417ADA7BDC7B4B2
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_C0486417ADA7BDC7B4B2 |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_C0486417ADA7BDC7B4B2 |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_4532A5B1FB126FC1C1FA |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_4532A5B1FB126FC1C1FA |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_C0486417ADA7BDC7B4B2 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_C6EA4A117172090F3B67
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_C6EA4A117172090F3B67 |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | runtime_tags_surface |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_C6EA4A117172090F3B67 |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | runtime_tags_surface |
+| CATALOG_OBJECT_ID | OBJ_4532A5B1FB126FC1C1FA |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_4532A5B1FB126FC1C1FA |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_C6EA4A117172090F3B67 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_66F96A653BDE4F6BA7EF
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_66F96A653BDE4F6BA7EF |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096A candidate catalog-row design |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_66F96A653BDE4F6BA7EF |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096A candidate catalog-row design |
+| CATALOG_OBJECT_ID | OBJ_1ED364A2329D48A2AC2A |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_1ED364A2329D48A2AC2A |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_66F96A653BDE4F6BA7EF |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_6B930F37537710B43A6F
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_6B930F37537710B43A6F |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_6B930F37537710B43A6F |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_1ED364A2329D48A2AC2A |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_1ED364A2329D48A2AC2A |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_6B930F37537710B43A6F |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_3E23289E4D1503894AD4
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_3E23289E4D1503894AD4 |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_3E23289E4D1503894AD4 |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_1ED364A2329D48A2AC2A |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_1ED364A2329D48A2AC2A |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_3E23289E4D1503894AD4 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_02CF4FAFCBD91458C368
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_02CF4FAFCBD91458C368 |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | runtime_rel_surface |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_02CF4FAFCBD91458C368 |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | runtime_rel_surface |
+| CATALOG_OBJECT_ID | OBJ_1ED364A2329D48A2AC2A |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_1ED364A2329D48A2AC2A |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_02CF4FAFCBD91458C368 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_716872CEC6FB606BA22C
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_716872CEC6FB606BA22C |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096A candidate catalog-row design |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_716872CEC6FB606BA22C |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096A candidate catalog-row design |
+| CATALOG_OBJECT_ID | OBJ_6892E6E0D01ECD3FEE3B |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_6892E6E0D01ECD3FEE3B |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_716872CEC6FB606BA22C |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_5EEE558C29D66DA271F0
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_5EEE558C29D66DA271F0 |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_5EEE558C29D66DA271F0 |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_6892E6E0D01ECD3FEE3B |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_6892E6E0D01ECD3FEE3B |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_5EEE558C29D66DA271F0 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_EF82D4744FA5ACBC0964
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_EF82D4744FA5ACBC0964 |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_EF82D4744FA5ACBC0964 |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_6892E6E0D01ECD3FEE3B |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_6892E6E0D01ECD3FEE3B |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_EF82D4744FA5ACBC0964 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_F5915EE09194714D1C79
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_F5915EE09194714D1C79 |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | runtime_evidence_surface |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_F5915EE09194714D1C79 |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | runtime_evidence_surface |
+| CATALOG_OBJECT_ID | OBJ_6892E6E0D01ECD3FEE3B |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_6892E6E0D01ECD3FEE3B |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_F5915EE09194714D1C79 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_FD68B17DB7F3134426F2
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_FD68B17DB7F3134426F2 |
+| ATTRMEMO |  |
+| ATTRNAME | source_stage |
+| ATTRVAL | DD096AR DDICT root command candidate repair |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_FD68B17DB7F3134426F2 |
+| CATALOG_ATTRIBUTE_NAME | source_stage |
+| CATALOG_ATTRIBUTE_VALUE | DD096AR DDICT root command candidate repair |
+| CATALOG_OBJECT_ID | OBJ_10B13FF8898D310C2984 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_10B13FF8898D310C2984 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_FD68B17DB7F3134426F2 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_153793632E78A49D88C6
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_153793632E78A49D88C6 |
+| ATTRMEMO |  |
+| ATTRNAME | promotion_policy |
+| ATTRVAL | candidate_only_no_dbf_write |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_153793632E78A49D88C6 |
+| CATALOG_ATTRIBUTE_NAME | promotion_policy |
+| CATALOG_ATTRIBUTE_VALUE | candidate_only_no_dbf_write |
+| CATALOG_OBJECT_ID | OBJ_10B13FF8898D310C2984 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_10B13FF8898D310C2984 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_153793632E78A49D88C6 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_D50759FE73E3F99B511E
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_D50759FE73E3F99B511E |
+| ATTRMEMO |  |
+| ATTRNAME | baseline_status |
+| ATTRVAL | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_D50759FE73E3F99B511E |
+| CATALOG_ATTRIBUTE_NAME | baseline_status |
+| CATALOG_ATTRIBUTE_VALUE | DATADICT_BASELINE_CLOSED_AND_REGRESSION_PROVEN |
+| CATALOG_OBJECT_ID | OBJ_10B13FF8898D310C2984 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_10B13FF8898D310C2984 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_D50759FE73E3F99B511E |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_3854EFAA22E807646393
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_3854EFAA22E807646393 |
+| ATTRMEMO |  |
+| ATTRNAME | purpose |
+| ATTRVAL | Root command object for the DDICT runtime inspection surface. |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_3854EFAA22E807646393 |
+| CATALOG_ATTRIBUTE_NAME | purpose |
+| CATALOG_ATTRIBUTE_VALUE | Root command object for the DDICT runtime inspection surface. |
+| CATALOG_OBJECT_ID | OBJ_10B13FF8898D310C2984 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_10B13FF8898D310C2984 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_3854EFAA22E807646393 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_CF9EE0864D76D7BAA482
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_CF9EE0864D76D7BAA482 |
+| ATTRMEMO |  |
+| ATTRNAME | repair_reason |
+| ATTRVAL | DD096F found eight DDEDGE references to DDICT root object without a staged DDOBJECT row. |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_CF9EE0864D76D7BAA482 |
+| CATALOG_ATTRIBUTE_NAME | repair_reason |
+| CATALOG_ATTRIBUTE_VALUE | DD096F found eight DDEDGE references to DDICT root object without a staged DDOBJECT row. |
+| CATALOG_OBJECT_ID | OBJ_10B13FF8898D310C2984 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_10B13FF8898D310C2984 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_CF9EE0864D76D7BAA482 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
+#### X64:ATTR_3C796EA04602D1B9FB46
+
+| Property | Value |
+| --- | --- |
+| ATTRID | x64:ATTR_3C796EA04602D1B9FB46 |
+| ATTRMEMO |  |
+| ATTRNAME | parent_for_surfaces |
+| ATTRVAL | DDICT HELP; DDICT STATUS; DDICT TABLES; DDICT OBJECTS; DDICT FIELDS; DDICT TAGS; DDICT REL; DDICT EVIDENCE |
+| CATALOG_ATTRIBUTE_DETAIL |  |
+| CATALOG_ATTRIBUTE_ID | ATTR_3C796EA04602D1B9FB46 |
+| CATALOG_ATTRIBUTE_NAME | parent_for_surfaces |
+| CATALOG_ATTRIBUTE_VALUE | DDICT HELP; DDICT STATUS; DDICT TABLES; DDICT OBJECTS; DDICT FIELDS; DDICT TAGS; DDICT REL; DDICT EVIDENCE |
+| CATALOG_OBJECT_ID | OBJ_10B13FF8898D310C2984 |
+| EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
+| OBJID | x64:OBJ_10B13FF8898D310C2984 |
+| _DD_FAMILY | X64 |
+| _DD_ID | ATTR_3C796EA04602D1B9FB46 |
+| _DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL | NULL |
+| _DD_TABLE | DATA_DICTIONARY_OBJECT_ATTRIBUTES |
+
 
 ### DDEDGE
 
@@ -37772,6 +41770,7 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | _DD_ID | EDGE_DD096X_0001 |
 | _DD_TABLE | DATA_DICTIONARY_RELATION_EDGES |
 | _DD_TO_KIND | ATTRIBUTE |
+| _DD_TO_NAME | schema_promotion_policy |
 
 #### X64:EDGE_346D1C8B7A2568C991E8
 
@@ -37781,17 +41780,21 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | EDGETYPE | WORKSPACE_RELATION |
 | EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
 | EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
-| FROMOBJ | x64:OBJ_F145DDC879A1964EB5D0 |
+| FROMOBJ | OBJ_F145DDC879A1964EB5D0 |
 | RELATION_EDGE_ID | EDGE_346D1C8B7A2568C991E8 |
 | RELATION_EDGE_TYPE | WORKSPACE_RELATION |
 | RELATION_FROM_OBJECT_ID | OBJ_F145DDC879A1964EB5D0 |
 | RELATION_TO_OBJECT_ID | OBJ_57266DFAD7BF21A758E2 |
-| TOOBJ | x64:OBJ_57266DFAD7BF21A758E2 |
+| TOOBJ | OBJ_57266DFAD7BF21A758E2 |
 | _DD_FAMILY | X64 |
+| _DD_FROM_FAMILY | LEGACY |
 | _DD_FROM_KIND | OBJECT |
+| _DD_FROM_NAME | DDOBJECT |
 | _DD_ID | EDGE_346D1C8B7A2568C991E8 |
 | _DD_TABLE | DATA_DICTIONARY_RELATION_EDGES |
+| _DD_TO_FAMILY | LEGACY |
 | _DD_TO_KIND | OBJECT |
+| _DD_TO_NAME | DDATTR |
 
 #### X64:EDGE_14CA504DFA3E811F116B
 
@@ -37801,17 +41804,21 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | EDGETYPE | WORKSPACE_RELATION |
 | EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
 | EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
-| FROMOBJ | x64:OBJ_F145DDC879A1964EB5D0 |
+| FROMOBJ | OBJ_F145DDC879A1964EB5D0 |
 | RELATION_EDGE_ID | EDGE_14CA504DFA3E811F116B |
 | RELATION_EDGE_TYPE | WORKSPACE_RELATION |
 | RELATION_FROM_OBJECT_ID | OBJ_F145DDC879A1964EB5D0 |
 | RELATION_TO_OBJECT_ID | OBJ_5D7F72EAF174C4798A0E |
-| TOOBJ | x64:OBJ_5D7F72EAF174C4798A0E |
+| TOOBJ | OBJ_5D7F72EAF174C4798A0E |
 | _DD_FAMILY | X64 |
+| _DD_FROM_FAMILY | LEGACY |
 | _DD_FROM_KIND | OBJECT |
+| _DD_FROM_NAME | DDOBJECT |
 | _DD_ID | EDGE_14CA504DFA3E811F116B |
 | _DD_TABLE | DATA_DICTIONARY_RELATION_EDGES |
+| _DD_TO_FAMILY | LEGACY |
 | _DD_TO_KIND | OBJECT |
+| _DD_TO_NAME | DDEVID |
 
 #### X64:EDGE_5E55F9DBB278E169BDAB
 
@@ -37821,17 +41828,21 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | EDGETYPE | WORKSPACE_RELATION |
 | EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
 | EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
-| FROMOBJ | x64:OBJ_3122F33830CB2DB8DCBE |
+| FROMOBJ | OBJ_3122F33830CB2DB8DCBE |
 | RELATION_EDGE_ID | EDGE_5E55F9DBB278E169BDAB |
 | RELATION_EDGE_TYPE | WORKSPACE_RELATION |
 | RELATION_FROM_OBJECT_ID | OBJ_3122F33830CB2DB8DCBE |
 | RELATION_TO_OBJECT_ID | OBJ_5D7F72EAF174C4798A0E |
-| TOOBJ | x64:OBJ_5D7F72EAF174C4798A0E |
+| TOOBJ | OBJ_5D7F72EAF174C4798A0E |
 | _DD_FAMILY | X64 |
+| _DD_FROM_FAMILY | LEGACY |
 | _DD_FROM_KIND | OBJECT |
+| _DD_FROM_NAME | DDSOURCE |
 | _DD_ID | EDGE_5E55F9DBB278E169BDAB |
 | _DD_TABLE | DATA_DICTIONARY_RELATION_EDGES |
+| _DD_TO_FAMILY | LEGACY |
 | _DD_TO_KIND | OBJECT |
+| _DD_TO_NAME | DDEVID |
 
 #### X64:EDGE_ABA36AF6D023C2AD992A
 
@@ -37841,17 +41852,21 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | EDGETYPE | WORKSPACE_RELATION |
 | EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
 | EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
-| FROMOBJ | x64:OBJ_A05DB9F99A7AD6B36069 |
+| FROMOBJ | OBJ_A05DB9F99A7AD6B36069 |
 | RELATION_EDGE_ID | EDGE_ABA36AF6D023C2AD992A |
 | RELATION_EDGE_TYPE | WORKSPACE_RELATION |
 | RELATION_FROM_OBJECT_ID | OBJ_A05DB9F99A7AD6B36069 |
 | RELATION_TO_OBJECT_ID | OBJ_92818B77DFCD62590870 |
-| TOOBJ | x64:OBJ_92818B77DFCD62590870 |
+| TOOBJ | OBJ_92818B77DFCD62590870 |
 | _DD_FAMILY | X64 |
+| _DD_FROM_FAMILY | LEGACY |
 | _DD_FROM_KIND | OBJECT |
+| _DD_FROM_NAME | DDRUN |
 | _DD_ID | EDGE_ABA36AF6D023C2AD992A |
 | _DD_TABLE | DATA_DICTIONARY_RELATION_EDGES |
+| _DD_TO_FAMILY | LEGACY |
 | _DD_TO_KIND | OBJECT |
+| _DD_TO_NAME | DDARTIF |
 
 #### X64:EDGE_15E3FACE150DA661EB99
 
@@ -37861,17 +41876,21 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | EDGETYPE | WORKSPACE_RELATION |
 | EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
 | EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
-| FROMOBJ | x64:OBJ_A05DB9F99A7AD6B36069 |
+| FROMOBJ | OBJ_A05DB9F99A7AD6B36069 |
 | RELATION_EDGE_ID | EDGE_15E3FACE150DA661EB99 |
 | RELATION_EDGE_TYPE | WORKSPACE_RELATION |
 | RELATION_FROM_OBJECT_ID | OBJ_A05DB9F99A7AD6B36069 |
 | RELATION_TO_OBJECT_ID | OBJ_E5DD5DB46A44911D24C7 |
-| TOOBJ | x64:OBJ_E5DD5DB46A44911D24C7 |
+| TOOBJ | OBJ_E5DD5DB46A44911D24C7 |
 | _DD_FAMILY | X64 |
+| _DD_FROM_FAMILY | LEGACY |
 | _DD_FROM_KIND | OBJECT |
+| _DD_FROM_NAME | DDRUN |
 | _DD_ID | EDGE_15E3FACE150DA661EB99 |
 | _DD_TABLE | DATA_DICTIONARY_RELATION_EDGES |
+| _DD_TO_FAMILY | LEGACY |
 | _DD_TO_KIND | OBJECT |
+| _DD_TO_NAME | DDBASE |
 
 #### X64:EDGE_F94EC3EFCAFE365F30E6
 
@@ -37881,17 +41900,21 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | EDGETYPE | WORKSPACE_RELATION |
 | EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
 | EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
-| FROMOBJ | x64:OBJ_A05DB9F99A7AD6B36069 |
+| FROMOBJ | OBJ_A05DB9F99A7AD6B36069 |
 | RELATION_EDGE_ID | EDGE_F94EC3EFCAFE365F30E6 |
 | RELATION_EDGE_TYPE | WORKSPACE_RELATION |
 | RELATION_FROM_OBJECT_ID | OBJ_A05DB9F99A7AD6B36069 |
 | RELATION_TO_OBJECT_ID | OBJ_BEEBBBB7C3B6C1ECE4D2 |
-| TOOBJ | x64:OBJ_BEEBBBB7C3B6C1ECE4D2 |
+| TOOBJ | OBJ_BEEBBBB7C3B6C1ECE4D2 |
 | _DD_FAMILY | X64 |
+| _DD_FROM_FAMILY | LEGACY |
 | _DD_FROM_KIND | OBJECT |
+| _DD_FROM_NAME | DDRUN |
 | _DD_ID | EDGE_F94EC3EFCAFE365F30E6 |
 | _DD_TABLE | DATA_DICTIONARY_RELATION_EDGES |
+| _DD_TO_FAMILY | LEGACY |
 | _DD_TO_KIND | OBJECT |
+| _DD_TO_NAME | DDGATE |
 
 #### X64:EDGE_1A3F9C3C237CA35BFDE5
 
@@ -37901,17 +41924,21 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | EDGETYPE | WORKSPACE_RELATION |
 | EVID | x64:EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
 | EVIDENCE_RECORD_ID | EVID_DD096ER_STAGED_FROM_ROOT_AWARE_ACCEPTANCE |
-| FROMOBJ | x64:OBJ_A05DB9F99A7AD6B36069 |
+| FROMOBJ | OBJ_A05DB9F99A7AD6B36069 |
 | RELATION_EDGE_ID | EDGE_1A3F9C3C237CA35BFDE5 |
 | RELATION_EDGE_TYPE | WORKSPACE_RELATION |
 | RELATION_FROM_OBJECT_ID | OBJ_A05DB9F99A7AD6B36069 |
 | RELATION_TO_OBJECT_ID | OBJ_92D957D39F59C251F128 |
-| TOOBJ | x64:OBJ_92D957D39F59C251F128 |
+| TOOBJ | OBJ_92D957D39F59C251F128 |
 | _DD_FAMILY | X64 |
+| _DD_FROM_FAMILY | LEGACY |
 | _DD_FROM_KIND | OBJECT |
+| _DD_FROM_NAME | DDRUN |
 | _DD_ID | EDGE_1A3F9C3C237CA35BFDE5 |
 | _DD_TABLE | DATA_DICTIONARY_RELATION_EDGES |
+| _DD_TO_FAMILY | LEGACY |
 | _DD_TO_KIND | OBJECT |
+| _DD_TO_NAME | DDREVIEW |
 
 #### X64:EDGE_0A11069804BCA443D480
 
@@ -38113,10 +42140,10 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | --- | --- |
 | CATALOG_OBJECT_ID | OBJ_DD096X_COMMAND_SURFACE_01 |
 | CONF | GREEN_PENDING_RUNTIME |
-| DETAIL | [memo unavailable: 2] |
+| DETAIL | Evidence detail memo: DD096X creates parallel x64 proof tables only. |
 | EVID | x64:EVID_DD096X_SCHEMA_PROOF_0001 |
 | EVIDENCE_CONFIDENCE_CODE | GREEN_PENDING_RUNTIME |
-| EVIDENCE_DETAIL_TEXT | [memo unavailable: 2] |
+| EVIDENCE_DETAIL_TEXT | Evidence detail memo: DD096X creates parallel x64 proof tables only. |
 | EVIDENCE_KIND_CODE | RUNTIME_SCHEMA_PROOF |
 | EVIDENCE_RECORD_ID | EVID_DD096X_SCHEMA_PROOF_0001 |
 | KIND | RUNTIME_SCHEMA_PROOF |
@@ -38125,7 +42152,7 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | SRCID | x64:artifact:DD096VR_DD096W_PROOF_CLOSEOUT |
 | _DD_FAMILY | X64 |
 | _DD_ID | EVID_DD096X_SCHEMA_PROOF_0001 |
-| _DD_MEMO_STATE:EVIDENCE_DETAIL_TEXT | UNAVAILABLE |
+| _DD_MEMO_STATE:EVIDENCE_DETAIL_TEXT | RESOLVED |
 | _DD_TABLE | DATA_DICTIONARY_EVIDENCE_RECORDS |
 
 #### X64:EVID_575E88BE936488CEAE16
@@ -38134,10 +42161,10 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | --- | --- |
 | CATALOG_OBJECT_ID |  |
 | CONF | STAGED |
-| DETAIL | [memo unavailable: 3] |
+| DETAIL | SOURCE=DD093C; KIND=runtime_closure |
 | EVID | x64:EVID_575E88BE936488CEAE16 |
 | EVIDENCE_CONFIDENCE_CODE | STAGED |
-| EVIDENCE_DETAIL_TEXT | [memo unavailable: 3] |
+| EVIDENCE_DETAIL_TEXT | SOURCE=DD093C; KIND=runtime_closure |
 | EVIDENCE_KIND_CODE | runtime_closure |
 | EVIDENCE_RECORD_ID | EVID_575E88BE936488CEAE16 |
 | KIND | runtime_closure |
@@ -38146,7 +42173,7 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | SRCID | x64:artifact:DD093C |
 | _DD_FAMILY | X64 |
 | _DD_ID | EVID_575E88BE936488CEAE16 |
-| _DD_MEMO_STATE:EVIDENCE_DETAIL_TEXT | UNAVAILABLE |
+| _DD_MEMO_STATE:EVIDENCE_DETAIL_TEXT | RESOLVED |
 | _DD_TABLE | DATA_DICTIONARY_EVIDENCE_RECORDS |
 
 #### X64:EVID_398D61B9F5E060C143DD
@@ -38155,10 +42182,10 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | --- | --- |
 | CATALOG_OBJECT_ID |  |
 | CONF | STAGED |
-| DETAIL | [memo unavailable: 4] |
+| DETAIL | SOURCE=DD094; KIND=workspace_savepoint |
 | EVID | x64:EVID_398D61B9F5E060C143DD |
 | EVIDENCE_CONFIDENCE_CODE | STAGED |
-| EVIDENCE_DETAIL_TEXT | [memo unavailable: 4] |
+| EVIDENCE_DETAIL_TEXT | SOURCE=DD094; KIND=workspace_savepoint |
 | EVIDENCE_KIND_CODE | workspace_savepoint |
 | EVIDENCE_RECORD_ID | EVID_398D61B9F5E060C143DD |
 | KIND | workspace_savepoint |
@@ -38167,7 +42194,7 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | SRCID | x64:artifact:DD094 |
 | _DD_FAMILY | X64 |
 | _DD_ID | EVID_398D61B9F5E060C143DD |
-| _DD_MEMO_STATE:EVIDENCE_DETAIL_TEXT | UNAVAILABLE |
+| _DD_MEMO_STATE:EVIDENCE_DETAIL_TEXT | RESOLVED |
 | _DD_TABLE | DATA_DICTIONARY_EVIDENCE_RECORDS |
 
 #### X64:EVID_17F2169F63D76D9F8235
@@ -38176,10 +42203,10 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | --- | --- |
 | CATALOG_OBJECT_ID |  |
 | CONF | STAGED |
-| DETAIL | [memo unavailable: 5] |
+| DETAIL | SOURCE=DD095; KIND=layout_policy |
 | EVID | x64:EVID_17F2169F63D76D9F8235 |
 | EVIDENCE_CONFIDENCE_CODE | STAGED |
-| EVIDENCE_DETAIL_TEXT | [memo unavailable: 5] |
+| EVIDENCE_DETAIL_TEXT | SOURCE=DD095; KIND=layout_policy |
 | EVIDENCE_KIND_CODE | layout_policy |
 | EVIDENCE_RECORD_ID | EVID_17F2169F63D76D9F8235 |
 | KIND | layout_policy |
@@ -38188,7 +42215,7 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | SRCID | x64:artifact:DD095 |
 | _DD_FAMILY | X64 |
 | _DD_ID | EVID_17F2169F63D76D9F8235 |
-| _DD_MEMO_STATE:EVIDENCE_DETAIL_TEXT | UNAVAILABLE |
+| _DD_MEMO_STATE:EVIDENCE_DETAIL_TEXT | RESOLVED |
 | _DD_TABLE | DATA_DICTIONARY_EVIDENCE_RECORDS |
 
 #### X64:EVID_01151EE2B3E0992F9E0F
@@ -38197,10 +42224,10 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | --- | --- |
 | CATALOG_OBJECT_ID |  |
 | CONF | STAGED |
-| DETAIL | [memo unavailable: 6] |
+| DETAIL | SOURCE=DD096; KIND=schema_promotion_policy |
 | EVID | x64:EVID_01151EE2B3E0992F9E0F |
 | EVIDENCE_CONFIDENCE_CODE | STAGED |
-| EVIDENCE_DETAIL_TEXT | [memo unavailable: 6] |
+| EVIDENCE_DETAIL_TEXT | SOURCE=DD096; KIND=schema_promotion_policy |
 | EVIDENCE_KIND_CODE | schema_promotion_policy |
 | EVIDENCE_RECORD_ID | EVID_01151EE2B3E0992F9E0F |
 | KIND | schema_promotion_policy |
@@ -38209,7 +42236,7 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | SRCID | x64:artifact:DD096 |
 | _DD_FAMILY | X64 |
 | _DD_ID | EVID_01151EE2B3E0992F9E0F |
-| _DD_MEMO_STATE:EVIDENCE_DETAIL_TEXT | UNAVAILABLE |
+| _DD_MEMO_STATE:EVIDENCE_DETAIL_TEXT | RESOLVED |
 | _DD_TABLE | DATA_DICTIONARY_EVIDENCE_RECORDS |
 
 #### X64:EVID_B3F49DB9FC35E97DBF0D
@@ -38218,10 +42245,10 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | --- | --- |
 | CATALOG_OBJECT_ID |  |
 | CONF | STAGED |
-| DETAIL | [memo unavailable: 7] |
+| DETAIL | SOURCE=DD097; KIND=regression_smoke |
 | EVID | x64:EVID_B3F49DB9FC35E97DBF0D |
 | EVIDENCE_CONFIDENCE_CODE | STAGED |
-| EVIDENCE_DETAIL_TEXT | [memo unavailable: 7] |
+| EVIDENCE_DETAIL_TEXT | SOURCE=DD097; KIND=regression_smoke |
 | EVIDENCE_KIND_CODE | regression_smoke |
 | EVIDENCE_RECORD_ID | EVID_B3F49DB9FC35E97DBF0D |
 | KIND | regression_smoke |
@@ -38230,7 +42257,7 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | SRCID | x64:artifact:DD097 |
 | _DD_FAMILY | X64 |
 | _DD_ID | EVID_B3F49DB9FC35E97DBF0D |
-| _DD_MEMO_STATE:EVIDENCE_DETAIL_TEXT | UNAVAILABLE |
+| _DD_MEMO_STATE:EVIDENCE_DETAIL_TEXT | RESOLVED |
 | _DD_TABLE | DATA_DICTIONARY_EVIDENCE_RECORDS |
 
 #### X64:EVID_8EB48939879D74F6E975
@@ -38239,10 +42266,10 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | --- | --- |
 | CATALOG_OBJECT_ID |  |
 | CONF | STAGED |
-| DETAIL | [memo unavailable: 8] |
+| DETAIL | SOURCE=DD098; KIND=baseline_closeout |
 | EVID | x64:EVID_8EB48939879D74F6E975 |
 | EVIDENCE_CONFIDENCE_CODE | STAGED |
-| EVIDENCE_DETAIL_TEXT | [memo unavailable: 8] |
+| EVIDENCE_DETAIL_TEXT | SOURCE=DD098; KIND=baseline_closeout |
 | EVIDENCE_KIND_CODE | baseline_closeout |
 | EVIDENCE_RECORD_ID | EVID_8EB48939879D74F6E975 |
 | KIND | baseline_closeout |
@@ -38251,6 +42278,6 @@ Logical name: ddprofile; family: LEGACY; state: READY; rows: 3.
 | SRCID | x64:artifact:DD098 |
 | _DD_FAMILY | X64 |
 | _DD_ID | EVID_8EB48939879D74F6E975 |
-| _DD_MEMO_STATE:EVIDENCE_DETAIL_TEXT | UNAVAILABLE |
+| _DD_MEMO_STATE:EVIDENCE_DETAIL_TEXT | RESOLVED |
 | _DD_TABLE | DATA_DICTIONARY_EVIDENCE_RECORDS |
 <!-- MAN:END id=appendix-ddict-snapshot -->
