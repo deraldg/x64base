@@ -291,6 +291,25 @@ static int compare_field_value(xbase::DbArea& a, int fld, const std::string& nee
         }
     }
 
+    // A datetime field compares as a time (DQ-0250 step 2, with time-order T
+    // keys): YYYYMMDD finds midnight, and a time between two milliseconds
+    // equals nothing. Text that is not a datetime still compares as text.
+    {
+        const auto& defs = a.fields();
+        if (fld > 0 && static_cast<std::size_t>(fld) <= defs.size() &&
+            xindex::dtkey::is_datetime_type(defs[static_cast<std::size_t>(fld - 1)].type)) {
+            std::int32_t d1 = 0, d2 = 0;
+            std::uint32_t m1 = 0, m2 = 0;
+            bool between1 = false, between2 = false;
+            if (xindex::dtkey::parse(curU, d1, m1, between1) &&
+                xindex::dtkey::parse(needleU, d2, m2, between2)) {
+                if (d1 != d2) return d1 < d2 ? -1 : 1;
+                if (m1 != m2) return m1 < m2 ? -1 : 1;
+                return between2 ? -1 : 0;
+            }
+        }
+    }
+
     if (curU < needleU) return -1;
     if (curU > needleU) return 1;
     return 0;

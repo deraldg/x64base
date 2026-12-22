@@ -114,6 +114,11 @@ public:
     // keys end in the record number, so every built tag has the old tie order.
     bool anyNonEmptyTag() const;
 
+    // The names of the tags that hold at least one key (only the first when
+    // first_only). openCdx resolves each to its field to find a T tag built
+    // before KEY_FORMAT 4.
+    std::vector<std::string> nonEmptyTags(bool first_only = false) const;
+
     bool seekRecnoUserKey(const std::string& user_key, std::uint64_t& out_recno, std::string& out_err) const;
 
     // IIndexBackend's keyed value walk (scoping doc section 14), over the

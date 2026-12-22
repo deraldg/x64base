@@ -602,6 +602,7 @@
 #include <vector>
 
 #include "xbase.hpp"
+#include "cli/inx_null.hpp"     // old_datetime_inx
 #include "cli/append_fence.hpp"
 #include "xbase_64.hpp"
 #include "memo/memo_auto.hpp"   // cli_memo::memo_auto_on_use / memo_auto_on_close
@@ -1251,6 +1252,10 @@ static bool attach_workspace_index(xbase::DbArea& A,
 
     try { xindex::ensure_manager(A).close(); } catch (...) {}
     try { orderstate::clearOrder(A); } catch (...) {}
+
+    // DQ-0250 step 2: a T index without the time is not attached.
+    err = dottalk::inxnull::old_datetime_inx(A, path);
+    if (!err.empty()) return false;
 
     try {
         orderstate::setOrder(A, path);

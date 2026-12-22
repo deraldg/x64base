@@ -86,7 +86,7 @@
 //   BUILDLMDB rebuilds tag databases from current table data.
 //   KEY FORMAT 3 (AIF-186, 2026-12-09). Every key ends in the record number,
 //     now big-endian, so equal keys walk in record order; the .meta is stamped
-//     KEY_FORMAT=3 and LMDB_HOST (le64/be64). A container with a built tag in an
+//     KEY_FORMAT=3 (4 for a table with a T field) and LMDB_HOST (le64/be64). A container with a built tag in an
 //     older key format, or another host's byte order, is refused at open with
 //     "run BUILDLMDB"; this command is the upgrade.
 //   DELETED-ROWS STAMP (DQ-0213 step 4c, 2026-12-21). Once every tag is built,
@@ -1354,7 +1354,7 @@ void cmd_BUILDLMDB(xbase::DbArea& area, std::istringstream& args)
             if (!xindex::cdxmeta::set_needs_rebuild(area, cdx_container.string(), false, &merr) && !quiet) {
                 std::cout << "BUILDLMDB: could not clear the needs-rebuild mark: " << merr << "\n";
             }
-            if (!xindex::cdxmeta::set_key_format(area, cdx_container.string(), xindex::lmdbkey::kKeyFormat, &merr) &&
+            if (!xindex::cdxmeta::set_key_format(area, cdx_container.string(), xindex::cdxmeta::key_format_for(area), &merr) &&
                 !quiet) {
                 std::cout << "BUILDLMDB: could not record the key format: " << merr << "\n";
             }

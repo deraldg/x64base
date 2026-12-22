@@ -436,8 +436,10 @@ static bool indexseek_via_inx(xbase::DbArea& A,
             const auto& fd = A.fields()[static_cast<std::size_t>(fld - 1)];
             if (!dottalk::inxkey::version_keys_comparable(fd, m.version)) {
                 std::cout << "INDEXSEEK: refused -- " << tagPath.filename().string()
-                          << " indexes numeric field " << fd.name
-                          << " with text keys written before version 3; rebuild it with REINDEX or INDEX ON.\n";
+                          << (dottalk::inxkey::is_datetime(fd.type)
+                                  ? " indexes datetime field " + fd.name + " by date only (written before version 4)"
+                                  : " indexes numeric field " + fd.name + " with text keys written before version 3")
+                          << "; rebuild it with REINDEX or INDEX ON.\n";
                 return false;
             }
             if (dottalk::inxkey::base_length(fd) == textlen) needle = dottalk::inxkey::base_key(fd, needle);

@@ -4,6 +4,11 @@ Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
 ## Unreleased (next after 0.3.8)
 
+**Changed: index keys of datetime (T) fields hold the time** (DQ-0250 step 2,
+2026-12-22). The lmdb driver refuses an older index with a tag on a T field,
+naming `BUILDLMDB`. The other way round, an older lmdb driver refuses a table
+with a T field once its index was rebuilt by the new engine; update both.
+
 **Fixed: SQL_DESC_BASE_COLUMN_NAME names the field under an AS alias.**
 `SELECT ID AS ITEM_ID ...` reported ITEM_ID as the base column; it now reports
 ID, the field the column copies (the origin the SQL core records since AIF-201

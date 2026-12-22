@@ -21,6 +21,8 @@
 // and an inline header is the one thing both can include without a new link
 // edge.
 
+#include "xindex/datetime_key.hpp"
+
 #include <cctype>
 #include <cstdint>
 #include <string>
@@ -63,6 +65,7 @@ enum class Kind {
     Character,
     Numeric,
     Date,
+    DateTime,   // T: the 8-byte time-order key (datetime_key.hpp, DQ-0250)
     Other
 };
 
@@ -76,6 +79,7 @@ inline Kind kind_for_field_type(char t)
         case 'I':
         case 'Y': return Kind::Numeric;
         case 'D': return Kind::Date;
+        case 'T': return Kind::DateTime;
         default:  return Kind::Other;
     }
 }
@@ -163,6 +167,19 @@ inline Entry derive(const std::string& raw,
             break;
         }
 
+        case Kind::DateTime: {
+            // The stored text always reads back in time order, so this changes
+            // no stored order; it makes '...12.500' and '...12.5' one probe.
+            std::int32_t day = 0;
+            std::uint32_t ms = 0;
+            bool between = false;
+            if (dtkey::parse(raw, day, ms, between)) {
+                e.valid = true;
+                e.s_key = dtkey::key(raw);
+            }
+            break;
+        }
+
         case Kind::Character:
         case Kind::Other:
         default: {
@@ -203,6 +220,7 @@ inline bool less(const Entry& a, const Entry& b, Kind kind)
             return a.recno < b.recno;
 
         case Kind::Date:
+        case Kind::DateTime:
         case Kind::Character:
         case Kind::Other:
         default:

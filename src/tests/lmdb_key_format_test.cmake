@@ -31,6 +31,13 @@
 #                     rewrites it) opens, and narrowing declines under SET
 #                     DELETED OFF with the same answers
 #
+# DQ-0250 step 2 (2026-12-22 PT): a table with a T field stamps KEY_FORMAT=4;
+# every other table keeps 3 (arms B and C).
+#   arm T  datetime : the stamp and the older-binary guard; order within a day;
+#                     a format-3 sidecar over a T tag is refused naming the
+#                     field, and BUILDLMDB clears it; with only a C tag built
+#                     the same sidecar opens
+#
 # Usage: cmake -DDOTTALKPP=<exe> -DWORK=<dir> -P lmdb_key_format_test.cmake
 
 if(NOT DOTTALKPP OR NOT WORK)
@@ -221,7 +228,45 @@ foreach(_v IN LISTS _gwant)
   endif()
 endforeach()
 
+# ---- arm T: a datetime field ---------------------------------------------------
+set(_tw "SET ORDER TO TAG S\nGO TOP\n? \"TIE=\" + LTRIM(STR(RECNO()))\nSKIP\n? \"TIE=\" + LTRIM(STR(RECNO()))\nCLOSE\n")
+run_cli(armT1 "CREATE X64 LK_DT (K C(1), S T)\nUSE LK_DT\nAPPEND BLANK\nREPLACE K WITH \"b\"\nREPLACE S WITH \"20240115180000\"\nAPPEND BLANK\nREPLACE K WITH \"a\"\nREPLACE S WITH \"20240115060000\"\nINDEX ON S TAG S\n${_tw}" _outT1)
+recnos("${_outT1}" _gotT1)
+set(_metaT "${WORK}/data/indexes/LK_DT.cdx.meta")
+file(READ "${_metaT}" _mT)
+if(NOT _gotT1 STREQUAL "2;1" OR NOT _mT MATCHES "KEY_FORMAT=4" OR NOT _mT MATCHES "NEEDS_REBUILD=1"
+   OR NOT _mT MATCHES "REBUILD_REQUIRED=1" OR _mT MATCHES "REINDEX_REQUIRED")
+  message(SEND_ERROR "arm T: want records 2;1 and a guarded KEY_FORMAT=4 stamp, got [${_gotT1}]; see ${WORK}/armT1.out.txt:\n${_mT}")
+  set(_fail 1)
+endif()
+string(REGEX REPLACE "KEY_FORMAT=4" "KEY_FORMAT=3" _mT3 "${_mT}")
+string(REGEX REPLACE "REBUILD_REQUIRED=1\r?\n" "" _mT3 "${_mT3}")
+file(WRITE "${_metaT}" "${_mT3}")
+run_cli(armT2 "USE LK_DT\n${_tw}" _outT2)
+if(NOT _outT2 MATCHES "datetime field S built before key format 4" OR NOT _outT2 MATCHES "run BUILDLMDB")
+  message(SEND_ERROR "arm T: a format-3 sidecar over a T tag was not refused; see ${WORK}/armT2.out.txt")
+  set(_fail 1)
+endif()
+run_cli(armT3 "USE LK_DT\nBUILDLMDB YES\n${_tw}" _outT3)
+recnos("${_outT3}" _gotT3)
+file(READ "${_metaT}" _mT)
+if(NOT _gotT3 STREQUAL "2;1" OR NOT _mT MATCHES "KEY_FORMAT=4")
+  message(SEND_ERROR "arm T: BUILDLMDB did not restore format 4 (walked [${_gotT3}]); see ${WORK}/armT3.out.txt")
+  set(_fail 1)
+endif()
+run_cli(armT4 "CREATE X64 LK_DC (K C(1), S T)\nUSE LK_DC\nAPPEND BLANK\nREPLACE K WITH \"b\"\nAPPEND BLANK\nREPLACE K WITH \"a\"\nINDEX ON K TAG K\nCLOSE\n" _outT4)
+file(READ "${WORK}/data/indexes/LK_DC.cdx.meta" _mC)
+string(REGEX REPLACE "KEY_FORMAT=4" "KEY_FORMAT=3" _mC "${_mC}")
+string(REGEX REPLACE "REBUILD_REQUIRED=1\r?\n" "" _mC "${_mC}")
+file(WRITE "${WORK}/data/indexes/LK_DC.cdx.meta" "${_mC}")
+run_cli(armT5 "USE LK_DC\nSET ORDER TO TAG K\nGO TOP\n? \"TIE=\" + LTRIM(STR(RECNO()))\nCLOSE\n" _outT5)
+recnos("${_outT5}" _gotT5)
+if(NOT _gotT5 STREQUAL "2")
+  message(SEND_ERROR "arm T: a format-3 index with no T tag did not open (got [${_gotT5}]); see ${WORK}/armT5.out.txt")
+  set(_fail 1)
+endif()
+
 if(_fail)
   message(FATAL_ERROR "LMDB KEY FORMAT: FAIL")
 endif()
-message(STATUS "LMDB KEY FORMAT: PASS (ties in record order; stamp; format-2 and foreign-host refusals; unbuildable tag; deleted-rows stamp and narrowing)")
+message(STATUS "LMDB KEY FORMAT: PASS (ties in record order; stamp; format-2 and foreign-host refusals; unbuildable tag; deleted-rows stamp and narrowing; datetime format 4)")

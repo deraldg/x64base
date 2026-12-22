@@ -79,6 +79,13 @@ SEEK LNAME BROWN
 
 - `SEEK <value>` searches the active order.
 - `SEEK <field> <value>` names the field to search.
+- On a datetime field, write the value as digits: `SEEK "20240115180000"` finds
+  6:00 PM on January 15, 2024. A date alone, `SEEK "20240115"`, means midnight.
+
+An index on a datetime field orders rows by date and time. One built before
+December 22, 2026 held only the date. It is refused until you rebuild it: run
+`BUILDLMDB` for an x64 table, or `REINDEX` for an `.inx` file. Other indexes
+keep working.
 
 ## Back to physical order
 

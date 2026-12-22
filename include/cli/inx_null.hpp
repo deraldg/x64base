@@ -165,4 +165,28 @@ inline Check check_inx_file(const xbase::DbArea& A, const std::string& path,
     return Check::Ok;
 }
 
+// DQ-0250 step 2: a 2INX over a datetime field written before version 4 holds
+// the date without the time (cli/inx_key.hpp), so its order is wrong within a
+// day. Returns the refusal text ("<file> indexes datetime field <F> ...") for
+// such a file, "" for any other. A 1INX keeps the whole text and is fine.
+inline std::string old_datetime_inx(const xbase::DbArea& A, const std::string& path)
+{
+    std::ifstream in(path, std::ios::binary);
+    char magic[4]{};
+    if (!in || !in.read(magic, 4) || std::memcmp(magic, "2INX", 4) != 0) return {};
+    std::uint16_t ver = 0, keylen = 0, exprLen = 0;
+    if (!detail::rd16(in, ver) || !detail::rd16(in, keylen) || !detail::rd16(in, exprLen)) return {};
+    std::string expr(exprLen, '\0');
+    if (exprLen && !in.read(expr.data(), exprLen)) return {};
+    const int fld = detail::field_of_token(A, expr);
+    if (fld < 1) return {};
+    const auto& fd = A.fields()[static_cast<std::size_t>(fld - 1)];
+    if (!dottalk::inxkey::is_datetime(fd.type) ||
+        dottalk::inxkey::version_keys_comparable(fd, ver)) return {};
+    const std::size_t slash = path.find_last_of("/\\");
+    return (slash == std::string::npos ? path : path.substr(slash + 1)) +
+           " indexes datetime field " + fd.name +
+           " by date only (written before version 4); rebuild it with REINDEX or INDEX ON.";
+}
+
 } // namespace dottalk::inxnull

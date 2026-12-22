@@ -390,7 +390,7 @@ static bool build_inx(DbArea& A, const std::string& exprTok, const fs::path& out
     }
 
     outFile.write("2INX", 4);
-    wr_u16(outFile, dottalk::inxkey::kVersion);
+    wr_u16(outFile, dottalk::inxkey::version_for(fdef));
     wr_u16(outFile, keylen);
     wr_u16(outFile, static_cast<uint16_t>(exprTok.size()));
     outFile.write(exprTok.data(), static_cast<std::streamsize>(exprTok.size()));

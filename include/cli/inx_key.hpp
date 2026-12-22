@@ -32,6 +32,7 @@
 //            order is numeric order, negatives included; blank = all spaces,
 //            below every value. keylen in the header is 34, not the field
 //            length.
+//   T        xindex/datetime_key.hpp: 8 bytes in time order (DQ-0250 step 2)
 //   others   cut or padded with spaces to the field length.
 //
 // A nullable field's class byte (inx_null.hpp) goes in front, unchanged.
@@ -40,6 +41,11 @@
 // version-2 file over a numeric field holds the old text keys, so readers
 // that compare key bytes refuse it with "rebuild with REINDEX or INDEX ON";
 // a C, D or L 2INX of version 2 has the same bytes and stays valid.
+//
+// Version 4 (DQ-0250 step 2, ruling MS-e, 2026-12-22 PT): T keys. Before it a T
+// key was the text cut to 8 characters, the date alone, so the ORDER is wrong
+// too, and SET INDEX refuses such a file as well. Only a T file says version 4;
+// every other file still says 3 and is byte for byte what it was.
 
 #include "xbase.hpp"
 #include "xindex/lmdb_key.hpp"
@@ -50,10 +56,18 @@
 
 namespace dottalk::inxkey {
 
-inline constexpr std::uint16_t kVersion = 3;            // written by both builders
+inline constexpr std::uint16_t kVersion = 3;            // written by both builders, except over a T field
 inline constexpr std::uint16_t kFirstEncodedVersion = 3; // numeric keys encoded from here
+inline constexpr std::uint16_t kDatetimeVersion = 4;     // written over a T field: keys in time order
 
 inline bool is_numeric(char type) noexcept { return xindex::lmdbkey::is_numeric_type(type); }
+inline bool is_datetime(char type) noexcept { return xindex::dtkey::is_datetime_type(type); }
+
+// The header version both builders write for a file over this field.
+inline std::uint16_t version_for(const xbase::FieldDef& fd) noexcept
+{
+    return is_datetime(fd.type) ? kDatetimeVersion : kVersion;
+}
 
 // The key length without the null class byte.
 inline std::size_t base_length(const xbase::FieldDef& fd) noexcept
@@ -68,9 +82,11 @@ inline std::string base_key(const xbase::FieldDef& fd, const std::string& raw)
 }
 
 // True when a 2INX of this version holds keys a reader can compare against
-// base_key() probes: always for non-numeric fields, version 3+ for numerics.
+// base_key() probes: version 3+ for numerics, version 4+ for datetimes, always
+// for the rest.
 inline bool version_keys_comparable(const xbase::FieldDef& fd, std::uint16_t version) noexcept
 {
+    if (is_datetime(fd.type)) return version >= kDatetimeVersion;
     return !is_numeric(fd.type) || version >= kFirstEncodedVersion;
 }
 
@@ -80,6 +96,7 @@ inline bool version_keys_comparable(const xbase::FieldDef& fd, std::uint16_t ver
 inline bool key_text(const xbase::FieldDef& fd, const std::string& key, std::string& out)
 {
     if (is_numeric(fd.type)) return xindex::lmdbkey::numeric_key_text(key, out);
+    if (is_datetime(fd.type)) return xindex::dtkey::key_text(key, out);
     out = key;
     while (!out.empty() && out.back() == ' ') out.pop_back();
     return true;
