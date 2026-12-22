@@ -227,11 +227,11 @@ export default function DownloadsPage() {
         <h2 className="text-lg font-semibold tracking-tight">Latest staged assembled-manual snapshot</h2>
         <p className="mt-2 text-sm leading-6 text-muted">
           These permanent links resolve to the assembled manual generated on
-          <strong> 2026-12-22</strong>: 96 parts (chapters), 1,003 PDF pages, 191 command pages, and 42,284 lines.
-          It was built from source commit <code>ad970bbe8</code>, harvests 85
+          <strong> 2026-12-22</strong>: 95 parts (chapters), 998 PDF pages, 191 command pages, and 41,925 lines.
+          It was built from source commit <code>828c540ef</code>, harvests 85
           functions from source, places 35 diagrams as 44 figures in the chapters they explain (each
-          captioned with its editable source), and renders to a PDF of 1,003 pages (HTML 4.6 MB,
-          PDF 29.8 MB, Markdown 1.6 MB). Its back-matter glossary is built from the same two sources
+          captioned with its editable source), and renders to a PDF of 998 pages (HTML 4.6 MB,
+          PDF 29.6 MB, Markdown 1.6 MB). Its back-matter glossary is built from the same two sources
           as the website's Vocabulary Index (161 terms). The 2026-12-07 build bound 183 command pages because
           eight accepted pages (BUILDVECTORS, DEFCMD, DEFFN, STOP_ON_ERROR, UNDEFCMD, UNDEFFN,
           USER and VDISK) had gone missing from the source tree; they were restored byte-exact

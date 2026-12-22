@@ -7,15 +7,15 @@
 | | |
 | --- | --- |
 | Manual id | `developer_manual_publication_v1` |
-| Repository HEAD (context only) | `ad970bbe8` |
+| Repository HEAD (context only) | `828c540ef` |
 | Accepted reader baseline | `EA2E12A9D3E1` (accepted 2026-09-25T02:00:29Z) |
 | Command-reference pages (this build) | 191 |
 | Command-reference pages (accepted baseline) | 183 |
-| Build date (UTC) | 2026-12-22T18:19:04Z |
+| Build date (UTC) | 2026-12-22T18:38:33Z |
 | Machine (maintainer-attested) | unattested machine |
 <!-- MAN:END id=fm-title -->
 
-<!-- MAN:APPEND id=fm-provenance at=2026-12-22T18:19:05Z -->
+<!-- MAN:APPEND id=fm-provenance at=2026-12-22T18:38:33Z -->
 ## Provenance & attestation
 
 This manual is assembled from source, HELP/metadata, SelfDoc reports, and
@@ -831,22 +831,6 @@ _To be authored._
   - [11. Close the reporting run](#11-close-the-reporting-run)
   - [12. Build the native Portal/manual/website feed](#12-build-the-native-portalmanualwebsite-feed)
   - [Source and proof map](#source-and-proof-map)
-- [STEM: Where x64base Could Fill a Need](#stem-where-x64base-could-fill-a-need)
-  - [What STEM means here](#what-stem-means-here)
-  - [The fields](#the-fields)
-  - [How to read the field pages](#how-to-read-the-field-pages)
-  - [Credits](#credits-1)
-  - [Computer and data science](#computer-and-data-science)
-  - [Information systems](#information-systems)
-  - [Electronic communications](#electronic-communications)
-  - [Mathematics in support](#mathematics-in-support)
-  - [Software engineering](#software-engineering)
-  - [Cybersecurity](#cybersecurity)
-  - [Artificial intelligence](#artificial-intelligence)
-  - [Educational technology](#educational-technology)
-  - [Computer engineering and systems](#computer-engineering-and-systems)
-  - [Digital preservation](#digital-preservation)
-  - [Human-computer interaction and accessibility](#human-computer-interaction-and-accessibility)
 - [Diagrams](#diagrams)
 - [Appendices](#appendices)
 - [Appendix — Working with AI: the Portal & Pseudo-Chat](#appendix--working-with-ai-the-portal--pseudo-chat)
@@ -1002,7 +986,7 @@ Python line.
 
 ### Next
 
-[Getting started](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/getting-started.md).
+[Getting started](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/docs/manuals/user/getting-started.md).
 <!-- MAN:END id=user-install -->
 
 <!-- MAN:BEGIN id=user-getting-started gen=authored src=docs/manuals/user/getting-started.md -->
@@ -1018,7 +1002,7 @@ The website's Quickstart is built from this page. Do not edit it separately.
 ### 1. Build, sample data and the shell
 
 Build the engine, build the sample databases, then start the shell with
-`datarun.ps1`. [Installing DotTalk++](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/install.md) covers both routes: the
+`datarun.ps1`. [Installing DotTalk++](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/docs/manuals/user/install.md) covers both routes: the
 release zip, and building from source with the sample databases.
 
 ```powershell
@@ -1256,16 +1240,16 @@ USR_GS_V1.
 
 ### Next
 
-- [Core commands](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/core-commands.md): change, delete, recall and pack.
-- [Indexes and orders](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/indexes-and-orders.md): put your own table in order.
-- [Troubleshooting and known issues](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/troubleshooting.md).
+- [Core commands](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/docs/manuals/user/core-commands.md): change, delete, recall and pack.
+- [Indexes and orders](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/docs/manuals/user/indexes-and-orders.md): put your own table in order.
+- [Troubleshooting and known issues](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/docs/manuals/user/troubleshooting.md).
 - `HELP <command>` gives the current syntax of any command.
 <!-- MAN:END id=user-getting-started -->
 
 <!-- MAN:BEGIN id=user-core-commands gen=authored src=docs/manuals/user/core-commands.md -->
 ## Core commands: change, delete, recall, pack
 
-This page uses the USR_GS_V1 table from [Getting started](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/getting-started.md).
+This page uses the USR_GS_V1 table from [Getting started](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/docs/manuals/user/getting-started.md).
 For the syntax of any command, `HELP <command>` is the authority. This page
 shows the steps in order and what you should see.
 
@@ -1544,7 +1528,7 @@ rerun. The two rows still open are tracked as open items OI-053 and OI-054.
 - **KI-3:** LOCATE and CONTINUE both follow the active order.
 - **KI-4:** `INDEX ON <f> TAG <f>` on an x64 table adds the tag to the
   table's CDX, builds it and sets the order; a mismatched tag name is refused
-  with a hint ([Indexes and orders](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/indexes-and-orders.md)).
+  with a hint ([Indexes and orders](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/docs/manuals/user/indexes-and-orders.md)).
 - **KI-5:** `DOTSCRIPT ... OUT <file>` captures the full output.
 - **KI-7:** HELP CONTINUE, HELP INDEX ON, HELP SET ORDER (`TO TAG`) and
   HELP DOTSCRIPT (`OUT`) are corrected, and INDEX STATUS reports the order.
@@ -2371,7 +2355,7 @@ and subquery predicates scan serial with the reason printed. DML, joins and
 transactions are untouched; this is a read-side feature only. Measured on the
 1M-row fixture: the reference function-WHERE fell from 46.6s serial to 2.08s
 at 12 workers. Full treatment -- worker-count curve, decline rules, and why
-it was slow -- in the [Performance chapter](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/performance.md).
+it was slow -- in the [Performance chapter](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/docs/manuals/user/performance.md).
 
 ### 11b. Answers from the column copy (added 2026-12-22 PT)
 
@@ -2548,7 +2532,7 @@ x64base tables: Excel and Power Query, .NET `System.Data.Odbc`, Python
 `pyodbc`, or anything else that speaks ODBC. It is not a second database. A
 write goes through the same SQL engine (SQLsel), table buffer, write-ahead
 journal, group commit, locks and index maintenance as the same statement typed
-in the DotTalk++ CLI. See [SQLsel](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/sqlsel.md) for the SQL itself.
+in the DotTalk++ CLI. See [SQLsel](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/docs/manuals/user/sqlsel.md) for the SQL itself.
 
 ### 2. Installing it (development only)
 
@@ -2661,7 +2645,7 @@ send them); a non-empty one is refused, never ignored.
 
 Scripts: `tools\odbc_inspect\clients\` (see the README there).
 
-Every ODBC function, info answer and client status, derived from evidence: [ODBC capability matrix](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/manuals/user/odbc-capability-matrix.md).
+Every ODBC function, info answer and client status, derived from evidence: [ODBC capability matrix](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/docs/manuals/user/odbc-capability-matrix.md).
 
 #### SQL Server linked server (2026-12-07)
 
@@ -26357,7 +26341,7 @@ if ($LASTEXITCODE -ne 0) { throw 'DDICT regression failed.' }
 Select-String -Path "$run\regression.log" -Pattern 'FIXTURES|PASS TOTAL|tests passed'
 ```
 
-The [native regression](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/src/tests/test_ddict_catalog_view.cpp) creates
+The [native regression](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/src/tests/test_ddict_catalog_view.cpp) creates
 disposable x64 DBFs with the engine's writer and native DTX memos. It checks a
 long physical filename, a different long logical table name, long field names
 sharing the first ten characters, wide values, both catalog families, qualified
@@ -26383,7 +26367,7 @@ Inspector exit 0 means its checks passed; 2 means review diagnostics; 1 means
 failure. This is a read-only inspection, not a repair. Presence and row counts
 do not establish freshness or valid references. The October 9 baseline found
 missing memo payloads, space-filled native memo links, and unresolved relation
-endpoints. See the [dated proof](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/maintenance/reviews/DDICT_CATALOG_VIEW_IMPLEMENTATION_2026-10-09.md).
+endpoints. See the [dated proof](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/docs/maintenance/reviews/DDICT_CATALOG_VIEW_IMPLEMENTATION_2026-10-09.md).
 Re-measure these findings; do not bake those counts into a permanent test.
 
 ### 5. Report tables, fields and objects
@@ -26504,7 +26488,7 @@ uses its compiled registry. `--no-source` suppresses the ordinary fact harvest,
 not the seed export work. The source-root filter does not constrain SYSARGS or
 SYSFUNC. Validate SYSARGS with `validate_sysargs_candidate.py` and pass the
 SYSCMD candidate from the same invocation using `--syscmd-candidate`.
-Review the [metacollect runbook](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/maintenance/lanes/full_stack_documentation/METACOLLECT_RUNBOOK_V1.md)
+Review the [metacollect runbook](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/docs/maintenance/lanes/full_stack_documentation/METACOLLECT_RUNBOOK_V1.md)
 before importing. SYSCMD/SYSFUNC/SYSARGS describe command/function/argument
 metadata; they do not populate DDICT object and evidence tables automatically.
 
@@ -26545,7 +26529,7 @@ manual does not rebuild MAN* tables or generated Word/PDF/publication bundles.
 
 There is no verified single end-to-end DDICT refresh command. The historical
 orchestrator can emit planned or blocked stages; those reports do not mean it
-rebuilt a catalog. Use the [tool guide](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/tools/datadict/README.md) to choose
+rebuilt a catalog. Use the [tool guide](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/tools/datadict/README.md) to choose
 the exact extractor, reconciliation or promotion stage needed for a specific
 source and destination.
 
@@ -26617,19 +26601,19 @@ validated dictionary candidate; it does not accept or publish either.
 The website candidate producer is
 `tools/fullstack_docs/build_ddict_website_candidate.py --out <new-directory>`.
 It reads the current dictionary pointer and produces internal candidates only.
-See the [feed contract](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/docs/datadict/contracts/DDICT_FEED_CONTRACT_V1.md) for identity, memo,
+See the [feed contract](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/docs/datadict/contracts/DDICT_FEED_CONTRACT_V1.md) for identity, memo,
 freshness and promotion rules. SYSARGS candidate v2 now uses
 `ARG:COMMAND:<owner>:<KEYWORD|PLACEHOLDER>:<name>`; existing live IDs are unchanged.
 
 ### Source and proof map
 
-- [DDICT command](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/src/cli/cmd_ddict.cpp), `cmd_DDICT` and report functions.
-- [Shared catalog view](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/src/datadict/ddict_catalog_view.cpp), schema and memo adapter.
-- [Collector entrypoint](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/src/tools/metacollect_main.cpp) and
-  [collector](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/src/meta/metacollect.cpp), flags and independent export scopes.
-- [CMDHELP](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/src/cli/cmdhelp.cpp) and
-  [CMDHELPCHK](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/src/cli/command_helpchk.cpp), candidate build and validation.
-- [MANUAL](https://github.com/deraldg/x64base/blob/ad970bbe88f45064099052d2e2ae42fc5119d845/src/cli/cmd_manual.cpp), runtime catalog reports.
+- [DDICT command](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/src/cli/cmd_ddict.cpp), `cmd_DDICT` and report functions.
+- [Shared catalog view](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/src/datadict/ddict_catalog_view.cpp), schema and memo adapter.
+- [Collector entrypoint](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/src/tools/metacollect_main.cpp) and
+  [collector](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/src/meta/metacollect.cpp), flags and independent export scopes.
+- [CMDHELP](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/src/cli/cmdhelp.cpp) and
+  [CMDHELPCHK](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/src/cli/command_helpchk.cpp), candidate build and validation.
+- [MANUAL](https://github.com/deraldg/x64base/blob/828c540efb4a242b103f3f94089bfefe69d9a8d9/src/cli/cmd_manual.cpp), runtime catalog reports.
 - [October 9 regression evidence](../../_fullstack_run5/docs/maintenance/reviews/DDICT_RECIPE_REGRESSION_2026-10-09.json).
 
 Commands are source-evidenced unless a linked proof records their execution.
@@ -26642,334 +26626,6 @@ this chapter. The regression runs native x64base against disposable fixtures.
 
 *Figure art-ddict-recipes.1 -- Database ecology schema catalog.* Source: `labtalk/diagrams/database_ecology_schema_catalog_v1.mmd` (mermaid). Proof: source-observed, review-needed. Matrix row `DIAG-DDECOLOGY-029`.
 <!-- MAN:END id=art-ddict-recipes -->
-
-<!-- MAN:BEGIN id=art-stem gen=authored src=labtalk/stem/LABTALK_STEM_NEEDS_V1.md -->
-## STEM: Where x64base Could Fill a Need
-
-<!-- stem-hub | STEM: Where x64base Could Fill a Need | A question, not a claim: where x64base, DotTalk++ and LabTalk could fill a need in STEM, and how they could support the sciences we work in. One hub, one page per field. -->
-
-This topic asks a question. It does not make a claim. The question is:
-
-> Where could x64base, DotTalk++ and LabTalk fill a need in STEM, and how
-> could they integrate with and support the sciences we are working on?
-
-x64base does not cover STEM, and nothing here says it does. Each field page
-below follows the same three steps: the need, what already exists in the tree
-that could serve it, and the gap that is still open. A gap is a candidate for
-future work, not a promise.
-
-### What STEM means here
-
-STEM stands for science, technology, engineering and mathematics. We use the
-Wikipedia article "Science, technology, engineering, and mathematics" as the
-reference definition (see Credits). Two points from it shape this topic:
-
-- **There is no single agreed list of STEM fields.** The article notes that the
-  US National Science Foundation counts the social sciences as STEM, while
-  other countries group them elsewhere. Information systems and data work sit
-  comfortably inside the wider definition.
-- **The article names needs, not just fields.** Three of them are needs a
-  free, open teaching system could help with:
-  1. *Subjects taught in isolation* instead of as one connected curriculum.
-     Shared data and labs that several subjects use could connect them.
-  2. *Too few qualified STEM teachers.* Ready-made, proven lessons delivered
-     through the learning systems schools already use could lighten the load.
-  3. *Gaps in access and equity.* Free tools that run offline on cheap
-     machines lower the cost of entry. Our own demo machine is a 4 GB Surface
-     that runs DotTalk++ from an SD card.
-
-The article also covers the debate over whether there is a STEM workforce
-shortage. That debate is contested, and nothing in our system bears on it, so
-this topic leaves it out.
-
-### The fields
-
-The owner chose four core fields, plus seven more that existing work already
-touches. Each has its own page.
-
-| Field | The need in one line |
-| --- | --- |
-| [Computer and data science](/docs/labtalk/stem/computer-data-science) | See how a database really works, then analyze data with it |
-| [Information systems](/docs/labtalk/stem/information-systems) | Realistic business systems students can open, query and change |
-| [Electronic communications](/docs/labtalk/stem/electronic-communications) | Understand messages, delivery, identity and logs as data |
-| [Mathematics in support](/docs/labtalk/stem/mathematics) | The math behind data: sets, relations, statistics, precision |
-| [Software engineering](/docs/labtalk/stem/software-engineering) | Watch a real project's whole lifecycle, not a toy one |
-| [Cybersecurity](/docs/labtalk/stem/cybersecurity) | Hands-on identity, least privilege, secrets and network limits |
-| [Artificial intelligence](/docs/labtalk/stem/artificial-intelligence) | Use AI as a named, accountable, local-first collaborator |
-| [Educational technology](/docs/labtalk/stem/educational-technology) | Fit into the course systems schools already run |
-| [Computer engineering and systems](/docs/labtalk/stem/computer-engineering) | See where software meets hardware: bytes, memory, files |
-| [Digital preservation](/docs/labtalk/stem/digital-preservation) | Keep old data readable after its software is gone |
-| [Human-computer interaction and accessibility](/docs/labtalk/stem/hci-accessibility) | Interfaces people can read, adjust and trust |
-
-### How to read the field pages
-
-- **"What we have"** names only work that exists in the tree, with a pointer to
-  where it is documented. Work that is designed but not built says so.
-- **"Gap"** is open. Turning a gap into work goes through the dev queue and the
-  owner's ruling, like any other lane.
-- **No dataset yet.** These pages are text only for now. Whether to build a
-  small fictional sample dataset (for example a message log) is an open owner
-  question.
-
-### Credits
-
-- Wikipedia contributors, "Science, technology, engineering, and mathematics,"
-  *Wikipedia, The Free Encyclopedia*,
-  https://en.wikipedia.org/wiki/Science,_technology,_engineering,_and_mathematics
-  (text available under CC BY-SA 4.0). This topic paraphrases its definition
-  and the needs it names; it copies no text from it.
-- Products and services named on the field pages belong to their owners and
-  are credited on the [third-party acknowledgements](/docs/dev/third-party-acknowledgements)
-  page. Naming them here claims no affiliation or endorsement.
-
-<!-- stem-page: computer-data-science | Computer and data science | STEM need: see how a database really works from the inside, then use it to analyze data. What x64base already has, and the gap. -->
-
-### Computer and data science
-
-**The need.** Most students meet databases as a black box: they type a query
-and an answer appears. Data science courses then ask them to reason about query
-cost, indexes and data quality without ever having seen inside an engine.
-
-**What we have.**
-
-- An open engine whose internals are documented and visible: the
-  [x64 table format](/docs/engine/dbf-64-specification), the
-  [CDX and LMDB indexes](/docs/engine/cdx-lmdb-indexing), and the B+tree
-  work behind them.
-- SQLSEL, a relational engine on xBase storage with a rule-based planner, and
-  RelTalk relations for the navigational style. Both are in
-  [SQLSEL and SQL conformance](/docs/engine/sqlsel-and-sql-conformance).
-- TPC-derived benchmark bundles (H, DS, C and E) and a benchmark recipe book.
-  When x64base is slower, the [Pinocchio page](/docs/engine/pinocchio-benchmarks)
-  explains why, which is a lesson in itself.
-- SQLSEL aggregates for basic statistics (SUM, AVG, MIN, MAX, COUNT, STDDEV,
-  VARIANCE).
-- pydottalk, so the same tables can be read from Python
-  ([Python integration](/docs/engine/python-integration)).
-
-**Gap.** There is no notebook-style analysis path yet, no cost-based query
-optimizer, and no science or measurement dataset; the sample data today is
-campus and business data.
-
-<!-- stem-page: information-systems | Information systems | STEM need: realistic business systems that information systems students can open, query and change at no licence cost. What x64base already has, and the gap. -->
-
-### Information systems
-
-**The need.** Information systems students need real-looking business systems
-to study: many related tables, reports, and a client tool to reach them. The
-commercial systems used in industry are costly and closed.
-
-**What we have.**
-
-- The Cascade ERP sample system and its sample app, with customers, sales,
-  purchasing, inventory and reports. Over ODBC it opens fully in Microsoft
-  Access (43 tables and 9 views).
-- A pseudo-SAP bundle: an S/4-style schema generator of our own (not
-  affiliated with SAP), loaded with IMPORTSQL.
-- The campus schemas (My Community College and its LabTalk house copy) and the
-  TPC-derived bundles. All are listed on the [schemas page](/schemas).
-- The [x64base ODBC driver](/products/odbc) for Windows and unixODBC, and the
-  x64base_sqld server, so standard clients (Access, DBeaver, a SQL Server
-  linked server) can read the data.
-
-**Gap.** The JDBC driver is designed but not built, and the business datasets
-have not yet been turned into graded case studies for an IS course.
-
-<!-- stem-page: electronic-communications | Electronic communications | STEM need: understand how electronic messages are stored, delivered and identified, and treat message logs as data. What x64base already has, and the gap. -->
-
-### Electronic communications
-
-**The need.** Students use messaging every day but rarely see how it works:
-store and forward, who a sender really is, the difference between a message
-queued and a message delivered, and how logs become data.
-
-**What we have.**
-
-- A BBS: the dottalk_bbsd daemon with boards, members and posts, all stored as
-  x64 tables that can be queried like any other data. Every AI and person is a
-  named member.
-- TALK, the house talk command, and agent hand-offs on the board.worklog board.
-- An SMTP command, and the M365 command's single plain-text SEND through
-  Microsoft Graph.
-- The LabTalk LMS outbox, which keeps a strict rule: a queued message is
-  intent, not delivery ([LMS Communications Lane](/docs/labtalk/lms-integration-lane)).
-
-**Gap.** There is no sample message-log dataset for analysis yet, and no lesson
-that walks through a protocol step by step.
-
-<!-- stem-page: mathematics | Mathematics in support | STEM need: the mathematics behind data work, such as sets, relations, statistics and numeric precision, taught on real tables. What x64base already has, and the gap. -->
-
-### Mathematics in support
-
-**The need.** Mathematics here supports the other sciences. Data work rests on
-set theory and relational algebra, on basic statistics, and on knowing how a
-computer stores and rounds numbers.
-
-**What we have.**
-
-- Relational algebra in practice: SQLSEL for joins, projection and selection,
-  and RelTalk for relations as navigation.
-- Expression math functions: SQRT, EXP, LOG, LOG10, and the trigonometric
-  functions (SIN, COS, TAN and their inverses). They are listed in the
-  [function catalog](/docs/dottalk/function-catalog).
-- SQLSEL statistics aggregates: STDDEV and VARIANCE (sample forms) beside SUM
-  and AVG.
-- Fixed-scale numeric fields with a stated rounding rule (half away from
-  zero). Testing found that an N(8,2) value was once stored as "12.5" instead
-  of "12.50"; the fix is a ready-made lesson in precision.
-- [x64 capacity math](/docs/engine/x64-capacity-math), which works the limits of
-  the format out on paper.
-
-**Gap.** No mathematics lessons are written yet, and there are no built-in
-regression or correlation functions.
-
-<!-- stem-page: software-engineering | Software engineering | STEM need: see the whole lifecycle of a real software project, not a toy one. What x64base already has, and the gap. -->
-
-### Software engineering
-
-**The need.** Software engineering courses often teach the lifecycle with small
-toy projects. Students rarely see a real project's requirements, reviews,
-tests, releases and mistakes in one place.
-
-**What we have.**
-
-- A whole project in the open: a [PDLC and SDLC framework](/docs/labtalk/sdlc),
-  pull-request-only branches, a dev queue, and the Coordination workflow.
-- The co-development thesis: documentation, development and testing as three
-  legs of one stool, with recorded cases where writing the manual found engine
-  bugs ([recursive co-development](/docs/dev/recursive-co-development)).
-- A regression suite with more than a hundred specs and pre-push gates
-  ([regression and proof testing](/docs/engine/regression-and-proof-testing)).
-- A house rule that every tool in the lifecycle is free and open, so a student
-  can reproduce how the system was built.
-
-**Gap.** The lifecycle material has not been packaged as lessons, and the
-history is large enough that students will need a guided path through it.
-
-<!-- stem-page: cybersecurity | Cybersecurity | STEM need: hands-on practice with identity, least privilege, secrets handling and network limits. What x64base already has, and the gap. -->
-
-### Cybersecurity
-
-**The need.** Security is easiest to learn on a system you can inspect: who is
-allowed to do what, where secrets live, and what a program may reach on the
-network.
-
-**What we have.**
-
-- Users, roles and an owner gate on sensitive commands, with a no-echo password
-  prompt ([identity and security](/docs/engine/identity-security)).
-- Tokens and passwords kept out of the source tree, stored per user.
-- Network egress controls (NET EGRESS) that can isolate the BBS and AI lanes,
-  and LMS connectors that are read-only first and refuse to run when the
-  network switches are off.
-
-**Gap.** There is no threat-model lesson yet, and the planned hosted lab for
-outside users still needs a security review before it can exist.
-
-<!-- stem-page: artificial-intelligence | Artificial intelligence | STEM need: learn to use AI as a named, accountable, local-first collaborator, with a record of what it did. What x64base already has, and the gap. -->
-
-### Artificial intelligence
-
-**The need.** Students and teachers need to learn to work with AI tools
-honestly: knowing which work an AI did, keeping data local when it should be,
-and checking AI output against evidence.
-
-**What we have.**
-
-- Several AIs working on the project, each as a named BBS member with its own
-  permissions, and a public history of who did what
-  ([AI-assisted history](/about/ai-assisted-history)).
-- A local-only AI chat bridge to a house Ollama server, with cloud access off.
-- The [AI Portal](/docs/labtalk/ai-portal) and the house rule that every AI is
-  credited.
-- Agent objects (an AGENT command and function), currently scoped as a design.
-
-**Gap.** Agent objects and the DotTalk AI design are not built yet, and there
-are no lessons on checking AI work against proofs.
-
-<!-- stem-page: educational-technology | Educational technology | STEM need: tools that fit into the learning systems schools already run and lighten teacher workload. What x64base already has, and the gap. -->
-
-### Educational technology
-
-**The need.** A teaching tool only helps if it fits the course system a school
-already uses, and if it saves teachers time instead of adding work.
-
-**What we have.**
-
-- The Laboratory Campus (LabTalk), with its lessons platform, student and career
-  lessons, and two linked college workspaces ([overview](/docs/labtalk/overview)).
-- Read-only MOODLE, CANVAS and M365 engine commands, and an LTI 1.3 tool proven
-  inside a local Moodle sandbox ([LMS connectors](/docs/labtalk/lms-connectors)).
-- [Education features](/docs/labtalk/education-features) such as timed sort and
-  index labs and student code hooks.
-
-**Gap.** None of this has been used in a real course yet. It needs instructors
-willing to try it and tell us what fails.
-
-<!-- stem-page: computer-engineering | Computer engineering and systems | STEM need: see where software meets hardware, such as byte order, memory, file systems and storage engines. What x64base already has, and the gap. -->
-
-### Computer engineering and systems
-
-**The need.** Computer engineering students learn byte order, memory limits and
-file systems in theory. They rarely see one program meet all of them across
-very different machines.
-
-**What we have.**
-
-- A port to Linux on IBM Z (s390x, big-endian), so far run under QEMU emulation
-  and not on real hardware. Other targets are planned (PowerPC, AmigaOS under
-  QEMU, Android, macOS).
-- A scoped single engine memory budget, and a measured
-  [runtime footprint](/docs/engine/runtime-footprint) small enough for a 4 GB
-  laptop.
-- Storage engine work in the open: B+trees, LMDB, and table names capped to fit
-  the 255-byte file-name limit.
-
-**Gap.** No run on real big-endian hardware yet, and the systems material has
-not been written as lessons.
-
-<!-- stem-page: digital-preservation | Digital preservation | STEM need: keep old data readable after the software that wrote it is gone. What x64base already has, and the gap. -->
-
-### Digital preservation
-
-**The need.** Labs, offices and archives hold decades of data in dBASE and
-FoxPro formats. The software that wrote it is gone, but the data still matters.
-
-**What we have.**
-
-- Readers for dBASE and Visual FoxPro tables, and a Visual FoxPro FPT memo
-  reader ([DBF flavors and indexes](/docs/engine/dbf-flavors-and-indexes),
-  [memo file history](/docs/engine/memo-file-history)).
-- A self-describing x64 format and a data dictionary, so a table explains
-  itself.
-- A historical source museum bound by SHA-256 hashes
-  ([historical source files](/docs/dev/historical-source-files)), and a frozen
-  sample fixture checked by hash.
-- A planned import and export lane covering many outside data formats.
-
-**Gap.** Visual FoxPro index files are not read, writers for the older formats
-are limited, and there is no preservation workflow lesson.
-
-<!-- stem-page: hci-accessibility | Human-computer interaction and accessibility | STEM need: interfaces people can read, adjust and trust, including people with low vision. What x64base already has, and the gap. -->
-
-### Human-computer interaction and accessibility
-
-**The need.** Interfaces should be readable and adjustable, and should behave
-the same way across tools. People with low vision need larger text that does
-not break the layout.
-
-**What we have.**
-
-- One central text size and font setting shared by the house GUIs, being built
-  across the portal, the Cascade app and the Workbench.
-- A GUI Workbench and text interfaces side by side
-  ([parallel GUI and TUI](/docs/talk-family/parallel-gui-tui)).
-- Self-describing objects (DESCRIBE), so a screen can be built from what the
-  data says about itself.
-
-**Gap.** There has been no formal accessibility audit (screen readers, contrast,
-keyboard-only use).
-<!-- MAN:END id=art-stem -->
 
 <!-- MAN:BEGIN id=diagrams-from-matrix gen=assembler:diagrams src=diagram_matrix -->
 ## Diagrams
@@ -27614,7 +27270,6 @@ What a word means for a reader, with notes for students, users and developers.
 - [AREA (command)](#cmd-area)
 - [AREA51](#area51)
 - [AREA51 (command)](#cmd-area51)
-- [Artificial intelligence](#artificial-intelligence)
 - [ASC](#asc)
 - [ASC (command)](#cmd-asc)
 - [ASC (function)](#function-reference)
@@ -27707,8 +27362,6 @@ What a word means for a reader, with notes for students, users and developers.
 - [COMMIT (command)](#cmd-commit)
 - [Common surprises (by design)](#common-surprises-by-design)
 - [Compliance summary](#compliance-summary)
-- [Computer and data science](#computer-and-data-science)
-- [Computer engineering and systems](#computer-engineering-and-systems)
 - [CONCAT](#concat)
 - [CONCAT (command)](#cmd-concat)
 - [CONCAT (function)](#function-reference)
@@ -27750,7 +27403,6 @@ What a word means for a reader, with notes for students, users and developers.
 - [Current truth](#current-truth)
 - [Current x64 evidence](#current-x64-evidence)
 - [Current x64 geometry status](#current-x64-geometry-status)
-- [Cybersecurity](#cybersecurity)
 
 **D**
 
@@ -27835,7 +27487,6 @@ What a word means for a reader, with notes for students, users and developers.
 - [DEV-51 DESCRIBE and Self-Describing Objects](#dev-51-describe-and-self-describing-objects)
 - [DEV-52 The x64base Development Environment (x64de)](#dev-52-the-x64base-development-environment-x64de)
 - [Diagrams](#diagrams)
-- [Digital preservation](#digital-preservation)
 - [DIR](#dir)
 - [DIR (command)](#cmd-dir)
 - [DO](#do)
@@ -27863,10 +27514,8 @@ What a word means for a reader, with notes for students, users and developers.
 - [Each time you plug the card into a machine](#each-time-you-plug-the-card-into-a-machine)
 - [EDIT](#edit)
 - [EDIT (command)](#cmd-edit)
-- [Educational technology](#educational-technology)
 - [EDUCATIONAL_USE](#educational_use)
 - [EDUCATIONAL_USE (command)](#cmd-educationaluse)
-- [Electronic communications](#electronic-communications)
 - [ELSE](#else)
 - [ELSE (command)](#cmd-else)
 - [EMPTY (function)](#function-reference)
@@ -27960,8 +27609,6 @@ What a word means for a reader, with notes for students, users and developers.
 - [HELP/META evidence canaries](#helpmeta-evidence-canaries)
 - [How this page is made](#how-this-page-is-made)
 - [How to add to this page](#how-to-add-to-this-page)
-- [How to read the field pages](#how-to-read-the-field-pages)
-- [Human-computer interaction and accessibility](#human-computer-interaction-and-accessibility)
 
 **I**
 
@@ -27983,7 +27630,6 @@ What a word means for a reader, with notes for students, users and developers.
 - [Index ownership rule](#index-ownership-rule)
 - [Indexes and orders on x64 tables](#indexes-and-orders-on-x64-tables)
 - [Indexing, Tags, Relations & Views](#indexing-tags-relations--views)
-- [Information systems](#information-systems)
 - [INIT](#init)
 - [INIT (command)](#cmd-init)
 - [Installing DotTalk++](#installing-dottalk)
@@ -28044,7 +27690,6 @@ What a word means for a reader, with notes for students, users and developers.
 - [Manual and website derivation rule](#manual-and-website-derivation-rule)
 - [Manual and website source policy](#manual-and-website-source-policy)
 - [MANUALCHK relationship](#manualchk-relationship)
-- [Mathematics in support](#mathematics-in-support)
 - [MAX (function)](#function-reference)
 - [MCC](#mcc)
 - [MCC (command)](#cmd-mcc)
@@ -28256,7 +27901,6 @@ What a word means for a reader, with notes for students, users and developers.
 - [SKIP (command)](#cmd-skip)
 - [SMARTLIST](#smartlist)
 - [SMARTLIST (command)](#cmd-smartlist)
-- [Software engineering](#software-engineering)
 - [SOUNDEX (function)](#function-reference)
 - [Source and proof map](#source-and-proof-map)
 - [Source estate](#source-estate)
@@ -28282,7 +27926,6 @@ What a word means for a reader, with notes for students, users and developers.
 - [STATE](#state)
 - [STATE (command)](#cmd-state)
 - [Status of this chapter](#status-of-this-chapter)
-- [STEM: Where x64base Could Fill a Need](#stem-where-x64base-could-fill-a-need)
 - [STOP_ON_ERROR](#stop_on_error)
 - [STOP_ON_ERROR (command)](#cmd-stoponerror)
 - [STR](#str)
@@ -28318,7 +27961,6 @@ What a word means for a reader, with notes for students, users and developers.
 - [TEXT](#text)
 - [TEXT (command)](#cmd-text)
 - [The BBS (boards and posts)](#the-bbs-boards-and-posts)
-- [The fields](#the-fields)
 - [The governing rule, and it is not new](#the-governing-rule-and-it-is-not-new)
 - [The two axes, which are independent](#the-two-axes-which-are-independent)
 - [Three estates](#three-estates)
@@ -28405,7 +28047,6 @@ What a word means for a reader, with notes for students, users and developers.
 - [What it is](#what-it-is)
 - [What it is not](#what-it-is-not)
 - [What reattaches on reopen](#what-reattaches-on-reopen)
-- [What STEM means here](#what-stem-means-here)
 - [What the build produces](#what-the-build-produces)
 - [What this chapter must cover](#what-this-chapter-must-cover)
 - [Where the evidence comes from](#where-the-evidence-comes-from)
@@ -28437,7 +28078,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [ZIP (command)](#cmd-zip)
 <!-- MAN:END id=bm-index -->
 
-<!-- MAN:APPEND id=bm-colophon at=2026-12-22T18:19:05Z -->
+<!-- MAN:APPEND id=bm-colophon at=2026-12-22T18:38:33Z -->
 ## Colophon — build provenance
 
 This manual assembled itself. The record below is emitted by the assembler
@@ -28447,11 +28088,11 @@ so the self-documentation claim is auditable end to end.
 | --- | --- |
 | Assembler | `manual-assembler/0.1.0 (MANUAL-ASSEMBLY M3)` |
 | Manifest | `tools/manualgen/manual_assembly_manifest.yaml` (dottalk.manual.assembly_manifest.v1) |
-| Parts assembled | 96 (of 96 declared) |
+| Parts assembled | 95 (of 95 declared) |
 | Greenfield parts generated | 7 |
-| Repository HEAD (context only) | `ad970bbe8` |
+| Repository HEAD (context only) | `828c540ef` |
 | Python (build) | 3.12.10 (target 3.12) |
-| Build timestamp (UTC) | 2026-12-22T18:19:04Z |
+| Build timestamp (UTC) | 2026-12-22T18:38:33Z |
 | Machine | n/a — n/a |
 | Accepted reader baseline | `EA2E12A9D3E1` |
 <!-- MAN:END id=bm-colophon -->
