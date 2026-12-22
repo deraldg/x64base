@@ -63,7 +63,9 @@ that differs in the kit version shows up there.
   Data-Maintenance or Trade-Cleanup (E1). TRADE_REQUEST stays empty, so Broker-Volume answers no
   rows on both sides ("PASS (empty)").
 - 10 initial trade days in the first run instead of 300 (E5).
-- Date-time values cut to whole seconds on both sides (x64 T holds whole seconds; OI-085).
+- Date-time values cut to whole seconds on both sides. The bundle was built when x64 read and
+  wrote T in whole seconds (OI-085); since 2026-12-22 PT T keeps milliseconds (DQ-0250), and the
+  cut stays so results compare with earlier runs.
 - NEWS_ITEM.NI_ITEM (a LOB) is not loaded; Security-Detail runs with access_lob_flag = 0.
 - Every ORDER BY that ends in LIMIT carries a unique tie-break, so both sides cut at the same row.
 - Inputs are drawn uniformly from the loaded data with a fixed seed, not with EGen's driver (E7).

@@ -4,6 +4,24 @@ Tag `v1.4.0-beta`. This is an evaluation release of the DotTalk++ / x64base
 educational DBF runtime. It is not production-ready and is not a drop-in
 replacement for a commercial xBase product.
 
+## Changes since beta 1.e (not released yet)
+
+Datetime (`T`) fields keep milliseconds. A value shows as `20240115120000`, or
+`20240115120000.250` when the milliseconds are not zero. The table format is
+the same; the room was always there. `UNOW(3)` and SQLSEL
+`CURRENT_TIMESTAMP(3)` give the time with milliseconds.
+
+Before you use an indexed datetime field, rebuild its index once: `BUILDLMDB`
+for an x64 table, `REINDEX` for an `.inx` file. Until then the program refuses
+that index. If a table already held milliseconds, for example one written by
+FoxPro, also run `CNX REBUILD` on a CNX index and `BUILDCOL` on a column copy.
+Nothing warns you about those two. Other indexes need nothing.
+
+The ODBC driver reads datetime columns in a release newer than 0.3.8; driver
+0.3.8 and earlier cannot. Update the driver at the same time as the program if
+you use the LMDB one: an older driver refuses a table whose datetime index was
+rebuilt.
+
 ## Upgrading from beta 1.d
 
 LMDB indexes move to key format 3 (AIF-186): records with equal keys now come
