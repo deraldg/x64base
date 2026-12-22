@@ -3432,6 +3432,13 @@ static std::string build_minidb_container(const std::string& posture, const Save
             const std::string idx = getOrderNameSafe(A);
             if (!idx.empty() && to_lower(idx) != "none") {
                 const fs::path ip(idx);
+                // Index edits live in the session until a save; write them to
+                // the container before its bytes are captured (as memo flush does).
+                if (auto* im = xindex::manager_if_attached(A)) {
+                    std::string ierr;
+                    if (!im->saveIndex(&ierr))
+                        throw std::runtime_error("MINIDB cannot save index " + s8(ip) + ": " + ierr);
+                }
                 std::string keyed;
                 const bool is_cdx = to_lower(s8(ip.extension())) == ".cdx";
                 const bool built = is_cdx && carried_cdx_with_keys(A, ip, keyed);
@@ -4761,6 +4768,20 @@ static bool writeback_to_disk(const std::string& name,
     // that cannot be read ABORTS, consistent with the shortfall rule: a
     // half-mirrored workspace looks finished and is not.
     if (withIndexes) {
+        // Pending index edits are written first, as the memo sidecar's are.
+        for (int area0 = 0; area0 < xbase::MAX_AREA; ++area0) {
+            xbase::DbArea& A = get_area_0based(area0);
+            if (!area_open(A)) continue;
+            if (auto* im = xindex::manager_if_attached(A)) {
+                std::string ierr;
+                if (!im->saveIndex(&ierr)) {
+                    std::cout << "WORKSPACE WRITEBACK: ABORTED -- cannot save the index of "
+                              << s8(fs::path(A.filename()).filename()) << ": " << ierr
+                              << " (nothing was written)\n";
+                    return false;
+                }
+            }
+        }
         const fs::path idxSrcRoot = paths::get_slot(paths::Slot::INDEXES);
         for (const auto& iv : wantIndexes) {
             const fs::path ip(iv);

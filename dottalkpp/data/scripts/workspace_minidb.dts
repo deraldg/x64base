@@ -184,6 +184,92 @@ SEEK "MILLER"
 SKIP 1
 ? "DB_T7_seek_then_skip_follows_restored_order:" + (LNAME = "MILLER" .AND. RID = 3)
 
+* --- act 4: a save carries CNX edits made since the last index save --------
+* Added 2026-12-22 PT. A CNX order keeps edits in memory until its container
+* is saved (close, reattach, COMMIT). WORKSPACE SAVE ... MEMO MINIDB and
+* WORKSPACE WRITEBACK ... WITH INDEXES read the container's bytes, so without
+* a save first the record appended after REBUILD is in the table and missing
+* from the restored order. LNAME order: ADAMS(2), BROWN(3), MARTIN(1), so TOP
+* then SKIP 1 reads BROWN only when the order holds it; without the save it
+* reads MARTIN. Both engines, then the writeback.
+WORKSPACE CLOSE
+VDISK UNMOUNT
+DO mem
+SET INDEXENGINE TO SORTED
+CREATE X64 MDCNS (RID N(4,0), LNAME C(12))
+APPEND
+REPLACE RID WITH 1
+REPLACE LNAME WITH "MARTIN"
+APPEND
+REPLACE RID WITH 2
+REPLACE LNAME WITH "ADAMS"
+CNX CREATE
+CNX ADDTAG LNAME
+REBUILD
+SET CNX
+SET ORDER TAG LNAME
+APPEND
+REPLACE RID WITH 3
+REPLACE LNAME WITH "BROWN"
+WORKSPACE SAVE minidb_mdcns MEMO MINIDB
+WORKSPACE CLOSE
+VDISK UNMOUNT
+DO mem
+WORKSPACE LOAD minidb_mdcns MEMO RAM
+SELECT MDCNS
+GOTO 1
+TOP
+SKIP 1
+? "DB_T8_sorted_cnx_edit_carried_by_save:" + (LNAME = "BROWN" .AND. RID = 3)
+WORKSPACE CLOSE
+VDISK UNMOUNT
+DO mem
+SET INDEXENGINE TO BPTREE
+CREATE X64 MDCNB (RID N(4,0), LNAME C(12))
+APPEND
+REPLACE RID WITH 1
+REPLACE LNAME WITH "MARTIN"
+APPEND
+REPLACE RID WITH 2
+REPLACE LNAME WITH "ADAMS"
+CNX CREATE
+CNX ADDTAG LNAME
+REBUILD
+SET CNX
+SET ORDER TAG LNAME
+APPEND
+REPLACE RID WITH 3
+REPLACE LNAME WITH "BROWN"
+WORKSPACE SAVE minidb_mdcnb MEMO MINIDB
+WORKSPACE CLOSE
+VDISK UNMOUNT
+DO mem
+WORKSPACE LOAD minidb_mdcnb MEMO RAM
+SELECT MDCNB
+GOTO 1
+TOP
+SKIP 1
+? "DB_T9_bptree_cnx_edit_carried_by_save:" + (LNAME = "BROWN" .AND. RID = 3)
+APPEND
+REPLACE RID WITH 4
+REPLACE LNAME WITH "BAKER"
+WORKSPACE WRITEBACK minidb_mdcnb TO dbf/sandbox/mdcnxout WITH INDEXES CONFIRM
+WORKSPACE CLOSE
+VDISK UNMOUNT
+SET INDEXENGINE TO SORTED
+SET PATH DBF dbf/sandbox/mdcnxout
+SET PATH INDEXES dbf/sandbox/mdcnxout/indexes
+USE MDCNB
+SET CNX
+SET ORDER TAG LNAME
+GOTO 1
+TOP
+SKIP 1
+? "DB_T10_cnx_edit_carried_by_writeback:" + (LNAME = "BAKER" .AND. RID = 4)
+
+CLOSE
+ERASE MDCNB CONFIRM
+
 FORMULA "WS-MINIDB-PROOF-END"
 
 * --- teardown ----------------------------------------------------------------
