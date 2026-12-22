@@ -41,6 +41,11 @@ struct RecordView {
     std::function<std::optional<double>(std::string_view)> get_field_num;
     std::function<std::optional<char>(std::string_view)> get_field_type;
 
+    // DQ-0250: true when the field's text was printed from a double (a
+    // computed SQLSEL column), so two equal doubles are equal even where the
+    // printed digits differ. Unset: only a B field is one.
+    std::function<bool(std::string_view)> field_from_double;
+
     // ISNULL()'s accessor, and it is deliberately NOT a value accessor.
     //
     // A null field's value is the empty string. So is a blank field's. Every
@@ -80,7 +85,12 @@ struct LitString : Expr {
 
 struct LitNumber : Expr {
     double v;
+    // DQ-0250: the digits as written ("123456789012345672", "-0.5"), kept so a
+    // comparison can be exact where a double cannot. Empty for a worked-out
+    // constant (1/3), which has only its double.
+    std::string text;
     explicit LitNumber(double d) : v(d) {}
+    LitNumber(double d, std::string written) : v(d), text(std::move(written)) {}
     bool eval(const RecordView&) const override { return v != 0.0; }
     std::string evalString(const RecordView&) const override {
         return std::to_string(v);

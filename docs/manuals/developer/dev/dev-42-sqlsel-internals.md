@@ -673,6 +673,17 @@ EXISTS / NOT EXISTS) and `SQLSEL_JOIN_KEYREAD` (11 row sets; every
 read-by-key and read-by-WHERE-seek line pinned), all explicit-run against
 SQLite.
 
+**Long numbers** (2026-12-22, DQ-0250 step 1). A double tells numbers apart
+only up to 15 significant digits, so number text is compared in two steps: the
+doubles first, and only when they tie the digits themselves
+(`include/cli/expr/exact_number.hpp`, unit test `dottalkpp_exact_number_test`).
+Different doubles never order two decimals wrongly, so the second step runs
+only on a tie of longer numbers. Text printed from a double (`B` fields, SUM,
+AVG, computed columns) is marked approximate and keeps the double comparison.
+Hash-join buckets still use the double, because the exact test follows.
+`SQLSEL_LONG_DIGITS` (31 row sets against SQLite, plus three COUNT FOR
+counts and two column copy counts) is explicit-run.
+
 **Joins over relations** (2026-12-11). `SQLSEL_DERIVED` (14 row sets) and
 `SQLSEL_COMMA_JOIN` (12 row sets, an intentional cross product, a WHERE
 refused before its WITH body runs) are explicit-run in the same style.

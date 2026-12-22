@@ -19,6 +19,7 @@
 
 #include "cli/expr/ast.hpp"
 #include "cli/expr/eval.hpp"
+#include "cli/expr/exact_number.hpp"
 #include "cli/expr/fn_custom.hpp"   // find_custom_fn (DQ-0248)
 #include "cli/expr/value_eval.hpp"
 #include "predicate_eval.hpp"
@@ -26,6 +27,7 @@
 #include "xbase_field_getters.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cctype>
 #include <cstdlib>
@@ -46,6 +48,8 @@ struct Node {
     int field1 = 0;                // 1-based field index (leaves)
     CmpOp op = CmpOp::EQ;          // normalised: field <op> literal
     double num = 0.0;              // NumLeaf literal; DateLeaf YYYYMMDD as a number
+    bool long_digits = false;      // NumLeaf: the field or the literal can hold more than
+                                   // 15 digits, so equal doubles decide nothing (DQ-0250)
     std::string text_exact;        // TextLeaf literal, trimmed
     std::string text_fold;         // TextLeaf literal, trimmed + upper
 };
@@ -205,7 +209,16 @@ struct Binder {
         n.op = op;
         if ((type == 'N' || type == 'F') && typeid(*lit) == typeid(LitNumber)) {
             n.kind = NodeKind::NumLeaf;
-            n.num = static_cast<const LitNumber*>(lit)->v;
+            const auto* number = static_cast<const LitNumber*>(lit);
+            n.num = number->v;
+            // A short literal can only tie a longer field value when it is so
+            // large that the field's scale adds digits past the 15th. Below
+            // that (24 against N(17,2)) equal doubles are equal numbers.
+            const auto& fd = area.fields()[static_cast<std::size_t>(field1 - 1)];
+            n.long_digits = !number->text.empty() &&
+                (plain_number_exceeds_double(number->text) ||
+                 (static_cast<std::size_t>(fd.length) > kExactDoubleDigits &&
+                  std::fabs(n.num) >= std::pow(10.0, static_cast<int>(kExactDoubleDigits) - static_cast<int>(fd.decimals))));
         } else if (type == 'C' && typeid(*lit) == typeid(LitString)) {
             const std::string& v = static_cast<const LitString*>(lit)->v;
             // A literal that reads as a number would let compare_exprs compare
@@ -342,6 +355,7 @@ BoundVerdict eval_node(const BoundPredicate& bp, int i, const xbase::DbArea& are
             // (blank, junk) takes compare_exprs' other branches -> Defer.
             double v = 0.0;
             if (!area.fieldNumFromBuffer(n.field1, v)) return BoundVerdict::Defer;
+            if (n.long_digits && v == n.num) return BoundVerdict::Defer;
             return apply(n.op, v, n.num) ? BoundVerdict::True : BoundVerdict::False;
         }
 
@@ -501,6 +515,7 @@ BoundVerdict zone_node(const BoundPredicate& bp, int i, const ZoneLookup& lookup
         case NodeKind::DateLeaf: {
             double mn = 0.0, mx = 0.0;
             if (!lookup || !lookup(n.field1, mn, mx)) return BoundVerdict::Defer;
+            if (n.long_digits && (mn == n.num || mx == n.num)) return BoundVerdict::Defer;
             return zone_leaf(n.op, mn, mx, n.num);
         }
     }
@@ -553,6 +568,7 @@ void batch_node(const BoundPredicate& bp, int i, const TypedBatch& b, std::vecto
             for (std::uint32_t r = 0; r < rows; ++r) {
                 if (c->status[r] != 0) continue;
                 const double v = batch_number(*c, r);
+                if (n.long_digits && v == n.num) continue;   // stays Defer
                 const BoundVerdict verdict = zone_leaf(n.op, v, v, n.num);
                 out[r] = verdict == BoundVerdict::True ? kT : verdict == BoundVerdict::False ? kF : kD;
             }

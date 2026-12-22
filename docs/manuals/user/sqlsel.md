@@ -178,6 +178,23 @@ names). `SET CASE ON` makes comparisons and groups follow letter case; the
 sort stays the same. Other engines differ: `=` follows letter case in
 PostgreSQL, DuckDB and SQLite, and the column's collation in SQL Server.
 
+### Long numbers compare by all their digits
+
+Numbers in fields and in the values you type compare digit by digit, however
+long they are. So two order numbers that differ only in the 17th digit are two
+numbers in `=`, `<`, `IN`, `GROUP BY`, `DISTINCT`, `ORDER BY`, `MIN`, `MAX`,
+`COUNT(DISTINCT ...)` and joins, in `C` fields as well as `N` and `F` fields:
+
+```
+SQLSEL COUNT(*) FROM ORDERS WHERE REF = '12345678901234567'
+```
+
+Leading zeros and zeros at the end of a fraction still do not matter: `007`
+equals `7`, and `1.50` equals `1.5`. `B` fields hold a rounded number of about
+15 digits, so a comparison with a `B` field, a `SUM` or an `AVG` uses that
+rounded number. Before 2026-12-22 every comparison did, and numbers longer than
+15 digits could be taken for equal.
+
 Since 2026-12-11 (TPC-DS-derived round 2):
 
 - `CAST(x AS type)`: `DATE` over a `'YYYY-MM-DD'` literal is a date;

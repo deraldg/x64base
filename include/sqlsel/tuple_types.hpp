@@ -62,7 +62,22 @@ struct TupleColumn {
     // column descriptors per row. Read it back with column_source(). It says
     // where the VALUES came from; the column's label may still be an AS alias.
     int         source = 0;
+    // DQ-0250: a number column with no one field (source 0) whose values are
+    // still copies of stored digits: MIN / MAX of an N field, a UNION of two.
+    bool        exact_digits = false;
 };
+
+// DQ-0250: the column's text was printed from a double -- a B field, or a
+// number SQLSEL worked out (a SUM, an expression) -- so digits past the 15th
+// may be the printing's and not the value's. A C or T column is never one, nor
+// is an N, F, I or Y field: their text is the stored value.
+inline bool column_text_from_double(const TupleColumn& c) {
+    switch (c.ftype) {
+        case 'B': case 'b': return true;
+        case 'N': case 'n': case 'F': case 'f': case 'I': case 'i': case 'Y': case 'y': return c.source == 0 && !c.exact_digits;
+        default: return false;
+    }
+}
 
 // AIF-201 U5b: process-wide intern table of column origins. The path is the
 // table's DbArea::filename() (absolute); field is spelled as in its header.

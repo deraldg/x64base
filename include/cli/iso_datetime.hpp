@@ -188,7 +188,7 @@ inline IsoDatetime iso_datetime_to_stamp(std::string& value, std::string& why) {
 //
 //   YYYY-MM-DD                        midnight
 //   YYYY-MM-DD[T| ]hh:mm:ss[.f][zone] as iso_datetime_to_stamp, fraction kept
-//   YYYYMMDDhhmmss                    the house T text, as is
+//   YYYYMMDDhhmmss[.f]                the house T text, as is
 //   YYYYMMDD                          the house D text, midnight
 //
 // Returns NotIso for anything else (the caller decides), Refused with `why`
@@ -201,6 +201,10 @@ inline IsoDatetime iso_compare_stamp(const std::string& text, std::string& stamp
     };
     if ((s.size() == 14 || s.size() == 8) && all_digits(s)) {
         stamp = s.size() == 8 ? s + "000000" : s;
+        return IsoDatetime::Converted;
+    }
+    if (s.size() > 15 && s[14] == '.' && all_digits(s.substr(0, 14)) && all_digits(s.substr(15))) {
+        stamp = s;   // DQ-0250: as TIMESTAMP and INTERVAL arithmetic write a fraction
         return IsoDatetime::Converted;
     }
     // Keep a non-zero fraction aside; the store helper refuses one.
