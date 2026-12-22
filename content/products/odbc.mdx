@@ -47,12 +47,13 @@ names.
 
 | | `nolmdb` | `lmdb` |
 | --- | --- | --- |
-| Windows file | `x64base_odbc.dll` | `x64base_odbc_lmdb.dll` |
-| Linux file | `libx64base_odbc.so` | `libx64base_odbc_lmdb.so` |
 | Indexes kept current on write | CNX, in files only | CNX, and LMDB-backed CDX, every tag inside the commit |
 | LMDB | never linked or loaded | Windows: built in, no `lmdb.dll` to install. Linux: needs the system LMDB library |
 | LMDB-indexed tables | read, writes refused | read and written |
 | Network shares | read and written, LMDB-indexed tables read-only | read and written, LMDB-indexed tables read-only |
+
+On Windows the files are `x64base_odbc.dll` and `x64base_odbc_lmdb.dll`. On Linux
+they are `libx64base_odbc.so` and `libx64base_odbc_lmdb.so`.
 
 **nolmdb** is the smaller driver and the one for a site that does not want
 LMDB, or for data that lives where LMDB cannot go. It is a supported flavor in
