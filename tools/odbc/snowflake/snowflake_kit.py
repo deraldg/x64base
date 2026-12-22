@@ -61,8 +61,10 @@ TOTALS = {"region": ("r_regionkey", None), "nation": ("n_nationkey", None),
           "supplier": ("s_suppkey", "s_acctbal"), "customer": ("c_custkey", "c_acctbal"),
           "part": ("p_partkey", "p_retailprice"), "partsupp": ("ps_partkey", "ps_supplycost"),
           "orders": ("o_orderkey", "o_totalprice"), "lineitem": ("l_orderkey", "l_extendedprice")}
+# Whole cents, not 0.05 and 0.07: SQLite 3.43.2 (the Windows ODBC driver) reads a typed 0.07 as
+# just under the stored one and drops those rows. Snowflake decimals give the same answer either way.
 Q06_WHERE = ("l_shipdate >= '1994-01-01' AND l_shipdate < '1995-01-01' "
-             "AND l_discount >= 0.05 AND l_discount <= 0.07 AND l_quantity < 24")
+             "AND ROUND(l_discount * 100) BETWEEN 5 AND 7 AND l_quantity < 24")
 
 # Live only: how Snowflake's own types land. (id, what it shows, select, expectation)
 # expectation: "land" must land, "refuse" must be refused, "record" is written down, not graded.
@@ -191,6 +193,9 @@ def script_lines(mode: str, run: Path, connect: str) -> list[str]:
              "SET TALK ON", "STOP_ON_ERROR OFF",
              # The import history (SYSODBCIMP) belongs to this run, not to the work data.
              f"SET PATH SCHEMAS {run / 'schemas'}", f"SET PATH DBF {run}", f"SET PATH TMP {run}",
+             # IMPORT ... OVERWRITE deletes indexes by table name from the INDEXES and LMDB roots
+             # (DQ-0106). Both must be the run's own, or the work data's CUSTOMER index goes.
+             f"SET PATH INDEXES {run / 'indexes'}", f"SET PATH LMDB {run / 'lmdb'}",
              f"ECHO SFK-RUN {run.name}"]
 
     def step(name: str, *cmds: str) -> None:
@@ -255,7 +260,8 @@ def make(mode: str, sqlite_driver: str) -> int:
         return 2
     WORK.mkdir(parents=True, exist_ok=True)
     run = WORK / f"{mode}_{dt.datetime.now():%Y%m%d_%H%M%S}"
-    (run / "schemas").mkdir(parents=True)
+    for sub in ("schemas", "indexes", "lmdb"):
+        (run / sub).mkdir(parents=True)
     (run / "schemas" / "kit_totals.schema.json").write_text(json.dumps(TOTALS_SCHEMA, indent=2) + "\n",
                                                             encoding="utf-8")
     if mode == "rehearse":
@@ -433,6 +439,14 @@ def grade(mode: str) -> int:
     return 1 if fails else 0
 
 
+def index_roots_own(mode: str) -> bool:
+    """Both index roots point into the run folder before the first import."""
+    run = Path("run")
+    lines = script_lines(mode, run, "ODBC CONNECT sf")
+    first = next(i for i, ln in enumerate(lines) if ln.startswith("ODBC IMPORT"))
+    return all(f"SET PATH {slot} {run / slot.lower()}" in lines[:first] for slot in ("INDEXES", "LMDB"))
+
+
 def selftest() -> int:
     kinds = {"k": "I", "a": "N", "d": "D", "t": "C"}
     row = {"k": "1", "a": "2.50", "d": "1996-01-02", "t": " x "}
@@ -444,6 +458,7 @@ def selftest() -> int:
         ("missing column seen", diff_rows([{"k": "1", "a": "2.5", "d": "19960102"}], [row], kinds) != ""),
         ("NULL is not zero", norm(".NULL.", "N") is None and norm("0", "N") == 0),
         ("step split", sections("SFK-STEP a\none\nSFK-STEP b\ntwo\n") == {"a": "one\n", "b": "two\n"}),
+        ("index roots are the run's own", index_roots_own("rehearse") and index_roots_own("live")),
         ("cents exact", cents("0.07") == 7 and cents("-999.99") == -99999),
     ]
     for name, ok in checks:
