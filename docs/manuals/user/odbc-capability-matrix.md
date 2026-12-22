@@ -18,8 +18,8 @@ generator: tools/odbc_inspect/odbc_capability_matrix.py
 
 | Flavor | Installed driver (asked directly) | Regression run (probe verdicts) |
 | --- | --- | --- |
-| nolmdb | `x64base ODBC (experimental)` 0.3.4 nolmdb, sha256 `d845bf2919561e4c`, asked 2026-12-08T23:46:58-08:00 on GRIMWOOD: 63 functions, 60 tables in the sample folder | run 20261222-111842, driver built from `bc7ea9838`; gate PASS (EXPECTED-RED 3, PASS 269) |
-| lmdb | `x64base ODBC lmdb (experimental)` 0.3.4 lmdb, sha256 `1324dd07c2c192e1`, asked 2026-12-08T23:46:58-08:00 on GRIMWOOD: 63 functions, 60 tables in the sample folder | run 20261222-112044, driver built from `bc7ea9838`; gate PASS (EXPECTED-RED 3, PASS 277) |
+| nolmdb | `x64base ODBC (experimental)` 0.3.9 nolmdb, sha256 `9ab83cf9c76cd6c0`, asked 2026-12-22T13:30:18-08:00 on GRIMWOOD: 63 functions, 60 tables in the sample folder | run 20261222-114631, driver built from `aecfe2fb8`; gate PASS (EXPECTED-RED 3, PASS 269) |
+| lmdb | `x64base ODBC lmdb (experimental)` 0.3.9 lmdb, sha256 `5d58ba6d9c414d80`, asked 2026-12-22T13:30:18-08:00 on GRIMWOOD: 63 functions, 60 tables in the sample folder | run 20261222-115410, driver built from `aecfe2fb8`; gate PASS (EXPECTED-RED 3, PASS 277) |
 
 The two sources can describe different builds: the installed driver is the
 released DLL in `C:\ProgramData\x64base\odbc`, while the regression builds the
@@ -34,8 +34,8 @@ either way. **FAILING**: advertised, but a mapped probe fails in the cited run.
 
 | | nolmdb | lmdb |
 | --- | --- | --- |
-| Driver version (`SQL_DRIVER_VER`) | "00.03.0004 nolmdb" | "00.03.0004 lmdb" |
-| Driver file date | 2026-12-07 20:21 | 2026-12-07 20:22 |
+| Driver version (`SQL_DRIVER_VER`) | "00.03.0009 nolmdb" | "00.03.0009 lmdb" |
+| Driver file date | 2026-12-22 11:46 | 2026-12-22 11:53 |
 | Functions supported | 45 exported by the driver (63 answered yes, Driver Manager included, of 78 ODBC 3.8 functions) | 45 exported by the driver (63 answered yes, Driver Manager included, of 78 ODBC 3.8 functions) |
 | Functions tested | 28/45 covered by a mapped probe (not mapped: SQLAllocHandle, SQLCancel, SQLCloseCursor, SQLDisconnect, SQLFreeHandle, SQLFreeStmt, SQLGetConnectAttr, SQLGetDescField, SQLGetDiagField, SQLGetDiagRec, SQLGetEnvAttr, SQLGetStmtAttr, SQLNumResultCols, SQLRowCount, SQLSetConnectAttr, SQLSetEnvAttr, SQLSetStmtAttr) | 28/45 covered by a mapped probe (not mapped: SQLAllocHandle, SQLCancel, SQLCloseCursor, SQLDisconnect, SQLFreeHandle, SQLFreeStmt, SQLGetConnectAttr, SQLGetDescField, SQLGetDiagField, SQLGetDiagRec, SQLGetEnvAttr, SQLGetStmtAttr, SQLNumResultCols, SQLRowCount, SQLSetConnectAttr, SQLSetEnvAttr, SQLSetStmtAttr) |
 | Functions with a failing probe | 0 | 0 |
@@ -93,7 +93,7 @@ either way. **FAILING**: advertised, but a mapped probe fails in the cited run.
 | Data types: character, numeric, date, logical, integer, currency, float, double | Supported | Supported | nolmdb: 14/14 probes pass<br>lmdb: 14/14 probes pass<br>probes: `type.decimal`, `type.date-*`, `type.numeric-*`, `type.logical-*`, `type.integer`, `type.currency`, `type.float`, `type.double`, `select.bigint-above-32bit` |  |
 | Memo and blob reads (long data) | Supported | Supported | nolmdb: 10/10 probes pass<br>lmdb: 10/10 probes pass<br>probes: `type.memo*`, `type.blob-*`, `type.general-*`, `dotnet.memo`, `dotnet.blob` |  |
 | Datetime (T) columns | Partial | Partial | nolmdb: 12/12 probes pass<br>lmdb: 12/12 probes pass<br>probes: `type.datetime-*`, `catalog.columns-datetime`, `write.iso-datetime*`, `wm11.timestamp-into-t`, `wm11.timestamp-fraction*`, `wm11.timestamp-where`<br>limit cited from `docs/manuals/user/odbc.md` | A T column can be written over ODBC but not read by driver 0.3.8 and earlier; 0.3.9 and later read it as a timestamp with milliseconds. |
-| Batches and multiple result sets (SQLMoreResults) | Partial | Partial | functions: `SQLMoreResults`<br>nolmdb: 3/3 probes pass<br>lmdb: 3/3 probes pass<br>`SQL_MULT_RESULT_SETS`="Y"<br>probes: `guard.stacked`, `write.stacked`, `info.mult-result-sets`<br>limit held by passing probes `guard.stacked`, `write.stacked` | One statement and one result set per call; stacked statements are refused. The released 0.3.4 driver wrongly answers SQL_MULT_RESULT_SETS = Y; fixed for the next release. |
+| Batches and multiple result sets (SQLMoreResults) | Partial | Partial | functions: `SQLMoreResults`<br>nolmdb: 3/3 probes pass<br>lmdb: 3/3 probes pass<br>`SQL_MULT_RESULT_SETS`="N"<br>probes: `guard.stacked`, `write.stacked`, `info.mult-result-sets`<br>limit held by passing probes `guard.stacked`, `write.stacked` | One statement and one result set per call; stacked statements are refused. The released 0.3.4 driver wrongly answers SQL_MULT_RESULT_SETS = Y; fixed for the next release. |
 | Asynchronous execution | Not supported | Not supported | `SQL_ASYNC_MODE`=SQL_AM_NONE | Synchronous only (SQL_AM_NONE). |
 
 ### Writing
@@ -235,10 +235,10 @@ ODBC 3 call.
 | Info type | id | nolmdb | lmdb |
 | --- | --- | --- | --- |
 | `SQL_DRIVER_NAME` | 6 | "x64base_odbc.dll" | "x64base_odbc_lmdb.dll" |
-| `SQL_DRIVER_VER` | 7 | "00.03.0004 nolmdb" | "00.03.0004 lmdb" |
+| `SQL_DRIVER_VER` | 7 | "00.03.0009 nolmdb" | "00.03.0009 lmdb" |
 | `SQL_DRIVER_ODBC_VER` | 77 | "03.80" | "03.80" |
 | `SQL_DBMS_NAME` | 17 | "x64base experimental SQL" | "x64base experimental SQL" |
-| `SQL_DBMS_VER` | 18 | "00.03.0004 nolmdb" | "00.03.0004 lmdb" |
+| `SQL_DBMS_VER` | 18 | "00.03.0009 nolmdb" | "00.03.0009 lmdb" |
 | `SQL_DATA_SOURCE_READ_ONLY` | 25 | "Y" | "Y" |
 | `SQL_ACCESSIBLE_TABLES` | 19 | "Y" | "Y" |
 | `SQL_PROCEDURES` | 21 | "N" | "N" |
@@ -247,7 +247,7 @@ ODBC 3 call.
 | `SQL_IDENTIFIER_QUOTE_CHAR` | 29 | " " | " " |
 | `SQL_MAX_COLUMN_NAME_LEN` | 30 | 128 | 128 |
 | `SQL_MAX_TABLE_NAME_LEN` | 35 | 128 | 128 |
-| `SQL_MULT_RESULT_SETS` | 36 | "Y" | "Y" |
+| `SQL_MULT_RESULT_SETS` | 36 | "N" | "N" |
 | `SQL_MULTIPLE_ACTIVE_TXN` | 37 | "Y" | "Y" |
 | `SQL_OUTER_JOINS` | 38 | "N" | "N" |
 | `SQL_SCROLL_OPTIONS` | 44 | FORWARD_ONLY | FORWARD_ONLY |
