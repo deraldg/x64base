@@ -2293,7 +2293,7 @@ constexpr std::array<RegressionSpec, 218> kRegressionSpecs{{
     {
         "XCOL_SQLSEL_AGG",
         "xcol_sqlsel_agg_regression.dts",
-        "SQLSEL PLAIN AGGREGATES ARE READ FROM THE COLUMN COPY, WITH THE SAME ANSWERS (columnar lane C2b-2, owner 'cont' 2026-12-19 PT on the plan; rulings C2b-a..C2b-e). A statement whose items are all COUNT(*), or COUNT / SUM / AVG / MIN / MAX of a bare (or alias.) N or F field, or COUNT / MIN / MAX of a D field, over one table, with no GROUP BY, HAVING, ORDER BY, LIMIT or DISTINCT, is answered from a FRESH column copy (<table>.xcol, BUILDCOL) when the copy's min/max decide the WHERE for every block: a block false for every row is passed over, a block true for every row is read from the copy's values. Deleted rows never count; NULL cells are counted apart; a cell the copy holds as not-a-number is checked on its record: a blank one is counted as blank, anything else ('1e5') sends the statement to the rows. SUM and AVG add the stored doubles in record order; MIN and MAX keep the first record holding the extreme and print its own text. A block the WHERE leaves undecided is decided row by row from the copy's values of the WHERE fields (C2b-3, owner 'go all three' 2026-12-19 PT; DOTTALK_XCOL_UNDECIDED=0 restores the old rule); a row it still cannot decide (a NULL or blank WHERE cell, a term the copy never judges), staged rows in an SQL transaction, a stale copy, SET PARALLEL or SET COLUMNAR OFF send the WHOLE statement to the row path (ruling C2b-d). The .xcol format moves to v3 (N/F status 0 only for plain decimal text), so a copy built before this needs BUILDCOL again. BUILDCOL TRACE ON prints one 'XCOL: SQLSEL aggregate ...' line saying whether the copy answered and, if not, why; SET COLUMNAR ON prints it only when the copy was not used. CLI only (ruling C2b-e). Fixture XSAFIX: 20,000 rows (3 blocks), A sorted, F N(10,2) and D NULL on every 37th record, E F(12,3), B N(6,1) blank from record 18,001, 198 deleted. CG-1 (2026-12-21 PT, DQ-0245): SUM and AVG of + - * / over N/F fields and numbers are read from the copy too, each row's value rounded as the row path's text (std::to_string / std::stod); a blank operand reads 0, a NULL operand or anything else sends the statement to the rows. XcolSqlselAggV1 grades thirteen blocks: G1/G2 every plain aggregate from the copy and the same under OFF; G3/G4 WHERE true on one block and false on two, and the same under OFF; G5/G6 blanks; G7 a WHERE false everywhere (NULL answers); G8 a table alias; G9 a straddled block decided row by row, SUM(A * 2) from the copy, then the row path and its reasons (GROUP BY, COUNT(DISTINCT), a C field, a stale copy); G10 the record pointer stays put; G11 staged rows read their staged value; G12 SET COLUMNAR ON; G13 expression aggregates from the copy and under OFF, blanks as 0, and three fallbacks. Disposable SANDBOX XSAFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "SQLSEL PLAIN AGGREGATES ARE READ FROM THE COLUMN COPY, WITH THE SAME ANSWERS (columnar lane C2b-2, owner 'cont' 2026-12-19 PT on the plan; rulings C2b-a..C2b-e). A statement whose items are all COUNT(*), or COUNT / SUM / AVG / MIN / MAX of a bare (or alias.) N or F field, or COUNT / MIN / MAX of a D field, over one table, with no GROUP BY, HAVING, ORDER BY, LIMIT or DISTINCT, is answered from a FRESH column copy (<table>.xcol, BUILDCOL) when the copy's min/max decide the WHERE for every block: a block false for every row is passed over, a block true for every row is read from the copy's values. Deleted rows never count; NULL cells are counted apart; a cell the copy holds as not-a-number is checked on its record: a blank one is counted as blank, anything else ('1e5') sends the statement to the rows. SUM and AVG add the stored doubles in record order; MIN and MAX keep the first record holding the extreme and print its own text. A block the WHERE leaves undecided is decided row by row from the copy's values of the WHERE fields (C2b-3, owner 'go all three' 2026-12-19 PT; DOTTALK_XCOL_UNDECIDED=0 restores the old rule); a row it still cannot decide (a NULL or blank WHERE cell, a term the copy never judges), staged rows in an SQL transaction, a stale copy, SET PARALLEL or SET COLUMNAR OFF send the WHOLE statement to the row path (ruling C2b-d). The .xcol format moves to v3 (N/F status 0 only for plain decimal text), so a copy built before this needs BUILDCOL again. BUILDCOL TRACE ON prints one 'XCOL: SQLSEL aggregate ...' line saying whether the copy answered and, if not, why; SET COLUMNAR ON prints it only when the copy was not used. CLI only (ruling C2b-e). Fixture XSAFIX: 20,000 rows (3 blocks), A sorted, F N(10,2) and D NULL on every 37th record, E F(12,3), B N(6,1) blank from record 18,001, 198 deleted. CG-1 (2026-12-21 PT, DQ-0245): SUM and AVG of + - * / over N/F fields and numbers are read from the copy too, each row's value rounded as the row path's text (std::to_string / std::stod); a blank operand reads 0, a NULL operand or anything else sends the statement to the rows. XcolSqlselAggV1 grades fourteen blocks: G1/G2 every plain aggregate from the copy and the same under OFF; G3/G4 WHERE true on one block and false on two, and the same under OFF; G5/G6 blanks; G7 a WHERE false everywhere (NULL answers); G8 a table alias; G9 a straddled block decided row by row, SUM(A * 2) and a GROUP BY from the copy, then the row path and its reasons (COUNT(DISTINCT), a C field, a stale copy); G10 the record pointer stays put; G11 staged rows read their staged value; G12 SET COLUMNAR ON; G13 expression aggregates from the copy and under OFF, blanks as 0, and three fallbacks. CG-2 (2026-12-22 PT, DQ-0246): GROUP BY of bare N, F, D or C fields is read from the copy too, groups in first-record order with the row path's key equality (numbers by value, text trimmed and folded unless SET CASE ON, NULL keys one group); a blank or non-number key cell, a C key that looks like a number or holds a non-ASCII byte, an expression key or more than 10,000 groups send the statement to the rows, and HAVING, ORDER BY, LIMIT and DISTINCT then work on the group rows as before (DOTTALK_XCOL_GROUP=0 is off). G14 GROUP BY from the copy, the same lines under OFF, and three fallbacks. Disposable SANDBOX XSAFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::XcolSqlselAggV1,
@@ -8506,14 +8506,15 @@ bool validate_xcol_sqlsel_agg(const std::string& transcript)
         "3580 | 71011.60"}};
     // C2b-3 (2026-12-19 PT): block 2 straddles A = 10000 and is now decided
     // row by row from the copy; the answer is the row path's (9901 | 192213.60).
-    static constexpr std::array<const char*, 31> g9{{
+    // CG-2 (DQ-0246, 2026-12-22 PT): the GROUP BY G statement is read from
+    // the copy too (7 groups), with the row path's answer.
+    static constexpr std::array<const char*, 30> g9{{
         "XCOL: SQLSEL aggregate read from the column copy (1 of 3 blocks skipped, 1 decided row by row)",
         "SQLSEL: SUM(F) aggregate -- 9634 of 9901 row(s) carried a value; 267 NULL.",
         "SQLSEL: aggregation produced 1 group row(s) from 9901 source row(s).",
         "COUNT(*) | SUM(F)",
         "9901 | 192213.60",
-        "XCOL: SQLSEL aggregate not read from the column copy (GROUP BY, HAVING, ORDER BY, LIMIT or DISTINCT)",
-        "XCOL: SQLSEL XSAFIX skipped 2 of 3 blocks",
+        "XCOL: SQLSEL aggregate read from the column copy (2 of 3 blocks skipped, 1 decided row by row, 7 group(s))",
         "SQLSEL: aggregation produced 7 group row(s) from 9 source row(s).",
         "G | COUNT(*)",
         "6 | 1",
@@ -8561,17 +8562,91 @@ bool validate_xcol_sqlsel_agg(const std::string& transcript)
         "SQLSEL: MAX(F) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
         "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
         "69.90"}};
-    static constexpr std::array<const char*, 6> g12{{
+    // CG-2: under SET COLUMNAR ON the GROUP BY ... HAVING statement is read
+    // from the copy, so it prints no XCOL line.
+    static constexpr std::array<const char*, 5> g12{{
         "SQLSEL: SUM(F) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
         "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
         "384354.80",
-        "XCOL: SQLSEL aggregate not read from the column copy (GROUP BY, HAVING, ORDER BY, LIMIT or DISTINCT)",
         "SQLSEL: SUM(F) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
         "SQLSEL: aggregation produced 0 group row(s) from 19802 source row(s)."}};
     // CG-1 (DQ-0245, 2026-12-21 PT): SUM / AVG of + - * / over N/F fields from
     // the copy, the same lines under OFF; blank B reads 0; a NULL operand, a
     // function call, a C field and an alias-qualified field (refused by
     // the rows too, DQ-0234) send the statement to the rows.
+    // CG-2 (DQ-0246, 2026-12-22 PT): GROUP BY from the copy (two keys with
+    // ORDER BY, a NULL date key with HAVING / ORDER BY DESC / LIMIT, a NULL
+    // number key over 1,001 groups), the same lines under OFF, then three
+    // fallbacks: a blank key cell, more than 10,000 groups, an expression key.
+    static constexpr std::array<const char*, 68> g14{{
+        "XCOL: SQLSEL aggregate read from the column copy (1 of 3 blocks skipped, 1 decided row by row, 7 group(s))",
+        "SQLSEL: aggregate ORDER BY G ASC -- materialized sort over 7 group(s).",
+        "SQLSEL: SUM(F) aggregate -- 9634 of 9901 row(s) carried a value; 267 NULL.",
+        "SQLSEL: MIN(D) aggregate -- 9634 of 9901 row(s) carried a value; 267 NULL.",
+        "SQLSEL: aggregation produced 7 group row(s) from 9901 source row(s).",
+        "G | C | COUNT(*) | SUM(F) | AVG(E * (1 - G)) | MIN(D) | MAX(A)",
+        "0 | K | 1415 | 27354.80 | 68.746493 | 20200410 | 19999",
+        "1 | K | 1415 | 27428.00 | 0.000000 | 20200410 | 20000",
+        "2 | K | 1414 | 27383.30 | -70.425743 | 20200410 | 19994",
+        "3 | K | 1414 | 27448.30 | -137.491614 | 20200410 | 19995",
+        "4 | K | 1414 | 27653.10 | -208.618812 | 20200410 | 19996",
+        "5 | K | 1415 | 27433.70 | -283.632110 | 20200410 | 19997",
+        "6 | K | 1414 | 27512.40 | -347.655092 | 20200410 | 19991",
+        "XCOL: SQLSEL aggregate read from the column copy (2 of 3 blocks skipped, 1 decided row by row, 5 group(s))",
+        "SQLSEL: aggregate ORDER BY D DESC -- materialized sort over 3 group(s).",
+        "SQLSEL: aggregation produced 3 group row(s) from 298 source row(s).",
+        "D | COUNT(*)",
+        "20200103 | 96",
+        "20200102 | 96",
+        "20200101 | 97",
+        "XCOL: SQLSEL aggregate read from the column copy (0 of 3 blocks skipped, 1001 group(s))",
+        "SQLSEL: aggregate ORDER BY 2 keys -- materialized sort over 1001 group(s).",
+        "SQLSEL: aggregation produced 2 group row(s) from 19802 source row(s).",
+        "F | COUNT(*)",
+        ".NULL. | 535",
+        "-30.00 | 20",
+        "SQLSEL: LIMIT reached; 999 more row(s) available.",
+        "XCOL: SQLSEL XSAFIX no skipping (SET COLUMNAR OFF)",
+        "SQLSEL: aggregate ORDER BY G ASC -- materialized sort over 7 group(s).",
+        "SQLSEL: SUM(F) aggregate -- 9634 of 9901 row(s) carried a value; 267 NULL.",
+        "SQLSEL: MIN(D) aggregate -- 9634 of 9901 row(s) carried a value; 267 NULL.",
+        "SQLSEL: aggregation produced 7 group row(s) from 9901 source row(s).",
+        "G | C | COUNT(*) | SUM(F) | AVG(E * (1 - G)) | MIN(D) | MAX(A)",
+        "0 | K | 1415 | 27354.80 | 68.746493 | 20200410 | 19999",
+        "1 | K | 1415 | 27428.00 | 0.000000 | 20200410 | 20000",
+        "2 | K | 1414 | 27383.30 | -70.425743 | 20200410 | 19994",
+        "3 | K | 1414 | 27448.30 | -137.491614 | 20200410 | 19995",
+        "4 | K | 1414 | 27653.10 | -208.618812 | 20200410 | 19996",
+        "5 | K | 1415 | 27433.70 | -283.632110 | 20200410 | 19997",
+        "6 | K | 1414 | 27512.40 | -347.655092 | 20200410 | 19991",
+        "XCOL: SQLSEL XSAFIX no skipping (SET COLUMNAR OFF)",
+        "SQLSEL: aggregate ORDER BY D DESC -- materialized sort over 3 group(s).",
+        "SQLSEL: aggregation produced 3 group row(s) from 298 source row(s).",
+        "D | COUNT(*)",
+        "20200103 | 96",
+        "20200102 | 96",
+        "20200101 | 97",
+        "SQLSEL: aggregate ORDER BY 2 keys -- materialized sort over 1001 group(s).",
+        "SQLSEL: aggregation produced 2 group row(s) from 19802 source row(s).",
+        "F | COUNT(*)",
+        ".NULL. | 535",
+        "-30.00 | 20",
+        "SQLSEL: LIMIT reached; 999 more row(s) available.",
+        "XCOL: SQLSEL aggregate not read from the column copy (a GROUP BY value the copy does not hold (field B, record 18001))",
+        "XCOL: SQLSEL XSAFIX skipped 2 of 3 blocks",
+        "SQLSEL: aggregate ORDER BY B ASC -- materialized sort over 11 group(s).",
+        "SQLSEL: aggregation produced 2 group row(s) from 1990 source row(s).",
+        "B | COUNT(*)",
+        "0.0 | 1",
+        "SQLSEL: LIMIT reached; 9 more row(s) available.",
+        "XCOL: SQLSEL aggregate not read from the column copy (more than 10000 groups)",
+        "SQLSEL: aggregate ORDER BY A DESC -- materialized sort over 19802 group(s).",
+        "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
+        "A | COUNT(*)",
+        "20000 | 1",
+        "SQLSEL: LIMIT reached; 19801 more row(s) available.",
+        "XCOL: SQLSEL aggregate not read from the column copy (a GROUP BY key the copy does not answer (G + 1))",
+        "SQLSEL: aggregation produced 0 group row(s) from 19802 source row(s)."}};
     static constexpr std::array<const char*, 27> g13{{
         "XCOL: SQLSEL aggregate read from the column copy (1 of 3 blocks skipped, 1 decided row by row)",
         "SQLSEL: aggregation produced 1 group row(s) from 9901 source row(s).",
@@ -8612,11 +8687,12 @@ bool validate_xcol_sqlsel_agg(const std::string& transcript)
         !require_xcol_agg_lines(transcript, "XSA-G10", g10) ||
         !require_xcol_agg_lines(transcript, "XSA-G11", g11) ||
         !require_xcol_agg_lines(transcript, "XSA-G12", g12) ||
-        !require_xcol_agg_lines(transcript, "XSA-G13", g13)) {
+        !require_xcol_agg_lines(transcript, "XSA-G13", g13) ||
+        !require_xcol_agg_lines(transcript, "XSA-G14", g14)) {
         return false;
     }
-    std::cout << "XCOL_SQLSEL_AGG: PASS -- 13/13 blocks: plain aggregates and SUM / AVG of\n"
-                 "  + - * / read from the column copy give the row path's answers and lines;\n"
+    std::cout << "XCOL_SQLSEL_AGG: PASS -- 14/14 blocks: plain aggregates, SUM / AVG of\n"
+                 "  + - * / and GROUP BY read from the column copy give the row path's answers and lines;\n"
                  "  NULLs, blanks, deleted rows, an alias, staged rows and every fallback\n"
                  "  reason checked.\n";
     return true;
