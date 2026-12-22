@@ -13,9 +13,10 @@
 // docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md section 8b.
 // FoxPro/VFP tables with an .fpt only, this step:
 //   M  -> the memo bytes as stored
+//   W  -> the blob's bytes as stored (DQ-0242)
 //   G  -> the file inside the OLE object: PBrush -> BMP, Package -> the
 //         original file; any other class refuses and names it
-//   RAW -> the stored block exactly (G, P or M)
+//   RAW -> the stored block exactly (G, P, M or W)
 // Refuses an existing target unless OVERWRITE, as COPY FILE does. Writes the
 // target only; never the table or the .fpt.
 //
@@ -161,8 +162,8 @@ void copy_memo(xbase::DbArea& a, const std::vector<std::string>& tok, bool overw
         return;
     }
     const char type = char(std::toupper(static_cast<unsigned char>(f.type)));
-    if (type != 'M' && type != 'G' && type != 'P') {
-        say("field '" + f.name + "' is not a memo, General or Picture field");
+    if (type != 'M' && type != 'W' && type != 'G' && type != 'P') {
+        say("field '" + f.name + "' is not a memo, Blob, General or Picture field");
         return;
     }
     if (type == 'P' && !raw) {
@@ -182,7 +183,7 @@ void copy_memo(xbase::DbArea& a, const std::vector<std::string>& tok, bool overw
     }
 
     std::string out = r.bytes;
-    std::string what = raw ? "stored block" : (type == 'M' ? "memo text" : "");
+    std::string what = raw ? "stored block" : (type == 'M' ? "memo text" : type == 'W' ? "blob" : "");
     if (type == 'G' && !raw) {
         const auto u = xbase::ole::unwrap_general(r.bytes);
         if (!u.ok) { say("refused: " + u.error); return; }

@@ -24,7 +24,8 @@ namespace cli_memo
                              const std::string& raw_value,
                              std::string& out);
 
-    // LIST marker for those fields ("Memo"/"memo", "Gen"/"gen", "Pic"/"pic").
+    // LIST marker for those fields ("Memo"/"memo", "Blob"/"blob", "Gen"/"gen",
+    // "Pic"/"pic").
     bool legacy_memo_list_marker(const xbase::DbArea& area,
                                  int field1,
                                  const std::string& raw_value,
@@ -32,7 +33,8 @@ namespace cli_memo
 
     // x64 BLOB (W) marker: "<blob N bytes>", "<blob 0 bytes>" or
     // "<blob refused: ...>". Returns false when the field is not an x64 BLOB.
-    // The caller decides NULL first.
+    // The caller decides NULL first. A Visual FoxPro Blob answers here too, from
+    // its .fpt (DQ-0242); so does x64_blob_bytes below.
     bool x64_blob_marker(xbase::DbArea& area,
                          int field1,
                          const std::string& raw_value,
@@ -41,7 +43,7 @@ namespace cli_memo
     // DQ-0084 B2b: an x64 BLOB (W) field's VALUE -- its bytes, exactly (a
     // blank slot is the empty BLOB). Expressions and SQLSEL rows carry this;
     // only display turns it into the marker. Returns false when the field is
-    // not an x64 BLOB; true with `ok` false (and `out` empty) when the store
+    // not a BLOB; true with `ok` false (and `out` empty) when the store
     // refuses, so a caller can report rather than treat the id as bytes.
     bool x64_blob_bytes(xbase::DbArea& area,
                         int field1,

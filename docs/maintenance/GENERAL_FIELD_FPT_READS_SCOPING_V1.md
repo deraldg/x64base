@@ -653,3 +653,21 @@ UNDO: delete this file.
 RESIDUE: a scratch copy of the VFPX Northwind `categories` table and a scanner
 script in this session's temp scratchpad, outside the tree. Nothing in the
 tree, the corpus or the data root was written.
+
+## Addendum 2026-12-22 PT: Blob fields (W), DQ-0242
+
+- **Block type.** Visual FoxPro writes a Blob into a type 1 block, the same as a
+  memo. Measured on two Northwind tables it wrote: `categories.PICTURE` 8 of 8
+  and `employees.PHOTO` 9 of 9, all JPEG. The reader expects type 1 and refuses
+  any other type, as ruling G-f does for the others.
+- **Where it reads.** `cli_memo::x64_blob_bytes()` and `x64_blob_marker()` now
+  answer for both kinds of BLOB, so DISPLAY, `?`, LEN, SHA256, TUPLE, SQLSEL,
+  EXPORT, COPY MEMO and ODBC follow the x64 rules. LIST shows `Blob` or `blob`,
+  the FoxPro way, without opening the .fpt.
+- **Writes.** REPLACE used to write text over a Blob's pointer. It is refused
+  now, with M, G and P, in `field_constraints.cpp`; COPY TO refuses it too.
+- **Open.** APPEND BLANK still fills an empty W(4) slot with spaces, not the
+  four zero bytes it writes for M, G and P (`dbf_file.cpp`, `record_view.cpp`).
+  That is a change to how records are written, so it needs the owner's word.
+- Graded by REGRESSION VFP_BLOB_READ on handmade tables
+  (`tools/vfp/make_vfp_blob_fixture.py`).

@@ -14332,7 +14332,7 @@ std::string blob_guard(const std::string& statement, Resolve resolve) {
         if (!area) continue;
         const auto& fields = area->fields();
         for (std::size_t i = 0; i < fields.size(); ++i)
-            if (xbase::is_x64_blob_field(*area, static_cast<int>(i) + 1))
+            if (xbase::is_blob_field(*area, static_cast<int>(i) + 1))
                 blob_names.insert(up(fields[i].name));
     }
     return blobsql::blob_use_refusal(statement, blob_names);

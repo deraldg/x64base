@@ -694,7 +694,7 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
     const int field1 = fldIndex0 + 1;
     const auto& fd = A.fields()[static_cast<std::size_t>(fldIndex0)];
 
-    if (xbase::is_x64_blob_field(A, field1) || is_x64_memo_field(A, field1) ||
+    if (xbase::is_blob_field(A, field1) || is_x64_memo_field(A, field1) ||
         xfg::is_memo_type(fd.type) || fd.type == 'G' || fd.type == 'g') {
         scoped_refuse("field " + fd.name + " is a memo or BLOB field, which scoped REPLACE "
                       "(ALL/REST/NEXT/RECORD/FOR/WHILE) does not write yet; use REPLACE on one "

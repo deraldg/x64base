@@ -265,7 +265,7 @@ void edu_FORMULA(DbArea& area, std::istringstream& in) {
         for (std::size_t i = 0; i < fields.size(); ++i) {
             if (edu_formula_upper_contract(fields[i].name) != want) continue;
             const int field1 = static_cast<int>(i) + 1;
-            if (!xbase::is_x64_blob_field(area, field1)) break;
+            if (!xbase::is_blob_field(area, field1)) break;
             if (area.fieldIsNullable(field1) && area.fieldIsNull(field1)) {
                 std::cout << ".NULL.\n";
                 return;

@@ -261,7 +261,7 @@ bool validate_field_constraint_for_store(const xbase::DbArea& A,
 {
     err_out.clear();
 
-    // AIF-070 W0 (owner "yes", 2026-12-04). A memo, General or Picture field
+    // AIF-070 W0 (owner "yes", 2026-12-04). A memo, Blob, General or Picture field
     // in a NON-x64 table holds a POINTER into the .fpt/.dbt -- 4 binary bytes
     // (VFP) or 10 ASCII digits (dBASE, Fox 2.x) -- and no FPT/DBT writer
     // exists yet. Until one does, a user write into that slot stored the TEXT
@@ -278,7 +278,7 @@ bool validate_field_constraint_for_store(const xbase::DbArea& A,
         if (field1 >= 1 && field1 <= static_cast<int>(fl.size())) {
             const char t = static_cast<char>(
                 std::toupper(static_cast<unsigned char>(fl[static_cast<std::size_t>(field1 - 1)].type)));
-            if (t == 'M' || t == 'G' || t == 'P') {
+            if (t == 'M' || t == 'G' || t == 'P' || t == 'W') {   // W: DQ-0242
                 err_out = describe_field(A, field1) +
                           ": memo fields in FoxPro/VFP/dBASE tables are read-only for "
                           "now -- writing their memo file is not built yet, and writing "
@@ -407,7 +407,7 @@ bool validate_current_record_constraints(const xbase::DbArea& A, std::string& er
         if (A.versionByte() != xbase::DBF_VERSION_64) {
             const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(
                 A.fields()[static_cast<std::size_t>(field1 - 1)].type)));
-            if (t == 'M' || t == 'G' || t == 'P') continue;
+            if (t == 'M' || t == 'G' || t == 'P' || t == 'W') continue;
         }
 
         std::string value;

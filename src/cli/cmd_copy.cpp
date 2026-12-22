@@ -549,7 +549,7 @@ static bool logical_copy_to_as(const DbArea& src,
         for (int i = 1; i <= src.fieldCount(); ++i) {
             const char t = static_cast<char>(std::toupper(
                 static_cast<unsigned char>(src.fields()[static_cast<std::size_t>(i - 1)].type)));
-            if (t == 'M' || t == 'G' || t == 'P') memo_fields.push_back(i);
+            if (t == 'M' || t == 'G' || t == 'P' || t == 'W') memo_fields.push_back(i);
         }
         if (!memo_fields.empty()) {
             DbArea& scan = const_cast<DbArea&>(src); // navigation APIs are non-const
