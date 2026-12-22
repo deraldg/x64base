@@ -12,8 +12,9 @@ Generated HELP/CMDHELP owns command existence and syntax. The User Manual explai
 - [Getting started](getting-started.md) -- the sample database (DO X64, an
   LNAME order, SEEK, LOCATE), then a table of your own.
 - [Core commands](core-commands.md) -- move, change, delete, recall, pack.
-- [Indexes and orders](indexes-and-orders.md) -- CDX tags on x64 tables,
-  SET ORDER, SEEK, what reattaches on reopen.
+- [Indexes and orders](indexes-and-orders.md) -- which index to use, CDX tags on
+  x64 tables, SET ORDER, SEEK, a CNX order in a MiniDB, and the entries for
+  SET INDEXENGINE and INDEXBENCH.
 - [Troubleshooting and known issues](troubleshooting.md).
 
 ## Available chapters
@@ -63,6 +64,7 @@ Proof scripts and their console captures are in [proofs/](proofs/README.md).
 | Getting started | M4 | -- |
 | Core commands (move, change, delete, pack) | M4 | -- |
 | Indexes and orders (x64 CDX) | M4 | -- |
+| Index choice, CNX in a MiniDB, SET INDEXENGINE, INDEXBENCH | M4 | proven on Linux 2026-12-22; owed: a Windows run |
 | Troubleshooting and known issues | M3 | remove OI-053/OI-054 when fixed; error-code coverage owed |
 | Installation (release zip, source build, sample data) | M4 | -- |
 | SET reference | M1 | owed: proofs per SET family |

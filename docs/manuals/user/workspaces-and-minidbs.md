@@ -492,6 +492,17 @@ what bites you in a workspace context.
   disk is never changed. A tag the in-RAM builder cannot serve (it keys on a
   single field) is carried without keys and the loaded order is marked stale,
   so `SEEK` scans the table and still answers correctly (DQ-0154).
+- **In RAM, only a CNX order follows your edits.** After an edit, a CDX order in
+  RAM leaves the new rows out of `LIST` until you run `REINDEX CDX`. Use CNX for
+  a MiniDB you will change. [Indexes and orders](indexes-and-orders.md) has a
+  worked example.
+- **A saved CNX order includes your latest edits** (since 2026-12-22, DQ-0251),
+  in `WORKSPACE SAVE ... MEMO MINIDB` and `WRITEBACK ... WITH INDEXES`. A MiniDB
+  saved before that may be missing its newest rows from the order. After loading
+  one, run `REBUILD`, `SET CNX` and `SET ORDER TAG <name>`, then save it again.
+- **A CNX table's index engine travels too.** The `AREA` line records
+  `engine=SORTED` or `engine=BPTREE`, and `LOAD` pins the table to it, whatever
+  `SET INDEXENGINE` says in the new session.
 
 ### What the index refusal actually looks like
 
