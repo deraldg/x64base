@@ -1,0 +1,122 @@
+---
+title: "Milestone: x64base Runs Natively on Android"
+description: "x64base and DotTalk++ compiled and run on an Android phone in Termux: what runs, a 23-query TPC-H-derived answer check against DuckDB in three power modes, the regression results, and what none of it proves."
+---
+
+In December 2026, x64base and DotTalk++ were compiled on an Android phone and
+run there. On the same phone, x64base answered all 23 queries of a
+TPC-H-derived benchmark with the same rows as DuckDB. It was about 20 times
+slower than DuckDB, and part of the regression suite still failed. This page
+gives the method, the numbers and the limits.
+
+> **Status: experimental.** Measured on one phone, 2026-12-19 to 2026-12-22.
+> Not yet run on a second device.
+
+## What runs on the phone
+
+The phone is a Samsung Galaxy S23 Ultra running Android 17. The engine was
+compiled on the phone itself with the Clang and CMake that Termux packages.
+
+- **Native build.** The program is 64-bit ARM (aarch64) code linked against
+  Android's own C library. It was not cross-compiled, and there is no emulator,
+  container or Linux distribution underneath.
+- **Inside Termux.** It is not an APK. Libraries such as LMDB come from
+  Termux's packages.
+- **Few source changes.** The port needed a handful of portability fixes, most
+  of them in [PR 597](https://github.com/deraldg/x64base/pull/597).
+
+Three interfaces run there:
+
+| Interface | How it runs |
+| --- | --- |
+| DotTalk++ command line | in a Termux session |
+| ArcticTalk, the text interface | in a Termux session, built with Turbo Vision |
+| Workbench, the wxWidgets interface | through the Termux:X11 app, with XFCE's window manager |
+
+To build it yourself, follow
+[Getting Started: Android (Termux)](/docs/getting-started/android).
+
+## How the benchmark was run
+
+The method follows the TPC-H-derived runs on the
+[Pinocchio Engine Benchmarks](/docs/engine/pinocchio-benchmarks#tpc-h-derived-analytic-queries)
+page.
+
+- **Data.** Eight tables at scale factor 0.01, 86,805 rows. The phone built its
+  own x64 tables and indexes from the raw data files.
+- **Queries.** The 22 TPC-H-derived queries, plus one that checks the row count
+  and checksums of the largest table.
+- **Answer check.** DuckDB 2.0.1 ran on the same phone over the same data. Each
+  answer was compared row for row, without regard to row order. Numbers count
+  as equal within one cent, or within one part in a billion for large sums.
+- **Timing.** Query time only, with one session per engine, so program start-up
+  is not counted. x64base used one core. DuckDB used its default, all eight.
+- **Runs.** One timed run in each power mode, with the same build and data.
+
+One step differs from the PC runs. DuckDB for Android has no TPC-H extension,
+so the phone used the query texts exported from DuckDB 2.0.1 on the PC.
+
+## Results in three power modes
+
+Samsung's power saving was set to off, standard and maximum in turn.
+
+| Power saving | Off | Standard | Maximum |
+| --- | ---: | ---: | ---: |
+| Answers matching DuckDB | 23 of 23 | 23 of 23 | 23 of 23 |
+| x64base, 23 queries | 12.92 s | 16.05 s | 15.97 s |
+| DuckDB, same queries | 0.62 s | 0.79 s | 0.75 s |
+| x64base time compared with DuckDB | 21 times | 20 times | 21 times |
+
+Power saving changed the speed and not the answers. With it on, x64base took
+about 24 percent longer. Standard and maximum came out nearly the same, and
+with one run each, the small gap between them means nothing.
+
+## Compared with the PC baseline
+
+The PC figures are the 2026-12-15 reference baseline from the
+[Pinocchio page](/docs/engine/pinocchio-benchmarks#tpc-h-derived-analytic-queries).
+The phone ran a later engine build, so treat this as a rough comparison.
+
+| 23 queries, scale factor 0.01 | Phone, power saving off | PC baseline |
+| --- | ---: | ---: |
+| Answers matching DuckDB | 23 of 23 | 23 of 23 |
+| x64base | 12.92 s | 5.15 s |
+| DuckDB | 0.62 s | 0.27 s |
+| x64base time compared with DuckDB | 21 times | 19 times |
+
+The phone took about 2.5 times as long as the PC for x64base and about 2.3
+times as long for DuckDB. The gap between the two engines is about the same on
+both machines. The
+[Pinocchio page](/docs/engine/pinocchio-benchmarks) explains where that gap
+comes from.
+
+## Regression suite
+
+The benchmark checks 23 queries. The
+[curated regression suite](/docs/engine/regression-and-proof-testing) covers
+much more of the engine, and on the phone it did not all pass.
+
+| Run on the phone | Passed | Date |
+| --- | ---: | --- |
+| Before the file-name case fix | 22 of 39 | 2026-12-22 |
+| After the file-name case fix | *pending* | *pending* |
+
+The 17 failures before the fix have two causes:
+
+- **File-name case, 15 specs.** Android treats `UDEF.dbf` and `udef.dbf` as
+  different files, and Windows does not. A spec that spells a file or folder
+  one way on disk and another way in a command fails on the phone. The same 17
+  specs fail on Linux.
+- **Commands left out of the build, 2 specs.** The phone runs the lean build,
+  which leaves out some commands those specs use.
+
+## What this does not show
+
+- **Not general SQL conformance.** It shows correct answers to these 23 queries
+  at this size.
+- **Not speed.** DuckDB was about 20 times faster on the same phone.
+- **Not a TPC result.** The queries and data are derived from TPC-H and run by
+  this project's own harness. They are not audited and are not comparable to
+  published TPC results. TPC-H is a trademark of the Transaction Processing
+  Performance Council.
+- **Not every phone.** One device has been tested.
