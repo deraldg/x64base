@@ -1,7 +1,7 @@
 # @dottalk.file v1
 # subsystem: coordination
 # layer: helper
-# owns: the GitHub side of the branch-and-PR workflow: merge-method settings and the pull-request-only rulesets on development and main
+# owns: the GitHub side of the branch-and-PR workflow: merge-method settings and the pull-request-only rulesets on development, main and the site branch
 # project: project.x64base.runtime
 # lane: AIF-082
 # owner: member.derald
@@ -23,6 +23,12 @@
                      the owner included, can push development directly.
   -Step main         The same ruleset on main. Run AFTER PROMOTION_PROCESS.md
                      section 5 says promotion goes through a promote/* PR.
+  -Step site         The same ruleset on the x64base.com source branch, plus:
+                     its site-checks job must be green, and the PR must contain
+                     the branch's newest commit. So GitHub itself refuses to
+                     merge a second site PR until it is refreshed (Update
+                     branch). Owner "yea" 2026-12-22; the order itself is
+                     .\PR-Queue.ps1.
   -Step show         Print the current settings and rulesets. Changes nothing.
 
   Every step prints what it will send and does nothing with -DryRun. A step
@@ -33,7 +39,7 @@
 #>
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory)][ValidateSet('show', 'settings', 'development', 'main')][string]$Step,
+  [Parameter(Mandatory)][ValidateSet('show', 'settings', 'development', 'main', 'site')][string]$Step,
   [string]$RepoSlug = 'deraldg/x64base',
   [switch]$DryRun
 )
@@ -58,7 +64,7 @@ if ($Step -eq 'settings') {
   return
 }
 
-$target = $Step
+$target = if ($Step -eq 'site') { 'claude/project-thread-s6mew5' } else { $Step }
 $name = "${target}: pull request only (AI lanes work on branches)"
 $existing = @(gh api "repos/$RepoSlug/rulesets" --jq ".[] | select(.name == `"$name`") | .id")
 if ($existing.Count -gt 0 -and $existing[0]) { throw "STOP: ruleset '$name' already exists (id $($existing[0])). Nothing sent." }
@@ -82,8 +88,15 @@ $body = [ordered]@{
       } }
   )
 }
+if ($Step -eq 'site') {
+  $body.rules += @{ type = 'required_status_checks'; parameters = [ordered]@{
+      strict_required_status_checks_policy = $true
+      do_not_enforce_on_create             = $false
+      required_status_checks               = @(@{ context = 'build and contract checks' })
+    } }
+}
 $json = $body | ConvertTo-Json -Depth 8
-$file = Join-Path ([System.IO.Path]::GetTempPath()) "ruleset_$target.json"
+$file = Join-Path ([System.IO.Path]::GetTempPath()) "ruleset_$Step.json"
 Set-Content -LiteralPath $file -Value $json -Encoding utf8NoBOM
 Write-Host "POST repos/$RepoSlug/rulesets"
 Write-Host $json

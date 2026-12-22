@@ -501,7 +501,8 @@ committed there or merged into that branch, pushed, and shown to the owner on
 the local dev server run from that folder; the owner approves the final
 content, and any change made after that approval needs a new review. Then stop
 the dev server (a production build replaces `.next` under it) and publish from
-that folder at the pushed commit with `npm run publish:github-pages`, which
+that folder at the pushed commit with `.\Publish-Site.ps1` (it holds the site
+conch and runs `npm run publish:github-pages`), which
 refuses any other folder, branch, a dirty tree, or a commit that is not the
 branch tip on origin. Nothing is copied from `gh-pages` or the live site back
 into the source. dottalkpp.com has no equivalent step yet (OI-093).

@@ -131,6 +131,31 @@ States: READY (merge it), WAIT (an open PR it depends on comes first, or
 checks are still running), BLOCKED (draft, merge conflict, red checks, a
 dependency closed without merging, or a dependency cycle).
 
+**Pull requests into the site branch merge one at a time** (owner "yea"
+2026-12-22, after PR 721 merged and PR 720 then conflicted). The site branch is
+`claude/project-thread-s6mew5`, the x64base.com source; every project follows this:
+
+1. **Leave the generated matrix out.** A site PR does not touch
+   `public/artifacts/website-section-matrix-v1.json`, and the engine PR beside it
+   does not touch `website_section_matrix_v1.csv` or `WEBSITE_SECTION_MATRIX_V1.md`.
+   A new page still needs its entry in `website_content_manifest.yaml`; put that
+   in an engine PR and name it with `Depends-on: #N`.
+2. **Wait for your turn.** `.\PR-Queue.ps1` offers only the first site PR in line.
+   A blocked PR, or one waiting for a PR elsewhere, does not hold up the others.
+3. **Refresh when you are first.** After each merge the author of the next PR
+   merges the site branch into it (or uses Update branch on GitHub). The queue
+   offers a site PR only once it contains the branch's newest commit.
+4. **Hold while a publish runs.** Whoever publishes holds the conch
+   `git:x64base-site`; `.\PR-Queue.ps1` shows that and holds the line. GitHub
+   cannot see the conch, so do not merge a site PR past that notice.
+
+Publishing, after the owner's go: run
+`tools/fullstack_docs/refresh_site_matrix.py --site-root <site worktree>` and
+merge the one or two PRs it leads to, then `.\Publish-Site.ps1` (`-DryRun`
+first). It refuses while the matrix is behind the site. Points 1 to 3 are advice until the
+owner runs `tools/git/Set-RepoBranchRules.ps1 -Step site`, which makes GitHub
+refuse a site PR that is not up to date.
+
 A PR that delivers a dev-queue item says so with a line `Item: DQ-0012`
 (`New-LanePR.ps1 -Item DQ-0012`). The PR queue ignores it; the dev queue
 (`.\Dev-Queue.ps1`, AIF-208) shows the item DOING while the PR is open and
