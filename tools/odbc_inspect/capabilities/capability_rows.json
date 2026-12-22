@@ -374,8 +374,12 @@
     }
    },
    "probes": [
-    "write.iso-datetime",
-    "wm11.timestamp-into-t"
+    "type.datetime-*",
+    "catalog.columns-datetime",
+    "write.iso-datetime*",
+    "wm11.timestamp-into-t",
+    "wm11.timestamp-fraction*",
+    "wm11.timestamp-where"
    ]
   },
   {
