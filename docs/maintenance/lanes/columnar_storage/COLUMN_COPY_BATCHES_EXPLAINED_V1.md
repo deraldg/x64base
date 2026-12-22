@@ -134,9 +134,9 @@ This example was run as written (Linux, 2026-12-22): the trace said `XCOL: SQLSE
 read from the column copy (0 of 1 blocks skipped, 1 decided row by row, 2 group(s))`, and
 `SET COLUMNAR OFF` printed the same two rows.
 
-Write the date as `DATE '1998-09-02'`. Written as `CTOD('1998-09-02')`, the same statement gives
-the same answer from the rows, with the trace `no WHERE term the copy can decide`: SQLSEL does
-not fold the CTOD call into a constant the zone rules can use.
+The date may be written `DATE '1998-09-02'` or `CTOD('1998-09-02')`, also moved by days or by an
+INTERVAL of days, months or years. The binder works a constant date out once, before the first
+block (DQ-0248, 2026-12-21; before that a CTOD date sent the statement to the rows).
 
 ## 5. When the copy says no
 
@@ -146,7 +146,7 @@ reasons:
 
 | Trace reason | Why the rows must answer |
 |---|---|
-| `no WHERE term the copy can decide` | No WHERE term is a field compared with a constant; `CTOD('...')` is not folded, write `DATE '...'` |
+| `no WHERE term the copy can decide` | No WHERE term is a field compared with a constant (a `CTOD('...')` of text that is no date counts as none) |
 | `WHERE is undecided for record N` | A WHERE cell the batch cannot decide (NULL, blank, `1e5`) or a term the zone rules never judge |
 | `a NULL in an aggregate argument (record N)` | The row path's arithmetic treats NULL its own way |
 | `an item the copy does not answer (...)` | A function call (`ROUND`), a C field in arithmetic, DISTINCT |
@@ -165,7 +165,7 @@ from the copy), `DOTTALK_XCOL_UNDECIDED=0`, `DOTTALK_XCOL_DELTA_READ=0`.
   tables with NULLs, blanks, mixed-case and number-looking text, deleted rows and writes after
   BUILDCOL, and compares every transcript line. CG-1: 8,000 statements, 0 differences. CG-2:
   10,400 GROUP BY statements, 0 differences, under SET CASE ON and an active index order in some.
-- Spec XCOL_SQLSEL_AGG (blocks G1..G14) pins the trace lines and answers for both paths.
+- Spec XCOL_SQLSEL_AGG (blocks G1..G15) pins the trace lines and answers for both paths.
 - Every registered spec gives the same verdict before and after.
 - On Windows, the merge checks (Check-CG1EVAL, Check-CG2GROUP) run Q06 and Q01 on the SF1 bundle
   with the copy and without it, and compare the results.

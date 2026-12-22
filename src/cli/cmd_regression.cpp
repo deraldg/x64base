@@ -2296,7 +2296,7 @@ constexpr std::array<RegressionSpec, 221> kRegressionSpecs{{
     {
         "XCOL_SQLSEL_AGG",
         "xcol_sqlsel_agg_regression.dts",
-        "SQLSEL PLAIN AGGREGATES ARE READ FROM THE COLUMN COPY, WITH THE SAME ANSWERS (columnar lane C2b-2, owner 'cont' 2026-12-19 PT on the plan; rulings C2b-a..C2b-e). A statement whose items are all COUNT(*), or COUNT / SUM / AVG / MIN / MAX of a bare (or alias.) N or F field, or COUNT / MIN / MAX of a D field, over one table, with no GROUP BY, HAVING, ORDER BY, LIMIT or DISTINCT, is answered from a FRESH column copy (<table>.xcol, BUILDCOL) when the copy's min/max decide the WHERE for every block: a block false for every row is passed over, a block true for every row is read from the copy's values. Deleted rows never count; NULL cells are counted apart; a cell the copy holds as not-a-number is checked on its record: a blank one is counted as blank, anything else ('1e5') sends the statement to the rows. SUM and AVG add the stored doubles in record order; MIN and MAX keep the first record holding the extreme and print its own text. A block the WHERE leaves undecided is decided row by row from the copy's values of the WHERE fields (C2b-3, owner 'go all three' 2026-12-19 PT; DOTTALK_XCOL_UNDECIDED=0 restores the old rule); a row it still cannot decide (a NULL or blank WHERE cell, a term the copy never judges), staged rows in an SQL transaction, a stale copy, SET PARALLEL or SET COLUMNAR OFF send the WHOLE statement to the row path (ruling C2b-d). The .xcol format moves to v3 (N/F status 0 only for plain decimal text), so a copy built before this needs BUILDCOL again. BUILDCOL TRACE ON prints one 'XCOL: SQLSEL aggregate ...' line saying whether the copy answered and, if not, why; SET COLUMNAR ON prints it only when the copy was not used. CLI only (ruling C2b-e). Fixture XSAFIX: 20,000 rows (3 blocks), A sorted, F N(10,2) and D NULL on every 37th record, E F(12,3), B N(6,1) blank from record 18,001, 198 deleted. CG-1 (2026-12-21 PT, DQ-0245): SUM and AVG of + - * / over N/F fields and numbers are read from the copy too, each row's value rounded as the row path's text (std::to_string / std::stod); a blank operand reads 0, a NULL operand or anything else sends the statement to the rows. XcolSqlselAggV1 grades fourteen blocks: G1/G2 every plain aggregate from the copy and the same under OFF; G3/G4 WHERE true on one block and false on two, and the same under OFF; G5/G6 blanks; G7 a WHERE false everywhere (NULL answers); G8 a table alias; G9 a straddled block decided row by row, SUM(A * 2) and a GROUP BY from the copy, then the row path and its reasons (COUNT(DISTINCT), a C field, a stale copy); G10 the record pointer stays put; G11 staged rows read their staged value; G12 SET COLUMNAR ON; G13 expression aggregates from the copy and under OFF, blanks as 0, and three fallbacks. CG-2 (2026-12-22 PT, DQ-0246): GROUP BY of bare N, F, D or C fields is read from the copy too, groups in first-record order with the row path's key equality (numbers by value, text trimmed and folded unless SET CASE ON, NULL keys one group); a blank or non-number key cell, a C key that looks like a number or holds a non-ASCII byte, an expression key or more than 10,000 groups send the statement to the rows, and HAVING, ORDER BY, LIMIT and DISTINCT then work on the group rows as before (DOTTALK_XCOL_GROUP=0 is off). G14 GROUP BY from the copy, the same lines under OFF, and three fallbacks. Disposable SANDBOX XSAFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "SQLSEL PLAIN AGGREGATES ARE READ FROM THE COLUMN COPY, WITH THE SAME ANSWERS (columnar lane C2b-2, owner 'cont' 2026-12-19 PT on the plan; rulings C2b-a..C2b-e). A statement whose items are all COUNT(*), or COUNT / SUM / AVG / MIN / MAX of a bare (or alias.) N or F field, or COUNT / MIN / MAX of a D field, over one table, with no GROUP BY, HAVING, ORDER BY, LIMIT or DISTINCT, is answered from a FRESH column copy (<table>.xcol, BUILDCOL) when the copy's min/max decide the WHERE for every block: a block false for every row is passed over, a block true for every row is read from the copy's values. Deleted rows never count; NULL cells are counted apart; a cell the copy holds as not-a-number is checked on its record: a blank one is counted as blank, anything else ('1e5') sends the statement to the rows. SUM and AVG add the stored doubles in record order; MIN and MAX keep the first record holding the extreme and print its own text. A block the WHERE leaves undecided is decided row by row from the copy's values of the WHERE fields (C2b-3, owner 'go all three' 2026-12-19 PT; DOTTALK_XCOL_UNDECIDED=0 restores the old rule); a row it still cannot decide (a NULL or blank WHERE cell, a term the copy never judges), staged rows in an SQL transaction, a stale copy, SET PARALLEL or SET COLUMNAR OFF send the WHOLE statement to the row path (ruling C2b-d). The .xcol format moves to v3 (N/F status 0 only for plain decimal text), so a copy built before this needs BUILDCOL again. BUILDCOL TRACE ON prints one 'XCOL: SQLSEL aggregate ...' line saying whether the copy answered and, if not, why; SET COLUMNAR ON prints it only when the copy was not used. CLI only (ruling C2b-e). Fixture XSAFIX: 20,000 rows (3 blocks), A sorted, F N(10,2) and D NULL on every 37th record, E F(12,3), B N(6,1) blank from record 18,001, 198 deleted. CG-1 (2026-12-21 PT, DQ-0245): SUM and AVG of + - * / over N/F fields and numbers are read from the copy too, each row's value rounded as the row path's text (std::to_string / std::stod); a blank operand reads 0, a NULL operand or anything else sends the statement to the rows. XcolSqlselAggV1 grades fifteen blocks: G1/G2 every plain aggregate from the copy and the same under OFF; G3/G4 WHERE true on one block and false on two, and the same under OFF; G5/G6 blanks; G7 a WHERE false everywhere (NULL answers); G8 a table alias; G9 a straddled block decided row by row, SUM(A * 2) and a GROUP BY from the copy, then the row path and its reasons (COUNT(DISTINCT), a C field, a stale copy); G10 the record pointer stays put; G11 staged rows read their staged value; G12 SET COLUMNAR ON; G13 expression aggregates from the copy and under OFF, blanks as 0, and three fallbacks. CG-2 (2026-12-22 PT, DQ-0246): GROUP BY of bare N, F, D or C fields is read from the copy too, groups in first-record order with the row path's key equality (numbers by value, text trimmed and folded unless SET CASE ON, NULL keys one group); a blank or non-number key cell, a C key that looks like a number or holds a non-ASCII byte, an expression key or more than 10,000 groups send the statement to the rows, and HAVING, ORDER BY, LIMIT and DISTINCT then work on the group rows as before (DOTTALK_XCOL_GROUP=0 is off). G14 GROUP BY from the copy, the same lines under OFF, and three fallbacks. G15 (DQ-0248, 2026-12-21 PT) a WHERE date written as CTOD('..'), also moved by days or INTERVAL 1 MONTH, is decided from the copy like DATE '..', and CTOD of text that is no date stays with the rows. Disposable SANDBOX XSAFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::XcolSqlselAggV1,
@@ -8710,6 +8710,32 @@ bool validate_xcol_sqlsel_agg(const std::string& transcript)
         "396040398.000000",
         "XCOL: SQLSEL aggregate not read from the column copy (an item the copy does not answer (SUM(Z.A * 2): a qualifier the table does not answer to (Z.A)))",
         "SQLSEL: column 'Z.A' was not found in XSAFIX."}};
+    // DQ-0248 (2026-12-21 PT): a WHERE date written as CTOD('..'), also moved by
+    // days or by INTERVAL 1 MONTH, is decided from the copy, the same answers
+    // under OFF; CTOD of text that is no date stays with the rows.
+    static constexpr std::array<const char*, 22> g15{{
+        "XCOL: SQLSEL aggregate read from the column copy (0 of 3 blocks skipped, 3 decided row by row)",
+        "SQLSEL: aggregation produced 1 group row(s) from 824 source row(s).",
+        "5391750",
+        "XCOL: SQLSEL aggregate read from the column copy (0 of 3 blocks skipped, 3 decided row by row)",
+        "SQLSEL: aggregation produced 1 group row(s) from 5781 source row(s).",
+        "196550560.000000",
+        "XCOL: SQLSEL COUNT(*) read from the column copy (0 of 3 blocks skipped, 3 decided row by row)",
+        "192",
+        "XCOL: SQLSEL COUNT(*) read from the column copy (0 of 3 blocks skipped, 3 decided row by row)",
+        "4817",
+        "XCOL: SQLSEL XSAFIX no skipping (SET COLUMNAR OFF)",
+        "SQLSEL: aggregation produced 1 group row(s) from 824 source row(s).",
+        "5391750",
+        "XCOL: SQLSEL XSAFIX no skipping (SET COLUMNAR OFF)",
+        "SQLSEL: aggregation produced 1 group row(s) from 5781 source row(s).",
+        "196550560.000000",
+        "XCOL: SQLSEL XSAFIX no skipping (SET COLUMNAR OFF)",
+        "192",
+        "XCOL: SQLSEL XSAFIX no skipping (SET COLUMNAR OFF)",
+        "4817",
+        "XCOL: SQLSEL XSAFIX no skipping (no WHERE term the copy can decide)",
+        "0"}};
     if (!require_xcol_agg_lines(transcript, "XSA-G1", g1) ||
         !require_xcol_agg_lines(transcript, "XSA-G2", g2) ||
         !require_xcol_agg_lines(transcript, "XSA-G3", g3) ||
@@ -8723,10 +8749,11 @@ bool validate_xcol_sqlsel_agg(const std::string& transcript)
         !require_xcol_agg_lines(transcript, "XSA-G11", g11) ||
         !require_xcol_agg_lines(transcript, "XSA-G12", g12) ||
         !require_xcol_agg_lines(transcript, "XSA-G13", g13) ||
-        !require_xcol_agg_lines(transcript, "XSA-G14", g14)) {
+        !require_xcol_agg_lines(transcript, "XSA-G14", g14) ||
+        !require_xcol_agg_lines(transcript, "XSA-G15", g15)) {
         return false;
     }
-    std::cout << "XCOL_SQLSEL_AGG: PASS -- 14/14 blocks: plain aggregates, SUM / AVG of\n"
+    std::cout << "XCOL_SQLSEL_AGG: PASS -- 15/15 blocks: plain aggregates, SUM / AVG of\n"
                  "  + - * / and GROUP BY read from the column copy give the row path's answers and lines;\n"
                  "  NULLs, blanks, deleted rows, an alias, staged rows and every fallback\n"
                  "  reason checked.\n";

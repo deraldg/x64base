@@ -132,8 +132,7 @@ function-eval surcharge), scheduled only if a workload demands it.
 7. For repeated aggregates or GROUP BY over a big table, `BUILDCOL` once and
    let SQLSEL answer from the column copy (SQLsel manual section 11b): TPC-H
    Q01 at SF1 fell from 32 s to 3.2 s on Linux, and its memory from 5.1 GB to
-   19 MB. `BUILDCOL TRACE ON` says when the copy was not used and why. Write
-   dates as `DATE '...'`, not `CTOD(...)`, so the copy can decide the WHERE.
+   19 MB. `BUILDCOL TRACE ON` says when the copy was not used and why.
 
 ## 6. Verification
 

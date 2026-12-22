@@ -565,8 +565,9 @@ Merged as PR 651.
 Teaching document COLUMN_COPY_BATCHES_EXPLAINED_V1.md beside this file (credit, words, a
 Mermaid flow, a worked block run as written, the fallback reasons, the proof and the numbers);
 SQLsel manual section 11b; performance manual habit 7. Found while writing: a WHERE with
-CTOD('...') is not folded into a constant, so the copy cannot use it (DQ-0248, open); DATE '...'
-works.
+CTOD('...') is not folded into a constant, so the copy cannot use it; DATE '...'
+works. Fixed 2026-12-21 PT (DQ-0248): the SQLSEL binder works a constant date out once
+(CTOD, GOMONTH, DATEADD, +/- days), spec block G15.
 
 ## Next
 
