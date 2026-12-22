@@ -2,10 +2,21 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
-## 0.3.9 -- datetime columns, to the millisecond (release candidate)
+## 0.3.9 -- datetime columns, to the millisecond
 
 Windows and Linux together again, one version number and the same features.
 The Linux requirements are those of 0.3.8 (below).
+
+Built from commit aecfe2fb8 (development fe5268970 plus the version number).
+Downloads: one zip per Windows flavor and one tarball per Linux flavor, each with
+this file and the user guide. Evidence, 2026-12-22 PT, run against the packaged
+driver files themselves:
+
+- Windows (Grimwood, MSVC Release): driver CTest 8/8; ODBC probes nolmdb 269
+  PASS, lmdb 277 PASS, 0 FAIL.
+- Linux (cloud Ubuntu 24.04, g++ 13.3, unixODBC 2.3.12): driver CTest 8/8;
+  ODBC probes nolmdb 268 PASS, lmdb 275 PASS, 0 FAIL (network share probes
+  skipped: Windows only).
 
 **Before you update: rebuild each index on a datetime (T) field once.** Any
 such index built before 2026-12-22 must be rebuilt, with `BUILDLMDB` for an x64
@@ -61,9 +72,10 @@ row locks on one table takes the whole table instead (DQ-0225), and then other
 writers do get `40001`. Set the environment variable `DOTTALK_ROW_WRITE_LOCKS=0`
 for the old rule, and set it for every program that writes the table.
 
-**Changed: a write waits up to one second for a lock** held by another session
-before it is refused (2026-12-17). `DOTTALK_REPROCESS_MS` sets the wait in
-milliseconds; 0 refuses at once.
+**Changed: a write that meets another transaction's commit waits** up to one
+second for it to finish, instead of being refused (2026-12-20).
+`DOTTALK_REPROCESS_MS` sets the wait in milliseconds; 0 refuses at once. A row
+held by an open transaction is still refused at once.
 
 **Fixed: an index on a field with a name longer than 10 characters is kept
 current** (lmdb flavor, DQ-0050, 2026-12-17). An ODBC write to such a table, for
@@ -79,6 +91,11 @@ join, so such a query can now return more matches or fewer groups.
 used to round to a whole number (DQ-0233). Numbers longer than 15 digits are
 compared by all their digits, so two different long numbers no longer match,
 group or join as one (DQ-0250 step 1).
+
+**Fixed: the test-only crash points are out of the released files.** The 0.3.8
+downloads were taken from the test build. If the environment variable
+`X64BASE_ODBC_TEST_CRASH_AT` was set, a commit could end the program on purpose.
+Nothing sets it outside our tests. Release files now come from the plain build.
 
 **New in SQL:** `CURRENT_DATE`, `CURRENT_TIME`, `CURRENT_TIMESTAMP`, `LOCALTIME`
 and `LOCALTIMESTAMP`; `INTERVAL` on a datetime, which used to move it by seconds
