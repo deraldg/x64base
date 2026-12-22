@@ -171,6 +171,7 @@
 #include "xbase.hpp"
 #include "xbase_64.hpp"
 #include "xbase/dbf_create.hpp"
+#include "common/disk_case.hpp"
 #include "xbase/table_name_budget.hpp"
 #include "xbase/null_carry.hpp"
 #include "xbase/rewrite_specs.hpp"
@@ -261,8 +262,10 @@ static std::filesystem::path resolve_dst_for_copy_to(const DbArea& a, const std:
     std::filesystem::path leaf = dstp.filename();
     leaf = ensure_dbf_path(leaf);
 
-    if (dst_token_has_explicit_dir(dstp)) return dstp.parent_path() / leaf;
-    return srcp.parent_path() / leaf;
+    // On-disk spelling (disk_case.hpp): COPY TO udef beside UDEF.dbf writes
+    // UDEF.dbf, as Windows would, and never a case-only twin. Identity on Windows.
+    if (dst_token_has_explicit_dir(dstp)) return dottalk::diskcase::on_disk(dstp.parent_path() / leaf);
+    return dottalk::diskcase::on_disk(srcp.parent_path() / leaf);
 }
 
 static std::filesystem::path resolve_dst_for_logical_copy_to(const DbArea& a,
@@ -278,8 +281,10 @@ static std::filesystem::path resolve_dst_for_logical_copy_to(const DbArea& a,
     std::filesystem::path leaf = dstp.filename();
     leaf = ensure_dbf_path(leaf);
 
-    if (dst_token_has_explicit_dir(dstp)) return dstp.parent_path() / leaf;
-    return srcp.parent_path() / leaf;
+    // On-disk spelling (disk_case.hpp): COPY TO udef beside UDEF.dbf writes
+    // UDEF.dbf, as Windows would, and never a case-only twin. Identity on Windows.
+    if (dst_token_has_explicit_dir(dstp)) return dottalk::diskcase::on_disk(dstp.parent_path() / leaf);
+    return dottalk::diskcase::on_disk(srcp.parent_path() / leaf);
 }
 
 static bool exists_file(const std::filesystem::path& p) {

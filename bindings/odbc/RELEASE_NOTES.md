@@ -2,7 +2,31 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
-## Unreleased (next after 0.3.8)
+## 0.3.9 -- datetime columns, to the millisecond
+
+Windows and Linux together again, one version number and the same features.
+The Linux requirements are those of 0.3.8 (below).
+
+Built from commit aecfe2fb8 (development fe5268970 plus the version number).
+Downloads: one zip per Windows flavor and one tarball per Linux flavor, each with
+this file and the user guide. Evidence, 2026-12-22 PT, run against the packaged
+driver files themselves:
+
+- Windows (Grimwood, MSVC Release): driver CTest 8/8; ODBC probes nolmdb 269
+  PASS, lmdb 277 PASS, 0 FAIL.
+- Linux (cloud Ubuntu 24.04, g++ 13.3, unixODBC 2.3.12): driver CTest 8/8;
+  ODBC probes nolmdb 268 PASS, lmdb 275 PASS, 0 FAIL (network share probes
+  skipped: Windows only).
+
+**Before you update: rebuild each index on a datetime (T) field once.** Any
+such index built before 2026-12-22 must be rebuilt, with `BUILDLMDB` for an x64
+table or `REINDEX` for an `.inx` file, in a DotTalk++ built from development on
+or after that date. Until then the index is refused. Update DotTalk++ and the
+lmdb driver at the same time: driver 0.3.8 and earlier refuses a table whose
+datetime index has been rebuilt. The released DotTalk++ 1.4.0-beta still builds
+the old kind: if you use it with datetime indexes and the lmdb driver, stay on
+driver 0.3.8 until the next DotTalk++ release. Other indexes, and tables with no
+datetime index, need nothing.
 
 **Changed: index keys of datetime (T) fields hold the time** (DQ-0250 step 2,
 2026-12-22). The lmdb driver refuses an older index with a tag on a T field,
@@ -34,6 +58,52 @@ U5b), also through joins. An expression keeps its old answer. BASE_TABLE_NAME
 is unchanged: still filled for one-table SELECTs only (WM-11), so clients do not
 write through joins. Owner 2026-12-15 ("if we don't fix it now it won't get
 done").
+
+**New: BLOB columns** (x64 field type W, DQ-0084, 2026-12-18). A BLOB column is
+`SQL_LONGVARBINARY` and reads as its exact bytes. It is written from a
+`SQL_C_BINARY` parameter or an `X'...'` literal. Text into it, and comparing,
+sorting or grouping by it, are refused `0A000`. `LENGTH`, `OCTET_LENGTH` and
+`SHA256` work on it. An older driver refuses a table that has a BLOB column.
+
+**Changed: two connections can write to one table at the same time** (record-level
+write locks, DQ-0194, on by default since 2026-12-19). An UPDATE or DELETE locks
+the rows it changes. A row another transaction holds is refused `HYT00`; only
+that statement fails and the transaction stays open. Until now the second
+writer was refused `40001` for the whole table. A transaction about to hold 100
+row locks on one table takes the whole table instead (DQ-0225), and then other
+writers do get `40001`. Set the environment variable `DOTTALK_ROW_WRITE_LOCKS=0`
+for the old rule, and set it for every program that writes the table.
+
+**Changed: a write that meets another transaction's commit waits** up to one
+second for it to finish, instead of being refused (2026-12-20).
+`DOTTALK_REPROCESS_MS` sets the wait in milliseconds; 0 refuses at once. A row
+held by an open transaction is still refused at once.
+
+**Fixed: an index on a field with a name longer than 10 characters is kept
+current** (lmdb flavor, DQ-0050, 2026-12-17). An ODBC write to such a table, for
+example `CUSTOMER_CODE` in Cascade ERP, left that index out of date with no
+message. If you wrote to such a table with 0.3.8 or earlier, run `BUILDLMDB` on
+it once.
+
+**Changed: joins, GROUP BY and DISTINCT ignore letter case, as WHERE does**
+(2026-12-16). Before, `'abc'` and `'ABC'` matched in WHERE but not in a two-table
+join, so such a query can now return more matches or fewer groups.
+
+**Fixed: numbers.** SUM and AVG over a B (double) field keep their decimals; SUM
+used to round to a whole number (DQ-0233). Numbers longer than 15 digits are
+compared by all their digits, so two different long numbers no longer match,
+group or join as one (DQ-0250 step 1).
+
+**Fixed: the test-only crash points are out of the released files.** The 0.3.8
+downloads were taken from the test build. If the environment variable
+`X64BASE_ODBC_TEST_CRASH_AT` was set, a commit could end the program on purpose.
+Nothing sets it outside our tests. Release files now come from the plain build.
+
+**New in SQL:** `CURRENT_DATE`, `CURRENT_TIME`, `CURRENT_TIMESTAMP`, `LOCALTIME`
+and `LOCALTIMESTAMP`; `INTERVAL` on a datetime, which used to move it by seconds
+instead of days; double-quoted table names in FROM; `||` to join text; and
+`alias.field` inside an aggregate's expression. Joins of three or more tables,
+date ranges, and OR and NOT in a WHERE use indexes and table sizes better.
 
 ## 0.3.8 -- Windows and Linux together
 

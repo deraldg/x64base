@@ -310,6 +310,7 @@ tool already measures it and the pass only wraps it.
 | `PASS.BACKUP.RESTORE` -- restore last night's bundle to a scratch dir and build from it | SERVICE | monthly | `D:\backups\grimwood` | run row; FAIL to owner | script + owner | new |
 | `PASS.DOCS.LINKS` -- dead anchors and paths in the portal, search map, manuals | CHECK | weekly | `labtalk/`, `docs/manuals/`, `.claude/skills/`, root portal files | REVIEW, one per citing document | script | paths built 2026-12-17 (P4, `portal_audit.py links`, reuses `check_cited_paths.py`); `#anchor` fragments not yet |
 | `PASS.CLAIMS` -- AIF claims with no queue row, branches with no PR, idle worktrees | CHECK | weekly | `coordination/aif/`, `git worktree list`, GitHub | REVIEW | script | built 2026-12-17 (P4, `claims_audit.py`; reuses `session_coordinator.py`, `pr_queue.py` gh helpers) |
+| `PASS.BLOAT` -- storage efficiency: index space reserved but unused; rows and indexes against other engines | CHECK | weekly:mon | every `data.mdb` under `dottalkpp/data`, `bloat_reference.csv` | REVIEW + metric (MB reserved but unused) | script | built 2026-12-22 (section 20) |
 | `PASS.HANDOFFS` -- unacked `HANDOFF` threads on `board.worklog` | CHECK | daily | BBS store | REVIEW, re-post to the recipient | script | new (CLAUDE.md asks for it) |
 | `PASS.TIER0` -- Tier 0 / Tier 1 seed freshness and size budget | CHECK | weekly | `labtalk/ai_portal/` | REVIEW; FAIL when a seed is over its own ceiling | script | built 2026-12-17 (P4, `portal_audit.py tier0`, reuses `generate_tier0_state.py` and `check_seed_budget.py`) |
 | `PASS.DEPS` -- outdated or vulnerable dependencies (vcpkg, `.venv312`, site) | CHECK | monthly | manifests | REVIEW; upgrade is a service PR | script | new |
@@ -714,3 +715,64 @@ for P4 (one pass per PR).
 Tests: `tools/passes/tests/test_run_passes.py` class `Schedule` (calendar slots, the git
 ledger, the pick, the task mirror) and the catalog test (every active SERVICE pass has a
 slot; every `task:` pass is watched).
+
+## 20. The bloat pass (owner, 2026-12-22)
+
+> add a new pass item to our passes called bloat - how storage efficient is x64base?
+
+> not the exe, but the database itself, do rows and indexes take more room on disk than
+> mssql or ms access or lmdb sqlite etc
+
+**The comparison.** `tools/passes/bloat_compare.py` puts the TPC-H-derived rows (SF 1: 8 tables,
+8,661,245 rows, one 1.11 GB text feed) and the bundle's own 15 single-column integer indexes into each
+engine. Grimwood, 2026-12-22, MB = 1,000,000 bytes; exact bytes, SF 0.01, versions and sources are in
+`tools/passes/bloat_reference.csv`. These are not TPC-H results.
+
+| Engine | Rows | Indexes | Rows + indexes | Bytes per index entry |
+| --- | ---: | ---: | ---: | ---: |
+| DuckDB 2.0.1 (compressed columns) | 294 | 504 | 798 | 21.8 |
+| LMDB as the store (packed records) | 1,127 | 209 | 1,336 | 9.0 |
+| SQLite 3.49.1 | 1,150 | 270 | 1,419 | 11.7 |
+| SQL Server 2022 | 1,147 | 425 | 1,572 | 18.4 |
+| Access (ACE 16) | 1,742 | 149 | 1,891 | 6.5 |
+| x64base, space used | 1,617 | 1,411 | 3,029 | 61.0 |
+| x64base, on disk, map sizes from `build.dts` | 1,617 | 1,512 | 3,129 | |
+| x64base, on disk, `BUILDLMDB` default | 1,617 | 2,930 | 4,547 | |
+
+SQL Server with PAGE compression: 733 + 313 = 1,046.
+
+**What it says.**
+
+1. **Rows: about 1.4 times SQL Server, SQLite or LMDB, and a little less than Access.** The DBF row is
+   fixed width: N(17,2) is 17 characters where DECIMAL(15,2) is 9 bytes, a date is 8 characters where
+   SQL Server uses 3 bytes, and text is padded to its full length.
+2. **Indexes: 3.3 times SQL Server, 5.2 times SQLite, 9.4 times Access.** A numeric key is 34 bytes
+   whatever the field (`lmdb_key.hpp`), the record number is stored twice (8 bytes in the key, 8 in the
+   value), and LMDB adds 10: 60 bytes for a 4-byte integer.
+3. **On Windows the index file takes its whole map size on disk.** `BUILDLMDB` without `MAPSIZE` never
+   goes below 128 MiB per table, so at SF 0.01 the 16 MB of rows get 1,074 MB of index files that hold
+   14 MB. Grimwood's data root, the same day: 511 index files, 63,622 MB on disk, 4,604 MB used,
+   3,113 MB live.
+
+**Evidence that already existed (2026-12-14):** the x64base `.dbf` files, the `.accdb` and the DuckDB
+file. The x64base index files of that date came from the builder before PR 233, so they were rebuilt on
+a scratch copy with the current one. New here: SQL Server, SQLite, LMDB, and the rows/index split for
+Access and DuckDB.
+
+**Limits of the comparison.** Freshly loaded tables, so no wear from updates. Integer index keys only; a
+text key would compare differently. No memos. LMDB has no row format, so its record layout is this
+tool's choice. SQLite keeps dates as text. SQL Server tables are heaps with VARCHAR text.
+
+**A fix candidate for point 3, tried on a scratch copy only.** Marking the SF 0.01 index files sparse
+(`fsutil sparse setflag`, then `setrange` over the unused tail) took them from 1,073.7 MB to 14.7 MB
+allocated, with the file length unchanged. `SEEK`, an indexed `REPLACE` and a `BUILDLMDB` then worked,
+and the files stayed sparse (22.1 MB after the rebuild). Not tested: crash recovery, backup and copy
+tools (a plain copy can turn a sparse file back into a full one), long-running write loads. No engine
+code changes in this lane.
+
+**The check (`PASS.BLOAT`, weekly, active).** `bloat_audit.py` reads each index file's own header, tag
+trees and free list. It never opens the file through LMDB and writes nothing. REVIEW when more than
+1,024 MB is reserved but unused, when more than 512 MB sits in freed pages, when a header is unreadable,
+or when the x64base reference is over 100 days old. Never FAIL. The live figure was checked against
+LMDB's own compacting copy on two files: equal to within one 4 KB page on one, and within 57 pages
+(0.1%) on the other. Tests: `tools/passes/tests/test_bloat_audit.py`.

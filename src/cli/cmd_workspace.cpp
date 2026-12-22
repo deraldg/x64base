@@ -602,7 +602,8 @@
 #include <vector>
 
 #include "xbase.hpp"
-#include "cli/inx_null.hpp"     // old_datetime_inx
+#include "cli/inx_null.hpp"
+#include "common/disk_case.hpp"     // old_datetime_inx
 #include "cli/append_fence.hpp"
 #include "xbase_64.hpp"
 #include "memo/memo_auto.hpp"   // cli_memo::memo_auto_on_use / memo_auto_on_close
@@ -1138,7 +1139,11 @@ static bool dir_exists(const fs::path& p) {
 static fs::path resolve_open_target(const fs::path& raw) {
     if (raw.empty()) return dbf_root();
 
-    if (raw.is_absolute()) return raw;
+    // Every candidate below is tried under its ON-DISK spelling, so
+    // `dbf/SANDBOX/OJCB` opens dbf/sandbox/ojcb on a case-sensitive file
+    // system (disk_case.hpp). Identity on Windows.
+    using dottalk::diskcase::on_disk;
+    if (raw.is_absolute()) return on_disk(raw);
 
     const std::string rawStr = s8(raw);
     const std::string rawLow = to_lower(rawStr);
@@ -1169,18 +1174,21 @@ static fs::path resolve_open_target(const fs::path& raw) {
 
     // Existing explicit relative path.  This intentionally comes after known
     // slot shorthand so that DBF/INDEXES/etc. keep their configured meaning.
-    if (dir_exists(raw) || file_exists(raw)) return raw;
+    {
+        const fs::path r = on_disk(raw);
+        if (dir_exists(r) || file_exists(r)) return r;
+    }
 
     // DBF slot-relative directory/file.
     {
-        fs::path cand = dbfRoot / raw;
+        fs::path cand = on_disk(dbfRoot / raw);
         if (dir_exists(cand) || file_exists(cand)) return cand;
     }
 
     // If user passed an index filename, map to DBF stem.
     if (ieq_ext(raw, ".inx") || ieq_ext(raw, ".cnx") || ieq_ext(raw, ".cdx")) {
         fs::path stem = raw.stem();
-        fs::path cand = (dbfRoot / stem).concat(".dbf");
+        fs::path cand = on_disk((dbfRoot / stem).concat(".dbf"));
         if (file_exists(cand)) return cand;
     }
 
@@ -1188,15 +1196,15 @@ static fs::path resolve_open_target(const fs::path& raw) {
     //   <DBF>/<stem>.dbf
     //   <DBF>/<stem>/<stem>.dbf
     if (!raw.has_extension()) {
-        fs::path cand1 = (dbfRoot / raw).concat(".dbf");
+        fs::path cand1 = on_disk((dbfRoot / raw).concat(".dbf"));
         if (file_exists(cand1)) return cand1;
 
         fs::path inner = raw.filename();
         inner.replace_extension(".dbf");
-        fs::path cand2 = dbfRoot / raw / inner;
+        fs::path cand2 = on_disk(dbfRoot / raw / inner);
         if (file_exists(cand2)) return cand2;
 
-        fs::path candDir = dbfRoot / raw;
+        fs::path candDir = on_disk(dbfRoot / raw);
         if (dir_exists(candDir)) return candDir;
     }
 

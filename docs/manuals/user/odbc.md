@@ -56,7 +56,7 @@ with its DLL at `%ProgramData%\x64base\odbc\x64base_odbc.dll`.
   `build\odbc-check\Release\x64base_odbc.dll` (registered 2026-12-05,
   elevated).
 
-### Linux (unixODBC, 0.3.8)
+### Linux (unixODBC, since 0.3.8)
 
 The same driver builds on Linux for unixODBC 2.3.12: in `bindings/odbc`,
 `cmake --preset odbc-linux && cmake --build --preset odbc-linux` gives
@@ -264,7 +264,18 @@ is exact: `STAMP = ?` with `12:00:00.250` finds only that millisecond
 driver sees them, so nothing is rounded or warned: Python's pyodbc does.
 
 **Trap: driver 0.3.8 and earlier cannot read a datetime column.** They can write
-one, but selecting it is refused `0A000`. The next release reads it.
+one, but selecting it is refused `0A000`. Driver 0.3.9 and later read it.
+
+**Trap: an index on a datetime field built before 2026-12-22 is refused.** Rebuild
+it once: `BUILDLMDB` for an x64 table, `REINDEX` for an `.inx` file. Update
+DotTalk++ and the lmdb driver at the same time, because driver 0.3.8 and earlier
+refuses a table whose datetime index has been rebuilt.
+
+**BLOB columns (0.3.9).** An x64 BLOB (W) column reads as `SQL_LONGVARBINARY`, its
+exact bytes [`type.wblob-hex`]. Write it from a `SQL_C_BINARY` parameter
+[`write.wblob-param`] or an `X'...'` literal [`write.wblob-hex`]. Text into it is
+refused `0A000` [`write.wblob-text`], and so is comparing it
+[`type.wblob-compare`].
 
 **Field rules come from the table's own database.** A field has a value rule
 only when its database binds one: `<db>/schemas/tables/<TABLE>.rules` naming a

@@ -22,7 +22,7 @@ This project follows a lightweight form of Keep a Changelog.
   milliseconds. `NOW()`, `UNOW()` and `CURRENT_TIMESTAMP` stay at whole
   seconds. (DQ-0250.)
 - ODBC driver and SQL server: datetime columns read as timestamps with three
-  decimals, in UTC. This needs a driver newer than 0.3.8. (DQ-0250.)
+  decimals, in UTC. This needs driver 0.3.9 or later. (DQ-0250.)
 
 ### Fixed
 

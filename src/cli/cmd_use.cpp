@@ -132,6 +132,7 @@
 #include "cli/index_upkeep.hpp"     // the table's index kept current with no order
 #include "cli/cmd_setpath.hpp"
 #include "cli/path_resolver.hpp"
+#include "common/disk_case.hpp"
 #include "help/helpdata_messages.hpp"
 #include "memo/memo_auto.hpp"
 #if DOTTALK_HAS_XINDEX
@@ -958,6 +959,14 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
         std::string base = strip_dbf_ext_if_present(name);
         dbf_path = dottalk::paths::get_slot(dottalk::paths::Slot::DBF) / (base + ".dbf");
     }
+    // The on-disk spelling, before the duplicate-open guard compares names:
+    // `USE udef` beside UDEF.dbf is that table (disk_case.hpp). Identity on Windows.
+    // THE ALIAS STAYS AS TYPED: on Windows `USE students` answers to 'students'
+    // whatever the file is called, and NAME_AMBIG grades that wording; taking the
+    // alias from the disk spelling made it 'STUDENTS' on Linux only.
+    const std::string typed_stem = dbf_path.stem().string();
+    if (!xbase::ramfs::is_virtual(dbf_path.string()))
+        dbf_path = dottalk::diskcase::on_disk(dbf_path);
 
     // Duplicate-open guard. Without AGAIN: no-op by design, with a hint that
     // the AGAIN arm exists. With AGAIN: a second work area opens on the same
@@ -1038,7 +1047,7 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
         // current workspace's, and no other. See the probe above for why.
         const std::uint64_t scope = xbase::workspace::current_handle();
 
-        const std::string stem = dbf_path.stem().string();
+        const std::string stem = typed_stem;
         const std::string wanted = alias_final.empty() ? stem : alias_final;
         const int holder = find_open_area_by_alias(wanted, cur_slot, scope);
 
@@ -1122,7 +1131,12 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
         if (!present) {
             cli::cmdout::print_message(
                 dottalk::helpdata::MessageId::UseOpenFailedWithReasonText,
-                {{"reason", "file does not exist: " + dbf_path.string()}});
+                {{"reason", [&] {
+                    // UDEF.dbf and udef.dbf, typed as Udef: name both, open neither.
+                    const std::string twins = dottalk::diskcase::ambiguity_note(dbf_path);
+                    return (twins.empty() ? std::string("file does not exist") : twins) +
+                           ": " + dbf_path.string();
+                }()}});
             cli::cmdout::print_line(
                 "USE: nothing was opened, and area " + std::to_string(cur_slot) +
                 " is untouched.");
@@ -1139,7 +1153,7 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
     // Open DBF
     try {
         a.open(dbf_path.string());
-        populate_dbarea_metadata(a, dbf_path, alias_final);
+        populate_dbarea_metadata(a, dbf_path, alias_final.empty() ? typed_stem : alias_final);
     } catch (const std::exception& ex) {
         cli::cmdout::print_message(
             dottalk::helpdata::MessageId::UseOpenFailedWithReasonText,
