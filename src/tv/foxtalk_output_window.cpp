@@ -50,4 +50,17 @@ FoxtalkLogView* FoxtalkOutputWindow::logView() const
     return logView_;
 }
 
+void FoxtalkOutputWindow::sizeLimits(TPoint& min, TPoint& max)
+{
+    TWindow::sizeLimits(min, max);
+    min.y = 3;
+}
+
+void FoxtalkOutputWindow::close()
+{
+    // TWindow::close() would destroy the window and leave TFoxtalkApp's pointer
+    // to it dangling; the next refresh or F-key then crashed (found on Termux).
+    hide();
+}
+
 } // namespace foxtalk

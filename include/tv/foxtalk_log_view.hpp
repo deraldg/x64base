@@ -38,6 +38,7 @@ public:
 
     void draw() override;
     void handleEvent(TEvent& ev) override;
+    void changeBounds(const TRect& bounds) override;
 
 private:
     void appendInternal(const std::string& s);
