@@ -666,8 +666,9 @@ tree, the corpus or the data root was written.
   the FoxPro way, without opening the .fpt.
 - **Writes.** REPLACE used to write text over a Blob's pointer. It is refused
   now, with M, G and P, in `field_constraints.cpp`; COPY TO refuses it too.
-- **Open.** APPEND BLANK still fills an empty W(4) slot with spaces, not the
-  four zero bytes it writes for M, G and P (`dbf_file.cpp`, `record_view.cpp`).
-  That is a change to how records are written, so it needs the owner's word.
+- **Empty slots.** APPEND BLANK filled an empty W(4) slot with spaces, not the
+  four zero bytes it writes for M, G and P. The owner approved the fix
+  2026-12-21 PT; `dbf_file.cpp` and `record_view.cpp` now treat W the same, and
+  `dottalkpp_fpt_reader_test` checks the bytes. Not tried in FoxPro itself.
 - Graded by REGRESSION VFP_BLOB_READ on handmade tables
   (`tools/vfp/make_vfp_blob_fixture.py`).

@@ -474,7 +474,7 @@ std::vector<char> DbArea::makeBlankRecord_() const {
                   '\0');
     }
 
-    // AIF-070 W0. An empty VFP memo/General/Picture slot is block 0, four zero
+    // AIF-070 W0. An empty VFP memo/Blob/General/Picture slot is block 0, four zero
     // bytes, as VFP 9's APPEND BLANK writes it; the space fill would be block
     // 0x20202020 and VFP refuses the row with error 41. Same rule as
     // storeFieldsToBuffer() in record_view.cpp.
@@ -482,7 +482,7 @@ std::vector<char> DbArea::makeBlankRecord_() const {
         std::size_t off = 1;
         for (const auto& f : _fields) {
             const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(f.type)));
-            if (f.length == 4 && (t == 'M' || t == 'G' || t == 'P') &&
+            if (f.length == 4 && (t == 'M' || t == 'W' || t == 'G' || t == 'P') &&
                 off + 4 <= blank.size()) {
                 std::fill_n(blank.begin() + static_cast<std::ptrdiff_t>(off), 4, '\0');
             }
