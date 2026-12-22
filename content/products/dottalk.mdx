@@ -13,7 +13,7 @@ It owns or exposes:
 - table opening, work areas, cursor movement, record inspection, and mutation commands.
 - HELP, command reflection, function references, and `CMDHELPCHK`.
 - relation-aware browsing through `ERSATZ` / `RBROWSE`.
-- table listing and browsing through `SMARTLIST`, `SMARTBROWSE`, `SM`, `SMART`, `SIMPLEBROWSE`, `SB`, `BROWSE`, `BROWSER`, and `BROWSETUI`.
+- table listing and browsing through `SMARTLIST`, `SMARTBROWSER` (`SM` or `SMART`), `SIMPLEBROWSER` (`SB`), `BROWSE`, `BROWSER`, and `BROWSETUI`.
 - workspace save/load behavior and relation state.
 - metadata validation, data dictionary work, and generated reports.
 - TUI, wxWidgets, and Python/Tk GUI lanes over the same runtime concepts.
@@ -37,8 +37,8 @@ DotTalk++ is active beta. Some areas are runtime-proven and others are canaries 
 
 The current Windows release build is intentionally more than a thin launcher.
 `dottalkpp.exe` carries the command shell, DBF runtime surface, scripting,
-SelfDoc/HELP, metadata, workspace, relation, browser, and TUI hooks. SQLite and
-LMDB are kept as separate DLL dependencies rather than being folded into the
+SelfDoc/HELP, metadata, workspace, relation, browser, and TUI hooks. SQLite, LMDB and
+libsodium are kept as separate DLLs rather than being folded into the
 executable.
 
 See [Runtime Footprint and Dependencies](/docs/engine/runtime-footprint).

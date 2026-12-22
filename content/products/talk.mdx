@@ -17,10 +17,18 @@ which had no name at all. "Talk" is proposed as the one umbrella word over them.
 
 ## Status
 
-**As of 2026-12-11:**
+**As of 2026-12-22:**
 
 - **The TALK command ships, experimental** (lane AIF-192). It is a local AI
   talk mode at the dot prompt; see "Using TALK" below.
+- **It answers from the manuals.** TALK looks up passages in the DotTalk++
+  manuals and the built-in help for the commands you name, gives them to the
+  model, and lists them under the answer. The manual passages need a store
+  built once on a PC; without it TALK says so and answers anyway.
+- **It has run on one Android phone,** with the model on a PC on the same
+  network (4 to 18 seconds an answer) or on the phone alone (30 seconds to 4
+  minutes, without the manual passages). See
+  [the guide](https://github.com/deraldg/x64base/blob/development/docs/manuals/user/talk-on-android.md).
 - **`SET TALK` is unchanged.** It keeps its old xBase meaning (console feedback
   ON or OFF) and has nothing to do with conversations. The owner ruled on
   2026-12-10 to keep it and add TALK beside it: overloaded words are normal
@@ -45,6 +53,8 @@ which had no name at all. "Talk" is proposed as the one umbrella word over them.
 | `TALK STATUS` | Model, endpoint, server version and loaded models. |
 | `TALK MODEL <name>` | Switch the local model for this session. |
 | `TALK CLEAR` | Forget the conversation so far. |
+| `TALK SOURCES ON` or `OFF` | Use the manuals and built-in help, or not. On in every new session. |
+| `TALK LOOKUP <name>` | Show the built-in help entry TALK gives the model. |
 | `TALK USAGE` | The usage text. |
 
 - **Local only.** TALK talks to the model server on this machine
