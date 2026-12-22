@@ -1,0 +1,105 @@
+---
+title: "The x64base Suite"
+description: "One engine, and the servers, clients, drivers and apps built on it: what each piece does, how they connect, and how ready each one is."
+---
+
+## One engine, many ways in
+
+x64base is a family of programs around one database engine. The shell, the
+windows, the drivers and the servers all run the same engine code, so they can
+work on the same tables.
+
+The pieces are not equally ready. Only the shell comes in the beta download, and
+the ODBC driver has its own. Everything else is built from source. This page
+says which is which, **as of 2026-12-22**.
+
+## How the pieces connect
+
+[![Map of the x64base suite. Access, Excel, LibreOffice and .NET reach the engine through the ODBC driver, and Python scripts through pydottalk. Members and AI helpers use the BBS server. The Cascade ERP sample app uses either the SQL server or the engine directly. The Workbench, the shell and the text UI use the engine directly. The shell also reads other databases.](/images/engine/x64base-suite-map-v1.svg)](/images/engine/x64base-suite-map-v1.svg)
+
+Green pieces are in the beta download. Amber pieces are pre-release, or built
+from source. Dashed boxes are other people's programs, or the people themselves.
+Select the map to open it full size.
+
+Two things in the map are easy to miss:
+
+- **The drivers do not need a server.** The ODBC driver and `pydottalk` carry
+  the engine with them and open the table files directly.
+- **The two servers do different jobs.** One serves tables and the other serves
+  messages. They run as separate programs, and you can run either one alone.
+
+## Engine
+
+| Piece | What it does | How ready |
+| --- | --- | --- |
+| [x64base engine](/products/x64base-engine) | Reads and writes DBF-family tables, memos, indexes and relations, with locks for shared use. [SQLsel](/products/sqlsel) is its SQL. | Beta 1.e (1.4), released 2026-12-21. An evaluation release, not for production. |
+
+## Servers
+
+| Piece | What it does | How ready |
+| --- | --- | --- |
+| SQL server, `x64base_sqld` | Serves tables to client programs over its own protocol, with member sign-in, transactions and row-level locks. Read-only unless a database is set to allow writes. | Alpha 1.a. Built from source for Windows and Linux. Accepts connections from the same machine only, because it has no encryption yet. |
+| BBS server, `dottalk_bbsd` | Runs message boards with member sign-in and permissions. It also keeps the *conch*, a lock that lets only one job at a time change a shared source tree. | In daily use by the project. Built from source. Listens on its own machine only. Other machines reach it through a private network such as Tailscale, first done 2026-12-21. |
+
+## Clients
+
+| Piece | What it does | How ready |
+| --- | --- | --- |
+| Cascade app in client mode | Opens no tables itself. It reads and edits them through the SQL server. | Alpha 1.a. Runs on Windows and Linux, on the same machine as the server. |
+| `BBS REMOTE` command | Reads and posts to a BBS on another machine, from the shell. | In the beta download. Remote replies are refused in this release, and the command has not had its test between two machines yet. |
+| `ODBC` command | Reads other databases and saves their tables as x64base tables. It never writes to them. | Experimental. Proven with SQLite, Access and SQL Server 2022. |
+| Sleet | The link to Snowflake. It uses the `ODBC` commands with Snowflake's own driver, to copy data in. | Rehearsed on one machine with a stand-in database. **Not yet tried against a real Snowflake account.** Sending data to Snowflake is not built. |
+
+## Drivers
+
+| Piece | What it does | How ready |
+| --- | --- | --- |
+| [ODBC driver](/products/odbc) | Lets Access, Excel, LibreOffice Base, .NET and other ODBC programs use x64base tables. Read-only unless the connection asks to write. | Pre-release 0.3.8, for Windows and Linux (x86-64). No installer; you register it by hand. |
+| [`pydottalk`](/docs/engine/python-integration) | Lets Python scripts open tables directly. | Built from source. The user manual teaches reading only. |
+| JDBC driver, for Java | Would let Java programs use the SQL server. | Not built. The protocol it would speak is written, and the SQL server uses it. |
+
+## Apps
+
+| Piece | What it does | How ready |
+| --- | --- | --- |
+| [DotTalk++](/products/dottalk) | The command shell, and the main way to use the engine. Includes [DotScript](/products/dotscript) for scripts and [TALK](/products/talk) for questions to a local AI model. | In the beta download for Windows. Builds from source on Linux and [Android](/docs/getting-started/android). `TALK` is experimental. |
+| [ArcticTalk](/docs/talk-family/arctic) | A full-screen text interface over the shell. | In the beta download: type `ARCTICTALK`. |
+| ArcticTalk Workbench | The windowed interface: tables, saved workspaces and a live session. | The project's main GUI since 2026-12-15. Built from source; not in the beta download. |
+| Cascade ERP sample app | A small business application over a sample company database. It shows that the engine can carry a real program. | Alpha 1.a. Built from source. Customers, orders and items can be edited; the other screens are read-only. |
+
+DotTalk++, ArcticTalk and the Workbench also run on an Android phone. That is
+experimental and has been done on one phone.
+
+## For learning
+
+| Piece | What it does | How ready |
+| --- | --- | --- |
+| [LabTalk](/products/labtalk) | Lessons, labs and cases that run on the real engine. | Alpha. |
+| [Manuals](/downloads) and this site | Explain each piece, and record the test runs behind the claims. | In place, and updated as the engine changes. |
+
+## What has not been done yet
+
+- No client has used the SQL server from another machine.
+- The `BBS REMOTE` command has not been tested between two machines.
+- Sleet has not connected to Snowflake.
+- Neither server encrypts its own traffic.
+- There is no single download that installs the whole suite.
+
+## Where to go deeper
+
+- [Engine architecture](/docs/engine/architecture): the layers inside the engine.
+- [Proven capabilities](/docs/engine/proven-capabilities): what has been shown to work, and how.
+- [Pinocchio benchmarks](/docs/engine/pinocchio-benchmarks): how x64base compares with mature databases.
+- Developer manual chapters:
+  [SQL server](/downloads/current/developer-manual-latest.html#dev-47-x64base_sqld-and-the-xwp-wire-protocol),
+  [BBS server](/downloads/current/developer-manual-latest.html#dev-38-bbs-chat-and-the-bbsd-daemon),
+  [Cascade app](/downloads/current/developer-manual-latest.html#dev-48-the-cascade-erp-sample-app),
+  [ODBC command](/downloads/current/developer-manual-latest.html#dev-49-the-odbc-command-reading-other-databases).
+
+## Credits
+
+The map is drawn with [Mermaid](https://mermaid.js.org/). "The conch" comes from
+William Golding's *Lord of the Flies*. Access, Excel, SQL Server and .NET are
+Microsoft products, and Snowflake, Tailscale, LibreOffice and Android belong to
+their owners. None of them is affiliated with x64base. The full list is on
+[Third-Party Credits](/docs/dev/third-party-acknowledgements).
