@@ -14,7 +14,7 @@ labs:
       - concept.database.field
       - concept.database.index
       - concept.runtime.state
-    commands: [HELP, CASE, USE, FIELDS, STRUCT, LIST, SET ORDER, SEEK, SCAN]
+    commands: [HELP, CMDHELP, SET PATH, SELECT, USE, FIELDS, STRUCT, SET ORDER, TOP, LIST, SEEK, DISPLAY, SCAN, ENDSCAN, COUNT]
     datasets: [dataset.house.students, dataset.house.teachers]
     cases:
       - case.eng_010.index_navigation
@@ -27,8 +27,30 @@ labs:
       - D:/code/ccode/docs/cases/CASE_ENG_020_SEEK_VS_SCAN.md
     proof_state: runtime_observed
     proof:
+      - proof.lab.database_literacy_starter.house_run
       - proof.lab.database_literacy_starter.first_run
-    next_gate: Add table-backed STUDENTS/TEACHERS commands and HELP/CMDHELP readback.
+    next_gate: Owner review of the lab and lesson, then one learner who did not write them runs the lab from the guide alone.
+
+  - id: lab.interface.workbench_starter
+    title: Interface Workbench Starter
+    status: draft
+    audience: [student, self-learner, instructor]
+    apps:
+      - app.dottalkpp.runtime
+    concepts:
+      - concept.database.record
+      - concept.database.index
+      - concept.runtime.state
+    commands: [SET PATH, USE, SET ORDER, GO TOP, BROWSE, LIST]
+    datasets: [dataset.house.students]
+    lab_doc: D:/code/ccode/labtalk/labs/interface_workbench/LAB_INTERFACE_WORKBENCH_STARTER_v0.md
+    evidence:
+      - D:/code/ccode/gui/uidef/WORKBENCH.md
+      - D:/code/ccode/docs/maintenance/AIF120_WORKBENCH_BROWSE_V1.md
+    proof_state: runtime_observed
+    proof:
+      - proof.lab.interface.workbench_starter.first_run
+    next_gate: One person who did not write the lab does the exercise from the page alone, then owner review.
 
   - id: lab.selfdoc.comments_to_contracts
     title: Self-Documenting Systems - Comments to Contracts to HELP

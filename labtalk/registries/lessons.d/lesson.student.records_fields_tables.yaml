@@ -21,14 +21,21 @@ labs:
 - lab.database_literacy.starter
 commands:
 - HELP
+- CMDHELP
 - USE
 - FIELDS
 - STRUCT
+- SET ORDER
 - LIST
+- SEEK
+- SCAN
+- COUNT
 datasets:
 - dataset.house.students
 - dataset.house.teachers
 proofs:
+- proof.lab.database_literacy_starter.house_run
 - proof.lab.database_literacy_starter.first_run
 proof_state: runtime_observed
-next_gate: Add a reviewed student worksheet with expected observations and HELP/CMDHELP readback.
+next_gate: Owner and instructor review of the observations and questions, then a first run by a learner
+  who did not write them.

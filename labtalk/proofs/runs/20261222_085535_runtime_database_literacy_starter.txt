@@ -1,0 +1,1630 @@
+LabTalk proof transcript
+timestamp: 20261222_085535
+item_id: runtime.database_literacy_starter
+label: Run Database Literacy Starter
+kind: dottalk_script
+command_line: D:\code\ccode\dottalkpp\bin\dottalkpp.exe --script D:\code\ccode\labtalk\labs\database_literacy_starter\database_literacy_starter_v0.dts
+return_code: 0
+process_return_code: 0
+output_acceptance: accepted
+
+OUTPUT ACCEPTANCE
+=================
+accepted
+
+STDOUT
+======
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. . . . . ; LABTALK_DATABASE_LITERACY_START
+. . ; PART A -- VOCABULARY
+. MODEL
+  SYSTEM MODEL
+How to think about DotTalk++
+
+DotTalk++ is best understood as four layers working together:
+
+1. Command Layer
+    The CLI accepts commands such as:
+        USE
+        SELECT
+        LIST
+        SET ORDER
+        SET RELATION
+        REL ENUM
+
+2. Data Layer
+    The engine works with:
+        tables
+        records
+        fields
+        indexes
+        relations
+
+3. Logic Layer
+    DotScript and command execution provide:
+        sequential flow
+        decision flow
+        looping flow
+        expression evaluation
+
+4. View / Projection Layer
+    Results are shown through:
+        LIST
+        DISPLAY
+        TUPLE
+        SMARTLIST
+        REL ENUM
+        browser commands
+
+A practical mental model
+    Table       = stored rows
+    Record      = one row
+    Field       = one column value in a row
+    Index       = alternate ordered path through rows
+    Relation    = parent-child path between tables
+    Tuple       = projected logical row, possibly across multiple tables 
+. TABLE_RECORD_FIELD
+  TABLE / RECORD / FIELD
+Core data hierarchy
+
+Table
+    A collection of records with a defined structure.
+
+Record
+    One row in a table.
+
+Field
+    One named value inside a record.
+
+Example
+    Table: STUDENTS
+    Record: the current student row
+    Fields:
+        SID
+        LNAME
+        FNAME
+        GPA
+
+Typical commands
+    STRUCT
+    FIELDS
+    DISPLAY
+    TUPLE *
+    REPLACE FNAME WITH "Derald"
+
+Teaching point
+    Most command behavior becomes clearer once this hierarchy is firm:
+        table > record > field 
+. INDEX
+  INDEXES AND ORDERING
+An index provides an alternate path through records.
+
+Physical order
+    The natural storage order in the table.
+
+Indexed order
+    An order defined by a tag or key expression.
+
+Typical commands
+    SET INDEX TO students.cdx
+    SET ORDER TO TAG LNAME
+    TOP
+    SEEK TAYLOR
+    FIND TAYLOR
+
+Why indexes matter
+    They change navigation behavior.
+    They make seeks possible.
+    They define logical ordering independent of physical storage order.
+
+Teaching point
+    An index does not usually change the record data itself.
+    It changes how the engine reaches the records.
+. SCAN
+  SCAN AS A DATA LOOP
+SCAN deserves special emphasis.
+
+What SCAN is
+    SCAN is not just a general loop.
+    It is a record-processing loop tied to the current work area.
+
+What it does
+    It iterates record by record through the active table context,
+    respecting the current order and, where applicable, filtering behavior.
+
+Example
+    SELECT BUILDING
+    SCAN
+        TUPLE *
+    ENDSCAN
+
+What students should learn
+    - SCAN is the database equivalent of "for each row"
+    - SCAN makes table traversal explicit
+    - SCAN is usually more educational than hiding iteration inside a command
+
+Related idea
+    LIST shows records.
+    SCAN processes records.
+. . ; PART B -- OPEN A TABLE AND READ ITS STRUCTURE
+. SETPATH: DBF = D:\code\ccode\dottalkpp\data\systems\labtalk_house\dbf
+. SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\systems\labtalk_house\indexes
+. SETPATH: LMDB = D:\code\ccode\dottalkpp\data\systems\labtalk_house\lmdb
+. Selected area 0.
+Current area: 0
+. Opened STUDENTS (v64) : Record count 200
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: STUDENTS.cdx (tag: SID)
+. # Name Type Len Dec
+- ---- ---- --- ---
+1 SID      N      8   0
+2 LNAME    C     20   0
+3 FNAME    C     15   0
+4 DOB      D      8   0
+5 GENDER   C      1   0
+6 MAJOR    C      4   0
+7 ENROLL_D D      8   0
+8 GPA      N      4   2
+9 EMAIL    C     40   0
+. Fields (9)
+  #  Name          Type   Len   Dec
+   1  SID           N        8     0
+   2  LNAME         C       20     0
+   3  FNAME         C       15     0
+   4  DOB           D        8     0
+   5  GENDER        C        1     0
+   6  MAJOR         C        4     0
+   7  ENROLL_D      D        8     0
+   8  GPA           N        4     2
+   9  EMAIL         C       40     0
+Dbfile      : D:\code\ccode\dottalkpp\data\systems\labtalk_house\dbf\STUDENTS.dbf  (STUDENTS.dbf)
+Index file  : D:\code\ccode\dottalkpp\data\systems\labtalk_house\indexes\STUDENTS.cdx
+Tags        : SID, MAJOR
+Active tag  : SID
+. . ; PART C -- RECORDS IN FILE ORDER
+. SET ORDER: cleared (physical order).
+. .       SID      LNAME                FNAME           MAJOR GPA  
+     1 50000000 Taylor               Quinn           CSCI  2.97 
+     2 50000001 Martin               Mason           CSCI  3.59 
+     3 50000002 Ramirez              Skyler          HIST  2.58 
+     4 50000003 Davis                Sophia          PHYS  3.81 
+     5 50000004 Rodriguez            Evan            ARTS  2.37 
+5 record(s) listed (NEXT 5).
+Cursor: Area 0 of 0 ... 511  Physical Recno 6, Logical Row 6
+. . ; PART D -- THE SAME RECORDS IN MAJOR ORDER
+. SET ORDER: CDX TAG 'MAJOR' (ASC)
+. .       SID      LNAME                FNAME           MAJOR GPA  
+; ORDER: file 'D:\code\ccode\dottalkpp\data\systems\labtalk_house\indexes\STUDENTS.cdx'  TAG 'MAJOR'  MODE LMDB  ASC
+    14 50000013 Smith                Isabella        ACCT  3.58 
+    45 50000044 Clark                Taylor          ACCT  2.88 
+    58 50000057 Garcia               Mia             ACCT  3.71 
+    68 50000067 Martinez             Taylor          ACCT  3.23 
+    73 50000072 Lewis                Taylor          ACCT  3.90 
+5 cdx(lmdb) indexed record(s) (tag=MAJOR) listed (NEXT 5).
+Cursor: Area 0 of 0 ... 511  Physical Recno 88, Logical Row 88
+. . ; PART E -- SEEK ONE KEY, THEN A KEY THAT IS NOT THERE
+. SET ORDER: CDX TAG 'SID' (ASC)
+. Found at 9.
+. .T.
+. 9
+. Record 9
+  SID = 50000008
+  LNAME = Lopez
+  FNAME = Ethan
+  DOB = 20000429
+  GENDER = F
+  MAJOR = CSCI
+  ENROLL_D = 20240926
+  GPA = 3.77
+  EMAIL = ethan.lopez8@student.mcc.example
+. Not found.
+. .F.
+. .T.
+. . ; PART F -- SCAN VISITS EVERY MATCHING RECORD
+. SCAN: buffering lines. Type ENDSCAN to execute (FOR present).
+.. .. Martin, Mason
+Lopez, Ethan
+Wilson, Sophia
+Miller, Mia
+Jackson, Parker
+Miller, Parker
+ENDSCAN: 6 match(es), 6 iteration(s) over 1 line(s).
+. 6
+. . ; PART G -- A SECOND TABLE IN A SECOND WORK AREA
+. Selected area 1.
+Current area: 1
+. Opened TEACHERS (v64) : Record count 23
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: TEACHERS.cdx (tag: TID)
+. Fields (7)
+  #  Name          Type   Len   Dec
+   1  TID           N        6     0
+   2  LNAME         C       20     0
+   3  FNAME         C       15     0
+   4  DEPT_ID       C        4     0
+   5  EMAIL         C       40     0
+   6  HIRE_DATE     D        8     0
+   7  TENURED       L        1     0
+Dbfile      : D:\code\ccode\dottalkpp\data\systems\labtalk_house\dbf\TEACHERS.dbf  (TEACHERS.dbf)
+Index file  : D:\code\ccode\dottalkpp\data\systems\labtalk_house\indexes\TEACHERS.cdx
+Tags        : TID, DEPT_ID
+Active tag  : TID
+. .       TID    LNAME                FNAME           DEPT_ID 
+; ORDER: file 'D:\code\ccode\dottalkpp\data\systems\labtalk_house\indexes\TEACHERS.cdx'  TAG 'TID'  MODE LMDB  ASC
+     1 100000 Wilson               Sam             HIST    
+     2 100001 Thompson             Emma            HIST    
+     3 100002 Smith                Sam             CHEM    
+     4 100003 Clark                Mia             HIST    
+     5 100004 Thomas               Morgan          PHYS    
+5 cdx(lmdb) indexed record(s) (tag=TID) listed (NEXT 5).
+Cursor: Area 1 of 0 ... 511  Physical Recno 6, Logical Row 6
+. Selected area 0.
+Current area: 0
+  File: D:\code\ccode\dottalkpp\data\systems\labtalk_house\dbf\STUDENTS.dbf  Recs: 200  Recno: 200
+. . ; PART H -- HELP READBACK, ONE SHORT ENTRY PER COMMAND
+. HELP
+
+Show command, function, predicate, SQL, and system help topics
+
+Syntax:
+  HELP
+  HELP <command>
+  HELP FUNCTION <name>
+  HELP /FOX <topic>
+  HELP /DOT <topic>
+  HELP /ED <topic>
+
+Notes:
+  Default lookup checks reflected metadata before legacy refs
+. ECHO
+  ECHO <text...>
+  Echo text to the current DotTalk++ output route.
+. SET PATH
+
+Syntax:
+  SET PATH <slot> <path>
+. SELECT
+  SELECT <area-or-alias>
+  Select the active DotTalk++ work area by number or logical name.
+. USE
+  USE <table> [ALIAS <name>] [NOINDEX]
+  Open a DBF table in the active DotTalk++ work area.
+. FIELDS
+
+List fields for the current table
+
+Syntax:
+  FIELDS
+
+Notes:
+  Compact field-list view; use STRUCT for fuller structure output
+. STRUCT
+
+Display the structure of the current table
+
+Syntax:
+  STRUCT
+
+Notes:
+  Non-mutating structure inspection command
+. SET ORDER
+
+Syntax:
+  SET ORDER TO TAG <tag> [ASC|DESC|ASCENDING|DESCENDING]
+  SET ORDER TO <tag>
+  SET ORDER TO 0
+. TOP
+
+Move the current work-area cursor to the first logical record
+
+Syntax:
+  TOP
+
+Notes:
+  Uses active order when an order is active
+. LIST
+
+List records from the current work area
+
+Syntax:
+  LIST
+  LIST ALL
+  LIST DELETED
+  LIST FIELDS <fieldlist>
+  LIST FOR <expr>
+  LIST NEXT <n>
+  LIST REST
+
+Notes:
+  Developer inspection command; SMARTLIST is preferred for order-aware listing
+. SEEK
+
+Seek an exact value using the active index/order
+
+Syntax:
+  SEEK <expr>
+  SEEK <expr> IN <alias>
+
+Notes:
+  Successful SEEK intentionally moves the current record pointer
+  Public wording should remain at CDX/tag/order level
+
+Warnings:
+  Do not document direct LMDB path parsing as public SEEK behavior
+. DISPLAY
+
+Display field values for the current or specified record
+
+Syntax:
+  DISPLAY
+  DISPLAY <recno>
+  DISPLAY FIELDS <fieldlist>
+
+Notes:
+  Displays all fields for the current record by default
+. SCAN
+  SCAN [ALL|DELETED] [FOR <pred>] [WHILE <pred>] [NEXT <n>|REST]
+  Iterate records using a SCAN block (record loop).
+. ENDSCAN
+  ENDSCAN
+  End a SCAN block.
+. COUNT
+
+Count records in the current work area
+
+Syntax:
+  COUNT
+  COUNT ALL
+  COUNT DELETED
+  COUNT NOT DELETED
+  COUNT FOR <expr>
+  COUNT WHERE <expr>
+
+Notes:
+  Preserves the current record position
+  Uses current SET FILTER if active
+. CMDHELP
+  CMDHELP [BUILD]
+  (Build / report the HELP command catalogs.
+
+        Examples:
+            CMDHELP BUILD
+            CH               (alias report, if enabled)
+
+        Notes:
+            Mines command registry + foxref + optional DBF help sources.)
+. QUIT
+  QUIT
+  Request DotTalk++ shell shutdown without mutating table data or documentation catalogs.
+. FOUND
+
+Did the last LOCATE, CONTINUE or SEEK in this area find a record?
+Category: Cursor
+Arguments: 0..0
+
+Syntax:
+  FOUND()
+
+Examples:
+  SEEK "SMITH"
+  ? FOUND()
+
+Notes:
+  Per area, set by LOCATE, CONTINUE and SEEK (and FIND, which is SEEK). A SET NEAR landing positions on the next key with FOUND() .F., as VFP does. New 2026-12-09 (EOF_SEMANTICS).
+. RECNO
+
+Show or return the current record number
+
+Syntax:
+  RECNO
+  RECNO()
+
+Notes:
+  Command form prints the current record number
+. EOF
+
+Is the area at the end-of-file position?
+Category: Cursor
+Arguments: 0..0
+
+Syntax:
+  EOF()
+
+Examples:
+  ? EOF()
+  LOCATE FOR ID = 9
+  ? EOF()
+
+Notes:
+  Since 2026-12-09 the end-of-file position is a real place, as in dBASE and VFP: RECNO() = RECCOUNT()+1, every field blank, nothing writable. SKIP past the last record and a missed LOCATE, CONTINUE or SEEK park there. Before that EOF() was .T. only on an empty table (EOF_SEMANTICS).
+. ALLTRIM
+
+Trim leading and trailing spaces from a string value.
+Category: String
+Arguments: 1..1
+
+Syntax:
+  ALLTRIM(<expr>)
+
+Examples:
+  ALLTRIM(NAME)
+  ALLTRIM("  SMITH  ")
+
+Notes:
+  Useful for normalization before comparison or display.
+. . ; PART I -- CMDHELP READBACK, THE LONG ENTRY FROM THE HELP TABLES
+. CMDHELP ECHO
+Matched topics: DOT|ECHO FOX|ECHO
+
+DOT|ECHO
+========
+
+SUMMARY
+-------
+Print or comment-echo text through the output router depending on SET ECHO state.
+Echo text to the current DotTalk++ output route.
+
+USAGE
+-----
+ECHO
+ECHO <text>
+
+SYNTAX
+------
+ECHO <text...>
+
+NOTE
+----
+ECHO <text> is comment-style console output when router echo is OFF.
+ECHO <text> routes normally when router echo is ON.
+ECHO ON is not the toggle command; use SET ECHO ON or SET ECHO OFF.
+ECHO USAGE prints usage directly and does not route through echo mode.
+ECHO with no arguments preserves existing behavior and emits an empty comment/output line.
+
+RELATED
+-------
+ALTERNATE
+PRINT
+SET ECHO
+
+FOX|ECHO
+========
+
+SUMMARY
+-------
+Print text to the console.
+
+SYNTAX
+------
+ECHO <text>
+. CMDHELP SET PATH
+Matched topics: DOT|SET PATH FOX|SET PATH
+
+DOT|SET PATH
+============
+
+SUMMARY
+-------
+Path-slot support implementation used by SETPATH and related commands.
+Set a runtime root/path slot using the spaced command form. Slots include DBF, INDEXES, LMDB, and RAM (the relocatable in-process RAM-disk root used by VDISK / DO mem for in-memory tables, default data/ram) (AIF-043).
+
+SYNTAX
+------
+SET PATH <slot> <path>
+
+NOTE
+----
+Do not add shell dispatch here unless SETPATH ownership is moved deliberately.
+This file owns path-slot normalization, defaults, and dump/report support.
+
+FOX|SET PATH
+============
+
+SUMMARY
+-------
+Manage runtime root directories.
+        Usage:
+            SET PATH
+            SETPATH
+                Show current roots.
+            SET PATH RESET
+            SETPATH RESET
+                Restore defaults (based on DATA root).
+            SET PATH <SLOT> <path>
+            SETPATH <SLOT> <path>
+                Set a root slot to absolute(path). If <path> is relative, it is resolved under DATA.
+        Slots:
+            DATA, DBF, INDEXES, SCHEMAS, SCRIPTS, TESTS, HELP, LOGS, TMP
+        Notes:
+            Compatibility/internal command behind routed SET PATH.
+            Relative paths are resolved under DATA.
+            Example:
+                SET PATH INDEXES indexes
+            not:
+                SET PATH INDEXES data/indexes
+            when DATA already points at the data root.
+
+SYNTAX
+------
+SET PATH | SET PATH RESET | SET PATH <SLOT> <path>
+SETPATH | SETPATH RESET | SETPATH <SLOT> <path>
+. CMDHELP SELECT
+Matched topics: DOT|SELECT FOX|SELECT
+
+DOT|SELECT
+==========
+
+SUMMARY
+-------
+Select the current work area by numeric slot or by work-area/table name.
+Select the active DotTalk++ work area by number or logical name.
+
+USAGE
+-----
+SELECT <n>
+SELECT <name>
+SELECT <table.dbf>
+SELECT <workspace>:<name>
+
+SYNTAX
+------
+SELECT <area-or-alias>
+
+NOTE
+----
+2026-08-27). A name open only in another workspace is REFUSED, and the
+An UNQUALIFIED name resolves inside the CURRENT workspace only (Q8, closed
+Name selection matches workarea labels and open DBF base names case-insensitively.
+Numeric selection uses the current workarea slot count and is ABSOLUTE --
+SELECT USAGE prints usage and does not change the current area.
+SELECT mutates current-area/session state but does not mutate table data.
+SELECT with no arguments prints usage with the current valid slot range.
+The QUALIFIED form is <workspace>:<name> (R134, 2026-08-31). The colon
+WS:TABLE.FIELD, which SELECT does not take because it selects areas.
+a slot number names an engine area in any workspace.
+refusal names the workspace and area it is actually in.
+separates the workspace from the table; a field would follow on a dot,
+
+RELATED
+-------
+AREA
+DBAREA
+WORKSPACE
+
+FOX|SELECT
+==========
+
+SUMMARY
+-------
+Select the active work area by number or alias.
+
+SYNTAX
+------
+SELECT <workarea|alias>
+. CMDHELP USE
+Matched topics: DOT|USE FOX|USE
+
+DOT|USE
+=======
+
+SUMMARY
+-------
+Open a DBF table into the current work area, with duplicate-open guard, memo auto-attach, optional index auto-attach, and NOINDEX physical-order mode.
+Open a DBF table in the active DotTalk++ work area.
+
+USAGE
+-----
+USE                      (no argument: CLOSE the current area)
+USE <path\table.dbf>
+USE <table.dbf>
+USE <table>
+USE <table> AGAIN
+USE <table> IN <n>
+USE <table> IN FREE
+USE <table> NOIDX
+USE <table> NOINDEX
+
+SYNTAX
+------
+USE <table> [ALIAS <name>] [NOINDEX]
+
+NOTE
+----
+"missing table name" and the usage block.
+A BARE USE CLOSES THE CURRENT AREA -- indexes, memo sidecars, order
+AGAIN is REFUSED on tables carrying memo fields: two sidecar writers
+AGAIN opens a SECOND work area on an already-open DBF (workspace design
+CRASH RECOVERY NOW SAYS WHAT IT DID (OI-044, 2026-09-19). USE replays a
+I5, v1). The second instance is writable -- record locking arbitrates,
+IN <n> opens into area n and does NOT change the current area. IN FREE
+NOINDEX/NOIDX opens the table in physical order and skips index auto-attach.
+No leaves the area open. Owner ruling 2026-09-19. It previously printed
+Relative logical names resolve through the configured DBF path slot.
+The USAGE text rendered by print_use_usage() comes from the message
+USE REFUSES arguments it does not recognize, by name (AIF-121). It used to
+USE auto-attaches flavor-appropriate indexes when present, unless NOINDEX/NOIDX is specified.
+USE auto-attaches memo storage when memo fields are present.
+USE clears stale order/tag/container state and closes the current area before opening the new DBF.
+USE is a session/area mutation command; it changes the current work area binding but should not mutate table records.
+USE opens the target DBF and populates DbArea metadata.
+USE prefers the configured INDEXES slot and falls back to the DBF directory.
+USE prevents duplicate opens of the same DBF path across work areas,
+USE with an argument it cannot use still shows usage.
+a dirty table buffer raises the same prompt CLOSE raises, and answering
+a replay that placed some reports applied-and-not-placed counts, and one
+and names the AGAIN arm in the refusal.
+area's occupant silently -- the reason IN <n> exists here at all.
+arms. Proof: REGRESSION RUN USE_AGAIN.
+auto-attach is suppressed because a second in-process attach of the same
+catalog and does not yet list IN, nor the bare closing form; the catalog
+committed <dbf>.tbj redo log on open. It announces "recovered a
+committed table-buffer journal" ONLY when redo records actually landed;
+container would double-open one LMDB environment (undefined behaviour).
+evidence it existed. Previously one sentence covered all three, and the
+here edits it. The bare form no longer reaches print_use_usage() at all,
+ignore them and open into the current area anyway, which destroyed that
+is owned by the full-stack document push and is OWED BOTH lines. Nothing
+log was removed regardless.
+per the multi-user model -- and opens in PHYSICAL ORDER: index
+replay could not place is a committed row and the log is the only
+so the omission costs a reader of USE USAGE rather than a user of USE. The refusal path prints the correct
+state, relations and the TABLE buffer slot, by delegating to CLOSE so
+syntax inline meanwhile.
+takes the lowest unoccupied area, and refuses rather than falling back
+that placed NOTHING says so instead of claiming a recovery. In either of
+there is one definition of "closed" rather than two. It is CANCELLABLE:
+those cases THE LOG IS KEPT rather than deleted, because a record the
+when there is none.
+would interleave appends. Both relaxations are later, separately-gated
+
+RELATED
+-------
+CLOSE
+DBAREA
+SET INDEX
+SET ORDER
+SETPATH
+STRUCT
+WORKSPACE
+
+FOX|USE
+=======
+
+SUMMARY
+-------
+Open a DBF in the current work area, auto-attach memo storage, and auto-attach flavor-appropriate indexes unless NOINDEX is specified.
+
+SYNTAX
+------
+USE <table> [NOINDEX]
+. CMDHELP FIELDS
+Matched topics: DOT|FIELDS FOX|FIELDS
+
+DOT|FIELDS
+==========
+
+SUMMARY
+-------
+Report the field list for the current work area with aligned field number, name, type, length, and decimal columns.
+List fields for the current table
+Show structure (field list).
+
+USAGE
+-----
+FIELDS
+FIELDS CAPTIONS
+
+SYNTAX
+------
+FIELDS
+
+EXAMPLE
+-------
+FIELDS
+
+NOTE
+----
+AIF-201), or "-" when none is stored. Plain FIELDS output is unchanged.
+FIELDS CAPTIONS adds a Caption column: the caption the table's database
+FIELDS is read-only and does not mutate table data or cursor position.
+FIELDS with no arguments reports field metadata.
+If no fields are available, FIELDS prints a no-fields message.
+stores for the field (DDL schema "display" block or a display domain,
+Compact structure view for command-line inspection
+Use STRUCT for a fuller table-structure display
+
+RELATED
+-------
+DUMP
+FIELDMGR
+STRUCT
+
+FOX|FIELDS
+==========
+
+SUMMARY
+-------
+List fields for the current table
+Show structure (field list).
+
+SYNTAX
+------
+FIELDS
+
+EXAMPLE
+-------
+FIELDS
+
+NOTE
+----
+Compact structure view for command-line inspection
+Use STRUCT for a fuller table-structure display
+. CMDHELP STRUCT
+Matched topics: DOT|STRUCT FOX|STRUCT
+
+DOT|STRUCT
+==========
+
+SUMMARY
+-------
+Report DBF field structure and index/container information for the current area or all open areas.
+Display the structure of the current table
+Display table structure.
+
+USAGE
+-----
+STRUCT
+STRUCT ALL
+STRUCT ALL INDEX
+STRUCT ALL VERBOSE
+STRUCT FIELDS
+STRUCT INDEX
+
+SYNTAX
+------
+STRUCT
+
+EXAMPLE
+-------
+STRUCT
+
+NOTE
+----
+STRUCT ALL VERBOSE includes verbose CNX tag information where available.
+STRUCT ALL reports all open areas.
+STRUCT FIELDS suppresses index info and reports fields only.
+STRUCT INDEX is explicit index-info mode; index info is included by default.
+STRUCT is read-only; it reports structure/index metadata and does not mutate table data.
+STRUCT with no arguments reports field and index information for the current area.
+The name column is 12 cells: an x64 field name longer than that prints as its
+about and the field resolver accepts (2026-12-15 PT). DESCRIBE and FIELDS show
+the full name.
+x64 descriptor token (10 bytes, ~n on a collision), the token CREATE X64 warns
+Non-mutating inspection command
+Shows field-level structure for the current area
+
+RELATED
+-------
+AREA
+DBAREA
+FIELDS
+STATUS
+WORKSPACE
+
+FOX|STRUCT
+==========
+
+SUMMARY
+-------
+Display the structure of the current table
+Display table structure.
+
+SYNTAX
+------
+STRUCT
+
+EXAMPLE
+-------
+STRUCT
+
+NOTE
+----
+Non-mutating inspection command
+Shows field-level structure for the current area
+. CMDHELP SET ORDER
+Matched topics: DOT|SET ORDER FOX|SET ORDER
+
+DOT|SET ORDER
+=============
+
+SUMMARY
+-------
+Activate a tag/order or return to physical order
+Set controlling index tag; TAG <tag> names a tag of the table's CDX, and SET ORDER TO 0 returns to physical order (compatibility form; see SETORDER). ramfs/VDISK-aware: attaches a RAM-resident CDX-V64 under a mounted VDISK (AIF-043).
+
+SYNTAX
+------
+SET ORDER TO 0
+SET ORDER TO <tag>
+SET ORDER TO PHYSICAL
+SET ORDER TO TAG <tag> [IN <alias>]
+SET ORDER TO TAG <tag> [ASC|DESC|ASCENDING|DESCENDING] | SET ORDER TO <tag> | SET ORDER TO 0
+
+EXAMPLE
+-------
+SET ORDER TO 0
+SET ORDER TO TAG lname
+SET ORDER TO dob
+
+NOTE
+----
+Controls logical traversal for commands such as TOP, BOTTOM, SKIP, SEEK, and SMARTLIST
+SET ORDER TO 0 / PHYSICAL returns traversal to natural table order
+
+FOX|SET ORDER
+=============
+
+SUMMARY
+-------
+Activate a tag/order or return to physical order
+Compatibility/internal target behind routed SET ORDER.
+Preferred public syntax for activating a tag or returning to physical order.
+
+SYNTAX
+------
+SET ORDER TO 0
+SET ORDER TO <tag>
+SET ORDER TO PHYSICAL
+SET ORDER TO TAG <tag> [IN <alias>]
+SET ORDER TO TAG <tag> [IN <alias>] | SET ORDER TO <tag> | SET ORDER TO 0
+SETORDER <args...>
+
+EXAMPLE
+-------
+SET ORDER TO 0
+SET ORDER TO TAG lname
+SET ORDER TO dob
+
+NOTE
+----
+Controls logical traversal for commands such as TOP, BOTTOM, SKIP, SEEK, and SMARTLIST
+SET ORDER TO 0 / PHYSICAL returns traversal to natural table order
+. CMDHELP TOP
+Matched topics: DOT|TOP FOX|TOP
+
+DOT|TOP
+=======
+
+SUMMARY
+-------
+Move the current work-area cursor to the first visible/logical record using the shared filter-aware navigation selector.
+Move the current work-area cursor to the first logical record
+Move to the first record in the current table/order.
+
+USAGE
+-----
+TOP
+
+SYNTAX
+------
+TOP
+
+EXAMPLE
+-------
+TOP
+
+NOTE
+----
+TALK ON prints the resulting record number.
+TOP mutates cursor position but does not mutate table data.
+TOP requires an open table except for TOP USAGE.
+TOP with no arguments moves to the first visible record.
+Equivalent user intent to GO TOP / GO FIRST
+Uses the active order when an order is active
+
+RELATED
+-------
+BOTTOM
+GOTO
+GPS
+SKIP
+
+FOX|TOP
+=======
+
+SUMMARY
+-------
+Move the current work-area cursor to the first logical record
+Go to first record.
+
+SYNTAX
+------
+TOP
+
+EXAMPLE
+-------
+TOP
+
+NOTE
+----
+Equivalent user intent to GO TOP / GO FIRST
+Uses the active order when an order is active
+. CMDHELP LIST
+Matched topics: DOT|LIST FOX|LIST
+
+DOT|LIST
+========
+
+SUMMARY
+-------
+Display rows from the current work area using classic LIST-style output, honoring active order/index state and optional filtering modes.
+List records from the current work area
+List records from the current table in the active order. Without a scope it lists up to 20 rows from the current record; NEXT <n> visits n records from the current one.
+
+USAGE
+-----
+LIST
+LIST <limit>
+LIST ALL
+LIST BOTTOM
+LIST BOTTOM <limit>
+LIST DELETED
+LIST FOR <predicate>
+LIST NEXT <n> [FOR <predicate>]
+LIST REST [FOR <predicate>]
+LIST STATUS
+LIST TOP
+LIST TOP <limit>
+LIST [<scope>] <field>[,<field>...] [FOR <predicate>]
+LIST [<scope>] FIELDS <field>[,<field>...] [FOR <predicate>]
+
+SYNTAX
+------
+LIST
+LIST <field>, <field> ...
+LIST ALL
+LIST DELETED
+LIST FIELDS <fieldlist>
+LIST FOR <expr>
+LIST NEXT <n>
+LIST REST
+LIST STATUS
+LIST [ALL|NEXT <n>|REST|<limit>] [FOR <expr>]
+LIST <limit> [FOR <predicate>]
+LIST ALL [FOR <predicate>]
+LIST BOTTOM [ALL|<limit>|DELETED] [FOR <predicate>]
+LIST FOR <predicate>
+LIST NEXT <n> [FOR <predicate>]
+LIST REST [FOR <predicate>]
+LIST STATUS              (same as STATUS)
+LIST TOP [ALL|<limit>|DELETED] [FOR <predicate>]
+LIST [<scope>] <field>[,<field>...] [FOR <predicate>]
+LIST [<scope>] FIELDS <field>[,<field>...] [FOR <predicate>]
+LIST falls back to physical order with a note if ordered traversal is unavailable.
+LIST honors active order/index state when possible.
+LIST is read-only for table data and restores cursor position best-effort.
+
+EXAMPLE
+-------
+LIST
+LIST ALL LNAME, FNAME FOR "SM" $ LNAME
+LIST FIELDS LNAME,FNAME
+LIST FOR GPA >= 3.5
+LIST NEXT 10
+
+NOTE
+----
+A NULL cell prints as `.NULL.` -- the token Visual FoxPro prints -- and a
+A word LIST does not recognise REFUSES (it used to be dropped together with
+Active order/index state is honored when possible; LIST falls back to physical order with a note.
+DELETED selects deleted records using physical traversal.
+FIELDS <list> prints only those fields, in the order given; the FIELDS word
+FOR applies an expression predicate after normalization. FOR takes the rest
+ISNULL on a field that CANNOT be null answers .F. rather than erroring: that
+ISNULL(<field>) tests for a null in a FOR predicate: LIST FOR ISNULL(VNAME).
+Its argument must be a bare field name -- ISNULL("x") and ISNULL(1+2) are
+LIST ALL starts at the top and removes the default output limit.
+LIST NEXT <n> visits n records from the current one, in the active order,
+LIST REST lists from the current record to the end; no default limit.
+LIST STATUS is the same as STATUS.
+LIST is read-only for table data and restores cursor position best-effort.
+LIST requires an open table except for LIST USAGE.
+LIST with no arguments displays from the current cursor position.
+TOP and BOTTOM move to an endpoint before listing.
+Under TABLE buffering a PENDING value outranks the physical null: a cell that
+and a blank field both evaluate to the empty string).
+and prints those that pass FOR (dBASE/VFP scope); no default limit.
+argument would erase the very distinction being asked about (a null field
+carrying a `_NullFlags` column can hold a null, so no other table's column
+is null on disk but carries a buffered edit shows the EDIT, because this
+is the true answer. An unknown field name is an error, as it is anywhere.
+may be left out (dBASE: LIST ALL NAME, AGE). An unknown field refuses.
+never truncated into something that reads as data. Only VFP-flavour tables
+nullable column is widened to at least six characters so the marker is
+of the line, so it comes last.
+refused, because only a stored cell has a null bit and evaluating the
+the rest of the line, FOR included). WHILE is refused until it is built.
+view is what COMMIT would produce.
+widths change.
+Developer inspection command; SMARTLIST is the preferred order-aware listing path
+Filtering is expression/predicate-aware where wired
+Should preserve the current cursor unless a handler explicitly documents movement
+
+RELATED
+-------
+COUNT
+LOCATE
+SET INDEX
+SET ORDER
+SMARTLIST
+
+FOX|LIST
+========
+
+SUMMARY
+-------
+List records from the current work area
+List records with optional field selection and filtering (default skips DELETED unless DELETED/ALL is specified).
+
+SYNTAX
+------
+LIST
+LIST <field>, <field> ...
+LIST ALL
+LIST DELETED
+LIST FIELDS <fieldlist>
+LIST FOR <expr>
+LIST NEXT <n>
+LIST REST
+LIST STATUS
+LIST [ALL|DELETED] [FIELDS <fieldlist>] [FOR <pred>] [WHILE <pred>] [NEXT <n>|REST]
+
+EXAMPLE
+-------
+LIST
+LIST ALL LNAME, FNAME FOR "SM" $ LNAME
+LIST FIELDS LNAME,FNAME
+LIST FOR GPA >= 3.5
+LIST NEXT 10
+
+NOTE
+----
+Developer inspection command; SMARTLIST is the preferred order-aware listing path
+Filtering is expression/predicate-aware where wired
+Should preserve the current cursor unless a handler explicitly documents movement
+. CMDHELP SEEK
+Matched topics: DOT|SEEK FOX|SEEK
+
+DOT|SEEK
+========
+
+SUMMARY
+-------
+Seek a value through the active order/tag or by scanning a specified field.
+Seek an exact value using the active index/order
+Seek through the active order or by scanning a requested field.
+
+USAGE
+-----
+SEEK <field> <value> [TRACE ON|OFF]
+SEEK <field> = <value> [TRACE ON|OFF]
+SEEK <value>
+SEEK <value> IN <field> [TRACE ON|OFF]
+SEEK TRACE OFF
+SEEK TRACE ON
+
+SYNTAX
+------
+SEEK <expr>
+SEEK <expr> IN <alias>
+SEEK <value> [IN <field>] | SEEK <field> = <value>
+
+EXAMPLE
+-------
+SEEK "SMITH"
+SEEK 1001
+SEEK DTOS(DATE())
+
+NOTE
+----
+(2026-12-15 PT). The keyed lookup goes through the index backend's walkValue
+(one path for every backend) instead of CDX- and CNX-specific calls.
+A SET NEAR landing positions on the nearest record with FOUND() .F.
+A miss parks at end of file (RECCOUNT()+1, EOF() .T., FOUND() .F.), as in
+A quoted value ('...', "..." or [...]) is one value, spaces included:
+Bare SEEK with no open table preserves existing behavior and prints (empty).
+SEEK 'committed parent' seeks the two-word key, and '' is the empty key
+SEEK <value> uses the active order/tag when one is set. Under a
+SEEK USAGE works without an open table.
+SEEK may temporarily move the cursor while searching and leaves the cursor on a found/near match.
+SET NEAR affects near-match reporting policy.
+Under a CNX order SEEK is keyed (2026-12-08, DEV-43 s9): it binary-searches
+dBASE/VFP (2026-12-08); before, it left the cursor where the search began.
+falls back to a scan only when the keyed route cannot vouch for it.
+single-order .inx (no tag name) it uses the field the INX header names.
+the tag's permutation on live field values, confirms the landing, and
+Command wording should stay at the CDX/tag/order level; LMDB is a backend detail
+Requires an active table and normally an active order/index
+Successful SEEK intentionally moves the current record pointer
+
+WARNING
+-------
+Do not document direct LMDB path parsing as public SEEK behavior
+
+RELATED
+-------
+FIND
+INDEXSEEK
+SET NEAR
+SET ORDER
+
+FOX|SEEK
+========
+
+SUMMARY
+-------
+Seek an exact value using the active index/order
+Seek an exact match using the current index/order.
+
+SYNTAX
+------
+SEEK <expr>
+SEEK <expr> IN <alias>
+SEEK <exp> [IN <alias>]
+
+EXAMPLE
+-------
+SEEK "SMITH"
+SEEK 1001
+SEEK DTOS(DATE())
+
+NOTE
+----
+Command wording should stay at the CDX/tag/order level; LMDB is a backend detail
+Requires an active table and normally an active order/index
+Successful SEEK intentionally moves the current record pointer
+
+WARNING
+-------
+Do not document direct LMDB path parsing as public SEEK behavior
+. CMDHELP DISPLAY
+Matched topics: DOT|DISPLAY FOX|DISPLAY
+
+DOT|DISPLAY
+===========
+
+SUMMARY
+-------
+Display the current record or display a requested record by record number.
+Display field values for the current or specified record
+Display records from the current table without changing the default DOT help namespace.
+
+USAGE
+-----
+DISPLAY
+DISPLAY <recno>
+
+SYNTAX
+------
+DISPLAY
+DISPLAY <recno>
+DISPLAY FIELDS <fieldlist>
+DISPLAY [ALL] [FIELDS <list>] [FOR <expr>]
+
+EXAMPLE
+-------
+DISPLAY
+DISPLAY 10
+DISPLAY FIELDS LNAME,FNAME
+
+NOTE
+----
+A NULL cell prints as `.NULL.` -- the token Visual FoxPro prints -- and a
+DISPLAY <recno> navigates to that record number, then displays it.
+DISPLAY USAGE prints usage before open-table checks or cursor movement.
+DISPLAY with no arguments displays the current record.
+Memo payload display values are resolved through the memo display layer.
+Under TABLE buffering a PENDING value outranks the physical null: a cell that
+carrying a `_NullFlags` column can hold a null, so no other table's column
+is null on disk but carries a buffered edit shows the EDIT, because this
+never truncated into something that reads as data. Only VFP-flavour tables
+nullable column is widened to at least six characters so the marker is
+view is what COMMIT would produce.
+widths change.
+Displays all fields for the current record by default
+Memo fields should display through resolved memo display services
+Optional record number repositions before display
+
+RELATED
+-------
+BROWSE
+LIST
+RECNO
+
+FOX|DISPLAY
+===========
+
+SUMMARY
+-------
+Display field values for the current or specified record
+Display the current record (optionally selected fields).
+
+SYNTAX
+------
+DISPLAY
+DISPLAY <recno>
+DISPLAY FIELDS <fieldlist>
+DISPLAY [FIELDS <fieldlist>]
+
+EXAMPLE
+-------
+DISPLAY
+DISPLAY 10
+DISPLAY FIELDS LNAME,FNAME
+
+NOTE
+----
+Displays all fields for the current record by default
+Memo fields should display through resolved memo display services
+Optional record number repositions before display
+. CMDHELP SCAN
+Matched topics: DOT|SCAN FOX|SCAN ED|SCAN
+
+DOT|SCAN
+========
+
+SUMMARY
+-------
+Buffer and execute a SCAN...ENDSCAN record loop over the current logical rowset.
+Iterate records using a SCAN block (record loop).
+
+USAGE
+-----
+SCAN
+SCAN FOR <expr>
+
+SYNTAX
+------
+SCAN [ALL|DELETED] [FOR <pred>] [WHILE <pred>] [NEXT <n>|REST]
+SCAN
+SCAN FOR <expr>
+
+NOTE
+----
+Active order traversal uses shared order_iterator when available, with physical fallback.
+Deleted records and active SET FILTER visibility are honored by the scan gate.
+ENDSCAN executes buffered body lines through the canonical command executor.
+ENDSCAN restores the user's cursor best-effort after execution.
+SCAN FOR <expr> adds a predicate to the scan loop.
+SCAN with no arguments starts buffering a scan block on the current area.
+
+RELATED
+-------
+FOR
+LOOP
+UNTIL
+WHILE
+
+FOX|SCAN
+========
+
+SUMMARY
+-------
+Iterate records using a SCAN block (record loop).
+
+SYNTAX
+------
+SCAN [ALL|DELETED] [FOR <pred>] [WHILE <pred>] [NEXT <n>|REST]
+
+ED|SCAN
+=======
+
+SUMMARY
+-------
+SCAN deserves special emphasis.
+What SCAN is
+    SCAN is not just a general loop.
+    It is a record-processing loop tied to the current work area.
+What it does
+    It iterates record by record through the active table context,
+    respecting the current order and, where applicable, filtering behavior.
+Example
+    SELECT BUILDING
+    SCAN
+        TUPLE *
+    ENDSCAN
+What students should learn
+    - SCAN is the database equivalent of "for each row"
+    - SCAN makes table traversal explicit
+    - SCAN is usually more educational than hiding iteration inside a command
+Related idea
+    LIST shows records.
+    SCAN processes records.
+
+SYNTAX
+------
+SCAN AS A DATA LOOP
+. CMDHELP ENDSCAN
+Matched topics: DOT|ENDSCAN FOX|ENDSCAN
+
+DOT|ENDSCAN
+===========
+
+SUMMARY
+-------
+Close a SCAN loop block.
+End a SCAN block.
+
+USAGE
+-----
+ENDSCAN
+
+SYNTAX
+------
+ENDSCAN
+
+NOTE
+----
+Syntax command paired with SCAN. It does not mutate table data by itself.
+
+RELATED
+-------
+SCAN
+
+FOX|ENDSCAN
+===========
+
+SUMMARY
+-------
+End a SCAN block.
+
+SYNTAX
+------
+ENDSCAN
+. CMDHELP COUNT
+Matched topics: DOT|COUNT FOX|COUNT
+
+DOT|COUNT
+=========
+
+SUMMARY
+-------
+Count records in the current logical rowset using selector-backed and predicate-backed scan paths, preserving cursor cohesion.
+Count records in the current work area
+Count records in the current table, optionally using a FOR expression.
+
+USAGE
+-----
+COUNT
+COUNT !DELETED
+COUNT <expr>
+COUNT ALL
+COUNT DELETED
+COUNT FOR <expr>
+COUNT LIST [FOR <expr>]
+COUNT NOT DELETED
+COUNT VERBOSE [FOR <expr>]
+COUNT WHERE <expr>
+
+SYNTAX
+------
+COUNT
+COUNT <expr>
+COUNT ALL
+COUNT DELETED
+COUNT FOR <expr>
+COUNT NOT DELETED
+COUNT WHERE <expr>
+COUNT [FOR <expr>]
+
+EXAMPLE
+-------
+COUNT
+COUNT ALL
+COUNT DELETED
+COUNT FOR LNAME = "SMITH"
+COUNT WHERE AGE > 30
+
+NOTE
+----
+A FOR that could not be evaluated on some row (unknown function, wrong
+Both suppress the counting fast paths, because those return a number
+COUNT DELETED and COUNT NOT DELETED select by deletion state.
+COUNT FOR and COUNT WHERE normalize the predicate form before scanning.
+COUNT LIST prints each matching row before the count.
+COUNT VERBOSE prints every in-scope row with its verdict, then a
+COUNT is read-only for table data, though it may temporarily move and restore the cursor.
+COUNT preserves the active cursor where possible after scans.
+COUNT suppresses relation auto-refresh during full scans to avoid refresh thrash.
+COUNT with no arguments counts the current logical rowset.
+LIST and VERBOSE are recognized only as the FIRST token after COUNT, so a
+Persistent SET FILTER is part of the logical rowset.
+With no open table, COUNT preserves existing behavior and prints 0.
+argument count, a non-logical result) is refused with the first error
+field of either name needs the explicit form: COUNT FOR LIST = "x".
+instead of counting those rows as non-matches (2026-12-15 PT).
+scanned/matched line, then the count.
+without materializing the rows it came from.
+Predicate forms are routed through the expression/predicate pipeline where available
+Preserves the current record position
+Uses current SET FILTER if active
+
+RELATED
+-------
+FILTER
+GOTO
+LIST
+LOCATE
+SET FILTER
+
+FOX|COUNT
+=========
+
+SUMMARY
+-------
+Count records in the current work area
+Count matching records; optionally store the result to a variable.
+
+SYNTAX
+------
+COUNT
+COUNT <expr>
+COUNT ALL
+COUNT DELETED
+COUNT FOR <expr>
+COUNT NOT DELETED
+COUNT WHERE <expr>
+COUNT [ALL|DELETED] [FOR <pred>] [WHILE <pred>] [NEXT <n>|REST] [TO <memvar>]
+
+EXAMPLE
+-------
+COUNT
+COUNT ALL
+COUNT DELETED
+COUNT FOR LNAME = "SMITH"
+COUNT WHERE AGE > 30
+
+NOTE
+----
+Predicate forms are routed through the expression/predicate pipeline where available
+Preserves the current record position
+Uses current SET FILTER if active
+. CMDHELP CMDHELP
+Matched topics: DOT|CMDHELP FOX|CMDHELP
+
+DOT|CMDHELP
+===========
+
+SUMMARY
+-------
+Build or report the current HELP DATA catalogs and their legacy compatibility views.
+(Build / report the HELP command catalogs.
+        Examples:
+            CMDHELP BUILD
+            CH               (alias report, if enabled)
+        Notes:
+            Mines command registry + foxref + optional DBF help sources.)
+
+USAGE
+-----
+CMDHELP
+CMDHELP <topic> LOCALE <locale>
+CMDHELP <topic> PREVIEW LOCALE <locale>
+CMDHELP BUILD LEGACY [<out-dir> [<source-root> ...]]
+CMDHELP BUILD V2 [<out-dir> [<source-root> ...]]
+CMDHELP BUILD [<out-dir> [<source-root> ...]]
+CMDHELP LEGACY
+
+SYNTAX
+------
+CMDHELP [BUILD]
+CMDHELP <topic> LOCALE <locale>
+CMDHELP <topic> PREVIEW LOCALE <locale>
+CMDHELP BUILD [LEGACY|V2] <out-dir> <source-root> [<source-root> ...]
+CMDHELP KIND
+CMDHELP REPORT ALL
+CMDHELP REPORT KIND
+CMDHELP REPORT SOURCE
+CMDHELP REPORT TOPICS
+CMDHELP SOURCE
+CMDHELP TOPICS
+
+NOTE
+----
+(nearest parent with CMakeLists.txt and src/). When omitted, the root is the tree's src.
+A relative root is tried from the current directory, then from the source tree root
+CMDHELP BUILD LEGACY drives the old commands.dbf/cmd_args.dbf builder path.
+CMDHELP BUILD V2 is a silent compatibility alias for CMDHELP BUILD.
+CMDHELP BUILD writes the current HELP DATA DBFs.
+CMDHELP LEGACY reports the old commands.dbf/cmd_args.dbf surface.
+CMDHELP with no arguments reports current HELP DATA from help_line.dbf.
+COMMANDSHELP is the registered compatibility alias of CMDHELP.
+It is no longer the default build/report surface.
+Locale preview is explicit-only and does not change normal CMDHELP behavior.
+One or more explicit source roots may follow the output directory; every one is
+Preview falls back to canonical/source HELP text when locale rows are missing or blocked.
+The legacy writer/reader remains in this file only as an explicit compatibility path.
+The report lists every root with its files seen, files read and rows mined.
+harvested (recursively) and must exist, or the build is refused and nothing is written.
+
+RELATED
+-------
+CMDHELPCHK
+DOTHELP
+FOXHELP
+HELP
+
+FOX|CMDHELP
+===========
+
+SUMMARY
+-------
+Build / report the HELP command catalogs.
+        Examples:
+            CMDHELP BUILD
+            CH               (alias report, if enabled)
+        Notes:
+            Mines command registry + foxref + optional DBF help sources.
+
+SYNTAX
+------
+CMDHELP [BUILD]
+. CMDHELP QUIT
+
+DOT|QUIT
+========
+
+SUMMARY
+-------
+Request DotTalk++ shell shutdown without mutating open table data, HELP data, metadata catalogs, manualgen artifacts, or source files.
+Request DotTalk++ shell shutdown without mutating table data or documentation catalogs.
+
+USAGE
+-----
+QUIT
+
+SYNTAX
+------
+QUIT
+
+NOTE
+----
+Extra arguments print usage and do not request shell shutdown.
+QUIT and EXIT share the same implementation.
+QUIT sets only the shell-exit request flag; cleanup remains owned by the
+surrounding shell/session lifecycle.
+
+RELATED
+-------
+ABOUT
+HELP
+. . ; LABTALK_DATABASE_LITERACY_END
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini
+
+STDERR
+======
+(none)

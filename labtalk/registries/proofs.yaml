@@ -1553,6 +1553,30 @@ proofs:
   item_id: runtime.database_literacy_starter
   return_code: 0
   notes: Proves LabTalk portal registry item can run a DotTalk++ DTS script and capture EDREF output.
+- id: proof.lab.database_literacy_starter.house_run
+  label: Database Literacy Starter on the house college tables, with HELP and CMDHELP readback
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261222_085535_runtime_database_literacy_starter.txt
+  item_id: runtime.database_literacy_starter
+  return_code: 0
+  related:
+  - labtalk/labs/database_literacy_starter/database_literacy_starter_v0.dts
+  - labtalk/house_schema/README.md
+  notes: Windows, CLI build f8d4c8bf, 2026-12-22. Reads STUDENTS and TEACHERS of dataset.house.mcc. The
+    portal item checks six fixed answers and fails the run if one is missing. No table or index data changed;
+    LMDB updated its lock.mdb reader files, as it does on any read.
+- id: proof.lab.interface.workbench_starter.first_run
+  label: Interface Workbench Starter exercise, workbench grid against LIST at the prompt
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261222_085800_interface_workbench_starter.txt
+  related:
+  - labtalk/proofs/runs/20261222_085800_interface_workbench_starter_major_order.png
+  - labtalk/proofs/runs/20261222_085800_interface_workbench_starter_file_order.png
+  - labtalk/labs/interface_workbench/LAB_INTERFACE_WORKBENCH_STARTER_v0.md
+  - docs/maintenance/AIF120_WORKBENCH_BROWSE_V1.md
+  notes: Windows, workbench and CLI both build f8d4c8bf, 2026-12-22. A script typed the exercise commands
+    into the workbench; the grid and LIST gave the same five records in MAJOR order. No learner has done
+    the exercise yet.
 - id: proof.lab.selfdoc.comments_to_contracts.first_run
   label: SelfDoc comments-to-contracts first CMDHELP/CMDHELPCHK run
   state: validated
