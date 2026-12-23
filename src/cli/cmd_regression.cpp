@@ -12001,7 +12001,7 @@ constexpr int kKeysAcceptanceExpected = 0;
 
 bool validate_keys_policy(const std::string& transcript)
 {
-    static constexpr std::array<const char*, 8> guards{{
+    static constexpr std::array<const char*, 9> guards{{
         "KEYS_G1_unique_fixture_is_open:.T.",
         "KEYS_G2_replace_nonkey_lands:.T.",
         "KEYS_G3_sqlsel_insert_appends:.T.",
@@ -12009,7 +12009,8 @@ bool validate_keys_policy(const std::string& transcript)
         "KEYS_G5_legacy_insert_appends:.T.",
         "KEYS_G6_legacy_update_lands:.T.",
         "KEYS_G7_import_fresh_codes_appends:.T.",
-        "KEYS_G9_ddl_create_one_field_key_table:.T."}};
+        "KEYS_G9_ddl_create_one_field_key_table:.T.",
+        "KEYS_G10_sid_still_numbered_by_name:.T."}};
     static constexpr std::array<const char*, 9> marked{{
         "KEYS_T1_replace_to_held_code_refused:",
         "KEYS_T2_sqlsel_insert_held_code_refused:",
@@ -12026,6 +12027,27 @@ bool validate_keys_policy(const std::string& transcript)
     for (const char* g : guards) {
         if (transcript.find(g) == std::string::npos) {
             std::cout << L << ": FAIL -- Part A guard missing or red: " << g << "\n";
+            ok = false;
+        }
+    }
+
+    // G11 (DQ-0261): numbering a blank SID only by its name is reported ONCE
+    // per table per session. Two APPENDs sit inside KEYS-SID; exactly one NOTE.
+    {
+        std::vector<std::string> sid;
+        std::string serr;
+        if (!transcript_block(transcript, "KEYS-SID-BEGIN", "KEYS-SID-END", sid, serr)) {
+            std::cout << L << ": FAIL -- " << serr << "\n";
+            return false;
+        }
+        int notes = 0;
+        for (const auto& raw : sid)
+            if (raw.find("NOTE: KSID.SID was numbered") != std::string::npos) ++notes;
+        if (notes != 1) {
+            std::cout << L << ": FAIL -- Part A guard KEYS_G11 red: " << notes
+                      << " SID-by-name notice(s) for KSID over two APPENDs, expected 1"
+                      << (notes == 0 ? " (a second KEYS run in one session reads 0; run it in a fresh one)" : "")
+                      << "\n";
             ok = false;
         }
     }
@@ -12105,7 +12127,7 @@ bool validate_keys_policy(const std::string& transcript)
         }
         return false;
     }
-    std::cout << L << ": PASS -- 9/9 guards green; " << green
+    std::cout << L << ": PASS -- 11/11 guards green; " << green
               << " of 11 key arms green, as recorded (DQ-0149 K0: no write path checks a "
                  "UNIQUE field yet, APPEND mints into a blank one, and a two-field key "
                  "cannot be declared).\n";
