@@ -575,6 +575,13 @@ void OutputRouter::end_shell_command() {
     impl_->col_on_line               = 0;
 }
 
+std::streambuf* OutputRouter::swap_console_buf(std::streambuf* buf) {
+    std::lock_guard<std::mutex> lk(impl_->mtx);
+    std::streambuf* const prev = impl_->console_buf;
+    impl_->console_buf = buf;
+    return prev;
+}
+
 void OutputRouter::push_cout_redirect() {
     std::lock_guard<std::mutex> lk(impl_->mtx);
     impl_->cout_redirect_stack.push_back(std::cout.rdbuf());

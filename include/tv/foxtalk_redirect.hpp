@@ -69,6 +69,7 @@ private:
 
     std::streambuf* oldCout_{nullptr};
     std::streambuf* oldCerr_{nullptr};
+    std::streambuf* oldRouterConsole_{nullptr};
 
     std::unique_ptr<FoxtalkCoutRedirectBuf> coutBuf_;
     std::unique_ptr<FoxtalkCoutRedirectBuf> cerrBuf_;

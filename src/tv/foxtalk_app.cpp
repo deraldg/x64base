@@ -790,7 +790,13 @@ void TFoxtalkApp::executeCommandLine(const std::string& line)
     layout_.lastInput = trimmed;
 
     const std::string resolved = shell_.resolveShortcuts(trimmed);
-    std::cout << "> " << resolved << "\n";
+    // Show everything printed so far, then start the echo on its own line. The
+    // flush after it keeps the echo above output that comes by printf.
+    std::cout.flush();
+    flushPending();
+    if (outWin_ && outWin_->logView())
+        outWin_->logView()->endLine();
+    std::cout << "> " << resolved << std::endl;
 
     {
         std::istringstream tok(resolved);
