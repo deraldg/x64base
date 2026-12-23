@@ -220,8 +220,38 @@ recommended in section 9. Also from the owner the same morning: the house Ollama
 default model engine for agents that need AI (section 4a), local-only, everything still works
 when it is off.
 
+2026-12-22 PT, `member.derald`: "Start it" on the card "Start the charts step for Mermaid in the
+engine?" (queue item DQ-0036) -- phase A2 begins.
+
+### 9b. Phase A2 as built (step 1, engine; step 2 is the Workbench view)
+
+- `AGENT MERMAID <alias> BY <field> [PIE|BAR|LINE] [COUNT|SUM|AVG|MIN|MAX <field>] [TOP <n>]
+  [TEXT] [TO <file>]`. The numbers come from one `SELECT <field>, <measure> AS VALUE FROM <alias>
+  GROUP BY <field> ORDER BY <field>` run through `sqlsel::execute_select` (the structured entry
+  the ODBC driver uses) over the caller's open table; the statement and every row are printed
+  before the chart.
+- PIE takes COUNT or SUM only (parts of a whole), largest first, refused when a value is not above
+  zero. BAR and LINE use `xychart-beta` in the field's own order; a BAR axis starts at 0 (a cut
+  axis misleads), a LINE axis is Mermaid's choice.
+- More than TOP values (default 12, 1..50): COUNT and SUM fold the rest into "Other (k values)",
+  a true total; AVG, MIN and MAX cannot be folded honestly, so the rest are left out and the
+  title says how many.
+- Drawing (ruling A-h): `.mmd` always; `.svg` and `.png` when mermaid-cli is found
+  (`DOTTALK_MERMAID_CLI`, used as the start of the command line, else `mmdc` on PATH) AND the
+  session allows outside programs (`DOTTALK_ALLOW_HOST_COMMANDS=1`, the gate every outside
+  program goes through; guard rail 1). Otherwise one plain line says why it is text only. `TEXT`
+  skips drawing (the regression spec uses it so its transcript does not depend on the machine).
+  The PNG is what the Workbench shows: the SVG reader in wxWidgets (NanoSVG) draws no text.
+- Interactive class: `AGENT MERMAID` with no arguments asks table, kind, field and measure
+  through `cli::ask` (the prompt helper USE, QUIT and REBUILD use), prints "Same as: AGENT
+  MERMAID ..." and runs that in-line command; the run log keeps class INTERACTIVE and the
+  arguments asked for. With no console (a script, prompts suppressed) nothing is read and the
+  run is refused by name with the in-line form.
+- Spec `REGRESSION RUN AGENT_MERMAID` grows AGM-T9..T12 (fixture AGMSALE).
+
 ## 10. Credits
 
-Mermaid (MIT); Snowflake Cortex AI functions, Microsoft Excel COPILOT function and Oracle Select AI
+Mermaid (MIT, Knut Sveidqvist and contributors) and mermaid-cli (MIT, the Mermaid team) for
+drawing SVG and PNG; Snowflake Cortex AI functions, Microsoft Excel COPILOT function and Oracle Select AI
 Agent as prior art for in-line and catalogued agents; Model Context Protocol for the tool contract
 shape; Ollama (MIT) for local AI, already credited under AIF-187.

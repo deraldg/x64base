@@ -1,0 +1,41 @@
+{
+ "version": "1.0",
+ "name": "DATA_DICTIONARY_RUN_ARTIFACTS",
+ "table": "DATA_DICTIONARY_RUN_ARTIFACTS",
+ "encoding": "UTF-8",
+ "date_policy": "ISO",
+ "null_policy": "EMPTY_AS_EMPTY",
+ "logical_policy": "TF",
+ "fields": [
+  {
+   "name": "RUN_ARTIFACT_ID",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "RUN_RECORD_ID",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "RUN_ARTIFACT_PATH",
+   "type": "C",
+   "length": 254
+  },
+  {
+   "name": "RUN_ARTIFACT_KIND_CODE",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "RUN_ARTIFACT_STATUS_CODE",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "RUN_ARTIFACT_SHA256",
+   "type": "C",
+   "length": 64
+  }
+ ]
+}
