@@ -43,6 +43,7 @@ namespace foxtalk {
 class FoxtalkOutputWindow;
 class FoxtalkCommandWindow;
 class FoxtalkWorkspaceWindow;
+class FoxtalkWindow;
 
 class TFoxtalkApp : public TApplication, public IOutputSink {
 public:
@@ -66,6 +67,11 @@ private:
 
     void showOutputWindow();
     void showWorkspaceWindow();
+    void switchWindow(bool forward);
+    // A window picked up by a tap waits for the tap that says where it goes.
+    void beginPlacing(FoxtalkWindow* w);
+    bool handlePlacing(TEvent& event);
+    bool scrollOutputUnderPointer(TEvent& event);
     void showMessage(const std::string& m);
 
     void runImmediate(const std::string& line);
@@ -100,6 +106,8 @@ private:
     FoxtalkOutputWindow* outWin_{nullptr};
     FoxtalkCommandWindow* cmdWin_{nullptr};
     FoxtalkWorkspaceWindow* wsWin_{nullptr};
+
+    FoxtalkWindow* placing_{nullptr};
 
     RedirectController redirect_;
     ShellBridge shell_;

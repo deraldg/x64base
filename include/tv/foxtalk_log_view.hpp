@@ -35,19 +35,26 @@ public:
     void setMaxLines(std::size_t n);
     void appendBatch(const std::vector<std::string>& chunks);
     void clearAll();
+    // Scrolls by one wheel step, whether or not this view has the focus.
+    void wheel(TEvent& ev);
 
     void draw() override;
     void handleEvent(TEvent& ev) override;
     void changeBounds(const TRect& bounds) override;
+    void setState(ushort aState, Boolean enable) override;
 
 private:
     void appendInternal(const std::string& s);
     void finalizeAppend();
+    // Shows each scroll bar only while the text is longer or wider than the
+    // view. TScroller ties them to focus instead, and focus goes back to the
+    // Command window after every command, so they were hidden when needed.
+    void updateScrollBars();
 
 private:
     std::deque<std::string> lines_;
     std::size_t maxLines_{100000};
-    short maxWidth_{0};
+    int maxWidth_{0};
 };
 
 } // namespace foxtalk
