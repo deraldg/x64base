@@ -1,0 +1,49 @@
+{
+  "version": "1.0",
+  "name": "FKX",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "ID",
+      "type": "N",
+      "length": 6,
+      "decimals": 0
+    },
+    {
+      "name": "P_ID",
+      "type": "N",
+      "length": 6,
+      "decimals": 0
+    },
+    {
+      "name": "TXT",
+      "type": "C",
+      "length": 8
+    }
+  ],
+  "primary_key": [
+    "ID"
+  ],
+  "relations": [
+    {
+      "name": "FK_FKX_FKP",
+      "parent_table": "FKP",
+      "child_table": "FKX",
+      "cardinality": "1:N",
+      "enforce": "HARD",
+      "on": [
+        {
+          "parent": "ID",
+          "child": "P_ID"
+        }
+      ],
+      "cascade": {
+        "delete": "CASCADE",
+        "update": "NONE"
+      }
+    }
+  ]
+}

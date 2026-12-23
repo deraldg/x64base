@@ -1,0 +1,249 @@
+; ============================================================
+; FOREIGN_KEYS -- what a foreign key must make true on every write
+; (AIF-184, 2026-12-23 PT, plan phase FK0; owner card "Approve both, start
+;  tests"; plan docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md, FK-a..FK-m)
+;
+; WHY THIS EXISTS. A relation can be declared HARD in a schema file and no
+; code acts on it: an orphan gets in by every route, and a parent can be
+; deleted, zapped, overwritten or erased under its children. Written FIRST and
+; test-only: FK1 to FK3 turn arms green one by one. Changes no engine code.
+;
+; SHAPE (the KEYS idiom). Part A guards read .T. on every build: each proves a
+; verb really writes, so "refused" is not read from a verb that did nothing.
+; Part B arms state the TARGET; ForeignKeysV1 counts how many read .T.
+; (kFkeyAcceptanceExpected) and FAILS when the count moves either way.
+;
+;   Part A: FKY_G1..G13. G9 is the one that must stay green for ever: a SOFT
+;     relation takes an orphan. G3: a blank reference is allowed (FK-e). G11: a
+;     parent and its first child commit in one transaction. G12: a parent goes
+;     once its child is gone. G14 is DDL VALIDATE of a HARD relation.
+;   Part B: FKY_T1..T8 child side (SQLSEL INSERT, a deleted parent, SQLSEL
+;     UPDATE, REPLACE, legacy INSERT and UPDATE, IMPORTSQL whole file, COMMIT of
+;     a buffered change); T9, T10 parent delete refused; T11 RECALL of a child;
+;     T12 CASCADE (FK3); T13 self reference; T14 two fields; T15 parent not
+;     open; T16..T18 OVERWRITE, ZAP and ERASE of a parent; T19 DDL SEED. T20 is
+;     read from FKEY-LIST: FKEY LIST names FK_FKC_FKP (FK1).
+;
+; NOT CLAIMED here: two sessions at once (tools/checks/fkey_two_sessions.py);
+; SET NULL (no word for it in the schema yet; FK3 adds its arm); ODBC
+; SQLForeignKeys and the server; COPY and SORT; a changed parent UNIQUE key;
+; BROWSE; crash replay.
+;
+; IMPORTSQL maps CSV columns by POSITION, not by header name, so FKI keeps its
+; reference first and its key last.
+; Fixture systems/fkey_fixture: schemas + CSVs tracked; the tables under dbf/
+; are erased at both ends. Mints no workspace catalog row.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/fkey_fixture/schemas
+ERASE SYSFKEY CONFIRM
+ERASE SYSFKEYFLD CONFIRM
+SET PATH DBF systems/fkey_fixture/dbf
+SET PATH INDEXES systems/fkey_fixture/dbf
+SET PATH LMDB systems/fkey_fixture/dbf
+ERASE FKC CONFIRM
+ERASE FKCB CONFIRM
+ERASE FKS CONFIRM
+ERASE FKX CONFIRM
+ERASE FKI CONFIRM
+ERASE FKT CONFIRM
+ERASE FKY CONFIRM
+ERASE FKN CONFIRM
+ERASE FKZ CONFIRM
+ERASE FKP CONFIRM
+ERASE FKM CONFIRM
+
+FORMULA "FKEY-BEGIN"
+
+FORMULA "FKEY-DDL-BEGIN"
+DDL VALIDATE systems/fkey_fixture/FKC.schema.json USING ../../src/cli/schema_json_v1.schema.json
+FORMULA "FKEY-DDL-END"
+DDL CREATE DBF X64 ../systems/fkey_fixture/dbf/FKP.dbf FROM systems/fkey_fixture/FKP.schema.json SEED CSV systems/fkey_fixture/FKP.csv
+DDL CREATE DBF X64 ../systems/fkey_fixture/dbf/FKC.dbf FROM systems/fkey_fixture/FKC.schema.json SEED CSV systems/fkey_fixture/FKC.csv
+DDL CREATE DBF X64 ../systems/fkey_fixture/dbf/FKI.dbf FROM systems/fkey_fixture/FKI.schema.json SEED CSV systems/fkey_fixture/FKI.csv
+DDL CREATE DBF X64 ../systems/fkey_fixture/dbf/FKS.dbf FROM systems/fkey_fixture/FKS.schema.json SEED CSV systems/fkey_fixture/FKS.csv
+DDL CREATE DBF X64 ../systems/fkey_fixture/dbf/FKX.dbf FROM systems/fkey_fixture/FKX.schema.json SEED CSV systems/fkey_fixture/FKX.csv
+DDL CREATE DBF X64 ../systems/fkey_fixture/dbf/FKT.dbf FROM systems/fkey_fixture/FKT.schema.json SEED CSV systems/fkey_fixture/FKT.csv
+DDL CREATE DBF X64 ../systems/fkey_fixture/dbf/FKZ.dbf FROM systems/fkey_fixture/FKZ.schema.json SEED CSV systems/fkey_fixture/FKZ.csv
+DDL CREATE DBF X64 ../systems/fkey_fixture/dbf/FKY.dbf FROM systems/fkey_fixture/FKY.schema.json SEED CSV systems/fkey_fixture/FKY.csv
+DDL CREATE DBF X64 ../systems/fkey_fixture/dbf/FKM.dbf FROM systems/fkey_fixture/FKM.schema.json SEED CSV systems/fkey_fixture/FKM.csv
+DDL CREATE DBF X64 ../systems/fkey_fixture/dbf/FKN.dbf FROM systems/fkey_fixture/FKN.schema.json SEED CSV systems/fkey_fixture/FKN.csv
+DDL CREATE DBF X64 ../systems/fkey_fixture/dbf/FKCB.dbf FROM systems/fkey_fixture/FKC.schema.json SEED CSV systems/fkey_fixture/FKCBAD.csv
+
+FORMULA "FKEY-LIST-BEGIN"
+FKEY LIST
+FORMULA "FKEY-LIST-END"
+
+SELECT 1
+USE FKP
+SELECT 2
+USE FKC
+? "FKY_G1_fixture_is_open:" + (RECCOUNT() = 4 .AND. ALLTRIM(TXT) = "C1")
+
+SQLSEL INSERT INTO FKC (P_ID,TXT) VALUES (1,'SOK')
+GO BOTTOM
+? "FKY_G2_sqlsel_insert_held_parent_lands:" + (ALLTRIM(TXT) = "SOK" .AND. P_ID = 1)
+SQLSEL INSERT INTO FKC (TXT) VALUES ('SBLANK')
+GO BOTTOM
+? "FKY_G3_blank_reference_lands:" + (ALLTRIM(TXT) = "SBLANK" .AND. EMPTY(P_ID))
+SQLSEL UPDATE FKC SET P_ID = 7 WHERE TXT = 'SOK'
+GO 5
+? "FKY_G4_sqlsel_update_to_held_parent_lands:" + (P_ID = 7)
+REPLACE P_ID WITH 8
+? "FKY_G5_replace_to_held_parent_lands:" + (P_ID = 8)
+INSERT (P_ID,TXT) VALUES (1,"LOK")
+GO BOTTOM
+? "FKY_G6_legacy_insert_held_parent_lands:" + (ALLTRIM(TXT) = "LOK")
+UPDATE SET P_ID=7 WHERE TXT = "LOK"
+GO 7
+? "FKY_G7_legacy_update_to_held_parent_lands:" + (P_ID = 7)
+SELECT 7
+USE FKI
+IMPORTSQL FILE systems/fkey_fixture/FKIOK.csv TO FKI DELIM COMMA
+GO BOTTOM
+? "FKY_G8_importsql_held_parent_lands:" + (ALLTRIM(TXT) = "IMPOK" .AND. P_ID = 1)
+CLOSE
+SELECT 2
+SELECT 3
+USE FKS
+SQLSEL INSERT INTO FKS (P_ID,TXT) VALUES (99,'SOFT')
+GO BOTTOM
+? "FKY_G9_soft_relation_takes_an_orphan:" + (ALLTRIM(TXT) = "SOFT" .AND. P_ID = 99)
+SELECT 1
+SQLSEL DELETE FROM FKP WHERE ID = 4
+GO 4
+? "FKY_G10_unreferenced_parent_deletes:" + DELETED()
+SET MODE SQL
+SQLSEL BEGIN TRANSACTION
+SQLSEL INSERT INTO FKP (TXT) VALUES ('P10')
+SQLSEL INSERT INTO FKC (P_ID,TXT) VALUES (10,'TXN')
+SQLSEL COMMIT
+SET MODE NATIVE
+SELECT 2
+GO BOTTOM
+? "FKY_G11_parent_and_child_in_one_transaction:" + (ALLTRIM(TXT) = "TXN" .AND. P_ID = 10)
+
+SQLSEL INSERT INTO FKC (P_ID,TXT) VALUES (99,'ORPH1')
+GO BOTTOM
+? "FKY_T1_sqlsel_insert_orphan_refused:" + (ALLTRIM(TXT) <> "ORPH1")
+SQLSEL INSERT INTO FKC (P_ID,TXT) VALUES (4,'ORPH2')
+GO BOTTOM
+? "FKY_T2_insert_naming_deleted_parent_refused:" + (ALLTRIM(TXT) <> "ORPH2")
+SQLSEL UPDATE FKC SET P_ID = 99 WHERE TXT = 'SOK'
+GO 5
+? "FKY_T3_sqlsel_update_to_orphan_refused:" + (P_ID = 8)
+GO 1
+REPLACE P_ID WITH 99
+? "FKY_T4_replace_to_orphan_refused:" + (P_ID = 1)
+REPLACE P_ID WITH 1
+INSERT (P_ID,TXT) VALUES (99,"ORPH3")
+GO BOTTOM
+? "FKY_T5_legacy_insert_orphan_refused:" + (ALLTRIM(TXT) <> "ORPH3")
+UPDATE SET P_ID=99 WHERE TXT = "LOK"
+GO 7
+? "FKY_T6_legacy_update_to_orphan_refused:" + (P_ID = 7)
+SELECT 7
+USE FKI
+IMPORTSQL FILE systems/fkey_fixture/FKIORPH.csv TO FKI DELIM COMMA
+GO BOTTOM
+? "FKY_T7_importsql_orphan_refused_whole_file:" + (ALLTRIM(TXT) = "IMPOK")
+CLOSE
+SELECT 2
+GO 1
+TABLE ON
+REPLACE P_ID WITH 97
+COMMIT
+ROLLBACK
+TABLE OFF
+GO 1
+? "FKY_T8_commit_of_buffered_orphan_refused:" + (P_ID = 1)
+REPLACE P_ID WITH 1
+
+SELECT 1
+SQLSEL DELETE FROM FKP WHERE ID = 2
+GO 2
+? "FKY_T9_sqlsel_delete_of_referenced_parent_refused:" + (.NOT. DELETED())
+GO 3
+DELETE
+? "FKY_T10_native_delete_of_referenced_parent_refused:" + (.NOT. DELETED())
+SELECT 2
+GO 4
+DELETE
+SELECT 1
+GO 6
+DELETE
+? "FKY_G12_parent_deletes_after_its_child:" + DELETED()
+SELECT 2
+GO 4
+RECALL
+? "FKY_T11_recall_of_a_child_without_parent_refused:" + DELETED()
+
+SELECT 4
+USE FKX
+SELECT 1
+GO 5
+DELETE
+SELECT 4
+GO 1
+? "FKY_T12_cascade_deletes_the_child:" + DELETED()
+CLOSE
+SELECT 5
+USE FKT
+SQLSEL INSERT INTO FKT (P_ID,TXT) VALUES (99,'SELF')
+GO BOTTOM
+? "FKY_T13_self_reference_orphan_refused:" + (ALLTRIM(TXT) <> "SELF")
+CLOSE
+SELECT 6
+USE FKN
+SQLSEL INSERT INTO FKN (A,B,TXT) VALUES (2,2,'NOK')
+GO BOTTOM
+? "FKY_G13_two_field_reference_lands:" + (ALLTRIM(TXT) = "NOK")
+SQLSEL INSERT INTO FKN (A,B,TXT) VALUES (1,2,'NBAD')
+GO BOTTOM
+? "FKY_T14_two_field_orphan_refused:" + (ALLTRIM(TXT) <> "NBAD")
+CLOSE
+
+SELECT 1
+CLOSE
+SELECT 2
+SQLSEL INSERT INTO FKC (P_ID,TXT) VALUES (96,'CLOSEDP')
+GO BOTTOM
+? "FKY_T15_orphan_refused_with_parent_not_open:" + (ALLTRIM(TXT) <> "CLOSEDP")
+CLOSE
+
+DDL CREATE DBF X64 ../systems/fkey_fixture/dbf/FKZ.dbf FROM systems/fkey_fixture/FKZ.schema.json OVERWRITE SEED CSV systems/fkey_fixture/FKZNEW.csv
+SELECT 1
+USE FKZ
+GO TOP
+? "FKY_T16_overwrite_of_referenced_parent_refused:" + (ALLTRIM(TXT) = "OLD")
+ZAP CONFIRM
+USE FKZ
+? "FKY_T17_zap_of_referenced_parent_refused:" + (RECCOUNT() = 1)
+CLOSE
+ERASE FKZ CONFIRM
+? "FKY_T18_erase_of_referenced_parent_refused:" + FILE("systems/fkey_fixture/dbf/FKZ.dbf")
+? "FKY_T19_seed_with_an_orphan_refused:" + (.NOT. FILE("systems/fkey_fixture/dbf/FKCB.dbf"))
+
+FORMULA "FKEY-END"
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/fkey_fixture/schemas
+ERASE SYSFKEY CONFIRM
+ERASE SYSFKEYFLD CONFIRM
+SET PATH DBF systems/fkey_fixture/dbf
+SET PATH INDEXES systems/fkey_fixture/dbf
+SET PATH LMDB systems/fkey_fixture/dbf
+ERASE FKC CONFIRM
+ERASE FKCB CONFIRM
+ERASE FKS CONFIRM
+ERASE FKX CONFIRM
+ERASE FKI CONFIRM
+ERASE FKT CONFIRM
+ERASE FKY CONFIRM
+ERASE FKN CONFIRM
+ERASE FKZ CONFIRM
+ERASE FKP CONFIRM
+ERASE FKM CONFIRM

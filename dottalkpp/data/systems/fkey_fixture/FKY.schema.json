@@ -1,0 +1,49 @@
+{
+  "version": "1.0",
+  "name": "FKY",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "ID",
+      "type": "N",
+      "length": 6,
+      "decimals": 0
+    },
+    {
+      "name": "P_ID",
+      "type": "N",
+      "length": 6,
+      "decimals": 0
+    },
+    {
+      "name": "TXT",
+      "type": "C",
+      "length": 8
+    }
+  ],
+  "primary_key": [
+    "ID"
+  ],
+  "relations": [
+    {
+      "name": "FK_FKY_FKZ",
+      "parent_table": "FKZ",
+      "child_table": "FKY",
+      "cardinality": "1:N",
+      "enforce": "HARD",
+      "on": [
+        {
+          "parent": "ID",
+          "child": "P_ID"
+        }
+      ],
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      }
+    }
+  ]
+}
