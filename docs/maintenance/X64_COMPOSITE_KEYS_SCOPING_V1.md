@@ -386,6 +386,8 @@ postgresql.org/about/featurematrix/detail/392/ (UNIQUE NULLS NOT DISTINCT).
     every caller of the write funnel), and `commit_prepare_area` right after
     `complete_new_rows` (AIF-184 RD2's marked spot), which covers COMMIT and every SQLSEL
     autocommit. Deleted rows in the buffer are skipped (a deleted row keeps its key).
+    The SQL core built alone (`SQLSEL_CORE_ONLY`: the ODBC driver and x64base_sqld)
+    does not run the COMMIT check yet; that is the clients phase, K4.
   - The refusal: `23000: the write would repeat unique key UQ_PO_LINE (PO_ID, LINE_NO) =
     100, 1, already held by record 1; nothing was written`. A blank part prints as
     `(blank)`. COMMIT keeps the buffer; a refused SQLSEL autocommit is now ROLLED BACK

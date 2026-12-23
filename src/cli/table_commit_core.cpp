@@ -935,6 +935,9 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
     // complete and before anything is journaled; a refusal keeps the buffer.
     // The key indexes are not moved here: the commit changes the table, so the
     // next check finds them stale and rebuilds them.
+    // Not in the SQL core alone (SQLSEL_CORE_ONLY: the ODBC driver, x64base_sqld):
+    // they get the check with the clients phase, K4.
+#if !defined(SQLSEL_CORE_ONLY)
     {
         std::vector<dottalk::keys::RowWrite> writes;
         for (auto it = tb.changes.begin(); it != tb.changes.end();
@@ -963,6 +966,7 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
             return {CommitStatus::RefusedByRule, 0, 0};
         }
     }
+#endif
 
     // A later memo/index/journal failure must not make the pending operation
     // disappear. Inserts, updates, and deletes are idempotent at their reserved
