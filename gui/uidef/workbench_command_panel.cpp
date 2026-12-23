@@ -102,7 +102,7 @@ struct Builder {
 }
 
 const std::vector<std::string>& panel_commands() {
-    static const std::vector<std::string> commands{"TUPTALK"};
+    static const std::vector<std::string> commands{"TUPTALK", "TUPVALIDATE", "TUPEXPORT"};
     return commands;
 }
 
