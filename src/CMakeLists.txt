@@ -930,7 +930,10 @@ endif()
 # not $<TARGET_FILE:dottalkpp>, because a bare build exe has no .ini and
 # resolves the data root as data/data. Stage with build.ps1 or datarun.ps1
 # before ctest -L demo.
-if (BUILD_TESTING AND TARGET dottalkpp)
+# The tours show index and column-copy (BUILDCOL) lines, so an index-free build
+# cannot replay them: they are registered where that engine is compiled, like
+# the index tests above (DQ-0261).
+if (BUILD_TESTING AND TARGET dottalkpp AND NOT DOTTALK_INDEX_MODE STREQUAL "NONE")
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
   file(GLOB _dottalk_demo_scripts CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/dottalkpp/data/scripts/demos/*.dts")
