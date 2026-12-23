@@ -125,6 +125,7 @@
 #include "cli/display_catalog.hpp"
 #include "cli/field_display.hpp"
 #include "cli/field_fit.hpp"
+#include "cli/key_catalog.hpp"
 #include "cli/workspace_views.hpp"
 #include "workareas.hpp"
 #include "workarea_util.hpp"
@@ -390,6 +391,12 @@ void print_text(const xbase::DbArea& a, const std::vector<cli::fielddisp::FieldD
         if (!xl.empty()) cli::cmdout::print_line("  " + xl);
     }
     print_field_rows(fs);
+    // DQ-0149 K1, second part: UNIQUE keys from the table's own database
+    // (SYSKEY/SYSKEYFLD), shown only when there are any.
+    for (const auto& k : dottalk::keys::keys_for_area(a)) {
+        cli::cmdout::print_line("  unique key " + k.name + ": " + dottalk::keys::join_fields(k) +
+                                " (declared; duplicates are not refused yet)");
+    }
     cli::cmdout::print_line("  stored display properties: " + stored_source);
     if (fitr) print_fit_text(*fitr);
 }
@@ -410,6 +417,17 @@ void print_json(const xbase::DbArea& a, const std::vector<cli::fielddisp::FieldD
     ordered_json fields = ordered_json::array();
     for (const auto& d : fs) fields.push_back(cli::describedb::field_json(d));
     doc["fields"] = std::move(fields);
+    {
+        // DQ-0149 K1, second part: present only when the table has UNIQUE keys.
+        ordered_json keys = ordered_json::array();
+        for (const auto& k : dottalk::keys::keys_for_area(a)) {
+            ordered_json kf = ordered_json::array();
+            for (const auto& f : k.fields) kf.push_back(f);
+            keys.push_back(ordered_json{{"name", k.name}, {"kind", k.kind}, {"fields", std::move(kf)},
+                                        {"enforced", false}});
+        }
+        if (!keys.empty()) doc["keys"] = std::move(keys);
+    }
     if (fitr) doc["fit"] = fit_json(*fitr);
 
     std::istringstream lines(doc.dump(2));

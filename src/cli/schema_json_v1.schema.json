@@ -37,10 +37,24 @@
     },
     "primary_key": {
       "type": "array",
-      "description": "The table's primary key (2026-12-17). An array of ONE field name: x64 stores one key field (X64_FIELD_FLAG_PRIMARY), never nullable. DDL CREATE stamps it on X64 tables after the load and refuses other flavors.",
+      "description": "The table's primary key (2026-12-17; 1 to 15 fields in key order since DQ-0149 K1, 2026-12-23). Never nullable. DDL CREATE stamps it in the X64 header after the load and refuses other flavors. A key of two or more fields is declared, not enforced, until K3.",
       "minItems": 1,
-      "maxItems": 1,
+      "maxItems": 15,
       "items": { "type": "string", "minLength": 1 }
+    },
+    "keys": {
+      "type": "array",
+      "description": "UNIQUE keys (DQ-0149 K1, 2026-12-23): each names 1 to 15 fields in key order. DDL CREATE stores them in the table's own database (schemas/SYSKEY + SYSKEYFLD); declared, not enforced, until K3. Names starting PK_ are kept for the primary key.",
+      "items": {
+        "type": "object",
+        "required": ["name", "fields"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,31}$" },
+          "fields": { "type": "array", "minItems": 1, "maxItems": 15, "items": { "type": "string", "minLength": 1 } },
+          "description": { "type": "string" }
+        }
+      }
     },
     "relations": {
       "type": "array",
