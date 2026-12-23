@@ -259,6 +259,22 @@ APPEND BLANK
 APPEND BLANK
 ? "KEYS_G15_plain_append_second_blank_key_refused:" + (RECCOUNT() = 5)
 CLOSE
+
+; K3 part 4 (2026-12-23 PT): the other doors that write a key field. MULTIREP
+; (and BROWSETUI, which saves through it) checks all its fields as one row;
+; IMPORT CSV refuses a file whose rows repeat a key, nothing written. The
+; browser SAVE (the shared editor door) is checked too, but a browser inside
+; REGRESSION RUN reads the caller's script, so it is proved by hand (PR).
+; Record 3 is (101, 1); (100, 2) is held by record 2. Guards G16, G18.
+USE systems/keys_fixture/ukdb/dbf/KPU.dbf
+GO 3
+MULTIREP PO_ID WITH 100, LINE_NO WITH 2
+? "KEYS_G16_multirep_repeat_refused:" + (PO_ID = 101)
+MULTIREP PO_ID WITH 101, LINE_NO WITH 7
+? "KEYS_G16_multirep_free_pair_lands:" + (LINE_NO = 7)
+IMPORT systems/keys_fixture/KPU_repeat.csv
+? "KEYS_G18_import_csv_repeat_writes_nothing:" + (RECCOUNT() = 5)
+CLOSE
 SET PATH LMDB systems/keys_fixture/dbf
 
 FORMULA "KEYS-END"
