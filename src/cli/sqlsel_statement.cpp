@@ -121,6 +121,9 @@ namespace sqlsel {
 // TPC-DS round 1 (2026-12-11): runs a pending WITH name or derived table the
 // first time the statement reads it. Defined beside register_relation.
 const QueryResult* materialize_pending_relation(QueryExecution& execution, const std::string& key);
+// DQ-0263: registers the workspace's view `name` as a pending relation. False
+// when there is no such view, or an open table of that name hides it.
+bool register_view(QueryExecution& execution, const std::string& name, const std::string& key);
 } // namespace sqlsel
 namespace {
 struct QueryExecution {
@@ -157,16 +160,25 @@ struct QueryExecution {
         std::vector<std::string> columns;    // a column list, or empty
         std::string label;                   // "WITH name" / "derived table alias"
         bool running = false;                // guards a name that reads itself
+        bool view = false;                   // DQ-0263: a view of the workspace
     };
     std::unordered_map<std::string, std::shared_ptr<PendingRelation>> pending_relations;
+    // DQ-0263: views. A view's rows are kept for the whole statement, so one
+    // read twice (also by another view) runs once. views_running is the chain
+    // being run now, which is how a circle is seen. views_hidden: warned once.
+    std::unordered_map<std::string, std::shared_ptr<sqlsel::QueryResult>> view_results;
+    std::vector<std::string> views_running;
+    std::unordered_set<std::string> views_hidden;
     static std::string relation_key(const std::string& name) {
         std::string key = name;
         for (char& c : key) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
         return key;
     }
-    bool is_relation(const std::string& name) const {
+    // A WITH name or derived table first, then a view of the workspace.
+    bool is_relation(const std::string& name) {
         const std::string key = relation_key(name);
-        return relations.count(key) != 0 || pending_relations.count(key) != 0;
+        if (relations.count(key) != 0 || pending_relations.count(key) != 0) return true;
+        return context.find_view && sqlsel::register_view(*this, name, key);
     }
     // The relation's rows, run now if still pending; null when `name` is not a
     // relation or running it failed (its refusal is already reported).
@@ -201,6 +213,7 @@ QueryExecution cli_execution() {
     QueryExecution result;
     result.cli = &sqlsel::detail::cli_hooks();
     result.context.resolve_table = sqlsel::detail::resolve_sqlsel_area;
+    result.context.find_view = sqlsel::detail::find_workspace_view;   // DQ-0263
     // WM-3b: reads lock under the DML context's owner, so a SELECT inside a
     // transaction is recognised as the holder of that transaction's tables.
     result.context.lock_owner = ::sqlsel::dml_context_owner(::sqlsel::current_dml_context());
@@ -9122,10 +9135,97 @@ bool register_relation(QueryExecution& execution, const std::string& name, Query
     return true;
 }
 
+bool register_view(QueryExecution& execution, const std::string& name, const std::string& key) {
+    const std::string* text = execution.context.find_view(name);
+    if (!text) return false;
+    const xbase::DbArea* table =
+        execution.context.resolve_table ? execution.context.resolve_table(name) : nullptr;
+    if (table && table->isOpen()) {
+        if (execution.views_hidden.insert(key).second)
+            diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << name
+                << " is an open table and also a view; the table is read.\n";
+        return false;
+    }
+    auto pending = std::make_shared<QueryExecution::PendingRelation>();
+    pending->body = *text;
+    pending->label = "view " + name;
+    pending->view = true;
+    execution.pending_relations[key] = std::move(pending);
+    return true;
+}
+
+// A view's text means what it meant when it was added: it sees the open tables
+// and the other views, never the WITH names or derived tables of the statement
+// that reads it. Which fields to decode is worked out from the view's own text.
+struct ViewScope {
+    QueryExecution& execution;
+    decltype(QueryExecution::relations) relations;
+    decltype(QueryExecution::pending_relations) pending;
+    bool all_fields;
+    std::unordered_set<std::string> referenced_fields;
+    ViewScope(QueryExecution& e, const std::string& key, const std::string& body)
+        : execution(e), relations(std::move(e.relations)), pending(std::move(e.pending_relations)),
+          all_fields(e.all_fields), referenced_fields(std::move(e.referenced_fields)) {
+        e.relations.clear();
+        e.pending_relations.clear();
+        e.referenced_fields.clear();
+        if (e.cli || e.context.decode_field)
+            e.all_fields = !statement_field_references(body, e.referenced_fields);
+        e.views_running.push_back(key);
+    }
+    ~ViewScope() {
+        execution.views_running.pop_back();
+        execution.relations = std::move(relations);
+        execution.pending_relations = std::move(pending);
+        execution.all_fields = all_fields;
+        execution.referenced_fields = std::move(referenced_fields);
+    }
+    ViewScope(const ViewScope&) = delete;
+    ViewScope& operator=(const ViewScope&) = delete;
+};
+
+const QueryResult* materialize_view(QueryExecution& execution, const std::string& key,
+                                    const std::string& body, const std::string& label) {
+    const auto done = execution.view_results.find(key);
+    if (done == execution.view_results.end()) {
+        const auto& chain = execution.views_running;
+        if (std::find(chain.begin(), chain.end(), key) != chain.end()) {
+            std::string path;
+            for (const auto& name : chain) path += name + " -> ";
+            diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: " << label
+                << " reads itself (" << path << key << ").\n";
+            return nullptr;
+        }
+        QueryResult rows;
+        bool ran = false;
+        {
+            const ViewScope scope(execution, key, body);
+            ran = try_execute_select(execution, body, &rows) && rows.ok;
+        }
+        if (!ran) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << label << " failed.\n";
+            return nullptr;
+        }
+        const std::size_t count = rows.rows.size();
+        std::string error;
+        if (!register_relation(execution, key, std::move(rows), {}, error)) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << label << ": " << error << ".\n";
+            return nullptr;
+        }
+        execution.view_results[key] = execution.relations[key];
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << label << " run once -- "
+            << count << " row(s), kept in memory for the statement.\n";
+    }
+    execution.relations[key] = execution.view_results[key];
+    execution.pending_relations.erase(key);
+    return execution.relations[key].get();
+}
+
 const QueryResult* materialize_pending_relation(QueryExecution& execution, const std::string& key) {
     const auto it = execution.pending_relations.find(key);
     if (it == execution.pending_relations.end()) return nullptr;
     const auto pending = it->second;   // keep it alive while it runs
+    if (pending->view) return materialize_view(execution, key, pending->body, pending->label);
     if (pending->running) {
         diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: " << pending->label
             << " reads itself; recursive WITH is not supported.\n";
@@ -12977,6 +13077,15 @@ xbase::DbArea* dml_resolve_table(const std::string& name) {
     return context.resolve ? context.resolve(name) : nullptr;
 }
 
+// DQ-0263, choice V-g: a view is read-only.
+bool dml_refuse_view(const std::string& name) {
+    const DmlContext& context = current_dml_context();
+    if (!context.cli || !context.cli->find_view(name)) return false;
+    dml_error(DiagnosticCode::Unsupported) << "SQLSEL: '" << name
+        << "' is a view, and a view is read-only. Change the table it reads.\n";
+    return true;
+}
+
 detail::CliScopePtr dml_restore_cursors() {
     DmlContext& context = current_dml_context();
     return context.cli ? context.cli->restore_cursors() : nullptr;
@@ -14397,6 +14506,7 @@ bool execute_insert_statement(const std::string& statement) {
     }
     table.area = dml_resolve_table(table.name);
     if (!table.area) {
+        if (dml_refuse_view(table.name)) return true;
         dml_error(DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table.name << "' is not open in the current workspace.\n";
         return true;
     }
@@ -14525,6 +14635,7 @@ bool execute_update_statement(const std::string& statement) {
     }
     table.area = dml_resolve_table(table.name);
     if (!table.area) {
+        if (dml_refuse_view(table.name)) return true;
         dml_error(DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table.name << "' is not open in the current workspace.\n";
         return true;
     }
@@ -14668,6 +14779,7 @@ bool execute_delete_statement(const std::string& statement) {
     }
     table.area = dml_resolve_table(table.name);
     if (!table.area) {
+        if (dml_refuse_view(table.name)) return true;
         dml_error(DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table.name << "' is not open in the current workspace.\n";
         return true;
     }

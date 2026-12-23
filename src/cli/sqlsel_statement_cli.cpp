@@ -15,6 +15,7 @@
 #include "xbase.hpp"
 #include "workarea_util.hpp"
 #include "cli/workarea_cursor_restore.hpp"
+#include "cli/workspace_views.hpp"   // DQ-0263
 #include "cli/settings.hpp"      // WM-3e-3: SET INDEXTXN; SET VERBOSE
 #include "sqlsel/mode.hpp"       // WM-3e-3: SET MODE SQL
 
@@ -56,6 +57,7 @@ const CliHooks& cli_hooks() {
         &dottalk::refill_tuple_from_plan,
         &sql_mode_on,
         &index_txn_on,
+        &find_workspace_view,
     };
     return hooks;
 }
@@ -69,6 +71,15 @@ xbase::DbArea* resolve_sqlsel_area(const std::string& name) {
     if (current < 0 || current >= xbase::MAX_AREA) return nullptr;
     const std::uint64_t workspace = engine->area(current).wsHandle();
     return cli::find_open_area_in_workspace_ci(name, workspace, "SQLSEL table");
+}
+
+const std::string* find_workspace_view(const std::string& name) {
+    auto* engine = shell_engine();
+    if (!engine) return nullptr;
+    const int current = engine->currentArea();
+    if (current < 0 || current >= xbase::MAX_AREA) return nullptr;
+    const auto* view = cli::views::find(engine->area(current).wsHandle(), name);
+    return view ? &view->text : nullptr;
 }
 
 }} // namespace sqlsel::detail

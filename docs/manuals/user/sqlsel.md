@@ -588,6 +588,35 @@ WITH name may read an earlier one. Both may be join inputs (INNER, LEFT, CROSS);
 hash joins and WHERE pushdown apply, index seeks do not. `WITH RECURSIVE` and
 `LATERAL` are refused.
 
+### Views: a SELECT saved under a name (added 2026-12-22 PT)
+
+`VIEW ADD` keeps a SELECT under a name in the current workspace. SQLsel then
+reads that name like a table:
+
+```text
+VIEW ADD HONORS AS SELECT SID, LNAME, GPA FROM STUDENTS WHERE GPA >= 3.5
+SQLSEL SELECT LNAME FROM HONORS ORDER BY LNAME
+VIEW LIST
+VIEW SHOW HONORS
+VIEW DROP HONORS
+```
+
+- A view holds no rows. It runs again for each statement that reads it, once per
+  statement, so it always shows the tables as they are now. SQLsel says so:
+  `SQLSEL: view HONORS run once -- 12 row(s), kept in memory for the statement.`
+- It can be filtered, joined, grouped, used in a subquery, and read by another
+  view. A view that would read itself is refused by name.
+- It is read-only. INSERT, UPDATE and DELETE on a view are refused; change the
+  table it reads.
+- `VIEW ADD` refuses the name of a view or open table that is already there. If
+  a table of that name is opened later, SQLsel reads the table and says so. A
+  WITH name in the statement wins over a view.
+- `VIEW ADD` does not run the SELECT. It warns when a table is not open, and a
+  misspelled column shows when the view is read.
+- It belongs to one workspace, and `WORKSPACE CLOSE` removes it. `WORKSPACE
+  SAVE` does not write views yet, and `DESCRIBE` does not read them yet.
+- ODBC, JDBC and the server do not see views.
+
 ### Dates with a time, to the millisecond (added 2026-12-22 PT)
 
 A datetime (`T`) field holds UTC, to the millisecond. It shows as
@@ -910,6 +939,7 @@ works, with a worked block:
 | correlation to a single-table outer scope | implemented and counted |
 | correlation to a joined outer scope | implemented (2026-12-11) |
 | derived tables in FROM and non-recursive WITH | implemented, kept in memory per statement (2026-12-11) |
+| views: `VIEW ADD <name> AS SELECT ...`, read-only, per workspace | implemented (2026-12-22); not saved with the workspace yet |
 | WITH RECURSIVE, LATERAL | refused |
 | INSERT/UPDATE/DELETE | implemented through house write machinery |
 | write to a declared PRIMARY key | refused; keys are minted at append (2026-09-07) |
