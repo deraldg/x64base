@@ -22,7 +22,9 @@
 ;     a buffered change); T9, T10 parent delete refused; T11 RECALL of a child;
 ;     T12 CASCADE (FK3); T13 self reference; T14 two fields; T15 parent not
 ;     open; T16..T18 OVERWRITE, ZAP and ERASE of a parent; T19 DDL SEED. T20 is
-;     read from FKEY-LIST: FKEY LIST names FK_FKC_FKP (FK1).
+;     read from FKEY-LIST: FKEY LIST names FK_FKC_FKP (FK1). T21, T22: parent
+;     and child open in two workspaces of one session, asked from each side; G15
+;     is their guard. A foreign key belongs to the tables, not to a workspace.
 ;
 ; NOT CLAIMED here: two sessions at once (tools/checks/fkey_two_sessions.py);
 ; SET NULL (no word for it in the schema yet; FK3 adds its arm); ODBC
@@ -32,7 +34,7 @@
 ; IMPORTSQL maps CSV columns by POSITION, not by header name, so FKI keeps its
 ; reference first and its key last.
 ; Fixture systems/fkey_fixture: schemas + CSVs tracked; the tables under dbf/
-; are erased at both ends. Mints no workspace catalog row.
+; are erased at both ends. Its two workspaces are saved in a scratch catalog.
 ; ============================================================
 SET ECHO OFF
 STOP_ON_ERROR OFF
@@ -213,6 +215,27 @@ SQLSEL INSERT INTO FKC (P_ID,TXT) VALUES (96,'CLOSEDP')
 GO BOTTOM
 ? "FKY_T15_orphan_refused_with_parent_not_open:" + (ALLTRIM(TXT) <> "CLOSEDP")
 CLOSE
+
+WORKSPACE NEW FKYWSP
+USE FKP
+WORKSPACE NEW FKYWSC
+USE FKC
+SQLSEL INSERT INTO FKC (P_ID,TXT) VALUES (8,'WSOK')
+GO BOTTOM
+? "FKY_G15_child_of_a_parent_in_another_workspace_lands:" + (ALLTRIM(TXT) = "WSOK" .AND. P_ID = 8)
+SQLSEL INSERT INTO FKC (P_ID,TXT) VALUES (95,'WSORPH')
+GO BOTTOM
+? "FKY_T21_orphan_refused_with_parent_in_another_workspace:" + (ALLTRIM(TXT) <> "WSORPH")
+WORKSPACE SWITCH FKYWSP
+SQLSEL DELETE FROM FKP WHERE ID = 8
+GO 8
+? "FKY_T22_parent_of_a_child_in_another_workspace_stays:" + (ID = 8 .AND. .NOT. DELETED())
+CLOSE
+WORKSPACE SWITCH FKYWSC
+CLOSE
+WORKSPACE SWITCH DEFAULT
+WORKSPACE DESTROY FKYWSC
+WORKSPACE DESTROY FKYWSP
 
 DDL CREATE DBF X64 ../systems/fkey_fixture/dbf/FKZ.dbf FROM systems/fkey_fixture/FKZ.schema.json OVERWRITE SEED CSV systems/fkey_fixture/FKZNEW.csv
 SELECT 1
