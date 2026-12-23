@@ -293,3 +293,38 @@ postgresql.org/about/featurematrix/detail/392/ (UNIQUE NULLS NOT DISTINCT).
     `primary_key` names and documents `keys`.
   - Not yet: MINIDB travel (WORKSPACE SAVE ... MINIDB carries SYSRULE/SYSRULEBIND but
     not SYSKEY/SYSKEYFLD), ODBC SQLStatistics rows, DDICT/harvest and DIFF COPY.
+- 2026-12-23 PT, K2: duplicates on a multi-field key are FOUND, through an index of the
+  key's own. Still not refused (that is K3).
+  - Ruling K-g revised by the owner's card "Key index of its own" (2026-12-23 PT): not a
+    tag in the structural CDX/CNX/LMDB. Each multi-field PRIMARY key (`PK_<TABLE>`) and
+    each UNIQUE key in SYSKEY gets one LMDB env at `<LMDB root>/<stem>.kix/<KEY_NAME>/`
+    (xindex::LmdbBackend, duplicate keys sorted, value = record number) plus `stamp.txt`
+    (key name, parts, table rows, bytes and time). SET ORDER, SEEK, the CDX/CNX order
+    builders and REINDEX are untouched (curriculum), so REINDEX does not rebuild a key
+    index; the check rebuilds it whenever the stamp no longer matches the table.
+  - Key bytes: each part at its fixed length, end to end. C/V parts are the raw padded
+    text, case kept (an exact compare, unlike the upper-cased CDX tags); other types use
+    `xindex::lmdbkey::base_key`. A row with a NULL part is left out (NULLS DISTINCT, the
+    SQL default); a deleted row is kept, because RECALL can bring it back.
+  - A build without LMDB (`DOTTALK_INDEX_MODE=NONE`) answers the same question by a
+    table scan and says "table scan" where the LMDB build says "key index".
+  - Prior art reused instead of a new verb (owner, "look for prior art for a unique
+    command"): `VALIDATE UNIQUE KEY <name>|ALL [FOR <condition>]` checks one key or all;
+    bare `VALIDATE UNIQUE` checks the unique fields and then the keys; bare `SET UNIQUE`
+    lists the keys after the unique fields. REPAIR stays a FIELD option (it renumbers one
+    numeric field). Code: `include/cli/key_index.hpp`, `src/cli/key_index.cpp`,
+    `src/cli/cmd_validate_unique.cpp`, `src/cli/cmd_setunique.cpp`.
+  - Filters (owner, "remember we have filters too"): SET FILTER never hides a row from a
+    key check, and a note says so when one is on. `FOR <condition>` (the shared
+    `cli::scan::RowMatcher`) checks part of a table: a duplicate counts only when two or
+    more of its rows match, and every result line names the condition.
+  - ERASE and DDL CREATE ... OVERWRITE remove `<stem>.kix` with the table
+    (`table_companions.hpp`; file set row 28 in `TABLE_FILE_SET_BOM_SCOPING_V1.md`).
+  - KEYS guard G14: SET UNIQUE lists UQ_PO_LINE, the clean check, a repeated (100, 1) at
+    records 1 and 4, the FOR check, the check under SET FILTER, an unknown key name.
+  - Option for the owner, not built: a FILTERED unique key (a key that applies only to
+    some rows, like a PostgreSQL partial unique index or a FoxPro `INDEX ... FOR`). Cost:
+    a FOR_EXPR column in SYSKEY, a key index holding only the matching rows, and in K3
+    every write evaluates the condition before and after to know whether the row enters
+    or leaves the key. INDEX ON has no FOR clause today, so there is no index-side prior
+    art to reuse.

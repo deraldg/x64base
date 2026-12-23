@@ -222,8 +222,7 @@ What a PR's author does differently:
       NEW,"Read the memo file, too",feature,AIF-212,P3,M
       ```
 
-  A PR that is to merge alone still edits the file, because only a batch reads
-  the block.
+  If the owner merges the PR on its own, the next batch writes its rows.
 * **Do not merge `development` in just to keep up.** Do it only when the batch
   left the PR out because of a clash. New or reworded rows in the portal search map
   and the AIF intake queue join by themselves; two PRs that reword one row do not.

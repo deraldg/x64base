@@ -35,6 +35,7 @@
 // usage:
 //   VALIDATE UNIQUE USAGE
 //   VALIDATE UNIQUE FIELD <name> [IGNORE DELETED] [REPAIR] [REPORT TO <path>]
+//   VALIDATE UNIQUE KEY <name>|ALL [FOR <condition>]
 //
 // examples:
 //   VALIDATE UNIQUE FIELD SID
@@ -47,6 +48,14 @@
 //   REPAIR currently supports numeric/autokey-style fields only.
 //   REPORT TO writes a duplicate report file.
 //   Without REPAIR this command scans and reports only.
+//   KEY <name>|ALL (DQ-0149 K2) checks a multi-field primary key (PK_<TABLE>)
+//     or a UNIQUE key from the table's database, from its key index (rebuilt
+//     first when the table changed). Deleted rows count; rows with a NULL part
+//     do not; character parts compare exactly. VALIDATE UNIQUE with no FIELD
+//     checks those keys after the unique fields. FOR <condition> checks
+//     only the rows it selects (a duplicate needs two matching rows; the
+//     result names the condition). SET FILTER does not apply to key checks;
+//     a note says so when one is on.
 //
 // risk:
 //   requires_open_table: yes except usage
@@ -59,6 +68,9 @@
 //   RULE
 //
 
+#include "cli/key_index.hpp"
+#include "cli/scan_selector.hpp"
+#include "filters/filter_registry.hpp"
 #include <sstream>
 #include <string>
 #include <iostream>
@@ -68,6 +80,7 @@
 #include <cctype>
 #include <algorithm>
 #include <limits>
+#include <memory>
 
 #include "xbase.hpp"
 #include "textio.hpp"
@@ -83,6 +96,7 @@ static void print_validate_unique_usage()
         << "  VALIDATE UNIQUE USAGE\n"
         << "  VALIDATE UNIQUE                (all fields declared via SET UNIQUE)\n"
         << "  VALIDATE UNIQUE FIELD <name> [IGNORE DELETED] [REPAIR] [REPORT TO <path>]\n"
+        << "  VALIDATE UNIQUE KEY <name>|ALL [FOR <condition>]\n"
         << "Examples:\n"
         << "  VALIDATE UNIQUE FIELD SID\n"
         << "  VALIDATE UNIQUE FIELD EMAIL IGNORE DELETED\n"
@@ -220,6 +234,74 @@ static void report_repair_exceptions(const std::vector<std::int64_t>& skipped,
     }
 }
 
+// DQ-0149 K2: a key check reads every row whatever SET FILTER says (an
+// official check must not skip rows because a filter happens to be on); say so
+// when a filter is on, so the reader knows the filter did not apply.
+static void note_filter_ignored(xbase::DbArea& A)
+{
+    if (filter::has_active_filter(&A))
+        std::cout << "VALIDATE: note - SET FILTER is on; key checks read every row "
+                     "(VALIDATE UNIQUE KEY <name> FOR <condition> checks part of the table).\n";
+}
+
+// DQ-0149 K2: one key's duplicates, from its key index (cli/key_index.hpp).
+//
+// for_text/match (optional): check only the rows a FOR condition selects. The
+// key index still covers every row; a duplicate group counts only when two or
+// more of its rows match, and every result line names the condition, so a
+// partial check never reads as the whole-table answer.
+static void validate_one_key(xbase::DbArea& A, const dottalk::keys::KeyDef& k,
+                             const std::string& for_text = std::string(),
+                             cli::scan::RowMatcher* match = nullptr)
+{
+    dottalk::keys::KeyReport rep;
+    std::string err;
+    const std::string label = "key " + k.name + " (" + dottalk::keys::join_fields(k) + ")";
+    if (!dottalk::keys::check_key(A, k, rep, err)) {
+        std::cout << "VALIDATE: " << label << " could not be checked: " << err << "\n";
+        return;
+    }
+    std::string how = rep.source + (rep.rebuilt ? ", rebuilt" : "");
+    if (rep.null_rows) how += "; " + std::to_string(rep.null_rows) + " row(s) with a NULL part left out";
+    std::string among;
+    if (match && match->active()) {
+        std::vector<dottalk::keys::DuplicateGroup> kept;
+        for (auto& g : rep.duplicates) {
+            dottalk::keys::DuplicateGroup m;
+            m.value = g.value;
+            for (const auto r : g.recnos) {
+                if (!A.gotoRec(static_cast<int32_t>(r))) continue;
+                (void)A.readCurrent();
+                if (match->test(A)) m.recnos.push_back(r);
+            }
+            if (m.recnos.size() >= 2) kept.push_back(std::move(m));
+        }
+        rep.duplicates = std::move(kept);
+        among = " among rows FOR " + for_text;
+        if (match->eval_error_rows())
+            how += "; " + std::to_string(match->eval_error_rows())
+                 + " row(s) where the condition could not be evaluated: " + match->eval_error();
+    }
+    if (rep.duplicates.empty()) {
+        if (among.empty())
+            std::cout << "VALIDATE: OK - " << label << " is unique across " << rep.rows
+                      << " record(s) [" << how << "].\n";
+        else
+            std::cout << "VALIDATE: OK - " << label << " is unique" << among << " (the key covers "
+                      << rep.rows << " record(s)) [" << how << "].\n";
+        return;
+    }
+    std::cout << "VALIDATE: Found " << rep.duplicates.size() << " duplicate value(s) on " << label
+              << among << " [" << how << "]; declared, not refused yet.\n";
+    for (const auto& g : rep.duplicates) {
+        std::string recs;
+        const std::size_t show = std::min<std::size_t>(g.recnos.size(), 10);
+        for (std::size_t i = 0; i < show; ++i) recs += (i ? ", " : "") + std::to_string(g.recnos[i]);
+        if (g.recnos.size() > show) recs += ", ... (" + std::to_string(g.recnos.size()) + " records)";
+        std::cout << "  dup value='" << g.value << "' at records " << recs << "\n";
+    }
+}
+
 void cmd_VALIDATE_UNIQUE(xbase::DbArea& A, std::istringstream& in) {
     std::string tok1, tok2;
     if (!(in >> tok1)) {
@@ -243,7 +325,10 @@ void cmd_VALIDATE_UNIQUE(xbase::DbArea& A, std::istringstream& in) {
                 return;
             }
             const auto declared = unique_reg::list_unique_fields(A);
-            if (declared.empty()) {
+            // DQ-0149 K2: a multi-field PRIMARY key and the UNIQUE keys stored
+            // in the table's database are declared keys too.
+            const auto keys = dottalk::keys::table_keys(A);
+            if (declared.empty() && keys.empty()) {
                 std::cout << "VALIDATE: no unique fields declared for this "
                              "table. Use SET UNIQUE FIELD <name> ON|PRIMARY, "
                              "or VALIDATE UNIQUE FIELD <name>.\n";
@@ -253,6 +338,8 @@ void cmd_VALIDATE_UNIQUE(xbase::DbArea& A, std::istringstream& in) {
                 std::istringstream sub("UNIQUE FIELD " + f);
                 cmd_VALIDATE_UNIQUE(A, sub);
             }
+            if (!keys.empty()) note_filter_ignored(A);
+            for (const auto& k : keys) validate_one_key(A, k);
             return;
         }
         print_validate_unique_usage();
@@ -262,6 +349,59 @@ void cmd_VALIDATE_UNIQUE(xbase::DbArea& A, std::istringstream& in) {
     const std::string T2 = upcopy(tok2);
     if (T1 == "UNIQUE" && (T2 == "USAGE" || T2 == "HELP" || T2 == "?")) {
         print_validate_unique_usage();
+        return;
+    }
+
+    // DQ-0149 K2: VALIDATE UNIQUE KEY <name>|ALL -- one multi-field PRIMARY
+    // key (PK_<TABLE>) or UNIQUE key, or all of them, from its key index.
+    if (T1 == "UNIQUE" && T2 == "KEY") {
+        std::string name;
+        if (!(in >> name)) {
+            std::cout << "VALIDATE: Expected a key name or ALL (SET UNIQUE lists the keys).\n";
+            return;
+        }
+        std::string extra, for_text;
+        if (in >> extra) {
+            if (upcopy(extra) != "FOR") {
+                std::cout << "VALIDATE: KEY takes only FOR <condition>; '" << extra
+                          << "' is not accepted (REPAIR renumbers one numeric field, so it is FIELD only).\n";
+                return;
+            }
+            std::getline(in, for_text);
+            const auto b = for_text.find_first_not_of(" \t");
+            for_text = (b == std::string::npos) ? std::string() : for_text.substr(b);
+            while (!for_text.empty() && (for_text.back() == ' ' || for_text.back() == '\t' || for_text.back() == '\r'))
+                for_text.pop_back();
+            if (for_text.empty()) {
+                std::cout << "VALIDATE: FOR needs a condition.\n";
+                return;
+            }
+        }
+        if (!A.isOpen()) {
+            std::cout << "VALIDATE: No file open.\n";
+            return;
+        }
+        std::unique_ptr<cli::scan::RowMatcher> match;
+        if (!for_text.empty()) {
+            try {
+                match = std::make_unique<cli::scan::RowMatcher>(A, for_text);
+            } catch (const std::exception& e) {
+                std::cout << "VALIDATE: FOR condition refused: " << e.what() << "\n";
+                return;
+            }
+        } else {
+            note_filter_ignored(A);
+        }
+        const std::string N = upcopy(name);
+        int n = 0;
+        for (const auto& k : dottalk::keys::table_keys(A)) {
+            if (N == "ALL" || N == k.name) { validate_one_key(A, k, for_text, match.get()); ++n; }
+        }
+        if (n == 0) {
+            std::cout << "VALIDATE: " << (N == "ALL" ? std::string("this table has no multi-field primary key and no UNIQUE key")
+                                                     : "no key " + N + " on this table")
+                      << " (SET UNIQUE lists its keys; a one-field key is checked with VALIDATE UNIQUE FIELD).\n";
+        }
         return;
     }
 

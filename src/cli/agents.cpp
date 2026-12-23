@@ -112,6 +112,24 @@ std::vector<Agent> build_registry()
     c.interact = interact_cleanup;
     v.push_back(c);
 
+    Agent h;
+    h.id = "CHARTS";
+    h.inline_ok = true;
+    h.interactive_ok = true;
+    h.effect = Effect::Produce;
+    h.engine = Engine::LocalAi;
+    h.perm = "none of its own: reads only a table the caller has open, writes only under TMP/agents; "
+             "asks the house model server on 127.0.0.1 only, never a hosted AI; NOAI asks nothing";
+    h.inputs = "<alias> [NOAI] [ASK]";
+    h.output = "report, and TMP/agents/<alias>_charts.dts (the suggested AGENT MERMAID lines, runnable)";
+    h.scope = "TMP/agents (write)";
+    h.status = "active";
+    h.phase = "A5 -- rules first, the house AI picks when it answers, ASK offers to draw each";
+    h.summary = "Suggests which charts of a table are worth drawing: rules from the data first, then the house AI's picks when the server answers.";
+    h.run = run_charts;
+    h.interact = interact_charts;
+    v.push_back(h);
+
     return v;
 }
 

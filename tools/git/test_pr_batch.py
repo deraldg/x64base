@@ -187,10 +187,11 @@ class JoinTests(unittest.TestCase):
         self.git("checkout", "-q", "development")
         return p
 
-    def join(self, *prs):
+    def join(self, *prs, alone=()):
         wt = Path(self.tmp.name) / "wt"
         batch = pb.choose(pq.order_queue(list(prs)), "development", set(), 9, code=lambda p: True)
-        return pb.join(self.root, wt, "claude/batch-t", "origin/development", batch, "o", "2026-12-22"), wt
+        return pb.join(self.root, wt, "claude/batch-t", "origin/development", batch, "o", "2026-12-22",
+                       list(alone)), wt
 
     def test_rows_join_and_a_text_clash_leaves_one_out(self):
         b, wt = self.join(
@@ -225,6 +226,28 @@ class JoinTests(unittest.TestCase):
         self.assertEqual([p.number for p in b.taken], [1, 2])
         self.assertEqual([why for _, why in b.left], [f"it clashes in {f}: the row for a was removed or renamed"])
         self.assertEqual((wt / f).read_text(encoding="utf-8"), "| a | 1 |\n| b | 2 |\n| c | 3 |\n")
+
+    def test_rows_of_a_pull_request_merged_on_its_own(self):
+        new = "```dev-queue\nITEM,TITLE,KIND,LANE,PRIORITY,SIZE\nNEW,%s,fix,AIF-082,P3,S\n```"
+        b, wt = self.join(self.lane(1, {"b.txt": "b\n"}, new % "second"),
+                          alone=[(8, new % "first"), (9, "Item: DQ-0001"), (10, new % "bad" + "\n```dev-queue\nX\n1\n```")])
+        text = (wt / pb.QUEUE_CSV).read_text(encoding="utf-8")
+        self.assertRegex(text, r"(?m)^DQ-0003,first,.*PR 8,")
+        self.assertRegex(text, r"(?m)^DQ-0004,second,.*PR 1,")
+        self.assertRegex(text, r"(?m)^DQ-0001,.*,done,")
+        self.assertEqual(b.rows_from, [8, 9])   # 10 failed, so the next batch tries it again
+        self.assertIn("\nQueue rows from: #8, #9\n", pb.render(b, "development"))
+
+    def test_which_merged_pull_requests_still_have_rows_to_write(self):
+        def closed(n, body, merged="2026-12-22T10:00:00Z", base="development"):
+            return {"number": n, "body": body, "merged_at": merged, "base": {"ref": base}}
+        item = "Item: DQ-0001"
+        got = pb.merged_alone([
+            closed(1, item, "2026-12-22T12:00:00Z"), closed(2, item, base=pq.SITE_BRANCH), closed(3, "no rows"),
+            closed(4, item, None), closed(5, item, "2026-12-01T10:00:00Z"), closed(6, item, base="claude/x"),
+            closed(7, item), closed(8, item), closed(9, "Batch of: #7\nQueue rows from: #8\n"),
+            closed(10, "Batch of: #1\n", None)], "2026-12-20T00:00:00Z")
+        self.assertEqual([c["number"] for c in got], [2, 1])
 
     def test_one_number_for_two_items_leaves_the_second_out(self):
         b, _ = self.join(self.lane(1, {pb.QUEUE_CSV: table(row(1), row(2), row(3, "x"))}),
