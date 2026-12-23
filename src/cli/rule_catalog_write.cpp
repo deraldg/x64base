@@ -140,6 +140,7 @@ std::vector<FieldSpec> sysrulebind_fields()
     add_c(f, "ACTIVE", 1);
     add_c(f, "VER_AT", 20);
     add_c(f, "BY_MEMBER", 48);
+    add_c(f, "DEF_VAL", kMaxDefaultLen);   // AIF-184 RD3, last so older readers see the columns they know
     return f;
 }
 
@@ -161,6 +162,7 @@ std::string get(const xbase::DbArea& a, const char* name)
 bool put(xbase::DbArea& a, const char* name, const std::string& v, std::string& err)
 {
     const int i = idx1(a, name);
+    if (!i && v.empty()) return true;   // an older catalog without the column holds the same nothing
     if (!i) { err = std::string("RULE: catalog column missing: ") + name; return false; }
     if (!a.set(i, v)) { err = std::string("RULE: cannot set ") + name; return false; }
     return true;
@@ -204,6 +206,7 @@ std::vector<std::pair<const char*, std::string>> binding_image(const Binding& b)
         {"MESSAGE", opt_or_empty(b.ov.message)},
         {"REQ_OVR", opt_or_empty(b.ov.required)},
         {"UNIQUE_FLG", b.unique ? "T" : ""},
+        {"DEF_VAL", opt_or_empty(b.ov.default_value)},
     };
 }
 
@@ -269,6 +272,85 @@ bool supersede(const fs::path& path, const char* id_col, Match&& match,
     return ok;
 }
 
+bool default_fits(const std::optional<std::string>& v, std::string& err)
+{
+    if (!v || v->size() <= kMaxDefaultLen) return true;
+    err = "RULE: a DEFAULT holds at most " + std::to_string(kMaxDefaultLen) + " characters; this one has " +
+          std::to_string(v->size());
+    return false;
+}
+
+// RD3: a SYSRULEBIND made before it has no DEF_VAL column. The first binding
+// that needs one rebuilds the table with it: every row, history included, is
+// copied into a new file that then takes the old one's place. A row another
+// process adds between the copy and the swap shows as a longer old file, and
+// then the old file goes back.
+bool ensure_default_column(const fs::path& bind, std::string& err)
+{
+    const std::string busy = "RULE: SYSRULEBIND is in use, so the DEFAULT column could not be added; try again";
+    fs::path fresh = bind, aside = bind;
+    fresh.replace_filename("SYSRULEBIND_RD3NEW.dbf");
+    aside.replace_filename("SYSRULEBIND_RD3OLD.dbf");
+    std::error_code ec;
+    std::uint64_t copied = 0;
+    {
+        xbase::DbArea from;
+        if (!open_rw(from, bind, err)) return false;
+        if (idx1(from, "DEF_VAL")) { from.close(); return true; }
+        if (path_is_virtual(bind.string())) {
+            from.close();
+            err = "RULE: this database lives in memory and its rule table has no DEFAULT column; "
+                  "set the default in the database on disk";
+            return false;
+        }
+        if (fs::exists(aside, ec)) {
+            from.close();
+            err = "RULE: " + aside.string() + " is left from an interrupted upgrade; check it, then remove it";
+            return false;
+        }
+        cli::fence::TableFence fence(from);
+        if (!fence.ready) { from.close(); err = busy; return false; }
+        fs::remove(fresh, ec);
+        bool ok = create_x64(fresh, "SYSRULEBIND", sysrulebind_fields(), err);
+        xbase::DbArea to;
+        ok = ok && open_rw(to, fresh, err);
+        copied = from.recCount64();
+        for (std::uint64_t r = 1; ok && r <= copied; ++r) {
+            ok = from.gotoRec64(r) && from.readCurrent() && cli::fence::append_fenced(to, &err);
+            for (const auto& f : from.fields()) ok = ok && put(to, f.name.c_str(), get(from, f.name.c_str()), err);
+            ok = ok && to.writeCurrent();
+            if (ok && from.isDeleted()) ok = to.deleteCurrent();
+        }
+        if (to.isOpen()) to.close();
+        from.close();
+        if (!ok) {
+            if (err.empty()) err = "RULE: SYSRULEBIND could not be copied to add the DEFAULT column";
+            fs::remove(fresh, ec);
+            return false;
+        }
+    }
+    fs::rename(bind, aside, ec);
+    if (ec) { fs::remove(fresh, ec); err = busy; return false; }
+    bool same = false;
+    try {
+        xbase::DbArea old;
+        old.open(aside.string(), xbase::DbArea::OpenMode::ReadOnly);
+        same = old.recCount64() == copied;
+        old.close();
+    } catch (...) {}
+    if (same) fs::rename(fresh, bind, ec);
+    if (!same || ec) {
+        std::error_code back;
+        fs::rename(aside, bind, back);
+        fs::remove(fresh, back);
+        err = busy;
+        return false;
+    }
+    fs::remove(aside, ec);
+    invalidate_cache();
+    return true;
+}
+
 std::string meta_line(const char* key, const std::string& v, std::vector<std::string>& notes,
                       const std::string& where)
 {
@@ -300,6 +382,7 @@ bool ensure_catalog(const std::string& schemas_dir, std::string& err)
 
 bool put_rule(const std::string& schemas_dir, const RuleDef& r, bool& changed, std::string& err)
 {
+    if (!default_fits(r.c.default_value, err)) return false;
     if (!ensure_catalog(schemas_dir, err)) return false;
     const std::string name = up_copy(r.name);
     bool found = false;
@@ -333,7 +416,9 @@ bool drop_rule(const std::string& schemas_dir, const std::string& name_raw, std:
 
 bool put_binding(const std::string& schemas_dir, const Binding& b, bool& changed, std::string& err)
 {
+    if (!default_fits(b.ov.default_value, err)) return false;
     if (!ensure_catalog(schemas_dir, err)) return false;
+    if (b.ov.default_value && !ensure_default_column(fs::path(schemas_dir) / "SYSRULEBIND.dbf", err)) return false;
     const std::string table = up_copy(b.table), field = up_copy(b.field);
     bool found = false;
     return supersede(fs::path(schemas_dir) / "SYSRULEBIND.dbf", "BIND_ID",
@@ -453,6 +538,14 @@ bool export_text(const std::string& schemas_dir, const std::string& out_schemas_
             kv("ENUM", b.ov.enum_csv);
             kv("PATTERN", b.ov.pattern);
             kv("REQUIRED", b.ov.required);
+            if (b.ov.default_value) {
+                const std::string& d = *b.ov.default_value;
+                const bool quote = d.find_first_of(" \t#;") != std::string::npos;
+                t << " DEFAULT=" << (quote ? "\"" + d + "\"" : d);
+                if (d.find('"') != std::string::npos)
+                    rep.notes.push_back("EXPORT: " + table + "." + field + " DEFAULT contains a quote; "
+                                        "check the exported line");
+            }
             if (b.unique) t << " UNIQUE";   // before MESSAGE, which runs to end of line
             if (b.ov.message) t << " MESSAGE=" << *b.ov.message;
             t << "\n";

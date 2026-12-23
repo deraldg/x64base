@@ -22,10 +22,14 @@
 
 #include "cli/rule_catalog.hpp"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
 namespace dottalk::constraints::rules::write {
+
+// The longest DEFAULT the catalog holds (SYSRULE.DEF_VAL, SYSRULEBIND.DEF_VAL).
+inline constexpr std::uint32_t kMaxDefaultLen = 40;
 
 struct Report {
     int rules_written = 0;

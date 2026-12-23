@@ -501,7 +501,8 @@ SELECT, `SQL_DESC_BASE_TABLE_NAME` names the table, `SQL_DESC_BASE_COLUMN_NAME`
 names the source field even under an AS alias or through a join (an expression
 keeps its alias), `SQL_DESC_LABEL` is the field's stored caption for a plain
 field copy (AIF-201 U5b), SQLColumns REMARKS is the field's stored help text,
-else NULL (U5a), `SQL_DESC_UPDATABLE` is
+else NULL (U5a), COLUMN_DEF is the field's DEFAULT rule (text and dates quoted,
+numbers bare, `CURRENT_DATE`, `CURRENT_TIMESTAMP`), else NULL (AIF-184 RD3), `SQL_DESC_UPDATABLE` is
 READWRITE_UNKNOWN for a non-key field on a writable connection, and
 `SQL_DESC_AUTO_UNIQUE_VALUE` is true for the PRIMARY key. A prepared SELECT
 is described before execution by running it once. Timestamp parameters

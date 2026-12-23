@@ -41,9 +41,9 @@
 //   RULE PATHS
 //   RULE IMPORT [IN <dir>]
 //   RULE EXPORT [TO <dir>] [IN <dir>] [CONFIRM]
-//   RULE DEFINE <name> [MIN v] [MAX v] [ENUM a,b,c] [PATTERN re] [DEFAULT v] [REQUIRED ON|OFF] [DESCR "text"] [IN <dir>] [MESSAGE text]
+//   RULE DEFINE <name> [MIN v] [MAX v] [ENUM a,b,c] [PATTERN re] [DEFAULT v] [REQUIRED ON|OFF] [DESCR "text"] [NOCHECK] [IN <dir>] [MESSAGE text]
 //   RULE DROP <name> [IN <dir>]
-//   RULE BIND [<table>.]<field> [TO <name>] [MIN v] [MAX v] [ENUM a,b,c] [PATTERN re] [REQUIRED ON|OFF|-] [IN <dir>] [MESSAGE text]
+//   RULE BIND [<table>.]<field> [TO <name>] [MIN v] [MAX v] [ENUM a,b,c] [PATTERN re] [DEFAULT v] [REQUIRED ON|OFF|-] [NOCHECK] [IN <dir>] [MESSAGE text]
 //   RULE UNBIND [<table>.]<field> [IN <dir>]
 //
 // examples:
@@ -53,6 +53,7 @@
 //   RULE DEFINE AGE_RANGE MIN 16 MAX 120 MESSAGE AGE must be 16 to 120
 //   RULE BIND STUDENTS.AGE TO AGE_RANGE MIN 18
 //   RULE BIND AGE MAX -
+//   RULE BIND ORDERS.TERMS DEFAULT "NET 30" REQUIRED ON
 //   RULE UNBIND STUDENTS.AGE
 //   RULE EXPORT TO tmp/rules_out
 //
@@ -62,6 +63,12 @@
 //   On BIND an override value of - clears that limit; a value left out inherits
 //   it from the rule. A bound rule name is looked up in this database, then in
 //   each database the folder sits inside (inheritance runs downward only).
+//   DEFAULT is a plain value, DATE() for today in a date field, or DATETIME()
+//   for now in a date-time field. On BIND it is that table's own default. It
+//   must fit the field, or the command is refused.
+//   Making a field REQUIRED is refused while rows of the table are blank or
+//   NULL in it, and the rows are listed; NOCHECK binds it anyway, for new rows.
+//   VALIDATE RULES lists the rows that break a rule.
 //   IMPORT and every authoring verb create the catalog on first use; from then
 //   on the catalog is the database's only rule source and the text files are a
 //   seed and an export format. A change never edits a row: the old version is
@@ -81,6 +88,7 @@
 #include "cli/field_constraints.hpp"
 #include "cli/rule_catalog.hpp"
 #include "cli/rule_catalog_write.hpp"
+#include "cli/rule_declare.hpp"
 #include "xbase.hpp"
 
 #include <algorithm>
@@ -321,15 +329,18 @@ void print_usage()
         << "  RULE IMPORT [IN <dir>]\n"
         << "  RULE EXPORT [TO <dir>] [IN <dir>] [CONFIRM]\n"
         << "  RULE DEFINE <name> [MIN v] [MAX v] [ENUM a,b,c] [PATTERN re] [DEFAULT v]\n"
-        << "              [REQUIRED ON|OFF] [DESCR \"text\"] [IN <dir>] [MESSAGE text]\n"
+        << "              [REQUIRED ON|OFF] [DESCR \"text\"] [NOCHECK] [IN <dir>] [MESSAGE text]\n"
         << "  RULE DROP <name> [IN <dir>]\n"
         << "  RULE BIND [<table>.]<field> [TO <name>] [MIN v] [MAX v] [ENUM a,b,c]\n"
-        << "            [PATTERN re] [REQUIRED ON|OFF|-] [IN <dir>] [MESSAGE text]\n"
+        << "            [PATTERN re] [DEFAULT v] [REQUIRED ON|OFF|-] [NOCHECK] [IN <dir>] [MESSAGE text]\n"
         << "  RULE UNBIND [<table>.]<field> [IN <dir>]\n"
         << "Notes:\n"
         << "  - A database is a folder with a schemas folder; IN <dir> names one,\n"
         << "    otherwise the current table's own database is used.\n"
         << "  - On BIND, - clears a limit; a value left out inherits it from the rule.\n"
+        << "  - DEFAULT is a plain value, DATE() (today) or DATETIME() (now); it must fit the field.\n"
+        << "  - REQUIRED is refused while rows are blank in the field; NOCHECK binds it anyway.\n"
+        << "    VALIDATE RULES lists the rows that break a rule.\n"
         << "  - MESSAGE takes the rest of the line, so it comes last.\n";
 }
 
@@ -483,6 +494,7 @@ void rule_define(xbase::DbArea& A, std::istringstream& S)
     const std::string dir = target_schemas(A, a.toks, "DEFINE", err);
     if (dir.empty()) { std::cout << err << "\n"; return; }
 
+    const bool nocheck = take_flag(a.toks, "NOCHECK");
     if (auto v = take(a.toks, "MIN")) r.c.min_value = *v;
     if (auto v = take(a.toks, "MAX")) r.c.max_value = *v;
     if (auto v = take(a.toks, "ENUM")) {
@@ -502,9 +514,15 @@ void rule_define(xbase::DbArea& A, std::istringstream& S)
     if (a.message) r.c.message = *a.message;
 
     if (!seed_from_text_if_needed(dir, "DEFINE")) return;
+    std::vector<std::string> notes;
+    if (!rules::declare::check_rule(dir, r, nocheck, notes, err)) {
+        std::cout << "RULE DEFINE " << r.name << ": " << err << " Nothing was written.\n";
+        return;
+    }
     bool changed = false;
     if (!rules::write::put_rule(dir, r, changed, err)) { std::cout << err << "\n"; return; }
     std::cout << "RULE DEFINE " << r.name << ": " << (changed ? "written" : "unchanged") << " in " << dir << "\n";
+    print_notes(notes);
 }
 
 void rule_drop(xbase::DbArea& A, std::istringstream& S)
@@ -551,10 +569,15 @@ void rule_bind(xbase::DbArea& A, std::istringstream& S)
     if (dir.empty()) { std::cout << err << "\n"; return; }
 
     if (auto v = take(a.toks, "TO")) b.rule = up_copy(*v);
+    const bool nocheck = take_flag(a.toks, "NOCHECK");
     if (auto v = take(a.toks, "MIN")) b.ov.min_value = *v;
     if (auto v = take(a.toks, "MAX")) b.ov.max_value = *v;
     if (auto v = take(a.toks, "ENUM")) b.ov.enum_csv = *v;
     if (auto v = take(a.toks, "PATTERN")) b.ov.pattern = *v;
+    if (auto v = take(a.toks, "DEFAULT")) {
+        if (v->empty()) { std::cout << "RULE BIND: DEFAULT needs a value (- clears it)\n"; return; }
+        b.ov.default_value = *v;
+    }
     if (auto v = take(a.toks, "REQUIRED")) {
         b.ov.required = norm_required(*v);
         if (!b.ov.required) { std::cout << "RULE BIND: REQUIRED takes ON, OFF or -\n"; return; }
@@ -588,10 +611,16 @@ void rule_bind(xbase::DbArea& A, std::istringstream& S)
         b.unique = db->bindings.at(b.table).at(b.field).unique;
     }
 
+    std::vector<std::string> notes;
+    if (!rules::declare::check_binding(dir, b, nocheck, notes, err)) {
+        std::cout << "RULE BIND " << b.table << "." << b.field << ": " << err << " Nothing was written.\n";
+        return;
+    }
     bool changed = false;
     if (!rules::write::put_binding(dir, b, changed, err)) { std::cout << err << "\n"; return; }
     std::cout << "RULE BIND " << b.table << "." << b.field << ": " << (changed ? "written" : "unchanged")
               << " in " << dir << "\n";
+    print_notes(notes);
 }
 
 void rule_unbind(xbase::DbArea& A, std::istringstream& S)

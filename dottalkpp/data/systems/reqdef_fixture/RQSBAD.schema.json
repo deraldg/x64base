@@ -1,0 +1,13 @@
+{
+  "version": "1.0",
+  "name": "RQF",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    { "name": "TXT", "type": "C", "length": 8 },
+    { "name": "CODE", "type": "C", "length": 4, "required": true },
+    { "name": "QTY", "type": "N", "length": 4, "decimals": 0, "default": "ABC" }
+  ]
+}

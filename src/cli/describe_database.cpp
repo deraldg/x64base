@@ -48,6 +48,8 @@ ordered_json field_json(const cli::fielddisp::FieldDescription& d)
     f["nullable"] = d.nullable;
     f["primary"]  = d.primary;
     if (d.key_seq > 0 && d.key_parts >= 2) f["key_seq"] = d.key_seq;   // DQ-0149 K1
+    if (d.required) f["required"] = true;                               // AIF-184 RD3
+    if (!d.default_value.empty()) f["default"] = d.default_value;
     f["display_width"] = ordered_json{{"value", d.display_width}, {"prov", d.display_width_prov}};
     f["align"]         = ordered_json{{"value", d.align},         {"prov", d.align_prov}};
     f["caption"]       = ordered_json{{"value", d.caption},       {"prov", d.caption_prov}};
@@ -226,6 +228,7 @@ ordered_json rule_block(const xbase::DbArea& a, const fs::path& root)
                 if (b.ov.max_value) ov["max"] = *b.ov.max_value;
                 if (b.ov.enum_csv) ov["enum"] = *b.ov.enum_csv;
                 if (b.ov.pattern) ov["pattern"] = *b.ov.pattern;
+                if (b.ov.default_value) ov["default"] = *b.ov.default_value;
                 if (b.ov.message) ov["message"] = *b.ov.message;
                 o["overrides"] = std::move(ov);
             }
@@ -250,6 +253,7 @@ ordered_json rule_block(const xbase::DbArea& a, const fs::path& root)
             if (c.max_value) d["max"] = *c.max_value;
             if (!c.enum_values.empty()) d["enum"] = c.enum_values;
             if (c.pattern) d["pattern"] = *c.pattern;
+            if (c.default_value) d["default"] = *c.default_value;
             if (!c.message.empty()) d["message"] = c.message;
             found = true;
             break;

@@ -332,8 +332,10 @@ void print_field_rows(const std::vector<cli::fielddisp::FieldDescription>& fs,
                       d.display_width, d.align.c_str());
         line += buf;
         line += d.caption;
-        // Stored or domain hints that have no column of their own.
+        // The field's rule (AIF-184 RD3), and stored or domain hints, that have no column of their own.
         std::string extra;
+        if (d.required) extra += " required";
+        if (!d.default_value.empty()) extra += " default=" + d.default_value;
         if (!d.domain.empty()) extra += " domain=" + d.domain;
         if (!d.format.empty()) extra += " format=" + d.format;
         if (d.hidden)          extra += " hidden";

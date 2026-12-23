@@ -5203,7 +5203,7 @@ const std::vector<MessageDef>& all_messages()
             "COMMAND:VALIDATE",
             "STATUS",
             "INFO",
-            "Usage:\n  VALIDATE USAGE\n  VALIDATE UNIQUE USAGE\n  VALIDATE UNIQUE FIELD <name> [IGNORE DELETED] [REPAIR] [REPORT TO <path>]\n  VALIDATE UNIQUE KEY <name>|ALL [FOR <condition>]\nExamples:\n  VALIDATE UNIQUE FIELD SID\n  VALIDATE UNIQUE FIELD EMAIL IGNORE DELETED\n  VALIDATE UNIQUE FIELD SID REPAIR\n  VALIDATE UNIQUE FIELD SID REPORT TO tmp\\sid_dupes.txt\nNotes:\n  - REPAIR may mutate field values; use it intentionally.\n"
+            "Usage:\n  VALIDATE USAGE\n  VALIDATE UNIQUE USAGE\n  VALIDATE UNIQUE FIELD <name> [IGNORE DELETED] [REPAIR] [REPORT TO <path>]\n  VALIDATE UNIQUE KEY <name>|ALL [FOR <condition>]\n  VALIDATE RULES [<field>|ALL] [FOR <condition>]\nExamples:\n  VALIDATE UNIQUE FIELD SID\n  VALIDATE UNIQUE FIELD EMAIL IGNORE DELETED\n  VALIDATE UNIQUE FIELD SID REPAIR\n  VALIDATE UNIQUE FIELD SID REPORT TO tmp\\sid_dupes.txt\nNotes:\n  - REPAIR may mutate field values; use it intentionally.\n  - VALIDATE RULES lists the rows that break a field rule; it changes nothing.\n"
         },
         {
             MessageId::ValidateUnknownSubcommandText,
@@ -11807,7 +11807,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::ColorTreeLevelLineText, "en-US", "  Level {level}: {value}" },
         { MessageId::ColorTreeSetStatusText, "en-US", "TREECOLOR set to {value}" },
         { MessageId::ColorSetStatusText,    "en-US", "COLOR set to {value}" },
-        { MessageId::ValidateUsageText,     "en-US", "Usage:\n  VALIDATE USAGE\n  VALIDATE UNIQUE USAGE\n  VALIDATE UNIQUE FIELD <name> [IGNORE DELETED] [REPAIR] [REPORT TO <path>]\n  VALIDATE UNIQUE KEY <name>|ALL [FOR <condition>]\nExamples:\n  VALIDATE UNIQUE FIELD SID\n  VALIDATE UNIQUE FIELD EMAIL IGNORE DELETED\n  VALIDATE UNIQUE FIELD SID REPAIR\n  VALIDATE UNIQUE FIELD SID REPORT TO tmp\\sid_dupes.txt\nNotes:\n  - REPAIR may mutate field values; use it intentionally.\n" },
+        { MessageId::ValidateUsageText,     "en-US", "Usage:\n  VALIDATE USAGE\n  VALIDATE UNIQUE USAGE\n  VALIDATE UNIQUE FIELD <name> [IGNORE DELETED] [REPAIR] [REPORT TO <path>]\n  VALIDATE UNIQUE KEY <name>|ALL [FOR <condition>]\n  VALIDATE RULES [<field>|ALL] [FOR <condition>]\nExamples:\n  VALIDATE UNIQUE FIELD SID\n  VALIDATE UNIQUE FIELD EMAIL IGNORE DELETED\n  VALIDATE UNIQUE FIELD SID REPAIR\n  VALIDATE UNIQUE FIELD SID REPORT TO tmp\\sid_dupes.txt\nNotes:\n  - REPAIR may mutate field values; use it intentionally.\n  - VALIDATE RULES lists the rows that break a field rule; it changes nothing.\n" },
         { MessageId::ValidateUnknownSubcommandText, "en-US", "VALIDATE: unknown subcommand '{command}'." },
         { MessageId::DotHelpUsageText,      "en-US", "Usage:\n  DOTHELP\n  DOTHELP USAGE\n  DOTHELP <term>\n  HELP /DOT <term>\n" },
         { MessageId::DotHelpTitleText,      "en-US", "DOTTALK REFERENCE" },

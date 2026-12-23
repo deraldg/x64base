@@ -48,6 +48,7 @@ struct FieldInfo {
     // stored; derived hints are not reported here.
     std::string caption;
     std::string help;
+    std::string column_def;   // the field's DEFAULT rule in COLUMN_DEF form, "" for none (AIF-184 RD3)
 };
 
 // AIF-201 / AIF-196 (XWP 1.1 META kind 6): every display hint DESCRIBE reports

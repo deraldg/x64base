@@ -13,6 +13,13 @@ This project follows a lightweight form of Keep a Changelog.
 
 ### Added
 
+- Required and default values. A new row gets the DEFAULT of each field it leaves
+  out, and is refused when a REQUIRED field has no value, on every way in: APPEND,
+  INSERT, imports, SQLSEL and ODBC. Declare them with `RULE BIND ... DEFAULT v
+  REQUIRED ON`, or with `"required"` and `"default"` in a table schema and
+  `DDL CREATE DBF ... WITH RULES`. `REQUIRED ON` is refused while rows are blank
+  (`NOCHECK` overrides), and `VALIDATE RULES` lists the rows that break a rule.
+  Tables with no such rule behave as before. (AIF-184.)
 - ArcticTalk (`ARCTICTALK`, `FOXTALK`, `TVISION`) shows its version, commit and
   build time in the Command window title and in Help > About ArcticTalk.
 - ArcticTalk: step through the open windows with the back and front buttons in

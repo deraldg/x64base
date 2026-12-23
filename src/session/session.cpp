@@ -19,6 +19,7 @@
 #include "common/path_resolver.hpp"   // WM-14: a .cdx's LMDB env
 #include "cli/table_state.hpp"
 #include "cli/display_catalog_read.hpp"   // AIF-201 U5a: stored caption/help
+#include "cli/new_row.hpp"                // AIF-184 RD3: column_def
 #include "xindex/attach.hpp"
 #include "xindex/index_manager.hpp"
 #include "cnx/cnx.hpp"
@@ -711,6 +712,7 @@ std::vector<FieldInfo> Session::describe_table(const std::string& name) {
             const auto& d = descs[static_cast<std::size_t>(index - 1)];
             if (d.caption_prov != "default:name") fi.caption = d.caption;
             if (d.help_prov != "none") fi.help = d.help;
+            fi.column_def = dottalk::newrow::column_def(fi.type, d.default_value);
         }
         out.push_back(std::move(fi));
     }

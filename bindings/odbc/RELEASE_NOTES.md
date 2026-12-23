@@ -2,6 +2,15 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## Unreleased (next after 0.3.10)
+
+- **New: `SQLColumns` reports a field's DEFAULT in `COLUMN_DEF`** (AIF-184, owner
+  2026-12-23 PT): text and written-out dates in single quotes, numbers bare, a
+  logical as 1 or 0, today and now as `CURRENT_DATE` and `CURRENT_TIMESTAMP`. A
+  field with no default still reports NULL. `NULLABLE` does not change.
+- A default set on one table (`RULE BIND ... DEFAULT`) is used for new rows. Up to
+  0.3.10 the driver knows only the default of a named rule.
+
 ## 0.3.10 -- exact decimals for money
 
 Windows and Linux together, one version number and the same features. The
