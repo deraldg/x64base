@@ -132,6 +132,9 @@ add_test(NAME odbc_commit_core COMMAND odbc_commit_core_test)
 add_executable(odbc_dml_context_test tests/dml_context_test.cpp)
 target_link_libraries(odbc_dml_context_test PRIVATE x64base_session)
 add_test(NAME odbc_dml_context COMMAND odbc_dml_context_test)
+if(X64BASE_ODBC_TEST_HOOKS)   # RD_S4 (AIF-184) needs the crash point
+  target_compile_definitions(odbc_dml_context_test PRIVATE X64BASE_TEST_CRASH_HOOKS=1)
+endif()
 # AIF-201 U5b: result-set labels from the display catalog (SQL_DESC_LABEL).
 add_executable(odbc_labels_test tests/labels_test.cpp)
 target_link_libraries(odbc_labels_test PRIVATE x64base_session)

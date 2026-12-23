@@ -1,6 +1,6 @@
 # Required and default values on every new row -- plan for evaluation V1
 
-Status: **approved 2026-12-23 PT** (section 8); RD0 built. Plan: no engine code yet. Owner `member.derald`;
+Status: **approved 2026-12-23 PT** (section 8); RD0 and RD1 built (section 8). Owner `member.derald`;
 author Claude (project thread "Find what x64base lacks versus popular databases"),
 2026-12-23 PT. Read from `development` 6cc34d1; the engine was not run.
 Lane: AIF-184 (field rules per database), which named this work and left it out of scope
@@ -169,4 +169,18 @@ The SQL Server line is from general knowledge and was not looked up for this pla
   field names.** A file that lacks a column in the middle shifts every later value one field to
   the left. A missing column can only be seen as missing at the end of the row (arms T6, T7).
   RD2 should match a header by name before it decides that a column is missing.
+- 2026-12-23 PT: owner card "Start this step": RD1 approved and built. `src/cli/new_row.cpp`
+  (`dottalk::newrow::Rules`) is the one step. SQLSEL INSERT calls it per row before staging, so
+  a refusal is that statement's own (23000) and an open transaction goes on; `VALUES (DEFAULT)`
+  works. COMMIT calls it for every staged insert before the BEFORE triggers and the journal
+  marker; the defaults it fills are journaled, so crash replay writes the same row. The marked
+  place for `check_keys()` and the foreign key check follows it in `commit_prepare_area`.
+  REQUIRED_DEFAULT: 13 guards and 11 of 23 arms green.
+- RD1 choices: a field the file numbers itself (PRIMARY, UNIQUE, SID) is not asked for by
+  REQUIRED, since its number comes later; a DEFAULT on a PRIMARY key is ignored; a DEFAULT on a
+  memo field refuses the row with a message until memo defaults are built; `DATE()`, `TODAY()` and
+  `CURRENT_DATE` mean today in a D field, `DATETIME()`, `NOW()` and `CURRENT_TIMESTAMP` mean now
+  in a T field.
+- **Found, not fixed (RD2):** `SQLSEL UPDATE ... SET f = NULL` puts a NULL into a REQUIRED field
+  that is declared NULL. RD-b says REQUIRED means not NULL. RD1 covers new rows only.
 - Still owed: whether any rule catalog on Grimwood already uses REQUIRED or DEFAULT.
