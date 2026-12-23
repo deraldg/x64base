@@ -221,6 +221,7 @@ enum class RegressionValidator {
     SqlselOrderByV1,
     SqlselWhereSeekV1,
     SqlselLongDigitsV1,
+    SqlselExactDecimalV1,
     DatetimeIndexV1,
     DatetimeMsV1,
     DatetimeExchangeV1,
@@ -271,6 +272,7 @@ enum class RegressionValidator {
     DescribeV1,          // 2026-12-14 self-describing objects D1: DESCRIBE
     DescribeStoredV1,    // 2026-12-14 self-describing objects D2: stored display properties
     DescribeFitV1,       // 2026-12-15 self-describing objects D3a: DESCRIBE FIT
+    DescribeCommandV1,   // 2026-12-22 DQ-0069: DESCRIBE COMMAND
     DescribeDatabaseV1,  // 2026-12-17 metadata viewer M1: DESCRIBE DATABASE
     MetadataReportsGoldenV1, // 2026-12-17 metadata refactor R1: report goldens
     DdictFromV1,         // 2026-12-18 metadata viewer M2c: DDICT FROM <folder>
@@ -367,7 +369,8 @@ enum class RegressionValidator {
     SortRowRulesV1,       // 2026-12-21 SORT honors SET FILTER and SET DELETED (DQ-0223)
     CommandRegistryV1,    // 2026-12-22 CMDHELP REGISTRY CHECK: live commands against SYSCMD (DQ-0096)
     LockEscalateV1,       // 2026-12-21 SQLSEL row-lock escalation + SET LOCKESCALATE (DQ-0225)
-    KeysPolicyV1          // 2026-12-22 what a key must make true on every write (DQ-0149 K0)
+    KeysPolicyV1,         // 2026-12-22 what a key must make true on every write (DQ-0149 K0)
+    WorkspaceViewsV1      // 2026-12-22 VIEW: saved SELECTs of a workspace, read by SQLSEL (DQ-0263)
 };
 
 struct RegressionSpec {
@@ -491,7 +494,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 235> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 238> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1155,6 +1158,15 @@ constexpr std::array<RegressionSpec, 235> kRegressionSpecs{{
         true    // COUNT prints through cli::cmdout
     },
     {
+        "SQLSEL_EXACT_DECIMAL",
+        "sqlsel_exact_decimal_regression.dts",
+        "Exact decimal arithmetic in SQLSEL and FOR (DQ-0235 step 1, 2026-12-22 PT; owner \"approved\"). + - *, ROUND, CAST AS DECIMAL / INT and comparisons over N, Y and I fields and written numbers are worked out in decimal digits, up to 38; as doubles, CAST(1.005 AS DECIMAL(9,2)) gave 1.00 and WHERE D*3 = 0.3 missed every 0.10. Sixteen SQLsel row sets are compared with an in-run SQLite oracle that keeps the same amounts as whole cents and works the answers out in 64-bit integers: projection, WHERE with =, >, IN and BETWEEN, 17-digit amounts plus a cent, GROUP BY an expression, folded constants, a derived table's computed column, CASE and COALESCE, ROUND over a B field, a quotient and to hundreds, and an UPDATE storing a product. COUNT FOR shares the evaluator and is checked three times. A result past 38 digits must refuse with a message in the projection, WHERE, COUNT FOR and SUM. Self-erasing SANDBOX fixture; needs no index; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselExactDecimalV1,
+        true    // COUNT and SUM print through cli::cmdout
+    },
+    {
         "SQLSEL_WHERE_SEEK",
         "sqlsel_where_seek_regression.dts",
         "Index-driven WHERE for single-table SELECT, UPDATE and DELETE (2026-12-11 round; owner card \"Go, as planned\"). A top-level AND term `field = number` on an N/F/I/B/Y field with an attached, self-maintaining CDX/LMDB tag named after the field reads only the tag's candidates, in record order; the full WHERE still decides every row. Fourteen SQLsel row sets are compared in order with an in-run SQLite oracle over one SANDBOX x64 table with tags ID, GRP, AMT and NAME: a plain equality, an extra AND term narrowing the candidates, the number on the left, a decimal literal (12.5) finding a value stored at scale (12.50), a qualified name, no candidates (COUNT(*) 0), an aggregate over the seek; a C field (seeked since the 2026-12-12 text round); not seeked: a SET INDEXTXN OFF session (an OR was not seeked either until step 4b, DQ-0213 2026-12-22 PT: now both sides seek and the lists are unioned, WS-S08); UPDATE and DELETE through the seek, after which the AMT tag finds the new value (the COMMIT maintained it under SET INDEXTXN ON); and inside a SQL transaction a staged update moving a row INTO the key, a staged insert and a staged delete, all seen, then gone after ROLLBACK, then kept after COMMIT with the tag agreeing. The validator pins the access-path lines (seventeen seeks, each key and candidate count). Needs an LMDB build. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
@@ -1736,6 +1748,15 @@ constexpr std::array<RegressionSpec, 235> kRegressionSpecs{{
         false,
         RegressionValidator::DescribeV1,
         true    // DESCRIBE lines are cli::cmdout; SMARTLIST is std::cout
+    },
+    {
+        "DESCRIBE_COMMAND",
+        "describe_command_regression.dts",
+        "DESCRIBE COMMAND, DQ-0069 step 1 (2026-12-22): the forms a command accepts, read from its usage contract in the HELP store, for a panel that builds itself. The spec builds a PRIVATE HELP store under data/tmp from the real src/cli/cmd_tuptalk.cpp and a sample contract, so it grades today's contracts and not the age of the published store. DescribeCommandV1 grades: TUPTALK's 17 forms with their blanks, the pick list for the field type, and what the command changes (DC-T1, exact: an edited usage line is an edited form); a sample with optional and repeated blanks and four lines that are refused with a reason and shown as text (DC-T2, exact); an alias, an unknown command, part of a name, a command with no contract, FIT, AS TABLE and a missing name (DC-T3, exact); the describe_v1 JSON (DC-T4, parsed); and CMDHELP output unchanged by the new effect and mutates rows (DC-T5, exact). NOT CLAIMED: that a form runs. Needs the source tree beside data. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DescribeCommandV1,
+        true    // DESCRIBE lines are cli::cmdout; CMDHELP BUILD is std::cout
     },
     {
         "DESCRIBE_STORED",
@@ -2636,6 +2657,15 @@ constexpr std::array<RegressionSpec, 235> kRegressionSpecs{{
         false,
         RegressionValidator::KeysPolicyV1,
         true    // markers are `?` output; DDL prints through std::cout
+    },
+    {
+        "WORKSPACE_VIEWS",
+        "workspace_views_regression.dts",
+        "VIEWS SAVED IN A WORKSPACE, STEP 1 (2026-12-22 PT, DQ-0263; owner card 'Yes, save in the workspace', choices V-a to V-i in docs/maintenance/WORKSPACE_VIEWS_SCOPING_V1.md). VIEW ADD keeps a SELECT under a name in the current workspace and SQLSEL reads it like a table. Exact blocks: WV-T1 ADD, LIST and SHOW, with the note about a table that is not open; WV-T2 the view answers like its SELECT and follows an UPDATE; WV-T3 joined, over a join, over a view, read twice but run once, counted, and inside IN; WV-T4 a WITH name wins and does not leak into the view, an open table wins and SQLSEL says so, a circle made by closing that table is refused by name; WV-T5 the refusals (circle at ADD, taken names, SQL word, not one SELECT, INSERT, UPDATE and DELETE on a view), then the row count unchanged; WV-T6 another workspace sees none of them; WV-T7 DROP; WV-T8 WORKSPACE CLOSE removes them. NOT claimed: saving views (step 2), DESCRIBE a view (step 4), ODBC (out of scope, V-i). Explicit-run.",
+        false,
+        true,
+        RegressionValidator::WorkspaceViewsV1,
+        true    // VIEW and SQLSEL print through cli::cmdout
     }
 }};
 
@@ -2763,7 +2793,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 DATETIME_INDEX DATETIME_MS DATETIME_EXCHANGE X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_LONG_DIGITS SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_TEXT_SEEK SQLSEL_SEMI_ANTI SQLSEL_JOIN_KEYREAD SQLSEL_JOIN_ORDER SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_COMMA_EDGES SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_LONG_DIGITS SQLSEL_EXACT_DECIMAL SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_TEXT_SEEK SQLSEL_SEMI_ANTI SQLSEL_JOIN_KEYREAD SQLSEL_JOIN_ORDER SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_COMMA_EDGES SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -4653,6 +4683,54 @@ bool validate_sqlsel_long_digits(const std::string& transcript)
         return false;
     }
     std::cout << "SQLSEL_LONG_DIGITS: PASS -- 31/31 row sets equal SQLite; COUNT FOR 3/3; column copy 2/2.\n";
+    return true;
+}
+
+// DQ-0235 step 1 (2026-12-22 PT): exact decimal arithmetic.
+bool validate_sqlsel_exact_decimal(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 16> pairs{{
+        {"ED-S01", "ED-O01", false},  // + - * over N fields
+        {"ED-S02", "ED-O02", false},  // ROUND, CAST AS DECIMAL and CAST AS INT, half away from zero
+        {"ED-S03", "ED-O03", false},  // WHERE: 0.10 * 3 is 0.3
+        {"ED-S04", "ED-O04", false},  // IN over an expression
+        {"ED-S05", "ED-O05", false},  // BETWEEN with both ends touched
+        {"ED-S06", "ED-O06", false},  // 17 digits and a cent, equal
+        {"ED-S07", "ED-O07", false},  // 17 digits, an order the doubles cannot see
+        {"ED-S08", "ED-O08", false},  // 17 digits printed
+        {"ED-S09", "ED-O09", false},  // GROUP BY an expression of 17 digits
+        {"ED-S10", "ED-O10", false},  // constants worked out by the parser
+        {"ED-S11", "ED-O11", false},  // constants compared
+        {"ED-S12", "ED-O12", false},  // a computed column of a derived table keeps its digits
+        {"ED-S13", "ED-O13", false},  // CASE and COALESCE carry an exact branch
+        {"ED-S14", "ED-O14", false},  // ROUND of a B field and of a quotient, read at 15 digits
+        {"ED-S15", "ED-O15", false},  // ROUND to hundreds
+        {"ED-S16", "ED-O16", false},  // UPDATE stores the exact product
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_EXACT_DECIMAL", pairs)) return false;
+    // COUNT FOR prints a bare number per line.
+    std::vector<std::string> lines;
+    std::string error;
+    std::string counts;
+    if (!transcript_block(transcript, "ED-FOR-BEGIN", "ED-FOR-END", lines, error)) {
+        std::cout << "SQLSEL_EXACT_DECIMAL: FAIL -- " << error << "\n";
+        return false;
+    }
+    for (const std::string& line : lines)
+        for (const char c : line)
+            if (c >= '0' && c <= '9') counts.push_back(c);
+    if (counts != "112") {
+        std::cout << "SQLSEL_EXACT_DECIMAL: FAIL -- COUNT FOR answered '" << counts << "', expected 1, 1, 2.\n";
+        return false;
+    }
+    const std::size_t refused = transcript_count(transcript, "needs more than 38 digits; refusing");
+    if (refused != 4) {
+        std::cout << "SQLSEL_EXACT_DECIMAL: FAIL -- " << refused
+                  << " of 4 statements past 38 digits refused.\n";
+        return false;
+    }
+    std::cout << "SQLSEL_EXACT_DECIMAL: PASS -- 16/16 row sets equal SQLite's whole numbers; "
+                 "COUNT FOR 3/3; 4/4 refusals past 38 digits.\n";
     return true;
 }
 
@@ -14509,6 +14587,181 @@ bool validate_describe(const std::string& transcript)
     return true;
 }
 
+// DQ-0069 step 1 (2026-12-22 PT). The panel builds its forms from these answers,
+// so TUPTALK's block is exact: an edited usage line is an edited form.
+bool validate_describe_command(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 46> kT1 = {{
+        "DESCRIBE COMMAND TUPTALK  (describe_v1)",
+        "kind: command  catalog: DOT  forms: 17  readable: 17",
+        "effect: mixed  changes: tuptalk-buffer filesystem",
+        "#  FORM",
+        "1  TUPTALK",
+        "2  TUPTALK USAGE",
+        "3  TUPTALK RESET",
+        "4  TUPTALK ADD N <len> <dec> <raw>",
+        "blanks: len, dec, raw",
+        "5  TUPTALK ADD <C|D|L> <len> <raw>",
+        "blanks: C|D|L (pick one), len, raw",
+        "6  TUPTALK LIST",
+        "7  TUPTALK NORMALIZE",
+        "8  TUPTALK DUMP",
+        "9  TUPTALK EXPORT CSV",
+        "10  TUPTALK EXPORT TSV",
+        "11  TUPTALK EXPORT CSV <path>",
+        "blanks: path",
+        "12  TUPTALK EXPORT TSV <path>",
+        "blanks: path",
+        "13  TUPTALK PUSH <field>",
+        "blanks: field",
+        "14  TUPTALK PUSH ALL",
+        "15  TUPTALK PUSH ALL FILTER <mask>",
+        "blanks: mask",
+        "16  TUPTALK PUSH FILTER <mask>",
+        "blanks: mask",
+        "17  TUPTALK PUSH ROW",
+        "summary: Tuple-based normalization test harness and live DBF capture tool for building, normalizing, dumping, exporting, and pushing tuple entries.",
+        "example: TUPTALK PUSH LASTNAME",
+        "example: TUPTALK PUSH 3",
+        "example: TUPTALK PUSH ALL",
+        "example: TUPTALK PUSH ALL FILTER CND",
+        "example: TUPTALK PUSH ROW",
+        "note: TUPTALK with no arguments shows usage/help and buffer status.",
+        "note: TT is wired as a shell alias for TUPTALK.",
+        "note: ADD creates a test entry from raw text and schema type metadata.",
+        "note: Only N takes decimals. The raw text is the rest of the line.",
+        "note: PUSH takes a field by name or number; a mask lists field types, such as CND.",
+        "note: NORMALIZE fills normalized values using value_normalize.",
+        "note: PUSH captures fields or rows from the current DBF record.",
+        "note: EXPORT writes CSV or TSV when a path is supplied or uses default behavior.",
+        "note: TUPTALK mutates its process-local scratch buffer and may write export files.",
+        "related: TUPLE",
+        "related: TUPVALIDATE",
+        "related: FIELDS"
+    }};
+    static constexpr std::array<const char*, 18> kT2 = {{
+        "DESCRIBE COMMAND DSCSAMPLE  (describe_v1)",
+        "kind: command  catalog: DOT  forms: 6  readable: 2",
+        "other names: DSCS",
+        "effect: report  changes: none",
+        "#  FORM",
+        "1  DSCSAMPLE [ON | OFF]",
+        "blanks: ON|OFF (pick one, optional)",
+        "2  DSCSAMPLE COPY <file>... [TO <folder> [NEW]]",
+        "blanks: file (may repeat), folder (optional)",
+        "3  DSCSAMPLE SIZE <cols>x<rows>",
+        "not read as a form: two parts are joined with no space between them",
+        "4  DSCSAMPLE RUN SELECT ...",
+        "not read as a form: '...' follows a fixed word, so what comes next is not said",
+        "5  DSCSAMPLE with no arguments prints this text",
+        "not read as a form: 'with' is not a command word",
+        "6  OTHER <name>",
+        "not read as a form: it does not start with the command's name",
+        "summary: A sample contract with every mark the reader knows, and lines it refuses."
+    }};
+    static constexpr std::array<const char*, 24> kT3 = {{
+        "DESCRIBE COMMAND DSCSAMPLE  (describe_v1)",
+        "kind: command  catalog: DOT  forms: 6  readable: 2",
+        "other names: DSCS",
+        "effect: report  changes: none",
+        "#  FORM",
+        "1  DSCSAMPLE [ON | OFF]",
+        "blanks: ON|OFF (pick one, optional)",
+        "2  DSCSAMPLE COPY <file>... [TO <folder> [NEW]]",
+        "blanks: file (may repeat), folder (optional)",
+        "3  DSCSAMPLE SIZE <cols>x<rows>",
+        "not read as a form: two parts are joined with no space between them",
+        "4  DSCSAMPLE RUN SELECT ...",
+        "not read as a form: '...' follows a fixed word, so what comes next is not said",
+        "5  DSCSAMPLE with no arguments prints this text",
+        "not read as a form: 'with' is not a command word",
+        "6  OTHER <name>",
+        "not read as a form: it does not start with the command's name",
+        "summary: A sample contract with every mark the reader knows, and lines it refuses.",
+        "DESCRIBE: no command named 'NOSUCH' in the HELP store.",
+        "DESCRIBE: no command named 'DSCSAM' in the HELP store.",
+        "DESCRIBE: the HELP store has 'GOTO' but no usage contract for it.",
+        "DESCRIBE: FIT is for tables; a command has no fields to lay out.",
+        "DESCRIBE: AS TABLE is for one table's fields; use DESCRIBE COMMAND <name> AS JSON.",
+        "DESCRIBE: COMMAND needs a name: DESCRIBE COMMAND <name> [AS JSON]."
+    }};
+    static constexpr std::array<const char*, 13> kT5 = {{
+        "CMDHELP DSCSAMPLE",
+        "DOT|DSCSAMPLE",
+        "=============",
+        "SUMMARY",
+        "-------",
+        "A sample contract with every mark the reader knows, and lines it refuses.",
+        "USAGE",
+        "-----",
+        "DSCSAMPLE COPY <file>... [TO <folder> [NEW]]",
+        "DSCSAMPLE RUN SELECT ...",
+        "DSCSAMPLE SIZE <cols>x<rows>",
+        "DSCSAMPLE [ON | OFF]",
+        "DSCSAMPLE with no arguments prints this text"
+    }};
+
+    if (!require_exact_transcript_block(transcript, "DESCRIBE_COMMAND", "DC-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_COMMAND", "DC-T2", kT2) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_COMMAND", "DC-T3", kT3) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_COMMAND", "DC-T5", kT5)) {
+        return false;
+    }
+
+    using nlohmann::ordered_json;
+    const ordered_json want = ordered_json::parse(R"json({
+            "describe": "describe_v1",
+            "object": {"kind": "command", "name": "DSCSAMPLE", "catalog": "DOT", "aliases": ["DSCS"]},
+            "effect": "report",
+            "mutates": "none",
+            "form_count": {"all": 6, "readable": 2},
+            "forms": [
+                {"ordinal": 1, "line": "DSCSAMPLE [ON | OFF]", "readable": true, "why_not": null,
+                 "parts": [{"word": "DSCSAMPLE"}, {"optional": [{"argument": 1}], "repeats": false}],
+                 "arguments": [{"ordinal": 1, "name": "ON|OFF", "type": null, "required": false, "repeats": false, "choices": ["ON", "OFF"]}]},
+                {"ordinal": 2, "line": "DSCSAMPLE COPY <file>... [TO <folder> [NEW]]", "readable": true, "why_not": null,
+                 "parts": [{"word": "DSCSAMPLE"}, {"word": "COPY"}, {"argument": 1}, {"optional": [{"word": "TO"}, {"argument": 2}, {"optional": [{"word": "NEW"}], "repeats": false}], "repeats": false}],
+                 "arguments": [{"ordinal": 1, "name": "file", "type": null, "required": true, "repeats": true, "choices": []}, {"ordinal": 2, "name": "folder", "type": null, "required": false, "repeats": false, "choices": []}]},
+                {"ordinal": 3, "line": "DSCSAMPLE SIZE <cols>x<rows>", "readable": false, "why_not": "two parts are joined with no space between them",
+                 "parts": [],
+                 "arguments": []},
+                {"ordinal": 4, "line": "DSCSAMPLE RUN SELECT ...", "readable": false, "why_not": "'...' follows a fixed word, so what comes next is not said",
+                 "parts": [],
+                 "arguments": []},
+                {"ordinal": 5, "line": "DSCSAMPLE with no arguments prints this text", "readable": false, "why_not": "'with' is not a command word",
+                 "parts": [],
+                 "arguments": []},
+                {"ordinal": 6, "line": "OTHER <name>", "readable": false, "why_not": "it does not start with the command's name",
+                 "parts": [],
+                 "arguments": []}
+            ],
+            "summary": "A sample contract with every mark the reader knows, and lines it refuses.",
+            "syntax": [],
+            "examples": [],
+            "notes": [],
+            "related": [],
+            "warnings": []
+        })json");
+    std::vector<std::string> lines;
+    std::string error;
+    if (!transcript_block(transcript, "DC-T4-BEGIN", "DC-T4-END", lines, error)) {
+        std::cout << "DESCRIBE_COMMAND: FAIL -- " << error << "\n";
+        return false;
+    }
+    std::string text;
+    for (const auto& l : lines) text += l + "\n";
+    const ordered_json got = ordered_json::parse(text, nullptr, false);
+    if (got != want) {
+        std::cout << "DESCRIBE_COMMAND: FAIL -- DC-T4 JSON differs\n  expected: " << want.dump()
+                  << "\n  actual  : " << got.dump() << "\n";
+        return false;
+    }
+
+    std::cout << "DESCRIBE_COMMAND: PASS -- TUPTALK's 17 forms, four refused lines, the alias, the refusals "
+                 "and the JSON exact; CMDHELP output free of the new rows.\n";
+    return true;
+}
+
 bool validate_ddl_primary_key(const std::string& transcript)
 {
     auto squeeze = [](const std::string& in) {
@@ -15149,6 +15402,167 @@ bool validate_ddict_from(const std::string& transcript)
     return true;
 }
 
+bool validate_workspace_views(const std::string& transcript)
+{
+    const char* label = "WORKSPACE_VIEWS";
+    static constexpr std::array<const char*, 8> kT1{{
+        "VIEW: no views in workspace DEFAULT.",
+        "VIEW ADD: LOW added to workspace DEFAULT.",
+        "VIEW ADD: Shipped added to workspace DEFAULT.",
+        "Note: WVORD is not open. Open it before you read Shipped.",
+        "Views in workspace DEFAULT (2):",
+        "LOW AS SELECT ID, NAME, QTY FROM WVITEM WHERE QTY < 10",
+        "Shipped AS SELECT o.ORD, i.NAME, o.N * 2 AS TWICE FROM WVORD o JOIN WVITEM i ON o.ITEM = i.ID",
+        "LOW AS SELECT ID, NAME, QTY FROM WVITEM WHERE QTY < 10"
+    }};
+    static constexpr std::array<const char*, 15> kT2{{
+        "SQLSEL: view LOW run once -- 2 row(s), kept in memory for the statement.",
+        "ID | NAME | QTY",
+        "2 | NUT | 5",
+        "3 | GEAR | 7",
+        "2 row(s) selected.",
+        "ID | NAME | QTY",
+        "2 | NUT | 5",
+        "3 | GEAR | 7",
+        "2 row(s) selected.",
+        "SQLSEL: ORDER BY ID ASC -- materialized sort over 2 matching row(s).",
+        "SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL.",
+        "SQLSEL: view low run once -- 1 row(s), kept in memory for the statement.",
+        "NAME",
+        "GEAR",
+        "1 row(s) selected."
+    }};
+    static constexpr std::array<const char*, 38> kT3{{
+        "SQLSEL: view LOW run once -- 2 row(s), kept in memory for the statement.",
+        "SQLSEL: multi-join read transaction -- table fence (WVORD).",
+        "SQLSEL: INNER JOIN stage 1 access path -- nested-loop scan over hash buckets on o.ITEM = v.ID (outer=3 row(s), inner=2 row(s), candidates=2, output=2).",
+        "o.ORD | v.NAME",
+        "10 | NUT",
+        "11 | GEAR",
+        "2 row(s) selected.",
+        "SQLSEL: INNER JOIN read transaction -- table fence (WVITEM -> WVORD).",
+        "SQLSEL: INNER JOIN access path -- nested-loop scan (outer=3 row(s), inner=3 row(s)).",
+        "SQLSEL: INNER JOIN inner rows read once (3 row(s)); scan offered only the ON-key bucket (3 candidate(s) over 3 outer row(s)).",
+        "SQLSEL: expression projection evaluated 3 typed TupleRow source row(s).",
+        "SQLSEL: view Shipped run once -- 3 row(s), kept in memory for the statement.",
+        "ORD | NAME | TWICE",
+        "10 | NUT | 6.000000",
+        "11 | GEAR | 8.000000",
+        "12 | BOLT | 10.000000",
+        "3 row(s) selected.",
+        "VIEW ADD: LOWGEAR added to workspace DEFAULT.",
+        "SQLSEL: view LOW run once -- 2 row(s), kept in memory for the statement.",
+        "SQLSEL: view LOWGEAR run once -- 1 row(s), kept in memory for the statement.",
+        "SQLSEL: multi-join read transaction -- table fence ().",
+        "SQLSEL: INNER JOIN stage 1 access path -- nested-loop scan over hash buckets on a.NAME = b.NAME (outer=1 row(s), inner=2 row(s), candidates=1, output=1).",
+        "a.NAME | b.QTY",
+        "GEAR | 7",
+        "1 row(s) selected.",
+        "SQLSEL: view LOW run once -- 2 row(s), kept in memory for the statement.",
+        "SQLSEL: aggregation produced 1 group row(s) from 2 source row(s).",
+        "HOWMANY | TOTAL",
+        "2 | 12",
+        "1 row(s) selected.",
+        "SQLSEL: view LOW run once -- 2 row(s), kept in memory for the statement.",
+        "SQLSEL: IN subquery run once -- 2 value(s), written into the WHERE as a list.",
+        "SQLSEL: subquery evaluation count -- correlated=0, uncorrelated=1.",
+        "NAME",
+        "GEAR",
+        "NUT",
+        "2 row(s) selected.",
+        "SQLSEL: ORDER BY NAME ASC -- materialized sort over 2 matching row(s)."
+    }};
+    static constexpr std::array<const char*, 11> kT4{{
+        "SQLSEL: WITH LOW run once -- 1 row(s), kept in memory for the statement.",
+        "NAME",
+        "BOLT",
+        "1 row(s) selected.",
+        "SQLSEL: view LOW run once -- 2 row(s), kept in memory for the statement.",
+        "NAME",
+        "GEAR",
+        "NUT",
+        "2 row(s) selected.",
+        "VIEW ADD: WVLATE added to workspace DEFAULT.",
+        "Note: RINGC is not open. Open it before you read WVLATE."
+    }};
+    static constexpr std::array<const char*, 10> kT4B{{
+        "SQLSEL: WVLATE is an open table and also a view; the table is read.",
+        "WHO",
+        "TABLE",
+        "1 row(s) selected.",
+        "VIEW ADD: RINGC added to workspace DEFAULT.",
+        "SQLSEL: WVLATE is an open table and also a view; the table is read.",
+        "SQLSEL: view RINGC run once -- 1 row(s), kept in memory for the statement.",
+        "WHO",
+        "TABLE",
+        "1 row(s) selected."
+    }};
+    static constexpr std::array<const char*, 3> kT4C{{
+        "SQLSEL: view RINGC reads itself (RINGC -> WVLATE -> RINGC).",
+        "SQLSEL: view WVLATE failed.",
+        "SQLSEL: view RINGC failed."
+    }};
+    static constexpr std::array<const char*, 22> kT5{{
+        "VIEW ADD: RINGA added to workspace DEFAULT.",
+        "Note: RINGB is not open. Open it before you read RINGA.",
+        "VIEW ADD: refused, the view would read itself (RINGB -> RINGA -> RINGB).",
+        "VIEW ADD: refused, the view would read itself (SELFISH -> SELFISH).",
+        "VIEW ADD: view LOW already exists. VIEW DROP LOW first.",
+        "VIEW ADD: a table named WVORD is open in this workspace. Pick another name.",
+        "VIEW ADD: 'ORDER' is an SQL word. Pick another name.",
+        "VIEW ADD: expected VIEW ADD <name> AS SELECT ... A name is letters, digits and '_', and does not start with a digit.",
+        "VIEW ADD: a view is a SELECT. Nothing was added.",
+        "VIEW ADD: the SELECT is refused: it holds more than one statement. Nothing was added.",
+        "VIEW ADD: the SELECT is refused: a quote is left open. Nothing was added.",
+        "VIEW ADD: the SELECT is refused: a '(' is left open. Nothing was added.",
+        "VIEW DROP: no view named NOSUCH in workspace DEFAULT.",
+        "SQLSEL: table 'RINGB' is not open.",
+        "Open it first (USE RINGB) -- SQLSEL reads open work areas.",
+        "SQLSEL: view RINGA failed.",
+        "SQLSEL: 'LOW' is a view, and a view is read-only. Change the table it reads.",
+        "SQLSEL: 'LOW' is a view, and a view is read-only. Change the table it reads.",
+        "SQLSEL: 'LOW' is a view, and a view is read-only. Change the table it reads.",
+        "COUNT(*)",
+        "3",
+        "1 row(s) selected."
+    }};
+    static constexpr std::array<const char*, 7> kT6{{
+        "VIEW: no views in workspace WVOTHER.",
+        "SQLSEL: table 'LOW' is not open.",
+        "Open it first (USE LOW) -- SQLSEL reads open work areas.",
+        "VIEW ADD: LOW added to workspace WVOTHER.",
+        "Note: WVITEM is not open. Open it before you read LOW.",
+        "Views in workspace WVOTHER (1):",
+        "LOW AS SELECT 1 AS ONE FROM WVITEM"
+    }};
+    static constexpr std::array<const char*, 7> kT7{{
+        "VIEW DROP: LOW removed.",
+        "VIEW SHOW: no view named LOW in workspace DEFAULT.",
+        "SQLSEL: table 'LOW' is not open.",
+        "Open it first (USE LOW) -- SQLSEL reads open work areas.",
+        "NAME",
+        "GEAR",
+        "1 row(s) selected."
+    }};
+    static constexpr std::array<const char*, 1> kT8{{
+        "VIEW: no views in workspace DEFAULT."
+    }};
+    if (!require_exact_transcript_block(transcript, label, "WV-T1", kT1) ||
+        !require_exact_transcript_block(transcript, label, "WV-T2", kT2) ||
+        !require_exact_transcript_block(transcript, label, "WV-T3", kT3) ||
+        !require_exact_transcript_block(transcript, label, "WV-T4", kT4) ||
+        !require_exact_transcript_block(transcript, label, "WV-T4B", kT4B) ||
+        !require_exact_transcript_block(transcript, label, "WV-T4C", kT4C) ||
+        !require_exact_transcript_block(transcript, label, "WV-T5", kT5) ||
+        !require_exact_transcript_block(transcript, label, "WV-T6", kT6) ||
+        !require_exact_transcript_block(transcript, label, "WV-T7", kT7) ||
+        !require_exact_transcript_block(transcript, label, "WV-T8", kT8))
+        return false;
+    std::cout << label << ": PASS -- add, list, show, drop; a view filtered, joined, over a join, over a view and in IN; "
+                 "WITH name and open table win; circle, clash and write refusals; one list per workspace\n";
+    return true;
+}
+
 bool validate_command_registry(const std::string& transcript)
 {
     const char* label = "COMMAND_REGISTRY";
@@ -15192,8 +15606,13 @@ bool validate_command_registry(const std::string& transcript)
             return fail(std::string("CRG-T3 is not the registry JSON: ") + e.what());
         }
         const std::pair<const char*, const char*> want[] = {
-            {"USE", "core/"}, {"!", "core/punctuation"},
-            {"STU_UPPER", "extension/function"}, {"CRGSCRATCH", "extension/session"}};
+            {"USE", "core/"},
+#if DOTTALK_COMPONENT_EXTERNAL
+            // Smaller builds register none of these three (nor DEFCMD).
+            {"!", "core/punctuation"},
+            {"STU_UPPER", "extension/function"}, {"CRGSCRATCH", "extension/session"}
+#endif
+        };
         for (const auto& w : want)
             if (got[w.first] != w.second)
                 return fail(std::string("CRG-T3 ") + w.first + " is '" + got[w.first] + "', expected '" + w.second + "'");
@@ -15206,7 +15625,13 @@ bool validate_command_registry(const std::string& transcript)
         return fail("CRG-T4 refusals differ");
 
     std::cout << label << ": PASS -- SYSCMD has one row for every command this engine registers; "
-                 "the control fails; JSON marks functions, punctuation and session commands; 3 refusals\n";
+                 "the control fails; "
+#if DOTTALK_COMPONENT_EXTERNAL
+                 "JSON marks functions, punctuation and session commands"
+#else
+                 "JSON parsed (this build has no !, STU_UPPER or DEFCMD to mark)"
+#endif
+                 "; 3 refusals\n";
     return true;
 }
 
@@ -16221,6 +16646,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_orderby(transcript);
         case RegressionValidator::SqlselLongDigitsV1:
             return validate_sqlsel_long_digits(transcript);
+        case RegressionValidator::SqlselExactDecimalV1:
+            return validate_sqlsel_exact_decimal(transcript);
         case RegressionValidator::DatetimeIndexV1:
             return validate_datetime_index(transcript);
         case RegressionValidator::DatetimeMsV1:
@@ -16402,6 +16829,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_optimize_report(transcript);
         case RegressionValidator::SortRowRulesV1:
             return validate_sort_row_rules(transcript);
+        case RegressionValidator::WorkspaceViewsV1:
+            return validate_workspace_views(transcript);
         case RegressionValidator::CommandRegistryV1:
             return validate_command_registry(transcript);
         case RegressionValidator::LockEscalateV1:
@@ -16416,6 +16845,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_rel_save_load(transcript);
         case RegressionValidator::DescribeV1:
             return validate_describe(transcript);
+        case RegressionValidator::DescribeCommandV1:
+            return validate_describe_command(transcript);
         case RegressionValidator::DescribeStoredV1:
             return validate_describe_stored(transcript);
         case RegressionValidator::DdlPrimaryKeyV1:

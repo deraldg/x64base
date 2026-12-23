@@ -206,7 +206,8 @@ NULL either way).
 ### TPC-DS round 2 additions (2026-12-11)
 
 - **Expressions** (`src/cli/expr/parser.cpp`): `CAST(x AS DATE)` over an ISO
-  literal is a date; `DECIMAL(p,s)` / `NUMERIC` is `ROUND(x, s)`; the integer
+  literal is a date; `DECIMAL(p,s)` / `NUMERIC` is `ROUND(x, s)`, an exact
+  decimal since DQ-0235 step 1 (section "Exact decimals"); the integer
   names are `ROUND(x, 0)`; `DOUBLE` / `REAL` / `FLOAT` and the text types pass
   the value through; any other type is a ParseError. `SUBSTRING` is `SUBSTR`.
 - **Select list**: `AS "two words"` (`accept_select_alias`); `*` and
@@ -683,6 +684,23 @@ AVG, computed columns) is marked approximate and keeps the double comparison.
 Hash-join buckets still use the double, because the exact test follows.
 `SQLSEL_LONG_DIGITS` (31 row sets against SQLite, plus three COUNT FOR
 counts and two column copy counts) is explicit-run.
+
+**Exact decimals** (2026-12-22, DQ-0235 step 1; plan and rules in
+`docs/maintenance/X64BASE_EXACT_DECIMAL_PLAN_V1.md`). `exact_number()` in
+`src/cli/expr/eval.cpp` gives an expression's exact value, or false when it only
+has a double: numbers as written, N, Y and I fields, `ROUND`, and `+ - *`, CASE
+and COALESCE over those. `Arith::evalNumber` and `evalString` ask it first and
+fall back to the old double arithmetic, so a comparison still orders doubles and
+looks at the digits only on a tie. The number itself is
+`include/cli/expr/exact_decimal.hpp`: up to 38 digits as two 64-bit halves (MSVC
+has no 128-bit integer) and a scale; past 38 it throws `ExactOverflow`, which
+refuses the statement. The parser's folded constants keep their digits.
+`TupleColumn::exact_digits` marks a computed column whose text is the value.
+**Not yet exact:** aggregate arguments (`PreparedNumeric`), SUM and AVG (step 2),
+the column copy (step 3), `?` / CALC / REPLACE (step 4). Unit test
+`dottalkpp_exact_decimal_test` (cases answered by Python's decimal module), spec
+`SQLSEL_EXACT_DECIMAL` (16 row sets against SQLite working in whole cents, three
+COUNT FOR counts, four refusals), explicit-run.
 
 **Joins over relations** (2026-12-11). `SQLSEL_DERIVED` (14 row sets) and
 `SQLSEL_COMMA_JOIN` (12 row sets, an intentional cross product, a WHERE

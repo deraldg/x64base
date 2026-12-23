@@ -45,12 +45,18 @@ struct CliHooks {
     // bypass, and no index manager in the driver build.
     bool (*sql_mode)();
     bool (*index_txn)();
+    // DQ-0263: the current workspace's view of that name, or null.
+    const std::string* (*find_view)(const std::string& name);
 };
 
 const CliHooks& cli_hooks();
 
 // The CLI's table resolver: a name in the current workspace.
 xbase::DbArea* resolve_sqlsel_area(const std::string& name);
+
+// DQ-0263: the SELECT text of a view in the same workspace the table resolver
+// reads, or null.
+const std::string* find_workspace_view(const std::string& name);
 
 // SET VERBOSE: print the warnings a statement recorded but did not print
 // (01S07 rounding notes). Derald ruling 2026-12-09; default OFF.

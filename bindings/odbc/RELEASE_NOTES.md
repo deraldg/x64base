@@ -2,6 +2,19 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## Unreleased (version not bumped yet)
+
+- Accented text in C fields follows the table's code page (DQ-0243, owner
+  2026-12-22 PT), the rule LIST, SQLSEL and EXPORT use: the table's `.cpg` file,
+  else text that is already UTF-8, else the page the DBF header names, else
+  Windows-1252. Up to 0.3.9 every C field was read in the machine's ANSI code
+  page, so a UTF-8 table (Chinook) and a DOS 850 table both came out garbled.
+  A value written through a Unicode parameter is stored in the same page, and
+  `column = ?` or `column <> ?` finds a value in the page's bytes or in UTF-8,
+  so a client that looks a row up by its old values still finds it. Other
+  comparisons (`<`, `LIKE`) use the page's bytes only. `SQL_C_CHAR` still hands
+  over the stored bytes. Guard: odbc_driver_manager_connection.
+
 ## 0.3.9 -- datetime columns, to the millisecond
 
 Windows and Linux together again, one version number and the same features.

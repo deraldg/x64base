@@ -427,6 +427,7 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
     registry().add("PWD",       [](DbArea& A, std::istringstream& S){ cmd_PWD(A,S);       });
     registry().add("CODEPAGE",  [](DbArea& A, std::istringstream& S){ cmd_CODEPAGE(A,S);  });
     registry().add("DESCRIBE",  [](DbArea& A, std::istringstream& S){ cmd_DESCRIBE(A,S);  });
+    registry().add("VIEW",      [](DbArea& A, std::istringstream& S){ cmd_VIEW(A,S);      });
     registry().add("WORKBENCH", [](DbArea& A, std::istringstream& S){ cmd_WORKBENCH(A,S); });
     registry().add("AGENT",     [](DbArea& A, std::istringstream& S){ cmd_AGENT(A,S);     });
     registry().add("BELL",      [](DbArea& A, std::istringstream& S){ cmd_BELL(A,S);      });

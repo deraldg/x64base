@@ -573,6 +573,34 @@ TablePage table_page(const std::string& dbf_path)
     return tp;
 }
 
+bool encode(int page, std::string_view utf8, std::string& out)
+{
+    out.clear();
+    if (!is_utf8(utf8)) return false;
+    if (page == kUtf8 || ascii_only(utf8)) { out.assign(utf8); return true; }
+    if (!find_page(page)) return false;
+    out.reserve(utf8.size());
+    for (std::size_t i = 0; i < utf8.size();) {
+        const auto b0 = static_cast<unsigned char>(utf8[i]);
+        if (b0 < 0x80) { out.push_back(static_cast<char>(b0)); ++i; continue; }
+        const std::size_t more = b0 < 0xE0 ? 1 : b0 < 0xF0 ? 2 : 3;
+        std::uint32_t cp = b0 & (0x3Fu >> more);
+        for (std::size_t k = 1; k <= more; ++k)
+            cp = (cp << 6) | (static_cast<unsigned char>(utf8[i + k]) & 0x3Fu);
+        i += more + 1;
+        bool found = false;
+        for (unsigned b = 0x80; b <= 0xFF && !found; ++b) {
+            const std::uint16_t u = unit(page, static_cast<unsigned char>(b));
+            if (u == cp || (u == 0 && cp == b && b < 0xA0)) {
+                out.push_back(static_cast<char>(b));
+                found = true;
+            }
+        }
+        if (!found) return false;
+    }
+    return true;
+}
+
 std::string to_utf8(const TablePage& tp, std::string value)
 {
     if (ascii_only(value)) return value;

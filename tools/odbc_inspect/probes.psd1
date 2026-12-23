@@ -582,7 +582,7 @@
     @{ Id='write.char-wchar-nonascii'; Group='mw0'; Kind='dml'; Tables='t_text'
        Params='wchar:Ñandú €'; Steps=@('UPDATE t_text SET NAME = ? WHERE ID = 3'); CheckSql='SELECT ID, NAME FROM t_text WHERE ID = 3'
        Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('3','Ñandú €'); TableBytes='changed' }
-       Why='ODBC 0.3.8 (MW1 write side): a SQL_C_WCHAR parameter into a C field is stored in the ANSI code page (Windows) or Windows-1252 (Linux) and reads back as the same characters (0.3.7 read rule).' }
+       Why='ODBC 0.3.8 (MW1 write side): a SQL_C_WCHAR parameter into a C field is stored in the table''s code page (DQ-0243; the ANSI code page until 0.3.9) and reads back as the same characters.' }
     @{ Id='write.char-wchar-insert'; Group='mw0'; Kind='dml'; Tables='t_text'
        Params=@('int:9','wchar:Zoë'); Steps=@('INSERT INTO t_text (ID, NAME) VALUES (?, ?)'); CheckSql='SELECT ID, NAME FROM t_text WHERE ID = 9'
        Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('9','Zoë') }
@@ -598,7 +598,7 @@
     @{ Id='params.wchar-nonascii-where'; Group='params'; Kind='params'; Params='wchar:Café €'; Tables='t_text'
        Sql='SELECT ID, NAME FROM t_text WHERE NAME = ?'
        Want=@{ Rc='OK'; Rows=1; First=@('4','Café €') }
-       Why='ODBC 0.3.8: a SQL_C_WCHAR parameter in a WHERE compares in the ANSI code page, so it matches the accented C field; the row reads back wide as the same characters (0.3.7).' }
+       Why='ODBC 0.3.8: a SQL_C_WCHAR parameter in a WHERE compares in the table''s code page (DQ-0243), so it matches the accented C field; the row reads back wide as the same characters (0.3.7).' }
     @{ Id='params.wchar-unencodable-where'; Group='params'; Kind='params'; Params='wchar:中'; Tables='t_text'
        Sql='SELECT ID FROM t_text WHERE NAME = ?'
        Want=@{ Rc='SQL_ERROR'; State='22018' }

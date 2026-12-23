@@ -630,6 +630,7 @@
 #include "cli/path_resolver.hpp"
 #include "cli/table_index_locate.hpp"
 #include "cli/workspace_definition.hpp"
+#include "cli/workspace_views.hpp"       // DQ-0263
 #include "dottalk/dtschema.hpp"          // posture header: DTSCHEMA 4 + legacy DTSHEMA 1-3
 #include "cli/cmd_setpath.hpp"
 #include "relations_boot.hpp"
@@ -1883,10 +1884,12 @@ static void close_common_teardown(int close_count, bool scoped) {
                 xbase::workspace::member_count(h) != 0) {
                 continue;   // still open: not emptied by this close, not ours
             }
+            cli::views::clear(h);   // DQ-0263: views go where relations go
             clear_relations_for_workspace_safe(h);
         }
     } else {
         clear_relations_all_safe();
+        cli::views::clear_all();
     }
 #endif
 
@@ -6036,6 +6039,7 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             // entry must go with it. A stale origin would make a later
             // workspace of the same name refuse a directory it never saw.
             workspace_origin_table().erase(h);
+            cli::views::clear(h);   // DQ-0263
             if (!xbase::workspace::destroy(h)) {
                 // Every precondition destroy() checks was checked above, so
                 // reaching here means the two disagree. Say so loudly rather

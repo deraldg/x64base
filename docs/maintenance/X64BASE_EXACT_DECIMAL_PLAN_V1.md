@@ -1,0 +1,69 @@
+# Exact decimal arithmetic for money (DQ-0235) -- plan V1
+
+Status: APPROVED, step 1 in review. Owner: member.derald.
+Authored by member.ai.claude, 2026-12-22 PT. The owner approved the plan and
+its eight rules, and the start of step 1, on 2026-12-22 PT ("approved").
+
+## The problem
+
+Expressions were worked out in floating point, and most decimals have no exact
+floating-point value. Measured on development 84e7df7b1:
+
+| Statement | Answered | Right |
+| --- | --- | --- |
+| `CAST(1.005 AS DECIMAL(9,2))`, `ROUND(1.005, 2)` | 1 | 1.01 |
+| `COUNT(*) ... WHERE l_discount * 3 = 0.3` (TPC-H-derived SF0.1) | 0 | 54,593 |
+| `123456789012345.67 + 0.01` | 123456789012346 | 123456789012345.68 |
+| `SUM(ROUND(l_extendedprice * (1 - l_discount), 2))`, SF0.1 | 20535072317.479992 | 20535072329.05 |
+| Q01 `sum_charge`, first group, SF0.1 | ...331.449267 | ...331.449234 |
+
+DuckDB, which has exact decimals, gives the right answer to each.
+
+## Prior art
+
+- In the tree: `include/cli/expr/exact_number.hpp` (DQ-0250, PR 684) compares
+  long numbers by their digits; `parse_scaled_1e4` in `src/xbase/field_codec.cpp`
+  reads currency exactly; `field_store_validation.cpp` rounds stored text on its
+  digits. Neither the Android port nor the ODBC driver did decimal arithmetic.
+- Outside: SQL's DECIMAL, 38 digits in DuckDB and SQL Server; both keep division
+  or its scale as a separate rule.
+
+## Decisions already made (owner, 2026-12-22 PT)
+
+1. Exact: N, Y and I fields, numbers as written, results of CAST AS DECIMAL. F
+   and B stay floating point.
+2. `+ - *`, ROUND and SUM are exact, up to 38 digits.
+3. Division stays floating point, as in DuckDB. AVG divides the exact total once,
+   at the end.
+4. Exact with floating gives floating. CAST AS DECIMAL reads a floating value at
+   15 digits, then rounds.
+5. Half rounds away from zero.
+6. Past 38 digits the statement refuses with a message. It never switches to
+   floating point quietly.
+7. Computed numbers keep at least six decimals, and show more only when the exact
+   answer has more.
+8. SQLSEL and FOR change together (one evaluator). `?`, CALC and REPLACE follow
+   in step 4.
+
+## Steps, one PR each, each with a Windows check script
+
+| Step | What | State |
+| --- | --- | --- |
+| 1 | `+ - *`, ROUND, CAST and comparisons in SQLSEL and FOR | in review |
+| 2 | SUM and AVG by rows, with HAVING and windows | needs step 1 merged |
+| 3 | The column copy | |
+| 4 | `?`, CALC, REPLACE | |
+| 5 | Manuals, Northwind notes, new ODBC drivers (with SQL_C_NUMERIC) | |
+
+**Stop rule.** Q01 and Q06 are timed on Grimwood. If either is more than 10%
+slower, work stops and goes back to the owner.
+
+## What step 1 leaves as it was
+
+- SUM, AVG, MIN and MAX still take their arguments as doubles
+  (`PreparedNumeric`), so `SUM(a * b)` is step 2. `SUM(ROUND(...))` already adds
+  rightly rounded cents.
+- Functions other than ROUND, CASE, COALESCE, NVL and IFNULL give floating point.
+- The SUM and AVERAGE commands read their expression through the same evaluator,
+  so they get each row's value rightly rounded, and refuse past 38 digits.
+- The ODBC drivers carry their own copy of this code and need a rebuild (step 5).
