@@ -104,7 +104,7 @@ Still open, filed as their own items:
 - DQ-0240 LIST/DISPLAY/GO BOTTOM on a 0-record table: Internal error.
 - DQ-0241 DISPLAY prints binary memo content raw.
 - DQ-0242 VFP W (blob) fields not read from the .fpt (see DQ-0084).
-- DQ-0243 DBF code page byte not honored on read (see the next section).
+- DQ-0243 DBF code page byte not honored on read: done 2026-12-22 PT (next section).
 - DQ-0244 Read-only .cdx/.ntx/.dbc/.add: scoping, parked.
 
 ## Code page on read (DQ-0243, ruled 2026-12-22 PT)
