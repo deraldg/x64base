@@ -192,7 +192,7 @@ std::vector<std::string> Table::read_record_values_no_side_effect(int recno) con
     }
 
     // Restore cursor if possible (avoid messing with calling command)
-    if (saved > 0 && saved <= db.recCount()) {
+    if (saved > 0 && db.hasRecno(static_cast<std::uint64_t>(saved))) {
         (void)db.gotoRec(saved);
         (void)db.readCurrent();
     }

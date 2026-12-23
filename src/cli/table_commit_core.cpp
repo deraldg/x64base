@@ -155,13 +155,15 @@ struct CommitResult {
 
 struct CursorRestore {
     xbase::DbArea* area = nullptr;
-    int saved_recno = 0;
+    std::uint64_t saved_recno = 0;
     bool active = false;
+    bool on_new_row = false;
+    std::uint64_t landed = 0;   // the record the cursor's new row became
 
-    explicit CursorRestore(xbase::DbArea& A) : area(&A) {
+    explicit CursorRestore(xbase::DbArea& A) : area(&A), on_new_row(A.onNewRow()) {
         try {
-            saved_recno = A.recno();
-            active = (saved_recno >= 1 && saved_recno <= A.recCount());
+            saved_recno = A.recno64();
+            active = on_new_row || (saved_recno >= 1 && saved_recno <= A.recCount64());
         } catch (...) {
             active = false;
         }
@@ -170,11 +172,11 @@ struct CursorRestore {
     ~CursorRestore() {
         if (!active || !area) return;
         try {
-            if (saved_recno >= 1 && saved_recno <= area->recCount()) {
-                if (area->gotoRec(saved_recno)) {
-                    (void)area->readCurrent();
-                }
-            }
+            // AIF-184 RD2: a cursor on a staged new row follows it into the
+            // file, or stays on it when the row was not written.
+            if (landed != 0)     (void)area->gotoRec64(landed);
+            else if (on_new_row) (void)area->gotoNewRow(saved_recno);
+            else if (saved_recno <= area->recCount64()) (void)area->gotoRec64(saved_recno);
         } catch (...) {
             // best-effort only
         }
@@ -1162,6 +1164,10 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
 
         if (ok) {
             ++applied_ok;
+            if (recno == A.newRowKey()) {
+                if (ctx.restore && ctx.restore->on_new_row) ctx.restore->landed = A.recno64();
+                A.forgetNewRow();
+            }
             test_crash_point("apply-1");   // WM-9: one record applied, the rest not
             it = tb.changes.erase(range.first, range.second);
         } else {

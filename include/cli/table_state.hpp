@@ -500,6 +500,32 @@ const TableBuffer& get_tb_const(int area0);
 // area and this header must not depend on DbArea's definition.
 std::uint64_t next_insert_key(int area0, std::uint64_t rec_count);
 
+// ---- A staged new row and the cursor (AIF-184 RD2) --------------------------
+//
+// APPEND under TABLE ON and the native INSERT stage their row here: one insert
+// under `key` holding `writes` (field1, stored text), journaled when the area
+// journals. An empty list stages a blank row. DbArea::gotoNewRow() is what lets
+// the cursor stand on it, so REPLACE, CALCWRITE and MULTIREP stage onto it the
+// way they stage onto any record.
+bool stage_new_row(int area0, std::uint64_t key,
+                   const std::vector<std::pair<int, std::string>>& writes,
+                   std::string& err);
+// Is `key` a staged insert of this area?
+bool holds_new_row(int area0, std::uint64_t key);
+// Put the cursor on staged insert `key`, showing what is staged for it.
+bool goto_new_row(xbase::DbArea& area, int area0, std::uint64_t key);
+// Ask before staging a change for the current record. False with `err` when the
+// cursor stands on a new row that is no longer staged, or on another writer's
+// record whose number a waiting new row also uses: staging there would change
+// the wrong row.
+bool may_stage_current(const xbase::DbArea& area, int area0, std::string* err);
+// After staging a change for the current record: a new row shows it at once.
+void note_new_row_field(xbase::DbArea& area, int field1, const std::string& stored,
+                        bool make_null = false);
+// After COMMIT, ROLLBACK or TABLE OFF: an area whose new row is no longer
+// staged forgets it (a cursor still on it moves to the end of the file).
+void settle_new_row(xbase::DbArea& area, int area0);
+
 // Area index validation
 inline bool in_range(int area0) {
     return area0 >= 0 && area0 < xbase::MAX_AREA;

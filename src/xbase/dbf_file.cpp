@@ -241,6 +241,7 @@ void DbArea::open(const std::string& filename, OpenMode mode)
     // Start at record 1 if non-empty; otherwise remain at BOF.
     if (_rec_count64 > 0) {
         _crn64 = 1;
+        _on_new_row = false;
         _crn = 1;
         if (!readCurrent()) {
             throw std::runtime_error("DbArea: failed to read first record after open: " + _dbf_abs_path);
@@ -248,6 +249,7 @@ void DbArea::open(const std::string& filename, OpenMode mode)
     } else {
         _crn = 0;
         _crn64 = 0;
+        _on_new_row = false;
         _del = NOT_DELETED;
     }
 
@@ -360,9 +362,10 @@ void DbArea::readFields()
 // 64-bit (checked_record_pos_); this removes the int32 gate on the entry point.
 bool DbArea::gotoRec64(std::uint64_t recno) {
     if (recno < 1) return false;
-    if (recno > _rec_count64) return false;
+    if (recno > _rec_count64) return recno == _new_row64 && gotoNewRow(recno);
 
     _crn64 = recno;
+    _on_new_row = false;
     _bof_flag = false;
     // Keep the legacy 32-bit mirror honest: exact when it fits, clamped (never
     // silently wrong past the boundary -- x64 callers read _crn64/recno64()).
@@ -383,9 +386,10 @@ bool DbArea::gotoRec64(std::uint64_t recno) {
 // call.
 bool DbArea::gotoRec64Raw(std::uint64_t recno) {
     if (recno < 1) return false;
-    if (recno > _rec_count64) return false;
+    if (recno > _rec_count64) return recno == _new_row64 && gotoNewRow(recno);
 
     _crn64 = recno;
+    _on_new_row = false;
     _bof_flag = false;
     _crn = (recno > static_cast<std::uint64_t>(std::numeric_limits<int32_t>::max()))
         ? std::numeric_limits<int32_t>::max()
@@ -424,6 +428,7 @@ bool DbArea::loadRecordRaw(std::uint64_t recno, const char* bytes, std::size_t n
     if (recno < 1 || recno > _rec_count64 || bytes == nullptr) return false;
     if (n != _recbuf.size() || n == 0) return false;
     _crn64 = recno;
+    _on_new_row = false;
     _bof_flag = false;
     _crn = (recno > static_cast<std::uint64_t>(std::numeric_limits<int32_t>::max()))
         ? std::numeric_limits<int32_t>::max()
@@ -442,18 +447,54 @@ bool DbArea::gotoRec(int32_t recno) {
 
 bool DbArea::gotoEof() {
     if (!isOpen()) return false;
-    _crn64 = _rec_count64 + 1;
+    // Past a staged new row too, so its key and this position stay different.
+    toBlankPosition_(std::max(_rec_count64, _new_row64) + 1);
+    return true;
+}
+
+bool DbArea::gotoNewRow(std::uint64_t key) {
+    if (!isOpen() || key == 0) return false;
+    const bool same_row = key == _new_row64;
+    toBlankPosition_(key);
+    if (!same_row) {
+        _new_row_fd = _fd;
+        _new_row_null = _fd_null;
+    }
+    _new_row64 = key;
+    _on_new_row = true;
+    return readCurrent();
+}
+
+bool DbArea::setNewRowField(int idx1, const std::string& stored, bool make_null) {
+    if (!_on_new_row) return false;
+    if (fieldIsNullable(idx1)) (void)setFieldNull(idx1, make_null);
+    if (!make_null && !set(idx1, stored)) return false;
+    _new_row_fd = _fd;
+    _new_row_null = _fd_null;
+    storeFieldsToBuffer();
+    return true;
+}
+
+void DbArea::forgetNewRow() {
+    const bool was_on = _on_new_row;
+    _new_row64 = 0;
+    if (was_on) (void)gotoEof();
+}
+
+// A position with no record behind it: every field blank, not deleted,
+// nothing null.
+void DbArea::toBlankPosition_(std::uint64_t recno) {
+    _crn64 = recno;
+    _on_new_row = false;
     _crn = (_crn64 > static_cast<std::uint64_t>(std::numeric_limits<int32_t>::max()))
         ? std::numeric_limits<int32_t>::max()
         : static_cast<int32_t>(_crn64);
     _bof_flag = false;
-    // The phantom record: every field blank, not deleted, nothing null.
     _recbuf.assign(checked_record_buffer_size_(*this), ' ');
     if (!_recbuf.empty()) _recbuf[0] = NOT_DELETED;
     _del = NOT_DELETED;
     (void)loadFieldsFromBuffer();
     std::fill(_fd_null.begin(), _fd_null.end(), char{0});
-    return true;
 }
 
 bool DbArea::top() {
@@ -468,6 +509,12 @@ bool DbArea::bottom() {
 
 bool DbArea::skip(int delta) {
     if (_crn64 == 0) return false;
+    if (_on_new_row) {
+        // The staged row stands after the last record in the file.
+        if (delta >= 0) return delta == 0;
+        const std::int64_t back = static_cast<std::int64_t>(_rec_count64) + 1 + delta;
+        return back >= 1 && gotoRec64(static_cast<std::uint64_t>(back));
+    }
 
     const std::int64_t want64 = static_cast<std::int64_t>(_crn64) + static_cast<std::int64_t>(delta);
     if (want64 < 1) return false;
@@ -808,7 +855,7 @@ bool DbArea::bulkAppendEnd() {
 
 bool DbArea::deleteCurrent() {
     if (_read_only) return false;
-    if (_crn64 == 0 || _crn64 > _rec_count64) return false;   // none, or EOF position
+    if (_crn64 == 0 || _on_new_row || _crn64 > _rec_count64) return false;   // none, or EOF position
     _del = IS_DELETED;
 
     // NOTE:
@@ -820,7 +867,7 @@ bool DbArea::deleteCurrent() {
 // AIF-178 F-1. See the declaration. Mirrors deleteCurrent exactly.
 bool DbArea::recallCurrent() {
     if (_read_only) return false;
-    if (_crn64 == 0 || _crn64 > _rec_count64) return false;   // none, or EOF position
+    if (_crn64 == 0 || _on_new_row || _crn64 > _rec_count64) return false;   // none, or EOF position
     _del = NOT_DELETED;
     return writeCurrent();
 }

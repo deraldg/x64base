@@ -4,9 +4,10 @@
 ;  tests"; plan docs/maintenance/X64_REQUIRED_DEFAULT_SCOPING_V1.md, RD-a..RD-i)
 ;
 ; WHY THIS EXISTS. REQUIRED is asked only about a field being written, so a new
-; row that leaves the field out gets in blank. DEFAULT is stored, shown and
+; row that leaves the field out got in blank. DEFAULT was stored, shown and
 ; never applied. Written FIRST and test-only: RD1 to RD3 turn arms green one by
-; one. RD1 (2026-12-23 PT) turned T1, T2, T3 and T16..T23 green.
+; one. RD1 (2026-12-23 PT) turned T1, T2, T3 and T16..T23 green; RD2 (same day)
+; turned T4..T11 green and added T24..T35. T12..T15 wait for RD3.
 ;
 ; SHAPE (the KEYS idiom). Part A guards read .T. on every build: each proves a
 ; verb really writes, so "refused" is not read from a verb that did nothing.
@@ -25,16 +26,19 @@
 ;     REQUIRED field, one bad row refusing its statement and not the open
 ;     transaction, and the same two rules at COMMIT of a buffered INSERT. G12:
 ;     a given NULL is kept. G13: a field the file numbers needs no value.
+;     T24..T35 and G14 came with RD2, between the REQDEF-RD2 marks: a bad row
+;     refuses its whole import file, APPEND n, rows that wait for COMMIT, and
+;     the cursor on a waiting row. Each marker name says what it asks.
 ;
-; T11 IS A FINDING, NOT A RULE CHECK. APPEND BLANK under TABLE ON writes the row
-; at once, and ROLLBACK leaves the blank row behind. RD-d says the check waits
-; for COMMIT, so RD2 has to buffer the append first.
+; T11 WAS A FINDING, NOT A RULE CHECK. Until RD2, APPEND BLANK under TABLE ON
+; wrote the row at once and ROLLBACK left it behind. RD-d says the check waits
+; for COMMIT, so RD2 stages the row in the buffer first.
 ;
-; NOT CLAIMED here: COPY and SORT (RD2 adds those arms), ODBC and the server,
-; NOCHECK, the breach report, BROWSE.
+; NOT CLAIMED here: COPY and SORT (they do not ask REQUIRED yet), ODBC and the
+; server, NOCHECK, the breach report, BROWSE.
 ;
-; IMPORTSQL maps CSV columns by POSITION, not by header name, so RQI keeps its
-; REQUIRED field last: only then does a file without it leave it blank.
+; RQI keeps its REQUIRED field last from the time when IMPORTSQL mapped CSV
+; columns by position only. Since 2026-12-23 the header names decide.
 ; Fixture systems/reqdef_fixture: schema + CSVs tracked; tables and the rule
 ; catalog are erased at both ends. Mints no workspace catalog row.
 ; ============================================================
@@ -238,6 +242,73 @@ GO BOTTOM
 ? "RQD_G13_numbered_field_needs_no_value:" + (ALLTRIM(TXT) = "KEYED" .AND. SID = 1)
 CLOSE
 FORMULA "REQDEF-RD1-END"
+
+FORMULA "REQDEF-RD2-BEGIN"
+; CODE is nullable and REQUIRED, so only the rule can refuse this NULL.
+USE RQC
+SQLSEL UPDATE RQC SET CODE = NULL WHERE TXT = 'DATES'
+SQLSEL UPDATE RQC SET NOTE = NULL WHERE TXT = 'DATES'
+GOTO 2
+? "RQD_T24_update_null_in_required_refused:" + (ALLTRIM(CODE) = "C2" .AND. .NOT. ISNULL(CODE) .AND. ISNULL(NOTE))
+CLOSE
+; IMPORT, the other loader. RQTNODEF has no QTY and no TERMS column.
+USE RQT
+GO BOTTOM
+REPLACE TXT WITH "BEFORE"
+IMPORT systems/reqdef_fixture/RQTNODEF.csv
+GO BOTTOM
+? "RQD_T25_import_missing_column_gets_default:" + (ALLTRIM(TXT) = "IMPD" .AND. QTY = 5 .AND. ALLTRIM(TERMS) = "NET30")
+REPLACE TXT WITH "BEFORE"
+IMPORT systems/reqdef_fixture/RQTLATE.csv
+GO BOTTOM
+? "RQD_T26_import_one_bad_row_refuses_the_file:" + (ALLTRIM(TXT) = "BEFORE")
+APPEND 3
+GO BOTTOM
+? "RQD_T27_append_n_without_required_refused:" + (ALLTRIM(TXT) = "BEFORE")
+CLOSE
+USE RQD
+APPEND 3
+GOTO 2
+? "RQD_T28_append_n_fills_default_first_row:" + (RECCOUNT() = 4 .AND. QTY = 5)
+GO BOTTOM
+? "RQD_T29_append_n_fills_default_last_row:" + (RECCOUNT() = 4 .AND. QTY = 5)
+TABLE ON
+APPEND 2
+? "RQD_T30_waiting_rows_are_not_in_the_file:" + (RECCOUNT() = 4)
+ROLLBACK
+TABLE OFF
+CLOSE
+USE RQD
+? "RQD_T31_rollback_drops_every_waiting_row:" + (RECCOUNT() = 4)
+CLOSE
+; Two waiting rows. Reading the table between APPEND and REPLACE must not move
+; the cursor off the new row, or REPLACE changes a stored one.
+USE RQC
+GOTO 1
+TABLE ON
+APPEND BLANK
+COUNT
+LIST ALL
+REPLACE TXT WITH "WAIT1"
+? "RQD_T32_a_waiting_row_shows_what_was_replaced:" + (ALLTRIM(TXT) = "WAIT1")
+APPEND BLANK
+REPLACE TXT WITH "WAIT2"
+REPLACE CODE WITH "W2"
+COMMIT
+? "RQD_T33_one_unfinished_row_holds_the_commit:" + (RECCOUNT() = 5 .AND. ALLTRIM(TXT) = "WAIT2")
+GOTO 6
+REPLACE CODE WITH "W1"
+COMMIT
+? "RQD_T34_cursor_follows_its_row_into_the_file:" + (RECCOUNT() = 7 .AND. RECNO() = 6 .AND. ALLTRIM(TXT) = "WAIT1")
+TABLE OFF
+CLOSE
+USE RQC
+GO BOTTOM
+? "RQD_T35_waiting_rows_land_complete:" + (ALLTRIM(TXT) = "WAIT2" .AND. ALLTRIM(CODE) = "W2" .AND. QTY = 5 .AND. DAY = DATE())
+GOTO 1
+? "RQD_G14_stored_row_is_untouched:" + (ALLTRIM(TXT) = "NULLNOTE" .AND. ALLTRIM(CODE) = "C1")
+CLOSE
+FORMULA "REQDEF-RD2-END"
 
 FORMULA "REQDEF-DDL-BEGIN"
 DDL VALIDATE systems/reqdef_fixture/RQS.schema.json USING ../../src/cli/schema_json_v1.schema.json

@@ -9,6 +9,8 @@
 
 #include "tv/foxtalk_redirect.hpp"
 
+#include "cli/output_router.hpp"
+
 #include <chrono>
 #include <iostream>
 
@@ -94,7 +96,16 @@ void RedirectController::install(OutputMode mode)
     oldCout_ = std::cout.rdbuf();
     oldCerr_ = std::cerr.rdbuf();
 
-    coutBuf_ = std::make_unique<FoxtalkCoutRedirectBuf>(sink_, oldCout_, mode_);
+    // Commands print through std::cout or through the output router. Both must
+    // write to the one buffer: the router used to go out by fd 1 and the reader
+    // thread, which put a CALC result above its own "> CALC ..." line.
+    // The passthrough is the router's old console, not oldCout_: the shell runs
+    // this app with std::cout already pointing at the router, so oldCout_ would
+    // lead straight back here.
+    auto& router = cli::OutputRouter::instance();
+    oldRouterConsole_ = router.swap_console_buf(nullptr);
+    coutBuf_ = std::make_unique<FoxtalkCoutRedirectBuf>(sink_, oldRouterConsole_, mode_);
+    router.swap_console_buf(coutBuf_.get());
     cerrBuf_ = std::make_unique<FoxtalkCoutRedirectBuf>(sink_, oldCerr_, mode_);
 
     std::cout.rdbuf(static_cast<std::streambuf*>(coutBuf_.get()));
@@ -106,6 +117,11 @@ void RedirectController::install(OutputMode mode)
 void RedirectController::restore()
 {
     stopCStdCapture();
+
+    if (oldRouterConsole_) {
+        cli::OutputRouter::instance().swap_console_buf(oldRouterConsole_);
+        oldRouterConsole_ = nullptr;
+    }
 
     if (oldCout_) {
         std::cout.rdbuf(oldCout_);

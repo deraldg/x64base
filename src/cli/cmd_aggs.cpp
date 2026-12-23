@@ -887,7 +887,7 @@ static void run_agg(AggOp op, const char* opname, xbase::DbArea& area, std::istr
     }
     shell_rel_refresh_pop();
 
-    if (saved >= 1 && saved <= total) {
+    if (saved >= 1 && area.hasRecno(static_cast<std::uint64_t>(saved))) {
         (void)area.gotoRec(saved);
         (void)area.readCurrent();
     }
@@ -967,7 +967,7 @@ static void run_agg_all(xbase::DbArea& area, std::istringstream& args) {
     }
     shell_rel_refresh_pop();
 
-    if (saved >= 1 && saved <= total) {
+    if (saved >= 1 && area.hasRecno(static_cast<std::uint64_t>(saved))) {
         (void)area.gotoRec(saved);
         (void)area.readCurrent();
     }

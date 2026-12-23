@@ -223,7 +223,7 @@ def order_queue(prs: list[Pr], closed_state: dict[int, str] | None = None,
                     blocked.append(f"depends on #{d}, closed without merging")
                 elif st == "missing":
                     blocked.append(f"depends on #{d}, not found")
-        if p.draft:
+        if p.draft and p.number not in in_batch:   # a batch makes its members drafts
             blocked.append("draft")
         if p.mergeable_state == "dirty":
             blocked.append("merge conflict")

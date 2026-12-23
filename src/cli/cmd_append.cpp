@@ -60,6 +60,17 @@
 //   APPEND RAW appends one record without inline index update.
 //   APPEND RAW MANY <count> performs raw batch append under one lock.
 //   Count values must be positive integers.
+//   A NEW ROW OBEYS THE FIELD RULES (AIF-184 RD2, 2026-12-23 PT). Each field
+//   with a DEFAULT rule gets it. If a REQUIRED field is then still blank,
+//   APPEND is refused, names the fields and writes nothing. Use TABLE ON,
+//   APPEND, REPLACE, COMMIT instead, or SQLSEL INSERT. A table with neither
+//   rule gets blank rows as before.
+//   UNDER TABLE ON THE NEW ROW WAITS FOR COMMIT (all forms but MEMO). It has a
+//   row number past the end of the file, REPLACE changes it, DISPLAY shows it,
+//   GOTO <n> returns to it, and ROLLBACK removes it. Defaults, numbered keys
+//   and the REQUIRED check come at COMMIT. LIST, COUNT and RECCOUNT() do not
+//   see it before that. Before RD2 the row was written at once and ROLLBACK
+//   left it in the file.
 //   APPEND MEMO <field> FROM <file> [OVERWRITE] (DQ-0084 phase B1, 2026-12-18 PT)
 //   reads a file's bytes into an x64 BLOB (W) field of the current record: on
 //   the end of the current value, or in place of it with OVERWRITE (as VFP's

@@ -117,7 +117,7 @@ struct CursorRestore {
 
     explicit CursorRestore(xbase::DbArea& a) : area(&a) {
         saved = a.recno();
-        active = (saved >= 1 && saved <= a.recCount());
+        active = saved >= 1 && a.hasRecno(static_cast<std::uint64_t>(saved));
     }
 
     ~CursorRestore() {
@@ -257,6 +257,11 @@ static bool buffer_delete_recno(int area0, std::uint64_t recno) {
 static bool delete_current_buffered_or_through(xbase::DbArea& area) {
     const int area0 = cli::slot_of_area(&area);
     if (area0 >= 0 && dottalk::table::is_enabled(area0)) {
+        std::string why;
+        if (!dottalk::table::may_stage_current(area, area0, &why)) {
+            cli::cmdout::print_line("DELETE: " + why + ".");
+            return false;
+        }
         return buffer_delete_recno(area0, area.recno64());
     }
     return delete_current_with_lock(area);
@@ -273,6 +278,7 @@ static int32_t delete_targets_by_recno(xbase::DbArea& area,
         if (area0 >= 0 && dottalk::table::is_enabled(area0)) {
             for (uint64_t rn : targets) {
                 if (!area.gotoRec64(rn)) continue;
+                if (!dottalk::table::may_stage_current(area, area0, nullptr)) continue;
                 if (buffer_delete_recno(area0, rn)) { ++cnt; continue; }
                 if (dottalk::table::get_tb(area0).record_count() >=
                     dottalk::table::TableBuffer::kMaxChanges) break;   // full: said once

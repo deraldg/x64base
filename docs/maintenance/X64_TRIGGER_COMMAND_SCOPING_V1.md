@@ -294,7 +294,8 @@ All results are from cloud Linux. The Windows run is
   `kTriggerAcceptanceExpected = 0` records. A copy of the script with the refused writes left out
   and the log rows added by hand turned all 29 marker arms green, so they can turn.
 - **`REGRESSION TRIGGERVETO COVERAGE`** is section 2 as a test: 7 of 23 kinds of write reach both
-  triggers. T1 turns the rest and edits the table in its own pull request.
+  triggers. T1 turns the rest and edits the table in its own pull request. Later the same day
+  AIF-184 RD2 made `APPEND` under `TABLE ON` wait for COMMIT, so it reaches both: 8 of 23.
 - **`tools/checks/trigger_sessions.py`** runs separate processes: a trigger defined by another
   session, a log table locked by another session, and a process killed after the commit marker. In
   the crash case recovery brought back all 3,000 changed rows; there are no log rows yet.
