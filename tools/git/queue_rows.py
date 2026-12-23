@@ -19,7 +19,8 @@ neither changed the other's row. Here a row is the unit.
 
 join()         a three-way join of two versions, keyed by ITEM.
 join_added()   the same for the tables where every lane adds a row at the end,
-               such as the portal search map: theirs may only add rows.
+               such as the portal search map: theirs may add rows, and may
+               change the text of a row that ours left alone.
 apply_body()   the rows a pull request asks for in its body, so it need not
                edit the file:
 
@@ -109,21 +110,33 @@ def join(base: str, ours: str, theirs: str) -> str:
 
 
 def join_added(base: str, ours: str, theirs: str) -> str:
-    """ours plus the table rows theirs adds; theirs may change nothing else."""
+    """ours plus the table rows theirs adds or rewords; the first cell names a row."""
     def key(row: str) -> str:
         return row.split("|")[1].strip()
 
     b, out, t = base.split("\n"), ours.split("\n"), theirs.split("\n")
     known = set(b)
-    for op, i1, _, j1, j2 in difflib.SequenceMatcher(None, b, t, autojunk=False).get_opcodes():
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, b, t, autojunk=False).get_opcodes():
         if op == "equal":
             continue
-        rows = t[j1:j2]
-        if op != "insert" or not i1 or not all(r.startswith("|") for r in rows):
-            raise Clash("more than new table rows")
-        if out.count(b[i1 - 1]) != 1:
+        was, rows = b[i1:i2], t[j1:j2]
+        if not all(r.startswith("|") for r in was + rows) or not i2:
+            raise Clash("more than table rows changed")
+        above = b[i1 - 1]
+        for old in was:
+            now = [r for r in rows if key(r) == key(old)]
+            if len(now) != 1:
+                raise Clash(f"the row for {key(old)[:60]} was removed or renamed")
+            if out.count(old) != 1:
+                raise Clash(f"both change the row for {key(old)[:60]}")
+            above = now[0]
+            out[out.index(old)] = above
+            rows.remove(above)
+        if not rows:
+            continue
+        if out.count(above) != 1:
             raise Clash("the row above a new row changed")
-        at = out.index(b[i1 - 1]) + 1
+        at = out.index(above) + 1
         while at < len(out) and out[at].startswith("|") and out[at] not in known:
             at += 1
         have = {key(r) for r in out if r.startswith("|")}
