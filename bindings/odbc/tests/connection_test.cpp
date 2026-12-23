@@ -389,19 +389,20 @@ int wmain(int argc, wchar_t** argv) {
 #else
 // AIF-117: a logical column alone in WHERE is its value. It used to match every
 // row with anything in the field, F included, for SELECT, UPDATE and DELETE.
+// A number alone means "not zero"; 0 used to match too.
 void logical_alone(SQLHENV env, const wstr& driver, const fs::path& dir) {
     SQLHDBC dbc{};
     ok(SQLAllocHandle(SQL_HANDLE_DBC,env,&dbc),SQL_HANDLE_ENV,env,"Connection for logicals");
     fs::create_directories(dir);
     std::string error;
     const auto dbf=dir/"flags.dbf";
-    if (!xbase::dbf_create::create_dbf(dbf.string(),{{"ID",'N',4,0},{"FLAG",'L',1,0}},
+    if (!xbase::dbf_create::create_dbf(dbf.string(),{{"ID",'N',4,0},{"FLAG",'L',1,0},{"QTY",'N',4,0}},
         xbase::dbf_create::Flavor::X64,error)) throw std::runtime_error(error);
     { xbase::DbArea area; area.open(dbf.string());
-      const char* rows[][2]={{"1","T"},{"2","F"},{"3","T"},{"4","F"},{"5","F"}};
+      const char* rows[][3]={{"1","T","0"},{"2","F","7"},{"3","T","0"},{"4","F","0"},{"5","F","2"}};
       for (const auto& r : rows) {
           require(area.appendBlank(),"Flag row");
-          for (int i=0;i<2;++i) require(area.set(i+1,r[i]),"Flag value");
+          for (int i=0;i<3;++i) require(area.set(i+1,r[i]),"Flag value");
           require(area.writeCurrent(),"Flag write");
       } }
     auto cs=W("DRIVER=")+braces(driver)+W(";DATABASE=")+braces(ptext(dir))+W(";ACCESS=READWRITE;");
@@ -410,6 +411,8 @@ void logical_alone(SQLHENV env, const wstr& driver, const fs::path& dir) {
     ok(SQLAllocHandle(SQL_HANDLE_STMT,dbc,&stmt),SQL_HANDLE_DBC,dbc,"Statement");
     require(text_of(stmt,W("SELECT COUNT(*) FROM flags WHERE FLAG"))=="2","WHERE FLAG");
     require(text_of(stmt,W("SELECT COUNT(*) FROM flags WHERE NOT FLAG"))=="3","WHERE NOT FLAG");
+    require(text_of(stmt,W("SELECT COUNT(*) FROM flags WHERE QTY"))=="2","WHERE QTY: not zero");
+    require(text_of(stmt,W("SELECT COUNT(*) FROM flags WHERE NOT QTY"))=="3","WHERE NOT QTY: zero");
     const auto changed=[&](const wstr& sql) {
         ok(SQLExecDirectW(stmt,Q(sql.c_str()),SQL_NTS),SQL_HANDLE_STMT,stmt,"Logical write");
         SQLLEN n{};
