@@ -120,7 +120,7 @@
 //   which it is at the top. Since DTSCHEMA 4 (owner 2026-12-13) line one is
 //   "DTSCHEMA 4" and line two is KIND DEFINITION or KIND SESSION; before it,
 //   the version number carried the kind (and the header was misspelled):
-//     DTSHEMA 2 -- AREA, RELATION, KEY. The DEFINITION. Relative paths, no
+//     DTSHEMA 2 -- AREA, RELATION, VIEW, KEY. The DEFINITION. Relative paths, no
 //                  cursor, portable, and the one to commit.
 //     DTSHEMA 3 -- adds FLAVOR / DBFROOT / IDXROOT / LMDBROOT (where it
 //                  resolved from) and CURSOR / CURRENT (where it stood).
@@ -2349,6 +2349,12 @@ static std::string workspace_save_to_string(int version, const SaveScope& sc) {
         out << rline << "\n";
     }
 
+    // DQ-0263: VIEW <name> AS SELECT ... -- the current workspace's saved
+    // SELECTs, scoped as the RELATION lines above are. Older loaders skip them.
+    for (const auto& view : cli::views::list(xbase::workspace::current_handle())) {
+        out << "VIEW " << view.name << " AS " << view.text << "\n";
+    }
+
     // AIF-074 P1.1: persist unique/primary key declarations (unique_reg Phase 2).
     // KEY <table> <field> UNIQUE|PRIMARY -- older loaders skip unknown line kinds.
     for (int area0 = 0; area0 < xbase::MAX_AREA; ++area0) {
@@ -2729,6 +2735,7 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
     int area_count = 0;
     int relation_count = 0;
     int relation_rejected_count = 0;
+    int view_count = 0;         // DQ-0263
     int cursor_count = 0;       // v3 session state
     int pending_current = -1;   // v3 selected area; applied after the loop
 
@@ -2884,6 +2891,22 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
 #else
             std::cout << "  ~ RELATION ignored (relations module not present): " << body << "\n";
 #endif
+        } else if (to_lower(t).rfind("view ", 0) == 0) {
+            // DQ-0263: VIEW <name> AS SELECT ... Same rules as VIEW ADD. LOAD
+            // adds to the workspace (R130), so a view already here is kept.
+            const std::uint64_t ws = xbase::workspace::current_handle();
+            cli::views::View view;
+            std::string why;
+            if (!cli::views::parse(t.substr(5), view, why)) {
+                std::cout << "  ! VIEW skipped: " << why << "\n";
+            } else if (const auto* here = cli::views::find(ws, view.name)) {
+                if (here->text == view.text) ++view_count;
+                else std::cout << "  ! VIEW skipped: this workspace already has another view named "
+                               << here->name << "; it is kept.\n";
+            } else {
+                cli::views::add(ws, view);
+                ++view_count;
+            }
         } else if (to_lower(t).rfind("flavor ", 0) == 0) {
             // v3 declarative line: flavor the posture was measured as at save.
             //
@@ -3023,6 +3046,7 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
     std::cout << " (relations: stubbed)";
 #endif
     if (cursor_count > 0) std::cout << " (+ " << cursor_count << " cursor(s))";
+    if (view_count > 0) std::cout << " (+ " << view_count << " view(s))";
     std::cout << ".\n";
 
     // R130: WHAT IT DID THAT THE POSTURE DOES NOT SAY, IT SAYS. A load that

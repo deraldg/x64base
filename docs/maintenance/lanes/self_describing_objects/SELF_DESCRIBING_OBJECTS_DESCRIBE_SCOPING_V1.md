@@ -87,14 +87,14 @@ self-describing objects". Phase U scope and its rulings:
 | D3a | `DESCRIBE [<alias>] FIT <cols>x<rows>` (TEXT, JSON): grid pages of columns (chrome 3 lines, hidden skipped, width = max(display width, caption), cut at the screen), rows visible, record form (chrome 2 lines, label/value widths, fields per page, two-up, cut fields); provenance `derived:fit_v1`; reads no rows. Owner go 2026-12-15 6:29 PM PT; record form reported (the open question below, answered yes). PR open, not merged at the time of writing | `include/cli/field_fit.hpp`, `cmd_describe.cpp` | `DESCRIBE_FIT` (fixture `systems/describe_fit_fixture`); cloud only so far |
 | D4, functions | `DESCRIBE FUNCTION <name> [AS JSON]`: declared argument and result types, result width with its rule, for every built-in function; DEFFN names too. Owner go for D4 2026-12-22 PT ("Start with functions"). PR open, not merged at the time of writing | `src/cli/expr/function_signature.cpp`, `src/cli/describe_function.cpp` | `DESCRIBE` DS-T5 and DS-T6; ctest `dottalkpp_function_signature_test`; cloud only so far, DEFFN names not run |
 | D4, queries | `DESCRIBE EXPR <expression>` (reads the field list, no row) and `DESCRIBE SQLSEL SELECT ...` (runs the query, drops its rows; FIT works on it). PR open, not merged at the time of writing | `src/cli/expr/expression_type.cpp`, `src/cli/describe_query.cpp` | `DESCRIBE` DS-T7 to DS-T11, `DESCRIBE_STORED` DSS-T10; ctest `dottalkpp_expression_type_test`; cloud only so far |
+| D4, catalog | SYSFUNC columns `ARG_TYPES`, `RES_TYPE`, `WIDTH_RULE`, `DETERMIN`, written by `metacollect` from the same declared types; table reloaded, 82 to 87 functions. PR open, not merged at the time of writing | `src/meta/metacollect.cpp`, `SYSFUNC_SEED_v1.dts` | ctest `dottalkpp_function_signature_test` compares every row; cloud only so far |
 
 Ruled to stay as they are: LIST and DISPLAY print raw values (U-ruling);
 FIELDMGR SHOW is engine core and untouched (U-g).
 
 **Not built** (section 7; each needs an owner "go"): D3b the TUIs and the
 generated ArcticTalk Workbench (house GUI, owner 2026-12-15 5:44 PM PT) read
-`FIT` instead of their own layout; the rest of D4
-(SYSFUNC argument/result types; go given 2026-12-22); D5 UIDEF inheriting from
+`FIT` instead of their own layout; D5 UIDEF inheriting from
 DESCRIBE (a default form with no UIDEF).
 
 **Open items** (2026-12-15)
@@ -131,7 +131,7 @@ DESCRIBE (a default form with no UIDEF).
 | DDL schema_json_v1 | e.g. `dottalkpp/data/systems/cascade_erp/meta/CASCADE_Customers.ddl.json` | table, fields (name, descriptor_name, type, length, decimals), indexes, relations | caption, format, mask, display width, help, lookups |
 | DDICT objects | `src/datadict/`, DD-084 (`DDOBJECT`, `DDPROFILE`, `DDATTR`) | generic object + attribute catalog (EAV) | not wired to field display |
 | Field rules | AIF-184 `SYSRULE`/`SYSRULEBIND`, per DATABASE (ruled 12-08) | validation | display |
-| Function catalog | `src/cli/expr/function_catalog.cpp`, `SYSFUNC_IMPORT_v1.csv` | name, category, MIN/MAX_ARGS, summary/syntax text | argument types, result type/width |
+| Function catalog | `src/cli/expr/function_catalog.cpp`, `SYSFUNC_IMPORT_v1.csv` | name, category, MIN/MAX_ARGS, summary/syntax text | argument types, result type/width (added 2026-12-22, D4) |
 | SQLSEL result metadata | via ODBC `SQLColAttribute` | result column type, size, scale, display size, base table/column, nullable, updatable | caption, format |
 | ODBC catalog | `driver.cpp` SQLColumns/SQLTables | `REMARKS` column exists | always empty today |
 | UIDEF | `gui/uidef/`, DEV-22 | forms, 20 kinds, 4 flows, bindings, per-form caption/columnwidths/mask/readonly, FONT metric rows, provenance (`authored/imported/inherited`) | a source for field-level defaults |

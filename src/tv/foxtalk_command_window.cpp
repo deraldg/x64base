@@ -17,6 +17,7 @@
 #endif
 
 #include "tv/foxtalk_command_window.hpp"
+#include "dottalk/build_stamp.hpp"
 #include "tv/foxtalk_cmd_input.hpp"
 #include "tv/foxtalk_ids.hpp"
 #include "tv/foxtalk_message_line.hpp"
@@ -46,6 +47,23 @@ FoxtalkCommandWindow::FoxtalkCommandWindow(const TRect& bounds, const char* titl
 
     msgLine_ = new TMsgLine(TRect(S(2), S(2), S(ww - 2), S(3)));
     insert(msgLine_);
+
+    const std::string name = title ? title : "";
+    const std::string brief = dottalk::app_version_short();
+    titles_ = {
+        name + " - " + dottalk::app_version() + ", built " + dottalk::build_stamp(),
+        name + " - " + brief,
+        brief,
+        name,
+    };
+}
+
+const char* FoxtalkCommandWindow::getTitle(short maxSize)
+{
+    for (const std::string& t : titles_)
+        if (static_cast<int>(t.size()) <= maxSize)
+            return t.c_str();
+    return TWindow::getTitle(maxSize);
 }
 
 TCmdInput* FoxtalkCommandWindow::input() const

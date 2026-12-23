@@ -63,6 +63,26 @@ OI-024 decision-3 banner in each workflow still says what a green does and
 does not mean. Then the owner adds that check as required in the
 `development` ruleset (P6 closes).
 
+### Part B, taken over by Claude (2026-12-22 PT)
+
+GitHub Copilot's PR 23 was closed without changes. The owner's card of
+2026-12-22 PT gave part B to Claude: Linux and Windows builds, reporting only
+(DQ-0264, OI-061). What changed in the workflows:
+
+* Both workflows run on push to `development` and on every PR into it.
+* Windows checkout failed because tracked paths under `docs/messaging/apply`
+  are longer than 260 characters; the jobs now set `core.longpaths` first.
+* The demo tests need an index engine and the staged runtime in
+  `dottalkpp/bin`. `build-windows.yml` has both and stages it; the index-free
+  core builds no longer register them.
+* The first runs found two breaks on `development`: the index-free build could
+  not link `x64base_sqld`, and the golden table files still listed the `.dtx`
+  files that DQ-0239 stopped creating beside FoxPro tables. Both are fixed.
+* `build-windows.yml` builds the test programs as well, and a failing ctest
+  now fails the job.
+
+Nothing is required yet. Which check becomes required, and when, is still C-d.
+
 ## Part C -- BBS inbox bridge (owner asked 2026-12-10: "he should daily check the bbs, can he"; ruled yes the same day)
 
 Copilot runs on GitHub's machines and cannot reach `dottalk_bbsd`

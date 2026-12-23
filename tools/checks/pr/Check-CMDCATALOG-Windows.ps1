@@ -26,11 +26,11 @@ try {
     git log --oneline -1
 
     $PSNativeCommandUseErrorActionPreference = $false
-    git merge-base --is-ancestor 819e3dc HEAD
+    git merge-base --is-ancestor 08a4b1675 HEAD
     $merged = ($LASTEXITCODE -eq 0)
     $PSNativeCommandUseErrorActionPreference = $true
     if (-not $merged) {
-        throw 'The DQ-0096 command catalog PR is not merged into development yet (commit 819e3dc is missing). Merge it on GitHub, then run this script again.'
+        throw 'The DQ-0096 BUILDLMDB fix is not merged into development yet (commit 08a4b1675 is missing). Merge it on GitHub, then run this script again.'
     }
     $verdicts['DQ-0096 PR present'] = 'PASS'
 
@@ -71,13 +71,15 @@ try {
         $verdicts['Runtime exe staged'] = 'PASS (already current)'
     }
 
+    # Grimwood's older container also lists a HELP tag that is not a field, so
+    # BUILDLMDB reports 5 of 6 there and 5 of 5 on a fresh one.
     # The index over the new table. Reads SYSCMD.dbf, writes only the index.
     $dbf = Join-Path $data 'metadata\SYSCMD.dbf'
     $dbfBefore = (Get-FileHash -LiteralPath $dbf).Hash
     if (Test-Path (Join-Path $data 'indexes\metadata\SYSCMD.cdx')) {
-        $out = .\datarun.ps1 -CommandLines 'SETPATH DBF metadata', 'SETPATH INDEXES indexes/metadata', 'SETPATH LMDB lmdb/metadata', 'USE SYSCMD', 'BUILDLMDB CLEAN SMALL YES' *>&1
+        $out = .\datarun.ps1 -CommandLines 'SETPATH DBF metadata', 'SETPATH INDEXES indexes/metadata', 'SETPATH LMDB lmdb/metadata', 'USE SYSCMD', 'BUILDLMDB CLEAN SMALL YES', 'CLOSE ALL', 'USE SYSCMD', 'SET ORDER TAG CAN_NAME', 'SEEK "ZAP"', '? "INDEX_FINDS_ZAP:" + FOUND()' *>&1
         $out | Out-File -Append -FilePath $runLog
-        $verdicts['SYSCMD index rebuilt'] = if ($out | Select-String -Pattern 'BUILDLMDB: done OK=5 of 5' -Quiet) { 'PASS (5 tags)' } else { 'FAIL (see the runs log)' }
+        $verdicts['SYSCMD index rebuilt'] = if (($out | Select-String -Pattern 'BUILDLMDB: done OK=5 of [56]' -Quiet) -and ($out | Select-String -Pattern 'INDEX_FINDS_ZAP:\.T\.' -Quiet)) { 'PASS (5 tags; SEEK finds a new command)' } else { 'FAIL (see the runs log)' }
     }
     else { $verdicts['SYSCMD index rebuilt'] = 'SKIPPED (this machine has no SYSCMD.cdx)' }
 
@@ -91,7 +93,7 @@ try {
     $PSNativeCommandUseErrorActionPreference = $true
 
     # Specs through REGRESSION's own log option; a missing log is a FAIL.
-    foreach ($spec in 'COMMAND_REGISTRY') {
+    foreach ($spec in 'COMMAND_REGISTRY', 'INDEX_UPKEEP', 'BUILDLMDB_BULK') {
         $rel = "tmp\cmdcatalog_$($spec.ToLower())_$stamp.log"
         .\datarun.ps1 -CommandLines "REGRESSION RUN $spec QUIET LOG $rel" *>&1 | Out-File -Append -FilePath $runLog
         if ((Get-Content $runLog -Raw) -match 'could NOT copy the freshly-built exe') { throw 'datarun ran an old exe (could NOT copy the freshly-built exe); close any dottalkpp and run again' }

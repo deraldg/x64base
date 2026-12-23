@@ -35,6 +35,7 @@
 //   DESCRIBE COMMAND <name> [AS JSON]
 //   DESCRIBE EXPR <expression> [AS JSON]
 //   DESCRIBE SQLSEL SELECT ... [FIT <cols>x<rows>] [AS JSON]
+//   DESCRIBE VIEW <name> [FIT <cols>x<rows>] [AS JSON]
 //   DESCRIBE USAGE
 //
 // notes:
@@ -76,13 +77,17 @@
 //   returns: type, width, whether it can be NULL, and the fields it reads. It
 //   reads the field list, never a row, and refuses an expression that cannot
 //   run (unknown field or function, wrong argument count, mixed types).
-//   SQLSEL SELECT ... (D4) reports the columns of a query. x64base has no saved
-//   views, so this describes the query you type. The query RUNS over the open tables
+//   SQLSEL SELECT ... (D4) reports the columns of a query, which may read the
+//   workspace's views. The query RUNS over the open tables
 //   and its rows are dropped; nothing is written, and only SELECT is taken. Its
 //   types are SQLSEL's own, which can differ from EXPR's for a function SQLSEL
 //   has no type for (YEAR is text there today, 2026-12-22). A column that
 //   copies a field takes the field's display hints; a computed column takes
 //   the width of its widest value (provenance measured:rows).
+//   VIEW <name> (DQ-0263) reports the columns a reader of that view gets, as
+//   SQLSEL SELECT * FROM <name> returns them, so a grid or form can use a view
+//   as it uses a table. The view RUNS once and its rows are dropped. DESCRIBE
+//   <name> does the same when no open table has that alias. A view is read-only.
 //   The words AS JSON, AS TEXT and FIT <c>x<r> at the END of the line belong to
 //   DESCRIBE, not to the expression or query.
 //   Not yet, refused by name: ORDER, WORKSPACE.
@@ -119,7 +124,9 @@
 #include "cli/display_catalog.hpp"
 #include "cli/field_display.hpp"
 #include "cli/field_fit.hpp"
+#include "cli/workspace_views.hpp"
 #include "workareas.hpp"
+#include "workarea_util.hpp"
 
 #if __has_include("cli/path_resolver.hpp") && __has_include("cli/cmd_setpath.hpp")
   #include "cli/path_resolver.hpp"
@@ -166,6 +173,8 @@ void print_describe_usage()
     cli::cmdout::print_line("  DESCRIBE EXPR <expression> [AS JSON]   what an expression over the current table returns;");
     cli::cmdout::print_line("                               reads no row");
     cli::cmdout::print_line("  DESCRIBE SQLSEL SELECT ... [FIT <cols>x<rows>] [AS JSON]   a query's columns; the query runs,");
+    cli::cmdout::print_line("                               its rows are dropped");
+    cli::cmdout::print_line("  DESCRIBE VIEW <name> [FIT <cols>x<rows>] [AS JSON]   the columns a view returns; the view runs,");
     cli::cmdout::print_line("                               its rows are dropped");
     cli::cmdout::print_line("  DESCRIBE USAGE               this text");
     cli::cmdout::print_line("Notes:");
@@ -402,6 +411,49 @@ std::string pop_word(std::string& s)
     return w;
 }
 
+// The columns of a SELECT. With `view`, the SELECT reads that view and `text` is
+// the view's own SELECT, shown to say what it is.
+void describe_select_text(const std::string& text, const std::string& view, bool as_json,
+                          bool want_fit, int cols, int rows)
+{
+    std::string err;
+    cli::describeq::SelectDescription q;
+    if (!cli::describeq::describe_select(view.empty() ? text : "SELECT * FROM " + view, q, err)) {
+        refuse(err);
+        return;
+    }
+    cli::fielddisp::FitResult fitr;
+    if (want_fit) fitr = cli::fielddisp::fit(q.columns, cols, rows);
+    if (!as_json) {
+        cli::cmdout::print_line("DESCRIBE " + (view.empty() ? std::string("SQLSEL") : "VIEW " + view) + "  (" +
+                                cli::fielddisp::kContract + ")");
+        cli::cmdout::print_line("  " + text);
+        cli::cmdout::print_line(std::string("  kind: ") + (view.empty() ? "query" : "view") +
+                                "  rows: " + std::to_string(q.rows) +
+                                "  columns: " + std::to_string(q.columns.size()) +
+                                (view.empty() ? "" : "  read-only"));
+        print_field_rows(q.columns, &q.sources);
+        if (want_fit) print_fit_text(fitr);
+        return;
+    }
+    nlohmann::ordered_json doc;
+    doc["describe"] = cli::fielddisp::kContract;
+    if (view.empty())
+        doc["object"] = nlohmann::ordered_json{{"kind", "query"}, {"text", text}, {"rows", q.rows}};
+    else
+        doc["object"] = nlohmann::ordered_json{{"kind", "view"}, {"name", view}, {"text", text},
+                                               {"rows", q.rows}, {"read_only", true}};
+    nlohmann::ordered_json fields = nlohmann::ordered_json::array();
+    for (std::size_t i = 0; i < q.columns.size(); ++i) {
+        auto f = cli::describedb::field_json(q.columns[i]);
+        f["source"] = q.sources[i].empty() ? nlohmann::ordered_json(nullptr) : nlohmann::ordered_json(q.sources[i]);
+        fields.push_back(std::move(f));
+    }
+    doc["fields"] = std::move(fields);
+    if (want_fit) doc["fit"] = fit_json(fitr);
+    print_document(doc);
+}
+
 // EXPR and SQLSEL carry free text, so DESCRIBE's own words are read only from
 // the end of the line: [FIT <c>x<r>] [AS JSON|TEXT].
 void describe_free_text(xbase::DbArea& area, const std::string& kind, std::string text)
@@ -440,30 +492,7 @@ void describe_free_text(xbase::DbArea& area, const std::string& kind, std::strin
         refuse("SQLSEL takes a SELECT: DESCRIBE SQLSEL SELECT <columns> FROM <table> ... [AS JSON].");
         return;
     }
-    cli::describeq::SelectDescription q;
-    if (!cli::describeq::describe_select(text, q, err)) { refuse(err); return; }
-    cli::fielddisp::FitResult fitr;
-    if (want_fit) fitr = cli::fielddisp::fit(q.columns, cols, rows);
-    if (!as_json) {
-        cli::cmdout::print_line(std::string("DESCRIBE SQLSEL  (") + cli::fielddisp::kContract + ")");
-        cli::cmdout::print_line("  " + text);
-        cli::cmdout::print_line("  kind: query  rows: " + std::to_string(q.rows) +
-                                "  columns: " + std::to_string(q.columns.size()));
-        print_field_rows(q.columns, &q.sources);
-        if (want_fit) print_fit_text(fitr);
-        return;
-    }
-    doc["describe"] = cli::fielddisp::kContract;
-    doc["object"] = nlohmann::ordered_json{{"kind", "query"}, {"text", text}, {"rows", q.rows}};
-    nlohmann::ordered_json fields = nlohmann::ordered_json::array();
-    for (std::size_t i = 0; i < q.columns.size(); ++i) {
-        auto f = cli::describedb::field_json(q.columns[i]);
-        f["source"] = q.sources[i].empty() ? nlohmann::ordered_json(nullptr) : nlohmann::ordered_json(q.sources[i]);
-        fields.push_back(std::move(f));
-    }
-    doc["fields"] = std::move(fields);
-    if (want_fit) doc["fit"] = fit_json(fitr);
-    print_document(doc);
+    describe_select_text(text, "", as_json, want_fit, cols, rows);
 }
 
 } // namespace
@@ -642,8 +671,36 @@ void cmd_DESCRIBE(xbase::DbArea& area, std::istringstream& is)
         return;
     }
 
+    // DQ-0263: DESCRIBE VIEW <name>, and DESCRIBE <name> when no open table has
+    // that alias (an open table wins, as it does in SQLSEL).
+    const auto describe_view = [&](const cli::views::View& v) {
+        if (!table_out.empty()) {
+            refuse("AS TABLE is for one table's fields; use DESCRIBE VIEW <name> AS JSON.");
+            return;
+        }
+        describe_select_text(v.text, v.name, as_json, want_fit, fit_cols, fit_rows);
+    };
+    if (tok.size() == 2 && desc_upper(tok[0]) == "VIEW") {
+        const auto* v = cli::views::find(area.wsHandle(), tok[1]);
+        if (!v) {
+            refuse("no view named '" + tok[1] + "' in this workspace. VIEW LIST shows them.");
+            return;
+        }
+        if (cli::find_open_area_in_workspace_ci(tok[1], area.wsHandle(), "DESCRIBE")) {
+            refuse("an open table named '" + tok[1] + "' is read instead of the view; close it, or DESCRIBE " +
+                   tok[1] + " for the table.");
+            return;
+        }
+        describe_view(*v);
+        return;
+    }
+
     if (tok.size() > 1) {
         const std::string k = desc_upper(tok[0]);
+        if (k == "VIEW") {
+            refuse("VIEW needs one name: DESCRIBE VIEW <name> [FIT <cols>x<rows>] [AS JSON].");
+            return;
+        }
         if (k == "FUNCTION") {
             refuse("FUNCTION needs one name: DESCRIBE FUNCTION <name> [AS JSON].");
             return;
@@ -664,6 +721,14 @@ void cmd_DESCRIBE(xbase::DbArea& area, std::istringstream& is)
         }
         const int slot = find_open_slot(tok[0]);
         if (slot < 0) {
+            if (const auto* v = cli::views::find(area.wsHandle(), tok[0])) {
+                describe_view(*v);
+                return;
+            }
+            if (desc_upper(tok[0]) == "VIEW") {
+                refuse("VIEW needs one name: DESCRIBE VIEW <name> [FIT <cols>x<rows>] [AS JSON].");
+                return;
+            }
             if (desc_upper(tok[0]) == "FUNCTION") {
                 refuse("FUNCTION needs one name: DESCRIBE FUNCTION <name> [AS JSON].");
                 return;

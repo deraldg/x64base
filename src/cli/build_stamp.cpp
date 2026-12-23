@@ -89,6 +89,31 @@ std::string build_identity()
            (version::git_dirty() ? "1" : "0");
 }
 
+std::string app_version()
+{
+    const std::string numeric = version::version_label();
+    const std::string sha = version::git_sha();
+    std::string text = version::release_label();
+    if (!numeric.empty() && text.find(numeric) == std::string::npos) text += " (" + numeric + ")";
+    if (!sha.empty() && sha != "nogit") text += ", commit " + sha;
+    return text;
+}
+
+std::string app_version_short()
+{
+    const std::string sha = version::git_sha();
+    std::string text = version::release_label();
+    if (!sha.empty() && sha != "nogit") text += " " + sha;
+
+    // build_stamp() is "Mon DD YYYY HH:MM:SS", from put_time and from
+    // __DATE__/__TIME__ alike. Anything else is shown whole, not cut wrongly.
+    const std::string stamp = build_stamp();
+    text += ", ";
+    if (stamp.size() == 20) text += stamp.substr(0, 6) + stamp.substr(11, 6);
+    else text += stamp;
+    return text;
+}
+
 std::string build_stamp()
 {
     namespace fs = std::filesystem;

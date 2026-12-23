@@ -1,0 +1,101 @@
+; workspace_views_save_regression.dts -- views saved with a workspace, step 2 (DQ-0263, AIF-120).
+; WORKSPACE SAVE writes one VIEW <name> AS SELECT ... line for each view of the
+; current workspace; WORKSPACE LOAD brings them back.
+;
+; Graded by validate_workspace_views_save in cmd_regression.cpp.
+;   VS-T1  file, KIND DEFINITION: close, load, list, read (a view over a joined
+;          view; a ';' and two blanks inside a quoted value survive)
+;   VS-T2  file, KIND SESSION (V3)
+;   VS-T3  memo row
+;   VS-T4  minidb loaded in RAM: the view answers from the packed tables. The
+;          disk row is changed after the save, so an answer read from disk
+;          shows DISK and fails.
+;   VS-T5  loading over a view of the same name and other text keeps the one
+;          that is there and says so; the same text again is no clash
+;   VS-T6  a workspace saved without views restores none and says nothing of them
+;
+; Every save lands in the per-run scratch catalog (mints_catalog). Disposable
+; tables WSVA and WSVB in SANDBOX, erased at both ends.
+
+WORKSPACE CLOSE ALL
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+SET CASE OFF
+ERASE wsva CONFIRM
+ERASE wsvb CONFIRM
+
+SELECT 1
+CREATE X64 WSVA (ID N(4,0), NAME C(12))
+SQLSEL INSERT INTO WSVA (ID, NAME) VALUES (1, 'A;  x'), (2, 'B'), (3, 'C')
+SELECT 2
+CREATE X64 WSVB (AID N(4,0), QTY N(4,0))
+SQLSEL INSERT INTO WSVB (AID, QTY) VALUES (2, 20), (3, 30)
+WORKSPACE SAVE wsv_none
+VIEW ADD Semi AS SELECT ID, NAME FROM WSVA WHERE NAME = 'A;  x'
+VIEW ADD Joined AS SELECT a.ID, a.NAME, b.QTY FROM WSVA a JOIN WSVB b ON a.ID = b.AID
+VIEW ADD Big AS SELECT ID, NAME FROM Joined WHERE QTY > 20
+WORKSPACE SAVE wsv_def
+WORKSPACE SAVE wsv_ses V3
+WORKSPACE SAVE wsv_memo MEMO
+WORKSPACE SAVE wsv_db MEMO MINIDB
+WORKSPACE CLOSE
+
+FORMULA "VS-T1-BEGIN"
+VIEW LIST
+WORKSPACE LOAD wsv_def
+FORMULA "VS-T1-END"
+FORMULA "VS-T1Q-BEGIN"
+VIEW LIST
+SQLSEL SELECT * FROM Semi
+SQLSEL SELECT ID, NAME FROM Big
+FORMULA "VS-T1Q-END"
+WORKSPACE CLOSE
+
+FORMULA "VS-T2-BEGIN"
+WORKSPACE LOAD wsv_ses
+FORMULA "VS-T2-END"
+FORMULA "VS-T2Q-BEGIN"
+SQLSEL SELECT ID, NAME FROM Big
+FORMULA "VS-T2Q-END"
+WORKSPACE CLOSE
+
+FORMULA "VS-T3-BEGIN"
+WORKSPACE LOAD wsv_memo MEMO
+FORMULA "VS-T3-END"
+FORMULA "VS-T3Q-BEGIN"
+SQLSEL SELECT ID, NAME FROM Big
+SQLSEL UPDATE WSVA SET NAME = 'DISK' WHERE ID = 3
+SQLSEL SELECT ID, NAME FROM Big
+FORMULA "VS-T3Q-END"
+WORKSPACE CLOSE
+
+DO mem
+FORMULA "VS-T4-BEGIN"
+WORKSPACE LOAD wsv_db MEMO RAM
+FORMULA "VS-T4-END"
+FORMULA "VS-T4Q-BEGIN"
+SQLSEL SELECT ID, NAME FROM Big
+FORMULA "VS-T4Q-END"
+WORKSPACE CLOSE
+VDISK UNMOUNT
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+VIEW ADD Semi AS SELECT ID FROM WSVA
+VIEW ADD Big AS SELECT ID, NAME FROM Joined WHERE QTY > 20
+FORMULA "VS-T5-BEGIN"
+WORKSPACE LOAD wsv_def
+VIEW SHOW Semi
+FORMULA "VS-T5-END"
+WORKSPACE CLOSE
+
+FORMULA "VS-T6-BEGIN"
+WORKSPACE LOAD wsv_none
+VIEW LIST
+FORMULA "VS-T6-END"
+
+WORKSPACE CLOSE ALL
+ERASE wsva CONFIRM
+ERASE wsvb CONFIRM

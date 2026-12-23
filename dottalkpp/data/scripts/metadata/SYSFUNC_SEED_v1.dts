@@ -30,12 +30,19 @@
 && ------------------------------------------------------------------------
 && SCHEMA -- verified against the CSV header, 2026-07-26
 && ------------------------------------------------------------------------
-&& 21 columns, IDENTICAL ORDER to SYSFUNC_IMPORT_v1.csv. The live table
-&& currently has 19 fields and 0 records: it predates the locale spine and
-&& lacks DEF_LOCALE and REGION_ID, which is why it must be recreated rather
-&& than imported into. Zero rows are at risk.
+&& 25 columns, IDENTICAL ORDER to SYSFUNC_IMPORT_v1.csv. The table is
+&& recreated, not imported into: every row comes from the CSV.
 &&
-&& EXPECTED AFTER RUN: 64 records.
+&& EXPECTED AFTER RUN: as many records as the CSV has rows.
+&&
+&& TYPE COLUMNS, added 2026-12-22 (AIF-201 phase D4, DQ-0012), before NOTES:
+&&   ARG_TYPES   each argument's name and type code: "text X, count N optional"
+&&   RES_TYPE    the result's type code (C N D T L W; A = the first argument's)
+&&   WIDTH_RULE  how wide the result is, in words
+&&   DETERMIN    the same arguments always give the same answer
+&& metacollect writes them from src/cli/expr/function_signature.cpp. The ctest
+&& dottalkpp_function_signature_test fails when this table disagrees with it.
+&& Regenerate: metacollect --sysfunc-import-out <csv>, then run this file.
 &&
 && Run:  ./datarun.ps1 -CommandLines 'DOTSCRIPT <abs path to this file>'
 
@@ -50,7 +57,7 @@ SETPATH LMDB lmdb/metadata
 WORKSPACE CLOSE
 SELECT 0
 
-CREATE X64 SYSFUNC ( FUNC_ID C(32), CAN_NAME C(80), DISP_NAME C(80), DEF_LOCALE C(16), REGION_ID C(16), FUNC_CAT C(40), MIN_ARGS N(4,0), MAX_ARGS N(4,0), IMPL_STAT C(32), VIS_TIER C(32), OWNER C(64), SRC_AUTH C(64), SRC_FILE C(180), HANDLER C(96), CALC_CALL L, PUB_SURF L, SELF_REG L, MSG_CAT L, ACTIVE L, VER_AT C(24), NOTES M )
+CREATE X64 SYSFUNC ( FUNC_ID C(32), CAN_NAME C(80), DISP_NAME C(80), DEF_LOCALE C(16), REGION_ID C(16), FUNC_CAT C(40), MIN_ARGS N(4,0), MAX_ARGS N(4,0), IMPL_STAT C(32), VIS_TIER C(32), OWNER C(64), SRC_AUTH C(64), SRC_FILE C(180), HANDLER C(96), CALC_CALL L, PUB_SURF L, SELF_REG L, MSG_CAT L, ACTIVE L, VER_AT C(24), ARG_TYPES C(120), RES_TYPE C(1), WIDTH_RULE C(100), DETERMIN L, NOTES M )
 
 USE SYSFUNC
 STRUCT
@@ -64,6 +71,7 @@ CDX ADDTAG FUNC_CAT
 CDX ADDTAG IMPL_STAT
 CDX ADDTAG OWNER
 CDX ADDTAG SRC_AUTH
+CDX ADDTAG RES_TYPE
 
 IMPORT scripts/metadata/SYSFUNC_IMPORT_v1.csv
 

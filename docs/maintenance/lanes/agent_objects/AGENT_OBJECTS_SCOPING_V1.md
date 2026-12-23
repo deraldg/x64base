@@ -248,6 +248,16 @@ engine?" (queue item DQ-0036) -- phase A2 begins.
   arguments asked for. With no console (a script, prompts suppressed) nothing is read and the
   run is refused by name with the in-line form.
 - Spec `REGRESSION RUN AGENT_MERMAID` grows AGM-T9..T12 (fixture AGMSALE).
+- Step 2 (PR 739): the Workbench menu Agents holds Chart table data..., Diagram open tables and
+  List agents. The chart dialog takes the table from the current workspace's open areas, then
+  kind, field and measure, and runs the in-line command in the session; a window shows the PNG,
+  the transcript and buttons for the SVG, the .mmd and the folder. `--chart-smoke` is part of
+  `verify_workbench.py`.
+- Found by the Windows check (2026-12-22 PT): `cli::ask::console_available()` tested only
+  isatty, which Windows answers yes for the NUL stdin of a tool-launched run (and which a
+  `--script` run from a terminal also passes). It now uses `cli::console::can_prompt_for_secret()`
+  (PR 751). Grimwood MSVC check after it: AGENT_MERMAID, DESCRIBE, DESCRIBE_STORED and the
+  Workbench chart smoke (text and drawn) PASS. Phase A2 is done.
 
 ## 10. Credits
 

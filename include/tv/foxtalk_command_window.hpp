@@ -10,6 +10,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 // ---- TVision uses ----
 #define Uses_TWindow
@@ -32,6 +33,11 @@ public:
     // TWindow's minimum is 6 rows, which made the 4-row default Command window
     // grow past the bottom of the screen, out of reach of its resize corner.
     void sizeLimits(TPoint& min, TPoint& max) override;
+    // The title carries the version and build, in the longest form that fits
+    // maxSize. This window holds the title because nothing covers it at start
+    // (the Workspace window sits on the Output window's title) and it stays on
+    // screen at phone width, where the ends of the menu and status bars are cut.
+    const char* getTitle(short maxSize) override;
     FoxtalkCommandWindow(const TRect& bounds, const char* title, ushort number = 0);
 
     TCmdInput* input() const;
@@ -46,6 +52,8 @@ public:
 private:
     TCmdInput* input_{nullptr};
     TMsgLine* msgLine_{nullptr};
+    // Longest first. Built once: the build cannot change while it runs.
+    std::vector<std::string> titles_;
 };
 
 } // namespace foxtalk

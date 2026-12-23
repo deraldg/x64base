@@ -371,7 +371,10 @@ enum class RegressionValidator {
     CommandRegistryV1,    // 2026-12-22 CMDHELP REGISTRY CHECK: live commands against SYSCMD (DQ-0096)
     LockEscalateV1,       // 2026-12-21 SQLSEL row-lock escalation + SET LOCKESCALATE (DQ-0225)
     KeysPolicyV1,         // 2026-12-22 what a key must make true on every write (DQ-0149 K0)
-    WorkspaceViewsV1      // 2026-12-22 VIEW: saved SELECTs of a workspace, read by SQLSEL (DQ-0263)
+    DescribeViewV1,       // 2026-12-22 DESCRIBE a view, step 4 (DQ-0263)
+    WorkspaceViewsV1,     // 2026-12-22 VIEW: saved SELECTs of a workspace, read by SQLSEL (DQ-0263)
+    WorkspaceViewsSaveV1, // 2026-12-22 views in the workspace file, memo and minidb (DQ-0263 step 2)
+    CascadeViewsV1        // 2026-12-22 Cascade ERP views live against stored rows (DQ-0263 step 3)
 };
 
 struct RegressionSpec {
@@ -495,7 +498,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 239> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 242> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2257,7 +2260,7 @@ constexpr std::array<RegressionSpec, 239> kRegressionSpecs{{
     {
         "INDEX_UPKEEP",
         "index_upkeep_regression.dts",
-        "A TABLE'S OWN INDEX IS KEPT CURRENT WHETHER OR NOT AN ORDER IS SET (2026-12-17 PT, AIF-120, owner: \"we have to fix them now\"; found by the Cascade sample app, whose frontend opened tables without USE). The engine maintained an index only while it was the controlling order: SET ORDER TO 0 (and PHYSICAL) closed it, USE ... NOINDEX never opened it, and a REPLACE, a buffered COMMIT or an APPEND then left SEEK finding the old key or nothing, with no message. VFP and dBASE keep the structural CDX (production MDX) open and maintained on every write, and the ODBC session already opened the bound index for maintenance with no tag (Session::attach_indexes, WM-8b). Now cli::index_upkeep::attach_for_upkeep (include/cli/index_upkeep.hpp, in cmd_use.cpp) opens the index USE would auto-attach, with no tag and no order, so the walk stays physical; SET ORDER TO 0/PHYSICAL reopens it that way, USE NOINDEX opens it and says so, and a USE whose index could not be opened (for example no LMDB env) says writes will not update it instead of staying silent. It never creates an env or a .meta sidecar. IndexUpkeepV1 grades eleven exact true markers on an X64 table whose CODE order is the reverse of its physical order: SET ORDER TO 0 walks physically (IU_T1) and a REPLACE after it moves the key (IU_T2 new found, IU_T3 old gone); USE NOINDEX walks physically (IU_T4/T5) and a buffered COMMIT moves the key (IU_T6/T7); an APPEND under NOINDEX is placed (IU_T8 top, IU_T9 SEEK); the order holds exactly the five rows (IU_T10/T11). Negative control on the pre-change build (cloud Linux 2026-12-17): IU_T2, T6, T8, T9, T10 .F.; T3 and T7 held because SEEK checks the record behind a stale key, so the new-key arms are the ones that grade. Disposable SANDBOX IUPK erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "A TABLE'S OWN INDEX IS KEPT CURRENT WHETHER OR NOT AN ORDER IS SET (2026-12-17 PT, AIF-120, owner: \"we have to fix them now\"; found by the Cascade sample app, whose frontend opened tables without USE). The engine maintained an index only while it was the controlling order: SET ORDER TO 0 (and PHYSICAL) closed it, USE ... NOINDEX never opened it, and a REPLACE, a buffered COMMIT or an APPEND then left SEEK finding the old key or nothing, with no message. VFP and dBASE keep the structural CDX (production MDX) open and maintained on every write, and the ODBC session already opened the bound index for maintenance with no tag (Session::attach_indexes, WM-8b). Now cli::index_upkeep::attach_for_upkeep (include/cli/index_upkeep.hpp, in cmd_use.cpp) opens the index USE would auto-attach, with no tag and no order, so the walk stays physical; SET ORDER TO 0/PHYSICAL reopens it that way, USE NOINDEX opens it and says so, and a USE whose index could not be opened (for example no LMDB env) says writes will not update it instead of staying silent. It never creates an env or a .meta sidecar. IndexUpkeepV1 grades fourteen exact true markers on an X64 table whose CODE order is the reverse of its physical order: SET ORDER TO 0 walks physically (IU_T1) and a REPLACE after it moves the key (IU_T2 new found, IU_T3 old gone); USE NOINDEX walks physically (IU_T4/T5) and a buffered COMMIT moves the key (IU_T6/T7); an APPEND under NOINDEX is placed (IU_T8 top, IU_T9 SEEK); the order holds exactly the five rows (IU_T10/T11). BUILDLMDB CLEAN with the index open and no order (DQ-0096) really rebuilds it (IU_T12, a new tag answers SEEK), and a REPLACE after it in the same session reaches the new index (IU_T13), also when an order was active at the rebuild (IU_T14); before that fix T13 and T14 were .F. on Linux. Negative control on the pre-change build (cloud Linux 2026-12-17): IU_T2, T6, T8, T9, T10 .F.; T3 and T7 held because SEEK checks the record behind a stale key, so the new-key arms are the ones that grade. Disposable SANDBOX IUPK erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::IndexUpkeepV1,
@@ -2671,11 +2674,38 @@ constexpr std::array<RegressionSpec, 239> kRegressionSpecs{{
     {
         "WORKSPACE_VIEWS",
         "workspace_views_regression.dts",
-        "VIEWS SAVED IN A WORKSPACE, STEP 1 (2026-12-22 PT, DQ-0263; owner card 'Yes, save in the workspace', choices V-a to V-i in docs/maintenance/WORKSPACE_VIEWS_SCOPING_V1.md). VIEW ADD keeps a SELECT under a name in the current workspace and SQLSEL reads it like a table. Exact blocks: WV-T1 ADD, LIST and SHOW, with the note about a table that is not open; WV-T2 the view answers like its SELECT and follows an UPDATE; WV-T3 joined, over a join, over a view, read twice but run once, counted, and inside IN; WV-T4 a WITH name wins and does not leak into the view, an open table wins and SQLSEL says so, a circle made by closing that table is refused by name; WV-T5 the refusals (circle at ADD, taken names, SQL word, not one SELECT, INSERT, UPDATE and DELETE on a view), then the row count unchanged; WV-T6 another workspace sees none of them; WV-T7 DROP; WV-T8 WORKSPACE CLOSE removes them. NOT claimed: saving views (step 2), DESCRIBE a view (step 4), ODBC (out of scope, V-i). Explicit-run.",
+        "VIEWS SAVED IN A WORKSPACE, STEP 1 (2026-12-22 PT, DQ-0263; owner card 'Yes, save in the workspace', choices V-a to V-i in docs/maintenance/WORKSPACE_VIEWS_SCOPING_V1.md). VIEW ADD keeps a SELECT under a name in the current workspace and SQLSEL reads it like a table. Exact blocks: WV-T1 ADD, LIST and SHOW, with the note about a table that is not open; WV-T2 the view answers like its SELECT and follows an UPDATE; WV-T3 joined, over a join, over a view, read twice but run once, counted, and inside IN; WV-T4 a WITH name wins and does not leak into the view, an open table wins and SQLSEL says so, a circle made by closing that table is refused by name; WV-T5 the refusals (circle at ADD, taken names, SQL word, not one SELECT, INSERT, UPDATE and DELETE on a view), then the row count unchanged; WV-T6 another workspace sees none of them; WV-T7 DROP; WV-T8 WORKSPACE CLOSE removes them. NOT claimed: saving views (WORKSPACE_VIEWS_SAVE), DESCRIBE a view (DESCRIBE_VIEW), ODBC (out of scope, V-i). Explicit-run.",
         false,
         true,
         RegressionValidator::WorkspaceViewsV1,
         true    // VIEW and SQLSEL print through cli::cmdout
+    },
+    {
+        "WORKSPACE_VIEWS_SAVE",
+        "workspace_views_save_regression.dts",
+        "VIEWS SAVED WITH A WORKSPACE, STEP 2 (2026-12-22 PT, DQ-0263, choices V-c and V-d). WORKSPACE SAVE writes one VIEW <name> AS SELECT ... line for each view of the current workspace, and LOAD brings them back under the rules of VIEW ADD. VS-T1 a DEFINITION file, VS-T2 a SESSION file, VS-T3 a memo row, each closed, loaded and read through a view over a joined view; a semicolon and two blanks inside a quoted value survive. VS-T4 a minidb loaded in RAM answers from its packed tables: the disk row was changed after the save, so an answer from disk would read DISK. VS-T5 a view already there under the same name with other text is kept and LOAD says so; the same text is no clash. VS-T6 a workspace saved without views restores none. NOT graded: an older engine (it prints 'Unknown line (ignored)' and drops the views when it saves again), and a hand-damaged VIEW line. Explicit-run.",
+        false,
+        true,
+        RegressionValidator::WorkspaceViewsSaveV1,
+        true    // VIEW and SQLSEL print through cli::cmdout
+    },
+    {
+        "CASCADE_VIEWS",
+        "cascade_views_regression.dts",
+        "CASCADE ERP'S VIEWS, LIVE (2026-12-22 PT, DQ-0263 step 3). systems/cascade_erp/scripts/cascade_erp_views.dts adds six of the nine SQLite views as VIEWs over the Cascade tables; each is compared with the CASCADE_v_* table of rows copied from SQLite, by EXCEPT both ways. CV-V1..CV-V5 (27, 14, 14, 5 and 12 rows) do not differ. CV-V6 v_Work_Order_Status differs in two rows, on purpose: two work orders have no sales order, the live view gives NULL as SQLite does, and the stored C field holds a blank; with NULL read as '' none of the 6 rows differs. That arm also shows the comparison can fail. CV-V7 groups a view over a view and its stored copy alike. READ-ONLY. NOT covered: v_AP_Aging and v_AR_Aging (julianday) and v_Three_Way_Match (a column its GROUP BY lacks). Explicit-run.",
+        false,
+        false,
+        RegressionValidator::CascadeViewsV1,
+        true    // VIEW and SQLSEL print through cli::cmdout
+    },
+    {
+        "DESCRIBE_VIEW",
+        "describe_view_regression.dts",
+        "DESCRIBE A VIEW, STEP 4 (2026-12-22 PT, DQ-0263). DESCRIBE VIEW <name>, or DESCRIBE <name> when no open table has that alias, reports the columns SQLSEL SELECT * FROM <name> returns. DV-T1 a view over a join: a reader's column names, each column's source field, a computed column measured over the rows. DV-T2 a view over a view still names the table's field; FIT 80x25. DV-T3 the JSON object: kind view, text, rows, read_only. DV-T4 DESCRIBE SQLSEL over a view joined to a table. DV-T5 a view with no rows. DV-T6 the refusals: no such view, no name, two names, AS TABLE, a table that is not open. DV-T7 an open table of the same name wins. DV-T8 the current record did not move, and WORKSPACE CLOSE removes the view. NOT claimed: stored captions through a view, and ODBC (out of scope, V-i). Explicit-run.",
+        false,
+        true,
+        RegressionValidator::DescribeViewV1,
+        true    // DESCRIBE prints through cli::cmdout
     }
 }};
 
@@ -11626,7 +11656,7 @@ bool validate_import_index(const std::string& transcript)
 // 2026-12-17 AIF-120: the table's own index is kept current with no order set.
 bool validate_index_upkeep(const std::string& transcript)
 {
-    static constexpr std::array<const char*, 11> kExpected = {{
+    static constexpr std::array<const char*, 14> kExpected = {{
         "IU_T1_order0_walks_physically",
         "IU_T2_order0_replace_new_key_found",
         "IU_T3_order0_replace_old_key_gone",
@@ -11637,7 +11667,10 @@ bool validate_index_upkeep(const std::string& transcript)
         "IU_T8_noindex_append_is_top",
         "IU_T9_noindex_append_seek_found",
         "IU_T10_fifth_in_order_is_largest_key",
-        "IU_T11_order_holds_exactly_five_rows"
+        "IU_T11_order_holds_exactly_five_rows",
+        "IU_T12_rebuild_under_order0_built_new_tag",
+        "IU_T13_replace_after_that_rebuild_found",
+        "IU_T14_replace_after_rebuild_with_order_found"
     }};
     return validate_true_marker_contract(transcript, "INDEX_UPKEEP", "IU_", kExpected);
 }
@@ -15604,8 +15637,8 @@ bool validate_workspace_views(const std::string& transcript)
         "VIEW ADD: refused, the view would read itself (SELFISH -> SELFISH).",
         "VIEW ADD: view LOW already exists. VIEW DROP LOW first.",
         "VIEW ADD: a table named WVORD is open in this workspace. Pick another name.",
-        "VIEW ADD: 'ORDER' is an SQL word. Pick another name.",
-        "VIEW ADD: expected VIEW ADD <name> AS SELECT ... A name is letters, digits and '_', and does not start with a digit.",
+        "VIEW ADD: 'ORDER' is an SQL word. Pick another name. Nothing was added.",
+        "VIEW ADD: expected <name> AS SELECT ... A name is letters, digits and '_', and does not start with a digit. Nothing was added.",
         "VIEW ADD: a view is a SELECT. Nothing was added.",
         "VIEW ADD: the SELECT is refused: it holds more than one statement. Nothing was added.",
         "VIEW ADD: the SELECT is refused: a quote is left open. Nothing was added.",
@@ -15655,6 +15688,242 @@ bool validate_workspace_views(const std::string& transcript)
         return false;
     std::cout << label << ": PASS -- add, list, show, drop; a view filtered, joined, over a join, over a view and in IN; "
                  "WITH name and open table win; circle, clash and write refusals; one list per workspace\n";
+    return true;
+}
+
+// DQ-0263 step 4: DESCRIBE a view.
+bool validate_describe_view(const std::string& transcript)
+{
+    const char* label = "DESCRIBE_VIEW";
+    static constexpr std::array<const char*, 10> kJoined{{
+        "DESCRIBE VIEW Joined  (describe_v1)",
+        "SELECT a.ID, a.NAME, a.BORN, b.QTY, b.QTY * 2 AS Twice FROM DVWA a JOIN DVWB b ON a.ID = b.AID",
+        "kind: view  rows: 2  columns: 5  read-only",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  ID     N        4   0  no    -            4  right  ID  <- DVWA.ID",
+        "2  NAME   C       12   0  no    -           12  left   NAME  <- DVWA.NAME",
+        "3  BORN   D        8   0  no    -            8  left   BORN  <- DVWA.BORN",
+        "4  QTY    N        6   2  no    -            6  right  QTY  <- DVWB.QTY",
+        "5  Twice  N        0   6  no    -            9  right  Twice  <- computed",
+        "hints from: derived:length derived:type_numeric default:name derived:type_text measured:rows"
+    }};
+    static constexpr std::array<const char*, 11> kBare{{
+        "DESCRIBE VIEW Big  (describe_v1)",
+        "SELECT NAME, QTY FROM Joined WHERE QTY > 25",
+        "kind: view  rows: 1  columns: 2  read-only",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  NAME   C       12   0  no    -           12  left   NAME  <- DVWA.NAME",
+        "2  QTY    N        6   2  no    -            6  right  QTY  <- DVWB.QTY",
+        "hints from: derived:length derived:type_text default:name derived:type_numeric",
+        "FIT 80x25  (derived:fit_v1; grid chrome 3 lines, form chrome 2 lines)",
+        "grid: 22 data rows, 1 page(s) of columns",
+        "page 1: NAME(12) QTY(6)  = 19 cells",
+        "form: label 4, value 73, 23 fields per page, 1 page(s), two-up yes"
+    }};
+    static constexpr std::array<const char*, 7> kInQuery{{
+        "DESCRIBE SQLSEL  (describe_v1)",
+        "SELECT v.NAME, a.BORN FROM Big v JOIN DVWA a ON a.NAME = v.NAME",
+        "kind: query  rows: 1  columns: 2",
+        "#  FIELD   TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  v.NAME  C       12   0  no    -           12  left   v.NAME  <- DVWA.NAME",
+        "2  a.BORN  D        8   0  no    -            8  left   a.BORN  <- DVWA.BORN",
+        "hints from: derived:length derived:type_text default:name"
+    }};
+    static constexpr std::array<const char*, 7> kNoRows{{
+        "DESCRIBE VIEW Nobody  (describe_v1)",
+        "SELECT ID, NAME FROM DVWA WHERE ID > 99",
+        "kind: view  rows: 0  columns: 2  read-only",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  ID     N        4   0  no    -            4  right  ID  <- DVWA.ID",
+        "2  NAME   C       12   0  no    -           12  left   NAME  <- DVWA.NAME",
+        "hints from: derived:length derived:type_numeric default:name derived:type_text"
+    }};
+    static constexpr std::array<const char*, 5> kRefused{{
+        "DESCRIBE: no view named 'Nosuch' in this workspace. VIEW LIST shows them.",
+        "DESCRIBE: VIEW needs one name: DESCRIBE VIEW <name> [FIT <cols>x<rows>] [AS JSON].",
+        "DESCRIBE: VIEW needs one name: DESCRIBE VIEW <name> [FIT <cols>x<rows>] [AS JSON].",
+        "DESCRIBE: AS TABLE is for one table's fields; use DESCRIBE VIEW <name> AS JSON.",
+        "DESCRIBE: SQLSEL: table 'DVWGONE' is not open."
+    }};
+    static constexpr std::array<const char*, 7> kTableWins{{
+        "DESCRIBE: an open table named 'DVWC' is read instead of the view; close it, or DESCRIBE DVWC for the table.",
+        "DESCRIBE DVWC  (describe_v1)",
+        "kind: table  file: DVWC.dbf  records: 0  fields: 1",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  OTHER  C        3   0  no    -            3  left   OTHER",
+        "hints from: derived:length derived:type_text default:name",
+        "stored display properties: none (database data has no display catalog)"
+    }};
+    static constexpr std::array<const char*, 1> kSameRecord{{
+        "2"
+    }};
+    static constexpr std::array<const char*, 2> kClosed{{
+        "DESCRIBE: no view named 'Big' in this workspace. VIEW LIST shows them.",
+        "DESCRIBE: no open table with alias 'Big'."
+    }};
+    if (!require_exact_transcript_block(transcript, label, "DV-T1", kJoined) ||
+        !require_exact_transcript_block(transcript, label, "DV-T2", kBare) ||
+        !require_exact_transcript_block(transcript, label, "DV-T4", kInQuery) ||
+        !require_exact_transcript_block(transcript, label, "DV-T5", kNoRows) ||
+        !require_exact_transcript_block(transcript, label, "DV-T6", kRefused) ||
+        !require_exact_transcript_block(transcript, label, "DV-T7", kTableWins) ||
+        !require_exact_transcript_block(transcript, label, "DV-T8A", kSameRecord) ||
+        !require_exact_transcript_block(transcript, label, "DV-T8", kClosed))
+        return false;
+
+    std::vector<std::string> json;
+    std::string error;
+    if (!transcript_block(transcript, "DV-T3-BEGIN", "DV-T3-END", json, error)) {
+        std::cout << label << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    for (const char* want : {"\"kind\": \"view\",", "\"name\": \"Big\",",
+                             "\"text\": \"SELECT NAME, QTY FROM Joined WHERE QTY > 25\",",
+                             "\"rows\": 1,", "\"read_only\": true",
+                             "\"source\": \"DVWA.NAME\"", "\"source\": \"DVWB.QTY\""}) {
+        if (std::find(json.begin(), json.end(), want) != json.end()) continue;
+        std::cout << label << ": FAIL -- DV-T3 has no line: " << want << "\n";
+        return false;
+    }
+    std::cout << label << ": PASS\n";
+    return true;
+}
+
+bool validate_workspace_views_save(const std::string& transcript)
+{
+    const char* label = "WORKSPACE_VIEWS_SAVE";
+    static constexpr std::array<const char*, 8> kPacked{{
+        "SQLSEL: INNER JOIN read transaction -- table fence (WSVA -> WSVB).",
+        "SQLSEL: INNER JOIN access path -- nested-loop scan (outer=3 row(s), inner=2 row(s)).",
+        "SQLSEL: INNER JOIN inner rows read once (2 row(s)); scan offered only the ON-key bucket (2 candidate(s) over 3 outer row(s)).",
+        "SQLSEL: view Joined run once -- 2 row(s), kept in memory for the statement.",
+        "SQLSEL: view Big run once -- 1 row(s), kept in memory for the statement.",
+        "ID | NAME",
+        "3 | C",
+        "1 row(s) selected."
+    }};
+    static constexpr std::array<const char*, 17> kThenDisk{{
+        "SQLSEL: INNER JOIN read transaction -- table fence (WSVA -> WSVB).",
+        "SQLSEL: INNER JOIN access path -- nested-loop scan (outer=3 row(s), inner=2 row(s)).",
+        "SQLSEL: INNER JOIN inner rows read once (2 row(s)); scan offered only the ON-key bucket (2 candidate(s) over 3 outer row(s)).",
+        "SQLSEL: view Joined run once -- 2 row(s), kept in memory for the statement.",
+        "SQLSEL: view Big run once -- 1 row(s), kept in memory for the statement.",
+        "ID | NAME",
+        "3 | C",
+        "1 row(s) selected.",
+        "SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL.",
+        "SQLSEL: INNER JOIN read transaction -- table fence (WSVA -> WSVB).",
+        "SQLSEL: INNER JOIN access path -- nested-loop scan (outer=3 row(s), inner=2 row(s)).",
+        "SQLSEL: INNER JOIN inner rows read once (2 row(s)); scan offered only the ON-key bucket (2 candidate(s) over 3 outer row(s)).",
+        "SQLSEL: view Joined run once -- 2 row(s), kept in memory for the statement.",
+        "SQLSEL: view Big run once -- 1 row(s), kept in memory for the statement.",
+        "ID | NAME",
+        "3 | DISK",
+        "1 row(s) selected."
+    }};
+    static constexpr std::array<const char*, 16> kDefinition{{
+        "Views in workspace DEFAULT (3):",
+        "Semi AS SELECT ID, NAME FROM WSVA WHERE NAME = 'A;  x'",
+        "Joined AS SELECT a.ID, a.NAME, b.QTY FROM WSVA a JOIN WSVB b ON a.ID = b.AID",
+        "Big AS SELECT ID, NAME FROM Joined WHERE QTY > 20",
+        "SQLSEL: view Semi run once -- 1 row(s), kept in memory for the statement.",
+        "ID | NAME",
+        "1 | A;  x",
+        "1 row(s) selected.",
+        "SQLSEL: INNER JOIN read transaction -- table fence (WSVA -> WSVB).",
+        "SQLSEL: INNER JOIN access path -- nested-loop scan (outer=3 row(s), inner=2 row(s)).",
+        "SQLSEL: INNER JOIN inner rows read once (2 row(s)); scan offered only the ON-key bucket (2 candidate(s) over 3 outer row(s)).",
+        "SQLSEL: view Joined run once -- 2 row(s), kept in memory for the statement.",
+        "SQLSEL: view Big run once -- 1 row(s), kept in memory for the statement.",
+        "ID | NAME",
+        "3 | C",
+        "1 row(s) selected."
+    }};
+    if (!require_exact_transcript_block(transcript, label, "VS-T1Q", kDefinition) ||
+        !require_exact_transcript_block(transcript, label, "VS-T2Q", kPacked) ||
+        !require_exact_transcript_block(transcript, label, "VS-T3Q", kThenDisk) ||
+        !require_exact_transcript_block(transcript, label, "VS-T4Q", kPacked))
+        return false;
+
+    // The LOAD blocks carry stamps and folders, so single lines are graded.
+    const auto has = [&](const char* id, const std::string& want) {
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", lines, error)) {
+            std::cout << label << ": FAIL -- " << error << "\n";
+            return false;
+        }
+        if (std::find(lines.begin(), lines.end(), want) != lines.end()) return true;
+        std::cout << label << ": FAIL -- " << id << " has no line: " << want << "\n";
+        return false;
+    };
+    const std::string areas = "WORKSPACE LOAD: restored 2 area(s) and 0 relation(s)";
+    if (!has("VS-T1", "VIEW: no views in workspace DEFAULT.") ||
+        !has("VS-T1", areas + " (+ 3 view(s)).") ||
+        !has("VS-T2", areas + " (+ 2 cursor(s)) (+ 3 view(s)).") ||
+        !has("VS-T3", areas + " (+ 3 view(s)).") ||
+        !has("VS-T4", areas + " (+ 2 cursor(s)) (+ 3 view(s)).") ||
+        !has("VS-T5", "! VIEW skipped: this workspace already has another view named Semi; it is kept.") ||
+        !has("VS-T5", areas + " (+ 2 view(s)).") ||
+        !has("VS-T5", "Semi AS SELECT ID FROM WSVA") ||
+        !has("VS-T6", areas + ".") ||
+        !has("VS-T6", "VIEW: no views in workspace DEFAULT."))
+        return false;
+    std::cout << label << ": PASS -- views come back from a definition file, a session file, a memo row and a "
+                 "minidb (which answers from its packed tables); a name already taken is kept and reported\n";
+    return true;
+}
+
+bool validate_cascade_views(const std::string& transcript)
+{
+    const char* label = "CASCADE_VIEWS";
+    std::vector<std::string> lines;
+    const auto fail = [&](const std::string& why) {
+        std::cout << label << ": FAIL -- " << why << "\n";
+        return false;
+    };
+    const auto block = [&](const std::string& id) {
+        std::string error;
+        lines.clear();
+        return transcript_block(transcript, id + "-BEGIN", id + "-END", lines, error) || fail(error);
+    };
+    const auto times = [&](const std::string& want) { return std::count(lines.begin(), lines.end(), want); };
+    const auto except = [](int rows, int differ) {
+        const std::string n = std::to_string(rows);
+        return "SQLSEL: EXCEPT set operation -- left=" + n + ", right=" + n + ", output=" +
+               std::to_string(differ) + ".";
+    };
+
+    struct Same { const char* id; const char* view; int rows; };
+    static constexpr std::array<Same, 5> same{{
+        {"CV-V1", "v_Available_Stock", 27},
+        {"CV-V2", "v_Reorder_Alert", 14},
+        {"CV-V3", "v_BOM_Explosion", 14},
+        {"CV-V4", "v_Open_Sales_Orders", 5},
+        {"CV-V5", "v_Trial_Balance", 12}
+    }};
+    for (const Same& s : same) {
+        if (!block(s.id)) return false;
+        const std::string ran = "SQLSEL: view " + std::string(s.view) + " run once -- " +
+                                std::to_string(s.rows) + " row(s), kept in memory for the statement.";
+        if (times(ran) != 2) return fail(std::string(s.id) + " did not run " + s.view + " with " +
+                                         std::to_string(s.rows) + " rows, twice");
+        if (times(except(s.rows, 0)) != 2) return fail(std::string(s.id) + " " + s.view + " differs from its stored rows");
+    }
+
+    if (!block("CV-V6")) return false;
+    if (times(except(6, 2)) != 1 ||
+        times("4 | WO-260004 | PDU-100 | Precision Drive Unit PDU-100 | 4.0 | 2.0 | 0.0 | IN_PROGRESS | 2026-03-08 | 2026-04-08 | .NULL.") != 1 ||
+        times("5 | WO-260005 | RP-200 | Rotary Pump RP-200 | 5.0 | 5.0 | 0.0 | COMPLETED | 2026-02-20 | 2026-03-10 | .NULL.") != 1)
+        return fail("CV-V6 the two work orders with no sales order are not the only rows that differ");
+    if (times(except(6, 0)) != 2) return fail("CV-V6 v_Work_Order_Status differs from its stored rows beyond the NULLs");
+
+    if (!block("CV-V7")) return false;
+    for (const char* row : {"FINISHED | 6", "MRO | 2", "RAW | 6"})
+        if (times(row) != 2) return fail("CV-V7 the live and stored groups are not both: " + std::string(row));
+
+    std::cout << label << ": PASS -- six Cascade views run live equal their stored rows both ways (27, 14, 14, 5, 12, 6); "
+                 "the only difference is two NULLs the stored copy holds as blanks\n";
     return true;
 }
 
@@ -16926,6 +17195,12 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_optimize_report(transcript);
         case RegressionValidator::SortRowRulesV1:
             return validate_sort_row_rules(transcript);
+        case RegressionValidator::CascadeViewsV1:
+            return validate_cascade_views(transcript);
+        case RegressionValidator::WorkspaceViewsSaveV1:
+            return validate_workspace_views_save(transcript);
+        case RegressionValidator::DescribeViewV1:
+            return validate_describe_view(transcript);
         case RegressionValidator::WorkspaceViewsV1:
             return validate_workspace_views(transcript);
         case RegressionValidator::CommandRegistryV1:
