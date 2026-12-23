@@ -122,13 +122,17 @@ May 2026 storyboard deck, whose images were generated with ChatGPT (OpenAI).
 chapter (`labtalk/stem/LABTALK_STEM_NEEDS_V1.md`, manual part `art-stem`) and the site's STEM pages
 derived from it paraphrase the article's working definition of STEM; no text is copied (2026-12-19).
 
-**An open-source B+tree library, c. 1992 (author pending)** -- the origin of `include/xindex/bptree.hpp`.
+**"The C Toolbox" by William Hunt** -- the book behind the index in Derald's original 1993 C program.
 
-The in-memory B+tree in `include/xindex/bptree.hpp` (leaf and internal nodes, splits, merges, linked
-leaves, a `BPT1` save format) was adapted by Derald Grimwood in 2025 from an open-source B+tree library
-from about 1992. The original author and license may be recorded in the owner's notes and are not yet
-restated here; credit is pending, and this entry is to be completed when they are found. Nothing in
-the tree includes the header today; it is kept for historical purposes (owner ruling, 2026-12-13).
+All three preserved copies of `XBINDEX.C` (the 1993 xBase, the XDLL and the 1995 xBase2) carry the
+comment `book code - "The C Toolbox" by William Hunt`. The comment does not say where the book code
+ends, and which edition was used is not known. The files are in the site's historical source browser. That index is not part of today's engine.
+
+This entry replaces one that credited `include/xindex/bptree.hpp` to an open-source B+tree library
+from about 1992. That was the owner's recollection, given as unsure on 2026-12-13. No trace of such a
+library was found in git or in the older source checked on Grimwood, and on 2026-12-23 the owner
+agreed that the memory could have been of Hunt's book. `bptree.hpp` first appears in git on 2025-08-16
+(`06ba79e93`) with no source named, and it was mostly rewritten from 2026-12-13 (`55a1e4889`).
 
 ## Techniques we borrow
 

@@ -93,9 +93,12 @@ this chapter changed them.
 
 ## 3. Where the B+tree came from
 
-The in-memory B+tree in `include/xindex/bptree.hpp` was adapted by the owner in
-2025 from an open-source B+tree library of about 1992. Its original author and
-license are pending (PR 161, `17f7cc7db`; `CREDITS.md`, "Software we build on").
+The in-memory B+tree in `include/xindex/bptree.hpp` was first committed on
+2025-08-16 (`06ba79e93`), with no source named. PR 161 (`17f7cc7db`) credited an
+open-source library of about 1992, from the owner's unsure recollection. No trace
+of one was found, and on 2026-12-23 the owner agreed that the memory could have
+been of "The C Toolbox" by William Hunt, the book credited in the 1993 C index
+(`CREDITS.md`, "Software we build on").
 
 When the lane opened, nothing included it. Reading it found seven defects
 (scoping doc section 1, D1 to D7), among them a separator convention that sent
