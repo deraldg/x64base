@@ -272,6 +272,7 @@ enum class RegressionValidator {
     DescribeV1,          // 2026-12-14 self-describing objects D1: DESCRIBE
     DescribeStoredV1,    // 2026-12-14 self-describing objects D2: stored display properties
     DescribeFitV1,       // 2026-12-15 self-describing objects D3a: DESCRIBE FIT
+    DescribeCommandV1,   // 2026-12-22 DQ-0069: DESCRIBE COMMAND
     DescribeDatabaseV1,  // 2026-12-17 metadata viewer M1: DESCRIBE DATABASE
     MetadataReportsGoldenV1, // 2026-12-17 metadata refactor R1: report goldens
     DdictFromV1,         // 2026-12-18 metadata viewer M2c: DDICT FROM <folder>
@@ -1749,6 +1750,15 @@ constexpr std::array<RegressionSpec, 239> kRegressionSpecs{{
         false,
         RegressionValidator::DescribeV1,
         true    // DESCRIBE lines are cli::cmdout; SMARTLIST is std::cout
+    },
+    {
+        "DESCRIBE_COMMAND",
+        "describe_command_regression.dts",
+        "DESCRIBE COMMAND, DQ-0069 step 1 (2026-12-22): the forms a command accepts, read from its usage contract in the HELP store, for a panel that builds itself. The spec builds a PRIVATE HELP store under data/tmp from the real src/cli/cmd_tuptalk.cpp and a sample contract, so it grades today's contracts and not the age of the published store. DescribeCommandV1 grades: TUPTALK's 17 forms with their blanks, the pick list for the field type, and what the command changes (DC-T1, exact: an edited usage line is an edited form); a sample with optional and repeated blanks and four lines that are refused with a reason and shown as text (DC-T2, exact); an alias, an unknown command, part of a name, a command with no contract, FIT, AS TABLE and a missing name (DC-T3, exact); the describe_v1 JSON (DC-T4, parsed); and CMDHELP output unchanged by the new effect and mutates rows (DC-T5, exact). NOT CLAIMED: that a form runs. Needs the source tree beside data. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DescribeCommandV1,
+        true    // DESCRIBE lines are cli::cmdout; CMDHELP BUILD is std::cout
     },
     {
         "DESCRIBE_STORED",
@@ -14591,6 +14601,181 @@ bool validate_describe(const std::string& transcript)
     return true;
 }
 
+// DQ-0069 step 1 (2026-12-22 PT). The panel builds its forms from these answers,
+// so TUPTALK's block is exact: an edited usage line is an edited form.
+bool validate_describe_command(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 46> kT1 = {{
+        "DESCRIBE COMMAND TUPTALK  (describe_v1)",
+        "kind: command  catalog: DOT  forms: 17  readable: 17",
+        "effect: mixed  changes: tuptalk-buffer filesystem",
+        "#  FORM",
+        "1  TUPTALK",
+        "2  TUPTALK USAGE",
+        "3  TUPTALK RESET",
+        "4  TUPTALK ADD N <len> <dec> <raw>",
+        "blanks: len, dec, raw",
+        "5  TUPTALK ADD <C|D|L> <len> <raw>",
+        "blanks: C|D|L (pick one), len, raw",
+        "6  TUPTALK LIST",
+        "7  TUPTALK NORMALIZE",
+        "8  TUPTALK DUMP",
+        "9  TUPTALK EXPORT CSV",
+        "10  TUPTALK EXPORT TSV",
+        "11  TUPTALK EXPORT CSV <path>",
+        "blanks: path",
+        "12  TUPTALK EXPORT TSV <path>",
+        "blanks: path",
+        "13  TUPTALK PUSH <field>",
+        "blanks: field",
+        "14  TUPTALK PUSH ALL",
+        "15  TUPTALK PUSH ALL FILTER <mask>",
+        "blanks: mask",
+        "16  TUPTALK PUSH FILTER <mask>",
+        "blanks: mask",
+        "17  TUPTALK PUSH ROW",
+        "summary: Tuple-based normalization test harness and live DBF capture tool for building, normalizing, dumping, exporting, and pushing tuple entries.",
+        "example: TUPTALK PUSH LASTNAME",
+        "example: TUPTALK PUSH 3",
+        "example: TUPTALK PUSH ALL",
+        "example: TUPTALK PUSH ALL FILTER CND",
+        "example: TUPTALK PUSH ROW",
+        "note: TUPTALK with no arguments shows usage/help and buffer status.",
+        "note: TT is wired as a shell alias for TUPTALK.",
+        "note: ADD creates a test entry from raw text and schema type metadata.",
+        "note: Only N takes decimals. The raw text is the rest of the line.",
+        "note: PUSH takes a field by name or number; a mask lists field types, such as CND.",
+        "note: NORMALIZE fills normalized values using value_normalize.",
+        "note: PUSH captures fields or rows from the current DBF record.",
+        "note: EXPORT writes CSV or TSV when a path is supplied or uses default behavior.",
+        "note: TUPTALK mutates its process-local scratch buffer and may write export files.",
+        "related: TUPLE",
+        "related: TUPVALIDATE",
+        "related: FIELDS"
+    }};
+    static constexpr std::array<const char*, 18> kT2 = {{
+        "DESCRIBE COMMAND DSCSAMPLE  (describe_v1)",
+        "kind: command  catalog: DOT  forms: 6  readable: 2",
+        "other names: DSCS",
+        "effect: report  changes: none",
+        "#  FORM",
+        "1  DSCSAMPLE [ON | OFF]",
+        "blanks: ON|OFF (pick one, optional)",
+        "2  DSCSAMPLE COPY <file>... [TO <folder> [NEW]]",
+        "blanks: file (may repeat), folder (optional)",
+        "3  DSCSAMPLE SIZE <cols>x<rows>",
+        "not read as a form: two parts are joined with no space between them",
+        "4  DSCSAMPLE RUN SELECT ...",
+        "not read as a form: '...' follows a fixed word, so what comes next is not said",
+        "5  DSCSAMPLE with no arguments prints this text",
+        "not read as a form: 'with' is not a command word",
+        "6  OTHER <name>",
+        "not read as a form: it does not start with the command's name",
+        "summary: A sample contract with every mark the reader knows, and lines it refuses."
+    }};
+    static constexpr std::array<const char*, 24> kT3 = {{
+        "DESCRIBE COMMAND DSCSAMPLE  (describe_v1)",
+        "kind: command  catalog: DOT  forms: 6  readable: 2",
+        "other names: DSCS",
+        "effect: report  changes: none",
+        "#  FORM",
+        "1  DSCSAMPLE [ON | OFF]",
+        "blanks: ON|OFF (pick one, optional)",
+        "2  DSCSAMPLE COPY <file>... [TO <folder> [NEW]]",
+        "blanks: file (may repeat), folder (optional)",
+        "3  DSCSAMPLE SIZE <cols>x<rows>",
+        "not read as a form: two parts are joined with no space between them",
+        "4  DSCSAMPLE RUN SELECT ...",
+        "not read as a form: '...' follows a fixed word, so what comes next is not said",
+        "5  DSCSAMPLE with no arguments prints this text",
+        "not read as a form: 'with' is not a command word",
+        "6  OTHER <name>",
+        "not read as a form: it does not start with the command's name",
+        "summary: A sample contract with every mark the reader knows, and lines it refuses.",
+        "DESCRIBE: no command named 'NOSUCH' in the HELP store.",
+        "DESCRIBE: no command named 'DSCSAM' in the HELP store.",
+        "DESCRIBE: the HELP store has 'GOTO' but no usage contract for it.",
+        "DESCRIBE: FIT is for tables; a command has no fields to lay out.",
+        "DESCRIBE: AS TABLE is for one table's fields; use DESCRIBE COMMAND <name> AS JSON.",
+        "DESCRIBE: COMMAND needs a name: DESCRIBE COMMAND <name> [AS JSON]."
+    }};
+    static constexpr std::array<const char*, 13> kT5 = {{
+        "CMDHELP DSCSAMPLE",
+        "DOT|DSCSAMPLE",
+        "=============",
+        "SUMMARY",
+        "-------",
+        "A sample contract with every mark the reader knows, and lines it refuses.",
+        "USAGE",
+        "-----",
+        "DSCSAMPLE COPY <file>... [TO <folder> [NEW]]",
+        "DSCSAMPLE RUN SELECT ...",
+        "DSCSAMPLE SIZE <cols>x<rows>",
+        "DSCSAMPLE [ON | OFF]",
+        "DSCSAMPLE with no arguments prints this text"
+    }};
+
+    if (!require_exact_transcript_block(transcript, "DESCRIBE_COMMAND", "DC-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_COMMAND", "DC-T2", kT2) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_COMMAND", "DC-T3", kT3) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_COMMAND", "DC-T5", kT5)) {
+        return false;
+    }
+
+    using nlohmann::ordered_json;
+    const ordered_json want = ordered_json::parse(R"json({
+            "describe": "describe_v1",
+            "object": {"kind": "command", "name": "DSCSAMPLE", "catalog": "DOT", "aliases": ["DSCS"]},
+            "effect": "report",
+            "mutates": "none",
+            "form_count": {"all": 6, "readable": 2},
+            "forms": [
+                {"ordinal": 1, "line": "DSCSAMPLE [ON | OFF]", "readable": true, "why_not": null,
+                 "parts": [{"word": "DSCSAMPLE"}, {"optional": [{"argument": 1}], "repeats": false}],
+                 "arguments": [{"ordinal": 1, "name": "ON|OFF", "type": null, "required": false, "repeats": false, "choices": ["ON", "OFF"]}]},
+                {"ordinal": 2, "line": "DSCSAMPLE COPY <file>... [TO <folder> [NEW]]", "readable": true, "why_not": null,
+                 "parts": [{"word": "DSCSAMPLE"}, {"word": "COPY"}, {"argument": 1}, {"optional": [{"word": "TO"}, {"argument": 2}, {"optional": [{"word": "NEW"}], "repeats": false}], "repeats": false}],
+                 "arguments": [{"ordinal": 1, "name": "file", "type": null, "required": true, "repeats": true, "choices": []}, {"ordinal": 2, "name": "folder", "type": null, "required": false, "repeats": false, "choices": []}]},
+                {"ordinal": 3, "line": "DSCSAMPLE SIZE <cols>x<rows>", "readable": false, "why_not": "two parts are joined with no space between them",
+                 "parts": [],
+                 "arguments": []},
+                {"ordinal": 4, "line": "DSCSAMPLE RUN SELECT ...", "readable": false, "why_not": "'...' follows a fixed word, so what comes next is not said",
+                 "parts": [],
+                 "arguments": []},
+                {"ordinal": 5, "line": "DSCSAMPLE with no arguments prints this text", "readable": false, "why_not": "'with' is not a command word",
+                 "parts": [],
+                 "arguments": []},
+                {"ordinal": 6, "line": "OTHER <name>", "readable": false, "why_not": "it does not start with the command's name",
+                 "parts": [],
+                 "arguments": []}
+            ],
+            "summary": "A sample contract with every mark the reader knows, and lines it refuses.",
+            "syntax": [],
+            "examples": [],
+            "notes": [],
+            "related": [],
+            "warnings": []
+        })json");
+    std::vector<std::string> lines;
+    std::string error;
+    if (!transcript_block(transcript, "DC-T4-BEGIN", "DC-T4-END", lines, error)) {
+        std::cout << "DESCRIBE_COMMAND: FAIL -- " << error << "\n";
+        return false;
+    }
+    std::string text;
+    for (const auto& l : lines) text += l + "\n";
+    const ordered_json got = ordered_json::parse(text, nullptr, false);
+    if (got != want) {
+        std::cout << "DESCRIBE_COMMAND: FAIL -- DC-T4 JSON differs\n  expected: " << want.dump()
+                  << "\n  actual  : " << got.dump() << "\n";
+        return false;
+    }
+
+    std::cout << "DESCRIBE_COMMAND: PASS -- TUPTALK's 17 forms, four refused lines, the alias, the refusals "
+                 "and the JSON exact; CMDHELP output free of the new rows.\n";
+    return true;
+}
+
 bool validate_ddl_primary_key(const std::string& transcript)
 {
     auto squeeze = [](const std::string& in) {
@@ -15573,8 +15758,13 @@ bool validate_command_registry(const std::string& transcript)
             return fail(std::string("CRG-T3 is not the registry JSON: ") + e.what());
         }
         const std::pair<const char*, const char*> want[] = {
-            {"USE", "core/"}, {"!", "core/punctuation"},
-            {"STU_UPPER", "extension/function"}, {"CRGSCRATCH", "extension/session"}};
+            {"USE", "core/"},
+#if DOTTALK_COMPONENT_EXTERNAL
+            // Smaller builds register none of these three (nor DEFCMD).
+            {"!", "core/punctuation"},
+            {"STU_UPPER", "extension/function"}, {"CRGSCRATCH", "extension/session"}
+#endif
+        };
         for (const auto& w : want)
             if (got[w.first] != w.second)
                 return fail(std::string("CRG-T3 ") + w.first + " is '" + got[w.first] + "', expected '" + w.second + "'");
@@ -15587,7 +15777,13 @@ bool validate_command_registry(const std::string& transcript)
         return fail("CRG-T4 refusals differ");
 
     std::cout << label << ": PASS -- SYSCMD has one row for every command this engine registers; "
-                 "the control fails; JSON marks functions, punctuation and session commands; 3 refusals\n";
+                 "the control fails; "
+#if DOTTALK_COMPONENT_EXTERNAL
+                 "JSON marks functions, punctuation and session commands"
+#else
+                 "JSON parsed (this build has no !, STU_UPPER or DEFCMD to mark)"
+#endif
+                 "; 3 refusals\n";
     return true;
 }
 
@@ -16805,6 +17001,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_rel_save_load(transcript);
         case RegressionValidator::DescribeV1:
             return validate_describe(transcript);
+        case RegressionValidator::DescribeCommandV1:
+            return validate_describe_command(transcript);
         case RegressionValidator::DescribeStoredV1:
             return validate_describe_stored(transcript);
         case RegressionValidator::DdlPrimaryKeyV1:
