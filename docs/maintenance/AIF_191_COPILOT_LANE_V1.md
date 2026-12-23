@@ -83,6 +83,29 @@ GitHub Copilot's PR 23 was closed without changes. The owner's card of
 
 Nothing is required yet. Which check becomes required, and when, is still C-d.
 
+### Papers-only pull requests skip the builds (owner "do it", 2026-12-22 PT)
+
+A pull request into `development`, or a push to it, that changes only
+documents, pictures and queue rows no longer starts the three builds. The
+`changes` job in both workflows runs `tools/ci/changed_lane.py`; the exact list
+is `SAFE` in that file. One file off the list, or any doubt, runs the full set.
+Pull requests into `main`, pushes to `main`, releases and manual runs are always
+built.
+
+* **Always run:** the `repository-policy` job, with the checks that read
+  documents: `source_policy.py`, the recipe cards, and the generated format
+  documents.
+* **How the list was checked:** an LMDB build on Linux with every file on the
+  list deleted; the PR that added this section has the result.
+* **A push to `development`** is compared with the last green run of the same
+  workflow, not with the previous push. A newer push cancels the running build,
+  so a page merged after an engine change would otherwise hide that change.
+* **Once a day** a push gets the full build if none was green in the last 24
+  hours. A nightly job was the first plan, but GitHub runs scheduled workflows
+  from the default branch only, and that is `main` here.
+* **A skipped build shows as Skipped**, which GitHub counts as passed, also for a
+  required check. The reason is in the summary of the `What changed` job.
+
 ## Part C -- BBS inbox bridge (owner asked 2026-12-10: "he should daily check the bbs, can he"; ruled yes the same day)
 
 Copilot runs on GitHub's machines and cannot reach `dottalk_bbsd`

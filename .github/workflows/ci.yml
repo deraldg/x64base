@@ -36,6 +36,10 @@
 # On development (AIF-191 part B, OI-061; owner card 2026-12-22 PT) this check
 # REPORTS ONLY: a red result does not block a merge. Making it required is a
 # separate owner step.
+#
+# Papers only (2026-12-22 PT, AIF-191): on development and pull requests into it,
+# a change that touches only documents, pictures and queue rows skips the builds
+# (tools/ci/changed_lane.py). A skipped build is evidence of nothing but that.
 
 name: CI
 
@@ -54,6 +58,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Papers only? tools/ci/changed_lane.py reads the list of changed files. When it
+  # says so, the build is skipped, and GitHub counts a skipped job as passed.
+  # If this job itself fails, the build runs.
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      build: ${{ steps.lane.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          filter: blob:none
+          sparse-checkout: tools/ci
+      - name: Choose full build or papers only
+        id: lane
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci/changed_lane.py
+
   repository-policy:
     name: Repository policy
     runs-on: ubuntu-latest
@@ -71,9 +98,17 @@ jobs:
         run: |
           python tools/recipes/tests/test_run_recipe.py
           python tools/recipes/run_recipe.py cards --check
+      # The other checks that read documents. The build's ctest runs the format one as
+      # well (dottalkpp_format_spec_drift_test); here it also covers a papers-only PR.
+      - name: Generated format documents and the papers-only rule
+        run: |
+          python tools/formats/gen_format_codecs.py --check --root .
+          python tools/ci/test_changed_lane.py
 
   windows-core:
     name: Windows / MSVC core
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: windows-latest
     steps:
       # Some tracked paths are longer than 260 characters (docs/messaging/apply),
@@ -151,6 +186,8 @@ jobs:
 
   ubuntu-core:
     name: Ubuntu / GCC core
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
