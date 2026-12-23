@@ -7,11 +7,11 @@
 // owner: member.derald
 // status: supported
 //
-// Provenance: adapted by Derald Grimwood (2025) from an open-source B+tree
-// library from about 1992. The original author and license may be recorded in
-// the owner's notes and are not yet restated here. Credit is pending (CREDITS.md).
-// Kept for historical purposes (owner, 2026-12-13). The 2025 adaptation is in
-// git history (commit 06ba79e93) and the owner holds the original source.
+// Provenance: first committed by Derald Grimwood on 2025-08-16 (06ba79e93), with
+// no source named; mostly rewritten from 2026-12-13 (55a1e4889). An earlier note
+// here credited an open-source library from about 1992. No trace of one was found,
+// and the owner agreed (2026-12-23) that the memory could have been of the book
+// credited in the 1993 C index, "The C Toolbox" by William Hunt (CREDITS.md).
 //
 // CHANGES 2026-12-13 (owner ruling B-a: fix in place; step 1 of
 // BPTREE_REUSE_IDX_MINIDB_SCOPING_V1). Each one fixes a defect measured by
