@@ -207,9 +207,16 @@ void unload(void* module)
 void* open_module(const fs::path& file, std::string& why)
 {
 #if defined(_WIN32)
+    // A damaged or wrong file must be an error line, not a "Bad Image" message
+    // box: with nobody there to click it, the program would wait forever.
+    DWORD old_mode = 0;
+    const BOOL mode_set = ::SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX, &old_mode);
     HMODULE m = ::LoadLibraryExW(file.c_str(), nullptr,
                                  LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
-    if (!m) why = "Windows error " + std::to_string(::GetLastError());
+    const DWORD code = m ? 0 : ::GetLastError();
+    if (mode_set) ::SetThreadErrorMode(old_mode, nullptr);
+    if (code == ERROR_BAD_EXE_FORMAT) why = "it is damaged or not a 64-bit Windows library (Windows error 193)";
+    else if (!m) why = "Windows error " + std::to_string(code);
     return m;
 #else
     void* m = ::dlopen(file.c_str(), RTLD_NOW | RTLD_LOCAL);

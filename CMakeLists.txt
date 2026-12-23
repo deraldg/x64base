@@ -929,7 +929,7 @@ if (BUILD_TESTING AND DOTTALK_WITH_DUCKDB)
     target_compile_features(dottalkpp_duckdb_adapter_test PRIVATE cxx_std_17)
     x64base_use_duckdb(dottalkpp_duckdb_adapter_test)
     add_test(NAME dottalkpp_duckdb_adapter_test COMMAND dottalkpp_duckdb_adapter_test)
-    set_tests_properties(dottalkpp_duckdb_adapter_test PROPERTIES SKIP_RETURN_CODE 77)
+    set_tests_properties(dottalkpp_duckdb_adapter_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 endif()
 
 # ============================================================
