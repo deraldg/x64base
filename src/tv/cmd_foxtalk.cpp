@@ -32,11 +32,13 @@
 
 #include "cli/shell_exit_request.hpp"
 #include "tv/foxtalk_app.hpp"
+#include "tv/tv_console_session.hpp"
 #include "xbase.hpp"
 
 void cmd_FOXTALK(xbase::DbArea&, std::istringstream&)
 {
 #if defined(DOTTALK_WITH_TV) || defined(DOTTALK_TV_AVAILABLE)
+    dottalk::tui::TvConsoleSession console;  // before the app: hands the console back last
     foxtalk::TFoxtalkApp app;
     std::cout << "Launching ArcticTalk UI...\n";
     app.run();

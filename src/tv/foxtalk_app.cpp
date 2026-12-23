@@ -771,11 +771,19 @@ void TFoxtalkApp::runFromInput()
     if (!cmdWin_)
         return;
 
+    TView* const before = deskTop ? deskTop->current : nullptr;
+
     const std::string s = trim(cmdWin_->getInputText());
     if (!s.empty()) {
         executeCommandLine(s);
         cmdWin_->setInputText("");
     }
+
+    // A command may open its own window (BROWSETV, RECORDVIEW, RECORD, TED) and
+    // select it. Leave the keyboard there; Ctrl-Q comes back to the command line.
+    TView* const now = deskTop ? deskTop->current : nullptr;
+    if (now && now != before && now != cmdWin_ && now != outWin_ && now != wsWin_)
+        return;
 
     cmdWin_->focusInput();
 }

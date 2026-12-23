@@ -58,6 +58,7 @@
 #include "xbase.hpp"
 #include "cli/command_registry.hpp"
 #include "cli/shell_exit_request.hpp"
+#include "tv/tv_console_session.hpp"
 #include "textio.hpp"
 #include "../cli/shell_shortcuts.hpp"
 
@@ -1109,6 +1110,7 @@ void CoutRedirectBuf::flushBuffer() {
 // ---------- Entry point ----------
 void cmd_FOXPRO(xbase::DbArea& area, std::istringstream& /*args*/) {
 #if defined(DOTTALK_WITH_TV) || defined(DOTTALK_TV_AVAILABLE)
+    dottalk::tui::TvConsoleSession console;  // before the app: hands the console back last
     TDotTalkApp app;
     app.setDbArea(&area);
     std::cout << "Launching DotTalk FoxPro UI...\n";

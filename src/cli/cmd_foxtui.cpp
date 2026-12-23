@@ -50,6 +50,7 @@
 #include "xbase.hpp"
 #include "cli/shell_exit_request.hpp"
 #include "tui/foxpro.hpp"
+#include "tv/tv_console_session.hpp"
 
 namespace {
 
@@ -87,6 +88,7 @@ void cmd_FOXTUI(xbase::DbArea& area, std::istringstream& args) {
     // The shell already registered the command surface. run() returns
     // when the user leaves through the menu or Alt-X.
     {
+        dottalk::tui::TvConsoleSession console;  // before the app: hands the console back last
         dottalk::tui::TDotTalkApp app(area);
         app.run();
     }

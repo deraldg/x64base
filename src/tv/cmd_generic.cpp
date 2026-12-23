@@ -33,6 +33,7 @@
 #include <sstream>
 #include "xbase.hpp"
 #include "cli/shell_exit_request.hpp"
+#include "tv/tv_console_session.hpp"
 #include "textio.hpp"
 #include "../cli/shell_shortcuts.hpp"
 
@@ -207,6 +208,7 @@ void cmd_GENERIC(xbase::DbArea& area, std::istringstream& /*args*/)
 {
 #ifdef DOTTALK_TV_AVAILABLE
     std::cout << "Launching DotTalk Generic UI...\n";
+    dottalk::tui::TvConsoleSession console;  // before the app: hands the console back last
     TGenericApp app;
     app.setDbArea(&area);
     app.run();

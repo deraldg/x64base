@@ -41,8 +41,10 @@ TStatusLine* buildStatusLine(TRect bounds)
             + *new TStatusItem("~Ctrl-F5~ Restore Cmd", kbCtrlF5, cmResetCmdWin)
             + *new TStatusItem("~Alt-O~ Zoom Out",      kbAltO,   cmZoomOut)
             + *new TStatusItem("~Ctrl-F6~ Restore Out", kbCtrlF6, cmResetOutWin)
-            + *new TStatusItem("~Up/Dn~ History",       kbDown,   0)
-            + *new TStatusItem("~Esc/Ctrl-U/K~ Edit",   kbEsc,    0)
+            // Hints only, so no key: the status line sees every key first, and a key
+            // named here never reaches the window it was meant for.
+            + *new TStatusItem("~Up/Dn~ History",       kbNoKey,  0)
+            + *new TStatusItem("~Esc/Ctrl-U/K~ Edit",   kbNoKey,  0)
             + *new TStatusItem("~Alt-X~ Close",         kbAltX,   cmTalkExit)
     );
 }
