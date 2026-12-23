@@ -183,4 +183,24 @@ The SQL Server line is from general knowledge and was not looked up for this pla
   in a T field.
 - **Found, not fixed (RD2):** `SQLSEL UPDATE ... SET f = NULL` puts a NULL into a REQUIRED field
   that is declared NULL. RD-b says REQUIRED means not NULL. RD1 covers new rows only.
+- 2026-12-23 PT: RD1 merged (PR 806).
+- **How RD2 should check an import.** One commit holds at most 10,000 rows
+  (`DOTTALK_TABLE_BUFFER_MAX_CHANGES`), found by the trigger tests (AIF-087). Raising it was
+  measured with a build that allows 1,000,000 (cloud Linux, one run each, peak memory of the
+  whole process, about 14 MB when idle):
+
+  | Step through one commit | Rows | Time | Memory |
+  |---|---|---|---|
+  | `REPLACE ALL`, one field | 10,000 | 0.68 s | 21 MB |
+  | `REPLACE ALL`, one field | 100,000 | 7.08 s | 70 MB |
+  | `REPLACE ALL`, one field | 1,000,000 | 71.80 s | 565 MB |
+  | `SQLSEL UPDATE`, one field | 100,000 | 0.90 s | 115 MB |
+  | `SQLSEL UPDATE`, one field | 1,000,000 | 15.63 s | 1,049 MB |
+  | `SQLSEL UPDATE`, 20 fields | 100,000 | 29.17 s | 1,335 MB |
+
+  A row costs memory for every field staged, so an import of wide rows is the worst case.
+  Proposal: an import keeps its present shape, a first pass that checks every row and a second
+  that writes. RD2 adds the new-row step to the first pass. Then no import meets the limit and
+  the limit stays. Single APPENDs go through the buffer. `REPLACE` changes only existing rows,
+  which RD-a does not ask about.
 - Still owed: whether any rule catalog on Grimwood already uses REQUIRED or DEFAULT.
