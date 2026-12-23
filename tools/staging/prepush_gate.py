@@ -51,7 +51,7 @@ Exit codes:  0 clean - 2 hard-blocked - 3 warn-needs-ack - 4 usage/git error.
 
 Usage:
   python tools/staging/prepush_gate.py                 # check staged index
-  python tools/staging/prepush_gate.py --range HEAD..@{u}   # check a push range
+  python tools/staging/prepush_gate.py --range @{u}..HEAD   # check a push range
   python tools/staging/prepush_gate.py --allow-data    # ack intentional fixtures
   python tools/staging/prepush_gate.py --allow-mass     # ack a large change set
   python tools/staging/prepush_gate.py --strict-aif     # AIF ledger/intake recon is hard
@@ -288,6 +288,12 @@ def run_git(args: list[str]) -> str:
 
 def changed_paths(range_spec: str | None) -> list[str]:
     if range_spec:
+        # What the head adds since it left the base, as a pull request shows it.
+        # A plain A..B diff also lists every path the BASE gained meanwhile:
+        # 2026-12-22, a 10-file HELP rebuild was refused as a mass change
+        # because development moved on by 61 paths during its build.
+        if "..." not in range_spec:
+            range_spec = range_spec.replace("..", "...", 1)
         raw = run_git(["diff", "--name-only", "--diff-filter=ACMR", range_spec])
     else:
         raw = run_git(["diff", "--cached", "--name-only", "--diff-filter=ACMR"])
