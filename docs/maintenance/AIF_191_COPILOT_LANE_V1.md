@@ -86,7 +86,8 @@ Nothing is required yet. Which check becomes required, and when, is still C-d.
 ### Papers-only pull requests skip the builds (owner "do it", 2026-12-22 PT)
 
 A pull request into `development`, or a push to it, that changes only
-documents, pictures and queue rows no longer starts the three builds. The
+documents, pictures, queue rows, project lists, website and manual tables or proof
+transcripts no longer starts the three builds. The
 `changes` job in both workflows runs `tools/ci/changed_lane.py`; the exact list
 is `SAFE` in that file. One file off the list, or any doubt, runs the full set.
 Pull requests into `main`, pushes to `main`, releases and manual runs are always
@@ -96,7 +97,7 @@ built.
   documents: `source_policy.py`, the recipe cards, and the generated format
   documents.
 * **How the list was checked:** an LMDB build on Linux with every file on the
-  list deleted; the PR that added this section has the result.
+  list deleted; the PR that added each entry has the result.
 * **A push to `development`** is compared with the last green run of the same
   workflow, not with the previous push. A newer push cancels the running build,
   so a page merged after an engine change would otherwise hide that change.

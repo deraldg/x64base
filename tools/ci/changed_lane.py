@@ -51,6 +51,13 @@ SAFE = [
     # Queue rows and lane-number claims.
     re.compile(r"coordination/DEV_QUEUE\.csv"),
     re.compile(r"coordination/aif/AIF-\d+\.claim"),
+    # Project lists, website and manual tables, proof transcripts. No build and no test
+    # of the full set reads them; their own Python tests run on no GitHub job.
+    re.compile(r"labtalk/registries/.+\.yaml"),
+    re.compile(r"tools/fullstack_docs/website_[^/]+\.(csv|yaml)"),
+    re.compile(r"tools/manualgen/manual_assembly_manifest\.yaml"),
+    re.compile(r"docs/.+\.csv"),
+    re.compile(r"labtalk/proofs/runs/.+\.txt"),
 ]
 # A name Windows cannot check out (a colon, a trailing dot, ...) must meet the Windows build.
 PLAIN_NAME = re.compile(r"[A-Za-z0-9._ /-]+")
