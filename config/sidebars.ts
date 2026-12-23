@@ -29,6 +29,7 @@ export const docsSidebar: SidebarGroup[] = [
       { label: "DBF Flavors and Index Defaults", href: "/docs/engine/dbf-flavors-and-indexes" },
       { label: "DBF_64 Specification", href: "/docs/engine/dbf-64-specification" },
       { label: "FPT64 Memo Format", href: "/docs/engine/fpt64-memo-format" },
+      { label: "The xBase Family", href: "/docs/engine/xbase-family" },
       { label: "Memo File History", href: "/docs/engine/memo-file-history" },
       { label: "FoxPro SQL and SET RELATION", href: "/docs/engine/foxpro-sql-history" },
       { label: "RAM DBF and VDISK", href: "/docs/engine/ram-dbf-vdisk" },

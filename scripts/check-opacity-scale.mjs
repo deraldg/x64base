@@ -58,7 +58,11 @@ export function checkOpacityScale({ root = process.cwd() } = {}) {
       const lines = text.split("\n");
       lines.forEach((line, i) => {
         // Bracket syntax is explicit and allowed: bg-bg/[78%]
-        const stripped = line.replace(/\/\[[^\]]*\]/g, "/[ok]");
+        // A web address is not a class: a news URL ending "...-to-black-after-
+        // 47-years/5238841" was read as one (2026-12-22).
+        const stripped = line
+          .replace(/https?:\/\/[^\s)"'<>]+/g, "url")
+          .replace(/\/\[[^\]]*\]/g, "/[ok]");
         for (const m of stripped.matchAll(UTIL)) {
           const value = Number(m[2]);
           if (!SCALE.has(value)) {
