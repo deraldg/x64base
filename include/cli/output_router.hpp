@@ -38,6 +38,13 @@ public:
     bool capture_active() const;
     void capture_quiet(bool quiet);
 
+    // MUTE (AIF-204 A4): while the count is above zero everything written to
+    // out() is dropped -- console, capture, taps, print and alternate files.
+    // The AGENT() function uses it so an agent called inside an expression
+    // returns its value without printing. Nests; pair every push with a pop.
+    void push_mute();
+    void pop_mute();
+
     // A TAP is an extra sink that receives everything the capture receives,
     // independent of it: taps nest, never refuse, and are not silenced by a
     // quiet capture. DOTSCRIPT OUT uses one, so its transcript is complete

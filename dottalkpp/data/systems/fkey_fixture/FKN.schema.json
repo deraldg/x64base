@@ -1,0 +1,59 @@
+{
+  "version": "1.0",
+  "name": "FKN",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "ID",
+      "type": "N",
+      "length": 6,
+      "decimals": 0
+    },
+    {
+      "name": "A",
+      "type": "N",
+      "length": 4,
+      "decimals": 0
+    },
+    {
+      "name": "B",
+      "type": "N",
+      "length": 4,
+      "decimals": 0
+    },
+    {
+      "name": "TXT",
+      "type": "C",
+      "length": 8
+    }
+  ],
+  "primary_key": [
+    "ID"
+  ],
+  "relations": [
+    {
+      "name": "FK_FKN_FKM",
+      "parent_table": "FKM",
+      "child_table": "FKN",
+      "cardinality": "1:N",
+      "enforce": "HARD",
+      "on": [
+        {
+          "parent": "A",
+          "child": "A"
+        },
+        {
+          "parent": "B",
+          "child": "B"
+        }
+      ],
+      "cascade": {
+        "delete": "RESTRICT",
+        "update": "NONE"
+      }
+    }
+  ]
+}

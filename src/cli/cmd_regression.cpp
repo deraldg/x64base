@@ -376,6 +376,8 @@ enum class RegressionValidator {
     CommandRegistryV1,    // 2026-12-22 CMDHELP REGISTRY CHECK: live commands against SYSCMD (DQ-0096)
     LockEscalateV1,       // 2026-12-21 SQLSEL row-lock escalation + SET LOCKESCALATE (DQ-0225)
     KeysPolicyV1,         // 2026-12-22 what a key must make true on every write (DQ-0149 K0)
+    RequiredDefaultV1,    // 2026-12-23 what REQUIRED and DEFAULT must make true on a new row (AIF-184 RD0)
+    ForeignKeysV1,        // 2026-12-23 what a foreign key must make true on every write (AIF-184 FK0)
     DescribeViewV1,       // 2026-12-22 DESCRIBE a view, step 4 (DQ-0263)
     WorkspaceViewsV1,     // 2026-12-22 VIEW: saved SELECTs of a workspace, read by SQLSEL (DQ-0263)
     WorkspaceViewsSaveV1, // 2026-12-22 views in the workspace file, memo and minidb (DQ-0263 step 2)
@@ -1870,7 +1872,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "AGENT_MERMAID",
         "agent_mermaid_regression.dts",
-        "AGENT OBJECTS, PHASES A1-A2 (AIF-204, 2026-12-15 and 2026-12-22, owner rulings A-a..A-j). An agent object is a named, catalogued job that code, scripts, TALK and the GUI call by name; it acts with the caller's agency and has no member row of its own. A1 builds the registry (cli::agents), AGENT LIST, DESCRIBE AGENT, the derived catalog TMP/agents/SYSAGENT, the append-only run log TMP/agents/SYSAGENTRUN, and the first agent, MERMAID: a Mermaid erDiagram of open tables. AgentMermaidV1 grades: AGENT LIST (AGM-T1: MERMAID and CLEANUP active); DESCRIBE AGENT MERMAID (AGM-T2); AGENT MERMAID AGMPAR draws AGMPAR and the one table related to it but no other, PK from the x64 header, types as stated (N(8,2), D, L), one relation line labelled 'ID = PAR_ID' (AGM-T3, printed text exact AND the written file AGMPAR_er.mmd compared byte for byte, indentation included); AGENT MERMAID ALL draws five tables and three relations, sorted, with cardinality taken ONLY from declared PRIMARY keys: parent side primary gives AGMPAR ||--o{ AGMCHD with FK PAR_ID, child side primary is a lookup and gives AGMLKP ||--o{ AGMCHD with FK KID, neither is drawn dotted as '(no declared key)' because an xBase relation does not say which side is the many (AGM-T4, text and file); seven refusals each naming why or the phase that brings the feature (AGM-T5: the interactive class refused in a script where nobody can answer, unknown alias, a chart word without BY <field>, APPLY on a PRODUCE agent, TO without a file, an unknown CLEANUP verb (refused before it looks at any file), unknown agent); AGENT LIST AS TABLE (AGM-T6) read back by SQLSEL (AGM-T7); and the run log's last nine rows are exactly the nine calls of T3-T5, refusals included, with class, APPLY flag, verdict and item count (AGM-T8). PHASE A2, charts of the data of AGMSALE (six rows, one blank REGION), each printing the SQLSEL GROUP BY it ran and every row before the Mermaid text: a pie of COUNT(*) largest first (AGM-T9); a bar of SUM(AMT) in REGION order with the y axis from 0 (AGM-T10); PIE TOP 2 folding the rest into a true 'Other (3 values)' total, BAR AVG TOP 2 leaving the rest out and saying so in the title because an average cannot be folded, and a LINE by QTY (AGM-T11); the four chart files read back byte for byte; six chart refusals (AGM-T12: unknown field, pie of AVG, SUM of a text field, TOP out of range, an unknown word, a memo BY field). NOT CLAIMED: SVG and PNG drawing (mermaid-cli is an outside program; every diagram here uses TEXT so the transcript does not depend on it), the interactive dialog at a console (checked live), CLEANUP itself (spec AGENT_CLEANUP), the AGENT() function and TALK (A4). Disposable SANDBOX AGMPAR/AGMCHD/AGMSOLO/AGMLKP/AGMNOTE/AGMSALE erased at both ends; leaves TMP/agents/AGMPAR_er.mmd, ALL_er.mmd, AGMSALE_BY_*.mmd and SYSAGENT (overwritten each run) and appends to SYSAGENTRUN (gitignored). Mints no catalog row. Explicit-run until soaked.",
+        "AGENT OBJECTS, PHASES A1-A2 AND A4 (AIF-204, 2026-12-15 and 2026-12-22, owner rulings A-a..A-j). An agent object is a named, catalogued job that code, scripts, TALK and the GUI call by name; it acts with the caller's agency and has no member row of its own. A1 builds the registry (cli::agents), AGENT LIST, DESCRIBE AGENT, the derived catalog TMP/agents/SYSAGENT, the append-only run log TMP/agents/SYSAGENTRUN, and the first agent, MERMAID: a Mermaid erDiagram of open tables. AgentMermaidV1 grades: AGENT LIST (AGM-T1: MERMAID and CLEANUP active); DESCRIBE AGENT MERMAID (AGM-T2); AGENT MERMAID AGMPAR draws AGMPAR and the one table related to it but no other, PK from the x64 header, types as stated (N(8,2), D, L), one relation line labelled 'ID = PAR_ID' (AGM-T3, printed text exact AND the written file AGMPAR_er.mmd compared byte for byte, indentation included); AGENT MERMAID ALL draws five tables and three relations, sorted, with cardinality taken ONLY from declared PRIMARY keys: parent side primary gives AGMPAR ||--o{ AGMCHD with FK PAR_ID, child side primary is a lookup and gives AGMLKP ||--o{ AGMCHD with FK KID, neither is drawn dotted as '(no declared key)' because an xBase relation does not say which side is the many (AGM-T4, text and file); seven refusals each naming why or the phase that brings the feature (AGM-T5: the interactive class refused in a script where nobody can answer, unknown alias, a chart word without BY <field>, APPLY on a PRODUCE agent, TO without a file, an unknown CLEANUP verb (refused before it looks at any file), unknown agent); AGENT LIST AS TABLE (AGM-T6) read back by SQLSEL (AGM-T7); and the run log's last nine rows are exactly the nine calls of T3-T5, refusals included, with class, APPLY flag, verdict and item count (AGM-T8). PHASE A2, charts of the data of AGMSALE (six rows, one blank REGION), each printing the SQLSEL GROUP BY it ran and every row before the Mermaid text: a pie of COUNT(*) largest first (AGM-T9); a bar of SUM(AMT) in REGION order with the y axis from 0 (AGM-T10); PIE TOP 2 folding the rest into a true 'Other (3 values)' total, BAR AVG TOP 2 leaving the rest out and saying so in the title because an average cannot be folded, and a LINE by QTY (AGM-T11); the four chart files read back byte for byte; six chart refusals (AGM-T12: unknown field, pie of AVG, SUM of a text field, TOP out of range, an unknown word, a memo BY field). PHASE A4, the AGENT() function: AGENT(\"MERMAID\", \"AGMSALE BY REGION BAR SUM AMT TEXT\") returns the path of the chart it wrote and prints none of the agent's own lines, AGENTMSG() reports OK and the agent's sentence, four refusals return an empty string with the reason in AGENTMSG() (a CHANGE agent, APPLY, an unknown agent, the agent's own refusal), and DEFFN/UNDEFFN treat AGENT as a builtin (AGM-T13); the run log's last five rows are those five calls with CLASS FUNCTION (AGM-T14). PHASE A4 step 2, TALK and agents (owner card 2026-12-23 PT, 'Show it, ask y/N each time'): TALK SUGGEST hands an AGENT line in as if the model had written it, so no model server is needed; a CHANGE agent, APPLY, an unknown agent, a bare agent name and a line that is not an AGENT command are refused before anything is asked, and the one good line is printed and NOT run because a script cannot answer y/N (AGM-T15). NOT CLAIMED: SVG and PNG drawing (mermaid-cli is an outside program; every diagram here uses TEXT so the transcript does not depend on it), the interactive dialog at a console (checked live), CLEANUP itself (spec AGENT_CLEANUP), the yes and no answers at a console and the model's own suggestion (checked live against a stand-in model server; the house server is optional and not in the transcript). Disposable SANDBOX AGMPAR/AGMCHD/AGMSOLO/AGMLKP/AGMNOTE/AGMSALE erased at both ends; leaves TMP/agents/AGMPAR_er.mmd, ALL_er.mmd, AGMSALE_BY_*.mmd and SYSAGENT (overwritten each run) and appends to SYSAGENTRUN (gitignored). Mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::AgentMermaidV1,
@@ -2244,6 +2246,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false,
         RegressionValidator::RulesDbV1,
         false   // RD_ markers are ? lines on std::cout
+    },
+    {
+        "IMPORTSQL_HEADER",
+        "importsql_header_regression.dts",
+        "IMPORTSQL FILE: THE HEADER NAMES DECIDE WHICH FIELD A COLUMN FEEDS (2026-12-23 PT, found while writing REQUIRED_DEFAULT, AIF-184). The header line of a CSV, PIPE or TAB file was read and ignored: NAME,CITY into (NAME, PHONE, CITY) put the city in PHONE and reported OK, while every other FORMAT maps by name. Now, when every name is a field, columns go by name in any order and a field without a column stays blank; a name that is no field loads by position with a NOTE while the known names sit at their own place; a known name out of place beside an unknown one is refused. Ten markers IH_T1..T10 cover a gap, another order, a renamed column, the refusal, a file without a header line, a name given twice (refused, as before), NULL AS and numbers following their column, a PRIMARY key column refused wherever it sits, and a key that comes first in the table and is minted; the grader also counts the NOTE and refusal lines. NOT CLAIMED: the IMPORT command, which maps by name and skips an unknown column. Fixture systems/importhdr_fixture; tables erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::RulesDbV1,
+        false   // IH_ markers are ? lines on std::cout
     },
     {
         "RULES_CATALOG",
@@ -2711,6 +2722,24 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false,
         false,
         RegressionValidator::KeysPolicyV1,
+        true    // markers are `?` output; DDL prints through std::cout
+    },
+    {
+        "REQUIRED_DEFAULT",
+        "required_default_regression.dts",
+        "WHAT REQUIRED AND DEFAULT MUST MAKE TRUE ON EVERY NEW ROW (2026-12-23 PT, AIF-184 phase RD0; owner card 'Approve both, start tests'; plan docs/maintenance/X64_REQUIRED_DEFAULT_SCOPING_V1.md, rulings RD-a..RD-i). Test-only, written FIRST, in the KEYS shape. REQUIRED is asked only about a field being written, so a new row that leaves it out gets in blank; DEFAULT is stored, shown and never applied. Part A, guards RQD_G1..G11, must read green on every build: each proves a verb really writes, and G7 pins that a given zero or empty text is kept (RD-c). Part B, fifteen arms RQD_T1..T15, state the TARGET on SQLSEL INSERT, legacy INSERT, IMPORTSQL, APPEND BLANK, COMMIT, ROLLBACK, RULE BIND and DDL CREATE. T11 records a finding: APPEND BLANK under TABLE ON writes the row at once and ROLLBACK leaves it behind, so RD2 has to buffer the append before RD-d can hold. RequiredDefaultV1 is a ratchet in both directions on kReqdefAcceptanceExpected (0 at RD0): each phase that turns arms green bumps it in its own PR. NOT CLAIMED: COPY and SORT, ODBC and the server, TODAY() as a default, NOCHECK, BROWSE. Fixture systems/reqdef_fixture; tables and rule catalog erased at both ends; mints no workspace catalog row. Explicit-run while Part B is red.",
+        false,
+        false,
+        RegressionValidator::RequiredDefaultV1,
+        true    // markers are `?` output; DDL prints through std::cout
+    },
+    {
+        "FOREIGN_KEYS",
+        "foreign_keys_regression.dts",
+        "WHAT A FOREIGN KEY MUST MAKE TRUE ON EVERY WRITE (2026-12-23 PT, AIF-184 phase FK0; owner card 'Approve both, start tests'; plan docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md, rulings FK-a..FK-m). Test-only, written FIRST, in the KEYS shape. A relation can be declared HARD and no code acts on it: an orphan gets in by every route, and a parent can be deleted, zapped, overwritten or erased under its children. Part A, guards FKY_G1..G14, must read green on every build: each proves a verb really writes; G9 pins that a SOFT relation takes an orphan, G3 that a blank reference is allowed (FK-e), G11 that a parent and its first child commit in one transaction. Part B, twenty arms FKY_T1..T20, state the TARGET: child side on SQLSEL INSERT and UPDATE, REPLACE, legacy INSERT and UPDATE, IMPORTSQL, COMMIT, RECALL and DDL SEED, a self reference, two fields, a parent that is not open; parent side on SQLSEL DELETE, DELETE, OVERWRITE, ZAP and ERASE; CASCADE (FK3); FKEY LIST (FK1). ForeignKeysV1 is a ratchet in both directions on kFkeyAcceptanceExpected (0 at FK0): each phase that turns arms green bumps it in its own PR. NOT CLAIMED: two sessions at once (tools/checks/fkey_two_sessions.py), SET NULL, ODBC SQLForeignKeys, the server, COPY and SORT, BROWSE. Fixture systems/fkey_fixture; its tables are erased at both ends; mints no workspace catalog row. Explicit-run while Part B is red.",
+        false,
+        false,
+        RegressionValidator::ForeignKeysV1,
         true    // markers are `?` output; DDL prints through std::cout
     },
     {
@@ -12027,6 +12056,37 @@ bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript
         }};
         return validate_true_marker_contract(transcript, "RULES_DB", "RD_", kExpected);
     }
+    if (name == "IMPORTSQL_HEADER") {
+        static constexpr std::array<const char*, 10> kExpected = {{
+            "IH_T1_missing_middle_column_stays_blank",
+            "IH_T2_any_order_and_case",
+            "IH_T3_renamed_column_by_position",
+            "IH_T4_known_name_out_of_place_refused",
+            "IH_T5_no_header_by_position",
+            "IH_T6_name_given_twice_refused",
+            "IH_T7_null_follows_its_column",
+            "IH_T8_number_follows_its_column",
+            "IH_T9_key_column_refused_wherever_it_sits",
+            "IH_T10_key_first_is_minted"
+        }};
+        // The values cannot show that the user was told: count the words too.
+        const auto count = [&](const std::string& what) {
+            std::size_t n = 0;
+            for (std::size_t at = transcript.find(what); at != std::string::npos;
+                 at = transcript.find(what, at + what.size())) ++n;
+            return n;
+        };
+        const std::size_t notes = count("IMPORT: NOTE -- loaded by position");
+        const std::size_t headerless = count("No header name matches a field.");
+        const std::size_t refused = count("so the names cannot decide.");
+        if (notes != 2 || headerless != 1 || refused != 1) {
+            std::cout << "IMPORTSQL_HEADER: FAIL -- by-position notes " << notes
+                      << " (expected 2), no-header notes " << headerless
+                      << " (expected 1), name refusals " << refused << " (expected 1)\n";
+            return false;
+        }
+        return validate_true_marker_contract(transcript, "IMPORTSQL_HEADER", "IH_", kExpected);
+    }
     if (name == "RULES_CATALOG") {
         static constexpr std::array<const char*, 12> kExpected = {{
             "RC_T1_imported_rule_refuses_17",
@@ -12721,6 +12781,177 @@ bool validate_keys_policy(const std::string& transcript)
               << " of 11 key arms green, as recorded (DQ-0149 K0: no write path checks a "
                  "UNIQUE field yet, APPEND mints into a blank one, and a two-field key "
                  "cannot be declared).\n";
+    return true;
+}
+
+// The KEYS shape for a spec written before its feature (AIF-184 RD0 and FK0,
+// 2026-12-23 PT). Guards must read .T.; each acceptance arm must print; the
+// number of green arms must equal `expected`, in both directions. `more_green`
+// names arms the caller read from a block instead of a marker.
+template <std::size_t G, std::size_t T>
+bool validate_acceptance_ratchet(const char* L, const std::string& transcript,
+                                 const std::array<const char*, G>& guards,
+                                 const std::array<const char*, T>& marked,
+                                 bool block_guards_ok,
+                                 const std::vector<std::string>& more_green,
+                                 std::size_t total, std::size_t expected,
+                                 const char* constant)
+{
+    bool ok = block_guards_ok;
+    for (const char* g : guards) {
+        if (transcript.find(std::string(g) + ".T.") == std::string::npos) {
+            std::cout << L << ": FAIL -- Part A guard missing or red: " << g << "\n";
+            ok = false;
+        }
+    }
+    if (!ok) {
+        std::cout << L << ": the guards prove each verb writes; with one red, the "
+                     "Part B verdicts are UNPROVEN, not red.\n";
+        return false;
+    }
+    std::vector<std::string> greens = more_green;
+    for (const char* name : marked) {
+        if (transcript.find(std::string(name) + ".T.") != std::string::npos) {
+            greens.push_back(name);
+        } else if (transcript.find(std::string(name) + ".F.") == std::string::npos) {
+            std::cout << L << ": FAIL -- acceptance marker did not print at all: " << name
+                      << " (an errored arm prints nothing; it did not pass)\n";
+            ok = false;
+        }
+    }
+    if (!ok) return false;
+    if (greens.size() != expected) {
+        std::cout << L << ": FAIL -- acceptance count changed: " << greens.size() << " of "
+                  << total << " Part B arms green, expected " << expected << ".\n";
+        for (const auto& g : greens) std::cout << "  green: " << g << "\n";
+        std::cout << (greens.size() > expected
+                          ? "  If a phase of the plan turned them, bump "
+                          : "  An arm that was green went red again. Do not lower ")
+                  << constant << (greens.size() > expected ? " in that phase's own PR.\n"
+                                                           : " to hide it.\n");
+        return false;
+    }
+    return true;
+}
+
+// The one DDL VALIDATE verdict inside a block must be OK.
+bool ddl_block_validates(const char* L, const std::string& transcript,
+                         const char* begin, const char* end, const char* guard)
+{
+    std::vector<std::string> block;
+    std::string error;
+    if (!transcript_block(transcript, begin, end, block, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    for (const auto& raw : block)
+        if (raw.find("DDL VALIDATE: OK") != std::string::npos) return true;
+    std::cout << L << ": FAIL -- Part A guard " << guard << " red: DDL VALIDATE did not say OK\n";
+    return false;
+}
+
+// How many Part B arms read green when each spec was last reviewed.
+constexpr std::size_t kReqdefAcceptanceExpected = 0;
+constexpr std::size_t kFkeyAcceptanceExpected = 0;
+
+bool validate_required_default(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 10> guards{{
+        "RQD_G1_sqlsel_full_insert_lands:",
+        "RQD_G2_sqlsel_blank_named_required_refused:",
+        "RQD_G3_replace_required_with_blank_refused:",
+        "RQD_G4_replace_other_field_lands:",
+        "RQD_G5_legacy_full_insert_lands:",
+        "RQD_G6_importsql_full_rows_land:",
+        "RQD_G7_given_zero_and_empty_are_kept:",
+        "RQD_G8_append_blank_appends_without_required:",
+        "RQD_G9_ddl_seed_clean_rows:",
+        "RQD_G10_old_row_with_blank_still_editable:"}};
+    static constexpr std::array<const char*, 15> marked{{
+        "RQD_T1_sqlsel_insert_without_required_refused:",
+        "RQD_T2_sqlsel_insert_fills_defaults:",
+        "RQD_T3_sqlsel_values_default_word:",
+        "RQD_T4_legacy_insert_without_required_refused:",
+        "RQD_T5_legacy_insert_fills_defaults:",
+        "RQD_T6_importsql_without_required_column_refused:",
+        "RQD_T7_importsql_missing_column_gets_default:",
+        "RQD_T8_append_blank_without_required_refused:",
+        "RQD_T9_append_blank_fills_default:",
+        "RQD_T10_commit_of_buffered_append_without_required_refused:",
+        "RQD_T11_rollback_takes_the_appended_row_back:",
+        "RQD_T12_bind_required_over_blanks_refused:",
+        "RQD_T13_default_override_on_a_binding:",
+        "RQD_T14_ddl_seed_blank_required_refused:",
+        "RQD_T15_ddl_seed_fills_default:"}};
+    const char* L = "REQUIRED_DEFAULT";
+    const bool ddl = ddl_block_validates(L, transcript, "REQDEF-DDL-BEGIN", "REQDEF-DDL-END", "RQD_G11");
+    if (!validate_acceptance_ratchet(L, transcript, guards, marked, ddl, {}, marked.size(),
+                                     kReqdefAcceptanceExpected, "kReqdefAcceptanceExpected"))
+        return false;
+    std::cout << L << ": PASS -- " << guards.size() + 1 << " guards green; "
+              << kReqdefAcceptanceExpected << " of " << marked.size()
+              << " arms green, as recorded (a new row can still leave out a REQUIRED field, "
+                 "and DEFAULT is not applied).\n";
+    return true;
+}
+
+bool validate_foreign_keys(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 13> guards{{
+        "FKY_G1_fixture_is_open:",
+        "FKY_G2_sqlsel_insert_held_parent_lands:",
+        "FKY_G3_blank_reference_lands:",
+        "FKY_G4_sqlsel_update_to_held_parent_lands:",
+        "FKY_G5_replace_to_held_parent_lands:",
+        "FKY_G6_legacy_insert_held_parent_lands:",
+        "FKY_G7_legacy_update_to_held_parent_lands:",
+        "FKY_G8_importsql_held_parent_lands:",
+        "FKY_G9_soft_relation_takes_an_orphan:",
+        "FKY_G10_unreferenced_parent_deletes:",
+        "FKY_G11_parent_and_child_in_one_transaction:",
+        "FKY_G12_parent_deletes_after_its_child:",
+        "FKY_G13_two_field_reference_lands:"}};
+    static constexpr std::array<const char*, 19> marked{{
+        "FKY_T1_sqlsel_insert_orphan_refused:",
+        "FKY_T2_insert_naming_deleted_parent_refused:",
+        "FKY_T3_sqlsel_update_to_orphan_refused:",
+        "FKY_T4_replace_to_orphan_refused:",
+        "FKY_T5_legacy_insert_orphan_refused:",
+        "FKY_T6_legacy_update_to_orphan_refused:",
+        "FKY_T7_importsql_orphan_refused_whole_file:",
+        "FKY_T8_commit_of_buffered_orphan_refused:",
+        "FKY_T9_sqlsel_delete_of_referenced_parent_refused:",
+        "FKY_T10_native_delete_of_referenced_parent_refused:",
+        "FKY_T11_recall_of_a_child_without_parent_refused:",
+        "FKY_T12_cascade_deletes_the_child:",
+        "FKY_T13_self_reference_orphan_refused:",
+        "FKY_T14_two_field_orphan_refused:",
+        "FKY_T15_orphan_refused_with_parent_not_open:",
+        "FKY_T16_overwrite_of_referenced_parent_refused:",
+        "FKY_T17_zap_of_referenced_parent_refused:",
+        "FKY_T18_erase_of_referenced_parent_refused:",
+        "FKY_T19_seed_with_an_orphan_refused:"}};
+    const char* L = "FOREIGN_KEYS";
+    const bool ddl = ddl_block_validates(L, transcript, "FKEY-DDL-BEGIN", "FKEY-DDL-END", "FKY_G14");
+    std::vector<std::string> list;
+    std::string error;
+    if (!transcript_block(transcript, "FKEY-LIST-BEGIN", "FKEY-LIST-END", list, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    std::vector<std::string> more;
+    for (const auto& raw : list) {
+        if (raw.find("FK_FKC_FKP") != std::string::npos) {
+            more.push_back("FKY_T20 (FKEY LIST names the declared foreign key)");
+            break;
+        }
+    }
+    if (!validate_acceptance_ratchet(L, transcript, guards, marked, ddl, more, marked.size() + 1,
+                                     kFkeyAcceptanceExpected, "kFkeyAcceptanceExpected"))
+        return false;
+    std::cout << L << ": PASS -- " << guards.size() + 1 << " guards green; "
+              << kFkeyAcceptanceExpected << " of " << marked.size() + 1
+              << " arms green, as recorded (a HARD relation is not checked by any write yet).\n";
     return true;
 }
 
@@ -17131,6 +17362,46 @@ bool validate_agent_mermaid(const std::string& transcript)
         "AGENT MERMAID: MEMO_TXT is a memo or binary field; group by a field with short values."
     }};
     if (!require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T12", kT12)) return false;
+    // PHASE A4: AGENT() and AGENTMSG(). The function prints nothing of the
+    // agent's own (no SQLSEL line, no chart text), returns the path, and is a
+    // builtin to DEFFN/UNDEFFN. T14 is the run log: CLASS FUNCTION on all five.
+    static constexpr std::array<const char*, 12> kT13 = {{
+        "AF1 AGMSALE_BY_REGION_BAR_SUM_AMT.mmd",
+        "AF2 OK: bar chart of 5 value(s) written to AGMSALE_BY_REGION_BAR_SUM_AMT.mmd",
+        "AF3 []",
+        "AF4 REFUSED: CLEANUP changes files, so it cannot run inside an expression; run the command AGENT CLEANUP instead, with APPLY to act.",
+        "AF5 []",
+        "AF6 REFUSED: APPLY is for agents that change things; MERMAID only produces output.",
+        "AF7 []",
+        "AF8 REFUSED: no agent named 'NOSUCH'; AGENT LIST shows them.",
+        "AF9 []",
+        "AF10 REFUSED: AGMSALE has no field NOSUCH.",
+        "DEFFN: 'AGENT' is a builtin function; cannot redefine.",
+        "UNDEFFN: 'AGENT' is a builtin function; cannot remove."
+    }};
+    static constexpr std::array<const char*, 5> kT14 = {{
+        "MERMAID FUNCTION F OK 5",
+        "CLEANUP FUNCTION F REFUSED 0",
+        "MERMAID FUNCTION T REFUSED 0",
+        "NOSUCH FUNCTION F REFUSED 0",
+        "MERMAID FUNCTION F REFUSED 0"
+    }};
+    if (!require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T13", kT13) ||
+        !require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T14", kT14)) return false;
+    // PHASE A4 step 2: TALK and agents (owner card 2026-12-23 PT, y/N each
+    // time). No model server: TALK SUGGEST hands the line in as if the model
+    // had written it. A script cannot answer y/N, so the one good line is
+    // shown and NOT run; the five others are refused before anything is asked.
+    static constexpr std::array<const char*, 7> kT15 = {{
+        "TALK: AGENT CLEANUP changes files, and TALK runs only agents that read; nothing was run. Type the command yourself if you want it.",
+        "TALK: the line asks for APPLY, which TALK never passes; nothing was run.",
+        "TALK: the model suggested AGENT NOSUCH, which is not an agent that runs; nothing was run.",
+        "TALK: the model suggested AGENT MERMAID without arguments; nothing was run.",
+        "TALK suggests: AGENT MERMAID AGMSALE BY REGION TEXT",
+        "TALK: not run: it asks y/N at a console, and nobody can answer here.",
+        "TALK: not an agent line: MERMAID AGMSALE"
+    }};
+    if (!require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T15", kT15)) return false;
     {
         struct Block { const char* marker; const std::vector<std::string>* want; };
         const Block blocks[] = {{"AGM-T9", &want9}, {"AGM-T10", &want10}, {"AGM-T11", &want11}};
@@ -17221,7 +17492,7 @@ bool validate_agent_mermaid(const std::string& transcript)
             return false;
         }
     }
-    std::cout << "AGENT_MERMAID: PASS -- registry, DESCRIBE AGENT, 2 diagrams (text and file), 7 refusals, SYSAGENT, 9 run-log rows, 5 charts (pie, bar, line; folded and left-out TOP; text and file), 6 chart refusals\n";
+    std::cout << "AGENT_MERMAID: PASS -- registry, DESCRIBE AGENT, 2 diagrams (text and file), 7 refusals, SYSAGENT, 9 run-log rows, 5 charts (pie, bar, line; folded and left-out TOP; text and file), 6 chart refusals, AGENT() in an expression (path back, nothing printed, 4 refusals, builtin to DEFFN), 5 FUNCTION run-log rows, TALK runs only read-only agents and only after y/N (6 lines refused or not run)\n";
     return true;
 }
 
@@ -17905,6 +18176,10 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_lock_escalate(transcript);
         case RegressionValidator::KeysPolicyV1:
             return validate_keys_policy(transcript);
+        case RegressionValidator::RequiredDefaultV1:
+            return validate_required_default(transcript);
+        case RegressionValidator::ForeignKeysV1:
+            return validate_foreign_keys(transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:

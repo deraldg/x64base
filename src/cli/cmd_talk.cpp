@@ -31,6 +31,7 @@
 //   TALK CLEAR               forget the conversation so far
 //   TALK SOURCES [ON|OFF]    answer from the documents and built-in help (default ON)
 //   TALK LOOKUP <name>       show the built-in help entry TALK hands the model
+//   TALK SUGGEST <line>      act on an AGENT line as if the model had suggested it
 //   TALK USAGE               this text (also TALK HELP, TALK ?)
 //
 // examples:
@@ -53,7 +54,13 @@
 //   qwen3:8b (the GPU-resident tier of the SYSMODEL roster), or
 //   DOTTALK_TALK_MODEL; context 8192.
 //   AI is optional: with no server running TALK prints one line and returns.
-//   Nothing the model says is ever executed. Requires talk.local (owner ruling
+//   Nothing the model says is executed, with one exception (AIF-204 A4, owner
+//   card 2026-12-23 PT "Show it, ask y/N each time"): when tables are open,
+//   the model is told the read-only (PRODUCE) agents and the open tables'
+//   fields, and may end its answer with one AGENT line. TALK prints the line
+//   and runs it only after the person answers y; never a CHANGE agent, never
+//   APPLY, never in a script, no AUTO mode. The run log row has CLASS TALK.
+//   Requires talk.local (owner ruling
 //   2026-12-11): every human role holds it, the boot identity member.public
 //   included; guests and AI partners do not (agents use daemon CHAT and
 //   chat.invoke). A catalog written before talk.local existed gets it from the
@@ -106,7 +113,12 @@
 #endif
 
 #include "cli/command_catalog.hpp"       // dottalk::doc::get: catalog command docs (R2)
+#include "cli/agents.hpp"                // AIF-204 A4: TALK runs PRODUCE agents, y/N each time
+#include "cli/ask.hpp"                   // the y/N question
 #include "cli/command_output.hpp"
+#include "cli/field_display.hpp"         // describe_fields: open tables for the agent rule
+#include "cli/prompt_policy.hpp"
+#include "workareas.hpp"
 #include "cli/expr/function_catalog.hpp"  // get_function_doc (R2)
 #include "cli/memo_display.hpp"          // resolve_display_value: x64 memo text
 #include "common/path_state.hpp"         // Slot::TMP, where the RAG store lives
@@ -170,6 +182,16 @@ const char* kSourcesRule =
     "these sources only. Name only DotTalk++ commands that appear in them or in the command "
     "reference, and cite the sources you used as [1], [2] and so on. If they do not answer the "
     "question, say that the manual does not cover it.";
+
+// AIF-204 A4 step 2 (owner card 2026-12-23 PT, "Show it, ask y/N each time").
+const char* kAgentRule =
+    "The user can draw charts and diagrams of the tables open in this session with agents. When "
+    "a chart or a diagram of those tables would answer the question, end your answer with ONE "
+    "line that is exactly an agent command, for example: AGENT MERMAID STUDENTS BY MAJOR "
+    "(a pie of the count of each MAJOR), AGENT MERMAID SALES BY REGION BAR SUM AMT, or "
+    "AGENT MERMAID ALL (a diagram of the tables and their relations). Use only the agents, "
+    "tables and fields listed below, and nothing else on that line. TALK shows the line to the "
+    "user and runs it only if they answer yes. Suggest at most one, and none when no chart helps.";
 
 const char* kReferenceRule =
     "Command reference entries from the DotTalk++ built-in help follow; they are exact. When you "
@@ -788,6 +810,108 @@ void show_lookup(const std::string& words) {
     for (const auto& e : refs) print_block(ref_text(e));
 }
 
+// ---- agents (AIF-204 A4 step 2) ------------------------------------------
+// TALK may run an agent the model suggests: PRODUCE agents only, the exact
+// line printed first, and only after the person answers y (owner card
+// 2026-12-23 PT). A CHANGE agent is never run from here, and there is no
+// AUTO mode. The model is told which agents, tables and fields exist.
+
+std::string agent_block() {
+    std::string agents;
+    for (const auto& a : cli::agents::all()) {
+        if (a.status != "active" || a.effect != cli::agents::Effect::Produce || !a.inline_ok) continue;
+        agents += "- AGENT " + a.id + " " + a.inputs + ": " + a.summary + "\n";
+    }
+    if (agents.empty()) return std::string();
+    std::string tables;
+    std::size_t n = 0;
+    for (std::size_t i = 0; i < workareas::count() && n < 10; ++i) {
+        const xbase::DbArea* a = workareas::db_const(i);
+        bool open = false;
+        try { open = a && a->isOpen(); } catch (...) { open = false; }
+        if (!open) continue;
+        ++n;
+        std::string line = "- " + upper(a->name()) + ":";
+        std::size_t k = 0;
+        for (const auto& d : cli::fielddisp::describe_fields(*a)) {
+            if (++k > 30) { line += " ..."; break; }
+            line += " " + upper(d.name) + " " + std::string(1, d.type);
+        }
+        tables += line + "\n";
+    }
+    if (tables.empty()) return std::string();   // nothing open, nothing to chart
+    return std::string(kAgentRule) + "\nAgents:\n" + agents + "Open tables (field, type):\n" + tables;
+}
+
+// The last line of the reply that is an AGENT command, without quotes or
+// backticks around it; empty when there is none.
+std::string suggested_agent_line(const std::string& reply) {
+    std::istringstream in(reply);
+    std::string found;
+    for (std::string line; std::getline(in, line);) {
+        std::string t = trim(line);
+        while (!t.empty() && (t.front() == '`' || t.front() == '"' || t.front() == '>')) t = trim(t.substr(1));
+        while (!t.empty() && (t.back() == '`' || t.back() == '"' || t.back() == '.')) t = trim(t.substr(0, t.size() - 1));
+        if (t.size() > 6 && upper(t.substr(0, 6)) == "AGENT ") found = t;
+    }
+    return found;
+}
+
+// Offer the line; run it only after a yes.
+void offer_agent(const std::string& line) {
+    std::vector<std::string> tok;
+    {
+        std::istringstream ls(line);
+        for (std::string w; ls >> w;) tok.push_back(w);
+    }
+    if (tok.size() < 2 || upper(tok[0]) != "AGENT") {
+        print_line("TALK: not an agent line: " + line);
+        return;
+    }
+    const cli::agents::Agent* a = cli::agents::find(tok[1]);
+    if (!a || a->status != "active" || !a->run) {
+        print_line("TALK: the model suggested AGENT " + upper(tok[1]) + ", which is not an agent that runs; nothing was run.");
+        return;
+    }
+    cli::agents::Args args;
+    for (std::size_t i = 2; i < tok.size(); ++i) {
+        if (upper(tok[i]) == "APPLY") { args.apply = true; continue; }
+        args.tokens.push_back(tok[i]);
+        args.raw += (args.raw.empty() ? "" : " ") + tok[i];
+    }
+    if (args.apply) {
+        print_line("TALK: the line asks for APPLY, which TALK never passes; nothing was run.");
+        return;
+    }
+    if (a->effect != cli::agents::Effect::Produce) {
+        print_line("TALK: AGENT " + a->id + " changes files, and TALK runs only agents that read; "
+                   "nothing was run. Type the command yourself if you want it.");
+        return;
+    }
+    if (args.tokens.empty()) {
+        print_line("TALK: the model suggested AGENT " + a->id + " without arguments; nothing was run.");
+        return;
+    }
+    const std::string shown = "AGENT " + a->id + " " + args.raw;
+    print_line("TALK suggests: " + shown);
+    if (cli::prompt::suppressed() || !cli::ask::console_available()) {
+        print_line("TALK: not run: it asks y/N at a console, and nobody can answer here.");
+        return;
+    }
+    cli::ask::Ask q;
+    q.prompt = "Run it?";
+    q.options = {{"YES", 'Y', "Yes"}, {"NO", 'N', "No"}};
+    q.on_empty = "NO";
+    q.when_unattended = "NO";
+    if (cli::ask::ask(q).token != "YES") {
+        print_line("TALK: not run.");
+        return;
+    }
+    xbase::DbArea* cur = workareas::current_db();
+    if (!cur) { print_line("TALK: not run: no work area."); return; }
+    cli::agents::run(a->id, "TALK", *cur, args);
+}
+
 void ask(const std::string& question) {
     if (!permitted()) return;
     TalkSession& ts = session();
@@ -804,6 +928,8 @@ void ask(const std::string& question) {
     for (const auto& t : ts.turns) messages.push_back(t);
     if (!reference.empty()) messages.push_back({{"role", "system"}, {"content", reference}});
     if (!sources.empty()) messages.push_back({{"role", "system"}, {"content", sources}});
+    const std::string agents = agent_block();
+    if (!agents.empty()) messages.push_back({{"role", "system"}, {"content", agents}});
     messages.push_back({{"role", "user"}, {"content", question}});
 
     json req = {{"model", ts.model}, {"messages", messages}, {"stream", false},
@@ -841,6 +967,10 @@ void ask(const std::string& question) {
     ts.turns.push_back({{"role", "user"}, {"content", question}});
     ts.turns.push_back({{"role", "assistant"}, {"content", reply}});
     trim_history(ts.turns);
+    if (!agents.empty()) {
+        const std::string line = suggested_agent_line(reply);
+        if (!line.empty()) offer_agent(line);
+    }
 }
 
 void show_status() {
@@ -886,6 +1016,7 @@ void show_usage() {
     print_line("  TALK CLEAR           forget the conversation so far");
     print_line("  TALK SOURCES ON|OFF  answer from the documents and the built-in help (default ON)");
     print_line("  TALK LOOKUP <name>   show the built-in help entry TALK gives the model for a command");
+    print_line("  TALK SUGGEST <line>  act on an AGENT line as if the model had suggested it (y/N)");
     print_line("  TALK USAGE           this text");
     print_line("Notes:");
     print_line("  - Local only (127.0.0.1); cloud models are refused. AI is optional.");
@@ -895,7 +1026,8 @@ void show_usage() {
     print_line("    the manuals, the AI portal and skills, the BBS runbook and the website FAQ.");
     print_line("  - Commands named in a question (best written in capitals, e.g. SEEK, SET ORDER)");
     print_line("    are looked up in the built-in help, and the model is told to copy their syntax.");
-    print_line("  - Nothing the model says is run. SET TALK ON|OFF is a different, unrelated setting.");
+    print_line("  - Nothing the model says is run, except an AGENT line for an agent that only reads:");
+    print_line("    TALK prints it and runs it only if you answer y. SET TALK is unrelated.");
     print_line("  - In a script, the lines after a bare TALK go to talk mode until QUIT or EXIT.");
 }
 
@@ -912,6 +1044,12 @@ bool keyword(const std::string& line) {
         if (k == "USAGE" || k == "HELP" || k == "?") { show_usage(); return true; }
         if (k == "MODEL")  { print_line("TALK: model is " + session().model); return true; }
         if (k == "SOURCES") { print_line("TALK: sources " + sources_status()); return true; }
+    }
+    if (tok.size() >= 2 && k == "SUGGEST") {
+        // Act on an AGENT line as if the model had suggested it: the same
+        // checks, the same y/N. Lets the path be tried without a model.
+        if (permitted()) offer_agent(trim(line.substr(line.find_first_of(" \t"))));
+        return true;
     }
     if (tok.size() >= 2 && k == "LOOKUP") {
         show_lookup(trim(line.substr(line.find_first_of(" \t"))));

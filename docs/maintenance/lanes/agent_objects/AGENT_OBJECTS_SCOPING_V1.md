@@ -223,6 +223,12 @@ when it is off.
 2026-12-22 PT, `member.derald`: "Start it" on the card "Start the charts step for Mermaid in the
 engine?" (queue item DQ-0036) -- phase A2 begins.
 
+2026-12-23 1:31 AM PT, `member.derald`: "proceed" -- phases A4 and A5 begin. 1:32 AM PT, card
+"How should TALK run agents the model suggests?": "Show it, ask y/N each time" -- TALK prints the
+exact AGENT line, runs it only after a yes, runs PRODUCE agents only and never CHANGE agents, and
+has no AUTO mode (this answers R3-a of TALK_SMARTER_SCOPING_V1.md for agents; SQLSEL from TALK
+is still open).
+
 ### 9b. Phase A2 as built (step 1, engine; step 2 is the Workbench view)
 
 - `AGENT MERMAID <alias> BY <field> [PIE|BAR|LINE] [COUNT|SUM|AVG|MIN|MAX <field>] [TOP <n>]
@@ -285,6 +291,47 @@ Owner "yes" 2026-12-22 PT. Queue item DQ-0268. Spec `REGRESSION RUN AGENT_CLEANU
   DAYS 99999 listed files written a second earlier).
 - Not built: a permission key of its own (`agent.change.tmp`); the agent acts as the caller
   and touches only TMP.
+
+### 9d. Phase A4 step 1 as built (the AGENT() function)
+
+- `AGENT(<agent> [, <arguments>])` runs an agent in the in-line class from any expression
+  (`?`, STORE, REPLACE ... WITH, a FOR clause) and returns the path of what it wrote, or an empty
+  string. `AGENTMSG()` returns the last call's verdict and sentence ("OK: ...", "REFUSED: ...").
+- PRODUCE agents only (ruling A-f): a CHANGE agent is refused by name, and so is APPLY. Nothing in
+  an expression can answer y/N, and an expression may be evaluated once per record.
+- It prints nothing: the output router gained a mute count (`push_mute` / `pop_mute`) that drops
+  the console, the regression capture, taps and print files while the agent runs; plain
+  std::cout is pointed at a null buffer as well.
+- The run log row has CLASS FUNCTION. An agent that calls AGENT() again is refused.
+- Registered through the expression function registry DEFFN already uses (fn_custom.cpp), as a
+  HOST function: the static builtin tables are shared with the SQL core and cannot reach the
+  work areas, so the program registers AGENT and AGENTMSG at start. A host function is a builtin
+  to `is_builtin_fn`, so DEFFN cannot redefine it and UNDEFFN cannot remove it, and DEFFN's list
+  of custom functions leaves it out.
+- SYSFUNC gained the two rows (metacollect --sysfunc-import-out, then SYSFUNC_SEED_v1.dts); the
+  ctest dottalkpp_function_signature_test compares them.
+- Spec: AGENT_MERMAID blocks AGM-T13 (the function) and AGM-T14 (the run log). Negative control:
+  without the mute, AGM-T13 printed 27 lines instead of 12 and the spec failed.
+
+### 9e. Phase A4 step 2 as built (TALK runs agents)
+
+- When tables are open, TALK adds one system block to each question: the rule (end the answer
+  with at most one AGENT line, only from the lists), the active PRODUCE agents with their inputs,
+  and the open tables with their fields and types (at most 10 tables, 30 fields each).
+- After the reply is printed, the last line of it that is an AGENT command (backticks and quotes
+  removed) is offered: TALK prints `TALK suggests: AGENT ...` and asks `Run it? (y/N)`, default No.
+  Yes runs it through `cli::agents::run` with CLASS TALK; the agent prints as it does at the dot
+  prompt.
+- Refused before anything is asked: a CHANGE agent, APPLY, an unknown or proposed agent, an agent
+  name without arguments. In a script, or with prompts suppressed, the line is printed and not
+  run. `run()` refuses a CHANGE agent for CLASS TALK as well, so no other path can slip one in.
+- `TALK SUGGEST <line>` hands a line in as if the model had written it: the same checks and the
+  same y/N, with no model server. The spec uses it (AGM-T15).
+- Not built: the agent's result is not handed back to the model; SQLSEL from TALK (rest of R3)
+  stays open.
+- Checked live in tmux against a stand-in model server on another port (DOTTALK_TALK_PORT): y ran
+  the pie and printed it, n and Enter printed "TALK: not run.", and the request carried the agent
+  block with the open table's fields.
 
 ## 10. Credits
 

@@ -76,6 +76,9 @@ const std::vector<FunctionSignature>& table()
         // ---- files and bytes ----
         {"FILE",       {{"path", 'C'}}, 'L', R::Fixed, 3, 0, 0, false},
         {"FILETOBLOB", {{"path", 'C'}}, 'W', R::Unknown, 0, 0, 0, false},
+        // ---- agent objects (AIF-204 A4; host functions, cli/agents.cpp) ----
+        {"AGENT",      {{"agent", 'C'}, {"arguments", 'C', kOptional}}, 'C', R::Unknown, 0, 0, 0, false},
+        {"AGENTMSG",   {}, 'C', R::Unknown, 0, 0, 0, false},
         {"BLOBTOFILE", {{"value", 'X'}, {"path", 'C'}, {"overwrite", 'L', kOptional}}, 'N', R::Fixed, 20, 0, 0, false},
         // ---- the clock ----
         {"DATE",      {{"zone", 'C', kOptional}}, 'D', R::Fixed, 8, 0, 0, false},

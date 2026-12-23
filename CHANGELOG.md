@@ -38,6 +38,8 @@ This project follows a lightweight form of Keep a Changelog.
 - ArcticTalk: the Output window shows its scroll bars whenever the output is
   too long or too wide, and only then. They used to show only while that window
   was active, and stopped working after 32,767 lines.
+- ArcticTalk: the Output window keeps its back and front buttons on a
+  phone-sized screen, where its title shortens to `Output`.
 - SQLSEL and `COUNT FOR` compare long numbers digit by digit. Two numbers of
   more than 15 digits that differed only at the end used to count as equal, so
   a query over such numbers can now return more groups or fewer matches.
