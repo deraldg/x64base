@@ -45,4 +45,13 @@ std::vector<MintedRow> minted_rows_take();
 void minted_rows_note(MintedRow row);
 bool minted_rows_armed() noexcept;
 
+// DQ-0261 (owner card "Warn now, stop later", 2026-12-22 PT): a blank field
+// that is numbered only because it is NAMED SID -- no PRIMARY or UNIQUE
+// declaration asked for it -- is reported once per table per process, through
+// this sink. With no sink installed (the ODBC driver, the GUI, the tests) the
+// numbering is silent, as before. The CLI installs one in main(). Numbering by
+// name ends once the IDENTITY mark exists (composite keys plan, K1/K3).
+using NoticeSink = void (*)(const std::string& line);
+void set_notice_sink(NoticeSink sink) noexcept;
+
 } // namespace dottalk::rowkeys
