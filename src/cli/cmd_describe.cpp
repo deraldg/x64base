@@ -70,7 +70,8 @@
 //   COMMAND <name> (DQ-0069) reports the forms a command accepts, read from its
 //   usage contract in the HELP store: the fixed words, the blanks to fill in,
 //   which may be left out or repeated, and the allowed values where the usage
-//   line lists them. It also says what the command changes (effect, mutates).
+//   line lists them. It also says what the command changes (effect, mutates)
+//   and which of its lines reports its own state as JSON (state_report).
 //   A usage line it cannot read is reported as text with the reason, never
 //   guessed at. A new form shows after the next CMDHELP BUILD.
 //   EXPR <expression> (D4) reports what an expression over the current table

@@ -166,6 +166,31 @@ def main():
                 shutil.copyfile(report_path.with_name('metadata-' + tab + '.png'),
                                 args.capture.with_stem(args.capture.stem + '-metadata-' + tab))
     shutil.rmtree(Path(meta_root).parent, ignore_errors=True)
+    # TupTalk page (DQ-0069): the model proof adds two lines to a copy of
+    # TUPTALK's contract; then the page itself has to show one of them, and fill
+    # and run the others through its own controls.
+    panel_proof = subprocess.run([str(binary_dir / ('uidef_command_panel_test' + suffix)), '--keep'], check=True,
+                                 timeout=60, capture_output=True, text=True)
+    print(panel_proof.stdout, end='', flush=True)
+    if not panel_proof.stdout.startswith('PASS command panel:'):
+        raise RuntimeError('TupTalk page model proof missing')
+    panel = dict(line.split('=', 1) for line in panel_proof.stdout.splitlines() if '=' in line)
+    with tempfile.TemporaryDirectory(prefix='workbench-panel-') as temp:
+        report_path = Path(temp) / 'panel.txt'
+        startup = None
+        if os.name == 'nt' and not args.capture:
+            startup = subprocess.STARTUPINFO()
+            startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            startup.wShowWindow = 0
+        subprocess.run([str(workbench), '--data-root', panel['panel_root'], '--panel-smoke', str(report_path),
+                        '--panel-verb', panel['panel_verb']], check=True, timeout=35, startupinfo=startup)
+        report = report_path.read_text()
+        print(report, end='', flush=True)
+        if not report.startswith('PASS ') or 'added_form_line=TUPTALK ZZTEST abc' not in report:
+            raise RuntimeError('TupTalk page smoke failed')
+        if args.capture:
+            shutil.copyfile(report_path.with_name('panel.png'), args.capture.with_stem(args.capture.stem + '-tuptalk'))
+    shutil.rmtree(Path(panel['panel_root']).parent, ignore_errors=True)
     with tempfile.TemporaryDirectory(prefix='workbench-proof-') as temp:
         for mode in ('inspect', 'live-session', 'browse', 'edit', 'save', 'image', 'nested-image', 'memo-image', 'export-image', 'store-image', 'navigation', 'paths', 'loadview', 'openload', 'm1', 'catalog-flow', 'm3', 'chart', 'close-during-read'):
             result = Path(temp) / (mode + '.txt')

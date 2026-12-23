@@ -171,6 +171,30 @@ the actual open-table count. Native loading retains its usual path, VDISK and
 error behavior. Materialized bytes alone do not prove every table opened;
 the image notification reports the actual newly opened table handles.
 
+## TupTalk
+
+**Live session / TupTalk** (also View / TupTalk) turns a command's own usage lines
+into forms (DQ-0069). Pick a form, fill in its blanks, read the exact command
+line, press **Run**. Nothing runs before that. **Copy** copies the line; **To
+command box** puts it in the command input, to edit it first.
+
+- The forms come from `DESCRIBE COMMAND` over the HELP store when the page opens
+  or on **Refresh**. A line added to the command's `@dottalk.usage` contract shows
+  after the next CMDHELP BUILD, with no change to the Workbench. The page says
+  what date the store was built.
+- A usage line that cannot be read as a form is listed as "text only", with the
+  reason; use it through the command box.
+- Under the command line the page says what the command can change (the
+  contract's `mutates`), or which blank is missing.
+- **Buffer** shows what the command holds, from the contract's `state-report`
+  line (`TUPTALK LIST AS JSON`): empty columns are left out, and a NULL is
+  `.NULL.`. **Response** shows what the last Run printed.
+- TUPTALK works on the Workbench's own session: PUSH reads the current record of
+  the table selected there.
+
+Tests: `uidef_command_panel_test`; smoke `--panel-smoke <report> [--panel-verb
+"<usage line>"]` on a data folder whose HELP store has TUPTALK.
+
 ## Metadata
 
 **Metadata** (also View / Metadata) shows the harvested Data Dictionary, read-only

@@ -1242,7 +1242,7 @@ static ParsedUsageContract parse_usage_contract(const std::string& body)
                 continue;
             }
             if (key == "NOARGS" || key == "EFFECT" || key == "MUTATES" ||
-                key == "USAGE_ACCESS" || key == "RISK") {
+                key == "USAGE_ACCESS" || key == "RISK" || key == "STATE_REPORT") {
                 // Contract envelope/risk metadata is audit evidence, not
                 // continuation prose for the previous renderable section.
                 current_section.clear();

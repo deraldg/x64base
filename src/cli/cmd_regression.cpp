@@ -14694,10 +14694,11 @@ bool validate_describe(const std::string& transcript)
 // so TUPTALK's block is exact: an edited usage line is an edited form.
 bool validate_describe_command(const std::string& transcript)
 {
-    static constexpr std::array<const char*, 49> kT1 = {{
+    static constexpr std::array<const char*, 50> kT1 = {{
         "DESCRIBE COMMAND TUPTALK  (describe_v1)",
         "kind: command  catalog: DOT  forms: 18  readable: 18",
         "effect: mixed  changes: tuptalk-buffer filesystem",
+        "state report: TUPTALK LIST AS JSON",
         "#  FORM",
         "1  TUPTALK",
         "2  TUPTALK USAGE",
@@ -14820,6 +14821,7 @@ bool validate_describe_command(const std::string& transcript)
             "object": {"kind": "command", "name": "DSCSAMPLE", "catalog": "DOT", "aliases": ["DSCS"]},
             "effect": "report",
             "mutates": "none",
+            "state_report": null,
             "form_count": {"all": 6, "readable": 2},
             "forms": [
                 {"ordinal": 1, "line": "DSCSAMPLE [ON | OFF]", "readable": true, "why_not": null,
