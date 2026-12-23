@@ -46,6 +46,7 @@ import refcheck_v1 as rc   # reuse authority harvesters
 # --- RATCHET CONFIG: flip a lane to 'fail' when its surface reaches parity ---------
 LANE_SEVERITY = {
     "IDENTITY":   "fail",   # SYSCMD names a command the registry cannot dispatch (already at parity)
+    "COVERAGE":   "fail",   # a registered command has no SYSCMD row (at parity since DQ-0096, 2026-12-22)
     "HANDLER":    "warn",   # SYSCMD.HANDLER disagrees with the registry handler
     "HELP":       "warn",   # a registered command has no *ref help entry
     "REFLECTION": "warn",   # a command_catalog doc names a command the registry lacks
@@ -179,6 +180,14 @@ def main() -> int:
         if name not in reg_names:
             findings["IDENTITY"].append(f"{name} (SYSCMD row, handler={cat[name]}) not registered")
 
+    # COVERAGE: a registered command with no SYSCMD row. Until DQ-0096 this was a
+    # printed count that nothing failed, and 50 names went missing behind it.
+    for name in g.catalog_names(reg):
+        if name not in cat:
+            findings["COVERAGE"].append(
+                f"{name} is registered but has no SYSCMD row -- rebuild: "
+                "python tools/fullstack_docs/generate_syscmd.py --write, then run SYSCMD_SEED_v1.dts")
+
     # HANDLER: SYSCMD.HANDLER vs registry handler
     for name in sorted(set(cat) & set(reg)):
         rh, ch = (reg.get(name) or "").upper(), cat[name].upper()
@@ -222,9 +231,6 @@ def main() -> int:
     for name in sorted(fn_impl - fn_cat):
         findings["FN_COVERAGE"].append(name)
 
-    # informational: registered commands absent from SYSCMD (policy: dev/subcmd exclusions)
-    not_catalogued = sorted(n for n in cmds if n not in cat and n not in aliases)
-
     print("cross-authority normalization gate")
     print(f"  commands : REGISTRY {len(reg)}  CATALOG(SYSCMD) {len(cat)}  HELP(*ref) {len(helpn)}"
           f"  REFLECTION(command_catalog) {len(refl)}")
@@ -238,8 +244,9 @@ def main() -> int:
         if sev == "fail":
             fail += n
     refl_cmds = len([n for n in refl if n in reg_names])
-    print(f"\n(informational) registered commands absent from SYSCMD: {len(not_catalogued)}"
-          f"  -- policy exclusions (dev/subcmd), not gated")
+    no_row = sorted(n for n in reg if g.registry_exclusion(n))
+    print(f"\n(informational) registry names that need no SYSCMD row: {len(no_row)}"
+          f"  -- {', '.join(f'{n} ({g.registry_exclusion(n)})' for n in no_row)}")
     print(f"(informational) command_catalog curated-doc coverage: {refl_cmds}/{len(cmds)}"
           f" registered commands ({100*refl_cmds/max(len(cmds),1):.0f}%) -- curated subset by design")
 

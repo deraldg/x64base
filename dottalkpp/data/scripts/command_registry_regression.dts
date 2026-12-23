@@ -1,0 +1,56 @@
+; ============================================================
+; CMDHELP REGISTRY -- THE LIVE COMMAND LIST AGAINST SYSCMD (2026-12-22 PT, DQ-0096)
+;
+; WHY THIS EXISTS. SYSCMD fell 50 names behind the engine because nothing asked
+; the running engine what it knows, and the commit check only mentioned the gap.
+; Owner card 2026-12-22 PT: "Rebuild and add a check".
+;
+; WHAT IS ASSERTED (CommandRegistryV1):
+;   CRG-T1  CMDHELP REGISTRY CHECK on metadata/SYSCMD.dbf: PASS, nothing missing,
+;           nothing repeated.
+;   CRG-T2  the control: a two-row table (USE twice) FAILS, with USE repeated and
+;           SQLSEL among the missing names.
+;   CRG-T3  AS JSON, parsed: USE is a core command, ! is punctuation, STU_UPPER
+;           is a function, and a DEFCMD command is marked session.
+;   CRG-T4  three refusals, exact.
+;
+; NOT CLAIMED: that HANDLER, TYPE and VIS are right (generate_syscmd.py --check
+; compares those with source); rows this build cannot run are listed, not failed.
+; Reads metadata/SYSCMD.dbf, never writes it. Disposable SANDBOX CRGFIX erased at
+; both ends; mints no catalog row.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+FORMULA "CRG-T1-BEGIN"
+CMDHELP REGISTRY CHECK
+FORMULA "CRG-T1-END"
+
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+ERASE TABLE CRGFIX CONFIRM
+CREATE X64 CRGFIX (CMD_ID C(32), CAN_NAME C(80), TYPE C(20), VIS C(20), HANDLER C(96), ACTIVE L)
+APPEND BLANK
+REPLACE CMD_ID WITH "CMD_USE"
+REPLACE CAN_NAME WITH "USE"
+APPEND BLANK
+REPLACE CMD_ID WITH "CMD_USE"
+REPLACE CAN_NAME WITH "USE"
+USE
+FORMULA "CRG-T2-BEGIN"
+CMDHELP REGISTRY CHECK dbf/sandbox/CRGFIX.dbf
+FORMULA "CRG-T2-END"
+ERASE TABLE CRGFIX CONFIRM
+
+DEFCMD CRGSCRATCH = scratch
+FORMULA "CRG-T3-BEGIN"
+CMDHELP REGISTRY AS JSON
+FORMULA "CRG-T3-END"
+UNDEFCMD CRGSCRATCH
+
+FORMULA "CRG-T4-BEGIN"
+CMDHELP REGISTRY CHECK metadata/no_such_table.dbf
+CMDHELP REGISTRY AS XML
+CMDHELP REGISTRY CHECK a b
+FORMULA "CRG-T4-END"
