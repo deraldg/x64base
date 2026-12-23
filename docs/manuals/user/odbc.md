@@ -239,11 +239,16 @@ Measured through the driver (probe ids in brackets):
 plus one, as APPEND does, so an INSERT leaves it out [`wm11.insert-mints-key`];
 naming it is refused `23000`. The CLI's `SQLSEL INSERT` does the same.
 
+**A new row is completed before it is stored (0.3.10 and later).** A field left
+out gets its DEFAULT, and an INSERT that leaves a REQUIRED field empty is refused
+`23000`; the transaction stays open. Driver 0.3.9 and earlier stores such a field
+blank.
+
 **Integer N fields are typed by width** (owner ruling 2026-12-05): N(1..4,0)
 SMALLINT, N(5..9,0) INTEGER, N(10..18,0) BIGINT, wider or with decimals DECIMAL
 [`wm11.n-integer`, `wm11.n-smallint`]. Access links a BIGINT as Text(255).
 
-**Money is exact (drivers built after 2026-12-23; not in 0.3.9).** The driver
+**Money is exact (0.3.10 and later).** The driver
 works out `+`, `-`, `*`, `ROUND`, `CAST AS DECIMAL`, `SUM` and comparisons on the
 decimal digits, by the same rules as the CLI ("Money is exact" in the
 [SQLsel manual](sqlsel.md)). Driver 0.3.9 and earlier uses floating point, where
