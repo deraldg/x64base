@@ -69,7 +69,8 @@ Outside prior art (ideas only, no code taken):
    picker. (Read in the code, not run.)
 
 A correction to the queue row: `include/tuptalk_buffer.hpp` is not TUPTALK's
-buffer. No file includes it. The live buffer is inside `cmd_tuptalk.cpp`.
+buffer. No file included it; step 2 removed it. The live buffer is inside
+`cmd_tuptalk.cpp`.
 
 ## Choices (approved 2026-12-22 PT as recommended)
 
@@ -112,6 +113,22 @@ Step 1 was built 2026-12-22 PT. What it settled for step 3:
   TUPTALK's new ADD lines and any command's `effect` and `mutates`. Until then
   DESCRIBE COMMAND shows the older lines and warns that it does not know what
   the command changes.
+
+Step 2 was built 2026-12-22 PT (owner "yes" to one house format, in DESCRIBE's
+words). What it settled for step 3:
+
+- The buffer is a list, not a table: its entries can come from different tables
+  and records, or from ADD. So each entry carries its own field facts, and there
+  is no shared column list with rows.
+- An entry has `index` (the number LIST prints), then DESCRIBE's keys `name`,
+  `source` (`TABLE.FIELD`, `TABLE.*` for PUSH ROW, null for ADD), `type`,
+  `length`, `decimals`, then `raw`, `norm`, `state`. P-f's `len` and `dec` became
+  `length` and `decimals`, as DESCRIBE says them.
+- Values are text. A NULL is `null` and a blank is `""`. `state` repeats what
+  NORMALIZE said, so a NULL or blank number or date is `invalid`, as in DUMP.
+- Text is converted to UTF-8 from the table's code page. A memo field shows its
+  stored pointer, as LIST does.
+- The `state-report:` contract line (P-g) comes with step 3, its first reader.
 
 Steps 1 and 2 are useful without the GUI: scripts, agents and the web tools could
 ask what a command accepts. No step touches engine core (`src/xbase`).

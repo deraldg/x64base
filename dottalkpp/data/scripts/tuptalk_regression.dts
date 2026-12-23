@@ -7,8 +7,8 @@
 ; PUSH form and both EXPORT formats were asserted by nothing; the only
 ; exercise was in unregistered canary scripts.
 ;
-; READ RULE. TuptalkV1 grades the exact blocks TT-T1 .. TT-T10 below, the
-; TT_ markers, and the two export files read back from DATA/tmp. A missing
+; READ RULE. TuptalkV1 grades the exact blocks TT-T1 .. TT-T12 below, the
+; TT_ markers, and the three export files read back from DATA/tmp. A missing
 ; block is a failure, never a skipped check.
 ;
 ; STALE-FILE GUARD. Each export path is first written from a one-entry
@@ -39,6 +39,7 @@ SET PATH LMDB lmdb/sandbox
 WORKSPACE CLOSE ALL
 ERASE ttreg CONFIRM
 ERASE ttnum CONFIRM
+ERASE ttnul CONFIRM
 
 FORMULA "TUPTALK-REGRESSION-BEGIN"
 
@@ -179,9 +180,61 @@ FORMULA "TT-T10-END"
 GO 2
 ? "TT_N1_third_rounds_to_scale:" + (AMT = 3.33)
 
+; --- T11: LIST AS JSON (2026-12-22, DQ-0069 step 2). The whole report is
+; compared: an empty buffer; then a value and its field, NULL as null beside a
+; blank as "", the three states, text converted from code page 850, a ROW, an
+; ADD entry that came from no field, and two refused spellings. --------------
+SELECT 3
+CREATE X64 TTNUL (NAME C(10) NULL, AMT N(8,2) NULL, BORN D)
+APPEND
+REPLACE NAME WITH "Zoe"
+REPLACE AMT WITH 3.5
+APPEND
+REPLACE NAME WITH NULL
+REPLACE AMT WITH NULL
+SET PATH DBF dbf/codepage
+SELECT 4
+USE CP850 NOINDEX
+GO 2
+SET PATH DBF dbf/sandbox
+TUPTALK RESET
+FORMULA "TT-T11A-BEGIN"
+TUPTALK LIST AS JSON
+FORMULA "TT-T11A-END"
+SELECT 3
+GO 1
+TUPTALK PUSH AMT
+GO 2
+TUPTALK PUSH ALL
+TUPTALK NORMALIZE
+TUPTALK PUSH ROW
+SELECT 4
+TUPTALK PUSH NAME
+TUPTALK ADD L 1 yes
+FORMULA "TT-T11B-BEGIN"
+TUPTALK LIST AS JSON
+FORMULA "TT-T11B-END"
+FORMULA "TT-T11C-BEGIN"
+TUPTALK LIST AS XML
+TUPTALK LIST AS JSON NOW
+FORMULA "TT-T11C-END"
+
+; --- T12: EXPORT takes a quoted path with a space, and refuses a broken one.
+TUPTALK RESET
+TUPTALK ADD C 5 DECOY
+TUPTALK EXPORT CSV "tmp/tuptalk regression.csv"
+TUPTALK RESET
+TUPTALK ADD L 1 no
+FORMULA "TT-T12-BEGIN"
+TUPTALK EXPORT CSV "tmp/tuptalk regression.csv"
+TUPTALK EXPORT CSV "tmp/tuptalk regression.csv
+TUPTALK EXPORT CSV "tmp/tuptalk regression.csv" more
+FORMULA "TT-T12-END"
+
 TUPTALK RESET
 WORKSPACE CLOSE ALL
 ERASE ttreg CONFIRM
 ERASE ttnum CONFIRM
+ERASE ttnul CONFIRM
 
 FORMULA "TUPTALK-REGRESSION-END"

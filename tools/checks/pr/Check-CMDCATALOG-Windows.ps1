@@ -26,11 +26,11 @@ try {
     git log --oneline -1
 
     $PSNativeCommandUseErrorActionPreference = $false
-    git merge-base --is-ancestor 08a4b1675 HEAD
+    git merge-base --is-ancestor 399b69ee1 HEAD
     $merged = ($LASTEXITCODE -eq 0)
     $PSNativeCommandUseErrorActionPreference = $true
     if (-not $merged) {
-        throw 'The DQ-0096 BUILDLMDB fix is not merged into development yet (commit 08a4b1675 is missing). Merge it on GitHub, then run this script again.'
+        throw 'The DQ-0096 BUILDLMDB layout fix is not merged into development yet (commit 399b69ee1 is missing). Merge it on GitHub, then run this script again.'
     }
     $verdicts['DQ-0096 PR present'] = 'PASS'
 

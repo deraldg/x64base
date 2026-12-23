@@ -1729,7 +1729,7 @@ constexpr std::array<RegressionSpec, 242> kRegressionSpecs{{
     {
         "TUPTALK",
         "tuptalk_regression.dts",
-        "TUPTALK, GRADED FOR THE FIRST TIME (2026-12-08). The CLI health check of that day found the curated suite reached TUPTALK only as one bare call in NONDESTRUCTIVE, which prints help; ADD, LIST, NORMALIZE, DUMP, every PUSH form and both EXPORT formats were asserted by nothing, and the only exercise lived in unregistered canaries. TuptalkV1 grades ten exact blocks: ADD keeps raw as typed; NORMALIZE drops a thousands separator and a trailing zero, maps MM/DD/YYYY and YYYY-MM-DD to YYYYMMDD and yes to T, and reports 12ABC and maybe as INVALID rather than coercing them; DUMP tells three states apart: a stored norm, 'invalid' for an entry NORMALIZE rejected (it read 'not normalized yet' before the 2026-12-08 fix), and 'not normalized yet' for an entry added after NORMALIZE; PUSH by name, 1-based number and unique prefix, with a miss refused; PUSH ALL FILTER and its PUSH FILTER alias; PUSH ROW as the schema-aligned row (C left, N right, blank D and L keep width); EXPORT lines; four refusals that leave the buffer intact; PUSH with no open area; and DECIMAL N (T10, fixed 2026-12-08): REPLACE stores N(8,2) the dBASE way, so PUSH reads 12.50, PUSH ROW reads '    3.33' (10/3 rounded) and '   -7.00', and an overflow REPLACE is refused with the field left unchanged. Both export files are read back EXACTLY, CSV quoting with a doubled embedded quote and TSV unquoted. Each export path is first written from a decoy buffer, so an export that printed but did not write leaves the decoy and goes red. NOT CLAIMED: TUPVALIDATE and TUPEXPORT. Disposable SANDBOX TTREG and TTNUM erased at both ends; writes DATA/tmp/tuptalk_regression.csv and .tsv; mints no catalog row. Explicit-run until soaked.",
+        "TUPTALK, GRADED FOR THE FIRST TIME (2026-12-08). The CLI health check of that day found the curated suite reached TUPTALK only as one bare call in NONDESTRUCTIVE, which prints help; ADD, LIST, NORMALIZE, DUMP, every PUSH form and both EXPORT formats were asserted by nothing, and the only exercise lived in unregistered canaries. TuptalkV1 grades twelve exact blocks, the last two added 2026-12-22 (DQ-0069 step 2: LIST AS JSON compared whole, with NULL as null, a blank as an empty string, the source field and text converted from code page 850; EXPORT to a quoted path with a space, and two broken quotes refused): ADD keeps raw as typed; NORMALIZE drops a thousands separator and a trailing zero, maps MM/DD/YYYY and YYYY-MM-DD to YYYYMMDD and yes to T, and reports 12ABC and maybe as INVALID rather than coercing them; DUMP tells three states apart: a stored norm, 'invalid' for an entry NORMALIZE rejected (it read 'not normalized yet' before the 2026-12-08 fix), and 'not normalized yet' for an entry added after NORMALIZE; PUSH by name, 1-based number and unique prefix, with a miss refused; PUSH ALL FILTER and its PUSH FILTER alias; PUSH ROW as the schema-aligned row (C left, N right, blank D and L keep width); EXPORT lines; four refusals that leave the buffer intact; PUSH with no open area; and DECIMAL N (T10, fixed 2026-12-08): REPLACE stores N(8,2) the dBASE way, so PUSH reads 12.50, PUSH ROW reads '    3.33' (10/3 rounded) and '   -7.00', and an overflow REPLACE is refused with the field left unchanged. Both export files are read back EXACTLY, CSV quoting with a doubled embedded quote and TSV unquoted. Each export path is first written from a decoy buffer, so an export that printed but did not write leaves the decoy and goes red. NOT CLAIMED: TUPVALIDATE and TUPEXPORT. Disposable SANDBOX TTREG and TTNUM erased at both ends; writes DATA/tmp/tuptalk_regression.csv and .tsv; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::TuptalkV1,
@@ -1756,7 +1756,7 @@ constexpr std::array<RegressionSpec, 242> kRegressionSpecs{{
     {
         "DESCRIBE_COMMAND",
         "describe_command_regression.dts",
-        "DESCRIBE COMMAND, DQ-0069 step 1 (2026-12-22): the forms a command accepts, read from its usage contract in the HELP store, for a panel that builds itself. The spec builds a PRIVATE HELP store under data/tmp from the real src/cli/cmd_tuptalk.cpp and a sample contract, so it grades today's contracts and not the age of the published store. DescribeCommandV1 grades: TUPTALK's 17 forms with their blanks, the pick list for the field type, and what the command changes (DC-T1, exact: an edited usage line is an edited form); a sample with optional and repeated blanks and four lines that are refused with a reason and shown as text (DC-T2, exact); an alias, an unknown command, part of a name, a command with no contract, FIT, AS TABLE and a missing name (DC-T3, exact); the describe_v1 JSON (DC-T4, parsed); and CMDHELP output unchanged by the new effect and mutates rows (DC-T5, exact). NOT CLAIMED: that a form runs. Needs the source tree beside data. Explicit-run until soaked.",
+        "DESCRIBE COMMAND, DQ-0069 step 1 (2026-12-22): the forms a command accepts, read from its usage contract in the HELP store, for a panel that builds itself. The spec builds a PRIVATE HELP store under data/tmp from the real src/cli/cmd_tuptalk.cpp and a sample contract, so it grades today's contracts and not the age of the published store. DescribeCommandV1 grades: TUPTALK's 18 forms with their blanks, the pick list for the field type, and what the command changes (DC-T1, exact: an edited usage line is an edited form); a sample with optional and repeated blanks and four lines that are refused with a reason and shown as text (DC-T2, exact); an alias, an unknown command, part of a name, a command with no contract, FIT, AS TABLE and a missing name (DC-T3, exact); the describe_v1 JSON (DC-T4, parsed); and CMDHELP output unchanged by the new effect and mutates rows (DC-T5, exact). NOT CLAIMED: that a form runs. Needs the source tree beside data. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::DescribeCommandV1,
@@ -2260,7 +2260,7 @@ constexpr std::array<RegressionSpec, 242> kRegressionSpecs{{
     {
         "INDEX_UPKEEP",
         "index_upkeep_regression.dts",
-        "A TABLE'S OWN INDEX IS KEPT CURRENT WHETHER OR NOT AN ORDER IS SET (2026-12-17 PT, AIF-120, owner: \"we have to fix them now\"; found by the Cascade sample app, whose frontend opened tables without USE). The engine maintained an index only while it was the controlling order: SET ORDER TO 0 (and PHYSICAL) closed it, USE ... NOINDEX never opened it, and a REPLACE, a buffered COMMIT or an APPEND then left SEEK finding the old key or nothing, with no message. VFP and dBASE keep the structural CDX (production MDX) open and maintained on every write, and the ODBC session already opened the bound index for maintenance with no tag (Session::attach_indexes, WM-8b). Now cli::index_upkeep::attach_for_upkeep (include/cli/index_upkeep.hpp, in cmd_use.cpp) opens the index USE would auto-attach, with no tag and no order, so the walk stays physical; SET ORDER TO 0/PHYSICAL reopens it that way, USE NOINDEX opens it and says so, and a USE whose index could not be opened (for example no LMDB env) says writes will not update it instead of staying silent. It never creates an env or a .meta sidecar. IndexUpkeepV1 grades fourteen exact true markers on an X64 table whose CODE order is the reverse of its physical order: SET ORDER TO 0 walks physically (IU_T1) and a REPLACE after it moves the key (IU_T2 new found, IU_T3 old gone); USE NOINDEX walks physically (IU_T4/T5) and a buffered COMMIT moves the key (IU_T6/T7); an APPEND under NOINDEX is placed (IU_T8 top, IU_T9 SEEK); the order holds exactly the five rows (IU_T10/T11). BUILDLMDB CLEAN with the index open and no order (DQ-0096) really rebuilds it (IU_T12, a new tag answers SEEK), and a REPLACE after it in the same session reaches the new index (IU_T13), also when an order was active at the rebuild (IU_T14); before that fix T13 and T14 were .F. on Linux. Negative control on the pre-change build (cloud Linux 2026-12-17): IU_T2, T6, T8, T9, T10 .F.; T3 and T7 held because SEEK checks the record behind a stale key, so the new-key arms are the ones that grade. Disposable SANDBOX IUPK erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "A TABLE'S OWN INDEX IS KEPT CURRENT WHETHER OR NOT AN ORDER IS SET (2026-12-17 PT, AIF-120, owner: \"we have to fix them now\"; found by the Cascade sample app, whose frontend opened tables without USE). The engine maintained an index only while it was the controlling order: SET ORDER TO 0 (and PHYSICAL) closed it, USE ... NOINDEX never opened it, and a REPLACE, a buffered COMMIT or an APPEND then left SEEK finding the old key or nothing, with no message. VFP and dBASE keep the structural CDX (production MDX) open and maintained on every write, and the ODBC session already opened the bound index for maintenance with no tag (Session::attach_indexes, WM-8b). Now cli::index_upkeep::attach_for_upkeep (include/cli/index_upkeep.hpp, in cmd_use.cpp) opens the index USE would auto-attach, with no tag and no order, so the walk stays physical; SET ORDER TO 0/PHYSICAL reopens it that way, USE NOINDEX opens it and says so, and a USE whose index could not be opened (for example no LMDB env) says writes will not update it instead of staying silent. It never creates an env or a .meta sidecar. IndexUpkeepV1 grades sixteen exact true markers on an X64 table whose CODE order is the reverse of its physical order: SET ORDER TO 0 walks physically (IU_T1) and a REPLACE after it moves the key (IU_T2 new found, IU_T3 old gone); USE NOINDEX walks physically (IU_T4/T5) and a buffered COMMIT moves the key (IU_T6/T7); an APPEND under NOINDEX is placed (IU_T8 top, IU_T9 SEEK); the order holds exactly the five rows (IU_T10/T11). BUILDLMDB CLEAN with the index open and no order (DQ-0096) really rebuilds it (IU_T12, a new tag answers SEEK), and a REPLACE after it in the same session reaches the new index (IU_T13), also when an order was active at the rebuild (IU_T14); before that fix T13 and T14 were .F. on Linux. After FIELDMGR APPEND changes the layout, BUILDLMDB makes the refused index usable again (IU_T15) and a REPLACE after it reaches the index (IU_T16); before, BUILDLMDB said done but left the old layout in the sidecar, so the index stayed refused. Negative control on the pre-change build (cloud Linux 2026-12-17): IU_T2, T6, T8, T9, T10 .F.; T3 and T7 held because SEEK checks the record behind a stale key, so the new-key arms are the ones that grade. Disposable SANDBOX IUPK erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::IndexUpkeepV1,
@@ -10846,6 +10846,19 @@ bool validate_tuptalk(const std::string& transcript)
         "0,\"C\",12,0,\"\"\"a,b\"\"\",\"a,b\"",
         "1,\"L\",1,0,\"no\",\"F\""
     }};
+    static constexpr std::array<const char*, 2> kT11C = {{
+        "TUPTALK LIST: expected LIST or LIST AS JSON.",
+        "TUPTALK LIST: expected LIST or LIST AS JSON."
+    }};
+    static constexpr std::array<const char*, 3> kT12 = {{
+        "TUPTALK EXPORT: wrote 1 row to \"tmp/tuptalk regression.csv\".",
+        "TUPTALK EXPORT: a quoted path needs both quotes and nothing after it.",
+        "TUPTALK EXPORT: a quoted path needs both quotes and nothing after it."
+    }};
+    static constexpr std::array<const char*, 2> kCsvSpace = {{
+        "index,type,len,dec,raw,norm",
+        "0,\"L\",1,0,\"no\",\"F\""
+    }};
     static constexpr std::array<const char*, 3> kTsv = {{
         "index\ttype\tlen\tdec\traw\tnorm",
         "0\tC\t12\t0\t\"a,b\"\ta,b",
@@ -10865,13 +10878,58 @@ bool validate_tuptalk(const std::string& transcript)
         !require_exact_transcript_block(transcript, "TUPTALK", "TT-T8", kT8) ||
         !require_exact_transcript_block(transcript, "TUPTALK", "TT-T9", kT9) ||
         !require_exact_transcript_block(transcript, "TUPTALK", "TT-T10", kT10) ||
+        !require_exact_transcript_block(transcript, "TUPTALK", "TT-T11C", kT11C) ||
+        !require_exact_transcript_block(transcript, "TUPTALK", "TT-T12", kT12) ||
+        !require_exact_file_lines(tmp / "tuptalk regression.csv", "TUPTALK", kCsvSpace) ||
         !require_exact_file_lines(tmp / "tuptalk_regression.csv", "TUPTALK", kCsv) ||
         !require_exact_file_lines(tmp / "tuptalk_regression.tsv", "TUPTALK", kTsv)) {
         return false;
     }
-    std::cout << "TUPTALK: PASS -- ten exact blocks (ADD/LIST, NORMALIZE, DUMP, PUSH "
+    // LIST AS JSON, compared whole (DQ-0069 step 2).
+    using nlohmann::ordered_json;
+    const std::array<std::pair<const char*, const char*>, 2> kJson = {{
+        {"TT-T11A", R"json({
+            "describe": "describe_v1",
+            "object": {"kind": "tuple-buffer", "name": "TUPTALK"},
+            "entry_count": {"all": 0, "new": 0, "ok": 0, "invalid": 0},
+            "entries": []
+        })json"},
+        {"TT-T11B", R"json({
+            "describe": "describe_v1",
+            "object": {"kind": "tuple-buffer", "name": "TUPTALK"},
+            "entry_count": {"all": 7, "new": 3, "ok": 2, "invalid": 2},
+            "entries": [
+                {"index": 0, "name": "AMT", "source": "TTNUL.AMT", "type": "N", "length": 8, "decimals": 2, "raw": "3.50", "norm": "3.5", "state": "ok"},
+                {"index": 1, "name": "NAME", "source": "TTNUL.NAME", "type": "C", "length": 10, "decimals": 0, "raw": null, "norm": null, "state": "ok"},
+                {"index": 2, "name": "AMT", "source": "TTNUL.AMT", "type": "N", "length": 8, "decimals": 2, "raw": null, "norm": null, "state": "invalid"},
+                {"index": 3, "name": "BORN", "source": "TTNUL.BORN", "type": "D", "length": 8, "decimals": 0, "raw": "", "norm": null, "state": "invalid"},
+                {"index": 4, "name": null, "source": "TTNUL.*", "type": "C", "length": 26, "decimals": 0, "raw": "                          ", "norm": null, "state": "new"},
+                {"index": 5, "name": "NAME", "source": "CP850.NAME", "type": "C", "length": 12, "decimals": 0, "raw": "Cr\u00e8me br\u00fbl\u00e9e", "norm": null, "state": "new"},
+                {"index": 6, "name": null, "source": null, "type": "L", "length": 1, "decimals": 0, "raw": "yes", "norm": null, "state": "new"}
+            ]
+        })json"}
+    }};
+    for (const auto& [name, expected] : kJson) {
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, std::string(name) + "-BEGIN", std::string(name) + "-END", lines, error)) {
+            std::cout << "TUPTALK: FAIL -- " << error << "\n";
+            return false;
+        }
+        std::string text;
+        for (const auto& l : lines) text += l + "\n";
+        const ordered_json want = ordered_json::parse(expected);
+        const ordered_json got = ordered_json::parse(text, nullptr, false);
+        if (got != want) {
+            std::cout << "TUPTALK: FAIL -- " << name << " JSON differs\n  expected: " << want.dump()
+                      << "\n  actual  : " << got.dump(-1, ' ', false, ordered_json::error_handler_t::replace) << "\n";
+            return false;
+        }
+    }
+    std::cout << "TUPTALK: PASS -- twelve exact blocks (ADD/LIST, NORMALIZE, DUMP, PUSH "
                  "name/number/prefix, PUSH ALL FILTER, PUSH ROW, EXPORT, refusals, no "
-                 "open area, decimal N), 4 markers, and both export files read back exactly.\n";
+                 "open area, decimal N, LIST AS JSON, quoted path), 4 markers, and three "
+                 "export files read back exactly.\n";
     return true;
 }
 
@@ -11662,7 +11720,7 @@ bool validate_import_index(const std::string& transcript)
 // 2026-12-17 AIF-120: the table's own index is kept current with no order set.
 bool validate_index_upkeep(const std::string& transcript)
 {
-    static constexpr std::array<const char*, 14> kExpected = {{
+    static constexpr std::array<const char*, 16> kExpected = {{
         "IU_T1_order0_walks_physically",
         "IU_T2_order0_replace_new_key_found",
         "IU_T3_order0_replace_old_key_gone",
@@ -11676,7 +11734,9 @@ bool validate_index_upkeep(const std::string& transcript)
         "IU_T11_order_holds_exactly_five_rows",
         "IU_T12_rebuild_under_order0_built_new_tag",
         "IU_T13_replace_after_that_rebuild_found",
-        "IU_T14_replace_after_rebuild_with_order_found"
+        "IU_T14_replace_after_rebuild_with_order_found",
+        "IU_T15_layout_change_rebuild_is_accepted",
+        "IU_T16_replace_after_that_rebuild_found"
     }};
     return validate_true_marker_contract(transcript, "INDEX_UPKEEP", "IU_", kExpected);
 }
@@ -14725,9 +14785,9 @@ bool validate_describe(const std::string& transcript)
 // so TUPTALK's block is exact: an edited usage line is an edited form.
 bool validate_describe_command(const std::string& transcript)
 {
-    static constexpr std::array<const char*, 46> kT1 = {{
+    static constexpr std::array<const char*, 49> kT1 = {{
         "DESCRIBE COMMAND TUPTALK  (describe_v1)",
-        "kind: command  catalog: DOT  forms: 17  readable: 17",
+        "kind: command  catalog: DOT  forms: 18  readable: 18",
         "effect: mixed  changes: tuptalk-buffer filesystem",
         "#  FORM",
         "1  TUPTALK",
@@ -14738,22 +14798,23 @@ bool validate_describe_command(const std::string& transcript)
         "5  TUPTALK ADD <C|D|L> <len> <raw>",
         "blanks: C|D|L (pick one), len, raw",
         "6  TUPTALK LIST",
-        "7  TUPTALK NORMALIZE",
-        "8  TUPTALK DUMP",
-        "9  TUPTALK EXPORT CSV",
-        "10  TUPTALK EXPORT TSV",
-        "11  TUPTALK EXPORT CSV <path>",
+        "7  TUPTALK LIST AS JSON",
+        "8  TUPTALK NORMALIZE",
+        "9  TUPTALK DUMP",
+        "10  TUPTALK EXPORT CSV",
+        "11  TUPTALK EXPORT TSV",
+        "12  TUPTALK EXPORT CSV <path>",
         "blanks: path",
-        "12  TUPTALK EXPORT TSV <path>",
+        "13  TUPTALK EXPORT TSV <path>",
         "blanks: path",
-        "13  TUPTALK PUSH <field>",
+        "14  TUPTALK PUSH <field>",
         "blanks: field",
-        "14  TUPTALK PUSH ALL",
-        "15  TUPTALK PUSH ALL FILTER <mask>",
+        "15  TUPTALK PUSH ALL",
+        "16  TUPTALK PUSH ALL FILTER <mask>",
         "blanks: mask",
-        "16  TUPTALK PUSH FILTER <mask>",
+        "17  TUPTALK PUSH FILTER <mask>",
         "blanks: mask",
-        "17  TUPTALK PUSH ROW",
+        "18  TUPTALK PUSH ROW",
         "summary: Tuple-based normalization test harness and live DBF capture tool for building, normalizing, dumping, exporting, and pushing tuple entries.",
         "example: TUPTALK PUSH LASTNAME",
         "example: TUPTALK PUSH 3",
@@ -14767,7 +14828,9 @@ bool validate_describe_command(const std::string& transcript)
         "note: PUSH takes a field by name or number; a mask lists field types, such as CND.",
         "note: NORMALIZE fills normalized values using value_normalize.",
         "note: PUSH captures fields or rows from the current DBF record.",
+        "note: LIST AS JSON reports each entry with the field it came from; a NULL is null.",
         "note: EXPORT writes CSV or TSV when a path is supplied or uses default behavior.",
+        "note: Quote an EXPORT path that has spaces.",
         "note: TUPTALK mutates its process-local scratch buffer and may write export files.",
         "related: TUPLE",
         "related: TUPVALIDATE",
@@ -14891,7 +14954,7 @@ bool validate_describe_command(const std::string& transcript)
         return false;
     }
 
-    std::cout << "DESCRIBE_COMMAND: PASS -- TUPTALK's 17 forms, four refused lines, the alias, the refusals "
+    std::cout << "DESCRIBE_COMMAND: PASS -- TUPTALK's 18 forms, four refused lines, the alias, the refusals "
                  "and the JSON exact; CMDHELP output free of the new rows.\n";
     return true;
 }

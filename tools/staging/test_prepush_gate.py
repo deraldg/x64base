@@ -16,6 +16,10 @@ repository_role_guard.validate_worktree, and for the same reason.
 
 import contextlib
 import io
+import os
+from pathlib import Path
+import subprocess
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest import mock
@@ -179,6 +183,42 @@ class TpcKitGuardTests(unittest.TestCase):
         for m in gate.TPC_KIT_MARKERS:
             self.assertNotIn(m.upper(), src)
 
+
+
+class RangeScopeTests(unittest.TestCase):
+    """--range judges the lane's own changes, not what its base gained since."""
+
+    def test_paths_the_base_gained_are_not_the_lanes(self):
+        # A hook runs with GIT_DIR and GIT_INDEX_FILE set; they must not reach
+        # the scratch repository.
+        clean = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.dict(os.environ, clean, clear=True):
+            def git(*args):
+                subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t",
+                                "-c", "commit.gpgsign=false", "-c", "core.hooksPath=none", *args],
+                               cwd=folder, check=True, capture_output=True)
+
+            def commit(name):
+                (Path(folder) / name).write_text(name, encoding="utf-8")
+                git("add", name)
+                git("commit", "-q", "-m", name)
+
+            git("init", "-q", "-b", "base")
+            commit("start.txt")
+            git("checkout", "-q", "-b", "lane")
+            commit("mine.txt")
+            git("checkout", "-q", "base")
+            commit("theirs.txt")
+            git("mv", "start.txt", "moved.txt")
+            git("commit", "-q", "-m", "rename")
+            here = os.getcwd()
+            os.chdir(folder)
+            try:
+                self.assertEqual(gate.changed_paths("base..lane"), ["mine.txt"])
+                self.assertEqual(gate.changed_paths("base...lane"), ["mine.txt"])
+            finally:
+                os.chdir(here)
 
 
 class CloneStateTests(unittest.TestCase):

@@ -14,8 +14,8 @@
 namespace foxtalk {
 
 FoxtalkWorkspaceWindow::FoxtalkWorkspaceWindow(const TRect& bounds, const char* title, ushort number)
-    : TWindow(bounds, title, number)
-    , TWindowInit(&TWindow::initFrame)
+    : TWindowInit(&FoxtalkWindow::initSwitchFrame)
+    , FoxtalkWindow(bounds, title, number)
 {
     flags |= (wfMove | wfGrow | wfZoom);
     growMode = gfGrowHiX | gfGrowHiY;

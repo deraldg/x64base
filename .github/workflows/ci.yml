@@ -101,22 +101,25 @@ jobs:
           path: |
             ${{ runner.temp }}/vcpkg-downloads
             ${{ runner.temp }}/vcpkg-bincache
-          key: vcpkg-${{ runner.os }}-${{ github.job }}-${{ hashFiles('vcpkg.json') }}
+          key: vcpkg2-${{ runner.os }}-${{ github.job }}-${{ hashFiles('vcpkg.json') }}
           restore-keys: |
-            vcpkg-${{ runner.os }}-${{ github.job }}-
+            vcpkg2-${{ runner.os }}-${{ github.job }}-
       - name: Initialize current MSVC environment
         uses: ilammy/msvc-dev-cmd@v1
       - name: Configure
         run: cmake --preset core-vcpkg
       - name: Save vcpkg cache
-        if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        # Only after a configure that worked. A cache is never written twice under
+        # one key, so saving after a failed download kept a cache without LMDB for
+        # good, and every later run asked the LMDB host again (2026-12-22 PT).
+        if: success() && steps.vcpkg-cache.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: |
             ${{ runner.temp }}/vcpkg-downloads
             ${{ runner.temp }}/vcpkg-bincache
-          key: vcpkg-${{ runner.os }}-${{ github.job }}-${{ hashFiles('vcpkg.json') }}
+          key: vcpkg2-${{ runner.os }}-${{ github.job }}-${{ hashFiles('vcpkg.json') }}
       - name: Build
         run: cmake --build --preset core-vcpkg --parallel
       - name: Test
@@ -155,9 +158,9 @@ jobs:
           path: |
             ${{ runner.temp }}/vcpkg-downloads
             ${{ runner.temp }}/vcpkg-bincache
-          key: vcpkg-${{ runner.os }}-${{ github.job }}-${{ hashFiles('vcpkg.json') }}
+          key: vcpkg2-${{ runner.os }}-${{ github.job }}-${{ hashFiles('vcpkg.json') }}
           restore-keys: |
-            vcpkg-${{ runner.os }}-${{ github.job }}-
+            vcpkg2-${{ runner.os }}-${{ github.job }}-
       - name: Install native build prerequisites
         run: |
           sudo apt-get update
@@ -165,14 +168,17 @@ jobs:
       - name: Configure
         run: cmake --preset core-vcpkg
       - name: Save vcpkg cache
-        if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        # Only after a configure that worked. A cache is never written twice under
+        # one key, so saving after a failed download kept a cache without LMDB for
+        # good, and every later run asked the LMDB host again (2026-12-22 PT).
+        if: success() && steps.vcpkg-cache.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: |
             ${{ runner.temp }}/vcpkg-downloads
             ${{ runner.temp }}/vcpkg-bincache
-          key: vcpkg-${{ runner.os }}-${{ github.job }}-${{ hashFiles('vcpkg.json') }}
+          key: vcpkg2-${{ runner.os }}-${{ github.job }}-${{ hashFiles('vcpkg.json') }}
       - name: Build
         run: cmake --build --preset core-vcpkg --parallel
       - name: Test

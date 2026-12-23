@@ -16,7 +16,7 @@
 //   TUPTALK RESET
 //   TUPTALK ADD N <len> <dec> <raw...>
 //   TUPTALK ADD <C|D|L> <len> <raw...>
-//   TUPTALK LIST
+//   TUPTALK LIST [AS JSON]
 //   TUPTALK NORMALIZE
 //   TUPTALK DUMP
 //   TUPTALK EXPORT CSV|TSV [<path>]
@@ -51,6 +51,7 @@
 //   TUPTALK ADD N <len> <dec> <raw>
 //   TUPTALK ADD <C|D|L> <len> <raw>
 //   TUPTALK LIST
+//   TUPTALK LIST AS JSON
 //   TUPTALK NORMALIZE
 //   TUPTALK DUMP
 //   TUPTALK EXPORT CSV
@@ -78,7 +79,9 @@
 //   PUSH takes a field by name or number; a mask lists field types, such as CND.
 //   NORMALIZE fills normalized values using value_normalize.
 //   PUSH captures fields or rows from the current DBF record.
+//   LIST AS JSON reports each entry with the field it came from; a NULL is null.
 //   EXPORT writes CSV or TSV when a path is supplied or uses default behavior.
+//   Quote an EXPORT path that has spaces.
 //   TUPTALK mutates its process-local scratch buffer and may write export files.
 //
 // risk:
@@ -107,8 +110,13 @@
 #include <vector>
 
 #include "xbase.hpp"
+#include <nlohmann/json.hpp>
+
+#include "cli/field_display.hpp"
 #include "cli/fixed_width_row.hpp"
+#include "cli/text_show.hpp"
 #include "value_normalize.hpp"
+#include "xbase/code_page.hpp"
 
 using xbase::DbArea;
 using namespace util; // normalize_for_compare
@@ -126,6 +134,13 @@ struct TupEntry {
     // apart from `norm` so DUMP can say "invalid" -- before 2026-12-08 a failed
     // entry read "<not normalized yet>", which is a different fact.
     bool norm_invalid = false;
+    // Where a pushed value came from. LIST AS JSON reports it; the text reports
+    // do not. Empty for ADD; `name` is also empty for PUSH ROW.
+    std::string name;
+    std::string source;
+    bool is_null = false;             // the field held NULL, which reads as blank text
+    // Set when the stored text is not already UTF-8, so JSON can convert it.
+    std::optional<xbase::codepage::TablePage> page;
 };
 
 // Process-wide scratch buffer for TUPTALK.
@@ -190,11 +205,12 @@ static void print_help() {
         "      len : integer > 0\n"
         "      dec : required for N (>=0), omitted for C/D/L\n"
         "      raw : rest of the line, stored as-typed (quotes allowed)\n"
-        "  TUPTALK LIST\n"
+        "  TUPTALK LIST [AS JSON]\n"
         "  TUPTALK NORMALIZE\n"
         "  TUPTALK DUMP\n"
         "  TUPTALK EXPORT CSV|TSV [<path>]\n"
         "      Export: index,type,len,dec,raw,norm (CSV quoted / TSV sanitized)\n"
+        "      Quote a path that has spaces\n"
         "  TUPTALK PUSH <fieldName|#>\n"
         "      Add one entry using the current record value and field type/len/dec\n"
         "      Matching: exact(case-insensitive), unique prefix, then unique substring\n"
@@ -287,6 +303,62 @@ static void handle_list() {
     }
 }
 
+// The buffer as data, in DESCRIBE's words for a field (name, type, length,
+// decimals, source). Values stay text, so 3.50 is not read as 3.5; a blank is
+// "" and a NULL is null. `index` is the number LIST prints. `state` is what
+// NORMALIZE said, as DUMP reports it.
+static void list_json() {
+    using nlohmann::ordered_json;
+    const auto text_or_null = [](const std::string& s) {
+        return s.empty() ? ordered_json(nullptr) : ordered_json(s);
+    };
+    int fresh = 0, ok = 0, invalid = 0;
+    ordered_json entries = ordered_json::array();
+    for (std::size_t i = 0; i < g_tuptalk.size(); ++i) {
+        const auto& e = g_tuptalk[i];
+        const auto value = [&e](const std::string& s) {
+            return ordered_json(e.page ? xbase::codepage::to_utf8(*e.page, s) : s);
+        };
+        const char* state = e.norm ? "ok" : e.norm_invalid ? "invalid" : "new";
+        ++(e.norm ? ok : e.norm_invalid ? invalid : fresh);
+
+        ordered_json j;
+        j["index"]    = i;
+        j["name"]     = text_or_null(e.name);
+        j["source"]   = text_or_null(e.source);
+        j["type"]     = std::string(1, e.ftype);
+        j["length"]   = e.flen;
+        j["decimals"] = e.fdec;
+        j["raw"]      = e.is_null ? ordered_json(nullptr) : value(e.raw);
+        j["norm"]     = e.is_null || !e.norm ? ordered_json(nullptr) : value(*e.norm);
+        j["state"]    = state;
+        entries.push_back(std::move(j));
+    }
+
+    ordered_json doc;
+    doc["describe"]    = cli::fielddisp::kContract;
+    doc["object"]      = ordered_json{{"kind", "tuple-buffer"}, {"name", "TUPTALK"}};
+    doc["entry_count"] = ordered_json{{"all", entries.size()}, {"new", fresh}, {"ok", ok}, {"invalid", invalid}};
+    doc["entries"]     = std::move(entries);
+    // replace: a typed byte that is not UTF-8 must not lose the whole report.
+    std::cout << doc.dump(2, ' ', false, ordered_json::error_handler_t::replace) << "\n";
+}
+
+// LIST [AS JSON]. Words other than AS after LIST are ignored, as before.
+static void handle_list_forms(std::istringstream& iss) {
+    std::string word;
+    if (!(iss >> word) || upcopy(word) != "AS") {
+        handle_list();
+        return;
+    }
+    std::string form, extra;
+    if (!(iss >> form) || upcopy(form) != "JSON" || (iss >> extra)) {
+        std::cout << "TUPTALK LIST: expected LIST or LIST AS JSON.\n";
+        return;
+    }
+    list_json();
+}
+
 static void handle_normalize() {
     std::cout << "TUPTALK NORMALIZE:\n";
     for (std::size_t i = 0; i < g_tuptalk.size(); ++i) {
@@ -350,8 +422,20 @@ static void handle_export(std::istringstream& iss) {
         return;
     }
 
+    // A quoted path is taken as written: a backslash is a folder separator here,
+    // not an escape. An unquoted path is one word, as before.
     std::string path;
-    if (!(iss >> path)) {
+    if ((iss >> std::ws) && iss.peek() == '"') {
+        std::string rest;
+        std::getline(iss, rest);
+        const auto close = rest.find('"', 1);
+        if (close == std::string::npos || close == 1 ||
+            rest.find_first_not_of(" \t\r", close + 1) != std::string::npos) {
+            std::cout << "TUPTALK EXPORT: a quoted path needs both quotes and nothing after it.\n";
+            return;
+        }
+        path = rest.substr(1, close - 1);
+    } else if (!(iss >> path)) {
         path = as_csv ? "tuptalk_export.csv" : "tuptalk_export.tsv";
     }
 
@@ -485,6 +569,11 @@ static void push_one(DbArea& area, int one_based_idx) {
     e.fdec  = f.decimals;
     e.raw   = area.get(one_based_idx); // capture raw text
     e.norm.reset();
+    e.name    = f.name;
+    e.source  = upcopy(area.name()) + "." + e.name;
+    e.is_null = area.fieldIsNull(one_based_idx);
+    if (cli::shown_field(area, one_based_idx, e.raw) != e.raw)
+        e.page = xbase::codepage::table_page(area.filename());
 
     std::size_t idx = g_tuptalk.size();
     g_tuptalk.push_back(std::move(e));
@@ -530,6 +619,8 @@ static void push_row(DbArea& area) {
     e.fdec  = 0;
     e.raw   = std::move(out);
     e.norm.reset();
+    e.source = upcopy(area.name()) + ".*";
+    e.page   = xbase::codepage::table_page(area.filename());
 
     std::size_t idx = g_tuptalk.size();
     g_tuptalk.push_back(std::move(e));
@@ -621,7 +712,7 @@ void cmd_TUPTALK(DbArea& area, std::istringstream& iss) {
     } else if (sub == "ADD") {
         handle_add(iss);
     } else if (sub == "LIST") {
-        handle_list();
+        handle_list_forms(iss);
     } else if (sub == "NORMALIZE") {
         handle_normalize();
     } else if (sub == "DUMP") {
