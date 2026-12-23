@@ -96,6 +96,7 @@
 #include "cli/expr/api.hpp"         // dottalk::expr::compile_where(...)
 #include "cli/expr/value_eval.hpp"  // unknown_name_for_area
 #include "cli/expr/ast.hpp"         // Expr, LitNumber, Arith, RecordView
+#include "cli/expr/exact_decimal.hpp" // ExactOverflow
 #include "cli/expr/glue_xbase.hpp"  // glue::make_record_view(...)
 #include "filters/filter_registry.hpp"
 #include "cli/expr/normalize_where.hpp"  // parity with COUNT FOR / SET FILTER
@@ -563,6 +564,8 @@ static bool eval_value_plan(ValuePlan& vp, xbase::DbArea& area, const RecordView
             try {
                 out = ar->evalNumber(rv);
                 return std::isfinite(out);
+            } catch (const dottalk::expr::ExactOverflow&) {
+                throw;   // DQ-0235: refuse the command; a skipped row is a wrong total
             } catch (...) {
                 return false;
             }

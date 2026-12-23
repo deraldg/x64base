@@ -67,6 +67,13 @@ bool is_utf8(std::string_view s) noexcept;
 // that is not supported comes back unchanged.
 std::string decode(int page, std::string_view bytes);
 
+// The other way, for a value a client hands over as Unicode text and a column
+// stores: valid UTF-8 -> bytes of `page`. False, and `out` is not to be used,
+// when the text is not UTF-8, the page is not supported, or a character has no
+// byte in it (refuse the value; never store '?'). The control codes U+0080 to
+// U+009F are accepted for the bytes a page leaves undefined.
+bool encode(int page, std::string_view utf8, std::string& out);
+
 enum class Source { Override, Header, Default };
 
 struct TablePage {

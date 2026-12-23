@@ -221,6 +221,7 @@ enum class RegressionValidator {
     SqlselOrderByV1,
     SqlselWhereSeekV1,
     SqlselLongDigitsV1,
+    SqlselExactDecimalV1,
     DatetimeIndexV1,
     DatetimeMsV1,
     DatetimeExchangeV1,
@@ -1155,6 +1156,15 @@ constexpr std::array<RegressionSpec, 237> kRegressionSpecs{{
         false,
         RegressionValidator::SqlselLongDigitsV1,
         true    // COUNT prints through cli::cmdout
+    },
+    {
+        "SQLSEL_EXACT_DECIMAL",
+        "sqlsel_exact_decimal_regression.dts",
+        "Exact decimal arithmetic in SQLSEL and FOR (DQ-0235 step 1, 2026-12-22 PT; owner \"approved\"). + - *, ROUND, CAST AS DECIMAL / INT and comparisons over N, Y and I fields and written numbers are worked out in decimal digits, up to 38; as doubles, CAST(1.005 AS DECIMAL(9,2)) gave 1.00 and WHERE D*3 = 0.3 missed every 0.10. Sixteen SQLsel row sets are compared with an in-run SQLite oracle that keeps the same amounts as whole cents and works the answers out in 64-bit integers: projection, WHERE with =, >, IN and BETWEEN, 17-digit amounts plus a cent, GROUP BY an expression, folded constants, a derived table's computed column, CASE and COALESCE, ROUND over a B field, a quotient and to hundreds, and an UPDATE storing a product. COUNT FOR shares the evaluator and is checked three times. A result past 38 digits must refuse with a message in the projection, WHERE, COUNT FOR and SUM. Self-erasing SANDBOX fixture; needs no index; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselExactDecimalV1,
+        true    // COUNT and SUM print through cli::cmdout
     },
     {
         "SQLSEL_WHERE_SEEK",
@@ -2783,7 +2793,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 DATETIME_INDEX DATETIME_MS DATETIME_EXCHANGE X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_LONG_DIGITS SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_TEXT_SEEK SQLSEL_SEMI_ANTI SQLSEL_JOIN_KEYREAD SQLSEL_JOIN_ORDER SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_COMMA_EDGES SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_LONG_DIGITS SQLSEL_EXACT_DECIMAL SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_TEXT_SEEK SQLSEL_SEMI_ANTI SQLSEL_JOIN_KEYREAD SQLSEL_JOIN_ORDER SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_COMMA_EDGES SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -4673,6 +4683,54 @@ bool validate_sqlsel_long_digits(const std::string& transcript)
         return false;
     }
     std::cout << "SQLSEL_LONG_DIGITS: PASS -- 31/31 row sets equal SQLite; COUNT FOR 3/3; column copy 2/2.\n";
+    return true;
+}
+
+// DQ-0235 step 1 (2026-12-22 PT): exact decimal arithmetic.
+bool validate_sqlsel_exact_decimal(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 16> pairs{{
+        {"ED-S01", "ED-O01", false},  // + - * over N fields
+        {"ED-S02", "ED-O02", false},  // ROUND, CAST AS DECIMAL and CAST AS INT, half away from zero
+        {"ED-S03", "ED-O03", false},  // WHERE: 0.10 * 3 is 0.3
+        {"ED-S04", "ED-O04", false},  // IN over an expression
+        {"ED-S05", "ED-O05", false},  // BETWEEN with both ends touched
+        {"ED-S06", "ED-O06", false},  // 17 digits and a cent, equal
+        {"ED-S07", "ED-O07", false},  // 17 digits, an order the doubles cannot see
+        {"ED-S08", "ED-O08", false},  // 17 digits printed
+        {"ED-S09", "ED-O09", false},  // GROUP BY an expression of 17 digits
+        {"ED-S10", "ED-O10", false},  // constants worked out by the parser
+        {"ED-S11", "ED-O11", false},  // constants compared
+        {"ED-S12", "ED-O12", false},  // a computed column of a derived table keeps its digits
+        {"ED-S13", "ED-O13", false},  // CASE and COALESCE carry an exact branch
+        {"ED-S14", "ED-O14", false},  // ROUND of a B field and of a quotient, read at 15 digits
+        {"ED-S15", "ED-O15", false},  // ROUND to hundreds
+        {"ED-S16", "ED-O16", false},  // UPDATE stores the exact product
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_EXACT_DECIMAL", pairs)) return false;
+    // COUNT FOR prints a bare number per line.
+    std::vector<std::string> lines;
+    std::string error;
+    std::string counts;
+    if (!transcript_block(transcript, "ED-FOR-BEGIN", "ED-FOR-END", lines, error)) {
+        std::cout << "SQLSEL_EXACT_DECIMAL: FAIL -- " << error << "\n";
+        return false;
+    }
+    for (const std::string& line : lines)
+        for (const char c : line)
+            if (c >= '0' && c <= '9') counts.push_back(c);
+    if (counts != "112") {
+        std::cout << "SQLSEL_EXACT_DECIMAL: FAIL -- COUNT FOR answered '" << counts << "', expected 1, 1, 2.\n";
+        return false;
+    }
+    const std::size_t refused = transcript_count(transcript, "needs more than 38 digits; refusing");
+    if (refused != 4) {
+        std::cout << "SQLSEL_EXACT_DECIMAL: FAIL -- " << refused
+                  << " of 4 statements past 38 digits refused.\n";
+        return false;
+    }
+    std::cout << "SQLSEL_EXACT_DECIMAL: PASS -- 16/16 row sets equal SQLite's whole numbers; "
+                 "COUNT FOR 3/3; 4/4 refusals past 38 digits.\n";
     return true;
 }
 
@@ -16481,6 +16539,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_orderby(transcript);
         case RegressionValidator::SqlselLongDigitsV1:
             return validate_sqlsel_long_digits(transcript);
+        case RegressionValidator::SqlselExactDecimalV1:
+            return validate_sqlsel_exact_decimal(transcript);
         case RegressionValidator::DatetimeIndexV1:
             return validate_datetime_index(transcript);
         case RegressionValidator::DatetimeMsV1:

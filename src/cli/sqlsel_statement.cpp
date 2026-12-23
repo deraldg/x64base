@@ -86,6 +86,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableA
 #include "tuple_types.hpp"
 #include "cli/expr/value_eval.hpp"
 #include "cli/expr/exact_number.hpp"   // DQ-0250: digits compared exactly
+#include "cli/expr/exact_decimal.hpp"  // DQ-0235: exact decimal keys
 #include "cli/expr/api.hpp"
 #include "expr_tuple_glue.hpp"
 #include "xindex/attach.hpp"
@@ -6436,6 +6437,7 @@ bool project_query_expressions(const std::string& select_list,
         std::optional<std::size_t> direct;
         std::unique_ptr<dottalk::expr::Expr> expression;
         char type = 'C';
+        bool exact = false;   // DQ-0235: the printed digits are the value
     };
     if (trim(select_list) == "*") {
         result = source;
@@ -6578,6 +6580,8 @@ bool project_query_expressions(const std::string& select_list,
         for (Plan& plan : plans) {
             if (plan.expression) {
                 plan.type = projected_expression_type(plan.expression.get(), &typing_view);
+                plan.exact = plan.type == 'N' &&
+                             dottalk::expr::exact_number_type(typing_view, plan.expression.get());
             }
         }
     }
@@ -6596,6 +6600,7 @@ bool project_query_expressions(const std::string& select_list,
             continue;
         }
         result.columns.push_back({plan.label, -1, plan.label, plan.type, 0, 0});
+        result.columns.mut().back().exact_digits = plan.exact;
     }
     // PERF-1a: build the view only when some select-list item is an
     // expression -- an all-direct projection was paying three row copies per
@@ -8079,7 +8084,10 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
     // after this point reads a source row's own column list (columns resolve
     // through source.columns), so the per-row lists are dropped once here.
     bool row_columns_dropped = false;
-    const auto materialize_argument = [&](AggregateItem& item) -> bool {
+    // group_key: the values are compared and printed, not summed, so an exact
+    // expression keeps its exact digits (DQ-0235 step 1). An aggregate's
+    // argument still goes through PreparedNumeric's doubles (step 2).
+    const auto materialize_argument = [&](AggregateItem& item, bool group_key = false) -> bool {
         auto compiled = dottalk::expr::compile_where(item.source);
         if (!compiled) {
             diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile aggregate argument '" << item.source
@@ -8131,8 +8139,10 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             auto& first = source.rows.front();
             if (first.cell_kinds.empty()) first.cell_kinds.assign(first.values.size(), dottalk::TupleCellKind::Present);
             swap_in(first);
-            column.ftype = projected_expression_type(
-                compiled.program.get(), &materialize_view_ctx.view_for(scratch));
+            const dottalk::expr::RecordView& typing_view = materialize_view_ctx.view_for(scratch);
+            column.ftype = projected_expression_type(compiled.program.get(), &typing_view);
+            column.exact_digits = group_key && column.ftype == 'N' &&
+                                  dottalk::expr::exact_number_type(typing_view, compiled.program.get());
             swap_in(first);
         }
         // CG-1 (DQ-0245): the column copy answered this argument (pure + - * /
@@ -8143,7 +8153,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             column.ftype = projected_expression_type(compiled.program.get());
         if (column.ftype == 'N') column.fdec = 6;   // computed values print %.6f
         PreparedNumeric prepared;
-        const bool use_prepared = prepared.prepare(compiled.program.get(), scratch);
+        const bool use_prepared = !column.exact_digits && prepared.prepare(compiled.program.get(), scratch);
         for (auto& row : source.rows) {
             if (row.cell_kinds.empty()) {
                 row.cell_kinds.assign(row.values.size(), dottalk::TupleCellKind::Present);
@@ -8212,7 +8222,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 }
                 AggregateItem key_item;
                 key_item.source = group_expression;
-                if (!materialize_argument(key_item)) return true;
+                if (!materialize_argument(key_item, true)) return true;
                 std::size_t position = 0;
                 if (!resolve_result_column(source, key_item.source, position, error, aggregate_table)) {
                     diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
@@ -8221,19 +8231,25 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 // A whole-number key (a year, a month) prints as one.
                 auto& key_column = source.columns.mut()[position];
                 if (key_column.ftype == 'N') {
+                    // Read by its digits (DQ-0235): as a double, a key past 15
+                    // digits looked whole and lost its last ones.
+                    const auto whole_text = [](const std::string& v, std::string& out) {
+                        dottalk::expr::ExactDecimal d;
+                        if (!dottalk::expr::parse_exact_decimal(v, d)) return false;
+                        out = dottalk::expr::exact_to_text(d);
+                        return out.find('.') == std::string::npos;
+                    };
                     bool whole = true;
+                    std::string text;
                     for (const auto& row : source.rows) {
-                        const std::string v = trim(row.values[position]);
-                        if (v.empty()) continue;
-                        try { const double d = std::stod(v); if (d != std::floor(d)) { whole = false; break; } }
-                        catch (...) { whole = false; break; }
+                        if (trim(row.values[position]).empty()) continue;
+                        if (!whole_text(row.values[position], text)) { whole = false; break; }
                     }
                     if (whole) {
                         key_column.fdec = 0;
                         for (auto& row : source.rows) {
-                            const std::string v = trim(row.values[position]);
-                            if (v.empty()) continue;
-                            try { row.values[position] = std::to_string(static_cast<long long>(std::stod(v))); } catch (...) {}
+                            if (!trim(row.values[position]).empty() && whole_text(row.values[position], text))
+                                row.values[position] = text;
                         }
                     }
                 }
@@ -13806,7 +13822,7 @@ bool evaluate_store_expression(const std::string& expression,
         return false;
     }
     // ODBC 0.3.8 (MW1): a Unicode parameter becomes the target's bytes here,
-    // the first point that knows the target: UTF-8 for a text memo, the ANSI
+    // the first point that knows the target: UTF-8 for a text memo, the table's
     // code page for any other field (22018 when the code page cannot hold a
     // character). Only as a column's whole value; inside an expression the
     // token would be compared or concatenated as text, so that is refused.
@@ -13821,13 +13837,20 @@ bool evaluate_store_expression(const std::string& expression,
         if (memo && !field_is_binary_memo(area, field1)) {
             value = wide->utf8;
         } else if (!memo) {
-            if (!wide->ansi_ok) {
+            // DQ-0243: the bytes are the TABLE's code page, the one the field
+            // is read back in, not the machine's. A page this build has no
+            // table for (double-byte) keeps the machine's.
+            const auto page = xbase::codepage::table_page(area.filename());
+            std::string stored;
+            const bool known = xbase::codepage::supported(page.page);
+            if (known ? !xbase::codepage::encode(page.page, wide->utf8, stored) : !wide->ansi_ok) {
                 out_code = DiagnosticCode::InvalidCharacterValue;
-                error = name + ": the value has a character the ANSI code page cannot hold; "
+                error = name + ": the value has a character the table's code page (" +
+                        xbase::codepage::label(page.page) + ") cannot hold; "
                         "a character field stores that code page (use a memo field for any Unicode text)";
                 return false;
             }
-            value = wide->ansi;
+            value = known ? std::move(stored) : wide->ansi;
         }
     }
     // WM-10b: a byte value goes into a binary memo column, whole, and nowhere
