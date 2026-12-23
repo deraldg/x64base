@@ -970,7 +970,7 @@ endif()
 # before ctest -L demo.
 # The tours show index and column-copy (BUILDCOL) lines, so an index-free build
 # cannot replay them: they are registered where that engine is compiled, like
-# the index tests above (DQ-0261).
+# the index tests above (DQ-0264).
 if (BUILD_TESTING AND TARGET dottalkpp AND NOT DOTTALK_INDEX_MODE STREQUAL "NONE")
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
   file(GLOB _dottalk_demo_scripts CONFIGURE_DEPENDS

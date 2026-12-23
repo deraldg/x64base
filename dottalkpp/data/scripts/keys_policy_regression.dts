@@ -1,0 +1,171 @@
+; ============================================================
+; KEYS -- what a key must make true on every write (DQ-0149 phase K0)
+; (2026-12-22 PT, owner card "Approve plan, start tests";
+;  plan docs/maintenance/X64_COMPOSITE_KEYS_SCOPING_V1.md, rulings K-a..K-k)
+;
+; WHY THIS EXISTS. The plan's measured finding: a field marked UNIQUE
+; (SET UNIQUE FIELD <f> ON, SYSRULEBIND.UNIQUE_FLG) is checked by no write
+; path -- only VALIDATE UNIQUE finds a duplicate afterwards -- and APPEND mints
+; a number into a blank UNIQUE field whatever its type. And a key of several
+; fields (Chinook PlaylistTrack, Cascade PO_Lines) cannot be declared at all.
+; This spec is written FIRST, test-only, so every later phase (K1 declare,
+; K2 composite tag, K3 enforce) turns arms green one by one and the count
+; below says how far the work has got. It changes no engine code.
+;
+; SHAPE (the PKPOLICY idiom). Part A guards must read .T. on every build:
+; each proves a verb really writes, so a Part B arm that reads "refused" from
+; a write NOT happening is not fooled by a verb that did nothing at all.
+; Part B arms state the TARGET behavior; KeysPolicyV1 counts how many read .T.
+; (kKeysAcceptanceExpected, 0 at K0) and FAILS when the count moves either way, so a red-to-green flip has to be
+; recorded by a human (bump kKeysAcceptanceExpected with the phase's PR).
+;
+;   Part A guards
+;     KEYS_G1  the UNIQUE fixture is open and holds C001, C002
+;     KEYS_G2  REPLACE of a non-key field lands
+;     KEYS_G3  SQLSEL INSERT of a fresh code appends
+;     KEYS_G4  SQLSEL UPDATE to a fresh code lands
+;     KEYS_G5  legacy INSERT of a fresh code appends
+;     KEYS_G6  legacy UPDATE to a fresh code lands
+;     KEYS_G7  IMPORTSQL of fresh codes appends both rows
+;     KEYS_G8  DDL VALIDATE accepts a one-field key with a two-field
+;              unique index declared (as Cascade PO_Lines is today)
+;     KEYS_G9  DDL CREATE ... SEED CSV builds that table from clean rows
+;   Part B acceptance arms (target behavior, plan section 4 / rulings)
+;     KEYS_T1  REPLACE to a code another row holds is refused        (K-f)
+;     KEYS_T2  SQLSEL INSERT of a held code is refused               (K-f)
+;     KEYS_T3  SQLSEL UPDATE to a held code is refused               (K-f)
+;     KEYS_T4  legacy INSERT of a held code is refused               (K-f)
+;     KEYS_T5  legacy UPDATE to a held code is refused               (K-f)
+;     KEYS_T6  IMPORTSQL whose rows repeat a code writes no row      (K-f)
+;     KEYS_T7  APPEND leaves a blank UNIQUE C field blank            (K-h)
+;     KEYS_T8  DDL VALIDATE accepts a two-field primary key          (K-a, K-d)
+;     KEYS_T9  DDL CREATE builds the two-field-key table             (K-d)
+;     KEYS_T10 DDL CREATE refuses rows that repeat a two-field
+;              primary key, nothing written                          (K-f)
+;              (counted only once T9 is green: until a two-field key can
+;              be declared at all, its table is refused for the wrong reason)
+;     KEYS_T11 DDL CREATE refuses rows that repeat a two-field
+;              unique index, nothing written                         (K-f, K-g)
+;   KEYS_P1 prints what APPEND put in the blank UNIQUE field (not graded).
+;
+; NOT CLAIMED here: the ODBC driver and XWP server write paths (they need
+; the ODBC regression harness, REGRESSION RUN ODBC_DRIVER, and the sqld
+; tests); BROWSE (interactive); COPY/SORT PRESERVE (K3 adds those arms once
+; a key can be declared on the source); NULLS DISTINCT (K-e; needs K1
+; syntax). DDL_PRIMARY_KEY's DPK-T1/T5 still assert today's refusal of a
+; two-field key; K1 changes them in the same PR that turns T8/T9 green.
+;
+; Fixture systems/keys_fixture: schemas + CSVs tracked; tables under dbf/
+; are erased at both ends. Mints no workspace catalog row.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/keys_fixture/dbf
+SET PATH INDEXES systems/keys_fixture/dbf
+SET PATH LMDB systems/keys_fixture/dbf
+ERASE KUQ CONFIRM
+ERASE KPL CONFIRM
+ERASE KPLD CONFIRM
+ERASE KPT CONFIRM
+ERASE KPTD CONFIRM
+
+FORMULA "KEYS-BEGIN"
+
+CREATE X64 KUQ (TXT C(8), CODE C(8), ID N(6,0))
+CLOSE
+
+SELECT 1
+USE KUQ
+SET UNIQUE FIELD ID PRIMARY
+SET UNIQUE FIELD CODE ON
+APPEND
+REPLACE TXT WITH "ALPHA"
+REPLACE CODE WITH "C001"
+APPEND
+REPLACE TXT WITH "BETA"
+REPLACE CODE WITH "C002"
+
+GO 1
+? "KEYS_G1_unique_fixture_is_open:" + (ALLTRIM(CODE) = "C001" .AND. RECCOUNT() = 2)
+
+GO 2
+REPLACE TXT WITH "BETA2"
+? "KEYS_G2_replace_nonkey_lands:" + (ALLTRIM(TXT) = "BETA2")
+
+REPLACE CODE WITH "C001"
+? "KEYS_T1_replace_to_held_code_refused:" + (ALLTRIM(CODE) = "C002")
+REPLACE CODE WITH "C002"
+
+SQLSEL INSERT INTO KUQ (TXT,CODE) VALUES ('GAMMA','C003')
+? "KEYS_G3_sqlsel_insert_appends:" + (RECCOUNT() = 3)
+
+SQLSEL INSERT INTO KUQ (TXT,CODE) VALUES ('DUPE','C001')
+GO BOTTOM
+? "KEYS_T2_sqlsel_insert_held_code_refused:" + (ALLTRIM(TXT) = "GAMMA")
+
+SQLSEL UPDATE KUQ SET CODE = 'C004' WHERE TXT = 'GAMMA'
+GO 3
+? "KEYS_G4_sqlsel_update_lands:" + (ALLTRIM(CODE) = "C004")
+
+SQLSEL UPDATE KUQ SET CODE = 'C001' WHERE TXT = 'GAMMA'
+GO 3
+? "KEYS_T3_sqlsel_update_to_held_code_refused:" + (ALLTRIM(CODE) = "C004")
+
+INSERT (TXT,CODE) VALUES ("DELTA","C005")
+GO BOTTOM
+? "KEYS_G5_legacy_insert_appends:" + (ALLTRIM(TXT) = "DELTA")
+
+INSERT (TXT,CODE) VALUES ("DUPL","C001")
+GO BOTTOM
+? "KEYS_T4_legacy_insert_held_code_refused:" + (ALLTRIM(TXT) <> "DUPL")
+
+UPDATE SET CODE="C006" WHERE TXT = "DELTA"
+LOCATE FOR ALLTRIM(TXT) = "DELTA"
+? "KEYS_G6_legacy_update_lands:" + (ALLTRIM(TXT) = "DELTA" .AND. ALLTRIM(CODE) = "C006")
+
+UPDATE SET CODE="C001" WHERE TXT = "DELTA"
+LOCATE FOR ALLTRIM(TXT) = "DELTA"
+? "KEYS_T5_legacy_update_to_held_code_refused:" + (ALLTRIM(TXT) = "DELTA" .AND. ALLTRIM(CODE) = "C006")
+
+IMPORTSQL FILE systems/keys_fixture/KUQOK.csv TO KUQ DELIM COMMA
+GO BOTTOM
+? "KEYS_G7_import_fresh_codes_appends:" + (ALLTRIM(TXT) = "IMPD")
+
+IMPORTSQL FILE systems/keys_fixture/KUQDUP.csv TO KUQ DELIM COMMA
+GO BOTTOM
+? "KEYS_T6_import_repeating_codes_writes_nothing:" + (ALLTRIM(TXT) = "IMPD")
+
+APPEND
+REPLACE TXT WITH "BLANK"
+? "KEYS_P1_append_wrote_into_unique_code:[" + ALLTRIM(CODE) + "]"
+? "KEYS_T7_append_leaves_blank_unique_code_blank:" + EMPTY(CODE)
+
+CLOSE
+
+FORMULA "KEYS-DDL-BEGIN"
+DDL VALIDATE systems/keys_fixture/KPL.schema.json USING ../../src/cli/schema_json_v1.schema.json
+DDL CREATE DBF X64 ../systems/keys_fixture/dbf/KPL.dbf FROM systems/keys_fixture/KPL.schema.json SEED CSV systems/keys_fixture/KPL.csv
+DDL VALIDATE systems/keys_fixture/KPT.schema.json USING ../../src/cli/schema_json_v1.schema.json
+DDL CREATE DBF X64 ../systems/keys_fixture/dbf/KPT.dbf FROM systems/keys_fixture/KPT.schema.json SEED CSV systems/keys_fixture/KPT.csv
+DDL CREATE DBF X64 ../systems/keys_fixture/dbf/KPTD.dbf FROM systems/keys_fixture/KPT.schema.json SEED CSV systems/keys_fixture/KPTDUP.csv
+DDL CREATE DBF X64 ../systems/keys_fixture/dbf/KPLD.dbf FROM systems/keys_fixture/KPL.schema.json SEED CSV systems/keys_fixture/KPLDUP.csv
+FORMULA "KEYS-DDL-END"
+
+? "KEYS_G9_ddl_create_one_field_key_table:" + FILE("systems/keys_fixture/dbf/KPL.dbf")
+? "KEYS_T9_ddl_create_two_field_key_table:" + FILE("systems/keys_fixture/dbf/KPT.dbf")
+? "KEYS_T10_ddl_create_repeated_two_field_pk_refused:" + (.NOT. FILE("systems/keys_fixture/dbf/KPTD.dbf"))
+? "KEYS_T11_ddl_create_repeated_two_field_unique_refused:" + (.NOT. FILE("systems/keys_fixture/dbf/KPLD.dbf"))
+
+FORMULA "KEYS-END"
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/keys_fixture/dbf
+SET PATH INDEXES systems/keys_fixture/dbf
+SET PATH LMDB systems/keys_fixture/dbf
+ERASE KUQ CONFIRM
+ERASE KPL CONFIRM
+ERASE KPLD CONFIRM
+ERASE KPT CONFIRM
+ERASE KPTD CONFIRM

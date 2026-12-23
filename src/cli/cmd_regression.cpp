@@ -363,7 +363,8 @@ enum class RegressionValidator {
     ForBangNotV1,         // 2026-12-21 `!` is NOT in FOR and WHERE (DQ-0224, DQ-0211 item 3)
     OptimizeReportV1,     // 2026-12-21 SET OPTIMIZE REPORT says how rows were chosen (DQ-0212)
     SortRowRulesV1,       // 2026-12-21 SORT honors SET FILTER and SET DELETED (DQ-0223)
-    LockEscalateV1        // 2026-12-21 SQLSEL row-lock escalation + SET LOCKESCALATE (DQ-0225)
+    LockEscalateV1,       // 2026-12-21 SQLSEL row-lock escalation + SET LOCKESCALATE (DQ-0225)
+    KeysPolicyV1          // 2026-12-22 what a key must make true on every write (DQ-0149 K0)
 };
 
 struct RegressionSpec {
@@ -487,7 +488,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 231> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 232> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2596,6 +2597,15 @@ constexpr std::array<RegressionSpec, 231> kRegressionSpecs{{
         false,
         RegressionValidator::LockEscalateV1,
         true    // SET lines print through cli::cmdout
+    },
+    {
+        "KEYS",
+        "keys_policy_regression.dts",
+        "WHAT A KEY MUST MAKE TRUE ON EVERY WRITE (2026-12-22 PT, DQ-0149 phase K0; owner card 'Approve plan, start tests'; plan docs/maintenance/X64_COMPOSITE_KEYS_SCOPING_V1.md, rulings K-a..K-k). Test-only, written FIRST, in the PKPOLICY shape. The plan measured that a field marked UNIQUE (SET UNIQUE FIELD <f> ON) is checked by no write path -- only VALIDATE UNIQUE finds a duplicate afterwards -- that APPEND mints a number into a blank UNIQUE field whatever its type, and that a key of several fields (Chinook PlaylistTrack, Cascade PO_Lines) cannot be declared. Part A, nine guards KEYS_G1..G9, must read green on every build: each proves a verb really writes (REPLACE of a non-key field, SQLSEL INSERT/UPDATE, legacy INSERT/UPDATE, IMPORTSQL, DDL VALIDATE and DDL CREATE of a one-field key with a two-field unique index declared), so an arm that reads 'refused' from a write not happening cannot be fooled by a verb that did nothing. Part B, eleven acceptance arms KEYS_T1..T11, state the TARGET: a write that repeats a UNIQUE value is refused on REPLACE, SQLSEL INSERT, SQLSEL UPDATE, legacy INSERT, legacy UPDATE and IMPORTSQL (whole import, nothing written) (K-f); APPEND leaves a blank UNIQUE C field blank (K-h); DDL VALIDATE accepts and DDL CREATE builds a two-field primary key (K-a, K-d); DDL CREATE refuses seed rows that repeat a two-field primary key or a two-field unique index, nothing written (K-f, K-g). T10 counts only when T9 is green: with no two-field key at all its table is refused for the wrong reason. KeysPolicyV1 is a ratchet in both directions on kKeysAcceptanceExpected (0 at K0), so each phase that turns arms green bumps it in its own PR. KEYS_P1 prints what APPEND wrote into the blank UNIQUE field (measured '1' at K0) and is not graded. NOT CLAIMED: ODBC driver and XWP server writes (ODBC_DRIVER regression, sqld tests), BROWSE, COPY/SORT PRESERVE and NULLS DISTINCT (K3 adds them once K1 gives the syntax). DDL_PRIMARY_KEY DPK-T1/T5 still assert today's refusal of a two-field key; K1 changes them with T8/T9. Fixture systems/keys_fixture; its tables are erased at both ends; mints no workspace catalog row. Explicit-run while Part B is red.",
+        false,
+        false,
+        RegressionValidator::KeysPolicyV1,
+        true    // markers are `?` output; DDL prints through std::cout
     }
 }};
 
@@ -11700,6 +11710,126 @@ bool validate_for_bang_not(const std::string& transcript)
 
 // LOCK_ESCALATE (2026-12-21 PT, DQ-0225): SQLSEL row-lock escalation and
 // SET LOCKESCALATE. Each wanted line must appear, in order, in its block.
+// DQ-0149 K0 (2026-12-22 PT). How many Part B arms of KEYS read green when
+// the spec was last reviewed. A RATCHET IN BOTH DIRECTIONS, as
+// kPkAcceptanceExpected is for PKPOLICY: an arm turning green fails the spec
+// until the phase that turned it bumps this constant in its own PR, and an arm
+// turning red again fails it too.
+constexpr int kKeysAcceptanceExpected = 0;
+
+bool validate_keys_policy(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 8> guards{{
+        "KEYS_G1_unique_fixture_is_open:.T.",
+        "KEYS_G2_replace_nonkey_lands:.T.",
+        "KEYS_G3_sqlsel_insert_appends:.T.",
+        "KEYS_G4_sqlsel_update_lands:.T.",
+        "KEYS_G5_legacy_insert_appends:.T.",
+        "KEYS_G6_legacy_update_lands:.T.",
+        "KEYS_G7_import_fresh_codes_appends:.T.",
+        "KEYS_G9_ddl_create_one_field_key_table:.T."}};
+    static constexpr std::array<const char*, 9> marked{{
+        "KEYS_T1_replace_to_held_code_refused:",
+        "KEYS_T2_sqlsel_insert_held_code_refused:",
+        "KEYS_T3_sqlsel_update_to_held_code_refused:",
+        "KEYS_T4_legacy_insert_held_code_refused:",
+        "KEYS_T5_legacy_update_to_held_code_refused:",
+        "KEYS_T6_import_repeating_codes_writes_nothing:",
+        "KEYS_T7_append_leaves_blank_unique_code_blank:",
+        "KEYS_T9_ddl_create_two_field_key_table:",
+        "KEYS_T11_ddl_create_repeated_two_field_unique_refused:"}};
+    const char* L = "KEYS";
+    bool ok = true;
+
+    for (const char* g : guards) {
+        if (transcript.find(g) == std::string::npos) {
+            std::cout << L << ": FAIL -- Part A guard missing or red: " << g << "\n";
+            ok = false;
+        }
+    }
+
+    // G8 and T8 are DDL VALIDATE's own verdict lines, in script order: KPL
+    // (one-field key + two-field unique index) first, then KPT (two-field key).
+    std::vector<std::string> ddl;
+    std::string error;
+    if (!transcript_block(transcript, "KEYS-DDL-BEGIN", "KEYS-DDL-END", ddl, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    std::vector<std::string> verdicts;
+    for (const auto& raw : ddl) {
+        const std::string t = trim_copy(raw);
+        const auto at = t.find("DDL VALIDATE: ");
+        if (at != std::string::npos) verdicts.push_back(trim_copy(t.substr(at + 14)));
+    }
+    if (verdicts.size() != 2) {
+        std::cout << L << ": FAIL -- KEYS-DDL block has " << verdicts.size()
+                  << " DDL VALIDATE verdict line(s), expected 2\n";
+        return false;
+    }
+    if (verdicts[0] != "OK") {
+        std::cout << L << ": FAIL -- Part A guard KEYS_G8 red: DDL VALIDATE of KPL said "
+                  << verdicts[0] << "\n";
+        ok = false;
+    }
+    if (!ok) {
+        std::cout << L << ": the guards above prove each verb writes; with one red, the "
+                     "Part B verdicts are UNPROVEN, not red.\n";
+        return false;
+    }
+
+    int green = 0;
+    std::vector<std::string> greens;
+    auto arm = [&](const std::string& name, bool is_green) {
+        if (is_green) { ++green; greens.push_back(name); }
+    };
+    bool t9 = false;
+    for (const char* name : marked) {
+        const bool sawT = transcript.find(std::string(name) + ".T.") != std::string::npos;
+        const bool sawF = transcript.find(std::string(name) + ".F.") != std::string::npos;
+        if (!sawT && !sawF) {
+            std::cout << L << ": FAIL -- acceptance marker did not print at all: " << name
+                      << " (an errored arm prints nothing; it did not pass)\n";
+            ok = false;
+            continue;
+        }
+        if (std::string(name) == "KEYS_T9_ddl_create_two_field_key_table:") t9 = sawT;
+        arm(name, sawT);
+    }
+    arm("KEYS_T8 (DDL VALIDATE of a two-field key)", verdicts[1] == "OK");
+    // T10 READS 'REFUSED' FROM A TABLE NOT APPEARING, and while no two-field
+    // key can be declared at all its table is refused for the wrong reason.
+    // It counts only once T9 proves a two-field key table can be built.
+    const std::string t10 = "KEYS_T10_ddl_create_repeated_two_field_pk_refused:";
+    const bool t10T = transcript.find(t10 + ".T.") != std::string::npos;
+    if (!t10T && transcript.find(t10 + ".F.") == std::string::npos) {
+        std::cout << L << ": FAIL -- acceptance marker did not print at all: " << t10 << "\n";
+        ok = false;
+    }
+    arm(t10, t9 && t10T);
+    if (!ok) return false;
+
+    if (green != kKeysAcceptanceExpected) {
+        std::cout << L << ": FAIL -- acceptance count changed: " << green
+                  << " of 11 Part B arms green, expected " << kKeysAcceptanceExpected << ".\n";
+        for (const auto& g : greens) std::cout << "  green: " << g << "\n";
+        if (green > kKeysAcceptanceExpected) {
+            std::cout << "  Key enforcement APPEARS TO HAVE ARRIVED on those arms. That is the "
+                         "good direction; bump kKeysAcceptanceExpected to " << green
+                      << " in the phase's own PR and say so (DQ-0149).\n";
+        } else {
+            std::cout << "  An arm that was green went red again: a key write that was "
+                         "refused is accepted now.\n";
+        }
+        return false;
+    }
+    std::cout << L << ": PASS -- 9/9 guards green; " << green
+              << " of 11 key arms green, as recorded (DQ-0149 K0: no write path checks a "
+                 "UNIQUE field yet, APPEND mints into a blank one, and a two-field key "
+                 "cannot be declared).\n";
+    return true;
+}
+
 bool validate_lock_escalate(const std::string& transcript)
 {
     const char* L = "LOCK_ESCALATE";
@@ -15899,6 +16029,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sort_row_rules(transcript);
         case RegressionValidator::LockEscalateV1:
             return validate_lock_escalate(transcript);
+        case RegressionValidator::KeysPolicyV1:
+            return validate_keys_policy(transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:

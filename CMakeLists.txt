@@ -788,7 +788,7 @@ endif()
 option(DOTTALK_BUILD_SQLD "Build the x64base SQL server (x64base_sqld, AIF-196)" ON)
 # The session and the SQL core link xindex, which an index-free build
 # (DOTTALK_INDEX_MODE=NONE, the core presets) does not have, so that build has no
-# SQL server. Found by the first development CI run (DQ-0261).
+# SQL server. Found by the first development CI run (DQ-0264).
 if (DOTTALK_BUILD_SQLD AND NOT TARGET xindex)
     message(STATUS "x64base_sqld: not built (this build has no xindex)")
 elseif (DOTTALK_BUILD_SQLD AND NOT TARGET x64base_sqld)
