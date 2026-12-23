@@ -29,6 +29,9 @@
 ;   SS-T7  block: seven refusals, each "Nothing was written."
 ;   SS_T8  no refused output was written and the missing database was not
 ;          created
+;   SS-T9  a column's DEFAULT is kept (AIF-184 RD3): a number, text with a
+;          quote, 1 for true, today and now; NULL is none; an expression, a
+;          memo default and empty text are listed in x-sqlite.skipped
 ;
 ; Disposable files in dbf/sandbox/sqlschema, removed with ERASE DIR at both
 ; ends. Mints no catalog row.
@@ -64,6 +67,7 @@ SQLITE EXEC CREATE TABLE odd_type(id INTEGER, g POINT)
 SQLITE EXEC CREATE TABLE untyped(id INTEGER, x)
 SQLITE EXEC CREATE TABLE bare_numeric(id INTEGER, n NUMERIC)
 SQLITE EXEC CREATE TABLE clash("a b" TEXT, "A_B" TEXT)
+SQLITE EXEC CREATE TABLE defs(id INTEGER PRIMARY KEY, qty INTEGER DEFAULT 5, price NUMERIC(8,2) NOT NULL DEFAULT -1.5, terms VARCHAR(10) DEFAULT 'It''s', ok BOOLEAN DEFAULT 1, born DATE DEFAULT CURRENT_DATE, seen DATETIME DEFAULT CURRENT_TIMESTAMP, nul VARCHAR(5) DEFAULT NULL, calc INTEGER DEFAULT (abs(-3)), long TEXT DEFAULT 'x', blank VARCHAR(5) NOT NULL DEFAULT '')
 SQLITE CLOSE
 
 SET PATH SCHEMAS dbf/sandbox/sqlschema
@@ -93,6 +97,11 @@ CLOSE ALL
 FORMULA "SS-T6-BEGIN"
 DDL SCHEMA FROM SQLITE dbf/sandbox/sqlschema/fx.sqlite TABLE v_people TO v_people.schema.json
 FORMULA "SS-T6-END"
+
+FORMULA "SS-T9-BEGIN"
+DDL SCHEMA FROM SQLITE dbf/sandbox/sqlschema/fx.sqlite TABLE defs TO defs.schema.json
+DDL VALIDATE defs.schema.json USING ../../src/cli/schema_json_v1.schema.json
+FORMULA "SS-T9-END"
 
 FORMULA "SS-T7-BEGIN"
 DDL SCHEMA FROM SQLITE dbf/sandbox/sqlschema/fx.sqlite TABLE odd_type TO r1.schema.json

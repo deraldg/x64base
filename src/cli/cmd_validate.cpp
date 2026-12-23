@@ -27,6 +27,7 @@
 //   VALIDATE UNIQUE USAGE
 //   VALIDATE UNIQUE FIELD <name> [IGNORE DELETED] [REPAIR] [REPORT TO <path>]
 //   VALIDATE UNIQUE KEY <name>|ALL [FOR <condition>]
+//   VALIDATE RULES [<field>|ALL] [FOR <condition>]
 //
 // examples:
 //   VALIDATE UNIQUE FIELD SID
@@ -34,15 +35,21 @@
 //   VALIDATE UNIQUE FIELD SID REPAIR
 //   VALIDATE UNIQUE FIELD SID REPORT TO tmp\sid_dupes.txt
 //   VALIDATE UNIQUE KEY ALL
+//   VALIDATE RULES
+//   VALIDATE RULES CODE FOR REGION = "WEST"
 //
 // notes:
 //   VALIDATE with no arguments prints usage.
 //   VALIDATE USAGE prints usage and does not scan or repair records.
 //   VALIDATE UNIQUE is delegated to the UNIQUE validator.
+//   VALIDATE RULES lists, per field with a rule, how many rows break it and the
+//   first of them, however the rows got in. It reads every live row whatever
+//   SET FILTER says, reads what is stored (not rows waiting for COMMIT), and
+//   changes nothing.
 //   REPAIR may mutate field values; use it intentionally.
 //
 // risk:
-//   scans_records: VALIDATE UNIQUE FIELD
+//   scans_records: VALIDATE UNIQUE FIELD, VALIDATE RULES
 //   writes_files: REPORT TO <path>
 //   mutates_table_data: VALIDATE UNIQUE ... REPAIR
 //
@@ -59,6 +66,7 @@
 #include "xbase.hpp"
 #include <cctype>
 #include "cli/command_output.hpp"
+#include "cli/rule_declare.hpp"
 
 void cmd_VALIDATE_UNIQUE(xbase::DbArea&, std::istringstream&);
 
@@ -74,6 +82,24 @@ static inline std::string upcopy(std::string s) {
     return s;
 }
 
+// VALIDATE RULES [<field>|ALL] [FOR <condition>]; `in` stands after RULES.
+static void validate_rules(xbase::DbArea& A, std::istringstream& in)
+{
+    std::string field, extra, for_text;
+    if (in >> field && upcopy(field) == "FOR") { extra = field; field.clear(); }
+    else in >> extra;
+    if (!extra.empty()) {
+        std::getline(in >> std::ws, for_text);
+        while (!for_text.empty() && std::isspace(static_cast<unsigned char>(for_text.back()))) for_text.pop_back();
+        if (upcopy(extra) != "FOR" || for_text.empty()) {
+            std::cout << "VALIDATE RULES: expected [<field>|ALL] [FOR <condition>]\n";
+            return;
+        }
+    }
+    if (!A.isOpen()) { std::cout << "VALIDATE RULES: no file open\n"; return; }
+    dottalk::constraints::rules::declare::report_breaches(A, field, for_text);
+}
+
 void cmd_VALIDATE(xbase::DbArea& A, std::istringstream& in)
 {
     std::streampos pos = in.tellg();
@@ -86,6 +112,11 @@ void cmd_VALIDATE(xbase::DbArea& A, std::istringstream& in)
 
     if (U == "USAGE" || U == "HELP" || U == "?") {
         print_validate_usage();
+        return;
+    }
+
+    if (U == "RULES") {
+        validate_rules(A, in);
         return;
     }
 

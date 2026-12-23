@@ -30,9 +30,9 @@
 // built from. Listed with the table's files (table_companions.hpp), so ERASE
 // takes it with the table.
 //
-// K2 builds and reads; no write keeps the index current yet. KEYS CHECK
-// rebuilds a stale index first. K3 adds the commit-point check that refuses a
-// duplicate and keeps the index current in the same hook. A build without
+// K2 builds and reads. K3 (below) refuses a write that would repeat a key and
+// keeps the index current in the same step; a stale index (the table changed
+// outside a checked write) is rebuilt before it is trusted. A build without
 // LMDB (DOTTALK_HAS_XINDEX=0) answers KEYS CHECK by reading the whole table.
 
 #pragma once
@@ -42,6 +42,9 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <map>
+#include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -85,5 +88,81 @@ bool build_index(xbase::DbArea& A, const KeyDef& k, KeyReport& rep, std::string&
 // Find the key's duplicates: from its index (rebuilt first when stale or
 // missing), or by reading the table when this build has no LMDB.
 bool check_key(xbase::DbArea& A, const KeyDef& k, KeyReport& rep, std::string& err);
+
+
+// ---------------------------------------------------------------------------
+// K3 (2026-12-23 PT, owner "I accept al of those reccomendatons"): a write that
+// would repeat a key is refused before anything is written, and the key index
+// is kept current by the write that passed the check.
+//
+// Which keys a write is checked against: every key above, plus each field
+// marked SET UNIQUE FIELD <f> ON as a one-part UNIQUE key (origin "SET UNIQUE
+// FIELD"). A one-field PRIMARY key stays with the AIF-156 gate: it is minted
+// and never edited.
+//
+// A NULL part leaves the row out of that key (ruling K-e). A BLANK part is a
+// value like any other (owner card "Should a blank field count as a key
+// value?" -> "Blank is a value", 2026-12-23 PT): two rows with a blank code
+// repeat the key, as in SQL and FoxPro. A row with no value yet holds NULL
+// (a nullable field), or gets its value before the first write (TABLE ON,
+// APPEND, REPLACE, COMMIT). A stored PRIMARY key is never changed (K-c).
+std::vector<KeyDef> write_keys(xbase::DbArea& A);
+
+// The row as the write would leave it: `values` overrides stored text by
+// 1-based field number, `nulls` makes fields NULL. Fields named in neither come
+// from the current record when `from_current`, else are blank (a new row).
+struct RowValues {
+    std::map<int, std::string> values;
+    std::set<int> nulls;
+    bool from_current = true;
+};
+
+// The key bytes that row would hold, or false when the row is left out.
+bool row_key(const xbase::DbArea& A, const KeyDef& k, const RowValues& row,
+             std::vector<std::uint8_t>& out);
+std::string row_key_text(const xbase::DbArea& A, const KeyDef& k, const RowValues& row);
+
+// One accepted key change, kept until the write lands, then applied to the
+// key index (index_after_write).
+struct KeyChange {
+    KeyDef key;
+    std::uint64_t recno = 0;
+    std::optional<std::vector<std::uint8_t>> before;
+    std::optional<std::vector<std::uint8_t>> after;
+};
+
+struct KeyRefusal {
+    std::string key_label;     // "unique key UQ_PO_LINE (PO_ID, LINE_NO)"
+    std::string value;         // "100, 1"
+    std::uint64_t other_recno = 0;
+    std::string reason;        // set instead for a refusal that is not a repeat
+    std::string message() const;   // "23000: ... would repeat ... held by record N"
+};
+
+// The rows of one write: recno 0 is a new row. `skip` holds record numbers
+// whose stored key does not count because this same write changes them.
+struct RowWrite {
+    std::uint64_t recno = 0;       // the existing row written, 0 for a new row
+    std::uint64_t new_recno = 0;   // a new row's number, when already known
+    RowValues row;
+};
+
+// Check a set of row writes against the stored rows and against each other.
+// The current record of A is read for each existing row (the cursor is put
+// back). True with `changes` filled when every key stays unique; false with
+// `refusal` when one would repeat, or with `err` when the check could not run
+// (the caller refuses the write then too: a check that cannot run is not a
+// pass).
+bool check_writes(xbase::DbArea& A, const std::vector<RowWrite>& writes,
+                  std::vector<KeyChange>& changes, KeyRefusal& refusal, std::string& err);
+
+// After the write landed: move each changed row's key in its index and stamp
+// the index as current again. A new row's record number is set by the caller
+// in KeyChange.recno before this runs. Any failure removes the stamp, so the
+// next check rebuilds instead of trusting a half-updated index.
+void index_after_write(xbase::DbArea& A, const std::vector<KeyChange>& changes);
+
+// Off switch for a session (DOTTALK_KEY_CHECK=0), for the old behaviour.
+bool key_check_enabled();
 
 } // namespace dottalk::keys

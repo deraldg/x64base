@@ -14579,6 +14579,15 @@ bool finish_dml_statement(bool implicit_scope,
     std::string error;
     DiagnosticCode commit_code = DiagnosticCode::Internal;
     if (!commit_sql_transaction(error, &commit_code)) {
+        // DQ-0149 K3: a constraint refusal (a repeated key, a REQUIRED field)
+        // ends an autocommit statement, as in SQL: the statement's changes are
+        // rolled back and the next statement runs. Nothing was written.
+        if (commit_code == DiagnosticCode::ConstraintViolation) {
+            if (sql_transaction_state().active) rollback_sql_transaction();
+            dml_error(commit_code) << "SQLSEL: " << verb << " refused -- " << error
+                                   << "; the statement was rolled back.\n";
+            return true;
+        }
         dml_error(commit_code) << "SQLSEL: " << verb << " commit failed -- " << error << ".\n";
         // AIF-177: name the held scope, so the refusal the NEXT DML meets is
         // not the first the user hears of it.

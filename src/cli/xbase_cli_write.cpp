@@ -37,8 +37,10 @@
 #include <exception>
 #include <string>
 #include <unordered_set>
+#include <vector>
 
 #include "cli/field_constraints.hpp"
+#include "cli/key_index.hpp"
 #include "xbase_field_getters.hpp"
 #include "cli/table_state.hpp"
 #include "workarea_util.hpp"
@@ -85,6 +87,26 @@ bool gate(const DbArea& area, int field1, const std::string& stored_value,
         return true;
     }
     if (err) *err = constraint_error;
+    return false;
+}
+
+// DQ-0149 K3: a direct (TABLE OFF) write of one field on the current record
+// may not repeat a key. False with err when the key check refuses it.
+bool key_gate(DbArea& area, int field1, const std::string* value, bool make_null,
+              std::vector<dottalk::keys::KeyChange>& changes, std::string* err)
+{
+    std::uint64_t recno = 0;
+    try { recno = area.recno64(); } catch (...) { recno = 0; }
+    if (recno == 0) return true;   // the write itself refuses "no current record"
+    dottalk::keys::RowWrite w;
+    w.recno = recno;
+    if (make_null) w.row.nulls.insert(field1);
+    else if (value) w.row.values[field1] = *value;
+    else w.row.values[field1] = std::string();
+    dottalk::keys::KeyRefusal refusal;
+    std::string kerr;
+    if (dottalk::keys::check_writes(area, {w}, changes, refusal, kerr)) return true;
+    if (err) *err = kerr.empty() ? refusal.message() : ("the key check could not run: " + kerr);
     return false;
 }
 
@@ -169,6 +191,10 @@ bool replaceFieldStored(DbArea& area, int field1, const std::string& stored_valu
 
     // TABLE OFF -- the engine mutation funnel owns the record lock, the
     // physical write, and the CDX/LMDB replace-snapshot update.
+    // DQ-0149 K3: first, the write may not repeat a key.
+    std::vector<dottalk::keys::KeyChange> key_changes;
+    if (!key_gate(area, field1, &stored_value, false, key_changes, err)) return false;
+
     std::string before;
     std::string after;
     try { before = area.get(field1); } catch (...) { before.clear(); }
@@ -192,6 +218,7 @@ bool replaceFieldStored(DbArea& area, int field1, const std::string& stored_valu
 
     try { after = area.get(field1); } catch (...) { after.clear(); }
     if (area0 >= 0 && before != after) dottalk::table::mark_stale_field(area0, field1);
+    dottalk::keys::index_after_write(area, key_changes);
 
     // True with a non-empty err means the record IS on disk but index
     // maintenance afterwards failed. Pass it up unflattened and mark the field
@@ -268,6 +295,10 @@ bool replaceFieldNull(DbArea& area, int field1, bool make_null, std::string* err
         return true;
     }
 
+    // DQ-0149 K3: a NULL leaves the row out of a key; NOT NULL makes it blank.
+    std::vector<dottalk::keys::KeyChange> key_changes;
+    if (!key_gate(area, field1, nullptr, make_null, key_changes, err)) return false;
+
     std::string write_err;
     bool ok = false;
     try {
@@ -286,6 +317,7 @@ bool replaceFieldNull(DbArea& area, int field1, bool make_null, std::string* err
     }
 
     if (area0 >= 0) dottalk::table::mark_stale_field(area0, field1);
+    dottalk::keys::index_after_write(area, key_changes);
 
     // Same three-state return as the value path: written, but index not
     // maintained.

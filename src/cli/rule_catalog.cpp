@@ -184,8 +184,16 @@ void parse_binding_value(const std::string& raw, Binding& b, std::vector<std::st
             b.ov.message = trim_copy(rest.substr(eq + 1));
             break;
         }
+        if (key == "DEFAULT" && eq + 1 < rest.size() && rest[eq + 1] == '"') {
+            // A default may hold spaces: DEFAULT="Net 30".
+            const std::size_t end = rest.find('"', eq + 2);
+            b.ov.default_value = rest.substr(eq + 2, end == std::string::npos ? end : end - eq - 2);
+            rest = end == std::string::npos ? std::string() : trim_copy(rest.substr(end + 1));
+            continue;
+        }
         const std::string val = tok.substr(eq + 1);
-        if (key == "MIN") b.ov.min_value = val;
+        if (key == "DEFAULT") b.ov.default_value = val;
+        else if (key == "MIN") b.ov.min_value = val;
         else if (key == "MAX") b.ov.max_value = val;
         else if (key == "ENUM" || key == "IN") b.ov.enum_csv = val;
         else if (key == "PATTERN") b.ov.pattern = val;
@@ -279,9 +287,10 @@ void load_catalog(Database& db)
 
     scan_table(bind_path, db.warnings, [&](const xbase::DbArea& a) {
         static const char* kCols[] = {"TABLE_NAME", "FIELD_NAME", "RULE_NAME", "ACTIVE", "MIN_VAL",
-                                      "MAX_VAL", "ENUM_VALS", "PATTERN", "MESSAGE", "REQ_OVR", "UNIQUE_FLG"};
-        int i[11];
-        for (int k = 0; k < 11; ++k) i[k] = field_index0(a, kCols[k]);
+                                      "MAX_VAL", "ENUM_VALS", "PATTERN", "MESSAGE", "REQ_OVR", "UNIQUE_FLG",
+                                      "DEF_VAL"};   // absent in a catalog made before RD3
+        int i[12];
+        for (int k = 0; k < 12; ++k) i[k] = field_index0(a, kCols[k]);
         if (up_copy(col(a, i[3])) != "T") return;
         Binding b;
         b.table = up_copy(col(a, i[0]));
@@ -295,6 +304,7 @@ void load_catalog(Database& db)
         b.ov.message = opt_col(a, i[8]);
         b.ov.required = opt_col(a, i[9]);
         b.unique = up_copy(col(a, i[10])) == "T";
+        b.ov.default_value = opt_col(a, i[11]);
         db.bindings[b.table][b.field] = std::move(b);
     });
 }
@@ -709,6 +719,10 @@ FieldConstraint apply_overrides(const FieldConstraint& base, const Overrides& ov
     if (ov.required) {
         c.required = (*ov.required == "T");
         value_changed = true;
+    }
+    // A default is not a limit, so it leaves the refusal's message alone.
+    if (ov.default_value) {
+        if (*ov.default_value == "-") c.default_value.reset(); else c.default_value = *ov.default_value;
     }
     if (ov.message) {
         c.message = (*ov.message == "-") ? std::string() : *ov.message;

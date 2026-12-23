@@ -67,8 +67,9 @@ struct Overrides {
     std::optional<std::string> pattern;
     std::optional<std::string> message;
     std::optional<std::string> required;   // "T"/"F"/"-"
+    std::optional<std::string> default_value;   // RD3: this table's own DEFAULT
     bool any() const noexcept {
-        return min_value || max_value || enum_csv || pattern || message || required;
+        return min_value || max_value || enum_csv || pattern || message || required || default_value;
     }
 };
 

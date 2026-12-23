@@ -67,9 +67,11 @@ bool now_expression(char type, const std::string& word, std::string& expression)
 }
 
 // The default as the field stores it. False with `error` when it cannot be.
-bool resolve_default(xbase::DbArea& area, int field1, const std::string& text,
+// `rule` is the constraint the default belongs to; it need not be bound yet.
+bool resolve_default(xbase::DbArea& area, int field1, const dottalk::constraints::FieldConstraint& rule,
                      std::string& value, std::string& error)
 {
+    const std::string& text = *rule.default_value;
     const auto& field = area.fields()[static_cast<std::size_t>(field1 - 1)];
     const char type = static_cast<char>(std::toupper(static_cast<unsigned char>(field.type)));
     if (type == 'M' || type == 'G' || type == 'P' || type == 'W' ||
@@ -101,7 +103,7 @@ bool resolve_default(xbase::DbArea& area, int field1, const std::string& text,
     }
     if (!dottalk::fieldstore::validate_and_normalize(area, field1, value, error)) return false;
     // The rule's own range, list and pattern apply to its default too.
-    return dottalk::constraints::validate_field_constraint_for_store(area, field1, value, error);
+    return dottalk::constraints::validate_value_against(rule, area, field1, value, error);
 }
 
 } // namespace
@@ -133,7 +135,7 @@ Rules Rules::load(xbase::DbArea& area)
         // A PRIMARY key is numbered, never given a fixed value.
         if (c->default_value && up_trim(unique_reg::primary_field(area)) != upper) {
             std::string value;
-            if (resolve_default(area, field1, *c->default_value, value, f.fill_error))
+            if (resolve_default(area, field1, *c, value, f.fill_error))
                 f.fill = std::move(value);
             else if (f.fill_error.empty())
                 f.fill_error = "the value cannot be stored";
@@ -141,6 +143,34 @@ Rules Rules::load(xbase::DbArea& area)
         if (f.required || f.fill || !f.fill_error.empty()) out.fields_.push_back(std::move(f));
     }
     return out;
+}
+
+bool default_fits(xbase::DbArea& area, int field1, const dottalk::constraints::FieldConstraint& c, std::string& error)
+{
+    std::string value;
+    return !c.default_value || resolve_default(area, field1, c, value, error);
+}
+
+std::string column_def(char type, const std::string& default_value)
+{
+    if (blank(default_value)) return {};
+    const std::string word = up_trim(default_value);
+    std::string expression;
+    switch (type) {
+    case 'N': case 'F': case 'I': case 'B': case 'Y':
+        return default_value;
+    case 'L':
+        return word == "T" || word == ".T." || word == "Y" || word == "TRUE" || word == "1" ? "1" : "0";
+    case 'D':
+    case 'T':
+        if (now_expression(type, word, expression)) return type == 'D' ? "CURRENT_DATE" : "CURRENT_TIMESTAMP";
+        break;
+    default:
+        break;
+    }
+    std::string out = "'";
+    for (const char ch : default_value) { out += ch; if (ch == '\'') out += ch; }
+    return out + "'";
 }
 
 bool Rules::complete(Row& row, std::vector<int>& filled, std::string& error) const

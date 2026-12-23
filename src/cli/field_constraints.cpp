@@ -291,8 +291,12 @@ bool validate_field_constraint_for_store(const xbase::DbArea& A,
 
     const auto c_opt = constraint_for_field(A, field1);
     if (!c_opt) return true;
+    return validate_value_against(*c_opt, A, field1, stored_value, err_out);
+}
 
-    const FieldConstraint& c = *c_opt;
+bool validate_value_against(const FieldConstraint& c, const xbase::DbArea& A, int field1,
+                            const std::string& stored_value, std::string& err_out)
+{
     const std::string field_name = describe_field(A, field1);
     const std::string value = trim_copy(stored_value);
 

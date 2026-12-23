@@ -38,6 +38,7 @@
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> [EMIT SIDECARS] SEED ODBC <alias> [LIMIT <n>] QUERY <select ...>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED BLANK <n>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> EMIT SIDECARS
+//   DDL CREATE DBF <out.dbf> FROM <schema.json> WITH RULES
 //   DDL DISPLAY FROM <schema.json> TO <table.dbf>
 //   DDL SCHEMA FROM SQLITE <db> TABLE <table> TO <schema.json>
 //   DDL SCHEMA FROM SQLITE <db> TABLE <table> TO <schema.json> OVERWRITE
@@ -63,6 +64,16 @@
 //   Relative schema inputs resolve under SCHEMAS.
 //   Relative FETCH outputs resolve under SCHEMAS.
 //   Relative CREATE DBF outputs resolve under TMP.
+//   SCHEMA FROM SQLITE keeps a column's DEFAULT when it is a plain value, today
+//   or now; any other is listed in the file's x-sqlite.skipped.
+//   A field's "required": true and "default": <value> become REQUIRED and
+//   DEFAULT rules of the new table, stored before the SEED so its rows obey
+//   them; a refused seed takes them back (AIF-184 RD3). They are stored when the
+//   table's database already keeps a rule catalog (SYSRULE/SYSRULEBIND), or when
+//   WITH RULES is given, which makes one; otherwise a note says they were not.
+//   A default is a plain value, DATE() in a D field or DATETIME() in a T field,
+//   and one that does not fit its field is refused before anything is written.
+//   WITH RULES goes before SEED ODBC ... QUERY.
 //   EMIT SIDECARS writes companion schema, load, and index metadata files;
 //   the .ddl.json carries the schema's "relations" as declared.
 //   A schema's top-level "primary_key" (an array of ONE field name; x64 stores
@@ -131,6 +142,9 @@
 #include "cli/table_companions.hpp"
 #include "cli/display_catalog.hpp"
 #include "cli/key_catalog.hpp"
+#include "cli/append_support.hpp"
+#include "cli/ddl_rules.hpp"
+#include "cli/new_row.hpp"
 #include "memo/memo_auto.hpp"   // cli_memo::memo_auto_on_use -- SEED CSV memo attach (AIF-206)
 #include "security/token_crypto.hpp"   // sha256_hex_file -- SEED source identity (AIF-206)
 #include "cli/ddl_schema_sqlite.hpp"    // DDL SCHEMA FROM SQLITE (AIF-206 M3 S2)
@@ -812,6 +826,9 @@ static bool validate_schema_v1_contract(const json& schema,
                                          "expected boolean, got " +
                                              json_type_name(fld["nullable"]));
                 }
+                cli_ddl::check_field_rules(fld, type, [&](const std::string& key, const std::string& why) {
+                    add_validation_error(errors, path + "." + key, why);
+                });
                 // AIF-206: optional original column name from the source file.
                 if (fld.contains("source_name")) {
                     if (!fld["source_name"].is_string()) {
@@ -1283,6 +1300,14 @@ static void append_blank_records(const fs::path& out_dbf,
 
     xbase::DbArea area;
     area.open(s8(out_dbf));
+    // AIF-184 RD3: a table whose schema declares REQUIRED or DEFAULT gets its
+    // blank rows as APPEND n gives them (defaults filled, REQUIRED refused).
+    if (dottalk::newrow::Rules::load(area).any()) {
+        const bool ok = dottalk_append_many_raw(area, count);
+        area.close();
+        if (!ok) throw std::runtime_error("the blank rows were refused");
+        return;
+    }
     // Bulk-write lane PR 3 (2026-12-14 PT): blank rows through the one row
     // writer (cli/bulk_rows.hpp), the bytes appendBlank() writes, in chunks.
     {
@@ -1363,7 +1388,8 @@ static int ddl_create_dbf_real(
     const std::string& seed_format,     // "CSV", "JSON", "NDJSON", "GEOJSON", "GEOJSONSEQ", "VCARD", "VCARDPROP", "GED*" or "SQLITE TABLE t"
     uint32_t           seed_blank,
     const fs::path&    rejects_csv,
-    bool               emit_sidecars)
+    bool               emit_sidecars,
+    bool               with_rules)
 {
     if (!file_exists(schema)) {
         std::cout << "DDL CREATE DBF: schema file not found: " << s8(schema) << "\n";
@@ -1423,6 +1449,18 @@ static int ddl_create_dbf_real(
                 return 1;
             }
             pk_fields1.push_back(f1);
+        }
+    }
+
+    // AIF-184 RD3: decided here, before the old table is touched.
+    cli_ddl::SchemaRules schema_rules;
+    {
+        std::string why;
+        if (!schema_rules.plan(out_dbf, schema, declared_pk_parts.size() == 1 ? declared_pk : std::string(),
+                               with_rules,
+                               [&](const fs::path& p) { write_empty_dbf(p, fields, flavor); }, why)) {
+            std::cout << "DDL CREATE DBF: REFUSED -- " << why << ". Nothing was written.\n";
+            return 1;
         }
     }
 
@@ -1502,6 +1540,33 @@ static int ddl_create_dbf_real(
         return 1;
     }
 
+    // Remove what this CREATE wrote: its rules, the DBF, and any companion (the
+    // memo store) that was not there before it ran.
+    auto remove_new_table = [&]() {
+        schema_rules.undo();
+        std::error_code ec;
+        fs::remove(out_dbf, ec);
+        for (const auto& c : dottalk::tablefiles::same_stem_companions(out_dbf)) {
+            std::error_code ec2;
+            if (!fs::exists(c, ec2) || ec2) continue;
+            if (std::find(companions_before.begin(), companions_before.end(), c) !=
+                companions_before.end()) continue;
+            fs::remove_all(c, ec2);
+            if (ec2 && !ec) ec = ec2;
+        }
+        return ec;
+    };
+
+    {
+        std::string why;
+        if (!schema_rules.store(why)) {
+            (void)remove_new_table();
+            std::cout << "DDL CREATE DBF: the schema's rules could not be stored (" << why
+                      << "); the new table was removed.\n";
+            return 1;
+        }
+    }
+
     uint32_t rows_written = 0;
     uint32_t rows_rejected = 0;
 
@@ -1515,8 +1580,7 @@ static int ddl_create_dbf_real(
                 // AIF-206 M3 (found by SQLITE_IMPORT, 2026-12-16): the empty
                 // table was already written above; a missing source left it
                 // behind. Remove it, as every other refused SEED does.
-                std::error_code ec;
-                fs::remove(out_dbf, ec);
+                (void)remove_new_table();
                 std::cout << "DDL CREATE DBF: SEED " << seed_format << " source not found: "
                           << s8(seed_csv) << "; the new table was removed.\n";
                 return 1;
@@ -1526,8 +1590,7 @@ static int ddl_create_dbf_real(
             // and primary-key rules. A refused import removes the new table,
             // so a refused CREATE leaves nothing behind.
             if (!seed_odbc && s8(seed_csv).find(' ') != std::string::npos) {
-                std::error_code ec;
-                fs::remove(out_dbf, ec);
+                (void)remove_new_table();
                 std::cout << "DDL CREATE DBF: SEED " << seed_format << " path holds a space, which IMPORTSQL FILE "
                              "cannot read; the new table was removed.\n";
                 return 1;
@@ -1575,18 +1638,7 @@ static int ddl_create_dbf_real(
             // mistake (AIF-205 C1).
             const bool zero_rows_ok = seed_format.rfind("GED", 0) == 0 || seed_odbc;
             if (!import_ok || (rows_written == 0 && !zero_rows_ok)) {
-                // Remove what this CREATE wrote: the DBF and any companion
-                // (the memo store) that was not there before it ran.
-                std::error_code ec;
-                fs::remove(out_dbf, ec);
-                for (const auto& c : dottalk::tablefiles::same_stem_companions(out_dbf)) {
-                    std::error_code ec2;
-                    if (!fs::exists(c, ec2) || ec2) continue;
-                    if (std::find(companions_before.begin(), companions_before.end(), c) !=
-                        companions_before.end()) continue;
-                    fs::remove_all(c, ec2);
-                    if (ec2 && !ec) ec = ec2;
-                }
+                const std::error_code ec = remove_new_table();
                 std::cout << "DDL CREATE DBF: SEED " << seed_format << " "
                           << (import_ok ? "loaded no rows" : "import did not finish (IMPORT: OK not reached)")
                           << "; the new table was removed"
@@ -1595,7 +1647,11 @@ static int ddl_create_dbf_real(
             }
         }
     } catch (const std::exception& ex) {
-        std::cout << "DDL CREATE DBF: seeding failed: " << ex.what() << "\n";
+        const bool blank = seed_blank > 0;   // its rows can be refused by a REQUIRED rule
+        if (blank) (void)remove_new_table();
+        else schema_rules.undo();
+        std::cout << "DDL CREATE DBF: seeding failed: " << ex.what()
+                  << (blank ? "; the new table was removed" : "") << "\n";
         return 1;
     }
 
@@ -1616,15 +1672,7 @@ static int ddl_create_dbf_real(
             stamp_err = ex.what();
         }
         if (!stamped) {
-            std::error_code ec;
-            fs::remove(out_dbf, ec);
-            for (const auto& c : dottalk::tablefiles::same_stem_companions(out_dbf)) {
-                std::error_code ec2;
-                if (!fs::exists(c, ec2) || ec2) continue;
-                if (std::find(companions_before.begin(), companions_before.end(), c) !=
-                    companions_before.end()) continue;
-                fs::remove_all(c, ec2);
-            }
+            (void)remove_new_table();
             std::cout << "DDL CREATE DBF: primary_key " << declared_pk << " could not be stamped ("
                       << stamp_err << "); the new table was removed.\n";
             return 1;
@@ -1823,10 +1871,11 @@ static int ddl_create_dbf_real(
     // Shown only when the schema declares a key (2026-12-17), same reason.
     if (!declared_pk.empty()) {
         ok << "\n  primary_key = " << declared_pk;
-        if (declared_pk_parts.size() >= 2) ok << " (declared; duplicates are not refused yet)";
+        if (declared_pk_parts.size() >= 2) ok << " (refused by REPLACE, COMMIT and SQLSEL so far)";
     }
     if (emit_sidecars && !declared_relations.empty())
         ok << "\n  relations = " << declared_relations.size() << " (copied into " << table << ".ddl.json)";
+    if (const std::string line = schema_rules.report(); !line.empty()) ok << "\n  " << line;
     ok << "\n";
     std::cout << ok.str();
     const int drc = ddl_apply_display(out_dbf, schema, "DDL CREATE DBF");
@@ -1939,7 +1988,7 @@ static int ddl_apply_keys(const fs::path& dbf, const fs::path& schema, const cha
     }
     for (const auto& k : keys) {
         std::cout << "  unique key " << k.name << " = " << dottalk::keys::join_fields(k)
-                  << " (declared; duplicates are not refused yet)\n";
+                  << " (refused by REPLACE, COMMIT and SQLSEL so far)\n";
     }
     std::cout << "  keys = " << written << " written, " << unchanged << " unchanged\n";
     return 0;
@@ -1960,7 +2009,7 @@ static void print_ddl_usage()
         << "      [SEED SQLITE <db> TABLE <t>]\n"
         << "      [SEED ODBC <alias> [LIMIT <n>] TABLE <t> | QUERY <select ...>]  (last)\n"
         << "      [SEED BLANK <n>]\n"
-        << "      [EMIT SIDECARS]\n"
+        << "      [EMIT SIDECARS] [WITH RULES]\n"
         << "  DDL DISPLAY FROM <schema.json> TO <table.dbf>\n"
         << "  DDL SCHEMA FROM SQLITE <db> TABLE <table> TO <schema.json> [OVERWRITE]\n"
         << "Path rules:\n"
@@ -1972,6 +2021,8 @@ static void print_ddl_usage()
         << "  - CREATE DBF refuses existing output unless OVERWRITE is supplied.\n"
         << "  - CREATE DBF ... OVERWRITE retires the old table's indexes, LMDB envs, memo store and journal.\n"
         << "  - OVERWRITE refuses for a table outside the DBF folder while a same-named index lies in the shared INDEXES or LMDB folders.\n"
+        << "  - A field's \"required\" and \"default\" become rules when the table's database\n"
+        << "    keeps a rule catalog; WITH RULES makes one.\n"
         << "  - EMIT SIDECARS writes companion schema/load/index metadata.\n"
         << "  - SEED JSON|NDJSON loads flat objects by key (IMPORTSQL FILE ... FORMAT).\n"
         << "  - SEED GEOJSON|GEOJSONSEQ loads features: properties by key, id, and the\n"
@@ -2151,6 +2202,7 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
         uint32_t    seed_blank = 0;
         std::string rejects_raw;
         bool emit_sidecars = false;
+        bool with_rules = false;
 
         while (iss && !iss.eof()) {
             std::streampos p = iss.tellg();
@@ -2246,6 +2298,15 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
                 continue;
             }
 
+            if (tok == "WITH") {
+                if (up(read_word(iss)) != "RULES") {
+                    std::cout << "DDL CREATE DBF: expected RULES after WITH\n";
+                    return;
+                }
+                with_rules = true;
+                continue;
+            }
+
             if (tok == "EMIT") {
                 const std::string sc_kw = up(read_word(iss));
                 if (sc_kw != "SIDECARS") {
@@ -2284,7 +2345,7 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
                                             : resolve_seed_csv_input(seed_csv_raw);
         const fs::path rejects_csv = rejects_raw.empty() ? fs::path{} : resolve_rejects_output(rejects_raw);
 
-        (void)ddl_create_dbf_real(out_dbf, schema, flavor, overwrite, seed_csv, seed_format, seed_blank, rejects_csv, emit_sidecars);
+        (void)ddl_create_dbf_real(out_dbf, schema, flavor, overwrite, seed_csv, seed_format, seed_blank, rejects_csv, emit_sidecars, with_rules);
         return;
     }
 

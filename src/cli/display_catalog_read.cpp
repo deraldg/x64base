@@ -251,6 +251,12 @@ int overlay_all(const xbase::DbArea& A, std::vector<cli::fielddisp::FieldDescrip
 {
     source.clear();
     if (!A.isOpen()) { source = "none (no table open)"; return 0; }
+    for (auto& d : ds) {
+        const auto c = rules::constraint_for_field(A, d.ordinal);
+        if (!c || d.primary) continue;   // the file numbers a primary key itself
+        d.required = c->required;
+        d.default_value = c->default_value.value_or("");
+    }
     const auto chain = rules::schemas_chain_for_area(A);
     if (chain.empty()) {
         source = "none (the table is not in a database with a schemas folder)";

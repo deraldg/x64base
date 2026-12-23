@@ -355,6 +355,10 @@ DESCRIBE <object> [AS JSON | TABLE <name> | TEXT] [FIT <cols>x<rows>] [LOCALE <i
 }
 ```
 
+Since 2026-12-23 (AIF-184 RD3) a field may also carry `"required": true` and
+`"default": "<value>"`, from its rule in the table's own database. They are
+facts, so they have no `prov`, and they are left out when not set.
+
 Rules:
 
 1. **Every hint carries `prov`**: `stored`, `domain:<name>`,

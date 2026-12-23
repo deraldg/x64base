@@ -1983,7 +1983,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "SQLITE_SCHEMA",
         "sqlite_schema_regression.dts",
-        "DDL SCHEMA FROM SQLITE: ONE SQLITE TABLE OR VIEW -> schema_json_v1 (2026-12-16 PT, AIF-206 data formats lane M3 step S2; owner-approved plan with rulings S-a..S-f). DDL SCHEMA FROM SQLITE <db> TABLE <t> TO <schema.json> [OVERWRITE] opens the database READ-ONLY (sqlite_open_mode ReadOnly, PR 294: a path typo fails, it never creates an empty file) and writes a schema from the columns' DECLARED types through the one written rule in include/sqlite/sqlite_type_map.hpp (ruling S-b: no type guessing from values) -- the rule the Chinook mirror generator already used, widened with SQLite's own affinity names: INTEGER family -> I, BIGINT -> N(20,0), NUMERIC(p,s) -> N(p+2,s), REAL/DOUBLE/FLOAT -> B, CHAR family (n) -> C(n) with no 254 clamp, TEXT/CLOB -> M, DATE -> D, DATETIME/TIMESTAMP -> T, BOOLEAN -> L. NOT NULL or a primary-key column is required, every other field nullable; a column name that is not an identifier becomes the IMPORTSQL header name (Person ID -> PERSON_ID) and EVERY field keeps the column name as source_name; plain indexes become CNX indexes (expression and partial indexes are skipped and listed in x-sqlite.skipped); foreign keys become SOFT relations with their ON DELETE/UPDATE. The file is written to a side name and renamed into place. SqliteSchemaV1 grades five blocks by required lines and four true markers: SS-T1 every declared type of the PEOPLE fixture maps (2 indexes, 1 relation, 1 skipped); SS-T2 DDL VALIDATE accepts the output; SS-T3 DDL CREATE DBF X64 builds a table from it; SS_T4 both files exist; SS_T5 a row written through the field names (PERSON_ID, a 300-byte C field); SS-T6 a view maps; SS-T7 seven refusals each ending 'Nothing was written.' (a type outside the rule, POINT -- a BLOB column maps to W since DQ-0084 B3 -- no declared type, NUMERIC without (p,s), two columns becoming one field, unknown table, missing file, existing output without OVERWRITE); SS_T8 no refused output exists and the missing database was not created. The fixture database is built in the script with SQLITE EXEC, so no binary file is kept in the tree; its hash differs by SQLite version and is not pinned. Disposable files in dbf/sandbox/sqlschema removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        "DDL SCHEMA FROM SQLITE: ONE SQLITE TABLE OR VIEW -> schema_json_v1 (2026-12-16 PT, AIF-206 data formats lane M3 step S2; owner-approved plan with rulings S-a..S-f). DDL SCHEMA FROM SQLITE <db> TABLE <t> TO <schema.json> [OVERWRITE] opens the database READ-ONLY (sqlite_open_mode ReadOnly, PR 294: a path typo fails, it never creates an empty file) and writes a schema from the columns' DECLARED types through the one written rule in include/sqlite/sqlite_type_map.hpp (ruling S-b: no type guessing from values) -- the rule the Chinook mirror generator already used, widened with SQLite's own affinity names: INTEGER family -> I, BIGINT -> N(20,0), NUMERIC(p,s) -> N(p+2,s), REAL/DOUBLE/FLOAT -> B, CHAR family (n) -> C(n) with no 254 clamp, TEXT/CLOB -> M, DATE -> D, DATETIME/TIMESTAMP -> T, BOOLEAN -> L. NOT NULL or a primary-key column is required, every other field nullable; a column name that is not an identifier becomes the IMPORTSQL header name (Person ID -> PERSON_ID) and EVERY field keeps the column name as source_name; plain indexes become CNX indexes (expression and partial indexes are skipped and listed in x-sqlite.skipped); foreign keys become SOFT relations with their ON DELETE/UPDATE. The file is written to a side name and renamed into place. SqliteSchemaV1 grades six blocks by required lines and four true markers: SS-T1 every declared type of the PEOPLE fixture maps (2 indexes, 1 relation, 1 skipped); SS-T2 DDL VALIDATE accepts the output; SS-T3 DDL CREATE DBF X64 builds a table from it; SS_T4 both files exist; SS_T5 a row written through the field names (PERSON_ID, a 300-byte C field); SS-T6 a view maps; SS-T7 seven refusals each ending 'Nothing was written.' (a type outside the rule, POINT -- a BLOB column maps to W since DQ-0084 B3 -- no declared type, NUMERIC without (p,s), two columns becoming one field, unknown table, missing file, existing output without OVERWRITE); SS_T8 no refused output exists and the missing database was not created; SS-T9 (AIF-184 RD3) a plain DEFAULT, today and now are kept, and an expression, a memo default and empty text are listed as skipped. The fixture database is built in the script with SQLITE EXEC, so no binary file is kept in the tree; its hash differs by SQLite version and is not pinned. Disposable files in dbf/sandbox/sqlschema removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::SqliteSchemaV1,
@@ -2748,7 +2748,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "REQUIRED_DEFAULT",
         "required_default_regression.dts",
-        "WHAT REQUIRED AND DEFAULT MUST MAKE TRUE ON EVERY NEW ROW (2026-12-23 PT, AIF-184 phase RD0; owner card 'Approve both, start tests'; plan docs/maintenance/X64_REQUIRED_DEFAULT_SCOPING_V1.md, rulings RD-a..RD-i). Written FIRST, in the KEYS shape. RD1 (2026-12-23 PT, owner card 'Start this step') made SQLSEL INSERT and COMMIT fill DEFAULTs and refuse a new row whose REQUIRED field has no value; RD2 (same day, card 'Start building required and default values for APPEND and imports?') did the same for APPEND, APPEND n, APPEND RAW, the TABLE OFF legacy INSERT, IMPORT and IMPORTSQL (so DDL SEED), refuses SQLSEL UPDATE ... SET f = NULL on a REQUIRED field, and made APPEND under TABLE ON wait for COMMIT. DDL and RULE BIND do not declare the rules yet (RD3). Part A, guards RQD_G1..G14, must read green on every build: each proves a verb really writes, and G7 pins that a given zero or empty text is kept (RD-c). Part B, thirty-five arms RQD_T1..T35, state the TARGET on SQLSEL INSERT and UPDATE, legacy INSERT, IMPORT, IMPORTSQL, APPEND BLANK, APPEND n, COMMIT, ROLLBACK, RULE BIND and DDL CREATE. T30..T35 cover rows waiting under TABLE ON: not in the file, dropped by ROLLBACK, still current after COUNT and LIST, and one unfinished row holding the whole COMMIT. RequiredDefaultV1 is a ratchet in both directions on kReqdefAcceptanceExpected (0 at RD0, 11 at RD1, 31 at RD2): each phase that turns arms green bumps it in its own PR. NOT CLAIMED: COPY and SORT, ODBC and the server, NOCHECK, BROWSE. Fixture systems/reqdef_fixture; tables and rule catalog erased at both ends; mints no workspace catalog row. Explicit-run while Part B is red.",
+        "WHAT REQUIRED AND DEFAULT MUST MAKE TRUE ON EVERY NEW ROW (2026-12-23 PT, AIF-184 phase RD0; owner card 'Approve both, start tests'; plan docs/maintenance/X64_REQUIRED_DEFAULT_SCOPING_V1.md, rulings RD-a..RD-i). Written FIRST, in the KEYS shape. RD1 (2026-12-23 PT, owner card 'Start this step') made SQLSEL INSERT and COMMIT fill DEFAULTs and refuse a new row whose REQUIRED field has no value; RD2 (same day, card 'Start building required and default values for APPEND and imports?') did the same for APPEND, APPEND n, APPEND RAW, the TABLE OFF legacy INSERT, IMPORT and IMPORTSQL (so DDL SEED), refuses SQLSEL UPDATE ... SET f = NULL on a REQUIRED field, and made APPEND under TABLE ON wait for COMMIT. RD3 (same day, owner 'yes, and ok') declares them: RULE BIND ... DEFAULT per table, REQUIRED over blank rows refused with the rows listed unless NOCHECK, VALIDATE RULES, and a table schema's required and default stored as rules by DDL CREATE before its SEED (WITH RULES makes the catalog). Part A, guards RQD_G1..G15, must read green on every build: each proves a verb really writes, and G7 pins that a given zero or empty text is kept (RD-c). Part B, forty-eight arms RQD_T1..T48, state the TARGET on SQLSEL INSERT and UPDATE, legacy INSERT, IMPORT, IMPORTSQL, APPEND BLANK, APPEND n, COMMIT, ROLLBACK, RULE BIND and DDL CREATE. T30..T35 cover rows waiting under TABLE ON: not in the file, dropped by ROLLBACK, still current after COUNT and LIST, and one unfinished row holding the whole COMMIT. The rule catalog starts without the DEF_VAL column of SYSRULEBIND, so the upgrade is crossed on every run. RequiredDefaultV1 is a ratchet in both directions on kReqdefAcceptanceExpected (0 at RD0, 11 at RD1, 31 at RD2, 48 at RD3): each phase that turns arms green bumps it in its own PR. NOT CLAIMED: COPY and SORT, ODBC and the server, BROWSE. Fixture systems/reqdef_fixture; tables and rule catalog erased at both ends; mints no workspace catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::RequiredDefaultV1,
@@ -12925,7 +12925,7 @@ bool validate_for_bang_not(const std::string& transcript)
 // turning red again fails it too.
 // K1 (2026-12-23 PT): 0 -> 2. T8 and T9 went green: DDL VALIDATE accepts and
 // DDL CREATE builds a two-field primary key (declared, not enforced).
-constexpr int kKeysAcceptanceExpected = 2;
+constexpr int kKeysAcceptanceExpected = 5;
 
 bool validate_keys_policy(const std::string& transcript)
 {
@@ -13041,7 +13041,7 @@ bool validate_keys_policy(const std::string& transcript)
         }
         bool line_ok = false, pk1 = false, pk2 = false;
         for (const auto& d : desc) {
-            if (d.find("primary key: PLAYLIST, TRACK (declared; duplicates are not refused yet)") != std::string::npos) line_ok = true;
+            if (d.find("primary key: PLAYLIST, TRACK (refused by REPLACE, COMMIT and SQLSEL so far)") != std::string::npos) line_ok = true;
             if (d.find("PLAYLIST") != std::string::npos && d.find("PK 1/2") != std::string::npos) pk1 = true;
             if (d.find("TRACK") != std::string::npos && d.find("PK 2/2") != std::string::npos) pk2 = true;
         }
@@ -13061,8 +13061,8 @@ bool validate_keys_policy(const std::string& transcript)
             std::cout << L << ": FAIL -- " << uerr << "\n";
             return false;
         }
-        const std::string want = "UQ_PO_LINE = PO_ID, LINE_NO (declared; duplicates are not refused yet)";
-        const std::string want_desc = "unique key UQ_PO_LINE: PO_ID, LINE_NO (declared; duplicates are not refused yet)";
+        const std::string want = "UQ_PO_LINE = PO_ID, LINE_NO (refused by REPLACE, COMMIT and SQLSEL so far)";
+        const std::string want_desc = "unique key UQ_PO_LINE: PO_ID, LINE_NO (refused by REPLACE, COMMIT and SQLSEL so far)";
         bool valid = false, created = false, stored = false, described = false;
         for (const auto& u : uq) {
             if (u.find("DDL VALIDATE: OK") != std::string::npos) valid = true;
@@ -13078,11 +13078,13 @@ bool validate_keys_policy(const std::string& transcript)
             return false;
         }
     }
-    // G14 (K2, 2026-12-23 PT): VALIDATE UNIQUE KEY finds the repeated
-    // two-field key through the key's own index, SET UNIQUE lists the key, FOR
-    // checks part of the table, and SET FILTER hides no row from the check (a
-    // note says so). Graded on the text both index sources print ("key index"
-    // with LMDB, "table scan" without). A guard: still not refused, no arm.
+    // G14 (K2, 2026-12-23 PT; K3 the same day): SET UNIQUE lists the
+    // two-field key, VALIDATE UNIQUE KEY reads it clean, the REPLACE that would
+    // repeat (100, 1) is refused (23000) and leaves LINE_NO as it was, a
+    // REPLACE to a free value lands and the index follows it without a
+    // rebuild, FOR checks part of the table, SET FILTER hides no row (a note
+    // says so), and an unknown key name is named. Graded on the text both index
+    // sources print ("key index" with LMDB, "table scan" without).
     {
         std::vector<std::string> k2;
         std::string kerr;
@@ -13091,23 +13093,26 @@ bool validate_keys_policy(const std::string& transcript)
             return false;
         }
         const std::string label = "key UQ_PO_LINE (PO_ID, LINE_NO)";
-        bool listed = false, clean = false, dup_rows = false, part = false, note = false, nokey = false;
-        int found = 0;
+        bool listed = false, clean = false, refused = false, kept = false, part = false,
+             note = false, nokey = false;
+        int ok4 = 0;
         for (const auto& k : k2) {
-            if (k.find("UNIQUE KEY UQ_PO_LINE: PO_ID, LINE_NO (declared; duplicates are not refused yet)") != std::string::npos) listed = true;
+            if (k.find("UNIQUE KEY UQ_PO_LINE: PO_ID, LINE_NO (") != std::string::npos) listed = true;
             if (k.find("VALIDATE: OK - " + label + " is unique across 3 record(s) [") != std::string::npos) clean = true;
-            if (k.find("VALIDATE: Found 1 duplicate value(s) on " + label + " [") != std::string::npos) ++found;
-            if (k.find("dup value='100, 1' at records 1, 4") != std::string::npos) dup_rows = true;
+            if (k.find("23000: the write would repeat unique " + label + " = 100, 1, already held by record 1") != std::string::npos) refused = true;
+            // A blank N field prints as "" or "   0"; either way not 1.
+            if (k == "KEYS_K2_line_no_after_refusal:" || k == "KEYS_K2_line_no_after_refusal:   0") kept = true;
+            if (k.find("VALIDATE: OK - " + label + " is unique across 4 record(s) [") != std::string::npos) ++ok4;
             if (k.find("VALIDATE: OK - " + label + " is unique among rows FOR LINE_ID > 1 (the key covers 4 record(s))") != std::string::npos) part = true;
             if (k.find("SET FILTER is on; key checks read every row") != std::string::npos) note = true;
             if (k.find("no key NOPE on this table") != std::string::npos) nokey = true;
         }
-        if (!listed || !clean || found != 2 || !dup_rows || !part || !note || !nokey) {
-            std::cout << L << ": FAIL -- Part A guard KEYS_G14 red: VALIDATE UNIQUE KEY on KPU did not "
-                         "report the key, its clean state, the repeat 100, 1 at records 1 and 4 (with and "
-                         "without SET FILTER), the FOR check and the unknown key ("
-                      << (listed ? "" : "SET UNIQUE ") << (clean ? "" : "clean ")
-                      << "found=" << found << (dup_rows ? "" : " rows") << (part ? "" : " FOR")
+        if (!listed || !clean || !refused || !kept || ok4 != 2 || !part || !note || !nokey) {
+            std::cout << L << ": FAIL -- Part A guard KEYS_G14 red: on KPU, SET UNIQUE, the clean check, "
+                         "the refused repeat of 100, 1, the kept LINE_NO, the two clean checks over 4 rows "
+                         "(with and without SET FILTER), the FOR check and the unknown key did not all read as expected ("
+                      << (listed ? "" : "SET UNIQUE ") << (clean ? "" : "clean ") << (refused ? "" : "refusal ")
+                      << (kept ? "" : "kept ") << "ok4=" << ok4 << (part ? "" : " FOR")
                       << (note ? "" : " filter-note") << (nokey ? "" : " NOPE") << ")\n";
             return false;
         }
@@ -13139,10 +13144,9 @@ bool validate_keys_policy(const std::string& transcript)
         return false;
     }
     std::cout << L << ": PASS -- 14/14 guards green; " << green
-              << " of 11 key arms green, as recorded (DQ-0149 K2: a two-field primary key "
-                 "and a two-field UNIQUE key are declared, reported and checked by VALIDATE "
-                 "UNIQUE KEY; no write path refuses a key yet, and APPEND mints into a blank "
-                 "UNIQUE field).\n";
+              << " of 11 key arms green, as recorded (DQ-0149 K3 part 1: REPLACE, SQLSEL INSERT "
+                 "and SQLSEL UPDATE refuse a repeated key; legacy INSERT/UPDATE, IMPORTSQL and "
+                 "the DDL seed do not check yet, and APPEND mints into a blank UNIQUE field).\n";
     return true;
 }
 
@@ -13212,14 +13216,33 @@ bool ddl_block_validates(const char* L, const std::string& transcript,
     return false;
 }
 
+// Every text in `wanted` stands somewhere in the block.
+bool block_says(const char* L, const std::string& transcript, const char* begin, const char* end,
+                std::initializer_list<const char*> wanted)
+{
+    std::vector<std::string> block;
+    std::string error;
+    if (!transcript_block(transcript, begin, end, block, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    for (const char* w : wanted) {
+        if (std::any_of(block.begin(), block.end(),
+                        [&](const std::string& line) { return line.find(w) != std::string::npos; })) continue;
+        std::cout << L << ": FAIL -- the " << begin << " block does not say '" << w << "'\n";
+        return false;
+    }
+    return true;
+}
+
 // How many Part B arms read green when each spec was last reviewed.
-constexpr std::size_t kReqdefAcceptanceExpected = 31;   // RD2, 2026-12-23 PT
+constexpr std::size_t kReqdefAcceptanceExpected = 52;   // RD3 and RD-h, 2026-12-23 PT
 constexpr std::size_t kFkeyAcceptanceExpected = 0;
 constexpr std::size_t kTriggerAcceptanceExpected = 0;
 
 bool validate_required_default(const std::string& transcript)
 {
-    static constexpr std::array<const char*, 13> guards{{
+    static constexpr std::array<const char*, 19> guards{{
         "RQD_G1_sqlsel_full_insert_lands:",
         "RQD_G2_sqlsel_blank_named_required_refused:",
         "RQD_G3_replace_required_with_blank_refused:",
@@ -13232,8 +13255,14 @@ bool validate_required_default(const std::string& transcript)
         "RQD_G10_old_row_with_blank_still_editable:",
         "RQD_G12_given_null_is_kept:",
         "RQD_G13_numbered_field_needs_no_value:",
-        "RQD_G14_stored_row_is_untouched:"}};
-    static constexpr std::array<const char*, 35> marked{{
+        "RQD_G14_stored_row_is_untouched:",
+        "RQD_G15_older_catalog_keeps_its_bindings:",
+        "RQD_G16_sort_for_the_complete_rows_runs:",
+        "RQD_G17_the_sorted_table_has_the_rule:",
+        "RQD_G18_copy_without_rules_runs:",
+        "RQD_G19_sort_without_the_field_runs:",
+        "RQD_G20_deleted_rows_are_not_asked:"}};
+    static constexpr std::array<const char*, 52> marked{{
         "RQD_T1_sqlsel_insert_without_required_refused:",
         "RQD_T2_sqlsel_insert_fills_defaults:",
         "RQD_T3_sqlsel_values_default_word:",
@@ -13268,16 +13297,44 @@ bool validate_required_default(const std::string& transcript)
         "RQD_T32_a_waiting_row_shows_what_was_replaced:",
         "RQD_T33_one_unfinished_row_holds_the_commit:",
         "RQD_T34_cursor_follows_its_row_into_the_file:",
-        "RQD_T35_waiting_rows_land_complete:"}};
+        "RQD_T35_waiting_rows_land_complete:",
+        "RQD_T36_nocheck_binds_required_over_blanks:",
+        "RQD_T37_default_that_does_not_fit_refused:",
+        "RQD_T38_default_with_a_space:",
+        "RQD_T39_dash_clears_the_rules_default:",
+        "RQD_T40_define_required_over_blanks_refused:",
+        "RQD_T41_define_nocheck_applies_to_new_rows:",
+        "RQD_T42_ddl_seed_blank_rows_refused:",
+        "RQD_T43_refused_create_takes_its_rules_back:",
+        "RQD_T44_ddl_default_that_does_not_fit_refused:",
+        "RQD_T45_ddl_rules_hold_after_the_seed:",
+        "RQD_T46_ddl_makes_no_catalog_by_itself:",
+        "RQD_T47_with_rules_makes_one:",
+        "RQD_T48_unwritten_memo_counts_as_blank:",
+        "RQD_T49_copy_with_a_blank_required_refused:",
+        "RQD_T50_copy_as_with_a_blank_required_refused:",
+        "RQD_T51_sort_with_a_blank_required_refused:",
+        "RQD_T52_refused_overwrite_keeps_the_old_table:"}};
     const char* L = "REQUIRED_DEFAULT";
     const bool ddl = ddl_block_validates(L, transcript, "REQDEF-DDL-BEGIN", "REQDEF-DDL-END", "RQD_G11");
     if (!validate_acceptance_ratchet(L, transcript, guards, marked, ddl, {}, marked.size(),
                                      kReqdefAcceptanceExpected, "kReqdefAcceptanceExpected"))
         return false;
+    if (!block_says(L, transcript, "REQDEF-BREACH-BEGIN", "REQDEF-BREACH-END",
+                    {"CODE: 1 row(s), record 1", "CODE: required value is blank",
+                     "VALIDATE RULES: FAILED - RQB, 1 field(s) with a rule, 1 of 1 row(s) break one"}) ||
+        !block_says(L, transcript, "REQDEF-DESC-BEGIN", "REQDEF-DESC-END",
+                    {"TXT  [default=NET 30]", "CODE  [required]"}) ||
+        !block_says(L, transcript, "REQDEF-DDL2-BEGIN", "REQDEF-DDL2-END",
+                    {"field QTY, \"default\" ABC: invalid numeric for field. Nothing was written."}) ||
+        !block_says(L, transcript, "REQDEF-COPY-BEGIN", "REQDEF-COPY-END",
+                    {"COPY TO: refused -- RQH.CODE is REQUIRED and is blank or NULL in 1 of 2 row(s): record 2",
+                     "SORT refused -- RQH.CODE is REQUIRED and is blank or NULL in 1 of 2 row(s): record 2"}))
+        return false;
     std::cout << L << ": PASS -- " << guards.size() + 1 << " guards green; "
               << kReqdefAcceptanceExpected << " of " << marked.size()
               << " arms green, as recorded (every new row gets its defaults and "
-                 "needs its REQUIRED values; declaring them in DDL and RULE BIND is RD3).\n";
+                 "needs its REQUIRED values, however the rules were declared).\n";
     return true;
 }
 
@@ -14347,6 +14404,17 @@ bool validate_sqlite_schema(const std::string& transcript)
         "no table or view named 'nope' in fx.sqlite",
         "Nothing was written."
     }};
+    static constexpr std::array<const char*, 9> kT9 = {{
+        "qty I  <- qty INTEGER  default 5",
+        "price N(10,2)  <- price NUMERIC(8,2)  default -1.5",
+        "terms C(10)  <- terms VARCHAR(10)  default It's",
+        "ok L  <- ok BOOLEAN  default T",
+        "born D  <- born DATE  default CURRENT_DATE",
+        "seen T  <- seen DATETIME  default CURRENT_TIMESTAMP",
+        "defaults      = 6",
+        "skipped       = 3 (listed in x-sqlite.skipped)",
+        "DDL VALIDATE: OK"
+    }};
     // The missing-file and existing-output refusals carry machine paths, so
     // they are counted instead of matched whole.
     std::vector<std::string> t7;
@@ -14376,12 +14444,13 @@ bool validate_sqlite_schema(const std::string& transcript)
         !require_lines_in_transcript_block(transcript, "SQLITE_SCHEMA", "SS-T2", kT2) ||
         !require_lines_in_transcript_block(transcript, "SQLITE_SCHEMA", "SS-T3", kT3) ||
         !require_lines_in_transcript_block(transcript, "SQLITE_SCHEMA", "SS-T6", kT6) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_SCHEMA", "SS-T9", kT9) ||
         !require_lines_in_transcript_block(transcript, "SQLITE_SCHEMA", "SS-T7", kT7)) {
         return false;
     }
     std::cout << "SQLITE_SCHEMA: PASS -- DDL SCHEMA FROM SQLITE maps every declared type, "
                  "the schema validates and builds a table, a view maps, and seven bad inputs "
-                 "are refused with nothing written (5 blocks, 3 markers).\n";
+                 "are refused with nothing written (6 blocks, 3 markers).\n";
     return true;
 }
 

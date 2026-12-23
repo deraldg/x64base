@@ -7,7 +7,8 @@
 ; row that leaves the field out got in blank. DEFAULT was stored, shown and
 ; never applied. Written FIRST and test-only: RD1 to RD3 turn arms green one by
 ; one. RD1 (2026-12-23 PT) turned T1, T2, T3 and T16..T23 green; RD2 (same day)
-; turned T4..T11 green and added T24..T35. T12..T15 wait for RD3.
+; turned T4..T11 green and added T24..T35. RD3 (same day) turned T12..T15 green
+; and added T36..T48: declaring the rules in RULE BIND, RULE DEFINE and DDL.
 ;
 ; SHAPE (the KEYS idiom). Part A guards read .T. on every build: each proves a
 ; verb really writes, so "refused" is not read from a verb that did nothing.
@@ -28,14 +29,20 @@
 ;     a given NULL is kept. G13: a field the file numbers needs no value.
 ;     T24..T35 and G14 came with RD2, between the REQDEF-RD2 marks: a bad row
 ;     refuses its whole import file, APPEND n, rows that wait for COMMIT, and
-;     the cursor on a waiting row. Each marker name says what it asks.
+;     the cursor on a waiting row. T36..T48 and G15 came with RD3: NOCHECK, a
+;     DEFAULT on one table's binding, a rule made REQUIRED later, and a table
+;     schema whose rules hold for its SEED and after it. The rule catalog starts
+;     in its older shape (no DEF_VAL column in SYSRULEBIND), so every binding
+;     here also crosses that upgrade. Each marker name says what it asks.
+;   Two blocks are graded by their lines: REQDEF-BREACH (VALIDATE RULES) and
+;     REQDEF-DESC (DESCRIBE).
 ;
 ; T11 WAS A FINDING, NOT A RULE CHECK. Until RD2, APPEND BLANK under TABLE ON
 ; wrote the row at once and ROLLBACK left it behind. RD-d says the check waits
 ; for COMMIT, so RD2 stages the row in the buffer first.
 ;
 ; NOT CLAIMED here: COPY and SORT (they do not ask REQUIRED yet), ODBC and the
-; server, NOCHECK, the breach report, BROWSE.
+; server, BROWSE.
 ;
 ; RQI keeps its REQUIRED field last from the time when IMPORTSQL mapped CSV
 ; columns by position only. Since 2026-12-23 the header names decide.
@@ -46,9 +53,20 @@ SET ECHO OFF
 STOP_ON_ERROR OFF
 
 WORKSPACE CLOSE ALL
+SET PATH DBF systems/reqdef_fixture/nocat
+SET PATH INDEXES systems/reqdef_fixture/nocat
+SET PATH LMDB systems/reqdef_fixture/nocat
+ERASE RQN CONFIRM
+SET PATH DBF systems/reqdef_fixture/nocat/schemas
+ERASE SYSRULE CONFIRM
+ERASE SYSRULEBIND CONFIRM
 SET PATH DBF systems/reqdef_fixture/schemas
 ERASE SYSRULE CONFIRM
 ERASE SYSRULEBIND CONFIRM
+; A rule catalog as it was made before RD3: SYSRULEBIND has no DEF_VAL column.
+; The first DEFAULT of a table (T13) must add it and lose no binding.
+CREATE X64 SYSRULEBIND (BIND_ID N(10,0), TABLE_NAME C(64), FIELD_NAME C(32), RULE_NAME C(32), MIN_VAL C(40), MAX_VAL C(40), ENUM_VALS C(254), PATTERN C(254), MESSAGE C(120), REQ_OVR C(1), UNIQUE_FLG C(1), ACTIVE C(1), VER_AT C(20), BY_MEMBER C(48))
+CLOSE
 SET PATH DBF systems/reqdef_fixture/dbf
 SET PATH INDEXES systems/reqdef_fixture/dbf
 SET PATH LMDB systems/reqdef_fixture/dbf
@@ -57,12 +75,23 @@ ERASE RQD CONFIRM
 ERASE RQB CONFIRM
 ERASE RQS CONFIRM
 ERASE RQSB CONFIRM
+ERASE RQSF CONFIRM
+ERASE RQSX CONFIRM
 ERASE RQSD CONFIRM
 ERASE RQI CONFIRM
 ERASE RQC CONFIRM
 ERASE RQK CONFIRM
+ERASE RQM CONFIRM
+ERASE RQH CONFIRM
+ERASE RQHA CONFIRM
+ERASE RQHB CONFIRM
+ERASE RQHC CONFIRM
+ERASE RQHD CONFIRM
+ERASE RQHE CONFIRM
+ERASE RQHF CONFIRM
 
 FORMULA "REQDEF-BEGIN"
+
 
 CREATE X64 RQT (TXT C(8), CODE C(4), QTY N(4,0), TERMS C(6))
 CLOSE
@@ -173,11 +202,18 @@ CLOSE
 USE RQB
 RULE BIND RQB.CODE TO RQ_CODE
 GO TOP
-REPLACE TXT WITH "EDITED"
-? "RQD_G10_old_row_with_blank_still_editable:" + (ALLTRIM(TXT) = "EDITED")
 REPLACE CODE WITH "Z1"
 REPLACE CODE WITH ""
 ? "RQD_T12_bind_required_over_blanks_refused:" + EMPTY(CODE)
+RULE BIND RQB.CODE TO RQ_CODE NOCHECK
+REPLACE TXT WITH "EDITED"
+? "RQD_G10_old_row_with_blank_still_editable:" + (ALLTRIM(TXT) = "EDITED")
+FORMULA "REQDEF-BREACH-BEGIN"
+VALIDATE RULES
+FORMULA "REQDEF-BREACH-END"
+REPLACE CODE WITH "Z1"
+REPLACE CODE WITH ""
+? "RQD_T36_nocheck_binds_required_over_blanks:" + (ALLTRIM(CODE) = "Z1")
 RULE BIND RQB.QTY TO RQ_QTY DEFAULT 7
 SQLSEL INSERT INTO RQB (TXT,CODE) VALUES ('BOUND','Z2')
 GO BOTTOM
@@ -310,12 +346,128 @@ GOTO 1
 CLOSE
 FORMULA "REQDEF-RD2-END"
 
+FORMULA "REQDEF-RD3-BEGIN"
+; The bindings made before the DEF_VAL column was added still stand.
+USE RQT
+SQLSEL INSERT INTO RQT (TXT) VALUES ('NOCODE3')
+SQLSEL INSERT INTO RQT (TXT,CODE) VALUES ('OLDBIND','C7')
+GO BOTTOM
+? "RQD_G15_older_catalog_keeps_its_bindings:" + (ALLTRIM(TXT) = "OLDBIND" .AND. QTY = 5 .AND. ALLTRIM(TERMS) = "NET30")
+CLOSE
+USE RQB
+RULE BIND RQB.QTY TO RQ_QTY DEFAULT ABC
+SQLSEL INSERT INTO RQB (TXT,CODE) VALUES ('UNFIT','Z3')
+GO BOTTOM
+? "RQD_T37_default_that_does_not_fit_refused:" + (ALLTRIM(TXT) = "UNFIT" .AND. QTY = 7)
+RULE BIND RQB.QTY TO RQ_QTY DEFAULT -
+RULE BIND RQB.TXT DEFAULT "NET 30"
+SQLSEL INSERT INTO RQB (CODE) VALUES ('Z4')
+GO BOTTOM
+? "RQD_T38_default_with_a_space:" + (ALLTRIM(CODE) = "Z4" .AND. ALLTRIM(TXT) = "NET 30")
+? "RQD_T39_dash_clears_the_rules_default:" + (ALLTRIM(CODE) = "Z4" .AND. EMPTY(QTY))
+FORMULA "REQDEF-DESC-BEGIN"
+DESCRIBE
+FORMULA "REQDEF-DESC-END"
+CLOSE
+; RQD's rows have no TXT, so its rule cannot become REQUIRED later either.
+USE RQD
+RULE DEFINE RQ_TXT MAX 100
+RULE BIND RQD.TXT TO RQ_TXT
+RULE DEFINE RQ_TXT REQUIRED ON
+APPEND BLANK
+? "RQD_T40_define_required_over_blanks_refused:" + (RECCOUNT() = 5)
+RULE DEFINE RQ_TXT REQUIRED ON NOCHECK
+APPEND BLANK
+? "RQD_T41_define_nocheck_applies_to_new_rows:" + (RECCOUNT() = 5)
+CLOSE
+; A memo nobody wrote is a slot of spaces, which must read as blank.
+CREATE X64 RQM (TXT C(8), NOTE M)
+APPEND BLANK
+REPLACE TXT WITH "NOMEMO"
+RULE BIND RQM.NOTE REQUIRED ON
+APPEND BLANK
+? "RQD_T48_unwritten_memo_counts_as_blank:" + (RECCOUNT() = 2)
+CLOSE
+FORMULA "REQDEF-RD3-END"
+
+FORMULA "REQDEF-COPY-BEGIN"
+; COPY TO and SORT TO carry the rules, so they refuse rows that break REQUIRED
+; (RD-h). Record 2 has no CODE; record 3 has none either but is deleted.
+CREATE X64 RQH (TXT C(8), CODE C(4))
+APPEND 3
+GOTO 1
+REPLACE TXT WITH "FULL"
+REPLACE CODE WITH "H1"
+GOTO 2
+REPLACE TXT WITH "NOCODE"
+GOTO 3
+REPLACE TXT WITH "GONE"
+DELETE
+RULE BIND RQH.CODE REQUIRED ON NOCHECK
+COPY TO RQHA
+? "RQD_T49_copy_with_a_blank_required_refused:" + (.NOT. FILE("systems/reqdef_fixture/dbf/RQHA.dbf"))
+COPY TO RQHB AS VFP
+? "RQD_T50_copy_as_with_a_blank_required_refused:" + (.NOT. FILE("systems/reqdef_fixture/dbf/RQHB.dbf"))
+SORT TO RQHC ON TXT
+? "RQD_T51_sort_with_a_blank_required_refused:" + (.NOT. FILE("systems/reqdef_fixture/dbf/RQHC.dbf"))
+SORT TO RQHD ON TXT FOR TXT = "FULL"
+SORT TO RQHE ON TXT FIELDS TXT
+COPY TO RQHF WITHOUT RULES
+CLOSE
+USE RQHD
+? "RQD_G16_sort_for_the_complete_rows_runs:" + (RECCOUNT() = 1 .AND. ALLTRIM(CODE) = "H1")
+APPEND BLANK
+? "RQD_G17_the_sorted_table_has_the_rule:" + (RECCOUNT() = 1)
+CLOSE
+USE RQHF
+? "RQD_G18_copy_without_rules_runs:" + (RECCOUNT() = 3)
+CLOSE
+? "RQD_G19_sort_without_the_field_runs:" + FILE("systems/reqdef_fixture/dbf/RQHE.dbf")
+; An OVERWRITE that is refused leaves the old table alone.
+USE RQH
+SORT TO RQHD ON TXT OVERWRITE
+CLOSE
+USE RQHD
+? "RQD_T52_refused_overwrite_keeps_the_old_table:" + (RECCOUNT() = 1)
+CLOSE
+; Once record 2 has its CODE, the deleted record 3 stops nothing.
+USE RQH
+GOTO 2
+REPLACE CODE WITH "H2"
+COPY TO RQHA
+CLOSE
+USE RQHA
+? "RQD_G20_deleted_rows_are_not_asked:" + (RECCOUNT() = 3)
+CLOSE
+FORMULA "REQDEF-COPY-END"
+
 FORMULA "REQDEF-DDL-BEGIN"
 DDL VALIDATE systems/reqdef_fixture/RQS.schema.json USING ../../src/cli/schema_json_v1.schema.json
 DDL CREATE DBF X64 ../systems/reqdef_fixture/dbf/RQS.dbf FROM systems/reqdef_fixture/RQS.schema.json SEED CSV systems/reqdef_fixture/RQS.csv
 DDL CREATE DBF X64 ../systems/reqdef_fixture/dbf/RQSB.dbf FROM systems/reqdef_fixture/RQS.schema.json SEED CSV systems/reqdef_fixture/RQSBLANK.csv
 DDL CREATE DBF X64 ../systems/reqdef_fixture/dbf/RQSD.dbf FROM systems/reqdef_fixture/RQS.schema.json SEED CSV systems/reqdef_fixture/RQSNODEF.csv
 FORMULA "REQDEF-DDL-END"
+FORMULA "REQDEF-DDL2-BEGIN"
+DDL CREATE DBF X64 ../systems/reqdef_fixture/dbf/RQSX.dbf FROM systems/reqdef_fixture/RQS.schema.json SEED BLANK 2
+? "RQD_T42_ddl_seed_blank_rows_refused:" + (.NOT. FILE("systems/reqdef_fixture/dbf/RQSX.dbf"))
+CREATE X64 RQSX (TXT C(8), CODE C(4), QTY N(4,0))
+APPEND BLANK
+? "RQD_T43_refused_create_takes_its_rules_back:" + (RECCOUNT() = 1)
+CLOSE
+DDL CREATE DBF X64 ../systems/reqdef_fixture/dbf/RQSF.dbf FROM systems/reqdef_fixture/RQSBAD.schema.json
+? "RQD_T44_ddl_default_that_does_not_fit_refused:" + (.NOT. FILE("systems/reqdef_fixture/dbf/RQSF.dbf"))
+USE RQS
+SQLSEL INSERT INTO RQS (TXT) VALUES ('NOCODE')
+SQLSEL INSERT INTO RQS (TXT,CODE) VALUES ('LATER','S3')
+GO BOTTOM
+? "RQD_T45_ddl_rules_hold_after_the_seed:" + (RECCOUNT() = 3 .AND. ALLTRIM(TXT) = "LATER" .AND. QTY = 5)
+CLOSE
+; No rule catalog here: a CREATE says so and makes none, until WITH RULES.
+DDL CREATE DBF X64 ../systems/reqdef_fixture/nocat/RQN.dbf FROM systems/reqdef_fixture/RQS.schema.json
+? "RQD_T46_ddl_makes_no_catalog_by_itself:" + (.NOT. FILE("systems/reqdef_fixture/nocat/schemas/SYSRULEBIND.dbf"))
+DDL CREATE DBF X64 ../systems/reqdef_fixture/nocat/RQN.dbf FROM systems/reqdef_fixture/RQS.schema.json OVERWRITE WITH RULES
+? "RQD_T47_with_rules_makes_one:" + FILE("systems/reqdef_fixture/nocat/schemas/SYSRULEBIND.dbf")
+FORMULA "REQDEF-DDL2-END"
 ? "RQD_G9_ddl_seed_clean_rows:" + FILE("systems/reqdef_fixture/dbf/RQS.dbf")
 ? "RQD_T14_ddl_seed_blank_required_refused:" + (.NOT. FILE("systems/reqdef_fixture/dbf/RQSB.dbf"))
 USE RQSD
@@ -325,6 +477,13 @@ CLOSE
 FORMULA "REQDEF-END"
 
 WORKSPACE CLOSE ALL
+SET PATH DBF systems/reqdef_fixture/nocat
+SET PATH INDEXES systems/reqdef_fixture/nocat
+SET PATH LMDB systems/reqdef_fixture/nocat
+ERASE RQN CONFIRM
+SET PATH DBF systems/reqdef_fixture/nocat/schemas
+ERASE SYSRULE CONFIRM
+ERASE SYSRULEBIND CONFIRM
 SET PATH DBF systems/reqdef_fixture/schemas
 ERASE SYSRULE CONFIRM
 ERASE SYSRULEBIND CONFIRM
@@ -336,8 +495,18 @@ ERASE RQD CONFIRM
 ERASE RQB CONFIRM
 ERASE RQS CONFIRM
 ERASE RQSB CONFIRM
+ERASE RQSF CONFIRM
+ERASE RQSX CONFIRM
 ERASE RQSD CONFIRM
 ERASE RQI CONFIRM
 ERASE RQC CONFIRM
 ERASE RQK CONFIRM
+ERASE RQM CONFIRM
+ERASE RQH CONFIRM
+ERASE RQHA CONFIRM
+ERASE RQHB CONFIRM
+ERASE RQHC CONFIRM
+ERASE RQHD CONFIRM
+ERASE RQHE CONFIRM
+ERASE RQHF CONFIRM
 

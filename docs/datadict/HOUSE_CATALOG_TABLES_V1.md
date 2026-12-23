@@ -58,6 +58,7 @@ inherits the rule's value; '-' clears it.
 | ACTIVE | C | 1 | T = current version |
 | VER_AT | C | 20 | when this version was written |
 | BY_MEMBER | C | 48 | member who wrote it |
+| DEF_VAL | C | 40 | this table's own DEFAULT; '-' means none (AIF-184 RD3, 2026-12-23). A catalog made earlier has no such column until its first DEFAULT is bound, which adds it |
 
 ## WORKSPACES -- the workspace catalog, one row per saved workspace version
 

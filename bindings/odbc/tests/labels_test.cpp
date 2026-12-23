@@ -71,6 +71,17 @@ int main() {
                 require(labels[i] == c.labels[i], std::string("label: ") + c.sql + " col " + std::to_string(i + 1) + " got '" + labels[i] + "' want '" + c.labels[i] + "'");
             }
         }
+        // AIF-184 RD3: a field's DEFAULT rule in COLUMN_DEF form: text quoted, a
+        // number bare, today as CURRENT_DATE, a logical as 1; "" without a rule.
+        table(root / "dbf" / "def.dbf", {{"T", 'C', 12, 0}, {"N", 'N', 4, 0}, {"D", 'D', 8, 0}, {"L", 'L', 1, 0}, {"X", 'C', 3, 0}}, {});
+        table(root / "schemas" / "SYSRULEBIND.dbf",
+              {{"TABLE_NAME", 'C', 64, 0}, {"FIELD_NAME", 'C', 32, 0}, {"ACTIVE", 'C', 1, 0}, {"DEF_VAL", 'C', 40, 0}},
+              {{"DEF", "T", "T", "It's 30"}, {"DEF", "N", "T", "5"}, {"DEF", "D", "T", "DATE()"}, {"DEF", "L", "T", "T"}});
+        const std::vector<std::string> defs = {"'It''s 30'", "5", "CURRENT_DATE", "1", ""};
+        const auto described = session.describe_table("def");
+        require(described.size() == defs.size(), "describe_table column count");
+        for (std::size_t i = 0; i < defs.size(); ++i)
+            require(described[i].column_def == defs[i], "column_def of " + described[i].name + " is '" + described[i].column_def + "'");
         // A table outside any database (a sibling folder, not under root,
         // since a database covers the folders below it): no labels, no failure.
         const auto outside = root.string() + "-loose";
@@ -86,6 +97,6 @@ int main() {
         return 1;
     }
     std::error_code ec; fs::remove_all(root, ec); fs::remove_all(root.string() + "-loose", ec);
-    std::cout << "PASS: result labels from stored captions (plain fields, joins, derived, UNION; alias, expression, aggregate unlabeled)\n";
+    std::cout << "PASS: result labels from stored captions (plain fields, joins, derived, UNION; alias, expression, aggregate unlabeled) and defaults from field rules\n";
     return 0;
 }

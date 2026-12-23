@@ -108,6 +108,12 @@ struct FieldDescription {
     int         key_seq{0};
     int         key_parts{0};     // how many fields the key has (0 = none)
 
+    // AIF-184 RD3: the field's rule in its own database asks for a value, and
+    // what a new row gets when none is given ("" when there is no default).
+    // Filled by dottalk::display::overlay_all().
+    bool        required{false};
+    std::string default_value;
+
     // HINTS -- each with its provenance.
     int         display_width{0};
     std::string display_width_prov;

@@ -1,6 +1,6 @@
 # Required and default values on every new row -- plan for evaluation V1
 
-Status: **approved 2026-12-23 PT** (section 8); RD0 to RD2 built (sections 8 and 9). Owner `member.derald`;
+Status: **approved 2026-12-23 PT** (section 8); RD0 to RD3 and the copy check built (sections 8 to 11). Owner `member.derald`;
 author Claude (project thread "Find what x64base lacks versus popular databases"),
 2026-12-23 PT. Read from `development` 6cc34d1; the engine was not run.
 Lane: AIF-184 (field rules per database), which named this work and left it out of scope
@@ -203,7 +203,8 @@ The SQL Server line is from general knowledge and was not looked up for this pla
   that writes. RD2 adds the new-row step to the first pass. Then no import meets the limit and
   the limit stays. Single APPENDs go through the buffer. `REPLACE` changes only existing rows,
   which RD-a does not ask about.
-- Still owed: whether any rule catalog on Grimwood already uses REQUIRED or DEFAULT.
+- Rule catalogs on Grimwood (2026-12-23 PT, `D:\code\ccode\dottalkpp\data` only): no SYSRULE or
+  SYSRULEBIND table, and no rule text file uses REQUIRED or DEFAULT.
 
 ## 9. RD2 (2026-12-23 PT, owner card "Start this step")
 
@@ -229,3 +230,48 @@ Built and measured on cloud Linux; the Windows run is
 - **One recorded test changed:** `REGRESSION TRIGGERVETO COVERAGE` is 8 of 23, because a buffered
   APPEND now reaches both triggers.
 - All other specs print the same verdict with the build before and after the change.
+
+## 10. RD3 (2026-12-23 PT, owner "yes, and ok")
+
+Built and measured on cloud Linux; the Windows run is
+`tools/checks/pr/Check-RD3-Windows.ps1`. REQUIRED_DEFAULT: 15 guards and 48 of 48 arms green.
+
+- **A default per table (RD-f).** `RULE BIND t.f ... DEFAULT v` sets it, `DEFAULT -` clears it. It is
+  in a new last column of SYSRULEBIND, `DEF_VAL`, and in the text form as `DEFAULT=v`
+  (`DEFAULT="NET 30"` with a space). A catalog made earlier gets the column when its first
+  per-table default is bound: every row, history included, is copied to a new file that takes the
+  old one's place. If another process adds a row meanwhile, the old file goes back.
+- **A default must fit its field**, or RULE BIND, RULE DEFINE and DDL CREATE refuse it. Before, a
+  default that did not fit was stored and then refused every new row. At most 40 characters.
+- **REQUIRED over blank rows is refused (RD-g)** with the count and the first ten record numbers;
+  `NOCHECK` binds it anyway. RULE DEFINE asks the same about every binding of its own database that
+  uses the rule. Databases nested inside it are not looked at. A table that is not found is bound
+  with a note.
+- **`VALIDATE RULES [<field>|ALL] [FOR <condition>]`** is the breach report (RD-i). It reads every
+  live row whatever SET FILTER says, checks all the field rules and not only REQUIRED, and changes
+  nothing.
+- **DDL CREATE reads `required` and `default`** and stores them as rules before the SEED, so the
+  loaded rows obey them. A refused seed takes them back. A one-field primary key is left out,
+  because the file numbers it. A schema adds; it never removes a rule a field already had.
+- **It stores them only where the database already keeps a rule catalog, or with `WITH RULES`.**
+  Many tracked schemas say `required: true` today (Cascade, Chinook, Northwind, TPC-E and others).
+  Creating a catalog on an ordinary CREATE would switch those databases from text rules to a catalog
+  without being asked (AIF-184 ruling A). Without one, CREATE prints a note with the counts.
+- **`DDL SCHEMA FROM SQLITE` keeps a DEFAULT** that is a plain value, today or now. An expression, a
+  memo default and empty text are listed in `x-sqlite.skipped`.
+- **DESCRIBE shows `required` and `default=v`**, in JSON as keys that are there only when set. ODBC
+  SQLColumns and the server's column list report the default in `COLUMN_DEF`. `NULLABLE` is
+  unchanged: it still says whether the field may hold NULL.
+- **Still left:** RD4, the Cascade and Chinook marks and the manual pages.
+
+## 11. COPY TO and SORT TO (RD-h, owner card "Refuse the copy", 2026-12-23 PT)
+
+- `COPY TO`, `COPY TO ... AS` and `SORT TO` are refused, with nothing written, while a row they
+  would write is blank or NULL in a REQUIRED field whose rule travels with the copy. The refusal
+  gives the count and the first ten record numbers. A copy never fills a DEFAULT in.
+- Deleted rows are not asked. An existing table is left alone when an OVERWRITE is refused.
+- Ways past it: give the rows a value; `WITHOUT RULES`, which copies the data alone; on SORT also
+  `FOR`, or `FIELDS` without that field. COPY TO has no FOR.
+- When no rule travels (no catalog in the destination database), nothing is checked, as before.
+- Not covered: COPY TABLE and the WORKSPACE copies, which copy whole files, rules and rows as they are.
+- REQUIRED_DEFAULT: 20 guards, 52 of 52 arms.

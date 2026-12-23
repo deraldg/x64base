@@ -104,7 +104,7 @@ void cmd_SET_UNIQUE(xbase::DbArea& A, std::istringstream& in) {
             if (!A.isOpen()) return;
             for (const auto& k : dottalk::keys::table_keys(A)) {
                 std::cout << "  " << k.kind << " KEY " << k.name << ": " << dottalk::keys::join_fields(k)
-                          << " (declared; duplicates are not refused yet)\n";
+                          << " (refused by REPLACE, COMMIT and SQLSEL so far)\n";
             }
         };
         auto fields = unique_reg::list_unique_fields(A);
