@@ -136,6 +136,9 @@
 //   SQL
 //
 
+#include "cli/key_index.hpp"
+#include "cli/row_key_plan.hpp"
+#include <set>
 #include "cmd_importsql.hpp"
 
 #include <algorithm>
@@ -2649,9 +2652,9 @@ namespace
         {
             std::vector<std::string> minters;
             bool minters_known = true;
-            try { minters = unique_reg::list_unique_fields(area); }
+            // The fields the append numbers (K-h: the primary key and SID).
+            try { minters = dottalk::rowkeys::minted_field_names(area); }
             catch (...) { minters_known = false; }
-            minters.push_back("SID");
             std::string uncovered;
             for (const std::string& name : minters)
             {
@@ -2687,6 +2690,49 @@ namespace
         sink_opts.per_row_after_write = [](xbase::DbArea& a) {
             return cli::importidx::index_appended_row(a);
         };
+
+        // DQ-0149 K3 second part: no imported row may repeat a key, against the
+        // stored rows or another imported row; one repeat refuses the whole
+        // import before any row is written. A key field the append mints (not
+        // imported) is not checked.
+        if (!plan.empty() && dottalk::keys::key_check_enabled() &&
+            !dottalk::keys::write_keys(area).empty())
+        {
+            std::vector<dottalk::keys::RowWrite> kw;
+            kw.reserve(plan.size());
+            std::uint64_t next = area.recCount64();
+            for (const PlannedRow& row : plan)
+            {
+                std::vector<std::pair<int, std::string>> vals;
+                std::set<int> nulls;
+                for (std::size_t i = 0; i < row.values.size(); ++i)
+                {
+                    const int f1 = static_cast<int>(target_of[i] + 1);
+                    if (row.is_null[i]) nulls.insert(f1);
+                    else vals.emplace_back(f1, row.values[i]);
+                }
+                dottalk::keys::RowWrite w;
+                w.new_recno = ++next;
+                w.row = dottalk::keys::user_row(area, vals);
+                for (const auto& f : row.fills) w.row.values[f.first] = f.second;
+                w.row.nulls = std::move(nulls);
+                w.row.from_current = false;
+                dottalk::keys::mark_minted(area, w.row);
+                kw.push_back(std::move(w));
+            }
+            std::vector<dottalk::keys::KeyChange> unused;
+            dottalk::keys::KeyRefusal refusal;
+            std::string kerr;
+            if (!dottalk::keys::check_writes(area, kw, unused, refusal, kerr))
+            {
+                std::cout << "IMPORT: REFUSED\n";
+                std::cout << "  " << (kerr.empty() ? refusal.message() : ("the key check could not run: " + kerr));
+                if (kerr.empty() && refusal.other_recno > area.recCount64())
+                    std::cout << " (record " << refusal.other_recno << " is a row of this import)";
+                std::cout << "\n";
+                return;
+            }
+        }
 
         if (!plan.empty())
         {

@@ -12925,11 +12925,11 @@ bool validate_for_bang_not(const std::string& transcript)
 // turning red again fails it too.
 // K1 (2026-12-23 PT): 0 -> 2. T8 and T9 went green: DDL VALIDATE accepts and
 // DDL CREATE builds a two-field primary key (declared, not enforced).
-constexpr int kKeysAcceptanceExpected = 5;
+constexpr int kKeysAcceptanceExpected = 10;
 
 bool validate_keys_policy(const std::string& transcript)
 {
-    static constexpr std::array<const char*, 9> guards{{
+    static constexpr std::array<const char*, 10> guards{{
         "KEYS_G1_unique_fixture_is_open:.T.",
         "KEYS_G2_replace_nonkey_lands:.T.",
         "KEYS_G3_sqlsel_insert_appends:.T.",
@@ -12938,7 +12938,8 @@ bool validate_keys_policy(const std::string& transcript)
         "KEYS_G6_legacy_update_lands:.T.",
         "KEYS_G7_import_fresh_codes_appends:.T.",
         "KEYS_G9_ddl_create_one_field_key_table:.T.",
-        "KEYS_G10_sid_still_numbered_by_name:.T."}};
+        "KEYS_G10_sid_still_numbered_by_name:.T.",
+        "KEYS_G15_plain_append_second_blank_key_refused:.T."}};
     static constexpr std::array<const char*, 9> marked{{
         "KEYS_T1_replace_to_held_code_refused:",
         "KEYS_T2_sqlsel_insert_held_code_refused:",
@@ -13041,7 +13042,7 @@ bool validate_keys_policy(const std::string& transcript)
         }
         bool line_ok = false, pk1 = false, pk2 = false;
         for (const auto& d : desc) {
-            if (d.find("primary key: PLAYLIST, TRACK (refused by REPLACE, COMMIT and SQLSEL so far)") != std::string::npos) line_ok = true;
+            if (d.find("primary key: PLAYLIST, TRACK (repeats refused on write; APPEND not yet)") != std::string::npos) line_ok = true;
             if (d.find("PLAYLIST") != std::string::npos && d.find("PK 1/2") != std::string::npos) pk1 = true;
             if (d.find("TRACK") != std::string::npos && d.find("PK 2/2") != std::string::npos) pk2 = true;
         }
@@ -13061,8 +13062,8 @@ bool validate_keys_policy(const std::string& transcript)
             std::cout << L << ": FAIL -- " << uerr << "\n";
             return false;
         }
-        const std::string want = "UQ_PO_LINE = PO_ID, LINE_NO (refused by REPLACE, COMMIT and SQLSEL so far)";
-        const std::string want_desc = "unique key UQ_PO_LINE: PO_ID, LINE_NO (refused by REPLACE, COMMIT and SQLSEL so far)";
+        const std::string want = "UQ_PO_LINE = PO_ID, LINE_NO (repeats refused on write; APPEND not yet)";
+        const std::string want_desc = "unique key UQ_PO_LINE: PO_ID, LINE_NO (repeats refused on write; APPEND not yet)";
         bool valid = false, created = false, stored = false, described = false;
         for (const auto& u : uq) {
             if (u.find("DDL VALIDATE: OK") != std::string::npos) valid = true;
@@ -13143,10 +13144,10 @@ bool validate_keys_policy(const std::string& transcript)
         }
         return false;
     }
-    std::cout << L << ": PASS -- 14/14 guards green; " << green
-              << " of 11 key arms green, as recorded (DQ-0149 K3 part 1: REPLACE, SQLSEL INSERT "
-                 "and SQLSEL UPDATE refuse a repeated key; legacy INSERT/UPDATE, IMPORTSQL and "
-                 "the DDL seed do not check yet, and APPEND mints into a blank UNIQUE field).\n";
+    std::cout << L << ": PASS -- 15/15 guards green; " << green
+              << " of 11 key arms green, as recorded (DQ-0149 K3 part 3: REPLACE, SQLSEL, legacy "
+                 "INSERT/UPDATE, IMPORTSQL, the DDL seed and APPEND refuse a repeated key; APPEND "
+                 "numbers only the primary key and SID; indexes[].unique stays metadata until K5).\n";
     return true;
 }
 

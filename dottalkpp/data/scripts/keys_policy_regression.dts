@@ -54,6 +54,17 @@
 ; back, so the next statement runs (G4 onward). A NULL part leaves a row out
 ; of a key; a blank part is a value (Derald's card "Blank is a value").
 ; DOTTALK_KEY_CHECK=0 turns the check off (reads 2 of 11, the old shape).
+; K3 part 2 (2026-12-23 PT): T4, T5, T6, T10 green (9 of 11). Legacy INSERT
+; and UPDATE check before writing (UPDATE finds its rows first, then writes);
+; IMPORTSQL checks every planned row before the first is written; DDL CREATE
+; checks the seed after the key is stamped and removes the new table. Still
+; red: T7 (APPEND mints, K-h, part 3) and T11 (indexes[].unique is metadata
+; until K5).
+;
+; K3 part 3 (2026-12-23 PT, ruling K-h): APPEND numbers only the one-field
+; primary key and SID, so T7 is green (10 of 11); a plain APPEND is checked
+; (guard G15). DOTTALK_UNIQUE_MINT=1 brings back numbering of every unique
+; field. Only T11 stays red (K5).
 ;
 ; NOT CLAIMED here: the ODBC driver and XWP server write paths (they need
 ; the ODBC regression harness, REGRESSION RUN ODBC_DRIVER, and the sqld
@@ -238,6 +249,16 @@ SETFILTER TO
 VALIDATE UNIQUE KEY NOPE
 CLOSE
 FORMULA "KEYS-K2-END"
+
+; K3 part 3 (2026-12-23 PT): a plain APPEND (TABLE OFF) is checked too. On
+; KPU the first blank row lands (blank, blank is a free pair of UQ_PO_LINE);
+; the second would repeat it and is refused, nothing added. LINE_ID, the
+; primary key, is minted and not checked. Guard G15.
+USE systems/keys_fixture/ukdb/dbf/KPU.dbf
+APPEND BLANK
+APPEND BLANK
+? "KEYS_G15_plain_append_second_blank_key_refused:" + (RECCOUNT() = 5)
+CLOSE
 SET PATH LMDB systems/keys_fixture/dbf
 
 FORMULA "KEYS-END"

@@ -74,6 +74,7 @@
 //   UPDATE
 //   SQLERASE
 //
+#include "cli/key_index.hpp"
 #include "xbase.hpp"
 // AIF-156: the shared constraint gate. THIS FILE IS THE *LEGACY* INSERT/UPDATE
 // VERB, NOT SQLSEL. PKPOLICY's arms T5 and T6 measure SQLSEL INSERT and SQLSEL
@@ -246,6 +247,23 @@ static bool insert_one_row(xbase::DbArea& A,
         for (const int f1 : filled) row_writes.emplace_back(f1, row.values[f1]);
     }
 
+    // DQ-0149 K3 second part: the row may not repeat a key. Fields the append
+    // mints (SET UNIQUE FIELD, SID) are not known yet and are not checked.
+    std::vector<dottalk::keys::KeyChange> key_changes;
+    {
+        dottalk::keys::RowWrite w;
+        w.new_recno = A.recCount64() + 1;
+        w.row = dottalk::keys::user_row(A, row_writes);
+        w.row.from_current = false;
+        dottalk::keys::mark_minted(A, w.row);
+        dottalk::keys::KeyRefusal refusal;
+        std::string kerr;
+        if (!dottalk::keys::check_writes(A, {w}, key_changes, refusal, kerr)) {
+            err = kerr.empty() ? refusal.message() : ("the key check could not run: " + kerr);
+            return false;
+        }
+    }
+
     // TABLE OFF. One fence, one append, one write, immediately.
     std::string fence_err;
     if (!cli::fence::append_fenced(A, &fence_err)) {
@@ -258,6 +276,7 @@ static bool insert_one_row(xbase::DbArea& A,
         A.set(w.first, w.second);
     }
     if (!A.writeCurrent()) { err = "write failed"; return false; }
+    dottalk::keys::index_after_write(A, key_changes);
     return true;
 }
 

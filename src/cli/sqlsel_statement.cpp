@@ -14584,6 +14584,10 @@ bool finish_dml_statement(bool implicit_scope,
         // rolled back and the next statement runs. Nothing was written.
         if (commit_code == DiagnosticCode::ConstraintViolation) {
             if (sql_transaction_state().active) rollback_sql_transaction();
+            // The commit's own text offers COMMIT/ROLLBACK for a held
+            // transaction; this one is gone, so that advice is cut.
+            if (const auto held = error.find("; the transaction is still open"); held != std::string::npos)
+                error.erase(held);
             dml_error(commit_code) << "SQLSEL: " << verb << " refused -- " << error
                                    << "; the statement was rolled back.\n";
             return true;

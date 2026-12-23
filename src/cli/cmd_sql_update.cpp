@@ -43,6 +43,9 @@
 //   SQLERASE
 //
 #include "xbase.hpp"
+#include "cli/key_index.hpp"
+#include <cstdint>
+#include <vector>
 #include "xbase_field_getters.hpp"
 // AIF-156: the shared constraint gate. THIS FILE IS THE *LEGACY* INSERT/UPDATE
 // VERB, NOT SQLSEL. PKPOLICY's arms T5 and T6 measure SQLSEL INSERT and SQLSEL
@@ -309,22 +312,45 @@ void cmd_SQL_UPDATE(xbase::DbArea& A, std::istringstream& iss){
         }
     }
 
+    // FIND THE ROWS FIRST, THEN WRITE (DQ-0149 K3 second part). The rows the
+    // WHERE picks are checked as one write against the keys -- two of them set
+    // to the same key, or one set to a key another row holds, refuses the whole
+    // UPDATE before any row is written.
     long long touched=0, scanned=0;
+    std::vector<std::uint64_t> hits;
     if(A.top() && A.readCurrent()){
         do{
             ++scanned;
             if(A.isDeleted()) continue;
             if(!sqlmini::where_match(A, wherePart)) continue;
-
-            for(const auto& a: assigns){
-                int idx = idx_of(a.field);
-                if(idx<0){ std::cout<<"UPDATE: unknown field "<<a.field<<"\n"; return; }
-                A.set(idx, a.value);
-            }
-            if(!A.writeCurrent()){ std::cout<<"UPDATE: write failed at rec "<<A.recno()<<"\n"; return; }
-            ++touched;
+            hits.push_back(A.recno64());
         }while(A.skip(+1) && A.readCurrent());
     }
+    std::vector<std::pair<int,std::string>> writes;
+    for(const auto& a: assigns) writes.emplace_back(idx_of(a.field), a.value);
+    std::vector<dottalk::keys::KeyChange> key_changes;
+    {
+        const dottalk::keys::RowValues row = dottalk::keys::user_row(A, writes);
+        std::vector<dottalk::keys::RowWrite> rw;
+        for(const auto r: hits){ dottalk::keys::RowWrite w; w.recno = r; w.row = row; rw.push_back(std::move(w)); }
+        dottalk::keys::KeyRefusal refusal;
+        std::string kerr;
+        if(!dottalk::keys::check_writes(A, rw, key_changes, refusal, kerr)){
+            std::cout<<"UPDATE: "<<(kerr.empty() ? refusal.message() : ("the key check could not run: " + kerr))<<"\n";
+            return;
+        }
+    }
+    for(const auto r: hits){
+        if(!A.gotoRec64(r) || !A.readCurrent()){ std::cout<<"UPDATE: could not read rec "<<r<<"\n"; return; }
+        for(const auto& a: assigns){
+            int idx = idx_of(a.field);
+            if(idx<0){ std::cout<<"UPDATE: unknown field "<<a.field<<"\n"; return; }
+            A.set(idx, a.value);
+        }
+        if(!A.writeCurrent()){ std::cout<<"UPDATE: write failed at rec "<<A.recno()<<"\n"; return; }
+        ++touched;
+    }
+    dottalk::keys::index_after_write(A, key_changes);
     std::cout<<touched<<" row(s) updated (scanned "<<scanned<<")\n";
 }
 

@@ -7,6 +7,10 @@ version; the engine inside it keeps its own ("beta 1.e").
 
 ## Unreleased (version not bumped yet)
 
+- Add row marks the fields that need a value with `*` and shows a field's
+  default in its empty box (in-process mode; a server does not send the rules).
+  A missing value is refused in one plain sentence. The message after Commit
+  edits no longer shows the engine's "[INDEX TRACE]" lines.
 - Shared grid paging and row state (DQ-0134): the shared grid can page
   through a table, show leading Record and State columns, and keep the
   current record selected. The Cascade app does not turn these on yet, so

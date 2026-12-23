@@ -414,3 +414,62 @@ postgresql.org/about/featurematrix/detail/392/ (UNIQUE NULLS NOT DISTINCT).
     funnel, and the DDL CREATE seed (T10, T11). Third part: K-h, APPEND stops minting
     into a blank UNIQUE field (T7). Open question for the owner: a blank N part and 0
     are different keys today (the raw bytes differ); xBase reads both as 0.
+- 2026-12-23 PT, K3 second part: the older INSERT and UPDATE, IMPORTSQL and the DDL seed
+  refuse a repeated key too. Same check, `dottalk::keys::check_writes()`.
+  - Legacy `INSERT` (TABLE OFF, `cmd_sql_insert.cpp` `insert_one_row`): checked after the
+    DEFAULT/REQUIRED step and before the append. Under TABLE ON the row is staged and COMMIT
+    checks it (part one).
+  - Legacy `UPDATE` (`cmd_sql_update.cpp`): it now finds the rows its WHERE picks first,
+    checks them as one write (two picked rows set to one key also repeat), then writes them.
+    Nothing is written when one repeats.
+  - `IMPORTSQL` (`cmd_importsql.cpp`): every planned row is checked, against the stored
+    rows and each other, before the first row is written; one repeat refuses the whole
+    import (`IMPORT: REFUSED`). A refusal that names a record past the end of the table adds
+    "(record N is a row of this import)".
+  - `DDL CREATE ... SEED` (`cmd_ddl.cpp` `ddl_seed_key_repeat`): after the seed loads and
+    the key is stamped, the composite PRIMARY key and each `keys` entry are checked; a repeat
+    removes the new table (`DDL CREATE DBF: REFUSED -- 23000: the seed repeats primary key
+    PK_KPTD (PLAYLIST, TRACK) = 1, 10 at records 1, 3; the new table was removed.`).
+  - User values are put in stored form through the field store's own normalizer
+    (`user_row`, `validate_and_normalize`) before their key bytes are made. A field the
+    append mints when the write leaves it out (a SET UNIQUE FIELD field, SID) is not known
+    yet, so a key with that part is not checked for that row (`mark_minted`).
+  - A refused SQLSEL statement's message no longer also says the transaction is still
+    open: the autocommit was rolled back (part one), so that advice was wrong.
+  - Wording: DDL/DESCRIBE/SET UNIQUE now say `(repeats refused on write; APPEND not yet)`;
+    VALIDATE's duplicate line says the rows were written before the key was checked, or
+    by APPEND.
+  - KEYS: 9 of 11 arms (T4, T5, T6, T10 new). DDL_PRIMARY_KEY DPK-T4 now sets TALK ON
+    before its APPEND BLANK: APPEND prints "Appended blank record" only with TALK on, so the
+    spec read red whenever an earlier spec or REGRESSION ... QUIET left TALK off (every
+    Windows KEYS check since K1 reported it).
+  - Still open: APPEND (TABLE OFF) is not checked and mints into a blank UNIQUE field
+    (T7, K-h, part three); `indexes[].unique` stays metadata until K5 (T11); REPLACE ALL /
+    BROWSE paths that write without the funnel; the ODBC driver and x64base_sqld (K4).
+- 2026-12-23 PT, K3 third part: ruling K-h, and a plain APPEND is checked.
+  - **K-h ("stop minting numbers into blank UNIQUE fields? Yes, only IDENTITY mints")**:
+    `plan_registered_uniques` (`src/cli/row_key_plan.cpp`) numbers only the one-field
+    PRIMARY key, which reads as PRIMARY + IDENTITY (K-b). A field marked only `SET UNIQUE
+    FIELD <f> ON` stays blank on APPEND (before, APPEND wrote "1" into a blank C code).
+    SID numbered by name is unchanged (DQ-0261 warns; it ends with the IDENTITY mark).
+    `DOTTALK_UNIQUE_MINT=1` brings back numbering of every unique field.
+    `minted_field_names()` names what an append numbers; IMPORTSQL's per-row choice and the
+    key check's "not known yet" fields read it.
+  - **Measured first, as K-h asked**: no table in `dottalkpp/data` outside `tmp/` carries a
+    SYSRULEBIND; the scripts that mark a non-primary field `SET UNIQUE FIELD ... ON`
+    (`key_metadata_regression.dts`, `rules_unique_copy_regression.dts`, the MCC canaries'
+    BLDG, `pydottalk_shakedown.dts`) do not grade a number APPEND wrote into it. The specs
+    that run in the cloud give the same verdicts with the old behaviour
+    (`DOTTALK_KEY_CHECK=0 DOTTALK_UNIQUE_MINT=1`) and the new.
+  - **Plain APPEND** (`append_support.cpp` `keys_allow_blank_rows`, called by APPEND BLANK,
+    APPEND n and the raw appends, after the DEFAULT/REQUIRED step and before the lock):
+    the new blank rows, with their DEFAULTs, are checked like any write. A blank part is a
+    value, so on a table with a UNIQUE key the second blank row is refused:
+    `APPEND: refused -- 23000: the write would repeat unique key UQ_PO_LINE (PO_ID, LINE_NO)
+    = (blank), (blank), already held by record 5; nothing was written.` followed by
+    `Use TABLE ON, APPEND, REPLACE the key fields, COMMIT, or SQLSEL INSERT with the
+    values.` -- the trap the owner named on the blank card, now a refusal with its way out.
+  - A key with a part the write mints is skipped for that row, and its index is then left
+    stale (rebuilt at the next check) instead of re-stamped without the new row.
+  - KEYS: 10 of 11 arms (T7 new), guard G15 (two plain APPEND BLANKs on KPU: one lands,
+    one refused). Only T11 stays red (`indexes[].unique` is metadata until K5).
