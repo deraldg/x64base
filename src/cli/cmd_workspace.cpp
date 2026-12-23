@@ -6097,8 +6097,8 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
                 std::cout << "WORKSPACE DESTROY: refused -- workspace " << h << " ("
                           << xbase::workspace::name_of(h) << ") still holds "
                           << mem << " open area(s).\n";
-                std::cout << "  Close them first (WORKSPACE CLOSE " << xbase::workspace::name_of(h)
-                          << "). Destroy does not cascade, so it can never be the thing "
+                std::cout << "  Close them first (WORKSPACE SWITCH " << xbase::workspace::name_of(h)
+                          << ", then WORKSPACE CLOSE). Destroy does not cascade, so it can never be the thing "
                              "that silently orphaned an open area. Nothing was changed.\n";
                 return;
             }
