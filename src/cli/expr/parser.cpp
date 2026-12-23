@@ -9,6 +9,7 @@
 
 #include "cli/expr/parser.hpp"
 #include "cli/expr/eval.hpp"
+#include "cli/expr/exact_decimal.hpp"
 #include "cli/expr/exact_number.hpp"
 #include "cli/iso_datetime.hpp"
 #include <cctype>
@@ -52,8 +53,13 @@ std::unique_ptr<Expr> fold_constant(std::unique_ptr<Expr> e) {
   const RecordView none{};
   try {
     if (auto* a = dynamic_cast<Arith*>(e.get())) {
-      if (is_plain_number(a->lhs.get()) && is_plain_number(a->rhs.get()))
+      if (is_plain_number(a->lhs.get()) && is_plain_number(a->rhs.get())) {
+        // DQ-0235: 0.1 * 3 is 0.3, and keeps its digits.
+        ExactDecimal exact;
+        if (exact_number(none, a, exact))
+          return std::make_unique<LitNumber>(exact_to_double(exact), exact_to_text(exact));
         return std::make_unique<LitNumber>(a->evalNumber(none));
+      }
       if (is_date_literal(a->lhs.get()) && is_plain_number(a->rhs.get()) &&
           (a->op == ArithOp::Add || a->op == ArithOp::Sub)) {
         const std::string d = a->evalString(none);
@@ -207,10 +213,10 @@ std::unique_ptr<Expr> Parser::nud(Token t) {
         expect(TokKind::RParen, "Missing ')' after EXTRACT");
         return std::make_unique<FunctionCall>(fn, std::move(args));
       }
-      // CAST(x AS type) (TPC-DS gaps round 2, 2026-12-11). The engine has
-      // no exact decimal type, so CAST keeps the value and only does what
-      // changes it: a 'YYYY-MM-DD' string to DATE becomes a date literal;
-      // DECIMAL(p,s) / NUMERIC(p,s) rounds to s places; INT / INTEGER /
+      // CAST(x AS type) (TPC-DS gaps round 2, 2026-12-11). CAST keeps the
+      // value and only does what changes it: a 'YYYY-MM-DD' string to DATE becomes a date literal;
+      // DECIMAL(p,s) / NUMERIC(p,s) rounds to s places, and the result is an
+      // exact decimal (DQ-0235); INT / INTEGER /
       // BIGINT / SMALLINT rounds to a whole number (half away from zero, as
       // DuckDB casts). DOUBLE, REAL, FLOAT, DATE over a date, and the
       // character types keep the value as it is.

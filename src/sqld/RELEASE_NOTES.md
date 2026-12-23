@@ -11,6 +11,10 @@ is 1.1 ("alpha 1.b"); at beta only the word changes.
 
 ## Unreleased (version not bumped yet)
 
+- C and V text is read in the table's own code page (DQ-0243, 2026-12-22 PT):
+  the `.cpg` file, else text already UTF-8, else the page the header names, else
+  Windows-1252. It was always read as Windows-1252, which garbled UTF-8 tables
+  (Chinook) and DOS 850 tables. SQL text still arrives and is stored as UTF-8.
 - Datetime (T) columns can be read (DQ-0250 step 5, 2026-12-22): TIMESTAMP WITH
   TIME ZONE, scale 3, as milliseconds since 1970 UTC, the encoding XWP 1.0
   already defined (10.1). They used to end the statement with an error. A

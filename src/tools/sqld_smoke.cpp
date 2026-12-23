@@ -250,8 +250,16 @@ void value_checks() {
     check(days_from_civil(1970, 1, 1, days) && days == 0, "1970-01-01 is day 0");
     check(days_from_civil(2026, 12, 17, days) && days == 20804, "2026-12-17 is day 20804");
     check(!days_from_civil(2026, 2, 29, days), "2026-02-29 refused");
-    check(cp1252_to_utf8("Zo\xEB") == "Zo\xC3\xAB", "cp1252 0xEB -> UTF-8 e-diaeresis");
-    check(cp1252_to_utf8("\x80") == "\xE2\x82\xAC", "cp1252 0x80 -> euro sign");
+    SourceType text{'C', 12, 0};
+    check(shown_text(text, "Zo\xEB") == "Zo\xC3\xAB", "no code page named: 0xEB is the 1252 e-diaeresis");
+    check(shown_text(text, "\x80") == "\xE2\x82\xAC", "no code page named: 0x80 is the euro sign");
+    check(shown_text(text, "Ant\xC3\xB4nio") == "Ant\xC3\xB4nio", "text already UTF-8 stays (DQ-0243)");
+    text.page.page = 850; text.page.source = xbase::codepage::Source::Header;
+    check(shown_text(text, "Guaran\xA0") == "Guaran\xC3\xA1", "a DOS 850 table: 0xA0 is a-acute (DQ-0243)");
+    text.page.source = xbase::codepage::Source::Override;
+    check(shown_text(text, "\xC3\xA1") != "\xC3\xA1", "an override decides even over valid UTF-8");
+    text.computed = true;
+    check(shown_text(text, "\xC3\xA1") == "\xC3\xA1", "an expression that is UTF-8 stays");
     const auto n9 = describe({'N', 9, 0});
     check(n9.jdbc_type == xwp::jdbc::BIGINT, "N(9,0) is BIGINT (10.1)");
     check(describe({'N', 19, 0}).jdbc_type == xwp::jdbc::DECIMAL, "N(19,0) is DECIMAL");
@@ -332,6 +340,17 @@ int main(int argc, char** argv) {
             std::string err;
             check(a.setFieldPrimaryDurable(1, true, &err), "stamp CUST.ID primary: " + err);
         }
+        // DQ-0243: a table whose header names DOS 850, one stamped 1252 that
+        // holds UTF-8 (Chinook), and one whose .cpg corrects its header.
+        const auto page = [&](const char* name, int header, const char* bytes, const char* cpg) {
+            table(db / (std::string(name) + ".dbf"), {{"ID", 'N', 4, 0}, {"NAME", 'C', 12, 0}}, {{"1", bytes}});
+            { std::fstream f(db / (std::string(name) + ".dbf"), std::ios::in | std::ios::out | std::ios::binary);
+              f.seekp(29); f.put(static_cast<char>(header)); check(bool(f), "stamp a code page"); }
+            if (cpg) std::ofstream(db / (std::string(name) + ".cpg"), std::ios::binary) << cpg;
+        };
+        page("dos", 0x02, "Guaran\xA0", nullptr);
+        page("utf", 0x03, "Guaran\xC3\xA1", nullptr);
+        page("forced", 0x03, "\xA3\xF3" "d\x9F", "1250");
         std::string big(200000, 'x');
         for (std::size_t i = 0; i < big.size(); i += 1000) big[i] = static_cast<char>('A' + (i / 1000) % 26);
         memo_table(db, "notes", big);
@@ -522,6 +541,13 @@ int main(int argc, char** argv) {
                 }
 
                 // fetch_size 2 from HELLO: first answer stops at 2 rows with more=1.
+                for (const char* t : {"dos", "utf"}) {
+                    auto p = c.query(std::string("SELECT NAME, 'x' + NAME FROM ") + t);
+                    check(p.rows.size() == 1 && p.rows[0][0].text == "Guaran\xC3\xA1" && p.rows[0][1].text == "xGuaran\xC3\xA1",
+                          std::string("text in the table's own code page: ") + t);
+                }
+                auto forced = c.query("SELECT NAME FROM forced");
+                check(forced.rows.size() == 1 && forced.rows[0][0].text == "\xC5\x81\xC3\xB3" "d\xC5\xBA", "text by the .cpg override");
                 auto r = c.query("SELECT ID, NAME, BORN, ACTIVE, AMT FROM cust ORDER BY ID");
                 check(r.ready && r.rows.size() == 2 && r.complete && r.complete->more == 1, "first batch is 2 rows, more=1");
                 check(r.cols.size() == 5 && r.cols[0].jdbc_type == xwp::jdbc::BIGINT && r.cols[1].jdbc_type == xwp::jdbc::CHAR &&
