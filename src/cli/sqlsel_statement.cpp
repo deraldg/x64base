@@ -99,6 +99,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableA
 #include "memo/memostore.hpp"          // WM-10: payload kind of the current object
 #include "xbase/x64_memo_slot.hpp"     // WM-10: which memo slots SQL may write
 #include "xbase/x64_blob_limits.hpp"   // DQ-0084 B2: SET BLOBMAX
+#include "cli/new_row.hpp"             // AIF-184 RD1: DEFAULT and REQUIRED on a new row
 #include "cli/iso_datetime.hpp"        // WM-3e ISO D/T literals, shared with IMPORTSQL
 #include "dottalk/dtschema.hpp"         // DTSCHEMA 4: session-posture header sniff
 #ifndef SQLSEL_CORE_ONLY
@@ -13729,6 +13730,8 @@ bool commit_sql_transaction(std::string& error,
     //
     // GroupCommitResult::committed IS that verdict, and it is narrower than
     // "everything worked": it means the decision row landed, and nothing else.
+    if (!result.committed && failure_code && result.rule_refused)
+        *failure_code = DiagnosticCode::ConstraintViolation;   // AIF-184 RD1
     if (!result.committed && context.on_commit_failure == DmlContext::CommitFailure::RollBack) {
         // WM-4c (OW5): roll back and report. Nothing is lost that the caller
         // does not still hold -- it has its statements -- and the transaction
@@ -14707,6 +14710,7 @@ bool execute_insert_statement(const std::string& statement) {
     // so it is one function now and this call is the same arithmetic.
     std::uint64_t next_recno = dottalk::table::next_insert_key(
         dml_context_area_index(*table.area), table.area->recCount64());
+    const auto new_row_rules = dottalk::newrow::Rules::load(*table.area);   // AIF-184 RD1
     for (const auto& group : groups) {
         const auto expressions = split_csv(group);
         if (expressions.size() != fields.size()) {
@@ -14717,7 +14721,11 @@ bool execute_insert_statement(const std::string& statement) {
         PendingDmlRow change;
         change.recno = next_recno++;
         change.flags = dottalk::table::CHANGE_INSERT;
+        std::set<int> given;
         for (std::size_t i = 0; i < fields.size(); ++i) {
+            // VALUES (..., DEFAULT, ...): as if the column were not named.
+            if (up(trim(expressions[i])) == "DEFAULT") continue;
+            given.insert(fields[i]);
             std::string value;
             bool is_null = false;
             if (!evaluate_store_expression(
@@ -14727,11 +14735,29 @@ bool execute_insert_statement(const std::string& statement) {
             change.fields.push_back({fields[i], std::move(value)});
         }
         if (!error.empty()) break;
+        // AIF-184 RD1: a column with no value gets its DEFAULT, then every
+        // REQUIRED column must have a value. Asked here, not only at COMMIT, so
+        // the refusal is this statement's and the transaction goes on.
+        if (new_row_rules.any()) {
+            dottalk::newrow::Row row;
+            row.nulls = change.nulls;
+            for (const auto& [field1, value] : change.fields)
+                if (change.nulls.count(field1) == 0) row.values[field1] = value;
+            std::vector<int> filled;
+            if (!new_row_rules.complete(row, filled, error)) {
+                error_code = DiagnosticCode::ConstraintViolation;
+                break;
+            }
+            for (const int field1 : filled) {
+                given.insert(field1);
+                change.fields.push_back({field1, row.values[field1]});
+            }
+        }
         // R2 (owner 2026-11-28): a NULLABLE column the INSERT does not name is
         // NULL, as in SQL. A column not declared NULL stays blank, as before,
         // and native APPEND BLANK is untouched.
         for (int field1 = 1; field1 <= table.area->fieldCount(); ++field1) {
-            if (std::find(fields.begin(), fields.end(), field1) != fields.end()) continue;
+            if (given.count(field1) != 0) continue;
             bool nullable = false;
             try { nullable = table.area->fieldIsNullable(field1); } catch (...) {}
             if (!nullable) continue;

@@ -556,6 +556,7 @@ enum class MessageId {
     CommitIndexFinalizeFailedText,
     CommitJournalFinalizeFailedText,
     CommitRefusedByTriggerText,
+    CommitRefusedByRuleText,
     CommitCompleteText,
     CommitEngineUnavailableText,
     CommitCannotDetermineAreaText,

@@ -6,7 +6,7 @@
 ; WHY THIS EXISTS. REQUIRED is asked only about a field being written, so a new
 ; row that leaves the field out gets in blank. DEFAULT is stored, shown and
 ; never applied. Written FIRST and test-only: RD1 to RD3 turn arms green one by
-; one. Changes no engine code.
+; one. RD1 (2026-12-23 PT) turned T1, T2, T3 and T16..T23 green.
 ;
 ; SHAPE (the KEYS idiom). Part A guards read .T. on every build: each proves a
 ; verb really writes, so "refused" is not read from a verb that did nothing.
@@ -20,14 +20,18 @@
 ;   Part B: T1..T5 SQLSEL INSERT and legacy INSERT; T6, T7 IMPORTSQL; T8, T9
 ;     APPEND BLANK (RD-d); T10 COMMIT; T11 ROLLBACK of a buffered APPEND; T12
 ;     binding REQUIRED over blanks (RD-g); T13 DEFAULT on a binding (RD-f); T14,
-;     T15 DDL CREATE reads `required` and `default` (RD3).
+;     T15 DDL CREATE reads `required` and `default` (RD3). T16..T23 came with
+;     RD1 (SQLSEL INSERT and COMMIT): date and time defaults, a NULL in a
+;     REQUIRED field, one bad row refusing its statement and not the open
+;     transaction, and the same two rules at COMMIT of a buffered INSERT. G12:
+;     a given NULL is kept. G13: a field the file numbers needs no value.
 ;
 ; T11 IS A FINDING, NOT A RULE CHECK. APPEND BLANK under TABLE ON writes the row
 ; at once, and ROLLBACK leaves the blank row behind. RD-d says the check waits
 ; for COMMIT, so RD2 has to buffer the append first.
 ;
 ; NOT CLAIMED here: COPY and SORT (RD2 adds those arms), ODBC and the server,
-; TODAY() as a default (RD-e), NOCHECK, the breach report, BROWSE.
+; NOCHECK, the breach report, BROWSE.
 ;
 ; IMPORTSQL maps CSV columns by POSITION, not by header name, so RQI keeps its
 ; REQUIRED field last: only then does a file without it leave it blank.
@@ -51,6 +55,8 @@ ERASE RQS CONFIRM
 ERASE RQSB CONFIRM
 ERASE RQSD CONFIRM
 ERASE RQI CONFIRM
+ERASE RQC CONFIRM
+ERASE RQK CONFIRM
 
 FORMULA "REQDEF-BEGIN"
 
@@ -59,6 +65,10 @@ CLOSE
 CREATE X64 RQD (TXT C(8), QTY N(4,0))
 CLOSE
 CREATE X64 RQI (TXT C(8), QTY N(4,0), CODE C(4))
+CLOSE
+CREATE X64 RQC (TXT C(8), CODE C(4) NULL, QTY N(4,0), DAY D, STAMP T, NOTE C(6) NULL)
+CLOSE
+CREATE X64 RQK (TXT C(8), SID N(6,0))
 CLOSE
 CREATE X64 RQB (TXT C(8), CODE C(4), QTY N(4,0))
 CLOSE
@@ -170,6 +180,65 @@ GO BOTTOM
 ? "RQD_T13_default_override_on_a_binding:" + (ALLTRIM(TXT) = "BOUND" .AND. QTY = 7)
 CLOSE
 
+FORMULA "REQDEF-RD1-BEGIN"
+SELECT 1
+USE RQC
+RULE DEFINE RQ_DAY DEFAULT DATE()
+RULE DEFINE RQ_STAMP DEFAULT DATETIME()
+RULE DEFINE RQ_NOTE DEFAULT N1
+RULE BIND RQC.CODE TO RQ_CODE
+RULE BIND RQC.QTY TO RQ_QTY
+RULE BIND RQC.DAY TO RQ_DAY
+RULE BIND RQC.STAMP TO RQ_STAMP
+RULE BIND RQC.NOTE TO RQ_NOTE
+SQLSEL INSERT INTO RQC (TXT,CODE,QTY,NOTE) VALUES ('NULLNOTE','C1',1,NULL)
+GO BOTTOM
+? "RQD_G12_given_null_is_kept:" + (ALLTRIM(TXT) = "NULLNOTE" .AND. ISNULL(NOTE))
+SQLSEL INSERT INTO RQC (TXT,CODE) VALUES ('DATES','C2')
+GO BOTTOM
+? "RQD_T16_date_default_is_today:" + (ALLTRIM(TXT) = "DATES" .AND. DAY = DATE())
+? "RQD_T17_datetime_default_is_filled:" + (ALLTRIM(TXT) = "DATES" .AND. .NOT. EMPTY(STAMP))
+? "RQD_T18_nullable_column_takes_its_default:" + (ALLTRIM(NOTE) = "N1")
+SQLSEL INSERT INTO RQC (TXT,CODE) VALUES ('NULLCODE',NULL)
+GO BOTTOM
+? "RQD_T19_null_in_required_refused:" + (ALLTRIM(TXT) = "DATES")
+SQLSEL INSERT INTO RQC (TXT,CODE) VALUES ('MULTI1','C3'),('MULTI2',DEFAULT)
+GO BOTTOM
+? "RQD_T20_one_bad_row_refuses_the_statement:" + (RECCOUNT() = 2 .AND. ALLTRIM(TXT) = "DATES")
+SET MODE SQL
+SQLSEL BEGIN TRANSACTION
+SQLSEL INSERT INTO RQC (TXT,CODE) VALUES ('TXN1','C4')
+SQLSEL INSERT INTO RQC (TXT) VALUES ('TXN2')
+SQLSEL INSERT INTO RQC (TXT,CODE) VALUES ('TXN3','C5')
+SQLSEL COMMIT
+SET MODE NATIVE
+GO BOTTOM
+? "RQD_T21_refused_statement_keeps_the_transaction:" + (RECCOUNT() = 4 .AND. ALLTRIM(TXT) = "TXN3" .AND. QTY = 5)
+TABLE ON
+INSERT (TXT,QTY) VALUES ("BUFNO",1)
+COMMIT
+ROLLBACK
+TABLE OFF
+CLOSE
+USE RQC
+? "RQD_T22_commit_of_buffered_insert_without_required_refused:" + (RECCOUNT() = 4)
+TABLE ON
+INSERT (TXT,CODE) VALUES ("BUFDEF","C6")
+COMMIT
+TABLE OFF
+CLOSE
+USE RQC
+GO BOTTOM
+? "RQD_T23_commit_fills_defaults:" + (ALLTRIM(TXT) = "BUFDEF" .AND. QTY = 5 .AND. ALLTRIM(NOTE) = "N1" .AND. DAY = DATE())
+CLOSE
+USE RQK
+RULE BIND RQK.SID TO RQ_CODE
+SQLSEL INSERT INTO RQK (TXT) VALUES ('KEYED')
+GO BOTTOM
+? "RQD_G13_numbered_field_needs_no_value:" + (ALLTRIM(TXT) = "KEYED" .AND. SID = 1)
+CLOSE
+FORMULA "REQDEF-RD1-END"
+
 FORMULA "REQDEF-DDL-BEGIN"
 DDL VALIDATE systems/reqdef_fixture/RQS.schema.json USING ../../src/cli/schema_json_v1.schema.json
 DDL CREATE DBF X64 ../systems/reqdef_fixture/dbf/RQS.dbf FROM systems/reqdef_fixture/RQS.schema.json SEED CSV systems/reqdef_fixture/RQS.csv
@@ -198,4 +267,6 @@ ERASE RQS CONFIRM
 ERASE RQSB CONFIRM
 ERASE RQSD CONFIRM
 ERASE RQI CONFIRM
+ERASE RQC CONFIRM
+ERASE RQK CONFIRM
 

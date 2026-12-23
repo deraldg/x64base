@@ -55,6 +55,7 @@ enum class Verdict {
     PartialRecordFailure, // some records applied; the rest stay buffered for retry
     FinalizeFailure,      // records applied, a finalize step failed, buffer restored
     RefusedByTrigger,     // a BEFORE trigger vetoed; nothing applied, nothing journaled
+    RefusedByRule,        // a new row leaves a REQUIRED field without a value; nothing applied
     AreaUnknown           // the work area could not be resolved; nothing attempted
 };
 
@@ -122,6 +123,9 @@ struct GroupCommitResult {
     // table fence was refused -- another owner holds the table. Retryable, so a
     // SQL caller reports it as 40001; every other undecided group is not.
     bool        contention  = false;
+    // AIF-184 RD1: a member's new row leaves a REQUIRED field without a value.
+    // A SQL caller reports it as a constraint violation (23000).
+    bool        rule_refused = false;
 };
 
 // Commit N areas as ONE decision. Two-pass: every BEFORE trigger fires before
