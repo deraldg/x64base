@@ -2736,9 +2736,9 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "FOREIGN_KEYS",
         "foreign_keys_regression.dts",
-        "WHAT A FOREIGN KEY MUST MAKE TRUE ON EVERY WRITE (2026-12-23 PT, AIF-184 phase FK0; owner card 'Approve both, start tests'; plan docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md, rulings FK-a..FK-m). Test-only, written FIRST, in the KEYS shape. A relation can be declared HARD and no code acts on it: an orphan gets in by every route, and a parent can be deleted, zapped, overwritten or erased under its children. Part A, guards FKY_G1..G14, must read green on every build: each proves a verb really writes; G9 pins that a SOFT relation takes an orphan, G3 that a blank reference is allowed (FK-e), G11 that a parent and its first child commit in one transaction. Part B, twenty arms FKY_T1..T20, state the TARGET: child side on SQLSEL INSERT and UPDATE, REPLACE, legacy INSERT and UPDATE, IMPORTSQL, COMMIT, RECALL and DDL SEED, a self reference, two fields, a parent that is not open; parent side on SQLSEL DELETE, DELETE, OVERWRITE, ZAP and ERASE; CASCADE (FK3); FKEY LIST (FK1). ForeignKeysV1 is a ratchet in both directions on kFkeyAcceptanceExpected (0 at FK0): each phase that turns arms green bumps it in its own PR. NOT CLAIMED: two sessions at once (tools/checks/fkey_two_sessions.py), SET NULL, ODBC SQLForeignKeys, the server, COPY and SORT, BROWSE. Fixture systems/fkey_fixture; its tables are erased at both ends; mints no workspace catalog row. Explicit-run while Part B is red.",
+        "WHAT A FOREIGN KEY MUST MAKE TRUE ON EVERY WRITE (2026-12-23 PT, AIF-184 phase FK0; owner card 'Approve both, start tests'; plan docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md, rulings FK-a..FK-m). Test-only, written FIRST, in the KEYS shape. A relation can be declared HARD and no code acts on it: an orphan gets in by every route, and a parent can be deleted, zapped, overwritten or erased under its children. Part A, guards FKY_G1..G15, must read green on every build: each proves a verb really writes; G9 pins that a SOFT relation takes an orphan, G3 that a blank reference is allowed (FK-e), G11 that a parent and its first child commit in one transaction. Part B, twenty-two arms FKY_T1..T22, state the TARGET: child side on SQLSEL INSERT and UPDATE, REPLACE, legacy INSERT and UPDATE, IMPORTSQL, COMMIT, RECALL and DDL SEED, a self reference, two fields, a parent that is not open; parent side on SQLSEL DELETE, DELETE, OVERWRITE, ZAP and ERASE; CASCADE (FK3); FKEY LIST (FK1); parent and child open in two workspaces, from both sides (T21, T22). ForeignKeysV1 is a ratchet in both directions on kFkeyAcceptanceExpected (0 at FK0): each phase that turns arms green bumps it in its own PR. NOT CLAIMED: two sessions at once (tools/checks/fkey_two_sessions.py), SET NULL, ODBC SQLForeignKeys, the server, COPY and SORT, BROWSE. Fixture systems/fkey_fixture; its tables are erased at both ends; mints two rows in the scratch workspace catalog. Explicit-run while Part B is red.",
         false,
-        false,
+        true,
         RegressionValidator::ForeignKeysV1,
         true    // markers are `?` output; DDL prints through std::cout
     },
@@ -12897,7 +12897,7 @@ bool validate_required_default(const std::string& transcript)
 
 bool validate_foreign_keys(const std::string& transcript)
 {
-    static constexpr std::array<const char*, 13> guards{{
+    static constexpr std::array<const char*, 14> guards{{
         "FKY_G1_fixture_is_open:",
         "FKY_G2_sqlsel_insert_held_parent_lands:",
         "FKY_G3_blank_reference_lands:",
@@ -12910,8 +12910,9 @@ bool validate_foreign_keys(const std::string& transcript)
         "FKY_G10_unreferenced_parent_deletes:",
         "FKY_G11_parent_and_child_in_one_transaction:",
         "FKY_G12_parent_deletes_after_its_child:",
-        "FKY_G13_two_field_reference_lands:"}};
-    static constexpr std::array<const char*, 19> marked{{
+        "FKY_G13_two_field_reference_lands:",
+        "FKY_G15_child_of_a_parent_in_another_workspace_lands:"}};
+    static constexpr std::array<const char*, 21> marked{{
         "FKY_T1_sqlsel_insert_orphan_refused:",
         "FKY_T2_insert_naming_deleted_parent_refused:",
         "FKY_T3_sqlsel_update_to_orphan_refused:",
@@ -12930,7 +12931,9 @@ bool validate_foreign_keys(const std::string& transcript)
         "FKY_T16_overwrite_of_referenced_parent_refused:",
         "FKY_T17_zap_of_referenced_parent_refused:",
         "FKY_T18_erase_of_referenced_parent_refused:",
-        "FKY_T19_seed_with_an_orphan_refused:"}};
+        "FKY_T19_seed_with_an_orphan_refused:",
+        "FKY_T21_orphan_refused_with_parent_in_another_workspace:",
+        "FKY_T22_parent_of_a_child_in_another_workspace_stays:"}};
     const char* L = "FOREIGN_KEYS";
     const bool ddl = ddl_block_validates(L, transcript, "FKEY-DDL-BEGIN", "FKEY-DDL-END", "FKY_G14");
     std::vector<std::string> list;

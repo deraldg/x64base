@@ -1,6 +1,6 @@
 # Windows check for the RD0 and FK0 PR (AIF-184): the new test-only specs
-# REQUIRED_DEFAULT (11 guards green, 0 of 15 arms) and FOREIGN_KEYS (14 guards
-# green, 0 of 20 arms), the two-session foreign key race, plus KEYS and
+# REQUIRED_DEFAULT (11 guards green, 0 of 15 arms) and FOREIGN_KEYS (15 guards
+# green, 0 of 22 arms), the two-session foreign key race, plus KEYS and
 # RULES_CATALOG beside them, then the curated suite. Builds dottalkpp in the
 # existing D:\code\ccode build (Release). No engine behavior changes.
 # Fallback: revert the PR.

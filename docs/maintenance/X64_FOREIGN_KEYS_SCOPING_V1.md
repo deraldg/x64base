@@ -185,6 +185,8 @@ learn.microsoft.com/previous-versions/ak7e2c9f(v=vs.90) (VFP, Enforcing Business
 - FK0 = spec FOREIGN_KEYS (`dottalkpp/data/scripts/foreign_keys_regression.dts`, fixture
   `systems/fkey_fixture`, grader ForeignKeysV1): 14 guards green, 0 of 20 arms green on the
   cloud build (Linux), as `kFkeyAcceptanceExpected = 0` records.
+- 2026-12-23 PT: two arms and a guard added for a parent and a child open in different
+  workspaces (T21 orphan insert, T22 parent delete, G15): 15 guards green, 0 of 22 arms green.
 - The race of section 3 is real today: `tools/checks/fkey_two_sessions.py` runs two processes,
   one adding a child and one deleting its parent. Both commits succeed and an orphan is left.
 - What an index on the child field is worth (cloud Linux, 100,000 child rows, 1,001 parents,
