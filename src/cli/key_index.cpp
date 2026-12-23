@@ -10,6 +10,7 @@
 // key_index.cpp -- see include/cli/key_index.hpp for the contract.
 
 #include "cli/key_index.hpp"
+#include "cli/field_store_validation.hpp"
 #include "cli/rule_catalog.hpp"
 #include "cli/unique_registry.hpp"
 #include "common/path_resolver.hpp"
@@ -481,6 +482,34 @@ bool holders_of(xbase::DbArea& A, const KeyDef& k, Holders& h, const std::vector
 
 } // namespace
 
+RowValues user_row(const xbase::DbArea& A, const std::vector<std::pair<int, std::string>>& writes)
+{
+    RowValues row;
+    for (const auto& [f1, v] : writes) {
+        std::string stored = v;
+        std::string err;
+        if (!dottalk::fieldstore::validate_and_normalize(A, f1, stored, err, nullptr)) stored = v;
+        row.values[f1] = stored;
+    }
+    return row;
+}
+
+void mark_minted(xbase::DbArea& A, RowValues& row)
+{
+    std::vector<std::string> names;
+    try { names = unique_reg::list_unique_fields(A); } catch (...) {}
+    names.push_back("SID");   // numbered by name (DQ-0261)
+    const auto& fs_ = A.fields();
+    for (const auto& n : names) {
+        const std::string N = up(n);
+        for (std::size_t i = 0; i < fs_.size(); ++i) {
+            const int f1 = static_cast<int>(i + 1);
+            if (up(fs_[i].name) == N && !row.values.count(f1) && !row.nulls.count(f1))
+                row.unknown.insert(f1);
+        }
+    }
+}
+
 bool check_writes(xbase::DbArea& A, const std::vector<RowWrite>& writes,
                   std::vector<KeyChange>& changes, KeyRefusal& refusal, std::string& err)
 {
@@ -503,6 +532,9 @@ bool check_writes(xbase::DbArea& A, const std::vector<RowWrite>& writes,
         std::vector<Item> items;
         for (const auto& w : writes) {
             if (w.recno && !touches(A, k, w.row)) continue;
+            bool unknown = false;
+            for (int f1 : part_fields(A, k)) if (w.row.unknown.count(f1)) unknown = true;
+            if (unknown) continue;   // a part is minted by the write itself
             Item it;
             it.recno = w.recno ? w.recno : w.new_recno;
             if (w.recno) {

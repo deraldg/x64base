@@ -12925,7 +12925,7 @@ bool validate_for_bang_not(const std::string& transcript)
 // turning red again fails it too.
 // K1 (2026-12-23 PT): 0 -> 2. T8 and T9 went green: DDL VALIDATE accepts and
 // DDL CREATE builds a two-field primary key (declared, not enforced).
-constexpr int kKeysAcceptanceExpected = 5;
+constexpr int kKeysAcceptanceExpected = 9;
 
 bool validate_keys_policy(const std::string& transcript)
 {
@@ -13041,7 +13041,7 @@ bool validate_keys_policy(const std::string& transcript)
         }
         bool line_ok = false, pk1 = false, pk2 = false;
         for (const auto& d : desc) {
-            if (d.find("primary key: PLAYLIST, TRACK (refused by REPLACE, COMMIT and SQLSEL so far)") != std::string::npos) line_ok = true;
+            if (d.find("primary key: PLAYLIST, TRACK (repeats refused on write; APPEND not yet)") != std::string::npos) line_ok = true;
             if (d.find("PLAYLIST") != std::string::npos && d.find("PK 1/2") != std::string::npos) pk1 = true;
             if (d.find("TRACK") != std::string::npos && d.find("PK 2/2") != std::string::npos) pk2 = true;
         }
@@ -13061,8 +13061,8 @@ bool validate_keys_policy(const std::string& transcript)
             std::cout << L << ": FAIL -- " << uerr << "\n";
             return false;
         }
-        const std::string want = "UQ_PO_LINE = PO_ID, LINE_NO (refused by REPLACE, COMMIT and SQLSEL so far)";
-        const std::string want_desc = "unique key UQ_PO_LINE: PO_ID, LINE_NO (refused by REPLACE, COMMIT and SQLSEL so far)";
+        const std::string want = "UQ_PO_LINE = PO_ID, LINE_NO (repeats refused on write; APPEND not yet)";
+        const std::string want_desc = "unique key UQ_PO_LINE: PO_ID, LINE_NO (repeats refused on write; APPEND not yet)";
         bool valid = false, created = false, stored = false, described = false;
         for (const auto& u : uq) {
             if (u.find("DDL VALIDATE: OK") != std::string::npos) valid = true;
@@ -13144,9 +13144,9 @@ bool validate_keys_policy(const std::string& transcript)
         return false;
     }
     std::cout << L << ": PASS -- 14/14 guards green; " << green
-              << " of 11 key arms green, as recorded (DQ-0149 K3 part 1: REPLACE, SQLSEL INSERT "
-                 "and SQLSEL UPDATE refuse a repeated key; legacy INSERT/UPDATE, IMPORTSQL and "
-                 "the DDL seed do not check yet, and APPEND mints into a blank UNIQUE field).\n";
+              << " of 11 key arms green, as recorded (DQ-0149 K3 part 2: REPLACE, SQLSEL, legacy "
+                 "INSERT/UPDATE, IMPORTSQL and the DDL seed refuse a repeated key; APPEND still "
+                 "mints into a blank UNIQUE field, and indexes[].unique stays metadata until K5).\n";
     return true;
 }
 
