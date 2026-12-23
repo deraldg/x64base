@@ -13697,7 +13697,7 @@ bool evaluate_store_expression(const std::string& expression,
         return false;
     }
     // ODBC 0.3.8 (MW1): a Unicode parameter becomes the target's bytes here,
-    // the first point that knows the target: UTF-8 for a text memo, the ANSI
+    // the first point that knows the target: UTF-8 for a text memo, the table's
     // code page for any other field (22018 when the code page cannot hold a
     // character). Only as a column's whole value; inside an expression the
     // token would be compared or concatenated as text, so that is refused.
@@ -13712,13 +13712,20 @@ bool evaluate_store_expression(const std::string& expression,
         if (memo && !field_is_binary_memo(area, field1)) {
             value = wide->utf8;
         } else if (!memo) {
-            if (!wide->ansi_ok) {
+            // DQ-0243: the bytes are the TABLE's code page, the one the field
+            // is read back in, not the machine's. A page this build has no
+            // table for (double-byte) keeps the machine's.
+            const auto page = xbase::codepage::table_page(area.filename());
+            std::string stored;
+            const bool known = xbase::codepage::supported(page.page);
+            if (known ? !xbase::codepage::encode(page.page, wide->utf8, stored) : !wide->ansi_ok) {
                 out_code = DiagnosticCode::InvalidCharacterValue;
-                error = name + ": the value has a character the ANSI code page cannot hold; "
+                error = name + ": the value has a character the table's code page (" +
+                        xbase::codepage::label(page.page) + ") cannot hold; "
                         "a character field stores that code page (use a memo field for any Unicode text)";
                 return false;
             }
-            value = wide->ansi;
+            value = known ? std::move(stored) : wide->ansi;
         }
     }
     // WM-10b: a byte value goes into a binary memo column, whole, and nowhere

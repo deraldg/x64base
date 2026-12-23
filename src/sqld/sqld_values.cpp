@@ -54,8 +54,9 @@ bool parse_i64(const std::string& t, std::int64_t& out) {
 
 }  // namespace
 
-std::string cp1252_to_utf8(const std::string& bytes) {
-    return xbase::codepage::decode(xbase::codepage::kWindows1252, bytes);
+std::string shown_text(const SourceType& t, std::string bytes) {
+    if (t.computed && xbase::codepage::is_utf8(bytes)) return bytes;
+    return xbase::codepage::to_utf8(t.page, std::move(bytes));
 }
 
 bool days_from_civil(int y, int m, int d, std::int32_t& out) {
@@ -138,10 +139,10 @@ CellOutcome convert(const SourceType& t, const xwp::Column& c, bool present, con
     if (!present) return CellOutcome::Null;
     switch (c.jdbc_type) {
         case J::CHAR:
-            cell = xwp::Cell::of_text(cp1252_to_utf8(rtrim(native)));
+            cell = xwp::Cell::of_text(shown_text(t, rtrim(native)));
             return CellOutcome::Value;
         case J::VARCHAR:
-            cell = xwp::Cell::of_text(t.ftype == 'V' ? cp1252_to_utf8(native) : cp1252_to_utf8(rtrim(native)));
+            cell = xwp::Cell::of_text(t.ftype == 'V' ? shown_text(t, native) : shown_text(t, rtrim(native)));
             return CellOutcome::Value;
         case J::BIGINT: {
             // Owner ruling 2026-12-05: a blank N or F reads as NULL, always.

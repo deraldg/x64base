@@ -63,8 +63,9 @@ The same driver builds on Linux for unixODBC 2.3.12: in `bindings/odbc`,
 `build/odbc-linux/libx64base_odbc.so` (`odbc-linux-lmdb` builds the lmdb
 flavor and needs vcpkg). Register it in `odbcinst.ini`
 (`[x64base ODBC]` with `Driver=/path/to/libx64base_odbc.so`) and connect as
-in section 3. Linux has no ANSI code page: C fields and engine text are
-Windows-1252 there.
+in section 3. Linux has no ANSI code page: table names and messages are
+Windows-1252 there. C fields are read by the table's code page on every system
+(section 5, Unicode text).
 
 ## 3. Connecting
 
@@ -221,7 +222,7 @@ Measured through the driver (probe ids in brackets):
 | `''` | character | stored blank (spaces), not NULL [`write.empty-string-c`] |
 | `''` | number | refused `22018` [`write.empty-numeric`] |
 | Unicode text (`SQL_C_WCHAR`) with accented or other non-ASCII characters (0.3.8) | memo | stored as UTF-8, reads back unchanged [`write.memo-wchar-nonascii`] |
-| the same | character | stored in the ANSI code page (Windows-1252 on Linux), reads back as the same characters [`write.char-wchar-nonascii`]; a character that code page cannot hold is refused `22018`, nothing written, never stored as `?` [`write.char-wchar-unencodable`] |
+| the same | character | stored in the table's code page, reads back as the same characters [`write.char-wchar-nonascii`]. The page is the table's `.cpg` file if it has one (`CODEPAGE TO`), else the one its header names, else Windows-1252; until driver 0.3.9 it was the machine's ANSI code page. A character that code page cannot hold is refused `22018`, nothing written, never stored as `?` [`write.char-wchar-unencodable`] |
 | text wider than the field | character | refused `22001`, never cut [`write.overwide`] |
 | a number too large | number | refused `22003` [`write.overflow`] |
 | more decimals than the field holds | number | rounded half away from zero, as the CLI does (1.257 into N(12,2) stores 1.26); the statement returns `SQL_SUCCESS_WITH_INFO`, warning `01S07` naming the column [`write.decimals-over`]. Exactly the field's decimals is plain `SQL_SUCCESS` [`write.decimals-exact`, `write.decimals-exact-insert`]. Driver 0.3.4 and earlier refused it `22003`. The CLI's SQLSEL rounds the same way but prints no warning unless `SET VERBOSE` is ON (default OFF), so scripts see the same output as before; with it ON the 01S07 note prints once per rounded column (Derald ruling 2026-12-09) |
