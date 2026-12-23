@@ -27,6 +27,7 @@
 //   CMDHELP BUILD V2 [<out-dir> [<source-root> ...]]
 //   CMDHELP BUILD LEGACY [<out-dir> [<source-root> ...]]
 //   CMDHELP LEGACY
+//   CMDHELP REGISTRY [AS JSON | CHECK [<syscmd-dbf>]]
 //   CMDHELP <topic> PREVIEW LOCALE <locale>
 //   CMDHELP <topic> LOCALE <locale>
 //   COMMANDSHELP USAGE
@@ -42,6 +43,13 @@
 //   The report lists every root with its files seen, files read and rows mined.
 //   CMDHELP with no arguments reports current HELP DATA from help_line.dbf.
 //   CMDHELP LEGACY reports the old commands.dbf/cmd_args.dbf surface.
+//   CMDHELP REGISTRY lists every command name this running engine has registered.
+//   REGISTRY entries that are not commands of their own are marked: function, subcommand,
+//   punctuation, session (made with DEFCMD). They do not belong in SYSCMD.
+//   CMDHELP REGISTRY AS JSON is the list tools/fullstack_docs/generate_syscmd.py builds SYSCMD from.
+//   CMDHELP REGISTRY CHECK compares the list with metadata/SYSCMD.dbf (or the table named) and
+//   ends in PASS or FAIL. It fails on a command with no row and on a repeated name.
+//   Every REGISTRY form is read-only.
 //   Locale preview is explicit-only and does not change normal CMDHELP behavior.
 //   Preview falls back to canonical/source HELP text when locale rows are missing or blocked.
 //   The legacy writer/reader remains in this file only as an explicit compatibility path.
@@ -60,6 +68,7 @@
 //   FOXHELP
 //
 #include "cmdhelp.hpp"
+#include "cmdhelp_registry.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -2403,6 +2412,7 @@ static void cmdhelp_usage() {
     out() << "  CMDHELP REPORT SOURCE\n";
     out() << "  CMDHELP REPORT ALL\n";
     out() << "  CMDHELP BUILD [LEGACY|V2] <out-dir> <source-root> [<source-root> ...]\n";
+    out() << "  CMDHELP REGISTRY [AS JSON | CHECK [<syscmd-dbf>]]\n";
     out() << "  CMDHELP TOPICS\n";
     out() << "  CMDHELP KIND\n";
     out() << "  CMDHELP SOURCE\n";
@@ -2423,6 +2433,7 @@ static void cmdhelp_usage() {
     out() << "  REPORT KIND groups current HELP DATA by KIND and shows topic membership.\n";
     out() << "  REPORT SOURCE groups current HELP DATA by SOURCE and shows topic membership.\n";
     out() << "  REPORT ALL renders every topic in full (no preview cap) -- SET PAGING ON.\n";
+    out() << "  REGISTRY lists the commands this engine has registered; CHECK compares them with SYSCMD.\n";
     out() << "  Locale preview is explicit-only; plain CMDHELP remains canonical/source HELP.\n";
 }
 
@@ -2676,6 +2687,11 @@ void cmd_COMMANDSHELP(DbArea& /*area*/, std::istringstream& in) {
     if (firstU == "SOURCE") {
         const std::string dir_arg = (words.size() >= 2) ? words[1] : ".";
         print_current_help_grouped(resolve_help_dir_arg(dir_arg).string(), CurrentHelpGroupMode::Source);
+        return;
+    }
+
+    if (firstU == "REGISTRY") {
+        registry_report(out(), words);
         return;
     }
 
