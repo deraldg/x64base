@@ -147,8 +147,11 @@ def _literal_runs(entry: str) -> list[tuple[str, int]]:
 def parse_specs(root: Path) -> list[dict]:
     """Parse kRegressionSpecs from cmd_regression.cpp into ordered dicts."""
     text = (root / REG_CPP).read_text(encoding="utf-8", errors="replace")
-    block = re.search(r"kRegressionSpecs\{\{(.*?)\n\}\};", text, re.DOTALL)
-    body = block.group(1) if block else text
+    # "kRegressionSpecs[] = {" since 2026-12-22 PT; the hand-counted std::array form
+    # "kRegressionSpecs{{" before it, still read because callers parse older commits.
+    block = re.search(r"^constexpr [^\n]*\bkRegressionSpecs(?:\[\] = \{(.*?)\n\};|\{\{(.*?)\n\}\};)",
+                      text, re.DOTALL | re.MULTILINE)
+    body = (block.group(1) or block.group(2) or "") if block else text
     parsed: list[tuple[str, str, str, str]] = []
     for entry in _split_entries(body):
         runs = _literal_runs(entry)

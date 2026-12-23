@@ -10,8 +10,9 @@ Branch name: <agent>/<lane>, for example claude/aif-187-ollama-rulings.
 - Depends-on: nothing
 <!-- Keep this note first, and true: python tools/git/merge_note.py --project <name>
      prints it. Not ready: "not yet: <why>". Waiting for other PRs: "yes, after #N,
-     once the checks are green" and "- Depends-on: #N". A new spec: name it and the
-     count (241 -> 242). Update the note whenever the answer changes. -->
+     once the checks are green" and "- Depends-on: #N". A new spec: name it.
+     A new or changed dev-queue row: ask for it here in a dev-queue block (workflow
+     doc, "Batches"). Update the note whenever the answer changes. -->
 
 Lane `<agent>/<lane>`, AIF-NNN. **Do not merge without owner review.**
 

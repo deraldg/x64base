@@ -36,6 +36,10 @@
 # On development (AIF-191 part B, OI-061; owner card 2026-12-22 PT) this check
 # REPORTS ONLY: a red result does not block a merge. Making it required is a
 # separate owner step.
+#
+# Papers only (2026-12-22 PT, AIF-191): on development and pull requests into it,
+# a change that touches only documents, pictures and queue rows skips the builds
+# (tools/ci/changed_lane.py). A skipped build is evidence of nothing but that.
 
 name: Build (Windows, MSVC + vcpkg)
 
@@ -53,7 +57,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Papers only? tools/ci/changed_lane.py reads the list of changed files. When it
+  # says so, the build is skipped, and GitHub counts a skipped job as passed.
+  # If this job itself fails, the build runs.
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      build: ${{ steps.lane.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          filter: blob:none
+          sparse-checkout: tools/ci
+      - name: Choose full build or papers only
+        id: lane
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci/changed_lane.py
+
   build-msvc:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     # Pinned: windows-latest became windows-2025-vs2026 (Nov 2026), which has no
     # Visual Studio 17 2022, the generator the presets and this job name.
     runs-on: windows-2022

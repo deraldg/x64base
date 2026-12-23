@@ -32,7 +32,7 @@ project and every agent, opens with this note:**
 | --- | --- |
 | Safe to merge | `yes, once the checks are green`; `yes, after #728, once the checks are green`; or `not yet: <why>` |
 | Project | The project the work is from, by its name in `CONNECTED_PROJECTS_PLAYBOOK_V1.md` section 6, or the app's own name (ArcticTalk) when that says more |
-| Adds a regression spec | `no`, or the spec names and the count, `241 -> 242`. Two PRs that each add a spec raise the count to the same number, so they merge without a conflict and then break the build. When another one merges first, merge `development` into yours and fix the count |
+| Adds a regression spec | `no`, or the spec names. The compiler counts the table, so two PRs may each add one |
 | Depends-on | `nothing`, or the open PRs that must merge first. The PR queue reads this line, so write the dependency here and nowhere else |
 
 `New-LanePR.ps1 -Project <name>` writes it (`-DependsOn`, `-NotYet "<why>"`). By
@@ -193,6 +193,39 @@ A PR that delivers a dev-queue item says so with a line `Item: DQ-0012`
 (`.\Dev-Queue.ps1`, AIF-208) shows the item DOING while the PR is open and
 takes it out as done when the PR merges. See
 `docs/maintenance/COORDINATION_DEV_QUEUE_V1.md`.
+
+### Batches
+
+Owner "Start with batches", 2026-12-22 PT, after merging 96 PRs by hand in a day.
+A batch joins the PRs that are ready into one, so the full builds run once and
+the owner merges once. No step needs an AI:
+
+    cd D:\code\ccode
+    .\PR-Batch.ps1              # what a batch would hold; changes nothing
+    .\PR-Batch.ps1 -Open        # opens it and prints the one link to merge
+    .\PR-Batch.ps1 -Site        # the same for the x64base.com branch
+
+Merge the batch when its checks are green, then run `.\Sync-Development.ps1`.
+GitHub marks each PR in it merged. If a check fails because of one PR, open the
+batch again without it: `.\PR-Batch.ps1 -Open -Replace <batch> -Without <PR>`.
+Urgent work can still be merged alone. The rules are in the header of
+`tools/git/pr_batch.py`; tests: `tools/git/test_pr_batch.py`.
+
+What a PR's author does differently:
+
+* **Leave `coordination/DEV_QUEUE.csv` alone.** Say `Item: DQ-0012` for an item
+  the PR finishes. For a new or changed row, put this in the PR body, and the
+  batch gives out the number (`NEW-1`, `NEW-2` when one row names another):
+
+      ```dev-queue
+      ITEM,TITLE,KIND,LANE,PRIORITY,SIZE
+      NEW,"Read the memo file, too",feature,AIF-212,P3,M
+      ```
+
+  A PR that is to merge alone still edits the file, because only a batch reads
+  the block.
+* **Do not merge `development` in just to keep up.** Do it only when the batch
+  left the PR out because of a clash.
 
 **Every agent that opens a PR (Claude, Codex, Copilot, Grok) writes a
 `Depends-on: #N` line for each open PR its change needs merged first.** A
