@@ -2259,7 +2259,7 @@ constexpr std::array<RegressionSpec, 241> kRegressionSpecs{{
     {
         "INDEX_UPKEEP",
         "index_upkeep_regression.dts",
-        "A TABLE'S OWN INDEX IS KEPT CURRENT WHETHER OR NOT AN ORDER IS SET (2026-12-17 PT, AIF-120, owner: \"we have to fix them now\"; found by the Cascade sample app, whose frontend opened tables without USE). The engine maintained an index only while it was the controlling order: SET ORDER TO 0 (and PHYSICAL) closed it, USE ... NOINDEX never opened it, and a REPLACE, a buffered COMMIT or an APPEND then left SEEK finding the old key or nothing, with no message. VFP and dBASE keep the structural CDX (production MDX) open and maintained on every write, and the ODBC session already opened the bound index for maintenance with no tag (Session::attach_indexes, WM-8b). Now cli::index_upkeep::attach_for_upkeep (include/cli/index_upkeep.hpp, in cmd_use.cpp) opens the index USE would auto-attach, with no tag and no order, so the walk stays physical; SET ORDER TO 0/PHYSICAL reopens it that way, USE NOINDEX opens it and says so, and a USE whose index could not be opened (for example no LMDB env) says writes will not update it instead of staying silent. It never creates an env or a .meta sidecar. IndexUpkeepV1 grades eleven exact true markers on an X64 table whose CODE order is the reverse of its physical order: SET ORDER TO 0 walks physically (IU_T1) and a REPLACE after it moves the key (IU_T2 new found, IU_T3 old gone); USE NOINDEX walks physically (IU_T4/T5) and a buffered COMMIT moves the key (IU_T6/T7); an APPEND under NOINDEX is placed (IU_T8 top, IU_T9 SEEK); the order holds exactly the five rows (IU_T10/T11). Negative control on the pre-change build (cloud Linux 2026-12-17): IU_T2, T6, T8, T9, T10 .F.; T3 and T7 held because SEEK checks the record behind a stale key, so the new-key arms are the ones that grade. Disposable SANDBOX IUPK erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "A TABLE'S OWN INDEX IS KEPT CURRENT WHETHER OR NOT AN ORDER IS SET (2026-12-17 PT, AIF-120, owner: \"we have to fix them now\"; found by the Cascade sample app, whose frontend opened tables without USE). The engine maintained an index only while it was the controlling order: SET ORDER TO 0 (and PHYSICAL) closed it, USE ... NOINDEX never opened it, and a REPLACE, a buffered COMMIT or an APPEND then left SEEK finding the old key or nothing, with no message. VFP and dBASE keep the structural CDX (production MDX) open and maintained on every write, and the ODBC session already opened the bound index for maintenance with no tag (Session::attach_indexes, WM-8b). Now cli::index_upkeep::attach_for_upkeep (include/cli/index_upkeep.hpp, in cmd_use.cpp) opens the index USE would auto-attach, with no tag and no order, so the walk stays physical; SET ORDER TO 0/PHYSICAL reopens it that way, USE NOINDEX opens it and says so, and a USE whose index could not be opened (for example no LMDB env) says writes will not update it instead of staying silent. It never creates an env or a .meta sidecar. IndexUpkeepV1 grades fourteen exact true markers on an X64 table whose CODE order is the reverse of its physical order: SET ORDER TO 0 walks physically (IU_T1) and a REPLACE after it moves the key (IU_T2 new found, IU_T3 old gone); USE NOINDEX walks physically (IU_T4/T5) and a buffered COMMIT moves the key (IU_T6/T7); an APPEND under NOINDEX is placed (IU_T8 top, IU_T9 SEEK); the order holds exactly the five rows (IU_T10/T11). BUILDLMDB CLEAN with the index open and no order (DQ-0096) really rebuilds it (IU_T12, a new tag answers SEEK), and a REPLACE after it in the same session reaches the new index (IU_T13), also when an order was active at the rebuild (IU_T14); before that fix T13 and T14 were .F. on Linux. Negative control on the pre-change build (cloud Linux 2026-12-17): IU_T2, T6, T8, T9, T10 .F.; T3 and T7 held because SEEK checks the record behind a stale key, so the new-key arms are the ones that grade. Disposable SANDBOX IUPK erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::IndexUpkeepV1,
@@ -11646,7 +11646,7 @@ bool validate_import_index(const std::string& transcript)
 // 2026-12-17 AIF-120: the table's own index is kept current with no order set.
 bool validate_index_upkeep(const std::string& transcript)
 {
-    static constexpr std::array<const char*, 11> kExpected = {{
+    static constexpr std::array<const char*, 14> kExpected = {{
         "IU_T1_order0_walks_physically",
         "IU_T2_order0_replace_new_key_found",
         "IU_T3_order0_replace_old_key_gone",
@@ -11657,7 +11657,10 @@ bool validate_index_upkeep(const std::string& transcript)
         "IU_T8_noindex_append_is_top",
         "IU_T9_noindex_append_seek_found",
         "IU_T10_fifth_in_order_is_largest_key",
-        "IU_T11_order_holds_exactly_five_rows"
+        "IU_T11_order_holds_exactly_five_rows",
+        "IU_T12_rebuild_under_order0_built_new_tag",
+        "IU_T13_replace_after_that_rebuild_found",
+        "IU_T14_replace_after_rebuild_with_order_found"
     }};
     return validate_true_marker_contract(transcript, "INDEX_UPKEEP", "IU_", kExpected);
 }
