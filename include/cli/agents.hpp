@@ -60,6 +60,14 @@ struct Result {
 
 using RunFn = std::function<Result(xbase::DbArea& current, const Args&)>;
 
+// INTERACTIVE class (phase A2): ask the caller what to do, through cli::ask
+// (the one console prompt helper), and fill `out` with the SAME arguments the
+// in-line class takes, so an interactive run is an in-line run with its
+// arguments asked for. Returns false with `why` set when there is nobody to
+// ask (a script, prompts suppressed) or the caller cancels; run() then refuses
+// by name and logs the refusal.
+using InteractFn = std::function<bool(xbase::DbArea& current, Args& out, std::string& why)>;
+
 struct Agent {
     std::string id;            // the name you call, upper case
     bool inline_ok = true;     // IN-LINE class built
@@ -74,6 +82,7 @@ struct Agent {
     std::string phase;         // the phase that builds or built it
     std::string summary;       // one sentence
     RunFn run;                 // empty for proposed agents
+    InteractFn interact;       // empty when interactive_ok is false
 };
 
 const char* effect_name(Effect e);
@@ -100,7 +109,23 @@ bool write_catalog_table(std::filesystem::path& out, std::string& err);
 // has that name.
 bool describe(const std::string& id, bool as_json);
 
-// The agents themselves (one file each).
-Result run_mermaid(xbase::DbArea& current, const Args& args);
+// ---- Mermaid drawing (shared by agents that write .mmd text) ---------------
+// Ruling A-h: the .mmd text is always written; SVG (and PNG for the GUI) only
+// when mermaid-cli can be found AND the caller's session allows outside
+// programs (cli::security external process policy). Never fails a run.
+struct Render {
+    std::string svg;    // path, empty when not drawn
+    std::string png;    // path, empty when not drawn
+    std::string note;   // one plain sentence: drawn, or why text only
+};
+// DOTTALK_MERMAID_CLI when set (used as the start of the command line), else
+// the first mmdc on PATH, quoted; "" when there is none.
+std::string mermaid_cli_command();
+Render render_mermaid(const std::filesystem::path& mmd);
+
+// The agents themselves.
+Result run_mermaid(xbase::DbArea& current, const Args& args);        // agent_mermaid.cpp
+Result run_mermaid_chart(xbase::DbArea& current, const Args& args);  // agent_mermaid_chart.cpp
+bool interact_mermaid(xbase::DbArea& current, Args& out, std::string& why);
 
 } // namespace cli::agents

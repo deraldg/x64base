@@ -106,8 +106,8 @@ This is a planning document, not an instruction to delete files automatically.
 ### DataDict / DDict
 
 - Policy home: `data/datadict/`
-- Core tables: `DDSOURCE`, `DDRUN`, `DDREVIEW`, `DDPROFILE`, `DDOBJECT`, `DDGATE`, `DDEVID`, `DDEDGE`, `DDBASE`, `DDATTR`, `DDARTIF`
-- Expanded mirrors: `DATA_DICTIONARY_*`
+- Dictionary tables: `DATA_DICTIONARY_*` (eleven; official since 2026-12-22, DQ-0097)
+- Older read-only record: `DDSOURCE`, `DDRUN`, `DDREVIEW`, `DDPROFILE`, `DDOBJECT`, `DDGATE`, `DDEVID`, `DDEDGE`, `DDBASE`, `DDATTR`, `DDARTIF`
 - Warning: `datadict_sandbox`, `canonical_rebuild_v0`, and promotion backups are not default active homes
 
 ### Comments / SelfDoc

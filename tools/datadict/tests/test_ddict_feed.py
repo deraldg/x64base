@@ -20,14 +20,21 @@ from tools.fullstack_docs.build_ddict_website_candidate import build as website_
 from tools.manualgen.manualgen_lib.harvest import inventory_harvest
 
 
+def built(windows: str, linux: str) -> Path:
+    """The MSVC Release build is the reference; a Linux build/core also runs these."""
+    path = ROOT / windows
+    return path if path.exists() or os.name == "nt" else ROOT / linux
+
+
 class NativeFeedTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.exe = ROOT / "build/src/Release/ddict_export.exe"
-        test = ROOT / "build/src/tests/Release/dottalkpp_ddict_catalog_view_test.exe"
+        cls.exe = built("build/src/Release/ddict_export.exe", "build/core/src/ddict_export")
+        test = built("build/src/tests/Release/dottalkpp_ddict_catalog_view_test.exe",
+                     "build/core/src/tests/dottalkpp_ddict_catalog_view_test")
         result = subprocess.run([str(test)], capture_output=True, text=True, check=True)
         cls.fixture = Path(re.search(r"^FIXTURES (.+)$", result.stdout, re.M).group(1).strip())
-        if not cls.fixture.resolve().is_relative_to(ROOT / "build/ddict-dogfood"):
+        if cls.fixture.resolve().parent not in (ROOT / "build/ddict-dogfood", ROOT / "build/core/ddict-dogfood"):
             raise ValueError("Unexpected native fixture location")
 
     def setUp(self):
@@ -52,12 +59,14 @@ class NativeFeedTests(unittest.TestCase):
         self.assertEqual(result["status"], "READY")
         self.assertEqual(before, feed.snapshot(self.catalog))
         data = json.loads((self.out / "DDICT_NATIVE.json").read_text())
-        self.assertEqual(2, len(data["tables"]["DDOBJECT"]))
+        # The long-name set is the dictionary (DQ-0097): the older DDOBJECT row of
+        # this fixture is not in the feed, only the long-name one is.
+        self.assertEqual(["X64"], [r["_DD_FAMILY"] for r in data["tables"]["DDOBJECT"]])
         attr = data["tables"]["DDATTR"][0]
         self.assertEqual("RESOLVED", attr["_DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL"])
         self.assertIn("Native x64base dogfood memo", attr["CATALOG_ATTRIBUTE_DETAIL"])
         self.assertIn("A_VERY_LONG_COMMAND_SURFACE_NAME", (self.out / "dictionary.md").read_text())
-        self.assertEqual(5, result["identity_count"])
+        self.assertEqual(4, result["identity_count"])
 
     def test_missing_memo_stays_explicit(self):
         memo = self.catalog / "DATA_DICTIONARY_OBJECT_ATTRIBUTES.dtx"
@@ -158,7 +167,9 @@ class NativeFeedTests(unittest.TestCase):
     def test_reference_collision_is_review_not_collapse(self):
         self.make_feed()
         data = json.loads((self.out / "DDICT_NATIVE.json").read_text())
-        for row in data["tables"]["DDOBJECT"]:
+        rows = data["tables"]["DDOBJECT"]
+        rows.append({**rows[0], "OBJID": "x64:SECOND", "_DD_ID": "SECOND"})
+        for row in rows:
             row.update(OBJTYPE="COMMAND", NAME="set  order")
         mapping = feed.crosswalk(data)
         matches = [m for m in mapping if m["reference_key"] == "CMD:SET ORDER"]

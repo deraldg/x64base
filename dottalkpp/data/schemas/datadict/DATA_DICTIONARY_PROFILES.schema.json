@@ -1,0 +1,30 @@
+{
+ "version": "1.0",
+ "name": "DATA_DICTIONARY_PROFILES",
+ "table": "DATA_DICTIONARY_PROFILES",
+ "encoding": "UTF-8",
+ "date_policy": "ISO",
+ "null_policy": "EMPTY_AS_EMPTY",
+ "logical_policy": "TF",
+ "fields": [
+  {
+   "name": "PROFILE_RECORD_ID",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "PROFILE_NAME",
+   "type": "C",
+   "length": 128
+  },
+  {
+   "name": "PROFILE_VISIBLE_FLAG",
+   "type": "L",
+   "length": 1
+  },
+  {
+   "name": "PROFILE_DETAIL_TEXT",
+   "type": "M"
+  }
+ ]
+}
