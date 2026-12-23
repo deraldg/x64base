@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1248 (235 pages, 1013 sections).
+Rows: 1253 (236 pages, 1017 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 663 | 152 | 331 |
+| dynamic | 663 | 157 | 331 |
 
 ## Pages
 
@@ -110,6 +110,7 @@ Rows: 1248 (235 pages, 1013 sections).
 | [docs/engine/workspaces](https://x64base.com/docs/engine/workspaces/) | maintained | dynamic | manual | 6 | contract: src/cli/cmd_workspace.cpp |
 | [docs/engine/x64-capacity-math](https://x64base.com/docs/engine/x64-capacity-math/) | derived | dynamic | ai | 11 | trinity headers + RECNO64/limits status |
 | [docs/engine/xbase-ecosystem-context](https://x64base.com/docs/engine/xbase-ecosystem-context/) | maintained | dynamic | manual | 7 | docs/manuals/developer/dev/dev-34-xbase-ecosystem-context-and-feature-comparison.md |
+| [docs/engine/xbase-family](https://x64base.com/docs/engine/xbase-family/) | generated | dynamic | automatic | 4 | generator: tools/xbase_family/build_xbase_family.py; tools/xbase_family/xbase_family_v1.csv + xbase_family_sources_v1.csv |
 | [docs/getting-started/android](https://x64base.com/docs/getting-started/android/) | derived | dynamic | ai | 10 | contract: docs/manuals/user/talk-on-android.md, docs/getting-started/ANDROID_TERMUX_QUICKSTART.md |
 | [docs/getting-started/faq](https://x64base.com/docs/getting-started/faq/) | maintained | dynamic | manual | 52 | site:public/artifacts/documentation-progress-v1.json |
 | [docs/getting-started/installation](https://x64base.com/docs/getting-started/installation/) | maintained | dynamic | manual | 11 | docs/manuals/user/install.md |
@@ -887,6 +888,10 @@ inherited value is not repeated here.
 | [docs/engine/xbase-ecosystem-context -- What To Say](https://x64base.com/docs/engine/xbase-ecosystem-context/#what-to-say) |  |  |  |  |
 | [docs/engine/xbase-ecosystem-context -- Website Treatment](https://x64base.com/docs/engine/xbase-ecosystem-context/#website-treatment) |  |  |  |  |
 | [docs/engine/xbase-ecosystem-context -- Sources](https://x64base.com/docs/engine/xbase-ecosystem-context/#sources) |  |  |  |  |
+| [docs/engine/xbase-family -- From 8 bits to ARM](https://x64base.com/docs/engine/xbase-family/#from-8-bits-to-arm) |  |  |  |  |
+| [docs/engine/xbase-family -- The branches](https://x64base.com/docs/engine/xbase-family/#the-branches) |  |  |  |  |
+| [docs/engine/xbase-family -- What each one was](https://x64base.com/docs/engine/xbase-family/#what-each-one-was) |  |  |  |  |
+| [docs/engine/xbase-family -- Can DotTalk++ open its tables?](https://x64base.com/docs/engine/xbase-family/#can-dottalk-open-its-tables) |  |  |  |  |
 | [docs/getting-started/android -- 1. DotTalk++ on the phone](https://x64base.com/docs/getting-started/android/#1-dottalk-on-the-phone) |  |  |  |  |
 | [docs/getting-started/android -- 2. TALK, the house AI](https://x64base.com/docs/getting-started/android/#2-talk-the-house-ai) |  |  |  |  |
 | [docs/getting-started/android -- 3. Route A: a model on the phone](https://x64base.com/docs/getting-started/android/#3-route-a-a-model-on-the-phone) |  |  |  |  |
