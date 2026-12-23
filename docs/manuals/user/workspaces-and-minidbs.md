@@ -280,7 +280,10 @@ reporting rather than an expected cost of pulling the plug.
 1. `DEFAULT` -- an area belongs to exactly one workspace and there is no null
    one, so `DEFAULT` must outlive every other workspace.
 2. A workspace still HOLDING AREAS -- close them first.
-3. A workspace with NESTED CHILDREN -- destroy the child first.
+3. A workspace with NESTED CHILDREN -- destroy the child first. This counts a
+   child that another session declared, even if yours has never heard of it. The
+   message names each one; `WORKSPACE NEW <child>` and then `WORKSPACE DESTROY
+   <child>` retires it.
 
 Because it never cascades, `DESTROY` can never be the thing that silently
 orphaned an open area.
