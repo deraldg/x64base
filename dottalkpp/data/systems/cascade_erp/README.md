@@ -23,6 +23,7 @@ Entry points, from the data root (`datarun.ps1` cwd):
     DOTSCRIPT systems/cascade_erp/scripts/cascade_erp.dts     && x64base side
     DOTSCRIPT systems/cascade_erp/scripts/cascade_sql.dts     && SQLite side
     DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_display.dts  && captions + formats (DESCRIBE, GUI, ODBC labels)
+    DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_views.dts    && six of the nine views as live VIEWs (the `CASCADE_v_*` tables are copies)
     DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_keys.dts     && primary keys (already stamped in dbf/; rerun after a re-mirror)
 
 Sample app (GUI rough-out, 2026-12-16): `gui/uidef/author_cascade.py` writes the

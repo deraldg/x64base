@@ -1135,6 +1135,7 @@ if(DOTTALK_BUILD_METACOLLECT AND NOT TARGET dt_meta)
         src/cli/expr/fn_numeric.cpp
         src/cli/expr/fn_string.cpp
         src/cli/expr/function_catalog.cpp
+        src/cli/expr/function_signature.cpp
         src/datadict/ddict_read_helpers.cpp
         src/datadict/ddict_dbf_reader.cpp
         src/meta/metacollect.cpp

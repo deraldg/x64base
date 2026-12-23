@@ -83,6 +83,9 @@
 //     Archive the thing that CHANGES, at the command that changes it; size is
 //     not a reason to keep a copy, irrecoverability is.
 //   BUILDLMDB releases active index/order state before destructive rebuild.
+//   An index open with no order (USE NOINDEX, SET ORDER TO 0) is released too,
+//     and an index that was open is reopened afterwards for upkeep, so later
+//     writes in the session reach the rebuilt one.
 //   BUILDLMDB rebuilds tag databases from current table data.
 //   KEY FORMAT 3 (AIF-186, 2026-12-09). Every key ends in the record number,
 //     now big-endian, so equal keys walk in record order; the .meta is stamped
@@ -142,6 +145,7 @@
 #include "xindex/attach.hpp"
 #include "xindex/null_key.hpp"   // AIF-169 P4: NULL in a key
 #include "xindex/lmdb_key.hpp"   // numeric keys in numeric order
+#include "cli/index_upkeep.hpp"   // reopen the index after the rebuild
 #include "cdx/cdx_meta.hpp"       // WM-14: clear the needs-rebuild mark
 #include "cli/bulk_rows.hpp"      // cli::bulk::enabled: the DOTTALK_BULK switch
 #include "cli/bulk_source.hpp"    // cli::bulk::RowSource: the one block reader
@@ -1301,7 +1305,13 @@ void cmd_BUILDLMDB(xbase::DbArea& area, std::istringstream& args)
     }
 
 // --- CRITICAL: release active backend before destructive rebuild ---
-    if (orderstate::hasOrder(area)) {
+    // The index can be open with NO order: USE, USE NOINDEX and SET ORDER TO 0
+    // keep it open for upkeep (cli/index_upkeep.hpp). Testing hasOrder() alone
+    // left that one open (DQ-0096): Windows refused the delete below, and Linux
+    // deleted the file while later writes kept going into the deleted copy.
+    const auto* open_index = xindex::manager_if_attached(area);
+    const bool index_was_open = open_index && open_index->hasBackend();
+    if (orderstate::hasOrder(area) || index_was_open) {
         if (!quiet) {
             cli::cmdout::print_prefixed_message("BUILDLMDB", MessageId::BuildLmdbReleasingActiveIndex);
         }
@@ -1309,6 +1319,22 @@ void cmd_BUILDLMDB(xbase::DbArea& area, std::istringstream& args)
         xindex::ensure_manager(area).close();
         orderstate::clearOrder(area);
     }
+
+    // An index that was open is reopened for upkeep on every way out, so writes
+    // later in the session still reach it. No order is set: the walk stays
+    // physical, as it was after a rebuild before this.
+    struct ReopenForUpkeep {
+        xbase::DbArea& area;
+        bool           wanted;
+        ~ReopenForUpkeep()
+        {
+            if (!wanted) return;
+            try {
+                cli::index_upkeep::report(cli::index_upkeep::attach_for_upkeep(area));
+            } catch (...) {
+            }
+        }
+    } reopen_for_upkeep{area, index_was_open};
 
 // CLEAN/FORCE: clear the superseded environment first.
 //

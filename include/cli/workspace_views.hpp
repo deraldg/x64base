@@ -69,6 +69,11 @@ inline bool drop(std::uint64_t ws, const std::string& name) {
     return false;
 }
 
+// Reads "<name> AS SELECT ...", the text after VIEW ADD and after VIEW in a
+// workspace file, so both apply the same rules. On false, `why` is the reason.
+// Defined in src/cli/cmd_view.cpp.
+bool parse(const std::string& body, View& view, std::string& why);
+
 inline void clear(std::uint64_t ws) { detail::stores().erase(ws); }
 inline void clear_all() { detail::stores().clear(); }
 

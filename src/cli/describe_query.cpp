@@ -152,6 +152,7 @@ bool describe_select(const std::string& statement, SelectDescription& out, std::
     out = SelectDescription{};
     sqlsel::SelectContext context;
     context.resolve_table = sqlsel::detail::resolve_sqlsel_area;
+    context.find_view = sqlsel::detail::find_workspace_view;   // DQ-0263
     // Memo and BLOB cells are read through the stored value of the row in hand
     // (the area's own field cache can hold another row during a scan); every
     // other cell is as stored.

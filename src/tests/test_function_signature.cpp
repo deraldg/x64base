@@ -7,15 +7,20 @@
 // owner: member.derald
 // status: experimental
 
-// Two arms (AIF-201 phase D4, DQ-0012):
+// Three arms (AIF-201 phase D4, DQ-0012):
 //   1. COVERAGE  every function the engine runs or the catalog documents has a
 //                signature with the argument counts the engine accepts.
 //   2. MEASURED  each builtin is called with sample arguments; its answer must
 //                have the declared type's shape and fit the declared width.
+//   3. CATALOG   SYSFUNC.dbf (its folder is the first argument) has a row for
+//                every documented function, and each row's argument counts and
+//                type columns are what the signatures say.
 #include "cli/expr/fn_date.hpp"
 #include "cli/expr/fn_numeric.hpp"
 #include "cli/expr/fn_string.hpp"
+#include "cli/expr/function_catalog.hpp"
 #include "cli/expr/function_signature.hpp"
+#include "datadict/ddict_dbf_reader.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -96,10 +101,52 @@ void call_all(const BuiltinFnSpec* specs, std::size_t count)
         }
     }
 }
+
+std::string cell(const dottalk::datadict::DDictRow& row, const char* column)
+{
+    const auto it = row.find(column);
+    if (it == row.end()) return "(no such column)";
+    const auto a = it->second.find_first_not_of(' ');
+    return a == std::string::npos ? "" : it->second.substr(a, it->second.find_last_not_of(' ') - a + 1);
+}
+
+void check_catalog(const char* folder)
+{
+    const auto table = dottalk::datadict::read_dbf_table_checked(folder, "SYSFUNC");
+    if (table.state != dottalk::datadict::TableReadState::Ready) {
+        fail(std::string("SYSFUNC.dbf could not be read in ") + folder + ": " + table.error);
+        return;
+    }
+    std::vector<std::string> named;
+    for (const auto& row : table.rows) {
+        const std::string name = cell(row, "CAN_NAME");
+        named.push_back(name);
+        const auto* sig = find_function_signature(name);
+        if (!sig) { fail("SYSFUNC " + name + ": no declared types"); continue; }
+        int lo = 0, hi = 0;
+        (void)function_arg_counts(name, lo, hi);
+        const auto same = [&](const char* column, const std::string& want) {
+            const std::string got = cell(row, column);
+            if (got != want) fail("SYSFUNC " + name + "." + column + " is '" + got + "', the engine says '" + want + "'");
+        };
+        same("MIN_ARGS", std::to_string(lo));
+        same("MAX_ARGS", std::to_string(hi));
+        same("ARG_TYPES", arg_types_text(*sig));
+        same("RES_TYPE", std::string(1, sig->result));
+        same("WIDTH_RULE", width_rule_text(*sig));
+        same("DETERMIN", sig->deterministic ? "T" : "F");
+    }
+    for (const auto* doc : all_function_docs())
+        if (std::find(named.begin(), named.end(), doc->name) == named.end())
+            fail(std::string("SYSFUNC has no row for ") + doc->name);
+    std::printf("SYSFUNC: %zu rows compared\n", table.rows.size());
+}
 } // namespace
 
-int main()
+int main(int argc, char** argv)
 {
+    if (argc > 1) check_catalog(argv[1]);
+    else std::printf("SYSFUNC: not checked, no metadata folder given\n");
     for (const auto& p : signature_problems()) fail(p);
 
     call_all(string_fn_specs(), string_fn_specs_count());

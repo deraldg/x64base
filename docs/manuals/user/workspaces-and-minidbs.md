@@ -336,9 +336,21 @@ run it once, or restart rather than trusting a second pass.
 
 A view is a SELECT saved under a name: `VIEW ADD <name> AS SELECT ...`. Like a
 relation, it belongs to one workspace, reads the tables open there, and goes
-away when that workspace is closed. `VIEW` lists them. **`WORKSPACE SAVE` does
-not write them yet**, so keep the `VIEW ADD` lines in a script for now. How to
-read one: the views section of `docs/manuals/user/sqlsel.md`.
+away when that workspace is closed. `VIEW` lists them. How to read one: the
+views section of `docs/manuals/user/sqlsel.md`.
+
+`WORKSPACE SAVE` writes the current workspace's views as `VIEW <name> AS SELECT
+...` lines, in every form: a file, V3, a memo row, and a MINIDB. `WORKSPACE LOAD`
+brings them back and counts them: `restored 2 area(s) and 0 relation(s) (+ 3
+view(s))`. In a MINIDB loaded in RAM, a view reads the packed tables.
+
+- If the workspace already has another view of that name, LOAD keeps it and says
+  so.
+- The views of a nested workspace are not saved with its parent, as its
+  relations are not. Switch to it and save it on its own.
+- **An engine from before 2026-12-22 loses views.** It loads the file, prints
+  `Unknown line (ignored)` for each view, and leaves them out if it saves the
+  file again.
 
 ---
 
@@ -348,7 +360,7 @@ Three things can be saved, and the difference is the PAYLOAD.
 
 | form | top of the file | what it carries |
 |---|---|---|
-| `WORKSPACE SAVE <file>` (or `V2`) | `DTSCHEMA 4` / `KIND DEFINITION` | the DEFINITION -- AREA, RELATION, KEY. Relative paths, no cursor. **Portable, and the one to commit.** |
+| `WORKSPACE SAVE <file>` (or `V2`) | `DTSCHEMA 4` / `KIND DEFINITION` | the DEFINITION -- AREA, RELATION, VIEW, KEY. Relative paths, no cursor. **Portable, and the one to commit.** |
 | `WORKSPACE SAVE <file> V3` | `DTSCHEMA 4` / `KIND SESSION` | the SESSION -- adds FLAVOR / DBFROOT / IDXROOT / LMDBROOT and CURSOR / CURRENT. Machine-specific BY NATURE. |
 | `WORKSPACE SAVE <name> MEMO MINIDB` | `MINIDB 1` | a CONTAINER whose payload IS the database. The table bytes ride along. |
 
