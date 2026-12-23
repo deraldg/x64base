@@ -387,6 +387,45 @@ void exact_numbers(SQLHENV env, const wstr& driver, const fs::path& dir) {
 #if defined(_WIN32)
 int wmain(int argc, wchar_t** argv) {
 #else
+// AIF-117: a logical column alone in WHERE is its value. It used to match every
+// row with anything in the field, F included, for SELECT, UPDATE and DELETE.
+void logical_alone(SQLHENV env, const wstr& driver, const fs::path& dir) {
+    SQLHDBC dbc{};
+    ok(SQLAllocHandle(SQL_HANDLE_DBC,env,&dbc),SQL_HANDLE_ENV,env,"Connection for logicals");
+    fs::create_directories(dir);
+    std::string error;
+    const auto dbf=dir/"flags.dbf";
+    if (!xbase::dbf_create::create_dbf(dbf.string(),{{"ID",'N',4,0},{"FLAG",'L',1,0}},
+        xbase::dbf_create::Flavor::X64,error)) throw std::runtime_error(error);
+    { xbase::DbArea area; area.open(dbf.string());
+      const char* rows[][2]={{"1","T"},{"2","F"},{"3","T"},{"4","F"},{"5","F"}};
+      for (const auto& r : rows) {
+          require(area.appendBlank(),"Flag row");
+          for (int i=0;i<2;++i) require(area.set(i+1,r[i]),"Flag value");
+          require(area.writeCurrent(),"Flag write");
+      } }
+    auto cs=W("DRIVER=")+braces(driver)+W(";DATABASE=")+braces(ptext(dir))+W(";ACCESS=READWRITE;");
+    ok(SQLDriverConnectW(dbc,nullptr,Q(cs.data()),SQL_NTS,nullptr,0,nullptr,SQL_DRIVER_NOPROMPT),SQL_HANDLE_DBC,dbc,"Connect logicals");
+    SQLHSTMT stmt{};
+    ok(SQLAllocHandle(SQL_HANDLE_STMT,dbc,&stmt),SQL_HANDLE_DBC,dbc,"Statement");
+    require(text_of(stmt,W("SELECT COUNT(*) FROM flags WHERE FLAG"))=="2","WHERE FLAG");
+    require(text_of(stmt,W("SELECT COUNT(*) FROM flags WHERE NOT FLAG"))=="3","WHERE NOT FLAG");
+    const auto changed=[&](const wstr& sql) {
+        ok(SQLExecDirectW(stmt,Q(sql.c_str()),SQL_NTS),SQL_HANDLE_STMT,stmt,"Logical write");
+        SQLLEN n{};
+        ok(SQLRowCount(stmt,&n),SQL_HANDLE_STMT,stmt,"Logical row count");
+        SQLFreeStmt(stmt,SQL_CLOSE);
+        return n;
+    };
+    require(changed(W("UPDATE flags SET ID = ID + 10 WHERE FLAG"))==2,"UPDATE WHERE FLAG");
+    require(text_of(stmt,W("SELECT SUM(ID) FROM flags WHERE ID > 10"))=="24","The true rows changed");
+    require(changed(W("DELETE FROM flags WHERE FLAG"))==2,"DELETE WHERE FLAG");
+    require(text_of(stmt,W("SELECT SUM(ID) FROM flags"))=="11","The false rows stayed");
+    SQLFreeHandle(SQL_HANDLE_STMT,stmt);
+    SQLDisconnect(dbc);
+    SQLFreeHandle(SQL_HANDLE_DBC,dbc);
+}
+
 int main(int argc, char** argv) {
 #endif
     if (argc != 2) return 2;
@@ -833,6 +872,7 @@ int main(int argc, char** argv) {
         }
         code_pages(env,driver,root/"pages");
         exact_numbers(env,driver,root/"numbers");
+        logical_alone(env,driver,root/"flags");
         ok(SQLDisconnect(b),SQL_HANDLE_DBC,b,"Disconnect B failed");
         ok(SQLFreeHandle(SQL_HANDLE_DBC,a),SQL_HANDLE_DBC,a,"Free A failed"); a = nullptr;
         ok(SQLFreeHandle(SQL_HANDLE_DBC,b),SQL_HANDLE_DBC,b,"Free B failed"); b = nullptr;

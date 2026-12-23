@@ -8,6 +8,12 @@ Windows and Linux together, one version number and the same features. The
 Linux requirements are those of 0.3.8 (below). No index needs a rebuild when you
 come from 0.3.9; from 0.3.8 or earlier, read the 0.3.9 notes first.
 
+- **Fixed: a logical column alone in WHERE took every row** (AIF-117, 2026-12-23).
+  `WHERE ACTIVE` also matched the rows where ACTIVE is F, so `UPDATE ... WHERE
+  ACTIVE` and `DELETE ... WHERE ACTIVE` changed or removed rows they should not
+  have; `WHERE NOT ACTIVE` found none of them. 0.3.9 has this fault and earlier
+  drivers may too. On those, write `WHERE ACTIVE = 1`. A blank logical counts as
+  false, and NULL matches neither.
 - **Money is worked out in exact decimals** (DQ-0235, owner 2026-12-22 PT), as in
   the CLI: `+`, `-`, `*`, `ROUND`, `CAST AS DECIMAL`, `SUM` and comparisons over
   N, Y and I fields and written numbers, up to 38 digits. `PRICE * 3 = 0.3` finds
