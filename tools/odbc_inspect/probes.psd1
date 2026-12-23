@@ -448,6 +448,21 @@
        Params=@('int:4'); CheckSql='SELECT CUST_ID FROM customers'
        Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=3 }
        Why='A parameterized DELETE reports 1, and the row is gone for another connection.' }
+    @{ Id='write.logical-alone-select'; Group='write'; Kind='dml'; Tables='t_logical'
+       Steps=@("SELECT ID FROM t_logical WHERE NOT FLAG")
+       CheckSql='SELECT ID FROM t_logical WHERE FLAG'
+       Want=@{ Rc='OK'; Rows=1; CheckRows=1; First=@('1') }
+       Why='A logical column alone in WHERE is its value: FLAG finds the true row, NOT FLAG the false one (AIF-117). Up to 0.3.9 FLAG found both.' }
+    @{ Id='write.logical-alone-update'; Group='write'; Kind='dml'; Tables='t_logical'
+       Steps=@("UPDATE t_logical SET ID = 9 WHERE FLAG")
+       CheckSql='SELECT ID FROM t_logical WHERE ID = 9'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1 }
+       Why='UPDATE ... WHERE FLAG changes the true row only (AIF-117). Up to 0.3.9 it changed both.' }
+    @{ Id='write.logical-alone-delete'; Group='write'; Kind='dml'; Tables='t_logical'
+       Steps=@("DELETE FROM t_logical WHERE FLAG")
+       CheckSql='SELECT ID FROM t_logical'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('2') }
+       Why='DELETE ... WHERE FLAG removes the true row only (AIF-117). Up to 0.3.9 it removed both.' }
     @{ Id='write.multi-row-values'; Group='write'; Kind='dml'; Tables='customers'
        Steps=@("INSERT INTO customers (CUST_ID,NAME) VALUES (5,'Five'),(6,'Six'),(7,'Seven')")
        CheckSql='SELECT CUST_ID FROM customers'

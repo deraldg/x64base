@@ -17,6 +17,13 @@ Windows and Linux together, one version number and the same features. The
 Linux requirements are those of 0.3.8 (below). No index needs a rebuild when you
 come from 0.3.9; from 0.3.8 or earlier, read the 0.3.9 notes first.
 
+- **Fixed: a logical column alone in WHERE took every row** (AIF-117, 2026-12-23).
+  `WHERE ACTIVE` also matched the rows where ACTIVE is F, so `UPDATE ... WHERE
+  ACTIVE` and `DELETE ... WHERE ACTIVE` changed or removed rows they should not
+  have; `WHERE NOT ACTIVE` found none of them. 0.3.9 has this fault and earlier
+  drivers may too. On those, write `WHERE ACTIVE = 1`. A blank logical counts as
+  false, and NULL matches neither. A number alone (`WHERE QTY`) now means "not
+  zero"; it used to match 0 as well.
 - **Money is worked out in exact decimals** (DQ-0235, owner 2026-12-22 PT), as in
   the CLI: `+`, `-`, `*`, `ROUND`, `CAST AS DECIMAL`, `SUM` and comparisons over
   N, Y and I fields and written numbers, up to 38 digits. `PRICE * 3 = 0.3` finds
@@ -44,7 +51,8 @@ come from 0.3.9; from 0.3.8 or earlier, read the 0.3.9 notes first.
   over the stored bytes. Guard: odbc_driver_manager_connection.
 - **Changed: a new row gets its DEFAULT values, and is refused when it leaves out
   a REQUIRED field** (AIF-184, owner 2026-12-23 PT). The INSERT is refused
-  `23000` and the transaction stays open; `VALUES (DEFAULT)` works. Up to 0.3.9 a
+  `23000` and the transaction stays open; `VALUES (DEFAULT)` works. Writing NULL
+  into a REQUIRED field is refused the same way. Up to 0.3.9 a
   field left out was stored blank. Tables with no such rule behave as before.
 - **New: a table with a PRIMARY key of 2 to 15 fields opens** (DQ-0149, owner
   2026-12-23 PT), and `SQLPrimaryKeys` lists its fields in key order. The key is
