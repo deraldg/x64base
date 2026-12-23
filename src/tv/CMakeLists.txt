@@ -23,6 +23,7 @@ set(TV_UI_SOURCES
   ${CMAKE_CURRENT_SOURCE_DIR}/foxtalk_redirect.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/foxtalk_shell_bridge.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/foxtalk_status.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/foxtalk_window.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/foxtalk_workspace_view.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/foxtalk_workspace_window.cpp
 )

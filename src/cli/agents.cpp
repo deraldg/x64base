@@ -91,17 +91,20 @@ std::vector<Agent> build_registry()
 
     Agent c;
     c.id = "CLEANUP";
-    c.inline_ok = false;
-    c.interactive_ok = false;
+    c.inline_ok = true;
+    c.interactive_ok = true;
     c.effect = Effect::Change;
     c.engine = Engine::Code;
-    c.perm = "agent.change.tmp (seeded in A3)";
-    c.inputs = "TEMP [OLDER <days>] [APPLY] | UNDO <run>";
-    c.output = "report; files moved to TMP/.trash/<date>/ with an undo list";
-    c.scope = "TMP slot only; never tables or their sidecars";
-    c.status = "proposed";
-    c.phase = "A3";
-    c.summary = "Moves old temp files to a dated trash folder, dry run unless APPLY, and puts them back with UNDO.";
+    c.perm = "none of its own: acts as the caller and touches only the TMP slot; moves need APPLY "
+             "(or Yes at the console); only EMPTY ... APPLY deletes, and only old trash runs";
+    c.inputs = "TEMP [DAYS <n>] [APPLY]  |  UNDO <run>|LAST [APPLY]  |  TRASH  |  EMPTY [DAYS <n>] [APPLY]";
+    c.output = "report; with APPLY, files moved to TMP/.trash/<run>/ with MANIFEST.tsv (path, size, sha256)";
+    c.scope = "TMP slot only; never tables, sidecars, indexes, LMDB or databases; never through links";
+    c.status = "active";
+    c.phase = "A3 -- dry run, APPLY to trash, UNDO, EMPTY, interactive y/N";
+    c.summary = "Moves temp files older than 14 days to a dated trash folder, dry run unless APPLY, and puts them back with UNDO.";
+    c.run = run_cleanup;
+    c.interact = interact_cleanup;
     v.push_back(c);
 
     return v;
@@ -323,7 +326,7 @@ Result run(const std::string& id, const char* cls, xbase::DbArea& current, const
 
     const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - t0).count();
-    if (r.verdict != "OK" && !r.message.empty())
+    if ((r.verdict == "REFUSED" || r.verdict == "FAILED") && !r.message.empty())
         cli::cmdout::print_line("AGENT " + name + ": " + r.message);
     log_run(name, want.c_str(), log_args, r, ms, started);
     return r;

@@ -280,6 +280,7 @@ enum class RegressionValidator {
     TransformPictureV1,  // 2026-12-14 self-describing objects U2: TRANSFORM pictures
     FieldReportsV1,      // 2026-12-14 self-describing objects U1: field-list report goldens
     AgentMermaidV1,      // 2026-12-15 AIF-204 agent objects A1: AGENT, DESCRIBE AGENT, MERMAID
+    AgentCleanupV1,      // 2026-12-22 AIF-204 agent objects A3: CLEANUP dry run, APPLY, UNDO, EMPTY
     BulkNumericV1,       // 2026-12-08 IMPORT/COPY/SORT numeric gate
     TblNameLenV1,        // 2026-12-15 table names must fit the file system (cap 192)
     ExportMemoTextV1,    // 2026-12-15 EXPORT ... MEMO TEXT (opt-in memo text, default unchanged)
@@ -497,7 +498,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 241> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 242> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1728,7 +1729,7 @@ constexpr std::array<RegressionSpec, 241> kRegressionSpecs{{
     {
         "TUPTALK",
         "tuptalk_regression.dts",
-        "TUPTALK, GRADED FOR THE FIRST TIME (2026-12-08). The CLI health check of that day found the curated suite reached TUPTALK only as one bare call in NONDESTRUCTIVE, which prints help; ADD, LIST, NORMALIZE, DUMP, every PUSH form and both EXPORT formats were asserted by nothing, and the only exercise lived in unregistered canaries. TuptalkV1 grades ten exact blocks: ADD keeps raw as typed; NORMALIZE drops a thousands separator and a trailing zero, maps MM/DD/YYYY and YYYY-MM-DD to YYYYMMDD and yes to T, and reports 12ABC and maybe as INVALID rather than coercing them; DUMP tells three states apart: a stored norm, 'invalid' for an entry NORMALIZE rejected (it read 'not normalized yet' before the 2026-12-08 fix), and 'not normalized yet' for an entry added after NORMALIZE; PUSH by name, 1-based number and unique prefix, with a miss refused; PUSH ALL FILTER and its PUSH FILTER alias; PUSH ROW as the schema-aligned row (C left, N right, blank D and L keep width); EXPORT lines; four refusals that leave the buffer intact; PUSH with no open area; and DECIMAL N (T10, fixed 2026-12-08): REPLACE stores N(8,2) the dBASE way, so PUSH reads 12.50, PUSH ROW reads '    3.33' (10/3 rounded) and '   -7.00', and an overflow REPLACE is refused with the field left unchanged. Both export files are read back EXACTLY, CSV quoting with a doubled embedded quote and TSV unquoted. Each export path is first written from a decoy buffer, so an export that printed but did not write leaves the decoy and goes red. NOT CLAIMED: TUPVALIDATE and TUPEXPORT. Disposable SANDBOX TTREG and TTNUM erased at both ends; writes DATA/tmp/tuptalk_regression.csv and .tsv; mints no catalog row. Explicit-run until soaked.",
+        "TUPTALK, GRADED FOR THE FIRST TIME (2026-12-08). The CLI health check of that day found the curated suite reached TUPTALK only as one bare call in NONDESTRUCTIVE, which prints help; ADD, LIST, NORMALIZE, DUMP, every PUSH form and both EXPORT formats were asserted by nothing, and the only exercise lived in unregistered canaries. TuptalkV1 grades twelve exact blocks, the last two added 2026-12-22 (DQ-0069 step 2: LIST AS JSON compared whole, with NULL as null, a blank as an empty string, the source field and text converted from code page 850; EXPORT to a quoted path with a space, and two broken quotes refused): ADD keeps raw as typed; NORMALIZE drops a thousands separator and a trailing zero, maps MM/DD/YYYY and YYYY-MM-DD to YYYYMMDD and yes to T, and reports 12ABC and maybe as INVALID rather than coercing them; DUMP tells three states apart: a stored norm, 'invalid' for an entry NORMALIZE rejected (it read 'not normalized yet' before the 2026-12-08 fix), and 'not normalized yet' for an entry added after NORMALIZE; PUSH by name, 1-based number and unique prefix, with a miss refused; PUSH ALL FILTER and its PUSH FILTER alias; PUSH ROW as the schema-aligned row (C left, N right, blank D and L keep width); EXPORT lines; four refusals that leave the buffer intact; PUSH with no open area; and DECIMAL N (T10, fixed 2026-12-08): REPLACE stores N(8,2) the dBASE way, so PUSH reads 12.50, PUSH ROW reads '    3.33' (10/3 rounded) and '   -7.00', and an overflow REPLACE is refused with the field left unchanged. Both export files are read back EXACTLY, CSV quoting with a doubled embedded quote and TSV unquoted. Each export path is first written from a decoy buffer, so an export that printed but did not write leaves the decoy and goes red. NOT CLAIMED: TUPVALIDATE and TUPEXPORT. Disposable SANDBOX TTREG and TTNUM erased at both ends; writes DATA/tmp/tuptalk_regression.csv and .tsv; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::TuptalkV1,
@@ -1755,7 +1756,7 @@ constexpr std::array<RegressionSpec, 241> kRegressionSpecs{{
     {
         "DESCRIBE_COMMAND",
         "describe_command_regression.dts",
-        "DESCRIBE COMMAND, DQ-0069 step 1 (2026-12-22): the forms a command accepts, read from its usage contract in the HELP store, for a panel that builds itself. The spec builds a PRIVATE HELP store under data/tmp from the real src/cli/cmd_tuptalk.cpp and a sample contract, so it grades today's contracts and not the age of the published store. DescribeCommandV1 grades: TUPTALK's 17 forms with their blanks, the pick list for the field type, and what the command changes (DC-T1, exact: an edited usage line is an edited form); a sample with optional and repeated blanks and four lines that are refused with a reason and shown as text (DC-T2, exact); an alias, an unknown command, part of a name, a command with no contract, FIT, AS TABLE and a missing name (DC-T3, exact); the describe_v1 JSON (DC-T4, parsed); and CMDHELP output unchanged by the new effect and mutates rows (DC-T5, exact). NOT CLAIMED: that a form runs. Needs the source tree beside data. Explicit-run until soaked.",
+        "DESCRIBE COMMAND, DQ-0069 step 1 (2026-12-22): the forms a command accepts, read from its usage contract in the HELP store, for a panel that builds itself. The spec builds a PRIVATE HELP store under data/tmp from the real src/cli/cmd_tuptalk.cpp and a sample contract, so it grades today's contracts and not the age of the published store. DescribeCommandV1 grades: TUPTALK's 18 forms with their blanks, the pick list for the field type, and what the command changes (DC-T1, exact: an edited usage line is an edited form); a sample with optional and repeated blanks and four lines that are refused with a reason and shown as text (DC-T2, exact); an alias, an unknown command, part of a name, a command with no contract, FIT, AS TABLE and a missing name (DC-T3, exact); the describe_v1 JSON (DC-T4, parsed); and CMDHELP output unchanged by the new effect and mutates rows (DC-T5, exact). NOT CLAIMED: that a form runs. Needs the source tree beside data. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::DescribeCommandV1,
@@ -1845,11 +1846,20 @@ constexpr std::array<RegressionSpec, 241> kRegressionSpecs{{
     {
         "AGENT_MERMAID",
         "agent_mermaid_regression.dts",
-        "AGENT OBJECTS, PHASES A1-A2 (AIF-204, 2026-12-15 and 2026-12-22, owner rulings A-a..A-j). An agent object is a named, catalogued job that code, scripts, TALK and the GUI call by name; it acts with the caller's agency and has no member row of its own. A1 builds the registry (cli::agents), AGENT LIST, DESCRIBE AGENT, the derived catalog TMP/agents/SYSAGENT, the append-only run log TMP/agents/SYSAGENTRUN, and the first agent, MERMAID: a Mermaid erDiagram of open tables. AgentMermaidV1 grades: AGENT LIST (AGM-T1: MERMAID active, CLEANUP proposed for A3); DESCRIBE AGENT MERMAID (AGM-T2); AGENT MERMAID AGMPAR draws AGMPAR and the one table related to it but no other, PK from the x64 header, types as stated (N(8,2), D, L), one relation line labelled 'ID = PAR_ID' (AGM-T3, printed text exact AND the written file AGMPAR_er.mmd compared byte for byte, indentation included); AGENT MERMAID ALL draws five tables and three relations, sorted, with cardinality taken ONLY from declared PRIMARY keys: parent side primary gives AGMPAR ||--o{ AGMCHD with FK PAR_ID, child side primary is a lookup and gives AGMLKP ||--o{ AGMCHD with FK KID, neither is drawn dotted as '(no declared key)' because an xBase relation does not say which side is the many (AGM-T4, text and file); seven refusals each naming why or the phase that brings the feature (AGM-T5: the interactive class refused in a script where nobody can answer, unknown alias, a chart word without BY <field>, APPLY on a PRODUCE agent, TO without a file, CLEANUP proposed A3, unknown agent); AGENT LIST AS TABLE (AGM-T6) read back by SQLSEL (AGM-T7); and the run log's last nine rows are exactly the nine calls of T3-T5, refusals included, with class, APPLY flag, verdict and item count (AGM-T8). PHASE A2, charts of the data of AGMSALE (six rows, one blank REGION), each printing the SQLSEL GROUP BY it ran and every row before the Mermaid text: a pie of COUNT(*) largest first (AGM-T9); a bar of SUM(AMT) in REGION order with the y axis from 0 (AGM-T10); PIE TOP 2 folding the rest into a true 'Other (3 values)' total, BAR AVG TOP 2 leaving the rest out and saying so in the title because an average cannot be folded, and a LINE by QTY (AGM-T11); the four chart files read back byte for byte; six chart refusals (AGM-T12: unknown field, pie of AVG, SUM of a text field, TOP out of range, an unknown word, a memo BY field). NOT CLAIMED: SVG and PNG drawing (mermaid-cli is an outside program; every diagram here uses TEXT so the transcript does not depend on it), the interactive dialog at a console (checked live), CLEANUP (A3), the AGENT() function and TALK (A4). Disposable SANDBOX AGMPAR/AGMCHD/AGMSOLO/AGMLKP/AGMNOTE/AGMSALE erased at both ends; leaves TMP/agents/AGMPAR_er.mmd, ALL_er.mmd, AGMSALE_BY_*.mmd and SYSAGENT (overwritten each run) and appends to SYSAGENTRUN (gitignored). Mints no catalog row. Explicit-run until soaked.",
+        "AGENT OBJECTS, PHASES A1-A2 (AIF-204, 2026-12-15 and 2026-12-22, owner rulings A-a..A-j). An agent object is a named, catalogued job that code, scripts, TALK and the GUI call by name; it acts with the caller's agency and has no member row of its own. A1 builds the registry (cli::agents), AGENT LIST, DESCRIBE AGENT, the derived catalog TMP/agents/SYSAGENT, the append-only run log TMP/agents/SYSAGENTRUN, and the first agent, MERMAID: a Mermaid erDiagram of open tables. AgentMermaidV1 grades: AGENT LIST (AGM-T1: MERMAID and CLEANUP active); DESCRIBE AGENT MERMAID (AGM-T2); AGENT MERMAID AGMPAR draws AGMPAR and the one table related to it but no other, PK from the x64 header, types as stated (N(8,2), D, L), one relation line labelled 'ID = PAR_ID' (AGM-T3, printed text exact AND the written file AGMPAR_er.mmd compared byte for byte, indentation included); AGENT MERMAID ALL draws five tables and three relations, sorted, with cardinality taken ONLY from declared PRIMARY keys: parent side primary gives AGMPAR ||--o{ AGMCHD with FK PAR_ID, child side primary is a lookup and gives AGMLKP ||--o{ AGMCHD with FK KID, neither is drawn dotted as '(no declared key)' because an xBase relation does not say which side is the many (AGM-T4, text and file); seven refusals each naming why or the phase that brings the feature (AGM-T5: the interactive class refused in a script where nobody can answer, unknown alias, a chart word without BY <field>, APPLY on a PRODUCE agent, TO without a file, an unknown CLEANUP verb (refused before it looks at any file), unknown agent); AGENT LIST AS TABLE (AGM-T6) read back by SQLSEL (AGM-T7); and the run log's last nine rows are exactly the nine calls of T3-T5, refusals included, with class, APPLY flag, verdict and item count (AGM-T8). PHASE A2, charts of the data of AGMSALE (six rows, one blank REGION), each printing the SQLSEL GROUP BY it ran and every row before the Mermaid text: a pie of COUNT(*) largest first (AGM-T9); a bar of SUM(AMT) in REGION order with the y axis from 0 (AGM-T10); PIE TOP 2 folding the rest into a true 'Other (3 values)' total, BAR AVG TOP 2 leaving the rest out and saying so in the title because an average cannot be folded, and a LINE by QTY (AGM-T11); the four chart files read back byte for byte; six chart refusals (AGM-T12: unknown field, pie of AVG, SUM of a text field, TOP out of range, an unknown word, a memo BY field). NOT CLAIMED: SVG and PNG drawing (mermaid-cli is an outside program; every diagram here uses TEXT so the transcript does not depend on it), the interactive dialog at a console (checked live), CLEANUP itself (spec AGENT_CLEANUP), the AGENT() function and TALK (A4). Disposable SANDBOX AGMPAR/AGMCHD/AGMSOLO/AGMLKP/AGMNOTE/AGMSALE erased at both ends; leaves TMP/agents/AGMPAR_er.mmd, ALL_er.mmd, AGMSALE_BY_*.mmd and SYSAGENT (overwritten each run) and appends to SYSAGENTRUN (gitignored). Mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::AgentMermaidV1,
         true    // AGENT and DESCRIBE lines are cli::cmdout; SQLSEL and ? are std::cout
+    },
+    {
+        "AGENT_CLEANUP",
+        "agent_cleanup_regression.dts",
+        "AGENT OBJECTS, PHASE A3 (AIF-204, owner yes 2026-12-22 PT): CLEANUP, the first CHANGE agent. It lists the files in the TMP slot older than DAYS (default 14) and with APPLY moves them to TMP/.trash/<run>/files/ with a MANIFEST.tsv (path, size, sha256) written as it goes; UNDO <run>|LAST APPLY puts a run back and checks every file against the manifest; EMPTY [DAYS n] APPLY deletes trash runs older than n days (default 30) and is the only path that deletes. It never moves tables or their sidecars (dottalk::tablefiles::same_stem_companions, the list OVERWRITE uses), index, LMDB or database files, lock files, the files of a table open now, or wscat_run_* folders (the regression runner sweeps those), and never follows a link. AgentCleanupV1 grades, on a fixture folder dbf/sandbox/agclean whose TMP slot the spec points at: the contract (AGC-T1); DAYS 36500 finds nothing old enough and counts the two files as newer, the age cutoff's other side (AGC-T2); DAYS 0 dry run lists both, nothing moves (AGC-T3); APPLY moves both, a second dry run finds none, TRASH lists the run with 2 files and 1030 bytes (AGC-T4); UNDO LAST dry run and APPLY put both back, both byte-identical to the manifest, a second UNDO LAST refused (AGC-T5); EMPTY at 30 days finds nothing, EMPTY DAYS 0 APPLY deletes the run, TRASH is empty (AGC-T6); seven refusals: DAYS not a number, DAYS above 36500 (the file clock overflows further back; measured, DAYS 99999 listed files a second old), an unknown verb, an unknown run, a path given as a run name, APPLY on TRASH, the interactive class in a script (AGC-T7); the run log's 17 rows in the fixture's agents/ folder, refusals included (AGC-T8). The validator then reads both restored files and compares them byte for byte with blob_bytes_v1.bin, and checks the six kept items are still there: the closed table AGCKEEP, the open table AGCOPEN, orphan.cdx, env/data.mdb, notes.lock and wscat_run_1/cat.txt. The TMP path and the run name (a UTC time stamp) are replaced before the comparison. NOT CLAIMED: age by real dates (checked live), links and junctions (a script cannot make one; checked live on Linux), a file another process holds open on Windows (reported as not moved), the y/N dialog at a console (checked live). Fixture folder erased at the start and left at the end so the validator can read it (gitignored). Mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::AgentCleanupV1,
+        true    // AGENT lines are cli::cmdout; SQLSEL is std::cout
     },
     {
         "BULKNUM",
@@ -2259,7 +2269,7 @@ constexpr std::array<RegressionSpec, 241> kRegressionSpecs{{
     {
         "INDEX_UPKEEP",
         "index_upkeep_regression.dts",
-        "A TABLE'S OWN INDEX IS KEPT CURRENT WHETHER OR NOT AN ORDER IS SET (2026-12-17 PT, AIF-120, owner: \"we have to fix them now\"; found by the Cascade sample app, whose frontend opened tables without USE). The engine maintained an index only while it was the controlling order: SET ORDER TO 0 (and PHYSICAL) closed it, USE ... NOINDEX never opened it, and a REPLACE, a buffered COMMIT or an APPEND then left SEEK finding the old key or nothing, with no message. VFP and dBASE keep the structural CDX (production MDX) open and maintained on every write, and the ODBC session already opened the bound index for maintenance with no tag (Session::attach_indexes, WM-8b). Now cli::index_upkeep::attach_for_upkeep (include/cli/index_upkeep.hpp, in cmd_use.cpp) opens the index USE would auto-attach, with no tag and no order, so the walk stays physical; SET ORDER TO 0/PHYSICAL reopens it that way, USE NOINDEX opens it and says so, and a USE whose index could not be opened (for example no LMDB env) says writes will not update it instead of staying silent. It never creates an env or a .meta sidecar. IndexUpkeepV1 grades fourteen exact true markers on an X64 table whose CODE order is the reverse of its physical order: SET ORDER TO 0 walks physically (IU_T1) and a REPLACE after it moves the key (IU_T2 new found, IU_T3 old gone); USE NOINDEX walks physically (IU_T4/T5) and a buffered COMMIT moves the key (IU_T6/T7); an APPEND under NOINDEX is placed (IU_T8 top, IU_T9 SEEK); the order holds exactly the five rows (IU_T10/T11). BUILDLMDB CLEAN with the index open and no order (DQ-0096) really rebuilds it (IU_T12, a new tag answers SEEK), and a REPLACE after it in the same session reaches the new index (IU_T13), also when an order was active at the rebuild (IU_T14); before that fix T13 and T14 were .F. on Linux. Negative control on the pre-change build (cloud Linux 2026-12-17): IU_T2, T6, T8, T9, T10 .F.; T3 and T7 held because SEEK checks the record behind a stale key, so the new-key arms are the ones that grade. Disposable SANDBOX IUPK erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "A TABLE'S OWN INDEX IS KEPT CURRENT WHETHER OR NOT AN ORDER IS SET (2026-12-17 PT, AIF-120, owner: \"we have to fix them now\"; found by the Cascade sample app, whose frontend opened tables without USE). The engine maintained an index only while it was the controlling order: SET ORDER TO 0 (and PHYSICAL) closed it, USE ... NOINDEX never opened it, and a REPLACE, a buffered COMMIT or an APPEND then left SEEK finding the old key or nothing, with no message. VFP and dBASE keep the structural CDX (production MDX) open and maintained on every write, and the ODBC session already opened the bound index for maintenance with no tag (Session::attach_indexes, WM-8b). Now cli::index_upkeep::attach_for_upkeep (include/cli/index_upkeep.hpp, in cmd_use.cpp) opens the index USE would auto-attach, with no tag and no order, so the walk stays physical; SET ORDER TO 0/PHYSICAL reopens it that way, USE NOINDEX opens it and says so, and a USE whose index could not be opened (for example no LMDB env) says writes will not update it instead of staying silent. It never creates an env or a .meta sidecar. IndexUpkeepV1 grades sixteen exact true markers on an X64 table whose CODE order is the reverse of its physical order: SET ORDER TO 0 walks physically (IU_T1) and a REPLACE after it moves the key (IU_T2 new found, IU_T3 old gone); USE NOINDEX walks physically (IU_T4/T5) and a buffered COMMIT moves the key (IU_T6/T7); an APPEND under NOINDEX is placed (IU_T8 top, IU_T9 SEEK); the order holds exactly the five rows (IU_T10/T11). BUILDLMDB CLEAN with the index open and no order (DQ-0096) really rebuilds it (IU_T12, a new tag answers SEEK), and a REPLACE after it in the same session reaches the new index (IU_T13), also when an order was active at the rebuild (IU_T14); before that fix T13 and T14 were .F. on Linux. After FIELDMGR APPEND changes the layout, BUILDLMDB makes the refused index usable again (IU_T15) and a REPLACE after it reaches the index (IU_T16); before, BUILDLMDB said done but left the old layout in the sidecar, so the index stayed refused. Negative control on the pre-change build (cloud Linux 2026-12-17): IU_T2, T6, T8, T9, T10 .F.; T3 and T7 held because SEEK checks the record behind a stale key, so the new-key arms are the ones that grade. Disposable SANDBOX IUPK erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::IndexUpkeepV1,
@@ -10858,6 +10868,19 @@ bool validate_tuptalk(const std::string& transcript)
         "0,\"C\",12,0,\"\"\"a,b\"\"\",\"a,b\"",
         "1,\"L\",1,0,\"no\",\"F\""
     }};
+    static constexpr std::array<const char*, 2> kT11C = {{
+        "TUPTALK LIST: expected LIST or LIST AS JSON.",
+        "TUPTALK LIST: expected LIST or LIST AS JSON."
+    }};
+    static constexpr std::array<const char*, 3> kT12 = {{
+        "TUPTALK EXPORT: wrote 1 row to \"tmp/tuptalk regression.csv\".",
+        "TUPTALK EXPORT: a quoted path needs both quotes and nothing after it.",
+        "TUPTALK EXPORT: a quoted path needs both quotes and nothing after it."
+    }};
+    static constexpr std::array<const char*, 2> kCsvSpace = {{
+        "index,type,len,dec,raw,norm",
+        "0,\"L\",1,0,\"no\",\"F\""
+    }};
     static constexpr std::array<const char*, 3> kTsv = {{
         "index\ttype\tlen\tdec\traw\tnorm",
         "0\tC\t12\t0\t\"a,b\"\ta,b",
@@ -10877,13 +10900,58 @@ bool validate_tuptalk(const std::string& transcript)
         !require_exact_transcript_block(transcript, "TUPTALK", "TT-T8", kT8) ||
         !require_exact_transcript_block(transcript, "TUPTALK", "TT-T9", kT9) ||
         !require_exact_transcript_block(transcript, "TUPTALK", "TT-T10", kT10) ||
+        !require_exact_transcript_block(transcript, "TUPTALK", "TT-T11C", kT11C) ||
+        !require_exact_transcript_block(transcript, "TUPTALK", "TT-T12", kT12) ||
+        !require_exact_file_lines(tmp / "tuptalk regression.csv", "TUPTALK", kCsvSpace) ||
         !require_exact_file_lines(tmp / "tuptalk_regression.csv", "TUPTALK", kCsv) ||
         !require_exact_file_lines(tmp / "tuptalk_regression.tsv", "TUPTALK", kTsv)) {
         return false;
     }
-    std::cout << "TUPTALK: PASS -- ten exact blocks (ADD/LIST, NORMALIZE, DUMP, PUSH "
+    // LIST AS JSON, compared whole (DQ-0069 step 2).
+    using nlohmann::ordered_json;
+    const std::array<std::pair<const char*, const char*>, 2> kJson = {{
+        {"TT-T11A", R"json({
+            "describe": "describe_v1",
+            "object": {"kind": "tuple-buffer", "name": "TUPTALK"},
+            "entry_count": {"all": 0, "new": 0, "ok": 0, "invalid": 0},
+            "entries": []
+        })json"},
+        {"TT-T11B", R"json({
+            "describe": "describe_v1",
+            "object": {"kind": "tuple-buffer", "name": "TUPTALK"},
+            "entry_count": {"all": 7, "new": 3, "ok": 2, "invalid": 2},
+            "entries": [
+                {"index": 0, "name": "AMT", "source": "TTNUL.AMT", "type": "N", "length": 8, "decimals": 2, "raw": "3.50", "norm": "3.5", "state": "ok"},
+                {"index": 1, "name": "NAME", "source": "TTNUL.NAME", "type": "C", "length": 10, "decimals": 0, "raw": null, "norm": null, "state": "ok"},
+                {"index": 2, "name": "AMT", "source": "TTNUL.AMT", "type": "N", "length": 8, "decimals": 2, "raw": null, "norm": null, "state": "invalid"},
+                {"index": 3, "name": "BORN", "source": "TTNUL.BORN", "type": "D", "length": 8, "decimals": 0, "raw": "", "norm": null, "state": "invalid"},
+                {"index": 4, "name": null, "source": "TTNUL.*", "type": "C", "length": 26, "decimals": 0, "raw": "                          ", "norm": null, "state": "new"},
+                {"index": 5, "name": "NAME", "source": "CP850.NAME", "type": "C", "length": 12, "decimals": 0, "raw": "Cr\u00e8me br\u00fbl\u00e9e", "norm": null, "state": "new"},
+                {"index": 6, "name": null, "source": null, "type": "L", "length": 1, "decimals": 0, "raw": "yes", "norm": null, "state": "new"}
+            ]
+        })json"}
+    }};
+    for (const auto& [name, expected] : kJson) {
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, std::string(name) + "-BEGIN", std::string(name) + "-END", lines, error)) {
+            std::cout << "TUPTALK: FAIL -- " << error << "\n";
+            return false;
+        }
+        std::string text;
+        for (const auto& l : lines) text += l + "\n";
+        const ordered_json want = ordered_json::parse(expected);
+        const ordered_json got = ordered_json::parse(text, nullptr, false);
+        if (got != want) {
+            std::cout << "TUPTALK: FAIL -- " << name << " JSON differs\n  expected: " << want.dump()
+                      << "\n  actual  : " << got.dump(-1, ' ', false, ordered_json::error_handler_t::replace) << "\n";
+            return false;
+        }
+    }
+    std::cout << "TUPTALK: PASS -- twelve exact blocks (ADD/LIST, NORMALIZE, DUMP, PUSH "
                  "name/number/prefix, PUSH ALL FILTER, PUSH ROW, EXPORT, refusals, no "
-                 "open area, decimal N), 4 markers, and both export files read back exactly.\n";
+                 "open area, decimal N, LIST AS JSON, quoted path), 4 markers, and three "
+                 "export files read back exactly.\n";
     return true;
 }
 
@@ -11674,7 +11742,7 @@ bool validate_import_index(const std::string& transcript)
 // 2026-12-17 AIF-120: the table's own index is kept current with no order set.
 bool validate_index_upkeep(const std::string& transcript)
 {
-    static constexpr std::array<const char*, 14> kExpected = {{
+    static constexpr std::array<const char*, 16> kExpected = {{
         "IU_T1_order0_walks_physically",
         "IU_T2_order0_replace_new_key_found",
         "IU_T3_order0_replace_old_key_gone",
@@ -11688,7 +11756,9 @@ bool validate_index_upkeep(const std::string& transcript)
         "IU_T11_order_holds_exactly_five_rows",
         "IU_T12_rebuild_under_order0_built_new_tag",
         "IU_T13_replace_after_that_rebuild_found",
-        "IU_T14_replace_after_rebuild_with_order_found"
+        "IU_T14_replace_after_rebuild_with_order_found",
+        "IU_T15_layout_change_rebuild_is_accepted",
+        "IU_T16_replace_after_that_rebuild_found"
     }};
     return validate_true_marker_contract(transcript, "INDEX_UPKEEP", "IU_", kExpected);
 }
@@ -14646,9 +14716,9 @@ bool validate_describe(const std::string& transcript)
 // so TUPTALK's block is exact: an edited usage line is an edited form.
 bool validate_describe_command(const std::string& transcript)
 {
-    static constexpr std::array<const char*, 46> kT1 = {{
+    static constexpr std::array<const char*, 49> kT1 = {{
         "DESCRIBE COMMAND TUPTALK  (describe_v1)",
-        "kind: command  catalog: DOT  forms: 17  readable: 17",
+        "kind: command  catalog: DOT  forms: 18  readable: 18",
         "effect: mixed  changes: tuptalk-buffer filesystem",
         "#  FORM",
         "1  TUPTALK",
@@ -14659,22 +14729,23 @@ bool validate_describe_command(const std::string& transcript)
         "5  TUPTALK ADD <C|D|L> <len> <raw>",
         "blanks: C|D|L (pick one), len, raw",
         "6  TUPTALK LIST",
-        "7  TUPTALK NORMALIZE",
-        "8  TUPTALK DUMP",
-        "9  TUPTALK EXPORT CSV",
-        "10  TUPTALK EXPORT TSV",
-        "11  TUPTALK EXPORT CSV <path>",
+        "7  TUPTALK LIST AS JSON",
+        "8  TUPTALK NORMALIZE",
+        "9  TUPTALK DUMP",
+        "10  TUPTALK EXPORT CSV",
+        "11  TUPTALK EXPORT TSV",
+        "12  TUPTALK EXPORT CSV <path>",
         "blanks: path",
-        "12  TUPTALK EXPORT TSV <path>",
+        "13  TUPTALK EXPORT TSV <path>",
         "blanks: path",
-        "13  TUPTALK PUSH <field>",
+        "14  TUPTALK PUSH <field>",
         "blanks: field",
-        "14  TUPTALK PUSH ALL",
-        "15  TUPTALK PUSH ALL FILTER <mask>",
+        "15  TUPTALK PUSH ALL",
+        "16  TUPTALK PUSH ALL FILTER <mask>",
         "blanks: mask",
-        "16  TUPTALK PUSH FILTER <mask>",
+        "17  TUPTALK PUSH FILTER <mask>",
         "blanks: mask",
-        "17  TUPTALK PUSH ROW",
+        "18  TUPTALK PUSH ROW",
         "summary: Tuple-based normalization test harness and live DBF capture tool for building, normalizing, dumping, exporting, and pushing tuple entries.",
         "example: TUPTALK PUSH LASTNAME",
         "example: TUPTALK PUSH 3",
@@ -14688,7 +14759,9 @@ bool validate_describe_command(const std::string& transcript)
         "note: PUSH takes a field by name or number; a mask lists field types, such as CND.",
         "note: NORMALIZE fills normalized values using value_normalize.",
         "note: PUSH captures fields or rows from the current DBF record.",
+        "note: LIST AS JSON reports each entry with the field it came from; a NULL is null.",
         "note: EXPORT writes CSV or TSV when a path is supplied or uses default behavior.",
+        "note: Quote an EXPORT path that has spaces.",
         "note: TUPTALK mutates its process-local scratch buffer and may write export files.",
         "related: TUPLE",
         "related: TUPVALIDATE",
@@ -14812,7 +14885,7 @@ bool validate_describe_command(const std::string& transcript)
         return false;
     }
 
-    std::cout << "DESCRIBE_COMMAND: PASS -- TUPTALK's 17 forms, four refused lines, the alias, the refusals "
+    std::cout << "DESCRIBE_COMMAND: PASS -- TUPTALK's 18 forms, four refused lines, the alias, the refusals "
                  "and the JSON exact; CMDHELP output free of the new rows.\n";
     return true;
 }
@@ -16383,7 +16456,7 @@ bool validate_agent_mermaid(const std::string& transcript)
         "AGENT LIST  (agent_v1)",
         "AGENT     CLASSES             EFFECT   ENGINE     STATUS    PHASE",
         "MERMAID   INLINE,INTERACTIVE  PRODUCE  CODE       active    A2",
-        "CLEANUP   -                   CHANGE   CODE       proposed  A3",
+        "CLEANUP   INLINE,INTERACTIVE  CHANGE   CODE       active    A3",
         "2 agent(s). DESCRIBE AGENT <name> for one agent's contract."
     }};
     static constexpr std::array<const char*, 10> kT2 = {{
@@ -16467,7 +16540,7 @@ bool validate_agent_mermaid(const std::string& transcript)
         "AGENT MERMAID: a chart needs a table and a field: AGENT MERMAID <alias> BY <field> [PIE|BAR|LINE].",
         "AGENT MERMAID: APPLY is for agents that change things; MERMAID only produces output.",
         "AGENT MERMAID: TO needs a file name: AGENT MERMAID <alias> | ALL TO <file.mmd>.",
-        "AGENT CLEANUP: CLEANUP is proposed, not built yet (phase A3).",
+        "AGENT CLEANUP: did not understand 'BOGUS'; expected TEMP, UNDO, TRASH or EMPTY.",
         "AGENT NOSUCH: no agent named 'NOSUCH'; AGENT LIST shows them."
     }};
     static constexpr std::array<const char*, 1> kT6 = {{
@@ -16475,7 +16548,7 @@ bool validate_agent_mermaid(const std::string& transcript)
     }};
     static constexpr std::array<const char*, 5> kT7 = {{
         "AGENT_ID | CLASSES | EFFECT | STATUS",
-        "CLEANUP | - | CHANGE | proposed",
+        "CLEANUP | INLINE,INTERACTIVE | CHANGE | active",
         "MERMAID | INLINE,INTERACTIVE | PRODUCE | active",
         "2 row(s) selected.",
         "SQLSEL: ORDER BY AGENT_ID ASC -- materialized sort over 2 matching row(s)."
@@ -16675,6 +16748,226 @@ bool validate_agent_mermaid(const std::string& transcript)
         }
     }
     std::cout << "AGENT_MERMAID: PASS -- registry, DESCRIBE AGENT, 2 diagrams (text and file), 7 refusals, SYSAGENT, 9 run-log rows, 5 charts (pie, bar, line; folded and left-out TOP; text and file), 6 chart refusals\n";
+    return true;
+}
+
+// ---- AGENT_CLEANUP (AIF-204 phase A3) ---------------------------------------
+// The CLEANUP agent on a fixture folder the spec builds: what it lists, what
+// it moves, what it puts back and what it deletes. Two things in the
+// transcript differ by machine and are replaced before the comparison: the
+// TMP path ("TMP is <TMP>") and the trash run name, a UTC time stamp
+// ("<RUN>"). The restored files are then read back and compared byte for
+// byte with the file they were copied from, independently of the agent's own
+// sha256 check.
+bool agent_cleanup_block(const std::string& transcript, const char* marker,
+                         const std::vector<std::string>& expected)
+{
+    std::vector<std::string> actual;
+    std::string error;
+    if (!transcript_block(transcript, std::string(marker) + "-BEGIN",
+                          std::string(marker) + "-END", actual, error)) {
+        std::cout << "AGENT_CLEANUP: FAIL -- " << error << "\n";
+        return false;
+    }
+    static const std::regex tmp_line("TMP is .*");
+    static const std::regex run_name("[0-9]{8}T[0-9]{6}Z(_[0-9]+)?");
+    for (auto& l : actual) {
+        l = std::regex_replace(l, tmp_line, "TMP is <TMP>");
+        l = std::regex_replace(l, run_name, "<RUN>");
+    }
+    if (actual.size() != expected.size()) {
+        std::cout << "AGENT_CLEANUP: FAIL -- " << marker << " expected " << expected.size()
+                  << " line(s), got " << actual.size() << "\n";
+        for (const auto& l : actual) std::cout << "  actual: " << l << "\n";
+        return false;
+    }
+    for (std::size_t i = 0; i < expected.size(); ++i) {
+        if (actual[i] != expected[i]) {
+            std::cout << "AGENT_CLEANUP: FAIL -- " << marker << " line " << (i + 1) << " mismatch\n"
+                      << "  expected: " << expected[i] << "\n"
+                      << "  actual  : " << actual[i] << "\n";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool validate_agent_cleanup(const std::string& transcript)
+{
+    const std::vector<std::string> kAGC_T1 = {
+        "AGENT LIST  (agent_v1)",
+        "AGENT     CLASSES             EFFECT   ENGINE     STATUS    PHASE",
+        "MERMAID   INLINE,INTERACTIVE  PRODUCE  CODE       active    A2",
+        "CLEANUP   INLINE,INTERACTIVE  CHANGE   CODE       active    A3",
+        "2 agent(s). DESCRIBE AGENT <name> for one agent's contract.",
+        "DESCRIBE AGENT CLEANUP  (agent_v1)",
+        "summary:    Moves temp files older than 14 days to a dated trash folder, dry run unless APPLY, and puts them back with UNDO.",
+        "classes:    INLINE,INTERACTIVE",
+        "effect:     CHANGE",
+        "engine:     CODE",
+        "permission: none of its own: acts as the caller and touches only the TMP slot; moves need APPLY (or Yes at the console); only EMPTY ... APPLY deletes, and only old trash runs",
+        "call:       AGENT CLEANUP TEMP [DAYS <n>] [APPLY]  |  UNDO <run>|LAST [APPLY]  |  TRASH  |  EMPTY [DAYS <n>] [APPLY]",
+        "output:     report; with APPLY, files moved to TMP/.trash/<run>/ with MANIFEST.tsv (path, size, sha256)",
+        "scope:      TMP slot only; never tables, sidecars, indexes, LMDB or databases; never through links",
+        "status:     active  (phase A3 -- dry run, APPLY to trash, UNDO, EMPTY, interactive y/N)"
+    };
+    const std::vector<std::string> kAGC_T2 = {
+        "AGENT CLEANUP TEMP: TMP is <TMP>",
+        "candidates (older than 36500 day(s)): 0 file(s), 0 bytes",
+        "kept (data: tables, sidecars, indexes, LMDB, databases): 3",
+        "AGCKEEP.dbf",
+        "env/",
+        "orphan.cdx",
+        "kept (in use: lock files, tables open now): 2",
+        "AGCOPEN.dbf",
+        "notes.lock",
+        "left to the regression sweep (wscat_run_*): 1 folder(s)",
+        "newer than 36500 day(s): 2 file(s), 1030 bytes (1.0 KB)",
+        "AGENT CLEANUP: dry run; nothing to move."
+    };
+    const std::vector<std::string> kAGC_T3 = {
+        "AGENT CLEANUP TEMP: TMP is <TMP>",
+        "candidates (older than 0 day(s)): 2 file(s), 1030 bytes (1.0 KB)",
+        "old1.log  515",
+        "sub/old2.txt  515",
+        "kept (data: tables, sidecars, indexes, LMDB, databases): 4",
+        "AGCKEEP.dbf",
+        "agents/SYSAGENTRUN.dbf",
+        "env/",
+        "orphan.cdx",
+        "kept (in use: lock files, tables open now): 2",
+        "AGCOPEN.dbf",
+        "notes.lock",
+        "left to the regression sweep (wscat_run_*): 1 folder(s)",
+        "AGENT CLEANUP: dry run; nothing moved. Add APPLY to move the 2 candidate(s) to TMP/.trash."
+    };
+    const std::vector<std::string> kAGC_T4 = {
+        "AGENT CLEANUP TEMP: TMP is <TMP>",
+        "candidates (older than 0 day(s)): 2 file(s), 1030 bytes (1.0 KB)",
+        "old1.log  515",
+        "sub/old2.txt  515",
+        "kept (data: tables, sidecars, indexes, LMDB, databases): 4",
+        "AGCKEEP.dbf",
+        "agents/SYSAGENTRUN.dbf",
+        "env/",
+        "orphan.cdx",
+        "kept (in use: lock files, tables open now): 2",
+        "AGCOPEN.dbf",
+        "notes.lock",
+        "left to the regression sweep (wscat_run_*): 1 folder(s)",
+        "AGENT CLEANUP: moved 2 file(s), 1030 bytes (1.0 KB), to TMP/.trash/<RUN>. AGENT CLEANUP UNDO <RUN> APPLY puts them back.",
+        "AGENT CLEANUP TEMP: TMP is <TMP>",
+        "candidates (older than 0 day(s)): 0 file(s), 0 bytes",
+        "kept (data: tables, sidecars, indexes, LMDB, databases): 4",
+        "AGCKEEP.dbf",
+        "agents/SYSAGENTRUN.dbf",
+        "env/",
+        "orphan.cdx",
+        "kept (in use: lock files, tables open now): 2",
+        "AGCOPEN.dbf",
+        "notes.lock",
+        "left to the regression sweep (wscat_run_*): 1 folder(s)",
+        "AGENT CLEANUP: dry run; nothing to move.",
+        "AGENT CLEANUP TRASH: 1 run(s) in TMP/.trash",
+        "<RUN>  2 file(s), 1030 bytes (1.0 KB)"
+    };
+    const std::vector<std::string> kAGC_T5 = {
+        "AGENT CLEANUP UNDO <RUN>: 2 file(s) in the manifest",
+        "AGENT CLEANUP: dry run; 2 file(s) can go back. Add APPLY to put them back.",
+        "AGENT CLEANUP UNDO <RUN>: 2 file(s) in the manifest",
+        "AGENT CLEANUP: put back 2 file(s); 2 byte-identical to the manifest (sha256).",
+        "AGENT CLEANUP: no trash run is left to put back; AGENT CLEANUP TRASH lists them."
+    };
+    const std::vector<std::string> kAGC_T6 = {
+        "AGENT CLEANUP EMPTY: 0 trash run(s) older than 30 day(s)",
+        "AGENT CLEANUP: dry run; nothing to empty.",
+        "AGENT CLEANUP EMPTY: 1 trash run(s) older than 0 day(s)",
+        "<RUN>  put back; manifest only",
+        "AGENT CLEANUP: deleted 1 trash run(s) for good.",
+        "AGENT CLEANUP TRASH: 0 run(s) in TMP/.trash"
+    };
+    const std::vector<std::string> kAGC_T7 = {
+        "AGENT CLEANUP: DAYS needs a whole number of days, 0 to 36500; got 'x'.",
+        "AGENT CLEANUP: DAYS needs a whole number of days, 0 to 36500; got '36501'.",
+        "AGENT CLEANUP: did not understand 'BOGUS'; expected TEMP, UNDO, TRASH or EMPTY.",
+        "AGENT CLEANUP: no trash run named 'NOSUCH'; AGENT CLEANUP TRASH lists them.",
+        "AGENT CLEANUP: no trash run named '../agents'; AGENT CLEANUP TRASH lists them.",
+        "AGENT CLEANUP: TRASH only lists; APPLY does not apply to it.",
+        "AGENT CLEANUP: interactive mode asks at a console; in a script give its arguments: AGENT CLEANUP TEMP [DAYS <n>] [APPLY]."
+    };
+    const std::vector<std::string> kAGC_T8 = {
+        "AGENT | CLASS | APPLY | VERDICT | ITEMS",
+        "CLEANUP | INLINE | F | DRYRUN | 0",
+        "CLEANUP | INLINE | F | DRYRUN | 2",
+        "CLEANUP | INLINE | T | OK | 2",
+        "CLEANUP | INLINE | F | DRYRUN | 0",
+        "CLEANUP | INLINE | F | OK | 1",
+        "CLEANUP | INLINE | F | DRYRUN | 2",
+        "CLEANUP | INLINE | T | OK | 2",
+        "CLEANUP | INLINE | T | REFUSED | 0",
+        "CLEANUP | INLINE | F | DRYRUN | 0",
+        "CLEANUP | INLINE | T | OK | 1",
+        "CLEANUP | INLINE | F | OK | 0",
+        "CLEANUP | INLINE | F | REFUSED | 0",
+        "CLEANUP | INLINE | F | REFUSED | 0",
+        "CLEANUP | INLINE | F | REFUSED | 0",
+        "CLEANUP | INLINE | F | REFUSED | 0",
+        "CLEANUP | INLINE | T | REFUSED | 0",
+        "CLEANUP | INLINE | T | REFUSED | 0",
+        "CLEANUP | INTERACTIVE | F | REFUSED | 0",
+        "18 row(s) selected."
+    };
+    if (!agent_cleanup_block(transcript, "AGC-T1", kAGC_T1) ||
+        !agent_cleanup_block(transcript, "AGC-T2", kAGC_T2) ||
+        !agent_cleanup_block(transcript, "AGC-T3", kAGC_T3) ||
+        !agent_cleanup_block(transcript, "AGC-T4", kAGC_T4) ||
+        !agent_cleanup_block(transcript, "AGC-T5", kAGC_T5) ||
+        !agent_cleanup_block(transcript, "AGC-T6", kAGC_T6) ||
+        !agent_cleanup_block(transcript, "AGC-T7", kAGC_T7) ||
+        !agent_cleanup_block(transcript, "AGC-T8", kAGC_T8)) {
+        return false;
+    }
+
+    // The two files UNDO put back must be the bytes they were copied from.
+    namespace fs = std::filesystem;
+    const fs::path data = dottalk::paths::get_slot(dottalk::paths::Slot::DATA);
+    auto slurp = [](const fs::path& p, std::string& out) {
+        std::ifstream in(p, std::ios::binary);
+        if (!in) return false;
+        std::ostringstream ss;
+        ss << in.rdbuf();
+        out = ss.str();
+        return true;
+    };
+    std::string source;
+    if (!slurp(data / "blob_bytes_v1.bin", source) || source.empty()) {
+        std::cout << "AGENT_CLEANUP: FAIL -- cannot read the fixture source blob_bytes_v1.bin\n";
+        return false;
+    }
+    for (const char* rel : {"dbf/sandbox/agclean/old1.log", "dbf/sandbox/agclean/sub/old2.txt"}) {
+        std::string got;
+        if (!slurp(data / rel, got)) {
+            std::cout << "AGENT_CLEANUP: FAIL -- " << rel << " was not put back\n";
+            return false;
+        }
+        if (got != source) {
+            std::cout << "AGENT_CLEANUP: FAIL -- " << rel << " was put back with different bytes\n";
+            return false;
+        }
+    }
+    // Nothing the agent must keep may be gone.
+    for (const char* rel : {"dbf/sandbox/agclean/AGCKEEP.dbf", "dbf/sandbox/agclean/AGCOPEN.dbf",
+                            "dbf/sandbox/agclean/orphan.cdx", "dbf/sandbox/agclean/notes.lock",
+                            "dbf/sandbox/agclean/env/data.mdb", "dbf/sandbox/agclean/wscat_run_1/cat.txt"}) {
+        std::error_code ec;
+        if (!fs::exists(data / rel, ec)) {
+            std::cout << "AGENT_CLEANUP: FAIL -- " << rel << " is gone; the agent must never move it\n";
+            return false;
+        }
+    }
+    std::cout << "AGENT_CLEANUP: PASS -- contract, age cutoff both ways, dry run, APPLY to trash (2 files), "
+                 "UNDO byte for byte (agent sha256 and file read-back), EMPTY, 7 refusals, 17 run-log rows, "
+                 "6 kept items untouched (closed table, open table, orphan index, LMDB folder, lock file, wscat_run)\n";
     return true;
 }
 
@@ -17164,6 +17457,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_field_reports(transcript);
         case RegressionValidator::AgentMermaidV1:
             return validate_agent_mermaid(transcript);
+        case RegressionValidator::AgentCleanupV1:
+            return validate_agent_cleanup(transcript);
         case RegressionValidator::DtschemaWriteV1:
             return validate_dtschema_write(transcript);
         case RegressionValidator::DtschemaEngineV1:

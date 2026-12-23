@@ -26,8 +26,8 @@
 namespace foxtalk {
 
 FoxtalkCommandWindow::FoxtalkCommandWindow(const TRect& bounds, const char* title, ushort number)
-    : TWindow(bounds, title, number)
-    , TWindowInit(&TWindow::initFrame)
+    : TWindowInit(&FoxtalkWindow::initSwitchFrame)
+    , FoxtalkWindow(bounds, title, number)
 {
     flags |= (wfMove | wfGrow | wfZoom);
     growMode = gfGrowHiX | gfGrowHiY;
@@ -60,6 +60,7 @@ FoxtalkCommandWindow::FoxtalkCommandWindow(const TRect& bounds, const char* titl
 
 const char* FoxtalkCommandWindow::getTitle(short maxSize)
 {
+    maxSize = titleRoom(maxSize);
     for (const std::string& t : titles_)
         if (static_cast<int>(t.size()) <= maxSize)
             return t.c_str();

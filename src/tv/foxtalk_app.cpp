@@ -617,6 +617,111 @@ void TFoxtalkApp::showWorkspaceWindow()
     }
 }
 
+// Turns the stack of open windows one step, editors included. Forward brings
+// the rearmost window to the front; backward sends the front one to the back.
+// TDeskTop's own cmPrev is not used: it puts the window behind the background
+// that createBackground() adds, where it can't be seen.
+void TFoxtalkApp::switchWindow(bool forward)
+{
+    if (!deskTop)
+        return;
+
+    const auto isOpenWindow = [](const TView* v) {
+        return v && v->getState(sfVisible) && (v->options & ofSelectable) &&
+               (v->options & ofTopSelect);
+    };
+
+    TView* front = nullptr;
+    TView* rear = nullptr;
+    for (TView* v = deskTop->first(); v; v = v->nextView()) {
+        if (!isOpenWindow(v))
+            continue;
+        if (!front)
+            front = v;
+        rear = v;
+    }
+
+    if (front == rear) {
+        showMessage("No other window is open. F2 Output, F4 Workspace, Ctrl-Q Command.");
+        return;
+    }
+
+    if (forward)
+        rear->select();
+    else
+        front->putInFrontOf(rear->nextView());
+
+    if (cmdWin_ && deskTop->current == cmdWin_)
+        cmdWin_->focusInput();
+}
+
+void TFoxtalkApp::beginPlacing(FoxtalkWindow* w)
+{
+    if (!w || !w->getState(sfVisible))
+        return;
+    placing_ = w;
+    w->setState(sfDragging, True);  // the frame shows it is picked up
+    showMessage("Tap where it goes. Esc or same spot: cancel.");
+}
+
+// Returns true when the event was used up.
+bool TFoxtalkApp::handlePlacing(TEvent& event)
+{
+    if (!placing_)
+        return false;
+
+    const bool press = event.what == evMouseDown;
+    const bool otherAction = event.what == evKeyDown ||
+        (event.what == evCommand && event.message.command != cmFlushLog &&
+         event.message.command != cmPickUpWindow);
+    if (!press && !otherAction)
+        return false;
+
+    FoxtalkWindow* w = placing_;
+    placing_ = nullptr;
+    showMessage(commandKeyHint());
+
+    if (press && !w->pickedUpAt(event.mouse.where)) {
+        w->dropAt(event.mouse.where);
+        clearEvent(event);
+        return true;
+    }
+
+    w->cancelPickUp();
+    if (press) {
+        // The second half of a double click on the title: zoom, as always.
+        if (event.mouse.eventFlags & meDoubleClick)
+            return false;
+        clearEvent(event);
+        return true;
+    }
+    if (event.what == evKeyDown && event.keyDown.keyCode == kbEsc) {
+        clearEvent(event);
+        return true;
+    }
+    return false;  // any other key or command cancels and then does its work
+}
+
+// Turbo Vision gives the wheel to the active window only. On a phone a swipe
+// arrives as wheel steps, and the Command window is active after each command.
+bool TFoxtalkApp::scrollOutputUnderPointer(TEvent& event)
+{
+    if (event.what != evMouseWheel || !deskTop || !outWin_ || !outWin_->logView() ||
+        deskTop->current != static_cast<TView*>(cmdWin_))
+        return false;
+
+    for (TView* v = deskTop->first(); v; v = v->nextView()) {
+        if (!v->getState(sfVisible) || !v->mouseInView(event.mouse.where))
+            continue;
+        if (v != outWin_)
+            return false;
+        outWin_->logView()->wheel(event);
+        clearEvent(event);
+        return true;
+    }
+    return false;
+}
+
 void TFoxtalkApp::showMessage(const std::string& m)
 {
     if (cmdWin_)
@@ -1248,7 +1353,7 @@ bool TFoxtalkApp::dispatchMenu(int id)
         case cmVerbosityStub:   return info("Message verbosity is a future ArcticTalk preference.");
         case cmOutputModeStub:  return info("Output routing remains command-driven for now.");
         case cmPaletteColor:    return prefill("COLOR ");
-        case cmKeysStub:        return info("Keys: Enter/Run executes | Up/Down history | F10 Menu | Ctrl-Q Command | F2 Output | F3 Record | F4 Workspace | Alt-Z/Ctrl-F5 Command | Alt-O/Ctrl-F6 Output | Alt-X closes ArcticTalk");
+        case cmKeysStub:        return info("Keys: Enter/Run executes | Up/Down history | F10 Menu | Ctrl-Q Command | F2 Output | F3 Record | F4 Workspace | F6/Shift-F6 Next/previous window | Alt-Z/Ctrl-F5 Command | Alt-O/Ctrl-F6 Output | Alt-X closes ArcticTalk");
         case cmAboutStub:       return about();
 
         // System.
@@ -1448,7 +1553,7 @@ bool TFoxtalkApp::dispatchMenu(int id)
         case cmFtHelpRelations:  return run("HELP REL");
         case cmFtHelpTuple:      return run("HELP TUPLE");
         case cmFtHelpBrowser:    return run("HELP SIMPLEBROWSER");
-        case cmFtHelpKeys:       return info("Keys: Enter/Run executes | Up/Down history | F10 Menu | Ctrl-Q Command | F2 Output | F3 Record | F4 Workspace | Alt-Z/Ctrl-F5 Command | Alt-O/Ctrl-F6 Output | Alt-X closes ArcticTalk");
+        case cmFtHelpKeys:       return info("Keys: Enter/Run executes | Up/Down history | F10 Menu | Ctrl-Q Command | F2 Output | F3 Record | F4 Workspace | F6/Shift-F6 Next/previous window | Alt-Z/Ctrl-F5 Command | Alt-O/Ctrl-F6 Output | Alt-X closes ArcticTalk");
         case cmFtWinClearOutput: if (outWin_ && outWin_->logView()) { outWin_->logView()->clearAll(); showMessage("Output cleared."); } return true;
 
         case cmFtHelpAbout:      return about();
@@ -1459,6 +1564,15 @@ bool TFoxtalkApp::dispatchMenu(int id)
 
 void TFoxtalkApp::handleEvent(TEvent& event)
 {
+    if (handlePlacing(event) || scrollOutputUnderPointer(event))
+        return;
+
+    if (event.what == evCommand && event.message.command == cmPickUpWindow) {
+        beginPlacing(static_cast<FoxtalkWindow*>(event.message.infoPtr));
+        clearEvent(event);
+        return;
+    }
+
     if (event.what == evCommand && event.message.command == cmFlushLog) {
         flushPending();
         clearEvent(event);
@@ -1562,6 +1676,12 @@ void TFoxtalkApp::handleEvent(TEvent& event)
 
         if (id == cmWorkspace) {
             showWorkspaceWindow();
+            clearEvent(event);
+            return;
+        }
+
+        if (id == cmNextWindow || id == cmPrevWindow) {
+            switchWindow(id == cmNextWindow);
             clearEvent(event);
             return;
         }

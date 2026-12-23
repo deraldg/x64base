@@ -29,11 +29,16 @@
 //   AGENT MERMAID <alias> | ALL [TEXT] [TO <file.mmd>]
 //   AGENT MERMAID <alias> BY <field> [PIE|BAR|LINE] [COUNT|SUM|AVG|MIN|MAX <field>] [TOP <n>] [TEXT] [TO <file.mmd>]
 //   AGENT MERMAID
+//   AGENT CLEANUP TEMP [DAYS <n>] [APPLY]
+//   AGENT CLEANUP UNDO <run>|LAST [APPLY]
+//   AGENT CLEANUP TRASH
+//   AGENT CLEANUP EMPTY [DAYS <n>] [APPLY]
+//   AGENT CLEANUP
 //   AGENT <name> <args> [APPLY]
 //   AGENT USAGE
 //
 // notes:
-//   AIF-204, phases A1-A2 (owner rulings A-a..A-j, 2026-12-15 PT). Two classes:
+//   AIF-204, phases A1-A3 (owner rulings A-a..A-j, 2026-12-15 PT). Two classes:
 //   IN-LINE (arguments given; never stops to ask; scripts can run it) and
 //   INTERACTIVE (no arguments; asks at the console, then shows the in-line
 //   command it ran; refused in a script, where nobody can answer). Two effects: PRODUCE
@@ -50,9 +55,20 @@
 //   TMP/agents, and .svg + .png when mermaid-cli (mmdc, or DOTTALK_MERMAID_CLI)
 //   is present and the session allows outside programs
 //   (DOTTALK_ALLOW_HOST_COMMANDS=1); TEXT skips that. Facts only; no model is asked.
+//   CLEANUP (a CHANGE agent, phase A3) lists the files in the TMP slot older
+//   than DAYS (default 14) and, with APPLY, moves them to TMP/.trash/<run>/
+//   with a MANIFEST.tsv (path, size, sha256). It never moves tables, their
+//   sidecars, indexes, LMDB folders or database files, lock files, files of a
+//   table open now, or wscat_run_* folders (the regression runner sweeps
+//   those), and never follows a link. UNDO <run> APPLY puts a run back and
+//   checks every file against the manifest. EMPTY [DAYS <n>] APPLY deletes
+//   trash runs older than n days (default 30); it is the only path that
+//   deletes. With no arguments at a console it shows the dry run and asks y/N.
 //
 // risk:
 //   mutates_table_data: no
+//   moves_files: AGENT CLEANUP ... APPLY (TMP slot only, reversible with UNDO)
+//   deletes_files: AGENT CLEANUP EMPTY ... APPLY (old trash runs only)
 //
 // related:
 //   DESCRIBE
@@ -94,6 +110,15 @@ void usage()
     print_line("                [TOP <n>] [TEXT] [TO <file.mmd>]");
     print_line("                                      chart of one table's data; shows the SQLSEL it ran");
     print_line("  AGENT MERMAID                       asks what to draw (console only)");
+    print_line("  AGENT CLEANUP TEMP [DAYS <n>] [APPLY]");
+    print_line("                                      list TMP files older than n days (14); APPLY moves");
+    print_line("                                      them to TMP/.trash/<run>; never tables or their files");
+    print_line("  AGENT CLEANUP UNDO <run> | LAST [APPLY]");
+    print_line("                                      put a trash run back, each file checked by sha256");
+    print_line("  AGENT CLEANUP TRASH                 list the trash runs");
+    print_line("  AGENT CLEANUP EMPTY [DAYS <n>] [APPLY]");
+    print_line("                                      delete trash runs older than n days (30) for good");
+    print_line("  AGENT CLEANUP                       shows the dry run and asks y/N (console only)");
     print_line("  AGENT <name> <args> [APPLY]         run an agent in-line; APPLY only for agents that change things");
     print_line("  AGENT USAGE                         this text");
     print_line("Notes:");

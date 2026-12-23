@@ -22,6 +22,9 @@ enum : int {
     cmZoomOut      = 9007,
     cmResetOutWin  = 9008,
     cmWorkspace    = 9009,
+    cmNextWindow   = 9010,
+    cmPrevWindow   = 9011,
+    cmPickUpWindow = 9012,
 
     cmFileOpen     = 9100,
     cmFileClose    = 9101,

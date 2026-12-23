@@ -259,6 +259,33 @@ engine?" (queue item DQ-0036) -- phase A2 begins.
   (PR 751). Grimwood MSVC check after it: AGENT_MERMAID, DESCRIBE, DESCRIBE_STORED and the
   Workbench chart smoke (text and drawn) PASS. Phase A2 is done.
 
+### 9c. Phase A3 as built (CLEANUP, the first CHANGE agent)
+
+Owner "yes" 2026-12-22 PT. Queue item DQ-0268. Spec `REGRESSION RUN AGENT_CLEANUP`.
+
+- `AGENT CLEANUP TEMP [DAYS <n>] [APPLY]` scans the SETPATH TMP slot. Without APPLY it is a dry
+  run. It prints the candidates (files older than n days, default 14) and, each in its own
+  section: kept (data), kept (in use), links and junctions (never followed), the wscat_run_*
+  folders left to the regression runner's own sweep, and the count of newer files.
+- "Data" reuses the engine's own list: `dottalk::tablefiles::same_stem_companions` (what
+  OVERWRITE and ERASE use) for every table in a folder, plus table, index, LMDB and database
+  extensions even without their table. "In use" is lock files and every file of a table open
+  in this session.
+- APPLY moves the candidates to `TMP/.trash/<UTC stamp>/files/` and writes `MANIFEST.tsv`
+  (path, size, sha256) one line per file as it goes, so a run stopped half way can still be
+  put back. A file that cannot be moved (held open on Windows) is reported, not forced.
+- `AGENT CLEANUP UNDO <run>|LAST [APPLY]` puts a run back, refuses a file whose name is taken
+  again, and checks each restored file against the manifest's sha256.
+- `AGENT CLEANUP TRASH` lists the runs. `AGENT CLEANUP EMPTY [DAYS <n>] [APPLY]` deletes trash
+  runs older than n days (default 30). It is the only path that deletes, and it is explicit:
+  the automatic purge of section 6.2 was replaced by this step (plan posted 2026-12-22 PT).
+- `AGENT CLEANUP` with no arguments at a console shows the dry run and asks y/N.
+- DAYS is capped at 36500: the file clock counts nanoseconds from an epoch that is not 1970
+  (libstdc++ counts from 2174), so a cutoff much further back wrapped to the future (measured:
+  DAYS 99999 listed files written a second earlier).
+- Not built: a permission key of its own (`agent.change.tmp`); the agent acts as the caller
+  and touches only TMP.
+
 ## 10. Credits
 
 Mermaid (MIT, Knut Sveidqvist and contributors) and mermaid-cli (MIT, the Mermaid team) for

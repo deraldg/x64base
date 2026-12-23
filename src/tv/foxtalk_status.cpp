@@ -32,6 +32,7 @@ TStatusLine* buildStatusLine(TRect bounds)
         bounds,
         *new TStatusDef(0, 0xFFFF)
             + *new TStatusItem("~F10~ Menu",            kbF10,    cmMenu)
+            + *new TStatusItem("~F6~ Next",             kbF6,     cmNextWindow)
             + *new TStatusItem("~Ctrl-Q~ Command",      kbCtrlQ,  cmFocusCmd)
             + *new TStatusItem("~F2~ Output",           kbF2,     cmShowOutput)
             + *new TStatusItem("~F3~ Record",           kbF3,     cmRecordView)

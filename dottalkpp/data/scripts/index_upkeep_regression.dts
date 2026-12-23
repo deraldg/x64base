@@ -13,7 +13,7 @@
 *
 * Fixture: X64 table IUPK, four rows whose CODE order is the reverse of the
 * physical order (D1, C2, B3, A4), one CDX tag on CODE.
-* IndexUpkeepV1 grades fourteen exact true markers:
+* IndexUpkeepV1 grades sixteen exact true markers:
 *   IU_T1   SET ORDER TO 0 walks physically (GO TOP is record 1)
 *   IU_T2   after SET ORDER TO 0 + REPLACE, SEEK finds the new key
 *   IU_T3   ... and not the old one
@@ -28,9 +28,14 @@
 *           answers SEEK), and
 *   IU_T13  a REPLACE after it, in the same session, moves the key
 *   IU_T14  the same REPLACE check when an order was active at the rebuild
+*   IU_T15  after FIELDMGR APPEND changes the layout, BUILDLMDB makes the
+*           refused index usable again, and
+*   IU_T16  a REPLACE after it, in the same session, moves the key
 * T12..T14 are DQ-0096: BUILDLMDB released the index only when an order was
 * active, so on Windows the delete was refused and nothing was rebuilt, and on
 * Linux later writes went into the deleted file.
+* T15/T16 (owner "yes", 2026-12-22 PT): BUILDLMDB said done but left the old
+* layout in the .cdx.meta sidecar, so the index stayed refused.
 * Negative control on the pre-change build (cloud Linux 2026-12-17):
 * IU_T2, T6, T8, T9, T10 .F.; T3 and T7 held (SEEK checks the record behind
 * a stale key), so the new-key arms are the ones that grade.
@@ -149,6 +154,24 @@ USE IUPK
 SET ORDER TAG CODE
 SEEK "Q1"
 ? "IU_T14_replace_after_rebuild_with_order_found:" + (FOUND() .AND. RECNO() = 1)
+CLOSE ALL
+
+* 6. The table layout changes, so the engine refuses the old index. BUILDLMDB
+* must make it usable again, and a REPLACE after it must reach it.
+USE IUPK
+FIELDMGR APPEND EXTRA C(4)
+CLOSE ALL
+USE IUPK
+BUILDLMDB CLEAN YES
+GOTO 2
+REPLACE CODE WITH "L2"
+CLOSE ALL
+USE IUPK
+SET ORDER TAG CODE
+SEEK "Q1"
+? "IU_T15_layout_change_rebuild_is_accepted:" + (FOUND() .AND. RECNO() = 1)
+SEEK "L2"
+? "IU_T16_replace_after_that_rebuild_found:" + (FOUND() .AND. RECNO() = 2)
 CLOSE ALL
 
 ERASE IUPK CONFIRM
