@@ -214,6 +214,19 @@ field types to ODBC types; the storage types themselves are dev-08's subject
   earlier refused it, `0A000`). `timestamp_struct` in `driver.cpp` parses the text with the
   same rule the index keys use (`include/xindex/datetime_key.hpp`).
 
+- **Numbers stay text until the last step** (DQ-0235 step 5, 2026-12-23). SQLsel
+  hands the driver decimal digits, and `copy_cell` converts them to the C type
+  asked for. `copy_numeric` fills a `SQL_NUMERIC_STRUCT` from an `ExactDecimal`
+  (`include/cli/expr/exact_decimal.hpp`); `numeric_struct_text` goes the other
+  way for a parameter, whose digits then reach SQLsel as a written number. No
+  double is involved in either direction. The precision and scale a program sets
+  live in `DescRecord`, one per bound column or parameter, filled by
+  `SQLSetDescFieldW`. With no scale set the driver keeps every decimal and names
+  the scale in the structure. ODBC's own default is 0, which would silently turn
+  12.50 into 12.
+- `fit_numeric_columns` widens a computed column to its values. The precision
+  reported stops at 38, the most any client takes for a DECIMAL.
+
 **NULL and blank.** ODBC has no "blank"; xBase has no NULL in most fields.
 `SQLFetch` (`driver.cpp:2263-2285`) applies two rules:
 

@@ -243,6 +243,25 @@ naming it is refused `23000`. The CLI's `SQLSEL INSERT` does the same.
 SMALLINT, N(5..9,0) INTEGER, N(10..18,0) BIGINT, wider or with decimals DECIMAL
 [`wm11.n-integer`, `wm11.n-smallint`]. Access links a BIGINT as Text(255).
 
+**Money is exact (drivers built after 2026-12-23; not in 0.3.9).** The driver
+works out `+`, `-`, `*`, `ROUND`, `CAST AS DECIMAL`, `SUM` and comparisons on the
+decimal digits, by the same rules as the CLI ("Money is exact" in the
+[SQLsel manual](sqlsel.md)). Driver 0.3.9 and earlier uses floating point, where
+`PRICE * 3 = 0.3` misses a price of 0.10. To keep every digit in your program:
+
+- **Reading:** ask for text (`SQL_C_CHAR`, `SQL_C_WCHAR`) or `SQL_C_NUMERIC`,
+  not `SQL_C_DOUBLE`. A DECIMAL column is text by default. A `SQL_C_NUMERIC`
+  value carries up to 38 digits and says how many of them are decimals in
+  `scale`: read it, do not assume it.
+- **Sending:** bind text or `SQL_C_NUMERIC` as `SQL_DECIMAL`. A double is taken
+  at its shortest decimal form, so 0.1 arrives as 0.1, but a sum your program
+  made in floating point arrives with its error in it.
+- To choose the scale yourself, set `SQL_DESC_TYPE`, `SQL_DESC_PRECISION`,
+  `SQL_DESC_SCALE` and `SQL_DESC_DATA_PTR` with `SQLSetDescField`, or read with
+  `SQL_ARD_TYPE`. Decimals past that scale are cut with warning `01S07`; a value
+  that does not fit the precision is refused `22003`.
+- An exact answer that needs more than 38 digits is refused `42000`.
+
 Text loses trailing spaces when read back (`'abc '` reads as `'abc'`): the
 fixed-width DBF rule.
 

@@ -169,6 +169,8 @@ else()
   endif()
   # One export list (LX-f): driver.def is the source; the version script is
   # generated from its EXPORTS section, so the two cannot drift.
+  # A changed export list reconfigures, or a new name would be missing here.
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/driver.def")
   file(STRINGS src/driver.def _odbc_def_lines)
   set(_odbc_in_exports FALSE)
   set(_odbc_exports "")

@@ -244,6 +244,146 @@ void code_pages(SQLHENV env, const wstr& driver, const fs::path& dir) {
     ok(SQLDisconnect(dbc),SQL_HANDLE_DBC,dbc,"Disconnect code pages");
     ok(SQLFreeHandle(SQL_HANDLE_DBC,dbc),SQL_HANDLE_DBC,dbc,"Free code pages connection");
 }
+// DQ-0235 step 5: exact numbers across the Driver Manager. SQL_C_NUMERIC in
+// and out, 38 digits, and money sums and comparisons with no floating error.
+SQL_NUMERIC_STRUCT numeric(unsigned long long hi, unsigned long long lo, int scale, bool negative=false) {
+    SQL_NUMERIC_STRUCT n{};
+    n.precision=38; n.scale=static_cast<SQLSCHAR>(scale); n.sign=negative ? 0 : 1;
+    for (int i=0;i<8;++i) { n.val[i]=static_cast<SQLCHAR>(lo>>(8*i)); n.val[8+i]=static_cast<SQLCHAR>(hi>>(8*i)); }
+    return n;
+}
+bool same_number(const SQL_NUMERIC_STRUCT& got, const SQL_NUMERIC_STRUCT& want) {
+    return got.scale==want.scale && got.sign==want.sign && std::equal(got.val,got.val+16,want.val);
+}
+std::string text_of(SQLHSTMT stmt, const wstr& sql) {
+    ok(SQLExecDirectW(stmt,Q(sql.c_str()),SQL_NTS),SQL_HANDLE_STMT,stmt,out(sql).c_str());
+    ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Number row");
+    char text[64]{}; SQLLEN len{};
+    ok(SQLGetData(stmt,1,SQL_C_CHAR,text,sizeof(text),&len),SQL_HANDLE_STMT,stmt,"Number text");
+    ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close number");
+    return len==SQL_NULL_DATA ? "NULL" : text;
+}
+SQL_NUMERIC_STRUCT number_of(SQLHSTMT stmt, const wstr& sql) {
+    ok(SQLExecDirectW(stmt,Q(sql.c_str()),SQL_NTS),SQL_HANDLE_STMT,stmt,out(sql).c_str());
+    ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Number row");
+    SQL_NUMERIC_STRUCT n{}; SQLLEN len{};
+    ok(SQLGetData(stmt,1,SQL_C_NUMERIC,&n,sizeof(n),&len),SQL_HANDLE_STMT,stmt,"Number structure");
+    require(len==SQLLEN(sizeof(n)),"SQL_C_NUMERIC length");
+    require(SQLGetData(stmt,1,SQL_C_NUMERIC,&n,sizeof(n),&len)==SQL_NO_DATA,"SQL_C_NUMERIC given twice");
+    ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close number");
+    return n;
+}
+void exact_numbers(SQLHENV env, const wstr& driver, const fs::path& dir) {
+    SQLHDBC dbc{};
+    ok(SQLAllocHandle(SQL_HANDLE_DBC,env,&dbc),SQL_HANDLE_ENV,env,"Connection for numbers");
+    fs::create_directories(dir);
+    std::string error;
+    const auto dbf=dir/"money.dbf";
+    if (!xbase::dbf_create::create_dbf(dbf.string(),{{"ID",'N',4,0},{"PRICE",'N',12,3},{"CASH",'Y',8,4},{"RATIO",'B',8,0},{"NAME",'C',12,0},{"DAY",'D',8,0}},
+        xbase::dbf_create::Flavor::X64,error)) throw std::runtime_error(error);
+    { xbase::DbArea area; area.open(dbf.string());
+      const char* rows[][6]={{"1","0.100","1.25","0.5","12.50","20240115"},{"2","0.200","-3","2","word","20240115"},{"3","1.005","0","0.1","","20240115"}};
+      for (const auto& r : rows) {
+          require(area.appendBlank(),"Money row");
+          for (int i=0;i<6;++i) require(area.set(i+1,r[i]),"Money value");
+          require(area.writeCurrent(),"Money write");
+      } }
+    auto cs=W("DRIVER=")+braces(driver)+W(";DATABASE=")+braces(ptext(dir))+W(";ACCESS=READWRITE;");
+    ok(SQLDriverConnectW(dbc,nullptr,Q(cs.data()),SQL_NTS,nullptr,0,nullptr,SQL_DRIVER_NOPROMPT),SQL_HANDLE_DBC,dbc,"Connect numbers");
+    SQLHSTMT stmt{};
+    ok(SQLAllocHandle(SQL_HANDLE_STMT,dbc,&stmt),SQL_HANDLE_DBC,dbc,"Statement");
+    // The arithmetic itself is the engine's: exact, where it was a double.
+    require(text_of(stmt,W("SELECT COUNT(*) FROM money WHERE PRICE * 3 = 0.3"))=="1","0.1 * 3 is 0.3");
+    require(text_of(stmt,W("SELECT CAST(PRICE AS DECIMAL(9,2)) FROM money WHERE ID = 3"))=="1.01","1.005 rounds to 1.01");
+    require(text_of(stmt,W("SELECT SUM(PRICE) FROM money"))=="1.305","Exact SUM");
+    // Read as a structure: the column's decimals, the value's own where it has more.
+    require(same_number(number_of(stmt,W("SELECT PRICE FROM money WHERE ID = 3")),numeric(0,1005,3)),"N as a structure");
+    require(same_number(number_of(stmt,W("SELECT CASH FROM money WHERE ID = 2")),numeric(0,30000,4,true)),"Y as a structure");
+    require(same_number(number_of(stmt,W("SELECT CASH FROM money WHERE ID = 3")),numeric(0,0,4)),"Zero as a structure");
+    require(same_number(number_of(stmt,W("SELECT RATIO FROM money WHERE ID = 1")),numeric(0,5,1)),"B as a structure");
+    require(same_number(number_of(stmt,W("SELECT NAME FROM money WHERE ID = 1")),numeric(0,1250,2)),"Number text as a structure");
+    // 38 digits, past any double or 64-bit integer.
+    const auto top=numeric(0x4B3B4CA85A86C47AULL,0x098A223FFFFFFFFFULL,0);
+    require(same_number(number_of(stmt,W("SELECT ID + 99999999999999999999999999999999999998 FROM money WHERE ID = 1")),top),"38 digits out");
+    // Refusals: not a number, a date, no indicator for NULL.
+    SQL_NUMERIC_STRUCT n{}; SQLLEN len{};
+    const auto refused=[&](const wstr& sql, const wstr& state) {
+        ok(SQLExecDirectW(stmt,Q(sql.c_str()),SQL_NTS),SQL_HANDLE_STMT,stmt,"Refusal SELECT");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Refusal fetch");
+        require(SQLGetData(stmt,1,SQL_C_NUMERIC,&n,sizeof(n),&len)==SQL_ERROR && diag(SQL_HANDLE_STMT,stmt).substr(0,5)==state,
+                ("SQL_C_NUMERIC refusal: "+out(sql)).c_str());
+        SQLCloseCursor(stmt);
+    };
+    refused(W("SELECT NAME FROM money WHERE ID = 2"),W("22018"));
+    refused(W("SELECT DAY FROM money WHERE ID = 1"),W("07006"));
+    // The descriptor: a bound column with its own precision and scale.
+    SQLHDESC ard{}, apd{};
+    ok(SQLGetStmtAttrW(stmt,SQL_ATTR_APP_ROW_DESC,&ard,0,nullptr),SQL_HANDLE_STMT,stmt,"ARD");
+    ok(SQLGetStmtAttrW(stmt,SQL_ATTR_APP_PARAM_DESC,&apd,0,nullptr),SQL_HANDLE_STMT,stmt,"APD");
+    const auto set=[&](SQLHDESC d, SQLSMALLINT record, SQLSMALLINT field, std::intptr_t value) {
+        return SQLSetDescFieldW(d,record,field,reinterpret_cast<SQLPOINTER>(value),0);
+    };
+    const auto bound=[&](int id, int precision, int scale) {
+        ok(SQLBindCol(stmt,1,SQL_C_NUMERIC,&n,sizeof(n),&len),SQL_HANDLE_STMT,stmt,"Bind numeric");
+        ok(set(ard,1,SQL_DESC_TYPE,SQL_C_NUMERIC),SQL_HANDLE_DESC,ard,"Descriptor type");
+        ok(set(ard,1,SQL_DESC_PRECISION,precision),SQL_HANDLE_DESC,ard,"Descriptor precision");
+        ok(set(ard,1,SQL_DESC_SCALE,scale),SQL_HANDLE_DESC,ard,"Descriptor scale");
+        ok(set(ard,1,SQL_DESC_DATA_PTR,reinterpret_cast<std::intptr_t>(&n)),SQL_HANDLE_DESC,ard,"Descriptor data");
+        const auto sql=W("SELECT PRICE FROM money WHERE ID = ")+wstr(1,static_cast<wch>('0'+id));
+        ok(SQLExecDirectW(stmt,Q(sql.c_str()),SQL_NTS),SQL_HANDLE_STMT,stmt,"Bound SELECT");
+        const auto rc=SQLFetch(stmt);
+        const auto state=rc==SQL_SUCCESS ? W("") : diag(SQL_HANDLE_STMT,stmt).substr(0,5);
+        SQLCloseCursor(stmt); SQLFreeStmt(stmt,SQL_UNBIND);
+        return state;
+    };
+    require(bound(3,10,5)==W("") && same_number(n,numeric(0,100500,5)) && n.precision==10,"Wider scale");
+    require(bound(3,10,2)==W("01S07") && same_number(n,numeric(0,100,2)),"Narrower scale cuts and says so");
+    require(bound(1,10,1)==W("") && same_number(n,numeric(0,1,1)),"Zeros cut without a warning");
+    require(bound(3,3,3)==W("22003"),"Precision too small");
+    // SQL_ARD_TYPE reads by the descriptor; SQL_C_NUMERIC in SQLGetData does not.
+    ok(set(ard,1,SQL_DESC_TYPE,SQL_C_NUMERIC),SQL_HANDLE_DESC,ard,"Descriptor type");
+    ok(set(ard,1,SQL_DESC_PRECISION,20),SQL_HANDLE_DESC,ard,"Descriptor precision");
+    ok(set(ard,1,SQL_DESC_SCALE,6),SQL_HANDLE_DESC,ard,"Descriptor scale");
+    SQLSMALLINT held{};
+    ok(SQLGetDescFieldW(ard,1,SQL_DESC_SCALE,&held,0,nullptr),SQL_HANDLE_DESC,ard,"Descriptor scale read"); require(held==6,"Descriptor scale held");
+    ok(SQLExecDirectW(stmt,Q(W("SELECT PRICE FROM money WHERE ID = 3")),SQL_NTS),SQL_HANDLE_STMT,stmt,"ARD SELECT");
+    ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"ARD fetch");
+    ok(SQLGetData(stmt,1,SQL_ARD_TYPE,&n,sizeof(n),&len),SQL_HANDLE_STMT,stmt,"ARD type");
+    require(same_number(n,numeric(0,1005000,6)),"SQL_ARD_TYPE scale");
+    SQLCloseCursor(stmt); SQLFreeStmt(stmt,SQL_UNBIND);
+    require(set(ard,1,SQL_DESC_PRECISION,39)==SQL_ERROR && diag(SQL_HANDLE_DESC,ard).substr(0,5)==W("HY104"),"Precision 39 accepted");
+    // Parameters: found, stored, summed, all by exact digits.
+    const auto with_number=[&](const wstr& sql, SQL_NUMERIC_STRUCT value, SQLSMALLINT sql_type, int descriptor_scale=-1) {
+        SQLLEN size=sizeof(value);
+        ok(SQLBindParameter(stmt,1,SQL_PARAM_INPUT,SQL_C_NUMERIC,sql_type,38,static_cast<SQLSMALLINT>(value.scale),&value,sizeof(value),&size),SQL_HANDLE_STMT,stmt,"Bind number");
+        if (descriptor_scale>=0) {
+            ok(set(apd,1,SQL_DESC_TYPE,SQL_C_NUMERIC),SQL_HANDLE_DESC,apd,"Parameter type");
+            ok(set(apd,1,SQL_DESC_PRECISION,38),SQL_HANDLE_DESC,apd,"Parameter precision");
+            ok(set(apd,1,SQL_DESC_SCALE,descriptor_scale),SQL_HANDLE_DESC,apd,"Parameter scale");
+            ok(set(apd,1,SQL_DESC_DATA_PTR,reinterpret_cast<std::intptr_t>(&value)),SQL_HANDLE_DESC,apd,"Parameter data");
+        }
+        const auto rc=SQLExecDirectW(stmt,Q(sql.c_str()),SQL_NTS);
+        std::string got=SQL_SUCCEEDED(rc) ? "done" : out(diag(SQL_HANDLE_STMT,stmt)).substr(0,5);
+        if (SQL_SUCCEEDED(rc) && sql.substr(0,6)==W("SELECT")) {
+            char text[64]{}; ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Parameter row");
+            ok(SQLGetData(stmt,1,SQL_C_CHAR,text,sizeof(text),&len),SQL_HANDLE_STMT,stmt,"Parameter answer");
+            got=text; SQLCloseCursor(stmt);
+        }
+        SQLFreeStmt(stmt,SQL_RESET_PARAMS);
+        return got;
+    };
+    require(with_number(W("SELECT COUNT(*) FROM money WHERE PRICE * 3 = ?"),numeric(0,3,1),SQL_DECIMAL)=="1","Exact parameter compare");
+    require(with_number(W("SELECT COUNT(*) FROM money WHERE CASH = ?"),numeric(0,30,1,true),SQL_NUMERIC)=="1","Negative parameter");
+    require(with_number(W("SELECT COUNT(*) FROM money WHERE PRICE = ?"),numeric(0,1005,0),SQL_DECIMAL,3)=="1","Descriptor scale on a parameter");
+    require(with_number(W("SELECT COUNT(*) FROM money WHERE ? - ID = 99999999999999999999999999999999999998"),top,SQL_DECIMAL)=="1","38 digits in");
+    require(with_number(W("SELECT ID * ? FROM money WHERE ID = 2"),top,SQL_DECIMAL)=="42000","A 39-digit answer is refused");
+    require(with_number(W("SELECT ID FROM money WHERE ID = ?"),numeric(~0ULL,~0ULL,0),SQL_DECIMAL)=="22003","39 digits accepted");
+    require(with_number(W("UPDATE money SET PRICE = ? WHERE ID = 1"),numeric(0,12345678901ULL,3),SQL_DECIMAL)=="done","Store a number");
+    require(text_of(stmt,W("SELECT PRICE FROM money WHERE ID = 1"))=="12345678.901","Stored digits");
+    ok(SQLFreeHandle(SQL_HANDLE_STMT,stmt),SQL_HANDLE_STMT,stmt,"Free statement");
+    ok(SQLDisconnect(dbc),SQL_HANDLE_DBC,dbc,"Disconnect numbers");
+    ok(SQLFreeHandle(SQL_HANDLE_DBC,dbc),SQL_HANDLE_DBC,dbc,"Free numbers connection");
+}
 #if defined(_WIN32)
 int wmain(int argc, wchar_t** argv) {
 #else
@@ -692,6 +832,7 @@ int main(int argc, char** argv) {
             ok(SQLDisconnect(a),SQL_HANDLE_DBC,a,"Repeated disconnect failed");
         }
         code_pages(env,driver,root/"pages");
+        exact_numbers(env,driver,root/"numbers");
         ok(SQLDisconnect(b),SQL_HANDLE_DBC,b,"Disconnect B failed");
         ok(SQLFreeHandle(SQL_HANDLE_DBC,a),SQL_HANDLE_DBC,a,"Free A failed"); a = nullptr;
         ok(SQLFreeHandle(SQL_HANDLE_DBC,b),SQL_HANDLE_DBC,b,"Free B failed"); b = nullptr;

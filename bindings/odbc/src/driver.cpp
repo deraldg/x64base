@@ -18,6 +18,7 @@
 #include "odbc_platform.hpp" // AIF-203 L2: the few OS calls (trace file, DSN keys, clock)
 #include "x64base_odbc_version.hpp"   // generated: version and flavor, set in CMakeLists.txt
 #include "cli/text_show.hpp"        // DQ-0243: stored C text by its table's code page
+#include "cli/expr/exact_decimal.hpp" // DQ-0235: SQL_C_NUMERIC, 38 exact digits
 #include "sqlsel/dml_context.hpp"   // WM-10b: byte values beside the SQL text
 #include "xindex/datetime_key.hpp"  // DQ-0250: the text of a T value, read one way
 #include <algorithm>
@@ -73,6 +74,10 @@ struct Binding { SQLSMALLINT type; SQLPOINTER data; SQLLEN capacity; SQLLEN* ind
 // Deferred input parameter (ODBC-012): the buffers are read at execute time.
 struct ParamBinding { SQLSMALLINT c_type; SQLSMALLINT sql_type; SQLULEN column_size; SQLSMALLINT digits;
                       SQLPOINTER value; SQLLEN buffer_length; SQLLEN* indicator; };
+// DQ-0235 step 5: what SQLSetDescField put on one record of a statement's ARD
+// or APD. SQL_C_NUMERIC is the one C type that needs it: its precision and
+// scale have no place in SQLBindCol. Unset is precision 0, scale -1.
+struct DescRecord { SQLSMALLINT type = SQL_C_DEFAULT; int precision = 0; int scale = -1; };
 struct Handle {
     bool blank_as_null = false;
     // WM-7 (AIF-177, OW2). On a connection: the client tightened access with
@@ -101,6 +106,7 @@ struct Handle {
     size_t current_row = static_cast<size_t>(-1);
     std::map<SQLUSMALLINT,Binding> bindings;
     std::map<SQLUSMALLINT,ParamBinding> params;
+    std::map<SQLUSMALLINT,DescRecord> row_desc, param_desc;   // ARD, APD
     // WM-10b (AIF-177): data-at-execution. SQLExecute / SQLExecDirect found a
     // parameter whose indicator is SQL_DATA_AT_EXEC or SQL_LEN_DATA_AT_EXEC(n)
     // and returned SQL_NEED_DATA; SQLParamData walks those parameters in
@@ -283,6 +289,25 @@ wtext brace(const wtext& s) {
     for (auto c : s) { out += c; if (c == u'}') out += c; }
     return out + u"}";
 }
+bool supported_param_c_type(SQLSMALLINT c) {
+    switch (c) {
+    case SQL_C_CHAR: case SQL_C_WCHAR: case SQL_C_SLONG: case SQL_C_LONG: case SQL_C_ULONG:
+    case SQL_C_SSHORT: case SQL_C_SHORT: case SQL_C_USHORT: case SQL_C_STINYINT: case SQL_C_UTINYINT:
+    case SQL_C_TINYINT: case SQL_C_SBIGINT: case SQL_C_UBIGINT: case SQL_C_DOUBLE: case SQL_C_FLOAT:
+    case SQL_C_TYPE_DATE: case SQL_C_DATE: case SQL_C_BIT: case SQL_C_BINARY: case SQL_C_NUMERIC:
+    case SQL_C_TYPE_TIMESTAMP: case SQL_C_TIMESTAMP: return true;
+    default: return false;
+    }
+}
+bool supported_column_c_type(SQLSMALLINT c) {
+    switch (c) {
+    case SQL_C_CHAR: case SQL_C_WCHAR: case SQL_C_SBIGINT: case SQL_C_SLONG: case SQL_C_DOUBLE: case SQL_C_DEFAULT:
+    case SQL_C_BIT: case SQL_C_TYPE_DATE: case SQL_C_LONG: case SQL_C_ULONG: case SQL_C_SSHORT: case SQL_C_SHORT:
+    case SQL_C_USHORT: case SQL_C_BINARY: case SQL_C_NUMERIC:
+    case SQL_C_DATE: case SQL_C_TIMESTAMP: case SQL_C_TYPE_TIMESTAMP: return true;   // WM-11: Access
+    default: return false;
+    }
+}
 bool supported(SQLUSMALLINT id) {
     switch (id) {
     case SQL_API_SQLALLOCHANDLE: case SQL_API_SQLFREEHANDLE: case SQL_API_SQLFREESTMT:
@@ -296,7 +321,7 @@ bool supported(SQLUSMALLINT id) {
     case SQL_API_SQLFETCHSCROLL:   // 0.3.4: SQL_FETCH_NEXT only (DBeaver's bridge fetches with it)
     case SQL_API_SQLFOREIGNKEYS: case SQL_API_SQLPROCEDURES: case SQL_API_SQLPROCEDURECOLUMNS:   // 0.3.4: empty sets
     case SQL_API_SQLCLOSECURSOR: case SQL_API_SQLROWCOUNT: case SQL_API_SQLMORERESULTS:
-    case SQL_API_SQLGETSTMTATTR: case SQL_API_SQLGETDESCFIELD:
+    case SQL_API_SQLGETSTMTATTR: case SQL_API_SQLGETDESCFIELD: case SQL_API_SQLSETDESCFIELD:
     case SQL_API_SQLCOLATTRIBUTE: case SQL_API_SQLTABLES: case SQL_API_SQLCOLUMNS: case SQL_API_SQLPRIMARYKEYS: case SQL_API_SQLSPECIALCOLUMNS: case SQL_API_SQLSTATISTICS:
     case SQL_API_SQLBINDPARAMETER: case SQL_API_SQLNUMPARAMS:
     case SQL_API_SQLPARAMDATA: case SQL_API_SQLPUTDATA: case SQL_API_SQLCANCEL:
@@ -406,8 +431,8 @@ X64_ODBC_API SQLFreeStmt(SQLHSTMT id, SQLUSMALLINT option) {
     if (option == SQL_DROP) return SQLFreeHandle(SQL_HANDLE_STMT,id);
     return call(id,SQL_HANDLE_STMT,[&](Handle& h) -> SQLRETURN {
         if (option == SQL_CLOSE) { h.result={}; h.base_tables.clear(); h.labels.clear(); h.described_only=false; h.next_row=0; h.current_row=size_t(-1); h.offsets.clear(); h.need_data=false; return SQL_SUCCESS; }
-        if (option == SQL_UNBIND) { h.bindings.clear(); return SQL_SUCCESS; }
-        if (option == SQL_RESET_PARAMS) { h.params.clear(); h.need_data=false; return SQL_SUCCESS; }
+        if (option == SQL_UNBIND) { h.bindings.clear(); h.row_desc.clear(); return SQL_SUCCESS; }
+        if (option == SQL_RESET_PARAMS) { h.params.clear(); h.param_desc.clear(); h.need_data=false; return SQL_SUCCESS; }
         return fail(&h,"HY092",u"Invalid statement cleanup option");
     });
 }
@@ -528,8 +553,74 @@ X64_ODBC_API SQLGetDescFieldW(SQLHDESC id, SQLSMALLINT record, SQLSMALLINT field
             *static_cast<SQLULEN*>(value)=field==SQL_DESC_ARRAY_SIZE ? 1 : SQL_BIND_BY_COLUMN;
             if (length) *length=sizeof(SQLULEN); return SQL_SUCCESS;
         }
-        (void)record;
+        if (field==SQL_DESC_TYPE || field==SQL_DESC_CONCISE_TYPE || field==SQL_DESC_PRECISION || field==SQL_DESC_SCALE) {
+            auto* stmt=find(h.parent,SQL_HANDLE_STMT);
+            const int slot=!stmt ? -1 : stmt->descriptors[0]==id ? 0 : stmt->descriptors[1]==id ? 1 : -1;
+            if (slot>=0) {
+                if (record<1) return fail(&h,"07009",u"Descriptor records start at 1");
+                const auto& records=slot==0 ? stmt->row_desc : stmt->param_desc;
+                const auto it=records.find(static_cast<SQLUSMALLINT>(record));
+                if (it==records.end()) return SQL_NO_DATA;
+                const auto& r=it->second;
+                *static_cast<SQLSMALLINT*>(value)=field==SQL_DESC_PRECISION ? static_cast<SQLSMALLINT>(r.precision ? r.precision : dottalk::expr::kExactMaxDigits)
+                    : field==SQL_DESC_SCALE ? static_cast<SQLSMALLINT>(r.scale<0 ? 0 : r.scale) : r.type;
+                if (length) *length=sizeof(SQLSMALLINT);
+                return SQL_SUCCESS;
+            }
+        }
         return fail(&h,"HYC00",u"Descriptor field not implemented");
+    });
+}
+// DQ-0235 step 5. The fields that make SQL_C_NUMERIC work, on the two
+// application descriptors: type, precision, scale and data pointer, the calls
+// the ODBC documentation gives for it. Buffers themselves are bound with
+// SQLBindCol and SQLBindParameter; a field that does not fit here is refused,
+// not ignored.
+X64_ODBC_API SQLSetDescFieldW(SQLHDESC id, SQLSMALLINT record, SQLSMALLINT field, SQLPOINTER value, SQLINTEGER) {
+    DriverTrace trace("SQLSetDescFieldW",SQL_HANDLE_DESC,id);
+    return call(id,SQL_HANDLE_DESC,[&](Handle& h) -> SQLRETURN {
+        auto* stmt=find(h.parent,SQL_HANDLE_STMT);
+        if (!stmt) return SQL_INVALID_HANDLE;
+        if (stmt->descriptors[2]==id) return fail(&h,"HY016",u"The implementation row descriptor cannot be changed");
+        if (stmt->descriptors[3]==id) return fail(&h,"HYC00",u"Describe a parameter with SQLBindParameter");
+        const bool rows=stmt->descriptors[0]==id;
+        const auto n=reinterpret_cast<SQLLEN>(value);
+        if (field==SQL_DESC_ARRAY_SIZE && n==1) return SQL_SUCCESS;
+        if (field==SQL_DESC_BIND_TYPE && n==SQL_BIND_BY_COLUMN) return SQL_SUCCESS;
+        if (field!=SQL_DESC_TYPE && field!=SQL_DESC_CONCISE_TYPE && field!=SQL_DESC_PRECISION &&
+            field!=SQL_DESC_SCALE && field!=SQL_DESC_DATA_PTR) return fail(&h,"HYC00",u"Descriptor field not implemented");
+        if (record<1) return fail(&h,"07009",u"Descriptor records start at 1");
+        const auto number=static_cast<SQLUSMALLINT>(record);
+        auto& r=(rows ? stmt->row_desc : stmt->param_desc)[number];
+        const auto column=stmt->bindings.find(number);
+        const auto param=stmt->params.find(number);
+        switch (field) {
+        case SQL_DESC_TYPE: case SQL_DESC_CONCISE_TYPE: {
+            const auto type=static_cast<SQLSMALLINT>(n);
+            if (!(rows ? supported_column_c_type(type) : supported_param_c_type(type)))
+                return fail(&h,"HYC00",u"C data type is not implemented");
+            r=DescRecord{type,0,-1};   // a new type starts with no precision or scale
+            if (rows && column!=stmt->bindings.end()) column->second.type=type;
+            if (!rows && param!=stmt->params.end()) param->second.c_type=type;
+            return SQL_SUCCESS;
+        }
+        case SQL_DESC_PRECISION:
+            if (n<1 || n>dottalk::expr::kExactMaxDigits) return fail(&h,"HY104",u"Precision is 1 to 38 digits");
+            r.precision=static_cast<int>(n); return SQL_SUCCESS;
+        case SQL_DESC_SCALE:
+            if (n<0 || n>dottalk::expr::kExactMaxDigits) return fail(&h,"HY104",u"Scale is 0 to 38 digits");
+            r.scale=static_cast<int>(n); return SQL_SUCCESS;
+        default:   // SQL_DESC_DATA_PTR
+            if (rows) {
+                if (!value) { if (column!=stmt->bindings.end()) stmt->bindings.erase(column); return SQL_SUCCESS; }
+                if (column!=stmt->bindings.end()) { column->second.data=value; return SQL_SUCCESS; }
+                if (r.type!=SQL_C_NUMERIC) return fail(&h,"HYC00",u"Bind this column with SQLBindCol");
+                stmt->bindings[number]={SQL_C_NUMERIC,value,SQLLEN(sizeof(SQL_NUMERIC_STRUCT)),nullptr};
+                return SQL_SUCCESS;
+            }
+            if (param==stmt->params.end()) return fail(&h,"HYC00",u"Bind this parameter with SQLBindParameter first");
+            param->second.value=value; return SQL_SUCCESS;
+        }
     });
 }
 X64_ODBC_API SQLSetEnvAttr(SQLHENV id, SQLINTEGER attr, SQLPOINTER value, SQLINTEGER) {
@@ -979,8 +1070,70 @@ wtext shown_text(const Handle& h, SQLUSMALLINT column, const std::string& stored
     if(x64text::utf8_to_utf16(shown,out)) return out;
     return x64odbc_platform::ansi_to_utf16(stored);   // a double-byte page the engine has no table for
 }
+// DQ-0235 step 5: a number as SQL_NUMERIC_STRUCT, the digits as one 128-bit
+// whole number, low byte first. The struct names its own scale. With no scale
+// asked for (`desc.scale` -1) it is the column's, or the value's own when that
+// has more decimals, so no digit is lost; the ODBC text says 0, which would cut
+// the cents off every amount. A scale set with SQLSetDescField is kept to:
+// decimals past it are cut with warning 01S07, as ODBC defines.
+SQLRETURN copy_numeric(Handle& h, const std::string& number, const DescRecord& desc, int column_scale,
+                       SQLPOINTER output, SQLLEN* indicator) {
+    namespace ex=dottalk::expr;
+    ex::ExactDecimal d;
+    if(!ex::parse_exact_decimal(number,d)) {
+        double v{}; const auto parsed=std::from_chars(number.data(),number.data()+number.size(),v);
+        if(parsed.ptr!=number.data()+number.size() || parsed.ec==std::errc::invalid_argument)
+            return fail(&h,"22018",u"Invalid numeric value");
+        // An F or B value past 38 digits still has a form at 15 digits; a
+        // whole number that long does not fit the structure at all.
+        if(parsed.ec!=std::errc{} || !ex::exact_from_double(v,d) || d.scale>ex::kExactMaxDigits)
+            return fail(&h,"22003",u"The value needs more than the 38 digits SQL_C_NUMERIC holds");
+    }
+    const int scale=desc.scale>=0 ? desc.scale : std::max(column_scale,d.scale);
+    ex::exact_detail::Wide digits(d);
+    bool cut=false;
+    int at=d.scale;
+    for(;at>scale;--at) cut|=digits.div_small(10)!=0;
+    if(desc.scale>=0) for(;at<scale;++at) digits.mul_small(10);
+    else for(;at<scale;++at) {   // the column's decimals, while they fit
+        auto wider=digits; wider.mul_small(10);
+        if(wider.w[4] || !ex::exact_detail::fits(wider.w[2]|std::uint64_t(wider.w[3])<<32,wider.w[0]|std::uint64_t(wider.w[1])<<32)) break;
+        digits=wider;
+    }
+    const int precision=desc.precision ? desc.precision : ex::kExactMaxDigits;
+    auto rest=digits; int count=0;
+    while(!rest.zero()) { rest.div_small(10); ++count; }
+    if(count>precision) return fail(&h,"22003",u"Numeric value out of range for the descriptor's precision and scale");
+    SQL_NUMERIC_STRUCT out{};
+    out.precision=static_cast<SQLCHAR>(precision);
+    out.scale=static_cast<SQLSCHAR>(at);
+    out.sign=d.negative && count ? 0 : 1;   // 1 positive, 0 negative
+    for(int i=0;i<16;++i) out.val[i]=static_cast<SQLCHAR>(digits.w[i/4]>>(8*(i%4)));
+    std::memcpy(output,&out,sizeof out);
+    if(indicator) *indicator=sizeof out;
+    if(!cut) return SQL_SUCCESS;
+    fail(&h,"01S07",u"Decimals past the descriptor's scale were cut"); return SQL_SUCCESS_WITH_INFO;
+}
+// The digits of a SQL_NUMERIC_STRUCT as plain decimal text. False past 38.
+bool numeric_struct_text(const SQL_NUMERIC_STRUCT& in, int scale, std::string& out) {
+    dottalk::expr::exact_detail::Wide digits;
+    for(int i=0;i<16;++i) digits.w[i/4]|=std::uint32_t(in.val[i])<<(8*(i%4));
+    std::string text;
+    while(!digits.zero()) text.push_back(static_cast<char>('0'+digits.div_small(10)));
+    const bool negative=!in.sign && !text.empty();
+    if(text.size()>size_t(dottalk::expr::kExactMaxDigits)) return false;
+    while(static_cast<int>(text.size())<=scale) text.push_back('0');
+    std::reverse(text.begin(),text.end());
+    if(scale>0) text.insert(text.size()-size_t(scale),1,'.');
+    else text.append(size_t(-scale),'0');
+    out=(negative ? "-" : "")+text;
+    return true;
+}
+// `desc`: the column's ARD record, for a bound column and SQL_ARD_TYPE only.
+// SQLGetData(SQL_C_NUMERIC) uses the defaults whatever the ARD says (ODBC).
 SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
-                    SQLPOINTER output, SQLLEN capacity, SQLLEN* indicator, bool chunks) {
+                    SQLPOINTER output, SQLLEN capacity, SQLLEN* indicator, bool chunks,
+                    const DescRecord* desc = nullptr) {
     if (!h.result.ok || h.current_row >= h.result.rows.size()) return fail(&h,"24000",u"No current result row");
     if (!column || column > h.result.columns.size()) return fail(&h,"07009",u"Invalid column number");
     if (capacity < 0) return fail(&h,"HY090",u"Negative buffer length");
@@ -1156,6 +1309,15 @@ SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
         if(parsed.ec==std::errc::result_out_of_range || !std::isfinite(n)) return fail(&h,"22003",u"Numeric value out of range");
         if(parsed.ec!=std::errc{} || parsed.ptr!=number.data()+number.size()) return fail(&h,"22018",u"Invalid numeric value");
         *static_cast<double*>(output)=n; if(indicator) *indicator=sizeof(double);
+    } else if(type==SQL_C_NUMERIC) {
+        if(source=='D' || source=='W' || source=='G' || source=='M')
+            return fail(&h,"07006",u"Column cannot be converted to SQL_C_NUMERIC");
+        const auto& c=h.result.columns[column-1];
+        const std::string digits=source!='L' ? number : number=="T" || number==".T." || number=="1" ? "1" : "0";
+        const auto rc=copy_numeric(h,digits,desc ? *desc : DescRecord{},source=='Y' ? 4 : source=='N' ? c.fdec : 0,output,indicator);
+        if(rc!=SQL_SUCCESS && rc!=SQL_SUCCESS_WITH_INFO) return rc;
+        if(chunks) offset=size_t(-1);
+        return rc;
     } else return fail(&h,"HYC00",u"C target type is not implemented");
     if(chunks) offset=size_t(-1);
     return SQL_SUCCESS;
@@ -1216,7 +1378,10 @@ ColumnFacts facts(const dottalk::TupleColumn& c, SQLULEN longest_text = 0) {
     case SQL_INTEGER:  f.octet=4; f.display=11; f.precision=10; f.radix=10; f.type_name=u"INTEGER"; break;
     case SQL_SMALLINT: f.octet=2; f.display=6;  f.precision=5;  f.radix=10; f.type_name=u"SMALLINT"; break;
     case SQL_DOUBLE:   f.octet=8; f.display=24; f.precision=15; f.radix=10; f.type_name=u"DOUBLE"; break;
-    case SQL_DECIMAL:  f.octet=SQLLEN(f.size)+2; f.display=SQLLEN(f.size)+2; f.precision=SQLSMALLINT(f.size); f.radix=10;
+    case SQL_DECIMAL:  f.octet=SQLLEN(f.size)+2; f.display=SQLLEN(f.size)+2;
+                       // No SQL client takes a precision past 38; the display size keeps the whole text (DQ-0235).
+                       if (f.size>38) f.size=38;
+                       f.precision=SQLSMALLINT(f.size); f.radix=10;
                        f.type_name=c.ftype=='Y' ? u"CURRENCY" : u"DECIMAL"; break;
     case SQL_TYPE_DATE: f.octet=sizeof(SQL_DATE_STRUCT); f.display=10; f.is_unsigned=true; f.type_name=u"DATE"; break;
     // 23 characters: yyyy-mm-dd hh:mm:ss.fff. Precision and scale are the 3
@@ -1807,16 +1972,6 @@ bool data_at_exec(const ParamBinding& b) {
     const SQLLEN ind=*b.indicator;
     return ind==SQL_DATA_AT_EXEC || ind<=SQL_LEN_DATA_AT_EXEC_OFFSET;
 }
-bool supported_param_c_type(SQLSMALLINT c) {
-    switch (c) {
-    case SQL_C_CHAR: case SQL_C_WCHAR: case SQL_C_SLONG: case SQL_C_LONG: case SQL_C_ULONG:
-    case SQL_C_SSHORT: case SQL_C_SHORT: case SQL_C_USHORT: case SQL_C_STINYINT: case SQL_C_UTINYINT:
-    case SQL_C_TINYINT: case SQL_C_SBIGINT: case SQL_C_UBIGINT: case SQL_C_DOUBLE: case SQL_C_FLOAT:
-    case SQL_C_TYPE_DATE: case SQL_C_DATE: case SQL_C_BIT: case SQL_C_BINARY:
-    case SQL_C_TYPE_TIMESTAMP: case SQL_C_TIMESTAMP: return true;
-    default: return false;
-    }
-}
 SQLSMALLINT default_c_type(SQLSMALLINT sql) {
     if (char_sql_type(sql)) return sql==SQL_WCHAR || sql==SQL_WVARCHAR || sql==SQL_WLONGVARCHAR ? SQL_C_WCHAR : SQL_C_CHAR;
     switch (sql) {
@@ -1897,6 +2052,15 @@ bool read_param(Handle& h, SQLUSMALLINT number, const ParamBinding& b, ParamValu
         const auto u=*static_cast<const SQLUBIGINT*>(value);
         if (u>SQLUBIGINT(LLONG_MAX)) { fail(&h,"22003",(u"Unsigned value out of range"+where).c_str()); return false; }
         v.kind=ParamValue::Integer; v.integer=static_cast<long long>(u); break;
+    }
+    case SQL_C_NUMERIC: {   // DQ-0235 step 5: exact digits, carried as text
+        SQL_NUMERIC_STRUCT in; std::memcpy(&in,value,sizeof in);
+        const auto described=h.param_desc.find(number);
+        const int scale=described!=h.param_desc.end() && described->second.scale>=0 ? described->second.scale : in.scale;
+        if (scale<-dottalk::expr::kExactMaxDigits || scale>dottalk::expr::kExactMaxDigits || !numeric_struct_text(in,scale,v.text)) {
+            fail(&h,"22003",(u"The numeric structure holds more than 38 digits"+where).c_str()); return false;
+        }
+        v.kind=ParamValue::Text; break;
     }
     case SQL_C_DOUBLE: v.kind=ParamValue::Real; v.real=*static_cast<const double*>(value); break;
     case SQL_C_FLOAT: v.kind=ParamValue::Real; v.real=*static_cast<const float*>(value); break;
@@ -2254,6 +2418,7 @@ X64_ODBC_API SQLBindParameter(SQLHSTMT id, SQLUSMALLINT number, SQLSMALLINT io, 
             return fail(&h,"HYC00",u"SQL parameter type is not implemented");
         if (c_type==SQL_C_DEFAULT) c_type=default_c_type(sql_type);
         if (!supported_param_c_type(c_type)) return fail(&h,"HYC00",u"C parameter type is not implemented");
+        h.param_desc.erase(number);
         h.params[number]={c_type,sql_type,column_size,digits,value,buffer_length,indicator};
         return SQL_SUCCESS;
     });
@@ -2353,6 +2518,7 @@ size_t fixed_c_size(SQLSMALLINT c) {
     case SQL_C_SBIGINT: case SQL_C_UBIGINT: case SQL_C_DOUBLE: return 8;
     case SQL_C_TYPE_DATE: case SQL_C_DATE: return sizeof(SQL_DATE_STRUCT);
     case SQL_C_TYPE_TIMESTAMP: case SQL_C_TIMESTAMP: return sizeof(SQL_TIMESTAMP_STRUCT);
+    case SQL_C_NUMERIC: return sizeof(SQL_NUMERIC_STRUCT);
     default: return 0;
     }
 }
@@ -2591,10 +2757,9 @@ X64_ODBC_API SQLBindCol(SQLHSTMT id, SQLUSMALLINT column, SQLSMALLINT type, SQLP
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
         if(!column) return fail(&h,"07009",u"Bookmarks are unsupported");
         if(capacity<0) return fail(&h,"HY090",u"Negative buffer length");
-        if(data && type!=SQL_C_CHAR && type!=SQL_C_WCHAR && type!=SQL_C_SBIGINT && type!=SQL_C_SLONG && type!=SQL_C_DOUBLE && type!=SQL_C_DEFAULT && type!=SQL_C_BIT && type!=SQL_C_TYPE_DATE &&
-           type!=SQL_C_LONG && type!=SQL_C_ULONG && type!=SQL_C_SSHORT && type!=SQL_C_SHORT && type!=SQL_C_USHORT &&
-           type!=SQL_C_BINARY && type!=SQL_C_DATE && type!=SQL_C_TIMESTAMP && type!=SQL_C_TYPE_TIMESTAMP)   // WM-11: Access
+        if(data && !supported_column_c_type(type))
             return fail(&h,"HYC00",u"C target type is not implemented");
+        h.row_desc.erase(column);   // a new binding starts with no descriptor precision or scale
         if(!data) h.bindings.erase(column); else h.bindings[column]={type,data,capacity,indicator};
         return SQL_SUCCESS;
     });
@@ -2641,7 +2806,9 @@ X64_ODBC_API SQLFetch(SQLHSTMT id) {
             }
         }
         if(h.retrieve_data==SQL_RD_ON) for(const auto& [column,b]:h.bindings) {
-            auto r=copy_cell(h,column,b.type,b.data,b.capacity,b.indicator,false);
+            const auto described=h.row_desc.find(column);
+            auto r=copy_cell(h,column,b.type,b.data,b.capacity,b.indicator,false,
+                             described==h.row_desc.end() ? nullptr : &described->second);
             if(r==SQL_ERROR) return rc=r;
             if(r==SQL_SUCCESS_WITH_INFO) rc=r;
         }
@@ -2663,7 +2830,13 @@ X64_ODBC_API SQLFetchScroll(SQLHSTMT id, SQLSMALLINT orientation, SQLLEN) {
     });
 }
 X64_ODBC_API SQLGetData(SQLHSTMT id, SQLUSMALLINT column, SQLSMALLINT type, SQLPOINTER data, SQLLEN capacity, SQLLEN* indicator) {
-    return call(id,SQL_HANDLE_STMT,[&](Handle& h){return copy_cell(h,column,type,data,capacity,indicator,true);});
+    return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
+        if(type!=SQL_ARD_TYPE) return copy_cell(h,column,type,data,capacity,indicator,true);
+        // DQ-0235 step 5: the type, precision and scale SQLSetDescField set.
+        const auto described=h.row_desc.find(column);
+        if(described==h.row_desc.end()) return fail(&h,"07009",u"SQL_ARD_TYPE needs a type set with SQLSetDescField");
+        return copy_cell(h,column,described->second.type,data,capacity,indicator,true,&described->second);
+    });
 }
 X64_ODBC_API SQLCloseCursor(SQLHSTMT id) {
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
