@@ -56,8 +56,16 @@ on Grimwood, or put the note in the PR body.
 On Grimwood: `tools/git/New-LanePR.ps1 -Lane ... -Files ... -MessageFile ... -DryRun`,
 then without -DryRun. From a cloud container: own clone + lane worktree, push the
 branch, open the PR with `gh api` (`AI_LANE_BRANCH_PR_WORKFLOW_V1.md`, "The flow
-in a cloud thread"); never mutating git over the D:\code\ccode mount. Add
-`Depends-on: #N` when another PR must merge first. Commit only your own hunks;
+in a cloud thread"); never mutating git over the D:\code\ccode mount. Open
+every PR body with the merge note, printed by
+`python3 tools/git/merge_note.py --project <name> --depends-on <N>`:
+
+    **Safe to merge:** yes, once the checks are green
+    - Project: <name>
+    - Adds a regression spec: no
+    - Depends-on: nothing
+
+and keep it true while the PR is open (same doc, "The merge note"). Commit only your own hunks;
 never `git commit -a`. Scripts handed to the owner: a file run with
 `pwsh -NoProfile -File`, `$env:GIT_PAGER='cat'`, throw on any git failure, log,
 verdict at the end. After a merge the owner runs `.\Sync-Development.ps1`.
