@@ -31,14 +31,17 @@ class SafeList(unittest.TestCase):
     def test_papers(self):
         for p in ("README.md", "docs/manuals/user/duckdb.md", "docs/a/b.png", "labtalk/diagrams/x.mmd",
                   "coordination/DEV_QUEUE.csv", "coordination/OPEN_ITEMS.md",
-                  "coordination/aif/AIF-212.claim"):
+                  "coordination/aif/AIF-212.claim", "labtalk/registries/projects.yaml",
+                  "labtalk/registries/proofs.d/a.yaml", "docs/x.csv",
+                  "tools/fullstack_docs/website_section_matrix_v1.csv",
+                  "tools/manualgen/manual_assembly_manifest.yaml", "labtalk/proofs/runs/a.txt"):
             self.assertTrue(cl.is_paper(p), p)
 
     def test_everything_else_builds(self):
-        for p in ("src/a.cpp", "src/README.md", "tools/x.py", "docs/tool.py", "docs/x.ps1", "docs/x.csv",
+        for p in ("src/a.cpp", "src/README.md", "tools/x.py", "docs/tool.py", "docs/x.ps1", "tools/recipes/recipes.csv",
                   "docs/contracts/X64BASE_XWP_V1_VECTORS.txt", "dottalkpp/data/help/a.md",
-                  "dottalkpp/data/x.dbf", "coordination/OTHER.csv", "labtalk/registries/projects.yaml",
-                  ".github/workflows/ci.yml", "CMakeLists.txt", "LICENSE", "vcpkg.json", "docs/x.unknown",
+                  "dottalkpp/data/x.dbf", "coordination/OTHER.csv", "labtalk/registries/dogfood_tables.csv",
+                  "labtalk/registries/schema_catalog_v1.json", ".github/workflows/ci.yml", "CMakeLists.txt", "LICENSE", "vcpkg.json", "docs/x.unknown",
                   "docs/a:b.md", "docs/a\\b.md", "docs/a.md\n", "docs/x.md/y.cpp"):
             self.assertFalse(cl.is_paper(p), p)
 
