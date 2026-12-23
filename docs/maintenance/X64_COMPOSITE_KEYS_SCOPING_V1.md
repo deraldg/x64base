@@ -368,3 +368,49 @@ postgresql.org/about/featurematrix/detail/392/ (UNIQUE NULLS NOT DISTINCT).
     formula language that can return NULL, and the bare-logical and IIF defects fixed
     first. Until then a user can keep BADGE_ACT by hand with the SQLSEL UPDATE above.
 
+- 2026-12-23 PT, owner card "Should a blank field count as a key value?": **a blank is a
+  value** (option B; the card had recommended leaving blank rows out). Only a NULL part
+  leaves a row out of a key, as in SQL. So a second row whose key parts are all blank is a
+  repeat, and a new row gets its key parts inside a buffered edit (TABLE ON, APPEND,
+  REPLACE the parts, COMMIT), where the check runs once at COMMIT. Owner's note on the
+  card: "this sounds like a future trap" -- the trap is a plain APPEND BLANK on a table
+  with a UNIQUE key, which can work only once until that APPEND gets its own handling.
+- 2026-12-23 PT, K3 first part: REPLACE, COMMIT and SQLSEL **refuse** a repeated key.
+  - One check, `dottalk::keys::check_writes()` (`src/cli/key_index.cpp`), runs before the
+    write: for each multi-field PRIMARY key, each SYSKEY UNIQUE key and each one-field
+    `SET UNIQUE FIELD` field (as a one-part key `F_<FIELD>`; a one-field PRIMARY key is
+    left to the PRIMARY gate), it asks the key's own index for holders of the new key and
+    checks the rows of the same write against each other. Rows whose own key the same
+    write changes do not count as holders, so swapping two keys in one COMMIT passes.
+  - Where it runs: `replaceFieldStored` / `replaceFieldNull` with TABLE OFF (REPLACE and
+    every caller of the write funnel), and `commit_prepare_area` right after
+    `complete_new_rows` (AIF-184 RD2's marked spot), which covers COMMIT and every SQLSEL
+    autocommit. Deleted rows in the buffer are skipped (a deleted row keeps its key).
+    The SQL core built alone (`SQLSEL_CORE_ONLY`: the ODBC driver and x64base_sqld)
+    does not run the COMMIT check yet; that is the clients phase, K4.
+  - The refusal: `23000: the write would repeat unique key UQ_PO_LINE (PO_ID, LINE_NO) =
+    100, 1, already held by record 1; nothing was written`. A blank part prints as
+    `(blank)`. COMMIT keeps the buffer; a refused SQLSEL autocommit is now ROLLED BACK
+    (`SQLSEL: INSERT refused -- ...; the statement was rolled back.`) so the next
+    statement runs, as in SQL. Before, any ConstraintViolation at an autocommit (the
+    REQUIRED check too) held the transaction open and refused every later DML.
+  - A stored PRIMARY key part is never changed (K-c): a REPLACE of a part on a stored
+    row is refused. A new row gets its parts inside TABLE ON before COMMIT.
+  - Index upkeep: a direct write moves its keys in the index and re-stamps it; a COMMIT
+    leaves the index stale and the next check rebuilds it. `DOTTALK_KEY_CHECK=0` turns
+    the check off (the KEYS spec then reads 2 of 11, the K2 shape).
+  - Measured on cloud Linux (817's branch f017e701 + development): two plain APPEND BLANK
+    with TABLE OFF both land (APPEND is not checked yet; VALIDATE finds the repeat);
+    TABLE ON, APPEND, APPEND, COMMIT is refused (blank, blank); TABLE ON, APPEND, REPLACE
+    the parts, COMMIT lands; four rows with NULL parts (NULL, NULL and 100, NULL twice
+    each) all land and VALIDATE reports 5 rows left out; REPLACE of a part to NULL and
+    back to a held pair is refused; after a refused SQLSEL INSERT the next INSERT lands.
+  - KEYS: 5 of 11 arms (T1, T2, T3 new), 14/14 guards (G14 now asserts the refused
+    REPLACE and the kept value). Related specs and the curated suite give the same
+    verdicts with the check on and off (curated 34/39; the 5 reds are cloud fixtures).
+    A build without LMDB (`DOTTALK_INDEX_MODE=NONE`) passes KEYS the same way.
+  - Not yet (K3 second part): APPEND BLANK with TABLE OFF, legacy INSERT/UPDATE,
+    IMPORTSQL (whole import refused, T6), REPLACE ALL/BROWSE paths that bypass the
+    funnel, and the DDL CREATE seed (T10, T11). Third part: K-h, APPEND stops minting
+    into a blank UNIQUE field (T7). Open question for the owner: a blank N part and 0
+    are different keys today (the raw bytes differ); xBase reads both as 0.

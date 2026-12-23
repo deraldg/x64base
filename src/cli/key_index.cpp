@@ -11,6 +11,7 @@
 
 #include "cli/key_index.hpp"
 #include "cli/rule_catalog.hpp"
+#include "cli/unique_registry.hpp"
 #include "common/path_resolver.hpp"
 #include "xindex/lmdb_key.hpp"
 
@@ -19,6 +20,7 @@
 #endif
 
 #include <algorithm>
+#include <cstdlib>
 #include <cctype>
 #include <fstream>
 #include <iostream>
@@ -66,11 +68,10 @@ std::vector<int> part_fields(const xbase::DbArea& A, const KeyDef& k)
 // a calculated field's job (UPPER(EMAIL) as a stored generated field), not
 // the key's. Every part is fixed-length for its field, so the parts laid end
 // to end cannot run into each other.
-void append_part(const xbase::DbArea& A, int f1, std::vector<std::uint8_t>& out)
+void append_part_text(const xbase::DbArea& A, int f1, const std::string& raw, std::vector<std::uint8_t>& out)
 {
     const auto& fd = A.fields()[static_cast<std::size_t>(f1 - 1)];
     const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(fd.type)));
-    const std::string raw = A.get(f1);
     if (t == 'C' || t == 'V') {
         std::string s = raw;
         const std::size_t len = static_cast<std::size_t>(fd.length);
@@ -81,6 +82,18 @@ void append_part(const xbase::DbArea& A, int f1, std::vector<std::uint8_t>& out)
     }
     const auto b = xindex::lmdbkey::base_key(t, static_cast<std::size_t>(fd.length), raw);
     out.insert(out.end(), b.begin(), b.end());
+}
+
+// One part of a row as a write would leave it: false = NULL.
+bool part_text(const xbase::DbArea& A, int f1, const RowValues& row, std::string& out)
+{
+    if (row.nulls.count(f1)) return false;
+    const auto it = row.values.find(f1);
+    if (it != row.values.end()) { out = it->second; return true; }
+    if (!row.from_current) { out.clear(); return true; }
+    if (A.fieldIsNullable(f1) && A.fieldIsNull(f1)) return false;
+    out = A.get(f1);
+    return true;
 }
 
 std::uint64_t file_size_or_zero(const fs::path& p)
@@ -176,14 +189,34 @@ std::vector<KeyDef> table_keys(const xbase::DbArea& A, bool include_single_pk)
 
 bool record_key(const xbase::DbArea& A, const KeyDef& k, std::vector<std::uint8_t>& out)
 {
+    return row_key(A, k, RowValues{}, out);
+}
+
+bool row_key(const xbase::DbArea& A, const KeyDef& k, const RowValues& row,
+             std::vector<std::uint8_t>& out)
+{
     out.clear();
     const auto parts = part_fields(A, k);
     if (parts.empty()) return false;
     for (int f1 : parts) {
-        if (A.fieldIsNullable(f1) && A.fieldIsNull(f1)) return false;
-        append_part(A, f1, out);
+        std::string text;
+        if (!part_text(A, f1, row, text)) return false;   // NULL part
+        append_part_text(A, f1, text, out);
     }
     return true;
+}
+
+std::string row_key_text(const xbase::DbArea& A, const KeyDef& k, const RowValues& row)
+{
+    std::string out;
+    for (int f1 : part_fields(A, k)) {
+        std::string text;
+        if (!part_text(A, f1, row, text)) text = ".NULL.";
+        text = trim(text);
+        if (text.empty()) text = "(blank)";  // a blank part is a value; name it
+        out += (out.empty() ? "" : ", ") + text;
+    }
+    return out;
 }
 
 std::string record_key_text(const xbase::DbArea& A, const KeyDef& k)
@@ -315,6 +348,275 @@ bool check_key(xbase::DbArea& A, const KeyDef& k, KeyReport& rep, std::string& e
     const bool ok = scan_table(A, k, rep, err);
     if (keep) { A.gotoRec64(keep); A.readCurrent(); }
     return ok;
+#endif
+}
+
+// ---------------------------------------------------------------------------
+// K3: refusing a write that would repeat a key.
+
+bool key_check_enabled()
+{
+    const char* v = std::getenv("DOTTALK_KEY_CHECK");
+    return !(v && std::string(v) == "0");
+}
+
+std::vector<KeyDef> write_keys(xbase::DbArea& A)
+{
+    std::vector<KeyDef> out = table_keys(A);
+    if (!A.isOpen()) return out;
+    const std::string prim = up(unique_reg::primary_field(A));
+    std::string single_pk;
+    {
+        const auto pk = A.primaryKeyFields();
+        if (pk.size() == 1) single_pk = up(A.fields()[static_cast<std::size_t>(pk[0] - 1)].name);
+    }
+    for (const auto& f : unique_reg::list_unique_fields(A)) {
+        const std::string F = up(f);
+        if (F == prim || F == single_pk) continue;   // the AIF-156 gate owns it
+        bool dup = false;
+        for (const auto& k : out) if (k.fields.size() == 1 && k.fields[0] == F) dup = true;
+        if (dup) continue;
+        KeyDef k;
+        k.table = rules::table_name_for_area(A);
+        k.name = "F_" + F;
+        k.kind = "UNIQUE";
+        k.fields = {F};
+        k.origin = "SET UNIQUE FIELD";
+        out.push_back(std::move(k));
+    }
+    return out;
+}
+
+std::string KeyRefusal::message() const
+{
+    if (!reason.empty()) return reason;
+    std::string m = "23000: the write would repeat " + key_label + " = " + value;
+    if (other_recno) m += ", already held by record " + std::to_string(other_recno);
+    else m += ", repeated within this write";
+    return m + "; nothing was written";
+}
+
+namespace {
+
+std::string key_label(const KeyDef& k)
+{
+    if (k.origin == "SET UNIQUE FIELD") return "unique field " + k.fields[0];
+    std::string kind = k.kind == "PRIMARY" ? "primary key " : "unique key ";
+    return kind + k.name + " (" + join_fields(k) + ")";
+}
+
+bool touches(const xbase::DbArea& A, const KeyDef& k, const RowValues& row)
+{
+    for (int f1 : part_fields(A, k))
+        if (row.values.count(f1) || row.nulls.count(f1)) return true;
+    return false;
+}
+
+void restore_cursor(xbase::DbArea& A, std::uint64_t keep)
+{
+    if (keep && keep <= A.recCount64()) { A.gotoRec64(keep); A.readCurrent(); }
+}
+
+// Who holds `key` now, from the index (fresh, or rebuilt first) or a scan.
+struct Holders {
+    bool fresh_index = false;   // the index matched its stamp (or was rebuilt)
+    std::map<std::vector<std::uint8_t>, std::vector<std::uint64_t>> scan;   // no-LMDB build
+    bool scanned = false;
+};
+
+bool prepare_holders(xbase::DbArea& A, const KeyDef& k, Holders& h, std::string& err)
+{
+#if DOTTALK_HAS_XINDEX
+    const fs::path dir = index_dir(A, k);
+    if (!stamp_matches(dir, k, A)) {
+        KeyReport rep;
+        if (!build_index(A, k, rep, err)) return false;
+    }
+    h.fresh_index = true;
+    return true;
+#else
+    (void)err;
+    const std::uint64_t n = A.recCount64();
+    for (std::uint64_t r = 1; r <= n; ++r) {
+        if (!A.gotoRec64(r) || !A.readCurrent()) continue;
+        std::vector<std::uint8_t> key;
+        if (row_key(A, k, RowValues{}, key)) h.scan[key].push_back(r);
+    }
+    h.scanned = true;
+    return true;
+#endif
+}
+
+bool holders_of(xbase::DbArea& A, const KeyDef& k, Holders& h, const std::vector<std::uint8_t>& key,
+                std::vector<std::uint64_t>& recs, std::string& err)
+{
+    recs.clear();
+    if (h.scanned) {
+        auto it = h.scan.find(key);
+        if (it != h.scan.end()) recs = it->second;
+        return true;
+    }
+#if DOTTALK_HAS_XINDEX
+    try {
+        xindex::LmdbBackend be;
+        const fs::path dir = index_dir(A, k);
+        if (!be.open(dir.string())) { err = "cannot open the key index at " + dir.string(); return false; }
+        auto cur = be.seek(key);
+        xindex::Key got;
+        xindex::RecNo rec = 0;
+        for (bool ok = cur && cur->first(got, rec); ok && got == key; ok = cur->next(got, rec))
+            recs.push_back(rec);
+        cur.reset();
+        be.close();
+    } catch (const std::exception& e) {
+        err = std::string("key index read failed: ") + e.what();
+        return false;
+    }
+    return true;
+#else
+    (void)A; (void)k; (void)err;
+    return true;
+#endif
+}
+
+} // namespace
+
+bool check_writes(xbase::DbArea& A, const std::vector<RowWrite>& writes,
+                  std::vector<KeyChange>& changes, KeyRefusal& refusal, std::string& err)
+{
+    changes.clear();
+    err.clear();
+    if (!key_check_enabled() || !A.isOpen() || writes.empty()) return true;
+    const auto keys = write_keys(A);
+    if (keys.empty()) return true;
+
+    const std::uint64_t keep = A.recno64();
+    std::set<std::uint64_t> rewritten;
+    for (const auto& w : writes) if (w.recno) rewritten.insert(w.recno);
+
+    for (const auto& k : keys) {
+        if (part_fields(A, k).empty()) continue;   // a stale declaration names a missing field
+
+        // The rows this key cares about: new rows, and existing rows whose
+        // key parts the write changes.
+        struct Item { std::uint64_t recno; std::optional<std::vector<std::uint8_t>> before, after; std::string text; };
+        std::vector<Item> items;
+        for (const auto& w : writes) {
+            if (w.recno && !touches(A, k, w.row)) continue;
+            Item it;
+            it.recno = w.recno ? w.recno : w.new_recno;
+            if (w.recno) {
+                if (!A.gotoRec64(w.recno) || !A.readCurrent()) {
+                    err = "record " + std::to_string(w.recno) + " could not be read for the key check";
+                    restore_cursor(A, keep);
+                    return false;
+                }
+                std::vector<std::uint8_t> b;
+                if (row_key(A, k, RowValues{}, b)) it.before = b;
+            }
+            std::vector<std::uint8_t> a;
+            if (row_key(A, k, w.row, a)) { it.after = a; it.text = row_key_text(A, k, w.row); }
+            // A primary key is set once: a stored row may not change it (K-c).
+            // A new row gets its parts in one write (TABLE ON, APPEND,
+            // REPLACE, COMMIT), the way REQUIRED fields are filled (AIF-184).
+            if (k.kind == "PRIMARY" && w.recno && it.before && it.before != it.after) {
+                refusal.key_label = key_label(k);
+                refusal.value = it.text;
+                refusal.other_recno = 0;
+                refusal.reason = "23000: record " + std::to_string(w.recno) + " would change " +
+                                 key_label(k) + "; a primary key is never edited, nothing was written";
+                restore_cursor(A, keep);
+                return false;
+            }
+            if (it.before == it.after && w.recno) continue;   // unchanged key
+            items.push_back(std::move(it));
+        }
+
+        bool probed = false;
+        Holders h;
+        // Whether the index is current, for the re-stamp after the write.
+#if DOTTALK_HAS_XINDEX
+        const bool was_fresh = stamp_matches(index_dir(A, k), k, A);
+#else
+        const bool was_fresh = false;
+#endif
+        std::map<std::vector<std::uint8_t>, std::uint64_t> in_write;
+        for (const auto& it : items) {
+            if (!it.after) continue;
+            auto [pos, fresh] = in_write.emplace(*it.after, it.recno);
+            if (!fresh) {
+                refusal.key_label = key_label(k);
+                refusal.value = it.text;
+                refusal.other_recno = pos->second;
+                restore_cursor(A, keep);
+                return false;
+            }
+            if (!probed) {
+                if (!prepare_holders(A, k, h, err)) { restore_cursor(A, keep); return false; }
+                probed = true;
+            }
+            std::vector<std::uint64_t> recs;
+            if (!holders_of(A, k, h, *it.after, recs, err)) { restore_cursor(A, keep); return false; }
+            for (const auto r : recs) {
+                if (r == it.recno || rewritten.count(r)) continue;
+                refusal.key_label = key_label(k);
+                refusal.value = it.text;
+                refusal.other_recno = r;
+                restore_cursor(A, keep);
+                return false;
+            }
+        }
+        const bool fresh_after_check = probed ? h.fresh_index : was_fresh;
+        if (!fresh_after_check) continue;   // stale: the next check rebuilds
+        KeyChange stamp_only;
+        stamp_only.key = k;
+        changes.push_back(stamp_only);
+        for (const auto& it : items) {
+            KeyChange c;
+            c.key = k;
+            c.recno = it.recno;
+            c.before = it.before;
+            c.after = it.after;
+            if (!c.recno && !c.after) continue;   // a new row left out of the key
+            changes.push_back(std::move(c));
+        }
+    }
+    restore_cursor(A, keep);
+    return true;
+}
+
+void index_after_write(xbase::DbArea& A, const std::vector<KeyChange>& changes)
+{
+#if DOTTALK_HAS_XINDEX
+    // Group by key: apply the moves, then one stamp.
+    std::map<std::string, std::vector<const KeyChange*>> by;
+    std::map<std::string, KeyDef> defs;
+    for (const auto& c : changes) { by[c.key.name].push_back(&c); defs[c.key.name] = c.key; }
+    for (auto& [name, list] : by) {
+        const KeyDef& k = defs[name];
+        const fs::path dir = index_dir(A, k);
+        std::error_code ec;
+        bool ok = true;
+        try {
+            xindex::LmdbBackend be;
+            if (!be.open(dir.string())) ok = false;
+            for (const KeyChange* c : list) {
+                if (!ok) break;
+                if (!c->recno) continue;   // the stamp-only entry, or a new row with no number
+                if (c->before) be.erase(*c->before, c->recno);
+                if (c->after) be.upsert(*c->after, c->recno);
+            }
+            be.close();
+        } catch (...) {
+            ok = false;
+        }
+        if (!ok) { fs::remove(dir / "stamp.txt", ec); continue; }
+        std::ofstream st(dir / "stamp.txt", std::ios::trunc);
+        st << stamp_line(k, A) << "\n";
+        if (!st) { st.close(); fs::remove(dir / "stamp.txt", ec); }
+    }
+#else
+    (void)A; (void)changes;
 #endif
 }
 

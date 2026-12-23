@@ -48,6 +48,13 @@
 ;              unique index, nothing written                         (K-f, K-g)
 ;   KEYS_P1 prints what APPEND put in the blank UNIQUE field (not graded).
 ;
+; K3 part 1 (2026-12-23 PT): T1, T2, T3 green (5 of 11 with T8, T9). The
+; check runs before REPLACE (TABLE OFF) and before COMMIT/SQLSEL autocommit
+; (complete_new_rows' marked spot). A refused SQLSEL autocommit is rolled
+; back, so the next statement runs (G4 onward). A NULL part leaves a row out
+; of a key; a blank part is a value (Derald's card "Blank is a value").
+; DOTTALK_KEY_CHECK=0 turns the check off (reads 2 of 11, the old shape).
+;
 ; NOT CLAIMED here: the ODBC driver and XWP server write paths (they need
 ; the ODBC regression harness, REGRESSION RUN ODBC_DRIVER, and the sqld
 ; tests); BROWSE (interactive); COPY/SORT PRESERVE (K3 adds those arms once
@@ -206,12 +213,13 @@ DESCRIBE
 CLOSE
 FORMULA "KEYS-UQ-END"
 
-; K2 (2026-12-23 PT): VALIDATE UNIQUE KEY finds a repeated two-field key
-; through the key's own index (<LMDB root>/KPU.kix/UQ_PO_LINE), rebuilt when
-; the table changed. SET UNIQUE lists the key; FOR checks part of the table;
-; SET FILTER does not hide rows from the check (a note says so). Guard G14;
-; still declared, not refused, so it moves no arm. The LMDB root is the
-; table's own folder so the ERASE at both ends removes the key index.
+; K2 (2026-12-23 PT): VALIDATE UNIQUE KEY checks a two-field key through
+; the key's own index (<LMDB root>/KPU.kix/UQ_PO_LINE), rebuilt when the
+; table changed. SET UNIQUE lists the key; FOR checks part of the table; SET
+; FILTER does not hide rows from the check (a note says so). Since K3 the
+; REPLACE that would repeat (100, 1) is refused, and the index follows the
+; writes that pass (no rebuild). Guard G14. The LMDB root is the table's own
+; folder so the ERASE at both ends removes the key index.
 SET PATH LMDB systems/keys_fixture/ukdb/dbf
 FORMULA "KEYS-K2-BEGIN"
 USE systems/keys_fixture/ukdb/dbf/KPU.dbf
@@ -220,6 +228,8 @@ VALIDATE UNIQUE KEY ALL
 APPEND BLANK
 REPLACE PO_ID WITH 100
 REPLACE LINE_NO WITH 1
+? "KEYS_K2_line_no_after_refusal:" + STR(LINE_NO, 4)
+REPLACE LINE_NO WITH 3
 VALIDATE UNIQUE KEY UQ_PO_LINE
 VALIDATE UNIQUE KEY UQ_PO_LINE FOR LINE_ID > 1
 SETFILTER TO LINE_ID = 2

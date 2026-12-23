@@ -359,7 +359,7 @@ void print_field_rows(const std::vector<cli::fielddisp::FieldDescription>& fs,
             std::string names;
             for (const auto& n : parts) names += (names.empty() ? "" : ", ") + n;
             cli::cmdout::print_line("  primary key: " + names +
-                                    " (declared; duplicates are not refused yet)");
+                                    " (refused by REPLACE, COMMIT and SQLSEL so far)");
         }
     }
 
@@ -395,7 +395,7 @@ void print_text(const xbase::DbArea& a, const std::vector<cli::fielddisp::FieldD
     // (SYSKEY/SYSKEYFLD), shown only when there are any.
     for (const auto& k : dottalk::keys::keys_for_area(a)) {
         cli::cmdout::print_line("  unique key " + k.name + ": " + dottalk::keys::join_fields(k) +
-                                " (declared; duplicates are not refused yet)");
+                                " (refused by REPLACE, COMMIT and SQLSEL so far)");
     }
     cli::cmdout::print_line("  stored display properties: " + stored_source);
     if (fitr) print_fit_text(*fitr);

@@ -18,6 +18,7 @@
 //
 // The contract of COMMIT itself is at the top of cmd_commit.cpp.
 
+#include "cli/key_index.hpp"
 #include <algorithm>
 #include <iostream>
 #include <map>
@@ -928,6 +929,44 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
             return {CommitStatus::RefusedByRule, 0, 0};
         }
     }
+
+    // DQ-0149 K3: no staged row may repeat a key, against the stored rows or
+    // another staged row. Checked with the lock held, after the new rows are
+    // complete and before anything is journaled; a refusal keeps the buffer.
+    // The key indexes are not moved here: the commit changes the table, so the
+    // next check finds them stale and rebuilds them.
+    // Not in the SQL core alone (SQLSEL_CORE_ONLY: the ODBC driver, x64base_sqld):
+    // they get the check with the clients phase, K4.
+#if !defined(SQLSEL_CORE_ONLY)
+    {
+        std::vector<dottalk::keys::RowWrite> writes;
+        for (auto it = tb.changes.begin(); it != tb.changes.end();
+             it = tb.changes.upper_bound(it->first)) {
+            const Agg agg = aggregate_for_recno(tb, it->first);
+            if (agg.flags & dottalk::table::CHANGE_DELETE) continue;   // a deleted row keeps its key
+            const bool insert = (agg.flags & dottalk::table::CHANGE_INSERT) != 0;
+            dottalk::keys::RowWrite w;
+            w.recno = insert ? 0 : it->first;
+            w.new_recno = it->first;
+            w.row.from_current = !insert;
+            for (const auto& [f1, v] : agg.field_values) {
+                const auto n = agg.field_null.find(f1);
+                if (n != agg.field_null.end() && n->second) w.row.nulls.insert(f1);
+                else w.row.values[f1] = v;
+            }
+            writes.push_back(std::move(w));
+        }
+        std::vector<dottalk::keys::KeyChange> key_changes;
+        dottalk::keys::KeyRefusal refusal;
+        std::string key_err;
+        if (!dottalk::keys::check_writes(A, writes, key_changes, refusal, key_err)) {
+            dottalk::table::set_dirty(area0, true);
+            ctx.rule_refusal = key_err.empty() ? refusal.message() : ("the key check could not run: " + key_err);
+            commit_out() << "COMMIT: refused -- " << ctx.rule_refusal << "; the buffer is kept.\n";
+            return {CommitStatus::RefusedByRule, 0, 0};
+        }
+    }
+#endif
 
     // A later memo/index/journal failure must not make the pending operation
     // disappear. Inserts, updates, and deletes are idempotent at their reserved
