@@ -1882,7 +1882,7 @@ static int ddl_create_dbf_real(
     // Shown only when the schema declares a key (2026-12-17), same reason.
     if (!declared_pk.empty()) {
         ok << "\n  primary_key = " << declared_pk;
-        if (declared_pk_parts.size() >= 2) ok << " (repeats refused on write; APPEND not yet)";
+        if (declared_pk_parts.size() >= 2) ok << " (repeats refused on write; ODBC not yet)";
     }
     if (emit_sidecars && !declared_relations.empty())
         ok << "\n  relations = " << declared_relations.size() << " (copied into " << table << ".ddl.json)";
@@ -2064,7 +2064,7 @@ static int ddl_apply_keys(const fs::path& dbf, const fs::path& schema, const cha
     }
     for (const auto& k : keys) {
         std::cout << "  unique key " << k.name << " = " << dottalk::keys::join_fields(k)
-                  << " (repeats refused on write; APPEND not yet)\n";
+                  << " (repeats refused on write; ODBC not yet)\n";
     }
     std::cout << "  keys = " << written << " written, " << unchanged << " unchanged\n";
     return 0;

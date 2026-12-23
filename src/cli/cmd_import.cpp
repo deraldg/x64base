@@ -84,6 +84,7 @@
 #include <fstream>
 #include <sstream>
 #include <vector>
+#include <set>
 #include <cstdint>
 #include <string_view>
 #include "xbase.hpp"
@@ -93,6 +94,7 @@
 #include "cli/bulk_rows.hpp"
 #include "cli/import_rounding.hpp"
 #include "cli/import_index.hpp"
+#include "cli/key_index.hpp"
 #include "cli/table_state.hpp"
 #include "workarea_util.hpp"
 #include "cli/command_output.hpp"
@@ -283,6 +285,20 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
     // only checks; pass two reads the file again from the start and gates each
     // row a second time. The gate is deterministic, so the second answer is
     // the first one. The table fence is held across both passes.
+    // DQ-0149 K3: the new rows may not repeat a key, against the stored rows
+    // or each other. Only the key fields of each row are held, so memory grows
+    // with the key, not the file. A key field the append mints is not checked.
+    std::set<int> key_fields;
+    if (dottalk::keys::key_check_enabled()) {
+        for (const auto& k : dottalk::keys::write_keys(a))
+            for (const auto& f : k.fields) {
+                const int fi = predicates::field_index_ci(a, f);
+                if (fi > 0) key_fields.insert(fi);
+            }
+    }
+    std::vector<dottalk::keys::RowWrite> key_rows;
+    std::uint64_t key_next = a.recCount64();
+
     std::size_t data_rows = 0;
     while (csv::read_record(in, record)) {
         auto cols = split_import_csv_record(record, false);
@@ -292,7 +308,32 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
         if (!complete_row(cols, data_rows, "Nothing was imported.")) return;
         // PER-ROW CHECKS GO HERE (foreign keys, triggers): the row is complete,
         // the table fence is held, and nothing has been written.
+        if (!key_fields.empty()) {
+            dottalk::keys::RowWrite w;
+            w.new_recno = ++key_next;
+            w.row.from_current = false;
+            for (std::size_t c = 0; c < cols.size() && c < col2fld.size(); ++c)
+                if (key_fields.count(col2fld[c])) w.row.values[col2fld[c]] = cols[c];
+            for (const auto& f : fills)
+                if (key_fields.count(f.first)) w.row.values[f.first] = f.second;
+            dottalk::keys::mark_minted(a, w.row);
+            key_rows.push_back(std::move(w));
+        }
     }
+    if (!key_rows.empty()) {
+        std::vector<dottalk::keys::KeyChange> unused;
+        dottalk::keys::KeyRefusal refusal;
+        std::string kerr;
+        if (!dottalk::keys::check_writes(a, key_rows, unused, refusal, kerr)) {
+            std::string line = "IMPORT: refused -- " +
+                (kerr.empty() ? refusal.message() : ("the key check could not run: " + kerr));
+            if (kerr.empty() && refusal.other_recno > a.recCount64())
+                line += " (record " + std::to_string(refusal.other_recno) + " is a row of this import)";
+            cli::cmdout::print_line(line + ".");
+            return;
+        }
+    }
+    key_rows.clear();
     counting = false;
     in.clear();
     in.seekg(0, std::ios::beg);
