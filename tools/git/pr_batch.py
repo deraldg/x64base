@@ -42,7 +42,8 @@ Members are drafts while their batch is open
   GitHub offers no merge button on a draft, so only the batch shows one (the
   owner had merged members one by one while their batch was building). Merging
   the batch marks a draft merged like any other. A member that a replaced or
-  closed batch leaves behind goes back to ready at the next --open; its author's
+  closed batch leaves behind goes back to ready at the next --open, and so does
+  one that was pushed to after its batch was opened; its author's
   own drafts are never touched, because a draft does not get into a batch.
 
 Queue rows of a pull request merged by hand
@@ -210,10 +211,11 @@ def merge_one(wt: Path, p: pq.Pr, owner: str) -> str:
 
 
 def join(root: Path, wt: Path, branch: str, base_ref: str, batch: Batch, owner: str, today: str,
-         alone: list[tuple[int, str]] | None = None) -> Batch:
+         alone: list[tuple[int, str]] | None = None, read: set[int] = frozenset()) -> Batch:
     """Build the batch on a new branch in the new worktree wt.
 
     alone: number and body of the pull requests merged_alone() found.
+    read: rows_read(), so that one riding a second batch does not get its rows twice.
     """
     git(root, "worktree", "add", "-q", "--no-track", "-b", branch, str(wt), base_ref)
     out = Batch(left=list(batch.left))
@@ -240,6 +242,10 @@ def join(root: Path, wt: Path, branch: str, base_ref: str, batch: Batch, owner: 
             except (qr.Clash, qr.csv.Error) as e:
                 out.rows.append(f"**#{n}, merged on its own: its queue rows were not written.** {e}")
         for p in out.taken:
+            if p.number in read:
+                if qr.BLOCK.search(p.body):
+                    out.rows.append(f"#{p.number}: an earlier batch wrote its queue rows; not read again")
+                continue
             try:
                 text, did = qr.apply_body(text, p.body, p.number, today, edited(wt, base_ref, p), open_ids)
                 out.rows += did
@@ -262,8 +268,8 @@ def edited(wt: Path, base_ref: str, p: pq.Pr) -> set[str]:
     return {i for i in was.keys() | now.keys() if was.get(i) != now.get(i)}
 
 
-def merged_alone(closed: list[dict], since: str) -> list[dict]:
-    """Of the closed pull requests, those merged since then whose queue rows no batch has read, oldest first."""
+def rows_read(closed: list[dict]) -> set[int]:
+    """The pull requests whose queue rows a merged batch has written."""
     read: set[int] = set()
     for c in closed:
         body = c.get("body") or ""
@@ -271,6 +277,12 @@ def merged_alone(closed: list[dict], since: str) -> list[dict]:
             read.update(pq.batch_members(body))
             for line in re.findall(rf"(?m)^{re.escape(ROWS_LINE)}(.*)$", body):
                 read.update(int(n) for n in re.findall(r"#(\d+)", line))
+    return read
+
+
+def merged_alone(closed: list[dict], since: str) -> list[dict]:
+    """Of the closed pull requests, those merged since then whose queue rows no batch has read, oldest first."""
+    read = rows_read(closed)
     out = [c for c in closed
            if (c.get("merged_at") or "") >= since and c["number"] not in read
            and c["base"]["ref"] in ("development", pq.SITE_BRANCH) and not pq.batch_members(c.get("body") or "")
@@ -299,7 +311,11 @@ def load_alone(repo: str, closed: list[dict], since: str) -> list[tuple[int, str
 
 
 def held_before(batches: list[str], still_open: list[str]) -> set[int]:
-    """Members of the batches being replaced or closed unmerged (their bodies), unless another open batch has them."""
+    """Members of the batches being replaced or closed (their bodies), unless another open batch has them.
+
+    Merged batches count too: a member pushed to after its batch was opened is
+    still open when the batch lands, and its new commits ride the next one.
+    """
     return {n for b in batches for n in pq.batch_members(b)} - {n for b in still_open for n in pq.batch_members(b)}
 
 
@@ -400,7 +416,7 @@ def main(argv: list[str] | None = None) -> int:
         rest = [p for p in prs if p not in running]
         gone, since = load_closed(a.repo, now)
         freed = held_before([p.body for p in running]
-                            + [c["body"] or "" for c in gone if not c.get("merged_at")],
+                            + [c["body"] or "" for c in gone],
                             [p.body for p in prs if p not in running])
         drafts = {p.number for p in rest if p.draft}
         for p in rest:
@@ -415,7 +431,7 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 batch = join(root, wt, branch, f"origin/{base}", batch, a.repo.split("/")[0],
                              f"{now:%Y-%m-%d}",
-                             load_alone(a.repo, gone, since) if base == "development" else [])
+                             load_alone(a.repo, gone, since) if base == "development" else [], rows_read(gone))
                 if a.open and batch.taken:
                     git(wt, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
             finally:

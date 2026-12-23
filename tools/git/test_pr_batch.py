@@ -187,11 +187,11 @@ class JoinTests(unittest.TestCase):
         self.git("checkout", "-q", "development")
         return p
 
-    def join(self, *prs, alone=()):
+    def join(self, *prs, alone=(), read=()):
         wt = Path(self.tmp.name) / "wt"
         batch = pb.choose(pq.order_queue(list(prs)), "development", set(), 9, code=lambda p: True)
         return pb.join(self.root, wt, "claude/batch-t", "origin/development", batch, "o", "2026-12-22",
-                       list(alone)), wt
+                       list(alone), set(read)), wt
 
     def test_rows_join_and_a_text_clash_leaves_one_out(self):
         b, wt = self.join(
@@ -237,6 +237,13 @@ class JoinTests(unittest.TestCase):
         self.assertRegex(text, r"(?m)^DQ-0001,.*,done,")
         self.assertEqual(b.rows_from, [8, 9])   # 10 failed, so the next batch tries it again
         self.assertIn("\nQueue rows from: #8, #9\n", pb.render(b, "development"))
+
+    def test_a_second_batch_does_not_write_the_same_rows_again(self):
+        new = "```dev-queue\nITEM,TITLE,KIND,LANE,PRIORITY,SIZE\nNEW,once,fix,AIF-082,P3,S\n```"
+        b, wt = self.join(self.lane(1, {"b.txt": "b\n"}, new), read=[1])
+        self.assertEqual([p.number for p in b.taken], [1])
+        self.assertNotIn("once", (wt / pb.QUEUE_CSV).read_text(encoding="utf-8"))
+        self.assertIn("an earlier batch wrote its queue rows", b.rows[0])
 
     def test_which_merged_pull_requests_still_have_rows_to_write(self):
         def closed(n, body, merged="2026-12-22T10:00:00Z", base="development"):
