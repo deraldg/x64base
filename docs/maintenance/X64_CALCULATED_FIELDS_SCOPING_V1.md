@@ -169,6 +169,9 @@ refresh and the key check share one commit hook.
 | G-f | Declaring on a table that has rows? | Backfill in one pass; refuse the declaration if any row fails |
 | G-g | Order with keys? | G2 after keys K3, sharing one commit hook |
 | G-h | First real use? | Cascade PO_Lines / SO_Lines Line_Total, then an UPPER(EMAIL) key example in the manual |
+| G-i | May a generated field be part of a key? | UNIQUE and FOREIGN KEY parts yes; PRIMARY KEY parts no (its value changes when its inputs change, and a primary key is never edited) |
+
+Ruled 2026-12-23 PT (Derald, "I accept al of those reccomendatons, I agree, keep primary keys simple for now"): G-i as recommended. A DDL schema or key declaration naming a generated field in `primary_key` is refused at declaration; UNIQUE keys and foreign keys may name one. Code for generated fields still needs its own go (G0 onwards).
 
 ## 8. Credits
 
