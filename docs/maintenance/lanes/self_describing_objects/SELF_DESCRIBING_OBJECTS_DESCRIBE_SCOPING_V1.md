@@ -86,14 +86,15 @@ self-describing objects". Phase U scope and its rulings:
 | AIF-204 | `DESCRIBE AGENT <name>` (another lane, same command) | `cmd_describe.cpp` | that lane's specs |
 | D3a | `DESCRIBE [<alias>] FIT <cols>x<rows>` (TEXT, JSON): grid pages of columns (chrome 3 lines, hidden skipped, width = max(display width, caption), cut at the screen), rows visible, record form (chrome 2 lines, label/value widths, fields per page, two-up, cut fields); provenance `derived:fit_v1`; reads no rows. Owner go 2026-12-15 6:29 PM PT; record form reported (the open question below, answered yes). PR open, not merged at the time of writing | `include/cli/field_fit.hpp`, `cmd_describe.cpp` | `DESCRIBE_FIT` (fixture `systems/describe_fit_fixture`); cloud only so far |
 | D4, functions | `DESCRIBE FUNCTION <name> [AS JSON]`: declared argument and result types, result width with its rule, for every built-in function; DEFFN names too. Owner go for D4 2026-12-22 PT ("Start with functions"). PR open, not merged at the time of writing | `src/cli/expr/function_signature.cpp`, `src/cli/describe_function.cpp` | `DESCRIBE` DS-T5 and DS-T6; ctest `dottalkpp_function_signature_test`; cloud only so far, DEFFN names not run |
+| D4, queries | `DESCRIBE EXPR <expression>` (reads the field list, no row) and `DESCRIBE SQLSEL SELECT ...` (runs the query, drops its rows; FIT works on it). PR open, not merged at the time of writing | `src/cli/expr/expression_type.cpp`, `src/cli/describe_query.cpp` | `DESCRIBE` DS-T7 to DS-T11, `DESCRIBE_STORED` DSS-T10; ctest `dottalkpp_expression_type_test`; cloud only so far |
 
 Ruled to stay as they are: LIST and DISPLAY print raw values (U-ruling);
 FIELDMGR SHOW is engine core and untouched (U-g).
 
 **Not built** (section 7; each needs an owner "go"): D3b the TUIs and the
 generated ArcticTalk Workbench (house GUI, owner 2026-12-15 5:44 PM PT) read
-`FIT` instead of their own layout; the rest of D4 (EXPR,
-SQLSEL query; SYSFUNC argument/result types; go given 2026-12-22); D5 UIDEF inheriting from
+`FIT` instead of their own layout; the rest of D4
+(SYSFUNC argument/result types; go given 2026-12-22); D5 UIDEF inheriting from
 DESCRIBE (a default form with no UIDEF).
 
 **Open items** (2026-12-15)

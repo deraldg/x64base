@@ -7,7 +7,7 @@
 ; character cells, alignment, caption), each hint tagged with its provenance.
 ; Design: SELF_DESCRIBING_OBJECTS_DESCRIBE_SCOPING_V1 (rulings D-a..D-l).
 ;
-; WHAT IS ASSERTED. DescribeV1 grades four exact blocks:
+; WHAT IS ASSERTED. DescribeV1 grades eleven blocks:
 ;   DS-T1  the TEXT report: binary types display wider than they store (T=14,
 ;          I=11), a nullable N(4,2) widens to the six-cell .NULL. marker,
 ;          numbers align right, the PRIMARY designation is read from the x64
@@ -26,10 +26,28 @@
 ;          the refusals. (A DEFFN function is not graded: DEFFN is absent from
 ;          a lean build.)
 ;   DS-T6  the describe_v1 JSON document of YEAR.
+;   DS-T7  DESCRIBE EXPR (D4): width of joined text, of arithmetic (with the
+;          decimals), of a function capped by a constant; NULL-ness; a date
+;          moved by days; a CASE of two types; and the refusals: mixed types,
+;          unknown field, unknown function, wrong argument count, a memory
+;          variable, FIT.
+;   DS-T8  DESCRIBE SQLSEL (D4): a copied field keeps its hints under an
+;          alias, a computed column is measured, a NULL makes it nullable, FIT
+;          lays the columns out, an empty result still has columns; refusals
+;          (unknown table and column, not a SELECT); the record pointer has
+;          not moved. YEAR is text here and a number in DS-T7: SQLSEL has no
+;          type for it, and DESCRIBE reports SQLSEL's own answer.
+;   DS-T9  the describe_v1 JSON of an expression; DS-T10 that of a query.
+;   DS-T11 a memo is measured by its text, read from the row in hand and not
+;          from the record the cursor is on (LOUD is 21 wide while the cursor
+;          sits on a row with an empty memo); the rows a LEFT JOIN did not
+;          match widen a computed column to <UNMATCHED>; an expression over a
+;          memo has no width it can state.
 ;
 ; NOT CLAIMED: stored captions, formats and domains (D2), AS TABLE (D2), FIT
 ; itself (D3a, graded by DESCRIBE_FIT; DS-T3 here only checks FIT without a
-; screen size is refused), expressions and SELECT statements (D4). The GUI snapshot's new display hints are read
+; screen size is refused), how long the query takes. The GUI
+; snapshot's display hints are read
 ; from the same function but are not graded here (no GUI in a script run).
 ;
 ; Disposable SANDBOX fixture DSCFIX, erased at both ends. Mints no catalog row.
@@ -42,6 +60,7 @@ SET PATH INDEXES indexes/sandbox
 SET PATH LMDB lmdb/sandbox
 WORKSPACE CLOSE ALL
 ERASE dscfix CONFIRM
+ERASE dscmem CONFIRM
 
 FORMULA "DESCRIBE-REGRESSION-BEGIN"
 
@@ -88,7 +107,57 @@ FORMULA "DS-T6-BEGIN"
 DESCRIBE FUNCTION YEAR AS JSON
 FORMULA "DS-T6-END"
 
+FORMULA "DS-T7-BEGIN"
+DESCRIBE EXPR UPPER(NAME) + ': ' + OK
+DESCRIBE EXPR LEFT(NAME, 5)
+DESCRIBE EXPR GPA * 1.5
+DESCRIBE EXPR GPA / 3
+DESCRIBE EXPR BORN + 30
+DESCRIBE EXPR YEAR(DATE()) > 2000
+DESCRIBE EXPR CASE WHEN QTY > 3 THEN 'many' ELSE 5 END
+DESCRIBE EXPR NAME + 5
+DESCRIBE EXPR NOSUCH + 1
+DESCRIBE EXPR FROB(NAME)
+DESCRIBE EXPR LEFT(NAME)
+DESCRIBE EXPR $total + 1
+DESCRIBE EXPR GPA FIT 80x25
+DESCRIBE EXPR
+FORMULA "DS-T7-END"
+
+APPEND
+REPLACE NAME WITH "Grace"
+GOTO 1
+FORMULA "DS-T8-BEGIN"
+DESCRIBE SQLSEL SELECT ID, NAME AS WHO, GPA, QTY * 2 AS TWICE, YEAR(STAMP) AS Y FROM DSCFIX WHERE ID >= 0 FIT 40x10
+DESCRIBE SQLSEL SELECT STAMP, QTY FROM DSCFIX WHERE QTY > 99
+DESCRIBE SQLSEL SELECT ID FROM NOSUCH
+DESCRIBE SQLSEL SELECT NOPE FROM DSCFIX
+DESCRIBE SQLSEL DELETE FROM DSCFIX
+DESCRIBE SQLSEL
+? RECNO()
+FORMULA "DS-T8-END"
+
+FORMULA "DS-T9-BEGIN"
+DESCRIBE EXPR GPA * 2 AS JSON
+FORMULA "DS-T9-END"
+FORMULA "DS-T10-BEGIN"
+DESCRIBE SQLSEL SELECT MAX(QTY) AS TOP FROM DSCFIX AS JSON
+FORMULA "DS-T10-END"
+
+SELECT 2
+CREATE X64 DSCMEM (ID N(6,0), NOTE M)
+APPEND
+REPLACE NOTE WITH "a memo of 21 letters."
+APPEND
+REPLACE ID WITH 2
+FORMULA "DS-T11-BEGIN"
+DESCRIBE SQLSEL SELECT f.ID, UPPER(m.NOTE) AS LOUD, m.ID * 2 AS N FROM DSCFIX f LEFT JOIN DSCMEM m ON f.QTY = m.ID
+DESCRIBE SQLSEL SELECT UPPER(NOTE) AS LOUD FROM DSCMEM
+DESCRIBE EXPR NOTE + '!'
+FORMULA "DS-T11-END"
+
 FORMULA "DESCRIBE-REGRESSION-END"
 
 WORKSPACE CLOSE ALL
 ERASE dscfix CONFIRM
+ERASE dscmem CONFIRM

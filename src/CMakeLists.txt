@@ -807,6 +807,28 @@ if (BUILD_TESTING)
     ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
   target_compile_features(dottalkpp_function_signature_test PRIVATE cxx_std_17)
   add_test(NAME dottalkpp_function_signature_test COMMAND dottalkpp_function_signature_test)
+  # AIF-201 D4 (DQ-0012): what DESCRIBE EXPR says an expression returns, held
+  # against the evaluator's own answers.
+  add_executable(dottalkpp_expression_type_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_expression_type.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/expression_type.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/function_signature.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/function_catalog.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/api.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/lexer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/parser.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/eval.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/text_compare.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/fn_string.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/fn_date.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/fn_numeric.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/date/date_arith.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/date/date_utils.cpp)
+  target_compile_definitions(dottalkpp_expression_type_test PRIVATE SQLSEL_CORE_ONLY)
+  target_include_directories(dottalkpp_expression_type_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
+  target_compile_features(dottalkpp_expression_type_test PRIVATE cxx_std_17)
+  add_test(NAME dottalkpp_expression_type_test COMMAND dottalkpp_expression_type_test)
   # DQ-0250 step 1: long decimal texts compare by their digits, not as doubles.
   add_executable(dottalkpp_exact_number_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_exact_number.cpp)
   target_include_directories(dottalkpp_exact_number_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
