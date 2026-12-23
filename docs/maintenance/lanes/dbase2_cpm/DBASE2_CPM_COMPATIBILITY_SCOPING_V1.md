@@ -2,7 +2,8 @@
 
 - Status: the owner chose "Reader and family tree" on 2026-12-22 PT. That
   answers D2-a to D2-d and D2-h as recommended. The read-only reader (DQ-0269)
-  is built; what it does is in section 10. D2-e to D2-g still wait.
+  is built; what it does is in section 10. D2-e and D2-f were settled on
+  2026-12-23 PT and the RunCPM check is done (section 11). D2-g still waits.
 - Lane: AIF-212 (`dbase2_cpm`). Items: DQ-0269 to DQ-0272.
 - Owner, 2026-12-22 PT: "new aif number" (with a pasted outline from another
   AI: run dBASE II in RunCPM, then read its files with DotTalk++); "it would add
@@ -212,5 +213,32 @@ Code: `include/xbase_dbase2.hpp` (loader), two records in
 Proof: spec `DBASE2_READ` on our own handmade tables
 (`tools/dbase2/make_dbase2_fixture.py`), which also hashes the files afterwards;
 the codec test; and `dbase_02.dbf` from `infused/dbf`, read by hand (9 records,
-`COUNT FOR PAYRATE > 20` = 4) and not copied here. Still open: a file made by
-dBASE II itself under our control (DQ-0270).
+`COUNT FOR PAYRATE > 20` = 4) and not copied here. Tables made by dBASE II
+itself under our control are section 11.
+
+## 11. Checked against dBASE II itself (DQ-0270, 2026-12-23 PT)
+
+The owner approved the RunCPM download ("ok download runcpm") and pointed to his
+own dBASE II copy. dBASE II 2.41 for CP/M (1 February 1984) ran in RunCPM 6.9
+and made two tables from invented rows. DotTalk++ then read the same files.
+
+| Table | What it tests | dBASE II | DotTalk++ |
+| --- | --- | --- | --- |
+| PEOPLE | 5 rows, one deleted, colon names, a negative and a zero | rows, delete mark, values | same rows, mark and values |
+| PEOPLE | `SUM PAY:RATE` | 1171.59 | 1171.59 with `SET DELETED ON` |
+| PEOPLE | `COUNT FOR PAY:RATE > 10` | 3, the deleted row counted | 3 with `SET DELETED OFF`, 2 with `ON` |
+| WIDE | 32 fields, the most allowed; a row packed out, its bytes still after the end mark | 3 rows | the same 3 rows, all 32 fields |
+
+- Both files hashed the same before and after DotTalk++ read them.
+- **Deleted rows differ by design of dBASE II:** its `SUM` skips them and its
+  `COUNT` includes them. In DotTalk++ one setting covers both.
+- **Where it ran:** RunCPM and dBASE II ran in a Linux shell on Grimwood, and
+  DotTalk++ in a Linux cloud build of the reader branch. RunCPM's own Windows
+  program was built but not started yet.
+- **Scripted input works.** RunCPM took its keys from a pseudo-terminal, which
+  its readme does not describe.
+- dBASE II is proprietary. Neither the program nor its disk images are in the
+  repository, and the two tables stay on Grimwood.
+
+RunCPM is by Marcelo Dantas (Mockba the Borg), MIT:
+https://github.com/MockbaTheBorg/RunCPM, commit 3c11bdb2.
