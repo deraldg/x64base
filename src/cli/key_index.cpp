@@ -13,6 +13,7 @@
 #include "cli/field_store_validation.hpp"
 #include "cli/rule_catalog.hpp"
 #include "cli/unique_registry.hpp"
+#include "cli/row_key_plan.hpp"
 #include "common/path_resolver.hpp"
 #include "xindex/lmdb_key.hpp"
 
@@ -496,9 +497,7 @@ RowValues user_row(const xbase::DbArea& A, const std::vector<std::pair<int, std:
 
 void mark_minted(xbase::DbArea& A, RowValues& row)
 {
-    std::vector<std::string> names;
-    try { names = unique_reg::list_unique_fields(A); } catch (...) {}
-    names.push_back("SID");   // numbered by name (DQ-0261)
+    const std::vector<std::string> names = dottalk::rowkeys::minted_field_names(A);
     const auto& fs_ = A.fields();
     for (const auto& n : names) {
         const std::string N = up(n);
@@ -530,11 +529,12 @@ bool check_writes(xbase::DbArea& A, const std::vector<RowWrite>& writes,
         // key parts the write changes.
         struct Item { std::uint64_t recno; std::optional<std::vector<std::uint8_t>> before, after; std::string text; };
         std::vector<Item> items;
+        bool skipped_unknown = false;   // then the index cannot follow this write
         for (const auto& w : writes) {
             if (w.recno && !touches(A, k, w.row)) continue;
             bool unknown = false;
             for (int f1 : part_fields(A, k)) if (w.row.unknown.count(f1)) unknown = true;
-            if (unknown) continue;   // a part is minted by the write itself
+            if (unknown) { skipped_unknown = true; continue; }   // a part is minted by the write itself
             Item it;
             it.recno = w.recno ? w.recno : w.new_recno;
             if (w.recno) {
@@ -600,6 +600,7 @@ bool check_writes(xbase::DbArea& A, const std::vector<RowWrite>& writes,
         }
         const bool fresh_after_check = probed ? h.fresh_index : was_fresh;
         if (!fresh_after_check) continue;   // stale: the next check rebuilds
+        if (skipped_unknown) continue;      // a minted part: left stale, rebuilt next time
         KeyChange stamp_only;
         stamp_only.key = k;
         changes.push_back(stamp_only);

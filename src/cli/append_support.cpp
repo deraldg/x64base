@@ -27,6 +27,7 @@
 #include "cli/table_state.hpp"
 #include "workarea_util.hpp"
 #include "cli/append_support.hpp"
+#include "cli/key_index.hpp"
 #include "cli/row_key_plan.hpp"   // WM-11: the key planners, shared with COMMIT
 #include "cli/bulk_rows.hpp"
 
@@ -174,6 +175,36 @@ namespace
         }
         for (const int f1 : filled) fills.emplace_back(f1, row.values[f1]);
         return true;
+    }
+
+    // DQ-0149 K3 third part: `count` blank rows (their DEFAULTs in `fills`)
+    // may not repeat a key, against the stored rows or each other. A blank key
+    // part is a value (owner card "Blank is a value"), so on a table with a
+    // UNIQUE key a second blank row is refused; the fields the append numbers
+    // (the primary key, SID) are not known yet and are not checked. The refusal
+    // is printed here.
+    static bool keys_allow_blank_rows(xbase::DbArea& A, const Fills& fills, std::size_t count)
+    {
+        if (!dottalk::keys::key_check_enabled() || dottalk::keys::write_keys(A).empty()) return true;
+        std::vector<dottalk::keys::RowWrite> rows;
+        std::uint64_t next = A.recCount64();
+        for (std::size_t i = 0; i < count; ++i) {
+            dottalk::keys::RowWrite w;
+            w.new_recno = ++next;
+            for (const auto& f : fills) w.row.values[f.first] = f.second;
+            w.row.from_current = false;
+            dottalk::keys::mark_minted(A, w.row);
+            rows.push_back(std::move(w));
+        }
+        std::vector<dottalk::keys::KeyChange> unused;
+        dottalk::keys::KeyRefusal refusal;
+        std::string err;
+        if (dottalk::keys::check_writes(A, rows, unused, refusal, err)) return true;
+        cli::cmdout::print_line("APPEND: refused -- " +
+                                (err.empty() ? refusal.message() : "the key check could not run: " + err + "; nothing was added") +
+                                ".");
+        cli::cmdout::print_line("  Use TABLE ON, APPEND, REPLACE the key fields, COMMIT, or SQLSEL INSERT with the values.");
+        return false;
     }
 
     // The area's slot when TABLE ON holds its changes for COMMIT, else -1.
@@ -334,6 +365,7 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
     if (const int area0 = buffered_slot(A); area0 >= 0) return append_buffered(A, area0, count);
     Fills fills;
     if (!complete_blank_row(A, fills)) return false;
+    if (!keys_allow_blank_rows(A, fills, count)) return false;
 
     std::string err;
     if (!xbase::locks::try_lock_table(A, &err))
@@ -523,6 +555,7 @@ bool dottalk_append_blank_raw(xbase::DbArea& A, std::uint32_t& rn)
     if (const int area0 = buffered_slot(A); area0 >= 0) return append_buffered(A, area0, 1);
     Fills fills;
     if (!complete_blank_row(A, fills)) return false;
+    if (!keys_allow_blank_rows(A, fills, 1)) return false;
 
     std::string err;
     if (!xbase::locks::try_lock_table(A, &err))
@@ -561,6 +594,7 @@ bool dottalk_append_many_raw(xbase::DbArea& A, std::size_t count)
     if (const int area0 = buffered_slot(A); area0 >= 0) return append_buffered(A, area0, count);
     Fills fills;
     if (!complete_blank_row(A, fills)) return false;
+    if (!keys_allow_blank_rows(A, fills, count)) return false;
 
     std::string err;
     if (!xbase::locks::try_lock_table(A, &err))
@@ -615,6 +649,7 @@ bool dottalk_append_blank_core(xbase::DbArea& A, std::istringstream&)
     if (const int area0 = buffered_slot(A); area0 >= 0) return append_buffered(A, area0, 1);
     Fills fills;
     if (!complete_blank_row(A, fills)) return false;
+    if (!keys_allow_blank_rows(A, fills, 1)) return false;
 
     std::string err;
     if (!xbase::locks::try_lock_table(A, &err))

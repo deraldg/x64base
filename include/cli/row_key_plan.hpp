@@ -25,6 +25,12 @@ namespace dottalk::rowkeys {
 // [APPEND TRACE] lines APPEND has always printed.
 std::vector<std::pair<int, std::string>> plan_new_row_keys(xbase::DbArea& A, bool trace);
 
+// The names of the fields an append numbers when it finds them blank: the
+// one-field PRIMARY key (ruling K-h: only the identity key mints; every
+// registered unique field with DOTTALK_UNIQUE_MINT=1) and SID (by name,
+// DQ-0261). Upper case.
+std::vector<std::string> minted_field_names(xbase::DbArea& A);
+
 // AIF-196 XWP 1.3 (owner choice 2026-12-17 PT, "Server returns the new key"):
 // what COMMIT minted, read back by a caller that asked. JDBC getGeneratedKeys
 // and ODBC's SQL_DESC_AUTO_UNIQUE_VALUE readers need the key a new row was

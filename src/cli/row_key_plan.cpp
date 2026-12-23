@@ -17,6 +17,7 @@
 #include "cli/row_key_plan.hpp"
 
 #include <cctype>
+#include <cstdlib>
 #include <cstdint>
 #include <iostream>
 #include <limits>
@@ -195,21 +196,38 @@ namespace
     // still going to disturb -- instead of a rule the next author has to know.
     struct PlannedKey { int field1; std::string value; };
 
+    // DQ-0149 K3 third part, ruling K-h ("stop minting numbers into blank
+    // UNIQUE fields? Yes, only IDENTITY mints"): the only field numbered here
+    // is the one-field PRIMARY key, which reads as PRIMARY + IDENTITY (K-b). A
+    // field marked only SET UNIQUE FIELD <f> ON stays blank on APPEND, as a
+    // C field such as a customer code must (before, APPEND wrote "1" into
+    // it). DOTTALK_UNIQUE_MINT=1 brings the old numbering back for a table
+    // that relied on it. SID numbered by name is plan_sid_if_needed below.
+    static bool mint_every_unique()
+    {
+        const char* v = std::getenv("DOTTALK_UNIQUE_MINT");
+        return v && v[0] == '1' && v[1] == '\0';
+    }
+
     static void plan_registered_uniques(xbase::DbArea& A, std::vector<PlannedKey>& plan, bool trace)
     {
         std::vector<std::string> uniq;
+        std::string primary;
 
         try
         {
             uniq = unique_reg::list_unique_fields(A);
+            primary = up_copy(unique_reg::primary_field(A));
         }
         catch (...)
         {
             return;
         }
+        const bool every = mint_every_unique();
 
         for (const auto& f : uniq)
         {
+            if (!every && up_copy(f) != primary) continue;   // K-h: only the identity key mints
             const int idx = field_index_by_name_ci(A, f);
             if (idx <= 0) continue;
 
@@ -275,6 +293,20 @@ namespace
 } // namespace
 
 namespace dottalk::rowkeys {
+
+std::vector<std::string> minted_field_names(xbase::DbArea& A)
+{
+    std::vector<std::string> out;
+    try {
+        if (mint_every_unique()) {
+            for (const auto& f : unique_reg::list_unique_fields(A)) out.push_back(up_copy(f));
+        } else if (const std::string p = up_copy(unique_reg::primary_field(A)); !p.empty()) {
+            out.push_back(p);
+        }
+    } catch (...) {}
+    out.push_back("SID");
+    return out;
+}
 
 std::vector<std::pair<int, std::string>> plan_new_row_keys(xbase::DbArea& A, bool trace)
 {

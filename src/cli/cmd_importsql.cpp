@@ -137,6 +137,7 @@
 //
 
 #include "cli/key_index.hpp"
+#include "cli/row_key_plan.hpp"
 #include <set>
 #include "cmd_importsql.hpp"
 
@@ -2651,9 +2652,9 @@ namespace
         {
             std::vector<std::string> minters;
             bool minters_known = true;
-            try { minters = unique_reg::list_unique_fields(area); }
+            // The fields the append numbers (K-h: the primary key and SID).
+            try { minters = dottalk::rowkeys::minted_field_names(area); }
             catch (...) { minters_known = false; }
-            minters.push_back("SID");
             std::string uncovered;
             for (const std::string& name : minters)
             {
