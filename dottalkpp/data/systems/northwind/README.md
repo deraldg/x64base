@@ -63,6 +63,11 @@ What differs:
 | N26 A to Z | all four | bytes or language rules, and whether an apostrophe counts |
 | N27 rounding with exact decimals | SQLite | it computes in floating point |
 
+x64base works money out in exact decimals, so since 2026-12-23 it is asked the price questions
+(N07, N09 to N14) in the same words as SQL Server. Before that its sums were floating point, and
+like SQLite it had to count each line in whole cents first. N08 still differs, because Northwind
+stores the discount itself as a floating-point number.
+
 ## The data
 
 `source/instnwnd.sql` is Microsoft's file, byte for byte (its SHA-256 is checked on every
@@ -96,8 +101,8 @@ To write a new key, on a machine with SQL Server:
 ## What it found in x64base
 
 Each has a row in `coordination/DEV_QUEUE.csv`: DQ-0233 (SUM of a double field lost its
-decimals; fixed 2026-12-21), DQ-0234 (a table alias inside SUM on a one-table query), DQ-0235 (no exact decimal
-arithmetic; CAST, ROUND and comparisons fixed 2026-12-22, sums to follow), DQ-0236 (three small SQL gaps; fixed 2026-12-21), DQ-0237 (text comparison rules missing from the
+decimals; fixed 2026-12-21), DQ-0234 (a table alias inside SUM on a one-table query; fixed 2026-12-21), DQ-0235 (no exact
+decimal arithmetic; fixed 2026-12-22 for SQL and 2026-12-23 for the commands), DQ-0236 (three small SQL gaps; fixed 2026-12-21), DQ-0237 (text comparison rules missing from the
 manual) and DQ-0239 (USE writes a file beside a FoxPro table).
 
 ## Credit

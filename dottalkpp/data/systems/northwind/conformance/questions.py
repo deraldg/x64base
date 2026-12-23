@@ -22,15 +22,14 @@ from dataclasses import dataclass, field
 # The discount column is floating point (0.15 is stored as 0.1499999...), so it is first turned
 # back into the two-decimal number it stands for. N08 asks what happens without that step.
 LINE = "CAST(D.UnitPrice * D.Quantity * (1 - CAST(D.Discount AS DECIMAL(4,2))) AS DECIMAL(19,2))"
-# SQLite computes in floating point, and so do x64base's sums, so for them the line is counted in
-# whole cents first. Whole numbers and halves are exact in floating point, so the last ROUND is
-# exact too. N27 asks what happens without that step (x64base is right there since DQ-0235 step 1).
+# SQLite computes in floating point, so for it the line is counted in whole cents first. Whole
+# numbers and halves are exact in floating point, so the last ROUND is exact too. N27 asks what
+# happens without that step. x64base needed the same until DQ-0235 (2026-12-22) made its sums exact.
 LINE_CENTS = ("ROUND(ROUND(D.UnitPrice * 100, 0) * D.Quantity * (100 - ROUND(D.Discount * 100, 0)) / 100, 0) / 100")
 # Microsoft's own formula, as its views have it: CONVERT(money, x / 100) * 100.
 LINE_FLOAT = "CAST(D.UnitPrice * D.Quantity * (1 - D.Discount) / 100 AS DECIMAL(19,4)) * 100"
 WHY_CENTS = "It computes in floating point, so the line is counted in whole cents to round it exactly."
 WHY_CONCAT = "Joining text is || in the SQL standard; SQL Server and x64base use +."
-WHY_ALIAS = "x64base cannot yet read D.UnitPrice inside SUM(...) when the query has only one table."
 WHY_TOP = "SQL Server has no LIMIT; it writes TOP (n) after SELECT."
 
 
@@ -48,13 +47,8 @@ class Q:
 
 
 def money(id, title, teaches, sql, **kw):
-    """A question that uses LINE: SQLite and x64base count in cents, and x64base gets the
-    one-table subtotal without its alias."""
-    cents = sql.replace(LINE, LINE_CENTS)
-    alias = _SUBTOTALS.replace(LINE, LINE_CENTS)
-    x64 = cents.replace(alias, alias.replace(" AS D ", " ").replace("D.", ""))
-    return Q(id, title, teaches, sql, wording={"sqlite": cents, "x64base": x64},
-             why={"sqlite": WHY_CENTS, "x64base": WHY_CENTS + (f" {WHY_ALIAS}" if x64 != cents else "")}, **kw)
+    """A question that uses LINE: SQLite counts in cents."""
+    return Q(id, title, teaches, sql, wording={"sqlite": sql.replace(LINE, LINE_CENTS)}, why={"sqlite": WHY_CENTS}, **kw)
 
 
 def concat(sql):
@@ -117,9 +111,9 @@ QUESTIONS = [
     Q("N07", "The full invoice list",
       "A six-table join, joined text and rounded money, 2,155 rows", _INVOICES,
       source="view Invoices",
-      wording={"sqlite": concat(_INVOICES).replace(LINE, LINE_CENTS), "x64base": _INVOICES.replace(LINE, LINE_CENTS),
+      wording={"sqlite": concat(_INVOICES).replace(LINE, LINE_CENTS),
                "duckdb": concat(_INVOICES), "postgres": concat(_INVOICES)},
-      why={"sqlite": f"{WHY_CONCAT} {WHY_CENTS}", "x64base": WHY_CENTS, "duckdb": WHY_CONCAT,
+      why={"sqlite": f"{WHY_CONCAT} {WHY_CENTS}", "duckdb": WHY_CONCAT,
            "postgres": WHY_CONCAT}),
     Q("N08", "Every order line, priced with Microsoft's own formula",
       "Half a cent: a floating-point discount can round either way",

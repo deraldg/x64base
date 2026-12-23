@@ -35,7 +35,7 @@ What goes in
 How clashes are settled
   Each pull request is merged with its own merge commit, so its hashes survive
   and GitHub marks it merged when the batch is. DEV_QUEUE.csv is joined by row
-  (queue_rows.py), and so are new rows in the ADDED_ROWS tables. Any other clash leaves the pull request out: its author merges
+  (queue_rows.py), and so are the rows of the ADDED_ROWS tables. Any other clash leaves the pull request out: its author merges
   the base branch in, and it rides the next batch.
 
 Exit code: 0, or 2 when GitHub or git could not do its part (nothing is pushed).

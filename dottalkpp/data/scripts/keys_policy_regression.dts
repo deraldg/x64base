@@ -62,6 +62,15 @@ SET ECHO OFF
 STOP_ON_ERROR OFF
 
 WORKSPACE CLOSE ALL
+SET PATH DBF systems/keys_fixture/ukdb/dbf
+SET PATH INDEXES systems/keys_fixture/ukdb/dbf
+SET PATH LMDB systems/keys_fixture/ukdb/dbf
+ERASE KPU CONFIRM
+SET PATH DBF systems/keys_fixture/ukdb/schemas
+SET PATH INDEXES systems/keys_fixture/ukdb/schemas
+SET PATH LMDB systems/keys_fixture/ukdb/schemas
+ERASE SYSKEY CONFIRM
+ERASE SYSKEYFLD CONFIRM
 SET PATH DBF systems/keys_fixture/dbf
 SET PATH INDEXES systems/keys_fixture/dbf
 SET PATH LMDB systems/keys_fixture/dbf
@@ -175,6 +184,28 @@ FORMULA "KEYS-DDL-END"
 ? "KEYS_T10_ddl_create_repeated_two_field_pk_refused:" + (.NOT. FILE("systems/keys_fixture/dbf/KPTD.dbf"))
 ? "KEYS_T11_ddl_create_repeated_two_field_unique_refused:" + (.NOT. FILE("systems/keys_fixture/dbf/KPLD.dbf"))
 
+; K1 (2026-12-23 PT): DESCRIBE reports the two-field key in key order. Graded
+; by the validator (G12) only once T9 is green, so it never reads a missing table.
+SELECT 1
+USE KPT
+FORMULA "KEYS-DESC-BEGIN"
+DESCRIBE
+FORMULA "KEYS-DESC-END"
+CLOSE
+
+; K1 second part (2026-12-23 PT): a two-field UNIQUE key declared in the
+; schema's "keys" list is stored in the table's own database (ukdb/schemas:
+; SYSKEY + SYSKEYFLD) and DESCRIBE reports it. Guard G13; declared, not
+; enforced, so it moves no arm.
+FORMULA "KEYS-UQ-BEGIN"
+DDL VALIDATE systems/keys_fixture/KPU.schema.json USING ../../src/cli/schema_json_v1.schema.json
+DDL CREATE DBF X64 ../systems/keys_fixture/ukdb/dbf/KPU.dbf FROM systems/keys_fixture/KPU.schema.json SEED CSV systems/keys_fixture/KPL.csv
+SELECT 1
+USE systems/keys_fixture/ukdb/dbf/KPU.dbf
+DESCRIBE
+CLOSE
+FORMULA "KEYS-UQ-END"
+
 FORMULA "KEYS-END"
 
 WORKSPACE CLOSE ALL
@@ -187,3 +218,12 @@ ERASE KPLD CONFIRM
 ERASE KPT CONFIRM
 ERASE KPTD CONFIRM
 ERASE KSID CONFIRM
+SET PATH DBF systems/keys_fixture/ukdb/dbf
+SET PATH INDEXES systems/keys_fixture/ukdb/dbf
+SET PATH LMDB systems/keys_fixture/ukdb/dbf
+ERASE KPU CONFIRM
+SET PATH DBF systems/keys_fixture/ukdb/schemas
+SET PATH INDEXES systems/keys_fixture/ukdb/schemas
+SET PATH LMDB systems/keys_fixture/ukdb/schemas
+ERASE SYSKEY CONFIRM
+ERASE SYSKEYFLD CONFIRM

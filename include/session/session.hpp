@@ -39,6 +39,10 @@ struct FieldInfo {
     std::uint8_t decimals{};
     bool nullable{};   // the descriptor carries the stored-NULL flag
     bool primary{};    // the x64 header's durable PRIMARY designation
+    // DQ-0149 K1: position 1..N in the primary key (one-field or composite),
+    // 0 when not a part. `primary` stays the one-field key only, which is what
+    // XWP 7.7a names a row by; a composite key is reported, not used, until K4.
+    std::uint8_t key_seq{};
     // AIF-201 U5a: what the table's database STORES for this field (the
     // display catalog, cli/display_catalog_read.hpp). Empty when nothing is
     // stored; derived hints are not reported here.

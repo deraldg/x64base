@@ -22,6 +22,6 @@
   ],
   "primary_key": [
     "ID",
-    "NAME"
+    "ID"
   ]
 }

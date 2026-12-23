@@ -101,7 +101,12 @@ struct FieldDescription {
     unsigned    length{0};
     unsigned    decimals{0};
     bool        nullable{false};
-    bool        primary{false};
+    bool        primary{false};   // the one-field key (enforced, mints on APPEND)
+    // DQ-0149 K1: position 1..N in the table's primary key, one-field or
+    // composite; 0 when the field is not part of it. A composite key is
+    // declared, not enforced, until K3.
+    int         key_seq{0};
+    int         key_parts{0};     // how many fields the key has (0 = none)
 
     // HINTS -- each with its provenance.
     int         display_width{0};
@@ -134,6 +139,12 @@ inline FieldDescription describe_field(const xbase::DbArea& a, int field1)
     d.decimals = f.decimals;
     d.nullable = a.fieldIsNullable(field1);
     d.primary  = (a.primaryFieldIndex() == field1);
+    {
+        const std::vector<int> pk = a.primaryKeyFields();
+        d.key_parts = static_cast<int>(pk.size());
+        for (std::size_t i = 0; i < pk.size(); ++i)
+            if (pk[i] == field1) d.key_seq = static_cast<int>(i + 1);
+    }
 
     d.display_width = display_width(a, field1);
     d.display_width_prov = display_data_width_rule(f);

@@ -312,8 +312,27 @@ constexpr uint16_t X64_FIELD_FLAG_PRIMARY = 0x0001;
 // key.
 constexpr uint16_t X64_FIELD_FLAG_NULLABLE = 0x0002;
 
+// DQ-0149 K1 (2026-12-23 PT, owner rulings K-a..K-k, "go for multi-field").
+// A PRIMARY key of 2..15 fields: every part carries X64_FIELD_FLAG_PRIMARY
+// and its position in the key, 1..15, in these four bits. A ONE-FIELD key is
+// written exactly as before (PRIMARY, position 0), so every table that has a
+// key today keeps its bytes and older binaries still open it; position 0 is
+// read as "the one-field key, which is also the table's number generator"
+// (ruling K-b: PRIMARY + IDENTITY). An older binary refuses a table with a
+// composite key (unknown bits), which is the point: it would otherwise read
+// one part as the whole key.
+constexpr uint16_t X64_FIELD_KEYSEQ_MASK  = 0x00F0;
+constexpr unsigned X64_FIELD_KEYSEQ_SHIFT = 4;
+constexpr unsigned X64_PRIMARY_KEY_MAX_PARTS = 15;
+
 constexpr uint16_t X64_KNOWN_FIELD_FLAGS =
-    X64_FIELD_FLAG_PRIMARY | X64_FIELD_FLAG_NULLABLE;
+    X64_FIELD_FLAG_PRIMARY | X64_FIELD_FLAG_NULLABLE | X64_FIELD_KEYSEQ_MASK;
+
+// Position of this field in a composite primary key, 1..15; 0 for a field that
+// is not a part of one (including the one-field key's own field).
+inline unsigned x64_field_key_seq(uint16_t field_flags) noexcept {
+    return static_cast<unsigned>((field_flags & X64_FIELD_KEYSEQ_MASK) >> X64_FIELD_KEYSEQ_SHIFT);
+}
 
 inline bool x64_field_is_primary(uint16_t field_flags) noexcept {
     return (field_flags & X64_FIELD_FLAG_PRIMARY) != 0;
@@ -624,6 +643,10 @@ inline void x64_apply_name_metadata(DbArea& area,
             if ((meta_flags & static_cast<uint16_t>(~X64_KNOWN_FIELD_FLAGS)) != 0) {
                 fail("field entry carries unknown flag bits");
             }
+            // DQ-0149 K1: a key position means nothing without the PRIMARY bit.
+            if (x64_field_key_seq(meta_flags) != 0 && !x64_field_is_primary(meta_flags)) {
+                fail("field entry carries a key position without the PRIMARY bit");
+            }
         }
 
         if (field_index == 0 || field_index > static_cast<uint32_t>(area.fieldCount())) {
@@ -643,6 +666,31 @@ inline void x64_apply_name_metadata(DbArea& area,
         // guard on non-zero would leave a stale flag standing after one is
         // cleared.
         area.setFieldX64Flags(static_cast<int>(field_index), meta_flags);
+    }
+
+    // DQ-0149 K1: the PRIMARY bits must describe ONE key. Either none, one
+    // field at position 0 (the one-field key), or 2..15 fields holding
+    // positions 1..N exactly once each. Anything else is a header this binary
+    // cannot read as a key, so it refuses the table rather than guess.
+    {
+        const int nf = area.fieldCount();
+        int legacy = 0, parts = 0;
+        uint32_t seen = 0;
+        for (int f = 1; f <= nf; ++f) {
+            const uint16_t fl = area.fieldX64Flags(f);
+            if (!x64_field_is_primary(fl)) continue;
+            const unsigned seq = x64_field_key_seq(fl);
+            if (seq == 0) { ++legacy; continue; }
+            if ((seen >> seq) & 1u) fail("two fields hold the same primary key position");
+            seen |= (1u << seq);
+            ++parts;
+        }
+        if (legacy > 1) fail("more than one field carries the one-field PRIMARY mark");
+        if (legacy == 1 && parts > 0) fail("a one-field PRIMARY mark beside a multi-field key");
+        if (parts == 1) fail("a multi-field primary key with only one part");
+        if (parts > 0 && seen != (((1u << (parts + 1)) - 1u) & ~1u)) {
+            fail("the primary key positions are not 1..N");
+        }
     }
 
     if (why) why->clear();

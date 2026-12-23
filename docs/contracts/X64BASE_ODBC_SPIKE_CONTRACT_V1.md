@@ -33,7 +33,8 @@ parameter-array, cursor and cancellation limits remain as stated below.
 | `SQLFreeHandle` | Core | Owned handle teardown; children must be freed first and connections disconnected; implicit descriptors cannot be freed directly. |
 | `SQLFreeStmt` | Core | SQL_CLOSE, SQL_DROP, SQL_UNBIND and SQL_RESET_PARAMS. |
 | `SQLGetStmtAttrW` | Core | Implemented statement attributes and implicit descriptor handles; forward-only, one-row rowsets. |
-| `SQLGetDescFieldW` | Core | Limited implicit descriptor headers: allocation type, count, array size and bind type. Other fields return HYC00. |
+| `SQLGetDescFieldW` | Core | Limited implicit descriptor headers: allocation type, count, array size and bind type; on the application descriptors also the type, precision and scale that SQLSetDescFieldW stored. Other fields return HYC00. |
+| `SQLSetDescFieldW` | Core | Row and parameter application descriptors: type, precision (1 to 38), scale (0 to 38) and data pointer, for SQL_C_NUMERIC (DQ-0235); array size 1 and column-wise binding accepted. The implementation row descriptor is HY016; other fields return HYC00. |
 | `SQLSetEnvAttr` | Core | ODBC version only: 2, 3 or 3.8; other attributes refused. |
 | `SQLGetEnvAttr` | Core | Returns the selected ODBC version; other attributes refused. |
 | `SQLDriverConnectW` | Core | DSN or DRIVER/DATABASE connection string with optional ACCESS; no interactive prompt. |

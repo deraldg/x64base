@@ -125,6 +125,7 @@
 #include "cli/display_catalog.hpp"
 #include "cli/field_display.hpp"
 #include "cli/field_fit.hpp"
+#include "cli/key_catalog.hpp"
 #include "cli/workspace_views.hpp"
 #include "workareas.hpp"
 #include "workarea_util.hpp"
@@ -223,6 +224,16 @@ std::string type_text(char t)
     return std::string(1, t);
 }
 
+// DQ-0149 K1: the KEY column. The one-field key reads PRIMARY as before; a
+// part of a composite key reads PK <position>/<parts>.
+std::string key_text(const cli::fielddisp::FieldDescription& d)
+{
+    if (d.primary) return "PRIMARY";
+    if (d.key_seq > 0 && d.key_parts >= 2)
+        return "PK " + std::to_string(d.key_seq) + "/" + std::to_string(d.key_parts);
+    return "-";
+}
+
 void print_fit_text(const cli::fielddisp::FitResult& r)
 {
     using namespace cli::fielddisp;
@@ -317,7 +328,7 @@ void print_field_rows(const std::vector<cli::fielddisp::FieldDescription>& fs,
         std::snprintf(buf, sizeof buf, "  %-4s %5u %3u  %-4s  %-7s  %5d  %-5s  ",
                       type_text(d.type).c_str(), d.length, d.decimals,
                       d.nullable ? "yes" : "no",
-                      d.primary ? "PRIMARY" : "-",
+                      key_text(d).c_str(),
                       d.display_width, d.align.c_str());
         line += buf;
         line += d.caption;
@@ -331,6 +342,25 @@ void print_field_rows(const std::vector<cli::fielddisp::FieldDescription>& fs,
         if (sources) line += "  <- " + ((*sources)[static_cast<std::size_t>(d.ordinal - 1)].empty()
                                             ? std::string("computed") : (*sources)[static_cast<std::size_t>(d.ordinal - 1)]);
         cli::cmdout::print_line(line);
+    }
+
+    // DQ-0149 K1: a composite primary key, in key order, and what it does not
+    // do yet. A one-field key needs no line: its KEY cell says PRIMARY.
+    {
+        std::vector<std::string> parts;
+        int nparts = 0;
+        for (const auto& d : fs) {
+            if (d.key_seq <= 0 || d.key_parts < 2) continue;
+            nparts = d.key_parts;
+            if (parts.size() < static_cast<std::size_t>(nparts)) parts.resize(static_cast<std::size_t>(nparts));
+            parts[static_cast<std::size_t>(d.key_seq - 1)] = d.name;
+        }
+        if (nparts >= 2) {
+            std::string names;
+            for (const auto& n : parts) names += (names.empty() ? "" : ", ") + n;
+            cli::cmdout::print_line("  primary key: " + names +
+                                    " (declared; duplicates are not refused yet)");
+        }
     }
 
     // Provenance, grouped so the report stays readable: one line per rule.
@@ -361,6 +391,12 @@ void print_text(const xbase::DbArea& a, const std::vector<cli::fielddisp::FieldD
         if (!xl.empty()) cli::cmdout::print_line("  " + xl);
     }
     print_field_rows(fs);
+    // DQ-0149 K1, second part: UNIQUE keys from the table's own database
+    // (SYSKEY/SYSKEYFLD), shown only when there are any.
+    for (const auto& k : dottalk::keys::keys_for_area(a)) {
+        cli::cmdout::print_line("  unique key " + k.name + ": " + dottalk::keys::join_fields(k) +
+                                " (declared; duplicates are not refused yet)");
+    }
     cli::cmdout::print_line("  stored display properties: " + stored_source);
     if (fitr) print_fit_text(*fitr);
 }
@@ -381,6 +417,17 @@ void print_json(const xbase::DbArea& a, const std::vector<cli::fielddisp::FieldD
     ordered_json fields = ordered_json::array();
     for (const auto& d : fs) fields.push_back(cli::describedb::field_json(d));
     doc["fields"] = std::move(fields);
+    {
+        // DQ-0149 K1, second part: present only when the table has UNIQUE keys.
+        ordered_json keys = ordered_json::array();
+        for (const auto& k : dottalk::keys::keys_for_area(a)) {
+            ordered_json kf = ordered_json::array();
+            for (const auto& f : k.fields) kf.push_back(f);
+            keys.push_back(ordered_json{{"name", k.name}, {"kind", k.kind}, {"fields", std::move(kf)},
+                                        {"enforced", false}});
+        }
+        if (!keys.empty()) doc["keys"] = std::move(keys);
+    }
     if (fitr) doc["fit"] = fit_json(*fitr);
 
     std::istringstream lines(doc.dump(2));

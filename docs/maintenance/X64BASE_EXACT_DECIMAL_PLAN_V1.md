@@ -1,6 +1,6 @@
 # Exact decimal arithmetic for money (DQ-0235) -- plan V1
 
-Status: APPROVED, step 1 in review. Owner: member.derald.
+Status: APPROVED, steps 1 to 4 done, step 5 in review. Owner: member.derald.
 Authored by member.ai.claude, 2026-12-22 PT. The owner approved the plan and
 its eight rules, and the start of step 1, on 2026-12-22 PT ("approved").
 
@@ -52,8 +52,8 @@ DuckDB, which has exact decimals, gives the right answer to each.
 | 1 | `+ - *`, ROUND, CAST and comparisons in SQLSEL and FOR | done (PR 746); Grimwood SF1 by rows: Q01 -2.8%, Q06 +0.7% |
 | 2 | SUM and AVG by rows, with HAVING and windows | done, one PR with step 3 (PR 770); Grimwood SF1 by rows, against the engine before step 1: Q01 -19.1%, Q06 -2.5% |
 | 3 | The column copy | done (PR 770; not timed on Grimwood, which has no fresh SF1 copy); joined to step 2, since either alone would make the copy and the rows give different totals |
-| 4 | `?`, CALC, REPLACE, and the totals of the SUM and AVG commands | in review; also MULTIREP, CALCWRITE and the MIN, MAX and AGGS commands, which share the code |
-| 5 | Manuals, Northwind notes, new ODBC drivers (with SQL_C_NUMERIC) | |
+| 4 | `?`, CALC, REPLACE, and the totals of the SUM and AVG commands | done (PR 780), with MULTIREP, CALCWRITE and the MIN, MAX and AGGS commands, which share the code; Grimwood SF1 by rows, against the engine before step 1: Q01 -17.0%, Q06 -2.3% |
+| 5 | Manuals, Northwind notes, new ODBC drivers (with SQL_C_NUMERIC) | in review; the drivers are built and tested, and publishing them as a release is the owner's call |
 
 **Stop rule.** Q01 and Q06 are timed on Grimwood. If either is more than 10%
 slower, work stops and goes back to the owner.
@@ -64,4 +64,7 @@ slower, work stops and goes back to the owner.
 - A memory variable holds a double, so `VAR X = ...` keeps 15 digits.
 - The SUM and AVG commands' totals over an F or B field are floating point, shown
   to 15 digits (they showed 6).
-- The ODBC drivers carry their own copy of this code and need a rebuild (step 5).
+- The published ODBC drivers (0.3.9 and earlier) carry their own copy of the old
+  code. Exact numbers reach a client with the next driver release.
+- An ODBC double parameter is taken at its shortest decimal form and is exact from
+  there on. SQL has no written form for "this number is floating point".

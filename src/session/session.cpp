@@ -689,6 +689,7 @@ std::vector<FieldInfo> Session::describe_table(const std::string& name) {
     catch (const std::exception&) { throw Error(Code::io, "Native table open failed"); }
     std::vector<FieldInfo> out;
     const int primary = area.primaryFieldIndex();
+    const std::vector<int> pk_parts = area.primaryKeyFields();   // DQ-0149 K1
     // Stored display properties (AIF-201 U5a): the same reader DESCRIBE and
     // the GUI use. A table outside any database, or one with no catalog,
     // reports none. A catalog that cannot be read never fails the describe.
@@ -704,6 +705,8 @@ std::vector<FieldInfo> Session::describe_table(const std::string& name) {
     for (const auto& f : area.fields()) {
         ++index;
         FieldInfo fi{f.name, reported_type(area, index), f.length, f.decimals, area.fieldIsNullable(index), index == primary};
+        for (std::size_t q = 0; q < pk_parts.size(); ++q)
+            if (pk_parts[q] == index) fi.key_seq = static_cast<std::uint8_t>(q + 1);
         if (static_cast<std::size_t>(index) <= descs.size()) {
             const auto& d = descs[static_cast<std::size_t>(index - 1)];
             if (d.caption_prov != "default:name") fi.caption = d.caption;
