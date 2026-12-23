@@ -446,3 +446,30 @@ postgresql.org/about/featurematrix/detail/392/ (UNIQUE NULLS NOT DISTINCT).
   - Still open: APPEND (TABLE OFF) is not checked and mints into a blank UNIQUE field
     (T7, K-h, part three); `indexes[].unique` stays metadata until K5 (T11); REPLACE ALL /
     BROWSE paths that write without the funnel; the ODBC driver and x64base_sqld (K4).
+- 2026-12-23 PT, K3 third part: ruling K-h, and a plain APPEND is checked.
+  - **K-h ("stop minting numbers into blank UNIQUE fields? Yes, only IDENTITY mints")**:
+    `plan_registered_uniques` (`src/cli/row_key_plan.cpp`) numbers only the one-field
+    PRIMARY key, which reads as PRIMARY + IDENTITY (K-b). A field marked only `SET UNIQUE
+    FIELD <f> ON` stays blank on APPEND (before, APPEND wrote "1" into a blank C code).
+    SID numbered by name is unchanged (DQ-0261 warns; it ends with the IDENTITY mark).
+    `DOTTALK_UNIQUE_MINT=1` brings back numbering of every unique field.
+    `minted_field_names()` names what an append numbers; IMPORTSQL's per-row choice and the
+    key check's "not known yet" fields read it.
+  - **Measured first, as K-h asked**: no table in `dottalkpp/data` outside `tmp/` carries a
+    SYSRULEBIND; the scripts that mark a non-primary field `SET UNIQUE FIELD ... ON`
+    (`key_metadata_regression.dts`, `rules_unique_copy_regression.dts`, the MCC canaries'
+    BLDG, `pydottalk_shakedown.dts`) do not grade a number APPEND wrote into it. The specs
+    that run in the cloud give the same verdicts with the old behaviour
+    (`DOTTALK_KEY_CHECK=0 DOTTALK_UNIQUE_MINT=1`) and the new.
+  - **Plain APPEND** (`append_support.cpp` `keys_allow_blank_rows`, called by APPEND BLANK,
+    APPEND n and the raw appends, after the DEFAULT/REQUIRED step and before the lock):
+    the new blank rows, with their DEFAULTs, are checked like any write. A blank part is a
+    value, so on a table with a UNIQUE key the second blank row is refused:
+    `APPEND: refused -- 23000: the write would repeat unique key UQ_PO_LINE (PO_ID, LINE_NO)
+    = (blank), (blank), already held by record 5; nothing was written.` followed by
+    `Use TABLE ON, APPEND, REPLACE the key fields, COMMIT, or SQLSEL INSERT with the
+    values.` -- the trap the owner named on the blank card, now a refusal with its way out.
+  - A key with a part the write mints is skipped for that row, and its index is then left
+    stale (rebuilt at the next check) instead of re-stamped without the new row.
+  - KEYS: 10 of 11 arms (T7 new), guard G15 (two plain APPEND BLANKs on KPU: one lands,
+    one refused). Only T11 stays red (`indexes[].unique` is metadata until K5).
