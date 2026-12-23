@@ -50,14 +50,24 @@
 //     test_schemas.yaml): fields by type class (SQLite affinity), indexes by key
 //     field, and what the copy did not carry (primary key, relation, index).
 //   Bare DDICT reports STATUS, so the command behaves like a status-first inspector.
+//   The long-name DATA_DICTIONARY_* tables are the official dictionary (owner
+//     ruling 2026-12-22 PT, DQ-0097); every subcommand reads them. The DD* tables
+//     are a read-only record of the older set, whose rows were moved across with
+//     their IDs: OBJECTS FAMILY LEGACY lists them. A folder that has only DD*
+//     tables is still read.
 //   Alias bridge -- legacy DD* spellings preserved as compatibility names, resolved
-//     for owner lookup. The shared view preserves BOTH physical catalog families:
+//     for owner lookup:
 //       DDOBJECT -> DATA_DICTIONARY_OBJECTS
 //       DDATTR   -> DATA_DICTIONARY_OBJECT_ATTRIBUTES
 //       DDEDGE   -> DATA_DICTIONARY_RELATION_EDGES
 //       DDEVID   -> DATA_DICTIONARY_EVIDENCE_RECORDS
 //       DDGATE   -> DATA_DICTIONARY_GATE_RECORDS
 //       DDRUN    -> DATA_DICTIONARY_RUNS
+//       DDBASE   -> DATA_DICTIONARY_BASELINES
+//       DDSOURCE -> DATA_DICTIONARY_SOURCE_ARTIFACTS
+//       DDREVIEW -> DATA_DICTIONARY_REVIEW_RECORDS
+//       DDARTIF  -> DATA_DICTIONARY_RUN_ARTIFACTS
+//       DDPROFILE -> DATA_DICTIONARY_PROFILES
 //   Active roots: DBF dottalkpp/data/datadict; CDX dottalkpp/data/indexes/datadict;
 //     LMDB dottalkpp/data/lmdb/datadict.
 //   FIELDS keeps DDICT FIELDS DDOBJECT working while bridging DATA_DICTIONARY_OBJECTS.
@@ -92,7 +102,6 @@ role: command-implementation
 #include "common/path_state.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cctype>
 #include <cstdint>
 #include <filesystem>
@@ -125,24 +134,6 @@ using dottalk::datadict::FieldDef;
 using dottalk::helpdata::MessageId;
 using Row = dottalk::datadict::DDictRow;
  // DD-089E preview: helper namespace bridge
-
-struct TableInfo {
-    const char* name;
-};
-
-constexpr std::array<TableInfo, 11> kTables{{
-    TableInfo{"DDRUN"},
-    TableInfo{"DDBASE"},
-    TableInfo{"DDSOURCE"},
-    TableInfo{"DDOBJECT"},
-    TableInfo{"DDATTR"},
-    TableInfo{"DDEDGE"},
-    TableInfo{"DDEVID"},
-    TableInfo{"DDGATE"},
-    TableInfo{"DDREVIEW"},
-    TableInfo{"DDARTIF"},
-    TableInfo{"DDPROFILE"},
-}};
 
 // DD-089E preview: local helper `lower_copy` moved to datadict helper module.
 
@@ -225,8 +216,8 @@ std::string joined_owner_candidates(const std::vector<std::string>& candidates) 
     return out.str();
 }
 
-CatalogView load_catalog(const fs::path& dir) {
-    auto view = read_catalog_view(dir);
+CatalogView load_catalog(const fs::path& dir, CatalogScope scope = CatalogScope::Official) {
+    auto view = read_catalog_view(dir, scope);
     for (const auto& diagnostic : view.diagnostics)
         cli::cmdout::print_note("DDICT", "CATALOG_REVIEW: " + diagnostic);
     std::size_t legacy = 0, extended = 0;
@@ -256,15 +247,15 @@ void print_status() {
     cli::cmdout::print_message(
         MessageId::DDictDbfTablesLine,
         {{"present", std::to_string(stats.dbf_present)},
-         {"expected", std::to_string(kTables.size())}});
+         {"expected", std::to_string(ddict_catalog_bindings().size())}});
     cli::cmdout::print_message(
         MessageId::DDictDtxSidecarsLine,
         {{"present", std::to_string(stats.dtx_present)},
-         {"expected", std::to_string(kTables.size())}});
+         {"expected", std::to_string(ddict_catalog_bindings().size())}});
     cli::cmdout::print_message(
         MessageId::DDictDbfBytesLine,
         {{"bytes", std::to_string(stats.total_dbf_bytes)}});
-    if (stats.dbf_present == static_cast<int>(kTables.size()) && catalog.diagnostics.empty()) {
+    if (stats.dbf_present == static_cast<int>(ddict_catalog_bindings().size()) && catalog.diagnostics.empty()) {
         cli::cmdout::print_message(MessageId::DDictCatalogStatePresentLine);
     } else {
         cli::cmdout::print_message(MessageId::DDictCatalogStateReviewLine);
@@ -283,16 +274,26 @@ void print_tables() {
     cli::cmdout::print_message(MessageId::DDictTablesTitle);
     cli::cmdout::print_message(MessageId::DDictActiveCatalogLine, {{"path", dir.string()}});
     cli::cmdout::print_message(MessageId::DDictReadModeLine);
-    std::cout << cli::cmdout::message_text(MessageId::DDictTablesColumnHeader) << "\n"
-              << cli::cmdout::message_text(MessageId::DDictTablesDivider) << "\n";
     print_catalog_tables(load_catalog(dir));
-    for (const auto& t : kTables) {
-        fs::path dbf = dir / (std::string(t.name) + ".dbf");
-        fs::path dtx = dir / (std::string(t.name) + ".dtx");
+    // The header texts are laid out for the ten-character DD* names; widen the
+    // name column for the long ones.
+    constexpr std::size_t kNameWidth = 34, kOldNameWidth = 10;
+    auto widen = [&](std::string text, char fill) {
+        if (text.size() >= 2 + kOldNameWidth) text.insert(2 + kOldNameWidth, kNameWidth - kOldNameWidth, fill);
+        return text;
+    };
+    std::cout << widen(cli::cmdout::message_text(MessageId::DDictTablesColumnHeader), ' ') << "\n"
+              << widen(cli::cmdout::message_text(MessageId::DDictTablesDivider), '-') << "\n";
+    std::vector<std::string> names;
+    for (const auto& b : ddict_catalog_bindings()) names.push_back(b.x64_name);
+    for (const auto& b : ddict_catalog_bindings()) names.push_back(b.legacy_name);
+    for (const auto& name : names) {
+        fs::path dbf = dir / (name + ".dbf");
+        fs::path dtx = dir / (name + ".dtx");
         bool has_dbf = exists_quiet(dbf);
         bool has_dtx = exists_quiet(dtx);
         std::cout
-            << "  " << std::left << std::setw(10) << t.name
+            << "  " << std::left << std::setw(kNameWidth) << name
             << "  " << (has_dbf ? "YES" : "NO ")
             << "  " << (has_dtx ? "YES" : "NO ")
             << "  " << size_quiet(dbf)
@@ -792,7 +793,7 @@ void print_objects(std::istringstream& args) {
     }
 
     fs::path dir = find_catalog_dir();
-    const auto catalog = load_catalog(dir);
+    const auto catalog = load_catalog(dir, family_filter == "LEGACY" ? CatalogScope::Legacy : CatalogScope::Official);
     std::vector<Row> objects = catalog.rows("DDOBJECT");
     std::vector<Row> attrs = catalog.rows("DDATTR");
 
@@ -837,7 +838,7 @@ void print_objects(std::istringstream& args) {
     std::cout << cli::cmdout::message_text(MessageId::DDictObjectsColumnHeader) << "\n"
               << cli::cmdout::message_text(MessageId::DDictObjectsDivider) << "\n";
 
-    cli::cmdout::print_note("DDICT", "Trailing columns: FAMILY, OBJID. Use FAMILY X64 or FAMILY LEGACY to scope results.");
+    cli::cmdout::print_note("DDICT", "Trailing columns: FAMILY, OBJID. The long-name tables (X64) are the dictionary; FAMILY LEGACY shows the older read-only DD* record.");
     constexpr std::size_t kLimit = 80;
     std::size_t shown = 0;
     for (const Row* obj : selected) {
