@@ -170,6 +170,9 @@ inline std::vector<std::filesystem::path> same_stem_companions(const std::filesy
 
     // LMDB backend env for the public CDX container (optional, active LMDB root)
     files.push_back(dottalk::paths::resolve_lmdb_env_for_cdx(cdx));
+    // DQ-0149 K2: the key indexes, one LMDB env per key under <stem>.kix in
+    // the active LMDB root (cli/key_index.hpp).
+    files.push_back(dottalk::paths::resolve_lmdb_root() / (stem + ".kix"));
 
     // Single-index families with tag suffixes (students_lname.inx,
     // students_gpa.idx) in the active INDEXES root belong to the table too --
