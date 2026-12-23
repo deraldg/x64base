@@ -1,0 +1,112 @@
+; ============================================================
+; agent_cleanup_regression.dts -- REGRESSION RUN AGENT_CLEANUP (v1, 2026-12-22 PT)
+; AIF-204 agent objects, phase A3: the CLEANUP agent (a CHANGE agent).
+;
+; What is graded (AgentCleanupV1):
+;   AGC-T1  AGENT LIST and DESCRIBE AGENT CLEANUP: CLEANUP active, its contract.
+;   AGC-T2  TEMP DAYS 36500: nothing is old enough; the two fixture files are
+;           counted as newer, the data, lock, link-free and wscat sections listed.
+;   AGC-T3  TEMP DAYS 0 (dry run): the two files are candidates; nothing moves.
+;   AGC-T4  TEMP DAYS 0 APPLY: both moved to TMP/.trash/<run>; a second dry run
+;           finds no candidate; TRASH lists the run (2 files, 1030 bytes).
+;   AGC-T5  UNDO LAST (dry run), UNDO LAST APPLY: both put back, both
+;           byte-identical to the manifest (sha256); UNDO LAST again refused.
+;   AGC-T6  EMPTY (30 days: nothing), EMPTY DAYS 0 APPLY deletes the run;
+;           TRASH is empty again.
+;   AGC-T7  refusals: bad DAYS, unknown verb, unknown run, a path as a run
+;           name, APPLY on TRASH, and the interactive class in a script.
+;   AGC-T8  the run log's rows for every call above, refusals included.
+; The validator also reads both restored files and compares them byte for
+; byte with blob_bytes_v1.bin, the file they were copied from (independent of
+; the agent's own sha256 check).
+;
+; Never moved, each in its own section: the table AGCKEEP (closed: data), the
+; table AGCOPEN (open in area 2: in use), a stray index file orphan.cdx
+; (data), an LMDB folder env/ (data), notes.lock (in use), the regression
+; runner's wscat_run_1/ (its own 14-day sweep).
+;
+; NOT CLAIMED: age by real dates (DAYS 0 and 36500 keep the transcript the
+; same on every machine; the cutoff itself is checked live), links and
+; junctions (a script cannot make one; checked live on Linux), files held
+; open by another process on Windows (reported "not moved"), the y/N dialog
+; at a console (checked live).
+;
+; Fixture folder dbf/sandbox/agclean (gitignored), erased at the start and
+; LEFT at the end so the validator can read the restored files. Its run log
+; lives in that folder's agents/ (the TMP slot points there). Mints no
+; catalog row.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+WORKSPACE CLOSE ALL
+ERASE DIR dbf/sandbox/agclean CONFIRM
+
+COPY FILE blob_bytes_v1.bin TO dbf/sandbox/agclean/old1.log
+COPY FILE blob_bytes_v1.bin TO dbf/sandbox/agclean/sub/old2.txt
+COPY FILE blob_bytes_v1.bin TO dbf/sandbox/agclean/notes.lock
+COPY FILE blob_bytes_v1.bin TO dbf/sandbox/agclean/orphan.cdx
+COPY FILE blob_bytes_v1.bin TO dbf/sandbox/agclean/wscat_run_1/cat.txt
+COPY FILE blob_bytes_v1.bin TO dbf/sandbox/agclean/env/data.mdb
+
+SET PATH DBF dbf/sandbox/agclean
+SELECT 1
+CREATE X64 AGCKEEP (CODE C(4))
+USE
+SELECT 2
+CREATE X64 AGCOPEN (CODE C(4))
+SET PATH TMP dbf/sandbox/agclean
+
+FORMULA "AGENT-CLEANUP-REGRESSION-BEGIN"
+
+FORMULA "AGC-T1-BEGIN"
+AGENT LIST
+DESCRIBE AGENT CLEANUP
+FORMULA "AGC-T1-END"
+
+FORMULA "AGC-T2-BEGIN"
+AGENT CLEANUP TEMP DAYS 36500
+FORMULA "AGC-T2-END"
+
+FORMULA "AGC-T3-BEGIN"
+AGENT CLEANUP TEMP DAYS 0
+FORMULA "AGC-T3-END"
+
+FORMULA "AGC-T4-BEGIN"
+AGENT CLEANUP TEMP DAYS 0 APPLY
+AGENT CLEANUP TEMP DAYS 0
+AGENT CLEANUP TRASH
+FORMULA "AGC-T4-END"
+
+FORMULA "AGC-T5-BEGIN"
+AGENT CLEANUP UNDO LAST
+AGENT CLEANUP UNDO LAST APPLY
+AGENT CLEANUP UNDO LAST APPLY
+FORMULA "AGC-T5-END"
+
+FORMULA "AGC-T6-BEGIN"
+AGENT CLEANUP EMPTY
+AGENT CLEANUP EMPTY DAYS 0 APPLY
+AGENT CLEANUP TRASH
+FORMULA "AGC-T6-END"
+
+FORMULA "AGC-T7-BEGIN"
+AGENT CLEANUP TEMP DAYS x
+AGENT CLEANUP TEMP DAYS 36501
+AGENT CLEANUP BOGUS
+AGENT CLEANUP UNDO NOSUCH
+AGENT CLEANUP UNDO ../agents APPLY
+AGENT CLEANUP TRASH APPLY
+AGENT CLEANUP
+FORMULA "AGC-T7-END"
+
+SELECT 3
+USE dbf/sandbox/agclean/agents/SYSAGENTRUN
+FORMULA "AGC-T8-BEGIN"
+SQLSEL SELECT AGENT, CLASS, APPLY, VERDICT, ITEMS FROM SYSAGENTRUN
+FORMULA "AGC-T8-END"
+
+FORMULA "AGENT-CLEANUP-REGRESSION-END"
+
+SET PATH TMP tmp
+SET PATH DBF dbf
+WORKSPACE CLOSE ALL
