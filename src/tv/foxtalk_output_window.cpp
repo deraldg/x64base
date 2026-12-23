@@ -22,7 +22,7 @@ namespace foxtalk {
 
 FoxtalkOutputWindow::FoxtalkOutputWindow(const TRect& bounds, const char* title, ushort number)
     : TWindowInit(&FoxtalkWindow::initSwitchFrame)
-    , FoxtalkWindow(bounds, title, number)
+    , FoxtalkWindow(bounds, title, number, "Output")
 {
     flags |= (wfMove | wfGrow | wfZoom);
     growMode = gfGrowAll;
