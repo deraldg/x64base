@@ -169,6 +169,7 @@
 #include <memory>
 
 #include "xbase.hpp"
+#include "xbase/code_page.hpp"
 #include "xbase_64.hpp"
 #include "xbase/dbf_create.hpp"
 #include "common/disk_case.hpp"
@@ -461,6 +462,7 @@ static void remove_conversion_artifacts(const std::filesystem::path& dst_dbf) {
         dir / (stem + ".dbt"),
         dir / (stem + ".fpt"),
         dir / (stem + ".dti.json"),
+        dir / (stem + ".cpg"),
     };
 
     for (const auto& p : files) {
@@ -635,6 +637,12 @@ static bool logical_copy_to_as(const DbArea& src,
     }
 
     if (!xbase::dbf_create::create_dbf(dstp.string(), specs, flavor, err)) {
+        return false;
+    }
+    // The rows below keep the source's stored bytes, so the target names the
+    // source's code page (DQ-0243).
+    if (!xbase::codepage::carry(src.filename(), dstp.string(), err)) {
+        err = "COPY TO AS: " + err;
         return false;
     }
 
@@ -894,7 +902,8 @@ static bool resolve_ws_roots(const std::string& name, WsRoots& out, std::string&
 // under IDXROOT, and was listed as an index container until then, so COPY
 // TABLE without WITH INDEXES left it behind and the copy read blank memos
 // (the trap R151 recorded).
-static const char* const kTableCompanions[] = { ".dbt", ".fpt", ".dtx" };
+// .cpg is the code page override (DQ-0243): without it the copy reads wrong.
+static const char* const kTableCompanions[] = { ".dbt", ".fpt", ".dtx", ".cpg" };
 
 // Index containers sit under IDXROOT. All of them travel; see the AIF-099 note
 // above for why none of them is judged.
@@ -1613,7 +1622,8 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
         // copy without it reads blank memos (2026-12-08). If it cannot
         // travel, take the copied DBF back out so nothing half-made remains.
         std::string carried;
-        if (!carry_memo_store(a, dstp, err, &carried)) {
+        if (!xbase::codepage::carry(a.filename(), dstp.string(), err) ||   // DQ-0243
+            !carry_memo_store(a, dstp, err, &carried)) {
             std::error_code rm_ec;
             std::filesystem::remove(dstp, rm_ec);
             ::cli::cmdout::print_message(

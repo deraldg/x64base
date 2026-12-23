@@ -12,6 +12,7 @@
 #include "xbase.hpp"
 #include "xbase_64.hpp"
 #include "xbase/x64_memo_slot.hpp"
+#include "xbase/code_page.hpp"
 #include "xbase/fpt_reader.hpp"
 #include "memo/memo_auto.hpp"
 #include "memo/memostore.hpp"
@@ -344,7 +345,8 @@ std::string resolve_screen_value(xbase::DbArea& area,
     const auto& fields = area.fields();
     if (field1 < 1 || field1 > static_cast<int>(fields.size())) return shown;
     const char t = fields[static_cast<std::size_t>(field1 - 1)].type;
-    if ((t != 'M' && t != 'm') || !not_text(shown)) return shown;
+    if ((t != 'M' && t != 'm') || !not_text(shown))
+        return xbase::codepage::field_text(area, field1, std::move(shown));   // DQ-0243
     return std::string("<") + picture_kind(shown) + " " + std::to_string(shown.size()) + " bytes>";
 }
 

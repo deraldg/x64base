@@ -104,5 +104,29 @@ Still open, filed as their own items:
 - DQ-0240 LIST/DISPLAY/GO BOTTOM on a 0-record table: Internal error.
 - DQ-0241 DISPLAY prints binary memo content raw.
 - DQ-0242 VFP W (blob) fields not read from the .fpt (see DQ-0084).
-- DQ-0243 DBF code page byte not honored on read (needs rulings).
+- DQ-0243 DBF code page byte not honored on read (see the next section).
 - DQ-0244 Read-only .cdx/.ntx/.dbc/.add: scoping, parked.
+
+## Code page on read (DQ-0243, ruled 2026-12-22 PT)
+
+Owner ruling 2026-12-22 PT: read each DBF file in its own code page, with an
+override for a mislabelled file. No file on disk is rewritten.
+
+How a text value (types C, V, M) is read, first match wins:
+
+1. The override: a `<table>.cpg` file beside the table (the ESRI and GDAL
+   convention), written by `CODEPAGE TO <page>`.
+2. Text that is already valid UTF-8 is left alone. Measured 2026-12-22 PT over
+   the 266 DBFs in git: 193 x64 tables carry header byte 0x03 (Windows-1252),
+   and every accented value found in them is UTF-8 (Chinook, Northwind). The
+   header alone would have garbled them.
+3. The header byte (offset 29). A blank or unknown byte reads as Windows-1252.
+
+Single-byte pages only: DOS 437, 737, 850, 852, 857, 861, 865, 866, Windows
+874, 1250 to 1256. A double-byte page is refused by CODEPAGE and shown as
+stored. COPY, SORT and ERASE treat the `.cpg` as part of the table.
+
+Limits: searches, indexes and writes still use the stored bytes, so typing
+`Forets` with its accent does not find a row stored in Windows-1252, and
+REPLACE stores what was typed (UTF-8). Code: `include/xbase/code_page.hpp`;
+column width: `include/cli/text_cells.hpp`.
