@@ -279,7 +279,7 @@ int main()
         b[at] = static_cast<unsigned char>(xbase::X64_FIELD_FLAG_NULLABLE | xbase::X64_FIELD_FLAG_PRIMARY); });
     tamper("unknown_field_flag", [&](auto& b) {
         const std::size_t at = meta_entry_flags_pos(b, nfields, 3);       // AMT
-        b[at] = 0x80; });
+        b[at + 1] = 0x01; });   // 0x0100: bits 4..7 now carry a key position (DQ-0149 K1)
     // Stands in for an OLDER binary meeting 0x10: a table flag this binary does
     // not know must refuse, exactly as a pre-P1 binary refuses HAS_NULL_BITMAP.
     tamper("unknown_table_flag", [&](auto& b) { put32(b, f_at, get32(b, f_at) | 0x80000000u); });
@@ -287,6 +287,77 @@ int main()
     check(xbase::DBF64_FLAG_HAS_NULL_BITMAP == 0x10 &&
           (xbase::DBF64_KNOWN_TABLE_FLAGS & 0x10) != 0,
           "D HAS_NULL_BITMAP is 0x10 and is known to this binary");
+
+    // ---- E. DQ-0149 K1: a composite primary key ----------------------------
+    {
+        using xbase::X64_FIELD_FLAG_PRIMARY;
+        using xbase::X64_FIELD_FLAG_NULLABLE;
+        const fs::path kp = dir / "kp.dbf";
+        std::vector<dc::FieldSpec> kf = {{"PL", 'N', 6, 0}, {"TR", 'N', 6, 0}, {"NOTE", 'C', 10, 0}};
+        kf[2].nullable = true;
+        check(dc::create_dbf(kp.string(), kf, dc::Flavor::X64, err), "E create keyed x64 table");
+        const std::uint16_t P = X64_FIELD_FLAG_PRIMARY;
+        {
+            xbase::DbArea a;
+            a.open(kp.string());
+            std::string pe;
+            check(a.setPrimaryKeyDurable({2, 1}, &pe), "E two-field key stamped (TR, PL)");
+            check(a.primaryFieldIndex() == 0, "E composite parts are not the one-field key");
+            check(a.primaryKeyFields() == std::vector<int>({2, 1}), "E key order kept in memory");
+            check(!a.setPrimaryKeyDurable({1, 3}, &pe), "E nullable part refused");
+            check(!a.setPrimaryKeyDurable({1, 1}, &pe), "E repeated part refused");
+            check(a.primaryKeyFields() == std::vector<int>({2, 1}), "E refusals changed nothing");
+            a.close();
+        }
+        {
+            const auto b = slurp(kp);
+            const auto mf = meta_flags(b, 3);
+            check(mf[0] == (P | (2u << 4)) && mf[1] == (P | (1u << 4)) && mf[2] == X64_FIELD_FLAG_NULLABLE,
+                  "E X64M flags on disk: PL = PRIMARY|pos 2, TR = PRIMARY|pos 1");
+            std::string why;
+            check(!refused(kp, why), "E table with a composite key opens");
+        }
+        {
+            xbase::DbArea a;
+            a.open(kp.string());
+            check(a.primaryKeyFields() == std::vector<int>({2, 1}), "E key survives close and reopen");
+            std::string pe;
+            check(a.setFieldPrimaryDurable(1, true, &pe), "E one-field stamp replaces the composite key");
+            check(a.primaryFieldIndex() == 1 && a.primaryKeyFields() == std::vector<int>({1}),
+                  "E one-field key reads as before");
+            a.close();
+            const auto b = slurp(kp);
+            const auto mf = meta_flags(b, 3);
+            check(mf[0] == P && mf[1] == 0, "E positions cleared; one-field key written as before");
+        }
+        {
+            xbase::DbArea a;
+            a.open(kp.string());
+            std::string pe;
+            check(a.setPrimaryKeyDurable({1, 2}, &pe), "E restamp (PL, TR)");
+            a.close();
+        }
+        const auto kgood = slurp(kp);
+        auto ktamper = [&](const char* name, const std::function<void(std::vector<unsigned char>&)>& f) {
+            auto b = kgood;
+            f(b);
+            const fs::path p = dir / (std::string("k_") + name + ".dbf");
+            spit(p, b);
+            std::string why;
+            const bool r = refused(p, why);
+            check(r, std::string("E refuses: ") + name + (r ? "  [" + why + "]" : ""));
+        };
+        auto setf = [&](std::vector<unsigned char>& b, int entry0, std::uint16_t v) {
+            const std::size_t at = meta_entry_flags_pos(b, 3, entry0);
+            b[at] = static_cast<unsigned char>(v & 0xFF);
+            b[at + 1] = static_cast<unsigned char>(v >> 8);
+        };
+        ktamper("position_without_primary", [&](auto& b) { setf(b, 2, static_cast<std::uint16_t>(X64_FIELD_FLAG_NULLABLE | (3u << 4))); });
+        ktamper("same_position_twice", [&](auto& b) { setf(b, 1, static_cast<std::uint16_t>(P | (1u << 4))); });
+        ktamper("one_part_composite", [&](auto& b) { setf(b, 1, 0); });
+        ktamper("one_field_mark_beside_parts", [&](auto& b) { setf(b, 1, P); });
+        ktamper("positions_with_a_gap", [&](auto& b) { setf(b, 1, static_cast<std::uint16_t>(P | (3u << 4))); });
+    }
 
     fs::remove_all(dir, ec);
     std::printf("%s: %d failure(s)\n", g_fail ? "FAIL" : "PASS", g_fail);

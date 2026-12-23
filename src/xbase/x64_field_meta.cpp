@@ -30,6 +30,7 @@
 #include "xbase.hpp"
 #include "xbase_64.hpp"
 
+#include <cctype>
 #include <cstddef>
 #include <cstring>
 #include <string>
@@ -48,18 +49,51 @@ void set_err(std::string* err, const char* text) { if (err) *err = text; }
 
 int DbArea::primaryFieldIndex() const noexcept
 {
+    // DQ-0149 K1: only the ONE-FIELD key (position 0). A composite key's parts
+    // carry positions 1..N and are reported by primaryKeyFields() alone, so
+    // nothing that enforces or mints a key changes meaning before K3.
     const int n = static_cast<int>(_fields.size());
     for (int f = 1; f <= n; ++f) {
-        if (x64_field_is_primary(_fields[static_cast<std::size_t>(f - 1)].x64_flags)) {
+        const std::uint16_t fl = _fields[static_cast<std::size_t>(f - 1)].x64_flags;
+        if (x64_field_is_primary(fl) && x64_field_key_seq(fl) == 0) {
             return f;
         }
     }
     return 0;
 }
 
+std::vector<int> DbArea::primaryKeyFields() const
+{
+    const int one = primaryFieldIndex();
+    if (one > 0) return {one};
+    std::vector<int> by_seq(X64_PRIMARY_KEY_MAX_PARTS + 1, 0);
+    const int n = static_cast<int>(_fields.size());
+    for (int f = 1; f <= n; ++f) {
+        const std::uint16_t fl = _fields[static_cast<std::size_t>(f - 1)].x64_flags;
+        if (!x64_field_is_primary(fl)) continue;
+        const unsigned seq = x64_field_key_seq(fl);
+        if (seq >= 1 && seq <= X64_PRIMARY_KEY_MAX_PARTS) by_seq[seq] = f;
+    }
+    std::vector<int> out;
+    for (unsigned q = 1; q <= X64_PRIMARY_KEY_MAX_PARTS; ++q) {
+        if (by_seq[q] == 0) break;   // the reader refuses gaps, so this is the end
+        out.push_back(by_seq[q]);
+    }
+    return out;
+}
+
 bool DbArea::setFieldPrimaryDurable(int field1, bool make_primary, std::string* err)
 {
+    if (!make_primary) return setPrimaryKeyDurable({}, err);
+    return setPrimaryKeyDurable({field1}, err);
+}
+
+bool DbArea::setPrimaryKeyDurable(const std::vector<int>& parts, std::string* err)
+{
     if (err) err->clear();
+    const bool make_primary = !parts.empty();
+    const bool composite = parts.size() >= 2;
+    const int field1 = make_primary ? parts.front() : 0;
     if (_read_only) {
         set_err(err, "table is read-only");
         return false;
@@ -81,8 +115,38 @@ bool DbArea::setFieldPrimaryDurable(int field1, bool make_primary, std::string* 
     }
 
     const int nfields = static_cast<int>(_fields.size());
-    if (make_primary && (field1 < 1 || field1 > nfields)) {
-        set_err(err, "field index is out of range");
+    if (parts.size() > X64_PRIMARY_KEY_MAX_PARTS) {
+        set_err(err, "a primary key may have at most 15 fields");
+        return false;
+    }
+    std::vector<unsigned> seq_of(static_cast<std::size_t>(nfields) + 1, 0);  // 0 = not a part
+    std::vector<bool> is_part(static_cast<std::size_t>(nfields) + 1, false);
+    std::uint64_t key_bytes = 0;
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        const int p = parts[i];
+        if (p < 1 || p > nfields) {
+            set_err(err, "field index is out of range");
+            return false;
+        }
+        if (is_part[static_cast<std::size_t>(p)]) {
+            set_err(err, "a field is named twice in the primary key");
+            return false;
+        }
+        is_part[static_cast<std::size_t>(p)] = true;
+        if (composite) {
+            seq_of[static_cast<std::size_t>(p)] = static_cast<unsigned>(i + 1);
+            const auto& fd = _fields[static_cast<std::size_t>(p - 1)];
+            const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(fd.type)));
+            if (t == 'M' || t == 'G' || t == 'P' || t == 'W' || t == 'B') {
+                set_err(err, "a memo, general, picture or blob field cannot be part of a key");
+                return false;
+            }
+            key_bytes += static_cast<std::uint64_t>(fd.length) + 1u;
+        }
+    }
+    if (composite && key_bytes > 511u) {
+        set_err(err, "the key's fields are too long together: the key may be at most 511 "
+                     "bytes (each field's length plus one)");
         return false;
     }
 
@@ -144,10 +208,13 @@ bool DbArea::setFieldPrimaryDurable(int field1, bool make_primary, std::string* 
         slots.push_back(Slot{e.field_index, e.flags, pos + kEntryFlagsOffset});
     }
 
-    bool target_found = !make_primary;
-    for (const Slot& s : slots) {
-        if (make_primary && static_cast<int>(s.index) == field1) target_found = true;
+    bool target_found = true;
+    for (const int p : parts) {
+        bool found = false;
+        for (const Slot& s : slots) if (static_cast<int>(s.index) == p) found = true;
+        if (!found) target_found = false;
     }
+    (void)field1;
     if (!target_found) {
         set_err(err, "that field has no entry in this table's metadata block, so "
                      "there is nowhere durable to record the designation");
@@ -158,7 +225,8 @@ bool DbArea::setFieldPrimaryDurable(int field1, bool make_primary, std::string* 
     // reader refuses a table whose X64M says both. Refused BEFORE any byte is
     // written, so a refusal leaves the table exactly as it was.
     for (const Slot& s : slots) {
-        if (make_primary && static_cast<int>(s.index) == field1 &&
+        if (s.index >= 1 && static_cast<int>(s.index) <= nfields &&
+            is_part[static_cast<std::size_t>(s.index)] &&
             x64_field_is_nullable(s.flags)) {
             set_err(err, "that field was declared NULL; a PRIMARY key field may not "
                          "be nullable");
@@ -173,11 +241,18 @@ bool DbArea::setFieldPrimaryDurable(int field1, bool make_primary, std::string* 
     // bit standing would produce a table with two, and primaryFieldIndex()
     // would then answer with whichever came first.
     for (const Slot& s : slots) {
-        const bool want_primary =
-            make_primary && static_cast<int>(s.index) == field1;
-        std::uint16_t next = s.flags;
-        if (want_primary) next |= X64_FIELD_FLAG_PRIMARY;
-        else              next = static_cast<std::uint16_t>(next & ~X64_FIELD_FLAG_PRIMARY);
+        const bool in_range = s.index >= 1 && static_cast<int>(s.index) <= nfields;
+        const bool want_primary = in_range && is_part[static_cast<std::size_t>(s.index)];
+        // Clear PRIMARY and the position from every entry, then set them on
+        // the parts: a second stamp MOVES the key, whatever shape it had.
+        std::uint16_t next = static_cast<std::uint16_t>(
+            s.flags & ~(X64_FIELD_FLAG_PRIMARY | X64_FIELD_KEYSEQ_MASK));
+        if (want_primary) {
+            next |= X64_FIELD_FLAG_PRIMARY;
+            next |= static_cast<std::uint16_t>(
+                (seq_of[static_cast<std::size_t>(s.index)] << X64_FIELD_KEYSEQ_SHIFT) &
+                X64_FIELD_KEYSEQ_MASK);
+        }
 
         if (next == s.flags) continue;
 
@@ -254,9 +329,14 @@ bool DbArea::setFieldPrimaryDurable(int field1, bool make_primary, std::string* 
     // outlives a failed write is the same defect this whole change exists to
     // remove, one layer up.
     for (int f = 1; f <= nfields; ++f) {
-        std::uint16_t cur = _fields[static_cast<std::size_t>(f - 1)].x64_flags;
-        if (make_primary && f == field1) cur |= X64_FIELD_FLAG_PRIMARY;
-        else cur = static_cast<std::uint16_t>(cur & ~X64_FIELD_FLAG_PRIMARY);
+        std::uint16_t cur = static_cast<std::uint16_t>(
+            _fields[static_cast<std::size_t>(f - 1)].x64_flags &
+            ~(X64_FIELD_FLAG_PRIMARY | X64_FIELD_KEYSEQ_MASK));
+        if (is_part[static_cast<std::size_t>(f)]) {
+            cur |= X64_FIELD_FLAG_PRIMARY;
+            cur |= static_cast<std::uint16_t>(
+                (seq_of[static_cast<std::size_t>(f)] << X64_FIELD_KEYSEQ_SHIFT) & X64_FIELD_KEYSEQ_MASK);
+        }
         _fields[static_cast<std::size_t>(f - 1)].x64_flags = cur;
     }
 

@@ -876,35 +876,67 @@ static bool validate_schema_v1_contract(const json& schema,
     }
 
     // "primary_key" (2026-12-17, owner card "Primary keys, declared in DDL"):
-    // the SQL shape, an array of field names, but x64 stores ONE key field
-    // (X64_FIELD_FLAG_PRIMARY, never nullable), so exactly one is accepted.
+    // the SQL shape, an array of field names. DQ-0149 K1 (2026-12-23 PT): 1 to
+    // 15 fields, in key order. Each must be declared, appear once, not be
+    // nullable and not be a memo/general/picture/blob; the parts' lengths plus
+    // one byte each may total at most 511 (ruling K-i, the LMDB key limit).
     if (schema.contains("primary_key")) {
         const json& pk = schema["primary_key"];
         if (!pk.is_array()) {
             add_validation_error(errors, "$.primary_key",
                                  "expected array, got " + json_type_name(pk));
-        } else if (pk.size() != 1) {
+        } else if (pk.empty()) {
+            add_validation_error(errors, "$.primary_key", "expected at least one field name");
+        } else if (pk.size() > 15) {
             add_validation_error(errors, "$.primary_key",
-                                 "x64 stores one primary key field; a key of " +
-                                     std::to_string(pk.size()) + " fields is refused");
-        } else if (!pk[0].is_string() || pk[0].get<std::string>().empty()) {
-            add_validation_error(errors, "$.primary_key[0]", "expected a field name");
+                                 "a primary key may have at most 15 fields; this one has " +
+                                     std::to_string(pk.size()));
         } else {
-            const std::string ref = up(pk[0].get<std::string>());
-            if (!field_names.empty() && field_names.find(ref) == field_names.end()) {
-                add_validation_error(errors, "$.primary_key[0]",
-                                     "field reference is not declared in $.fields");
-            }
-            if (schema.contains("fields") && schema["fields"].is_array()) {
-                for (const auto& fld : schema["fields"]) {
-                    if (!fld.is_object() || !fld.contains("name") || !fld["name"].is_string()) continue;
-                    if (up(fld["name"].get<std::string>()) != ref) continue;
-                    if (fld.contains("nullable") && fld["nullable"].is_boolean() &&
-                        fld["nullable"].get<bool>()) {
-                        add_validation_error(errors, "$.primary_key[0]",
-                                             "a primary key field may not be nullable");
+            std::set<std::string> seen;
+            unsigned long long key_bytes = 0;
+            for (std::size_t k = 0; k < pk.size(); ++k) {
+                const std::string kpath = "$.primary_key[" + std::to_string(k) + "]";
+                if (!pk[k].is_string() || pk[k].get<std::string>().empty()) {
+                    add_validation_error(errors, kpath, "expected a field name");
+                    continue;
+                }
+                const std::string ref = up(pk[k].get<std::string>());
+                if (!seen.insert(ref).second) {
+                    add_validation_error(errors, kpath, "field is named twice in the primary key");
+                    continue;
+                }
+                if (!field_names.empty() && field_names.find(ref) == field_names.end()) {
+                    add_validation_error(errors, kpath,
+                                         "field reference is not declared in $.fields");
+                }
+                if (schema.contains("fields") && schema["fields"].is_array()) {
+                    for (const auto& fld : schema["fields"]) {
+                        if (!fld.is_object() || !fld.contains("name") || !fld["name"].is_string()) continue;
+                        if (up(fld["name"].get<std::string>()) != ref) continue;
+                        if (fld.contains("nullable") && fld["nullable"].is_boolean() &&
+                            fld["nullable"].get<bool>()) {
+                            add_validation_error(errors, kpath,
+                                                 "a primary key field may not be nullable");
+                        }
+                        if (pk.size() >= 2) {
+                            const std::string ft = (fld.contains("type") && fld["type"].is_string())
+                                                       ? up(fld["type"].get<std::string>()) : std::string();
+                            if (ft == "M" || ft == "G" || ft == "P" || ft == "W" || ft == "B" ||
+                                ft == "MEMO" || ft == "BLOB" || ft == "GENERAL" || ft == "PICTURE") {
+                                add_validation_error(errors, kpath,
+                                                     "a memo, general, picture or blob field cannot be part of a key");
+                            }
+                            if (fld.contains("length") && fld["length"].is_number_unsigned())
+                                key_bytes += fld["length"].get<unsigned long long>() + 1ull;
+                        }
                     }
                 }
+            }
+            if (pk.size() >= 2 && key_bytes > 511ull) {
+                add_validation_error(errors, "$.primary_key",
+                                     "the key's fields are too long together: " +
+                                         std::to_string(key_bytes) +
+                                         " bytes (each length plus one), at most 511");
             }
         }
     }
@@ -1092,16 +1124,24 @@ static json load_schema_relation_declarations(const fs::path& schema_path) {
 // The schema's declared primary key field, or "" when it declares none.
 // Throws on a shape VALIDATE would refuse, so CREATE never writes a table
 // whose key it then cannot stamp.
-static std::string load_schema_primary_key(const fs::path& schema_path) {
+static std::vector<std::string> load_schema_primary_key(const fs::path& schema_path) {
     std::ifstream f(schema_path);
     if (!f) throw std::runtime_error("cannot open schema: " + s8(schema_path));
     json j = json::parse(f, nullptr, true, true);
     if (!j.contains("primary_key")) return {};
     const json& pk = j["primary_key"];
-    if (!pk.is_array() || pk.size() != 1 || !pk[0].is_string() || pk[0].get<std::string>().empty())
-        throw std::runtime_error("schema 'primary_key' must be an array of one field name "
-                                 "(x64 stores one key field); run DDL VALIDATE for detail");
-    return pk[0].get<std::string>();
+    // DQ-0149 K1: 1 to 15 field names, in key order.
+    if (!pk.is_array() || pk.empty() || pk.size() > 15)
+        throw std::runtime_error("schema 'primary_key' must be an array of 1 to 15 field names; "
+                                 "run DDL VALIDATE for detail");
+    std::vector<std::string> out;
+    for (const auto& e : pk) {
+        if (!e.is_string() || e.get<std::string>().empty())
+            throw std::runtime_error("schema 'primary_key' must hold field names; "
+                                     "run DDL VALIDATE for detail");
+        out.push_back(e.get<std::string>());
+    }
+    return out;
 }
 
 static json load_schema_index_declarations(const fs::path& schema_path,
@@ -1239,12 +1279,14 @@ static int ddl_create_dbf_real(
     std::vector<FieldDef> fields;
     json declared_indexes = json::array();
     json declared_relations = json::array();
-    std::string declared_pk;
+    std::vector<std::string> declared_pk_parts;   // DQ-0149 K1: key order
+    std::string declared_pk;                      // the parts joined, for messages
     try {
         fields = parse_fields_from_schema(schema, flavor);
         declared_indexes = load_schema_index_declarations(schema, flavor);
         declared_relations = load_schema_relation_declarations(schema);
-        declared_pk = load_schema_primary_key(schema);
+        declared_pk_parts = load_schema_primary_key(schema);
+        for (const auto& p : declared_pk_parts) declared_pk += (declared_pk.empty() ? "" : ", ") + p;
     } catch (const std::exception& ex) {
         std::cout << "DDL CREATE DBF: " << ex.what() << "\n";
         return 1;
@@ -1254,26 +1296,35 @@ static int ddl_create_dbf_real(
     // header after the rows are in. A flavor with nowhere to put it would turn
     // a constraint into a convention in silence, so that is refused, as is a
     // key on a field that is not there or may be NULL. All before any write.
-    int pk_field1 = 0;
-    if (!declared_pk.empty()) {
+    std::vector<int> pk_fields1;   // DQ-0149 K1: 1-based, in key order
+    if (!declared_pk_parts.empty()) {
         if (flavor != DbfFlavor::X64) {
             std::cout << "DDL CREATE DBF: REFUSED -- the schema declares primary_key "
                       << declared_pk << ", and only an X64 table can store a primary key; "
                       << ddl_flavor_name(flavor) << " has nowhere to record it. Nothing was written.\n";
             return 1;
         }
-        for (std::size_t i = 0; i < fields.size(); ++i) {
-            if (up(fields[i].name) == up(declared_pk)) { pk_field1 = static_cast<int>(i) + 1; break; }
-        }
-        if (pk_field1 == 0) {
-            std::cout << "DDL CREATE DBF: REFUSED -- primary_key " << declared_pk
-                      << " is not a field of this schema. Nothing was written.\n";
-            return 1;
-        }
-        if (fields[pk_field1 - 1].nullable) {
-            std::cout << "DDL CREATE DBF: REFUSED -- primary_key " << declared_pk
-                      << " is declared nullable; a primary key field may not be. Nothing was written.\n";
-            return 1;
+        for (const auto& part : declared_pk_parts) {
+            int f1 = 0;
+            for (std::size_t i = 0; i < fields.size(); ++i) {
+                if (up(fields[i].name) == up(part)) { f1 = static_cast<int>(i) + 1; break; }
+            }
+            if (f1 == 0) {
+                std::cout << "DDL CREATE DBF: REFUSED -- primary_key " << part
+                          << " is not a field of this schema. Nothing was written.\n";
+                return 1;
+            }
+            if (fields[f1 - 1].nullable) {
+                std::cout << "DDL CREATE DBF: REFUSED -- primary_key " << part
+                          << " is declared nullable; a primary key field may not be. Nothing was written.\n";
+                return 1;
+            }
+            if (std::find(pk_fields1.begin(), pk_fields1.end(), f1) != pk_fields1.end()) {
+                std::cout << "DDL CREATE DBF: REFUSED -- primary_key names " << part
+                          << " twice. Nothing was written.\n";
+                return 1;
+            }
+            pk_fields1.push_back(f1);
         }
     }
 
@@ -1455,13 +1506,13 @@ static int ddl_create_dbf_real(
     // declares one is describing keys the source already holds (PRESERVE,
     // R142). The next APPEND mints above the loaded maximum. A stamp that
     // fails removes what this CREATE wrote, like a refused seed.
-    if (pk_field1 > 0) {
+    if (!pk_fields1.empty()) {
         std::string stamp_err;
         bool stamped = false;
         try {
             xbase::DbArea key_area;
             key_area.open(s8(out_dbf));
-            stamped = key_area.setFieldPrimaryDurable(pk_field1, true, &stamp_err);
+            stamped = key_area.setPrimaryKeyDurable(pk_fields1, &stamp_err);
             key_area.close();
         } catch (const std::exception& ex) {
             stamp_err = ex.what();
@@ -1515,7 +1566,13 @@ static int ddl_create_dbf_real(
         // 2026-12-16 by the Cascade sample app: 30 Cascade schemas declare
         // relations, all 43 .ddl.json sidecars said []).
         ddl["relations"] = declared_relations;
-        if (!declared_pk.empty()) ddl["primary_key"] = json::array({declared_pk});
+        if (!declared_pk_parts.empty()) {
+            json pkj = json::array();
+            for (const auto& p : declared_pk_parts) pkj.push_back(p);
+            ddl["primary_key"] = std::move(pkj);
+            // DQ-0149 K1: a composite key is declared, not enforced, until K3.
+            if (declared_pk_parts.size() >= 2) ddl["primary_key_enforced"] = false;
+        }
 
         json notes = json::array();
         notes.push_back("DBF header written");
@@ -1645,7 +1702,10 @@ static int ddl_create_dbf_real(
     // Shown only when the schema declares relations, so every existing
     // CREATE line stays as it was (2026-12-16 PT, Cascade sample app).
     // Shown only when the schema declares a key (2026-12-17), same reason.
-    if (!declared_pk.empty()) ok << "\n  primary_key = " << declared_pk;
+    if (!declared_pk.empty()) {
+        ok << "\n  primary_key = " << declared_pk;
+        if (declared_pk_parts.size() >= 2) ok << " (declared; duplicates are not refused yet)";
+    }
     if (emit_sidecars && !declared_relations.empty())
         ok << "\n  relations = " << declared_relations.size() << " (copied into " << table << ".ddl.json)";
     ok << "\n";
