@@ -105,11 +105,12 @@ runtime probe. "Root" is the path slot it resolves under.
 | 20 | FIELDMGR scratch | `<stem>.__fldtmp.dbf`, `.__fldbak.dbf` | DBF | scratch / backup | Registered in `scratch_sidecar.hpp`; `__fldbak` is KEPT. |
 | 21 | Field rules (today) | `SCHEMAS/tables/<TABLE>.rules`, shared `SCHEMAS/rules.meta` | SCHEMAS (walked up from the DBF) | rule binding | Keyed by table NAME. |
 | 22 | Field rules (ruled) | rows in `SYSRULEBIND` (and the rules they cite in `SYSRULE`) | per-database catalog | row-member | New. |
-| 23 | Key declarations (R139) | rows in a key catalog | catalog | row-member | Ruled, not built. |
+| 23 | Key declarations (R139) | rows in `SYSKEY` + `SYSKEYFLD` (UNIQUE keys); the PRIMARY key stays in the x64 header | per-database catalog | row-member | Built 2026-12-23 PT, DQ-0149 K1 (`src/cli/key_catalog.cpp`). |
 | 24 | Workspace references | `AREA` lines in saved postures; MINIDB payloads | workspace catalog | row-member / copy | A saved posture names the table by path. |
 | 25 | DDICT rows | rows keyed `DDICT:<family>:<table>:<id>` | DDICT catalog | row-member | Documentary. |
 | 26 | Relations | `.relations/relations.json` entries naming the table | cwd | row-member | `relations_boot.cpp` |
 | 27 | RAM CDX stale mark | `<stem>.cdx.stale` | INDEXES (RAM disk only) | index state | Added 2026-12-17 PT, ruling D2 A (AIF-202). One byte, written by the first edit after a build of a native CDX on the RAM disk, read on open, removed by REINDEX CDX; `src/xindex/cdx_native_backend.cpp`. Listed in `table_companions.hpp`. |
+| 28 | Key indexes | `<stem>.kix/<KEY_NAME>/` (one LMDB env per key, plus `stamp.txt`) | LMDB root | index state (derived) | Added 2026-12-23 PT, DQ-0149 K2 (owner card "Key index of its own"). One per multi-field PRIMARY key (`PK_<TABLE>`) and per UNIQUE key in SYSKEY; built and rebuilt by `VALIDATE UNIQUE KEY` when the stamp is stale; `src/cli/key_index.cpp`. Listed in `table_companions.hpp`, so ERASE removes it. |
 
 Not members (checked and excluded): `.erz` ersatz profiles, `.dtschema(s)`
 postures (they reference tables, row 24), `X64MemoStore`'s `.lob`/`.meta`

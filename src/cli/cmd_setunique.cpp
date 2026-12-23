@@ -34,7 +34,8 @@
 //   SET UNIQUE FIELD <name> PRIMARY
 //
 // notes:
-//   SET UNIQUE with no arguments lists current unique fields.
+//   SET UNIQUE with no arguments lists current unique fields, then (DQ-0149
+//     K2) the table's multi-field PRIMARY key and its UNIQUE keys, if any.
 //   FIELD <name> ON marks a field as unique in the registry.
 //   FIELD <name> OFF clears the unique marker.
 //   WHERE THE MARKER LIVES (AIF-184 P4, 2026-12-08). In a database that keeps
@@ -63,6 +64,7 @@
 //   CREATE
 //
 
+#include "cli/key_index.hpp"
 #include <sstream>
 #include <string>
 #include <algorithm>
@@ -94,9 +96,21 @@ static void print_setunique_usage()
 void cmd_SET_UNIQUE(xbase::DbArea& A, std::istringstream& in) {
     std::string tok1;
     if (!(in >> tok1)) {
+        // DQ-0149 K2: after the unique fields, the table's multi-field keys
+        // (a PRIMARY key of 2..15 parts, UNIQUE keys from SYSKEY), one line
+        // each. Printed only when the table has any, so this form's output for
+        // every other table is unchanged.
+        const auto print_keys = [&]() {
+            if (!A.isOpen()) return;
+            for (const auto& k : dottalk::keys::table_keys(A)) {
+                std::cout << "  " << k.kind << " KEY " << k.name << ": " << dottalk::keys::join_fields(k)
+                          << " (declared; duplicates are not refused yet)\n";
+            }
+        };
         auto fields = unique_reg::list_unique_fields(A);
         if (fields.empty()) {
             cli::cmdout::print_message(dottalk::helpdata::MessageId::SetUniqueNoneText);
+            print_keys();
             return;
         }
 
@@ -110,6 +124,7 @@ void cmd_SET_UNIQUE(xbase::DbArea& A, std::istringstream& in) {
         cli::cmdout::print_message(
             dottalk::helpdata::MessageId::SetUniqueFieldsText,
             {{"fields", joined}});
+        print_keys();
         return;
     }
 
