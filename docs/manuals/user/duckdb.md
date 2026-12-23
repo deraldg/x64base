@@ -10,6 +10,14 @@ in DotTalk++ works without it, and `SQLSEL` never uses it.
 
 ## Install the library
 
+dottalkpp itself must be new enough to have the command. If `DUCKDB` answers
+`Unknown command`, the program was built before 2026-12-22 PT: install a newer
+release, or build the current source first, then come back here:
+
+```powershell
+cmake --build build --config Release --target dottalkpp
+```
+
 Either:
 
 - unzip `x64base-<version>-duckdb-addon-windows-x64.zip` from the release page
