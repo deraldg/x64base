@@ -88,6 +88,8 @@ Important fields already inferred or harvested include:
 - status,
 - noargs,
 - mutates,
+- state-report (the command's own usage line that reports its state as JSON;
+  the Workbench runs it to show what the command holds),
 - usage-access,
 - summary,
 - usage lines,

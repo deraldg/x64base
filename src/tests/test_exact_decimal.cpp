@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: tests
 // layer: test
-// owns: exact decimal arithmetic against Python's decimal answers and 128-bit whole numbers (DQ-0235 step 1)
+// owns: exact decimal arithmetic against Python's decimal answers and 128-bit whole numbers (DQ-0235 steps 1 to 3)
 // project: project.x64base.runtime
 // lane: AIF-207
 // owner: member.derald
@@ -49,6 +49,7 @@ std::string work(const Case& c) {
             case '+': return exact_to_text(exact_add(a, dec(c.b)));
             case '-': return exact_to_text(exact_sub(a, dec(c.b)));
             case '*': return exact_to_text(exact_mul(a, dec(c.b)));
+            case 'a': return exact_to_text(exact_average(a, std::strtoull(c.b, nullptr, 10), 6));
             case 'r': return exact_to_text(exact_round(a, std::atoi(c.b)));
         }
     } catch (const ExactOverflow&) { return "!"; }
@@ -113,6 +114,23 @@ int main() {
         ExactDecimal unit = dec("1");
         if (places >= 0) unit.scale = places; else for (int k = places; k < 0; ++k) unit = exact_mul(unit, dec("10"));
         same(exact_sub(unit, twice).negative ? "too far" : "near", "near", "round " + at + " to " + std::to_string(places));
+    }
+
+    // The column copy's running total: the same sum as one value at a time,
+    // through zero and past 64 bits.
+    for (int run = 0; run < 200; ++run) {
+        ExactTotal total;
+        ExactDecimal by_one;
+        for (int i = 0; i < 40; ++i) {
+            const std::int64_t v = static_cast<std::int64_t>(rng()) >> (run % 40);
+            total.add(v);
+            ExactDecimal one;
+            one.negative = v < 0;
+            one.lo = v < 0 ? 0 - static_cast<std::uint64_t>(v) : static_cast<std::uint64_t>(v);
+            one.scale = v ? 4 : 0;
+            by_one = exact_add(by_one, one);
+            same(exact_to_text(total.decimal(4)), exact_to_text(by_one), "running total");
+        }
     }
 
     std::cout << "exact_decimal: " << checked << " checks, " << failures << " failed\n";

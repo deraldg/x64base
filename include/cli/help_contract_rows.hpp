@@ -22,6 +22,7 @@ struct ContractRow {
 struct Contract {
     std::string catalog;
     std::string command;
+    std::string store_built;         // YYYY-MM-DD, from the store's table header
     std::vector<ContractRow> rows;   // in contract order
 };
 

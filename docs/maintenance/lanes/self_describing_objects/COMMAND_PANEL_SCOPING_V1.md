@@ -1,7 +1,7 @@
 # A command panel that builds itself, TupTalk first -- scope, V1
 
 - Status: APPROVED 2026-12-22 PT, choices P-a..P-h as recommended (owner card:
-  "Approve and start step 1"). Steps 2 to 4 each still need their own go.
+  "Approve and start step 1"). Steps 1 to 3 are built; step 4 needs its own go.
 - Item: DQ-0069. Lane: self_describing_objects (AIF-201), GUI side AIF-120.
 - Owner, 2026-12-17 PT: "make a ticket to make a self-describing gui for
   tuptalk". 2026-12-22 PT: "Scope it now".
@@ -129,6 +129,28 @@ words). What it settled for step 3:
 - Text is converted to UTF-8 from the table's code page. A memo field shows its
   stored pointer, as LIST does.
 - The `state-report:` contract line (P-g) comes with step 3, its first reader.
+
+Step 3 was built 2026-12-22 PT (owner "go"). What it settled:
+
+- The page is **Live session / TupTalk**: the forms on the left, the blanks, and
+  a Buffer and a Response tab; the command line with Run, Copy and To command
+  box sits above them, so a small window or large text clips a list, never Run.
+- `state-report:` is read into the HELP store and shown by DESCRIBE COMMAND as
+  `state_report` (null when a contract has none). The page runs it by itself,
+  when it opens and after each Run, so it has to be one of the command's own
+  usage lines with nothing to fill in. Any other line is refused and named.
+- The page asks the engine inside the Workbench (the same function DESCRIBE
+  COMMAND calls) and leaves the report out of the Engine response and out of a
+  SET ALTERNATE file.
+- The page refuses a line the engine would not read as shown: an empty blank, a
+  value not on the list, more than one line, `&&` or `//` outside quotes.
+- `uidef_command_panel_test` is the "no GUI edit" proof: it adds two usage lines
+  to a copy of TUPTALK's contract, rebuilds a private HELP store and finds both
+  as forms. `--panel-smoke` shows one of them in the real window.
+- The published HELP store needs one more rebuild on Windows: before it, the
+  page shows the older ADD lines and says the command reports no state.
+- Adding a command is one name in `panel_commands()`, plus reading how its lines
+  come out (P-a).
 
 Steps 1 and 2 are useful without the GUI: scripts, agents and the web tools could
 ask what a command accepts. No step touches engine core (`src/xbase`).

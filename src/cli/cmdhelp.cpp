@@ -73,6 +73,7 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -648,6 +649,7 @@ private:
 struct DbfTable {
     std::vector<DbfField> fields;
     std::vector<std::vector<std::string>> rows;
+    std::string updated;   // the header's last-update date, YYYY-MM-DD
 };
 
 static bool read_dbf_with_memo(const std::string& dbf_path,
@@ -662,6 +664,11 @@ static bool read_dbf_with_memo(const std::string& dbf_path,
 
     const int nfields = (static_cast<int>(hdr.header_size) - 32 - 1) / 32;
     if (nfields <= 0) return false;
+
+    char updated[16] = "";
+    if (hdr.mm >= 1 && hdr.mm <= 12 && hdr.dd >= 1 && hdr.dd <= 31)
+        std::snprintf(updated, sizeof updated, "%04u-%02u-%02u", 2000u + hdr.yy % 100u, unsigned{hdr.mm}, unsigned{hdr.dd});
+    out.updated = updated;
 
     out.fields.resize(nfields);
     for (int i = 0; i < nfields; ++i) {
@@ -2268,6 +2275,7 @@ bool read_contract(const std::string& asked, Contract& found, std::string& err) 
 
     found.catalog = topic_catalog(key);
     found.command = topic_suffix(key);
+    found.store_built = tbl.updated;
     std::string art;
     const std::size_t width = tbl.fields[static_cast<std::size_t>(ix_text)].length;
     for (const auto& r : tbl.rows) {

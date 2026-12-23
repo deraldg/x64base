@@ -254,7 +254,7 @@ if(UIDEF_BUILD_WORKBENCH)
   add_library(uidef_catalog STATIC workbench_catalog.cpp)
   target_link_libraries(uidef_catalog PUBLIC xbase memo)
   target_include_directories(uidef_catalog PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-  add_library(uidef_session STATIC workbench_session.cpp workbench_images.cpp workbench_table.cpp workbench_navigation.cpp workbench_paths.cpp)   # the Metadata model is src/datadict/ddict_schema_model.cpp, in dottalk_cli_runtime
+  add_library(uidef_session STATIC workbench_session.cpp workbench_images.cpp workbench_table.cpp workbench_navigation.cpp workbench_paths.cpp workbench_command_panel.cpp)   # the Metadata model is src/datadict/ddict_schema_model.cpp, in dottalk_cli_runtime
   target_link_libraries(uidef_session PUBLIC uidef_catalog dottalk_cli_runtime)
   add_executable(uidef_session_test workbench_session_test.cpp)
   target_link_libraries(uidef_session_test PRIVATE uidef_session dottalk_cli_runtime)
@@ -290,6 +290,9 @@ if(UIDEF_BUILD_WORKBENCH)
   target_link_libraries(uidef_store_image_test PRIVATE uidef_session dottalk_cli_runtime)
   add_executable(uidef_describe_test workbench_describe_test.cpp)   # AIF-201 DESCRIBE in the grid
   target_link_libraries(uidef_describe_test PRIVATE uidef_session dottalk_cli_runtime)
+  add_executable(uidef_command_panel_test workbench_command_panel_test.cpp)   # DQ-0069 the TupTalk page
+  target_link_libraries(uidef_command_panel_test PRIVATE uidef_session dottalk_cli_runtime)
+  target_compile_definitions(uidef_command_panel_test PRIVATE DOTTALK_SOURCE_ROOT="${DOTTALK_ROOT}")
   # Shared-grids plan phase 1 (owner go 2026-12-19): the Cascade app's data seam
   # (uidef_data.hpp) answered over the Workbench's session worker. It reuses the
   # in-process provider (uidef_data_local.cpp) unchanged, built here without
@@ -362,6 +365,7 @@ if(UIDEF_BUILD_WORKBENCH)
   add_executable(arctictalk_workbench WIN32 "${_wb_cpp}" wx_workbench.cpp
     ui_text_settings.cpp   # one text size for the house apps (owner 2026-12-19)
     uidef_grid.cpp         # shared grids phase 2 (DQ-0132): the Cascade app's grid
+    wx_command_panel.cpp   # DQ-0069: the TupTalk page
     wx_agent_chart.cpp     # agent objects A2 (AIF-204): Agents menu, chart dialog, output window
     workbench_metadata_server.cpp   # metadata viewer M5b (DQ-0095): the Metadata page over x64base_sqld
     "${DOTTALK_ROOT}/src/gui/core/localization.cpp")
@@ -406,7 +410,7 @@ if(UIDEF_BUILD_WORKBENCH)
   # and build_workbench.py look (DQ-0157: the five newer tests landed in
   # uidef/<config> and verify_workbench.py stopped on uidef_metadata_test).
   foreach(_exe arctictalk_workbench uidef_catalog_test uidef_session_test uidef_paths_test uidef_images_test uidef_table_test uidef_save_test uidef_memo_image_test uidef_store_image_test
-               uidef_metadata_test uidef_metadata_server_test uidef_two_client_test uidef_describe_test uidef_provider_test uidef_grid_test uidef_data_local_test)
+               uidef_metadata_test uidef_metadata_server_test uidef_two_client_test uidef_describe_test uidef_command_panel_test uidef_provider_test uidef_grid_test uidef_data_local_test)
     set_target_properties(${_exe} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
   endforeach()
   enable_testing()
@@ -428,6 +432,7 @@ if(UIDEF_BUILD_WORKBENCH)
   add_test(NAME uidef_memo_image_test COMMAND uidef_memo_image_test)
   add_test(NAME uidef_store_image_test COMMAND uidef_store_image_test)
   add_test(NAME uidef_describe_test COMMAND uidef_describe_test)
+  add_test(NAME uidef_command_panel_test COMMAND uidef_command_panel_test)
   add_test(NAME uidef_grid_test COMMAND uidef_grid_test)
   set_tests_properties(uidef_grid_test PROPERTIES SKIP_RETURN_CODE 77)
   add_test(NAME uidef_data_local_test COMMAND uidef_data_local_test)

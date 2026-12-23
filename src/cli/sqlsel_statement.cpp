@@ -6810,6 +6810,23 @@ bool is_double_column(const dottalk::TupleColumn& column) {
     return column.ftype == 'B' || column.ftype == 'b';
 }
 
+// DQ-0235 step 2: SUM and AVG add this column's decimal digits. N, Y and I
+// fields and exact expressions; F, B and numbers printed from a double add as
+// doubles (rules 1 and 4).
+bool column_sums_exactly(const dottalk::TupleColumn& column) {
+    const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(column.ftype)));
+    return (t == 'N' || t == 'Y' || t == 'I') && !dottalk::column_text_from_double(column);
+}
+
+// One value of such a column. A cell that is a number in another spelling
+// (1e5) is read at 15 digits; one that is no number throws, as std::stod did.
+dottalk::expr::ExactDecimal exact_cell(const std::string& raw) {
+    dottalk::expr::ExactDecimal d;
+    if (!dottalk::expr::parse_exact_decimal(raw, d) && !dottalk::expr::exact_from_double(std::stod(raw), d))
+        throw dottalk::expr::ExactOverflow();
+    return d;
+}
+
 // The decimals an aggregate over this column keeps: the declared ones, or for
 // a B field the ones its values show (AVG at least 6, as AVG over a computed
 // value and AVG(...) OVER print).
@@ -6943,8 +6960,11 @@ std::string aggregate_source_list(QueryExecution& execution, const std::string& 
 // -- byte for byte what Arith::evalString returns for numeric operands. A row
 // whose fields are not all present cells (NULL, outer-join absent) goes to
 // the generic evaluator, which owns those rules.
+// DQ-0235 step 2: when every operand is exact (exact_number_type), the row is
+// worked out in decimal digits instead, and its text is exact_number_text's:
+// at least six decimals, more when the value has them.
 struct PreparedNumeric {
-    struct Node { int kind = 0; double literal = 0.0; std::size_t pos = 0; int lhs = -1, rhs = -1; dottalk::expr::ArithOp op{}; };
+    struct Node { int kind = 0; dottalk::expr::ExactDecimal digits; double literal = 0.0; std::size_t pos = 0; int lhs = -1, rhs = -1; dottalk::expr::ArithOp op{}; };
     // kind: 0 literal, 1 field, 2 arith
     std::vector<Node> nodes;
     std::vector<std::size_t> fields;
@@ -6954,6 +6974,7 @@ struct PreparedNumeric {
         using namespace dottalk::expr;
         if (const auto* n = dynamic_cast<const LitNumber*>(e)) {
             Node node; node.kind = 0; node.literal = n->v;
+            if (exact && !parse_exact_decimal(n->text, node.digits)) return -1;
             nodes.push_back(node);
             return static_cast<int>(nodes.size() - 1);
         }
@@ -6981,8 +7002,10 @@ struct PreparedNumeric {
         }
         return -1;
     }
-    bool prepare(const dottalk::expr::Expr* e, const dottalk::TupleRow& layout) {
+    bool exact = false;
+    bool prepare(const dottalk::expr::Expr* e, const dottalk::TupleRow& layout, bool exact_digits) {
         if (!dynamic_cast<const dottalk::expr::Arith*>(e)) return false;
+        exact = exact_digits;
         const dottalk::exprglue::CiIndex index(layout);
         root = add(e, layout, index);
         return root >= 0;
@@ -7004,10 +7027,33 @@ struct PreparedNumeric {
         }
         return 0.0;
     }
+    // False: a field is neither a plain number nor blank (blank reads 0).
+    bool eval_exact(int i, const dottalk::TupleRow& row, dottalk::expr::ExactDecimal& out) const {
+        const Node& n = nodes[static_cast<std::size_t>(i)];
+        if (n.kind == 0) { out = n.digits; return true; }
+        if (n.kind == 1) {
+            const std::string& v = row.values[n.pos];
+            if (dottalk::expr::parse_exact_decimal(v, out)) return true;
+            out = dottalk::expr::ExactDecimal{};
+            return v.find_first_not_of(' ') == std::string::npos;
+        }
+        dottalk::expr::ExactDecimal l, r;
+        if (!eval_exact(n.lhs, row, l) || !eval_exact(n.rhs, row, r)) return false;
+        out = n.op == dottalk::expr::ArithOp::Add ? dottalk::expr::exact_add(l, r)
+            : n.op == dottalk::expr::ArithOp::Sub ? dottalk::expr::exact_sub(l, r)
+                                                  : dottalk::expr::exact_mul(l, r);
+        return true;
+    }
     // False: this row needs the generic evaluator.
     bool row_value(const dottalk::TupleRow& row, std::string& out) const {
         for (const std::size_t p : fields)
             if (row.cell_kind(p) != dottalk::TupleCellKind::Present) return false;
+        if (exact) {
+            dottalk::expr::ExactDecimal d;
+            if (!eval_exact(root, row, d)) return false;
+            out = dottalk::expr::exact_to_text(d, 6);
+            return true;
+        }
         out = std::to_string(eval(root, row));
         return true;
     }
@@ -7027,8 +7073,10 @@ struct PreparedNumeric {
 //   - NULL cells are counted apart, a blank cell is checked on its record
 //     (a cell the copy holds as status 2 that is not blank -- '1e5' -- sends
 //     the statement back to the row path);
-//   - SUM / AVG add the stored doubles in record order, which are the
-//     doubles std::stod reads from the same plain decimal text;
+//   - SUM / AVG of an N field (and of + - * over N fields and numbers) add
+//     whole numbers at the field's scale, the row path's exact digits
+//     (DQ-0235 step 3); of an F field they add the stored doubles in record
+//     order, which are the doubles std::stod reads from the same text;
 //   - MIN / MAX keep the FIRST record holding the extreme (value_less is a
 //     numeric compare for these texts; D compares as its YYYYMMDD number) and
 //     print that record's own text, as the row path does.
@@ -7036,6 +7084,7 @@ struct PreparedNumeric {
 struct XcolAggregateItem {
     std::size_t nulls = 0, blanks = 0, value_count = 0;
     double sum = 0.0;
+    dottalk::expr::ExactDecimal total;   // SUM / AVG of exact values (DQ-0235)
     std::string chosen;   // MIN / MAX: the text of the chosen record
 };
 struct XcolAggregate {
@@ -7312,6 +7361,7 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
     struct Col {
         std::size_t nulls = 0, blanks = 0, values = 0;
         double sum = 0.0;
+        dottalk::expr::ExactTotal exact;   // N fields, at the field's scale (DQ-0235)
         bool have = false;
         double mn = 0.0, mx = 0.0;
         std::uint64_t mn_rec = 0, mx_rec = 0;
@@ -7322,6 +7372,8 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
         std::uint64_t first = 0, rows = 0;
         std::vector<Col> cols;
         std::vector<double> expr_sums;
+        std::vector<dottalk::expr::ExactTotal> expr_exact;     // DQ-0235: at exprs[e].scale()
+        std::vector<dottalk::expr::ExactDecimal> expr_wide;    // values past 18 digits
         std::vector<std::size_t> expr_counts;
     };
     std::vector<Acc> accs;
@@ -7330,6 +7382,8 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
         a.first = first;
         a.cols.resize(fields.size());
         a.expr_sums.assign(exprs.size(), 0.0);
+        a.expr_exact.resize(exprs.size());
+        a.expr_wide.resize(exprs.size());
         a.expr_counts.assign(exprs.size(), 0);
         accs.push_back(std::move(a));
     };
@@ -7340,13 +7394,20 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
     cli::xcol::BlockValues bv, wbv;
     std::vector<std::uint32_t> selection;          // CG-1: rows of the block the WHERE takes
     std::vector<double> expr_values;
+    std::vector<std::int64_t> expr_digits;
+    std::vector<dottalk::expr::ExactDecimal> expr_wide;
     bool ok = true;
     // DQ-0250: the copy holds an N or F value as a double, which stands for
     // several long values. A group key or a MIN / MAX candidate that long
-    // (more than 15 digits at the field's scale) goes to the rows; SUM, AVG
-    // and COUNT add the same doubles the row path adds.
+    // (more than 15 digits at the field's scale) goes to the rows, and since
+    // DQ-0235 step 3 so does one a SUM or AVG of an N field would add. SUM and
+    // AVG of an F field add the same doubles the row path adds.
     std::vector<double> exact_limit(fields.size(), std::numeric_limits<double>::infinity());
     std::vector<char> order_field(fields.size(), 0);
+    std::vector<char> sum_field(fields.size(), 0);   // DQ-0235: added as whole numbers
+    std::vector<double> sum_power(fields.size(), 1.0);
+    for (std::size_t k = 0; k < fields.size(); ++k)
+        sum_power[k] = dottalk::expr::scale_power(area->fields()[static_cast<std::size_t>(fields[k] - 1)].decimals);
     for (std::size_t k = 0; k < fields.size(); ++k) {
         const auto& fd = area->fields()[static_cast<std::size_t>(fields[k] - 1)];
         if (col_type[k] != 'N' && col_type[k] != 'F') continue;
@@ -7356,6 +7417,8 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
     for (std::size_t i = 0; i < items.size(); ++i)
         if ((items[i].kind == AggregateKind::Min || items[i].kind == AggregateKind::Max) &&
             item_expr[i] < 0) order_field[item_col[i]] = 1;
+        else if ((items[i].kind == AggregateKind::Sum || items[i].kind == AggregateKind::Avg) &&
+                 item_expr[i] < 0 && col_type[item_col[i]] == 'N') sum_field[item_col[i]] = 1;
     const auto too_long = [&](std::size_t k, std::uint64_t recno) {
         return "a value of more than 15 digits, which the copy holds rounded (field " +
                area->fields()[static_cast<std::size_t>(fields[k] - 1)].name + ", record " +
@@ -7500,7 +7563,15 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
                                         col_type[k]);
                 if (order_field[k] && std::fabs(v) >= exact_limit[k]) { why = too_long(k, recno); ok = false; break; }
                 ++c.values;
-                c.sum += v;
+                if (sum_field[k]) {
+                    std::int64_t digits = 0;
+                    if (!dottalk::expr::whole_at_scale(v, sum_power[k], digits)) {
+                        why = too_long(k, recno); ok = false; break;
+                    }
+                    c.exact.add(digits);
+                } else {
+                    c.sum += v;
+                }
                 if (!c.have || v < c.mn) { c.mn = v; c.mn_rec = recno; }
                 if (!c.have || v > c.mx) { c.mx = v; c.mx_rec = recno; }
                 c.have = true;
@@ -7510,6 +7581,25 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
         // Expression arguments over the same selection, summed in record
         // order with the row path's per-row text rounding (ruling CG-c).
         for (std::size_t e = 0; ok && e < exprs.size(); ++e) {
+            if (exprs[e].exact()) {   // DQ-0235 step 3
+                try {
+                    if (!exprs[e].compute_exact(tb, selection, cell_is_blank, expr_digits, expr_wide, &why)) { ok = false; break; }
+                    for (std::size_t i = 0; i < expr_digits.size(); ++i) {
+                        Acc& acc = accs[row_group[i]];
+                        acc.expr_exact[e].add(expr_digits[i]);
+                        ++acc.expr_counts[e];
+                    }
+                    for (std::size_t i = 0; i < expr_wide.size(); ++i) {
+                        Acc& acc = accs[row_group[i]];
+                        acc.expr_wide[e] = dottalk::expr::exact_add(acc.expr_wide[e], expr_wide[i]);
+                        ++acc.expr_counts[e];
+                    }
+                } catch (const dottalk::expr::ExactOverflow&) {   // the rows refuse it, with the message
+                    why = "a value past 38 digits";
+                    ok = false;
+                }
+                continue;
+            }
             expr_values.clear();
             if (!exprs[e].compute(tb, selection, cell_is_blank, true, expr_values, &why)) { ok = false; break; }
             for (std::size_t i = 0; i < expr_values.size(); ++i) {
@@ -7535,6 +7625,12 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
             if (item_expr[i] >= 0) {   // CG-1: never NULL or blank (NULL operands go to rows)
                 x.value_count = acc.expr_counts[static_cast<std::size_t>(item_expr[i])];
                 x.sum = acc.expr_sums[static_cast<std::size_t>(item_expr[i])];
+                const auto& ex = exprs[static_cast<std::size_t>(item_expr[i])];
+                try {
+                    if (ex.exact())
+                        x.total = dottalk::expr::exact_add(acc.expr_exact[static_cast<std::size_t>(item_expr[i])].decimal(ex.scale()),
+                                                           acc.expr_wide[static_cast<std::size_t>(item_expr[i])]);
+                } catch (const dottalk::expr::ExactOverflow&) { why = "a SUM past 38 digits"; return false; }
                 continue;
             }
             const Col& c = acc.cols[item_col[i]];
@@ -7542,6 +7638,8 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
             x.blanks = c.blanks;
             x.value_count = c.values;
             x.sum = c.sum;
+            if (sum_field[item_col[i]])
+                x.total = c.exact.decimal(area->fields()[static_cast<std::size_t>(fields[item_col[i]] - 1)].decimals);
             if ((item.kind == AggregateKind::Min || item.kind == AggregateKind::Max) && c.have) {
                 cursor_moved = true;
                 const std::uint64_t rec = item.kind == AggregateKind::Min ? c.mn_rec : c.mx_rec;
@@ -8084,10 +8182,9 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
     // after this point reads a source row's own column list (columns resolve
     // through source.columns), so the per-row lists are dropped once here.
     bool row_columns_dropped = false;
-    // group_key: the values are compared and printed, not summed, so an exact
-    // expression keeps its exact digits (DQ-0235 step 1). An aggregate's
-    // argument still goes through PreparedNumeric's doubles (step 2).
-    const auto materialize_argument = [&](AggregateItem& item, bool group_key = false) -> bool {
+    // An exact expression keeps its exact digits, as a GROUP BY key (DQ-0235
+    // step 1) and as an aggregate's argument (step 2).
+    const auto materialize_argument = [&](AggregateItem& item) -> bool {
         auto compiled = dottalk::expr::compile_where(item.source);
         if (!compiled) {
             diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile aggregate argument '" << item.source
@@ -8141,7 +8238,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             swap_in(first);
             const dottalk::expr::RecordView& typing_view = materialize_view_ctx.view_for(scratch);
             column.ftype = projected_expression_type(compiled.program.get(), &typing_view);
-            column.exact_digits = group_key && column.ftype == 'N' &&
+            column.exact_digits = column.ftype == 'N' &&
                                   dottalk::expr::exact_number_type(typing_view, compiled.program.get());
             swap_in(first);
         }
@@ -8150,20 +8247,32 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
         // row), and `source` holds no rows to type it from. With rows the row
         // path would have typed it from the first one; with none it stays C.
         if (xagg.used && source.rows.empty() && xagg.rows > 0)
+        {
             column.ftype = projected_expression_type(compiled.program.get());
+            scratch.values.assign(source.columns.size(), std::string());
+            scratch.cell_kinds.assign(source.columns.size(), dottalk::TupleCellKind::Present);
+            column.exact_digits = column.ftype == 'N' && dottalk::expr::exact_number_type(
+                materialize_view_ctx.view_for(scratch), compiled.program.get());
+        }
         if (column.ftype == 'N') column.fdec = 6;   // computed values print %.6f
         PreparedNumeric prepared;
-        const bool use_prepared = !column.exact_digits && prepared.prepare(compiled.program.get(), scratch);
+        const bool use_prepared = prepared.prepare(compiled.program.get(), scratch, column.exact_digits);
         for (auto& row : source.rows) {
             if (row.cell_kinds.empty()) {
                 row.cell_kinds.assign(row.values.size(), dottalk::TupleCellKind::Present);
             }
             std::string value;
             dottalk::TupleCellKind kind = dottalk::TupleCellKind::Present;
-            if (use_prepared && prepared.row_value(row, value)) {
-                row.values.push_back(std::move(value));
-                row.cell_kinds.push_back(kind);
-                continue;
+            try {
+                if (use_prepared && prepared.row_value(row, value)) {
+                    row.values.push_back(std::move(value));
+                    row.cell_kinds.push_back(kind);
+                    continue;
+                }
+            } catch (const dottalk::expr::ExactOverflow& ex) {
+                diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: aggregate argument '" << item.source
+                          << "' failed: " << ex.what() << ".\n";
+                return false;
             }
             swap_in(row);
             try {
@@ -8222,7 +8331,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 }
                 AggregateItem key_item;
                 key_item.source = group_expression;
-                if (!materialize_argument(key_item, true)) return true;
+                if (!materialize_argument(key_item)) return true;
                 std::size_t position = 0;
                 if (!resolve_result_column(source, key_item.source, position, error, aggregate_table)) {
                     diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
@@ -8560,6 +8669,9 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 ? std::max(2, item.source_decimals)
                 : (item.kind == AggregateKind::StddevSamp || item.kind == AggregateKind::VarSamp)
                     ? 6 : item.source_decimals;
+            column.exact_digits = item.kind == AggregateKind::Count || item.kind == AggregateKind::CountStar ||
+                                  (item.kind == AggregateKind::Sum && item.source_pos < source.columns.size() &&
+                                   column_sums_exactly(source.columns[item.source_pos]));   // DQ-0235
         }
         result.columns.push_back(std::move(column));
     }
@@ -8609,30 +8721,41 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             std::vector<std::string> values;
             std::size_t value_count = 0;
             double stream_sum = 0.0;
-            std::unordered_set<std::string> seen_distinct;
-            for (const dottalk::TupleRow* row : group.rows) {
-                if (dottalk::is_null_cell(row->cell_kind(item.source_pos))) {
-                    ++nulls[item_index];
-                    continue;
+            const bool exact_sum = (item.kind == AggregateKind::Sum || item.kind == AggregateKind::Avg) &&
+                                   item.source_pos < source.columns.size() &&
+                                   column_sums_exactly(source.columns[item.source_pos]);   // DQ-0235 step 2
+            dottalk::expr::ExactDecimal exact_total;
+            try {
+                std::unordered_set<std::string> seen_distinct;
+                for (const dottalk::TupleRow* row : group.rows) {
+                    if (dottalk::is_null_cell(row->cell_kind(item.source_pos))) {
+                        ++nulls[item_index];
+                        continue;
+                    }
+                    const std::string& raw = row->values[item.source_pos];
+                    // DQ-0084 B2b (ruling B-g): a BLOB's bytes are never "blank";
+                    // the empty BLOB is a value, only NULL is not.
+                    const bool blob_source = item.source_pos < source.columns.size() &&
+                                             source.columns[item.source_pos].ftype == 'W';
+                    if (!blob_source &&
+                        std::all_of(raw.begin(), raw.end(), [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; })) {
+                        ++blanks[item_index];
+                        continue;
+                    }
+                    if (item.distinct) {
+                        // A number is keyed by its value, anything else by its trimmed text.
+                        if (!seen_distinct.insert(in_probe_key(raw)).second) continue;
+                    }
+                    ++value_count;
+                    if (!streaming) values.push_back(trim(raw));
+                    else if (exact_sum) exact_total = dottalk::expr::exact_add(exact_total, exact_cell(raw));
+                    else if (item.kind != AggregateKind::Count) stream_sum += std::stod(raw);
+                    ++contributed[item_index];
                 }
-                const std::string& raw = row->values[item.source_pos];
-                // DQ-0084 B2b (ruling B-g): a BLOB's bytes are never "blank";
-                // the empty BLOB is a value, only NULL is not.
-                const bool blob_source = item.source_pos < source.columns.size() &&
-                                         source.columns[item.source_pos].ftype == 'W';
-                if (!blob_source &&
-                    std::all_of(raw.begin(), raw.end(), [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; })) {
-                    ++blanks[item_index];
-                    continue;
-                }
-                if (item.distinct) {
-                    // A number is keyed by its value, anything else by its trimmed text.
-                    if (!seen_distinct.insert(in_probe_key(raw)).second) continue;
-                }
-                ++value_count;
-                if (!streaming) values.push_back(trim(raw));
-                else if (item.kind != AggregateKind::Count) stream_sum += std::stod(raw);
-                ++contributed[item_index];
+            } catch (const dottalk::expr::ExactOverflow& ex) {
+                diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: " << item.label << " failed: "
+                          << ex.what() << ".\n";
+                return true;
             }
             if (xagg.used && item_index < xitems.size()) {   // C2b-2 / CG-2: from the column copy
                 const XcolAggregateItem& x = xitems[item_index];
@@ -8641,6 +8764,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 contributed[item_index] += x.value_count;
                 value_count = x.value_count;
                 stream_sum = x.sum;
+                exact_total = x.total;
                 if (!streaming && value_count > 0) values.assign(1, x.chosen);
             }
             // AIF-169 item 4: SUM/AVG/MIN/MAX over no contributing row is SQL
@@ -8666,11 +8790,17 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                         item.kind == AggregateKind::VarSamp ? variance : std::sqrt(variance), 6));
                 }
             } else if (item.kind == AggregateKind::Sum || item.kind == AggregateKind::Avg) {
-                double sum = stream_sum;
-                if (item.kind == AggregateKind::Avg) sum /= static_cast<double>(value_count);
                 const int decimals = item.kind == AggregateKind::Avg
                     ? std::max(2, item.source_decimals) : item.source_decimals;
-                output.values.push_back(format_aggregate_number(sum, decimals));
+                if (exact_sum) {
+                    if (item.kind == AggregateKind::Avg)
+                        exact_total = dottalk::expr::exact_average(exact_total, value_count, decimals);
+                    output.values.push_back(dottalk::expr::exact_to_text(exact_total, decimals));
+                } else {
+                    double sum = stream_sum;
+                    if (item.kind == AggregateKind::Avg) sum /= static_cast<double>(value_count);
+                    output.values.push_back(format_aggregate_number(sum, decimals));
+                }
             } else {
                 std::string chosen = values.front();
                 for (std::size_t i = 1; i < values.size(); ++i) {
@@ -8719,6 +8849,8 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             const dottalk::expr::RecordView& view = post_view_ctx.view_for(evaluation);
             if (g == 0) {
                 result.columns.mut()[index].ftype = projected_expression_type(compiled.program.get(), &view);
+                result.columns.mut()[index].exact_digits = result.columns[index].ftype == 'N' &&   // DQ-0235
+                    dottalk::expr::exact_number_type(view, compiled.program.get());
             }
             dottalk::TupleRow& out = result.rows[g];
             try {
@@ -8737,7 +8869,10 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 return true;
             }
         }
-        for (auto& row : result.rows) row.columns.mut()[index].ftype = result.columns[index].ftype;
+        for (auto& row : result.rows) {
+            row.columns.mut()[index].ftype = result.columns[index].ftype;
+            row.columns.mut()[index].exact_digits = result.columns[index].exact_digits;
+        }
     }
 
     if (!having_text.empty()) {
@@ -10748,6 +10883,8 @@ bool expand_window_functions(QueryExecution& execution, std::string& tail, bool&
             decimals = shown_decimals(relation.rows, arg_col, std::max(0, static_cast<int>(arg_column.fdec)),
                                       is_double_column(arg_column) ? kDoubleTextDecimals : 6);
         }
+        const bool exact_sum = (spec.func == "SUM" || spec.func == "AVG") && arg_col != std::string::npos &&
+                               column_sums_exactly(relation.columns[arg_col]);   // DQ-0235 step 2
         std::vector<std::string> out_value(n);
         std::vector<bool> out_null(n, false);
         std::size_t start = 0;
@@ -10758,6 +10895,7 @@ bool expand_window_functions(QueryExecution& execution, std::string& tail, bool&
             // Peer groups inside [start, end).
             std::size_t dense = 0;
             double sum = 0; std::size_t count = 0; std::size_t rows_seen = 0;
+            dottalk::expr::ExactDecimal exact_total;
             std::optional<std::size_t> best;   // row of MIN / MAX so far
             auto take = [&](std::size_t r) {
                 ++rows_seen;
@@ -10776,12 +10914,16 @@ bool expand_window_functions(QueryExecution& execution, std::string& tail, bool&
                     return;
                 }
                 ++count;
-                sum += std::strtod(v.c_str(), nullptr);
+                if (exact_sum) exact_total = dottalk::expr::exact_add(exact_total, exact_cell(v));
+                else sum += std::strtod(v.c_str(), nullptr);
             };
             auto current = [&](std::size_t r) {
                 if (spec.func == "COUNT") { out_value[r] = std::to_string(count); return; }
                 if (count == 0) { out_null[r] = true; return; }
-                if (spec.func == "SUM") out_value[r] = format_aggregate_number(sum, decimals);
+                if (exact_sum)
+                    out_value[r] = dottalk::expr::exact_to_text(
+                        spec.func == "SUM" ? exact_total : dottalk::expr::exact_average(exact_total, count, decimals), decimals);
+                else if (spec.func == "SUM") out_value[r] = format_aggregate_number(sum, decimals);
                 else if (spec.func == "AVG") out_value[r] = format_aggregate_number(sum / static_cast<double>(count), 6);
                 else out_value[r] = relation.rows[*best].values[arg_col];
             };
@@ -10818,9 +10960,11 @@ bool expand_window_functions(QueryExecution& execution, std::string& tail, bool&
         if ((spec.func == "MIN" || spec.func == "MAX") && arg_col != std::string::npos) {
             const auto& src = relation.columns[arg_col];
             column.ftype = src.ftype; column.flen = src.flen; column.fdec = src.fdec;
+            column.exact_digits = !column_is_approximate(src);
         } else {
             column.ftype = 'N';
             column.fdec = spec.func == "AVG" ? 6 : (spec.func == "SUM" ? decimals : 0);
+            column.exact_digits = spec.func != "AVG" && (spec.func != "SUM" || exact_sum);
         }
         relation.columns.push_back(column);
         for (std::size_t r = 0; r < n; ++r) {
@@ -11244,7 +11388,12 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
     if (!literalize_uncorrelated_subqueries(execution, tail)) return true;
     {
         bool windowed = false;
-        if (!expand_window_functions(execution, tail, windowed)) return true;
+        try {
+            if (!expand_window_functions(execution, tail, windowed)) return true;
+        } catch (const dottalk::expr::ExactOverflow& ex) {   // DQ-0235: a SUM or AVG past 38 digits
+            diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: window functions: " << ex.what() << ".\n";
+            return true;
+        }
     }
     {
         bool rolled = false;

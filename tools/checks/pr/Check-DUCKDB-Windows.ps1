@@ -65,10 +65,11 @@ try {
     }
 
     # The index over the SYSCMD table git delivers (it has a DUCKDB row now).
+    # An older container also lists a HELP tag that is not a field: 5 of 6 there.
     if (Test-Path (Join-Path $data 'indexes\metadata\SYSCMD.cdx')) {
         $out = .\datarun.ps1 -CommandLines 'SETPATH DBF metadata', 'SETPATH INDEXES indexes/metadata', 'SETPATH LMDB lmdb/metadata', 'USE SYSCMD', 'BUILDLMDB CLEAN SMALL YES' *>&1
         $out | Out-File -Append -FilePath $runLog
-        $verdicts['SYSCMD index rebuilt'] = if ($out | Select-String -Pattern 'BUILDLMDB: done OK=5 of 5' -Quiet) { 'PASS (5 tags)' } else { 'FAIL (see the runs log)' }
+        $verdicts['SYSCMD index rebuilt'] = if ($out | Select-String -Pattern 'BUILDLMDB: done OK=5 of [56]' -Quiet) { 'PASS (5 tags)' } else { 'FAIL (see the runs log)' }
     }
     else { $verdicts['SYSCMD index rebuilt'] = 'SKIPPED (this machine has no SYSCMD.cdx)' }
 

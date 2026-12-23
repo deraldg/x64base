@@ -9,6 +9,7 @@ Byte order: **little-endian**, on every host. AIF-186 M-b: every on-disk integer
 - The 32-byte base header opens every table the engine writes: dBASE III (0x03, 0x83), FoxPro 2.6 (0xF5), Visual FoxPro (0x30-0x32) and x64 (0x64). x64 follows it with a 64-byte extension, specified separately.
 - Two carriers describe the same 32 bytes. HeaderRec is the classic view (record count signed, last update as one 3-byte array); VfpHeader names the VFP bytes. They agree on every byte the classic formats define.
 - Field descriptors are 32 bytes each, after the base header (and after the x64 extension), ended by 0x0D. FieldRec is the classic view; VfpField names the VFP flags byte (18) and the autoincrement bytes (19-23). x64 writes VfpField.
+- dBASE II (0x02, AIF-212) shares nothing but the version byte: an 8-byte header, 16-byte descriptors from offset 8, 32 of them at most, and the first record always at offset 521. Read only; the engine never writes it.
 
 ## HeaderRec (32 bytes)
 
@@ -72,3 +73,28 @@ VFP view of a 32-byte field descriptor. x64 writes this view.
 | 19 | 4 | u32 LE | `autoinc_next` | Next autoincrement value. |
 | 23 | 1 | u8 | `autoinc_step` |  |
 | 24 | 8 | u8[8] | `reserved` |  |
+
+## Dbase2Header (8 bytes)
+
+dBASE II header, up to the first field descriptor. Read only.
+
+| Offset | Width | Kind | Field | Meaning |
+|---:|---:|---|---|---|
+| 0 | 1 | u8 | `version` | 0x02. |
+| 1 | 2 | u16 LE | `num_recs` | Record count. |
+| 3 | 1 | u8 | `mm` | Last update: month. |
+| 4 | 1 | u8 | `dd` | Last update: day. |
+| 5 | 1 | u8 | `yy` | Last update: years since 1900. |
+| 6 | 2 | u16 LE | `record_size` | Record length, including the deletion flag. |
+
+## Dbase2Field (16 bytes)
+
+dBASE II field descriptor. The list ends with 0x0D, or after 32 fields. Read only.
+
+| Offset | Width | Kind | Field | Meaning |
+|---:|---:|---|---|---|
+| 0 | 11 | char[11] | `name` | Name, NUL-padded. May hold a colon. |
+| 11 | 1 | char | `type` | C, N or L. |
+| 12 | 1 | u8 | `length` |  |
+| 13 | 2 | u16 LE | `data_address` | Address in dBASE II's own memory; no meaning in the file. |
+| 15 | 1 | u8 | `decimals` |  |

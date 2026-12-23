@@ -8,6 +8,7 @@
 // status: candidate
 #pragma once
 #include "workbench_catalog.hpp"
+#include "workbench_command_panel.hpp"
 #include "workbench_images.hpp"
 #include "workbench_table.hpp"
 #include "cli/cmd_workdesk.hpp"
@@ -18,7 +19,10 @@
 #include <optional>
 
 namespace dottalk::workbench {
-enum class Action { Observe, NewWorkspace, SwitchWorkspace, OpenCopy, SelectArea, CloseWorkspace, Recursion, Command, Hydrate, Browse, SelectRecord, EditField, CommitTable, RollbackTable, SaveImage, ExportImage, StoreImage, SetPath, OpenWorkspace, LoadWorkspace, RunScript, TableCommand, SetNullField };
+enum class Action { Observe, NewWorkspace, SwitchWorkspace, OpenCopy, SelectArea, CloseWorkspace, Recursion, Command, Hydrate, Browse, SelectRecord, EditField, CommitTable, RollbackTable, SaveImage, ExportImage, StoreImage, SetPath, OpenWorkspace, LoadWorkspace, RunScript, TableCommand, SetNullField,
+    // Run `payload` when it has a line, then describe the command `name` and read
+    // its state report into SessionSnapshot::panel (DQ-0069).
+    CommandPanel };
 struct SessionOptions {
     bool private_session{true};
     std::filesystem::path data_root;
@@ -60,6 +64,11 @@ struct CommandImage {
     std::uint64_t workspace{};
     std::vector<std::uint64_t> opened_areas;
 };
+struct PanelState {
+    bool filled{};          // this snapshot answers a CommandPanel request
+    PanelCommand command;
+    PanelReport report;     // empty when the command declares no state report
+};
 struct SessionSnapshot {
     cli::workdesk::Desk desk;
     std::vector<LiveArea> areas;
@@ -78,6 +87,7 @@ struct SessionSnapshot {
     bool exit_requested{};
     bool browse_requested{};
     TablePage table;
+    PanelState panel;
     bool ok() const { return error.empty(); }
 };
 struct AreaScope {

@@ -119,6 +119,11 @@ way (ruling CG-c; `round_like_to_string` in `include/cli/expr/text_round.hpp` gi
 9.000000, row 5 76.800000. Group A's sum is 154.000000 and group R's 76.800000, added in record
 order as the row path adds them.
 
+Since DQ-0235 step 3 (2026-12-22 PT) an expression of N fields and numbers without a division is
+not rounded at all: the block is worked out in whole numbers (row 1: 100.00 * 0.95 as 10000 * 95)
+and the total is exact, as the row path's is. The six-decimal rule above stays for F fields and
+divisions.
+
 **Hand over.** After the last block, each group's key cells are read from its first record exactly
 as the row path reads a field (the field text, trailing blanks removed). So group A prints `A`, the
 text of row 1, not `a` from row 3, as on the rows. The groups and their numbers then go into the

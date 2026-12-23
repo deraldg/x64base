@@ -83,7 +83,7 @@ SECTION_NAMES = {
 }
 # Envelope/risk metadata: recorded, but must CLEAR the current section so it
 # cannot be absorbed as continuation prose (miner ~1231).
-ENVELOPE_KEYS = {"NOARGS", "EFFECT", "MUTATES", "USAGE_ACCESS", "RISK"}
+ENVELOPE_KEYS = {"NOARGS", "EFFECT", "MUTATES", "USAGE_ACCESS", "RISK", "STATE_REPORT"}
 SCALAR_KEYS = {"OWNER", "COMMAND", "CATALOG", "CATEGORY", "STATUS", "SUMMARY"}
 
 SOURCE_EXT = {".cpp", ".hpp", ".h", ".cc", ".cxx"}

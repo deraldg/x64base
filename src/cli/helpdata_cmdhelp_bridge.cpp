@@ -278,6 +278,9 @@ struct UsageContractDoc {
     // (DQ-0069): `effect: mixed`, `mutates: tuptalk-buffer filesystem`.
     std::string effect;
     std::string mutates;
+    // `state-report: TUPTALK LIST AS JSON`: the command's own line that reports
+    // what it holds, as JSON. A panel runs it to show the state (DQ-0069, P-g).
+    std::string state_report;
     std::vector<std::string> summary;
     // `syntax:` IS A SECTION AND THIS READER USED TO BE THE ONLY ONE THAT DID
     // NOT KNOW IT. helpdata_source_miner.cpp lists SYNTAX among its section
@@ -498,6 +501,11 @@ static UsageContractDoc parse_usage_contract_block(const std::vector<std::string
                 section.clear();
                 continue;
             }
+            if (key == "state-report" || key == "state_report") {
+                doc.state_report = value;
+                section.clear();
+                continue;
+            }
 
             if (key == "summary" || key == "syntax" || key == "usage" ||
                 key == "examples" || key == "example" ||
@@ -657,6 +665,7 @@ static void append_usage_contract_artifacts_for_doc(const UsageContractDoc& doc,
     // SOURCE_FACT: stored for programs, not shown by HELP.
     add(hd::ArtifactKind::SourceFact, "USAGE_CONTRACT_EFFECT", doc.effect, 0);
     add(hd::ArtifactKind::SourceFact, "USAGE_CONTRACT_MUTATES", doc.mutates, 0);
+    add(hd::ArtifactKind::SourceFact, "USAGE_CONTRACT_STATE_REPORT", doc.state_report, 0);
 }
 
 static void append_direct_usage_contract_artifacts(const std::vector<std::string>& source_roots,

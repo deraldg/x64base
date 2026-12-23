@@ -39,6 +39,7 @@
 // noargs: report
 // effect: mixed
 // mutates: tuptalk-buffer filesystem
+// state-report: TUPTALK LIST AS JSON
 // usage-access: TUPTALK USAGE
 // summary:
 //   Tuple-based normalization test harness and live DBF capture tool for

@@ -20,6 +20,7 @@
 #include "uidef_data_session.hpp" // shared grids phase 2: the seam over this session
 #include "uidef_grid.hpp"         // shared grids phase 2: the grid the Cascade app uses
 #include "wx_agent_chart.hpp"     // agent objects A2: Agents menu, chart dialog, output window
+#include "wx_command_panel.hpp"   // DQ-0069: the TupTalk page
 #include <cstdlib>
 #include <wx/aboutdlg.h>
 #include <wx/listctrl.h>
@@ -139,6 +140,14 @@ class Workbench : public wxEvtHandler {
     dottalk::datadict::SchemaDiff meta_copy_diff_;
     std::vector<std::size_t> meta_fam_rows_, meta_tab_rows_;
     bool meta_started_{};
+    // TupTalk page (DQ-0069): a command's own usage lines as forms.
+    std::unique_ptr<uidef::panel::CommandPanelPage> panel_page_;
+    bool panel_wanted_{};          // shown while the engine was busy: read it next
+    fs::path panel_smoke_;         // --panel-smoke <report>: fill, run, capture, close
+    std::string panel_smoke_verb_; // --panel-verb "<usage line>": this form must be on the page
+    unsigned panel_smoke_step_{}, panel_smoke_ticks_{};
+    bool panel_smoke_ok_{true};
+    std::ostringstream panel_smoke_log_;
     fs::path meta_smoke_;          // --metadata-smoke <report>: read, select, capture, close
     unsigned meta_smoke_ticks_{};
     int meta_smoke_page_{-1};
@@ -422,8 +431,17 @@ public:
         auto* details = dynamic_cast<wxNotebook*>(wxWindow::FindWindowByName("LIVE_DETAILS", frame));
         details->Bind(wxEVT_NOTEBOOK_PAGE_CHANGED, [this, details](wxBookCtrlEvent& e) {
             if (e.GetEventObject() == details && details->GetSelection() == 3) table_action("refresh");
+            if (e.GetEventObject() == details && details->GetSelection() == 4) panel_wanted_ = true;
             e.Skip();
         });
+        panel_page_ = std::make_unique<uidef::panel::CommandPanelPage>(frame,
+            [this](const std::string& command, const std::string& line) {
+                Request r; r.action = Action::CommandPanel; r.name = command; r.payload = line; submit_live(std::move(r));
+            },
+            [this](const std::string& line) {
+                auto* input = control<wxTextCtrl>(frame_, "COMMAND_BOX");
+                input->SetValue(wstr(line)); input->SetFocus(); input->SetInsertionPointEnd();
+            });
         recursion_ = control<wxCheckBox>(frame, "RECURSE_BOX");
         auto* command_input = control<wxTextCtrl>(frame, "COMMAND_BOX");
         command_input->SetHint("x64base command or expression - Enter to run (Up/Down: history)");
@@ -532,6 +550,8 @@ public:
             else if (arg == "--store-image-smoke") store_smoke_ = true;
             else if (arg == "--paths-smoke") paths_smoke_ = true;
             else if (arg == "--metadata-smoke" && i + 1 < wxTheApp->argc) meta_smoke_ = wxString(wxTheApp->argv[++i]).ToStdWstring();
+            else if (arg == "--panel-smoke" && i + 1 < wxTheApp->argc) panel_smoke_ = wxString(wxTheApp->argv[++i]).ToStdWstring();
+            else if (arg == "--panel-verb" && i + 1 < wxTheApp->argc) panel_smoke_verb_ = wxString(wxTheApp->argv[++i]).ToStdString();
             else if (arg == "--metadata-show" && i + 1 < wxTheApp->argc) meta_smoke_show_ = wxString(wxTheApp->argv[++i]).ToStdString();
             else if (arg == "--metadata-compare" && i + 1 < wxTheApp->argc) {
                 const wxString v = wxTheApp->argv[++i];
@@ -1056,6 +1076,7 @@ public:
                 "Workbench help", wxOK | wxICON_INFORMATION, frame_);
             return;
         }
+        if (action == "panel") dynamic_cast<wxNotebook*>(wxWindow::FindWindowByName("LIVE_DETAILS", frame_))->SetSelection(4);
         main->SetSelection(action == "catalogs" ? 0 : action == "images" ? 2 : action == "metadata" ? 4 : 1);
         if (action == "command") control<wxTextCtrl>(frame_, "COMMAND_BOX")->SetFocus();
     }
@@ -1236,6 +1257,10 @@ public:
             for (const auto& f : live_.table.fields) c.fields.push_back(f.name);
         } else if (!c.tables.empty()) c.table = c.tables.front();
         return c;
+    }
+    void panel_action(const std::string& action) {
+        if (closing_ || workflow_dialog_ || live_pending_.valid() || field_pending_.valid() || memo_target_pending_.valid()) return;
+        panel_page_->action(action);
     }
     void agent_action(const std::string& action) {
         if (closing_ || workflow_dialog_ || live_pending_.valid()) return;
@@ -1470,6 +1495,7 @@ private:
         wxWindow::FindWindowByName("TABLE_TOOLS", frame_)->Disable();
         wxWindow::FindWindowByName("EDIT_TOOLS", frame_)->Disable();
         wxWindow::FindWindowByName("PATHS_TOOLS", frame_)->Disable();
+        panel_page_->enable(false);
         live_pending_ = session_.submit(std::move(request));
     }
     // The selected grid row as an index into live_.table.rows, or -1. The
@@ -2321,6 +2347,71 @@ private:
             catalog_flow_ok_ = false; catalog_flow_error_ = e.what(); modal_probe_ = {}; capture_delay_ = 6;
         }
     }
+    // --panel-smoke: fill the TupTalk page's own controls and press its own Run
+    // button. The report names each step; the last picture shows the buffer.
+    void advance_panel_smoke() {
+        if (panel_smoke_ticks_ && --panel_smoke_ticks_) return;
+        const auto check = [this](bool good, const std::string& what) {
+            panel_smoke_ok_ = panel_smoke_ok_ && good;
+            panel_smoke_log_ << (good ? "ok   " : "FAIL ") << what << "\n";
+        };
+        const auto run = [&](const std::string& usage, const std::vector<std::string>& values, const std::string& want) {
+            check(panel_page_->pick_form(usage), "form listed: " + usage);
+            panel_page_->fill(values);
+            check(panel_page_->line() == want, "command line: " + panel_page_->line());
+            auto* button = wxWindow::FindWindowByName("PNL_RUN", frame_);
+            check(button->IsEnabled(), "Run is enabled");
+            wxCommandEvent press(wxEVT_BUTTON, button->GetId()); press.SetEventObject(button);
+            button->GetEventHandler()->ProcessEvent(press);
+        };
+        const auto capture = [&](const std::string& suffix) {
+            const auto size = frame_->GetClientSize();
+            wxBitmap bitmap(size.x, size.y); wxMemoryDC target(bitmap); wxClientDC source(frame_);
+            target.Blit(0, 0, size.x, size.y, &source, 0, 0); target.SelectObject(wxNullBitmap);
+            const auto png = panel_smoke_.parent_path() / (panel_smoke_.stem().string() + suffix + ".png");
+            panel_smoke_log_ << "capture=" << (bitmap.SaveFile(wstr(png.string()), wxBITMAP_TYPE_PNG) ? png.string() : "FAILED") << "\n";
+        };
+        const auto cell = [&](std::size_t row, const std::string& column) -> std::string {
+            const auto& report = panel_page_->report();
+            const auto at = std::find(report.columns.begin(), report.columns.end(), column) - report.columns.begin();
+            return row < report.rows.size() && static_cast<std::size_t>(at) < report.columns.size() ? report.rows[row][static_cast<std::size_t>(at)] : "(none)";
+        };
+        switch (panel_smoke_step_++) {
+        case 0: view_action("panel"); return;
+        case 1:
+            check(live_.panel.filled && live_.panel.command.ok(), "forms read: " + std::to_string(panel_page_->form_count()) + live_.panel.command.error);
+            check(live_.transcript.empty() && live_.panel.report.rows.empty(), "nothing ran when the page opened");
+            if (!panel_smoke_verb_.empty()) {
+                check(panel_page_->pick_form(panel_smoke_verb_), "form added only to the contract: " + panel_smoke_verb_);
+                panel_page_->fill(std::vector<std::string>(panel_page_->blank_count(), "abc"));
+                panel_smoke_log_ << "added_form_line=" << panel_page_->line() << "\n";
+            }
+            panel_smoke_ticks_ = 6; return;
+        case 2:
+            if (!panel_smoke_verb_.empty()) capture("-added");
+            check(panel_page_->pick_form("TUPTALK ADD N <len> <dec> <raw>"), "ADD N listed");
+            panel_page_->fill({"10", "", "1,234.50"});
+            check(!wxWindow::FindWindowByName("PNL_RUN", frame_)->IsEnabled(), "Run is off while a blank is empty");
+            run("TUPTALK ADD N <len> <dec> <raw>", {"10", "2", "1,234.50"}, "TUPTALK ADD N 10 2 1,234.50"); return;
+        case 3:
+            check(live_.panel.report.rows.size() == 1, "one entry in the grid");
+            run("TUPTALK ADD <C|D|L> <len> <raw>", {"C", "12", "Ada"}, "TUPTALK ADD C 12 Ada"); return;
+        case 4: run("TUPTALK ADD N <len> <dec> <raw>", {"5", "0", "12ABC"}, "TUPTALK ADD N 5 0 12ABC"); return;
+        case 5: run("TUPTALK NORMALIZE", {}, "TUPTALK NORMALIZE"); return;
+        case 6:
+            check(cell(0, "norm") == "1234.5" && cell(0, "state") == "ok", "entry 0: " + cell(0, "norm") + " " + cell(0, "state"));
+            check(cell(1, "raw") == "Ada" && cell(1, "state") == "ok", "entry 1: " + cell(1, "raw") + " " + cell(1, "state"));
+            check(cell(2, "state") == "invalid", "entry 2: " + cell(2, "raw") + " " + cell(2, "state"));
+            panel_page_->pick_form("TUPTALK ADD N <len> <dec> <raw>");
+            panel_smoke_ticks_ = 6; return;
+        default:
+            capture("");
+            check(live_.areas.empty() && live_.dirty_areas == 0, "no table was opened or changed");
+            { std::ofstream out(panel_smoke_);
+              out << (panel_smoke_ok_ ? "PASS" : "FAIL") << " TupTalk page\n" << panel_smoke_log_.str(); }
+            panel_smoke_.clear(); frame_->Close();
+        }
+    }
     void advance_m1_smoke() {
         auto check = [](bool good, const std::string& message) { if (!good) throw std::runtime_error(message); };
         auto table_count = [&](const dottalk::workbench::ImageTree& image) {
@@ -2734,6 +2825,7 @@ private:
             wxWindow::FindWindowByName("TABLE_TOOLS", frame_)->Enable();
             wxWindow::FindWindowByName("EDIT_TOOLS", frame_)->Enable();
             wxWindow::FindWindowByName("PATHS_TOOLS", frame_)->Enable();
+            panel_page_->enable(true); panel_page_->show(live_);
             if (live_.command_opened_tables) show_live_tables();
             if (!live_.command_images.empty()) show_command_images();
             if (dynamic_cast<wxNotebook*>(wxWindow::FindWindowByName("MAIN", frame_))->GetSelection() == 2) image_selection();
@@ -2948,6 +3040,10 @@ private:
             advance_catalog_flow_smoke();
         if (m3_smoke_ && !live_pending_.valid() && !field_pending_.valid() && !pending_.valid() && !catalog_refresh_queued_ && !capture_delay_)
             advance_m3_smoke();
+        if (panel_wanted_ && !live_pending_.valid() && !field_pending_.valid() && !memo_target_pending_.valid()) {
+            panel_wanted_ = false; panel_page_->action("refresh");
+        }
+        if (!panel_smoke_.empty() && !live_pending_.valid()) advance_panel_smoke();
         if (capture_delay_ && --capture_delay_ == 0) finish_smoke();
         if (!smoke_.empty() && ticks_ > 600 && !smoke_done_) {
             std::ofstream out(smoke_); out << "FAIL inspection timeout\n";
@@ -3150,7 +3246,7 @@ void uidef_register(uidef::Runtime& runtime) {
     runtime.host("workflow.browse", [] { if (auto p = active.lock()) p->workflow_browse(); });
     for (const std::string kind : {"tables", "indexes"})
         runtime.host("workflow." + kind, [kind] { if (auto p = active.lock()) p->workflow_browse(kind); });
-    for (const std::string action : {"catalogs", "live", "images", "metadata", "command", "exit", "help", "about"})
+    for (const std::string action : {"catalogs", "live", "images", "metadata", "command", "panel", "exit", "help", "about"})
         runtime.host("view." + action, [action] { if (auto p = active.lock()) p->view_action(action); });
     runtime.host("catalog.choose", [] { if (auto p = active.lock()) p->choose(); });
     runtime.host("catalog.refresh", [] { if (auto p = active.lock()) p->refresh(); });
@@ -3162,6 +3258,8 @@ void uidef_register(uidef::Runtime& runtime) {
         runtime.host("paths." + action, [action] { if (auto p = active.lock()) p->paths_action(action); });
     for (const std::string action : {"inspect", "hydrate", "child", "open", "export", "saved", "tables"})
         runtime.host("image." + action, [action] { if (auto p = active.lock()) p->image_action(action); });
+    for (const std::string action : {"refresh", "copy", "run", "send"})
+        runtime.host("panel." + action, [action] { if (auto p = active.lock()) p->panel_action(action); });
     for (const std::string action : {"chart", "diagram", "list"})
         runtime.host("agent." + action, [action] { if (auto p = active.lock()) p->agent_action(action); });
     for (const std::string action : {"new", "child", "switch", "open", "close", "area", "refresh", "command", "save", "open_workspace", "load_workspace", "run_script"})

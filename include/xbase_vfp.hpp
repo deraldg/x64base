@@ -168,6 +168,27 @@ static_assert(offsetof(VfpField, reserved)     == 24, "VFP descriptor: reserved 
 static_assert(offsetof(FieldRec, reserved) == 18,
               "classic descriptor: reserved[0] must BE byte 18 (the VFP flags byte)");
 
+// dBASE II (0x02, AIF-212): its own header and descriptor, nothing shared with
+// the 32-byte records above. Declared here only because the generated codecs
+// name every carrier; the reader is xbase_dbase2.hpp. Read only.
+#pragma pack(push, 1)
+struct Dbase2Header {
+    uint8_t     version;        // 0  0x02
+    uint16_t    num_recs;       // 1
+    uint8_t     mm;             // 3
+    uint8_t     dd;             // 4
+    uint8_t     yy;             // 5
+    uint16_t    record_size;    // 6
+};
+struct Dbase2Field {
+    char        name[11];       // 0-10
+    char        type;           // 11
+    uint8_t     length;         // 12
+    uint16_t    data_address;   // 13-14
+    uint8_t     decimals;       // 15
+};
+#pragma pack(pop)
+
 } // namespace xbase
 
 // AIF-186 (rulings M-a2, M-b): the generated little-endian codecs for the four

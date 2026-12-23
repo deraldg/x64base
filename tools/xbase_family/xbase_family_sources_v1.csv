@@ -1,0 +1,25 @@
+ID,TITLE,URL,KIND
+S1,"C. Wayne Ratliff, interviewed by Susan Lammers in Programmers at Work (mirror)",https://landley.net/history/mirror/collate/foxpro/interview_wayne_ratliff.htm,first-hand
+S2,"Wikipedia, Jet Propulsion Laboratory Display Information System",https://en.wikipedia.org/wiki/Jet_Propulsion_Laboratory_Display_Information_System,reference
+S3,"Harvard Business School case, Ashton-Tate (A)",https://edesber.com/PDFs/AshtonTateHBSCaseA.pdf,published study
+S4,"Wikipedia, Ashton-Tate",https://en.wikipedia.org/wiki/Ashton-Tate,reference
+S5,"Abort Retry Fail, The Rise and Fall of Ashton-Tate",https://www.abortretry.fail/p/the-rise-and-fall-of-ashton-tate,article
+S6,"The Register, dBase debased, 13 May 2026",https://www.theregister.com/databases/2026/05/13/dbase-debased-database-titan-fades-to-black-after-47-years/5238841,press
+S7,"Wikipedia, dBase",https://en.wikipedia.org/wiki/DBase,reference
+S8,"FoxPro history site, timeline (mirror)",https://landley.net/history/mirror/collate/foxpro/foxprotimeline.htm,community history
+S9,"Microsoft blog archive, The Ages of Fox, John Koziol",https://learn.microsoft.com/en-us/archive/blogs/vsdata/the-ages-of-fox-by-john-koziol,vendor
+S10,"Microsoft Lifecycle, Visual FoxPro 9.0",https://learn.microsoft.com/en-us/lifecycle/products/microsoft-visual-foxpro-90,vendor
+S11,"Wikipedia, Visual FoxPro",https://en.wikipedia.org/wiki/Visual_FoxPro,reference
+S12,"Wikipedia, Clipper (programming language)",https://en.wikipedia.org/wiki/Clipper_(programming_language),reference
+S13,"GH Services, the Clipper story",https://ghservices.com/gregh/clipper/story.htm,community history
+S14,"Wikipedia, Visual Objects",https://en.wikipedia.org/wiki/Visual_Objects,reference
+S15,"Robert van der Hulst, comp.lang.clipper.visual-objects, 5 February 2016",https://groups.google.com/g/comp.lang.clipper.visual-objects/c/CUC-pCnabkA,first-hand
+S16,X-Sharp on GitHub,https://github.com/X-Sharp,vendor
+S17,X# help,https://www.xsharp.info/help,vendor
+S18,"Alaska Software DevCon keynote, November 2004",https://discmaster.textfiles.com/file/11880/2014.06.ftp.alaska-software.com.tar/ftp.alaska-software.com/documents/keynote_2004.pdf,vendor
+S19,"EDM/2 wiki, Xbase++",https://www.edm2.com/index.php/Xbase%2B%2B,reference
+S20,"Alaska Software, Clipper compatibility",https://www.alaska-software.com/products/clipper-compatibility.cxp,vendor
+S21,"Harbour source: README, LICENSE.txt and its own copyright line",https://github.com/harbour/core,first-hand
+S22,"Wikipedia, Harbour (programming language)",https://en.wikipedia.org/wiki/Harbour_(programming_language),reference
+S23,"Clipper programming blog, What is xHarbour, 15 February 2009",https://cch4clipper.blogspot.com/2009/02/what-is-xharbour.html,article
+S24,"The owner, and this repository",https://github.com/deraldg/x64base,first-hand

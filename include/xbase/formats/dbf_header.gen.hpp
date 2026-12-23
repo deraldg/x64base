@@ -241,4 +241,91 @@ inline bool write(std::ostream& out, const ::xbase::VfpField& r)
     return static_cast<bool>(out.write(reinterpret_cast<const char*>(b), 32));
 }
 
+// ---- Dbase2Header (8 bytes): dBASE II header, up to the first field descriptor. Read only.
+inline constexpr std::size_t kDbase2HeaderSize = 8;
+static_assert(sizeof(::xbase::Dbase2Header) == 8, "Dbase2Header: carrier size differs from the spec");
+static_assert(offsetof(::xbase::Dbase2Header, version) == 0, "Dbase2Header.version: carrier offset differs from the spec");
+static_assert(offsetof(::xbase::Dbase2Header, num_recs) == 1, "Dbase2Header.num_recs: carrier offset differs from the spec");
+static_assert(offsetof(::xbase::Dbase2Header, mm) == 3, "Dbase2Header.mm: carrier offset differs from the spec");
+static_assert(offsetof(::xbase::Dbase2Header, dd) == 4, "Dbase2Header.dd: carrier offset differs from the spec");
+static_assert(offsetof(::xbase::Dbase2Header, yy) == 5, "Dbase2Header.yy: carrier offset differs from the spec");
+static_assert(offsetof(::xbase::Dbase2Header, record_size) == 6, "Dbase2Header.record_size: carrier offset differs from the spec");
+
+inline void decode(const unsigned char* p, ::xbase::Dbase2Header& r) noexcept
+{
+    r.version = static_cast<decltype(r.version)>(p[0]);
+    r.num_recs = static_cast<decltype(r.num_recs)>(::xbase::le::load_u16(p + 1));
+    r.mm = static_cast<decltype(r.mm)>(p[3]);
+    r.dd = static_cast<decltype(r.dd)>(p[4]);
+    r.yy = static_cast<decltype(r.yy)>(p[5]);
+    r.record_size = static_cast<decltype(r.record_size)>(::xbase::le::load_u16(p + 6));
+}
+
+inline void encode(const ::xbase::Dbase2Header& r, unsigned char* p) noexcept
+{
+    p[0] = static_cast<unsigned char>(r.version);
+    ::xbase::le::store_u16(p + 1, r.num_recs);
+    p[3] = static_cast<unsigned char>(r.mm);
+    p[4] = static_cast<unsigned char>(r.dd);
+    p[5] = static_cast<unsigned char>(r.yy);
+    ::xbase::le::store_u16(p + 6, r.record_size);
+}
+
+inline bool read(std::istream& in, ::xbase::Dbase2Header& r)
+{
+    unsigned char b[8];
+    if (!in.read(reinterpret_cast<char*>(b), 8)) return false;
+    decode(b, r);
+    return true;
+}
+
+inline bool write(std::ostream& out, const ::xbase::Dbase2Header& r)
+{
+    unsigned char b[8];
+    encode(r, b);
+    return static_cast<bool>(out.write(reinterpret_cast<const char*>(b), 8));
+}
+
+// ---- Dbase2Field (16 bytes): dBASE II field descriptor. The list ends with 0x0D, or after 32 fields. Read only.
+inline constexpr std::size_t kDbase2FieldSize = 16;
+static_assert(sizeof(::xbase::Dbase2Field) == 16, "Dbase2Field: carrier size differs from the spec");
+static_assert(offsetof(::xbase::Dbase2Field, name) == 0, "Dbase2Field.name: carrier offset differs from the spec");
+static_assert(offsetof(::xbase::Dbase2Field, type) == 11, "Dbase2Field.type: carrier offset differs from the spec");
+static_assert(offsetof(::xbase::Dbase2Field, length) == 12, "Dbase2Field.length: carrier offset differs from the spec");
+static_assert(offsetof(::xbase::Dbase2Field, data_address) == 13, "Dbase2Field.data_address: carrier offset differs from the spec");
+static_assert(offsetof(::xbase::Dbase2Field, decimals) == 15, "Dbase2Field.decimals: carrier offset differs from the spec");
+
+inline void decode(const unsigned char* p, ::xbase::Dbase2Field& r) noexcept
+{
+    std::memcpy(r.name, p + 0, 11);
+    r.type = static_cast<decltype(r.type)>(static_cast<char>(p[11]));
+    r.length = static_cast<decltype(r.length)>(p[12]);
+    r.data_address = static_cast<decltype(r.data_address)>(::xbase::le::load_u16(p + 13));
+    r.decimals = static_cast<decltype(r.decimals)>(p[15]);
+}
+
+inline void encode(const ::xbase::Dbase2Field& r, unsigned char* p) noexcept
+{
+    std::memcpy(p + 0, r.name, 11);
+    p[11] = static_cast<unsigned char>(r.type);
+    p[12] = static_cast<unsigned char>(r.length);
+    ::xbase::le::store_u16(p + 13, r.data_address);
+    p[15] = static_cast<unsigned char>(r.decimals);
+}
+
+inline bool read(std::istream& in, ::xbase::Dbase2Field& r)
+{
+    unsigned char b[16];
+    if (!in.read(reinterpret_cast<char*>(b), 16)) return false;
+    decode(b, r);
+    return true;
+}
+
+inline bool write(std::ostream& out, const ::xbase::Dbase2Field& r)
+{
+    unsigned char b[16];
+    encode(r, b);
+    return static_cast<bool>(out.write(reinterpret_cast<const char*>(b), 16));
+}
+
 } // namespace xbase::disk

@@ -12,6 +12,7 @@
 #include "common/path_state.hpp"
 #include "shortcut_resolver.hpp"
 #include "cli/output_router.hpp"
+#include "cli/describe_command.hpp"
 #include "workarea_util.hpp"
 #include "workareas.hpp"
 #include "xbase/fields.hpp"
@@ -337,10 +338,33 @@ struct WorkbenchSession::Impl {
             if (engine->area(slot).isOpen() && (dottalk::table::is_dirty(slot) || !dottalk::table::get_tb_const(slot).empty()))
                 throw std::runtime_error("Commit or roll back buffered table edits before loading.");
     }
+    PanelState read_panel(const std::string& name) {
+        PanelState panel; panel.filled = true;
+        nlohmann::ordered_json described; std::string built;
+        if (!cli::describecmd::describe_command(name, described, panel.command.error, &built)) return panel;
+        panel.command = read_panel_command(described, built);
+        if (panel.command.state_report.empty()) return panel;
+        // The page asked, not the person: keep the report out of the transcript
+        // and out of a SET ALTERNATE file.
+        auto& router = cli::OutputRouter::instance();
+        const bool alternate = router.alternate_on();
+        router.set_alternate(false);
+        host_output.reset(); command_refusal.clear();
+        std::string failed;
+        try {
+            RoutedCommand routed;
+            (void)shell_execute_line(engine->area(engine->currentArea()), panel.command.state_report);
+        } catch (const std::exception& e) { failed = e.what(); }
+        router.set_alternate(alternate);
+        panel.report = read_panel_report(host_output.str());
+        if (!failed.empty()) panel.report.error = failed;
+        host_output.reset();
+        return panel;
+    }
     SessionSnapshot perform(const Request& request) {
         SessionSnapshot result; result.home = home;
         command_images.clear();
-        const bool observe_load = request.action == Action::Command || request.action == Action::RunScript || request.action == Action::OpenWorkspace || request.action == Action::LoadWorkspace;
+        const bool observe_load = request.action == Action::Command || request.action == Action::CommandPanel || request.action == Action::RunScript || request.action == Action::OpenWorkspace || request.action == Action::LoadWorkspace;
         observe_command_images = observe_load;
         std::set<std::uint64_t> previous_areas;
         if (observe_command_images && engine)
@@ -355,6 +379,11 @@ struct WorkbenchSession::Impl {
         auto command = [&](const std::string& args) {
             std::istringstream input(args);
             cmd_WORKSPACE(engine->area(engine->currentArea()), input);
+        };
+        auto run_line = [&](const std::string& line) {
+            output << "> " << line << '\n';
+            { RoutedCommand routed; (void)shell_execute_line(engine->area(engine->currentArea()), line); }
+            if (!command_refusal.empty()) throw std::runtime_error(command_refusal);
         };
         try {
             if (!startup_error.empty()) throw std::runtime_error(startup_error);
@@ -516,12 +545,11 @@ struct WorkbenchSession::Impl {
                 (void)shell_execute_line(area, "GOTO " + std::to_string(request.record));
                 browse_active = browse_requested = true; break;
             }
-            case Action::Command: {
-                output << "> " << request.name << '\n';
-                { RoutedCommand routed; (void)shell_execute_line(engine->area(engine->currentArea()), request.name); }
-                if (!command_refusal.empty()) throw std::runtime_error(command_refusal);
-                break;
-            }
+            case Action::CommandPanel:
+                if (request.payload.empty()) break;   // only describe and report
+                run_line(request.payload); break;
+            case Action::Command:
+                run_line(request.name); break;
             case Action::RunScript: {
                 const auto path = request.path.lexically_normal();
                 auto ext = path.extension().string();
@@ -779,6 +807,10 @@ struct WorkbenchSession::Impl {
         }
         command_images.clear();
         result.transcript = output.str();
+        // After the transcript is taken, and also after a refusal: the page
+        // still shows its forms and what the command holds.
+        if (request.action == Action::CommandPanel && engine && startup_error.empty())
+            result.panel = read_panel(request.name);
         result.images = images;
         result.registered_commands = dli::map().size();
         for (int i = 0; i <= static_cast<int>(dottalk::paths::Slot::CUR_TMP); ++i) {

@@ -125,6 +125,7 @@ enum class AreaCapability : uint64_t {
 inline AreaKind detect_area_kind_from_version(std::uint8_t ver) noexcept
 {
     switch (ver) {
+        case 0x02: // dBASE II, read only (AIF-212)
         case 0x03: // ClassicNoMemo
         case 0x83: // ClassicWithMemo
         case 0xF5: // Fox26Memo
@@ -803,6 +804,8 @@ public:
     void addRawField(FieldRec fr) {
         _rawFields.push_back(std::move(fr));
     }
+    // Descriptor names as stored on disk, one per field (empty for a new table).
+    const std::vector<FieldRec>& rawFields() const noexcept { return _rawFields; }
     void setVersionByte(uint8_t ver) noexcept {
         _dbf_version_byte = ver;
         _hdr.version = ver;
