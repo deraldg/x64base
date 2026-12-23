@@ -345,6 +345,68 @@ class DryRunWritesNothing(unittest.TestCase):
             rp._upkeep, rp.check_recipes, rp.DRY_RUN = old_up, old_rec, old_dry
 
 
+class TempPass(unittest.TestCase):
+    """PASS.TEMP (AIF-204 A5 step 2): the CLEANUP agent's dry run, reported only."""
+    OUT = ("AGENT CLEANUP TEMP: TMP is D:/code/ccode/dottalkpp/data/tmp\n"
+           "  candidates (older than 14 day(s)): {n} file(s), {b} bytes{kb}\n"
+           "AGENT CLEANUP: dry run, {n} candidate(s)\n"
+           "AGENT CLEANUP TRASH: {r} run(s) in TMP/.trash\n")
+    LIM = dict(rp.TEMP_DEFAULTS)
+
+    def out(self, n, b, r):
+        return self.OUT.format(n=n, b=b, r=r, kb=" (1.0 MB)" if b > 1024 else "")
+
+    def test_small_is_ok_and_counts_files(self):
+        v, metric, summary, finds = rp.grade_temp(self.out(3, 900, 1), self.LIM)
+        self.assertEqual((v, metric, finds), ("OK", 3.0, []))
+        self.assertIn("nothing moved", summary)
+
+    def test_many_files_big_or_many_trash_runs_is_review_never_fail(self):
+        for n, b, r, keys in ((250, 10, 0, ["candidates"]), (1, 200 * 1024 * 1024, 0, ["candidates"]),
+                              (0, 0, 9, ["trash"])):
+            v, _, _, finds = rp.grade_temp(self.out(n, b, r), self.LIM)
+            self.assertEqual(v, "REVIEW")
+            self.assertEqual([f["key"].split(":")[1] for f in finds], keys)
+
+    def test_missing_line_raises_so_the_runner_records_fail(self):
+        with self.assertRaises(ValueError):
+            rp.grade_temp("AGENT CLEANUP: did not understand 'DAYS'\n", self.LIM)
+
+    def test_body_never_applies_and_limits_come_from_the_catalog(self):
+        self.assertNotIn("APPLY", rp.temp_body(30).upper())
+        row = {"PASS_ID": "PASS.TEMP", "ENTRY": "check_temp days=21 files_review=7 bogus=3"}
+        lim = rp.temp_limits([row])
+        self.assertEqual((lim["days"], lim["files_review"], lim["mb_review"]), (21, 7, 100))
+        self.assertNotIn("bogus", lim)
+
+    def test_check_runs_through_the_runner_engine(self):
+        seen = []
+
+        class Fake:
+            def engine(s, body, name):
+                seen.append(body)
+                return self.out(0, 0, 0)
+
+        old = rp.ENGINE
+        rp.ENGINE = Fake()
+        try:
+            self.assertEqual(rp.CHECKS["PASS.TEMP"](REPO, NOW)[0], "OK")
+        finally:
+            rp.ENGINE = old
+        self.assertEqual(len(seen), 1)
+        self.assertIn("AGENT CLEANUP TEMP DAYS", seen[0])
+        self.assertNotIn("APPLY", seen[0].upper())
+
+    def test_without_engine_the_check_raises(self):
+        old = rp.ENGINE
+        rp.ENGINE = None
+        try:
+            with self.assertRaises(OSError):
+                rp.check_temp(REPO, NOW)
+        finally:
+            rp.ENGINE = old
+
+
 def engine_exe() -> Path | None:
     for c in (os.environ.get("DOTTALKPP_EXE"), REPO / "dottalkpp" / "bin" / "dottalkpp.exe"):
         if c and Path(c).is_file():
