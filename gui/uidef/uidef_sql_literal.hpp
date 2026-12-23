@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: gui
 // layer: header
-// owns: SQLSEL literals and the optimistic "still holds" test for the generated app's edits
+// owns: SQLSEL literals, the optimistic "still holds" test, and the plain text of a refusal, for the generated app's edits
 // project: project.x64base.gui
 // lane: AIF-120
 // owner: member.derald
@@ -16,6 +16,7 @@
 #include <cctype>
 #include <regex>
 #include <string>
+#include <vector>
 
 namespace uidef::sqllit {
 namespace detail {
@@ -83,6 +84,55 @@ inline std::string still_holds(const std::string& field, char type, const std::s
     std::string lit, err;
     if (!to_literal(t, (t == 'C' || t == 'V') ? value : detail::trim(value), lit, err) || lit == "NULL") return {};
     return field + " = " + lit;
+}
+
+// Captured engine output for a message box: the index's "[INDEX TRACE]" lines
+// (on by default, DOTTALK_INDEX_TRACE) are left out, and trailing newlines.
+inline std::string without_trace(const std::string& said) {
+    std::string out;
+    for (std::size_t at = 0; at < said.size();) {
+        const auto end = said.find('\n', at);
+        std::string line = said.substr(at, end == std::string::npos ? std::string::npos : end - at);
+        at = end == std::string::npos ? said.size() : end + 1;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.rfind("[INDEX TRACE]", 0) == 0) continue;
+        out += line + "\n";
+    }
+    while (!out.empty() && out.back() == '\n') out.pop_back();
+    return out;
+}
+
+// A refused INSERT as one sentence for the person filling the form. The engine
+// says the reason twice (rolled back, then refused) behind its own prefixes;
+// a missing value names the field and then the field again:
+//   SQLSEL: INSERT refused -- CUST_NAME: a value is required (CUST_NAME is required).
+//   -> Customer name: a value is required.
+// Several missing values stand on lines of their own. Anything that is not an
+// INSERT refusal comes back as it was said.
+inline std::string plain_refusal(const std::string& said, const std::vector<std::string>& fields,
+                                 const std::vector<std::string>& captions) {
+    static const std::string mark = "INSERT refused -- ", need = ": a value is required";
+    const auto at = said.rfind(mark);
+    std::string out = at == std::string::npos ? said : said.substr(at + mark.size());
+    const std::string up = detail::upper(out);
+    // Where each field's own "NAME: a value is required" starts, last one first,
+    // so a replacement does not move the ones still to do.
+    for (std::size_t p = out.rfind(need); p != std::string::npos; p = p ? out.rfind(need, p - 1) : std::string::npos) {
+        const auto sep = p ? out.rfind("; ", p) : std::string::npos;
+        std::size_t start = sep == std::string::npos ? 0 : sep + 2;
+        const std::string name = up.substr(start, p - start);
+        if (name.empty() || name.find(' ') != std::string::npos) continue;
+        std::string said_as = out.substr(start, p - start);
+        for (std::size_t i = 0; i < fields.size() && i < captions.size(); ++i)
+            if (detail::upper(fields[i]) == name && !captions[i].empty()) said_as = captions[i];
+        std::size_t stop = p + need.size();
+        const std::string echo = " (" + name + " IS REQUIRED)";   // the rule's stock message
+        if (up.compare(stop, echo.size(), echo) == 0) stop += echo.size();
+        const std::string gap = sep == std::string::npos ? "" : ".\n";
+        if (sep != std::string::npos) start = sep;
+        out.replace(start, stop - start, gap + said_as + need);
+    }
+    return out;
 }
 
 } // namespace uidef::sqllit

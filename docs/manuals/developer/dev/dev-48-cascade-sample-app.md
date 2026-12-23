@@ -210,6 +210,12 @@ From contract section 9f and `RELEASE_NOTES.md`, both modes:
   minted only when it is written; the minted key selects the new row. It is
   refused while edits are staged, against a keyless table, a read-only
   database, and a server older than XWP 1.3.
+- In-process, a field whose rule asks for a value and has no default is marked
+  `*` in that form, and a field with a default shows it in its empty box
+  ("NET30 if left blank"). Over a server neither shows, because the server does
+  not send the rules; the server still refuses the row. A refusal is one
+  sentence by caption ("Customer name: a value is required."), and the form
+  keeps what was typed.
 - **Delete row** (button or the Delete key) names the row in a confirmation
   and is staged like an edit: Commit edits removes it, Roll back keeps it.
 - In-process, Delete takes the Workbench's own delete route and Add row runs

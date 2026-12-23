@@ -294,17 +294,23 @@ void row_add(Edit& e) {
     wxDialog dlg(e.grid, wxID_ANY, "Add row", wxDefaultPosition, wxDefaultSize,
                  wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER);
     auto* top = new wxBoxSizer(wxVERTICAL);
+    const auto must = [&](std::size_t i) { return i < nr.required.size() && nr.required[i]; };
+    bool any_must = false;
+    for (std::size_t i = 0; i < nr.fields.size(); ++i) any_must |= must(i);
     top->Add(new wxStaticText(&dlg, wxID_ANY, wxString::FromUTF8(("The key (" + nr.key +
-        ") is minted when the row is written. Blank fields are left out.").c_str())), 0, wxALL, 8);
+        ") is minted when the row is written. Blank fields are left out." +
+        (any_must ? "\nFields marked * need a value." : "")).c_str())), 0, wxALL, 8);
     auto* form = new wxFlexGridSizer(2, 4, 8);
     form->AddGrowableCol(1, 1);
     std::vector<wxTextCtrl*> boxes;
     for (std::size_t i = 0; i < nr.fields.size(); ++i) {
-        form->Add(new wxStaticText(&dlg, wxID_ANY, wxString::FromUTF8(nr.captions[i].c_str())),
+        form->Add(new wxStaticText(&dlg, wxID_ANY, wxString::FromUTF8((nr.captions[i] + (must(i) ? " *" : "")).c_str())),
                   0, wxALIGN_CENTER_VERTICAL);
         auto* box = new wxTextCtrl(&dlg, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(260, -1));
         box->SetName(wxString::FromUTF8(nr.fields[i].c_str()));
-        if (nr.types[i] == 'D') box->SetHint("YYYY-MM-DD");
+        if (i < nr.defaults.size() && !nr.defaults[i].empty())
+            box->SetHint(wxString::FromUTF8((nr.defaults[i] + " if left blank").c_str()));
+        else if (nr.types[i] == 'D') box->SetHint("YYYY-MM-DD");
         else if (nr.types[i] == 'L') box->SetHint("T or F");
         form->Add(box, 1, wxEXPAND);
         boxes.push_back(box);

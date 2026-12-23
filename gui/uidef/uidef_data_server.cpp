@@ -622,6 +622,8 @@ uidef::data::NewRow ServerProvider::row_add_begin(int slot) {
         const auto cap = caption.find(upper(col.name));
         r.captions.push_back(cap == caption.end() ? col.name : cap->second);
         r.types.push_back(col.x64_type);
+        r.required.push_back(0);        // META kind 6 does not carry the rules, so none is marked
+        r.defaults.emplace_back();
     }
     if (r.fields.empty()) r.reason = "This grid shows no field a new row could be given.";
     return r;
@@ -648,7 +650,7 @@ std::string ServerProvider::row_add(int slot, const std::vector<std::pair<std::s
     const std::string table = actual_table(cursors_.at(slot)->table());
     const auto r = client_.query("INSERT INTO " + table + " (" + names + ") VALUES (" + lits + ")");
     for (const auto& n : r.notices) say(n.state + " " + n.message);
-    if (!r.ok()) return r.message();
+    if (!r.ok()) return uidef::sqllit::plain_refusal(r.message(), nr.fields, nr.captions);
     if (r.affected != 1) return "The server added " + std::to_string(r.affected) + " rows; expected 1.";
     // XWP 1.3 7.12: the key COMMIT minted comes back as a one-column result.
     if (!r.rows.empty() && !r.rows[0].empty() && !r.cols.empty()) key = trim(native_text(r.cols[0], r.rows[0][0]));

@@ -19,6 +19,7 @@
 // uidef_host_release() is the host's half of shutdown that destroys it.
 
 #include "uidef_data.hpp"
+#include "uidef_sql_literal.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -44,7 +45,6 @@
 #include "cli/table_object.hpp"
 #include "cli/row_key_plan.hpp"       // the keys COMMIT minted (DQ-0057, as XWP 1.3)
 #include "sqlsel_statement.hpp"
-#include "uidef_sql_literal.hpp"
 #include <map>
 #include <memory>
 void cmd_SHUTDOWN_from(xbase::DbArea&, std::istringstream&, const std::filesystem::path&);
@@ -312,16 +312,10 @@ public:
         if (!eng || slot < 0) return "No engine.";
         eng->selectArea(slot);
         auto& area = eng->area(slot);
-        std::ostringstream out;
-        {
+        const std::string said = quietly([&] {
             std::istringstream args;
-            auto* old = std::cout.rdbuf(out.rdbuf());
-            try { if (commit) cmd_COMMIT(area, args); else cmd_ROLLBACK(area, args); }
-            catch (const std::exception& x) { out << x.what(); }
-            std::cout.rdbuf(old);
-        }
-        std::string said = out.str();
-        while (!said.empty() && (said.back() == '\n' || said.back() == '\r')) said.pop_back();
+            if (commit) cmd_COMMIT(area, args); else cmd_ROLLBACK(area, args);
+        });
         return said.empty() ? std::string(commit ? "Committed." : "Rolled back.") : said;
     }
 #else
@@ -418,6 +412,8 @@ public:
             r.fields.push_back(d.name);
             r.captions.push_back(d.caption.empty() ? d.name : d.caption);
             r.types.push_back(d.type);
+            r.required.push_back(d.required && d.default_value.empty() ? 1 : 0);
+            r.defaults.push_back(d.default_value);
         }
         if (r.fields.empty()) r.reason = "This table has no field a new row could be given here.";
         return r;
@@ -459,7 +455,9 @@ public:
             added_recno_ = m.recno;
             break;
         }
-        if (!added_recno_) return said.empty() ? std::string("The row was not added.") : said;
+        if (!added_recno_)
+            return said.empty() ? std::string("The row was not added.")
+                                : uidef::sqllit::plain_refusal(said, nr.fields, nr.captions);
         added_key_ = key;
         return {};
     }
@@ -543,15 +541,15 @@ private:
     std::string anchor_;
     std::uint64_t added_recno_ = 0;   // the row the last row_add wrote
     std::string added_key_;
-    // Runs an engine command with its console output captured, trimmed.
+    // Runs an engine command with its console output captured, trimmed. The
+    // index's trace lines (on by default, DOTTALK_INDEX_TRACE) are left out:
+    // the text ends up in a message box.
     template <class F> static std::string quietly(F&& f) {
         std::ostringstream out;
         auto* old = std::cout.rdbuf(out.rdbuf());
         try { f(); } catch (const std::exception& x) { out << x.what(); }
         std::cout.rdbuf(old);
-        std::string said = out.str();
-        while (!said.empty() && (said.back() == '\n' || said.back() == '\r')) said.pop_back();
-        return said;
+        return uidef::sqllit::without_trace(out.str());
     }
 };
 

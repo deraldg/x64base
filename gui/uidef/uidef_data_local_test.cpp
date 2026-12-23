@@ -15,6 +15,7 @@
 // 2026-12-19: FOR NUMBER > 200, page(100) gave 0 rows). This pins the fix for
 // both SET DELETED OFF and ON, and that the last record is not repeated.
 #include "uidef_data.hpp"
+#include "uidef_sql_literal.hpp"
 
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
@@ -46,7 +47,33 @@ std::string first_last(const std::vector<dottalk::TupleRow>& rows) {
 }
 } // namespace
 
+// What the Add row form shows when the engine refuses (text as SQLSEL says it).
+void refusal_text() {
+    using uidef::sqllit::plain_refusal;
+    using uidef::sqllit::without_trace;
+    const std::vector<std::string> f{"CUST_CODE", "Cust_Name"}, c{"Customer code", "Customer name"};
+    auto is = [](const std::string& got, const std::string& want, const std::string& what) {
+        check(got == want, what + ", got: " + got);
+    };
+    is(plain_refusal("SQLSEL: transaction rolled back -- Cust_Name: a value is required (CUST_NAME is required).\n"
+                     "SQLSEL: INSERT refused -- Cust_Name: a value is required (CUST_NAME is required).", f, c),
+       "Customer name: a value is required.", "a refusal is said once, by caption");
+    is(plain_refusal("SQLSEL: INSERT refused -- CUST_CODE: a value is required (CUST_CODE is required); "
+                     "Cust_Name: a value is required (every customer has a name).", f, c),
+       "Customer code: a value is required.\nCustomer name: a value is required (every customer has a name).",
+       "two missing values, one line each; a rule's own message is kept");
+    is(plain_refusal("SQLSEL: INSERT refused -- OTHER: a value is required (OTHER is required).", f, c),
+       "OTHER: a value is required.", "a field that is not on the form keeps its name");
+    is(plain_refusal("23000 INSERT refused -- key 7 is already used.", f, c), "key 7 is already used.",
+       "another reason is kept");
+    is(plain_refusal("connection lost", f, c), "connection lost", "text that is no refusal is untouched");
+    is(plain_refusal("", f, c), "", "nothing said stays nothing");
+    is(without_trace("[INDEX TRACE] apply_replace rec=1\r\nCOMMIT: 1 row.\n[INDEX TRACE] x\n\n"),
+       "COMMIT: 1 row.", "trace lines are left out");
+}
+
 int main() {
+    refusal_text();
     namespace fs = std::filesystem;
     const auto root = fs::temp_directory_path() /
         ("uidef_data_local_test_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
