@@ -11,6 +11,8 @@ set(TV_UI_SOURCES
   ${CMAKE_CURRENT_SOURCE_DIR}/cmd_generic.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/cmd_recordview.cpp
 
+  ${CMAKE_CURRENT_SOURCE_DIR}/tv_console_session.cpp
+
   ${CMAKE_CURRENT_SOURCE_DIR}/foxtalk_app.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/foxtalk_cmd_input.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/foxtalk_command_window.cpp

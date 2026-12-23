@@ -377,7 +377,7 @@ public:
         if(a_) descs_ = displayDescs(*a_);   // read once: the catalog is on disk
         if(a_&&rec>=1&&rec<=a_->recCount()) a_->gotoRec((int32_t)rec);
 
-        const char* footerText = "~?/?~ rec   ~PgUp/PgDn/Home/End~   ~Esc~ close";
+        const char* footerText = "Up/Dn/PgUp/PgDn/Home/End rec   Esc close";
         TRect rc = centeredRecordRect(a_, footerText, 44, 8);
         locate(rc);
         const int w = (int)(rc.b.x - rc.a.x);
@@ -418,7 +418,7 @@ public:
         flags|=wfGrow|wfZoom; growMode=gfGrowAll;
         if(a_) descs_ = displayDescs(*a_);   // read once: the catalog is on disk
 
-        const char* footerText = "~?/?~ field   ~Enter~ edit   ~PgUp/PgDn/Home/End~ rec   ~Esc~ close";
+        const char* footerText = "Up/Dn field   Enter edit   PgUp/PgDn/Home/End rec   Esc close";
         TRect rc = centeredRecordRect(a_, footerText, 58, 10);
         locate(rc);
         const int w = (int)(rc.b.x - rc.a.x);
@@ -539,7 +539,7 @@ public:
         const TRect vr(S(1),S(1),S(w-2),S(h-3)); view_=new GridView(vr,hsb,vsb); insert(view_);
 
         insert(new TStaticText(TRect(S(1),S(h-3),S(w-2),S(h-2)),
-            "~Up/Dn/Pg/Home/End~ row  ~Left/Right~ columns  ~Enter~ record  ~A~ ALL  ~R~ refresh  ~Esc~ close"));
+            "Esc close  Enter record  Up/Dn/Pg/Home/End row  Left/Right columns  A ALL  R refresh"));
 
         recw_=1; for(int n=std::max(1,a_->recCount()); n>9; n/=10) ++recw_;
         recw_=std::max(5, recw_);
