@@ -126,7 +126,15 @@ Single-byte pages only: DOS 437, 737, 850, 852, 857, 861, 865, 866, Windows
 874, 1250 to 1256. A double-byte page is refused by CODEPAGE and shown as
 stored. COPY, SORT and ERASE treat the `.cpg` as part of the table.
 
+Where it applies: LIST, DISPLAY and SMARTLIST (step 1); SQLSEL results, TUPLE,
+BROWSE, SIMPLEBROWSER, SMARTBROWSER, BROWSETUI, and the text EXPORT writes to
+CSV, PIPE, JSON, NDJSON, GeoJSON, vCard and SQLite, and TUPEXPORT (step 2). SDF
+keeps the stored bytes, because its columns are counted in bytes. A SQLSEL
+expression has no one table, so its text is read in the page of the first table
+in the statement. The Turbo Vision and GUI windows are unchanged.
+
 Limits: searches, indexes and writes still use the stored bytes, so typing
 `Forets` with its accent does not find a row stored in Windows-1252, and
 REPLACE stores what was typed (UTF-8). Code: `include/xbase/code_page.hpp`;
-column width: `include/cli/text_cells.hpp`.
+column width: `include/cli/text_cells.hpp`; rows and exports:
+`include/cli/text_show.hpp`.
