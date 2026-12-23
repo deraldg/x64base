@@ -653,6 +653,18 @@ bool copy_would_drop_rules(const std::string& src_table, const std::string& src_
     return schemas_chain_for_dir(dst_dir).empty();
 }
 
+std::string carry_destination(const std::string& src_table, const std::string& src_dir,
+                              const std::string& dst_dir)
+{
+    const auto src_chain = schemas_chain_for_dir(src_dir);
+    const auto dst_chain = schemas_chain_for_dir(dst_dir);
+    if (src_chain.empty() || dst_chain.empty()) return {};
+    const auto own = load_database(src_chain.front());
+    const auto t = own->bindings.find(up_copy(src_table));
+    if (t == own->bindings.end() || t->second.empty()) return {};
+    return load_database(dst_chain.front())->kind == SourceKind::Catalog ? dst_chain.front() : std::string();
+}
+
 void carry_rules_and_report(const char* verb, const std::string& src_table, const std::string& src_dir,
                             const std::string& dst_table, const std::string& dst_dir,
                             bool without_rules)

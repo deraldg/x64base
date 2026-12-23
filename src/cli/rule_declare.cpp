@@ -12,6 +12,7 @@
 #include "cli/rule_declare.hpp"
 
 #include "cli/new_row.hpp"
+#include "cli/rule_catalog_write.hpp"
 #include "cli/scan_selector.hpp"
 #include "cli/unique_registry.hpp"
 #include "cli/workarea_cursor_restore.hpp"
@@ -207,6 +208,75 @@ bool check_rule(const std::string& schemas_dir, const RuleDef& r, bool nocheck,
                               nocheck, notes, err))
                 return false;
     return true;
+}
+
+struct CopyCheck::State {
+    struct Field { int field1; std::string name; Rows blank; };
+    std::vector<Field> fields;
+    std::uint64_t live = 0;
+    std::string unread;
+};
+
+CopyCheck::~CopyCheck() = default;
+
+CopyCheck::CopyCheck(const xbase::DbArea& src, const std::string& dst_dir, const std::vector<int>& fields1)
+    : st_(std::make_unique<State>())
+{
+    const std::string table = table_name_for_area(src), src_dir = table_dir_for_area(src);
+    const std::string dst = write::carry_destination(table, src_dir, dst_dir);
+    if (dst.empty()) return;
+    const std::string own = schemas_chain_for_dir(src_dir).front();
+    const auto db = load_database(own);
+    for (const auto& [field, b] : db->bindings.at(table)) {
+        const int f1 = field_of(src, field);
+        if (!f1 || not_checked(src, f1)) continue;
+        if (!fields1.empty() && std::find(fields1.begin(), fields1.end(), f1) == fields1.end()) continue;
+        // A rule of this name that the destination already sees is the one the
+        // new table will use; otherwise the source's definition is copied in.
+        bool seen_there = false;
+        for (const auto& d : schemas_chain_for_dir(dst_dir)) seen_there |= load_database(d)->rules.count(b.rule) != 0;
+        if (effective(seen_there ? dst : own, b).required) st_->fields.push_back({f1, table + "." + field, {}});
+    }
+}
+
+bool CopyCheck::any() const { return !st_->fields.empty(); }
+
+void CopyCheck::row(const xbase::DbArea& src, std::uint64_t recno)
+{
+    if (!any() || src.isDeleted()) return;
+    ++st_->live;
+    for (auto& f : st_->fields)
+        if (value_of(src, f.field1).find_first_not_of(' ') == std::string::npos) f.blank.add(recno);
+}
+
+void CopyCheck::whole_file(const xbase::DbArea& src)
+{
+    if (!any()) return;
+    xbase::DbArea a;
+    const std::string path = src.filename();
+    try {
+        a.open(path, path_is_virtual(path) ? xbase::DbArea::OpenMode::ReadWrite : xbase::DbArea::OpenMode::ReadOnly);
+    } catch (...) {}
+    if (!a.isOpen()) { st_->unread = "the table could not be read to check its REQUIRED fields"; return; }
+    const std::uint64_t n = a.recCount64();
+    for (std::uint64_t r = 1; r <= n; ++r) {
+        if (!a.gotoRec64(r) || !a.readCurrent()) {
+            st_->unread = "record " + std::to_string(r) + " could not be read";
+            return;
+        }
+        row(a, r);
+    }
+}
+
+std::string CopyCheck::refusal() const
+{
+    if (!st_->unread.empty()) return st_->unread;
+    std::string out;
+    for (const auto& f : st_->fields)
+        if (f.blank.count)
+            out += (out.empty() ? "" : "; ") + f.name + " is REQUIRED and is blank or NULL in " +
+                   std::to_string(f.blank.count) + " of " + std::to_string(st_->live) + " row(s): " + f.blank.text();
+    return out;
 }
 
 void report_breaches(xbase::DbArea& A, const std::string& field, const std::string& for_text)

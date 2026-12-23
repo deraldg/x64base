@@ -1,6 +1,6 @@
 # Required and default values on every new row -- plan for evaluation V1
 
-Status: **approved 2026-12-23 PT** (section 8); RD0 to RD3 built (sections 8 to 10). Owner `member.derald`;
+Status: **approved 2026-12-23 PT** (section 8); RD0 to RD3 and the copy check built (sections 8 to 11). Owner `member.derald`;
 author Claude (project thread "Find what x64base lacks versus popular databases"),
 2026-12-23 PT. Read from `development` 6cc34d1; the engine was not run.
 Lane: AIF-184 (field rules per database), which named this work and left it out of scope
@@ -262,5 +262,16 @@ Built and measured on cloud Linux; the Windows run is
 - **DESCRIBE shows `required` and `default=v`**, in JSON as keys that are there only when set. ODBC
   SQLColumns and the server's column list report the default in `COLUMN_DEF`. `NULLABLE` is
   unchanged: it still says whether the field may hold NULL.
-- **Still left:** COPY TO and SORT TO do not ask REQUIRED (RD-h, needs the owner's word). RD4, the
-  Cascade and Chinook marks and the manual pages.
+- **Still left:** RD4, the Cascade and Chinook marks and the manual pages.
+
+## 11. COPY TO and SORT TO (RD-h, owner card "Refuse the copy", 2026-12-23 PT)
+
+- `COPY TO`, `COPY TO ... AS` and `SORT TO` are refused, with nothing written, while a row they
+  would write is blank or NULL in a REQUIRED field whose rule travels with the copy. The refusal
+  gives the count and the first ten record numbers. A copy never fills a DEFAULT in.
+- Deleted rows are not asked. An existing table is left alone when an OVERWRITE is refused.
+- Ways past it: give the rows a value; `WITHOUT RULES`, which copies the data alone; on SORT also
+  `FOR`, or `FIELDS` without that field. COPY TO has no FOR.
+- When no rule travels (no catalog in the destination database), nothing is checked, as before.
+- Not covered: COPY TABLE and the WORKSPACE copies, which copy whole files, rules and rows as they are.
+- REQUIRED_DEFAULT: 20 guards, 52 of 52 arms.
