@@ -498,6 +498,7 @@ TupleBuildResult build_tuple_from_spec(const std::string& spec_in, const TupleBu
                 col.flen  = static_cast<int>(fd.length);
                 col.fdec  = static_cast<int>(fd.decimals);
                 col.nullable = ar->fieldIsNullable(field1);   // AIF-169 item 4
+                col.source = intern_column_source(ar->filename(), fd.name);   // as in the plan path (DQ-0243)
             } catch (...) {}
         }
         const bool stored_null =

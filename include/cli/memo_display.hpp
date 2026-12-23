@@ -60,7 +60,8 @@ namespace cli_memo
                                       const std::string& raw_value);
 
     // The same value for a screen: a memo that holds a picture or other binary
-    // data shows as "<PNG picture N bytes>" or "<binary N bytes>" (DQ-0241).
+    // data shows as "<PNG picture N bytes>" or "<binary N bytes>" (DQ-0241), and
+    // text comes back as UTF-8, read in the table's code page (DQ-0243).
     std::string resolve_screen_value(xbase::DbArea& area,
                                      int field1,
                                      const std::string& raw_value);

@@ -12,6 +12,7 @@
 #define NOMINMAX
 #endif
 
+#include "cli/text_cells.hpp"
 #include "cli/console.hpp"
 
 #include <conio.h>
@@ -71,8 +72,8 @@ struct WinConsole : Console
     void draw_text(int x, int y, const std::string& s, int clip = -1) override
     {
         move_to(x, y);
-        if (clip >= 0 && static_cast<int>(s.size()) > clip)
-            std::cout << s.substr(0, static_cast<std::size_t>(clip));
+        if (clip >= 0 && static_cast<int>(cli::cells::width(s)) > clip)
+            std::cout << cli::cells::fit(s, clip);
         else
             std::cout << s;
     }

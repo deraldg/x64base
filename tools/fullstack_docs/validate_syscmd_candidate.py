@@ -104,7 +104,7 @@ def validate_rows(rows: list[dict[str, str]], repo_root: Path | None = None) -> 
         expected_id = f"CMD_{symbol(canonical)}"
         if row["CMD_ID"] != expected_id:
             findings.append(f"ROW_{index}:CMD_ID_PROJECTION:{row['CMD_ID']}!={expected_id}")
-        if row["TYPE"] not in {"command", "syntax-command"}:
+        if row["TYPE"] not in {"command", "syntax-command", "alias"}:
             findings.append(f"ROW_{index}:TYPE_VALUE:{row['TYPE']}")
         if row["VIS"] not in {"public", "developer"}:
             findings.append(f"ROW_{index}:VIS_VALUE:{row['VIS']}")

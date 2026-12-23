@@ -167,7 +167,7 @@ def main():
                                 args.capture.with_stem(args.capture.stem + '-metadata-' + tab))
     shutil.rmtree(Path(meta_root).parent, ignore_errors=True)
     with tempfile.TemporaryDirectory(prefix='workbench-proof-') as temp:
-        for mode in ('inspect', 'live-session', 'browse', 'edit', 'save', 'image', 'nested-image', 'memo-image', 'export-image', 'store-image', 'navigation', 'paths', 'loadview', 'openload', 'm1', 'catalog-flow', 'm3', 'close-during-read'):
+        for mode in ('inspect', 'live-session', 'browse', 'edit', 'save', 'image', 'nested-image', 'memo-image', 'export-image', 'store-image', 'navigation', 'paths', 'loadview', 'openload', 'm1', 'catalog-flow', 'm3', 'chart', 'close-during-read'):
             result = Path(temp) / (mode + '.txt')
             catalog = Path(nested_home) / 'workspaces/WORKSPACES.dbf' if mode in ('nested-image', 'memo-image', 'export-image') else args.catalog
             command = [str(workbench), '--catalog', str(catalog),
@@ -198,6 +198,11 @@ def main():
                             '--image-source', store_sources['image_source']]
             if mode == 'navigation':
                 command += ['--navigation-smoke', '--table-source', table_source]
+            if mode == 'chart':
+                # Agent objects A2 (AIF-204): Agents > Chart table data runs AGENT MERMAID in the
+                # session and opens its output window. The picture needs mermaid-cli and
+                # DOTTALK_ALLOW_HOST_COMMANDS; without them the window shows the text (chart_png=0).
+                command += ['--chart-smoke', '--table-source', table_source, '--chart-by', 'NAME']
             if mode == 'catalog-flow':
                 command = [str(workbench), '--catalog', flow_catalog, '--private-session', '--catalog-flow-smoke',
                            '--table-source', str(Path(data_root) / 'dbf/button load/STUDENTS.dbf'), '--smoke', str(result)]
@@ -222,17 +227,21 @@ def main():
                 raise RuntimeError('M2 tree/keyboard/context/stale-target proof did not complete')
             if mode == 'm3' and ('m3_steps=18\n' not in report or 'm3_ok=1\n' not in report):
                 raise RuntimeError('M3 modal, record, memo and buffer proof did not complete')
+            if mode == 'chart' and 'chart_ok=1\n' not in report:
+                raise RuntimeError('Agents menu chart proof did not complete')
             if mode == 'catalog-flow' and ('catalog_flow_steps=5\n' not in report or 'catalog_flow_ok=1\n' not in report):
                 raise RuntimeError('Direct catalog modal and field readback proof did not complete')
             if mode != 'close-during-read' and args.capture:
                 destination = args.capture if mode == 'inspect' else args.capture.with_stem(args.capture.stem + '-' +
-                    {'live-session': 'live', 'browse': 'browse', 'edit': 'edit', 'save': 'save', 'image': 'image', 'nested-image': 'nested', 'memo-image': 'memo-image', 'export-image': 'export', 'store-image': 'store', 'navigation': 'navigation', 'paths': 'paths', 'loadview': 'loadview', 'openload': 'openload', 'm1': 'm1', 'catalog-flow': 'catalog-flow', 'm3': 'm3'}[mode])
+                    {'live-session': 'live', 'browse': 'browse', 'edit': 'edit', 'save': 'save', 'image': 'image', 'nested-image': 'nested', 'memo-image': 'memo-image', 'export-image': 'export', 'store-image': 'store', 'navigation': 'navigation', 'paths': 'paths', 'loadview': 'loadview', 'openload': 'openload', 'm1': 'm1', 'catalog-flow': 'catalog-flow', 'm3': 'm3', 'chart': 'chart'}[mode])
                 shutil.copyfile(capture, destination)
                 if mode == 'm1':
                     for form in ('NEW', 'OPEN', 'LOAD', 'SAVE', 'RUN'):
                         modal = capture.with_stem(capture.stem + '-modal-' + form)
                         shutil.copyfile(modal, args.capture.with_stem(args.capture.stem + '-modal-' + form))
                     shutil.copyfile(capture.with_stem(capture.stem + '-menus'), args.capture.with_stem(args.capture.stem + '-menus'))
+                if mode == 'chart':
+                    shutil.copyfile(capture.with_stem(capture.stem + '-chart'), args.capture.with_stem(args.capture.stem + '-chart-window'))
                 if mode == 'catalog-flow':
                     for form in ('HYD', 'LOAD'):
                         shutil.copyfile(capture.with_stem(capture.stem + '-catalog-' + form),
