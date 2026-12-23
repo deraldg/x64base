@@ -82,8 +82,8 @@ The table is `coordination/X64DE_PROCESSES.csv`, columns
 
 What sits under each step is the Coordination workflow, condensed for a
 developer in **DEV-50 "Coordination: Queues, Landing and Upkeep"**: the dev
-queue and its states (section 2), landing by pull request and the PR queue
-(section 3), and the conch, the lease that lets one landing at a time touch a
+queue and its states (section 2), landing by pull request, the PR queue and
+batches, which land several pull requests with one merge (section 3), and the conch, the lease that lets one landing at a time touch a
 shared repository (section 4). This chapter does not restate them. Two
 things to know at the keyboard: `development` and `main` are PR-only for
 everyone, the owner included, and the PR body line `Item: DQ-n` is what ties
