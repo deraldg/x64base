@@ -213,6 +213,7 @@ Rough size: K0 S, K1 M, K2 L, K3 L, K4 M, K5 S, K6 S.
 | K-i | Limits? | Up to 15 parts; total key at most 511 bytes (the LMDB key limit); longer is refused at declaration |
 | K-j | The pending Cascade sync marks 11 single-field UNIQUE with SET UNIQUE FIELD ON. Wait? | Hold the ON marks (they mint and are not checked); keep them as DDL declarations until K3 |
 | K-k | Expression (VFP-style) tags? | Park as a separate later lane |
+| K-l | A key over only some rows (a partial or filtered key)? | Not now. Try the NULL shortcut first (section 10, K2 rulings) |
 
 ## 9. Credits
 
@@ -328,3 +329,42 @@ postgresql.org/about/featurematrix/detail/392/ (UNIQUE NULLS NOT DISTINCT).
     every write evaluates the condition before and after to know whether the row enters
     or leaves the key. INDEX ON has no FOR clause today, so there is no index-side prior
     art to reuse.
+- 2026-12-23 PT, owner rulings (Derald, "I accept al of those reccomendatons, I agree,
+  keep primary keys simple for now look for the shortcut possiblity"):
+  - **K3 go**: writes refuse a duplicate key. It builds on the required/default write
+    work (AIF-184 RD2, PR 817), which changes the same commit code.
+  - **Calculated fields in keys** (calculated-fields plan, ruling G-i): UNIQUE and FOREIGN
+    KEY parts may be generated fields; PRIMARY KEY parts may not. Primary keys stay
+    simple: a numbered ID or plain stored fields, never edited.
+  - **K-l, keys over only some rows: not now.** Look into the NULL shortcut instead: a
+    nullable field that holds the value for the rows the key covers and NULL for the rest,
+    with a UNIQUE key over it (key checks leave out rows with a NULL part).
+- 2026-12-23 PT, the NULL shortcut measured (cloud Linux, development 8f6a613e). Table EMP:
+  EMP_ID, ACTIVE L, BADGE C(8), BADGE_ACT C(8) nullable, UNIQUE key UQ_BADGE_ACT
+  (BADGE_ACT) in its own database.
+  - **It works at the key.** After `SQLSEL UPDATE EMP SET BADGE_ACT = CASE WHEN ACTIVE =
+    TRUE THEN BADGE ELSE NULL END WHERE EMP_ID > 0`, `VALIDATE UNIQUE KEY ALL` read
+    "unique across 2 record(s) ... 3 row(s) with a NULL part left out" with B100 and B200
+    each held by one active and one inactive employee; activating the second B200 holder
+    and running the UPDATE again reported the duplicate B200 at records 3 and 4.
+  - **It needs a real NULL; a blank is a value.** A blank C part is a key value, so two
+    blanks collide. The DDL seed wrote empty CSV cells as blanks, not NULL, although the
+    schema says `null_policy: EMPTY_AS_NULL`.
+  - **It must be a SYSKEY key, not SET UNIQUE FIELD.** `VALIDATE UNIQUE FIELD` reports
+    each NULL as a "blank value" problem, and APPEND mints a number into a blank field
+    marked by SET UNIQUE FIELD (K-h).
+  - **Today only two writers produce the NULL**: `REPLACE f WITH NULL` and SQLSEL CASE ...
+    ELSE NULL. `CALCWRITE f = NULL` stores the text "NULL" while saying it wrote NULL;
+    `IIF(ACTIVE, BADGE, NULL)` and even `IIF(ACTIVE, "yes", "no")` fail in REPLACE,
+    CALCWRITE and `?` (REPLACE stores the expression text itself, "IIF(ACTI").
+  - **Found on the way, not a key defect**: a bare logical field as a condition is true on
+    every row. `COUNT FOR ACTIVE` gave 5 of 5 (3 are .T.), `COUNT FOR .NOT. ACTIVE` gave 0,
+    `SQLSEL ... WHERE ACTIVE` returned all 5, and `CASE WHEN ACTIVE` took THEN on every row,
+    while `ACTIVE = .T.` / `ACTIVE = TRUE` were right. VALIDATE UNIQUE KEY ... FOR ACTIVE
+    inherits it. Same on a VFP copy of the table (COUNT FOR ACTIVE 5, ACTIVE = .T. 2), so
+    it is not x64-only.
+  - **So the shortcut is the right shape for a generated field**, which would compute
+    `CASE WHEN ACTIVE = TRUE THEN BADGE ELSE NULL END` on every write (G-e). That needs a
+    formula language that can return NULL, and the bare-logical and IIF defects fixed
+    first. Until then a user can keep BADGE_ACT by hand with the SQLSEL UPDATE above.
+
