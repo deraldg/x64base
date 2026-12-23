@@ -9,6 +9,7 @@
 // @dottalk.contract X64BASE_XWP_V1
 #include "sqld_values.hpp"
 
+#include "xbase/code_page.hpp"
 #include "xindex/datetime_key.hpp"
 
 #include <cctype>
@@ -51,32 +52,10 @@ bool parse_i64(const std::string& t, std::int64_t& out) {
     return r.ec == std::errc{} && r.ptr == e;
 }
 
-// Code points for 0x80..0x9F; 0 = undefined in Windows-1252 (mapped to U+FFFD).
-constexpr std::uint16_t kCp1252High[32] = {
-    0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0, 0x017D, 0,
-    0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0, 0x017E, 0x0178};
-
-void put_utf8(std::string& out, std::uint32_t cp) {
-    if (cp < 0x80) out += static_cast<char>(cp);
-    else if (cp < 0x800) { out += static_cast<char>(0xC0 | (cp >> 6)); out += static_cast<char>(0x80 | (cp & 0x3F)); }
-    else {
-        out += static_cast<char>(0xE0 | (cp >> 12));
-        out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-        out += static_cast<char>(0x80 | (cp & 0x3F));
-    }
-}
-
 }  // namespace
 
 std::string cp1252_to_utf8(const std::string& bytes) {
-    std::string out;
-    out.reserve(bytes.size());
-    for (unsigned char b : bytes) {
-        if (b < 0x80) out += static_cast<char>(b);
-        else if (b < 0xA0) put_utf8(out, kCp1252High[b - 0x80] ? kCp1252High[b - 0x80] : 0xFFFD);
-        else put_utf8(out, b);
-    }
-    return out;
+    return xbase::codepage::decode(xbase::codepage::kWindows1252, bytes);
 }
 
 bool days_from_civil(int y, int m, int d, std::int32_t& out) {
