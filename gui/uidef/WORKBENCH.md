@@ -191,6 +191,9 @@ command box** puts it in the command input, to edit it first.
   `.NULL.`. **Response** shows what the last Run printed.
 - TUPTALK works on the Workbench's own session: PUSH reads the current record of
   the table selected there.
+- The list at the top also offers **TUPVALIDATE** and **TUPEXPORT**. They read the
+  selected table and its relations and do not use the buffer, so their answer is
+  in **Response**.
 
 Tests: `uidef_command_panel_test`; smoke `--panel-smoke <report> [--panel-verb
 "<usage line>"]` on a data folder whose HELP store has TUPTALK.

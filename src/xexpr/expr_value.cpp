@@ -36,6 +36,12 @@ Value Value::number(double v) {
     return out;
 }
 
+Value Value::number(double v, std::string digits) {
+    Value out = number(v);
+    out.digits_ = std::move(digits);
+    return out;
+}
+
 Value Value::string(std::string v) {
     Value out;
     out.kind_ = ValueKind::String;
@@ -84,6 +90,7 @@ std::string Value::display() const {
             return tf_ ? ".T." : ".F.";
 
         case ValueKind::Number: {
+            if (!digits_.empty()) return digits_;
             const double iv = std::floor(number_);
             if (std::fabs(number_ - iv) < 1e-9) {
                 std::ostringstream o;

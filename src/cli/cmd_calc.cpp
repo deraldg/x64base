@@ -82,6 +82,7 @@
 #include "xexpr.hpp"
 #include "cli/cli_comment.hpp"
 #include "cli/command_output.hpp"
+#include "cli/expr/exact_decimal.hpp"
 #include "xbase.hpp"
 
 // Forward decl (defined in cmd_calcwrite.cpp in your tree)
@@ -246,7 +247,7 @@ void cmd_CALC(xbase::DbArea& area, std::istringstream& args) {
             return;
 
         case xexpr::ValueKind::Number:
-            cli::cmdout::print_line(format_number(ev.as_number()));
+            cli::cmdout::print_line(ev.exact_digits().empty() ? format_number(ev.as_number()) : ev.exact_digits());
             return;
 
         case xexpr::ValueKind::String:
@@ -258,6 +259,10 @@ void cmd_CALC(xbase::DbArea& area, std::istringstream& args) {
             return;
 
         case xexpr::ValueKind::Error:
+            if (ev.error_message() == dottalk::expr::ExactOverflow().what()) {   // DQ-0235 rule 6
+                cli::cmdout::print_line("CALC: " + ev.error_message());
+                return;
+            }
             // Preserve CALC's prior quiet-failure behavior for now.
             // xexpr carries the diagnostic for later command-level reporting.
             cli::cmdout::print_line(".F.");

@@ -1,0 +1,24 @@
+{
+  "version": "1.0",
+  "name": "FKZ",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "ID",
+      "type": "N",
+      "length": 6,
+      "decimals": 0
+    },
+    {
+      "name": "TXT",
+      "type": "C",
+      "length": 8
+    }
+  ],
+  "primary_key": [
+    "ID"
+  ]
+}

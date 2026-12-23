@@ -225,7 +225,8 @@ What a PR's author does differently:
   A PR that is to merge alone still edits the file, because only a batch reads
   the block.
 * **Do not merge `development` in just to keep up.** Do it only when the batch
-  left the PR out because of a clash.
+  left the PR out because of a clash. New or reworded rows in the portal search map
+  and the AIF intake queue join by themselves; two PRs that reword one row do not.
 
 **Every agent that opens a PR (Claude, Codex, Copilot, Grok) writes a
 `Depends-on: #N` line for each open PR its change needs merged first.** A

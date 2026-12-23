@@ -23,19 +23,19 @@
 // usage:
 //   TUPVALIDATE
 //   TUPVALIDATE USAGE
-//   TUPVALIDATE *
-//   TUPVALIDATE <tuple-spec>
-//   TUPVALIDATE * FOR <expr>
-//   TUPVALIDATE * FOR <expr> MAX <n>
-//   TUPVALIDATE * FOR <expr> TRACE
+//   TUPVALIDATE [<tuple-spec>] [FOR <expr>] [MAX <n>] [TRACE]
 //
 // examples:
 //   TUPVALIDATE LNAME,FNAME
-//   TUPVALIDATE STUDENTS.*,MAJORS.* FOR MAJORS.NAME = CS
+//   TUPVALIDATE STUDENTS.*,MAJORS.* FOR MAJORS.NAME = "CS"
 //
 // notes:
 //   TUPVALIDATE with no arguments validates the default star tuple spec.
 //   TUPVALIDATE USAGE prints usage and does not require an open table.
+//   A tuple spec is *, FIELD, TABLE.FIELD or TABLE.*, with commas between them.
+//   A field or table the spec names must exist and be open; it is refused otherwise.
+//   FOR sees only the columns of the tuple spec.
+//   MAX is the number of issues listed (50 when left out); all are counted.
 //   The tuple graph cursor uses active ordering and relation context.
 //   Validation checks tuple cells against their source work areas when available.
 //   Cursor restoration is reported after validation.
@@ -124,11 +124,7 @@ static void print_usage() {
     std::cout << "Usage:\n"
               << "  TUPVALIDATE\n"
               << "  TUPVALIDATE USAGE\n"
-              << "  TUPVALIDATE *\n"
-              << "  TUPVALIDATE <tuple-spec>\n"
-              << "  TUPVALIDATE * FOR <expr>\n"
-              << "  TUPVALIDATE * FOR <expr> MAX <n>\n"
-              << "  TUPVALIDATE * FOR <expr> TRACE\n"
+              << "  TUPVALIDATE [<tuple-spec>] [FOR <expr>] [MAX <n>] [TRACE]\n"
               << "Examples:\n"
               << "  TUPVALIDATE LNAME,FNAME\n"
               << "  TUPVALIDATE STUDENTS.*,MAJORS.* FOR MAJORS.NAME = \"CS\"\n";
@@ -185,7 +181,7 @@ void cmd_TUPVALIDATE(xbase::DbArea& A, std::istringstream& args) {
     opt.use_active_order = true;
     opt.include_deleted = spec.include_deleted;
     opt.only_deleted = spec.only_deleted;
-    opt.strict_fields = false;
+    opt.strict_fields = true;   // a misspelled field is not a valid one
     opt.header_area_prefix = true;
 
     std::string error;
@@ -239,11 +235,6 @@ void cmd_TUPVALIDATE(xbase::DbArea& A, std::istringstream& args) {
     std::cout << "Cursor      : "
               << (st.cursors_restored ? "workspace restored" : "restore incomplete")
               << "; current recno " << safe_recno(A) << "\n";
-
-    if (issues.empty()) {
-        std::cout << "Issues      : 0\n";
-        return;
-    }
 
     std::cout << "Issues      : " << issues.size() << "\n";
 

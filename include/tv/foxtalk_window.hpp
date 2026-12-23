@@ -34,11 +34,17 @@ namespace foxtalk {
 //   raised it, and it took a second drag to move it.
 class FoxtalkWindow : public TWindow {
 public:
-    FoxtalkWindow(const TRect& bounds, const char* title, short number);
+    // shortTitle must outlive the window; null means the title is short enough.
+    FoxtalkWindow(const TRect& bounds, const char* title, short number,
+                  const char* shortTitle = nullptr);
 
     void handleEvent(TEvent& event) override;
 
-    // False when the window is too narrow for the buttons and its plain title.
+    // The title, or the short title where the full one leaves the switch
+    // buttons no room (a phone shows about 37 columns).
+    const char* getTitle(short maxSize) override;
+
+    // False when the window is too narrow for the buttons and its short title.
     bool hasSwitchButtons() const;
 
     static TFrame* initSwitchFrame(TRect bounds);
@@ -60,6 +66,9 @@ protected:
     short titleRoom(short maxSize) const;
 
 private:
+    bool fitsBesideButtons(const char* name) const;
+
+    const char* shortTitle_{nullptr};
     bool raisedByPress_{false};
     Grip grip_{Grip::Title};
     TPoint gripAt_{};

@@ -53,6 +53,10 @@ bool register_custom_fn(const std::string& name,
     const std::string key = to_upper(name);
     if (key.empty() || !eval) return false;
     if (maxArgs < minArgs) maxArgs = minArgs;
+    {
+        const auto it = store().find(key);
+        if (it != store().end() && it->second.host) return false;   // never replace a host function
+    }
 
     CustomFnEntry entry;
     entry.name = key;
@@ -64,9 +68,31 @@ bool register_custom_fn(const std::string& name,
     return true;
 }
 
+bool register_host_fn(const std::string& name,
+                      int minArgs,
+                      int maxArgs,
+                      std::function<std::string(const std::vector<std::string>&)> eval)
+{
+    const std::string key = to_upper(name);
+    if (key.empty() || !eval) return false;
+    if (maxArgs < minArgs) maxArgs = minArgs;
+    CustomFnEntry entry;
+    entry.name = key;
+    entry.minArgs = minArgs;
+    entry.maxArgs = maxArgs;
+    entry.eval = std::move(eval);
+    entry.host = true;
+    store()[key] = std::move(entry);
+    return true;
+}
+
 bool unregister_custom_fn(const std::string& name)
 {
-    return store().erase(to_upper(name)) != 0;
+    auto& s = store();
+    const auto it = s.find(to_upper(name));
+    if (it == s.end() || it->second.host) return false;
+    s.erase(it);
+    return true;
 }
 
 const CustomFnEntry* find_custom_fn(const std::string& nameUpper)
@@ -79,13 +105,18 @@ const CustomFnEntry* find_custom_fn(const std::string& nameUpper)
 std::vector<std::string> custom_fn_names()
 {
     std::vector<std::string> names;
-    for (const auto& kv : store()) names.push_back(kv.first);
+    for (const auto& kv : store()) {
+        if (!kv.second.host) names.push_back(kv.first);   // host functions list as builtins
+    }
     return names;
 }
 
 bool is_builtin_fn(const std::string& nameUpper)
 {
     const std::string key = to_upper(nameUpper);
+    if (const auto* h = find_custom_fn(key)) {
+        if (h->host) return true;
+    }
 
     const auto* s = string_fn_specs();
     for (std::size_t i = 0; i < string_fn_specs_count(); ++i) {

@@ -235,6 +235,9 @@ std::string describe(const Outcome& outcome)
         case Verdict::RefusedByTrigger:
             return "a BEFORE trigger refused the commit; nothing was applied and "
                    "the changes are still buffered";
+        case Verdict::RefusedByRule:
+            return "a new row leaves a REQUIRED field without a value; nothing was "
+                   "applied and the changes are still buffered";
         case Verdict::AreaUnknown:
             return "the work area holding the buffered changes could not be "
                    "determined; nothing was attempted";

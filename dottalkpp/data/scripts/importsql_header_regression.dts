@@ -1,0 +1,86 @@
+; ============================================================
+; IMPORTSQL_HEADER -- the header names decide which field a column feeds
+; (2026-12-23 PT, found while writing REQUIRED_DEFAULT, AIF-184 phase RD0)
+;
+; WHY THIS EXISTS. IMPORTSQL FILE read the header line of a CSV, PIPE or TAB
+; file and ignored it: NAME,CITY into (NAME, PHONE, CITY) put the city in PHONE
+; and reported OK. Every other FORMAT (JSON, SQLITE, ODBC ...) maps by name.
+;
+; THE RULE. Every name is a field: by name, in any order, and a field without a
+; column stays blank. Some or no names are fields: by position as before, with a
+; NOTE, provided each known name sits at its own place. A known name out of place
+; beside an unknown one: refused, nothing imported.
+;
+;   IH_T1  a column left out in the middle           IH_T2  another order and case
+;   IH_T3  a renamed column loads by position        IH_T4  mixed: refused
+;   IH_T5  no header line: by position, first line used up (the NOTE says so)
+;   IH_T6  one name twice: refused, as before
+;   IH_T7, T8  PIPE with NULL AS: the NULL follows its column to QTY
+;   IH_T9  a file naming the PRIMARY key is refused wherever that column sits
+;   IH_T10 a file without the key loads into a table whose key comes FIRST, and
+;          the key is minted
+;
+; Fixture systems/importhdr_fixture; tables erased at both ends. Mints no catalog row.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/importhdr_fixture/dbf
+SET PATH INDEXES systems/importhdr_fixture/dbf
+SET PATH LMDB systems/importhdr_fixture/dbf
+ERASE IHT CONFIRM
+ERASE IHN CONFIRM
+ERASE IHK CONFIRM
+
+FORMULA "IMPORTHDR-BEGIN"
+CREATE X64 IHT (NAME C(8), PHONE C(8), CITY C(8))
+CLOSE
+CREATE X64 IHN (NAME C(8), QTY N(4,0) NULL, CITY C(8))
+CLOSE
+CREATE X64 IHK (ID N(6,0), TXT C(8))
+CLOSE
+SELECT 1
+USE IHT
+IMPORTSQL FILE systems/importhdr_fixture/GAP.csv TO IHT DELIM COMMA
+GO BOTTOM
+? "IH_T1_missing_middle_column_stays_blank:" + (ALLTRIM(NAME) = "Ann" .AND. EMPTY(PHONE) .AND. ALLTRIM(CITY) = "Reno")
+IMPORTSQL FILE systems/importhdr_fixture/ORDER.csv TO IHT DELIM COMMA
+GO BOTTOM
+? "IH_T2_any_order_and_case:" + (ALLTRIM(NAME) = "Bob" .AND. ALLTRIM(PHONE) = "555" .AND. ALLTRIM(CITY) = "Reno")
+IMPORTSQL FILE systems/importhdr_fixture/RENAMED.csv TO IHT DELIM COMMA
+GO BOTTOM
+? "IH_T3_renamed_column_by_position:" + (ALLTRIM(NAME) = "Cy" .AND. ALLTRIM(PHONE) = "556" .AND. ALLTRIM(CITY) = "Elko")
+IMPORTSQL FILE systems/importhdr_fixture/MIXED.csv TO IHT DELIM COMMA
+? "IH_T4_known_name_out_of_place_refused:" + (RECCOUNT() = 3)
+IMPORTSQL FILE systems/importhdr_fixture/NOHEADER.csv TO IHT DELIM COMMA
+GO BOTTOM
+? "IH_T5_no_header_by_position:" + (RECCOUNT() = 4 .AND. ALLTRIM(NAME) = "Fay" .AND. ALLTRIM(CITY) = "Minden")
+IMPORTSQL FILE systems/importhdr_fixture/TWICE.csv TO IHT DELIM COMMA
+GO BOTTOM
+? "IH_T6_name_given_twice_refused:" + (RECCOUNT() = 4)
+CLOSE
+USE IHN
+IMPORTSQL FILE systems/importhdr_fixture/NULLS.psv TO IHN DELIM PIPE NULL AS \N
+LOCATE FOR ISNULL(QTY)
+? "IH_T7_null_follows_its_column:" + (ALLTRIM(NAME) = "Hal" .AND. ALLTRIM(CITY) = "Wells")
+GO BOTTOM
+? "IH_T8_number_follows_its_column:" + (ALLTRIM(NAME) = "Ida" .AND. QTY = 7 .AND. ALLTRIM(CITY) = "Lund")
+CLOSE
+USE IHK
+SET UNIQUE FIELD ID PRIMARY
+IMPORTSQL FILE systems/importhdr_fixture/KEYCOL.csv TO IHK DELIM COMMA
+? "IH_T9_key_column_refused_wherever_it_sits:" + (RECCOUNT() = 0)
+IMPORTSQL FILE systems/importhdr_fixture/KEYLESS.csv TO IHK DELIM COMMA
+GO BOTTOM
+? "IH_T10_key_first_is_minted:" + (RECCOUNT() = 1 .AND. ID = 1 .AND. ALLTRIM(TXT) = "Kim")
+CLOSE
+FORMULA "IMPORTHDR-END"
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/importhdr_fixture/dbf
+SET PATH INDEXES systems/importhdr_fixture/dbf
+SET PATH LMDB systems/importhdr_fixture/dbf
+ERASE IHT CONFIRM
+ERASE IHN CONFIRM
+ERASE IHK CONFIRM

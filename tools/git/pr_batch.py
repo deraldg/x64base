@@ -35,7 +35,7 @@ What goes in
 How clashes are settled
   Each pull request is merged with its own merge commit, so its hashes survive
   and GitHub marks it merged when the batch is. DEV_QUEUE.csv is joined by row
-  (queue_rows.py). Any other clash leaves the pull request out: its author merges
+  (queue_rows.py), and so are the rows of the ADDED_ROWS tables. Any other clash leaves the pull request out: its author merges
   the base branch in, and it rides the next batch.
 
 Exit code: 0, or 2 when GitHub or git could not do its part (nothing is pushed).
@@ -63,6 +63,8 @@ import queue_rows as qr  # noqa: E402
 ROOT = _HERE.parents[1]
 QUEUE_CSV = qr.dq.CSV_REL.as_posix()
 OPEN_ITEMS = qr.dq.OPEN_ITEMS_REL.as_posix()
+ADDED_ROWS = ("labtalk/ai_portal/PORTAL_SEARCH_MAP_V1.md",
+              "docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md")
 NOT_YET = re.compile(r"(?im)^\W*safe to merge:\W*not yet\b[: ]*(.*)$")
 
 
@@ -163,14 +165,20 @@ def merge_one(wt: Path, p: pq.Pr, owner: str) -> str:
             clashes = git(wt, "diff", "--name-only", "--diff-filter=U").splitlines()
             if not clashes:
                 raise RuntimeError(f"git merge of #{p.number} failed: {(proc.stderr or proc.stdout).strip()}")
-            if clashes != [QUEUE_CSV]:
-                raise qr.Clash("it clashes in " + ", ".join(clashes))
-            try:
-                stages = [git(wt, "show", f":{n}:{QUEUE_CSV}") for n in (1, 2, 3)]
-            except RuntimeError:
-                raise qr.Clash(f"one side deleted {QUEUE_CSV}") from None
-            (wt / QUEUE_CSV).write_text(qr.join(*stages), encoding="utf-8", newline="\n")
-            git(wt, "add", "--", QUEUE_CSV)
+            other = [f for f in clashes if f != QUEUE_CSV and f not in ADDED_ROWS]
+            if other:
+                raise qr.Clash("it clashes in " + ", ".join(other))
+            for f in clashes:
+                try:
+                    stages = [git(wt, "show", f":{n}:{f}") for n in (1, 2, 3)]
+                except RuntimeError:
+                    raise qr.Clash(f"one side added or deleted {f}") from None
+                try:
+                    text = qr.join(*stages) if f == QUEUE_CSV else qr.join_added(*stages)
+                except qr.Clash as e:
+                    raise e if f == QUEUE_CSV else qr.Clash(f"it clashes in {f}: {e}") from None
+                (wt / f).write_text(text, encoding="utf-8", newline="\n")
+                git(wt, "add", "--", f)
             git(wt, "commit", "-q", "-m", msg)
         elif (wt / QUEUE_CSV).is_file():
             # A merge without a clash can still give one number to two items.

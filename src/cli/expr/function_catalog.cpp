@@ -480,6 +480,37 @@ FunctionDoc{
 },
 
 FunctionDoc{
+    "AGENT",
+    {},
+    FunctionCategory::Misc,
+    1, 2,
+    "Run a read-only agent object and return the path of what it wrote.",
+    { "AGENT(<agent> [, <arguments>])" },
+    { "m = AGENT(\"MERMAID\", \"STUDENTS\")", "? AGENT(\"MERMAID\", \"STUDENTS BY MAJOR PIE\")" },
+    {
+        "AIF-204 phase A4 (ruling A-f): the function form of AGENT <name> <arguments>, in-line class, for PRODUCE agents only. An agent that changes files (CLEANUP) is refused here; call it as a command with APPLY.",
+        "Prints nothing: the agent's own lines are dropped while it runs. Returns the output path, or an empty string when it was refused or failed; AGENTMSG() then says why.",
+        "Every call is one SYSAGENTRUN row with CLASS FUNCTION.",
+        "Registered by the program at start (cli/agents.cpp, register_host_fn), so DEFFN and UNDEFFN treat it as a builtin."
+    },
+    {}
+},
+
+FunctionDoc{
+    "AGENTMSG",
+    {},
+    FunctionCategory::Misc,
+    0, 0,
+    "The verdict and sentence of the last AGENT() call in this session.",
+    { "AGENTMSG()" },
+    { "? AGENTMSG()" },
+    {
+        "AIF-204 phase A4. OK, DRYRUN, REFUSED or FAILED, a colon, then the agent's one plain sentence (empty for a quiet OK). Empty before the first AGENT() call."
+    },
+    {}
+},
+
+FunctionDoc{
     "FILETOBLOB",
     {},
     FunctionCategory::Construction,

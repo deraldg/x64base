@@ -27,6 +27,7 @@
 #include <cctype>
 #include <cstdint>
 #include <limits>
+#include <tuple>
 #include <vector>
 
 #include "xbase.hpp"
@@ -41,6 +42,7 @@
 
 #include "cli/table_core_output.hpp" // WM-3e-2b: catalogue lines without the shell
 #include "cli/table_state.hpp"
+#include "cli/new_row.hpp"       // AIF-184 RD1: DEFAULT and REQUIRED on a new row
 #include "cli/row_key_plan.hpp"  // WM-11: the keys a new row is given
 #include "cli/table_buffer.hpp"   // AIF-159: the verdict type this file fills in
 #include "cli/order_state.hpp"
@@ -138,6 +140,7 @@ enum class CommitStatus {
     PartialRecordFailure,
     FinalizeFailure,
     RefusedByTrigger,   // AIF-087 M2b: a BEFORE trigger vetoed; nothing journaled
+    RefusedByRule,      // AIF-184 RD1: a new row leaves a REQUIRED field empty
 };
 
 struct CommitResult {
@@ -771,6 +774,9 @@ struct AreaCommitContext {
     // disappear; every finalize failure in phase 3 restores this.
     std::multimap<std::uint64_t, dottalk::table::ChangeEntry> pending_before;
 
+    // AIF-184 RD1: why complete_new_rows refused, for the caller that reports it.
+    std::string rule_refusal;
+
     // True only when phase 3 must run. False means the caller returns the
     // status it was given and writes NO write-ahead marker of any kind.
     bool prepared = false;
@@ -793,6 +799,60 @@ static void take_update_fence(AreaCommitContext& ctx)
         ctx.insert_lock.reset();
         ctx.insert_lock.emplace(*ctx.A, false);   // fall back: per-row locks
     }
+}
+
+// AIF-184 RD1 (RD-a): every staged insert is completed once, before the BEFORE
+// triggers see it and before the write-ahead marker. DEFAULT fills the fields no
+// writer gave, then REQUIRED is asked of the finished row. What it fills is
+// staged and journaled like any other change, so apply and crash replay write
+// the same row. All rows are checked before anything is staged: a refusal
+// leaves the buffer as it was. A table with no such rule costs one rule lookup.
+static bool complete_new_rows(AreaCommitContext& ctx, std::uint64_t& refused_key,
+                              std::string& why, bool& staging_failed)
+{
+    staging_failed = false;
+    xbase::DbArea& A = *ctx.A;
+    const auto rules = dottalk::newrow::Rules::load(A);
+    if (!rules.any()) return true;
+
+    auto& tb = dottalk::table::get_tb(ctx.area0);
+    std::vector<std::tuple<std::uint64_t, int, std::string>> to_stage;
+    for (auto it = tb.changes.begin(); it != tb.changes.end();
+         it = tb.changes.upper_bound(it->first)) {
+        const std::uint64_t key = it->first;
+        const Agg agg = aggregate_for_recno(tb, key);
+        if (!(agg.flags & dottalk::table::CHANGE_INSERT) ||
+            (agg.flags & dottalk::table::CHANGE_DELETE)) continue;
+        dottalk::newrow::Row row;
+        for (const auto& [f1, v] : agg.field_values) {
+            const auto n = agg.field_null.find(f1);
+            if (n != agg.field_null.end() && n->second) row.nulls.insert(f1);
+            else row.values[f1] = v;
+        }
+        std::vector<int> filled;
+        if (!rules.complete(row, filled, why)) { refused_key = key; return false; }
+        for (const int f1 : filled) to_stage.emplace_back(key, f1, row.values[f1]);
+    }
+
+    for (const auto& [key, f1, value] : to_stage) {
+        std::uint64_t bits[dottalk::table::kWords]{};
+        bits[(f1 - 1) / 64] |= std::uint64_t{1} << ((f1 - 1) % 64);
+        const auto priority = tb.add_change(key, dottalk::table::CHANGE_INSERT, bits, f1, value,
+                                            false, /*capacity_prechecked=*/true);
+        dottalk::table::ChangeEntry journal;
+        journal.recno = key;
+        journal.dirty_flags = dottalk::table::CHANGE_INSERT;
+        journal.priority = priority;
+        journal.new_values[f1] = value;
+        if (priority == 0 || !dottalk::table::journal_note_change(ctx.area0, journal)) {
+            refused_key = key;
+            why = "a DEFAULT value could not be buffered or journaled";
+            staging_failed = true;
+            return false;
+        }
+        dottalk::table::mark_stale_field(ctx.area0, f1);
+    }
+    return true;
 }
 
 // PHASE 1. Locks, snapshot, BEFORE triggers. Stops immediately before the
@@ -850,6 +910,22 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
     }
 
     ctx.restore.emplace(A);
+
+    // THE NEW-ROW CHECKS, IN ORDER (agreed with the composite keys plan). They
+    // run with the insert lock held and before pending_before is taken, so a
+    // retry carries the filled defaults. check_keys() (keys plan K3), then the
+    // foreign key check (FK2), belong directly after complete_new_rows().
+    if (has_insert) {
+        std::uint64_t key = 0;
+        bool staging_failed = false;
+        if (!complete_new_rows(ctx, key, ctx.rule_refusal, staging_failed)) {
+            dottalk::table::set_dirty(area0, true);
+            commit_msg("COMMIT", dottalk::helpdata::MessageId::CommitRefusedByRuleText,
+                       {{"rn", std::to_string(key)}, {"detail", ctx.rule_refusal}});
+            if (staging_failed) { ctx.rule_refusal.clear(); return {CommitStatus::FinalizeFailure, 0, 1}; }
+            return {CommitStatus::RefusedByRule, 0, 0};
+        }
+    }
 
     // A later memo/index/journal failure must not make the pending operation
     // disappear. Inserts, updates, and deletes are idempotent at their reserved
@@ -1530,6 +1606,10 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
         // WM-4c: a refused commit fence is contention, the one retryable
         // pass-1 refusal. A trigger veto or a failed snapshot is not.
         out.contention = ctxs[i].insert_lock.has_value() && !ctxs[i].insert_lock->ready;
+        if (r.status == CommitStatus::RefusedByRule) {
+            out.rule_refused = true;
+            out.error += " (" + ctxs[i].rule_refusal + ")";
+        }
         return out;
     }
 
@@ -1717,6 +1797,7 @@ Outcome commit_one(xbase::DbArea& A, int area0, const CommitOptions& options)
         case CommitStatus::PartialRecordFailure: out.verdict = Verdict::PartialRecordFailure; break;
         case CommitStatus::FinalizeFailure:      out.verdict = Verdict::FinalizeFailure;      break;
         case CommitStatus::RefusedByTrigger:     out.verdict = Verdict::RefusedByTrigger;     break;
+        case CommitStatus::RefusedByRule:        out.verdict = Verdict::RefusedByRule;        break;
     }
     return out;
 }

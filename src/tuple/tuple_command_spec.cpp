@@ -115,19 +115,11 @@ TokenResult take_token(std::string raw) {
 
     const char quote = raw.front();
     if (quote == '"' || quote == '\'') {
+        // Everything up to the closing quote, as TUPTALK EXPORT reads a path: a
+        // backslash is part of a Windows path, not an escape (DQ-0069).
         std::string token;
-        bool escaped = false;
         for (std::size_t i = 1; i < raw.size(); ++i) {
             const char c = raw[i];
-            if (escaped) {
-                token.push_back(c);
-                escaped = false;
-                continue;
-            }
-            if (c == '\\') {
-                escaped = true;
-                continue;
-            }
             if (c == quote) {
                 out.ok = true;
                 out.token = std::move(token);
@@ -214,7 +206,8 @@ bool consume_validate_options(std::string& raw, TupleCommandSpec& spec) {
 
     // Small shared parser for MAX <n> at the end of validation/report commands.
     // This is intentionally conservative and does not try to parse MAX inside FOR.
-    std::string t = tuple_spec_trim(raw);
+    // The leading space lets MAX stand first, with no tuple spec before it.
+    std::string t = " " + tuple_spec_trim(raw);
     std::string u = tuple_spec_upper(t);
     const std::size_t pos = u.rfind(" MAX ");
     if (pos != std::string::npos) {

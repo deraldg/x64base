@@ -15,6 +15,7 @@ EXPORTS
     SQLFreeStmt
     SQLGetStmtAttrW
     SQLGetDescFieldW
+    SQLSetDescFieldW
     SQLSetEnvAttr
     SQLGetEnvAttr
     SQLDriverConnectW

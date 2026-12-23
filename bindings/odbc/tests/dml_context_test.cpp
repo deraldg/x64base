@@ -50,18 +50,32 @@
 //       refused 40001 (single-table SELECT now takes a reader lease, F6)
 // D1-D15 run with DOTTALK_ROW_WRITE_LOCKS=0 (the table-level rule). RL1-RL3:
 // record-level writers, the default since R4 (DQ-0194).
+//
+// AIF-184 RD1: REQUIRED and DEFAULT on a new row (rules read from the table's
+// own SCHEMAS folder).
+//
+//   RD_S1  a column the INSERT does not name gets its DEFAULT
+//   RD_S2  a missing REQUIRED column is 23000 and refuses that statement only
+//   RD_S3  a rule declared after the row was staged is asked at COMMIT: 23000,
+//          rolled back, nothing on disk
+//   RD_S4  a default filled at COMMIT is in the journal: a second process dies
+//          right after the C marker, and recovery writes the row with it
+//          (only in a build with X64BASE_ODBC_TEST_HOOKS, as the crash needs it)
 
 #include "sqlsel/dml_context.hpp"
 #include "sqlsel/select_context.hpp"
 #include "sqlsel/statement_result.hpp"
 #include "common/path_state.hpp"
+#include "cli/table_state.hpp"
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
 #include "xbase_locks.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <map>
 #include <memory>
@@ -147,9 +161,59 @@ struct Connection {
     }
 };
 
+// ---- AIF-184 RD1: REQUIRED and DEFAULT on a new row ------------------------
+fs::path rd_make(const fs::path& dir) {
+    std::error_code ec;
+    fs::create_directories(dir / "SCHEMAS" / "tables", ec);
+    std::string err;
+    std::vector<xbase::dbf_create::FieldSpec> specs(2);
+    specs[0].name = "ID";  specs[0].type = 'N'; specs[0].len = 6;
+    specs[1].name = "QTY"; specs[1].type = 'N'; specs[1].len = 4;
+    const fs::path table = dir / "n.dbf";
+    return xbase::dbf_create::create_dbf(table.string(), specs,
+                                         xbase::dbf_create::Flavor::X64, err) ? table : fs::path{};
+}
+void rd_rules(const fs::path& dir, const std::string& bindings) {
+    std::ofstream(dir / "SCHEMAS" / "rules.meta")
+        << "[RULE NEEDED]\nREQUIRED=ON\n\n[RULE FIVE]\nDEFAULT=5\n";
+    std::ofstream(dir / "SCHEMAS" / "tables" / "N.rules") << "[TABLE N]\n" << bindings;
+}
+// "ID/QTY" per row.
+std::string rd_rows(const fs::path& path) {
+    xbase::DbArea a;
+    a.open(path.string());
+    std::string out;
+    for (std::uint64_t r = 1; r <= a.recCount64(); ++r) {
+        if (!a.gotoRec64(r) || !a.readCurrent()) return "<unreadable>";
+        std::string row = a.get(1) + "/" + a.get(2);
+        row.erase(std::remove(row.begin(), row.end(), ' '), row.end());
+        out += (out.empty() ? "" : ",") + row;
+    }
+    return out;
+}
+#if defined(X64BASE_TEST_CRASH_HOOKS)
+// RD_S4's other process. The row is staged before the DEFAULT exists, so only
+// COMMIT can fill it; the process then dies after the C marker, before the row
+// is in the table. X64BASE_ODBC_TEST_CRASH_AT=decision comes from the parent.
+int rd_crash_child(const fs::path& dir) {
+    dottalk::paths::set_slot(dottalk::paths::Slot::SYS, dir / "sys");
+    Connection e;
+    e.open("N", dir / "n.dbf");
+    e.start();
+    e.run("BEGIN");
+    e.run("INSERT INTO N (ID) VALUES (7)");
+    rd_rules(dir, "QTY=FIVE\n");
+    e.run("COMMIT");
+    return 3;   // the crash point did not fire
+}
+#endif
+
 } // namespace
 
-int main() {
+int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
+#if defined(X64BASE_TEST_CRASH_HOOKS)
+    if (argc == 3 && std::string(argv[1]) == "--rd-crash-child") return rd_crash_child(argv[2]);
+#endif
     std::error_code ec;
     const fs::path root = fs::temp_directory_path(ec) /
         ("odbc_dml_context_" +
@@ -437,6 +501,75 @@ int main() {
         mark(!took && rows_on_disk(rl) == "41,31", "RL3_flock_refused_while_writer_open",
              "took " + std::string(took ? "yes" : "no") + " " + lock_err);
     }
+
+    // ---- AIF-184 RD1 --------------------------------------------------------
+    {
+        const fs::path dir = root / "rd";
+        const fs::path table = rd_make(dir);
+        rd_rules(dir, "ID=NEEDED\nQTY=FIVE\n");
+        Connection e;
+        e.open("N", table);
+        e.start();
+        auto r = e.run("INSERT INTO N (ID) VALUES (1)");
+        mark(r.kind == sqlsel::StatementKind::RowCount && rd_rows(table) == "1/5",
+             "RD_S1_default_filled", text_of(r) + " N='" + rd_rows(table) + "'");
+
+        e.run("BEGIN");
+        e.run("INSERT INTO N (ID,QTY) VALUES (2,DEFAULT)");
+        r = e.run("INSERT INTO N (QTY) VALUES (3)");
+        const bool is23000 = !r.diagnostics.empty() &&
+                             std::string(r.diagnostics.front().sqlstate()) == "23000";
+        const std::string why = text_of(r);
+        r = e.run("COMMIT");
+        mark(is23000 && r.kind == sqlsel::StatementKind::TransactionControl &&
+                 rd_rows(table) == "1/5,2/5",
+             "RD_S2_required_23000_keeps_transaction", why + text_of(r) + " N='" + rd_rows(table) + "'");
+
+        // The rule arrives while the row is only staged: COMMIT asks.
+        rd_rules(dir, "QTY=FIVE\n");
+        e.open("N", table);
+        e.run("BEGIN");
+        e.run("INSERT INTO N (QTY) VALUES (4)");
+        rd_rules(dir, "ID=NEEDED\nQTY=FIVE\n");
+        r = e.run("COMMIT");
+        mark(!r.diagnostics.empty() && std::string(r.diagnostics.front().sqlstate()) == "23000" &&
+                 !sqlsel::dml_context_transaction_active(*e.context) && rd_rows(table) == "1/5,2/5",
+             "RD_S3_commit_refuses_23000", text_of(r) + " N='" + rd_rows(table) + "'");
+        dump += "[E]\n" + e.sink.str();
+    }
+#if defined(X64BASE_TEST_CRASH_HOOKS)
+    {
+        const fs::path dir = root / "rdcrash";
+        const fs::path table = rd_make(dir);
+        std::error_code ignored;
+        fs::create_directories(dir / "sys", ignored);
+        rd_rules(dir, "");
+#ifdef _WIN32
+        _putenv_s("X64BASE_ODBC_TEST_CRASH_AT", "decision");
+        const std::string cmd = "\"\"" + std::string(argv[0]) + "\" --rd-crash-child \"" + dir.string() + "\"\"";
+#else
+        setenv("X64BASE_ODBC_TEST_CRASH_AT", "decision", 1);
+        const std::string cmd = "\"" + std::string(argv[0]) + "\" --rd-crash-child \"" + dir.string() + "\"";
+#endif
+        const int status = std::system(cmd.c_str());
+#ifdef _WIN32
+        _putenv_s("X64BASE_ODBC_TEST_CRASH_AT", "");
+#else
+        unsetenv("X64BASE_ODBC_TEST_CRASH_AT");
+#endif
+        const std::string before = rd_rows(table);
+        std::string after;
+        {
+            xbase::DbArea area;
+            area.open(table.string());
+            (void)dottalk::table::recover_table_buffer_journal(area);
+        }
+        after = rd_rows(table);
+        mark(status != 0 && before.empty() && after == "7/5",
+             "RD_S4_crash_replay_keeps_the_default",
+             "child " + std::to_string(status) + " before='" + before + "' after='" + after + "'");
+    }
+#endif
 
     std::cout.rdbuf(prior);
     if (std::getenv("WM3E3_DUMP_SINKS")) std::cerr << "--- sinks ---\n" << dump << "\n";

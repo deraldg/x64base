@@ -173,7 +173,7 @@ namespace {
                 if (print_result) cli::cmdout::print_line(ev.text);
                 return true;
             case EV::K_Number:
-                if (print_result) cli::cmdout::print_line(format_eval_number(ev.number));
+                if (print_result) cli::cmdout::print_line(ev.digits.empty() ? format_eval_number(ev.number) : ev.digits);
                 return true;
             case EV::K_Bool:
                 if (print_result) cli::cmdout::print_line(ev.tf ? ".T." : ".F.");

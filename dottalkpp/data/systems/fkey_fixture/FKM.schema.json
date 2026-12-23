@@ -1,0 +1,38 @@
+{
+  "version": "1.0",
+  "name": "FKM",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "A",
+      "type": "N",
+      "length": 4,
+      "decimals": 0
+    },
+    {
+      "name": "B",
+      "type": "N",
+      "length": 4,
+      "decimals": 0
+    },
+    {
+      "name": "TXT",
+      "type": "C",
+      "length": 8
+    }
+  ],
+  "indexes": [
+    {
+      "name": "UQ_FKM",
+      "engine": "CDX",
+      "order": [
+        "A",
+        "B"
+      ],
+      "unique": true
+    }
+  ]
+}

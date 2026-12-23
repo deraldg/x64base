@@ -77,6 +77,33 @@ The milliseconds show only when they are not zero. A date alone means
 midnight. REPLACE refuses the dashed form (`2024-01-15 12:00:00`); SQLSEL and
 IMPORTSQL take it (see [SQLsel](sqlsel.md)).
 
+### Exact numbers
+
+`?`, `CALC`, `REPLACE`, `MULTIREP`, `SUM`, `AVG`, `MIN` and `MAX` work on the
+decimal digits, as you would on paper:
+
+```text
+? ROUND(1.005, 2)
+? 12345678901234567890 * 3
+REPLACE TOTAL WITH ROUND(PRICE * QTY, 2)
+SUM PRICE * QTY
+```
+
+The first two print `1.01` and `37037036703703703670`. Half rounds away from
+zero. Until 2026-12-22 these ran in floating point: the first printed `1`, and
+`SUM` showed six digits, so a total of 1234568.896 appeared as `1.23457e+06`.
+
+- **Exact:** `N`, `Y` and `I` fields, numbers you type, and `+`, `-`, `*` and
+  `ROUND` over them. `SUM`, `MIN` and `MAX` of these are exact. `AVG` divides the
+  exact total once and shows up to six decimals, or more when the total has more.
+- **Floating point, 15 digits:** `F`, `B` and `C` fields, memory variables, any
+  division, and functions other than `ROUND`.
+- **The limit is 38 digits.** A result that needs more is refused with a message,
+  and `REPLACE` writes nothing.
+
+An `N` field that happens to hold eight digits is a number, not a date: 20261231
+in an `N(8)` field plus 1 is 20261232. A `D` field plus 1 is still the next day.
+
 ## Delete, look, recall
 
 In DotTalk++, DELETE only marks a record. PACK removes marked records for

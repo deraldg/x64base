@@ -38,6 +38,7 @@
 #include <vector>
 
 #include "cli/expr/evaluate.hpp"
+#include "cli/expr/exact_decimal.hpp"   // DQ-0235 step 4
 #include "cli/expr/fn_date.hpp"
 #include "cli/expr/fn_string.hpp"
 #include "cli/expr/fn_numeric.hpp"
@@ -407,9 +408,21 @@ struct ScalarValue {
     std::string text;
     bool tf = false;
     dottalk::array::ArrayRef arr;   // valid when kind == K_Array (AIF-038)
+    // DQ-0235 step 4 (rule 1): set for a written number, an N, Y or I field, and
+    // the results of + - * and ROUND over them. `dec` is then the value itself.
+    // Anything else (F, B and C fields, memory variables, other functions, a
+    // quotient) is a double.
+    bool exact = false;
+    dottalk::expr::ExactDecimal dec;
 };
 
 static ScalarValue make_number(double v) { ScalarValue r; r.kind = ScalarValue::K_Number; r.number = v; return r; }
+static ScalarValue make_exact(const dottalk::expr::ExactDecimal& d) {
+    ScalarValue r = make_number(dottalk::expr::exact_to_double(d));
+    r.exact = true;
+    r.dec = d;
+    return r;
+}
 static ScalarValue make_string(std::string s) { ScalarValue r; r.kind = ScalarValue::K_String; r.text = std::move(s); return r; }
 static ScalarValue make_bool(bool v) { ScalarValue r; r.kind = ScalarValue::K_Bool; r.tf = v; return r; }
 static ScalarValue make_array(dottalk::array::ArrayRef a) { ScalarValue r; r.kind = ScalarValue::K_Array; r.arr = std::move(a); return r; }
@@ -459,7 +472,7 @@ static bool as_number(const ScalarValue& v, double& out) {
 
 static bool as_bool(const ScalarValue& v, bool& out) {
     if (v.kind == ScalarValue::K_Bool) { out = v.tf; return true; }
-    if (v.kind == ScalarValue::K_Number) { out = (std::fabs(v.number) > 1e-12); return true; }
+    if (v.kind == ScalarValue::K_Number) { out = v.exact ? !v.dec.is_zero() : std::fabs(v.number) > 1e-12; return true; }
     if (v.kind == ScalarValue::K_String) {
         const std::string U = up(trim(v.text));
         if (U == ".T." || U == "T" || U == "TRUE" || U == "1") { out = true; return true; }
@@ -481,6 +494,7 @@ static std::string scalar_to_string(const ScalarValue& v) {
     switch (v.kind) {
         case ScalarValue::K_String: return v.text;
         case ScalarValue::K_Number: {
+            if (v.exact) return dottalk::expr::exact_to_text(v.dec);
             const double iv = std::floor(v.number);
             if (std::fabs(v.number - iv) < 1e-9) {
                 std::ostringstream o;
@@ -566,6 +580,25 @@ static bool call_numeric_builtin(const std::string& name_upper, const std::vecto
     return false;
 }
 
+// ROUND on the digits, as SQLSEL and FOR do it: an exact value, or a double
+// read at 15 digits (rule 4), half away from zero. False leaves the call to the
+// built-in, which owns the refusals (text that is no number, a fraction of
+// places).
+static bool round_exactly(const std::vector<ScalarValue>& args, ScalarValue& out) {
+    using namespace dottalk::expr;
+    if (args.empty() || args.size() > 2) return false;
+    ExactDecimal value;
+    double v = 0.0, places = 0.0;
+    if (args[0].exact) value = args[0].dec;
+    else if (args[0].kind != ScalarValue::K_String || !parse_exact_decimal(args[0].text, value)) {
+        if (args[0].kind == ScalarValue::K_Bool || !as_number(args[0], v) || !exact_from_double(v, value)) return false;
+    }
+    if (args.size() == 2 && (!as_number(args[1], places) || places != std::floor(places))) return false;
+    if (places < 100.0) value = exact_round(value, places > -100.0 ? static_cast<int>(places) : -100);
+    out = make_exact(value);
+    return true;
+}
+
 class ValueParser {
 public:
     ValueParser(xbase::DbArea* A, const std::vector<Tok>& t) : area_(A), toks_(t) {}
@@ -606,6 +639,14 @@ private:
             if (!(op==Tok::Eq||op==Tok::Ne||op==Tok::Lt||op==Tok::Le||op==Tok::Gt||op==Tok::Ge)) return true;
             ++pos_;
             ScalarValue rhs; if (!parse_add(rhs)) return false;
+
+            if (out.exact && rhs.exact) {
+                const int c = dottalk::expr::compare_plain_numbers(
+                    dottalk::expr::exact_to_text(out.dec), dottalk::expr::exact_to_text(rhs.dec));
+                out = make_bool(op==Tok::Eq ? c==0 : op==Tok::Ne ? c!=0 : op==Tok::Lt ? c<0 :
+                                op==Tok::Le ? c<=0 : op==Tok::Gt ? c>0 : c>=0);
+                continue;
+            }
 
             if (out.kind==ScalarValue::K_String && rhs.kind==ScalarValue::K_String &&
                 looks_like_date8(out.text) && looks_like_date8(rhs.text)) {
@@ -661,6 +702,12 @@ private:
         for (;;) {
             if (accept(Tok::Plus)) {
                 ScalarValue rhs; if (!parse_mul(rhs)) return false;
+                // Before the date rule: an N(8) value has eight digits too, and
+                // 20261231 + 1 gave 20270101.
+                if (out.exact && rhs.exact) {
+                    out = make_exact(dottalk::expr::exact_add(out.dec, rhs.dec));
+                    continue;
+                }
                 if (out.kind==ScalarValue::K_String && looks_like_date8(out.text)) {
                     double days=0; if (!as_number(rhs,days)) return false;
                     std::string added;
@@ -675,6 +722,10 @@ private:
             }
             if (accept(Tok::Minus)) {
                 ScalarValue rhs; if (!parse_mul(rhs)) return false;
+                if (out.exact && rhs.exact) {
+                    out = make_exact(dottalk::expr::exact_sub(out.dec, rhs.dec));
+                    continue;
+                }
                 if (out.kind==ScalarValue::K_String && looks_like_date8(out.text)) {
                     double days=0;
                     if (as_number(rhs,days)) {
@@ -706,6 +757,10 @@ private:
         for (;;) {
             if (accept(Tok::Star)) {
                 ScalarValue rhs; if (!parse_unary(rhs)) return false;
+                if (out.exact && rhs.exact) {
+                    out = make_exact(dottalk::expr::exact_mul(out.dec, rhs.dec));
+                    continue;
+                }
                 double a=0,b=0; if(!as_number(out,a)||!as_number(rhs,b)) return false;
                 out=make_number(a*b);
                 continue;
@@ -730,12 +785,14 @@ private:
         }
         if (accept(Tok::Plus)) {
             if(!parse_unary(out)) return false;
+            if (out.exact) { out=make_exact(out.dec); return true; }
             double d=0; if(!as_number(out,d)) return false;
             out=make_number(+d);
             return true;
         }
         if (accept(Tok::Minus)) {
             if(!parse_unary(out)) return false;
+            if (out.exact) { out=make_exact(dottalk::expr::exact_negate(out.dec)); return true; }
             double d=0; if(!as_number(out,d)) return false;
             out=make_number(-d);
             return true;
@@ -774,9 +831,15 @@ private:
         }
 
         if (t.kind == Tok::Number) {
-            double d=0;
-            if(!parse_double_strict(t.text,d)) return false;
-            out=make_number(d);
+            if (dottalk::expr::is_plain_number_text(t.text)) {
+                dottalk::expr::ExactDecimal dec;
+                if (!dottalk::expr::parse_exact_decimal(t.text, dec)) throw dottalk::expr::ExactOverflow();
+                out=make_exact(dec);
+            } else {
+                double d=0;
+                if(!parse_double_strict(t.text,d)) return false;
+                out=make_number(d);
+            }
             ++pos_;
             return true;
         }
@@ -850,11 +913,13 @@ private:
                 }
 
                 std::vector<std::string> args;
+                std::vector<ScalarValue> values;
                 if (!accept(Tok::RParen)) {
                     while (true) {
                         ScalarValue av;
                         if(!parse_expr(av)) return false;
                         args.push_back(scalar_to_string(av));
+                        values.push_back(av);
                         if (accept(Tok::Comma)) continue;
                         if(!expect(Tok::RParen)) return false;
                         break;
@@ -863,6 +928,8 @@ private:
 
                 const std::string fn = up(ident);
                 std::string result;
+
+                if (fn == "ROUND" && round_exactly(values, out)) return true;
 
                 if (call_string_builtin(fn,args,result)) {
                     const std::string U=up(result);
@@ -912,6 +979,9 @@ private:
                         return true;
                     }
                     out = make_string(get_logical_field_text(*area_, fld));
+                    const char ft = static_cast<char>(std::toupper(static_cast<unsigned char>(fdef.type)));
+                    if (ft == 'N' || ft == 'Y' || ft == 'I')   // the text stays what a bare field shows
+                        out.exact = dottalk::expr::parse_exact_decimal(out.text, out.dec);
                     return true;
                 }
             }
@@ -969,6 +1039,7 @@ static dottalk::expr::EvalValue scalar_to_eval(const ScalarValue& v) {
         case ScalarValue::K_Number:
             ev.kind = dottalk::expr::EvalValue::K_Number;
             ev.number = v.number;
+            if (v.exact) ev.digits = dottalk::expr::exact_to_text(v.dec);
             break;
         case ScalarValue::K_String:
             if (looks_like_date8(v.text)) {
@@ -1009,11 +1080,10 @@ static bool eval_scalar_expr(xbase::DbArea* A, const std::string& exprText, dott
 
 namespace dottalk::expr {
 
-EvalValue eval_rhs(xbase::DbArea* areaOrNull,
-                   const std::string& exprText,
-                   std::string* errOut)
+static EvalValue eval_rhs_or_throw(xbase::DbArea* areaOrNull,
+                                   const std::string& exprText,
+                                   std::string* errOut)
 {
-    if (errOut) errOut->clear();
     g_fn_refusal.clear();
     const std::string expr = trim(exprText);
     if (expr.empty()) {
@@ -1037,6 +1107,7 @@ EvalValue eval_rhs(xbase::DbArea* areaOrNull,
         std::string err;
         ev = eval_any(*areaOrNull, expr, &err);
         if (ev.kind != EvalValue::K_None) return ev;
+        if (is_exact_overflow(ev)) throw ExactOverflow();
 
         if (errOut) {
             if (!err.empty()) {
@@ -1066,6 +1137,25 @@ EvalValue eval_rhs(xbase::DbArea* areaOrNull,
     return {};
 }
 
+EvalValue eval_rhs(xbase::DbArea* areaOrNull,
+                   const std::string& exprText,
+                   std::string* errOut)
+{
+    if (errOut) errOut->clear();
+    try {
+        return eval_rhs_or_throw(areaOrNull, exprText, errOut);
+    } catch (const ExactOverflow& ex) {   // rule 6: say why, never a double instead
+        if (errOut) *errOut = ex.what();
+        EvalValue ev;
+        ev.text = ex.what();
+        return ev;
+    }
+}
+
+bool is_exact_overflow(const EvalValue& ev) {
+    return ev.kind == EvalValue::K_None && ev.text == ExactOverflow().what();
+}
+
 bool eval_rhs_avalue(xbase::DbArea* areaOrNull,
                      const std::string& exprText,
                      dottalk::array::Value& out,
@@ -1093,9 +1183,14 @@ bool eval_rhs_avalue(xbase::DbArea* areaOrNull,
     }
     ValueParser p(area, toks);
     ScalarValue v;
-    if (p.parse_expr(v) && p.at_end()) {
-        out = sv_to_avalue(v);
-        return true;
+    try {
+        if (p.parse_expr(v) && p.at_end()) {
+            out = sv_to_avalue(v);
+            return true;
+        }
+    } catch (const ExactOverflow& ex) {
+        if (errOut) *errOut = ex.what();
+        return false;
     }
     if (errOut) *errOut = "scalar evaluation failed";
     return false;

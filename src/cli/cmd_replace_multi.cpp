@@ -129,6 +129,7 @@
 #include "workarea_util.hpp"          // AIF-151: cli::slot_of_area
 #include "cli/cli_currency.hpp"
 #include "cli/field_store_validation.hpp"   // WM-3e-2: the shared type gate
+#include "cli/expr/exact_decimal.hpp"
 #include "cli/expr/exact_number.hpp"
 #include "cli/expr/rhs_eval.hpp"
 #include "cli/expr/value_eval.hpp"
@@ -254,7 +255,7 @@ static std::string rhs_to_user_value(xbase::DbArea& A, const std::string& raw) {
             return ev.text;
 
         case dottalk::expr::EvalValue::K_Number:
-            return format_number_for_internal_transfer(ev.number);
+            return ev.digits.empty() ? format_number_for_internal_transfer(ev.number) : ev.digits;
 
         case dottalk::expr::EvalValue::K_Bool:
             return ev.tf ? "T" : "F";
@@ -263,6 +264,7 @@ static std::string rhs_to_user_value(xbase::DbArea& A, const std::string& raw) {
             return std::to_string(ev.date8);
 
         default:
+            if (dottalk::expr::is_exact_overflow(ev)) throw dottalk::expr::ExactOverflow();
             return trim_copy(raw);
     }
 }
@@ -283,6 +285,30 @@ static std::string multirep_refusal_text(const dottalk::fieldstore::StoreRefusal
         return cli::cmdout::message_text(MessageId::ReplaceMultiDetailText,
                                          {{"detail", gate_error + "."}});
     }
+}
+
+// One value of the list, up to the comma that ends it. A comma inside quotes or
+// parentheses belongs to the value: ROUND(Q, 2) and "Smith, Jr" were cut there
+// and the command refused (found by DQ-0235 step 4). An opening that never
+// closes, as in O'Brien, keeps the plain comma rule.
+static void read_value(std::istringstream& iss, std::string& value)
+{
+    const std::istringstream::pos_type start = iss.tellg();
+    value.clear();
+    char quote = 0;
+    int depth = 0;
+    for (char c; iss.get(c);) {
+        if (quote) { if (c == quote) quote = 0; }
+        else if (c == '"' || c == '\'') quote = c;
+        else if (c == '(') ++depth;
+        else if (c == ')') { if (depth > 0) --depth; }
+        else if (c == ',' && depth == 0) return;
+        value.push_back(c);
+    }
+    if (!quote && depth == 0) return;
+    iss.clear();
+    iss.seekg(start);
+    std::getline(iss, value, ',');
 }
 
 // Parse: <field> WITH <value>[, <field> WITH <value>]...
@@ -316,7 +342,7 @@ static bool parse_assignments(std::istringstream& iss,
         }
 
         std::string value;
-        std::getline(iss, value, ',');
+        read_value(iss, value);
         trim_inplace(value);
         if (value.empty()) {
             err = cli::cmdout::message_text(
@@ -572,7 +598,12 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
 
         Resolved r;
         r.field1 = fld;
-        r.value = rhs_to_user_value(A, u.value);
+        try {
+            r.value = rhs_to_user_value(A, u.value);
+        } catch (const dottalk::expr::ExactOverflow& ex) {
+            if (error) *error = ex.what();
+            return false;
+        }
         r.storeValue = r.value;
         r.isMemo = is_memo_field_type(A, fld);
         try { r.before = A.get(fld); } catch (...) { r.before.clear(); }

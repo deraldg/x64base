@@ -132,6 +132,9 @@ add_test(NAME odbc_commit_core COMMAND odbc_commit_core_test)
 add_executable(odbc_dml_context_test tests/dml_context_test.cpp)
 target_link_libraries(odbc_dml_context_test PRIVATE x64base_session)
 add_test(NAME odbc_dml_context COMMAND odbc_dml_context_test)
+if(X64BASE_ODBC_TEST_HOOKS)   # RD_S4 (AIF-184) needs the crash point
+  target_compile_definitions(odbc_dml_context_test PRIVATE X64BASE_TEST_CRASH_HOOKS=1)
+endif()
 # AIF-201 U5b: result-set labels from the display catalog (SQL_DESC_LABEL).
 add_executable(odbc_labels_test tests/labels_test.cpp)
 target_link_libraries(odbc_labels_test PRIVATE x64base_session)
@@ -169,6 +172,8 @@ else()
   endif()
   # One export list (LX-f): driver.def is the source; the version script is
   # generated from its EXPORTS section, so the two cannot drift.
+  # A changed export list reconfigures, or a new name would be missing here.
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/driver.def")
   file(STRINGS src/driver.def _odbc_def_lines)
   set(_odbc_in_exports FALSE)
   set(_odbc_exports "")

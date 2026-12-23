@@ -127,6 +127,33 @@ class QueueRowTests(unittest.TestCase):
                 self.body(text, row(1))
 
 
+class AddedRowTests(unittest.TestCase):
+    BASE = "# Map\n\n| a | 1 |\n| b | 2 |\n"
+
+    def test_both_sides_add_rows(self):
+        self.assertEqual(qr.join_added(self.BASE, self.BASE + "| c | 3 |\n", self.BASE + "| d | 4 |\n| e | 5 |\n"),
+                         self.BASE + "| c | 3 |\n| d | 4 |\n| e | 5 |\n")
+        # ours may have changed other lines, and one row added by both stays one row
+        self.assertEqual(qr.join_added(self.BASE, "# Map 2\n\n| a | 1 |\n| b | 2 |\n| c | 3 |\n",
+                                       self.BASE + "| c | 3 |\n"),
+                         "# Map 2\n\n| a | 1 |\n| b | 2 |\n| c | 3 |\n")
+
+    def test_a_reworded_row_and_a_new_one(self):
+        self.assertEqual(qr.join_added(self.BASE, self.BASE + "| c | 3 |\n", "# Map\n\n| a | 1 |\n| b | 9 |\n| d | 4 |\n"),
+                         "# Map\n\n| a | 1 |\n| b | 9 |\n| c | 3 |\n| d | 4 |\n")
+
+    def test_anything_else_is_refused(self):
+        ours = self.BASE + "| c | 3 |\n"
+        for mine, theirs, says in (
+                (self.BASE.replace("| 2 |", "| 8 |"), self.BASE.replace("| 2 |", "| 9 |"), "both change the row for b"),
+                (ours, self.BASE + "Some words.\n", "more than table rows"),
+                (ours, self.BASE.replace("| a | 1 |\n", ""), "row for a was removed"),
+                (self.BASE.replace("| 2 |", "| 9 |"), self.BASE + "| d | 4 |\n", "row above"),
+                (ours, self.BASE + "| c | 4 |\n", "both add a row for c")):
+            with self.assertRaisesRegex(qr.Clash, says):
+                qr.join_added(self.BASE, mine, theirs)
+
+
 class JoinTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -187,6 +214,17 @@ class JoinTests(unittest.TestCase):
                                      "Batch: dev queue rows"])
         for p in b.taken:
             pb.git(wt, "merge-base", "--is-ancestor", p.sha, "HEAD")
+
+    def test_new_rows_in_the_search_map_join(self):
+        f = pb.ADDED_ROWS[0]
+        self.commit({f: "| a | 1 |\n"})
+        self.git("update-ref", "refs/remotes/origin/development", "HEAD")
+        b, wt = self.join(self.lane(1, {f: "| a | 1 |\n| b | 2 |\n"}),
+                          self.lane(2, {f: "| a | 1 |\n| c | 3 |\n", pb.QUEUE_CSV: table(row(1), row(2, "y"))}),
+                          self.lane(3, {f: "| z | 9 |\n"}))
+        self.assertEqual([p.number for p in b.taken], [1, 2])
+        self.assertEqual([why for _, why in b.left], [f"it clashes in {f}: the row for a was removed or renamed"])
+        self.assertEqual((wt / f).read_text(encoding="utf-8"), "| a | 1 |\n| b | 2 |\n| c | 3 |\n")
 
     def test_one_number_for_two_items_leaves_the_second_out(self):
         b, _ = self.join(self.lane(1, {pb.QUEUE_CSV: table(row(1), row(2), row(3, "x"))}),

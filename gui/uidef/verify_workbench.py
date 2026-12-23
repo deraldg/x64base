@@ -190,6 +190,7 @@ def main():
             raise RuntimeError('TupTalk page smoke failed')
         if args.capture:
             shutil.copyfile(report_path.with_name('panel.png'), args.capture.with_stem(args.capture.stem + '-tuptalk'))
+            shutil.copyfile(report_path.with_name('panel-sibling.png'), args.capture.with_stem(args.capture.stem + '-tupexport'))
     shutil.rmtree(Path(panel['panel_root']).parent, ignore_errors=True)
     with tempfile.TemporaryDirectory(prefix='workbench-proof-') as temp:
         for mode in ('inspect', 'live-session', 'browse', 'edit', 'save', 'image', 'nested-image', 'memo-image', 'export-image', 'store-image', 'navigation', 'paths', 'loadview', 'openload', 'm1', 'catalog-flow', 'm3', 'chart', 'close-during-read'):
