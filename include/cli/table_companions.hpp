@@ -33,6 +33,7 @@
 #include <vector>
 
 #include "common/path_resolver.hpp"
+#include "common/path_state.hpp"
 
 namespace dottalk::tablefiles {
 
@@ -211,6 +212,64 @@ inline bool is_overwrite_retired(const std::filesystem::path& dbf_path,
     if (detail::ieq(c, detail::s8(dbf_path))) return false;
     const std::string schema = dbf_path.stem().string() + ".schema.json";
     if (detail::ieq(companion.filename().string(), schema)) return false;
+    return true;
+}
+
+namespace detail {
+inline std::filesystem::path normal_dir(const std::filesystem::path& p)
+{
+    std::error_code ec;
+    std::filesystem::path a = std::filesystem::absolute(p, ec);
+    if (ec) a = p;
+    std::filesystem::path c = std::filesystem::weakly_canonical(a, ec);
+    if (ec) c = a.lexically_normal();
+    if (c.filename().empty()) c = c.parent_path(); // drop a trailing separator
+    return c;
+}
+inline bool same_part(const std::filesystem::path& a, const std::filesystem::path& b)
+{
+    // Any case, on every system: the engine resolves DBF/SANDBOX and
+    // dbf/sandbox to the same folder on Linux too, as every other name here.
+    return ieq(s8(a), s8(b));
+}
+// Is normalized `p` equal to, or somewhere below, normalized `root`?
+inline bool is_within(const std::filesystem::path& p, const std::filesystem::path& root)
+{
+    if (root.empty()) return false;
+    auto i = p.begin();
+    for (const auto& part : root) {
+        if (i == p.end() || !same_part(*i, part)) return false;
+        ++i;
+    }
+    return true;
+}
+} // namespace detail
+
+// MAY THIS COMPANION BELONG TO ANOTHER TABLE? (DQ-0106, owner ruling
+// 2026-12-22 PT: "Refuse and name the files".) The INDEXES and LMDB roots are
+// shared, and a file there is matched to a table by name only. For a table in
+// the active DBF folder that name is the contract and nothing changes. For a
+// table saved anywhere else, <stem>.cdx in a shared root is usually the index
+// of the table of that name in the normal folder: on 2026-12-18 and 2026-12-22
+// OVERWRITE deleted such indexes. A companion is the table's own when:
+//   - the table is in the active DBF folder; or
+//   - the companion lies in, or below, the table's own folder; or
+//   - the table's folder is named "dbf" and the companion lies below the
+//     folder that holds it (the bundle layout: X/dbf, X/indexes, X/lmdb).
+// OVERWRITE and ERASE refuse when one that exists is none of these.
+inline bool may_belong_to_another_table(const std::filesystem::path& dbf_path,
+                                        const std::filesystem::path& companion)
+{
+    namespace fs = std::filesystem;
+    const fs::path table_dir = detail::normal_dir(dbf_path.parent_path());
+    const fs::path slot_dir =
+        detail::normal_dir(dottalk::paths::get_slot(dottalk::paths::Slot::DBF));
+    if (detail::is_within(table_dir, slot_dir) && detail::is_within(slot_dir, table_dir))
+        return false;
+    const fs::path file = detail::normal_dir(companion);
+    if (detail::is_within(file, table_dir)) return false;
+    if (detail::ieq(detail::s8(table_dir.filename()), "dbf") &&
+        detail::is_within(file, table_dir.parent_path())) return false;
     return true;
 }
 

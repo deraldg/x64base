@@ -2212,7 +2212,7 @@ constexpr std::array<RegressionSpec, 230> kRegressionSpecs{{
     {
         "IMPORT_INDEX",
         "import_index_regression.dts",
-        "BULK IMPORTS KEEP THE ATTACHED INDEX; CREATE ... OVERWRITE RETIRES THE OLD ONE (2026-12-08, found building the Chinook sample, where a join over a stale order returned wrong counts with no error). IMPORT and IMPORTSQL appended rows without maintaining the attached index: COUNT under the order stayed at the old number while RECCOUNT() grew, and SEEK missed every imported key. Both now place each appended row in the attached index the way COMMIT does (empty before-image, written row as after-image) and mark the order stale, with a warning, if a row cannot be placed. DDL CREATE DBF ... OVERWRITE replaced the table but left its .cdx and LMDB env, and the next USE attached that stale index to the new table; it now retires the old table's indexes, LMDB envs, memo store and journal before it writes, naming each, and refuses with nothing written if one cannot be removed. ImportIndexV1 grades eight exact true markers on an X64 table with a CDX tag: after IMPORT the top is the imported key and SEEK finds another (II_T1/T2); after IMPORTSQL SEEK finds an imported key, the second row in order is imported, and the bottom is the largest key, so all six rows are in the index (II_T3..T5); OVERWRITE removed the old .cdx (II_T6); the recreated table is empty and usable (II_T7/T8). Negative control on the pre-change build: II_T1..T6 .F.; T7/T8 held, so II_T6 is the arm that grades OVERWRITE. Disposable SANDBOX IXI erased at both ends; reads DATA/import_index_rows.csv/.psv and DATA/schemas/import_index_ddl.schema.json; mints no catalog row. Explicit-run until soaked.",
+        "BULK IMPORTS KEEP THE ATTACHED INDEX; CREATE ... OVERWRITE RETIRES THE OLD ONE (2026-12-08, found building the Chinook sample, where a join over a stale order returned wrong counts with no error). IMPORT and IMPORTSQL appended rows without maintaining the attached index: COUNT under the order stayed at the old number while RECCOUNT() grew, and SEEK missed every imported key. Both now place each appended row in the attached index the way COMMIT does (empty before-image, written row as after-image) and mark the order stale, with a warning, if a row cannot be placed. DDL CREATE DBF ... OVERWRITE replaced the table but left its .cdx and LMDB env, and the next USE attached that stale index to the new table; it now retires the old table's indexes, LMDB envs, memo store and journal before it writes, naming each, and refuses with nothing written if one cannot be removed. ImportIndexV1 grades fourteen exact true markers on an X64 table with a CDX tag: after IMPORT the top is the imported key and SEEK finds another (II_T1/T2); after IMPORTSQL SEEK finds an imported key, the second row in order is imported, and the bottom is the largest key, so all six rows are in the index (II_T3..T5); OVERWRITE removed the old .cdx (II_T6); the recreated table is empty and usable (II_T7/T8). Negative control on the pre-change build: II_T1..T6 .F.; T7/T8 held, so II_T6 is the arm that grades OVERWRITE. II_T9..T14 (2026-12-22 PT, DQ-0106, owner: refuse and name the files): for a table saved outside the DBF folder, OVERWRITE and ERASE refuse when a same-named index lies in the shared INDEXES or LMDB roots, because it may be another table's; that index survives and still answers SEEK, and with INDEXES and LMDB set to the table's own folders OVERWRITE works. Disposable SANDBOX IXI and TMP/iiaway erased at both ends; reads DATA/import_index_rows.csv/.psv and DATA/schemas/import_index_ddl.schema.json; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::ImportIndexV1,
@@ -11162,7 +11162,7 @@ bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript
 // Chinook 2026-12-08: IMPORT/IMPORTSQL keep the attached index; OVERWRITE retires it.
 bool validate_import_index(const std::string& transcript)
 {
-    static constexpr std::array<const char*, 8> kExpected = {{
+    static constexpr std::array<const char*, 14> kExpected = {{
         "II_T1_import_top_is_1",
         "II_T2_import_seek_finds_11",
         "II_T3_importsql_seek_finds_21",
@@ -11170,7 +11170,13 @@ bool validate_import_index(const std::string& transcript)
         "II_T5_bottom_is_21",
         "II_T6_overwrite_removed_old_cdx",
         "II_T7_recreated_table_is_empty",
-        "II_T8_new_row_is_top"
+        "II_T8_new_row_is_top",
+        "II_T9_outside_overwrite_refused",
+        "II_T10_other_index_kept",
+        "II_T11_other_index_still_seeks",
+        "II_T12_own_folders_overwrite_works",
+        "II_T13_outside_erase_refused",
+        "II_T14_other_index_kept_after_erase"
     }};
     return validate_true_marker_contract(transcript, "IMPORT_INDEX", "II_", kExpected);
 }
