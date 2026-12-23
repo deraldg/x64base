@@ -226,3 +226,15 @@ Sources: learn.microsoft.com/sql/odbc/reference/syntax/sqlprimarykeys-function;
 learn.microsoft.com/previous-versions/dzy3hzw9(v=vs.90) (VFP error 112, invalid key length);
 learn.microsoft.com/previous-versions/9x4e2b05(v=vs.90) (VFP INDEX command);
 postgresql.org/about/featurematrix/detail/392/ (UNIQUE NULLS NOT DISTINCT).
+
+## 10. Progress
+
+- 2026-12-22 PT: owner card "Approve plan, start tests" -- rulings K-a..K-k approved as
+  recommended, and K0 started. K1, K2 and K3 still need the owner's OK one at a time.
+- K0 = spec KEYS (`dottalkpp/data/scripts/keys_policy_regression.dts`, fixture
+  `systems/keys_fixture`, grader KeysPolicyV1 in `src/cli/cmd_regression.cpp`): 9 guards
+  green, 0 of 11 key arms green on the cloud build (Linux, development 84e7df7b), as
+  `kKeysAcceptanceExpected = 0` records. Measured: APPEND wrote "1" into a blank UNIQUE C field.
+- Related owner ruling (OI-035, 2026-12-22 PT, "Warn now, stop later"): numbering a blank
+  field only because it is named SID gets a warning now (DQ-0261) and ends with the IDENTITY
+  mark of ruling K-b.
