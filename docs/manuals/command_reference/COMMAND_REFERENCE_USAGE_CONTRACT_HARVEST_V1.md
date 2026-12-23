@@ -3026,7 +3026,7 @@ Notes:
 
 ### CHRISTMAS
 
-Source: `src/edu/edu_christmas.cpp`  
+Source: `src/edu/cmd_holidays.cpp`  
 Owner: `EDU|CHRISTMAS`  
 Category: `education-demo`  
 Status: `supported`  
@@ -3070,7 +3070,7 @@ Uses segment-level ANSI coloring so visible width and raw output width stay sane
 
 ### CHRISTMAS
 
-Source: `x64base/src/edu/edu_christmas.cpp`  
+Source: `x64base/src/edu/cmd_holidays.cpp`  
 Owner: `EDU|CHRISTMAS`  
 Category: `education-demo`  
 Status: `supported`  

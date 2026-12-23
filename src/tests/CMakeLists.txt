@@ -311,6 +311,16 @@ target_include_directories(dottalkpp_dtschema_header_test PRIVATE ${CMAKE_SOURCE
 target_compile_features(dottalkpp_dtschema_header_test PRIVATE cxx_std_17)
 add_test(NAME dottalkpp_dtschema_header_test COMMAND dottalkpp_dtschema_header_test)
 
+# ---- Code pages: tables, the reading rule, the .cpg override (DQ-0243) ------
+if(TARGET xbase)
+  add_executable(dottalkpp_code_page_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_code_page.cpp
+  )
+  target_link_libraries(dottalkpp_code_page_test PRIVATE xbase)
+  target_include_directories(dottalkpp_code_page_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  add_test(NAME dottalkpp_code_page_test COMMAND dottalkpp_code_page_test)
+endif()
+
 # ---- FoxPro/VFP .fpt memo reader (read-only, 2026-12-04) -------------------
 # Synthesised .fpt files: text/General/Picture blocks, NULL pointers, the
 # width-decides-pointer rule, the trailing-space restore, EOF and block-type

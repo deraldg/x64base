@@ -425,6 +425,7 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
     // explicitly documents and handles that behavior.
     registry().add("DIR",       [](DbArea& A, std::istringstream& S){ cmd_DIR(A,S);       });
     registry().add("PWD",       [](DbArea& A, std::istringstream& S){ cmd_PWD(A,S);       });
+    registry().add("CODEPAGE",  [](DbArea& A, std::istringstream& S){ cmd_CODEPAGE(A,S);  });
     registry().add("DESCRIBE",  [](DbArea& A, std::istringstream& S){ cmd_DESCRIBE(A,S);  });
     registry().add("WORKBENCH", [](DbArea& A, std::istringstream& S){ cmd_WORKBENCH(A,S); });
     registry().add("AGENT",     [](DbArea& A, std::istringstream& S){ cmd_AGENT(A,S);     });
@@ -433,6 +434,7 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
 #if DOTTALK_COMPONENT_LABTALK
     registry().add("CHRISTMAS", [](DbArea& A, std::istringstream& S){ edu_CHRISTMAS(A,S); });
     registry().add("HANUKKAH",  [](DbArea& A, std::istringstream& S){ edu_HANUKKAH(A,S);  });
+    registry().add("HOLIDAYS",  [](DbArea& A, std::istringstream& S){ cmd_HOLIDAYS(A,S);  });
 #endif
 
 #if DOTTALK_COMPONENT_EXTERNAL
