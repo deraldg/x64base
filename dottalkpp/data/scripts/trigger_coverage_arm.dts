@@ -1,0 +1,155 @@
+; ============================================================================
+; AIF-087 T0 -- WHICH WRITES REACH A TRIGGER? (plan section 2)
+;
+; Status: CANDIDATE / explicit-run, driven from C++ by REGRESSION TRIGGERVETO
+; COVERAGE, which registers a BEFORE callback that allows and an AFTER callback.
+; Both print one TRGEVT line, so the events of a command land in its section.
+; Safety: MUTATING (SANDBOX only; builds and erases TRGCOV)
+;
+; A section runs from "COV:<name>" to the next "COV:" line. "COV:-" is
+; preparation and is not counted. Each section ends with a landed marker: a
+; write that did not happen reaches no trigger either, and must not be read as
+; a gap. The two browsers read the lines the C++ side feeds to std::cin, in the
+; order they are called here.
+; ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "TRGCOV-BEGIN"
+CLOSE ALL
+ERASE TABLE TRGCOV CONFIRM
+SELECT 1
+CREATE X64 TRGCOV (ID N(6,0), NAME C(12))
+SQLSEL INSERT INTO TRGCOV (ID,NAME) VALUES (1,'ONE')
+SQLSEL INSERT INTO TRGCOV (ID,NAME) VALUES (2,'TWO')
+SQLSEL INSERT INTO TRGCOV (ID,NAME) VALUES (3,'THREE')
+SQLSEL INSERT INTO TRGCOV (ID,NAME) VALUES (4,'FOUR')
+
+? "COV:sqlsel_insert"
+SQLSEL INSERT INTO TRGCOV (ID,NAME) VALUES (5,'SQLINS')
+GO BOTTOM
+? "TRGCOV_sqlsel_insert_landed:" + (ALLTRIM(NAME) = "SQLINS")
+? "COV:sqlsel_update"
+SQLSEL UPDATE TRGCOV SET NAME = 'SQLUPD' WHERE ID = 1
+GO 1
+? "TRGCOV_sqlsel_update_landed:" + (ALLTRIM(NAME) = "SQLUPD")
+? "COV:sqlsel_delete"
+SQLSEL DELETE FROM TRGCOV WHERE ID = 2
+GO 2
+? "TRGCOV_sqlsel_delete_landed:" + DELETED()
+
+? "COV:-"
+TABLE ON
+? "COV:buffered_replace"
+GO 1
+REPLACE NAME WITH "BREPL"
+COMMIT
+GO 1
+? "TRGCOV_buffered_replace_landed:" + (ALLTRIM(NAME) = "BREPL")
+? "COV:buffered_multirep"
+GO 1
+MULTIREP ID WITH 11, NAME WITH "BMULTI"
+COMMIT
+GO 1
+? "TRGCOV_buffered_multirep_landed:" + (ID = 11 .AND. ALLTRIM(NAME) = "BMULTI")
+? "COV:buffered_insert"
+INSERT (ID,NAME) VALUES (6,"BINS")
+COMMIT
+GO BOTTOM
+? "TRGCOV_buffered_insert_landed:" + (ALLTRIM(NAME) = "BINS")
+? "COV:buffered_delete"
+GO 4
+DELETE
+COMMIT
+GO 4
+? "TRGCOV_buffered_delete_landed:" + DELETED()
+? "COV:buffered_recall"
+GO 4
+RECALL
+COMMIT
+GO 4
+? "TRGCOV_buffered_recall_landed:" + (.NOT. DELETED())
+? "COV:buffered_append"
+APPEND BLANK
+COMMIT
+GO BOTTOM
+? "TRGCOV_buffered_append_landed:" + EMPTY(NAME)
+? "COV:-"
+TABLE OFF
+
+? "COV:replace"
+GO 1
+REPLACE NAME WITH "REPL"
+? "TRGCOV_replace_landed:" + (ALLTRIM(NAME) = "REPL")
+? "COV:calcwrite"
+GO 1
+CALCWRITE NAME = "CALC"
+? "TRGCOV_calcwrite_landed:" + (ALLTRIM(NAME) = "CALC")
+? "COV:multirep"
+GO 1
+MULTIREP ID WITH 12, NAME WITH "MULTI"
+? "TRGCOV_multirep_landed:" + (ID = 12 .AND. ALLTRIM(NAME) = "MULTI")
+? "COV:append"
+APPEND BLANK
+GO BOTTOM
+? "TRGCOV_append_landed:" + (RECCOUNT() = 8 .AND. EMPTY(NAME))
+? "COV:insert"
+INSERT (ID,NAME) VALUES (9,"INS")
+GO BOTTOM
+? "TRGCOV_insert_landed:" + (ALLTRIM(NAME) = "INS")
+? "COV:update"
+UPDATE SET NAME="UPD" WHERE ID = 9
+GO BOTTOM
+? "TRGCOV_update_landed:" + (ALLTRIM(NAME) = "UPD")
+? "COV:sqlerase"
+SQLERASE FROM TRGCOV WHERE ID = 9
+GO 9
+? "TRGCOV_sqlerase_landed:" + DELETED()
+? "COV:delete"
+GO 3
+DELETE
+GO 3
+? "TRGCOV_delete_landed:" + DELETED()
+? "COV:recall"
+GO 3
+RECALL
+GO 3
+? "TRGCOV_recall_landed:" + (.NOT. DELETED())
+? "COV:import"
+IMPORT systems/trigger_fixture/TRGCOV.csv
+GO BOTTOM
+? "TRGCOV_import_landed:" + (ID = 21 .AND. ALLTRIM(NAME) = "CSVROW")
+? "COV:importsql"
+IMPORTSQL FILE systems/trigger_fixture/TRGCOV.csv TO TRGCOV DELIM COMMA
+GO BOTTOM
+? "TRGCOV_importsql_landed:" + (RECCOUNT() = 11 .AND. ALLTRIM(NAME) = "CSVROW")
+? "COV:simplebrowser_edit"
+SIMPLEBROWSER EDIT
+GO 1
+? "TRGCOV_simplebrowser_edit_landed:" + (ALLTRIM(NAME) = "SBEDIT")
+? "COV:simplebrowser_delete"
+SIMPLEBROWSER EDIT
+GO 4
+? "TRGCOV_simplebrowser_delete_landed:" + DELETED()
+? "COV:browser_edit"
+GO 1
+BROWSER
+GO 1
+? "TRGCOV_browser_edit_landed:" + (ALLTRIM(NAME) = "BREDIT")
+? "COV:pack"
+PACK
+USE TRGCOV
+? "TRGCOV_pack_landed:" + (RECCOUNT() = 8)
+? "COV:zap"
+ZAP CONFIRM
+USE TRGCOV
+? "TRGCOV_zap_landed:" + (RECCOUNT() = 0)
+
+? "COV:-"
+CLOSE ALL
+ERASE TABLE TRGCOV CONFIRM
+FORMULA "TRGCOV-END"

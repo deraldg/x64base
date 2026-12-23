@@ -38,7 +38,7 @@
 //   REGRESSION <name> [QUIET] [LOG [<path>]]
 //   REGRESSION CURATED SUITE [QUIET] [LOG [<path>]]
 //   REGRESSION SQLCONTEXT [QUIET] [LOG [<path>]]
-//   REGRESSION TRIGGERVETO [NORMAL|SELFTEST|MULTIREP|AFTER|RECOVERY] [QUIET] [LOG [<path>]]
+//   REGRESSION TRIGGERVETO [NORMAL|SELFTEST|MULTIREP|AFTER|RECOVERY|COVERAGE] [QUIET] [LOG [<path>]]
 //   REGRESSION GRPNATIVE [QUIET] [LOG [<path>]]
 //   REGRESSION GRPFAIL [QUIET] [LOG [<path>]]
 //   REGRESSION GRPMINT [QUIET] [LOG [<path>]]
@@ -378,6 +378,7 @@ enum class RegressionValidator {
     KeysPolicyV1,         // 2026-12-22 what a key must make true on every write (DQ-0149 K0)
     RequiredDefaultV1,    // 2026-12-23 what REQUIRED and DEFAULT must make true on a new row (AIF-184 RD0)
     ForeignKeysV1,        // 2026-12-23 what a foreign key must make true on every write (AIF-184 FK0)
+    TriggersV1,           // 2026-12-23 what a trigger must make true on every write (AIF-087 T0)
     DescribeViewV1,       // 2026-12-22 DESCRIBE a view, step 4 (DQ-0263)
     WorkspaceViewsV1,     // 2026-12-22 VIEW: saved SELECTs of a workspace, read by SQLSEL (DQ-0263)
     WorkspaceViewsSaveV1, // 2026-12-22 views in the workspace file, memo and minidb (DQ-0263 step 2)
@@ -2743,6 +2744,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         true    // markers are `?` output; DDL prints through std::cout
     },
     {
+        "TRIGGERS",
+        "triggers_regression.dts",
+        "WHAT A TRIGGER MUST MAKE TRUE ON EVERY WRITE (2026-12-23 PT, AIF-087 phase T0; owner card 'Approve and start tests'; plan docs/maintenance/X64_TRIGGER_COMMAND_SCOPING_V1.md, rulings TR-a..TR-l). Test-only, written FIRST, in the KEYS shape. There is no TRIGGER command, so every TRIGGER line in the script is refused as unknown and every write lands. Part A, guards TRG_G1..G15, must read green on every build: each proves a verb really writes a row the triggers allow; G11 pins that an unchanged field does not count for UPDATE OF. Part B, thirty-three arms TRG_T1..T33, state the TARGET. T1..T20: a BEFORE trigger refuses on SQLSEL INSERT, UPDATE and DELETE, on every native verb, on IMPORT and IMPORTSQL as whole files, at COMMIT, on REPLACE ALL as a whole and on ZAP; it takes the other table of a transaction with it; DISABLE, ENABLE and DROP. T21..T29: a DO action writes its log row in the same transaction, sets off other triggers, can be refused, stops at the chain limit and needs no open log table. T30..T33: the refusal text, name order, LIST and TEST. TriggersV1 is a ratchet in both directions on kTriggerAcceptanceExpected (0 at T0): each phase that turns arms green bumps it in its own PR. Which writes reach the engine's trigger point at all is REGRESSION TRIGGERVETO COVERAGE. NOT CLAIMED: two sessions and a crash (tools/checks/trigger_sessions.py), a trigger that cannot be read, minidbs, the SQLSTATE, ODBC and the server, COPY and SORT. Fixture systems/trigger_fixture; its tables are erased at both ends; mints no workspace catalog row. Explicit-run while Part B is red.",
+        false,
+        false,
+        RegressionValidator::TriggersV1,
+        true    // markers are `?` output; commands print through std::cout
+    },
+    {
         "WORKSPACE_VIEWS",
         "workspace_views_regression.dts",
         "VIEWS SAVED IN A WORKSPACE, STEP 1 (2026-12-22 PT, DQ-0263; owner card 'Yes, save in the workspace', choices V-a to V-i in docs/maintenance/WORKSPACE_VIEWS_SCOPING_V1.md). VIEW ADD keeps a SELECT under a name in the current workspace and SQLSEL reads it like a table. Exact blocks: WV-T1 ADD, LIST and SHOW, with the note about a table that is not open; WV-T2 the view answers like its SELECT and follows an UPDATE; WV-T3 joined, over a join, over a view, read twice but run once, counted, and inside IN; WV-T4 a WITH name wins and does not leak into the view, an open table wins and SQLSEL says so, a circle made by closing that table is refused by name; WV-T5 the refusals (circle at ADD, taken names, SQL word, not one SELECT, INSERT, UPDATE and DELETE on a view), then the row count unchanged; WV-T6 another workspace sees none of them; WV-T7 DROP; WV-T8 WORKSPACE CLOSE removes them. NOT claimed: saving views (WORKSPACE_VIEWS_SAVE), DESCRIBE a view (DESCRIBE_VIEW), ODBC (out of scope, V-i). Explicit-run.",
@@ -2964,7 +2974,7 @@ void print_regression_usage()
         << "  REGRESSION GRPNATIVE [QUIET] [LOG [<path>]] (AIF-160 the retry after a group commit)\n"
         << "  REGRESSION GRPMINT [QUIET] [LOG [<path>]] (AIF-160 the SYS group catalog mints itself)\n"
         << "  REGRESSION FIXTURECHECK [QUIET] [LOG [<path>]] (prove the missing-fixture detector can fire)\n"
-        << "  REGRESSION TRIGGERVETO [NORMAL|SELFTEST|MULTIREP|AFTER|RECOVERY] [QUIET] [LOG [<path>]]\n"
+        << "  REGRESSION TRIGGERVETO [NORMAL|SELFTEST|MULTIREP|AFTER|RECOVERY|COVERAGE] [QUIET] [LOG [<path>]]\n"
         << "Notes:\n"
         << "  - ALL is retired; use CURATED SUITE. GROUPS lists related process chains.\n"
         << "    SHOW GROUP lists membership/setup; GROUP executes selected tests once.\n"
@@ -12939,6 +12949,7 @@ bool ddl_block_validates(const char* L, const std::string& transcript,
 // How many Part B arms read green when each spec was last reviewed.
 constexpr std::size_t kReqdefAcceptanceExpected = 11;   // RD1, 2026-12-23 PT
 constexpr std::size_t kFkeyAcceptanceExpected = 0;
+constexpr std::size_t kTriggerAcceptanceExpected = 0;
 
 bool validate_required_default(const std::string& transcript)
 {
@@ -13051,6 +13062,99 @@ bool validate_foreign_keys(const std::string& transcript)
     std::cout << L << ": PASS -- " << guards.size() + 1 << " guards green; "
               << kFkeyAcceptanceExpected << " of " << marked.size() + 1
               << " arms green, as recorded (a HARD relation is not checked by any write yet).\n";
+    return true;
+}
+
+bool validate_triggers(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 15> guards{{
+        "TRG_G1_fixture_is_open:",
+        "TRG_G2_sqlsel_insert_allowed_row_lands:",
+        "TRG_G3_sqlsel_update_allowed_row_lands:",
+        "TRG_G4_sqlsel_delete_allowed_row_lands:",
+        "TRG_G5_replace_allowed_row_lands:",
+        "TRG_G6_multirep_allowed_row_lands:",
+        "TRG_G7_legacy_insert_allowed_row_lands:",
+        "TRG_G8_legacy_update_allowed_row_lands:",
+        "TRG_G9_import_allowed_row_lands:",
+        "TRG_G10_importsql_allowed_row_lands:",
+        "TRG_G11_unchanged_field_is_not_an_update_of_it:",
+        "TRG_G12_pack_still_removes_deleted_rows:",
+        "TRG_G13_table_without_triggers_is_left_alone:",
+        "TRG_G14_replace_all_allowed_rows_land:",
+        "TRG_G15_lands_once_dropped:"}};
+    static constexpr std::array<const char*, 29> marked{{
+        "TRG_T1_sqlsel_insert_refused:",
+        "TRG_T2_sqlsel_update_refused:",
+        "TRG_T3_sqlsel_delete_refused:",
+        "TRG_T4_replace_refused:",
+        "TRG_T5_calcwrite_refused:",
+        "TRG_T6_multirep_refused:",
+        "TRG_T7_legacy_insert_refused:",
+        "TRG_T8_legacy_update_refused:",
+        "TRG_T9_sqlerase_refused:",
+        "TRG_T10_delete_refused:",
+        "TRG_T11_append_refused:",
+        "TRG_T12_recall_counts_as_an_insert:",
+        "TRG_T13_import_refuses_the_whole_file:",
+        "TRG_T14_importsql_refuses_the_whole_file:",
+        "TRG_T15_commit_of_buffered_change_refused:",
+        "TRG_T16_replace_all_is_all_or_nothing:",
+        "TRG_T17_zap_refused:",
+        "TRG_T18_refusal_takes_the_other_table_with_it:",
+        "TRG_T19_disable_lets_in_and_enable_refuses:",
+        "TRG_T20_refuses_until_dropped:",
+        "TRG_T21_one_log_row_with_old_and_new:",
+        "TRG_T22_replace_writes_the_log_too:",
+        "TRG_T23_rollback_logs_nothing_commit_logs_once:",
+        "TRG_T24_refused_change_leaves_no_log_row:",
+        "TRG_T25_a_trigger_sets_off_another:",
+        "TRG_T26_the_log_can_refuse_the_cause:",
+        "TRG_T27_a_loop_is_refused_at_the_limit:",
+        "TRG_T28_log_table_need_not_be_open:",
+        "TRG_T29_insert_then_update_counts_once:"}};
+    const char* L = "TRIGGERS";
+    // Four arms are text. A block must hold every one of its fragments; today
+    // the command is unknown and prints none of them.
+    struct TextArm {
+        const char* begin;
+        const char* end;
+        std::vector<std::string> need;
+        std::string name;
+    };
+    const std::vector<TextArm> text_arms{
+        {"TRIG-REFUSAL-BEGIN", "TRIG-REFUSAL-END", {"TG_ORDER", "B is before A."},
+         "TRG_T30 (a refusal names the trigger and gives its text)"},
+        {"TRIG-REFUSAL-BEGIN", "TRIG-REFUSAL-END", {"TG_ORDER", "!TG_ZLATER"},
+         "TRG_T31 (of two that would refuse, the first by name answers)"},
+        {"TRIG-LIST-BEGIN", "TRIG-LIST-END", {"TG_KEEP", "TG_LOG"},
+         "TRG_T32 (TRIGGER LIST names the triggers)"},
+        {"TRIG-TEST-BEGIN", "TRIG-TEST-END", {"would refuse 1 row"},
+         "TRG_T33 (TRIGGER TEST counts the rows it would refuse)"}};
+    std::vector<std::string> more;
+    for (const auto& arm : text_arms) {
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, arm.begin, arm.end, lines, error)) {
+            std::cout << L << ": FAIL -- " << error << "\n";
+            return false;
+        }
+        std::string text;
+        for (const auto& line : lines) text += line + "\n";
+        // "!" in front: the fragment must be absent.
+        const bool green = std::all_of(arm.need.begin(), arm.need.end(), [&](const std::string& f) {
+            return f[0] == '!' ? text.find(f.substr(1)) == std::string::npos
+                               : text.find(f) != std::string::npos;
+        });
+        if (green) more.push_back(arm.name);
+    }
+    const std::size_t total = marked.size() + text_arms.size();
+    if (!validate_acceptance_ratchet(L, transcript, guards, marked, true, more, total,
+                                     kTriggerAcceptanceExpected, "kTriggerAcceptanceExpected"))
+        return false;
+    std::cout << L << ": PASS -- " << guards.size() << " guards green; "
+              << kTriggerAcceptanceExpected << " of " << total
+              << " arms green, as recorded (there is no TRIGGER command yet).\n";
     return true;
 }
 
@@ -18316,6 +18420,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_required_default(transcript);
         case RegressionValidator::ForeignKeysV1:
             return validate_foreign_keys(transcript);
+        case RegressionValidator::TriggersV1:
+            return validate_triggers(transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:
@@ -19827,6 +19933,7 @@ void trigger_veto_write_proof(const std::string& body, bool verdict, const std::
     else if (mode == "MULTIREP") stem = "trigger_veto_arm_multirep_proof.txt";
     else if (mode == "AFTER") stem = "trigger_veto_arm_after_proof.txt";
     else if (mode == "RECOVERY") stem = "trigger_veto_arm_recovery_proof.txt";
+    else if (mode == "COVERAGE") stem = "trigger_veto_arm_coverage_proof.txt";
     const fs::path out = dottalk::paths::get_slot(dottalk::paths::Slot::LOGS) / stem;
 
     std::error_code ec;
@@ -20137,7 +20244,10 @@ bool run_trigger_recovery_nonrefire(DbArea& area)
     }};
     if (!require_transcript_fragments(setup_out, "RECOVERY SETUP", setup_required)) return false;
 
-    // --- 2. one committed write, and steal the journal on the way past ------
+    // --- 2. commit, and steal the journal of the FIRST write on the way past -
+    // The work script commits TWO writes since AIF-177 added its next-statement
+    // probe (row 2). The count below stayed at one, so this arm was red from
+    // then until 2026-12-23. The probe snatches once, so the fixture is row 1.
     RecoveryProbe snatcher;
     snatcher.snatch = true;
     snatcher.snatch_to = stash;
@@ -20156,9 +20266,9 @@ bool run_trigger_recovery_nonrefire(DbArea& area)
     }};
     if (!require_transcript_fragments(work_out, "RECOVERY COMMIT", work_required)) ok = false;
 
-    if (snatcher.fires != 1) {
+    if (snatcher.fires != 2) {
         std::cout << "RECOVERY: FAIL -- the AFTER phase fired " << snatcher.fires
-                  << " time(s) for one committed write.\n"
+                  << " time(s) for two committed writes.\n"
                      "  The fixture is produced BY that fire, so nothing below is evidence.\n";
         ok = false;
     }
@@ -20299,11 +20409,161 @@ bool run_trigger_recovery_nonrefire(DbArea& area)
     return true;
 }
 
+// AIF-087 T0 -- WHICH WRITES REACH A TRIGGER? (plan section 2, 2026-12-23 PT)
+//
+// The two callbacks print one TRGEVT line each, so the events of a command land
+// between its "COV:<name>" line and the next one in the same transcript.
+bool trigger_coverage_before(xbase::DbArea& /*area*/,
+                             const xbase::trigger_hooks::WriteEvent& /*ev*/,
+                             xbase::trigger_hooks::RefusalCode* /*reason*/,
+                             void* /*user*/) noexcept
+{
+    try { std::cout << "TRGEVT before\n"; } catch (...) {}
+    return true;
+}
+
+void trigger_coverage_after(xbase::DbArea& /*area*/,
+                            const xbase::trigger_hooks::WriteEvent& /*ev*/,
+                            void* /*user*/) noexcept
+{
+    try { std::cout << "TRGEVT after\n"; } catch (...) {}
+}
+
+// Feeds the two line-driven browsers while the script runs, and always gives
+// the operator's own input back.
+class ScriptedInput {
+public:
+    explicit ScriptedInput(const char* lines)
+        : text_(lines), original_(std::cin.rdbuf(text_.rdbuf())) {}
+    ~ScriptedInput()
+    {
+        std::cin.rdbuf(original_);
+        std::cin.clear();
+    }
+    ScriptedInput(const ScriptedInput&)            = delete;
+    ScriptedInput& operator=(const ScriptedInput&) = delete;
+
+private:
+    std::istringstream    text_;
+    std::streambuf* const original_;
+};
+
+struct CoverageRow {
+    const char* name;
+    bool        before;    // the BEFORE trigger is asked, as last recorded
+    bool        after;     // the AFTER trigger fires, as last recorded
+    bool        wanted;    // phase T1 must turn both to yes
+};
+
+// Recorded 2026-12-23 PT. T1 turns the "no" cells of the wanted rows to yes and
+// edits this table in the same PR; PACK and ZAP stay as they are (ruling TR-k:
+// PACK fires nothing, ZAP is refused by the command, not row by row).
+constexpr std::array<CoverageRow, 25> kTriggerCoverage{{
+    {"sqlsel_insert",        true,  true,  true},
+    {"sqlsel_update",        true,  true,  true},
+    {"sqlsel_delete",        true,  true,  true},
+    {"buffered_replace",     true,  true,  true},
+    {"buffered_multirep",    true,  true,  true},
+    {"buffered_insert",      true,  true,  true},
+    {"buffered_delete",      true,  true,  true},
+    {"buffered_recall",      false, false, true},
+    {"buffered_append",      false, false, true},
+    {"replace",              false, true,  true},
+    {"calcwrite",            false, true,  true},
+    {"multirep",             false, false, true},
+    {"append",               false, false, true},
+    {"insert",               false, false, true},
+    {"update",               false, false, true},
+    {"sqlerase",             false, false, true},
+    {"delete",               false, false, true},
+    {"recall",               false, false, true},
+    {"import",               false, false, true},
+    {"importsql",            false, false, true},
+    {"simplebrowser_edit",   false, false, true},
+    {"simplebrowser_delete", false, false, true},
+    {"browser_edit",         false, true,  true},
+    {"pack",                 false, false, false},
+    {"zap",                  false, false, false}}};
+
+bool run_trigger_coverage(DbArea& area)
+{
+    std::cout << "\nREGRESSION: AIF-087 T0 -- WHICH WRITES REACH A TRIGGER?\n"
+                 "  Both callbacks allow everything and print a line.\n"
+                 "  READ RULE: a section counts only if its landed marker is .T.\n";
+
+    static const char* const kBrowserLines =
+        "G 1\nE NAME WITH SBEDIT\nSAVE\nQ\n"   // SIMPLEBROWSER EDIT, an edit
+        "G 4\nDEL\nQ\n"                         // SIMPLEBROWSER EDIT, a delete
+        "E\nNAME\nBREDIT\nQ\n";                // BROWSER, an edit
+
+    VetoProbe unused;
+    std::string out;
+    {
+        ScriptedInput input(kBrowserLines);
+        VetoRegistration before(&trigger_coverage_before, &unused);
+        AfterRegistration after(&trigger_coverage_after, nullptr);
+        if (!trigger_veto_run_script(area, "trigger_coverage_arm.dts", out)) return false;
+    }
+
+    static constexpr std::array<const char*, 2> ends{{"TRGCOV-BEGIN", "TRGCOV-END"}};
+    if (!require_transcript_fragments(out, "TRIGGER COVERAGE", ends)) return false;
+
+    std::map<std::string, std::pair<int, int>> seen;
+    std::string section = "-";
+    std::istringstream lines(out);
+    std::string line;
+    while (std::getline(lines, line)) {
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+        if (const auto at = line.find("COV:"); at != std::string::npos) {
+            section = line.substr(at + 4);
+            seen[section];
+        } else if (line.find("TRGEVT before") != std::string::npos) {
+            seen[section].first += 1;
+        } else if (line.find("TRGEVT after") != std::string::npos) {
+            seen[section].second += 1;
+        }
+    }
+
+    bool ok = true;
+    std::size_t wanted = 0, complete = 0;
+    std::cout << "\n  write                   before  after\n";
+    for (const auto& row : kTriggerCoverage) {
+        const std::string landed = std::string("TRGCOV_") + row.name + "_landed:.T.";
+        if (seen.count(row.name) == 0 || out.find(landed) == std::string::npos) {
+            std::cout << "TRIGGER COVERAGE: FAIL -- " << row.name
+                      << " did not write its row, so it measured nothing.\n";
+            ok = false;
+            continue;
+        }
+        const bool before = seen[row.name].first > 0;
+        const bool after = seen[row.name].second > 0;
+        std::cout << "  " << row.name << std::string(24 - std::string(row.name).size(), ' ')
+                  << (before ? "yes" : "no ") << "     " << (after ? "yes" : "no") << "\n";
+        if (row.wanted) {
+            wanted += 1;
+            if (before && after) complete += 1;
+        }
+        if (before != row.before || after != row.after) {
+            std::cout << "TRIGGER COVERAGE: FAIL -- " << row.name << " changed: recorded before="
+                      << (row.before ? "yes" : "no") << " after=" << (row.after ? "yes" : "no")
+                      << ". If phase T1 turned it, edit kTriggerCoverage in that PR;\n"
+                         "  do not turn a yes back into a no to hide it.\n";
+            ok = false;
+        }
+    }
+    if (!ok) return false;
+    std::cout << "TRIGGER COVERAGE: PASS -- as recorded; " << complete << " of " << wanted
+              << " kinds of write reach both triggers.\n"
+                 "  Not run: BROWSETUI and RECORDVIEW (they need a terminal), ODBC, the server.\n";
+    return true;
+}
+
 bool run_trigger_veto_arm_inner(DbArea& area, const std::string& mode)
 {
     if (mode == "MULTIREP") return run_trigger_multirep_visibility(area);
     if (mode == "AFTER")    return run_trigger_after_visibility(area);
     if (mode == "RECOVERY") return run_trigger_recovery_nonrefire(area);
+    if (mode == "COVERAGE") return run_trigger_coverage(area);
 
     const bool selftest = (mode == "SELFTEST");
     const bool control_ok = run_trigger_veto_control(area);
@@ -21424,7 +21684,7 @@ void cmd_REGRESSION(DbArea& area, std::istringstream& in)
                 else mode = value;
             } else in.clear();
             if (mode != "NORMAL" && mode != "SELFTEST" && mode != "MULTIREP" &&
-                mode != "AFTER" && mode != "RECOVERY") {
+                mode != "AFTER" && mode != "RECOVERY" && mode != "COVERAGE") {
                 std::cout << "REGRESSION TRIGGERVETO: invalid mode. Nothing was run.\n";
                 xbase::error::set_last_error(xbase::error::e_invalid_argument());
                 return;

@@ -1,0 +1,329 @@
+; ============================================================
+; TRIGGERS -- what a trigger must make true on every write
+; (AIF-087, 2026-12-23 PT, plan phase T0; owner card "Approve and start tests";
+;  plan docs/maintenance/X64_TRIGGER_COMMAND_SCOPING_V1.md, TR-a..TR-l)
+;
+; WHY THIS EXISTS. The engine can ask a C++ callback before a write and tell one
+; after it, but there is no TRIGGER command, so a user can attach nothing.
+; Written FIRST and test-only: T2 and T3 turn arms green one by one. Changes no
+; engine code. Which writes reach the engine's trigger point at all is a
+; different question, measured by REGRESSION TRIGGERVETO COVERAGE.
+;
+; SHAPE (the KEYS idiom). Part A guards read .T. on every build: each proves a
+; verb really writes a row the triggers allow, so "refused" is not read from a
+; verb that did nothing. Part B arms state the TARGET; TriggersV1 counts how
+; many read .T. (kTriggerAcceptanceExpected) and FAILS when it moves either way.
+; The TRIGGER lines below are refused as an unknown command until T2.
+;
+;   Part A: TRG_G1..G15. G11: an unchanged field does not count for UPDATE OF.
+;     G12: PACK still works. G13: a table without triggers is left alone.
+;   Part B, refusals (T2): TRG_T1..T3 SQLSEL INSERT, UPDATE, DELETE; T4..T12 the
+;     native verbs; T13 IMPORT and T14 IMPORTSQL refuse the whole file; T15
+;     COMMIT of a buffered change; T16 REPLACE ALL is all or nothing; T17 ZAP;
+;     T18 a refusal takes the other table of the transaction with it; T19
+;     DISABLE and ENABLE; T20 DROP.
+;   Part B, DO actions (T3): T21 one log row with OLD and NEW; T22 the same from
+;     REPLACE; T23 ROLLBACK keeps no log row and COMMIT keeps one; T24 a refused
+;     change leaves no log row; T25 a chain; T26 the log table's own trigger
+;     refuses the cause; T27 a loop is refused at the chain limit; T28 the log
+;     table is not open; T29 insert then update in one transaction counts once.
+;   Read from blocks: T30 the refusal names the trigger and gives its text; T31
+;     of two that would refuse, the first by name answers; T32 LIST names a
+;     trigger; T33 TEST counts the rows it would refuse.
+;
+; NOT CLAIMED here: two sessions and a crash (tools/checks/trigger_sessions.py);
+; TR-h, a trigger that cannot be read (needs the SYSTRIGGER layout; T2 adds its
+; arm); a DEFINE that must be refused; minidbs; the SQLSTATE; ODBC and the
+; server; COPY and SORT.
+; Fixture systems/trigger_fixture: CSVs tracked; the tables under dbf/ and
+; SYSTRIGGER are erased at both ends. Mints no workspace catalog row.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/trigger_fixture/schemas
+ERASE SYSTRIGGER CONFIRM
+SET PATH DBF systems/trigger_fixture/dbf
+SET PATH INDEXES systems/trigger_fixture/dbf
+SET PATH LMDB systems/trigger_fixture/dbf
+ERASE TGO CONFIRM
+ERASE TGA CONFIRM
+ERASE TGZ CONFIRM
+ERASE TGN CONFIRM
+ERASE TGP CONFIRM
+ERASE TGL CONFIRM
+ERASE TGX CONFIRM
+ERASE TGR CONFIRM
+ERASE TGS CONFIRM
+
+FORMULA "TRIG-BEGIN"
+
+SELECT 1
+CREATE X64 TGO (ID N(6,0), A N(6,0), B N(6,0), TXT C(8))
+IMPORTSQL FILE systems/trigger_fixture/TGO.csv TO TGO DELIM COMMA
+SELECT 2
+CREATE X64 TGA (ID N(6,0), TXT C(8))
+SELECT 3
+CREATE X64 TGZ (ID N(6,0), TXT C(8))
+INSERT (ID,TXT) VALUES (1,"OLD")
+SELECT 4
+CREATE X64 TGN (ID N(6,0), TXT C(8))
+SELECT 5
+CREATE X64 TGP (ID N(6,0), V N(6,0), TXT C(8))
+INSERT (ID,V,TXT) VALUES (1,10,"ONE")
+INSERT (ID,V,TXT) VALUES (2,10,"TWO")
+INSERT (ID,V,TXT) VALUES (3,10,"THREE")
+SELECT 6
+CREATE X64 TGL (P_ID N(6,0), OLDV N(6,0), NEWV N(6,0))
+SELECT 7
+CREATE X64 TGX (P_ID N(6,0))
+SELECT 8
+CREATE X64 TGR (ID N(6,0))
+SELECT 9
+CREATE X64 TGS (ID N(6,0))
+
+TRIGGER DEFINE TG_ORDER ON TGO BEFORE INSERT, UPDATE WHEN NEW.B < NEW.A REFUSE "B is before A."
+TRIGGER DEFINE TG_KEEP ON TGO BEFORE DELETE WHEN OLD.TXT = 'KEEP' REFUSE "KEEP rows stay."
+TRIGGER DEFINE TG_FIVE ON TGO BEFORE UPDATE OF A WHEN OLD.ID = 5 REFUSE "A of row 5 is fixed."
+TRIGGER DEFINE TG_ZLATER ON TGO BEFORE INSERT WHEN NEW.B < NEW.A REFUSE "Second by name."
+TRIGGER DEFINE TG_NOBLANK ON TGA BEFORE INSERT WHEN EMPTY(NEW.TXT) REFUSE "TXT is blank."
+TRIGGER DEFINE TG_NOZAP ON TGZ BEFORE DELETE WHEN OLD.ID = 1 REFUSE "Row 1 stays."
+TRIGGER DEFINE TG_LOGI ON TGP AFTER INSERT DO INSERT INTO TGL (P_ID, NEWV) VALUES (NEW.ID, NEW.V)
+TRIGGER DEFINE TG_LOG ON TGP AFTER UPDATE OF V DO INSERT INTO TGL (P_ID, OLDV, NEWV) VALUES (NEW.ID, OLD.V, NEW.V)
+TRIGGER DEFINE TG_PMAX ON TGP BEFORE UPDATE WHEN NEW.V > 900 REFUSE "V is over 900."
+TRIGGER DEFINE TG_LCHAIN ON TGL AFTER INSERT WHEN NEW.NEWV = 77 DO INSERT INTO TGX (P_ID) VALUES (NEW.P_ID)
+TRIGGER DEFINE TG_LNO ON TGL BEFORE INSERT WHEN NEW.NEWV = 666 REFUSE "The log refuses 666."
+TRIGGER DEFINE TG_LOOPR ON TGR AFTER INSERT DO INSERT INTO TGS (ID) VALUES (NEW.ID)
+TRIGGER DEFINE TG_LOOPS ON TGS AFTER INSERT DO INSERT INTO TGR (ID) VALUES (NEW.ID)
+
+FORMULA "TRIG-LIST-BEGIN"
+TRIGGER LIST
+FORMULA "TRIG-LIST-END"
+
+SELECT 1
+? "TRG_G1_fixture_is_open:" + (RECCOUNT() = 9)
+
+SQLSEL INSERT INTO TGO (ID,A,B,TXT) VALUES (10,1,2,'SOK')
+GO BOTTOM
+? "TRG_G2_sqlsel_insert_allowed_row_lands:" + (ALLTRIM(TXT) = "SOK")
+SQLSEL UPDATE TGO SET B = 30 WHERE ID = 1
+GO 1
+? "TRG_G3_sqlsel_update_allowed_row_lands:" + (B = 30)
+SQLSEL DELETE FROM TGO WHERE ID = 9
+GO 9
+? "TRG_G4_sqlsel_delete_allowed_row_lands:" + DELETED()
+GO 1
+REPLACE B WITH 20
+? "TRG_G5_replace_allowed_row_lands:" + (B = 20)
+MULTIREP A WITH 5, B WITH 6
+? "TRG_G6_multirep_allowed_row_lands:" + (A = 5 .AND. B = 6)
+MULTIREP A WITH 10, B WITH 20
+INSERT (ID,A,B,TXT) VALUES (11,1,2,"LOK")
+GO BOTTOM
+? "TRG_G7_legacy_insert_allowed_row_lands:" + (ALLTRIM(TXT) = "LOK")
+UPDATE SET B=3 WHERE TXT = "LOK"
+GO 11
+? "TRG_G8_legacy_update_allowed_row_lands:" + (B = 3)
+IMPORT systems/trigger_fixture/TGOOK.csv
+GO BOTTOM
+? "TRG_G9_import_allowed_row_lands:" + (ALLTRIM(TXT) = "CSVOK")
+IMPORTSQL FILE systems/trigger_fixture/TGOOK.csv TO TGO DELIM COMMA
+GO BOTTOM
+? "TRG_G10_importsql_allowed_row_lands:" + (RECCOUNT() = 13 .AND. ALLTRIM(TXT) = "CSVOK")
+SQLSEL UPDATE TGO SET A = 10, TXT = 'FIVEOK' WHERE ID = 5
+GO 5
+? "TRG_G11_unchanged_field_is_not_an_update_of_it:" + (ALLTRIM(TXT) = "FIVEOK")
+SELECT 4
+INSERT (ID,TXT) VALUES (1,"FREE")
+? "TRG_G13_table_without_triggers_is_left_alone:" + (RECCOUNT() = 1)
+
+SELECT 1
+FORMULA "TRIG-REFUSAL-BEGIN"
+SQLSEL INSERT INTO TGO (ID,A,B,TXT) VALUES (20,9,1,'SBAD')
+FORMULA "TRIG-REFUSAL-END"
+GO BOTTOM
+? "TRG_T1_sqlsel_insert_refused:" + (ALLTRIM(TXT) <> "SBAD")
+SQLSEL UPDATE TGO SET B = 1 WHERE ID = 2
+GO 2
+? "TRG_T2_sqlsel_update_refused:" + (B = 20)
+SQLSEL UPDATE TGO SET B = 20 WHERE ID = 2
+SQLSEL DELETE FROM TGO WHERE ID = 3
+GO 3
+? "TRG_T3_sqlsel_delete_refused:" + (.NOT. DELETED())
+RECALL
+GO 4
+REPLACE B WITH 1
+? "TRG_T4_replace_refused:" + (B = 20)
+REPLACE B WITH 20
+CALCWRITE B = 2
+? "TRG_T5_calcwrite_refused:" + (B = 20)
+REPLACE B WITH 20
+MULTIREP TXT WITH "MBAD", B WITH 3
+? "TRG_T6_multirep_refused:" + (B = 20 .AND. ALLTRIM(TXT) = "FOUR")
+REPLACE B WITH 20
+INSERT (ID,A,B,TXT) VALUES (21,9,1,"LBAD")
+GO BOTTOM
+? "TRG_T7_legacy_insert_refused:" + (ALLTRIM(TXT) <> "LBAD")
+UPDATE SET B=1 WHERE ID = 6
+GO 6
+? "TRG_T8_legacy_update_refused:" + (B = 20)
+SQLERASE FROM TGO WHERE ID = 3
+GO 3
+? "TRG_T9_sqlerase_refused:" + (.NOT. DELETED())
+RECALL
+GO 3
+DELETE
+? "TRG_T10_delete_refused:" + (.NOT. DELETED())
+SELECT 2
+APPEND BLANK
+? "TRG_T11_append_refused:" + (RECCOUNT() = 0)
+INSERT (ID,TXT) VALUES (1,"FILL")
+GO BOTTOM
+DELETE
+REPLACE TXT WITH " "
+RECALL
+? "TRG_T12_recall_counts_as_an_insert:" + DELETED()
+
+SELECT 1
+IMPORT systems/trigger_fixture/TGOBAD.csv
+GO BOTTOM
+? "TRG_T13_import_refuses_the_whole_file:" + (LEFT(TXT,4) <> "CSVB" .AND. LEFT(TXT,4) <> "CSVG")
+IMPORTSQL FILE systems/trigger_fixture/TGOBAD.csv TO TGO DELIM COMMA
+GO BOTTOM
+? "TRG_T14_importsql_refuses_the_whole_file:" + (LEFT(TXT,4) <> "CSVB" .AND. LEFT(TXT,4) <> "CSVG")
+TABLE ON
+GO 7
+REPLACE B WITH 1
+COMMIT
+ROLLBACK
+TABLE OFF
+GO 7
+? "TRG_T15_commit_of_buffered_change_refused:" + (B = 20)
+REPLACE B WITH 20
+
+REPLACE ALL A WITH 12 FOR ID = 7 .OR. ID = 8
+GO 8
+? "TRG_G14_replace_all_allowed_rows_land:" + (A = 12)
+REPLACE ALL A WITH 15 FOR ID = 4 .OR. ID = 5
+GO 4
+? "TRG_T16_replace_all_is_all_or_nothing:" + (A = 10)
+
+SELECT 3
+ZAP CONFIRM
+USE TGZ
+? "TRG_T17_zap_refused:" + (RECCOUNT() = 1)
+
+SET MODE SQL
+SQLSEL BEGIN TRANSACTION
+SQLSEL INSERT INTO TGN (ID,TXT) VALUES (2,'GROUP')
+SQLSEL INSERT INTO TGO (ID,A,B,TXT) VALUES (22,9,1,'GBAD')
+SQLSEL COMMIT
+SQLSEL ROLLBACK
+SET MODE NATIVE
+SELECT 4
+? "TRG_T18_refusal_takes_the_other_table_with_it:" + (RECCOUNT() = 1)
+
+TRIGGER DISABLE TG_NOBLANK
+SQLSEL INSERT INTO TGA (ID) VALUES (50)
+TRIGGER ENABLE TG_NOBLANK
+SQLSEL INSERT INTO TGA (ID) VALUES (51)
+SELECT 2
+GO BOTTOM
+? "TRG_T19_disable_lets_in_and_enable_refuses:" + (ID = 50)
+SQLSEL INSERT INTO TGA (ID) VALUES (52)
+TRIGGER DROP TG_NOBLANK
+SQLSEL INSERT INTO TGA (ID) VALUES (53)
+GO BOTTOM
+? "TRG_G15_lands_once_dropped:" + (ID = 53)
+LOCATE FOR ID = 52
+? "TRG_T20_refuses_until_dropped:" + (.NOT. FOUND())
+
+SQLSEL UPDATE TGP SET V = 11 WHERE ID = 1
+SQLSEL UPDATE TGP SET TXT = 'ONLYTXT' WHERE ID = 1
+SELECT 6
+GO BOTTOM
+? "TRG_T21_one_log_row_with_old_and_new:" + (RECCOUNT() = 1 .AND. P_ID = 1 .AND. OLDV = 10 .AND. NEWV = 11)
+SELECT 5
+GO 1
+REPLACE V WITH 12
+SELECT 6
+GO BOTTOM
+? "TRG_T22_replace_writes_the_log_too:" + (OLDV = 11 .AND. NEWV = 12)
+SET MODE SQL
+SQLSEL BEGIN TRANSACTION
+SQLSEL UPDATE TGP SET V = 21 WHERE ID = 2
+SQLSEL ROLLBACK
+SQLSEL BEGIN TRANSACTION
+SQLSEL UPDATE TGP SET V = 22 WHERE ID = 2
+SQLSEL COMMIT
+SET MODE NATIVE
+SELECT 6
+GO BOTTOM
+? "TRG_T23_rollback_logs_nothing_commit_logs_once:" + (RECCOUNT() = 3 .AND. P_ID = 2 .AND. NEWV = 22)
+SET MODE SQL
+SQLSEL BEGIN TRANSACTION
+SQLSEL UPDATE TGP SET V = 33 WHERE ID = 3
+SQLSEL UPDATE TGP SET V = 999 WHERE ID = 2
+SQLSEL COMMIT
+SQLSEL ROLLBACK
+SET MODE NATIVE
+SELECT 6
+? "TRG_T24_refused_change_leaves_no_log_row:" + (RECCOUNT() = 3)
+SQLSEL UPDATE TGP SET V = 77 WHERE ID = 3
+SELECT 7
+? "TRG_T25_a_trigger_sets_off_another:" + (RECCOUNT() = 1)
+SQLSEL UPDATE TGP SET V = 666 WHERE ID = 3
+SELECT 5
+GO 3
+? "TRG_T26_the_log_can_refuse_the_cause:" + (V <> 666)
+SELECT 8
+SQLSEL INSERT INTO TGR (ID) VALUES (1)
+? "TRG_T27_a_loop_is_refused_at_the_limit:" + (RECCOUNT() = 0)
+SELECT 6
+CLOSE
+SQLSEL UPDATE TGP SET V = 44 WHERE ID = 2
+SELECT 6
+USE TGL
+GO BOTTOM
+? "TRG_T28_log_table_need_not_be_open:" + (P_ID = 2 .AND. NEWV = 44)
+SET MODE SQL
+SQLSEL BEGIN TRANSACTION
+SQLSEL INSERT INTO TGP (ID,V,TXT) VALUES (4,1,'FOUR')
+SQLSEL UPDATE TGP SET V = 2 WHERE ID = 4
+SQLSEL COMMIT
+SET MODE NATIVE
+SELECT 6
+GO BOTTOM
+? "TRG_T29_insert_then_update_counts_once:" + (RECCOUNT() = 6 .AND. P_ID = 4 .AND. NEWV = 2)
+
+SELECT 1
+TRIGGER DISABLE TG_ORDER
+TRIGGER DISABLE TG_ZLATER
+SQLSEL INSERT INTO TGO (ID,A,B,TXT) VALUES (60,9,1,'OLDBAD')
+TRIGGER ENABLE TG_ORDER
+FORMULA "TRIG-TEST-BEGIN"
+TRIGGER TEST TG_ORDER
+FORMULA "TRIG-TEST-END"
+PACK
+USE TGO
+LOCATE FOR ID = 9
+? "TRG_G12_pack_still_removes_deleted_rows:" + (.NOT. FOUND())
+
+FORMULA "TRIG-END"
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/trigger_fixture/schemas
+ERASE SYSTRIGGER CONFIRM
+SET PATH DBF systems/trigger_fixture/dbf
+SET PATH INDEXES systems/trigger_fixture/dbf
+SET PATH LMDB systems/trigger_fixture/dbf
+ERASE TGO CONFIRM
+ERASE TGA CONFIRM
+ERASE TGZ CONFIRM
+ERASE TGN CONFIRM
+ERASE TGP CONFIRM
+ERASE TGL CONFIRM
+ERASE TGX CONFIRM
+ERASE TGR CONFIRM
+ERASE TGS CONFIRM
