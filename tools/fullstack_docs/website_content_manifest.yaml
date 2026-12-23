@@ -103,6 +103,8 @@ classes:
       - {path: docs/dottalk/function-catalog, generator: tools/fullstack_docs/command_catalog_sync.py, source: "function_catalog.cpp + fn_student_text_autoreg.cpp"}
       - {path: docs/dottalk/command-families, generator: tools/fullstack_docs/command_catalog_sync.py, source: "command registry family grouping"}
       - {path: docs/dottalk/command-reference, generator: tools/manualgen, source: "manualgen from source (fullstack doc suite)"}
+      # Added 2026-12-22 (AIF-212, DQ-0272): written by its generator with --site.
+      - {path: docs/engine/xbase-family, generator: tools/xbase_family/build_xbase_family.py, source: "tools/xbase_family/xbase_family_v1.csv + xbase_family_sources_v1.csv", anchor: DIAG-XBASEFAMILY-001}
       - {path: docs/dev/historical-source-files, generator: tools/fullstack_docs/build_historical_source_museum.py, source: "SHA-256-bound xbase.zip archive"}
       - {path: docs/engine/error-codes, generator: fullstack error harvest, source: "xbase_error_codes.hpp / HRESULT catalog", anchor: DIAG-ERRCODE-010}
       - {path: docs/engine/messaging-and-localization, generator: fullstack messaging harvest, source: "message_catalog + locale spine"}
