@@ -632,6 +632,10 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
     const int area0 = cli::slot_of_area(&A);
     if (area0 >= 0 && dottalk::table::is_enabled(area0)) {
         std::string buf_error;
+        if (!dottalk::table::may_stage_current(A, area0, &buf_error)) {
+            if (error) *error = buf_error;
+            return false;
+        }
 
         if (!multirep_validate_and_normalize(A, resolved, buf_error)) {
             if (error) *error = buf_error;
@@ -680,6 +684,7 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
             }
 
             dottalk::table::mark_stale_field(area0, r.field1);
+            dottalk::table::note_new_row_field(A, r.field1, r.storeValue);
         }
 
         if (!dottalk::table::is_dirty(area0)) dottalk::table::set_dirty(area0, true);

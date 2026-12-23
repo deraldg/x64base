@@ -47,6 +47,10 @@
 //   field, and appends nothing. An empty cell still stores a blank. Before
 //   that date values were written unchecked, and a failed store still wrote
 //   and counted its row.
+//   DEFAULT AND REQUIRED RULES APPLY (AIF-184 RD2, 2026-12-23 PT). A field
+//   with no column in the file gets its DEFAULT. A column that is there but
+//   empty was given as empty, so it keeps the blank. A REQUIRED field left
+//   blank refuses the whole file in pass one, naming the row and the field.
 //   THE ATTACHED INDEX IS KEPT CURRENT (2026-12-08). Each appended row is
 //   placed in the attached index as COMMIT does; before that date imported
 //   rows were missing from the order (COUNT under it stayed short and SEEK
@@ -85,6 +89,7 @@
 #include "xbase.hpp"
 #include "cli/rule_catalog.hpp"
 #include "cli/append_fence.hpp"
+#include "cli/new_row.hpp"
 #include "cli/bulk_rows.hpp"
 #include "cli/import_rounding.hpp"
 #include "cli/import_index.hpp"
@@ -246,6 +251,29 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
         return true;
     };
 
+    // AIF-184 RD2: a field the file has no column for gets its DEFAULT, and a row
+    // left without a REQUIRED value refuses the file. A column that is there
+    // gave its value, also when the cell is empty. `fills` gets what to store.
+    const auto new_row_rules = dottalk::newrow::Rules::load(a);
+    std::vector<std::pair<int, std::string>> fills;
+    auto complete_row = [&](const std::vector<std::string>& cols, std::size_t data_row,
+                            const char* tail) -> bool {
+        fills.clear();
+        if (!new_row_rules.any()) return true;
+        dottalk::newrow::Row row;
+        for (std::size_t c = 0; c < cols.size() && c < col2fld.size(); ++c)
+            if (col2fld[c] > 0) row.values[col2fld[c]] = cols[c];
+        std::vector<int> filled;
+        std::string why;
+        if (!new_row_rules.complete(row, filled, why)) {
+            cli::cmdout::print_line("IMPORT: refused -- data row " + std::to_string(data_row) +
+                                    ": " + why + ". " + tail);
+            return false;
+        }
+        for (const int fi : filled) fills.emplace_back(fi, row.values[fi]);
+        return true;
+    };
+
     // PASS ONE: read and check every row before the first append (2026-12-08).
     // A refusal leaves the table exactly as it was -- stricter than VFP's
     // APPEND FROM, which keeps the rows written before the bad one.
@@ -261,6 +289,9 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
         if (cols.empty()) continue;
         ++data_rows;
         if (!gate_row(cols, data_rows, "Nothing was imported.")) return;
+        if (!complete_row(cols, data_rows, "Nothing was imported.")) return;
+        // PER-ROW CHECKS GO HERE (foreign keys, triggers): the row is complete,
+        // the table fence is held, and nothing has been written.
     }
     counting = false;
     in.clear();
@@ -298,7 +329,9 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
         ++row_no;
         if (row_no > data_rows) break;   // the file grew between passes
         // Only a file changed between the passes can refuse here.
-        if (!gate_row(cols, row_no, "The file changed during the import; rows before this one were imported.")) {
+        constexpr const char* kChanged =
+            "The file changed during the import; rows before this one were imported.";
+        if (!gate_row(cols, row_no, kChanged) || !complete_row(cols, row_no, kChanged)) {
             stopped = true;
             break;
         }
@@ -320,6 +353,10 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
                 stopped = true;
                 break;
             }
+        }
+        for (const auto& f : fills) {
+            if (a.fieldIsNullable(f.first)) (void)a.setFieldNull(f.first, false);
+            (void)sink.set(f.first, f.second);
         }
         // A store that failed after the gate (a memo backend error) stops the
         // import; before 2026-12-08 the half-filled row was written and counted.

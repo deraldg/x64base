@@ -20,6 +20,8 @@
 #include "cli/command_output.hpp"
 #include "cli/logical_nav.hpp"
 #include "cli/settings.hpp"
+#include "cli/table_state.hpp"
+#include "workarea_util.hpp"
 #include "help/helpdata_messages.hpp"
 
 namespace cli::nav {
@@ -118,7 +120,10 @@ inline bool go_absolute(xbase::DbArea& A, std::uint64_t n, const char* who)
             dottalk::helpdata::MessageId::GoExpectedPositiveRecordNumberText);
         return false;
     }
-    if (!A.gotoRec64(n) || !A.readCurrent()) {
+    // A row waiting for COMMIT (APPEND under TABLE ON) is reached by the number
+    // APPEND gave it.
+    if (!(n > A.recCount64() && dottalk::table::goto_new_row(A, cli::slot_of_area(&A), n)) &&
+        (!A.gotoRec64(n) || !A.readCurrent())) {
         cli::cmdout::print_prefixed_message(
             who,
             dottalk::helpdata::MessageId::NavFailedText);

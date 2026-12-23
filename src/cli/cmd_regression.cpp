@@ -339,6 +339,7 @@ enum class RegressionValidator {
     ForDollarListV1,     // 2026-12-15 $ operator, unknown characters refuse, LIST FIELDS/clauses
     CountEvalRefuseV1,   // 2026-12-15 COUNT refuses a predicate it cannot evaluate
     EmptyTableNavV1,     // 2026-12-21 GO / TOP / BOTTOM / DISPLAY on a table with no records (DQ-0240)
+    LogicalConditionV1,  // 2026-12-23 a logical field standing alone as a condition (AIF-117)
     LegacyMemoNoDtxV1,   // 2026-12-21 opening a FoxPro memo table creates no .dtx (DQ-0239)
     SqlselAggAliasV1,    // 2026-12-21 alias.field inside an aggregate's expression (DQ-0234)
     SqlselSqlGapsV1,     // 2026-12-21 quoted names, ||, a literal beside COUNT(*) (DQ-0236)
@@ -2510,6 +2511,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         true
     },
     {
+        "LOGICAL_CONDITION",
+        "logical_condition_regression.dts",
+        "A LOGICAL FIELD STANDING ALONE AS A CONDITION IS ITS VALUE (AIF-117, found 2026-08-15, owner 'logical field bug --- yes' 2026-12-23 PT). FieldRef::eval asked whether the field was blank, and F is not blank, so COUNT FOR ACTIVE took the F rows, .NOT. ACTIVE took none of them, SQLSEL ... WHERE ACTIVE returned them, and REPLACE ... FOR ACTIVE, SQLSEL UPDATE and SQLSEL DELETE wrote to them. It now reads the field's type: a logical is true for T (or Y), false for F and for blank (as in FoxPro), and a stored NULL stays NULL, so it is taken neither by ACTIVE nor by .NOT. ACTIVE. A number standing alone means 'not zero' (N, F, B, I, Y; blank is false, NULL is neither; owner 'ok' 2026-12-23 PT). LogicalConditionV1 grades twelve exact blocks on five rows (T, F, T, blank, T): C1 COUNT with NOT, AND, OR and parentheses, C2 NULL, C3 LIST / SUM / LOCATE / SET FILTER / SCAN, C4 IF, S1 SQLSEL, W1 to W3 the writes, V1 a VFP copy, N1 and N2 numbers alone on x64 and VFP, and K1 the counterweight: a character field alone still means 'not blank', and DELETED without parentheses is the deleted mark. DBASE2_READ expected the wrong count (3 for 2 true rows) and was corrected with it. NOT CLAIMED: ACTIVE = .F., which does not take a blank, and comparisons on a B field, which round it to its declared decimals. Disk sandbox (dbf/sandbox), LCFIX, LCVFP, LCNUM and LCNVF erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::LogicalConditionV1,
+        true
+    },
+    {
         "LEGACY_MEMO_NO_DTX",
         "legacy_memo_no_dtx_regression.dts",
         "OPENING A FOXPRO TABLE LEAVES NO .dtx FILE BESIDE IT (DQ-0239, found 2026-12-21 PT on Microsoft's Northwind files). USE of any table with a memo field created the x64 memo store beside it when it was missing, so a FoxPro table that was only read gained a 4,096-byte .dtx that nothing reads. The store is now created and bound for x64 tables only; an existing .dtx still opens as before. Six true markers: a VFP and a FOX26 memo table keep their .fpt (M01, M02) and gain no .dtx from CREATE or USE (M03, M04, false on the build before the fix), and an x64 memo table still gets its .dtx and reads its memo back (M05, M06, the counterweight). Disk sandbox (dbf/sandbox), LMVFP, LMFOX and LMX64 erased at both ends; mints no catalog row. Explicit-run until soaked.",
@@ -2728,7 +2738,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "REQUIRED_DEFAULT",
         "required_default_regression.dts",
-        "WHAT REQUIRED AND DEFAULT MUST MAKE TRUE ON EVERY NEW ROW (2026-12-23 PT, AIF-184 phase RD0; owner card 'Approve both, start tests'; plan docs/maintenance/X64_REQUIRED_DEFAULT_SCOPING_V1.md, rulings RD-a..RD-i). Written FIRST, in the KEYS shape. RD1 (2026-12-23 PT, owner card 'Start this step') made SQLSEL INSERT and COMMIT fill DEFAULTs and refuse a new row whose REQUIRED field has no value; native APPEND, the TABLE OFF legacy INSERT, IMPORTSQL and DDL still do neither. Part A, guards RQD_G1..G13, must read green on every build: each proves a verb really writes, and G7 pins that a given zero or empty text is kept (RD-c). Part B, twenty-three arms RQD_T1..T23, state the TARGET on SQLSEL INSERT, legacy INSERT, IMPORTSQL, APPEND BLANK, COMMIT, ROLLBACK, RULE BIND and DDL CREATE. T11 records a finding: APPEND BLANK under TABLE ON writes the row at once and ROLLBACK leaves it behind, so RD2 has to buffer the append before RD-d can hold. RequiredDefaultV1 is a ratchet in both directions on kReqdefAcceptanceExpected (0 at RD0, 11 at RD1): each phase that turns arms green bumps it in its own PR. NOT CLAIMED: COPY and SORT, ODBC and the server, NOCHECK, BROWSE. Fixture systems/reqdef_fixture; tables and rule catalog erased at both ends; mints no workspace catalog row. Explicit-run while Part B is red.",
+        "WHAT REQUIRED AND DEFAULT MUST MAKE TRUE ON EVERY NEW ROW (2026-12-23 PT, AIF-184 phase RD0; owner card 'Approve both, start tests'; plan docs/maintenance/X64_REQUIRED_DEFAULT_SCOPING_V1.md, rulings RD-a..RD-i). Written FIRST, in the KEYS shape. RD1 (2026-12-23 PT, owner card 'Start this step') made SQLSEL INSERT and COMMIT fill DEFAULTs and refuse a new row whose REQUIRED field has no value; RD2 (same day, card 'Start building required and default values for APPEND and imports?') did the same for APPEND, APPEND n, APPEND RAW, the TABLE OFF legacy INSERT, IMPORT and IMPORTSQL (so DDL SEED), refuses SQLSEL UPDATE ... SET f = NULL on a REQUIRED field, and made APPEND under TABLE ON wait for COMMIT. DDL and RULE BIND do not declare the rules yet (RD3). Part A, guards RQD_G1..G14, must read green on every build: each proves a verb really writes, and G7 pins that a given zero or empty text is kept (RD-c). Part B, thirty-five arms RQD_T1..T35, state the TARGET on SQLSEL INSERT and UPDATE, legacy INSERT, IMPORT, IMPORTSQL, APPEND BLANK, APPEND n, COMMIT, ROLLBACK, RULE BIND and DDL CREATE. T30..T35 cover rows waiting under TABLE ON: not in the file, dropped by ROLLBACK, still current after COUNT and LIST, and one unfinished row holding the whole COMMIT. RequiredDefaultV1 is a ratchet in both directions on kReqdefAcceptanceExpected (0 at RD0, 11 at RD1, 31 at RD2): each phase that turns arms green bumps it in its own PR. NOT CLAIMED: COPY and SORT, ODBC and the server, NOCHECK, BROWSE. Fixture systems/reqdef_fixture; tables and rule catalog erased at both ends; mints no workspace catalog row. Explicit-run while Part B is red.",
         false,
         false,
         RegressionValidator::RequiredDefaultV1,
@@ -10188,6 +10198,178 @@ bool validate_scope_order(const RegressionSpec& spec, const std::string& transcr
     return true;
 }
 
+// LOGICAL_CONDITION (2026-12-23 PT, AIF-117): a logical field standing alone as a
+// condition is its value, not "is it blank"; a number standing alone means not zero.
+bool validate_logical_condition(const RegressionSpec&, const std::string& transcript)
+{
+    const char* L = "LOGICAL_CONDITION";
+    static constexpr std::array<const char*, 9> c1{{
+        "3",
+        "2",
+        "2",
+        "2",
+        "3",
+        "2",
+        "2",
+        "4",
+        "3"}};
+    static constexpr std::array<const char*, 3> c2{{
+        "1",
+        "3",
+        "1"}};
+    static constexpr std::array<const char*, 16> c3{{
+        "ID   NAME   ACTIVE QTY   PAID",
+        "1 1    ANN    T      0     T",
+        "3 3    CAL    T      0     .NULL.",
+        "5 5           T      0     F",
+        "3 record(s) listed.",
+        "9",
+        "Located.",
+        "2",
+        "SET FILTER: TO ACTIVE",
+        "3",
+        "SET FILTER: cleared.",
+        "SCAN: buffering lines. Type ENDSCAN to execute (FOR present).",
+        "1",
+        "3",
+        "5",
+        "ENDSCAN: 3 match(es), 3 iteration(s) over 1 line(s)."}};
+    static constexpr std::array<const char*, 2> c4{{
+        "row 1 active",
+        "row 2 not active"}};
+    static constexpr std::array<const char*, 44> s1{{
+        "ID",
+        "1",
+        "3",
+        "5",
+        "3 row(s) selected.",
+        "ID",
+        "2",
+        "4",
+        "2 row(s) selected.",
+        "ID",
+        "3",
+        "5",
+        "2 row(s) selected.",
+        "ID",
+        "1",
+        "1 row(s) selected.",
+        "SQLSEL: aggregation produced 1 group row(s) from 3 source row(s).",
+        "N",
+        "3",
+        "1 row(s) selected.",
+        "SQLSEL: expression projection evaluated 5 typed TupleRow source row(s).",
+        "ID | S",
+        "1 | on",
+        "2 | off",
+        "3 | on",
+        "4 | off",
+        "5 | on",
+        "5 row(s) selected.",
+        "SQLSEL: INNER JOIN read transaction -- table fence (LCFIX -> LCFIX).",
+        "SQLSEL: INNER JOIN access path -- nested-loop scan (outer=5 row(s), inner=5 row(s)).",
+        "SQLSEL: WHERE pushdown -- B: 3 of 5 row(s) kept when the inner side was read once (1 condition(s)); the full WHERE still decides every joined row.",
+        "SQLSEL: INNER JOIN inner rows read once (3 row(s)); scan offered only the ON-key bucket (3 candidate(s) over 5 outer row(s)).",
+        "A.ID",
+        "1",
+        "3",
+        "5",
+        "3 row(s) selected.",
+        "SQLSEL: IN subquery run once -- 3 value(s), written into the WHERE as a list.",
+        "SQLSEL: subquery evaluation count -- correlated=0, uncorrelated=1.",
+        "ID",
+        "1",
+        "3",
+        "5",
+        "3 row(s) selected."}};
+    static constexpr std::array<const char*, 4> w1{{
+        "REPLACE: 3 replaced",
+        "3",
+        "REPLACE: 1 replaced",
+        "1"}};
+    static constexpr std::array<const char*, 7> w2{{
+        "2 deleted",
+        "1 recalled",
+        "1",
+        "1 recalled",
+        "3 deleted",
+        "3",
+        "3 recalled"}};
+    static constexpr std::array<const char*, 4> w3{{
+        "SQLSEL: UPDATE affected 2 row(s); committed through table buffer + WAL.",
+        "2",
+        "SQLSEL: DELETE affected 3 row(s); committed through table buffer + WAL.",
+        "3"}};
+    static constexpr std::array<const char*, 4> k1{{
+        "3",
+        "3 recalled",
+        "0",
+        "4"}};
+    static constexpr std::array<const char*, 11> v1{{
+        "3",
+        "2",
+        "1",
+        "3",
+        "ID",
+        "1",
+        "3",
+        "5",
+        "3 row(s) selected.",
+        "REPLACE: 3 replaced",
+        "3"}};
+    static constexpr std::array<const char*, 24> n1{{
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "2",
+        "1",
+        "1",
+        "row 2 not taken",
+        "ID",
+        "1",
+        "1 row(s) selected.",
+        "ID",
+        "1",
+        "1 row(s) selected.",
+        "ID",
+        "2",
+        "1 row(s) selected.",
+        "REPLACE: 1 replaced",
+        "1",
+        "SQLSEL: UPDATE affected 2 row(s); committed through table buffer + WAL.",
+        "2"}};
+    static constexpr std::array<const char*, 7> n2{{
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1"}};
+    if (!require_exact_transcript_block(transcript, L, "LC-C1", c1) ||
+        !require_exact_transcript_block(transcript, L, "LC-C2", c2) ||
+        !require_exact_transcript_block(transcript, L, "LC-C3", c3) ||
+        !require_exact_transcript_block(transcript, L, "LC-C4", c4) ||
+        !require_exact_transcript_block(transcript, L, "LC-S1", s1) ||
+        !require_exact_transcript_block(transcript, L, "LC-W1", w1) ||
+        !require_exact_transcript_block(transcript, L, "LC-W2", w2) ||
+        !require_exact_transcript_block(transcript, L, "LC-W3", w3) ||
+        !require_exact_transcript_block(transcript, L, "LC-K1", k1) ||
+        !require_exact_transcript_block(transcript, L, "LC-V1", v1) ||
+        !require_exact_transcript_block(transcript, L, "LC-N1", n1) ||
+        !require_exact_transcript_block(transcript, L, "LC-N2", n2)) {
+        return false;
+    }
+    std::cout << "LOGICAL_CONDITION: PASS -- a logical field standing alone is its value in FOR,\n"
+                 "  WHILE, IF, SET FILTER and SQLSEL, on x64 and VFP, and writes touch only those rows;\n"
+                 "  a number standing alone means not zero.\n";
+    return true;
+}
+
 // EMPTY_TABLE_NAV (2026-12-21 PT, DQ-0240): no records is not a failure.
 bool validate_empty_table_nav(const RegressionSpec& spec, const std::string& transcript)
 {
@@ -10721,7 +10903,7 @@ bool validate_dbase2_read(const RegressionSpec&, const std::string& transcript)
         "Cursor: Area 1 of 0 ... 511  Physical Recno 5, Logical Row 5",
         "4",
         "2",
-        "3",
+        "2",
         "3",
         ".T.",
         "Eli Moss",
@@ -12947,13 +13129,13 @@ bool ddl_block_validates(const char* L, const std::string& transcript,
 }
 
 // How many Part B arms read green when each spec was last reviewed.
-constexpr std::size_t kReqdefAcceptanceExpected = 11;   // RD1, 2026-12-23 PT
+constexpr std::size_t kReqdefAcceptanceExpected = 31;   // RD2, 2026-12-23 PT
 constexpr std::size_t kFkeyAcceptanceExpected = 0;
 constexpr std::size_t kTriggerAcceptanceExpected = 0;
 
 bool validate_required_default(const std::string& transcript)
 {
-    static constexpr std::array<const char*, 12> guards{{
+    static constexpr std::array<const char*, 13> guards{{
         "RQD_G1_sqlsel_full_insert_lands:",
         "RQD_G2_sqlsel_blank_named_required_refused:",
         "RQD_G3_replace_required_with_blank_refused:",
@@ -12965,8 +13147,9 @@ bool validate_required_default(const std::string& transcript)
         "RQD_G9_ddl_seed_clean_rows:",
         "RQD_G10_old_row_with_blank_still_editable:",
         "RQD_G12_given_null_is_kept:",
-        "RQD_G13_numbered_field_needs_no_value:"}};
-    static constexpr std::array<const char*, 23> marked{{
+        "RQD_G13_numbered_field_needs_no_value:",
+        "RQD_G14_stored_row_is_untouched:"}};
+    static constexpr std::array<const char*, 35> marked{{
         "RQD_T1_sqlsel_insert_without_required_refused:",
         "RQD_T2_sqlsel_insert_fills_defaults:",
         "RQD_T3_sqlsel_values_default_word:",
@@ -12989,7 +13172,19 @@ bool validate_required_default(const std::string& transcript)
         "RQD_T20_one_bad_row_refuses_the_statement:",
         "RQD_T21_refused_statement_keeps_the_transaction:",
         "RQD_T22_commit_of_buffered_insert_without_required_refused:",
-        "RQD_T23_commit_fills_defaults:"}};
+        "RQD_T23_commit_fills_defaults:",
+        "RQD_T24_update_null_in_required_refused:",
+        "RQD_T25_import_missing_column_gets_default:",
+        "RQD_T26_import_one_bad_row_refuses_the_file:",
+        "RQD_T27_append_n_without_required_refused:",
+        "RQD_T28_append_n_fills_default_first_row:",
+        "RQD_T29_append_n_fills_default_last_row:",
+        "RQD_T30_waiting_rows_are_not_in_the_file:",
+        "RQD_T31_rollback_drops_every_waiting_row:",
+        "RQD_T32_a_waiting_row_shows_what_was_replaced:",
+        "RQD_T33_one_unfinished_row_holds_the_commit:",
+        "RQD_T34_cursor_follows_its_row_into_the_file:",
+        "RQD_T35_waiting_rows_land_complete:"}};
     const char* L = "REQUIRED_DEFAULT";
     const bool ddl = ddl_block_validates(L, transcript, "REQDEF-DDL-BEGIN", "REQDEF-DDL-END", "RQD_G11");
     if (!validate_acceptance_ratchet(L, transcript, guards, marked, ddl, {}, marked.size(),
@@ -12997,8 +13192,8 @@ bool validate_required_default(const std::string& transcript)
         return false;
     std::cout << L << ": PASS -- " << guards.size() + 1 << " guards green; "
               << kReqdefAcceptanceExpected << " of " << marked.size()
-              << " arms green, as recorded (SQLSEL INSERT and COMMIT fill defaults and "
-                 "refuse a missing REQUIRED value; APPEND, IMPORTSQL and DDL do not yet).\n";
+              << " arms green, as recorded (every new row gets its defaults and "
+                 "needs its REQUIRED values; declaring them in DDL and RULE BIND is RD3).\n";
     return true;
 }
 
@@ -18360,6 +18555,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_for_null(transcript);
         case RegressionValidator::EmptyTableNavV1:
             return validate_empty_table_nav(spec, transcript);
+        case RegressionValidator::LogicalConditionV1:
+            return validate_logical_condition(spec, transcript);
         case RegressionValidator::LegacyMemoNoDtxV1:
             return validate_legacy_memo_no_dtx(spec, transcript);
         case RegressionValidator::SqlselAggAliasV1:
@@ -20455,7 +20652,8 @@ struct CoverageRow {
     bool        wanted;    // phase T1 must turn both to yes
 };
 
-// Recorded 2026-12-23 PT. T1 turns the "no" cells of the wanted rows to yes and
+// Recorded 2026-12-23 PT. AIF-184 RD2 turned buffered_append: APPEND under
+// TABLE ON is staged and committed like any other row. T1 turns the "no" cells of the wanted rows to yes and
 // edits this table in the same PR; PACK and ZAP stay as they are (ruling TR-k:
 // PACK fires nothing, ZAP is refused by the command, not row by row).
 constexpr std::array<CoverageRow, 25> kTriggerCoverage{{
@@ -20467,7 +20665,7 @@ constexpr std::array<CoverageRow, 25> kTriggerCoverage{{
     {"buffered_insert",      true,  true,  true},
     {"buffered_delete",      true,  true,  true},
     {"buffered_recall",      false, false, true},
-    {"buffered_append",      false, false, true},
+    {"buffered_append",      true,  true,  true},
     {"replace",              false, true,  true},
     {"calcwrite",            false, true,  true},
     {"multirep",             false, false, true},

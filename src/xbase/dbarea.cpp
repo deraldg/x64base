@@ -153,6 +153,8 @@ void DbArea::close() {
 
     _crn = 0;
     _crn64 = 0;
+    _new_row64 = 0;
+    _on_new_row = false;
     _bof_flag = false;
     _found = false;
     _rec_count64 = 0;

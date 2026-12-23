@@ -35,6 +35,8 @@ public:
     void setMaxLines(std::size_t n);
     void appendBatch(const std::vector<std::string>& chunks);
     void clearAll();
+    // Ends a line left without a newline, so the next chunk starts a new one.
+    void endLine() { lineOpen_ = false; }
     // Scrolls by one wheel step, whether or not this view has the focus.
     void wheel(TEvent& ev);
 
@@ -55,6 +57,7 @@ private:
     std::deque<std::string> lines_;
     std::size_t maxLines_{100000};
     int maxWidth_{0};
+    bool lineOpen_{false};
 };
 
 } // namespace foxtalk

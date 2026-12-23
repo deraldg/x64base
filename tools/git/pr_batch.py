@@ -38,6 +38,13 @@ How clashes are settled
   (queue_rows.py), and so are the rows of the ADDED_ROWS tables. Any other clash leaves the pull request out: its author merges
   the base branch in, and it rides the next batch.
 
+Members are drafts while their batch is open
+  GitHub offers no merge button on a draft, so only the batch shows one (the
+  owner had merged members one by one while their batch was building). Merging
+  the batch marks a draft merged like any other. A member that a replaced or
+  closed batch leaves behind goes back to ready at the next --open; its author's
+  own drafts are never touched, because a draft does not get into a batch.
+
 Queue rows of a pull request merged by hand
   Only a batch reads the queue rows a pull request asks for in its body, so a
   batch into development also writes those of pull requests merged on their own
@@ -271,7 +278,8 @@ def merged_alone(closed: list[dict], since: str) -> list[dict]:
     return sorted(out, key=lambda c: c["merged_at"])
 
 
-def load_alone(repo: str, now: dt.datetime) -> list[tuple[int, str]]:
+def load_closed(repo: str, now: dt.datetime) -> tuple[list[dict], str]:
+    """The pull requests closed in the last ALONE_DAYS days, and when that began."""
     since = (now - dt.timedelta(days=ALONE_DAYS)).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     since = max(since, RULE_FROM)
     closed: list[dict] = []
@@ -282,8 +290,41 @@ def load_alone(repo: str, now: dt.datetime) -> list[tuple[int, str]]:
         if len(chunk) < 100 or chunk[-1]["updated_at"] < since:
             break
         page += 1
+    return closed, since
+
+
+def load_alone(repo: str, closed: list[dict], since: str) -> list[tuple[int, str]]:
     return [(c["number"], c["body"]) for c in merged_alone(closed, since)
             if QUEUE_CSV not in [f["filename"] for f in pq.gh_pages(f"repos/{repo}/pulls/{c['number']}/files")]]
+
+
+def held_before(batches: list[str], still_open: list[str]) -> set[int]:
+    """Members of the batches being replaced or closed unmerged (their bodies), unless another open batch has them."""
+    return {n for b in batches for n in pq.batch_members(b)} - {n for b in still_open for n in pq.batch_members(b)}
+
+
+def set_draft(repo: str, number: int, draft: bool) -> str:
+    """Make a pull request a draft, or ready again; "" or what went wrong."""
+    gh = ["gh", "pr", "ready", str(number), "--repo", repo] + (["--undo"] if draft else [])
+    # A Claude cloud session has no GraphQL, which "gh pr ready" needs; it has these routes.
+    cloud = ["gh", "api", "-X", "POST",
+             f"repos/{repo}/pulls/{number}/ccr/" + ("convert_to_draft" if draft else "ready_for_review")]
+    said = ""
+    for cmd in (gh, cloud):
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if proc.returncode == 0:
+            return ""
+        said = said or (proc.stderr or proc.stdout).strip().split("\n")[0]
+    return said
+
+
+def mark_drafts(repo: str, taken: list[pq.Pr], freed: set[int], drafts: set[int]) -> None:
+    """Members become drafts; those no batch holds any more become ready. A failure is only reported."""
+    for n, draft in [(p.number, True) for p in taken if p.number not in drafts] + \
+                    [(n, False) for n in sorted((freed & drafts) - {p.number for p in taken})]:
+        why = set_draft(repo, n, draft)
+        print(f"#{n} is {'a draft until the batch lands' if draft else 'ready again'}" if not why
+              else f"WARNING: #{n} could not be made {'a draft' if draft else 'ready'}: {why}")
 
 
 # ------------------------------------------------------------------- the words
@@ -357,6 +398,13 @@ def main(argv: list[str] | None = None) -> int:
         if a.replace and not running:
             raise RuntimeError(f"#{a.replace} is not an open batch into {base}")
         rest = [p for p in prs if p not in running]
+        gone, since = load_closed(a.repo, now)
+        freed = held_before([p.body for p in running]
+                            + [c["body"] or "" for c in gone if not c.get("merged_at")],
+                            [p.body for p in prs if p not in running])
+        drafts = {p.number for p in rest if p.draft}
+        for p in rest:
+            p.draft = p.draft and p.number not in freed   # a batch made it a draft, not its author
         batch = choose(pq.order_queue(rest, closed), base, without, a.max_code)
         if batch.taken and (a.open or a.join):
             branch = a.branch or f"claude/batch-{now:%Y%m%d-%H%M}"
@@ -367,7 +415,7 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 batch = join(root, wt, branch, f"origin/{base}", batch, a.repo.split("/")[0],
                              f"{now:%Y-%m-%d}",
-                             load_alone(a.repo, now) if base == "development" else [])
+                             load_alone(a.repo, gone, since) if base == "development" else [])
                 if a.open and batch.taken:
                     git(wt, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
             finally:
@@ -388,6 +436,7 @@ def main(argv: list[str] | None = None) -> int:
         if a.replace:
             gh_send("PATCH", f"repos/{a.repo}/pulls/{a.replace}", {"state": "closed"})
             print(f"Closed the batch it replaces: #{a.replace}")
+        mark_drafts(a.repo, batch.taken, freed, drafts)
     except (RuntimeError, OSError) as e:
         print(f"STOP: {e}", file=sys.stderr)
         return 2

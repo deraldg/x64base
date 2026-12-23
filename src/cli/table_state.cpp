@@ -1773,7 +1773,8 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
                     wrote = true;
             }
             minted_keys.clear();
-            if (wrote) {
+            // A blank new row (APPEND under TABLE ON) names no field and is a row.
+            if (wrote || first_insert) {
                 if (area.writeCurrent()) ++stats.applied; else ++stats.skipped;
             } else {
                 // Nothing decoded. A redo record that set no field is not a
@@ -1905,6 +1906,87 @@ std::uint64_t next_insert_key(int area0, std::uint64_t rec_count) {
         }
     }
     return key;
+}
+
+bool stage_new_row(int area0, std::uint64_t key,
+                   const std::vector<std::pair<int, std::string>>& writes,
+                   std::string& err) {
+    if (!in_range(area0)) { err = "invalid area"; return false; }
+    for (const auto& w : writes) {
+        if (w.first < 1 || (w.first - 1) / 64 >= kWords) {
+            err = "field index out of range";
+            return false;
+        }
+    }
+    auto& tb = get_tb(area0);
+    const auto stage = [&](int field1, const std::string& value) {
+        std::uint64_t bits[kWords]{};
+        if (field1 > 0) bits[(field1 - 1) / 64] |= std::uint64_t{1} << ((field1 - 1) % 64);
+        const auto priority = tb.add_change(key, CHANGE_INSERT, bits, field1, value);
+        if (priority == 0) { err = TableBuffer::full_message(); return false; }
+        // Write-ahead redo: the exact edit with the priority add_change gave it.
+        if (is_persistent_enabled(area0)) {
+            ChangeEntry je;
+            je.recno = key;
+            je.dirty_flags = CHANGE_INSERT;
+            je.priority = priority;
+            if (field1 > 0) je.new_values[field1] = value;
+            if (!journal_note_change(area0, je)) {
+                err = "write-ahead journal refused a change";
+                return false;
+            }
+        }
+        if (field1 > 0) mark_stale_field(area0, field1);
+        return true;
+    };
+    // A row with no fields still has to exist.
+    if (writes.empty() && !stage(0, std::string{})) return false;
+    for (const auto& w : writes)
+        if (!stage(w.first, w.second)) return false;
+    if (writes.empty()) set_stale(area0, true);
+    if (!is_dirty(area0)) set_dirty(area0, true);
+    return true;
+}
+
+bool holds_new_row(int area0, std::uint64_t key) {
+    if (!in_range(area0) || key == 0) return false;
+    const auto range = get_tb_const(area0).changes.equal_range(key);
+    return std::any_of(range.first, range.second, [](const auto& e) {
+        return (e.second.dirty_flags & CHANGE_INSERT) != 0;
+    });
+}
+
+bool goto_new_row(xbase::DbArea& area, int area0, std::uint64_t key) {
+    if (!holds_new_row(area0, key)) return false;
+    area.forgetNewRow();
+    if (!area.gotoNewRow(key)) return false;
+    ChangeEntry row;
+    if (get_tb_const(area0).fold_record(key, row))
+        for (const auto& [field1, value] : row.new_values)
+            (void)area.setNewRowField(field1, value, row.is_null(field1));
+    return true;
+}
+
+bool may_stage_current(const xbase::DbArea& area, int area0, std::string* err) {
+    const std::uint64_t recno = area.recno64();
+    const bool staged = holds_new_row(area0, recno);
+    if (area.onNewRow() == staged) return true;
+    if (err) {
+        *err = staged
+            ? "record " + std::to_string(recno) + " was added to the file after a waiting"
+              " new row took the same number; COMMIT or ROLLBACK first"
+            : std::string("no current record");
+    }
+    return false;
+}
+
+void note_new_row_field(xbase::DbArea& area, int field1, const std::string& stored,
+                        bool make_null) {
+    if (area.onNewRow()) (void)area.setNewRowField(field1, stored, make_null);
+}
+
+void settle_new_row(xbase::DbArea& area, int area0) {
+    if (area.newRowKey() != 0 && !holds_new_row(area0, area.newRowKey())) area.forgetNewRow();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

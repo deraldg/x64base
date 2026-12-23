@@ -127,6 +127,7 @@ bool replaceFieldStored(DbArea& area, int field1, const std::string& stored_valu
             if (err) *err = "no current record";
             return false;
         }
+        if (!dottalk::table::may_stage_current(area, area0, err)) return false;
 
         auto& tb = dottalk::table::get_tb(area0);
 
@@ -162,6 +163,7 @@ bool replaceFieldStored(DbArea& area, int field1, const std::string& stored_valu
 
         if (!dottalk::table::is_dirty(area0)) dottalk::table::set_dirty(area0, true);
         dottalk::table::mark_stale_field(area0, field1);
+        dottalk::table::note_new_row_field(area, field1, stored_value);
         return true;
     }
 
@@ -233,6 +235,7 @@ bool replaceFieldNull(DbArea& area, int field1, bool make_null, std::string* err
             if (err) *err = "no current record";
             return false;
         }
+        if (!dottalk::table::may_stage_current(area, area0, err)) return false;
         const int fldIndex0 = field1 - 1;
         const int word = fldIndex0 / 64;
         if (word < 0 || word >= dottalk::table::kWords) {
@@ -261,6 +264,7 @@ bool replaceFieldNull(DbArea& area, int field1, bool make_null, std::string* err
         }
         if (!dottalk::table::is_dirty(area0)) dottalk::table::set_dirty(area0, true);
         dottalk::table::mark_stale_field(area0, field1);
+        dottalk::table::note_new_row_field(area, field1, std::string{}, make_null);
         return true;
     }
 
