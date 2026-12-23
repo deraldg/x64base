@@ -19,6 +19,8 @@
 #include <string>
 #include <vector>
 
+#include "cli/text_show.hpp"   // DQ-0243
+
 namespace browser
 {
     namespace
@@ -275,7 +277,7 @@ namespace browser
                 out.fields.push_back(fm);
 
                 // Assumes canonical xbase API: get(1-based index)
-                out.values.push_back(area.get(i + 1));
+                out.values.push_back(cli::shown_field(area, i + 1, area.get(i + 1)));
             }
 
             if (out.fields.size() != out.values.size())

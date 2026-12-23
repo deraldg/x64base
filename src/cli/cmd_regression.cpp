@@ -337,6 +337,8 @@ enum class RegressionValidator {
     SqlselAggAliasV1,    // 2026-12-21 alias.field inside an aggregate's expression (DQ-0234)
     SqlselSqlGapsV1,     // 2026-12-21 quoted names, ||, a literal beside COUNT(*) (DQ-0236)
     BinaryMemoLabelV1,   // 2026-12-22 a picture memo shows as a label in DISPLAY (DQ-0241)
+    CodePageOutV1,       // 2026-12-22 exports, SQLSEL and browse in the table's code page (DQ-0243)
+    CodePageV1,          // 2026-12-22 text shows in the table's own code page (DQ-0243)
     VfpBlobReadV1,       // 2026-12-22 a FoxPro Blob field reads from the .fpt (DQ-0242)
     WriteForRefuseV1,    // 2026-12-15 DELETE/RECALL/REPLACE refuse a FOR they cannot use
     OdbcClientV1,        // 2026-12-16 ODBC SCHEMA / ODBC IMPORT / FORMAT ODBC wiring, no driver
@@ -363,6 +365,7 @@ enum class RegressionValidator {
     ForBangNotV1,         // 2026-12-21 `!` is NOT in FOR and WHERE (DQ-0224, DQ-0211 item 3)
     OptimizeReportV1,     // 2026-12-21 SET OPTIMIZE REPORT says how rows were chosen (DQ-0212)
     SortRowRulesV1,       // 2026-12-21 SORT honors SET FILTER and SET DELETED (DQ-0223)
+    CommandRegistryV1,    // 2026-12-22 CMDHELP REGISTRY CHECK: live commands against SYSCMD (DQ-0096)
     LockEscalateV1,       // 2026-12-21 SQLSEL row-lock escalation + SET LOCKESCALATE (DQ-0225)
     KeysPolicyV1          // 2026-12-22 what a key must make true on every write (DQ-0149 K0)
 };
@@ -488,7 +491,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 232> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 235> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2473,6 +2476,24 @@ constexpr std::array<RegressionSpec, 232> kRegressionSpecs{{
         true
     },
     {
+        "CODE_PAGE",
+        "code_page_regression.dts",
+        "TEXT SHOWS IN THE TABLE'S OWN CODE PAGE (DQ-0243, found 2026-12-21 PT on the Xbase++ and Northwind sample tables: LIST printed the stored bytes, so an accented letter was garbage). Twelve exact blocks on handmade tables (tools/vfp/make_codepage_fixture.py): C1 the header byte decides, for Windows-1252, DOS 850, Windows-1250 and no byte at all, in LIST, DISPLAY and SMARTLIST with the next column still lined up; C2 UTF-8 under a Windows-1252 header is left alone (our own x64 tables are stamped that way), also when the field width cuts its last character; C3 a wrong header is corrected with CODEPAGE TO, and a page this build cannot read is refused; C4 COPY TO, COPY TO AS X64 and SORT TO keep the override, COPY TO AS X64 keeps the header byte, CODEPAGE TO DEFAULT goes back; C5 ERASE takes the .cpg file along. NOT CLAIMED: searches, indexes and writes still use the stored bytes; EXPORT, SQLSEL and the browse screens are CODE_PAGE_OUT. Fixtures are only read; CPGA..CPGE in dbf/sandbox erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CodePageV1,
+        true
+    },
+    {
+        "CODE_PAGE_OUT",
+        "code_page_out_regression.dts",
+        "TEXT LEAVES A TABLE AS UTF-8 (DQ-0243 step 2, 2026-12-22 PT; LIST and DISPLAY are CODE_PAGE). Three exact blocks and seven exported files compared byte for byte, on the handmade code page tables: O1 SQLSEL shows a plain column, an expression, and two tables in two code pages in one result, and leaves UTF-8 alone; O2 TUPLE, BROWSE and SIMPLEBROWSER; O3 EXPORT CSV with and without a filter and JSON write UTF-8, SDF keeps the stored bytes because its columns are counted in bytes; O4 TUPEXPORT; O5 an override decides for a mislabelled table. The validator removes the files it read. NOT CLAIMED: WHERE, ORDER BY and joins compare stored bytes; BROWSETUI and SMARTBROWSER use the same call but are interactive; the Turbo Vision and GUI windows are unchanged. Fixtures are only read; CPOA in dbf/sandbox erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CodePageOutV1,
+        true
+    },
+    {
         "VFP_BLOB_READ",
         "vfp_blob_read_regression.dts",
         "A VISUAL FOXPRO BLOB FIELD (W) IS READ FROM THE .fpt (DQ-0242, found 2026-12-21 PT on the Northwind sample tables, whose category and employee pictures are Blobs). DISPLAY showed the four pointer bytes, LEN() was 4, EXPORT wrote empty values, and REPLACE wrote text over the pointer, which lost the picture. Four exact blocks on two handmade tables (tools/vfp/make_vfp_blob_fixture.py): B1 DISPLAY, ?, LEN(), SHA256(), TUPLE and LIST on a picture, text, NULL and an empty value; B2 SQLSEL, COPY MEMO and EXPORT; B3 REPLACE, scoped REPLACE, SQLSEL UPDATE and COPY TO AS are refused and the value is still there; B4 a pointer past the end of the file and a block of another kind are refused by name, and EXPORT writes nothing. NOT CLAIMED: writing a FoxPro Blob; ODBC (odbc_standalone_sqlsel reads one). The tables are only read; writes tmp/vbr_2.bin and tmp/vbr.json; mints no catalog row. Explicit-run until soaked.",
@@ -2597,6 +2618,15 @@ constexpr std::array<RegressionSpec, 232> kRegressionSpecs{{
         false,
         RegressionValidator::LockEscalateV1,
         true    // SET lines print through cli::cmdout
+    },
+    {
+        "COMMAND_REGISTRY",
+        "command_registry_regression.dts",
+        "THE LIVE COMMAND LIST AGAINST SYSCMD (2026-12-22 PT, DQ-0096; owner card 'Rebuild and add a check'). SYSCMD had 212 rows for 262 registered names because nothing asked the running engine what it knows. CMDHELP REGISTRY lists the live registry, AS JSON is the name list tools/fullstack_docs/generate_syscmd.py builds the table from, and CHECK compares it with metadata/SYSCMD.dbf or a named table. Entries that are not commands of their own (function, subcommand with a space, punctuation, session from DEFCMD) need no row. CommandRegistryV1 grades CRG-T1 (the shipped table: nothing missing, nothing repeated, PASS), CRG-T2 (the control, a table holding USE twice: FAIL, USE repeated, SQLSEL missing), CRG-T3 (JSON parsed: USE core, ! punctuation, STU_UPPER function, a DEFCMD name session) and CRG-T4 (three refusals, exact). NOT CLAIMED: HANDLER, TYPE and VIS (generate_syscmd.py --check compares those with source); a row this build cannot run is listed, not failed, because smaller builds leave commands out. Never writes SYSCMD. Disposable SANDBOX CRGFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CommandRegistryV1,
+        true    // CMDHELP prints through the output router
     },
     {
         "KEYS",
@@ -10177,6 +10207,258 @@ bool validate_binary_memo_label(const RegressionSpec&, const std::string& transc
     return true;
 }
 
+// CODE_PAGE (2026-12-22 PT, DQ-0243): LIST and DISPLAY show a table's text in
+// the table's own code page, and a copy keeps that page. Accented letters are
+// spelled as their UTF-8 bytes.
+bool validate_code_page(const RegressionSpec&, const std::string& transcript)
+{
+    const char* L = "CODE_PAGE";
+    static constexpr std::array<const char*, 12> c1a{{
+        "CODEPAGE: Windows-1252 (header byte 0x03 = Windows-1252); text that is already UTF-8 is left alone",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 3  M\xC3\xBCnchen      end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4",
+        "Record 2",
+        "ID = 2",
+        "NAME = Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e",
+        "TAIL = end"}};
+    static constexpr std::array<const char*, 14> c1b{{
+        "CODEPAGE: DOS 850 (header byte 0x02 = DOS 850); text that is already UTF-8 is left alone",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 3  M\xC3\xBCnchen      end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4",
+        "RECNO NAME         TAIL",
+        "1 For\xC3\xAAt        end",
+        "2 Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 M\xC3\xBCnchen      end",
+        "4 plain        end",
+        "4 record(s) listed."}};
+    static constexpr std::array<const char*, 8> c1c{{
+        "CODEPAGE: Windows-1250 (header byte 0xC8 = Windows-1250); text that is already UTF-8 is left alone",
+        "ID NAME         TAIL",
+        "1 1  \xC5\x81\xC3\xB3" "d\xC5\xBA         end",
+        "2 2  P\xC5\x99\xC3\xAD" "bram      end",
+        "3 3  Gy\xC5\x91r         end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4"}};
+    static constexpr std::array<const char*, 8> c1d{{
+        "CODEPAGE: Windows-1252 (header byte 0x00 names no code page); text that is already UTF-8 is left alone",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 3  M\xC3\xBCnchen      end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4"}};
+    static constexpr std::array<const char*, 7> c2{{
+        "CODEPAGE: Windows-1252 (header byte 0x03 = Windows-1252); text that is already UTF-8 is left alone",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  M\xC3\xBCnchen      end",
+        "3 3  \xC3\xA9t\xC3\xA9 abcde\xEF\xBF\xBD   end",
+        "3 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 3, Logical Row 3"}};
+    static constexpr std::array<const char*, 10> c3{{
+        "CODEPAGE: Windows-1252 (header byte 0x03 = Windows-1252); text that is already UTF-8 is left alone",
+        "CODEPAGE: refused, '932' is not a code page this build reads (437 737 850 852 857 861 865 866 874 1250 1251 1252 1253 1254 1255 1256 UTF-8). Nothing was changed.",
+        "CODEPAGE: DOS 850, from the override CPGA.cpg (header byte 0x03 = Windows-1252)",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 3  M\xC3\xBCnchen      end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4"}};
+    static constexpr std::array<const char*, 1> c4a{{
+        "CODEPAGE: Windows-1252 (header byte 0x03 = Windows-1252); text that is already UTF-8 is left alone"}};
+    static constexpr std::array<const char*, 1> c4b{{
+        "CODEPAGE: DOS 850, from the override CPGB.cpg (header byte 0x03 = Windows-1252)"}};
+    static constexpr std::array<const char*, 8> c4c{{
+        "CODEPAGE: DOS 850, from the override CPGC.cpg (header byte 0x03 = Windows-1252)",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 3  M\xC3\xBCnchen      end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4"}};
+    static constexpr std::array<const char*, 1> c4d{{
+        "CODEPAGE: DOS 850, from the override CPGD.cpg (header byte 0x03 = Windows-1252)"}};
+    static constexpr std::array<const char*, 8> c4e{{
+        "CODEPAGE: DOS 850 (header byte 0x02 = DOS 850); text that is already UTF-8 is left alone",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 3  M\xC3\xBCnchen      end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4"}};
+    static constexpr std::array<const char*, 4> c5{{
+        "ERASE: deleting 2 file(s) for table: CPGB",
+        "Deleted: CPGB.cpg",
+        "Deleted: CPGB.dbf",
+        "ERASE complete. Deleted: 2, Failed: 0"}};
+    if (!require_exact_transcript_block(transcript, L, "CPG-C1A", c1a) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C1B", c1b) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C1C", c1c) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C1D", c1d) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C2", c2) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C3", c3) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C4A", c4a) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C4B", c4b) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C4C", c4c) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C4D", c4d) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C4E", c4e) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C5", c5)) {
+        return false;
+    }
+    std::cout << "CODE_PAGE: PASS -- LIST and DISPLAY show text in the table's own code page, UTF-8 is\n"
+                 "  left alone, an override corrects a wrong header, and a copy keeps the page.\n";
+    return true;
+}
+
+// CODE_PAGE_OUT (2026-12-22 PT, DQ-0243 step 2): text leaves a table as UTF-8,
+// read in the table's own code page, in SQLSEL, TUPLE, the browse screens and
+// the text exports. SDF keeps the stored bytes. The exported files are compared
+// byte for byte and then removed, so an old one can never pass.
+bool validate_code_page_out(const RegressionSpec&, const std::string& transcript)
+{
+    const char* L = "CODE_PAGE_OUT";
+    static constexpr std::array<const char*, 34> o1{{
+        "ID | NAME",
+        "1 | For\xC3\xAAt",
+        "2 | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e",
+        "3 | M\xC3\xBCnchen",
+        "4 | plain",
+        "4 row(s) selected.",
+        "ID | NAME",
+        "1 | For\xC3\xAAt",
+        "2 | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e",
+        "3 | M\xC3\xBCnchen",
+        "4 | plain",
+        "4 row(s) selected.",
+        "SQLSEL: expression projection evaluated 4 typed TupleRow source row(s).",
+        "ID | T",
+        "1 | For\xC3\xAAt!",
+        "2 | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e!",
+        "3 | M\xC3\xBCnchen!",
+        "4 | plain!",
+        "4 row(s) selected.",
+        "SQLSEL: INNER JOIN read transaction -- table fence (CP1252 -> CP850).",
+        "SQLSEL: INNER JOIN access path -- nested-loop scan (outer=4 row(s), inner=4 row(s)).",
+        "SQLSEL: INNER JOIN inner rows read once (4 row(s)); scan offered only the ON-key bucket (4 candidate(s) over 4 outer row(s)).",
+        "SQLSEL: expression projection evaluated 4 typed TupleRow source row(s).",
+        "a.NAME | OTHER",
+        "For\xC3\xAAt | For\xC3\xAAt",
+        "Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e",
+        "M\xC3\xBCnchen | M\xC3\xBCnchen",
+        "plain | plain",
+        "4 row(s) selected.",
+        "ID | NAME",
+        "1 | For\xC3\xAAt",
+        "2 | M\xC3\xBCnchen",
+        "3 | \xC3\xA9t\xC3\xA9 abcde\xEF\xBF\xBD",
+        "3 row(s) selected."}};
+    static constexpr std::array<const char*, 17> o2{{
+        "Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e | end",
+        "Entered BROWSE mode (read-only).",
+        "ORDER: (physical order)",
+        "Format: PRETTY | Start: TOP | Page: 20",
+        "; TUPLE:  1 | For\xC3\xAAt        | end",
+        "; TUPLE:  2 | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e | end",
+        "; TUPLE:  3 | M\xC3\xBCnchen      | end",
+        "; TUPLE:  4 | plain        | end",
+        "(skeleton listing complete)",
+        "Entered SIMPLEBROWSER mode (read-only).",
+        "ORDER: Order: NATURAL  (no index)",
+        "Format: PRETTY | Start: TOP | Page: 20",
+        "; TUPLE: 1 | For\xC3\xAAt | end",
+        "; TUPLE: 2 | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e | end",
+        "; TUPLE: 3 | M\xC3\xBCnchen | end",
+        "; TUPLE: 4 | plain | end",
+        "4 record(s) listed."}};
+    static constexpr std::array<const char*, 6> o5{{
+        "ID | NAME",
+        "1 | For\xC3\xAAt",
+        "2 | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e",
+        "3 | M\xC3\xBCnchen",
+        "4 | plain",
+        "4 row(s) selected."}};
+    struct File { const char* name; std::string text; };
+    const std::vector<File> files{
+        {"cpo_850.csv",
+         "ID,NAME,TAIL\n"
+         "1,For\xC3\xAAt,end\n"
+         "2,Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e,end\n"
+         "3,M\xC3\xBCnchen,end\n"
+         "4,plain,end\n"},
+        {"cpo_850.json",
+         "[\n"
+         "{\"ID\":1,\"NAME\":\"For\xC3\xAAt\",\"TAIL\":\"end\"},\n"
+         "{\"ID\":2,\"NAME\":\"Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e\",\"TAIL\":\"end\"},\n"
+         "{\"ID\":3,\"NAME\":\"M\xC3\xBCnchen\",\"TAIL\":\"end\"},\n"
+         "{\"ID\":4,\"NAME\":\"plain\",\"TAIL\":\"end\"}\n"
+         "]\n"},
+        {"cpo_850.sdf",
+         " 1For\x88t       end\n"
+         " 2Cr\x8Ame br\x96l\x82" "eend\n"
+         " 3M\x81nchen     end\n"
+         " 4plain       end\n"},
+        {"cpo_filt.csv",
+         "ID,NAME,TAIL\n"
+         "1,For\xC3\xAAt,end\n"
+         "2,Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e,end\n"},
+        {"cpo_tup.csv",
+         "CP850.ID,CP850.NAME,CP850.TAIL\n"
+         "1,For\xC3\xAAt,end\n"
+         "2,Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e,end\n"
+         "3,M\xC3\xBCnchen,end\n"
+         "4,plain,end\n"},
+        {"cpo_utf8.csv",
+         "ID,NAME,TAIL\n"
+         "1,For\xC3\xAAt,end\n"
+         "2,M\xC3\xBCnchen,end\n"
+         "3,\xC3\xA9t\xC3\xA9 abcde\xEF\xBF\xBD,end\n"},
+        {"cpo_over.csv",
+         "ID,NAME,TAIL\n"
+         "1,For\xC3\xAAt,end\n"
+         "2,Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e,end\n"
+         "3,M\xC3\xBCnchen,end\n"
+         "4,plain,end\n"}};
+    bool ok = require_exact_transcript_block(transcript, L, "CPO-O1", o1) &&
+              require_exact_transcript_block(transcript, L, "CPO-O2", o2) &&
+              require_exact_transcript_block(transcript, L, "CPO-O5", o5);
+    for (const auto& f : files) {
+        const std::filesystem::path p = std::filesystem::path("tmp") / f.name;
+        std::ostringstream body;
+        bool there = false;
+        {
+            std::ifstream in(p, std::ios::binary);
+            there = static_cast<bool>(in);
+            if (there) body << in.rdbuf();
+        }
+        std::error_code ec;
+        std::filesystem::remove(p, ec);
+        if (there && body.str() == f.text) continue;
+        std::cout << L << ": FAIL -- tmp/" << f.name
+                  << (there ? " differs from the expected text byte for byte\n" : " was not written\n");
+        ok = false;
+    }
+    if (!ok) return false;
+    std::cout << "CODE_PAGE_OUT: PASS -- SQLSEL, TUPLE, the browse screens and 6 text exports write UTF-8\n"
+                 "  from the table's own code page, and SDF keeps the stored bytes.\n";
+    return true;
+}
+
 // VFP_BLOB_READ (2026-12-22 PT, DQ-0242): a Visual FoxPro Blob field reads as
 // the bytes in the .fpt, and nothing can write over its pointer.
 bool validate_vfp_blob_read(const RegressionSpec&, const std::string& transcript)
@@ -11725,7 +12007,7 @@ constexpr int kKeysAcceptanceExpected = 0;
 
 bool validate_keys_policy(const std::string& transcript)
 {
-    static constexpr std::array<const char*, 8> guards{{
+    static constexpr std::array<const char*, 9> guards{{
         "KEYS_G1_unique_fixture_is_open:.T.",
         "KEYS_G2_replace_nonkey_lands:.T.",
         "KEYS_G3_sqlsel_insert_appends:.T.",
@@ -11733,7 +12015,8 @@ bool validate_keys_policy(const std::string& transcript)
         "KEYS_G5_legacy_insert_appends:.T.",
         "KEYS_G6_legacy_update_lands:.T.",
         "KEYS_G7_import_fresh_codes_appends:.T.",
-        "KEYS_G9_ddl_create_one_field_key_table:.T."}};
+        "KEYS_G9_ddl_create_one_field_key_table:.T.",
+        "KEYS_G10_sid_still_numbered_by_name:.T."}};
     static constexpr std::array<const char*, 9> marked{{
         "KEYS_T1_replace_to_held_code_refused:",
         "KEYS_T2_sqlsel_insert_held_code_refused:",
@@ -11750,6 +12033,27 @@ bool validate_keys_policy(const std::string& transcript)
     for (const char* g : guards) {
         if (transcript.find(g) == std::string::npos) {
             std::cout << L << ": FAIL -- Part A guard missing or red: " << g << "\n";
+            ok = false;
+        }
+    }
+
+    // G11 (DQ-0261): numbering a blank SID only by its name is reported ONCE
+    // per table per session. Two APPENDs sit inside KEYS-SID; exactly one NOTE.
+    {
+        std::vector<std::string> sid;
+        std::string serr;
+        if (!transcript_block(transcript, "KEYS-SID-BEGIN", "KEYS-SID-END", sid, serr)) {
+            std::cout << L << ": FAIL -- " << serr << "\n";
+            return false;
+        }
+        int notes = 0;
+        for (const auto& raw : sid)
+            if (raw.find("NOTE: KSID.SID was numbered") != std::string::npos) ++notes;
+        if (notes != 1) {
+            std::cout << L << ": FAIL -- Part A guard KEYS_G11 red: " << notes
+                      << " SID-by-name notice(s) for KSID over two APPENDs, expected 1"
+                      << (notes == 0 ? " (a second KEYS run in one session reads 0; run it in a fresh one)" : "")
+                      << "\n";
             ok = false;
         }
     }
@@ -11829,7 +12133,7 @@ bool validate_keys_policy(const std::string& transcript)
         }
         return false;
     }
-    std::cout << L << ": PASS -- 9/9 guards green; " << green
+    std::cout << L << ": PASS -- 11/11 guards green; " << green
               << " of 11 key arms green, as recorded (DQ-0149 K0: no write path checks a "
                  "UNIQUE field yet, APPEND mints into a blank one, and a two-field key "
                  "cannot be declared).\n";
@@ -14845,6 +15149,67 @@ bool validate_ddict_from(const std::string& transcript)
     return true;
 }
 
+bool validate_command_registry(const std::string& transcript)
+{
+    const char* label = "COMMAND_REGISTRY";
+    std::vector<std::string> b;
+    auto fail = [&](const std::string& why) {
+        std::cout << label << ": FAIL -- " << why << "\n";
+        for (const auto& l : b)
+            if (l.rfind("CMDHELP REGISTRY", 0) == 0 || l.rfind("engine commands", 0) == 0)
+                std::cout << "  got: " << l << "\n";
+        return false;
+    };
+    auto block = [&](const char* id) {
+        std::string error;
+        b.clear();
+        if (transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", b, error)) return true;
+        return fail(error);
+    };
+    auto has = [&](const std::string& w) { return std::find(b.begin(), b.end(), w) != b.end(); };
+
+    if (!block("CRG-T1")) return false;
+    if (!has("missing from the table: 0")) return fail("CRG-T1 SYSCMD lacks registered commands; rebuild it with generate_syscmd.py");
+    if (!has("repeated in the table: 0")) return fail("CRG-T1 SYSCMD repeats a name");
+    if (!has("CMDHELP REGISTRY CHECK: PASS")) return fail("CRG-T1 did not end in PASS");
+
+    if (!block("CRG-T2")) return false;
+    if (!has("repeated in the table: 1") || !has("USE") || !has("SQLSEL"))
+        return fail("CRG-T2 did not name USE as repeated and SQLSEL as missing");
+    if (!has("CMDHELP REGISTRY CHECK: FAIL")) return fail("CRG-T2 the control did not FAIL");
+
+    if (!block("CRG-T3")) return false;
+    {
+        std::string text;
+        for (const auto& l : b) text += l + "\n";
+        std::map<std::string, std::string> got;
+        try {
+            const auto doc = nlohmann::ordered_json::parse(text);
+            for (const auto& e : doc.at("entries"))
+                got[e.at("name").get<std::string>()] =
+                    e.at("origin").get<std::string>() + "/" + e.at("excluded").get<std::string>();
+        } catch (const std::exception& e) {
+            return fail(std::string("CRG-T3 is not the registry JSON: ") + e.what());
+        }
+        const std::pair<const char*, const char*> want[] = {
+            {"USE", "core/"}, {"!", "core/punctuation"},
+            {"STU_UPPER", "extension/function"}, {"CRGSCRATCH", "extension/session"}};
+        for (const auto& w : want)
+            if (got[w.first] != w.second)
+                return fail(std::string("CRG-T3 ") + w.first + " is '" + got[w.first] + "', expected '" + w.second + "'");
+    }
+
+    if (!block("CRG-T4")) return false;
+    const std::string usage = "CMDHELP REGISTRY: usage is CMDHELP REGISTRY [AS JSON | CHECK [<syscmd-dbf>]]";
+    if (b != std::vector<std::string>{
+            "CMDHELP REGISTRY CHECK: FAIL -- no table metadata/no_such_table.dbf", usage, usage})
+        return fail("CRG-T4 refusals differ");
+
+    std::cout << label << ": PASS -- SYSCMD has one row for every command this engine registers; "
+                 "the control fails; JSON marks functions, punctuation and session commands; 3 refusals\n";
+    return true;
+}
+
 bool validate_describe_database(const std::string& transcript)
 {
     const char* label = "DESCRIBE_DATABASE";
@@ -16007,6 +16372,10 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_sql_gaps(spec, transcript);
         case RegressionValidator::BinaryMemoLabelV1:
             return validate_binary_memo_label(spec, transcript);
+        case RegressionValidator::CodePageOutV1:
+            return validate_code_page_out(spec, transcript);
+        case RegressionValidator::CodePageV1:
+            return validate_code_page(spec, transcript);
         case RegressionValidator::VfpBlobReadV1:
             return validate_vfp_blob_read(spec, transcript);
         case RegressionValidator::WriteForRefuseV1:
@@ -16033,6 +16402,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_optimize_report(transcript);
         case RegressionValidator::SortRowRulesV1:
             return validate_sort_row_rules(transcript);
+        case RegressionValidator::CommandRegistryV1:
+            return validate_command_registry(transcript);
         case RegressionValidator::LockEscalateV1:
             return validate_lock_escalate(transcript);
         case RegressionValidator::KeysPolicyV1:

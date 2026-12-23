@@ -85,6 +85,8 @@
 
 #include "textio.hpp"
 #include "xbase.hpp"
+#include "xbase/code_page.hpp"
+#include "cli/text_cells.hpp"
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
 #include "cli/order_state.hpp"
@@ -191,8 +193,8 @@ static void row(const xbase::DbArea& a, int recw) {
     for (int i = 1; i <= (int)Fs.size(); ++i) {
         std::string s = a.get(i);
         int w = (int)Fs[(size_t)(i - 1)].length;
-        if ((int)s.size() > w) s.resize((size_t)w);
-        std::cout << std::left << std::setw(w) << s << " ";
+        s = xbase::codepage::field_text(a, i, std::move(s));   // DQ-0243
+        std::cout << cli::cells::fit(std::move(s), w) << " ";
     }
     std::cout << std::right << "\n";
 }

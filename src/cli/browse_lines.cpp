@@ -12,6 +12,7 @@
 #include <cctype>
 #include <string>
 #include <vector>
+#include "cli/text_cells.hpp"
 #include "dli/browsetui.hpp"
 
 // Helper to trim trailing spaces/tabs etc.
@@ -64,11 +65,11 @@ build_browse_lines(int inner_w, int inner_h, int recno,
 
         int avail = inner_w - static_cast<int>(line.size());
         if (avail > 0) {
-            if (static_cast<int>(val.size()) > avail) val.resize(static_cast<size_t>(avail));
+            if (static_cast<int>(cli::cells::width(val)) > avail) val = cli::cells::fit(std::move(val), avail);
             line += val;
         }
-        if (static_cast<int>(line.size()) < inner_w)
-            line.append(static_cast<size_t>(inner_w - static_cast<int>(line.size())), ' ');
+        if (static_cast<int>(cli::cells::width(line)) < inner_w)
+            line = cli::cells::fit(std::move(line), inner_w);
 
         out.push_back(std::move(line));
     }

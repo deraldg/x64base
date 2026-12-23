@@ -123,6 +123,7 @@ inline std::vector<std::filesystem::path> same_stem_companions(const std::filesy
     files.push_back(dir / (stem + ".dtx"));         // memo sidecar
     files.push_back(dir / (stem + ".dti.json"));    // indexing stub sidecar
     files.push_back(dir / (stem + ".schema.json")); // schema sidecar
+    files.push_back(dir / (stem + ".cpg"));         // code page override (DQ-0243)
     files.push_back(dir / (stem + ".xcol"));        // column copy (columnar C1b, rebuildable)
     files.push_back(dir / (stem + ".xcold"));       // column copy delta (columnar C3a)
 

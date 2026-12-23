@@ -110,6 +110,7 @@
 #include <vector>
 
 #include "xbase.hpp"
+#include "xbase/code_page.hpp"
 #include "xbase_vfp.hpp"
 #include "cli/command_output.hpp"
 #include "cli/memo_store_carry.hpp" // the memo store travels with the table
@@ -1086,6 +1087,11 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
         } else {
             create_empty_dbf_like(out_path, out_fields);
         }
+        // The rows keep their stored bytes, so the output names the source's
+        // code page (DQ-0243).
+        std::string page_err;
+        if (!xbase::codepage::carry(A.filename(), out_path.string(), page_err))
+            throw std::runtime_error("SORT: " + page_err);
     } catch (const std::exception& e) {
         ::cli::cmdout::print_message(dottalk::helpdata::MessageId::SortErrorDetailText, {{"detail", e.what()}});
         return;

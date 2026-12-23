@@ -383,6 +383,7 @@ void cmd_SET_UNIQUE(DbArea&, std::istringstream&);
 void cmd_SETFILTER(DbArea&, std::istringstream&);
 void cmd_SETPATH(DbArea&, std::istringstream&);
 void cmd_PWD(DbArea&, std::istringstream&);
+void cmd_CODEPAGE(DbArea&, std::istringstream&);  // DQ-0243
 void cmd_DESCRIBE(DbArea&, std::istringstream&);
 void cmd_WORKBENCH(DbArea&, std::istringstream&);
 void cmd_AGENT(DbArea&, std::istringstream&);     // AIF-204 agent objects

@@ -60,6 +60,11 @@ def main(stem='WORKBENCH'):
                     ('-', '', ''), ('Append blank...', 'table.append', ''),
                     ('Delete selected record...', 'table.delete', ''), ('Recall selected record...', 'table.recall', ''),
                     ('Set field NULL...', 'table.null', '')]),
+        # Agent objects A2 (AIF-204): the menu runs the same in-line AGENT
+        # command a script would, then shows what the agent wrote.
+        ('Agents', [('Chart table data...', 'agent.chart', ''),
+                    ('Diagram open tables', 'agent.diagram', ''),
+                    ('-', '', ''), ('List agents', 'agent.list', '')]),
     ]
     for mi, (caption, items) in enumerate(menus):
         opener, container = 'M%d' % mi, 'MC%d' % mi
