@@ -50,17 +50,18 @@ DuckDB, which has exact decimals, gives the right answer to each.
 | Step | What | State |
 | --- | --- | --- |
 | 1 | `+ - *`, ROUND, CAST and comparisons in SQLSEL and FOR | done (PR 746); Grimwood SF1 by rows: Q01 -2.8%, Q06 +0.7% |
-| 2 | SUM and AVG by rows, with HAVING and windows | in review, one PR with step 3 |
-| 3 | The column copy | in review; joined to step 2, since either alone would make the copy and the rows give different totals |
-| 4 | `?`, CALC, REPLACE, and the totals of the SUM and AVG commands | |
+| 2 | SUM and AVG by rows, with HAVING and windows | done, one PR with step 3 (PR 770); Grimwood SF1 by rows, against the engine before step 1: Q01 -19.1%, Q06 -2.5% |
+| 3 | The column copy | done (PR 770; not timed on Grimwood, which has no fresh SF1 copy); joined to step 2, since either alone would make the copy and the rows give different totals |
+| 4 | `?`, CALC, REPLACE, and the totals of the SUM and AVG commands | in review; also MULTIREP, CALCWRITE and the MIN, MAX and AGGS commands, which share the code |
 | 5 | Manuals, Northwind notes, new ODBC drivers (with SQL_C_NUMERIC) | |
 
 **Stop rule.** Q01 and Q06 are timed on Grimwood. If either is more than 10%
 slower, work stops and goes back to the owner.
 
-## What steps 1 to 3 leave as it was
+## What steps 1 to 4 leave as it was
 
 - Functions other than ROUND, CASE, COALESCE, NVL and IFNULL give floating point.
-- The SUM and AVERAGE commands read their expression through the same evaluator,
-  so they get each row's value rightly rounded, and refuse past 38 digits.
+- A memory variable holds a double, so `VAR X = ...` keeps 15 digits.
+- The SUM and AVG commands' totals over an F or B field are floating point, shown
+  to 15 digits (they showed 6).
 - The ODBC drivers carry their own copy of this code and need a rebuild (step 5).

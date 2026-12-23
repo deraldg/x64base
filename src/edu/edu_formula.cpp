@@ -184,7 +184,7 @@ static void print_value(const xexpr::Value& value, const std::string& src) {
             return;
 
         case xexpr::ValueKind::Number:
-            std::cout << format_number(value.as_number()) << "\n";
+            std::cout << (value.exact_digits().empty() ? format_number(value.as_number()) : value.exact_digits()) << "\n";
             return;
 
         case xexpr::ValueKind::String:

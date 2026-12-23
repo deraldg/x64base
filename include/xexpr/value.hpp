@@ -42,6 +42,7 @@ public:
     static Value none();
     static Value logical(bool v);
     static Value number(double v);
+    static Value number(double v, std::string digits);   // DQ-0235: exact, `digits` is the value
     static Value string(std::string v);
     static Value date(std::int32_t yyyymmdd);
     static Value error(std::string message);
@@ -60,6 +61,8 @@ public:
     bool as_bool() const noexcept { return tf_; }
     double as_number() const noexcept { return number_; }
     const std::string& as_string() const noexcept { return text_; }
+    // The digits of an exact number; empty when it is floating point.
+    const std::string& exact_digits() const noexcept { return digits_; }
     std::int32_t as_date8() const noexcept { return date8_; }
     const std::string& error_message() const noexcept { return text_; }
     const dottalk::array::ArrayRef& as_array() const noexcept { return arr_; }
@@ -72,6 +75,7 @@ private:
     bool tf_{false};
     double number_{0.0};
     std::string text_{};
+    std::string digits_{};
     std::int32_t date8_{0};
     dottalk::array::ArrayRef arr_{};
 };

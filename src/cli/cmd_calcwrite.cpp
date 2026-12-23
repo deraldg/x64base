@@ -91,6 +91,7 @@
 
 #include "value_normalize.hpp"
 
+#include "cli/expr/exact_decimal.hpp"
 #include "cli/expr/exact_number.hpp"
 #include "cli/settings.hpp"
 #include "cli/table_state.hpp"
@@ -283,6 +284,7 @@ static bool build_x64_memo_stored_value(xbase::DbArea& A,
 struct EvalResult {
     enum Kind { K_None, K_Number, K_String, K_Bool } kind = K_None;
     double number = 0.0;
+    std::string digits;   // DQ-0235: the exact value of a K_Number, or empty
     std::string text;
     bool tf = false;
 };
@@ -296,7 +298,11 @@ static std::string format_date8_from_number(double dv) {
     return s;
 }
 
-static std::string to_string_trim(double dv, int fdec) {
+static std::string to_string_trim(const EvalResult& er, int fdec) {
+    dottalk::expr::ExactDecimal exact;
+    if (!er.digits.empty() && dottalk::expr::parse_exact_decimal(er.digits, exact))
+        return dottalk::expr::exact_to_text(dottalk::expr::exact_round(exact, std::max(0, fdec)));
+    const double dv = er.number;
     std::ostringstream os;
     os.imbue(std::locale::classic());   // AIF-031: no thousands grouping in stored values
     os << std::fixed << std::setprecision(std::max(0, fdec)) << dv;
@@ -332,7 +338,7 @@ static std::string build_candidate_for_field(char ftype, int flen, int fdec, con
 
     case 'N':
         if (er.kind == EvalResult::K_Number)
-            out = to_string_trim(er.number, fdec);
+            out = to_string_trim(er, fdec);
         else if (er.kind == EvalResult::K_Bool)
             out = er.tf ? "1" : "0";
         else if (er.kind == EvalResult::K_String)
@@ -341,7 +347,7 @@ static std::string build_candidate_for_field(char ftype, int flen, int fdec, con
 
     case 'F':
         if (er.kind == EvalResult::K_Number)
-            out = to_string_trim(er.number, fdec);
+            out = to_string_trim(er, fdec);
         else if (er.kind == EvalResult::K_Bool)
             out = er.tf ? "1" : "0";
         else if (er.kind == EvalResult::K_String)
@@ -350,8 +356,12 @@ static std::string build_candidate_for_field(char ftype, int flen, int fdec, con
 
     case 'I':
         if (er.kind == EvalResult::K_Number) {
-            long long iv = static_cast<long long>(er.number + (er.number >= 0 ? 0.5 : -0.5));
-            out = std::to_string(iv);
+            if (!er.digits.empty()) {
+                out = to_string_trim(er, 0);
+            } else {
+                long long iv = static_cast<long long>(er.number + (er.number >= 0 ? 0.5 : -0.5));
+                out = std::to_string(iv);
+            }
         } else if (er.kind == EvalResult::K_Bool) {
             out = er.tf ? "1" : "0";
         } else if (er.kind == EvalResult::K_String) {
@@ -363,7 +373,7 @@ static std::string build_candidate_for_field(char ftype, int flen, int fdec, con
 
     case 'B':
         if (er.kind == EvalResult::K_Number)
-            out = to_string_trim(er.number, 10);
+            out = to_string_trim(er, 10);
         else if (er.kind == EvalResult::K_Bool)
             out = er.tf ? "1" : "0";
         else if (er.kind == EvalResult::K_String)
@@ -372,7 +382,7 @@ static std::string build_candidate_for_field(char ftype, int flen, int fdec, con
 
     case 'Y':
         if (er.kind == EvalResult::K_Number)
-            out = to_string_trim(er.number, 4);
+            out = to_string_trim(er, 4);
         else if (er.kind == EvalResult::K_Bool)
             out = er.tf ? "1.0000" : "0.0000";
         else if (er.kind == EvalResult::K_String)
@@ -383,7 +393,7 @@ static std::string build_candidate_for_field(char ftype, int flen, int fdec, con
         if (er.kind == EvalResult::K_String)
             out = er.text;
         else if (er.kind == EvalResult::K_Number)
-            out = to_string_trim(er.number, fdec);
+            out = to_string_trim(er, fdec);
         else if (er.kind == EvalResult::K_Bool)
             out = er.tf ? "T" : "F";
         else
@@ -502,6 +512,7 @@ void cmd_CALCWRITE(xbase::DbArea& area, std::istringstream& in) {
         case xexpr::ValueKind::Number:
             er.kind = EvalResult::K_Number;
             er.number = ev.as_number();
+            er.digits = ev.exact_digits();
             break;
 
         case xexpr::ValueKind::String:

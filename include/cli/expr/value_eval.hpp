@@ -29,6 +29,9 @@ struct EvalValue {
     bool        tf = false;
     std::int32_t date8 = 0;   // YYYYMMDD
     bool        is_null = false;  // K_None because the value was SQL NULL (R5, 2026-12-19 PT)
+    // DQ-0235 step 4: an exact K_Number's own digits; `number` is the double
+    // nearest them. Empty for a floating-point result.
+    std::string digits;
 };
 
 // Evaluate a compiled program (no parsing/compiling here)

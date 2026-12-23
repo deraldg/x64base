@@ -685,7 +685,7 @@ Hash-join buckets still use the double, because the exact test follows.
 `SQLSEL_LONG_DIGITS` (31 row sets against SQLite, plus three COUNT FOR
 counts and two column copy counts) is explicit-run.
 
-**Exact decimals** (2026-12-22, DQ-0235 steps 1 to 3; plan and rules in
+**Exact decimals** (2026-12-22, DQ-0235 steps 1 to 4; plan and rules in
 `docs/maintenance/X64BASE_EXACT_DECIMAL_PLAN_V1.md`). `exact_number()` in
 `src/cli/expr/eval.cpp` gives an expression's exact value, or false when it only
 has a double: numbers as written, N, Y and I fields, `ROUND`, and `+ - *`, CASE
@@ -704,11 +704,19 @@ an exact argument out in digits. The column copy holds doubles, so
 checks it; past 15 digits the statement goes to the rows.
 `BatchNumeric::compute_exact` runs a block in 64-bit whole numbers while the
 block's largest values say they fit, else row by row in `ExactDecimal`.
-**Not yet exact:** `?` / CALC / REPLACE and the SUM and AVG commands' totals
-(step 4). Unit test
+**The commands** (step 4) have their own evaluator, `eval_rhs` in
+`src/cli/expr/rhs_eval.cpp`, behind `?`, CALC, CALCWRITE, REPLACE and MULTIREP.
+Its `ScalarValue` carries the `ExactDecimal` beside the double, `EvalValue::digits`
+and `xexpr::Value::exact_digits()` hand the text on, and each command prints or
+stores that text when there is one. `is_exact_overflow` marks the 38-digit
+refusal, which no command may swallow. A memory variable holds a double, so a
+value read back from one is floating. `src/cli/cmd_aggs.cpp` adds whole numbers
+at the field's scale (`ExactTotal`), and an `ExactDecimal` for a row that does
+not fit. Unit test
 `dottalkpp_exact_decimal_test` (cases answered by Python's decimal module), spec
 `SQLSEL_EXACT_DECIMAL` (23 row sets against SQLite working in whole cents, three
-COUNT FOR counts, seven refusals, one answer from the column copy), explicit-run.
+COUNT FOR counts, twelve refusals, one answer from the column copy, and 25 command
+lines worked out by hand), explicit-run.
 
 **Joins over relations** (2026-12-11). `SQLSEL_DERIVED` (14 row sets) and
 `SQLSEL_COMMA_JOIN` (12 row sets, an intentional cross product, a WHERE

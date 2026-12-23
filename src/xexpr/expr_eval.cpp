@@ -25,7 +25,7 @@ static xexpr::Value from_legacy_eval_value(const dottalk::expr::EvalValue& ev,
             return xexpr::Value::logical(ev.tf);
 
         case dottalk::expr::EvalValue::K_Number:
-            return xexpr::Value::number(ev.number);
+            return xexpr::Value::number(ev.number, ev.digits);
 
         case dottalk::expr::EvalValue::K_String:
             return xexpr::Value::string(ev.text);
