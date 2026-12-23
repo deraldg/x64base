@@ -86,6 +86,13 @@
 //   blank and counted, all-or-nothing. A build without the ODBC client
 //   refuses FORMAT ODBC by name. Graded by REGRESSION ODBC_CLIENT.
 //
+//   THE HEADER NAMES DECIDE WHICH FIELD A COLUMN FEEDS (2026-12-23 PT), for
+//   COMMA, PIPE and TAB as for every other FORMAT. When every name is a field,
+//   columns go by name in any order, and a field without a column stays blank.
+//   A name that is no field loads by position with a NOTE, as long as the known
+//   names sit at their own place; otherwise the file is refused. The first line
+//   is always the header. Graded by REGRESSION IMPORTSQL_HEADER.
+//
 //   DELIM COMMA IS QUOTED CSV; MEMO CELLS ARE STORED AS MEMO TEXT
 //   (2026-12-15 PT, AIF-206). COMMA reads RFC 4180 records through the
 //   reader IMPORT uses: quotes, doubled quotes, embedded commas, and line
@@ -2077,6 +2084,78 @@ namespace
         return openStem == targetStem;
     }
 
+    // Which field each CSV/PIPE/TAB column feeds (2026-12-23 PT). The header names
+    // decide, compared the way every other FORMAT compares them. Until that date
+    // the header was read and ignored: NAME,CITY into (NAME, PHONE, CITY) put the
+    // city in PHONE and reported OK.
+    //
+    //   every name is a field      -> by name; a field without a column stays blank
+    //   some or no names are       -> by position as before, and say so, provided
+    //                                 each name that IS a field sits at its place
+    //                                 (the ID -> SRC_ID demotion of PKPOLICY)
+    //   a known name out of place  -> refuse: name and position disagree
+    //     beside an unknown one
+    //
+    // A name given twice has already failed the scan. A file without a header
+    // line has no known names, so its note says that its first line was used up.
+    // The other formats arrive already mapped.
+    bool map_header_to_fields(xbase::DbArea& area, const ValidateResult& scan,
+                              std::vector<std::size_t>& target_of)
+    {
+        const std::size_t nf = area.fields().size();
+        const std::size_t nc = scan.expectedColumns;
+        target_of.assign(std::min(nc, nf), 0);
+        for (std::size_t i = 0; i < target_of.size(); ++i) target_of[i] = i;
+        if (scan.json || nc > nf || scan.normalizedHeaders.size() != nc)
+            return true;   // mapped already, or refused by the caller's column count
+
+        std::unordered_map<std::string, std::size_t> field_of;
+        for (std::size_t k = 0; k < nf; ++k)
+            field_of.emplace(normalize_field_name(area.fields()[k].name), k);
+
+        std::vector<std::size_t> by_name(nc, nf);   // nf = no such field
+        std::string unknown;
+        std::size_t known = 0, moved = nc;
+        for (std::size_t i = 0; i < nc; ++i)
+        {
+            const auto it = field_of.find(scan.normalizedHeaders[i]);
+            if (it == field_of.end())
+            {
+                unknown += (unknown.empty() ? "" : ", ") + scan.normalizedHeaders[i] +
+                           " -> " + area.fields()[i].name;
+                continue;
+            }
+            by_name[i] = it->second;
+            ++known;
+            if (it->second != i && moved == nc) moved = i;
+        }
+        if (known == nc)
+        {
+            target_of = by_name;
+            if (moved != nc)
+                std::cout << "IMPORT: columns matched to fields by header name\n";
+            return true;
+        }
+        if (moved != nc)
+        {
+            std::cout << "IMPORT: REFUSED\n";
+            std::cout << "  Column " << (moved + 1) << " is named "
+                      << scan.normalizedHeaders[moved] << " but sits where field "
+                      << area.fields()[moved].name
+                      << " is, and not every header name is a field, so the names cannot"
+                         " decide.\n";
+            std::cout << "  By position these have no field of their name: " << unknown
+                      << ". Rename the header to the field names. Nothing was imported.\n";
+            return false;
+        }
+        std::cout << "IMPORT: NOTE -- loaded by position, no field of that name: "
+                  << unknown << "\n";
+        if (known == 0)
+            std::cout << "  No header name matches a field. The first line is always read as the"
+                         " header; if it was data, that row was not imported.\n";
+        return true;
+    }
+
     void run_file_import(xbase::DbArea& area,
                          const std::string& filePath,
                          const std::string& tableName,
@@ -2199,30 +2278,35 @@ namespace
             return;
         }
 
+        std::vector<std::size_t> target_of;
+        if (!map_header_to_fields(area, scan, target_of))
+            return;
+
         // PKPOLICY (AIF-156, 2026-09-23, owner ruling): IDENTITY IS HOUSE-OWNED;
         // MEANING IS DATA. A primary key is minted at append and never imported.
         // A source database's key may embed meaning (a VIN does); that meaning is
         // preserved by DEMOTING the source key to an ordinary data column, never
-        // by letting it feed the house key. Columns map BY POSITION here (source
-        // column i feeds table field i+1), so whether this import would feed the
-        // stamped key column is knowable from the column count alone, before any
+        // by letting it feed the house key. target_of already says which field each
+        // column feeds, so whether this import would feed the stamped key column
+        // is knowable before any
         // row lands -- and a refusal before the first row costs nothing, the
         // same argument the whole-import fence below stands on.
         int import_pk1 = 0;
         try { import_pk1 = area.primaryFieldIndex(); } catch (...) { import_pk1 = 0; }
-        if (import_pk1 >= 1 &&
-            scan.expectedColumns >= static_cast<std::size_t>(import_pk1))
+        const auto key_column = import_pk1 < 1 ? target_of.end()
+            : std::find(target_of.begin(), target_of.end(),
+                        static_cast<std::size_t>(import_pk1) - 1);
+        if (key_column != target_of.end())
         {
             const std::string key_name =
                 area.fields()[static_cast<std::size_t>(import_pk1) - 1].name;
             std::cout << "IMPORT: REFUSED\n";
             std::cout << "  " << key_name
                       << " is this table's primary key; keys are minted at append, never imported.\n";
-            std::cout << "  Source column " << import_pk1
-                      << " would land on it (columns map by position).\n";
+            std::cout << "  Source column " << (key_column - target_of.begin() + 1)
+                      << " would land on it.\n";
             std::cout << "  Demote the source key to a data column (a field named for its meaning,"
-                         " e.g. SRC_" << key_name << ") or import into a table whose key"
-                         " field sits beyond the imported columns.\n";
+                         " e.g. SRC_" << key_name << ") or leave that column out of the file.\n";
             return;
         }
 
@@ -2240,11 +2324,11 @@ namespace
             {
                 const std::uint64_t n = scan.nullTokenCells[i];
                 if (n == 0) continue;
-                const int f1 = static_cast<int>(i + 1);
-                if (i < nf && area.fieldIsNullable(f1))
+                const std::size_t k = i < target_of.size() ? target_of[i] : nf;
+                if (k < nf && area.fieldIsNullable(static_cast<int>(k + 1)))
                     continue;
                 if (!named.empty()) named += ", ";
-                named += (i < nf ? area.fields()[i].name : scan.normalizedHeaders[i]) +
+                named += (k < nf ? area.fields()[k].name : scan.normalizedHeaders[i]) +
                          " (" + std::to_string(n) +
                          (n == 1 ? " NULL cell)" : " NULL cells)");
             }
@@ -2310,7 +2394,7 @@ namespace
             std::cout << "IMPORT: REFUSED\n";
             std::cout << "  The file has " << scan.expectedColumns
                       << " column(s) and the table has " << nf
-                      << " field(s); columns map by position. Nothing was imported.\n";
+                      << " field(s). Nothing was imported.\n";
             return;
         }
 
@@ -2340,8 +2424,8 @@ namespace
                     row.is_null[i] = true;   // AIF-169 P2: nullability checked above
                     continue;
                 }
-                const int f1 = static_cast<int>(i + 1);
-                const xbase::FieldDef& fd = area.fields()[i];
+                const int f1 = static_cast<int>(target_of[i] + 1);
+                const xbase::FieldDef& fd = area.fields()[target_of[i]];
                 const char t = static_cast<char>(
                     std::toupper(static_cast<unsigned char>(fd.type)));
                 auto refuse = [&](const std::string& why) {
@@ -2437,7 +2521,7 @@ namespace
                         refuse("invalid datetime for field (" + why + ")");
                         return;
                     }
-                    roundedTimes.look(i, value);
+                    roundedTimes.look(target_of[i], value);
                 }
                 else if (t == 'D')
                 {
@@ -2459,7 +2543,7 @@ namespace
             row_writes.reserve(row.values.size());
             for (std::size_t i = 0; i < row.values.size(); ++i)
                 if (!row.is_null[i])
-                    row_writes.emplace_back(static_cast<int>(i + 1), row.values[i]);
+                    row_writes.emplace_back(static_cast<int>(target_of[i] + 1), row.values[i]);
 
             std::string gate_err;
             int refused_field1 = 0;
@@ -2486,10 +2570,10 @@ namespace
         // a blank row behind. Refuse here, before the first append.
         {
             bool memo_column = false;
-            for (std::size_t i = 0; i < scan.expectedColumns && i < area.fields().size(); ++i)
+            for (const std::size_t k : target_of)
             {
                 const char ft = static_cast<char>(std::toupper(
-                    static_cast<unsigned char>(area.fields()[i].type)));
+                    static_cast<unsigned char>(area.fields()[k].type)));
                 if (ft == 'M') { memo_column = true; break; }
             }
             if (memo_column && !plan.empty() &&
@@ -2516,13 +2600,13 @@ namespace
         // DOTTALK_BULK=0 (DOTTALK_IMPORTSQL_BULK=0 still works), when an index
         // is attached, when the table has a memo field (IMPORTSQL may write
         // memo text), and -- the IMPORTSQL-specific case below -- when a key
-        // field the generator would mint lies beyond the imported columns.
+        // field the generator would mint is not among the imported columns.
         //
         // MINT AT THE LAST NANOSECOND (per-row path). The per-row append is
         // dottalk_append_blank_raw_locked(): it appends under the fence this
         // command already holds (borrowed, not retaken) and runs the key
-        // generator APPEND uses, so a stamped key field beyond the imported
-        // columns comes out minted rather than blank -- a stamped blank can
+        // generator APPEND uses, so a stamped key field that is not
+        // imported comes out minted rather than blank -- a stamped blank can
         // never be filled. The generator scans the table per append; ruling
         // B-d replaces that scan with a counter in a later PR.
         cli::bulk::Options sink_opts;
@@ -2537,8 +2621,10 @@ namespace
             std::string uncovered;
             for (const std::string& name : minters)
             {
-                for (std::size_t i = scan.expectedColumns; uncovered.empty() && i < nf; ++i)
+                for (std::size_t i = 0; uncovered.empty() && i < nf; ++i)
                 {
+                    if (std::find(target_of.begin(), target_of.end(), i) != target_of.end())
+                        continue;
                     std::string a = area.fields()[i].name, b = name;
                     for (char& c : a) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
                     for (char& c : b) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
@@ -2610,24 +2696,26 @@ namespace
                     // chunk never sees it.
                     std::string store_err;
                     bool ok = false;
+                    const std::size_t k = target_of[i];
+                    const int f1 = static_cast<int>(k + 1);
                     if (row.is_null[i])
                     {
-                        ok = sink.set_null(static_cast<int>(i + 1));
-                        if (ok && xbase::is_x64_blob_field(area, static_cast<int>(i + 1))) blobTally.add_null(i);
+                        ok = sink.set_null(f1);
+                        if (ok && xbase::is_x64_blob_field(area, f1)) blobTally.add_null(k);
                     }
-                    else if (xbase::is_x64_blob_field(area, static_cast<int>(i + 1)))
+                    else if (xbase::is_x64_blob_field(area, f1))
                     {
                         // DQ-0084 B3: the bytes become a Binary object (the
                         // APPEND MEMO path: SET BLOBMAX, copy-on-write).
                         std::string stored;
-                        ok = ::cli::blob_object_for_bytes(area, static_cast<int>(i + 1),
+                        ok = ::cli::blob_object_for_bytes(area, f1,
                                                           row.values[i], stored, store_err);
-                        if (ok) area.set(static_cast<int>(i + 1), stored);
-                        if (ok) blobTally.add(i, row.values[i]);
+                        if (ok) area.set(f1, stored);
+                        if (ok) blobTally.add(k, row.values[i]);
                     }
                     else
                         ok = dottalk::cli::memo_field_store::store_user_value(
-                              area, static_cast<int>(i + 1), row.values[i], store_err);
+                              area, f1, row.values[i], store_err);
                     if (!ok)
                     {
                         (void)sink.finish();
@@ -2714,6 +2802,10 @@ static void print_importsql_usage_contract()
         << "  - IMPORTSQL USAGE returns before file or table work.\n"
         << "  - PREVIEW/VALIDATE/SCHEMA read input files.\n"
         << "  - CREATE/FILE may create tables and import records.\n"
+        << "  - The first line of a COMMA, PIPE or TAB file is its header, and its names\n"
+        << "    decide which field a column feeds, in any order. A name that is no field\n"
+        << "    loads by position with a NOTE; the file is refused if a known name then\n"
+        << "    sits at another field's place.\n"
         << "  - FORMAT ODBC reads from a connection the ODBC command opened (ODBC CONNECT\n"
         << "    <alias> ...): TABLE <t> or QUERY <select>, the rest of the line, so FORMAT\n"
         << "    comes last. Columns map to fields by name as SQLITE; NULL into a field not\n"
@@ -2748,7 +2840,7 @@ static void print_importsql_usage_contract()
         << "    refused, naming the line.\n"
         << "  - FILE never imports into a declared PRIMARY key: an import whose\n"
         << "    columns would land on it is refused before the first row, and a\n"
-        << "    key field beyond the imported columns is minted at append.\n"
+        << "    key field the file does not have is minted at append.\n"
         << "    Import a source key as an ordinary data column instead.\n";
 }
 

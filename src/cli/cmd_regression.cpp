@@ -2226,6 +2226,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false   // RD_ markers are ? lines on std::cout
     },
     {
+        "IMPORTSQL_HEADER",
+        "importsql_header_regression.dts",
+        "IMPORTSQL FILE: THE HEADER NAMES DECIDE WHICH FIELD A COLUMN FEEDS (2026-12-23 PT, found while writing REQUIRED_DEFAULT, AIF-184). The header line of a CSV, PIPE or TAB file was read and ignored: NAME,CITY into (NAME, PHONE, CITY) put the city in PHONE and reported OK, while every other FORMAT maps by name. Now, when every name is a field, columns go by name in any order and a field without a column stays blank; a name that is no field loads by position with a NOTE while the known names sit at their own place; a known name out of place beside an unknown one is refused. Ten markers IH_T1..T10 cover a gap, another order, a renamed column, the refusal, a file without a header line, a name given twice (refused, as before), NULL AS and numbers following their column, a PRIMARY key column refused wherever it sits, and a key that comes first in the table and is minted; the grader also counts the NOTE and refusal lines. NOT CLAIMED: the IMPORT command, which maps by name and skips an unknown column. Fixture systems/importhdr_fixture; tables erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::RulesDbV1,
+        false   // IH_ markers are ? lines on std::cout
+    },
+    {
         "RULES_CATALOG",
         "rules_catalog_regression.dts",
         "FIELD RULES CATALOG (AIF-184 P1/P2, 2026-12-08). RULE IMPORT turns a database's text rules into <db>/schemas/SYSRULE + SYSRULEBIND; RULE BIND overrides one value (blank inherits, '-' clears); RULE DEFINE adds a rule; RULE UNBIND frees the field (before AIF-184 P5 retired the hidden catalog it handed the field back to the hidden bootstrap rule); the SQL path obeys the same catalog; a nested database inherits definitions from its parent and may shadow one by name; superseded rows are kept with ACTIVE = F; RULE EXPORT writes the table files back. Graded by RC_ markers.",
@@ -11777,6 +11786,37 @@ bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript
             "RD_T12_enroll_status_takes_i"
         }};
         return validate_true_marker_contract(transcript, "RULES_DB", "RD_", kExpected);
+    }
+    if (name == "IMPORTSQL_HEADER") {
+        static constexpr std::array<const char*, 10> kExpected = {{
+            "IH_T1_missing_middle_column_stays_blank",
+            "IH_T2_any_order_and_case",
+            "IH_T3_renamed_column_by_position",
+            "IH_T4_known_name_out_of_place_refused",
+            "IH_T5_no_header_by_position",
+            "IH_T6_name_given_twice_refused",
+            "IH_T7_null_follows_its_column",
+            "IH_T8_number_follows_its_column",
+            "IH_T9_key_column_refused_wherever_it_sits",
+            "IH_T10_key_first_is_minted"
+        }};
+        // The values cannot show that the user was told: count the words too.
+        const auto count = [&](const std::string& what) {
+            std::size_t n = 0;
+            for (std::size_t at = transcript.find(what); at != std::string::npos;
+                 at = transcript.find(what, at + what.size())) ++n;
+            return n;
+        };
+        const std::size_t notes = count("IMPORT: NOTE -- loaded by position");
+        const std::size_t headerless = count("No header name matches a field.");
+        const std::size_t refused = count("so the names cannot decide.");
+        if (notes != 2 || headerless != 1 || refused != 1) {
+            std::cout << "IMPORTSQL_HEADER: FAIL -- by-position notes " << notes
+                      << " (expected 2), no-header notes " << headerless
+                      << " (expected 1), name refusals " << refused << " (expected 1)\n";
+            return false;
+        }
+        return validate_true_marker_contract(transcript, "IMPORTSQL_HEADER", "IH_", kExpected);
     }
     if (name == "RULES_CATALOG") {
         static constexpr std::array<const char*, 12> kExpected = {{
