@@ -1,0 +1,28 @@
+{
+  "version": "1.0",
+  "name": "KPT",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "PLAYLIST",
+      "type": "N",
+      "length": 6,
+      "decimals": 0,
+      "required": true
+    },
+    {
+      "name": "TRACK",
+      "type": "N",
+      "length": 6,
+      "decimals": 0,
+      "required": true
+    }
+  ],
+  "primary_key": [
+    "PLAYLIST",
+    "TRACK"
+  ]
+}
