@@ -1,0 +1,97 @@
+* ============================================================
+* TUPVALIDATE REGRESSION v1 (2026-12-23, DQ-0069 step 4)
+*
+* WHY THIS EXISTS. TUPVALIDATE had no spec. It answered "Issues : 0" for a
+* misspelled field, and a FOR on a field outside the tuple spec matched no row
+* without saying why. A checker that passes what it did not check is worse
+* than none, so both are refused now and pinned here.
+*
+* READ RULE. TupValidateV1 grades the exact blocks TV-T1 .. TV-T5. A missing
+* block is a failure.
+*
+* NOT CLAIMED: an uninitialized logical ("?"), TABLE.* for a table that is not
+* open beyond its refusal, and output order under an active index.
+*
+* Reads systems/tup_siblings_fixture/TUPBAD.dbf. Disposable SANDBOX tables
+* TVPAR and TVCHD, erased at both ends; mints no catalog row.
+* ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+WORKSPACE CLOSE ALL
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+ERASE tvpar CONFIRM
+ERASE tvchd CONFIRM
+
+FORMULA "TUPVALIDATE-REGRESSION-BEGIN"
+
+* --- T1: no table open, and the usage text. --------------------------------
+FORMULA "TV-T1-BEGIN"
+TUPVALIDATE
+TUPVALIDATE USAGE
+FORMULA "TV-T1-END"
+
+* --- T2: real problems are found, counted and named; a deleted row is not
+* read. MAX limits the list, not the count, and may stand first. ------------
+SET PATH DBF systems/tup_siblings_fixture
+SELECT 1
+USE TUPBAD NOINDEX
+FORMULA "TV-T2-BEGIN"
+TUPVALIDATE
+TUPVALIDATE MAX 1 TRACE
+FORMULA "TV-T2-END"
+USE
+
+* --- T3: one table: a spec, a filter, all four parts, the record restored. --
+SET PATH DBF dbf/sandbox
+SELECT 1
+CREATE X64 TVPAR (MID C(4), MNAME C(10))
+APPEND
+REPLACE MID WITH "M1"
+REPLACE MNAME WITH "CS"
+APPEND
+REPLACE MID WITH "M2"
+REPLACE MNAME WITH "Art"
+SELECT 2
+CREATE X64 TVCHD (NUM N(4,0), LNAME C(10), MID C(4))
+APPEND
+REPLACE NUM WITH 1
+REPLACE LNAME WITH "Able"
+REPLACE MID WITH "M1"
+APPEND
+REPLACE NUM WITH 2
+REPLACE LNAME WITH "Baker"
+REPLACE MID WITH "M2"
+APPEND
+REPLACE NUM WITH 3
+REPLACE LNAME WITH "Cole"
+REPLACE MID WITH "M1"
+GO 2
+FORMULA "TV-T3-BEGIN"
+TUPVALIDATE LNAME, NUM FOR NUM > 1 MAX 5 TRACE
+TUPVALIDATE FOR RECNO() = 3
+FORMULA "TV-T3-END"
+
+* --- T4: a relation: the FOR reads the related table's column. -------------
+SET RELATION TO MID INTO TVPAR
+FORMULA "TV-T4-BEGIN"
+TUPVALIDATE TVCHD.*,TVPAR.* FOR TVPAR.MNAME = "CS"
+FORMULA "TV-T4-END"
+
+* --- T5: refusals. Each of these reported 0 issues before 2026-12-23. ------
+FORMULA "TV-T5-BEGIN"
+TUPVALIDATE LNAME,NOSUCH
+TUPVALIDATE LNAME FOR NUM > 1
+TUPVALIDATE * FOR NOSUCH = 1
+TUPVALIDATE TVCHD.*,TVPAR.* FOR MID = "M1"
+TUPVALIDATE TVCHD.*,TVPAR.* FOR TVPAR.MNAME = CS
+TUPVALIDATE ZZTAB.*
+FORMULA "TV-T5-END"
+
+FORMULA "TUPVALIDATE-REGRESSION-END"
+
+WORKSPACE CLOSE ALL
+ERASE tvpar CONFIRM
+ERASE tvchd CONFIRM

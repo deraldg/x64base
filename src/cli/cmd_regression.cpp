@@ -269,6 +269,8 @@ enum class RegressionValidator {
     ScopeNavV1,          // 2026-12-06 user-manual proof fixes
     DotscriptOutV1,      // 2026-12-06 DOTSCRIPT OUT full transcript
     TuptalkV1,           // 2026-12-08 health check: TUPTALK had no spec
+    TupValidateV1,       // DQ-0069 step 4
+    TupExportV1,         // DQ-0069 step 4
     RelSaveLoadV1,       // 2026-12-08 health check: REL SAVE/LOAD had no spec
     DescribeV1,          // 2026-12-14 self-describing objects D1: DESCRIBE
     DescribeStoredV1,    // 2026-12-14 self-describing objects D2: stored display properties
@@ -1733,11 +1735,29 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "TUPTALK",
         "tuptalk_regression.dts",
-        "TUPTALK, GRADED FOR THE FIRST TIME (2026-12-08). The CLI health check of that day found the curated suite reached TUPTALK only as one bare call in NONDESTRUCTIVE, which prints help; ADD, LIST, NORMALIZE, DUMP, every PUSH form and both EXPORT formats were asserted by nothing, and the only exercise lived in unregistered canaries. TuptalkV1 grades twelve exact blocks, the last two added 2026-12-22 (DQ-0069 step 2: LIST AS JSON compared whole, with NULL as null, a blank as an empty string, the source field and text converted from code page 850; EXPORT to a quoted path with a space, and two broken quotes refused): ADD keeps raw as typed; NORMALIZE drops a thousands separator and a trailing zero, maps MM/DD/YYYY and YYYY-MM-DD to YYYYMMDD and yes to T, and reports 12ABC and maybe as INVALID rather than coercing them; DUMP tells three states apart: a stored norm, 'invalid' for an entry NORMALIZE rejected (it read 'not normalized yet' before the 2026-12-08 fix), and 'not normalized yet' for an entry added after NORMALIZE; PUSH by name, 1-based number and unique prefix, with a miss refused; PUSH ALL FILTER and its PUSH FILTER alias; PUSH ROW as the schema-aligned row (C left, N right, blank D and L keep width); EXPORT lines; four refusals that leave the buffer intact; PUSH with no open area; and DECIMAL N (T10, fixed 2026-12-08): REPLACE stores N(8,2) the dBASE way, so PUSH reads 12.50, PUSH ROW reads '    3.33' (10/3 rounded) and '   -7.00', and an overflow REPLACE is refused with the field left unchanged. Both export files are read back EXACTLY, CSV quoting with a doubled embedded quote and TSV unquoted. Each export path is first written from a decoy buffer, so an export that printed but did not write leaves the decoy and goes red. NOT CLAIMED: TUPVALIDATE and TUPEXPORT. Disposable SANDBOX TTREG and TTNUM erased at both ends; writes DATA/tmp/tuptalk_regression.csv and .tsv; mints no catalog row. Explicit-run until soaked.",
+        "TUPTALK, GRADED FOR THE FIRST TIME (2026-12-08). The CLI health check of that day found the curated suite reached TUPTALK only as one bare call in NONDESTRUCTIVE, which prints help; ADD, LIST, NORMALIZE, DUMP, every PUSH form and both EXPORT formats were asserted by nothing, and the only exercise lived in unregistered canaries. TuptalkV1 grades twelve exact blocks, the last two added 2026-12-22 (DQ-0069 step 2: LIST AS JSON compared whole, with NULL as null, a blank as an empty string, the source field and text converted from code page 850; EXPORT to a quoted path with a space, and two broken quotes refused): ADD keeps raw as typed; NORMALIZE drops a thousands separator and a trailing zero, maps MM/DD/YYYY and YYYY-MM-DD to YYYYMMDD and yes to T, and reports 12ABC and maybe as INVALID rather than coercing them; DUMP tells three states apart: a stored norm, 'invalid' for an entry NORMALIZE rejected (it read 'not normalized yet' before the 2026-12-08 fix), and 'not normalized yet' for an entry added after NORMALIZE; PUSH by name, 1-based number and unique prefix, with a miss refused; PUSH ALL FILTER and its PUSH FILTER alias; PUSH ROW as the schema-aligned row (C left, N right, blank D and L keep width); EXPORT lines; four refusals that leave the buffer intact; PUSH with no open area; and DECIMAL N (T10, fixed 2026-12-08): REPLACE stores N(8,2) the dBASE way, so PUSH reads 12.50, PUSH ROW reads '    3.33' (10/3 rounded) and '   -7.00', and an overflow REPLACE is refused with the field left unchanged. Both export files are read back EXACTLY, CSV quoting with a doubled embedded quote and TSV unquoted. Each export path is first written from a decoy buffer, so an export that printed but did not write leaves the decoy and goes red. NOT CLAIMED: TUPVALIDATE and TUPEXPORT, which have specs of their own. Disposable SANDBOX TTREG and TTNUM erased at both ends; writes DATA/tmp/tuptalk_regression.csv and .tsv; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::TuptalkV1,
         true    // FORMULA block markers are routed; TUPTALK itself is std::cout
+    },
+    {
+        "TUPVALIDATE",
+        "tupvalidate_regression.dts",
+        "TUPVALIDATE, DQ-0069 step 4 (2026-12-23), its first spec. TupValidateV1 grades five exact blocks: no table open and the usage text (T1); a table with a letter in a number, month 13 and a logical Q, where three issues are found, a deleted bad row is skipped, and MAX limits the list but not the count (T2); a spec with FOR, MAX and TRACE together, FOR with no spec before it, and the record restored (T3); a FOR on a related table's column (T4); and six refusals (T5). BEFORE 2026-12-23 every line of T5 reported 0 issues: a misspelled field passed as valid, and a FOR on a name outside the tuple spec matched no row without saying so. NOT CLAIMED: an uninitialized logical, and output order under an active index. Reads systems/tup_siblings_fixture/TUPBAD.dbf; disposable SANDBOX TVPAR and TVCHD erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::TupValidateV1,
+        true
+    },
+    {
+        "TUPEXPORT",
+        "tupexport_regression.dts",
+        "TUPEXPORT, DQ-0069 step 4 (2026-12-23), its first own spec. TupExportV1 grades four exact blocks and six files read back: no table open and the usage text (T1); a whole table, FIELDS with FOR to a quoted path with a space, two related tables with a comma in a value, and a FOR that matches nothing (T2); four refusals that leave the file they name alone (T3); a backslash kept in a quoted path (T4). BEFORE 2026-12-23 a misspelled field wrote a blank column, a FOR on an unlisted field wrote an empty file, a refused export had already emptied an older file, and a quoted tmp\\x.csv went to tmpx.csv. NOT CLAIMED: other code pages (CODE_PAGE_OUT), keyed hops (REL_SEEK), and output order under an active index. Disposable SANDBOX TEPAR and TECHD erased at both ends; the validator removes the files it read; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::TupExportV1,
+        true
     },
     {
         "RELSAVE",
@@ -11050,6 +11070,235 @@ bool validate_tuptalk(const std::string& transcript)
     return true;
 }
 
+// DQ-0069 step 4: the two tuple commands that had no spec.
+bool validate_tupvalidate(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 8> kT1 = {{
+        "TUPVALIDATE: no file open",
+        "Usage:",
+        "TUPVALIDATE",
+        "TUPVALIDATE USAGE",
+        "TUPVALIDATE [<tuple-spec>] [FOR <expr>] [MAX <n>] [TRACE]",
+        "Examples:",
+        "TUPVALIDATE LNAME,FNAME",
+        "TUPVALIDATE STUDENTS.*,MAJORS.* FOR MAJORS.NAME = \"CS\""
+    }};
+    static constexpr std::array<const char*, 30> kT2 = {{
+        "TUPVALIDATE: TUPBAD",
+        "Spec        : *",
+        "Order       : NATURAL",
+        "Root first/last: recno 1 / 4",
+        "Root input  : table 5, candidates 5, collected 4",
+        "Root skips  : read 0, deleted 1, out-of-range 0",
+        "skipped deleted recnos   : 5",
+        "Root visited : 4",
+        "Rows checked : 4",
+        "Cells checked: 16",
+        "Cursor      : workspace restored; current recno 1",
+        "Issues      : 3",
+        "AREA 1 RECNO 2 FIELD QTY: QTY is not a valid numeric value [raw='12X.5']",
+        "AREA 1 RECNO 3 FIELD BORN: BORN is not a valid date [raw='20201399']",
+        "AREA 1 RECNO 4 FIELD OK: OK is not a valid logical value [raw='Q']",
+        "TUPVALIDATE: TUPBAD",
+        "Spec        : *",
+        "Order       : NATURAL",
+        "Root first/last: recno 1 / 4",
+        "Root input  : table 5, candidates 5, collected 4",
+        "Root skips  : read 0, deleted 1, out-of-range 0",
+        "skipped deleted recnos   : 5",
+        "Root visited : 4",
+        "Rows checked : 4",
+        "Cells checked: 16",
+        "Cursor      : workspace restored; current recno 1",
+        "Issues      : 3",
+        "AREA 1 RECNO 2 FIELD QTY: QTY is not a valid numeric value [raw='12X.5']",
+        "... 2 more issue(s) not shown",
+        "TRACE: root_visited=4 emitted=4 cursors_restored=yes"
+    }};
+    static constexpr std::array<const char*, 23> kT3 = {{
+        "TUPVALIDATE: TVCHD",
+        "Spec        : LNAME, NUM",
+        "FOR         : NUM > 1",
+        "Order       : NATURAL",
+        "Root first/last: recno 1 / 3",
+        "Root input  : table 3, candidates 3, collected 3",
+        "Root visited : 3",
+        "Rows checked : 2",
+        "Cells checked: 4",
+        "Cursor      : workspace restored; current recno 2",
+        "Issues      : 0",
+        "TRACE: root_visited=3 emitted=2 cursors_restored=yes",
+        "TUPVALIDATE: TVCHD",
+        "Spec        : *",
+        "FOR         : RECNO() = 3",
+        "Order       : NATURAL",
+        "Root first/last: recno 1 / 3",
+        "Root input  : table 3, candidates 3, collected 3",
+        "Root visited : 3",
+        "Rows checked : 1",
+        "Cells checked: 3",
+        "Cursor      : workspace restored; current recno 2",
+        "Issues      : 0"
+    }};
+    static constexpr std::array<const char*, 11> kT4 = {{
+        "TUPVALIDATE: TVCHD",
+        "Spec        : TVCHD.*,TVPAR.*",
+        "FOR         : TVPAR.MNAME = \"CS\"",
+        "Order       : NATURAL",
+        "Root first/last: recno 1 / 3",
+        "Root input  : table 3, candidates 3, collected 3",
+        "Root visited : 3",
+        "Rows checked : 2",
+        "Cells checked: 10",
+        "Cursor      : workspace restored; current recno 2",
+        "Issues      : 0"
+    }};
+    static constexpr std::array<const char*, 6> kT5 = {{
+        "TUPVALIDATE: ERROR: field 'NOSUCH' not found in area slot 2.",
+        "TUPVALIDATE: FOR: 'NUM' is not a column of the tuple spec. Add it to the spec, or put quotes around it if it is text.",
+        "TUPVALIDATE: FOR: 'NOSUCH' is not a column of the tuple spec. Add it to the spec, or put quotes around it if it is text.",
+        "TUPVALIDATE: FOR: 'MID' is in more than one table of the tuple spec; write it as TABLE.FIELD.",
+        "TUPVALIDATE: FOR: 'CS' is not a column of the tuple spec. Add it to the spec, or put quotes around it if it is text.",
+        "TUPVALIDATE: ERROR: field 'ZZTAB.*' not found in area slot 2."
+    }};
+    if (!require_exact_transcript_block(transcript, "TUPVALIDATE", "TV-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "TUPVALIDATE", "TV-T2", kT2) ||
+        !require_exact_transcript_block(transcript, "TUPVALIDATE", "TV-T3", kT3) ||
+        !require_exact_transcript_block(transcript, "TUPVALIDATE", "TV-T4", kT4) ||
+        !require_exact_transcript_block(transcript, "TUPVALIDATE", "TV-T5", kT5)) {
+        return false;
+    }
+    std::cout << "TUPVALIDATE: PASS -- bad values are found and counted, and an unknown name is refused.\n";
+    return true;
+}
+
+bool validate_tupexport(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 12> kT1 = {{
+        "TUPEXPORT: no file open",
+        "Usage:",
+        "TUPEXPORT USAGE",
+        "TUPEXPORT CSV <path> [<tuple-spec>] [FOR <expr>]",
+        "TUPEXPORT CSV <path> FIELDS <field-list> [FOR <expr>]",
+        "Examples:",
+        "TUPEXPORT CSV tmp\\students.csv",
+        "TUPEXPORT CSV tmp\\students_names.csv FIELDS LNAME,FNAME",
+        "TUPEXPORT CSV tmp\\students_major.csv STUDENTS.*,MAJORS.* FOR MAJORS.NAME = \"CS\"",
+        "Notes:",
+        "- TUPEXPORT writes/truncates the requested CSV file.",
+        "- TUPEXPORT USAGE does not require an open table."
+    }};
+    static constexpr std::array<const char*, 38> kT2 = {{
+        "TUPEXPORT CSV: TECHD",
+        "File        : tmp/tupexport_all.csv",
+        "Spec        : *",
+        "Order       : NATURAL",
+        "Root input  : table 3, candidates 3, collected 3",
+        "Root visited: 3",
+        "Rows written: 3",
+        "Root first/last: recno 1 / 3",
+        "Cursor      : workspace restored; current recno 2",
+        "TUPEXPORT CSV: TECHD",
+        "File        : tmp/tupexport some.csv",
+        "Spec        : LNAME,NUM",
+        "FOR         : NUM > 1",
+        "Order       : NATURAL",
+        "Root input  : table 3, candidates 3, collected 3",
+        "Root visited: 3",
+        "Rows written: 2",
+        "Root first/last: recno 1 / 3",
+        "Cursor      : workspace restored; current recno 2",
+        "TUPEXPORT CSV: TECHD",
+        "File        : tmp/tupexport_rel.csv",
+        "Spec        : TECHD.LNAME,TEPAR.MNAME",
+        "Order       : NATURAL",
+        "Root input  : table 3, candidates 3, collected 3",
+        "Root visited: 3",
+        "Rows written: 3",
+        "Root first/last: recno 1 / 3",
+        "Cursor      : workspace restored; current recno 2",
+        "TUPEXPORT CSV: TECHD",
+        "File        : tmp/tupexport_none.csv",
+        "Spec        : NUM",
+        "FOR         : NUM > 99",
+        "Order       : NATURAL",
+        "Root input  : table 3, candidates 3, collected 3",
+        "Root visited: 3",
+        "Rows written: 0",
+        "Root first/last: recno 1 / 3",
+        "Cursor      : workspace restored; current recno 2"
+    }};
+    static constexpr std::array<const char*, 4> kT3 = {{
+        "TUPEXPORT: ERROR: field 'NOSUCH' not found in area slot 2.",
+        "TUPEXPORT: FOR: 'NUM' is not a column of the tuple spec. Add it to the spec, or put quotes around it if it is text.",
+        "TUPEXPORT: FOR: 'MID' is in more than one table of the tuple spec; write it as TABLE.FIELD.",
+        "TUPEXPORT: unsupported format 'JSON' (CSV only for now)"
+    }};
+    static constexpr std::array<const char*, 10> kT4 = {{
+        "TUPEXPORT CSV: TECHD",
+        "File        : tmp\\tupexport_back.csv",
+        "Spec        : NUM",
+        "FOR         : NUM = 1",
+        "Order       : NATURAL",
+        "Root input  : table 3, candidates 3, collected 3",
+        "Root visited: 3",
+        "Rows written: 1",
+        "Root first/last: recno 1 / 3",
+        "Cursor      : workspace restored; current recno 2"
+    }};
+    static constexpr std::array<const char*, 4> kAll = {{
+        "TECHD.NUM,TECHD.LNAME,TECHD.MID",
+        "1,Able,M1",
+        "2,Baker,M2",
+        "3,Cole,M1"
+    }};
+    static constexpr std::array<const char*, 3> kSome = {{
+        "TECHD.LNAME,TECHD.NUM",
+        "Baker,2",
+        "Cole,3"
+    }};
+    static constexpr std::array<const char*, 4> kRel = {{
+        "TECHD.LNAME,TEPAR.MNAME",
+        "Able,CS",
+        "Baker,\"Art, fine\"",
+        "Cole,CS"
+    }};
+    static constexpr std::array<const char*, 4> kKept = {{
+        "TECHD.NUM",
+        "1",
+        "2",
+        "3"
+    }};
+    static constexpr std::array<const char*, 2> kBack = {{
+        "TECHD.NUM",
+        "1"
+    }};
+    const std::filesystem::path data = dottalk::paths::get_slot(dottalk::paths::Slot::DATA);
+    if (!require_exact_transcript_block(transcript, "TUPEXPORT", "TE-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "TUPEXPORT", "TE-T2", kT2) ||
+        !require_exact_transcript_block(transcript, "TUPEXPORT", "TE-T3", kT3) ||
+        !require_exact_transcript_block(transcript, "TUPEXPORT", "TE-T4", kT4) ||
+        !require_exact_file_lines(data / "tmp/tupexport_all.csv", "TUPEXPORT", kAll) ||
+        !require_exact_file_lines(data / "tmp/tupexport some.csv", "TUPEXPORT", kSome) ||
+        !require_exact_file_lines(data / "tmp/tupexport_rel.csv", "TUPEXPORT", kRel) ||
+        !require_exact_file_lines(data / "tmp/tupexport_kept.csv", "TUPEXPORT", kKept) ||
+        !require_exact_file_lines(data / "tmp\\tupexport_back.csv", "TUPEXPORT", kBack)) {
+        return false;
+    }
+    // No row matched: the decoy is gone and nothing took its place.
+    std::error_code ec;
+    const auto left = std::filesystem::file_size(data / "tmp/tupexport_none.csv", ec);
+    if (ec || left != 0) {
+        std::cout << "TUPEXPORT: FAIL -- an export with no matching row should leave an empty file\n";
+        return false;
+    }
+    for (const char* name : {"tmp/tupexport_all.csv", "tmp/tupexport some.csv", "tmp/tupexport_rel.csv",
+                             "tmp/tupexport_kept.csv", "tmp/tupexport_none.csv", "tmp\\tupexport_back.csv"})
+        std::filesystem::remove(data / name, ec);
+    std::cout << "TUPEXPORT: PASS -- files read back exactly, and a refused export leaves the old file alone.\n";
+    return true;
+}
+
 // DEV-43 F7: a CNX index built, maintained and saved entirely on the vdisk.
 bool validate_cnx_vdisk(const std::string& transcript)
 {
@@ -17623,6 +17872,10 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:
             return validate_tuptalk(transcript);
+        case RegressionValidator::TupValidateV1:
+            return validate_tupvalidate(transcript);
+        case RegressionValidator::TupExportV1:
+            return validate_tupexport(transcript);
         case RegressionValidator::RelSaveLoadV1:
             return validate_rel_save_load(transcript);
         case RegressionValidator::DescribeV1:

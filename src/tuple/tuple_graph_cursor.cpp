@@ -66,6 +66,9 @@ struct TupleGraphCursor::Impl {
     std::size_t pos{0};
 
     std::unique_ptr<dottalk::expr::Expr> filter_prog;
+    // The names a FOR may use: the tuple's own columns. Built from the first
+    // row; every row of one spec has the same columns.
+    std::unique_ptr<dottalk::exprglue::CiIndex> filter_columns;
 
     bool opened{false};
     bool closed{false};
@@ -107,14 +110,39 @@ struct TupleGraphCursor::Impl {
         return true;
     }
 
-    bool passes_tuple_filter(const dottalk::TupleRow& row) const {
+    // A FOR sees only the columns of the tuple spec. A name outside them used to
+    // make every row false, so the answer was a silent "0 rows" (DQ-0069); it is
+    // an error now. Any other failure still means "this row does not match".
+    bool passes_tuple_filter(const dottalk::TupleRow& row, std::string& error) {
         if (!filter_prog) return true;
+        if (!filter_columns) filter_columns = std::make_unique<dottalk::exprglue::CiIndex>(row);
+
+        std::string unknown;
+        const auto known = [&](std::string_view name) {
+            const std::string up = dottalk::exprglue::CiIndex::up(std::string(name));
+            if (up == "RECNO" || up == "RECNO()" || up == "DELETED" || up == "DELETED()" ||
+                up.rfind("EMPTY(", 0) == 0) return;
+            const auto& idx = *filter_columns;
+            if (idx.by_up.count(up)) return;
+            const auto found = idx.by_short.find(up);
+            if ((found == idx.by_short.end() || idx.ambiguous(name)) && unknown.empty()) unknown = std::string(name);
+        };
+        bool pass = false;
         try {
             auto rv = dottalk::exprglue::make_record_view(row);
-            return filter_prog->eval(rv);
+            const auto text = rv.get_field_str;
+            const auto number = rv.get_field_num;
+            rv.get_field_str = [&](std::string_view name) { known(name); return text(name); };
+            rv.get_field_num = [&](std::string_view name) { known(name); return number(name); };
+            pass = filter_prog->eval(rv);
         } catch (...) {
-            return false;
+            pass = false;
         }
+        if (unknown.empty()) return pass;
+        error = filter_columns->ambiguous(unknown)
+            ? "FOR: '" + unknown + "' is in more than one table of the tuple spec; write it as TABLE.FIELD."
+            : "FOR: '" + unknown + "' is not a column of the tuple spec. Add it to the spec, or put quotes around it if it is text.";
+        return false;
     }
 
     void close() noexcept {
@@ -204,7 +232,9 @@ bool TupleGraphCursor::next(dottalk::TupleRow& out, std::string& error) {
         if (!impl_->build_tuple(row, error)) return false;
         if (row.empty()) continue;
 
-        if (!impl_->passes_tuple_filter(row)) continue;
+        const bool pass = impl_->passes_tuple_filter(row, error);
+        if (!error.empty()) return false;
+        if (!pass) continue;
 
         out = std::move(row);
         ++impl_->stats.tuples_emitted;

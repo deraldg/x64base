@@ -37,6 +37,7 @@ public:
     void enable(bool on);
 
     // For the smoke: the same controls a person uses.
+    bool pick_command(const std::string& name);
     bool pick_form(const std::string& usage_line);
     void fill(const std::vector<std::string>& values);
     std::string line() const { return line_; }

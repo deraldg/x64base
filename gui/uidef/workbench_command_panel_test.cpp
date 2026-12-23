@@ -80,7 +80,8 @@ int main(int argc, char** argv) {
             return value;
         };
         const auto help = (data / "help").generic_string();
-        const std::string build = "CMDHELP BUILD " + help + " " + contract.generic_string() + " " + sample.generic_string();
+        const std::string build = "CMDHELP BUILD " + help + " " + contract.generic_string() + " " + sample.generic_string() +
+            " " + (source / "src/cli/cmd_tupvalidate.cpp").generic_string() + " " + (source / "src/cli/cmd_tupexport.cpp").generic_string();
         command(build);
         command("SET PATH HELP " + help);
 
@@ -166,6 +167,28 @@ int main(int argc, char** argv) {
         const auto& refused = form(ds, "DSCSAMPLE RUN SELECT ...");
         require(!refused.readable && refused.inputs.empty(), "an unreadable line is text");
         builds(refused, {}, "", "Not read as a form");
+
+        // Step 4: the two siblings. Every line reads as a form; neither has a buffer.
+        require(panel_commands() == std::vector<std::string>{"TUPTALK", "TUPVALIDATE", "TUPEXPORT"}, "the commands offered");
+        s = panel("TUPVALIDATE");
+        const auto tv = s.panel.command;
+        require(tv.ok() && tv.state_report.empty() && tv.warning.empty() && tv.changes == "Can change: cursor", "TUPVALIDATE: " + tv.error + tv.changes);
+        for (const auto& f : tv.forms) require(f.readable, f.line + ": " + f.why_not);
+        const auto& check = form(tv, "TUPVALIDATE [<tuple-spec>] [FOR <expr>] [MAX <n>] [TRACE]");
+        builds(check, {"", "", "", ""}, "TUPVALIDATE");
+        builds(check, {"", "NUM > 1", "", ""}, "TUPVALIDATE FOR NUM > 1");
+        builds(check, {"LNAME,NUM", "NUM > 1", "5", "on"}, "TUPVALIDATE LNAME,NUM FOR NUM > 1 MAX 5 TRACE");
+        s = panel("TUPEXPORT");
+        const auto te = s.panel.command;
+        require(te.ok() && te.state_report.empty() && te.warning.empty() && te.changes == "Can change: filesystem", "TUPEXPORT: " + te.error + te.changes);
+        for (const auto& f : te.forms) require(f.readable, f.line + ": " + f.why_not);
+        const auto& csv = form(te, "TUPEXPORT CSV <path> [<tuple-spec>] [FOR <expr>]");
+        builds(csv, {"", "*", ""}, "", "Fill in path.");
+        builds(csv, {"out.csv", "", "NUM > 1"}, "TUPEXPORT CSV out.csv FOR NUM > 1");
+        builds(form(te, "TUPEXPORT CSV <path> FIELDS <field-list> [FOR <expr>]"), {"\"a b.csv\"", "LNAME,NUM", ""},
+            "TUPEXPORT CSV \"a b.csv\" FIELDS LNAME,NUM");
+        s = panel("TUPEXPORT", "TUPEXPORT CSV out.csv");
+        require(s.transcript.find("TUPEXPORT: no file open") != std::string::npos && s.panel.report.columns.empty(), s.transcript);
 
         // A command the store does not have says so; the page stays usable.
         s = panel("NOSUCH");
