@@ -176,6 +176,28 @@ void test_field_descriptors()
     check(static_cast<unsigned char>(hi2.type) == 0xE9, "a high-bit type byte decodes unchanged");
 }
 
+// AIF-212: dBASE II puts 16-bit numbers at odd offsets (1 and 13).
+void test_dbase2()
+{
+    const unsigned char head[8] = {0x02, 0x09, 0x01, 12, 23, 84, 0x7F, 0x00};
+    xbase::Dbase2Header h{};
+    xbase::disk::decode(head, h);
+    check(h.version == 0x02 && h.num_recs == 265 && h.mm == 12 && h.dd == 23 &&
+          h.yy == 84 && h.record_size == 127, "Dbase2Header decodes at the spec offsets");
+    unsigned char got[16]{};
+    xbase::disk::encode(h, got);
+    same(got, head, 8, "Dbase2Header round trip");
+
+    const unsigned char desc[16] = {'E', 'M', 'P', ':', 'N', 'M', 'B', 'R', 0, 0, 0,
+                                    'N', 8, 0x34, 0x12, 3};
+    xbase::Dbase2Field f{};
+    xbase::disk::decode(desc, f);
+    check(std::string(f.name) == "EMP:NMBR" && f.type == 'N' && f.length == 8 &&
+          f.data_address == 0x1234 && f.decimals == 3, "Dbase2Field decodes at the spec offsets");
+    xbase::disk::encode(f, got);
+    same(got, desc, 16, "Dbase2Field round trip");
+}
+
 } // namespace
 
 int main()
@@ -184,6 +206,7 @@ int main()
     test_vfp_header();
     test_header_rec();
     test_field_descriptors();
+    test_dbase2();
     if (g_fail) {
         std::printf("format codec dbf_header: %d failure(s)\n", g_fail);
         return 1;

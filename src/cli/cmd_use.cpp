@@ -122,6 +122,7 @@
 #include "xbase.hpp"
 #include "xbase/workspace_membership.hpp"   // IN FREE is workspace-scoped (AIF-121)
 #include "xbase_64.hpp"
+#include "xbase_dbase2.hpp"
 #include "xbase/area_kind_util.hpp"
 #include "xbase/ramfs.hpp"            // the USE existence guard must see RAM-disk tables
 #include "cli/inx_null.hpp"     // old_datetime_inx
@@ -1295,6 +1296,11 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
     cli::cmdout::print_message(
         dottalk::helpdata::MessageId::UseValidIndexesLineText,
         {{"types", valid_index_types_for(a)}});
+
+    // dBASE II (AIF-212): say it is read only before a write is refused, and
+    // give the name to type for each field whose stored name holds a colon.
+    if (a.versionByte() == xbase::DBF_VERSION_DBASE2)
+        cli::cmdout::print_line(xbase::dbase2_loader::openNote(a));
 
     // PLACEMENT REPORT -- printed only when IN was used, because that is the
     // one moment a person has asked where the table goes and deserves an

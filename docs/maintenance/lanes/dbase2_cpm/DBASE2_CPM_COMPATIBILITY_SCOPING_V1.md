@@ -1,7 +1,8 @@
 # dBASE II (CP/M) compatibility -- scope and plan, V1
 
-- Status: PROPOSED 2026-12-22 PT. Nothing is built. Rulings D2-a to D2-h wait
-  for the owner.
+- Status: the owner chose "Reader and family tree" on 2026-12-22 PT. That
+  answers D2-a to D2-d and D2-h as recommended. The read-only reader (DQ-0269)
+  is built; what it does is in section 10. D2-e to D2-g still wait.
 - Lane: AIF-212 (`dbase2_cpm`). Items: DQ-0269 to DQ-0272.
 - Owner, 2026-12-22 PT: "new aif number" (with a pasted outline from another
   AI: run dBASE II in RunCPM, then read its files with DotTalk++); "it would add
@@ -12,7 +13,8 @@
 
 ## 1. The answer to the open question
 
-**DotTalk++ does not read a dBASE II file today. It refuses it cleanly.**
+**Before this lane, DotTalk++ did not read a dBASE II file. It refused it cleanly.**
+The reader in section 10 changes that; this section is the measurement it started from.
 
 Measured 2026-12-22 PT on Linux (preset `core`, development 1bfdb85e1), with a
 2,048-byte dBASE II file from the MIT-licensed `infused/dbf` project
@@ -184,3 +186,31 @@ dBASE II indexes (`.NDX`) and command files (`.CMD`/`.PRG`), dBASE IV files
 - `kz80_db`, BSD-3: https://docs.rs/crate/kz80_db/latest
 - Library of Congress, 0x02 listed as FoxBASE: https://www.loc.gov/preservation/digital/formats/fdd/fdd000325.shtml
 - Wikipedia, leads only: https://en.wikipedia.org/wiki/DBASE and https://en.wikipedia.org/wiki/Harbour_(programming_language)
+
+## 10. The reader as built (DQ-0269, 2026-12-22 PT)
+
+Code: `include/xbase_dbase2.hpp` (loader), two records in
+`src/formats/spec/dbf_header.json`, one branch each in `DbArea::readHeader` and
+`DbArea::readFields`, and the read-only decision in `DbArea::open`.
+
+- **A file is checked before a row is shown.** Field names, types and widths,
+  the sum of the widths against the record length, and the file size against the
+  record count. Anything that does not add up is refused with the reason (D2-b).
+- **Read-only from the first byte.** The file is never opened for writing, so
+  the write commands are refused by the checks the engine already had. DELETE
+  and RECALL now say "table is read-only" instead of "0 deleted".
+- **To edit, copy:** `COPY TO <file> AS X64`. A plain `COPY TO <file>` copies the
+  dBASE II file byte for byte, and the copy is read-only too.
+- **One difference from D2-c.** The engine shows and uses `EMP_NMBR`
+  everywhere, not only in expressions, and USE prints which stored name each one
+  stands for. Showing the colon would have meant changing the name lookup in
+  about 20 places. A file where the change would make two names equal is refused.
+- **Indexes** can be built over such a table; they are separate files.
+- **Not stopped:** `CREATE` and `ERASE ... CONFIRM` replace or delete a dBASE II
+  file by name, as they do any table file.
+
+Proof: spec `DBASE2_READ` on our own handmade tables
+(`tools/dbase2/make_dbase2_fixture.py`), which also hashes the files afterwards;
+the codec test; and `dbase_02.dbf` from `infused/dbf`, read by hand (9 records,
+`COUNT FOR PAYRATE > 20` = 4) and not copied here. Still open: a file made by
+dBASE II itself under our control (DQ-0270).

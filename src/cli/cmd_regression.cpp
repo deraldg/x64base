@@ -159,6 +159,7 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include "security/token_crypto.hpp"   // sha256_hex_file
 #include "xbase_locks.hpp"   // AIF-160: the GRPFAIL arm forges a live foreign owner
 #include <iostream>
 #include <memory>
@@ -340,6 +341,7 @@ enum class RegressionValidator {
     SqlselAggAliasV1,    // 2026-12-21 alias.field inside an aggregate's expression (DQ-0234)
     SqlselSqlGapsV1,     // 2026-12-21 quoted names, ||, a literal beside COUNT(*) (DQ-0236)
     BinaryMemoLabelV1,   // 2026-12-22 a picture memo shows as a label in DISPLAY (DQ-0241)
+    Dbase2ReadV1,        // 2026-12-22 a dBASE II (CP/M) table reads right and is never written (AIF-212)
     CodePageOutV1,       // 2026-12-22 exports, SQLSEL and browse in the table's code page (DQ-0243)
     CodePageV1,          // 2026-12-22 text shows in the table's own code page (DQ-0243)
     VfpBlobReadV1,       // 2026-12-22 a FoxPro Blob field reads from the .fpt (DQ-0242)
@@ -498,7 +500,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 242> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 243> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2525,6 +2527,15 @@ constexpr std::array<RegressionSpec, 242> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::CodePageOutV1,
+        true
+    },
+    {
+        "DBASE2_READ",
+        "dbase2_read_regression.dts",
+        "A dBASE II (CP/M, VERSION BYTE 0x02) TABLE OPENS, READS RIGHT AND IS NEVER WRITTEN (2026-12-22 PT, AIF-212, DQ-0269; owner chose 'Reader and family tree' on the card). Four exact blocks on handmade tables (tools/dbase2/make_dbase2_fixture.py): R1 rows, a deleted row, counts, moving, a blank and a negative number, SQLSEL, a field stored as STU:NMBR used as STU_NMBR, and leftover bytes after the last counted row ignored; R2 a table with 32 fields, and three files whose header does not add up refused; R3 the write commands refused, also through the table buffer; R4 COPY TO AS X64 gives a table that can be edited. The validator then hashes the two readable fixtures: any changed byte is a failure. NOT CLAIMED: writing dBASE II, its .NDX indexes, a table dBASE II itself made (one from infused/dbf was read by hand, not shipped here), ODBC, or indexes built over such a table. Fixtures are only read; D2ROUT in dbf/sandbox erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::Dbase2ReadV1,
         true
     },
     {
@@ -10577,6 +10588,90 @@ bool validate_code_page_out(const RegressionSpec&, const std::string& transcript
     return true;
 }
 
+// DBASE2_READ (2026-12-22 PT, AIF-212, DQ-0269): a dBASE II (CP/M) table reads
+// right and is never written. Its fixtures are hashed after the run.
+bool validate_dbase2_read(const RegressionSpec&, const std::string& transcript)
+{
+    const char* L = "DBASE2_READ";
+    static constexpr std::array<const char*, 18> r1{{
+        "STU_NMBR NAME         GPA   ACTIVE BALANCE",
+        "1 1        Ada Finch    3.75  T      120.50",
+        "2 2        Ben Ortiz    2.10  F      -15.25",
+        "4 4        Dee Lark     3.90  T",
+        "5 5        Eli Moss                  999.99",
+        "4 record(s) listed (limit 20). Use LIST ALL to show more.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 5, Logical Row 5",
+        "4",
+        "2",
+        "3",
+        "3",
+        ".T.",
+        "Eli Moss",
+        "-30.5",
+        "STU_NMBR | NAME | BALANCE",
+        "1 | Ada Finch | 120.50",
+        "4 | Dee Lark |",
+        "2 row(s) selected."}};
+    static constexpr std::array<const char*, 5> r2{{
+        "01",
+        "32",
+        "Open failed: Not a readable dBASE II table (version 0x02): its fields add up to 31 bytes but the record length is 40",
+        "Open failed: Not a readable dBASE II table (version 0x02): it is too short for its 500 records",
+        "Open failed: Not a readable dBASE II table (version 0x02): field BORN is not type C, N or L"}};
+    static constexpr std::array<const char*, 19> r3{{
+        "REPLACE: table is read-only.",
+        "REPLACE: stopped at record 1: table is read-only; 0 record(s) were already written.",
+        "CALCWRITE: table is read-only.",
+        "DELETE: table is read-only.",
+        "DELETE: table is read-only.",
+        "RECALL: table is read-only.",
+        "APPEND: table locked (table is read-only)",
+        "UPDATE: write failed at rec 1",
+        "SQLSEL: UPDATE refused -- table is read-only.",
+        "SQLSEL: INSERT refused -- table is read-only.",
+        "SQLSEL: DELETE refused -- table is read-only.",
+        "PACK: refused -- the table is in use (table is read-only). This command replaces the table's files and needs it exclusively; nothing was changed.",
+        "ZAP: refused -- the table is in use (table is read-only). This command replaces the table's files and needs it exclusively; nothing was changed.",
+        "TURBOPACK: refused -- the table is in use (table is read-only). This command replaces the table's files and needs it exclusively; nothing was changed.",
+        "FIELDMGR APPEND: refused -- the table is in use (table is read-only). This command replaces the table's file and needs it exclusively; nothing was changed.",
+        "TABLE BUFFER: ON (area 1)",
+        "COMMIT: partial. OK=0 FAIL=1.",
+        "ROLLBACK: discarded 1 change(s).",
+        "TABLE BUFFER: OFF (area 1)"}};
+    static constexpr std::array<const char*, 7> r4{{
+        "STU_NMBR NAME         GPA   ACTIVE BALANCE",
+        "1 1        Ada Finch    3.75  T      120.50",
+        "2 2        Changed      2.10  F      -15.25",
+        "4 4        Dee Lark     3.90  T",
+        "5 5        Eli Moss                  999.99",
+        "4 record(s) listed (limit 20). Use LIST ALL to show more.",
+        "Cursor: Area 3 of 0 ... 511  Physical Recno 5, Logical Row 5"}};
+    bool ok = require_exact_transcript_block(transcript, L, "D2R-R1", r1) &&
+              require_exact_transcript_block(transcript, L, "D2R-R2", r2) &&
+              require_exact_transcript_block(transcript, L, "D2R-R3", r3) &&
+              require_exact_transcript_block(transcript, L, "D2R-R4", r4);
+    for (const char* line : {
+             "dBASE II table: opened read-only. COPY TO <file> AS X64 makes a copy you can edit.",
+             "Field STU:NMBR is used as STU_NMBR."}) {
+        if (transcript.find(line) != std::string::npos) continue;
+        std::cout << L << ": FAIL -- USE did not say: " << line << "\n";
+        ok = false;
+    }
+    static constexpr std::array<std::pair<const char*, const char*>, 2> files{{
+        {"D2STUD.dbf", "250fbc2102ee2f9cb1543eda1f84fecaaec463089dec8d63daa5e6f180cd0df6"},
+        {"D2MAX.dbf", "f2ce25a4d21c58d2478583d218a11cfa1d14340d86cfb13bc0db22c97b425d10"}}};
+    for (const auto& [name, sha] : files) {
+        const auto p = std::filesystem::path("dbf") / "dbase2" / name;
+        if (dottalk::security::sha256_hex_file(p.string()) == sha) continue;
+        std::cout << L << ": FAIL -- " << p.generic_string() << " is not the file that shipped\n";
+        ok = false;
+    }
+    if (!ok) return false;
+    std::cout << "DBASE2_READ: PASS -- a dBASE II table reads right, 3 damaged ones are refused,\n"
+                 "  19 answers to write commands are as expected, and the files are byte for byte unchanged.\n";
+    return true;
+}
+
 // VFP_BLOB_READ (2026-12-22 PT, DQ-0242): a Visual FoxPro Blob field reads as
 // the bytes in the .fpt, and nothing can write over its pointer.
 bool validate_vfp_blob_read(const RegressionSpec&, const std::string& transcript)
@@ -17361,6 +17456,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_sql_gaps(spec, transcript);
         case RegressionValidator::BinaryMemoLabelV1:
             return validate_binary_memo_label(spec, transcript);
+        case RegressionValidator::Dbase2ReadV1:
+            return validate_dbase2_read(spec, transcript);
         case RegressionValidator::CodePageOutV1:
             return validate_code_page_out(spec, transcript);
         case RegressionValidator::CodePageV1:

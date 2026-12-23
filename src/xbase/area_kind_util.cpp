@@ -39,6 +39,7 @@ const char* area_kind_label(AreaKind k) noexcept
 const char* dbf_version_token(std::uint8_t ver) noexcept
 {
     switch (ver) {
+        case 0x02: return "dbase2";
         case 0x03: return "v32";
         case 0x83: return "v32+memo";
         case 0xF5: return "fox26+memo";
@@ -56,6 +57,7 @@ const char* dbf_version_token(std::uint8_t ver) noexcept
 const char* dbf_version_label(std::uint8_t ver) noexcept
 {
     switch (ver) {
+        case 0x02: return "dBASE II DBF (read-only)";
         case 0x03: return "dBASE/classic DBF";
         case 0x83: return "dBASE/classic DBF with memo";
         case 0xF5: return "FoxPro 2.x DBF with memo";
