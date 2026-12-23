@@ -206,6 +206,30 @@ DESCRIBE
 CLOSE
 FORMULA "KEYS-UQ-END"
 
+; K2 (2026-12-23 PT): VALIDATE UNIQUE KEY finds a repeated two-field key
+; through the key's own index (<LMDB root>/KPU.kix/UQ_PO_LINE), rebuilt when
+; the table changed. SET UNIQUE lists the key; FOR checks part of the table;
+; SET FILTER does not hide rows from the check (a note says so). Guard G14;
+; still declared, not refused, so it moves no arm. The LMDB root is the
+; table's own folder so the ERASE at both ends removes the key index.
+SET PATH LMDB systems/keys_fixture/ukdb/dbf
+FORMULA "KEYS-K2-BEGIN"
+USE systems/keys_fixture/ukdb/dbf/KPU.dbf
+SET UNIQUE
+VALIDATE UNIQUE KEY ALL
+APPEND BLANK
+REPLACE PO_ID WITH 100
+REPLACE LINE_NO WITH 1
+VALIDATE UNIQUE KEY UQ_PO_LINE
+VALIDATE UNIQUE KEY UQ_PO_LINE FOR LINE_ID > 1
+SETFILTER TO LINE_ID = 2
+VALIDATE UNIQUE KEY ALL
+SETFILTER TO
+VALIDATE UNIQUE KEY NOPE
+CLOSE
+FORMULA "KEYS-K2-END"
+SET PATH LMDB systems/keys_fixture/dbf
+
 FORMULA "KEYS-END"
 
 WORKSPACE CLOSE ALL
