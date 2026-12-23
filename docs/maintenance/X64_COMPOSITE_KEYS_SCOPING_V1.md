@@ -368,3 +368,10 @@ postgresql.org/about/featurematrix/detail/392/ (UNIQUE NULLS NOT DISTINCT).
     formula language that can return NULL, and the bare-logical and IIF defects fixed
     first. Until then a user can keep BADGE_ACT by hand with the SQLSEL UPDATE above.
 
+- 2026-12-23 PT, owner card "Should a blank field count as a key value?": **a blank is a
+  value** (option B; the card had recommended leaving blank rows out). Only a NULL part
+  leaves a row out of a key, as in SQL. So a second row whose key parts are all blank is a
+  repeat, and a new row gets its key parts inside a buffered edit (TABLE ON, APPEND,
+  REPLACE the parts, COMMIT), where the check runs once at COMMIT. Owner's note on the
+  card: "this sounds like a future trap" -- the trap is a plain APPEND BLANK on a table
+  with a UNIQUE key, which can work only once until that APPEND gets its own handling.
