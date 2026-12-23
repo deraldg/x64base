@@ -1,0 +1,91 @@
+* ============================================================================
+* dbase2_read_regression.dts -- DBASE2_READ (2026-12-22 PT, AIF-212, DQ-0269)
+* ============================================================================
+* A dBASE II (CP/M, version byte 0x02) table opens, reads right, and is never
+* written.
+*   R1  open, field list, rows, a deleted row, counts, moving, an expression on
+*       a renamed colon field, and SQLSEL.
+*   R2  a table with 32 fields, the most dBASE II allowed; three files whose header does not add up are refused.
+*   R3  every command that would write is refused, buffered or not.
+*   R4  COPY TO ... AS X64 gives an ordinary table that can be edited.
+* The validator then checks the fixture files byte for byte against a SHA-256.
+* The fixtures are handmade: tools/dbase2/make_dbase2_fixture.py.
+* ============================================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET TALK OFF
+SET PATH DBF dbf/dbase2
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+CLOSE ALL
+SELECT 1
+
+USE D2STUD NOINDEX
+? "D2R-R1-BEGIN"
+LIST
+COUNT
+COUNT FOR STU_NMBR > 2
+COUNT FOR ACTIVE
+GO 3
+? STU_NMBR
+? DELETED()
+GO BOTTOM
+? NAME
+GO TOP
+SKIP 1
+? BALANCE * 2
+SQLSEL STU_NMBR, NAME, BALANCE FROM D2STUD WHERE GPA > 3
+? "D2R-R1-END"
+
+SELECT 2
+USE D2MAX NOINDEX
+? "D2R-R2-BEGIN"
+? F01
+? F32
+USE D2BADLEN NOINDEX
+USE D2SHORT NOINDEX
+USE D2BADTYP NOINDEX
+? "D2R-R2-END"
+
+SELECT 1
+? "D2R-R3-BEGIN"
+GO 2
+REPLACE NAME WITH "Changed"
+REPLACE ALL GPA WITH 1
+CALCWRITE NAME = "Changed"
+DELETE
+DELETE ALL
+GO 3
+RECALL
+APPEND BLANK
+UPDATE SET NAME = "Changed" WHERE STU_NMBR = 1
+SQLSEL UPDATE D2STUD SET NAME = 'Changed' WHERE STU_NMBR = 1
+SQLSEL INSERT INTO D2STUD (NAME) VALUES ('Changed')
+SQLSEL DELETE FROM D2STUD WHERE STU_NMBR = 1
+PACK
+ZAP
+TURBOPACK
+FIELDMGR APPEND EXTRA C(5)
+GO 2
+SET TABLE BUFFER ON
+REPLACE NAME WITH "Changed"
+COMMIT
+ROLLBACK
+SET TABLE BUFFER OFF
+? "D2R-R3-END"
+
+SET PATH DBF dbf/sandbox
+SELECT 3
+ERASE D2ROUT CONFIRM
+SELECT 1
+COPY TO dbf/sandbox/D2ROUT AS X64
+SELECT 3
+USE D2ROUT NOINDEX
+? "D2R-R4-BEGIN"
+GO 2
+REPLACE NAME WITH "Changed"
+GO TOP
+LIST
+? "D2R-R4-END"
+CLOSE ALL
+ERASE D2ROUT CONFIRM

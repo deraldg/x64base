@@ -354,6 +354,12 @@ void cmd_RECALL(xbase::DbArea& area, std::istringstream& iss)
         return;
     }
 
+    // A dBASE II table (AIF-212): name the reason instead of counting zero.
+    if (area.isReadOnly()) {
+        cli::cmdout::print_line("RECALL: table is read-only.");
+        return;
+    }
+
     CursorRestore restore(area);
 
     // no args = current

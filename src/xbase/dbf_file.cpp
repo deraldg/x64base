@@ -18,6 +18,7 @@
 #include "xbase/workspace_membership.hpp"
 #include "xbase_vfp.hpp"
 #include "xbase_64.hpp"
+#include "xbase_dbase2.hpp"
 #include "xbase/ramfs.hpp"
 #include "common/disk_case.hpp"
 // NOTE: removed "utils.hpp" include to avoid current header parser issue
@@ -29,6 +30,7 @@
 #include <cstddef>
 #include <cerrno>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -169,6 +171,14 @@ void DbArea::open(const std::string& filename, OpenMode mode)
         // Canonical contract (xbase.hpp): compute + store absolute DBF path + derived names.
         _compute_paths_and_names_(abs);
 
+        // dBASE II (AIF-212) is read only, whatever mode was asked for: no code
+        // in this engine writes that layout. Decided before the file is opened,
+        // so it is never even held for writing.
+        {
+            std::ifstream probe(_dbf_abs_path, std::ios::binary);
+            if (probe && probe.peek() == DBF_VERSION_DBASE2) _read_only = true;
+        }
+
         // Open using the canonical absolute path (single source of truth).
         // IMPORTANT: Do not auto-create files here. USE/OPEN must never create files.
         _in_memory = false;
@@ -205,6 +215,7 @@ void DbArea::open(const std::string& filename, OpenMode mode)
 
     readHeader();
     readFields();
+    if (_dbf_version_byte == DBF_VERSION_DBASE2) _read_only = true;   // the RAM branch too
 
     // Enforce single runtime source of truth for record count.
     // Classic/VFP tables use the 32-bit compatible header count.
@@ -295,6 +306,10 @@ void DbArea::readHeader()
         x64_loader::readHeader(*this, io());
         return;
     }
+    if (ver == DBF_VERSION_DBASE2) {
+        dbase2_loader::readHeader(*this, io());
+        return;
+    }
 
     // Use the VFP/legacy loader for classic, Fox26, and VFP DBFs.
     vfp_loader::readHeader(*this, io());
@@ -314,6 +329,10 @@ void DbArea::readFields()
 
     if (ver == DBF_VERSION_64) {
         x64_loader::readFields(*this, io(), extras);
+        return;
+    }
+    if (ver == DBF_VERSION_DBASE2) {
+        dbase2_loader::readFields(*this, io(), extras);
         return;
     }
 
