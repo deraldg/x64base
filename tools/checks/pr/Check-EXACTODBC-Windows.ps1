@@ -27,11 +27,11 @@ try {
     git log --oneline -1
 
     $PSNativeCommandUseErrorActionPreference = $false
-    git merge-base --is-ancestor @@SHA@@ HEAD
+    git merge-base --is-ancestor bcd2690b4aa8 HEAD
     $merged = ($LASTEXITCODE -eq 0)
     $PSNativeCommandUseErrorActionPreference = $true
     if (-not $merged) {
-        throw 'The DQ-0235 step 5 PR is not merged into development yet (commit @@SHA@@ is missing). Merge it on GitHub, then run this script again.'
+        throw 'The DQ-0235 step 5 PR is not merged into development yet (commit bcd2690b4aa8 is missing). Merge it on GitHub, then run this script again.'
     }
     $verdicts['DQ-0235 step 5 PR present'] = 'PASS'
 
