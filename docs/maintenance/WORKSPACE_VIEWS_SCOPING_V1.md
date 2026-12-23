@@ -1,7 +1,8 @@
 # Views saved in a workspace -- scope, V1
 
 - Status: APPROVED 2026-12-22 PT, V-a to V-i as recommended (owner card: "Yes,
-  save in the workspace"). Step 1 built 2026-12-22 PT; steps 2 to 4 not started.
+  save in the workspace"). Steps 1 and 2 built 2026-12-22 PT; steps 3 and 4 not
+  started.
 - Item: DQ-0263. Lane: AIF-120 (workspaces and minidbs).
 - Owner, 2026-12-22 PT: a saved workspace holds "not the contents (that IS the
   minidb) but the metadata. I can also save the relations, it's just another
@@ -68,7 +69,10 @@ see views later, a per-database list can be added beside this one.
    current area's workspace, as a table is, so an empty current area finds
    neither.
 2. **Save and load.** The workspace line, and a minidb that is loaded in RAM and
-   answers from its packed tables.
+   answers from its packed tables. BUILT: the `VIEW` line in
+   `workspace_save_to_string` and its branch in `workspace_load_from_stream`
+   (`src/cli/cmd_workspace.cpp`), spec `WORKSPACE_VIEWS_SAVE`. Like relations,
+   only the current workspace's views are written, not a nested workspace's.
 3. **Proof on Cascade ERP.** The six views that run today, live, compared row by
    row with the stored copies. The stored tables stay as they are.
 4. **DESCRIBE a view**, so a form or grid can use it.

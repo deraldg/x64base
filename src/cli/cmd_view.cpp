@@ -38,7 +38,9 @@
 // notes:
 //   VIEW with no arguments lists the views of the current workspace.
 //   A view belongs to one workspace, as a relation does. WORKSPACE CLOSE removes
-//   it. WORKSPACE SAVE does not write views yet.
+//   it. WORKSPACE SAVE writes the views of the current workspace into the
+//   workspace file, and WORKSPACE LOAD brings them back. An engine from before
+//   2026-12-22 skips those lines, and loses the views if it saves the file again.
 //   ADD does not run the SELECT. It warns when a table the SELECT names is not
 //   open; open it before reading the view.
 //   A view may read another view. A circle is refused.
@@ -89,7 +91,7 @@ void print_usage() {
         << "  - A view is a saved SELECT. Read it with SQLSEL, like a table.\n"
         << "  - It holds no rows: it runs each time, over the open tables.\n"
         << "  - It belongs to the current workspace, and it is read-only.\n"
-        << "  - WORKSPACE SAVE does not write views yet.\n";
+        << "  - WORKSPACE SAVE writes it, and WORKSPACE LOAD brings it back.\n";
 }
 
 bool ident_start(char c) { return std::isalpha(static_cast<unsigned char>(c)) || c == '_'; }
@@ -109,13 +111,15 @@ const std::unordered_set<std::string>& sql_words() {
 }
 
 // The text on one line: runs of white space outside quotes become one blank.
-// False when a quote or parenthesis is left open, or a ';' stands inside.
+// False when a quote or parenthesis is left open, a quoted value holds a line
+// break (the workspace file keeps a view on one line), or a ';' stands inside.
 bool one_statement(const std::string& in, std::string& text, std::string& why) {
     text.clear();
     char quote = 0;
     int depth = 0;
     for (const char c : in) {
         if (quote) {
+            if (c == '\n' || c == '\r') { why = "a quoted value holds a line break"; return false; }
             text.push_back(c);
             if (c == quote) quote = 0;
             continue;
@@ -215,29 +219,14 @@ void list_views(std::uint64_t ws) {
 }
 
 void add_view(std::uint64_t ws, const std::string& rest) {
-    std::istringstream words(rest);
-    std::string name, as;
-    words >> name >> as;
-    if (!is_name(name) || views::upper(as) != "AS") {
-        out() << "VIEW ADD: expected VIEW ADD <name> AS SELECT ... "
-                     "A name is letters, digits and '_', and does not start with a digit.\n";
+    views::View view;
+    std::string why;
+    if (!views::parse(rest, view, why)) {
+        out() << "VIEW ADD: " << why << " Nothing was added.\n";
         return;
     }
-    if (sql_words().count(views::upper(name))) {
-        out() << "VIEW ADD: '" << name << "' is an SQL word. Pick another name.\n";
-        return;
-    }
-    std::string raw, text, why;
-    std::getline(words, raw, '\0');
-    if (!one_statement(raw, text, why)) {
-        out() << "VIEW ADD: the SELECT is refused: " << why << ". Nothing was added.\n";
-        return;
-    }
-    const std::string first = views::upper(text.substr(0, text.find_first_of(" (*")));
-    if (first != "SELECT") {
-        out() << "VIEW ADD: a view is a SELECT. Nothing was added.\n";
-        return;
-    }
+    const std::string& name = view.name;
+    const std::string& text = view.text;
     if (views::find(ws, name)) {
         out() << "VIEW ADD: view " << name << " already exists. VIEW DROP " << name << " first.\n";
         return;
@@ -255,7 +244,7 @@ void add_view(std::uint64_t ws, const std::string& rest) {
             return;
         }
     }
-    views::add(ws, {name, text});
+    views::add(ws, view);
     out() << "VIEW ADD: " << name << " added to workspace " << xbase::workspace::name_of(ws) << ".\n";
     for (const std::string& table : tables)
         if (!table_open(ws, table) && !views::find(ws, table))
@@ -263,6 +252,32 @@ void add_view(std::uint64_t ws, const std::string& rest) {
 }
 
 } // namespace
+
+bool cli::views::parse(const std::string& body, View& view, std::string& why) {
+    std::istringstream words(body);
+    std::string as, raw;
+    words >> view.name >> as;
+    if (!is_name(view.name) || upper(as) != "AS") {
+        why = "expected <name> AS SELECT ... "
+              "A name is letters, digits and '_', and does not start with a digit.";
+        return false;
+    }
+    if (sql_words().count(upper(view.name))) {
+        why = "'" + view.name + "' is an SQL word. Pick another name.";
+        return false;
+    }
+    std::getline(words, raw, '\0');
+    std::string reason;
+    if (!one_statement(raw, view.text, reason)) {
+        why = "the SELECT is refused: " + reason + ".";
+        return false;
+    }
+    if (upper(view.text.substr(0, view.text.find_first_of(" (*"))) != "SELECT") {
+        why = "a view is a SELECT.";
+        return false;
+    }
+    return true;
+}
 
 void cmd_VIEW(xbase::DbArea&, std::istringstream& in) {
     const std::uint64_t ws = xbase::workspace::current_handle();

@@ -370,7 +370,8 @@ enum class RegressionValidator {
     CommandRegistryV1,    // 2026-12-22 CMDHELP REGISTRY CHECK: live commands against SYSCMD (DQ-0096)
     LockEscalateV1,       // 2026-12-21 SQLSEL row-lock escalation + SET LOCKESCALATE (DQ-0225)
     KeysPolicyV1,         // 2026-12-22 what a key must make true on every write (DQ-0149 K0)
-    WorkspaceViewsV1      // 2026-12-22 VIEW: saved SELECTs of a workspace, read by SQLSEL (DQ-0263)
+    WorkspaceViewsV1,     // 2026-12-22 VIEW: saved SELECTs of a workspace, read by SQLSEL (DQ-0263)
+    WorkspaceViewsSaveV1  // 2026-12-22 views in the workspace file, memo and minidb (DQ-0263 step 2)
 };
 
 struct RegressionSpec {
@@ -494,7 +495,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 238> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 239> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2661,10 +2662,19 @@ constexpr std::array<RegressionSpec, 238> kRegressionSpecs{{
     {
         "WORKSPACE_VIEWS",
         "workspace_views_regression.dts",
-        "VIEWS SAVED IN A WORKSPACE, STEP 1 (2026-12-22 PT, DQ-0263; owner card 'Yes, save in the workspace', choices V-a to V-i in docs/maintenance/WORKSPACE_VIEWS_SCOPING_V1.md). VIEW ADD keeps a SELECT under a name in the current workspace and SQLSEL reads it like a table. Exact blocks: WV-T1 ADD, LIST and SHOW, with the note about a table that is not open; WV-T2 the view answers like its SELECT and follows an UPDATE; WV-T3 joined, over a join, over a view, read twice but run once, counted, and inside IN; WV-T4 a WITH name wins and does not leak into the view, an open table wins and SQLSEL says so, a circle made by closing that table is refused by name; WV-T5 the refusals (circle at ADD, taken names, SQL word, not one SELECT, INSERT, UPDATE and DELETE on a view), then the row count unchanged; WV-T6 another workspace sees none of them; WV-T7 DROP; WV-T8 WORKSPACE CLOSE removes them. NOT claimed: saving views (step 2), DESCRIBE a view (step 4), ODBC (out of scope, V-i). Explicit-run.",
+        "VIEWS SAVED IN A WORKSPACE, STEP 1 (2026-12-22 PT, DQ-0263; owner card 'Yes, save in the workspace', choices V-a to V-i in docs/maintenance/WORKSPACE_VIEWS_SCOPING_V1.md). VIEW ADD keeps a SELECT under a name in the current workspace and SQLSEL reads it like a table. Exact blocks: WV-T1 ADD, LIST and SHOW, with the note about a table that is not open; WV-T2 the view answers like its SELECT and follows an UPDATE; WV-T3 joined, over a join, over a view, read twice but run once, counted, and inside IN; WV-T4 a WITH name wins and does not leak into the view, an open table wins and SQLSEL says so, a circle made by closing that table is refused by name; WV-T5 the refusals (circle at ADD, taken names, SQL word, not one SELECT, INSERT, UPDATE and DELETE on a view), then the row count unchanged; WV-T6 another workspace sees none of them; WV-T7 DROP; WV-T8 WORKSPACE CLOSE removes them. NOT claimed: saving views (WORKSPACE_VIEWS_SAVE), DESCRIBE a view (step 4), ODBC (out of scope, V-i). Explicit-run.",
         false,
         true,
         RegressionValidator::WorkspaceViewsV1,
+        true    // VIEW and SQLSEL print through cli::cmdout
+    },
+    {
+        "WORKSPACE_VIEWS_SAVE",
+        "workspace_views_save_regression.dts",
+        "VIEWS SAVED WITH A WORKSPACE, STEP 2 (2026-12-22 PT, DQ-0263, choices V-c and V-d). WORKSPACE SAVE writes one VIEW <name> AS SELECT ... line for each view of the current workspace, and LOAD brings them back under the rules of VIEW ADD. VS-T1 a DEFINITION file, VS-T2 a SESSION file, VS-T3 a memo row, each closed, loaded and read through a view over a joined view; a semicolon and two blanks inside a quoted value survive. VS-T4 a minidb loaded in RAM answers from its packed tables: the disk row was changed after the save, so an answer from disk would read DISK. VS-T5 a view already there under the same name with other text is kept and LOAD says so; the same text is no clash. VS-T6 a workspace saved without views restores none. NOT graded: an older engine (it prints 'Unknown line (ignored)' and drops the views when it saves again), and a hand-damaged VIEW line. Explicit-run.",
+        false,
+        true,
+        RegressionValidator::WorkspaceViewsSaveV1,
         true    // VIEW and SQLSEL print through cli::cmdout
     }
 }};
@@ -15503,8 +15513,8 @@ bool validate_workspace_views(const std::string& transcript)
         "VIEW ADD: refused, the view would read itself (SELFISH -> SELFISH).",
         "VIEW ADD: view LOW already exists. VIEW DROP LOW first.",
         "VIEW ADD: a table named WVORD is open in this workspace. Pick another name.",
-        "VIEW ADD: 'ORDER' is an SQL word. Pick another name.",
-        "VIEW ADD: expected VIEW ADD <name> AS SELECT ... A name is letters, digits and '_', and does not start with a digit.",
+        "VIEW ADD: 'ORDER' is an SQL word. Pick another name. Nothing was added.",
+        "VIEW ADD: expected <name> AS SELECT ... A name is letters, digits and '_', and does not start with a digit. Nothing was added.",
         "VIEW ADD: a view is a SELECT. Nothing was added.",
         "VIEW ADD: the SELECT is refused: it holds more than one statement. Nothing was added.",
         "VIEW ADD: the SELECT is refused: a quote is left open. Nothing was added.",
@@ -15554,6 +15564,91 @@ bool validate_workspace_views(const std::string& transcript)
         return false;
     std::cout << label << ": PASS -- add, list, show, drop; a view filtered, joined, over a join, over a view and in IN; "
                  "WITH name and open table win; circle, clash and write refusals; one list per workspace\n";
+    return true;
+}
+
+bool validate_workspace_views_save(const std::string& transcript)
+{
+    const char* label = "WORKSPACE_VIEWS_SAVE";
+    static constexpr std::array<const char*, 8> kPacked{{
+        "SQLSEL: INNER JOIN read transaction -- table fence (WSVA -> WSVB).",
+        "SQLSEL: INNER JOIN access path -- nested-loop scan (outer=3 row(s), inner=2 row(s)).",
+        "SQLSEL: INNER JOIN inner rows read once (2 row(s)); scan offered only the ON-key bucket (2 candidate(s) over 3 outer row(s)).",
+        "SQLSEL: view Joined run once -- 2 row(s), kept in memory for the statement.",
+        "SQLSEL: view Big run once -- 1 row(s), kept in memory for the statement.",
+        "ID | NAME",
+        "3 | C",
+        "1 row(s) selected."
+    }};
+    static constexpr std::array<const char*, 17> kThenDisk{{
+        "SQLSEL: INNER JOIN read transaction -- table fence (WSVA -> WSVB).",
+        "SQLSEL: INNER JOIN access path -- nested-loop scan (outer=3 row(s), inner=2 row(s)).",
+        "SQLSEL: INNER JOIN inner rows read once (2 row(s)); scan offered only the ON-key bucket (2 candidate(s) over 3 outer row(s)).",
+        "SQLSEL: view Joined run once -- 2 row(s), kept in memory for the statement.",
+        "SQLSEL: view Big run once -- 1 row(s), kept in memory for the statement.",
+        "ID | NAME",
+        "3 | C",
+        "1 row(s) selected.",
+        "SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL.",
+        "SQLSEL: INNER JOIN read transaction -- table fence (WSVA -> WSVB).",
+        "SQLSEL: INNER JOIN access path -- nested-loop scan (outer=3 row(s), inner=2 row(s)).",
+        "SQLSEL: INNER JOIN inner rows read once (2 row(s)); scan offered only the ON-key bucket (2 candidate(s) over 3 outer row(s)).",
+        "SQLSEL: view Joined run once -- 2 row(s), kept in memory for the statement.",
+        "SQLSEL: view Big run once -- 1 row(s), kept in memory for the statement.",
+        "ID | NAME",
+        "3 | DISK",
+        "1 row(s) selected."
+    }};
+    static constexpr std::array<const char*, 16> kDefinition{{
+        "Views in workspace DEFAULT (3):",
+        "Semi AS SELECT ID, NAME FROM WSVA WHERE NAME = 'A;  x'",
+        "Joined AS SELECT a.ID, a.NAME, b.QTY FROM WSVA a JOIN WSVB b ON a.ID = b.AID",
+        "Big AS SELECT ID, NAME FROM Joined WHERE QTY > 20",
+        "SQLSEL: view Semi run once -- 1 row(s), kept in memory for the statement.",
+        "ID | NAME",
+        "1 | A;  x",
+        "1 row(s) selected.",
+        "SQLSEL: INNER JOIN read transaction -- table fence (WSVA -> WSVB).",
+        "SQLSEL: INNER JOIN access path -- nested-loop scan (outer=3 row(s), inner=2 row(s)).",
+        "SQLSEL: INNER JOIN inner rows read once (2 row(s)); scan offered only the ON-key bucket (2 candidate(s) over 3 outer row(s)).",
+        "SQLSEL: view Joined run once -- 2 row(s), kept in memory for the statement.",
+        "SQLSEL: view Big run once -- 1 row(s), kept in memory for the statement.",
+        "ID | NAME",
+        "3 | C",
+        "1 row(s) selected."
+    }};
+    if (!require_exact_transcript_block(transcript, label, "VS-T1Q", kDefinition) ||
+        !require_exact_transcript_block(transcript, label, "VS-T2Q", kPacked) ||
+        !require_exact_transcript_block(transcript, label, "VS-T3Q", kThenDisk) ||
+        !require_exact_transcript_block(transcript, label, "VS-T4Q", kPacked))
+        return false;
+
+    // The LOAD blocks carry stamps and folders, so single lines are graded.
+    const auto has = [&](const char* id, const std::string& want) {
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", lines, error)) {
+            std::cout << label << ": FAIL -- " << error << "\n";
+            return false;
+        }
+        if (std::find(lines.begin(), lines.end(), want) != lines.end()) return true;
+        std::cout << label << ": FAIL -- " << id << " has no line: " << want << "\n";
+        return false;
+    };
+    const std::string areas = "WORKSPACE LOAD: restored 2 area(s) and 0 relation(s)";
+    if (!has("VS-T1", "VIEW: no views in workspace DEFAULT.") ||
+        !has("VS-T1", areas + " (+ 3 view(s)).") ||
+        !has("VS-T2", areas + " (+ 2 cursor(s)) (+ 3 view(s)).") ||
+        !has("VS-T3", areas + " (+ 3 view(s)).") ||
+        !has("VS-T4", areas + " (+ 2 cursor(s)) (+ 3 view(s)).") ||
+        !has("VS-T5", "! VIEW skipped: this workspace already has another view named Semi; it is kept.") ||
+        !has("VS-T5", areas + " (+ 2 view(s)).") ||
+        !has("VS-T5", "Semi AS SELECT ID FROM WSVA") ||
+        !has("VS-T6", areas + ".") ||
+        !has("VS-T6", "VIEW: no views in workspace DEFAULT."))
+        return false;
+    std::cout << label << ": PASS -- views come back from a definition file, a session file, a memo row and a "
+                 "minidb (which answers from its packed tables); a name already taken is kept and reported\n";
     return true;
 }
 
@@ -16823,6 +16918,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_optimize_report(transcript);
         case RegressionValidator::SortRowRulesV1:
             return validate_sort_row_rules(transcript);
+        case RegressionValidator::WorkspaceViewsSaveV1:
+            return validate_workspace_views_save(transcript);
         case RegressionValidator::WorkspaceViewsV1:
             return validate_workspace_views(transcript);
         case RegressionValidator::CommandRegistryV1:
