@@ -1,0 +1,86 @@
+; describe_view_regression.dts -- DESCRIBE a view, step 4 (DQ-0263, AIF-120).
+; A view says what columns it returns, so a grid or form can use it as it uses a
+; table.
+;
+; Graded by validate_describe_view in cmd_regression.cpp.
+;   DV-T1  DESCRIBE VIEW: the names a reader gets, each column's source field
+;          through a join, a computed column measured over the rows
+;   DV-T2  DESCRIBE <name> does the same when no table has that alias; a view
+;          over a view still names the table's field; FIT lays the columns out
+;   DV-T3  AS JSON: kind view, its text, read_only
+;   DV-T4  DESCRIBE SQLSEL reads a view joined to a table
+;   DV-T5  no rows is no error
+;   DV-T6  the refusals: no such view, no name, two names, AS TABLE, a view over
+;          a table that is gone
+;   DV-T7  an open table of the same name wins, and DESCRIBE VIEW says so
+;   DV-T8  the current record did not move; after WORKSPACE CLOSE the view is gone
+;
+; Disposable tables DVWA and DVWB in SANDBOX, erased at both ends.
+
+WORKSPACE CLOSE ALL
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+SET CASE OFF
+ERASE dvwa CONFIRM
+ERASE dvwb CONFIRM
+
+SELECT 1
+CREATE X64 DVWA (ID N(4,0), NAME C(12), BORN D)
+SQLSEL INSERT INTO DVWA (ID, NAME) VALUES (1, 'A'), (2, 'B'), (3, 'C')
+SELECT 2
+CREATE X64 DVWB (AID N(4,0), QTY N(6,2))
+SQLSEL INSERT INTO DVWB (AID, QTY) VALUES (2, 20.5), (3, 30)
+VIEW ADD Joined AS SELECT a.ID, a.NAME, a.BORN, b.QTY, b.QTY * 2 AS Twice FROM DVWA a JOIN DVWB b ON a.ID = b.AID
+VIEW ADD Big AS SELECT NAME, QTY FROM Joined WHERE QTY > 25
+VIEW ADD Nobody AS SELECT ID, NAME FROM DVWA WHERE ID > 99
+SELECT 1
+GO 2
+
+FORMULA "DV-T1-BEGIN"
+DESCRIBE VIEW joined
+FORMULA "DV-T1-END"
+FORMULA "DV-T2-BEGIN"
+DESCRIBE Big FIT 80x25
+FORMULA "DV-T2-END"
+FORMULA "DV-T3-BEGIN"
+DESCRIBE VIEW Big AS JSON
+FORMULA "DV-T3-END"
+FORMULA "DV-T4-BEGIN"
+DESCRIBE SQLSEL SELECT v.NAME, a.BORN FROM Big v JOIN DVWA a ON a.NAME = v.NAME
+FORMULA "DV-T4-END"
+FORMULA "DV-T5-BEGIN"
+DESCRIBE VIEW Nobody
+FORMULA "DV-T5-END"
+
+FORMULA "DV-T8A-BEGIN"
+FORMULA RECNO()
+FORMULA "DV-T8A-END"
+
+VIEW ADD Orphan AS SELECT X FROM DVWGONE
+FORMULA "DV-T6-BEGIN"
+DESCRIBE VIEW Nosuch
+DESCRIBE VIEW
+DESCRIBE VIEW Big Joined
+DESCRIBE VIEW Big AS TABLE dv_out
+DESCRIBE Orphan
+FORMULA "DV-T6-END"
+
+VIEW ADD DVWC AS SELECT ID FROM DVWA
+SELECT 3
+CREATE X64 DVWC (OTHER C(3))
+FORMULA "DV-T7-BEGIN"
+DESCRIBE VIEW DVWC
+DESCRIBE DVWC
+FORMULA "DV-T7-END"
+
+WORKSPACE CLOSE
+FORMULA "DV-T8-BEGIN"
+DESCRIBE VIEW Big
+DESCRIBE Big
+FORMULA "DV-T8-END"
+
+WORKSPACE CLOSE ALL
+ERASE dvwa CONFIRM
+ERASE dvwb CONFIRM
+ERASE dvwc CONFIRM

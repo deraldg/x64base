@@ -614,8 +614,9 @@ VIEW DROP HONORS
 - `VIEW ADD` does not run the SELECT. It warns when a table is not open, and a
   misspelled column shows when the view is read.
 - It belongs to one workspace. `WORKSPACE CLOSE` removes it, `WORKSPACE SAVE`
-  writes it with the workspace, and `WORKSPACE LOAD` brings it back. `DESCRIBE`
-  does not read views yet.
+  writes it with the workspace, and `WORKSPACE LOAD` brings it back.
+- `DESCRIBE VIEW <name>` says which columns it returns, with their types, widths
+  and the table field each one comes from. It runs the view once.
 - ODBC, JDBC and the server do not see views.
 
 ### Dates with a time, to the millisecond (added 2026-12-22 PT)
