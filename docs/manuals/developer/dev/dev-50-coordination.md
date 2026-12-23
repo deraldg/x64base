@@ -6,7 +6,7 @@ title: "Coordination: Queues, Landing and Upkeep"
 status: DRAFT
 review: PENDING
 anchor: ANCHOR-COORDINATION
-last_verified: 2026-12-17
+last_verified: 2026-12-23
 evidence_classes: [SOURCE, PROCESS]
 lane: AIF-050
 related_lanes: [AIF-082, AIF-096, AIF-193, AIF-195, AIF-208]
@@ -141,6 +141,67 @@ Since step Q4 of the dev queue the PR queue records into the same `SYSQ*`
 tables with QUEUE = `pr` (its old `SYSPRQ*` tables are retired). GitHub stays
 the source of truth; the tables are a history, never an input to the order.
 (Not the conch's QUEUE: that orders who may write now; this orders merges.)
+
+### Batches: one merge for several pull requests
+
+Source: the same workflow document, section "Batches" (it owns the rules);
+`.\PR-Batch.ps1` -> `tools/git/pr_batch.py`.
+
+**Why.** Merging one by one makes the owner the bottleneck. Every merge moves
+`development`, so the pull requests still open clash in the same few files (the
+dev queue CSV, the portal search map), need refreshing, and build again. On
+2026-12-22 PT the owner merged 96 by hand. A batch joins the ones that are ready
+into one pull request: one more build, of the joined code, and one merge. GitHub
+then marks each member merged.
+
+**Running it takes no AI.** On the house Windows host:
+
+1. `.\PR-Batch.ps1` prints what a batch would hold, and why anything is left out
+   (a draft, checks still running or red, a clash, a dependency not merged). It
+   changes nothing.
+2. `.\PR-Batch.ps1 -Open` opens the batch and prints the one link to merge.
+3. When the batch's checks are green, merge it on GitHub with "Create a merge
+   commit".
+4. `.\Sync-Development.ps1` brings the shared tree up to date.
+
+The tool never merges. While a batch is open its members are drafts, so only the
+batch shows a merge button. Pull requests that ride a batch leave
+`coordination/DEV_QUEUE.csv` alone and ask for their rows in the PR body; the
+batch writes them and gives out the numbers.
+
+**When one member breaks the batch,** open its check log, find the member that
+caused it, and open the batch again without it:
+`.\PR-Batch.ps1 -Open -Replace <batch> -Without <PR>`. That closes the old batch.
+The member left out is ready for review again, and its author fixes it there.
+
+**What the first day showed** (2026-12-23 PT, first batch opened 1:15 AM, last
+merged 12:25 PM):
+
+| Batch | Members | Outcome |
+| --- | --- | --- |
+| #782 | 2 | merged |
+| #795 | 2 | merged |
+| #801 | 7 | merged |
+| #804 | 5 | merged |
+| #811 | 5 | closed; members were merged one by one while it was building |
+| #813 | 3 | merged; replaced #811 |
+| #820 | 5 | merged |
+| #832 | 5 | merged |
+
+Seven merges landed 29 pull requests, and no batch was dropped for a failed
+check. The day also changed the tool:
+
+- Two pull requests that each add a row to the search map clashed as text though
+  they do not disagree. New and reworded rows there and in the AIF intake queue
+  now join by themselves (#796, #802).
+- A member merged alone lost its dev-queue rows. The next batch now writes them
+  (#812).
+- Members kept their own merge buttons, which is what undid #811. They are now
+  drafts while the batch is open (#814).
+
+**Not shown yet.** All of these were opened from a cloud container on Linux, with
+the Python tool. `PR-Batch.ps1` itself has not been run on Windows, nor has a
+batch for the website branch (`-Site`).
 
 ## 4. The conch: one landing at a time
 
@@ -285,6 +346,14 @@ pwsh -NoProfile -File .\PR-Queue.ps1 -Next
 .\Sync-Development.ps1
 ```
 
+Several PRs at once (owner; look first, then open, then merge the link it prints):
+
+```powershell
+cd <repo>
+.\PR-Batch.ps1
+.\PR-Batch.ps1 -Open
+```
+
 `-Mode history` reads SYSQDONE; `-Mode check` fails when a table disagrees
 with its CSV; `-Mode rebuild` rebuilds them. Passes:
 
@@ -307,13 +376,13 @@ Session coordination: `python tools/coordination/session_coordinator.py status`
 - `docs/maintenance/COORDINATION_OPERATOR_MANUAL_V1.md` -- how to use the session coordinator
 - `docs/maintenance/COORDINATION_DEVELOPER_MANUAL_V1.md` -- its internals, invariants, extension seams
 - `docs/maintenance/COORDINATION_DEV_QUEUE_V1.md` -- dev queue rulings DQ-a..DQ-h, steps Q0-Q4, tables
-- `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md` -- lane branches, rulings P1-P8, the PR queue
+- `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md` -- lane branches, rulings P1-P8, the PR queue, batches
 - `docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md` -- the conch, rulings C-a..C-o
 - `docs/maintenance/CONNECTED_PROJECTS_PLAYBOOK_V1.md` -- one member per project; board, conch, post, commit
 - `docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md` -- passes, rulings P-a..P-j
 - `docs/maintenance/AI_SESSION_COORDINATION_PROTOCOL_V1.md` -- the authoritative coordination doctrine
 - Code: `tools/coordination/`, `tools/git/` (`dev_queue.py`, `pr_queue.py`,
-  `queue_core.py`, `New-LanePR.ps1`), `tools/passes/`, `src/bbs/conch_lease.cpp`,
+  `pr_batch.py`, `queue_rows.py`, `queue_core.py`, `New-LanePR.ps1`), `tools/passes/`, `src/bbs/conch_lease.cpp`,
   `src/cli/cmd_conch.cpp`. Data: `coordination/DEV_QUEUE.csv`,
   `coordination/OPEN_ITEMS.md`, `labtalk/registries/dogfood_tables.csv`
 - Credit: merge queues (GitHub merge queue, Bors, Zuul); topological ordering
