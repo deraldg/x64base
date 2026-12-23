@@ -46,6 +46,7 @@ flowchart TB
     CLIPPER -.-> HARBOUR
     HARBOUR --> XHARBOUR
     FOXPRO -. inspired .-> X64BASE
+    linkStyle default stroke:#7f909d,stroke-width:2px
     classDef native fill:#1f4e79,color:#ffffff,stroke:#12304d,stroke-width:3px
     classDef reads fill:#d5ebd8,color:#12301a,stroke:#2e7d32,stroke-width:2px
     classDef refused fill:#fbe3d6,color:#4a1d08,stroke:#c0561f,stroke-width:2px

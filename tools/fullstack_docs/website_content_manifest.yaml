@@ -15,7 +15,7 @@ candidate_feeds:
 generated_at: "2026-12-07"
 spine: simplex_duplex_direction_gates   # S-impl | S-rep | D-man | WO
 site_root: x64base-site/content
-totals: {generated: 8, derived: 55, maintained: 83, maintained_current: 9, reported: 4, static: 20, total: 179, app_routes: 17}
+totals: {generated: 9, derived: 55, maintained: 83, maintained_current: 9, reported: 4, static: 20, total: 180, app_routes: 17}
 publication_check:
   runner: tools/fullstack_docs/website_matrix_check.py
   required_gates:
@@ -103,6 +103,8 @@ classes:
       - {path: docs/dottalk/function-catalog, generator: tools/fullstack_docs/command_catalog_sync.py, source: "function_catalog.cpp + fn_student_text_autoreg.cpp"}
       - {path: docs/dottalk/command-families, generator: tools/fullstack_docs/command_catalog_sync.py, source: "command registry family grouping"}
       - {path: docs/dottalk/command-reference, generator: tools/manualgen, source: "manualgen from source (fullstack doc suite)"}
+      # Added 2026-12-22 (AIF-212, DQ-0272): written by its generator with --site.
+      - {path: docs/engine/xbase-family, generator: tools/xbase_family/build_xbase_family.py, source: "tools/xbase_family/xbase_family_v1.csv + xbase_family_sources_v1.csv", anchor: DIAG-XBASEFAMILY-001}
       - {path: docs/dev/historical-source-files, generator: tools/fullstack_docs/build_historical_source_museum.py, source: "SHA-256-bound xbase.zip archive"}
       - {path: docs/engine/error-codes, generator: fullstack error harvest, source: "xbase_error_codes.hpp / HRESULT catalog", anchor: DIAG-ERRCODE-010}
       - {path: docs/engine/messaging-and-localization, generator: fullstack messaging harvest, source: "message_catalog + locale spine"}
