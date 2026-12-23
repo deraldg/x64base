@@ -198,8 +198,19 @@ jobs:
           cmake --build build --config Release --target dottalkpp --parallel | Select-Object -Last 3
           python tools/checks/pr/tv_screens_console_check.py --exe "$PWD\build\src\Release\dottalkpp.exe" --cwd "$PWD\dottalkpp\data" --out old.log
           Get-Content old.log
+          Copy-Item build/src/Release/dottalkpp.exe old.exe
           Copy-Item fixed.exe build/src/Release/dottalkpp.exe -Force
           git checkout src/tv/tv_console_session.cpp
+
+      - name: TEMP keep the two programs
+        uses: actions/upload-artifact@v4
+        with:
+          name: temp-screens
+          retention-days: 1
+          path: |
+            fixed.exe
+            old.exe
+            build/src/Release/*.dll
 
       # The demo tests replay the staged runtime exe (dottalkpp/bin, beside its
       # .ini), not the one in the build tree. See src/CMakeLists.txt, Demos.

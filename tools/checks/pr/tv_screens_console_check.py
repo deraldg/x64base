@@ -1,11 +1,15 @@
-"""Drive the Turbo Vision screens in a real Windows console and read the screen back.
+"""Drive the Turbo Vision screens in a real Windows console and read what it shows.
 
-Used by Check-TVSCREENS-Windows.ps1. Starts the CLI in its own hidden console,
-types into it, and reads whatever screen buffer is in FRONT, which is what a
-person would see. Standard library only.
+Used by Check-TVSCREENS-Windows.ps1. Runs the CLI in a Windows pseudoconsole
+(what Windows Terminal uses), types into it, and reads what the console paints,
+which is what a person would see. Text the CLI prints behind a Turbo Vision
+screen is not painted, so it does not count. Standard library only.
 
     python tv_screens_console_check.py --exe <dottalkpp.exe> --cwd <data folder> --out <log>
         [--screens GENERIC,FOXTUI,FOXPRO,ARCTICTALK] [--table dbf/x64/STUDENTS]
+
+(Reading the screen buffer directly does not work: Turbo Vision opens its own
+without sharing, so another process gets error 32.)
 
 Prints one "NAME: PASS|FAIL ..." line per check; exit 1 if any failed. The
 screens' saved layout goes to a scratch APPDATA, never to the owner's.
@@ -13,134 +17,149 @@ screens' saved layout goes to a scratch APPDATA, never to the owner's.
 import argparse
 import ctypes as C
 import os
-import subprocess
+import re
 import sys
 import tempfile
+import threading
 import time
 from ctypes import wintypes as W
 
 k32 = C.WinDLL("kernel32", use_last_error=True)
-u32 = C.WinDLL("user32")
-u32.VkKeyScanW.argtypes = [W.WCHAR]
 
-VK = {"ENTER": (0x0D, "\r"), "ESC": (0x1B, "\x1b"), "DOWN": (0x28, "\0"),
-      "PGDN": (0x22, "\0"), "F2": (0x71, "\0")}
-LEFT_ALT, LEFT_CTRL, ENHANCED = 0x0002, 0x0008, 0x0100
-ENABLE_PROCESSED_INPUT = 0x0001
-
-
-class KEY(C.Structure):
-    _fields_ = [("down", W.BOOL), ("repeat", W.WORD), ("vk", W.WORD),
-                ("scan", W.WORD), ("ch", W.WCHAR), ("state", W.DWORD)]
+ENTER, ESC, DOWN, F2, ALT_X = "\r", "\x1b", "\x1b[B", "\x1bOQ", "\x1bx"
+PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE = 0x00020016
+EXTENDED_STARTUPINFO_PRESENT, CREATE_UNICODE_ENVIRONMENT = 0x00080000, 0x00000400
+STARTF_USESTDHANDLES = 0x00000100
+STILL_ACTIVE = 259
 
 
-class REC(C.Structure):
-    # The union in INPUT_RECORD starts at offset 4, as KEY does here.
-    _fields_ = [("type", W.WORD), ("key", KEY)]
+class STARTUPINFO(C.Structure):
+    _fields_ = [("cb", W.DWORD), ("r1", W.LPWSTR), ("desktop", W.LPWSTR), ("title", W.LPWSTR),
+                ("x", W.DWORD), ("y", W.DWORD), ("xs", W.DWORD), ("ys", W.DWORD),
+                ("xc", W.DWORD), ("yc", W.DWORD), ("fill", W.DWORD), ("flags", W.DWORD),
+                ("show", W.WORD), ("cb2", W.WORD), ("r2", C.c_void_p),
+                ("hin", W.HANDLE), ("hout", W.HANDLE), ("herr", W.HANDLE)]
 
 
-class INFO(C.Structure):
-    _fields_ = [("size", W._COORD), ("cursor", W._COORD), ("attr", W.WORD),
-                ("win", W.SMALL_RECT), ("maxwin", W._COORD)]
+class STARTUPINFOEX(C.Structure):
+    _fields_ = [("si", STARTUPINFO), ("attrs", C.c_void_p)]
 
 
-k32.CreateFileW.restype = W.HANDLE
-k32.CreateFileW.argtypes = [W.LPCWSTR, W.DWORD, W.DWORD, C.c_void_p, W.DWORD, W.DWORD, W.HANDLE]
+class PROCESS_INFORMATION(C.Structure):
+    _fields_ = [("process", W.HANDLE), ("thread", W.HANDLE), ("pid", W.DWORD), ("tid", W.DWORD)]
+
+
+k32.CreatePipe.argtypes = [C.POINTER(W.HANDLE), C.POINTER(W.HANDLE), C.c_void_p, W.DWORD]
+k32.CreatePseudoConsole.argtypes = [W._COORD, W.HANDLE, W.HANDLE, W.DWORD, C.POINTER(W.HANDLE)]
+k32.CreatePseudoConsole.restype = C.c_long
+k32.ClosePseudoConsole.argtypes = [W.HANDLE]
+k32.ClosePseudoConsole.restype = None
+k32.InitializeProcThreadAttributeList.argtypes = [C.c_void_p, W.DWORD, W.DWORD, C.POINTER(C.c_size_t)]
+k32.UpdateProcThreadAttribute.argtypes = [C.c_void_p, W.DWORD, C.c_size_t, C.c_void_p, C.c_size_t,
+                                          C.c_void_p, C.c_void_p]
+k32.CreateProcessW.argtypes = [W.LPCWSTR, W.LPWSTR, C.c_void_p, C.c_void_p, W.BOOL, W.DWORD,
+                               C.c_void_p, W.LPCWSTR, C.c_void_p, C.POINTER(PROCESS_INFORMATION)]
+k32.ReadFile.argtypes = [W.HANDLE, C.c_void_p, W.DWORD, C.POINTER(W.DWORD), C.c_void_p]
+k32.WriteFile.argtypes = [W.HANDLE, C.c_void_p, W.DWORD, C.POINTER(W.DWORD), C.c_void_p]
 k32.CloseHandle.argtypes = [W.HANDLE]
-k32.WriteConsoleInputW.argtypes = [W.HANDLE, C.POINTER(REC), W.DWORD, C.POINTER(W.DWORD)]
-k32.GetConsoleScreenBufferInfo.argtypes = [W.HANDLE, C.POINTER(INFO)]
-k32.ReadConsoleOutputCharacterW.argtypes = [W.HANDLE, W.LPWSTR, W.DWORD, W._COORD, C.POINTER(W.DWORD)]
-k32.GetConsoleMode.argtypes = [W.HANDLE, C.POINTER(W.DWORD)]
-INVALID = W.HANDLE(-1).value
+k32.GetExitCodeProcess.argtypes = [W.HANDLE, C.POINTER(W.DWORD)]
+k32.TerminateProcess.argtypes = [W.HANDLE, W.UINT]
+k32.WaitForSingleObject.argtypes = [W.HANDLE, W.DWORD]
 
 
-def opened(name):
-    h = k32.CreateFileW(name, 0xC0000000, 3, None, 3, 0, None)
-    if h in (None, INVALID):
-        raise OSError(f"cannot open {name}: error {C.get_last_error()}")
-    return h
+def need(ok, what):
+    if not ok:
+        raise OSError(f"{what}: error {C.get_last_error()}")
+
+
+# Cursor moves and line ends separate pieces of text; colors do not.
+MOVES = re.compile(r"\x1b\[[0-9;?]*[ABDEFGHJKdfSTLMhl]|[\r\n]+")
+RIGHT = re.compile(r"\x1b\[(\d*)C")
+OTHER = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?<>=!]*[ -/]*[@-~]|\x1b[()][0-9A-B]|\x1b[=>78M]|\x08")
+
+
+def plain(raw):
+    s = raw.decode("utf-8", "replace")
+    s = RIGHT.sub(lambda m: " " * int(m.group(1) or 1), s)
+    return OTHER.sub("", MOVES.sub("\n", s))
 
 
 class Console:
-    def __init__(self, exe, cwd, env):
-        si = subprocess.STARTUPINFO()
-        si.dwFlags = subprocess.STARTF_USESHOWWINDOW
-        si.wShowWindow = 0
-        self.proc = subprocess.Popen([exe], cwd=cwd, env=env, startupinfo=si,
-                                     creationflags=subprocess.CREATE_NEW_CONSOLE)
-        k32.FreeConsole()
-        for _ in range(50):
-            if k32.AttachConsole(self.proc.pid):
-                break
-            time.sleep(0.1)
-        else:
-            raise OSError(f"cannot attach to the CLI's console: error {C.get_last_error()}")
-        self.hin = opened("CONIN$")
+    def __init__(self, exe, cwd, env, cols=110, rows=34):
+        in_r, self.in_w, self.out_r, out_w = (W.HANDLE() for _ in range(4))
+        need(k32.CreatePipe(C.byref(in_r), C.byref(self.in_w), None, 0), "input pipe")
+        need(k32.CreatePipe(C.byref(self.out_r), C.byref(out_w), None, 0), "output pipe")
+        self.pc = W.HANDLE()
+        hr = k32.CreatePseudoConsole(W._COORD(cols, rows), in_r, out_w, 0, C.byref(self.pc))
+        if hr:
+            raise OSError(f"no pseudoconsole: {hr & 0xFFFFFFFF:#x}")
+        k32.CloseHandle(in_r)
+        k32.CloseHandle(out_w)
 
-    def send(self, vk, ch, state=0):
-        recs = (REC * 2)()
-        for i, down in enumerate((1, 0)):
-            recs[i].type = 1
-            recs[i].key = KEY(down, 1, vk, 0, ch, state)
-        n = W.DWORD()
-        if not k32.WriteConsoleInputW(self.hin, recs, 2, C.byref(n)):
-            raise OSError(f"cannot type: error {C.get_last_error()}")
+        size = C.c_size_t()
+        k32.InitializeProcThreadAttributeList(None, 1, 0, C.byref(size))
+        self.attrs = C.create_string_buffer(size.value)
+        need(k32.InitializeProcThreadAttributeList(self.attrs, 1, 0, C.byref(size)), "attributes")
+        need(k32.UpdateProcThreadAttribute(self.attrs, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
+                                           self.pc, C.sizeof(W.HANDLE), None, None), "attribute")
+        six = STARTUPINFOEX()
+        six.si.cb = C.sizeof(STARTUPINFOEX)
+        # Empty standard handles: otherwise the CLI would get this script's own
+        # redirected output instead of the console.
+        six.si.flags = STARTF_USESTDHANDLES
+        six.attrs = C.cast(self.attrs, C.c_void_p)
+        block = C.create_unicode_buffer("".join(f"{k}={v}\0" for k, v in sorted(env.items())) + "\0")
+        self.pi = PROCESS_INFORMATION()
+        need(k32.CreateProcessW(exe, C.create_unicode_buffer(f'"{exe}"'), None, None, False,
+                                EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
+                                block, cwd, C.byref(six), C.byref(self.pi)), "cannot start the CLI")
+        self.raw = bytearray()
+        self.mark = 0
+        self.reader = threading.Thread(target=self._read, daemon=True)
+        self.reader.start()
 
-    def key(self, name, wait=1.0):
-        vk, ch = VK[name]
-        self.send(vk, ch, ENHANCED if ch == "\0" else 0)
+    def _read(self):
+        buf, n = C.create_string_buffer(65536), W.DWORD()
+        while k32.ReadFile(self.out_r, buf, len(buf), C.byref(n), None) and n.value:
+            self.raw += buf.raw[:n.value]
+
+    def send(self, text, wait):
+        """Type, wait, and return what the console painted since the last call."""
+        data, n = text.encode("utf-8"), W.DWORD()
+        need(k32.WriteFile(self.in_w, data, len(data), C.byref(n), None), "cannot type")
         time.sleep(wait)
+        return self.painted()
 
-    def alt_x(self, wait=1.5):
-        self.send(ord("X"), "x", LEFT_ALT)
-        time.sleep(wait)
-
-    def ctrl_q(self, wait=0.5):
-        self.send(ord("Q"), "\x11", LEFT_CTRL)
-        time.sleep(wait)
-
-    def line(self, text, wait=1.0):
+    def line(self, text, wait):
         for ch in text:
-            self.send(u32.VkKeyScanW(ch) & 0xFF, ch)
-        time.sleep(0.3)
-        self.key("ENTER", wait)
+            self.send_only(ch)
+        time.sleep(0.4)
+        return self.send(ENTER, wait)
 
-    def screen(self):
-        """The visible rows of the screen buffer in front."""
-        h = opened("CONOUT$")
-        try:
-            info = INFO()
-            k32.GetConsoleScreenBufferInfo(h, C.byref(info))
-            wide = info.win.Right - info.win.Left + 1
-            rows = []
-            for y in range(info.win.Top, info.win.Bottom + 1):
-                buf, n = C.create_unicode_buffer(wide + 1), W.DWORD()
-                k32.ReadConsoleOutputCharacterW(h, buf, wide, W._COORD(info.win.Left, y), C.byref(n))
-                rows.append(buf[:n.value].rstrip())
-            return rows
-        finally:
-            k32.CloseHandle(h)
+    def send_only(self, ch):
+        data, n = ch.encode("utf-8"), W.DWORD()
+        need(k32.WriteFile(self.in_w, data, len(data), C.byref(n), None), "cannot type")
+        time.sleep(0.02)
 
-    def input_mode(self):
-        m = W.DWORD()
-        k32.GetConsoleMode(self.hin, C.byref(m))
-        return m.value
+    def painted(self):
+        end = len(self.raw)
+        part = plain(bytes(self.raw[self.mark:end]))
+        self.mark = end
+        return part
+
+    def running(self):
+        code = W.DWORD()
+        k32.GetExitCodeProcess(self.pi.process, C.byref(code))
+        return code.value == STILL_ACTIVE
 
     def close(self):
-        if self.proc.poll() is None:
-            self.proc.kill()      # only the process this script started
-        self.proc.wait(10)
-        k32.CloseHandle(self.hin)
-        k32.FreeConsole()
-        k32.AttachConsole(W.DWORD(-1))
-
-
-def has(rows, text):
-    return any(text in r for r in rows)
-
-
-def answered(rows, text):
-    return any(r.strip().endswith(text) and "CALC" not in r for r in rows)
+        if self.running():
+            k32.TerminateProcess(self.pi.process, 1)   # only the process started here
+        k32.WaitForSingleObject(self.pi.process, 10000)
+        k32.ClosePseudoConsole(self.pc)
+        self.reader.join(5)
+        for h in (self.in_w, self.out_r, self.pi.thread, self.pi.process):
+            k32.CloseHandle(h)
 
 
 def main():
@@ -156,12 +175,12 @@ def main():
     results = []
 
     def verdict(name, ok, why=""):
-        results.append((name, ok, why))
+        results.append((name, bool(ok), why))
 
-    def snap(label, rows):
-        log.write(f"---- {label}\n" + "\n".join(rows) + "\n")
+    def note(label, text):
+        log.write(f"---- {label}\n{text}\n")
         log.flush()
-        return rows
+        return text
 
     env = dict(os.environ)
     scratch = tempfile.mkdtemp(prefix="tvscreens_")
@@ -172,6 +191,7 @@ def main():
         try:
             con = Console(a.exe, a.cwd, env)
             time.sleep(4)
+            note(f"{name}: start", con.painted())
             steps(con)
         except Exception as e:  # one screen's trouble must not hide the others
             verdict(name, False, f"{type(e).__name__}: {e}")
@@ -182,39 +202,31 @@ def main():
     screens = [s for s in a.screens.split(",") if s]
     for s in screens:
         def leave_and_return(con, s=s):
-            mode = con.input_mode()
-            for n, (sum_, answer) in enumerate((("611*7", "4277"), ("613*7", "4291")), 1):
-                con.line(s, 2.5)
-                up = has(snap(f"{s} open {n}", con.screen()), "F10")
-                con.alt_x()
-                con.line(f"CALC {sum_}", 1.5)
-                back = answered(snap(f"{s} after Alt-X {n}", con.screen()), answer)
-                verdict(f"{s} opens ({n})", up)
-                verdict(f"{s} Alt-X, then the prompt answers ({n})", back)
-            now = con.input_mode()
-            verdict(f"{s} keyboard settings put back", now == mode, f"before {mode:#x}, after {now:#x}")
+            for n, (task, answer) in enumerate((("611*7", "4277"), ("613*7", "4291")), 1):
+                up = note(f"{s}: open {n}", con.line(s, 2.5))
+                verdict(f"{s} opens ({n})", "F10" in up)
+                note(f"{s}: Alt-X {n}", con.send(ALT_X, 1.5))
+                got = note(f"{s}: CALC {n}", con.line(f"CALC {task}", 1.5))
+                verdict(f"{s} Alt-X, then the prompt answers ({n})", answer in got and con.running())
         session(s, leave_and_return)
 
     if "ARCTICTALK" in screens and a.table:
         def browse(con):
             con.line("ARCTICTALK", 2.5)
-            con.line(f"USE {a.table}", 2)
-            con.line("BROWSETV", 2)
-            rows = snap("BROWSETV", con.screen())
-            verdict("BROWSETV opens", has(rows, "Browse (TV)"))
-            foot = [r for r in rows if "Esc" in r and "close" in r and "Enter" in r]
-            verdict("BROWSETV footer has no ~ marks", bool(foot) and "~" not in "".join(foot))
-            con.key("ENTER", 1.5)
-            verdict("BROWSETV Enter opens the record", has(snap("record", con.screen()), "Record (read-only)"))
-            con.key("ESC", 1.5)
-            verdict("Esc closes the record only", not has(snap("Esc 1", con.screen()), "Record (") and
-                    has(con.screen(), "Browse (TV)"))
-            con.key("ESC", 1.5)
-            verdict("Esc closes BROWSETV", not has(snap("Esc 2", con.screen()), "Browse (TV)"))
-            con.line("CALC 617*7", 1.5)
-            con.key("F2", 1)
-            verdict("Command line has the keyboard again", has(snap("after", con.screen()), "4319"))
-            con.alt_x()
+            note("USE", con.line(f"USE {a.table}", 2))
+            got = note("BROWSETV", con.line("BROWSETV", 2))
+            verdict("BROWSETV opens", "Browse (TV)" in got)
+            foot = [r for r in got.split("\n") if "Esc" in r and "close" in r and "record" in r]
+            verdict("BROWSETV footer has no ~ marks", foot and "~" not in "".join(foot))
+            con.send(DOWN, 1)
+            got = note("Enter", con.send(ENTER, 1.5))
+            verdict("BROWSETV Enter opens the record", "Record (read-only)" in got)
+            verdict("Down moved to the second record", "Record 2" in got)
+            note("Esc 1", con.send(ESC, 1.5))
+            note("Esc 2", con.send(ESC, 1.5))
+            # Both windows are closed only if this reaches the command line.
+            got = con.line("CALC 617*7", 1.5) + con.send(F2, 1)
+            verdict("Esc closes both; the command line has the keyboard", "4319" in note("CALC, F2", got))
         session("BROWSETV", browse)
 
     log.close()

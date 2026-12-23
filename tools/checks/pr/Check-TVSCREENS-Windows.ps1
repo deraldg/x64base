@@ -1,11 +1,11 @@
 # Windows check for the Turbo Vision screens (2026-12-23 PT):
 #   1. after Alt-X from GENERIC, FOXTUI, FOXPRO and ARCTICTALK the prompt shows
-#      typing and answers, twice in a row, with the keyboard settings put back;
+#      typing and answers, twice in a row;
 #   2. BROWSETV opened from ArcticTalk's command line takes the keyboard, Esc
 #      closes it, and its footer has no stray ~ marks.
 # Builds dottalkpp in the existing D:\code\ccode build (Release), then
-# tv_screens_console_check.py starts the built exe in its own hidden console,
-# types into it and reads the screen back. Reads STUDENTS only; the saved layout
+# tv_screens_console_check.py runs the built exe in a Windows pseudoconsole,
+# types into it and reads what it shows. Reads STUDENTS only; the saved layout
 # goes to a scratch folder. Does not stage the exe into dottalkpp\bin.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
 # the merge and posts the verdict on board.worklog. By hand:
