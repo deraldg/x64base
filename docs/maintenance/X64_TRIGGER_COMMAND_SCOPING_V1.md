@@ -1,6 +1,7 @@
 # A TRIGGER command -- plan for evaluation V1
 
-Status: **plan only, waiting for the owner** (section 7). No engine code. Owner `member.derald`;
+Status: **approved 2026-12-23 PT, T0 (tests only) done** (section 9). No engine code yet; T1, T2
+and T3 each need their own go. Owner `member.derald`;
 author Claude (project thread "Plan a TRIGGER command"), 2026-12-23 PT.
 Read from `development` 32b7382 plus pull request 806 (required and default values).
 Lane: AIF-087 (triggers), which built the engine half and left the command for later.
@@ -81,13 +82,16 @@ postpones triggers until the commit, as ours does.
 | `DELETE` | **no** | **no** |
 | `RECALL`, also under `TABLE ON` | **no** | **no** |
 | `IMPORT`, `IMPORTSQL` | **no** | **no** |
+| `SIMPLEBROWSER`, an edit or a delete | **no** | **no** |
+| `BROWSER`, an edit | **no** | yes |
 | `PACK`, `ZAP` | no | no |
 
 Measured 2026-12-23 PT on cloud Linux: a throwaway build of the pull request 806 branch printed
 a line each time the engine asked or fired a trigger, and one script made each kind of write.
 `APPEND` and `RECALL` write at once even under `TABLE ON`. For `APPEND` the RD0 tests had
-already found that. ODBC and the server use the SQL path but were not run. BROWSE and
-RECORDVIEW edits were not run either; T0 adds them.
+already found that. ODBC and the server use the SQL path but were not run. T0 added the two
+browser rows and turned the table into a test, `REGRESSION TRIGGERVETO COVERAGE`. BROWSETUI and
+RECORDVIEW need a terminal and were not run.
 
 Three more gaps came out of the same work:
 
@@ -263,6 +267,9 @@ so triggers identify rows by key.
 | TR-k | ZAP, RECALL and loads? | As in section 6 |
 | TR-l | Command-level events? | A separate later option; F3 stays |
 
+**Answered 2026-12-23 4:16 AM PT.** Derald picked "Approve and start tests" on the card: TR-a to
+TR-l as recommended, and T0. T1, T2 and T3 were not part of it.
+
 ## 8. Credits
 
 PostgreSQL (row triggers, name order, same transaction); SQLite, D. Richard Hipp and team (SQL
@@ -276,3 +283,36 @@ errcodes-appendix); sqlite.org/lang_createtrigger.html; learn.microsoft.com, "Cr
 triggers" and "How to: Create Triggers" (VFP 9); hackfox.github.io/section4/s4g346.html. The
 SQL Server "no before kind" and "per statement" cells, and the SQLite "same transaction" and
 "several on one event" cells, are general knowledge and were not looked up.
+
+## 9. Status and what T0 found (2026-12-23 PT)
+
+All results are from cloud Linux. The Windows run is
+`tools/checks/pr/Check-TRG0-Windows.ps1`.
+
+- **T0 = spec TRIGGERS** (`dottalkpp/data/scripts/triggers_regression.dts`, fixture
+  `systems/trigger_fixture`, grader TriggersV1): 15 guards green, 0 of 33 arms green, as
+  `kTriggerAcceptanceExpected = 0` records. A copy of the script with the refused writes left out
+  and the log rows added by hand turned all 29 marker arms green, so they can turn.
+- **`REGRESSION TRIGGERVETO COVERAGE`** is section 2 as a test: 7 of 23 kinds of write reach both
+  triggers. T1 turns the rest and edits the table in its own pull request.
+- **`tools/checks/trigger_sessions.py`** runs separate processes: a trigger defined by another
+  session, a log table locked by another session, and a process killed after the commit marker. In
+  the crash case recovery brought back all 3,000 changed rows; there are no log rows yet.
+- **An older test was red.** `REGRESSION TRIGGERVETO RECOVERY` expected one commit, but its script
+  has made two since AIF-177 added a second write. The count is corrected; the arm passes.
+
+**A commit holds at most 10,000 rows** (`kMaxChanges`, the build default). Timed once each on one
+machine, a table of three fields with no index:
+
+| Step | 10,000 rows | 100,000 rows |
+|---|---|---|
+| `REPLACE ALL`, as today | 1.17 s, 15 MB | 11.88 s, 23 MB |
+| `REPLACE ALL` under `TABLE ON`, then `COMMIT` | 0.73 s, 21 MB | refused, nothing written |
+| `SQLSEL UPDATE` of every row | 0.10 s, 25 MB | refused, nothing written |
+| `IMPORTSQL`, as today | 0.03 s, 16 MB | 0.28 s, 37 MB |
+| `INSERT` lines under `TABLE ON`, then `COMMIT` | 2.55 s, 23 MB | not run |
+
+So one commit per command (TR-f) costs `REPLACE ALL` no speed. But on a table with a trigger, a
+command or an import over 10,000 rows would be refused, and rows written by DO actions count
+too. T1 therefore needs one more answer before it starts: raise the limit, or accept the refusal.
+RD2 and FK2 meet the same limit. What a larger limit costs in memory was not measured.
