@@ -15,6 +15,8 @@
 #include <string>
 #include <vector>
 
+#include "cli/field_constraints.hpp"
+
 namespace xbase { class DbArea; }
 
 namespace dottalk::newrow {
@@ -60,5 +62,15 @@ private:
     };
     std::vector<Field> fields_;
 };
+
+// Can rule `c`'s DEFAULT be stored in this field? Asked when the default is
+// declared (RD3), with the same steps that fill it into a row. True when `c`
+// has none.
+bool default_fits(xbase::DbArea& area, int field1, const dottalk::constraints::FieldConstraint& c, std::string& error);
+
+// A DEFAULT as ODBC's COLUMN_DEF and JDBC's say it (AIF-184 RD3): text and
+// written-out dates in single quotes, a number bare, today and now as
+// CURRENT_DATE and CURRENT_TIMESTAMP, a logical as 1 or 0. "" for none.
+std::string column_def(char type, const std::string& default_value);
 
 } // namespace dottalk::newrow

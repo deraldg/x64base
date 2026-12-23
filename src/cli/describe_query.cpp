@@ -221,6 +221,8 @@ bool describe_select(const std::string& statement, SelectDescription& out, std::
         d.length   = static_cast<unsigned>(std::max(0, col.flen));
         d.decimals = static_cast<unsigned>(std::max(0, col.fdec));
         d.primary  = false;   // a key of the table is not a key of the result
+        d.required = false;   // nor is its rule: nothing is written through a query
+        d.default_value.clear();
         bool null_seen = false;
         std::size_t widest = 0;
         for (const auto& row : result.rows.rows) {

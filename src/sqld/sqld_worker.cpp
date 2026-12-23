@@ -1068,7 +1068,8 @@ bool Conversation::on_meta(const xwp::Meta& m) {
                         : c.jdbc_type == J::BOOLEAN ? 1 : 2147483647;
                     rows.push_back({s(db_key_), null, s(t), s(f.name), i(c.jdbc_type), s(c.type_name), i(size), null,
                                     numeric || c.jdbc_type == J::TIMESTAMP_WITH_TIMEZONE ? i(c.scale) : null, numeric ? i(10) : null, i(1),
-                                    f.help.empty() ? null : s(f.help), null, i(c.jdbc_type), null,
+                                    f.help.empty() ? null : s(f.help),
+                                    f.column_def.empty() ? null : s(f.column_def), i(c.jdbc_type), null,
                                     c.jdbc_type == J::CHAR ? i(c.length) : null, i(static_cast<std::int64_t>(k + 1)), s("YES"),
                                     null, null, null, null, s("NO"), s("NO")});
                 }

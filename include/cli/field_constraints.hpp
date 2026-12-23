@@ -84,6 +84,14 @@ bool validate_field_constraint_for_store(const xbase::DbArea& A,
                                          const std::string& stored_value,
                                          std::string& err_out);
 
+// The same check against a rule the caller already has (a binding about to be
+// stored, AIF-184 RD3) instead of the one bound to the field today.
+bool validate_value_against(const FieldConstraint& c,
+                            const xbase::DbArea& A,
+                            int field1,
+                            const std::string& stored_value,
+                            std::string& err_out);
+
 // Validate the current in-memory record image. Intended for APPEND finalization
 // after autokey/default generation and before the final writeCurrent().
 bool validate_current_record_constraints(const xbase::DbArea& A,

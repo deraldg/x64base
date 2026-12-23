@@ -27,6 +27,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <map>
@@ -74,8 +75,50 @@ struct Column {
     std::string declared;
     bool notnull{false};
     int pk{0};
+    std::string kept;            // the DEFAULT the schema carries, "" when none
+    std::string dflt;            // the DEFAULT clause as written, "" when there is none
     sq::X64FieldType ft;
 };
+
+// A SQLite DEFAULT as a schema "default" (AIF-184 RD3). SQLite hands back the
+// SQL text of the clause. False with `why` when a DEFAULT here cannot hold it:
+// only a plain value, today or now is one (RD-e).
+bool default_value(const Column& c, std::string& out, std::string& why) {
+    std::string s = c.dflt;
+    while (s.size() >= 2 && s.front() == '(' && s.back() == ')') s = s.substr(1, s.size() - 2);
+    const std::string word = upper(s);
+    if (s.empty() || word == "NULL") { out.clear(); return true; }
+    if (c.ft.type == 'M' || c.ft.type == 'W') { why = "a default on a memo field is not applied yet"; return false; }
+    if ((word == "CURRENT_DATE" && c.ft.type == 'D') || (word == "CURRENT_TIMESTAMP" && c.ft.type == 'T')) {
+        out = word;
+        return true;
+    }
+    if (s.size() >= 2 && s.front() == '\'' && s.back() == '\'') {
+        out.clear();
+        for (std::size_t i = 1; i + 1 < s.size(); ++i) {
+            if (s[i] == '\'' && s[i + 1] != '\'') { why = "an expression, not a plain value"; return false; }
+            out += s[i];
+            if (s[i] == '\'') ++i;
+        }
+        if (out.find_first_not_of(' ') == std::string::npos) {
+            why = c.notnull ? "empty text, which a REQUIRED field refuses" : "empty text, which is a blank field anyway";
+            return false;
+        }
+    } else if (c.ft.type == 'L' && (word == "0" || word == "FALSE" || word == "1" || word == "TRUE")) {
+        out = (word == "1" || word == "TRUE") ? "T" : "F";
+    } else {
+        char* end = nullptr;
+        (void)std::strtod(s.c_str(), &end);
+        if (s.find_first_not_of("0123456789+-.eE") != std::string::npos || end == s.c_str() || *end != '\0') {
+            why = "an expression, not a plain value";
+            return false;
+        }
+        out = s;
+    }
+    if (out.size() > 40) { why = "longer than the 40 characters a default holds"; return false; }
+    if (out == "-") { why = "a single dash means no default in a table's rule"; return false; }
+    return true;
+}
 
 bool query(sq::SqliteDb& db, const std::string& sql, const std::string& arg,
            std::vector<sq::TypedRow>& rows, std::string& err) {
@@ -140,7 +183,7 @@ bool ddl_schema_from_sqlite(const fs::path& db_path, const std::string& table,
     const std::string kind = text_of(rows[0][0]);
 
     // Columns: cid, name, type, notnull, dflt_value, pk
-    if (!query(db, "SELECT name, type, \"notnull\", pk FROM pragma_table_info(?1) ORDER BY cid",
+    if (!query(db, "SELECT name, type, \"notnull\", pk, dflt_value FROM pragma_table_info(?1) ORDER BY cid",
                table, rows, err)) {
         refuse({err});
         return false;
@@ -155,6 +198,7 @@ bool ddl_schema_from_sqlite(const fs::path& db_path, const std::string& table,
         c.declared = text_of(r[1]);
         c.notnull = r[2].kind == sq::CellKind::Integer && r[2].i != 0;
         c.pk = r[3].kind == sq::CellKind::Integer ? static_cast<int>(r[3].i) : 0;
+        c.dflt = text_of(r[4]);
         c.name = x64_name(c.source);
         const sq::TypeMapResult m = sq::map_sqlite_declared_type(c.declared);
         if (!m.ok) problems.push_back("column " + c.source + ": " + m.reason);
@@ -180,9 +224,11 @@ bool ddl_schema_from_sqlite(const fs::path& db_path, const std::string& table,
 
     ojson fields = ojson::array();
     ojson xcols = ojson::array();
+    ojson skipped = ojson::array();
+    std::size_t defaults = 0;
     std::vector<std::string> pk_cols;
     std::vector<std::pair<int, std::string>> pk_order;
-    for (const auto& c : cols) {
+    for (auto& c : cols) {
         ojson f;
         f["name"] = c.name;
         f["type"] = std::string(1, c.ft.type);
@@ -191,10 +237,14 @@ bool ddl_schema_from_sqlite(const fs::path& db_path, const std::string& table,
         const bool required = c.notnull || c.pk > 0;
         f["required"] = required;
         if (!required) f["nullable"] = true;
+        std::string why;
+        if (!default_value(c, c.kept, why)) { c.kept.clear(); skipped.push_back({{"default", c.source}, {"value", c.dflt}, {"why", why}}); }
+        else if (!c.kept.empty()) { f["default"] = c.kept; ++defaults; }
         f["source_name"] = c.source;
         fields.push_back(std::move(f));
         xcols.push_back({{"name", c.source}, {"declared", c.declared},
                          {"notnull", c.notnull}, {"pk", c.pk}});
+        if (!c.dflt.empty()) xcols.back()["default"] = c.dflt;
         if (c.pk > 0) pk_order.emplace_back(c.pk, c.name);
     }
     std::sort(pk_order.begin(), pk_order.end());
@@ -202,7 +252,6 @@ bool ddl_schema_from_sqlite(const fs::path& db_path, const std::string& table,
 
     // Indexes: seq, name, unique, origin, partial
     ojson indexes = ojson::array();
-    ojson skipped = ojson::array();
     if (kind == "table") {
         if (!query(db, "SELECT name, \"unique\", origin, partial FROM pragma_index_list(?1) ORDER BY seq DESC",
                    table, rows, err)) {
@@ -337,8 +386,10 @@ bool ddl_schema_from_sqlite(const fs::path& db_path, const std::string& table,
         std::cout << "    " << c.name << " " << c.ft.type;
         if (c.ft.type == 'C') std::cout << "(" << c.ft.length << ")";
         if (c.ft.type == 'N') std::cout << "(" << c.ft.length << "," << c.ft.decimals << ")";
-        std::cout << "  <- " << c.source << " " << (c.declared.empty() ? "(none)" : c.declared) << "\n";
+        std::cout << "  <- " << c.source << " " << (c.declared.empty() ? "(none)" : c.declared)
+                  << (c.kept.empty() ? "" : "  default " + c.kept) << "\n";
     }
+    if (defaults) std::cout << "  defaults      = " << defaults << "\n";
     std::cout << "  indexes       = " << indexes.size() << "\n";
     std::cout << "  relations     = " << relations.size() << "\n";
     if (!skipped.empty()) std::cout << "  skipped       = " << skipped.size() << " (listed in x-sqlite.skipped)\n";
