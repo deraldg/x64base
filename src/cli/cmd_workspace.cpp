@@ -326,7 +326,9 @@
 //   must resolve to "gone" and never to somebody else. DESTROY refuses three
 //   things rather than cascading: DEFAULT (invariant I1 needs it to outlive
 //   every other workspace), a workspace still HOLDING AREAS, and a workspace
-//   with NESTED CHILDREN. Destroy the child first. Because it never cascades,
+//   with NESTED CHILDREN. Destroy the child first. Children are counted in this
+//   session AND in the catalog, so a child another session declared also stops
+//   it; DELETE asks the catalog the same question. Because it never cascades,
 //   it can never be the thing that silently orphaned an open area.
 //   THERE IS A FOURTH WAY DESTROY DOES NOT RUN AND IT IS NOT A REFUSAL, IT IS
 //   NAME RESOLUTION (measured 2026-08-30). The three above are refusals about
@@ -3572,7 +3574,13 @@ static std::string build_minidb_container(const std::string& posture, const Save
 // it in passing, because DESTROY (D10.3) must supersede a live row WITHOUT
 // writing a replacement, and a scan that supersedes as a side effect cannot
 // serve that caller.
-struct WsChainLink { std::uint64_t id; std::uint64_t prev; };
+struct WsChainLink {
+    std::uint64_t id;
+    std::uint64_t prev;
+    std::uint64_t parent;   // PARENT_ID as stored; 0 = none declared, or a SAVE row
+    bool          live;     // SUPERSEDED is not "1"
+    std::string   name;     // WS_NAME, trimmed, for messages
+};
 
 struct WsCatalogScan {
     std::uint64_t max_id   = 0;    // highest WS_ID present; max_id + 1 is next
@@ -3600,7 +3608,13 @@ static WsCatalogScan scan_catalog(xbase::DbArea& a, const std::string& name) {
             const std::uint64_t pid =
                 std::strtoull(trim_copy(get_by_name(a, "PREV_ID")).c_str(), nullptr, 10);
             if (rid > s.max_id) s.max_id = rid;
-            if (rid != 0) s.links.push_back(WsChainLink{rid, pid});
+            if (rid != 0) {
+                s.links.push_back(WsChainLink{
+                    rid, pid,
+                    std::strtoull(trim_copy(get_by_name(a, "PARENT_ID")).c_str(), nullptr, 10),
+                    get_by_name(a, "SUPERSEDED") != "1",
+                    trim_copy(get_by_name(a, "WS_NAME"))});
+            }
             // Name comparison kept EXACTLY as the pre-D10 loop had it --
             // untrimmed, against the raw field -- because this half is
             // load-bearing for the append-history every save regression
@@ -3643,6 +3657,50 @@ static std::uint64_t chain_root(const WsCatalogScan& s, std::uint64_t id) {
               << " -- the PREV_ID chain in the catalog contains a cycle. Reporting "
               << cur << " as the root; the catalog needs a look.\n";
     return cur;
+}
+
+// The live workspaces the CATALOG says are nested directly in `parent_root`,
+// whether or not this session has declared them.
+//
+// xbase::workspace::children() answers for this session only. A child declared
+// by another session is invisible to it, so DESTROY used to retire a parent
+// whose child was still live, and the child came back with parent 0.
+//
+// A SAVE row leaves PARENT_ID blank on purpose (see save_to_memo), so a child
+// that was saved after its birth carries its container on its chain ROOT.
+static std::vector<WsChainLink> saved_children(const WsCatalogScan& s,
+                                               std::uint64_t parent_root) {
+    std::vector<WsChainLink> out;
+    if (parent_root == 0) return out;
+    for (const auto& l : s.links) {
+        if (!l.live) continue;
+        std::uint64_t parent = l.parent;
+        const std::uint64_t root = chain_root(s, l.id);
+        if (parent == 0) {
+            for (const auto& b : s.links) {
+                if (b.id == root) { parent = b.parent; break; }
+            }
+        }
+        if (parent != 0 && root != parent_root && chain_root(s, parent) == parent_root) {
+            out.push_back(l);
+        }
+    }
+    return out;
+}
+
+// The refusal DESTROY and DELETE share. Empty = no live child is saved.
+static std::string saved_children_refusal(const char* verb, const std::string& name,
+                                          const std::vector<WsChainLink>& kids) {
+    if (kids.empty()) return std::string();
+    std::string m = std::string(verb) + ": refused -- the catalog holds " +
+                    std::to_string(kids.size()) + " live workspace(s) nested in " + name +
+                    " that this session has not declared:\n";
+    for (const auto& k : kids) {
+        m += "  name " + k.name + "  WS_ID " + std::to_string(k.id) + "\n";
+    }
+    m += "  Another session may be using them. Retire each one first with WORKSPACE NEW "
+         "<name>, then WORKSPACE DESTROY <name>. Nothing was changed.";
+    return m;
 }
 
 // D10.1 -- a workspace is born durable.
@@ -3697,6 +3755,18 @@ static bool ensure_durable_workspace(const std::string& name,
             ws_id_out = chain_root(scan, scan.live_id);
             adopted   = true;
             ok        = true;
+        } else if (parent_ws_id != 0 &&
+                   std::none_of(scan.links.begin(), scan.links.end(),
+                                [&](const WsChainLink& l) {
+                                    return l.live && chain_root(scan, l.id) == parent_ws_id;
+                                })) {
+            // The other half of the same race: another session retired the
+            // parent after this one declared it. Asked under the FLOCK that
+            // DESTROY also takes, so one of the two always sees the other.
+            err = "WORKSPACE NEW: refused -- the parent workspace, WS_ID " +
+                  std::to_string(parent_ws_id) +
+                  ", is no longer live in the catalog. Another session may have "
+                  "destroyed it.";
         } else {
             const std::uint64_t newId = scan.max_id + 1;
             (void)cli::fence::append_fenced(a);
@@ -3808,7 +3878,9 @@ static bool retire_durable_workspace(const std::string& name,
             ok = true;
         } else {
             retired_id = chain_root(scan, scan.live_id);
-            try {
+            err = saved_children_refusal("WORKSPACE DESTROY", name,
+                                         saved_children(scan, retired_id));
+            if (err.empty()) try {
                 a.gotoRec(scan.live_rec); a.readCurrent();
                 if (set_by_name(a, "SUPERSEDED", "1", err)) {
                     a.writeCurrent();
@@ -3974,8 +4046,15 @@ static bool delete_durable_workspace(const std::string& name,
         out.high = scan.max_id;
         out.had_live = (scan.live_rec >= 0);
 
-        ok = true;
+        // A name with no live row has nobody nested in it that this could orphan.
+        if (out.had_live) {
+            err = saved_children_refusal("WORKSPACE DELETE", name,
+                                         saved_children(scan, chain_root(scan, scan.live_id)));
+        }
+
+        ok = err.empty();
         for (const auto rec : scan.name_recs) {
+            if (!ok) break;
             try {
                 a.gotoRec(rec); a.readCurrent();
                 const std::uint64_t rid = std::strtoull(
@@ -6018,8 +6097,8 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
                 std::cout << "WORKSPACE DESTROY: refused -- workspace " << h << " ("
                           << xbase::workspace::name_of(h) << ") still holds "
                           << mem << " open area(s).\n";
-                std::cout << "  Close them first (WORKSPACE CLOSE " << xbase::workspace::name_of(h)
-                          << "). Destroy does not cascade, so it can never be the thing "
+                std::cout << "  Close them first (WORKSPACE SWITCH " << xbase::workspace::name_of(h)
+                          << ", then WORKSPACE CLOSE). Destroy does not cascade, so it can never be the thing "
                              "that silently orphaned an open area. Nothing was changed.\n";
                 return;
             }
