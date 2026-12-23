@@ -14,4 +14,10 @@ KPL, KPLD, KPT and KPTD under `dbf/` and erases them at both ends.
 - `KPT.schema.json`: a two-field primary key (PLAYLIST, TRACK), the shape of
   Chinook PlaylistTrack. `KPT.csv` is clean; `KPTDUP.csv` repeats (1, 10).
 
+- `KPU.schema.json` (K1, 2026-12-23 PT): the KPL shape with its two-field
+  unique key declared in `keys` (UQ_PO_LINE = PO_ID, LINE_NO) instead of as a
+  unique index. The spec builds `ukdb/dbf/KPU.dbf`; `ukdb/schemas/` is that
+  table's own database, so its SYSKEY and SYSKEYFLD land there (not in the
+  data root's schemas folder) and are erased at both ends.
+
 The Chinook shape credits Luis Rocha's Chinook database (MIT).

@@ -130,6 +130,7 @@
 #include "xbase/field_name_policy.hpp"
 #include "cli/table_companions.hpp"
 #include "cli/display_catalog.hpp"
+#include "cli/key_catalog.hpp"
 #include "memo/memo_auto.hpp"   // cli_memo::memo_auto_on_use -- SEED CSV memo attach (AIF-206)
 #include "security/token_crypto.hpp"   // sha256_hex_file -- SEED source identity (AIF-206)
 #include "cli/ddl_schema_sqlite.hpp"    // DDL SCHEMA FROM SQLITE (AIF-206 M3 S2)
@@ -941,6 +942,102 @@ static bool validate_schema_v1_contract(const json& schema,
         }
     }
 
+    // "keys" (DQ-0149 K1, second part, 2026-12-23 PT): UNIQUE keys over 1..15
+    // fields, stored in the table's own database (SYSKEY + SYSKEYFLD) by
+    // CREATE; declared, not enforced until K3. Each key: "name" (identifier,
+    // at most 32, not PK_*, once per schema), "fields" (declared, once each,
+    // no memo/general/picture/blob, lengths plus one each at most 511).
+    // Indexes marked "unique": true stay metadata only (K5 turns those into keys).
+    if (schema.contains("keys")) {
+        const json& keys = schema["keys"];
+        if (!keys.is_array()) {
+            add_validation_error(errors, "$.keys", "expected array, got " + json_type_name(keys));
+        } else {
+            std::set<std::string> names;
+            for (std::size_t i = 0; i < keys.size(); ++i) {
+                const std::string path = "$.keys[" + std::to_string(i) + "]";
+                const json& k = keys[i];
+                if (!k.is_object()) {
+                    add_validation_error(errors, path, "expected object, got " + json_type_name(k));
+                    continue;
+                }
+                for (auto it = k.begin(); it != k.end(); ++it) {
+                    if (it.key() != "name" && it.key() != "fields" && it.key() != "description") {
+                        add_validation_error(errors, path + "." + it.key(), "unknown key property");
+                    }
+                }
+                if (!k.contains("name") || !k["name"].is_string() || k["name"].get<std::string>().empty()) {
+                    add_validation_error(errors, path + ".name", "required property is missing");
+                } else {
+                    const std::string nm = up(k["name"].get<std::string>());
+                    if (!is_identifier_token(nm) || nm.size() > 32 ||
+                        std::isdigit(static_cast<unsigned char>(nm[0]))) {
+                        add_validation_error(errors, path + ".name",
+                                             "expected 1..32 letters, digits or _, not starting with a digit");
+                    } else if (nm.rfind("PK_", 0) == 0) {
+                        add_validation_error(errors, path + ".name",
+                                             "names starting PK_ are kept for the primary key");
+                    } else if (!names.insert(nm).second) {
+                        add_validation_error(errors, path + ".name", "key name is declared twice");
+                    }
+                }
+                if (!k.contains("fields") || !k["fields"].is_array()) {
+                    add_validation_error(errors, path + ".fields", "expected an array of field names");
+                    continue;
+                }
+                const json& kf = k["fields"];
+                if (kf.empty()) {
+                    add_validation_error(errors, path + ".fields", "expected at least one field name");
+                    continue;
+                }
+                if (kf.size() > 15) {
+                    add_validation_error(errors, path + ".fields",
+                                         "a key may have at most 15 fields; this one has " +
+                                             std::to_string(kf.size()));
+                    continue;
+                }
+                std::set<std::string> seen;
+                unsigned long long key_bytes = 0;
+                for (std::size_t j = 0; j < kf.size(); ++j) {
+                    const std::string fpath = path + ".fields[" + std::to_string(j) + "]";
+                    if (!kf[j].is_string() || kf[j].get<std::string>().empty()) {
+                        add_validation_error(errors, fpath, "expected a field name");
+                        continue;
+                    }
+                    const std::string ref = up(kf[j].get<std::string>());
+                    if (!seen.insert(ref).second) {
+                        add_validation_error(errors, fpath, "field is named twice in the key");
+                        continue;
+                    }
+                    if (!field_names.empty() && field_names.find(ref) == field_names.end()) {
+                        add_validation_error(errors, fpath, "field reference is not declared in $.fields");
+                    }
+                    if (schema.contains("fields") && schema["fields"].is_array()) {
+                        for (const auto& fld : schema["fields"]) {
+                            if (!fld.is_object() || !fld.contains("name") || !fld["name"].is_string()) continue;
+                            if (up(fld["name"].get<std::string>()) != ref) continue;
+                            const std::string ft = (fld.contains("type") && fld["type"].is_string())
+                                                       ? up(fld["type"].get<std::string>()) : std::string();
+                            if (ft == "M" || ft == "G" || ft == "P" || ft == "W" || ft == "B" ||
+                                ft == "MEMO" || ft == "BLOB" || ft == "GENERAL" || ft == "PICTURE") {
+                                add_validation_error(errors, fpath,
+                                                     "a memo, general, picture or blob field cannot be part of a key");
+                            }
+                            if (fld.contains("length") && fld["length"].is_number_unsigned())
+                                key_bytes += fld["length"].get<unsigned long long>() + 1ull;
+                        }
+                    }
+                }
+                if (key_bytes > 511ull) {
+                    add_validation_error(errors, path + ".fields",
+                                         "the key's fields are too long together: " +
+                                             std::to_string(key_bytes) +
+                                             " bytes (each length plus one), at most 511");
+                }
+            }
+        }
+    }
+
     if (schema.contains("relations")) {
         const json& relations = schema["relations"];
         if (!relations.is_array()) {
@@ -1255,6 +1352,7 @@ static int ddl_validate_schema_v1(const fs::path& schema, const fs::path& valida
 }
 
 static int ddl_apply_display(const fs::path& dbf, const fs::path& schema, const char* who);
+static int ddl_apply_keys(const fs::path& dbf, const fs::path& schema, const char* who);
 
 static int ddl_create_dbf_real(
     const fs::path&    out_dbf,
@@ -1573,6 +1671,27 @@ static int ddl_create_dbf_real(
             // DQ-0149 K1: a composite key is declared, not enforced, until K3.
             if (declared_pk_parts.size() >= 2) ddl["primary_key_enforced"] = false;
         }
+        // DQ-0149 K1, second part: UNIQUE keys as declared, only when the
+        // schema has them, so every existing sidecar stays byte-identical.
+        try {
+            std::ifstream ksf(schema);
+            const json kj = json::parse(ksf, nullptr, true, true);
+            if (kj.contains("keys") && kj["keys"].is_array() && !kj["keys"].empty()) {
+                json ka = json::array();
+                for (const auto& o : kj["keys"]) {
+                    json e = json::object();
+                    if (o.is_object() && o.contains("name")) e["name"] = up(o["name"].get<std::string>());
+                    e["kind"] = "UNIQUE";
+                    json ff = json::array();
+                    if (o.is_object() && o.contains("fields") && o["fields"].is_array())
+                        for (const auto& f : o["fields"]) if (f.is_string()) ff.push_back(up(f.get<std::string>()));
+                    e["fields"] = std::move(ff);
+                    e["enforced"] = false;
+                    ka.push_back(std::move(e));
+                }
+                ddl["keys"] = std::move(ka);
+            }
+        } catch (...) {}
 
         json notes = json::array();
         notes.push_back("DBF header written");
@@ -1710,7 +1829,9 @@ static int ddl_create_dbf_real(
         ok << "\n  relations = " << declared_relations.size() << " (copied into " << table << ".ddl.json)";
     ok << "\n";
     std::cout << ok.str();
-    return ddl_apply_display(out_dbf, schema, "DDL CREATE DBF");
+    const int drc = ddl_apply_display(out_dbf, schema, "DDL CREATE DBF");
+    if (drc != 0) return drc;
+    return ddl_apply_keys(out_dbf, schema, "DDL CREATE DBF");
 }
 
 
@@ -1774,6 +1895,53 @@ static int ddl_apply_display(const fs::path& dbf, const fs::path& schema, const 
               << rep.domains_written << " domain(s) written, "
               << rep.domains_unchanged << " unchanged\n";
     for (const auto& n : rep.notes) std::cout << "  display: " << n << "\n";
+    return 0;
+}
+
+// UNIQUE keys (DQ-0149 K1, second part): the schema's "keys" list is stored
+// in the table's own database (SYSKEY + SYSKEYFLD; cli/key_catalog.hpp).
+// VALIDATE has already checked the shape; this checks the keys against the
+// table as written and stores them. Declared, not enforced (K3).
+// Returns 0 when stored or nothing to store, 1 on refusal.
+static int ddl_apply_keys(const fs::path& dbf, const fs::path& schema, const char* who)
+{
+    std::vector<dottalk::keys::KeyDef> keys;
+    try {
+        std::ifstream sf(schema);
+        const json j = json::parse(sf, nullptr, true, true);
+        if (!j.contains("keys") || !j["keys"].is_array() || j["keys"].empty()) return 0;
+        for (const auto& o : j["keys"]) {
+            dottalk::keys::KeyDef k;
+            if (o.is_object() && o.contains("name") && o["name"].is_string()) k.name = up(o["name"].get<std::string>());
+            if (o.is_object() && o.contains("fields") && o["fields"].is_array()) {
+                for (const auto& f : o["fields"]) if (f.is_string()) k.fields.push_back(up(f.get<std::string>()));
+            }
+            k.origin = "DDL " + s8(schema.filename());
+            keys.push_back(std::move(k));
+        }
+    } catch (const std::exception& ex) {
+        std::cout << who << ": keys NOT stored: schema parse failed: " << ex.what() << "\n";
+        return 1;
+    }
+    xbase::DbArea a;
+    try { a.open(s8(dbf)); } catch (...) {}
+    if (!a.isOpen()) {
+        std::cout << who << ": keys NOT stored: cannot open " << s8(dbf) << "\n";
+        return 1;
+    }
+    int written = 0, unchanged = 0;
+    std::string err;
+    const bool ok = dottalk::keys::put_keys(a, keys, written, unchanged, err);
+    a.close();
+    if (!ok) {
+        std::cout << who << ": keys NOT stored: " << err << "\n";
+        return 1;
+    }
+    for (const auto& k : keys) {
+        std::cout << "  unique key " << k.name << " = " << dottalk::keys::join_fields(k)
+                  << " (declared; duplicates are not refused yet)\n";
+    }
+    std::cout << "  keys = " << written << " written, " << unchanged << " unchanged\n";
     return 0;
 }
 

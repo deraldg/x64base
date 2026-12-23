@@ -2687,7 +2687,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "KEYS",
         "keys_policy_regression.dts",
-        "WHAT A KEY MUST MAKE TRUE ON EVERY WRITE (2026-12-22 PT, DQ-0149 phase K0; owner card 'Approve plan, start tests'; plan docs/maintenance/X64_COMPOSITE_KEYS_SCOPING_V1.md, rulings K-a..K-k). Test-only, written FIRST, in the PKPOLICY shape. The plan measured that a field marked UNIQUE (SET UNIQUE FIELD <f> ON) is checked by no write path -- only VALIDATE UNIQUE finds a duplicate afterwards -- that APPEND mints a number into a blank UNIQUE field whatever its type, and that a key of several fields (Chinook PlaylistTrack, Cascade PO_Lines) cannot be declared. Part A, nine guards KEYS_G1..G9, must read green on every build: each proves a verb really writes (REPLACE of a non-key field, SQLSEL INSERT/UPDATE, legacy INSERT/UPDATE, IMPORTSQL, DDL VALIDATE and DDL CREATE of a one-field key with a two-field unique index declared), so an arm that reads 'refused' from a write not happening cannot be fooled by a verb that did nothing. Part B, eleven acceptance arms KEYS_T1..T11, state the TARGET: a write that repeats a UNIQUE value is refused on REPLACE, SQLSEL INSERT, SQLSEL UPDATE, legacy INSERT, legacy UPDATE and IMPORTSQL (whole import, nothing written) (K-f); APPEND leaves a blank UNIQUE C field blank (K-h); DDL VALIDATE accepts and DDL CREATE builds a two-field primary key (K-a, K-d); DDL CREATE refuses seed rows that repeat a two-field primary key or a two-field unique index, nothing written (K-f, K-g). T10 counts only when T9 is green: with no two-field key at all its table is refused for the wrong reason. KeysPolicyV1 is a ratchet in both directions on kKeysAcceptanceExpected (0 at K0; 2 at K1, 2026-12-23 PT, when T8 and T9 went green), so each phase that turns arms green bumps it in its own PR. KEYS_P1 prints what APPEND wrote into the blank UNIQUE field (measured '1' at K0) and is not graded. NOT CLAIMED: ODBC driver and XWP server writes (ODBC_DRIVER regression, sqld tests), BROWSE, COPY/SORT PRESERVE and NULLS DISTINCT (K3 adds them once K1 gives the syntax). K1 moved DDL_PRIMARY_KEY DPK-T1/T5 from refusing a two-field key to refusing a repeated key field. G10/G11 (DQ-0261) grade the once-per-table SID notice. Fixture systems/keys_fixture; its tables are erased at both ends; mints no workspace catalog row. Explicit-run while Part B is red.",
+        "WHAT A KEY MUST MAKE TRUE ON EVERY WRITE (2026-12-22 PT, DQ-0149 phase K0; owner card 'Approve plan, start tests'; plan docs/maintenance/X64_COMPOSITE_KEYS_SCOPING_V1.md, rulings K-a..K-k). Test-only, written FIRST, in the PKPOLICY shape. The plan measured that a field marked UNIQUE (SET UNIQUE FIELD <f> ON) is checked by no write path -- only VALIDATE UNIQUE finds a duplicate afterwards -- that APPEND mints a number into a blank UNIQUE field whatever its type, and that a key of several fields (Chinook PlaylistTrack, Cascade PO_Lines) cannot be declared. Part A, nine guards KEYS_G1..G9, must read green on every build: each proves a verb really writes (REPLACE of a non-key field, SQLSEL INSERT/UPDATE, legacy INSERT/UPDATE, IMPORTSQL, DDL VALIDATE and DDL CREATE of a one-field key with a two-field unique index declared), so an arm that reads 'refused' from a write not happening cannot be fooled by a verb that did nothing. Part B, eleven acceptance arms KEYS_T1..T11, state the TARGET: a write that repeats a UNIQUE value is refused on REPLACE, SQLSEL INSERT, SQLSEL UPDATE, legacy INSERT, legacy UPDATE and IMPORTSQL (whole import, nothing written) (K-f); APPEND leaves a blank UNIQUE C field blank (K-h); DDL VALIDATE accepts and DDL CREATE builds a two-field primary key (K-a, K-d); DDL CREATE refuses seed rows that repeat a two-field primary key or a two-field unique index, nothing written (K-f, K-g). T10 counts only when T9 is green: with no two-field key at all its table is refused for the wrong reason. KeysPolicyV1 is a ratchet in both directions on kKeysAcceptanceExpected (0 at K0; 2 at K1, 2026-12-23 PT, when T8 and T9 went green), so each phase that turns arms green bumps it in its own PR. KEYS_P1 prints what APPEND wrote into the blank UNIQUE field (measured '1' at K0) and is not graded. NOT CLAIMED: ODBC driver and XWP server writes (ODBC_DRIVER regression, sqld tests), BROWSE, COPY/SORT PRESERVE and NULLS DISTINCT (K3 adds them once K1 gives the syntax). K1 moved DDL_PRIMARY_KEY DPK-T1/T5 from refusing a two-field key to refusing a repeated key field. G10/G11 (DQ-0261) grade the once-per-table SID notice. G12 (K1) reads DESCRIBE of KPT (PK 1/2, PK 2/2 and the primary key line); G13 (K1 second part) declares the two-field UNIQUE key UQ_PO_LINE in KPU.schema.json \"keys\", stores it in ukdb/schemas (SYSKEY + SYSKEYFLD) and reads it back in DESCRIBE, declared, not enforced. Fixture systems/keys_fixture; its tables are erased at both ends; mints no workspace catalog row. Explicit-run while Part B is red.",
         false,
         false,
         RegressionValidator::KeysPolicyV1,
@@ -12429,6 +12429,33 @@ bool validate_keys_policy(const std::string& transcript)
             return false;
         }
     }
+    // G13 (K1 second part, 2026-12-23 PT): a two-field UNIQUE key declared in
+    // the schema's "keys" list is stored in the table's own database and
+    // DESCRIBE reports it, not enforced. A guard: it moves no arm.
+    {
+        std::vector<std::string> uq;
+        std::string uerr;
+        if (!transcript_block(transcript, "KEYS-UQ-BEGIN", "KEYS-UQ-END", uq, uerr)) {
+            std::cout << L << ": FAIL -- " << uerr << "\n";
+            return false;
+        }
+        const std::string want = "UQ_PO_LINE = PO_ID, LINE_NO (declared; duplicates are not refused yet)";
+        const std::string want_desc = "unique key UQ_PO_LINE: PO_ID, LINE_NO (declared; duplicates are not refused yet)";
+        bool valid = false, created = false, stored = false, described = false;
+        for (const auto& u : uq) {
+            if (u.find("DDL VALIDATE: OK") != std::string::npos) valid = true;
+            if (u.find("unique key " + want) != std::string::npos) created = true;
+            if (u.find("keys = 1 written, 0 unchanged") != std::string::npos) stored = true;
+            if (u.find(want_desc) != std::string::npos) described = true;
+        }
+        if (!valid || !created || !stored || !described) {
+            std::cout << L << ": FAIL -- Part A guard KEYS_G13 red: the two-field UNIQUE key UQ_PO_LINE "
+                         "of KPU was not validated, stored and described as declared, not enforced ("
+                      << (valid ? "" : "VALIDATE ") << (created ? "" : "CREATE ")
+                      << (stored ? "" : "stored ") << (described ? "" : "DESCRIBE") << ")\n";
+            return false;
+        }
+    }
     // T10 READS 'REFUSED' FROM A TABLE NOT APPEARING, and while no two-field
     // key can be declared at all its table is refused for the wrong reason.
     // It counts only once T9 proves a two-field key table can be built.
@@ -12455,10 +12482,10 @@ bool validate_keys_policy(const std::string& transcript)
         }
         return false;
     }
-    std::cout << L << ": PASS -- 12/12 guards green; " << green
+    std::cout << L << ": PASS -- 13/13 guards green; " << green
               << " of 11 key arms green, as recorded (DQ-0149 K1: a two-field primary key "
-                 "is declared and built; no write path checks a key yet, and APPEND mints "
-                 "into a blank UNIQUE field).\n";
+                 "and a two-field UNIQUE key are declared and reported; no write path checks "
+                 "a key yet, and APPEND mints into a blank UNIQUE field).\n";
     return true;
 }
 

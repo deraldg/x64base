@@ -271,3 +271,25 @@ postgresql.org/about/featurematrix/detail/392/ (UNIQUE NULLS NOT DISTINCT).
   - Left for the second K1 PR: UNIQUE keys over several fields in SYSKEY/SYSKEYFLD and
     the harvest/DIFF COPY. Left for later phases: XWP META kind 3 and server row
     identity (K4), COPY carrying a composite key, the IDENTITY bit (K3).
+- 2026-12-23 PT, K1 second part: UNIQUE keys over 1..15 fields, declared and
+  reported, not enforced.
+  - Stored in the table's own database (the nearest `schemas/` folder up from the
+    table, as the rule and display catalogs find it) as `SYSKEY` (one row per key
+    version: TABLE_NAME, KEY_NAME, KEY_KIND = UNIQUE, NULLS = D) and `SYSKEYFLD`
+    (one row per part: KEY_SEQ 1..N, FIELD_NAME). Superseded versions stay as
+    ACTIVE = F history. Code: `include/cli/key_catalog.hpp`, `src/cli/key_catalog.cpp`.
+  - Declared by a DDL schema's `keys` list (`{"name": "UQ_POLINE", "fields": [...]}`):
+    VALIDATE checks name (identifier, at most 32, not `PK_*`, once), fields (declared,
+    once each, no memo/blob, lengths + 1 each <= 511); CREATE stores them after the
+    table and its display properties, and `.ddl.json` carries them with
+    `enforced: false`. A table with no database is refused with the reason.
+  - `indexes[].unique` stays metadata only (73 schemas use it); turning those into
+    keys is K5's data step.
+  - DESCRIBE prints `unique key NAME: A, B (declared; duplicates are not refused yet)`
+    and `AS JSON` a `keys` list; DESCRIBE DATABASE a `keys` list per table and a text
+    line. Both appear only when a table has keys, so existing outputs are unchanged.
+  - KEYS guard G13 (fixture `keys_fixture/KPU.schema.json`, own database
+    `keys_fixture/ukdb/`). `schema_json_v1.schema.json` now allows 1..15
+    `primary_key` names and documents `keys`.
+  - Not yet: MINIDB travel (WORKSPACE SAVE ... MINIDB carries SYSRULE/SYSRULEBIND but
+    not SYSKEY/SYSKEYFLD), ODBC SQLStatistics rows, DDICT/harvest and DIFF COPY.
