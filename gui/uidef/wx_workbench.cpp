@@ -19,6 +19,7 @@
 #include "ui_text_settings.hpp"   // one text size for the house apps
 #include "uidef_data_session.hpp" // shared grids phase 2: the seam over this session
 #include "uidef_grid.hpp"         // shared grids phase 2: the grid the Cascade app uses
+#include "wx_agent_chart.hpp"     // agent objects A2: Agents menu, chart dialog, output window
 #include <cstdlib>
 #include <wx/aboutdlg.h>
 #include <wx/listctrl.h>
@@ -217,6 +218,15 @@ class Workbench : public wxEvtHandler {
     std::string m3_error_;
     bool browse_smoke_{}, browse_smoke_ok_{true};
     unsigned browse_smoke_step_{};
+    // Agents menu (AIF-204 A2): the command whose result opens the output
+    // window, and the chart smoke (--chart-smoke --table-source T --chart-by F).
+    std::string agent_command_;
+    bool agent_pending_{};
+    wxWindowRef agent_window_;
+    bool chart_smoke_{}, chart_smoke_ok_{true};
+    unsigned chart_smoke_step_{};
+    std::string chart_by_{"MAJOR"};
+    bool chart_smoke_png_{};
     fs::path table_source_;
     fs::path edited_path_;
     bool save_smoke_{}, save_smoke_ok_{true};
@@ -532,6 +542,8 @@ public:
             else if (arg == "--close-during-read") close_while_reading_ = true;
             else if (arg == "--live-smoke") live_smoke_ = true;
             else if (arg == "--browse-smoke") browse_smoke_ = true;
+            else if (arg == "--chart-smoke") chart_smoke_ = true;
+            else if (arg == "--chart-by" && i + 1 < wxTheApp->argc) chart_by_ = wxString(wxTheApp->argv[++i]).ToStdString();
             else if (arg == "--edit-smoke") edit_smoke_ = true;
             else if (arg == "--save-smoke") save_smoke_ = true;
             else if (arg == "--memo-image-smoke") memo_image_smoke_ = true;
@@ -1218,6 +1230,60 @@ public:
         dynamic_cast<wxNotebook*>(wxWindow::FindWindowByName("MAIN", frame_))->SetSelection(1);
         dynamic_cast<wxNotebook*>(wxWindow::FindWindowByName("LIVE_DETAILS", frame_))->SetSelection(2);
         submit_live(std::move(request));
+    }
+    // ---- Agents menu (AIF-204 A2) ---------------------------------------
+    // Runs the in-line AGENT command through the session, like the command
+    // box, and opens the output window when the result comes back.
+    void run_agent(const std::string& command) {
+        if (command.empty() || closing_ || live_pending_.valid() || field_pending_.valid() || memo_target_pending_.valid()) return;
+        Request r; r.action = Action::Command; r.name = command;
+        agent_command_ = command; agent_pending_ = true;
+        status_->SetLabel(wstr("Running " + command + " ..."));
+        submit_live(std::move(r));
+    }
+    uidef::agents::ChartChoices chart_choices() const {
+        uidef::agents::ChartChoices c;
+        for (const auto& area : live_.areas)
+            if (area.workspace == live_.desk.current_handle && !area.name.empty()) {
+                std::string n = area.name;
+                for (char& ch : n) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+                if (std::find(c.tables.begin(), c.tables.end(), n) == c.tables.end()) c.tables.push_back(n);
+            }
+        if (live_.table.open) {
+            c.table = live_.table.name;
+            for (char& ch : c.table) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+            for (const auto& f : live_.table.fields) c.fields.push_back(f.name);
+        } else if (!c.tables.empty()) c.table = c.tables.front();
+        return c;
+    }
+    void agent_action(const std::string& action) {
+        if (closing_ || workflow_dialog_ || live_pending_.valid()) return;
+        if (action == "chart") {
+            const auto c = chart_choices();
+            if (c.tables.empty()) { status_->SetLabel("Open a table first (Workspace > Open tables), then chart it."); return; }
+            run_agent(uidef::agents::ask_chart(frame_, c));
+        } else if (action == "diagram") run_agent("AGENT MERMAID ALL");
+        else if (action == "list") run_agent("AGENT LIST");
+    }
+    void advance_chart_smoke() {
+        chart_smoke_ok_ = chart_smoke_ok_ && live_.ok();
+        switch (chart_smoke_step_++) {
+        case 0: { Request r; r.action = Action::OpenCopy; r.path = table_source_; submit_live(r); return; }
+        case 1: {
+            const auto c = chart_choices();
+            chart_smoke_ok_ = chart_smoke_ok_ && !c.tables.empty();
+            if (c.tables.empty()) { capture_delay_ = 6; return; }
+            run_agent("AGENT MERMAID " + c.tables.front() + " BY " + chart_by_ + " PIE"); return;
+        }
+        default: {
+            auto* win = dynamic_cast<wxFrame*>(agent_window_.get());
+            const auto mmd = uidef::agents::written_file(live_.transcript, live_path("TMP") / "agents");
+            chart_smoke_ok_ = chart_smoke_ok_ && win && !mmd.empty() && fs::is_regular_file(mmd) &&
+                wxWindow::FindWindowByName("AGENT_TEXT", win) != nullptr;
+            chart_smoke_png_ = wxWindow::FindWindowByName("AGENT_IMAGE", win) != nullptr;
+            capture_delay_ = 12; return;
+        }
+        }
     }
     void live_action(const std::string& action) {
         if (closing_ || workflow_dialog_ || live_pending_.valid() || field_pending_.valid() || memo_target_pending_.valid()) return;
@@ -2352,7 +2418,7 @@ private:
             switch (m1_step_++) {
             case 0: {
                 auto* bar = frame_->GetMenuBar();
-                check(bar && bar->GetMenuCount() == 7, "Seven native menu headings including Record");
+                check(bar && bar->GetMenuCount() == 8, "Eight native menu headings including Record and Agents");
                 const std::vector<wxString> labels{"File", "Workspace", "Table", "View", "Tools", "Help"};
                 for (unsigned i = 0; i < labels.size(); ++i) check(bar->GetMenuLabelText(i) == labels[i], "Native menu order");
                 menu("MI3_1");
@@ -2714,8 +2780,14 @@ private:
             // ChangeSelection sends no page event: read a shared grid that was
             // filled while its page was hidden, now that it shows.
             if (shared_grid_) uidef::grid::fill_if_pending(table_rows_);
+            if (agent_pending_) {
+                agent_pending_ = false;
+                agent_window_ = uidef::agents::show_output(frame_, agent_command_, live_.transcript,
+                                                           live_path("TMP") / "agents");
+            }
             if (live_smoke_) advance_live_smoke();
             if (browse_smoke_) advance_browse_smoke();
+            if (chart_smoke_) advance_chart_smoke();
             if (edit_smoke_) advance_edit_smoke();
             if (image_loading_) {
                 image_loading_ = false;
@@ -2879,7 +2951,7 @@ private:
                         list_->SetSelection(static_cast<int>(i)); selection(); break;
                     }
                 if (image_smoke_ || export_smoke_) image_action("inspect");
-                else if (!live_smoke_ && !browse_smoke_ && !edit_smoke_ && !save_smoke_ && !memo_image_smoke_ && !store_smoke_ && !navigation_smoke_ && !paths_smoke_ && !loadview_smoke_ && !openload_smoke_ && !m1_smoke_ && !catalog_flow_smoke_ && !m3_smoke_) capture_delay_ = 6;
+                else if (!live_smoke_ && !browse_smoke_ && !chart_smoke_ && !edit_smoke_ && !save_smoke_ && !memo_image_smoke_ && !store_smoke_ && !navigation_smoke_ && !paths_smoke_ && !loadview_smoke_ && !openload_smoke_ && !m1_smoke_ && !catalog_flow_smoke_ && !m3_smoke_) capture_delay_ = 6;
             }
         }
         if (catalog_refresh_queued_ && !pending_.valid()) { catalog_refresh_queued_ = false; refresh(); }
@@ -3013,6 +3085,16 @@ private:
                 const auto path = capture_.parent_path() / (capture_.stem().string() + "-menus.png");
                 image_ok = full.SaveFile(wstr(path.string()), wxBITMAP_TYPE_PNG) && image_ok;
             }
+            if (chart_smoke_ && agent_window_) {
+                // The agent output window is its own top-level frame: capture it beside the main one.
+                auto* win = dynamic_cast<wxWindow*>(agent_window_.get());
+                const auto outer = win->GetClientSize(); wxBitmap shot(outer.x, outer.y);
+                wxMemoryDC dest(shot); wxClientDC from(win);
+                image_ok = dest.Blit(0, 0, outer.x, outer.y, &from, 0, 0) && image_ok;
+                dest.SelectObject(wxNullBitmap);
+                const auto path = capture_.parent_path() / (capture_.stem().string() + "-chart.png");
+                image_ok = shot.SaveFile(wstr(path.string()), wxBITMAP_TYPE_PNG) && image_ok;
+            }
             // A hidden desktop can return a successful blit of an all-black
             // surface. Such an artifact does not establish visible rendering.
             const auto pixels = bitmap.ConvertToImage();
@@ -3027,7 +3109,7 @@ private:
         const bool layout_ok = size.x >= 400 && size.y >= 250;
         const bool ok = navigator_ok && snapshot_.ok() && !snapshot_.entries.empty() && selected_ &&
             identity_->GetItemCount() > 0 && image_ok && layout_ok && history_ok_ && filter_ok_ &&
-            live_.ok() && (!live_smoke_ || live_smoke_ok_) && (!browse_smoke_ || browse_smoke_ok_) && (!edit_smoke_ || edit_smoke_ok_) &&
+            live_.ok() && (!live_smoke_ || live_smoke_ok_) && (!browse_smoke_ || browse_smoke_ok_) && (!chart_smoke_ || chart_smoke_ok_) && (!edit_smoke_ || edit_smoke_ok_) &&
             (!save_smoke_ || save_smoke_ok_) &&
             (!memo_image_smoke_ || memo_image_ok_) &&
             (!export_smoke_ || (export_smoke_ok_ && !live_.exported_image.empty())) &&
@@ -3054,6 +3136,7 @@ private:
             << "\nlive_smoke=" << live_smoke_ << "\nlive_workspaces=" << live_.desk.workspace_count
             << "\nlive_areas=" << live_.areas.size() << "\nlive_error=" << live_.error
             << "\nbrowse_smoke=" << browse_smoke_ << "\nbrowse_ok=" << browse_smoke_ok_
+            << "\nchart_smoke=" << chart_smoke_ << "\nchart_ok=" << chart_smoke_ok_ << "\nchart_png=" << chart_smoke_png_
             << "\nedit_smoke=" << edit_smoke_ << "\nedit_ok=" << edit_smoke_ok_
             << "\nsave_smoke=" << save_smoke_ << "\nsave_ok=" << save_smoke_ok_ << "\nsaved_image=" << saved_path_.string()
             << "\nmemo_image_smoke=" << memo_image_smoke_ << "\nmemo_image_ok=" << memo_image_ok_
@@ -3098,6 +3181,8 @@ void uidef_register(uidef::Runtime& runtime) {
         runtime.host("paths." + action, [action] { if (auto p = active.lock()) p->paths_action(action); });
     for (const std::string action : {"inspect", "hydrate", "child", "open", "export", "saved", "tables"})
         runtime.host("image." + action, [action] { if (auto p = active.lock()) p->image_action(action); });
+    for (const std::string action : {"chart", "diagram", "list"})
+        runtime.host("agent." + action, [action] { if (auto p = active.lock()) p->agent_action(action); });
     for (const std::string action : {"new", "child", "switch", "open", "close", "area", "refresh", "command", "save", "open_workspace", "load_workspace", "run_script"})
         runtime.host("session." + action, [action] { if (auto p = active.lock()) p->live_action(action); });
     for (const std::string action : {"top", "previous", "next", "refresh", "select", "value", "edit", "commit", "rollback", "image", "store_image",
