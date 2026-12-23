@@ -34,6 +34,7 @@
 //     (sqlsel_statement.cpp): + - * / over N/F fields and number literals,
 //     x / 0 is 0, a blank field reads 0. A NULL operand, or a cell the copy
 //     does not hold as a number and that is not blank, is not answered here.
+#include "cli/expr/exact_decimal.hpp"
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -70,6 +71,23 @@ struct TypedBatch {
         return nullptr;
     }
 };
+
+// The whole number v * 10^decimals of a double read from decimal text of at
+// most `decimals` decimals. False when the digits cannot be told from the
+// double: more than 15 of them, or more decimals than that.
+// `power` is 10^decimals (scale_power).
+inline double scale_power(int decimals) {   // 0: a scale this does not take
+    return decimals < 0 || decimals > 15 ? 0.0 : static_cast<double>(exact_detail::kPow10[decimals]);
+}
+inline bool whole_at_scale(double v, double power, std::int64_t& out) noexcept {
+    const double t = v * power;
+    if (!(t < 1e15 && t > -1e15) || power == 0.0) return false;
+    const std::int64_t w = static_cast<std::int64_t>(t < 0.0 ? t - 0.5 : t + 0.5);
+    // w / power, one correctly rounded division, is the double of that decimal.
+    if (static_cast<double>(w) / power != v) return false;
+    out = w;
+    return true;
+}
 
 // The number a 'N' or 'D' cell holds (D: YYYYMMDD as a number).
 double batch_number(const BatchColumn& c, std::uint32_t row);
@@ -113,6 +131,18 @@ public:
     bool compute(const TypedBatch& batch, const std::vector<std::uint32_t>& selection,
                  const BlankCheck& blank, bool round_as_text,
                  std::vector<double>& out, std::string* why) const;
+
+    // DQ-0235 step 3: every operand is an N field or a plain number and there
+    // is no division, so the row path adds decimal digits. compute_exact then
+    // answers in compute's place, in whole numbers at scale().
+    bool exact() const;
+    int scale() const;
+    // Fills `digits` when every value of the batch fits 64 bits, else `wide`;
+    // the other is left empty. Throws ExactOverflow past 38 digits. A value
+    // of more than 15 digits, which the copy holds rounded, is not answered.
+    bool compute_exact(const TypedBatch& batch, const std::vector<std::uint32_t>& selection,
+                       const BlankCheck& blank, std::vector<std::int64_t>& digits,
+                       std::vector<ExactDecimal>& wide, std::string* why) const;
 
 private:
     struct Impl;

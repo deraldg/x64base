@@ -685,7 +685,7 @@ Hash-join buckets still use the double, because the exact test follows.
 `SQLSEL_LONG_DIGITS` (31 row sets against SQLite, plus three COUNT FOR
 counts and two column copy counts) is explicit-run.
 
-**Exact decimals** (2026-12-22, DQ-0235 step 1; plan and rules in
+**Exact decimals** (2026-12-22, DQ-0235 steps 1 to 3; plan and rules in
 `docs/maintenance/X64BASE_EXACT_DECIMAL_PLAN_V1.md`). `exact_number()` in
 `src/cli/expr/eval.cpp` gives an expression's exact value, or false when it only
 has a double: numbers as written, N, Y and I fields, `ROUND`, and `+ - *`, CASE
@@ -696,11 +696,19 @@ looks at the digits only on a tie. The number itself is
 has no 128-bit integer) and a scale; past 38 it throws `ExactOverflow`, which
 refuses the statement. The parser's folded constants keep their digits.
 `TupleColumn::exact_digits` marks a computed column whose text is the value.
-**Not yet exact:** aggregate arguments (`PreparedNumeric`), SUM and AVG (step 2),
-the column copy (step 3), `?` / CALC / REPLACE (step 4). Unit test
+Aggregates: `column_sums_exactly()` says whether a column's cells are digits
+(N, Y, I, or `exact_digits`). SUM and AVG then add with `exact_add`, by group and
+in windows, and `exact_average` divides the total once; `PreparedNumeric` works
+an exact argument out in digits. The column copy holds doubles, so
+`whole_at_scale` turns each back into the whole number at the field's scale and
+checks it; past 15 digits the statement goes to the rows.
+`BatchNumeric::compute_exact` runs a block in 64-bit whole numbers while the
+block's largest values say they fit, else row by row in `ExactDecimal`.
+**Not yet exact:** `?` / CALC / REPLACE and the SUM and AVG commands' totals
+(step 4). Unit test
 `dottalkpp_exact_decimal_test` (cases answered by Python's decimal module), spec
-`SQLSEL_EXACT_DECIMAL` (16 row sets against SQLite working in whole cents, three
-COUNT FOR counts, four refusals), explicit-run.
+`SQLSEL_EXACT_DECIMAL` (23 row sets against SQLite working in whole cents, three
+COUNT FOR counts, seven refusals, one answer from the column copy), explicit-run.
 
 **Joins over relations** (2026-12-11). `SQLSEL_DERIVED` (14 row sets) and
 `SQLSEL_COMMA_JOIN` (12 row sets, an intentional cross product, a WHERE

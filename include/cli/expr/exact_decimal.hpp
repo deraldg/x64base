@@ -333,6 +333,58 @@ inline ExactDecimal exact_round(const ExactDecimal& d, int places) {
     return w.decimal(places < 0 ? 0 : places, d.negative);
 }
 
+// total / count to `places` after the point, half away from zero: AVG divides
+// the exact total once, at the end (rule 3). `count` is not 0.
+inline ExactDecimal exact_average(const ExactDecimal& total, std::uint64_t count, int places) {
+    using namespace exact_detail;
+    if (total.is_zero()) return ExactDecimal{};
+    // floor(N / D + 1/2) = floor(floor(floor((2N + D) / count) / 10^down) / 2),
+    // D = count * 10^down. A count past 32 bits is divided bit by bit.
+    Wide n(total), d;
+    d.w[0] = static_cast<std::uint32_t>(count);
+    d.w[1] = static_cast<std::uint32_t>(count >> 32);
+    for (int i = total.scale; i < places; ++i) n.mul_small(10);
+    const int down = total.scale > places ? total.scale - places : 0;
+    for (int i = 0; i < down; ++i) d.mul_small(10);
+    n.mul_small(2);
+    n.add(d);
+    if (count >> 32) {
+        Wide q, r;
+        const Wide by(ExactDecimal{0, count, 0, false});
+        for (int bit = Wide::kLimbs * 32 - 1; bit >= 0; --bit) {
+            r.mul_small(2, (n.w[bit / 32] >> (bit % 32)) & 1u);
+            q.mul_small(2);
+            if (r.compare(by) >= 0) { r.sub(by); q.w[0] |= 1u; }
+        }
+        n = q;
+    } else {
+        n.div_small(static_cast<std::uint32_t>(count));
+    }
+    for (int i = 0; i < down; ++i) n.div_small(10);
+    n.div_small(2);
+    return n.decimal(places, total.negative);
+}
+
+// A running total of 64-bit whole numbers that all stand at one scale (the
+// column copy's SUM): 128 bits, so no row count overflows it.
+struct ExactTotal {
+    std::uint64_t hi = 0, lo = 0;   // two's complement
+    void add(std::int64_t v) noexcept {
+        const std::uint64_t u = static_cast<std::uint64_t>(v);
+        lo += u;
+        hi += (v < 0 ? ~0ull : 0ull) + (lo < u ? 1 : 0);
+    }
+    ExactDecimal decimal(int scale) const {
+        ExactDecimal d;
+        d.negative = (hi >> 63) != 0;
+        d.hi = d.negative ? ~hi + (lo == 0 ? 1 : 0) : hi;
+        d.lo = d.negative ? ~lo + 1 : lo;
+        d.scale = d.is_zero() ? 0 : scale;
+        if (!exact_detail::fits(d.hi, d.lo)) throw ExactOverflow();
+        return d;
+    }
+};
+
 // The decimal text. At least `min_decimals` after the point, and more only
 // when the value has them (rule 7); min_decimals 0 shows no trailing zeros.
 inline std::string exact_to_text(const ExactDecimal& d, int min_decimals = 0) {

@@ -4736,10 +4736,10 @@ bool validate_sqlsel_long_digits(const std::string& transcript)
     return true;
 }
 
-// DQ-0235 step 1 (2026-12-22 PT): exact decimal arithmetic.
+// DQ-0235 steps 1 to 3 (2026-12-22 PT): exact decimal arithmetic, SUM and AVG.
 bool validate_sqlsel_exact_decimal(const std::string& transcript)
 {
-    static constexpr std::array<SqlselOraclePair, 16> pairs{{
+    static constexpr std::array<SqlselOraclePair, 23> pairs{{
         {"ED-S01", "ED-O01", false},  // + - * over N fields
         {"ED-S02", "ED-O02", false},  // ROUND, CAST AS DECIMAL and CAST AS INT, half away from zero
         {"ED-S03", "ED-O03", false},  // WHERE: 0.10 * 3 is 0.3
@@ -4756,6 +4756,13 @@ bool validate_sqlsel_exact_decimal(const std::string& transcript)
         {"ED-S14", "ED-O14", false},  // ROUND of a B field and of a quotient, read at 15 digits
         {"ED-S15", "ED-O15", false},  // ROUND to hundreds
         {"ED-S16", "ED-O16", false},  // UPDATE stores the exact product
+        {"ED-S17", "ED-O17", false},  // SUM and AVG: 17 digits, a product, and half a unit away from zero
+        {"ED-S18", "ED-O18", false},  // HAVING compares the exact totals
+        {"ED-S19", "ED-O19", false},  // running SUM and AVG in a window
+        {"ED-S20", "ED-O20", false},  // DISTINCT, MIN, MAX, and arithmetic over two totals
+        {"ED-S21", "ED-O21", false},  // the total of a derived table's computed column
+        {"ED-S22", "ED-O22", false},  // the column copy adds the same digits
+        {"ED-S23", "ED-O23", false},  // a 17-digit total is left to the rows
     }};
     if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_EXACT_DECIMAL", pairs)) return false;
     // COUNT FOR prints a bare number per line.
@@ -4774,13 +4781,28 @@ bool validate_sqlsel_exact_decimal(const std::string& transcript)
         return false;
     }
     const std::size_t refused = transcript_count(transcript, "needs more than 38 digits; refusing");
-    if (refused != 4) {
+    if (refused != 7) {
         std::cout << "SQLSEL_EXACT_DECIMAL: FAIL -- " << refused
-                  << " of 4 statements past 38 digits refused.\n";
+                  << " of 7 statements past 38 digits refused.\n";
         return false;
     }
-    std::cout << "SQLSEL_EXACT_DECIMAL: PASS -- 16/16 row sets equal SQLite's whole numbers; "
-                 "COUNT FOR 3/3; 4/4 refusals past 38 digits.\n";
+    // Steps 2 and 3: the copy answers the first aggregate itself and leaves
+    // the 17-digit one to the rows.
+    lines.clear();
+    if (!transcript_block(transcript, "ED-COPY-BEGIN", "ED-COPY-END", lines, error)) {
+        std::cout << "SQLSEL_EXACT_DECIMAL: FAIL -- " << error << "\n";
+        return false;
+    }
+    std::size_t from_copy = 0;
+    for (const std::string& line : lines)
+        if (line.find("SQLSEL aggregate read from the column copy") != std::string::npos) ++from_copy;
+    if (from_copy != 1) {
+        std::cout << "SQLSEL_EXACT_DECIMAL: FAIL -- " << from_copy
+                  << " aggregate(s) read from the column copy, expected 1 of 2.\n";
+        return false;
+    }
+    std::cout << "SQLSEL_EXACT_DECIMAL: PASS -- 23/23 row sets equal SQLite's whole numbers; "
+                 "COUNT FOR 3/3; 7/7 refusals past 38 digits; column copy 1/1.\n";
     return true;
 }
 
