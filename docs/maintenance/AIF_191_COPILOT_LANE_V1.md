@@ -72,7 +72,12 @@ GitHub Copilot's PR 23 was closed without changes. The owner's card of
 * Both workflows run on push to `development` and on every PR into it.
 * Windows checkout failed because tracked paths under `docs/messaging/apply`
   are longer than 260 characters; the jobs now set `core.longpaths` first.
-* The demo tests need the staged runtime in `dottalkpp/bin`; the jobs stage it.
+* The demo tests need an index engine and the staged runtime in
+  `dottalkpp/bin`. `build-windows.yml` has both and stages it; the index-free
+  core builds no longer register them.
+* The first runs found two breaks on `development`: the index-free build could
+  not link `x64base_sqld`, and the golden table files still listed the `.dtx`
+  files that DQ-0239 stopped creating beside FoxPro tables. Both are fixed.
 * `build-windows.yml` builds the test programs as well, and a failing ctest
   now fails the job.
 

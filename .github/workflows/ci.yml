@@ -119,13 +119,6 @@ jobs:
           key: vcpkg-${{ runner.os }}-${{ github.job }}-${{ hashFiles('vcpkg.json') }}
       - name: Build
         run: cmake --build --preset core-vcpkg --parallel
-      # The demo tests replay the staged runtime exe (dottalkpp/bin, beside its
-      # .ini), not the one in the build tree. See src/CMakeLists.txt, Demos.
-      - name: Stage the runtime for the demo tests
-        shell: pwsh
-        run: |
-          Copy-Item build/core-vcpkg/src/dottalkpp.exe dottalkpp/bin/ -ErrorAction Stop
-          Copy-Item build/core-vcpkg/src/*.dll dottalkpp/bin/
       - name: Test
         run: ctest --preset core-vcpkg
       - name: Install release shape
@@ -182,9 +175,5 @@ jobs:
           key: vcpkg-${{ runner.os }}-${{ github.job }}-${{ hashFiles('vcpkg.json') }}
       - name: Build
         run: cmake --build --preset core-vcpkg --parallel
-      # The demo tests replay the staged runtime exe (dottalkpp/bin, beside its
-      # .ini), not the one in the build tree. See src/CMakeLists.txt, Demos.
-      - name: Stage the runtime for the demo tests
-        run: cp build/core-vcpkg/src/dottalkpp dottalkpp/bin/
       - name: Test
         run: ctest --preset core-vcpkg
