@@ -134,11 +134,11 @@ struct Wide {
     ExactDecimal decimal(int scale, bool negative) const {
         Wide v = *this;
         for (;;) {
-            bool small = true;
-            for (int i = 4; i < kLimbs; ++i) small = small && v.w[i] == 0;
+            bool narrow = true;   // not "small": rpcndr.h (Windows) defines that as char
+            for (int i = 4; i < kLimbs; ++i) narrow = narrow && v.w[i] == 0;
             const std::uint64_t lo = v.w[0] | (static_cast<std::uint64_t>(v.w[1]) << 32);
             const std::uint64_t hi = v.w[2] | (static_cast<std::uint64_t>(v.w[3]) << 32);
-            if (small && fits(hi, lo)) {
+            if (narrow && fits(hi, lo)) {
                 ExactDecimal d;
                 d.hi = hi; d.lo = lo; d.scale = scale; d.negative = negative && (hi | lo) != 0;
                 return d;
