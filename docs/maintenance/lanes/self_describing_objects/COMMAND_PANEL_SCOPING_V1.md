@@ -97,6 +97,22 @@ Each is one pull request and needs its own go.
 | 3 | The Workbench tab: forms, blanks, command line, Copy, Run, buffer grid | M | **a test verb added only to the contract appears in the tab with no GUI edit**; Workbench smoke and a screenshot |
 | 4 | TUPVALIDATE and TUPEXPORT join | S | each has a regression spec first; today neither has one |
 
+Step 1 was built 2026-12-22 PT. What it settled for step 3:
+
+- The JSON gives each form twice over: `parts`, the line as words, blanks and
+  options in order (enough to build the command line again), and `arguments`,
+  the blanks with DESCRIBE FUNCTION's keys plus `choices`. A contract does not
+  declare types, so `type` is null.
+- A choice such as `A|B` is read only between single words, and last inside
+  `[ ]`. `[ALL|NEXT <n>]` can mean two things, so it is refused.
+- Over all 1,571 usage lines in `src`, 1,294 (82 percent) read as forms. The
+  first count, 88 percent, took lower-case prose lines for forms. TUPTALK,
+  TUPEXPORT and TUPVALIDATE still read completely.
+- The published HELP store has to be rebuilt on Windows before it carries
+  TUPTALK's new ADD lines and any command's `effect` and `mutates`. Until then
+  DESCRIBE COMMAND shows the older lines and warns that it does not know what
+  the command changes.
+
 Steps 1 and 2 are useful without the GUI: scripts, agents and the web tools could
 ask what a command accepts. No step touches engine core (`src/xbase`).
 

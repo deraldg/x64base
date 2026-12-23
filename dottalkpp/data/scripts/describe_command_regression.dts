@@ -1,0 +1,65 @@
+; ============================================================
+; DESCRIBE_COMMAND -- WHAT A COMMAND ACCEPTS, AS DATA (DQ-0069 step 1,
+; 2026-12-22)
+;
+; WHY THIS EXISTS. A panel that builds itself from a command's usage lines is
+; only as good as what the engine says about those lines. The spec builds a
+; PRIVATE HELP store from two sources, so it grades today's contracts and not
+; the age of the committed store:
+;   src/cli/cmd_tuptalk.cpp                      the real TUPTALK contract
+;   systems/describe_command_fixture/...         a sample with refused lines
+;
+; WHAT IS ASSERTED. DescribeCommandV1 grades:
+;   DC-T1  TUPTALK: every form in contract order, its blanks, the pick list
+;          for the field type, and effect/mutates from the store. A changed
+;          usage line changes a form in the panel, so this block is meant to
+;          fail when somebody edits one.
+;   DC-T2  the sample: optional and repeated blanks, and four lines refused
+;          with a reason and shown as text.
+;   DC-T3  an alias, and the refusals: an unknown command, part of a name (HELP
+;          matches those, DESCRIBE does not), a command with no contract in the
+;          store, FIT, AS TABLE, no name.
+;   DC-T4  the describe_v1 JSON of the sample, parsed.
+;   DC-T5  CMDHELP does not show the new effect and mutates rows.
+;
+; NOT CLAIMED: that a form RUNS. DESCRIBE reads text; it executes nothing.
+; Needs the source tree (../../src beside data). Leaves the private store in
+; data/tmp, which is untracked and overwritten by the next run.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+CMDHELP BUILD ../tmp/describe_command_help ../../src/cli/cmd_tuptalk.cpp systems/describe_command_fixture/describe_command_sample.cpp
+SET PATH HELP tmp/describe_command_help
+
+FORMULA "DESCRIBE-COMMAND-BEGIN"
+
+FORMULA "DC-T1-BEGIN"
+DESCRIBE COMMAND tuptalk
+FORMULA "DC-T1-END"
+
+FORMULA "DC-T2-BEGIN"
+DESCRIBE COMMAND DSCSAMPLE
+FORMULA "DC-T2-END"
+
+FORMULA "DC-T3-BEGIN"
+DESCRIBE COMMAND DSCS
+DESCRIBE COMMAND NOSUCH
+DESCRIBE COMMAND DSCSAM
+DESCRIBE COMMAND GOTO
+DESCRIBE COMMAND TUPTALK FIT 80x25
+DESCRIBE COMMAND TUPTALK AS TABLE OUT
+DESCRIBE COMMAND
+FORMULA "DC-T3-END"
+
+FORMULA "DC-T4-BEGIN"
+DESCRIBE COMMAND DSCSAMPLE AS JSON
+FORMULA "DC-T4-END"
+
+FORMULA "DC-T5-BEGIN"
+CMDHELP DSCSAMPLE
+FORMULA "DC-T5-END"
+
+FORMULA "DESCRIBE-COMMAND-END"
+
+SET PATH HELP help
