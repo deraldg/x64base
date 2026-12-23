@@ -186,7 +186,7 @@ returns REFUSED with a plain sentence and its CODE half (if it has one) still wo
 | A2 | MERMAID charts (`BY field`) + interactive mode + SVG when mermaid-cli is present + wx GUI view | a chart of STUDENTS by MAJOR shown in the GUI |
 | A3 | CLEANUP TEMP with dry run, APPLY, trash, UNDO | spec proves dry-run, apply and undo restore byte-identical files |
 | A4 | `AGENT()` function in expressions/DotScript; TALK calls PRODUCE agents (folds into R3) | -- |
-| A5 | LOCAL_AI agents (first: the "interesting chart" proposer), pass runner and MCP hookups | -- |
+| A5 | LOCAL_AI agents (first: the "interesting chart" proposer, built: 9f), pass runner and MCP hookups (MCP waits on AIF-183) | -- |
 
 One PR per phase, small and stacked, no engine-core (`src/xbase`) edits.
 Timing: the engine is frozen for the comparison tests (tag `comparison-baseline-2026-12-15`), so
@@ -332,6 +332,46 @@ Owner "yes" 2026-12-22 PT. Queue item DQ-0268. Spec `REGRESSION RUN AGENT_CLEANU
 - Checked live in tmux against a stand-in model server on another port (DOTTALK_TALK_PORT): y ran
   the pie and printed it, n and Enter printed "TALK: not run.", and the request carried the agent
   block with the open table's fields.
+
+### 9f. Phase A5 step 1 as built (CHARTS, the first LOCAL_AI agent)
+
+Plan posted in the thread 2026-12-23 PT, under the owner's "proceed" of the same day.
+
+- `cli::house_ai` (include/cli/house_ai.hpp) is the one loopback client for the house model
+  server: port (DOTTALK_TALK_PORT, default 11434), endpoint, cloud-model check, default model
+  (DOTTALK_TALK_MODEL, default qwen3:8b), one HTTP call, the server's error text, and
+  `/api/version`. TALK's socket code moved into it unchanged; TALK keeps its own wrappers. BBS
+  CHAT is untouched (section 4a: it uses /api/generate and its own serial loop).
+- `AGENT CHARTS <alias> [NOAI] [ASK]`, PRODUCE, LOCAL_AI, in-line and interactive.
+  1. Measures the table with one SQLSEL statement, printed: `COUNT(*)` and
+     `COUNT(DISTINCT f)` of every C and L field (memo and numeric fields are not counted).
+  2. Rule candidates: a field with 2 to 12 values gives `AGENT MERMAID <A> BY <F>` (a pie of
+     counts) and, when the table has a numeric field, `... BAR SUM <first numeric field>`; at
+     most 6.
+  3. Unless NOAI, the house model gets the field list, the counts and the candidates and is
+     asked for at most 3, copied exactly, with one reason each, as JSON (`format: json`,
+     `think: false`, retried without `think` on a 400 that names it, 120 s). A pick that is not a
+     candidate is left out and counted, so the model cannot name a field that does not exist.
+     No server, a cloud model name, an error or no valid pick: the rule picks stand, and the
+     report says why.
+  4. Writes TMP/agents/<ALIAS>_charts.dts: a comment line with the reason, then the AGENT line,
+     for each pick. DOTSCRIPT draws them all. The run log's MESSAGE names the model, the
+     endpoint and the server version (two installs can share the port, section 4a).
+  5. ASK offers each pick y/N at a console (default No) and draws it with MERMAID; in a script
+     it says it drew nothing. With no arguments (interactive) it asks for the table, or takes
+     the only open one, and runs with ASK.
+- Spec: AGENT_MERMAID AGM-T16 (NOAI, so no server is needed), and AGM-T1/T6/T7 count three
+  agents. No spec count bump.
+- Checked live against a stand-in model server on another port: its picks were used, a made-up
+  field it named was left out and counted, a lower-case copy of a candidate matched, the request
+  carried the profile and candidates; with nothing on the port the rule picks stood; ASK at a
+  console drew the first pick on y and skipped the second on n; DOTSCRIPT of the written file
+  drew both. Not checked against a real model here (the cloud container has none).
+
+**A5 step 3, the MCP hookup, waits on AIF-183.** There is no MCP server in the tree yet (the
+backlog row only). When AIF-183 builds one, the agent catalog (SYSAGENT, or `AGENT LIST AS
+TABLE`) is the tool list: id, summary, inputs, effect. Only PRODUCE agents would be offered at
+first, the same rule TALK follows.
 
 ## 10. Credits
 
