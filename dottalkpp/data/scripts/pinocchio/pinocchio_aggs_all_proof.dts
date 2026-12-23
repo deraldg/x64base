@@ -8,7 +8,8 @@
 *  EXPECT (STUDENTS.GPA, 1,000,000 rows):
 *    Baseline SUM/AVG/MIN/MAX = 4 full scans (~17 s each, ~68 s total).
 *    AGGS ALL GPA -> one scan (~17 s), printing
-*      COUNT=1000000 SUM=2.99933e+06 AVG=2.99933 MIN=2 MAX=4
+*      COUNT=1000000, SUM about 2999330, AVG about 2.99933, MIN=2, MAX=4
+*      (exact digits since DQ-0235 step 4; before, SUM=2.99933e+06)
 *    i.e. same values, ~4x faster than running the four separately.
 *
 *  RUN (host):
@@ -40,7 +41,7 @@ AGGS ALL GPA FOR MAJOR = CSCI
 
 ECHO ============================================================
 ECHO AGGS ALL PROOF COMPLETE. Confirm:
-ECHO   B matches A: SUM 2.99933e+06, AVG 2.99933, MIN 2, MAX 4, COUNT 1000000.
+ECHO   B matches A: SUM about 2999330, AVG about 2.99933, MIN 2, MAX 4, COUNT 1000000.
 ECHO   B ELAPSED ~= ONE aggregate (~17 s), not the four combined (~68 s).
 ECHO   C COUNT = 90700 (predicate path matches COUNT FOR MAJOR = CSCI).
 ECHO ============================================================

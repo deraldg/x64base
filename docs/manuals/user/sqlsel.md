@@ -218,7 +218,8 @@ little low: it rounded to 1.00, and `DISCOUNT * 3 = 0.3` missed every 0.10.
   at 15 digits first, so a `B` field holding 1.005 also rounds to 1.01.
 - **The limit is 38 digits.** An exact result that needs more stops the
   statement with a message. Round one of the values to fewer decimals first.
-- `?`, `CALC`, `REPLACE` and the `SUM` and `AVG` commands' totals still use floating point.
+- `?`, `CALC`, `REPLACE` and the `SUM` and `AVG` commands work the same way: see
+  "Exact numbers" in [Core commands](core-commands.md).
 
 Since 2026-12-11 (TPC-DS-derived round 2):
 

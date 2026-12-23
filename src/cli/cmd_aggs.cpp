@@ -84,7 +84,9 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
+#include <iomanip>
 #include <iostream>
 #include <locale>
 #include <memory>
@@ -97,6 +99,7 @@
 #include "cli/expr/value_eval.hpp"  // unknown_name_for_area
 #include "cli/expr/ast.hpp"         // Expr, LitNumber, Arith, RecordView
 #include "cli/expr/exact_decimal.hpp" // ExactOverflow
+#include "cli/expr/typed_batch.hpp"   // whole_at_scale
 #include "cli/expr/glue_xbase.hpp"  // glue::make_record_view(...)
 #include "filters/filter_registry.hpp"
 #include "cli/expr/normalize_where.hpp"  // parity with COUNT FOR / SET FILTER
@@ -107,6 +110,7 @@ extern "C" void shell_rel_refresh_push() noexcept;
 extern "C" void shell_rel_refresh_pop() noexcept;
 
 using dottalk::expr::Arith;
+using dottalk::expr::ExactDecimal;
 using dottalk::expr::Expr;
 using dottalk::expr::LitNumber;
 using dottalk::expr::RecordView;
@@ -501,6 +505,11 @@ struct ValuePlan {
     std::unique_ptr<Expr> prog_owner;
     const Expr* prog = nullptr;
     int field_idx = -1;
+    // DQ-0235 step 4: the value is decimal digits (an N, Y or I field, or + - *
+    // and ROUND over them and written numbers), so its total is too.
+    bool exact = false;
+    int scale = 0;          // N field: its decimals, and 10^them (0: not used)
+    double power = 0.0;
     std::string err;
 };
 
@@ -529,6 +538,7 @@ static ValuePlan build_value_plan(xbase::DbArea& area, const std::string& value_
         vp.mode = ValuePlan::COMPILED_NUMERIC;
         vp.prog_owner = std::move(cr.program);
         vp.prog = vp.prog_owner.get();
+        vp.exact = dottalk::expr::exact_number_type(dottalk::expr::glue::make_record_view(area), vp.prog);
         return vp;
     }
 
@@ -538,6 +548,13 @@ static ValuePlan build_value_plan(xbase::DbArea& area, const std::string& value_
         if (idx > 0) {
             vp.mode = ValuePlan::DIRECT_FIELD;
             vp.field_idx = idx;
+            const auto& f = area.fields()[static_cast<std::size_t>(idx - 1)];
+            const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(f.type)));
+            vp.exact = t == 'N' || t == 'Y' || t == 'I';
+            if (t == 'N') {
+                vp.scale = f.decimals;
+                vp.power = dottalk::expr::scale_power(vp.scale);
+            }
             return vp;
         }
     }
@@ -594,6 +611,28 @@ static bool eval_value_plan(ValuePlan& vp, xbase::DbArea& area, const RecordView
     return false;
 }
 
+// The row's value as digits. False: no value here (blank or NULL), which the
+// totals skip, as eval_value_plan does. ExactOverflow refuses the command.
+static bool eval_exact_plan(ValuePlan& vp, xbase::DbArea& area, const RecordView& rv, ExactDecimal& out, bool raw) {
+    if (vp.mode == ValuePlan::DIRECT_FIELD) {
+        try {
+            return dottalk::expr::parse_exact_decimal(
+                raw ? area.decodeFieldFromBuffer(vp.field_idx) : area.get(vp.field_idx), out);
+        } catch (...) {
+            return false;
+        }
+    }
+    try {
+        if (dottalk::expr::exact_number(rv, vp.prog, out)) return true;
+    } catch (const dottalk::expr::ExactOverflow&) {
+        throw;
+    } catch (...) {
+        return false;
+    }
+    double v = 0.0;                        // an N field holding no plain number
+    return eval_value_plan(vp, area, rv, v, raw) && dottalk::expr::exact_from_double(v, out);
+}
+
 static std::shared_ptr<Expr> build_predicate_ast(xbase::DbArea& area, const AggSpec& spec, std::string& err) {
     err.clear();
 
@@ -616,10 +655,14 @@ static std::shared_ptr<Expr> build_predicate_ast(xbase::DbArea& area, const AggS
     return std::shared_ptr<Expr>(std::move(cr.program));
 }
 
+// The 15 digits a double holds. The stream default of 6 printed a SUM of
+// 1234568.896 as 1.23457e+06.
 static std::string format_number_classic(double v) {
+    ExactDecimal d;
+    if (dottalk::expr::exact_from_double(v, d) && d.scale < 40) return dottalk::expr::exact_to_text(d);
     std::ostringstream oss;
     oss.imbue(std::locale::classic());
-    oss << v;
+    oss << std::setprecision(15) << v;
     return oss.str();
 }
 
@@ -641,6 +684,78 @@ struct AggAccum {
     bool have = false;
     double vmin = 0.0;
     double vmax = 0.0;
+
+    // DQ-0235 step 4: the same totals in digits, when the plan is exact. Rows
+    // that fit 64 bits at `scale` add up as whole numbers; every other row adds
+    // its ExactDecimal.
+    bool exact = false;
+    int scale = -1;             // of the whole numbers; -1 until known
+    bool have_whole = false, have_dec = false;
+    dottalk::expr::ExactTotal whole;
+    std::int64_t whole_min = 0, whole_max = 0;
+    ExactDecimal dec_sum, dec_min, dec_max;
+
+    void add_whole(std::int64_t w) {
+        whole.add(w);
+        ++n;
+        have = true;
+        if (!have_whole) { whole_min = whole_max = w; have_whole = true; }
+        else if (w < whole_min) whole_min = w;
+        else if (w > whole_max) whole_max = w;
+    }
+    void add_exact(const ExactDecimal& d) {
+        // An expression's rows share one scale nearly always: the first row's
+        // stands for the whole numbers when no N field set it.
+        if (d.hi == 0 && d.lo < (1ull << 62)) {
+            if (scale < 0) scale = d.scale;
+            if (d.scale == scale) {
+                const auto w = static_cast<std::int64_t>(d.lo);
+                add_whole(d.negative ? -w : w);
+                return;
+            }
+        }
+        dec_sum = dottalk::expr::exact_add(dec_sum, d);
+        ++n;
+        have = true;
+        keep_best(d, d);
+    }
+    // One total and one best from the two ways of adding.
+    void finish() {
+        if (!exact || !have_whole) return;
+        dec_sum = dottalk::expr::exact_add(dec_sum, whole.decimal(scale));
+        keep_best(at_scale(whole_min), at_scale(whole_max));
+        have_whole = false;
+    }
+    std::string sum_text() const { return exact ? dottalk::expr::exact_to_text(dec_sum) : format_number_classic(sum); }
+    // To six decimals, or as many as the exact total shows (rule 7).
+    std::string avg_text() const {
+        if (n == 0) return "NULL";
+        if (!exact) return format_number_classic(sum / static_cast<double>(n));
+        const std::string total = dottalk::expr::exact_to_text(dec_sum);
+        const std::size_t point = total.find('.');
+        const int decimals = point == std::string::npos ? 0 : static_cast<int>(total.size() - point - 1);
+        return dottalk::expr::exact_to_text(dottalk::expr::exact_average(dec_sum, n, std::max(6, decimals)));
+    }
+    std::string best_text(bool smallest) const {
+        if (!have) return "NULL";
+        if (exact) return dottalk::expr::exact_to_text(smallest ? dec_min : dec_max);
+        return format_number_classic(smallest ? vmin : vmax);
+    }
+
+private:
+    ExactDecimal at_scale(std::int64_t w) const {
+        dottalk::expr::ExactTotal one;
+        one.add(w);
+        return one.decimal(scale);
+    }
+    static bool less(const ExactDecimal& a, const ExactDecimal& b) {
+        return dottalk::expr::compare_plain_numbers(dottalk::expr::exact_to_text(a), dottalk::expr::exact_to_text(b)) < 0;
+    }
+    void keep_best(const ExactDecimal& low, const ExactDecimal& high) {
+        if (!have_dec) { dec_min = low; dec_max = high; have_dec = true; return; }
+        if (less(low, dec_min)) dec_min = low;
+        if (less(dec_max, high)) dec_max = high;
+    }
 };
 
 static cli::scan::DeletedMode to_scan_deleted(DelMode m) {
@@ -663,8 +778,21 @@ static bool accumulate_selected(xbase::DbArea& area, const AggSpec& spec, ValueP
     ss.ordered_snapshot = false;           // physical order, as before
     ss.block_walk_without_expr = true;
     ss.report_as = verb;                   // SET OPTIMIZE REPORT line (DQ-0212)     // the value is read through the raw contract below
+    acc.exact = vp.exact;
+    if (vp.power != 0.0) acc.scale = vp.scale;
     ss.on_selected = [&](xbase::DbArea& a, bool raw) {
         double v = 0.0;
+        if (vp.exact) {
+            std::int64_t w = 0;
+            if (raw && vp.power != 0.0 && a.fieldNumFromBuffer(vp.field_idx, v) &&
+                dottalk::expr::whole_at_scale(v, vp.power, w)) {
+                acc.add_whole(w);
+                return;
+            }
+            ExactDecimal d;
+            if (eval_exact_plan(vp, a, raw ? rv_raw : rv_full, d, raw)) acc.add_exact(d);
+            return;
+        }
         if (!eval_value_plan(vp, a, raw ? rv_raw : rv_full, v, raw)) return;
         acc.sum += v;
         ++acc.n;
@@ -677,6 +805,7 @@ static bool accumulate_selected(xbase::DbArea& area, const AggSpec& spec, ValueP
                   " row(s) could not be evaluated) - refusing.";
         return false;
     }
+    acc.finish();
     return true;
 }
 
@@ -768,30 +897,8 @@ static void run_agg(AggOp op, const char* opname, xbase::DbArea& area, std::istr
         return;
     }
 
-    const double sum = acc.sum;
-    const uint64_t n = acc.n;
-    const bool have_best = acc.have;
-    const double best = (op == AggOp::MIN) ? acc.vmin : acc.vmax;
-
-    if (op == AggOp::SUM) {
-        cli::cmdout::print_line(format_number_classic(sum));
-        return;
-    }
-
-    if (op == AggOp::AVG) {
-        if (n == 0) {
-            cli::cmdout::print_line("NULL");
-        } else {
-            cli::cmdout::print_line(format_number_classic(sum / (double)n));
-        }
-        return;
-    }
-
-    if (!have_best) {
-        cli::cmdout::print_line("NULL");
-    } else {
-        cli::cmdout::print_line(format_number_classic(best));
-    }
+    cli::cmdout::print_line(op == AggOp::SUM ? acc.sum_text() :
+                            op == AggOp::AVG ? acc.avg_text() : acc.best_text(op == AggOp::MIN));
 }
 
 // Single-pass multi-aggregate: COUNT, SUM, AVG, MIN, MAX over the visible set in
@@ -870,17 +977,8 @@ static void run_agg_all(xbase::DbArea& area, std::istringstream& args) {
         return;
     }
 
-    const double sum = acc.sum;
-    const uint64_t n = acc.n;
-    const bool have_best = acc.have;
-    const double vmin = acc.vmin, vmax = acc.vmax;
-
-    std::string out = "COUNT=" + std::to_string(n)
-        + " SUM=" + format_number_classic(sum)
-        + " AVG=" + (n == 0 ? std::string("NULL") : format_number_classic(sum / (double)n))
-        + " MIN=" + (have_best ? format_number_classic(vmin) : std::string("NULL"))
-        + " MAX=" + (have_best ? format_number_classic(vmax) : std::string("NULL"));
-    cli::cmdout::print_line(out);
+    cli::cmdout::print_line("COUNT=" + std::to_string(acc.n) + " SUM=" + acc.sum_text() + " AVG=" + acc.avg_text() +
+                            " MIN=" + acc.best_text(true) + " MAX=" + acc.best_text(false));
 }
 
 } // namespace

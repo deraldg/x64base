@@ -991,9 +991,18 @@ EvalValue eval_compiled_program(const Expr* prog, const RecordView& rv) {
     EvalValue ev{};
     if (!prog) return ev;
 
+    // DQ-0235 step 4: an exact result carries its digits to ?, CALC, REPLACE.
+    const auto exact_result = [&](const ExactDecimal& d) {
+        ev.kind = EvalValue::K_Number;
+        ev.number = exact_to_double(d);
+        ev.digits = exact_to_text(d);
+    };
+
     if (auto ln = dynamic_cast<const LitNumber*>(prog)) {
         ev.kind = EvalValue::K_Number;
         ev.number = ln->v;
+        ExactDecimal d;
+        if (is_plain_number_text(ln->text) && parse_exact_decimal(ln->text, d)) exact_result(d);
         return ev;
     }
     if (auto ls = dynamic_cast<const LitString*>(prog)) {
@@ -1013,13 +1022,16 @@ EvalValue eval_compiled_program(const Expr* prog, const RecordView& rv) {
             // fall through to the numeric/bool paths, as before
         }
         try {
-            const double n = ar->evalNumber(rv);
+            ExactDecimal exact;
+            const bool is_exact = exact_number(rv, ar, exact);
+            const double n = is_exact ? exact_to_double(exact) : ar->evalNumber(rv);
 
             // Bridge rule for folded date arithmetic:
             // expressions like CTOD("2000-01-01") - 1 are folded into
             // numeric date8 literals before AST compilation. Preserve them
             // as date values instead of flattening them to plain numbers.
-            if (n >= 10000101.0 && n <= 99991231.0) {
+            // A number with a fraction is no date (12345678.5 lost its .5).
+            if (n >= 10000101.0 && n <= 99991231.0 && n == std::floor(n)) {
                 const long long iv = static_cast<long long>(n);
                 ev.kind = EvalValue::K_Date;
                 ev.date8 = static_cast<std::int32_t>(iv);
@@ -1028,6 +1040,7 @@ EvalValue eval_compiled_program(const Expr* prog, const RecordView& rv) {
 
             ev.kind = EvalValue::K_Number;
             ev.number = n;
+            if (is_exact) exact_result(exact);
             return ev;
         } catch (const ExactOverflow& ex) {   // DQ-0235: say why, as below
             ev.kind = EvalValue::K_None;
@@ -1039,6 +1052,15 @@ EvalValue eval_compiled_program(const Expr* prog, const RecordView& rv) {
     }
 
     try {
+        // DQ-0235 step 4: ROUND, CAST AS DECIMAL and a CASE over exact numbers
+        // are numbers; read as a condition they printed .T.
+        if (dynamic_cast<const FunctionCall*>(prog) || dynamic_cast<const CaseExpr*>(prog)) {
+            ExactDecimal exact;
+            if (exact_number_type(rv, prog) && exact_number(rv, prog, exact)) {
+                exact_result(exact);
+                return ev;
+            }
+        }
         ev.kind = EvalValue::K_Bool;
         ev.tf = prog->eval(rv);
         return ev;

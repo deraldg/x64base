@@ -41,6 +41,7 @@
 
 #include "cli/expr/fn_string.hpp"   // brings in BuiltinFnSpec definition
 #include "cli/expr/fn_numeric.hpp"
+#include "cli/expr/exact_decimal.hpp"
 
 #include <cmath>
 #include <iomanip>
@@ -150,6 +151,11 @@ static std::string num_round(const std::vector<std::string>& argv) {
     if (argv.size() >= 2) {
         if (!parse_int_arg(argv[1], dec)) dec = 0;
     }
+
+    // DQ-0235: round the digits. The double 1.005 is a little below 1.005, so
+    // the scaling below gave ROUND(1.005, 2) = 1.
+    ExactDecimal exact;
+    if (parse_exact_decimal(argv[0], exact)) return exact_to_text(exact_round(exact, dec));
 
     const double factor = std::pow(10.0, static_cast<double>(dec));
     if (!std::isfinite(factor) || factor == 0.0) {

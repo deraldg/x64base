@@ -1168,7 +1168,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "SQLSEL_EXACT_DECIMAL",
         "sqlsel_exact_decimal_regression.dts",
-        "Exact decimal arithmetic in SQLSEL and FOR (DQ-0235 step 1, 2026-12-22 PT; owner \"approved\"). + - *, ROUND, CAST AS DECIMAL / INT and comparisons over N, Y and I fields and written numbers are worked out in decimal digits, up to 38; as doubles, CAST(1.005 AS DECIMAL(9,2)) gave 1.00 and WHERE D*3 = 0.3 missed every 0.10. Sixteen SQLsel row sets are compared with an in-run SQLite oracle that keeps the same amounts as whole cents and works the answers out in 64-bit integers: projection, WHERE with =, >, IN and BETWEEN, 17-digit amounts plus a cent, GROUP BY an expression, folded constants, a derived table's computed column, CASE and COALESCE, ROUND over a B field, a quotient and to hundreds, and an UPDATE storing a product. COUNT FOR shares the evaluator and is checked three times. A result past 38 digits must refuse with a message in the projection, WHERE, COUNT FOR and SUM. Self-erasing SANDBOX fixture; needs no index; mints no catalog rows. Explicit-run pending soak.",
+        "Exact decimal arithmetic in SQLSEL and FOR (DQ-0235 step 1, 2026-12-22 PT; owner \"approved\"). + - *, ROUND, CAST AS DECIMAL / INT and comparisons over N, Y and I fields and written numbers are worked out in decimal digits, up to 38; as doubles, CAST(1.005 AS DECIMAL(9,2)) gave 1.00 and WHERE D*3 = 0.3 missed every 0.10. Sixteen SQLsel row sets are compared with an in-run SQLite oracle that keeps the same amounts as whole cents and works the answers out in 64-bit integers: projection, WHERE with =, >, IN and BETWEEN, 17-digit amounts plus a cent, GROUP BY an expression, folded constants, a derived table's computed column, CASE and COALESCE, ROUND over a B field, a quotient and to hundreds, and an UPDATE storing a product. COUNT FOR shares the evaluator and is checked three times. A result past 38 digits must refuse with a message in the projection, WHERE, COUNT FOR and SUM. Step 4 adds a second table: ?, CALC, FORMULA, REPLACE, MULTIREP, CALCWRITE and the SUM, AVG, MIN, MAX and AGGS commands, against lines worked out by hand. Self-erasing SANDBOX fixture; needs no index; mints no catalog rows. Explicit-run pending soak.",
         false,
         false,
         RegressionValidator::SqlselExactDecimalV1,
@@ -4782,9 +4782,9 @@ bool validate_sqlsel_exact_decimal(const std::string& transcript)
         return false;
     }
     const std::size_t refused = transcript_count(transcript, "needs more than 38 digits; refusing");
-    if (refused != 7) {
+    if (refused != 12) {
         std::cout << "SQLSEL_EXACT_DECIMAL: FAIL -- " << refused
-                  << " of 7 statements past 38 digits refused.\n";
+                  << " of 12 statements past 38 digits refused.\n";
         return false;
     }
     // Steps 2 and 3: the copy answers the first aggregate itself and leaves
@@ -4802,8 +4802,45 @@ bool validate_sqlsel_exact_decimal(const std::string& transcript)
                   << " aggregate(s) read from the column copy, expected 1 of 2.\n";
         return false;
     }
+    // Step 4: ?, CALC, the writing commands and the aggregate commands.
+    static constexpr std::array<const char*, 11> commands{{
+        "1.01",
+        "1.01",
+        "0.3015",
+        "37037036703703703670",
+        "12345678901234567.9",
+        "0.00000000003",
+        ".T.",
+        "1.01",
+        "20261232",
+        "20270101",
+        "3.015"}};
+    static constexpr std::array<const char*, 7> totals{{
+        "1234568.896",
+        "617284.448",
+        "24691357802469135.79",
+        "12345678901234567.88",
+        "86422.44577",
+        "1234568.896",
+        "COUNT=2 SUM=1234568.896 AVG=617284.448 MIN=1.005 MAX=1234567.891"}};
+    static constexpr std::array<const char*, 7> stored{{
+        "1.01",
+        "2.68",
+        "1.01",
+        "2.68",
+        "12345678901234567.90",
+        "12345678901234567.91",
+        "2.68"}};
+    const char* L = "SQLSEL_EXACT_DECIMAL";
+    if (!require_exact_transcript_block(transcript, L, "ED-CMD", commands) ||
+        !require_exact_transcript_block(transcript, L, "ED-AGG", totals)) return false;
+    for (std::size_t i = 0; i < stored.size(); ++i) {
+        const std::array<const char*, 1> one{{stored[i]}};
+        if (!require_exact_transcript_block(transcript, L, ("ED-W" + std::to_string(i + 1)).c_str(), one)) return false;
+    }
     std::cout << "SQLSEL_EXACT_DECIMAL: PASS -- 23/23 row sets equal SQLite's whole numbers; "
-                 "COUNT FOR 3/3; 7/7 refusals past 38 digits; column copy 1/1.\n";
+                 "COUNT FOR 3/3; 12/12 refusals past 38 digits; column copy 1/1; "
+                 "commands 11/11, stored values 7/7, totals 7/7.\n";
     return true;
 }
 
@@ -12633,8 +12670,8 @@ bool validate_aggs_selector(const std::string& transcript)
     const char* L = "AGGS_SELECTOR";
     static constexpr std::array<const char*, 9> a1{{
         "Deleted visibility: HIDE (ON)",
-        "40155", "43206", "15.8913", "-10", "4",
-        "COUNT=2160 SUM=43206 AVG=20.0028 MIN=1 MAX=39",
+        "40155", "43206", "15.891304", "-10", "4",
+        "COUNT=2160 SUM=43206 AVG=20.002778 MIN=1 MAX=39",
         "3345", "40155"}};
     static constexpr std::array<const char*, 9> a2{{
         "Deleted visibility: SHOW (OFF)",
@@ -12645,7 +12682,7 @@ bool validate_aggs_selector(const std::string& transcript)
         "Deleted visibility: HIDE (ON)",
         "SET FILTER: TO N > 20",
         "31586", "295",
-        "COUNT=1053 SUM=32639 AVG=30.9962 MIN=22 MAX=40",
+        "COUNT=1053 SUM=32639 AVG=30.996201 MIN=22 MAX=40",
         "SET FILTER: cleared."}};
     static constexpr std::array<const char*, 1> a4{{
         "SUM FOR error: unknown function 'NOSUCHFUNC' (2770 row(s) could not be evaluated) - refusing."}};
