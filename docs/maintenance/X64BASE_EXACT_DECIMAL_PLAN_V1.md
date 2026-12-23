@@ -1,6 +1,6 @@
 # Exact decimal arithmetic for money (DQ-0235) -- plan V1
 
-Status: APPROVED, steps 1 to 4 done, step 5 in review. Owner: member.derald.
+Status: APPROVED, all five steps done. Owner: member.derald.
 Authored by member.ai.claude, 2026-12-22 PT. The owner approved the plan and
 its eight rules, and the start of step 1, on 2026-12-22 PT ("approved").
 
@@ -53,7 +53,7 @@ DuckDB, which has exact decimals, gives the right answer to each.
 | 2 | SUM and AVG by rows, with HAVING and windows | done, one PR with step 3 (PR 770); Grimwood SF1 by rows, against the engine before step 1: Q01 -19.1%, Q06 -2.5% |
 | 3 | The column copy | done (PR 770; not timed on Grimwood, which has no fresh SF1 copy); joined to step 2, since either alone would make the copy and the rows give different totals |
 | 4 | `?`, CALC, REPLACE, and the totals of the SUM and AVG commands | done (PR 780), with MULTIREP, CALCWRITE and the MIN, MAX and AGGS commands, which share the code; Grimwood SF1 by rows, against the engine before step 1: Q01 -17.0%, Q06 -2.3% |
-| 5 | Manuals, Northwind notes, new ODBC drivers (with SQL_C_NUMERIC) | in review; the drivers are built and tested, and publishing them as a release is the owner's call |
+| 5 | Manuals, Northwind notes, new ODBC drivers (with SQL_C_NUMERIC) | done (PR 799); the Windows check passed 2026-12-23 PT. The driver release is 0.3.10 |
 
 **Stop rule.** Q01 and Q06 are timed on Grimwood. If either is more than 10%
 slower, work stops and goes back to the owner.

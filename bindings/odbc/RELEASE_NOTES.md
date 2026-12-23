@@ -2,7 +2,11 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
-## Unreleased (version not bumped yet)
+## 0.3.10 -- exact decimals for money
+
+Windows and Linux together, one version number and the same features. The
+Linux requirements are those of 0.3.8 (below). No index needs a rebuild when you
+come from 0.3.9; from 0.3.8 or earlier, read the 0.3.9 notes first.
 
 - **Money is worked out in exact decimals** (DQ-0235, owner 2026-12-22 PT), as in
   the CLI: `+`, `-`, `*`, `ROUND`, `CAST AS DECIMAL`, `SUM` and comparisons over
@@ -29,6 +33,13 @@ Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
   so a client that looks a row up by its old values still finds it. Other
   comparisons (`<`, `LIKE`) use the page's bytes only. `SQL_C_CHAR` still hands
   over the stored bytes. Guard: odbc_driver_manager_connection.
+- **Changed: a new row gets its DEFAULT values, and is refused when it leaves out
+  a REQUIRED field** (AIF-184, owner 2026-12-23 PT). The INSERT is refused
+  `23000` and the transaction stays open; `VALUES (DEFAULT)` works. Up to 0.3.9 a
+  field left out was stored blank. Tables with no such rule behave as before.
+- **New: a table with a PRIMARY key of 2 to 15 fields opens** (DQ-0149, owner
+  2026-12-23 PT), and `SQLPrimaryKeys` lists its fields in key order. The key is
+  not enforced yet. Driver 0.3.9 and earlier refuses to open such a table.
 
 ## 0.3.9 -- datetime columns, to the millisecond
 
