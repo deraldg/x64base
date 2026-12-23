@@ -71,6 +71,8 @@ try {
     Copy-Item -LiteralPath $notice -Destination (Join-Path $OutDir 'DUCKDB_LICENSE.txt') -Force
     Write-Host "Installed DuckDB $($pin.VERSION): $dest"
     Write-Host "Check it in dottalkpp with:  DUCKDB VERSION"
+    Write-Host "If that is an unknown command, dottalkpp is older than the command. Build it, then try again:"
+    Write-Host "  cmake --build build --config Release --target dottalkpp"
 }
 finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
