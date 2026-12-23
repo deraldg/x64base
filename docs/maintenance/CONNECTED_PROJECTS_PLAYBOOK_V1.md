@@ -148,6 +148,7 @@ table (`USER LIST`) rather than trusting this list.
 | x64base | `chan_014MvuW4nTRJxA7dx3ivhXNm` | `member.ai.claude.chan_014MvuW4nTRJxA7dx3ivhXNm` (live 2026-12-17, id 31) | `D:\code\ccode`, `C:\x64base`, `D:\dev\x64base-site`, `D:\dev\dottalkpp-lean` | Engine, site, manuals |
 | LabTalk | `chan_01E54hBVYg3FnjySv4ty66vo` | `member.ai.claude.chan_01E54hBVYg3FnjySv4ty66vo` (live 2026-12-17) | `D:\code\ccode` (labtalk/) | Teaching layer, LMS connectors |
 | Dottalk++ Android | `chan_01GniEDPPXGKyNqSrhbciBbq` | `member.ai.claude.chan_01GniEDPPXGKyNqSrhbciBbq` (live 2026-12-20, id 34) | `D:\code\ccode` (Termux build on the phone) | Android port |
+| UE | `chan_01HdJSJJQYNyJtASdEz9RC98` | `member.ai.claude.chan_01HdJSJJQYNyJtASdEz9RC98` (live 2026-12-23) | `D:\code\ccode` (documentation and credits) | Teaching outreach |
 | Cowork / unset | -- | `member.ai.claude.cowork` | any | Legacy shared member |
 
 Other agents (Codex, GitHub Copilot, Grok, ...) keep their own members
