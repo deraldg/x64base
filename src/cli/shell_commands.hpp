@@ -393,6 +393,7 @@ void cmd_SETNEAR(DbArea&, std::istringstream&);
 
 // SQLITE
 void cmd_SQLITE(DbArea&, std::istringstream&);
+void cmd_DUCKDB(DbArea&, std::istringstream&);   // optional DuckDB library, loaded at run time
 void cmd_SQLVER(DbArea&, std::istringstream&);
 
 // RESERVED

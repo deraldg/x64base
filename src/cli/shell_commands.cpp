@@ -485,6 +485,7 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
     registry().add("WA",        [](DbArea& A, std::istringstream& S){ cmd_WAMREPORT(A,S);  });
 
     registry().add("SQLITE",    [](DbArea& A, std::istringstream& S){ cmd_SQLITE(A,S);     });
+    registry().add("DUCKDB",    [](DbArea& A, std::istringstream& S){ cmd_DUCKDB(A,S);     });
     registry().add("SQLVER",    [](DbArea& A, std::istringstream& S){ cmd_SQLVER(A,S);     });
 #if DOTTALK_COMPONENT_LABTALK
     registry().add("BIBLETALK", [](DbArea& A, std::istringstream& S){ edu_BIBLETALK(A,S);  });

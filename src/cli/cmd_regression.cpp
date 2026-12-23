@@ -347,6 +347,7 @@ enum class RegressionValidator {
     VfpBlobReadV1,       // 2026-12-22 a FoxPro Blob field reads from the .fpt (DQ-0242)
     WriteForRefuseV1,    // 2026-12-15 DELETE/RECALL/REPLACE refuse a FOR they cannot use
     OdbcClientV1,        // 2026-12-16 ODBC SCHEMA / ODBC IMPORT / FORMAT ODBC wiring, no driver
+    DuckDbCmdV1,         // 2026-12-22 DUCKDB command, with and without the optional DuckDB library
     CmdHelpRootsV1,      // 2026-12-16 CMDHELP BUILD harvests every source folder, refuses a missing one
     DdlPrimaryKeyV1,     // 2026-12-17 schema "primary_key" stamped by DDL CREATE (XWP row identity)
     ScanBlockReadV1,     // 2026-12-18 FOR scans read in blocks (columnar lane C0a), same rowset
@@ -2582,6 +2583,15 @@ constexpr std::array<RegressionSpec, 243> kRegressionSpecs{{
         false,
         RegressionValidator::OdbcClientV1,
         false   // IMPORTSQL and DDL report on std::cout; markers are ? lines
+    },
+    {
+        "DUCKDB_CMD",
+        "duckdb_cmd_regression.dts",
+        "DUCKDB COMMAND, WITH AND WITHOUT THE DUCKDB LIBRARY (owner 2026-12-22 PT: 'bundle it like sqlite and lmdb', 'it can be build optional'; optional to build and optional to download). A run cannot assume the library, so DuckDbCmdV1 reads which case it is in from DUCKDB OPEN :memory: and says so in its PASS line. Library installed: DuckDB reads the CSV our own EXPORT wrote and gives three groups with hand-computed sums and a NULL (DDB-T3), EXEC reports its row count and LIST shows the rows (DDB-T5), and a second statement, a second statement that would drop the table, and INSTALL are refused (DDB-T6). Not installed, or a build with DOTTALK_WITH_DUCKDB=OFF: every one of those verbs says what is missing and prints no result. Graded in both cases: USAGE names the verbs (DDB-T1), SQLSEL gives the same three groups over the x64 table (DDB-T4; SQLSEL never uses DuckDB), and OPEN ... READONLY on a missing file creates no file (DDB_T7). Disposable files in dbf/sandbox/duckdbcmd removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DuckDbCmdV1,
+        false   // DUCKDB and SQLSEL rows print on std::cout
     },
     {
         "CMDHELP_ROOTS",
@@ -12705,6 +12715,97 @@ bool validate_cmdhelp_roots(const std::string& transcript)
     return true;
 }
 
+bool validate_duckdb_cmd(const std::string& transcript)
+{
+    static constexpr const char* kLabel = "DUCKDB_CMD";
+    static constexpr std::array<const char*, 5> kT1 = {{
+        "DUCKDB OPEN <file> [READONLY]       open a database (created if needed)",
+        "DUCKDB SELECT <sql>                 at most 200 rows are shown",
+        "DUCKDB EXEC <sql>",
+        "- Extensions and network addresses are off.",
+        "- SQLSEL never uses DuckDB."
+    }};
+    static constexpr std::array<const char*, 5> kT3 = {{
+        "REGION | N | TOTAL  | NONE",
+        "-------+---+--------+-----",
+        "East   | 2 | 9.50   | NULL",
+        "North  | 1 | 100.00 | NULL",
+        "West   | 2 | 4.50   | NULL"
+    }};
+    static constexpr std::array<const char*, 3> kT4 = {{
+        "East | 2 | 9.50",
+        "North | 1 | 100.00",
+        "West | 2 | 4.50"
+    }};
+    static constexpr std::array<const char*, 5> kT5 = {{
+        "OK (3 rows changed)",
+        "i",
+        "-",
+        "1",
+        "2"
+    }};
+    static constexpr std::array<const char*, 3> kT6 = {{
+        "DUCKDB SELECT failed: one statement at a time",
+        "DUCKDB SELECT failed: one statement at a time",
+        "DUCKDB EXEC failed: extensions are off in DotTalk++ (they are code from the network)"
+    }};
+    static constexpr std::array<const char*, 1> kMarkers = {{ "DDB_T7_readonly_made_no_file" }};
+
+    if (!validate_true_marker_contract(transcript, kLabel, "DDB_", kMarkers) ||
+        !require_lines_in_transcript_block(transcript, kLabel, "DDB-T1", kT1) ||
+        !require_lines_in_transcript_block(transcript, kLabel, "DDB-T4", kT4)) {
+        return false;
+    }
+
+    std::vector<std::string> t2;
+    std::string error;
+    if (!transcript_block(transcript, "DDB-T2-BEGIN", "DDB-T2-END", t2, error)) {
+        std::cout << kLabel << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    const std::string first = t2.empty() ? "" : t2.front();
+    if (first == "DUCKDB: opened :memory:") {
+        if (!require_exact_transcript_block(transcript, kLabel, "DDB-T3", kT3) ||
+            !require_exact_transcript_block(transcript, kLabel, "DDB-T5", kT5) ||
+            !require_exact_transcript_block(transcript, kLabel, "DDB-T6", kT6)) {
+            return false;
+        }
+        std::cout << kLabel << ": PASS -- DuckDB read our CSV and agreed with SQLSEL on 3 groups, "
+                     "and refused what it must refuse (DuckDB library installed).\n";
+        return true;
+    }
+
+    // Optional and absent. Only the two plain reasons count: a library that is
+    // there but does not load is a fault, not an option.
+    const auto absent = [](const std::string& line) {
+        return line.find(": the DuckDB library is not installed (looked for ") != std::string::npos ||
+               line.find(": this build was made without DuckDB (DOTTALK_WITH_DUCKDB=OFF)") != std::string::npos;
+    };
+    if (!absent(first)) {
+        std::cout << kLabel << ": FAIL -- DDB-T2 DUCKDB OPEN neither opened nor said the library is absent\n"
+                  << "  actual  : " << first << "\n";
+        return false;
+    }
+    struct Refusals { const char* marker; std::size_t count; };
+    for (const Refusals& want : {Refusals{"DDB-T3", 1}, Refusals{"DDB-T5", 2}, Refusals{"DDB-T6", 3}}) {
+        std::vector<std::string> lines;
+        if (!transcript_block(transcript, std::string(want.marker) + "-BEGIN",
+                              std::string(want.marker) + "-END", lines, error)) {
+            std::cout << kLabel << ": FAIL -- " << error << "\n";
+            return false;
+        }
+        const auto n = static_cast<std::size_t>(std::count_if(lines.begin(), lines.end(), absent));
+        if (n != want.count) {
+            std::cout << kLabel << ": FAIL -- " << want.marker << " expected " << want.count
+                      << " refusal(s) without the library, got " << n << "\n";
+            return false;
+        }
+    }
+    std::cout << kLabel << ": PASS -- DuckDB is not installed here (it is optional): every verb said so, "
+                 "nothing was written, and SQLSEL gave its 3 groups.\n";
+    return true;
+}
+
 bool validate_odbc_client(const std::string& transcript)
 {
     static constexpr std::array<const char*, 5> kT1 = {{
@@ -17472,6 +17573,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_scope_order(spec, transcript);
         case RegressionValidator::OdbcClientV1:
             return validate_odbc_client(transcript);
+        case RegressionValidator::DuckDbCmdV1:
+            return validate_duckdb_cmd(transcript);
         case RegressionValidator::CmdHelpRootsV1:
             return validate_cmdhelp_roots(transcript);
         case RegressionValidator::AggsSelectorV1:
