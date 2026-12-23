@@ -1,0 +1,283 @@
+1:"$Sreact.fragment"
+2:I[87771,["/_next/static/chunks/0z36ajzgu4wld.js","/_next/static/chunks/14mumt5_n0xhi.js","/_next/static/chunks/3xuq_c5klwj32.js"],"Sidebar"]
+8:I[97367,["/_next/static/chunks/0z36ajzgu4wld.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+9:"$Sreact.suspense"
+0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"className":"flex gap-8","children":[["$","$L2",null,{"groups":[{"label":"Getting Started","items":[{"label":"Overview","href":"/docs/getting-started/overview"},{"label":"Installation","href":"/docs/getting-started/installation"},{"label":"Quickstart","href":"/docs/getting-started/quickstart"},{"label":"Android (Termux)","href":"/docs/getting-started/android"},{"label":"User Manual","href":"/docs/getting-started/user-manual"},{"label":"FAQ","href":"/docs/getting-started/faq"}]},{"label":"x64base Engine","items":[{"label":"Architecture","href":"/docs/engine/architecture"},{"label":"Engine Specifications","href":"/docs/engine/specifications"},{"label":"Proven Capabilities","href":"/docs/engine/proven-capabilities"},{"label":"ACID and the Glass-Box Engine","href":"/docs/engine/acid-and-glass-box"},{"label":"Runtime Footprint","href":"/docs/engine/runtime-footprint"},{"label":"xBase Ecosystem Context","href":"/docs/engine/xbase-ecosystem-context"},{"label":"Ecosystem Feature Comparison","href":"/docs/engine/ecosystem-feature-comparison"},{"label":"x64 Capacity Math","href":"/docs/engine/x64-capacity-math"},{"label":"DBF Flavors and Index Defaults","href":"/docs/engine/dbf-flavors-and-indexes"},{"label":"DBF_64 Specification","href":"/docs/engine/dbf-64-specification"},{"label":"FPT64 Memo Format","href":"/docs/engine/fpt64-memo-format"},{"label":"The xBase Family","href":"/docs/engine/xbase-family"},{"label":"Memo File History","href":"/docs/engine/memo-file-history"},{"label":"FoxPro SQL and SET RELATION","href":"/docs/engine/foxpro-sql-history"},{"label":"RAM DBF and VDISK","href":"/docs/engine/ram-dbf-vdisk"},{"label":"Workspaces","href":"/docs/engine/workspaces"},{"label":"In-Memory Databases","href":"/docs/engine/in-memory-databases"},{"label":"Indexing Rules","href":"/docs/engine/indexing-rules"},{"label":"CDX and LMDB Indexing","href":"/docs/engine/cdx-lmdb-indexing"},{"label":"Pinocchio Benchmarks","href":"/docs/engine/pinocchio-benchmarks"},{"label":"Android Milestone","href":"/docs/engine/android-native-milestone"},{"label":"Regression & Proof Testing","href":"/docs/engine/regression-and-proof-testing"},{"label":"Engine Feature Crosswalk","href":"/docs/engine/feature-crosswalk"},{"label":"DBMS and RDBMS","href":"/docs/engine/rdbms"},{"label":"Primary Keys","href":"/docs/engine/primary-keys"},{"label":"SQLsel and SQL Conformance","href":"/docs/engine/sqlsel-and-sql-conformance"},{"label":"Error Codes","href":"/docs/engine/error-codes"},{"label":"Messaging & Localization","href":"/docs/engine/messaging-and-localization"},{"label":"Identity, Authentication & RBAC","href":"/docs/engine/identity-security"},{"label":"API Reference","href":"/docs/engine/api-reference"},{"label":"Python Integration","href":"/docs/engine/python-integration"}]},{"label":"DotTalk++","items":[{"label":"Language Guide","href":"/docs/dottalk/language-guide"},{"label":"DotScript Language Guide","href":"/docs/dottalk/dotscript-language-guide"},{"label":"SET Family","href":"/docs/dottalk/set-family"},{"label":"SET: Output and Session","href":"/docs/dottalk/set-output-and-session"},{"label":"SET: Data and Editing","href":"/docs/dottalk/set-data-and-editing"},{"label":"SET: Paths","href":"/docs/dottalk/set-paths"},{"label":"SET: Filters and Relations","href":"/docs/dottalk/set-filters-and-relations"},{"label":"SET: Formatting","href":"/docs/dottalk/set-formatting"},{"label":"SET: Control and Diagnostics","href":"/docs/dottalk/set-control-and-diagnostics"},{"label":"Command Families","href":"/docs/dottalk/command-families"},{"label":"Data Mutators","href":"/docs/dottalk/data-mutators"},{"label":"Syntax","href":"/docs/dottalk/syntax"},{"label":"REPL","href":"/docs/dottalk/repl"},{"label":"Command Catalog","href":"/docs/dottalk/command-catalog"},{"label":"Command Reference","href":"/docs/dottalk/command-reference"},{"label":"Function Catalog","href":"/docs/dottalk/function-catalog"},{"label":"Examples","href":"/docs/dottalk/examples"},{"label":"Curriculum","href":"/docs/dottalk/curriculum"}]},{"label":"DotTalk++ Workbench","items":[{"label":"TupTalk","href":"/docs/talk-family/tuptalk"},{"label":"TableTalk","href":"/docs/talk-family/tabletalk"},{"label":"RelTalk","href":"/docs/talk-family/reltalk"},{"label":"SQLsel","href":"/docs/talk-family/sqlsel"},{"label":"Parallel GUI/TUI","href":"/docs/talk-family/parallel-gui-tui"},{"label":"Arctic TUI","href":"/docs/talk-family/arctic"}]},{"label":"Laboratory Campus","items":[{"label":"Academic Start Here","href":"/docs/labtalk/academic-start"},{"label":"STEM: Where We Could Fill a Need","href":"/docs/labtalk/stem"},{"label":"Overview","href":"/docs/labtalk/overview"},{"label":"AI Portal — Alpha/Experimental","href":"/docs/labtalk/ai-portal"},{"label":"AI Agent Sync -- Snapshot","href":"/docs/labtalk/agent-sync"},{"label":"Current Tasks & Projects","href":"/docs/labtalk/current-work"},{"label":"Cases and Storyboard","href":"/docs/labtalk/cases-storyboard"},{"label":"Database Evolution Path","href":"/docs/labtalk/database-evolution"},{"label":"Education Features","href":"/docs/labtalk/education-features"},{"label":"Lesson Platform","href":"/docs/labtalk/lessons"},{"label":"LMS Communications Lane","href":"/docs/labtalk/lms-integration-lane"},{"label":"Student Lessons","href":"/docs/labtalk/student-lessons"},{"label":"Guided Lesson: Records, Fields, Tables","href":"/docs/labtalk/lesson-records-fields-tables"},{"label":"Career Lessons","href":"/docs/labtalk/career-lessons"},{"label":"Suggest a Lesson","href":"/docs/labtalk/suggest-a-lesson"},{"label":"Runtime Evidence Gallery","href":"/docs/labtalk/runtime-evidence"},{"label":"SelfDoc Lane Diagrams","href":"/docs/labtalk/selfdoc-lane"},{"label":"Non-Profit Guide","href":"/docs/labtalk/non-profit-guide"},{"label":"Examples","href":"/docs/labtalk/examples"},{"label":"Academic Positioning","href":"/docs/labtalk/academic-positioning"}]},{"label":"Developer Resources","items":[{"label":"Development Environment (x64de)","href":"/docs/dev/x64de"},{"label":"Current Project Truth","href":"/docs/dev/project-truth"},{"label":"Recursive Co-development","href":"/docs/dev/recursive-co-development"},{"label":"Current Work Lanes","href":"/docs/dev/current-lanes"},{"label":"Roadmap","href":"/docs/dev/roadmap"},{"label":"Developer Manual (Assembled)","href":"/docs/dev/developer-manual"},{"label":"How the Manual Assembles Itself","href":"/docs/dev/manual-assembly"},{"label":"Documentation Progress","href":"/docs/dev/documentation-progress"},{"label":"Full-stack Documentation Push","href":"/docs/dev/full-stack-documentation-push"},{"label":"Site Improvement Plan","href":"/docs/dev/site-improvement-plan"},{"label":"Important Documents","href":"/docs/dev/important-documents"},{"label":"Website Documentation Matrix","href":"/docs/dev/website-documentation-matrix"},{"label":"Coined Vocabulary (Glossary)","href":"/docs/dev/coined-vocabulary"},{"label":"Vocabulary Index (all terms)","href":"/docs/dev/coined-vocabulary-index"},{"label":"Historical Source Lineage","href":"/docs/dev/historical-source-lineage"},{"label":"Historical Family Tree","href":"/docs/dev/historical-family-tree"},{"label":"Historical Source Files","href":"/docs/dev/historical-source-files"},{"label":"Application UI DSL Lane","href":"/docs/dev/application-ui-dsl-lane"},{"label":"Developer Profile","href":"/docs/dev/developer-profile"},{"label":"Developer Handbook","href":"/docs/dev/developer-handbook"},{"label":"SelfDoc Website Publication","href":"/docs/dev/selfdoc-website-publication"},{"label":"Public Site Architecture","href":"/docs/dev/public-site-architecture"},{"label":"SelfDoc Feed Pipeline","href":"/docs/dev/selfdoc-feed-pipeline"},{"label":"HELP / Message / SelfDoc DFD","href":"/docs/dev/help-message-selfdoc-dfd"},{"label":"Onboarding Guide","href":"/docs/dev/onboarding-guide"},{"label":"Naming Conventions","href":"/docs/dev/naming-conventions"},{"label":"Coding Standards","href":"/docs/dev/coding-standards"},{"label":"Contribution Guide","href":"/docs/dev/contribution-guide"}]}]}],"$L3"]}],["$L4"],"$L5"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"UueV4IdHZEA8NalkJGy0R"}
+6:T3604,<p>dBASE, FoxPro, Clipper and Harbour share one line of descent. It starts with a
+mainframe program at NASA's Jet Propulsion Laboratory, and x64base is one of its
+later branches. This page shows how the branches connect, gives a source for
+every date, and says whether DotTalk++ has opened a table from each one.</p>
+<p>This is the family of <strong>products</strong>. The history of our own source code is on
+<a href="/docs/dev/historical-family-tree">Historical xBase Family Tree</a>.</p>
+<p><a href="/images/engine/xbase-family-v1.svg"><img src="/images/engine/xbase-family-v1.svg" alt="Family tree of the xBase products, from RETRIEVE and JPLDIS through Vulcan and dBASE II to the dBASE, FoxPro and Clipper branches, with x64base inspired by FoxPro. Every fact in it is in the tables below"></a></p>
+<ul>
+<li><strong>Solid arrow:</strong> the same product line.</li>
+<li><strong>Dotted arrow:</strong> a new program that followed the older one, as a work-alike,
+a successor or an inspiration.</li>
+<li><strong>Green:</strong> DotTalk++ reads its files. <strong>Orange:</strong> refused, with a message.
+<strong>Dashed outline:</strong> not tried. <strong>Gray:</strong> older than the DBF file.</li>
+</ul>
+<h2 id="from-8-bits-to-arm"><a class="no-underline" href="#from-8-bits-to-arm">From 8 bits to ARM</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Width</th><th>In the family</th><th>In x64base</th></tr></thead><tbody><tr><td>8-bit</td><td>dBASE II began on 8-bit CP/M machines</td><td>The development build reads dBASE II tables, read-only</td></tr><tr><td>16-bit and 32-bit</td><td>FoxPro for MS-DOS came in both; Visual FoxPro is 32-bit</td><td>FoxPro and Visual FoxPro tables open</td></tr><tr><td>64-bit</td><td></td><td>Its own table format has 64-bit record counts, and the engine runs on Windows, Linux and a <a href="/docs/engine/android-native-milestone">64-bit ARM phone</a></td></tr></tbody></table>
+<p>The sources for the older machines are on
+<a href="/docs/engine/x64-capacity-math#which-machines-the-classic-products-ran-on">x64 Capacity Math</a>.</p>
+<h2 id="the-branches"><a class="no-underline" href="#the-branches">The branches</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Branch</th><th>When</th><th>By, and license</th><th>Followed</th></tr></thead><tbody><tr><td>RETRIEVE</td><td>1960s</td><td>Tymshare; commercial</td><td></td></tr><tr><td>JPLDIS</td><td>1971</td><td>Fred Thompson, Jack Hatfield, Jeb Long (JPL); in-house (JPL)</td><td>RETRIEVE</td></tr><tr><td>Vulcan</td><td>1979</td><td>C. Wayne Ratliff; commercial</td><td>JPLDIS</td></tr><tr><td>dBASE II</td><td>1980-81</td><td>Ashton-Tate; commercial</td><td>Vulcan</td></tr><tr><td>dBASE III, III PLUS</td><td>1984</td><td>Ashton-Tate; commercial</td><td>dBASE II</td></tr><tr><td>dBASE IV and later</td><td>1988</td><td>Ashton-Tate; Borland; dBase LLC; commercial</td><td>dBASE III, III PLUS</td></tr><tr><td>FoxBASE, FoxBASE+</td><td>1984</td><td>Fox Software; commercial</td><td>dBASE II</td></tr><tr><td>FoxPro</td><td>1989</td><td>Fox Software; Microsoft; commercial</td><td>FoxBASE, FoxBASE+</td></tr><tr><td>Visual FoxPro</td><td>1995</td><td>Microsoft; commercial</td><td>FoxPro</td></tr><tr><td>Clipper</td><td>1985</td><td>Nantucket; Computer Associates; commercial</td><td>dBASE III, III PLUS</td></tr><tr><td>CA-Visual Objects</td><td>by 1995</td><td>Computer Associates; GrafX; commercial</td><td>Clipper</td></tr><tr><td>Vulcan.NET</td><td>undated</td><td>GrafX; commercial</td><td>CA-Visual Objects</td></tr><tr><td>X#</td><td>2016</td><td>Robert van der Hulst and former GrafX developers; open source (Apache 2.0)</td><td>Vulcan.NET</td></tr><tr><td>Xbase++</td><td>1996</td><td>Alaska Software; commercial</td><td>Clipper</td></tr><tr><td>Harbour</td><td>1999</td><td>Antonio Linares and the Harbour Project; open source (GPL with an exception)</td><td>Clipper</td></tr><tr><td>xHarbour</td><td>2001</td><td>Ron Pinkas; open source</td><td>Harbour</td></tr><tr><td>x64base and DotTalk++</td><td>1993 / 2025</td><td>Derald Grimwood; open source (GPL 3.0) or commercial</td><td>FoxPro</td></tr></tbody></table>
+<h2 id="what-each-one-was"><a class="no-underline" href="#what-each-one-was">What each one was</a></h2>
+<ul>
+<li><strong>RETRIEVE.</strong> A time-sharing database product that JPL used in the late 1960s. (<a href="https://en.wikipedia.org/wiki/Jet_Propulsion_Laboratory_Display_Information_System">Wikipedia, Jet Propulsion Laboratory Display Information System</a>)</li>
+<li><strong>JPLDIS.</strong> Begun in 1971 at JPL as an enhanced RETRIEVE, in FORTRAN on a UNIVAC 1108. Jeb Long took it over in 1974. (<a href="https://landley.net/history/mirror/collate/foxpro/interview_wayne_ratliff.htm">C. Wayne Ratliff, interviewed by Susan Lammers in Programmers at Work (mirror)</a>; <a href="https://en.wikipedia.org/wiki/Jet_Propulsion_Laboratory_Display_Information_System">Wikipedia, Jet Propulsion Laboratory Display Information System</a>)</li>
+<li><strong>Vulcan.</strong> Ratliff: 'I took the JPLDIS concept, cut back on the specs, and wrote Vulcan.' First advertised in BYTE, October 1979. For CP/M. (<a href="https://landley.net/history/mirror/collate/foxpro/interview_wayne_ratliff.htm">C. Wayne Ratliff, interviewed by Susan Lammers in Programmers at Work (mirror)</a>)</li>
+<li><strong>dBASE II.</strong> Ashton-Tate took on Vulcan at the end of 1980 (another source says 1981) and renamed it. The IBM PC version came in September 1982. (<a href="https://edesber.com/PDFs/AshtonTateHBSCaseA.pdf">Harvard Business School case, Ashton-Tate (A)</a>; <a href="https://en.wikipedia.org/wiki/Ashton-Tate">Wikipedia, Ashton-Tate</a>)</li>
+<li><strong>dBASE III, III PLUS.</strong> dBASE III was announced in May 1984. Sources give June or July for the first copies. III PLUS followed in 1986. (<a href="https://edesber.com/PDFs/AshtonTateHBSCaseA.pdf">Harvard Business School case, Ashton-Tate (A)</a>; <a href="https://www.abortretry.fail/p/the-rise-and-fall-of-ashton-tate">Abort Retry Fail, The Rise and Fall of Ashton-Tate</a>; <a href="https://www.theregister.com/databases/2026/05/13/dbase-debased-database-titan-fades-to-black-after-47-years/5238841">The Register, dBase debased, 13 May 2026</a>)</li>
+<li><strong>dBASE IV and later.</strong> dBASE IV shipped in October 1988. Borland bought Ashton-Tate in 1991, and the line later went to dBase LLC. Its website went offline in May 2026. (<a href="https://en.wikipedia.org/wiki/Ashton-Tate">Wikipedia, Ashton-Tate</a>; <a href="https://www.theregister.com/databases/2026/05/13/dbase-debased-database-titan-fades-to-black-after-47-years/5238841">The Register, dBase debased, 13 May 2026</a>; <a href="https://en.wikipedia.org/wiki/DBase">Wikipedia, dBase</a>)</li>
+<li><strong>FoxBASE, FoxBASE+.</strong> FoxBASE was a dBASE II work-alike (1984). FoxBASE+ was a dBASE III PLUS work-alike (1986). (<a href="https://landley.net/history/mirror/collate/foxpro/foxprotimeline.htm">FoxPro history site, timeline (mirror)</a>; <a href="https://learn.microsoft.com/en-us/archive/blogs/vsdata/the-ages-of-fox-by-john-koziol">Microsoft blog archive, The Ages of Fox, John Koziol</a>)</li>
+<li><strong>FoxPro.</strong> FoxPro for MS-DOS came in 1989. FoxPro 2.0 (1991) added SQL and Rushmore. Microsoft bought Fox Software in 1992. (<a href="https://landley.net/history/mirror/collate/foxpro/foxprotimeline.htm">FoxPro history site, timeline (mirror)</a>; <a href="https://learn.microsoft.com/en-us/archive/blogs/vsdata/the-ages-of-fox-by-john-koziol">Microsoft blog archive, The Ages of Fox, John Koziol</a>)</li>
+<li><strong>Visual FoxPro.</strong> Visual FoxPro 3.0 came in June 1995. Version 9.0 was the last, and its extended support ended in January 2015. (<a href="https://learn.microsoft.com/en-us/lifecycle/products/microsoft-visual-foxpro-90">Microsoft Lifecycle, Visual FoxPro 9.0</a>; <a href="https://en.wikipedia.org/wiki/Visual_FoxPro">Wikipedia, Visual FoxPro</a>)</li>
+<li><strong>Clipper.</strong> A compiler for dBASE programs. The first release, 'Winter 84', is dated May 1985. Computer Associates bought Nantucket in 1992. The last release was 5.3b, in 1997. (<a href="https://en.wikipedia.org/wiki/Clipper_%28programming_language%29">Wikipedia, Clipper (programming language)</a>; <a href="https://ghservices.com/gregh/clipper/story.htm">GH Services, the Clipper story</a>)</li>
+<li><strong>CA-Visual Objects.</strong> An object-oriented Windows successor to Clipper, reviewed in Dr. Dobb's in October 1995. GrafX made the last release, in 2012. (<a href="https://en.wikipedia.org/wiki/Clipper_%28programming_language%29">Wikipedia, Clipper (programming language)</a>; <a href="https://ghservices.com/gregh/clipper/story.htm">GH Services, the Clipper story</a>; <a href="https://en.wikipedia.org/wiki/Visual_Objects">Wikipedia, Visual Objects</a>)</li>
+<li><strong>Vulcan.NET.</strong> The Visual Objects language on .NET. No source read gives its first date. (<a href="https://en.wikipedia.org/wiki/Visual_Objects">Wikipedia, Visual Objects</a>; <a href="https://groups.google.com/g/comp.lang.clipper.visual-objects/c/CUC-pCnabkA">Robert van der Hulst, comp.lang.clipper.visual-objects, 5 February 2016</a>)</li>
+<li><strong>X#.</strong> Announced on 5 February 2016. Compiles several xBase dialects, including FoxPro and Xbase++ in part, for .NET. (<a href="https://groups.google.com/g/comp.lang.clipper.visual-objects/c/CUC-pCnabkA">Robert van der Hulst, comp.lang.clipper.visual-objects, 5 February 2016</a>; <a href="https://github.com/X-Sharp">X-Sharp on GitHub</a>; <a href="https://www.xsharp.info/help">X# help</a>)</li>
+<li><strong>Xbase++.</strong> A Clipper-compatible 32-bit compiler. It began as Xbase/2 for OS/2 in February 1996, with Windows in December 1997. (<a href="https://discmaster.textfiles.com/file/11880/2014.06.ftp.alaska-software.com.tar/ftp.alaska-software.com/documents/keynote_2004.pdf">Alaska Software DevCon keynote, November 2004</a>; <a href="https://www.edm2.com/index.php/Xbase%2B%2B">EDM/2 wiki, Xbase++</a>; <a href="https://www.alaska-software.com/products/clipper-compatibility.cxp">Alaska Software, Clipper compatibility</a>)</li>
+<li><strong>Harbour.</strong> A free, multi-platform compiler that is backward compatible with Clipper. Work began in March 1999. (<a href="https://github.com/harbour/core">Harbour source: README, LICENSE.txt and its own copyright line</a>; <a href="https://en.wikipedia.org/wiki/Harbour_%28programming_language%29">Wikipedia, Harbour (programming language)</a>)</li>
+<li><strong>xHarbour.</strong> A fork of Harbour, started in late 2001 over the direction of the project. (<a href="https://cch4clipper.blogspot.com/2009/02/what-is-xharbour.html">Clipper programming blog, What is xHarbour, 15 February 2009</a>)</li>
+<li><strong>x64base and DotTalk++.</strong> First written about 1993 and revived in 2025, by the owner's account. Inspired by FoxPro; no shared code. 64-bit record counts, on Windows, Linux and Android (ARM). (<a href="https://github.com/deraldg/x64base">The owner, and this repository</a>)</li>
+</ul>
+<p>Where the only source is a reference work such as Wikipedia, treat the date as
+good but not proven.</p>
+<h2 id="can-dottalk-open-its-tables"><a class="no-underline" href="#can-dottalk-open-its-tables">Can DotTalk++ open its tables?</a></h2>
+<p>This is the development build. A released version can be behind it.</p>
+<p>"Not tried" means exactly that. Several of these write the same dBASE III or
+FoxPro layout, so their tables may well open, but no file from them was used.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Branch</th><th>Today</th><th>What was checked</th></tr></thead><tbody><tr><td>Vulcan</td><td>not tried</td><td>No Vulcan file found.</td></tr><tr><td>dBASE II</td><td>reads its files</td><td>Read-only, <a href="https://github.com/deraldg/x64base/pull/772">PR 772</a>. A real file from infused/dbf: 9 records, values checked on Linux 2026-12-22 PT.</td></tr><tr><td>dBASE III, III PLUS</td><td>reads its files</td><td>Versions 0x03 and 0x83 open. Memos in .dbt files are not read yet.</td></tr><tr><td>dBASE IV and later</td><td>refused, with a message</td><td>Versions 0x8B and 0x8C are refused with a message.</td></tr><tr><td>FoxBASE, FoxBASE+</td><td>not tried</td><td>No file known to come from FoxBASE was tried.</td></tr><tr><td>FoxPro</td><td>reads its files</td><td>Version 0xF5 opens, and .fpt memos read.</td></tr><tr><td>Visual FoxPro</td><td>reads its files</td><td>Versions 0x30, 0x31 and 0x32 open. The Northwind sample tables were read on 2026-12-21 PT.</td></tr><tr><td>Clipper</td><td>not tried</td><td>No file known to come from Clipper was tried.</td></tr><tr><td>CA-Visual Objects</td><td>not tried</td><td></td></tr><tr><td>Vulcan.NET</td><td>not tried</td><td></td></tr><tr><td>X#</td><td>not tried</td><td></td></tr><tr><td>Xbase++</td><td>reads its files</td><td>The 20 tables in its sample folder opened on 2026-12-21 PT with the right counts; some are Visual FoxPro tables.</td></tr><tr><td>Harbour</td><td>reads its files</td><td>Harbour 3.2.1dev was built on Linux 2026-12-22 PT and made two tables; every field and the .fpt memo checked read right. Its .dbt memos are refused.</td></tr><tr><td>xHarbour</td><td>not tried</td><td></td></tr><tr><td>x64base and DotTalk++</td><td>own format</td><td>Its own format, version 0x64.</td></tr></tbody></table>
+<p>For what each DBF version byte means here, see
+<a href="/docs/engine/dbf-flavors-and-indexes">DBF Flavors and Index Defaults</a>. For how
+today's tools compare, see
+<a href="/docs/engine/ecosystem-feature-comparison">xBase / DBF Ecosystem Feature Comparison</a>.</p>3:["$","div",null,{"className":"min-w-0 flex-1","children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=fd4625ff4c36","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/?v=fd4625ff4c36","children":"Documentation"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs/engine/xbase-family",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/engine/xbase-family/?v=fd4625ff4c36","children":"The xBase Family"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"The xBase Family"}],["$","p",null,{"className":"mt-2 text-muted","children":"The branches that grew from a JPL mainframe program: dBASE, FoxPro, Clipper, Harbour, Xbase++, X# and x64base, with a source for every date, and whether DotTalk++ has opened a table from each one."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit [&_pre_code]:whitespace-pre-wrap","dangerouslySetInnerHTML":{"__html":"$6"},"children":null}]}],"$L7"]}]
+4:["$","script","script-0",{"src":"/_next/static/chunks/3xuq_c5klwj32.js","async":true}]
+5:["$","$L8",null,{"children":["$","$9",null,{"name":"Next.MetadataOutlet","children":"$@a"}]}]
+7:["$","div",null,{"className":"mt-10 flex flex-col gap-3 border-t border-border pt-6 text-sm md:flex-row md:items-center md:justify-between","children":[["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/engine/fpt64-memo-format/?v=fd4625ff4c36","children":["← ","FPT64 Memo Format"]}]}],["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/engine/memo-file-history/?v=fd4625ff4c36","children":["Memo File History"," →"]}]}]]}]
+a:null

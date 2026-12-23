@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "diagram_id": "xbase-family-v1",
+  "path": "public/images/engine/xbase-family-v1.svg",
+  "derived_from": [
+    "diagrams/sources/xbase_family_v1.mmd"
+  ],
+  "upstream_authority": "ccode:labtalk/diagrams/xbase_family_v1.mmd",
+  "generator": "@mermaid-js/mermaid-cli@11.16.0",
+  "generator_config": "diagrams/mermaid-config.json",
+  "source_sha256": "86347d35b83ce3247583b6d3f55ffca33f7185e23a7bb21a97345415426b0f1f",
+  "output_sha256": "b59e2f1dcfc71962db3dcdb910065cf97ba07b3c73eb44403a10dad7164581d2",
+  "truth_status": "source-cited",
+  "review_status": "review-needed"
+}
