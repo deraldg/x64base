@@ -8,7 +8,7 @@
 ; and the first agent, MERMAID: an ER diagram of open tables.
 ;
 ; WHAT IS ASSERTED. AgentMermaidV1 grades eight exact blocks:
-;   AGM-T1  AGENT LIST: MERMAID active, CLEANUP proposed (phase A3).
+;   AGM-T1  AGENT LIST: MERMAID and CLEANUP active (CLEANUP since phase A3).
 ;   AGM-T2  DESCRIBE AGENT MERMAID: the agent_v1 contract in words.
 ;   AGM-T3  AGENT MERMAID AGMPAR: AGMPAR and the one table related to it
 ;           (AGMCHD) are drawn, the rest are not; PK from the x64 header,
@@ -39,7 +39,7 @@
 ; Every diagram here is drawn with TEXT, so the transcript does not depend on
 ; whether mermaid-cli is installed. NOT CLAIMED: SVG/PNG drawing (an outside
 ; program; checked by hand on each platform), the interactive dialog at a
-; console (a script has no console; checked live), CLEANUP (A3), the AGENT()
+; console (a script has no console; checked live), CLEANUP itself (spec AGENT_CLEANUP), the AGENT()
 ; function and TALK calling agents (A4).
 ;
 ; Disposable SANDBOX fixtures AGMPAR/AGMCHD/AGMSOLO/AGMLKP/AGMNOTE/AGMSALE, erased at both ends.
@@ -111,7 +111,7 @@ AGENT MERMAID NOSUCH
 AGENT MERMAID AGMPAR CHART
 AGENT MERMAID AGMPAR APPLY
 AGENT MERMAID AGMPAR TO
-AGENT CLEANUP TEMP
+AGENT CLEANUP BOGUS
 AGENT NOSUCH X
 FORMULA "AGM-T5-END"
 
