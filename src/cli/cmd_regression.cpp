@@ -306,6 +306,7 @@ enum class RegressionValidator {
     RelSeekV1,           // 2026-12-15 the keyed relation hop answers as the scan does
     RelSeekInxV1,        // 2026-12-17 the keyed hop over an attached 2INX answers as the scan does
     CommitChunkV1,       // 2026-12-17 chunked COMMIT phase 1 lands every row, same as OFF
+    MemoryBudgetV1,      // 2026-12-22 SET MEMORY (budget B3) sets, refuses and reports only
     InxNumericKeyV1,     // 2026-12-18 DQ-0083: a numeric 2INX orders and seeks as numbers
     IdxOracleV1,         // 2026-12-08 IDX sort lab: CNX as the ordering oracle
     IdxAlgoV1,           // 2026-12-08 IDX sort lab: one graded spec per algorithm
@@ -486,7 +487,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 230> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 231> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2073,6 +2074,15 @@ constexpr std::array<RegressionSpec, 230> kRegressionSpecs{{
         false,
         RegressionValidator::CommitChunkV1,
         true    // markers, SET COMMIT CHUNK lines and COMMIT lines are routed or std::cout
+    },
+    {
+        "MEMBUDGET",
+        "memory_budget_regression.dts",
+        "MEMORY BUDGET PHASE B3 (2026-12-22 PT, DQ-0260; owner rulings M-a..M-l 2026-12-17 PT, B3 'Start it' 2026-12-22 PT). SET MEMORY <MB>|AUTO|DEFAULT [<MB>|AUTO]|STATUS sets one budget per process: AUTO = 25% of physical RAM, at least 128 MB, never more than half; an explicit size of 128 MB up to physical RAM; shares work 60 / staging 20 / buffer 10 / reserve 10. REPORTING ONLY: nothing obeys it yet. MemoryBudgetV1 FAILS unless the session starts at AUTO (or source ENV), SET MEMORY 512 reports 512 MB from SET, both out-of-range sizes (64, 99999999) are refused and leave 512 MB in force, STATUS prints the four shares and 'enforced: no', DEFAULT 2048 is what DEFAULT restores after AUTO, and the table buffer and COMMIT chunk lines are the same at 512 MB and 2,048 MB. NOT COVERED: DOTTALK_MEMORY_MB, read once at process start (proven by hand on Linux, recorded in the PR). No fixture; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::MemoryBudgetV1,
+        true    // SET MEMORY lines are print_line (routed)
     },
     {
         "DATETIME_INDEX",
@@ -10781,6 +10791,64 @@ bool validate_commit_chunk(const std::string& transcript)
     return ok;
 }
 
+bool validate_memory_budget(const std::string& transcript)
+{
+    bool ok = true;
+    auto fail = [&](const std::string& why) { std::cout << "MEMBUDGET: FAIL -- " << why << "\n"; ok = false; };
+
+    std::vector<std::string> summaries;          // "SET MEMORY: ..." lines, in order
+    std::vector<std::string> buffer_lines, chunk_lines;
+    int refused = 0, shares = 0, not_enforced = 0;
+    std::istringstream in(transcript);
+    std::string line;
+    while (std::getline(in, line)) {
+        line = clean_transcript_line(std::move(line));
+        const auto at = line.find("SET MEMORY: ");
+        if (at != std::string::npos) {
+            const std::string body = line.substr(at);
+            if (body.find("SET MEMORY: refused -- size must be") == 0) ++refused;
+            else summaries.push_back(body);
+        }
+        if (line.find("shares  : work ") != std::string::npos && line.find("reserve ") != std::string::npos) ++shares;
+        if (line.find("enforced: no") != std::string::npos) ++not_enforced;
+        if (line.find("table buffer cap :") != std::string::npos) buffer_lines.push_back(line);
+        if (line.find("COMMIT chunk     :") != std::string::npos) chunk_lines.push_back(line);
+    }
+    const auto has = [](const std::string& s, const char* t) { return s.find(t) != std::string::npos; };
+    // Script order: bare, 512, bare, STATUS, DEFAULT 2048, STATUS, AUTO, DEFAULT, DEFAULT AUTO.
+    if (summaries.size() != 9) {
+        fail("expected 9 SET MEMORY report lines, saw " + std::to_string(summaries.size()));
+    } else {
+        if (!has(summaries[0], "AUTO = ") && !has(summaries[0], "source ENV"))
+            fail("the session did not start at AUTO: " + summaries[0]);
+        if (!has(summaries[1], "SET MEMORY: 512 MB") || !has(summaries[1], "source SET"))
+            fail("SET MEMORY 512 did not report 512 MB from SET: " + summaries[1]);
+        if (!has(summaries[2], "SET MEMORY: 512 MB"))
+            fail("a refused size changed the setting: " + summaries[2]);
+        if (!has(summaries[4], "SET MEMORY: 2,048 MB"))
+            fail("SET MEMORY DEFAULT 2048 did not set 2,048 MB: " + summaries[4]);
+        if (!has(summaries[6], "AUTO = "))
+            fail("SET MEMORY AUTO did not report AUTO: " + summaries[6]);
+        if (!has(summaries[7], "SET MEMORY: 2,048 MB"))
+            fail("SET MEMORY DEFAULT did not restore the moved default: " + summaries[7]);
+        if (!has(summaries[8], "AUTO = "))
+            fail("SET MEMORY DEFAULT AUTO did not end at AUTO: " + summaries[8]);
+    }
+    if (refused != 2) fail("expected 2 size refusals, saw " + std::to_string(refused));
+    if (shares != 2) fail("expected 2 shares lines, saw " + std::to_string(shares));
+    if (not_enforced != 2) fail("expected 2 'enforced: no' lines, saw " + std::to_string(not_enforced));
+    if (buffer_lines.size() != 2 || chunk_lines.size() != 2) {
+        fail("expected 2 table buffer and 2 COMMIT chunk lines");
+    } else if (buffer_lines[0] != buffer_lines[1] || chunk_lines[0] != chunk_lines[1]) {
+        fail("a limit changed with SET MEMORY (B3 reports only)");
+    }
+    if (ok) {
+        std::cout << "MEMBUDGET: PASS -- AUTO, a set size, two refusals, the shares and a moved "
+                     "default all report; the limits in force did not change\n";
+    }
+    return ok;
+}
+
 bool validate_inx_numeric_key(const std::string& transcript)
 {
     bool ok = true;
@@ -15509,6 +15577,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_rel_seek_inx(transcript);
         case RegressionValidator::CommitChunkV1:
             return validate_commit_chunk(transcript);
+        case RegressionValidator::MemoryBudgetV1:
+            return validate_memory_budget(transcript);
         case RegressionValidator::InxNumericKeyV1:
             return validate_inx_numeric_key(transcript);
         case RegressionValidator::IdxOracleV1:
