@@ -339,6 +339,7 @@ enum class RegressionValidator {
     ForDollarListV1,     // 2026-12-15 $ operator, unknown characters refuse, LIST FIELDS/clauses
     CountEvalRefuseV1,   // 2026-12-15 COUNT refuses a predicate it cannot evaluate
     EmptyTableNavV1,     // 2026-12-21 GO / TOP / BOTTOM / DISPLAY on a table with no records (DQ-0240)
+    DoubleConditionV1,   // 2026-12-23 FOR reads the whole value of a double (B) field (AIF-117)
     LogicalConditionV1,  // 2026-12-23 a logical field standing alone as a condition (AIF-117)
     LegacyMemoNoDtxV1,   // 2026-12-21 opening a FoxPro memo table creates no .dtx (DQ-0239)
     SqlselAggAliasV1,    // 2026-12-21 alias.field inside an aggregate's expression (DQ-0234)
@@ -2511,9 +2512,18 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         true
     },
     {
+        "DOUBLE_CONDITION",
+        "double_condition_regression.dts",
+        "A CONDITION READS THE WHOLE VALUE OF A DOUBLE FIELD (AIF-117, owner 'yes' 2026-12-23 PT). The table view FOR uses read every type but N, D and L as an N of the field's declared decimals. A B field declares 0 by default, so 0.5 was refused as 'not an integer' and the comparison fell back to text: FOR B = 0.5 took no row, FOR B > 9 missed 1234567.891, and FOR B * 2 = 1 read the value as 0. COUNT, SCAN, LOCATE, SET FILTER, REPLACE FOR and DELETE FOR shared it; IF, ? and SQLSEL did not. B, F, I and Y are now read as they are. DoubleConditionV1 grades six exact blocks on five rows (0.5, 10, -2.75, blank, 1234567.891): D1 COUNT, D2 LOCATE / SCAN / SET FILTER / SUM / IF, D3 Y, I, F and N unchanged, D4 the writes, D5 SQLSEL agrees, D6 a VFP copy. NOT CLAIMED: a character field that holds a number with a fraction, which FOR still compares with a number as text. Disk sandbox (dbf/sandbox), DCFIX and DCVFP erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DoubleConditionV1,
+        true
+    },
+    {
         "LOGICAL_CONDITION",
         "logical_condition_regression.dts",
-        "A LOGICAL FIELD STANDING ALONE AS A CONDITION IS ITS VALUE (AIF-117, found 2026-08-15, owner 'logical field bug --- yes' 2026-12-23 PT). FieldRef::eval asked whether the field was blank, and F is not blank, so COUNT FOR ACTIVE took the F rows, .NOT. ACTIVE took none of them, SQLSEL ... WHERE ACTIVE returned them, and REPLACE ... FOR ACTIVE, SQLSEL UPDATE and SQLSEL DELETE wrote to them. It now reads the field's type: a logical is true for T (or Y), false for F and for blank (as in FoxPro), and a stored NULL stays NULL, so it is taken neither by ACTIVE nor by .NOT. ACTIVE. A number standing alone means 'not zero' (N, F, B, I, Y; blank is false, NULL is neither; owner 'ok' 2026-12-23 PT). LogicalConditionV1 grades twelve exact blocks on five rows (T, F, T, blank, T): C1 COUNT with NOT, AND, OR and parentheses, C2 NULL, C3 LIST / SUM / LOCATE / SET FILTER / SCAN, C4 IF, S1 SQLSEL, W1 to W3 the writes, V1 a VFP copy, N1 and N2 numbers alone on x64 and VFP, and K1 the counterweight: a character field alone still means 'not blank', and DELETED without parentheses is the deleted mark. DBASE2_READ expected the wrong count (3 for 2 true rows) and was corrected with it. NOT CLAIMED: ACTIVE = .F., which does not take a blank, and comparisons on a B field, which round it to its declared decimals. Disk sandbox (dbf/sandbox), LCFIX, LCVFP, LCNUM and LCNVF erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "A LOGICAL FIELD STANDING ALONE AS A CONDITION IS ITS VALUE (AIF-117, found 2026-08-15, owner 'logical field bug --- yes' 2026-12-23 PT). FieldRef::eval asked whether the field was blank, and F is not blank, so COUNT FOR ACTIVE took the F rows, .NOT. ACTIVE took none of them, SQLSEL ... WHERE ACTIVE returned them, and REPLACE ... FOR ACTIVE, SQLSEL UPDATE and SQLSEL DELETE wrote to them. It now reads the field's type: a logical is true for T (or Y), false for F and for blank (as in FoxPro), and a stored NULL stays NULL, so it is taken neither by ACTIVE nor by .NOT. ACTIVE. A number standing alone means 'not zero' (N, F, B, I, Y; blank is false, NULL is neither; owner 'ok' 2026-12-23 PT). LogicalConditionV1 grades twelve exact blocks on five rows (T, F, T, blank, T): C1 COUNT with NOT, AND, OR and parentheses, C2 NULL, C3 LIST / SUM / LOCATE / SET FILTER / SCAN, C4 IF, S1 SQLSEL, W1 to W3 the writes, V1 a VFP copy, N1 and N2 numbers alone on x64 and VFP, and K1 the counterweight: a character field alone still means 'not blank', and DELETED without parentheses is the deleted mark. DBASE2_READ expected the wrong count (3 for 2 true rows) and was corrected with it. NOT CLAIMED: ACTIVE = .F., which does not take a blank. Disk sandbox (dbf/sandbox), LCFIX, LCVFP, LCNUM and LCNVF erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::LogicalConditionV1,
@@ -10195,6 +10205,80 @@ bool validate_scope_order(const RegressionSpec& spec, const std::string& transcr
     }
     std::cout << "SCOPE_ORDER: PASS -- REST, NEXT n and WHILE start at the current row's place\n"
                  "  in the index order for REPLACE and DELETE; physical order is unchanged.\n";
+    return true;
+}
+
+// DOUBLE_CONDITION (2026-12-23 PT, AIF-117): a condition reads the whole value of
+// a double (B) field, not a whole number.
+bool validate_double_condition(const RegressionSpec&, const std::string& transcript)
+{
+    const char* L = "DOUBLE_CONDITION";
+    static constexpr std::array<const char*, 12> d1{{
+        "1",
+        "2",
+        "1",
+        "3",
+        "4",
+        "1",
+        "1",
+        "3",
+        "1",
+        "2",
+        "1",
+        "2"}};
+    static constexpr std::array<const char*, 11> d2{{
+        "Located.",
+        "5",
+        "SCAN: buffering lines. Type ENDSCAN to execute (FOR present).",
+        "2",
+        "5",
+        "ENDSCAN: 2 match(es), 2 iteration(s) over 1 line(s).",
+        "SET FILTER: TO B > 9",
+        "2",
+        "SET FILTER: cleared.",
+        "7",
+        "row 5 taken"}};
+    static constexpr std::array<const char*, 8> d3{{
+        "2",
+        "1",
+        "1",
+        "1",
+        "2",
+        "1",
+        "2",
+        "1"}};
+    static constexpr std::array<const char*, 5> d4{{
+        "REPLACE: 2 replaced",
+        "2",
+        "1 deleted",
+        "1",
+        "1 recalled"}};
+    static constexpr std::array<const char*, 9> d5{{
+        "ID",
+        "1",
+        "1 row(s) selected.",
+        "ID",
+        "2",
+        "5",
+        "2 row(s) selected.",
+        "SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL.",
+        "1"}};
+    static constexpr std::array<const char*, 5> d6{{
+        "1",
+        "2",
+        "1",
+        "REPLACE: 2 replaced",
+        "2"}};
+    if (!require_exact_transcript_block(transcript, L, "DC-D1", d1) ||
+        !require_exact_transcript_block(transcript, L, "DC-D2", d2) ||
+        !require_exact_transcript_block(transcript, L, "DC-D3", d3) ||
+        !require_exact_transcript_block(transcript, L, "DC-D4", d4) ||
+        !require_exact_transcript_block(transcript, L, "DC-D5", d5) ||
+        !require_exact_transcript_block(transcript, L, "DC-D6", d6)) {
+        return false;
+    }
+    std::cout << "DOUBLE_CONDITION: PASS -- FOR, SCAN, LOCATE and SET FILTER read the fractions of a\n"
+                 "  double field, on x64 and VFP, and agree with SQLSEL.\n";
     return true;
 }
 
@@ -18555,6 +18639,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_for_null(transcript);
         case RegressionValidator::EmptyTableNavV1:
             return validate_empty_table_nav(spec, transcript);
+        case RegressionValidator::DoubleConditionV1:
+            return validate_double_condition(spec, transcript);
         case RegressionValidator::LogicalConditionV1:
             return validate_logical_condition(spec, transcript);
         case RegressionValidator::LegacyMemoNoDtxV1:

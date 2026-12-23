@@ -37,7 +37,7 @@ ai_report_audit:
 # Silent Predicate and Store Failures -- the Engine Diagnoses, the Command Discards (Lane V1)
 
 **Status:** G1a (a logical field alone) FIXED 2026-12-23 PT, see 5a and, for
-a number alone, 5b; G1b (an
+a number alone, 5b, and for double fields, 5c; G1b (an
 unknown name refuses) was fixed by later work; F1, E2, A3 not re-checked.
 **Lane:** AIF-117
 (claimed 2026-08-15, run `COWORK-20260815-001`, lane
@@ -234,11 +234,24 @@ when it is not zero; blank is false and a stored NULL stays NULL. `COUNT FOR
 QTY` counted zeros before this. A character `"0"` alone is still "not blank".
 Graded by blocks N1 and N2 of `LOGICAL_CONDITION`.
 
-The test reads the field's text, not `get_field_num`: that accessor rounds a B
-(double) field to its declared decimals, which are 0 by default, so 0.5 reads
-as 0. That older defect still affects comparisons (measured on cloud Linux with
-B = 0.5: `COUNT FOR B = 0.5` answers 0 and `COUNT FOR B + 0 > 0` answers 0,
-while `COUNT FOR B > 0` answers 1). It is queued separately.
+## 5c. Double fields in a condition (2026-12-23 PT, owner "yes")
+
+The record view FOR uses (`glue_xbase.cpp`, `get_field_num`) read every type but
+N, D and L as an N of the field's declared decimals. A B (double) field declares
+0 by default, and `normalize_for_compare` refuses a fraction there, so 0.5 was
+"no number": comparisons fell back to text and arithmetic read 0. Measured
+before the fix (cloud Linux; 0.5, 10, -2.75, blank, 1234567.891): `COUNT FOR B =
+0.5` answered 0 (1 is right), `COUNT FOR B > 9` answered 1 (2 is right), `COUNT
+FOR B * 2 = 1` answered 0 (1 is right).
+
+B, F, I and Y are now read as they are. It reached COUNT, SCAN, LOCATE, SET
+FILTER, REPLACE FOR and DELETE FOR. IF, `?`, SQLSEL and the ODBC driver were
+right: SQLSEL and the driver use another view, now guarded in
+`bindings/odbc/tests/connection_test.cpp`. Spec `DOUBLE_CONDITION`.
+
+Left: a character field that holds a number with a fraction has the same fault
+through the same fallback. With C = "10.5", `COUNT FOR C > 9` answers 0 and
+SQLSEL answers 1. Queued.
 
 ## 6. Not proposed
 
