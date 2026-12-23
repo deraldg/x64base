@@ -90,9 +90,12 @@ def main(argv: list[str] | None = None) -> int:
     count = git(root, "rev-list", "--count", f"{args.base}..HEAD")
 
     gate = root / "tools" / "staging" / "prepush_gate.py"
-    proc = subprocess.run([sys.executable, str(gate), "--range", f"{args.base}..HEAD"],
-                          cwd=str(root), capture_output=True, text=True)
-    output = (proc.stdout or "") + (proc.stderr or "")
+    # One stream, unbuffered: the gate prints its reasons on stderr. Appended
+    # after stdout they all landed under the last section, so a mass-change stop
+    # was reported as "AIF-082 portal gates FAIL" with no reason (2026-12-22).
+    proc = subprocess.run([sys.executable, "-u", str(gate), "--range", f"{args.base}..HEAD"],
+                          cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    output = proc.stdout or ""
     if args.log:
         Path(args.log).write_text(output, encoding="utf-8")
 

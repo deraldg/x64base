@@ -610,7 +610,7 @@ def _run_portal_check(
 def main() -> int:
     ap = argparse.ArgumentParser(description="AI_PORTAL Pre-Push Gate enforcement.")
     ap.add_argument("--range", dest="range_spec", default=None,
-                    help="commit range to check (e.g. HEAD..@{u}); default = staged index")
+                    help="commit range to check (e.g. @{u}..HEAD); default = staged index")
     ap.add_argument("--allow-data", action="store_true",
                     help="acknowledge intentional data/fixture changes (the task named the mutation)")
     ap.add_argument("--allow-mass", action="store_true",
