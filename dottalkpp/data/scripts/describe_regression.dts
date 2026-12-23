@@ -20,9 +20,16 @@
 ;          not. Both now take the value width from cli::fielddisp, the same
 ;          function DESCRIBE reports.
 ;
+;   DS-T5  DESCRIBE FUNCTION (D4, DQ-0012): argument types, result type and
+;          width rule, an alias, a documented function nothing can run, a
+;          catalog entry that promises an argument the engine refuses, and
+;          the refusals. (A DEFFN function is not graded: DEFFN is absent from
+;          a lean build.)
+;   DS-T6  the describe_v1 JSON document of YEAR.
+;
 ; NOT CLAIMED: stored captions, formats and domains (D2), AS TABLE (D2), FIT
 ; itself (D3a, graded by DESCRIBE_FIT; DS-T3 here only checks FIT without a
-; screen size is refused), non-table objects (D4). The GUI snapshot's new display hints are read
+; screen size is refused), expressions and SELECT statements (D4). The GUI snapshot's new display hints are read
 ; from the same function but are not graded here (no GUI in a script run).
 ;
 ; Disposable SANDBOX fixture DSCFIX, erased at both ends. Mints no catalog row.
@@ -58,7 +65,7 @@ FORMULA "DS-T2-END"
 FORMULA "DS-T3-BEGIN"
 DESCRIBE DSCFIX AS TABLE
 DESCRIBE DSCFIX FIT
-DESCRIBE FUNCTION UPPER
+DESCRIBE ORDER ID
 DESCRIBE NOSUCH
 DESCRIBE DSCFIX AS XML
 FORMULA "DS-T3-END"
@@ -66,6 +73,20 @@ FORMULA "DS-T3-END"
 FORMULA "DS-T4-BEGIN"
 SMARTLIST ID,STAMP
 FORMULA "DS-T4-END"
+
+FORMULA "DS-T5-BEGIN"
+DESCRIBE FUNCTION padl
+DESCRIBE FUNCTION TRIM
+DESCRIBE FUNCTION ATC
+DESCRIBE FUNCTION AT()
+DESCRIBE FUNCTION NOSUCH
+DESCRIBE FUNCTION
+DESCRIBE FUNCTION PADL FIT 80x25
+FORMULA "DS-T5-END"
+
+FORMULA "DS-T6-BEGIN"
+DESCRIBE FUNCTION YEAR AS JSON
+FORMULA "DS-T6-END"
 
 FORMULA "DESCRIBE-REGRESSION-END"
 
