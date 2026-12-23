@@ -34,6 +34,11 @@ const std::vector<DDictCatalogBinding>& ddict_catalog_bindings() {
         {"DDEDGE",   "DATA_DICTIONARY_RELATION_EDGES",    "relation edges"},
         {"DDEVID",   "DATA_DICTIONARY_EVIDENCE_RECORDS",  "evidence records"},
         {"DDGATE",   "DATA_DICTIONARY_GATE_RECORDS",      "gate records"},
+        {"DDBASE",    "DATA_DICTIONARY_BASELINES",        "accepted baselines"},
+        {"DDSOURCE",  "DATA_DICTIONARY_SOURCE_ARTIFACTS", "source artifacts"},
+        {"DDREVIEW",  "DATA_DICTIONARY_REVIEW_RECORDS",   "review records"},
+        {"DDARTIF",   "DATA_DICTIONARY_RUN_ARTIFACTS",    "artifacts a run wrote or read"},
+        {"DDPROFILE", "DATA_DICTIONARY_PROFILES",         "profiles"},
     };
     return kBindings;
 }

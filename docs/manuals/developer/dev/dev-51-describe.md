@@ -6,7 +6,7 @@ title: "DESCRIBE and Self-Describing Objects"
 status: DRAFT
 review: PENDING
 anchor: ANCHOR-DESCRIBE
-last_verified: 2026-12-17
+last_verified: 2026-12-22
 evidence_classes: [SOURCE, RUNTIME]
 lane: self_describing_objects
 related_lanes: [AIF-201, AIF-120]
@@ -178,6 +178,9 @@ DESCRIBE [<alias>] AS TEXT
 DESCRIBE [<alias>] AS TABLE <out.dbf>
 DESCRIBE [<alias>] FIT <cols>x<rows> [AS JSON]
 DESCRIBE AGENT <name> [AS JSON]
+DESCRIBE FUNCTION <name> [AS JSON]
+DESCRIBE EXPR <expression> [AS JSON]
+DESCRIBE SQLSEL SELECT ... [FIT <cols>x<rows>] [AS JSON]
 DESCRIBE USAGE
 ```
 
@@ -201,8 +204,38 @@ mutates no table data.
   size must be 20..1000 columns by 5..500 rows.
 - **AGENT** describes an agent object's contract; it belongs to another lane
   (AIF-204) and shares only the verb.
-- Refused by name, not yet built: `FUNCTION`, `EXPR`, `ORDER`, `WORKSPACE`,
-  `SQLSEL` objects (phase D4).
+- **FUNCTION `<name>`** (D4, 2026-12-22) reports what a function takes and
+  returns: each argument's name, type and whether it is required or repeats,
+  the result type, and how wide the result can be with the rule behind that
+  width. The declared types live in one table,
+  `src/cli/expr/function_signature.cpp` (`include/cli/expr/function_signature.hpp`);
+  the evaluator does not read it, so it describes and never decides. The text
+  and examples come from the function catalog. A name the catalog documents but
+  the engine cannot call is reported as such, and a disagreement about argument
+  counts is printed as a warning. An open table whose alias is FUNCTION is
+  still described by a bare `DESCRIBE FUNCTION`.
+- **EXPR `<expression>`** (D4, 2026-12-22) reports what an expression over the
+  current table returns: type, decimals, width, whether it can be NULL, and the
+  fields it reads. It reads the field list and never a row
+  (`src/cli/expr/expression_type.cpp`). The rules that decide text, date and
+  date-time results are the evaluator's own; function results come from the
+  declared types above. When decimals are given, the width is that of the value
+  shown with that many decimals. An expression that cannot run is refused with
+  the reason: unknown field or function, wrong argument count, mixed types. One
+  that reads a memory variable, a block or a macro is refused too, because its
+  result is known only when it runs, and so is one that calls a DEFFN function,
+  which declares no result type.
+- **SQLSEL `SELECT ...`** (D4, 2026-12-22) reports the columns of a query. There
+  are no saved views in x64base; it describes the query you type. **The query
+  runs** over the open tables and its rows are dropped, so a slow query is a
+  slow describe. Only SELECT is taken. Type, length and decimals are SQLSEL's
+  own. A column that copies a table field takes that field's hints, stored ones
+  included; its caption is dropped when an AS alias renames it. A computed
+  column takes the width of its widest value (`measured:rows`, or
+  `default:no_rows` when the query returned none).
+- In EXPR and SQLSEL the words `AS JSON`, `AS TEXT` and `FIT <c>x<r>` at the end
+  of the line belong to DESCRIBE.
+- Refused by name, not yet built: `ORDER` and `WORKSPACE` objects.
 
 Example, the DESCRIBE_STORED fixture after `DDL CREATE` (expected block DSS-T2,
 graded exactly in `src/cli/cmd_regression.cpp`):
@@ -256,8 +289,8 @@ explicit-run until soaked:
 
 | spec | script | what it grades |
 | --- | --- | --- |
-| `DESCRIBE` | `describe_regression.dts` | D1: TEXT exact (T displays 14, I 11, nullable widens to `.NULL.`, PRIMARY), the JSON document parsed and compared whole, five refusals, LIST shows a DateTime whole |
-| `DESCRIBE_STORED` | `describe_stored_regression.dts` | D2: DDL CREATE stores rows; stored caption and `domain:MONEY` hints; JSON provenance; DDL DISPLAY re-run writes nothing; a child database resolves the parent's domain; a misspelled key refused; AS TABLE; DDL VALIDATE; FIELDS CAPTIONS |
+| `DESCRIBE` | `describe_regression.dts` | D1: TEXT exact (T displays 14, I 11, nullable widens to `.NULL.`, PRIMARY), the JSON document parsed and compared whole, five refusals, LIST shows a DateTime whole; D4: DESCRIBE FUNCTION text and refusals exact, the JSON of YEAR compared whole; DESCRIBE EXPR and DESCRIBE SQLSEL text, refusals and JSON exact, the record pointer unmoved |
+| `DESCRIBE_STORED` | `describe_stored_regression.dts` | D2: DDL CREATE stores rows; stored caption and `domain:MONEY` hints; JSON provenance; DDL DISPLAY re-run writes nothing; a child database resolves the parent's domain; a misspelled key refused; AS TABLE; DDL VALIDATE; FIELDS CAPTIONS; DESCRIBE SQLSEL carries the stored caption and domain |
 | `DESCRIBE_FIT` | `describe_fit_regression.dts` | D3a: FIT 80x25 and 132x43 exact, the JSON fit block, FIT 1000x8, six refusals |
 | `FIELD_REPORTS` | `field_reports_regression.dts` | U1: FIELDS, STRUCT and DBAREA text graded raw, byte for byte |
 | `TRANSFORM_PICTURE` | `transform_picture_regression.dts` | U2: number and text pictures, refusals |
@@ -266,7 +299,11 @@ Fixtures `dottalkpp/data/systems/describe_fixture` (with `child/`) and
 `describe_fit_fixture` are erased at both ends of a run. Run one from the clone
 root with `./datarun.ps1 -CommandLines 'REGRESSION RUN DESCRIBE_STORED'`.
 
-Outside the registry: the ctests `odbc_result_labels` (U5b) and
+Outside the registry: the ctest `dottalkpp_function_signature_test` (D4) fails
+when a built-in function has no declared types, when a declared one does not
+exist, or when a real call returns something wider or of another type than
+declared; `dottalkpp_expression_type_test` (D4) holds what DESCRIBE EXPR says
+against the evaluator's own answers; the ctests `odbc_result_labels` (U5b) and
 `uidef_describe_test` (`gui/uidef/workbench_describe_test.cpp`). Cloud proof
 transcripts for D1, D2, U1-U4, U5a and U6 are in `labtalk/proofs/runs/`
 (`20261214_aif201_describe_*_cloud.txt`).
@@ -275,8 +312,9 @@ transcripts for D1, D2, U1-U4, U5a and U6 are in `labtalk/proofs/runs/`
 
 Not built (each needs an owner go):
 
-- **D4** -- non-table objects (`EXPR`, `FUNCTION`, `ORDER`, `WORKSPACE`,
-  SQLSEL views; SYSFUNC argument and result types). Refused by name today.
+- **D4, the rest** -- `FUNCTION`, `EXPR` and `SQLSEL` are built. Argument and
+  result types as SYSFUNC columns are next (owner go 2026-12-22). `ORDER` and
+  `WORKSPACE` are refused by name and not scheduled.
 - **D5 in full** -- UIDEF inheriting from DESCRIBE, a default form for a table
   with no UIDEF. Only the Cascade sample app (D5a) reads DESCRIBE so far.
 - **`LOCALE <id>`** is in the scoping doc's proposed syntax, not the command;
@@ -285,6 +323,14 @@ Not built (each needs an owner go):
 
 Recorded open items:
 
+- SQLSEL reports text for the result of a function it has no type for: `YEAR`,
+  for example. DESCRIBE EXPR says number and DESCRIBE SQLSEL says text for the
+  same call (measured 2026-12-22). Changing SQLSEL's answer changes what ODBC
+  clients see, so it needs its own owner decision.
+- Function catalog against engine (found 2026-12-22 by the D4 check, not
+  fixed): `ATC` and `LIKE()` are documented but fail when called; `AT`'s
+  documented third argument is refused; `COALESCE`, `NVL` and `IFNULL` work in
+  conditions and in SQLSEL but have no catalog entry.
 - The FIELDS header is fixed text and does not follow its name-column width.
   `FIELD_REPORTS` records it as is, not endorsed; fixing it is a separate owner
   decision.
@@ -310,6 +356,8 @@ the field under an AS alias.
   scoping doc is the build table).
 - Code: `src/cli/cmd_describe.cpp`, `include/cli/field_display.hpp`,
   `include/cli/field_fit.hpp`, `include/cli/picture.hpp`,
+  `src/cli/describe_function.cpp`, `src/cli/expr/function_signature.cpp`,
+  `src/cli/describe_query.cpp`, `src/cli/expr/expression_type.cpp`,
   `include/cli/display_catalog.hpp`, `src/cli/display_catalog.cpp`,
   `include/cli/display_catalog_read.hpp`, `src/cli/display_catalog_read.cpp`,
   `src/cli/cmd_ddl.cpp`, `src/cli/schema_json_v1.schema.json`.

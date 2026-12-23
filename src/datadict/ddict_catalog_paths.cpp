@@ -34,22 +34,25 @@ namespace fs = std::filesystem;
 
 
 namespace {
+// The official long name first, then the older name its rows came from (owner
+// ruling 2026-12-22 PT, DQ-0097).
 struct TableInfo {
     const char* name;
+    const char* older;
 };
 
 constexpr TableInfo kTables[] = {
-    {"DDRUN"},
-    {"DDBASE"},
-    {"DDSOURCE"},
-    {"DDOBJECT"},
-    {"DDATTR"},
-    {"DDEDGE"},
-    {"DDEVID"},
-    {"DDGATE"},
-    {"DDREVIEW"},
-    {"DDARTIF"},
-    {"DDPROFILE"},
+    {"DATA_DICTIONARY_RUNS", "DDRUN"},
+    {"DATA_DICTIONARY_BASELINES", "DDBASE"},
+    {"DATA_DICTIONARY_SOURCE_ARTIFACTS", "DDSOURCE"},
+    {"DATA_DICTIONARY_OBJECTS", "DDOBJECT"},
+    {"DATA_DICTIONARY_OBJECT_ATTRIBUTES", "DDATTR"},
+    {"DATA_DICTIONARY_RELATION_EDGES", "DDEDGE"},
+    {"DATA_DICTIONARY_EVIDENCE_RECORDS", "DDEVID"},
+    {"DATA_DICTIONARY_GATE_RECORDS", "DDGATE"},
+    {"DATA_DICTIONARY_REVIEW_RECORDS", "DDREVIEW"},
+    {"DATA_DICTIONARY_RUN_ARTIFACTS", "DDARTIF"},
+    {"DATA_DICTIONARY_PROFILES", "DDPROFILE"},
 };
 } // namespace
 
@@ -220,9 +223,13 @@ root / "data" / "lmdb" / (lower + ".cdx.d"),
 CatalogStats collect_stats() {
     CatalogStats stats;
     stats.dir = find_catalog_dir();
+    // Counts the set the reader uses (read_catalog_view): the long names, or the
+    // older ones in a folder that has no DATA_DICTIONARY_OBJECTS.
+    const bool official = exists_quiet(stats.dir / "DATA_DICTIONARY_OBJECTS.dbf");
     for (const auto& t : kTables) {
-        fs::path dbf = stats.dir / (std::string(t.name) + ".dbf");
-        fs::path dtx = stats.dir / (std::string(t.name) + ".dtx");
+        const std::string name = official ? t.name : t.older;
+        fs::path dbf = stats.dir / (name + ".dbf");
+        fs::path dtx = stats.dir / (name + ".dtx");
         if (exists_quiet(dbf)) {
             ++stats.dbf_present;
             stats.total_dbf_bytes += size_quiet(dbf);

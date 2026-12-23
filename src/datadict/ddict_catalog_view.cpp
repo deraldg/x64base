@@ -15,17 +15,34 @@
 namespace dottalk::datadict {
 namespace {
 using Mapping = std::vector<std::pair<std::string, std::string>>;
-struct Binding { const char* legacy; const char* extended; const char* id; Mapping mapping; };
+// optional: long-name fields added on 2026-12-22 PT. A dated harvest snapshot
+// written before then has none of them, and is not in error for it.
+struct Binding { const char* legacy; const char* extended; const char* id; Mapping mapping; Mapping optional = {}; };
 const std::vector<Binding> bindings = {
- {"DDRUN", "DATA_DICTIONARY_RUNS", "RUNID", {{"RUNID","RUN_RECORD_ID"},{"KIND","RUN_KIND_CODE"},{"STATUS","RUN_STATUS_CODE"},{"PROFILE","RUN_PROFILE_CODE"},{"NOTES","RUN_DETAIL_TEXT"}}},
- {"DDBASE", "", "BASEID", {}}, {"DDSOURCE", "", "SRCID", {}},
+ {"DDRUN", "DATA_DICTIONARY_RUNS", "RUNID", {{"RUNID","RUN_RECORD_ID"},{"KIND","RUN_KIND_CODE"},{"STATUS","RUN_STATUS_CODE"},{"PROFILE","RUN_PROFILE_CODE"},{"NOTES","RUN_DETAIL_TEXT"}},
+  {{"CREATEDUTC","RUN_CREATED_UTC"},{"BASEID","BASELINE_RECORD_ID"},{"FINGER","RUN_FINGERPRINT"}}},
+ {"DDBASE", "DATA_DICTIONARY_BASELINES", "BASEID", {{"BASEID","BASELINE_RECORD_ID"},{"STATUS","BASELINE_STATUS_CODE"},{"FINGER","BASELINE_FINGERPRINT"},{"RUNID","RUN_RECORD_ID"},{"MANIFEST","BASELINE_MANIFEST_PATH"},{"PROFILE","BASELINE_PROFILE_CODE"},{"NOTES","BASELINE_DETAIL_TEXT"}}},
+ {"DDSOURCE", "DATA_DICTIONARY_SOURCE_ARTIFACTS", "SRCID", {{"SRCID","SOURCE_ARTIFACT_ID"},{"PATH","SOURCE_ARTIFACT_PATH"},{"KIND","SOURCE_KIND_CODE"},{"SHA256","SOURCE_SHA256"},{"BYTES","SOURCE_SIZE_BYTES"},{"PROFILE","SOURCE_PROFILE_CODE"}}},
  {"DDOBJECT", "DATA_DICTIONARY_OBJECTS", "OBJID", {{"OBJID","CATALOG_OBJECT_ID"},{"OBJTYPE","CATALOG_OBJECT_TYPE"},{"NAME","CATALOG_OBJECT_NAME"},{"OWNER","CATALOG_OWNER_NAME"},{"STATUS","CATALOG_STATUS_CODE"},{"PROFILE","CATALOG_PROFILE_CODE"},{"SRCID","SOURCE_ARTIFACT_ID"}}},
  {"DDATTR", "DATA_DICTIONARY_OBJECT_ATTRIBUTES", "ATTRID", {{"ATTRID","CATALOG_ATTRIBUTE_ID"},{"OBJID","CATALOG_OBJECT_ID"},{"ATTRNAME","CATALOG_ATTRIBUTE_NAME"},{"ATTRVAL","CATALOG_ATTRIBUTE_VALUE"},{"ATTRMEMO","CATALOG_ATTRIBUTE_DETAIL"},{"EVID","EVIDENCE_RECORD_ID"}}},
  {"DDEDGE", "DATA_DICTIONARY_RELATION_EDGES", "EDGEID", {{"EDGEID","RELATION_EDGE_ID"},{"FROMOBJ","RELATION_FROM_OBJECT_ID"},{"TOOBJ","RELATION_TO_OBJECT_ID"},{"EDGETYPE","RELATION_EDGE_TYPE"},{"EVID","EVIDENCE_RECORD_ID"}}},
  {"DDEVID", "DATA_DICTIONARY_EVIDENCE_RECORDS", "EVID", {{"EVID","EVIDENCE_RECORD_ID"},{"OBJID","CATALOG_OBJECT_ID"},{"SRCID","SOURCE_ARTIFACT_ID"},{"KIND","EVIDENCE_KIND_CODE"},{"CONF","EVIDENCE_CONFIDENCE_CODE"},{"DETAIL","EVIDENCE_DETAIL_TEXT"}}},
  {"DDGATE", "DATA_DICTIONARY_GATE_RECORDS", "GATEID", {{"GATEID","GATE_RECORD_ID"},{"RUNID","RUN_RECORD_ID"},{"GATENAME","GATE_NAME"},{"STATUS","GATE_STATUS_CODE"},{"DETAIL","GATE_DETAIL_TEXT"}}},
- {"DDREVIEW", "", "REVID", {}}, {"DDARTIF", "", "ARTID", {}}, {"DDPROFILE", "", "PROFID", {}}
+ {"DDREVIEW", "DATA_DICTIONARY_REVIEW_RECORDS", "REVID", {{"REVID","REVIEW_RECORD_ID"},{"RUNID","RUN_RECORD_ID"},{"SEVERITY","REVIEW_SEVERITY_CODE"},{"LANE","REVIEW_LANE_CODE"},{"PATH","REVIEW_SUBJECT_PATH"},{"ACTION","REVIEW_ACTION_CODE"},{"DETAIL","REVIEW_DETAIL_TEXT"}}},
+ {"DDARTIF", "DATA_DICTIONARY_RUN_ARTIFACTS", "ARTID", {{"ARTID","RUN_ARTIFACT_ID"},{"RUNID","RUN_RECORD_ID"},{"PATH","RUN_ARTIFACT_PATH"},{"KIND","RUN_ARTIFACT_KIND_CODE"},{"STATUS","RUN_ARTIFACT_STATUS_CODE"},{"SHA256","RUN_ARTIFACT_SHA256"}}},
+ {"DDPROFILE", "DATA_DICTIONARY_PROFILES", "PROFID", {{"PROFID","PROFILE_RECORD_ID"},{"NAME","PROFILE_NAME"},{"VISIBLE","PROFILE_VISIBLE_FLAG"},{"NOTES","PROFILE_DETAIL_TEXT"}}}
 };
+// A memo sidecar is found by name whatever its case: the older tables are
+// DDATTR.dbf beside ddattr.dtx, which only Windows would match.
+std::filesystem::path memo_sidecar(const std::filesystem::path& directory, const std::string& physical) {
+    const auto exact = directory / (physical + ".dtx");
+    std::error_code ec;
+    if (std::filesystem::exists(exact, ec)) return exact;
+    const auto want = lower_copy(physical + ".dtx");
+    for (std::filesystem::directory_iterator it(directory, ec), end; !ec && it != end; it.increment(ec))
+        if (lower_copy(it->path().filename().string()) == want) return it->path();
+    return exact;
+}
 void resolve_memos(TableReadResult& t, const std::filesystem::path& path,
                    std::vector<std::string>& diagnostics) {
     dottalk::memo::MemoStore store;
@@ -72,14 +89,28 @@ const std::vector<DDictRow>& CatalogView::rows(const std::string& name) const {
     const auto it = tables.find(name);
     return it == tables.end() ? empty : it->second;
 }
-CatalogView read_catalog_view(const std::filesystem::path& directory) {
+CatalogScope resolved_scope(const std::filesystem::path& directory, CatalogScope scope) {
+    std::error_code ec;
+    if (scope == CatalogScope::Official &&
+        !std::filesystem::exists(directory / "DATA_DICTIONARY_OBJECTS.dbf", ec)) return CatalogScope::Legacy;
+    return scope;
+}
+CatalogView read_catalog_view(const std::filesystem::path& directory, CatalogScope requested) {
     CatalogView view;
+    const auto scope = resolved_scope(directory, requested);
+    std::set<std::string> older_objects;
     for (const auto& b : bindings) for (const bool extended : {false, true}) {
         const std::string physical = extended ? b.extended : b.legacy;
         if (physical.empty()) continue;
         const std::string family = extended ? "X64" : "LEGACY";
         auto t = read_dbf_table_checked(directory, physical);
         view.physical_tables.push_back({physical, t.logical_name, family, t.state, t.rows.size(), t.fields});
+        if ((scope == CatalogScope::Official && !extended) || (scope == CatalogScope::Legacy && extended)) {
+            // Listed, not read into the view.
+            if (!extended && physical == "DDOBJECT")
+                for (const auto& row : t.rows) older_objects.insert("x64:" + value_of(row, b.id));
+            continue;
+        }
         if (t.state == TableReadState::Error) {
             view.diagnostics.push_back(physical + ": " + t.error);
             continue;
@@ -99,17 +130,18 @@ CatalogView read_catalog_view(const std::filesystem::path& directory) {
             view.diagnostics.push_back(physical + ": missing required field " + missing);
             continue;
         }
-        resolve_memos(t, directory / (physical + ".dtx"), view.diagnostics);
+        resolve_memos(t, memo_sidecar(directory, physical), view.diagnostics);
         auto& dest = view.tables[b.legacy];
         std::set<std::string> ids;
         for (const auto& row : dest) ids.insert(value_of(row,b.id));
         for (auto& row : t.rows) {
-            if (extended) for (const auto& m : b.mapping) row[m.first] = value_of(row,m.second);
+            if (extended) for (const auto* map : {&b.mapping, &b.optional})
+                for (const auto& m : *map) row[m.first] = value_of(row,m.second);
             row["_DD_FAMILY"] = family;
             row["_DD_TABLE"] = physical;
             row["_DD_ID"] = value_of(row,b.id);
             if (extended) {
-                for (const auto* key : {"OBJID","ATTRID","EDGEID","EVID","GATEID","RUNID","FROMOBJ","TOOBJ"}) {
+                for (const auto* key : {"OBJID","ATTRID","EDGEID","EVID","GATEID","RUNID","FROMOBJ","TOOBJ","BASEID","REVID","ARTID","PROFID"}) {
                     auto it = row.find(key);
                     if (it != row.end() && !it->second.empty()) it->second = "x64:" + it->second;
                 }
@@ -155,6 +187,14 @@ CatalogView read_catalog_view(const std::filesystem::path& directory) {
             else view.diagnostics.push_back(value_of(edge,"_DD_TABLE") + ": unresolved " + (to ? "target " : "source ") + id);
         }
     }
+    // A long-name set standing beside older rows that were never moved into it
+    // would hide them. Say so; one moved row is enough to know the move was made,
+    // and rows retired from the official set later are not a fault.
+    if (!older_objects.empty() &&
+        std::none_of(view.rows("DDOBJECT").begin(), view.rows("DDOBJECT").end(),
+                     [&](const DDictRow& r) { return older_objects.count(value_of(r,"OBJID")) != 0; }))
+        view.diagnostics.push_back("DDOBJECT: " + std::to_string(older_objects.size()) +
+            " older objects are not in DATA_DICTIONARY_OBJECTS (tools/datadict/catalog/legacy_move.py moves them)");
     if (view.rows("DDOBJECT").empty()) view.diagnostics.push_back("No readable catalog objects");
     return view;
 }

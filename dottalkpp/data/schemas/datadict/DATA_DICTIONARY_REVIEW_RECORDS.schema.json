@@ -1,0 +1,45 @@
+{
+ "version": "1.0",
+ "name": "DATA_DICTIONARY_REVIEW_RECORDS",
+ "table": "DATA_DICTIONARY_REVIEW_RECORDS",
+ "encoding": "UTF-8",
+ "date_policy": "ISO",
+ "null_policy": "EMPTY_AS_EMPTY",
+ "logical_policy": "TF",
+ "fields": [
+  {
+   "name": "REVIEW_RECORD_ID",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "RUN_RECORD_ID",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "REVIEW_SEVERITY_CODE",
+   "type": "C",
+   "length": 32
+  },
+  {
+   "name": "REVIEW_LANE_CODE",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "REVIEW_SUBJECT_PATH",
+   "type": "C",
+   "length": 254
+  },
+  {
+   "name": "REVIEW_ACTION_CODE",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "REVIEW_DETAIL_TEXT",
+   "type": "M"
+  }
+ ]
+}
