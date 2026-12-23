@@ -57,10 +57,12 @@ ordered_json form_json(int ordinal, const usageline::Form& f)
 
 } // namespace
 
-bool describe_command(const std::string& asked, ordered_json& doc, std::string& err)
+bool describe_command(const std::string& asked, ordered_json& doc, std::string& err, std::string* store_built)
 {
     cmdhelp::Contract contract;
     if (!cmdhelp::read_contract(asked, contract, err)) return false;
+
+    if (store_built) *store_built = contract.store_built;
 
     std::vector<std::string> names{contract.command};
     ordered_json aliases = ordered_json::array();
@@ -70,7 +72,7 @@ bool describe_command(const std::string& asked, ordered_json& doc, std::string& 
         aliases.push_back(r.text);
     }
 
-    ordered_json effect = nullptr, mutates = nullptr;
+    ordered_json effect = nullptr, mutates = nullptr, state_report = nullptr;
     ordered_json syntax = ordered_json::array(), forms = ordered_json::array(),
                  examples = ordered_json::array(), notes = ordered_json::array(),
                  related = ordered_json::array(), warnings = ordered_json::array();
@@ -85,6 +87,7 @@ bool describe_command(const std::string& asked, ordered_json& doc, std::string& 
         else if (r.role == "USAGE_CONTRACT_SUMMARY") summary += (summary.empty() ? "" : " ") + r.text;
         else if (r.role == "USAGE_CONTRACT_EFFECT")  effect = r.text;
         else if (r.role == "USAGE_CONTRACT_MUTATES") mutates = r.text;
+        else if (r.role == "USAGE_CONTRACT_STATE_REPORT") state_report = r.text;
         else if (r.role == "USAGE_CONTRACT_SYNTAX")  syntax.push_back(r.text);
         else if (r.role == "USAGE_CONTRACT_EXAMPLE") examples.push_back(r.text);
         else if (r.role == "USAGE_CONTRACT_NOTE")    notes.push_back(r.text);
@@ -100,6 +103,7 @@ bool describe_command(const std::string& asked, ordered_json& doc, std::string& 
     doc["object"]     = std::move(object);
     doc["effect"]     = std::move(effect);
     doc["mutates"]    = std::move(mutates);
+    doc["state_report"] = std::move(state_report);
     doc["form_count"] = ordered_json{{"all", ordinal}, {"readable", ordinal - unreadable}};
     doc["forms"]      = std::move(forms);
     doc["summary"]    = std::move(summary);
@@ -129,6 +133,7 @@ void print_command_text(const ordered_json& doc)
         line(l);
     }
     line("  effect: " + text(doc["effect"]) + "  changes: " + text(doc["mutates"]));
+    if (!doc["state_report"].is_null()) line("  state report: " + text(doc["state_report"]));
     if (!doc["forms"].empty()) line("     #  FORM");
     for (const auto& f : doc["forms"]) {
         const std::string num = std::to_string(f["ordinal"].get<int>());

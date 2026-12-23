@@ -47,7 +47,8 @@ def main(stem='WORKBENCH'):
                   ('Database images', 'view.images', ''),
                   ('Paths and defaults', 'paths.show', ''),
                   ('Metadata', 'view.metadata', ''),
-                  ('Command input', 'view.command', 'Ctrl+K')]),
+                  ('Command input', 'view.command', 'Ctrl+K'),
+                  ('TupTalk', 'view.panel', '')]),
         ('Tools', [('Show native paths', 'paths.refresh', ''),
                    ('Run initialization', 'paths.init', ''),
                    ('Run script...', 'session.run_script', 'Ctrl+R')]),
@@ -218,6 +219,44 @@ def main(stem='WORKBENCH'):
     obj('FIELD_NOTE', 'FIELD_PANE', 'label', 1, 'Record view (F2 to edit)')
     obj('TABLE_FIELDS', 'FIELD_PANE', 'panel', 2, flow='column', weight=1)
     obj('FIELD_GRID', 'TABLE_FIELDS', 'grid', 1, weight=1, pairs=[('ReadOnly', '.T.')])
+    # The TupTalk page (DQ-0069 step 3): a command's own usage lines as forms.
+    # Only the frame is authored. The host lists the forms DESCRIBE COMMAND
+    # reports and puts one control per blank into PNL_BLANKS, so a verb added to
+    # a contract needs no edit here.
+    obj('LIVE_PANEL', 'LIVE_DETAILS', 'page', 5, 'TupTalk', 'column')
+    obj('PNL_TOOLS', 'LIVE_PANEL', 'panel', 1, flow='row')
+    obj('PNL_CMDBOX', 'PNL_TOOLS', 'panel', 1, flow='column')
+    obj('PNL_CMD', 'PNL_CMDBOX', 'combo', 1, pairs=[('Style', '2')])
+    obj('PNL_REFR', 'PNL_TOOLS', 'button', 2, 'Refresh')
+    rows[-1]['HANDLERS'] = 'Click = panel.refresh / host'
+    obj('PNL_ABOUT', 'PNL_TOOLS', 'panel', 3, flow='column', weight=1)
+    obj('PNL_NOTE', 'PNL_ABOUT', 'label', 1, 'Select this page to read the forms from the HELP store.')
+    obj('PNL_BODY', 'LIVE_PANEL', 'panel', 4, flow='row', weight=1)
+    obj('PNL_FORMS', 'PNL_BODY', 'panel', 1, flow='column', weight=5)
+    obj('PNL_FORMBX', 'PNL_FORMS', 'panel', 1, flow='column', weight=1)
+    obj('PNL_FORM_V', 'PNL_FORMBX', 'grid', 1, weight=1, pairs=[('ReadOnly', '.T.')])
+    obj('PNL_WORK', 'PNL_BODY', 'panel', 2, flow='column', weight=4)
+    obj('PNL_BLNK_L', 'PNL_WORK', 'label', 1, 'Blanks')
+    obj('PNL_BLANKS', 'PNL_WORK', 'panel', 2, flow='column', weight=1)
+    obj('PNL_RESULT', 'PNL_BODY', 'pageset', 3, flow='free', weight=10)
+    obj('PNL_STATE', 'PNL_RESULT', 'page', 1, 'Buffer', 'column')
+    obj('PNL_STATBX', 'PNL_STATE', 'panel', 1, flow='column')
+    obj('PNL_STAT_L', 'PNL_STATBX', 'label', 1, 'Buffer')
+    obj('PNL_GRID', 'PNL_STATE', 'panel', 2, flow='column', weight=1)
+    obj('PNL_GRID_V', 'PNL_GRID', 'grid', 1, weight=1, pairs=[('ReadOnly', '.T.')])
+    obj('PNL_OUT', 'PNL_RESULT', 'page', 2, 'Response', 'column')
+    obj('PNL_OUT_V', 'PNL_OUT', 'grid', 1, weight=1, pairs=[('ReadOnly', '.T.')])
+    # Above the lists, so a small window or large text clips a list, never Run.
+    obj('PNL_ACTS', 'LIVE_PANEL', 'panel', 2, flow='row')
+    obj('PNL_LINEBX', 'PNL_ACTS', 'panel', 1, flow='column', weight=1)
+    obj('PNL_LINE', 'PNL_LINEBX', 'text', 1)
+    for ordinal, (oid, caption, action) in enumerate((
+            ('PNL_RUN', 'Run', 'run'), ('PNL_COPY', 'Copy', 'copy'),
+            ('PNL_SEND', 'To command box', 'send')), 2):
+        obj(oid, 'PNL_ACTS', 'button', ordinal, caption)
+        rows[-1]['HANDLERS'] = 'Click = panel.' + action + ' / host'
+    obj('PNL_WHYBOX', 'LIVE_PANEL', 'panel', 3, flow='column')
+    obj('PNL_WHY', 'PNL_WHYBOX', 'label', 1, 'Nothing runs until you press Run.')
     obj('IMAGES', 'MAIN', 'page', 3, 'Database images', 'column')
     obj('IMAGE_HEAD', 'IMAGES', 'panel', 1, flow='column')
     obj('IMAGE_NOTE', 'IMAGE_HEAD', 'label', 1,
