@@ -106,6 +106,9 @@ struct NewRow {
     std::vector<std::string> fields;       // fields the form asks for (never the key)
     std::vector<std::string> captions;     // same order; the stored caption or the name
     std::vector<char> types;               // same order; x64 type letters
+    std::vector<char> required;            // same order; 1 = a value must be typed (AIF-184: the
+                                           // field's rule asks for one and it has no default)
+    std::vector<std::string> defaults;     // same order; what a blank box gets, "" = nothing
 };
 
 class Provider {
