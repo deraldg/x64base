@@ -10,6 +10,8 @@
 #include "cli/field_display.hpp"
 #include "cli/null_display.hpp"
 #include "cli/memo_display.hpp"
+#include "cli/text_cells.hpp"
+#include "xbase/code_page.hpp"
 #include "smartlist_output.hpp"
 
 #include "cli/table_state.hpp"
@@ -134,10 +136,9 @@ void print_row(const xbase::DbArea& a, int recw, const std::vector<int>* cols) {
         // A NULL prints as VFP prints it. Applied AFTER get() and BEFORE the
         // width clamp, so the marker is never the thing that gets truncated --
         // the column was widened for it above.
-        (void)cli::nulldisp::apply(a, i, s);
-        const int w = field_column_width(a, i);
-        if ((int)s.size() > w) s.resize((size_t)w);
-        std::cout << std::left << std::setw(w) << s << " ";
+        if (!cli::nulldisp::apply(a, i, s))
+            s = xbase::codepage::field_text(a, i, std::move(s));   // DQ-0243
+        std::cout << cli::cells::fit(std::move(s), field_column_width(a, i)) << " ";
     }
 
     std::cout << std::right << "\n";
@@ -187,11 +188,8 @@ void print_row(const xbase::DbArea& schema_area,
             }
         }
 
-        const int w = field_column_width(schema_area, i + 1);
-        if (static_cast<int>(s.size()) > w) {
-            s.resize(static_cast<size_t>(w));
-        }
-        std::cout << std::left << std::setw(w) << s << " ";
+        s = xbase::codepage::field_text(schema_area, i + 1, std::move(s));   // DQ-0243
+        std::cout << cli::cells::fit(std::move(s), field_column_width(schema_area, i + 1)) << " ";
     }
 
     std::cout << std::right << "\n";

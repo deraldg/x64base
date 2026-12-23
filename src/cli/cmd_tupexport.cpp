@@ -63,6 +63,7 @@
 
 #include "tuple/tuple_command_spec.hpp"
 #include "tuple/tuple_graph_cursor.hpp"
+#include "cli/text_show.hpp"   // DQ-0243
 #include <cctype>
 
 namespace {
@@ -313,6 +314,9 @@ void cmd_TUPEXPORT(xbase::DbArea& A, std::istringstream& args) {
             wrote_header = true;
         }
 
+        // UTF-8, read in each column's own table's code page (DQ-0243).
+        for (std::size_t i = 0; i < row.values.size() && i < row.columns.size(); ++i)
+            row.values[i] = cli::shown_cell(row.columns[i], std::move(row.values[i]));
         write_csv_line(out, row.values);
         ++rows_written;
     }

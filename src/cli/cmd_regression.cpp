@@ -337,6 +337,8 @@ enum class RegressionValidator {
     SqlselAggAliasV1,    // 2026-12-21 alias.field inside an aggregate's expression (DQ-0234)
     SqlselSqlGapsV1,     // 2026-12-21 quoted names, ||, a literal beside COUNT(*) (DQ-0236)
     BinaryMemoLabelV1,   // 2026-12-22 a picture memo shows as a label in DISPLAY (DQ-0241)
+    CodePageOutV1,       // 2026-12-22 exports, SQLSEL and browse in the table's code page (DQ-0243)
+    CodePageV1,          // 2026-12-22 text shows in the table's own code page (DQ-0243)
     VfpBlobReadV1,       // 2026-12-22 a FoxPro Blob field reads from the .fpt (DQ-0242)
     WriteForRefuseV1,    // 2026-12-15 DELETE/RECALL/REPLACE refuse a FOR they cannot use
     OdbcClientV1,        // 2026-12-16 ODBC SCHEMA / ODBC IMPORT / FORMAT ODBC wiring, no driver
@@ -363,7 +365,8 @@ enum class RegressionValidator {
     ForBangNotV1,         // 2026-12-21 `!` is NOT in FOR and WHERE (DQ-0224, DQ-0211 item 3)
     OptimizeReportV1,     // 2026-12-21 SET OPTIMIZE REPORT says how rows were chosen (DQ-0212)
     SortRowRulesV1,       // 2026-12-21 SORT honors SET FILTER and SET DELETED (DQ-0223)
-    LockEscalateV1        // 2026-12-21 SQLSEL row-lock escalation + SET LOCKESCALATE (DQ-0225)
+    LockEscalateV1,       // 2026-12-21 SQLSEL row-lock escalation + SET LOCKESCALATE (DQ-0225)
+    KeysPolicyV1          // 2026-12-22 what a key must make true on every write (DQ-0149 K0)
 };
 
 struct RegressionSpec {
@@ -487,7 +490,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 231> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 234> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1727,7 +1730,7 @@ constexpr std::array<RegressionSpec, 231> kRegressionSpecs{{
     {
         "DESCRIBE",
         "describe_regression.dts",
-        "DESCRIBE, SELF-DESCRIBING OBJECTS PHASE D1 (2026-12-14, owner rulings D-a..D-l). DESCRIBE reports what an open table says about itself for a user interface: FACTS (name, type, length, decimals, nullable, primary) that nothing may override, and HINTS (display width in character cells, alignment, caption) each tagged with the rule it came from. DescribeV1 grades the TEXT report exactly (DS-T1): a DateTime stored in 8 bytes displays 14 and an Integer stored in 4 displays 11, a nullable N(4,2) widens to the six-cell .NULL. marker, numbers align right, and PRIMARY is read from the x64 header; the describe_v1 JSON document (DS-T2) is PARSED and compared whole to the expected document, keys in contract order, so a reordered or renamed key goes red; five refusals (DS-T3: AS TABLE without a path, FIT without a screen size (FIT itself is DESCRIBE_FIT's, D3a), FUNCTION D4, an unknown alias, an unknown form); and LIST's projection path now shows a DateTime whole (DS-T4). Before D1 that path sized the column from the stored length and cut the value to 8 characters -- the AIF-197 fix had reached the full-row path only. Both LIST paths, DESCRIBE and the GUI snapshot now take the value width from one function, cli::fielddisp. NOT CLAIMED: stored captions, formats and domains (D2), AS TABLE, FIT, non-table objects, and the GUI snapshot's hints (no GUI in a script run). Disposable SANDBOX DSCFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "DESCRIBE, SELF-DESCRIBING OBJECTS PHASE D1 (2026-12-14, owner rulings D-a..D-l). DESCRIBE reports what an open table says about itself for a user interface: FACTS (name, type, length, decimals, nullable, primary) that nothing may override, and HINTS (display width in character cells, alignment, caption) each tagged with the rule it came from. DescribeV1 grades the TEXT report exactly (DS-T1): a DateTime stored in 8 bytes displays 14 and an Integer stored in 4 displays 11, a nullable N(4,2) widens to the six-cell .NULL. marker, numbers align right, and PRIMARY is read from the x64 header; the describe_v1 JSON document (DS-T2) is PARSED and compared whole to the expected document, keys in contract order, so a reordered or renamed key goes red; five refusals (DS-T3: AS TABLE without a path, FIT without a screen size (FIT itself is DESCRIBE_FIT's, D3a), ORDER (not built yet), an unknown alias, an unknown form); and LIST's projection path now shows a DateTime whole (DS-T4). Before D1 that path sized the column from the stored length and cut the value to 8 characters -- the AIF-197 fix had reached the full-row path only. Both LIST paths, DESCRIBE and the GUI snapshot now take the value width from one function, cli::fielddisp. DS-T5 and DS-T6 (D4, DQ-0012, 2026-12-22 PT) grade DESCRIBE FUNCTION: argument types, result type and width rule, an alias, a documented function no expression can run (ATC), a catalog entry that promises an argument the engine refuses (AT), the refusals, and the JSON document of YEAR compared whole. That every function HAS declared types, and that each builtin answers within them, is ctest dottalkpp_function_signature_test. DS-T7 to DS-T11 (D4, 2026-12-22 PT) grade DESCRIBE EXPR (type, width, decimals, NULL-ness and fields of an expression, read from the field list and no row; what it says is held against the evaluator by ctest dottalkpp_expression_type_test) and DESCRIBE SQLSEL (a query's columns with their source field and hints, computed columns measured, FIT, refusals, the record pointer unmoved). DS-T11 grades a memo inside a computed column, measured by its text while the cursor sits on another row, and a LEFT JOIN with unmatched rows. NOT CLAIMED: stored captions, formats and domains (D2), AS TABLE, how long a described query takes, and the GUI snapshot's hints (no GUI in a script run). Disposable SANDBOX DSCFIX and DSCMEM erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::DescribeV1,
@@ -2472,6 +2475,24 @@ constexpr std::array<RegressionSpec, 231> kRegressionSpecs{{
         true
     },
     {
+        "CODE_PAGE",
+        "code_page_regression.dts",
+        "TEXT SHOWS IN THE TABLE'S OWN CODE PAGE (DQ-0243, found 2026-12-21 PT on the Xbase++ and Northwind sample tables: LIST printed the stored bytes, so an accented letter was garbage). Twelve exact blocks on handmade tables (tools/vfp/make_codepage_fixture.py): C1 the header byte decides, for Windows-1252, DOS 850, Windows-1250 and no byte at all, in LIST, DISPLAY and SMARTLIST with the next column still lined up; C2 UTF-8 under a Windows-1252 header is left alone (our own x64 tables are stamped that way), also when the field width cuts its last character; C3 a wrong header is corrected with CODEPAGE TO, and a page this build cannot read is refused; C4 COPY TO, COPY TO AS X64 and SORT TO keep the override, COPY TO AS X64 keeps the header byte, CODEPAGE TO DEFAULT goes back; C5 ERASE takes the .cpg file along. NOT CLAIMED: searches, indexes and writes still use the stored bytes; EXPORT, SQLSEL and the browse screens are CODE_PAGE_OUT. Fixtures are only read; CPGA..CPGE in dbf/sandbox erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CodePageV1,
+        true
+    },
+    {
+        "CODE_PAGE_OUT",
+        "code_page_out_regression.dts",
+        "TEXT LEAVES A TABLE AS UTF-8 (DQ-0243 step 2, 2026-12-22 PT; LIST and DISPLAY are CODE_PAGE). Three exact blocks and seven exported files compared byte for byte, on the handmade code page tables: O1 SQLSEL shows a plain column, an expression, and two tables in two code pages in one result, and leaves UTF-8 alone; O2 TUPLE, BROWSE and SIMPLEBROWSER; O3 EXPORT CSV with and without a filter and JSON write UTF-8, SDF keeps the stored bytes because its columns are counted in bytes; O4 TUPEXPORT; O5 an override decides for a mislabelled table. The validator removes the files it read. NOT CLAIMED: WHERE, ORDER BY and joins compare stored bytes; BROWSETUI and SMARTBROWSER use the same call but are interactive; the Turbo Vision and GUI windows are unchanged. Fixtures are only read; CPOA in dbf/sandbox erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CodePageOutV1,
+        true
+    },
+    {
         "VFP_BLOB_READ",
         "vfp_blob_read_regression.dts",
         "A VISUAL FOXPRO BLOB FIELD (W) IS READ FROM THE .fpt (DQ-0242, found 2026-12-21 PT on the Northwind sample tables, whose category and employee pictures are Blobs). DISPLAY showed the four pointer bytes, LEN() was 4, EXPORT wrote empty values, and REPLACE wrote text over the pointer, which lost the picture. Four exact blocks on two handmade tables (tools/vfp/make_vfp_blob_fixture.py): B1 DISPLAY, ?, LEN(), SHA256(), TUPLE and LIST on a picture, text, NULL and an empty value; B2 SQLSEL, COPY MEMO and EXPORT; B3 REPLACE, scoped REPLACE, SQLSEL UPDATE and COPY TO AS are refused and the value is still there; B4 a pointer past the end of the file and a block of another kind are refused by name, and EXPORT writes nothing. NOT CLAIMED: writing a FoxPro Blob; ODBC (odbc_standalone_sqlsel reads one). The tables are only read; writes tmp/vbr_2.bin and tmp/vbr.json; mints no catalog row. Explicit-run until soaked.",
@@ -2596,6 +2617,15 @@ constexpr std::array<RegressionSpec, 231> kRegressionSpecs{{
         false,
         RegressionValidator::LockEscalateV1,
         true    // SET lines print through cli::cmdout
+    },
+    {
+        "KEYS",
+        "keys_policy_regression.dts",
+        "WHAT A KEY MUST MAKE TRUE ON EVERY WRITE (2026-12-22 PT, DQ-0149 phase K0; owner card 'Approve plan, start tests'; plan docs/maintenance/X64_COMPOSITE_KEYS_SCOPING_V1.md, rulings K-a..K-k). Test-only, written FIRST, in the PKPOLICY shape. The plan measured that a field marked UNIQUE (SET UNIQUE FIELD <f> ON) is checked by no write path -- only VALIDATE UNIQUE finds a duplicate afterwards -- that APPEND mints a number into a blank UNIQUE field whatever its type, and that a key of several fields (Chinook PlaylistTrack, Cascade PO_Lines) cannot be declared. Part A, nine guards KEYS_G1..G9, must read green on every build: each proves a verb really writes (REPLACE of a non-key field, SQLSEL INSERT/UPDATE, legacy INSERT/UPDATE, IMPORTSQL, DDL VALIDATE and DDL CREATE of a one-field key with a two-field unique index declared), so an arm that reads 'refused' from a write not happening cannot be fooled by a verb that did nothing. Part B, eleven acceptance arms KEYS_T1..T11, state the TARGET: a write that repeats a UNIQUE value is refused on REPLACE, SQLSEL INSERT, SQLSEL UPDATE, legacy INSERT, legacy UPDATE and IMPORTSQL (whole import, nothing written) (K-f); APPEND leaves a blank UNIQUE C field blank (K-h); DDL VALIDATE accepts and DDL CREATE builds a two-field primary key (K-a, K-d); DDL CREATE refuses seed rows that repeat a two-field primary key or a two-field unique index, nothing written (K-f, K-g). T10 counts only when T9 is green: with no two-field key at all its table is refused for the wrong reason. KeysPolicyV1 is a ratchet in both directions on kKeysAcceptanceExpected (0 at K0), so each phase that turns arms green bumps it in its own PR. KEYS_P1 prints what APPEND wrote into the blank UNIQUE field (measured '1' at K0) and is not graded. NOT CLAIMED: ODBC driver and XWP server writes (ODBC_DRIVER regression, sqld tests), BROWSE, COPY/SORT PRESERVE and NULLS DISTINCT (K3 adds them once K1 gives the syntax). DDL_PRIMARY_KEY DPK-T1/T5 still assert today's refusal of a two-field key; K1 changes them with T8/T9. Fixture systems/keys_fixture; its tables are erased at both ends; mints no workspace catalog row. Explicit-run while Part B is red.",
+        false,
+        false,
+        RegressionValidator::KeysPolicyV1,
+        true    // markers are `?` output; DDL prints through std::cout
     }
 }};
 
@@ -10167,6 +10197,258 @@ bool validate_binary_memo_label(const RegressionSpec&, const std::string& transc
     return true;
 }
 
+// CODE_PAGE (2026-12-22 PT, DQ-0243): LIST and DISPLAY show a table's text in
+// the table's own code page, and a copy keeps that page. Accented letters are
+// spelled as their UTF-8 bytes.
+bool validate_code_page(const RegressionSpec&, const std::string& transcript)
+{
+    const char* L = "CODE_PAGE";
+    static constexpr std::array<const char*, 12> c1a{{
+        "CODEPAGE: Windows-1252 (header byte 0x03 = Windows-1252); text that is already UTF-8 is left alone",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 3  M\xC3\xBCnchen      end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4",
+        "Record 2",
+        "ID = 2",
+        "NAME = Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e",
+        "TAIL = end"}};
+    static constexpr std::array<const char*, 14> c1b{{
+        "CODEPAGE: DOS 850 (header byte 0x02 = DOS 850); text that is already UTF-8 is left alone",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 3  M\xC3\xBCnchen      end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4",
+        "RECNO NAME         TAIL",
+        "1 For\xC3\xAAt        end",
+        "2 Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 M\xC3\xBCnchen      end",
+        "4 plain        end",
+        "4 record(s) listed."}};
+    static constexpr std::array<const char*, 8> c1c{{
+        "CODEPAGE: Windows-1250 (header byte 0xC8 = Windows-1250); text that is already UTF-8 is left alone",
+        "ID NAME         TAIL",
+        "1 1  \xC5\x81\xC3\xB3" "d\xC5\xBA         end",
+        "2 2  P\xC5\x99\xC3\xAD" "bram      end",
+        "3 3  Gy\xC5\x91r         end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4"}};
+    static constexpr std::array<const char*, 8> c1d{{
+        "CODEPAGE: Windows-1252 (header byte 0x00 names no code page); text that is already UTF-8 is left alone",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 3  M\xC3\xBCnchen      end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4"}};
+    static constexpr std::array<const char*, 7> c2{{
+        "CODEPAGE: Windows-1252 (header byte 0x03 = Windows-1252); text that is already UTF-8 is left alone",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  M\xC3\xBCnchen      end",
+        "3 3  \xC3\xA9t\xC3\xA9 abcde\xEF\xBF\xBD   end",
+        "3 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 3, Logical Row 3"}};
+    static constexpr std::array<const char*, 10> c3{{
+        "CODEPAGE: Windows-1252 (header byte 0x03 = Windows-1252); text that is already UTF-8 is left alone",
+        "CODEPAGE: refused, '932' is not a code page this build reads (437 737 850 852 857 861 865 866 874 1250 1251 1252 1253 1254 1255 1256 UTF-8). Nothing was changed.",
+        "CODEPAGE: DOS 850, from the override CPGA.cpg (header byte 0x03 = Windows-1252)",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 3  M\xC3\xBCnchen      end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4"}};
+    static constexpr std::array<const char*, 1> c4a{{
+        "CODEPAGE: Windows-1252 (header byte 0x03 = Windows-1252); text that is already UTF-8 is left alone"}};
+    static constexpr std::array<const char*, 1> c4b{{
+        "CODEPAGE: DOS 850, from the override CPGB.cpg (header byte 0x03 = Windows-1252)"}};
+    static constexpr std::array<const char*, 8> c4c{{
+        "CODEPAGE: DOS 850, from the override CPGC.cpg (header byte 0x03 = Windows-1252)",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 3  M\xC3\xBCnchen      end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4"}};
+    static constexpr std::array<const char*, 1> c4d{{
+        "CODEPAGE: DOS 850, from the override CPGD.cpg (header byte 0x03 = Windows-1252)"}};
+    static constexpr std::array<const char*, 8> c4e{{
+        "CODEPAGE: DOS 850 (header byte 0x02 = DOS 850); text that is already UTF-8 is left alone",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 3  M\xC3\xBCnchen      end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4"}};
+    static constexpr std::array<const char*, 4> c5{{
+        "ERASE: deleting 2 file(s) for table: CPGB",
+        "Deleted: CPGB.cpg",
+        "Deleted: CPGB.dbf",
+        "ERASE complete. Deleted: 2, Failed: 0"}};
+    if (!require_exact_transcript_block(transcript, L, "CPG-C1A", c1a) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C1B", c1b) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C1C", c1c) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C1D", c1d) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C2", c2) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C3", c3) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C4A", c4a) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C4B", c4b) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C4C", c4c) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C4D", c4d) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C4E", c4e) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C5", c5)) {
+        return false;
+    }
+    std::cout << "CODE_PAGE: PASS -- LIST and DISPLAY show text in the table's own code page, UTF-8 is\n"
+                 "  left alone, an override corrects a wrong header, and a copy keeps the page.\n";
+    return true;
+}
+
+// CODE_PAGE_OUT (2026-12-22 PT, DQ-0243 step 2): text leaves a table as UTF-8,
+// read in the table's own code page, in SQLSEL, TUPLE, the browse screens and
+// the text exports. SDF keeps the stored bytes. The exported files are compared
+// byte for byte and then removed, so an old one can never pass.
+bool validate_code_page_out(const RegressionSpec&, const std::string& transcript)
+{
+    const char* L = "CODE_PAGE_OUT";
+    static constexpr std::array<const char*, 34> o1{{
+        "ID | NAME",
+        "1 | For\xC3\xAAt",
+        "2 | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e",
+        "3 | M\xC3\xBCnchen",
+        "4 | plain",
+        "4 row(s) selected.",
+        "ID | NAME",
+        "1 | For\xC3\xAAt",
+        "2 | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e",
+        "3 | M\xC3\xBCnchen",
+        "4 | plain",
+        "4 row(s) selected.",
+        "SQLSEL: expression projection evaluated 4 typed TupleRow source row(s).",
+        "ID | T",
+        "1 | For\xC3\xAAt!",
+        "2 | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e!",
+        "3 | M\xC3\xBCnchen!",
+        "4 | plain!",
+        "4 row(s) selected.",
+        "SQLSEL: INNER JOIN read transaction -- table fence (CP1252 -> CP850).",
+        "SQLSEL: INNER JOIN access path -- nested-loop scan (outer=4 row(s), inner=4 row(s)).",
+        "SQLSEL: INNER JOIN inner rows read once (4 row(s)); scan offered only the ON-key bucket (4 candidate(s) over 4 outer row(s)).",
+        "SQLSEL: expression projection evaluated 4 typed TupleRow source row(s).",
+        "a.NAME | OTHER",
+        "For\xC3\xAAt | For\xC3\xAAt",
+        "Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e",
+        "M\xC3\xBCnchen | M\xC3\xBCnchen",
+        "plain | plain",
+        "4 row(s) selected.",
+        "ID | NAME",
+        "1 | For\xC3\xAAt",
+        "2 | M\xC3\xBCnchen",
+        "3 | \xC3\xA9t\xC3\xA9 abcde\xEF\xBF\xBD",
+        "3 row(s) selected."}};
+    static constexpr std::array<const char*, 17> o2{{
+        "Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e | end",
+        "Entered BROWSE mode (read-only).",
+        "ORDER: (physical order)",
+        "Format: PRETTY | Start: TOP | Page: 20",
+        "; TUPLE:  1 | For\xC3\xAAt        | end",
+        "; TUPLE:  2 | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e | end",
+        "; TUPLE:  3 | M\xC3\xBCnchen      | end",
+        "; TUPLE:  4 | plain        | end",
+        "(skeleton listing complete)",
+        "Entered SIMPLEBROWSER mode (read-only).",
+        "ORDER: Order: NATURAL  (no index)",
+        "Format: PRETTY | Start: TOP | Page: 20",
+        "; TUPLE: 1 | For\xC3\xAAt | end",
+        "; TUPLE: 2 | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e | end",
+        "; TUPLE: 3 | M\xC3\xBCnchen | end",
+        "; TUPLE: 4 | plain | end",
+        "4 record(s) listed."}};
+    static constexpr std::array<const char*, 6> o5{{
+        "ID | NAME",
+        "1 | For\xC3\xAAt",
+        "2 | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e",
+        "3 | M\xC3\xBCnchen",
+        "4 | plain",
+        "4 row(s) selected."}};
+    struct File { const char* name; std::string text; };
+    const std::vector<File> files{
+        {"cpo_850.csv",
+         "ID,NAME,TAIL\n"
+         "1,For\xC3\xAAt,end\n"
+         "2,Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e,end\n"
+         "3,M\xC3\xBCnchen,end\n"
+         "4,plain,end\n"},
+        {"cpo_850.json",
+         "[\n"
+         "{\"ID\":1,\"NAME\":\"For\xC3\xAAt\",\"TAIL\":\"end\"},\n"
+         "{\"ID\":2,\"NAME\":\"Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e\",\"TAIL\":\"end\"},\n"
+         "{\"ID\":3,\"NAME\":\"M\xC3\xBCnchen\",\"TAIL\":\"end\"},\n"
+         "{\"ID\":4,\"NAME\":\"plain\",\"TAIL\":\"end\"}\n"
+         "]\n"},
+        {"cpo_850.sdf",
+         " 1For\x88t       end\n"
+         " 2Cr\x8Ame br\x96l\x82" "eend\n"
+         " 3M\x81nchen     end\n"
+         " 4plain       end\n"},
+        {"cpo_filt.csv",
+         "ID,NAME,TAIL\n"
+         "1,For\xC3\xAAt,end\n"
+         "2,Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e,end\n"},
+        {"cpo_tup.csv",
+         "CP850.ID,CP850.NAME,CP850.TAIL\n"
+         "1,For\xC3\xAAt,end\n"
+         "2,Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e,end\n"
+         "3,M\xC3\xBCnchen,end\n"
+         "4,plain,end\n"},
+        {"cpo_utf8.csv",
+         "ID,NAME,TAIL\n"
+         "1,For\xC3\xAAt,end\n"
+         "2,M\xC3\xBCnchen,end\n"
+         "3,\xC3\xA9t\xC3\xA9 abcde\xEF\xBF\xBD,end\n"},
+        {"cpo_over.csv",
+         "ID,NAME,TAIL\n"
+         "1,For\xC3\xAAt,end\n"
+         "2,Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e,end\n"
+         "3,M\xC3\xBCnchen,end\n"
+         "4,plain,end\n"}};
+    bool ok = require_exact_transcript_block(transcript, L, "CPO-O1", o1) &&
+              require_exact_transcript_block(transcript, L, "CPO-O2", o2) &&
+              require_exact_transcript_block(transcript, L, "CPO-O5", o5);
+    for (const auto& f : files) {
+        const std::filesystem::path p = std::filesystem::path("tmp") / f.name;
+        std::ostringstream body;
+        bool there = false;
+        {
+            std::ifstream in(p, std::ios::binary);
+            there = static_cast<bool>(in);
+            if (there) body << in.rdbuf();
+        }
+        std::error_code ec;
+        std::filesystem::remove(p, ec);
+        if (there && body.str() == f.text) continue;
+        std::cout << L << ": FAIL -- tmp/" << f.name
+                  << (there ? " differs from the expected text byte for byte\n" : " was not written\n");
+        ok = false;
+    }
+    if (!ok) return false;
+    std::cout << "CODE_PAGE_OUT: PASS -- SQLSEL, TUPLE, the browse screens and 6 text exports write UTF-8\n"
+                 "  from the table's own code page, and SDF keeps the stored bytes.\n";
+    return true;
+}
+
 // VFP_BLOB_READ (2026-12-22 PT, DQ-0242): a Visual FoxPro Blob field reads as
 // the bytes in the .fpt, and nothing can write over its pointer.
 bool validate_vfp_blob_read(const RegressionSpec&, const std::string& transcript)
@@ -11700,6 +11982,148 @@ bool validate_for_bang_not(const std::string& transcript)
 
 // LOCK_ESCALATE (2026-12-21 PT, DQ-0225): SQLSEL row-lock escalation and
 // SET LOCKESCALATE. Each wanted line must appear, in order, in its block.
+// DQ-0149 K0 (2026-12-22 PT). How many Part B arms of KEYS read green when
+// the spec was last reviewed. A RATCHET IN BOTH DIRECTIONS, as
+// kPkAcceptanceExpected is for PKPOLICY: an arm turning green fails the spec
+// until the phase that turned it bumps this constant in its own PR, and an arm
+// turning red again fails it too.
+constexpr int kKeysAcceptanceExpected = 0;
+
+bool validate_keys_policy(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 9> guards{{
+        "KEYS_G1_unique_fixture_is_open:.T.",
+        "KEYS_G2_replace_nonkey_lands:.T.",
+        "KEYS_G3_sqlsel_insert_appends:.T.",
+        "KEYS_G4_sqlsel_update_lands:.T.",
+        "KEYS_G5_legacy_insert_appends:.T.",
+        "KEYS_G6_legacy_update_lands:.T.",
+        "KEYS_G7_import_fresh_codes_appends:.T.",
+        "KEYS_G9_ddl_create_one_field_key_table:.T.",
+        "KEYS_G10_sid_still_numbered_by_name:.T."}};
+    static constexpr std::array<const char*, 9> marked{{
+        "KEYS_T1_replace_to_held_code_refused:",
+        "KEYS_T2_sqlsel_insert_held_code_refused:",
+        "KEYS_T3_sqlsel_update_to_held_code_refused:",
+        "KEYS_T4_legacy_insert_held_code_refused:",
+        "KEYS_T5_legacy_update_to_held_code_refused:",
+        "KEYS_T6_import_repeating_codes_writes_nothing:",
+        "KEYS_T7_append_leaves_blank_unique_code_blank:",
+        "KEYS_T9_ddl_create_two_field_key_table:",
+        "KEYS_T11_ddl_create_repeated_two_field_unique_refused:"}};
+    const char* L = "KEYS";
+    bool ok = true;
+
+    for (const char* g : guards) {
+        if (transcript.find(g) == std::string::npos) {
+            std::cout << L << ": FAIL -- Part A guard missing or red: " << g << "\n";
+            ok = false;
+        }
+    }
+
+    // G11 (DQ-0261): numbering a blank SID only by its name is reported ONCE
+    // per table per session. Two APPENDs sit inside KEYS-SID; exactly one NOTE.
+    {
+        std::vector<std::string> sid;
+        std::string serr;
+        if (!transcript_block(transcript, "KEYS-SID-BEGIN", "KEYS-SID-END", sid, serr)) {
+            std::cout << L << ": FAIL -- " << serr << "\n";
+            return false;
+        }
+        int notes = 0;
+        for (const auto& raw : sid)
+            if (raw.find("NOTE: KSID.SID was numbered") != std::string::npos) ++notes;
+        if (notes != 1) {
+            std::cout << L << ": FAIL -- Part A guard KEYS_G11 red: " << notes
+                      << " SID-by-name notice(s) for KSID over two APPENDs, expected 1"
+                      << (notes == 0 ? " (a second KEYS run in one session reads 0; run it in a fresh one)" : "")
+                      << "\n";
+            ok = false;
+        }
+    }
+
+    // G8 and T8 are DDL VALIDATE's own verdict lines, in script order: KPL
+    // (one-field key + two-field unique index) first, then KPT (two-field key).
+    std::vector<std::string> ddl;
+    std::string error;
+    if (!transcript_block(transcript, "KEYS-DDL-BEGIN", "KEYS-DDL-END", ddl, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    std::vector<std::string> verdicts;
+    for (const auto& raw : ddl) {
+        const std::string t = trim_copy(raw);
+        const auto at = t.find("DDL VALIDATE: ");
+        if (at != std::string::npos) verdicts.push_back(trim_copy(t.substr(at + 14)));
+    }
+    if (verdicts.size() != 2) {
+        std::cout << L << ": FAIL -- KEYS-DDL block has " << verdicts.size()
+                  << " DDL VALIDATE verdict line(s), expected 2\n";
+        return false;
+    }
+    if (verdicts[0] != "OK") {
+        std::cout << L << ": FAIL -- Part A guard KEYS_G8 red: DDL VALIDATE of KPL said "
+                  << verdicts[0] << "\n";
+        ok = false;
+    }
+    if (!ok) {
+        std::cout << L << ": the guards above prove each verb writes; with one red, the "
+                     "Part B verdicts are UNPROVEN, not red.\n";
+        return false;
+    }
+
+    int green = 0;
+    std::vector<std::string> greens;
+    auto arm = [&](const std::string& name, bool is_green) {
+        if (is_green) { ++green; greens.push_back(name); }
+    };
+    bool t9 = false;
+    for (const char* name : marked) {
+        const bool sawT = transcript.find(std::string(name) + ".T.") != std::string::npos;
+        const bool sawF = transcript.find(std::string(name) + ".F.") != std::string::npos;
+        if (!sawT && !sawF) {
+            std::cout << L << ": FAIL -- acceptance marker did not print at all: " << name
+                      << " (an errored arm prints nothing; it did not pass)\n";
+            ok = false;
+            continue;
+        }
+        if (std::string(name) == "KEYS_T9_ddl_create_two_field_key_table:") t9 = sawT;
+        arm(name, sawT);
+    }
+    arm("KEYS_T8 (DDL VALIDATE of a two-field key)", verdicts[1] == "OK");
+    // T10 READS 'REFUSED' FROM A TABLE NOT APPEARING, and while no two-field
+    // key can be declared at all its table is refused for the wrong reason.
+    // It counts only once T9 proves a two-field key table can be built.
+    const std::string t10 = "KEYS_T10_ddl_create_repeated_two_field_pk_refused:";
+    const bool t10T = transcript.find(t10 + ".T.") != std::string::npos;
+    if (!t10T && transcript.find(t10 + ".F.") == std::string::npos) {
+        std::cout << L << ": FAIL -- acceptance marker did not print at all: " << t10 << "\n";
+        ok = false;
+    }
+    arm(t10, t9 && t10T);
+    if (!ok) return false;
+
+    if (green != kKeysAcceptanceExpected) {
+        std::cout << L << ": FAIL -- acceptance count changed: " << green
+                  << " of 11 Part B arms green, expected " << kKeysAcceptanceExpected << ".\n";
+        for (const auto& g : greens) std::cout << "  green: " << g << "\n";
+        if (green > kKeysAcceptanceExpected) {
+            std::cout << "  Key enforcement APPEARS TO HAVE ARRIVED on those arms. That is the "
+                         "good direction; bump kKeysAcceptanceExpected to " << green
+                      << " in the phase's own PR and say so (DQ-0149).\n";
+        } else {
+            std::cout << "  An arm that was green went red again: a key write that was "
+                         "refused is accepted now.\n";
+        }
+        return false;
+    }
+    std::cout << L << ": PASS -- 11/11 guards green; " << green
+              << " of 11 key arms green, as recorded (DQ-0149 K0: no write path checks a "
+                 "UNIQUE field yet, APPEND mints into a blank one, and a two-field key "
+                 "cannot be declared).\n";
+    return true;
+}
+
 bool validate_lock_escalate(const std::string& transcript)
 {
     const char* L = "LOCK_ESCALATE";
@@ -13709,7 +14133,7 @@ bool validate_describe(const std::string& transcript)
     static constexpr std::array<const char*, 5> kT3 = {{
         "DESCRIBE: AS TABLE needs an output path: DESCRIBE [<alias>] AS TABLE <out.dbf>.",
         "DESCRIBE: FIT needs a screen size as <cols>x<rows>, for example FIT 80x25.",
-        "DESCRIBE: FUNCTION objects are not described yet (phase D4); DESCRIBE describes open tables for now.",
+        "DESCRIBE: ORDER objects are not described yet (phase D4).",
         "DESCRIBE: no open table with alias 'NOSUCH'.",
         "DESCRIBE: unknown output form 'XML'; use AS JSON, AS TEXT or AS TABLE <out.dbf>."
     }};
@@ -13720,8 +14144,250 @@ bool validate_describe(const std::string& transcript)
         "1        1 20261214183000",
         "1 record(s) listed (limit 20). Use SMARTLIST ALL to show more."
     }};
+    // D4 (DQ-0012): functions. TRIM is an alias; ATC is documented and has no
+    // builtin; AT's catalog entry promises a third argument the engine refuses.
+    static constexpr std::array<const char*, 58> kT5 = {{
+        "DESCRIBE FUNCTION PADL  (describe_v1)",
+        "kind: function  category: String  source: builtin  arguments: 2 to 3",
+        "#  ARGUMENT  TYPE       REQUIRED",
+        "1  text      any        yes",
+        "2  length    number     yes",
+        "3  fill      text       no",
+        "result: text  width: the value of length  (derived:arg_value)",
+        "summary: Pad a string on the left to a given length, optionally with a specified pad character.",
+        "syntax: PADL(<expr>, <length>)",
+        "syntax: PADL(<expr>, <length>, <pad>)",
+        "example: PADL(NAME, 10)",
+        "example: PADL(\"7\", 4, \"0\")",
+        "note: FoxPro-compatible string helper; the default pad character is a space.",
+        "DESCRIBE FUNCTION TRIM  (describe_v1)",
+        "kind: function  category: String  source: builtin  arguments: 1",
+        "another name for: RTRIM",
+        "#  ARGUMENT  TYPE       REQUIRED",
+        "1  text      any        yes",
+        "result: text  width: the width of text  (derived:arg_width)",
+        "summary: Trim trailing spaces from a string value.",
+        "syntax: RTRIM(<expr>)",
+        "syntax: TRIM(<expr>)",
+        "example: RTRIM(NAME)",
+        "example: TRIM(NAME)",
+        "note: TRIM is treated as an alias of RTRIM.",
+        "DESCRIBE FUNCTION ATC  (describe_v1)",
+        "kind: function  category: Search  source: catalog  arguments: 2 to 3",
+        "not callable: the catalog documents it, but no expression can run it yet",
+        "#  ARGUMENT    TYPE       REQUIRED",
+        "1  find        any        yes",
+        "2  text        any        yes",
+        "3  occurrence  number     no",
+        "result: number  width: at most 10  (derived:fixed)",
+        "summary: Return the 1-based position of a substring occurrence, case-insensitive.",
+        "syntax: ATC(<needle>, <haystack>)",
+        "syntax: ATC(<needle>, <haystack>, <occurrence>)",
+        "example: ATC(\"it\", \"SMITH\")",
+        "example: ATC(\"a\", \"BANANA\", 2)",
+        "note: Returns 0 if the substring is not found.",
+        "note: Occurrence defaults to 1.",
+        "DESCRIBE FUNCTION AT  (describe_v1)",
+        "kind: function  category: Search  source: builtin  arguments: 2",
+        "#  ARGUMENT  TYPE       REQUIRED",
+        "1  find      any        yes",
+        "2  text      any        yes",
+        "result: number  width: at most 10  (derived:fixed)",
+        "summary: Return the 1-based position of a substring occurrence.",
+        "syntax: AT(<needle>, <haystack>)",
+        "syntax: AT(<needle>, <haystack>, <occurrence>)",
+        "example: AT(\"IT\", \"SMITH\")",
+        "example: AT(\"A\", \"BANANA\", 2)",
+        "note: Returns 0 if the substring is not found.",
+        "note: Occurrence defaults to 1.",
+        "warning: Search is case-sensitive.",
+        "warning: the catalog documents 2 to 3 arguments; the engine accepts 2",
+        "DESCRIBE: no function named 'NOSUCH'.",
+        "DESCRIBE: FUNCTION needs one name: DESCRIBE FUNCTION <name> [AS JSON].",
+        "DESCRIBE: FIT is for tables; a function has no fields to lay out."
+    }};
+
+    // DESCRIBE EXPR (D4, 2026-12-22 PT).
+    static constexpr std::array<const char*, 44> kT7 = {{
+        "DESCRIBE EXPR UPPER(NAME) + ': ' + OK  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: text  null: no",
+        "width: 25  (derived:sum_of_widths)  align: left",
+        "reads: NAME OK",
+        "DESCRIBE EXPR LEFT(NAME, 5)  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: text  null: no",
+        "width: 5  (derived:arg_width_capped)  align: left",
+        "reads: NAME",
+        "DESCRIBE EXPR GPA * 1.5  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: number  decimals: 3  null: possible",
+        "width: 8  (derived:arithmetic)  align: right",
+        "reads: GPA",
+        "DESCRIBE EXPR GPA / 3  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: number  null: possible",
+        "width: 22  (derived:computed_number)  align: right",
+        "reads: GPA",
+        "DESCRIBE EXPR BORN + 30  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: date  null: no",
+        "width: 8  (derived:date_arithmetic)  align: left",
+        "reads: BORN",
+        "DESCRIBE EXPR YEAR(DATE()) > 2000  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: logical  null: no",
+        "width: 3  (derived:logical)  align: left",
+        "reads: no field",
+        "the answer can change between calls on the same row",
+        "DESCRIBE EXPR CASE WHEN QTY > 3 THEN 'many' ELSE 5 END  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: text  null: no",
+        "width: 4  (derived:widest_branch)  align: left",
+        "reads: QTY",
+        "warning: CASE can return text or a number; the first one decides the reported type",
+        "DESCRIBE: operator/operand type mismatch: text + a number.",
+        "DESCRIBE: no field named 'NOSUCH'.",
+        "DESCRIBE: no function named 'FROB'.",
+        "DESCRIBE: function LEFT() takes 2 argument(s), not 1.",
+        "DESCRIBE: the expression reads a memory variable, a block or a macro; what it returns is known only when it runs.",
+        "DESCRIBE: FIT is for tables and queries; an expression is one value.",
+        "DESCRIBE: EXPR needs an expression: DESCRIBE EXPR <expression> [AS JSON]."
+    }};
+    // DESCRIBE SQLSEL. The last line is RECNO(): the pointer did not move.
+    static constexpr std::array<const char*, 27> kT8 = {{
+        "DESCRIBE SQLSEL  (describe_v1)",
+        "SELECT ID, NAME AS WHO, GPA, QTY * 2 AS TWICE, YEAR(STAMP) AS Y FROM DSCFIX WHERE ID >= 0",
+        "kind: query  rows: 2  columns: 5",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  ID     N        6   0  no    -            6  right  ID  <- DSCFIX.ID",
+        "2  WHO    C       20   0  no    -           20  left   WHO  <- DSCFIX.NAME",
+        "3  GPA    N        4   2  yes   -            6  right  GPA  <- DSCFIX.GPA",
+        "4  TWICE  N        0   0  no    -            9  right  TWICE  <- computed",
+        "5  Y      C        0   0  no    -            4  left   Y  <- computed",
+        "hints from: derived:length derived:type_numeric default:name derived:type_text derived:nullable_marker measured:rows",
+        "FIT 40x10  (derived:fit_v1; grid chrome 3 lines, form chrome 2 lines)",
+        "grid: 7 data rows, 2 page(s) of columns",
+        "page 1: ID(6) WHO(20) GPA(6)  = 34 cells",
+        "page 2: TWICE(9) Y(4)  = 14 cells",
+        "form: label 5, value 32, 8 fields per page, 1 page(s), two-up no",
+        "DESCRIBE SQLSEL  (describe_v1)",
+        "SELECT STAMP, QTY FROM DSCFIX WHERE QTY > 99",
+        "kind: query  rows: 0  columns: 2",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  STAMP  T        8   0  no    -           18  left   STAMP  <- DSCFIX.STAMP",
+        "2  QTY    I        4   0  no    -           11  right  QTY  <- DSCFIX.QTY",
+        "hints from: derived:type_T_displays_18 derived:type_text default:name derived:type_I_displays_11 derived:type_numeric",
+        "DESCRIBE: SQLSEL: table 'NOSUCH' is not open.",
+        "DESCRIBE: SQLSEL: column 'NOPE' was not found in DSCFIX.",
+        "DESCRIBE: SQLSEL takes a SELECT: DESCRIBE SQLSEL SELECT <columns> FROM <table> ... [AS JSON].",
+        "DESCRIBE: SQLSEL takes a SELECT: DESCRIBE SQLSEL SELECT <columns> FROM <table> ... [AS JSON].",
+        "1"
+    }};
+    // The JSON of an expression and of a query, line for line.
+    static constexpr std::array<const char*, 26> kT9 = {{
+        "{",
+        "\"describe\": \"describe_v1\",",
+        "\"object\": {",
+        "\"kind\": \"expression\",",
+        "\"text\": \"GPA * 2\",",
+        "\"alias\": \"DSCFIX\"",
+        "},",
+        "\"result\": {",
+        "\"type\": \"N\",",
+        "\"decimals\": 2,",
+        "\"nullable\": true,",
+        "\"display_width\": {",
+        "\"value\": 6,",
+        "\"prov\": \"derived:arithmetic\"",
+        "},",
+        "\"align\": {",
+        "\"value\": \"right\",",
+        "\"prov\": \"derived:type_numeric\"",
+        "}",
+        "},",
+        "\"deterministic\": true,",
+        "\"fields\": [",
+        "\"GPA\"",
+        "],",
+        "\"warnings\": []",
+        "}"
+    }};
+    static constexpr std::array<const char*, 44> kT10 = {{
+        "{",
+        "\"describe\": \"describe_v1\",",
+        "\"object\": {",
+        "\"kind\": \"query\",",
+        "\"text\": \"SELECT MAX(QTY) AS TOP FROM DSCFIX\",",
+        "\"rows\": 1",
+        "},",
+        "\"fields\": [",
+        "{",
+        "\"ordinal\": 1,",
+        "\"name\": \"TOP\",",
+        "\"type\": \"I\",",
+        "\"length\": 0,",
+        "\"decimals\": 0,",
+        "\"nullable\": false,",
+        "\"primary\": false,",
+        "\"display_width\": {",
+        "\"value\": 2,",
+        "\"prov\": \"measured:rows\"",
+        "},",
+        "\"align\": {",
+        "\"value\": \"right\",",
+        "\"prov\": \"derived:type_numeric\"",
+        "},",
+        "\"caption\": {",
+        "\"value\": \"TOP\",",
+        "\"prov\": \"default:name\"",
+        "},",
+        "\"format\": {",
+        "\"value\": \"\",",
+        "\"prov\": \"none\"",
+        "},",
+        "\"hidden\": {",
+        "\"value\": false,",
+        "\"prov\": \"default:shown\"",
+        "},",
+        "\"help\": {",
+        "\"value\": \"\",",
+        "\"prov\": \"none\"",
+        "},",
+        "\"source\": null",
+        "}",
+        "]",
+        "}"
+    }};
+    static constexpr std::array<const char*, 19> kT11 = {{
+        "DESCRIBE SQLSEL  (describe_v1)",
+        "SELECT f.ID, UPPER(m.NOTE) AS LOUD, m.ID * 2 AS N FROM DSCFIX f LEFT JOIN DSCMEM m ON f.QTY = m.ID",
+        "kind: query  rows: 2  columns: 3",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  f.ID   N        6   0  no    -            6  right  f.ID  <- DSCFIX.ID",
+        "2  LOUD   C        0   0  yes   -           11  left   LOUD  <- computed",
+        "3  N      N        0   0  yes   -           11  right  N  <- computed",
+        "hints from: derived:length derived:type_numeric default:name measured:rows derived:type_text",
+        "DESCRIBE SQLSEL  (describe_v1)",
+        "SELECT UPPER(NOTE) AS LOUD FROM DSCMEM",
+        "kind: query  rows: 2  columns: 1",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  LOUD   C        0   0  no    -           21  left   LOUD  <- computed",
+        "hints from: measured:rows derived:type_text default:name",
+        "DESCRIBE EXPR NOTE + '!'  (describe_v1)",
+        "kind: expression  table: DSCMEM",
+        "result: text  null: no",
+        "width: depends on the data  (none)  align: left",
+        "reads: NOTE"
+    }};
 
     if (!require_exact_transcript_block(transcript, "DESCRIBE", "DS-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T7", kT7) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T8", kT8) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T9", kT9) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T10", kT10) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T11", kT11) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T5", kT5) ||
         !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T3", kT3) ||
         !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T4", kT4)) {
         return false;
@@ -13775,6 +14441,36 @@ bool validate_describe(const std::string& transcript)
         expected["fields"].push_back(std::move(o));
     }
 
+    {
+        const ordered_json want = ordered_json::parse(R"json({
+            "describe": "describe_v1",
+            "object": {"kind": "function", "name": "YEAR", "category": "Date", "source": "builtin", "callable": true},
+            "arg_count": {"min": 1, "max": 1},
+            "arguments": [{"ordinal": 1, "name": "date", "type": "D", "required": true, "repeats": false,
+                           "field_name_only": false}],
+            "result": {"type": "N", "display_width": {"value": 4, "rule": "at most 4", "prov": "derived:fixed"}},
+            "deterministic": true,
+            "summary": "Return the year component of a date.",
+            "syntax": ["YEAR(<date>)"],
+            "examples": ["YEAR(DATE())", "YEAR(hire_date)"],
+            "notes": ["Returns the full year value."],
+            "warnings": ["Input must be a valid date value."]
+        })json");
+        std::vector<std::string> fn_lines;
+        if (!transcript_block(transcript, "DS-T6-BEGIN", "DS-T6-END", fn_lines, error)) {
+            std::cout << "DESCRIBE: FAIL -- " << error << "\n";
+            return false;
+        }
+        std::string fn_text;
+        for (const auto& l : fn_lines) fn_text += l + "\n";
+        const ordered_json got = ordered_json::parse(fn_text, nullptr, false);
+        if (got != want) {
+            std::cout << "DESCRIBE: FAIL -- DS-T6 JSON of YEAR differs\n  expected: " << want.dump()
+                      << "\n  actual  : " << got.dump() << "\n";
+            return false;
+        }
+    }
+
     ordered_json actual;
     try {
         actual = ordered_json::parse(text);
@@ -13792,7 +14488,8 @@ bool validate_describe(const std::string& transcript)
     }
 
     std::cout << "DESCRIBE: PASS -- text report, five refusals and the LIST projection exact; "
-                 "the describe_v1 JSON parsed and equal to the expected document in contract order.\n";
+                 "the describe_v1 JSON parsed and equal to the expected document in contract order; "
+                 "DESCRIBE FUNCTION, EXPR and SQLSEL text, refusals and JSON exact.\n";
     return true;
 }
 
@@ -13942,12 +14639,25 @@ bool validate_describe_stored(const std::string& transcript)
         "4 SECRET C     10   0 -"
     }};
 
+    // DESCRIBE SQLSEL over a table with stored hints (D4, 2026-12-22 PT).
+    static constexpr std::array<const char*, 9> kT10 = {{
+        "DESCRIBE SQLSEL  (describe_v1)",
+        "SELECT NAME, PRICE, PRICE AS COST, SECRET FROM DSCDOM",
+        "kind: query  rows: 0  columns: 4",
+        "#  FIELD   TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  NAME    C       20   0  no    -           20  left   Customer name  <- DSCDOM.NAME",
+        "2  PRICE   N        8   2  no    -           10  right  Price  [domain=MONEY format=999,999.99 help]  <- DSCDOM.PRICE",
+        "3  COST    N        8   2  no    -           10  right  COST  [domain=MONEY format=999,999.99 help]  <- DSCDOM.PRICE",
+        "4  SECRET  C       10   0  no    -           10  left   SECRET  [hidden]  <- DSCDOM.SECRET",
+        "hints from: derived:length derived:type_text stored domain:MONEY default:name"
+    }};
     if (!block_has("DSS-T1", {
             "DDL CREATE DBF: OK",
             "display = 3 field(s) written, 0 unchanged; 1 domain(s) written, 0 unchanged",
             "display: stored in database describe_fixture"}) ||
         !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T2", kT2) ||
         !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T9", kT9) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T10", kT10) ||
         !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T4", kT4) ||
         !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T5", kT5) ||
         !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T6", kT6) ||
@@ -15585,6 +16295,10 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_sql_gaps(spec, transcript);
         case RegressionValidator::BinaryMemoLabelV1:
             return validate_binary_memo_label(spec, transcript);
+        case RegressionValidator::CodePageOutV1:
+            return validate_code_page_out(spec, transcript);
+        case RegressionValidator::CodePageV1:
+            return validate_code_page(spec, transcript);
         case RegressionValidator::VfpBlobReadV1:
             return validate_vfp_blob_read(spec, transcript);
         case RegressionValidator::WriteForRefuseV1:
@@ -15613,6 +16327,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sort_row_rules(transcript);
         case RegressionValidator::LockEscalateV1:
             return validate_lock_escalate(transcript);
+        case RegressionValidator::KeysPolicyV1:
+            return validate_keys_policy(transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:

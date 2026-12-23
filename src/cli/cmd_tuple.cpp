@@ -82,6 +82,7 @@
 #include "tuple_builder.hpp"
 #include "tuple_types.hpp"
 #include "xbase.hpp"
+#include "cli/text_show.hpp"   // DQ-0243
 
 namespace {
 constexpr char US = '\x1F';
@@ -292,6 +293,10 @@ void cmd_TUPLE(xbase::DbArea& /*A*/, std::istringstream& args) {
         std::cout << "(empty)\n";
         return;
     }
+
+    // Shown as UTF-8, read in each column's own table's code page (DQ-0243).
+    for (std::size_t i = 0; i < r.row.values.size() && i < r.row.columns.size(); ++i)
+        r.row.values[i] = cli::shown_cell(r.row.columns[i], std::move(r.row.values[i]));
 
     const std::string raw = join_us(r.row.values);
     const std::string pretty = join_pretty(r.row.values, null_token);

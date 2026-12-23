@@ -8,6 +8,7 @@
 // status: supported
 
 #ifndef _WIN32
+#include "cli/text_cells.hpp"
 #include "cli/console.hpp"
 #include <iostream>
 #include <unistd.h>
@@ -57,7 +58,7 @@ struct PosixConsole : Console {
 
     void draw_text(int x,int y,const std::string&s,int clip=-1) override {
         move_to(x,y);
-        if (clip>=0 && (int)s.size()>clip) std::cout << s.substr(0,(size_t)clip);
+        if (clip>=0 && (int)cli::cells::width(s)>clip) std::cout << cli::cells::fit(s, clip);
         else std::cout << s;
     }
 
