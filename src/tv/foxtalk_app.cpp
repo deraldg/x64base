@@ -43,6 +43,7 @@
 
 #include "cli/command_registry.hpp"
 #include "cli/shell_exit_request.hpp"
+#include "dottalk/build_stamp.hpp"
 #include "tv/foxtalk_cmd_input.hpp"
 #include "tv/foxtalk_command_window.hpp"
 #include "tv/foxtalk_ids.hpp"
@@ -1164,6 +1165,20 @@ bool TFoxtalkApp::dispatchMenu(int id)
         return true;
     };
 
+    // Same facts, in the same words, as the Workbench's About box.
+    auto about = []() -> bool {
+        const std::string text =
+            "ArcticTalk, the Turbo Vision / MagicBLOT command desktop for DotTalk++\n\n"
+            "Version: " + dottalk::app_version() +
+            "\nBuilt: " + dottalk::build_stamp() +
+            "\nCommit identity: " + dottalk::build_identity();
+        TRect r(0, 0, 56, 12);
+        const TPoint screen = TProgram::deskTop->size;
+        r.move((screen.x - r.b.x) / 2, (screen.y - r.b.y) / 2);
+        messageBoxRect(r, text, mfInformation | mfOKButton);
+        return true;
+    };
+
     auto editFile = [this](const char* path) -> bool {
         if (openTextEditor(path ? path : ""))
             showMessage(std::string("Editor: ") + (path ? path : "untitled"));
@@ -1234,7 +1249,7 @@ bool TFoxtalkApp::dispatchMenu(int id)
         case cmOutputModeStub:  return info("Output routing remains command-driven for now.");
         case cmPaletteColor:    return prefill("COLOR ");
         case cmKeysStub:        return info("Keys: Enter/Run executes | Up/Down history | F10 Menu | Ctrl-Q Command | F2 Output | F3 Record | F4 Workspace | Alt-Z/Ctrl-F5 Command | Alt-O/Ctrl-F6 Output | Alt-X closes ArcticTalk");
-        case cmAboutStub:       return info("ArcticTalk (DotTalk++) - Turbo Vision / MagicBLOT command desktop.");
+        case cmAboutStub:       return about();
 
         // System.
         case cmFtSysAbout:       return run("ABOUT");
@@ -1436,7 +1451,7 @@ bool TFoxtalkApp::dispatchMenu(int id)
         case cmFtHelpKeys:       return info("Keys: Enter/Run executes | Up/Down history | F10 Menu | Ctrl-Q Command | F2 Output | F3 Record | F4 Workspace | Alt-Z/Ctrl-F5 Command | Alt-O/Ctrl-F6 Output | Alt-X closes ArcticTalk");
         case cmFtWinClearOutput: if (outWin_ && outWin_->logView()) { outWin_->logView()->clearAll(); showMessage("Output cleared."); } return true;
 
-        case cmFtHelpAbout:      return info("ArcticTalk is the Turbo Vision / MagicBLOT command desktop for DotTalk++.");
+        case cmFtHelpAbout:      return about();
     }
 
     return false;

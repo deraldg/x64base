@@ -86,4 +86,16 @@ std::string version_identity();
 // compares the two before starting it instead of trusting a filename.
 std::string build_identity();
 
+// The version line an app shows (owner, 2026-12-15: "clear version numbers on
+// the app"): release label, numeric version and commit. Example:
+// "beta 1.e (1.4), commit 3470c2c5". Moved here from gui/uidef/wx_workbench.cpp
+// when ArcticTalk needed the same line, so the two cannot word it differently.
+// The dirty flag is left out, as in the CLI banner; build_identity() has it.
+std::string app_version();
+
+// The same facts for a narrow place, such as a window title in a terminal in
+// portrait: "beta 1.e 3470c2c5, Dec 22 17:14". It keeps the build time (to the
+// minute, no year) because two builds of one commit differ in nothing else.
+std::string app_version_short();
+
 } // namespace dottalk
