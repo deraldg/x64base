@@ -40,8 +40,8 @@ try {
     $built = Join-Path (Get-Location) 'build\src\Release\dottalkpp.exe'
     $driver = Join-Path (Get-Location) 'tools\checks\pr\tv_screens_console_check.py'
     $PSNativeCommandUseErrorActionPreference = $false
-    # The full path: with a stray dottalkpp\data\data folder present (Grimwood has
-    # one) the CLI takes that as its data folder, and a relative name is not found.
+    # The full path: with a stray dottalkpp\data\data folder present (Grimwood had
+    # one until 2026-12-23) the CLI takes that as its data folder, and a relative name is not found.
     $table = Join-Path $data 'dbf\x64\STUDENTS.dbf'
     $out = & $py12 $driver --exe $built --cwd $data --out $screenLog --table $table 2>&1
     $code = $LASTEXITCODE
