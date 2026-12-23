@@ -13,6 +13,8 @@ This project follows a lightweight form of Keep a Changelog.
 
 ### Added
 
+- ArcticTalk (`ARCTICTALK`, `FOXTALK`, `TVISION`) shows its version, commit and
+  build time in the Command window title and in Help > About ArcticTalk.
 - Datetime (`T`) fields read and write milliseconds, shown as
   `20240115120000.250` and left off when zero. The table format is unchanged.
   `REPLACE`, `SEEK`, `IMPORT`, `IMPORTSQL`, `EXPORT` and SQLSEL all take them;
