@@ -242,6 +242,29 @@ server model against DESCRIBE DATABASE over the same copy, table by table
 keeps it up and prints the UIDEF_SERVER settings for a `--metadata-smoke`
 run (report key `server=`).
 
+## Agents
+
+The **Agents** menu calls agent objects (AIF-204) the way a script does: it
+builds the in-line `AGENT` command, runs it in the session like a typed command,
+and opens a window with what the agent wrote.
+
+- **Chart table data...** asks for an open table, Pie, Bar or Line, the field to
+  group by and a measure (COUNT, or SUM/AVG/MIN/MAX of a numeric field), then
+  runs, for example, `AGENT MERMAID STUDENTS BY MAJOR PIE`. The window shows the
+  chart, the SQLSEL GROUP BY the agent ran with every row it got, and the
+  Mermaid text. The field lists are filled for the table shown on the Table
+  page; for another table, type the field name.
+- **Diagram open tables** runs `AGENT MERMAID ALL` (an ER diagram).
+- **List agents** runs `AGENT LIST`.
+
+The picture is the PNG the agent asks mermaid-cli for. It is drawn only when
+mermaid-cli can be found (`DOTTALK_MERMAID_CLI`, or `mmdc` on PATH) and the
+session allows outside programs (`DOTTALK_ALLOW_HOST_COMMANDS=1` in the
+environment the Workbench starts in). Otherwise the window says why and shows
+the text; **Open .mmd** opens the file for any Mermaid viewer. Smoke:
+`--chart-smoke --table-source <dbf> [--chart-by <field>]` (report keys
+`chart_ok=`, `chart_png=`; `--capture x.png` also writes `x-chart.png`).
+
 ## Paths and defaults
 
 **Paths and defaults** displays native slots and directory availability. Select
