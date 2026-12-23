@@ -42,7 +42,8 @@ come from 0.3.9; from 0.3.8 or earlier, read the 0.3.9 notes first.
   over the stored bytes. Guard: odbc_driver_manager_connection.
 - **Changed: a new row gets its DEFAULT values, and is refused when it leaves out
   a REQUIRED field** (AIF-184, owner 2026-12-23 PT). The INSERT is refused
-  `23000` and the transaction stays open; `VALUES (DEFAULT)` works. Up to 0.3.9 a
+  `23000` and the transaction stays open; `VALUES (DEFAULT)` works. Writing NULL
+  into a REQUIRED field is refused the same way. Up to 0.3.9 a
   field left out was stored blank. Tables with no such rule behave as before.
 - **New: a table with a PRIMARY key of 2 to 15 fields opens** (DQ-0149, owner
   2026-12-23 PT), and `SQLPrimaryKeys` lists its fields in key order. The key is
