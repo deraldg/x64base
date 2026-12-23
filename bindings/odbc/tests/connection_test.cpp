@@ -384,9 +384,6 @@ void exact_numbers(SQLHENV env, const wstr& driver, const fs::path& dir) {
     ok(SQLDisconnect(dbc),SQL_HANDLE_DBC,dbc,"Disconnect numbers");
     ok(SQLFreeHandle(SQL_HANDLE_DBC,dbc),SQL_HANDLE_DBC,dbc,"Free numbers connection");
 }
-#if defined(_WIN32)
-int wmain(int argc, wchar_t** argv) {
-#else
 // AIF-117: a logical column alone in WHERE is its value. It used to match every
 // row with anything in the field, F included, for SELECT, UPDATE and DELETE.
 // A number alone means "not zero"; 0 used to match too.
@@ -429,6 +426,9 @@ void logical_alone(SQLHENV env, const wstr& driver, const fs::path& dir) {
     SQLFreeHandle(SQL_HANDLE_DBC,dbc);
 }
 
+#if defined(_WIN32)
+int wmain(int argc, wchar_t** argv) {
+#else
 int main(int argc, char** argv) {
 #endif
     if (argc != 2) return 2;
