@@ -6,7 +6,7 @@
 # lane: AIF-181
 # owner: member.derald
 # status: candidate
-# entry: push to main or dottalkpp-core, or pull request to main
+# entry: push to main, development or dottalkpp-core, or pull request to main or development
 # invoked_by: GitHub Actions
 # WHAT A GREEN CHECK HERE MEANS, AND WHAT IT DOES NOT (OI-024 decision 3,
 # 2026-09-19).
@@ -32,14 +32,25 @@
 # Whether the gates SHOULD run here is open and unruled; it is decision 3 of
 # OI-024 in coordination/OPEN_ITEMS.md. This banner is the other half of that
 # decision: until they do, say so where a reader sees the check.
+#
+# On development (AIF-191 part B, OI-061; owner card 2026-12-22 PT) this check
+# REPORTS ONLY: a red result does not block a merge. Making it required is a
+# separate owner step.
 
 name: Build (Windows, MSVC + vcpkg)
 
 on:
   push:
-    branches: [ main, dottalkpp-core ]
+    branches: [ main, development, dottalkpp-core ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, development ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-msvc:
@@ -47,8 +58,9 @@ jobs:
     # Visual Studio 17 2022, the generator the presets and this job name.
     runs-on: windows-2022
     # tvision now builds from vcpkg on the runner (VCPKG_MANIFEST_FEATURES tv),
-    # which the 30-minute budget did not cover.
-    timeout-minutes: 60
+    # which the 30-minute budget did not cover. The test programs are built too,
+    # so that ctest has something to run.
+    timeout-minutes: 90
 
     # runner.temp is not available in job-level env (the run failed as a
     # 'workflow file issue' in 0s, 2026-11-26), so steps use %RUNNER_TEMP%.
@@ -57,6 +69,12 @@ jobs:
       CONFIG: Release
 
     steps:
+      # Some tracked paths are longer than 260 characters (docs/messaging/apply),
+      # and Git for Windows refuses to create them unless this is set.
+      - name: Allow long paths in git
+        shell: cmd
+        run: git config --system core.longpaths true
+
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -111,11 +129,27 @@ jobs:
             ${{ runner.temp }}/vcpkg-bincache
           key: vcpkg-${{ runner.os }}-${{ github.job }}-${{ hashFiles('vcpkg.json') }}
 
-      - name: Build (dottalkpp target)
+      - name: Build
         shell: cmd
-        run: cmake --build %BUILD_DIR% --config %CONFIG% --target dottalkpp
+        run: cmake --build %BUILD_DIR% --config %CONFIG% --parallel
+
+      # The demo tests replay the staged runtime exe (dottalkpp/bin, beside its
+      # .ini), not the one in the build tree. See src/CMakeLists.txt, Demos.
+      - name: Stage the runtime for the demo tests
+        shell: pwsh
+        run: |
+          Copy-Item build/src/Release/dottalkpp.exe dottalkpp/bin/ -ErrorAction Stop
+          Copy-Item build/src/Release/*.dll dottalkpp/bin/
+
+      # The LMDB side of the sample's indexes is per machine and not in the repo;
+      # the ERP demo reads through it.
+      - name: Build the Cascade sample's indexes
+        shell: pwsh
+        working-directory: dottalkpp/data
+        run: |
+          '' | ../bin/dottalkpp.exe --script systems/cascade_erp/scripts/cascade_erp_build_indexes.dts | Select-Object -Last 20
+          if (-not (Test-Path systems/cascade_erp/lmdb/CASCADE_Customers.cdx.d)) { throw 'the Cascade LMDB indexes were not built' }
 
       - name: Test (ctest)
         shell: cmd
-        continue-on-error: true
         run: ctest --test-dir %BUILD_DIR% -C %CONFIG% --output-on-failure

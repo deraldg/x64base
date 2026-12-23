@@ -6,7 +6,7 @@
 # lane: AIF-181
 # owner: member.derald
 # status: candidate
-# entry: push or pull request to main, or workflow_dispatch
+# entry: push or pull request to main or development, or workflow_dispatch
 # invoked_by: GitHub Actions
 # WHAT A GREEN CHECK HERE MEANS, AND WHAT IT DOES NOT (OI-024 decision 3,
 # 2026-09-19).
@@ -32,14 +32,18 @@
 # Whether the gates SHOULD run here is open and unruled; it is decision 3 of
 # OI-024 in coordination/OPEN_ITEMS.md. This banner is the other half of that
 # decision: until they do, say so where a reader sees the check.
+#
+# On development (AIF-191 part B, OI-061; owner card 2026-12-22 PT) this check
+# REPORTS ONLY: a red result does not block a merge. Making it required is a
+# separate owner step.
 
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, development]
   pull_request:
-    branches: [main]
+    branches: [main, development]
   workflow_dispatch:
 
 permissions:
@@ -72,6 +76,10 @@ jobs:
     name: Windows / MSVC core
     runs-on: windows-latest
     steps:
+      # Some tracked paths are longer than 260 characters (docs/messaging/apply),
+      # and Git for Windows refuses to create them unless this is set.
+      - name: Allow long paths in git
+        run: git config --system core.longpaths true
       - uses: actions/checkout@v4
       # vcpkg cache (2026-12-13 PT, AIF-082): main went red when git.openldap.org
       # answered HTTP 429 to the LMDB source download. vcpkg checks every source
