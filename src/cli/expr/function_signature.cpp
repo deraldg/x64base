@@ -236,6 +236,19 @@ std::string width_rule_text(const FunctionSignature& s)
     return "depends on the data";
 }
 
+std::string arg_types_text(const FunctionSignature& s)
+{
+    std::string out;
+    for (const auto& a : s.args) {
+        if (!out.empty()) out += ", ";
+        out += std::string(a.name) + ' ' + a.type;
+        if (!a.required) out += " optional";
+        if (a.repeats) out += " repeats";
+        if (a.field_only) out += " field";
+    }
+    return out;
+}
+
 const char* width_rule_provenance(const FunctionSignature& s)
 {
     switch (s.rule) {

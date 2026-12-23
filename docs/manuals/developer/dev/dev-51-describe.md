@@ -313,7 +313,12 @@ root with `./datarun.ps1 -CommandLines 'REGRESSION RUN DESCRIBE_STORED'`.
 Outside the registry: the ctest `dottalkpp_function_signature_test` (D4) fails
 when a built-in function has no declared types, when a declared one does not
 exist, or when a real call returns something wider or of another type than
-declared; `dottalkpp_expression_type_test` (D4) holds what DESCRIBE EXPR says
+declared. It also fails when a row of `SYSFUNC.dbf` disagrees with the declared
+types: `ARG_TYPES` ("text X, count N optional"), `RES_TYPE`, `WIDTH_RULE` and
+`DETERMIN` are written by `metacollect` from `function_signature.cpp`, so the
+types can be read as data, for example
+`SQLSEL SELECT CAN_NAME, ARG_TYPES FROM SYSFUNC WHERE RES_TYPE = "D"`.
+`dottalkpp_expression_type_test` (D4) holds what DESCRIBE EXPR says
 against the evaluator's own answers; `dottalkpp_usage_line_test` (DQ-0069)
 holds the usage-line reader to "reads completely, or refused with a reason"; the ctests `odbc_result_labels` (U5b) and
 `uidef_describe_test` (`gui/uidef/workbench_describe_test.cpp`). Cloud proof
@@ -324,9 +329,8 @@ transcripts for D1, D2, U1-U4, U5a and U6 are in `labtalk/proofs/runs/`
 
 Not built (each needs an owner go):
 
-- **D4, the rest** -- `FUNCTION`, `EXPR` and `SQLSEL` are built. Argument and
-  result types as SYSFUNC columns are next (owner go 2026-12-22). `ORDER` and
-  `WORKSPACE` are refused by name and not scheduled.
+- **D4, the rest** -- `FUNCTION`, `EXPR`, `SQLSEL` and the SYSFUNC type columns
+  are built. `ORDER` and `WORKSPACE` are refused by name and not scheduled.
 - **D5 in full** -- UIDEF inheriting from DESCRIBE, a default form for a table
   with no UIDEF. Only the Cascade sample app (D5a) reads DESCRIBE so far.
 - **`LOCALE <id>`** is in the scoping doc's proposed syntax, not the command;
