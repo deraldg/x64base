@@ -41,6 +41,9 @@
 //   CSV is the default format; PIPE uses a pipe delimiter; SDF writes fixed-width rows.
 //   A missing extension is added automatically (.csv for CSV, .txt for PIPE, .sdf for SDF).
 //   EXPORT writes a header row for CSV and PIPE; SDF writes data records only.
+//   TEXT IS WRITTEN AS UTF-8 (DQ-0243, 2026-12-22 PT), read in the table's own
+//   code page (see CODEPAGE); text that is already UTF-8 is unchanged. SDF keeps
+//   the stored bytes, because its columns are counted in bytes.
 //   EXPORT honors the active SET FILTER for the exported area.
 //   EXPORT reads records in physical table order.
 //   EXPORT may report file/write errors and still emit a summary when appropriate.
@@ -124,6 +127,7 @@
 #include "cli/export_vcard.hpp"
 #include "cli/geojson_tree.hpp"
 #include <nlohmann/json.hpp>
+#include "cli/text_show.hpp"   // DQ-0243
 
 using namespace xbase;
 
@@ -660,6 +664,15 @@ static bool memo_text_cell(xbase::DbArea& area,
     return false;
 }
 
+// Text leaves in UTF-8, read in the table's own code page (DQ-0243). Without
+// MEMO TEXT a memo cell is its stored pointer or object id and stays as it is.
+static std::string exported_text(const xbase::DbArea& area, int field1, bool memo_text,
+                                 std::string value)
+{
+    return memo_text ? xbase::codepage::field_text(area, field1, std::move(value))
+                     : cli::shown_field(area, field1, std::move(value));
+}
+
 static bool export_area_to_file(xbase::DbArea& area,
                                 std::string dest,
                                 ExportFormat format,
@@ -756,6 +769,7 @@ static bool export_area_to_file(xbase::DbArea& area,
                     refusal_field = fields[i].name;
                     break;
                 }
+                row.back() = exported_text(area, static_cast<int>(i + 1), memo_text, std::move(row.back()));
                 if (is_json_format(format) &&
                     !(static_cast<int>(i) == geo.geometry
                           ? geometry_json_text(row.back(),
@@ -815,6 +829,7 @@ static bool export_area_to_file(xbase::DbArea& area,
                     refusal_field = fields[i].name;
                     break;
                 }
+                row.back() = exported_text(area, static_cast<int>(i + 1), memo_text, std::move(row.back()));
                 if (is_json_format(format) &&
                     !(static_cast<int>(i) == geo.geometry
                           ? geometry_json_text(row.back(), area.fieldIsNull(static_cast<int>(i + 1)),

@@ -124,6 +124,7 @@
 #include "xindex/order_display.hpp"   // namespace orderdisplay { std::string summarize(const xbase::DbArea&) }
 #include "index_summary.hpp"
 #endif
+#include "cli/text_show.hpp"   // DQ-0243
 #include "value_normalize.hpp"        // normalize_for_compare (pre-save validation)
 
 using std::string;
@@ -329,7 +330,7 @@ static void print_tuple_pretty(xbase::DbArea& db) {
     line << "; TUPLE: ";
     for (size_t i = 0; i < defs.size(); ++i) {
         if (i) line << " | ";
-        line << db.get(static_cast<int>(i) + 1);
+        line << cli::shown_field(db, static_cast<int>(i) + 1, db.get(static_cast<int>(i) + 1));
     }
     std::cout << line.str() << "\n";
 }
@@ -337,7 +338,7 @@ static void print_tuple_pretty(xbase::DbArea& db) {
 static void print_tuple_raw(xbase::DbArea& db) {
     const auto& defs = db.fields();
     std::ostringstream line;
-    for (size_t i = 0; i < defs.size(); ++i) line << db.get(static_cast<int>(i) + 1);
+    for (size_t i = 0; i < defs.size(); ++i) line << cli::shown_field(db, static_cast<int>(i) + 1, db.get(static_cast<int>(i) + 1));
     std::cout << line.str() << "\n";
 }
 

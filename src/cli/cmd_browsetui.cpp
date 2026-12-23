@@ -70,6 +70,8 @@
 #include "cli/memo_display.hpp"   // x64_blob_marker (DQ-0084 B-i)
 #include "xbase/x64_memo_slot.hpp"
 #include "cli/replace_multi.hpp"
+#include "cli/text_cells.hpp"
+#include "cli/text_show.hpp"   // DQ-0243
 
 // External commands
 extern void cmd_LIST    (xbase::DbArea&, std::istringstream&);
@@ -467,12 +469,13 @@ static void render_editor(Console& con, const Size& term, int frame_l, int frame
         const std::string& name = F[static_cast<size_t>(i)].name;
         std::string val = area.get(i + 1);
         rtrim_inplace(val);
+        val = cli::shown_field(area, i + 1, std::move(val));   // DQ-0243
         (void)cli_memo::x64_blob_marker(area, i + 1, val, val);   // DQ-0084 B-i
         auto it = staged.by_name.find(name);
         if (it != staged.by_name.end()) val = it->second;
 
         std::string line = name + ": " + val;
-        if (static_cast<int>(line.size()) > inner_w) line.resize(static_cast<size_t>(inner_w));
+        if (static_cast<int>(cli::cells::width(line)) > inner_w) line = cli::cells::fit(std::move(line), inner_w);
 
         if (i == st.selected)
             con.draw_text(frame_l + 1, y, std::string("\x1b[7m") + line + SGR_RESET, inner_w);
@@ -591,6 +594,7 @@ void cmd_BROWSETUI(xbase::DbArea& area, std::istringstream& iss) {
         for (size_t i = 0; i < F.size(); ++i) {
             std::string value = area.get(static_cast<int>(i) + 1);
             rtrim_inplace(value);
+            value = cli::shown_field(area, static_cast<int>(i) + 1, std::move(value));   // DQ-0243
             (void)cli_memo::x64_blob_marker(area, static_cast<int>(i) + 1, value, value);   // DQ-0084 B-i
             auto it = staged.by_name.find(F[i].name);
             if (it != staged.by_name.end()) value = it->second;

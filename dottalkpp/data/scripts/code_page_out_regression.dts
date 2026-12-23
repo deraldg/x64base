@@ -1,0 +1,71 @@
+* ============================================================================
+* code_page_out_regression.dts -- CODE_PAGE_OUT (2026-12-22 PT, DQ-0243 step 2)
+* ============================================================================
+* Text leaves a table as UTF-8, read in the table's own code page, in a text
+* export, a SQLSEL result and the browse screens. LIST and DISPLAY are CODE_PAGE.
+*   O1  SQLSEL: a plain column, an expression, two tables in two code pages in
+*       one result, and UTF-8 under a Windows-1252 header left alone.
+*   O2  TUPLE, BROWSE and SIMPLEBROWSER.
+*   O3  EXPORT CSV and JSON, with and without a filter, and SDF.
+*   O4  TUPEXPORT.
+*   O5  an override decides here too, on a sandbox copy with a wrong header.
+* The validator reads the exported files itself, byte for byte, and removes them.
+* The fixtures are only read: tools/vfp/make_codepage_fixture.py.
+* ============================================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET TALK OFF
+SET PATH DBF dbf/codepage
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+CLOSE ALL
+
+SELECT 1
+SET PATH DBF dbf/sandbox
+ERASE CPOA CONFIRM
+SET PATH DBF dbf/codepage
+USE CPWRONG NOINDEX
+COPY TO dbf/sandbox/CPOA
+USE CP1252 NOINDEX
+SELECT 2
+USE CP850 NOINDEX
+SELECT 3
+USE CPUTF8 NOINDEX
+
+? "CPO-O1-BEGIN"
+SQLSEL ID, NAME FROM CP1252
+SQLSEL ID, NAME FROM CP850
+SQLSEL ID, NAME || '!' AS T FROM CP850
+SQLSEL a.NAME, b.NAME AS OTHER FROM CP1252 a JOIN CP850 b ON a.ID = b.ID
+SQLSEL ID, NAME FROM CPUTF8
+? "CPO-O1-END"
+
+SELECT 2
+GO 2
+? "CPO-O2-BEGIN"
+TUPLE NAME,TAIL
+BROWSE TOP NEXT 3
+SIMPLEBROWSER TOP NEXT 3
+? "CPO-O2-END"
+
+SELECT 2
+EXPORT TO tmp/cpo_850.csv CSV
+EXPORT TO tmp/cpo_850.json JSON
+EXPORT TO tmp/cpo_850.sdf SDF
+SET FILTER TO ID < 3
+EXPORT TO tmp/cpo_filt.csv CSV
+SET FILTER TO
+TUPEXPORT CSV tmp/cpo_tup.csv
+SELECT 3
+EXPORT TO tmp/cpo_utf8.csv CSV
+
+SET PATH DBF dbf/sandbox
+SELECT 4
+USE CPOA NOINDEX
+CODEPAGE TO 850
+EXPORT TO tmp/cpo_over.csv CSV
+? "CPO-O5-BEGIN"
+SQLSEL ID, NAME FROM CPOA
+? "CPO-O5-END"
+CLOSE ALL
+ERASE CPOA CONFIRM
