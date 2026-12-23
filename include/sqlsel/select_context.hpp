@@ -77,6 +77,10 @@ struct SelectContext {
     // default is the native text codec. Exceptions abort the query; never
     // render them or substitute empty data. Used by standalone ODBC for B.
     std::function<std::string(xbase::DbArea&, int, const std::string&)> decode_field;
+    // DQ-0263: the SELECT text of a view of that name, or null. Asked only
+    // for a name the statement reads as a table. An open table of the same
+    // name wins. Null function: no views (the ODBC driver, the SQL server).
+    std::function<const std::string*(const std::string&)> find_view;
 };
 struct SelectResult {
     QueryResult rows;

@@ -332,6 +332,16 @@ run it once, or restart rather than trusting a second pass.
 
 ---
 
+### A workspace can hold views (added 2026-12-22 PT)
+
+A view is a SELECT saved under a name: `VIEW ADD <name> AS SELECT ...`. Like a
+relation, it belongs to one workspace, reads the tables open there, and goes
+away when that workspace is closed. `VIEW` lists them. **`WORKSPACE SAVE` does
+not write them yet**, so keep the `VIEW ADD` lines in a script for now. How to
+read one: the views section of `docs/manuals/user/sqlsel.md`.
+
+---
+
 ## Part 3 -- Saving: a posture is not a database
 
 Three things can be saved, and the difference is the PAYLOAD.

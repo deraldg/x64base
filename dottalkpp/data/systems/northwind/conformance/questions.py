@@ -22,9 +22,9 @@ from dataclasses import dataclass, field
 # The discount column is floating point (0.15 is stored as 0.1499999...), so it is first turned
 # back into the two-decimal number it stands for. N08 asks what happens without that step.
 LINE = "CAST(D.UnitPrice * D.Quantity * (1 - CAST(D.Discount AS DECIMAL(4,2))) AS DECIMAL(19,2))"
-# SQLite and x64base compute in floating point, so for them the line is counted in whole cents
-# first. Whole numbers and halves are exact in floating point, so the last ROUND is exact too.
-# N27 asks what happens without that step.
+# SQLite computes in floating point, and so do x64base's sums, so for them the line is counted in
+# whole cents first. Whole numbers and halves are exact in floating point, so the last ROUND is
+# exact too. N27 asks what happens without that step (x64base is right there since DQ-0235 step 1).
 LINE_CENTS = ("ROUND(ROUND(D.UnitPrice * 100, 0) * D.Quantity * (100 - ROUND(D.Discount * 100, 0)) / 100, 0) / 100")
 # Microsoft's own formula, as its views have it: CONVERT(money, x / 100) * 100.
 LINE_FLOAT = "CAST(D.UnitPrice * D.Quantity * (1 - D.Discount) / 100 AS DECIMAL(19,4)) * 100"
@@ -130,10 +130,14 @@ QUESTIONS = [
                          "ROUND(D.UnitPrice * D.Quantity * (1 - D.Discount) / 100, 4) * 100 AS ExtendedPrice "
                          "FROM Products AS P JOIN {Order Details} AS D ON P.ProductID = D.ProductID"},
       why={"sqlite": "SQLite's CAST AS DECIMAL does not round, so the rounding is written ROUND(x, 4)."},
-      differs={e: (f"{n} of 2155 row(s) differ, first: {first}", f"{_HALF} {name} rounds some of them the other way.")
-               for e, name, n, first in (("sqlite", "SQLite", 26, "163.62, the key has 163.63"),
-                                         ("postgres", "PostgreSQL", 28, "163.62, the key has 163.63"),
-                                         ("x64base", "x64base", 19, "1133.83, the key has 1133.82"))}),
+      differs={**{e: (f"{n} of 2155 row(s) differ, first: {first}", f"{_HALF} {name} rounds some of them the other way.")
+                  for e, name, n, first in (("sqlite", "SQLite", 26, "163.62, the key has 163.63"),
+                                            ("postgres", "PostgreSQL", 28, "163.62, the key has 163.63"))},
+               # DQ-0235 (2026-12-22): 19 rows before CAST rounded the digits.
+               "x64base": ("23 of 2155 row(s) differ, first: 1133.83, the key has 1133.82",
+                           "The discount is floating point. x64base reads the price at 15 digits before it rounds, so "
+                           "half a cent always goes up, as it does on paper; SQL Server rounds these rows down. Every "
+                           "difference is one cent.")}),
     money("N09", "The total of each order", "GROUP BY and SUM", _SUBTOTALS, source='view "Order Subtotals"'),
     money("N10", "1997 sales by product", "GROUP BY after a four-table join",
           f"SELECT C.CategoryName, P.ProductName, SUM({LINE}) AS ProductSales "
@@ -223,9 +227,8 @@ QUESTIONS = [
       "Half a cent again: exact decimals always round it up, floating point does not", _EXACT,
       wording={"sqlite": _EXACT.replace(LINE, "ROUND(D.UnitPrice * D.Quantity * (1 - D.Discount), 2)")},
       why={"sqlite": "SQLite's CAST AS DECIMAL does not round, so the rounding is written ROUND(x, 2)."},
-      differs={e: (d, f"{n} computes in floating point, where half a cent can be a hair less than half.")
-               for e, n, d in (("sqlite", "SQLite", "14 of 2155 row(s) differ, first: 413.52, the key has 413.53"),
-                               ("x64base", "x64base", "3 of 2155 row(s) differ, first: 578.93, the key has 578.94"))}),
+      differs={"sqlite": ("14 of 2155 row(s) differ, first: 413.52, the key has 413.53",
+                          "SQLite computes in floating point, where half a cent can be a hair less than half.")}),
 ]
 
 
