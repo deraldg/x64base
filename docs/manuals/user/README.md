@@ -48,6 +48,9 @@ Generated HELP/CMDHELP owns command existence and syntax. The User Manual explai
   AI in Termux: a small model on the phone, or a PC's model through an SSH
   tunnel, what SOURCES does, and the launcher that picks between them
   (2026-12-22).
+- [DuckDB (optional)](duckdb.md) -- installing the separate DuckDB library and
+  querying CSV, Parquet, JSON and `.duckdb` files with the DUCKDB command
+  (2026-12-22).
 - [Running DotTalk++ from a card clone](card-clone.md) -- the mobile setup:
   a development clone on a removable drive, its role declaration, venv,
   hooks, build, local identity catalog, and the pre-pull identity backup.

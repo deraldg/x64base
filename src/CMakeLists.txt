@@ -493,6 +493,10 @@ include("${CMAKE_SOURCE_DIR}/cmake/X64baseOdbcClient.cmake")
 if (DOTTALK_COMPONENT_EXTERNAL)
   x64base_link_odbc_client(dottalkpp)
 endif()
+# The DUCKDB command: optional to build, and the library is optional to
+# download (loaded at run time, never linked).
+include("${CMAKE_SOURCE_DIR}/cmake/X64baseDuckDb.cmake")
+x64base_use_duckdb(dottalkpp)
 if (WIN32)
   # AIF-197: MOODLE stores its token with DPAPI (CryptProtectData).
   target_link_libraries(dottalkpp PRIVATE crypt32)

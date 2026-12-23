@@ -919,6 +919,19 @@ if (BUILD_TESTING AND _sqlite_found)
     add_test(NAME dottalkpp_sqlite_adapter_test COMMAND dottalkpp_sqlite_adapter_test)
 endif()
 
+# DuckDB adapter. Without the library it grades the refusals and reports
+# SKIPPED for the rest; DOTTALK_DUCKDB_LIB=<full path> gives it the library.
+if (BUILD_TESTING AND DOTTALK_WITH_DUCKDB)
+    add_executable(dottalkpp_duckdb_adapter_test
+        ${CMAKE_SOURCE_DIR}/src/tests/test_duckdb_adapter.cpp
+        ${CMAKE_SOURCE_DIR}/src/duckdb/duckdb_adapter.cpp)
+    target_include_directories(dottalkpp_duckdb_adapter_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+    target_compile_features(dottalkpp_duckdb_adapter_test PRIVATE cxx_std_17)
+    x64base_use_duckdb(dottalkpp_duckdb_adapter_test)
+    add_test(NAME dottalkpp_duckdb_adapter_test COMMAND dottalkpp_duckdb_adapter_test)
+    set_tests_properties(dottalkpp_duckdb_adapter_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+endif()
+
 # ============================================================
 # Product Package Allow-list
 # ============================================================
