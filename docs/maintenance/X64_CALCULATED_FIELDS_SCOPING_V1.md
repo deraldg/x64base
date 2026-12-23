@@ -92,7 +92,9 @@ write to such a field, and nothing refreshes it when its inputs change.
 - **Where it lives.** A new x64 header field flag `GENERATED` marks the field
   (so the table itself says "do not write this" even outside its database, and
   older binaries refuse it). The formula text lives in the database catalog
-  beside the field rules (a column on SYSRULEBIND or a small SYSCALC table),
+  beside the field rules (a column on SYSRULEBIND or a small SYSCALC table;
+  recommended since 2026-12-23: SYSCALC, the same pattern as the UNIQUE keys'
+  SYSKEY/SYSKEYFLD, so SYSRULEBIND stays one row per value rule),
   sealed into a minidb with them. Opened without its database, a generated
   field is read-only and says why.
 - **Allowed formulas.** Deterministic only: fields of the same row, literals,
@@ -148,13 +150,19 @@ refresh and the key check share one commit hook.
 - **Required and default values**: DEFAULT is applied at the same commit point,
   before generated fields are computed (a default can feed a formula; a formula
   never feeds a default). REQUIRED is checked after.
+- **One commit hook, one order** (agreed with the foreign-key and required/default
+  plan, 2026-12-23 PT): 1 DEFAULT, 2 IDENTITY numbering (a blank IDENTITY field
+  gets its number), 3 generated fields, 4 REQUIRED and value rules, 5 keys
+  (`check_keys`), 6 foreign keys. IDENTITY comes before the formulas so a formula
+  may read the row's own number; keys come after them so a generated field can be
+  a key part.
 
 ## 7. Rulings for Derald
 
 | # | Question | Recommendation |
 |---|---|---|
 | G-a | Stored, virtual or both? | Stored now (option A); virtual later only if wanted |
-| G-b | Where does the formula live? | Header flag GENERATED (fail closed in old binaries) + formula text in the database catalog beside SYSRULEBIND |
+| G-b | Where does the formula live? | Header flag GENERATED (fail closed in old binaries) + formula text in a SYSCALC table in the database catalog, beside SYSRULEBIND and SYSKEY |
 | G-c | Which formulas are allowed? | Deterministic only: same-row fields, literals, pure functions; no date/time/RECNO/other tables; no cycles |
 | G-d | What happens to a direct write? | Refused, SQLSTATE 428C9; INSERT may name it only as DEFAULT |
 | G-e | When is it computed? | At every commit point, in the same hook as the key check, before it |
