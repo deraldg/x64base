@@ -209,6 +209,10 @@ void cmd_UNDEFFN(xbase::DbArea&, std::istringstream& iss)
         std::cout << "UNDEFFN: no custom function named '" << key << "'.\n";
         return;
     }
+    if (dottalk::expr::is_builtin_fn(key)) {
+        std::cout << "UNDEFFN: '" << key << "' is a builtin function; cannot remove.\n";
+        return;
+    }
 
     dottalk::expr::unregister_custom_fn(key);
     std::cout << "UNDEFFN: removed " << key << "\n";

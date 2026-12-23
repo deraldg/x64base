@@ -1870,7 +1870,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "AGENT_MERMAID",
         "agent_mermaid_regression.dts",
-        "AGENT OBJECTS, PHASES A1-A2 (AIF-204, 2026-12-15 and 2026-12-22, owner rulings A-a..A-j). An agent object is a named, catalogued job that code, scripts, TALK and the GUI call by name; it acts with the caller's agency and has no member row of its own. A1 builds the registry (cli::agents), AGENT LIST, DESCRIBE AGENT, the derived catalog TMP/agents/SYSAGENT, the append-only run log TMP/agents/SYSAGENTRUN, and the first agent, MERMAID: a Mermaid erDiagram of open tables. AgentMermaidV1 grades: AGENT LIST (AGM-T1: MERMAID and CLEANUP active); DESCRIBE AGENT MERMAID (AGM-T2); AGENT MERMAID AGMPAR draws AGMPAR and the one table related to it but no other, PK from the x64 header, types as stated (N(8,2), D, L), one relation line labelled 'ID = PAR_ID' (AGM-T3, printed text exact AND the written file AGMPAR_er.mmd compared byte for byte, indentation included); AGENT MERMAID ALL draws five tables and three relations, sorted, with cardinality taken ONLY from declared PRIMARY keys: parent side primary gives AGMPAR ||--o{ AGMCHD with FK PAR_ID, child side primary is a lookup and gives AGMLKP ||--o{ AGMCHD with FK KID, neither is drawn dotted as '(no declared key)' because an xBase relation does not say which side is the many (AGM-T4, text and file); seven refusals each naming why or the phase that brings the feature (AGM-T5: the interactive class refused in a script where nobody can answer, unknown alias, a chart word without BY <field>, APPLY on a PRODUCE agent, TO without a file, an unknown CLEANUP verb (refused before it looks at any file), unknown agent); AGENT LIST AS TABLE (AGM-T6) read back by SQLSEL (AGM-T7); and the run log's last nine rows are exactly the nine calls of T3-T5, refusals included, with class, APPLY flag, verdict and item count (AGM-T8). PHASE A2, charts of the data of AGMSALE (six rows, one blank REGION), each printing the SQLSEL GROUP BY it ran and every row before the Mermaid text: a pie of COUNT(*) largest first (AGM-T9); a bar of SUM(AMT) in REGION order with the y axis from 0 (AGM-T10); PIE TOP 2 folding the rest into a true 'Other (3 values)' total, BAR AVG TOP 2 leaving the rest out and saying so in the title because an average cannot be folded, and a LINE by QTY (AGM-T11); the four chart files read back byte for byte; six chart refusals (AGM-T12: unknown field, pie of AVG, SUM of a text field, TOP out of range, an unknown word, a memo BY field). NOT CLAIMED: SVG and PNG drawing (mermaid-cli is an outside program; every diagram here uses TEXT so the transcript does not depend on it), the interactive dialog at a console (checked live), CLEANUP itself (spec AGENT_CLEANUP), the AGENT() function and TALK (A4). Disposable SANDBOX AGMPAR/AGMCHD/AGMSOLO/AGMLKP/AGMNOTE/AGMSALE erased at both ends; leaves TMP/agents/AGMPAR_er.mmd, ALL_er.mmd, AGMSALE_BY_*.mmd and SYSAGENT (overwritten each run) and appends to SYSAGENTRUN (gitignored). Mints no catalog row. Explicit-run until soaked.",
+        "AGENT OBJECTS, PHASES A1-A2 AND A4 (AIF-204, 2026-12-15 and 2026-12-22, owner rulings A-a..A-j). An agent object is a named, catalogued job that code, scripts, TALK and the GUI call by name; it acts with the caller's agency and has no member row of its own. A1 builds the registry (cli::agents), AGENT LIST, DESCRIBE AGENT, the derived catalog TMP/agents/SYSAGENT, the append-only run log TMP/agents/SYSAGENTRUN, and the first agent, MERMAID: a Mermaid erDiagram of open tables. AgentMermaidV1 grades: AGENT LIST (AGM-T1: MERMAID and CLEANUP active); DESCRIBE AGENT MERMAID (AGM-T2); AGENT MERMAID AGMPAR draws AGMPAR and the one table related to it but no other, PK from the x64 header, types as stated (N(8,2), D, L), one relation line labelled 'ID = PAR_ID' (AGM-T3, printed text exact AND the written file AGMPAR_er.mmd compared byte for byte, indentation included); AGENT MERMAID ALL draws five tables and three relations, sorted, with cardinality taken ONLY from declared PRIMARY keys: parent side primary gives AGMPAR ||--o{ AGMCHD with FK PAR_ID, child side primary is a lookup and gives AGMLKP ||--o{ AGMCHD with FK KID, neither is drawn dotted as '(no declared key)' because an xBase relation does not say which side is the many (AGM-T4, text and file); seven refusals each naming why or the phase that brings the feature (AGM-T5: the interactive class refused in a script where nobody can answer, unknown alias, a chart word without BY <field>, APPLY on a PRODUCE agent, TO without a file, an unknown CLEANUP verb (refused before it looks at any file), unknown agent); AGENT LIST AS TABLE (AGM-T6) read back by SQLSEL (AGM-T7); and the run log's last nine rows are exactly the nine calls of T3-T5, refusals included, with class, APPLY flag, verdict and item count (AGM-T8). PHASE A2, charts of the data of AGMSALE (six rows, one blank REGION), each printing the SQLSEL GROUP BY it ran and every row before the Mermaid text: a pie of COUNT(*) largest first (AGM-T9); a bar of SUM(AMT) in REGION order with the y axis from 0 (AGM-T10); PIE TOP 2 folding the rest into a true 'Other (3 values)' total, BAR AVG TOP 2 leaving the rest out and saying so in the title because an average cannot be folded, and a LINE by QTY (AGM-T11); the four chart files read back byte for byte; six chart refusals (AGM-T12: unknown field, pie of AVG, SUM of a text field, TOP out of range, an unknown word, a memo BY field). PHASE A4, the AGENT() function: AGENT(\"MERMAID\", \"AGMSALE BY REGION BAR SUM AMT TEXT\") returns the path of the chart it wrote and prints none of the agent's own lines, AGENTMSG() reports OK and the agent's sentence, four refusals return an empty string with the reason in AGENTMSG() (a CHANGE agent, APPLY, an unknown agent, the agent's own refusal), and DEFFN/UNDEFFN treat AGENT as a builtin (AGM-T13); the run log's last five rows are those five calls with CLASS FUNCTION (AGM-T14). PHASE A4 step 2, TALK and agents (owner card 2026-12-23 PT, 'Show it, ask y/N each time'): TALK SUGGEST hands an AGENT line in as if the model had written it, so no model server is needed; a CHANGE agent, APPLY, an unknown agent, a bare agent name and a line that is not an AGENT command are refused before anything is asked, and the one good line is printed and NOT run because a script cannot answer y/N (AGM-T15). NOT CLAIMED: SVG and PNG drawing (mermaid-cli is an outside program; every diagram here uses TEXT so the transcript does not depend on it), the interactive dialog at a console (checked live), CLEANUP itself (spec AGENT_CLEANUP), the yes and no answers at a console and the model's own suggestion (checked live against a stand-in model server; the house server is optional and not in the transcript). Disposable SANDBOX AGMPAR/AGMCHD/AGMSOLO/AGMLKP/AGMNOTE/AGMSALE erased at both ends; leaves TMP/agents/AGMPAR_er.mmd, ALL_er.mmd, AGMSALE_BY_*.mmd and SYSAGENT (overwritten each run) and appends to SYSAGENTRUN (gitignored). Mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::AgentMermaidV1,
@@ -17131,6 +17131,46 @@ bool validate_agent_mermaid(const std::string& transcript)
         "AGENT MERMAID: MEMO_TXT is a memo or binary field; group by a field with short values."
     }};
     if (!require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T12", kT12)) return false;
+    // PHASE A4: AGENT() and AGENTMSG(). The function prints nothing of the
+    // agent's own (no SQLSEL line, no chart text), returns the path, and is a
+    // builtin to DEFFN/UNDEFFN. T14 is the run log: CLASS FUNCTION on all five.
+    static constexpr std::array<const char*, 12> kT13 = {{
+        "AF1 AGMSALE_BY_REGION_BAR_SUM_AMT.mmd",
+        "AF2 OK: bar chart of 5 value(s) written to AGMSALE_BY_REGION_BAR_SUM_AMT.mmd",
+        "AF3 []",
+        "AF4 REFUSED: CLEANUP changes files, so it cannot run inside an expression; run the command AGENT CLEANUP instead, with APPLY to act.",
+        "AF5 []",
+        "AF6 REFUSED: APPLY is for agents that change things; MERMAID only produces output.",
+        "AF7 []",
+        "AF8 REFUSED: no agent named 'NOSUCH'; AGENT LIST shows them.",
+        "AF9 []",
+        "AF10 REFUSED: AGMSALE has no field NOSUCH.",
+        "DEFFN: 'AGENT' is a builtin function; cannot redefine.",
+        "UNDEFFN: 'AGENT' is a builtin function; cannot remove."
+    }};
+    static constexpr std::array<const char*, 5> kT14 = {{
+        "MERMAID FUNCTION F OK 5",
+        "CLEANUP FUNCTION F REFUSED 0",
+        "MERMAID FUNCTION T REFUSED 0",
+        "NOSUCH FUNCTION F REFUSED 0",
+        "MERMAID FUNCTION F REFUSED 0"
+    }};
+    if (!require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T13", kT13) ||
+        !require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T14", kT14)) return false;
+    // PHASE A4 step 2: TALK and agents (owner card 2026-12-23 PT, y/N each
+    // time). No model server: TALK SUGGEST hands the line in as if the model
+    // had written it. A script cannot answer y/N, so the one good line is
+    // shown and NOT run; the five others are refused before anything is asked.
+    static constexpr std::array<const char*, 7> kT15 = {{
+        "TALK: AGENT CLEANUP changes files, and TALK runs only agents that read; nothing was run. Type the command yourself if you want it.",
+        "TALK: the line asks for APPLY, which TALK never passes; nothing was run.",
+        "TALK: the model suggested AGENT NOSUCH, which is not an agent that runs; nothing was run.",
+        "TALK: the model suggested AGENT MERMAID without arguments; nothing was run.",
+        "TALK suggests: AGENT MERMAID AGMSALE BY REGION TEXT",
+        "TALK: not run: it asks y/N at a console, and nobody can answer here.",
+        "TALK: not an agent line: MERMAID AGMSALE"
+    }};
+    if (!require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T15", kT15)) return false;
     {
         struct Block { const char* marker; const std::vector<std::string>* want; };
         const Block blocks[] = {{"AGM-T9", &want9}, {"AGM-T10", &want10}, {"AGM-T11", &want11}};
@@ -17221,7 +17261,7 @@ bool validate_agent_mermaid(const std::string& transcript)
             return false;
         }
     }
-    std::cout << "AGENT_MERMAID: PASS -- registry, DESCRIBE AGENT, 2 diagrams (text and file), 7 refusals, SYSAGENT, 9 run-log rows, 5 charts (pie, bar, line; folded and left-out TOP; text and file), 6 chart refusals\n";
+    std::cout << "AGENT_MERMAID: PASS -- registry, DESCRIBE AGENT, 2 diagrams (text and file), 7 refusals, SYSAGENT, 9 run-log rows, 5 charts (pie, bar, line; folded and left-out TOP; text and file), 6 chart refusals, AGENT() in an expression (path back, nothing printed, 4 refusals, builtin to DEFFN), 5 FUNCTION run-log rows, TALK runs only read-only agents and only after y/N (6 lines refused or not run)\n";
     return true;
 }
 

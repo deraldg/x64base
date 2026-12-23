@@ -32,6 +32,8 @@ struct CustomFnEntry {
     int minArgs = 0;
     int maxArgs = 0;
     std::function<std::string(const std::vector<std::string>& argv)> eval;
+    bool host = false;     // registered by the program at start (AGENT, AIF-204 A4):
+                           // counts as a builtin, so DEFFN and UNDEFFN leave it alone
 };
 
 // Register (or redefine) a runtime custom function. Name is normalized to UPPER.
@@ -42,6 +44,14 @@ bool register_custom_fn(const std::string& name,
                         std::function<std::string(const std::vector<std::string>&)> eval);
 
 // Remove a runtime custom function. Returns true if one was erased.
+// A function the program itself registers at start because it needs the CLI
+// (workareas, agents), which the static builtin tables, shared with the SQL
+// core, cannot reach. It is a builtin to DEFFN/UNDEFFN and to is_builtin_fn.
+bool register_host_fn(const std::string& name,
+                      int minArgs,
+                      int maxArgs,
+                      std::function<std::string(const std::vector<std::string>&)> eval);
+
 bool unregister_custom_fn(const std::string& name);
 
 // Lookup by (case-insensitive) name. Returns nullptr if not registered.
