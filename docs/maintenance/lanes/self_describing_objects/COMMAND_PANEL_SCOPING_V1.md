@@ -1,6 +1,7 @@
 # A command panel that builds itself, TupTalk first -- scope, V1
 
-- Status: PROPOSED 2026-12-22 PT. Scope only; no code until the owner approves.
+- Status: APPROVED 2026-12-22 PT, choices P-a..P-h as recommended (owner card:
+  "Approve and start step 1"). Steps 2 to 4 each still need their own go.
 - Item: DQ-0069. Lane: self_describing_objects (AIF-201), GUI side AIF-120.
 - Owner, 2026-12-17 PT: "make a ticket to make a self-describing gui for
   tuptalk". 2026-12-22 PT: "Scope it now".
@@ -70,7 +71,7 @@ Outside prior art (ideas only, no code taken):
 A correction to the queue row: `include/tuptalk_buffer.hpp` is not TUPTALK's
 buffer. No file includes it. The live buffer is inside `cmd_tuptalk.cpp`.
 
-## Choices to approve
+## Choices (approved 2026-12-22 PT as recommended)
 
 The first three are the ones the ticket asked for.
 
