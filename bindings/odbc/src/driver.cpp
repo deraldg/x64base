@@ -1544,8 +1544,14 @@ X64_ODBC_API SQLPrimaryKeysW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog
         for (const auto& name:sorted_tables(*session)) {
             if (!same_name(name,tab.text)) continue;
             try {
+                // DQ-0149 K1: one row per key part, KEY_SEQ 1..N in key order. A
+                // one-field key reads exactly as before (KEY_SEQ 1).
+                std::vector<std::pair<int,std::string>> parts;
                 for (const auto& fi:session->describe_table(name))
-                    if (fi.primary) catalog_row(r,{std::nullopt,std::nullopt,name,fi.name,std::string("1"),std::nullopt});
+                    if (fi.key_seq > 0) parts.emplace_back(static_cast<int>(fi.key_seq), fi.name);
+                std::sort(parts.begin(),parts.end());
+                for (const auto& p:parts)
+                    catalog_row(r,{std::nullopt,std::nullopt,name,p.second,std::to_string(p.first),std::nullopt});
             } catch (const x64odbc::Error&) {
                 h.diagnostics.push_back({"01000",u"Table could not be described: "+widen(name)});
             }

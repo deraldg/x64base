@@ -46,6 +46,7 @@ ordered_json field_json(const cli::fielddisp::FieldDescription& d)
     f["decimals"] = d.decimals;
     f["nullable"] = d.nullable;
     f["primary"]  = d.primary;
+    if (d.key_seq > 0 && d.key_parts >= 2) f["key_seq"] = d.key_seq;   // DQ-0149 K1
     f["display_width"] = ordered_json{{"value", d.display_width}, {"prov", d.display_width_prov}};
     f["align"]         = ordered_json{{"value", d.align},         {"prov", d.align_prov}};
     f["caption"]       = ordered_json{{"value", d.caption},       {"prov", d.caption_prov}};
@@ -314,14 +315,23 @@ bool describe_database(const std::string& dir_in, ordered_json& out, std::string
         t["records"] = a.recCount();
         t["stored"] = stored;
         ordered_json fields = ordered_json::array();
-        ordered_json pk = ordered_json::array();
+        // DQ-0149 K1: the key's fields in key order, one-field or composite.
+        std::vector<std::string> pk_names;
+        bool composite = false;
         for (const auto& d : fs_) {
             fields.push_back(field_json(d));
-            if (d.primary) pk.push_back(d.name);
+            if (d.key_seq > 0) {
+                if (pk_names.size() < static_cast<std::size_t>(d.key_seq)) pk_names.resize(static_cast<std::size_t>(d.key_seq));
+                pk_names[static_cast<std::size_t>(d.key_seq - 1)] = d.name;
+                composite = composite || d.key_parts >= 2;
+            }
         }
+        ordered_json pk = ordered_json::array();
+        for (const auto& n : pk_names) pk.push_back(n);
         nfields += fs_.size();
         if (!pk.empty()) ++with_pk;
         t["primary_key"] = std::move(pk);
+        if (composite) t["primary_key_enforced"] = false;
         t["fields"] = std::move(fields);
         t["indexes"] = index_block(a, root, dbf_dir, p);
         if (!t["indexes"].empty()) ++with_idx;

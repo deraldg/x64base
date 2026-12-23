@@ -421,8 +421,29 @@ public:
     // metadata block, or a field that has no entry in that block.
     bool setFieldPrimaryDurable(int field1, bool make_primary, std::string* err = nullptr);
 
-    // Field carrying X64_FIELD_FLAG_PRIMARY, or 0 if this table designates none.
+    // DQ-0149 K1 (2026-12-23 PT). Stamp a PRIMARY key of parts.size() fields,
+    // in that order. One field is written exactly as setFieldPrimaryDurable()
+    // writes it (the one-field key, which also mints on APPEND). Two to
+    // fifteen fields are written as a COMPOSITE key: each part carries the
+    // PRIMARY bit and its position 1..N (X64_FIELD_KEYSEQ_MASK). A composite
+    // key is DECLARED, NOT ENFORCED until phase K3: primaryFieldIndex() does
+    // not return its parts, so the write funnel and the minting planner treat
+    // them as ordinary fields. An empty list clears the key. Refused, with
+    // nothing written: a nullable part, a memo/general/picture/blob part, a
+    // repeated field, more than 15 parts, or parts whose lengths plus one byte
+    // each exceed 511 (the LMDB key limit, ruling K-i).
+    bool setPrimaryKeyDurable(const std::vector<int>& parts, std::string* err = nullptr);
+
+    // The ONE-FIELD primary key: the field carrying X64_FIELD_FLAG_PRIMARY at
+    // position 0, or 0 when the table has none or has a composite key. Every
+    // existing consumer (write funnel, minting, COPY inheritance, the GUI,
+    // XWP) reads this, and is unchanged by a composite key until K3/K4.
     int primaryFieldIndex() const noexcept;
+
+    // DQ-0149 K1: every primary key field, in key order: {f} for a one-field
+    // key, the parts by position for a composite key, empty for none. For
+    // reporting (DESCRIBE, the harvest, ODBC SQLPrimaryKeys).
+    std::vector<int> primaryKeyFields() const;
 
     // Core engine-owned replace entry point.
     // Contract:

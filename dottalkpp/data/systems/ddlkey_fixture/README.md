@@ -7,7 +7,7 @@ both ends.
 
 - `DKEY.schema.json` declares `"primary_key": ["ID"]`; the table is seeded from
   `DKEY.csv` (keys 5, 7, 9), so the next APPEND mints 10.
-- `DKEYC.schema.json` declares a two-field key (refused: x64 stores one key field).
+- `DKEYC.schema.json` names the same field twice in its key (refused). Until 2026-12-23 PT it held a two-field key, refused because x64 stored one key field; since DQ-0149 K1 a two-field key is accepted, and the KEYS spec (T8/T9) grades it.
 - `DKEYN.schema.json` keys a nullable field (refused).
 - `DKEYX.schema.json` keys a field the schema does not declare (refused).
 

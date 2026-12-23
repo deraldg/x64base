@@ -175,6 +175,15 @@ FORMULA "KEYS-DDL-END"
 ? "KEYS_T10_ddl_create_repeated_two_field_pk_refused:" + (.NOT. FILE("systems/keys_fixture/dbf/KPTD.dbf"))
 ? "KEYS_T11_ddl_create_repeated_two_field_unique_refused:" + (.NOT. FILE("systems/keys_fixture/dbf/KPLD.dbf"))
 
+; K1 (2026-12-23 PT): DESCRIBE reports the two-field key in key order. Graded
+; by the validator (G12) only once T9 is green, so it never reads a missing table.
+SELECT 1
+USE KPT
+FORMULA "KEYS-DESC-BEGIN"
+DESCRIBE
+FORMULA "KEYS-DESC-END"
+CLOSE
+
 FORMULA "KEYS-END"
 
 WORKSPACE CLOSE ALL

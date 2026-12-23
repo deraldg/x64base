@@ -1823,7 +1823,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "DDL_PRIMARY_KEY",
         "ddl_primary_key_regression.dts",
-        "DDL PRIMARY KEY (2026-12-17, owner card 'Primary keys, declared in DDL'). Server clients (XWP 7.7a) and ODBC name a row only by its table's declared primary key, never by a record number. The x64 header already stores one key field (X64_FIELD_FLAG_PRIMARY, SET UNIQUE FIELD <name> PRIMARY, inherited by COPY per R142), but the DDL schema file could not say it, so every table built from a schema came out keyless. A schema now carries a top-level \"primary_key\": an array of ONE field name. DdlPrimaryKeyV1 grades: DDL VALIDATE accepts it and refuses a composite key, a nullable key field and a key naming no field, each by name (DPK-T1); DDL CREATE DBF X64 ... SEED CSV keeps the loaded key values (IMPORTSQL refuses to feed a PRIMARY field, so the stamp lands after the load) and reports primary_key = ID (DPK-T2); DESCRIBE shows ID as PRIMARY (DPK-T3); the next APPEND mints above the loaded maximum, 9 -> 10 (DPK-T4); a non-X64 flavor, a composite key, a nullable key field and an unknown key field are each refused with nothing written (DPK-T5). NOT CLAIMED: the EMIT SIDECARS .ddl.json copy of the key (Cascade's 34 sidecars carry it; this spec writes none); uniqueness of the loaded values is not checked at the stamp (the source's own key is trusted, as SET UNIQUE ... PRIMARY does). Fixture systems/ddlkey_fixture; its tables are erased at both ends. Explicit-run until soaked.",
+        "DDL PRIMARY KEY (2026-12-17, owner card 'Primary keys, declared in DDL'). Server clients (XWP 7.7a) and ODBC name a row only by its table's declared primary key, never by a record number. The x64 header already stores one key field (X64_FIELD_FLAG_PRIMARY, SET UNIQUE FIELD <name> PRIMARY, inherited by COPY per R142), but the DDL schema file could not say it, so every table built from a schema came out keyless. A schema now carries a top-level \"primary_key\": an array of ONE field name. DdlPrimaryKeyV1 grades: DDL VALIDATE accepts it and refuses a key naming one field twice (a composite key until DQ-0149 K1, 2026-12-23 PT; two-field keys are now graded by KEYS), a nullable key field and a key naming no field, each by name (DPK-T1); DDL CREATE DBF X64 ... SEED CSV keeps the loaded key values (IMPORTSQL refuses to feed a PRIMARY field, so the stamp lands after the load) and reports primary_key = ID (DPK-T2); DESCRIBE shows ID as PRIMARY (DPK-T3); the next APPEND mints above the loaded maximum, 9 -> 10 (DPK-T4); a non-X64 flavor, a repeated key field, a nullable key field and an unknown key field are each refused with nothing written (DPK-T5). NOT CLAIMED: the EMIT SIDECARS .ddl.json copy of the key (Cascade's 34 sidecars carry it; this spec writes none); uniqueness of the loaded values is not checked at the stamp (the source's own key is trusted, as SET UNIQUE ... PRIMARY does). Fixture systems/ddlkey_fixture; its tables are erased at both ends. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::DdlPrimaryKeyV1,
@@ -2687,7 +2687,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "KEYS",
         "keys_policy_regression.dts",
-        "WHAT A KEY MUST MAKE TRUE ON EVERY WRITE (2026-12-22 PT, DQ-0149 phase K0; owner card 'Approve plan, start tests'; plan docs/maintenance/X64_COMPOSITE_KEYS_SCOPING_V1.md, rulings K-a..K-k). Test-only, written FIRST, in the PKPOLICY shape. The plan measured that a field marked UNIQUE (SET UNIQUE FIELD <f> ON) is checked by no write path -- only VALIDATE UNIQUE finds a duplicate afterwards -- that APPEND mints a number into a blank UNIQUE field whatever its type, and that a key of several fields (Chinook PlaylistTrack, Cascade PO_Lines) cannot be declared. Part A, nine guards KEYS_G1..G9, must read green on every build: each proves a verb really writes (REPLACE of a non-key field, SQLSEL INSERT/UPDATE, legacy INSERT/UPDATE, IMPORTSQL, DDL VALIDATE and DDL CREATE of a one-field key with a two-field unique index declared), so an arm that reads 'refused' from a write not happening cannot be fooled by a verb that did nothing. Part B, eleven acceptance arms KEYS_T1..T11, state the TARGET: a write that repeats a UNIQUE value is refused on REPLACE, SQLSEL INSERT, SQLSEL UPDATE, legacy INSERT, legacy UPDATE and IMPORTSQL (whole import, nothing written) (K-f); APPEND leaves a blank UNIQUE C field blank (K-h); DDL VALIDATE accepts and DDL CREATE builds a two-field primary key (K-a, K-d); DDL CREATE refuses seed rows that repeat a two-field primary key or a two-field unique index, nothing written (K-f, K-g). T10 counts only when T9 is green: with no two-field key at all its table is refused for the wrong reason. KeysPolicyV1 is a ratchet in both directions on kKeysAcceptanceExpected (0 at K0), so each phase that turns arms green bumps it in its own PR. KEYS_P1 prints what APPEND wrote into the blank UNIQUE field (measured '1' at K0) and is not graded. NOT CLAIMED: ODBC driver and XWP server writes (ODBC_DRIVER regression, sqld tests), BROWSE, COPY/SORT PRESERVE and NULLS DISTINCT (K3 adds them once K1 gives the syntax). DDL_PRIMARY_KEY DPK-T1/T5 still assert today's refusal of a two-field key; K1 changes them with T8/T9. Fixture systems/keys_fixture; its tables are erased at both ends; mints no workspace catalog row. Explicit-run while Part B is red.",
+        "WHAT A KEY MUST MAKE TRUE ON EVERY WRITE (2026-12-22 PT, DQ-0149 phase K0; owner card 'Approve plan, start tests'; plan docs/maintenance/X64_COMPOSITE_KEYS_SCOPING_V1.md, rulings K-a..K-k). Test-only, written FIRST, in the PKPOLICY shape. The plan measured that a field marked UNIQUE (SET UNIQUE FIELD <f> ON) is checked by no write path -- only VALIDATE UNIQUE finds a duplicate afterwards -- that APPEND mints a number into a blank UNIQUE field whatever its type, and that a key of several fields (Chinook PlaylistTrack, Cascade PO_Lines) cannot be declared. Part A, nine guards KEYS_G1..G9, must read green on every build: each proves a verb really writes (REPLACE of a non-key field, SQLSEL INSERT/UPDATE, legacy INSERT/UPDATE, IMPORTSQL, DDL VALIDATE and DDL CREATE of a one-field key with a two-field unique index declared), so an arm that reads 'refused' from a write not happening cannot be fooled by a verb that did nothing. Part B, eleven acceptance arms KEYS_T1..T11, state the TARGET: a write that repeats a UNIQUE value is refused on REPLACE, SQLSEL INSERT, SQLSEL UPDATE, legacy INSERT, legacy UPDATE and IMPORTSQL (whole import, nothing written) (K-f); APPEND leaves a blank UNIQUE C field blank (K-h); DDL VALIDATE accepts and DDL CREATE builds a two-field primary key (K-a, K-d); DDL CREATE refuses seed rows that repeat a two-field primary key or a two-field unique index, nothing written (K-f, K-g). T10 counts only when T9 is green: with no two-field key at all its table is refused for the wrong reason. KeysPolicyV1 is a ratchet in both directions on kKeysAcceptanceExpected (0 at K0; 2 at K1, 2026-12-23 PT, when T8 and T9 went green), so each phase that turns arms green bumps it in its own PR. KEYS_P1 prints what APPEND wrote into the blank UNIQUE field (measured '1' at K0) and is not graded. NOT CLAIMED: ODBC driver and XWP server writes (ODBC_DRIVER regression, sqld tests), BROWSE, COPY/SORT PRESERVE and NULLS DISTINCT (K3 adds them once K1 gives the syntax). K1 moved DDL_PRIMARY_KEY DPK-T1/T5 from refusing a two-field key to refusing a repeated key field. G10/G11 (DQ-0261) grade the once-per-table SID notice. Fixture systems/keys_fixture; its tables are erased at both ends; mints no workspace catalog row. Explicit-run while Part B is red.",
         false,
         false,
         RegressionValidator::KeysPolicyV1,
@@ -12301,7 +12301,9 @@ bool validate_for_bang_not(const std::string& transcript)
 // kPkAcceptanceExpected is for PKPOLICY: an arm turning green fails the spec
 // until the phase that turned it bumps this constant in its own PR, and an arm
 // turning red again fails it too.
-constexpr int kKeysAcceptanceExpected = 0;
+// K1 (2026-12-23 PT): 0 -> 2. T8 and T9 went green: DDL VALIDATE accepts and
+// DDL CREATE builds a two-field primary key (declared, not enforced).
+constexpr int kKeysAcceptanceExpected = 2;
 
 bool validate_keys_policy(const std::string& transcript)
 {
@@ -12405,6 +12407,28 @@ bool validate_keys_policy(const std::string& transcript)
         arm(name, sawT);
     }
     arm("KEYS_T8 (DDL VALIDATE of a two-field key)", verdicts[1] == "OK");
+    // G12 (K1, 2026-12-23 PT): once the two-field table exists, DESCRIBE names
+    // its key in key order and says it is not enforced. A guard, not an arm:
+    // it cannot be asked before T9 is green.
+    if (transcript.find("KEYS_T9_ddl_create_two_field_key_table:.T.") != std::string::npos) {
+        std::vector<std::string> desc;
+        std::string derr;
+        if (!transcript_block(transcript, "KEYS-DESC-BEGIN", "KEYS-DESC-END", desc, derr)) {
+            std::cout << L << ": FAIL -- " << derr << "\n";
+            return false;
+        }
+        bool line_ok = false, pk1 = false, pk2 = false;
+        for (const auto& d : desc) {
+            if (d.find("primary key: PLAYLIST, TRACK (declared; duplicates are not refused yet)") != std::string::npos) line_ok = true;
+            if (d.find("PLAYLIST") != std::string::npos && d.find("PK 1/2") != std::string::npos) pk1 = true;
+            if (d.find("TRACK") != std::string::npos && d.find("PK 2/2") != std::string::npos) pk2 = true;
+        }
+        if (!line_ok || !pk1 || !pk2) {
+            std::cout << L << ": FAIL -- Part A guard KEYS_G12 red: DESCRIBE of KPT does not report "
+                         "the key PLAYLIST, TRACK in order as declared, not enforced\n";
+            return false;
+        }
+    }
     // T10 READS 'REFUSED' FROM A TABLE NOT APPEARING, and while no two-field
     // key can be declared at all its table is refused for the wrong reason.
     // It counts only once T9 proves a two-field key table can be built.
@@ -12431,10 +12455,10 @@ bool validate_keys_policy(const std::string& transcript)
         }
         return false;
     }
-    std::cout << L << ": PASS -- 11/11 guards green; " << green
-              << " of 11 key arms green, as recorded (DQ-0149 K0: no write path checks a "
-                 "UNIQUE field yet, APPEND mints into a blank one, and a two-field key "
-                 "cannot be declared).\n";
+    std::cout << L << ": PASS -- 12/12 guards green; " << green
+              << " of 11 key arms green, as recorded (DQ-0149 K1: a two-field primary key "
+                 "is declared and built; no write path checks a key yet, and APPEND mints "
+                 "into a blank UNIQUE field).\n";
     return true;
 }
 
@@ -15125,7 +15149,7 @@ bool validate_ddl_primary_key(const std::string& transcript)
 
     if (!has_all("DPK-T1", {
             "DDL VALIDATE: OK",
-            "- $.primary_key: x64 stores one primary key field; a key of 2 fields is refused",
+            "- $.primary_key[1]: field is named twice in the primary key",
             "- $.primary_key[0]: a primary key field may not be nullable",
             "- $.primary_key[0]: field reference is not declared in $.fields"}) ||
         !count_of("DPK-T1", "DDL VALIDATE: FAILED", 3) ||
@@ -15135,7 +15159,7 @@ bool validate_ddl_primary_key(const std::string& transcript)
         !has_all("DPK-T4", {"Appended blank record 4", "10"}) ||
         !has_all("DPK-T5", {
             "DDL CREATE DBF: REFUSED -- the schema declares primary_key ID, and only an X64 table can store a primary key; MSDOS/DBASE has nowhere to record it. Nothing was written.",
-            "DDL CREATE DBF: schema 'primary_key' must be an array of one field name (x64 stores one key field); run DDL VALIDATE for detail",
+            "DDL CREATE DBF: REFUSED -- primary_key names ID twice. Nothing was written.",
             "DDL CREATE DBF: REFUSED -- primary_key NAME is declared nullable; a primary key field may not be. Nothing was written.",
             "DDL CREATE DBF: REFUSED -- primary_key CODE is not a field of this schema. Nothing was written."}) ||
         !count_of("DPK-T5", ".F.", 4)) {

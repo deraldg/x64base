@@ -247,3 +247,27 @@ postgresql.org/about/featurematrix/detail/392/ (UNIQUE NULLS NOT DISTINCT).
   APPENDs). Measured on cloud Linux: the curated suite gives the same verdicts and the same
   failure lines with and without the change (34/39 on both; the 5 reds are cloud fixtures);
   only NOTE lines are added. 33 specs whose scripts name SID: no new red.
+- 2026-12-23 PT, K1 first part (owner "go for multi-field and calculated keys"): a
+  PRIMARY key of 2..15 fields is declared and reported, not enforced.
+  - Header (`include/xbase_64.hpp`): each part carries PRIMARY plus its position in bits
+    4..7 (`X64_FIELD_KEYSEQ_MASK`). A one-field key is written exactly as before (position
+    0) and still means PRIMARY + IDENTITY (K-b). The reader refuses a position without
+    PRIMARY, a repeated position, a gap, a one-part composite, and a one-field mark beside
+    parts. An older binary refuses a composite-key table ("unknown flag bits"); measured on
+    a development 6cc34d1b build, which still opens a one-field-key table.
+  - `DbArea::setPrimaryKeyDurable(parts)` writes it; `primaryKeyFields()` reads it in key
+    order. `primaryFieldIndex()` answers only for the one-field key, so the write funnel,
+    the minting planner, COPY key travel, the GUI and XWP see a composite table as keyless
+    until K3/K4.
+  - DDL `primary_key` takes 1..15 names (VALIDATE: declared, once each, not nullable, no
+    memo/blob part, lengths + 1 each <= 511); CREATE stamps it after the seed;
+    `.ddl.json` carries `primary_key_enforced: false` for a composite key.
+  - DESCRIBE: KEY column `PK n/N` and a `primary key: A, B (declared; duplicates are not
+    refused yet)` line; DESCRIBE DATABASE `primary_key` in key order plus
+    `primary_key_enforced: false`; ODBC SQLPrimaryKeys one row per part, KEY_SEQ 1..N
+    (pyodbc on cloud Linux: KPT -> PLAYLIST 1, TRACK 2; DKEY -> ID 1, unchanged).
+  - KEYS: 2 of 11 arms green (T8, T9), guard G12 for DESCRIBE; DDL_PRIMARY_KEY now refuses
+    a repeated key field where it refused a two-field key.
+  - Left for the second K1 PR: UNIQUE keys over several fields in SYSKEY/SYSKEYFLD and
+    the harvest/DIFF COPY. Left for later phases: XWP META kind 3 and server row
+    identity (K4), COPY carrying a composite key, the IDENTITY bit (K3).
