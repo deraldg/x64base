@@ -280,6 +280,7 @@ enum class RegressionValidator {
     TransformPictureV1,  // 2026-12-14 self-describing objects U2: TRANSFORM pictures
     FieldReportsV1,      // 2026-12-14 self-describing objects U1: field-list report goldens
     AgentMermaidV1,      // 2026-12-15 AIF-204 agent objects A1: AGENT, DESCRIBE AGENT, MERMAID
+    AgentCleanupV1,      // 2026-12-22 AIF-204 agent objects A3: CLEANUP dry run, APPLY, UNDO, EMPTY
     BulkNumericV1,       // 2026-12-08 IMPORT/COPY/SORT numeric gate
     TblNameLenV1,        // 2026-12-15 table names must fit the file system (cap 192)
     ExportMemoTextV1,    // 2026-12-15 EXPORT ... MEMO TEXT (opt-in memo text, default unchanged)
@@ -497,7 +498,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 241> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 242> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1845,11 +1846,20 @@ constexpr std::array<RegressionSpec, 241> kRegressionSpecs{{
     {
         "AGENT_MERMAID",
         "agent_mermaid_regression.dts",
-        "AGENT OBJECTS, PHASES A1-A2 (AIF-204, 2026-12-15 and 2026-12-22, owner rulings A-a..A-j). An agent object is a named, catalogued job that code, scripts, TALK and the GUI call by name; it acts with the caller's agency and has no member row of its own. A1 builds the registry (cli::agents), AGENT LIST, DESCRIBE AGENT, the derived catalog TMP/agents/SYSAGENT, the append-only run log TMP/agents/SYSAGENTRUN, and the first agent, MERMAID: a Mermaid erDiagram of open tables. AgentMermaidV1 grades: AGENT LIST (AGM-T1: MERMAID active, CLEANUP proposed for A3); DESCRIBE AGENT MERMAID (AGM-T2); AGENT MERMAID AGMPAR draws AGMPAR and the one table related to it but no other, PK from the x64 header, types as stated (N(8,2), D, L), one relation line labelled 'ID = PAR_ID' (AGM-T3, printed text exact AND the written file AGMPAR_er.mmd compared byte for byte, indentation included); AGENT MERMAID ALL draws five tables and three relations, sorted, with cardinality taken ONLY from declared PRIMARY keys: parent side primary gives AGMPAR ||--o{ AGMCHD with FK PAR_ID, child side primary is a lookup and gives AGMLKP ||--o{ AGMCHD with FK KID, neither is drawn dotted as '(no declared key)' because an xBase relation does not say which side is the many (AGM-T4, text and file); seven refusals each naming why or the phase that brings the feature (AGM-T5: the interactive class refused in a script where nobody can answer, unknown alias, a chart word without BY <field>, APPLY on a PRODUCE agent, TO without a file, CLEANUP proposed A3, unknown agent); AGENT LIST AS TABLE (AGM-T6) read back by SQLSEL (AGM-T7); and the run log's last nine rows are exactly the nine calls of T3-T5, refusals included, with class, APPLY flag, verdict and item count (AGM-T8). PHASE A2, charts of the data of AGMSALE (six rows, one blank REGION), each printing the SQLSEL GROUP BY it ran and every row before the Mermaid text: a pie of COUNT(*) largest first (AGM-T9); a bar of SUM(AMT) in REGION order with the y axis from 0 (AGM-T10); PIE TOP 2 folding the rest into a true 'Other (3 values)' total, BAR AVG TOP 2 leaving the rest out and saying so in the title because an average cannot be folded, and a LINE by QTY (AGM-T11); the four chart files read back byte for byte; six chart refusals (AGM-T12: unknown field, pie of AVG, SUM of a text field, TOP out of range, an unknown word, a memo BY field). NOT CLAIMED: SVG and PNG drawing (mermaid-cli is an outside program; every diagram here uses TEXT so the transcript does not depend on it), the interactive dialog at a console (checked live), CLEANUP (A3), the AGENT() function and TALK (A4). Disposable SANDBOX AGMPAR/AGMCHD/AGMSOLO/AGMLKP/AGMNOTE/AGMSALE erased at both ends; leaves TMP/agents/AGMPAR_er.mmd, ALL_er.mmd, AGMSALE_BY_*.mmd and SYSAGENT (overwritten each run) and appends to SYSAGENTRUN (gitignored). Mints no catalog row. Explicit-run until soaked.",
+        "AGENT OBJECTS, PHASES A1-A2 (AIF-204, 2026-12-15 and 2026-12-22, owner rulings A-a..A-j). An agent object is a named, catalogued job that code, scripts, TALK and the GUI call by name; it acts with the caller's agency and has no member row of its own. A1 builds the registry (cli::agents), AGENT LIST, DESCRIBE AGENT, the derived catalog TMP/agents/SYSAGENT, the append-only run log TMP/agents/SYSAGENTRUN, and the first agent, MERMAID: a Mermaid erDiagram of open tables. AgentMermaidV1 grades: AGENT LIST (AGM-T1: MERMAID and CLEANUP active); DESCRIBE AGENT MERMAID (AGM-T2); AGENT MERMAID AGMPAR draws AGMPAR and the one table related to it but no other, PK from the x64 header, types as stated (N(8,2), D, L), one relation line labelled 'ID = PAR_ID' (AGM-T3, printed text exact AND the written file AGMPAR_er.mmd compared byte for byte, indentation included); AGENT MERMAID ALL draws five tables and three relations, sorted, with cardinality taken ONLY from declared PRIMARY keys: parent side primary gives AGMPAR ||--o{ AGMCHD with FK PAR_ID, child side primary is a lookup and gives AGMLKP ||--o{ AGMCHD with FK KID, neither is drawn dotted as '(no declared key)' because an xBase relation does not say which side is the many (AGM-T4, text and file); seven refusals each naming why or the phase that brings the feature (AGM-T5: the interactive class refused in a script where nobody can answer, unknown alias, a chart word without BY <field>, APPLY on a PRODUCE agent, TO without a file, an unknown CLEANUP verb (refused before it looks at any file), unknown agent); AGENT LIST AS TABLE (AGM-T6) read back by SQLSEL (AGM-T7); and the run log's last nine rows are exactly the nine calls of T3-T5, refusals included, with class, APPLY flag, verdict and item count (AGM-T8). PHASE A2, charts of the data of AGMSALE (six rows, one blank REGION), each printing the SQLSEL GROUP BY it ran and every row before the Mermaid text: a pie of COUNT(*) largest first (AGM-T9); a bar of SUM(AMT) in REGION order with the y axis from 0 (AGM-T10); PIE TOP 2 folding the rest into a true 'Other (3 values)' total, BAR AVG TOP 2 leaving the rest out and saying so in the title because an average cannot be folded, and a LINE by QTY (AGM-T11); the four chart files read back byte for byte; six chart refusals (AGM-T12: unknown field, pie of AVG, SUM of a text field, TOP out of range, an unknown word, a memo BY field). NOT CLAIMED: SVG and PNG drawing (mermaid-cli is an outside program; every diagram here uses TEXT so the transcript does not depend on it), the interactive dialog at a console (checked live), CLEANUP itself (spec AGENT_CLEANUP), the AGENT() function and TALK (A4). Disposable SANDBOX AGMPAR/AGMCHD/AGMSOLO/AGMLKP/AGMNOTE/AGMSALE erased at both ends; leaves TMP/agents/AGMPAR_er.mmd, ALL_er.mmd, AGMSALE_BY_*.mmd and SYSAGENT (overwritten each run) and appends to SYSAGENTRUN (gitignored). Mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::AgentMermaidV1,
         true    // AGENT and DESCRIBE lines are cli::cmdout; SQLSEL and ? are std::cout
+    },
+    {
+        "AGENT_CLEANUP",
+        "agent_cleanup_regression.dts",
+        "AGENT OBJECTS, PHASE A3 (AIF-204, owner yes 2026-12-22 PT): CLEANUP, the first CHANGE agent. It lists the files in the TMP slot older than DAYS (default 14) and with APPLY moves them to TMP/.trash/<run>/files/ with a MANIFEST.tsv (path, size, sha256) written as it goes; UNDO <run>|LAST APPLY puts a run back and checks every file against the manifest; EMPTY [DAYS n] APPLY deletes trash runs older than n days (default 30) and is the only path that deletes. It never moves tables or their sidecars (dottalk::tablefiles::same_stem_companions, the list OVERWRITE uses), index, LMDB or database files, lock files, the files of a table open now, or wscat_run_* folders (the regression runner sweeps those), and never follows a link. AgentCleanupV1 grades, on a fixture folder dbf/sandbox/agclean whose TMP slot the spec points at: the contract (AGC-T1); DAYS 36500 finds nothing old enough and counts the two files as newer, the age cutoff's other side (AGC-T2); DAYS 0 dry run lists both, nothing moves (AGC-T3); APPLY moves both, a second dry run finds none, TRASH lists the run with 2 files and 1030 bytes (AGC-T4); UNDO LAST dry run and APPLY put both back, both byte-identical to the manifest, a second UNDO LAST refused (AGC-T5); EMPTY at 30 days finds nothing, EMPTY DAYS 0 APPLY deletes the run, TRASH is empty (AGC-T6); seven refusals: DAYS not a number, DAYS above 36500 (the file clock overflows further back; measured, DAYS 99999 listed files a second old), an unknown verb, an unknown run, a path given as a run name, APPLY on TRASH, the interactive class in a script (AGC-T7); the run log's 17 rows in the fixture's agents/ folder, refusals included (AGC-T8). The validator then reads both restored files and compares them byte for byte with blob_bytes_v1.bin, and checks the six kept items are still there: the closed table AGCKEEP, the open table AGCOPEN, orphan.cdx, env/data.mdb, notes.lock and wscat_run_1/cat.txt. The TMP path and the run name (a UTC time stamp) are replaced before the comparison. NOT CLAIMED: age by real dates (checked live), links and junctions (a script cannot make one; checked live on Linux), a file another process holds open on Windows (reported as not moved), the y/N dialog at a console (checked live). Fixture folder erased at the start and left at the end so the validator can read it (gitignored). Mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::AgentCleanupV1,
+        true    // AGENT lines are cli::cmdout; SQLSEL is std::cout
     },
     {
         "BULKNUM",
@@ -16361,7 +16371,7 @@ bool validate_agent_mermaid(const std::string& transcript)
         "AGENT LIST  (agent_v1)",
         "AGENT     CLASSES             EFFECT   ENGINE     STATUS    PHASE",
         "MERMAID   INLINE,INTERACTIVE  PRODUCE  CODE       active    A2",
-        "CLEANUP   -                   CHANGE   CODE       proposed  A3",
+        "CLEANUP   INLINE,INTERACTIVE  CHANGE   CODE       active    A3",
         "2 agent(s). DESCRIBE AGENT <name> for one agent's contract."
     }};
     static constexpr std::array<const char*, 10> kT2 = {{
@@ -16445,7 +16455,7 @@ bool validate_agent_mermaid(const std::string& transcript)
         "AGENT MERMAID: a chart needs a table and a field: AGENT MERMAID <alias> BY <field> [PIE|BAR|LINE].",
         "AGENT MERMAID: APPLY is for agents that change things; MERMAID only produces output.",
         "AGENT MERMAID: TO needs a file name: AGENT MERMAID <alias> | ALL TO <file.mmd>.",
-        "AGENT CLEANUP: CLEANUP is proposed, not built yet (phase A3).",
+        "AGENT CLEANUP: did not understand 'BOGUS'; expected TEMP, UNDO, TRASH or EMPTY.",
         "AGENT NOSUCH: no agent named 'NOSUCH'; AGENT LIST shows them."
     }};
     static constexpr std::array<const char*, 1> kT6 = {{
@@ -16453,7 +16463,7 @@ bool validate_agent_mermaid(const std::string& transcript)
     }};
     static constexpr std::array<const char*, 5> kT7 = {{
         "AGENT_ID | CLASSES | EFFECT | STATUS",
-        "CLEANUP | - | CHANGE | proposed",
+        "CLEANUP | INLINE,INTERACTIVE | CHANGE | active",
         "MERMAID | INLINE,INTERACTIVE | PRODUCE | active",
         "2 row(s) selected.",
         "SQLSEL: ORDER BY AGENT_ID ASC -- materialized sort over 2 matching row(s)."
@@ -16653,6 +16663,226 @@ bool validate_agent_mermaid(const std::string& transcript)
         }
     }
     std::cout << "AGENT_MERMAID: PASS -- registry, DESCRIBE AGENT, 2 diagrams (text and file), 7 refusals, SYSAGENT, 9 run-log rows, 5 charts (pie, bar, line; folded and left-out TOP; text and file), 6 chart refusals\n";
+    return true;
+}
+
+// ---- AGENT_CLEANUP (AIF-204 phase A3) ---------------------------------------
+// The CLEANUP agent on a fixture folder the spec builds: what it lists, what
+// it moves, what it puts back and what it deletes. Two things in the
+// transcript differ by machine and are replaced before the comparison: the
+// TMP path ("TMP is <TMP>") and the trash run name, a UTC time stamp
+// ("<RUN>"). The restored files are then read back and compared byte for
+// byte with the file they were copied from, independently of the agent's own
+// sha256 check.
+bool agent_cleanup_block(const std::string& transcript, const char* marker,
+                         const std::vector<std::string>& expected)
+{
+    std::vector<std::string> actual;
+    std::string error;
+    if (!transcript_block(transcript, std::string(marker) + "-BEGIN",
+                          std::string(marker) + "-END", actual, error)) {
+        std::cout << "AGENT_CLEANUP: FAIL -- " << error << "\n";
+        return false;
+    }
+    static const std::regex tmp_line("TMP is .*");
+    static const std::regex run_name("[0-9]{8}T[0-9]{6}Z(_[0-9]+)?");
+    for (auto& l : actual) {
+        l = std::regex_replace(l, tmp_line, "TMP is <TMP>");
+        l = std::regex_replace(l, run_name, "<RUN>");
+    }
+    if (actual.size() != expected.size()) {
+        std::cout << "AGENT_CLEANUP: FAIL -- " << marker << " expected " << expected.size()
+                  << " line(s), got " << actual.size() << "\n";
+        for (const auto& l : actual) std::cout << "  actual: " << l << "\n";
+        return false;
+    }
+    for (std::size_t i = 0; i < expected.size(); ++i) {
+        if (actual[i] != expected[i]) {
+            std::cout << "AGENT_CLEANUP: FAIL -- " << marker << " line " << (i + 1) << " mismatch\n"
+                      << "  expected: " << expected[i] << "\n"
+                      << "  actual  : " << actual[i] << "\n";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool validate_agent_cleanup(const std::string& transcript)
+{
+    const std::vector<std::string> kAGC_T1 = {
+        "AGENT LIST  (agent_v1)",
+        "AGENT     CLASSES             EFFECT   ENGINE     STATUS    PHASE",
+        "MERMAID   INLINE,INTERACTIVE  PRODUCE  CODE       active    A2",
+        "CLEANUP   INLINE,INTERACTIVE  CHANGE   CODE       active    A3",
+        "2 agent(s). DESCRIBE AGENT <name> for one agent's contract.",
+        "DESCRIBE AGENT CLEANUP  (agent_v1)",
+        "summary:    Moves temp files older than 14 days to a dated trash folder, dry run unless APPLY, and puts them back with UNDO.",
+        "classes:    INLINE,INTERACTIVE",
+        "effect:     CHANGE",
+        "engine:     CODE",
+        "permission: none of its own: acts as the caller and touches only the TMP slot; moves need APPLY (or Yes at the console); only EMPTY ... APPLY deletes, and only old trash runs",
+        "call:       AGENT CLEANUP TEMP [DAYS <n>] [APPLY]  |  UNDO <run>|LAST [APPLY]  |  TRASH  |  EMPTY [DAYS <n>] [APPLY]",
+        "output:     report; with APPLY, files moved to TMP/.trash/<run>/ with MANIFEST.tsv (path, size, sha256)",
+        "scope:      TMP slot only; never tables, sidecars, indexes, LMDB or databases; never through links",
+        "status:     active  (phase A3 -- dry run, APPLY to trash, UNDO, EMPTY, interactive y/N)"
+    };
+    const std::vector<std::string> kAGC_T2 = {
+        "AGENT CLEANUP TEMP: TMP is <TMP>",
+        "candidates (older than 36500 day(s)): 0 file(s), 0 bytes",
+        "kept (data: tables, sidecars, indexes, LMDB, databases): 3",
+        "AGCKEEP.dbf",
+        "env/",
+        "orphan.cdx",
+        "kept (in use: lock files, tables open now): 2",
+        "AGCOPEN.dbf",
+        "notes.lock",
+        "left to the regression sweep (wscat_run_*): 1 folder(s)",
+        "newer than 36500 day(s): 2 file(s), 1030 bytes (1.0 KB)",
+        "AGENT CLEANUP: dry run; nothing to move."
+    };
+    const std::vector<std::string> kAGC_T3 = {
+        "AGENT CLEANUP TEMP: TMP is <TMP>",
+        "candidates (older than 0 day(s)): 2 file(s), 1030 bytes (1.0 KB)",
+        "old1.log  515",
+        "sub/old2.txt  515",
+        "kept (data: tables, sidecars, indexes, LMDB, databases): 4",
+        "AGCKEEP.dbf",
+        "agents/SYSAGENTRUN.dbf",
+        "env/",
+        "orphan.cdx",
+        "kept (in use: lock files, tables open now): 2",
+        "AGCOPEN.dbf",
+        "notes.lock",
+        "left to the regression sweep (wscat_run_*): 1 folder(s)",
+        "AGENT CLEANUP: dry run; nothing moved. Add APPLY to move the 2 candidate(s) to TMP/.trash."
+    };
+    const std::vector<std::string> kAGC_T4 = {
+        "AGENT CLEANUP TEMP: TMP is <TMP>",
+        "candidates (older than 0 day(s)): 2 file(s), 1030 bytes (1.0 KB)",
+        "old1.log  515",
+        "sub/old2.txt  515",
+        "kept (data: tables, sidecars, indexes, LMDB, databases): 4",
+        "AGCKEEP.dbf",
+        "agents/SYSAGENTRUN.dbf",
+        "env/",
+        "orphan.cdx",
+        "kept (in use: lock files, tables open now): 2",
+        "AGCOPEN.dbf",
+        "notes.lock",
+        "left to the regression sweep (wscat_run_*): 1 folder(s)",
+        "AGENT CLEANUP: moved 2 file(s), 1030 bytes (1.0 KB), to TMP/.trash/<RUN>. AGENT CLEANUP UNDO <RUN> APPLY puts them back.",
+        "AGENT CLEANUP TEMP: TMP is <TMP>",
+        "candidates (older than 0 day(s)): 0 file(s), 0 bytes",
+        "kept (data: tables, sidecars, indexes, LMDB, databases): 4",
+        "AGCKEEP.dbf",
+        "agents/SYSAGENTRUN.dbf",
+        "env/",
+        "orphan.cdx",
+        "kept (in use: lock files, tables open now): 2",
+        "AGCOPEN.dbf",
+        "notes.lock",
+        "left to the regression sweep (wscat_run_*): 1 folder(s)",
+        "AGENT CLEANUP: dry run; nothing to move.",
+        "AGENT CLEANUP TRASH: 1 run(s) in TMP/.trash",
+        "<RUN>  2 file(s), 1030 bytes (1.0 KB)"
+    };
+    const std::vector<std::string> kAGC_T5 = {
+        "AGENT CLEANUP UNDO <RUN>: 2 file(s) in the manifest",
+        "AGENT CLEANUP: dry run; 2 file(s) can go back. Add APPLY to put them back.",
+        "AGENT CLEANUP UNDO <RUN>: 2 file(s) in the manifest",
+        "AGENT CLEANUP: put back 2 file(s); 2 byte-identical to the manifest (sha256).",
+        "AGENT CLEANUP: no trash run is left to put back; AGENT CLEANUP TRASH lists them."
+    };
+    const std::vector<std::string> kAGC_T6 = {
+        "AGENT CLEANUP EMPTY: 0 trash run(s) older than 30 day(s)",
+        "AGENT CLEANUP: dry run; nothing to empty.",
+        "AGENT CLEANUP EMPTY: 1 trash run(s) older than 0 day(s)",
+        "<RUN>  put back; manifest only",
+        "AGENT CLEANUP: deleted 1 trash run(s) for good.",
+        "AGENT CLEANUP TRASH: 0 run(s) in TMP/.trash"
+    };
+    const std::vector<std::string> kAGC_T7 = {
+        "AGENT CLEANUP: DAYS needs a whole number of days, 0 to 36500; got 'x'.",
+        "AGENT CLEANUP: DAYS needs a whole number of days, 0 to 36500; got '36501'.",
+        "AGENT CLEANUP: did not understand 'BOGUS'; expected TEMP, UNDO, TRASH or EMPTY.",
+        "AGENT CLEANUP: no trash run named 'NOSUCH'; AGENT CLEANUP TRASH lists them.",
+        "AGENT CLEANUP: no trash run named '../agents'; AGENT CLEANUP TRASH lists them.",
+        "AGENT CLEANUP: TRASH only lists; APPLY does not apply to it.",
+        "AGENT CLEANUP: interactive mode asks at a console; in a script give its arguments: AGENT CLEANUP TEMP [DAYS <n>] [APPLY]."
+    };
+    const std::vector<std::string> kAGC_T8 = {
+        "AGENT | CLASS | APPLY | VERDICT | ITEMS",
+        "CLEANUP | INLINE | F | DRYRUN | 0",
+        "CLEANUP | INLINE | F | DRYRUN | 2",
+        "CLEANUP | INLINE | T | OK | 2",
+        "CLEANUP | INLINE | F | DRYRUN | 0",
+        "CLEANUP | INLINE | F | OK | 1",
+        "CLEANUP | INLINE | F | DRYRUN | 2",
+        "CLEANUP | INLINE | T | OK | 2",
+        "CLEANUP | INLINE | T | REFUSED | 0",
+        "CLEANUP | INLINE | F | DRYRUN | 0",
+        "CLEANUP | INLINE | T | OK | 1",
+        "CLEANUP | INLINE | F | OK | 0",
+        "CLEANUP | INLINE | F | REFUSED | 0",
+        "CLEANUP | INLINE | F | REFUSED | 0",
+        "CLEANUP | INLINE | F | REFUSED | 0",
+        "CLEANUP | INLINE | F | REFUSED | 0",
+        "CLEANUP | INLINE | T | REFUSED | 0",
+        "CLEANUP | INLINE | T | REFUSED | 0",
+        "CLEANUP | INTERACTIVE | F | REFUSED | 0",
+        "18 row(s) selected."
+    };
+    if (!agent_cleanup_block(transcript, "AGC-T1", kAGC_T1) ||
+        !agent_cleanup_block(transcript, "AGC-T2", kAGC_T2) ||
+        !agent_cleanup_block(transcript, "AGC-T3", kAGC_T3) ||
+        !agent_cleanup_block(transcript, "AGC-T4", kAGC_T4) ||
+        !agent_cleanup_block(transcript, "AGC-T5", kAGC_T5) ||
+        !agent_cleanup_block(transcript, "AGC-T6", kAGC_T6) ||
+        !agent_cleanup_block(transcript, "AGC-T7", kAGC_T7) ||
+        !agent_cleanup_block(transcript, "AGC-T8", kAGC_T8)) {
+        return false;
+    }
+
+    // The two files UNDO put back must be the bytes they were copied from.
+    namespace fs = std::filesystem;
+    const fs::path data = dottalk::paths::get_slot(dottalk::paths::Slot::DATA);
+    auto slurp = [](const fs::path& p, std::string& out) {
+        std::ifstream in(p, std::ios::binary);
+        if (!in) return false;
+        std::ostringstream ss;
+        ss << in.rdbuf();
+        out = ss.str();
+        return true;
+    };
+    std::string source;
+    if (!slurp(data / "blob_bytes_v1.bin", source) || source.empty()) {
+        std::cout << "AGENT_CLEANUP: FAIL -- cannot read the fixture source blob_bytes_v1.bin\n";
+        return false;
+    }
+    for (const char* rel : {"dbf/sandbox/agclean/old1.log", "dbf/sandbox/agclean/sub/old2.txt"}) {
+        std::string got;
+        if (!slurp(data / rel, got)) {
+            std::cout << "AGENT_CLEANUP: FAIL -- " << rel << " was not put back\n";
+            return false;
+        }
+        if (got != source) {
+            std::cout << "AGENT_CLEANUP: FAIL -- " << rel << " was put back with different bytes\n";
+            return false;
+        }
+    }
+    // Nothing the agent must keep may be gone.
+    for (const char* rel : {"dbf/sandbox/agclean/AGCKEEP.dbf", "dbf/sandbox/agclean/AGCOPEN.dbf",
+                            "dbf/sandbox/agclean/orphan.cdx", "dbf/sandbox/agclean/notes.lock",
+                            "dbf/sandbox/agclean/env/data.mdb", "dbf/sandbox/agclean/wscat_run_1/cat.txt"}) {
+        std::error_code ec;
+        if (!fs::exists(data / rel, ec)) {
+            std::cout << "AGENT_CLEANUP: FAIL -- " << rel << " is gone; the agent must never move it\n";
+            return false;
+        }
+    }
+    std::cout << "AGENT_CLEANUP: PASS -- contract, age cutoff both ways, dry run, APPLY to trash (2 files), "
+                 "UNDO byte for byte (agent sha256 and file read-back), EMPTY, 7 refusals, 17 run-log rows, "
+                 "6 kept items untouched (closed table, open table, orphan index, LMDB folder, lock file, wscat_run)\n";
     return true;
 }
 
@@ -17142,6 +17372,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_field_reports(transcript);
         case RegressionValidator::AgentMermaidV1:
             return validate_agent_mermaid(transcript);
+        case RegressionValidator::AgentCleanupV1:
+            return validate_agent_cleanup(transcript);
         case RegressionValidator::DtschemaWriteV1:
             return validate_dtschema_write(transcript);
         case RegressionValidator::DtschemaEngineV1:
