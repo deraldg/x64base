@@ -110,7 +110,7 @@ std::string stamp_line(const KeyDef& k, const xbase::DbArea& A)
     return "key=" + k.name + " parts=" + parts + " " + fingerprint(A);
 }
 
-bool stamp_matches(const fs::path& dir, const KeyDef& k, const xbase::DbArea& A)
+[[maybe_unused]] bool stamp_matches(const fs::path& dir, const KeyDef& k, const xbase::DbArea& A)
 {
     std::ifstream in(dir / "stamp.txt");
     std::string line;
