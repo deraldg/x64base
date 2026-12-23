@@ -90,6 +90,7 @@ bool DbArea::readCurrent()
     if (_crn64 == 0) return false;
     // At the end-of-file position there is no record on disk to read; the
     // buffer gotoEof() blanked IS the phantom row, so leave it and say no.
+    if (_on_new_row) return loadNewRow_();
     if (_crn64 > _rec_count64) return false;
 
     const std::streampos pos =
@@ -103,9 +104,20 @@ bool DbArea::readCurrent()
     return loadFieldsFromBuffer();
 }
 
+// A staged new row has no bytes in the file: its record is the values kept by
+// setNewRowField().
+bool DbArea::loadNewRow_()
+{
+    _fd = _new_row_fd;
+    _fd_null = _new_row_null;
+    storeFieldsToBuffer();
+    return true;
+}
+
 bool DbArea::readCurrentRaw()
 {
     if (_crn64 == 0) return false;   // 64-bit position: see readCurrent()
+    if (_on_new_row) return loadNewRow_();
     if (_crn64 > _rec_count64) return false;   // end-of-file position
 
     const std::streampos pos =
@@ -318,7 +330,7 @@ bool DbArea::writeCurrent()
     // Nothing may be written at the end-of-file position: the offset is one
     // record past the last, so a write there would grow the file behind the
     // header's back. A caller that wants a new row appends.
-    if (_crn64 > _rec_count64) return false;
+    if (_on_new_row || _crn64 > _rec_count64) return false;
 
     storeFieldsToBuffer();
 

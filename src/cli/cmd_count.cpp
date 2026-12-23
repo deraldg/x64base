@@ -473,7 +473,6 @@ void cmd_COUNT(xbase::DbArea& area, std::istringstream& args)
 
     // Bookmark current cursor state.
     const uint64_t saved_recno = static_cast<uint64_t>(area.recno());
-    const uint64_t total       = static_cast<uint64_t>(area.recCount());
 
     if (will_scan) {
         shell_rel_refresh_push();
@@ -538,7 +537,7 @@ void cmd_COUNT(xbase::DbArea& area, std::istringstream& args)
             if (sel.eval_error_rows > 0) {
                 if (will_scan) {
                     shell_rel_refresh_pop();
-                    if (saved_recno >= 1 && saved_recno <= total) {
+                    if (area.hasRecno(saved_recno)) {
                         (void)area.gotoRec((int32_t)saved_recno);
                         (void)area.readCurrent();
                     }
@@ -560,7 +559,7 @@ void cmd_COUNT(xbase::DbArea& area, std::istringstream& args)
     if (will_scan) {
         shell_rel_refresh_pop();
 
-        if (saved_recno >= 1 && saved_recno <= total) {
+        if (area.hasRecno(saved_recno)) {
             (void)area.gotoRec((int32_t)saved_recno);
             (void)area.readCurrent();
         }

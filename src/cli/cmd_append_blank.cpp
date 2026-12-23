@@ -31,6 +31,8 @@
 //
 // notes:
 //   APPEND_BLANK with no arguments appends one blank record.
+//   DEFAULT and REQUIRED rules apply, and under TABLE ON the row waits for
+//   COMMIT (AIF-184 RD2, 2026-12-23 PT): see APPEND USAGE.
 //   APPEND BLANK is rewritten to APPEND_BLANK by cli::preprocess_for_dispatch in
 //     src/cli/shell_api_extras.cpp, which is the only thing that makes the
 //     two-word spelling work. UNTIL 2026-09-05 THIS LINE READ "the friendly

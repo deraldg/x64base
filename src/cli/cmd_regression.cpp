@@ -2728,7 +2728,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "REQUIRED_DEFAULT",
         "required_default_regression.dts",
-        "WHAT REQUIRED AND DEFAULT MUST MAKE TRUE ON EVERY NEW ROW (2026-12-23 PT, AIF-184 phase RD0; owner card 'Approve both, start tests'; plan docs/maintenance/X64_REQUIRED_DEFAULT_SCOPING_V1.md, rulings RD-a..RD-i). Written FIRST, in the KEYS shape. RD1 (2026-12-23 PT, owner card 'Start this step') made SQLSEL INSERT and COMMIT fill DEFAULTs and refuse a new row whose REQUIRED field has no value; native APPEND, the TABLE OFF legacy INSERT, IMPORTSQL and DDL still do neither. Part A, guards RQD_G1..G13, must read green on every build: each proves a verb really writes, and G7 pins that a given zero or empty text is kept (RD-c). Part B, twenty-three arms RQD_T1..T23, state the TARGET on SQLSEL INSERT, legacy INSERT, IMPORTSQL, APPEND BLANK, COMMIT, ROLLBACK, RULE BIND and DDL CREATE. T11 records a finding: APPEND BLANK under TABLE ON writes the row at once and ROLLBACK leaves it behind, so RD2 has to buffer the append before RD-d can hold. RequiredDefaultV1 is a ratchet in both directions on kReqdefAcceptanceExpected (0 at RD0, 11 at RD1): each phase that turns arms green bumps it in its own PR. NOT CLAIMED: COPY and SORT, ODBC and the server, NOCHECK, BROWSE. Fixture systems/reqdef_fixture; tables and rule catalog erased at both ends; mints no workspace catalog row. Explicit-run while Part B is red.",
+        "WHAT REQUIRED AND DEFAULT MUST MAKE TRUE ON EVERY NEW ROW (2026-12-23 PT, AIF-184 phase RD0; owner card 'Approve both, start tests'; plan docs/maintenance/X64_REQUIRED_DEFAULT_SCOPING_V1.md, rulings RD-a..RD-i). Written FIRST, in the KEYS shape. RD1 (2026-12-23 PT, owner card 'Start this step') made SQLSEL INSERT and COMMIT fill DEFAULTs and refuse a new row whose REQUIRED field has no value; RD2 (same day, card 'Start building required and default values for APPEND and imports?') did the same for APPEND, APPEND n, APPEND RAW, the TABLE OFF legacy INSERT, IMPORT and IMPORTSQL (so DDL SEED), refuses SQLSEL UPDATE ... SET f = NULL on a REQUIRED field, and made APPEND under TABLE ON wait for COMMIT. DDL and RULE BIND do not declare the rules yet (RD3). Part A, guards RQD_G1..G14, must read green on every build: each proves a verb really writes, and G7 pins that a given zero or empty text is kept (RD-c). Part B, thirty-five arms RQD_T1..T35, state the TARGET on SQLSEL INSERT and UPDATE, legacy INSERT, IMPORT, IMPORTSQL, APPEND BLANK, APPEND n, COMMIT, ROLLBACK, RULE BIND and DDL CREATE. T30..T35 cover rows waiting under TABLE ON: not in the file, dropped by ROLLBACK, still current after COUNT and LIST, and one unfinished row holding the whole COMMIT. RequiredDefaultV1 is a ratchet in both directions on kReqdefAcceptanceExpected (0 at RD0, 11 at RD1, 31 at RD2): each phase that turns arms green bumps it in its own PR. NOT CLAIMED: COPY and SORT, ODBC and the server, NOCHECK, BROWSE. Fixture systems/reqdef_fixture; tables and rule catalog erased at both ends; mints no workspace catalog row. Explicit-run while Part B is red.",
         false,
         false,
         RegressionValidator::RequiredDefaultV1,
@@ -12912,13 +12912,13 @@ bool ddl_block_validates(const char* L, const std::string& transcript,
 }
 
 // How many Part B arms read green when each spec was last reviewed.
-constexpr std::size_t kReqdefAcceptanceExpected = 11;   // RD1, 2026-12-23 PT
+constexpr std::size_t kReqdefAcceptanceExpected = 31;   // RD2, 2026-12-23 PT
 constexpr std::size_t kFkeyAcceptanceExpected = 0;
 constexpr std::size_t kTriggerAcceptanceExpected = 0;
 
 bool validate_required_default(const std::string& transcript)
 {
-    static constexpr std::array<const char*, 12> guards{{
+    static constexpr std::array<const char*, 13> guards{{
         "RQD_G1_sqlsel_full_insert_lands:",
         "RQD_G2_sqlsel_blank_named_required_refused:",
         "RQD_G3_replace_required_with_blank_refused:",
@@ -12930,8 +12930,9 @@ bool validate_required_default(const std::string& transcript)
         "RQD_G9_ddl_seed_clean_rows:",
         "RQD_G10_old_row_with_blank_still_editable:",
         "RQD_G12_given_null_is_kept:",
-        "RQD_G13_numbered_field_needs_no_value:"}};
-    static constexpr std::array<const char*, 23> marked{{
+        "RQD_G13_numbered_field_needs_no_value:",
+        "RQD_G14_stored_row_is_untouched:"}};
+    static constexpr std::array<const char*, 35> marked{{
         "RQD_T1_sqlsel_insert_without_required_refused:",
         "RQD_T2_sqlsel_insert_fills_defaults:",
         "RQD_T3_sqlsel_values_default_word:",
@@ -12954,7 +12955,19 @@ bool validate_required_default(const std::string& transcript)
         "RQD_T20_one_bad_row_refuses_the_statement:",
         "RQD_T21_refused_statement_keeps_the_transaction:",
         "RQD_T22_commit_of_buffered_insert_without_required_refused:",
-        "RQD_T23_commit_fills_defaults:"}};
+        "RQD_T23_commit_fills_defaults:",
+        "RQD_T24_update_null_in_required_refused:",
+        "RQD_T25_import_missing_column_gets_default:",
+        "RQD_T26_import_one_bad_row_refuses_the_file:",
+        "RQD_T27_append_n_without_required_refused:",
+        "RQD_T28_append_n_fills_default_first_row:",
+        "RQD_T29_append_n_fills_default_last_row:",
+        "RQD_T30_waiting_rows_are_not_in_the_file:",
+        "RQD_T31_rollback_drops_every_waiting_row:",
+        "RQD_T32_a_waiting_row_shows_what_was_replaced:",
+        "RQD_T33_one_unfinished_row_holds_the_commit:",
+        "RQD_T34_cursor_follows_its_row_into_the_file:",
+        "RQD_T35_waiting_rows_land_complete:"}};
     const char* L = "REQUIRED_DEFAULT";
     const bool ddl = ddl_block_validates(L, transcript, "REQDEF-DDL-BEGIN", "REQDEF-DDL-END", "RQD_G11");
     if (!validate_acceptance_ratchet(L, transcript, guards, marked, ddl, {}, marked.size(),
@@ -12962,8 +12975,8 @@ bool validate_required_default(const std::string& transcript)
         return false;
     std::cout << L << ": PASS -- " << guards.size() + 1 << " guards green; "
               << kReqdefAcceptanceExpected << " of " << marked.size()
-              << " arms green, as recorded (SQLSEL INSERT and COMMIT fill defaults and "
-                 "refuse a missing REQUIRED value; APPEND, IMPORTSQL and DDL do not yet).\n";
+              << " arms green, as recorded (every new row gets its defaults and "
+                 "needs its REQUIRED values; declaring them in DDL and RULE BIND is RD3).\n";
     return true;
 }
 
@@ -20383,7 +20396,8 @@ struct CoverageRow {
     bool        wanted;    // phase T1 must turn both to yes
 };
 
-// Recorded 2026-12-23 PT. T1 turns the "no" cells of the wanted rows to yes and
+// Recorded 2026-12-23 PT. AIF-184 RD2 turned buffered_append: APPEND under
+// TABLE ON is staged and committed like any other row. T1 turns the "no" cells of the wanted rows to yes and
 // edits this table in the same PR; PACK and ZAP stay as they are (ruling TR-k:
 // PACK fires nothing, ZAP is refused by the command, not row by row).
 constexpr std::array<CoverageRow, 25> kTriggerCoverage{{
@@ -20395,7 +20409,7 @@ constexpr std::array<CoverageRow, 25> kTriggerCoverage{{
     {"buffered_insert",      true,  true,  true},
     {"buffered_delete",      true,  true,  true},
     {"buffered_recall",      false, false, true},
-    {"buffered_append",      false, false, true},
+    {"buffered_append",      true,  true,  true},
     {"replace",              false, true,  true},
     {"calcwrite",            false, true,  true},
     {"multirep",             false, false, true},

@@ -47,6 +47,8 @@
 
 #include "xbase.hpp"
 #include "cli/command_output.hpp"
+#include "cli/table_state.hpp"
+#include "workarea_util.hpp"
 #include "cli/order_state.hpp"   // src/cli/order_state.hpp (same folder as this .cpp)
 #include "help/helpdata_messages.hpp"
 
@@ -109,6 +111,7 @@ void cmd_REFRESH(xbase::DbArea& a, std::istringstream& in) {
 
     // Capture cursor + order state BEFORE reopening.
     const int32_t keep_recno = a.recno();
+    const bool keep_new_row = a.onNewRow();   // staged by APPEND under TABLE ON
 
     const bool had_order = orderstate::hasOrder(a);
     const std::string order_container = had_order ? orderstate::orderName(a) : std::string{};
@@ -133,7 +136,10 @@ void cmd_REFRESH(xbase::DbArea& a, std::istringstream& in) {
         a.open(abs_dbf);
 
         // Restore record position (best-effort).
-        if (keep_recno > 0 && keep_recno <= a.recCount()) {
+        if (keep_new_row && dottalk::table::goto_new_row(
+                a, cli::slot_of_area(&a), static_cast<std::uint64_t>(keep_recno))) {
+            // the row still waits for COMMIT; the cursor is back on it
+        } else if (keep_recno > 0 && keep_recno <= a.recCount()) {
             a.gotoRec(keep_recno);
         } else if (a.recCount() > 0) {
             a.top();

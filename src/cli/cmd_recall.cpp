@@ -104,7 +104,7 @@ struct CursorRestore {
 
     explicit CursorRestore(xbase::DbArea& a) : area(&a) {
         saved = a.recno();
-        active = (saved >= 1 && saved <= a.recCount());
+        active = saved >= 1 && a.hasRecno(static_cast<std::uint64_t>(saved));
     }
 
     ~CursorRestore() {

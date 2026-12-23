@@ -11,8 +11,10 @@
 //
 // AIF-184 RD1. REQUIRED used to be asked only about a field being written, so a
 // new row that never named the field got in blank; DEFAULT was stored and never
-// applied. SQLSEL INSERT calls this per row before it stages, and COMMIT calls
-// it for every staged insert before the write-ahead marker.
+// applied. SQLSEL INSERT calls this per row before it stages, COMMIT for every
+// staged insert before the write-ahead marker. Since RD2 so do APPEND and the
+// native INSERT before they write, and IMPORT and IMPORTSQL for every row of
+// the file before the first one is written.
 //
 // THE ORDER for a new row, agreed with the keys and calculated-fields plans:
 // DEFAULT, IDENTITY number, calculated fields, REQUIRED, check_keys(), foreign
@@ -153,15 +155,17 @@ bool Rules::complete(Row& row, std::vector<int>& filled, std::string& error) con
         row.values[f.field1] = *f.fill;
         filled.push_back(f.field1);
     }
+    std::string missing;   // every empty REQUIRED field, so one refusal names them all
     for (const auto& f : fields_) {
         if (!f.required) continue;
         const auto v = row.values.find(f.field1);
         if (row.nulls.count(f.field1) == 0 && v != row.values.end() && !blank(v->second)) continue;
-        error = f.name + ": a value is required" +
-                (f.message.empty() ? std::string() : " (" + f.message + ")");
-        return false;
+        missing += (missing.empty() ? std::string() : "; ") + f.name + ": a value is required" +
+                   (f.message.empty() ? std::string() : " (" + f.message + ")");
     }
-    return true;
+    if (missing.empty()) return true;
+    error = std::move(missing);
+    return false;
 }
 
 } // namespace dottalk::newrow
