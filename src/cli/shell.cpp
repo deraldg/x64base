@@ -223,7 +223,9 @@ static bool leading_command_is_sqlite(const std::string& s)
     if (j <= i) return false;
     const std::string first = s.substr(i, j - i);
     // ODBC QUERY carries SQL whose trailing ";" ends the statement, as SQLITE.
-    return textio::up(first) == "SQLITE" || textio::up(first) == "ODBC";
+    // DUCKDB carries SQL too.
+    const std::string verb = textio::up(first);
+    return verb == "SQLITE" || verb == "ODBC" || verb == "DUCKDB";
 }
 
 bool last_semicolon_is_outside_quotes(const std::string& s)

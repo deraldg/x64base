@@ -97,6 +97,11 @@ Christian Werner (BSD-style license, `www.ch-werner.de/sqliteodbc`), the **Micro
 Engine** and **Microsoft ODBC Driver for SQL Server**. The test data is **Chinook** by Luis Rocha (MIT,
 `github.com/lerocha/chinook-database`). Lane: AIF-205 (`docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md`).
 
+**DuckDB** (MIT, Stichting DuckDB Foundation and contributors, `github.com/duckdb/duckdb`, `duckdb.org`) --
+the analytical database behind the optional `DUCKDB` command, and the independent check on `SQLSEL` in the
+benchmark recipes and the Northwind conformance suite. Its C header is in the tree unmodified apart from line
+endings (`third_party/duckdb/`, with the licence); the library is a separate download that is never changed.
+
 **Model Context Protocol** (open specification, `modelcontextprotocol.io`; introduced by Anthropic in 2024 and
 now developed in the open) -- the protocol the local x64base MCP server speaks so AI clients on Grimwood
 (Claude desktop, Codex, Grok Build) can read and post on the BBS as their own members

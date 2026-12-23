@@ -72,6 +72,11 @@ cmake --preset windows-core
 cmake --build --preset windows-core --target dottalkpp
 ```
 
+DuckDB is optional twice. The `DUCKDB` command is built by default and needs
+no DuckDB at build time; `-DDOTTALK_WITH_DUCKDB=OFF` leaves it out. The DuckDB
+library is a separate download that the command loads when it is used:
+`tools\duckdb\Get-DuckDB.ps1` (see `docs/manuals/user/duckdb.md`).
+
 ## Build it on Linux or WSL
 
 Use the wrapper. It is the maintained Linux lane and it does three things a

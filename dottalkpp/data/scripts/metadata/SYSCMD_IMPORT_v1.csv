@@ -70,6 +70,7 @@ CMD_DOTHELP,DOTHELP,command,public,cmd_DOTHELP,T
 CMD_DOTSCRIPT,DOTSCRIPT,command,public,cmd_DOTSCRIPT,T
 CMD_DRAWIO,DRAWIO,command,public,cmd_DRAWIO,T
 CMD_DROPCOL,DROPCOL,command,public,cmd_DROPCOL,T
+CMD_DUCKDB,DUCKDB,command,public,cmd_DUCKDB,T
 CMD_DUMP,DUMP,command,public,cmd_DUMP,T
 CMD_ECHO,ECHO,command,public,cmd_ECHO,T
 CMD_EDIT,EDIT,command,public,cmd_EDIT,T
