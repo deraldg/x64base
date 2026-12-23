@@ -14,7 +14,7 @@
 ; CREATE ... OVERWRITE retires the old table's indexes, LMDB envs, memo store
 ; and journal before it writes, naming each file it retired.
 ;
-; WHAT IS ASSERTED. ImportIndexV1 grades eight exact true markers:
+; WHAT IS ASSERTED. ImportIndexV1 grades fourteen exact true markers:
 ;   II_T1  after IMPORT, the order's top is the imported key 1
 ;   II_T2  SEEK finds the imported key 11
 ;   II_T3  after IMPORTSQL, SEEK finds the imported key 21
@@ -23,12 +23,21 @@
 ;   II_T6  CREATE ... OVERWRITE removed the old .cdx
 ;   II_T7  the recreated table is empty
 ;   II_T8  a row added to it is the table's top: no stale order hides it
+;   (II_T9..T14: DQ-0106, 2026-12-22 PT, owner ruling "Refuse and name the
+;   files". IXI in tmp/iiaway is a DIFFERENT table from IXI in the sandbox.)
+;   II_T9  OVERWRITE outside the DBF folder writes nothing while a same-named
+;          index lies in the shared roots
+;   II_T10 that index's .cdx is still there
+;   II_T11 and still answers SEEK, so its LMDB env was not deleted either
+;   II_T12 with INDEXES and LMDB set to the table's own folders it is created
+;   II_T13 ERASE of that outside table refuses under the shared roots
+;   II_T14 and the sandbox table's .cdx is still there
 ; Negative control, Windows 2026-12-08, the pre-change build: II_T1..T6 read
 ; .F. (the order still held only 5 and 15, and the old .cdx survived the
 ; OVERWRITE); II_T7/T8 held, so II_T6 is the arm that grades the OVERWRITE fix
 ; and T7/T8 only show the recreated table is usable.
 ;
-; Disposable SANDBOX table IXI and its CDX, erased at both ends. Reads the
+; Disposable SANDBOX table IXI and its CDX, and TMP/iiaway, erased at both ends. Reads the
 ; fixtures DATA/import_index_rows.csv, DATA/import_index_rows.psv and
 ; DATA/schemas/import_index_ddl.schema.json. Mints no catalog row.
 ; ============================================================
@@ -87,7 +96,33 @@ APPEND
 REPLACE K WITH 7
 GO TOP
 ? "II_T8_new_row_is_top:" + (K = 7)
+
+; --- A table saved elsewhere leaves this table's index alone ------------------
+CDX CREATE
+CDX ADDTAG K
+BUILDLMDB YES
 CLOSE ALL
+ERASE DIR tmp/iiaway CONFIRM
+SET PATH TMP tmp/iiaway
+DDL CREATE DBF X64 ixi.dbf FROM import_index_ddl.schema.json OVERWRITE
+? "II_T9_outside_overwrite_refused:" + (.NOT. FILE("tmp/iiaway/ixi.dbf"))
+? "II_T10_other_index_kept:" + (FILE("indexes/sandbox/ixi.cdx") .OR. FILE("indexes/sandbox/IXI.cdx"))
+USE IXI
+SET ORDER TO TAG K
+SEEK 7
+? "II_T11_other_index_still_seeks:" + (FOUND() .AND. K = 7)
+CLOSE ALL
+SET PATH INDEXES tmp/iiaway/indexes
+SET PATH LMDB tmp/iiaway/lmdb
+DDL CREATE DBF X64 ixi.dbf FROM import_index_ddl.schema.json OVERWRITE
+? "II_T12_own_folders_overwrite_works:" + (FILE("tmp/iiaway/ixi.dbf"))
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+SET PATH TMP tmp
+ERASE tmp/iiaway/ixi.dbf CONFIRM
+? "II_T13_outside_erase_refused:" + (FILE("tmp/iiaway/ixi.dbf"))
+? "II_T14_other_index_kept_after_erase:" + (FILE("indexes/sandbox/ixi.cdx") .OR. FILE("indexes/sandbox/IXI.cdx"))
+ERASE DIR tmp/iiaway CONFIRM
 
 WORKSPACE CLOSE ALL
 ERASE IXI CONFIRM
