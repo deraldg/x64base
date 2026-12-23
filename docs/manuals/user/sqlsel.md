@@ -587,8 +587,9 @@ VIEW DROP HONORS
   WITH name in the statement wins over a view.
 - `VIEW ADD` does not run the SELECT. It warns when a table is not open, and a
   misspelled column shows when the view is read.
-- It belongs to one workspace, and `WORKSPACE CLOSE` removes it. `WORKSPACE
-  SAVE` does not write views yet, and `DESCRIBE` does not read them yet.
+- It belongs to one workspace. `WORKSPACE CLOSE` removes it, `WORKSPACE SAVE`
+  writes it with the workspace, and `WORKSPACE LOAD` brings it back. `DESCRIBE`
+  does not read views yet.
 - ODBC, JDBC and the server do not see views.
 
 ### Dates with a time, to the millisecond (added 2026-12-22 PT)
@@ -913,7 +914,7 @@ works, with a worked block:
 | correlation to a single-table outer scope | implemented and counted |
 | correlation to a joined outer scope | implemented (2026-12-11) |
 | derived tables in FROM and non-recursive WITH | implemented, kept in memory per statement (2026-12-11) |
-| views: `VIEW ADD <name> AS SELECT ...`, read-only, per workspace | implemented (2026-12-22); not saved with the workspace yet |
+| views: `VIEW ADD <name> AS SELECT ...`, read-only, per workspace | implemented, and saved with the workspace (2026-12-22) |
 | WITH RECURSIVE, LATERAL | refused |
 | INSERT/UPDATE/DELETE | implemented through house write machinery |
 | write to a declared PRIMARY key | refused; keys are minted at append (2026-09-07) |
