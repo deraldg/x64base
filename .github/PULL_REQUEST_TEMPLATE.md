@@ -4,6 +4,15 @@ tools/git/New-LanePR.ps1 fills this in for you; by hand, keep the headings.
 Branch name: <agent>/<lane>, for example claude/aif-187-ollama-rulings.
 -->
 
+**Safe to merge:** yes, once the checks are green
+- Project: x64base
+- Adds a regression spec: no
+- Depends-on: nothing
+<!-- Keep this note first, and true: python tools/git/merge_note.py --project <name>
+     prints it. Not ready: "not yet: <why>". Waiting for other PRs: "yes, after #N,
+     once the checks are green" and "- Depends-on: #N". A new spec: name it and the
+     count (241 -> 242). Update the note whenever the answer changes. -->
+
 Lane `<agent>/<lane>`, AIF-NNN. **Do not merge without owner review.**
 
 ## What and why
