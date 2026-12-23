@@ -9,6 +9,7 @@
 
 #include "cli/expr/ast.hpp"
 #include "cli/expr/eval.hpp"
+#include "cli/expr/exact_decimal.hpp"
 #include "cli/expr/exact_number.hpp"
 #include "cli/expr/text_compare.hpp"
 #include "predicate_eval.hpp"
@@ -265,6 +266,13 @@ std::string FunctionCall::evalString(const RecordView& rv) const {
     }
     throw SqlNull(fn + "(): every argument is NULL");
   }
+  // DQ-0235: ROUND, and the ROUND that CAST AS DECIMAL / INT parses to, rounds
+  // the digits. std::round(1.005 * 100) / 100 gave 1, since the double 1.005
+  // is a little below it.
+  if (fn == "ROUND") {
+    ExactDecimal exact;
+    if (exact_number(rv, this, exact)) return exact_to_text(exact);
+  }
   std::vector<std::string> argv;
   argv.reserve(args.size());
   for (const auto& arg : args) argv.push_back(arg->evalString(rv));
@@ -302,7 +310,7 @@ static std::string value_as_string(const RecordView& rv, const Expr* e) {
     return {};
   }
   if (auto ls = dynamic_cast<const LitString*>(e)) return ls->v;
-  if (auto ln = dynamic_cast<const LitNumber*>(e)) return std::to_string(ln->v);
+  if (auto ln = dynamic_cast<const LitNumber*>(e)) return ln->evalString(rv);
   if (auto lb = dynamic_cast<const LitBool*>(e)) return lb->v ? ".T." : ".F.";
   return e->evalString(rv);
 }
@@ -357,6 +365,121 @@ static std::optional<char> field_type(const RecordView& rv, const Expr* e) {
   const auto* fr = dynamic_cast<const FieldRef*>(e);
   if (!fr || !rv.get_field_type) return std::nullopt;
   return rv.get_field_type(fr->name);
+}
+
+// ---------- Exact decimals (DQ-0235 step 1) ----------
+std::string dottalk::expr::number_literal_text(double v, const std::string& written) {
+  if (is_plain_number_text(written)) {
+    ExactDecimal exact;
+    return parse_exact_decimal(written, exact) ? exact_to_text(exact, 6) : written;
+  }
+  return std::to_string(v);
+}
+
+namespace {
+// N, Y and I store decimal digits; F and B stay floating point (rule 1). A
+// column SQLSEL printed from a double is a double whatever its type says.
+bool field_is_exact(const RecordView& rv, const FieldRef* fr) {
+  if (!rv.get_field_type) return false;
+  const auto t = rv.get_field_type(fr->name);
+  if (!t) return false;
+  const char c = static_cast<char>(std::toupper(static_cast<unsigned char>(*t)));
+  if (c != 'N' && c != 'Y' && c != 'I') return false;
+  return !(rv.field_from_double && rv.field_from_double(fr->name));
+}
+
+bool is_coalesce(const std::string& fn) { return fn == "COALESCE" || fn == "NVL" || fn == "IFNULL"; }
+
+// ROUND's first argument: its exact value, or a floating value read at 15
+// digits (rule 4), or a text that is a number.
+bool round_operand(const RecordView& rv, const Expr* e, ExactDecimal& out) {
+  if (exact_number(rv, e, out)) return true;
+  const auto* ar = dynamic_cast<const Arith*>(e);
+  bool number = ar && !ar->is_character(rv) && ar->date_kind(rv) == Arith::DateArith::None;
+  if (const auto t = field_type(rv, e)) {
+    const char c = static_cast<char>(std::toupper(static_cast<unsigned char>(*t)));
+    number = c == 'N' || c == 'F' || c == 'B' || c == 'Y' || c == 'I';
+  }
+  if (number || dynamic_cast<const LitNumber*>(e)) {
+    const auto v = value_as_number(rv, e);
+    return exact_from_double(v.value_or(0.0), out);
+  }
+  return parse_exact_decimal(value_as_string(rv, e), out);
+}
+} // namespace
+
+bool dottalk::expr::exact_number(const RecordView& rv, const Expr* e, ExactDecimal& out) {
+  if (const auto* fr = dynamic_cast<const FieldRef*>(e)) {
+    if (!rv.get_field_str || !field_is_exact(rv, fr)) return false;
+    const std::string text = rv.get_field_str(fr->name);
+    if (parse_exact_decimal(text, out)) return true;
+    // A blank number reads as 0 in arithmetic (VFP), as value_as_number does.
+    if (text.find_first_not_of(' ') != std::string::npos) return false;
+    out = ExactDecimal{};
+    return true;
+  }
+  if (const auto* ln = dynamic_cast<const LitNumber*>(e)) {
+    if (!is_plain_number_text(ln->text)) return false;   // a quotient, or 1e5
+    if (!parse_exact_decimal(ln->text, out)) throw ExactOverflow();
+    return true;
+  }
+  if (const auto* ar = dynamic_cast<const Arith*>(e)) {
+    // Two exact operands are numbers, so no date or character rule applies;
+    // only an INTERVAL shift may start from a number literal.
+    if (ar->op == ArithOp::Div || ar->interval_unit) return false;
+    ExactDecimal l, r;
+    if (!exact_number(rv, ar->lhs.get(), l) || !exact_number(rv, ar->rhs.get(), r)) return false;
+    out = ar->op == ArithOp::Add ? exact_add(l, r) : ar->op == ArithOp::Sub ? exact_sub(l, r) : exact_mul(l, r);
+    return true;
+  }
+  if (const auto* ce = dynamic_cast<const CaseExpr*>(e)) {
+    const Expr* chosen = ce->select(rv);
+    if (!chosen) throw SqlNull("CASE matched no WHEN and has no ELSE");
+    return exact_number(rv, chosen, out);
+  }
+  if (const auto* fn = dynamic_cast<const FunctionCall*>(e)) {
+    const std::string name = upper_name(fn->name);
+    if (name == "ROUND" && (fn->args.size() == 1 || fn->args.size() == 2)) {
+      if (!round_operand(rv, fn->args[0].get(), out)) return false;
+      double places = 0.0;
+      if (fn->args.size() == 2) places = value_as_number(rv, fn->args[1].get()).value_or(0.0);
+      if (!std::isfinite(places)) return false;
+      if (places < 100.0) out = exact_round(out, places > -100.0 ? static_cast<int>(places) : -100);
+      return true;
+    }
+    if (is_coalesce(name)) {
+      for (const auto& arg : fn->args) {
+        try {
+          (void)value_as_string(rv, arg.get());
+          return exact_number(rv, arg.get(), out);
+        } catch (const SqlNull&) {}
+      }
+      throw SqlNull(name + "(): every argument is NULL");
+    }
+  }
+  return false;
+}
+
+bool dottalk::expr::exact_number_type(const RecordView& rv, const Expr* e) {
+  if (const auto* fr = dynamic_cast<const FieldRef*>(e)) return field_is_exact(rv, fr);
+  if (const auto* ln = dynamic_cast<const LitNumber*>(e)) return is_plain_number_text(ln->text);
+  if (dynamic_cast<const LitNull*>(e)) return true;      // no value, so nothing inexact
+  if (const auto* ar = dynamic_cast<const Arith*>(e)) {
+    return ar->op != ArithOp::Div && !ar->interval_unit &&
+           exact_number_type(rv, ar->lhs.get()) && exact_number_type(rv, ar->rhs.get());
+  }
+  if (const auto* ce = dynamic_cast<const CaseExpr*>(e)) {
+    for (const auto& arm : ce->arms) if (!exact_number_type(rv, arm.second.get())) return false;
+    return !ce->otherwise || exact_number_type(rv, ce->otherwise.get());
+  }
+  if (const auto* fn = dynamic_cast<const FunctionCall*>(e)) {
+    const std::string name = upper_name(fn->name);
+    if (name == "ROUND") return true;
+    if (!is_coalesce(name)) return false;
+    for (const auto& arg : fn->args) if (!exact_number_type(rv, arg.get())) return false;
+    return true;
+  }
+  return false;
 }
 
 namespace {
@@ -453,9 +576,9 @@ namespace {
 bool expr_is_character(const RecordView& rv, const Expr* e);
 
 // The operand's number as its own digits, when it has them: a literal as
-// written, or a field or character expression whose text is a plain number.
-// False for a value that only exists as a double (B, arithmetic, a computed
-// column).
+// written, a field or character expression whose text is a plain number, or
+// exact arithmetic (DQ-0235). False for a value that only exists as a double
+// (B, a quotient, a computed column).
 bool exact_number_text(const RecordView& rv, const Expr* e, std::string& out) {
   if (const auto* ln = dynamic_cast<const LitNumber*>(e)) out = ln->text;
   else if (const auto* fr = dynamic_cast<const FieldRef*>(e)) {
@@ -464,13 +587,30 @@ bool exact_number_text(const RecordView& rv, const Expr* e, std::string& out) {
     if (rv.field_from_double && rv.field_from_double(fr->name)) return false;
     out = value_as_string(rv, e);
   } else if (expr_is_character(rv, e)) out = value_as_string(rv, e);
-  else return false;
+  else {
+    ExactDecimal exact;
+    if (!exact_number(rv, e, exact)) return false;
+    out = exact_to_text(exact);
+    return true;
+  }
   const auto space = [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; };
   while (!out.empty() && space(out.back())) out.pop_back();
   std::size_t lead = 0;
   while (lead < out.size() && space(out[lead])) ++lead;
   out.erase(0, lead);
   return is_plain_number_text(out);
+}
+
+// True when the operand's own text is too short to hold more digits than a
+// double keeps, so a tie of doubles needs no second look. Asked first because
+// TPC-H Q06 ties on one row in six (DISCOUNT BETWEEN 0.05 AND 0.07).
+bool is_short_number(const RecordView& rv, const Expr* e) {
+  if (const auto* ln = dynamic_cast<const LitNumber*>(e)) return ln->text.size() <= kExactDoubleDigits;
+  const auto* fr = dynamic_cast<const FieldRef*>(e);
+  if (!fr || !rv.get_field_str) return false;
+  const std::string text = rv.get_field_str(fr->name);
+  const std::size_t first = text.find_first_not_of(' ');
+  return first == std::string::npos || text.find_last_not_of(' ') - first < kExactDoubleDigits;
 }
 } // namespace
 
@@ -527,7 +667,8 @@ static bool compare_exprs(const RecordView& rv, const Expr* lhs_in, CmpOp op, co
     // DQ-0250: different doubles always order their values rightly, but equal
     // ones can stand for different long values, so only a tie looks again.
     std::string at, bt;
-    if (a == b && exact_number_text(rv, lhs, at) && exact_number_text(rv, rhs, bt) &&
+    if (a == b && !(is_short_number(rv, rhs) && is_short_number(rv, lhs)) &&
+        exact_number_text(rv, lhs, at) && exact_number_text(rv, rhs, bt) &&
         (plain_number_exceeds_double(at) || plain_number_exceeds_double(bt))) {
       a = compare_plain_numbers(at, bt);
       b = 0.0;
@@ -731,6 +872,12 @@ bool expr_is_logical(const RecordView& rv, const Expr* e);
 }
 
 double Arith::evalNumber(const RecordView& rv) const {
+  // DQ-0235: worked out in decimal digits when both operands are exact, then
+  // the nearest double. Otherwise floating point, as below.
+  {
+    ExactDecimal exact;
+    if (exact_number(rv, this, exact)) return exact_to_double(exact);
+  }
   switch (date_kind(rv)) {
     case DateArith::Days:
       return static_cast<double>(dottalk::date::diff_days(date_operand_value(rv, rhs.get()),
@@ -1068,6 +1215,10 @@ Arith::DateArith Arith::date_kind(const RecordView& rv) const {
 }
 
 std::string Arith::evalString(const RecordView& rv) const {
+  {
+    ExactDecimal exact;   // DQ-0235, rule 7: six decimals, more when the answer has more
+    if (exact_number(rv, this, exact)) return exact_to_text(exact, 6);
+  }
   const DateArith dk = date_kind(rv);
   if (dk == DateArith::Stamp) {   // DQ-0116
     long long n = interval_whole_count(rv, rhs.get());
