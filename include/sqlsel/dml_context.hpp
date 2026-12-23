@@ -114,13 +114,14 @@ private:
 
 // ODBC 0.3.8 (AIF-177 MW1). UNICODE TEXT VALUES BESIDE THE SQL TEXT. A
 // SQL_C_WCHAR parameter holding a character above U+007F has no single byte
-// form: a C field stores the ANSI code page, a memo stores UTF-8, and the
+// form: a C field stores its table's code page, a memo stores UTF-8, and the
 // driver cannot see which column a marker feeds. So, where a value is STORED
 // (an INSERT, an UPDATE's SET list), the driver puts
 // wide_text_token(prefix, i) in the SQL as a text literal and holds a
 // WideTextScope with both renderings; the store step picks by the target:
-// memo -> utf8, any other field -> ansi, or 22018 when !ansi_ok (a character
-// the code page cannot hold). A token that is not a column's whole value
+// memo -> utf8, any other field -> utf8 encoded in the table's code page
+// (DQ-0243; `ansi` only for a double-byte page the engine has no table for),
+// or 22018 for a character the code page cannot hold. A token that is not a column's whole value
 // (concatenated, compared) is refused 0A000. Without a scope (the CLI) no
 // token is recognised. The prefix carries a per-statement nonce.
 struct WideTextValue {

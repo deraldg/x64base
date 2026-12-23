@@ -245,6 +245,7 @@ CMD_VALIDATE,VALIDATE,command,public,cmd_VALIDATE,T
 CMD_VAR,VAR,command,public,cmd_VAR,T
 CMD_VDISK,VDISK,command,public,cmd_VDISK,T
 CMD_VERSION,VERSION,command,public,cmd_VERSION,T
+CMD_VIEW,VIEW,command,public,cmd_VIEW,T
 CMD_WA,WA,command,public,cmd_WAMREPORT,T
 CMD_WEB,WEB,command,public,cmd_WEB,T
 CMD_WHERE,WHERE,command,public,cmd_WHERE,T

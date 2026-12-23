@@ -261,6 +261,7 @@ inline const std::vector<Item>& catalog() {
         {"CASE", "CASE [USAGE|ON|OFF|STATUS]", "Inspect or control case-sensitivity behavior for comparisons and expression/predicate evaluation.", true},
         {"CHRISTMAS", "CHRISTMAS", "Display the DotTalk++ Christmas/holiday console splash screen.", true},
         {"HANUKKAH", "HANUKKAH", "Display the DotTalk++ Hanukkah menorah with its nine lit candles.", true},
+        {"VIEW", "VIEW [USAGE|LIST|ADD <name> AS SELECT ...|SHOW <name>|DROP <name>]", "Save a SELECT under a name in the current workspace and read it with SQLSEL like a table. A view holds no rows and is read-only.", true},
         {"HOLIDAYS", "HOLIDAYS [USAGE|LIST|ALL|<name>]", "List the ASCII holiday screens with their dates, or show one or all of them.", true},
         {"COBOL", "COBOL [USAGE|HELP]", "Display COBOL-oriented educational/demo material for historical data-processing context.", true},
         {"CODASYL", "CODASYL [USAGE|HELP]", "Display CODASYL/network-database educational/demo material for historical database context.", true},

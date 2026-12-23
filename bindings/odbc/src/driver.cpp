@@ -17,6 +17,7 @@
 #include "odbc_text.hpp"   // AIF-203 L2: one UTF-16 text type, converted at the API boundary
 #include "odbc_platform.hpp" // AIF-203 L2: the few OS calls (trace file, DSN keys, clock)
 #include "x64base_odbc_version.hpp"   // generated: version and flavor, set in CMakeLists.txt
+#include "cli/text_show.hpp"        // DQ-0243: stored C text by its table's code page
 #include "sqlsel/dml_context.hpp"   // WM-10b: byte values beside the SQL text
 #include "xindex/datetime_key.hpp"  // DQ-0250: the text of a T value, read one way
 #include <algorithm>
@@ -36,6 +37,7 @@
 #include <optional>
 #include <random>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -79,6 +81,7 @@ struct Handle {
     bool access_read_only = false;
     // WM-11: on a statement, each result column's base table (SELECT only).
     std::vector<std::string> base_tables;
+    std::string text_table;   // DQ-0243: Session::last_select_text_table
     std::vector<std::string> labels;   // AIF-201 U5b: stored captions, per column ("" = none)
     // 0.3.3: h.result is a catalog result set (SQLTables, SQLColumns...),
     // whose columns carry an exact nullable flag.
@@ -962,6 +965,20 @@ bool timestamp_struct(const std::string& value, SQL_TIMESTAMP_STRUCT& out) {
     out.fraction=SQLUINTEGER(ms%1000)*1000000u;
     return true;
 }
+// DQ-0243: a C or V cell as driver text, by the engine's one reading rule
+// (cli/text_show.hpp), the same the CLI shows and exports. A catalog row holds
+// names, not table text: those stay the process code page (MW1).
+wtext shown_text(const Handle& h, SQLUSMALLINT column, const std::string& stored) {
+    if(h.catalog_result) return x64odbc_platform::ansi_to_utf16(stored);
+    const auto shown=cli::shown_cell(h.result.columns[column-1],stored,h.text_table);
+    // 1252 through the driver's own table, which gives the five bytes 1252
+    // leaves undefined a value that can be written back (U+0081 ...), where
+    // the display rule shows U+FFFD.
+    if(shown==xbase::codepage::decode(xbase::codepage::kWindows1252,stored)) return x64text::cp1252_to_utf16(stored);
+    wtext out;
+    if(x64text::utf8_to_utf16(shown,out)) return out;
+    return x64odbc_platform::ansi_to_utf16(stored);   // a double-byte page the engine has no table for
+}
 SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
                     SQLPOINTER output, SQLLEN capacity, SQLLEN* indicator, bool chunks) {
     if (!h.result.ok || h.current_row >= h.result.rows.size()) return fail(&h,"24000",u"No current result row");
@@ -1071,10 +1088,10 @@ SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
             else if(value=="F" || value==".F." || value=="0") value="0";
             else return fail(&h,"22018",u"Invalid logical value");
         }
-        // Ruling 2026-12-15 PT (card "Windows code page (MW1)", ODBC 0.3.7):
-        // a C field read as SQL_C_WCHAR decodes as the process ANSI code page,
-        // the same path names and messages take since 0.3.6. Until 0.3.7 a
-        // byte above 0x7F was refused with 22018. Memo text stays UTF-8.
+        // DQ-0243 (owner card 2026-12-22 PT "Fix both now"): a C field read as
+        // SQL_C_WCHAR decodes by the engine's one reading rule, the page its
+        // TABLE names, not the machine's (MW1, 0.3.7 to 0.3.9). Memo text
+        // stays UTF-8. SQL_C_CHAR still hands over the stored bytes.
         // Lengths and SQLGetData offsets count SQLWCHAR units of the decoded
         // text, so a double-byte code page cannot split a character.
         const bool wide_ansi=type==SQL_C_WCHAR && source!='M' &&
@@ -1086,7 +1103,7 @@ SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
             if(source=='M') {
                 if(!x64text::utf8_to_utf16(value,utf16)) return fail(&h,"22018",u"Memo contains invalid UTF-8");
             } else {
-                utf16=x64odbc_platform::ansi_to_utf16(value);
+                utf16=shown_text(h,column,value);
             }
             const auto wide=x64text::to_sql<SQLWCHAR>(utf16);   // AIF-203 L2: SQLWCHAR units
             const size_t start=chunks ? offset : 0;
@@ -2069,7 +2086,53 @@ size_t top_level_where(const std::string& sql) {
 }
 std::string leading_verb(const std::string& sql);
 std::string new_wide_prefix();
-bool bind_markers(Handle& h, std::string& sql, ByteValues& bytes) {
+// DQ-0243. A Unicode value that is COMPARED has to become the bytes the table
+// holds: its code page, or UTF-8 in a table that names another page and holds
+// UTF-8 all the same (Chinook, Northwind). Before this the driver read and
+// compared both as the machine's page, wrong on both sides but consistent, and
+// a client that finds a row again by its old values (Access, .NET's command
+// builder) depended on that.
+//
+// The page of the table the statement names after UPDATE, FROM, INTO or JOIN;
+// nothing when it names none that opens, or several whose pages differ.
+std::optional<xbase::codepage::TablePage> statement_page(const x64odbc::Session& session, const std::string& sql) {
+    std::optional<xbase::codepage::TablePage> page;
+    std::vector<std::string> words;
+    std::string word;
+    const auto flush=[&]{ if(!word.empty()) { words.push_back(word); word.clear(); } };
+    for(size_t i=0;i<sql.size();++i) {
+        const char c=sql[i];
+        if(c=='\'') {                      // a literal is one word that names nothing
+            flush();
+            while(++i<sql.size() && sql[i]!='\'') {}
+            words.push_back("'");
+        } else if(c=='"') {                // a quoted name keeps its spaces
+            flush();
+            while(++i<sql.size() && sql[i]!='"') word+=sql[i];
+            flush();
+        } else if(std::isalnum(static_cast<unsigned char>(c)) || c=='_' || c=='$' || c=='.' || c=='/') word+=c;
+        else { flush(); if(c==',' || c=='(' || c==')') words.push_back(std::string(1,c)); }
+    }
+    flush();
+    const auto upper=[](std::string s){ for(auto& c:s) c=char(std::toupper(static_cast<unsigned char>(c))); return s; };
+    const auto add=[&](const std::string& name) {
+        xbase::codepage::TablePage found;
+        try { found=session.text_page(name); } catch(const std::exception&) { return true; }
+        const bool forced=found.source==xbase::codepage::Source::Override;
+        if(page && (page->page!=found.page || forced!=(page->source==xbase::codepage::Source::Override))) return false;
+        page=found; return true;
+    };
+    bool in_from=false;
+    for(size_t i=0;i<words.size();++i) {
+        const auto w=upper(words[i]);
+        const bool names=w=="UPDATE" || w=="INTO" || w=="JOIN" || w=="FROM";
+        if(w=="FROM") in_from=true;
+        else if(w=="WHERE" || w=="GROUP" || w=="ORDER" || w=="HAVING" || w=="SELECT") in_from=false;
+        if((names || (in_from && w==",")) && i+1<words.size() && words[i+1]!="(" && !add(words[i+1])) return std::nullopt;
+    }
+    return page;
+}
+bool bind_markers(Handle& h, const Handle& dbc, std::string& sql, ByteValues& bytes) {
     const auto markers=marker_positions(sql);
     if (markers.empty()) return true;
     // WM-10b: a byte value is stored only as the whole value of a binary memo
@@ -2079,6 +2142,8 @@ bool bind_markers(Handle& h, std::string& sql, ByteValues& bytes) {
     const auto verb=leading_verb(sql);
     const size_t where_at=verb=="UPDATE" ? top_level_where(sql) : std::string::npos;
     std::string out; size_t from=0;
+    std::optional<xbase::codepage::TablePage> page;   // DQ-0243, asked once, by the first value that needs it
+    bool page_asked=false;
     for (size_t i=0;i<markers.size();++i) {
         const auto number=static_cast<SQLUSMALLINT>(i+1);
         const auto it=h.params.find(number);
@@ -2092,12 +2157,13 @@ bool bind_markers(Handle& h, std::string& sql, ByteValues& bytes) {
         if (v.kind==ParamValue::Wide) {
             // 0.3.8 (MW1). Where a value is stored and the parameter is text,
             // the store step picks the bytes by the target column (memo UTF-8,
-            // C field ANSI code page); the SQL carries a token for it. Anywhere
-            // else (a WHERE, a number, a date) the value is the ANSI code page,
-            // which is how a C field compares and reads back.
+            // C field its table's code page); the SQL carries a token for it.
+            // Anywhere else (a WHERE, a number, a date) the value is the code
+            // page of the statement's table (DQ-0243, statement_page), or the
+            // ANSI code page when that is not one page.
             // Only a marker that IS the stored value -- after '=' / '(' / ',' and
             // before ',' / ')' / the WHERE / the end -- carries the token; one
-            // inside an expression (UPPER(?), ? || 'x') becomes ANSI text, as
+            // inside an expression (UPPER(?), ? || 'x') becomes code page text, as
             // in a WHERE, since the expression has to see the characters.
             const auto prev=sql.find_last_not_of(" \t\r\n",markers[i]? markers[i]-1 : 0);
             const auto next=sql.find_first_not_of(" \t\r\n",markers[i]+1);
@@ -2130,9 +2196,30 @@ bool bind_markers(Handle& h, std::string& sql, ByteValues& bytes) {
                 from=markers[i]+1;
                 continue;
             }
+            if (!page_asked) { page=statement_page(*dbc.session,sql); page_asked=true; }
+            const bool utf8_ok=x64text::utf16_to_utf8(v.wide,w.utf8);
+            if (page && xbase::codepage::supported(page->page))
+                w.ansi_ok=utf8_ok && xbase::codepage::encode(page->page,w.utf8,w.ansi);
             if (!w.ansi_ok) {
-                fail(&h,"22018",(u"The value has a character the ANSI code page cannot hold (parameter "+x64text::number(number)+u")").c_str());
+                fail(&h,"22018",(u"The value has a character the table's code page cannot hold (parameter "+x64text::number(number)+u")").c_str());
                 return false;
+            }
+            // `column = ?` and `column <> ?` also know the UTF-8 form, which a
+            // table without an override may hold: IN (page bytes, UTF-8 bytes).
+            const bool whole=next==std::string::npos || std::string_view("+-*/|%").find(sql[next])==std::string_view::npos;
+            const bool compared=verb!="INSERT" && (verb!="UPDATE" || (where_at!=std::string::npos && markers[i]>where_at));
+            const bool forced=page && page->source==xbase::codepage::Source::Override;
+            if (compared && whole && utf8_ok && !forced && w.utf8!=w.ansi && char_sql_type(it->second.sql_type) &&
+                markers[i]>0 && prev!=std::string::npos && prev>from) {
+                const char before_op=sql[prev-1];
+                const bool equal=sql[prev]=='=' && std::string_view("<>!=").find(before_op)==std::string_view::npos;
+                const bool differs=(sql[prev]=='>' && before_op=='<') || (sql[prev]=='=' && before_op=='!');
+                if (equal || differs) {
+                    out.append(sql,from,(equal ? prev : prev-1)-from);
+                    out+=(equal ? " IN (" : " NOT IN (")+text_literal(w.ansi)+", "+text_literal(w.utf8)+") ";
+                    from=markers[i]+1;
+                    continue;
+                }
             }
             v.kind=ParamValue::Text; v.text=std::move(w.ansi);
         }
@@ -2298,7 +2385,7 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
             }
         }
         ByteValues bytes; bytes.prefix=new_byte_prefix();
-        if(!bind_markers(h,sql,bytes)) return SQL_ERROR;
+        if(!bind_markers(h,*dbc,sql,bytes)) return SQL_ERROR;
         DriverTrace::note("sql",sql);
         const auto verb=leading_verb(sql);
         if(transaction_verb(verb))
@@ -2341,6 +2428,7 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
         h.result=std::move(result.rows); h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
         h.base_tables=dbc->session->last_select_base_tables();
         h.labels=dbc->session->last_select_labels();
+        h.text_table=dbc->session->last_select_text_table();
         h.catalog_result=false;
         for(const auto& d:result.diagnostics) if(!d.is_error())
             h.diagnostics.push_back({d.sqlstate(),x64odbc_platform::ansi_to_utf16(d.text)});

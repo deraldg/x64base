@@ -32,6 +32,7 @@
 //   DESCRIBE DATABASE <dir> [AS JSON]
 //   DESCRIBE AGENT <name> [AS JSON]
 //   DESCRIBE FUNCTION <name> [AS JSON]
+//   DESCRIBE COMMAND <name> [AS JSON]
 //   DESCRIBE EXPR <expression> [AS JSON]
 //   DESCRIBE SQLSEL SELECT ... [FIT <cols>x<rows>] [AS JSON]
 //   DESCRIBE USAGE
@@ -65,6 +66,12 @@
 //   width comes from, and the summary, syntax and examples HELP has. The types
 //   are declared in cli/expr/function_signature.hpp; the evaluator does not
 //   read them. A DEFFN function reports its argument counts only.
+//   COMMAND <name> (DQ-0069) reports the forms a command accepts, read from its
+//   usage contract in the HELP store: the fixed words, the blanks to fill in,
+//   which may be left out or repeated, and the allowed values where the usage
+//   line lists them. It also says what the command changes (effect, mutates).
+//   A usage line it cannot read is reported as text with the reason, never
+//   guessed at. A new form shows after the next CMDHELP BUILD.
 //   EXPR <expression> (D4) reports what an expression over the current table
 //   returns: type, width, whether it can be NULL, and the fields it reads. It
 //   reads the field list, never a row, and refuses an expression that cannot
@@ -104,6 +111,7 @@
 #include <nlohmann/json.hpp>
 
 #include "cli/agents.hpp"
+#include "cli/describe_command.hpp"
 #include "cli/describe_database.hpp"
 #include "cli/describe_function.hpp"
 #include "cli/describe_query.hpp"
@@ -154,6 +162,7 @@ void print_describe_usage()
     cli::cmdout::print_line("                               LMDB envs, relations, primary key, rule bindings (read-only)");
     cli::cmdout::print_line("  DESCRIBE AGENT <name> [AS JSON]   an agent object's contract (AIF-204)");
     cli::cmdout::print_line("  DESCRIBE FUNCTION <name> [AS JSON]   an expression function: argument types, result type and width");
+    cli::cmdout::print_line("  DESCRIBE COMMAND <name> [AS JSON]   the forms a command accepts, their blanks, and what it changes");
     cli::cmdout::print_line("  DESCRIBE EXPR <expression> [AS JSON]   what an expression over the current table returns;");
     cli::cmdout::print_line("                               reads no row");
     cli::cmdout::print_line("  DESCRIBE SQLSEL SELECT ... [FIT <cols>x<rows>] [AS JSON]   a query's columns; the query runs,");
@@ -609,6 +618,30 @@ void cmd_DESCRIBE(xbase::DbArea& area, std::istringstream& is)
         return;
     }
 
+    // DQ-0069: DESCRIBE COMMAND <name>. A name may have two words (SET ORDER). A
+    // table whose alias is COMMAND is still described by the bare form.
+    if (tok.size() > 1 && desc_upper(tok[0]) == "COMMAND") {
+        if (want_fit) {
+            refuse("FIT is for tables; a command has no fields to lay out.");
+            return;
+        }
+        if (!table_out.empty()) {
+            refuse("AS TABLE is for one table's fields; use DESCRIBE COMMAND <name> AS JSON.");
+            return;
+        }
+        std::string name = tok[1];
+        for (std::size_t i = 2; i < tok.size(); ++i) name += " " + tok[i];
+        nlohmann::ordered_json doc;
+        std::string err;
+        if (!cli::describecmd::describe_command(name, doc, err)) {
+            refuse(err);
+            return;
+        }
+        if (as_json) print_document(doc);
+        else         cli::describecmd::print_command_text(doc);
+        return;
+    }
+
     if (tok.size() > 1) {
         const std::string k = desc_upper(tok[0]);
         if (k == "FUNCTION") {
@@ -633,6 +666,10 @@ void cmd_DESCRIBE(xbase::DbArea& area, std::istringstream& is)
         if (slot < 0) {
             if (desc_upper(tok[0]) == "FUNCTION") {
                 refuse("FUNCTION needs one name: DESCRIBE FUNCTION <name> [AS JSON].");
+                return;
+            }
+            if (desc_upper(tok[0]) == "COMMAND") {
+                refuse("COMMAND needs a name: DESCRIBE COMMAND <name> [AS JSON].");
                 return;
             }
             if (desc_upper(tok[0]) == "EXPR") {

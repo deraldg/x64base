@@ -1,6 +1,7 @@
 # Views saved in a workspace -- scope, V1
 
-- Status: PROPOSED 2026-12-22 PT. Scope only; no code until the owner approves.
+- Status: APPROVED 2026-12-22 PT, V-a to V-i as recommended (owner card: "Yes,
+  save in the workspace"). Step 1 built 2026-12-22 PT; steps 2 to 4 not started.
 - Item: DQ-0263. Lane: AIF-120 (workspaces and minidbs).
 - Owner, 2026-12-22 PT: a saved workspace holds "not the contents (that IS the
   minidb) but the metadata. I can also save the relations, it's just another
@@ -40,9 +41,9 @@ Two facts shape the design:
 Outside: SQL's `CREATE VIEW`; SQLite and PostgreSQL store the text in the
 database's own catalog; Visual FoxPro stored views in the database container.
 
-## Choices to approve
+## Choices (all approved 2026-12-22 PT)
 
-| | Choice | Recommended |
+| | Choice | Ruling |
 | --- | --- | --- |
 | V-a | Name | `VIEW`, the SQL word. `WORKVIEW` stays reserved for a viewer |
 | V-b | Commands | `VIEW ADD <name> AS SELECT ...`, `VIEW LIST`, `VIEW SHOW <name>`, `VIEW DROP <name>`. Reading one is a plain `SQLSEL SELECT` |
@@ -62,7 +63,10 @@ see views later, a per-database list can be added beside this one.
 ## Steps, each its own PR
 
 1. **VIEW commands and lookup.** SQLSEL finds a view name the way it finds a
-   WITH name. A query that names no view runs as before.
+   WITH name. A query that names no view runs as before. BUILT: `VIEW`
+   (`src/cli/cmd_view.cpp`), spec `WORKSPACE_VIEWS`. A name is found through the
+   current area's workspace, as a table is, so an empty current area finds
+   neither.
 2. **Save and load.** The workspace line, and a minidb that is loaded in RAM and
    answers from its packed tables.
 3. **Proof on Cascade ERP.** The six views that run today, live, compared row by

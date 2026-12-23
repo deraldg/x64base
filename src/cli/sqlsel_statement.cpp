@@ -86,6 +86,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableA
 #include "tuple_types.hpp"
 #include "cli/expr/value_eval.hpp"
 #include "cli/expr/exact_number.hpp"   // DQ-0250: digits compared exactly
+#include "cli/expr/exact_decimal.hpp"  // DQ-0235: exact decimal keys
 #include "cli/expr/api.hpp"
 #include "expr_tuple_glue.hpp"
 #include "xindex/attach.hpp"
@@ -120,6 +121,9 @@ namespace sqlsel {
 // TPC-DS round 1 (2026-12-11): runs a pending WITH name or derived table the
 // first time the statement reads it. Defined beside register_relation.
 const QueryResult* materialize_pending_relation(QueryExecution& execution, const std::string& key);
+// DQ-0263: registers the workspace's view `name` as a pending relation. False
+// when there is no such view, or an open table of that name hides it.
+bool register_view(QueryExecution& execution, const std::string& name, const std::string& key);
 } // namespace sqlsel
 namespace {
 struct QueryExecution {
@@ -156,16 +160,25 @@ struct QueryExecution {
         std::vector<std::string> columns;    // a column list, or empty
         std::string label;                   // "WITH name" / "derived table alias"
         bool running = false;                // guards a name that reads itself
+        bool view = false;                   // DQ-0263: a view of the workspace
     };
     std::unordered_map<std::string, std::shared_ptr<PendingRelation>> pending_relations;
+    // DQ-0263: views. A view's rows are kept for the whole statement, so one
+    // read twice (also by another view) runs once. views_running is the chain
+    // being run now, which is how a circle is seen. views_hidden: warned once.
+    std::unordered_map<std::string, std::shared_ptr<sqlsel::QueryResult>> view_results;
+    std::vector<std::string> views_running;
+    std::unordered_set<std::string> views_hidden;
     static std::string relation_key(const std::string& name) {
         std::string key = name;
         for (char& c : key) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
         return key;
     }
-    bool is_relation(const std::string& name) const {
+    // A WITH name or derived table first, then a view of the workspace.
+    bool is_relation(const std::string& name) {
         const std::string key = relation_key(name);
-        return relations.count(key) != 0 || pending_relations.count(key) != 0;
+        if (relations.count(key) != 0 || pending_relations.count(key) != 0) return true;
+        return context.find_view && sqlsel::register_view(*this, name, key);
     }
     // The relation's rows, run now if still pending; null when `name` is not a
     // relation or running it failed (its refusal is already reported).
@@ -200,6 +213,7 @@ QueryExecution cli_execution() {
     QueryExecution result;
     result.cli = &sqlsel::detail::cli_hooks();
     result.context.resolve_table = sqlsel::detail::resolve_sqlsel_area;
+    result.context.find_view = sqlsel::detail::find_workspace_view;   // DQ-0263
     // WM-3b: reads lock under the DML context's owner, so a SELECT inside a
     // transaction is recognised as the holder of that transaction's tables.
     result.context.lock_owner = ::sqlsel::dml_context_owner(::sqlsel::current_dml_context());
@@ -6423,6 +6437,7 @@ bool project_query_expressions(const std::string& select_list,
         std::optional<std::size_t> direct;
         std::unique_ptr<dottalk::expr::Expr> expression;
         char type = 'C';
+        bool exact = false;   // DQ-0235: the printed digits are the value
     };
     if (trim(select_list) == "*") {
         result = source;
@@ -6565,6 +6580,8 @@ bool project_query_expressions(const std::string& select_list,
         for (Plan& plan : plans) {
             if (plan.expression) {
                 plan.type = projected_expression_type(plan.expression.get(), &typing_view);
+                plan.exact = plan.type == 'N' &&
+                             dottalk::expr::exact_number_type(typing_view, plan.expression.get());
             }
         }
     }
@@ -6583,6 +6600,7 @@ bool project_query_expressions(const std::string& select_list,
             continue;
         }
         result.columns.push_back({plan.label, -1, plan.label, plan.type, 0, 0});
+        result.columns.mut().back().exact_digits = plan.exact;
     }
     // PERF-1a: build the view only when some select-list item is an
     // expression -- an all-direct projection was paying three row copies per
@@ -8066,7 +8084,10 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
     // after this point reads a source row's own column list (columns resolve
     // through source.columns), so the per-row lists are dropped once here.
     bool row_columns_dropped = false;
-    const auto materialize_argument = [&](AggregateItem& item) -> bool {
+    // group_key: the values are compared and printed, not summed, so an exact
+    // expression keeps its exact digits (DQ-0235 step 1). An aggregate's
+    // argument still goes through PreparedNumeric's doubles (step 2).
+    const auto materialize_argument = [&](AggregateItem& item, bool group_key = false) -> bool {
         auto compiled = dottalk::expr::compile_where(item.source);
         if (!compiled) {
             diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile aggregate argument '" << item.source
@@ -8118,8 +8139,10 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             auto& first = source.rows.front();
             if (first.cell_kinds.empty()) first.cell_kinds.assign(first.values.size(), dottalk::TupleCellKind::Present);
             swap_in(first);
-            column.ftype = projected_expression_type(
-                compiled.program.get(), &materialize_view_ctx.view_for(scratch));
+            const dottalk::expr::RecordView& typing_view = materialize_view_ctx.view_for(scratch);
+            column.ftype = projected_expression_type(compiled.program.get(), &typing_view);
+            column.exact_digits = group_key && column.ftype == 'N' &&
+                                  dottalk::expr::exact_number_type(typing_view, compiled.program.get());
             swap_in(first);
         }
         // CG-1 (DQ-0245): the column copy answered this argument (pure + - * /
@@ -8130,7 +8153,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             column.ftype = projected_expression_type(compiled.program.get());
         if (column.ftype == 'N') column.fdec = 6;   // computed values print %.6f
         PreparedNumeric prepared;
-        const bool use_prepared = prepared.prepare(compiled.program.get(), scratch);
+        const bool use_prepared = !column.exact_digits && prepared.prepare(compiled.program.get(), scratch);
         for (auto& row : source.rows) {
             if (row.cell_kinds.empty()) {
                 row.cell_kinds.assign(row.values.size(), dottalk::TupleCellKind::Present);
@@ -8199,7 +8222,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 }
                 AggregateItem key_item;
                 key_item.source = group_expression;
-                if (!materialize_argument(key_item)) return true;
+                if (!materialize_argument(key_item, true)) return true;
                 std::size_t position = 0;
                 if (!resolve_result_column(source, key_item.source, position, error, aggregate_table)) {
                     diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << error << ".\n";
@@ -8208,19 +8231,25 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 // A whole-number key (a year, a month) prints as one.
                 auto& key_column = source.columns.mut()[position];
                 if (key_column.ftype == 'N') {
+                    // Read by its digits (DQ-0235): as a double, a key past 15
+                    // digits looked whole and lost its last ones.
+                    const auto whole_text = [](const std::string& v, std::string& out) {
+                        dottalk::expr::ExactDecimal d;
+                        if (!dottalk::expr::parse_exact_decimal(v, d)) return false;
+                        out = dottalk::expr::exact_to_text(d);
+                        return out.find('.') == std::string::npos;
+                    };
                     bool whole = true;
+                    std::string text;
                     for (const auto& row : source.rows) {
-                        const std::string v = trim(row.values[position]);
-                        if (v.empty()) continue;
-                        try { const double d = std::stod(v); if (d != std::floor(d)) { whole = false; break; } }
-                        catch (...) { whole = false; break; }
+                        if (trim(row.values[position]).empty()) continue;
+                        if (!whole_text(row.values[position], text)) { whole = false; break; }
                     }
                     if (whole) {
                         key_column.fdec = 0;
                         for (auto& row : source.rows) {
-                            const std::string v = trim(row.values[position]);
-                            if (v.empty()) continue;
-                            try { row.values[position] = std::to_string(static_cast<long long>(std::stod(v))); } catch (...) {}
+                            if (!trim(row.values[position]).empty() && whole_text(row.values[position], text))
+                                row.values[position] = text;
                         }
                     }
                 }
@@ -9106,10 +9135,97 @@ bool register_relation(QueryExecution& execution, const std::string& name, Query
     return true;
 }
 
+bool register_view(QueryExecution& execution, const std::string& name, const std::string& key) {
+    const std::string* text = execution.context.find_view(name);
+    if (!text) return false;
+    const xbase::DbArea* table =
+        execution.context.resolve_table ? execution.context.resolve_table(name) : nullptr;
+    if (table && table->isOpen()) {
+        if (execution.views_hidden.insert(key).second)
+            diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << name
+                << " is an open table and also a view; the table is read.\n";
+        return false;
+    }
+    auto pending = std::make_shared<QueryExecution::PendingRelation>();
+    pending->body = *text;
+    pending->label = "view " + name;
+    pending->view = true;
+    execution.pending_relations[key] = std::move(pending);
+    return true;
+}
+
+// A view's text means what it meant when it was added: it sees the open tables
+// and the other views, never the WITH names or derived tables of the statement
+// that reads it. Which fields to decode is worked out from the view's own text.
+struct ViewScope {
+    QueryExecution& execution;
+    decltype(QueryExecution::relations) relations;
+    decltype(QueryExecution::pending_relations) pending;
+    bool all_fields;
+    std::unordered_set<std::string> referenced_fields;
+    ViewScope(QueryExecution& e, const std::string& key, const std::string& body)
+        : execution(e), relations(std::move(e.relations)), pending(std::move(e.pending_relations)),
+          all_fields(e.all_fields), referenced_fields(std::move(e.referenced_fields)) {
+        e.relations.clear();
+        e.pending_relations.clear();
+        e.referenced_fields.clear();
+        if (e.cli || e.context.decode_field)
+            e.all_fields = !statement_field_references(body, e.referenced_fields);
+        e.views_running.push_back(key);
+    }
+    ~ViewScope() {
+        execution.views_running.pop_back();
+        execution.relations = std::move(relations);
+        execution.pending_relations = std::move(pending);
+        execution.all_fields = all_fields;
+        execution.referenced_fields = std::move(referenced_fields);
+    }
+    ViewScope(const ViewScope&) = delete;
+    ViewScope& operator=(const ViewScope&) = delete;
+};
+
+const QueryResult* materialize_view(QueryExecution& execution, const std::string& key,
+                                    const std::string& body, const std::string& label) {
+    const auto done = execution.view_results.find(key);
+    if (done == execution.view_results.end()) {
+        const auto& chain = execution.views_running;
+        if (std::find(chain.begin(), chain.end(), key) != chain.end()) {
+            std::string path;
+            for (const auto& name : chain) path += name + " -> ";
+            diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: " << label
+                << " reads itself (" << path << key << ").\n";
+            return nullptr;
+        }
+        QueryResult rows;
+        bool ran = false;
+        {
+            const ViewScope scope(execution, key, body);
+            ran = try_execute_select(execution, body, &rows) && rows.ok;
+        }
+        if (!ran) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << label << " failed.\n";
+            return nullptr;
+        }
+        const std::size_t count = rows.rows.size();
+        std::string error;
+        if (!register_relation(execution, key, std::move(rows), {}, error)) {
+            diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: " << label << ": " << error << ".\n";
+            return nullptr;
+        }
+        execution.view_results[key] = execution.relations[key];
+        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << label << " run once -- "
+            << count << " row(s), kept in memory for the statement.\n";
+    }
+    execution.relations[key] = execution.view_results[key];
+    execution.pending_relations.erase(key);
+    return execution.relations[key].get();
+}
+
 const QueryResult* materialize_pending_relation(QueryExecution& execution, const std::string& key) {
     const auto it = execution.pending_relations.find(key);
     if (it == execution.pending_relations.end()) return nullptr;
     const auto pending = it->second;   // keep it alive while it runs
+    if (pending->view) return materialize_view(execution, key, pending->body, pending->label);
     if (pending->running) {
         diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: " << pending->label
             << " reads itself; recursive WITH is not supported.\n";
@@ -12961,6 +13077,15 @@ xbase::DbArea* dml_resolve_table(const std::string& name) {
     return context.resolve ? context.resolve(name) : nullptr;
 }
 
+// DQ-0263, choice V-g: a view is read-only.
+bool dml_refuse_view(const std::string& name) {
+    const DmlContext& context = current_dml_context();
+    if (!context.cli || !context.cli->find_view(name)) return false;
+    dml_error(DiagnosticCode::Unsupported) << "SQLSEL: '" << name
+        << "' is a view, and a view is read-only. Change the table it reads.\n";
+    return true;
+}
+
 detail::CliScopePtr dml_restore_cursors() {
     DmlContext& context = current_dml_context();
     return context.cli ? context.cli->restore_cursors() : nullptr;
@@ -13697,7 +13822,7 @@ bool evaluate_store_expression(const std::string& expression,
         return false;
     }
     // ODBC 0.3.8 (MW1): a Unicode parameter becomes the target's bytes here,
-    // the first point that knows the target: UTF-8 for a text memo, the ANSI
+    // the first point that knows the target: UTF-8 for a text memo, the table's
     // code page for any other field (22018 when the code page cannot hold a
     // character). Only as a column's whole value; inside an expression the
     // token would be compared or concatenated as text, so that is refused.
@@ -13712,13 +13837,20 @@ bool evaluate_store_expression(const std::string& expression,
         if (memo && !field_is_binary_memo(area, field1)) {
             value = wide->utf8;
         } else if (!memo) {
-            if (!wide->ansi_ok) {
+            // DQ-0243: the bytes are the TABLE's code page, the one the field
+            // is read back in, not the machine's. A page this build has no
+            // table for (double-byte) keeps the machine's.
+            const auto page = xbase::codepage::table_page(area.filename());
+            std::string stored;
+            const bool known = xbase::codepage::supported(page.page);
+            if (known ? !xbase::codepage::encode(page.page, wide->utf8, stored) : !wide->ansi_ok) {
                 out_code = DiagnosticCode::InvalidCharacterValue;
-                error = name + ": the value has a character the ANSI code page cannot hold; "
+                error = name + ": the value has a character the table's code page (" +
+                        xbase::codepage::label(page.page) + ") cannot hold; "
                         "a character field stores that code page (use a memo field for any Unicode text)";
                 return false;
             }
-            value = wide->ansi;
+            value = known ? std::move(stored) : wide->ansi;
         }
     }
     // WM-10b: a byte value goes into a binary memo column, whole, and nowhere
@@ -14374,6 +14506,7 @@ bool execute_insert_statement(const std::string& statement) {
     }
     table.area = dml_resolve_table(table.name);
     if (!table.area) {
+        if (dml_refuse_view(table.name)) return true;
         dml_error(DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table.name << "' is not open in the current workspace.\n";
         return true;
     }
@@ -14502,6 +14635,7 @@ bool execute_update_statement(const std::string& statement) {
     }
     table.area = dml_resolve_table(table.name);
     if (!table.area) {
+        if (dml_refuse_view(table.name)) return true;
         dml_error(DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table.name << "' is not open in the current workspace.\n";
         return true;
     }
@@ -14645,6 +14779,7 @@ bool execute_delete_statement(const std::string& statement) {
     }
     table.area = dml_resolve_table(table.name);
     if (!table.area) {
+        if (dml_refuse_view(table.name)) return true;
         dml_error(DiagnosticCode::UnknownTable) << "SQLSEL: table '" << table.name << "' is not open in the current workspace.\n";
         return true;
     }

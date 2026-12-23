@@ -124,6 +124,22 @@ int main()
     CHECK(!cp::set_override(a.string(), 932, err));
     CHECK(cp::table_page(a.string()).page == 1250);
 
+    // Unicode text back to a page's bytes: every byte of every page returns.
+    for (const int page : {437, 850, 852, 866, 1250, 1251, 1252, 1253, 1254, 1255, 1256}) {
+        std::string bytes, back;
+        for (int b = 0x20; b <= 0xFF; ++b)
+            if (b < 0x80 || cp::unit(page, static_cast<unsigned char>(b))) bytes.push_back(static_cast<char>(b));
+        CHECK(cp::encode(page, cp::decode(page, bytes), back) && back == bytes);
+    }
+    std::string enc;
+    CHECK(cp::encode(850, "Guaran\xC3\xA1", enc) && enc == "Guaran\xA0");
+    CHECK(cp::encode(cp::kUtf8, "Guaran\xC3\xA1", enc) && enc == "Guaran\xC3\xA1");
+    CHECK(cp::encode(1252, "\xC2\x81", enc) && enc == "\x81");   // a byte 1252 leaves undefined
+    CHECK(!cp::encode(850, "\xC5\x81", enc));                    // no L-stroke in DOS 850
+    CHECK(!cp::encode(1252, "\xF0\x9F\x98\x80", enc));
+    CHECK(!cp::encode(1252, "Guaran\xE1", enc));                 // not UTF-8
+    CHECK(!cp::encode(932, "\xC3\xA1", enc));                    // no table for a double-byte page
+
     // A new table gets the header byte and the override; a stale one goes.
     make_dbf(b, 0x03);
     CHECK(cp::carry(a.string(), b.string(), err));
