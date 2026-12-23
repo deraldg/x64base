@@ -786,7 +786,12 @@ endif()
 # compiled into the exe, as dottalk_bbsd compiles path_state/path_resolver, so the root
 # xindex target is not changed. Build BY NAME: cmake --build build --target x64base_sqld
 option(DOTTALK_BUILD_SQLD "Build the x64base SQL server (x64base_sqld, AIF-196)" ON)
-if (DOTTALK_BUILD_SQLD AND NOT TARGET x64base_sqld)
+# The session and the SQL core link xindex, which an index-free build
+# (DOTTALK_INDEX_MODE=NONE, the core presets) does not have, so that build has no
+# SQL server. Found by the first development CI run (DQ-0261).
+if (DOTTALK_BUILD_SQLD AND NOT TARGET xindex)
+    message(STATUS "x64base_sqld: not built (this build has no xindex)")
+elseif (DOTTALK_BUILD_SQLD AND NOT TARGET x64base_sqld)
     include("${CMAKE_SOURCE_DIR}/cmake/X64baseSqlselCore.cmake")
     include("${CMAKE_SOURCE_DIR}/cmake/X64baseSession.cmake")
     x64base_add_sqlsel_core(sqld_sqlsel_core "${CMAKE_SOURCE_DIR}")
