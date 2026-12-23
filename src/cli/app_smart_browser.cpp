@@ -68,6 +68,7 @@
 #include "set_relations.hpp"
 #include "workareas.hpp"
 #include "expr_tuple_glue.hpp"
+#include "cli/text_show.hpp"   // DQ-0243
 
 namespace {
 
@@ -165,7 +166,7 @@ static void print_tuple_row(const dottalk::TupleRow& r) {
     }
     for (size_t i = 0; i < r.columns.size() && i < r.values.size(); ++i) {
         if (i) std::cout << " | ";
-        std::cout << r.columns[i].name << "=" << (r.values[i].empty() ? "\"\"" : r.values[i]);
+        std::cout << r.columns[i].name << "=" << (r.values[i].empty() ? "\"\"" : cli::shown_cell(r.columns[i], r.values[i]));
     }
     std::cout << "\n";
 }

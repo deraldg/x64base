@@ -33,7 +33,9 @@ integrity are outside this check.
 | `parsers/`, `reconcile/`, `validate/` | Transcript parsing, reconciliation, and staging validation tools; review input contracts and output paths first |
 | `baseline/`, `diff/`, `disposition/`, `review/` | Snapshot comparison and review workflows; acceptance steps change evidence state |
 | `dd-status.ps1` | Wrapper writes reports and can run acceptance-artifact closure. Its interpreter defaults and baseline pointer need checking before use. |
-| `catalog/` | Historical catalog construction, source patching, promotion, rebuild, and proof-stage generators. Review each exact script; some generate execution scripts that copy/remove active artifacts. Not a general refresh API. |
+| `catalog/legacy_move.py` | The 2026-12-22 move of the DD* rows into DATA_DICTIONARY_* (DQ-0097): `build` writes a new folder only, `check` compares every row and cell, `frozen` guards the DD* record and runs in the gate tests. |
+| `catalog/ddict_feed.py` | Builds and checks the versioned dictionary feed from `ddict_export`; output folders must be new. |
+| `catalog/` (the rest) | Historical catalog construction, source patching, promotion, rebuild, and proof-stage generators. Review each exact script; some generate execution scripts that copy/remove active artifacts. Not a general refresh API. |
 
 The machine inventory records declared command-line options without treating them
 as safety guarantees. An individual steward is not established by the filename;

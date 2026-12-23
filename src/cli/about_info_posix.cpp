@@ -8,6 +8,7 @@
 // status: supported
 
 #include "xbase/about_info.hpp"
+#include "cli/vdisk_config.hpp"   // physical_ram_bytes (G8: one RAM probe)
 
 #include <arpa/inet.h>
 #include <netdb.h>
@@ -108,18 +109,11 @@ namespace about_info
         return static_cast<unsigned int>(n);
     }
 
+    // Memory budget B3 (gap G8): one physical-RAM probe for the engine, the
+    // same number VDISK and SET MEMORY use.
     unsigned long long installed_ram_bytes()
     {
-        const long pages = sysconf(_SC_PHYS_PAGES);
-        const long page_size = sysconf(_SC_PAGE_SIZE);
-
-        if (pages <= 0 || page_size <= 0)
-        {
-            return 0;
-        }
-
-        return static_cast<unsigned long long>(pages) *
-               static_cast<unsigned long long>(page_size);
+        return static_cast<unsigned long long>(dottalk::vdisk::physical_ram_bytes());
     }
 
     std::string path_root_of(const std::string& path)

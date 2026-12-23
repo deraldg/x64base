@@ -50,6 +50,7 @@
 #include "cli/workarea_cursor_restore.hpp"
 #include "filters/filter_registry.hpp"
 #include "sqlite/sqlite_adapter.hpp"
+#include "xbase/code_page.hpp"
 
 namespace fs = std::filesystem;
 namespace sq = dottalk::sqlite;
@@ -358,6 +359,7 @@ bool export_area_to_sqlite(xbase::DbArea& area,
                     blobTally.add(i, raw);
                 }
             }
+            raw = xbase::codepage::field_text(area, f1, std::move(raw));   // UTF-8, as SQLite text must be (DQ-0243)
             if (!to_cell(fields[i], raw, is_null, cells[i], why)) {
                 bad_row = rowno; bad_field = fields[i].name; return false;
             }

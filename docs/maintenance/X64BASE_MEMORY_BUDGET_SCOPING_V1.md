@@ -379,6 +379,19 @@ share reached in this session, and the VDISK budget beside it.
 | B6 | External merge sort spill: SORT TO, INDEX ON, ORDER BY | cmd_sort, xindex builds, SQLSEL order |
 | B7 | Hash spill for GROUP BY / JOIN (only if B4's refusals show real need) | SQLSEL |
 
+**B3 as built (2026-12-22 PT, DQ-0260, owner "Start it").** `SET MEMORY`,
+`SET MEMORY <MB>|AUTO`, `SET MEMORY DEFAULT [<MB>|AUTO]`, `SET MEMORY STATUS`
+and `DOTTALK_MEMORY_MB=<MB>|AUTO` (read once at start; a bad value is ignored
+and named in STATUS). Code: `src/cli/memory_budget.cpp`, the `SET MEMORY`
+branch of `cmd_set.cpp`. An explicit size outside 128 MB .. physical RAM is
+refused with the limit named, never clamped (the SET COMMIT CHUNK rule).
+STATUS prints the budget and its source, the four shares, "enforced: no", the
+default, and the limits still in force (table buffer cap, COMMIT chunk, the
+4 MB bulk read block) plus the VDISK budget and the 60% warning (M-i). ABOUT's
+installed-RAM line now reads the same probe as VDISK (G8). Nothing obeys the
+number yet: B4..B7 apply it, each with its own go. Spec MEMBUDGET
+(explicit-run).
+
 **Core scope check.** No phase plans an edit in `src/xbase`. B6 touches the
 index builders in `src/xindex`, and the bulk chunk constant is in
 `src/xbase/dbf_file.cpp:630` (left fixed by M-j). If any phase finds it needs

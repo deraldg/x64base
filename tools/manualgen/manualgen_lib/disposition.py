@@ -48,6 +48,7 @@ REVIEW_DISPOSITIONS = {
     "EDU|EVALUATE": _d("INCLUDE_WITH_RUNTIME_EVIDENCE", rationale="Active public SYSCMD identity exists."),
     "EDU|FORMULA": _d("INCLUDE_WITH_RUNTIME_EVIDENCE", rationale="Active public SYSCMD identity exists."),
     "EDU|HANUKKAH": _d("INCLUDE_WITH_RUNTIME_EVIDENCE", rationale="Active public SYSCMD identity exists."),
+    "EDU|HOLIDAYS": _d("INCLUDE_WITH_RUNTIME_EVIDENCE", rationale="Registered command (src/cli/shell_commands.cpp); lists and prints the holiday screens."),
     "EDU|IDX": _d("INCLUDE_WITH_RUNTIME_EVIDENCE", rationale="Active public SYSCMD identity exists."),
     "EDU|NORMALIZE": _d("INCLUDE_WITH_RUNTIME_EVIDENCE", rationale="Active public SYSCMD identity exists."),
     "EDU|SIX": _d("INCLUDE_WITH_RUNTIME_EVIDENCE", rationale="Active public SYSCMD identity exists."),

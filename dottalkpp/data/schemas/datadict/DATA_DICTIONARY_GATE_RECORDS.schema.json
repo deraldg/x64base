@@ -1,0 +1,35 @@
+{
+ "version": "1.0",
+ "name": "DATA_DICTIONARY_GATE_RECORDS",
+ "table": "DATA_DICTIONARY_GATE_RECORDS",
+ "encoding": "UTF-8",
+ "date_policy": "ISO",
+ "null_policy": "EMPTY_AS_EMPTY",
+ "logical_policy": "TF",
+ "fields": [
+  {
+   "name": "GATE_RECORD_ID",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "RUN_RECORD_ID",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "GATE_NAME",
+   "type": "C",
+   "length": 128
+  },
+  {
+   "name": "GATE_STATUS_CODE",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "GATE_DETAIL_TEXT",
+   "type": "M"
+  }
+ ]
+}

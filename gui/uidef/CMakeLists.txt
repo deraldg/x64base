@@ -362,6 +362,7 @@ if(UIDEF_BUILD_WORKBENCH)
   add_executable(arctictalk_workbench WIN32 "${_wb_cpp}" wx_workbench.cpp
     ui_text_settings.cpp   # one text size for the house apps (owner 2026-12-19)
     uidef_grid.cpp         # shared grids phase 2 (DQ-0132): the Cascade app's grid
+    wx_agent_chart.cpp     # agent objects A2 (AIF-204): Agents menu, chart dialog, output window
     workbench_metadata_server.cpp   # metadata viewer M5b (DQ-0095): the Metadata page over x64base_sqld
     "${DOTTALK_ROOT}/src/gui/core/localization.cpp")
   target_link_libraries(arctictalk_workbench PRIVATE uidef_data_session uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})

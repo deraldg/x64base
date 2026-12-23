@@ -9,6 +9,8 @@
 
 #include "xbase/fpt_reader.hpp"
 
+#include "xbase/code_page.hpp"   // the shared code page tables (DQ-0243)
+
 #include <cctype>
 #include <fstream>
 #include <limits>
@@ -131,22 +133,6 @@ std::uint8_t table_language_driver(const std::string& dbf_path)
     return h[29];
 }
 
-namespace {
-// cp1252 0x80-0x9F; 0 marks the five undefined bytes. 0xA0-0xFF are Latin-1.
-const std::uint16_t kCp1252High[32] = {
-    0x20AC, 0,      0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
-    0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0,      0x017D, 0,
-    0,      0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
-    0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0,      0x017E, 0x0178,
-};
-void put_utf8(std::string& out, std::uint32_t cp) {
-    if (cp < 0x80) { out.push_back(char(cp)); }
-    else if (cp < 0x800) { out.push_back(char(0xC0 | (cp >> 6))); out.push_back(char(0x80 | (cp & 0x3F))); }
-    else { out.push_back(char(0xE0 | (cp >> 12))); out.push_back(char(0x80 | ((cp >> 6) & 0x3F)));
-           out.push_back(char(0x80 | (cp & 0x3F))); }
-}
-} // namespace
-
 bool text_to_utf8(const std::string& bytes, std::uint8_t language_driver,
                   std::string& out, std::string& err)
 {
@@ -160,12 +146,11 @@ bool text_to_utf8(const std::string& bytes, std::uint8_t language_driver,
                   std::to_string(language_driver) + " (only 0x03 cp1252 is decoded)";
             return false;
         }
-        const std::uint32_t cp = b >= 0xA0 ? b : kCp1252High[b - 0x80];
-        if (!cp) {
+        if (!codepage::unit(codepage::kWindows1252, b)) {
             err = "byte " + std::to_string(b) + " is undefined in cp1252";
             return false;
         }
-        put_utf8(out, cp);
+        out += codepage::decode(codepage::kWindows1252, std::string_view(&bytes[i], 1));
     }
     return true;
 }

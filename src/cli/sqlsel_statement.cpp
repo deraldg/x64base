@@ -34,6 +34,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableA
 #include "sqlsel/dml_context.hpp"
 #include "sqlsel/interrupt.hpp"   // DQ-0051: statement timeout / cancel check points
 #include "sqlsel/blob_sql.hpp"    // DQ-0084 B2: X'..' literals and the B-h BLOB-use refusals
+#include "cli/text_show.hpp"   // DQ-0243
 #include "sqlsel_cli_hooks.hpp"   // WM-3c: CLI-only operations, by table
 
 #include <bit>
@@ -130,6 +131,9 @@ struct QueryExecution {
     int parallel_workers = 0;
     std::vector<sqlsel::Diagnostic> diagnostics;
     std::unordered_map<xbase::DbArea*, std::uint64_t> cursors;
+    // DQ-0243: the statement's first table, whose code page an expression's
+    // text is shown in (a plain column knows its own table).
+    std::string shown_table;
     // AIF-177 D7 (ODBC-018): upper-cased identifiers the statement may use as
     // field names. With an external decoder, a materialized JOIN source decodes
     // only these, so an unused field it cannot decode does not fail the query.
@@ -176,6 +180,7 @@ struct QueryExecution {
     xbase::DbArea* resolve(const std::string& name) {
         auto* area = context.resolve_table ? context.resolve_table(name) : nullptr;
         if (area && !area->isOpen()) return nullptr;
+        if (area && cli && shown_table.empty()) shown_table = area->filename();
         if (area && !cli) {
             cursors.emplace(area, area->recno64());
             for (const auto& f : area->fields()) {
@@ -1250,7 +1255,9 @@ struct PredicateVerdict {
 
 using sqlsel::QueryResult;
 
-void emit_query_result(const QueryResult& result) {
+// Text is shown as UTF-8, each column read in its own table's code page
+// (DQ-0243). Only the printing: WHERE, ORDER BY and joins see stored bytes.
+void emit_query_result(const QueryExecution& execution, const QueryResult& result) {
     for (std::size_t i = 0; i < result.columns.size(); ++i) {
         if (i) std::cout << " | ";
         std::cout << result.columns[i].name;
@@ -1265,7 +1272,11 @@ void emit_query_result(const QueryResult& result) {
                 std::cout << "<blob " << row.values[i].size()
                           << (row.values[i].size() == 1 ? " byte>" : " bytes>");
             else
-                std::cout << trim(dottalk::render_tuple_cell(row.values[i], row.cell_kind(i)));
+                std::cout << trim(dottalk::render_tuple_cell(
+                    i < result.columns.size() && row.cell_kind(i) == dottalk::TupleCellKind::Present
+                        ? cli::shown_cell(result.columns[i], row.values[i], execution.shown_table)
+                        : row.values[i],
+                    row.cell_kind(i)));
         }
         std::cout << "\n";
     }
@@ -4006,7 +4017,7 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
         result.rows.resize(static_cast<std::size_t>(limit_n));
     }
     if (result_out) *result_out = std::move(result);
-    else emit_query_result(result);
+    else emit_query_result(execution, result);
     if (limit_n >= 0 && before_limit > static_cast<std::size_t>(limit_n)) {
         diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LIMIT reached; "
                   << (before_limit - static_cast<std::size_t>(limit_n))
@@ -4861,7 +4872,7 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
     if (result_out) {
         *result_out = std::move(result);
     } else {
-        emit_query_result(result);
+        emit_query_result(execution, result);
     }
     const std::size_t shown = count_star ? rows.size() : result_row_count;
     if (shown < rows.size()) {
@@ -6751,7 +6762,7 @@ bool execute_expression_projection(QueryExecution& execution, const std::string&
     diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: expression projection evaluated " << source.rows.size()
               << " typed TupleRow source row(s).\n";
     if (result_out) *result_out = std::move(result);
-    else emit_query_result(result);
+    else emit_query_result(execution, result);
     if (limit_n >= 0 && before_limit > static_cast<std::size_t>(limit_n)) {
         diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LIMIT reached; "
                   << (before_limit - static_cast<std::size_t>(limit_n))
@@ -8819,7 +8830,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
               << " group row(s) from " << (xagg.used ? static_cast<std::size_t>(xagg.rows) : source.rows.size())
               << " source row(s).\n";
     if (result_out) *result_out = std::move(result);
-    else emit_query_result(result);
+    else emit_query_result(execution, result);
     if (limit_n >= 0 && before_limit > static_cast<std::size_t>(limit_n)) {
         diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LIMIT reached; "
                   << (before_limit - static_cast<std::size_t>(limit_n))
@@ -9038,7 +9049,7 @@ bool execute_join_subquery_where(QueryExecution& execution, const std::string& s
         result.rows.push_back(std::move(row));
         result.ok = true;
         if (result_out) *result_out = std::move(result);
-        else emit_query_result(result);
+        else emit_query_result(execution, result);
         return true;
     }
     if (!project_query_expressions(select_list, joined, result, error)) {
@@ -9063,7 +9074,7 @@ bool execute_join_subquery_where(QueryExecution& execution, const std::string& s
     if (result_out) {
         *result_out = std::move(result);
     } else {
-        emit_query_result(result);
+        emit_query_result(execution, result);
     }
     return true;
 }
@@ -10256,7 +10267,7 @@ bool execute_relation_select(QueryExecution& execution, const QueryResult& relat
     if (result_out) {
         *result_out = std::move(result);
     } else {
-        emit_query_result(result);
+        emit_query_result(execution, result);
     }
     return true;
 }
@@ -11362,7 +11373,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         if (result_out) {
             *result_out = std::move(result);
         } else {
-            emit_query_result(result);
+            emit_query_result(execution, result);
         }
         if (limit_n >= 0 && distinct_count > static_cast<std::size_t>(limit_n)) {
             diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: LIMIT reached; "
@@ -12410,7 +12421,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
     if (result_out) {
         *result_out = std::move(result);
     } else {
-        emit_query_result(result);
+        emit_query_result(execution, result);
     }
     if (ride_on) {
         // The ride read only as far as the limit needed, so the rows past it
@@ -14940,7 +14951,7 @@ bool try_execute_select(QueryExecution& execution, const std::string& tail_raw, 
                   << " set operation -- left=" << left_count << ", right=" << right_count
                   << ", output=" << result.rows.size() << ".\n";
     }
-    if (result_out) *result_out = std::move(result); else emit_query_result(result);
+    if (result_out) *result_out = std::move(result); else emit_query_result(execution, result);
     return true;
 }
 

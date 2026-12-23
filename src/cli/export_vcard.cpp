@@ -54,6 +54,7 @@
 #include "cli/vcard_parse.hpp"
 #include "cli/workarea_cursor_restore.hpp"
 #include "filters/filter_registry.hpp"
+#include "xbase/code_page.hpp"
 
 namespace fs = std::filesystem;
 
@@ -286,11 +287,11 @@ bool export_area_to_vcard(xbase::DbArea& area,
                 bad_field = fields[static_cast<std::size_t>(idx)].name;
                 return false;
             }
-            out = std::move(raw);
+            out = xbase::codepage::field_text(area, f1, std::move(raw));   // vCard is UTF-8 (DQ-0243)
             return true;
         }
         while (!raw.empty() && raw.back() == ' ') raw.pop_back();
-        out = std::move(raw);
+        out = xbase::codepage::field_text(area, f1, std::move(raw));
         return true;
     };
     auto one_row = [&](bool from_buffer, std::uint64_t rowno) -> bool {
