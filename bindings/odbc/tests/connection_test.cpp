@@ -22,6 +22,7 @@
 #include <stdexcept>
 #include <cstdlib>
 #include <string>
+#include <vector>
 
 namespace fs = std::filesystem;
 void require(bool condition, const char* message) { if (!condition) throw std::runtime_error(message); }
@@ -158,6 +159,90 @@ SQLRETURN connect(SQLHDBC dbc, const wstr& driver, const fs::path& root,
                   SQLWCHAR* output = nullptr, SQLSMALLINT capacity = 0, SQLSMALLINT* n = nullptr) {
     auto input = W("DRIVER=") + braces(driver) + W(";DATABASE=") + braces(ptext(root)) + W(";");
     return SQLDriverConnectW(dbc, nullptr, Q(input.data()), SQL_NTS, output, capacity, n, SQL_DRIVER_NOPROMPT);
+}
+// DQ-0243: C text by the code page its TABLE names, over the Driver Manager:
+// read, stored, and found again by the value read (how Access and .NET's
+// command builder write a row back).
+void text_fixture(const fs::path& dbf, unsigned char header_page, const std::string& name, const char* override_page = nullptr) {
+    std::string error;
+    if (!xbase::dbf_create::create_dbf(dbf.string(),{{"ID",'N',4,0},{"NAME",'C',24,0}},xbase::dbf_create::Flavor::X64,error)) throw std::runtime_error(error);
+    { xbase::DbArea area; area.open(dbf.string());
+      require(area.appendBlank() && area.set(1,"1") && area.set(2,name) && area.writeCurrent(),"Text fixture row"); }
+    patch_byte(dbf,29,header_page);
+    if (override_page) std::ofstream(fs::path(dbf).replace_extension(".cpg"),std::ios::binary) << override_page;
+}
+wstr one_text(SQLHSTMT stmt, const wstr& sql) {
+    ok(SQLExecDirectW(stmt,Q(sql.c_str()),SQL_NTS),SQL_HANDLE_STMT,stmt,"Text SELECT");
+    ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Text fetch");
+    SQLWCHAR text[64]{}; SQLLEN len{};
+    ok(SQLGetData(stmt,1,SQL_C_WCHAR,text,sizeof(text),&len),SQL_HANDLE_STMT,stmt,"Text data");
+    ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close text cursor");
+    wstr s=S(text); while (!s.empty() && s.back()==' ') s.pop_back();
+    return s;
+}
+SQLRETURN with_text(SQLHSTMT stmt, const wstr& sql, std::vector<wstr> values, SQLLEN& rows) {
+    std::vector<SQLLEN> lens;
+    for (const auto& v : values) lens.push_back(static_cast<SQLLEN>(v.size()*sizeof(wch)));
+    for (std::size_t i=0;i<values.size();++i)
+        ok(SQLBindParameter(stmt,static_cast<SQLUSMALLINT>(i+1),SQL_PARAM_INPUT,SQL_C_WCHAR,SQL_WVARCHAR,24,0,values[i].data(),lens[i],&lens[i]),
+           SQL_HANDLE_STMT,stmt,"Bind text");
+    const auto rc=SQLExecDirectW(stmt,Q(sql.c_str()),SQL_NTS);
+    rows=-1;
+    if (SQL_SUCCEEDED(rc)) SQLRowCount(stmt,&rows);
+    else std::cerr << out(sql) << ": " << out(diag(SQL_HANDLE_STMT,stmt)) << '\n';
+    SQLFreeStmt(stmt,SQL_RESET_PARAMS);
+    return rc;
+}
+std::string stored_name(const fs::path& dbf) {
+    xbase::DbArea area; area.open(dbf.string(),xbase::DbArea::OpenMode::ReadOnly);
+    require(area.gotoRec(1) && area.readCurrent(),"Stored row");
+    auto s=area.get(2); while (!s.empty() && s.back()==' ') s.pop_back();
+    return s;
+}
+void code_pages(SQLHENV env, const wstr& driver, const fs::path& dir) {
+    SQLHDBC dbc{};   // its own: an earlier case left its connection read-only
+    ok(SQLAllocHandle(SQL_HANDLE_DBC,env,&dbc),SQL_HANDLE_ENV,env,"Connection for code pages");
+    fs::create_directories(dir);
+    const wstr antonio=W("Ant\u00F4nio"), guarana=W("Guaran\u00E1"), lodz=W("\u0141\u00F3d\u017A");
+    text_fixture(dir/"win.dbf",0x03,"Ant\xF4nio");
+    text_fixture(dir/"utf.dbf",0x03,"Ant\xC3\xB4nio");            // stamped 1252, holds UTF-8 (Chinook)
+    text_fixture(dir/"dos.dbf",0x02,"Ant\x93nio");
+    text_fixture(dir/"blank.dbf",0x00,"Ant\xF4nio");
+    text_fixture(dir/"forced.dbf",0x03,"\xA3\xF3" "d\x9F","1250");  // mislabelled, corrected by a .cpg
+    text_fixture(dir/"wide.dbf",0x03,"Ant\xC3\xB4nio","UTF-8");
+    auto cs=W("DRIVER=")+braces(driver)+W(";DATABASE=")+braces(ptext(dir))+W(";ACCESS=READWRITE;");
+    ok(SQLDriverConnectW(dbc,nullptr,Q(cs.data()),SQL_NTS,nullptr,0,nullptr,SQL_DRIVER_NOPROMPT),SQL_HANDLE_DBC,dbc,"Connect code pages");
+    SQLHSTMT stmt{};
+    ok(SQLAllocHandle(SQL_HANDLE_STMT,dbc,&stmt),SQL_HANDLE_DBC,dbc,"Statement");
+    SQLLEN rows{};
+    for (const auto* t : {W("win"),W("utf"),W("dos"),W("blank"),W("wide")}) {
+        const wstr table=t;
+        require(one_text(stmt,W("SELECT NAME FROM ")+table)==antonio,("Read "+out(table)).c_str());
+        require(one_text(stmt,W("SELECT UPPER(NAME) FROM ")+table).size()==antonio.size(),("Expression read "+out(table)).c_str());
+        // Found again by the value read, for = and for <>.
+        ok(with_text(stmt,W("SELECT ID FROM ")+table+W(" WHERE NAME = ?"),{antonio},rows),SQL_HANDLE_STMT,stmt,"Find by text");
+        ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Find by text: no row"); SQLCloseCursor(stmt);
+        ok(with_text(stmt,W("SELECT ID FROM ")+table+W(" WHERE ID = 1 AND NAME <> ?"),{antonio},rows),SQL_HANDLE_STMT,stmt,"Exclude by text");
+        require(SQLFetch(stmt)==SQL_NO_DATA,"<> matched the same text"); SQLCloseCursor(stmt);
+        // Written back the way Access does it, then read.
+        ok(with_text(stmt,W("UPDATE ")+table+W(" SET NAME = ? WHERE ID = 1 AND NAME = ?"),{guarana,antonio},rows),SQL_HANDLE_STMT,stmt,"Write back");
+        require(rows==1,("Write back found no row in "+out(table)).c_str());
+        require(one_text(stmt,W("SELECT NAME FROM ")+table)==guarana,("Read back "+out(table)).c_str());
+    }
+    require(one_text(stmt,W("SELECT NAME FROM forced"))==lodz,"Override read");
+    ok(with_text(stmt,W("UPDATE forced SET NAME = ? WHERE NAME = ?"),{lodz+lodz,lodz},rows),SQL_HANDLE_STMT,stmt,"Override write");
+    require(rows==1 && one_text(stmt,W("SELECT NAME FROM forced"))==lodz+lodz,"Override read back");
+    // The bytes on disk are the table's own page, not the machine's.
+    require(stored_name(dir/"win.dbf")=="Guaran\xE1","1252 bytes stored");
+    require(stored_name(dir/"dos.dbf")=="Guaran\xA0","850 bytes stored");
+    require(stored_name(dir/"wide.dbf")=="Guaran\xC3\xA1","UTF-8 bytes stored under a UTF-8 override");
+    require(stored_name(dir/"forced.dbf")=="\xA3\xF3" "d\x9F\xA3\xF3" "d\x9F","1250 bytes stored");
+    // A character the page has no byte for is refused, and nothing is stored.
+    require(with_text(stmt,W("UPDATE dos SET NAME = ? WHERE ID = 1"),{lodz},rows)==SQL_ERROR,"850 stored a letter it does not have");
+    require(stored_name(dir/"dos.dbf")=="Guaran\xA0","Refused value changed the row");
+    ok(SQLFreeHandle(SQL_HANDLE_STMT,stmt),SQL_HANDLE_STMT,stmt,"Free statement");
+    ok(SQLDisconnect(dbc),SQL_HANDLE_DBC,dbc,"Disconnect code pages");
+    ok(SQLFreeHandle(SQL_HANDLE_DBC,dbc),SQL_HANDLE_DBC,dbc,"Free code pages connection");
 }
 #if defined(_WIN32)
 int wmain(int argc, wchar_t** argv) {
@@ -606,6 +691,7 @@ int main(int argc, char** argv) {
             ok(connect(a,driver,root / W("a")),SQL_HANDLE_DBC,a,"Reconnect failed");
             ok(SQLDisconnect(a),SQL_HANDLE_DBC,a,"Repeated disconnect failed");
         }
+        code_pages(env,driver,root/"pages");
         ok(SQLDisconnect(b),SQL_HANDLE_DBC,b,"Disconnect B failed");
         ok(SQLFreeHandle(SQL_HANDLE_DBC,a),SQL_HANDLE_DBC,a,"Free A failed"); a = nullptr;
         ok(SQLFreeHandle(SQL_HANDLE_DBC,b),SQL_HANDLE_DBC,b,"Free B failed"); b = nullptr;

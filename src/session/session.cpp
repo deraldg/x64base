@@ -108,6 +108,7 @@ std::optional<fs::path> bound_index(const fs::path& dbf, const fs::path& data_ro
 }
 struct Session::Impl {
     struct Scan { xbase::DbArea area; std::uint64_t next{1}; };
+    std::string last_text_table;                 // DQ-0243
     std::vector<std::string> last_base_tables;   // WM-11, per result column
     std::vector<std::string> last_labels;        // AIF-201 U5b, per result column
     sqlsel::SelectContext query_context;
@@ -678,6 +679,9 @@ static std::unordered_map<std::string, std::string> stored_captions(
     }
     return out;
 }
+xbase::codepage::TablePage Session::text_page(const std::string& table) const {
+    return xbase::codepage::table_page(table_path(table).string());
+}
 std::vector<FieldInfo> Session::describe_table(const std::string& name) {
     const auto path = table_path(name);
     xbase::DbArea area;
@@ -845,6 +849,7 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
         result.diagnostics.clear();
         result.diagnostics.emplace_back(sqlsel::DiagnosticCode::AccessDenied, impl_->journal_refusal);
     }
+    impl_->last_text_table = touched.empty() ? std::string() : touched.front()->filename();
     // WM-11: a column of a one-table SELECT that names one of that table's
     // fields has it as its base table. Anything else (an expression, a
     // join) has none, so a client does not write through it.
@@ -886,6 +891,9 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
     impl_->query_context.decode_field={};
     impl_->memos.clear();
     return result;
+}
+const std::string& Session::last_select_text_table() const noexcept {
+    return impl_->last_text_table;
 }
 const std::vector<std::string>& Session::last_select_base_tables() const noexcept {
     return impl_->last_base_tables;
