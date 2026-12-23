@@ -263,7 +263,7 @@ Current `HARVEST` expectations:
 
 - scripts bootstrap their own environment
 - role/login surfaces prove through `SECURITY`
-- holiday/demo surfaces prove through `CHRISTMAS` / `HANUKKAH`
+- holiday/demo surfaces prove through `CHRISTMAS` / `HANUKKAH` / `HOLIDAYS`
 - curated runtime smoke proves through `NONDESTRUCTIVE`
 - widened x64 metrics prove through `X64_METRICS`
 
