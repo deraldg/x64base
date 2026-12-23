@@ -13,6 +13,7 @@
 // (N(n,0) up to 18 digits is BIGINT; F is DECIMAL).
 #pragma once
 
+#include "xbase/code_page.hpp"
 #include "xwp/xwp.hpp"
 
 #include <cstdint>
@@ -26,6 +27,11 @@ struct SourceType {
     char ftype = ' ';
     int flen = 0;
     int fdec = 0;
+    // DQ-0243: how the column's table reads its C and V text. `computed` is an
+    // expression, whose text may come from a literal and so stays when it is
+    // already UTF-8, whatever the table's override says (cli/text_show.hpp).
+    xbase::codepage::TablePage page{};
+    bool computed = false;
 };
 
 // The ROW_DESC column for a source type. name/table are filled by the caller.
@@ -52,10 +58,9 @@ CellOutcome convert(const SourceType& t, const xwp::Column& col, bool present,
 // "-0.00", "7"). False when the text is not a number.
 bool canonical_decimal(const std::string& native, int scale, std::string& out);
 
-// Windows-1252 bytes to UTF-8. The server's text code page for C fields on every OS
-// (the Linux ODBC driver's choice, x64odbc_platform::ansi_to_utf16, since 0.3.6), so a
-// client sees the same text whichever OS serves it.
-std::string cp1252_to_utf8(const std::string& bytes);
+// Stored C or V bytes to UTF-8 by the one reading rule (xbase/code_page.hpp): the
+// table decides, never the OS, so a client sees the same text whichever OS serves it.
+std::string shown_text(const SourceType& t, std::string bytes);
 
 // Days from 1970-01-01 for a proleptic Gregorian date. False when not a calendar date.
 bool days_from_civil(int y, int m, int d, std::int32_t& out);

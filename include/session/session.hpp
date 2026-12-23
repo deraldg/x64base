@@ -11,6 +11,7 @@
 #include <cstdint>
 #include "sqlsel/select_context.hpp"
 #include "sqlsel/statement_result.hpp"
+#include "xbase/code_page.hpp"
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
@@ -83,6 +84,9 @@ public:
     // SQLColAttribute's SQL_DESC_BASE_TABLE_NAME, which .NET's
     // OdbcCommandBuilder and Access need to write a row back.
     const std::vector<std::string>& last_select_base_tables() const noexcept;
+    // DQ-0243: the file of the first table the last execute_select read, or
+    // empty. A column with no one source (an expression) is read in its page.
+    const std::string& last_select_text_table() const noexcept;
     // AIF-201 U5b: for the last execute_select, one entry per result column:
     // the caption the column's database stores for the table field the column
     // copies (cli/display_catalog_read.hpp), or empty. Empty for an
@@ -96,6 +100,10 @@ public:
     // driver reports 25006 before calling), a table that is not x64 (Unsupported,
     // OW10). A data root on a network share is written like a local one (WM-12).
     sqlsel::StatementResult execute_dml(const std::string& sql);
+    // DQ-0243: how a table's C and V text is read (xbase/code_page.hpp), for a
+    // client that sends Unicode text to compare with it. Throws as
+    // describe_table does for a name that is no table here.
+    xbase::codepage::TablePage text_page(const std::string& table) const;
     // WM-7b (AIF-177, s4.2). Manual-commit mode: the first DML statement with
     // no transaction open begins one in this connection's context; SELECTs
     // before it read committed truth. Turning manual mode off is the driver's

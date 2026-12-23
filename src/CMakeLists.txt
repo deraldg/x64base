@@ -834,6 +834,11 @@ if (BUILD_TESTING)
   target_include_directories(dottalkpp_exact_number_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
   target_compile_features(dottalkpp_exact_number_test PRIVATE cxx_std_17)
   add_test(NAME dottalkpp_exact_number_test COMMAND dottalkpp_exact_number_test)
+  # DQ-0235 step 1: exact decimal arithmetic; the cases are Python's answers.
+  add_executable(dottalkpp_exact_decimal_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_exact_decimal.cpp)
+  target_include_directories(dottalkpp_exact_decimal_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_exact_decimal_test PRIVATE cxx_std_17)
+  add_test(NAME dottalkpp_exact_decimal_test COMMAND dottalkpp_exact_decimal_test)
   # DQ-0250 step 2: the 8-byte index key of a T field (xindex/datetime_key.hpp).
   add_executable(dottalkpp_datetime_key_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_datetime_key.cpp)
   target_link_libraries(dottalkpp_datetime_key_test PRIVATE xbase)
