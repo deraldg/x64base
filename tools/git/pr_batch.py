@@ -38,6 +38,13 @@ How clashes are settled
   (queue_rows.py), and so are the rows of the ADDED_ROWS tables. Any other clash leaves the pull request out: its author merges
   the base branch in, and it rides the next batch.
 
+Queue rows of a pull request merged by hand
+  Only a batch reads the queue rows a pull request asks for in its body, so a
+  batch into development also writes those of pull requests merged on their own
+  in the last ALONE_DAYS days, site ones included. The ROWS_LINE of each batch
+  names them, so each is read once. One that edited DEV_QUEUE.csv itself is
+  left as it is.
+
 Exit code: 0, or 2 when GitHub or git could not do its part (nothing is pushed).
 """
 from __future__ import annotations
@@ -65,6 +72,9 @@ QUEUE_CSV = qr.dq.CSV_REL.as_posix()
 OPEN_ITEMS = qr.dq.OPEN_ITEMS_REL.as_posix()
 ADDED_ROWS = ("labtalk/ai_portal/PORTAL_SEARCH_MAP_V1.md",
               "docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md")
+ROWS_LINE = "Queue rows from:"
+ALONE_DAYS = 7
+RULE_FROM = "2026-12-23T09:14:53Z"   # PR 778 merged; no older pull request was written for this rule
 NOT_YET = re.compile(r"(?im)^\W*safe to merge:\W*not yet\b[: ]*(.*)$")
 
 
@@ -73,6 +83,7 @@ class Batch:
     taken: list[pq.Pr] = field(default_factory=list)
     left: list[tuple[pq.Pr, str]] = field(default_factory=list)
     rows: list[str] = field(default_factory=list)
+    rows_from: list[int] = field(default_factory=list)
     head: str = ""
 
 
@@ -191,8 +202,12 @@ def merge_one(wt: Path, p: pq.Pr, owner: str) -> str:
     return ""
 
 
-def join(root: Path, wt: Path, branch: str, base_ref: str, batch: Batch, owner: str, today: str) -> Batch:
-    """Build the batch on a new branch in the new worktree wt."""
+def join(root: Path, wt: Path, branch: str, base_ref: str, batch: Batch, owner: str, today: str,
+         alone: list[tuple[int, str]] | None = None) -> Batch:
+    """Build the batch on a new branch in the new worktree wt.
+
+    alone: number and body of the pull requests merged_alone() found.
+    """
     git(root, "worktree", "add", "-q", "--no-track", "-b", branch, str(wt), base_ref)
     out = Batch(left=list(batch.left))
     dropped: set[int] = set()
@@ -210,6 +225,13 @@ def join(root: Path, wt: Path, branch: str, base_ref: str, batch: Batch, owner: 
         text = path.read_text(encoding="utf-8")
         oi = wt / OPEN_ITEMS
         open_ids = {i.item for i in qr.dq.read_open_items(oi)}
+        for n, body in alone or []:
+            try:
+                text, did = qr.apply_body(text, body, n, today, set(), open_ids)
+                out.rows += [f"{d} (#{n}, merged on its own)" for d in did]
+                out.rows_from.append(n)
+            except (qr.Clash, qr.csv.Error) as e:
+                out.rows.append(f"**#{n}, merged on its own: its queue rows were not written.** {e}")
         for p in out.taken:
             try:
                 text, did = qr.apply_body(text, p.body, p.number, today, edited(wt, base_ref, p), open_ids)
@@ -233,6 +255,37 @@ def edited(wt: Path, base_ref: str, p: pq.Pr) -> set[str]:
     return {i for i in was.keys() | now.keys() if was.get(i) != now.get(i)}
 
 
+def merged_alone(closed: list[dict], since: str) -> list[dict]:
+    """Of the closed pull requests, those merged since then whose queue rows no batch has read, oldest first."""
+    read: set[int] = set()
+    for c in closed:
+        body = c.get("body") or ""
+        if c.get("merged_at") and pq.batch_members(body) and c["base"]["ref"] == "development":
+            read.update(pq.batch_members(body))
+            for line in re.findall(rf"(?m)^{re.escape(ROWS_LINE)}(.*)$", body):
+                read.update(int(n) for n in re.findall(r"#(\d+)", line))
+    out = [c for c in closed
+           if (c.get("merged_at") or "") >= since and c["number"] not in read
+           and c["base"]["ref"] in ("development", pq.SITE_BRANCH) and not pq.batch_members(c.get("body") or "")
+           and (qr.BLOCK.search(c.get("body") or "") or qr.dq.declared_items(c.get("body") or ""))]
+    return sorted(out, key=lambda c: c["merged_at"])
+
+
+def load_alone(repo: str, now: dt.datetime) -> list[tuple[int, str]]:
+    since = (now - dt.timedelta(days=ALONE_DAYS)).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    since = max(since, RULE_FROM)
+    closed: list[dict] = []
+    page = 1
+    while True:
+        chunk = pq.gh_get(f"repos/{repo}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page={page}") or []
+        closed += [c for c in chunk if c["updated_at"] >= since]
+        if len(chunk) < 100 or chunk[-1]["updated_at"] < since:
+            break
+        page += 1
+    return [(c["number"], c["body"]) for c in merged_alone(closed, since)
+            if QUEUE_CSV not in [f["filename"] for f in pq.gh_pages(f"repos/{repo}/pulls/{c['number']}/files")]]
+
+
 # ------------------------------------------------------------------- the words
 
 def render(b: Batch, base: str) -> str:
@@ -242,6 +295,7 @@ def render(b: Batch, base: str) -> str:
            "- Depends-on: nothing",
            "",
            pq.BATCH_LINE + " " + ", ".join(f"#{p.number}" for p in b.taken),
+           *([ROWS_LINE + " " + ", ".join(f"#{n}" for n in b.rows_from)] if b.rows_from else []),
            "",
            "Merging this merges all of them. GitHub then marks each one merged.",
            "",
@@ -312,7 +366,8 @@ def main(argv: list[str] | None = None) -> int:
             wt = scratch / "wt"
             try:
                 batch = join(root, wt, branch, f"origin/{base}", batch, a.repo.split("/")[0],
-                             f"{now:%Y-%m-%d}")
+                             f"{now:%Y-%m-%d}",
+                             load_alone(a.repo, now) if base == "development" else [])
                 if a.open and batch.taken:
                     git(wt, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
             finally:
