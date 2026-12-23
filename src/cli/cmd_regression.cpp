@@ -367,7 +367,8 @@ enum class RegressionValidator {
     SortRowRulesV1,       // 2026-12-21 SORT honors SET FILTER and SET DELETED (DQ-0223)
     CommandRegistryV1,    // 2026-12-22 CMDHELP REGISTRY CHECK: live commands against SYSCMD (DQ-0096)
     LockEscalateV1,       // 2026-12-21 SQLSEL row-lock escalation + SET LOCKESCALATE (DQ-0225)
-    KeysPolicyV1          // 2026-12-22 what a key must make true on every write (DQ-0149 K0)
+    KeysPolicyV1,         // 2026-12-22 what a key must make true on every write (DQ-0149 K0)
+    WorkspaceViewsV1      // 2026-12-22 VIEW: saved SELECTs of a workspace, read by SQLSEL (DQ-0263)
 };
 
 struct RegressionSpec {
@@ -491,7 +492,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 235> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 236> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2636,6 +2637,15 @@ constexpr std::array<RegressionSpec, 235> kRegressionSpecs{{
         false,
         RegressionValidator::KeysPolicyV1,
         true    // markers are `?` output; DDL prints through std::cout
+    },
+    {
+        "WORKSPACE_VIEWS",
+        "workspace_views_regression.dts",
+        "VIEWS SAVED IN A WORKSPACE, STEP 1 (2026-12-22 PT, DQ-0263; owner card 'Yes, save in the workspace', choices V-a to V-i in docs/maintenance/WORKSPACE_VIEWS_SCOPING_V1.md). VIEW ADD keeps a SELECT under a name in the current workspace and SQLSEL reads it like a table. Exact blocks: WV-T1 ADD, LIST and SHOW, with the note about a table that is not open; WV-T2 the view answers like its SELECT and follows an UPDATE; WV-T3 joined, over a join, over a view, read twice but run once, counted, and inside IN; WV-T4 a WITH name wins and does not leak into the view, an open table wins and SQLSEL says so, a circle made by closing that table is refused by name; WV-T5 the refusals (circle at ADD, taken names, SQL word, not one SELECT, INSERT, UPDATE and DELETE on a view), then the row count unchanged; WV-T6 another workspace sees none of them; WV-T7 DROP; WV-T8 WORKSPACE CLOSE removes them. NOT claimed: saving views (step 2), DESCRIBE a view (step 4), ODBC (out of scope, V-i). Explicit-run.",
+        false,
+        true,
+        RegressionValidator::WorkspaceViewsV1,
+        true    // VIEW and SQLSEL print through cli::cmdout
     }
 }};
 
@@ -15143,6 +15153,167 @@ bool validate_ddict_from(const std::string& transcript)
     return true;
 }
 
+bool validate_workspace_views(const std::string& transcript)
+{
+    const char* label = "WORKSPACE_VIEWS";
+    static constexpr std::array<const char*, 8> kT1{{
+        "VIEW: no views in workspace DEFAULT.",
+        "VIEW ADD: LOW added to workspace DEFAULT.",
+        "VIEW ADD: Shipped added to workspace DEFAULT.",
+        "Note: WVORD is not open. Open it before you read Shipped.",
+        "Views in workspace DEFAULT (2):",
+        "LOW AS SELECT ID, NAME, QTY FROM WVITEM WHERE QTY < 10",
+        "Shipped AS SELECT o.ORD, i.NAME, o.N * 2 AS TWICE FROM WVORD o JOIN WVITEM i ON o.ITEM = i.ID",
+        "LOW AS SELECT ID, NAME, QTY FROM WVITEM WHERE QTY < 10"
+    }};
+    static constexpr std::array<const char*, 15> kT2{{
+        "SQLSEL: view LOW run once -- 2 row(s), kept in memory for the statement.",
+        "ID | NAME | QTY",
+        "2 | NUT | 5",
+        "3 | GEAR | 7",
+        "2 row(s) selected.",
+        "ID | NAME | QTY",
+        "2 | NUT | 5",
+        "3 | GEAR | 7",
+        "2 row(s) selected.",
+        "SQLSEL: ORDER BY ID ASC -- materialized sort over 2 matching row(s).",
+        "SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL.",
+        "SQLSEL: view low run once -- 1 row(s), kept in memory for the statement.",
+        "NAME",
+        "GEAR",
+        "1 row(s) selected."
+    }};
+    static constexpr std::array<const char*, 38> kT3{{
+        "SQLSEL: view LOW run once -- 2 row(s), kept in memory for the statement.",
+        "SQLSEL: multi-join read transaction -- table fence (WVORD).",
+        "SQLSEL: INNER JOIN stage 1 access path -- nested-loop scan over hash buckets on o.ITEM = v.ID (outer=3 row(s), inner=2 row(s), candidates=2, output=2).",
+        "o.ORD | v.NAME",
+        "10 | NUT",
+        "11 | GEAR",
+        "2 row(s) selected.",
+        "SQLSEL: INNER JOIN read transaction -- table fence (WVITEM -> WVORD).",
+        "SQLSEL: INNER JOIN access path -- nested-loop scan (outer=3 row(s), inner=3 row(s)).",
+        "SQLSEL: INNER JOIN inner rows read once (3 row(s)); scan offered only the ON-key bucket (3 candidate(s) over 3 outer row(s)).",
+        "SQLSEL: expression projection evaluated 3 typed TupleRow source row(s).",
+        "SQLSEL: view Shipped run once -- 3 row(s), kept in memory for the statement.",
+        "ORD | NAME | TWICE",
+        "10 | NUT | 6.000000",
+        "11 | GEAR | 8.000000",
+        "12 | BOLT | 10.000000",
+        "3 row(s) selected.",
+        "VIEW ADD: LOWGEAR added to workspace DEFAULT.",
+        "SQLSEL: view LOW run once -- 2 row(s), kept in memory for the statement.",
+        "SQLSEL: view LOWGEAR run once -- 1 row(s), kept in memory for the statement.",
+        "SQLSEL: multi-join read transaction -- table fence ().",
+        "SQLSEL: INNER JOIN stage 1 access path -- nested-loop scan over hash buckets on a.NAME = b.NAME (outer=1 row(s), inner=2 row(s), candidates=1, output=1).",
+        "a.NAME | b.QTY",
+        "GEAR | 7",
+        "1 row(s) selected.",
+        "SQLSEL: view LOW run once -- 2 row(s), kept in memory for the statement.",
+        "SQLSEL: aggregation produced 1 group row(s) from 2 source row(s).",
+        "HOWMANY | TOTAL",
+        "2 | 12",
+        "1 row(s) selected.",
+        "SQLSEL: view LOW run once -- 2 row(s), kept in memory for the statement.",
+        "SQLSEL: IN subquery run once -- 2 value(s), written into the WHERE as a list.",
+        "SQLSEL: subquery evaluation count -- correlated=0, uncorrelated=1.",
+        "NAME",
+        "GEAR",
+        "NUT",
+        "2 row(s) selected.",
+        "SQLSEL: ORDER BY NAME ASC -- materialized sort over 2 matching row(s)."
+    }};
+    static constexpr std::array<const char*, 11> kT4{{
+        "SQLSEL: WITH LOW run once -- 1 row(s), kept in memory for the statement.",
+        "NAME",
+        "BOLT",
+        "1 row(s) selected.",
+        "SQLSEL: view LOW run once -- 2 row(s), kept in memory for the statement.",
+        "NAME",
+        "GEAR",
+        "NUT",
+        "2 row(s) selected.",
+        "VIEW ADD: WVLATE added to workspace DEFAULT.",
+        "Note: RINGC is not open. Open it before you read WVLATE."
+    }};
+    static constexpr std::array<const char*, 10> kT4B{{
+        "SQLSEL: WVLATE is an open table and also a view; the table is read.",
+        "WHO",
+        "TABLE",
+        "1 row(s) selected.",
+        "VIEW ADD: RINGC added to workspace DEFAULT.",
+        "SQLSEL: WVLATE is an open table and also a view; the table is read.",
+        "SQLSEL: view RINGC run once -- 1 row(s), kept in memory for the statement.",
+        "WHO",
+        "TABLE",
+        "1 row(s) selected."
+    }};
+    static constexpr std::array<const char*, 3> kT4C{{
+        "SQLSEL: view RINGC reads itself (RINGC -> WVLATE -> RINGC).",
+        "SQLSEL: view WVLATE failed.",
+        "SQLSEL: view RINGC failed."
+    }};
+    static constexpr std::array<const char*, 22> kT5{{
+        "VIEW ADD: RINGA added to workspace DEFAULT.",
+        "Note: RINGB is not open. Open it before you read RINGA.",
+        "VIEW ADD: refused, the view would read itself (RINGB -> RINGA -> RINGB).",
+        "VIEW ADD: refused, the view would read itself (SELFISH -> SELFISH).",
+        "VIEW ADD: view LOW already exists. VIEW DROP LOW first.",
+        "VIEW ADD: a table named WVORD is open in this workspace. Pick another name.",
+        "VIEW ADD: 'ORDER' is an SQL word. Pick another name.",
+        "VIEW ADD: expected VIEW ADD <name> AS SELECT ... A name is letters, digits and '_', and does not start with a digit.",
+        "VIEW ADD: a view is a SELECT. Nothing was added.",
+        "VIEW ADD: the SELECT is refused: it holds more than one statement. Nothing was added.",
+        "VIEW ADD: the SELECT is refused: a quote is left open. Nothing was added.",
+        "VIEW ADD: the SELECT is refused: a '(' is left open. Nothing was added.",
+        "VIEW DROP: no view named NOSUCH in workspace DEFAULT.",
+        "SQLSEL: table 'RINGB' is not open.",
+        "Open it first (USE RINGB) -- SQLSEL reads open work areas.",
+        "SQLSEL: view RINGA failed.",
+        "SQLSEL: 'LOW' is a view, and a view is read-only. Change the table it reads.",
+        "SQLSEL: 'LOW' is a view, and a view is read-only. Change the table it reads.",
+        "SQLSEL: 'LOW' is a view, and a view is read-only. Change the table it reads.",
+        "COUNT(*)",
+        "3",
+        "1 row(s) selected."
+    }};
+    static constexpr std::array<const char*, 7> kT6{{
+        "VIEW: no views in workspace WVOTHER.",
+        "SQLSEL: table 'LOW' is not open.",
+        "Open it first (USE LOW) -- SQLSEL reads open work areas.",
+        "VIEW ADD: LOW added to workspace WVOTHER.",
+        "Note: WVITEM is not open. Open it before you read LOW.",
+        "Views in workspace WVOTHER (1):",
+        "LOW AS SELECT 1 AS ONE FROM WVITEM"
+    }};
+    static constexpr std::array<const char*, 7> kT7{{
+        "VIEW DROP: LOW removed.",
+        "VIEW SHOW: no view named LOW in workspace DEFAULT.",
+        "SQLSEL: table 'LOW' is not open.",
+        "Open it first (USE LOW) -- SQLSEL reads open work areas.",
+        "NAME",
+        "GEAR",
+        "1 row(s) selected."
+    }};
+    static constexpr std::array<const char*, 1> kT8{{
+        "VIEW: no views in workspace DEFAULT."
+    }};
+    if (!require_exact_transcript_block(transcript, label, "WV-T1", kT1) ||
+        !require_exact_transcript_block(transcript, label, "WV-T2", kT2) ||
+        !require_exact_transcript_block(transcript, label, "WV-T3", kT3) ||
+        !require_exact_transcript_block(transcript, label, "WV-T4", kT4) ||
+        !require_exact_transcript_block(transcript, label, "WV-T4B", kT4B) ||
+        !require_exact_transcript_block(transcript, label, "WV-T4C", kT4C) ||
+        !require_exact_transcript_block(transcript, label, "WV-T5", kT5) ||
+        !require_exact_transcript_block(transcript, label, "WV-T6", kT6) ||
+        !require_exact_transcript_block(transcript, label, "WV-T7", kT7) ||
+        !require_exact_transcript_block(transcript, label, "WV-T8", kT8))
+        return false;
+    std::cout << label << ": PASS -- add, list, show, drop; a view filtered, joined, over a join, over a view and in IN; "
+                 "WITH name and open table win; circle, clash and write refusals; one list per workspace\n";
+    return true;
+}
+
 bool validate_command_registry(const std::string& transcript)
 {
     const char* label = "COMMAND_REGISTRY";
@@ -16396,6 +16567,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_optimize_report(transcript);
         case RegressionValidator::SortRowRulesV1:
             return validate_sort_row_rules(transcript);
+        case RegressionValidator::WorkspaceViewsV1:
+            return validate_workspace_views(transcript);
         case RegressionValidator::CommandRegistryV1:
             return validate_command_registry(transcript);
         case RegressionValidator::LockEscalateV1:
