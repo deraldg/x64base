@@ -1727,7 +1727,7 @@ constexpr std::array<RegressionSpec, 231> kRegressionSpecs{{
     {
         "DESCRIBE",
         "describe_regression.dts",
-        "DESCRIBE, SELF-DESCRIBING OBJECTS PHASE D1 (2026-12-14, owner rulings D-a..D-l). DESCRIBE reports what an open table says about itself for a user interface: FACTS (name, type, length, decimals, nullable, primary) that nothing may override, and HINTS (display width in character cells, alignment, caption) each tagged with the rule it came from. DescribeV1 grades the TEXT report exactly (DS-T1): a DateTime stored in 8 bytes displays 14 and an Integer stored in 4 displays 11, a nullable N(4,2) widens to the six-cell .NULL. marker, numbers align right, and PRIMARY is read from the x64 header; the describe_v1 JSON document (DS-T2) is PARSED and compared whole to the expected document, keys in contract order, so a reordered or renamed key goes red; five refusals (DS-T3: AS TABLE without a path, FIT without a screen size (FIT itself is DESCRIBE_FIT's, D3a), FUNCTION D4, an unknown alias, an unknown form); and LIST's projection path now shows a DateTime whole (DS-T4). Before D1 that path sized the column from the stored length and cut the value to 8 characters -- the AIF-197 fix had reached the full-row path only. Both LIST paths, DESCRIBE and the GUI snapshot now take the value width from one function, cli::fielddisp. NOT CLAIMED: stored captions, formats and domains (D2), AS TABLE, FIT, non-table objects, and the GUI snapshot's hints (no GUI in a script run). Disposable SANDBOX DSCFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "DESCRIBE, SELF-DESCRIBING OBJECTS PHASE D1 (2026-12-14, owner rulings D-a..D-l). DESCRIBE reports what an open table says about itself for a user interface: FACTS (name, type, length, decimals, nullable, primary) that nothing may override, and HINTS (display width in character cells, alignment, caption) each tagged with the rule it came from. DescribeV1 grades the TEXT report exactly (DS-T1): a DateTime stored in 8 bytes displays 14 and an Integer stored in 4 displays 11, a nullable N(4,2) widens to the six-cell .NULL. marker, numbers align right, and PRIMARY is read from the x64 header; the describe_v1 JSON document (DS-T2) is PARSED and compared whole to the expected document, keys in contract order, so a reordered or renamed key goes red; five refusals (DS-T3: AS TABLE without a path, FIT without a screen size (FIT itself is DESCRIBE_FIT's, D3a), ORDER (not built yet), an unknown alias, an unknown form); and LIST's projection path now shows a DateTime whole (DS-T4). Before D1 that path sized the column from the stored length and cut the value to 8 characters -- the AIF-197 fix had reached the full-row path only. Both LIST paths, DESCRIBE and the GUI snapshot now take the value width from one function, cli::fielddisp. DS-T5 and DS-T6 (D4, DQ-0012, 2026-12-22 PT) grade DESCRIBE FUNCTION: argument types, result type and width rule, an alias, a documented function no expression can run (ATC), a catalog entry that promises an argument the engine refuses (AT), the refusals, and the JSON document of YEAR compared whole. That every function HAS declared types, and that each builtin answers within them, is ctest dottalkpp_function_signature_test. NOT CLAIMED: stored captions, formats and domains (D2), AS TABLE, FIT, expressions, SELECT statements, and the GUI snapshot's hints (no GUI in a script run). Disposable SANDBOX DSCFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::DescribeV1,
@@ -13709,7 +13709,7 @@ bool validate_describe(const std::string& transcript)
     static constexpr std::array<const char*, 5> kT3 = {{
         "DESCRIBE: AS TABLE needs an output path: DESCRIBE [<alias>] AS TABLE <out.dbf>.",
         "DESCRIBE: FIT needs a screen size as <cols>x<rows>, for example FIT 80x25.",
-        "DESCRIBE: FUNCTION objects are not described yet (phase D4); DESCRIBE describes open tables for now.",
+        "DESCRIBE: ORDER objects are not described yet (phase D4).",
         "DESCRIBE: no open table with alias 'NOSUCH'.",
         "DESCRIBE: unknown output form 'XML'; use AS JSON, AS TEXT or AS TABLE <out.dbf>."
     }};
@@ -13720,8 +13720,71 @@ bool validate_describe(const std::string& transcript)
         "1        1 20261214183000",
         "1 record(s) listed (limit 20). Use SMARTLIST ALL to show more."
     }};
+    // D4 (DQ-0012): functions. TRIM is an alias; ATC is documented and has no
+    // builtin; AT's catalog entry promises a third argument the engine refuses.
+    static constexpr std::array<const char*, 58> kT5 = {{
+        "DESCRIBE FUNCTION PADL  (describe_v1)",
+        "kind: function  category: String  source: builtin  arguments: 2 to 3",
+        "#  ARGUMENT  TYPE       REQUIRED",
+        "1  text      any        yes",
+        "2  length    number     yes",
+        "3  fill      text       no",
+        "result: text  width: the value of length  (derived:arg_value)",
+        "summary: Pad a string on the left to a given length, optionally with a specified pad character.",
+        "syntax: PADL(<expr>, <length>)",
+        "syntax: PADL(<expr>, <length>, <pad>)",
+        "example: PADL(NAME, 10)",
+        "example: PADL(\"7\", 4, \"0\")",
+        "note: FoxPro-compatible string helper; the default pad character is a space.",
+        "DESCRIBE FUNCTION TRIM  (describe_v1)",
+        "kind: function  category: String  source: builtin  arguments: 1",
+        "another name for: RTRIM",
+        "#  ARGUMENT  TYPE       REQUIRED",
+        "1  text      any        yes",
+        "result: text  width: the width of text  (derived:arg_width)",
+        "summary: Trim trailing spaces from a string value.",
+        "syntax: RTRIM(<expr>)",
+        "syntax: TRIM(<expr>)",
+        "example: RTRIM(NAME)",
+        "example: TRIM(NAME)",
+        "note: TRIM is treated as an alias of RTRIM.",
+        "DESCRIBE FUNCTION ATC  (describe_v1)",
+        "kind: function  category: Search  source: catalog  arguments: 2 to 3",
+        "not callable: the catalog documents it, but no expression can run it yet",
+        "#  ARGUMENT    TYPE       REQUIRED",
+        "1  find        any        yes",
+        "2  text        any        yes",
+        "3  occurrence  number     no",
+        "result: number  width: at most 10  (derived:fixed)",
+        "summary: Return the 1-based position of a substring occurrence, case-insensitive.",
+        "syntax: ATC(<needle>, <haystack>)",
+        "syntax: ATC(<needle>, <haystack>, <occurrence>)",
+        "example: ATC(\"it\", \"SMITH\")",
+        "example: ATC(\"a\", \"BANANA\", 2)",
+        "note: Returns 0 if the substring is not found.",
+        "note: Occurrence defaults to 1.",
+        "DESCRIBE FUNCTION AT  (describe_v1)",
+        "kind: function  category: Search  source: builtin  arguments: 2",
+        "#  ARGUMENT  TYPE       REQUIRED",
+        "1  find      any        yes",
+        "2  text      any        yes",
+        "result: number  width: at most 10  (derived:fixed)",
+        "summary: Return the 1-based position of a substring occurrence.",
+        "syntax: AT(<needle>, <haystack>)",
+        "syntax: AT(<needle>, <haystack>, <occurrence>)",
+        "example: AT(\"IT\", \"SMITH\")",
+        "example: AT(\"A\", \"BANANA\", 2)",
+        "note: Returns 0 if the substring is not found.",
+        "note: Occurrence defaults to 1.",
+        "warning: Search is case-sensitive.",
+        "warning: the catalog documents 2 to 3 arguments; the engine accepts 2",
+        "DESCRIBE: no function named 'NOSUCH'.",
+        "DESCRIBE: FUNCTION needs one name: DESCRIBE FUNCTION <name> [AS JSON].",
+        "DESCRIBE: FIT is for tables; a function has no fields to lay out."
+    }};
 
     if (!require_exact_transcript_block(transcript, "DESCRIBE", "DS-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T5", kT5) ||
         !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T3", kT3) ||
         !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T4", kT4)) {
         return false;
@@ -13775,6 +13838,36 @@ bool validate_describe(const std::string& transcript)
         expected["fields"].push_back(std::move(o));
     }
 
+    {
+        const ordered_json want = ordered_json::parse(R"json({
+            "describe": "describe_v1",
+            "object": {"kind": "function", "name": "YEAR", "category": "Date", "source": "builtin", "callable": true},
+            "arg_count": {"min": 1, "max": 1},
+            "arguments": [{"ordinal": 1, "name": "date", "type": "D", "required": true, "repeats": false,
+                           "field_name_only": false}],
+            "result": {"type": "N", "display_width": {"value": 4, "rule": "at most 4", "prov": "derived:fixed"}},
+            "deterministic": true,
+            "summary": "Return the year component of a date.",
+            "syntax": ["YEAR(<date>)"],
+            "examples": ["YEAR(DATE())", "YEAR(hire_date)"],
+            "notes": ["Returns the full year value."],
+            "warnings": ["Input must be a valid date value."]
+        })json");
+        std::vector<std::string> fn_lines;
+        if (!transcript_block(transcript, "DS-T6-BEGIN", "DS-T6-END", fn_lines, error)) {
+            std::cout << "DESCRIBE: FAIL -- " << error << "\n";
+            return false;
+        }
+        std::string fn_text;
+        for (const auto& l : fn_lines) fn_text += l + "\n";
+        const ordered_json got = ordered_json::parse(fn_text, nullptr, false);
+        if (got != want) {
+            std::cout << "DESCRIBE: FAIL -- DS-T6 JSON of YEAR differs\n  expected: " << want.dump()
+                      << "\n  actual  : " << got.dump() << "\n";
+            return false;
+        }
+    }
+
     ordered_json actual;
     try {
         actual = ordered_json::parse(text);
@@ -13792,7 +13885,8 @@ bool validate_describe(const std::string& transcript)
     }
 
     std::cout << "DESCRIBE: PASS -- text report, five refusals and the LIST projection exact; "
-                 "the describe_v1 JSON parsed and equal to the expected document in contract order.\n";
+                 "the describe_v1 JSON parsed and equal to the expected document in contract order; "
+                 "DESCRIBE FUNCTION text, refusals and JSON exact.\n";
     return true;
 }
 

@@ -31,6 +31,7 @@
 //   DESCRIBE [<alias>] AS TABLE <out.dbf>
 //   DESCRIBE DATABASE <dir> [AS JSON]
 //   DESCRIBE AGENT <name> [AS JSON]
+//   DESCRIBE FUNCTION <name> [AS JSON]
 //   DESCRIBE USAGE
 //
 // notes:
@@ -57,8 +58,12 @@
 //   LMDB env behind a CDX (present or not), relations from the table's DDL
 //   sidecar, the primary key and the field-rule bindings. Read-only: nothing
 //   is built, repaired or written (include/cli/describe_database.hpp).
-//   Not yet, refused by name: the non-table kinds (FUNCTION, EXPR, ORDER,
-//   WORKSPACE, SQLSEL; D4).
+//   FUNCTION <name> (D4, DQ-0012) reports an expression function: its
+//   arguments with their types, the type and width it returns and where that
+//   width comes from, and the summary, syntax and examples HELP has. The types
+//   are declared in cli/expr/function_signature.hpp; the evaluator does not
+//   read them. A DEFFN function reports its argument counts only.
+//   Not yet, refused by name: EXPR and SQLSEL (next in D4), ORDER, WORKSPACE.
 //   Same verb as DESCRIBE in Oracle, MySQL, DuckDB, Snowflake, Spark and Db2,
 //   and as the ISO SQL dynamic-SQL DESCRIBE: those report facts only; the
 //   display hints are this engine's addition.
@@ -85,6 +90,7 @@
 
 #include "cli/agents.hpp"
 #include "cli/describe_database.hpp"
+#include "cli/describe_function.hpp"
 #include "cli/command_output.hpp"
 #include "cli/display_catalog.hpp"
 #include "cli/field_display.hpp"
@@ -131,6 +137,7 @@ void print_describe_usage()
     cli::cmdout::print_line("  DESCRIBE DATABASE <dir> [AS JSON]   every table of a database: fields, index tags,");
     cli::cmdout::print_line("                               LMDB envs, relations, primary key, rule bindings (read-only)");
     cli::cmdout::print_line("  DESCRIBE AGENT <name> [AS JSON]   an agent object's contract (AIF-204)");
+    cli::cmdout::print_line("  DESCRIBE FUNCTION <name> [AS JSON]   an expression function: argument types, result type and width");
     cli::cmdout::print_line("  DESCRIBE USAGE               this text");
     cli::cmdout::print_line("Notes:");
     cli::cmdout::print_line("  - Facts (type, length, decimals, null, key) are the table's own and are never overridden.");
@@ -140,7 +147,7 @@ void print_describe_usage()
     cli::cmdout::print_line("    written from the DDL schema file: DDL CREATE DBF ... FROM, or DDL DISPLAY FROM ... TO.");
     cli::cmdout::print_line("  - FIT is character-cell arithmetic (provenance derived:fit_v1): grid chrome 3 lines,");
     cli::cmdout::print_line("    form chrome 2 lines, hidden fields skipped, captions as headers. It reads no rows.");
-    cli::cmdout::print_line("  - Not yet: FUNCTION / EXPR / ORDER / WORKSPACE / SQLSEL objects.");
+    cli::cmdout::print_line("  - Not yet: EXPR / SQLSEL / ORDER / WORKSPACE objects.");
 }
 
 void refuse(const std::string& why)
@@ -448,10 +455,41 @@ void cmd_DESCRIBE(xbase::DbArea& area, std::istringstream& is)
         return;
     }
 
+    // AIF-201 D4: DESCRIBE FUNCTION <name>. A table whose alias is FUNCTION is
+    // still described by the bare DESCRIBE FUNCTION, as before.
+    if (tok.size() == 2 && desc_upper(tok[0]) == "FUNCTION") {
+        if (want_fit) {
+            refuse("FIT is for tables; a function has no fields to lay out.");
+            return;
+        }
+        if (!table_out.empty()) {
+            refuse("AS TABLE is for one table's fields; use DESCRIBE FUNCTION <name> AS JSON.");
+            return;
+        }
+        nlohmann::ordered_json doc;
+        std::string err;
+        if (!cli::describefn::describe_function(tok[1], doc, err)) {
+            refuse(err);
+            return;
+        }
+        if (as_json) {
+            std::istringstream lines(doc.dump(2));
+            std::string line;
+            while (std::getline(lines, line)) cli::cmdout::print_line(line);
+        } else {
+            cli::describefn::print_function_text(doc);
+        }
+        return;
+    }
+
     if (tok.size() > 1) {
         const std::string k = desc_upper(tok[0]);
-        if (k == "FUNCTION" || k == "EXPR" || k == "ORDER" || k == "WORKSPACE" || k == "SQLSEL") {
-            refuse(k + " objects are not described yet (phase D4); DESCRIBE describes open tables for now.");
+        if (k == "FUNCTION") {
+            refuse("FUNCTION needs one name: DESCRIBE FUNCTION <name> [AS JSON].");
+            return;
+        }
+        if (k == "EXPR" || k == "ORDER" || k == "WORKSPACE" || k == "SQLSEL") {
+            refuse(k + " objects are not described yet (phase D4).");
             return;
         }
         refuse("expected at most one alias, got '" + rest + "'.");
@@ -466,6 +504,10 @@ void cmd_DESCRIBE(xbase::DbArea& area, std::istringstream& is)
         }
         const int slot = find_open_slot(tok[0]);
         if (slot < 0) {
+            if (desc_upper(tok[0]) == "FUNCTION") {
+                refuse("FUNCTION needs one name: DESCRIBE FUNCTION <name> [AS JSON].");
+                return;
+            }
             refuse("no open table with alias '" + tok[0] + "'.");
             return;
         }
