@@ -20,6 +20,7 @@
 #endif
 
 #include "tv/foxtalk_menu.hpp"
+#include "tv/foxtalk_menu_bar.hpp"
 #include "tv/foxtalk_ids.hpp"
 #include "tv/foxtalk_pro_menu_ids.hpp"
 #include "tv/foxtalk_util.hpp"
@@ -284,7 +285,7 @@ TMenuBar* buildMenuBar(TRect bounds)
             + *new TMenuItem("~A~bout ArcticTalk...", cmFtHelpAbout, kbNoKey, hcNoContext, "ABOUT")
     );
 
-    return new TMenuBar(bounds, root);
+    return new FoxtalkMenuBar(bounds, root);
 }
 
 } // namespace foxtalk
