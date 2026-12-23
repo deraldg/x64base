@@ -301,6 +301,10 @@ void exact_numbers(SQLHENV env, const wstr& driver, const fs::path& dir) {
     require(same_number(number_of(stmt,W("SELECT CASH FROM money WHERE ID = 2")),numeric(0,30000,4,true)),"Y as a structure");
     require(same_number(number_of(stmt,W("SELECT CASH FROM money WHERE ID = 3")),numeric(0,0,4)),"Zero as a structure");
     require(same_number(number_of(stmt,W("SELECT RATIO FROM money WHERE ID = 1")),numeric(0,5,1)),"B as a structure");
+    // A B column has no declared decimals; its fractions still compare (AIF-117).
+    require(text_of(stmt,W("SELECT COUNT(*) FROM money WHERE RATIO = 0.5"))=="1","B = 0.5");
+    require(text_of(stmt,W("SELECT COUNT(*) FROM money WHERE RATIO > 0.1"))=="2","B > 0.1");
+    require(text_of(stmt,W("SELECT COUNT(*) FROM money WHERE RATIO * 2 = 1"))=="1","B * 2 = 1");
     require(same_number(number_of(stmt,W("SELECT NAME FROM money WHERE ID = 1")),numeric(0,1250,2)),"Number text as a structure");
     // 38 digits, past any double or 64-bit integer.
     const auto top=numeric(0x4B3B4CA85A86C47AULL,0x098A223FFFFFFFFFULL,0);

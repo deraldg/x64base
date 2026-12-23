@@ -21,6 +21,7 @@
 #include <unordered_map>
 #include <cstdint>
 
+#include "cli/expr/eval.hpp"     // to_number
 #include "value_normalize.hpp"   // util::normalize_for_compare
 #include "xbase_field_getters.hpp"
 #include "xbase_64.hpp"
@@ -73,6 +74,13 @@ inline int field_index_ci_cached(const xbase::DbArea& a, std::string_view name,
     const int idx = field_index_ci(a, name);
     cache.emplace(std::move(key), idx);
     return idx;
+}
+
+// These types keep their whole value, so it is read as it is. Read through
+// normalize_for_compare as an N of the field's declared decimals (0 for a B),
+// 0.5 was refused as "not an integer" and FOR compared it as text (AIF-117).
+inline bool is_stored_number(char type) {
+    return type == 'B' || type == 'F' || type == 'I' || type == 'Y';
 }
 
 inline std::optional<double> logical_to_num(std::string v) {
@@ -283,6 +291,8 @@ static RecordView make_record_view_plain(xbase::DbArea& area) {
             return logical_to_num(raw);
         }
 
+        if (is_stored_number(ftype)) return dottalk::expr::to_number(raw);
+
         // Character/Memo: try numeric normalization as a soft fallback
         if (auto canon = normalize_for_compare('N', flen, fdec, raw)) {
             try { return std::stod(*canon); } catch (...) { /* fall through */ }
@@ -406,6 +416,8 @@ static RecordView make_record_view_raw_plain(xbase::DbArea& area) {
         if (ftype == 'L') {
             return logical_to_num(raw);
         }
+
+        if (is_stored_number(ftype)) return dottalk::expr::to_number(raw);
 
         if (auto canon = normalize_for_compare('N', flen, fdec, raw)) {
             try { return std::stod(*canon); } catch (...) { /* fall through */ }

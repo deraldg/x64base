@@ -1,0 +1,137 @@
+* ============================================================================
+* DOUBLE_CONDITION -- a condition reads the whole value of a double (B) field
+*
+* Status: CANDIDATE / explicit-run. AIF-117 (2026-12-23 PT, owner "yes").
+* A B field usually declares 0 decimals. FOR read it as a whole number, refused
+* 0.5 as "not an integer", and then compared it as text, so FOR B = 0.5 took no
+* row and FOR B > 9 missed 1234567.891. REPLACE and DELETE FOR missed the same rows.
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* Rows (ID, B):  1 0.5   2 10   3 -2.75   4 blank (reads 0)   5 1234567.891
+*
+* WHAT IS GRADED (exact transcript blocks)
+*   D1 COUNT: = > < >= <>, arithmetic, BETWEEN, IN, AND, a field on each side
+*   D2 LOCATE, SCAN, SET FILTER, SUM FOR, IF
+*   D3 the counterweight: Y, I, F and N fields compare as before
+*   D4 REPLACE FOR and DELETE FOR write only the rows meant
+*   D5 SQLSEL gives the same answers (it always did)
+*   D6 the same questions on a VFP copy
+* ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET TALK OFF
+SET DELETED OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "DC-BEGIN"
+CLOSE ALL
+ERASE TABLE DCFIX CONFIRM
+ERASE TABLE DCVFP CONFIRM
+CREATE X64 DCFIX (ID N(4,0), B B, Y Y, I I, F F(8,2), N N(8,2), QTY N(5,0))
+APPEND
+REPLACE ID WITH 1
+REPLACE B WITH 0.5
+REPLACE Y WITH 0.25
+REPLACE I WITH 9
+REPLACE F WITH 0.5
+REPLACE N WITH 0.5
+APPEND
+REPLACE ID WITH 2
+REPLACE B WITH 10
+REPLACE Y WITH 10
+REPLACE I WITH 10
+REPLACE F WITH 10
+REPLACE N WITH 10
+APPEND
+REPLACE ID WITH 3
+REPLACE B WITH -2.75
+REPLACE Y WITH -2.5
+REPLACE I WITH -3
+REPLACE F WITH -2.75
+REPLACE N WITH -2.75
+APPEND
+REPLACE ID WITH 4
+APPEND
+REPLACE ID WITH 5
+REPLACE B WITH 1234567.891
+REPLACE Y WITH 9.5
+REPLACE F WITH 10.5
+REPLACE N WITH 10.5
+COPY TO DCVFP AS VFP
+
+FORMULA "DC-D1-BEGIN"
+COUNT FOR B = 0.5
+COUNT FOR B > 9
+COUNT FOR B < 0
+COUNT FOR B >= 0.5
+COUNT FOR B <> 0.5
+COUNT FOR B = 0.50
+COUNT FOR B * 2 = 1
+COUNT FOR B + 0 > 0
+COUNT FOR B BETWEEN 0.1 AND 1
+COUNT FOR B IN (0.5, 10)
+COUNT FOR ID > 0 AND B = 0.5
+COUNT FOR B > Y
+FORMULA "DC-D1-END"
+
+FORMULA "DC-D2-BEGIN"
+GO TOP
+LOCATE FOR B > 10.2
+? ID
+SCAN FOR B > 9
+? ID
+ENDSCAN
+SETFILTER TO B > 9
+COUNT
+SETFILTER TO
+SUM ID FOR B > 9
+GO 5
+IF B > 9
+? "row 5 taken"
+ELSE
+? "row 5 not taken"
+ENDIF
+FORMULA "DC-D2-END"
+
+FORMULA "DC-D3-BEGIN"
+COUNT FOR Y > 9
+COUNT FOR Y = 0.25
+COUNT FOR I > 9
+COUNT FOR I = 10.0
+COUNT FOR F > 9
+COUNT FOR F = 0.5
+COUNT FOR N > 9
+COUNT FOR N = 0.5
+FORMULA "DC-D3-END"
+
+FORMULA "DC-D4-BEGIN"
+REPLACE ALL QTY WITH 7 FOR B > 9
+COUNT FOR QTY = 7
+DELETE FOR B = 0.5
+COUNT DELETED
+RECALL ALL
+FORMULA "DC-D4-END"
+
+FORMULA "DC-D5-BEGIN"
+SQLSEL ID FROM DCFIX WHERE B = 0.5
+SQLSEL ID FROM DCFIX WHERE B > 9
+SQLSEL UPDATE DCFIX SET QTY = 9 WHERE B * 2 = 1
+COUNT FOR QTY = 9
+FORMULA "DC-D5-END"
+
+USE DCVFP
+FORMULA "DC-D6-BEGIN"
+COUNT FOR B = 0.5
+COUNT FOR B > 9
+COUNT FOR B * 2 = 1
+REPLACE ALL QTY WITH 7 FOR B > 9
+COUNT FOR QTY = 7
+FORMULA "DC-D6-END"
+
+CLOSE ALL
+ERASE TABLE DCFIX CONFIRM
+ERASE TABLE DCVFP CONFIRM
+FORMULA "DC-END"

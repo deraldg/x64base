@@ -60,7 +60,6 @@ bool FieldRef::eval(const RecordView& rv) const {
     }
     const char kind = type ? static_cast<char>(std::toupper(static_cast<unsigned char>(*type))) : ' ';
     if (kind == 'N' || kind == 'F' || kind == 'B' || kind == 'I' || kind == 'Y') {
-      // From the text: get_field_num rounds a B field to its declared decimals.
       const auto number = to_number(s);
       return number && *number != 0.0;
     }
