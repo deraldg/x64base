@@ -30,7 +30,10 @@ FoxtalkOutputWindow::FoxtalkOutputWindow(const TRect& bounds, const char* title,
     const int ww = static_cast<int>(bounds.b.x - bounds.a.x);
     const int wh = static_cast<int>(bounds.b.y - bounds.a.y);
 
-    auto* h = new TScrollBar(TRect(S(1), S(wh - 2), S(ww - 2), S(wh - 1)));
+    // Termux opens its side panel on a touch near the left screen edge, so the
+    // left arrow stands a few cells in, clear of it.
+    constexpr int kSliderInset = 5;
+    auto* h = new TScrollBar(TRect(S(1 + kSliderInset), S(wh - 2), S(ww - 2), S(wh - 1)));
     auto* v = new TScrollBar(TRect(S(ww - 2), S(1), S(ww - 1), S(wh - 2)));
 
     insert(h);
