@@ -45,6 +45,7 @@ CMD_CMDREL,CMDREL,command,public,cmd_CMDREL,T
 CMD_CNX,CNX,command,public,cmd_CNX,T
 CMD_COBOL,COBOL,command,public,cmd_COBOL,T
 CMD_CODASYL,CODASYL,command,public,cmd_CODASYL,T
+CMD_CODEPAGE,CODEPAGE,command,public,cmd_CODEPAGE,T
 CMD_COLOR,COLOR,command,public,cmd_COLOR,T
 CMD_COMMANDSHELP,COMMANDSHELP,alias,public,cmd_CMDHELP,T
 CMD_COMMIT,COMMIT,command,public,cmd_COMMIT,T
@@ -112,6 +113,7 @@ CMD_GUI,GUI,alias,public,app_GUI,T
 CMD_HANUKKAH,HANUKKAH,command,public,edu_HANUKKAH,T
 CMD_HELP,HELP,command,public,cmd_HELP,T
 CMD_HIER,HIER,command,public,cmd_HIER,T
+CMD_HOLIDAYS,HOLIDAYS,command,public,cmd_HOLIDAYS,T
 CMD_IDX,IDX,command,public,edu_IDX,T
 CMD_IF,IF,syntax-command,public,cmd_IF,T
 CMD_IMAGE,IMAGE,command,public,cmd_IMAGE_DISPLAY,T

@@ -7,7 +7,7 @@
 &&     ERASE -> CREATE -> USE -> CDX CREATE -> CDX ADDTAG -> IMPORT -> BUILDLMDB
 && Index LAST, over populated data.
 &&
-&& EXPECTED AFTER RUN: 256 records.
+&& EXPECTED AFTER RUN: 258 records.
 &&
 && Run:  ./datarun.ps1 -CommandLines 'DOTSCRIPT <abs path to this file>'
 

@@ -1,7 +1,7 @@
 # Windows check for DQ-0096: the command catalog (SYSCMD) rebuilt from the
 # engine's own command list (owner card 2026-12-22 PT "Rebuild and add a check").
 # Builds dottalkpp in the existing D:\code\ccode build (Release), stages it,
-# rebuilds the SYSCMD index over the 256-row table that git delivers (the index
+# rebuilds the SYSCMD index over the 258-row table that git delivers (the index
 # is not in git, so it still describes the old 212 rows), then runs the spec
 # COMMAND_REGISTRY, the two Python checks, and the curated suite.
 # Writes only the SYSCMD index files; SYSCMD.dbf itself must not change.
