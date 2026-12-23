@@ -141,6 +141,15 @@ jobs:
           Copy-Item build/src/Release/dottalkpp.exe dottalkpp/bin/ -ErrorAction Stop
           Copy-Item build/src/Release/*.dll dottalkpp/bin/
 
+      # The LMDB side of the sample's indexes is per machine and not in the repo;
+      # the ERP demo reads through it.
+      - name: Build the Cascade sample's indexes
+        shell: pwsh
+        working-directory: dottalkpp/data
+        run: |
+          '' | ../bin/dottalkpp.exe --script systems/cascade_erp/scripts/cascade_erp_build_indexes.dts | Select-Object -Last 20
+          if (-not (Test-Path systems/cascade_erp/lmdb/CASCADE_Customers.cdx.d)) { throw 'the Cascade LMDB indexes were not built' }
+
       - name: Test (ctest)
         shell: cmd
         run: ctest --test-dir %BUILD_DIR% -C %CONFIG% --output-on-failure
