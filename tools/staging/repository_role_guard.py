@@ -205,7 +205,9 @@ def detect_role(root: str) -> RepositoryRole | None:
 DECLARED_ROLE_KEY = "x64base.role"
 
 
-def detect_declared_clone_role(root: str) -> RepositoryRole | None:
+def detect_declared_clone_role(
+    root: str, env: dict[str, str] | None = None
+) -> RepositoryRole | None:
     """Recognise a development clone that is not at DEVELOPMENT_ROOT.
 
     ADDED 2026-09-25 for the travelling clone. The engine tree now lives on a
@@ -229,11 +231,14 @@ def detect_declared_clone_role(root: str) -> RepositoryRole | None:
     The role returned is DEVELOPMENT_ROLE's contract under this root: branch
     development only, push development only. The permitted push SET does not
     grow; one more place may push the branch that was already permitted.
+
+    `env` is for is_declared_clone_parent() only; leave it out for the
+    repository being committed to or pushed from.
     """
-    if linked_worktree_parent(root) is not None:
+    if linked_worktree_parent(root, env) is not None:
         return None
     try:
-        value = git_output(root, "config", "--local", "--get", DECLARED_ROLE_KEY)
+        value = git_output(root, "config", "--local", "--get", DECLARED_ROLE_KEY, env=env)
     except RuntimeError:
         return None
     if value != "development":
@@ -246,7 +251,66 @@ def detect_declared_clone_role(root: str) -> RepositoryRole | None:
     )
 
 
-def linked_worktree_parent(root: str) -> str | None:
+# The variables with which Git tells a hook, and so every git the hook starts,
+# which repository to use. The same list as HOOK_GIT_ENV_VARS in
+# tools/fullstack_docs/run_fullstack_tests.py.
+REPOSITORY_ENV_VARS = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_PREFIX",
+    "GIT_NAMESPACE",
+    "GIT_QUARANTINE_PATH",
+)
+
+
+def environment_without_repository() -> dict[str, str]:
+    """os.environ without the variables that pin Git to one repository."""
+    return {k: v for k, v in os.environ.items() if k not in REPOSITORY_ENV_VARS}
+
+
+def is_declared_clone_parent(parent: str, root: str) -> bool:
+    """Is `parent` the declared development clone that owns the worktree `root`?
+
+    ADDED 2026-12-23. In a hook, Git exports GIT_DIR=<clone>/.git/worktrees/<name>,
+    and GIT_DIR outranks `git -C <parent>`. So asking detect_declared_clone_role()
+    about the parent got the WORKTREE's answer, "a linked worktree", and every
+    commit and push from a worktree of a declared clone was refused, though the
+    same command run by hand passed. (D:\\code\\ccode is recognised by path, so
+    its worktrees never showed it.)
+
+    Only the questions about the PARENT are asked without those variables. Those
+    about `root` still follow them, because they name the repository the commit
+    or push really goes to: dropping them there would let GIT_DIR point at one
+    repository while the guard inspected another.
+
+    ALL of these must hold, or the answer is False:
+
+      1. `parent` is the MAIN worktree of a repository whose LOCAL config sets
+         x64base.role to exactly "development" (detect_declared_clone_role).
+      2. That repository is the one `root` belongs to: parent's own git
+         directory is root's common directory. Without this, a bare repository
+         lying inside a declared clone would lend that clone's role to its own
+         worktrees, because the search for a repository walks up from `parent`.
+    """
+    env = environment_without_repository()
+    if detect_declared_clone_role(parent, env=env) is None:
+        return False
+    try:
+        parent_dir = git_output(parent, "rev-parse", "--absolute-git-dir", env=env)
+        common = git_output(root, "rev-parse", "--git-common-dir")
+    except RuntimeError:
+        return False
+    if not os.path.isabs(common):
+        common = os.path.join(root, common)
+    return os.path.normcase(os.path.realpath(parent_dir)) == os.path.normcase(
+        os.path.realpath(common))
+
+
+def linked_worktree_parent(root: str, env: dict[str, str] | None = None) -> str | None:
     """Return the main repository root if `root` is a LINKED worktree of it.
 
     In a linked worktree Git's own directory is <common>/worktrees/<name> while
@@ -258,8 +322,8 @@ def linked_worktree_parent(root: str) -> str | None:
     answer about.
     """
     try:
-        git_dir = git_output(root, "rev-parse", "--absolute-git-dir")
-        common = git_output(root, "rev-parse", "--git-common-dir")
+        git_dir = git_output(root, "rev-parse", "--absolute-git-dir", env=env)
+        common = git_output(root, "rev-parse", "--git-common-dir", env=env)
     except RuntimeError:
         return None
     if not os.path.isabs(common):
@@ -444,7 +508,7 @@ def detect_development_topic_role(root: str, branch: str) -> RepositoryRole | No
     parent = linked_worktree_parent(root)
     if parent is None:
         return None
-    if detect_role(parent) is not DEVELOPMENT_ROLE and detect_declared_clone_role(parent) is None:
+    if detect_role(parent) is not DEVELOPMENT_ROLE and not is_declared_clone_parent(parent, root):
         return None
     try:
         base = git_output(root, "merge-base", "refs/heads/development", "HEAD")
@@ -504,7 +568,7 @@ def detect_branch_cut_role(root: str, branch: str) -> RepositoryRole | None:
         return None
     parent = linked_worktree_parent(root)
     if parent is None or (
-        detect_role(parent) is None and detect_declared_clone_role(parent) is None
+        detect_role(parent) is None and not is_declared_clone_parent(parent, root)
     ):
         return None
     try:
@@ -548,13 +612,14 @@ def staging_promotion_role(branch: str) -> RepositoryRole:
     )
 
 
-def git_output(root: str, *args: str) -> str:
+def git_output(root: str, *args: str, env: dict[str, str] | None = None) -> str:
     try:
         result = subprocess.run(
             ["git", "-C", root, *args],
             check=True,
             capture_output=True,
             text=True,
+            env=env,
         )
     except FileNotFoundError as exc:
         raise RuntimeError("git not found on PATH") from exc
