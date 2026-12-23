@@ -368,6 +368,22 @@ Plan posted in the thread 2026-12-23 PT, under the owner's "proceed" of the same
   console drew the first pick on y and skipped the second on n; DOTSCRIPT of the written file
   drew both. Not checked against a real model here (the cloud container has none).
 
+### 9g. Phase A5 step 2 as built (a weekly CLEANUP dry run)
+
+- New pass PASS.TEMP in tools/passes/passes.csv, CHECK tier, weekly on Mondays, run by the
+  existing pass runner (no new task). It runs `AGENT CLEANUP TEMP DAYS 14` and
+  `AGENT CLEANUP TRASH` through the runner's engine helper and grades the printed lines.
+- Reported only: the pass never passes APPLY (`temp_body` asserts it), so nothing moves. Moving
+  stays a person's step at the dot prompt or in the y/N dialog.
+- REVIEW at 200 old files, 100 MB, or 5 kept trash runs (`name=N` words in the ENTRY, as for
+  the other passes); each finding names the command that would act. FAIL only when the agent's
+  lines are missing (a refusal, or its output changed). The agent's own run log row lands in
+  TMP/agents/SYSAGENTRUN as usual, CLASS INLINE.
+- Tests: tools/passes/tests/test_run_passes.py class TempPass. Checked on cloud Linux with two
+  files dated 40 days back: the dry run counted them and left them in place.
+- Lands on its own PR (branch claude/aif-204-a5-pass), independent of step 1: CLEANUP is
+  already merged.
+
 **A5 step 3, the MCP hookup, waits on AIF-183.** There is no MCP server in the tree yet (the
 backlog row only). When AIF-183 builds one, the agent catalog (SYSAGENT, or `AGENT LIST AS
 TABLE`) is the tool list: id, summary, inputs, effect. Only PRODUCE agents would be offered at
