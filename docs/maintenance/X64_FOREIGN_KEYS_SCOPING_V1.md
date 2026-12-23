@@ -1,6 +1,6 @@
 # Foreign keys checked on every write -- plan for evaluation V1
 
-Status: **review-needed**. Plan only: no code, no data change. Owner `member.derald`;
+Status: **approved 2026-12-23 PT** (section 7); FK0 built. Plan: no engine code yet. Owner `member.derald`;
 author Claude (project thread "Find what x64base lacks versus popular databases"),
 2026-12-23 PT. Read from `development` 6cc34d1; the engine was not run.
 Lane: AIF-184 (its section 6 names foreign keys as out of scope). Ticket: asked for in this
@@ -177,3 +177,29 @@ Rocha's Chinook database (MIT); Microsoft's Northwind sample for the measurement
 
 Sources: postgresql.org/docs/current/sql-createtable.html; sqlite.org/foreignkeys.html;
 learn.microsoft.com/previous-versions/ak7e2c9f(v=vs.90) (VFP, Enforcing Business Rules).
+
+## 7. Progress
+
+- 2026-12-23 PT: owner card "Approve both, start tests": FK-a..FK-m approved as recommended,
+  and FK0 started. FK2 and FK3 (core) still need the owner's OK, one at a time.
+- FK0 = spec FOREIGN_KEYS (`dottalkpp/data/scripts/foreign_keys_regression.dts`, fixture
+  `systems/fkey_fixture`, grader ForeignKeysV1): 14 guards green, 0 of 20 arms green on the
+  cloud build (Linux), as `kFkeyAcceptanceExpected = 0` records.
+- The race of section 3 is real today: `tools/checks/fkey_two_sessions.py` runs two processes,
+  one adding a child and one deleting its parent. Both commits succeed and an orphan is left.
+- What an index on the child field is worth (cloud Linux, 100,000 child rows, 1,001 parents,
+  30 lookups, run twice; one machine, not a benchmark):
+
+  | Step | Time each |
+  |---|---|
+  | SQL DELETE of one parent, unchecked | 2.9 ms |
+  | Looking for its children, no index | 65 to 71 ms |
+  | Looking for its children, CDX tag on the child field | 0.6 to 0.7 ms |
+
+  So with an index the check adds about a quarter to the delete, and without one it takes over
+  twenty times as long as the delete. That supports FK-i: allow it, and warn at ENFORCE.
+- Key names (agreed with the keys work): the PRIMARY key's name is derived, `PK_<TABLE>`, so it
+  changes when a table is renamed. SYSFKEY therefore stores the word PRIMARY for it. A UNIQUE
+  key is named by its KEY_NAME in SYSKEY. The check follows `check_keys()` at each commit point.
+- The in-tree schema validator accepts `"delete": "SET NULL"` although the schema file does not
+  list it. FK1 adds the word and checks the list.
