@@ -83,6 +83,7 @@
 #include "xbase_field_getters.hpp"
 #include "cli/command_output.hpp"
 #include "cli/expr/function_catalog.hpp"
+#include "cli/help_contract_rows.hpp"
 #include "cli/output_router.hpp"
 #include "edref.hpp"
 #include "helpdata_cmdhelp_bridge.hpp"
@@ -1111,8 +1112,11 @@ public:
 // === current HELP DATA report ================================================
 
 static bool load_help_line_table(const std::string& dir, DbfTable& out) {
-    const std::string dbf = (fs::path(dir) / "help_line.dbf").string();
-    return read_dbf_with_memo(dbf, std::string(), out);
+    // The builder writes help_line.dbf; the published store is tracked as
+    // HELP_LINE.dbf. On a case-sensitive file system those are two files, and
+    // the one built here wins.
+    return read_dbf_with_memo((fs::path(dir) / "help_line.dbf").string(), std::string(), out) ||
+           read_dbf_with_memo((fs::path(dir) / "HELP_LINE.dbf").string(), std::string(), out);
 }
 
 static std::string topic_suffix(const std::string& topickey);
@@ -2209,6 +2213,72 @@ static std::vector<std::string> resolve_topic_keys_from_lines(const std::vector<
         return sorted_limited_topic_keys(std::move(exact));
     }
     return sorted_limited_topic_keys(std::move(suffix));
+}
+
+bool read_contract(const std::string& asked, Contract& found, std::string& err) {
+    found = Contract{};
+    const std::string dir = resolve_help_dir_arg(".").string();
+    DbfTable tbl;
+    if (!load_help_line_table(dir, tbl)) {
+        err = "the HELP store in " + dir + " could not be read; run CMDHELP BUILD.";
+        return false;
+    }
+    const int ix_art    = dbf_field_index(tbl, "ARTID");
+    const int ix_key    = dbf_field_index(tbl, "TOPICKEY");
+    const int ix_source = dbf_field_index(tbl, "SOURCE");
+    const int ix_name   = dbf_field_index(tbl, "NAME");
+    const int ix_part   = dbf_field_index(tbl, "PART_NO");
+    const int ix_text   = dbf_field_index(tbl, "TEXT");
+    if (ix_art < 0 || ix_key < 0 || ix_source < 0 || ix_name < 0 || ix_part < 0 || ix_text < 0) {
+        err = "the HELP store in " + dir + " is an older layout; run CMDHELP BUILD.";
+        return false;
+    }
+
+    // Exact names only. HELP also matches part of a name, which is right for a
+    // reader looking around and wrong for a program asking about one command.
+    const std::string q = up(join_words_range(split_words(asked), 0, split_words(asked).size()));
+    const std::string set_name = canonical_set_family_query(q);
+    std::string by_name, by_alias;
+    bool known = false;   // a topic of that name, with or without a contract
+    for (const auto& r : tbl.rows) {
+        const std::string key = up(dbf_cell(r, ix_key));
+        const std::string name = topic_suffix(key);
+        const bool named = name == q || key == q || (!set_name.empty() && name == set_name);
+        known = known || named;
+        if (up(dbf_cell(r, ix_source)) != "USAGE_CONTRACT") continue;
+        if (named && (by_name.empty() || catalog_rank(key) < catalog_rank(by_name))) by_name = key;
+        if (by_alias.empty() && up(dbf_cell(r, ix_name)) == "USAGE_CONTRACT_ALIAS" &&
+            up(dbf_cell(r, ix_text)) == q) by_alias = key;
+    }
+    const std::string key = by_name.empty() ? by_alias : by_name;
+    if (key.empty()) {
+        err = known ? "the HELP store has '" + q + "' but no usage contract for it."
+                    : "no command named '" + q + "' in the HELP store.";
+        return false;
+    }
+
+    found.catalog = topic_catalog(key);
+    found.command = topic_suffix(key);
+    std::string art;
+    const std::size_t width = tbl.fields[static_cast<std::size_t>(ix_text)].length;
+    for (const auto& r : tbl.rows) {
+        if (up(dbf_cell(r, ix_key)) != key || up(dbf_cell(r, ix_source)) != "USAGE_CONTRACT") continue;
+        const std::string text = dbf_cell(r, ix_text);
+        const std::string id = dbf_cell(r, ix_art);
+        if (!found.rows.empty() && id == art) {
+            // A long line is stored in parts of the column's width, cut where it
+            // falls; a space at the cut was trimmed on the way in, so put it back.
+            std::string& whole = found.rows.back().text;
+            const std::size_t part = static_cast<std::size_t>(std::max(1, safe_int_cell(r, ix_part)));
+            if (part > 1 && whole.size() % width != 0) whole.append(width - whole.size() % width, ' ');
+            else if (part == 1) whole += ' ';
+            whole += text;
+            continue;
+        }
+        art = id;
+        found.rows.push_back({up(dbf_cell(r, ix_name)), text});
+    }
+    return true;
 }
 
 static void render_current_topic_help(const std::string& dir,

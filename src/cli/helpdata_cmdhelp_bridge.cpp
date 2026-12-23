@@ -274,6 +274,10 @@ static bool source_file_extension_supported(const fs::path& p)
 struct UsageContractDoc {
     std::string owner;
     std::string command;
+    // What the command does to its surroundings, kept for DESCRIBE COMMAND
+    // (DQ-0069): `effect: mixed`, `mutates: tuptalk-buffer filesystem`.
+    std::string effect;
+    std::string mutates;
     std::vector<std::string> summary;
     // `syntax:` IS A SECTION AND THIS READER USED TO BE THE ONLY ONE THAT DID
     // NOT KNOW IT. helpdata_source_miner.cpp lists SYNTAX among its section
@@ -489,6 +493,11 @@ static UsageContractDoc parse_usage_contract_block(const std::vector<std::string
                 section.clear();
                 continue;
             }
+            if (key == "effect" || key == "mutates") {
+                (key == "effect" ? doc.effect : doc.mutates) = value;
+                section.clear();
+                continue;
+            }
 
             if (key == "summary" || key == "syntax" || key == "usage" ||
                 key == "examples" || key == "example" ||
@@ -520,7 +529,7 @@ static UsageContractDoc parse_usage_contract_block(const std::vector<std::string
             // upstream, at the @dottalk. break, which is the correct place: the
             // block is not part of the contract at all.
             static const std::set<std::string> envelope = {
-                "catalog", "category", "status", "noargs", "effect", "mutates",
+                "catalog", "category", "status", "noargs",
                 "usage-access", "usage_access", "risk", "lane", "project",
                 "subsystem", "layer", "owns"
             };
@@ -644,6 +653,10 @@ static void append_usage_contract_artifacts_for_doc(const UsageContractDoc& doc,
     for (const auto& s : doc.related) {
         add(hd::ArtifactKind::Related, "USAGE_CONTRACT_RELATED", s, ordinal++);
     }
+
+    // SOURCE_FACT: stored for programs, not shown by HELP.
+    add(hd::ArtifactKind::SourceFact, "USAGE_CONTRACT_EFFECT", doc.effect, 0);
+    add(hd::ArtifactKind::SourceFact, "USAGE_CONTRACT_MUTATES", doc.mutates, 0);
 }
 
 static void append_direct_usage_contract_artifacts(const std::vector<std::string>& source_roots,
