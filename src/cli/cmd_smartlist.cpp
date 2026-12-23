@@ -97,6 +97,8 @@
 #include "cli/order_iterator.hpp"
 #include "cli/smartlist_query.hpp"
 #include "cli/smartlist_output.hpp"
+#include "cli/text_cells.hpp"
+#include "xbase/code_page.hpp"
 #include "cli/table_object.hpp"
 #include "cli/table_state.hpp"
 #include "tuple_builder.hpp"
@@ -368,16 +370,13 @@ static void print_projection_row(xbase::DbArea& a,
         std::string v = trim(a.get(field1));
         // Applied before the clamp; the column is wide enough for the marker.
         const bool is_null = cli::nulldisp::apply(a, field1, v);
-        if (static_cast<int>(v.size()) > w) v = v.substr(0, static_cast<std::size_t>(w));
+        if (!is_null) v = xbase::codepage::field_text(a, field1, std::move(v));   // DQ-0243
         // A NULL is LEFT-aligned even in a numeric column: `.NULL.` is not a
         // number, and right-aligning it under a column of digits invites reading
         // it as one.
-        if (!is_null &&
-            (f.type == 'N' || f.type == 'I' || f.type == 'Y' || f.type == 'B')) {
-            std::cout << std::right << std::setw(w) << v << ' ';
-        } else {
-            std::cout << std::left << std::setw(w) << v << ' ';
-        }
+        const bool right_align = !is_null &&
+            (f.type == 'N' || f.type == 'I' || f.type == 'Y' || f.type == 'B');
+        std::cout << cli::cells::fit(std::move(v), w, right_align) << ' ';
     }
     std::cout << "\n";
 }

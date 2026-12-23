@@ -20,6 +20,8 @@
 #include <cstdint>
 #include <iostream>
 #include <limits>
+#include <mutex>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -28,6 +30,11 @@
 
 namespace
 {
+    // DQ-0261: where the name-only SID notice goes, and the tables already told.
+    dottalk::rowkeys::NoticeSink g_notice_sink = nullptr;
+    std::mutex g_notice_mu;
+    std::set<std::string> g_notice_told;
+
     static std::string up_copy(std::string s)
     {
         for (char& ch : s)
@@ -218,6 +225,27 @@ namespace
         }
     }
 
+    // DQ-0261: one line per table per process, only when a sink is installed.
+    // Keyed by the table's file, so two aliases of one table share the notice.
+    static void note_name_only_sid(xbase::DbArea& A, long long next)
+    {
+        dottalk::rowkeys::NoticeSink sink = nullptr;
+        {
+            std::lock_guard<std::mutex> lk(g_notice_mu);
+            sink = g_notice_sink;
+            if (!sink) return;
+            std::string key = up_copy(A.filename());
+            if (key.empty()) key = up_copy(A.name());
+            if (!g_notice_told.insert(key).second) return;
+        }
+        std::string table = A.name();
+        if (table.empty()) table = "this table";
+        sink("NOTE: " + table + ".SID was numbered " + std::to_string(next) +
+             " only because the field is named SID; nothing declares it. Numbering by"
+             " name will end. To keep it: SET UNIQUE FIELD SID PRIMARY."
+             " (Shown once per table.)");
+    }
+
     static void plan_sid_if_needed(xbase::DbArea& A, std::vector<PlannedKey>& plan, bool trace)
     {
         const int sid = field_index_by_name_ci(A, "SID");
@@ -242,6 +270,7 @@ namespace
             std::cout << "[APPEND TRACE] SID field #" << sid << " next=" << next << "\n";
         }
         plan.push_back(PlannedKey{sid, std::to_string(next)});
+        note_name_only_sid(A, next);
     }
 } // namespace
 
@@ -283,6 +312,12 @@ std::vector<MintedRow> minted_rows_take() {
     out.swap(g_minted);
     return out;
 }
+void set_notice_sink(NoticeSink sink) noexcept
+{
+    std::lock_guard<std::mutex> lk(g_notice_mu);
+    g_notice_sink = sink;
+}
+
 void minted_rows_note(MintedRow row) { if (g_minted_armed) g_minted.push_back(std::move(row)); }
 bool minted_rows_armed() noexcept { return g_minted_armed; }
 

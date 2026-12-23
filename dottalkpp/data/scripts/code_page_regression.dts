@@ -1,0 +1,107 @@
+* ============================================================================
+* code_page_regression.dts -- CODE_PAGE (2026-12-22 PT, DQ-0243)
+* ============================================================================
+* LIST and DISPLAY used to print a table's stored bytes, so an accented letter
+* from a Windows-1252, DOS 850 or Windows-1250 file showed as garbage.
+*   C1  the header byte decides: 1252, 850, 1250, and none (read as 1252).
+*   C2  UTF-8 under a Windows-1252 header is left alone, also when the field
+*       width cuts its last character.
+*   C3  a wrong header: CODEPAGE TO sets an override, a page we cannot read is
+*       refused, TO DEFAULT goes back.
+*   C4  the copy names the same page: COPY TO, COPY TO AS X64 and SORT TO carry
+*       the override, COPY TO AS X64 carries the header byte, and ERASE takes
+*       the override along.
+* The NAME column is followed by TAIL = "end", so a row that is one cell off
+* shows. The tables are handmade: tools/vfp/make_codepage_fixture.py. They are
+* only read; the override is tried on a sandbox copy.
+* ============================================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET TALK OFF
+SET PATH DBF dbf/codepage
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+CLOSE ALL
+
+SELECT 1
+SET PATH DBF dbf/sandbox
+ERASE CPGA CONFIRM
+ERASE CPGB CONFIRM
+ERASE CPGC CONFIRM
+ERASE CPGD CONFIRM
+ERASE CPGE CONFIRM
+SET PATH DBF dbf/codepage
+
+USE CP1252 NOINDEX
+? "CPG-C1A-BEGIN"
+CODEPAGE
+LIST ALL
+GO 2
+DISPLAY
+? "CPG-C1A-END"
+USE CP850 NOINDEX
+? "CPG-C1B-BEGIN"
+CODEPAGE
+LIST ALL
+SMARTLIST NAME, TAIL ALL
+? "CPG-C1B-END"
+USE CP1250 NOINDEX
+? "CPG-C1C-BEGIN"
+CODEPAGE
+LIST ALL
+? "CPG-C1C-END"
+USE CPNONE NOINDEX
+? "CPG-C1D-BEGIN"
+CODEPAGE
+LIST ALL
+? "CPG-C1D-END"
+USE CPUTF8 NOINDEX
+? "CPG-C2-BEGIN"
+CODEPAGE
+LIST ALL
+? "CPG-C2-END"
+
+USE CP850 NOINDEX
+COPY TO dbf/sandbox/CPGE AS X64
+USE CPWRONG NOINDEX
+COPY TO dbf/sandbox/CPGA
+SET PATH DBF dbf/sandbox
+USE CPGA NOINDEX
+? "CPG-C3-BEGIN"
+CODEPAGE
+CODEPAGE TO 932
+CODEPAGE TO 850
+LIST ALL
+? "CPG-C3-END"
+COPY TO CPGB
+COPY TO CPGC AS X64
+SORT TO CPGD ON ID
+? "CPG-C4A-BEGIN"
+CODEPAGE TO DEFAULT
+? "CPG-C4A-END"
+USE CPGB NOINDEX
+? "CPG-C4B-BEGIN"
+CODEPAGE
+? "CPG-C4B-END"
+USE CPGC NOINDEX
+? "CPG-C4C-BEGIN"
+CODEPAGE
+LIST ALL
+? "CPG-C4C-END"
+USE CPGD NOINDEX
+? "CPG-C4D-BEGIN"
+CODEPAGE
+? "CPG-C4D-END"
+USE CPGE NOINDEX
+? "CPG-C4E-BEGIN"
+CODEPAGE
+LIST ALL
+? "CPG-C4E-END"
+CLOSE ALL
+? "CPG-C5-BEGIN"
+ERASE CPGB CONFIRM
+? "CPG-C5-END"
+ERASE CPGA CONFIRM
+ERASE CPGC CONFIRM
+ERASE CPGD CONFIRM
+ERASE CPGE CONFIRM

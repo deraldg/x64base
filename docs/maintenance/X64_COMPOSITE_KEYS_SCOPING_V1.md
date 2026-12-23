@@ -238,3 +238,12 @@ postgresql.org/about/featurematrix/detail/392/ (UNIQUE NULLS NOT DISTINCT).
 - Related owner ruling (OI-035, 2026-12-22 PT, "Warn now, stop later"): numbering a blank
   field only because it is named SID gets a warning now (DQ-0261) and ends with the IDENTITY
   mark of ruling K-b.
+- 2026-12-22 PT, DQ-0261 built: `plan_sid_if_needed` (src/cli/row_key_plan.cpp) reports a
+  name-only SID number through a notice sink, once per table file per process. Only the CLI
+  (`main.cpp`) installs the sink, so the ODBC driver, the GUI and the tests stay silent. The
+  line: `NOTE: <table>.SID was numbered <n> only because the field is named SID; nothing
+  declares it. Numbering by name will end. To keep it: SET UNIQUE FIELD SID PRIMARY.` KEYS
+  gains guards G10 (the numbering still happens) and G11 (exactly one notice over two
+  APPENDs). Measured on cloud Linux: the curated suite gives the same verdicts and the same
+  failure lines with and without the change (34/39 on both; the 5 reds are cloud fixtures);
+  only NOTE lines are added. 33 specs whose scripts name SID: no new red.

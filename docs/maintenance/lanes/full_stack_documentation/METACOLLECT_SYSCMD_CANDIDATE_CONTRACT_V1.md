@@ -12,6 +12,38 @@ static command registrations into a reviewable `SYSCMD` import candidate.
 It does not authorize a metadata load, index rebuild, HELP mutation, or manual
 publication.
 
+## Amendment 2026-12-22 PT (DQ-0096): the table is built from the engine
+
+Owner card "Rebuild the command catalog from the engine's own list?", answered
+"Rebuild and add a check". Where this section and the rules below differ, this
+section wins.
+
+- **Which rows exist** is decided by the command registry, not by contracts.
+  `CMDHELP REGISTRY AS JSON` lists what the running engine has registered, and
+  `tools/fullstack_docs/generate_syscmd.py --engine <dottalkpp>` joins that list
+  with the registration sites in source. A smaller build therefore never drops
+  a row, and a dynamic registration is not missed.
+- **No row** for a registry entry that is not a command of its own:
+  `function`, `subcommand` (a name with a space, which the shell cannot
+  dispatch), `punctuation` and `session` (made with `DEFCMD`). The engine and
+  the generator name them with the same words.
+- **`TYPE=alias`** marks a second spelling (`EXIT`, `SETORDER`). Rule 5 still
+  holds: only an `aliases:` line, or a `@dottalk.subusage` parent and sub
+  joined, proves an alias. A shared handler does not.
+- **`VIS`** stays `public` on every row the generator writes, as it was in the
+  live table. `developer` remains a metacollect candidate value.
+- **The checks:** normcheck lane `COVERAGE` (exit 1) runs in the commit gate when
+  the command surface changes. The gate prints that failure and lets the commit
+  through unless it runs with `--strict-norm`;
+  also `CMDHELP REGISTRY CHECK` in the engine; `REGRESSION RUN
+  COMMAND_REGISTRY`; and `generate_syscmd.py --check` for HANDLER and TYPE.
+- **The load** is `dottalkpp/data/scripts/metadata/SYSCMD_SEED_v1.dts`, which
+  the generator writes with `SYSCMD_IMPORT_v1.csv`.
+
+SYSCMD has no notes column, so a rebuild has nothing hand-written to carry over.
+`SYSMSG` stays retired (`SYSMSG.SUPERSEDED_20260727.txt`) and `SYSHELP` is not
+part of this rebuild.
+
 ## Output Shape
 
 The candidate uses the reviewed physical field order exactly:

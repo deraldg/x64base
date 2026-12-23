@@ -24,7 +24,7 @@
 //   - Resolves <table> to a .dbf path (adds .dbf if missing).
 //   - Resolves relative table names through the active SETPATH DBF slot.
 //   - Deletes the DBF plus known DBF-sidecars in the same directory:
-//       .fpt .dbt .dtx .dti.json .schema.json
+//       .fpt .dbt .dtx .dti.json .schema.json .cpg
 //   - Also deletes matching public index files through the active INDEXES slot:
 //       .inx .cnx .cdx .cdx.meta .idx
 //   - Also deletes the matching LMDB backend directory for the public .cdx
