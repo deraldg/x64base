@@ -181,5 +181,27 @@ class TpcKitGuardTests(unittest.TestCase):
 
 
 
+class CloneStateTests(unittest.TestCase):
+    """OI-039: state no commit can carry is printed in every gate run."""
+
+    def test_everything_unset_is_said_rather_than_left_out(self):
+        text = "\n".join(gate.clone_state_lines({"status.showUntrackedFiles": ""}, [], []))
+        self.assertIn("status.showUntrackedFiles : (not set)", text)
+        self.assertIn("0 rule(s)", text)
+        self.assertIn("pre-commit, pre-push (this gate does not run by itself", text)
+
+    def test_values_rules_and_hooks_are_named(self):
+        text = "\n".join(gate.clone_state_lines(
+            {"status.showUntrackedFiles": "no"}, ["content/portal/"],
+            ["pre-commit", "pre-push"]))
+        self.assertIn(": no", text)
+        self.assertIn("1 rule(s): content/portal/", text)
+        self.assertNotIn("hooks missing", text)
+
+    def test_a_long_exclude_file_is_shortened(self):
+        text = "\n".join(gate.clone_state_lines({}, [f"r{i}" for i in range(9)], []))
+        self.assertIn("9 rule(s): r0, r1, r2, r3, r4, ...", text)
+
+
 if __name__ == "__main__":
     unittest.main()
