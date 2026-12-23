@@ -1,0 +1,54 @@
+; cascade_views_regression.dts -- Cascade's views run live against their stored copies
+; (DQ-0263 step 3, AIF-120). Runs systems/cascade_erp/scripts/cascade_erp_views.dts,
+; which adds six views, then compares each with the CASCADE_v_* table of rows
+; copied from SQLite. EXCEPT is asked both ways, so a missing row and an extra
+; row both show. READ-ONLY: no Cascade table is written.
+;
+; Graded by validate_cascade_views in cmd_regression.cpp.
+;   CV-V1..CV-V5  no row differs, either way
+;   CV-V6  v_Work_Order_Status: two work orders have no sales order. The live view
+;          gives NULL, as SQLite does; the stored C field cannot hold NULL and has
+;          a blank. Those two rows differ; with the NULL read as '' none does. It
+;          also shows that the comparison can fail.
+;   CV-V7  an answer from a view over a view
+
+WORKSPACE CLOSE ALL
+DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_views.dts
+USE CASCADE_v_Available_Stock IN FREE
+FORMULA "CV-V1-BEGIN"
+SQLSEL SELECT * FROM v_Available_Stock EXCEPT SELECT * FROM CASCADE_v_Available_Stock
+SQLSEL SELECT * FROM CASCADE_v_Available_Stock EXCEPT SELECT * FROM v_Available_Stock
+FORMULA "CV-V1-END"
+USE CASCADE_v_Reorder_Alert IN FREE
+FORMULA "CV-V2-BEGIN"
+SQLSEL SELECT * FROM v_Reorder_Alert EXCEPT SELECT * FROM CASCADE_v_Reorder_Alert
+SQLSEL SELECT * FROM CASCADE_v_Reorder_Alert EXCEPT SELECT * FROM v_Reorder_Alert
+FORMULA "CV-V2-END"
+USE CASCADE_v_BOM_Explosion IN FREE
+FORMULA "CV-V3-BEGIN"
+SQLSEL SELECT * FROM v_BOM_Explosion EXCEPT SELECT * FROM CASCADE_v_BOM_Explosion
+SQLSEL SELECT * FROM CASCADE_v_BOM_Explosion EXCEPT SELECT * FROM v_BOM_Explosion
+FORMULA "CV-V3-END"
+USE CASCADE_v_Open_Sales_Orders IN FREE
+FORMULA "CV-V4-BEGIN"
+SQLSEL SELECT * FROM v_Open_Sales_Orders EXCEPT SELECT * FROM CASCADE_v_Open_Sales_Orders
+SQLSEL SELECT * FROM CASCADE_v_Open_Sales_Orders EXCEPT SELECT * FROM v_Open_Sales_Orders
+FORMULA "CV-V4-END"
+USE CASCADE_v_Trial_Balance IN FREE
+FORMULA "CV-V5-BEGIN"
+SQLSEL SELECT * FROM v_Trial_Balance EXCEPT SELECT * FROM CASCADE_v_Trial_Balance
+SQLSEL SELECT * FROM CASCADE_v_Trial_Balance EXCEPT SELECT * FROM v_Trial_Balance
+FORMULA "CV-V5-END"
+USE CASCADE_v_Work_Order_Status IN FREE
+FORMULA "CV-V6-BEGIN"
+SQLSEL SELECT * FROM v_Work_Order_Status EXCEPT SELECT * FROM CASCADE_v_Work_Order_Status
+SQLSEL SELECT WO_ID, WO_Number, SKU, Description, Qty_Ordered, Qty_Completed, Qty_Scrapped, Status, Start_Date, Due_Date, COALESCE(SO_Number,'') AS SO_Number FROM v_Work_Order_Status EXCEPT SELECT WO_ID, WO_Number, SKU, Description, Qty_Ordered, Qty_Completed, Qty_Scrapped, Status, Start_Date, Due_Date, COALESCE(SO_Number,'') AS SO_Number FROM CASCADE_v_Work_Order_Status
+SQLSEL SELECT WO_ID, WO_Number, SKU, Description, Qty_Ordered, Qty_Completed, Qty_Scrapped, Status, Start_Date, Due_Date, COALESCE(SO_Number,'') AS SO_Number FROM CASCADE_v_Work_Order_Status EXCEPT SELECT WO_ID, WO_Number, SKU, Description, Qty_Ordered, Qty_Completed, Qty_Scrapped, Status, Start_Date, Due_Date, COALESCE(SO_Number,'') AS SO_Number FROM v_Work_Order_Status
+FORMULA "CV-V6-END"
+
+FORMULA "CV-V7-BEGIN"
+SQLSEL SELECT Item_Type, COUNT(*) AS N FROM v_Reorder_Alert GROUP BY Item_Type ORDER BY Item_Type
+SQLSEL SELECT Item_Type, COUNT(*) AS N FROM CASCADE_v_Reorder_Alert GROUP BY Item_Type ORDER BY Item_Type
+FORMULA "CV-V7-END"
+
+WORKSPACE CLOSE ALL
