@@ -104,15 +104,31 @@ jobs:
           Compress-Archive -Path "stage/$name" -DestinationPath "stage/$name.zip"
           (Get-FileHash "stage/$name.zip" -Algorithm SHA256).Hash.ToLower() + "  $name.zip" |
             Set-Content "stage/$name.zip.sha256"
+      # DuckDB is optional (owner 2026-12-22 PT): its own zip, so the main
+      # download does not grow. Unpacked over the x64base folder, it adds
+      # bin/duckdb.dll and the MIT notice. Fetched after the build and tests,
+      # with a pinned SHA-256.
+      - name: DuckDB add-on
+        shell: pwsh
+        run: |
+          $name = "x64base-$env:GITHUB_REF_NAME-windows-x64"
+          $addon = "x64base-$env:GITHUB_REF_NAME-duckdb-addon-windows-x64"
+          tools/duckdb/Get-DuckDB.ps1 -OutDir "stage/addon/$name/bin"
+          Compress-Archive -Path "stage/addon/$name" -DestinationPath "stage/$addon.zip"
+          (Get-FileHash "stage/$addon.zip" -Algorithm SHA256).Hash.ToLower() + "  $addon.zip" |
+            Set-Content "stage/$addon.zip.sha256"
       - name: Create draft GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
           $name = "x64base-$env:GITHUB_REF_NAME-windows-x64"
+          $addon = "x64base-$env:GITHUB_REF_NAME-duckdb-addon-windows-x64"
           gh release create $env:GITHUB_REF_NAME `
             "stage/$name.zip" `
             "stage/$name.zip.sha256" `
+            "stage/$addon.zip" `
+            "stage/$addon.zip.sha256" `
             --draft `
             --title "x64base $env:GITHUB_REF_NAME" `
             --notes-file RELEASE_NOTES.md

@@ -1,0 +1,85 @@
+; ============================================================
+; DUCKDB command, with and without the DuckDB library
+; (owner 2026-12-22 PT: "bundle it like sqlite and lmdb", "it can be build
+; optional", "sqlite and bibletalk are build optional/download optional")
+;
+; DuckDB is a separate download, so a regression run cannot assume it. The
+; same script runs everywhere and the validator reads which case it is in:
+;   library installed      : DDB-T3..T6 are graded line by line
+;   not installed / OFF    : every verb that needs it says so, writes nothing
+;
+; WHAT IS ASSERTED (DuckDbCmdV1):
+;   DDB-T1 block: DUCKDB USAGE names the verbs (needs no library)
+;   DDB-T2 block: DUCKDB OPEN :memory: opens, or says what is missing
+;   DDB-T3 block: DuckDB reads the CSV our own EXPORT wrote; three groups,
+;          sums and a NULL computed by hand
+;   DDB-T4 block: SQLSEL over the x64 table gives the same groups (always run)
+;   DDB-T5 block: EXEC creates a table; the row count is reported
+;   DDB-T6 block: refused: a second statement, a non-query in SELECT, INSTALL
+;   DDB_T7 READONLY on a missing file creates no file
+;
+; Disposable files in dbf/sandbox/duckdbcmd, removed with ERASE DIR at both
+; ends. Mints no catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/duckdbcmd CONFIRM
+SET PATH DBF dbf/sandbox/duckdbcmd
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "DUCKDB-CMD-REGRESSION-BEGIN"
+
+FORMULA "DDB-T1-BEGIN"
+DUCKDB USAGE
+FORMULA "DDB-T1-END"
+
+CREATE X64 DDBT (REGION C(8), AMT N(10,2))
+USE DDBT
+SQLSEL INSERT INTO DDBT (REGION, AMT) VALUES ('East', 10.25)
+SQLSEL INSERT INTO DDBT (REGION, AMT) VALUES ('West', 4)
+SQLSEL INSERT INTO DDBT (REGION, AMT) VALUES ('East', -0.75)
+SQLSEL INSERT INTO DDBT (REGION, AMT) VALUES ('North', 100)
+SQLSEL INSERT INTO DDBT (REGION, AMT) VALUES ('West', 0.5)
+EXPORT TO dbf/sandbox/duckdbcmd/ddbt.csv CSV
+
+FORMULA "DDB-T2-BEGIN"
+DUCKDB OPEN :memory:
+FORMULA "DDB-T2-END"
+
+FORMULA "DDB-T3-BEGIN"
+DUCKDB SELECT REGION, count(*) AS N, sum(AMT)::DECIMAL(12,2) AS TOTAL, NULL AS NONE FROM read_csv('dbf/sandbox/duckdbcmd/ddbt.csv') GROUP BY REGION ORDER BY REGION
+FORMULA "DDB-T3-END"
+
+FORMULA "DDB-T4-BEGIN"
+SQLSEL SELECT REGION, COUNT(*) AS N, SUM(AMT) AS TOTAL FROM DDBT GROUP BY REGION ORDER BY REGION
+FORMULA "DDB-T4-END"
+
+FORMULA "DDB-T5-BEGIN"
+DUCKDB EXEC CREATE TABLE s(i INTEGER); INSERT INTO s VALUES (1), (2), (3);
+DUCKDB LIST s 2
+FORMULA "DDB-T5-END"
+
+FORMULA "DDB-T6-BEGIN"
+DUCKDB SELECT 1; SELECT 2
+DUCKDB SELECT * FROM s; DROP TABLE s
+DUCKDB EXEC INSTALL httpfs
+FORMULA "DDB-T6-END"
+DUCKDB CLOSE
+
+DUCKDB OPEN dbf/sandbox/duckdbcmd/none.duckdb READONLY
+? "DDB_T7_readonly_made_no_file:" + (.NOT. FILE("dbf/sandbox/duckdbcmd/none.duckdb"))
+DUCKDB CLOSE
+
+FORMULA "DUCKDB-CMD-REGRESSION-END"
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/duckdbcmd CONFIRM
+SET PATH DBF workspaces
+SET PATH INDEXES indexes
+SET PATH LMDB lmdb

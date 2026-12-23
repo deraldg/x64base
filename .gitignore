@@ -27,6 +27,11 @@ DartConfiguration.tcl
 *.exp
 *.pch
 
+# Optional DuckDB library fetched by tools/duckdb (duckdb.dll is covered above)
+/dottalkpp/bin/libduckdb.so
+/dottalkpp/bin/libduckdb.dylib
+/dottalkpp/bin/DUCKDB_LICENSE.txt
+
 # CMake generators
 *.sln
 *.vcxproj
