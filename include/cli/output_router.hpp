@@ -78,6 +78,13 @@ public:
     void begin_shell_command(bool interactive_input);
     void end_shell_command();
 
+    // Where console output lands. The router keeps the std::cout buffer it saw
+    // at construction, so swapping std::cout's buffer does not reach it. A
+    // full-screen UI that captures std::cout must swap this too, or routed and
+    // plain output arrive out of order. Returns the previous buffer; put it
+    // back before buf is destroyed.
+    std::streambuf* swap_console_buf(std::streambuf* buf);
+
     void push_cout_redirect();
     void pop_cout_redirect();
 

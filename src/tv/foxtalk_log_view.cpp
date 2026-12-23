@@ -38,6 +38,7 @@ void FoxtalkLogView::appendBatch(const std::vector<std::string>& chunks)
 void FoxtalkLogView::clearAll()
 {
     lines_.clear();
+    lineOpen_ = false;
     maxWidth_ = 0;
     setLimit(S(1), S(1));
     scrollTo(S(0), S(0));
@@ -126,12 +127,18 @@ void FoxtalkLogView::appendInternal(const std::string& s)
                 : s.substr(start, nl - start);
 
         if (!line.empty() || nl != std::string::npos) {
-            lines_.push_back(line);
+            // Chunks do not end where lines do: text and its newline often
+            // arrive separately, and used to show as an extra blank line.
+            if (lineOpen_ && !lines_.empty())
+                lines_.back() += line;
+            else
+                lines_.push_back(line);
+            lineOpen_ = (nl == std::string::npos);
 
             while (lines_.size() > maxLines_)
                 lines_.pop_front();
 
-            const int w = static_cast<int>(line.size());
+            const int w = static_cast<int>(lines_.back().size());
             if (w > maxWidth_)
                 maxWidth_ = w;
         }
