@@ -4,6 +4,21 @@ Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
 ## Unreleased (version not bumped yet)
 
+- **Money is worked out in exact decimals** (DQ-0235, owner 2026-12-22 PT), as in
+  the CLI: `+`, `-`, `*`, `ROUND`, `CAST AS DECIMAL`, `SUM` and comparisons over
+  N, Y and I fields and written numbers, up to 38 digits. `PRICE * 3 = 0.3` finds
+  a price of 0.10, and 1.005 rounds to 1.01. Up to 0.3.9 the driver used floating
+  point. An exact answer past 38 digits is refused `42000`. F and B fields and
+  division stay floating point.
+- **New: `SQL_C_NUMERIC`**, in `SQLBindCol`, `SQLGetData`, `SQLBindParameter` and
+  `SQLPutData`, 38 digits both ways. A value read with no scale asked for keeps
+  every decimal and the structure names its scale (the ODBC text says scale 0,
+  which would drop the cents). `SQLSetDescField`, a new export, sets the type,
+  precision, scale and data pointer on the row and parameter descriptors, and
+  `SQL_ARD_TYPE` reads by them. Decimals cut by a scale the program set give
+  `01S07`; a value that does not fit gives `22003`.
+- A computed column never reports a precision above 38; its display size still
+  covers the whole text.
 - Accented text in C fields follows the table's code page (DQ-0243, owner
   2026-12-22 PT), the rule LIST, SQLSEL and EXPORT use: the table's `.cpg` file,
   else text that is already UTF-8, else the page the DBF header names, else
