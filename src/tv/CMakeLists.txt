@@ -18,6 +18,7 @@ set(TV_UI_SOURCES
   ${CMAKE_CURRENT_SOURCE_DIR}/foxtalk_layout.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/foxtalk_log_view.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/foxtalk_menu.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/foxtalk_menu_bar.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/foxtalk_message_line.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/foxtalk_output_window.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/foxtalk_redirect.cpp
