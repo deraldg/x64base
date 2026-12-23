@@ -12659,7 +12659,7 @@ bool validate_for_bang_not(const std::string& transcript)
 // turning red again fails it too.
 // K1 (2026-12-23 PT): 0 -> 2. T8 and T9 went green: DDL VALIDATE accepts and
 // DDL CREATE builds a two-field primary key (declared, not enforced).
-constexpr int kKeysAcceptanceExpected = 2;
+constexpr int kKeysAcceptanceExpected = 5;
 
 bool validate_keys_policy(const std::string& transcript)
 {
@@ -12775,7 +12775,7 @@ bool validate_keys_policy(const std::string& transcript)
         }
         bool line_ok = false, pk1 = false, pk2 = false;
         for (const auto& d : desc) {
-            if (d.find("primary key: PLAYLIST, TRACK (declared; duplicates are not refused yet)") != std::string::npos) line_ok = true;
+            if (d.find("primary key: PLAYLIST, TRACK (refused by REPLACE, COMMIT and SQLSEL so far)") != std::string::npos) line_ok = true;
             if (d.find("PLAYLIST") != std::string::npos && d.find("PK 1/2") != std::string::npos) pk1 = true;
             if (d.find("TRACK") != std::string::npos && d.find("PK 2/2") != std::string::npos) pk2 = true;
         }
@@ -12795,8 +12795,8 @@ bool validate_keys_policy(const std::string& transcript)
             std::cout << L << ": FAIL -- " << uerr << "\n";
             return false;
         }
-        const std::string want = "UQ_PO_LINE = PO_ID, LINE_NO (declared; duplicates are not refused yet)";
-        const std::string want_desc = "unique key UQ_PO_LINE: PO_ID, LINE_NO (declared; duplicates are not refused yet)";
+        const std::string want = "UQ_PO_LINE = PO_ID, LINE_NO (refused by REPLACE, COMMIT and SQLSEL so far)";
+        const std::string want_desc = "unique key UQ_PO_LINE: PO_ID, LINE_NO (refused by REPLACE, COMMIT and SQLSEL so far)";
         bool valid = false, created = false, stored = false, described = false;
         for (const auto& u : uq) {
             if (u.find("DDL VALIDATE: OK") != std::string::npos) valid = true;
@@ -12812,11 +12812,13 @@ bool validate_keys_policy(const std::string& transcript)
             return false;
         }
     }
-    // G14 (K2, 2026-12-23 PT): VALIDATE UNIQUE KEY finds the repeated
-    // two-field key through the key's own index, SET UNIQUE lists the key, FOR
-    // checks part of the table, and SET FILTER hides no row from the check (a
-    // note says so). Graded on the text both index sources print ("key index"
-    // with LMDB, "table scan" without). A guard: still not refused, no arm.
+    // G14 (K2, 2026-12-23 PT; K3 the same day): SET UNIQUE lists the
+    // two-field key, VALIDATE UNIQUE KEY reads it clean, the REPLACE that would
+    // repeat (100, 1) is refused (23000) and leaves LINE_NO as it was, a
+    // REPLACE to a free value lands and the index follows it without a
+    // rebuild, FOR checks part of the table, SET FILTER hides no row (a note
+    // says so), and an unknown key name is named. Graded on the text both index
+    // sources print ("key index" with LMDB, "table scan" without).
     {
         std::vector<std::string> k2;
         std::string kerr;
@@ -12825,23 +12827,26 @@ bool validate_keys_policy(const std::string& transcript)
             return false;
         }
         const std::string label = "key UQ_PO_LINE (PO_ID, LINE_NO)";
-        bool listed = false, clean = false, dup_rows = false, part = false, note = false, nokey = false;
-        int found = 0;
+        bool listed = false, clean = false, refused = false, kept = false, part = false,
+             note = false, nokey = false;
+        int ok4 = 0;
         for (const auto& k : k2) {
-            if (k.find("UNIQUE KEY UQ_PO_LINE: PO_ID, LINE_NO (declared; duplicates are not refused yet)") != std::string::npos) listed = true;
+            if (k.find("UNIQUE KEY UQ_PO_LINE: PO_ID, LINE_NO (") != std::string::npos) listed = true;
             if (k.find("VALIDATE: OK - " + label + " is unique across 3 record(s) [") != std::string::npos) clean = true;
-            if (k.find("VALIDATE: Found 1 duplicate value(s) on " + label + " [") != std::string::npos) ++found;
-            if (k.find("dup value='100, 1' at records 1, 4") != std::string::npos) dup_rows = true;
+            if (k.find("23000: the write would repeat unique " + label + " = 100, 1, already held by record 1") != std::string::npos) refused = true;
+            // A blank N field prints as "" or "   0"; either way not 1.
+            if (k == "KEYS_K2_line_no_after_refusal:" || k == "KEYS_K2_line_no_after_refusal:   0") kept = true;
+            if (k.find("VALIDATE: OK - " + label + " is unique across 4 record(s) [") != std::string::npos) ++ok4;
             if (k.find("VALIDATE: OK - " + label + " is unique among rows FOR LINE_ID > 1 (the key covers 4 record(s))") != std::string::npos) part = true;
             if (k.find("SET FILTER is on; key checks read every row") != std::string::npos) note = true;
             if (k.find("no key NOPE on this table") != std::string::npos) nokey = true;
         }
-        if (!listed || !clean || found != 2 || !dup_rows || !part || !note || !nokey) {
-            std::cout << L << ": FAIL -- Part A guard KEYS_G14 red: VALIDATE UNIQUE KEY on KPU did not "
-                         "report the key, its clean state, the repeat 100, 1 at records 1 and 4 (with and "
-                         "without SET FILTER), the FOR check and the unknown key ("
-                      << (listed ? "" : "SET UNIQUE ") << (clean ? "" : "clean ")
-                      << "found=" << found << (dup_rows ? "" : " rows") << (part ? "" : " FOR")
+        if (!listed || !clean || !refused || !kept || ok4 != 2 || !part || !note || !nokey) {
+            std::cout << L << ": FAIL -- Part A guard KEYS_G14 red: on KPU, SET UNIQUE, the clean check, "
+                         "the refused repeat of 100, 1, the kept LINE_NO, the two clean checks over 4 rows "
+                         "(with and without SET FILTER), the FOR check and the unknown key did not all read as expected ("
+                      << (listed ? "" : "SET UNIQUE ") << (clean ? "" : "clean ") << (refused ? "" : "refusal ")
+                      << (kept ? "" : "kept ") << "ok4=" << ok4 << (part ? "" : " FOR")
                       << (note ? "" : " filter-note") << (nokey ? "" : " NOPE") << ")\n";
             return false;
         }
@@ -12873,10 +12878,9 @@ bool validate_keys_policy(const std::string& transcript)
         return false;
     }
     std::cout << L << ": PASS -- 14/14 guards green; " << green
-              << " of 11 key arms green, as recorded (DQ-0149 K2: a two-field primary key "
-                 "and a two-field UNIQUE key are declared, reported and checked by VALIDATE "
-                 "UNIQUE KEY; no write path refuses a key yet, and APPEND mints into a blank "
-                 "UNIQUE field).\n";
+              << " of 11 key arms green, as recorded (DQ-0149 K3 part 1: REPLACE, SQLSEL INSERT "
+                 "and SQLSEL UPDATE refuse a repeated key; legacy INSERT/UPDATE, IMPORTSQL and "
+                 "the DDL seed do not check yet, and APPEND mints into a blank UNIQUE field).\n";
     return true;
 }
 
