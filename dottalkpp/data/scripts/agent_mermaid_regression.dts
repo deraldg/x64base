@@ -1,5 +1,5 @@
 ; ============================================================
-; AGENT MERMAID v1 -- AGENT OBJECTS, PHASE A1 (AIF-204, 2026-12-15)
+; AGENT MERMAID v2 -- AGENT OBJECTS, PHASES A1-A2 (AIF-204, 2026-12-15, A2 2026-12-22)
 ;
 ; WHY THIS EXISTS. Agent objects are named, catalogued jobs called from code,
 ; scripts, TALK or the GUI (owner rulings A-a..A-j, 2026-12-15 PT; design
@@ -19,19 +19,31 @@
 ;           parent's PRIMARY (AGMPAR ||--o{ AGMCHD, FK PAR_ID); child side is
 ;           the child's PRIMARY, a lookup (AGMLKP ||--o{ AGMCHD, FK KID);
 ;           neither (AGMCHD }o..o{ AGMNOTE, dotted, "(no declared key)").
-;   AGM-T5  seven refusals, each naming why or the phase that brings it.
+;   AGM-T5  seven refusals, each naming why or the phase that brings it; the
+;           first is the interactive class, refused in a script (nobody to ask).
 ;   AGM-T6  AGENT LIST AS TABLE writes SYSAGENT,
 ;   AGM-T7  read back by SQLSEL.
 ;   AGM-T8  the run log's last nine rows are the nine calls of T3-T5,
 ;           refusals included: agent, class, APPLY flag, verdict, item count.
+; Phase A2, charts of the data of AGMSALE (six rows, one with a blank REGION):
+;   AGM-T9  BY REGION: a pie of COUNT(*), largest first; the SQLSEL and every
+;           row it returned are printed before the chart.
+;   AGM-T10 BY REGION BAR SUM AMT: xychart-beta in REGION order, bars from 0.
+;   AGM-T11 PIE TOP 2: the rest folded into "Other (3 values)" (a true total);
+;           BAR AVG AMT TOP 2: the rest left out and the title says so;
+;           LINE by QTY.
+;   AGM-T12 six chart refusals (unknown field, pie of AVG, measure on a text
+;           field, TOP out of range, an unknown word, a memo BY field).
+;   The .mmd files of T9 and T10 are read back byte for byte.
 ;
-; NOT CLAIMED: charts of table data, interactive mode, SVG (A2); CLEANUP (A3);
-; the AGENT() function and TALK calling agents (A4). The .mmd text is valid
-; Mermaid by construction here; the cloud run also rendered it with
-; mermaid-cli 11 as an outside check, which this spec does not repeat.
+; Every diagram here is drawn with TEXT, so the transcript does not depend on
+; whether mermaid-cli is installed. NOT CLAIMED: SVG/PNG drawing (an outside
+; program; checked by hand on each platform), the interactive dialog at a
+; console (a script has no console; checked live), CLEANUP (A3), the AGENT()
+; function and TALK calling agents (A4).
 ;
-; Disposable SANDBOX fixtures AGMPAR/AGMCHD/AGMSOLO/AGMLKP/AGMNOTE, erased at both ends.
-; Leaves TMP/agents/AGMPAR_er.mmd, ALL_er.mmd, SYSAGENT.dbf and appends to
+; Disposable SANDBOX fixtures AGMPAR/AGMCHD/AGMSOLO/AGMLKP/AGMNOTE/AGMSALE, erased at both ends.
+; Leaves TMP/agents/AGMPAR_er.mmd, ALL_er.mmd, AGMSALE_BY_*.mmd, SYSAGENT.dbf and appends to
 ; TMP/agents/SYSAGENTRUN.dbf (gitignored). Mints no catalog row.
 ; ============================================================
 SET ECHO OFF
@@ -46,6 +58,7 @@ ERASE AGMCHD CONFIRM
 ERASE AGMSOLO CONFIRM
 ERASE AGMLKP CONFIRM
 ERASE AGMNOTE CONFIRM
+ERASE AGMSALE CONFIRM
 
 FORMULA "AGENT-MERMAID-REGRESSION-BEGIN"
 
@@ -85,17 +98,17 @@ DESCRIBE AGENT MERMAID
 FORMULA "AGM-T2-END"
 
 FORMULA "AGM-T3-BEGIN"
-AGENT MERMAID AGMPAR
+AGENT MERMAID AGMPAR TEXT
 FORMULA "AGM-T3-END"
 
 FORMULA "AGM-T4-BEGIN"
-AGENT MERMAID ALL
+AGENT MERMAID ALL TEXT
 FORMULA "AGM-T4-END"
 
 FORMULA "AGM-T5-BEGIN"
 AGENT MERMAID
 AGENT MERMAID NOSUCH
-AGENT MERMAID AGMPAR BY NAME
+AGENT MERMAID AGMPAR CHART
 AGENT MERMAID AGMPAR APPLY
 AGENT MERMAID AGMPAR TO
 AGENT CLEANUP TEMP
@@ -140,6 +153,55 @@ FORMULA "AGM-T8-END"
 SET TALK ON
 SET PATH DBF dbf/sandbox
 
+SELECT 8
+CREATE X64 AGMSALE (REGION C(6), AMT N(8,2), QTY N(4,0), MEMO_TXT M)
+APPEND
+REPLACE REGION WITH "N"
+REPLACE AMT WITH 10
+REPLACE QTY WITH 1
+APPEND
+REPLACE REGION WITH "N"
+REPLACE AMT WITH 5.5
+REPLACE QTY WITH 2
+APPEND
+REPLACE REGION WITH "S"
+REPLACE AMT WITH 7.25
+REPLACE QTY WITH 1
+APPEND
+REPLACE REGION WITH "E"
+REPLACE AMT WITH 3
+REPLACE QTY WITH 3
+APPEND
+REPLACE REGION WITH "W"
+REPLACE AMT WITH 1.25
+REPLACE QTY WITH 1
+APPEND
+REPLACE AMT WITH 2
+REPLACE QTY WITH 1
+
+FORMULA "AGM-T9-BEGIN"
+AGENT MERMAID AGMSALE BY REGION TEXT
+FORMULA "AGM-T9-END"
+
+FORMULA "AGM-T10-BEGIN"
+AGENT MERMAID AGMSALE BY REGION BAR SUM AMT TEXT
+FORMULA "AGM-T10-END"
+
+FORMULA "AGM-T11-BEGIN"
+AGENT MERMAID AGMSALE BY REGION PIE TOP 2 TEXT
+AGENT MERMAID AGMSALE BY REGION BAR AVG AMT TOP 2 TEXT
+AGENT MERMAID AGMSALE BY QTY LINE SUM AMT TEXT
+FORMULA "AGM-T11-END"
+
+FORMULA "AGM-T12-BEGIN"
+AGENT MERMAID AGMSALE BY NOSUCH TEXT
+AGENT MERMAID AGMSALE BY REGION PIE AVG AMT TEXT
+AGENT MERMAID AGMSALE BY QTY BAR SUM REGION TEXT
+AGENT MERMAID AGMSALE BY REGION TOP 99 TEXT
+AGENT MERMAID AGMSALE BY REGION SQUARE TEXT
+AGENT MERMAID AGMSALE BY MEMO_TXT TEXT
+FORMULA "AGM-T12-END"
+
 REL CLEAR ALL
 WORKSPACE CLOSE ALL
 ERASE AGMPAR CONFIRM
@@ -147,5 +209,6 @@ ERASE AGMCHD CONFIRM
 ERASE AGMSOLO CONFIRM
 ERASE AGMLKP CONFIRM
 ERASE AGMNOTE CONFIRM
+ERASE AGMSALE CONFIRM
 
 FORMULA "AGENT-MERMAID-REGRESSION-END"

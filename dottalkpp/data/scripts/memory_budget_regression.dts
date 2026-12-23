@@ -1,0 +1,38 @@
+* ============================================================================
+* memory_budget_regression.dts -- MEMBUDGET (2026-12-22 PT)
+* ============================================================================
+*
+* MEMORY BUDGET PHASE B3 (DQ-0260; owner rulings M-a..M-l 2026-12-17 PT, B3
+* go 2026-12-22 PT; docs/maintenance/X64BASE_MEMORY_BUDGET_SCOPING_V1.md
+* section 6). SET MEMORY <MB>|AUTO|DEFAULT [<MB>|AUTO]|STATUS sets and reports
+* one budget per process, split work 60 / staging 20 / buffer 10 / reserve 10.
+* B3 REPORTS ONLY: nothing obeys the number yet. Code: src/cli/memory_budget.cpp,
+* SET MEMORY in src/cli/cmd_set.cpp.
+*
+* WHAT IS GRADED (MemoryBudgetV1):
+*   1. AUTO reports a size (the session starts at AUTO unless DOTTALK_MEMORY_MB
+*      is set; the first line must say AUTO or source ENV).
+*   2. SET MEMORY 512 reports 512 MB with source SET.
+*   3. Both out-of-range sizes (64, 99999999) are REFUSED, and the setting
+*      stays 512 MB afterwards.
+*   4. STATUS prints the four shares and "enforced: no".
+*   5. SET MEMORY DEFAULT 2048 moves the default: after AUTO, SET MEMORY
+*      DEFAULT gives 2,048 MB again.
+*   6. Reporting only: the table buffer and COMMIT chunk lines of a STATUS at
+*      512 MB are the same as those of a STATUS at 2,048 MB.
+* NOT COVERED HERE: DOTTALK_MEMORY_MB (read once at process start; one spec is
+* one process). Proven by hand on Linux 2026-12-22 PT, recorded in the PR.
+*
+* FIXTURE: none. Changes only this session's SET MEMORY; ends at AUTO.
+* ============================================================================
+SET MEMORY
+SET MEMORY 512
+SET MEMORY 64
+SET MEMORY 99999999
+SET MEMORY
+SET MEMORY STATUS
+SET MEMORY DEFAULT 2048
+SET MEMORY STATUS
+SET MEMORY AUTO
+SET MEMORY DEFAULT
+SET MEMORY DEFAULT AUTO

@@ -26,14 +26,17 @@
 //   AGENT LIST
 //   AGENT LIST AS TABLE
 //   AGENT DESCRIBE <name> [AS JSON]
-//   AGENT MERMAID <alias> | ALL [TO <file.mmd>]
+//   AGENT MERMAID <alias> | ALL [TEXT] [TO <file.mmd>]
+//   AGENT MERMAID <alias> BY <field> [PIE|BAR|LINE] [COUNT|SUM|AVG|MIN|MAX <field>] [TOP <n>] [TEXT] [TO <file.mmd>]
+//   AGENT MERMAID
 //   AGENT <name> <args> [APPLY]
 //   AGENT USAGE
 //
 // notes:
-//   AIF-204, phase A1 (owner rulings A-a..A-j, 2026-12-15 PT). Two classes:
+//   AIF-204, phases A1-A2 (owner rulings A-a..A-j, 2026-12-15 PT). Two classes:
 //   IN-LINE (arguments given; never stops to ask; scripts can run it) and
-//   INTERACTIVE (no arguments; asks first; phase A2). Two effects: PRODUCE
+//   INTERACTIVE (no arguments; asks at the console, then shows the in-line
+//   command it ran; refused in a script, where nobody can answer). Two effects: PRODUCE
 //   (reads, makes an output) and CHANGE (alters files; needs APPLY in-line or
 //   a y/N answer, and is reversible; first one in phase A3).
 //   Every call, refusals included, appends one row to TMP/agents/SYSAGENTRUN.
@@ -41,8 +44,12 @@
 //   An agent has no member row of its own: it acts as the member at the
 //   keyboard (docs/ai-friendly/AGENCY_MODEL_V1.md, "capability is not
 //   agency").
-//   MERMAID draws an erDiagram of open tables (fields, PK, FK, relations),
-//   prints it and writes it under TMP/agents. Facts only; no model is asked.
+//   MERMAID draws an erDiagram of open tables (fields, PK, FK, relations), or
+//   with BY a pie, bar or line chart of one table's data: it prints the SQLSEL
+//   GROUP BY it ran and every row, then the chart. It writes .mmd text under
+//   TMP/agents, and .svg + .png when mermaid-cli (mmdc, or DOTTALK_MERMAID_CLI)
+//   is present and the session allows outside programs
+//   (DOTTALK_ALLOW_HOST_COMMANDS=1); TEXT skips that. Facts only; no model is asked.
 //
 // risk:
 //   mutates_table_data: no
@@ -80,14 +87,20 @@ void usage()
     print_line("  AGENT LIST                          the agents, their class, effect and status");
     print_line("  AGENT LIST AS TABLE                 rebuild TMP/agents/SYSAGENT from the registry");
     print_line("  AGENT DESCRIBE <name> [AS JSON]     one agent's contract (same as DESCRIBE AGENT <name>)");
-    print_line("  AGENT MERMAID <alias> | ALL [TO <file.mmd>]");
+    print_line("  AGENT MERMAID <alias> | ALL [TEXT] [TO <file.mmd>]");
     print_line("                                      Mermaid ER diagram of open tables, printed and");
     print_line("                                      written under TMP/agents");
+    print_line("  AGENT MERMAID <alias> BY <field> [PIE|BAR|LINE] [COUNT|SUM|AVG|MIN|MAX <field>]");
+    print_line("                [TOP <n>] [TEXT] [TO <file.mmd>]");
+    print_line("                                      chart of one table's data; shows the SQLSEL it ran");
+    print_line("  AGENT MERMAID                       asks what to draw (console only)");
     print_line("  AGENT <name> <args> [APPLY]         run an agent in-line; APPLY only for agents that change things");
     print_line("  AGENT USAGE                         this text");
     print_line("Notes:");
     print_line("  - An agent acts with your permissions; it has no identity of its own.");
-    print_line("  - In-line: arguments given, never asks. Interactive (no arguments): phase A2.");
+    print_line("  - In-line: arguments given, never asks. Interactive (no arguments): asks, then");
+    print_line("    shows the in-line command it ran. A script cannot answer, so it is refused there.");
+    print_line("  - SVG and PNG need mermaid-cli and DOTTALK_ALLOW_HOST_COMMANDS=1; TEXT skips them.");
     print_line("  - Every call is logged in TMP/agents/SYSAGENTRUN, refusals included.");
 }
 

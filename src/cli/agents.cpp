@@ -73,17 +73,20 @@ std::vector<Agent> build_registry()
     Agent m;
     m.id = "MERMAID";
     m.inline_ok = true;
-    m.interactive_ok = false;
+    m.interactive_ok = true;
     m.effect = Effect::Produce;
     m.engine = Engine::Code;
-    m.perm = "none of its own: reads only tables the caller has open, writes only under TMP/agents";
-    m.inputs = "<alias> | ALL  [TO <file.mmd>]";
-    m.output = "file (.mmd Mermaid text), also printed";
+    m.perm = "none of its own: reads only tables the caller has open, writes only under TMP/agents; "
+             "runs mermaid-cli only where the session allows outside programs";
+    m.inputs = "<alias> | ALL  [TEXT] [TO <file.mmd>]  |  <alias> BY <field> [PIE|BAR|LINE] "
+               "[COUNT|SUM|AVG|MIN|MAX <field>] [TOP <n>] [TEXT] [TO <file.mmd>]";
+    m.output = "file (.mmd Mermaid text, also printed); .svg and .png when mermaid-cli is present";
     m.scope = "TMP/agents (write)";
     m.status = "active";
-    m.phase = "A1 (ER diagram); A2 adds charts from data, interactive mode and SVG";
-    m.summary = "Draws a Mermaid ER diagram of open tables: fields, primary keys and the relations between them.";
+    m.phase = "A2 -- A1 ER diagram; A2 charts from data, interactive mode, SVG/PNG";
+    m.summary = "Draws a Mermaid ER diagram of open tables, or a pie, bar or line chart of one table's data from a SQLSEL GROUP BY it shows.";
     m.run = run_mermaid;
+    m.interact = interact_mermaid;
     v.push_back(m);
 
     Agent c;
@@ -262,6 +265,7 @@ Result run(const std::string& id, const char* cls, xbase::DbArea& current, const
     const Agent* a = find(id);
     const std::string name = a ? a->id : up(id);
     const std::string want = up(cls ? cls : "INLINE");
+    Args log_args = args;
 
     if (!a) {
         r.verdict = "REFUSED";
@@ -269,9 +273,33 @@ Result run(const std::string& id, const char* cls, xbase::DbArea& current, const
     } else if (a->status != "active" || !a->run) {
         r.verdict = "REFUSED";
         r.message = a->id + " is " + a->status + ", not built yet (phase " + a->phase + ").";
+    } else if (want == "INTERACTIVE" && a->interactive_ok && a->interact) {
+        // Ask, then run the in-line class with the answers; the log row keeps
+        // the class INTERACTIVE and the arguments the answers produced.
+        Args asked;
+        std::string why;
+        bool ok = false;
+        try {
+            ok = a->interact(current, asked, why);
+        } catch (const std::exception& e) {
+            why = std::string("stopped while asking: ") + e.what();
+        }
+        if (!ok) {
+            r.verdict = "REFUSED";
+            r.message = why.empty() ? std::string("nothing was asked.") : why;
+        } else {
+            log_args = asked;
+            try {
+                r = a->run(current, asked);
+            } catch (const std::exception& e) {
+                r = Result{};
+                r.verdict = "FAILED";
+                r.message = std::string("stopped: ") + e.what();
+            }
+        }
     } else if (want == "INTERACTIVE" && !a->interactive_ok) {
         r.verdict = "REFUSED";
-        r.message = a->id + " has no interactive mode yet (phase A2); give its arguments: AGENT " +
+        r.message = a->id + " has no interactive mode yet; give its arguments: AGENT " +
                     a->id + " " + a->inputs + ".";
     } else if (want == "INLINE" && !a->inline_ok) {
         r.verdict = "REFUSED";
@@ -297,7 +325,7 @@ Result run(const std::string& id, const char* cls, xbase::DbArea& current, const
         std::chrono::steady_clock::now() - t0).count();
     if (r.verdict != "OK" && !r.message.empty())
         cli::cmdout::print_line("AGENT " + name + ": " + r.message);
-    log_run(name, want.c_str(), args, r, ms, started);
+    log_run(name, want.c_str(), log_args, r, ms, started);
     return r;
 }
 

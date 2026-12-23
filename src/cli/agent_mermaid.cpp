@@ -9,7 +9,10 @@
 
 // src/cli/agent_mermaid.cpp
 //
-// AIF-204 agent objects, phase A1: AGENT MERMAID <alias> | ALL [TO <file>].
+// AIF-204 agent objects, phase A1: AGENT MERMAID <alias> | ALL [TEXT] [TO <file>].
+// Phase A2 adds charts of the data (<alias> BY <field> ..., agent_mermaid_chart.cpp),
+// SVG/PNG through mermaid-cli unless TEXT (agent_render.cpp) and the
+// interactive class (interact_mermaid, below).
 //
 // Writes a Mermaid `erDiagram` (https://mermaid.js.org, MIT) of open tables:
 // one entity per table with its fields (type and size as the table states
@@ -23,13 +26,16 @@
 // FACTS ONLY. The text is built from the table headers (cli::fielddisp, the
 // same function DESCRIBE and LIST use) and the live relation set; nothing is
 // guessed and no model is asked, so the same tables give the same file, byte
-// for byte (no timestamp in it). Charts of the DATA (pie, bar) are phase A2.
+// for byte (no timestamp in it).
 //
 // Output: the Mermaid text is printed and written to TMP/agents/<NAME>_er.mmd
 // (overwritten each run: it is the agent's own scratch output), or to
 // TO <file> (relative paths under TMP/agents; refuses to overwrite).
 
 #include "cli/agents.hpp"
+
+#include "cli/ask.hpp"
+#include "cli/prompt_policy.hpp"
 
 #include "cli/command_output.hpp"
 #include "cli/field_display.hpp"
@@ -45,6 +51,7 @@
 #include <filesystem>
 #include <fstream>
 #include <set>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -147,10 +154,20 @@ std::string join(const std::vector<std::string>& v, const char* sep)
 
 } // namespace
 
-Result run_mermaid(xbase::DbArea& /*current*/, const Args& args)
+Result run_mermaid(xbase::DbArea& current, const Args& args)
 {
     Result r;
     std::vector<std::string> tok = args.tokens;
+
+    // Phase A2: "<alias> BY <field> ..." is a chart of the data.
+    if (tok.size() >= 2 && up(tok[1]) == "BY") return run_mermaid_chart(current, args);
+    bool text_only = false;
+    tok.erase(std::remove_if(tok.begin(), tok.end(), [&](const std::string& t) {
+                  if (up(t) != "TEXT") return false;
+                  text_only = true;
+                  return true;
+              }),
+              tok.end());
 
     std::string to_file;
     if (tok.size() >= 2 && up(tok[tok.size() - 2]) == "TO") {
@@ -163,16 +180,16 @@ Result run_mermaid(xbase::DbArea& /*current*/, const Args& args)
     }
     for (const auto& t : tok) {
         const std::string u = up(t);
-        if (u == "BY" || u == "CHART" || u == "PIE" || u == "BAR") {
+        if (u == "BY" || u == "CHART" || u == "PIE" || u == "BAR" || u == "LINE") {
             r.verdict = "REFUSED";
-            r.message = "charts of table data are phase A2; A1 draws the ER diagram.";
+            r.message = "a chart needs a table and a field: AGENT MERMAID <alias> BY <field> [PIE|BAR|LINE].";
             return r;
         }
     }
     if (tok.size() != 1) {
         r.verdict = "REFUSED";
         r.message = tok.empty()
-            ? "name a table or ALL: AGENT MERMAID <alias> | ALL [TO <file.mmd>] (interactive mode is phase A2)."
+            ? "name a table or ALL: AGENT MERMAID <alias> | ALL [TO <file.mmd>], or a chart: AGENT MERMAID <alias> BY <field>."
             : "expected one alias or ALL, got '" + join(tok, " ") + "'.";
         return r;
     }
@@ -319,7 +336,84 @@ Result run_mermaid(xbase::DbArea& /*current*/, const Args& args)
     r.message = std::to_string(order.size()) + " table(s), " + std::to_string(drawn.size()) +
                 " relation(s) written to " + out.filename().string();
     cli::cmdout::print_line("AGENT MERMAID: " + r.message);
+    if (!text_only) cli::cmdout::print_line("AGENT MERMAID: " + render_mermaid(out).note);
     return r;
+}
+
+// ---- INTERACTIVE class (phase A2) --------------------------------------------
+// AGENT MERMAID with no arguments. Asks through cli::ask (the console prompt
+// helper USE, QUIT and REBUILD use), builds the in-line arguments, prints them
+// ("Same as: ...", so the run can be pasted into a script) and hands them back
+// to run(). In a script, or with prompts suppressed, nobody is asked and
+// nothing is read: the run is refused by name with the in-line form instead.
+bool interact_mermaid(xbase::DbArea& current, Args& out, std::string& why)
+{
+    if (cli::prompt::suppressed() || !cli::ask::console_available()) {
+        why = "interactive mode asks its questions at a console; in a script give its arguments: "
+              "AGENT MERMAID <alias> | ALL, or AGENT MERMAID <alias> BY <field> [PIE|BAR|LINE].";
+        return false;
+    }
+    const std::vector<Table> tables = open_tables();
+    if (tables.empty()) {
+        why = "no tables are open; USE one first.";
+        return false;
+    }
+    std::string here;
+    try { if (current.isOpen()) here = up(current.name()); } catch (...) {}
+    {
+        std::vector<std::string> names;
+        for (const auto& t : tables) names.push_back(t.alias);
+        cli::cmdout::print_line("Open tables: " + join(names, ", "));
+    }
+
+    cli::ask::Ask q1;
+    q1.kind = cli::ask::Kind::Entry;
+    q1.prompt = here.empty() ? "Table alias (or ALL): " : "Table alias (Enter for " + here + ", or ALL): ";
+    std::string alias = up(cli::ask::ask(q1).value);
+    while (!alias.empty() && alias.back() == ' ') alias.pop_back();
+    while (!alias.empty() && alias.front() == ' ') alias.erase(alias.begin());
+    if (alias.empty()) alias = here;
+    if (alias.empty()) { why = "no table given."; return false; }
+    const auto it = std::find_if(tables.begin(), tables.end(), [&](const Table& t) { return t.alias == alias; });
+    if (alias != "ALL" && it == tables.end()) { why = "no open table with alias '" + alias + "'."; return false; }
+
+    std::vector<std::string> tok{alias};
+    if (alias != "ALL") {
+        cli::ask::Ask q2;
+        q2.prompt = "Draw what?";
+        q2.options = {{"ER", 'E', "ER diagram"}, {"PIE", 'P', "Pie chart"}, {"BAR", 'B', "Bar chart"},
+                      {"LINE", 'L', "Line chart"}, {"CANCEL", 'X', "Cancel"}};
+        q2.on_empty = "ER";
+        q2.when_unattended = "CANCEL";
+        const std::string kind = cli::ask::ask(q2).token;
+        if (kind == "CANCEL" || kind.empty()) { why = "cancelled at the prompt."; return false; }
+        if (kind != "ER") {
+            std::vector<std::string> names;
+            for (const auto& d : cli::fielddisp::describe_fields(*it->area)) names.push_back(up(d.name));
+            cli::cmdout::print_line("Fields: " + join(names, ", "));
+            cli::ask::Ask q3;
+            q3.kind = cli::ask::Kind::Entry;
+            q3.prompt = "Group by which field? ";
+            std::istringstream f(cli::ask::ask(q3).value);
+            std::string by;
+            f >> by;
+            if (by.empty()) { why = "no field given."; return false; }
+            tok.push_back("BY");
+            tok.push_back(up(by));
+            tok.push_back(kind);
+            cli::ask::Ask q4;
+            q4.kind = cli::ask::Kind::Entry;
+            q4.prompt = kind == "PIE" ? "Measure (Enter for COUNT, or SUM <field>): "
+                                      : "Measure (Enter for COUNT, or SUM|AVG|MIN|MAX <field>): ";
+            std::istringstream m(cli::ask::ask(q4).value);
+            std::string w;
+            while (m >> w) tok.push_back(up(w));
+        }
+    }
+    out.tokens = tok;
+    out.raw = join(tok, " ");
+    cli::cmdout::print_line("Same as: AGENT MERMAID " + out.raw);
+    return true;
 }
 
 } // namespace cli::agents
