@@ -473,3 +473,25 @@ postgresql.org/about/featurematrix/detail/392/ (UNIQUE NULLS NOT DISTINCT).
     stale (rebuilt at the next check) instead of re-stamped without the new row.
   - KEYS: 10 of 11 arms (T7 new), guard G15 (two plain APPEND BLANKs on KPU: one lands,
     one refused). Only T11 stays red (`indexes[].unique` is metadata until K5).
+- 2026-12-23 PT, K3 fourth part: the write paths that went around the funnel.
+  - **REPLACE ALL / REPLACE ... FOR** was already checked: each row goes through
+    `replaceFieldStored`, so the row that would repeat is refused and the command stops
+    there, saying how many rows were already written (`REPLACE: stopped at record 2: 23000:
+    ...; 1 record(s) were already written.`). That is the existing REPLACE scope rule and
+    FoxPro's; it is order dependent (two rows that swap a key refuse at the first). SQLSEL
+    UPDATE checks all its rows as one write and has no such order.
+  - **MULTIREP** (`cmd_replace_multi.cpp`, TABLE OFF) checks all its fields as one row
+    before its single write, so a pair that changes together is judged on its new value.
+    BROWSETUI (cli and tv) saves through MULTIREP. TABLE ON stages, and COMMIT checks.
+  - **The browser SAVE** (`browse/browse_edit.cpp` `commit_staged`, used by SIMPLEBROWSER)
+    checks the staged fields as one row; a refusal keeps the staged edits
+    (`SAVE blocked: 23000: ...`). Proved by hand: a browser inside REGRESSION RUN reads the
+    caller's script, so KEYS cannot drive it.
+  - **IMPORT** (CSV) checks every row against the stored rows and each other in pass one,
+    holding only each row's key fields; one repeat imports nothing.
+  - Wording: DDL/DESCRIBE/SET UNIQUE now say `(repeats refused on write; ODBC not yet)`;
+    VALIDATE's duplicate line names ODBC and the SQL server as the writers not checked yet.
+  - KEYS: guards G16 (MULTIREP refused, then a free pair lands) and G18 (IMPORT of two rows
+    that repeat each other writes nothing); 18/18 guards, 10 of 11 arms.
+  - Still open: the ODBC driver and x64base_sqld (K4, needs the owner's go);
+    `indexes[].unique` (K5, T11).

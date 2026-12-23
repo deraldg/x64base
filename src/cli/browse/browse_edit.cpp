@@ -10,6 +10,7 @@
 #include "browse_edit.hpp"
 #include "xbase.hpp"
 #include "xbase_cli.hpp"
+#include "cli/key_index.hpp"
 #include <iostream>
 #include <vector>
 
@@ -61,6 +62,23 @@ bool commit_staged(::xbase::DbArea& db, StageMap& staged, std::string* err){
         return false;   // nothing was written
     }
 
+    // DQ-0149 K3: the staged fields, checked as one row, may not repeat a
+    // key. Nothing is written when they would; the staged map stays.
+    std::vector<dottalk::keys::KeyChange> key_changes;
+    {
+        dottalk::keys::RowWrite w;
+        try { w.recno = db.recno64(); } catch (...) { w.recno = 0; }
+        w.row = dottalk::keys::user_row(db, writes);
+        dottalk::keys::KeyRefusal refusal;
+        std::string kerr;
+        if (w.recno != 0 &&
+            !dottalk::keys::check_writes(db, {w}, key_changes, refusal, kerr)){
+            if (err) *err = kerr.empty() ? refusal.message()
+                                         : ("the key check could not run: " + kerr);
+            return false;   // nothing was written
+        }
+    }
+
     for (auto& kv : staged){
         if (!db.set(kv.first, kv.second)){
             if (err) *err = "failed to set field #" + std::to_string(kv.first);
@@ -71,6 +89,7 @@ bool commit_staged(::xbase::DbArea& db, StageMap& staged, std::string* err){
         if (err) *err = "failed to write record";
         return false;
     }
+    dottalk::keys::index_after_write(db, key_changes);
     staged.clear();
     return true;
 }

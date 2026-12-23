@@ -129,6 +129,7 @@
 #include "workarea_util.hpp"          // AIF-151: cli::slot_of_area
 #include "cli/cli_currency.hpp"
 #include "cli/field_store_validation.hpp"   // WM-3e-2: the shared type gate
+#include "cli/key_index.hpp"                // DQ-0149 K3: key check
 #include "cli/expr/exact_decimal.hpp"
 #include "cli/expr/exact_number.hpp"
 #include "cli/expr/rhs_eval.hpp"
@@ -723,10 +724,29 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
 
     bool ok = true;
     std::string local_error;
+    std::vector<dottalk::keys::KeyChange> key_changes;
 
     try {
         // Pass 1: validate everything and compute normalized store values.
         if (!multirep_validate_and_normalize(A, resolved, local_error)) ok = false;
+
+        // DQ-0149 K3: the whole edit may not repeat a key. All the fields are
+        // checked as one row, so a pair that changes together is judged on
+        // its new value, and nothing is written when it is refused.
+        if (ok) {
+            dottalk::keys::RowWrite w;
+            w.recno = rn;
+            for (const auto& r : resolved) {
+                if (!r.isMemo) w.row.values[r.field1] = r.storeValue;
+            }
+            dottalk::keys::KeyRefusal refusal;
+            std::string kerr;
+            if (!dottalk::keys::check_writes(A, {w}, key_changes, refusal, kerr)) {
+                local_error = kerr.empty() ? refusal.message()
+                                           : ("the key check could not run: " + kerr);
+                ok = false;
+            }
+        }
 
         if (ok) {
             // Pass 2: apply all changes to the in-memory current record.
@@ -773,6 +793,9 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
         }
         return false;
     }
+
+    // DQ-0149 K3: the key indexes follow the write.
+    dottalk::keys::index_after_write(A, key_changes);
 
     // Direct-write CRUD index maintenance through the canonical multi-tag
     // snapshot path. This mirrors DbArea::replaceFieldStored(), but keeps
