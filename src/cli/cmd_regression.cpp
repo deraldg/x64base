@@ -337,6 +337,8 @@ enum class RegressionValidator {
     SqlselAggAliasV1,    // 2026-12-21 alias.field inside an aggregate's expression (DQ-0234)
     SqlselSqlGapsV1,     // 2026-12-21 quoted names, ||, a literal beside COUNT(*) (DQ-0236)
     BinaryMemoLabelV1,   // 2026-12-22 a picture memo shows as a label in DISPLAY (DQ-0241)
+    CodePageOutV1,       // 2026-12-22 exports, SQLSEL and browse in the table's code page (DQ-0243)
+    CodePageV1,          // 2026-12-22 text shows in the table's own code page (DQ-0243)
     VfpBlobReadV1,       // 2026-12-22 a FoxPro Blob field reads from the .fpt (DQ-0242)
     WriteForRefuseV1,    // 2026-12-15 DELETE/RECALL/REPLACE refuse a FOR they cannot use
     OdbcClientV1,        // 2026-12-16 ODBC SCHEMA / ODBC IMPORT / FORMAT ODBC wiring, no driver
@@ -488,7 +490,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 232> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 234> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2470,6 +2472,24 @@ constexpr std::array<RegressionSpec, 232> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::BinaryMemoLabelV1,
+        true
+    },
+    {
+        "CODE_PAGE",
+        "code_page_regression.dts",
+        "TEXT SHOWS IN THE TABLE'S OWN CODE PAGE (DQ-0243, found 2026-12-21 PT on the Xbase++ and Northwind sample tables: LIST printed the stored bytes, so an accented letter was garbage). Twelve exact blocks on handmade tables (tools/vfp/make_codepage_fixture.py): C1 the header byte decides, for Windows-1252, DOS 850, Windows-1250 and no byte at all, in LIST, DISPLAY and SMARTLIST with the next column still lined up; C2 UTF-8 under a Windows-1252 header is left alone (our own x64 tables are stamped that way), also when the field width cuts its last character; C3 a wrong header is corrected with CODEPAGE TO, and a page this build cannot read is refused; C4 COPY TO, COPY TO AS X64 and SORT TO keep the override, COPY TO AS X64 keeps the header byte, CODEPAGE TO DEFAULT goes back; C5 ERASE takes the .cpg file along. NOT CLAIMED: searches, indexes and writes still use the stored bytes; EXPORT, SQLSEL and the browse screens are CODE_PAGE_OUT. Fixtures are only read; CPGA..CPGE in dbf/sandbox erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CodePageV1,
+        true
+    },
+    {
+        "CODE_PAGE_OUT",
+        "code_page_out_regression.dts",
+        "TEXT LEAVES A TABLE AS UTF-8 (DQ-0243 step 2, 2026-12-22 PT; LIST and DISPLAY are CODE_PAGE). Three exact blocks and seven exported files compared byte for byte, on the handmade code page tables: O1 SQLSEL shows a plain column, an expression, and two tables in two code pages in one result, and leaves UTF-8 alone; O2 TUPLE, BROWSE and SIMPLEBROWSER; O3 EXPORT CSV with and without a filter and JSON write UTF-8, SDF keeps the stored bytes because its columns are counted in bytes; O4 TUPEXPORT; O5 an override decides for a mislabelled table. The validator removes the files it read. NOT CLAIMED: WHERE, ORDER BY and joins compare stored bytes; BROWSETUI and SMARTBROWSER use the same call but are interactive; the Turbo Vision and GUI windows are unchanged. Fixtures are only read; CPOA in dbf/sandbox erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CodePageOutV1,
         true
     },
     {
@@ -10177,6 +10197,258 @@ bool validate_binary_memo_label(const RegressionSpec&, const std::string& transc
     return true;
 }
 
+// CODE_PAGE (2026-12-22 PT, DQ-0243): LIST and DISPLAY show a table's text in
+// the table's own code page, and a copy keeps that page. Accented letters are
+// spelled as their UTF-8 bytes.
+bool validate_code_page(const RegressionSpec&, const std::string& transcript)
+{
+    const char* L = "CODE_PAGE";
+    static constexpr std::array<const char*, 12> c1a{{
+        "CODEPAGE: Windows-1252 (header byte 0x03 = Windows-1252); text that is already UTF-8 is left alone",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 3  M\xC3\xBCnchen      end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4",
+        "Record 2",
+        "ID = 2",
+        "NAME = Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e",
+        "TAIL = end"}};
+    static constexpr std::array<const char*, 14> c1b{{
+        "CODEPAGE: DOS 850 (header byte 0x02 = DOS 850); text that is already UTF-8 is left alone",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 3  M\xC3\xBCnchen      end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4",
+        "RECNO NAME         TAIL",
+        "1 For\xC3\xAAt        end",
+        "2 Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 M\xC3\xBCnchen      end",
+        "4 plain        end",
+        "4 record(s) listed."}};
+    static constexpr std::array<const char*, 8> c1c{{
+        "CODEPAGE: Windows-1250 (header byte 0xC8 = Windows-1250); text that is already UTF-8 is left alone",
+        "ID NAME         TAIL",
+        "1 1  \xC5\x81\xC3\xB3" "d\xC5\xBA         end",
+        "2 2  P\xC5\x99\xC3\xAD" "bram      end",
+        "3 3  Gy\xC5\x91r         end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4"}};
+    static constexpr std::array<const char*, 8> c1d{{
+        "CODEPAGE: Windows-1252 (header byte 0x00 names no code page); text that is already UTF-8 is left alone",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 3  M\xC3\xBCnchen      end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4"}};
+    static constexpr std::array<const char*, 7> c2{{
+        "CODEPAGE: Windows-1252 (header byte 0x03 = Windows-1252); text that is already UTF-8 is left alone",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  M\xC3\xBCnchen      end",
+        "3 3  \xC3\xA9t\xC3\xA9 abcde\xEF\xBF\xBD   end",
+        "3 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 3, Logical Row 3"}};
+    static constexpr std::array<const char*, 10> c3{{
+        "CODEPAGE: Windows-1252 (header byte 0x03 = Windows-1252); text that is already UTF-8 is left alone",
+        "CODEPAGE: refused, '932' is not a code page this build reads (437 737 850 852 857 861 865 866 874 1250 1251 1252 1253 1254 1255 1256 UTF-8). Nothing was changed.",
+        "CODEPAGE: DOS 850, from the override CPGA.cpg (header byte 0x03 = Windows-1252)",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 3  M\xC3\xBCnchen      end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4"}};
+    static constexpr std::array<const char*, 1> c4a{{
+        "CODEPAGE: Windows-1252 (header byte 0x03 = Windows-1252); text that is already UTF-8 is left alone"}};
+    static constexpr std::array<const char*, 1> c4b{{
+        "CODEPAGE: DOS 850, from the override CPGB.cpg (header byte 0x03 = Windows-1252)"}};
+    static constexpr std::array<const char*, 8> c4c{{
+        "CODEPAGE: DOS 850, from the override CPGC.cpg (header byte 0x03 = Windows-1252)",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 3  M\xC3\xBCnchen      end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4"}};
+    static constexpr std::array<const char*, 1> c4d{{
+        "CODEPAGE: DOS 850, from the override CPGD.cpg (header byte 0x03 = Windows-1252)"}};
+    static constexpr std::array<const char*, 8> c4e{{
+        "CODEPAGE: DOS 850 (header byte 0x02 = DOS 850); text that is already UTF-8 is left alone",
+        "ID NAME         TAIL",
+        "1 1  For\xC3\xAAt        end",
+        "2 2  Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e end",
+        "3 3  M\xC3\xBCnchen      end",
+        "4 4  plain        end",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4"}};
+    static constexpr std::array<const char*, 4> c5{{
+        "ERASE: deleting 2 file(s) for table: CPGB",
+        "Deleted: CPGB.cpg",
+        "Deleted: CPGB.dbf",
+        "ERASE complete. Deleted: 2, Failed: 0"}};
+    if (!require_exact_transcript_block(transcript, L, "CPG-C1A", c1a) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C1B", c1b) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C1C", c1c) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C1D", c1d) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C2", c2) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C3", c3) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C4A", c4a) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C4B", c4b) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C4C", c4c) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C4D", c4d) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C4E", c4e) ||
+        !require_exact_transcript_block(transcript, L, "CPG-C5", c5)) {
+        return false;
+    }
+    std::cout << "CODE_PAGE: PASS -- LIST and DISPLAY show text in the table's own code page, UTF-8 is\n"
+                 "  left alone, an override corrects a wrong header, and a copy keeps the page.\n";
+    return true;
+}
+
+// CODE_PAGE_OUT (2026-12-22 PT, DQ-0243 step 2): text leaves a table as UTF-8,
+// read in the table's own code page, in SQLSEL, TUPLE, the browse screens and
+// the text exports. SDF keeps the stored bytes. The exported files are compared
+// byte for byte and then removed, so an old one can never pass.
+bool validate_code_page_out(const RegressionSpec&, const std::string& transcript)
+{
+    const char* L = "CODE_PAGE_OUT";
+    static constexpr std::array<const char*, 34> o1{{
+        "ID | NAME",
+        "1 | For\xC3\xAAt",
+        "2 | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e",
+        "3 | M\xC3\xBCnchen",
+        "4 | plain",
+        "4 row(s) selected.",
+        "ID | NAME",
+        "1 | For\xC3\xAAt",
+        "2 | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e",
+        "3 | M\xC3\xBCnchen",
+        "4 | plain",
+        "4 row(s) selected.",
+        "SQLSEL: expression projection evaluated 4 typed TupleRow source row(s).",
+        "ID | T",
+        "1 | For\xC3\xAAt!",
+        "2 | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e!",
+        "3 | M\xC3\xBCnchen!",
+        "4 | plain!",
+        "4 row(s) selected.",
+        "SQLSEL: INNER JOIN read transaction -- table fence (CP1252 -> CP850).",
+        "SQLSEL: INNER JOIN access path -- nested-loop scan (outer=4 row(s), inner=4 row(s)).",
+        "SQLSEL: INNER JOIN inner rows read once (4 row(s)); scan offered only the ON-key bucket (4 candidate(s) over 4 outer row(s)).",
+        "SQLSEL: expression projection evaluated 4 typed TupleRow source row(s).",
+        "a.NAME | OTHER",
+        "For\xC3\xAAt | For\xC3\xAAt",
+        "Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e",
+        "M\xC3\xBCnchen | M\xC3\xBCnchen",
+        "plain | plain",
+        "4 row(s) selected.",
+        "ID | NAME",
+        "1 | For\xC3\xAAt",
+        "2 | M\xC3\xBCnchen",
+        "3 | \xC3\xA9t\xC3\xA9 abcde\xEF\xBF\xBD",
+        "3 row(s) selected."}};
+    static constexpr std::array<const char*, 17> o2{{
+        "Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e | end",
+        "Entered BROWSE mode (read-only).",
+        "ORDER: (physical order)",
+        "Format: PRETTY | Start: TOP | Page: 20",
+        "; TUPLE:  1 | For\xC3\xAAt        | end",
+        "; TUPLE:  2 | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e | end",
+        "; TUPLE:  3 | M\xC3\xBCnchen      | end",
+        "; TUPLE:  4 | plain        | end",
+        "(skeleton listing complete)",
+        "Entered SIMPLEBROWSER mode (read-only).",
+        "ORDER: Order: NATURAL  (no index)",
+        "Format: PRETTY | Start: TOP | Page: 20",
+        "; TUPLE: 1 | For\xC3\xAAt | end",
+        "; TUPLE: 2 | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e | end",
+        "; TUPLE: 3 | M\xC3\xBCnchen | end",
+        "; TUPLE: 4 | plain | end",
+        "4 record(s) listed."}};
+    static constexpr std::array<const char*, 6> o5{{
+        "ID | NAME",
+        "1 | For\xC3\xAAt",
+        "2 | Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e",
+        "3 | M\xC3\xBCnchen",
+        "4 | plain",
+        "4 row(s) selected."}};
+    struct File { const char* name; std::string text; };
+    const std::vector<File> files{
+        {"cpo_850.csv",
+         "ID,NAME,TAIL\n"
+         "1,For\xC3\xAAt,end\n"
+         "2,Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e,end\n"
+         "3,M\xC3\xBCnchen,end\n"
+         "4,plain,end\n"},
+        {"cpo_850.json",
+         "[\n"
+         "{\"ID\":1,\"NAME\":\"For\xC3\xAAt\",\"TAIL\":\"end\"},\n"
+         "{\"ID\":2,\"NAME\":\"Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e\",\"TAIL\":\"end\"},\n"
+         "{\"ID\":3,\"NAME\":\"M\xC3\xBCnchen\",\"TAIL\":\"end\"},\n"
+         "{\"ID\":4,\"NAME\":\"plain\",\"TAIL\":\"end\"}\n"
+         "]\n"},
+        {"cpo_850.sdf",
+         " 1For\x88t       end\n"
+         " 2Cr\x8Ame br\x96l\x82" "eend\n"
+         " 3M\x81nchen     end\n"
+         " 4plain       end\n"},
+        {"cpo_filt.csv",
+         "ID,NAME,TAIL\n"
+         "1,For\xC3\xAAt,end\n"
+         "2,Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e,end\n"},
+        {"cpo_tup.csv",
+         "CP850.ID,CP850.NAME,CP850.TAIL\n"
+         "1,For\xC3\xAAt,end\n"
+         "2,Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e,end\n"
+         "3,M\xC3\xBCnchen,end\n"
+         "4,plain,end\n"},
+        {"cpo_utf8.csv",
+         "ID,NAME,TAIL\n"
+         "1,For\xC3\xAAt,end\n"
+         "2,M\xC3\xBCnchen,end\n"
+         "3,\xC3\xA9t\xC3\xA9 abcde\xEF\xBF\xBD,end\n"},
+        {"cpo_over.csv",
+         "ID,NAME,TAIL\n"
+         "1,For\xC3\xAAt,end\n"
+         "2,Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e,end\n"
+         "3,M\xC3\xBCnchen,end\n"
+         "4,plain,end\n"}};
+    bool ok = require_exact_transcript_block(transcript, L, "CPO-O1", o1) &&
+              require_exact_transcript_block(transcript, L, "CPO-O2", o2) &&
+              require_exact_transcript_block(transcript, L, "CPO-O5", o5);
+    for (const auto& f : files) {
+        const std::filesystem::path p = std::filesystem::path("tmp") / f.name;
+        std::ostringstream body;
+        bool there = false;
+        {
+            std::ifstream in(p, std::ios::binary);
+            there = static_cast<bool>(in);
+            if (there) body << in.rdbuf();
+        }
+        std::error_code ec;
+        std::filesystem::remove(p, ec);
+        if (there && body.str() == f.text) continue;
+        std::cout << L << ": FAIL -- tmp/" << f.name
+                  << (there ? " differs from the expected text byte for byte\n" : " was not written\n");
+        ok = false;
+    }
+    if (!ok) return false;
+    std::cout << "CODE_PAGE_OUT: PASS -- SQLSEL, TUPLE, the browse screens and 6 text exports write UTF-8\n"
+                 "  from the table's own code page, and SDF keeps the stored bytes.\n";
+    return true;
+}
+
 // VFP_BLOB_READ (2026-12-22 PT, DQ-0242): a Visual FoxPro Blob field reads as
 // the bytes in the .fpt, and nothing can write over its pointer.
 bool validate_vfp_blob_read(const RegressionSpec&, const std::string& transcript)
@@ -16023,6 +16295,10 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_sql_gaps(spec, transcript);
         case RegressionValidator::BinaryMemoLabelV1:
             return validate_binary_memo_label(spec, transcript);
+        case RegressionValidator::CodePageOutV1:
+            return validate_code_page_out(spec, transcript);
+        case RegressionValidator::CodePageV1:
+            return validate_code_page(spec, transcript);
         case RegressionValidator::VfpBlobReadV1:
             return validate_vfp_blob_read(spec, transcript);
         case RegressionValidator::WriteForRefuseV1:

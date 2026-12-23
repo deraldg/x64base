@@ -84,6 +84,10 @@ answer comes back to a one-shot listener on 127.0.0.1, and PKCE ties the code to
 The sandbox consent helper (`labtalk/canvas/sandbox/sandbox_consent.js`) drives a browser with
 **Playwright** (Apache-2.0, Microsoft, `github.com/microsoft/playwright`). Lane: AIF-198 C4.
 
+**DBF code pages** (DQ-0243). The byte tables follow the **Unicode Consortium** mapping files, the
+header byte list follows Microsoft's Visual FoxPro documentation, and the `.cpg` file beside a table
+is the **ESRI** shapefile convention as **GDAL** (MIT) reads it. No code was copied.
+
 **ODBC** -- the Open Database Connectivity API (Microsoft, after the SQL Access Group's Call Level
 Interface, later ISO/IEC 9075-3 SQL/CLI). The `ODBC` command reads other databases through a driver
 manager: the **Microsoft ODBC Driver Manager** (`odbc32`, part of Windows) on Windows and **unixODBC**
