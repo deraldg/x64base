@@ -237,6 +237,16 @@ bool set_needs_rebuild(const xbase::DbArea& area, const std::string& cdx_path, b
     return write_meta(cdx_path, *meta, err);
 }
 
+bool set_table_identity(const xbase::DbArea& area, const std::string& cdx_path, std::string* err) {
+    if (err) err->clear();
+    auto meta = read_meta(cdx_path, err);
+    const TableIdentity now = build_identity(area);
+    if (!meta) meta = MetaRecord{};
+    else if (matches(now, *meta)) return true;
+    meta->table = now;
+    return write_meta(cdx_path, *meta, err);
+}
+
 std::uint32_t key_format_for(const xbase::DbArea& area) {
     for (const auto& fd : area.fields())
         if (dtkey::is_datetime_type(fd.type)) return lmdbkey::kDatetimeKeyFormat;

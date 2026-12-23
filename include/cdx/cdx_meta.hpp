@@ -73,6 +73,11 @@ bool matches(const TableIdentity& a, const MetaRecord& b);
 // marked (or absent) changes nothing.
 bool set_needs_rebuild(const xbase::DbArea& area, const std::string& cdx_path, bool on, std::string* err = nullptr);
 
+// Record the table's current layout in <cdx>.meta. Call it only after EVERY tag
+// was rebuilt from the current rows: openCdx refuses a container whose recorded
+// layout differs from the table, and this is what lifts that refusal.
+bool set_table_identity(const xbase::DbArea& area, const std::string& cdx_path, std::string* err = nullptr);
+
 // The key format this binary builds for this table: 4 when it has a T field,
 // 3 otherwise (xindex/lmdb_key.hpp).
 std::uint32_t key_format_for(const xbase::DbArea& area);

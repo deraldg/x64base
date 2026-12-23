@@ -84,8 +84,10 @@
 //     not a reason to keep a copy, irrecoverability is.
 //   BUILDLMDB releases active index/order state before destructive rebuild.
 //   An index open with no order (USE NOINDEX, SET ORDER TO 0) is released too,
-//     and an index that was open is reopened afterwards for upkeep, so later
+//     and the index is opened for upkeep after the rebuild, so later
 //     writes in the session reach the rebuilt one.
+//   After a full rebuild the current table layout is recorded, so an index that
+//     was refused because the layout changed opens again.
 //   BUILDLMDB rebuilds tag databases from current table data.
 //   KEY FORMAT 3 (AIF-186, 2026-12-09). Every key ends in the record number,
 //     now big-endian, so equal keys walk in record order; the .meta is stamped
@@ -1320,8 +1322,9 @@ void cmd_BUILDLMDB(xbase::DbArea& area, std::istringstream& args)
         orderstate::clearOrder(area);
     }
 
-    // An index that was open is reopened for upkeep on every way out, so writes
-    // later in the session still reach it. No order is set: the walk stays
+    // An index that was open is reopened for upkeep on every way out, and one
+    // that was not is opened once every tag is built, so writes later in the
+    // session reach it. No order is set: the walk stays
     // physical, as it was after a rebuild before this.
     struct ReopenForUpkeep {
         xbase::DbArea& area;
@@ -1373,10 +1376,20 @@ void cmd_BUILDLMDB(xbase::DbArea& area, std::istringstream& args)
         const bool all_built = r.failed.empty() && !r.built.empty() &&
                                static_cast<int>(r.built.size()) + r.unbuildable == r.tried;
         if (all_built) {
+            // An index refused or missing until now is current again: open it
+            // too, so writes later in the session reach it.
+            reopen_for_upkeep.wanted = true;
             // WM-14 (AIF-177): the index now matches the table again, so the
             // needs-rebuild mark is cleared, and the container is stamped with
             // the current key format (numeric keys in numeric order, lmdb_key.hpp).
             std::string merr;
+            // The table's layout may have changed since the container was made
+            // (FIELDMGR APPEND). Every tag now holds keys of the current rows,
+            // so record the current layout, or openCdx refuses the index for
+            // good. Before the mark is cleared: a crash in between leaves it on.
+            if (!xindex::cdxmeta::set_table_identity(area, cdx_container.string(), &merr) && !quiet) {
+                std::cout << "BUILDLMDB: could not record the table layout: " << merr << "\n";
+            }
             if (!xindex::cdxmeta::set_needs_rebuild(area, cdx_container.string(), false, &merr) && !quiet) {
                 std::cout << "BUILDLMDB: could not clear the needs-rebuild mark: " << merr << "\n";
             }
