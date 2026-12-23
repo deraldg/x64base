@@ -41,9 +41,23 @@ static bool expression_case_sensitive() {
 #endif
 }
 
+// A field standing alone as a condition. A logical field is its own value
+// (AIF-117: it was read as "not blank", so F counted as true and FOR
+// ACTIVE took every row). A blank logical is false, as in FoxPro; a stored NULL
+// throws SqlNull out of the accessor. Every other type: true when not blank.
 bool FieldRef::eval(const RecordView& rv) const {
   if (!rv.get_field_str) return false;
   auto s = rv.get_field_str(name);
+  if (rv.get_field_type) {
+    const auto type = rv.get_field_type(name);
+    if (type && (*type == 'L' || *type == 'l')) {
+      // T / Y as stored in the table, .T. / TRUE / 1 as a computed cell prints.
+      const auto first = s.find_first_not_of(" \t.");
+      if (first == std::string::npos) return false;
+      const char c = static_cast<char>(std::toupper(static_cast<unsigned char>(s[first])));
+      return c == 'T' || c == 'Y' || c == '1';
+    }
+  }
   for (char ch: s) {
     if (!std::isspace(static_cast<unsigned char>(ch))) return true;
   }

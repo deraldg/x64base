@@ -36,7 +36,9 @@ ai_report_audit:
 
 # Silent Predicate and Store Failures -- the Engine Diagnoses, the Command Discards (Lane V1)
 
-**Status:** root-caused, not started. **Lane:** AIF-117
+**Status:** G1a (a logical field alone) FIXED 2026-12-23 PT, see 5a; G1b (an
+unknown name refuses) was fixed by later work; F1, E2, A3 not re-checked.
+**Lane:** AIF-117
 (claimed 2026-08-15, run `COWORK-20260815-001`, lane
 `silent-predicate-and-store-failures`).
 **Evidence class:** `runtime_observed` plus file:line source confirmation.
@@ -201,6 +203,29 @@ shape. Fixing G1 alone leaves the pattern.
 it passed. Approximable by grepping for declared-and-unread error strings at
 call sites. Per `PREPUSH_GATE_REFERENCE_V1.md`, "obligations carrying a gate held
 83-94 percent compliance; the one without a gate held 33."
+
+## 5a. What was done for G1a (2026-12-23 PT, owner "logical field bug --- yes")
+
+R1's clean form, for logical fields only. `RecordView` had gained
+`get_field_type` for other work, so `FieldRef::eval` now asks it: a logical is
+true for `T` (or `Y`), false for `F` and for blank, and a stored NULL stays
+NULL (taken neither by `ACTIVE` nor by `.NOT. ACTIVE`). One function serves
+FOR, WHILE, IF, SET FILTER and SQLSEL, so all of them changed together.
+
+Measured before the fix (cloud Linux, `8f6a613e`): the defect also reached
+writes. `REPLACE ... FOR ACTIVE`, `REPLACE ... WHILE ACTIVE`, `SQLSEL UPDATE`
+and `SQLSEL DELETE ... WHERE ACTIVE` changed rows holding `F`. `DELETE FOR
+ACTIVE` did not: DELETE and RECALL want at least two words after FOR and print
+their usage instead. `DELETE FOR ACTIVE .AND. ...` was affected.
+
+Spec `LOGICAL_CONDITION`. `DBASE2_READ` had recorded the wrong count (3 where 2
+rows are true) and was corrected.
+
+Left as they were, each a question of its own:
+
+- a numeric field alone is still "not blank", so 0 counts as true;
+- a character or memo field alone is "not blank" (acceptance 4; graded by K1);
+- `ACTIVE = .F.` does not take a blank logical, while `.NOT. ACTIVE` does.
 
 ## 6. Not proposed
 

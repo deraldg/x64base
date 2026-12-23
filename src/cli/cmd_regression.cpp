@@ -339,6 +339,7 @@ enum class RegressionValidator {
     ForDollarListV1,     // 2026-12-15 $ operator, unknown characters refuse, LIST FIELDS/clauses
     CountEvalRefuseV1,   // 2026-12-15 COUNT refuses a predicate it cannot evaluate
     EmptyTableNavV1,     // 2026-12-21 GO / TOP / BOTTOM / DISPLAY on a table with no records (DQ-0240)
+    LogicalConditionV1,  // 2026-12-23 a logical field standing alone as a condition (AIF-117)
     LegacyMemoNoDtxV1,   // 2026-12-21 opening a FoxPro memo table creates no .dtx (DQ-0239)
     SqlselAggAliasV1,    // 2026-12-21 alias.field inside an aggregate's expression (DQ-0234)
     SqlselSqlGapsV1,     // 2026-12-21 quoted names, ||, a literal beside COUNT(*) (DQ-0236)
@@ -2507,6 +2508,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false,
         false,
         RegressionValidator::EmptyTableNavV1,
+        true
+    },
+    {
+        "LOGICAL_CONDITION",
+        "logical_condition_regression.dts",
+        "A LOGICAL FIELD STANDING ALONE AS A CONDITION IS ITS VALUE (AIF-117, found 2026-08-15, owner 'logical field bug --- yes' 2026-12-23 PT). FieldRef::eval asked whether the field was blank, and F is not blank, so COUNT FOR ACTIVE took the F rows, .NOT. ACTIVE took none of them, SQLSEL ... WHERE ACTIVE returned them, and REPLACE ... FOR ACTIVE, SQLSEL UPDATE and SQLSEL DELETE wrote to them. It now reads the field's type: a logical is true for T (or Y), false for F and for blank (as in FoxPro), and a stored NULL stays NULL, so it is taken neither by ACTIVE nor by .NOT. ACTIVE. LogicalConditionV1 grades ten exact blocks on five rows (T, F, T, blank, T): C1 COUNT with NOT, AND, OR and parentheses, C2 NULL, C3 LIST / SUM / LOCATE / SET FILTER / SCAN, C4 IF, S1 SQLSEL, W1 to W3 the writes, V1 a VFP copy, and K1 the counterweight: a character field alone still means 'not blank', and DELETED without parentheses is the deleted mark. DBASE2_READ expected the wrong count (3 for 2 true rows) and was corrected with it. NOT CLAIMED: a numeric field alone, which still counts 0 as true, and ACTIVE = .F., which does not take a blank. Disk sandbox (dbf/sandbox), LCFIX and LCVFP erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::LogicalConditionV1,
         true
     },
     {
@@ -10188,6 +10198,142 @@ bool validate_scope_order(const RegressionSpec& spec, const std::string& transcr
     return true;
 }
 
+// LOGICAL_CONDITION (2026-12-23 PT, AIF-117): a logical field standing alone as a
+// condition is its value, not "is it blank".
+bool validate_logical_condition(const RegressionSpec&, const std::string& transcript)
+{
+    const char* L = "LOGICAL_CONDITION";
+    static constexpr std::array<const char*, 9> c1{{
+        "3",
+        "2",
+        "2",
+        "2",
+        "3",
+        "2",
+        "2",
+        "4",
+        "3"}};
+    static constexpr std::array<const char*, 3> c2{{
+        "1",
+        "3",
+        "1"}};
+    static constexpr std::array<const char*, 16> c3{{
+        "ID   NAME   ACTIVE QTY   PAID",
+        "1 1    ANN    T      0     T",
+        "3 3    CAL    T      0     .NULL.",
+        "5 5           T      0     F",
+        "3 record(s) listed.",
+        "9",
+        "Located.",
+        "2",
+        "SET FILTER: TO ACTIVE",
+        "3",
+        "SET FILTER: cleared.",
+        "SCAN: buffering lines. Type ENDSCAN to execute (FOR present).",
+        "1",
+        "3",
+        "5",
+        "ENDSCAN: 3 match(es), 3 iteration(s) over 1 line(s)."}};
+    static constexpr std::array<const char*, 2> c4{{
+        "row 1 active",
+        "row 2 not active"}};
+    static constexpr std::array<const char*, 44> s1{{
+        "ID",
+        "1",
+        "3",
+        "5",
+        "3 row(s) selected.",
+        "ID",
+        "2",
+        "4",
+        "2 row(s) selected.",
+        "ID",
+        "3",
+        "5",
+        "2 row(s) selected.",
+        "ID",
+        "1",
+        "1 row(s) selected.",
+        "SQLSEL: aggregation produced 1 group row(s) from 3 source row(s).",
+        "N",
+        "3",
+        "1 row(s) selected.",
+        "SQLSEL: expression projection evaluated 5 typed TupleRow source row(s).",
+        "ID | S",
+        "1 | on",
+        "2 | off",
+        "3 | on",
+        "4 | off",
+        "5 | on",
+        "5 row(s) selected.",
+        "SQLSEL: INNER JOIN read transaction -- table fence (LCFIX -> LCFIX).",
+        "SQLSEL: INNER JOIN access path -- nested-loop scan (outer=5 row(s), inner=5 row(s)).",
+        "SQLSEL: WHERE pushdown -- B: 3 of 5 row(s) kept when the inner side was read once (1 condition(s)); the full WHERE still decides every joined row.",
+        "SQLSEL: INNER JOIN inner rows read once (3 row(s)); scan offered only the ON-key bucket (3 candidate(s) over 5 outer row(s)).",
+        "A.ID",
+        "1",
+        "3",
+        "5",
+        "3 row(s) selected.",
+        "SQLSEL: IN subquery run once -- 3 value(s), written into the WHERE as a list.",
+        "SQLSEL: subquery evaluation count -- correlated=0, uncorrelated=1.",
+        "ID",
+        "1",
+        "3",
+        "5",
+        "3 row(s) selected."}};
+    static constexpr std::array<const char*, 4> w1{{
+        "REPLACE: 3 replaced",
+        "3",
+        "REPLACE: 1 replaced",
+        "1"}};
+    static constexpr std::array<const char*, 7> w2{{
+        "2 deleted",
+        "1 recalled",
+        "1",
+        "1 recalled",
+        "3 deleted",
+        "3",
+        "3 recalled"}};
+    static constexpr std::array<const char*, 4> w3{{
+        "SQLSEL: UPDATE affected 2 row(s); committed through table buffer + WAL.",
+        "2",
+        "SQLSEL: DELETE affected 3 row(s); committed through table buffer + WAL.",
+        "3"}};
+    static constexpr std::array<const char*, 4> k1{{
+        "3",
+        "3 recalled",
+        "0",
+        "4"}};
+    static constexpr std::array<const char*, 11> v1{{
+        "3",
+        "2",
+        "1",
+        "3",
+        "ID",
+        "1",
+        "3",
+        "5",
+        "3 row(s) selected.",
+        "REPLACE: 3 replaced",
+        "3"}};
+    if (!require_exact_transcript_block(transcript, L, "LC-C1", c1) ||
+        !require_exact_transcript_block(transcript, L, "LC-C2", c2) ||
+        !require_exact_transcript_block(transcript, L, "LC-C3", c3) ||
+        !require_exact_transcript_block(transcript, L, "LC-C4", c4) ||
+        !require_exact_transcript_block(transcript, L, "LC-S1", s1) ||
+        !require_exact_transcript_block(transcript, L, "LC-W1", w1) ||
+        !require_exact_transcript_block(transcript, L, "LC-W2", w2) ||
+        !require_exact_transcript_block(transcript, L, "LC-W3", w3) ||
+        !require_exact_transcript_block(transcript, L, "LC-K1", k1) ||
+        !require_exact_transcript_block(transcript, L, "LC-V1", v1)) {
+        return false;
+    }
+    std::cout << "LOGICAL_CONDITION: PASS -- a logical field standing alone is its value in FOR,\n"
+                 "  WHILE, IF, SET FILTER and SQLSEL, on x64 and VFP, and writes touch only those rows.\n";
+    return true;
+}
+
 // EMPTY_TABLE_NAV (2026-12-21 PT, DQ-0240): no records is not a failure.
 bool validate_empty_table_nav(const RegressionSpec& spec, const std::string& transcript)
 {
@@ -10721,7 +10867,7 @@ bool validate_dbase2_read(const RegressionSpec&, const std::string& transcript)
         "Cursor: Area 1 of 0 ... 511  Physical Recno 5, Logical Row 5",
         "4",
         "2",
-        "3",
+        "2",
         "3",
         ".T.",
         "Eli Moss",
@@ -18373,6 +18519,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_for_null(transcript);
         case RegressionValidator::EmptyTableNavV1:
             return validate_empty_table_nav(spec, transcript);
+        case RegressionValidator::LogicalConditionV1:
+            return validate_logical_condition(spec, transcript);
         case RegressionValidator::LegacyMemoNoDtxV1:
             return validate_legacy_memo_no_dtx(spec, transcript);
         case RegressionValidator::SqlselAggAliasV1:
