@@ -67,7 +67,7 @@ does not mean. Then the owner adds that check as required in the
 
 GitHub Copilot's PR 23 was closed without changes. The owner's card of
 2026-12-22 PT gave part B to Claude: Linux and Windows builds, reporting only
-(DQ-0261, OI-061). What changed in the workflows:
+(DQ-0264, OI-061). What changed in the workflows:
 
 * Both workflows run on push to `development` and on every PR into it.
 * Windows checkout failed because tracked paths under `docs/messaging/apply`
