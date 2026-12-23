@@ -59,7 +59,7 @@ A behavior lane is **not done until a regression protects it.** Regression rules
 - **Self-bootstrapping + sandboxed.** Create any fixture as a throwaway table and `ERASE` it at the
   end; point path slots at `SANDBOX` so nothing lands in live data. Never depend on an ambient open
   table. Set your own environment (`SET ECHO OFF`, `STOP_ON_ERROR OFF`).
-- **Registered.** Add a `RegressionSpec` entry to `kRegressionSpecs` (bump the `std::array` size) with
+- **Registered.** Add a `RegressionSpec` entry to `kRegressionSpecs` with
   a name, script path, and a precise summary. `explicit-run` (not in the default suite) until proven
   green, then promote.
 - **Server/socket behavior needs a socket regression.** In-process `.dts` cannot drive the network

@@ -21,9 +21,8 @@ merge note").
     - Depends-on: nothing
 
 The spec line is measured, not claimed: kRegressionSpecs at HEAD against the
-commit the lane was cut from, read with tools/reports/regression_index.py. It
-shows the hand-maintained count, because two PRs that each add a spec raise it
-to the same number, merge without a conflict, and then break the build.
+commit the lane was cut from, read with tools/reports/regression_index.py. The
+compiler counts the table since 2026-12-22 PT, so two PRs may each add a spec.
 
 "Depends-on: #N" is the line tools/git/pr_queue.py already reads, so the note
 is the only place a dependency is written.
@@ -48,7 +47,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "reports"))
 import regression_index as ri  # noqa: E402
 
-COUNT = re.compile(r"std::array<RegressionSpec,\s*(\d+)>\s*kRegressionSpecs")
+TABLE = re.compile(r"(?m)^constexpr [^\n]*\bkRegressionSpecs(?:\[\] = \{|\{\{)")
 
 
 def git(root: Path, *args: str) -> str:
@@ -59,29 +58,25 @@ def git(root: Path, *args: str) -> str:
     return out.stdout
 
 
-def specs_at(root: Path, ref: str) -> tuple[list[str], int]:
-    """(spec names, declared count) at a commit; ([], 0) when the tree has no
-    spec table at all, as on the site branch."""
+def specs_at(root: Path, ref: str) -> list[str]:
+    """The spec names at a commit; [] when the tree has no spec table at all,
+    as on the site branch."""
     path = Path(ri.REG_CPP).as_posix()
     if not git(root, "ls-tree", "--name-only", ref, "--", path).strip():
-        return [], 0
+        return []
     text = git(root, "show", f"{ref}:{path}")
-    count = COUNT.search(text)
-    if not count:
-        raise RuntimeError(f"no kRegressionSpecs count in {path} at {ref}")
+    if not TABLE.search(text):
+        raise RuntimeError(f"no kRegressionSpecs table in {path} at {ref}")
     with tempfile.TemporaryDirectory() as tmp:
         copy = Path(tmp) / path
         copy.parent.mkdir(parents=True)
         copy.write_text(text, encoding="utf-8")
-        return [s["name"] for s in ri.parse_specs(Path(tmp))], int(count.group(1))
+        return [s["name"] for s in ri.parse_specs(Path(tmp))]
 
 
-def spec_line(before: tuple[list[str], int], after: tuple[list[str], int]) -> str:
-    added = [n for n in after[0] if n not in before[0]]
-    if not added:
-        return "no"
-    return (f"yes, {', '.join(added)} (count {before[1]} -> {after[1]}; if another PR that "
-            "adds one merges first, update this one before merging)")
+def spec_line(before: list[str], after: list[str]) -> str:
+    added = [n for n in after if n not in before]
+    return f"yes, {', '.join(added)}" if added else "no"
 
 
 def render(project: str, specs: str, depends: list[int], not_yet: str = "") -> str:

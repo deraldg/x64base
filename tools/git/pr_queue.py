@@ -27,7 +27,9 @@ How the order is decided
   3. Shared files: two open PRs that change the same path are flagged; the
      later one should be re-checked after the earlier one merges.
   4. Otherwise oldest first.
-  5. One line for the site branch (SERIAL_BASES, owner "yea" 2026-12-22): of the
+  5. Batches: a PR named in an open batch PR (pr_batch.py) waits; merging the
+     batch merges it.
+  6. One line for the site branch (SERIAL_BASES, owner "yea" 2026-12-22): of the
      PRs into it, only the first is offered, and only once it contains the
      branch's newest commit. The others wait. GitHub's own merge queue would do
      this, but it is for organization repositories only. A PR that is blocked,
@@ -123,6 +125,8 @@ class Pr:
     mergeable_state: str = ""   # clean, dirty, blocked, unstable, behind, unknown, ""
     checks: str = ""            # green, red, running, none
     url: str = ""
+    sha: str = ""               # the head commit the checks above belong to
+    fork: bool = False          # from someone else's copy of the repository
     behind: int = 0             # commits its base has that it lacks (read for SERIAL_BASES only)
     # filled in by order_queue
     depends: list[int] = field(default_factory=list)
@@ -139,6 +143,16 @@ class Pr:
     @property
     def lane(self) -> str:
         return self.head.split("/", 1)[1] if "/" in self.head else self.head
+
+
+# The line pr_batch.py writes into a batch pull request (owner "Start with batches",
+# 2026-12-22 PT): merging the batch merges the ones named, so they are not offered.
+BATCH_LINE = "Batch of:"
+
+
+def batch_members(body: str) -> list[int]:
+    m = re.search(rf"(?m)^{BATCH_LINE}(.*)$", body or "")
+    return [int(n) for n in PR_REF.findall(m.group(1))] if m else []
 
 
 def declared_depends(body: str) -> list[int]:
@@ -189,6 +203,8 @@ def order_queue(prs: list[Pr], closed_state: dict[int, str] | None = None,
         q.why.append("dependency cycle: " + ", ".join(f"#{d}" for d in q.depends if d in cyclic))
         placed.append(q)
 
+    in_batch = {n: p.number for p in prs for n in batch_members(p.body)}
+
     # States, in queue order, so "WAIT" can see what is ahead.
     seen_files: dict[str, int] = {}
     first_in_line: dict[str, int] = {}
@@ -227,6 +243,9 @@ def order_queue(prs: list[Pr], closed_state: dict[int, str] | None = None,
         if blocked:
             p.state = "BLOCKED"
             p.why = [b for b in blocked if b != "cycle"] + p.why
+        elif p.number in in_batch:
+            p.state = "WAIT"
+            p.why.insert(0, f"merges with batch #{in_batch[p.number]}: merge that one instead")
         elif waiting:
             p.state = "WAIT"
             p.why.insert(0, "merge " + ", ".join(waiting) + " first")
@@ -328,6 +347,8 @@ def load(repo: str) -> tuple[list[Pr], dict[int, str]]:
             mergeable_state=(detail.get("mergeable_state") or ""),
             checks=checks_state(repo, raw["head"]["sha"]),
             url=raw.get("html_url", ""),
+            sha=raw["head"]["sha"],
+            fork=((raw["head"].get("repo") or {}).get("full_name") or "") != repo,
             behind=commits_behind(repo, raw["base"]["ref"], raw["head"]["sha"])
             if raw["base"]["ref"] in SERIAL_BASES else 0,
         ))

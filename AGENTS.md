@@ -33,7 +33,9 @@ Every PR body opens with the merge note: safe to merge or not, which project it
 is from, whether it adds a regression spec, and `Depends-on: #N` for each open PR
 that must merge first (`New-LanePR.ps1 -Project <name> -DependsOn N`, or
 `python tools/git/merge_note.py`; same doc, "The merge note"); the owner merges in the order
-`.\PR-Queue.ps1` prints (same doc, "Merge order: the PR queue").
+`.\PR-Queue.ps1` prints, or several at once as a batch (`.\PR-Batch.ps1`). Leave
+`coordination/DEV_QUEUE.csv` alone in a PR that rides a batch and ask for the row
+in the PR body instead (same doc, "Merge order: the PR queue" and "Batches").
 
 The durable contract is
 `docs/contracts/REPOSITORY_ROLE_AND_PROMOTION_CONTRACT_V1.md`. If an older
