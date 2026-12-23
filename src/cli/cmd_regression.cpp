@@ -365,6 +365,7 @@ enum class RegressionValidator {
     ForBangNotV1,         // 2026-12-21 `!` is NOT in FOR and WHERE (DQ-0224, DQ-0211 item 3)
     OptimizeReportV1,     // 2026-12-21 SET OPTIMIZE REPORT says how rows were chosen (DQ-0212)
     SortRowRulesV1,       // 2026-12-21 SORT honors SET FILTER and SET DELETED (DQ-0223)
+    CommandRegistryV1,    // 2026-12-22 CMDHELP REGISTRY CHECK: live commands against SYSCMD (DQ-0096)
     LockEscalateV1,       // 2026-12-21 SQLSEL row-lock escalation + SET LOCKESCALATE (DQ-0225)
     KeysPolicyV1          // 2026-12-22 what a key must make true on every write (DQ-0149 K0)
 };
@@ -490,7 +491,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 234> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 235> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2617,6 +2618,15 @@ constexpr std::array<RegressionSpec, 234> kRegressionSpecs{{
         false,
         RegressionValidator::LockEscalateV1,
         true    // SET lines print through cli::cmdout
+    },
+    {
+        "COMMAND_REGISTRY",
+        "command_registry_regression.dts",
+        "THE LIVE COMMAND LIST AGAINST SYSCMD (2026-12-22 PT, DQ-0096; owner card 'Rebuild and add a check'). SYSCMD had 212 rows for 262 registered names because nothing asked the running engine what it knows. CMDHELP REGISTRY lists the live registry, AS JSON is the name list tools/fullstack_docs/generate_syscmd.py builds the table from, and CHECK compares it with metadata/SYSCMD.dbf or a named table. Entries that are not commands of their own (function, subcommand with a space, punctuation, session from DEFCMD) need no row. CommandRegistryV1 grades CRG-T1 (the shipped table: nothing missing, nothing repeated, PASS), CRG-T2 (the control, a table holding USE twice: FAIL, USE repeated, SQLSEL missing), CRG-T3 (JSON parsed: USE core, ! punctuation, STU_UPPER function, a DEFCMD name session) and CRG-T4 (three refusals, exact). NOT CLAIMED: HANDLER, TYPE and VIS (generate_syscmd.py --check compares those with source); a row this build cannot run is listed, not failed, because smaller builds leave commands out. Never writes SYSCMD. Disposable SANDBOX CRGFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CommandRegistryV1,
+        true    // CMDHELP prints through the output router
     },
     {
         "KEYS",
@@ -15133,6 +15143,67 @@ bool validate_ddict_from(const std::string& transcript)
     return true;
 }
 
+bool validate_command_registry(const std::string& transcript)
+{
+    const char* label = "COMMAND_REGISTRY";
+    std::vector<std::string> b;
+    auto fail = [&](const std::string& why) {
+        std::cout << label << ": FAIL -- " << why << "\n";
+        for (const auto& l : b)
+            if (l.rfind("CMDHELP REGISTRY", 0) == 0 || l.rfind("engine commands", 0) == 0)
+                std::cout << "  got: " << l << "\n";
+        return false;
+    };
+    auto block = [&](const char* id) {
+        std::string error;
+        b.clear();
+        if (transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", b, error)) return true;
+        return fail(error);
+    };
+    auto has = [&](const std::string& w) { return std::find(b.begin(), b.end(), w) != b.end(); };
+
+    if (!block("CRG-T1")) return false;
+    if (!has("missing from the table: 0")) return fail("CRG-T1 SYSCMD lacks registered commands; rebuild it with generate_syscmd.py");
+    if (!has("repeated in the table: 0")) return fail("CRG-T1 SYSCMD repeats a name");
+    if (!has("CMDHELP REGISTRY CHECK: PASS")) return fail("CRG-T1 did not end in PASS");
+
+    if (!block("CRG-T2")) return false;
+    if (!has("repeated in the table: 1") || !has("USE") || !has("SQLSEL"))
+        return fail("CRG-T2 did not name USE as repeated and SQLSEL as missing");
+    if (!has("CMDHELP REGISTRY CHECK: FAIL")) return fail("CRG-T2 the control did not FAIL");
+
+    if (!block("CRG-T3")) return false;
+    {
+        std::string text;
+        for (const auto& l : b) text += l + "\n";
+        std::map<std::string, std::string> got;
+        try {
+            const auto doc = nlohmann::ordered_json::parse(text);
+            for (const auto& e : doc.at("entries"))
+                got[e.at("name").get<std::string>()] =
+                    e.at("origin").get<std::string>() + "/" + e.at("excluded").get<std::string>();
+        } catch (const std::exception& e) {
+            return fail(std::string("CRG-T3 is not the registry JSON: ") + e.what());
+        }
+        const std::pair<const char*, const char*> want[] = {
+            {"USE", "core/"}, {"!", "core/punctuation"},
+            {"STU_UPPER", "extension/function"}, {"CRGSCRATCH", "extension/session"}};
+        for (const auto& w : want)
+            if (got[w.first] != w.second)
+                return fail(std::string("CRG-T3 ") + w.first + " is '" + got[w.first] + "', expected '" + w.second + "'");
+    }
+
+    if (!block("CRG-T4")) return false;
+    const std::string usage = "CMDHELP REGISTRY: usage is CMDHELP REGISTRY [AS JSON | CHECK [<syscmd-dbf>]]";
+    if (b != std::vector<std::string>{
+            "CMDHELP REGISTRY CHECK: FAIL -- no table metadata/no_such_table.dbf", usage, usage})
+        return fail("CRG-T4 refusals differ");
+
+    std::cout << label << ": PASS -- SYSCMD has one row for every command this engine registers; "
+                 "the control fails; JSON marks functions, punctuation and session commands; 3 refusals\n";
+    return true;
+}
+
 bool validate_describe_database(const std::string& transcript)
 {
     const char* label = "DESCRIBE_DATABASE";
@@ -16325,6 +16396,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_optimize_report(transcript);
         case RegressionValidator::SortRowRulesV1:
             return validate_sort_row_rules(transcript);
+        case RegressionValidator::CommandRegistryV1:
+            return validate_command_registry(transcript);
         case RegressionValidator::LockEscalateV1:
             return validate_lock_escalate(transcript);
         case RegressionValidator::KeysPolicyV1:

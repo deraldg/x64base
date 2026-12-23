@@ -126,7 +126,7 @@ inline const std::vector<Item>& catalog() {
         {"FOXPRO", "FOXPRO", "DotTalk++ UI / browser command.", true},
         {"HELP", "HELP [<topic>] | HELP GIANT [USAGE|TOPICS|KIND|SOURCE|<topic>] | HELP /GIANT [USAGE|TOPICS|KIND|SOURCE|<topic>] [/FOX] [/PRED]", "General help entry point; HELP GIANT uses normal shell paging via SET PAGING ON|OFF.", true},
         {"FOXHELP", "FOXHELP [<term>]", "(List or search command help topics.\n\n        Examples:\n            FOXHELP\n            FOXHELP WORKSPACE\n            FOXHELP REL\n\n        Notes:\n            Uses the help catalogs and any HELP DBFs.)", true},
-        {"CMDHELP", "CMDHELP [BUILD]", "(Build / report the HELP command catalogs.\n\n        Examples:\n            CMDHELP BUILD\n            CH               (alias report, if enabled)\n\n        Notes:\n            Mines command registry + foxref + optional DBF help sources.)", true},
+        {"CMDHELP", "CMDHELP [BUILD | REGISTRY [AS JSON | CHECK [<syscmd-dbf>]]]", "(Build / report the HELP command catalogs.\n\n        Examples:\n            CMDHELP BUILD\n            CMDHELP REGISTRY CHECK   (compare the live command list with SYSCMD)\n            CH               (alias report, if enabled)\n\n        Notes:\n            Mines command registry + foxref + optional DBF help sources.)", true},
         {"COMMANDSHELP", "COMMANDSHELP", "Command help (alias of CMDHELP).", true},
         {"CMDHELPCHK", "CMDHELPCHK", "Validate HELP catalogs vs the command registry.", true},
         {"CMDREL", "CMDREL", "Print the recipe for relating HELP COMMANDS to CMD_ARGS (help-build diagnostic).", true},
