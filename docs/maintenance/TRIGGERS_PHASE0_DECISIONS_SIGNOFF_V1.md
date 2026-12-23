@@ -72,6 +72,25 @@ PATCH-PACKAGE only, with `src/**` NO-GO, because the drafter was a hosted partne
 with owner authorization. That gate describes a workflow that no longer exists;
 it is retained below as history, not as a live constraint.
 
+## AMENDMENT 2026-12-23 -- the lane is reopened (ruling TR-a)
+
+Derald approved TR-a to TR-l and phase T0 of `X64_TRIGGER_COMMAND_SCOPING_V1.md` on a card
+(2026-12-23 4:16 AM PT, "Approve and start tests"). That plan now governs the user-facing half.
+The text below is kept as it was signed. What it no longer says correctly:
+
+| # | Signed or proposed below | Now |
+|---|---|---|
+| A | engine lifecycle | unchanged; the wrong marker in `cmd_trigger.cpp` is fixed when T2 makes it a handler |
+| B | the direct field write only | the commit is the trigger point; T1 brings the other writes to it |
+| C | C++ callback only | the callback stays as the engine seam; a user's trigger is REFUSE or one SQL statement (TR-b) |
+| D | per `DbArea` | the callback stays per area; a user's trigger belongs to the table, in the database's SYSTRIGGER (TR-g) |
+| E | no fire on buffered edits | superseded: a before callback may refuse at the commit and an after callback fires once per row written (built, proved by `REGRESSION TRIGGERVETO`) |
+| F | POLLING is diagnostics only | unchanged (TR-l) |
+| G | a C++ smoke test | specs TRIGGERS and TRIGGERVETO, and `tools/checks/trigger_sessions.py` |
+
+"Phase-2: NOT authorized" at the end is replaced by this: **T0 (tests) is authorized. T1, T2
+and T3 touch the engine core and each needs its own go.**
+
 ## Hard gate
 
 **Phase-1 trigger source is NO-GO until every row below is Signed AND the AIF is
