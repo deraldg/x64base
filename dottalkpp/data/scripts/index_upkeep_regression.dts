@@ -13,7 +13,7 @@
 *
 * Fixture: X64 table IUPK, four rows whose CODE order is the reverse of the
 * physical order (D1, C2, B3, A4), one CDX tag on CODE.
-* IndexUpkeepV1 grades eleven exact true markers:
+* IndexUpkeepV1 grades fourteen exact true markers:
 *   IU_T1   SET ORDER TO 0 walks physically (GO TOP is record 1)
 *   IU_T2   after SET ORDER TO 0 + REPLACE, SEEK finds the new key
 *   IU_T3   ... and not the old one
@@ -24,6 +24,13 @@
 *   IU_T9   ... and SEEK finds it
 *   IU_T10  the fifth row in order is the largest key (Z3, record 3)
 *   IU_T11  and the order holds exactly five rows (the next SKIP is EOF)
+*   IU_T12  BUILDLMDB CLEAN with no order active really rebuilds (a new tag
+*           answers SEEK), and
+*   IU_T13  a REPLACE after it, in the same session, moves the key
+*   IU_T14  the same REPLACE check when an order was active at the rebuild
+* T12..T14 are DQ-0096: BUILDLMDB released the index only when an order was
+* active, so on Windows the delete was refused and nothing was rebuilt, and on
+* Linux later writes went into the deleted file.
 * Negative control on the pre-change build (cloud Linux 2026-12-17):
 * IU_T2, T6, T8, T9, T10 .F.; T3 and T7 held (SEEK checks the record behind
 * a stale key), so the new-key arms are the ones that grade.
@@ -110,6 +117,38 @@ SKIP 4
 ? "IU_T10_fifth_in_order_is_largest_key:" + (RECNO() = 3 .AND. TRIM(CODE) = "Z3")
 SKIP
 ? "IU_T11_order_holds_exactly_five_rows:" + EOF()
+CLOSE ALL
+
+* 4. BUILDLMDB CLEAN while the index is open for upkeep only (no order), then
+* a REPLACE in the same session. The added RID tag exists only if the rebuild
+* really ran.
+USE IUPK
+CDX ADDTAG RID
+SET ORDER TO 0
+BUILDLMDB CLEAN YES
+GOTO 4
+REPLACE CODE WITH "M4"
+CLOSE ALL
+USE IUPK
+SET ORDER TAG RID
+SEEK 4
+? "IU_T12_rebuild_under_order0_built_new_tag:" + (FOUND() .AND. RECNO() = 4)
+SET ORDER TAG CODE
+SEEK "M4"
+? "IU_T13_replace_after_that_rebuild_found:" + (FOUND() .AND. RECNO() = 4)
+CLOSE ALL
+
+* 5. The same with an order active when the rebuild starts.
+USE IUPK
+SET ORDER TAG CODE
+BUILDLMDB CLEAN YES
+GOTO 1
+REPLACE CODE WITH "Q1"
+CLOSE ALL
+USE IUPK
+SET ORDER TAG CODE
+SEEK "Q1"
+? "IU_T14_replace_after_rebuild_with_order_found:" + (FOUND() .AND. RECNO() = 1)
 CLOSE ALL
 
 ERASE IUPK CONFIRM
