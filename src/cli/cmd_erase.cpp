@@ -30,6 +30,9 @@
 //   - Also deletes the matching LMDB backend directory for the public .cdx
 //     through the active LMDB slot:
 //       <stem>.cdx.d
+//   - For a table outside the active DBF folder, refuses and names the files
+//     when a same-named index lies in the shared INDEXES or LMDB roots: it may
+//     belong to another table (DQ-0106, owner ruling 2026-12-22 PT).
 //   - Safety gate: without CONFIRM, it prints what it *would* delete and does nothing.
 //   - ERASE DIR (owner-ruled 2026-08-12): explicit directory teardown. A landed
 //     writeback target has no table token -- the .dbf normalization would mangle
@@ -68,6 +71,7 @@
 //   ERASE USAGE prints usage and does not inspect or delete files.
 //   Without CONFIRM, ERASE performs a dry-run and lists files that would be deleted.
 //   CONFIRM physically deletes the DBF, matching index containers/files and CDX metadata, and matching LMDB backend directory when present.
+//   For a table outside the active DBF folder, ERASE refuses and names the files when a same-named index lies in the shared INDEXES or LMDB folders; set DBF, INDEXES and LMDB to the table's own folders first.
 //   ERASE DIR deletes the named directory and everything under it; cwd-relative or absolute path, no SETPATH resolution, no sidecar sweep. Dry-run without CONFIRM.
 //
 // risk:
@@ -299,6 +303,23 @@ void cmd_ERASE(xbase::DbArea& /*area*/, std::istringstream& iss) {
         cli::cmdout::print_prefixed_message(
             "ERASE", dottalk::helpdata::MessageId::EraseNothingToDeleteText,
             {{"path", s8(dbf_path)}});
+        return;
+    }
+
+    // DQ-0106 (owner ruling 2026-12-22 PT): the INDEXES and LMDB roots are
+    // shared and matched by name. For a table outside the DBF folder, a file
+    // there may be another table's index, so refuse and name it.
+    std::vector<fs::path> foreign;
+    for (const auto& f : existing) {
+        if (dottalk::tablefiles::may_belong_to_another_table(dbf_path, f)) foreign.push_back(f);
+    }
+    if (!foreign.empty()) {
+        cli::cmdout::print_line("ERASE: REFUSED -- " + s8(dbf_path) +
+                                " is outside the DBF folder, and these files of the same name"
+                                " may belong to another table:");
+        for (const auto& f : foreign) cli::cmdout::print_line("  " + s8(f));
+        cli::cmdout::print_line("  Nothing was deleted. SET PATH DBF, INDEXES and LMDB to this"
+                                " table's own folders first, then retry.");
         return;
     }
 
