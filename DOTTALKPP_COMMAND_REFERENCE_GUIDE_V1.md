@@ -1285,7 +1285,7 @@ Notes:
 
 ### CHRISTMAS
 
-Source: `src/edu/edu_christmas.cpp`  
+Source: `src/edu/cmd_holidays.cpp`  
 Owner: `EDU|CHRISTMAS`  
 Category: `education-demo`  
 Status: `supported`  

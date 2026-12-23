@@ -375,7 +375,7 @@ Policy enforced:
 Notes:
   - Tag build data (RUN1) persistence is handled by cdx backend; this command
     is only for container header + tag directory management."
-CHRISTMAS,src/edu/edu_christmas.cpp,EDU|CHRISTMAS,education-demo,supported,report,none,CHRISTMAS USAGE,Print the retro colored ASCII Christmas tree demo.,"CHRISTMAS USAGE
+CHRISTMAS,src/edu/cmd_holidays.cpp,EDU|CHRISTMAS,education-demo,supported,report,none,CHRISTMAS USAGE,Print the retro colored ASCII Christmas tree demo.,"CHRISTMAS USAGE
   CHRISTMAS",CHRISTMAS,"CHRISTMAS USAGE/HELP/? prints usage before emitting the tree.
   Non-usage arguments are ignored to preserve prior demo behavior.",,,"edu_christmas.cpp
 Retro ASCII Christmas tree for DotTalk++ terminal.
