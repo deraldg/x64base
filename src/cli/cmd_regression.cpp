@@ -2513,7 +2513,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "LOGICAL_CONDITION",
         "logical_condition_regression.dts",
-        "A LOGICAL FIELD STANDING ALONE AS A CONDITION IS ITS VALUE (AIF-117, found 2026-08-15, owner 'logical field bug --- yes' 2026-12-23 PT). FieldRef::eval asked whether the field was blank, and F is not blank, so COUNT FOR ACTIVE took the F rows, .NOT. ACTIVE took none of them, SQLSEL ... WHERE ACTIVE returned them, and REPLACE ... FOR ACTIVE, SQLSEL UPDATE and SQLSEL DELETE wrote to them. It now reads the field's type: a logical is true for T (or Y), false for F and for blank (as in FoxPro), and a stored NULL stays NULL, so it is taken neither by ACTIVE nor by .NOT. ACTIVE. LogicalConditionV1 grades ten exact blocks on five rows (T, F, T, blank, T): C1 COUNT with NOT, AND, OR and parentheses, C2 NULL, C3 LIST / SUM / LOCATE / SET FILTER / SCAN, C4 IF, S1 SQLSEL, W1 to W3 the writes, V1 a VFP copy, and K1 the counterweight: a character field alone still means 'not blank', and DELETED without parentheses is the deleted mark. DBASE2_READ expected the wrong count (3 for 2 true rows) and was corrected with it. NOT CLAIMED: a numeric field alone, which still counts 0 as true, and ACTIVE = .F., which does not take a blank. Disk sandbox (dbf/sandbox), LCFIX and LCVFP erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "A LOGICAL FIELD STANDING ALONE AS A CONDITION IS ITS VALUE (AIF-117, found 2026-08-15, owner 'logical field bug --- yes' 2026-12-23 PT). FieldRef::eval asked whether the field was blank, and F is not blank, so COUNT FOR ACTIVE took the F rows, .NOT. ACTIVE took none of them, SQLSEL ... WHERE ACTIVE returned them, and REPLACE ... FOR ACTIVE, SQLSEL UPDATE and SQLSEL DELETE wrote to them. It now reads the field's type: a logical is true for T (or Y), false for F and for blank (as in FoxPro), and a stored NULL stays NULL, so it is taken neither by ACTIVE nor by .NOT. ACTIVE. A number standing alone means 'not zero' (N, F, B, I, Y; blank is false, NULL is neither; owner 'ok' 2026-12-23 PT). LogicalConditionV1 grades twelve exact blocks on five rows (T, F, T, blank, T): C1 COUNT with NOT, AND, OR and parentheses, C2 NULL, C3 LIST / SUM / LOCATE / SET FILTER / SCAN, C4 IF, S1 SQLSEL, W1 to W3 the writes, V1 a VFP copy, N1 and N2 numbers alone on x64 and VFP, and K1 the counterweight: a character field alone still means 'not blank', and DELETED without parentheses is the deleted mark. DBASE2_READ expected the wrong count (3 for 2 true rows) and was corrected with it. NOT CLAIMED: ACTIVE = .F., which does not take a blank, and comparisons on a B field, which round it to its declared decimals. Disk sandbox (dbf/sandbox), LCFIX, LCVFP, LCNUM and LCNVF erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::LogicalConditionV1,
@@ -10199,7 +10199,7 @@ bool validate_scope_order(const RegressionSpec& spec, const std::string& transcr
 }
 
 // LOGICAL_CONDITION (2026-12-23 PT, AIF-117): a logical field standing alone as a
-// condition is its value, not "is it blank".
+// condition is its value, not "is it blank"; a number standing alone means not zero.
 bool validate_logical_condition(const RegressionSpec&, const std::string& transcript)
 {
     const char* L = "LOGICAL_CONDITION";
@@ -10317,6 +10317,39 @@ bool validate_logical_condition(const RegressionSpec&, const std::string& transc
         "3 row(s) selected.",
         "REPLACE: 3 replaced",
         "3"}};
+    static constexpr std::array<const char*, 24> n1{{
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "2",
+        "1",
+        "1",
+        "row 2 not taken",
+        "ID",
+        "1",
+        "1 row(s) selected.",
+        "ID",
+        "1",
+        "1 row(s) selected.",
+        "ID",
+        "2",
+        "1 row(s) selected.",
+        "REPLACE: 1 replaced",
+        "1",
+        "SQLSEL: UPDATE affected 2 row(s); committed through table buffer + WAL.",
+        "2"}};
+    static constexpr std::array<const char*, 7> n2{{
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1"}};
     if (!require_exact_transcript_block(transcript, L, "LC-C1", c1) ||
         !require_exact_transcript_block(transcript, L, "LC-C2", c2) ||
         !require_exact_transcript_block(transcript, L, "LC-C3", c3) ||
@@ -10326,11 +10359,14 @@ bool validate_logical_condition(const RegressionSpec&, const std::string& transc
         !require_exact_transcript_block(transcript, L, "LC-W2", w2) ||
         !require_exact_transcript_block(transcript, L, "LC-W3", w3) ||
         !require_exact_transcript_block(transcript, L, "LC-K1", k1) ||
-        !require_exact_transcript_block(transcript, L, "LC-V1", v1)) {
+        !require_exact_transcript_block(transcript, L, "LC-V1", v1) ||
+        !require_exact_transcript_block(transcript, L, "LC-N1", n1) ||
+        !require_exact_transcript_block(transcript, L, "LC-N2", n2)) {
         return false;
     }
     std::cout << "LOGICAL_CONDITION: PASS -- a logical field standing alone is its value in FOR,\n"
-                 "  WHILE, IF, SET FILTER and SQLSEL, on x64 and VFP, and writes touch only those rows.\n";
+                 "  WHILE, IF, SET FILTER and SQLSEL, on x64 and VFP, and writes touch only those rows;\n"
+                 "  a number standing alone means not zero.\n";
     return true;
 }
 

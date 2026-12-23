@@ -36,7 +36,8 @@ ai_report_audit:
 
 # Silent Predicate and Store Failures -- the Engine Diagnoses, the Command Discards (Lane V1)
 
-**Status:** G1a (a logical field alone) FIXED 2026-12-23 PT, see 5a; G1b (an
+**Status:** G1a (a logical field alone) FIXED 2026-12-23 PT, see 5a and, for
+a number alone, 5b; G1b (an
 unknown name refuses) was fixed by later work; F1, E2, A3 not re-checked.
 **Lane:** AIF-117
 (claimed 2026-08-15, run `COWORK-20260815-001`, lane
@@ -223,9 +224,21 @@ rows are true) and was corrected.
 
 Left as they were, each a question of its own:
 
-- a numeric field alone is still "not blank", so 0 counts as true;
 - a character or memo field alone is "not blank" (acceptance 4; graded by K1);
 - `ACTIVE = .F.` does not take a blank logical, while `.NOT. ACTIVE` does.
+
+## 5b. A number alone means "not zero" (2026-12-23 PT, owner "ok")
+
+The other half of R1. A numeric field (N, F, B, I, Y) standing alone is true
+when it is not zero; blank is false and a stored NULL stays NULL. `COUNT FOR
+QTY` counted zeros before this. A character `"0"` alone is still "not blank".
+Graded by blocks N1 and N2 of `LOGICAL_CONDITION`.
+
+The test reads the field's text, not `get_field_num`: that accessor rounds a B
+(double) field to its declared decimals, which are 0 by default, so 0.5 reads
+as 0. That older defect still affects comparisons (measured on cloud Linux with
+B = 0.5: `COUNT FOR B = 0.5` answers 0 and `COUNT FOR B + 0 > 0` answers 0,
+while `COUNT FOR B > 0` answers 1). It is queued separately.
 
 ## 6. Not proposed
 

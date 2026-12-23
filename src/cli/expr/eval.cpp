@@ -44,7 +44,8 @@ static bool expression_case_sensitive() {
 // A field standing alone as a condition. A logical field is its own value
 // (AIF-117: it was read as "not blank", so F counted as true and FOR
 // ACTIVE took every row). A blank logical is false, as in FoxPro; a stored NULL
-// throws SqlNull out of the accessor. Every other type: true when not blank.
+// throws SqlNull out of the accessor. A number is true when it is not zero, as
+// QTY + 0 always was; blank is false. Every other type: true when not blank.
 bool FieldRef::eval(const RecordView& rv) const {
   if (!rv.get_field_str) return false;
   auto s = rv.get_field_str(name);
@@ -56,6 +57,12 @@ bool FieldRef::eval(const RecordView& rv) const {
       if (first == std::string::npos) return false;
       const char c = static_cast<char>(std::toupper(static_cast<unsigned char>(s[first])));
       return c == 'T' || c == 'Y' || c == '1';
+    }
+    const char kind = type ? static_cast<char>(std::toupper(static_cast<unsigned char>(*type))) : ' ';
+    if (kind == 'N' || kind == 'F' || kind == 'B' || kind == 'I' || kind == 'Y') {
+      // From the text: get_field_num rounds a B field to its declared decimals.
+      const auto number = to_number(s);
+      return number && *number != 0.0;
     }
   }
   for (char ch: s) {
