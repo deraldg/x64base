@@ -1,6 +1,6 @@
 # Required and default values on every new row -- plan for evaluation V1
 
-Status: **approved 2026-12-23 PT** (section 8); RD0 to RD3 and the copy check built (sections 8 to 11). Owner `member.derald`;
+Status: **approved 2026-12-23 PT** (section 8); RD0 to RD3 and the copy check built (sections 8 to 11), Cascade marked (section 12). Owner `member.derald`;
 author Claude (project thread "Find what x64base lacks versus popular databases"),
 2026-12-23 PT. Read from `development` 6cc34d1; the engine was not run.
 Lane: AIF-184 (field rules per database), which named this work and left it out of scope
@@ -262,7 +262,7 @@ Built and measured on cloud Linux; the Windows run is
 - **DESCRIBE shows `required` and `default=v`**, in JSON as keys that are there only when set. ODBC
   SQLColumns and the server's column list report the default in `COLUMN_DEF`. `NULLABLE` is
   unchanged: it still says whether the field may hold NULL.
-- **Still left:** RD4, the Cascade and Chinook marks and the manual pages.
+- **Still left:** RD4, the Cascade (section 12) and Chinook marks and the manual pages.
 
 ## 11. COPY TO and SORT TO (RD-h, owner card "Refuse the copy", 2026-12-23 PT)
 
@@ -275,3 +275,15 @@ Built and measured on cloud Linux; the Windows run is
 - When no rule travels (no catalog in the destination database), nothing is checked, as before.
 - Not covered: COPY TABLE and the WORKSPACE copies, which copy whole files, rules and rows as they are.
 - REQUIRED_DEFAULT: 20 guards, 52 of 52 arms.
+
+## 12. RD4, Cascade's marks (2026-12-23 PT)
+
+- `systems/cascade_erp/scripts/cascade_erp_rules.dts` binds the 105 NOT NULL and 45 DEFAULT of
+  Cascade's SQLite schema as rules on the x64 tables: 149 bindings, because Items.UOM has both.
+  `tools/cascade_erp/generate_rules.py` writes it from the sealed carrier; `--check` compares.
+- The rules live in `schemas/SYSRULE` and `SYSRULEBIND`, not committed, like the display catalogs.
+  A clone where the script has not run behaves as before.
+- No table file changes. Every field was filled in every row, so nothing needed NOCHECK, and
+  `VALIDATE RULES` is OK on all 34 tables. Running the script again writes nothing.
+- Primary keys are left out (the file numbers them), and so are the 24 CHECKs of the SQLite schema.
+- **Still left in RD4:** Chinook's 18 marks and the manual pages.

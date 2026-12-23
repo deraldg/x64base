@@ -2,3 +2,7 @@
 # scripts/cascade_erp_display.dts (tools/cascade_erp/generate_display.py).
 SYSDISPFLD.*
 SYSDISPDOM.*
+# Rule catalogs (REQUIRED, DEFAULT) come from scripts/cascade_erp_rules.dts
+# (tools/cascade_erp/generate_rules.py).
+SYSRULE.*
+SYSRULEBIND.*
