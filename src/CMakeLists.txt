@@ -795,6 +795,8 @@ if (BUILD_TESTING)
   # result types, and each builtin's answers fit what it declares.
   add_executable(dottalkpp_function_signature_test
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_function_signature.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/datadict/ddict_dbf_reader.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/datadict/ddict_read_helpers.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/function_signature.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/function_catalog.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/fn_string.cpp
@@ -806,7 +808,8 @@ if (BUILD_TESTING)
   target_include_directories(dottalkpp_function_signature_test PRIVATE
     ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
   target_compile_features(dottalkpp_function_signature_test PRIVATE cxx_std_17)
-  add_test(NAME dottalkpp_function_signature_test COMMAND dottalkpp_function_signature_test)
+  add_test(NAME dottalkpp_function_signature_test COMMAND dottalkpp_function_signature_test
+    ${CMAKE_SOURCE_DIR}/dottalkpp/data/metadata)
   # AIF-201 D4 (DQ-0012): what DESCRIBE EXPR says an expression returns, held
   # against the evaluator's own answers.
   add_executable(dottalkpp_expression_type_test

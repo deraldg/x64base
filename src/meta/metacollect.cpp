@@ -19,6 +19,7 @@
 #include "cli/expr/fn_numeric.hpp"
 #include "cli/expr/fn_string.hpp"
 #include "cli/expr/function_catalog.hpp"
+#include "cli/expr/function_signature.hpp"
 #include "datadict/ddict_dbf_reader.hpp"
 #include "datadict/ddict_read_helpers.hpp"
 
@@ -319,7 +320,12 @@ std::vector<SysFuncSeedRow> build_sysfunc_seed_rows() {
     std::vector<SysFuncSeedRow> rows;
     rows.reserve(by_name.size());
     for (auto& [name, row] : by_name) {
-        (void)name;
+        if (const auto* sig = dottalk::expr::find_function_signature(name)) {
+            row.arg_types = dottalk::expr::arg_types_text(*sig);
+            row.res_type = std::string(1, sig->result);
+            row.width_rule = dottalk::expr::width_rule_text(*sig);
+            row.determin = sig->deterministic;
+        }
         rows.push_back(std::move(row));
     }
 
@@ -1732,7 +1738,7 @@ void write_syscmd_seed_csv(std::ostream& out, const std::vector<SysCmdSeedRow>& 
 void write_sysfunc_seed_csv(std::ostream& out, const std::vector<SysFuncSeedRow>& rows) {
     out << "FUNC_ID,CAN_NAME,DISP_NAME,DEF_LOCALE,REGION_ID,FUNC_CAT,MIN_ARGS,MAX_ARGS,"
            "IMPL_STAT,VIS_TIER,OWNER,SRC_AUTH,SRC_FILE,HANDLER,CALC_CALL,PUB_SURF,"
-           "SELF_REG,MSG_CAT,ACTIVE,VER_AT,NOTES\n";
+           "SELF_REG,MSG_CAT,ACTIVE,VER_AT,ARG_TYPES,RES_TYPE,WIDTH_RULE,DETERMIN,NOTES\n";
 
     for (const auto& row : rows) {
         csv_cell(out, row.func_id); out << ',';
@@ -1755,6 +1761,10 @@ void write_sysfunc_seed_csv(std::ostream& out, const std::vector<SysFuncSeedRow>
         out << csv_bool(row.msg_cat) << ',';
         out << csv_bool(row.active) << ',';
         csv_cell(out, row.ver_at); out << ',';
+        csv_cell(out, row.arg_types); out << ',';
+        csv_cell(out, row.res_type); out << ',';
+        csv_cell(out, row.width_rule); out << ',';
+        out << csv_bool(row.determin) << ',';
         csv_cell(out, row.notes); out << '\n';
     }
 }
