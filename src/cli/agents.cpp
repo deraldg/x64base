@@ -21,6 +21,9 @@
 
 #include "cli/append_fence.hpp"
 #include "cli/command_output.hpp"
+#include "cli/expr/fn_custom.hpp"
+#include "cli/output_router.hpp"
+#include "workareas.hpp"
 #include "common/path_state.hpp"
 #include "identity/identity_admin.hpp"
 #include "xbase.hpp"
@@ -33,7 +36,9 @@
 #include <cctype>
 #include <chrono>
 #include <ctime>
+#include <iostream>
 #include <sstream>
+#include <streambuf>
 
 namespace fs = std::filesystem;
 
@@ -276,6 +281,18 @@ Result run(const std::string& id, const char* cls, xbase::DbArea& current, const
     } else if (a->status != "active" || !a->run) {
         r.verdict = "REFUSED";
         r.message = a->id + " is " + a->status + ", not built yet (phase " + a->phase + ").";
+    } else if (want == "FUNCTION" && a->effect == Effect::Change) {
+        // Ruling A-f: the function form is PRODUCE only. An expression can be
+        // evaluated once per record, and nothing there can answer y/N.
+        r.verdict = "REFUSED";
+        r.message = a->id + " changes files, so it cannot run inside an expression; run the command AGENT " +
+                    a->id + " instead, with APPLY to act.";
+    } else if (want == "FUNCTION" && !a->inline_ok) {
+        r.verdict = "REFUSED";
+        r.message = a->id + " has no in-line mode, which AGENT() needs.";
+    } else if (want == "FUNCTION" && args.apply) {
+        r.verdict = "REFUSED";
+        r.message = "APPLY is for agents that change things; " + a->id + " only produces output.";
     } else if (want == "INTERACTIVE" && a->interactive_ok && a->interact) {
         // Ask, then run the in-line class with the answers; the log row keeps
         // the class INTERACTIVE and the arguments the answers produced.
@@ -307,7 +324,7 @@ Result run(const std::string& id, const char* cls, xbase::DbArea& current, const
     } else if (want == "INLINE" && !a->inline_ok) {
         r.verdict = "REFUSED";
         r.message = a->id + " has no in-line mode.";
-    } else if (args.apply && a->effect == Effect::Produce) {
+    } else if (want != "FUNCTION" && args.apply && a->effect == Effect::Produce) {
         r.verdict = "REFUSED";
         r.message = "APPLY is for agents that change things; " + a->id + " only produces output.";
     } else {
@@ -326,7 +343,7 @@ Result run(const std::string& id, const char* cls, xbase::DbArea& current, const
 
     const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - t0).count();
-    if ((r.verdict == "REFUSED" || r.verdict == "FAILED") && !r.message.empty())
+    if (want != "FUNCTION" && (r.verdict == "REFUSED" || r.verdict == "FAILED") && !r.message.empty())
         cli::cmdout::print_line("AGENT " + name + ": " + r.message);
     log_run(name, want.c_str(), log_args, r, ms, started);
     return r;
@@ -429,5 +446,79 @@ bool describe(const std::string& id, bool as_json)
     cli::cmdout::print_line("  status:     " + a->status + "  (phase " + a->phase + ")");
     return true;
 }
+
+// ---- AGENT() and AGENTMSG(): the function form (phase A4, ruling A-f) ------
+
+namespace {
+
+std::string g_last_message;   // AGENTMSG(): "<verdict>: <sentence>" of the last AGENT()
+int g_function_depth = 0;     // an agent that evaluates AGENT() again is refused
+
+// Drops every line written while an agent runs inside an expression: the
+// routed stream (console, capture, taps, print/alternate files) and plain
+// std::cout, which some code still writes to directly.
+struct QuietRun {
+    struct NullBuf : std::streambuf {
+        int overflow(int ch) override { return ch; }
+        std::streamsize xsputn(const char*, std::streamsize n) override { return n; }
+    } null_buf;
+    std::streambuf* saved = nullptr;
+    QuietRun() {
+        cli::OutputRouter::instance().push_mute();
+        saved = std::cout.rdbuf(&null_buf);
+    }
+    ~QuietRun() {
+        std::cout.flush();
+        std::cout.rdbuf(saved);
+        cli::OutputRouter::instance().pop_mute();
+    }
+};
+
+std::string agent_function(const std::vector<std::string>& argv)
+{
+    const std::string id = argv.empty() ? std::string() : argv[0];
+    Args args;
+    if (argv.size() > 1) {
+        args.raw = argv[1];
+        std::istringstream in(argv[1]);
+        std::string t;
+        while (in >> t) {
+            if (up(t) == "APPLY") { args.apply = true; continue; }
+            args.tokens.push_back(t);
+        }
+    }
+    xbase::DbArea* area = workareas::current_db();
+    if (!area || g_function_depth > 0) {
+        Result r;
+        r.verdict = "REFUSED";
+        r.message = !area ? std::string("no work area to run in.")
+                          : std::string("AGENT() cannot be called from inside an agent.");
+        g_last_message = r.verdict + ": " + r.message;
+        return std::string();
+    }
+    ++g_function_depth;
+    Result r;
+    try {
+        QuietRun quiet;
+        r = run(id, "FUNCTION", *area, args);
+    } catch (...) {
+        --g_function_depth;
+        throw;
+    }
+    --g_function_depth;
+    g_last_message = r.verdict + (r.message.empty() ? std::string() : ": " + r.message);
+    return r.verdict == "OK" ? r.output : std::string();
+}
+
+// Self-registration through the function registry, as the header of
+// shell_commands.cpp allows for expression functions.
+[[maybe_unused]] const bool g_registered = [] {
+    dottalk::expr::register_host_fn("AGENT", 1, 2, &agent_function);
+    dottalk::expr::register_host_fn("AGENTMSG", 0, 0,
+        [](const std::vector<std::string>&) { return g_last_message; });
+    return true;
+}();
+
+} // namespace
 
 } // namespace cli::agents
