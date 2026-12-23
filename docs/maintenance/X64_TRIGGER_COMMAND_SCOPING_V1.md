@@ -118,8 +118,8 @@ TRIGGER LIST | SHOW <name> | TEST <name> [FOR <cond>] | ENABLE <name> | DISABLE 
 
 These are shown on several lines for reading. `OLD` is the row as it was, `NEW` as it will be.
 INSERT has no OLD and DELETE has no NEW. `TRIGGER TEST` runs the condition over existing rows
-and changes nothing, so an author can see what a trigger would have refused. A condition that uses OLD cannot be
-tested that way, and TEST says so.
+and changes nothing, so an author can see what a trigger would have refused. A condition that uses OLD
+cannot be tested that way, and TEST says so.
 
 **What may the action be?**
 
@@ -182,12 +182,17 @@ value it already had does not count for `UPDATE OF`.
 **Refusals.** The whole commit is refused, as today. The message gives the trigger's name, the
 record and the author's text. SQLSTATE 09000, "triggered action exception".
 
-**Closing the coverage gap.** A native write on a table with a trigger would run as a one-row
-commit: staged, checked, then written, which is how an SQL statement outside a transaction
-already works. The other way is to add a call to each command in section 2, which leaves the
-next new command free to forget it. RD2 and FK2 have the same problem on the same commands, so
-the three should share one answer. RECALL has no staged form today and needs one. The cost falls only
-on tables that have such a rule, and T1 measures it.
+**Closing the coverage gap.** A native write on a table with a trigger would run as **one commit
+per command**: staged, checked, then written, which is how an SQL statement outside a
+transaction already works. A single APPEND or REPLACE is a commit of one row. `REPLACE ALL` or
+an import is one commit of many, so a refusal leaves nothing half done. The buffer has a size
+limit (`kMaxChanges`), so T0 measures a large `REPLACE ALL` and a large import first, and T1
+settles what a command bigger than the buffer does.
+
+The other way is to add a call to each command in section 2, which leaves the next new command
+free to forget it. RD2 and FK2 have the same problem on the same commands, so it should be built
+once, and RD2 is the natural place because it must buffer APPEND anyway. RECALL has no staged
+form today and needs one, for FK2 as well. The cost falls only on tables that have such a rule.
 
 **What a trigger does not see**, said plainly in the manual: pydottalk's raw writes, the
 engine's own system tables, and other programs that edit the file directly.
@@ -200,18 +205,21 @@ of those is what the RD plan left out ("rules that compare two fields").
 
 | Phase | What | Touches | Waits for | OK needed |
 |---|---|---|---|---|
-| T0 | Spec first: a TRIGGER spec with red arms for every row of section 2 and every rule in section 3; crash and two-session checks; speed baseline. Amend the 2026-08-04 sheet | specs, docs | nothing | plan go |
+| T0 | Spec first: a TRIGGER spec with red arms for every row of section 2 and every rule in section 3; crash and two-session checks; tables open in different workspaces; speed and memory of a large `REPLACE ALL` and a large import. Amend the 2026-08-04 sheet | specs, docs | nothing | plan go |
 | T1 | Coverage: every native write reaches the commit point when the table has a trigger. Tested through the existing C++ seam | commit core, native write commands (**core**) | RD2, which buffers APPEND | core |
 | T2 | The command, refuse-only: SYSTRIGGER, all verbs, OLD and NEW, message and SQLSTATE, DESCRIBE, minidb. Same behavior in the ODBC driver and the server | catalog, SQL core, driver (**core**) | T1 | core |
 | T3 | DO actions in the same transaction, chains, the lock order | commit core (**core**) | T2, K3, and key numbers set before the marker; shares its machinery with FK3 | core |
 | T4 | Docs and examples: manual page, a two-field rule and an audit log on the college data, site page (dev review first), credits | docs, data | T2, T3 | data go |
 
-Rough size: T0 S, T1 L (M if RD2 brings the one-row commit), T2 M, T3 L (M after FK3), T4 S.
+Rough size: T0 S, T1 L (M if RD2 brings the commit per command), T2 M, T3 L (M after FK3), T4 S.
 
 The command arrives only in T2, after coverage, so nobody can create a trigger that some writes
 skip. Step 2 of the order puts minted key numbers before the check; RD1 still leaves them to the
 write. Until they move, T2 refuses an INSERT trigger that asks for one, and T3 waits for that
-change. A new row's record number stays unknown until the row exists (ruling of 2026-09-19),
+change. FK2 needs them early too, so that a new parent and its first child can commit together.
+It should be a small step of its own before FK2 and T3, agreed with the keys lane;
+`complete_new_rows()` already holds the insert lock and looks like the place, not yet tried. A
+new row's record number stays unknown until the row exists (ruling of 2026-09-19),
 so triggers identify rows by key.
 
 ## 5. Left for later
@@ -247,7 +255,7 @@ so triggers identify rows by key.
 | TR-c | When do DO actions run? | Staged before the commit marker, kept or lost with the change |
 | TR-d | May a before trigger change the row? | Not in the first version |
 | TR-e | Coverage first, then the command? | Yes; T2 does not ship before T1 |
-| TR-f | How do native writes reach the trigger? | As a one-row commit, one answer shared with RD2 and FK2 |
+| TR-f | How do native writes reach the trigger? | As one commit per command, built once and shared with RD2 and FK2 |
 | TR-g | Where are triggers stored? | SYSTRIGGER in the database's `schemas/`, carried by minidbs |
 | TR-h | A trigger that cannot be read or run? | Refuse the write |
 | TR-i | Chains? | Allowed to 32 levels; a trigger may not write its own table |
