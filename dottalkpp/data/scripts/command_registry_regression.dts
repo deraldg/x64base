@@ -10,7 +10,8 @@
 ;           nothing repeated.
 ;   CRG-T2  the control: a two-row table (USE twice) FAILS, with USE repeated and
 ;           SQLSEL among the missing names.
-;   CRG-T3  AS JSON, parsed: USE is a core command, ! is punctuation, STU_UPPER
+;   CRG-T3  AS JSON, parsed: USE is a core command and, in a build with the
+;           EXTERNAL component (DEVELOPMENT), ! is punctuation, STU_UPPER
 ;           is a function, and a DEFCMD command is marked session.
 ;   CRG-T4  three refusals, exact.
 ;

@@ -15244,8 +15244,13 @@ bool validate_command_registry(const std::string& transcript)
             return fail(std::string("CRG-T3 is not the registry JSON: ") + e.what());
         }
         const std::pair<const char*, const char*> want[] = {
-            {"USE", "core/"}, {"!", "core/punctuation"},
-            {"STU_UPPER", "extension/function"}, {"CRGSCRATCH", "extension/session"}};
+            {"USE", "core/"},
+#if DOTTALK_COMPONENT_EXTERNAL
+            // Smaller builds register none of these three (nor DEFCMD).
+            {"!", "core/punctuation"},
+            {"STU_UPPER", "extension/function"}, {"CRGSCRATCH", "extension/session"}
+#endif
+        };
         for (const auto& w : want)
             if (got[w.first] != w.second)
                 return fail(std::string("CRG-T3 ") + w.first + " is '" + got[w.first] + "', expected '" + w.second + "'");
@@ -15258,7 +15263,13 @@ bool validate_command_registry(const std::string& transcript)
         return fail("CRG-T4 refusals differ");
 
     std::cout << label << ": PASS -- SYSCMD has one row for every command this engine registers; "
-                 "the control fails; JSON marks functions, punctuation and session commands; 3 refusals\n";
+                 "the control fails; "
+#if DOTTALK_COMPONENT_EXTERNAL
+                 "JSON marks functions, punctuation and session commands"
+#else
+                 "JSON parsed (this build has no !, STU_UPPER or DEFCMD to mark)"
+#endif
+                 "; 3 refusals\n";
     return true;
 }
 
