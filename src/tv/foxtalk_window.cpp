@@ -146,9 +146,11 @@ private:
 
 } // namespace
 
-FoxtalkWindow::FoxtalkWindow(const TRect& bounds, const char* title, short number)
+FoxtalkWindow::FoxtalkWindow(const TRect& bounds, const char* title, short number,
+                             const char* shortTitle)
     : TWindowInit(&FoxtalkWindow::initSwitchFrame)
     , TWindow(bounds, title, number)
+    , shortTitle_(shortTitle)
 {
 }
 
@@ -157,11 +159,23 @@ TFrame* FoxtalkWindow::initSwitchFrame(TRect bounds)
     return new SwitchFrame(bounds);
 }
 
-bool FoxtalkWindow::hasSwitchButtons() const
+bool FoxtalkWindow::fitsBesideButtons(const char* name) const
 {
     // Each side: corner to button, the button, one blank before the title.
-    const int name = title ? static_cast<int>(std::strlen(title)) : 0;
-    return size.x >= name + 2 * (kSwitchLast + 2);
+    const int length = name ? static_cast<int>(std::strlen(name)) : 0;
+    return size.x >= length + 2 * (kSwitchLast + 2);
+}
+
+bool FoxtalkWindow::hasSwitchButtons() const
+{
+    return fitsBesideButtons(shortTitle_ ? shortTitle_ : title);
+}
+
+const char* FoxtalkWindow::getTitle(short maxSize)
+{
+    if (shortTitle_ && !fitsBesideButtons(title))
+        return shortTitle_;
+    return TWindow::getTitle(maxSize);
 }
 
 short FoxtalkWindow::titleRoom(short maxSize) const
