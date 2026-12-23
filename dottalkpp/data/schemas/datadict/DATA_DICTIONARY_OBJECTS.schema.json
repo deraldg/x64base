@@ -1,0 +1,46 @@
+{
+ "version": "1.0",
+ "name": "DATA_DICTIONARY_OBJECTS",
+ "table": "DATA_DICTIONARY_OBJECTS",
+ "encoding": "UTF-8",
+ "date_policy": "ISO",
+ "null_policy": "EMPTY_AS_EMPTY",
+ "logical_policy": "TF",
+ "fields": [
+  {
+   "name": "CATALOG_OBJECT_ID",
+   "type": "C",
+   "length": 32
+  },
+  {
+   "name": "CATALOG_OBJECT_TYPE",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "CATALOG_OBJECT_NAME",
+   "type": "C",
+   "length": 128
+  },
+  {
+   "name": "CATALOG_OWNER_NAME",
+   "type": "C",
+   "length": 128
+  },
+  {
+   "name": "CATALOG_STATUS_CODE",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "CATALOG_PROFILE_CODE",
+   "type": "C",
+   "length": 32
+  },
+  {
+   "name": "SOURCE_ARTIFACT_ID",
+   "type": "C",
+   "length": 64
+  }
+ ]
+}

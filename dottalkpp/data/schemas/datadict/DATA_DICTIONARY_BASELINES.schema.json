@@ -1,0 +1,45 @@
+{
+ "version": "1.0",
+ "name": "DATA_DICTIONARY_BASELINES",
+ "table": "DATA_DICTIONARY_BASELINES",
+ "encoding": "UTF-8",
+ "date_policy": "ISO",
+ "null_policy": "EMPTY_AS_EMPTY",
+ "logical_policy": "TF",
+ "fields": [
+  {
+   "name": "BASELINE_RECORD_ID",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "BASELINE_STATUS_CODE",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "BASELINE_FINGERPRINT",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "RUN_RECORD_ID",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "BASELINE_MANIFEST_PATH",
+   "type": "C",
+   "length": 254
+  },
+  {
+   "name": "BASELINE_PROFILE_CODE",
+   "type": "C",
+   "length": 32
+  },
+  {
+   "name": "BASELINE_DETAIL_TEXT",
+   "type": "M"
+  }
+ ]
+}

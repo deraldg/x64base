@@ -1,5 +1,8 @@
 # DDICT catalog authority assessment
 
+> Superseded 2026-12-22 PT (DQ-0097): the owner ruled the DATA_DICTIONARY_* set official.
+> The text below is the 2026-10-09 record. Current state: [docs/datadict/README.md](../../datadict/README.md).
+
 Date: 2026-10-09 (America/Los_Angeles)
 Owner: member.derald
 Status: source-evidenced and artifact-measured; proposed integration remains review-needed
