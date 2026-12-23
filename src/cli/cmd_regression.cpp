@@ -1726,7 +1726,7 @@ constexpr std::array<RegressionSpec, 230> kRegressionSpecs{{
     {
         "DESCRIBE",
         "describe_regression.dts",
-        "DESCRIBE, SELF-DESCRIBING OBJECTS PHASE D1 (2026-12-14, owner rulings D-a..D-l). DESCRIBE reports what an open table says about itself for a user interface: FACTS (name, type, length, decimals, nullable, primary) that nothing may override, and HINTS (display width in character cells, alignment, caption) each tagged with the rule it came from. DescribeV1 grades the TEXT report exactly (DS-T1): a DateTime stored in 8 bytes displays 14 and an Integer stored in 4 displays 11, a nullable N(4,2) widens to the six-cell .NULL. marker, numbers align right, and PRIMARY is read from the x64 header; the describe_v1 JSON document (DS-T2) is PARSED and compared whole to the expected document, keys in contract order, so a reordered or renamed key goes red; five refusals (DS-T3: AS TABLE without a path, FIT without a screen size (FIT itself is DESCRIBE_FIT's, D3a), ORDER (not built yet), an unknown alias, an unknown form); and LIST's projection path now shows a DateTime whole (DS-T4). Before D1 that path sized the column from the stored length and cut the value to 8 characters -- the AIF-197 fix had reached the full-row path only. Both LIST paths, DESCRIBE and the GUI snapshot now take the value width from one function, cli::fielddisp. DS-T5 and DS-T6 (D4, DQ-0012, 2026-12-22 PT) grade DESCRIBE FUNCTION: argument types, result type and width rule, an alias, a documented function no expression can run (ATC), a catalog entry that promises an argument the engine refuses (AT), the refusals, and the JSON document of YEAR compared whole. That every function HAS declared types, and that each builtin answers within them, is ctest dottalkpp_function_signature_test. NOT CLAIMED: stored captions, formats and domains (D2), AS TABLE, FIT, expressions, SELECT statements, and the GUI snapshot's hints (no GUI in a script run). Disposable SANDBOX DSCFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "DESCRIBE, SELF-DESCRIBING OBJECTS PHASE D1 (2026-12-14, owner rulings D-a..D-l). DESCRIBE reports what an open table says about itself for a user interface: FACTS (name, type, length, decimals, nullable, primary) that nothing may override, and HINTS (display width in character cells, alignment, caption) each tagged with the rule it came from. DescribeV1 grades the TEXT report exactly (DS-T1): a DateTime stored in 8 bytes displays 14 and an Integer stored in 4 displays 11, a nullable N(4,2) widens to the six-cell .NULL. marker, numbers align right, and PRIMARY is read from the x64 header; the describe_v1 JSON document (DS-T2) is PARSED and compared whole to the expected document, keys in contract order, so a reordered or renamed key goes red; five refusals (DS-T3: AS TABLE without a path, FIT without a screen size (FIT itself is DESCRIBE_FIT's, D3a), ORDER (not built yet), an unknown alias, an unknown form); and LIST's projection path now shows a DateTime whole (DS-T4). Before D1 that path sized the column from the stored length and cut the value to 8 characters -- the AIF-197 fix had reached the full-row path only. Both LIST paths, DESCRIBE and the GUI snapshot now take the value width from one function, cli::fielddisp. DS-T5 and DS-T6 (D4, DQ-0012, 2026-12-22 PT) grade DESCRIBE FUNCTION: argument types, result type and width rule, an alias, a documented function no expression can run (ATC), a catalog entry that promises an argument the engine refuses (AT), the refusals, and the JSON document of YEAR compared whole. That every function HAS declared types, and that each builtin answers within them, is ctest dottalkpp_function_signature_test. DS-T7 to DS-T11 (D4, 2026-12-22 PT) grade DESCRIBE EXPR (type, width, decimals, NULL-ness and fields of an expression, read from the field list and no row; what it says is held against the evaluator by ctest dottalkpp_expression_type_test) and DESCRIBE SQLSEL (a query's columns with their source field and hints, computed columns measured, FIT, refusals, the record pointer unmoved). DS-T11 grades a memo inside a computed column, measured by its text while the cursor sits on another row, and a LEFT JOIN with unmatched rows. NOT CLAIMED: stored captions, formats and domains (D2), AS TABLE, how long a described query takes, and the GUI snapshot's hints (no GUI in a script run). Disposable SANDBOX DSCFIX and DSCMEM erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::DescribeV1,
@@ -13715,7 +13715,186 @@ bool validate_describe(const std::string& transcript)
         "DESCRIBE: FIT is for tables; a function has no fields to lay out."
     }};
 
+    // DESCRIBE EXPR (D4, 2026-12-22 PT).
+    static constexpr std::array<const char*, 44> kT7 = {{
+        "DESCRIBE EXPR UPPER(NAME) + ': ' + OK  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: text  null: no",
+        "width: 25  (derived:sum_of_widths)  align: left",
+        "reads: NAME OK",
+        "DESCRIBE EXPR LEFT(NAME, 5)  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: text  null: no",
+        "width: 5  (derived:arg_width_capped)  align: left",
+        "reads: NAME",
+        "DESCRIBE EXPR GPA * 1.5  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: number  decimals: 3  null: possible",
+        "width: 8  (derived:arithmetic)  align: right",
+        "reads: GPA",
+        "DESCRIBE EXPR GPA / 3  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: number  null: possible",
+        "width: 22  (derived:computed_number)  align: right",
+        "reads: GPA",
+        "DESCRIBE EXPR BORN + 30  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: date  null: no",
+        "width: 8  (derived:date_arithmetic)  align: left",
+        "reads: BORN",
+        "DESCRIBE EXPR YEAR(DATE()) > 2000  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: logical  null: no",
+        "width: 3  (derived:logical)  align: left",
+        "reads: no field",
+        "the answer can change between calls on the same row",
+        "DESCRIBE EXPR CASE WHEN QTY > 3 THEN 'many' ELSE 5 END  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: text  null: no",
+        "width: 4  (derived:widest_branch)  align: left",
+        "reads: QTY",
+        "warning: CASE can return text or a number; the first one decides the reported type",
+        "DESCRIBE: operator/operand type mismatch: text + a number.",
+        "DESCRIBE: no field named 'NOSUCH'.",
+        "DESCRIBE: no function named 'FROB'.",
+        "DESCRIBE: function LEFT() takes 2 argument(s), not 1.",
+        "DESCRIBE: the expression reads a memory variable, a block or a macro; what it returns is known only when it runs.",
+        "DESCRIBE: FIT is for tables and queries; an expression is one value.",
+        "DESCRIBE: EXPR needs an expression: DESCRIBE EXPR <expression> [AS JSON]."
+    }};
+    // DESCRIBE SQLSEL. The last line is RECNO(): the pointer did not move.
+    static constexpr std::array<const char*, 27> kT8 = {{
+        "DESCRIBE SQLSEL  (describe_v1)",
+        "SELECT ID, NAME AS WHO, GPA, QTY * 2 AS TWICE, YEAR(STAMP) AS Y FROM DSCFIX WHERE ID >= 0",
+        "kind: query  rows: 2  columns: 5",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  ID     N        6   0  no    -            6  right  ID  <- DSCFIX.ID",
+        "2  WHO    C       20   0  no    -           20  left   WHO  <- DSCFIX.NAME",
+        "3  GPA    N        4   2  yes   -            6  right  GPA  <- DSCFIX.GPA",
+        "4  TWICE  N        0   0  no    -            9  right  TWICE  <- computed",
+        "5  Y      C        0   0  no    -            4  left   Y  <- computed",
+        "hints from: derived:length derived:type_numeric default:name derived:type_text derived:nullable_marker measured:rows",
+        "FIT 40x10  (derived:fit_v1; grid chrome 3 lines, form chrome 2 lines)",
+        "grid: 7 data rows, 2 page(s) of columns",
+        "page 1: ID(6) WHO(20) GPA(6)  = 34 cells",
+        "page 2: TWICE(9) Y(4)  = 14 cells",
+        "form: label 5, value 32, 8 fields per page, 1 page(s), two-up no",
+        "DESCRIBE SQLSEL  (describe_v1)",
+        "SELECT STAMP, QTY FROM DSCFIX WHERE QTY > 99",
+        "kind: query  rows: 0  columns: 2",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  STAMP  T        8   0  no    -           18  left   STAMP  <- DSCFIX.STAMP",
+        "2  QTY    I        4   0  no    -           11  right  QTY  <- DSCFIX.QTY",
+        "hints from: derived:type_T_displays_18 derived:type_text default:name derived:type_I_displays_11 derived:type_numeric",
+        "DESCRIBE: SQLSEL: table 'NOSUCH' is not open.",
+        "DESCRIBE: SQLSEL: column 'NOPE' was not found in DSCFIX.",
+        "DESCRIBE: SQLSEL takes a SELECT: DESCRIBE SQLSEL SELECT <columns> FROM <table> ... [AS JSON].",
+        "DESCRIBE: SQLSEL takes a SELECT: DESCRIBE SQLSEL SELECT <columns> FROM <table> ... [AS JSON].",
+        "1"
+    }};
+    // The JSON of an expression and of a query, line for line.
+    static constexpr std::array<const char*, 26> kT9 = {{
+        "{",
+        "\"describe\": \"describe_v1\",",
+        "\"object\": {",
+        "\"kind\": \"expression\",",
+        "\"text\": \"GPA * 2\",",
+        "\"alias\": \"DSCFIX\"",
+        "},",
+        "\"result\": {",
+        "\"type\": \"N\",",
+        "\"decimals\": 2,",
+        "\"nullable\": true,",
+        "\"display_width\": {",
+        "\"value\": 6,",
+        "\"prov\": \"derived:arithmetic\"",
+        "},",
+        "\"align\": {",
+        "\"value\": \"right\",",
+        "\"prov\": \"derived:type_numeric\"",
+        "}",
+        "},",
+        "\"deterministic\": true,",
+        "\"fields\": [",
+        "\"GPA\"",
+        "],",
+        "\"warnings\": []",
+        "}"
+    }};
+    static constexpr std::array<const char*, 44> kT10 = {{
+        "{",
+        "\"describe\": \"describe_v1\",",
+        "\"object\": {",
+        "\"kind\": \"query\",",
+        "\"text\": \"SELECT MAX(QTY) AS TOP FROM DSCFIX\",",
+        "\"rows\": 1",
+        "},",
+        "\"fields\": [",
+        "{",
+        "\"ordinal\": 1,",
+        "\"name\": \"TOP\",",
+        "\"type\": \"I\",",
+        "\"length\": 0,",
+        "\"decimals\": 0,",
+        "\"nullable\": false,",
+        "\"primary\": false,",
+        "\"display_width\": {",
+        "\"value\": 2,",
+        "\"prov\": \"measured:rows\"",
+        "},",
+        "\"align\": {",
+        "\"value\": \"right\",",
+        "\"prov\": \"derived:type_numeric\"",
+        "},",
+        "\"caption\": {",
+        "\"value\": \"TOP\",",
+        "\"prov\": \"default:name\"",
+        "},",
+        "\"format\": {",
+        "\"value\": \"\",",
+        "\"prov\": \"none\"",
+        "},",
+        "\"hidden\": {",
+        "\"value\": false,",
+        "\"prov\": \"default:shown\"",
+        "},",
+        "\"help\": {",
+        "\"value\": \"\",",
+        "\"prov\": \"none\"",
+        "},",
+        "\"source\": null",
+        "}",
+        "]",
+        "}"
+    }};
+    static constexpr std::array<const char*, 19> kT11 = {{
+        "DESCRIBE SQLSEL  (describe_v1)",
+        "SELECT f.ID, UPPER(m.NOTE) AS LOUD, m.ID * 2 AS N FROM DSCFIX f LEFT JOIN DSCMEM m ON f.QTY = m.ID",
+        "kind: query  rows: 2  columns: 3",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  f.ID   N        6   0  no    -            6  right  f.ID  <- DSCFIX.ID",
+        "2  LOUD   C        0   0  yes   -           11  left   LOUD  <- computed",
+        "3  N      N        0   0  yes   -           11  right  N  <- computed",
+        "hints from: derived:length derived:type_numeric default:name measured:rows derived:type_text",
+        "DESCRIBE SQLSEL  (describe_v1)",
+        "SELECT UPPER(NOTE) AS LOUD FROM DSCMEM",
+        "kind: query  rows: 2  columns: 1",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  LOUD   C        0   0  no    -           21  left   LOUD  <- computed",
+        "hints from: measured:rows derived:type_text default:name",
+        "DESCRIBE EXPR NOTE + '!'  (describe_v1)",
+        "kind: expression  table: DSCMEM",
+        "result: text  null: no",
+        "width: depends on the data  (none)  align: left",
+        "reads: NOTE"
+    }};
+
     if (!require_exact_transcript_block(transcript, "DESCRIBE", "DS-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T7", kT7) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T8", kT8) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T9", kT9) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T10", kT10) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T11", kT11) ||
         !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T5", kT5) ||
         !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T3", kT3) ||
         !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T4", kT4)) {
@@ -13818,7 +13997,7 @@ bool validate_describe(const std::string& transcript)
 
     std::cout << "DESCRIBE: PASS -- text report, five refusals and the LIST projection exact; "
                  "the describe_v1 JSON parsed and equal to the expected document in contract order; "
-                 "DESCRIBE FUNCTION text, refusals and JSON exact.\n";
+                 "DESCRIBE FUNCTION, EXPR and SQLSEL text, refusals and JSON exact.\n";
     return true;
 }
 
@@ -13968,12 +14147,25 @@ bool validate_describe_stored(const std::string& transcript)
         "4 SECRET C     10   0 -"
     }};
 
+    // DESCRIBE SQLSEL over a table with stored hints (D4, 2026-12-22 PT).
+    static constexpr std::array<const char*, 9> kT10 = {{
+        "DESCRIBE SQLSEL  (describe_v1)",
+        "SELECT NAME, PRICE, PRICE AS COST, SECRET FROM DSCDOM",
+        "kind: query  rows: 0  columns: 4",
+        "#  FIELD   TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  NAME    C       20   0  no    -           20  left   Customer name  <- DSCDOM.NAME",
+        "2  PRICE   N        8   2  no    -           10  right  Price  [domain=MONEY format=999,999.99 help]  <- DSCDOM.PRICE",
+        "3  COST    N        8   2  no    -           10  right  COST  [domain=MONEY format=999,999.99 help]  <- DSCDOM.PRICE",
+        "4  SECRET  C       10   0  no    -           10  left   SECRET  [hidden]  <- DSCDOM.SECRET",
+        "hints from: derived:length derived:type_text stored domain:MONEY default:name"
+    }};
     if (!block_has("DSS-T1", {
             "DDL CREATE DBF: OK",
             "display = 3 field(s) written, 0 unchanged; 1 domain(s) written, 0 unchanged",
             "display: stored in database describe_fixture"}) ||
         !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T2", kT2) ||
         !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T9", kT9) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T10", kT10) ||
         !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T4", kT4) ||
         !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T5", kT5) ||
         !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T6", kT6) ||

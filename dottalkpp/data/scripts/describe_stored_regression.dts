@@ -24,6 +24,9 @@
 ;           rules (the good schema validates OK).
 ;   DSS-T9  FIELDS CAPTIONS adds the stored caption per field, "-" where none
 ;           is stored (2026-12-14); plain FIELDS text is FIELD_REPORTS' job.
+;   DSS-T10 DESCRIBE SQLSEL (D4, 2026-12-22): a query column takes the stored
+;           caption and the domain's format and width of the field it copies;
+;           an AS alias keeps the format and drops the caption.
 ;
 ; Fixture database systems/describe_fixture (+ child/). Tables and catalogs are
 ; erased at both ends; only README, schema files and .gitkeep are tracked.
@@ -64,6 +67,10 @@ FORMULA "DSS-T2-END"
 FORMULA "DSS-T9-BEGIN"
 FIELDS CAPTIONS
 FORMULA "DSS-T9-END"
+
+FORMULA "DSS-T10-BEGIN"
+DESCRIBE SQLSEL SELECT NAME, PRICE, PRICE AS COST, SECRET FROM DSCDOM
+FORMULA "DSS-T10-END"
 
 FORMULA "DSS-T3-BEGIN"
 DESCRIBE DSCDOM AS JSON
