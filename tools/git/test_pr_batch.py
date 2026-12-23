@@ -249,6 +249,19 @@ class JoinTests(unittest.TestCase):
             closed(10, "Batch of: #1\n", None)], "2026-12-20T00:00:00Z")
         self.assertEqual([c["number"] for c in got], [2, 1])
 
+    def test_members_are_drafts_only_while_a_batch_holds_them(self):
+        self.assertEqual(pb.held_before(["Batch of: #1, #2, #3", "no batch"], ["Batch of: #3"]), {1, 2})
+        calls = []
+        real, pb.set_draft = pb.set_draft, lambda repo, n, draft: calls.append((n, draft)) or ""
+        try:
+            # 1 stays in the new batch, 4 joins it, 2 is left out, 5 is its author's draft
+            pb.mark_drafts("o/r", [pr(1), pr(4)], {1, 2}, {1, 2, 5})
+        finally:
+            pb.set_draft = real
+        self.assertEqual(calls, [(4, True), (2, False)])
+        placed = pq.order_queue([pr(1, draft=True), pr(9, "Batch of: #1"), pr(5, draft=True)])
+        self.assertEqual({p.number: p.state for p in placed}, {1: "WAIT", 9: "READY", 5: "BLOCKED"})
+
     def test_one_number_for_two_items_leaves_the_second_out(self):
         b, _ = self.join(self.lane(1, {pb.QUEUE_CSV: table(row(1), row(2), row(3, "x"))}),
                          self.lane(2, {pb.QUEUE_CSV: table(row(3, "y"), row(1), row(2))}))

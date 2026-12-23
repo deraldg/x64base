@@ -208,7 +208,9 @@ the owner merges once. No step needs an AI:
 Merge the batch when its checks are green, then run `.\Sync-Development.ps1`.
 GitHub marks each PR in it merged. If a check fails because of one PR, open the
 batch again without it: `.\PR-Batch.ps1 -Open -Replace <batch> -Without <PR>`.
-Urgent work can still be merged alone. The rules are in the header of
+While a batch is open its PRs are drafts, so only the batch has a merge button;
+a PR it drops, or one left by a batch that was closed, is ready again at the next
+`-Open`. Urgent work can still be merged alone: click "Ready for review" first. The rules are in the header of
 `tools/git/pr_batch.py`; tests: `tools/git/test_pr_batch.py`.
 
 What a PR's author does differently:
