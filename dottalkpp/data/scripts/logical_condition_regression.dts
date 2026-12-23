@@ -18,9 +18,14 @@
 *   W2 DELETE FOR and RECALL FOR (these need at least two words after FOR)
 *   W3 SQLSEL UPDATE and DELETE
 *   V1 the same questions on a VFP copy
+*   N1 a number alone means "not zero" (N, F, B, I, Y); blank is false, NULL is
+*      neither; a character "0" alone is still "not blank"; two writes
+*   N2 the number questions on a VFP copy
 *   K1 the counterweight: a character field alone still means "not blank", and
 *      DELETED (written without parentheses) is the row's deleted mark
-* On the engine before the fix all ten blocks fail (measured, cloud Linux).
+* Rows for N1, N2:  1 all numbers not zero   2 all zero   3 blank, U NULL
+* On the engine before the logical fix the first ten blocks fail; before the
+* number fix N1 and N2 fail (measured, cloud Linux).
 * ============================================================================
 
 SET ECHO OFF
@@ -163,6 +168,71 @@ COUNT FOR QTY = 7
 FORMULA "LC-V1-END"
 
 CLOSE ALL
+ERASE TABLE LCNUM CONFIRM
+ERASE TABLE LCNVF CONFIRM
+CREATE X64 LCNUM (ID N(4,0), A N(8,2), F F(8,2), B B, I I, Y Y, U N(5,0) NULL, C C(4), QTY N(5,0))
+APPEND
+REPLACE ID WITH 1
+REPLACE A WITH 0.01
+REPLACE F WITH -2
+REPLACE B WITH 0.5
+REPLACE I WITH 3
+REPLACE Y WITH 0.0001
+REPLACE U WITH 1
+REPLACE C WITH "0"
+APPEND
+REPLACE ID WITH 2
+REPLACE A WITH 0
+REPLACE F WITH 0
+REPLACE B WITH 0
+REPLACE I WITH 0
+REPLACE Y WITH 0
+REPLACE U WITH 0
+APPEND
+REPLACE ID WITH 3
+REPLACE U WITH NULL
+COPY TO LCNVF AS VFP
+
+FORMULA "LC-N1-BEGIN"
+COUNT FOR A
+COUNT FOR F
+COUNT FOR B
+COUNT FOR I
+COUNT FOR Y
+COUNT FOR U
+COUNT FOR .NOT. U
+COUNT FOR .NOT. A
+COUNT FOR A + 0
+COUNT FOR C
+GO 2
+IF A
+? "row 2 taken"
+ELSE
+? "row 2 not taken"
+ENDIF
+SQLSEL ID FROM LCNUM WHERE A
+SQLSEL ID FROM LCNUM WHERE B AND Y AND F AND I
+SQLSEL ID FROM LCNUM WHERE NOT U
+REPLACE ALL QTY WITH 7 FOR A
+COUNT FOR QTY = 7
+SQLSEL UPDATE LCNUM SET QTY = 9 WHERE NOT A
+COUNT FOR QTY = 9
+FORMULA "LC-N1-END"
+
+USE LCNVF
+FORMULA "LC-N2-BEGIN"
+COUNT FOR A
+COUNT FOR F
+COUNT FOR B
+COUNT FOR I
+COUNT FOR Y
+COUNT FOR U
+COUNT FOR .NOT. U
+FORMULA "LC-N2-END"
+
+CLOSE ALL
+ERASE TABLE LCNUM CONFIRM
+ERASE TABLE LCNVF CONFIRM
 ERASE TABLE LCFIX CONFIRM
 ERASE TABLE LCVFP CONFIRM
 FORMULA "LC-END"
