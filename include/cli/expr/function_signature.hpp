@@ -83,6 +83,11 @@ std::optional<int> result_width(const FunctionSignature& sig, const std::vector<
 std::string width_rule_text(const FunctionSignature& sig);
 const char* width_rule_provenance(const FunctionSignature& sig);
 
+// The arguments as one line, as SYSFUNC.ARG_TYPES stores them: name and type
+// code, comma separated, then "optional", "repeats" or "field" where it applies
+// ("text X, length N, fill C optional").
+std::string arg_types_text(const FunctionSignature& sig);
+
 // What the engine accepts: the builtin's own argument counts where it has a
 // table entry, otherwise the catalog's. Returns false for an unknown name.
 bool function_arg_counts(const std::string& name, int& min_args, int& max_args);

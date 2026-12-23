@@ -88,6 +88,10 @@ SCALAR_KEYS = {"OWNER", "COMMAND", "CATALOG", "CATEGORY", "STATUS", "SUMMARY"}
 
 SOURCE_EXT = {".cpp", ".hpp", ".h", ".cc", ".cxx"}
 
+# The data root holds test fixtures, not engine source. CMDHELP never mines it
+# for the published store, so a sample contract there is not drift (DQ-0069).
+DATA_ROOT = "dottalkpp/data/"
+
 # THE SET FAMILY IS CANONICALIZED BY THE ENGINE AND WAS NOT BY THIS PORT.
 # helpdata_source_miner.cpp canonicalize_set_family_command() /
 # helpdata_cmdhelp_bridge.cpp canonicalize_set_family_command_local(): a
@@ -381,7 +385,8 @@ def registry_keys(root: Path) -> set[str]:
 def tracked_sources(root: Path) -> list[str]:
     """THE CENSUS. git ls-files, not a filesystem walk."""
     files = git(root, "ls-files").splitlines()
-    return sorted(f for f in files if Path(f).suffix.lower() in SOURCE_EXT)
+    return sorted(f for f in files if Path(f).suffix.lower() in SOURCE_EXT
+                  and not f.startswith(DATA_ROOT))
 
 
 def changed_since(root: Path, since: str) -> dict[str, dict]:

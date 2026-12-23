@@ -37219,7 +37219,7 @@
     },
     {
      "name": "SYSFUNC",
-     "rows": 82,
+     "rows": 87,
      "fields": [
       [
        "FUNC_ID",
@@ -37339,6 +37339,30 @@
        "VER_AT",
        "C",
        24,
+       0
+      ],
+      [
+       "ARG_TYPES",
+       "C",
+       120,
+       0
+      ],
+      [
+       "RES_TYPE",
+       "C",
+       1,
+       0
+      ],
+      [
+       "WIDTH_RULE",
+       "C",
+       100,
+       0
+      ],
+      [
+       "DETERMIN",
+       "L",
+       1,
        0
       ],
       [

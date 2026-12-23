@@ -14,7 +14,8 @@
 // Commands:
 //   TUPTALK                 # show HELP + status
 //   TUPTALK RESET
-//   TUPTALK ADD <type> <len> [dec] <raw...>
+//   TUPTALK ADD N <len> <dec> <raw...>
+//   TUPTALK ADD <C|D|L> <len> <raw...>
 //   TUPTALK LIST
 //   TUPTALK NORMALIZE
 //   TUPTALK DUMP
@@ -47,8 +48,8 @@
 //   TUPTALK
 //   TUPTALK USAGE
 //   TUPTALK RESET
-//   TUPTALK ADD <type> <len> <raw>
-//   TUPTALK ADD <type> <len> <dec> <raw>
+//   TUPTALK ADD N <len> <dec> <raw>
+//   TUPTALK ADD <C|D|L> <len> <raw>
 //   TUPTALK LIST
 //   TUPTALK NORMALIZE
 //   TUPTALK DUMP
@@ -73,6 +74,8 @@
 //   TUPTALK with no arguments shows usage/help and buffer status.
 //   TT is wired as a shell alias for TUPTALK.
 //   ADD creates a test entry from raw text and schema type metadata.
+//   Only N takes decimals. The raw text is the rest of the line.
+//   PUSH takes a field by name or number; a mask lists field types, such as CND.
 //   NORMALIZE fills normalized values using value_normalize.
 //   PUSH captures fields or rows from the current DBF record.
 //   EXPORT writes CSV or TSV when a path is supplied or uses default behavior.

@@ -83,6 +83,11 @@ struct SysFuncSeedRow {
     bool msg_cat = false;
     bool active = true;
     std::string ver_at;
+    // Declared types (cli/expr/function_signature.hpp), empty when undeclared.
+    std::string arg_types;
+    std::string res_type;
+    std::string width_rule;
+    bool determin = false;
     std::string notes;
 };
 

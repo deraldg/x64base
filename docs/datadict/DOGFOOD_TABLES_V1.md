@@ -1130,6 +1130,10 @@ weekly schema audit (PASS.SCHEMA.CHECK, AIF-193) checks that it names every fiel
 | MSG_CAT | L | 1 | 0 |
 | ACTIVE | L | 1 | 0 |
 | VER_AT | C | 24 | 0 |
+| ARG_TYPES | C | 120 | 0 |
+| RES_TYPE | C | 1 | 0 |
+| WIDTH_RULE | C | 100 | 0 |
+| DETERMIN | L | 1 | 0 |
 | NOTES | M | 8 | 0 |
 
 ### SYSHELP
