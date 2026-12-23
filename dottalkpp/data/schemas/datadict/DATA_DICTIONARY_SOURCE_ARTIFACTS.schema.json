@@ -1,0 +1,42 @@
+{
+ "version": "1.0",
+ "name": "DATA_DICTIONARY_SOURCE_ARTIFACTS",
+ "table": "DATA_DICTIONARY_SOURCE_ARTIFACTS",
+ "encoding": "UTF-8",
+ "date_policy": "ISO",
+ "null_policy": "EMPTY_AS_EMPTY",
+ "logical_policy": "TF",
+ "fields": [
+  {
+   "name": "SOURCE_ARTIFACT_ID",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "SOURCE_ARTIFACT_PATH",
+   "type": "C",
+   "length": 254
+  },
+  {
+   "name": "SOURCE_KIND_CODE",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "SOURCE_SHA256",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "SOURCE_SIZE_BYTES",
+   "type": "N",
+   "length": 18,
+   "decimals": 0
+  },
+  {
+   "name": "SOURCE_PROFILE_CODE",
+   "type": "C",
+   "length": 32
+  }
+ ]
+}

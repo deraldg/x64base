@@ -8,10 +8,19 @@ catalog definitions, policies, and evidence; the implementation is under `src`.
 
 Start with the [current catalog assessment](../maintenance/reviews/DDICT_CATALOG_AUTHORITY_2026-10-09.md)
 before refreshing data. The [shared-view implementation and proof](../maintenance/reviews/DDICT_CATALOG_VIEW_IMPLEMENTATION_2026-10-09.md)
-adds both families to the CLI and GUI through an explicit read-only adapter.
-The workspace schema remains legacy. DATA_DICTIONARY_* tables hold different
-records and fields; they are not drop-in replacements. See the proof for local
-build status and unresolved data findings before assuming a deployed runtime.
+added both families to the CLI and GUI through an explicit read-only adapter.
+
+**The long-name set is the dictionary (owner ruling 2026-12-22 PT, DQ-0097).**
+The eleven DATA_DICTIONARY_* tables hold every row; DDICT, the Workbench and
+`ddict_export` read only them. The eleven older DD* tables are a read-only record:
+`DDICT OBJECTS FAMILY LEGACY` and `ddict_export --legacy` still show them, and a gate
+test fails if one of their files changes. Rows kept their IDs, and moved rows still
+describe the older tables by name (DDOBJECT and so on). Table definitions are in
+`dottalkpp/data/schemas/datadict`; the move, its row check and the guard are
+[legacy_move.py](../../tools/datadict/catalog/legacy_move.py), with the recorded
+checksums in `baselines/DDICT_LONGNAME_MOVE_20261222.json`. The 2026-10-09 reviews
+describe the state before the ruling. The workspace file `ddbase.dtschema` still opens
+the older set.
 
 ## Navigate by task
 
@@ -21,7 +30,7 @@ build status and unresolved data findings before assuming a deployed runtime.
 | Understand the command | [cmd_ddict.cpp](../../src/cli/cmd_ddict.cpp), `cmd_DDICT` |
 | Locate catalogs | [ddict_catalog_paths.cpp](../../src/datadict/ddict_catalog_paths.cpp), `find_catalog_dir` |
 | Understand field reads | [ddict_dbf_reader.cpp](../../src/datadict/ddict_dbf_reader.cpp), `read_dbf_table_checked` |
-| Read both families | [ddict_catalog_view.cpp](../../src/datadict/ddict_catalog_view.cpp), `read_catalog_view` |
+| Read the dictionary (long-name set by default) | [ddict_catalog_view.cpp](../../src/datadict/ddict_catalog_view.cpp), `read_catalog_view` |
 | Resolve objects and aliases | [object resolver](../../src/datadict/ddict_object_resolver.cpp) and [catalog bindings](../../src/datadict/ddict_catalog_resolver.cpp) |
 | Inspect GUI use | [main_frame.cpp](../../src/gui/wx/main_frame.cpp), `LoadDDictCatalog` and `read_catalog_view` |
 | Inspect workspace use | [ddbase.dtschema](../../dottalkpp/data/workspaces/ddbase.dtschema) |
@@ -51,8 +60,7 @@ FIELDS shows physical schema names and widths for recognized catalog tables,
 then curated field objects through the existing owner aliases. STATUS reports
 presence, family counts and review diagnostics; it does not certify freshness.
 TAGS requires a CDX/LMDB artifact before claiming physical index artifacts.
-Use `DDICT OBJECTS FAMILY X64` to reach supplemental records within the bounded
-listing, then the displayed `x64:` identity for REL/EVIDENCE. Full long names and
+Use the displayed `x64:` identity, or the stored ID without it, for REL/EVIDENCE. Full long names and
 memo text are preserved. Unavailable memos are labeled, not silently empty.
 The [original review](../maintenance/reviews/DDICT_CROSSWALK_2026-10-09.md) is the
 pre-implementation baseline.

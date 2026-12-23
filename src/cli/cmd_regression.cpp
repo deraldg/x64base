@@ -306,6 +306,7 @@ enum class RegressionValidator {
     RelSeekV1,           // 2026-12-15 the keyed relation hop answers as the scan does
     RelSeekInxV1,        // 2026-12-17 the keyed hop over an attached 2INX answers as the scan does
     CommitChunkV1,       // 2026-12-17 chunked COMMIT phase 1 lands every row, same as OFF
+    MemoryBudgetV1,      // 2026-12-22 SET MEMORY (budget B3) sets, refuses and reports only
     InxNumericKeyV1,     // 2026-12-18 DQ-0083: a numeric 2INX orders and seeks as numbers
     IdxOracleV1,         // 2026-12-08 IDX sort lab: CNX as the ordering oracle
     IdxAlgoV1,           // 2026-12-08 IDX sort lab: one graded spec per algorithm
@@ -486,7 +487,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 230> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 231> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1726,7 +1727,7 @@ constexpr std::array<RegressionSpec, 230> kRegressionSpecs{{
     {
         "DESCRIBE",
         "describe_regression.dts",
-        "DESCRIBE, SELF-DESCRIBING OBJECTS PHASE D1 (2026-12-14, owner rulings D-a..D-l). DESCRIBE reports what an open table says about itself for a user interface: FACTS (name, type, length, decimals, nullable, primary) that nothing may override, and HINTS (display width in character cells, alignment, caption) each tagged with the rule it came from. DescribeV1 grades the TEXT report exactly (DS-T1): a DateTime stored in 8 bytes displays 14 and an Integer stored in 4 displays 11, a nullable N(4,2) widens to the six-cell .NULL. marker, numbers align right, and PRIMARY is read from the x64 header; the describe_v1 JSON document (DS-T2) is PARSED and compared whole to the expected document, keys in contract order, so a reordered or renamed key goes red; five refusals (DS-T3: AS TABLE without a path, FIT without a screen size (FIT itself is DESCRIBE_FIT's, D3a), FUNCTION D4, an unknown alias, an unknown form); and LIST's projection path now shows a DateTime whole (DS-T4). Before D1 that path sized the column from the stored length and cut the value to 8 characters -- the AIF-197 fix had reached the full-row path only. Both LIST paths, DESCRIBE and the GUI snapshot now take the value width from one function, cli::fielddisp. NOT CLAIMED: stored captions, formats and domains (D2), AS TABLE, FIT, non-table objects, and the GUI snapshot's hints (no GUI in a script run). Disposable SANDBOX DSCFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "DESCRIBE, SELF-DESCRIBING OBJECTS PHASE D1 (2026-12-14, owner rulings D-a..D-l). DESCRIBE reports what an open table says about itself for a user interface: FACTS (name, type, length, decimals, nullable, primary) that nothing may override, and HINTS (display width in character cells, alignment, caption) each tagged with the rule it came from. DescribeV1 grades the TEXT report exactly (DS-T1): a DateTime stored in 8 bytes displays 14 and an Integer stored in 4 displays 11, a nullable N(4,2) widens to the six-cell .NULL. marker, numbers align right, and PRIMARY is read from the x64 header; the describe_v1 JSON document (DS-T2) is PARSED and compared whole to the expected document, keys in contract order, so a reordered or renamed key goes red; five refusals (DS-T3: AS TABLE without a path, FIT without a screen size (FIT itself is DESCRIBE_FIT's, D3a), ORDER (not built yet), an unknown alias, an unknown form); and LIST's projection path now shows a DateTime whole (DS-T4). Before D1 that path sized the column from the stored length and cut the value to 8 characters -- the AIF-197 fix had reached the full-row path only. Both LIST paths, DESCRIBE and the GUI snapshot now take the value width from one function, cli::fielddisp. DS-T5 and DS-T6 (D4, DQ-0012, 2026-12-22 PT) grade DESCRIBE FUNCTION: argument types, result type and width rule, an alias, a documented function no expression can run (ATC), a catalog entry that promises an argument the engine refuses (AT), the refusals, and the JSON document of YEAR compared whole. That every function HAS declared types, and that each builtin answers within them, is ctest dottalkpp_function_signature_test. DS-T7 to DS-T11 (D4, 2026-12-22 PT) grade DESCRIBE EXPR (type, width, decimals, NULL-ness and fields of an expression, read from the field list and no row; what it says is held against the evaluator by ctest dottalkpp_expression_type_test) and DESCRIBE SQLSEL (a query's columns with their source field and hints, computed columns measured, FIT, refusals, the record pointer unmoved). DS-T11 grades a memo inside a computed column, measured by its text while the cursor sits on another row, and a LEFT JOIN with unmatched rows. NOT CLAIMED: stored captions, formats and domains (D2), AS TABLE, how long a described query takes, and the GUI snapshot's hints (no GUI in a script run). Disposable SANDBOX DSCFIX and DSCMEM erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::DescribeV1,
@@ -1816,7 +1817,7 @@ constexpr std::array<RegressionSpec, 230> kRegressionSpecs{{
     {
         "AGENT_MERMAID",
         "agent_mermaid_regression.dts",
-        "AGENT OBJECTS, PHASE A1 (AIF-204, 2026-12-15, owner rulings A-a..A-j). An agent object is a named, catalogued job that code, scripts, TALK and the GUI call by name; it acts with the caller's agency and has no member row of its own. A1 builds the registry (cli::agents), AGENT LIST, DESCRIBE AGENT, the derived catalog TMP/agents/SYSAGENT, the append-only run log TMP/agents/SYSAGENTRUN, and the first agent, MERMAID: a Mermaid erDiagram of open tables. AgentMermaidV1 grades: AGENT LIST (AGM-T1: MERMAID active, CLEANUP proposed for A3); DESCRIBE AGENT MERMAID (AGM-T2); AGENT MERMAID AGMPAR draws AGMPAR and the one table related to it but no other, PK from the x64 header, types as stated (N(8,2), D, L), one relation line labelled 'ID = PAR_ID' (AGM-T3, printed text exact AND the written file AGMPAR_er.mmd compared byte for byte, indentation included); AGENT MERMAID ALL draws five tables and three relations, sorted, with cardinality taken ONLY from declared PRIMARY keys: parent side primary gives AGMPAR ||--o{ AGMCHD with FK PAR_ID, child side primary is a lookup and gives AGMLKP ||--o{ AGMCHD with FK KID, neither is drawn dotted as '(no declared key)' because an xBase relation does not say which side is the many (AGM-T4, text and file); seven refusals each naming why or the phase that brings the feature (AGM-T5: interactive A2, unknown alias, charts A2, APPLY on a PRODUCE agent, TO without a file, CLEANUP proposed A3, unknown agent); AGENT LIST AS TABLE (AGM-T6) read back by SQLSEL (AGM-T7); and the run log's last nine rows are exactly the nine calls of T3-T5, refusals included, with class, APPLY flag, verdict and item count (AGM-T8). NOT CLAIMED: charts of data, interactive mode, SVG (A2), CLEANUP (A3), the AGENT() function and TALK (A4); Mermaid validity is checked by mermaid-cli outside this spec. Disposable SANDBOX AGMPAR/AGMCHD/AGMSOLO/AGMLKP/AGMNOTE erased at both ends; leaves TMP/agents/AGMPAR_er.mmd, ALL_er.mmd and SYSAGENT (overwritten each run) and appends to SYSAGENTRUN (gitignored). Mints no catalog row. Explicit-run until soaked.",
+        "AGENT OBJECTS, PHASES A1-A2 (AIF-204, 2026-12-15 and 2026-12-22, owner rulings A-a..A-j). An agent object is a named, catalogued job that code, scripts, TALK and the GUI call by name; it acts with the caller's agency and has no member row of its own. A1 builds the registry (cli::agents), AGENT LIST, DESCRIBE AGENT, the derived catalog TMP/agents/SYSAGENT, the append-only run log TMP/agents/SYSAGENTRUN, and the first agent, MERMAID: a Mermaid erDiagram of open tables. AgentMermaidV1 grades: AGENT LIST (AGM-T1: MERMAID active, CLEANUP proposed for A3); DESCRIBE AGENT MERMAID (AGM-T2); AGENT MERMAID AGMPAR draws AGMPAR and the one table related to it but no other, PK from the x64 header, types as stated (N(8,2), D, L), one relation line labelled 'ID = PAR_ID' (AGM-T3, printed text exact AND the written file AGMPAR_er.mmd compared byte for byte, indentation included); AGENT MERMAID ALL draws five tables and three relations, sorted, with cardinality taken ONLY from declared PRIMARY keys: parent side primary gives AGMPAR ||--o{ AGMCHD with FK PAR_ID, child side primary is a lookup and gives AGMLKP ||--o{ AGMCHD with FK KID, neither is drawn dotted as '(no declared key)' because an xBase relation does not say which side is the many (AGM-T4, text and file); seven refusals each naming why or the phase that brings the feature (AGM-T5: the interactive class refused in a script where nobody can answer, unknown alias, a chart word without BY <field>, APPLY on a PRODUCE agent, TO without a file, CLEANUP proposed A3, unknown agent); AGENT LIST AS TABLE (AGM-T6) read back by SQLSEL (AGM-T7); and the run log's last nine rows are exactly the nine calls of T3-T5, refusals included, with class, APPLY flag, verdict and item count (AGM-T8). PHASE A2, charts of the data of AGMSALE (six rows, one blank REGION), each printing the SQLSEL GROUP BY it ran and every row before the Mermaid text: a pie of COUNT(*) largest first (AGM-T9); a bar of SUM(AMT) in REGION order with the y axis from 0 (AGM-T10); PIE TOP 2 folding the rest into a true 'Other (3 values)' total, BAR AVG TOP 2 leaving the rest out and saying so in the title because an average cannot be folded, and a LINE by QTY (AGM-T11); the four chart files read back byte for byte; six chart refusals (AGM-T12: unknown field, pie of AVG, SUM of a text field, TOP out of range, an unknown word, a memo BY field). NOT CLAIMED: SVG and PNG drawing (mermaid-cli is an outside program; every diagram here uses TEXT so the transcript does not depend on it), the interactive dialog at a console (checked live), CLEANUP (A3), the AGENT() function and TALK (A4). Disposable SANDBOX AGMPAR/AGMCHD/AGMSOLO/AGMLKP/AGMNOTE/AGMSALE erased at both ends; leaves TMP/agents/AGMPAR_er.mmd, ALL_er.mmd, AGMSALE_BY_*.mmd and SYSAGENT (overwritten each run) and appends to SYSAGENTRUN (gitignored). Mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::AgentMermaidV1,
@@ -2073,6 +2074,15 @@ constexpr std::array<RegressionSpec, 230> kRegressionSpecs{{
         false,
         RegressionValidator::CommitChunkV1,
         true    // markers, SET COMMIT CHUNK lines and COMMIT lines are routed or std::cout
+    },
+    {
+        "MEMBUDGET",
+        "memory_budget_regression.dts",
+        "MEMORY BUDGET PHASE B3 (2026-12-22 PT, DQ-0260; owner rulings M-a..M-l 2026-12-17 PT, B3 'Start it' 2026-12-22 PT). SET MEMORY <MB>|AUTO|DEFAULT [<MB>|AUTO]|STATUS sets one budget per process: AUTO = 25% of physical RAM, at least 128 MB, never more than half; an explicit size of 128 MB up to physical RAM; shares work 60 / staging 20 / buffer 10 / reserve 10. REPORTING ONLY: nothing obeys it yet. MemoryBudgetV1 FAILS unless the session starts at AUTO (or source ENV), SET MEMORY 512 reports 512 MB from SET, both out-of-range sizes (64, 99999999) are refused and leave 512 MB in force, STATUS prints the four shares and 'enforced: no', DEFAULT 2048 is what DEFAULT restores after AUTO, and the table buffer and COMMIT chunk lines are the same at 512 MB and 2,048 MB. NOT COVERED: DOTTALK_MEMORY_MB, read once at process start (proven by hand on Linux, recorded in the PR). No fixture; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::MemoryBudgetV1,
+        true    // SET MEMORY lines are print_line (routed)
     },
     {
         "DATETIME_INDEX",
@@ -10781,6 +10791,64 @@ bool validate_commit_chunk(const std::string& transcript)
     return ok;
 }
 
+bool validate_memory_budget(const std::string& transcript)
+{
+    bool ok = true;
+    auto fail = [&](const std::string& why) { std::cout << "MEMBUDGET: FAIL -- " << why << "\n"; ok = false; };
+
+    std::vector<std::string> summaries;          // "SET MEMORY: ..." lines, in order
+    std::vector<std::string> buffer_lines, chunk_lines;
+    int refused = 0, shares = 0, not_enforced = 0;
+    std::istringstream in(transcript);
+    std::string line;
+    while (std::getline(in, line)) {
+        line = clean_transcript_line(std::move(line));
+        const auto at = line.find("SET MEMORY: ");
+        if (at != std::string::npos) {
+            const std::string body = line.substr(at);
+            if (body.find("SET MEMORY: refused -- size must be") == 0) ++refused;
+            else summaries.push_back(body);
+        }
+        if (line.find("shares  : work ") != std::string::npos && line.find("reserve ") != std::string::npos) ++shares;
+        if (line.find("enforced: no") != std::string::npos) ++not_enforced;
+        if (line.find("table buffer cap :") != std::string::npos) buffer_lines.push_back(line);
+        if (line.find("COMMIT chunk     :") != std::string::npos) chunk_lines.push_back(line);
+    }
+    const auto has = [](const std::string& s, const char* t) { return s.find(t) != std::string::npos; };
+    // Script order: bare, 512, bare, STATUS, DEFAULT 2048, STATUS, AUTO, DEFAULT, DEFAULT AUTO.
+    if (summaries.size() != 9) {
+        fail("expected 9 SET MEMORY report lines, saw " + std::to_string(summaries.size()));
+    } else {
+        if (!has(summaries[0], "AUTO = ") && !has(summaries[0], "source ENV"))
+            fail("the session did not start at AUTO: " + summaries[0]);
+        if (!has(summaries[1], "SET MEMORY: 512 MB") || !has(summaries[1], "source SET"))
+            fail("SET MEMORY 512 did not report 512 MB from SET: " + summaries[1]);
+        if (!has(summaries[2], "SET MEMORY: 512 MB"))
+            fail("a refused size changed the setting: " + summaries[2]);
+        if (!has(summaries[4], "SET MEMORY: 2,048 MB"))
+            fail("SET MEMORY DEFAULT 2048 did not set 2,048 MB: " + summaries[4]);
+        if (!has(summaries[6], "AUTO = "))
+            fail("SET MEMORY AUTO did not report AUTO: " + summaries[6]);
+        if (!has(summaries[7], "SET MEMORY: 2,048 MB"))
+            fail("SET MEMORY DEFAULT did not restore the moved default: " + summaries[7]);
+        if (!has(summaries[8], "AUTO = "))
+            fail("SET MEMORY DEFAULT AUTO did not end at AUTO: " + summaries[8]);
+    }
+    if (refused != 2) fail("expected 2 size refusals, saw " + std::to_string(refused));
+    if (shares != 2) fail("expected 2 shares lines, saw " + std::to_string(shares));
+    if (not_enforced != 2) fail("expected 2 'enforced: no' lines, saw " + std::to_string(not_enforced));
+    if (buffer_lines.size() != 2 || chunk_lines.size() != 2) {
+        fail("expected 2 table buffer and 2 COMMIT chunk lines");
+    } else if (buffer_lines[0] != buffer_lines[1] || chunk_lines[0] != chunk_lines[1]) {
+        fail("a limit changed with SET MEMORY (B3 reports only)");
+    }
+    if (ok) {
+        std::cout << "MEMBUDGET: PASS -- AUTO, a set size, two refusals, the shares and a moved "
+                     "default all report; the limits in force did not change\n";
+    }
+    return ok;
+}
+
 bool validate_inx_numeric_key(const std::string& transcript)
 {
     bool ok = true;
@@ -13647,7 +13715,7 @@ bool validate_describe(const std::string& transcript)
     static constexpr std::array<const char*, 5> kT3 = {{
         "DESCRIBE: AS TABLE needs an output path: DESCRIBE [<alias>] AS TABLE <out.dbf>.",
         "DESCRIBE: FIT needs a screen size as <cols>x<rows>, for example FIT 80x25.",
-        "DESCRIBE: FUNCTION objects are not described yet (phase D4); DESCRIBE describes open tables for now.",
+        "DESCRIBE: ORDER objects are not described yet (phase D4).",
         "DESCRIBE: no open table with alias 'NOSUCH'.",
         "DESCRIBE: unknown output form 'XML'; use AS JSON, AS TEXT or AS TABLE <out.dbf>."
     }};
@@ -13658,8 +13726,250 @@ bool validate_describe(const std::string& transcript)
         "1        1 20261214183000",
         "1 record(s) listed (limit 20). Use SMARTLIST ALL to show more."
     }};
+    // D4 (DQ-0012): functions. TRIM is an alias; ATC is documented and has no
+    // builtin; AT's catalog entry promises a third argument the engine refuses.
+    static constexpr std::array<const char*, 58> kT5 = {{
+        "DESCRIBE FUNCTION PADL  (describe_v1)",
+        "kind: function  category: String  source: builtin  arguments: 2 to 3",
+        "#  ARGUMENT  TYPE       REQUIRED",
+        "1  text      any        yes",
+        "2  length    number     yes",
+        "3  fill      text       no",
+        "result: text  width: the value of length  (derived:arg_value)",
+        "summary: Pad a string on the left to a given length, optionally with a specified pad character.",
+        "syntax: PADL(<expr>, <length>)",
+        "syntax: PADL(<expr>, <length>, <pad>)",
+        "example: PADL(NAME, 10)",
+        "example: PADL(\"7\", 4, \"0\")",
+        "note: FoxPro-compatible string helper; the default pad character is a space.",
+        "DESCRIBE FUNCTION TRIM  (describe_v1)",
+        "kind: function  category: String  source: builtin  arguments: 1",
+        "another name for: RTRIM",
+        "#  ARGUMENT  TYPE       REQUIRED",
+        "1  text      any        yes",
+        "result: text  width: the width of text  (derived:arg_width)",
+        "summary: Trim trailing spaces from a string value.",
+        "syntax: RTRIM(<expr>)",
+        "syntax: TRIM(<expr>)",
+        "example: RTRIM(NAME)",
+        "example: TRIM(NAME)",
+        "note: TRIM is treated as an alias of RTRIM.",
+        "DESCRIBE FUNCTION ATC  (describe_v1)",
+        "kind: function  category: Search  source: catalog  arguments: 2 to 3",
+        "not callable: the catalog documents it, but no expression can run it yet",
+        "#  ARGUMENT    TYPE       REQUIRED",
+        "1  find        any        yes",
+        "2  text        any        yes",
+        "3  occurrence  number     no",
+        "result: number  width: at most 10  (derived:fixed)",
+        "summary: Return the 1-based position of a substring occurrence, case-insensitive.",
+        "syntax: ATC(<needle>, <haystack>)",
+        "syntax: ATC(<needle>, <haystack>, <occurrence>)",
+        "example: ATC(\"it\", \"SMITH\")",
+        "example: ATC(\"a\", \"BANANA\", 2)",
+        "note: Returns 0 if the substring is not found.",
+        "note: Occurrence defaults to 1.",
+        "DESCRIBE FUNCTION AT  (describe_v1)",
+        "kind: function  category: Search  source: builtin  arguments: 2",
+        "#  ARGUMENT  TYPE       REQUIRED",
+        "1  find      any        yes",
+        "2  text      any        yes",
+        "result: number  width: at most 10  (derived:fixed)",
+        "summary: Return the 1-based position of a substring occurrence.",
+        "syntax: AT(<needle>, <haystack>)",
+        "syntax: AT(<needle>, <haystack>, <occurrence>)",
+        "example: AT(\"IT\", \"SMITH\")",
+        "example: AT(\"A\", \"BANANA\", 2)",
+        "note: Returns 0 if the substring is not found.",
+        "note: Occurrence defaults to 1.",
+        "warning: Search is case-sensitive.",
+        "warning: the catalog documents 2 to 3 arguments; the engine accepts 2",
+        "DESCRIBE: no function named 'NOSUCH'.",
+        "DESCRIBE: FUNCTION needs one name: DESCRIBE FUNCTION <name> [AS JSON].",
+        "DESCRIBE: FIT is for tables; a function has no fields to lay out."
+    }};
+
+    // DESCRIBE EXPR (D4, 2026-12-22 PT).
+    static constexpr std::array<const char*, 44> kT7 = {{
+        "DESCRIBE EXPR UPPER(NAME) + ': ' + OK  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: text  null: no",
+        "width: 25  (derived:sum_of_widths)  align: left",
+        "reads: NAME OK",
+        "DESCRIBE EXPR LEFT(NAME, 5)  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: text  null: no",
+        "width: 5  (derived:arg_width_capped)  align: left",
+        "reads: NAME",
+        "DESCRIBE EXPR GPA * 1.5  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: number  decimals: 3  null: possible",
+        "width: 8  (derived:arithmetic)  align: right",
+        "reads: GPA",
+        "DESCRIBE EXPR GPA / 3  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: number  null: possible",
+        "width: 22  (derived:computed_number)  align: right",
+        "reads: GPA",
+        "DESCRIBE EXPR BORN + 30  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: date  null: no",
+        "width: 8  (derived:date_arithmetic)  align: left",
+        "reads: BORN",
+        "DESCRIBE EXPR YEAR(DATE()) > 2000  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: logical  null: no",
+        "width: 3  (derived:logical)  align: left",
+        "reads: no field",
+        "the answer can change between calls on the same row",
+        "DESCRIBE EXPR CASE WHEN QTY > 3 THEN 'many' ELSE 5 END  (describe_v1)",
+        "kind: expression  table: DSCFIX",
+        "result: text  null: no",
+        "width: 4  (derived:widest_branch)  align: left",
+        "reads: QTY",
+        "warning: CASE can return text or a number; the first one decides the reported type",
+        "DESCRIBE: operator/operand type mismatch: text + a number.",
+        "DESCRIBE: no field named 'NOSUCH'.",
+        "DESCRIBE: no function named 'FROB'.",
+        "DESCRIBE: function LEFT() takes 2 argument(s), not 1.",
+        "DESCRIBE: the expression reads a memory variable, a block or a macro; what it returns is known only when it runs.",
+        "DESCRIBE: FIT is for tables and queries; an expression is one value.",
+        "DESCRIBE: EXPR needs an expression: DESCRIBE EXPR <expression> [AS JSON]."
+    }};
+    // DESCRIBE SQLSEL. The last line is RECNO(): the pointer did not move.
+    static constexpr std::array<const char*, 27> kT8 = {{
+        "DESCRIBE SQLSEL  (describe_v1)",
+        "SELECT ID, NAME AS WHO, GPA, QTY * 2 AS TWICE, YEAR(STAMP) AS Y FROM DSCFIX WHERE ID >= 0",
+        "kind: query  rows: 2  columns: 5",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  ID     N        6   0  no    -            6  right  ID  <- DSCFIX.ID",
+        "2  WHO    C       20   0  no    -           20  left   WHO  <- DSCFIX.NAME",
+        "3  GPA    N        4   2  yes   -            6  right  GPA  <- DSCFIX.GPA",
+        "4  TWICE  N        0   0  no    -            9  right  TWICE  <- computed",
+        "5  Y      C        0   0  no    -            4  left   Y  <- computed",
+        "hints from: derived:length derived:type_numeric default:name derived:type_text derived:nullable_marker measured:rows",
+        "FIT 40x10  (derived:fit_v1; grid chrome 3 lines, form chrome 2 lines)",
+        "grid: 7 data rows, 2 page(s) of columns",
+        "page 1: ID(6) WHO(20) GPA(6)  = 34 cells",
+        "page 2: TWICE(9) Y(4)  = 14 cells",
+        "form: label 5, value 32, 8 fields per page, 1 page(s), two-up no",
+        "DESCRIBE SQLSEL  (describe_v1)",
+        "SELECT STAMP, QTY FROM DSCFIX WHERE QTY > 99",
+        "kind: query  rows: 0  columns: 2",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  STAMP  T        8   0  no    -           18  left   STAMP  <- DSCFIX.STAMP",
+        "2  QTY    I        4   0  no    -           11  right  QTY  <- DSCFIX.QTY",
+        "hints from: derived:type_T_displays_18 derived:type_text default:name derived:type_I_displays_11 derived:type_numeric",
+        "DESCRIBE: SQLSEL: table 'NOSUCH' is not open.",
+        "DESCRIBE: SQLSEL: column 'NOPE' was not found in DSCFIX.",
+        "DESCRIBE: SQLSEL takes a SELECT: DESCRIBE SQLSEL SELECT <columns> FROM <table> ... [AS JSON].",
+        "DESCRIBE: SQLSEL takes a SELECT: DESCRIBE SQLSEL SELECT <columns> FROM <table> ... [AS JSON].",
+        "1"
+    }};
+    // The JSON of an expression and of a query, line for line.
+    static constexpr std::array<const char*, 26> kT9 = {{
+        "{",
+        "\"describe\": \"describe_v1\",",
+        "\"object\": {",
+        "\"kind\": \"expression\",",
+        "\"text\": \"GPA * 2\",",
+        "\"alias\": \"DSCFIX\"",
+        "},",
+        "\"result\": {",
+        "\"type\": \"N\",",
+        "\"decimals\": 2,",
+        "\"nullable\": true,",
+        "\"display_width\": {",
+        "\"value\": 6,",
+        "\"prov\": \"derived:arithmetic\"",
+        "},",
+        "\"align\": {",
+        "\"value\": \"right\",",
+        "\"prov\": \"derived:type_numeric\"",
+        "}",
+        "},",
+        "\"deterministic\": true,",
+        "\"fields\": [",
+        "\"GPA\"",
+        "],",
+        "\"warnings\": []",
+        "}"
+    }};
+    static constexpr std::array<const char*, 44> kT10 = {{
+        "{",
+        "\"describe\": \"describe_v1\",",
+        "\"object\": {",
+        "\"kind\": \"query\",",
+        "\"text\": \"SELECT MAX(QTY) AS TOP FROM DSCFIX\",",
+        "\"rows\": 1",
+        "},",
+        "\"fields\": [",
+        "{",
+        "\"ordinal\": 1,",
+        "\"name\": \"TOP\",",
+        "\"type\": \"I\",",
+        "\"length\": 0,",
+        "\"decimals\": 0,",
+        "\"nullable\": false,",
+        "\"primary\": false,",
+        "\"display_width\": {",
+        "\"value\": 2,",
+        "\"prov\": \"measured:rows\"",
+        "},",
+        "\"align\": {",
+        "\"value\": \"right\",",
+        "\"prov\": \"derived:type_numeric\"",
+        "},",
+        "\"caption\": {",
+        "\"value\": \"TOP\",",
+        "\"prov\": \"default:name\"",
+        "},",
+        "\"format\": {",
+        "\"value\": \"\",",
+        "\"prov\": \"none\"",
+        "},",
+        "\"hidden\": {",
+        "\"value\": false,",
+        "\"prov\": \"default:shown\"",
+        "},",
+        "\"help\": {",
+        "\"value\": \"\",",
+        "\"prov\": \"none\"",
+        "},",
+        "\"source\": null",
+        "}",
+        "]",
+        "}"
+    }};
+    static constexpr std::array<const char*, 19> kT11 = {{
+        "DESCRIBE SQLSEL  (describe_v1)",
+        "SELECT f.ID, UPPER(m.NOTE) AS LOUD, m.ID * 2 AS N FROM DSCFIX f LEFT JOIN DSCMEM m ON f.QTY = m.ID",
+        "kind: query  rows: 2  columns: 3",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  f.ID   N        6   0  no    -            6  right  f.ID  <- DSCFIX.ID",
+        "2  LOUD   C        0   0  yes   -           11  left   LOUD  <- computed",
+        "3  N      N        0   0  yes   -           11  right  N  <- computed",
+        "hints from: derived:length derived:type_numeric default:name measured:rows derived:type_text",
+        "DESCRIBE SQLSEL  (describe_v1)",
+        "SELECT UPPER(NOTE) AS LOUD FROM DSCMEM",
+        "kind: query  rows: 2  columns: 1",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  LOUD   C        0   0  no    -           21  left   LOUD  <- computed",
+        "hints from: measured:rows derived:type_text default:name",
+        "DESCRIBE EXPR NOTE + '!'  (describe_v1)",
+        "kind: expression  table: DSCMEM",
+        "result: text  null: no",
+        "width: depends on the data  (none)  align: left",
+        "reads: NOTE"
+    }};
 
     if (!require_exact_transcript_block(transcript, "DESCRIBE", "DS-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T7", kT7) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T8", kT8) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T9", kT9) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T10", kT10) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T11", kT11) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T5", kT5) ||
         !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T3", kT3) ||
         !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T4", kT4)) {
         return false;
@@ -13713,6 +14023,36 @@ bool validate_describe(const std::string& transcript)
         expected["fields"].push_back(std::move(o));
     }
 
+    {
+        const ordered_json want = ordered_json::parse(R"json({
+            "describe": "describe_v1",
+            "object": {"kind": "function", "name": "YEAR", "category": "Date", "source": "builtin", "callable": true},
+            "arg_count": {"min": 1, "max": 1},
+            "arguments": [{"ordinal": 1, "name": "date", "type": "D", "required": true, "repeats": false,
+                           "field_name_only": false}],
+            "result": {"type": "N", "display_width": {"value": 4, "rule": "at most 4", "prov": "derived:fixed"}},
+            "deterministic": true,
+            "summary": "Return the year component of a date.",
+            "syntax": ["YEAR(<date>)"],
+            "examples": ["YEAR(DATE())", "YEAR(hire_date)"],
+            "notes": ["Returns the full year value."],
+            "warnings": ["Input must be a valid date value."]
+        })json");
+        std::vector<std::string> fn_lines;
+        if (!transcript_block(transcript, "DS-T6-BEGIN", "DS-T6-END", fn_lines, error)) {
+            std::cout << "DESCRIBE: FAIL -- " << error << "\n";
+            return false;
+        }
+        std::string fn_text;
+        for (const auto& l : fn_lines) fn_text += l + "\n";
+        const ordered_json got = ordered_json::parse(fn_text, nullptr, false);
+        if (got != want) {
+            std::cout << "DESCRIBE: FAIL -- DS-T6 JSON of YEAR differs\n  expected: " << want.dump()
+                      << "\n  actual  : " << got.dump() << "\n";
+            return false;
+        }
+    }
+
     ordered_json actual;
     try {
         actual = ordered_json::parse(text);
@@ -13730,7 +14070,8 @@ bool validate_describe(const std::string& transcript)
     }
 
     std::cout << "DESCRIBE: PASS -- text report, five refusals and the LIST projection exact; "
-                 "the describe_v1 JSON parsed and equal to the expected document in contract order.\n";
+                 "the describe_v1 JSON parsed and equal to the expected document in contract order; "
+                 "DESCRIBE FUNCTION, EXPR and SQLSEL text, refusals and JSON exact.\n";
     return true;
 }
 
@@ -13880,12 +14221,25 @@ bool validate_describe_stored(const std::string& transcript)
         "4 SECRET C     10   0 -"
     }};
 
+    // DESCRIBE SQLSEL over a table with stored hints (D4, 2026-12-22 PT).
+    static constexpr std::array<const char*, 9> kT10 = {{
+        "DESCRIBE SQLSEL  (describe_v1)",
+        "SELECT NAME, PRICE, PRICE AS COST, SECRET FROM DSCDOM",
+        "kind: query  rows: 0  columns: 4",
+        "#  FIELD   TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  NAME    C       20   0  no    -           20  left   Customer name  <- DSCDOM.NAME",
+        "2  PRICE   N        8   2  no    -           10  right  Price  [domain=MONEY format=999,999.99 help]  <- DSCDOM.PRICE",
+        "3  COST    N        8   2  no    -           10  right  COST  [domain=MONEY format=999,999.99 help]  <- DSCDOM.PRICE",
+        "4  SECRET  C       10   0  no    -           10  left   SECRET  [hidden]  <- DSCDOM.SECRET",
+        "hints from: derived:length derived:type_text stored domain:MONEY default:name"
+    }};
     if (!block_has("DSS-T1", {
             "DDL CREATE DBF: OK",
             "display = 3 field(s) written, 0 unchanged; 1 domain(s) written, 0 unchanged",
             "display: stored in database describe_fixture"}) ||
         !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T2", kT2) ||
         !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T9", kT9) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T10", kT10) ||
         !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T4", kT4) ||
         !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T5", kT5) ||
         !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T6", kT6) ||
@@ -14817,21 +15171,21 @@ bool validate_agent_mermaid(const std::string& transcript)
     static constexpr std::array<const char*, 5> kT1 = {{
         "AGENT LIST  (agent_v1)",
         "AGENT     CLASSES             EFFECT   ENGINE     STATUS    PHASE",
-        "MERMAID   INLINE              PRODUCE  CODE       active    A1",
+        "MERMAID   INLINE,INTERACTIVE  PRODUCE  CODE       active    A2",
         "CLEANUP   -                   CHANGE   CODE       proposed  A3",
         "2 agent(s). DESCRIBE AGENT <name> for one agent's contract."
     }};
     static constexpr std::array<const char*, 10> kT2 = {{
         "DESCRIBE AGENT MERMAID  (agent_v1)",
-        "summary:    Draws a Mermaid ER diagram of open tables: fields, primary keys and the relations between them.",
-        "classes:    INLINE",
+        "summary:    Draws a Mermaid ER diagram of open tables, or a pie, bar or line chart of one table's data from a SQLSEL GROUP BY it shows.",
+        "classes:    INLINE,INTERACTIVE",
         "effect:     PRODUCE",
         "engine:     CODE",
-        "permission: none of its own: reads only tables the caller has open, writes only under TMP/agents",
-        "call:       AGENT MERMAID <alias> | ALL  [TO <file.mmd>]",
-        "output:     file (.mmd Mermaid text), also printed",
+        "permission: none of its own: reads only tables the caller has open, writes only under TMP/agents; runs mermaid-cli only where the session allows outside programs",
+        "call:       AGENT MERMAID <alias> | ALL  [TEXT] [TO <file.mmd>]  |  <alias> BY <field> [PIE|BAR|LINE] [COUNT|SUM|AVG|MIN|MAX <field>] [TOP <n>] [TEXT] [TO <file.mmd>]",
+        "output:     file (.mmd Mermaid text, also printed); .svg and .png when mermaid-cli is present",
         "scope:      TMP/agents (write)",
-        "status:     active  (phase A1 (ER diagram); A2 adds charts from data, interactive mode and SVG)"
+        "status:     active  (phase A2 -- A1 ER diagram; A2 charts from data, interactive mode, SVG/PNG)"
     }};
     static const char* const kHead =
         "%% AGENT MERMAID (agent objects A1): ER diagram of open tables; facts from the table headers and live relations\n"
@@ -14897,9 +15251,9 @@ bool validate_agent_mermaid(const std::string& transcript)
         return out;
     };
     static constexpr std::array<const char*, 7> kT5 = {{
-        "AGENT MERMAID: MERMAID has no interactive mode yet (phase A2); give its arguments: AGENT MERMAID <alias> | ALL  [TO <file.mmd>].",
+        "AGENT MERMAID: interactive mode asks its questions at a console; in a script give its arguments: AGENT MERMAID <alias> | ALL, or AGENT MERMAID <alias> BY <field> [PIE|BAR|LINE].",
         "AGENT MERMAID: no open table with alias 'NOSUCH'.",
-        "AGENT MERMAID: charts of table data are phase A2; A1 draws the ER diagram.",
+        "AGENT MERMAID: a chart needs a table and a field: AGENT MERMAID <alias> BY <field> [PIE|BAR|LINE].",
         "AGENT MERMAID: APPLY is for agents that change things; MERMAID only produces output.",
         "AGENT MERMAID: TO needs a file name: AGENT MERMAID <alias> | ALL TO <file.mmd>.",
         "AGENT CLEANUP: CLEANUP is proposed, not built yet (phase A3).",
@@ -14911,7 +15265,7 @@ bool validate_agent_mermaid(const std::string& transcript)
     static constexpr std::array<const char*, 5> kT7 = {{
         "AGENT_ID | CLASSES | EFFECT | STATUS",
         "CLEANUP | - | CHANGE | proposed",
-        "MERMAID | INLINE | PRODUCE | active",
+        "MERMAID | INLINE,INTERACTIVE | PRODUCE | active",
         "2 row(s) selected.",
         "SQLSEL: ORDER BY AGENT_ID ASC -- materialized sort over 2 matching row(s)."
     }};
@@ -14926,6 +15280,144 @@ bool validate_agent_mermaid(const std::string& transcript)
         "CLEANUP INLINE F REFUSED 0",
         "NOSUCH INLINE F REFUSED 0"
     }};
+
+    // ---- phase A2: charts of AGMSALE (REGION, AMT, QTY; one blank REGION) ----
+    // Each block: the SQLSEL the agent ran and every row it got, then the
+    // Mermaid text, then the summary (TEXT: no drawing line). The numbers were
+    // checked by hand against the six fixture rows: N = 10 + 5.5, QTY 1 =
+    // 10 + 7.25 + 1.25 + 2.
+    static const char* const kSqlCount = "SQLSEL: SELECT REGION, COUNT(*) AS VALUE FROM AGMSALE GROUP BY REGION ORDER BY REGION";
+    static const char* const kRowsCount[] = {"REGION   VALUE", "(blank)  1", "E        1", "N        2",
+                                             "S        1", "W        1", "5 value(s)"};
+    static const char* const kPieT9 =
+        "%% AGENT MERMAID (agent objects A2): AGMSALE by REGION, COUNT(*); numbers from: SELECT REGION, COUNT(*) AS VALUE FROM AGMSALE GROUP BY REGION ORDER BY REGION\n"
+        "pie showData\n"
+        "    title AGMSALE by REGION: count\n"
+        "    \"N\" : 2\n"
+        "    \"(blank)\" : 1\n"
+        "    \"E\" : 1\n"
+        "    \"S\" : 1\n"
+        "    \"W\" : 1\n";
+    static const char* const kBarT10 =
+        "%% AGENT MERMAID (agent objects A2): AGMSALE by REGION, SUM(AMT); numbers from: SELECT REGION, SUM(AMT) AS VALUE FROM AGMSALE GROUP BY REGION ORDER BY REGION\n"
+        "xychart-beta\n"
+        "    title \"AGMSALE by REGION: SUM(AMT)\"\n"
+        "    x-axis \"REGION\" [\"(blank)\", \"E\", \"N\", \"S\", \"W\"]\n"
+        "    y-axis \"SUM(AMT)\" 0 --> 15.50\n"
+        "    bar [2.00, 3.00, 15.50, 7.25, 1.25]\n";
+    // TOP 2 of COUNT: N, then the first of the ties in REGION order; the
+    // other three are folded into a true total.
+    static const char* const kPieT11 =
+        "%% AGENT MERMAID (agent objects A2): AGMSALE by REGION, COUNT(*); numbers from: SELECT REGION, COUNT(*) AS VALUE FROM AGMSALE GROUP BY REGION ORDER BY REGION\n"
+        "pie showData\n"
+        "    title AGMSALE by REGION: count\n"
+        "    \"N\" : 2\n"
+        "    \"(blank)\" : 1\n"
+        "    \"Other (3 values)\" : 3\n";
+    // TOP 2 of AVG: an average cannot be folded, so the rest are left out and
+    // the title says so; the two kept stay in REGION order.
+    static const char* const kAvgT11 =
+        "%% AGENT MERMAID (agent objects A2): AGMSALE by REGION, AVG(AMT); numbers from: SELECT REGION, AVG(AMT) AS VALUE FROM AGMSALE GROUP BY REGION ORDER BY REGION\n"
+        "xychart-beta\n"
+        "    title \"AGMSALE by REGION: AVG(AMT), 3 more values not shown\"\n"
+        "    x-axis \"REGION\" [\"N\", \"S\"]\n"
+        "    y-axis \"AVG(AMT)\" 0 --> 7.75\n"
+        "    bar [7.75, 7.25]\n";
+    static const char* const kLineT11 =
+        "%% AGENT MERMAID (agent objects A2): AGMSALE by QTY, SUM(AMT); numbers from: SELECT QTY, SUM(AMT) AS VALUE FROM AGMSALE GROUP BY QTY ORDER BY QTY\n"
+        "xychart-beta\n"
+        "    title \"AGMSALE by QTY: SUM(AMT)\"\n"
+        "    x-axis \"QTY\" [\"1\", \"2\", \"3\"]\n"
+        "    y-axis \"SUM(AMT)\"\n"
+        "    line [20.50, 5.50, 3.00]\n";
+    auto chart_lines = [](const char* sql, std::initializer_list<const char*> rows, const char* file, const char* tail) {
+        std::vector<std::string> out{sql};
+        for (const char* r : rows) out.push_back(r);
+        std::istringstream in(file);
+        std::string l;
+        while (std::getline(in, l)) {
+            const auto a = l.find_first_not_of(' ');
+            out.push_back(a == std::string::npos ? std::string() : l.substr(a));
+        }
+        out.push_back(tail);
+        return out;
+    };
+    std::vector<std::string> want9 = chart_lines(kSqlCount,
+        {kRowsCount[0], kRowsCount[1], kRowsCount[2], kRowsCount[3], kRowsCount[4], kRowsCount[5], kRowsCount[6]},
+        kPieT9, "AGENT MERMAID: pie of 5 value(s) written to AGMSALE_BY_REGION_PIE.mmd");
+    std::vector<std::string> want10 = chart_lines(
+        "SQLSEL: SELECT REGION, SUM(AMT) AS VALUE FROM AGMSALE GROUP BY REGION ORDER BY REGION",
+        {"REGION   VALUE", "(blank)  2.00", "E        3.00", "N        15.50", "S        7.25", "W        1.25", "5 value(s)"},
+        kBarT10, "AGENT MERMAID: bar chart of 5 value(s) written to AGMSALE_BY_REGION_BAR_SUM_AMT.mmd");
+    std::vector<std::string> want11 = chart_lines(kSqlCount,
+        {kRowsCount[0], kRowsCount[1], kRowsCount[2], kRowsCount[3], kRowsCount[4], kRowsCount[5], kRowsCount[6]},
+        kPieT11, "AGENT MERMAID: pie of 5 value(s) written to AGMSALE_BY_REGION_PIE.mmd");
+    {
+        const auto avg = chart_lines(
+            "SQLSEL: SELECT REGION, AVG(AMT) AS VALUE FROM AGMSALE GROUP BY REGION ORDER BY REGION",
+            {"REGION   VALUE", "(blank)  2.00", "E        3.00", "N        7.75", "S        7.25", "W        1.25", "5 value(s)"},
+            kAvgT11, "AGENT MERMAID: bar chart of 5 value(s) written to AGMSALE_BY_REGION_BAR_AVG_AMT.mmd");
+        const auto line = chart_lines(
+            "SQLSEL: SELECT QTY, SUM(AMT) AS VALUE FROM AGMSALE GROUP BY QTY ORDER BY QTY",
+            {"QTY  VALUE", "1    20.50", "2    5.50", "3    3.00", "3 value(s)"},
+            kLineT11, "AGENT MERMAID: line chart of 3 value(s) written to AGMSALE_BY_QTY_LINE_SUM_AMT.mmd");
+        want11.insert(want11.end(), avg.begin(), avg.end());
+        want11.insert(want11.end(), line.begin(), line.end());
+    }
+    static constexpr std::array<const char*, 6> kT12 = {{
+        "AGENT MERMAID: AGMSALE has no field NOSUCH.",
+        "AGENT MERMAID: a pie shows parts of a whole, so it takes COUNT or SUM; use BAR or LINE for AVG.",
+        "AGENT MERMAID: SUM needs a numeric field; REGION is type C.",
+        "AGENT MERMAID: TOP needs a number from 1 to 50.",
+        "AGENT MERMAID: did not understand 'SQUARE'; expected: AGENT MERMAID <alias> BY <field> [PIE|BAR|LINE] [COUNT|SUM|AVG|MIN|MAX <field>] [TOP <n>] [TEXT] [TO <file>].",
+        "AGENT MERMAID: MEMO_TXT is a memo or binary field; group by a field with short values."
+    }};
+    if (!require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T12", kT12)) return false;
+    {
+        struct Block { const char* marker; const std::vector<std::string>* want; };
+        const Block blocks[] = {{"AGM-T9", &want9}, {"AGM-T10", &want10}, {"AGM-T11", &want11}};
+        for (const auto& b : blocks) {
+            std::vector<std::string> actual;
+            std::string error;
+            if (!transcript_block(transcript, std::string(b.marker) + "-BEGIN",
+                                  std::string(b.marker) + "-END", actual, error)) {
+                std::cout << "AGENT_MERMAID: FAIL -- " << error << "\n";
+                return false;
+            }
+            if (actual != *b.want) {
+                std::cout << "AGENT_MERMAID: FAIL -- " << b.marker << " chart block differs (expected "
+                          << b.want->size() << " line(s), got " << actual.size() << ")\n";
+                for (std::size_t i = 0; i < b.want->size() && i < actual.size(); ++i) {
+                    if ((*b.want)[i] != actual[i]) {
+                        std::cout << "  expected: " << (*b.want)[i] << "\n  actual  : " << actual[i] << "\n";
+                        break;
+                    }
+                }
+                return false;
+            }
+        }
+        // The files on disk, byte for byte. T11's pie overwrote T9's (same
+        // name, the agent's own scratch output), so the pie file is T11's.
+        const std::pair<const char*, const char*> files[] = {
+            {"AGMSALE_BY_REGION_PIE.mmd", kPieT11},
+            {"AGMSALE_BY_REGION_BAR_SUM_AMT.mmd", kBarT10},
+            {"AGMSALE_BY_REGION_BAR_AVG_AMT.mmd", kAvgT11},
+            {"AGMSALE_BY_QTY_LINE_SUM_AMT.mmd", kLineT11},
+        };
+        for (const auto& f : files) {
+            std::ifstream in(cli::agents::home() / f.first, std::ios::binary);
+            std::ostringstream body;
+            body << in.rdbuf();
+            if (!in.good() && body.str().empty()) {
+                std::cout << "AGENT_MERMAID: FAIL -- chart file " << f.first << " was not written\n";
+                return false;
+            }
+            if (body.str() != f.second) {
+                std::cout << "AGENT_MERMAID: FAIL -- chart file " << f.first << " differs from the printed chart\n";
+                return false;
+            }
+        }
+    }
 
     if (!require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T1", kT1) ||
         !require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T2", kT2) ||
@@ -14971,7 +15463,7 @@ bool validate_agent_mermaid(const std::string& transcript)
             return false;
         }
     }
-    std::cout << "AGENT_MERMAID: PASS -- registry, DESCRIBE AGENT, 2 diagrams (text and file), 7 refusals, SYSAGENT, 9 run-log rows\n";
+    std::cout << "AGENT_MERMAID: PASS -- registry, DESCRIBE AGENT, 2 diagrams (text and file), 7 refusals, SYSAGENT, 9 run-log rows, 5 charts (pie, bar, line; folded and left-out TOP; text and file), 6 chart refusals\n";
     return true;
 }
 
@@ -15515,6 +16007,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_rel_seek_inx(transcript);
         case RegressionValidator::CommitChunkV1:
             return validate_commit_chunk(transcript);
+        case RegressionValidator::MemoryBudgetV1:
+            return validate_memory_budget(transcript);
         case RegressionValidator::InxNumericKeyV1:
             return validate_inx_numeric_key(transcript);
         case RegressionValidator::IdxOracleV1:

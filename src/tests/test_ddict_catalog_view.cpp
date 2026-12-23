@@ -6,6 +6,7 @@
 // status: supported
 #include "datadict/ddict_catalog_view.hpp"
 #include "datadict/ddict_object_resolver.hpp"
+#include "../datadict/ddict_catalog_resolver.hpp"
 #include "datadict/ddict_read_helpers.hpp"
 #include "xbase/dbf_create.hpp"
 #include "xbase.hpp"
@@ -152,7 +153,7 @@ int main(int argc, char** argv) {
           require(!ro.update_text_id(memo_id,"forbidden",next,&why),"DTX read-only rejects update");
           dottalk::memo::MemoStore moved(std::move(ro));
           require(moved.flush().ok,"DTX read-only moved flush is no-op"); }
-        auto view=read_catalog_view(root);
+        auto view=read_catalog_view(root,CatalogScope::Both);
         for(const auto& d:view.diagnostics) std::cout<<"REVIEW "<<d<<'\n';
         require(view.diagnostics.empty(),"native fixture catalog has no diagnostics");
         require(view.rows("DDOBJECT").size()==2,"both catalog families retained");
@@ -255,7 +256,7 @@ int main(int argc, char** argv) {
         require(!fs::exists(command_memo), "real DDICT reports never recreate missing memo sidecar");
         fs::current_path(saved_cwd);
         fs::rename(memo_path,root/"saved_memo.dtx");
-        view=read_catalog_view(root);
+        view=read_catalog_view(root,CatalogScope::Both);
         require(!view.diagnostics.empty() && view.rows("DDATTR")[0].at("ATTRMEMO").find("unavailable")!=std::string::npos,"missing memo is explicit, never pointer text");
         require(!fs::exists(memo_path),"inspection never creates missing sidecar");
         require(view.rows("DDATTR")[0].at("_DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL")=="UNAVAILABLE",
@@ -266,7 +267,7 @@ int main(int argc, char** argv) {
           area.close(); }
         { std::fstream out(root/"DATA_DICTIONARY_OBJECT_ATTRIBUTES.dbf",std::ios::in|std::ios::out|std::ios::binary);
           out.seekp(static_cast<std::streamoff>(memo_cell)); out.write("        ",8); }
-        view=read_catalog_view(root);
+        view=read_catalog_view(root,CatalogScope::Both);
         require(view.rows("DDATTR")[0].at("ATTRMEMO")=="[invalid memo link: space-filled]",
                 "space-filled imported links are diagnosed, not treated as null or memo text");
         require(view.rows("DDATTR")[0].at("_DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL")=="INVALID",
@@ -283,7 +284,7 @@ int main(int argc, char** argv) {
             chars({"RELATION_EDGE_ID","RELATION_FROM_OBJECT_ID","RELATION_TO_OBJECT_ID","RELATION_EDGE_TYPE","EVIDENCE_RECORD_ID"}),
             {{"EDGE_CROSS","OBJ_RUN","OBJ_GATE","WORKSPACE_RELATION","ev"},
              {"EDGE_GHOST","OBJ_RUN","OBJ_NOWHERE","WORKSPACE_RELATION","ev"}});
-        auto cross_view = read_catalog_view(cross);
+        auto cross_view = read_catalog_view(cross,CatalogScope::Both);
         const auto& cross_edge = cross_view.rows("DDEDGE")[0];
         require(cross_edge.at("FROMOBJ")=="OBJ_RUN" && cross_edge.at("TOOBJ")=="OBJ_GATE" &&
                 cross_edge.at("_DD_FROM_NAME")=="DDRUN" && cross_edge.at("_DD_TO_NAME")=="DDGATE" &&
@@ -292,6 +293,42 @@ int main(int argc, char** argv) {
         require(cross_view.diagnostics.size()==1 &&
                 cross_view.diagnostics[0].find("unresolved target x64:OBJ_NOWHERE")!=std::string::npos,
                 "an endpoint absent from both families stays unresolved");
+        // Owner ruling 2026-12-22 PT (DQ-0097): the long names are the dictionary.
+        // By default only they are read; the DD* set is a read-only record, asked
+        // for by name; a folder that has only DD* tables is still read.
+        auto official = read_catalog_view(root);
+        require(official.rows("DDOBJECT").size()==1 && official.rows("DDOBJECT")[0].at("_DD_FAMILY")=="X64",
+                "default view reads the long-name set only");
+        require(resolve_object(official.rows("DDOBJECT"),"same-id")->at("_DD_FAMILY")=="X64",
+                "a stored long-name id resolves without the x64: prefix");
+        auto older = read_catalog_view(root,CatalogScope::Legacy);
+        require(older.rows("DDOBJECT").size()==1 && older.rows("DDOBJECT")[0].at("NAME")=="LEGACY_TABLE",
+                "legacy scope reads the older record only");
+        require(resolved_scope(cross,CatalogScope::Official)==CatalogScope::Legacy &&
+                read_catalog_view(cross).rows("DDOBJECT").size()==2,
+                "a folder without DATA_DICTIONARY_OBJECTS still reads its DD* rows");
+        const auto unmoved = root/"unmoved";
+        fs::create_directories(unmoved);
+        create(unmoved,"DDOBJECT","LEGACY_OBJECT_CATALOG",chars({"OBJID","OBJTYPE","NAME","OWNER","STATUS","PROFILE","SRCID"}),
+            {{"OBJ_OLD","CATALOG_TABLE","DDRUN","","READY","ENGINE",""}});
+        create(unmoved,"DATA_DICTIONARY_OBJECTS","DATA_DICTIONARY_OBJECTS",
+            chars({"CATALOG_OBJECT_ID","CATALOG_OBJECT_TYPE","CATALOG_OBJECT_NAME","CATALOG_OWNER_NAME","CATALOG_STATUS_CODE","CATALOG_PROFILE_CODE","SOURCE_ARTIFACT_ID"}),
+            {{"OBJ_NEW","COMMAND","DDICT","","READY","ENGINE",""}});
+        auto unmoved_view = read_catalog_view(unmoved);
+        require(unmoved_view.diagnostics.size()==1 &&
+                unmoved_view.diagnostics[0].find("1 older objects are not in DATA_DICTIONARY_OBJECTS")!=std::string::npos,
+                "older rows never moved into the long-name set are reported, not hidden");
+        // Every binding the reader knows is a name pair DDICT resolves both ways.
+        for (const auto& table : unmoved_view.physical_tables)
+            require(ddict_is_known_catalog_name(table.physical_name),"resolver knows " + table.physical_name);
+        // The older memo sidecars are lower case (ddattr.dtx beside DDATTR.dbf).
+        const auto lower_memo = root/"lower_memo";
+        fs::create_directories(lower_memo);
+        fs::copy_file(root/"DATA_DICTIONARY_OBJECTS.dbf",lower_memo/"DATA_DICTIONARY_OBJECTS.dbf");
+        fs::copy_file(root/"command_home"/"data"/"datadict"/"DATA_DICTIONARY_OBJECT_ATTRIBUTES.dbf",lower_memo/"DATA_DICTIONARY_OBJECT_ATTRIBUTES.dbf");
+        fs::copy_file(root/"saved_memo.dtx",lower_memo/"data_dictionary_object_attributes.dtx");
+        require(read_catalog_view(lower_memo).rows("DDATTR")[0].at("ATTRMEMO")==memo_text,
+                "a memo sidecar is found whatever the case of its name");
         const auto bad_schema = root/"bad_schema";
         fs::create_directories(bad_schema);
         create(bad_schema,"DDOBJECT","BAD_SCHEMA_OBJECTS",chars({"OBJID"}),{{"id-only"}});
