@@ -70,16 +70,28 @@ std::string upper_copy(std::string s) {
 // The same shapes as SQLSEL's PreparedNumeric (sqlsel_statement.cpp, speed
 // round 5 step 4): a literal, a field, or + - * / of two of those.
 struct BatchNumeric::Impl {
-    struct Node { int kind = 0; double literal = 0.0; int field1 = 0; int lhs = -1, rhs = -1; ArithOp op{}; };
+    struct Node {
+        int kind = 0; double literal = 0.0; int field1 = 0; int lhs = -1, rhs = -1; ArithOp op{};
+        ExactDecimal digits;   // DQ-0235: the literal, exactly
+        int scale = 0;         // decimals of the node's exact value
+    };
     std::vector<Node> nodes;          // kind: 0 literal, 1 field, 2 arith
     std::vector<int> fields;
     int root = -1;
+    bool exact = true;                // no F field, no division, every literal plain
     std::string why;
 
     int add(const Expr* e, const xbase::DbArea& area, const std::vector<std::string>& qualifiers) {
         if (!e) return -1;
         if (typeid(*e) == typeid(LitNumber)) {
             Node n; n.kind = 0; n.literal = static_cast<const LitNumber*>(e)->v;
+            const std::string& text = static_cast<const LitNumber*>(e)->text;
+            if (!parse_exact_decimal(text, n.digits)) {
+                // Past 38 digits the rows refuse the statement themselves.
+                if (is_plain_number_text(text)) { why = "a number of more than 38 digits"; return -1; }
+                exact = false;
+            }
+            n.scale = n.digits.scale;
             nodes.push_back(n);
             return static_cast<int>(nodes.size() - 1);
         }
@@ -104,6 +116,8 @@ struct BatchNumeric::Impl {
                 area.fields()[static_cast<std::size_t>(idx0)].type)));
             if (t != 'N' && t != 'F') { why = "field " + name + " is not N or F"; return -1; }
             Node n; n.kind = 1; n.field1 = idx0 + 1;
+            if (t != 'N') exact = false;
+            n.scale = static_cast<int>(area.fields()[static_cast<std::size_t>(idx0)].decimals);
             nodes.push_back(n);
             if (std::find(fields.begin(), fields.end(), n.field1) == fields.end()) fields.push_back(n.field1);
             return static_cast<int>(nodes.size() - 1);
@@ -115,11 +129,31 @@ struct BatchNumeric::Impl {
             const int r = add(a->rhs.get(), area, qualifiers);
             if (r < 0) return -1;
             Node n; n.kind = 2; n.lhs = l; n.rhs = r; n.op = a->op;
+            const int ls = nodes[static_cast<std::size_t>(l)].scale, rs = nodes[static_cast<std::size_t>(r)].scale;
+            if (a->op == ArithOp::Div) exact = false;
+            n.scale = a->op == ArithOp::Mul ? ls + rs : std::max(ls, rs);
             nodes.push_back(n);
             return static_cast<int>(nodes.size() - 1);
         }
         why = "not + - * / over N or F fields and numbers";
         return -1;
+    }
+
+    // One row in decimal digits, for a batch whose values may pass 64 bits.
+    // `leaf` holds each field node's whole numbers, one per selected row.
+    ExactDecimal row_exact(int i, std::size_t k, const std::vector<std::vector<std::int64_t>>& leaf) const {
+        const Node& n = nodes[static_cast<std::size_t>(i)];
+        if (n.kind == 0) return n.digits;
+        if (n.kind == 1) {
+            const std::int64_t v = leaf[static_cast<std::size_t>(i)][k];   // under 10^15
+            ExactDecimal d;
+            d.negative = v < 0;
+            d.lo = static_cast<std::uint64_t>(v < 0 ? -v : v);
+            d.scale = v ? n.scale : 0;
+            return d;
+        }
+        const ExactDecimal l = row_exact(n.lhs, k, leaf), r = row_exact(n.rhs, k, leaf);
+        return n.op == ArithOp::Add ? exact_add(l, r) : n.op == ArithOp::Sub ? exact_sub(l, r) : exact_mul(l, r);
     }
 
     static double apply(ArithOp op, double L, double R) {
@@ -156,6 +190,9 @@ bool BatchNumeric::prepare(const Expr* e, const xbase::DbArea& area,
     }
     return true;
 }
+
+bool BatchNumeric::exact() const { return impl_->root >= 0 && impl_->exact; }
+int BatchNumeric::scale() const { return impl_->root < 0 ? 0 : impl_->nodes[static_cast<std::size_t>(impl_->root)].scale; }
 
 const std::vector<int>& BatchNumeric::fields() const { return impl_->fields; }
 
@@ -202,6 +239,92 @@ bool BatchNumeric::compute(const TypedBatch& batch, const std::vector<std::uint3
         // aggregate reads it back with std::stod; the same round trip here.
         out.push_back(round_as_text ? round_like_to_string(result[k]) : result[k]);
     }
+    return true;
+}
+
+bool BatchNumeric::compute_exact(const TypedBatch& batch, const std::vector<std::uint32_t>& selection,
+                                 const BlankCheck& blank, std::vector<std::int64_t>& digits,
+                                 std::vector<ExactDecimal>& wide, std::string* why) const {
+    const Impl& m = *impl_;
+    digits.clear();
+    wide.clear();
+    if (!exact()) { if (why) *why = "not an exact expression"; return false; }
+    const std::size_t n = selection.size();
+    std::vector<std::vector<std::int64_t>> v(m.nodes.size());
+    // The fields first: a batch that is worked out row by row needs them all.
+    for (std::size_t i = 0; i < m.nodes.size(); ++i) {
+        const Impl::Node& node = m.nodes[i];
+        if (node.kind != 1) continue;
+        const BatchColumn* c = batch.column(node.field1);
+        if (!c || c->kind != 'N') { if (why) *why = "a field the batch does not hold"; return false; }
+        v[i].resize(n);
+        const double power = scale_power(node.scale);
+        for (std::size_t k = 0; k < n; ++k) {
+            const std::uint32_t r = selection[k];
+            const unsigned char st = c->status[r];
+            if (st == 0 && whole_at_scale(batch_number(*c, r), power, v[i][k])) continue;
+            const std::uint64_t recno = batch.first + r;
+            if (st != 0 && st != 1 && blank && blank(recno, node.field1)) { v[i][k] = 0; continue; }
+            if (why) {
+                *why = std::string(st == 0 ? "a value of more than 15 digits, which the copy holds rounded,"
+                                 : st == 1 ? "a NULL" : "a value the copy does not hold as a number") +
+                       " in an aggregate argument (record " + std::to_string(recno) + ")";
+            }
+            return false;
+        }
+    }
+    // Column at a time in 64-bit whole numbers, while the largest magnitude
+    // of each node says every value fits; else the batch goes row by row.
+    constexpr double kFits = 9.0e18;
+    std::vector<double> most(m.nodes.size(), 0.0);
+    bool fits = true;
+    for (std::size_t i = 0; fits && i < m.nodes.size(); ++i) {
+        const Impl::Node& node = m.nodes[i];
+        std::vector<std::int64_t>& dst = v[i];
+        if (node.kind == 1) {
+            std::int64_t top = 0;
+            for (const std::int64_t x : dst) top = std::max(top, x < 0 ? -x : x);
+            most[i] = static_cast<double>(top);
+            continue;
+        }
+        if (node.kind == 0) {
+            most[i] = node.digits.hi ? 1e30 : static_cast<double>(node.digits.lo);
+            fits = most[i] < kFits;
+            if (fits) {
+                const std::int64_t x = static_cast<std::int64_t>(node.digits.lo);
+                dst.assign(n, node.digits.negative ? -x : x);
+            }
+            continue;
+        }
+        const std::size_t li = static_cast<std::size_t>(node.lhs), ri = static_cast<std::size_t>(node.rhs);
+        const std::vector<std::int64_t>& L = v[li];
+        const std::vector<std::int64_t>& R = v[ri];
+        if (node.op == ArithOp::Mul) {
+            most[i] = most[li] * most[ri];
+            fits = most[i] < kFits;
+            if (!fits) break;
+            dst.resize(n);
+            for (std::size_t k = 0; k < n; ++k) dst[k] = L[k] * R[k];
+            continue;
+        }
+        const int lift_l = node.scale - m.nodes[li].scale, lift_r = node.scale - m.nodes[ri].scale;
+        fits = lift_l <= 18 && lift_r <= 18;
+        if (!fits) break;
+        const std::int64_t pl = static_cast<std::int64_t>(exact_detail::kPow10[lift_l]);
+        const std::int64_t pr = static_cast<std::int64_t>(exact_detail::kPow10[lift_r]);
+        most[i] = most[li] * static_cast<double>(pl) + most[ri] * static_cast<double>(pr);
+        fits = most[i] < kFits;
+        if (!fits) break;
+        dst.resize(n);
+        if (node.op == ArithOp::Add) for (std::size_t k = 0; k < n; ++k) dst[k] = L[k] * pl + R[k] * pr;
+        else for (std::size_t k = 0; k < n; ++k) dst[k] = L[k] * pl - R[k] * pr;
+    }
+    if (fits) {
+        digits = std::move(v[static_cast<std::size_t>(m.root)]);
+        return true;
+    }
+    wide.reserve(n);
+    for (std::size_t k = 0; k < n; ++k) wide.push_back(m.row_exact(m.root, k, v));
     return true;
 }
 

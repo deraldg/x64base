@@ -49,20 +49,17 @@ DuckDB, which has exact decimals, gives the right answer to each.
 
 | Step | What | State |
 | --- | --- | --- |
-| 1 | `+ - *`, ROUND, CAST and comparisons in SQLSEL and FOR | in review |
-| 2 | SUM and AVG by rows, with HAVING and windows | needs step 1 merged |
-| 3 | The column copy | |
-| 4 | `?`, CALC, REPLACE | |
+| 1 | `+ - *`, ROUND, CAST and comparisons in SQLSEL and FOR | done (PR 746); Grimwood SF1 by rows: Q01 -2.8%, Q06 +0.7% |
+| 2 | SUM and AVG by rows, with HAVING and windows | in review, one PR with step 3 |
+| 3 | The column copy | in review; joined to step 2, since either alone would make the copy and the rows give different totals |
+| 4 | `?`, CALC, REPLACE, and the totals of the SUM and AVG commands | |
 | 5 | Manuals, Northwind notes, new ODBC drivers (with SQL_C_NUMERIC) | |
 
 **Stop rule.** Q01 and Q06 are timed on Grimwood. If either is more than 10%
 slower, work stops and goes back to the owner.
 
-## What step 1 leaves as it was
+## What steps 1 to 3 leave as it was
 
-- SUM, AVG, MIN and MAX still take their arguments as doubles
-  (`PreparedNumeric`), so `SUM(a * b)` is step 2. `SUM(ROUND(...))` already adds
-  rightly rounded cents.
 - Functions other than ROUND, CASE, COALESCE, NVL and IFNULL give floating point.
 - The SUM and AVERAGE commands read their expression through the same evaluator,
   so they get each row's value rightly rounded, and refuse past 38 digits.

@@ -40,6 +40,8 @@ def answer(a, op, b):
     if op == "r":
         return text(rounded(x, int(b)))
     y = Decimal(b)
+    if op == "a":   # AVG: the total over a count, to six decimals
+        return text(rounded(x / y, 6))
     return text(x + y if op == "+" else x - y if op == "-" else x * y)
 
 
@@ -53,6 +55,8 @@ CASES = [
     ("99999999999999999999999999999999999998", "+", "1"), ("9999999999999999999", "*", "9999999999999999999"),
     ("10000000000000000000", "*", "10000000000000000000"), ("0.00000000000000000001", "*", "0.00000000000000000001"),
     ("12345678901234567890", "*", "0.5"), ("18446744073709551615", "+", "1"), ("18446744073709551616", "-", "1"),
+    ("0.0000005", "a", "1"), ("-0.000001", "a", "2"), ("0.000001", "a", "3"), ("1", "a", "4294967296"),
+    ("99999999999999999999999999999999", "a", "18446744073709551615"), ("7", "a", "4294967297"),
     ("10000000000000000000000000000000000000", "+", "0.1"), ("5.0000000000000000000", "*", "2.0000000000000000000"),
 ]
 
@@ -73,6 +77,9 @@ def main():
             cases.append((number(limit), rng.choice("+-*"), number(limit)))
         for _ in range(60):
             cases.append((number(limit), "r", str(rng.randint(-3, 12))))
+    for limit in (6, 19, 26, 32):
+        for _ in range(100):
+            cases.append((number(limit), "a", str(rng.randint(1, 10 ** rng.randint(1, 19)))))
     print("// Written by tools/tests/gen_exact_decimal_cases.py (Python decimal). Do not edit by hand.")
     for a, op, b in cases:
         print('{"%s", \'%s\', "%s", "%s"},' % (a, op, b, answer(a, op, b)))

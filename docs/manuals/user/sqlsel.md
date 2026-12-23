@@ -209,14 +209,16 @@ is -1.01. Before, both steps ran in floating point, where 1.005 is stored a
 little low: it rounded to 1.00, and `DISCOUNT * 3 = 0.3` missed every 0.10.
 
 - **Exact:** `N`, `Y` and `I` fields, numbers you type, and the results of `+`,
-  `-`, `*`, `ROUND` and `CAST` over them.
-- **Floating point, as before:** `F` and `B` fields, any division, functions
-  such as `SQRT`, and `SUM` and `AVG`. An exact number combined with one of these
+  `-`, `*`, `ROUND` and `CAST` over them. `SUM` of these is exact too, in
+  `HAVING`, in a window and from the column copy. `AVG` divides the exact total
+  once, at the end.
+- **Floating point, as before:** `F` and `B` fields, any division, and functions
+  such as `SQRT`. An exact number combined with one of these
   gives a floating-point result. `ROUND` and `CAST AS DECIMAL` read such a value
   at 15 digits first, so a `B` field holding 1.005 also rounds to 1.01.
 - **The limit is 38 digits.** An exact result that needs more stops the
   statement with a message. Round one of the values to fewer decimals first.
-- `?`, `CALC` and `REPLACE` still use floating point.
+- `?`, `CALC`, `REPLACE` and the `SUM` and `AVG` commands' totals still use floating point.
 
 Since 2026-12-11 (TPC-DS-derived round 2):
 
@@ -880,8 +882,9 @@ reading every row, with the same answer:
 - `COUNT(*)`, and `COUNT` / `SUM` / `AVG` / `MIN` / `MAX` of bare N and F
   fields (D: `COUNT`, `MIN`, `MAX`);
 - `SUM` and `AVG` of `+ - * /` over N and F fields and numbers, such as
-  `SUM(PRICE * (1 - DISC))`, each row's value rounded exactly as the row path
-  rounds it;
+  `SUM(PRICE * (1 - DISC))`. Over N fields and without a division the total is
+  exact, as by rows; a value of more than 15 digits sends the statement to the
+  rows;
 - `GROUP BY` of bare N, F, D and C fields, with `HAVING`, `ORDER BY`, `LIMIT`
   and `DISTINCT` working on the group rows as before.
 
