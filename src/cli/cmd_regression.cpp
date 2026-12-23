@@ -376,6 +376,8 @@ enum class RegressionValidator {
     CommandRegistryV1,    // 2026-12-22 CMDHELP REGISTRY CHECK: live commands against SYSCMD (DQ-0096)
     LockEscalateV1,       // 2026-12-21 SQLSEL row-lock escalation + SET LOCKESCALATE (DQ-0225)
     KeysPolicyV1,         // 2026-12-22 what a key must make true on every write (DQ-0149 K0)
+    RequiredDefaultV1,    // 2026-12-23 what REQUIRED and DEFAULT must make true on a new row (AIF-184 RD0)
+    ForeignKeysV1,        // 2026-12-23 what a foreign key must make true on every write (AIF-184 FK0)
     DescribeViewV1,       // 2026-12-22 DESCRIBE a view, step 4 (DQ-0263)
     WorkspaceViewsV1,     // 2026-12-22 VIEW: saved SELECTs of a workspace, read by SQLSEL (DQ-0263)
     WorkspaceViewsSaveV1, // 2026-12-22 views in the workspace file, memo and minidb (DQ-0263 step 2)
@@ -2711,6 +2713,24 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false,
         false,
         RegressionValidator::KeysPolicyV1,
+        true    // markers are `?` output; DDL prints through std::cout
+    },
+    {
+        "REQUIRED_DEFAULT",
+        "required_default_regression.dts",
+        "WHAT REQUIRED AND DEFAULT MUST MAKE TRUE ON EVERY NEW ROW (2026-12-23 PT, AIF-184 phase RD0; owner card 'Approve both, start tests'; plan docs/maintenance/X64_REQUIRED_DEFAULT_SCOPING_V1.md, rulings RD-a..RD-i). Test-only, written FIRST, in the KEYS shape. REQUIRED is asked only about a field being written, so a new row that leaves it out gets in blank; DEFAULT is stored, shown and never applied. Part A, guards RQD_G1..G11, must read green on every build: each proves a verb really writes, and G7 pins that a given zero or empty text is kept (RD-c). Part B, fifteen arms RQD_T1..T15, state the TARGET on SQLSEL INSERT, legacy INSERT, IMPORTSQL, APPEND BLANK, COMMIT, ROLLBACK, RULE BIND and DDL CREATE. T11 records a finding: APPEND BLANK under TABLE ON writes the row at once and ROLLBACK leaves it behind, so RD2 has to buffer the append before RD-d can hold. RequiredDefaultV1 is a ratchet in both directions on kReqdefAcceptanceExpected (0 at RD0): each phase that turns arms green bumps it in its own PR. NOT CLAIMED: COPY and SORT, ODBC and the server, TODAY() as a default, NOCHECK, BROWSE. Fixture systems/reqdef_fixture; tables and rule catalog erased at both ends; mints no workspace catalog row. Explicit-run while Part B is red.",
+        false,
+        false,
+        RegressionValidator::RequiredDefaultV1,
+        true    // markers are `?` output; DDL prints through std::cout
+    },
+    {
+        "FOREIGN_KEYS",
+        "foreign_keys_regression.dts",
+        "WHAT A FOREIGN KEY MUST MAKE TRUE ON EVERY WRITE (2026-12-23 PT, AIF-184 phase FK0; owner card 'Approve both, start tests'; plan docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md, rulings FK-a..FK-m). Test-only, written FIRST, in the KEYS shape. A relation can be declared HARD and no code acts on it: an orphan gets in by every route, and a parent can be deleted, zapped, overwritten or erased under its children. Part A, guards FKY_G1..G14, must read green on every build: each proves a verb really writes; G9 pins that a SOFT relation takes an orphan, G3 that a blank reference is allowed (FK-e), G11 that a parent and its first child commit in one transaction. Part B, twenty arms FKY_T1..T20, state the TARGET: child side on SQLSEL INSERT and UPDATE, REPLACE, legacy INSERT and UPDATE, IMPORTSQL, COMMIT, RECALL and DDL SEED, a self reference, two fields, a parent that is not open; parent side on SQLSEL DELETE, DELETE, OVERWRITE, ZAP and ERASE; CASCADE (FK3); FKEY LIST (FK1). ForeignKeysV1 is a ratchet in both directions on kFkeyAcceptanceExpected (0 at FK0): each phase that turns arms green bumps it in its own PR. NOT CLAIMED: two sessions at once (tools/checks/fkey_two_sessions.py), SET NULL, ODBC SQLForeignKeys, the server, COPY and SORT, BROWSE. Fixture systems/fkey_fixture; its tables are erased at both ends; mints no workspace catalog row. Explicit-run while Part B is red.",
+        false,
+        false,
+        RegressionValidator::ForeignKeysV1,
         true    // markers are `?` output; DDL prints through std::cout
     },
     {
@@ -12724,6 +12744,177 @@ bool validate_keys_policy(const std::string& transcript)
     return true;
 }
 
+// The KEYS shape for a spec written before its feature (AIF-184 RD0 and FK0,
+// 2026-12-23 PT). Guards must read .T.; each acceptance arm must print; the
+// number of green arms must equal `expected`, in both directions. `more_green`
+// names arms the caller read from a block instead of a marker.
+template <std::size_t G, std::size_t T>
+bool validate_acceptance_ratchet(const char* L, const std::string& transcript,
+                                 const std::array<const char*, G>& guards,
+                                 const std::array<const char*, T>& marked,
+                                 bool block_guards_ok,
+                                 const std::vector<std::string>& more_green,
+                                 std::size_t total, std::size_t expected,
+                                 const char* constant)
+{
+    bool ok = block_guards_ok;
+    for (const char* g : guards) {
+        if (transcript.find(std::string(g) + ".T.") == std::string::npos) {
+            std::cout << L << ": FAIL -- Part A guard missing or red: " << g << "\n";
+            ok = false;
+        }
+    }
+    if (!ok) {
+        std::cout << L << ": the guards prove each verb writes; with one red, the "
+                     "Part B verdicts are UNPROVEN, not red.\n";
+        return false;
+    }
+    std::vector<std::string> greens = more_green;
+    for (const char* name : marked) {
+        if (transcript.find(std::string(name) + ".T.") != std::string::npos) {
+            greens.push_back(name);
+        } else if (transcript.find(std::string(name) + ".F.") == std::string::npos) {
+            std::cout << L << ": FAIL -- acceptance marker did not print at all: " << name
+                      << " (an errored arm prints nothing; it did not pass)\n";
+            ok = false;
+        }
+    }
+    if (!ok) return false;
+    if (greens.size() != expected) {
+        std::cout << L << ": FAIL -- acceptance count changed: " << greens.size() << " of "
+                  << total << " Part B arms green, expected " << expected << ".\n";
+        for (const auto& g : greens) std::cout << "  green: " << g << "\n";
+        std::cout << (greens.size() > expected
+                          ? "  If a phase of the plan turned them, bump "
+                          : "  An arm that was green went red again. Do not lower ")
+                  << constant << (greens.size() > expected ? " in that phase's own PR.\n"
+                                                           : " to hide it.\n");
+        return false;
+    }
+    return true;
+}
+
+// The one DDL VALIDATE verdict inside a block must be OK.
+bool ddl_block_validates(const char* L, const std::string& transcript,
+                         const char* begin, const char* end, const char* guard)
+{
+    std::vector<std::string> block;
+    std::string error;
+    if (!transcript_block(transcript, begin, end, block, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    for (const auto& raw : block)
+        if (raw.find("DDL VALIDATE: OK") != std::string::npos) return true;
+    std::cout << L << ": FAIL -- Part A guard " << guard << " red: DDL VALIDATE did not say OK\n";
+    return false;
+}
+
+// How many Part B arms read green when each spec was last reviewed.
+constexpr std::size_t kReqdefAcceptanceExpected = 0;
+constexpr std::size_t kFkeyAcceptanceExpected = 0;
+
+bool validate_required_default(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 10> guards{{
+        "RQD_G1_sqlsel_full_insert_lands:",
+        "RQD_G2_sqlsel_blank_named_required_refused:",
+        "RQD_G3_replace_required_with_blank_refused:",
+        "RQD_G4_replace_other_field_lands:",
+        "RQD_G5_legacy_full_insert_lands:",
+        "RQD_G6_importsql_full_rows_land:",
+        "RQD_G7_given_zero_and_empty_are_kept:",
+        "RQD_G8_append_blank_appends_without_required:",
+        "RQD_G9_ddl_seed_clean_rows:",
+        "RQD_G10_old_row_with_blank_still_editable:"}};
+    static constexpr std::array<const char*, 15> marked{{
+        "RQD_T1_sqlsel_insert_without_required_refused:",
+        "RQD_T2_sqlsel_insert_fills_defaults:",
+        "RQD_T3_sqlsel_values_default_word:",
+        "RQD_T4_legacy_insert_without_required_refused:",
+        "RQD_T5_legacy_insert_fills_defaults:",
+        "RQD_T6_importsql_without_required_column_refused:",
+        "RQD_T7_importsql_missing_column_gets_default:",
+        "RQD_T8_append_blank_without_required_refused:",
+        "RQD_T9_append_blank_fills_default:",
+        "RQD_T10_commit_of_buffered_append_without_required_refused:",
+        "RQD_T11_rollback_takes_the_appended_row_back:",
+        "RQD_T12_bind_required_over_blanks_refused:",
+        "RQD_T13_default_override_on_a_binding:",
+        "RQD_T14_ddl_seed_blank_required_refused:",
+        "RQD_T15_ddl_seed_fills_default:"}};
+    const char* L = "REQUIRED_DEFAULT";
+    const bool ddl = ddl_block_validates(L, transcript, "REQDEF-DDL-BEGIN", "REQDEF-DDL-END", "RQD_G11");
+    if (!validate_acceptance_ratchet(L, transcript, guards, marked, ddl, {}, marked.size(),
+                                     kReqdefAcceptanceExpected, "kReqdefAcceptanceExpected"))
+        return false;
+    std::cout << L << ": PASS -- " << guards.size() + 1 << " guards green; "
+              << kReqdefAcceptanceExpected << " of " << marked.size()
+              << " arms green, as recorded (a new row can still leave out a REQUIRED field, "
+                 "and DEFAULT is not applied).\n";
+    return true;
+}
+
+bool validate_foreign_keys(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 13> guards{{
+        "FKY_G1_fixture_is_open:",
+        "FKY_G2_sqlsel_insert_held_parent_lands:",
+        "FKY_G3_blank_reference_lands:",
+        "FKY_G4_sqlsel_update_to_held_parent_lands:",
+        "FKY_G5_replace_to_held_parent_lands:",
+        "FKY_G6_legacy_insert_held_parent_lands:",
+        "FKY_G7_legacy_update_to_held_parent_lands:",
+        "FKY_G8_importsql_held_parent_lands:",
+        "FKY_G9_soft_relation_takes_an_orphan:",
+        "FKY_G10_unreferenced_parent_deletes:",
+        "FKY_G11_parent_and_child_in_one_transaction:",
+        "FKY_G12_parent_deletes_after_its_child:",
+        "FKY_G13_two_field_reference_lands:"}};
+    static constexpr std::array<const char*, 19> marked{{
+        "FKY_T1_sqlsel_insert_orphan_refused:",
+        "FKY_T2_insert_naming_deleted_parent_refused:",
+        "FKY_T3_sqlsel_update_to_orphan_refused:",
+        "FKY_T4_replace_to_orphan_refused:",
+        "FKY_T5_legacy_insert_orphan_refused:",
+        "FKY_T6_legacy_update_to_orphan_refused:",
+        "FKY_T7_importsql_orphan_refused_whole_file:",
+        "FKY_T8_commit_of_buffered_orphan_refused:",
+        "FKY_T9_sqlsel_delete_of_referenced_parent_refused:",
+        "FKY_T10_native_delete_of_referenced_parent_refused:",
+        "FKY_T11_recall_of_a_child_without_parent_refused:",
+        "FKY_T12_cascade_deletes_the_child:",
+        "FKY_T13_self_reference_orphan_refused:",
+        "FKY_T14_two_field_orphan_refused:",
+        "FKY_T15_orphan_refused_with_parent_not_open:",
+        "FKY_T16_overwrite_of_referenced_parent_refused:",
+        "FKY_T17_zap_of_referenced_parent_refused:",
+        "FKY_T18_erase_of_referenced_parent_refused:",
+        "FKY_T19_seed_with_an_orphan_refused:"}};
+    const char* L = "FOREIGN_KEYS";
+    const bool ddl = ddl_block_validates(L, transcript, "FKEY-DDL-BEGIN", "FKEY-DDL-END", "FKY_G14");
+    std::vector<std::string> list;
+    std::string error;
+    if (!transcript_block(transcript, "FKEY-LIST-BEGIN", "FKEY-LIST-END", list, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    std::vector<std::string> more;
+    for (const auto& raw : list) {
+        if (raw.find("FK_FKC_FKP") != std::string::npos) {
+            more.push_back("FKY_T20 (FKEY LIST names the declared foreign key)");
+            break;
+        }
+    }
+    if (!validate_acceptance_ratchet(L, transcript, guards, marked, ddl, more, marked.size() + 1,
+                                     kFkeyAcceptanceExpected, "kFkeyAcceptanceExpected"))
+        return false;
+    std::cout << L << ": PASS -- " << guards.size() + 1 << " guards green; "
+              << kFkeyAcceptanceExpected << " of " << marked.size() + 1
+              << " arms green, as recorded (a HARD relation is not checked by any write yet).\n";
+    return true;
+}
+
 bool validate_lock_escalate(const std::string& transcript)
 {
     const char* L = "LOCK_ESCALATE";
@@ -17945,6 +18136,10 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_lock_escalate(transcript);
         case RegressionValidator::KeysPolicyV1:
             return validate_keys_policy(transcript);
+        case RegressionValidator::RequiredDefaultV1:
+            return validate_required_default(transcript);
+        case RegressionValidator::ForeignKeysV1:
+            return validate_foreign_keys(transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:

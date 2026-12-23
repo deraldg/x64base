@@ -1,0 +1,201 @@
+; ============================================================
+; REQUIRED_DEFAULT -- what REQUIRED and DEFAULT must make true on every new row
+; (AIF-184, 2026-12-23 PT, plan phase RD0; owner card "Approve both, start
+;  tests"; plan docs/maintenance/X64_REQUIRED_DEFAULT_SCOPING_V1.md, RD-a..RD-i)
+;
+; WHY THIS EXISTS. REQUIRED is asked only about a field being written, so a new
+; row that leaves the field out gets in blank. DEFAULT is stored, shown and
+; never applied. Written FIRST and test-only: RD1 to RD3 turn arms green one by
+; one. Changes no engine code.
+;
+; SHAPE (the KEYS idiom). Part A guards read .T. on every build: each proves a
+; verb really writes, so "refused" is not read from a verb that did nothing.
+; Part B arms state the TARGET; RequiredDefaultV1 counts how many read .T.
+; (kReqdefAcceptanceExpected) and FAILS when the count moves either way.
+;
+;   Part A: RQD_G1..G10. G2 and G3: a blank GIVEN to a REQUIRED field is refused
+;     today. G7: a given zero and a given empty text are kept, never replaced by
+;     the default (RD-c). G10: an old row with a blank can still be edited. G11
+;     is DDL VALIDATE of the schema.
+;   Part B: T1..T5 SQLSEL INSERT and legacy INSERT; T6, T7 IMPORTSQL; T8, T9
+;     APPEND BLANK (RD-d); T10 COMMIT; T11 ROLLBACK of a buffered APPEND; T12
+;     binding REQUIRED over blanks (RD-g); T13 DEFAULT on a binding (RD-f); T14,
+;     T15 DDL CREATE reads `required` and `default` (RD3).
+;
+; T11 IS A FINDING, NOT A RULE CHECK. APPEND BLANK under TABLE ON writes the row
+; at once, and ROLLBACK leaves the blank row behind. RD-d says the check waits
+; for COMMIT, so RD2 has to buffer the append first.
+;
+; NOT CLAIMED here: COPY and SORT (RD2 adds those arms), ODBC and the server,
+; TODAY() as a default (RD-e), NOCHECK, the breach report, BROWSE.
+;
+; IMPORTSQL maps CSV columns by POSITION, not by header name, so RQI keeps its
+; REQUIRED field last: only then does a file without it leave it blank.
+; Fixture systems/reqdef_fixture: schema + CSVs tracked; tables and the rule
+; catalog are erased at both ends. Mints no workspace catalog row.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/reqdef_fixture/schemas
+ERASE SYSRULE CONFIRM
+ERASE SYSRULEBIND CONFIRM
+SET PATH DBF systems/reqdef_fixture/dbf
+SET PATH INDEXES systems/reqdef_fixture/dbf
+SET PATH LMDB systems/reqdef_fixture/dbf
+ERASE RQT CONFIRM
+ERASE RQD CONFIRM
+ERASE RQB CONFIRM
+ERASE RQS CONFIRM
+ERASE RQSB CONFIRM
+ERASE RQSD CONFIRM
+ERASE RQI CONFIRM
+
+FORMULA "REQDEF-BEGIN"
+
+CREATE X64 RQT (TXT C(8), CODE C(4), QTY N(4,0), TERMS C(6))
+CLOSE
+CREATE X64 RQD (TXT C(8), QTY N(4,0))
+CLOSE
+CREATE X64 RQI (TXT C(8), QTY N(4,0), CODE C(4))
+CLOSE
+CREATE X64 RQB (TXT C(8), CODE C(4), QTY N(4,0))
+CLOSE
+
+SELECT 1
+USE RQB
+APPEND
+REPLACE TXT WITH "HASBLANK"
+CLOSE
+
+USE RQT
+RULE DEFINE RQ_CODE REQUIRED ON MESSAGE CODE must have a value
+RULE DEFINE RQ_QTY DEFAULT 5 MIN 0
+RULE DEFINE RQ_TERMS DEFAULT NET30
+RULE BIND RQT.CODE TO RQ_CODE
+RULE BIND RQT.QTY TO RQ_QTY
+RULE BIND RQT.TERMS TO RQ_TERMS
+
+SQLSEL INSERT INTO RQT (TXT,CODE,QTY,TERMS) VALUES ('FULL','C1',9,'CASH')
+GO BOTTOM
+? "RQD_G1_sqlsel_full_insert_lands:" + (RECCOUNT() = 1 .AND. QTY = 9 .AND. ALLTRIM(TERMS) = "CASH")
+SQLSEL INSERT INTO RQT (TXT,CODE,QTY,TERMS) VALUES ('EMPTYC','',9,'CASH')
+? "RQD_G2_sqlsel_blank_named_required_refused:" + (RECCOUNT() = 1)
+GO 1
+REPLACE CODE WITH ""
+? "RQD_G3_replace_required_with_blank_refused:" + (ALLTRIM(CODE) = "C1")
+REPLACE TXT WITH "FULL2"
+? "RQD_G4_replace_other_field_lands:" + (ALLTRIM(TXT) = "FULL2")
+INSERT (TXT,CODE,QTY,TERMS) VALUES ("LEG","C2",4,"CASH")
+GO BOTTOM
+? "RQD_G5_legacy_full_insert_lands:" + (RECCOUNT() = 2 .AND. ALLTRIM(TXT) = "LEG")
+IMPORTSQL FILE systems/reqdef_fixture/RQTOK.csv TO RQT DELIM COMMA
+GO BOTTOM
+? "RQD_G6_importsql_full_rows_land:" + (RECCOUNT() = 4 .AND. ALLTRIM(TXT) = "IMPB")
+SQLSEL INSERT INTO RQT (TXT,CODE,QTY,TERMS) VALUES ('KEEP','C3',0,'')
+GO BOTTOM
+? "RQD_G7_given_zero_and_empty_are_kept:" + (ALLTRIM(TXT) = "KEEP" .AND. QTY = 0 .AND. EMPTY(TERMS))
+
+SQLSEL INSERT INTO RQT (TXT,QTY,TERMS) VALUES ('NOCODE',1,'CASH')
+GO BOTTOM
+? "RQD_T1_sqlsel_insert_without_required_refused:" + (ALLTRIM(TXT) = "KEEP")
+SQLSEL INSERT INTO RQT (TXT,CODE) VALUES ('NOQTY','C4')
+GO BOTTOM
+? "RQD_T2_sqlsel_insert_fills_defaults:" + (ALLTRIM(TXT) = "NOQTY" .AND. QTY = 5 .AND. ALLTRIM(TERMS) = "NET30")
+SQLSEL INSERT INTO RQT (TXT,CODE,QTY,TERMS) VALUES ('DEFWORD','C5',DEFAULT,'CASH')
+GO BOTTOM
+? "RQD_T3_sqlsel_values_default_word:" + (ALLTRIM(TXT) = "DEFWORD" .AND. QTY = 5)
+INSERT (TXT,QTY,TERMS) VALUES ("LNOCODE",1,"CASH")
+GO BOTTOM
+? "RQD_T4_legacy_insert_without_required_refused:" + (ALLTRIM(TXT) <> "LNOCODE")
+INSERT (TXT,CODE) VALUES ("LNOQTY","C6")
+GO BOTTOM
+? "RQD_T5_legacy_insert_fills_defaults:" + (ALLTRIM(TXT) = "LNOQTY" .AND. QTY = 5 .AND. ALLTRIM(TERMS) = "NET30")
+IMPORTSQL FILE systems/reqdef_fixture/RQTNODEF.csv TO RQT DELIM COMMA
+GO BOTTOM
+? "RQD_T7_importsql_missing_column_gets_default:" + (ALLTRIM(TXT) = "IMPD" .AND. QTY = 5)
+APPEND BLANK
+GO BOTTOM
+? "RQD_T8_append_blank_without_required_refused:" + (.NOT. EMPTY(TXT))
+CLOSE
+
+USE RQD
+RULE BIND RQD.QTY TO RQ_QTY
+APPEND BLANK
+? "RQD_G8_append_blank_appends_without_required:" + (RECCOUNT() = 1)
+? "RQD_T9_append_blank_fills_default:" + (QTY = 5)
+CLOSE
+
+SELECT 1
+USE RQI
+RULE BIND RQI.CODE TO RQ_CODE
+IMPORTSQL FILE systems/reqdef_fixture/RQINOCODE.csv TO RQI DELIM COMMA
+? "RQD_T6_importsql_without_required_column_refused:" + (RECCOUNT() = 0)
+CLOSE
+
+USE RQT
+TABLE ON
+APPEND BLANK
+REPLACE TXT WITH "TBUF"
+COMMIT
+TABLE OFF
+CLOSE
+USE RQT
+LOCATE FOR ALLTRIM(TXT) = "TBUF"
+? "RQD_T10_commit_of_buffered_append_without_required_refused:" + (ALLTRIM(TXT) <> "TBUF")
+TABLE ON
+APPEND BLANK
+REPLACE TXT WITH "TROLL"
+REPLACE CODE WITH "C9"
+ROLLBACK
+TABLE OFF
+CLOSE
+USE RQT
+GO BOTTOM
+? "RQD_T11_rollback_takes_the_appended_row_back:" + (.NOT. EMPTY(TXT))
+CLOSE
+
+USE RQB
+RULE BIND RQB.CODE TO RQ_CODE
+GO TOP
+REPLACE TXT WITH "EDITED"
+? "RQD_G10_old_row_with_blank_still_editable:" + (ALLTRIM(TXT) = "EDITED")
+REPLACE CODE WITH "Z1"
+REPLACE CODE WITH ""
+? "RQD_T12_bind_required_over_blanks_refused:" + EMPTY(CODE)
+RULE BIND RQB.QTY TO RQ_QTY DEFAULT 7
+SQLSEL INSERT INTO RQB (TXT,CODE) VALUES ('BOUND','Z2')
+GO BOTTOM
+? "RQD_T13_default_override_on_a_binding:" + (ALLTRIM(TXT) = "BOUND" .AND. QTY = 7)
+CLOSE
+
+FORMULA "REQDEF-DDL-BEGIN"
+DDL VALIDATE systems/reqdef_fixture/RQS.schema.json USING ../../src/cli/schema_json_v1.schema.json
+DDL CREATE DBF X64 ../systems/reqdef_fixture/dbf/RQS.dbf FROM systems/reqdef_fixture/RQS.schema.json SEED CSV systems/reqdef_fixture/RQS.csv
+DDL CREATE DBF X64 ../systems/reqdef_fixture/dbf/RQSB.dbf FROM systems/reqdef_fixture/RQS.schema.json SEED CSV systems/reqdef_fixture/RQSBLANK.csv
+DDL CREATE DBF X64 ../systems/reqdef_fixture/dbf/RQSD.dbf FROM systems/reqdef_fixture/RQS.schema.json SEED CSV systems/reqdef_fixture/RQSNODEF.csv
+FORMULA "REQDEF-DDL-END"
+? "RQD_G9_ddl_seed_clean_rows:" + FILE("systems/reqdef_fixture/dbf/RQS.dbf")
+? "RQD_T14_ddl_seed_blank_required_refused:" + (.NOT. FILE("systems/reqdef_fixture/dbf/RQSB.dbf"))
+USE RQSD
+GO TOP
+? "RQD_T15_ddl_seed_fills_default:" + (QTY = 5)
+CLOSE
+FORMULA "REQDEF-END"
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/reqdef_fixture/schemas
+ERASE SYSRULE CONFIRM
+ERASE SYSRULEBIND CONFIRM
+SET PATH DBF systems/reqdef_fixture/dbf
+SET PATH INDEXES systems/reqdef_fixture/dbf
+SET PATH LMDB systems/reqdef_fixture/dbf
+ERASE RQT CONFIRM
+ERASE RQD CONFIRM
+ERASE RQB CONFIRM
+ERASE RQS CONFIRM
+ERASE RQSB CONFIRM
+ERASE RQSD CONFIRM
+ERASE RQI CONFIRM
+

@@ -1,6 +1,6 @@
 # Required and default values on every new row -- plan for evaluation V1
 
-Status: **review-needed**. Plan only: no code, no data change. Owner `member.derald`;
+Status: **approved 2026-12-23 PT** (section 8); RD0 built. Plan: no engine code yet. Owner `member.derald`;
 author Claude (project thread "Find what x64base lacks versus popular databases"),
 2026-12-23 PT. Read from `development` 6cc34d1; the engine was not run.
 Lane: AIF-184 (field rules per database), which named this work and left it out of scope
@@ -64,7 +64,7 @@ Outside practice:
 So NOT NULL in these sources can become REQUIRED with no row in breach, and the first version
 needs only plain values as defaults, plus today's date and time. The tracked rule files
 (`dottalkpp/data/schemas`, `systems/rules_fixture`) use neither property. Untracked rule
-catalogs on Grimwood were not looked at; RD0 checks them.
+catalogs on Grimwood were not looked at; that check is still owed (section 8).
 
 ## 3. Design
 
@@ -154,3 +154,19 @@ Rocha's Chinook database (MIT) for the measurements.
 Sources: postgresql.org/docs/current/sql-createtable.html;
 techshelps.github.io/MSDN/KB/Source/foxpro/q129537.htm (an archive copy of the KB article).
 The SQL Server line is from general knowledge and was not looked up for this plan.
+
+## 8. Progress
+
+- 2026-12-23 PT: owner card "Approve both, start tests": RD-a..RD-i approved as recommended,
+  and RD0 started. RD1 and RD2 (core) still need the owner's OK, one at a time.
+- RD0 = spec REQUIRED_DEFAULT (`dottalkpp/data/scripts/required_default_regression.dts`,
+  fixture `systems/reqdef_fixture`, grader RequiredDefaultV1): 11 guards green, 0 of 15 arms
+  green on the cloud build (Linux), as `kReqdefAcceptanceExpected = 0` records.
+- **Measured: APPEND BLANK under TABLE ON is not buffered.** The row is in the file at once,
+  and ROLLBACK leaves the blank row behind (arm T11). RD-d says the check waits for COMMIT, so
+  RD2 must buffer the append first. That makes RD2 larger than the M in section 4.
+- **Measured: IMPORTSQL maps CSV columns by position and does not compare the header with the
+  field names.** A file that lacks a column in the middle shifts every later value one field to
+  the left. A missing column can only be seen as missing at the end of the row (arms T6, T7).
+  RD2 should match a header by name before it decides that a column is missing.
+- Still owed: whether any rule catalog on Grimwood already uses REQUIRED or DEFAULT.
