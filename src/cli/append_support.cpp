@@ -23,6 +23,9 @@
 //   - Canonical key construction lives in IndexManager, not here.
 //   - APPEND no longer uses the older active-tag/simple inline update path.
 
+#include "cli/new_row.hpp"
+#include "cli/table_state.hpp"
+#include "workarea_util.hpp"
 #include "cli/append_support.hpp"
 #include "cli/row_key_plan.hpp"   // WM-11: the key planners, shared with COMMIT
 #include "cli/bulk_rows.hpp"
@@ -42,7 +45,6 @@
 #include "xbase_locks.hpp"
 #include "cli/command_output.hpp"
 #include "cli/settings.hpp"
-#include "cli/table_state.hpp"
 #include "cli/unique_registry.hpp"
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
@@ -133,9 +135,92 @@ namespace
         }
     }
 
+    using Fills = std::vector<std::pair<int, std::string>>;   // field1 -> stored text
+
+    static void set_new_field(xbase::DbArea& A, int field1, const std::string& value)
+    {
+        if (A.fieldIsNullable(field1)) (void)A.setFieldNull(field1, false);
+        A.set(field1, value);
+    }
+
+    // The values a new row starts with: its defaults, then the numbers the file
+    // mints for the fields no default filled.
+    static Fills with_fills(const Fills& fills, Fills minted)
+    {
+        Fills out = fills;
+        for (auto& m : minted) {
+            const bool filled = std::any_of(fills.begin(), fills.end(), [&](const auto& f) {
+                return f.first == m.first && f.second.find_first_not_of(' ') != std::string::npos;
+            });
+            if (!filled) out.push_back(std::move(m));
+        }
+        return out;
+    }
+
+    // AIF-184 RD2. A blank row gives no field a value, so every DEFAULT applies
+    // and a REQUIRED field without one refuses the row (ruling RD-d) before
+    // anything is written. The refusal is printed here.
+    static bool complete_blank_row(xbase::DbArea& A, Fills& fills)
+    {
+        const auto rules = dottalk::newrow::Rules::load(A);
+        if (!rules.any()) return true;
+        dottalk::newrow::Row row;
+        std::vector<int> filled;
+        std::string why;
+        if (!rules.complete(row, filled, why)) {
+            cli::cmdout::print_line("APPEND: refused -- " + why + ". Nothing was added.");
+            cli::cmdout::print_line("  Use TABLE ON, APPEND, REPLACE, COMMIT, or SQLSEL INSERT with a value.");
+            return false;
+        }
+        for (const int f1 : filled) fills.emplace_back(f1, row.values[f1]);
+        return true;
+    }
+
+    // The area's slot when TABLE ON holds its changes for COMMIT, else -1.
+    static int buffered_slot(xbase::DbArea& A)
+    {
+        const int area0 = cli::slot_of_area(&A);
+        return area0 >= 0 && dottalk::table::is_enabled(area0) ? area0 : -1;
+    }
+
+    // APPEND under TABLE ON (AIF-184 RD2). The rows wait in the buffer: COMMIT
+    // adds them, fills their defaults, checks REQUIRED and mints their numbers;
+    // ROLLBACK drops them. No lock is taken here, as for any staged change. The
+    // cursor stands on the last one, so REPLACE fills it.
+    static bool append_buffered(xbase::DbArea& A, int area0, std::size_t count)
+    {
+        const std::size_t held = dottalk::table::get_tb(area0).record_count();
+        if (count > dottalk::table::TableBuffer::kMaxChanges ||
+            held + count > dottalk::table::TableBuffer::kMaxChanges) {
+            cli::cmdout::print_line(
+                "APPEND: refused -- " + std::to_string(count) +
+                " row(s) would not fit in the table buffer (" + std::to_string(held) + " of " +
+                std::to_string(dottalk::table::TableBuffer::kMaxChanges) +
+                " records held); COMMIT first or append fewer. Nothing was added.");
+            return false;
+        }
+        std::uint64_t key = dottalk::table::next_insert_key(area0, A.recCount64());
+        for (std::size_t i = 0; i < count; ++i, ++key) {
+            std::string err;
+            if (!dottalk::table::stage_new_row(area0, key, {}, err)) {
+                cli::cmdout::print_line("APPEND: stopped after " + std::to_string(i) +
+                                        " row(s) -- " + err + ". ROLLBACK removes them.");
+                return false;
+            }
+        }
+        (void)dottalk::table::goto_new_row(A, area0, key - 1);
+        if (Settings::instance().talk_on.load())
+            cli::cmdout::print_line(
+                "APPEND: " + std::to_string(count) + " new row(s) waiting for COMMIT (buffered); at row " +
+                std::to_string(key - 1));
+        return true;
+    }
+
     // Shared post-append record initialization.
     // This keeps autokey generation in APPEND, not in rebuild.
-    static bool finalize_appended_record(xbase::DbArea& A, bool update_index_inline, std::uint32_t rn)
+    // `fills` are the DEFAULT values of the row's fields (complete_blank_row).
+    static bool finalize_appended_record(xbase::DbArea& A, bool update_index_inline, std::uint32_t rn,
+                                         const Fills& fills = {})
     {
         bool wrote = false;
 
@@ -147,7 +232,8 @@ namespace
             // PLAN FIRST, APPLY ONCE. Every compute_next_numeric() call inside
             // these planners reloads the record buffer from disk, so nothing
             // may be SET until the last scan has finished.
-            const auto plan = dottalk::rowkeys::plan_new_row_keys(A, append_trace_enabled());
+            const auto plan = with_fills(
+                fills, dottalk::rowkeys::plan_new_row_keys(A, append_trace_enabled()));
 
             if (!plan.empty()) {
                 // Re-read rather than trusting the buffer the last scan left
@@ -158,7 +244,7 @@ namespace
                     return false;
 
                 for (const auto& p : plan) {
-                    A.set(p.first, p.second);
+                    set_new_field(A, p.first, p.second);
                 }
                 wrote = true;
             }
@@ -245,6 +331,10 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
     if (count == 0)
         return true;
 
+    if (const int area0 = buffered_slot(A); area0 >= 0) return append_buffered(A, area0, count);
+    Fills fills;
+    if (!complete_blank_row(A, fills)) return false;
+
     std::string err;
     if (!xbase::locks::try_lock_table(A, &err))
     {
@@ -299,11 +389,14 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
                 rn = static_cast<std::uint32_t>(A.recno());
                 const auto plan = dottalk::rowkeys::plan_new_row_keys(A, false);
                 for (const auto& p : plan)
-                    keys.emplace_back(p.first, std::stoll(p.second));
+                    if (std::none_of(fills.begin(), fills.end(),
+                                     [&](const auto& f) { return f.first == p.first; }))
+                        keys.emplace_back(p.first, std::stoll(p.second));
                 bool first_ok = A.readCurrent();
-                for (const auto& p : plan)
-                    if (first_ok) (void)A.set(p.first, p.second);   // as finalize_appended_record does
-                if (first_ok && !plan.empty()) first_ok = A.writeCurrent();
+                const Fills start = with_fills(fills, plan);
+                for (const auto& p : start)
+                    if (first_ok) set_new_field(A, p.first, p.second);   // as finalize_appended_record does
+                if (first_ok && !start.empty()) first_ok = A.writeCurrent();
                 if (!first_ok)
                 {
                     ok = false;
@@ -321,6 +414,7 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
                         for (; ok && done < count; ++done)
                         {
                             if (!sink.stage()) { ok = false; break; }
+                            for (const auto& f : fills) set_new_field(A, f.first, f.second);
                             for (const auto& k : keys)
                             {
                                 const long long v = k.second + static_cast<long long>(done);
@@ -355,7 +449,7 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
 
             rn = static_cast<std::uint32_t>(A.recno());
 
-            if (!finalize_appended_record(A, /*update_index_inline=*/true, rn))
+            if (!finalize_appended_record(A, /*update_index_inline=*/true, rn, fills))
             {
                 ok = false;
                 break;
@@ -387,7 +481,7 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
     return true;
 }
 
-bool dottalk_append_blank_raw_locked(xbase::DbArea& A, std::uint32_t& rn)
+static bool append_raw_locked(xbase::DbArea& A, std::uint32_t& rn, const Fills& fills)
 {
     rn = 0;
 
@@ -400,13 +494,20 @@ bool dottalk_append_blank_raw_locked(xbase::DbArea& A, std::uint32_t& rn)
 
         // RAW append still initializes autokey / unique fields.
         // It simply skips inline index maintenance.
-        return finalize_appended_record(A, /*update_index_inline=*/false, rn);
+        return finalize_appended_record(A, /*update_index_inline=*/false, rn, fills);
     }
     catch (...)
     {
         rn = 0;
         return false;
     }
+}
+
+// For a caller that completes the row itself (IMPORTSQL): no defaults and no
+// REQUIRED check here.
+bool dottalk_append_blank_raw_locked(xbase::DbArea& A, std::uint32_t& rn)
+{
+    return append_raw_locked(A, rn, {});
 }
 
 bool dottalk_append_blank_raw(xbase::DbArea& A, std::uint32_t& rn)
@@ -419,6 +520,10 @@ bool dottalk_append_blank_raw(xbase::DbArea& A, std::uint32_t& rn)
         return false;
     }
 
+    if (const int area0 = buffered_slot(A); area0 >= 0) return append_buffered(A, area0, 1);
+    Fills fills;
+    if (!complete_blank_row(A, fills)) return false;
+
     std::string err;
     if (!xbase::locks::try_lock_table(A, &err))
     {
@@ -429,7 +534,7 @@ bool dottalk_append_blank_raw(xbase::DbArea& A, std::uint32_t& rn)
         return false;
     }
 
-    const bool ok = dottalk_append_blank_raw_locked(A, rn);
+    const bool ok = append_raw_locked(A, rn, fills);
 
     xbase::locks::unlock_table(A);
 
@@ -453,6 +558,10 @@ bool dottalk_append_many_raw(xbase::DbArea& A, std::size_t count)
     if (count == 0)
         return true;
 
+    if (const int area0 = buffered_slot(A); area0 >= 0) return append_buffered(A, area0, count);
+    Fills fills;
+    if (!complete_blank_row(A, fills)) return false;
+
     std::string err;
     if (!xbase::locks::try_lock_table(A, &err))
     {
@@ -469,7 +578,7 @@ bool dottalk_append_many_raw(xbase::DbArea& A, std::size_t count)
 
     for (; done < count; ++done)
     {
-        if (!dottalk_append_blank_raw_locked(A, rn))
+        if (!append_raw_locked(A, rn, fills))
         {
             ok = false;
             break;
@@ -503,6 +612,10 @@ bool dottalk_append_blank_core(xbase::DbArea& A, std::istringstream&)
         return false;
     }
 
+    if (const int area0 = buffered_slot(A); area0 >= 0) return append_buffered(A, area0, 1);
+    Fills fills;
+    if (!complete_blank_row(A, fills)) return false;
+
     std::string err;
     if (!xbase::locks::try_lock_table(A, &err))
     {
@@ -521,7 +634,7 @@ bool dottalk_append_blank_core(xbase::DbArea& A, std::istringstream&)
         if (A.appendBlank())
         {
             rn = static_cast<std::uint32_t>(A.recno());
-            ok = finalize_appended_record(A, /*update_index_inline=*/true, rn);
+            ok = finalize_appended_record(A, /*update_index_inline=*/true, rn, fills);
         }
     }
     catch (...)

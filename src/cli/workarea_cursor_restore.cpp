@@ -30,11 +30,6 @@ static std::int32_t safe_recno(const xbase::DbArea* area) {
     try { return static_cast<std::int32_t>(area->recno()); } catch (...) { return 0; }
 }
 
-static std::int32_t safe_reccount(const xbase::DbArea* area) {
-    if (!area) return 0;
-    try { return static_cast<std::int32_t>(area->recCount()); } catch (...) { return 0; }
-}
-
 static std::string safe_area_name(std::size_t slot, const xbase::DbArea* area) {
     try {
         const std::string alias = std::string(workareas::name(slot));
@@ -116,8 +111,7 @@ bool WorkAreaCursorRestore::restore(std::string& error) noexcept {
         if (!area_is_open(area)) continue;
 
         try {
-            const std::int32_t total = safe_reccount(area);
-            if (state.recno >= 1 && state.recno <= total) {
+            if (area->hasRecno(static_cast<std::uint64_t>(state.recno))) {
                 (void)area->gotoRec(state.recno);
                 (void)area->readCurrent();
             }

@@ -43,6 +43,8 @@
 //   SKIP
 //
 
+#include "cli/table_state.hpp"
+#include "workarea_util.hpp"
 #include "xbase.hpp"
 #include "cli/command_output.hpp"
 #include "help/helpdata_messages.hpp"
@@ -112,6 +114,11 @@ void cmd_RECNO(xbase::DbArea& a, std::istringstream& iss) {
     std::uint64_t n = 0;
     if (!parse_u64(tok, n) || n == 0) { print_recno_usage(); return; }
 
+    // A row waiting for COMMIT (APPEND under TABLE ON) has a number too.
+    if (n > a.recCount64() && dottalk::table::goto_new_row(a, cli::slot_of_area(&a), n)) {
+        cli::cmdout::print_line(std::to_string(a.recno64()));
+        return;
+    }
     if (n > a.recCount64()) {
         cli::cmdout::print_message(
             dottalk::helpdata::MessageId::RecnoOutOfRangeText,

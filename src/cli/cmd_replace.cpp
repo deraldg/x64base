@@ -670,7 +670,7 @@ struct ReplaceCursorRestore {
     explicit ReplaceCursorRestore(xbase::DbArea& area) : a(area), saved(area.recno64()) {}
     ~ReplaceCursorRestore() {
         try {
-            if (saved >= 1 && saved <= static_cast<std::uint64_t>(a.recCount())) (void)a.gotoRec64(saved);
+            if (a.hasRecno(saved)) (void)a.gotoRec64(saved);
         } catch (...) {}
     }
 };

@@ -77,7 +77,7 @@ public:
                 try { return a->recCount(); } catch (...) { return 0; }
             }();
 
-            if (rn >= 1 && rn <= rc) {
+            if (rn >= 1 && a->hasRecno(static_cast<std::uint64_t>(rn))) {
                 try { a->gotoRec(rn); } catch (...) {}
                 try { a->readCurrent(); } catch (...) {}
             } else if (rc > 0) {

@@ -13413,6 +13413,7 @@ void rollback_sql_transaction(const char* reason = nullptr) {
         const auto focus = context.cli ? context.cli->focus_area(*m.area) : nullptr;
         cli::rollback::Outcome discarded;
         cli::rollback::rollback_slot(m.area0, discarded, context.cli ? nullptr : context.out);
+        dottalk::table::settle_new_row(*m.area, m.area0);
     }
     release_sql_transaction(true);
     if (reason && *reason) dml_info() << "SQLSEL: transaction rolled back -- " << reason << ".\n";
@@ -14903,7 +14904,16 @@ bool execute_update_statement(const std::string& statement) {
             if (!evaluate_store_expression(
                     plan.expression, row, *table.area, plan.field1, value, is_null,
                     error, &error_code)) break;
-            if (is_null) change.nulls.insert(plan.field1);
+            if (is_null) {
+                // AIF-184 RD2: a NULL is asked as an empty value, the question
+                // REPLACE <field> WITH NULL asks, so REQUIRED refuses it.
+                if (!dottalk::constraints::validate_field_constraint_for_store(
+                        *table.area, plan.field1, std::string(), error)) {
+                    error_code = DiagnosticCode::ConstraintViolation;
+                    break;
+                }
+                change.nulls.insert(plan.field1);
+            }
             change.fields.push_back({plan.field1, std::move(value)});
         }
         if (!error.empty()) break;

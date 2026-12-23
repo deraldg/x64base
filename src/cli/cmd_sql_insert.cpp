@@ -43,6 +43,9 @@
 //                  statement, marks the area DIRTY, and ROLLBACK DISCARDS IT.
 //                  A foreign table lock is refused at COMMIT rather than here,
 //                  because a staged row touches no file.
+//   A FIELD NOT NAMED GETS ITS DEFAULT RULE, and a REQUIRED field without a
+//   value refuses the row (AIF-184 RD2, 2026-12-23 PT): at once under TABLE
+//   OFF, at COMMIT under TABLE ON.
 //   marks_dirty: yes when TABLE ON; no when TABLE OFF
 //   rollback_discards: yes when TABLE ON; no when TABLE OFF
 //   Until 2026-09-20 this verb IGNORED TABLE ON entirely and wrote through in
@@ -84,6 +87,7 @@
 // THIS VERB INSERTED A ROW ANYWAY. One of two doors that let a second engine
 // grow a table this one had fenced.
 #include "cli/append_fence.hpp"
+#include "cli/new_row.hpp"
 // AIF-151 / OI-043: TABLE ON makes this verb a buffered citizen, so it needs
 // the buffer, the journal and the area-slot lookup the other buffered verbs use.
 #include "cli/table_state.hpp"
@@ -226,73 +230,33 @@ static bool insert_one_row(xbase::DbArea& A,
 {
     const int area0 = cli::slot_of_area(&A);
     if (area0 >= 0 && dottalk::table::is_enabled(area0)) {
-        auto& tb = dottalk::table::get_tb(area0);
-        const std::uint64_t key =
-            dottalk::table::next_insert_key(area0, A.recCount64());
-
-        for (const auto& w : writes) {
-            std::uint64_t bits[dottalk::table::kWords]{};
-            const int index0 = w.first - 1;
-            if (index0 < 0 || index0 / 64 >= dottalk::table::kWords) {
-                err = "field index out of range";
-                return false;
-            }
-            bits[index0 / 64] |= (std::uint64_t{1} << (index0 % 64));
-
-            const auto priority = tb.add_change(
-                key, dottalk::table::CHANGE_INSERT, bits, w.first, w.second);
-            if (priority == 0) { err = "table buffer refused a change"; return false; }
-
-            // Write-ahead redo, only under RamJournal. Same shape as MULTIREP:
-            // journal the exact buffered edit with the priority add_change
-            // assigned, so history mode keeps every retained edit per field.
-            if (dottalk::table::is_persistent_enabled(area0)) {
-                dottalk::table::ChangeEntry je;
-                je.recno = key;
-                je.dirty_flags = dottalk::table::CHANGE_INSERT;
-                je.priority = priority;
-                je.new_values[w.first] = w.second;
-                if (!dottalk::table::journal_note_change(area0, je)) {
-                    err = "write-ahead journal refused a change";
-                    return false;
-                }
-            }
-            dottalk::table::mark_stale_field(area0, w.first);
-        }
-
-        // A ROW WITH NO FIELDS STILL HAS TO EXIST. The loop above stages one
-        // entry per field, so an empty write list would stage nothing and the
-        // row would vanish silently. It cannot happen from either syntax form
-        // today -- both refuse a mismatched count long before here -- and it is
-        // handled anyway, because "cannot happen" is how a row goes missing.
-        if (writes.empty()) {
-            const auto priority = tb.add_change(key, dottalk::table::CHANGE_INSERT);
-            if (priority == 0) { err = "table buffer refused a change"; return false; }
-            if (dottalk::table::is_persistent_enabled(area0)) {
-                dottalk::table::ChangeEntry je;
-                je.recno = key;
-                je.dirty_flags = dottalk::table::CHANGE_INSERT;
-                je.priority = priority;
-                if (!dottalk::table::journal_note_change(area0, je)) {
-                    err = "write-ahead journal refused a change";
-                    return false;
-                }
-            }
-            dottalk::table::set_stale(area0, true);
-        }
-
-        if (!dottalk::table::is_dirty(area0)) dottalk::table::set_dirty(area0, true);
-        return true;
+        return dottalk::table::stage_new_row(
+            area0, dottalk::table::next_insert_key(area0, A.recCount64()), writes, err);
     }
 
-    // TABLE OFF -- unchanged. One fence, one append, one write, immediately.
+    // AIF-184 RD2: the same step SQLSEL INSERT takes. Fields the statement left
+    // out get their DEFAULT, and an empty REQUIRED field refuses the row. Under
+    // TABLE ON above, COMMIT does this.
+    std::vector<std::pair<int, std::string>> row_writes = writes;
+    if (const auto rules = dottalk::newrow::Rules::load(A); rules.any()) {
+        dottalk::newrow::Row row;
+        for (const auto& w : writes) row.values[w.first] = w.second;
+        std::vector<int> filled;
+        if (!rules.complete(row, filled, err)) return false;
+        for (const int f1 : filled) row_writes.emplace_back(f1, row.values[f1]);
+    }
+
+    // TABLE OFF. One fence, one append, one write, immediately.
     std::string fence_err;
     if (!cli::fence::append_fenced(A, &fence_err)) {
         err = "table locked (" + (fence_err.empty() ? std::string("lock exists") : fence_err) + ")";
         return false;
     }
     if (!A.readCurrent()) { err = "APPEND failed"; return false; }
-    for (const auto& w : writes) A.set(w.first, w.second);
+    for (const auto& w : row_writes) {
+        if (A.fieldIsNullable(w.first)) (void)A.setFieldNull(w.first, false);
+        A.set(w.first, w.second);
+    }
     if (!A.writeCurrent()) { err = "write failed"; return false; }
     return true;
 }

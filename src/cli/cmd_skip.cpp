@@ -130,7 +130,13 @@ void cmd_SKIP(xbase::DbArea& A, std::istringstream& in)
         }
     };
 
-    if (A.eof() && A.recCount64() > 0) {
+    // A new row waiting for COMMIT stands after the last record: forward from
+    // it is the end of file, back from it is the last record.
+    if (A.onNewRow() && n > 0) {
+        park_at_end(true);
+        return;
+    }
+    if ((A.eof() && A.recCount64() > 0) || (A.onNewRow() && n < 0)) {
         if (n > 0) {   // already past the end: nothing further to reach
             cli::cmdout::print_prefixed_message("SKIP", dottalk::helpdata::MessageId::NavAtEndText);
             return;

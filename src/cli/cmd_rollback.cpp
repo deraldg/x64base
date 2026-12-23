@@ -94,6 +94,7 @@ void rollback_area(xbase::DbArea& A, Outcome& out)
     }
 
     rollback_slot(area0, out, nullptr);
+    dottalk::table::settle_new_row(A, area0);
 }
 
 }} // namespace cli::rollback
@@ -163,6 +164,7 @@ void cmd_ROLLBACK(xbase::DbArea& A, std::istringstream& in) {
 
             for (int i = 0; i < xbase::MAX_AREA; ++i) {
                 cli::rollback::discard_slot(i, total_changes, areas_touched);
+                dottalk::table::settle_new_row(eng->area(i), i);
             }
 
             cli::cmdout::print_prefixed_message(

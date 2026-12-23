@@ -635,7 +635,31 @@ public:
     uint64_t recCount64() const noexcept { return _rec_count64; }
 
     bool bof() const noexcept { return _crn64 == 0 || _bof_flag; }
-    bool eof() const noexcept { return _rec_count64 == 0 || _crn64 > _rec_count64; }
+    bool eof() const noexcept {
+        return !_on_new_row && (_rec_count64 == 0 || _crn64 > _rec_count64);
+    }
+
+    // ---- A new row that is not in the file yet (AIF-184 RD2) ---------------
+    //
+    // Under TABLE ON an APPEND only stages its row; COMMIT puts it in the file.
+    // Until then the cursor can stand ON that row: every field blank, recno64()
+    // answers the buffer key, eof() is false, readCurrent() gives back the
+    // staged values (setNewRowField), and writeCurrent() refuses because there
+    // are no bytes behind the row.
+    //
+    // The area remembers the key until forgetNewRow(), so code that saves
+    // recno64() and later calls gotoRec64() with it comes back to the new row.
+    // That only answers while the key is past the end of the file: a key that
+    // another writer's record has reached means that record.
+    bool gotoNewRow(std::uint64_t key);
+    bool setNewRowField(int idx1, const std::string& stored, bool make_null = false);
+    void forgetNewRow();                          // on it: moves to end of file
+    bool onNewRow() const noexcept { return _on_new_row; }
+    std::uint64_t newRowKey() const noexcept { return _new_row64; }
+    // Can gotoRec64(recno) land? For code that saves and restores a position.
+    bool hasRecno(std::uint64_t recno) const noexcept {
+        return recno >= 1 && (recno <= _rec_count64 || recno == _new_row64);
+    }
     int  fieldCount() const { return static_cast<int>(_fields.size()); }
 
     // ---- Legacy compatibility --------------------------------------------
@@ -859,6 +883,7 @@ public:
     }
     void setRecno64(uint64_t n) noexcept {
         _crn64 = n;
+        _on_new_row = false;
         _crn = (n > static_cast<uint64_t>(std::numeric_limits<int32_t>::max()))
             ? std::numeric_limits<int32_t>::max()
             : static_cast<int32_t>(n);
@@ -934,6 +959,12 @@ private:
     // ===== Cursor state ====================================================
     int32_t  _crn{0};
     uint64_t _crn64{0};
+    uint64_t _new_row64{0};      // key of a staged new row, 0 = none (gotoNewRow)
+    bool     _on_new_row{false};
+    std::vector<std::string> _new_row_fd;    // its field values, parallel to _fd
+    std::vector<char>        _new_row_null;  // parallel to _fd_null
+    void toBlankPosition_(std::uint64_t recno);
+    bool loadNewRow_();
     bool     _bof_flag{false};   // SKIP ran before record 1 (see markBof)
     bool     _found{false};      // FOUND() (see setFound)
     uint64_t _rec_count64{0};

@@ -67,6 +67,11 @@
 //   appended row is also placed in the attached index. Graded by REGRESSION
 //   IMPORTSQL_ISO and IMPORT_INDEX.
 //
+//   DEFAULT AND REQUIRED RULES APPLY (AIF-184 RD2, 2026-12-23 PT), also to
+//   DDL CREATE ... SEED. A field with no column in the file gets its DEFAULT;
+//   a column that is there but empty keeps the blank. A REQUIRED field left
+//   blank refuses the whole file before the first row, naming line and field.
+//
 //   BLOB FIELDS (W, DQ-0084 B3, 2026-12-18 PT). The target field type
 //   decides. A W field takes a SQLite BLOB cell's bytes, or base64 text
 //   (RFC 4648, strict: a bad cell refuses the whole load, naming line,
@@ -144,6 +149,7 @@
 #include <iostream>
 #include <sstream>
 #include <initializer_list>
+#include "cli/new_row.hpp"
 #include "cli/geojson_tree.hpp"
 #include "cli/vcard_parse.hpp"
 #include "cli/gedcom_parse.hpp"
@@ -2384,8 +2390,10 @@ namespace
             std::size_t lineNumber = 0;
             std::vector<std::string> values;
             std::vector<bool> is_null;
+            std::vector<std::pair<int, std::string>> fills;   // field1 -> DEFAULT stored
         };
         std::vector<PlannedRow> plan;
+        const auto new_row_rules = dottalk::newrow::Rules::load(area);
         dottalk::importing::RoundedDatetimes roundedTimes;
 
         const std::size_t nf = area.fields().size();
@@ -2560,6 +2568,32 @@ namespace
                 std::cout << ". Nothing was imported.\n";
                 return;
             }
+
+            // AIF-184 RD2: a field the file has no column for gets its DEFAULT,
+            // and a row left without a REQUIRED value refuses the file. A column
+            // that is there gave its value, also when it is empty or NULL.
+            if (new_row_rules.any())
+            {
+                dottalk::newrow::Row whole;
+                for (std::size_t i = 0; i < row.values.size(); ++i)
+                {
+                    const int f1 = static_cast<int>(target_of[i] + 1);
+                    if (row.is_null[i]) whole.nulls.insert(f1);
+                    else whole.values[f1] = row.values[i];
+                }
+                std::vector<int> filled;
+                std::string why;
+                if (!new_row_rules.complete(whole, filled, why))
+                {
+                    std::cout << "IMPORT: REFUSED\n";
+                    std::cout << "  Line " << lineNumber << ": " << why
+                              << ". Nothing was imported.\n";
+                    return;
+                }
+                for (const int f1 : filled) row.fills.emplace_back(f1, whole.values[f1]);
+            }
+            // PER-ROW CHECKS GO HERE (foreign keys, triggers): the row is
+            // complete, the table fence is held, and nothing has been written.
             plan.push_back(std::move(row));
         }
 
@@ -2727,6 +2761,11 @@ namespace
                                   << " after " << written() << " row(s) were written\n";
                         return;
                     }
+                }
+                for (const auto& f : row.fills)
+                {
+                    if (area.fieldIsNullable(f.first)) (void)area.setFieldNull(f.first, false);
+                    (void)sink.set(f.first, f.second);
                 }
                 if (!sink.commit())
                 {
