@@ -13045,7 +13045,9 @@ bool validate_required_default(const std::string& transcript)
                     {"CODE: 1 row(s), record 1", "CODE: required value is blank",
                      "VALIDATE RULES: FAILED - RQB, 1 field(s) with a rule, 1 of 1 row(s) break one"}) ||
         !block_says(L, transcript, "REQDEF-DESC-BEGIN", "REQDEF-DESC-END",
-                    {"TXT  [default=NET 30]", "CODE  [required]"}))
+                    {"TXT  [default=NET 30]", "CODE  [required]"}) ||
+        !block_says(L, transcript, "REQDEF-DDL2-BEGIN", "REQDEF-DDL2-END",
+                    {"field QTY, \"default\" ABC: invalid numeric for field. Nothing was written."}))
         return false;
     std::cout << L << ": PASS -- " << guards.size() + 1 << " guards green; "
               << kReqdefAcceptanceExpected << " of " << marked.size()

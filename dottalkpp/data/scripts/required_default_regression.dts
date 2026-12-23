@@ -396,7 +396,7 @@ CREATE X64 RQSX (TXT C(8), CODE C(4), QTY N(4,0))
 APPEND BLANK
 ? "RQD_T43_refused_create_takes_its_rules_back:" + (RECCOUNT() = 1)
 CLOSE
-DDL CREATE DBF X64 ../systems/reqdef_fixture/dbf/RQSF.dbf FROM systems/reqdef_fixture/RQSXAD.schema.json
+DDL CREATE DBF X64 ../systems/reqdef_fixture/dbf/RQSF.dbf FROM systems/reqdef_fixture/RQSBAD.schema.json
 ? "RQD_T44_ddl_default_that_does_not_fit_refused:" + (.NOT. FILE("systems/reqdef_fixture/dbf/RQSF.dbf"))
 USE RQS
 SQLSEL INSERT INTO RQS (TXT) VALUES ('NOCODE')
