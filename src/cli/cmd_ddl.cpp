@@ -2005,6 +2005,11 @@ static std::string ddl_seed_key_repeat(const fs::path& dbf, const fs::path& sche
     if (ddl_schema_keys(schema, declared, err)) {
         for (auto& k : declared) { k.table = up(dbf.stem().string()); keys.push_back(std::move(k)); }
     }
+    // The check builds each key's index; a CREATE leaves none behind (the LMDB
+    // root here need not be the table's, and the first real check rebuilds it).
+    std::error_code kec;
+    const fs::path kix = dottalk::keys::index_root_for_dbf(dbf);
+    const bool kix_before = fs::exists(kix, kec);
     std::string why;
     for (const auto& k : keys) {
         dottalk::keys::KeyReport rep;
@@ -2019,6 +2024,7 @@ static std::string ddl_seed_key_repeat(const fs::path& dbf, const fs::path& sche
         break;
     }
     a.close();
+    if (!kix_before) fs::remove_all(kix, kec);
     return why;
 }
 
