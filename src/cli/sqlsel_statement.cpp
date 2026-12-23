@@ -8726,32 +8726,32 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                                    column_sums_exactly(source.columns[item.source_pos]);   // DQ-0235 step 2
             dottalk::expr::ExactDecimal exact_total;
             try {
-            std::unordered_set<std::string> seen_distinct;
-            for (const dottalk::TupleRow* row : group.rows) {
-                if (dottalk::is_null_cell(row->cell_kind(item.source_pos))) {
-                    ++nulls[item_index];
-                    continue;
+                std::unordered_set<std::string> seen_distinct;
+                for (const dottalk::TupleRow* row : group.rows) {
+                    if (dottalk::is_null_cell(row->cell_kind(item.source_pos))) {
+                        ++nulls[item_index];
+                        continue;
+                    }
+                    const std::string& raw = row->values[item.source_pos];
+                    // DQ-0084 B2b (ruling B-g): a BLOB's bytes are never "blank";
+                    // the empty BLOB is a value, only NULL is not.
+                    const bool blob_source = item.source_pos < source.columns.size() &&
+                                             source.columns[item.source_pos].ftype == 'W';
+                    if (!blob_source &&
+                        std::all_of(raw.begin(), raw.end(), [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; })) {
+                        ++blanks[item_index];
+                        continue;
+                    }
+                    if (item.distinct) {
+                        // A number is keyed by its value, anything else by its trimmed text.
+                        if (!seen_distinct.insert(in_probe_key(raw)).second) continue;
+                    }
+                    ++value_count;
+                    if (!streaming) values.push_back(trim(raw));
+                    else if (exact_sum) exact_total = dottalk::expr::exact_add(exact_total, exact_cell(raw));
+                    else if (item.kind != AggregateKind::Count) stream_sum += std::stod(raw);
+                    ++contributed[item_index];
                 }
-                const std::string& raw = row->values[item.source_pos];
-                // DQ-0084 B2b (ruling B-g): a BLOB's bytes are never "blank";
-                // the empty BLOB is a value, only NULL is not.
-                const bool blob_source = item.source_pos < source.columns.size() &&
-                                         source.columns[item.source_pos].ftype == 'W';
-                if (!blob_source &&
-                    std::all_of(raw.begin(), raw.end(), [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; })) {
-                    ++blanks[item_index];
-                    continue;
-                }
-                if (item.distinct) {
-                    // A number is keyed by its value, anything else by its trimmed text.
-                    if (!seen_distinct.insert(in_probe_key(raw)).second) continue;
-                }
-                ++value_count;
-                if (!streaming) values.push_back(trim(raw));
-                else if (exact_sum) exact_total = dottalk::expr::exact_add(exact_total, exact_cell(raw));
-                else if (item.kind != AggregateKind::Count) stream_sum += std::stod(raw);
-                ++contributed[item_index];
-            }
             } catch (const dottalk::expr::ExactOverflow& ex) {
                 diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: " << item.label << " failed: "
                           << ex.what() << ".\n";
