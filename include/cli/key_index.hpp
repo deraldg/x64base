@@ -115,7 +115,19 @@ struct RowValues {
     std::map<int, std::string> values;
     std::set<int> nulls;
     bool from_current = true;
+    // Fields whose value the write does not know yet (a key the append will
+    // mint): a key with such a part is not checked for this row.
+    std::set<int> unknown;
 };
+
+// A row of user values (as REPLACE, INSERT or IMPORT take them) in the stored
+// form a key reads, through the field store's own normalizer. A value the
+// normalizer refuses is kept as given (the write refuses it itself).
+RowValues user_row(const xbase::DbArea& A, const std::vector<std::pair<int, std::string>>& writes);
+// Marks as unknown each field a new row's append mints when the write leaves
+// it out (SET UNIQUE FIELD fields, and SID), so those keys are not checked
+// against a blank the row will never hold.
+void mark_minted(xbase::DbArea& A, RowValues& row);
 
 // The key bytes that row would hold, or false when the row is left out.
 bool row_key(const xbase::DbArea& A, const KeyDef& k, const RowValues& row,

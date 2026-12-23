@@ -142,6 +142,7 @@
 #include "cli/table_companions.hpp"
 #include "cli/display_catalog.hpp"
 #include "cli/key_catalog.hpp"
+#include "cli/key_index.hpp"
 #include "cli/append_support.hpp"
 #include "cli/ddl_rules.hpp"
 #include "cli/new_row.hpp"
@@ -1378,6 +1379,7 @@ static int ddl_validate_schema_v1(const fs::path& schema, const fs::path& valida
 
 static int ddl_apply_display(const fs::path& dbf, const fs::path& schema, const char* who);
 static int ddl_apply_keys(const fs::path& dbf, const fs::path& schema, const char* who);
+static std::string ddl_seed_key_repeat(const fs::path& dbf, const fs::path& schema);
 
 static int ddl_create_dbf_real(
     const fs::path&    out_dbf,
@@ -1679,6 +1681,15 @@ static int ddl_create_dbf_real(
         }
     }
 
+    // DQ-0149 K3 second part: a seed that repeats a declared key is refused,
+    // and the new table goes with it, like a refused seed.
+    if (const std::string repeat = ddl_seed_key_repeat(out_dbf, schema); !repeat.empty()) {
+        const std::error_code ec = remove_new_table();
+        std::cout << "DDL CREATE DBF: REFUSED -- " << repeat << "; the new table was removed"
+                  << (ec ? " (remove failed: " + ec.message() + ")" : std::string()) << ".\n";
+        return 1;
+    }
+
     // AIF-206: the seed source's identity (SHA-256 and byte count), hashed in
     // 1 MiB blocks after the load. Reported on the OK lines and, with EMIT
     // SIDECARS, in <T>.load.json source{}. A hash failure does not undo a load
@@ -1871,7 +1882,7 @@ static int ddl_create_dbf_real(
     // Shown only when the schema declares a key (2026-12-17), same reason.
     if (!declared_pk.empty()) {
         ok << "\n  primary_key = " << declared_pk;
-        if (declared_pk_parts.size() >= 2) ok << " (refused by REPLACE, COMMIT and SQLSEL so far)";
+        if (declared_pk_parts.size() >= 2) ok << " (repeats refused on write; APPEND not yet)";
     }
     if (emit_sidecars && !declared_relations.empty())
         ok << "\n  relations = " << declared_relations.size() << " (copied into " << table << ".ddl.json)";
@@ -1952,6 +1963,65 @@ static int ddl_apply_display(const fs::path& dbf, const fs::path& schema, const 
 // VALIDATE has already checked the shape; this checks the keys against the
 // table as written and stores them. Declared, not enforced (K3).
 // Returns 0 when stored or nothing to store, 1 on refusal.
+// The schema's "keys" list as KeyDefs (empty when it has none). False with err
+// when the schema cannot be parsed.
+static bool ddl_schema_keys(const fs::path& schema, std::vector<dottalk::keys::KeyDef>& keys,
+                            std::string& err)
+{
+    keys.clear();
+    try {
+        std::ifstream sf(schema);
+        const json j = json::parse(sf, nullptr, true, true);
+        if (!j.contains("keys") || !j["keys"].is_array()) return true;
+        for (const auto& o : j["keys"]) {
+            dottalk::keys::KeyDef k;
+            if (o.is_object() && o.contains("name") && o["name"].is_string()) k.name = up(o["name"].get<std::string>());
+            if (o.is_object() && o.contains("fields") && o["fields"].is_array()) {
+                for (const auto& f : o["fields"]) if (f.is_string()) k.fields.push_back(up(f.get<std::string>()));
+            }
+            k.origin = "DDL " + s8(schema.filename());
+            keys.push_back(std::move(k));
+        }
+    } catch (const std::exception& ex) {
+        err = std::string("schema parse failed: ") + ex.what();
+        return false;
+    }
+    return true;
+}
+
+// DQ-0149 K3 second part: the seeded rows may not repeat a declared key (the
+// multi-field primary key stamped above, or a "keys" entry). Empty when they
+// do not; otherwise the refusal text. A key part that is NULL leaves the row
+// out; a blank part is a value.
+static std::string ddl_seed_key_repeat(const fs::path& dbf, const fs::path& schema)
+{
+    if (!dottalk::keys::key_check_enabled()) return {};
+    xbase::DbArea a;
+    try { a.open(s8(dbf)); } catch (...) {}
+    if (!a.isOpen()) return {};
+    std::vector<dottalk::keys::KeyDef> keys = dottalk::keys::table_keys(a);
+    std::vector<dottalk::keys::KeyDef> declared;
+    std::string err;
+    if (ddl_schema_keys(schema, declared, err)) {
+        for (auto& k : declared) { k.table = up(dbf.stem().string()); keys.push_back(std::move(k)); }
+    }
+    std::string why;
+    for (const auto& k : keys) {
+        dottalk::keys::KeyReport rep;
+        std::string kerr;
+        if (!dottalk::keys::check_key(a, k, rep, kerr)) continue;   // the stored key reports it later
+        if (rep.duplicates.empty()) continue;
+        const auto& g = rep.duplicates.front();
+        why = std::string("23000: the seed repeats ") + (k.kind == "PRIMARY" ? "primary key " : "unique key ") +
+              k.name + " (" + dottalk::keys::join_fields(k) + ") = " +
+              (g.value.empty() ? std::string("(blank)") : g.value) + " at records ";
+        for (std::size_t i = 0; i < g.recnos.size(); ++i) why += (i ? ", " : "") + std::to_string(g.recnos[i]);
+        break;
+    }
+    a.close();
+    return why;
+}
+
 static int ddl_apply_keys(const fs::path& dbf, const fs::path& schema, const char* who)
 {
     std::vector<dottalk::keys::KeyDef> keys;
@@ -1988,7 +2058,7 @@ static int ddl_apply_keys(const fs::path& dbf, const fs::path& schema, const cha
     }
     for (const auto& k : keys) {
         std::cout << "  unique key " << k.name << " = " << dottalk::keys::join_fields(k)
-                  << " (refused by REPLACE, COMMIT and SQLSEL so far)\n";
+                  << " (repeats refused on write; APPEND not yet)\n";
     }
     std::cout << "  keys = " << written << " written, " << unchanged << " unchanged\n";
     return 0;

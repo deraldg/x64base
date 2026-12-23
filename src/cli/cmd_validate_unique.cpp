@@ -292,7 +292,7 @@ static void validate_one_key(xbase::DbArea& A, const dottalk::keys::KeyDef& k,
         return;
     }
     std::cout << "VALIDATE: Found " << rep.duplicates.size() << " duplicate value(s) on " << label
-              << among << " [" << how << "]; REPLACE, COMMIT and SQLSEL refuse a repeat, other writes not yet.\n";
+              << among << " [" << how << "]; written before the key was checked, or by APPEND, which is not checked yet.\n";
     for (const auto& g : rep.duplicates) {
         std::string recs;
         const std::size_t show = std::min<std::size_t>(g.recnos.size(), 10);
