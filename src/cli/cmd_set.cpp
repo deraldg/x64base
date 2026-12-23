@@ -158,6 +158,7 @@
 #include "xbase_error_context.hpp"   // SET ERRORSTOP -> stop_on_error[severity]
 #include "cli/table_state.hpp"
 #include "cli/xcol_store.hpp"        // SET COLUMNAR (columnar C2b-1)
+#include "cli/memory_budget.hpp"     // SET MEMORY (memory budget B3, DQ-0260)
 
 #include "help/message_catalog.hpp"
 #include "help/helpdata_messages.hpp"
@@ -1993,6 +1994,92 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
             return;
         }
         report();
+        return;
+    }
+
+    // SET MEMORY  (memory budget phase B3, owner rulings M-a..M-l 2026-12-17
+    // PT, B3 go 2026-12-22 PT; docs/maintenance/X64BASE_MEMORY_BUDGET_SCOPING_V1.md
+    // section 6). One budget per process, split into fixed shares (work 60,
+    // staging 20, buffer 10, reserve 10). REPORTING ONLY in B3: nothing obeys
+    // it yet. Shape copies SET COMMIT CHUNK: out-of-range sizes are REFUSED
+    // with the limit named, never clamped. print_line: catalog-free.
+    // @dottalk.subusage v1
+    // parent: SET
+    // sub: MEMORY
+    // category: settings
+    // tier: public
+    // status: experimental
+    // disp-style: inline
+    // handler: cmd_SET
+    // usage-access: SET USAGE
+    // brief: The engine's memory budget. AUTO (default) is 25% of physical
+    //   RAM, at least 128 MB and never more than half of RAM; <MB> sets a size
+    //   (128 MB up to physical RAM). DEFAULT restores the session default;
+    //   DEFAULT <MB>|AUTO moves it. Env DOTTALK_MEMORY_MB=<MB>|AUTO at start.
+    //   STATUS shows the shares and the limits in force. Reporting only for
+    //   now: the limits stay fixed until later steps apply the shares.
+    // usage:
+    //   SET MEMORY
+    //   SET MEMORY <MB>|AUTO
+    //   SET MEMORY DEFAULT [<MB>|AUTO]
+    //   SET MEMORY STATUS
+    //   SET MEMORY USAGE|HELP|?
+    if (opt == "MEMORY") {
+        namespace mb = cli::membudget;
+        const auto usage = [&]() {
+            cli::cmdout::print_line("Usage: SET MEMORY <MB>|AUTO|DEFAULT [<MB>|AUTO]|STATUS   (MB "
+                                    + std::to_string(mb::kMinMb) + ".." + std::to_string(mb::max_mb())
+                                    + "; default AUTO = 25% of RAM, max half)");
+        };
+        const auto parse_mb = [](const std::string& u, std::uint64_t& out) -> bool {
+            if (u.empty() || u.size() > 9) return false;
+            std::uint64_t n = 0;
+            for (char c : u) { if (c < '0' || c > '9') return false; n = n * 10 + static_cast<std::uint64_t>(c - '0'); }
+            out = n;
+            return true;
+        };
+        std::string tok;
+        if (!(args >> tok)) { cli::cmdout::print_line(mb::summary_line()); return; }
+        const std::string up = up_copy(tok);
+        std::string extra;
+        const auto trailing = [&]() -> bool {
+            if (args >> extra) { usage(); return true; }
+            return false;
+        };
+        if (up == "STATUS" || up == "CHECK") {
+            if (trailing()) return;
+            for (const auto& line : mb::status_lines()) cli::cmdout::print_line(line);
+            return;
+        }
+        if (up == "USAGE" || up == "HELP" || up == "?") { usage(); return; }
+        if (up == "AUTO") {
+            if (trailing()) return;
+            mb::set_auto();
+            cli::cmdout::print_line(mb::summary_line());
+            return;
+        }
+        std::string why;
+        if (up == "DEFAULT") {
+            std::string dtok;
+            if (!(args >> dtok)) {
+                mb::restore_default();
+                cli::cmdout::print_line(mb::summary_line());
+                return;
+            }
+            if (trailing()) return;
+            const std::string dup = up_copy(dtok);
+            std::uint64_t n = 0;
+            if (dup == "AUTO") mb::set_default_auto();
+            else if (!parse_mb(dtok, n)) { usage(); return; }
+            else if (!mb::set_default_mb(n, why)) { cli::cmdout::print_line(why); return; }
+            cli::cmdout::print_line(mb::summary_line());
+            return;
+        }
+        std::uint64_t n = 0;
+        if (!parse_mb(tok, n)) { usage(); return; }
+        if (trailing()) return;
+        if (!mb::set_mb(n, why)) { cli::cmdout::print_line(why); return; }
+        cli::cmdout::print_line(mb::summary_line());
         return;
     }
 
