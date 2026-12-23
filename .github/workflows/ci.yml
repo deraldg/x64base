@@ -104,6 +104,22 @@ jobs:
           key: vcpkg2-${{ runner.os }}-${{ github.job }}-${{ hashFiles('vcpkg.json') }}
           restore-keys: |
             vcpkg2-${{ runner.os }}-${{ github.job }}-
+      # git.openldap.org refuses the shared runners often (HTTP 429), and one refusal
+      # fails the configure. OpenLDAP's GitHub mirror serves the same archive byte for
+      # byte (same SHA512 as vcpkg's portfile, checked here and again by vcpkg), so fetch
+      # it first under the name vcpkg looks for. If this fails, vcpkg asks the
+      # original host. An LMDB version change needs the name and SHA512 here changed.
+      - name: Fetch the LMDB source from the GitHub mirror
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $f = Join-Path $env:VCPKG_DOWNLOADS 'openldap-openldap-LMDB_0.9.33.tar.gz'
+          if (-not (Test-Path $f)) {
+            Invoke-WebRequest 'https://github.com/openldap/openldap/archive/refs/tags/LMDB_0.9.33.tar.gz' -OutFile "$f.tmp" -MaximumRetryCount 4 -RetryIntervalSec 10
+            $want = '57404b35adb5136fcdf60552c2dd2626b9753868f2707d3279725e08145cee3be0d311189b2c6ef6879f25cf09962e6b423c70c8a2e09ef1b368948e873d92b5'
+            if ((Get-FileHash "$f.tmp" -Algorithm SHA512).Hash -eq $want) { Move-Item "$f.tmp" $f }
+            else { Remove-Item "$f.tmp"; Write-Warning 'LMDB mirror archive has a different SHA512; not used.' }
+          }
       - name: Initialize current MSVC environment
         uses: ilammy/msvc-dev-cmd@v1
       - name: Configure
@@ -161,6 +177,22 @@ jobs:
           key: vcpkg2-${{ runner.os }}-${{ github.job }}-${{ hashFiles('vcpkg.json') }}
           restore-keys: |
             vcpkg2-${{ runner.os }}-${{ github.job }}-
+      # git.openldap.org refuses the shared runners often (HTTP 429), and one refusal
+      # fails the configure. OpenLDAP's GitHub mirror serves the same archive byte for
+      # byte (same SHA512 as vcpkg's portfile, checked here and again by vcpkg), so fetch
+      # it first under the name vcpkg looks for. If this fails, vcpkg asks the
+      # original host. An LMDB version change needs the name and SHA512 here changed.
+      - name: Fetch the LMDB source from the GitHub mirror
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $f = Join-Path $env:VCPKG_DOWNLOADS 'openldap-openldap-LMDB_0.9.33.tar.gz'
+          if (-not (Test-Path $f)) {
+            Invoke-WebRequest 'https://github.com/openldap/openldap/archive/refs/tags/LMDB_0.9.33.tar.gz' -OutFile "$f.tmp" -MaximumRetryCount 4 -RetryIntervalSec 10
+            $want = '57404b35adb5136fcdf60552c2dd2626b9753868f2707d3279725e08145cee3be0d311189b2c6ef6879f25cf09962e6b423c70c8a2e09ef1b368948e873d92b5'
+            if ((Get-FileHash "$f.tmp" -Algorithm SHA512).Hash -eq $want) { Move-Item "$f.tmp" $f }
+            else { Remove-Item "$f.tmp"; Write-Warning 'LMDB mirror archive has a different SHA512; not used.' }
+          }
       - name: Install native build prerequisites
         run: |
           sudo apt-get update
