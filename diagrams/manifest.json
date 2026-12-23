@@ -163,6 +163,14 @@
       "upstream_authority": "ccode:labtalk/diagrams/x64base_suite_map_v1.mmd",
       "truth_status": "source-derived",
       "review_status": "review-needed"
+    },
+    {
+      "id": "xbase-family-v1",
+      "source": "diagrams/sources/xbase_family_v1.mmd",
+      "output": "public/images/engine/xbase-family-v1.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/xbase_family_v1.mmd",
+      "truth_status": "source-cited",
+      "review_status": "review-needed"
     }
   ]
 }
