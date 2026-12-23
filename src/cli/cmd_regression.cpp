@@ -371,7 +371,8 @@ enum class RegressionValidator {
     LockEscalateV1,       // 2026-12-21 SQLSEL row-lock escalation + SET LOCKESCALATE (DQ-0225)
     KeysPolicyV1,         // 2026-12-22 what a key must make true on every write (DQ-0149 K0)
     WorkspaceViewsV1,     // 2026-12-22 VIEW: saved SELECTs of a workspace, read by SQLSEL (DQ-0263)
-    WorkspaceViewsSaveV1  // 2026-12-22 views in the workspace file, memo and minidb (DQ-0263 step 2)
+    WorkspaceViewsSaveV1, // 2026-12-22 views in the workspace file, memo and minidb (DQ-0263 step 2)
+    CascadeViewsV1        // 2026-12-22 Cascade ERP views live against stored rows (DQ-0263 step 3)
 };
 
 struct RegressionSpec {
@@ -495,7 +496,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 239> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 240> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2675,6 +2676,15 @@ constexpr std::array<RegressionSpec, 239> kRegressionSpecs{{
         false,
         true,
         RegressionValidator::WorkspaceViewsSaveV1,
+        true    // VIEW and SQLSEL print through cli::cmdout
+    },
+    {
+        "CASCADE_VIEWS",
+        "cascade_views_regression.dts",
+        "CASCADE ERP'S VIEWS, LIVE (2026-12-22 PT, DQ-0263 step 3). systems/cascade_erp/scripts/cascade_erp_views.dts adds six of the nine SQLite views as VIEWs over the Cascade tables; each is compared with the CASCADE_v_* table of rows copied from SQLite, by EXCEPT both ways. CV-V1..CV-V5 (27, 14, 14, 5 and 12 rows) do not differ. CV-V6 v_Work_Order_Status differs in two rows, on purpose: two work orders have no sales order, the live view gives NULL as SQLite does, and the stored C field holds a blank; with NULL read as '' none of the 6 rows differs. That arm also shows the comparison can fail. CV-V7 groups a view over a view and its stored copy alike. READ-ONLY. NOT covered: v_AP_Aging and v_AR_Aging (julianday) and v_Three_Way_Match (a column its GROUP BY lacks). Explicit-run.",
+        false,
+        false,
+        RegressionValidator::CascadeViewsV1,
         true    // VIEW and SQLSEL print through cli::cmdout
     }
 }};
@@ -15652,6 +15662,59 @@ bool validate_workspace_views_save(const std::string& transcript)
     return true;
 }
 
+bool validate_cascade_views(const std::string& transcript)
+{
+    const char* label = "CASCADE_VIEWS";
+    std::vector<std::string> lines;
+    const auto fail = [&](const std::string& why) {
+        std::cout << label << ": FAIL -- " << why << "\n";
+        return false;
+    };
+    const auto block = [&](const std::string& id) {
+        std::string error;
+        lines.clear();
+        return transcript_block(transcript, id + "-BEGIN", id + "-END", lines, error) || fail(error);
+    };
+    const auto times = [&](const std::string& want) { return std::count(lines.begin(), lines.end(), want); };
+    const auto except = [](int rows, int differ) {
+        const std::string n = std::to_string(rows);
+        return "SQLSEL: EXCEPT set operation -- left=" + n + ", right=" + n + ", output=" +
+               std::to_string(differ) + ".";
+    };
+
+    struct Same { const char* id; const char* view; int rows; };
+    static constexpr std::array<Same, 5> same{{
+        {"CV-V1", "v_Available_Stock", 27},
+        {"CV-V2", "v_Reorder_Alert", 14},
+        {"CV-V3", "v_BOM_Explosion", 14},
+        {"CV-V4", "v_Open_Sales_Orders", 5},
+        {"CV-V5", "v_Trial_Balance", 12}
+    }};
+    for (const Same& s : same) {
+        if (!block(s.id)) return false;
+        const std::string ran = "SQLSEL: view " + std::string(s.view) + " run once -- " +
+                                std::to_string(s.rows) + " row(s), kept in memory for the statement.";
+        if (times(ran) != 2) return fail(std::string(s.id) + " did not run " + s.view + " with " +
+                                         std::to_string(s.rows) + " rows, twice");
+        if (times(except(s.rows, 0)) != 2) return fail(std::string(s.id) + " " + s.view + " differs from its stored rows");
+    }
+
+    if (!block("CV-V6")) return false;
+    if (times(except(6, 2)) != 1 ||
+        times("4 | WO-260004 | PDU-100 | Precision Drive Unit PDU-100 | 4.0 | 2.0 | 0.0 | IN_PROGRESS | 2026-03-08 | 2026-04-08 | .NULL.") != 1 ||
+        times("5 | WO-260005 | RP-200 | Rotary Pump RP-200 | 5.0 | 5.0 | 0.0 | COMPLETED | 2026-02-20 | 2026-03-10 | .NULL.") != 1)
+        return fail("CV-V6 the two work orders with no sales order are not the only rows that differ");
+    if (times(except(6, 0)) != 2) return fail("CV-V6 v_Work_Order_Status differs from its stored rows beyond the NULLs");
+
+    if (!block("CV-V7")) return false;
+    for (const char* row : {"FINISHED | 6", "MRO | 2", "RAW | 6"})
+        if (times(row) != 2) return fail("CV-V7 the live and stored groups are not both: " + std::string(row));
+
+    std::cout << label << ": PASS -- six Cascade views run live equal their stored rows both ways (27, 14, 14, 5, 12, 6); "
+                 "the only difference is two NULLs the stored copy holds as blanks\n";
+    return true;
+}
+
 bool validate_command_registry(const std::string& transcript)
 {
     const char* label = "COMMAND_REGISTRY";
@@ -16918,6 +16981,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_optimize_report(transcript);
         case RegressionValidator::SortRowRulesV1:
             return validate_sort_row_rules(transcript);
+        case RegressionValidator::CascadeViewsV1:
+            return validate_cascade_views(transcript);
         case RegressionValidator::WorkspaceViewsSaveV1:
             return validate_workspace_views_save(transcript);
         case RegressionValidator::WorkspaceViewsV1:

@@ -1,0 +1,36 @@
+* cascade_erp_views.dts -- six of Cascade's nine views as live views (DQ-0263).
+* Opens the tables they read and adds each view to the current workspace. A
+* view runs its SELECT each time it is read, so it follows the tables. The
+* CASCADE_v_* tables in dbf/ are copies made at build time and do not.
+* Source: the CREATE VIEW text in sqlite/schema.sql, table names prefixed.
+* Run from the data root, in a workspace with none of these tables open:
+*   DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_views.dts
+*   SQLSEL SELECT * FROM v_Reorder_Alert
+*   WORKSPACE SAVE <name>       keeps the tables and the views together
+* The other three: v_AP_Aging and v_AR_Aging need the SQLite function
+* julianday, and v_Three_Way_Match selects a column its GROUP BY lacks, which
+* SQLSEL refuses.
+
+SET PATH DBF systems/cascade_erp/dbf
+SET PATH INDEXES systems/cascade_erp/indexes
+SET PATH LMDB systems/cascade_erp/lmdb
+
+USE CASCADE_Items IN FREE
+USE CASCADE_Warehouses IN FREE
+USE CASCADE_Stock_Levels IN FREE
+USE CASCADE_BOM_Headers IN FREE
+USE CASCADE_BOM_Details IN FREE
+USE CASCADE_Sales_Orders IN FREE
+USE CASCADE_Customers IN FREE
+USE CASCADE_Employees IN FREE
+USE CASCADE_GL_Accounts IN FREE
+USE CASCADE_GL_Journal IN FREE
+USE CASCADE_Work_Orders IN FREE
+
+VIEW ADD v_Available_Stock AS SELECT i.Item_ID, i.SKU, i.Description, i.Item_Type, w.Warehouse_Code, w.Warehouse_Name, s.Bin_Location, s.Qty_OnHand, s.Qty_Committed, s.Qty_OnOrder, (s.Qty_OnHand - s.Qty_Committed) AS Available, i.Reorder_Point, i.Reorder_Qty FROM CASCADE_Stock_Levels s JOIN CASCADE_Items i ON i.Item_ID = s.Item_ID JOIN CASCADE_Warehouses w ON w.Warehouse_ID = s.Warehouse_ID
+VIEW ADD v_Reorder_Alert AS SELECT * FROM v_Available_Stock WHERE Reorder_Point IS NOT NULL AND Available <= Reorder_Point
+VIEW ADD v_BOM_Explosion AS SELECT bh.BOM_ID, parent.SKU AS Parent_SKU, parent.Description AS Parent_Description, bh.Revision, bd.Sequence, comp.SKU AS Component_SKU, comp.Description AS Component_Description, bd.Qty_Per, bd.UOM, bd.Scrap_Pct FROM CASCADE_BOM_Headers bh JOIN CASCADE_Items parent ON parent.Item_ID = bh.Item_ID JOIN CASCADE_BOM_Details bd ON bd.BOM_ID = bh.BOM_ID JOIN CASCADE_Items comp ON comp.Item_ID = bd.Component_Item_ID
+VIEW ADD v_Open_Sales_Orders AS SELECT so.SO_ID, so.SO_Number, so.Order_Date, so.Required_Date, so.Status, c.Customer_Code, c.Customer_Name, e.Employee_Code AS Sales_Rep_Code, e.First_Name || ' ' || e.Last_Name AS Sales_Rep, so.Total_Amount FROM CASCADE_Sales_Orders so JOIN CASCADE_Customers c ON c.Customer_ID = so.Customer_ID LEFT JOIN CASCADE_Employees e ON e.Employee_ID = so.Sales_Rep_ID WHERE so.Status NOT IN ('CLOSED','CANCELLED')
+VIEW ADD v_Trial_Balance AS SELECT a.Account_Code, a.Account_Name, a.Account_Type, a.Normal_Balance, COALESCE(SUM(j.Debit),0.0) AS Total_Debit, COALESCE(SUM(j.Credit),0.0) AS Total_Credit, COALESCE(SUM(j.Debit),0.0) - COALESCE(SUM(j.Credit),0.0) AS Net FROM CASCADE_GL_Accounts a LEFT JOIN CASCADE_GL_Journal j ON j.Account_ID = a.Account_ID GROUP BY a.Account_ID, a.Account_Code, a.Account_Name, a.Account_Type, a.Normal_Balance
+VIEW ADD v_Work_Order_Status AS SELECT wo.WO_ID, wo.WO_Number, i.SKU, i.Description, wo.Qty_Ordered, wo.Qty_Completed, wo.Qty_Scrapped, wo.Status, wo.Start_Date, wo.Due_Date, so.SO_Number FROM CASCADE_Work_Orders wo JOIN CASCADE_Items i ON i.Item_ID = wo.Item_ID LEFT JOIN CASCADE_Sales_Orders so ON so.SO_ID = wo.SO_ID
+VIEW LIST
