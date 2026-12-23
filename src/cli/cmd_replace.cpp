@@ -147,6 +147,7 @@
 
 #include "cli/expr/fn_string.hpp"
 #include "cli/expr/fn_date.hpp"
+#include "cli/expr/exact_decimal.hpp"
 #include "cli/expr/exact_number.hpp"
 #include "cli/expr/rhs_eval.hpp"
 #include "cli/expr/value_eval.hpp"
@@ -489,6 +490,7 @@ static std::string evaluate_replace_value(xbase::DbArea& A, const std::string& v
                 break;
 
             case dottalk::expr::EvalValue::K_Number: {
+                if (!ev.digits.empty()) { user_value = ev.digits; break; }   // DQ-0235: the exact value
                 // Canonical engine form, locale-independent.  The process/global
                 // locale can group thousands (e.g. "50,000,000"), which then fails
                 // I-field int32 parsing and D-field YYYYMMDD parsing.  std::to_string
@@ -530,6 +532,8 @@ static std::string evaluate_replace_value(xbase::DbArea& A, const std::string& v
             default:
                 break;
         }
+    } else if (dottalk::expr::is_exact_overflow(ev)) {
+        throw dottalk::expr::ExactOverflow();
     } else {
         std::string legacy_value;
         if (eval_legacy_replace_expr(A, value_raw, legacy_value)) {
@@ -793,7 +797,13 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
 
         if (null_value) { plan.emplace_back(rn, std::string{}); continue; }
 
-        const std::string user_value = evaluate_replace_value(A, value_raw);
+        std::string user_value;
+        try {
+            user_value = evaluate_replace_value(A, value_raw);
+        } catch (const dottalk::expr::ExactOverflow& ex) {
+            scoped_refuse("record " + std::to_string(rn) + ": " + ex.what());
+            return;
+        }
         std::string normalized, err;
         if (!cli_currency::validate_and_normalize_currency_pair_field(A, field1, user_value, normalized, err)) {
             scoped_refuse("record " + std::to_string(rn) + ": " + err);
@@ -1017,7 +1027,15 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
         }
     }
 
-    std::string user_value = blob_valued ? value_raw : evaluate_replace_value(A, value_raw);
+    std::string user_value;
+    try {
+        user_value = blob_valued ? value_raw : evaluate_replace_value(A, value_raw);
+    } catch (const dottalk::expr::ExactOverflow& ex) {
+        cli::cmdout::print_prefixed_message(
+            "REPLACE", dottalk::helpdata::MessageId::ReplaceDetailText,
+            {{"detail", std::string(ex.what()) + "; nothing written."}});
+        return;
+    }
 
     std::string stored_value = user_value;
     std::string memo_err;
