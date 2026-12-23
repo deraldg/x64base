@@ -497,11 +497,12 @@ struct RegressionSpec {
     bool requires_owner_session = false;
 };
 
-// SIZE IS HAND-MAINTAINED. Adding a row without bumping this count is a hard
-// compile error ("too many initializers"), which is the safe failure -- but it
-// is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
-// Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 244> kRegressionSpecs{{
+// THE COMPILER COUNTS THE ROWS (owner go 2026-12-22 PT, batches of pull requests).
+// Until then this was a std::array with a hand-kept size: two pull requests that
+// each added a spec merged cleanly and then broke the build. To add a regression,
+// add its row; there is no number to raise. tools/reports/regression_index.py
+// reads this table, so keep its opening line and its closing "};" line as they are.
+constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2728,18 +2729,7 @@ constexpr std::array<RegressionSpec, 244> kRegressionSpecs{{
         RegressionValidator::DescribeViewV1,
         true    // DESCRIBE prints through cli::cmdout
     }
-}};
-
-// THE COUNT ABOVE IS HAND-MAINTAINED, and two PRs that each add one spec
-// against the same base merge cleanly and leave it one short (2026-12-15:
-// PR 276 DESCRIBE_FIT + PR 281 TBLNAMELEN -> MSVC C2078 "too many
-// initializers" on development). Too MANY entries is that compile error.
-// Too FEW is silent -- the trailing slots are value-initialised to a spec
-// with no name -- so this assert turns it into a compile error too. When
-// you add a spec, bump the count; when two lanes do, the second merge fails
-// here or at C2078 instead of shipping an empty spec.
-static_assert(kRegressionSpecs.back().name != nullptr,
-              "kRegressionSpecs: the declared count is larger than the number of entries");
+};
 
 std::string trim_copy(std::string s)
 {

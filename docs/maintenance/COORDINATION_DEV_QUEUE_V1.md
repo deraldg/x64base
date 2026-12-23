@@ -60,7 +60,8 @@ IMPORT count now reads "expected 3 IMPORT lines" where it read "three".
 ## 4. The item file and the tables (Q1)
 
 `coordination/DEV_QUEUE.csv` (ASCII, one row per item, edited only by pull
-request; `python tools/git/dev_queue.py lint` checks it):
+request, normally by a batch that writes the rows its PRs ask for in their bodies:
+`AI_LANE_BRANCH_PR_WORKFLOW_V1.md`, "Batches"; `python tools/git/dev_queue.py lint` checks it):
 
 | Column | Meaning |
 | --- | --- |

@@ -26,9 +26,10 @@ import pr_queue as pq  # noqa: E402
 ENTRY = '    {\n        "%s",\n        "x.dts",\n        "Summary.",\n        false,\n        false\n    },\n'
 
 
-def table(*names, count=None):
-    return ("constexpr std::array<RegressionSpec, %d> kRegressionSpecs{{\n" % (count or len(names))
-            + "".join(ENTRY % n for n in names) + "\n}};\n")
+def table(*names, old=False):
+    head, tail = (("constexpr std::array<RegressionSpec, %d> kRegressionSpecs{{\n" % len(names), "\n}};\n")
+                  if old else ("constexpr RegressionSpec kRegressionSpecs[] = {\n", "\n};\n"))
+    return head + "".join(ENTRY % n for n in names) + tail
 
 
 class RenderTests(unittest.TestCase):
@@ -70,11 +71,12 @@ class SpecTests(unittest.TestCase):
         self.run_git("commit", "-q", "-m", "x")
         return mn.git(self.root, "rev-parse", "HEAD").strip()
 
-    def test_added_spec_is_named_with_the_count(self):
-        a = mn.specs_at(self.root, self.commit(table("A", "B")))
+    def test_added_spec_is_named(self):
+        # the lane was cut before the compiler counted the table, and ends after it
+        a = mn.specs_at(self.root, self.commit(table("A", "B", old=True)))
         b = mn.specs_at(self.root, self.commit(table("A", "NEW", "B")))
-        self.assertEqual(a, (["A", "B"], 2))
-        self.assertIn("yes, NEW (count 2 -> 3;", mn.spec_line(a, b))
+        self.assertEqual(a, ["A", "B"])
+        self.assertEqual(mn.spec_line(a, b), "yes, NEW")
         self.assertEqual(mn.spec_line(b, b), "no")
 
     def test_unreadable_table_is_an_error_not_a_no(self):
@@ -85,7 +87,7 @@ class SpecTests(unittest.TestCase):
         (self.root / "page.mdx").write_text("x")
         self.run_git("add", "-A")
         self.run_git("commit", "-q", "-m", "x")
-        self.assertEqual(mn.specs_at(self.root, "HEAD"), ([], 0))
+        self.assertEqual(mn.specs_at(self.root, "HEAD"), [])
 
 
 if __name__ == "__main__":
