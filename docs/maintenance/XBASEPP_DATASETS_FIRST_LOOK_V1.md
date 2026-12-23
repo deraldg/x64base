@@ -133,6 +133,13 @@ keeps the stored bytes, because its columns are counted in bytes. A SQLSEL
 expression has no one table, so its text is read in the page of the first table
 in the statement. The Turbo Vision and GUI windows are unchanged.
 
+The ODBC driver and the SQL server (step 3, owner 2026-12-22 PT "Fix both now")
+use the same rule for the text they hand to a client; both used to read every
+table as Windows-1252. The driver also has to go the other way: a Unicode
+parameter is stored in the table's page (`encode()`), and one compared with `=`
+or `<>` is tried in the page's bytes and in UTF-8, because Access finds a row
+again by its old values. Released drivers up to 0.3.9 do not have this.
+
 Limits: searches, indexes and writes still use the stored bytes, so typing
 `Forets` with its accent does not find a row stored in Windows-1252, and
 REPLACE stores what was typed (UTF-8). Code: `include/xbase/code_page.hpp`;

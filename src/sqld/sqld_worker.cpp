@@ -577,6 +577,12 @@ bool Conversation::on_query(const xwp::Query& q) {
     for (std::size_t i = 0; i < st_.result.columns.size(); ++i) {
         const auto& c = st_.result.columns[i];
         values::SourceType t{c.ftype, c.flen, c.fdec};
+        // DQ-0243: a plain column is read as its own table says, an expression
+        // as the statement's first table does.
+        const auto* origin = dottalk::column_source(c.source);
+        const std::string& text_table = origin ? origin->path : session_->last_select_text_table();
+        if (!text_table.empty()) t.page = xbase::codepage::table_page(text_table);
+        t.computed = origin == nullptr;
         xwp::Column col = values::describe(t);
         col.name = c.name;
         col.table = i < tables.size() ? tables[i] : std::string();
@@ -686,10 +692,13 @@ bool Conversation::send_generated_keys(std::uint32_t stmt, const std::string& ta
         for (const auto& f : session_->describe_table(table)) if (f.primary) keys.push_back(f);
     } catch (...) { keys.clear(); }
     if (keys.empty()) return true;
+    xbase::codepage::TablePage text_page;
+    try { text_page = session_->text_page(table); } catch (...) {}
     std::vector<xwp::Column> cols;
     std::vector<values::SourceType> src;
     for (const auto& k : keys) {
         values::SourceType t{k.type, static_cast<int>(k.length), static_cast<int>(k.decimals)};
+        t.page = text_page;
         xwp::Column c = values::describe(t);
         c.name = k.name; c.table = table;
         cols.push_back(c); src.push_back(t);

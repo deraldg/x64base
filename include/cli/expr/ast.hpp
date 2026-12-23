@@ -20,6 +20,8 @@
 
 namespace dottalk { namespace expr {
 
+struct ExactDecimal;   // cli/expr/exact_decimal.hpp
+
 // SQL NULL IN FLIGHT (AIF-169 item 4, 2026-11-28). An expression whose value is
 // SQL NULL throws this rather than returning a string, because every string --
 // "" included -- is a VALUE here: owner ruling 2026-11-28, "blank is a value,
@@ -83,18 +85,21 @@ struct LitString : Expr {
     std::string evalString(const RecordView&) const override { return v; }
 };
 
+// How a number literal prints (eval.cpp).
+std::string number_literal_text(double v, const std::string& written);
+
 struct LitNumber : Expr {
     double v;
     // DQ-0250: the digits as written ("123456789012345672", "-0.5"), kept so a
-    // comparison can be exact where a double cannot. Empty for a worked-out
-    // constant (1/3), which has only its double.
+    // comparison can be exact where a double cannot. A folded constant keeps
+    // its exact digits too (0.1*3 is "0.3", DQ-0235); empty for a quotient
+    // (1/3), which has only its double.
     std::string text;
     explicit LitNumber(double d) : v(d) {}
     LitNumber(double d, std::string written) : v(d), text(std::move(written)) {}
     bool eval(const RecordView&) const override { return v != 0.0; }
-    std::string evalString(const RecordView&) const override {
-        return std::to_string(v);
-    }
+    // At least six decimals, more when the digits written have more.
+    std::string evalString(const RecordView&) const override { return number_literal_text(v, text); }
 };
 
 struct LitBool : Expr {
@@ -214,6 +219,20 @@ struct Arith : Expr {
     enum class DateArith { None, Days, Date, Stamp };
     DateArith date_kind(const RecordView& rv) const;
 };
+
+// ---------- Exact decimals (DQ-0235 step 1, owner "approved" 2026-12-22 PT) ----------
+// The exact value of e, or false when it only has a double. Exact: a number as
+// written, an N, Y or I field, ROUND and CAST AS DECIMAL / INT, + - * over
+// exact operands, and CASE / COALESCE when the value they take is exact. F and
+// B fields, quotients and every other function are floating point, and a
+// floating operand makes the result floating. Past 38 digits this throws
+// ExactOverflow. The values above go through here on their own (evalNumber,
+// evalString), so a caller needs it only to keep the digits.
+bool exact_number(const RecordView& rv, const Expr* e, ExactDecimal& out);
+
+// The same question asked of the types alone, for a computed column's header:
+// true when every row's value of e is exact.
+bool exact_number_type(const RecordView& rv, const Expr* e);
 
 // DQ-0116: true when e is an INTERVAL shift (an interval Arith or an interval
 // GOMONTH) whose base is a date-time, so its value is a date-time

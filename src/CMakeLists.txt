@@ -807,6 +807,14 @@ if (BUILD_TESTING)
     ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
   target_compile_features(dottalkpp_function_signature_test PRIVATE cxx_std_17)
   add_test(NAME dottalkpp_function_signature_test COMMAND dottalkpp_function_signature_test)
+  # DQ-0069: a command's usage line either reads completely, as words and
+  # blanks, or is refused with a reason.
+  add_executable(dottalkpp_usage_line_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_usage_line.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/usage_line.cpp)
+  target_include_directories(dottalkpp_usage_line_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_usage_line_test PRIVATE cxx_std_17)
+  add_test(NAME dottalkpp_usage_line_test COMMAND dottalkpp_usage_line_test)
   # AIF-201 D4 (DQ-0012): what DESCRIBE EXPR says an expression returns, held
   # against the evaluator's own answers.
   add_executable(dottalkpp_expression_type_test
@@ -834,6 +842,11 @@ if (BUILD_TESTING)
   target_include_directories(dottalkpp_exact_number_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
   target_compile_features(dottalkpp_exact_number_test PRIVATE cxx_std_17)
   add_test(NAME dottalkpp_exact_number_test COMMAND dottalkpp_exact_number_test)
+  # DQ-0235 step 1: exact decimal arithmetic; the cases are Python's answers.
+  add_executable(dottalkpp_exact_decimal_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_exact_decimal.cpp)
+  target_include_directories(dottalkpp_exact_decimal_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_exact_decimal_test PRIVATE cxx_std_17)
+  add_test(NAME dottalkpp_exact_decimal_test COMMAND dottalkpp_exact_decimal_test)
   # DQ-0250 step 2: the 8-byte index key of a T field (xindex/datetime_key.hpp).
   add_executable(dottalkpp_datetime_key_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_datetime_key.cpp)
   target_link_libraries(dottalkpp_datetime_key_test PRIVATE xbase)

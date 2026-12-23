@@ -9,21 +9,12 @@
 
 #include "cli/ask.hpp"
 #include "cli/prompt_policy.hpp"
+#include "cli/console_secret.hpp"
 
 #include <cctype>
 #include <cstdio>
 #include <iostream>
 #include <string>
-
-#if defined(_WIN32)
-  #include <io.h>
-  #define DOTTALK_ISATTY _isatty
-  #define DOTTALK_FILENO _fileno
-#else
-  #include <unistd.h>
-  #define DOTTALK_ISATTY isatty
-  #define DOTTALK_FILENO fileno
-#endif
 
 namespace cli::ask {
 
@@ -101,8 +92,15 @@ void say_accepted(const Ask& a) {
 
 } // namespace
 
+// A human at a console, by the same three tests the no-echo secret prompt
+// uses (cli::console::can_prompt_for_secret, console_secret.cpp): no DOTSCRIPT
+// running, std::cin still reading what it read at start-up (not a --script
+// file), and stdin a real console. The tty test alone was wrong on Windows:
+// _isatty() is true for the NUL device a tool-launched run gets, so a script
+// run there asked its questions (found by the AGENT_MERMAID Windows check,
+// AGM-T5, 2026-12-22 PT).
 bool console_available() {
-    return DOTTALK_ISATTY(DOTTALK_FILENO(stdin)) != 0;
+    return cli::console::can_prompt_for_secret();
 }
 
 Answer ask(const Ask& a) {
