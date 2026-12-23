@@ -1,0 +1,96 @@
+* ============================================================
+* TUPEXPORT REGRESSION v1 (2026-12-23, DQ-0069 step 4)
+*
+* WHY THIS EXISTS. TUPEXPORT had no spec of its own. It wrote a blank column
+* for a misspelled field, an empty file for a FOR on a field outside the tuple
+* spec, and dropped the backslashes of a quoted Windows path.
+*
+* READ RULE. TupExportV1 grades the exact blocks TE-T1 .. TE-T4 and the files
+* read back from DATA/tmp. A missing block is a failure.
+*
+* STALE-FILE GUARD. Each path is first written by a decoy export (field NUM).
+* tupexport_kept.csv keeps its decoy on purpose: the refused exports after it
+* must leave it alone.
+*
+* NOT CLAIMED: text in other code pages (CODE_PAGE_OUT), keyed hops (REL_SEEK),
+* and output order under an active index.
+*
+* Disposable SANDBOX tables TEPAR and TECHD, erased at both ends; writes
+* DATA/tmp/tupexport*.csv; mints no catalog row.
+* ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+WORKSPACE CLOSE ALL
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+ERASE tepar CONFIRM
+ERASE techd CONFIRM
+
+FORMULA "TUPEXPORT-REGRESSION-BEGIN"
+
+* --- T1: no table open, the usage text, and a format it does not write. ----
+FORMULA "TE-T1-BEGIN"
+TUPEXPORT CSV tmp/tupexport_all.csv
+TUPEXPORT USAGE
+FORMULA "TE-T1-END"
+
+SELECT 1
+CREATE X64 TEPAR (MID C(4), MNAME C(12))
+APPEND
+REPLACE MID WITH "M1"
+REPLACE MNAME WITH "CS"
+APPEND
+REPLACE MID WITH "M2"
+REPLACE MNAME WITH "Art, fine"
+SELECT 2
+CREATE X64 TECHD (NUM N(4,0), LNAME C(10), MID C(4))
+APPEND
+REPLACE NUM WITH 1
+REPLACE LNAME WITH "Able"
+REPLACE MID WITH "M1"
+APPEND
+REPLACE NUM WITH 2
+REPLACE LNAME WITH "Baker"
+REPLACE MID WITH "M2"
+APPEND
+REPLACE NUM WITH 3
+REPLACE LNAME WITH "Cole"
+REPLACE MID WITH "M1"
+SET RELATION TO MID INTO TEPAR
+GO 2
+TUPEXPORT CSV tmp/tupexport_all.csv NUM
+TUPEXPORT CSV "tmp/tupexport some.csv" NUM
+TUPEXPORT CSV tmp/tupexport_rel.csv NUM
+TUPEXPORT CSV tmp/tupexport_kept.csv NUM
+TUPEXPORT CSV tmp/tupexport_none.csv NUM
+
+* --- T2: what is written, and the record restored. A comma in a value is
+* quoted; a quoted path keeps its space. ------------------------------------
+FORMULA "TE-T2-BEGIN"
+TUPEXPORT CSV tmp/tupexport_all.csv
+TUPEXPORT CSV "tmp/tupexport some.csv" FIELDS LNAME,NUM FOR NUM > 1
+TUPEXPORT CSV tmp/tupexport_rel.csv TECHD.LNAME,TEPAR.MNAME
+TUPEXPORT CSV tmp/tupexport_none.csv NUM FOR NUM > 99
+FORMULA "TE-T2-END"
+
+* --- T3: refusals. None of them may touch the file it names. ---------------
+FORMULA "TE-T3-BEGIN"
+TUPEXPORT CSV tmp/tupexport_kept.csv LNAME,NOSUCH
+TUPEXPORT CSV tmp/tupexport_kept.csv LNAME FOR NUM > 1
+TUPEXPORT CSV tmp/tupexport_kept.csv TECHD.*,TEPAR.* FOR MID = "M1"
+TUPEXPORT JSON tmp/tupexport_kept.csv
+FORMULA "TE-T3-END"
+
+* --- T4: a backslash in a quoted path is part of the path. The name shown is
+* the name opened: a folder on Windows, one odd file name elsewhere. ---------
+FORMULA "TE-T4-BEGIN"
+TUPEXPORT CSV "tmp\tupexport_back.csv" NUM FOR NUM = 1
+FORMULA "TE-T4-END"
+
+FORMULA "TUPEXPORT-REGRESSION-END"
+
+WORKSPACE CLOSE ALL
+ERASE tepar CONFIRM
+ERASE techd CONFIRM

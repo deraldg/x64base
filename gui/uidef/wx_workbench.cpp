@@ -2404,8 +2404,23 @@ private:
             check(cell(2, "state") == "invalid", "entry 2: " + cell(2, "raw") + " " + cell(2, "state"));
             panel_page_->pick_form("TUPTALK ADD N <len> <dec> <raw>");
             panel_smoke_ticks_ = 6; return;
+        // The two siblings (step 4): their own forms, no buffer, and an answer
+        // in Response. No table is open, so nothing is read and no file written.
+        case 7: capture(""); check(panel_page_->pick_command("TUPVALIDATE"), "TUPVALIDATE offered"); return;
+        case 8:
+            run("TUPVALIDATE [<tuple-spec>] [FOR <expr>] [MAX <n>] [TRACE]", {"*", "NUM > 1", "5", "on"},
+                "TUPVALIDATE * FOR NUM > 1 MAX 5 TRACE"); return;
+        case 9:
+            check(live_.transcript.find("TUPVALIDATE: no file open") != std::string::npos, "TUPVALIDATE answered");
+            check(live_.panel.command.state_report.empty() && live_.panel.report.columns.empty(), "TUPVALIDATE has no buffer");
+            check(panel_page_->pick_command("TUPEXPORT"), "TUPEXPORT offered"); return;
+        case 10:
+            run("TUPEXPORT CSV <path> [<tuple-spec>] [FOR <expr>]", {"\"tmp/panel smoke.csv\"", "LNAME,NUM", ""},
+                "TUPEXPORT CSV \"tmp/panel smoke.csv\" LNAME,NUM");
+            panel_smoke_ticks_ = 6; return;
         default:
-            capture("");
+            capture("-sibling");
+            check(live_.transcript.find("TUPEXPORT: no file open") != std::string::npos, "TUPEXPORT answered");
             check(live_.areas.empty() && live_.dirty_areas == 0, "no table was opened or changed");
             { std::ofstream out(panel_smoke_);
               out << (panel_smoke_ok_ ? "PASS" : "FAIL") << " TupTalk page\n" << panel_smoke_log_.str(); }

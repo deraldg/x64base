@@ -199,6 +199,12 @@ void CommandPanelPage::enable(bool on) {
     if (on) update_line();
 }
 
+bool CommandPanelPage::pick_command(const std::string& name) {
+    if (!commands_->SetStringSelection(wstr(name))) return false;
+    wxCommandEvent chosen(wxEVT_COMBOBOX, commands_->GetId()); chosen.SetEventObject(commands_);
+    return commands_->GetEventHandler()->ProcessEvent(chosen);
+}
+
 bool CommandPanelPage::pick_form(const std::string& usage_line) {
     for (std::size_t i = 0; i < command_.forms.size(); ++i)
         if (command_.forms[i].line == usage_line) {

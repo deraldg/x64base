@@ -1,7 +1,7 @@
 # A command panel that builds itself, TupTalk first -- scope, V1
 
 - Status: APPROVED 2026-12-22 PT, choices P-a..P-h as recommended (owner card:
-  "Approve and start step 1"). Steps 1 to 3 are built; step 4 needs its own go.
+  "Approve and start step 1"). All four steps are built.
 - Item: DQ-0069. Lane: self_describing_objects (AIF-201), GUI side AIF-120.
 - Owner, 2026-12-17 PT: "make a ticket to make a self-describing gui for
   tuptalk". 2026-12-22 PT: "Scope it now".
@@ -151,6 +151,23 @@ Step 3 was built 2026-12-22 PT (owner "go"). What it settled:
   page shows the older ADD lines and says the command reports no state.
 - Adding a command is one name in `panel_commands()`, plus reading how its lines
   come out (P-a).
+
+Step 4 was built 2026-12-23 PT (owner "yes"). What it settled:
+
+- TUPVALIDATE and TUPEXPORT are on the page's list. They needed no panel code,
+  as P-c expected. Their contracts now say the whole line once, for example
+  `TUPVALIDATE [<tuple-spec>] [FOR <expr>] [MAX <n>] [TRACE]`, so one form
+  covers what took several half-complete ones.
+- Writing their first specs (TUPVALIDATE, TUPEXPORT) found answers that were
+  wrong without saying so. TUPVALIDATE called a misspelled field valid. A FOR on
+  a field outside the tuple spec matched no row, so a check reported 0 issues
+  and an export wrote an empty file. TUPEXPORT wrote a blank column for a
+  misspelled field, emptied an older file before it refused, and dropped the
+  backslashes of a quoted path. The names are refused now, before any file is
+  opened, and a quoted path is taken as written, as TUPTALK EXPORT does.
+- FOR still sees only the columns of the tuple spec. Reading other fields would
+  be a new feature; the refusal says to add the column.
+- An export with no matching row leaves an empty file with no header line.
 
 Steps 1 and 2 are useful without the GUI: scripts, agents and the web tools could
 ask what a command accepts. No step touches engine core (`src/xbase`).

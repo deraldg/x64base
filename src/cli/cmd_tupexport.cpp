@@ -22,10 +22,8 @@
 //
 // usage:
 //   TUPEXPORT USAGE
-//   TUPEXPORT CSV <path>
-//   TUPEXPORT CSV <path> <tuple-spec>
-//   TUPEXPORT CSV <path> FIELDS <field-list>
-//   TUPEXPORT CSV <path> * FOR <expr>
+//   TUPEXPORT CSV <path> [<tuple-spec>] [FOR <expr>]
+//   TUPEXPORT CSV <path> FIELDS <field-list> [FOR <expr>]
 //
 // examples:
 //   TUPEXPORT CSV tmp\students.csv
@@ -35,6 +33,11 @@
 // notes:
 //   TUPEXPORT USAGE prints usage before open-table checks or file writes.
 //   TUPEXPORT writes/truncates the requested CSV file.
+//   A path with spaces goes in quotes; a backslash in it is kept as typed.
+//   A tuple spec is *, FIELD, TABLE.FIELD or TABLE.*, with commas between them.
+//   FOR sees only the columns of the tuple spec.
+//   A spec or FOR that names an unknown field is refused and no file is written.
+//   With no matching rows the file is empty, without a header line.
 //   Tuple cursor/workspace cursor state is restored best-effort.
 //
 // risk:
@@ -150,10 +153,8 @@ static void print_usage() {
     std::cout
         << "Usage:\n"
         << "  TUPEXPORT USAGE\n"
-        << "  TUPEXPORT CSV <path>\n"
-        << "  TUPEXPORT CSV <path> <tuple-spec>\n"
-        << "  TUPEXPORT CSV <path> FIELDS <field-list>\n"
-        << "  TUPEXPORT CSV <path> * FOR <expr>\n"
+        << "  TUPEXPORT CSV <path> [<tuple-spec>] [FOR <expr>]\n"
+        << "  TUPEXPORT CSV <path> FIELDS <field-list> [FOR <expr>]\n"
         << "Examples:\n"
         << "  TUPEXPORT CSV tmp\\students.csv\n"
         << "  TUPEXPORT CSV tmp\\students_names.csv FIELDS LNAME,FNAME\n"
@@ -271,13 +272,23 @@ void cmd_TUPEXPORT(xbase::DbArea& A, std::istringstream& args) {
     opt.use_active_order = true;
     opt.include_deleted = spec.include_deleted;
     opt.only_deleted = spec.only_deleted;
-    opt.strict_fields = false;
+    opt.strict_fields = true;   // a misspelled field is not an empty column
     opt.header_area_prefix = true;
 
     std::string error;
     dottalk::tupleaugment::TupleGraphCursor cursor(A, opt);
     if (!cursor.open(error)) {
         std::cout << "TUPEXPORT: " << (error.empty() ? "unable to open tuple graph cursor" : error) << "\n";
+        return;
+    }
+
+    // The first row shows whether the spec and FOR can be read at all. Ask for
+    // it before the file is opened, so a refusal leaves an older file alone.
+    dottalk::TupleRow row;
+    bool more = cursor.next(row, error);
+    if (!error.empty()) {
+        cursor.close();
+        std::cout << "TUPEXPORT: " << error << "\n";
         return;
     }
 
@@ -298,17 +309,7 @@ void cmd_TUPEXPORT(xbase::DbArea& A, std::istringstream& args) {
     std::size_t rows_written = 0;
     bool wrote_header = false;
 
-    dottalk::TupleRow row;
-    for (;;) {
-        error.clear();
-        if (!cursor.next(row, error)) break;
-        if (!error.empty()) {
-            out.close();
-            cursor.close();
-            std::cout << "TUPEXPORT: " << error << "\n";
-            return;
-        }
-
+    for (; more; more = cursor.next(row, error)) {
         if (!wrote_header) {
             write_csv_line(out, header_values_from_row(row));
             wrote_header = true;
