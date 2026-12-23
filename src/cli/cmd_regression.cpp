@@ -370,6 +370,7 @@ enum class RegressionValidator {
     CommandRegistryV1,    // 2026-12-22 CMDHELP REGISTRY CHECK: live commands against SYSCMD (DQ-0096)
     LockEscalateV1,       // 2026-12-21 SQLSEL row-lock escalation + SET LOCKESCALATE (DQ-0225)
     KeysPolicyV1,         // 2026-12-22 what a key must make true on every write (DQ-0149 K0)
+    DescribeViewV1,       // 2026-12-22 DESCRIBE a view, step 4 (DQ-0263)
     WorkspaceViewsV1,     // 2026-12-22 VIEW: saved SELECTs of a workspace, read by SQLSEL (DQ-0263)
     WorkspaceViewsSaveV1, // 2026-12-22 views in the workspace file, memo and minidb (DQ-0263 step 2)
     CascadeViewsV1        // 2026-12-22 Cascade ERP views live against stored rows (DQ-0263 step 3)
@@ -496,7 +497,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 240> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 241> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2663,7 +2664,7 @@ constexpr std::array<RegressionSpec, 240> kRegressionSpecs{{
     {
         "WORKSPACE_VIEWS",
         "workspace_views_regression.dts",
-        "VIEWS SAVED IN A WORKSPACE, STEP 1 (2026-12-22 PT, DQ-0263; owner card 'Yes, save in the workspace', choices V-a to V-i in docs/maintenance/WORKSPACE_VIEWS_SCOPING_V1.md). VIEW ADD keeps a SELECT under a name in the current workspace and SQLSEL reads it like a table. Exact blocks: WV-T1 ADD, LIST and SHOW, with the note about a table that is not open; WV-T2 the view answers like its SELECT and follows an UPDATE; WV-T3 joined, over a join, over a view, read twice but run once, counted, and inside IN; WV-T4 a WITH name wins and does not leak into the view, an open table wins and SQLSEL says so, a circle made by closing that table is refused by name; WV-T5 the refusals (circle at ADD, taken names, SQL word, not one SELECT, INSERT, UPDATE and DELETE on a view), then the row count unchanged; WV-T6 another workspace sees none of them; WV-T7 DROP; WV-T8 WORKSPACE CLOSE removes them. NOT claimed: saving views (WORKSPACE_VIEWS_SAVE), DESCRIBE a view (step 4), ODBC (out of scope, V-i). Explicit-run.",
+        "VIEWS SAVED IN A WORKSPACE, STEP 1 (2026-12-22 PT, DQ-0263; owner card 'Yes, save in the workspace', choices V-a to V-i in docs/maintenance/WORKSPACE_VIEWS_SCOPING_V1.md). VIEW ADD keeps a SELECT under a name in the current workspace and SQLSEL reads it like a table. Exact blocks: WV-T1 ADD, LIST and SHOW, with the note about a table that is not open; WV-T2 the view answers like its SELECT and follows an UPDATE; WV-T3 joined, over a join, over a view, read twice but run once, counted, and inside IN; WV-T4 a WITH name wins and does not leak into the view, an open table wins and SQLSEL says so, a circle made by closing that table is refused by name; WV-T5 the refusals (circle at ADD, taken names, SQL word, not one SELECT, INSERT, UPDATE and DELETE on a view), then the row count unchanged; WV-T6 another workspace sees none of them; WV-T7 DROP; WV-T8 WORKSPACE CLOSE removes them. NOT claimed: saving views (WORKSPACE_VIEWS_SAVE), DESCRIBE a view (DESCRIBE_VIEW), ODBC (out of scope, V-i). Explicit-run.",
         false,
         true,
         RegressionValidator::WorkspaceViewsV1,
@@ -2686,6 +2687,15 @@ constexpr std::array<RegressionSpec, 240> kRegressionSpecs{{
         false,
         RegressionValidator::CascadeViewsV1,
         true    // VIEW and SQLSEL print through cli::cmdout
+    },
+    {
+        "DESCRIBE_VIEW",
+        "describe_view_regression.dts",
+        "DESCRIBE A VIEW, STEP 4 (2026-12-22 PT, DQ-0263). DESCRIBE VIEW <name>, or DESCRIBE <name> when no open table has that alias, reports the columns SQLSEL SELECT * FROM <name> returns. DV-T1 a view over a join: a reader's column names, each column's source field, a computed column measured over the rows. DV-T2 a view over a view still names the table's field; FIT 80x25. DV-T3 the JSON object: kind view, text, rows, read_only. DV-T4 DESCRIBE SQLSEL over a view joined to a table. DV-T5 a view with no rows. DV-T6 the refusals: no such view, no name, two names, AS TABLE, a table that is not open. DV-T7 an open table of the same name wins. DV-T8 the current record did not move, and WORKSPACE CLOSE removes the view. NOT claimed: stored captions through a view, and ODBC (out of scope, V-i). Explicit-run.",
+        false,
+        true,
+        RegressionValidator::DescribeViewV1,
+        true    // DESCRIBE prints through cli::cmdout
     }
 }};
 
@@ -15577,6 +15587,104 @@ bool validate_workspace_views(const std::string& transcript)
     return true;
 }
 
+// DQ-0263 step 4: DESCRIBE a view.
+bool validate_describe_view(const std::string& transcript)
+{
+    const char* label = "DESCRIBE_VIEW";
+    static constexpr std::array<const char*, 10> kJoined{{
+        "DESCRIBE VIEW Joined  (describe_v1)",
+        "SELECT a.ID, a.NAME, a.BORN, b.QTY, b.QTY * 2 AS Twice FROM DVWA a JOIN DVWB b ON a.ID = b.AID",
+        "kind: view  rows: 2  columns: 5  read-only",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  ID     N        4   0  no    -            4  right  ID  <- DVWA.ID",
+        "2  NAME   C       12   0  no    -           12  left   NAME  <- DVWA.NAME",
+        "3  BORN   D        8   0  no    -            8  left   BORN  <- DVWA.BORN",
+        "4  QTY    N        6   2  no    -            6  right  QTY  <- DVWB.QTY",
+        "5  Twice  N        0   6  no    -            9  right  Twice  <- computed",
+        "hints from: derived:length derived:type_numeric default:name derived:type_text measured:rows"
+    }};
+    static constexpr std::array<const char*, 11> kBare{{
+        "DESCRIBE VIEW Big  (describe_v1)",
+        "SELECT NAME, QTY FROM Joined WHERE QTY > 25",
+        "kind: view  rows: 1  columns: 2  read-only",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  NAME   C       12   0  no    -           12  left   NAME  <- DVWA.NAME",
+        "2  QTY    N        6   2  no    -            6  right  QTY  <- DVWB.QTY",
+        "hints from: derived:length derived:type_text default:name derived:type_numeric",
+        "FIT 80x25  (derived:fit_v1; grid chrome 3 lines, form chrome 2 lines)",
+        "grid: 22 data rows, 1 page(s) of columns",
+        "page 1: NAME(12) QTY(6)  = 19 cells",
+        "form: label 4, value 73, 23 fields per page, 1 page(s), two-up yes"
+    }};
+    static constexpr std::array<const char*, 7> kInQuery{{
+        "DESCRIBE SQLSEL  (describe_v1)",
+        "SELECT v.NAME, a.BORN FROM Big v JOIN DVWA a ON a.NAME = v.NAME",
+        "kind: query  rows: 1  columns: 2",
+        "#  FIELD   TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  v.NAME  C       12   0  no    -           12  left   v.NAME  <- DVWA.NAME",
+        "2  a.BORN  D        8   0  no    -            8  left   a.BORN  <- DVWA.BORN",
+        "hints from: derived:length derived:type_text default:name"
+    }};
+    static constexpr std::array<const char*, 7> kNoRows{{
+        "DESCRIBE VIEW Nobody  (describe_v1)",
+        "SELECT ID, NAME FROM DVWA WHERE ID > 99",
+        "kind: view  rows: 0  columns: 2  read-only",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  ID     N        4   0  no    -            4  right  ID  <- DVWA.ID",
+        "2  NAME   C       12   0  no    -           12  left   NAME  <- DVWA.NAME",
+        "hints from: derived:length derived:type_numeric default:name derived:type_text"
+    }};
+    static constexpr std::array<const char*, 5> kRefused{{
+        "DESCRIBE: no view named 'Nosuch' in this workspace. VIEW LIST shows them.",
+        "DESCRIBE: VIEW needs one name: DESCRIBE VIEW <name> [FIT <cols>x<rows>] [AS JSON].",
+        "DESCRIBE: VIEW needs one name: DESCRIBE VIEW <name> [FIT <cols>x<rows>] [AS JSON].",
+        "DESCRIBE: AS TABLE is for one table's fields; use DESCRIBE VIEW <name> AS JSON.",
+        "DESCRIBE: SQLSEL: table 'DVWGONE' is not open."
+    }};
+    static constexpr std::array<const char*, 7> kTableWins{{
+        "DESCRIBE: an open table named 'DVWC' is read instead of the view; close it, or DESCRIBE DVWC for the table.",
+        "DESCRIBE DVWC  (describe_v1)",
+        "kind: table  file: DVWC.dbf  records: 0  fields: 1",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  OTHER  C        3   0  no    -            3  left   OTHER",
+        "hints from: derived:length derived:type_text default:name",
+        "stored display properties: none (database data has no display catalog)"
+    }};
+    static constexpr std::array<const char*, 1> kSameRecord{{
+        "2"
+    }};
+    static constexpr std::array<const char*, 2> kClosed{{
+        "DESCRIBE: no view named 'Big' in this workspace. VIEW LIST shows them.",
+        "DESCRIBE: no open table with alias 'Big'."
+    }};
+    if (!require_exact_transcript_block(transcript, label, "DV-T1", kJoined) ||
+        !require_exact_transcript_block(transcript, label, "DV-T2", kBare) ||
+        !require_exact_transcript_block(transcript, label, "DV-T4", kInQuery) ||
+        !require_exact_transcript_block(transcript, label, "DV-T5", kNoRows) ||
+        !require_exact_transcript_block(transcript, label, "DV-T6", kRefused) ||
+        !require_exact_transcript_block(transcript, label, "DV-T7", kTableWins) ||
+        !require_exact_transcript_block(transcript, label, "DV-T8A", kSameRecord) ||
+        !require_exact_transcript_block(transcript, label, "DV-T8", kClosed))
+        return false;
+
+    std::vector<std::string> json;
+    std::string error;
+    if (!transcript_block(transcript, "DV-T3-BEGIN", "DV-T3-END", json, error)) {
+        std::cout << label << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    for (const char* want : {"\"kind\": \"view\",", "\"name\": \"Big\",",
+                             "\"text\": \"SELECT NAME, QTY FROM Joined WHERE QTY > 25\",",
+                             "\"rows\": 1,", "\"read_only\": true",
+                             "\"source\": \"DVWA.NAME\"", "\"source\": \"DVWB.QTY\""}) {
+        if (std::find(json.begin(), json.end(), want) != json.end()) continue;
+        std::cout << label << ": FAIL -- DV-T3 has no line: " << want << "\n";
+        return false;
+    }
+    std::cout << label << ": PASS\n";
+    return true;
+}
+
 bool validate_workspace_views_save(const std::string& transcript)
 {
     const char* label = "WORKSPACE_VIEWS_SAVE";
@@ -16985,6 +17093,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_cascade_views(transcript);
         case RegressionValidator::WorkspaceViewsSaveV1:
             return validate_workspace_views_save(transcript);
+        case RegressionValidator::DescribeViewV1:
+            return validate_describe_view(transcript);
         case RegressionValidator::WorkspaceViewsV1:
             return validate_workspace_views(transcript);
         case RegressionValidator::CommandRegistryV1:

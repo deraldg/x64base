@@ -182,6 +182,7 @@ DESCRIBE FUNCTION <name> [AS JSON]
 DESCRIBE COMMAND <name> [AS JSON]
 DESCRIBE EXPR <expression> [AS JSON]
 DESCRIBE SQLSEL SELECT ... [FIT <cols>x<rows>] [AS JSON]
+DESCRIBE VIEW <name> [FIT <cols>x<rows>] [AS JSON]
 DESCRIBE USAGE
 ```
 
@@ -235,14 +236,19 @@ mutates no table data.
   that reads a memory variable, a block or a macro is refused too, because its
   result is known only when it runs, and so is one that calls a DEFFN function,
   which declares no result type.
-- **SQLSEL `SELECT ...`** (D4, 2026-12-22) reports the columns of a query. There
-  are no saved views in x64base; it describes the query you type. **The query
-  runs** over the open tables and its rows are dropped, so a slow query is a
+- **SQLSEL `SELECT ...`** (D4, 2026-12-22) reports the columns of a query,
+  which may read the workspace's views (2026-12-22). **The query runs** over the open tables and its rows are dropped, so a slow query is a
   slow describe. Only SELECT is taken. Type, length and decimals are SQLSEL's
   own. A column that copies a table field takes that field's hints, stored ones
   included; its caption is dropped when an AS alias renames it. A computed
   column takes the width of its widest value (`measured:rows`, or
   `default:no_rows` when the query returned none).
+- **VIEW `<name>`** (DQ-0263, 2026-12-22) reports the columns a reader of that
+  view gets, as `SQLSEL SELECT * FROM <name>` returns them, in the SQLSEL shape
+  above; the JSON object is `kind: view` with its name, text, row count and
+  `read_only`. The view runs once. `DESCRIBE <name>` does the same when no open
+  table has that alias. An open table of the same name wins, as it does in
+  SQLSEL, and `DESCRIBE VIEW` then says so.
 - In EXPR and SQLSEL the words `AS JSON`, `AS TEXT` and `FIT <c>x<r>` at the end
   of the line belong to DESCRIBE.
 - Refused by name, not yet built: `ORDER` and `WORKSPACE` objects.
@@ -304,6 +310,7 @@ explicit-run until soaked:
 | `DESCRIBE_FIT` | `describe_fit_regression.dts` | D3a: FIT 80x25 and 132x43 exact, the JSON fit block, FIT 1000x8, six refusals |
 | `DESCRIBE_COMMAND` | `describe_command_regression.dts` | DQ-0069: TUPTALK's forms exact, four refused usage lines with their reasons, an alias, the refusals, the JSON compared whole; on a private HELP store built from source by the spec |
 | `FIELD_REPORTS` | `field_reports_regression.dts` | U1: FIELDS, STRUCT and DBAREA text graded raw, byte for byte |
+| `DESCRIBE_VIEW` | `describe_view_regression.dts` | DQ-0263: a view over a join and over a view (names, source fields, FIT, the JSON object), a view inside DESCRIBE SQLSEL, no rows, the refusals, an open table of the same name, the record pointer unmoved |
 | `TRANSFORM_PICTURE` | `transform_picture_regression.dts` | U2: number and text pictures, refusals |
 
 Fixtures `dottalkpp/data/systems/describe_fixture` (with `child/`) and

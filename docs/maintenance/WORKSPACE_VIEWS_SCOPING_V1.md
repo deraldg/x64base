@@ -1,7 +1,7 @@
 # Views saved in a workspace -- scope, V1
 
 - Status: APPROVED 2026-12-22 PT, V-a to V-i as recommended (owner card: "Yes,
-  save in the workspace"). Steps 1 to 3 built 2026-12-22 PT; step 4 not started.
+  save in the workspace"). All four steps built 2026-12-22 PT.
 - Item: DQ-0263. Lane: AIF-120 (workspaces and minidbs).
 - Owner, 2026-12-22 PT: a saved workspace holds "not the contents (that IS the
   minidb) but the metadata. I can also save the relations, it's just another
@@ -78,7 +78,10 @@ see views later, a per-database list can be added beside this one.
    Five of the six are equal, both ways. `v_Work_Order_Status` differs in two of
    its six rows: the live view gives NULL where a work order has no sales order,
    as SQLite does, and the stored copy has a blank.
-4. **DESCRIBE a view**, so a form or grid can use it.
+4. **DESCRIBE a view**, so a form or grid can use it. BUILT: `DESCRIBE VIEW
+   <name>` and `DESCRIBE <name>` (`src/cli/cmd_describe.cpp`), and views inside
+   `DESCRIBE SQLSEL` (`src/cli/describe_query.cpp`), spec `DESCRIBE_VIEW`. No
+   screen uses it yet.
 
 Each step ships a regression spec with a control that must fail. A new command
 also needs the command catalog rebuild (DQ-0096).
