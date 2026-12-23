@@ -35,6 +35,13 @@ const DDictRow* resolve_object(const std::vector<DDictRow>& objects, const std::
             return &row;
         }
     }
+    // The ID as the table stores it, without the view's x64: key prefix, so
+    // DDICT REL OBJ_... answers for a long-name row as it did for a DD* one.
+    for (const auto& row : objects) {
+        if (upper_copy(value_of(row, "_DD_ID")) == want) {
+            return &row;
+        }
+    }
     for (const auto& row : objects) {
         if (upper_copy(value_of(row, "OBJTYPE")) == "CATALOG_TABLE" &&
             upper_copy(value_of(row, "NAME")) == want) {
