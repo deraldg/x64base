@@ -15,6 +15,11 @@ This project follows a lightweight form of Keep a Changelog.
 
 - ArcticTalk (`ARCTICTALK`, `FOXTALK`, `TVISION`) shows its version, commit and
   build time in the Command window title and in Help > About ArcticTalk.
+- ArcticTalk: step through the open windows with the back and front buttons in
+  a window's upper corners, `F6 Next` on the bottom line, or `F6` / `Shift-F6`.
+- ArcticTalk: move or resize a window with two taps. Tap its title or a bottom
+  corner, then tap where it goes. Phone terminals send no drags. A swipe over
+  the Output window scrolls it while the Command window stays active.
 - Datetime (`T`) fields read and write milliseconds, shown as
   `20240115120000.250` and left off when zero. The table format is unchanged.
   `REPLACE`, `SEEK`, `IMPORT`, `IMPORTSQL`, `EXPORT` and SQLSEL all take them;
@@ -28,6 +33,11 @@ This project follows a lightweight form of Keep a Changelog.
 
 ### Fixed
 
+- ArcticTalk: one drag on a window's title moves it, also when another window
+  is active. The first drag used to only bring the window to the front.
+- ArcticTalk: the Output window shows its scroll bars whenever the output is
+  too long or too wide, and only then. They used to show only while that window
+  was active, and stopped working after 32,767 lines.
 - SQLSEL and `COUNT FOR` compare long numbers digit by digit. Two numbers of
   more than 15 digits that differed only at the end used to count as equal, so
   a query over such numbers can now return more groups or fewer matches.

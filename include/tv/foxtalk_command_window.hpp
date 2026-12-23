@@ -20,12 +20,14 @@
 #include <tvision/tv.h>
 #endif
 
+#include "tv/foxtalk_window.hpp"
+
 namespace foxtalk {
 
 class TCmdInput;
 class TMsgLine;
 
-class FoxtalkCommandWindow : public TWindow {
+class FoxtalkCommandWindow : public FoxtalkWindow {
 public:
     // The app keeps a pointer to this window for its whole life, so the close
     // box hides it (F2/F3/F4 or Ctrl-Q show it again) instead of destroying it.

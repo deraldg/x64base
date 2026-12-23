@@ -41,7 +41,15 @@ void FoxtalkLogView::clearAll()
     maxWidth_ = 0;
     setLimit(S(1), S(1));
     scrollTo(S(0), S(0));
+    updateScrollBars();
     drawView();
+}
+
+void FoxtalkLogView::wheel(TEvent& ev)
+{
+    for (TScrollBar* bar : {vScrollBar, hScrollBar})
+        if (bar && ev.what == evMouseWheel)
+            bar->handleEvent(ev);
 }
 
 void FoxtalkLogView::draw()
@@ -84,12 +92,12 @@ void FoxtalkLogView::handleEvent(TEvent& ev)
     if (ev.what == evKeyDown) {
         switch (ev.keyDown.keyCode) {
         case kbPgUp:
-            scrollTo(delta.x, S(std::max<int>(0, delta.y - (size.y > 1 ? size.y - 1 : 1))));
+            scrollTo(delta.x, std::max<int>(0, delta.y - (size.y > 1 ? size.y - 1 : 1)));
             clearEvent(ev);
             break;
 
         case kbPgDn:
-            scrollTo(delta.x, S(std::min<int>(limit.y - size.y, delta.y + (size.y > 1 ? size.y - 1 : 1))));
+            scrollTo(delta.x, std::min<int>(limit.y - size.y, delta.y + (size.y > 1 ? size.y - 1 : 1)));
             clearEvent(ev);
             break;
 
@@ -99,7 +107,7 @@ void FoxtalkLogView::handleEvent(TEvent& ev)
             break;
 
         case kbEnd:
-            scrollTo(delta.x, S(std::max<int>(0, limit.y - size.y)));
+            scrollTo(delta.x, std::max<int>(0, limit.y - size.y));
             clearEvent(ev);
             break;
         }
@@ -123,7 +131,7 @@ void FoxtalkLogView::appendInternal(const std::string& s)
             while (lines_.size() > maxLines_)
                 lines_.pop_front();
 
-            const short w = static_cast<short>(line.size());
+            const int w = static_cast<int>(line.size());
             if (w > maxWidth_)
                 maxWidth_ = w;
         }
@@ -144,16 +152,39 @@ void FoxtalkLogView::changeBounds(const TRect& bounds)
     const bool atEnd = delta.y + size.y >= n;
     TScroller::changeBounds(bounds);
     if (atEnd)
-        scrollTo(delta.x, S(std::max<int>(0, n - size.y)));
+        scrollTo(delta.x, std::max<int>(0, n - size.y));
+    updateScrollBars();
+}
+
+void FoxtalkLogView::setState(ushort aState, Boolean enable)
+{
+    TScroller::setState(aState, enable);
+    if ((aState & (sfActive | sfSelected)) != 0)
+        updateScrollBars();
+}
+
+void FoxtalkLogView::updateScrollBars()
+{
+    const auto showIf = [](TScrollBar* bar, bool needed) {
+        if (!bar || needed == bool(bar->getState(sfVisible)))
+            return;
+        if (needed)
+            bar->show();
+        else
+            bar->hide();
+    };
+    showIf(hScrollBar, maxWidth_ > size.x);
+    showIf(vScrollBar, static_cast<int>(lines_.size()) > size.y);
 }
 
 void FoxtalkLogView::finalizeAppend()
 {
-    const short limX = std::max<short>(S(1), maxWidth_);
-    const short limY = std::max<short>(S(1), static_cast<short>(lines_.size()));
-
-    setLimit(limX, limY);
-    scrollTo(S(0), S(std::max<int>(0, static_cast<int>(lines_.size()) - size.y)));
+    // int, not short: the log keeps up to 100000 lines, and a short wrapped
+    // past 32767, which cut the scrolling range to nothing.
+    const int n = static_cast<int>(lines_.size());
+    setLimit(std::max(1, maxWidth_), std::max(1, n));
+    scrollTo(0, std::max<int>(0, n - size.y));
+    updateScrollBars();
     drawView();
 }
 
