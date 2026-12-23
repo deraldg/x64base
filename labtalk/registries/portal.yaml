@@ -497,7 +497,7 @@ sections:
         path: ../run-bible.ps1
         status: interactive
       - id: launcher.run_wx
-        label: DotTalk++ Workbench GUI beta 1.b (reference until UIDEF M4)
+        label: DotTalk++ Workbench GUI beta 1.b (frozen)
         kind: powershell_launcher
         path: ../run-wb.ps1
         status: interactive

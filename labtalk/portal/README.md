@@ -125,7 +125,7 @@ to the script, one argv entry per value (`tests/test_launcher_arguments.py`).
 | ArcticTalk Tk GUI (WSL) | `tk.run.sh` | - | WSL |
 | ERP Runtime | `run-erp.ps1` | - | PowerShell |
 | BibleTalk Runtime | `run-bible.ps1` | - | PowerShell |
-| DotTalk++ Workbench GUI beta 1.b (reference until UIDEF M4) | `run-wb.ps1` | - | PowerShell |
+| DotTalk++ Workbench GUI beta 1.b (frozen) | `run-wb.ps1` | - | PowerShell |
 | ArcticTalk Runtime | `arctictalk.datarun.ps1` | - | PowerShell |
 | ArcticTalk Runtime (WSL) | `arctictalk.datarun.sh` | - | WSL |
 | Artic Runtime Alias (WSL) | `artic.datarun.sh` | - | WSL |
