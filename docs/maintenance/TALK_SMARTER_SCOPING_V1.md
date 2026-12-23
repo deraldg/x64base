@@ -102,6 +102,11 @@ Rulings needed:
 - **R3-c** Output cap [4 KB] and row cap [LIMIT 50 added when absent].
 - **R3-d** Audit table SYSTALKRUN [yes, under TMP, derived].
 
+2026-12-23 PT, for AGENTS only (AIF-204 A4, owner card "Show it, ask y/N each time"): TALK may
+run a read-only (PRODUCE) agent the model suggests, printed first and only after a yes, never a
+CHANGE agent, no AUTO mode; runs are logged in SYSAGENTRUN with CLASS TALK (the A-e ruling folds
+SYSTALKRUN into it). See AGENT_OBJECTS_SCOPING_V1.md section 9e. R3 for SQLSEL stays open.
+
 ## 5. R4 -- BBS bots (SCOPED, rulings open)
 
 Two very different halves:

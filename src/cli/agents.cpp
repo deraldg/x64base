@@ -281,6 +281,10 @@ Result run(const std::string& id, const char* cls, xbase::DbArea& current, const
     } else if (a->status != "active" || !a->run) {
         r.verdict = "REFUSED";
         r.message = a->id + " is " + a->status + ", not built yet (phase " + a->phase + ").";
+    } else if (want == "TALK" && (a->effect == Effect::Change || args.apply || !a->inline_ok)) {
+        // Owner card 2026-12-23 PT: TALK runs read-only agents only.
+        r.verdict = "REFUSED";
+        r.message = a->id + " is not an agent TALK may run; TALK runs only agents that read.";
     } else if (want == "FUNCTION" && a->effect == Effect::Change) {
         // Ruling A-f: the function form is PRODUCE only. An expression can be
         // evaluated once per record, and nothing there can answer y/N.
