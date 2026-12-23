@@ -12966,13 +12966,13 @@ bool block_says(const char* L, const std::string& transcript, const char* begin,
 }
 
 // How many Part B arms read green when each spec was last reviewed.
-constexpr std::size_t kReqdefAcceptanceExpected = 48;   // RD3, 2026-12-23 PT
+constexpr std::size_t kReqdefAcceptanceExpected = 52;   // RD3 and RD-h, 2026-12-23 PT
 constexpr std::size_t kFkeyAcceptanceExpected = 0;
 constexpr std::size_t kTriggerAcceptanceExpected = 0;
 
 bool validate_required_default(const std::string& transcript)
 {
-    static constexpr std::array<const char*, 14> guards{{
+    static constexpr std::array<const char*, 19> guards{{
         "RQD_G1_sqlsel_full_insert_lands:",
         "RQD_G2_sqlsel_blank_named_required_refused:",
         "RQD_G3_replace_required_with_blank_refused:",
@@ -12986,8 +12986,13 @@ bool validate_required_default(const std::string& transcript)
         "RQD_G12_given_null_is_kept:",
         "RQD_G13_numbered_field_needs_no_value:",
         "RQD_G14_stored_row_is_untouched:",
-        "RQD_G15_older_catalog_keeps_its_bindings:"}};
-    static constexpr std::array<const char*, 48> marked{{
+        "RQD_G15_older_catalog_keeps_its_bindings:",
+        "RQD_G16_sort_for_the_complete_rows_runs:",
+        "RQD_G17_the_sorted_table_has_the_rule:",
+        "RQD_G18_copy_without_rules_runs:",
+        "RQD_G19_sort_without_the_field_runs:",
+        "RQD_G20_deleted_rows_are_not_asked:"}};
+    static constexpr std::array<const char*, 52> marked{{
         "RQD_T1_sqlsel_insert_without_required_refused:",
         "RQD_T2_sqlsel_insert_fills_defaults:",
         "RQD_T3_sqlsel_values_default_word:",
@@ -13035,7 +13040,11 @@ bool validate_required_default(const std::string& transcript)
         "RQD_T45_ddl_rules_hold_after_the_seed:",
         "RQD_T46_ddl_makes_no_catalog_by_itself:",
         "RQD_T47_with_rules_makes_one:",
-        "RQD_T48_unwritten_memo_counts_as_blank:"}};
+        "RQD_T48_unwritten_memo_counts_as_blank:",
+        "RQD_T49_copy_with_a_blank_required_refused:",
+        "RQD_T50_copy_as_with_a_blank_required_refused:",
+        "RQD_T51_sort_with_a_blank_required_refused:",
+        "RQD_T52_refused_overwrite_keeps_the_old_table:"}};
     const char* L = "REQUIRED_DEFAULT";
     const bool ddl = ddl_block_validates(L, transcript, "REQDEF-DDL-BEGIN", "REQDEF-DDL-END", "RQD_G11");
     if (!validate_acceptance_ratchet(L, transcript, guards, marked, ddl, {}, marked.size(),
@@ -13047,7 +13056,10 @@ bool validate_required_default(const std::string& transcript)
         !block_says(L, transcript, "REQDEF-DESC-BEGIN", "REQDEF-DESC-END",
                     {"TXT  [default=NET 30]", "CODE  [required]"}) ||
         !block_says(L, transcript, "REQDEF-DDL2-BEGIN", "REQDEF-DDL2-END",
-                    {"field QTY, \"default\" ABC: invalid numeric for field. Nothing was written."}))
+                    {"field QTY, \"default\" ABC: invalid numeric for field. Nothing was written."}) ||
+        !block_says(L, transcript, "REQDEF-COPY-BEGIN", "REQDEF-COPY-END",
+                    {"COPY TO: refused -- RQH.CODE is REQUIRED and is blank or NULL in 1 of 2 row(s): record 2",
+                     "SORT refused -- RQH.CODE is REQUIRED and is blank or NULL in 1 of 2 row(s): record 2"}))
         return false;
     std::cout << L << ": PASS -- " << guards.size() + 1 << " guards green; "
               << kReqdefAcceptanceExpected << " of " << marked.size()

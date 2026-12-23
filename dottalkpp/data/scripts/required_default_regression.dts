@@ -82,6 +82,13 @@ ERASE RQI CONFIRM
 ERASE RQC CONFIRM
 ERASE RQK CONFIRM
 ERASE RQM CONFIRM
+ERASE RQH CONFIRM
+ERASE RQHA CONFIRM
+ERASE RQHB CONFIRM
+ERASE RQHC CONFIRM
+ERASE RQHD CONFIRM
+ERASE RQHE CONFIRM
+ERASE RQHF CONFIRM
 
 FORMULA "REQDEF-BEGIN"
 
@@ -383,6 +390,57 @@ APPEND BLANK
 CLOSE
 FORMULA "REQDEF-RD3-END"
 
+FORMULA "REQDEF-COPY-BEGIN"
+; COPY TO and SORT TO carry the rules, so they refuse rows that break REQUIRED
+; (RD-h). Record 2 has no CODE; record 3 has none either but is deleted.
+CREATE X64 RQH (TXT C(8), CODE C(4))
+APPEND 3
+GOTO 1
+REPLACE TXT WITH "FULL"
+REPLACE CODE WITH "H1"
+GOTO 2
+REPLACE TXT WITH "NOCODE"
+GOTO 3
+REPLACE TXT WITH "GONE"
+DELETE
+RULE BIND RQH.CODE REQUIRED ON NOCHECK
+COPY TO RQHA
+? "RQD_T49_copy_with_a_blank_required_refused:" + (.NOT. FILE("systems/reqdef_fixture/dbf/RQHA.dbf"))
+COPY TO RQHB AS VFP
+? "RQD_T50_copy_as_with_a_blank_required_refused:" + (.NOT. FILE("systems/reqdef_fixture/dbf/RQHB.dbf"))
+SORT TO RQHC ON TXT
+? "RQD_T51_sort_with_a_blank_required_refused:" + (.NOT. FILE("systems/reqdef_fixture/dbf/RQHC.dbf"))
+SORT TO RQHD ON TXT FOR TXT = "FULL"
+SORT TO RQHE ON TXT FIELDS TXT
+COPY TO RQHF WITHOUT RULES
+CLOSE
+USE RQHD
+? "RQD_G16_sort_for_the_complete_rows_runs:" + (RECCOUNT() = 1 .AND. ALLTRIM(CODE) = "H1")
+APPEND BLANK
+? "RQD_G17_the_sorted_table_has_the_rule:" + (RECCOUNT() = 1)
+CLOSE
+USE RQHF
+? "RQD_G18_copy_without_rules_runs:" + (RECCOUNT() = 3)
+CLOSE
+? "RQD_G19_sort_without_the_field_runs:" + FILE("systems/reqdef_fixture/dbf/RQHE.dbf")
+; An OVERWRITE that is refused leaves the old table alone.
+USE RQH
+SORT TO RQHD ON TXT OVERWRITE
+CLOSE
+USE RQHD
+? "RQD_T52_refused_overwrite_keeps_the_old_table:" + (RECCOUNT() = 1)
+CLOSE
+; Once record 2 has its CODE, the deleted record 3 stops nothing.
+USE RQH
+GOTO 2
+REPLACE CODE WITH "H2"
+COPY TO RQHA
+CLOSE
+USE RQHA
+? "RQD_G20_deleted_rows_are_not_asked:" + (RECCOUNT() = 3)
+CLOSE
+FORMULA "REQDEF-COPY-END"
+
 FORMULA "REQDEF-DDL-BEGIN"
 DDL VALIDATE systems/reqdef_fixture/RQS.schema.json USING ../../src/cli/schema_json_v1.schema.json
 DDL CREATE DBF X64 ../systems/reqdef_fixture/dbf/RQS.dbf FROM systems/reqdef_fixture/RQS.schema.json SEED CSV systems/reqdef_fixture/RQS.csv
@@ -444,4 +502,11 @@ ERASE RQI CONFIRM
 ERASE RQC CONFIRM
 ERASE RQK CONFIRM
 ERASE RQM CONFIRM
+ERASE RQH CONFIRM
+ERASE RQHA CONFIRM
+ERASE RQHB CONFIRM
+ERASE RQHC CONFIRM
+ERASE RQHD CONFIRM
+ERASE RQHE CONFIRM
+ERASE RQHF CONFIRM
 

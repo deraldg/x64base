@@ -135,6 +135,10 @@
 //     report it in one line. A copy that would land in no database is REFUSED
 //     before anything is written unless WITHOUT RULES is given. A database
 //     whose rules are still text files is never written implicitly.
+//   REQUIRED (AIF-184 RD-h, 2026-12-23): when the rules travel, COPY TO is
+//     refused before anything is written while a live row is blank or NULL in a
+//     REQUIRED field; it names the rows and never fills a value in. WITHOUT
+//     RULES copies the data alone.
 //   Binary COPY TO takes exactly one destination token; a stray token after
 //     it REFUSES (corrected 2026-09-23: COPY TO <name> VECTOR without AS X64
 //     used to fall through to a silent binary copy).
@@ -184,6 +188,7 @@
 #include "cli/memo_store_carry.hpp" // the memo store travels with the table
 #include "cli/rule_catalog.hpp"       // AIF-184 P4: the rules travel with it too
 #include "cli/rule_catalog_write.hpp"
+#include "cli/rule_declare.hpp"
 #include "xbase/workspace_membership.hpp"
 #include "xbase/ramfs.hpp"
 #include "cli/cmd_setpath.hpp"
@@ -1490,13 +1495,25 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
         const std::filesystem::path srcp(a.filename());
 
         // AIF-184 P4: a copy that would leave its field rules behind -- out of
-        // every database -- is refused before anything is written.
-        auto refuse_rule_drop = [&](const std::filesystem::path& dst) {
+        // every database -- is refused before anything is written, and so is one
+        // that would break a REQUIRED rule it carries.
+        auto refused_by_rules = [&](const std::filesystem::path& dst) {
             if (without_rules) return false;
             if (!dottalk::constraints::rules::write::copy_would_drop_rules(
                     dottalk::constraints::rules::table_name_for_area(a),
-                    dottalk::constraints::rules::table_dir_for_area(a), dst.parent_path().string()))
-                return false;
+                    dottalk::constraints::rules::table_dir_for_area(a), dst.parent_path().string())) {
+                // The rules travel, so the rows must keep the REQUIRED ones (RD-h).
+                dottalk::constraints::rules::declare::CopyCheck check(a, dst.parent_path().string());
+                check.whole_file(a);
+                const std::string why = check.refusal();
+                if (why.empty()) return false;
+                ::cli::cmdout::print_message(
+                    dottalk::helpdata::MessageId::CopyDetailText,
+                    {{"detail", "COPY TO: refused -- " + why +
+                                ". Nothing was written. Give them a value first, or add WITHOUT RULES "
+                                "to copy the data alone."}});
+                return true;
+            }
             ::cli::cmdout::print_message(
                 dottalk::helpdata::MessageId::CopyDetailText,
                 {{"detail", "COPY TO: refusing -- " + dst.string() +
@@ -1542,7 +1559,7 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
             }
 
             const std::filesystem::path dstp = resolve_dst_for_logical_copy_to(a, tok[1]);
-            if (refuse_rule_drop(dstp)) return;
+            if (refused_by_rules(dstp)) return;
 
             if (with_sidecars) {
                 ::cli::cmdout::print_message(dottalk::helpdata::MessageId::CopyAsSidecarsIgnoredText);
@@ -1602,7 +1619,7 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
         }
 
         const std::filesystem::path dstp = resolve_dst_for_copy_to(a, tok[1]);
-        if (refuse_rule_drop(dstp)) return;
+        if (refused_by_rules(dstp)) return;
 
         std::string err;
         // A byte copy makes a new table without create_dbf(), so it checks

@@ -19,7 +19,9 @@ This project follows a lightweight form of Keep a Changelog.
   REQUIRED ON`, or with `"required"` and `"default"` in a table schema and
   `DDL CREATE DBF ... WITH RULES`. `REQUIRED ON` is refused while rows are blank
   (`NOCHECK` overrides), and `VALIDATE RULES` lists the rows that break a rule.
-  Tables with no such rule behave as before. (AIF-184.)
+  Tables with no such rule behave as before. `COPY TO` and `SORT TO` refuse rows
+  that are blank in a REQUIRED field their new table inherits; `WITHOUT RULES`
+  copies the data alone. (AIF-184.)
 - ArcticTalk (`ARCTICTALK`, `FOXTALK`, `TVISION`) shows its version, commit and
   build time in the Command window title and in Help > About ArcticTalk.
 - ArcticTalk: step through the open windows with the back and front buttons in

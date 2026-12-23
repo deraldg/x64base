@@ -106,6 +106,11 @@ void carry_rules_and_report(const char* verb, const std::string& src_table, cons
 bool copy_would_drop_rules(const std::string& src_table, const std::string& src_dir,
                            const std::string& dst_dir);
 
+// The folder carry_rules would write this table's bindings into, or "" when it
+// would carry none (no bindings, no database there, or one that keeps text rules).
+std::string carry_destination(const std::string& src_table, const std::string& src_dir,
+                              const std::string& dst_dir);
+
 // P3 (R-n). Write into `out_schemas_dir` (a scratch folder the caller owns)
 // the FLAT catalog for `tables`: every live binding each table has in its own
 // database, plus every rule those bindings name, copied from wherever in the

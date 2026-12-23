@@ -73,6 +73,9 @@
 //     source's rule bindings into the destination database's catalog and
 //     reports it; an output in no database is REFUSED before it is written
 //     unless WITHOUT RULES is given.
+//   REQUIRED (AIF-184 RD-h, 2026-12-23): when the rules travel, SORT is refused
+//     before anything is written while a row it would write is blank or NULL in
+//     a REQUIRED field it keeps. FOR and FIELDS can leave such rows or fields out.
 //
 // risk:
 //   reads_table_records: yes
@@ -116,6 +119,7 @@
 #include "cli/memo_store_carry.hpp" // the memo store travels with the table
 #include "cli/rule_catalog.hpp"       // AIF-184 P4: the rules travel with it too
 #include "cli/rule_catalog_write.hpp"
+#include "cli/rule_declare.hpp"
 #include "cli/field_store_validation.hpp"
 #include "xbase_cli.hpp"
 #include "xbase/dbf_create.hpp"
@@ -1062,6 +1066,23 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
                         " sits in no database, so the table's field rules would not travel. "
                         "Nothing was written. Add WITHOUT RULES to sort the data alone."}});
         return;
+    }
+    // RD-h: the rules travel, so the rows must keep the REQUIRED ones.
+    if (!without_rules) {
+        std::vector<int> kept1;
+        for (int idx0 : in_idx0_for_out) kept1.push_back(idx0 + 1);
+        dottalk::constraints::rules::declare::CopyCheck check(A, out_path.parent_path().string(), kept1);
+        if (check.any())
+            for (const auto& rk : rows)
+                if (A.gotoRec(rk.recno) && A.readCurrent()) check.row(A, static_cast<std::uint64_t>(rk.recno));
+        if (const std::string why = check.refusal(); !why.empty()) {
+            ::cli::cmdout::print_message(
+                dottalk::helpdata::MessageId::SortErrorDetailText,
+                {{"detail", "SORT refused -- " + why +
+                            ". Nothing was written. Give them a value first, leave them out with FOR, "
+                            "or add WITHOUT RULES to sort the data alone."}});
+            return;
+        }
     }
     if (std::filesystem::exists(out_path)) {
         if (!overwrite) {
