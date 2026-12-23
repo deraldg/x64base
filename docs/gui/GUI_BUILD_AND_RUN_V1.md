@@ -114,7 +114,8 @@ without restarting.
 ## C++ wxWidgets Frontend
 
 `dottalk_wb` is the native wx Workbench target. It is frozen as alpha/experimental;
-the house GUI is the ArcticTalk Workbench (`gui/uidef`, `.\arctictalk_workbench.run.ps1`).
+the house GUI is the ArcticTalk Workbench (`gui/uidef`, `.\arctictalk_workbench.run.ps1`,
+or `.\wb.run.ps1` for short). `.\run-wb.ps1` still opens the frozen one.
 Its twin `dottalk_wb_next` (same sources, only a " NEXT" title) was retired 2026-12-18 PT.
 
 ```powershell
@@ -150,7 +151,7 @@ For the canonical Workbench build lane, prefer the wrapper so the CLI and wx run
 paths are established consistently:
 
 ```powershell
-.\wb.run.ps1 --locale it dottalkpp\data\dbf\x64\ENROLL.DBF
+.\run-wb.ps1 --locale it dottalkpp\data\dbf\x64\ENROLL.DBF
 ```
 
 The Workbench mirrors the Python lane: runtime-backed Workspace load/save/save-as,

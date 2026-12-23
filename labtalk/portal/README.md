@@ -125,7 +125,7 @@ to the script, one argv entry per value (`tests/test_launcher_arguments.py`).
 | ArcticTalk Tk GUI (WSL) | `tk.run.sh` | - | WSL |
 | ERP Runtime | `run-erp.ps1` | - | PowerShell |
 | BibleTalk Runtime | `run-bible.ps1` | - | PowerShell |
-| DotTalk++ Workbench GUI beta 1.b (reference until UIDEF M4) | `run-wb.ps1` | - | PowerShell |
+| DotTalk++ Workbench GUI beta 1.b (frozen) | `run-wb.ps1` | - | PowerShell |
 | ArcticTalk Runtime | `arctictalk.datarun.ps1` | - | PowerShell |
 | ArcticTalk Runtime (WSL) | `arctictalk.datarun.sh` | - | WSL |
 | Artic Runtime Alias (WSL) | `artic.datarun.sh` | - | WSL |
@@ -187,7 +187,7 @@ Left out on purpose (`launcher_exclusions` in `portal.yaml`):
 | `launch_portal.ps1` | starts this portal itself |
 | `launch-common.ps1` | shared functions dot-sourced by the other launchers, not run on its own |
 | `run-cli.ps1` | second CLI entry beside datarun.ps1 (launcher.cli) |
-| `wb.run.ps1` | alias for run-wb.ps1 (launcher.run_wx) |
+| `wb.run.ps1` | alias for arctictalk_workbench.run.ps1 (launcher.arctictalk_workbench) |
 | `AIFgen.ps1` | allocates an AIF number and needs arguments typed at the prompt |
 
 All paths are relative to the repository root. Aliases that only forward to

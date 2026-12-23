@@ -497,7 +497,7 @@ sections:
         path: ../run-bible.ps1
         status: interactive
       - id: launcher.run_wx
-        label: DotTalk++ Workbench GUI beta 1.b (reference until UIDEF M4)
+        label: DotTalk++ Workbench GUI beta 1.b (frozen)
         kind: powershell_launcher
         path: ../run-wb.ps1
         status: interactive
@@ -758,6 +758,6 @@ launcher_exclusions:
   - path: run-cli.ps1
     reason: second CLI entry beside datarun.ps1 (launcher.cli)
   - path: wb.run.ps1
-    reason: alias for run-wb.ps1 (launcher.run_wx)
+    reason: alias for arctictalk_workbench.run.ps1 (launcher.arctictalk_workbench)
   - path: AIFgen.ps1
     reason: allocates an AIF number and needs arguments typed at the prompt

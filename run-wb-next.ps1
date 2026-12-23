@@ -14,7 +14,7 @@ param(
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$AppArgs
 )
-throw 'retired 2026-12-18 PT: use .\run-wb.ps1 for the Workbench GUI'
+throw 'retired 2026-12-18 PT: use .\wb.run.ps1 for the house GUI, ArcticTalk Workbench'
 
 $ErrorActionPreference = "Stop"
 
