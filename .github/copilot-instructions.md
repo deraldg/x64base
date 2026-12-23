@@ -21,6 +21,9 @@ rejected at the gate.
 - **AIF lane:** every change belongs to an AIF lane. If the issue names an AIF number, cite it in
   the PR title and body. Do not invent a number; if none is given, keep the change coordination-only
   and state that a claim is owed.
+- **Merge note:** the PR body opens with the "Safe to merge" note printed by
+  `python3 tools/git/merge_note.py --project x64base` (rules:
+  `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md`, "The merge note").
 - **Scope:** change ONLY the files the task requires. Never `git add -A`. One lane per PR. Unrelated
   churn fails review.
 - **Gates you must pass:** the pre-push gate (`tools/staging/prepush_gate.py`) runs the AIF-collision

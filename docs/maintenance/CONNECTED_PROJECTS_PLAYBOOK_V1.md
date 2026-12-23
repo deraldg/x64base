@@ -124,8 +124,10 @@ included). Nobody pushes them. Rules P1-P8:
   a lane worktree, push the lane branch, open the PR with `gh api` (same doc,
   "The flow in a cloud thread"). Never run mutating git over the
   `D:\code\ccode` mount.
-- **Order:** a PR that needs another first carries `Depends-on: #N`
-  (`-DependsOn N`). Dev-queue items: `Item: DQ-nnnn` (`-Item`).
+- **Merge note:** every PR body opens with it: safe to merge or not, which
+  project, whether it adds a regression spec, and `Depends-on: #N` for each PR
+  that must merge first (`-Project <name> -DependsOn N`, or
+  `python3 tools/git/merge_note.py`). Same doc, "The merge note". Dev-queue items: `Item: DQ-nnnn` (`-Item`).
 - **Site pull requests** (into `claude/project-thread-s6mew5`) merge one at a
   time and never carry the generated website matrix. The four rules are in
   `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md`, "Merge order: the PR queue".

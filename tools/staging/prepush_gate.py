@@ -507,6 +507,53 @@ def run_repository_role_guard() -> int:
     return subprocess.run([sys.executable, guard, "--root", root]).returncode
 
 
+# --- Per-clone git state (OI-039) ----------------------------------------------
+# Settings no commit can carry, yet each decides what this clone shows or checks.
+MANAGED_HOOKS = ("pre-commit", "pre-push")
+
+
+def clone_state_lines(settings: dict[str, str], exclude_rules: list[str],
+                      hooks: list[str]) -> list[str]:
+    """The report, kept pure so it can be tested without a repository."""
+    lines = [f"  {key:26s}: {value or '(not set)'}" for key, value in settings.items()]
+    rules = f"{len(exclude_rules)} rule(s)"
+    if exclude_rules:
+        rules += ": " + ", ".join(exclude_rules[:5])
+        if len(exclude_rules) > 5:
+            rules += ", ..."
+    lines.append(f"  {'info/exclude':26s}: {rules}")
+    lines.append(f"  {'hooks installed':26s}: {', '.join(hooks) or 'none'}")
+    missing = [h for h in MANAGED_HOOKS if h not in hooks]
+    if missing:
+        lines.append(f"  {'hooks missing':26s}: {', '.join(missing)} "
+                     "(this gate does not run by itself; --install-hook adds them)")
+    return lines
+
+
+def print_clone_state() -> None:
+    """Print this clone's private git state. It changes and blocks nothing."""
+    def ask(*args: str) -> str:
+        r = subprocess.run(["git", *args], capture_output=True, text=True)
+        return r.stdout.strip() if r.returncode == 0 else ""
+
+    settings = {key: ask("config", "--get", key)
+                for key in ("status.showUntrackedFiles", "core.excludesFile", "core.hooksPath")}
+    try:
+        with open(ask("rev-parse", "--git-path", "info/exclude"),
+                  encoding="utf-8", errors="replace") as f:
+            rules = [ln.strip() for ln in f if ln.strip() and not ln.startswith("#")]
+    except OSError:
+        rules = []
+    try:
+        hooks = sorted(h for h in os.listdir(ask("rev-parse", "--git-path", "hooks"))
+                       if not h.endswith(".sample"))
+    except OSError:
+        hooks = []
+    print("prepush-gate: git settings private to this clone (information only)")
+    for line in clone_state_lines(settings, rules, hooks):
+        print(line)
+
+
 def install_hook() -> int:
     root = run_git(["rev-parse", "--show-toplevel"]).strip()
     guard = os.path.join(root, *REPOSITORY_ROLE_GUARD.split("/"))
@@ -619,6 +666,8 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
+
+    print_clone_state()
 
     paths = changed_paths(args.range_spec)
     scope = args.range_spec or "staged index"
