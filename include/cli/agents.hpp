@@ -127,6 +127,8 @@ Render render_mermaid(const std::filesystem::path& mmd);
 Result run_mermaid(xbase::DbArea& current, const Args& args);        // agent_mermaid.cpp
 Result run_mermaid_chart(xbase::DbArea& current, const Args& args);  // agent_mermaid_chart.cpp
 bool interact_mermaid(xbase::DbArea& current, Args& out, std::string& why);
+Result run_charts(xbase::DbArea& current, const Args& args);         // agent_charts.cpp (A5)
+bool interact_charts(xbase::DbArea& current, Args& out, std::string& why);
 Result run_cleanup(xbase::DbArea& current, const Args& args);        // agent_cleanup.cpp
 bool interact_cleanup(xbase::DbArea& current, Args& out, std::string& why);
 
