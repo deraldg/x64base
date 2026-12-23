@@ -26,6 +26,7 @@
 #include "cli/expr/api.hpp"
 
 #include "cli/expr/ast.hpp"
+#include "cli/expr/exact_decimal.hpp"
 #include "cli/expr/fn_date.hpp"
 #include "cli/expr/fn_string.hpp"
 #include "cli/expr/fn_numeric.hpp"
@@ -1027,6 +1028,10 @@ EvalValue eval_compiled_program(const Expr* prog, const RecordView& rv) {
 
             ev.kind = EvalValue::K_Number;
             ev.number = n;
+            return ev;
+        } catch (const ExactOverflow& ex) {   // DQ-0235: say why, as below
+            ev.kind = EvalValue::K_None;
+            ev.text = ex.what();
             return ev;
         } catch (...) {
             // fall through

@@ -40,12 +40,12 @@ it is always right: question N27 shows one way to be more exact than Microsoft's
 | REVIEW | a difference, but not the one written down |
 | FAIL | a difference nobody has explained, or an error |
 
-## Results, 2026-12-21
+## Results, 2026-12-21 (x64base: 2026-12-22)
 
 | Engine | Match | Explained | Where it ran |
 |---|---|---|---|
 | SQL Server 2022 (the key) | 27 | 0 | Windows |
-| x64base beta 1.e | 23 | 4 | Windows and Linux |
+| x64base beta 1.e, development | 24 | 3 | Linux |
 | PostgreSQL 18.7 and 16.15 | 23 | 4 | Windows (18.7) and Linux (16.15) |
 | DuckDB 2.0.1 | 22 | 5 | Windows and Linux |
 | SQLite 3.49.1 and 3.53.1 | 21 | 6 | Windows and Linux |
@@ -61,7 +61,7 @@ What differs:
 | N24 BETWEEN and the last day | SQLite | it has no date type and compares the text |
 | N25 where a missing value sorts | DuckDB, PostgreSQL | they put it last |
 | N26 A to Z | all four | bytes or language rules, and whether an apostrophe counts |
-| N27 rounding with exact decimals | SQLite, x64base | they compute in floating point |
+| N27 rounding with exact decimals | SQLite | it computes in floating point |
 
 ## The data
 
@@ -97,7 +97,7 @@ To write a new key, on a machine with SQL Server:
 
 Each has a row in `coordination/DEV_QUEUE.csv`: DQ-0233 (SUM of a double field lost its
 decimals; fixed 2026-12-21), DQ-0234 (a table alias inside SUM on a one-table query), DQ-0235 (no exact decimal
-arithmetic), DQ-0236 (three small SQL gaps; fixed 2026-12-21), DQ-0237 (text comparison rules missing from the
+arithmetic; CAST, ROUND and comparisons fixed 2026-12-22, sums to follow), DQ-0236 (three small SQL gaps; fixed 2026-12-21), DQ-0237 (text comparison rules missing from the
 manual) and DQ-0239 (USE writes a file beside a FoxPro table).
 
 ## Credit

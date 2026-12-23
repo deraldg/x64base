@@ -195,10 +195,34 @@ equals `7`, and `1.50` equals `1.5`. `B` fields hold a rounded number of about
 rounded number. Before 2026-12-22 every comparison did, and numbers longer than
 15 digits could be taken for equal.
 
+### Money is worked out in decimal digits
+
+Since 2026-12-22, `+`, `-`, `*`, `ROUND` and `CAST(x AS DECIMAL(p,s))` work on
+the decimal digits, as you would on paper, in SQLSEL and in `FOR` conditions:
+
+```
+SQLSEL ROUND(PRICE * QTY, 2) AS LINE FROM ITEMS WHERE DISCOUNT * 3 = 0.3
+```
+
+Half a cent rounds away from zero, so 1.005 to two decimals is 1.01 and -1.005
+is -1.01. Before, both steps ran in floating point, where 1.005 is stored a
+little low: it rounded to 1.00, and `DISCOUNT * 3 = 0.3` missed every 0.10.
+
+- **Exact:** `N`, `Y` and `I` fields, numbers you type, and the results of `+`,
+  `-`, `*`, `ROUND` and `CAST` over them.
+- **Floating point, as before:** `F` and `B` fields, any division, functions
+  such as `SQRT`, and `SUM` and `AVG`. An exact number combined with one of these
+  gives a floating-point result. `ROUND` and `CAST AS DECIMAL` read such a value
+  at 15 digits first, so a `B` field holding 1.005 also rounds to 1.01.
+- **The limit is 38 digits.** An exact result that needs more stops the
+  statement with a message. Round one of the values to fewer decimals first.
+- `?`, `CALC` and `REPLACE` still use floating point.
+
 Since 2026-12-11 (TPC-DS-derived round 2):
 
 - `CAST(x AS type)`: `DATE` over a `'YYYY-MM-DD'` literal is a date;
-  `DECIMAL(p,s)` / `NUMERIC(p,s)` rounds to s decimals and `INT` / `INTEGER` /
+  `DECIMAL(p,s)` / `NUMERIC(p,s)` rounds to s decimals, exactly (see "Money is
+  worked out in decimal digits" above), and `INT` / `INTEGER` /
   `BIGINT` / `SMALLINT` to a whole number (half away from zero); `DOUBLE`,
   `REAL`, `FLOAT` and the text types (`VARCHAR`, `CHAR`, `TEXT`) leave the value
   as it is. Any other type is refused. `SUBSTRING(s, start, len)` is `SUBSTR`.
@@ -218,7 +242,9 @@ Since 2026-12-11 (TPC-DS-derived round 2):
 - A scalar subquery that does not refer to the outer query may stand in the
   select list; it runs once.
 - Computed numbers print six decimals (`7.000000`), as computed aggregates
-  always have; a stored column prints at its declared width.
+  always have; a stored column prints at its declared width. Since 2026-12-22 an
+  exact result with more decimals shows them all: `1.15*1.15*1.15*1.15` is
+  `1.74900625`.
 
 `NULLS FIRST` or `NULLS LAST` after the direction places stored NULL cells
 explicitly; the sort report names the choice (2026-12-06, measured:
