@@ -57,6 +57,9 @@
 //   CREATE DBF refuses existing output unless OVERWRITE is supplied.
 //   CREATE DBF ... OVERWRITE retires the old table's indexes, LMDB envs, memo store
 //   and redo journal (the ERASE list) before writing, and names each file it removes.
+//   For a table outside the active DBF folder it refuses, naming the files, when a
+//   same-named index lies in the shared INDEXES or LMDB roots (it may belong to
+//   another table); set DBF, INDEXES and LMDB to the table's own folders first.
 //   Relative schema inputs resolve under SCHEMAS.
 //   Relative FETCH outputs resolve under SCHEMAS.
 //   Relative CREATE DBF outputs resolve under TMP.
@@ -1293,6 +1296,22 @@ static int ddl_create_dbf_real(
             if (!dottalk::tablefiles::is_overwrite_retired(out_dbf, c)) continue;
             leftovers.push_back(c);
         }
+        // DQ-0106 (owner ruling 2026-12-22 PT): a table saved outside the DBF
+        // folder must not delete a same-named index in the shared roots, and
+        // must not keep it either, because USE would attach it. So refuse.
+        std::vector<fs::path> foreign;
+        for (const auto& c : leftovers) {
+            if (dottalk::tablefiles::may_belong_to_another_table(out_dbf, c)) foreign.push_back(c);
+        }
+        if (overwrite && !foreign.empty()) {
+            std::cout << "DDL CREATE DBF: REFUSED -- " << s8(out_dbf)
+                      << " is outside the DBF folder, and these files of the same name may belong"
+                         " to another table:\n";
+            for (const auto& c : foreign) std::cout << "  " << s8(c) << "\n";
+            std::cout << "  Nothing was written or deleted. SET PATH DBF, INDEXES and LMDB to this"
+                         " table's own folders first, then retry.\n";
+            return 1;
+        }
         if (overwrite) {
             for (const auto& c : leftovers) {
                 std::error_code ec;
@@ -1309,8 +1328,13 @@ static int ddl_create_dbf_real(
             std::cout << "DDL CREATE DBF: WARNING -- files from an earlier table named "
                       << out_dbf.stem().string() << " exist and USE will attach them:\n";
             for (const auto& c : leftovers) std::cout << "  " << s8(c) << "\n";
-            std::cout << "  Remove them first (ERASE " << out_dbf.stem().string()
-                      << " CONFIRM), or CREATE ... OVERWRITE retires them.\n";
+            if (!foreign.empty()) {
+                std::cout << "  The table is outside the DBF folder, so they may belong to another"
+                             " table. SET PATH DBF, INDEXES and LMDB to this table's own folders.\n";
+            } else {
+                std::cout << "  Remove them first (ERASE " << out_dbf.stem().string()
+                          << " CONFIRM), or CREATE ... OVERWRITE retires them.\n";
+            }
         }
     }
 
@@ -1719,6 +1743,7 @@ static void print_ddl_usage()
         << "  - CREATE DBF defaults to MSDOS/DBASE unless a flavor token is supplied.\n"
         << "  - CREATE DBF refuses existing output unless OVERWRITE is supplied.\n"
         << "  - CREATE DBF ... OVERWRITE retires the old table's indexes, LMDB envs, memo store and journal.\n"
+        << "  - OVERWRITE refuses for a table outside the DBF folder while a same-named index lies in the shared INDEXES or LMDB folders.\n"
         << "  - EMIT SIDECARS writes companion schema/load/index metadata.\n"
         << "  - SEED JSON|NDJSON loads flat objects by key (IMPORTSQL FILE ... FORMAT).\n"
         << "  - SEED GEOJSON|GEOJSONSEQ loads features: properties by key, id, and the\n"
