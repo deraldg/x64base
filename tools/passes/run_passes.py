@@ -551,6 +551,66 @@ def check_messages(root: Path) -> tuple[str, float, str, list[dict]]:
     return ("REVIEW" if d["count"] else "OK"), float(d["count"]), summary, finds
 
 
+# PASS.TEMP (AIF-204 A5 step 2): the CLEANUP agent's dry run, once a week, reported only.
+# The pass never moves a file: it runs AGENT CLEANUP TEMP without APPLY and AGENT CLEANUP
+# TRASH, and grades what they print. Moving stays a person's step (AGENT CLEANUP TEMP APPLY
+# at the dot prompt, or the y/N dialog), as the owner's CHANGE-agent rule says.
+TEMP_PASS = "PASS.TEMP"
+TEMP_DEFAULTS = {"days": 14, "files_review": 200, "mb_review": 100, "trash_review": 5}
+TEMP_CAND = re.compile(r"candidates \(older than (\d+) day\(s\)\): (\d+) file\(s\), (\d+) bytes")
+TEMP_TRASH = re.compile(r"AGENT CLEANUP TRASH: (\d+) run\(s\)")
+TEMP_ROOT = re.compile(r"AGENT CLEANUP TEMP: TMP is (.+)")
+ENGINE: "Store | None" = None      # set by cmd_run; the checks get (root, now) only
+
+
+def temp_limits(catalog: list[dict] | None = None) -> dict:
+    out = dict(TEMP_DEFAULTS)
+    for row in catalog if catalog is not None else read_catalog():
+        if row.get("PASS_ID") == TEMP_PASS:
+            out.update({k: int(v) for k, v in re.findall(r"\b([a-z_]+)=(\d+)\b", row.get("ENTRY", ""))
+                        if k in out})
+    return out
+
+
+def temp_body(days: int) -> str:
+    body = f"AGENT CLEANUP TEMP DAYS {int(days)}\nAGENT CLEANUP TRASH"
+    assert "APPLY" not in body.upper()     # a report-only pass, whatever the limits say
+    return body
+
+
+def grade_temp(text: str, lim: dict) -> tuple[str, float, str, list[dict]]:
+    """Grade the engine's output. A missing line means the agent refused or the
+    output changed: that is a FAIL of the check, never a silent OK."""
+    m, t = TEMP_CAND.search(text), TEMP_TRASH.search(text)
+    if not m or not t:
+        raise ValueError("AGENT CLEANUP did not print its candidates and trash lines; "
+                         "first lines: " + " | ".join(text.strip().splitlines()[-4:])[:300])
+    days, files, size = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    runs = int(t.group(1))
+    tmp = TEMP_ROOT.search(text)
+    where = tmp.group(1).strip() if tmp else "TMP"
+    mb = size / (1024 * 1024)
+    finds = []
+    if files >= lim["files_review"] or mb >= lim["mb_review"]:
+        finds.append({"key": f"{TEMP_PASS}:candidates", "severity": "REVIEW",
+                      "text": f"{files} temp file(s), {mb:.1f} MB, older than {days} day(s) in {where}; "
+                              f"to move them to the trash: AGENT CLEANUP TEMP DAYS {days} APPLY"})
+    if runs >= lim["trash_review"]:
+        finds.append({"key": f"{TEMP_PASS}:trash", "severity": "REVIEW",
+                      "text": f"{runs} trash run(s) kept in TMP/.trash; old ones go with "
+                              f"AGENT CLEANUP EMPTY DAYS 30 APPLY (the only path that deletes)"})
+    summary = (f"dry run, nothing moved: {files} file(s), {mb:.1f} MB older than {days} day(s); "
+               f"{runs} trash run(s)")
+    return worst(f["severity"] for f in finds), float(files), summary, finds
+
+
+def check_temp(root: Path, now: dt.datetime) -> tuple[str, float, str, list[dict]]:
+    if ENGINE is None:
+        raise OSError("PASS.TEMP needs the engine; run it through 'run_passes.py run'")
+    lim = temp_limits()
+    return grade_temp(ENGINE.engine(temp_body(lim["days"]), "pass_temp"), lim)
+
+
 def _claims():
     spec = importlib.util.spec_from_file_location("claims_audit", HERE / "claims_audit.py")
     mod = importlib.util.module_from_spec(spec)
@@ -599,6 +659,7 @@ CHECKS = {
     "PASS.DOCS.LINKS": lambda root, now: _portal().check_links(root, now),
     "PASS.CLAIMS": lambda root, now: _claims().check_claims(root, now),
     "PASS.BLOAT": lambda root, now: _bloat().check_bloat(root, now),
+    "PASS.TEMP": lambda root, now: check_temp(root, now),
 }
 
 
@@ -929,8 +990,9 @@ def self_watch(store: Store, now: dt.datetime) -> list[dict]:
 
 
 def cmd_run(store: Store, catalog: list[dict], args) -> int:
-    global DRY_RUN
+    global DRY_RUN, ENGINE
     DRY_RUN = bool(args.dry_run)
+    ENGINE = store
     root = store.root
     now = utcnow()
     by_id = {p["PASS_ID"]: p for p in catalog}
