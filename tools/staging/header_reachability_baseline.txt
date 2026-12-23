@@ -64,7 +64,6 @@ include/snx/snx.hpp
 include/snx/snx_catalog.hpp
 include/test.h
 include/tuple_delta.hpp
-include/tuptalk_buffer.hpp
 include/utils.hpp
 include/workspace/relation_state.hpp
 include/xbase/nav_select.hpp
