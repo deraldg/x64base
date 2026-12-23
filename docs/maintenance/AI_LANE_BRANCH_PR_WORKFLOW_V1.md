@@ -11,11 +11,40 @@ the engine tree.
 
 Every AI lane works on its own branch, `<agent>/<lane>`, in its own linked
 worktree, cut from `origin/development`. When the lane is ready it pushes that
-branch and opens a pull request into `development`. The PR body holds the AIF
-id, what and why, the gate table, the files and notes for the reviewer. The
+branch and opens a pull request into `development`. The PR body opens with the
+merge note (next section), then holds the AIF id, what and why, the gate table, the files and notes for the reviewer. The
 owner reviews and merges on GitHub; **the merge is the per-action approval**.
 A GitHub ruleset refuses every other way of moving `development` (and, after
 the promotion step changes, `main`).
+
+## The merge note
+
+Added 2026-12-22 PT (owner "yes": PR 753 came from another project, and it took
+a lookup to say whether it was safe to merge). **Every pull request, from every
+project and every agent, opens with this note:**
+
+    **Safe to merge:** yes, once the checks are green
+    - Project: ArcticTalk
+    - Adds a regression spec: no
+    - Depends-on: nothing
+
+| Line | What it says |
+| --- | --- |
+| Safe to merge | `yes, once the checks are green`; `yes, after #728, once the checks are green`; or `not yet: <why>` |
+| Project | The project the work is from, by its name in `CONNECTED_PROJECTS_PLAYBOOK_V1.md` section 6, or the app's own name (ArcticTalk) when that says more |
+| Adds a regression spec | `no`, or the spec names and the count, `241 -> 242`. Two PRs that each add a spec raise the count to the same number, so they merge without a conflict and then break the build. When another one merges first, merge `development` into yours and fix the count |
+| Depends-on | `nothing`, or the open PRs that must merge first. The PR queue reads this line, so write the dependency here and nowhere else |
+
+`New-LanePR.ps1 -Project <name>` writes it (`-DependsOn`, `-NotYet "<why>"`). By
+hand or from a cloud thread, run this in the lane worktree after the last commit
+and paste the result above the `Lane` line:
+
+    python3 tools/git/merge_note.py --project x64base --depends-on 728
+
+It measures the spec line from the commits. A line the app or a tool must put
+first (such as "Requested by") stays above the note. The author keeps the note
+true: when a dependency merges, a check goes red, or a push changes the answer,
+edit the PR body. The note is advice; the owner still decides by merging.
 
 ## Rulings (owner, 2026-12-10)
 
@@ -89,12 +118,13 @@ in a cloud container when the lane is a linked worktree of a declared clone.
     git -C ~/x64base worktree add -b claude/<lane> ~/lane-wt origin/development
     cd ~/lane-wt                      # edit, then commit here
     python3 tools/git/pr_gate_table.py --base origin/development > /tmp/gate.md
+    python3 tools/git/merge_note.py --project <name> > /tmp/note.md
     git -c push.negotiate=true push -u origin claude/<lane>
 
 The declaration makes the clone's main worktree a development root, so the
 lane worktree gets the `development-topic` role and the gate's role check
-passes. Commit only in the lane worktree. Open the PR with `gh api` (body: AIF,
-what and why, the gate table, files, notes, "Do not merge without owner
+passes. Commit only in the lane worktree. Open the PR with `gh api` (body: the
+merge note, AIF, what and why, the gate table, files, notes, "Do not merge without owner
 review"). A cloud container cannot run the MSVC build or the curated suite, so
 its table lists only what ran; a Grimwood run can add the rest as a PR comment.
 Once the `development` ruleset is active GitHub refuses a direct push from the
@@ -121,7 +151,8 @@ Order, in this priority:
 
 1. **Stacked PRs.** A PR whose base branch is another open PR's head branch
    waits for that PR. Found from GitHub, so it holds even when nobody said so.
-2. **Declared dependencies.** A line `Depends-on: #291` in the PR body.
+2. **Declared dependencies.** A line `Depends-on: #291` in the PR body, in the
+   merge note.
    `New-LanePR.ps1 -DependsOn 291,292` writes it.
 3. **Shared files.** Two open PRs that change the same path are flagged; the
    later one is re-checked after the earlier one merges.

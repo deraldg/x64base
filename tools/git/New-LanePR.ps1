@@ -36,16 +36,20 @@
        role) and opens the PR with gh, assigned to the owner. Without gh it
        prints the compare URL and the body file instead.
 
+  The PR body opens with the merge note (tools/git/merge_note.py; owner "yes"
+  2026-12-22 PT): safe to merge or not, the project, whether the lane adds a
+  regression spec (measured), and what must merge first. -Project names the
+  project (default x64base; LabTalk, ArcticTalk, ...). -NotYet "<why>" makes the
+  note say "not yet: <why>".
+
   -DependsOn names open PRs that must merge before this one (for example
-  -DependsOn 291,292). Each becomes a "Depends-on: #N" line at the top of the
-  PR body, which tools/git/pr_queue.py (.\PR-Queue.ps1) reads to put this PR
+  -DependsOn 291,292). They become the note's "Depends-on: #N" line, which tools/git/pr_queue.py (.\PR-Queue.ps1) reads to put this PR
   after them in the merge queue. A lane cut from another lane's branch
   (-Base claude/<other-lane>) is ordered after that PR without it; say it
   anyway. Added 2026-12-16 (owner ask: merge PRs from several AIs in order).
 
   -Item names the dev-queue items this PR delivers (for example -Item DQ-0012
-  or -Item DQ-0012,DQ-0013). Each becomes an "Item: DQ-nnnn" line beside the
-  Depends-on lines. tools/git/dev_queue.py (.\Dev-Queue.ps1) reads it: while
+  or -Item DQ-0012,DQ-0013). Each becomes an "Item: DQ-nnnn" line. tools/git/dev_queue.py (.\Dev-Queue.ps1) reads it: while
   the PR is open the item shows DOING, and once it merges the item leaves the
   queue as done (AIF-208, ruling DQ-g). Set STATUS done in
   coordination\DEV_QUEUE.csv in the same PR when you can.
@@ -85,6 +89,8 @@ param(
   [string]$Title,
   [string]$Aif = '',
   [string]$Notes = '',
+  [string]$Project = 'x64base',
+  [string]$NotYet = '',
   [string[]]$DependsOn = @(),
   [string[]]$Item = @(),
   [string]$NotesFile,
@@ -126,12 +132,11 @@ $all = @($Files + $Delete)
 $dependsNums = @($DependsOn | ForEach-Object { $_ -split '[,\s]+' } | ForEach-Object { $_.Trim().TrimStart('#') } | Where-Object { $_ })
 $badDep = @($dependsNums | Where-Object { $_ -notmatch '^\d+$' })
 if ($badDep.Count -gt 0) { throw "STOP: -DependsOn takes PR numbers, not: $($badDep -join ', ')" }
-$dependsLines = @($dependsNums | ForEach-Object { [int]$_ } | Sort-Object -Unique | ForEach-Object { "Depends-on: #$_" })
 # -Item DQ-0012,DQ-0013: the dev-queue items this PR delivers (AIF-208, DQ-g).
 $itemIds = @($Item | ForEach-Object { $_ -split '[,\s]+' } | ForEach-Object { $_.Trim().ToUpper() } | Where-Object { $_ })
 $badItem = @($itemIds | Where-Object { $_ -notmatch '^DQ-\d{4}$' })
 if ($badItem.Count -gt 0) { throw "STOP: -Item takes dev-queue ids like DQ-0012, not: $($badItem -join ', ')" }
-$dependsLines += @($itemIds | Sort-Object -Unique | ForEach-Object { "Item: $_" })
+$itemLines = @($itemIds | Sort-Object -Unique | ForEach-Object { "Item: $_" })
 $normPath = { param($x) ($x -replace '\\', '/').Trim() }
 $undeclared = if ($PushOnly) { @() } else { @($AllowData | Where-Object { @($Files | ForEach-Object { & $normPath $_ }) -notcontains (& $normPath $_) }) }
 if ($undeclared.Count -gt 0) {
@@ -172,7 +177,9 @@ Write-Host "gh        : $(if ($gh) { $gh.Source } else { 'NOT FOUND -- the scrip
 Write-Host 'files     :'
 foreach ($f in $Files) { Write-Host ('  copy    {0}  ({1} bytes)' -f $f, (Get-Item -LiteralPath (Join-Path $Source $f)).Length) }
 foreach ($f in $Delete) { Write-Host "  delete  $f" }
-if ($dependsLines.Count -gt 0) { Write-Host "depends   : $($dependsLines -join ', ') (merge queue: .\PR-Queue.ps1; items: .\Dev-Queue.ps1)" }
+Write-Host "project   : $Project"
+if ($dependsNums.Count -gt 0) { Write-Host "depends   : #$($dependsNums -join ', #') (merge queue: .\PR-Queue.ps1)" }
+if ($itemLines.Count -gt 0) { Write-Host "items     : $($itemIds -join ', ') (.\Dev-Queue.ps1)" }
 Write-Host '--- commit message ---'
 Write-Host $Message.TrimEnd()
 Write-Host '----------------------'
@@ -239,15 +246,29 @@ if ($gateRc -ne 0) {
   throw "STOP: the gate is red (exit $gateRc). The commit is in $wt on $Lane and was NOT pushed. Fix it there, commit again there, and re-run with -PushOnly."
 }
 
-# 7. PR body.
+# 7. PR body, opened by the merge note.
+$noteArgs = @((Join-Path $Source 'tools/git/merge_note.py'), '--project', $Project, '--base', $baseRef)
+if ($dependsNums.Count -gt 0) { $noteArgs += @('--depends-on') + $dependsNums }
+if ($NotYet) { $noteArgs += @('--not-yet', $NotYet) }
+Push-Location -LiteralPath $wt
+try {
+  $PSNativeCommandUseErrorActionPreference = $false
+  $noteText = & $py @noteArgs
+  $noteRc = $LASTEXITCODE
+  $PSNativeCommandUseErrorActionPreference = $true
+} finally { Pop-Location }
+if ($noteRc -ne 0) { throw "STOP: merge_note.py failed (exit $noteRc). Nothing was pushed; fix it and re-run with -PushOnly." }
+$noteText | Write-Host
 $bodyFile = Join-Path ([System.IO.Path]::GetTempPath()) ("lane_pr_{0}.md" -f ([guid]::NewGuid().ToString('N')))
 $msgBody = (($Message -split "`r?`n") | Select-Object -Skip 1) -join "`n"
 $fileList = @(git -C $wt -c core.quotePath=false diff --name-status "$baseRef...HEAD" |
   ForEach-Object { $f = $_ -split "`t"; "- $($f[0]) ``$($f[-1])``" })
 $body = @(
+  ($noteText -join "`n"),
+  '',
   "Lane ``$Lane``$(if ($Aif) { ", $Aif" }). **Do not merge without owner review.**",
   '',
-  $(if ($dependsLines.Count -gt 0) { ($dependsLines -join "`n") + "`n" } else { '' }),
+  $(if ($itemLines.Count -gt 0) { ($itemLines -join "`n") + "`n" } else { '' }),
   '## What and why',
   $(if ($msgBody.Trim()) { $msgBody.Trim() } else { $Title }),
   '',
