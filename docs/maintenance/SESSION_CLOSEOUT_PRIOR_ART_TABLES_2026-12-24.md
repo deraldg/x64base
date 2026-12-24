@@ -41,7 +41,7 @@ No lane number was claimed: this is registry upkeep.
 | `tools/registries/prior_art.py` | `lint`, `rebuild`, `check`. Reuses the house queue's ledger code |
 | `labtalk/registries/tests/test_prior_art.py` | 13 tests, no engine needed |
 | `docs/datadict/PRIOR_ART_TABLES_V1.md` | Every field and code, two sample joins, and what the tables do not say |
-| Registers | Three rows in `dogfood_tables.csv`, `proof.labtalk.prior_art_tables`, one search-map row, this file and its Session Log row |
+| Registers | Three rows in `dogfood_tables.csv`, `catalog.prior_art` in `test_schemas.yaml`, `proof.labtalk.prior_art_tables`, one search-map row, this file and its Session Log row |
 
 ## Verified
 
@@ -54,7 +54,8 @@ No lane number was claimed: this is registry upkeep.
 
 - `docs/datadict/DOGFOOD_TABLES_V1.md` was not regenerated. It lists the tables on the machine that
   runs it, so a cloud run would drop the layouts of the BBS and bench tables. On Grimwood:
-  `prior_art.py rebuild`, then `schema_audit.py --write-catalog`.
+  `prior_art.py rebuild`, then `schema_audit.py --write-catalog`. `test_schemas_v1.json` is measured
+  there too, by `measure_test_schemas.py --write`.
 
 ## AI-facing docs updated (AIF-006 gate)
 

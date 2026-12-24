@@ -506,6 +506,14 @@ catalogs:
       - {href: "/news", title: "News"}
     register_groups: [accomplishments]
 
+  - id: catalog.prior_art
+    name: Prior art and lesson ideas
+    purpose: the outside sources LabTalk learns from, the lesson ideas they feed, and the links to house proofs
+    category: system
+    engines: ["x64 DBF + DTX memo"]
+    links: []
+    register_groups: [prior_art]
+
   - id: catalog.build
     name: Build matrix
     purpose: build options and the tiered build matrix
