@@ -139,7 +139,22 @@ function Get-Workers([int]$listenerPid) {
 }
 
 function Test-PortListening([int]$port) {
-    [bool](Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue)
+    # Not Get-NetTCPConnection: its first call took about 8 s on Grimwood (2026-12-24),
+    # and a restart paid that as downtime. This one took 0.03 s.
+    $listening = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
+    [bool]($listening | Where-Object { $_.Port -eq $port })
+}
+
+# What a server that exits at once says on its console. The detached one has none, and
+# its log may not be open yet, so run it again with its output kept, for 3 s at most.
+function Show-StartError([string]$exePath, [string]$configPath) {
+    $out = New-TemporaryFile; $err = New-TemporaryFile
+    try {
+        $p = Start-Process -FilePath $exePath -ArgumentList ('--config "' + $configPath + '"') -PassThru -WindowStyle Hidden -RedirectStandardOutput $out.FullName -RedirectStandardError $err.FullName
+        if (-not $p.WaitForExit(3000)) { $p.Kill(); $p.WaitForExit(); Write-Host 'It stayed up when run a second time; try start again.' }
+        Get-Content -LiteralPath $err.FullName, $out.FullName | Select-Object -First 10 | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+    } catch { Write-Host "Could not run it again to see why: $($_.Exception.Message)" }
+    finally { Remove-Item -LiteralPath $out.FullName, $err.FullName -Force -ErrorAction SilentlyContinue }
 }
 
 # $true / $false: the process is / is not in a job object; $null when it cannot be asked.
@@ -201,7 +216,9 @@ function Start-Sqld {
         if (Test-PortListening $cfg.Port) { break }
         if (-not (Get-Process -Id $newPid -ErrorAction SilentlyContinue)) {
             Show-LogTail $cfg 10
-            throw "x64base_sqld (pid $newPid) exited during start; see its log above."
+            Write-Host 'The server said:'
+            Show-StartError $exePath $cfg.Path
+            throw "x64base_sqld (pid $newPid) exited during start; the reason is above."
         }
         Start-Sleep -Milliseconds 250
     }
@@ -342,6 +359,7 @@ function Update-Sqld {
         }
     }
     Write-Host 'SQL server: nobody is connected; restarting it on the new build.'
+    $script:Exe = $exePath   # found already: start must not search again while the server is down
     Stop-Sqld
     try { Start-Sqld } catch { throw "THE SQL SERVER IS DOWN: it stopped for the new build and did not start again. $($_.Exception.Message)" }
     Remove-OldCopies $exePath
@@ -415,7 +433,7 @@ function Unregister-Sqld {
 switch ($Action) {
     'start'      { Start-Sqld }
     'stop'       { Stop-Sqld }
-    'restart'    { Stop-Sqld; Start-Sqld }
+    'restart'    { $Exe = Get-SqldExe; Stop-Sqld; Start-Sqld }   # find the exe before the server is down
     'rebuild'    { Invoke-Rebuild }
     'refresh'    { Update-Sqld }
     'status'     { Show-Status }
