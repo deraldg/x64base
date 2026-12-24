@@ -97,6 +97,10 @@ Token Lexer::next() {
 
   char c = cur();
 
+  // .5 is a number, as in FoxPro and in this shell's own ? and REPLACE
+  // (rhs_eval.cpp). A dot before a letter is .T., .AND., .NULL. and the like.
+  if (c=='.' && std::isdigit(static_cast<unsigned char>(peekch()))) return readNumber();
+
   if (c=='.') {
     size_t start = m_i++;
     while (!eof() && cur()!='.') ++m_i;
