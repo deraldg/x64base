@@ -8,18 +8,13 @@ starting point. The project requires CMake 3.21 or newer and a C++20 compiler.
 
 The runtime-proven install routes come from the user manual's
 [`docs/manuals/user/install.md`](https://github.com/deraldg/x64base/blob/development/docs/manuals/user/install.md)
-at development commit `4de1bf41c` (2026-12-07), re-checked against `d2da9f27b` on 2026-12-08 (the only change since is a path spelled `%ProgramFiles%`): the
+at commit `58262b734`, run from scratch on Windows on 2026-12-24: the
 [`v1.4.0-beta` release zip](https://github.com/deraldg/x64base/releases/tag/v1.4.0-beta)
 (no build; unzip and run `.\start.ps1 -FirstRun`) and the `pro-md` source
 build, both on Windows x64. The [Quickstart](/docs/getting-started/quickstart)
 walks through both. The other presets on this page are build profiles, not
 proven install routes. **Only Windows x64 is proven.** No Linux or macOS
 install route has been proven.
-
-> **What was checked on v1.4.0-beta.** The checksum, the folder layout and the
-> number of indexes `-FirstRun` builds were read from the v1.4.0-beta zip. The
-> full walkthrough was last run on Windows on v1.3.0-beta (2026-12-06), and the
-> user manual still names that release.
 
 > **Use 64-bit PowerShell 7.** On some machines the `pwsh` on PATH is the
 > 32-bit build under `Program Files (x86)`. Start the one under
@@ -52,11 +47,11 @@ install route has been proven.
    Upgrading from v1.3.0-beta or older: run `.\start.ps1 -FirstRun` once in the
    new folder. This release refuses LMDB indexes built by older ones until they
    are rebuilt. For tables you indexed yourself, run `BUILDLMDB YES` on each.
+   This follows the release notes; the proof was a fresh install, not an upgrade.
 
    `start.cmd` skips the index build. If you start with it instead, run
    `DO scripts\mcc\mcc_build_x64_lmdb.dts` and then `CLOSE ALL` once yourself.
-   The manual's proof did not run the `start.cmd` route; it follows the
-   release notes.
+   The manual's proof ran this route too, with the same result.
 
 Check it in the shell; record one should be Anderson:
 
