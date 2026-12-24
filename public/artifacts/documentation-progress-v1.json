@@ -54,8 +54,8 @@
   ],
   "authority_note": "Website metadata reports reviewed progress but does not promote local implementation or benchmark evidence into public runtime truth.",
   "current_vertical": {
-    "run_id": "DOCFLUSH-20261013-001",
-    "state": "website-reconciliation-in-progress-v8-dev-tree-closed-e8-website-publication-open",
+    "run_id": "FSRUN-run5",
+    "state": "complete-e8-publication-record-open",
     "source_files": 1080,
     "source_usage_contract_files": 231,
     "source_file_contract_coverage_percent": 100.0,
@@ -86,6 +86,9 @@
     "metacollect_238": "separate-mission-unchanged",
     "canonical_harvest_tables_exported": 10,
     "canonical_harvest_tables_carried_stale": 4,
+    "run_finished_on": "2026-12-22",
+    "run_recipe_book_version": "v8",
+    "manual_candidate_gate4_run": "DOCFLUSH-20261013-001",
     "measured_fields": [
       "canonical_harvest_rows",
       "canonical_harvest_tables_carried_stale",
@@ -96,9 +99,13 @@
       "help_commands",
       "help_lines",
       "help_reachable_topics",
+      "manual_candidate_gate4_run",
       "manual_candidate_run",
       "publication_authorized",
+      "run_finished_on",
       "run_id",
+      "run_recipe_book_version",
+      "state",
       "website_command_fallback_rows",
       "website_command_keys",
       "website_command_rows_parsed",
@@ -119,8 +126,7 @@
       "metacollect_238",
       "source_file_contract_coverage_percent",
       "source_files",
-      "source_usage_contract_files",
-      "state"
+      "source_usage_contract_files"
     ]
   }
 }

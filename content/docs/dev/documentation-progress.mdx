@@ -7,11 +7,11 @@ This page is the public progress surface for the full-stack documentation
 pipeline. It reports completed checkpoints and separately labels work that is
 still local, under review, or waiting for public-source promotion.
 
-> **Maintained current status -- as of 2026-08-26 (v6 development closeout and local website reconciliation; publication not entered).**
+> **Maintained current status: full-stack run 5, finished 2026-12-22.**
 > This permanent page contains both immutable publication checkpoints and a
 > replaceable current-state section. The current task registry and next gates are
-> available at [Current Tasks & Projects](/docs/labtalk/current-work); the full
-> second vertical is documented at
+> available at [Current Tasks & Projects](/docs/labtalk/current-work); the pipeline
+> is described at
 > [Full-stack Documentation Push](/docs/dev/full-stack-documentation-push).
 
 ## Published checkpoint — 2026-07-18
@@ -43,30 +43,36 @@ and GitHub Pages commit `0ef77ea9`.
 - [Open the command-reference checkpoint](/docs/dottalk/command-reference).
 - [Inspect the machine-readable progress artifact](/artifacts/documentation-progress-v1.json).
 
-## Current development vertical -- 2026-08-26
+## Current documentation run
 
-`DOCFLUSH-20260825-001` completed its development-tree closeout and the local
-website delta pass. It is **review-needed and not publicly deployed**.
-
-| Layer | Current measured state |
+| Field | Value |
 | --- | --- |
-| Source contracts | 1,082 tracked source files carry `@dottalk.file`; 231 files carry `@dottalk.usage`; coverage is 100 percent |
-| HELP | 462 legacy command rows; 2,614 argument rows; 670 reachable topics; 29,480 line rows; structural and direct-join checks pass |
-| Canonical HELP/META harvest | 14/14 required tables current; 63,217 exported rows; guarded replacement and rollback evidence retained |
-| Function surface | 75 implemented specs and 75 SYSFUNC rows; website catalog regenerated as 73 core plus 2 extension examples |
-| Manual candidate | `MANRUN-20260826T012054Z-B9F8B8BD`; 25 sections, 19 media items, and 13 appendices; accepted as review-needed with no publication replacement |
-| Website source | 239/239 command rows, zero fallback; count-bound diagram regenerated; local production build 171 static pages and 164 indexed pages |
-| Current gate | E0-E7 proven; E8 separately governs manual acceptance, source staging, and website publication |
+| Run | `FSRUN-run5` |
+| Finished | 2026-12-22 |
+| Status | `complete-e8-publication-record-open` |
+| Recipe book | v8 |
 
-The first website regeneration preceded the required matrix read and was rejected
-as an E0 attempt. The pass restarted from the matrix, reclassified the touched
-surfaces, regenerated from source, and repeated the checks and full build. The
-process correction is retained rather than rewritten as an uninterrupted pass.
+Run 5 is complete, and its developer manual has been on this site since release
+165 (2026-12-22). "E8 publication record open" means that the formal sign-off
+record for this run's publication has not been written, so the machine-readable
+status does not claim it.
 
-The accepted public reader and the 2026-07-18 publication checkpoint below remain
-sealed. The current manual estate is treated collectively pending a separate
-hardening decision; the website links to it and does not claim that the v6
-candidate replaced the accepted reader.
+| Layer | Measured by run 5 |
+| --- | --- |
+| HELP | 480 commands; 2,803 arguments; 689 reachable topics; 20,649 lines |
+| Canonical HELP/META harvest | 49,585 rows in 14 tables: 10 exported from the current store and 4 carried forward from older seeds |
+| Website command catalog | 256 command keys matched to 256 parsed contracts; 0 fallback rows |
+| Website function catalog | 85 core functions plus 2 extension examples |
+| Developer manual | 95 parts, 191 command pages and 85 functions, assembled 2026-12-22 |
+| Website build | 239 static pages; 236 indexed for search |
+
+These counts describe run 5, not today's engine. Commands added since then,
+such as `CODEPAGE` and `HOLIDAYS`, join the catalogs in the next run.
+
+The formal manual candidate is a separate product and is older:
+`MANRUN-20261015T022545Z-48908677`, applied by `DOCFLUSH-20261013-001`. It is
+review-needed and has not replaced the accepted manual in the 2026-07-18
+checkpoint above.
 
 ## Promoted follow-up delta
 

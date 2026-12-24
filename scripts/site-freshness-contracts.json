@@ -38,6 +38,29 @@
       ]
     },
     {
+      "id": "documentation-progress-current-run",
+      "authority": "public/artifacts/documentation-progress-v1.json",
+      "target": "content/docs/dev/documentation-progress.mdx",
+      "mustContain": [
+        "| Run | `{current_vertical.run_id}` |",
+        "| Finished | {current_vertical.run_finished_on} |",
+        "| Status | `{current_vertical.state}` |",
+        "| HELP | {current_vertical.help_commands} commands; {current_vertical.help_arguments:comma} arguments; {current_vertical.help_reachable_topics} reachable topics; {current_vertical.help_lines:comma} lines |",
+        "{current_vertical.canonical_harvest_rows:comma} rows in {current_vertical.canonical_harvest_tables_required} tables",
+        "{current_vertical.website_command_keys} command keys matched to {current_vertical.website_command_rows_parsed} parsed contracts; {current_vertical.website_command_fallback_rows} fallback rows",
+        "| {current_vertical.website_static_pages_built} static pages; {current_vertical.website_pagefind_pages_indexed} indexed for search |",
+        "`{current_vertical.manual_candidate_run}`, applied by `{current_vertical.manual_candidate_gate4_run}`"
+      ]
+    },
+    {
+      "id": "current-lanes-documentation-run",
+      "authority": "public/artifacts/documentation-progress-v1.json",
+      "target": "content/docs/dev/current-lanes.mdx",
+      "mustContain": [
+        "Current run `{current_vertical.run_id}` finished {current_vertical.run_finished_on};"
+      ]
+    },
+    {
       "id": "news-current-status",
       "authority": "public/artifacts/documentation-progress-v1.json",
       "target": "public/artifacts/accomplishments-v1.json",
