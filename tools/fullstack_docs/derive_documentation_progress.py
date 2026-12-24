@@ -5,6 +5,8 @@
         --root D:\\code\\ccode --site-root D:\\dev\\x64base-site \
         --static-pages 177 --indexed-pages 170
     ... --check          re-derive into memory and diff; write nothing
+    ... --labels-only    refresh only the run name, status and gate fields; keep
+                         every count and as_of_date. Needs no build and no harvest.
 
 WHY THIS EXISTS, stated plainly because the defect it closes is recorded.
 
@@ -36,7 +38,9 @@ WHAT IS MEASURED HERE, and from where:
   run id, manual candidate
       the maintained labtalk/registries/current_fullstack_doc_push.yaml pointer,
       or an explicit --run-id override, and the selected run's
-      gate4_apply_authorization.json.
+      gate4_apply_authorization.json. A driver run (FSRUN-runN) applies no
+      Gate 4 manual; its tracked run_record.yaml names its status and the run
+      that holds the last Gate 4 record.
 
   static pages built / pagefind pages indexed
       REQUIRED ARGUMENTS. They come from the site build and this tool cannot see
@@ -78,6 +82,11 @@ MANIFEST_REL = Path("docs/manuals/developer/manualgen/harvested/HELP_META_EXPORT
 RUNS_REL = Path("docs/maintenance/lanes/full_stack_documentation/runs")
 CURRENT_RUN_POINTER_REL = Path("labtalk/registries/current_fullstack_doc_push.yaml")
 ARTIFACT_REL = Path("public/artifacts/documentation-progress-v1.json")
+
+RUN_RECORD = "run_record.yaml"
+RUN_RECORD_SCHEMA = "dottalk.fullstack.run_record.v1"
+RUN_RECORD_STATES = ("in-progress", "complete")
+RUN_ID_PATTERN = r"DOCFLUSH-\d{8}-\d{3}|FSRUN-run\d+"
 
 GATE8_EVIDENCE = "gate8_publication_evidence.json"
 GATE8_AUTHORIZATION = "gate8_publication_authorization.json"
@@ -204,7 +213,7 @@ def read_catalogs(root: Path, site_root: Path) -> dict:
 
 
 def resolve_run_dir(root: Path, run_id: str | None = None) -> Path:
-    """Resolve one governed DOCFLUSH run; never infer it from directory order."""
+    """Resolve one governed run; never infer it from directory order."""
     runs = (root / RUNS_REL).resolve()
     if not runs.is_dir():
         raise DeriveError(f"run directory not found: {runs}")
@@ -231,7 +240,7 @@ def resolve_run_dir(root: Path, run_id: str | None = None) -> Path:
             raise DeriveError(f"current-run pointer has no current mapping: {pointer}")
         run_id = current.get("run_id")
 
-    if not isinstance(run_id, str) or not re.fullmatch(r"DOCFLUSH-\d{8}-\d{3}", run_id):
+    if not isinstance(run_id, str) or not re.fullmatch(RUN_ID_PATTERN, run_id):
         raise DeriveError(f"invalid DOCFLUSH run id from {source}: {run_id!r}")
 
     run_dir = (runs / run_id).resolve()
@@ -240,15 +249,54 @@ def resolve_run_dir(root: Path, run_id: str | None = None) -> Path:
     except ValueError as exc:
         raise DeriveError(f"selected run escapes the run root: {run_dir}") from exc
     if not run_dir.is_dir():
-        raise DeriveError(f"selected DOCFLUSH run directory not found: {run_dir}")
+        raise DeriveError(f"selected run directory not found: {run_dir}")
     return run_dir
+
+
+def read_run_record(run_dir: Path) -> dict | None:
+    """Read a driver run's tracked record. Only FSRUN runs have one."""
+    path = run_dir / RUN_RECORD
+    if not path.is_file():
+        if run_dir.name.startswith("FSRUN-"):
+            raise DeriveError(f"driver run has no {RUN_RECORD}: {run_dir}")
+        return None
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        raise DeriveError(f"cannot read run record {path}: {exc}") from exc
+    if not isinstance(data, dict) or data.get("schema") != RUN_RECORD_SCHEMA:
+        raise DeriveError(f"unexpected run record schema in {path}")
+    if data.get("run_id") != run_dir.name:
+        raise DeriveError(
+            f"run record names run {data.get('run_id')!r} but sits in {run_dir.name}"
+        )
+    if data.get("state") not in RUN_RECORD_STATES:
+        raise DeriveError(
+            f"run record state is {data.get('state')!r}, expected one of "
+            f"{', '.join(RUN_RECORD_STATES)}: {path}"
+        )
+    if data["state"] == "complete" and not data.get("finished_on"):
+        raise DeriveError(f"complete run record has no finished_on: {path}")
+    if not str(data.get("gate4_run") or "").startswith("DOCFLUSH-"):
+        raise DeriveError(f"run record has no usable gate4_run: {path}")
+    return data
 
 
 def read_run(root: Path, run_id: str | None = None) -> dict:
     run_dir = resolve_run_dir(root, run_id)
 
     out = {"run_id": run_dir.name, "_run_dir": run_dir}
-    auth = run_dir / "gate4_apply_authorization.json"
+    record = read_run_record(run_dir)
+    gate4_dir = run_dir
+    if record is not None:
+        gate4_dir = resolve_run_dir(root, record["gate4_run"])
+        out["run_finished_on"] = str(record.get("finished_on") or "")
+        out["run_recipe_book_version"] = str(record.get("recipe_book_version") or "")
+        out["_record_state"] = record["state"]
+    # Always named, so a reader can tell the current run from the older one that
+    # holds the Gate 4 manual candidate.
+    out["manual_candidate_gate4_run"] = gate4_dir.name
+    auth = gate4_dir / "gate4_apply_authorization.json"
     if auth.exists():
         data = json.loads(auth.read_text(encoding="utf-8"))
         plan_run = data.get("plan_run")
@@ -257,7 +305,7 @@ def read_run(root: Path, run_id: str | None = None) -> dict:
         out["manual_candidate_run"] = plan_run
     else:
         raise DeriveError(
-            f"no gate4_apply_authorization.json in {run_dir}.\n"
+            f"no gate4_apply_authorization.json in {gate4_dir}.\n"
             "  The manual candidate is the applied plan run; without the\n"
             "  authorization record there is nothing to name."
         )
@@ -375,6 +423,68 @@ def gate8_vertical(gate8: dict | None) -> dict:
     return dict(gate8["vertical"])
 
 
+def read_labels(root: Path, run_id: str | None = None) -> tuple[dict, dict | None]:
+    """The run name, status and gate fields, all read from the run directory."""
+    labels = read_run(root, run_id)
+    run_dir = labels.pop("_run_dir")
+    record_state = labels.pop("_record_state", None)
+    gate8 = read_gate8(run_dir)
+    labels.update(gate8_vertical(gate8))
+    # Without a run record there is nothing to measure `state` from, so an older
+    # DOCFLUSH run keeps carrying it, and carried_fields says so.
+    if record_state is not None:
+        labels["state"] = record_state + (
+            "-e8-publication-record-open" if gate8 is None
+            else "-e8-publication-recorded"
+        )
+    return labels, gate8
+
+
+def set_field_lists(vertical: dict, measured: set[str]) -> None:
+    # BOOKKEEPING is not data; see the note in render().
+    bookkeeping = ("measured_fields", "carried_fields")
+    # Re-append both lists, so they stay last and a repeat run writes the same text.
+    for key in bookkeeping:
+        vertical.pop(key, None)
+    vertical["measured_fields"] = sorted(measured)
+    vertical["carried_fields"] = sorted(
+        k for k in vertical if k not in measured and k not in bookkeeping
+    )
+
+
+# Fields that exist only for a driver run; dropped when the run has no record.
+RECORD_ONLY_FIELDS = ("run_finished_on", "run_recipe_book_version")
+
+
+def without_stale_record_fields(prior: dict, measured: dict) -> dict:
+    return {k: v for k, v in prior.items()
+            if k not in RECORD_ONLY_FIELDS or k in measured}
+
+
+def render_labels(root: Path, site_root: Path, run_id: str | None = None) -> str:
+    """Refresh only the label fields. Counts and as_of_date keep their values,
+
+    because as_of_date dates the counts and the site-wide sweep, and neither is
+    taken again here.
+    """
+    artifact_path = site_root / ARTIFACT_REL
+    if not artifact_path.exists():
+        raise DeriveError(f"existing artifact not found: {artifact_path}")
+    out = json.loads(artifact_path.read_text(encoding="utf-8"))
+    labels, gate8 = read_labels(root, run_id)
+    prior = out.get("current_vertical") or {}
+    vertical = without_stale_record_fields(prior, labels)
+    vertical.update(labels)
+    measured = {k for k in prior.get("measured_fields", []) if k in vertical}
+    if "state" not in labels:
+        measured.discard("state")
+    set_field_lists(vertical, measured | set(labels))
+    if gate8 is not None:
+        out["publication_state"] = gate8["publication_state"]
+    out["current_vertical"] = vertical
+    return json.dumps(out, indent=2) + "\n"
+
+
 def render(
     root: Path,
     site_root: Path,
@@ -392,9 +502,12 @@ def render(
     measured = {}
     measured.update(read_harvest(root))
     measured.update(read_catalogs(root, site_root))
-    run_info = read_run(root, run_id)
-    run_dir = run_info.pop("_run_dir")
-    measured.update(run_info)
+    labels, gate8 = read_labels(root, run_id)
+    # BOTH gate8 states are MEASURED, not carried. "This run directory holds no
+    # gate8 authorization" is a measurement of the run directory, not an absence
+    # of one, and classifying it as measured also stops the two fields churning
+    # between measured_fields and carried_fields from run to run.
+    measured.update(labels)
     # A --check run has no build to read, so the two build-derived counts may
     # arrive as None. They stay in `measured` either way: if --check reclassified
     # them as carried, measured_fields/carried_fields would differ from a real
@@ -410,15 +523,9 @@ def render(
         if indexed_pages is None else indexed_pages
     )
 
-    gate8 = read_gate8(run_dir)
     publication_state = prior.get("publication_state")
     if gate8 is not None:
         publication_state = gate8["publication_state"]
-    # BOTH states are MEASURED, not carried. "This run directory holds no gate8
-    # authorization" is a measurement of the run directory, not an absence of one,
-    # and classifying it as measured also stops the two fields churning between
-    # measured_fields and carried_fields from run to run.
-    measured.update(gate8_vertical(gate8))
     # STILL CARRIED, and NOT covered by the 2026-09-25 ruling, which named
     # first_open_entry and publication_authorized only: publication_state keeps the
     # prior artifact's string when gate8 is absent, so an unpublished run reports
@@ -427,19 +534,15 @@ def render(
     # unpublished run's publication_state should read is a lane convention and not
     # this function's to invent. Recorded in the recipe book's open list instead.
 
-    vertical = dict(prior_vertical)
+    vertical = without_stale_record_fields(prior_vertical, measured)
     vertical.update(measured)
-    # BOOKKEEPING is not data. Both of these keys live inside current_vertical,
-    # so a prior artifact's copies come back in prior_vertical on the next run.
-    # Excluding only "measured_fields" let "carried_fields" count ITSELF as a
-    # carried field -- the count read one too high from the second run onward,
-    # and the list named itself. Measured 2026-09-14 by a predicted 13 arriving
-    # as 14.
-    bookkeeping = ("measured_fields", "carried_fields")
-    vertical["measured_fields"] = sorted(measured)
-    vertical["carried_fields"] = sorted(
-        k for k in prior_vertical if k not in measured and k not in bookkeeping
-    )
+    # BOOKKEEPING is not data. measured_fields and carried_fields live inside
+    # current_vertical, so a prior artifact's copies come back in prior_vertical on
+    # the next run. Excluding only "measured_fields" let "carried_fields" count
+    # ITSELF as a carried field -- the count read one too high from the second run
+    # onward, and the list named itself. Measured 2026-09-14 by a predicted 13
+    # arriving as 14.
+    set_field_lists(vertical, set(measured))
 
     out = {
         "schema": SCHEMA,
@@ -541,9 +644,20 @@ def main() -> int:
              "REQUIRED to write; optional with --check, which has no build.",
     )
     parser.add_argument("--check", action="store_true", help="diff only; write nothing")
+    parser.add_argument(
+        "--labels-only",
+        action="store_true",
+        help="refresh only the run name, status and gate fields; counts and "
+             "as_of_date are left alone, so no build or harvest is needed",
+    )
     args = parser.parse_args()
 
-    if not args.check and (args.static_pages is None or args.indexed_pages is None):
+    if args.labels_only and (args.static_pages is not None or args.indexed_pages is not None):
+        print("documentation-progress: FAIL -- --labels-only changes no counts; "
+              "drop --static-pages/--indexed-pages, or drop --labels-only.")
+        return 2
+
+    if not args.check and not args.labels_only and (args.static_pages is None or args.indexed_pages is None):
         print("documentation-progress: FAIL -- --static-pages and --indexed-pages "
               "are required to write the artifact. They come from this run's own "
               "build; a field carried forward silently is a field that rots.")
@@ -554,13 +668,16 @@ def main() -> int:
     out_path = site_root / ARTIFACT_REL
 
     try:
-        rendered = render(
-            root,
-            site_root,
-            args.static_pages,
-            args.indexed_pages,
-            args.run_id,
-        )
+        if args.labels_only:
+            rendered = render_labels(root, site_root, args.run_id)
+        else:
+            rendered = render(
+                root,
+                site_root,
+                args.static_pages,
+                args.indexed_pages,
+                args.run_id,
+            )
     except DeriveError as exc:
         print(f"documentation-progress: FAIL -- {exc}")
         return 2
@@ -569,7 +686,9 @@ def main() -> int:
     same = strip_volatile(on_disk) == strip_volatile(rendered)
 
     if args.check:
-        if args.static_pages is None or args.indexed_pages is None:
+        if args.labels_only:
+            print("documentation-progress check: labels only -- NO count was compared.")
+        elif args.static_pages is None or args.indexed_pages is None:
             print("documentation-progress check: website_static_pages_built and "
                   "website_pagefind_pages_indexed NOT compared -- no build in "
                   "scope. Every other measured field was.")
@@ -605,6 +724,15 @@ def main() -> int:
     # is a whole-file diff and git warns on each commit.
     out_path.write_text(rendered, encoding="utf-8", newline="\n")
     data = json.loads(rendered)["current_vertical"]
+    if args.labels_only:
+        print(
+            "documentation-progress labels written: "
+            f"run {data['run_id']}, state {data.get('state')}, "
+            f"gate 4 run {data['manual_candidate_gate4_run']}, "
+            f"first open {data['first_open_entry']}. "
+            f"Counts and as_of {json.loads(rendered)['as_of_date']} left alone."
+        )
+        return 0
     print(
         "documentation-progress written: "
         f"as_of {json.loads(rendered)['as_of_date']}, "

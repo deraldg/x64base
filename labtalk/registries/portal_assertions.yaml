@@ -10,16 +10,16 @@ assertions:
   - claim_id: assertion.fullstack.current_run
     subject: full_stack_documentation
     predicate: current_run_id
-    expected: DOCFLUSH-20261013-001
+    expected: FSRUN-run5
     status: active
     validity: perishable
     platform: repository
-    measured_at_utc: 2026-12-19T10:21:22Z
-    expires_at_utc: 2026-12-26T10:21:22Z
+    measured_at_utc: 2026-12-24T23:30:00Z
+    expires_at_utc: 2026-12-31T23:30:00Z
     evidence:
-      - path: labtalk/registries/runs.d/CODEX-20261015-PHASE8-M4-APPLY-M5-REMEASURE-001.yaml
+      - path: docs/maintenance/lanes/full_stack_documentation/runs/FSRUN-run5/run_record.yaml
         retention: tracked
-        anchor: "runs/DOCFLUSH-20261013-001/PHASE8_REPAIR_M5_REMEASURE_RESULT_V1.md"
+        anchor: "run_id: FSRUN-run5"
       - path: docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate4_apply_authorization.json
         retention: tracked
         anchor: "\"plan_run\": \"MANRUN-20261015T022545Z-48908677\""
@@ -28,7 +28,7 @@ assertions:
       path: labtalk/registries/current_fullstack_doc_push.yaml
       selector: current.run_id
       operator: equals
-      expected: DOCFLUSH-20261013-001
+      expected: FSRUN-run5
 
   - claim_id: assertion.fullstack.canonical_process
     subject: full_stack_documentation
@@ -37,15 +37,15 @@ assertions:
     status: active
     validity: perishable
     platform: repository
-    measured_at_utc: 2026-12-19T10:21:22Z
-    expires_at_utc: 2026-12-26T10:21:22Z
+    measured_at_utc: 2026-12-24T23:30:00Z
+    expires_at_utc: 2026-12-31T23:30:00Z
     evidence:
       - path: labtalk/registries/current_fullstack_doc_push.yaml
         retention: tracked
         anchor: "canonical_process: development_closeout"
-      - path: labtalk/registries/runs.d/CODEX-20261015-PHASE8-M4-APPLY-M5-REMEASURE-001.yaml
+      - path: docs/maintenance/lanes/full_stack_documentation/runs/FSRUN-run5/run_record.yaml
         retention: tracked
-        anchor: "development inputs green and the website"
+        anchor: "state: complete"
     check:
       kind: yaml_value
       path: labtalk/registries/current_fullstack_doc_push.yaml
@@ -60,15 +60,15 @@ assertions:
     status: active
     validity: perishable
     platform: repository
-    measured_at_utc: 2026-12-19T10:21:22Z
-    expires_at_utc: 2026-12-26T10:21:22Z
+    measured_at_utc: 2026-12-24T23:30:00Z
+    expires_at_utc: 2026-12-31T23:30:00Z
     evidence:
       - path: labtalk/registries/current_fullstack_doc_push.yaml
         retention: tracked
         anchor: "publication_state: not_entered"
-      - path: labtalk/registries/runs.d/CODEX-20261015-PHASE8-M4-APPLY-M5-REMEASURE-001.yaml
+      - path: docs/maintenance/lanes/full_stack_documentation/runs/FSRUN-run5/run_record.yaml
         retention: tracked
-        anchor: "development inputs green and the website"
+        anchor: "stays open until the owner writes gate8_publication_authorization.json"
     check:
       kind: yaml_value
       path: labtalk/registries/current_fullstack_doc_push.yaml

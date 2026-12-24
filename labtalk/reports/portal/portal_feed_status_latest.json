@@ -1,29 +1,30 @@
 {
   "schema": "dottalk.portal.status.v1",
-  "generated_at_utc": "2026-12-19T10:21:22Z",
+  "generated_at_utc": "2026-12-24T23:30:00Z",
   "mode": "development_advisory",
   "current_documentation_push": {
-    "run_id": "DOCFLUSH-20261013-001",
+    "run_id": "FSRUN-run5",
     "lane": "full_stack_documentation",
     "canonical_process": "development_closeout",
-    "legacy_label": "Phase 8 repair (M4 apply, M5 remeasure)",
-    "state": "development_inputs_green_publication_entry_failed",
+    "legacy_label": "Full-stack run 5 (recipe book v8)",
+    "state": "complete_e8_publication_record_open",
     "publication_state": "not_entered",
-    "authority_path": "docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate4_apply_authorization.json",
-    "run_record": "labtalk/registries/runs.d/CODEX-20261015-PHASE8-M4-APPLY-M5-REMEASURE-001.yaml",
+    "authority_path": "docs/maintenance/lanes/full_stack_documentation/runs/FSRUN-run5/run_record.yaml",
+    "run_record": "docs/maintenance/lanes/full_stack_documentation/runs/FSRUN-run5/run_record.yaml",
+    "gate4_run": "DOCFLUSH-20261013-001",
     "manual_candidate_run": "MANRUN-20261015T022545Z-48908677",
     "next_process": "publication_ascent",
     "next_entry_state": "blocked",
     "first_open_entry": "E8",
-    "first_open_entry_summary": "Repointed 2026-12-19 (owner card: Yes, add it to PR 528) from DOCFLUSH-20260825-001, which never had a gate4_apply_authorization.json, to the run the site's documentation-progress-v1.json was derived from. The tracked run record says M4 applied the canonical HELP/META harvest and M5 found development inputs green with the website progress authority six fields stale; no publication record (gate8) exists for this run. Later full-stack driver runs (run 4, recipe book v7, 2026-12-19) applied no manual and so are not a current-run candidate."
+    "first_open_entry_summary": "Repointed 2026-12-24 (DQ-0298) from DOCFLUSH-20261013-001 to full-stack driver run 5, the newest completed run. Driver runs apply no Gate 4 manual, so the manual candidate is still the one DOCFLUSH-20261013-001 applied. The site has been published since (release 165 first carried run 5's manual), but no Gate 8 record was written for this run, so publication_state stays not_entered and E8 stays open until the owner authorizes one."
   },
   "summary": {
     "feeds": 8,
-    "feed_findings": 5,
+    "feed_findings": 4,
     "feed_artifact_observations": 69,
     "assertions": 6,
-    "assertion_findings": 2,
-    "assertions_passing": 4,
+    "assertion_findings": 0,
+    "assertions_passing": 6,
     "feed_statuses": {
       "active": 5,
       "degraded": 3
@@ -55,7 +56,7 @@
       "sensitivity": "internal",
       "outputs": 10,
       "consumers": 2,
-      "findings": 1
+      "findings": 0
     },
     {
       "feed_id": "feed.dottalk.metadata_metacollect",
@@ -130,8 +131,8 @@
       "subject": "full_stack_documentation",
       "predicate": "current_run_id",
       "validity": "perishable",
-      "expected": "DOCFLUSH-20261013-001",
-      "actual": "DOCFLUSH-20261013-001",
+      "expected": "FSRUN-run5",
+      "actual": "FSRUN-run5",
       "passed": true,
       "findings": 0
     },
@@ -143,7 +144,7 @@
       "expected": "development_closeout",
       "actual": "development_closeout",
       "passed": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "claim_id": "assertion.fullstack.publication_state",
@@ -153,7 +154,7 @@
       "expected": "not_entered",
       "actual": "not_entered",
       "passed": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "claim_id": "assertion.portal.feed_schema",
@@ -227,12 +228,6 @@
   "findings": {
     "feeds": [
       {
-        "feed_id": "feed.dottalk.help_store",
-        "field": "source_authorities[1].sha256",
-        "issue": "ATTESTATION_STALE expected 2478ca5d59143ca8fa15364c1f2f99176a90d9707448ec4b47639a393e01b8ad observed a2c3e0b68d3fbdec28041faf585b45c6da136658d6d103185a92f1dba83f9984",
-        "severity": "advisory"
-      },
-      {
         "feed_id": "feed.dottalk.metadata_metacollect",
         "field": "outputs[0].path",
         "issue": "path does not exist: docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20260825-001/metacollect_phase/metacollect_facts_v1.csv",
@@ -257,19 +252,6 @@
         "severity": "advisory"
       }
     ],
-    "assertions": [
-      {
-        "claim_id": "assertion.fullstack.canonical_process",
-        "field": "expires_at_utc",
-        "issue": "ASSERTION_EXPIRED at 2026-09-02 04:29:19+00:00",
-        "severity": "advisory"
-      },
-      {
-        "claim_id": "assertion.fullstack.publication_state",
-        "field": "expires_at_utc",
-        "issue": "ASSERTION_EXPIRED at 2026-09-02 04:29:19+00:00",
-        "severity": "advisory"
-      }
-    ]
+    "assertions": []
   }
 }

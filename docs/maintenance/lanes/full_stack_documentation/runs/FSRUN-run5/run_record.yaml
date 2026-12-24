@@ -1,0 +1,44 @@
+# Tracked record of one full-stack driver run (tools/fullstack_docs/run_fullstack_docs.py).
+# Read by tools/fullstack_docs/derive_documentation_progress.py. Driver runs apply no
+# Gate 4 manual, so they have no gate4_apply_authorization.json; this file names them.
+schema: dottalk.fullstack.run_record.v1
+run_id: FSRUN-run5
+lane: AIF-171
+state: complete
+started_on: 2026-12-19
+finished_on: 2026-12-22
+recipe_book_version: v8
+narrative: docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md   # sections 0j and 0k
+
+# The last run whose manual went through Gate 4. Run 5 rebuilt the assembled manual,
+# which is a different product from the Gate 4 candidate.
+gate4_run: DOCFLUSH-20261013-001
+
+# Applied on the owner's typed approvals. The envelopes and rollback copies are
+# local to the main clone (tmp/fullstack_run/run5*, gitignored); hashes bind them.
+harvest_promotions:
+  - authorization_id: AUTH-FSRUN-RUN5-HELPMETA-PROMOTE-001
+    applied_at_utc: 2026-12-20T03:55:11Z
+    plan_sha256: C658E7DEB9EEBF44F39D949784354BD287BF523EECC068CD24E14C2B62CA0D92
+    authorization_sha256: 40D45B14EFEFAE744E45578D7E1DAEC80E633DADF3AE109DF566B82844CB58B2
+  - authorization_id: AUTH-FSRUN-RUN5-HELPMETA-PROMOTE-002
+    applied_at_utc: 2026-12-22T15:17:35Z
+    plan_sha256: 1BE54E396294FFC468CE51C62468DAB54F5FA153E5C0D8D7068772C69792602A
+    authorization_sha256: C077DC9848D634869702D08FD0816B880A47A9A1A55F14CEABF4A758A1F401CF
+  - authorization_id: AUTH-FSRUN-RUN5-HELPMETA-PROMOTE-003
+    applied_at_utc: 2026-12-22T18:16:13Z
+    plan_sha256: 2F96F1076DFE799DC189395C249E8352E52AA3A2CC4532017412932929C2DCA1
+    authorization_sha256: 15F981C55CF88C36C48766A2AB89785D4D276B59BD69BEA448C9F1FC7AB3FA14
+
+assembled_manual:
+  source_commit: 828c540ef
+  generated_at_utc: 2026-12-22T18:40:26Z
+  parts: 95
+  markdown_sha256: D57F5A64CED2D616627CB03B72C27B4F289FC212893ACF694C3DF554AF7AA0A3
+
+# Observed from the published site-release.json, not an authorization. Gate 8 (E8)
+# stays open until the owner writes gate8_publication_authorization.json here.
+first_public_site_release:
+  release_number: 165
+  source_commit: 8aedb9368d285fd0cdcbe8313744240e681bbf1d
+  published_at_utc: 2026-12-22T22:23:07Z

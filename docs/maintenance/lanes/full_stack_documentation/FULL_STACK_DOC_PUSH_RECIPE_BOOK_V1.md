@@ -968,6 +968,18 @@ promotions, each on its own typed approval, then the manual and the site.
    **Restore `art-stem` when STEM is released**, together with the site's STEM
    pages, then rebuild the manual.
 
+**6. A run has to name itself (DQ-0298, 2026-12-24).** The site's progress page
+kept naming `DOCFLUSH-20261013-001` through runs 2 to 5: the deriver only knew
+runs with a Gate 4 record, and driver runs apply none. From run 5 on, the last
+step of a run is:
+1. write `runs/FSRUN-runN/run_record.yaml` (copy run 5's; `git add -f`, the folder is gitignored);
+2. repoint `labtalk/registries/current_fullstack_doc_push.yaml` and its
+   assertions in `portal_assertions.yaml`, then
+   `labtalk/ai_portal/build_portal_feed_status.py`;
+3. re-derive progress. When only the names moved, use
+   `derive_documentation_progress.py --root <engine> --site-root <site> --labels-only`:
+   it keeps the counts and `as_of_date`, and needs no build and no harvest.
+
 ## 0b. Refresh ledger -- 2026-09-24, HEAD 9c4179367
 
 Re-measured, not edited from memory. **Every figure in the body is now the
