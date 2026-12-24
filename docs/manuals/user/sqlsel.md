@@ -243,8 +243,18 @@ Since 2026-12-11 (TPC-DS-derived round 2):
 - An alias may be quoted: `SUM(QTY) AS "total qty"`.
 - Since 2026-12-21, a table name, a table alias and a qualifier may be quoted
   too: `SELECT O."OrderID" FROM "Orders" AS "O"`. The quoted name must be
-  letters, digits and `_`, and not a reserved word. A double-quoted word on its
-  own is still text, so `"OrderID"` without a qualifier is not a column.
+  letters, digits and `_`, and not a reserved word.
+- Since 2026-12-24, a double-quoted word on its own is the column of that name
+  when one of the statement's tables has it: `SELECT "NAME" FROM STAFF WHERE
+  "SALARY" > 100`, `ORDER BY "NAME"`, `INSERT INTO STAFF ("ID", "NAME") ...`.
+  Upper and lower case do not matter. When no table has such a column, the word
+  is text where a column or function stands beside it (`WHERE MAJOR = "CSCI"`),
+  and the statement is refused where nothing does (`SELECT "NAMEE"`,
+  `WHERE "SALARYY" > 100`). Words inside `VALUES (...)` are text. Write text in
+  single quotes and none of this matters: `'NAME'` is always text. Before this,
+  the word was always text, so `DELETE FROM STAFF WHERE "SALARY" > 100` deleted
+  every row. Native commands (`FOR`, `?`, `REPLACE`) still read `"NAME"` as
+  text. Spec SQLSEL_QUOTED_COLUMN.
 - Since 2026-12-21, `a || b` joins text, as `CONCAT(a, b)` does. A number joins
   as `SELECT` prints it, and NULL on either side gives NULL.
 - Since 2026-12-21, a literal may stand beside `COUNT(*)` without an alias and
@@ -673,6 +683,9 @@ nonempty WHERE predicate. This is a safety rule: a whole-table change must be
 expressed through a deliberately different house operation, not by omitting a
 clause accidentally.
 
+When an UPDATE or DELETE names a column in double quotes, it says so before it
+writes: `SQLSEL: "SALARY" read as the column SALARY.` (2026-12-24, section 3).
+
 SQLsel validates field type, width, decimals, logical syntax, and date shape
 through the same storage gate used by REPLACE. INSERT ends at the existing
 `appendBlank()` storage primitive during COMMIT. UPDATE and DELETE likewise use
@@ -842,6 +855,8 @@ Common corrective results include:
   so an empty table refuses too (`column 'NOSUCH' was not found in t.`).
   Until 2026-12-12 arithmetic read an unknown name as 0 and returned rows.
   A blank N field still reads as 0. Spec EXPR_UNKNOWN_NAME;
+- a double-quoted word that is no column and has no column beside it
+  (`WHERE "SLA" > 250`): correct the name, or write text in single quotes;
 - incompatible set columns: align arity and TupleRow types;
 - scalar subquery returned more than one row: make it scalar deliberately;
 - RIGHT/FULL in a multi-join chain: use a two-table form or materialize a stage;
@@ -944,6 +959,7 @@ works, with a worked block:
 | window functions: RANK, DENSE_RANK, ROW_NUMBER, SUM/AVG/MIN/MAX/COUNT OVER (...) | implemented (2026-12-12) |
 | GROUP BY CUBE / GROUPING SETS, LAG/LEAD, sliding window frames | refused |
 | quoted table names and qualifiers, `\|\|` text join, a literal beside COUNT(*) | implemented (2026-12-21) |
+| a double-quoted column name without a qualifier (`"NAME"`) | implemented (2026-12-24); names with spaces are not |
 | CAST, SUBSTRING, STDDEV_SAMP / VAR_SAMP, quoted aliases, `*` beside other items | implemented (2026-12-11) |
 | RIGHT/FULL JOIN with a derived table or WITH name | implemented (2026-12-12) |
 | RIGHT/FULL inside a join chain | refused |
@@ -992,6 +1008,7 @@ REGRESSION RUN SQLSEL_AGGREGATES
 REGRESSION RUN SQLSEL_SUBQUERIES
 REGRESSION RUN SQLSEL_ADVANCED_JOIN
 REGRESSION RUN SQLSEL_BUFFER_VIS
+REGRESSION RUN SQLSEL_QUOTED_COLUMN
 REGRESSION RUN EVALDIFF
 REGRESSION RUN SQLSEL_DML
 REGRESSION RUN SQLSEL_WORKSPACE

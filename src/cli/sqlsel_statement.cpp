@@ -95,6 +95,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableA
 #include "cli/index_upkeep.hpp"     // index-only MIN/MAX: reopen tagless after the read
 #include "cli/index_assist.hpp"     // index-assisted selection S1: the shared index probe
 #include "sqlsel/mode.hpp"
+#include "cli/sqlsel_quoted_names.hpp"  // AIF-117: "X" on its own is the column X when there is one
 #include "memo/memo_auto.hpp"          // WM-10: the area's bound memo store
 #include "memo/memostore.hpp"          // WM-10: payload kind of the current object
 #include "xbase/x64_memo_slot.hpp"     // WM-10: which memo slots SQL may write
@@ -11382,6 +11383,55 @@ std::string squeeze_qualifier_spaces(const std::string& text) {
     return out;
 }
 
+template <typename Resolve>
+std::string blob_guard(const std::string& statement, Resolve resolve);   // below, with the BLOB rules
+
+std::unordered_set<std::string> column_names(const xbase::DbArea& area) {
+    std::unordered_set<std::string> names;
+    for (const auto& field : area.fields()) names.insert(up(trim(field.name)));
+    return names;
+}
+
+// AIF-117 (owner card 2026-12-24 PT): a double-quoted word on its own is the
+// column of that name, and text only where it can be no column. The rules are in
+// cli/sqlsel_quoted_names.hpp. Runs once the derived tables of the FROM clause
+// have names, and reads a WITH name, derived table or view only when a quoted
+// word is there to look up. False after reporting a refusal.
+bool read_quoted_names(QueryExecution& execution, std::string& tail) {
+    if (tail.find('"') == std::string::npos) return true;
+    const auto columns_of = [&](const std::string& table) -> std::optional<std::unordered_set<std::string>> {
+        if (execution.is_relation(table)) {
+            const QueryResult* rows = execution.relation(table);
+            if (!rows) return std::nullopt;
+            std::unordered_set<std::string> names;
+            for (const auto& column : rows->columns) {
+                const std::string name = up(trim(column.name));
+                names.insert(name);
+                if (const auto dot = name.rfind('.'); dot != std::string::npos) names.insert(name.substr(dot + 1));
+            }
+            return names;
+        }
+        xbase::DbArea* area = execution.context.resolve_table ? execution.context.resolve_table(table) : nullptr;
+        if (!area || !area->isOpen()) return std::nullopt;   // refused by name later
+        return column_names(*area);
+    };
+    quoted_names::Result read = quoted_names::resolve(tail, columns_of);
+    if (!read.refusal.empty()) {
+        diagnostic(execution, DiagnosticCode::UnknownColumn) << "SQLSEL: " << read.refusal << ".\n";
+        return false;
+    }
+    tail = std::move(read.text);
+    if (!read.columns.empty() && execution.context.resolve_table) {
+        // The BLOB check ran on the statement as written, where these were text.
+        const std::string why = blob_guard(tail, execution.context.resolve_table);
+        if (!why.empty()) {
+            diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: " << why << ".\n";
+            return false;
+        }
+    }
+    return true;
+}
+
 bool execute_select_term(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out) {
     if (result_out) *result_out = QueryResult{};
     std::string tail = trim(tail_in);
@@ -11403,6 +11453,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         !materialize_derived_tables(execution, tail)) {
         return true;
     }
+    if (!read_quoted_names(execution, tail)) return true;
     // TPC-DS round 1 (owner card "Structural check", 2026-12-11): a WHERE the
     // expression compiler cannot parse is refused here, before any WITH body
     // or derived table runs for the comma join's column lists. Nothing is
@@ -15150,6 +15201,8 @@ static std::string rewrite_iso_datetime_words(const std::string& text) {
 // stand: a name or alias in a FROM clause, the target of UPDATE / INSERT INTO /
 // DELETE FROM, and either side of a qualifying dot. The name must be an
 // identifier and no reserved word; any other quoted text is left as written.
+// A quoted word on its own is settled later, against the tables' columns
+// (cli/sqlsel_quoted_names.hpp).
 static std::string unquote_identifiers(const std::string& text) {
     if (text.find('"') == std::string::npos) return text;
     static const std::unordered_set<std::string> reserved{
@@ -15440,7 +15493,7 @@ void trace_statement_result(const StatementResult& result) {
 
 StatementResult execute_dml_statement(const std::string& statement_in) {
     dottalk::date::ClockPin clock_pin;   // C0e: one clock read per statement
-    const std::string statement = unquote_identifiers(rewrite_iso_datetime_words(statement_without_semicolon(statement_in)));
+    std::string statement = unquote_identifiers(rewrite_iso_datetime_words(statement_without_semicolon(statement_in)));
     const std::string verb = leading_word(statement);
     StatementResult result;
     const bool dml = verb == "INSERT" || verb == "UPDATE" || verb == "DELETE";
@@ -15452,12 +15505,31 @@ StatementResult execute_dml_statement(const std::string& statement_in) {
         ~Scope() { current_dml_result() = prior; }
     } scope(result);
 
+    // AIF-117 (owner card 2026-12-24 PT): "SAL" on its own is the column SAL.
+    // It was text, so WHERE "SAL" > 250 was true for every row of an UPDATE or
+    // DELETE. The statement says when it read a quoted word as a column.
+    if (dml && statement.find('"') != std::string::npos) {
+        quoted_names::Result read = quoted_names::resolve(statement,
+            [](const std::string& table) -> std::optional<std::unordered_set<std::string>> {
+                xbase::DbArea* area = dml_resolve_table(table);
+                if (!area || !area->isOpen()) return std::nullopt;   // refused by name below
+                return column_names(*area);
+            });
+        if (!read.refusal.empty()) {
+            dml_error(DiagnosticCode::UnknownColumn) << "SQLSEL: " << verb << " refused -- " << read.refusal << ".\n";
+        } else {
+            statement = std::move(read.text);
+            for (const auto& name : read.columns)
+                dml_info() << "SQLSEL: \"" << name << "\" read as the column " << name << ".\n";
+        }
+    }
+
     // DQ-0084 B2: X'..' hex literals become byte values (the WM-10b route the
     // ODBC driver's SQL_C_BINARY parameters take), and a BLOB is refused in
     // any use but a stored value, an assignment target or IS [NOT] NULL.
     std::string run_sql = statement;
     std::optional<ByteValueScope> hex_scope;
-    if (dml && blobsql::has_hex_literal(statement)) {
+    if (dml && !result.has_error() && blobsql::has_hex_literal(statement)) {
         std::string prefix;
         std::vector<std::string> values;
         if (t_byte_values && !t_byte_values->prefix.empty()) {

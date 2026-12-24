@@ -906,7 +906,7 @@ X64_ODBC_API SQLGetInfoW(SQLHDBC id, SQLUSMALLINT info, SQLPOINTER value, SQLSMA
         case SQL_DATA_SOURCE_READ_ONLY:   // WM-7 (OW2): per connection
             answer = h.session && h.session->read_write() && !h.access_read_only ? u"N" : u"Y"; break;
         case SQL_ACCESSIBLE_PROCEDURES: case SQL_ACCESSIBLE_TABLES: answer = info==SQL_ACCESSIBLE_TABLES ? u"Y" : u"N"; break;
-        case SQL_IDENTIFIER_QUOTE_CHAR: answer = u" "; break;    // no quoted identifiers: SQLsel reads "x" as text
+        case SQL_IDENTIFIER_QUOTE_CHAR: answer = u" "; break;    // not announced: SQLsel reads "x" as a column only where a table has one
         case SQL_CATALOG_NAME_SEPARATOR: case SQL_CATALOG_TERM: case SQL_SCHEMA_TERM: case SQL_PROCEDURE_TERM:
         case SQL_COLLATION_SEQ: case SQL_KEYWORDS: case SQL_SPECIAL_CHARACTERS: case SQL_USER_NAME:
         case SQL_SERVER_NAME: case SQL_DATA_SOURCE_NAME: case SQL_DATABASE_NAME: answer = u""; break;
