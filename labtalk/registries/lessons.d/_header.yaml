@@ -7,3 +7,5 @@ schema:
   path: Repo-local lesson document path, relative to the LabTalk root.
   proof_state: Current evidence state from registries/proofs.yaml.
   next_gate: The next review or proof step before promotion.
+  proofs: Proof ids from registries/proofs.yaml that support the lesson. The only field for proof ids.
+  related: Files the lesson leans on (scripts, source, documents), relative to the LabTalk root.

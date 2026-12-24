@@ -24,8 +24,10 @@ commands:
 - COBOL
 - CODASYL
 - HELP
-evidence:
+related:
 - D:/code/ccode/docs/media/LabTalk_DotTalkpp_Systems_Storyboard_Deck.pptx
-- D:/code/ccode/labtalk/LABTALK_EDUCATION_MAP_v0.md
+- LABTALK_EDUCATION_MAP_v0.md
+proofs:
+- proof.case.registry_exists
 proof_state: case_registered
 next_gate: Separate live runtime demonstrations from reviewed history and simulations.

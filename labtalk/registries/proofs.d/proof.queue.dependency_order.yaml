@@ -1,0 +1,14 @@
+id: proof.queue.dependency_order
+label: House queues put each item after what it depends on, and report a cycle
+state: runtime_observed
+source: labtalk/proofs/runs/20261224_queue_dependency_order_cloud.txt
+item_id: tools/git/queue_core.py
+return_code: 0
+related:
+- tools/git/pr_queue.py
+- tools/git/dev_queue.py
+- docs/maintenance/COORDINATION_DEV_QUEUE_V1.md
+- labtalk/lessons/student/what_goes_next_v0.md
+notes: 'Linux cloud container, Python 3.13, 2026-12-24: test_queue_core 14, test_pr_queue 23, test_dev_queue
+  19, all passed. The tests use stand-in data. NOT covered: reading GitHub, rebuilding the x64 ledger
+  tables with the engine, and PR batches (pr_batch.py). Not run on Windows for this row.'

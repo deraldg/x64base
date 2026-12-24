@@ -1,0 +1,21 @@
+id: lesson.student.whose_turn_is_it
+title: Whose Turn Is It?
+kind: lesson
+lane: student
+status: draft
+audience:
+- student
+- self-learner
+- instructor
+path: lessons/student/whose_turn_is_it_v0.md
+website_path: /docs/labtalk/student-lessons
+concepts:
+- concept.coordination.lock_and_lease
+- concept.agency.serialization
+proofs:
+- proof.queue.conch_lease
+related:
+- ../tools/git/queue_core.py
+- ../docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md
+proof_state: runtime_observed
+next_gate: A student who did not write it follows the lesson on Windows (run on Linux only, 2026-12-24).

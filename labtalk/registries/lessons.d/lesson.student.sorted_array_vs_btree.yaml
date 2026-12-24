@@ -18,9 +18,9 @@ commands:
 - SET PARALLEL
 - INDEXBENCH
 - SQLSEL
-proof_links:
-- dottalkpp/data/scripts/indexbench_regression.dts
-- docs/maintenance/BPTREE_REUSE_IDX_MINIDB_SCOPING_V1.md
+related:
+- ../dottalkpp/data/scripts/indexbench_regression.dts
+- ../docs/maintenance/BPTREE_REUSE_IDX_MINIDB_SCOPING_V1.md
 proof_state: source_defined
 next_gate: Run the full INDEXBENCH matrix on Grimwood and the Surface, register proof.regression.indexbench and dataset.synthetic.indexbench (the lesson names both; neither is registered yet), then a reviewed worksheet with measured curves.
 notes: Registered 2026-12-17 (campus review); the document existed with this Registry ID but had no row.

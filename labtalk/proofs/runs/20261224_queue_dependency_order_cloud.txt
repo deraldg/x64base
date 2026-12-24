@@ -1,0 +1,96 @@
+House queue tests: shared order, PR queue, dev queue (stand-in data; GitHub and the x64 engine are not used)
+Date (UTC): 2026-12-24T17:13:03Z
+Platform: cloud container, Linux 6.18.44-fc-v5705, Python 3.13.18
+Tree: deraldg/x64base development @ 1ea3150, clean checkout
+
+== python3 -B tools/git/test_queue_core.py -v
+test_counts_match (__main__.LedgerRebuild.test_counts_match) ... ok
+test_dts_read_names_every_table (__main__.LedgerRebuild.test_dts_read_names_every_table) ... ok
+test_empty_csv_may_import_nothing (__main__.LedgerRebuild.test_empty_csv_may_import_nothing) ... ok
+test_missing_engine (__main__.LedgerRebuild.test_missing_engine) ... ok
+test_short_import_fails (__main__.LedgerRebuild.test_short_import_fails) ... ok
+test_clean (__main__.LedgerRows.test_clean) ... ok
+test_csvs_and_lock (__main__.LedgerRows.test_csvs_and_lock) ... ok
+test_norm (__main__.LedgerRows.test_norm) ... ok
+test_text_and_markdown (__main__.Output.test_text_and_markdown) ... ok
+test_cycle_is_returned_not_hidden (__main__.TopoOrder.test_cycle_is_returned_not_hidden) ... ok
+test_dependency_outside_the_queue_is_ignored (__main__.TopoOrder.test_dependency_outside_the_queue_is_ignored) ... ok
+test_free_items_go_by_sort_key (__main__.TopoOrder.test_free_items_go_by_sort_key) ... ok
+test_string_keys (__main__.TopoOrder.test_string_keys) ... ok
+test_waits_for_dependency_even_when_older (__main__.TopoOrder.test_waits_for_dependency_even_when_older) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.009s
+
+OK
+exit 0
+
+== python3 -B tools/git/test_pr_queue.py -v
+test_clean_cuts_and_strips_pipes (__main__.LedgerTests.test_clean_cuts_and_strips_pipes) ... ok
+test_lane_from_branch_or_title (__main__.LedgerTests.test_lane_from_branch_or_title) ... ok
+test_legacy_logs_migrate_once (__main__.LedgerTests.test_legacy_logs_migrate_once) ... ok
+test_record_appends_and_first_run_has_no_departures (__main__.LedgerTests.test_record_appends_and_first_run_has_no_departures) ... ok
+test_rows_and_in_order (__main__.LedgerTests.test_rows_and_in_order) ... ok
+test_same_second_runs_get_their_own_run_id (__main__.LedgerTests.test_same_second_runs_get_their_own_run_id) ... ok
+test_agent_from_branch (__main__.OrderTests.test_agent_from_branch) ... ok
+test_blocked_or_waiting_site_pr_does_not_hold_the_line (__main__.OrderTests.test_blocked_or_waiting_site_pr_does_not_hold_the_line) ... ok
+test_blockers (__main__.OrderTests.test_blockers) ... ok
+test_closed_dependency_blocks (__main__.OrderTests.test_closed_dependency_blocks) ... ok
+test_cycle_is_blocked_not_lost (__main__.OrderTests.test_cycle_is_blocked_not_lost) ... ok
+test_declared_depends_on (__main__.OrderTests.test_declared_depends_on) ... ok
+test_depends_line_forms (__main__.OrderTests.test_depends_line_forms) ... ok
+test_first_site_pr_must_contain_the_branch_tip (__main__.OrderTests.test_first_site_pr_must_contain_the_branch_tip) ... ok
+test_merge_first_in_title_orders (__main__.OrderTests.test_merge_first_in_title_orders) ... ok
+test_merged_dependency_is_satisfied (__main__.OrderTests.test_merged_dependency_is_satisfied) ... ok
+test_next_skips_blocked (__main__.OrderTests.test_next_skips_blocked) ... ok
+test_oldest_first (__main__.OrderTests.test_oldest_first) ... ok
+test_publish_holds_only_site_prs (__main__.OrderTests.test_publish_holds_only_site_prs) ... ok
+test_running_checks_keep_the_place_in_line (__main__.OrderTests.test_running_checks_keep_the_place_in_line) ... ok
+test_shared_files_flag_the_later_pr (__main__.OrderTests.test_shared_files_flag_the_later_pr) ... ok
+test_site_prs_merge_one_at_a_time (__main__.OrderTests.test_site_prs_merge_one_at_a_time) ... ok
+test_stacked_waits_for_its_base_even_when_older (__main__.OrderTests.test_stacked_waits_for_its_base_even_when_older) ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 0.008s
+
+OK
+exit 0
+
+== python3 -B tools/git/test_dev_queue.py -v
+test_codex_gets_small_no_deadline_only (__main__.Agent.test_codex_gets_small_no_deadline_only) ... ok
+test_departures_and_in_order (__main__.LedgerRows.test_departures_and_in_order) ... ok
+test_record_twice (__main__.LedgerRows.test_record_twice) ... ok
+test_same_second_runs_get_their_own_id (__main__.LedgerRows.test_same_second_runs_get_their_own_id) ... ok
+test_good_and_bad (__main__.Lint.test_good_and_bad) ... ok
+test_cycle_blocked_after_the_rest (__main__.Order.test_cycle_blocked_after_the_rest) ... ok
+test_dependency_waits_and_goes_first (__main__.Order.test_dependency_waits_and_goes_first) ... ok
+test_done_dependency_frees_dropped_blocks (__main__.Order.test_done_dependency_frees_dropped_blocks) ... ok
+test_lane_dependency_waits_for_every_live_item_of_the_lane (__main__.Order.test_lane_dependency_waits_for_every_live_item_of_the_lane) ... ok
+test_open_item_dependency (__main__.Order.test_open_item_dependency) ... ok
+test_open_items (__main__.Order.test_open_items) ... ok
+test_pr_dependency (__main__.Order.test_pr_dependency) ... ok
+test_priority_then_age_then_id (__main__.Order.test_priority_then_age_then_id) ... ok
+test_states (__main__.Order.test_states) ... ok
+test_apply_links (__main__.PrLinks.test_apply_links) ... ok
+test_declared_items (__main__.PrLinks.test_declared_items) ... ok
+test_csv_and_open_items (__main__.Sources.test_csv_and_open_items) ... ok
+test_repo_queue_lints_clean (__main__.Sources.test_repo_queue_lints_clean) ... ok
+test_site_impact_and_unquoted_comma (__main__.Sources.test_site_impact_and_unquoted_comma) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 0.007s
+
+OK
+exit 0
+
+== the Python blocks of lessons/student/what_goes_next_v0.md, run in order; -- ends a block
+===== what_goes_next
+--
+['B', 'C', 'A', 'D', 'X', 'Y']
+--
+(['C', 'A', 'B', 'D'], ['X', 'Y'])
+--
+(['A', 'B', 'C', 'D'], ['X', 'Y'])
+--
+(['A', 'B', 'C', 'D', 'Y', 'X'], [])
+--

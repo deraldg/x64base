@@ -11,6 +11,8 @@ schema:
   path: Repo-local lesson document path, relative to the LabTalk root.
   proof_state: Current evidence state from registries/proofs.yaml.
   next_gate: The next review or proof step before promotion.
+  proofs: Proof ids from registries/proofs.yaml that support the lesson. The only field for proof ids.
+  related: Files the lesson leans on (scripts, source, documents), relative to the LabTalk root.
 lessons:
 - id: lesson.career.a_documented_option_is_not_an_honoured_option
   title: A Documented Option Is Not an Honoured Option
@@ -38,16 +40,21 @@ lessons:
   - REINDEX
   lane_doc: docs/maintenance/LMDB_MAPSIZE_OVERRIDE_LANE_V1.md
   aif: AIF-065
-  proof_state: source_defined
+  proofs:
+  - proof.lmdb.mapsize_override_on_attach
+  - proof.lmdb.mapsize_override_replication_sysfunc
+  - proof.lmdb.mapsize_ladder_honoured_after_fix
+  proof_state: runtime_observed
   observed: 2026-07-26
   run: COWORK-20260726-001
-  next_gate: Run BUILDLMDB CLEAN TINY YES on a small table, stat data.mdb, force an index attach, stat
-    again. Preserve the transcript, register it in proofs.yaml, then promote this lesson's proof_state
-    from source_defined to runtime_observed and write the body.
-  notes: 'BUILDLMDB documents a six-step size ladder -- TINY 32M, SMALL 64M, MEDIUM 128M, LARGE 256M,
-    XL 512M, HUGE 1G -- plus an explicit MAPSIZE <n>[K|M|G] spec with an 8 MiB floor. Every part of that
-    works: the presets parse, the floor is enforced, the chosen value is echoed back to the operator,
-    and the environment is written at that size. The documentation is correct and the parser is correct.
+  next_gate: A reader who did not write it follows the lesson, then owner review.
+  notes: 'UPDATE 2026-12-24: settled and fixed on 2026-07-27, see the three proofs. What follows is the
+    finding as recorded on 2026-07-26.
+
+    BUILDLMDB documents a six-step size ladder -- TINY 32M, SMALL 64M, MEDIUM 128M, LARGE 256M, XL 512M,
+    HUGE 1G -- plus an explicit MAPSIZE <n>[K|M|G] spec with an 8 MiB floor. Every part of that works:
+    the presets parse, the floor is enforced, the chosen value is echoed back to the operator, and the
+    environment is written at that size. The documentation is correct and the parser is correct.
 
     Two other call sites then override it. src/xindex/cdx_backend.cpp:189 and src/xindex/lmdb_backend.cpp:80
     each hardcode mdb_env_set_mapsize(env_, 1 GiB), so an environment grows to 1 GiB the first time its
@@ -155,11 +162,15 @@ lessons:
   - DDL
   - SETPATH
   - DOTSCRIPT
+  proofs:
+  - proof.pdlc.cobol_fixed_record.hop_closed
+  - proof.pdlc.csv_to_x64base.type_fidelity
+  - proof.pdlc.dbf_csv_dbf.roundtrip_lossless
+  - proof.pdlc.dialect_ladder.dbase3_to_x64
   proof_state: runtime_observed
   observed: 2026-07-26
   run: COWORK-20260726-001
-  next_gate: Write the lesson body from the 2026-07-26 evidence below, then cite the four transcripts
-    from proofs.yaml once they are registered.
+  next_gate: A reader who did not write it follows the lesson, then owner review.
   notes: 'MEASURED 2026-07-26 across one session. Nearly every defect found that day was found by EXECUTING
     something that had only ever been WRITTEN, and none of them were visible to reading.
 
@@ -520,7 +531,7 @@ lessons:
   proofs:
   - proof.case.registry_exists
   - proof.lab.database_literacy_starter.first_run
-  evidence:
+  related:
   - D:/code/ccode/docs/media/LabTalk_DotTalkpp_Systems_Storyboard_Deck.pptx
   proof_state: case_registered
   next_gate: Add career-source notes, source memory boundaries, and reviewed public wording.
@@ -552,6 +563,26 @@ lessons:
     SQLSEL SELECT ... FROM STUDENTS emitting 200 debug lines and a false "0" BEFORE, and three oracle-verified
     columns AFTER, on the same data and the same command. Both transcripts are preserved under labtalk/proofs/runs/.
     Remaining gate: fold that pair and its dated build notes into the lesson document itself.'
+- id: lesson.career.the_log_only_knows_what_it_saw
+  title: The Log Only Knows What It Saw
+  kind: lesson
+  lane: career
+  status: draft
+  audience:
+  - developer
+  - maintainer
+  - technical writer
+  - ai_partner
+  path: lessons/career/the_log_only_knows_what_it_saw_v0.md
+  website_path: /docs/labtalk/career-lessons
+  concepts:
+  - concept.evidence.review
+  proofs:
+  - proof.queue.pr_history_coverage
+  related:
+  - ../tools/git/pr_queue.py
+  proof_state: runtime_observed
+  next_gate: Owner decision on recording at every merge, then count again.
 - id: lesson.career.the_tree_already_has_it
   title: Search Before You Build, and Trust the Enforcer Over the Spec
   kind: lesson
@@ -609,6 +640,10 @@ lessons:
   - NET
   - BBS
   - AUTH
+  proofs:
+  - proof.agency.model
+  - proof.bbs.guest
+  - proof.bbs.m2_net_egress
   proof_state: runtime_observed
   next_gate: Turn the enumerate-your-agency and watch-a-boundary-hold steps into a runnable lab with a
     scripted readback, so the student produces their own proof row. Needs a student-safe data slot and
@@ -672,11 +707,33 @@ lessons:
   - COBOL
   - CODASYL
   - HELP
-  evidence:
+  related:
   - D:/code/ccode/docs/media/LabTalk_DotTalkpp_Systems_Storyboard_Deck.pptx
-  - D:/code/ccode/labtalk/LABTALK_EDUCATION_MAP_v0.md
+  - LABTALK_EDUCATION_MAP_v0.md
+  proofs:
+  - proof.case.registry_exists
   proof_state: case_registered
   next_gate: Separate live runtime demonstrations from reviewed history and simulations.
+- id: lesson.student.did_it_arrive
+  title: Did It Arrive?
+  kind: lesson
+  lane: student
+  status: draft
+  audience:
+  - student
+  - self-learner
+  - instructor
+  path: lessons/student/did_it_arrive_v0.md
+  website_path: /docs/labtalk/student-lessons
+  concepts:
+  - concept.coordination.idempotency
+  - concept.network.reliable_delivery
+  proofs:
+  - proof.queue.outbox_delivery
+  related:
+  - ../src/labtalk/lms/pipe.py
+  proof_state: runtime_observed
+  next_gate: A student who did not write it follows the lesson on Windows (run on Linux only, 2026-12-24).
 - id: lesson.student.lmdb_map_growth_80_20
   title: The 80/20 Rule and a Full Index Map
   kind: lesson
@@ -696,9 +753,9 @@ lessons:
   commands:
   - REGRESSION RUN LMDB_MAP_GROWTH
   - BUILDLMDB
-  proof_links:
-  - dottalkpp/data/scripts/lmdb_map_growth_regression.dts
-  - include/xindex/lmdb_map_growth.hpp
+  related:
+  - ../dottalkpp/data/scripts/lmdb_map_growth_regression.dts
+  - ../include/xindex/lmdb_map_growth.hpp
   proof_state: source_defined
   next_gate: Run REGRESSION RUN LMDB_MAP_GROWTH on Grimwood (MSVC), record the Windows numbers, register
     proof.regression.lmdb_map_growth and dataset.synthetic.lmg (the lesson names both; neither is registered
@@ -720,10 +777,10 @@ lessons:
   - concept.network.duplex
   - concept.network.segmentation
   - concept.network.reliable_delivery
-  proof_links:
-  - tools/bbs/test_bbs_parts.py
-  - docs/manuals/user/bbs.md
-  - docs/manuals/user/proofs/user_bbs_parts_v1.console.txt
+  related:
+  - ../tools/bbs/test_bbs_parts.py
+  - ../docs/manuals/user/bbs.md
+  - ../docs/manuals/user/proofs/user_bbs_parts_v1.console.txt
   proof_state: source_defined
   next_gate: A student who did not write it follows the lesson on Windows (run on Linux only, 2026-12-24).
 - id: lesson.student.northwind_five_engines
@@ -743,9 +800,9 @@ lessons:
   - app.dottalkpp.runtime
   commands:
   - SQLSEL
-  proof_links:
-  - dottalkpp/data/systems/northwind/README.md
-  - dottalkpp/data/systems/northwind/conformance/questions.py
+  related:
+  - ../dottalkpp/data/systems/northwind/README.md
+  - ../dottalkpp/data/systems/northwind/conformance/questions.py
   proof_state: source_defined
   next_gate: A student who did not write it follows the lesson, then a reviewed worksheet.
 - id: lesson.student.properties_of_valid_data
@@ -838,10 +895,10 @@ lessons:
   - app.dottalkpp.runtime
   commands:
   - REPLACE
-  proof_links:
-  - docs/manuals/developer/dev/dev-20-semantic-field-hooks-and-pronouns.md
-  - include/xbase.hpp
-  - src/cli/cmd_replace.cpp
+  related:
+  - ../docs/manuals/developer/dev/dev-20-semantic-field-hooks-and-pronouns.md
+  - ../include/xbase.hpp
+  - ../src/cli/cmd_replace.cpp
   proof_state: source_defined
   next_gate: A reviewed transcript or canary of current field validation, a metadata example of a semantic
     role, and a teacher worksheet with expected answers (the lesson's own promotion list).
@@ -896,9 +953,9 @@ lessons:
   - SET PARALLEL
   - INDEXBENCH
   - SQLSEL
-  proof_links:
-  - dottalkpp/data/scripts/indexbench_regression.dts
-  - docs/maintenance/BPTREE_REUSE_IDX_MINIDB_SCOPING_V1.md
+  related:
+  - ../dottalkpp/data/scripts/indexbench_regression.dts
+  - ../docs/maintenance/BPTREE_REUSE_IDX_MINIDB_SCOPING_V1.md
   proof_state: source_defined
   next_gate: Run the full INDEXBENCH matrix on Grimwood and the Surface, register proof.regression.indexbench
     and dataset.synthetic.indexbench (the lesson names both; neither is registered yet), then a reviewed
@@ -936,3 +993,43 @@ lessons:
     performed. Promote to `draft` when a student can actually place one workspace in two groups and observe
     the difference; marking it runnable now would be the documented-not-honoured defect the campus records
     elsewhere.'
+- id: lesson.student.what_goes_next
+  title: What Goes Next?
+  kind: lesson
+  lane: student
+  status: draft
+  audience:
+  - student
+  - self-learner
+  - instructor
+  path: lessons/student/what_goes_next_v0.md
+  website_path: /docs/labtalk/student-lessons
+  concepts:
+  - concept.coordination.dependency_order
+  proofs:
+  - proof.queue.dependency_order
+  related:
+  - ../tools/git/queue_core.py
+  proof_state: runtime_observed
+  next_gate: A student who did not write it follows the lesson on Windows (run on Linux only, 2026-12-24).
+- id: lesson.student.whose_turn_is_it
+  title: Whose Turn Is It?
+  kind: lesson
+  lane: student
+  status: draft
+  audience:
+  - student
+  - self-learner
+  - instructor
+  path: lessons/student/whose_turn_is_it_v0.md
+  website_path: /docs/labtalk/student-lessons
+  concepts:
+  - concept.coordination.lock_and_lease
+  - concept.agency.serialization
+  proofs:
+  - proof.queue.conch_lease
+  related:
+  - ../tools/git/queue_core.py
+  - ../docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md
+  proof_state: runtime_observed
+  next_gate: A student who did not write it follows the lesson on Windows (run on Linux only, 2026-12-24).

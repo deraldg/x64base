@@ -81,6 +81,7 @@ Newest first. Each row is a durable closeout; the chat is not the record.
 
 | Date | Session | Lane state changed | Closeout |
 | --- | --- | --- | --- |
+| 2026-12-24 | Claude, lessons linked to proofs (no lane) | No lane state changed. Lessons cite proofs through one field, one stale lesson is refreshed, four queue proofs and four draft lessons added. Linux only. | `docs/maintenance/SESSION_CLOSEOUT_LESSON_PROOF_LINKS_2026-12-24.md` |
 | 2026-12-23 | Claude, index credits correction (no lane) | No lane state changed. The 1993 index is credited to "The C Toolbox" by William Hunt; the c.1992 library claim is removed. Comments and docs only. | `docs/maintenance/SESSION_CLOSEOUT_INDEX_CREDITS_2026-12-23.md` |
 | 2026-12-07 | Codex CODEX-20261207-AIF177-MW0-CLOSEOUT (AIF-177) | MW-0: nolmdb 208 PASS + 4 expected-red; lmdb 216 + 4; prior probes retained; Windows and WSL builds passed. Owner gates remain; no posts or pushes. | `docs/maintenance/SESSION_CLOSEOUT_ODBC_MW0_2026-12-07.md` |
 | 2026-12-02 | Codex CODEX-20261202-ODBC-007 (AIF-177) | ODBC-006 locally committed 255a04c23. Explicit context/diagnostics and shared reader locks implemented locally; SQLSEL 18/18, SQLCONTEXT, lock races/ACL and ODBC CTest 2/2 PASS. Driver SQL execution remains next; no push. | `docs/maintenance/SESSION_CLOSEOUT_ODBC_SQLSEL_CONTEXT_2026-12-02.md` |

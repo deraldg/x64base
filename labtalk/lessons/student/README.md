@@ -14,6 +14,11 @@ Current seed lessons:
 - `lmdb_map_growth_80_20_v0.md`
 - `northwind_five_engines_v0.md`
 - `long_messages_like_tcp_v0.md`
+- `agency_who_may_act_v0.md`
+- `did_it_arrive_v0.md`
+- `three_things_called_a_set_v0.md`
+- `what_goes_next_v0.md`
+- `whose_turn_is_it_v0.md`
 
 Promotion rule:
 

@@ -1,0 +1,53 @@
+Conch lease smoke: src/tools/conch_lease_smoke.cpp, fake clock, throwaway store in the temp directory
+Date (UTC): 2026-12-24T17:13:03Z
+Platform: cloud container, Linux 6.18.44-fc-v5705, Python 3.13.18
+Tree: deraldg/x64base development @ 1ea3150, clean checkout
+
+Build: g++ 13.3.0, cmake + ninja, target conch_lease_smoke; Ubuntu libsodium-dev, nlohmann-json3-dev, liblmdb-dev.
+LINK NOTE: the target as declared does not link here. libxbase.a (fields_mgr.cpp) needs
+xindex::manager_if_attached and CMakeLists.txt does not list xindex for this target. The run below
+is the same objects linked by hand with libxindex.a and liblmdb added. No source was changed.
+
+== conch_lease_smoke
+  K1 | OK GRANTED git:ccode lease=1 expires_in=900 renew_every=300
+  K1 | OK QUEUED git:ccode ticket=1 position=1 holder=member.ai.claude.cowork expires_in=900 wait_every=60
+  K2 | OK GRANTED git:ccode lease=1 expires_in=900 renew_every=300 (already yours)
+  K2 | OK QUEUED git:ccode ticket=2 position=2 holder=member.ai.claude.cowork expires_in=900 wait_every=60
+  K3 | ERR NOT HOLDER git:ccode lease=1
+  K4 | OK RELEASED git:ccode lease=1 next=member.ai.codex.local
+  K4 | OK GRANTED git:ccode lease=2 expires_in=900 renew_every=300
+  K5 | OK STATUS 1 key(s)
+  K5 | git:ccode FREE queue=0
+  K6 | OK GRANTED git:ccode lease=3 expires_in=30 renew_every=10
+  K6 | OK QUEUE git:ccode 1 waiting
+  K6 | position=1 ticket=5 member=member.derald session=default waited=75 offered=no
+  K7 | OK BROKEN git:ccode was=member.ai.claude.cowork lease=3
+  K8 | OK STATUS 1 key(s)
+  K8 | git:ccode HELD holder=member.derald session=default lease=4 expires_in=900 queue=1
+  K9 | SYSCONLOG rows: 22
+  K11 | OK LOG 5 event(s) of 18 matching
+  K11 | id=16 ts=1800001036 key=git:ccode event=BREAK member=member.derald lease=3 session=default detail=was member.ai.claude.cowork: stuck script
+  K11 | id=17 ts=1800001036 key=git:ccode event=GRANT member=member.derald lease=4 session=default
+  K11 | id=18 ts=1800001036 key=git:ccode event=QUEUE member=member.ai.claude.cowork lease=0 session=default detail=ticket 6: after the break
+  K11 | id=21 ts=1800001036 key=git:ccode event=RELEASE member=member.derald lease=4 session=default
+  K11 | id=22 ts=1800001036 key=git:ccode event=GRANT member=member.ai.claude.cowork lease=5 session=default
+  K11 | OK LOG 1 event(s) of 1 matching
+  K11 | id=23 ts=1800001036 key=git:ccode event=FALLBACK member=member.ai.codex.local lease=0 session=- detail=2026-12-12T20:00:00Z Sync-Development.ps1 daemon down
+CONCH-LEASE: 53/53 checks passed
+CONCH-LEASE: PASS
+exit 0
+
+== the Python blocks of lessons/student/whose_turn_is_it_v0.md, run in order; -- ends a block
+===== whose_turn_is_it
+--
+Ben has the turn
+--
+Ben gave up waiting
+Ben has the turn
+--
+12
+Ben gave up waiting
+True
+--
+Ben has the turn
+--

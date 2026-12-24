@@ -1,0 +1,13 @@
+id: proof.queue.outbox_delivery
+label: The LMS outbox keeps a message until a receipt or a recorded refusal
+state: runtime_observed
+source: labtalk/proofs/runs/20261224_queue_outbox_delivery_cloud.txt
+item_id: src/labtalk/lms/pipe.py
+return_code: 0
+related:
+- labtalk/lms/tests/test_lms_pipe.py
+- labtalk/lessons/student/did_it_arrive_v0.md
+notes: 'Linux cloud container, Python 3.13, 2026-12-24: test_lms_pipe 12 passed, with a stand-in transport.
+  No LMS was contacted. Also observed: when the receiver accepts a message and its answer is lost, the
+  retry delivers the message a second time (at-least-once delivery), so the receiver must recognize the
+  correlation id. Needs Python 3.11 or newer (datetime.UTC).'
