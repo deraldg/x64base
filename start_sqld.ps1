@@ -157,25 +157,6 @@ function Show-StartError([string]$exePath, [string]$configPath) {
     finally { Remove-Item -LiteralPath $out.FullName, $err.FullName -Force -ErrorAction SilentlyContinue }
 }
 
-# $true / $false: the process is / is not in a job object; $null when it cannot be asked.
-function Test-InJob([int]$procId) {
-    try {
-        if (-not ('X64Sqld.JobProbe' -as [type])) {
-            Add-Type -Namespace X64Sqld -Name JobProbe -MemberDefinition @'
-[DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
-[DllImport("kernel32.dll", SetLastError = true)] public static extern bool IsProcessInJob(IntPtr process, IntPtr job, out bool result);
-[DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
-'@
-        }
-        $h = [X64Sqld.JobProbe]::OpenProcess(0x1000, $false, $procId)   # PROCESS_QUERY_LIMITED_INFORMATION
-        if ($h -eq [IntPtr]::Zero) { return $null }
-        $in = $false
-        $ok = [X64Sqld.JobProbe]::IsProcessInJob($h, [IntPtr]::Zero, [ref]$in)
-        [void][X64Sqld.JobProbe]::CloseHandle($h)
-        if ($ok) { return $in } else { return $null }
-    } catch { return $null }
-}
-
 function Show-LogTail($cfg, [int]$n = 5) {
     if ($cfg.Log -and (Test-Path -LiteralPath $cfg.Log)) {
         Write-Host "Last $n log lines ($($cfg.Log)):"
@@ -196,17 +177,17 @@ function Start-Sqld {
     $exePath = Get-SqldExe
     $cmd = '"' + $exePath + '" --config "' + $cfg.Path + '"'
     $workDir = Split-Path -Parent $cfg.Path
-    # WMI starts the process inside the WMI provider host's job object. On Grimwood
-    # (2026-12-17) WMI accepted CREATE_BREAKAWAY_FROM_JOB and the server was STILL in a
-    # job; one server started this way ended silently within 20 minutes (cause unproven),
-    # two others lived over an hour. The flag is kept as a request; the job check below
-    # warns, and register (the scheduled task) is the route for a server that must stay up.
+    # WMI starts it, so the window that ran this script is not its parent. Measured on
+    # Grimwood 2026-12-24 with probe processes: one started this way was still alive 8 min
+    # after its starter was killed. The job object it lands in is NOT the WMI provider host's
+    # (that host is not a member; a few hundred ordinary programs are) and had no
+    # kill-on-close and no limits. So being in a job says nothing, and is no longer reported.
+    # Still unexplained: one server that ended silently on 2026-12-17.
     $breakaway = 0x01000000
     $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ CreateFlags = [uint32]$breakaway; ShowWindow = [uint16]0 }
     $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $workDir; ProcessStartupInformation = $startup }
-    $brokeAway = ($r.ReturnValue -eq 0)
-    if (-not $brokeAway) {
-        Write-Host "Starting outside the WMI job was refused (Win32_Process.Create $($r.ReturnValue)); starting inside it." -ForegroundColor Yellow
+    if ($r.ReturnValue -ne 0) {
+        Write-Host "Starting with the breakaway flag was refused (Win32_Process.Create $($r.ReturnValue)); starting without it."
         $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $workDir }
     }
     if ($r.ReturnValue -ne 0) { throw "Win32_Process.Create returned $($r.ReturnValue) for: $cmd" }
@@ -226,12 +207,8 @@ function Start-Sqld {
     Write-Host "x64base_sqld started: pid $newPid, 127.0.0.1:$($cfg.Port), config $($cfg.Path)"
     Write-Host "  exe $exePath"
     if ($cfg.Log) { Write-Host "  log $($cfg.Log)" }
-    $job = Test-InJob $newPid
-    if ($job -eq $true) {
-        Write-Host "  WARNING: the server is inside a job object and may end when that job's owner does. For a server that must stay up: .\start_sqld.ps1 register -Account <user>" -ForegroundColor Yellow
-    } elseif ($job -eq $false) {
-        Write-Host "  outside any job object (survives the WMI host and this shell)"
-    }
+    Write-Host "  keeps running when this window closes; ends when you sign out or restart Windows"
+    Write-Host "  (to have Windows start it at boot: .\start_sqld.ps1 register -Account <user>)"
 }
 
 function Stop-Sqld {
@@ -281,12 +258,16 @@ function Remove-OldCopies([string]$exePath) {
 }
 
 # Build once, showing the output; returns the exit code and whether the link hit a held exe.
-function Invoke-SqldLink([string]$dir, [string[]]$targets) {
+# -MayBeHeld: the first try, where a held exe is expected and handled, so say that
+# instead of printing the linker's "fatal error".
+function Invoke-SqldLink([string]$dir, [string[]]$targets, [switch]$MayBeHeld) {
     $ErrorActionPreference = 'Continue'   # a compiler line on stderr is not a script error
     $locked = $false
     cmake --build $dir --config Release --target $targets 2>&1 | ForEach-Object {
-        $line = "$_"; Write-Host $line
-        if ($line -match 'LNK1104' -and $line -match 'x64base_sqld\.exe') { $locked = $true }
+        $line = "$_"
+        $held = $line -match 'LNK1104' -and $line -match 'x64base_sqld\.exe'
+        if ($held) { $locked = $true }
+        if ($held -and $MayBeHeld) { Write-Host '  (the server is running and holds its exe: expected, handled next)' } else { Write-Host $line }
     }
     [pscustomobject]@{ Code = $LASTEXITCODE; Locked = $locked }
 }
@@ -301,7 +282,7 @@ function Invoke-Rebuild {
     # In place first: an up-to-date exe is never opened by the linker, so nothing moves.
     # Only a link refused by a held exe earns the move; a compile error does not.
     Write-Host ">>> cmake --build $dir --config Release --target $($targets -join ' ')"
-    $r = Invoke-SqldLink $dir $targets
+    $r = Invoke-SqldLink $dir $targets -MayBeHeld:((Test-Path -LiteralPath $target) -and (Test-FileLocked $target))
     $aside = $null
     if ($r.Code -ne 0 -and $r.Locked -and (Test-Path -LiteralPath $target) -and (Test-FileLocked $target)) {
         $aside = '{0}.prev-{1:yyyyMMdd-HHmmss}' -f $target, (Get-Date)
@@ -382,8 +363,7 @@ function Show-Status {
         Write-Host ("Server : pid {0}, started {1}, up {2:d\.hh\:mm\:ss}, workers {3}" -f $l.ProcessId, $p.StartTime, $up, $workers.Count)
         Write-Host "  cmd  $($l.CommandLine)"
         $parent = Get-CimInstance Win32_Process -Filter "ProcessId = $($l.ParentProcessId)" -ErrorAction SilentlyContinue
-        $job = Test-InJob ([int]$l.ProcessId)
-        Write-Host ("  parent {0} ({1}), in a job object: {2}" -f $l.ParentProcessId, $(if ($parent) { $parent.Name } else { 'gone' }), $(if ($null -eq $job) { 'unknown' } else { $job }))
+        Write-Host ("  parent {0} ({1})" -f $l.ParentProcessId, $(if ($parent) { $parent.Name } else { 'gone' }))
         $from = Get-StartedFrom $l
         if ($p -and $from -and (Test-Path -LiteralPath $from)) {
             if ((Get-Item -LiteralPath $from).LastWriteTime -gt $p.StartTime) {

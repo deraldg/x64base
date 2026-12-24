@@ -228,15 +228,19 @@ function Invoke-Rebuild {
     Write-Host ">>> cmake --build $buildDir --config $config --target dottalk_bbsd"
     $out = @(cmake --build $buildDir --config $config --target dottalk_bbsd 2>&1 | ForEach-Object { "$_" })
     $rc = $LASTEXITCODE
-    $out | Out-Host
+    # A held exe is expected here and handled below, so it is not shown as a fatal error.
+    $exeHeld = (Test-Path -LiteralPath $exe) -and (Test-FileLocked $exe)
+    $out | ForEach-Object {
+        if ($exeHeld -and $_ -match 'LNK1104' -and $_ -match 'dottalk_bbsd\.exe') { '  (the daemon is running and holds its exe: expected, handled next)' } else { $_ }
+    } | Out-Host
 
     $aside = $null
-    $lockedLink = ($rc -ne 0) -and ($out -match 'LNK1104') -and (Test-Path -LiteralPath $exe) -and (Test-FileLocked $exe)
+    $lockedLink = ($rc -ne 0) -and ($out -match 'LNK1104') -and $exeHeld
     if ($lockedLink) {
         # Running image: rename it out of the linker's way. Never delete it; it is in use.
         $aside = '{0}.prev-{1:yyyyMMdd-HHmmss}' -f $exe, (Get-Date)
         Move-Item -LiteralPath $exe -Destination $aside
-        Write-Host "start_dtbbsd: LNK1104 on the running daemon's exe; moved it aside to $aside and relinking"
+        Write-Host "start_dtbbsd: the running daemon holds its exe; moved it aside to $aside and relinking"
         cmake --build $buildDir --config $config --target dottalk_bbsd | Out-Host
         $rc = $LASTEXITCODE
     }
