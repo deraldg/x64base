@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "diagram_id": "bbs-message-parts-sequence-v1",
+  "path": "public/images/dottalk/bbs_message_parts_sequence_v1.svg",
+  "derived_from": [
+    "diagrams/sources/bbs_message_parts_sequence_v1.mmd"
+  ],
+  "upstream_authority": "ccode:labtalk/diagrams/bbs_message_parts_sequence_v1.mmd",
+  "generator": "@mermaid-js/mermaid-cli@11.16.0",
+  "generator_config": "diagrams/mermaid-config.json",
+  "source_sha256": "aef7bc74ac9ac103f35d04b76269289707dbe0903634f9a3aa6f56757fd022fe",
+  "output_sha256": "02cba0d53d2c3699957d033bf766a16297179874a447595dcbea6fe3fbc276f0",
+  "truth_status": "source-derived",
+  "review_status": "review-needed"
+}
