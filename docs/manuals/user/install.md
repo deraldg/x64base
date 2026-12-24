@@ -4,25 +4,27 @@ title: Installing DotTalk++
 audience: new users on Windows x64
 status: DEVELOPMENT-RUNTIME-VERIFIED
 maturity: M4
-last_verified: 2026-12-06
-runtime_scope: "Windows x64, PowerShell 7 x64; release v1.3.0-beta (beta 1.d, 33674082) and public main 336740829"
+last_verified: 2026-12-24
+runtime_scope: "Windows x64, PowerShell 7 x64; release v1.4.0-beta (beta 1.e) and public main, both b82e4015"
 anchor: ANCHOR-USER-INSTALL
 proofs:
   - proofs/user_install_release_v1.dts
   - proofs/user_install_release_v1.console.txt
+  - proofs/user_install_startcmd_v1.dts
+  - proofs/user_install_startcmd_v1.console.txt
   - proofs/user_install_source_v1.console.txt
 ---
 
 # Installing DotTalk++
 
 There are two ways to get a working DotTalk++ on Windows x64. Both were run
-from scratch on 2026-12-06. Both end with the same check: the sample
+from scratch on 2026-12-24. Both end with the same check: the sample
 STUDENTS table in last-name order, with Anderson as record one.
 
 | Route | You need | Time measured |
 | --- | --- | --- |
-| A. Release zip | PowerShell 7 x64 | download, then about 3 s for the first run |
-| B. Build from source | VS 2022, CMake 3.21+, vcpkg, Python 3, Git | configure 60 s, build 5 min, sample data 8.5 s (with a warm vcpkg cache) |
+| A. Release zip | PowerShell 7 x64 | download, then about 6 s for the first run |
+| B. Build from source | VS 2022, CMake 3.21+, vcpkg, Python 3, Git | clone 4 min, configure 65 s, build 6 min 24 s, sample data 12 s (with a warm vcpkg cache) |
 
 > **Use 64-bit PowerShell.** On some machines the `pwsh` on PATH is the
 > 32-bit build (`%ProgramFiles(x86)%\PowerShell\7`). Start
@@ -32,28 +34,29 @@ STUDENTS table in last-name order, with Anderson as record one.
 
 **Purpose:** run the released engine without building anything.
 
-1. Download `x64base-v1.3.0-beta-windows-x64.zip` and its `.sha256` file
-   from the GitHub release `v1.3.0-beta`.
+1. Download `x64base-v1.4.0-beta-windows-x64.zip` and its `.sha256` file
+   from the GitHub release `v1.4.0-beta`.
 2. Check the hash:
 
    ```powershell
-   ((Get-FileHash .\x64base-v1.3.0-beta-windows-x64.zip -Algorithm SHA256).Hash.ToLower()) -eq ((Get-Content .\x64base-v1.3.0-beta-windows-x64.zip.sha256) -split '\s+')[0]
+   ((Get-FileHash .\x64base-v1.4.0-beta-windows-x64.zip -Algorithm SHA256).Hash.ToLower()) -eq ((Get-Content .\x64base-v1.4.0-beta-windows-x64.zip.sha256) -split '\s+')[0]
    ```
 
    It prints `True` when the hash matches. In the proof the hash was
-   `3194bb341c9185e5c2248a911330327db59aa4fe41446daa200fd122da7c4c8d`.
+   `d4b66b8fc02ed6febe24c419adb46fb9c57f8f9a6a937cf398e9b54228bf510f`.
 3. Unzip anywhere. There is no installer. The zip unpacks to a single folder,
-   `x64base-v1.3.0-beta-windows-x64\`, of 1,158 files (96.7 MB):
+   `x64base-v1.4.0-beta-windows-x64\`, of 1,208 files (99.5 MB):
    - `bin\` holds `dottalkpp.exe`, its DLLs, `sqlite3.exe` and the three
      `.ini` files.
    - `data\` holds the sample databases, scripts and HELP tables.
+   - `tools\` holds the helper for the optional Microsoft 365 connector.
    - The top folder holds `start.ps1`, `start.cmd`, `README.md`,
      `CHANGELOG.md`, `RELEASE_NOTES.md`, `LICENSE`, `product.manifest` and
      `product-inventory.json`.
 4. First run:
 
    ```powershell
-   cd x64base-v1.3.0-beta-windows-x64
+   cd x64base-v1.4.0-beta-windows-x64
    .\start.ps1 -FirstRun
    ```
 
@@ -61,16 +64,17 @@ STUDENTS table in last-name order, with Anderson as record one.
    environments for the x64 sample lane and 34 for Cascade ERP. It asks no
    questions. The index build is silent apart from two "building LMDB
    indexes" lines, and then the shell starts. Later runs use `.\start.ps1`
-   without `-FirstRun`. In the proof the first run took 2.7 s.
+   without `-FirstRun`. In the proof the first run took 5.6 s.
 
-   **Upgrading from v1.2.0-beta:** run `.\start.ps1 -FirstRun` once in the new
-   folder. LMDB indexes with numeric keys built by older releases must be
-   rebuilt (RELEASE_NOTES.md).
+   **Upgrading from v1.3.0-beta or older:** run `.\start.ps1 -FirstRun` once in
+   the new folder. This release refuses LMDB indexes built by older ones until
+   they are rebuilt. For tables you indexed yourself, run `BUILDLMDB YES` on
+   each. (Per RELEASE_NOTES.md; the proof was a fresh install, not an upgrade.)
 
    `start.cmd` skips the index build. If you use it, run
    `DO scripts\mcc\mcc_build_x64_lmdb.dts` and then `CLOSE ALL` once
-   yourself. (Later runs without `-FirstRun`, and this `start.cmd` route:
-   per RELEASE_NOTES.md; not run in this proof.)
+   yourself. The proof ran this route too, in a second unzipped copy, with the
+   same result.
 
 **Check** (in the shell):
 
@@ -88,7 +92,9 @@ Record one should be Anderson (Taylor, physical record 21).
 **Proof:** `proofs/user_install_release_v1.dts` and
 `proofs/user_install_release_v1.console.txt`. The proof ran
 `.\start.ps1 -FirstRun --script <file>`, because `start.ps1` passes extra
-arguments to the exe.
+arguments to the exe. The `start.cmd` route is
+`proofs/user_install_startcmd_v1.dts` and
+`proofs/user_install_startcmd_v1.console.txt`.
 
 ## B. Build from source
 
@@ -118,19 +124,23 @@ cmake --build --preset pro-md-Release --target dottalkpp
 ```
 
 What each step did in the proof:
-- **Clone:** public main at `336740829` (2026-12-06), 2.35 GB on disk after
-  the build and databuild.
-- **Configure:** 60 s. vcpkg restored 12 packages from a warm binary cache. A
+- **Clone:** public main at `b82e4015` (the v1.4.0-beta commit), 4 minutes
+  here, 2.5 GB on disk after the build and databuild.
+- **Configure:** 65 s. vcpkg restored 12 packages from a warm binary cache. A
   machine with an empty cache spends much longer here, while vcpkg builds
   the dependencies.
-- **Build:** 5 min 0 s, 0 warnings, 0 errors.
+- **Build:** 6 min 24 s, 3 compiler warnings, 0 errors.
 - **Sample data:** the sample tables are already in the clone. The databuild
   rebuilds all three lanes (MS-DOS, VFP and x64) and builds the 12 x64 LMDB
-  environments, in 8.5 s. Without `-Yes` it stops and waits for you to type
+  environments, in 12 s. Without `-Yes` it stops and waits for you to type
   `YES`.
 - **Start:** `datarun.ps1` stages the new exe into `dottalkpp\bin` and starts
-  the shell with `dottalkpp\data` as the data root. Extra arguments go to the
-  exe, so `.\datarun.ps1 --script <file>` runs a script.
+  the shell with `dottalkpp\data` as the data root. To run a script, use
+  `.\datarun.ps1 -CommandLines 'DOTSCRIPT <full path to the file>'`.
+
+> **Trap:** `.\datarun.ps1 --script <file>` stops with `Cannot validate argument
+> on parameter 'Config'` in v1.4.0-beta. Use the `-CommandLines` form above. The
+> release zip's `.\start.ps1 --script <file>` works.
 
 **Check:** run the same commands as in route A. Record one is Anderson.
 

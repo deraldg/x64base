@@ -1,26 +1,30 @@
+host: GRIMWOOD  pwsh 7.6.11 x64=True
+cwd: D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64
+start: 2026-12-24T07:18:43
+PS> .\start.ps1 --script D:\x64base_install_test_140\dts\user_first_table_v1.dts
 [32mINIT: Paths
-  BIN        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin
-  DATA       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data
-  DBF        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\dbf
-  INDEXES    : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\indexes
-  LMDB       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\lmdb
-  WORKSPACES : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\workspaces
-  SCHEMAS    : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\schemas
-  PROJECTS   : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\projects
-  SCRIPTS    : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\scripts
-  TESTS      : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tests
-  HELP       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\help
-  LOGS       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\logs
-  SYS        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\sys
-  TMP        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp
-INIT: processing system .ini D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin\dottalkpp.ini
-INIT: processing user .ini D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin\init.ini
+  BIN        : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\bin
+  DATA       : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data
+  DBF        : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\dbf
+  INDEXES    : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\indexes
+  LMDB       : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\lmdb
+  WORKSPACES : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\workspaces
+  SCHEMAS    : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\schemas
+  PROJECTS   : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\projects
+  SCRIPTS    : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\scripts
+  TESTS      : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\tests
+  HELP       : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\help
+  LOGS       : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\logs
+  SYS        : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\sys
+  TMP        : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\tmp
+INIT: processing system .ini D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\bin\dottalkpp.ini
+INIT: processing user .ini D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\bin\init.ini
 Echo is OFF
 Paging is OFF
 Talk is OFF
-dottalk++ beta 1.d, 33674082  (Dec 06 2026 19:36:10)
-DotTalk++ build Dec 06 2026 19:36:10
-SQLite available: 1, version: 3.54.1
+dottalk++ beta 1.e, b82e4015  (Dec 22 2026 01:27:20)
+DotTalk++ build Dec 22 2026 01:27:20
+SQLite available: 1, version: 3.50.4
 DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
 
 Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
@@ -31,15 +35,15 @@ Closed.
 . Echo is ON
 . Talk is ON
 . ===== USER FIRST TABLE V1 START =====
-. SETPATH: DBF = D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\dbf
+. SETPATH: DBF = D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\tmp\userproof\dbf
 warning: path does not exist
-. SETPATH: INDEXES = D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\indexes
+. SETPATH: INDEXES = D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\tmp\userproof\indexes
 warning: path does not exist
-. SETPATH: LMDB = D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\lmdb
+. SETPATH: LMDB = D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\tmp\userproof\lmdb
 warning: path does not exist
 . ERASE: Table not found: USR_GS_V1.dbf
-. Created D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\dbf\USR_GS_V1.dbf [X64]
-Opened D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\dbf\USR_GS_V1.dbf with 0 records.
+. Created D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\tmp\userproof\dbf\USR_GS_V1.dbf [X64]
+Opened D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\tmp\userproof\dbf\USR_GS_V1.dbf with 0 records.
 . Fields (5)
   #  Name          Type   Len   Dec
    1  SID           N        6     0
@@ -47,7 +51,7 @@ Opened D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tm
    3  FNAME         C       15     0
    4  GPA           N        4     2
    5  ACTIVE        L        1     0
-Dbfile      : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\dbf\USR_GS_V1.dbf  (USR_GS_V1.dbf)
+Dbfile      : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\tmp\userproof\dbf\USR_GS_V1.dbf  (USR_GS_V1.dbf)
 Index file  : (none)
 Tags        : (none)
 Active tag  : (none)
@@ -69,14 +73,14 @@ Active tag  : (none)
 . Recno: 1
 .       SID    LNAME                FNAME           GPA  ACTIVE 
      1 1      MARTIN               ADA             3.75 T      
-     2 2      ADAMS                BEN             2.9  T      
-     3 3      ZEKE                 CARA            3.4  F      
+     2 2      ADAMS                BEN             2.90 T      
+     3 3      ZEKE                 CARA            3.40 F      
 3 record(s) listed.
 Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
 . Recno: 1
 .       SID    LNAME                FNAME           GPA  ACTIVE 
      1 1      MARTIN               ADA             3.75 T      
-     2 2      ADAMS                BEN             2.9  T      
+     2 2      ADAMS                BEN             2.90 T      
 2 record(s) listed (NEXT 2).
 Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
 . 3
@@ -92,21 +96,21 @@ Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
   SID = 2
   LNAME = ADAMS
   FNAME = BEN
-  GPA = 2.9
+  GPA = 2.90
   ACTIVE = T
 . Recno: 3
 . Record 3
   SID = 3
   LNAME = ZEKE
   FNAME = CARA
-  GPA = 3.4
+  GPA = 3.40
   ACTIVE = F
 . Recno: 2
 . Record 2
   SID = 2
   LNAME = ADAMS
   FNAME = BEN
-  GPA = 2.9
+  GPA = 2.90
   ACTIVE = T
 . Recno: 1
 . Located.
@@ -121,13 +125,13 @@ Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
   SID = 3
   LNAME = ZEKE
   FNAME = CARA
-  GPA = 3.4
+  GPA = 3.40
   ACTIVE = F
 . 2
 . Recno: 1
 .       SID    LNAME                FNAME           GPA  ACTIVE 
      1 1      MARTIN               ADA             3.75 T      
-     3 3      ZEKE                 CARA            3.4  F      
+     3 3      ZEKE                 CARA            3.40 F      
 2 record(s) listed (limit 20). Use LIST ALL to show more.
 Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
 . Found at 2.
@@ -135,12 +139,12 @@ Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
   SID = 2
   LNAME = ADAMS
   FNAME = BEN
-  GPA = 2.9
+  GPA = 2.90
   ACTIVE = T
 . Closed.
 . Opened USR_GS_V1 (v64) : Record count 3
 Valid Index/Indices   : CDX, CNX
-. Area 0: D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\dbf\USR_GS_V1.dbf  (USR_GS_V1.dbf) [current]
+. Area 0: D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\tmp\userproof\dbf\USR_GS_V1.dbf  (USR_GS_V1.dbf) [current]
 Workspace : {0}
   DBF Flavor   : v64
 Order       : NATURAL
@@ -153,11 +157,13 @@ Sort        :
 . Recno: 1
 .       SID    LNAME                FNAME           GPA  ACTIVE 
      1 1      MARTIN               ADA             3.75 T      
-     2 2      ADAMS                BEN             2.9  T      
-     3 3      ZEKE                 CARA            3.4  F      
+     2 2      ADAMS                BEN             2.90 T      
+     3 3      ZEKE                 CARA            3.40 F      
 3 record(s) listed.
 Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
 . REL: cleared all
 Closed.
 . ===== USER FIRST TABLE V1 END =====
-. SHUTDOWN: processing D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin\shutdown.ini
+. SHUTDOWN: processing D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\bin\shutdown.ini
+exit: 0
+elapsed: 2.1 s

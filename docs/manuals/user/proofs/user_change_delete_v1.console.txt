@@ -1,26 +1,30 @@
+host: GRIMWOOD  pwsh 7.6.11 x64=True
+cwd: D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64
+start: 2026-12-24T07:18:45
+PS> .\start.ps1 --script D:\x64base_install_test_140\dts\user_change_delete_v1.dts
 [32mINIT: Paths
-  BIN        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin
-  DATA       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data
-  DBF        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\dbf
-  INDEXES    : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\indexes
-  LMDB       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\lmdb
-  WORKSPACES : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\workspaces
-  SCHEMAS    : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\schemas
-  PROJECTS   : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\projects
-  SCRIPTS    : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\scripts
-  TESTS      : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tests
-  HELP       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\help
-  LOGS       : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\logs
-  SYS        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\sys
-  TMP        : D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp
-INIT: processing system .ini D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin\dottalkpp.ini
-INIT: processing user .ini D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin\init.ini
+  BIN        : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\bin
+  DATA       : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data
+  DBF        : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\dbf
+  INDEXES    : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\indexes
+  LMDB       : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\lmdb
+  WORKSPACES : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\workspaces
+  SCHEMAS    : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\schemas
+  PROJECTS   : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\projects
+  SCRIPTS    : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\scripts
+  TESTS      : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\tests
+  HELP       : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\help
+  LOGS       : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\logs
+  SYS        : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\sys
+  TMP        : D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\tmp
+INIT: processing system .ini D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\bin\dottalkpp.ini
+INIT: processing user .ini D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\bin\init.ini
 Echo is OFF
 Paging is OFF
 Talk is OFF
-dottalk++ beta 1.d, 33674082  (Dec 06 2026 19:36:10)
-DotTalk++ build Dec 06 2026 19:36:10
-SQLite available: 1, version: 3.54.1
+dottalk++ beta 1.e, b82e4015  (Dec 22 2026 01:27:20)
+DotTalk++ build Dec 22 2026 01:27:20
+SQLite available: 1, version: 3.50.4
 DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
 
 Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
@@ -31,10 +35,10 @@ Closed.
 . Echo is ON
 . Talk is ON
 . ===== USER CHANGE DELETE V1 START =====
-. SETPATH: DBF = D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\dbf
-. SETPATH: INDEXES = D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\indexes
+. SETPATH: DBF = D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\tmp\userproof\dbf
+. SETPATH: INDEXES = D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\tmp\userproof\indexes
 warning: path does not exist
-. SETPATH: LMDB = D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\data\tmp\userproof\lmdb
+. SETPATH: LMDB = D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\data\tmp\userproof\lmdb
 warning: path does not exist
 . Opened USR_GS_V1 (v64) : Record count 3
 Valid Index/Indices   : CDX, CNX
@@ -53,11 +57,11 @@ Valid Index/Indices   : CDX, CNX
 .       SID    LNAME                FNAME           GPA  ACTIVE 
      1 1      MARTIN               ADA             3.75 T      
      2 2      ADAMS                BEN             3.05 T      
- *   3 3      ZEKE                 CARA            3.4  F      
+ *   3 3      ZEKE                 CARA            3.40 F      
 3 record(s) listed.
 Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
 .       SID    LNAME                FNAME           GPA  ACTIVE 
- *   3 3      ZEKE                 CARA            3.4  F      
+ *   3 3      ZEKE                 CARA            3.40 F      
 1 record(s) listed (limit 20). Use LIST ALL to show more.
 Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
 . 1
@@ -66,7 +70,7 @@ Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
 .       SID    LNAME                FNAME           GPA  ACTIVE 
      1 1      MARTIN               ADA             3.75 T      
      2 2      ADAMS                BEN             3.05 T      
-     3 3      ZEKE                 CARA            3.4  F      
+     3 3      ZEKE                 CARA            3.40 F      
 3 record(s) listed.
 Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
 . 1 deleted
@@ -95,4 +99,6 @@ Cursor: Area 0 of 0 ... 511  Physical Recno 2, Logical Row 2
 . REL: cleared all
 Closed.
 . ===== USER CHANGE DELETE V1 END =====
-. SHUTDOWN: processing D:\dev\x64base_release_proof_v130\x64base-v1.3.0-beta-windows-x64\bin\shutdown.ini
+. SHUTDOWN: processing D:\x64base_install_test_140\ps1\x64base-v1.4.0-beta-windows-x64\bin\shutdown.ini
+exit: 0
+elapsed: 2.2 s
