@@ -291,6 +291,13 @@ type with `22018`. Nothing is written. Up to 0.3.11 they answered 0. Dividing by
 blank and `CAST` of a blank give NULL, and `A / NULLIF(B, 0)` gives NULL where B
 is 0.
 
+**A double-quoted column name is the column (0.3.13 and later).** `WHERE "SAL" > 250`
+tests the column SAL. A double-quoted word that is no column is text beside a
+column (`MAJOR = "CSCI"`), and is refused `42S22` where only constants stand
+beside it. Write text in single quotes. **Up to 0.3.12, `"SAL"` was the text SAL,
+and that condition was true for every row: an `UPDATE` or `DELETE` changed the
+whole table.** With those versions, do not quote column names.
+
 Text loses trailing spaces when read back (`'abc '` reads as `'abc'`): the
 fixed-width DBF rule.
 

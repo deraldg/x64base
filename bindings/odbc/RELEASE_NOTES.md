@@ -2,6 +2,25 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## 0.3.13 -- a quoted column name is the column
+
+Windows and Linux together, one version number and the same features. The
+Linux requirements are those of 0.3.8 (below). No index needs a rebuild when you
+come from 0.3.9 or later; from 0.3.8 or earlier, read the 0.3.9 notes first.
+
+- **Fixed: a double-quoted column name is the column** (AIF-117, owner
+  2026-12-24 PT). Up to 0.3.12, `"SAL"` without its table's name was the text
+  SAL, so `DELETE FROM T WHERE "SAL" > 250` deleted **every row** and `UPDATE`
+  changed every row. If you write through an earlier version, do not quote
+  column names there.
+- **Changed: text in double quotes that is also a column's name is read as the
+  column.** Write text in single quotes. A double-quoted word that is no column
+  is still text beside a column (`MAJOR = "CSCI"`).
+- **Changed: a double-quoted word that is no column, with only constants beside
+  it, is refused, `42S22`** (`WHERE "SLA" > 250`).
+- The driver still tells programs that it has no quote character
+  (`SQL_IDENTIFIER_QUOTE_CHAR` is a space). Quoted names with spaces do not work.
+
 ## 0.3.12 -- a division by zero is an error
 
 Windows and Linux together, one version number and the same features. The
