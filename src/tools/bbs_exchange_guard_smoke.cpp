@@ -21,6 +21,12 @@
 //   5. A thread closed by BBS CLOSE also refuses replies (STATE=2 is enforced,
 //      not just a label).
 //   6. A body longer than SYSPOST.BODY is refused rather than cut off.
+//   7. People only: a thread runs well past the cap and stays open.
+//   8. A person's post restarts the count, and does NOT exempt the thread: the AIs get a
+//      full cap's worth of posts after it, then the thread closes.
+//   9. A service, an external and an unattributed post (author 0, kind 0) are not people:
+//      they count, and the unattributed one does not restart the count.
+//  10. One thread's person does not restart another thread's count.
 // Prints exactly one verdict line. Exit 0 = PASS, 1 = FAIL.
 
 #include "bbs/bbs_store.hpp"
@@ -112,8 +118,51 @@ int main() {
     check(!post_new(dir, "board.games", "too long", std::string(241, 'x'), 7, 2, p, err) &&
           err.find("limit") != std::string::npos, "a 241-byte body was not refused: " + err);
 
+    // Author kinds as stored in SYSPOST.AUTHKIND: 0 person, 1 AI, 2 service, 3 external.
+    auto open_thread = [&](const char* subject, std::uint64_t who, int kind, std::uint64_t& first) {
+        err.clear();
+        check(post_new(dir, "board.games", subject, "START", who, kind, first, err), std::string("post_new ") + subject + ": " + err);
+        std::vector<Thread> ts; std::vector<Post> ps;
+        check(read_board(dir, "board.games", std::nullopt, 0, ts, ps, err), "read board");
+        for (const auto& x : ts) if (x.subject == subject) return x.id;
+        return std::uint64_t{0};
+    };
+    auto say = [&](std::uint64_t to, std::uint64_t who, int kind) {
+        err.clear(); return reply_to(dir, to, "x", who, kind, p, err);
+    };
+    auto is_closed = [&](std::uint64_t tid) { check(thread_view(dir, tid, t, posts), "read thread"); return t.state == 2; };
+
+    // 7. People only, 12 posts against a cap of 4.
+    std::uint64_t c1 = 0; const std::uint64_t tc = open_thread("people", 1, 0, c1);
+    for (int i = 0; i < 11; ++i) check(say(c1, i % 2 ? 1 : 2, 0), "a person's reply was refused: " + err);
+    check(!is_closed(tc) && posts.size() == 12, "a thread of people was closed or miscounted");
+
+    // 8. Three AI posts, a person, then exactly four more AI posts.
+    std::uint64_t d1 = 0; const std::uint64_t td = open_thread("restart", 7, 1, d1);
+    check(say(d1, 8, 1) && say(d1, 7, 1), "AI posts under the cap: " + err);
+    check(say(d1, 1, 0) && !is_closed(td), "a person's post closed the thread or was refused");
+    for (int i = 0; i < 3; ++i) check(say(d1, i % 2 ? 7 : 8, 1), "AI reply after the restart: " + err);
+    check(!is_closed(td), "the person's post did not restart the count");
+    check(say(d1, 7, 1), "the AI reply that reaches the cap should land: " + err);
+    check(is_closed(td) && posts.back().kind == 4, "a person's post exempted the thread from the cap");
+    check(!say(d1, 8, 1), "an AI replied to a thread the guard closed");
+    check(!say(d1, 1, 0), "a closed thread took a person's reply");
+
+    // 9. Service, external, unattributed: none of them is a person.
+    std::uint64_t e1 = 0; const std::uint64_t te = open_thread("not people", 7, 1, e1);
+    check(say(e1, 9, 2) && say(e1, 6, 3), "service or external reply under the cap: " + err);
+    check(!is_closed(te), "thread closed before the cap");
+    check(say(e1, 0, 0), "unattributed reply that reaches the cap should land: " + err);
+    check(is_closed(te), "an unattributed post was taken for a person");
+
+    // 10. The count is per thread: a person posting in one leaves the other alone.
+    std::uint64_t f1 = 0, g1 = 0; const std::uint64_t tf = open_thread("quiet", 7, 1, f1);
+    open_thread("busy", 1, 0, g1);
+    check(say(f1, 8, 1) && say(g1, 1, 0) && say(f1, 7, 1) && say(g1, 1, 0) && say(f1, 8, 1), "interleaved replies: " + err);
+    check(is_closed(tf), "a person in another thread restarted this thread's count");
+
     fs::remove_all(root, ec);
-    if (g_fail == 0) { std::cout << "BBS-EXCHANGE-GUARD: PASS (cap=4, 6 groups, 0 failures)\n"; return 0; }
+    if (g_fail == 0) { std::cout << "BBS-EXCHANGE-GUARD: PASS (cap=4, 10 groups, 0 failures)\n"; return 0; }
     std::cout << "BBS-EXCHANGE-GUARD: FAIL (" << g_fail << " failure(s))\n";
     return 1;
 }
