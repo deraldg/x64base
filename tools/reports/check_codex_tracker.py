@@ -20,7 +20,7 @@ docs/maintenance/CODEX_DAILY_TRACKER_TAKEOVER_RUNBOOK_V1.md).
 
 Deterministic, no AI, stdlib only. Each run:
 
-  1. READ   board.worklog (LAST 50) as its own SERVICE member and pick today's
+  1. READ   board.worklog (LAST 100) as its own SERVICE member and pick today's
             tracker post: author contains "codex", posted today (local), body
             carries the tracker page link (chatgpt.com/space/...) or the word
             "tracker". Codex's other worklog posts (lane notes) carry neither.
@@ -38,6 +38,18 @@ Deterministic, no AI, stdlib only. Each run:
                           audit run posts but writes no history row)
             STALE         the same nonzero gaps/failures, or the same waiting-on
                           text, for STALE_DAYS reports in a row
+            and, for the findings (AIF-208, owner 2026-12-23 PT: "close the gap
+            between reporting problems and assigning work"): Codex posts one
+            FINDING post per open finding, naming its dev-queue item, and the
+            summary says how many ("Findings: N"). Each is looked up in
+            coordination/DEV_QUEUE.csv under --root:
+            FINDING_COUNT   no "Findings: N" in the summary, or fewer FINDING
+                            posts than it says
+            UNQUEUED        the finding has no DQ number
+            UNKNOWN_DQ      its number is not in the dev queue
+            UNASSIGNED      its item is live but has no OWNER
+            CLOSED_DQ       its item is done or dropped, yet it is still reported
+            QUEUE_UNREAD    DEV_QUEUE.csv could not be read
   4. RECORD docs/reports/daily/CODEX_TRACKER_CHECK_<date>.md (raw post included,
             so a reviewer sees what Codex actually said) and one row in
             codex_tracker_check_history.jsonl. Both gitignored with the rest of
@@ -79,7 +91,16 @@ WEEKLY_HISTORY = 'docs/reports/weekly/contract_change_audit_history.jsonl'
 HISTORY = 'codex_tracker_check_history.jsonl'
 STALE_DAYS = 3
 TRACKER_MARKERS = ('chatgpt.com/space/', 'tracker')
-READ_LAST = 50
+READ_LAST = 100
+DEV_QUEUE = 'coordination/DEV_QUEUE.csv'
+
+# One post per finding, for example:
+#   FINDING 1/3 | DQ-0249 | JOINORDER needs a Windows rerun
+#   FINDING 2/3 | NO-DQ | Android: 5 of 72 tests fail on the phone
+FINDING_START = re.compile(r'^\s*FINDING\b', re.I)
+FINDING = re.compile(r'^\s*FINDING\s+(\d+)\s*/\s*(\d+)\s*\|\s*([^|]*?)\s*\|\s*(.+)$', re.I)
+FINDING_TOTAL = re.compile(r'\bfindings\s*[:=]\s*(\d+)', re.I)
+DQ_ID = re.compile(r'^DQ-\d{4}$', re.I)
 
 WORDS = {'no': 0, 'zero': 0, 'none': 0, 'one': 1, 'two': 2, 'three': 3, 'four': 4,
          'five': 5, 'six': 6, 'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10}
@@ -119,8 +140,8 @@ def pick_tracker_post(posts: list[dict], day: dt.date) -> tuple[dict | None, int
     lo, hi = local_midnight_epoch(day), local_midnight_epoch(day + dt.timedelta(days=1))
     codex = [p for p in posts if 'codex' in p.get('by', '').lower()
              and lo <= int(p.get('at', 0)) < hi]
-    tracker = [p for p in codex
-               if any(k in p.get('body', '').lower() for k in TRACKER_MARKERS)]
+    tracker = [p for p in codex if not FINDING_START.match(p.get('body', ''))
+               and any(k in p.get('body', '').lower() for k in TRACKER_MARKERS)]
     return (max(tracker, key=lambda p: p['id']) if tracker else None), len(codex)
 
 
@@ -144,6 +165,72 @@ def parse_metrics(body: str) -> dict:
         w = re.split(r'\s*https?://', g.group(1))[0]
         m['waiting_on'] = w.strip().rstrip('.').strip()
     return m
+
+
+def pick_findings(posts: list[dict], day: dt.date) -> list[dict]:
+    """Codex's FINDING posts of `day`: [{post_id, n, total, dq, text}], in order.
+
+    A second set the same day replaces the first (newest post per number, and only
+    numbers within the newest set's total). A FINDING post that does not fit the
+    format is kept with n 0 and no DQ, so a typing slip is flagged, not lost."""
+    lo, hi = local_midnight_epoch(day), local_midnight_epoch(day + dt.timedelta(days=1))
+    good: dict[int, dict] = {}
+    bad: list[dict] = []
+    total = 0
+    for p in sorted(posts, key=lambda p: p['id']):
+        body = p.get('body', '')
+        if not ('codex' in p.get('by', '').lower() and lo <= int(p.get('at', 0)) < hi
+                and FINDING_START.match(body)):
+            continue
+        g = FINDING.match(body)
+        if not g:
+            bad.append({'post_id': p['id'], 'n': 0, 'total': 0, 'dq': None,
+                        'text': body.strip()})
+            continue
+        n, total = int(g.group(1)), int(g.group(2))
+        dq = g.group(3).upper()
+        good[n] = {'post_id': p['id'], 'n': n, 'total': total,
+                   'dq': dq if DQ_ID.match(dq) else None, 'text': g.group(4).strip()}
+    return [good[n] for n in sorted(good) if n <= total] + bad
+
+
+def read_queue(root: Path) -> dict:
+    """DQ id -> dev-queue item, through the queue's own reader. Raises on failure."""
+    sys.path.insert(0, str(HERE.parent / 'git'))
+    import dev_queue
+    return {i.item: i for i in dev_queue.read_items(root / DEV_QUEUE)}
+
+
+def judge_findings(body: str, findings: list[dict], queue: dict | None) -> list[str]:
+    """Flags for findings that nobody has queued or taken. Fills status/owner in place."""
+    flags: list[str] = []
+    g = FINDING_TOTAL.search(body)
+    if g is None:
+        flags.append('FINDING_COUNT: the summary does not say "Findings: N" (%d FINDING '
+                     'post(s) seen)' % len(findings))
+    elif int(g.group(1)) != len(findings):
+        flags.append('FINDING_COUNT: the summary says %s, %d FINDING post(s) seen'
+                     % (g.group(1), len(findings)))
+    if queue is None and any(f['dq'] for f in findings):
+        flags.append('QUEUE_UNREAD: %s could not be read, DQ numbers not checked' % DEV_QUEUE)
+    for f in findings:
+        what = '#%s %s' % (f['post_id'], f['text'][:80])
+        if not f['dq']:
+            flags.append('UNQUEUED: %s' % what)
+            continue
+        if queue is None:
+            continue
+        item = queue.get(f['dq'])
+        if item is None:
+            flags.append('UNKNOWN_DQ: %s is not in the dev queue: %s' % (f['dq'], what))
+            continue
+        f['status'], f['owner'] = item.status, item.owner
+        if item.status in ('done', 'dropped'):
+            flags.append('CLOSED_DQ: %s is %s but still reported: %s' % (f['dq'], item.status,
+                                                                        what))
+        elif not item.owner:
+            flags.append('UNASSIGNED: %s has no owner: %s' % (f['dq'], what))
+    return flags
 
 
 def local_audit_fails(root: Path, posts: list[dict] | None = None
@@ -252,7 +339,14 @@ def run(root: Path, day: dt.date, member: str, board: str, posts: list[dict] | N
         return rec
     metrics = parse_metrics(post['body'])
     flags = judge(metrics, history, audit_local, audit_date)
+    findings = pick_findings(posts or [], day)
+    try:
+        queue = read_queue(root)
+    except Exception:   # flagged by judge_findings, never fatal
+        queue = None
+    flags += judge_findings(post['body'], findings, queue)
     rec.update(state='ATTENTION' if flags else 'OK', flags=flags, metrics=metrics,
+               findings=findings,
                post_id=post['id'], post_by=post['by'],
                post_at=dt.datetime.fromtimestamp(post['at']).astimezone()
                .isoformat(timespec='seconds'),
@@ -296,6 +390,12 @@ def render_md(rec: dict) -> str:
                                                           rec['audit_local']))
     if not m:
         out.append('- none')
+    if rec.get('post_id') is not None:
+        out += ['', '## Findings', '']
+        out += ['- %s | %s | %s | %s (#%s)' % (f['dq'] or 'no DQ', f.get('status') or '-',
+                                              f.get('owner') or 'no owner', f['text'],
+                                              f['post_id'])
+                for f in rec.get('findings') or []] or ['- none posted']
     out += ['', '## Flags', '']
     out += ['- %s' % f for f in rec['flags']] or ['- none']
     return '\n'.join(out) + '\n'
