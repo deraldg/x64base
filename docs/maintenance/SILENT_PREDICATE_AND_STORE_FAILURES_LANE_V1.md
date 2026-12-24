@@ -37,7 +37,7 @@ ai_report_audit:
 # Silent Predicate and Store Failures -- the Engine Diagnoses, the Command Discards (Lane V1)
 
 **Status:** G1a (a logical field alone) FIXED 2026-12-23 PT, see 5a and, for
-a number alone, 5b, for double fields, 5c, for a blank logical, 5d, and for IF between two fields, 5e; G1b (an
+a number alone, 5b, for double fields, 5c, for a blank logical, 5d, for IF between two fields, 5e, and for IF with signs, 5f; G1b (an
 unknown name refuses) was fixed by later work; F1, E2, A3 not re-checked.
 **Lane:** AIF-117
 (claimed 2026-08-15, run `COWORK-20260815-001`, lane
@@ -286,9 +286,29 @@ No committed .dts or .prg script has an IF, WHILE or UNTIL with a bare word that
 is not a logical after `=`, `<` or `>`, so none takes a different branch. Spec
 `IF_FIELD_COMPARE`.
 
-Left, and queued: the same normalizer skips signs and operators it does not know.
-`IF A = -5` is true when A is 5, `IF A - 4 = 1` is untrue when A is 5, and
-`IF A + 0 = B` stops with "unknown field 'A0'". FOR and `?` are right.
+The same normalizer also skipped signs and operators: 5f.
+
+## 5f. IF uses FOR's row test (2026-12-23 PT)
+
+IF, WHILE and UNTIL gave three kinds of wrong answer in one day (5d, 5e and this
+one: `IF A = -5` true when A is 5, `IF A - 4 = 1` untrue). Prior art: DQ-0208
+had already given COUNT, LIST, SCAN and SORT one row test, `RowMatcher`. The IF
+adapter now calls it the way LIST does, and so do SIMPLEBROWSER and BROWSE FOR.
+
+Measured, 224 conditions on 4 rows, old IF, new IF, FOR and `?` (cloud Linux):
+new IF agrees with FOR on all but four bare words (T, F, Y, N), which IF
+reads as logicals, as before, and date arithmetic on a blank date, where one row
+that cannot be evaluated makes FOR refuse the whole count. NULL and upper or
+lower case answers did not move. One IF costs about 10 microseconds, was 6.
+
+What now says "IF error" instead of answering: a name that is no field, `=<`,
+`%`, `^`, a text alone, and `C NOT same`. FOR refuses them too. So does `.5`
+without a leading 0, which the old route read as 5; that one is queued for FOR
+and IF together.
+
+`where_eval` is left with WHERE's syntax check, WHERECACHE and three helpers
+COUNT borrows. Proposed next: move WHERE's check to `RowMatcher` and retire it.
+Spec `IF_SHARED_TEST`.
 
 ## 6. Not proposed
 

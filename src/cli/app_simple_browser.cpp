@@ -42,7 +42,7 @@
 // - START KEY uses existing SEEK (respects current order).
 // - FOR supports:
 //     * classic  FOR <field> <op> <value>
-//     * richer boolean/algebraic expressions via where_eval
+//     * richer boolean/algebraic expressions, as COUNT FOR reads them
 // - Deleted rows are hidden by default (future: wire to SET DELETED).
 // - Interactive edit uses DbArea::set(1-based) + writeCurrent(); staging per-record.
 // - After SAVE/DEL/RECALL, we rebuild the order vector and re-sync the cursor.
@@ -116,7 +116,8 @@
 #include "browse/browse_edit.hpp"
 #include "predicates.hpp"
 #include "textio.hpp"
-#include "cli/where_eval_shared.hpp"
+#include "cli/expr/normalize_where.hpp"
+#include "cli/scan_selector.hpp"   // RowMatcher, the FOR test LIST and SCAN use
 #include "cli/order_state.hpp"
 #include "cli/order_nav.hpp"
 #include "cli/order_iterator.hpp"
@@ -443,10 +444,10 @@ static bool browse_eval_for_on_current(xbase::DbArea& area,
     }
 
     if (opts.haveExpr) {
-        auto prog = where_eval::compile_where_expr_cached(opts.for_expr, &area);
-        if (!prog || !prog->plan) return false;
-        ok = true;
-        return where_eval::run_program(*prog->plan, area);
+        cli::scan::RowMatcher match(area, normalize_unquoted_rhs_literals(area, opts.for_expr));
+        const bool hit = match.test(area);
+        ok = match.eval_error_rows() == 0;
+        return hit;
     }
 
     ok = true;
@@ -562,11 +563,13 @@ void app_SIMPLE_BROWSER(xbase::DbArea& area, std::istringstream& in)
     }
 
     // Compile advanced FOR once.
-    std::shared_ptr<const where_eval::CacheEntry> prog;
+    std::shared_ptr<cli::scan::RowMatcher> prog;
     if (opts.haveExpr) {
-        prog = where_eval::compile_where_expr_cached(opts.for_expr, &area);
-        if (!prog) {
-            if (!opts.quiet) std::cout << "Invalid FOR expression.\n";
+        try {
+            prog = std::make_shared<cli::scan::RowMatcher>(
+                area, normalize_unquoted_rhs_literals(area, opts.for_expr));
+        } catch (const std::exception& e) {
+            std::cout << "Invalid FOR expression: " << e.what() << "\n";
             return;
         }
     }
@@ -599,7 +602,12 @@ void app_SIMPLE_BROWSER(xbase::DbArea& area, std::istringstream& in)
     auto visible_match = [&](xbase::DbArea& db) -> bool {
         if (!pass_deleted_filter(db, opts.del)) return false;
         if (opts.haveFieldFilter && !predicates::eval(db, opts.fld, opts.op, opts.val)) return false;
-        if (prog && !where_eval::run_program(*prog->plan, db)) return false;
+        if (prog) {
+            const bool hit = prog->test(db);
+            // A condition that cannot be evaluated is not "no rows".
+            if (prog->eval_error_rows() != 0) throw std::runtime_error("FOR: " + prog->eval_error());
+            if (!hit) return false;
+        }
         return true;
     };
 
