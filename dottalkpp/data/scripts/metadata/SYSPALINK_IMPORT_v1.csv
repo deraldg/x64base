@@ -1,0 +1,31 @@
+IDEA_ID,REF_KIND,REF_ID,ROLE,WHY
+idea.a_test_that_cannot_fail,proof,proof.owner_dogfood_caught_cross_slot_leak,shows,The owner's own use found what seven green phases missed
+idea.a_test_that_cannot_fail,source,src.sqlite_testing,method,A bug is not fixed until a test shows it
+idea.available_is_not_adopted,proof,proof.governance.availability_is_not_adoption,shows,The house ruling
+idea.commit_crash_recover,proof,proof.wal.dbf_record,shows,"Three phases: write, crash, recover"
+idea.commit_crash_recover,source,src.sqlite_testing,method,SQLite simulates crashes to test recovery
+idea.commit_crash_recover,source,src.sinha2021,teaching,Meet the lost edit before the explanation
+idea.commit_crash_recover,source,src.sentance2019,teaching,Predict before running
+idea.did_it_arrive,proof,proof.queue.outbox_delivery,shows,"The outbox tests: receipt, retry, reclaim"
+idea.did_it_arrive,source,src.richardson_outbox,method,Names the same repeat-send case
+idea.documented_not_honoured,proof,proof.lmdb.mapsize_override_on_attach,shows,The setting was ignored: 32 MiB grew to 1 GiB
+idea.documented_not_honoured,proof,proof.lmdb.mapsize_override_replication_sysfunc,shows,The same fault on a second table
+idea.documented_not_honoured,proof,proof.lmdb.mapsize_ladder_honoured_after_fix,shows,After the fix it held at 32 MiB
+idea.documented_not_honoured,source,src.sqlite_testing,method,A fix needs a test that shows the bug
+idea.merge_many_at_once,source,src.bors,method,Test the merged result before the main branch moves
+idea.merge_many_at_once,source,src.github_merge_queue,method,Merge groups
+idea.merge_many_at_once,source,src.ananthanarayanan2019,context,Why changes that pass alone clash together
+idea.no_result_is_not_negative,proof,proof.lmdb.mapsize_override_on_attach,shows,Its method note records two broken probes
+idea.no_result_is_not_negative,source,src.pimentel2019,context,Most notebooks failed before they measured anything
+idea.the_log_only_knows,proof,proof.queue.pr_history_coverage,shows,The queue ledger saw 29 of 570 merges
+idea.two_engines_one_question,proof,proof.sqlsel.select_statement_matches_sqlite,shows,SQLSEL answers match SQLite
+idea.two_engines_one_question,source,src.sqlite_testing,method,SQLite compares answers with four other engines
+idea.two_engines_one_question,source,src.taipalus2019,context,Logical errors persist most
+idea.wait_in_line,proof,proof.queue.conch_lease,shows,The conch has a waiting line; the build key uses the same one
+idea.wait_in_line,source,src.gray1989,method,Leases
+idea.what_goes_next,proof,proof.queue.dependency_order,shows,Order and cycle tests
+idea.what_goes_next,source,src.kahn1962,method,The algorithm
+idea.what_goes_next,source,src.github_merge_queue,context,A public tool that solves the same problem
+idea.what_goes_next,source,src.ananthanarayanan2019,context,Why order matters at all
+idea.whose_turn_is_it,proof,proof.queue.conch_lease,shows,"Take, wait, expire"
+idea.whose_turn_is_it,source,src.gray1989,method,Defines the lease

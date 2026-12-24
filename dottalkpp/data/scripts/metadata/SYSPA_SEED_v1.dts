@@ -1,0 +1,87 @@
+* @dottalk.file v1
+* subsystem: metadata
+* layer: registry
+* owns: the prior-art tables (SYSPASRC, SYSPAIDEA, SYSPALINK), rebuilt from their import CSVs
+* project: project.labtalk.campus
+* lane: registries
+* owner: member.derald
+* status: candidate
+* entry: python tools/registries/prior_art.py rebuild
+* invoked_by: tools/registries/prior_art.py
+&& SYSPA_SEED_v1.dts
+&&
+&& Outside work that LabTalk learns from, and the lesson ideas it feeds:
+&&     SYSPASRC   one row per outside source: what it found, how strong that is,
+&&                how much of it was read, and the one use it has here
+&&     SYSPAIDEA  one row per lesson idea: the computing fundamental, the modern
+&&                problem, and the registered lesson if there is one
+&&     SYSPALINK  one row per link from an idea to a source or to a house proof
+&&
+&& The CSVs beside this script are the reviewable source. Edit them by pull
+&& request, then rebuild. The tables land in metadata/reports/ (gitignored,
+&& machine-local), so no binary is committed. Every field is described in
+&& docs/datadict/PRIOR_ART_TABLES_V1.md.
+&&
+&& The widths below are the only copy: prior_art.py reads them from the CREATE
+&& lines and refuses a wider value, because IMPORT cuts it without a warning
+&& (SYSACCOMP finding, 2026-12-10). READ_ON is YYYYMMDD, the only form IMPORT
+&& takes for a D field. Memo fields come last.
+&&
+&& Canonical order, per table: CREATE -> USE -> CDX CREATE -> CDX ADDTAG -> IMPORT -> BUILDLMDB
+
+SET TALK OFF
+
+; ===== SYSPA SEED START =====
+
+SETPATH DBF metadata/reports
+SETPATH INDEXES indexes/metadata/reports
+SETPATH LMDB lmdb/metadata/reports
+
+WORKSPACE CLOSE
+SELECT 0
+
+CREATE X64 SYSPASRC ( SRC_ID C(40), KIND C(10), PYEAR N(4), AUTHORS C(200), TITLE C(160), VENUE C(100), URL C(200), READ_LVL C(8), READ_ON D, EVIDENCE C(160), FINDING M, USE_HERE M )
+
+USE SYSPASRC
+
+CDX CREATE
+CDX ADDTAG SRC_ID
+CDX ADDTAG PYEAR
+
+IMPORT scripts/metadata/SYSPASRC_IMPORT_v1.csv
+
+BUILDLMDB CLEAN SMALL YES
+
+WORKSPACE CLOSE
+SELECT 0
+
+CREATE X64 SYSPAIDEA ( IDEA_ID C(48), AUDIENCE C(8), STATE C(10), LESSON_ID C(80), TITLE C(100), BASIS C(80), PROBLEM C(160), NEXT_STEP C(160) )
+
+USE SYSPAIDEA
+
+CDX CREATE
+CDX ADDTAG IDEA_ID
+CDX ADDTAG STATE
+
+IMPORT scripts/metadata/SYSPAIDEA_IMPORT_v1.csv
+
+BUILDLMDB CLEAN SMALL YES
+
+WORKSPACE CLOSE
+SELECT 0
+
+CREATE X64 SYSPALINK ( IDEA_ID C(48), REF_KIND C(8), REF_ID C(64), ROLE C(8), WHY C(160) )
+
+USE SYSPALINK
+
+CDX CREATE
+CDX ADDTAG IDEA_ID
+CDX ADDTAG REF_ID
+
+IMPORT scripts/metadata/SYSPALINK_IMPORT_v1.csv
+
+BUILDLMDB CLEAN SMALL YES
+
+WORKSPACE CLOSE
+
+; ===== SYSPA SEED END =====

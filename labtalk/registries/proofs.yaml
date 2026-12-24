@@ -1587,6 +1587,20 @@ proofs:
   - D:/code/ccode/labtalk/reports/selfdoc/lab_selfdoc_first_crosswalk_v0.md
   notes: Captures CMDHELP/CMDHELPCHK runtime output plus read-only comments/contracts crosswalk for CMDHELP
     and CMDHELPCHK.
+- id: proof.labtalk.prior_art_tables
+  label: The prior-art list is kept in x64base tables that read back equal to their source
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261224_prior_art_tables_cloud.txt
+  item_id: tools/registries/prior_art.py
+  return_code: 0
+  related:
+  - dottalkpp/data/scripts/metadata/SYSPA_SEED_v1.dts
+  - docs/datadict/PRIOR_ART_TABLES_V1.md
+  - labtalk/registries/tests/test_prior_art.py
+  notes: 'Linux cloud container, 2026-12-24, engine built from development 57c1863a. Three tables imported
+    from their CSVs and read back equal through SQLSEL; a changed CSV made the check fail, as it should;
+    both documented joins ran. NOT covered: Windows. The proof is about the tables. It does not say that
+    the sources are well chosen or that their findings hold.'
 - id: proof.lmdb.mapsize_ladder_honoured_after_fix
   label: BUILDLMDB TINY survives an index attach -- the size ladder is honoured
   state: runtime_observed

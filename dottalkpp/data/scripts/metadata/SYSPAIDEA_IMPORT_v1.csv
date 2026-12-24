@@ -1,0 +1,15 @@
+IDEA_ID,AUDIENCE,STATE,LESSON_ID,TITLE,BASIS,PROBLEM,NEXT_STEP
+idea.a_report_is_not_an_assignment,career,idea,,A report is not an assignment,Reconciliation of two lists,"Problems were reported daily, but nothing carried them to an owner","Register a proof for the findings check, then write it."
+idea.a_test_that_cannot_fail,career,idea,,A test that cannot fail proves nothing,Falsifiable tests,Seven phases passed because the sandbox could not hold the fault,Write it from the proof.
+idea.available_is_not_adopted,career,idea,,Available is not adopted,"Use, not existence, is the evidence",A tool that exists is reported as a tool in use,Write it from the ruling. No outside source collected yet.
+idea.commit_crash_recover,student,idea,,"Commit, crash, recover",Write-ahead log,An edit must survive a crash whole or not at all,Attach the proof to the ACID lab. Learners predict which edit survives.
+idea.did_it_arrive,student,registered,lesson.student.did_it_arrive,Did it arrive?,"Store and forward, limited retry, unique message key",Send a score to Moodle when the network or Moodle may be down,Try it with learners.
+idea.documented_not_honoured,career,registered,lesson.career.a_documented_option_is_not_an_honoured_option,A documented option is not an honoured option,A fix needs a test that shows the bug,A setting was accepted and then ignored,Try it with learners.
+idea.merge_many_at_once,student,idea,,Merge many at once,Batch processing,96 pull requests were merged by hand in one day,"Register a proof for pr_batch.py, then write it."
+idea.no_result_is_not_negative,career,idea,,No result is not a negative result,Check the instrument before the answer,Two broken probes looked like a clean answer,Write it from the proof's method note.
+idea.one_id_two_runs,student,idea,,"One id, two runs",Unique keys,"Two runs in the same second shared one id, so departures were counted twice","Register a proof for run_stamp, then write it."
+idea.the_log_only_knows,career,registered,lesson.career.the_log_only_knows_what_it_saw,The log only knows what it saw,Append-only log and sampling,The ledger could not say whether most merges were in order,Try it with learners.
+idea.two_engines_one_question,student,fold,lesson.student.cursor_versus_set,Ask two engines the same question,Compare independent answers,An accepted query can still be the wrong question,Fold into the unwritten 'cursor versus set' lesson.
+idea.wait_in_line,student,idea,,Wait in line instead of asking,Mutual exclusion with a waiting line,Checks polled for up to 10 minutes while another build ran,"Write it beside 'Whose turn is it?', or fold it in."
+idea.what_goes_next,student,registered,lesson.student.what_goes_next,What goes next?,Dependency order and cycle detection,Agents open pull requests that rely on each other,Try it with learners.
+idea.whose_turn_is_it,student,registered,lesson.student.whose_turn_is_it,Whose turn is it?,Locks and leases,An agent that vanishes must not hold the tree forever,Try it with learners.
