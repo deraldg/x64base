@@ -40,7 +40,10 @@ namespace sqlnorm {
 //     -> LNAME = ("GRIMWOOD" .AND. FNAME = "DERALD") .OR.
 //        (LNAME = "GRIMWOOD" .AND. GPA > 1)
 //
-std::string sql_to_dottalk_where(const std::string& input);
+// keep_logicals: .T., .F., TRUE and FALSE stay unquoted, so a condition can read
+// them as logicals (AIF-117). Off, they become the text "F" and "FALSE" as any
+// other bare word does.
+std::string sql_to_dottalk_where(const std::string& input, bool keep_logicals = false);
 
 } // namespace sqlnorm
 

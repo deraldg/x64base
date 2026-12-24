@@ -173,6 +173,12 @@ static std::string get_logical_field_text_raw(xbase::DbArea& area, int field1) {
 
 namespace dottalk { namespace expr { namespace glue {
 
+std::optional<double> logical_number(const xbase::DbArea& area, int field1, const std::string& raw) {
+    if (raw.find_first_not_of(" ?") != std::string::npos) return logical_to_num(raw);
+    if (area.fieldIsNullable(field1) && area.fieldIsNullFromBuffer(field1)) return std::nullopt;
+    return 0.0;
+}
+
 namespace {
 // R5 (2026-12-19 PT): a condition view reports a stored NULL as SqlNull.
 // Only tables with a nullable field pay for the check, and only for the
@@ -288,7 +294,7 @@ static RecordView make_record_view_plain(xbase::DbArea& area) {
             return std::nullopt;
         }
         if (ftype == 'L') {
-            return logical_to_num(raw);
+            return logical_number(area, idx, raw);
         }
 
         if (is_stored_number(ftype)) return dottalk::expr::to_number(raw);
@@ -414,7 +420,7 @@ static RecordView make_record_view_raw_plain(xbase::DbArea& area) {
             return std::nullopt;
         }
         if (ftype == 'L') {
-            return logical_to_num(raw);
+            return logical_number(area, idx, raw);
         }
 
         if (is_stored_number(ftype)) return dottalk::expr::to_number(raw);

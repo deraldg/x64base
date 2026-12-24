@@ -1,0 +1,199 @@
+* ============================================================================
+* BLANK_LOGICAL -- in the native commands a blank logical field equals .F.
+*
+* Status: CANDIDATE / explicit-run. AIF-117, DQ-0288 (owner ruling 2026-12-23
+* PT "ok to do that"). FOR ACTIVE = .F. passed over a blank, while FOR .NOT.
+* ACTIVE and ? read a blank as .F., as FoxPro does. IF passed over it too, and
+* IF ACTIVE = FALSE was untrue even on a stored F. NULL never matches.
+* SQLSEL keeps its own answer: ACTIVE = FALSE takes stored F only.
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* Rows (ID, ACTIVE, OK2, PAID):  1 T F T   2 F blank F   3 blank blank NULL
+*                                4 blank F blank
+*
+* WHAT IS GRADED (exact transcript blocks)
+*   B1 COUNT: = and <> against .T. and .F., either side, FALSE, IN, AND, OR,
+*      two logical fields; = .F. and <> .F. divide the rows between them
+*   B2 a field that holds NULL: the NULL row is in neither half
+*   B3 LIST, SUM, LOCATE, SCAN, SET FILTER, ?
+*   B4 REPLACE FOR, REPLACE WHILE, DELETE FOR
+*   B5 the counterweight: SQLSEL answers as before
+*   B6 the same questions with an index on the field in use
+*   B7 the same questions on a VFP copy
+*   B8 IF on the blank row, on a stored F and on the NULL row
+* ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET TALK OFF
+SET DELETED OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "BL-BEGIN"
+CLOSE ALL
+ERASE TABLE BLFIX CONFIRM
+ERASE TABLE BLVFP CONFIRM
+CREATE X64 BLFIX (ID N(4,0), ACTIVE L, OK2 L, PAID L NULL, QTY N(5,0))
+APPEND
+REPLACE ID WITH 1
+REPLACE ACTIVE WITH .T.
+REPLACE OK2 WITH .F.
+REPLACE PAID WITH .T.
+APPEND
+REPLACE ID WITH 2
+REPLACE ACTIVE WITH .F.
+REPLACE PAID WITH .F.
+APPEND
+REPLACE ID WITH 3
+REPLACE PAID WITH NULL
+APPEND
+REPLACE ID WITH 4
+REPLACE OK2 WITH .F.
+COPY TO BLVFP AS VFP
+
+FORMULA "BL-B1-BEGIN"
+COUNT FOR ACTIVE = .F.
+COUNT FOR ACTIVE <> .F.
+COUNT FOR ACTIVE = .T.
+COUNT FOR ACTIVE <> .T.
+COUNT FOR .NOT. ACTIVE
+COUNT FOR .F. = ACTIVE
+COUNT FOR ACTIVE = FALSE
+COUNT FOR ACTIVE IN (.F.)
+COUNT FOR ID > 2 AND ACTIVE = .F.
+COUNT FOR ACTIVE = .F. OR ID = 1
+COUNT FOR ACTIVE = OK2
+COUNT FOR ACTIVE <> OK2
+FORMULA "BL-B1-END"
+
+FORMULA "BL-B2-BEGIN"
+COUNT FOR PAID = .F.
+COUNT FOR PAID <> .F.
+COUNT FOR PAID = .T.
+COUNT FOR PAID <> .T.
+COUNT FOR .NOT. PAID = .F.
+COUNT FOR ISNULL(PAID)
+FORMULA "BL-B2-END"
+
+FORMULA "BL-B3-BEGIN"
+SMARTLIST ALL FOR ACTIVE = .F.
+SUM ID FOR ACTIVE = .F.
+GO TOP
+LOCATE FOR ACTIVE = .F. .AND. ID > 2
+? ID
+SCAN FOR ACTIVE = .F.
+? ID
+ENDSCAN
+SETFILTER TO ACTIVE = .F.
+COUNT
+SETFILTER TO
+GO 4
+? ACTIVE = .F.
+GO 3
+? PAID = .F.
+FORMULA "BL-B3-END"
+
+FORMULA "BL-B4-BEGIN"
+REPLACE ALL QTY WITH 7 FOR ACTIVE = .F.
+COUNT FOR QTY = 7
+GO 2
+REPLACE QTY WITH 8 WHILE ACTIVE = .F.
+COUNT FOR QTY = 8
+DELETE FOR ACTIVE = .F.
+COUNT DELETED
+RECALL ALL
+DELETE FOR PAID = .F.
+COUNT DELETED
+RECALL ALL
+FORMULA "BL-B4-END"
+
+FORMULA "BL-B5-BEGIN"
+SQLSEL ID FROM BLFIX WHERE ACTIVE = FALSE
+SQLSEL ID FROM BLFIX WHERE ACTIVE <> FALSE
+SQLSEL ID FROM BLFIX WHERE NOT ACTIVE
+SQLSEL ID FROM BLFIX WHERE PAID = FALSE
+SQLSEL UPDATE BLFIX SET QTY = 9 WHERE ACTIVE = FALSE
+COUNT FOR QTY = 9
+FORMULA "BL-B5-END"
+
+FORMULA "BL-B8-BEGIN"
+GO 4
+IF ACTIVE = .F.
+? "blank = .F. taken"
+ELSE
+? "blank = .F. not taken"
+ENDIF
+IF ACTIVE <> .F.
+? "blank <> .F. taken"
+ELSE
+? "blank <> .F. not taken"
+ENDIF
+IF ACTIVE = .T.
+? "blank = .T. taken"
+ELSE
+? "blank = .T. not taken"
+ENDIF
+IF ACTIVE = FALSE
+? "blank = FALSE taken"
+ELSE
+? "blank = FALSE not taken"
+ENDIF
+IF (ACTIVE = .F.) .AND. ID = 4
+? "blank in parentheses taken"
+ELSE
+? "blank in parentheses not taken"
+ENDIF
+IF .NOT. ACTIVE = .F.
+? "blank under NOT taken"
+ELSE
+? "blank under NOT not taken"
+ENDIF
+GO 2
+IF ACTIVE = FALSE
+? "F = FALSE taken"
+ELSE
+? "F = FALSE not taken"
+ENDIF
+IF ACTIVE = .F.
+? "F = .F. taken"
+ELSE
+? "F = .F. not taken"
+ENDIF
+GO 3
+IF PAID = .F.
+? "NULL = .F. taken"
+ELSE
+? "NULL = .F. not taken"
+ENDIF
+IF PAID <> .F.
+? "NULL <> .F. taken"
+ELSE
+? "NULL <> .F. not taken"
+ENDIF
+FORMULA "BL-B8-END"
+
+INDEX ON ACTIVE TAG ACTIVE
+SET ORDER TO TAG ACTIVE
+FORMULA "BL-B6-BEGIN"
+COUNT FOR ACTIVE = .F.
+COUNT FOR ACTIVE <> .F.
+SUM ID FOR ACTIVE = .F.
+FORMULA "BL-B6-END"
+
+USE BLVFP
+FORMULA "BL-B7-BEGIN"
+COUNT FOR ACTIVE = .F.
+COUNT FOR ACTIVE <> .F.
+COUNT FOR PAID = .F.
+COUNT FOR PAID <> .F.
+SQLSEL ID FROM BLVFP WHERE ACTIVE = FALSE
+REPLACE ALL QTY WITH 7 FOR ACTIVE = .F.
+COUNT FOR QTY = 7
+FORMULA "BL-B7-END"
+
+CLOSE ALL
+ERASE TABLE BLFIX CONFIRM
+ERASE TABLE BLVFP CONFIRM
+FORMULA "BL-END"

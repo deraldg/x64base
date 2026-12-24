@@ -37,7 +37,7 @@ ai_report_audit:
 # Silent Predicate and Store Failures -- the Engine Diagnoses, the Command Discards (Lane V1)
 
 **Status:** G1a (a logical field alone) FIXED 2026-12-23 PT, see 5a and, for
-a number alone, 5b, and for double fields, 5c; G1b (an
+a number alone, 5b, for double fields, 5c, and for a blank logical, 5d; G1b (an
 unknown name refuses) was fixed by later work; F1, E2, A3 not re-checked.
 **Lane:** AIF-117
 (claimed 2026-08-15, run `COWORK-20260815-001`, lane
@@ -225,7 +225,7 @@ rows are true) and was corrected.
 Left as they were, each a question of its own:
 
 - a character or memo field alone is "not blank" (acceptance 4; graded by K1);
-- `ACTIVE = .F.` does not take a blank logical, while `.NOT. ACTIVE` does.
+- `ACTIVE = .F.` did not take a blank logical, while `.NOT. ACTIVE` did (now 5d).
 
 ## 5b. A number alone means "not zero" (2026-12-23 PT, owner "ok")
 
@@ -252,6 +252,28 @@ right: SQLSEL and the driver use another view, now guarded in
 Left: a character field that holds a number with a fraction has the same fault
 through the same fallback. With C = "10.5", `COUNT FOR C > 9` answers 0 and
 SQLSEL answers 1. Queued.
+
+## 5d. A blank logical equals .F. (2026-12-23 PT, owner "ok to do that")
+
+Owner ruling: in the native commands `ACTIVE = .F.` takes a blank, as FoxPro
+does; NULL never matches; SQLSEL keeps SQL's reading. So `= .F.` and `<> .F.`
+divide the rows between them, and only a NULL row is in neither.
+
+Measured before (cloud Linux, `246a1b6d`), three paths with two answers: the FOR
+family passed over a blank; `?` and `.NOT. ACTIVE` read it as `.F.`; `IF` and
+`WHILE` compared the stored text with the word, so `IF ACTIVE = .F.` passed over
+a blank and `IF ACTIVE = FALSE` was untrue even on a stored `F`.
+
+FOR's record view and IF's chain (`where_eval_shared.hpp`) now share one reader,
+`glue::logical_number`: blank, or dBASE's `?`, is 0; a stored NULL is no number.
+`sql_to_dottalk_where` can keep `.T.`, `.F.`, TRUE and FALSE unquoted, for IF
+only; the older SQL UPDATE and ERASE commands call it as before. No FOR uses an
+index lookup on a logical, so there was nothing to align there. SQLSEL and the
+ODBC driver compile neither changed file. Spec `BLANK_LOGICAL`.
+
+Left, and queued: `IF A = B` between two fields compares A with the text "B", so
+it is untrue even when both hold 5; `COUNT FOR A = B` and `? A = B` are right.
+WHILE, UNTIL and the browser filters share that evaluator.
 
 ## 6. Not proposed
 
