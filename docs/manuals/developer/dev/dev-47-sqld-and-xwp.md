@@ -89,9 +89,9 @@ address is never an authorization input (XWP section 1a).
 Behaviour (contract S, section 9e; header of `start_sqld.ps1`):
 
 - `start` creates the listener detached (`Win32_Process.Create`) and waits up to
-  15 s for the port. Measured on Windows: the server still starts inside the WMI
-  provider host's job object, so `register` (scheduled task `X64baseSQLD`) is the
-  route for a server that must stay up.
+  15 s for the port. It keeps running when the window that started it closes, and ends at
+  sign-out or a restart of Windows. `register` (scheduled task `X64baseSQLD`) is the
+  route for a server that must start at boot and run without a signed-in user.
 - `stop` sets the named quit event `Local\x64base_sqld_quit_<pid>`, waits the grace
   period, then kills; an open write transaction rolls back.
 - `rebuild` links a new server while the old one runs, then does `refresh`.
