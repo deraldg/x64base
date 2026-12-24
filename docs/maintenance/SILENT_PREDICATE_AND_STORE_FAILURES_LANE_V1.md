@@ -37,7 +37,7 @@ ai_report_audit:
 # Silent Predicate and Store Failures -- the Engine Diagnoses, the Command Discards (Lane V1)
 
 **Status:** G1a (a logical field alone) FIXED 2026-12-23 PT, see 5a and, for
-a number alone, 5b, for double fields, 5c, for a blank logical, 5d, for IF between two fields, 5e, and for IF with signs, 5f; G1b (an
+a number alone, 5b, for double fields, 5c, for a blank logical, 5d, for IF between two fields, 5e, for IF with signs, 5f, and for .5 without its zero, 5g; G1b (an
 unknown name refuses) was fixed by later work; F1, E2, A3 not re-checked.
 **Lane:** AIF-117
 (claimed 2026-08-15, run `COWORK-20260815-001`, lane
@@ -302,13 +302,25 @@ that cannot be evaluated makes FOR refuse the whole count. NULL and upper or
 lower case answers did not move. One IF costs about 10 microseconds, was 6.
 
 What now says "IF error" instead of answering: a name that is no field, `=<`,
-`%`, `^`, a text alone, and `C NOT same`. FOR refuses them too. So does `.5`
-without a leading 0, which the old route read as 5; that one is queued for FOR
-and IF together.
+`%`, `^`, a text alone, and `C NOT same`. FOR refuses them too. So did `.5`
+without a leading 0, which the old route read as 5; section 5g fixes it.
 
 `where_eval` is left with WHERE's syntax check, WHERECACHE and three helpers
 COUNT borrows. Proposed next: move WHERE's check to `RowMatcher` and retire it.
 Spec `IF_SHARED_TEST`.
+
+## 5g. A number without its leading zero (2026-12-23 PT)
+
+FoxPro accepts `.5` and `-.5`. Prior art in our own tree: the evaluators behind
+`?` and REPLACE already read a dot before a digit as a number. The lexer
+under FOR, IF and SQLSEL took everything from one dot to the next as a word, so
+`A = .5` said "unknown field '.5'". `Lexer::next()` now uses the same rule. A
+dot before a letter is still `.T.`, `.F.`, `.AND.`, `.OR.`, `.NOT.` or `.NULL.`.
+
+Measured (cloud Linux), 42 conditions through IF, COUNT FOR, SQLSEL and `?`,
+old against new: every change is from an error to the answer `0.5` gives. `.5.5`,
+`..5` and a lone dot are still refused. The ODBC driver and x64base_sqld compile
+the same lexer, so they accept `.5` once rebuilt. Spec `LEADING_DOT_NUMBER`.
 
 ## 6. Not proposed
 
