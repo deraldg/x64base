@@ -1,6 +1,9 @@
 """Proof that the onboarding page reads live local sources without publishing them."""
 
+import base64
+import hashlib
 import http.client
+import re
 import sys
 import tempfile
 import threading
@@ -66,7 +69,7 @@ edges:
         self.assertLess(order.index("#tier-1-seed"), order.index("#agent-laws"))
         self.assertLess(order.index("#agent-laws"), order.index("#tier-0-snapshot"))
         self.assertIn("&lt;script&gt;untrusted&lt;/script&gt;", rendered)
-        self.assertNotIn("<script>", rendered)
+        self.assertNotIn("<script>untrusted", rendered)
         self.assertIn("Rules for people and agents", rendered)
         self.assertIn("Branch: development", rendered)
         self.assertIn("Lane doctrine", rendered)
@@ -81,6 +84,55 @@ edges:
         (self.repo / view.SNAPSHOT).unlink()
         self.assertIn("Source unavailable in this checkout", view.render(self.repo))
         self.assertFalse((self.repo / view.SNAPSHOT).exists())
+
+    def test_snapshot_is_compared_with_the_checkout(self):
+        commit = "1ea31508c7" + "0" * 30
+        self.put(".git/HEAD", "ref: refs/heads/development\n")
+        self.put(".git/packed-refs", f"# pack-refs\n{commit} refs/heads/development\n")
+        snapshot = "    branch : {}\n    HEAD : {}  (2026-12-24)\n    generated_utc : 2026-12-24T17:35:51Z\n"
+        self.put(view.SNAPSHOT, snapshot.format("development", commit[:10]))
+        self.assertIn("matches this checkout", view.render(self.repo))
+        self.put(view.SNAPSHOT, snapshot.format("old/lane", "48ff7621c"))
+        rendered = view.render(self.repo)
+        self.assertIn("not from this commit", rendered)
+        self.assertIn(commit[:10], rendered)
+        (self.repo / ".git/packed-refs").unlink()
+        self.assertIn("could not be compared", view.render(self.repo))
+
+    def test_checkout_head_reads_loose_refs_and_worktrees(self):
+        self.put("main/.git/refs/heads/lane", "a" * 40 + "\n")
+        self.put("main/.git/worktrees/wt/HEAD", "ref: refs/heads/lane\n")
+        self.put("main/.git/worktrees/wt/commondir", "../..\n")
+        self.put("wt/.git", f"gitdir: {self.repo / 'main/.git/worktrees/wt'}\n")
+        self.assertEqual(view.checkout_head(self.repo / "wt"), ("lane", "a" * 40))
+
+    def test_theme_rules(self):
+        blocks = re.findall(r"^(:root|html\.dark) \{\n(.*?)\n\}", view.STYLE, re.MULTILINE | re.DOTALL)
+        light, dark = (dict(re.findall(r"--(\w+): (#[0-9a-f]{6});", body)) for _, body in blocks)
+        self.assertEqual(set(light), set(dark))
+        rules = view.STYLE.split("html.dark {", 1)[1].split("\n}", 1)[1]
+        self.assertEqual(re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\(", rules), [])
+        self.assertLessEqual(set(re.findall(r"var\(--(\w+)\)", rules)), set(light))
+
+        def luminance(value):
+            channels = [int(value[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            channels = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+            return sum(w * c for w, c in zip((0.2126, 0.7152, 0.0722), channels))
+
+        for name, theme in (("light", light), ("dark", dark)):
+            for fg, bg in (("fg", "bg"), ("fg", "card"), ("muted", "bg"), ("muted", "card"),
+                           ("brand", "bg"), ("brand", "card"), ("green", "card"), ("bg", "brand")):
+                with self.subTest(theme=name, fg=fg, bg=bg):
+                    low, high = sorted((luminance(theme[fg]), luminance(theme[bg])))
+                    self.assertGreaterEqual((high + 0.05) / (low + 0.05), 4.5)
+        rendered = view.render(self.repo)
+        self.assertLess(rendered.index("localStorage.getItem('theme')"), rendered.index("<style>"))
+        self.assertIn("localStorage.setItem('theme'", rendered)
+
+    def test_policy_allows_exactly_the_scripts_on_the_page(self):
+        scripts = re.findall(r"<script>(.*?)</script>", view.render(self.repo), re.DOTALL)
+        hashes = {base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() for s in scripts}
+        self.assertEqual(hashes, set(re.findall(r"'sha256-([^']+)'", view.CONTENT_SECURITY_POLICY)))
 
     def test_http_route_is_loopback_read_only(self):
         with gateway.DynamicReportServer(

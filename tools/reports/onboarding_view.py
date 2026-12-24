@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 from html import escape
 from pathlib import Path
+import re
 import sys
 
 
@@ -23,24 +26,90 @@ READERS = {
     SNAPSHOT: ("tier-0-snapshot", "Tier 0 snapshot"),
 }
 
+# The website's theme rules, applied here. Light is the default (owner ruling
+# 2026-08-11), html.dark overrides it, and the light / dark / system choice lives
+# in localStorage["theme"], the one key the website, reports and console share.
+# The palette copies the tokens in the site's app/globals.css. Rules below the two
+# palette blocks use var() only: a literal colour there would be wrong in one theme.
 STYLE = """
-:root{color-scheme:light;font:16px/1.55 system-ui,sans-serif;color:#0f172a;background:#f3f6f9}
-*{box-sizing:border-box}body{margin:0}
-header{background:#0f172a;color:#dbeafe;padding:.75rem max(1rem,calc((100% - 66rem)/2))}
-header a{color:#bfdbfe}main{max-width:68rem;margin:auto;padding:1.75rem 1rem 4rem}
+:root {
+  color-scheme: light;
+  --bg: #f6f9fc; --fg: #0a1320; --muted: #374960; --card: #ffffff;
+  --border: #d0ddeb; --brand: #0a7d8a; --orange: #b45913; --green: #15803d;
+}
+html.dark {
+  color-scheme: dark;
+  --bg: #050c14; --fg: #e9f0ff; --muted: #96aac8; --card: #0c1624;
+  --border: #1e2e48; --brand: #60c8d4; --orange: #ff9540; --green: #4ade80;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+font:16px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:1rem;background:var(--card);
+border-bottom:1px solid var(--border);padding:.75rem max(1rem,calc((100% - 66rem)/2))}
+main{max-width:68rem;margin:auto;padding:1.75rem 1rem 4rem}
 h1,h2{line-height:1.18}h1{margin:.35rem 0}h2{margin:.2rem 0 .65rem}
-a{color:#0b6673;text-underline-offset:.18em}
-.badge{display:inline-block;border-radius:999px;padding:.15rem .65rem;background:#dcfce7;color:#14532d;font-size:.84rem}
-.intro,.meta{color:#475569}.jump{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;margin:.9rem 0}
-section,.order{background:#fff;border:1px solid #d8e2ec;border-radius:.8rem;padding:1.2rem;margin-top:1rem}
+a{color:var(--brand);text-underline-offset:.18em}
+.theme{border:1px solid var(--brand);border-radius:.5rem;background:var(--card);color:var(--fg);
+padding:.2rem .65rem;font:inherit;font-size:.84rem;cursor:pointer}
+.theme:hover{background:var(--brand);color:var(--bg)}
+.badge{display:inline-block;border:1px solid var(--green);border-radius:999px;padding:.15rem .65rem;
+background:var(--card);color:var(--green);font-size:.84rem}
+.intro,.meta{color:var(--muted)}.jump{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;margin:.9rem 0}
+section,.order{background:var(--card);border:1px solid var(--border);border-radius:.8rem;padding:1.2rem;margin-top:1rem}
 .order ol{display:flex;flex-wrap:wrap;gap:.35rem 2.4rem;margin:.4rem 0 0;padding-left:1.4rem}
-details{border-top:1px solid #e2e8f0;margin-top:.7rem;padding-top:.7rem}
-summary{cursor:pointer;font-weight:600;color:#155e75}
-summary:hover{text-decoration:underline}summary:focus-visible,a:focus-visible{outline:2px solid #13798a;outline-offset:3px}
-li{margin:.25rem 0}code{overflow-wrap:anywhere}small{display:block;color:#475569}
-pre{padding:1rem;background:#f8fafc;border-radius:.5rem;border:1px solid #e2e8f0;
+.state{border-left:3px solid var(--green);background:var(--bg);padding:.6rem .9rem;border-radius:0 .4rem .4rem 0}
+.state.differs{border-left-color:var(--orange)}
+details{border-top:1px solid var(--border);margin-top:.7rem;padding-top:.7rem}
+summary{cursor:pointer;font-weight:600;color:var(--brand)}
+summary:hover{text-decoration:underline}
+summary:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+li{margin:.25rem 0}code{overflow-wrap:anywhere}small{display:block;color:var(--muted)}
+code,pre{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-size:.88em}
+pre{padding:1rem;background:var(--bg);border-radius:.5rem;border:1px solid var(--border);
 white-space:pre-wrap;overflow-wrap:anywhere;max-height:35rem;overflow:auto}
 """
+
+# Same logic as the no-flash script in the site's app/layout.tsx and in
+# build_reports.py. It runs before the stylesheet so the first paint is right.
+THEME_SCRIPT = (
+    "(function(){try{var t=localStorage.getItem('theme')||'light';"
+    "var d=t==='dark'||(t==='system'&&window.matchMedia("
+    "'(prefers-color-scheme: dark)').matches);"
+    "document.documentElement.classList.toggle('dark',d);}catch(e){}})();"
+)
+TOGGLE_SCRIPT = """(function(){
+var order=['light','dark','system'],button=document.getElementById('theme');
+var media=window.matchMedia('(prefers-color-scheme: dark)'),mode='light';
+function show(){
+document.documentElement.classList.toggle('dark',mode==='dark'||(mode==='system'&&media.matches));
+var next=order[(order.indexOf(mode)+1)%3];
+button.textContent='Theme: '+mode;
+button.setAttribute('aria-label','Theme is '+mode+'. Switch to '+next+'.');
+}
+try{mode=localStorage.getItem('theme')||'light';}catch(e){}
+if(order.indexOf(mode)<0)mode='light';
+button.addEventListener('click',function(){
+mode=order[(order.indexOf(mode)+1)%3];
+try{localStorage.setItem('theme',mode);}catch(e){}
+show();
+});
+media.addEventListener('change',show);
+show();button.hidden=false;
+})();"""
+
+
+def _csp_hash(script: str) -> str:
+    digest = hashlib.sha256(script.encode("utf-8")).digest()
+    return f"'sha256-{base64.b64encode(digest).decode('ascii')}'"
+
+
+# Only the two scripts above may run; everything else stays denied.
+CONTENT_SECURITY_POLICY = (
+    "default-src 'none'; style-src 'unsafe-inline'; "
+    f"script-src {_csp_hash(THEME_SCRIPT)} {_csp_hash(TOGGLE_SCRIPT)}; "
+    "frame-ancestors 'none'; form-action 'none'"
+)
 
 
 def source_file(root: Path, relative: str) -> Path:
@@ -63,6 +132,54 @@ def reader(root: Path, relative: str, *, expanded: bool = False) -> str:
         f'<details id="{anchor}"{opened}><summary>{title}</summary>'
         f'<p class="meta"><code>{relative}</code></p>{content}</details>'
     )
+
+
+def checkout_head(root: Path) -> tuple[str, str] | None:
+    """Return (branch, commit) by reading Git's files, without running git."""
+    try:
+        git_dir = root / ".git"
+        if git_dir.is_file():
+            git_dir = root / git_dir.read_text(encoding="utf-8").split(":", 1)[1].strip()
+        common = git_dir
+        if (git_dir / "commondir").is_file():
+            common = git_dir / (git_dir / "commondir").read_text(encoding="utf-8").strip()
+        head = (git_dir / "HEAD").read_text(encoding="utf-8").strip()
+        if not head.startswith("ref: "):
+            return "detached HEAD", head
+        ref = head[5:]
+        branch = ref.removeprefix("refs/heads/")
+        if (common / ref).is_file():
+            return branch, (common / ref).read_text(encoding="utf-8").strip()
+        for line in (common / "packed-refs").read_text(encoding="utf-8").splitlines():
+            commit, _, name = line.partition(" ")
+            if name == ref:
+                return branch, commit
+    except (OSError, UnicodeError, IndexError):
+        pass
+    return None
+
+
+def snapshot_status(root: Path) -> str:
+    """Compare the commit recorded in the saved snapshot with this checkout."""
+    try:
+        text = source_file(root, SNAPSHOT).read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        return ""
+    fields = dict(re.findall(r"^[ \t]+(branch|HEAD|generated_utc)[ \t]*:[ \t]*(\S+)", text, re.MULTILINE))
+    current = checkout_head(root)
+    if current is None or not re.fullmatch(r"[0-9a-f]{7,64}", fields.get("HEAD", "")):
+        return ('<p class="state differs" role="status">The snapshot could not be compared '
+                "with this checkout.</p>")
+    branch, commit = current
+    recorded = (f"commit <code>{escape(fields['HEAD'])}</code> on "
+                f"<code>{escape(fields.get('branch', 'unknown'))}</code>, "
+                f"generated {escape(fields.get('generated_utc', 'at an unknown time'))}")
+    if commit.startswith(fields["HEAD"]) and fields.get("branch") == branch:
+        return f'<p class="state" role="status">The snapshot matches this checkout: {recorded}.</p>'
+    return (f'<p class="state differs" role="status"><strong>The snapshot is not from this commit.</strong> '
+            f"It records {recorded}. This checkout is at <code>{escape(commit[:10])}</code> on "
+            f"<code>{escape(branch)}</code>. To refresh it, run "
+            r"<code>.\tools\staging\refresh-tier0.ps1</code>.</p>")
 
 
 def inventory(nodes: list[dict], *, in_recall_order: bool = False) -> str:
@@ -112,8 +229,10 @@ def render(root: Path) -> str:
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>AI Portal Onboarding | DotTalk++</title><style>{STYLE}</style></head>
-<body><header><a href="/AI/">AI Portal</a> / Onboarding</header><main>
+<title>AI Portal Onboarding | DotTalk++</title>
+<script>{THEME_SCRIPT}</script><style>{STYLE}</style></head>
+<body><header><span><a href="/AI/">AI Portal</a> / Onboarding</span>
+<button id="theme" class="theme" type="button" hidden>Theme</button></header><main>
 <span class="badge">Local only &middot; Read-only</span>
 <h1>AI Portal Onboarding</h1>
 <p class="intro">One guide to the startup rules, the current checkout, and the references you need for a task.</p>
@@ -132,11 +251,11 @@ def render(root: Path) -> str:
 <section id="tier-0"><h2>Tier 0 &mdash; Current state</h2>
 <p>Branch and target, lane claims, handoff guidance, and recorded staleness warnings.</p>
 <p class="meta">This is the saved, generated snapshot. Reloading this page reads the file again;
-it does not refresh or verify the snapshot.</p>{reader(root, SNAPSHOT, expanded=True)}</section>
+it does not regenerate the snapshot.</p>{snapshot_status(root)}{reader(root, SNAPSHOT, expanded=True)}</section>
 <section id="tier-2"><h2>Tier 2 &mdash; Reference on demand</h2>
 <p>Procedures, design decisions, and evidence indexed by the Recall graph.</p>
 <details><summary>Browse by task ({len(triggers)} Recall triggers)</summary>
 {''.join(triggers)}</details>
 <details><summary>All Tier 2 entries &middot; {counts(tiers[2])}</summary>
 {inventory(tiers[2])}</details></section>
-</main></body></html>"""
+</main><script>{TOGGLE_SCRIPT}</script></body></html>"""
