@@ -367,6 +367,28 @@ is a separate approval.
 Steps, one pull request each: the spec `SILENT_ZERO` (0 of 33 arms green when
 written); division, MOD and NULLIF; CAST; the ODBC SQLSTATEs and the manuals.
 
+## 5i. A quoted column name is the column (2026-12-24 PT, owner "Approve the fix")
+
+`DELETE FROM T WHERE "SAL" > 250` deleted every row: SQLSEL read `"SAL"` as the
+text SAL and compared that with 250. UPDATE did the same, and `SELECT "NAME"`
+printed the word NAME. Most SQL tools write column names this way.
+
+Owner rulings, from the approval card:
+
+1. A double-quoted word that is a column of the statement's tables is that column.
+2. Otherwise it stays text beside a column (`WHERE MAJOR = "CSCI"`), and in VALUES.
+3. With no column beside it, the statement is refused and the word is named.
+4. Single quotes are always text. Native commands are unchanged.
+
+SQLite reads quoted words by the same column-else-text rule; PostgreSQL always
+reads a name. What changes meaning: text in double quotes that equals a column's
+name. One line in the tree's scripts relied on that (SQLSEL_SQL_GAPS, G2), and
+its expected answer changed. Scripts kept only on Grimwood were not looked at.
+
+Code: `src/cli/sqlsel_quoted_names.hpp`. Spec: `SQLSEL_QUOTED_COLUMN` (12 row
+sets against SQLite, 7 refusals). The ODBC driver gets it with its next version,
+a separate approval, and still tells programs not to quote names.
+
 ## 6. Not proposed
 
 - No change to logical storage. `T`/`F` on disk is correct and the dotted-form

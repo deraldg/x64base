@@ -348,6 +348,7 @@ enum class RegressionValidator {
     LogicalConditionV1,  // 2026-12-23 a logical field standing alone as a condition (AIF-117)
     LegacyMemoNoDtxV1,   // 2026-12-21 opening a FoxPro memo table creates no .dtx (DQ-0239)
     SqlselAggAliasV1,    // 2026-12-21 alias.field inside an aggregate's expression (DQ-0234)
+    SqlselQuotedColumnV1,  // 2026-12-24 "SAL" on its own is the column SAL (AIF-117)
     SqlselSqlGapsV1,     // 2026-12-21 quoted names, ||, a literal beside COUNT(*) (DQ-0236)
     BinaryMemoLabelV1,   // 2026-12-22 a picture memo shows as a label in DISPLAY (DQ-0241)
     Dbase2ReadV1,        // 2026-12-22 a dBASE II (CP/M) table reads right and is never written (AIF-212)
@@ -2610,10 +2611,19 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "SQLSEL_SQL_GAPS",
         "sqlsel_sql_gaps_regression.dts",
-        "THREE SQL SPELLINGS THE NORTHWIND QUESTIONS NEEDED (DQ-0236, 2026-12-21 PT). A double-quoted table name, alias or qualifier (FROM \"Orders\" AS \"O\", O.\"OrderID\") was refused; the SQL text join || was an unknown character; SELECT 'x', COUNT(*) without GROUP BY was refused unless an item had an alias. SqlselSqlGapsV1 grades five exact blocks: G1 quoted names in a table, a join and a subquery (the fixture is filled through quoted INSERT INTO, UPDATE and DELETE FROM); G2 a double-quoted word stays text wherever text can stand, and a quoted name with a space or a reserved word is refused by name; G3 || with text, numbers and NULL, in the select list, WHERE, an aggregate and a native FOR; G4 a literal beside COUNT(*) with rows and with none, and a bare column beside it still needs GROUP BY; G5 a single | is refused. NOT CLAIMED: a quoted column name on its own is still text. Disk sandbox (dbf/sandbox), SGAPA and SGAPB erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "THREE SQL SPELLINGS THE NORTHWIND QUESTIONS NEEDED (DQ-0236, 2026-12-21 PT). A double-quoted table name, alias or qualifier (FROM \"Orders\" AS \"O\", O.\"OrderID\") was refused; the SQL text join || was an unknown character; SELECT 'x', COUNT(*) without GROUP BY was refused unless an item had an alias. SqlselSqlGapsV1 grades five exact blocks: G1 quoted names in a table, a join and a subquery (the fixture is filled through quoted INSERT INTO, UPDATE and DELETE FROM); G2 a double-quoted word that is no column stays text beside one, a quoted column on its own is the column (AIF-117, 2026-12-24 PT; it was text until then), and a quoted name with a space or a reserved word is refused by name; G3 || with text, numbers and NULL, in the select list, WHERE, an aggregate and a native FOR; G4 a literal beside COUNT(*) with rows and with none, and a bare column beside it still needs GROUP BY; G5 a single | is refused. Disk sandbox (dbf/sandbox), SGAPA and SGAPB erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::SqlselSqlGapsV1,
+        true
+    },
+    {
+        "SQLSEL_QUOTED_COLUMN",
+        "sqlsel_quoted_column_regression.dts",
+        "A DOUBLE-QUOTED WORD ON ITS OWN IS A COLUMN WHEN THE TABLES HAVE ONE (AIF-117, 2026-12-24 PT; owner card 'Approve the engine fix for quoted column names?', 'Approve the fix'). It was always text, so DELETE FROM T WHERE \"SAL\" > 250 compared the word SAL with 250, true for every row, deleted the whole table and reported success; UPDATE did the same and SELECT \"NAME\" printed the word NAME. Rules (src/cli/sqlsel_quoted_names.hpp): a column of the tables in scope is that column; otherwise the word is text beside a column (WHERE CITY = \"Rome\"); standing alone, or compared with constants only, it is refused by name. SqlselQuotedColumnV1 compares 12 ordered row sets with an in-run SQLite oracle (select list, WHERE, ORDER BY, GROUP BY, HAVING, aggregates, a join, a subquery, WITH, CASE, an alias, and the table after an UPDATE and a DELETE), checks 7 refusals, two of them DML that must change nothing, and the line in which UPDATE and DELETE say that they read the word as a column. NOT CLAIMED: names with spaces, letter case that must match, and an outer column named without its table inside a subquery, which is refused with or without quotes. Disk sandbox (dbf/sandbox), QC_T and QC_N erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::SqlselQuotedColumnV1,
         true
     },
     {
@@ -11093,6 +11103,66 @@ bool validate_sqlsel_agg_alias(const RegressionSpec&, const std::string& transcr
     return true;
 }
 
+// SQLSEL_QUOTED_COLUMN (2026-12-24 PT, AIF-117): "SAL" on its own is the column
+// SAL. Twelve row sets against SQLite, seven refusals, two DML reports.
+bool validate_sqlsel_quoted_column(const std::string& transcript)
+{
+    const char* L = "SQLSEL_QUOTED_COLUMN";
+    static constexpr std::array<SqlselOraclePair, 12> pairs{{
+        {"QC-S01", "QC-O01", false},  // the select list
+        {"QC-S02", "QC-O02", false},  // WHERE, a number and text
+        {"QC-S03", "QC-O03", false},  // ORDER BY
+        {"QC-S04", "QC-O04", false},  // GROUP BY, HAVING, aggregates
+        {"QC-S05", "QC-O05", false},  // a join
+        {"QC-S06", "QC-O06", false},  // a subquery's own table
+        {"QC-S07", "QC-O07", false},  // a WITH name
+        {"QC-S08", "QC-O08", false},  // no such column: text
+        {"QC-S09", "QC-O09", false},  // text inside CASE
+        {"QC-S10", "QC-O10", false},  // a quoted alias
+        {"QC-S11", "QC-O11", false},  // after the UPDATE
+        {"QC-S12", "QC-O12", false},  // after the DELETE
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, L, pairs)) return false;
+    // Each block must print `text` and none may return rows or change any.
+    struct Block { const char* begin; const char* end; const char* text; const char* also; };
+    static constexpr std::array<Block, 9> blocks{{
+        {"QC-R01", "QC-R02", "SQLSEL: \"NOPE\" is not a column of QC_T; double quotes mark a name, so write text in single quotes (", ""},
+        {"QC-R02", "QC-R03", "SQLSEL: \"SLA\" is not a column of QC_T; double quotes mark a name, so write text in single quotes (", ""},
+        {"QC-R03", "QC-R04", "SQLSEL: \"SLA\" is not a column of QC_T; double quotes mark a name, so write text in single quotes (", ""},
+        {"QC-R04", "QC-R05", "SQLSEL: \"SLA\" is not a column of QC_T; double quotes mark a name, so write text in single quotes (", ""},
+        {"QC-R05", "QC-R06", "SQLSEL: \"SLA\" is not a column of QC_T; double quotes mark a name, so write text in single quotes (", ""},
+        {"QC-R06", "QC-R07", "SQLSEL: UPDATE refused -- \"SLA\" is not a column of QC_T; double quotes mark a name, so write text in single quotes (", ""},
+        {"QC-R07", "QC-REFUSALS-END", "SQLSEL: DELETE refused -- \"SLA\" is not a column of QC_T; double quotes mark a name, so write text in single quotes (", ""},
+        {"QC-W01", "QC-W01-END", "SQLSEL: \"SAL\" read as the column SAL.", "SQLSEL: UPDATE affected 1 row(s)"},
+        {"QC-W02", "QC-W02-END", "SQLSEL: \"SAL\" read as the column SAL.", "SQLSEL: DELETE affected 1 row(s)"},
+    }};
+    for (const Block& block : blocks) {
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, block.begin, block.end, lines, error)) {
+            std::cout << L << ": FAIL -- " << block.begin << ": " << error << "\n";
+            return false;
+        }
+        bool text = false, also = *block.also == '\0';
+        for (const std::string& line : lines) {
+            if (*block.also == '\0' && (line.find("row(s) selected") != std::string::npos ||
+                                       line.find(" affected ") != std::string::npos)) {
+                std::cout << L << ": FAIL -- " << block.begin << " ran; it must be refused.\n";
+                return false;
+            }
+            if (line.find(block.text) != std::string::npos) text = true;
+            if (!also && line.find(block.also) != std::string::npos) also = true;
+        }
+        if (!text || !also) {
+            std::cout << L << ": FAIL -- " << block.begin << " did not print: " << (text ? block.also : block.text) << "\n";
+            return false;
+        }
+    }
+    std::cout << L << ": PASS -- 12/12 ordered row sets equal SQLite; 7/7 quoted words that name no column refused;\n"
+                      "  UPDATE and DELETE with a quoted WHERE changed one row each.\n";
+    return true;
+}
+
 // SQLSEL_SQL_GAPS (2026-12-21 PT, DQ-0236): quoted table names, || and a
 // literal beside COUNT(*).
 bool validate_sqlsel_sql_gaps(const RegressionSpec&, const std::string& transcript)
@@ -11125,7 +11195,7 @@ bool validate_sqlsel_sql_gaps(const RegressionSpec&, const std::string& transcri
         "1 row(s) selected.",
         "SQLSEL: expression projection evaluated 1 typed TupleRow source row(s).",
         "T | ID",
-        "C | 1",
+        "ab | 1",
         "1 row(s) selected.",
         "SQLSEL: a quoted table name or alias must be letters, digits and _ and not a reserved word (got \"SGAP A\").",
         "SQLSEL: a quoted table name or alias must be letters, digits and _ and not a reserved word (got \"ORDER\")."}};
@@ -19396,6 +19466,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_legacy_memo_no_dtx(spec, transcript);
         case RegressionValidator::SqlselAggAliasV1:
             return validate_sqlsel_agg_alias(spec, transcript);
+        case RegressionValidator::SqlselQuotedColumnV1:
+            return validate_sqlsel_quoted_column(transcript);
         case RegressionValidator::SqlselSqlGapsV1:
             return validate_sqlsel_sql_gaps(spec, transcript);
         case RegressionValidator::BinaryMemoLabelV1:

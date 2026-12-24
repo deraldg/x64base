@@ -4,8 +4,9 @@
 * Found by the Northwind conformance run, 2026-12-21 PT.
 * G1 a quoted table name, alias and qualifier read like the plain ones, in a
 * join, in a subquery and in INSERT / UPDATE / DELETE.
-* G2 where a quoted word can be text it stays text; a quoted name with a space
-* or a reserved word is refused by name.
+* G2 a quoted word that is no column stays text beside one; "C" on its own is
+* the column C (AIF-117, 2026-12-24 PT; it was text before). A quoted name with
+* a space or a reserved word is refused by name.
 * G3 || joins text: numbers as SELECT prints them, NULL gives NULL, in WHERE
 * and FOR too. G4 a literal beside COUNT(*) with and without rows; a column
 * beside it still needs GROUP BY. G5 one | alone is refused.

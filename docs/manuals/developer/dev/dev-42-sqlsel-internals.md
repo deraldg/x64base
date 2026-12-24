@@ -640,7 +640,8 @@ re-anchored to `13cde100c` by this chapter's commit.
 | --- | --- | --- | --- |
 | Statements | SELECT (keyword optional), INSERT, UPDATE, DELETE, BEGIN [TRANSACTION], COMMIT, ROLLBACK | BEGIN outside SQL mode | DDL, `INSERT ... SELECT`, parameter markers |
 | Select list | `*` and `alias.*` (alone or beside other items), columns, `t.col`, typed expressions with `AS` (also `AS "quoted"`), DISTINCT, uncorrelated scalar subqueries (run once) | | |
-| FROM | one open table, alias; joins below | a table not OPEN | `workspace.table`, quoted identifiers |
+| FROM | one open table, alias; joins below | a table not OPEN | `workspace.table` |
+| Quoted names | `"X"` as a table, alias, qualifier or column; a word that is no column is text beside a column (`sqlsel_quoted_names.hpp`, 2026-12-24) | a word that is no column with only constants beside it, or alone as an item | names with spaces, names that differ only in case |
 | Joins | two-table INNER/LEFT/RIGHT/FULL/CROSS (also over a derived table or WITH name); INNER/LEFT/CROSS chains; comma joins; composite ON | RIGHT/FULL in a longer chain or a comma item; RIGHT/FULL over staged rows | |
 | WHERE | three-valued; IS [NOT] NULL, CASE, COALESCE/NVL/IFNULL, LIKE, BETWEEN, INLIST, CAST (DATE, DECIMAL, integer, floating and text types), SUBSTRING and the xBase function library | CAST to any other type | |
 | Grouping | GROUP BY, HAVING, COUNT/SUM/AVG/MIN/MAX/STDDEV_SAMP/VAR_SAMP over a column or expression; GROUP BY ROLLUP with GROUPING() | `SUM(*)` and the like; unsupported aggregates; CUBE; GROUPING SETS | |
