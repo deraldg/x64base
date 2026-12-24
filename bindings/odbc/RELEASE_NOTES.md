@@ -2,8 +2,20 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
-## 0.3.12 -- unreleased
+## 0.3.12 -- a division by zero is an error
 
+Windows and Linux together, one version number and the same features. The
+Linux requirements are those of 0.3.8 (below). No index needs a rebuild when you
+come from 0.3.9 or later; from 0.3.8 or earlier, read the 0.3.9 notes first.
+
+- **Changed: a division by zero is an error, `22012`** (AIF-117, owner
+  2026-12-24 PT), and so is `MOD(x, 0)`. Both answered 0, and an `UPDATE` saved
+  that 0. Nothing is written now. Dividing by a blank or a NULL gives NULL.
+- **Changed: `CAST` of a text that is no number, to a number type, is an error,
+  `22018`.** It answered 0. `CAST` of a blank gives NULL.
+- **New: `NULLIF(a, b)`.** `A / NULLIF(B, 0)` gives NULL where B is 0.
+- For a program that needs the old 0, set `DOTTALK_DIV0_ZERO=1` in its
+  environment.
 - **Fixed: a DBeaver connection marked read-only connects** (AIF-177). DBeaver
   adds a `ReadOnly` option to the connection string, and the driver refused it as
   unknown. `READONLY=1` (or `TRUE`, `YES`, `ON`) now makes the connection
@@ -13,14 +25,6 @@ Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
   order, after the PRIMARY key. Up to 0.3.11 only a one-field PRIMARY key was
   listed; a PRIMARY key of several fields is listed too now. Index tags (CDX,
   CNX, INX) are still not listed.
-- **Changed: a division by zero is an error, `22012`** (AIF-117, owner
-  2026-12-24 PT), and so is `MOD(x, 0)`. Both answered 0, and an `UPDATE` saved
-  that 0. Nothing is written now. Dividing by a blank or a NULL gives NULL.
-- **Changed: `CAST` of a text that is no number, to a number type, is an error,
-  `22018`.** It answered 0. `CAST` of a blank gives NULL.
-- **New: `NULLIF(a, b)`.** `A / NULLIF(B, 0)` gives NULL where B is 0.
-- For a program that needs the old 0, set `DOTTALK_DIV0_ZERO=1` in its
-  environment.
 - `SQLGetConnectAttr` with no buffer returns the length. It failed with `HY009`,
   which DBeaver logged at every connect.
 
