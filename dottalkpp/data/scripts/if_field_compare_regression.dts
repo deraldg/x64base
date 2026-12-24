@@ -1,0 +1,334 @@
+* IF_FIELD_COMPARE regression (AIF-117, 2026-12-23 PT)
+*
+* IF A = B between two fields compared the value of A with the text "B", so it
+* was untrue even when both held 5, and IF A < B was true. COUNT FOR A = B and
+* ? A = B were right. WHILE, UNTIL and WHERE share IF's evaluator.
+*
+* Rows (ID, A, B, X, C, D, D1, D2, L1, L2, NN):
+*   1  5  5  5    same same  Jan 2  Jan 2  T T     5
+*   2  9 10  9.5  abc  xyz   Dec 31 Jan 1  F blank NULL
+*
+*   F1 row 1: number, double, character, date and logical fields
+*   F2 row 2: the same questions, where the text order and the number order differ
+*   F3 AND, OR, NOT, parentheses, and a field on the right of a value
+*   F4 a word that names no field is still text; quoted text is never a field
+*   F5 NULL on the right: neither = nor <> is taken
+*   F6 WHILE and UNTIL
+*   F7 a field named F is not the logical .F.
+*   F8 COUNT FOR agrees
+*
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET TALK OFF
+SET DELETED OFF
+SET PATH DBF dbf/sandbox
+
+FORMULA "FC-BEGIN"
+CLOSE ALL
+ERASE TABLE FCFIX CONFIRM
+CREATE X64 FCFIX (ID N(4,0), A N(8,2), B N(8,2), X B, C C(10), D C(10), D1 D, D2 D, L1 L, L2 L, NN N(5,0) NULL)
+APPEND
+REPLACE ID WITH 1
+REPLACE A WITH 5
+REPLACE B WITH 5
+REPLACE X WITH 5
+REPLACE C WITH "same"
+REPLACE D WITH "same"
+REPLACE D1 WITH CTOD("2026-01-02")
+REPLACE D2 WITH CTOD("2026-01-02")
+REPLACE L1 WITH .T.
+REPLACE L2 WITH .T.
+REPLACE NN WITH 5
+APPEND
+REPLACE ID WITH 2
+REPLACE A WITH 9
+REPLACE B WITH 10
+REPLACE X WITH 9.5
+REPLACE C WITH "abc"
+REPLACE D WITH "xyz"
+REPLACE D1 WITH CTOD("2025-12-31")
+REPLACE D2 WITH CTOD("2026-01-01")
+REPLACE L1 WITH .F.
+REPLACE NN WITH NULL
+
+FORMULA "FC-F1-BEGIN"
+GO 1
+IF A = B
+? 'A = B : yes'
+ELSE
+? 'A = B : no'
+ENDIF
+IF A <> B
+? 'A <> B : yes'
+ELSE
+? 'A <> B : no'
+ENDIF
+IF A < B
+? 'A < B : yes'
+ELSE
+? 'A < B : no'
+ENDIF
+IF A >= B
+? 'A >= B : yes'
+ELSE
+? 'A >= B : no'
+ENDIF
+IF A = X
+? 'A = X : yes'
+ELSE
+? 'A = X : no'
+ENDIF
+IF A < X
+? 'A < X : yes'
+ELSE
+? 'A < X : no'
+ENDIF
+IF C = D
+? 'C = D : yes'
+ELSE
+? 'C = D : no'
+ENDIF
+IF C < D
+? 'C < D : yes'
+ELSE
+? 'C < D : no'
+ENDIF
+IF D1 = D2
+? 'D1 = D2 : yes'
+ELSE
+? 'D1 = D2 : no'
+ENDIF
+IF D1 < D2
+? 'D1 < D2 : yes'
+ELSE
+? 'D1 < D2 : no'
+ENDIF
+IF L1 = L2
+? 'L1 = L2 : yes'
+ELSE
+? 'L1 = L2 : no'
+ENDIF
+IF L1 <> L2
+? 'L1 <> L2 : yes'
+ELSE
+? 'L1 <> L2 : no'
+ENDIF
+FORMULA "FC-F1-END"
+
+FORMULA "FC-F2-BEGIN"
+GO 2
+IF A = B
+? 'A = B : yes'
+ELSE
+? 'A = B : no'
+ENDIF
+IF A <> B
+? 'A <> B : yes'
+ELSE
+? 'A <> B : no'
+ENDIF
+IF A < B
+? 'A < B : yes'
+ELSE
+? 'A < B : no'
+ENDIF
+IF A >= B
+? 'A >= B : yes'
+ELSE
+? 'A >= B : no'
+ENDIF
+IF A = X
+? 'A = X : yes'
+ELSE
+? 'A = X : no'
+ENDIF
+IF A < X
+? 'A < X : yes'
+ELSE
+? 'A < X : no'
+ENDIF
+IF C = D
+? 'C = D : yes'
+ELSE
+? 'C = D : no'
+ENDIF
+IF C < D
+? 'C < D : yes'
+ELSE
+? 'C < D : no'
+ENDIF
+IF D1 = D2
+? 'D1 = D2 : yes'
+ELSE
+? 'D1 = D2 : no'
+ENDIF
+IF D1 < D2
+? 'D1 < D2 : yes'
+ELSE
+? 'D1 < D2 : no'
+ENDIF
+IF L1 = L2
+? 'L1 = L2 : yes'
+ELSE
+? 'L1 = L2 : no'
+ENDIF
+IF L1 <> L2
+? 'L1 <> L2 : yes'
+ELSE
+? 'L1 <> L2 : no'
+ENDIF
+FORMULA "FC-F2-END"
+
+FORMULA "FC-F3-BEGIN"
+GO 1
+IF A = B .AND. C = D
+? 'A = B .AND. C = D : yes'
+ELSE
+? 'A = B .AND. C = D : no'
+ENDIF
+IF A <> B .OR. ID = 1
+? 'A <> B .OR. ID = 1 : yes'
+ELSE
+? 'A <> B .OR. ID = 1 : no'
+ENDIF
+IF .NOT. A = B
+? '.NOT. A = B : yes'
+ELSE
+? '.NOT. A = B : no'
+ENDIF
+IF (A = B)
+? '(A = B) : yes'
+ELSE
+? '(A = B) : no'
+ENDIF
+IF (A <> B) .OR. (C <> D)
+? '(A <> B) .OR. (C <> D) : yes'
+ELSE
+? '(A <> B) .OR. (C <> D) : no'
+ENDIF
+IF 5 = A
+? '5 = A : yes'
+ELSE
+? '5 = A : no'
+ENDIF
+IF a = b
+? 'a = b : yes'
+ELSE
+? 'a = b : no'
+ENDIF
+IF A = A
+? 'A = A : yes'
+ELSE
+? 'A = A : no'
+ENDIF
+FORMULA "FC-F3-END"
+
+FORMULA "FC-F4-BEGIN"
+GO 2
+IF C = abc
+? 'C = abc : yes'
+ELSE
+? 'C = abc : no'
+ENDIF
+IF C = smith
+? 'C = smith : yes'
+ELSE
+? 'C = smith : no'
+ENDIF
+IF C = "D"
+? 'C = "D" : yes'
+ELSE
+? 'C = "D" : no'
+ENDIF
+IF C = "abc" .AND. A < B
+? 'C = "abc" .AND. A < B : yes'
+ELSE
+? 'C = "abc" .AND. A < B : no'
+ENDIF
+FORMULA "FC-F4-END"
+
+FORMULA "FC-F5-BEGIN"
+GO 2
+IF A = NN
+? 'A = NN : yes'
+ELSE
+? 'A = NN : no'
+ENDIF
+IF A <> NN
+? 'A <> NN : yes'
+ELSE
+? 'A <> NN : no'
+ENDIF
+IF .NOT. (A = NN)
+? '.NOT. (A = NN) : yes'
+ELSE
+? '.NOT. (A = NN) : no'
+ENDIF
+IF A = NN .OR. ID = 2
+? 'A = NN .OR. ID = 2 : yes'
+ELSE
+? 'A = NN .OR. ID = 2 : no'
+ENDIF
+GO 1
+IF A = NN
+? 'A = NN : yes'
+ELSE
+? 'A = NN : no'
+ENDIF
+FORMULA "FC-F5-END"
+
+FORMULA "FC-F6-BEGIN"
+GO 1
+WHILE A = B
+? 'WHILE on row'
+? ID
+ENDWHILE
+GO 1
+UNTIL A < B
+? 'UNTIL on row'
+? ID
+ENDUNTIL
+FORMULA "FC-F6-END"
+
+FORMULA "FC-F8-BEGIN"
+COUNT FOR A = B
+COUNT FOR A <> B
+COUNT FOR A < B
+COUNT FOR A >= B
+COUNT FOR A = X
+COUNT FOR A < X
+COUNT FOR C = D
+COUNT FOR C < D
+COUNT FOR D1 = D2
+COUNT FOR D1 < D2
+COUNT FOR L1 = L2
+COUNT FOR L1 <> L2
+FORMULA "FC-F8-END"
+
+CLOSE ALL
+ERASE TABLE FCFIX CONFIRM
+CREATE X64 FCFIX (ID N(4,0), L1 L, F L)
+APPEND
+REPLACE F WITH TRUE
+
+FORMULA "FC-F7-BEGIN"
+IF L1 = .F.
+? 'L1 = .F. : yes'
+ELSE
+? 'L1 = .F. : no'
+ENDIF
+IF L1 = F
+? 'L1 = F : yes'
+ELSE
+? 'L1 = F : no'
+ENDIF
+IF F = .F.
+? 'F = .F. : yes'
+ELSE
+? 'F = .F. : no'
+ENDIF
+FORMULA "FC-F7-END"
+
+CLOSE ALL
+ERASE TABLE FCFIX CONFIRM
+FORMULA "FC-END"

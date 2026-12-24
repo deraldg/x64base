@@ -86,18 +86,19 @@ static bool where_boolean_eval(xbase::DbArea& area,
         using namespace dottalk::expr;
 
         // --- NEW: normalization pipeline (same as SCAN) ---
-        std::string normalized_sql = sqlnorm::sql_to_dottalk_where(expr, /*keep_logicals=*/true);
+        std::string normalized_sql = sqlnorm::sql_to_dottalk_where(expr, /*keep_logicals=*/true,
+                                                                       where_eval::field_test(&area));
         std::string cleaned        = strip_line_comments(normalized_sql);
         std::string normalized     = normalize_unquoted_rhs_literals(area, cleaned);
 
         // --- compile using your cached WHERE engine ---
-        auto ce = where_eval::compile_where_expr_cached(normalized);
+        auto ce = where_eval::compile_where_expr_cached(normalized, &area);
 
         // --- fallback (important safety net) ---
         if (!ce || !ce->plan) {
             std::string cleaned2    = strip_line_comments(expr);
             std::string normalized2 = normalize_unquoted_rhs_literals(area, cleaned2);
-            ce = where_eval::compile_where_expr_cached(normalized2);
+            ce = where_eval::compile_where_expr_cached(normalized2, &area);
         }
 
         if (!ce || !ce->plan) {

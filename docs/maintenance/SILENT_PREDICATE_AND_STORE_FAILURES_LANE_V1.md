@@ -37,7 +37,7 @@ ai_report_audit:
 # Silent Predicate and Store Failures -- the Engine Diagnoses, the Command Discards (Lane V1)
 
 **Status:** G1a (a logical field alone) FIXED 2026-12-23 PT, see 5a and, for
-a number alone, 5b, for double fields, 5c, and for a blank logical, 5d; G1b (an
+a number alone, 5b, for double fields, 5c, for a blank logical, 5d, and for IF between two fields, 5e; G1b (an
 unknown name refuses) was fixed by later work; F1, E2, A3 not re-checked.
 **Lane:** AIF-117
 (claimed 2026-08-15, run `COWORK-20260815-001`, lane
@@ -271,9 +271,24 @@ only; the older SQL UPDATE and ERASE commands call it as before. No FOR uses an
 index lookup on a logical, so there was nothing to align there. SQLSEL and the
 ODBC driver compile neither changed file. Spec `BLANK_LOGICAL`.
 
-Left, and queued: `IF A = B` between two fields compares A with the text "B", so
-it is untrue even when both hold 5; `COUNT FOR A = B` and `? A = B` are right.
-WHILE, UNTIL and the browser filters share that evaluator.
+`IF A = B` between two fields was wrong for a second reason: 5e.
+
+## 5e. IF between two fields (2026-12-23 PT)
+
+`IF A = B` compared the value of A with the text "B": untrue when both held 5,
+while `IF A < B` was true. `IF (A = B)` and `IF .NOT. A = B` stopped with an
+error. FOR and `?` were right. The cause is in `sql_to_dottalk_where`, which
+quotes every bare word and never saw the table. IF, WHILE, UNTIL, WHERE and the
+browser filters now tell it which words are fields, and a clause between two
+fields goes to FOR's evaluator. Any other bare word is text as before.
+
+No committed .dts or .prg script has an IF, WHILE or UNTIL with a bare word that
+is not a logical after `=`, `<` or `>`, so none takes a different branch. Spec
+`IF_FIELD_COMPARE`.
+
+Left, and queued: the same normalizer skips signs and operators it does not know.
+`IF A = -5` is true when A is 5, `IF A - 4 = 1` is untrue when A is 5, and
+`IF A + 0 = B` stops with "unknown field 'A0'". FOR and `?` are right.
 
 ## 6. Not proposed
 
