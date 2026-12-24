@@ -2583,7 +2583,7 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
             // WM-7 (AIF-177): INSERT, UPDATE and DELETE run in the connection's
             // own DML context. Autocommit: each statement commits on its own.
             if(!dbc->session->read_write() || dbc->access_read_only)
-                return fail(&h,"25006",u"The connection is read-only; ACCESS=READWRITE in the connection string allows writes");
+                return fail(&h,"25006",u"The connection is read-only; writing needs ACCESS=READWRITE and no READONLY=1");
             if(stacked(sql)) return fail(&h,"0A000",u"One statement per call");
             const sqlsel::ByteValueScope byte_scope(bytes.prefix,std::move(bytes.values));
             const sqlsel::WideTextScope wide_scope(bytes.wide_prefix,std::move(bytes.wide));
