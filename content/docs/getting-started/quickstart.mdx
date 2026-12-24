@@ -7,7 +7,7 @@ This page is derived from the user manual's
 [`docs/manuals/user/install.md`](https://github.com/deraldg/x64base/blob/development/docs/manuals/user/install.md)
 and
 [`docs/manuals/user/getting-started.md`](https://github.com/deraldg/x64base/blob/development/docs/manuals/user/getting-started.md)
-at development commit `4de1bf41c` (2026-12-07), re-checked against `d2da9f27b` on 2026-12-08 (the only change since is a path spelled `%ProgramFiles%`). Every command below was run,
+at commit `58262b734`, run from scratch on Windows on 2026-12-24. Every command below was run,
 and the manual names the transcript that proves it. The manual is the
 authority: if this page and the manual disagree, the manual wins.
 
@@ -17,8 +17,8 @@ There are two routes on Windows x64. Both end at the same check in section 2.
 
 | Route | You need | Time measured |
 | --- | --- | --- |
-| A. Release zip | PowerShell 7 x64 | download, then about 3 s for the first run |
-| B. Build from source | VS 2022, CMake 3.21+, vcpkg, Python 3, Git | configure 60 s, build 5 min, sample data 8.5 s (warm vcpkg cache) |
+| A. Release zip | PowerShell 7 x64 | download, then about 6 s for the first run |
+| B. Build from source | VS 2022, CMake 3.21+, vcpkg, Python 3, Git | clone 4 min, configure 65 s, build 6 min 24 s, sample data 12 s (warm vcpkg cache) |
 
 **Use 64-bit PowerShell.** On some machines the `pwsh` on PATH is the 32-bit
 build under `Program Files (x86)`. Start the `pwsh.exe` under
@@ -26,37 +26,37 @@ build under `Program Files (x86)`. Start the `pwsh.exe` under
 
 ### A. Release zip
 
-1. Download `x64base-v1.3.0-beta-windows-x64.zip` and its `.sha256` file from
-   the [`v1.3.0-beta` release](https://github.com/deraldg/x64base/releases/tag/v1.3.0-beta)
+1. Download `x64base-v1.4.0-beta-windows-x64.zip` and its `.sha256` file from
+   the [`v1.4.0-beta` release](https://github.com/deraldg/x64base/releases/tag/v1.4.0-beta)
    (a pre-release).
 2. Check the hash. This prints `True` when it matches:
 
    ```powershell
-   ((Get-FileHash .\x64base-v1.3.0-beta-windows-x64.zip -Algorithm SHA256).Hash.ToLower()) -eq ((Get-Content .\x64base-v1.3.0-beta-windows-x64.zip.sha256) -split '\s+')[0]
+   ((Get-FileHash .\x64base-v1.4.0-beta-windows-x64.zip -Algorithm SHA256).Hash.ToLower()) -eq ((Get-Content .\x64base-v1.4.0-beta-windows-x64.zip.sha256) -split '\s+')[0]
    ```
 
 3. Unzip anywhere; there is no installer. The zip unpacks to one folder,
-   `x64base-v1.3.0-beta-windows-x64\`, with `bin\` (the exe, its DLLs and
+   `x64base-v1.4.0-beta-windows-x64\`, with `bin\` (the exe, its DLLs and
    `.ini` files), `data\` (sample databases, scripts and HELP tables) and
    `start.ps1` / `start.cmd` at the top.
 4. First run:
 
    ```powershell
-   cd x64base-v1.3.0-beta-windows-x64
+   cd x64base-v1.4.0-beta-windows-x64
    .\start.ps1 -FirstRun
    ```
 
    `-FirstRun` builds the LMDB indexes the zip does not ship (12 environments
    for the x64 sample lane, 34 for Cascade ERP), asks no questions, and then
    starts the shell. Later runs use `.\start.ps1` without `-FirstRun`.
-   Upgrading from v1.2.0-beta: run `.\start.ps1 -FirstRun` once in the new
-   folder, because LMDB indexes with numeric keys built by older releases must
-   be rebuilt.
+   Upgrading from v1.3.0-beta or older: run `.\start.ps1 -FirstRun` once in the
+   new folder. This release refuses LMDB indexes built by older ones until they
+   are rebuilt. For tables you indexed yourself, run `BUILDLMDB YES` on each.
+   This follows the release notes; the proof was a fresh install, not an upgrade.
 
    `start.cmd` skips the index build. If you start with it instead, run
    `DO scripts\mcc\mcc_build_x64_lmdb.dts` and then `CLOSE ALL` once yourself.
-   The manual's proof did not run the `start.cmd` route; it follows the
-   release notes.
+   The manual's proof ran this route too, with the same result.
 
 ### B. Build from source
 
@@ -194,8 +194,8 @@ COUNT
 ```text
       SID    LNAME                FNAME           GPA  ACTIVE
      1 1      MARTIN               ADA             3.75 T
-     2 2      ADAMS                BEN             2.9  T
-     3 3      ZEKE                 CARA            3.4  F
+     2 2      ADAMS                BEN             2.90 T
+     3 3      ZEKE                 CARA            3.40 F
 3 record(s) listed.
 . 3
 ```
