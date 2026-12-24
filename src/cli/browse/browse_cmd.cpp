@@ -31,7 +31,7 @@ void cmd_BROWSE(::xbase::DbArea& area, std::istringstream& in){
 
     // 2) Order + FOR program (skeletons now; migrate real logic later)
     auto ord = order::build_order_view(area);
-    auto prog = filters::compile_for(args.for_expr);
+    auto prog = filters::compile_for(args.for_expr, area);
 
     // 3) Start position + START KEY
     order::apply_start(area, args.start);

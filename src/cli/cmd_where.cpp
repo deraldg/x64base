@@ -234,7 +234,7 @@ void cmd_WHERE(xbase::DbArea& area, std::istringstream& args)
     std::shared_ptr<const where_eval::CacheEntry> ce;
 
     try {
-        ce = where_eval::compile_where_expr_cached(expr);
+        ce = where_eval::compile_where_expr_cached(expr, &area);
         if (!ce || !ce->plan) {
             throw std::runtime_error("WHERE compile produced no program");
         }

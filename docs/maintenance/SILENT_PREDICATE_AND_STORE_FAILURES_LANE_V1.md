@@ -37,7 +37,7 @@ ai_report_audit:
 # Silent Predicate and Store Failures -- the Engine Diagnoses, the Command Discards (Lane V1)
 
 **Status:** G1a (a logical field alone) FIXED 2026-12-23 PT, see 5a and, for
-a number alone, 5b, and for double fields, 5c; G1b (an
+a number alone, 5b, for double fields, 5c, for a blank logical, 5d, for IF between two fields, 5e, and for IF with signs, 5f; G1b (an
 unknown name refuses) was fixed by later work; F1, E2, A3 not re-checked.
 **Lane:** AIF-117
 (claimed 2026-08-15, run `COWORK-20260815-001`, lane
@@ -225,7 +225,7 @@ rows are true) and was corrected.
 Left as they were, each a question of its own:
 
 - a character or memo field alone is "not blank" (acceptance 4; graded by K1);
-- `ACTIVE = .F.` does not take a blank logical, while `.NOT. ACTIVE` does.
+- `ACTIVE = .F.` did not take a blank logical, while `.NOT. ACTIVE` did (now 5d).
 
 ## 5b. A number alone means "not zero" (2026-12-23 PT, owner "ok")
 
@@ -252,6 +252,63 @@ right: SQLSEL and the driver use another view, now guarded in
 Left: a character field that holds a number with a fraction has the same fault
 through the same fallback. With C = "10.5", `COUNT FOR C > 9` answers 0 and
 SQLSEL answers 1. Queued.
+
+## 5d. A blank logical equals .F. (2026-12-23 PT, owner "ok to do that")
+
+Owner ruling: in the native commands `ACTIVE = .F.` takes a blank, as FoxPro
+does; NULL never matches; SQLSEL keeps SQL's reading. So `= .F.` and `<> .F.`
+divide the rows between them, and only a NULL row is in neither.
+
+Measured before (cloud Linux, `246a1b6d`), three paths with two answers: the FOR
+family passed over a blank; `?` and `.NOT. ACTIVE` read it as `.F.`; `IF` and
+`WHILE` compared the stored text with the word, so `IF ACTIVE = .F.` passed over
+a blank and `IF ACTIVE = FALSE` was untrue even on a stored `F`.
+
+FOR's record view and IF's chain (`where_eval_shared.hpp`) now share one reader,
+`glue::logical_number`: blank, or dBASE's `?`, is 0; a stored NULL is no number.
+`sql_to_dottalk_where` can keep `.T.`, `.F.`, TRUE and FALSE unquoted, for IF
+only; the older SQL UPDATE and ERASE commands call it as before. No FOR uses an
+index lookup on a logical, so there was nothing to align there. SQLSEL and the
+ODBC driver compile neither changed file. Spec `BLANK_LOGICAL`.
+
+`IF A = B` between two fields was wrong for a second reason: 5e.
+
+## 5e. IF between two fields (2026-12-23 PT)
+
+`IF A = B` compared the value of A with the text "B": untrue when both held 5,
+while `IF A < B` was true. `IF (A = B)` and `IF .NOT. A = B` stopped with an
+error. FOR and `?` were right. The cause is in `sql_to_dottalk_where`, which
+quotes every bare word and never saw the table. IF, WHILE, UNTIL, WHERE and the
+browser filters now tell it which words are fields, and a clause between two
+fields goes to FOR's evaluator. Any other bare word is text as before.
+
+No committed .dts or .prg script has an IF, WHILE or UNTIL with a bare word that
+is not a logical after `=`, `<` or `>`, so none takes a different branch. Spec
+`IF_FIELD_COMPARE`.
+
+The same normalizer also skipped signs and operators: 5f.
+
+## 5f. IF uses FOR's row test (2026-12-23 PT)
+
+IF, WHILE and UNTIL gave three kinds of wrong answer in one day (5d, 5e and this
+one: `IF A = -5` true when A is 5, `IF A - 4 = 1` untrue). Prior art: DQ-0208
+had already given COUNT, LIST, SCAN and SORT one row test, `RowMatcher`. The IF
+adapter now calls it the way LIST does, and so do SIMPLEBROWSER and BROWSE FOR.
+
+Measured, 224 conditions on 4 rows, old IF, new IF, FOR and `?` (cloud Linux):
+new IF agrees with FOR on all but four bare words (T, F, Y, N), which IF
+reads as logicals, as before, and date arithmetic on a blank date, where one row
+that cannot be evaluated makes FOR refuse the whole count. NULL and upper or
+lower case answers did not move. One IF costs about 10 microseconds, was 6.
+
+What now says "IF error" instead of answering: a name that is no field, `=<`,
+`%`, `^`, a text alone, and `C NOT same`. FOR refuses them too. So does `.5`
+without a leading 0, which the old route read as 5; that one is queued for FOR
+and IF together.
+
+`where_eval` is left with WHERE's syntax check, WHERECACHE and three helpers
+COUNT borrows. Proposed next: move WHERE's check to `RowMatcher` and retire it.
+Spec `IF_SHARED_TEST`.
 
 ## 6. Not proposed
 

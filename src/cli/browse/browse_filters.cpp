@@ -9,16 +9,18 @@
 
 #include "browse_filters.hpp"
 
+#include <stdexcept>
+
 #include "xbase.hpp"
-#include "cli/where_eval_shared.hpp"  // compile_where_expr_cached, run_program
+#include "cli/expr/normalize_where.hpp"
+#include "cli/scan_selector.hpp"   // RowMatcher
 
 namespace dottalk::browse::filters {
 
-ForProgram compile_for(const std::string& expr) {
+ForProgram compile_for(const std::string& expr, ::xbase::DbArea& area) {
     if (expr.empty()) return ForProgram{nullptr};
-    auto ce = where_eval::compile_where_expr_cached(expr);
-    // If compile fails, return null and let caller treat it as "no FOR".
-    return ForProgram{ce};
+    return ForProgram{std::make_shared<cli::scan::RowMatcher>(
+        area, normalize_unquoted_rhs_literals(area, expr))};
 }
 
 bool record_visible(::xbase::DbArea& db, const ForProgram& prog, bool deleted_on) {
@@ -27,8 +29,10 @@ bool record_visible(::xbase::DbArea& db, const ForProgram& prog, bool deleted_on
 
     // If we have a compiled FOR program, run it.
     if (prog.prog) {
-        // run_program returns bool: true => keep row, false => filter out
-        if (!where_eval::run_program(*prog.prog->plan, db)) return false;
+        const bool hit = prog.prog->test(db);
+        // A condition that cannot be evaluated is not "no rows".
+        if (prog.prog->eval_error_rows() != 0) throw std::runtime_error("FOR: " + prog.prog->eval_error());
+        if (!hit) return false;
     }
     return true;
 }

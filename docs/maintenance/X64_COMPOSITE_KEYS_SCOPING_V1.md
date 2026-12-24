@@ -495,3 +495,43 @@ postgresql.org/about/featurematrix/detail/392/ (UNIQUE NULLS NOT DISTINCT).
     that repeat each other writes nothing); 18/18 guards, 10 of 11 arms.
   - Still open: the ODBC driver and x64base_sqld (K4, needs the owner's go);
     `indexes[].unique` (K5, T11).
+- 2026-12-23 PT, K4: the ODBC driver and x64base_sqld refuse a repeated key (owner,
+  12-23 PT: "yes bring odbc totally up tp date").
+  - The SQL core list (`cmake/X64baseSqlselCore.cmake`) now has `src/cli/key_index.cpp`
+    and `src/cli/key_catalog_read.cpp`, the read side of the key catalog split out of
+    `key_catalog.cpp` (the writer needs the identity layer and the DBF creator, which the
+    driver does not have). COMMIT's key check is no longer `#if !defined(SQLSEL_CORE_ONLY)`.
+  - Where the key index lives: LMDB when the build has it (`DOTTALK_HAS_XINDEX &&
+    DOTTALK_WITH_INDEX`: the CLI's LMDB build, the lmdb driver, x64base_sqld). A build with
+    the index layer but no LMDB (the nolmdb driver, `DOTTALK_INDEX_MODE=LEGACY`) used to
+    name `LmdbBackend` anyway; it now reads the table and keeps each key's holders in
+    memory per table and key, with the table's fingerprint. A passing write moves its keys
+    in the copy; any other change to the table changes the fingerprint and the next write
+    reads the table again. One copy per process, shared by its connections.
+  - A COMMIT that applies its whole area now moves the keys in the index (or the copy)
+    instead of leaving it stale, so the next write does not rebuild it.
+  - The LMDB key index is built in ONE write transaction (`bulk_put`, LmdbBackend's own
+    layout). `LmdbBackend::upsert` commits per call, and the first checked write on a
+    1M-row table took 154 s.
+  - Measured, cloud Linux, `bindings/odbc/tests/keys_test.cpp --bench` (INSERT through
+    the session into a table with a two-field UNIQUE key):
+
+        rows   flavor   first INSERT   next INSERTs   refused repeat
+        100k   nolmdb       187 ms       1.0-1.2 ms        0.6 ms
+        1M     nolmdb      2.1 s         1.4-2.0 ms        0.5 ms
+        1M     lmdb        3.6 s         1.9-2.7 ms        0.8 ms   (154 s before bulk_put)
+
+    The nolmdb copy of a 1M-row key held about 205 MB (peak resident set of the whole
+    test). The first write after another program changed the table pays the read again.
+  - `odbc_keys_test` (ctest `odbc_keys`, both flavors): K1 a repeated pair refused with
+    23000 and nothing written, K2 a free pair lands, K3 an UPDATE onto a held pair refused,
+    K4 a second connection sees the first one's row, K5 a write by another program is
+    seen, K6 one INSERT of two rows that repeat each other refused, K7 NULL parts land.
+    With `DOTTALK_KEY_CHECK=0` K1 fails, so the test reads the check.
+  - Wording: DDL/DESCRIBE/SET UNIQUE say `(repeats refused on write)` again.
+  - What else the CLI enforces on a write that the driver left out, measured from the
+    `SQLSEL_CORE_ONLY` branches: nothing besides this check. The field rules, REQUIRED and
+    DEFAULT (0.3.10) and primary-key minting were already in the core; the other branches
+    are read-side (SET CASE, column copies, index-only MIN/MAX, order caches). Foreign keys
+    are enforced nowhere yet (FK0 is test-only), and triggers have no user surface.
+  - Not yet: a driver release (0.3.11) needs the owner's own yes. `indexes[].unique` (K5).

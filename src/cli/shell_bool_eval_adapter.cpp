@@ -17,12 +17,10 @@
 #include <variant>
 
 #include "xbase.hpp"
-#include "cli/where_eval_shared.hpp"
+#include "cli/scan_selector.hpp"
 
-// ADD THESE (same pipeline as SCAN)
 #include "cli/expr/line_parse_utils.hpp"
 #include "cli/expr/normalize_where.hpp"
-#include "expr/sql_normalize.hpp"
 
 // Centralize DotScript memory-variable / array predicates on the house expression
 // evaluator via the one shared bridge (AIF-041 / AIF-037 Rule of Three) -- the same bridge
@@ -83,29 +81,17 @@ static bool where_boolean_eval(xbase::DbArea& area,
     }
 
     try {
-        using namespace dottalk::expr;
-
-        // --- NEW: normalization pipeline (same as SCAN) ---
-        std::string normalized_sql = sqlnorm::sql_to_dottalk_where(expr);
-        std::string cleaned        = strip_line_comments(normalized_sql);
-        std::string normalized     = normalize_unquoted_rhs_literals(area, cleaned);
-
-        // --- compile using your cached WHERE engine ---
-        auto ce = where_eval::compile_where_expr_cached(normalized);
-
-        // --- fallback (important safety net) ---
-        if (!ce || !ce->plan) {
-            std::string cleaned2    = strip_line_comments(expr);
-            std::string normalized2 = normalize_unquoted_rhs_literals(area, cleaned2);
-            ce = where_eval::compile_where_expr_cached(normalized2);
-        }
-
-        if (!ce || !ce->plan) {
-            if (err) *err = "boolean expression compile produced no program";
+        // The row test COUNT, LIST, SCAN and SORT use (DQ-0208), called as LIST
+        // calls it. IF had an evaluator of its own, which dropped minus signs
+        // and arithmetic and read a field on the right as text (AIF-117).
+        const std::string text = normalize_unquoted_rhs_literals(area, strip_line_comments(expr));
+        cli::scan::RowMatcher match(area, text);
+        *result = match.test(area);
+        if (match.eval_error_rows() != 0) {
+            *result = false;
+            if (err) *err = match.eval_error();
             return false;
         }
-
-        *result = where_eval::run_program(*ce->plan, area);
         if (err) err->clear();
         return true;
 

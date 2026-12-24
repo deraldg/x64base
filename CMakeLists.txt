@@ -799,6 +799,11 @@ elseif (DOTTALK_BUILD_SQLD AND NOT TARGET x64base_sqld)
     # resolve to itself through the core's src/ include path (the ODBC build orders it so too).
     target_include_directories(sqld_sqlsel_core BEFORE PRIVATE "${CMAKE_SOURCE_DIR}/include")
     target_link_libraries(sqld_sqlsel_core PUBLIC xbase memo xindex)
+    # DQ-0149 K4: the key check writes its key index with LMDB directly.
+    if (DOTTALK_WITH_INDEX)
+        find_package(unofficial-lmdb CONFIG REQUIRED)
+        target_link_libraries(sqld_sqlsel_core PRIVATE unofficial::lmdb::lmdb)
+    endif()
     # Record-level writers R3 (DQ-0163): the commit's test-only crash points
     # (X64BASE_ODBC_TEST_CRASH_AT, the ones the ODBC regression uses), for a
     # SEPARATE test build of the server only (uidef_two_client_test --crash-sqld).

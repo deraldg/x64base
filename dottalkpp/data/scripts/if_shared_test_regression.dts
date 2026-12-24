@@ -1,0 +1,510 @@
+* IF_SHARED_TEST regression (AIF-117, 2026-12-23 PT)
+*
+* IF, WHILE and UNTIL had an evaluator of their own. It skipped signs and
+* operators it did not know, so IF A = -5 was true when A was 5 and
+* IF A - 4 = 1 was untrue; IF NOFIELD = 5 was silently untrue. They now use the
+* row test COUNT, LIST, SCAN and SORT share (RowMatcher, DQ-0208).
+*
+* Rows (ID, A, B, X, C, L1, NN, D1):
+*   1   5   5    5   same T     5    Jan 2 2026
+*   2   9  10    9.5 Abc  F     NULL Dec 31 2025
+*   3  -5  -7.5 -0.5 x-y  blank -1   blank
+*
+*   I1 I2 I3  the same conditions on rows 1, 2 and 3
+*   I4 COUNT FOR on them: how many of the three rows said yes
+*   I5 a condition that cannot be evaluated says so
+*   I6 text ignores upper and lower case, as before
+*   I7 WHILE and UNTIL with a sign; BROWSE FOR
+*   I8 no table open
+*
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET TALK OFF
+SET DELETED OFF
+SET PATH DBF dbf/sandbox
+
+FORMULA "IS-BEGIN"
+CLOSE ALL
+ERASE TABLE ISFIX CONFIRM
+CREATE X64 ISFIX (ID N(4,0), A N(8,2), B N(8,2), X B, C C(10), L1 L, NN N(5,0) NULL, D1 D)
+APPEND
+REPLACE ID WITH 1
+REPLACE A WITH 5
+REPLACE B WITH 5
+REPLACE X WITH 5
+REPLACE C WITH "same"
+REPLACE L1 WITH .T.
+REPLACE NN WITH 5
+REPLACE D1 WITH CTOD("2026-01-02")
+APPEND
+REPLACE ID WITH 2
+REPLACE A WITH 9
+REPLACE B WITH 10
+REPLACE X WITH 9.5
+REPLACE C WITH "Abc"
+REPLACE L1 WITH .F.
+REPLACE NN WITH NULL
+REPLACE D1 WITH CTOD("2025-12-31")
+APPEND
+REPLACE ID WITH 3
+REPLACE A WITH -5
+REPLACE B WITH -7.5
+REPLACE X WITH -0.5
+REPLACE C WITH "x-y"
+REPLACE NN WITH -1
+
+FORMULA "IS-I1-BEGIN"
+GO 1
+IF A = -5
+? 'A = -5 : yes'
+ELSE
+? 'A = -5 : no'
+ENDIF
+IF A > -5
+? 'A > -5 : yes'
+ELSE
+? 'A > -5 : no'
+ENDIF
+IF A <> -5
+? 'A <> -5 : yes'
+ELSE
+? 'A <> -5 : no'
+ENDIF
+IF NN = -1
+? 'NN = -1 : yes'
+ELSE
+? 'NN = -1 : no'
+ENDIF
+IF X = -0.5
+? 'X = -0.5 : yes'
+ELSE
+? 'X = -0.5 : no'
+ENDIF
+IF A - 4 = 1
+? 'A - 4 = 1 : yes'
+ELSE
+? 'A - 4 = 1 : no'
+ENDIF
+IF A * 2 = 10
+? 'A * 2 = 10 : yes'
+ELSE
+? 'A * 2 = 10 : no'
+ENDIF
+IF A + 0 = B
+? 'A + 0 = B : yes'
+ELSE
+? 'A + 0 = B : no'
+ENDIF
+IF A = B - 1
+? 'A = B - 1 : yes'
+ELSE
+? 'A = B - 1 : no'
+ENDIF
+IF (A - 4) = 1
+? '(A - 4) = 1 : yes'
+ELSE
+? '(A - 4) = 1 : no'
+ENDIF
+IF -A = 5
+? '-A = 5 : yes'
+ELSE
+? '-A = 5 : no'
+ENDIF
+IF C = "x-y"
+? 'C = "x-y" : yes'
+ELSE
+? 'C = "x-y" : no'
+ENDIF
+IF A IN (5,9)
+? 'A IN (5,9) : yes'
+ELSE
+? 'A IN (5,9) : no'
+ENDIF
+IF NN IS NULL
+? 'NN IS NULL : yes'
+ELSE
+? 'NN IS NULL : no'
+ENDIF
+IF NN <> 5
+? 'NN <> 5 : yes'
+ELSE
+? 'NN <> 5 : no'
+ENDIF
+IF .NOT. NN = 5
+? '.NOT. NN = 5 : yes'
+ELSE
+? '.NOT. NN = 5 : no'
+ENDIF
+IF L1 = .F.
+? 'L1 = .F. : yes'
+ELSE
+? 'L1 = .F. : no'
+ENDIF
+IF !L1
+? '!L1 : yes'
+ELSE
+? '!L1 : no'
+ENDIF
+IF LEFT(C,1) = "s"
+? 'LEFT(C,1) = "s" : yes'
+ELSE
+? 'LEFT(C,1) = "s" : no'
+ENDIF
+IF D1 = CTOD("2026-01-02")
+? 'D1 = CTOD("2026-01-02") : yes'
+ELSE
+? 'D1 = CTOD("2026-01-02") : no'
+ENDIF
+IF A = 5 .AND. B = 5
+? 'A = 5 .AND. B = 5 : yes'
+ELSE
+? 'A = 5 .AND. B = 5 : no'
+ENDIF
+FORMULA "IS-I1-END"
+
+FORMULA "IS-I2-BEGIN"
+GO 2
+IF A = -5
+? 'A = -5 : yes'
+ELSE
+? 'A = -5 : no'
+ENDIF
+IF A > -5
+? 'A > -5 : yes'
+ELSE
+? 'A > -5 : no'
+ENDIF
+IF A <> -5
+? 'A <> -5 : yes'
+ELSE
+? 'A <> -5 : no'
+ENDIF
+IF NN = -1
+? 'NN = -1 : yes'
+ELSE
+? 'NN = -1 : no'
+ENDIF
+IF X = -0.5
+? 'X = -0.5 : yes'
+ELSE
+? 'X = -0.5 : no'
+ENDIF
+IF A - 4 = 1
+? 'A - 4 = 1 : yes'
+ELSE
+? 'A - 4 = 1 : no'
+ENDIF
+IF A * 2 = 10
+? 'A * 2 = 10 : yes'
+ELSE
+? 'A * 2 = 10 : no'
+ENDIF
+IF A + 0 = B
+? 'A + 0 = B : yes'
+ELSE
+? 'A + 0 = B : no'
+ENDIF
+IF A = B - 1
+? 'A = B - 1 : yes'
+ELSE
+? 'A = B - 1 : no'
+ENDIF
+IF (A - 4) = 1
+? '(A - 4) = 1 : yes'
+ELSE
+? '(A - 4) = 1 : no'
+ENDIF
+IF -A = 5
+? '-A = 5 : yes'
+ELSE
+? '-A = 5 : no'
+ENDIF
+IF C = "x-y"
+? 'C = "x-y" : yes'
+ELSE
+? 'C = "x-y" : no'
+ENDIF
+IF A IN (5,9)
+? 'A IN (5,9) : yes'
+ELSE
+? 'A IN (5,9) : no'
+ENDIF
+IF NN IS NULL
+? 'NN IS NULL : yes'
+ELSE
+? 'NN IS NULL : no'
+ENDIF
+IF NN <> 5
+? 'NN <> 5 : yes'
+ELSE
+? 'NN <> 5 : no'
+ENDIF
+IF .NOT. NN = 5
+? '.NOT. NN = 5 : yes'
+ELSE
+? '.NOT. NN = 5 : no'
+ENDIF
+IF L1 = .F.
+? 'L1 = .F. : yes'
+ELSE
+? 'L1 = .F. : no'
+ENDIF
+IF !L1
+? '!L1 : yes'
+ELSE
+? '!L1 : no'
+ENDIF
+IF LEFT(C,1) = "s"
+? 'LEFT(C,1) = "s" : yes'
+ELSE
+? 'LEFT(C,1) = "s" : no'
+ENDIF
+IF D1 = CTOD("2026-01-02")
+? 'D1 = CTOD("2026-01-02") : yes'
+ELSE
+? 'D1 = CTOD("2026-01-02") : no'
+ENDIF
+IF A = 5 .AND. B = 5
+? 'A = 5 .AND. B = 5 : yes'
+ELSE
+? 'A = 5 .AND. B = 5 : no'
+ENDIF
+FORMULA "IS-I2-END"
+
+FORMULA "IS-I3-BEGIN"
+GO 3
+IF A = -5
+? 'A = -5 : yes'
+ELSE
+? 'A = -5 : no'
+ENDIF
+IF A > -5
+? 'A > -5 : yes'
+ELSE
+? 'A > -5 : no'
+ENDIF
+IF A <> -5
+? 'A <> -5 : yes'
+ELSE
+? 'A <> -5 : no'
+ENDIF
+IF NN = -1
+? 'NN = -1 : yes'
+ELSE
+? 'NN = -1 : no'
+ENDIF
+IF X = -0.5
+? 'X = -0.5 : yes'
+ELSE
+? 'X = -0.5 : no'
+ENDIF
+IF A - 4 = 1
+? 'A - 4 = 1 : yes'
+ELSE
+? 'A - 4 = 1 : no'
+ENDIF
+IF A * 2 = 10
+? 'A * 2 = 10 : yes'
+ELSE
+? 'A * 2 = 10 : no'
+ENDIF
+IF A + 0 = B
+? 'A + 0 = B : yes'
+ELSE
+? 'A + 0 = B : no'
+ENDIF
+IF A = B - 1
+? 'A = B - 1 : yes'
+ELSE
+? 'A = B - 1 : no'
+ENDIF
+IF (A - 4) = 1
+? '(A - 4) = 1 : yes'
+ELSE
+? '(A - 4) = 1 : no'
+ENDIF
+IF -A = 5
+? '-A = 5 : yes'
+ELSE
+? '-A = 5 : no'
+ENDIF
+IF C = "x-y"
+? 'C = "x-y" : yes'
+ELSE
+? 'C = "x-y" : no'
+ENDIF
+IF A IN (5,9)
+? 'A IN (5,9) : yes'
+ELSE
+? 'A IN (5,9) : no'
+ENDIF
+IF NN IS NULL
+? 'NN IS NULL : yes'
+ELSE
+? 'NN IS NULL : no'
+ENDIF
+IF NN <> 5
+? 'NN <> 5 : yes'
+ELSE
+? 'NN <> 5 : no'
+ENDIF
+IF .NOT. NN = 5
+? '.NOT. NN = 5 : yes'
+ELSE
+? '.NOT. NN = 5 : no'
+ENDIF
+IF L1 = .F.
+? 'L1 = .F. : yes'
+ELSE
+? 'L1 = .F. : no'
+ENDIF
+IF !L1
+? '!L1 : yes'
+ELSE
+? '!L1 : no'
+ENDIF
+IF LEFT(C,1) = "s"
+? 'LEFT(C,1) = "s" : yes'
+ELSE
+? 'LEFT(C,1) = "s" : no'
+ENDIF
+IF D1 = CTOD("2026-01-02")
+? 'D1 = CTOD("2026-01-02") : yes'
+ELSE
+? 'D1 = CTOD("2026-01-02") : no'
+ENDIF
+IF A = 5 .AND. B = 5
+? 'A = 5 .AND. B = 5 : yes'
+ELSE
+? 'A = 5 .AND. B = 5 : no'
+ENDIF
+FORMULA "IS-I3-END"
+
+FORMULA "IS-I4-BEGIN"
+COUNT FOR A = -5
+COUNT FOR A > -5
+COUNT FOR A <> -5
+COUNT FOR NN = -1
+COUNT FOR X = -0.5
+COUNT FOR A - 4 = 1
+COUNT FOR A * 2 = 10
+COUNT FOR A + 0 = B
+COUNT FOR A = B - 1
+COUNT FOR (A - 4) = 1
+COUNT FOR -A = 5
+COUNT FOR C = "x-y"
+COUNT FOR A IN (5,9)
+COUNT FOR NN IS NULL
+COUNT FOR NN <> 5
+COUNT FOR .NOT. NN = 5
+COUNT FOR L1 = .F.
+COUNT FOR !L1
+COUNT FOR LEFT(C,1) = "s"
+COUNT FOR D1 = CTOD("2026-01-02")
+COUNT FOR A = 5 .AND. B = 5
+FORMULA "IS-I4-END"
+
+FORMULA "IS-I5-BEGIN"
+GO 1
+IF NOFIELD = 5
+? 'NOFIELD = 5 : yes'
+ELSE
+? 'NOFIELD = 5 : no'
+ENDIF
+IF A =< 5
+? 'A =< 5 : yes'
+ELSE
+? 'A =< 5 : no'
+ENDIF
+IF A = 5 .AND. NOFIELD = 1
+? 'A = 5 .AND. NOFIELD = 1 : yes'
+ELSE
+? 'A = 5 .AND. NOFIELD = 1 : no'
+ENDIF
+IF A = 5
+? 'A = 5 : yes'
+ELSE
+? 'A = 5 : no'
+ENDIF
+FORMULA "IS-I5-END"
+
+FORMULA "IS-I6-BEGIN"
+GO 2
+IF C = "abc"
+? 'C = "abc" : yes'
+ELSE
+? 'C = "abc" : no'
+ENDIF
+IF C = "ABC"
+? 'C = "ABC" : yes'
+ELSE
+? 'C = "ABC" : no'
+ENDIF
+IF C = abc
+? 'C = abc : yes'
+ELSE
+? 'C = abc : no'
+ENDIF
+IF "abc" = C
+? '"abc" = C : yes'
+ELSE
+? '"abc" = C : no'
+ENDIF
+IF C <> "abc"
+? 'C <> "abc" : yes'
+ELSE
+? 'C <> "abc" : no'
+ENDIF
+FORMULA "IS-I6-END"
+
+FORMULA "IS-I7-BEGIN"
+GO 3
+WHILE A = -5
+? 'WHILE on row'
+? ID
+ENDWHILE
+GO 2
+UNTIL A < -4
+? 'UNTIL on row'
+? ID
+ENDUNTIL
+TOP
+BROWSE FOR A = -5 ALL QUIET
+FORMULA "IS-I7-END"
+
+CLOSE ALL
+ERASE TABLE ISFIX CONFIRM
+
+FORMULA "IS-I8-BEGIN"
+IF 1 = 1
+? '1 = 1 : yes'
+ELSE
+? '1 = 1 : no'
+ENDIF
+IF 2 > 3
+? '2 > 3 : yes'
+ELSE
+? '2 > 3 : no'
+ENDIF
+IF -1 < 0
+? '-1 < 0 : yes'
+ELSE
+? '-1 < 0 : no'
+ENDIF
+IF 1 + 1 = 2
+? '1 + 1 = 2 : yes'
+ELSE
+? '1 + 1 = 2 : no'
+ENDIF
+IF .T. .AND. .F.
+? '.T. .AND. .F. : yes'
+ELSE
+? '.T. .AND. .F. : no'
+ENDIF
+IF EOF()
+? 'EOF() : yes'
+ELSE
+? 'EOF() : no'
+ENDIF
+FORMULA "IS-I8-END"
+FORMULA "IS-END"

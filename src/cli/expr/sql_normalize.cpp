@@ -27,6 +27,7 @@ enum class Tok {
     Identifier,   // field names, bare values (no spaces)
     Number,       // 123, 45.67
     String,       // 'abc' or "abc"
+    Logical,      // .T. .F. TRUE FALSE, when the caller keeps them
     LParen,       // (
     RParen,       // )
     OpEQ,         // =
@@ -44,6 +45,7 @@ enum class Tok {
 struct Token {
     Tok kind{};
     std::string text;   // original text (for Identifier/String/Number)
+    bool field = false; // an Identifier the caller says is a field
 };
 
 static inline bool is_ident_start(char c) {
@@ -70,7 +72,8 @@ static Token make_kw_or_ident(std::string word) {
     return {Tok::Identifier, word};
 }
 
-static std::vector<Token> tokenize(const std::string& s) {
+static std::vector<Token> tokenize(const std::string& s, bool keep_logicals,
+                                   const std::function<bool(const std::string&)>& is_field) {
     std::vector<Token> out;
     size_t i = 0, n = s.size();
 
@@ -103,12 +106,26 @@ static std::vector<Token> tokenize(const std::string& s) {
             continue;
         }
 
+        // .T. / .F.
+        if (keep_logicals && c == '.' && i + 2 < n && s[i+2] == '.' &&
+            std::string("TtFf").find(s[i+1]) != std::string::npos) {
+            push(Tok::Logical, up(s.substr(i, 3)));
+            i += 3;
+            continue;
+        }
+
         // Identifier / bare value
         if (is_ident_start(c)) {
             size_t j = i + 1;
             while (j < n && is_ident_char(s[j])) ++j;
             std::string word = s.substr(i, j - i);
-            out.push_back(make_kw_or_ident(word));
+            const std::string U = up(word);
+            if (keep_logicals && (U == "TRUE" || U == "FALSE")) push(Tok::Logical, U);
+            else {
+                out.push_back(make_kw_or_ident(word));
+                Token& t = out.back();
+                t.field = is_field && t.kind == Tok::Identifier && is_field(word);
+            }
             i = j;
             continue;
         }
@@ -155,7 +172,8 @@ static std::vector<Token> tokenize(const std::string& s) {
 // ---------------------------- Normalization -------------------------------
 
 static bool is_value_token(const Token& t) {
-    return t.kind == Tok::String || t.kind == Tok::Number || t.kind == Tok::Identifier;
+    return t.kind == Tok::String || t.kind == Tok::Number || t.kind == Tok::Identifier ||
+           t.kind == Tok::Logical;
 }
 static std::string render_ident_field(const std::string& ident) {
     return up(ident);
@@ -194,10 +212,12 @@ static std::string normalize_quoted(std::string qtext) {
 static std::string render_value(const Token& t) {
     switch (t.kind) {
         case Tok::String:     return normalize_quoted(t.text);
-        case Tok::Number:     return t.text;
+        case Tok::Number:
+        case Tok::Logical:    return t.text;
         case Tok::Identifier: {
             // bare identifiers on RHS -> treat as strings (double-quoted + upcase)
             std::string U = up(t.text);
+            if (t.field) return U;
             std::string out; out.reserve(U.size()+2);
             out.push_back('"'); out += U; out.push_back('"');
             return out;
@@ -309,6 +329,7 @@ static std::string normalize_tokens(const std::vector<Token>& toks) {
             }
 
             case Tok::Number:
+            case Tok::Logical:
             case Tok::String:
                 out << render_value(t); eat(); break;
 
@@ -340,7 +361,8 @@ static std::string consume_simple_expr(const std::vector<Token>& toks, size_t& i
         switch (t.kind) {
             case Tok::Identifier: out << up(t.text); break;
             case Tok::String:
-            case Tok::Number:     out << render_value(t); break;
+            case Tok::Number:
+            case Tok::Logical:    out << render_value(t); break;
             case Tok::OpEQ: out << " = ";  break;
             case Tok::OpNE: out << " <> "; break;
             case Tok::OpGT: out << " > ";  break;
@@ -365,7 +387,12 @@ static std::string consume_simple_expr(const std::vector<Token>& toks, size_t& i
 // ------------------------------- Public API --------------------------------
 
 std::string sql_to_dottalk_where(const std::string& input) {
-    auto toks = tokenize(input);
+    return sql_to_dottalk_where(input, /*keep_logicals=*/false, {});
+}
+
+std::string sql_to_dottalk_where(const std::string& input, bool keep_logicals,
+                                 const std::function<bool(const std::string&)>& is_field) {
+    auto toks = tokenize(input, keep_logicals, is_field);
     std::string s = normalize_tokens(toks);
 
     // Safety: coerce any stray "==" to "=" (doesn't touch >=, <=).
