@@ -52,12 +52,18 @@ edit the PR body. The note is advice; the owner still decides by merging.
 | --- | --- |
 | P1 | Cloud threads push lane branches and open PRs themselves (gh); Grimwood agents push from their lane worktree. Scripts remain for Grimwood-only steps. |
 | P2 | `deraldg/x64base` is public, so lane branches are public before review. Accepted; nothing private ever rides a branch. |
-| P3 | No bypass on the `development` ruleset, not even for the owner. Every AI that uses the owner's token is the admin to GitHub, so an owner bypass would be theirs too. |
+| P3 | Changed for `development` 2026-12-24 (owner: "there needs to be an admin override"): the repository admin may bypass that ruleset, for pull requests only; direct pushes stay refused. Every AI that uses the owner's token is the admin to GitHub, so it has the override too: see "The admin override" below. `main` still has no bypass. Until then the 2026-12-10 ruling was no bypass, not even for the owner. |
 | P4 | Merge commits only (squash and rebase off). Docs and memory cite branch commit hashes; squash and rebase would rewrite them. |
 | P5 | AIF-186 M-a reopened: a development-topic worktree may push its OWN lane branch (role guard). |
-| P6 | No required status checks yet; the gate table in the body is the evidence. Revisit once the Windows CI build is green. |
+| P6 | Changed 2026-12-24 (issue 22): `build-msvc`, `Ubuntu / GCC core` and `Repository policy` must be green before a PR merges into `development`. `Windows / MSVC core` reports only. A PR need not contain the newest `development`. The gate table is still required in the body. Until then no check was required. |
 | P7 | Lane branches are deleted automatically after merge. |
 | P8 | Scope: x64base `development` and `main`. dottalkpp already has its ruleset. The site branch `codex/lean-sites-publish` joins at the next site review. |
+
+### The admin override
+
+An AI never uses the override on its own judgment. It is used only when the owner
+says so for that one pull request; a yes for one PR does not carry to the next.
+A red or stuck check is otherwise fixed or waited for.
 
 ## Branch names
 
@@ -278,7 +284,8 @@ that would stop `Sync-Development` (stale, already on development, or a hook fil
   Full process: `AI_PORTAL.md`, section "The Conch".
 * GitHub ruleset on `development` (after the tooling PR merges): no deletion,
   no force push, PR required, 0 approvals (a one-owner repo cannot approve its
-  own PR), merge commits only, no bypass.
+  own PR), merge commits only, three required checks (P6), and an admin override
+  for pull requests only (P3).
 
 ## Promotion to main
 
