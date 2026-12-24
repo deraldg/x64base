@@ -2,6 +2,20 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## 0.3.12 -- unreleased
+
+- **Fixed: a DBeaver connection marked read-only connects** (AIF-177). DBeaver
+  adds a `ReadOnly` option to the connection string, and the driver refused it as
+  unknown. `READONLY=1` (or `TRUE`, `YES`, `ON`) now makes the connection
+  read-only, even when `ACCESS=READWRITE` is in the string or in the data source.
+  `READONLY=0` changes nothing: writes still need `ACCESS=READWRITE`.
+- **New: `SQLStatistics` lists a table's UNIQUE keys**, one row per field in key
+  order, after the PRIMARY key. Up to 0.3.11 only a one-field PRIMARY key was
+  listed; a PRIMARY key of several fields is listed too now. Index tags (CDX,
+  CNX, INX) are still not listed.
+- `SQLGetConnectAttr` with no buffer returns the length. It failed with `HY009`,
+  which DBeaver logged at every connect.
+
 ## 0.3.11 -- a repeated key is refused
 
 Windows and Linux together, one version number and the same features. The

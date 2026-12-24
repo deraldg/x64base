@@ -78,6 +78,7 @@ DRIVER={x64base ODBC (experimental)};DATABASE=D:\code\ccode\dottalkpp\data\DBF;A
 | `DRIVER` | the registered name above |
 | `DATABASE` (or `DBQ`) | the folder that holds the tables |
 | `ACCESS` | `READONLY` (the default) or `READWRITE`. Anything else, or the key twice, is refused, as is any other key. |
+| `READONLY` | 0.3.12 and later. `1`, `TRUE`, `YES` or `ON` makes the connection read-only, over any `ACCESS`. `0`, `FALSE`, `NO` or `OFF` changes nothing. DBeaver adds it for a connection marked read-only; up to 0.3.11 such a connection was refused. |
 
 **A connection is read-only unless it says `ACCESS=READWRITE`.** On a
 read-only connection INSERT, UPDATE and DELETE are refused `25006`
@@ -131,7 +132,7 @@ send them); a non-empty one is refused, never ignored.
 | Access (linked tables, 64-bit) | `ODBC;DSN=x64dev;` | link, edit, add (key minted), delete, dates, memos, pass-through SQL, rollback | a table with no PRIMARY key links read-only until Access is told a unique column (a pseudo-index) |
 | LibreOffice Base | ODBC, DSN `x64dev` | connect, list tables, read, UPDATE, INSERT (key minted) | measured headless, and in the Base table view: edit a cell, add a row (ID shown as AutoField, minted on save) |
 | DBeaver Community | none | | no ODBC in the Community edition (paid editions, or a commercial JDBC-ODBC bridge); recorded as a gap |
-| DBeaver Enterprise 26.3.0 | its own JDBC-ODBC bridge, User DSN `x64base_cascade` written to the registry (section 3, "A named data source"; there is no ConfigDSN, so `Add-OdbcDsn` fails with installer error 6) | nolmdb: lists all 60 tables of the sample folder with their indexes, COUNT(*) per table, GL_Journal debit and credit totals 14,794.75 each. lmdb (DSN `x64base_cascade_lmdb`): lists all 60 tables with their indexes (PRIMARY on `t_primary.ID`, Index Type "Other"); counts and totals not re-run | needs `SQLFetchScroll`, added after 0.3.3 (candidate 0.3.4): the bridge reads every row with it, and 0.3.3 fails IM001 "Driver does not support this function" on every row read. Leave the user name and password empty: non-empty credentials are refused |
+| DBeaver Enterprise 26.3.0 | its own JDBC-ODBC bridge, User DSN `x64base_cascade` written to the registry (section 3, "A named data source"; there is no ConfigDSN, so `Add-OdbcDsn` fails with installer error 6) | nolmdb: lists all 60 tables of the sample folder with their indexes, COUNT(*) per table, GL_Journal debit and credit totals 14,794.75 each. lmdb (DSN `x64base_cascade_lmdb`): lists all 60 tables with their indexes (PRIMARY on `t_primary.ID`, Index Type "Other"); counts and totals not re-run | needs `SQLFetchScroll`, added after 0.3.3 (candidate 0.3.4): the bridge reads every row with it, and 0.3.3 fails IM001 "Driver does not support this function" on every row read. Leave the user name and password empty: non-empty credentials are refused. Up to 0.3.11, a connection marked read-only does not connect (section 3, `READONLY`) |
 | SQL Server 2022 | linked server `CASCADE_X64` over MSDASQL, in process, DSN-less provider string (see "SQL Server linked server" below) | OPENQUERY counts on all 43 Cascade tables, joins and aggregates; with 0.3.3: four-part counts, TOP 3, a four-part join and WHERE | `sp_columns_ex` returns no rows (an MSDASQL limit, below); out of process (`AllowInProcess` 0) fails "Access denied" (7399/7301) and OPENQUERY 7350 |
 
 Scripts: `tools\odbc_inspect\clients\` (see the README there).
@@ -393,6 +394,9 @@ finishes it the next time the table is opened.
 
 ## 8. Indexes
 
+- `SQLStatistics` tells a client which keys a table has: the PRIMARY key, as an
+  index named `PRIMARY`, and from 0.3.12 each UNIQUE key by its own name, one row
+  per field in key order. Index tags (CDX, CNX, INX) are not listed.
 - A table's **CNX** index is kept current by every ODBC write, every tag at
   once, when the CNX is where the engine looks for it: beside the table, in an
   `indexes` folder beside it, or under the data root's `indexes` folder. A CNX

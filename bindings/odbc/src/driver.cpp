@@ -210,8 +210,9 @@ wtext trim(wtext s) {
     return s.substr(first, s.find_last_not_of(u" \t\r\n") - first + 1);
 }
 bool parse(const wtext& input, wtext& root, wtext& driver, bool& read_write,
-           wtext& dsn, bool& seen_access) {
-    bool seen_root = false, seen_driver = false, seen_dsn = false;
+           wtext& dsn, bool& seen_access, bool& read_only) {
+    bool seen_root = false, seen_driver = false, seen_dsn = false, seen_read_only = false;
+    read_only = false;
     seen_access = false;
     read_write = false;
     if (input.find(u'\0') != wtext::npos) return false;
@@ -254,6 +255,14 @@ bool parse(const wtext& input, wtext& root, wtext& driver, bool& read_write,
             for (auto& c : value) c = x64text::upper_ascii(c);
             if (value != u"READONLY" && value != u"READWRITE") return false;
             seen_access = true; read_write = value == u"READWRITE";
+        } else if (key == u"READONLY") {
+            // DBeaver adds it for a connection marked read-only. It can only take
+            // write access away: a false value grants nothing.
+            if (seen_read_only) return false;
+            for (auto& c : value) c = x64text::upper_ascii(c);
+            const bool yes = value == u"1" || value == u"TRUE" || value == u"YES" || value == u"ON";
+            if (!yes && value != u"0" && value != u"FALSE" && value != u"NO" && value != u"OFF") return false;
+            seen_read_only = true; read_only = yes;
         } else if (key == u"DSN") {
             // WM-11 (AIF-177): LibreOffice Base connects by DSN name; its keys
             // are read from ODBC.INI after the parse (resolve_dsn).
@@ -658,17 +667,18 @@ X64_ODBC_API SQLDriverConnectW(SQLHDBC id, SQLHWND, SQLWCHAR* input, SQLSMALLINT
         const auto n = length == SQL_NTS ? x64text::sql_len(input, 8193) : static_cast<size_t>(length);
         if (n > 8192) return fail(&h, "HY090", u"Connection string exceeds development limit");
         wtext root, driver, dsn;
-        bool read_write = false, seen_access = false;
-        if (!parse(x64text::from_sql(input, n), root, driver, read_write, dsn, seen_access))
-            return fail(&h, "HY000", u"Expected DRIVER and one DATABASE, or DSN, optionally ACCESS=READONLY|READWRITE; unknown options are refused");
+        bool read_write = false, seen_access = false, read_only = false;
+        if (!parse(x64text::from_sql(input, n), root, driver, read_write, dsn, seen_access, read_only))
+            return fail(&h, "HY000", u"Expected DRIVER and one DATABASE, or DSN, optionally ACCESS=READONLY|READWRITE and READONLY=0|1; unknown options are refused");
         if (!dsn.empty() && !resolve_dsn(dsn, root, read_write, seen_access))
             return fail(&h, "HY000", u"The DSN must name one DATABASE, and ACCESS (if set) must be READONLY or READWRITE");
+        if (read_only) read_write = false;   // over ACCESS, in the string or the DSN
         std::unique_ptr<x64odbc::Session> session;
         try { session = std::make_unique<x64odbc::Session>(std::filesystem::path(root), read_write); }
         catch (const x64odbc::Error&) { return fail(&h, "08001", u"Cannot open data root"); }
         const auto result = text(&h, (dsn.empty() ? u"DRIVER=" + brace(driver) : u"DSN=" + brace(dsn)) +
                                      u";DATABASE=" + brace(root) + u";" +
-                                     (read_write ? u"ACCESS=READWRITE;" : u""), output, capacity, output_length);
+                                     (read_write ? u"ACCESS=READWRITE;" : read_only ? u"READONLY=1;" : u""), output, capacity, output_length);
         if (result == SQL_ERROR) return result;
         session->set_manual_commit(!h.autocommit);
         h.session = std::move(session); return result;
@@ -794,7 +804,7 @@ X64_ODBC_API SQLSetConnectAttrW(SQLHDBC id, SQLINTEGER attr, SQLPOINTER value, S
 X64_ODBC_API SQLGetConnectAttrW(SQLHDBC id, SQLINTEGER attr, SQLPOINTER value, SQLINTEGER, SQLINTEGER* length) {
     DriverTrace trace("SQLGetConnectAttrW",SQL_HANDLE_DBC,id);
     return call(id, SQL_HANDLE_DBC, [&](Handle& h) -> SQLRETURN {
-        if (!value) return fail(&h, "HY009", u"Null attribute output");
+        if (!value && !length) return fail(&h, "HY009", u"Null attribute output");
         SQLUINTEGER result{};
         if (attr == X64_ATTR_BLANK_AS_NULL) result=h.blank_as_null ? 1 : 0;
         else if (attr == SQL_ATTR_ACCESS_MODE)
@@ -806,7 +816,10 @@ X64_ODBC_API SQLGetConnectAttrW(SQLHDBC id, SQLINTEGER attr, SQLPOINTER value, S
             const auto message=u"Connection attribute "+x64text::number(attr)+u" is not implemented";
             return fail(&h, "HYC00", message.c_str());
         }
-        *static_cast<SQLUINTEGER*>(value) = result; if (length) *length = sizeof(result); return SQL_SUCCESS;
+        // DBeaver's bridge asks for the length first, with no buffer.
+        if (value) *static_cast<SQLUINTEGER*>(value) = result;
+        if (length) *length = sizeof(result);
+        return SQL_SUCCESS;
     });
 }
 X64_ODBC_API SQLGetDiagRecW(SQLSMALLINT type, SQLHANDLE id, SQLSMALLINT record, SQLWCHAR* state,
@@ -1841,7 +1854,9 @@ X64_ODBC_API SQLSpecialColumnsW(SQLHSTMT id, SQLUSMALLINT kind, SQLWCHAR* catalo
 }
 
 // WM-11 (AIF-177): Access reads a linked table's indexes to find its unique
-// key. Reported: the declared PRIMARY key, as a unique index named PRIMARY.
+// key. Reported: the declared PRIMARY key, as a unique index named PRIMARY and
+// always first (Access takes the first unique index it is given), then the
+// table's UNIQUE keys (SYSKEY) by name, one row per field.
 // Index tags (CNX/CDX/INX) are not reported yet; a gap, not a refusal.
 X64_ODBC_API SQLStatisticsW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog_len, SQLWCHAR* schema, SQLSMALLINT schema_len,
                             SQLWCHAR* table, SQLSMALLINT table_len, SQLUSMALLINT unique, SQLUSMALLINT reserved) {
@@ -1866,10 +1881,10 @@ X64_ODBC_API SQLStatisticsW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog_
         for (const auto& name:sorted_tables(*session)) {
             if (!same_name(name,tab.text)) continue;
             try {
-                for (const auto& fi:session->describe_table(name))
-                    if (fi.primary)
-                        catalog_row(r,{std::nullopt,std::nullopt,name,number(SQL_FALSE),std::nullopt,std::string("PRIMARY"),
-                            number(SQL_INDEX_OTHER),number(1),fi.name,std::string("A"),std::nullopt,std::nullopt,std::nullopt});
+                for (const auto& key:session->unique_keys(name))
+                    for (size_t i=0;i<key.fields.size();++i)
+                        catalog_row(r,{std::nullopt,std::nullopt,name,number(SQL_FALSE),std::nullopt,key.name,
+                            number(SQL_INDEX_OTHER),number(SQLLEN(i+1)),key.fields[i],std::string("A"),std::nullopt,std::nullopt,std::nullopt});
             } catch (const x64odbc::Error&) {
                 h.diagnostics.push_back({"01000",u"Table could not be described: "+widen(name)});
             }

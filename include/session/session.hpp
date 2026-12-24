@@ -51,6 +51,12 @@ struct FieldInfo {
     std::string column_def;   // the field's DEFAULT rule in COLUMN_DEF form, "" for none (AIF-184 RD3)
 };
 
+// DQ-0149: one key no two rows may share, its fields in key order.
+struct UniqueKey {
+    std::string name;                  // "PRIMARY", or the UNIQUE key's own name
+    std::vector<std::string> fields;
+};
+
 // AIF-201 / AIF-196 (XWP 1.1 META kind 6): every display hint DESCRIBE reports
 // for one field, derived ones included, each with its provenance. The same
 // reader DESCRIBE and the GUI use (describe_fields + the display catalog).
@@ -138,6 +144,8 @@ public:
     std::vector<std::string> list_tables();
     // Header facts for one table; throws Error like open_table on a bad name.
     std::vector<FieldInfo> describe_table(const std::string& name);
+    // The PRIMARY key first when there is one, then the UNIQUE keys by name.
+    std::vector<UniqueKey> unique_keys(const std::string& name);
     std::vector<DisplayInfo> describe_display(const std::string& name);
     void disconnect() noexcept;
 private:
