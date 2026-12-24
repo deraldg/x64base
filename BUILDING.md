@@ -79,30 +79,59 @@ library is a separate download that the command loads when it is used:
 
 ## Build it on Linux or WSL
 
-Use the wrapper. It is the maintained Linux lane and it does three things a
-bare `cmake --preset` does not: it configures `wsl-lean` only on the first run,
-it stages the built binary into `dottalkpp/bin-wsl-lean/`, and it warns you when
-a source file is newer than the binary it just staged.
+You need git, a C++ compiler, CMake >= 3.21, Ninja and Python 3, plus the tools
+vcpkg uses to fetch and build the packages. On Ubuntu:
 
 ```bash
-./wslbuild.sh                      # configure if needed, build dottalkpp, stage it
-./wslbuild.sh xbase                # build one target
-./wslbuild.sh dottalkpp -r         # build, then run over dottalkpp/data
-./wslbuild.sh dottalkpp -t IDXDIFF # build, then REGRESSION RUN IDXDIFF
-./wslbuild.sh dottalkpp -a         # build, then REGRESSION ALL
+sudo apt-get install -y git build-essential cmake ninja-build python3 \
+  curl zip unzip tar pkg-config autoconf autoconf-archive automake libtool
 ```
 
-`VCPKG_ROOT` defaults to `$HOME/vcpkg`; export it if vcpkg lives elsewhere.
-The first configure installs four base packages -- libsodium, lmdb,
-nlohmann-json and sqlite3. Turbo Vision and wxWidgets are NOT installed on this
-lane: `vcpkg.json` declares them behind the `tv` and `wx` features, and
-`wsl-lean` requests only `index`.
+You also need a full (not shallow) clone of vcpkg, bootstrapped: `vcpkg.json`
+pins a specific vcpkg commit, which has to be in that clone's history.
+
+**First build in a fresh clone.** Configure once by hand, from the repository
+root, then run the wrapper:
+
+```bash
+export VCPKG_ROOT="$HOME/vcpkg"    # or wherever your vcpkg checkout is
+cmake --preset wsl-lean -DVCPKG_MANIFEST_INSTALL=ON
+bash ./wslbuild.sh
+```
+
+The first `cmake` line installs four base packages -- libsodium, lmdb,
+nlohmann-json and sqlite3. It is needed because the `wsl-lean` preset turns
+package installation off to keep repeat configures fast. Without it, configure
+stops with `Could not find a package configuration file provided by
+"unofficial-lmdb"`, and running the wrapper again then fails with
+`loading 'build.ninja': No such file or directory`. The same `cmake` line
+repairs a build folder left in that state. Run it again after `vcpkg.json`
+changes or if you delete `build-wsl-lean/`.
+
+Turbo Vision and wxWidgets are NOT installed on this lane: `vcpkg.json` declares
+them behind the `tv` and `wx` features, and `wsl-lean` requests only `index`.
+
+**After that, use the wrapper.** It is the maintained Linux lane: it builds, it
+stages the built binary into `dottalkpp/bin-wsl-lean/`, and it warns you when a
+source file is newer than the binary it just staged. It uses `$HOME/vcpkg` when
+`VCPKG_ROOT` is not set.
+
+```bash
+bash ./wslbuild.sh                      # build dottalkpp, stage it
+bash ./wslbuild.sh xbase                # build one target
+bash ./wslbuild.sh dottalkpp -r         # build, then run over dottalkpp/data
+bash ./wslbuild.sh dottalkpp -t IDXDIFF # build, then REGRESSION RUN IDXDIFF
+bash ./wslbuild.sh dottalkpp -a         # build, then REGRESSION ALL
+```
+
+The commands start with `bash` because these scripts are not marked executable
+in git; in a fresh clone `./wslbuild.sh` stops with `Permission denied`.
 
 To run a binary you already built, without rebuilding:
 
 ```bash
-./wslrun.sh            # newest staged Linux binary, over dottalkpp/data
-./datarun.sh           # same, but re-stages into dottalkpp/bin first
+bash ./wslrun.sh       # newest staged Linux binary, over dottalkpp/data
+bash ./datarun.sh      # same, but re-stages into dottalkpp/bin first
 ```
 
 Both name the binary they chose before running it. If that path is not the tree
