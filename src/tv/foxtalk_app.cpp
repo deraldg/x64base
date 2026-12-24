@@ -56,6 +56,7 @@
 #include "tv/foxtalk_util.hpp"
 #include "tv/foxtalk_workspace_window.hpp"
 #include "xbase.hpp"
+#include "../cli/init_script_runner.hpp"
 
 // externs from your shell
 extern "C" xbase::XBaseEngine* shell_engine();
@@ -738,6 +739,18 @@ bool isNestedTvCommand(const std::string& cmd)
            cmd == "BROWSETUI";
 }
 
+// These read their answers from the keyboard at their own prompt. Here the
+// screen owns the keyboard, so they would wait forever behind it.
+bool isConsolePromptCommand(const std::string& cmd, const std::string& args)
+{
+    if (args == "USAGE")
+        return false;
+    return cmd == "BROWSER" ||
+           cmd == "SIMPLEBROWSER" ||
+           cmd == "SMARTBROWSER" ||
+           (cmd == "TALK" && args.empty());
+}
+
 bool isSubappExitCommand(const std::string& cmd)
 {
     return cmd == "EXIT" ||
@@ -891,6 +904,16 @@ void TFoxtalkApp::executeCommandLine(const std::string& line)
         if (isNestedTvCommand(cmd)) {
             std::cout << cmd << " is not launched from inside ArcticTalk. Use the outer CLI unless this app is explicitly integrated.\n";
             showMessage("Nested TVision app blocked inside ArcticTalk.");
+            return;
+        }
+
+        if (isConsolePromptCommand(cmd, restUpper)) {
+            if (cmd == "TALK")
+                std::cout << "TALK by itself opens a prompt that ArcticTalk cannot pass keys to. Type TALK and your question on one line.\n";
+            else
+                std::cout << cmd << " asks for keys at its own prompt, which ArcticTalk cannot pass on. Use BROWSETV here, or run "
+                          << cmd << " from the DotTalk++ prompt.\n";
+            showMessage(cmd + " needs the DotTalk++ prompt.");
             return;
         }
 
@@ -1306,6 +1329,12 @@ bool TFoxtalkApp::dispatchMenu(int id)
         return true;
     };
 
+    // The startup .ini files sit beside the program, whatever folder it was
+    // started from.
+    auto binFile = [](const char* name) -> std::string {
+        return (dottalk::startup::get_executable_dir() / name).string();
+    };
+
     auto editDialog = [this]() -> bool {
         if (openTextEditorDialog())
             showMessage("Editor opened.");
@@ -1334,7 +1363,7 @@ bool TFoxtalkApp::dispatchMenu(int id)
         case cmFind:           return prefill("FIND ");
         case cmLocate:         return prefill("LOCATE FOR ");
         case cmWhere:          return prefill("WHERE ");
-        case cmWhereClear:     return run("SET FILTER TO");
+        case cmWhereClear:       return run("SETFILTER TO");
 
         case cmWorkspace:
             showWorkspaceWindow();
@@ -1347,20 +1376,20 @@ bool TFoxtalkApp::dispatchMenu(int id)
         case cmReindex:         return run("REINDEX");
         case cmTagManagerStub:  return info("Tag Manager will become a real dialog after menu validation.");
         case cmOrderInfoStub:   return run("STATUS");
-        case cmSetRelation:     return prefill("SET RELATION TO ");
+        case cmSetRelation:      return prefill("REL ADD ");
         case cmRelRefresh:      return run("REL REFRESH");
-        case cmRelClear:        return run("SET RELATION OFF ALL");
+        case cmRelClear:         return run("REL CLEAR ALL");
         case cmRelBrowserStub:  return prefill("REL ENUM LIMIT 10 ");
         case cmAppend:          return run("APPEND");
-        case cmEdit:            return run("EDIT");
+        case cmEdit:             return run("RECORD");
         case cmDelete:          return run("DELETE");
         case cmRecall:          return run("RECALL");
-        case cmPack:            return run("PACK");
+        case cmPack:             return prefill("PACK");
         case cmTurboPack:       return run("TURBOPACK");
         case cmZapStub:         return info("ZAP is intentionally not run from this menu yet. Type ZAP manually when you mean it.");
         case cmBlankStub:       return run("APPEND_BLANK");
         case cmCalc:            return prefill("CALC ");
-        case cmEval:            return prefill("EVAL ");
+        case cmEval:             return prefill("EVALUATE ");
         case cmHelp:            return run("HELP");
         case cmSelfTest:        return run("/SELFTEST 300");
         case cmHistorySizeStub: return info("History sizing remains fixed for now.");
@@ -1379,15 +1408,14 @@ bool TFoxtalkApp::dispatchMenu(int id)
         case cmFtSysColorGreen:  return run("COLOR GREEN");
         case cmFtSysColorAmber:  return run("COLOR AMBER");
         case cmFtSysShell:       return prefill("! ");
-        case cmFtSysDotScriptX32: return run("DO X32");
-        case cmFtSysDotScriptX64: return run("DO X64");
-        case cmFtSysDotScriptSandbox: return run("DOTSCRIPT sandbox");
-        case cmFtSysDotScriptInit: return prefill("DOTSCRIPT init.ini");
-        case cmFtSysDotScriptShutdown: return prefill("DOTSCRIPT shutdown.ini");
-        case cmFtSysShowDottalkIni: return run("SHOWINI");
-        case cmFtSysEditDottalkIni: return editFile("dottalkpp.ini");
-        case cmFtSysEditInitIni: return editFile("init.ini");
-        case cmFtSysEditShutdownIni: return editFile("shutdown.ini");
+        case cmFtSysDotScriptX32:return run("DO x32");
+        case cmFtSysDotScriptX64:return run("DO x64");
+        case cmFtSysDotScriptInit:return prefill("INIT");
+        case cmFtSysDotScriptShutdown:return prefill("SHUTDOWN");
+        case cmFtSysShowDottalkIni:return run(("SHOWINI PATH \"" + binFile("dottalkpp.ini") + "\"").c_str());
+        case cmFtSysEditDottalkIni:return editFile(binFile("dottalkpp.ini").c_str());
+        case cmFtSysEditInitIni: return editFile(binFile("init.ini").c_str());
+        case cmFtSysEditShutdownIni:return editFile(binFile("shutdown.ini").c_str());
         case cmFtSysEditDotScript: return editDialog();
         case cmFtSysEditScratch: return editFile("");
 
@@ -1417,9 +1445,11 @@ bool TFoxtalkApp::dispatchMenu(int id)
         // Ersatz/demo workflows.
         case cmFtErsatzMcc:      return run("ERSATZ MCC");
         case cmFtErsatzPrompt:   return prefill("ERSATZ ");
+        case cmFtErsatzShow:     return run("ERSATZ");
+        case cmFtErsatzNext:     return run("ERSATZ NEXT");
+        case cmFtErsatzPrev:     return run("ERSATZ PREV");
         case cmFtErsatzWorkspace:return run("WORKSPACE");
-        case cmFtErsatzRelAll:   return run("REL LIST ALL");
-        case cmFtErsatzRecord:   return run("RECORDVIEW");
+        case cmFtErsatzRelAll:   return run("ERSATZ TREE");
 
         // Table/schema/state.
         case cmFtTableStruct:    return run("STRUCT");
@@ -1431,15 +1461,14 @@ bool TFoxtalkApp::dispatchMenu(int id)
         case cmFtTableShow:      return run("SHOW");
         case cmFtTableBufferOn:  return run("TABLE ON");
         case cmFtTableBufferOff: return run("TABLE OFF");
-        case cmFtTableStale:     return run("TABLE STALE");
+        case cmFtTableStale:     return run("TABLE");
         case cmFtTableFresh:     return prefill("TABLE FRESH ");
         case cmFtTableCommit:    return run("COMMIT");
-        case cmFtTableRollback:  return info("ROLLBACK is listed but not confirmed in current shakedowns. Type it manually if you are testing it.");
+        case cmFtTableRollback:  return prefill("ROLLBACK");
 
         // Record/navigation/editing.
         case cmFtRecView:        return run("RECORDVIEW");
         case cmFtRecDisplay:     return run("DISPLAY");
-        case cmFtRecContext:     return run("RECORD");
         case cmFtRecGoto:        return prefill("GOTO ");
         case cmFtRecTop:         return run("TOP");
         case cmFtRecBottom:      return run("BOTTOM");
@@ -1447,11 +1476,11 @@ bool TFoxtalkApp::dispatchMenu(int id)
         case cmFtRecSkipBack:    return run("SKIP -1");
         case cmFtRecAppend:      return run("APPEND");
         case cmFtRecAppendBlank: return run("APPEND_BLANK");
-        case cmFtRecEdit:        return run("EDIT");
+        case cmFtRecEdit:        return run("RECORD");
         case cmFtRecReplace:     return prefill("REPLACE ");
         case cmFtRecDelete:      return run("DELETE");
         case cmFtRecRecall:      return run("RECALL");
-        case cmFtRecPack:        return run("PACK");
+        case cmFtRecPack:        return prefill("PACK");
         case cmFtRecZapSafe:     return info("ZAP is destructive. For now ArcticTalk only reminds you; type ZAP manually if intentional.");
         case cmFtRecLock:        return run("LOCK");
         case cmFtRecUnlock:      return run("UNLOCK");
@@ -1477,32 +1506,22 @@ bool TFoxtalkApp::dispatchMenu(int id)
         case cmFtListSmart:      return run("SMARTLIST");
         case cmFtListSmartFilter:return prefill("SMARTLIST 20 FOR ");
         case cmFtListDisplay:    return run("DISPLAY");
-        case cmFtListCount:      return prefill("COUNT FOR ");
+        case cmFtListCount:      return prefill("COUNT ");
         case cmFtListSum:        return prefill("SUM ");
         case cmFtListAverage:    return prefill("AVERAGE ");
         case cmFtListWhere:      return prefill("WHERE ");
-        case cmFtListSetFilter:  return prefill("SET FILTER TO ");
-        case cmFtListClearFilter:return run("SET FILTER TO");
+        case cmFtListSetFilter:  return prefill("SETFILTER TO ");
+        case cmFtListClearFilter:return run("SETFILTER TO");
         case cmFtListPredHelp:   return run("PREDHELP");
-        case cmFtListPredicates: return run("PREDICATES");
 
         // Browsers.
         case cmFtBrowseCurrent:  return run("BROWSETV");
-        case cmFtBrowseSimple:   return prefill("SIMPLEBROWSER ");
-        case cmFtBrowseSmart:    return prefill("SMARTBROWSER ");
-        case cmFtBrowseText:     return info("BROWSETUI is not launched inside ArcticTalk yet. Use the outer CLI until it is integrated.");
         case cmFtBrowseTv:       return run("BROWSETV ALL");
-        case cmFtBrowseDev:      return run("BROWSER");
         case cmFtBrowseRecord:   return run("RECORDVIEW");
-        case cmFtBrowseChildren: return prefill("SIMPLEBROWSER SHOW CHILDREN LIMIT 20");
-        case cmFtBrowseFor:      return prefill("SIMPLEBROWSER FOR ");
-        case cmFtBrowseOrder:    return prefill("SIMPLEBROWSER ORDER ");
+        case cmFtBrowseChildren: return run("ERSATZ");
 
         // Relations.
-        case cmFtRelSet:         return prefill("SET RELATION TO ");
-        case cmFtRelSetAdd:      return prefill("SET RELATION ADDITIVE TO ");
-        case cmFtRelOffInto:     return prefill("SET RELATION OFF INTO ");
-        case cmFtRelOffAll:      return run("SET RELATION OFF ALL");
+        case cmFtRelOffAll:      return run("REL CLEAR ALL");
         case cmFtRelList:        return run("REL LIST");
         case cmFtRelListAll:     return run("REL LIST ALL");
         case cmFtRelRefresh:     return run("REL REFRESH");
@@ -1524,10 +1543,9 @@ bool TFoxtalkApp::dispatchMenu(int id)
 
         // Functions/expressions.
         case cmFtFuncCalc:       return prefill("CALC ");
-        case cmFtFuncEval:       return prefill("EVAL ");
-        case cmFtFuncCatalog:    return run("EXPFUNCS");
+        case cmFtFuncEval:       return prefill("EVALUATE ");
+        case cmFtFuncCatalog:    return run("HELP FUNCTIONS");
         case cmFtFuncPredHelp:   return run("PREDHELP");
-        case cmFtFuncPredicates: return run("PREDICATES");
         case cmFtFuncUpper:      return prefill("CALC UPPER(\"\")");
         case cmFtFuncDate:       return prefill("CALC DATE()");
         case cmFtFuncNumericHelp:return prefill("HELP ABS");
@@ -1537,7 +1555,7 @@ bool TFoxtalkApp::dispatchMenu(int id)
         case cmFtCmdHelp:        return run("HELP");
         case cmFtCmdFoxHelp:     return run("FOXHELP");
         case cmFtCmdCatalog:     return run("CMDHELP");
-        case cmFtCmdBuildCatalog:return run("CMDHELP BUILD");
+        case cmFtCmdBuildCatalog:return prefill("CMDHELP BUILD");
         case cmFtCmdValidateCatalog:return run("CMDHELPCHK");
         case cmFtCmdArgCheck:    return run("CMDARGCHK");
         case cmFtCmdCommandsHelp:return run("COMMANDSHELP");
@@ -1549,8 +1567,9 @@ bool TFoxtalkApp::dispatchMenu(int id)
         case cmFtCmdSetVarBang:  return prefill("SET VAR! ");
         case cmFtCmdSqlVersion:  return run("SQLVER");
         case cmFtCmdSqlite:      return run("SQLITE");
-        case cmFtCmdSqlExec:     return prefill("SQL ");
         case cmFtCmdSqlSelect:   return prefill("SQLSEL ");
+        case cmFtCmdViewList:    return run("VIEW LIST");
+        case cmFtCmdTalk:        return prefill("TALK ");
 
         // Regression/test surface. Potentially mutating runs require an
         // explicit Enter/Run confirmation from the command bar.
@@ -1566,7 +1585,7 @@ bool TFoxtalkApp::dispatchMenu(int id)
         case cmFtHelpWorkspace:  return run("HELP WORKSPACE");
         case cmFtHelpRelations:  return run("HELP REL");
         case cmFtHelpTuple:      return run("HELP TUPLE");
-        case cmFtHelpBrowser:    return run("HELP SIMPLEBROWSER");
+        case cmFtHelpBrowser:    return run("HELP BROWSETV");
         case cmFtHelpKeys:       return info("Keys: Enter/Run executes | Up/Down history | F10 Menu | Ctrl-Q Command | F2 Output | F3 Record | F4 Workspace | F6/Shift-F6 Next/previous window | Alt-Z/Ctrl-F5 Command | Alt-O/Ctrl-F6 Output | Alt-X closes ArcticTalk");
         case cmFtWinClearOutput: if (outWin_ && outWin_->logView()) { outWin_->logView()->clearAll(); showMessage("Output cleared."); } return true;
 

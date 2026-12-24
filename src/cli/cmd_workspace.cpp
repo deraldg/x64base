@@ -2502,9 +2502,12 @@ static fs::path weak_canonical_or_self(const fs::path& p) {
 static fs::path resolve_member_dbf(const fs::path& rootDbf, const fs::path& p) {
     fs::path q = translate_cross_os_absolute(p);
     if (q.is_absolute() || looks_like_windows_abs(q) || looks_like_posix_abs(q)) {
-        return weak_canonical_or_self(q);
+        return weak_canonical_or_self(dottalk::diskcase::on_disk(q));
     }
-    return weak_canonical_or_self(rootDbf / q);
+    // A posture written on Windows says BUILDING.DBF for a file named
+    // BUILDING.dbf. Take the on-disk spelling, as USE does (disk_case.hpp).
+    // Identity on Windows.
+    return weak_canonical_or_self(dottalk::diskcase::on_disk(rootDbf / q));
 }
 
 // Field extraction for an AREA line ("AREA n | dbf=... | index=... | ...").
@@ -2646,10 +2649,11 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
             return weak_can(q);
         }
 
-        fs::path cand = rootIdx / q;
+        using dottalk::diskcase::on_disk;   // as resolve_member_dbf
+        fs::path cand = on_disk(rootIdx / q);
         if (index_file_exists(cand)) return weak_can(cand);
 
-        return weak_can(rootDbf / q);
+        return weak_can(on_disk(rootDbf / q));
     };
 
     // Two-phase: the whole payload is read up front so the declared members can

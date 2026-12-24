@@ -14,6 +14,7 @@
 //           text in command units; this layer is shared shell glue.
 
 #include "shell_api.hpp"
+#include "common/disk_case.hpp"
 #include "cli/dotscript_lexing.hpp"
 
 #include <sstream>
@@ -197,7 +198,9 @@ namespace {
     }
 
     static std::filesystem::path normalize_script_path(std::filesystem::path p) {
-        p = p.lexically_normal();
+        // On-disk spelling, so DO X64 finds x64.dts on a case-sensitive file
+        // system (disk_case.hpp). Identity on Windows.
+        p = dottalk::diskcase::on_disk(p.lexically_normal());
         try {
             if (std::filesystem::exists(p)) return std::filesystem::weakly_canonical(p);
         } catch (...) {}

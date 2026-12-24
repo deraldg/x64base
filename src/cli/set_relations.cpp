@@ -582,6 +582,8 @@ static bool goto_first_match(xbase::DbArea& child,
 //     scan's answer: a needle that reads as a number (values_match compares two
 //     numbers as numbers) and a tag holding any value with a leading blank (the
 //     scan trims it, the key keeps it). See char_keys_seekable.
+//     A CNX child is answered for N/F fields only, by value: a CNX holds no
+//     keys. See append_cnx_equal_value.
 //   * the answer: every index entry equal to the key is collected, each record
 //     is confirmed against ALL join fields with values_match() and skipped if
 //     deleted, and they are taken in RECORD-NUMBER order -- the order the scan
@@ -724,7 +726,8 @@ static xindex::IndexManager* hop_seek_manager(xbase::DbArea& child, int field1) 
     // 1. The child's own index, when its active tag is the join field.
     if (xindex::IndexManager* im = xindex::manager_if_attached(child)) {
         if (im->hasBackend() && im->isCdx() && im->activeTagMatchesField(field1)) return im;
-        // A CNX answers the same way through the same manager (2026-12-17 PT,
+        // A CNX answers through the same manager, by value (append_cnx_equal_value;
+        // numeric fields only) (2026-12-17 PT,
         // thread "Measure per-command polling and logging overhead"), unless an
         // edit left it stale -- the guard SEEK uses (cmd_seek.cpp, D2 A).
         if (im->hasBackend() && im->isCnx() && im->activeTagMatchesField(field1) &&
@@ -771,6 +774,44 @@ static xindex::IndexManager* hop_seek_manager(xbase::DbArea& child, int field1) 
     return hop_seekers().back().usable ? hop_seekers().back().own.get() : nullptr;
 }
 
+// A CNX stores record numbers and NO keys, so its cursor hands back an empty key
+// for every entry. The key walk below (append_equal_key: stop at the first entry
+// whose key differs) therefore stopped at once and reported "no match" for every
+// parent row. Ask by VALUE instead, the way SEEK does: walkValue starts where the
+// needle would sit, and each record's live field says whether the run goes on.
+// Numeric (N/F) fields only: a CNX orders those as numbers, as values_match()
+// compares them. A character key is scanned, because without stored keys the tag
+// cannot say whether it holds a leading blank (see char_keys_seekable).
+// False: the index cannot vouch for an answer, so the caller scans.
+static bool append_cnx_equal_value(xbase::DbArea& child,
+                                   const xindex::IIndexBackend& be,
+                                   int field1,
+                                   const std::string& needle,
+                                   std::vector<std::uint64_t>& out) {
+    const std::vector<std::pair<int, std::string>> key{{field1, needle}};
+    const int32_t rc = child.recCount();
+    const double want = std::stod(needle);   // cdx_hop_seek_matches checked it reads as a number
+    bool vouched = true;
+    ScopedEngineSelect focus(&child);
+    const auto walk = be.walkValue(needle, false, [&](xindex::RecNo r) {
+        if (r < 1 || static_cast<std::uint64_t>(r) > static_cast<std::uint64_t>(rc) ||
+            !child.gotoRec(static_cast<int>(r)) || !child.readCurrent()) {
+            vouched = false;
+            return false;
+        }
+        if (values_match(child, key)) {
+            out.push_back(static_cast<std::uint64_t>(r));
+            return true;
+        }
+        // Past the run is the normal end. BELOW the needle means the order and
+        // the table disagree, so nothing this index says can be used.
+        const std::string got = textio::trim(child.get(field1));
+        if (!is_numeric_literal(got) || std::stod(got) < want) vouched = false;
+        return false;
+    });
+    return vouched && walk == xindex::IIndexBackend::ValueWalk::Walked;
+}
+
 // Collect the child's matching records (confirmed, not deleted) in record
 // order. Returns false when the index cannot answer: the caller scans.
 static bool cdx_hop_seek_matches(xbase::DbArea& child,
@@ -792,12 +833,18 @@ static bool cdx_hop_seek_matches(xbase::DbArea& child,
 
     xindex::IndexManager* im = hop_seek_manager(child, field1);
     if (!im) return false;
+    if (im->isCnx()) {
+        const char ft = fds[static_cast<std::size_t>(field1 - 1)].type;
+        if (ft != 'N' && ft != 'n' && ft != 'F' && ft != 'f') return false;   // scan
+    }
     if (char_key && !char_keys_seekable(child, field1, *im)) return false;
 
     try {
         // DQ-0209: the key walks are the shared probe's (cli/index_assist).
         std::vector<std::uint64_t> keyed;
-        if (!char_key) {
+        if (im->isCnx()) {
+            if (!append_cnx_equal_value(child, *im->backend(), field1, needle, keyed)) return false;
+        } else if (!char_key) {
             if (!cli::index_assist::append_equal_key(*im, needle, keyed)) return false;
         } else {
             const std::size_t fl = static_cast<std::size_t>(fds[static_cast<std::size_t>(field1 - 1)].length);

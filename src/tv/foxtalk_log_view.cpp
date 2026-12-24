@@ -115,6 +115,24 @@ void FoxtalkLogView::handleEvent(TEvent& ev)
     }
 }
 
+namespace {
+
+// Commands color their console output (ERSATZ TREE does). This view draws plain
+// text, so the codes, ESC [ digits and semicolons m, would show as litter.
+void dropColorCodes(std::string& line)
+{
+    std::size_t at = 0;
+    while ((at = line.find("\x1b[", at)) != std::string::npos) {
+        const std::size_t end = line.find_first_not_of("0123456789;", at + 2);
+        if (end != std::string::npos && line[end] == 'm')
+            line.erase(at, end - at + 1);
+        else
+            at += 2;
+    }
+}
+
+} // namespace
+
 void FoxtalkLogView::appendInternal(const std::string& s)
 {
     std::size_t start = 0;
@@ -133,6 +151,8 @@ void FoxtalkLogView::appendInternal(const std::string& s)
                 lines_.back() += line;
             else
                 lines_.push_back(line);
+            // The whole line, not the chunk: a code can be split between two.
+            dropColorCodes(lines_.back());
             lineOpen_ = (nl == std::string::npos);
 
             while (lines_.size() > maxLines_)

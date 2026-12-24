@@ -1,0 +1,232 @@
+* ============================================================================
+* rel_seek_cnx_regression.dts -- RELSEEKCNX (2026-12-23 PT)
+* ============================================================================
+*
+* THE KEYED RELATION HOP OVER A CNX CHILD. From 2026-12-17 a CNX child's active
+* tag could answer the hop. A CNX stores record numbers and no keys, so the key
+* walk stopped at the first entry and every parent row got "no match", with no
+* warning: ERSATZ MCC and REL ENUM over the x32 MCC tables showed no rows.
+* RELSEEK covers CDX children and RELSEEKINX 2INX ones; nothing covered CNX.
+* Now a numeric key is found by value, as SEEK does, and a character key is
+* scanned (src/cli/set_relations.cpp, append_cnx_equal_value).
+*
+* EVERY ARM RUNS UNDER REL SEEK ON AND OFF; the marker compares both answers
+* .AND. the expected record.
+*
+* WHAT IS GRADED (RelSeekCnxV1):
+*   1. Four true markers (RSC_), below.
+*   2. The REL ENUM block under ON equals the block under OFF, line for line,
+*      and holds exactly three rows (key 7 twice, key 2 once).
+*   3. REL SEEK STATUS lines, in order: numeric ON seeked with no fallback,
+*      numeric OFF seeked nothing, character ON seeked nothing (scanned).
+*
+* FIXTURE (SANDBOX, erased at both ends)
+*   RSCC  200 rows, classic DBF: K N(6,0) = INT((RECNO()+1)/2), keys 1..100
+*         twice; CODE C(6) = "C"+K. Records 3, 9, 10 DELETED. CNX tags K, CODE.
+*   RSCP  4 rows: PK 2 -> 4 (3 is deleted), 5 -> top 1 (9, 10 deleted),
+*         150 -> top 1 (absent), 7 -> 13. PCODE = "C"+PK.
+*
+* Safety: MUTATING (SANDBOX only; RSCC and RSCP erased at both ends).
+* ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+WORKSPACE CLOSE
+CLOSE ALL
+REL CLEAR ALL
+ERASE RSCC CONFIRM
+ERASE RSCP CONFIRM
+
+SELECT 0
+CREATE RSCC (K N(6,0), CODE C(6))
+APPEND MANY 200
+SCAN
+REPLACE K WITH INT((RECNO()+1)/2)
+REPLACE CODE WITH "C" + LTRIM(STR(INT((RECNO()+1)/2)))
+ENDSCAN
+GO 3
+DELETE
+GO 9
+DELETE
+GO 10
+DELETE
+CNX CREATE
+CNX ADDTAG K
+CNX ADDTAG CODE
+REBUILD
+CLOSE ALL
+
+SELECT 0
+CREATE RSCP (PK N(6,0), PCODE C(6))
+APPEND MANY 4
+GO 1
+REPLACE PK WITH 2
+REPLACE PCODE WITH "C2"
+GO 2
+REPLACE PK WITH 5
+REPLACE PCODE WITH "C5"
+GO 3
+REPLACE PK WITH 150
+REPLACE PCODE WITH "C150"
+GO 4
+REPLACE PK WITH 7
+REPLACE PCODE WITH "C7"
+CLOSE ALL
+
+SELECT 1
+USE RSCP
+SELECT 2
+USE RSCC
+SET CNX
+SET ORDER TAG K
+SELECT 1
+
+* ---- numeric key -----------------------------------------------------------
+REL ADD RSCP RSCC ON PK TO K
+
+REL SEEK ON
+GO 1
+REL REFRESH
+SELECT 2
+VAR onk1 = RECNO()
+SELECT 1
+GO 2
+REL REFRESH
+SELECT 2
+VAR onk2 = RECNO()
+SELECT 1
+GO 3
+REL REFRESH
+SELECT 2
+VAR onk3 = RECNO()
+SELECT 1
+GO 4
+REL REFRESH
+SELECT 2
+VAR onk4 = RECNO()
+SELECT 1
+REL SEEK STATUS
+
+REL SEEK OFF
+GO 1
+REL REFRESH
+SELECT 2
+VAR offk1 = RECNO()
+SELECT 1
+GO 2
+REL REFRESH
+SELECT 2
+VAR offk2 = RECNO()
+SELECT 1
+GO 3
+REL REFRESH
+SELECT 2
+VAR offk3 = RECNO()
+SELECT 1
+GO 4
+REL REFRESH
+SELECT 2
+VAR offk4 = RECNO()
+SELECT 1
+REL SEEK STATUS
+
+? "RSC_T1_numeric_key_same_answer:" + ($onk1 = 4 .AND. $offk1 = 4 .AND. $onk4 = 13 .AND. $offk4 = 13)
+? "RSC_T2_deleted_and_absent_go_top:" + ($onk2 = 1 .AND. $offk2 = 1 .AND. $onk3 = 1 .AND. $offk3 = 1)
+
+* ---- enumeration: same rows, same order --------------------------------------
+REL SEEK ON
+? "RSC-ENUM-ON-BEGIN"
+GO 4
+REL ENUM RSCC TUPLE RSCP.PK, RSCC.K, RSCC.CODE
+GO 1
+REL ENUM RSCC TUPLE RSCP.PK, RSCC.K, RSCC.CODE
+GO 2
+REL ENUM RSCC TUPLE RSCP.PK, RSCC.K, RSCC.CODE
+? "RSC-ENUM-ON-END"
+REL SEEK OFF
+? "RSC-ENUM-OFF-BEGIN"
+GO 4
+REL ENUM RSCC TUPLE RSCP.PK, RSCC.K, RSCC.CODE
+GO 1
+REL ENUM RSCC TUPLE RSCP.PK, RSCC.K, RSCC.CODE
+GO 2
+REL ENUM RSCC TUPLE RSCP.PK, RSCC.K, RSCC.CODE
+? "RSC-ENUM-OFF-END"
+
+* ---- an edit under the open index is seen ------------------------------------
+* Record 1 becomes key 7, so the first match for 7 moves from 13 to 1; record 5
+* becomes key 150, which was absent.
+SELECT 2
+GO 1
+REPLACE K WITH 7
+GO 5
+REPLACE K WITH 150
+SELECT 1
+
+REL SEEK ON
+GO 3
+REL REFRESH
+SELECT 2
+VAR one3 = RECNO()
+SELECT 1
+GO 4
+REL REFRESH
+SELECT 2
+VAR one4 = RECNO()
+SELECT 1
+
+REL SEEK OFF
+GO 3
+REL REFRESH
+SELECT 2
+VAR offe3 = RECNO()
+SELECT 1
+GO 4
+REL REFRESH
+SELECT 2
+VAR offe4 = RECNO()
+SELECT 1
+REL CLEAR ALL
+? "RSC_T3_edited_key_same_answer:" + ($one3 = 5 .AND. $offe3 = 5 .AND. $one4 = 1 .AND. $offe4 = 1)
+
+* ---- character key: scanned, same answer -------------------------------------
+SELECT 2
+SET ORDER TAG CODE
+SELECT 1
+REL ADD RSCP RSCC ON PCODE TO CODE
+
+REL SEEK ON
+GO 1
+REL REFRESH
+SELECT 2
+VAR onc1 = RECNO()
+SELECT 1
+GO 4
+REL REFRESH
+SELECT 2
+VAR onc4 = RECNO()
+SELECT 1
+REL SEEK STATUS
+
+REL SEEK OFF
+GO 1
+REL REFRESH
+SELECT 2
+VAR offc1 = RECNO()
+SELECT 1
+GO 4
+REL REFRESH
+SELECT 2
+VAR offc4 = RECNO()
+SELECT 1
+REL CLEAR ALL
+? "RSC_T4_character_key_same_answer:" + ($onc1 = 4 .AND. $offc1 = 4 .AND. $onc4 = 13 .AND. $offc4 = 13)
+
+CLOSE ALL
+ERASE RSCC CONFIRM
+ERASE RSCP CONFIRM
+REL SEEK ON
