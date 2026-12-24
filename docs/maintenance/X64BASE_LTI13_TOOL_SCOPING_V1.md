@@ -259,9 +259,9 @@ launches and score posts audited.
    answers yes, through two doors (MOODLE command and LTI).
 3. **August Q2** (who is the student): LTI assumes a class with an instructor;
    self-directed learners never see an LMS.
-4. Is there a specific LMS in mind (Northwood's, a course you teach, Dr.
-   McCann's)? It changes L6 only. (Per the standing rule, nothing goes to
-   Dr. McCann until she agrees and your final is done.)
+4. Is there a specific LMS in mind (Northwood's, a course you teach, the
+   reviewer's)? It changes L6 only. (Per the standing rule, nothing goes to
+   the reviewer until they agree and your final is done.)
 
 ## 10. Findings from this scoping (co-development record)
 
