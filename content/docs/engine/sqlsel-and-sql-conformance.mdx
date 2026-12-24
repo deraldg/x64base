@@ -76,8 +76,8 @@ that a product must support in full before it may call itself conforming.
 
 | | Yes | Partly | No |
 |---|---|---|---|
-| The 36 Core features | 6 | 16 | 14 |
-| Their 153 parts | 60 | 24 | 69 |
+| The 36 Core features | 7 | 15 | 14 |
+| Their 153 parts | 61 | 23 | 69 |
 
 "Yes" means every test of it passed, "partly" means some did, and "no" means
 none did. SQLsel is strongest at asking questions of data: predicates,
@@ -89,6 +89,7 @@ that, and 22 of the 69 missing parts exist there, 13 in full and 9 in part.
 
 | ID | Feature | Note |
 |---|---|---|
+| E031 | Identifiers | quoted names with letters, digits and `_`; upper and lower case are the same name |
 | E131 | Null value support | |
 | E171 | SQLSTATE support | through the ODBC driver; the console prints the message only |
 | F081 | `UNION` and `EXCEPT` in views | the view is made with `VIEW ADD` |
@@ -102,7 +103,6 @@ that, and 22 of the 69 missing parts exist there, 13 in full and 9 in part.
 |---|---|---|---|
 | E011 | Numeric data types | 4 / 2 / 0 | `CAST` to `SMALLINT` does not check the range; `CAST` to `DOUBLE PRECISION`; numbers written `1E2` |
 | E021 | Character data types | 6 / 3 / 3 | `CAST` to `CHAR(n)` or `VARCHAR(n)` does not cut the text; `CHARACTER_LENGTH`; `SUBSTRING(x FROM 2 FOR 3)`; `TRIM(LEADING ...)`; `POSITION`; keeping blanks at the end of a `VARCHAR` |
-| E031 | Identifiers | 2 / 1 / 0 | a quoted column name on its own: `"NAME"` is read as text, while `T."NAME"` works |
 | E051 | Basic query specification | 7 / 0 / 1 | new column names in `FROM`: `T AS X (P, Q)` |
 | E061 | Basic predicates and search conditions | 11 / 0 / 2 | `ANY`, `SOME` and `ALL` |
 | E071 | Basic query expressions | 3 / 2 / 0 | the words `EXCEPT DISTINCT`; `UNION` inside `IN (...)` |
@@ -146,9 +146,9 @@ SQLsel also runs things the standard keeps outside Core: `WITH`, `FULL JOIN`,
 
 190 test statements, one or more for each part that can be tried as a
 statement, ran on SQLsel and on PostgreSQL 16 over the same rows. The
-PostgreSQL answer is the expected one: 95 of the 190 matched. Three features
+PostgreSQL answer is the expected one: 96 of the 190 matched. Three features
 (E171, E182 and F181) were judged by hand. The run used the Linux build at
-development commit `f8766a0b7`; the Windows build was not run.
+development commit `d8c750b01`; the Windows build was not run.
 
 The feature IDs and names come from PostgreSQL's own list of the standard's
 features (`sql_features.txt`, PostgreSQL Global Development Group, PostgreSQL
@@ -157,7 +157,7 @@ test, not a certification.
 
 ## What it does and does not do
 
-Revised 2026-12-24 against development commit `f8766a0b7`, from the
+Revised 2026-12-24 against development commit `d8c750b01`, from the
 [SQLsel user manual](https://github.com/deraldg/x64base/blob/development/docs/manuals/user/sqlsel.md)
 and from statements run on that build. How it works inside is in
 [DEV-42 SQLsel Internals](https://github.com/deraldg/x64base/blob/development/docs/manuals/developer/dev/dev-42-sqlsel-internals.md),
@@ -167,7 +167,7 @@ the others** -- the engine moves faster than a table does.
 | Area | Supported | Refused, with a message |
 |---|---|---|
 | Statements | `SELECT` (keyword optional), `INSERT`, `UPDATE`, `DELETE`, `BEGIN [TRANSACTION]`, `COMMIT`, `ROLLBACK` | `BEGIN` outside `SQL` mode |
-| Select list | `*` and `alias.*` (alone or beside other items), columns, `t.col`, expressions with an alias, `AS` optional (for example `UPPER(name) uname`), a quoted alias (`AS "two words"`), `ORDER BY` on the alias, `DISTINCT`, uncorrelated scalar subqueries (run once), a literal beside `COUNT(*)` | a scalar subquery that refers to the outer query |
+| Select list | `*` and `alias.*` (alone or beside other items), columns, `t.col`, expressions with an alias, `AS` optional (for example `UPPER(name) uname`), a quoted column name (`"NAME"`), a quoted alias (`AS "two words"`), `ORDER BY` on the alias, `DISTINCT`, uncorrelated scalar subqueries (run once), a literal beside `COUNT(*)` | a scalar subquery that refers to the outer query |
 | `FROM` | one open table with an alias, plus joins, derived tables, `WITH` names and views (`VIEW ADD <name> AS SELECT ...`: read-only, one workspace, CLI only); a quoted table name, alias or qualifier (`FROM "Orders" AS "O"`) | a table that is not open; a quoted name with a space or a reserved word |
 | Joins | two tables, or a table and a derived table or `WITH` result: `INNER`, `LEFT`, `RIGHT`, `FULL` and `CROSS`; chains of three or more tables: `INNER`, `LEFT` and `CROSS` stages; comma joins (`FROM a, b WHERE ...`); composite `ON` | a `RIGHT` or `FULL` stage in a longer chain or a comma item; `RIGHT` / `FULL` over rows staged in the current transaction |
 | `WHERE` | three-valued: `TRUE` keeps a row, `FALSE` and `UNKNOWN` both drop it; `IS [NOT] NULL`, `CASE`, `COALESCE` / `NVL` / `IFNULL`, `NULLIF`, `LIKE` with `ESCAPE`, `BETWEEN`, `IN` / `INLIST`, `CAST` (to `DATE`, `DECIMAL` / `NUMERIC`, the integer, floating and text types), `SUBSTRING(s, start, len)`, `\|\|` to join text, and the xBase function library. **This applies after outer extension too**: outer-join `WHERE` runs with the same three-valued rule | `CAST` to any other type; `CAST` of a text that is no number to a number type |
@@ -191,9 +191,16 @@ These are not implemented at all: `OFFSET`, `TOP`, `FETCH FIRST`,
 markers in the CLI (the ODBC driver accepts `?` markers and binds them as
 literals), `workspace.table` names and `EXPLAIN`.
 
-**One trap gives an answer instead of an error.** A double-quoted word on its own
-is text, not a column: `SELECT "NAME" FROM STUDENTS` prints the word `NAME` once
-for each row. Write `NAME`, or `S."NAME"` with a table name or alias in front.
+**A double-quoted word is a column when there is one.** `SELECT "LNAME" FROM
+STUDENTS` reads the column `LNAME`. If no table in the statement has that column,
+the word is text beside a column (`WHERE MAJOR = "CSCI"`), and the statement is
+refused where only constants stand beside it. Write text in single quotes:
+`'LNAME'` is always text.
+
+**Older versions read it as text, and that can damage data.** Before 2026-12-24,
+and in the ODBC driver up to 0.3.12, `DELETE FROM T WHERE "SAL" > 250` compared
+the word `SAL` with 250, which is true for every row, and deleted them all.
+`UPDATE` did the same. With those versions, write column names without quotes.
 
 ### `NULL`, blank and absence
 
@@ -288,9 +295,9 @@ each.
 
 `SQLSEL` result sets are compared against an in-process SQLite oracle by
 executable validators, which also assert the reported access path **separately
-from the answer** -- **43 `SQLSEL_*` specifications, 7 of them in the default suite**
-and 36 explicit-run. Counting specs graded against the oracle rather than specs
-named `SQLSEL_*` gives **41 oracle-graded specs**, and they are not the same
+from the answer** -- **44 `SQLSEL_*` specifications, 7 of them in the default suite**
+and 37 explicit-run. Counting specs graded against the oracle rather than specs
+named `SQLSEL_*` gives **42 oracle-graded specs**, and they are not the same
 set: `SQLMODE_SMOKE` and `EXPR_UNKNOWN_NAME` are oracle-graded without the `SQLSEL_` name, and
 four carry the name without the oracle. `SQLSEL_PARALLEL` is graded against its
 own serial run; `SQLSEL_AGG_ALIAS`, `SQLSEL_DATE_RANGE_SEEK` and
@@ -506,7 +513,7 @@ this page to that artifact -- change the spec count, the command list, the alias
 set or the map's coverage in the engine without changing this page, and the
 build fails naming the sentence.
 
-**Derived from engine commit `f8766a0b7` (2026-12-24).**
+**Derived from engine commit `d8c750b01` (2026-12-24).**
 
 The counts in the SQL standard section are the exception: they come from the
 2026-12-24 test run and change only when that run is repeated.
@@ -520,6 +527,8 @@ the key policy.
 
 ## Page history
 
+- **2026-12-24, later:** a double-quoted column name is read as the column, so
+  E031 is covered in full and the warning about it now names the older versions.
 - **2026-12-24:** added the comparison with the SQL standard's Core. The table
   and the index section were brought to the engine at `f8766a0b7`. The page had
   said quoted names and fractions of a second were not supported, and that an
