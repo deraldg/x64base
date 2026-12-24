@@ -97,10 +97,12 @@ and quantifies staleness instead of silently running the old copy.
 
 - `dottalkpp.exe`   -> `build\src\Release\dottalkpp.exe`   (datarun finds the newest Release across presets)
 - `dottalk_bbsd.exe` -> `build\Release\dottalk_bbsd.exe`   (standalone BBS daemon, M6)
-- `x64base_sqld.exe` -> `build\Release\x64base_sqld.exe`   (SQL server; `build.ps1` builds it even while it runs,
-  and restarts it when nobody is connected; by hand `.\start_sqld.ps1 rebuild`)
+- `x64base_sqld.exe` -> `build\Release\x64base_sqld.exe`   (SQL server)
 
-Build the first two:  `cmake --build build --target dottalkpp dottalk_bbsd --config Release`
+Build all three: `.\build.ps1` (owner, 2026-12-24). It compiles only what changed, links the servers while
+they run, and restarts the SQL server when nobody is connected (the BBS daemon only from an elevated shell).
+The Workbench and the test programs are built on request: `-WithWorkbench`, `-WithTests`, `-All`. It takes the
+build conch and stops if someone else holds it, so prefer it to a bare `cmake --build`, which does not look.
 WSL builds also exist (`build-wsl`, etc.); `.exe` cross-platform via guarded code.
 
 **The engine is CROSS-PLATFORM by design, and that widens YOUR execution
@@ -122,8 +124,8 @@ Detail: `AI_README.md`, "WSL working environment".
   LNK1104 it renames the running exe aside (Windows allows renaming a running image, not
   overwriting it) and relinks, so the only downtime is the restart. Elevated, it restarts too;
   unelevated, it says loudly that the old copy is still serving. `status` reports STALE when the
-  running daemon predates its exe or the exe predates xbase/memo/xindex.lib -- `build.ps1` skips
-  this target (OI-022), so after any engine build expect STALE until you rebuild.
+  running daemon predates its exe or the exe predates xbase/memo/xindex.lib -- `build.ps1`
+  rebuilds this target too (2026-12-24), but unelevated it cannot restart it, so expect STALE until you do.
 - **Stopping the daemon requires KILLING THE PROCESS, from an ELEVATED shell** (`start_dtbbsd.ps1 stop` does both). A running instance
   locks `dottalk_bbsd.exe` (LNK1104 on build otherwise). `Stop-ScheduledTask -TaskName 'DotTalkBBSD'`
   alone is NOT enough and this line used to say it was: it stops what the scheduler still tracks,

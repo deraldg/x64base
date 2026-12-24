@@ -63,8 +63,14 @@ add_subdirectory("${DOTTALK_ROOT}/gui/uidef" "${CMAKE_BINARY_DIR}/uidef")
 # build also brings the GUI up to date. With the shared objects above, that
 # costs the Workbench's own files and one link. Stamp + staging: see
 # gui/uidef/CMakeLists.txt; WORKBENCH (src/cli/cmd_workbench.cpp) checks it.
+#
+# build.ps1 turns this OFF since 2026-12-24 (owner: "we don't have to/want to build
+# EVERYTHING each time we update a prg") and builds the Workbench on -WithWorkbench.
+option(DOTTALK_WORKBENCH_WITH_CLI "Building dottalkpp also builds the house GUI" ON)
 if(TARGET arctictalk_workbench)
-  add_dependencies(dottalkpp arctictalk_workbench)
+  if(DOTTALK_WORKBENCH_WITH_CLI)
+    add_dependencies(dottalkpp arctictalk_workbench)
+  endif()
 
   install(TARGETS arctictalk_workbench RUNTIME DESTINATION bin)
   install(FILES "${UIDEF_WORKBENCH_STAMP}" DESTINATION bin

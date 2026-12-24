@@ -190,7 +190,7 @@ binding exposes an index API.
 
 | script | builds | notes |
 | --- | --- | --- |
-| `build.ps1` | the root tree | `-Config`, `-UseNinja`, `-BuildDir`, `-VcpkgRoot`, `-VcpkgTriplet`, `-PythonExe`, `-NoIndex`, `-NoTV`, `-WithGui`, `-WithWx`, `-WithPyDotTalk` |
+| `build.ps1` | the root tree | `-Config`, `-UseNinja`, `-BuildDir`, `-VcpkgRoot`, `-VcpkgTriplet`, `-PythonExe`, `-NoIndex`, `-NoTV`, `-WithGui`, `-WithWx`, `-WithPyDotTalk`, `-WithWorkbench`, `-WithTests`, `-All`, `-NoConch`. By default it builds `dottalkpp`, `x64base_sqld` and `dottalk_bbsd`; the Workbench and tests are on request. It takes the build conch, or stops if it is held (DEV-50) |
 | `build_pydottalk.ps1` | the module ONLY | lean standalone by default; `-ViaRootBuild` restores the heavy path |
 | `build-labtalk.ps1` | root tree into `build-labtalk` | |
 | `build_help.ps1` | HELP artifacts | not measured for this chapter |
@@ -215,8 +215,9 @@ than convenience. See `PYDOTTALK_SDLC_CHARTER_v0.md` and AIF-119.
 
 ## Build-order constraints
 
-- **`dottalk_bbsd` cannot be rebuilt while it is running.** A live instance
-  locks the exe and the build fails with `LNK1104`. `Stop-ScheduledTask
+- **A bare `cmake` build of `dottalk_bbsd` or `x64base_sqld` fails while it runs.** A
+  live instance locks the exe (`LNK1104`). `build.ps1`, `start_dtbbsd.ps1 rebuild` and
+  `start_sqld.ps1 rebuild` link anyway by moving the exe aside. To stop the daemon by hand: `Stop-ScheduledTask
   -TaskName 'DotTalkBBSD'` is NOT enough: it returns success and leaves the
   process running (measured 2026-08-21, CLAUDE.md). End it from an ELEVATED
   shell with `Get-Process dottalk_bbsd | Stop-Process -Force`, confirm with

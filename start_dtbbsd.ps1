@@ -7,7 +7,7 @@
 # owner: member.derald
 # status: candidate
 # entry: .\start_dtbbsd.ps1 start|stop|restart|rebuild|status
-# invoked_by: manual
+# invoked_by: manual; build.ps1 (rebuild)
 # start_dtbbsd.ps1 -- start, stop, rebuild or report the BBS daemon (dottalk_bbsd).
 #
 #   .\start_dtbbsd.ps1 start    start the DotTalkBBSD scheduled task, wait for 127.0.0.1:8765
@@ -29,9 +29,9 @@
 # the only downtime is the restart. The moved-aside copy stays in use until that restart,
 # so this script never deletes it -- it lists the leftovers instead.
 #
-# WHY STATUS CHECKS STALENESS. The house build (build.ps1) leaves dottalk_bbsd out on
-# purpose (OI-022, owner ruling 2026-09-20), so the daemon falls silently behind every
-# engine change. status now compares the running process's start time with the exe on
+# WHY STATUS CHECKS STALENESS. build.ps1 rebuilds the daemon since 2026-12-24 (it left it
+# out before, OI-022), but only an elevated build can restart it, and a bare cmake build
+# of another target does not touch it. So the daemon can still fall behind. status compares the running process's start time with the exe on
 # disk, and the exe with the static libraries it links, and says which one is behind.
 
 param(
@@ -40,7 +40,10 @@ param(
     [string]$Action,
 
     # rebuild only: link, but leave the running daemon alone.
-    [switch]$NoRestart
+    [switch]$NoRestart,
+
+    # rebuild only: the CMake build tree. Default: the one the scheduled task runs from.
+    [string]$BuildDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -108,7 +111,7 @@ function Show-Staleness {
         foreach ($n in $newer) {
             Write-Host ("STALE: {0} ({1:yyyy-MM-dd HH:mm:ss}) is newer than the daemon exe." -f $n.Name, $n.LastWriteTime) -ForegroundColor Yellow
         }
-        Write-Host "  The engine was rebuilt but the daemon was not (build.ps1 skips it, OI-022). Run: .\start_dtbbsd.ps1 rebuild" -ForegroundColor Yellow
+        Write-Host "  The engine was rebuilt but the daemon was not. Run: .\start_dtbbsd.ps1 rebuild" -ForegroundColor Yellow
         $stale = $true
     }
     if (-not $stale) { Write-Host "fresh: the running daemon matches the exe, and the exe is newer than its libraries." }
@@ -206,6 +209,11 @@ function Test-FileLocked([string]$path) {
 
 function Invoke-Rebuild {
     $exe = Get-DaemonExePath
+    if ($BuildDir) {
+        # Another tree's build (a lane worktree) never restarts the house daemon.
+        $own = Join-Path (Resolve-Path -LiteralPath $BuildDir).Path "$config\dottalk_bbsd.exe"
+        if ($own -ne $exe) { $script:NoRestart = $true; $exe = $own }
+    }
     $buildDir = Get-BuildDir $exe
     if (-not (Test-Path -LiteralPath (Join-Path $buildDir 'CMakeCache.txt'))) {
         Write-Host "start_dtbbsd: no CMakeCache.txt in $buildDir -- configure the build tree first." -ForegroundColor Red

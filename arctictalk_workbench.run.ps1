@@ -11,7 +11,7 @@
 #
 # Runs the house GUI (owner ruling 2026-12-15). FIRST choice is the copy the
 # normal build stages beside the CLI, dottalkpp\bin\arctictalk_workbench.exe
-# (build.ps1 / pro-md build it with dottalkpp and stamp it with the commit). It
+# (build.ps1 -WithWorkbench / pro-md build it with dottalkpp and stamp it with the commit). It
 # finds its installation DATA from the exe location, so no data root is passed.
 # Fallback: the newest preview from gui\uidef\build_workbench.py under
 # build\uidef-native\Release, said out loud. Inside the CLI, WORKBENCH does the
@@ -29,7 +29,7 @@ if (Test-Path -LiteralPath $staged) {
     $exe = Get-Item -LiteralPath $staged
     $stamp = Join-Path $repoRoot "dottalkpp\bin\arctictalk_workbench.stamp"
     if (-not (Test-Path -LiteralPath $stamp)) {
-        Write-Warning "No arctictalk_workbench.stamp beside the staged Workbench; rebuild with .\build.ps1."
+        Write-Warning "No arctictalk_workbench.stamp beside the staged Workbench; rebuild with .\build.ps1 -WithWorkbench."
     }
 } else {
     $binDir = Join-Path $repoRoot "build\uidef-native\Release"
@@ -37,7 +37,7 @@ if (Test-Path -LiteralPath $staged) {
         Sort-Object LastWriteTime -Descending |
         Select-Object -First 1
     if (-not $exe) {
-        throw "The house GUI is not built. Run .\build.ps1 (it builds and stages arctictalk_workbench into dottalkpp\bin)."
+        throw "The house GUI is not built. Run .\build.ps1 -WithWorkbench (it builds and stages arctictalk_workbench into dottalkpp\bin)."
     }
     Write-Warning ("No staged Workbench in dottalkpp\bin; using the preview build " + $exe.FullName)
 }
