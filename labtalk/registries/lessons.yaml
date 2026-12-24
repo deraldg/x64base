@@ -579,10 +579,11 @@ lessons:
   - concept.evidence.review
   proofs:
   - proof.queue.pr_history_coverage
+  - proof.queue.pr_history_judged
   related:
   - ../tools/git/pr_queue.py
   proof_state: runtime_observed
-  next_gate: Owner decision on recording at every merge, then count again.
+  next_gate: A reader who did not write it follows the lesson, then owner review.
 - id: lesson.career.the_tree_already_has_it
   title: Search Before You Build, and Trust the Enforcer Over the Spec
   kind: lesson

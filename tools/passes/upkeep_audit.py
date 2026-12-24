@@ -27,7 +27,8 @@ PASS.PRQUEUE (daily)
       ... for conflict_fail days                       -> FAIL (e-mailed by the runner)
       open longer than open_review days                -> REVIEW
       a draft older than draft_review days             -> REVIEW
-      merged out of order (SYSQDONE IN_ORDER = no)
+      merged out of order (SYSQDONE AT_MERGE = no for a dependency; IN_ORDER = no
+        and last seen WAIT on rows that were never judged)
         in the last order_days days                    -> REVIEW
     How long a PR has been in conflict comes from the ledger: the run of
     consecutive snapshots that show it, so a conflict fixed and re-made restarts.
@@ -235,6 +236,15 @@ def prqueue_findings(placed, prq_rows: list[dict], done_rows: list[dict], now: d
         # still open) jumped the queue. One last seen BLOCKED by its own conflict or red
         # checks was fixed and then merged, which is the queue working (first Grimwood
         # run, 2026-12-16: PRs 18/19/21/134 were flagged for exactly that).
+        # A merge judged from GitHub's dates (AT_MERGE, 2026-12-24) outranks what the last
+        # run saw: a batch member is always last seen WAITING and is merged properly.
+        if d.get("AT_MERGE") and d.get("DONE_DATE", "") >= cutoff:
+            why = d.get("AT_WHY", "")
+            if d["AT_MERGE"] == "no" and ("depends on" in why or "the branch of" in why):
+                finds.append({"key": f"PASS.PRQUEUE:{d['ITEM']}:out-of-order", "severity": "REVIEW",
+                              "text": f"{d['ITEM']} {d.get('TITLE', '')[:80]}: merged {d.get('DONE_DATE')} "
+                                      f"out of order: {why}"})
+            continue
         if d.get("IN_ORDER") == "no" and d.get("LAST_STATE") == "WAIT" and d.get("DONE_DATE", "") >= cutoff:
             finds.append({"key": f"PASS.PRQUEUE:{d['ITEM']}:out-of-order", "severity": "REVIEW",
                           "text": f"{d['ITEM']} {d.get('TITLE', '')[:80]}: merged {d.get('DONE_DATE')} while "

@@ -18,14 +18,16 @@
 && SYSPRQRUN/SYSPRQ/SYSPRQDONE before, migrated on its first run). Each run of
 && tools/git/dev_queue.py or tools/git/pr_queue.py appends a dated snapshot to
 && the log CSVs and this script rebuilds the tables from them. Columns one
-&& queue does not use stay blank: REPO, BASE, CHECKS, SHARED, SHA are the PR
-&& queue's; PRIORITY and SIZE the dev queue's. REF is a PR's head branch, or
+&& queue does not use stay blank: REPO, BASE, CHECKS, SHARED, SHA, AT_MERGE,
+&& AT_WHY are the PR queue's; PRIORITY and SIZE the dev queue's. REF is a PR's head branch, or
 && the open PR ("#325") linked to a dev item.
 &&     SYSQRUN   one row per run: queue, when, how many live, how many READY, the next item
 &&     SYSQITEM  one row per live item per run: position, state, why
 &&     SYSQDONE  one row per item that left the queue (done, dropped, closed,
 &&               removed), with the state it was last seen in, so "worked in
-&&               order?" is a query
+&&               order?" is a query. IN_ORDER is what the last recorded run SAW
+&&               (? = no run saw it open); AT_MERGE is worked out afterwards from
+&&               GitHub's own dates and covers every merged PR, AT_WHY says why
 &&
 && One ledger (tools/git/queue_core.py SYSQ, one lock for both queues): the CSVs
 && are append-only, the tables are rebuilt from them, `dev_queue.py check`
@@ -43,7 +45,7 @@
 && Read it:
 &&   USE metadata/reports/SYSQDONE
 &&   SQLSEL SELECT ITEM, OUTCOME, DONE_DATE, LAST_STATE, IN_ORDER, TITLE FROM SYSQDONE WHERE QUEUE = 'dev'
-&&   SQLSEL SELECT ITEM, DONE_DATE, LAST_STATE, IN_ORDER, TITLE FROM SYSQDONE WHERE QUEUE = 'pr' AND IN_ORDER = 'no'
+&&   SQLSEL SELECT ITEM, DONE_DATE, LAST_STATE, IN_ORDER, AT_MERGE, AT_WHY FROM SYSQDONE WHERE QUEUE = 'pr' AND AT_MERGE = 'no'
 
 SET TALK OFF
 
@@ -86,7 +88,7 @@ BUILDLMDB CLEAN SMALL YES
 WORKSPACE CLOSE
 SELECT 0
 
-CREATE X64 SYSQDONE ( QUEUE C(8), ITEM C(10), OUTCOME C(8), DONE_DATE D, LAST_POS N(4), LAST_STATE C(8), IN_ORDER C(3), RUN_ID C(24), TITLE C(120), OWNER C(16), REF C(80), DONE_TS C(25), SHA C(12) )
+CREATE X64 SYSQDONE ( QUEUE C(8), ITEM C(10), OUTCOME C(8), DONE_DATE D, LAST_POS N(4), LAST_STATE C(8), IN_ORDER C(3), RUN_ID C(24), TITLE C(120), OWNER C(16), REF C(80), DONE_TS C(25), SHA C(12), AT_MERGE C(3), AT_WHY C(120) )
 
 USE SYSQDONE
 

@@ -1,0 +1,45 @@
+PR queue history: every merge judged as of its own moment (tools/git/pr_queue.py judge)
+Date (UTC): 2026-12-24T18:07:55Z
+Platform: cloud container, Linux 6.18.44-fc-v5705, Python 3.13; dottalkpp built from development @ 57c1863a, g++ 13.3, -O0, LMDB index mode
+Input: a copy of the Grimwood ledger CSVs (SYSQDONE sha256 d78507e9..., the file counted in 20261224_queue_pr_history_coverage.txt)
+       and GitHub, read only. The ledger on Grimwood was not changed.
+
+== pr_queue.py judge
+judge: 570 of 570 merged PR(s) filled in
+rebuild: SYSQRUN 28 rows, SYSQITEM 1491 rows, SYSQDONE 626 rows
+Merged 570: in order 559, not 11, unclear 0, not judged 0. Seen open by a recorded run: 29.
+
+== pr_queue.py check
+check: tables match the CSVs
+
+== the x64 table SYSQDONE, read through SQLSEL
+SQLSEL SELECT AT_MERGE, COUNT(*) FROM SYSQDONE WHERE QUEUE = 'pr' AND OUTCOME = 'merged' GROUP BY AT_MERGE
+SQLSEL SELECT ITEM, IN_ORDER, AT_WHY FROM SYSQDONE WHERE QUEUE = 'pr' AND AT_MERGE = 'no'
+SQLSEL SELECT IN_ORDER, AT_MERGE, COUNT(*) FROM SYSQDONE WHERE QUEUE = 'pr' AND OUTCOME = 'merged' GROUP BY IN_ORDER, AT_MERGE
+
+. SQLSEL: aggregation produced 2 group row(s) from 570 source row(s).
+AT_MERGE | COUNT(*)
+yes | 559
+no | 11
+2 row(s) selected.
+. ITEM | IN_ORDER | AT_WHY
+#18 | no | checks not finished
+#19 | no | checks not finished
+#304 | ? | checks not finished
+#305 | ? | checks not finished
+#308 | ? | checks red
+#686 | ? | before #688, which it depends on
+#727 | ? | checks not finished
+#744 | ? | checks not finished
+#759 | ? | checks not finished
+#766 | ? | checks red
+#779 | ? | batch #782 checks not finished
+11 row(s) selected.
+. SQLSEL: aggregation produced 5 group row(s) from 570 source row(s).
+IN_ORDER | AT_MERGE | COUNT(*)
+yes | yes | 16
+no | no | 2
+no | yes | 11
+? | no | 9
+? | yes | 532
+5 row(s) selected.

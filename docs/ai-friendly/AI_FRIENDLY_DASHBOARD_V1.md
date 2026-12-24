@@ -81,6 +81,7 @@ Newest first. Each row is a durable closeout; the chat is not the record.
 
 | Date | Session | Lane state changed | Closeout |
 | --- | --- | --- | --- |
+| 2026-12-24 | Claude, PR queue judges every merge (AIF-082, AIF-208) | SYSQDONE gains AT_MERGE and AT_WHY: 570 of 570 merges judged, up from 29. Linux only; the Grimwood ledger waits for one `-Mode judge` run. | `docs/maintenance/SESSION_CLOSEOUT_PR_QUEUE_JUDGE_MERGES_2026-12-24.md` |
 | 2026-12-24 | Claude, lessons linked to proofs (no lane) | No lane state changed. Lessons cite proofs through one field, one stale lesson is refreshed, four queue proofs and four draft lessons added. Linux only. | `docs/maintenance/SESSION_CLOSEOUT_LESSON_PROOF_LINKS_2026-12-24.md` |
 | 2026-12-24 | Claude, prior-art tables (no lane) | No lane state changed. Outside sources, lesson ideas and their links to house proofs are kept in three x64 tables with a lint and a read-back check. Linux only. | `docs/maintenance/SESSION_CLOSEOUT_PRIOR_ART_TABLES_2026-12-24.md` |
 | 2026-12-23 | Claude, index credits correction (no lane) | No lane state changed. The 1993 index is credited to "The C Toolbox" by William Hunt; the c.1992 library claim is removed. Comments and docs only. | `docs/maintenance/SESSION_CLOSEOUT_INDEX_CREDITS_2026-12-23.md` |

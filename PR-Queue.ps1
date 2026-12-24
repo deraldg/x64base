@@ -15,6 +15,7 @@
 #   .\PR-Queue.ps1 -Markdown       the queue as a Markdown table
 #   .\PR-Queue.ps1 -NoRecord       read only; write nothing to the tables
 #   .\PR-Queue.ps1 -Mode history   merged and closed PRs, read through SQLSEL
+#   .\PR-Queue.ps1 -Mode judge     fill in how each earlier merge stood (once; later runs do it)
 #   .\PR-Queue.ps1 -Mode check     the tables equal their log CSVs
 #   .\PR-Queue.ps1 -Mode rebuild   rebuild the tables from the log CSVs
 #
@@ -26,7 +27,7 @@
 # dottalkpp\bin\dottalkpp.exe (run .\datarun.ps1 once after a build to stage it).
 [CmdletBinding()]
 param(
-  [ValidateSet('show', 'rebuild', 'check', 'history')][string]$Mode = 'show',
+  [ValidateSet('show', 'rebuild', 'check', 'history', 'judge')][string]$Mode = 'show',
   [switch]$Next,
   [switch]$Markdown,
   [switch]$Json,

@@ -57,8 +57,33 @@ request as `yes`. Because "not seen" has its own value, this gap could be found 
 3. If every event matters, record at the event. If you sample, sample often enough for the
    shortest thing you want to see.
 
-The third point is a choice for the queue, and it is still open: recording at every merge would
-close the gap, and a scheduled run would only narrow it.
+4. Sometimes another record kept the dates. Then you can work out the past, as long as you say
+   that you worked it out.
+
+## The Second Measurement
+
+The queue took the fourth way, on the same day. GitHub keeps the moment of every merge, every
+check and every dependency. So the queue now asks, for each merged pull request: at that moment,
+were the pull requests it depends on already in, and were its checks finished and green?
+
+The same 570 merges, judged this way:
+
+| | Rows |
+| --- | --- |
+| in order | 559 |
+| not in order | 11 |
+| not judged | 0 |
+
+Of the 11, ten were merged before their checks had finished or with a red check. One was merged
+before a pull request it depends on.
+
+Now compare the two records. The first had said `no` for 13 merges. Eleven of those were fine.
+The first record was not lying: the pull requests were not ready when it looked. And nine of the 11
+real exceptions were in the part it had never seen.
+
+The new answer sits in its own column, `AT_MERGE`, beside the old one, `IN_ORDER`. One is what the
+queue saw. The other is a conclusion, and it has a limit of its own: it reads each pull request's
+text as it is today, so a dependency line edited after the merge would change the answer.
 
 ## Student Use
 
@@ -69,8 +94,9 @@ close the gap, and a scheduled run would only narrow it.
 ## Proof Links
 
 - `proof.queue.pr_history_coverage`: the count above, with checksums of the files it was read from
-- `tools/git/pr_queue.py`, function `in_order`
+- `proof.queue.pr_history_judged`: the second measurement, stored in an x64 table and read with SQLSEL
+- `tools/git/pr_queue.py`, functions `in_order` and `judge_merge`
 
 ## Next Gate
 
-Owner decision on recording at every merge, then count again and add the second measurement.
+A reader who did not write this lesson follows it, then owner review.

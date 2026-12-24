@@ -1950,6 +1950,22 @@ proofs:
   notes: 'Read-only count of the machine-local ledger on Grimwood, 2026-12-24: 14 recorded runs, 570 merged
     pull requests, IN_ORDER yes 16, no 13, ? 541. The CSVs are gitignored, so a clone cannot repeat the
     count; their checksums are in the transcript. ''no'' means not READY when last seen, not merged wrongly.'
+- id: proof.queue.pr_history_judged
+  label: 'The PR queue judges every merge as of its own moment: 570 of 570'
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261224_queue_pr_history_judged_cloud.txt
+  item_id: tools/git/pr_queue.py
+  return_code: 0
+  related:
+  - tools/git/test_pr_queue.py
+  - dottalkpp/data/scripts/metadata/SYSQ_SEED_v1.dts
+  - labtalk/lessons/career/the_log_only_knows_what_it_saw_v0.md
+  notes: 'Linux cloud container, 2026-12-24, on a copy of the Grimwood ledger: 559 merges in order, 11
+    not (10 for checks, 1 for a dependency), 0 not judged. The rows were imported into the x64 table SYSQDONE
+    and read back equal through SQLSEL. Of the 13 merges the earlier method marked no, 11 were in order.
+    Limits: a pull request''s text is read as it is now; the site line and the site conch are not judged.
+    Not run on Windows, and the ledger on Grimwood is not filled in until .\PR-Queue.ps1 -Mode judge is
+    run there.'
 - id: proof.selfdoc.comments_workflow_exists
   label: Comments to HELP workflow exists
   state: source_defined
