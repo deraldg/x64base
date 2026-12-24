@@ -4,8 +4,8 @@ title: Getting started
 audience: new DotTalk++ users, with or without xBase experience
 status: DEVELOPMENT-RUNTIME-VERIFIED
 maturity: M4
-last_verified: 2026-12-06
-runtime_scope: "Windows x64; release v1.3.0-beta (beta 1.d, 33674082), also development 7b87b7fe3"
+last_verified: 2026-12-24
+runtime_scope: "Windows x64; release v1.4.0-beta (beta 1.e, b82e4015)"
 anchor: ANCHOR-USER-GETTING-STARTED
 proofs:
   - proofs/user_quickstart_v1.dts
@@ -201,8 +201,8 @@ COUNT
 ```text
       SID    LNAME                FNAME           GPA  ACTIVE
      1 1      MARTIN               ADA             3.75 T
-     2 2      ADAMS                BEN             2.9  T
-     3 3      ZEKE                 CARA            3.4  F
+     2 2      ADAMS                BEN             2.90 T
+     3 3      ZEKE                 CARA            3.40 F
 3 record(s) listed.
 . 3
 ```

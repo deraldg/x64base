@@ -5,7 +5,7 @@ audience: users who have done Getting started
 status: DEVELOPMENT-RUNTIME-VERIFIED
 maturity: M4
 last_verified: 2026-12-22
-runtime_scope: "CDX sections: Windows x64, release v1.3.0-beta, 2026-12-06. Index choice, CNX, MiniDB and engine sections: Linux x64 (cloud), development cc28bb81, 2026-12-22; Windows run owed"
+runtime_scope: "CDX sections: Windows x64, release v1.4.0-beta, 2026-12-24. Index choice, CNX, MiniDB and engine sections: Linux x64 (cloud), development cc28bb81, 2026-12-22; Windows run owed"
 proofs:
   - proofs/user_index_order_v1.dts
   - proofs/user_index_engine_v1.dts
@@ -82,8 +82,8 @@ SET ORDER: CDX TAG 'LNAME' (ASC)
 .   [1] LNAME
 ...
      2 2      ADAMS                BEN             3.05 T
-     4 4      BROWN                ELI             2.4  T
-     3 3      CLARK                DAN             3.6  T
+     4 4      BROWN                ELI             2.40 T
+     3 3      CLARK                DAN             3.60 T
      1 1      MARTIN               ADA             3.75 T
 4 record(s) listed.
 ```

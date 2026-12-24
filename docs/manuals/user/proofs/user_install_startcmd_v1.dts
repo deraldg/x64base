@@ -1,0 +1,19 @@
+* User manual proof: install from the release zip, start.cmd route v1
+* Status: READ_ONLY on the x64 sample lane; builds the 12 x64 LMDB environments
+* Purpose: Install -- start.cmd skips the index build, so this runs the two
+*          commands the page gives, then the Anderson check.
+* Run: from a freshly unzipped release folder (not one that ran -FirstRun),
+*      .\start.cmd --script <absolute path to this file>
+
+DO scripts\mcc\mcc_build_x64_lmdb.dts
+CLOSE ALL
+
+CLOSE ALL
+VERSION
+DO X64
+WORKSPACE OPEN DBF CDX
+SELECT STUDENTS
+SET ORDER TO TAG LNAME
+GO TOP
+SMARTLIST 10
+CLOSE ALL

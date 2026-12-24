@@ -4,8 +4,8 @@ title: Troubleshooting and known issues
 audience: all users
 status: DEVELOPMENT-RUNTIME-VERIFIED
 maturity: M3
-last_verified: 2026-12-06
-runtime_scope: "Windows x64; release v1.3.0-beta (beta 1.d, 33674082), also development 7b87b7fe3"
+last_verified: 2026-12-24
+runtime_scope: "Windows x64; release v1.4.0-beta (beta 1.e, b82e4015)"
 anchor: ANCHOR-USER-TROUBLESHOOTING
 ---
 
@@ -39,7 +39,7 @@ rerun. The two rows still open are tracked as open items OI-053 and OI-054.
   KI-6 is still open as OI-053, and the bare-SMARTLIST part of KI-7 as OI-054.
 
 Green run: `proofs/user_known_issues_v1.dts` and
-`proofs/user_known_issues_v1.console.txt` (release v1.3.0-beta, beta 1.d 33674082).
+`proofs/user_known_issues_v1.console.txt` (rerun 2026-12-24 on release v1.4.0-beta, beta 1.e b82e4015).
 
 ## Common surprises (by design)
 

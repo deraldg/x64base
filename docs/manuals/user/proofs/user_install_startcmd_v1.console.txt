@@ -1,0 +1,474 @@
+* User manual proof capture: install from the release zip, start.cmd route v1
+* Platform: Windows 11 (GRIMWOOD), 2026-12-24
+* Release: v1.4.0-beta (beta 1.e), a second unzipped copy; -FirstRun was not run in it
+* Script: docs\manuals\user\proofs\user_install_startcmd_v1.dts (run as start_cmd_route.dts, same commands)
+
+host: GRIMWOOD  pwsh 7.6.11 x64=True
+cwd: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64
+start: 2026-12-24T07:18:52
+PS> .\start.cmd --script D:\x64base_install_test_140\dts\start_cmd_route.dts
+[32mINIT: Paths
+  BIN        : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\bin
+  DATA       : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data
+  DBF        : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf
+  INDEXES    : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes
+  LMDB       : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb
+  WORKSPACES : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\workspaces
+  SCHEMAS    : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\schemas
+  PROJECTS   : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\projects
+  SCRIPTS    : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\scripts
+  TESTS      : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\tests
+  HELP       : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\help
+  LOGS       : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\logs
+  SYS        : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\sys
+  TMP        : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\tmp
+INIT: processing system .ini D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\bin\dottalkpp.ini
+INIT: processing user .ini D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.e, b82e4015  (Dec 22 2026 01:27:20)
+DotTalk++ build Dec 22 2026 01:27:20
+SQLite available: 1, version: 3.50.4
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. DOTSCRIPT: running D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\scripts\mcc\mcc_build_x64_lmdb.dts
+Echo is OFF
+; ========================================================
+; MCC x64 -- CDX containers + LMDB backing store
+; CDX  -> indexes/x64/*.cdx      (PUBLISHED)
+; LMDB -> lmdb/x64/*.cdx.d       (DERIVED, gitignored)
+; ========================================================
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 0 area(s) closed.
+SETPATH: DBF = D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64
+SETPATH: INDEXES = D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64
+SETPATH: LMDB = D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64
+warning: path does not exist
+; [SETUP] DBF -> DBF/x64   INDEXES -> INDEXES/x64   LMDB -> LMDB/x64
+; --- BUILDING ---
+Selected area 0.
+Current area: 0
+Opened BUILDING (v64) : Record count 8
+Valid Index/Indices   : CDX, CNX
+CDX CREATE: file already exists: "D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\BUILDING.cdx"
+CDX ADDTAG: tag already exists.
+BUILDLMDB: target container D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\BUILDING.cdx
+BUILDLMDB: LMDB env        D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\BUILDING.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] BLDG : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\BUILDING.cdx
+LMDB environment: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\BUILDING.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+  [1] BLDG
+; --- STUDENTS ---
+Selected area 1.
+Current area: 1
+Opened STUDENTS (v64) : Record count 200
+Valid Index/Indices   : CDX, CNX
+CDX CREATE: file already exists: "D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\STUDENTS.cdx"
+CDX ADDTAG: tag already exists.
+CDX ADDTAG: tag already exists.
+CDX ADDTAG: tag already exists.
+CDX ADDTAG: tag already exists.
+CDX ADDTAG: tag already exists.
+CDX ADDTAG: tag already exists.
+BUILDLMDB: target container D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\STUDENTS.cdx
+BUILDLMDB: LMDB env        D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\STUDENTS.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] SID : OK
+ [2] MAJOR : OK
+ [3] LNAME : OK
+ [4] FNAME : OK
+ [5] DOB : OK
+ [6] GPA : OK
+BUILDLMDB: done OK=6 tags rebuilt.
+CDX container   : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\STUDENTS.cdx
+LMDB environment: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\STUDENTS.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+  [1] SID
+  [2] MAJOR
+  [3] LNAME
+  [4] FNAME
+  [5] DOB
+  [6] GPA
+; --- TEACHERS ---
+Selected area 2.
+Current area: 2
+Opened TEACHERS (v64) : Record count 20
+Valid Index/Indices   : CDX, CNX
+CDX CREATE: file already exists: "D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\TEACHERS.cdx"
+CDX ADDTAG: tag already exists.
+CDX ADDTAG: tag already exists.
+CDX ADDTAG: tag already exists.
+CDX ADDTAG: tag already exists.
+BUILDLMDB: target container D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\TEACHERS.cdx
+BUILDLMDB: LMDB env        D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\TEACHERS.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] TID : OK
+ [2] DEPT_ID : OK
+ [3] LNAME : OK
+ [4] FNAME : OK
+BUILDLMDB: done OK=4 tags rebuilt.
+CDX container   : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\TEACHERS.cdx
+LMDB environment: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\TEACHERS.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+  [1] TID
+  [2] DEPT_ID
+  [3] LNAME
+  [4] FNAME
+; --- COURSES ---
+Selected area 3.
+Current area: 3
+Opened COURSES (v64) : Record count 100
+Valid Index/Indices   : CDX, CNX
+CDX CREATE: file already exists: "D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\COURSES.cdx"
+CDX ADDTAG: tag already exists.
+CDX ADDTAG: tag already exists.
+BUILDLMDB: target container D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\COURSES.cdx
+BUILDLMDB: LMDB env        D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\COURSES.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] CID : OK
+ [2] DEPT_ID : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\COURSES.cdx
+LMDB environment: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\COURSES.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+  [1] CID
+  [2] DEPT_ID
+; --- CLASSES ---
+Selected area 4.
+Current area: 4
+Opened CLASSES (v64) : Record count 200
+Valid Index/Indices   : CDX, CNX
+CDX CREATE: file already exists: "D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\CLASSES.cdx"
+CDX ADDTAG: tag already exists.
+CDX ADDTAG: tag already exists.
+CDX ADDTAG: tag already exists.
+CDX ADDTAG: tag already exists.
+CDX ADDTAG: tag already exists.
+BUILDLMDB: target container D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\CLASSES.cdx
+BUILDLMDB: LMDB env        D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\CLASSES.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] CLS_ID : OK
+ [2] TERM : OK
+ [3] CID : OK
+ [4] ROOM : OK
+ [5] TID : OK
+BUILDLMDB: done OK=5 tags rebuilt.
+CDX container   : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\CLASSES.cdx
+LMDB environment: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\CLASSES.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+  [1] CLS_ID
+  [2] TERM
+  [3] CID
+  [4] ROOM
+  [5] TID
+; --- ENROLL ---
+Selected area 5.
+Current area: 5
+Opened ENROLL (v64) : Record count 686
+Valid Index/Indices   : CDX, CNX
+CDX CREATE: file already exists: "D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\ENROLL.cdx"
+CDX ADDTAG: tag already exists.
+CDX ADDTAG: tag already exists.
+BUILDLMDB: target container D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\ENROLL.cdx
+BUILDLMDB: LMDB env        D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\ENROLL.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] SID : OK
+ [2] CLS_ID : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\ENROLL.cdx
+LMDB environment: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\ENROLL.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+  [1] SID
+  [2] CLS_ID
+; --- ROOMS ---
+Selected area 6.
+Current area: 6
+Opened ROOMS (v64) : Record count 30
+Valid Index/Indices   : CDX, CNX
+CDX CREATE: file already exists: "D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\ROOMS.cdx"
+CDX ADDTAG: tag already exists.
+CDX ADDTAG: tag already exists.
+BUILDLMDB: target container D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\ROOMS.cdx
+BUILDLMDB: LMDB env        D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\ROOMS.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] ROOM : OK
+ [2] BLDG : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\ROOMS.cdx
+LMDB environment: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\ROOMS.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+  [1] ROOM
+  [2] BLDG
+; --- MAJORS ---
+Selected area 7.
+Current area: 7
+Opened MAJORS (v64) : Record count 12
+Valid Index/Indices   : CDX, CNX
+CDX CREATE: file already exists: "D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\MAJORS.cdx"
+CDX ADDTAG: tag already exists.
+CDX ADDTAG: tag already exists.
+BUILDLMDB: target container D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\MAJORS.cdx
+BUILDLMDB: LMDB env        D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\MAJORS.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] MAJOR : OK
+ [2] DEPT_ID : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\MAJORS.cdx
+LMDB environment: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\MAJORS.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+  [1] MAJOR
+  [2] DEPT_ID
+; --- DEPT ---
+Selected area 8.
+Current area: 8
+Opened DEPT (v64) : Record count 10
+Valid Index/Indices   : CDX, CNX
+CDX CREATE: file already exists: "D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\DEPT.cdx"
+CDX ADDTAG: tag already exists.
+BUILDLMDB: target container D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\DEPT.cdx
+BUILDLMDB: LMDB env        D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\DEPT.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] DEPT_ID : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\DEPT.cdx
+LMDB environment: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\DEPT.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+  [1] DEPT_ID
+; --- TERMS ---
+Selected area 9.
+Current area: 9
+Opened TERMS (v64) : Record count 3
+Valid Index/Indices   : CDX, CNX
+CDX CREATE: file already exists: "D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\TERMS.cdx"
+CDX ADDTAG: tag already exists.
+BUILDLMDB: target container D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\TERMS.cdx
+BUILDLMDB: LMDB env        D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\TERMS.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] TERM : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\TERMS.cdx
+LMDB environment: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\TERMS.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+  [1] TERM
+; --- STUD_MAJ ---
+Selected area 10.
+Current area: 10
+Opened STUD_MAJ (v64) : Record count 200
+Valid Index/Indices   : CDX, CNX
+CDX CREATE: file already exists: "D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\STUD_MAJ.cdx"
+CDX ADDTAG: tag already exists.
+CDX ADDTAG: tag already exists.
+BUILDLMDB: target container D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\STUD_MAJ.cdx
+BUILDLMDB: LMDB env        D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\STUD_MAJ.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] SID : OK
+ [2] MAJOR : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\STUD_MAJ.cdx
+LMDB environment: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\STUD_MAJ.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+  [1] SID
+  [2] MAJOR
+; --- TASSIGN ---
+Selected area 11.
+Current area: 11
+Opened TASSIGN (v64) : Record count 200
+Valid Index/Indices   : CDX, CNX
+CDX CREATE: file already exists: "D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\TASSIGN.cdx"
+CDX ADDTAG: tag already exists.
+CDX ADDTAG: tag already exists.
+BUILDLMDB: target container D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\TASSIGN.cdx
+BUILDLMDB: LMDB env        D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\TASSIGN.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+ [1] CLS_ID : OK
+ [2] TID : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\TASSIGN.cdx
+LMDB environment: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\TASSIGN.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+  [1] CLS_ID
+  [2] TID
+; ========================================================
+; PROOF -- open the set, read back in logical order
+; ========================================================
+WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 12 area(s) closed.
+SETPATH: DBF = D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64
+SETPATH: INDEXES = D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64
+SETPATH: LMDB = D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64
+WORKSPACE OPEN: opening into the CURRENT workspace 1 (DEFAULT).
+  Use WORKSPACE OPEN <dir> AS <name> for a workspace of its own.
+WORKSPACE OPEN: scanning directory: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64 [AUTO INDEX]
+  Area 0: opened 'BUILDING.dbf'  [index: BUILDING.cdx, attached]
+  Area 1: opened 'CLASSES.dbf'  [index: CLASSES.cdx, attached]
+  Area 2: opened 'COURSES.dbf'  [index: COURSES.cdx, attached]
+  Area 3: opened 'DEPT.dbf'  [index: DEPT.cdx, attached]
+  Area 4: opened 'ENROLL.dbf'  [index: ENROLL.cdx, attached]
+  Area 5: opened 'MAJORS.dbf'  [index: MAJORS.cdx, attached]
+  Area 6: opened 'ROOMS.dbf'  [index: ROOMS.cdx, attached]
+  Area 7: opened 'STUD_MAJ.dbf'  [index: STUD_MAJ.cdx, attached]
+  Area 8: opened 'STUDENTS.dbf'  [index: STUDENTS.cdx, attached]
+  Area 9: opened 'TASSIGN.dbf'  [index: TASSIGN.cdx, attached]
+  Area 10: opened 'TEACHERS.dbf'  [index: TEACHERS.cdx, attached]
+  Area 11: opened 'TERMS.dbf'  [index: TERMS.cdx, attached]
+WORKSPACE: 12 table(s) opened into area(s) 0..11.
+WORKSPACE: Listing open work areas...
+  Area 0: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64\BUILDING.dbf
+  Area 1: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64\CLASSES.dbf
+  Area 2: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64\COURSES.dbf
+  Area 3: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64\DEPT.dbf
+  Area 4: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64\ENROLL.dbf
+  Area 5: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64\MAJORS.dbf
+  Area 6: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64\ROOMS.dbf
+  Area 7: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64\STUD_MAJ.dbf
+  Area 8: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64\STUDENTS.dbf
+  Area 9: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64\TASSIGN.dbf
+  Area 10: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64\TEACHERS.dbf
+  Area 11: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64\TERMS.dbf
+WORKSPACE: 12 area(s) open.
+; Areas must be under dbf\x64 -- NOT dbf\og. If they are under og,
+; the path slots did not switch and everything above is invalid.
+; --- STUDENTS under CDX tag order ---
+Selected area 8.
+Current area: 8
+  File: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64\STUDENTS.dbf  Recs: 200  Recno: 1
+SET INDEX: CDX attached
+  Container: STUDENTS.cdx
+  LMDB env : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\STUDENTS.cdx.d
+Use SET ORDER TO TAG <tag>
+SET ORDER: CDX TAG 'SID' (ASC)
+RECNO SID      LNAME                FNAME           
+
+  1 50000000 Taylor               Quinn           
+  2 50000001 Martin               Mason           
+  3 50000002 Ramirez              Skyler          
+  4 50000003 Davis                Sophia          
+  5 50000004 Rodriguez            Evan            
+  6 50000005 Rodriguez            Alex            
+  7 50000006 Garcia               Mia             
+  8 50000007 Ramirez              Jordan          
+  9 50000008 Lopez                Ethan           
+ 10 50000009 Martin               Ava             
+10 record(s) listed (limit 10). Use SMARTLIST ALL to show more.
+; --- STUDENTS under LMDB-backed ordering (same tag, same order expected) ---
+SET LMDB: using CDX 'D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64\STUDENTS.cdx' TAG 'SID' (ASC)
+  envdir: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\STUDENTS.cdx.d
+RECNO SID      LNAME                FNAME           
+
+  1 50000000 Taylor               Quinn           
+  2 50000001 Martin               Mason           
+  3 50000002 Ramirez              Skyler          
+  4 50000003 Davis                Sophia          
+  5 50000004 Rodriguez            Evan            
+  6 50000005 Rodriguez            Alex            
+  7 50000006 Garcia               Mia             
+  8 50000007 Ramirez              Jordan          
+  9 50000008 Lopez                Ethan           
+ 10 50000009 Martin               Ava             
+10 record(s) listed (limit 10). Use SMARTLIST ALL to show more.
+SET LMDB: cleared (physical order).
+; --- ENROLL under CDX tag order ---
+Selected area 4.
+Current area: 4
+  File: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64\ENROLL.dbf  Recs: 686  Recno: 1
+SET INDEX: CDX attached
+  Container: ENROLL.cdx
+  LMDB env : D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64\ENROLL.cdx.d
+Use SET ORDER TO TAG <tag>
+SET ORDER: CDX TAG 'SID' (ASC)
+RECNO SID      CLS_ID     
+
+  1 50000000 S26PHYS210 
+  2 50000000 W26CHEM200 
+  3 50000000 S26MATH140 
+  4 50000000 F25ARTS102 
+  5 50000001 W26CHEM200 
+  6 50000001 W26ARTS120 
+  7 50000001 W26HIST100 
+  8 50000001 F25HIST150 
+  9 50000002 F25ENGL260 
+ 10 50000002 F25MATH160 
+10 record(s) listed (limit 10). Use SMARTLIST ALL to show more.
+; ========================================================
+; SAVE -- persist areas + relations + indexes + tags
+; ========================================================
+WORKSPACE SAVE: workspace 1 (DEFAULT) and any nested workspaces -- 12 area(s).
+WORKSPACE SAVE: wrote D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\workspaces\mcc_x64.dtschema
+; ========================================================
+; MCC x64 index build complete.
+;
+; REVIEW THE FULL TRANSCRIPT. A zero exit code is NOT proof --
+; the DotScript runner reports unknown commands and continues.
+;
+; Reject or investigate:
+; - Unknown command
+; - CDX CREATE refusing an existing container (it will NOT overwrite ECHO     on a rebuild over an existing set this is expected, not an error --
+; but confirm the existing tags are the ones you want)
+; - missing table, field, or tag errors
+; - BUILDLMDB prompting instead of proceeding (CLEAN YES should prevent)
+; - SMARTLIST output NOT in logical tag order
+; - CDX and LMDB orderings DISAGREEING for the same tag
+; - known canary: ROOMS has failed SETLMDB in past runs
+; (see mcc_exhaustive_full_regression_canaries_lmdb.dts)
+;
+; Commit:  indexes/x64/*.cdx
+; Ignore:  lmdb/x64/*.cdx.d/   (rebuild with this script)
+;
+; Default BUILDLMDB mapsize is 128 MiB (MEDIUM). The MCC tables are small
+; (84 KB total), so no preset override is used. If a table ever outgrows
+; the map, use BUILDLMDB CLEAN MAPSIZE <n> YES.
+; ========================================================
+. REL: cleared all
+Closed.
+. . REL: cleared all
+Closed.
+. dottalk++ beta 1.e, b82e4015  (Dec 22 2026 01:27:20)
+DotTalk++ build Dec 22 2026 01:27:20
+. DOTSCRIPT: running D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\scripts\x64.dts
+SETPATH: DBF = D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64
+SETPATH: INDEXES = D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\indexes\x64
+SETPATH: LMDB = D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\lmdb\x64
+. WORKSPACE OPEN: opening into the CURRENT workspace 1 (DEFAULT).
+  Use WORKSPACE OPEN <dir> AS <name> for a workspace of its own.
+WORKSPACE OPEN: scanning directory: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64 [CDX(LMDB)]
+  Area 0: opened 'BUILDING.dbf'  [index: BUILDING.cdx, attached]
+  Area 1: opened 'CLASSES.dbf'  [index: CLASSES.cdx, attached]
+  Area 2: opened 'COURSES.dbf'  [index: COURSES.cdx, attached]
+  Area 3: opened 'DEPT.dbf'  [index: DEPT.cdx, attached]
+  Area 4: opened 'ENROLL.dbf'  [index: ENROLL.cdx, attached]
+  Area 5: opened 'MAJORS.dbf'  [index: MAJORS.cdx, attached]
+  Area 6: opened 'ROOMS.dbf'  [index: ROOMS.cdx, attached]
+  Area 7: opened 'STUD_MAJ.dbf'  [index: STUD_MAJ.cdx, attached]
+  Area 8: opened 'STUDENTS.dbf'  [index: STUDENTS.cdx, attached]
+  Area 9: opened 'TASSIGN.dbf'  [index: TASSIGN.cdx, attached]
+  Area 10: opened 'TEACHERS.dbf'  [index: TEACHERS.cdx, attached]
+  Area 11: opened 'TERMS.dbf'  [index: TERMS.cdx, attached]
+WORKSPACE: 12 table(s) opened into area(s) 0..11.
+. Selected area 8.
+Current area: 8
+  File: D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\data\dbf\x64\STUDENTS.dbf  Recs: 200  Recno: 1
+. SET ORDER: CDX TAG 'LNAME' (ASC)
+. .       SID      LNAME                FNAME           DOB      GENDER MAJOR ENROLL_D GPA  EMAIL                                    NOTES    
+    21 50000020 Anderson             Taylor          20050612 M      ENGL  20240519 2.74 taylor.anderson20@student.mcc.edu                 
+    47 50000046 Anderson             Avery           20030827 F      HIST  20250507 3.27 avery.anderson46@student.mcc.edu                  
+    79 50000078 Anderson             Noah            20031112 F      ENGL  20240101 2.99 noah.anderson78@student.mcc.edu                   
+    84 50000083 Anderson             Alex            20021231 X      HIST  20250306 3.95 alex.anderson83@student.mcc.edu                   
+    86 50000085 Anderson             Olivia          20060729 X      MATH  20240929 3.23 olivia.anderson85@student.mcc.edu                 
+   113 50000112 Anderson             Reese           20040514 X      CSCI  20240623 2.82 reese.anderson12@student.mcc.edu                  
+   137 50000136 Anderson             Casey           20020418 M      ARTS  20250708 2.83 casey.anderson36@student.mcc.edu                  
+   163 50000162 Anderson             Avery           19980818 X      MATH  20230807 2.00 avery.anderson62@student.mcc.edu                  
+   180 50000179 Anderson             Rowan           20060929 F      BIOL  20231009 2.21 rowan.anderson79@student.mcc.edu                  
+    17 50000016 Brown                Logan           20070209 X      COMM  20230712 3.39 logan.brown16@student.mcc.edu                     
+10 record(s) listed (limit 10). Use SMARTLIST ALL to show more.
+. REL: cleared all
+Closed.
+. SHUTDOWN: processing D:\x64base_install_test_140\cmd\x64base-v1.4.0-beta-windows-x64\bin\shutdown.ini
+exit: 0
+elapsed: 4 s

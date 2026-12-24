@@ -4,8 +4,8 @@ title: Core commands - change, delete, recall, pack
 audience: users who have done Getting started
 status: DEVELOPMENT-RUNTIME-VERIFIED
 maturity: M4
-last_verified: 2026-12-06
-runtime_scope: "Windows x64; release v1.3.0-beta (beta 1.d, 33674082), also development 7b87b7fe3"
+last_verified: 2026-12-24
+runtime_scope: "Windows x64; release v1.4.0-beta (beta 1.e, b82e4015) for the USR_GS_V1 steps; the notes dated 2026-12-12 or later, exact numbers and datetime sections are not part of that proof"
 proofs:
   - proofs/user_first_table_v1.dts
   - proofs/user_change_delete_v1.dts
@@ -130,9 +130,9 @@ RECALL ALL
       SID    LNAME                FNAME           GPA  ACTIVE
      1 1      MARTIN               ADA             3.75 T
      2 2      ADAMS                BEN             3.05 T
- *   3 3      ZEKE                 CARA            3.4  F
+ *   3 3      ZEKE                 CARA            3.40 F
 3 record(s) listed.
- *   3 3      ZEKE                 CARA            3.4  F
+ *   3 3      ZEKE                 CARA            3.40 F
 1 record(s) listed (limit 20). ...
 . 1
 . 1 recalled
