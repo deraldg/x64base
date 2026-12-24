@@ -590,7 +590,7 @@ def st_build(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     return ("PASS" if ok else "FAIL"), detail
 
 
-# The McCann demo card (DEMO_CARD.md, project Library), parts A, B and E as one script,
+# The reviewer demo card (DEMO_CARD.md, project Library), parts A, B and E as one script,
 # with the line each step must print. A count that may only grow is checked as >=.
 DEMO_SCRIPT = [
     "DOTSCRIPT systems/cascade_erp/scripts/cascade_erp.dts",
@@ -598,9 +598,9 @@ DEMO_SCRIPT = [
     "LIST ALL",
     "SQLSEL o.SO_Number, c.Customer_Name, o.Status, o.Total_Amount FROM CASCADE_Sales_Orders o "
     "JOIN CASCADE_Customers c ON o.Customer_ID = c.Customer_ID ORDER BY o.SO_Number",
-    "SET PATH DBF tmp/mccann/dbf",
-    "SET PATH INDEXES tmp/mccann/indexes",
-    "SET PATH LMDB tmp/mccann/lmdb",
+    "SET PATH DBF tmp/reviewer/dbf",
+    "SET PATH INDEXES tmp/reviewer/indexes",
+    "SET PATH LMDB tmp/reviewer/lmdb",
     "CREATE X64 DEMO_NUMR (AMT N(6,2))",
     "APPEND",
     "REPLACE AMT WITH 12.5",
@@ -637,7 +637,7 @@ DEMO_AREAS = ["Items", "Vendors", "Customers", "Sales_Orders", "Purchase_Orders"
 
 
 def st_demo(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
-    """Dry-run the McCann demo card on a COPY of the data, with the worktree's staged exe.
+    """Dry-run the reviewer demo card on a COPY of the data, with the worktree's staged exe.
 
     The engine takes its data root from the nearest data/ above the EXE, so the copy is laid
     out as <demo-out>/bin + <demo-out>/data. Copied from --demo-source: the Cascade bundle
