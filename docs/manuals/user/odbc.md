@@ -285,6 +285,12 @@ decimal digits, by the same rules as the CLI ("Money is exact" in the
   that does not fit the precision is refused `22003`.
 - An exact answer that needs more than 38 digits is refused `42000`.
 
+**A calculation with no answer is an error (0.3.12 and later).** Dividing by 0 and
+`MOD(x, 0)` fail with `22012`, and `CAST` of a text that is no number to a number
+type with `22018`. Nothing is written. Up to 0.3.11 they answered 0. Dividing by a
+blank and `CAST` of a blank give NULL, and `A / NULLIF(B, 0)` gives NULL where B
+is 0.
+
 Text loses trailing spaces when read back (`'abc '` reads as `'abc'`): the
 fixed-width DBF rule.
 

@@ -355,6 +355,15 @@ expression or refused before. The column copy hands a zero or blank divisor to
 the rows. `IIF(B = 0, 0, A/B)` is no guard: IIF works out both answers, and with
 a field in its condition it did not work before this either; use CASE.
 
+Step 3, the same day: 33 of 33. CAST to a number type marks its ROUND (or, for
+DOUBLE, a COALESCE of one) with `from_cast`; the evaluator checks the operand
+there. A blank number field cast to a number is NULL too, not 0.
+
+Step 4, the same day: over ODBC the two are SQLSTATE 22012 and 22018, given in
+one place (`refusal_code` in sqlsel_statement.cpp); driver tests Z_S1, Z_S2 and
+the SELECT cases of sqlsel_test.cpp. They ship with driver 0.3.12, whose release
+is a separate approval.
+
 Steps, one pull request each: the spec `SILENT_ZERO` (0 of 33 arms green when
 written); division, MOD and NULLIF; CAST; the ODBC SQLSTATEs and the manuals.
 

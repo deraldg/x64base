@@ -222,7 +222,8 @@ little low: it rounded to 1.00, and `DISCOUNT * 3 = 0.3` missed every 0.10.
   for a zero too, divide by `NULLIF(QTY, 0)`; to leave the rows out, use
   `WHERE QTY <> 0`. `?`, `CALC`, `REPLACE`, `MULTIREP`, `SUM`, `AVG` and `FOR`
   conditions follow the same rule. Setting `DOTTALK_DIV0_ZERO=1` in the
-  environment before the program starts brings the old 0 back.
+  environment before the program starts brings the old 0 back, here and for
+  `CAST` of text.
 - **`NULLIF(a, b)`** (since 2026-12-24) is NULL when the two are equal, else `a`.
 - **The limit is 38 digits.** An exact result that needs more stops the
   statement with a message. Round one of the values to fewer decimals first.
@@ -236,7 +237,9 @@ Since 2026-12-11 (TPC-DS-derived round 2):
   worked out in decimal digits" above), and `INT` / `INTEGER` /
   `BIGINT` / `SMALLINT` to a whole number (half away from zero); `DOUBLE`,
   `REAL`, `FLOAT` and the text types (`VARCHAR`, `CHAR`, `TEXT`) leave the value
-  as it is. Any other type is refused. `SUBSTRING(s, start, len)` is `SUBSTR`.
+  as it is. Any other type is refused. Since 2026-12-24, casting a text that is
+  no number, such as `'abc'`, to a number type stops the statement (it gave 0),
+  and casting a blank gives NULL. `VAL('abc')` is still 0, as in FoxPro. `SUBSTRING(s, start, len)` is `SUBSTR`.
 - An alias may be quoted: `SUM(QTY) AS "total qty"`.
 - Since 2026-12-21, a table name, a table alias and a qualifier may be quoted
   too: `SELECT O."OrderID" FROM "Orders" AS "O"`. The quoted name must be

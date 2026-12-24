@@ -258,6 +258,19 @@ dottalk::TupleBuildResult execution_build(QueryExecution& execution, const dotta
     if(result.ok) execution_decode(execution,plan,area,result.row);
     return result;
 }
+// AIF-117: 22012 for a division by zero and 22018 for a CAST of text that is no
+// number, on every path. The evaluator's reason reaches the message as text,
+// through a predicate verdict, a projection or a DML value, so it is known by
+// the refusal's own words.
+DiagnosticCode refusal_code(DiagnosticCode code, const std::string& text) {
+    if (code == DiagnosticCode::Information) return code;
+    static const std::string zero = dottalk::expr::DivideByZero().what();
+    if (text.find(zero) != std::string::npos) return DiagnosticCode::DivisionByZero;
+    if (text.find(dottalk::expr::NotANumber::reason) != std::string::npos)
+        return DiagnosticCode::InvalidCharacterValue;
+    return code;
+}
+
 class DiagnosticBuilder {
     QueryExecution& execution_;
     DiagnosticCode code_;
@@ -267,7 +280,10 @@ public:
     template<class T> DiagnosticBuilder& operator<<(const T& value) { text_ << value; return *this; }
     ~DiagnosticBuilder() {
         if (execution_.cli) std::cout << text_.str();
-        else execution_.diagnostics.emplace_back(code_, text_.str());
+        else {
+            const std::string text = text_.str();
+            execution_.diagnostics.emplace_back(refusal_code(code_, text), text);
+        }
     }
 };
 DiagnosticBuilder diagnostic(QueryExecution& e, DiagnosticCode c) { return DiagnosticBuilder(e,c); }
@@ -12938,7 +12954,8 @@ public:
         dml_out() << text;
         if (auto* result = current_dml_result()) {
             while (!text.empty() && (text.back() == '\n' || text.back() == '\r')) text.pop_back();
-            result->diagnostics.emplace_back(code_, std::move(text), severity_);
+            const DiagnosticCode code = refusal_code(code_, text);
+            result->diagnostics.emplace_back(code, std::move(text), severity_);
         }
     }
 };

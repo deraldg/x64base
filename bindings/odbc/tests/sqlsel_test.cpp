@@ -101,6 +101,22 @@ int main(){
     require(!gpic.rows.ok && gpic.diagnostics.back().code==sqlsel::DiagnosticCode::Unsupported,"General read without a decoder");
     require(a.execute_select("SELECT a.ID FROM general a JOIN general b ON a.ID=b.ID").rows.ok,"unselected General blocked JOIN");
    }
+   // AIF-117: a calculation with no answer is an error with its own SQLSTATE.
+   for(const auto& [sql,state]:std::vector<std::pair<std::string,std::string>>{
+        {"SELECT ID/(ID-ID) FROM notes","22012"},{"SELECT MOD(ID,0) FROM notes","22012"},
+        {"SELECT ID FROM notes WHERE ID/0=1","22012"},{"SELECT SUM(ID/0) FROM notes","22012"},
+        {"SELECT ID, SUM(ID)/0 FROM notes GROUP BY ID","22012"},
+        {"SELECT ID FROM notes GROUP BY ID HAVING SUM(ID)/0>1","22012"},
+        {"SELECT a.ID FROM notes a JOIN notes b ON a.ID/0=b.ID","22012"},
+        {"SELECT CAST('abc' AS INTEGER) FROM notes","22018"},{"SELECT ID FROM notes WHERE CAST('abc' AS DOUBLE)=1","22018"}}) {
+    auto r=a.execute_select(sql);
+    require(!r.rows.ok && !r.diagnostics.empty() && r.diagnostics.back().sqlstate()==state,
+            (sql+" gave "+(r.diagnostics.empty()?std::string("no diagnostic"):std::string(r.diagnostics.back().sqlstate())+" "+r.diagnostics.back().text)).c_str());
+   }
+   {
+    auto r=a.execute_select("SELECT ID/NULLIF(0,0), CAST('' AS INTEGER) FROM notes WHERE ID=1");
+    require(r.rows.ok && r.rows.rows[0].cell_kind(0)==dottalk::TupleCellKind::Null && r.rows.rows[0].cell_kind(1)==dottalk::TupleCellKind::Null,"NULLIF or CAST of a blank is not NULL");
+   }
    { // FoxPro/VFP .fpt: M as UTF-8 text by language driver, G as raw bytes.
     auto vm=a.execute_select("SELECT NOTES FROM vfpmemo WHERE ID=1");
     require(vm.rows.ok && vm.rows.columns[0].ftype=='M' && vm.rows.rows[0].values[0]=="caf\xc3\xa9 \xe2\x82\xac","VFP text memo");

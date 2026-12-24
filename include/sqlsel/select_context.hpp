@@ -33,7 +33,9 @@ enum class DiagnosticCode { Information, Syntax, UnknownTable, UnknownColumn,
     // Record-level writers, RL-1 (owner 2026-12-19 PT): a row another
     // transaction holds. Only that statement is refused; the transaction keeps
     // its other staged work. HYT00 (lock timeout, no wait). Appended.
-    RowLocked };
+    RowLocked,
+    // AIF-117 (owner 2026-12-24 PT): x / 0 and MOD(x, 0). Appended.
+    DivisionByZero };
 struct Diagnostic {
     DiagnosticCode code;
     std::string text;
@@ -63,6 +65,7 @@ struct Diagnostic {
         case DiagnosticCode::FractionalTruncation: return "01S07";
         case DiagnosticCode::Canceled: return "57014";
         case DiagnosticCode::RowLocked: return "HYT00";
+        case DiagnosticCode::DivisionByZero: return "22012";
         default: return "HY000";
         }
     }
