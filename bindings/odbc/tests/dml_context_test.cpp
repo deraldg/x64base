@@ -502,6 +502,33 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
              "took " + std::string(took ? "yes" : "no") + " " + lock_err);
     }
 
+    // ---- AIF-117: no answer is not the number 0 -----------------------------
+    {
+        const fs::path dir = root / "zero";
+        const fs::path table = rd_make(dir);
+        Connection e;
+        e.open("N", table);
+        e.start();
+        e.run("INSERT INTO N (ID,QTY) VALUES (1,0)");
+        std::string why;
+        const auto refused = [&](const char* sql, const char* state) {
+            const auto r = e.run(sql);
+            // The error follows the note that the autocommit transaction rolled back.
+            const bool ok = !r.diagnostics.empty() && std::string(r.diagnostics.back().sqlstate()) == state &&
+                            rd_rows(table) == "1/0";
+            if (!ok) why += std::string(sql) + ": " + text_of(r) + " N='" + rd_rows(table) + "' ";
+            return ok;
+        };
+        const bool zero = refused("UPDATE N SET QTY = ID / QTY WHERE ID = 1", "22012") &&
+                          refused("UPDATE N SET QTY = MOD(ID, QTY) WHERE ID = 1", "22012") &&
+                          refused("UPDATE N SET QTY = 5 WHERE ID / QTY = 1", "22012") &&
+                          refused("DELETE FROM N WHERE ID / QTY = 0", "22012") &&
+                          refused("INSERT INTO N (ID,QTY) VALUES (2, 1/0)", "22012");
+        mark(zero, "Z_S1_division_by_zero_22012", why);
+        const bool text = refused("UPDATE N SET QTY = CAST('abc' AS INTEGER) WHERE ID = 1", "22018");
+        mark(text, "Z_S2_cast_of_text_22018", why);
+        dump += "[Z]\n" + e.sink.str();
+    }
     // ---- AIF-184 RD1 --------------------------------------------------------
     {
         const fs::path dir = root / "rd";

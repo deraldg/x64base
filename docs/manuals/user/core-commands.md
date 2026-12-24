@@ -100,6 +100,11 @@ zero. Until 2026-12-22 these ran in floating point: the first printed `1`, and
   division, and functions other than `ROUND`.
 - **The limit is 38 digits.** A result that needs more is refused with a message,
   and `REPLACE` writes nothing.
+- **Dividing by zero is refused** (since 2026-12-24), and so is `MOD(x, 0)`. No
+  answer is shown and nothing is written, not even for the other rows of a
+  `REPLACE ALL`. It used to answer 0. `SUM`, `AVG` and `FOR` conditions stop too.
+  Dividing by a blank gives NULL, which only a field declared `NULL` can store. For
+  NULL instead of a refusal, write `A / NULLIF(B, 0)`.
 
 An `N` field that happens to hold eight digits is a number, not a date: 20261231
 in an `N(8)` field plus 1 is 20261232. A `D` field plus 1 is still the next day.

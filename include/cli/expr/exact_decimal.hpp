@@ -54,8 +54,9 @@ struct DivideByZero : ArithmeticRefusal {
 
 // CAST of a text that is no number to a number type. It answered 0 before.
 struct NotANumber : ArithmeticRefusal {
+    static constexpr const char* reason = "' is not a number; refusing";
     explicit NotANumber(const std::string& text)
-        : ArithmeticRefusal("CAST: '" + text + "' is not a number; refusing") {}
+        : ArithmeticRefusal("CAST: '" + text + reason) {}
 };
 
 // DOTTALK_DIV0_ZERO=1 brings back the answer 0 for all three, for a script
