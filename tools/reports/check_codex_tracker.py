@@ -25,6 +25,9 @@ Deterministic, no AI, stdlib only. Each run:
             carries the tracker page link (chatgpt.com/space/...) or the word
             "tracker". Codex's other worklog posts (lane notes) carry neither.
             None -> MISSING.
+     From Dec 24, require FINDINGS=N and N numbered FIND YYYY-MM-DD i DQ-nnnn
+     lines by the same local member. Check against coordination/DEV_QUEUE.csv.
+     Missing or malformed items trigger ATTENTION. No queue writes.
   2. PARSE  the numbers the report carries: CTest passed/total, memo gaps,
             contract-audit failures, and any "waiting on" text. Digits or the
             words one..ten. Nothing parsed -> UNPARSED (the format changed).
@@ -120,11 +123,53 @@ def pick_tracker_post(posts: list[dict], day: dt.date) -> tuple[dict | None, int
     codex = [p for p in posts if 'codex' in p.get('by', '').lower()
              and lo <= int(p.get('at', 0)) < hi]
     tracker = [p for p in codex
-               if any(k in p.get('body', '').lower() for k in TRACKER_MARKERS)]
+               if not p.get('body', '').startswith('FIND ')
+               and any(k in p.get('body', '').lower() for k in TRACKER_MARKERS)]
     return (max(tracker, key=lambda p: p['id']) if tracker else None), len(codex)
 
 
 # ------------------------------------------------------------------ 2. parse
+def check_findings(root, day, posts, summary):
+    """Daily summary FINDINGS=N plus one FIND YYYY-MM-DD i DQ-nnnn detail per item."""
+    import csv
+    marker = re.search(r'\bFINDINGS=(\d{1,3})\b', summary['body'])
+    n = int(marker[1]) if marker else 0
+    flags = [] if marker else ['MISSING_FINDINGS_COUNT']
+    lo = local_midnight_epoch(day)
+    hi = local_midnight_epoch(day + dt.timedelta(days=1))
+    prefix = 'FIND ' + day.isoformat() + ' '
+    rows = [p for p in posts if p.get('by') == summary['by']
+            and lo <= p['at'] < hi and p['body'].startswith(prefix)]
+    if not rows and not n:
+        return [], flags
+    try:
+        with (root / 'coordination/DEV_QUEUE.csv').open(encoding='utf-8-sig', newline='') as f:
+            queue = {r['ITEM']: r['STATUS'] for r in csv.DictReader(f)}
+    except (OSError, KeyError, ValueError, csv.Error):
+        queue = {}
+        flags.append('QUEUE_UNAVAILABLE')
+    seen, findings = set(), []
+    for p in rows:
+        line = p['body'][len(prefix):].strip()
+        match = re.fullmatch(r'([1-9]\d{0,2}) (DQ-\d{4}) (\S.*)', line)
+        if not match:
+            flags.append('UNNUMBERED #%s' % p['id'])
+            continue
+        i, dq, detail = match.groups()
+        index = int(i)
+        if index in seen or index > n:
+            flags.append('UNEXPECTED #%s' % p['id'])
+        seen.add(index)
+        status = queue.get(dq)
+        if not status or status == 'dropped':
+            flags.append('UNKNOWN_OR_DROPPED ' + dq)
+        findings.append(dict(post=p['id'], dq=dq, status=status, detail=detail))
+    missing = sorted(set(range(1, n + 1)) - seen)
+    if missing:
+        flags.append('MISSING_FINDINGS ' + ','.join(map(str, missing)))
+    return findings, flags
+
+
 def parse_metrics(body: str) -> dict:
     m: dict = {}
     t = body.replace('\u2011', '-').replace('\u2010', '-')
@@ -252,6 +297,11 @@ def run(root: Path, day: dt.date, member: str, board: str, posts: list[dict] | N
         return rec
     metrics = parse_metrics(post['body'])
     flags = judge(metrics, history, audit_local, audit_date)
+    if day >= dt.date(2026, 12, 24):
+        rec['findings'], issues = check_findings(root, day, posts or [], post)
+        if post['by'] != 'member.ai.codex.local':
+            issues.append('UNEXPECTED_AUTHOR')
+        flags = issues + flags
     rec.update(state='ATTENTION' if flags else 'OK', flags=flags, metrics=metrics,
                post_id=post['id'], post_by=post['by'],
                post_at=dt.datetime.fromtimestamp(post['at']).astimezone()
@@ -283,7 +333,9 @@ def render_md(rec: dict) -> str:
                 '- post #%s on %s by %s at %s' % (rec['post_id'], rec['board'],
                                                   rec['post_by'], rec['post_at']), '',
                 '```', rec.get('body', ''), '```', '']
-    out += ['## Numbers read', '']
+    for item in rec.get('findings', []):
+        out.append('- {dq} ({status}) #{post} {detail}'.format(**item))
+    out += ['', '## Numbers read', '']
     m = rec.get('metrics') or {}
     if 'ctest_passed' in m:
         out.append('- CTest: %d/%d' % (m['ctest_passed'], m['ctest_total']))
@@ -308,6 +360,8 @@ def notify(root: Path, rec: dict, member: str, board: str, dry: bool) -> list[st
         rec['date'], rec['state'],
         ('#%s by %s' % (rec['post_id'], rec['post_by'])) if rec.get('post_id') else 'nothing',
         flags)
+    if rec.get('findings'):
+        body += ' | ' + ' '.join(i['dq'] for i in rec['findings'])
     out = [rn.post_bbs(member, board, 'TRACKER-CHECK', asc(body), dry_run=dry)]
     if rec['state'] != 'OK':
         out.append(rn.send_email(root, asc('[x64base] Codex tracker check %s: %s'

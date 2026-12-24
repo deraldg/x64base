@@ -144,7 +144,7 @@ protocol and where the ~40-turn worst case that sizes the cap below comes from.
 
 ## AIF-176 build (2026-11-30)
 
-**Phase-0, as recommended to the owner (signature pending; the build follows them):**
+**Phase-0 A-G approved as built by Derald on 2026-12-23 in the Codex tracker conversation. Integrated two-agent evidence remains separate (DQ-0295).**
 A one post = one exchange. B cap 64 posts per thread. C per thread. D every thread
 (measured 2026-11-30: the largest live thread holds 2 posts, so nothing existing
 is near it). E hard close: one KIND=4 system post, STATE=2, then refusal.

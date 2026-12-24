@@ -109,6 +109,35 @@ class Pick(unittest.TestCase):
         self.assertEqual(n, 0)
 
 
+class Findings(Base):
+    def check(self, *lines):
+        d = dt.date(2026, 12, 24)
+        folder = self.root / 'coordination'
+        folder.mkdir(exist_ok=True)
+        (folder / 'DEV_QUEUE.csv').write_text('ITEM,STATUS\nDQ-0294,open\n')
+        posts = [post(1, 'tracker FINDINGS=1 Waiting on Derald: none', day=d)]
+        posts.extend(post(i, 'FIND 2026-12-24 ' + line, day=d)
+                     for i, line in enumerate(lines, 2))
+        return ct.run(self.root, d, 'm', 'board.worklog', posts, None)
+
+    def test_match(self):
+        r = self.check('1 DQ-0294 tracker phone')
+        self.assertEqual('OK', r['state'])
+        self.assertIn('DQ-0294 (open)', ct.render_md(r))
+
+    def test_empty_and_missing_count(self):
+        d = dt.date(2026, 12, 24)
+        for suffix, expected in [(' FINDINGS=0', 'OK'), ('', 'ATTENTION')]:
+            posts = [post(1, BODY + suffix, day=d)]
+            r = ct.run(self.root, d, 'm', 'board.worklog', posts, None)
+            self.assertEqual(expected, r['state'], r['flags'])
+
+    def test_gaps(self):
+        for lines in [(), ('1 UNQUEUED phone',), ('1 DQ-9999 phone',),
+                      ('1 DQ-0294 phone', '1 DQ-0294 again')]:
+            self.assertEqual('ATTENTION', self.check(*lines)['state'])
+
+
 class Run(Base):
     def test_missing(self):
         r = ct.run(self.root, DAY, "m", "board.worklog", [], None)
