@@ -26,7 +26,7 @@ struct ForProgram {
 };
 
 // Compile the FOR expression; empty/invalid → prog == nullptr (fallback may still run).
-ForProgram compile_for(const std::string& expr);
+ForProgram compile_for(const std::string& expr, const ::xbase::DbArea& area);
 
 // Visibility check used by BROWSE:
 //  - respects SET DELETED (caller passes deleted_on)

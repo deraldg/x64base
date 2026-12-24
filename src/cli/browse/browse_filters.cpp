@@ -14,9 +14,9 @@
 
 namespace dottalk::browse::filters {
 
-ForProgram compile_for(const std::string& expr) {
+ForProgram compile_for(const std::string& expr, const ::xbase::DbArea& area) {
     if (expr.empty()) return ForProgram{nullptr};
-    auto ce = where_eval::compile_where_expr_cached(expr);
+    auto ce = where_eval::compile_where_expr_cached(expr, &area);
     // If compile fails, return null and let caller treat it as "no FOR".
     return ForProgram{ce};
 }

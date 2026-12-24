@@ -339,6 +339,7 @@ enum class RegressionValidator {
     ForDollarListV1,     // 2026-12-15 $ operator, unknown characters refuse, LIST FIELDS/clauses
     CountEvalRefuseV1,   // 2026-12-15 COUNT refuses a predicate it cannot evaluate
     EmptyTableNavV1,     // 2026-12-21 GO / TOP / BOTTOM / DISPLAY on a table with no records (DQ-0240)
+    IfFieldCompareV1,    // 2026-12-23 IF A = B compares two fields by value (AIF-117)
     BlankLogicalV1,      // 2026-12-23 a blank logical equals .F. in the native commands (AIF-117)
     DoubleConditionV1,   // 2026-12-23 FOR reads the whole value of a double (B) field (AIF-117)
     LogicalConditionV1,  // 2026-12-23 a logical field standing alone as a condition (AIF-117)
@@ -2513,9 +2514,18 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         true
     },
     {
+        "IF_FIELD_COMPARE",
+        "if_field_compare_regression.dts",
+        "IF BETWEEN TWO FIELDS COMPARES THEIR VALUES (AIF-117, found 2026-12-23 PT). IF A = B compared the value of A with the text B, so it was untrue when both held 5 while IF A < B was true; IF (A = B) and IF .NOT. A = B stopped with an error. COUNT FOR A = B and ? A = B were right. A bare word on the right that names a field of the current table is now that field, and the two compare as FOR compares them; any other bare word is text as before. IfFieldCompareV1 grades eight exact blocks: F1 and F2 number, double, character, date and logical fields on two rows; F3 AND / OR / NOT / parentheses; F4 words that name no field, and quoted text; F5 NULL; F6 WHILE and UNTIL; F7 a field named F against .F.; F8 COUNT FOR on the same questions. NOT CLAIMED: IF with arithmetic or a minus sign, which drops it. Disk sandbox (dbf/sandbox), FCFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IfFieldCompareV1,
+        true
+    },
+    {
         "BLANK_LOGICAL",
         "blank_logical_regression.dts",
-        "IN THE NATIVE COMMANDS A BLANK LOGICAL FIELD EQUALS .F. (AIF-117, DQ-0288, owner 'ok to do that' 2026-12-23 PT). FOR ACTIVE = .F. passed over a blank row and ACTIVE <> .F. took it, while FOR .NOT. ACTIVE and ? read a blank as .F., as FoxPro does. IF, WHILE and the browser filters use another evaluator that compared the text F, so IF ACTIVE = FALSE was untrue even on a stored F. Both now read a logical through one function (glue::logical_number). NULL is no value: it is taken neither by = .F. nor by <> .F. SQLSEL keeps its own answer, stored F only. BlankLogicalV1 grades eight exact blocks on four rows (T, F, blank with a NULL, blank): B1 COUNT, B2 NULL, B3 LIST / SUM / LOCATE / SCAN / SET FILTER / ?, B4 the writes, B5 SQLSEL unchanged, B6 with an index on the field, B7 a VFP copy, B8 IF. NOT CLAIMED: IF with a field on the right of the comparison, which reads the field's name as text whatever its type, and a comparison with the quoted text 'F'. Disk sandbox (dbf/sandbox), BLFIX and BLVFP erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "IN THE NATIVE COMMANDS A BLANK LOGICAL FIELD EQUALS .F. (AIF-117, DQ-0288, owner 'ok to do that' 2026-12-23 PT). FOR ACTIVE = .F. passed over a blank row and ACTIVE <> .F. took it, while FOR .NOT. ACTIVE and ? read a blank as .F., as FoxPro does. IF, WHILE and the browser filters use another evaluator that compared the text F, so IF ACTIVE = FALSE was untrue even on a stored F. Both now read a logical through one function (glue::logical_number). NULL is no value: it is taken neither by = .F. nor by <> .F. SQLSEL keeps its own answer, stored F only. BlankLogicalV1 grades eight exact blocks on four rows (T, F, blank with a NULL, blank): B1 COUNT, B2 NULL, B3 LIST / SUM / LOCATE / SCAN / SET FILTER / ?, B4 the writes, B5 SQLSEL unchanged, B6 with an index on the field, B7 a VFP copy, B8 IF. NOT CLAIMED: a comparison with the quoted text 'F'. IF between two fields is IF_FIELD_COMPARE's. Disk sandbox (dbf/sandbox), BLFIX and BLVFP erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::BlankLogicalV1,
@@ -10215,6 +10225,98 @@ bool validate_scope_order(const RegressionSpec& spec, const std::string& transcr
     }
     std::cout << "SCOPE_ORDER: PASS -- REST, NEXT n and WHILE start at the current row's place\n"
                  "  in the index order for REPLACE and DELETE; physical order is unchanged.\n";
+    return true;
+}
+
+// IF_FIELD_COMPARE (2026-12-23 PT, AIF-117): IF A = B compares two fields by
+// value, as FOR does; a word that names no field is still text.
+bool validate_if_field_compare(const RegressionSpec&, const std::string& transcript)
+{
+    const char* L = "IF_FIELD_COMPARE";
+    static constexpr std::array<const char*, 12> f1{{
+        "A = B : yes",
+        "A <> B : no",
+        "A < B : no",
+        "A >= B : yes",
+        "A = X : yes",
+        "A < X : no",
+        "C = D : yes",
+        "C < D : no",
+        "D1 = D2 : yes",
+        "D1 < D2 : no",
+        "L1 = L2 : yes",
+        "L1 <> L2 : no"}};
+    static constexpr std::array<const char*, 12> f2{{
+        "A = B : no",
+        "A <> B : yes",
+        "A < B : yes",
+        "A >= B : no",
+        "A = X : no",
+        "A < X : yes",
+        "C = D : no",
+        "C < D : yes",
+        "D1 = D2 : no",
+        "D1 < D2 : yes",
+        "L1 = L2 : yes",
+        "L1 <> L2 : no"}};
+    static constexpr std::array<const char*, 8> f3{{
+        "A = B .AND. C = D : yes",
+        "A <> B .OR. ID = 1 : yes",
+        ".NOT. A = B : no",
+        "(A = B) : yes",
+        "(A <> B) .OR. (C <> D) : no",
+        "5 = A : yes",
+        "a = b : yes",
+        "A = A : yes"}};
+    static constexpr std::array<const char*, 4> f4{{
+        "C = abc : yes",
+        "C = smith : no",
+        "C = \"D\" : no",
+        "C = \"abc\" .AND. A < B : yes"}};
+    static constexpr std::array<const char*, 5> f5{{
+        "A = NN : no",
+        "A <> NN : no",
+        ".NOT. (A = NN) : no",
+        "A = NN .OR. ID = 2 : yes",
+        "A = NN : yes"}};
+    static constexpr std::array<const char*, 8> f6{{
+        "WHILE: buffering body. Type ENDWHILE to execute loop.",
+        "WHILE on row",
+        "1",
+        "ENDWHILE: executed 1 iteration(s) over 2 line(s).",
+        "UNTIL: buffering body. Type ENDUNTIL to execute loop.",
+        "UNTIL on row",
+        "1",
+        "ENDUNTIL: executed 1 iteration(s) over 2 line(s)."}};
+    static constexpr std::array<const char*, 3> f7{{
+        "L1 = .F. : yes",
+        "L1 = F : no",
+        "F = .F. : no"}};
+    static constexpr std::array<const char*, 12> f8{{
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "2",
+        "0"}};
+    if (!require_exact_transcript_block(transcript, L, "FC-F1", f1) ||
+        !require_exact_transcript_block(transcript, L, "FC-F2", f2) ||
+        !require_exact_transcript_block(transcript, L, "FC-F3", f3) ||
+        !require_exact_transcript_block(transcript, L, "FC-F4", f4) ||
+        !require_exact_transcript_block(transcript, L, "FC-F5", f5) ||
+        !require_exact_transcript_block(transcript, L, "FC-F6", f6) ||
+        !require_exact_transcript_block(transcript, L, "FC-F7", f7) ||
+        !require_exact_transcript_block(transcript, L, "FC-F8", f8)) {
+        return false;
+    }
+    std::cout << "IF_FIELD_COMPARE: PASS -- IF, WHILE and UNTIL compare two fields by their\n"
+                 "  values, as COUNT FOR does; NULL equals nothing and other words are text.\n";
     return true;
 }
 
@@ -18837,6 +18939,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_for_null(transcript);
         case RegressionValidator::EmptyTableNavV1:
             return validate_empty_table_nav(spec, transcript);
+        case RegressionValidator::IfFieldCompareV1:
+            return validate_if_field_compare(spec, transcript);
         case RegressionValidator::BlankLogicalV1:
             return validate_blank_logical(spec, transcript);
         case RegressionValidator::DoubleConditionV1:

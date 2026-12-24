@@ -8,6 +8,7 @@
 // status: supported
 
 #pragma once
+#include <functional>
 #include <string>
 
 namespace sqlnorm {
@@ -43,7 +44,11 @@ namespace sqlnorm {
 // keep_logicals: .T., .F., TRUE and FALSE stay unquoted, so a condition can read
 // them as logicals (AIF-117). Off, they become the text "F" and "FALSE" as any
 // other bare word does.
-std::string sql_to_dottalk_where(const std::string& input, bool keep_logicals = false);
+//
+// is_field: a bare word it accepts stays unquoted too, so A = B compares two
+// fields (AIF-117). Without it, B becomes the text "B".
+std::string sql_to_dottalk_where(const std::string& input, bool keep_logicals = false,
+                                 const std::function<bool(const std::string&)>& is_field = {});
 
 } // namespace sqlnorm
 

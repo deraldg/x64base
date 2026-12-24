@@ -443,7 +443,7 @@ static bool browse_eval_for_on_current(xbase::DbArea& area,
     }
 
     if (opts.haveExpr) {
-        auto prog = where_eval::compile_where_expr_cached(opts.for_expr);
+        auto prog = where_eval::compile_where_expr_cached(opts.for_expr, &area);
         if (!prog || !prog->plan) return false;
         ok = true;
         return where_eval::run_program(*prog->plan, area);
@@ -564,7 +564,7 @@ void app_SIMPLE_BROWSER(xbase::DbArea& area, std::istringstream& in)
     // Compile advanced FOR once.
     std::shared_ptr<const where_eval::CacheEntry> prog;
     if (opts.haveExpr) {
-        prog = where_eval::compile_where_expr_cached(opts.for_expr);
+        prog = where_eval::compile_where_expr_cached(opts.for_expr, &area);
         if (!prog) {
             if (!opts.quiet) std::cout << "Invalid FOR expression.\n";
             return;

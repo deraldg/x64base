@@ -17,6 +17,7 @@
 #include <unordered_set>
 #include <unordered_map>
 #include <list>
+#include <functional>
 #include <memory>
 #include <algorithm>
 #include <cctype>
@@ -97,6 +98,12 @@ inline std::vector<std::string> extract_field_names(const std::string& norm) {
     return fields;
 }
 
+// Is this word a field of the area? Empty without an area.
+inline std::function<bool(const std::string&)> field_test(const xbase::DbArea* area){
+    if(!area) return {};
+    return [area](const std::string& w){ return xfg::resolve_field_index_std(*area, w) >= 0; };
+}
+
 // ---------- Simple evaluator (tokenizer + chain) ----------
 enum class STok {
     Ident, String, Number,
@@ -147,6 +154,9 @@ inline std::vector<SToken> stok(const std::string& s){
         if(c=='='){ push(STok::Eq); ++i; continue; }
         if(c=='<'){ push(STok::Lt); ++i; continue; }
         if(c=='>'){ push(STok::Gt); ++i; continue; }
+        if(c=='.' && i+2<n && s[i+2]=='.' && (s[i+1]=='T'||s[i+1]=='F')){
+            push(STok::Ident, s.substr(i,3)); i+=3; continue;   // not the word F, which may be a field
+        }
         if(c=='('){ push(STok::LParen); ++i; continue; }
         if(c==')'){ push(STok::RParen); ++i; continue; }
         ++i;
@@ -157,7 +167,9 @@ inline std::vector<SToken> stok(const std::string& s){
 
 struct Clause {
     std::string field; STok op; std::string sval; double nval=0; bool isNum=false;
-    bool isWord=false;   // the value was an unquoted word: .F. arrives as F
+    bool isLogical=false;   // the value is .T. / .F. / TRUE / FALSE; .F. is stored as F
+    bool isField=false;     // the value is another field: prog compares the two
+    std::unique_ptr<dottalk::expr::Expr> prog;
 };
 
 inline bool parse_simple_chain(const std::vector<SToken>& tks,
@@ -168,7 +180,7 @@ inline bool parse_simple_chain(const std::vector<SToken>& tks,
     auto peek=[&](size_t k=0)->const SToken&{ return tks[i+k]; };
     auto eat=[&](){ return tks[i++]; };
 
-    auto parse_value = [&](std::string& sval, double& nval, bool& isNum, bool& isWord)->bool{
+    auto parse_value = [&](std::string& sval, double& nval, bool& isNum, bool& isLogical, bool& isField)->bool{
         const auto& tk = peek();
         if(tk.k==STok::String){
             std::string v=tk.text;
@@ -182,7 +194,11 @@ inline bool parse_simple_chain(const std::vector<SToken>& tks,
             eat(); return true;
         }
         if(tk.k==STok::Ident){
-            sval = tk.text; isNum=false; isWord=true; eat(); return true;
+            sval = tk.text; isNum=false;
+            if(sval==".T."||sval==".F."){ sval = sval.substr(1,1); isLogical=true; }
+            else if(sval=="TRUE"||sval=="FALSE") isLogical=true;
+            else isField=true;
+            eat(); return true;
         }
         return false;
     };
@@ -193,13 +209,13 @@ inline bool parse_simple_chain(const std::vector<SToken>& tks,
         if(peek().k==STok::LParen){
             return false; // indicates "non-simple"
         }
-        if(peek().k!=STok::Ident) return false;
+        if(peek().k!=STok::Ident || peek().text.front()=='.') return false;
         Clause c{};
         c.field = peek().text; eat();
         STok op = peek().k;
         if(op!=STok::Eq && op!=STok::Ne && op!=STok::Gt && op!=STok::Lt && op!=STok::Ge && op!=STok::Le) return false;
         c.op = op; eat();
-        if(!parse_value(c.sval,c.nval,c.isNum,c.isWord)) return false;
+        if(!parse_value(c.sval,c.nval,c.isNum,c.isLogical,c.isField)) return false;
         if(neg){
             if(c.op==STok::Eq) c.op=STok::Ne;
             else if(c.op==STok::Ne) c.op=STok::Eq;
@@ -223,10 +239,8 @@ inline bool parse_simple_chain(const std::vector<SToken>& tks,
 // A logical field against .T. / .F. / TRUE / FALSE compares as a logical, with
 // the reading FOR uses: a blank is .F. (AIF-117). Else the caller goes on.
 inline bool logical_clause_sides(const Clause& c, const xbase::DbArea& A, double& l, double& r){
-    if(!c.isWord) return false;
-    if(c.sval=="T" || c.sval=="TRUE") r=1.0;
-    else if(c.sval=="F" || c.sval=="FALSE") r=0.0;
-    else return false;
+    if(!c.isLogical) return false;
+    r = c.sval.front()=='T' ? 1.0 : 0.0;
     const int i0 = xfg::resolve_field_index_std(A, c.field);
     if(i0<0) return false;
     const char type = A.fields()[static_cast<size_t>(i0)].type;
@@ -302,6 +316,8 @@ inline bool clause_field_is_null(const Clause& c, const xbase::DbArea& A){
 inline bool eval_chain(const std::vector<Clause>& cs, const std::vector<STok>& ops, xbase::DbArea& A){
     using dottalk::expr::Truth;
     auto clause3 = [&](const Clause& c)->Truth{
+        if(c.prog) return dottalk::expr::eval_truth(c.prog.get(),
+                       dottalk::expr::glue::make_record_view(A, /*sql_null=*/true));
         if(clause_field_is_null(c, A)) return Truth::Unknown;
         return eval_clause(c, A) ? Truth::True : Truth::False;
     };
@@ -371,15 +387,28 @@ inline std::atomic<size_t>& cache_cap() {
     return c;
 }
 
-// API: compile (cached)
-inline std::shared_ptr<const CacheEntry> compile_where_expr_cached(const std::string& raw, size_t capacity = 0 /*0?use current*/) {
+// Two fields compare as FOR compares them: by their values and types.
+inline void compile_field_clause(Clause& c){
+    const char* op = c.op==STok::Eq ? " = " : c.op==STok::Ne ? " <> " : c.op==STok::Gt ? " > "
+                   : c.op==STok::Ge ? " >= " : c.op==STok::Lt ? " < " : " <= ";
+    auto cr = dottalk::expr::compile_where(c.field + op + c.sval);
+    if(!cr) throw std::runtime_error("WHERE syntax error: " + cr.error);
+    c.prog = std::move(cr.program);
+}
+
+// API: compile (cached). With the area, a bare word on the right that names one
+// of its fields is that field; without it, every bare word is text. The
+// normalized text differs between the two, so the cache key does too.
+inline std::shared_ptr<const CacheEntry> compile_where_expr_cached(const std::string& raw,
+                                                                   const xbase::DbArea* area = nullptr,
+                                                                   size_t capacity = 0 /*0?use current*/) {
     std::lock_guard<std::mutex> lock(cache_mtx());
     auto& map_ = cache_map();
     auto& lru_ = cache_lru();
 
     if (capacity == 0) capacity = cache_cap().load();
 
-    const std::string norm = sqlnorm::sql_to_dottalk_where(raw, /*keep_logicals=*/true);
+    const std::string norm = sqlnorm::sql_to_dottalk_where(raw, /*keep_logicals=*/true, field_test(area));
 
     auto hit = map_.find(norm);
     if (hit != map_.end()) {
@@ -395,6 +424,7 @@ inline std::shared_ptr<const CacheEntry> compile_where_expr_cached(const std::st
 
     auto tks = stok(norm);
     if (parse_simple_chain(tks, entry->plan->clauses, entry->plan->ops)) {
+        for (auto& c : entry->plan->clauses) if (c.isField) compile_field_clause(c);
         entry->plan->simple = true;
     } else {
         auto cr = compile_where(norm);
