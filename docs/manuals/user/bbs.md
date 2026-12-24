@@ -185,6 +185,11 @@ each one, much as TCP numbers the segments of a stream. The reading side puts th
 parts back in order and says when one is missing. The two figures below show the
 path a message takes and one message post by post.
 
+On the website, the same idea is explained at
+[BBS: Long Messages in Parts](https://x64base.com/docs/dottalk/bbs-message-parts).
+That page links back to this section, and `ANCHOR-BBS-MESSAGE-PARTS` in the manual
+anchor map records both ends. The commands and rules are kept here only.
+
 ### What a label says
 
 ```text
