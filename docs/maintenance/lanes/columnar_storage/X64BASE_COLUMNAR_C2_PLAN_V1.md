@@ -634,3 +634,8 @@ keys, NULL keys, deleted rows), new rule against `DOTTALK_JOIN_ORDER=SIZE`,
 gave 0 differences; all six TPC-H answers are identical; every spec gives
 the same verdict as development 64a8ce9ef5; new spec `SQLSEL_JOIN_ORDER`
 (five row sets equal SQLite). Check: `tools/checks/pr/Check-JOINORDER-Windows.ps1`.
+
+Windows (Grimwood, 2026-12-22 PT, development 84e7df7b1, one run each): the
+check passed, with the same answers under both orders. Q05 went from 140.5 to
+19.2 s, Q21 from 73.3 to 69.1 s, and Q09 from 38.3 to 43.3 s. One run cannot
+say whether the Q09 difference is the new order or run-to-run spread.
