@@ -1,0 +1,21 @@
+id: lesson.student.long_messages_like_tcp
+title: Long Messages, Like TCP
+kind: lesson
+lane: student
+status: draft
+audience:
+- student
+- self-learner
+- instructor
+path: lessons/student/long_messages_like_tcp_v0.md
+website_path: /docs/labtalk/student-lessons
+concepts:
+- concept.network.duplex
+- concept.network.segmentation
+- concept.network.reliable_delivery
+proof_links:
+- tools/bbs/test_bbs_parts.py
+- docs/manuals/user/bbs.md
+- docs/manuals/user/proofs/user_bbs_parts_v1.console.txt
+proof_state: source_defined
+next_gate: A student who did not write it follows the lesson on Windows (run on Linux only, 2026-12-24).
