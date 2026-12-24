@@ -1,0 +1,266 @@
+* LEADING_DOT_NUMBER regression (AIF-117, 2026-12-23 PT)
+*
+* A number may be written without its leading zero, as in FoxPro: .5 and -.5.
+* ? and REPLACE read it; FOR, IF and SQLSEL took ".5" for a field name and
+* refused. A dot before a letter keeps its meaning: .T., .F., .AND., .NULL.
+*
+* Rows (ID, A, L, NN, C):  1 0.50 T 0.50 ".5"   2 -0.50 F NULL "0.50"
+*                          3 5.00 blank 5 "5"   4 0.25 T 0.25 "x.5"
+*
+*   P1 COUNT FOR   P2 IF on row 1   P3 IF on row 2   P4 ?
+*   P5 .T., .F., .AND., .OR., .NOT., .NULL. beside such a number
+*   P6 SCAN, LOCATE, SET FILTER, REPLACE FOR, SUM, DELETE FOR
+*   P7 SQLSEL SELECT, INSERT and UPDATE
+*   P8 what is still refused: .5.5, ..5 and a lone dot
+*
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET TALK OFF
+SET DELETED OFF
+SET PATH DBF dbf/sandbox
+
+FORMULA "LD-BEGIN"
+CLOSE ALL
+ERASE TABLE LDFIX CONFIRM
+CREATE X64 LDFIX (ID N(4,0), A N(8,2), L L, NN N(6,2) NULL, C C(6), Q N(3,0))
+APPEND
+REPLACE ID WITH 1
+REPLACE A WITH .5
+REPLACE L WITH .T.
+REPLACE NN WITH .5
+REPLACE C WITH ".5"
+APPEND
+REPLACE ID WITH 2
+REPLACE A WITH -.5
+REPLACE L WITH .F.
+REPLACE NN WITH NULL
+REPLACE C WITH "0.50"
+APPEND
+REPLACE ID WITH 3
+REPLACE A WITH 5
+REPLACE NN WITH 5
+REPLACE C WITH "5"
+APPEND
+REPLACE ID WITH 4
+REPLACE A WITH .25
+REPLACE L WITH .T.
+REPLACE NN WITH .25
+REPLACE C WITH "x.5"
+
+FORMULA "LD-P1-BEGIN"
+COUNT FOR A = .5
+COUNT FOR A = -.5
+COUNT FOR A > .3
+COUNT FOR A < -.25
+COUNT FOR .5 = A
+COUNT FOR A=.5
+COUNT FOR A + .5 = 1
+COUNT FOR A * .5 = .25
+COUNT FOR A IN (.5,-.5)
+COUNT FOR A BETWEEN -.5 AND .3
+COUNT FOR ABS(A) = .5
+COUNT FOR A = (.5)
+COUNT FOR NN = .5
+COUNT FOR NN <> .5
+FORMULA "LD-P1-END"
+
+FORMULA "LD-P2-BEGIN"
+GO 1
+IF A = .5
+? 'A = .5 : yes'
+ELSE
+? 'A = .5 : no'
+ENDIF
+IF A = -.5
+? 'A = -.5 : yes'
+ELSE
+? 'A = -.5 : no'
+ENDIF
+IF A > .3
+? 'A > .3 : yes'
+ELSE
+? 'A > .3 : no'
+ENDIF
+IF A < -.25
+? 'A < -.25 : yes'
+ELSE
+? 'A < -.25 : no'
+ENDIF
+IF .5 = A
+? '.5 = A : yes'
+ELSE
+? '.5 = A : no'
+ENDIF
+IF A=.5
+? 'A=.5 : yes'
+ELSE
+? 'A=.5 : no'
+ENDIF
+IF A + .5 = 1
+? 'A + .5 = 1 : yes'
+ELSE
+? 'A + .5 = 1 : no'
+ENDIF
+IF A * .5 = .25
+? 'A * .5 = .25 : yes'
+ELSE
+? 'A * .5 = .25 : no'
+ENDIF
+IF A IN (.5,-.5)
+? 'A IN (.5,-.5) : yes'
+ELSE
+? 'A IN (.5,-.5) : no'
+ENDIF
+IF A BETWEEN -.5 AND .3
+? 'A BETWEEN -.5 AND .3 : yes'
+ELSE
+? 'A BETWEEN -.5 AND .3 : no'
+ENDIF
+IF ABS(A) = .5
+? 'ABS(A) = .5 : yes'
+ELSE
+? 'ABS(A) = .5 : no'
+ENDIF
+IF A = (.5)
+? 'A = (.5) : yes'
+ELSE
+? 'A = (.5) : no'
+ENDIF
+IF NN = .5
+? 'NN = .5 : yes'
+ELSE
+? 'NN = .5 : no'
+ENDIF
+IF NN <> .5
+? 'NN <> .5 : yes'
+ELSE
+? 'NN <> .5 : no'
+ENDIF
+FORMULA "LD-P2-END"
+
+FORMULA "LD-P3-BEGIN"
+GO 2
+IF A = .5
+? 'A = .5 : yes'
+ELSE
+? 'A = .5 : no'
+ENDIF
+IF A = -.5
+? 'A = -.5 : yes'
+ELSE
+? 'A = -.5 : no'
+ENDIF
+IF A > .3
+? 'A > .3 : yes'
+ELSE
+? 'A > .3 : no'
+ENDIF
+IF A < -.25
+? 'A < -.25 : yes'
+ELSE
+? 'A < -.25 : no'
+ENDIF
+IF .5 = A
+? '.5 = A : yes'
+ELSE
+? '.5 = A : no'
+ENDIF
+IF A=.5
+? 'A=.5 : yes'
+ELSE
+? 'A=.5 : no'
+ENDIF
+IF A + .5 = 1
+? 'A + .5 = 1 : yes'
+ELSE
+? 'A + .5 = 1 : no'
+ENDIF
+IF A * .5 = .25
+? 'A * .5 = .25 : yes'
+ELSE
+? 'A * .5 = .25 : no'
+ENDIF
+IF A IN (.5,-.5)
+? 'A IN (.5,-.5) : yes'
+ELSE
+? 'A IN (.5,-.5) : no'
+ENDIF
+IF A BETWEEN -.5 AND .3
+? 'A BETWEEN -.5 AND .3 : yes'
+ELSE
+? 'A BETWEEN -.5 AND .3 : no'
+ENDIF
+IF ABS(A) = .5
+? 'ABS(A) = .5 : yes'
+ELSE
+? 'ABS(A) = .5 : no'
+ENDIF
+IF A = (.5)
+? 'A = (.5) : yes'
+ELSE
+? 'A = (.5) : no'
+ENDIF
+IF NN = .5
+? 'NN = .5 : yes'
+ELSE
+? 'NN = .5 : no'
+ENDIF
+IF NN <> .5
+? 'NN <> .5 : yes'
+ELSE
+? 'NN <> .5 : no'
+ENDIF
+FORMULA "LD-P3-END"
+
+FORMULA "LD-P4-BEGIN"
+GO 1
+? A = .5
+? A = -.5
+? .5 + .25
+FORMULA "LD-P4-END"
+
+FORMULA "LD-P5-BEGIN"
+COUNT FOR A = .5 .AND. L = .T.
+COUNT FOR A=.5.AND.L
+COUNT FOR A = .5 .OR. A = .25
+COUNT FOR .NOT. A = .5
+COUNT FOR L = .F.
+COUNT FOR .T.
+COUNT FOR NN = .NULL.
+COUNT FOR C = ".5"
+COUNT FOR C = "x.5"
+FORMULA "LD-P5-END"
+
+FORMULA "LD-P6-BEGIN"
+SCAN FOR A = .5
+? ID
+ENDSCAN
+LOCATE FOR A = -.5
+? RECNO()
+SETFILTER TO A = .5
+COUNT
+SETFILTER TO
+REPLACE ALL Q WITH 7 FOR A = .25
+COUNT FOR Q = 7
+SUM A FOR A < .3
+DELETE FOR A = -.5
+COUNT FOR DELETED()
+RECALL ALL
+FORMULA "LD-P6-END"
+
+FORMULA "LD-P7-BEGIN"
+SQLSEL SELECT ID, CASE WHEN A = .5 THEN .75 ELSE -.5 END AS V FROM LDFIX WHERE A < .6 ORDER BY ID
+SQLSEL INSERT INTO LDFIX (ID, A) VALUES (5, -.75)
+SQLSEL UPDATE LDFIX SET A = .1 WHERE A = -.75
+SQLSEL SELECT ID, A FROM LDFIX WHERE ID = 5
+FORMULA "LD-P7-END"
+
+FORMULA "LD-P8-BEGIN"
+COUNT FOR A = .5.5
+COUNT FOR A = ..5
+COUNT FOR A = .
+FORMULA "LD-P8-END"
+
+CLOSE ALL
+ERASE TABLE LDFIX CONFIRM
+FORMULA "LD-END"

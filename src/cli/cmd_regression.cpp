@@ -339,6 +339,7 @@ enum class RegressionValidator {
     ForDollarListV1,     // 2026-12-15 $ operator, unknown characters refuse, LIST FIELDS/clauses
     CountEvalRefuseV1,   // 2026-12-15 COUNT refuses a predicate it cannot evaluate
     EmptyTableNavV1,     // 2026-12-21 GO / TOP / BOTTOM / DISPLAY on a table with no records (DQ-0240)
+    LeadingDotNumberV1,  // 2026-12-23 .5 is a number in FOR, IF and SQLSEL (AIF-117)
     IfSharedTestV1,      // 2026-12-23 IF uses the row test COUNT FOR uses (AIF-117)
     IfFieldCompareV1,    // 2026-12-23 IF A = B compares two fields by value (AIF-117)
     BlankLogicalV1,      // 2026-12-23 a blank logical equals .F. in the native commands (AIF-117)
@@ -2515,9 +2516,18 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         true
     },
     {
+        "LEADING_DOT_NUMBER",
+        "leading_dot_number_regression.dts",
+        "A NUMBER MAY BE WRITTEN WITHOUT ITS LEADING ZERO (AIF-117, 2026-12-23 PT). As in FoxPro, .5 and -.5 are numbers. ? and REPLACE read them; COUNT, LIST, SCAN, LOCATE, SET FILTER, the FOR clauses, IF and SQLSEL took .5 for a field name and refused it. The shared lexer now reads a dot before a digit as a number. A dot before a letter is unchanged. LeadingDotNumberV1 grades eight exact blocks: P1 COUNT FOR on 14 conditions; P2 and P3 IF on them, two rows; P4 ?; P5 the dotted words (.T., .F., .AND., .OR., .NOT., .NULL.) beside such a number; P6 SCAN, LOCATE, SET FILTER, REPLACE, SUM and DELETE; P7 SQLSEL SELECT, INSERT and UPDATE; P8 what is still refused: .5.5, ..5 and a lone dot. NOT CLAIMED: exponents (.5E1). Disk sandbox (dbf/sandbox), LDFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::LeadingDotNumberV1,
+        true
+    },
+    {
         "IF_SHARED_TEST",
         "if_shared_test_regression.dts",
-        "IF, WHILE AND UNTIL USE THE ROW TEST COUNT FOR USES (AIF-117, 2026-12-23 PT). They had an evaluator of their own, which skipped signs and operators it did not know: IF A = -5 was true when A was 5, IF A - 4 = 1 and IF 1 + 1 = 2 were untrue, IF NOFIELD = 5 was silently untrue, and IF A IN (5,9) stopped with an error. The adapter now calls cli::scan::RowMatcher (DQ-0208) the way LIST does; SIMPLEBROWSER and BROWSE FOR do too. NULL keeps the answers it had: neither = nor <> is taken. IfSharedTestV1 grades eight exact blocks: I1 to I3 the same 21 conditions on three rows; I4 COUNT FOR on them, equal to the number of yes answers; I5 a condition that cannot be evaluated reports it; I6 text ignores case; I7 WHILE, UNTIL and BROWSE FOR with a sign; I8 no table open. NOT CLAIMED: WHERE's own syntax check, which still uses the older evaluator, and .5 without a leading 0, which FOR and IF refuse. Disk sandbox (dbf/sandbox), ISFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "IF, WHILE AND UNTIL USE THE ROW TEST COUNT FOR USES (AIF-117, 2026-12-23 PT). They had an evaluator of their own, which skipped signs and operators it did not know: IF A = -5 was true when A was 5, IF A - 4 = 1 and IF 1 + 1 = 2 were untrue, IF NOFIELD = 5 was silently untrue, and IF A IN (5,9) stopped with an error. The adapter now calls cli::scan::RowMatcher (DQ-0208) the way LIST does; SIMPLEBROWSER and BROWSE FOR do too. NULL keeps the answers it had: neither = nor <> is taken. IfSharedTestV1 grades eight exact blocks: I1 to I3 the same 21 conditions on three rows; I4 COUNT FOR on them, equal to the number of yes answers; I5 a condition that cannot be evaluated reports it; I6 text ignores case; I7 WHILE, UNTIL and BROWSE FOR with a sign; I8 no table open. NOT CLAIMED: WHERE's own syntax check, which still uses the older evaluator. A number without its leading 0 is LEADING_DOT_NUMBER's. Disk sandbox (dbf/sandbox), ISFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::IfSharedTestV1,
@@ -10235,6 +10245,118 @@ bool validate_scope_order(const RegressionSpec& spec, const std::string& transcr
     }
     std::cout << "SCOPE_ORDER: PASS -- REST, NEXT n and WHILE start at the current row's place\n"
                  "  in the index order for REPLACE and DELETE; physical order is unchanged.\n";
+    return true;
+}
+
+// LEADING_DOT_NUMBER (2026-12-23 PT, AIF-117): .5 and -.5 are numbers in FOR, IF
+// and SQLSEL, as ? reads them.
+bool validate_leading_dot_number(const RegressionSpec&, const std::string& transcript)
+{
+    const char* L = "LEADING_DOT_NUMBER";
+    static constexpr std::array<const char*, 14> p1{{
+        "1",
+        "1",
+        "2",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "2",
+        "2",
+        "2",
+        "1",
+        "1",
+        "2"}};
+    static constexpr std::array<const char*, 14> p2{{
+        "A = .5 : yes",
+        "A = -.5 : no",
+        "A > .3 : yes",
+        "A < -.25 : no",
+        ".5 = A : yes",
+        "A=.5 : yes",
+        "A + .5 = 1 : yes",
+        "A * .5 = .25 : yes",
+        "A IN (.5,-.5) : yes",
+        "A BETWEEN -.5 AND .3 : no",
+        "ABS(A) = .5 : yes",
+        "A = (.5) : yes",
+        "NN = .5 : yes",
+        "NN <> .5 : no"}};
+    static constexpr std::array<const char*, 14> p3{{
+        "A = .5 : no",
+        "A = -.5 : yes",
+        "A > .3 : no",
+        "A < -.25 : yes",
+        ".5 = A : no",
+        "A=.5 : no",
+        "A + .5 = 1 : no",
+        "A * .5 = .25 : no",
+        "A IN (.5,-.5) : yes",
+        "A BETWEEN -.5 AND .3 : yes",
+        "ABS(A) = .5 : yes",
+        "A = (.5) : no",
+        "NN = .5 : no",
+        "NN <> .5 : no"}};
+    static constexpr std::array<const char*, 3> p4{{
+        ".T.",
+        ".F.",
+        "0.75"}};
+    static constexpr std::array<const char*, 9> p5{{
+        "1",
+        "1",
+        "2",
+        "3",
+        "2",
+        "4",
+        "0",
+        "1",
+        "1"}};
+    static constexpr std::array<const char*, 14> p6{{
+        "SCAN: buffering lines. Type ENDSCAN to execute (FOR present).",
+        "1",
+        "ENDSCAN: 1 match(es), 1 iteration(s) over 1 line(s).",
+        "Located.",
+        "2",
+        "SET FILTER: TO A = .5",
+        "1",
+        "SET FILTER: cleared.",
+        "REPLACE: 1 replaced",
+        "1",
+        "-0.25",
+        "1 deleted",
+        "1",
+        "1 recalled"}};
+    static constexpr std::array<const char*, 12> p7{{
+        "SQLSEL: ORDER BY 1 result column(s) -- materialized sort over 3 row(s).",
+        "SQLSEL: expression projection evaluated 3 typed TupleRow source row(s).",
+        "ID | V",
+        "1 | 0.750000",
+        "2 | -0.500000",
+        "4 | -0.500000",
+        "3 row(s) selected.",
+        "SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.",
+        "SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL.",
+        "ID | A",
+        "5 | 0.10",
+        "1 row(s) selected."}};
+    static constexpr std::array<const char*, 3> p8{{
+        "COUNT FOR error: unexpected input after the end of the expression: '.5' - refusing.",
+        "COUNT FOR error: unexpected input after the end of the expression: '5' - refusing.",
+        "Command error: unknown field '.'"}};
+
+    if (!require_exact_transcript_block(transcript, L, "LD-P1", p1) ||
+        !require_exact_transcript_block(transcript, L, "LD-P2", p2) ||
+        !require_exact_transcript_block(transcript, L, "LD-P3", p3) ||
+        !require_exact_transcript_block(transcript, L, "LD-P4", p4) ||
+        !require_exact_transcript_block(transcript, L, "LD-P5", p5) ||
+        !require_exact_transcript_block(transcript, L, "LD-P6", p6) ||
+        !require_exact_transcript_block(transcript, L, "LD-P7", p7) ||
+        !require_exact_transcript_block(transcript, L, "LD-P8", p8)) {
+        return false;
+    }
+    std::cout << "LEADING_DOT_NUMBER: PASS -- .5 and -.5 are numbers in FOR, IF and SQLSEL, as in ?;\n"
+                 "  .T., .F., .AND., .OR., .NOT. and .NULL. keep their meaning.\n";
     return true;
 }
 
@@ -19085,6 +19207,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_for_null(transcript);
         case RegressionValidator::EmptyTableNavV1:
             return validate_empty_table_nav(spec, transcript);
+        case RegressionValidator::LeadingDotNumberV1:
+            return validate_leading_dot_number(spec, transcript);
         case RegressionValidator::IfSharedTestV1:
             return validate_if_shared_test(spec, transcript);
         case RegressionValidator::IfFieldCompareV1:
