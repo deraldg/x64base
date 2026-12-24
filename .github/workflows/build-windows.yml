@@ -33,9 +33,10 @@
 # OI-024 in coordination/OPEN_ITEMS.md. This banner is the other half of that
 # decision: until they do, say so where a reader sees the check.
 #
-# On development (AIF-191 part B, OI-061; owner card 2026-12-22 PT) this check
-# REPORTS ONLY: a red result does not block a merge. Making it required is a
-# separate owner step.
+# On development (AIF-191, issue 22; owner 2026-12-24) the job "build-msvc" is
+# REQUIRED: a red result blocks the merge. The name is matched as text by the
+# development ruleset, so renaming the job blocks every merge until the ruleset
+# is changed too. main has no required checks.
 #
 # Papers only (2026-12-22 PT, AIF-191): on development and pull requests into it,
 # a change that touches only documents, pictures and queue rows skips the builds
