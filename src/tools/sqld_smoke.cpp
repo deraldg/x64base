@@ -18,6 +18,7 @@
 // FETCH paging, a memo larger than one chunk, 25006 on INSERT, 22007 on a blank date,
 // XWP 1.2 writes (J5: the three gates, 42501, 55000 for a keyless table, autocommit,
 // TXN commit and rollback, rollback on disconnect),
+// quoted column names, division by zero and CAST refusals (AIF-117),
 // PING, two connections at once (process per connection), 28000 for a bad token and for
 // a member without the grant, 3D000 for an unknown database, and a log with no token.
 //
@@ -420,6 +421,14 @@ int main(int argc, char** argv) {
             std::string err;
             check(a.setFieldPrimaryDurable(1, true, &err), "stamp writable CUST.ID primary: " + err);
         }
+        // AIF-117: quoted column names and division by zero. Row 2 has the divisor 0.
+        table(dbrw / "pay.dbf", {{"ID", 'N', 6, 0}, {"NAME", 'C', 12, 0}, {"SAL", 'N', 8, 0}, {"DIV", 'N', 8, 0}},
+              {{"1", "Ann", "100", "2"}, {"2", "Bob", "200", "0"}, {"3", "Carl", "300", "3"}, {"4", "Dee", "150", "5"}});
+        {
+            xbase::DbArea a; a.open((dbrw / "pay.dbf").string());
+            std::string err;
+            check(a.setFieldPrimaryDurable(1, true, &err), "stamp writable PAY.ID primary: " + err);
+        }
         table(dbrw / "nokey.dbf", {{"ID", 'N', 6, 0}, {"NAME", 'C', 12, 0}}, {{"1", "Kim"}});
 
         const std::uint16_t port = sqldtest::free_port();
@@ -675,6 +684,52 @@ int main(int argc, char** argv) {
                 v.bye();
                 return r.rows.size() == 1 ? r.rows[0][0].text : std::string("?");
             };
+            {
+                // AIF-117 over the wire. "SAL" in double quotes is the column (it was the text
+                // SAL, so a DELETE or UPDATE with a quoted WHERE hit every row); a quoted name
+                // that is no column is refused; x/0 is 22012 (it was 0) and CAST of text that is
+                // no number is 22018. A refused write changes nothing.
+                auto text_of = [](const xwp::Cell& cell) { return cell.text.empty() ? std::to_string(cell.i) : cell.text; };
+                auto why = [](const Result& r) { return r.error ? " (" + r.error->state + " " + r.error->message + ")" : std::string(" (no error)"); };
+                auto pay = [&]() -> std::string {   // read by another connection: committed rows only
+                    Client v;
+                    if (!v.hello(port, "rw") || !v.auth("member.ai.sqldsmoke", tok_ok)) return "?";
+                    auto r = v.query("SELECT ID, SAL FROM pay ORDER BY ID");
+                    v.bye();
+                    std::string got;
+                    for (const auto& row : r.rows) got += (got.empty() ? "" : " ") + text_of(row[0]) + ":" + text_of(row[1]);
+                    return got;
+                };
+                Client c;
+                check(c.hello(port, "rw", {{"read_only", "0"}}) && c.auth("member.ai.sqldsmoke", tok_ok), "a writer connects for PAY");
+                auto refused = [&](const std::string& sql, const char* state) {
+                    auto r = c.query(sql);
+                    check(r.ready && has_state(r.error, state), sql + " -> " + state + why(r));
+                };
+                auto one_row = [&](const std::string& sql) {
+                    auto r = c.query(sql);
+                    check(r.ready && !r.error && r.complete && r.complete->rows_sent == 1, sql + " -> 1 row" + why(r));
+                };
+                auto sel = c.query("SELECT \"NAME\" FROM pay WHERE \"SAL\" > 250");
+                check(sel.ready && !sel.error && sel.rows.size() == 1 && sel.rows[0][0].text == "Carl",
+                      "a quoted column in SELECT and WHERE is the column" + why(sel));
+                auto quotient = c.query("SELECT SAL/DIV FROM pay WHERE ID = 1");
+                check(quotient.ready && !quotient.error && quotient.rows.size() == 1, "an ordinary division answers" + why(quotient));
+                refused("UPDATE pay SET SAL = 1 WHERE \"SLA\" > 150", "42S22");
+                refused("DELETE FROM pay WHERE \"SLA\" > 150", "42S22");
+                refused("SELECT SAL/DIV FROM pay WHERE ID = 2", "22012");
+                refused("UPDATE pay SET SAL = SAL/DIV WHERE ID > 0", "22012");   // rows 1, 3 and 4 divide
+                refused("SELECT CAST(NAME AS INTEGER) FROM pay WHERE ID = 1", "22018");
+                std::string now = pay();
+                check(now == "1:100 2:200 3:300 4:150", "the refused writes changed nothing (got " + now + ")");
+                one_row("UPDATE pay SET SAL = 1 WHERE \"SAL\" > 250");
+                now = pay();
+                check(now == "1:100 2:200 3:1 4:150", "UPDATE with a quoted WHERE changed row 3 only (got " + now + ")");
+                one_row("DELETE FROM pay WHERE \"SAL\" > 150");
+                now = pay();
+                check(now == "1:100 3:1 4:150", "DELETE with a quoted WHERE deleted row 2 only (got " + now + ")");
+                c.bye();
+            }
             {
                 // Gate 1: the database is served read_only.
                 Client c;
