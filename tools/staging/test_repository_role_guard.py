@@ -1,5 +1,6 @@
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -782,6 +783,124 @@ class DevelopmentTopicWorktreeTests(unittest.TestCase):
     def test_main_routes_a_topic_worktree_to_this_role(self):
         rc = guard.main(["--root", str(self.wt_topic), "--branch", "endian/dbf-header"])
         self.assertEqual(rc, 0)
+
+
+class HookEnvironmentTests(unittest.TestCase):
+    """Commits and pushes from a worktree of a declared clone, through real hooks.
+
+    Git exports GIT_DIR to a hook, so the guard run by hand and the guard run by
+    Git can disagree. These go through `git commit` and `git push`, not through
+    the functions. DEVELOPMENT_ROOT does not exist on the test machine, so only
+    the declaration can earn the role.
+    """
+
+    def _git(self, cwd, *args, env=None, check=True):
+        return subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=str(cwd), env=env or self.env, check=check, capture_output=True, text=True)
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name).resolve()
+        # The suite may itself be running inside a hook.
+        self.env = guard.environment_without_repository()
+        self.origin = self.base / "origin.git"
+        seed = self.base / "seed"
+        self._git(self.base, "init", "-q", "--bare", str(self.origin))
+        self._git(self.base, "init", "-q", str(seed))
+        self._git(seed, "remote", "add", "origin", str(self.origin))
+        self._git(seed, "commit", "-q", "--allow-empty", "-m", "base")
+        self._git(seed, "branch", "-M", "main")
+        self._git(seed, "checkout", "-q", "-b", "development")
+        self._git(seed, "commit", "-q", "--allow-empty", "-m", "development work")
+        self._git(seed, "push", "-q", "origin", "main", "development")
+        self.clone = self._make_clone("clone", "development")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _make_clone(self, name, role):
+        clone = self.base / name
+        self._git(self.base, "clone", "-q", "-b", "development", str(self.origin), str(clone))
+        if role is not None:
+            self._git(clone, "config", "--local", "x64base.role", role)
+        self._install(clone / ".git" / "hooks")
+        return clone
+
+    def _install(self, hooks):
+        hooks.mkdir(exist_ok=True)
+        script = Path(guard.__file__).resolve().as_posix()
+        python = Path(sys.executable).as_posix()
+        for name, args in (("pre-commit", ""), ("pre-push", " --pre-push")):
+            hook = hooks / name
+            hook.write_text(f'#!/bin/sh\nexec "{python}" "{script}"{args}\n',
+                            encoding="utf-8", newline="\n")
+            hook.chmod(0o755)
+
+    def _worktree(self, clone, name, branch, start):
+        wt = self.base / name
+        self._git(clone, "worktree", "add", "-q", "-b", branch, str(wt), start)
+        return wt
+
+    def _commit(self, cwd, env=None):
+        return self._git(cwd, "commit", "-q", "--allow-empty", "-m", "x", env=env, check=False)
+
+    def assertRefused(self, result):
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("repository-role-guard: BLOCKED", result.stderr)
+
+    def test_lane_worktree_of_a_declared_clone_may_commit_and_push_its_branch(self):
+        wt = self._worktree(self.clone, "wt", "claude/lane", "development")
+        done = self._commit(wt)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        done = self._git(wt, "push", "-q", "origin", "claude/lane", check=False)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        for target in ("development", "main", "claude/other"):
+            with self.subTest(target=target):
+                self.assertRefused(
+                    self._git(wt, "push", "-q", "origin", f"HEAD:{target}", check=False))
+
+    def test_branch_cut_from_main_in_a_declared_clone_may_commit(self):
+        wt = self._worktree(self.clone, "wt", "ci/fix", "origin/main")
+        done = self._commit(wt)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_the_clone_itself_still_works(self):
+        done = self._commit(self.clone)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_worktree_of_an_undeclared_clone_is_refused(self):
+        for value in (None, "staging", "Development"):
+            with self.subTest(value=value):
+                clone = self._make_clone(f"c-{value}", value)
+                self.assertRefused(
+                    self._commit(self._worktree(clone, f"w-{value}", "claude/lane", "development")))
+
+    def test_global_declaration_is_still_ignored(self):
+        clone = self._make_clone("plain", None)
+        wt = self._worktree(clone, "wt", "claude/lane", "development")
+        cfg = self.base / "global.gitconfig"
+        cfg.write_text("[x64base]\n\trole = development\n", encoding="utf-8")
+        self.assertRefused(self._commit(wt, env=dict(self.env, GIT_CONFIG_GLOBAL=str(cfg))))
+
+    def test_wrong_branch_names_are_refused(self):
+        for branch in ("nolane", "promotion/x"):
+            with self.subTest(branch=branch):
+                self.assertRefused(self._commit(
+                    self._worktree(self.clone, "w-" + branch.replace("/", "-"), branch, "development")))
+
+    def test_git_dir_of_another_repository_is_judged_as_that_repository(self):
+        """Standing in the declared clone must not bless a commit into another one."""
+        other = self._make_clone("other", None)
+        env = dict(self.env, GIT_DIR=str(other / ".git"))
+        self.assertRefused(self._commit(self.clone, env=env))
+
+    def test_bare_repository_inside_a_declared_clone_lends_no_role(self):
+        bare = self.clone / "inner.git"
+        self._git(self.base, "clone", "-q", "--bare", str(self.origin), str(bare))
+        self._install(bare / "hooks")
+        wt = self._worktree(bare, "wt", "claude/lane", "development")
+        self.assertRefused(self._commit(wt))
 
 
 if __name__ == "__main__":
