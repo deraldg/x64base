@@ -244,6 +244,23 @@ out gets its DEFAULT, and an INSERT that leaves a REQUIRED field empty is refuse
 `23000`; the transaction stays open. Driver 0.3.9 and earlier stores such a field
 blank.
 
+**A repeated key is refused (0.3.11 and later).** An INSERT or UPDATE that would
+repeat a UNIQUE or PRIMARY key, of one field or several, is refused `23000`, as
+in the CLI. The message names the key and the record that holds the value.
+
+- With autocommit on, only that statement is undone. In a transaction the repeat
+  is found at the COMMIT, which fails with `23000` and rolls the whole
+  transaction back.
+- A row with NULL in any field of a UNIQUE key may repeat. A blank is a value and
+  may not.
+- The first write to a big table takes longer, because the driver reads the table
+  once to learn its keys: 2 to 4 seconds for 1 million rows, then about 1 to 3 ms
+  per write (Linux, a two-field key).
+
+**Trap: driver 0.3.10 and earlier stores the repeat.** Update the driver of every
+program that writes. In the CLI, `VALIDATE UNIQUE KEY ALL` lists repeats already in
+the open table.
+
 **Integer N fields are typed by width** (owner ruling 2026-12-05): N(1..4,0)
 SMALLINT, N(5..9,0) INTEGER, N(10..18,0) BIGINT, wider or with decimals DECIMAL
 [`wm11.n-integer`, `wm11.n-smallint`]. Access links a BIGINT as Text(255).
@@ -307,8 +324,8 @@ only when its database binds one: `<db>/schemas/tables/<TABLE>.rules` naming a
 rule in `<db>/schemas/rules.meta`, or the `SYSRULE`/`SYSRULEBIND` tables after
 `RULE IMPORT`. The CLI and ODBC enforce the same rules, and a violation over
 ODBC is `23000`. `RULE STATUS` and `RULE SHOW` in the CLI list what applies.
-A field's DEFAULT is reported by `SQLColumns` in `COLUMN_DEF` (drivers after
-0.3.10).
+A field's DEFAULT is reported by `SQLColumns` in `COLUMN_DEF` (0.3.11 and
+later).
 Until AIF-184 P5 (engine, 2026-12-09) the engine also applied hidden rules by
 field NAME to every table (`STATUS` A/I/S, `STATE` two letters, `PRICE`,
 `AMOUNT`, `BALANCE` at least 0, `GPA` 0 to 4, `AGE` and `DRIVER_AGE` at least

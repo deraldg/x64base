@@ -137,6 +137,7 @@ Probe groups added 2026-12-07: `fetchscroll.*` (SQLFetchScroll NEXT as DBeaver r
 | `CMakeLists.txt` | separate build project and the `odbc_inspection_matrix` ctest |
 | `reports/` | dated reports; commit the ones that mark an ODBC-0xx step |
 | `Test-ExcelPowerQuery.ps1` | drives a hidden Excel through COM over the INSTALLED driver: a Power Query query, refresh, saved workbook (not part of the gate) |
+| `Test-KeyClients.ps1` | checks one driver file, installed or not, through .NET, Access (DAO) and Excel: a write that repeats a key is refused `23000`, and a number may start with its point. Uses its own test table and a temporary user DSN (not part of the gate) |
 | `clients/` | WM-11: .NET, Access (DAO) and LibreOffice (headless) driven against the driver; see `clients/README.md` (not part of the gate) |
 
 ## Residue per run

@@ -2,8 +2,40 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
-## Unreleased (next after 0.3.10)
+## 0.3.11 -- a repeated key is refused
 
+Windows and Linux together, one version number and the same features. The
+Linux requirements are those of 0.3.8 (below). No index needs a rebuild when you
+come from 0.3.9 or 0.3.10; from 0.3.8 or earlier, read the 0.3.9 notes first.
+
+- **Changed: a write that would repeat a UNIQUE or PRIMARY key is refused
+  `23000`** (DQ-0149, owner 2026-12-23 PT), as the CLI does. It covers keys of
+  one or several fields, INSERT and UPDATE, in Access, DBeaver and every other
+  client. The message names the key and the record that holds the value. Up to
+  0.3.10 the driver stored the repeat. A table with no such key behaves as
+  before.
+- With autocommit on, only the refused statement is undone. **In a transaction
+  the repeat is found at the COMMIT**: the commit fails with `23000` and the
+  whole transaction is rolled back.
+- A row with NULL in any field of a UNIQUE key is left out of that key, so
+  such rows may repeat. A blank is a value and may not. Upper and lower case
+  are different values.
+- **The first write to a big table takes longer**, because the driver reads the
+  whole table once to learn its keys. Measured on Linux with a two-field key and
+  1 million rows: 2.1 s without LMDB, 3.6 s with it. Later writes take about 1 to
+  3 ms. With 100,000 rows the first write took 0.2 s (without LMDB).
+  - Without LMDB the keys are kept in memory, about 205 MB at 1 million rows, so
+    each program that writes pays this once.
+  - With LMDB they are kept on disk, in a `<table>.kix` folder with the table's
+    other LMDB files, and the next program finds them ready.
+  - When a program that does not know the keys changes the table, the next write
+    reads it again.
+- Driver 0.3.10 and earlier can still write a repeat into the same table.
+  Update every program's driver. `VALIDATE UNIQUE KEY ALL` in the CLI lists
+  repeats that are already there.
+- **Fixed: a number may start with its decimal point** (AIF-117): `WHERE PRICE =
+  .5`, `VALUES (-.75)` and `SET RATE = .1` work. Up to 0.3.10 they were refused as
+  an unknown column.
 - **New: `SQLColumns` reports a field's DEFAULT in `COLUMN_DEF`** (AIF-184, owner
   2026-12-23 PT): text and written-out dates in single quotes, numbers bare, a
   logical as 1 or 0, today and now as `CURRENT_DATE` and `CURRENT_TIMESTAMP`. A

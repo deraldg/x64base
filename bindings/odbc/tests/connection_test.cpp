@@ -421,10 +421,77 @@ void logical_alone(SQLHENV env, const wstr& driver, const fs::path& dir) {
         SQLFreeStmt(stmt,SQL_CLOSE);
         return n;
     };
+    // A number may start with its point (AIF-117); up to 0.3.10 it was read as a column.
+    require(text_of(stmt,W("SELECT COUNT(*) FROM flags WHERE QTY > .5"))=="2","WHERE QTY > .5");
+    require(text_of(stmt,W("SELECT COUNT(*) FROM flags WHERE QTY > -.5"))=="5","WHERE QTY > -.5");
     require(changed(W("UPDATE flags SET ID = ID + 10 WHERE FLAG"))==2,"UPDATE WHERE FLAG");
     require(text_of(stmt,W("SELECT SUM(ID) FROM flags WHERE ID > 10"))=="24","The true rows changed");
     require(changed(W("DELETE FROM flags WHERE FLAG"))==2,"DELETE WHERE FLAG");
     require(text_of(stmt,W("SELECT SUM(ID) FROM flags"))=="11","The false rows stayed");
+    SQLFreeHandle(SQL_HANDLE_STMT,stmt);
+    SQLDisconnect(dbc);
+    SQLFreeHandle(SQL_HANDLE_DBC,dbc);
+}
+
+// DQ-0149 K4: a write that would repeat a UNIQUE key is refused through the
+// Driver Manager with SQLSTATE 23000, one statement at a time and at the commit
+// of a transaction. The key is declared in the table's own database, as the
+// CLI's DDL declares it.
+void repeated_key(SQLHENV env, const wstr& driver, const fs::path& dir) {
+    const auto dbf=dir/"dbf"; const auto schemas=dir/"schemas";
+    fs::create_directories(dbf); fs::create_directories(schemas);
+    using Fields=std::vector<xbase::dbf_create::FieldSpec>;
+    using Rows=std::vector<std::vector<std::string>>;
+    const auto make=[](const fs::path& file, const Fields& fields, const Rows& rows) {
+        std::string error;
+        if (!xbase::dbf_create::create_dbf(file.string(),fields,xbase::dbf_create::Flavor::X64,error)) throw std::runtime_error(error);
+        xbase::DbArea area; area.open(file.string());
+        for (const auto& r : rows) {
+            require(area.appendBlank(),"Key row");
+            for (std::size_t i=0;i<r.size();++i) require(area.set(static_cast<int>(i)+1,r[i]),"Key value");
+            require(area.writeCurrent(),"Key write");
+        }
+    };
+    make(schemas/"SYSKEY.dbf",{{"KEY_ID",'N',10,0},{"TABLE_NAME",'C',64,0},{"KEY_NAME",'C',32,0},{"KEY_KIND",'C',8,0},
+        {"NULLS",'C',1,0},{"ORIGIN",'C',254,0},{"ACTIVE",'C',1,0},{"VER_AT",'C',20,0},{"BY_MEMBER",'C',48,0}},
+        {{"1","LINES","UQ_LINE","UNIQUE","Y","connection_test","T"}});
+    make(schemas/"SYSKEYFLD.dbf",{{"KFLD_ID",'N',10,0},{"TABLE_NAME",'C',64,0},{"KEY_NAME",'C',32,0},{"KEY_SEQ",'N',2,0},
+        {"FIELD_NAME",'C',32,0},{"ACTIVE",'C',1,0},{"VER_AT",'C',20,0},{"BY_MEMBER",'C',48,0}},
+        {{"1","LINES","UQ_LINE","1","PO","T"},{"2","LINES","UQ_LINE","2","LINE","T"}});
+    make(dbf/"LINES.dbf",{{"ID",'N',4,0},{"PO",'N',4,0,"",true},{"LINE",'N',4,0,"",true}},{{"1","100","1"},{"2","100","2"}});
+
+    SQLHDBC dbc{};
+    ok(SQLAllocHandle(SQL_HANDLE_DBC,env,&dbc),SQL_HANDLE_ENV,env,"Connection for keys");
+    auto cs=W("DRIVER=")+braces(driver)+W(";DATABASE=")+braces(ptext(dbf))+W(";ACCESS=READWRITE;");
+    ok(SQLDriverConnectW(dbc,nullptr,Q(cs.data()),SQL_NTS,nullptr,0,nullptr,SQL_DRIVER_NOPROMPT),SQL_HANDLE_DBC,dbc,"Connect keys");
+    SQLHSTMT stmt{};
+    ok(SQLAllocHandle(SQL_HANDLE_STMT,dbc,&stmt),SQL_HANDLE_DBC,dbc,"Statement");
+    const auto state_of=[](SQLSMALLINT type, SQLHANDLE handle) {
+        SQLWCHAR state[6]{}, text[512]{}; SQLINTEGER native{}; SQLSMALLINT n{};
+        SQLGetDiagRecW(type,handle,1,state,&native,text,512,&n);
+        return out(state);
+    };
+    const auto run=[&](const wstr& sql) {
+        const auto rc=SQLExecDirectW(stmt,Q(sql.c_str()),SQL_NTS);
+        const std::string state=SQL_SUCCEEDED(rc) ? std::string("00000") : state_of(SQL_HANDLE_STMT,stmt);
+        SQLFreeStmt(stmt,SQL_CLOSE);
+        return state;
+    };
+    const auto count=[&]{ return text_of(stmt,W("SELECT COUNT(*) FROM LINES")); };
+    require(run(W("INSERT INTO LINES (ID, PO, LINE) VALUES (3, 100, 2)"))=="23000","INSERT of a held key");
+    require(run(W("UPDATE LINES SET LINE = 1 WHERE ID = 2"))=="23000","UPDATE onto a held key");
+    require(count()=="2","A refused write left rows behind");
+    require(run(W("INSERT INTO LINES (ID, PO, LINE) VALUES (3, 100, 3)"))=="00000","INSERT of a free key");
+    require(run(W("INSERT INTO LINES (ID, PO, LINE) VALUES (4, 100, NULL), (5, 100, NULL)"))=="00000","NULL parts repeat freely");
+    ok(SQLSetConnectAttrW(dbc,SQL_ATTR_AUTOCOMMIT,reinterpret_cast<SQLPOINTER>(static_cast<std::uintptr_t>(SQL_AUTOCOMMIT_OFF)),0),SQL_HANDLE_DBC,dbc,"Manual commit");
+    require(run(W("INSERT INTO LINES (ID, PO, LINE) VALUES (6, 100, 6)"))=="00000","First row of the transaction");
+    require(run(W("INSERT INTO LINES (ID, PO, LINE) VALUES (7, 100, 1)"))=="00000","A held key is staged; the commit checks it");
+    require(SQLEndTran(SQL_HANDLE_DBC,dbc,SQL_COMMIT)==SQL_ERROR,"COMMIT of a held key");
+    require(state_of(SQL_HANDLE_DBC,dbc)=="23000","COMMIT of a held key: SQLSTATE");
+    require(count()=="5","The whole transaction was rolled back");
+    require(run(W("INSERT INTO LINES (ID, PO, LINE) VALUES (6, 100, 6)"))=="00000","The next transaction starts clean");
+    ok(SQLEndTran(SQL_HANDLE_DBC,dbc,SQL_COMMIT),SQL_HANDLE_DBC,dbc,"COMMIT of a free key");
+    require(count()=="6","Rows after the second transaction");
     SQLFreeHandle(SQL_HANDLE_STMT,stmt);
     SQLDisconnect(dbc);
     SQLFreeHandle(SQL_HANDLE_DBC,dbc);
@@ -880,6 +947,7 @@ int main(int argc, char** argv) {
         code_pages(env,driver,root/"pages");
         exact_numbers(env,driver,root/"numbers");
         logical_alone(env,driver,root/"flags");
+        repeated_key(env,driver,root/"keys");
         ok(SQLDisconnect(b),SQL_HANDLE_DBC,b,"Disconnect B failed");
         ok(SQLFreeHandle(SQL_HANDLE_DBC,a),SQL_HANDLE_DBC,a,"Free A failed"); a = nullptr;
         ok(SQLFreeHandle(SQL_HANDLE_DBC,b),SQL_HANDLE_DBC,b,"Free B failed"); b = nullptr;
