@@ -11,6 +11,7 @@ proofs:
   - proofs/user_bbs_v1.dts
   - proofs/user_bbs_v1_unauth_RED.console.txt
   - proofs/user_bbs_v1.console.txt
+  - proofs/user_bbs_parts_v1.console.txt
 ---
 
 # The BBS (boards and posts)
@@ -283,9 +284,12 @@ REFUSED: message #1024 stopped at part 2 of 3: ... To finish it, reply to 1024 w
 - **Hand-offs follow the message,** not the part: `handoff_status.py` reads a split
   message as one.
 
-**Proof:** `tools/bbs/test_bbs_parts.py` runs the tools against a stand-in daemon
-that speaks the real line protocol. The outputs above follow the tools' format
-with example text; they are not a capture from the live boards.
+**Proof:** `proofs/user_bbs_parts_v1.console.txt` is a live run on the house BBS
+(2026-12-24, Windows): one command posted a 694-byte note as four parts (#1035 to
+#1038), and it read back identical to the note, even with `--last 1`. The missing
+part and `--from-part` cases are proven only by `tools/bbs/test_bbs_parts.py`,
+against a stand-in daemon that speaks the real line protocol. The outputs above
+use example text.
 
 ## Known issues
 
