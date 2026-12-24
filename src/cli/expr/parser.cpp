@@ -219,7 +219,8 @@ std::unique_ptr<Expr> Parser::nud(Token t) {
       // exact decimal (DQ-0235); INT / INTEGER /
       // BIGINT / SMALLINT rounds to a whole number (half away from zero, as
       // DuckDB casts). DOUBLE, REAL, FLOAT, DATE over a date, and the
-      // character types keep the value as it is.
+      // character types keep the value as it is. A number type refuses a text
+      // that is no number and gives NULL for a blank (AIF-117).
       if (U == "CAST" && m_lex.peek().kind == TokKind::LParen) {
         m_lex.consume();
         auto value = expression(0);
@@ -247,7 +248,9 @@ std::unique_ptr<Expr> Parser::nud(Token t) {
           std::vector<std::unique_ptr<Expr>> args;
           args.push_back(std::move(value));
           args.push_back(std::make_unique<LitNumber>(places));
-          return std::unique_ptr<Expr>(std::make_unique<FunctionCall>("ROUND", std::move(args)));
+          auto rounded = std::make_unique<FunctionCall>("ROUND", std::move(args));
+          rounded->from_cast = true;
+          return std::unique_ptr<Expr>(std::move(rounded));
         };
         if (type == "DATE") {
           if (auto* s = dynamic_cast<LitString*>(value.get())) {
@@ -275,8 +278,15 @@ std::unique_ptr<Expr> Parser::nud(Token t) {
         if (type == "INT" || type == "INTEGER" || type == "BIGINT" || type == "SMALLINT" ||
             type == "TINYINT" || type == "HUGEINT")
           return round_to(0);
-        if (type == "DOUBLE" || type == "REAL" || type == "FLOAT" || type == "VARCHAR" ||
-            type == "CHAR" || type == "TEXT" || type == "STRING")
+        if (type == "DOUBLE" || type == "REAL" || type == "FLOAT") {
+          if (dynamic_cast<const LitNumber*>(value.get())) return value;
+          std::vector<std::unique_ptr<Expr>> args;
+          args.push_back(std::move(value));
+          auto same = std::make_unique<FunctionCall>("COALESCE", std::move(args));
+          same->from_cast = true;
+          return same;
+        }
+        if (type == "VARCHAR" || type == "CHAR" || type == "TEXT" || type == "STRING")
           return value;
         throw ParseError{"CAST to " + type + " is not supported"};
       }

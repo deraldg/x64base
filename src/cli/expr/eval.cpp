@@ -112,6 +112,7 @@ bool logical_text(const std::string& raw, bool& out) {
 // and months move the date part and keep the clock time, so the result is the
 // same whether the stamp is local (NOW()) or UTC (a T field, UNOW()).
 static std::string value_as_string(const RecordView& rv, const Expr* e);
+namespace { void check_cast(const RecordView& rv, const FunctionCall* fn); }
 namespace {
 bool expr_is_datetime(const RecordView& rv, const Expr* e);
 
@@ -229,6 +230,7 @@ bool dottalk::expr::interval_yields_datetime(const RecordView& rv, const Expr* e
 
 std::string FunctionCall::evalString(const RecordView& rv) const {
   const std::string fn = upper_name(name);
+  check_cast(rv, this);
   // DQ-0116: GOMONTH built from `t +/- INTERVAL n MONTH|YEAR` on a date-time.
   if (from_interval && args.size() == 2 && interval_base_is_datetime(rv, args[0].get())) {
     return shift_stamp(interval_base_text(rv, args[0].get()), 'M', interval_whole_count(rv, args[1].get()));
@@ -368,6 +370,7 @@ static std::optional<double> value_as_number(const RecordView& rv, const Expr* e
   if (auto fn = dynamic_cast<const FunctionCall*>(e)) {
     const std::string name = upper_name(fn->name);
     if (name == "COALESCE" || name == "NVL" || name == "IFNULL") {
+      check_cast(rv, fn);
       for (const auto& arg : fn->args) {
         try {
           (void)value_as_string(rv, arg.get());
@@ -406,6 +409,25 @@ bool field_is_exact(const RecordView& rv, const FieldRef* fr) {
   const char c = static_cast<char>(std::toupper(static_cast<unsigned char>(*t)));
   if (c != 'N' && c != 'Y' && c != 'I') return false;
   return !(rv.field_from_double && rv.field_from_double(fr->name));
+}
+
+// CAST to a number type: a blank has no value, and a text that is no number has
+// no answer (AIF-117). Arithmetic over numbers is always a number.
+void check_cast(const RecordView& rv, const FunctionCall* fn) {
+  if (!fn->from_cast || div0_gives_zero()) return;
+  const Expr* operand = fn->args.front().get();
+  if (const auto* ar = dynamic_cast<const Arith*>(operand); ar && !ar->is_character(rv)) return;
+  const std::string text = value_as_string(rv, operand);
+  const auto first = text.find_first_not_of(' ');
+  if (first == std::string::npos) throw SqlNull("CAST of a blank");
+  const std::string word = text.substr(first, text.find_last_not_of(' ') - first + 1);
+  if (is_plain_number_text(word)) return;
+  // 1e5 is a number; stod's inf, nan and 0x10 are not.
+  std::size_t used = 0;
+  if (word.find_first_not_of("0123456789+-.eE") == std::string::npos) {
+    try { (void)std::stod(word, &used); } catch (const std::exception&) { used = 0; }
+  }
+  if (used != word.size()) throw NotANumber(word);
 }
 
 bool is_coalesce(const std::string& fn) { return fn == "COALESCE" || fn == "NVL" || fn == "IFNULL"; }
@@ -458,6 +480,7 @@ bool dottalk::expr::exact_number(const RecordView& rv, const Expr* e, ExactDecim
     return exact_number(rv, chosen, out);
   }
   if (const auto* fn = dynamic_cast<const FunctionCall*>(e)) {
+    check_cast(rv, fn);
     const std::string name = upper_name(fn->name);
     if (name == "ROUND" && (fn->args.size() == 1 || fn->args.size() == 2)) {
       if (!round_operand(rv, fn->args[0].get(), out)) return false;

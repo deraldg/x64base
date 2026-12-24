@@ -128,6 +128,10 @@ struct FunctionCall : Expr {
     // part and the time is kept (SQL: timestamp + interval is a timestamp);
     // on anything else it is plain GOMONTH, as before.
     bool from_interval = false;
+    // AIF-117: this is CAST(args[0] AS <number type>), which parses to ROUND
+    // (whole and decimal types) or to a COALESCE of one (DOUBLE, REAL, FLOAT).
+    // A blank args[0] gives NULL and a text that is no number refuses.
+    bool from_cast = false;
 };
 
 enum class CmpOp { EQ, NE, LT, LE, GT, GE };

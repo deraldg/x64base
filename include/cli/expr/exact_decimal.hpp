@@ -52,7 +52,14 @@ struct DivideByZero : ArithmeticRefusal {
                             "or divide by NULLIF(divisor, 0) to get NULL)") {}
 };
 
-// DOTTALK_DIV0_ZERO=1 brings back the answer 0, for a script that needs it.
+// CAST of a text that is no number to a number type. It answered 0 before.
+struct NotANumber : ArithmeticRefusal {
+    explicit NotANumber(const std::string& text)
+        : ArithmeticRefusal("CAST: '" + text + "' is not a number; refusing") {}
+};
+
+// DOTTALK_DIV0_ZERO=1 brings back the answer 0 for all three, for a script
+// that needs it.
 inline bool div0_gives_zero() {
     static const bool on = [] {
         const char* v = std::getenv("DOTTALK_DIV0_ZERO");
