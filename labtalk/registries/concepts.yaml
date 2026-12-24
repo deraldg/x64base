@@ -112,3 +112,15 @@ concepts:
   - id: concept.agency.serialization
     label: Serializing Shared Agency
     edref: STATE
+
+  # --- Networking (AIF-183). Taught on the BBS: who may talk and when, and how a long
+  # message survives being cut up. See lessons/student/long_messages_like_tcp_v0.md
+  - id: concept.network.duplex
+    label: Simplex, Half-Duplex, Full Duplex
+    edref: STATE
+  - id: concept.network.segmentation
+    label: Splitting a Message into Numbered Parts
+    edref: SEQUENTIAL
+  - id: concept.network.reliable_delivery
+    label: Detecting and Repairing Loss
+    edref: TESTING
