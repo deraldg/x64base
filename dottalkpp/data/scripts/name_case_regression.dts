@@ -79,6 +79,20 @@ GO TOP
 ? "NCASE_T5_create_in_other_case_wrote_the_same_file:" + (ALLTRIM(MARK) = "SECOND")
 WORKSPACE CLOSE ALL
 
+* --- NCASE_T6: DO finds a script typed in another case ------------------------
+VAR ncase_probe = 0
+DO NAME_CASE_PROBE
+? "NCASE_T6_do_in_other_case_runs_the_script:" + ($ncase_probe = 6)
+
+* --- NCASE_T7: a workspace that names the table in another case loads ---------
+* Schemas saved on Windows say BUILDING.DBF for BUILDING.dbf; ERSATZ MCC was
+* refused on Linux for it. The fixture says ncmix.DBF; the file is NCMIX.dbf.
+WORKSPACE LOAD workspaces/fixtures/dtschema/name_case
+SELECT NCMIX
+GO TOP
+? "NCASE_T7_workspace_load_folds_case:" + (ALLTRIM(MARK) = "SECOND")
+WORKSPACE CLOSE ALL
+
 ERASE ncmix CONFIRM
 FORMULA "NAME-CASE-END"
 

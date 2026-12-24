@@ -247,7 +247,10 @@ void cmd_SHOWINI(xbase::DbArea& area, std::istringstream& iss)
 
         if (up == "PATH")
         {
-            iss >> arg;
+            // A folder name may hold spaces, so the path may be quoted. No
+            // escape character: a Windows path is full of backslashes.
+            arg.clear();
+            iss >> quoted(arg, '"', '\0');
             if (arg.empty())
             {
                 cli::cmdout::print_message(dottalk::helpdata::MessageId::ShowIniPathRequiresFilenameText);

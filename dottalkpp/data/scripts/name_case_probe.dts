@@ -1,0 +1,2 @@
+* Helper of name_case_regression.dts (NCASE_T6): shows that it ran.
+VAR ncase_probe = 6

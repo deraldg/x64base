@@ -1462,7 +1462,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "NAME_CASE",
         "name_case_regression.dts",
-        "A NAME TYPED IN ANOTHER CASE FINDS THE FILE ON A CASE-SENSITIVE FILE SYSTEM (linux-name-case, 2026-12-22). The engine treats table, index and folder names as case-insensitive and Windows agrees, so specs mix spellings freely; on Linux and Android none of those resolved, and 15 of the 17 curated failures measured on a phone and on WSL that day were this alone. The rule lives in include/common/disk_case.hpp: the exact spelling wins, otherwise a single case-only match is used under its REAL spelling, and two case-only matches with no exact one refuse and name both. The real name is found once, in DbArea::open, and the .lock, memo, .tbj journal and index names are derived from it. Five markers: a lower-case USE opens the upper-case table (NCASE_T1), its memo is found (NCASE_T2), a mixed-case folder path opens it (NCASE_T3), FILE() folds case (NCASE_T4), and CREATE in another case writes the same file rather than a twin (NCASE_T5). ON WINDOWS EVERY MARKER IS GREEN WITHOUT THE FIX, by construction; it discriminates only on a case-sensitive file system. NOT HERE: two programs locking one table under two spellings, the twin refusal and ERASE's printed names need a second process or a file the engine refuses to make, and live in tools/regression/name_case_two_process.sh. Self-bootstrapping NCMIX in SANDBOX, self-erasing; mints no catalog row. Explicit-run until soaked.",
+        "A NAME TYPED IN ANOTHER CASE FINDS THE FILE ON A CASE-SENSITIVE FILE SYSTEM (linux-name-case, 2026-12-22). The engine treats table, index and folder names as case-insensitive and Windows agrees, so specs mix spellings freely; on Linux and Android none of those resolved, and 15 of the 17 curated failures measured on a phone and on WSL that day were this alone. The rule lives in include/common/disk_case.hpp: the exact spelling wins, otherwise a single case-only match is used under its REAL spelling, and two case-only matches with no exact one refuse and name both. The real name is found once, in DbArea::open, and the .lock, memo, .tbj journal and index names are derived from it. Seven markers: a lower-case USE opens the upper-case table (NCASE_T1), its memo is found (NCASE_T2), a mixed-case folder path opens it (NCASE_T3), FILE() folds case (NCASE_T4), and CREATE in another case writes the same file rather than a twin (NCASE_T5); since 2026-12-23, DO finds a script typed in another case (NCASE_T6) and WORKSPACE LOAD finds a table its schema names in another case (NCASE_T7). ON WINDOWS EVERY MARKER IS GREEN WITHOUT THE FIX, by construction; it discriminates only on a case-sensitive file system. NOT HERE: two programs locking one table under two spellings, the twin refusal and ERASE's printed names need a second process or a file the engine refuses to make, and live in tools/regression/name_case_two_process.sh. Self-bootstrapping NCMIX in SANDBOX, self-erasing; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::RemainingDefaultV1
@@ -7965,12 +7965,14 @@ bool validate_remaining_default(const RegressionSpec& spec,
         return validate_true_marker_contract(transcript, spec.name, "IX32_", kExpected);
     }
     if (name == "NAME_CASE") {
-        static constexpr std::array<const char*, 5> kExpected = {{
+        static constexpr std::array<const char*, 7> kExpected = {{
             "NCASE_T1_lower_case_use_opens_the_table",
             "NCASE_T2_memo_found_through_the_real_name",
             "NCASE_T3_mixed_case_folder_path_opens",
             "NCASE_T4_file_function_folds_case",
-            "NCASE_T5_create_in_other_case_wrote_the_same_file"
+            "NCASE_T5_create_in_other_case_wrote_the_same_file",
+            "NCASE_T6_do_in_other_case_runs_the_script",
+            "NCASE_T7_workspace_load_folds_case"
         }};
         return validate_true_marker_contract(transcript, spec.name, "NCASE_", kExpected);
     }
