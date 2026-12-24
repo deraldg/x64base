@@ -97,8 +97,10 @@ and quantifies staleness instead of silently running the old copy.
 
 - `dottalkpp.exe`   -> `build\src\Release\dottalkpp.exe`   (datarun finds the newest Release across presets)
 - `dottalk_bbsd.exe` -> `build\Release\dottalk_bbsd.exe`   (standalone BBS daemon, M6)
+- `x64base_sqld.exe` -> `build\Release\x64base_sqld.exe`   (SQL server; `build.ps1` builds it even while it runs,
+  and restarts it when nobody is connected; by hand `.\start_sqld.ps1 rebuild`)
 
-Build both:  `cmake --build build --target dottalkpp dottalk_bbsd --config Release`
+Build the first two:  `cmake --build build --target dottalkpp dottalk_bbsd --config Release`
 WSL builds also exist (`build-wsl`, etc.); `.exe` cross-platform via guarded code.
 
 **The engine is CROSS-PLATFORM by design, and that widens YOUR execution

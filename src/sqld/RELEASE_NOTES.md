@@ -11,6 +11,9 @@ is 1.1 ("alpha 1.b"); at beta only the word changes.
 
 ## Unreleased (version not bumped yet)
 
+- Operations (2026-12-24): `build.ps1` builds the server on every Release run,
+  even while it is running, and restarts it on the new build when nobody is
+  connected (`start_sqld.ps1 rebuild` / `refresh`, contract 9e).
 - C and V text is read in the table's own code page (DQ-0243, 2026-12-22 PT):
   the `.cpg` file, else text already UTF-8, else the page the header names, else
   Windows-1252. It was always read as Windows-1252, which garbled UTF-8 tables

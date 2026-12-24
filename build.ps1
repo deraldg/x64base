@@ -306,7 +306,7 @@ $WbTests = @('uidef_catalog_test','uidef_session_test','uidef_paths_test',
              'uidef_images_test','uidef_table_test','uidef_save_test',
              'uidef_memo_image_test','uidef_store_image_test','uidef_describe_test',
              'uidef_provider_test','uidef_metadata_test','uidef_grid_test',
-             'uidef_data_local_test','uidef_metadata_server_test','uidef_two_client_test','x64base_sqld')
+             'uidef_data_local_test','uidef_metadata_server_test','uidef_two_client_test')
 if ($WbEnabled) {
   $Targets += 'arctictalk_workbench'
   if ($Testing -and -not $NoTests) { $Targets += $WbTests }
@@ -410,6 +410,24 @@ if ($BbsdConfigured -and ($Targets -notcontains 'dottalk_bbsd')) {
   Write-Host ">>>   .\start_dtbbsd.ps1 rebuild     (then .\start_dtbbsd.ps1 status to check)"
 }
 
+# THE SQL SERVER IS PART OF THE HOUSE BUILD, 2026-12-24 (owner: "it should be in our build
+# cycle as we update code automatically"). It has the engine compiled in, so a server left
+# out falls behind every engine fix. It used to be built only as a Workbench test helper,
+# and a running server failed that link with LNK1104. start_sqld.ps1 rebuild links it while
+# it runs, then restarts it if nobody is connected.
+#
+# It is its own step, after the main one, because of that lock. sqld_smoke rides along: it
+# depends on x64base_sqld, and ctest graded an older copy while nothing here built it.
+# Release Visual Studio builds only; a Ninja or Debug build links it plainly and leaves a
+# running server alone.
+$SqldConfigured = (-not $NoIndex) -and (-not $WithPyDotTalk) -and (Test-Path $CacheFile) -and
+  (Select-String -Path $CacheFile -Pattern '^DOTTALK_BUILD_SQLD:BOOL=ON' -Quiet)
+$SqldStep = $SqldConfigured -and (-not $UseNinja) -and ($Config -eq 'Release')
+if ($SqldConfigured -and -not $SqldStep) {
+  $Targets += 'x64base_sqld'
+  if ($Testing -and -not $NoTests) { $Targets += 'sqld_smoke' }
+}
+
 Write-Host ">>> NOT BUILT HERE: memo_zoo -- the AIF-070 memo zoo stress harness."
 Write-Host ">>>   A standalone soak target, not part of the product or the suite, so it"
 Write-Host ">>>   is left out of the default build rather than paying for it every time."
@@ -427,6 +445,12 @@ if ($UseNinja) {
 }
 if ($LASTEXITCODE -ne 0) {
   throw "CMake build failed with exit code $LASTEXITCODE"
+}
+
+# --- 3b) The SQL server (see $SqldStep above) ---
+if ($SqldStep) {
+  Write-Host ">>> Building the SQL server: x64base_sqld"
+  & (Join-Path $RepoRoot 'start_sqld.ps1') rebuild -BuildDir $BuildDir -WithSmoke:($Testing -and -not $NoTests)
 }
 
 # --- 4) Locate executable ---
