@@ -1,5 +1,8 @@
 # Inspirations & Decisions — Derald's dev gold (living log)
 
+> **Superseded 2026-12-24.** Kept as the session record. The current copy, and the place for
+> new entries, is `labtalk/philosophy/INSPIRATIONS_AND_DECISIONS_LOG_V1.md`.
+
 > The real gold we're mining: dev lessons, decisions, solutions. Quality and best
 > practice as a **recursive and cyclical** theme. This log captures Derald's calls,
 > principles, and design intent as they're spoken — append, date, never lose them.

@@ -1,5 +1,8 @@
 # House Theses — Registry
 
+> **Superseded 2026-12-24.** Kept as the session record. The current copy, and the place for
+> new entries, is `labtalk/philosophy/THESES_REGISTRY_V1.md`.
+
 **Candidate for promotion** to a permanent, cross-session doctrine home (e.g.
 `docs/doctrine/THESES.md`). This lives in the session staging collection for now; theses
 are durable house doctrine, not session-scoped — promote when ready.

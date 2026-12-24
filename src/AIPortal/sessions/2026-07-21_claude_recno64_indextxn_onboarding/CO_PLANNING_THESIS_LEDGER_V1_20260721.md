@@ -1,5 +1,8 @@
 # Co-Planning Thesis (T2) — Ledger
 
+> **Superseded 2026-12-24.** Kept as the session record. The current copy, and the place for
+> new entries, is `labtalk/philosophy/CO_PLANNING_THESIS_LEDGER_V1.md`.
+
 > **Thesis (house doctrine, Derald).** *Co-Planning:* design (**top-down**) and foundation
 > (**bottom-up**) are planned and built **from both ends at once**, engineered to **meet in
 > the middle** — like a bridge raised from both banks toward a surveyed meeting point.

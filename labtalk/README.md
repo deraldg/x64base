@@ -37,6 +37,7 @@ Current starting points:
 - `registries/proofs.yaml`
 - `registries/portal.yaml`
 - `lessons/README.md`
+- `philosophy/README.md`
 - `lms/README.md`
 - `labs/database_literacy_starter/LAB_DATABASE_LITERACY_STARTER_v0.md`
 - `diagrams/LABTALK_VISUALS_v0.md`
