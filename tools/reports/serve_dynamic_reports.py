@@ -58,6 +58,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import regression_index  # noqa: E402  (same dir; the live regression list surface)
 import ws_proxy  # noqa: E402  (same dir; carries WebSocket upgrades to upstream)
 import onboarding_view  # noqa: E402  (gateway-only; never a static report export)
+import site_theme  # noqa: E402
 
 # /AI is the new name for the local report/console surface; /reports is kept as a
 # transitional alias so existing links and the site do not break during the rename.
@@ -100,22 +101,26 @@ HOP_BY_HOP_HEADERS = {
 }
 
 
+NAV_CSS = """
+.gateway-nav{position:sticky;top:0;z-index:9999;display:flex;flex-wrap:wrap;align-items:center;
+gap:4px 16px;padding:8px 14px;background:var(--card);border-bottom:1px solid var(--border);
+font-family:system-ui,-apple-system,sans-serif;font-size:14px}
+.gateway-nav a{color:var(--brand);text-decoration:none}.gateway-nav a:hover{text-decoration:underline}
+.gateway-nav .theme{margin-left:auto}
+.band.live,.band.weekly{padding:9px 14px;border-radius:7px;background:var(--card);border:1px solid var(--green);color:var(--green)}
+.band.weekly{border-color:var(--brand);color:var(--brand)}
+"""
 NAV_BAR = (
-    '<div style="position:sticky;top:0;z-index:9999;background:#0f172a;'
-    'padding:8px 14px;border-bottom:1px solid #334155;'
-    'font-family:system-ui,-apple-system,sans-serif;font-size:14px">'
-    '<a href="/AI/" style="color:#93c5fd;text-decoration:none;margin-right:16px">'
-    '&#8962; Home</a>'
-    '<a href="#" onclick="history.back();return false" '
-    'style="color:#93c5fd;text-decoration:none;margin-right:16px">&#8592; Back</a>'
-    '<a href="/AI/regression" style="color:#93c5fd;text-decoration:none">'
-    '&#9635; Regression tests</a>'
+    '<div class="gateway-nav">'
+    '<a href="/AI/">&#8962; Home</a>'
+    '<a href="#" onclick="history.back();return false">&#8592; Back</a>'
+    '<a href="/AI/regression">&#9635; Regression tests</a>'
     '</div>'
 )
 
 
 def inject_nav(text: str, *, show_onboarding: bool = False) -> str:
-    """Insert a Home (/AI/) + Back bar into generated report HTML.
+    """Insert a Home (/AI/) + Back bar, with the theme button, into generated report HTML.
 
     The maintenance console now carries its own full operational navigation and is
     served without this compatibility bar.
@@ -127,13 +132,13 @@ def inject_nav(text: str, *, show_onboarding: bool = False) -> str:
     j = text.find(">", i)
     if j == -1:
         return text
-    nav = NAV_BAR
-    if show_onboarding:
-        link = (
-            f'<a href="{onboarding_view.ONBOARDING_PATH}" '
-            'style="color:#93c5fd;text-decoration:none;margin-left:16px">Onboarding</a>'
-        )
-        nav = nav.removesuffix("</div>") + link + "</div>"
+    link = (f'<a href="{onboarding_view.ONBOARDING_PATH}">Onboarding</a>'
+            if show_onboarding else "")
+    nav = (
+        f"<style>{site_theme.PALETTE}{site_theme.TOGGLE_CSS}{NAV_CSS}</style>"
+        + NAV_BAR.removesuffix("</div>") + link + site_theme.TOGGLE_BUTTON + "</div>"
+        + f"<script>{site_theme.TOGGLE_SCRIPT}</script>"
+    )
     return text[: j + 1] + nav + text[j + 1 :]
 
 
@@ -146,8 +151,7 @@ def decorate_live_html(body: bytes, observed: str, *, show_onboarding: bool = Fa
         if refresh_seconds else "rebuilt in the background"
     )
     banner = (
-        '<div class="band" style="background:#dcfce7;color:#14532d;'
-        'border:1px solid #86efac">LIVE LOCAL VIEW -- built from current canonical '
+        '<div class="band live">LIVE LOCAL VIEW -- built from current canonical '
         f'state at <code>{observed}</code>; {cadence}. Reload to re-read after '
         'the next build (/AI/health shows build status).'
         '</div>'
@@ -242,8 +246,7 @@ def decorate_weekly_html(body: bytes, built: str, *, show_onboarding: bool = Fal
     """Label a scheduled weekly copy with its own date, not the live build's."""
     text = body.decode("utf-8", "replace")
     banner = (
-        '<div class="band" style="background:#e0f2fe;color:#0c4a6e;'
-        'border:1px solid #7dd3fc">WEEKLY REPORT -- weekly, built '
+        '<div class="band weekly">WEEKLY REPORT -- weekly, built '
         f'<code>{html.escape(built)}</code> by {WEEKLY_JOB}. The live view serves '
         'this copy and does not rebuild it; the job builds it on Mondays.'
         '</div>'
@@ -259,18 +262,14 @@ def decorate_weekly_html(body: bytes, built: str, *, show_onboarding: bool = Fal
 
 def weekly_not_built_html(name: str, *, show_onboarding: bool = False) -> bytes:
     title = WEEKLY_PAGES[name][0]
-    page = (
-        '<!doctype html><html><head><meta charset="utf-8">'
-        f'<title>{html.escape(title)} -- not built yet</title></head>'
-        '<body style="font-family:system-ui,-apple-system,sans-serif;'
-        'max-width:40rem;margin:3rem auto;padding:0 1rem">'
+    page = site_theme.page(
+        f'{title} -- not built yet',
         f'<h1>{html.escape(title)}: not built yet</h1>'
         f'<p>The weekly job builds it on Mondays: {WEEKLY_JOB}, which writes a dated '
         'copy to <code>docs/reports/daily/</code>. No copy is there yet. The live view '
         'serves that copy and does not rebuild this report itself.</p>'
         '<p><a href="/AI/health">/AI/health</a> shows its status under '
         '<code>reports.weekly</code>.</p>'
-        '</body></html>'
     )
     return inject_nav(page, show_onboarding=show_onboarding).encode("utf-8")
 
@@ -741,14 +740,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except (OSError, RuntimeError) as exc:
             self.send_error(503, f"regression index failed: {exc}")
             return
-        page = (
-            '<!doctype html><html><head><meta charset="utf-8">'
-            '<title>Regression tests -- REGRESSION LIST</title><style>'
-            'body{font-family:system-ui,-apple-system,sans-serif;max-width:64rem;'
-            'margin:0 auto;padding:0 1rem 3rem}code{background:#f1f5f9;padding:0 3px;'
-            'border-radius:3px}details{margin:.4rem 0}summary{cursor:pointer;padding:2px 0}'
-            'li{margin:.35rem 0}</style></head><body>' + frag + '</body></html>'
-        )
+        page = site_theme.page('Regression tests -- REGRESSION LIST', frag)
         self._send_html(200, inject_nav(page), include_body=include_body)
 
     def _serve_script(self, path: str, *, include_body: bool):
@@ -783,11 +775,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         """A small HTML page for a website upstream that is refused (502) or hung (504)."""
         what = ("is not answering: it accepted the connection but sent nothing back"
                 if code == 504 else "is not reachable")
-        page = (
-            '<!doctype html><html><head><meta charset="utf-8">'
-            '<title>Local website not answering</title></head>'
-            '<body style="font-family:system-ui,-apple-system,sans-serif;'
-            'max-width:44rem;margin:3rem auto;padding:0 1rem;line-height:1.5">'
+        page = site_theme.page(
+            'Local website not answering',
             '<h1>Local website not answering</h1>'
             f'<p>The local website (next dev on :3002) {html.escape(what)}.</p>'
             '<p><a href="/AI/">/AI/</a> still works; it is served by this gateway.</p>'
@@ -796,7 +785,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
             'is still occupied). Check first with <code>.\\start-ai.ps1 -Status</code>.</p>'
             f'<p>Upstream: <code>{html.escape(self.server.upstream + self.path)}</code><br>'
             f'Error: <code>{html.escape(error)}</code></p>'
-            '</body></html>'
         )
         self.log_message("upstream %d for %s: %s", code, self.path, error)
         self._send_html(code, page, include_body=include_body)

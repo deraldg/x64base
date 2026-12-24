@@ -12,13 +12,13 @@
      and not this one. -->
 <script>(function(){try{var t=localStorage.getItem('theme')||'light';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();</script>
 <style>
-  /* :root is light, html.dark restores the original console values unchanged.
+  /* :root is light, html.dark is dark; both are the website's tokens.
      Values match build_reports.py so the four AI pages share one palette. */
   :root{--bg:#f6f9fc;--panel:#ffffff;--line:#d0ddeb;--tx:#0a1320;--dim:#374960;
-    --acc:#0b8491;--ok:#15803d;--warn:#ba5c14;--bad:#b93030;
+    --acc:#0a7d8a;--ok:#15803d;--warn:#b45913;--bad:#b93030;
     --mono:ui-monospace,"Cascadia Code",Consolas,monospace}
-  html.dark{--bg:#0f1419;--panel:#171e26;--line:#26323f;--tx:#dfe7ef;--dim:#8ba0b4;
-    --acc:#5cc8ff;--ok:#4ec9a0;--warn:#e8b84b;--bad:#e86a6a}
+  html.dark{--bg:#050c14;--panel:#0c1624;--line:#1e2e48;--tx:#e9f0ff;--dim:#96aac8;
+    --acc:#60c8d4;--ok:#4ade80;--warn:#ff9540;--bad:#f87171}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--tx);
     font:15px/1.55 -apple-system,Segoe UI,Roboto,sans-serif}
@@ -167,10 +167,14 @@ flowchart LR
   var dark = document.documentElement.classList.contains('dark');
   mermaid.initialize({startOnLoad:true, theme: dark ? 'dark' : 'default',
     themeVariables: dark
-      ? {primaryColor:'#171e26', primaryBorderColor:'#26323f',
-         lineColor:'#5cc8ff', fontSize:'13px', tertiaryColor:'#0f1419'}
+      ? {primaryColor:'#0c1624', primaryBorderColor:'#1e2e48',
+         lineColor:'#60c8d4', fontSize:'13px', tertiaryColor:'#050c14'}
       : {primaryColor:'#ffffff', primaryBorderColor:'#d0ddeb',
-         lineColor:'#0b8491', fontSize:'13px', tertiaryColor:'#f6f9fc'}});
+         lineColor:'#0a7d8a', fontSize:'13px', tertiaryColor:'#f6f9fc'}});
+  // The baked-in colours cannot follow a theme change, so draw them again.
+  new MutationObserver(function(){
+    if (document.documentElement.classList.contains('dark') !== dark) location.reload();
+  }).observe(document.documentElement, {attributes:true, attributeFilter:['class']});
 </script>
 </body>
 </html>

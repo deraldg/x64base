@@ -15,6 +15,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from labtalk.ai_portal import recall  # noqa: E402
 
+REPORTS = Path(__file__).resolve().parent
+if str(REPORTS) not in sys.path:
+    sys.path.insert(0, str(REPORTS))
+import site_theme  # noqa: E402
+
 
 ONBOARDING_PATH = "/AI/onboarding"
 SEED = "labtalk/ai_portal/AI_TIER1_SEED_V1.md"
@@ -26,22 +31,8 @@ READERS = {
     SNAPSHOT: ("tier-0-snapshot", "Tier 0 snapshot"),
 }
 
-# The website's theme rules, applied here. Light is the default (owner ruling
-# 2026-08-11), html.dark overrides it, and the light / dark / system choice lives
-# in localStorage["theme"], the one key the website, reports and console share.
-# The palette copies the tokens in the site's app/globals.css. Rules below the two
-# palette blocks use var() only: a literal colour there would be wrong in one theme.
-STYLE = """
-:root {
-  color-scheme: light;
-  --bg: #f6f9fc; --fg: #0a1320; --muted: #374960; --card: #ffffff;
-  --border: #d0ddeb; --brand: #0a7d8a; --orange: #b45913; --green: #15803d;
-}
-html.dark {
-  color-scheme: dark;
-  --bg: #050c14; --fg: #e9f0ff; --muted: #96aac8; --card: #0c1624;
-  --border: #1e2e48; --brand: #60c8d4; --orange: #ff9540; --green: #4ade80;
-}
+# Colours come from site_theme.PALETTE; rules here use var() only.
+STYLE = site_theme.PALETTE + site_theme.TOGGLE_CSS + """
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);
 font:16px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -50,9 +41,6 @@ border-bottom:1px solid var(--border);padding:.75rem max(1rem,calc((100% - 66rem
 main{max-width:68rem;margin:auto;padding:1.75rem 1rem 4rem}
 h1,h2{line-height:1.18}h1{margin:.35rem 0}h2{margin:.2rem 0 .65rem}
 a{color:var(--brand);text-underline-offset:.18em}
-.theme{border:1px solid var(--brand);border-radius:.5rem;background:var(--card);color:var(--fg);
-padding:.2rem .65rem;font:inherit;font-size:.84rem;cursor:pointer}
-.theme:hover{background:var(--brand);color:var(--bg)}
 .badge{display:inline-block;border:1px solid var(--green);border-radius:999px;padding:.15rem .65rem;
 background:var(--card);color:var(--green);font-size:.84rem}
 .intro,.meta{color:var(--muted)}.jump{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;margin:.9rem 0}
@@ -70,44 +58,15 @@ pre{padding:1rem;background:var(--bg);border-radius:.5rem;border:1px solid var(-
 white-space:pre-wrap;overflow-wrap:anywhere;max-height:35rem;overflow:auto}
 """
 
-# Same logic as the no-flash script in the site's app/layout.tsx and in
-# build_reports.py. It runs before the stylesheet so the first paint is right.
-THEME_SCRIPT = (
-    "(function(){try{var t=localStorage.getItem('theme')||'light';"
-    "var d=t==='dark'||(t==='system'&&window.matchMedia("
-    "'(prefers-color-scheme: dark)').matches);"
-    "document.documentElement.classList.toggle('dark',d);}catch(e){}})();"
-)
-TOGGLE_SCRIPT = """(function(){
-var order=['light','dark','system'],button=document.getElementById('theme');
-var media=window.matchMedia('(prefers-color-scheme: dark)'),mode='light';
-function show(){
-document.documentElement.classList.toggle('dark',mode==='dark'||(mode==='system'&&media.matches));
-var next=order[(order.indexOf(mode)+1)%3];
-button.textContent='Theme: '+mode;
-button.setAttribute('aria-label','Theme is '+mode+'. Switch to '+next+'.');
-}
-try{mode=localStorage.getItem('theme')||'light';}catch(e){}
-if(order.indexOf(mode)<0)mode='light';
-button.addEventListener('click',function(){
-mode=order[(order.indexOf(mode)+1)%3];
-try{localStorage.setItem('theme',mode);}catch(e){}
-show();
-});
-media.addEventListener('change',show);
-show();button.hidden=false;
-})();"""
-
-
 def _csp_hash(script: str) -> str:
     digest = hashlib.sha256(script.encode("utf-8")).digest()
     return f"'sha256-{base64.b64encode(digest).decode('ascii')}'"
 
 
-# Only the two scripts above may run; everything else stays denied.
+# Only the two site_theme scripts may run; everything else stays denied.
 CONTENT_SECURITY_POLICY = (
     "default-src 'none'; style-src 'unsafe-inline'; "
-    f"script-src {_csp_hash(THEME_SCRIPT)} {_csp_hash(TOGGLE_SCRIPT)}; "
+    f"script-src {_csp_hash(site_theme.THEME_SCRIPT)} {_csp_hash(site_theme.TOGGLE_SCRIPT)}; "
     "frame-ancestors 'none'; form-action 'none'"
 )
 
@@ -230,9 +189,9 @@ def render(root: Path) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>AI Portal Onboarding | DotTalk++</title>
-<script>{THEME_SCRIPT}</script><style>{STYLE}</style></head>
+<script>{site_theme.THEME_SCRIPT}</script><style>{STYLE}</style></head>
 <body><header><span><a href="/AI/">AI Portal</a> / Onboarding</span>
-<button id="theme" class="theme" type="button" hidden>Theme</button></header><main>
+{site_theme.TOGGLE_BUTTON}</header><main>
 <span class="badge">Local only &middot; Read-only</span>
 <h1>AI Portal Onboarding</h1>
 <p class="intro">One guide to the startup rules, the current checkout, and the references you need for a task.</p>
@@ -258,4 +217,4 @@ it does not regenerate the snapshot.</p>{snapshot_status(root)}{reader(root, SNA
 {''.join(triggers)}</details>
 <details><summary>All Tier 2 entries &middot; {counts(tiers[2])}</summary>
 {inventory(tiers[2])}</details></section>
-</main><script>{TOGGLE_SCRIPT}</script></body></html>"""
+</main><script>{site_theme.TOGGLE_SCRIPT}</script></body></html>"""

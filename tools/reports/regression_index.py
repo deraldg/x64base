@@ -268,8 +268,8 @@ def render_html(root: Path, sha: str, *, script_href) -> str:
     grouped = by_category(specs)
 
     def li(s: dict) -> str:
-        badge = ('<span style="color:#16a34a">default</span>' if s["default"]
-                 else '<span style="color:#a16207">explicit</span>')
+        badge = ('<span class="default">default</span>' if s["default"]
+                 else '<span class="explicit">explicit</span>')
         return (f'<li><a href="{html.escape(script_href(s["rel"]))}"><code>'
                 f'{html.escape(s["rel"])}</code></a> [{badge}] &mdash; '
                 f'{html.escape(s["summary"])}</li>')

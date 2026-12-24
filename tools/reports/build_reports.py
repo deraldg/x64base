@@ -185,22 +185,24 @@ def mdisplay(mid):
 # <html class="dark">; THEME_SCRIPT below reads the same key, so the navbar
 # toggle now reaches these pages too.
 #
-# :root is the light palette and html.dark restores the original console values
-# unchanged -- the dark look nobody complained about is preserved byte for byte.
+# :root is the light palette and html.dark the dark one. Both are the website's
+# tokens (app/globals.css) since 2026-12-24, when the owner asked for the /AI pages
+# to match; before that, light missed the site's 2026-08-16 contrast fix.
+# tests/test_site_theme.py holds this copy to site_theme.py.
 # Every colour the rules below need is a variable now; hardcoded hexes could not
 # follow the theme, which is why the panel, pill, note and band colours moved up
 # here rather than staying inline.
 CSS = """
 :root{--bg:#f6f9fc;--panel:#ffffff;--line:#d0ddeb;--tx:#0a1320;--dim:#374960;
---acc:#0b8491;--ok:#15803d;--warn:#ba5c14;--bad:#b93030;
---tdline:#e2eaf2;--pillbg:#eef3f8;--notebg:#eef5f8;
+--acc:#0a7d8a;--ok:#15803d;--warn:#b45913;--bad:#b93030;
+--tdline:#e2eaf2;--pillbg:#f6f9fc;--notebg:#ffffff;
 --pok:#9fd3b8;--pwarn:#e0bb8a;--pbad:#e0a5a5;--pacc:#a9d6e2;
 --privbg:#fdecec;--privline:#e8a9a9;--privtx:#8c1d1d;
 --intbg:#eaf2f8;--intline:#b9d4e6;--inttx:#14506e;
 --mono:ui-monospace,"Cascadia Code",Consolas,monospace}
-html.dark{--bg:#0f1419;--panel:#171e26;--line:#26323f;--tx:#dfe7ef;--dim:#8ba0b4;
---acc:#5cc8ff;--ok:#4ec9a0;--warn:#e8b84b;--bad:#e86a6a;
---tdline:#1e2731;--pillbg:#1d262f;--notebg:#141c24;
+html.dark{--bg:#050c14;--panel:#0c1624;--line:#1e2e48;--tx:#e9f0ff;--dim:#96aac8;
+--acc:#60c8d4;--ok:#4ade80;--warn:#ff9540;--bad:#f87171;
+--tdline:#17243a;--pillbg:#050c14;--notebg:#0c1624;
 --pok:#2c5c4c;--pwarn:#5c4c22;--pbad:#5c2c2c;--pacc:#28516b;
 --privbg:#3a1d1d;--privline:#6b2f2f;--privtx:#ffb3b3;
 --intbg:#1d2a33;--intline:#2e4a5c;--inttx:#9fd0ea}
