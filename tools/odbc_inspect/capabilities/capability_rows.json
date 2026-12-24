@@ -147,7 +147,7 @@
    ],
    "limit": {
     "status": "Partial",
-    "text": "Reports the PRIMARY key index. CDX, CNX and INX index tags are not yet mapped, and no SQL_TABLE_STAT row is returned. Open design question, not only a gap: some xBase tags (FOR filters, expression keys, descending tags) may not map cleanly onto ODBC index semantics, so exposing every tag could misdescribe the index to a client.",
+    "text": "Reports the PRIMARY key and the UNIQUE keys. CDX, CNX and INX index tags are not yet mapped, and no SQL_TABLE_STAT row is returned. Open design question, not only a gap: some xBase tags (FOR filters, expression keys, descending tags) may not map cleanly onto ODBC index semantics, so exposing every tag could misdescribe the index to a client.",
     "evidence": {
      "file": "bindings/odbc/src/driver.cpp",
      "contains": "Index tags (CNX/CDX/INX) are not reported yet"

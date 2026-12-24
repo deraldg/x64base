@@ -478,6 +478,18 @@ void repeated_key(SQLHENV env, const wstr& driver, const fs::path& dir) {
         return state;
     };
     const auto count=[&]{ return text_of(stmt,W("SELECT COUNT(*) FROM LINES")); };
+    // SQLStatistics lists the key: one row per field, in key order.
+    { wstr table=W("LINES");
+      ok(SQLStatisticsW(stmt,nullptr,0,nullptr,0,Q(table.data()),SQL_NTS,SQL_INDEX_ALL,SQL_QUICK),SQL_HANDLE_STMT,stmt,"SQLStatistics");
+      const auto cell=[&](SQLUSMALLINT column) {
+          SQLWCHAR buffer[128]{}; SQLLEN n{};
+          ok(SQLGetData(stmt,column,SQL_C_WCHAR,buffer,sizeof(buffer),&n),SQL_HANDLE_STMT,stmt,"Index cell");
+          return n==SQL_NULL_DATA ? std::string("NULL") : out(buffer);
+      };
+      std::string rows;
+      while (SQLFetch(stmt)==SQL_SUCCESS) { rows+=cell(4)+" "; rows+=cell(6)+" "; rows+=cell(8)+" "; rows+=cell(9)+";"; }
+      require(rows=="0 UQ_LINE 1 PO;0 UQ_LINE 2 LINE;",("The UNIQUE key as an index: "+rows).c_str());
+      SQLFreeStmt(stmt,SQL_CLOSE); }
     require(run(W("INSERT INTO LINES (ID, PO, LINE) VALUES (3, 100, 2)"))=="23000","INSERT of a held key");
     require(run(W("UPDATE LINES SET LINE = 1 WHERE ID = 2"))=="23000","UPDATE onto a held key");
     require(count()=="2","A refused write left rows behind");
@@ -494,6 +506,28 @@ void repeated_key(SQLHENV env, const wstr& driver, const fs::path& dir) {
     require(count()=="6","Rows after the second transaction");
     SQLFreeHandle(SQL_HANDLE_STMT,stmt);
     SQLDisconnect(dbc);
+    // DBeaver adds ReadOnly to a connection marked read-only. It takes write
+    // access away, whatever ACCESS says, and never grants it.
+    const auto base=W("DRIVER=")+braces(driver)+W(";DATABASE=")+braces(ptext(dbf));
+    const auto writes=[&](const wstr& options) {
+        auto text=base+options;
+        if (!SQL_SUCCEEDED(SQLDriverConnectW(dbc,nullptr,Q(text.data()),SQL_NTS,nullptr,0,nullptr,SQL_DRIVER_NOPROMPT)))
+            return state_of(SQL_HANDLE_DBC,dbc);
+        ok(SQLAllocHandle(SQL_HANDLE_STMT,dbc,&stmt),SQL_HANDLE_DBC,dbc,"Statement");
+        const auto state=run(W("UPDATE LINES SET LINE = 3 WHERE ID = 3"));
+        SQLFreeHandle(SQL_HANDLE_STMT,stmt);
+        SQLINTEGER n{};
+        ok(SQLGetConnectAttrW(dbc,SQL_ATTR_ACCESS_MODE,nullptr,0,&n),SQL_HANDLE_DBC,dbc,"Attribute length without a buffer");
+        require(n==sizeof(SQLUINTEGER),"Attribute length");
+        SQLDisconnect(dbc);
+        return state;
+    };
+    ok(SQLSetConnectAttrW(dbc,SQL_ATTR_AUTOCOMMIT,reinterpret_cast<SQLPOINTER>(static_cast<std::uintptr_t>(SQL_AUTOCOMMIT_ON)),0),SQL_HANDLE_DBC,dbc,"Autocommit again");
+    require(writes(W(";ReadOnly=true;ACCESS=READWRITE;"))=="25006","ReadOnly=true over ACCESS=READWRITE");
+    require(writes(W(";ACCESS=READWRITE;ReadOnly=1;"))=="25006","ReadOnly=1 after ACCESS=READWRITE");
+    require(writes(W(";ReadOnly=0;"))=="25006","ReadOnly=0 grants nothing");
+    require(writes(W(";ReadOnly=false;ACCESS=READWRITE;"))=="00000","ReadOnly=false with ACCESS=READWRITE");
+    require(writes(W(";ReadOnly=maybe;"))=="HY000","An unknown ReadOnly value is refused");
     SQLFreeHandle(SQL_HANDLE_DBC,dbc);
 }
 

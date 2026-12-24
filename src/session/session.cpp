@@ -19,6 +19,7 @@
 #include "common/path_resolver.hpp"   // WM-14: a .cdx's LMDB env
 #include "cli/table_state.hpp"
 #include "cli/display_catalog_read.hpp"   // AIF-201 U5a: stored caption/help
+#include "cli/key_catalog.hpp"            // DQ-0149: unique_keys
 #include "cli/new_row.hpp"                // AIF-184 RD3: column_def
 #include "xindex/attach.hpp"
 #include "xindex/index_manager.hpp"
@@ -28,6 +29,7 @@
 #include <sstream>
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <charconv>
 #include <bit>
 #include <cmath>
@@ -715,6 +717,31 @@ std::vector<FieldInfo> Session::describe_table(const std::string& name) {
             fi.column_def = dottalk::newrow::column_def(fi.type, d.default_value);
         }
         out.push_back(std::move(fi));
+    }
+    return out;
+}
+std::vector<UniqueKey> Session::unique_keys(const std::string& name) {
+    const auto path = table_path(name);
+    xbase::DbArea area;
+    try { area.open(path.string(), xbase::DbArea::OpenMode::ReadOnly); }
+    catch (const std::exception&) { throw Error(Code::io, "Native table open failed"); }
+    const auto& fields = area.fields();
+    std::vector<UniqueKey> out;
+    UniqueKey primary{"PRIMARY", {}};
+    for (const int part : area.primaryKeyFields())
+        if (part >= 1 && static_cast<std::size_t>(part) <= fields.size())
+            primary.fields.push_back(fields[static_cast<std::size_t>(part - 1)].name);
+    if (!primary.fields.empty()) out.push_back(std::move(primary));
+    // The catalog holds names in upper case; a client matches them against the
+    // column list, so each is given as the table spells it.
+    for (auto& key : dottalk::keys::keys_for_area(area)) {
+        for (auto& part : key.fields)
+            for (const auto& f : fields)
+                if (f.name.size() == part.size() &&
+                    std::equal(f.name.begin(), f.name.end(), part.begin(), [](unsigned char a, unsigned char b) {
+                        return std::toupper(a) == std::toupper(b); }))
+                    part = f.name;
+        out.push_back({std::move(key.name), std::move(key.fields)});
     }
     return out;
 }

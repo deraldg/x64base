@@ -65,7 +65,7 @@ endif()
 # driver reports it with the flavor through SQLGetInfo (SQL_DRIVER_VER,
 # SQL_DBMS_VER as "00.03.0002 nolmdb") and the DLL's file version resource.
 # Release notes: RELEASE_NOTES.md.
-set(X64BASE_ODBC_VERSION 0.3.11)
+set(X64BASE_ODBC_VERSION 0.3.12)
 string(REPLACE "." ";" _odbc_ver_parts "${X64BASE_ODBC_VERSION}")
 list(GET _odbc_ver_parts 0 X64BASE_ODBC_VER_MAJOR)
 list(GET _odbc_ver_parts 1 X64BASE_ODBC_VER_MINOR)
