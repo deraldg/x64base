@@ -171,6 +171,22 @@
       "upstream_authority": "ccode:labtalk/diagrams/xbase_family_v1.mmd",
       "truth_status": "source-cited",
       "review_status": "review-needed"
+    },
+    {
+      "id": "bbs-message-parts-path-v1",
+      "source": "diagrams/sources/bbs_message_parts_path_v1.mmd",
+      "output": "public/images/dottalk/bbs_message_parts_path_v1.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/bbs_message_parts_path_v1.mmd",
+      "truth_status": "source-derived",
+      "review_status": "review-needed"
+    },
+    {
+      "id": "bbs-message-parts-sequence-v1",
+      "source": "diagrams/sources/bbs_message_parts_sequence_v1.mmd",
+      "output": "public/images/dottalk/bbs_message_parts_sequence_v1.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/bbs_message_parts_sequence_v1.mmd",
+      "truth_status": "source-derived",
+      "review_status": "review-needed"
     }
   ]
 }
