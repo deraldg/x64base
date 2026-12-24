@@ -244,5 +244,114 @@ class LedgerTests(unittest.TestCase):
             self.assertFalse((d / pq.LEDGER.lock_name).exists())
 
 
+class JudgeTests(unittest.TestCase):
+    """How a merge stood at the moment it happened, from GitHub's dates."""
+    AT = "2026-12-20T10:00:00Z"
+
+    @staticmethod
+    def run_(name, start, end, conclusion="success", suite=1):
+        return {"name": name, "check_suite": {"id": suite}, "started_at": start, "completed_at": end,
+                "conclusion": conclusion}
+
+    def test_checks_at_the_merge(self):
+        r, at = self.run_, self.AT
+        early, late = "2026-12-20T09:00:00Z", "2026-12-20T11:00:00Z"
+        self.assertEqual(pq.checks_at([], at), "none")
+        self.assertEqual(pq.checks_at([r("a", early, "2026-12-20T09:30:00Z")], at), "green")
+        self.assertEqual(pq.checks_at([r("a", early, late)], at), "running")
+        self.assertEqual(pq.checks_at([r("a", late, late)], at), "running")
+        self.assertEqual(pq.checks_at([r("a", early, "2026-12-20T09:30:00Z", "failure")], at), "red")
+        # failed, then passed on a second try before the merge; and a re-run after it changes nothing
+        again = r("a", "2026-12-20T09:40:00Z", "2026-12-20T09:50:00Z")
+        self.assertEqual(pq.checks_at([r("a", early, "2026-12-20T09:30:00Z", "failure"), again,
+                                       r("a", late, late, "failure")], at), "green")
+
+    def judge(self, deps=None, checks="green", **kw):
+        return pq.judge_merge({"number": 9, "merged_at": self.AT, "merge_commit_sha": "aa"}, deps or {}, checks, **kw)
+
+    def test_verdicts(self):
+        before = {"merged_at": "2026-12-20T09:00:00Z", "merge_commit_sha": "bb"}
+        after = {"merged_at": "2026-12-20T10:00:02Z", "merge_commit_sha": "bb"}
+        together = {"merged_at": "2026-12-20T10:00:02Z", "merge_commit_sha": "aa"}
+        self.assertEqual(self.judge({5: before}), ("yes", "with or after #5; checks green"))
+        self.assertEqual(self.judge({5: together})[0], "yes")
+        self.assertEqual(self.judge({5: after}), ("no", "before #5, which it depends on"))
+        self.assertEqual(self.judge({5: {"merged_at": None}}), ("no", "depends on #5, not merged"))
+        self.assertEqual(self.judge({5: None}), ("?", "depends on #5, not found"))
+        self.assertEqual(self.judge(checks="none"), ("yes", "no checks ran"))
+        self.assertEqual(self.judge(checks="running", batch=7), ("no", "batch #7 checks not finished"))
+        self.assertEqual(self.judge(stacked_on=4)[0], "no")
+
+    def fake(self):
+        done = [{"number": 1, "merged_at": self.AT, "merge_commit_sha": "m1", "sha": "s1", "title": "one",
+                 "body": "Depends-on: #2", "base": "development", "head": "claude/one"},
+                {"number": 2, "merged_at": "2026-12-20T12:00:00Z", "merge_commit_sha": "m2", "sha": "s2",
+                 "title": "two", "body": "", "base": "development", "head": "claude/two"},
+                {"number": 3, "merged_at": self.AT, "merge_commit_sha": "m4", "sha": "s3", "title": "three",
+                 "body": "", "base": "development", "head": "claude/three"},
+                {"number": 4, "merged_at": self.AT, "merge_commit_sha": "m4", "sha": "s4", "title": "batch",
+                 "body": "Batch of: #3", "base": "development", "head": "batch/x"},
+                {"number": 5, "merged_at": self.AT, "merge_commit_sha": "m5", "sha": "lost", "title": "five",
+                 "body": "", "base": "development", "head": "claude/five"},
+                {"number": 6, "merged_at": self.AT, "merge_commit_sha": "m6", "sha": "s4", "title": "six",
+                 "body": "", "base": "claude/base", "head": "claude/six"},
+                {"number": 8, "merged_at": None, "closed_at": self.AT, "sha": "s8", "title": "closed",
+                 "body": "", "base": "development", "head": "claude/eight"}]
+        ok = [self.run_("a", "2026-12-20T09:00:00Z", "2026-12-20T09:30:00Z")]
+
+        def pages(path):
+            if "/lost/" in path:
+                raise RuntimeError("HTTP 502")
+            if "/s3/" in path:
+                raise AssertionError("a batch member is judged by the batch's checks")
+            return ok if "/s4/" in path else []
+
+        def get(path):
+            self.assertIn("head=r:claude/base", path)
+            return [{"number": 7, "created_at": "2026-12-19T00:00:00Z", "closed_at": None}]
+
+        return done, lambda repo, rows: pq.judge_all(repo, rows, get=get, pages=pages)
+
+    def test_judge_all(self):
+        done, judge = self.fake()
+        got = judge("r/x", done)
+        self.assertEqual(got[1], ("no", "before #2, which it depends on"))
+        self.assertEqual(got[2], ("yes", "no checks ran"))
+        self.assertEqual(got[3], ("yes", "in batch #4; checks green"))
+        self.assertEqual(got[6][0], "no")
+        self.assertNotIn(5, got)        # GitHub did not answer: left for a later judge
+        self.assertNotIn(8, got)        # closed, not merged
+
+    def test_history_is_filled_in_and_nothing_else_changes(self):
+        done, judge = self.fake()
+        stamp = dt.datetime(2026, 12, 20, 13, tzinfo=dt.timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pq.record(root, "r/x", [], stamp)
+            pq.record(root, "r/x", [], stamp + dt.timedelta(hours=1), fetch_done=lambda r, s: done,
+                      judge=lambda r, rows: {})
+            old = pq.LEDGER.read(root, pq.DONE_CSV)
+            self.assertIn("not judged 6", pq.merge_summary(root))
+            self.assertEqual(pq.judge_history(root, "r/x", lambda r, s: done, judge),
+                             "judge: 5 of 6 merged PR(s) filled in")
+            new = pq.LEDGER.read(root, pq.DONE_CSV)
+            strip = lambda rows: [{k: v for k, v in r.items() if not k.startswith("AT_")} for r in rows]
+            self.assertEqual(strip(old), strip(new))
+            self.assertEqual(pq.merge_summary(root), "Merged 6: in order 3, not 2, unclear 0, not judged 1. "
+                                                     "Seen open by a recorded run: 0.")
+
+    def test_a_recorded_run_judges_what_left(self):
+        done, judge = self.fake()
+        stamp = dt.datetime(2026, 12, 20, 13, tzinfo=dt.timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pq.record(root, "r/x", [], stamp)
+            _, rows = pq.record(root, "r/x", [], stamp + dt.timedelta(hours=1), fetch_done=lambda r, s: done,
+                                judge=judge)
+            by = {r["ITEM"]: r for r in rows}
+            self.assertEqual((by["#1"]["IN_ORDER"], by["#1"]["AT_MERGE"]), ("?", "no"))
+            self.assertEqual((by["#8"]["OUTCOME"], by["#8"]["AT_MERGE"]), ("closed", ""))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

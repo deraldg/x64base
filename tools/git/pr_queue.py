@@ -47,6 +47,7 @@ States
   python tools/git/pr_queue.py --next          only the one PR to merge now
   python tools/git/pr_queue.py --json          machine-readable
   python tools/git/pr_queue.py --markdown      a Markdown table (for a post)
+  python tools/git/pr_queue.py judge           fill in how earlier merges stood
 
 Exit code: 0 when the queue was read, 2 when GitHub could not be read.
 Needs gh (signed in), the same as New-LanePR.ps1.
@@ -54,6 +55,7 @@ Needs gh (signed in), the same as New-LanePR.ps1.
 from __future__ import annotations
 
 import argparse
+import csv
 import datetime as dt
 import importlib.util
 import json
@@ -63,6 +65,7 @@ import shutil
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -431,6 +434,126 @@ def in_order(last_state: str) -> str:
     return {"READY": "yes", "WAIT": "no", "BLOCKED": "no"}.get(last_state, "?")
 
 
+# ------------------------------------------------------- judging every merge
+# IN_ORDER needs a recorded run that saw the PR open. Merges come faster than runs:
+# on 2026-12-24 only 29 of 570 merged PRs had one (proof.queue.pr_history_coverage).
+# GitHub keeps the dates, so a run also judges each merge as of the moment it
+# happened (owner yes 2026-12-24): AT_MERGE yes / no / ?, and AT_WHY. The two
+# columns stay apart: one is what the queue saw, the other is worked out later.
+#
+# Limits: the PR text is read as it is now, so a Depends-on line edited after the
+# merge changes the answer. Merge conflicts need no check (GitHub refuses those).
+# The site line and the site conch are not judged. Only check runs count: this
+# repository has no commit statuses.
+
+def _when(ts: str | None) -> dt.datetime | None:
+    return dt.datetime.fromisoformat(ts.replace("Z", "+00:00")) if ts else None
+
+
+def checks_at(runs: list[dict], merged_at: str) -> str:
+    """The checks as they stood at merged_at: green, red, running or none.
+    runs: every check run of the head commit, earlier attempts included."""
+    end = _when(merged_at)
+    best: dict[tuple, dict] = {}
+    names = set()
+    for r in runs:
+        key = ((r.get("check_suite") or {}).get("id"), r.get("name"))
+        names.add(key)
+        start = _when(r.get("started_at"))
+        if start is None or start > end:
+            continue
+        if key not in best or start > _when(best[key]["started_at"]):
+            best[key] = r
+    if not names:
+        return "none"
+    finished = [r for r in best.values() if r.get("completed_at") and _when(r["completed_at"]) <= end]
+    if any((r.get("conclusion") or "") in RED_CONCLUSIONS for r in finished):
+        return "red"
+    return "green" if len(finished) == len(names) else "running"
+
+
+def judge_merge(d: dict, deps: dict[int, dict | None], checks: str,
+                stacked_on: int = 0, batch: int = 0) -> tuple[str, str]:
+    """(AT_MERGE, AT_WHY) for one merged PR. deps: number -> {"merged_at": ...,
+    "merge_commit_sha": ...}, or None when GitHub has no such pull request. checks: checks_at() of the PR,
+    or of its batch. stacked_on: the PR whose branch it was merged into."""
+    end = _when(d["merged_at"])
+    wrong, unsure = [], []
+    if stacked_on:
+        wrong.append(f"merged into the branch of #{stacked_on}, which was still open")
+    for n, dep in deps.items():
+        if dep is None:
+            unsure.append(f"depends on #{n}, not found")
+        elif not dep.get("merged_at"):
+            wrong.append(f"depends on #{n}, not merged")
+        elif d.get("merge_commit_sha") and dep.get("merge_commit_sha") == d["merge_commit_sha"]:
+            continue    # one merge brought both in; GitHub marks the second a moment later
+        elif _when(dep["merged_at"]) > end:
+            wrong.append(f"before #{n}, which it depends on")
+    who = f"batch #{batch} " if batch else ""
+    if checks == "red":
+        wrong.append(f"{who}checks red")
+    elif checks == "running":
+        wrong.append(f"{who}checks not finished")
+    elif checks not in ("green", "none"):
+        unsure.append(f"{who}checks not read")
+    if wrong:
+        return "no", "; ".join(wrong)
+    if unsure:
+        return "?", "; ".join(unsure)
+    note = [f"in batch #{batch}"] if batch else []
+    if deps:
+        note.append("with or after " + ", ".join(f"#{n}" for n in deps))
+    note.append("checks green" if checks == "green" else "no checks ran")
+    return "yes", "; ".join(note)
+
+
+def judge_all(repo: str, done: list[dict], get=None, pages=None, workers: int = 8) -> dict[int, tuple[str, str]]:
+    """Judge every merged PR in `done` (rows of load_done_since). A PR that GitHub
+    cannot be read for gets no answer, so its columns stay blank and `judge` can
+    fill them later."""
+    get, pages = get or gh_get, pages or gh_pages
+    merged = {d["number"]: d for d in done if d.get("merged_at")}
+    batch_of = {n: d["number"] for d in merged.values() for n in batch_members(d.get("body", ""))}
+    known: dict[int, dict | None] = {d["number"]: d for d in done}
+
+    def pull(n: int) -> dict | None:
+        if n not in known:
+            try:
+                known[n] = get(f"repos/{repo}/pulls/{n}")
+            except RuntimeError as e:
+                if "404" not in str(e):
+                    raise
+                known[n] = None
+        return known[n]
+
+    def stacked_on(d: dict) -> int:
+        base = d.get("base") or "development"
+        if base in ("development", "main", SITE_BRANCH):
+            return 0
+        owner = repo.split("/", 1)[0]
+        for p in get(f"repos/{repo}/pulls?state=all&head={owner}:{base}") or []:
+            closed = p.get("closed_at")
+            if p["number"] != d["number"] and p["created_at"] <= d["merged_at"] and \
+                    (not closed or _when(closed) > _when(d["merged_at"])):
+                return p["number"]
+        return 0
+
+    def one(d: dict):
+        try:
+            deps = {n: pull(n) for n in declared_depends(d.get("title", "") + "\n" + d.get("body", ""))
+                    if n != d["number"]}
+            batch = batch_of.get(d["number"], 0)
+            sha = merged[batch]["sha"] if batch else d["sha"]
+            runs = pages(f"repos/{repo}/commits/{sha}/check-runs?filter=all")
+            return d["number"], judge_merge(d, deps, checks_at(runs, d["merged_at"]), stacked_on(d), batch)
+        except (RuntimeError, KeyError, ValueError):
+            return d["number"], None
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        return {n: v for n, v in pool.map(one, merged.values()) if v}
+
+
 def item_row(run_id: str, p: Pr, stamp: dt.datetime) -> dict:
     return {c: clean(c, v) for c, v in {
         "RUN_ID": run_id, "QUEUE": QUEUE, "POS": p.position, "ITEM": f"#{p.number}",
@@ -444,11 +567,13 @@ def item_row(run_id: str, p: Pr, stamp: dt.datetime) -> dict:
 
 def build_rows(placed: list[Pr], done: list[dict], repo: str, stamp: dt.datetime,
                last_seen: dict[str, dict], known_done: set[str],
-               taken: set[str] | None = None) -> tuple[dict, list[dict], list[dict]]:
+               taken: set[str] | None = None,
+               judged: dict[int, tuple[str, str]] | None = None) -> tuple[dict, list[dict], list[dict]]:
     """Rows for one run. done: closed PRs since the last run, each a dict with
     number, merged_at, closed_at, merge_commit_sha, head, title. last_seen: the
     newest SYSQITEM row per item ("#N"). known_done: items already in SYSQDONE.
-    taken: RUN_IDs already used (two runs in one second move on a second, DQ-0034)."""
+    taken: RUN_IDs already used (two runs in one second move on a second, DQ-0034).
+    judged: judge_all's answers, PR number -> (AT_MERGE, AT_WHY)."""
     run_id, stamp = qc.run_stamp("prq", stamp, taken or set())
     ymd = stamp.strftime("%Y%m%d")
     items = [item_row(run_id, p, stamp) for p in placed]
@@ -461,6 +586,7 @@ def build_rows(placed: list[Pr], done: list[dict], repo: str, stamp: dt.datetime
         merged = bool(d.get("merged_at"))
         when = d.get("merged_at") or d.get("closed_at") or stamp.isoformat()
         head = d.get("head", "")
+        at_merge, at_why = (judged or {}).get(d["number"], ("", ""))
         new_done.append({c: clean(c, v) for c, v in {
             "QUEUE": QUEUE, "ITEM": key, "OUTCOME": "merged" if merged else "closed",
             "DONE_DATE": when[:10].replace("-", ""),
@@ -468,7 +594,8 @@ def build_rows(placed: list[Pr], done: list[dict], repo: str, stamp: dt.datetime
             "IN_ORDER": in_order(seen.get("STATE", "")) if merged else "",
             "RUN_ID": run_id, "TITLE": d.get("title", ""),
             "OWNER": Pr(0, "", head, "", "").agent, "REF": head, "DONE_TS": when,
-            "SHA": (d.get("merge_commit_sha") or "")[:12] if merged else ""}.items()})
+            "SHA": (d.get("merge_commit_sha") or "")[:12] if merged else "",
+            "AT_MERGE": at_merge, "AT_WHY": at_why}.items()})
     nxt = next_pr(placed)
     run = {c: clean(c, v) for c, v in {
         "RUN_ID": run_id, "QUEUE": QUEUE, "RUN_DATE": ymd, "RUN_TS": stamp.isoformat(timespec="seconds"),
@@ -489,7 +616,9 @@ def load_done_since(repo: str, since: str) -> list[dict]:
                 return out
             out.append({"number": raw["number"], "merged_at": raw.get("merged_at"),
                         "closed_at": raw.get("closed_at"), "merge_commit_sha": raw.get("merge_commit_sha"),
-                        "head": raw["head"]["ref"], "title": raw.get("title", "")})
+                        "head": raw["head"]["ref"], "title": raw.get("title", ""),
+                        "body": raw.get("body") or "", "base": raw["base"]["ref"],
+                        "sha": raw["head"]["sha"]})
         if len(chunk) < 100:
             return out
         page += 1
@@ -539,7 +668,7 @@ LAST_MIGRATION = ""     # what the last record() migrated from SYSPRQ*, for the 
 
 
 def record(root: Path, repo: str, placed: list[Pr], stamp: dt.datetime,
-           fetch_done=load_done_since) -> tuple[dict, list[dict]]:
+           fetch_done=load_done_since, judge=judge_all) -> tuple[dict, list[dict]]:
     """Append one run to the log CSVs. The first run records no departures (no baseline)."""
     ensure_csvs(root)
     global LAST_MIGRATION
@@ -560,12 +689,50 @@ def record(root: Path, repo: str, placed: list[Pr], stamp: dt.datetime,
         if runs:
             since = runs[-1]["RUN_TS"]
             done = [x for x in fetch_done(repo, since) if x["number"] not in open_now]
+        fresh = [x for x in done if f"#{x['number']}" not in known]
+        judged = judge(repo, fresh) if fresh else {}
         run, items, new_done = build_rows(placed, done, repo, stamp, last_seen, known,
-                                          {r["RUN_ID"] for r in all_runs})
+                                          {r["RUN_ID"] for r in all_runs}, judged)
         LEDGER.append(root, ITEM_CSV, items)
         LEDGER.append(root, DONE_CSV, new_done)
         LEDGER.append(root, RUN_CSV, [run])
     return run, new_done
+
+
+def judge_history(root: Path, repo: str, fetch_done=load_done_since, judge=judge_all) -> str:
+    """Fill AT_MERGE and AT_WHY on the merged PRs already in the log that have none.
+    Nothing else in a row changes."""
+    ensure_csvs(root)
+    todo = {r["ITEM"] for r in LEDGER.read(root, DONE_CSV)
+            if r["QUEUE"] == QUEUE and r["OUTCOME"] == "merged" and not r["AT_MERGE"]}
+    if not todo:
+        return "judge: every merged PR in the history is judged"
+    # GitHub is read before the lock is taken: a long history takes a minute or two.
+    answers = {f"#{n}": v for n, v in judge(repo, fetch_done(repo, "")).items() if f"#{n}" in todo}
+    with LEDGER.lock(root):
+        rows = LEDGER.read(root, DONE_CSV)
+        filled = 0
+        for r in rows:
+            if r["QUEUE"] == QUEUE and not r["AT_MERGE"] and r["ITEM"] in answers:
+                r["AT_MERGE"], r["AT_WHY"] = (clean(c, v) for c, v in
+                                              zip(("AT_MERGE", "AT_WHY"), answers[r["ITEM"]]))
+                filled += 1
+        path = root / LOG_REL / DONE_CSV
+        tmp = path.with_suffix(path.suffix + ".judge")
+        with tmp.open("w", encoding="ascii", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=DONE_COLS, lineterminator="\n")
+            w.writeheader()
+            w.writerows(rows)
+        os.replace(tmp, path)
+    return f"judge: {filled} of {len(todo)} merged PR(s) filled in"
+
+
+def merge_summary(root: Path) -> str:
+    """How many merges were judged, so that a count is never read without its coverage."""
+    rows = [r for r in LEDGER.read(root, DONE_CSV) if r["QUEUE"] == QUEUE and r["OUTCOME"] == "merged"]
+    n = lambda v: sum(r["AT_MERGE"] == v for r in rows)
+    return (f"Merged {len(rows)}: in order {n('yes')}, not {n('no')}, unclear {n('?')}, "
+            f"not judged {n('')}. Seen open by a recorded run: {sum(r['IN_ORDER'] != '?' for r in rows)}.")
 
 
 def run_engine(root: Path, exe: Path, script_text: str, name: str) -> str:
@@ -607,9 +774,10 @@ def render_markdown(placed: list[Pr]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Open pull requests in the order to merge them.")
-    ap.add_argument("mode", nargs="?", default="show", choices=["show", "rebuild", "check", "history"],
+    ap.add_argument("mode", nargs="?", default="show", choices=["show", "rebuild", "check", "history", "judge"],
                     help="show (default): print the queue and record the run; rebuild: tables from "
-                         "the CSVs; check: tables == CSVs; history: merged/closed PRs, read through SQLSEL")
+                         "the CSVs; check: tables == CSVs; history: merged/closed PRs, read through SQLSEL; "
+                         "judge: fill in how each earlier merge stood")
     ap.add_argument("--repo", default=DEFAULT_REPO)
     ap.add_argument("--root", default=str(DEFAULT_ROOT), help="clone root (default: this clone)")
     ap.add_argument("--exe", default=None, help=f"engine, relative to --root (default {DEFAULT_EXE})")
@@ -637,15 +805,27 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         text = run_engine(root, exe, "\n".join([
             "SET TALK OFF", "SETPATH DBF metadata/reports", "WORKSPACE CLOSE", "SELECT 0", "USE SYSQDONE",
-            "SQLSEL SELECT ITEM, OUTCOME, DONE_DATE, LAST_POS, LAST_STATE, IN_ORDER, TITLE FROM SYSQDONE"
+            "SQLSEL SELECT ITEM, OUTCOME, DONE_DATE, LAST_POS, LAST_STATE, IN_ORDER, AT_MERGE, AT_WHY, TITLE "
+            "FROM SYSQDONE"
             f" WHERE QUEUE = '{QUEUE}'",
             "WORKSPACE CLOSE", "QUIT", ""]), "history")
         print(text.strip())
+        print(merge_summary(root))
         return 0
 
     if not shutil.which("gh"):
         print("STOP: gh not found. Install GitHub CLI and run gh auth login.", file=sys.stderr)
         return 2
+    if a.mode == "judge":
+        try:
+            print(judge_history(root, a.repo))
+        except (OSError, ValueError, RuntimeError, TimeoutError) as e:
+            print(f"STOP: history not judged: {e}", file=sys.stderr)
+            return 2
+        rc, msg = rebuild(root, exe)
+        print(msg)
+        print(merge_summary(root))
+        return rc
     try:
         prs, closed = load(a.repo)
     except RuntimeError as e:

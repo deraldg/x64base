@@ -336,12 +336,13 @@ SYSQ_RUN_COLS = ["RUN_ID", "QUEUE", "RUN_DATE", "RUN_TS", "OPEN_N", "READY_N", "
 SYSQ_ITEM_COLS = ["RUN_ID", "QUEUE", "POS", "ITEM", "KIND", "LANE", "PRIORITY", "SIZE", "STATE",
                   "OWNER", "DEPENDS", "RAISED", "WHY", "TITLE", "REF", "BASE", "CHECKS", "SHARED"]
 SYSQ_DONE_COLS = ["QUEUE", "ITEM", "OUTCOME", "DONE_DATE", "LAST_POS", "LAST_STATE", "IN_ORDER",
-                  "RUN_ID", "TITLE", "OWNER", "REF", "DONE_TS", "SHA"]
+                  "RUN_ID", "TITLE", "OWNER", "REF", "DONE_TS", "SHA", "AT_MERGE", "AT_WHY"]
 # The widths in the seed script; IMPORT truncates a wider value without a warning.
 SYSQ_WIDTH = {"RUN_ID": 24, "QUEUE": 8, "RUN_TS": 25, "NEXT_ITEM": 10, "ITEM": 10, "KIND": 10,
               "LANE": 10, "PRIORITY": 2, "SIZE": 1, "STATE": 8, "OWNER": 16, "DEPENDS": 60,
               "WHY": 200, "TITLE": 120, "OUTCOME": 8, "LAST_STATE": 8, "IN_ORDER": 3,
-              "REPO": 40, "REF": 80, "BASE": 40, "CHECKS": 8, "SHARED": 40, "DONE_TS": 25, "SHA": 12}
+              "REPO": 40, "REF": 80, "BASE": 40, "CHECKS": 8, "SHARED": 40, "DONE_TS": 25, "SHA": 12,
+              "AT_MERGE": 3, "AT_WHY": 120}
 SYSQ = Ledger(name="sysq",
               tables=(("SYSQRUN", SYSQ_RUN_CSV, SYSQ_RUN_COLS), ("SYSQITEM", SYSQ_ITEM_CSV, SYSQ_ITEM_COLS),
                       ("SYSQDONE", SYSQ_DONE_CSV, SYSQ_DONE_COLS)),

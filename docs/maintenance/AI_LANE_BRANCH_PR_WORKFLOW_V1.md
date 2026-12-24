@@ -168,6 +168,15 @@ States: READY (merge it), WAIT (an open PR it depends on comes first, or
 checks are still running), BLOCKED (draft, merge conflict, red checks, a
 dependency closed without merging, or a dependency cycle).
 
+**Every merge gets a history row** (owner "yes" 2026-12-24). A recorded run notes how each
+merged PR stood at the moment it was merged, worked out from GitHub's dates:
+`AT_MERGE` is `yes`, `no` or `?`, and `AT_WHY` gives the reason. A PR no longer
+has to be open while somebody looks. `IN_ORDER` still says only what the last run
+before the merge saw. `.\PR-Queue.ps1 -Mode history` prints both, with a count;
+`.\PR-Queue.ps1 -Mode judge` fills in older rows once. A dependency brought in by
+the same merge counts as in order. Checks count too, so `no` can also mean "merged
+before its checks finished".
+
 **Pull requests into the site branch merge one at a time** (owner "yea"
 2026-12-22, after PR 721 merged and PR 720 then conflicted). The site branch is
 `claude/project-thread-s6mew5`, the x64base.com source; every project follows this:

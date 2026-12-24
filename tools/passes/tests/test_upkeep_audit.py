@@ -100,6 +100,16 @@ class PrQueue(unittest.TestCase):
         self.assertEqual(keys(ua.prqueue_findings([], [], done, NOW, LIM_Q)),
                          {"PASS.PRQUEUE:#19:out-of-order": "REVIEW"})
 
+    def test_a_judged_merge_outranks_what_the_last_run_saw(self):
+        def row(item, at, why):
+            return {"ITEM": item, "IN_ORDER": "no", "DONE_DATE": "20261215", "LAST_STATE": "WAIT",
+                    "LAST_POS": "2", "TITLE": "x", "AT_MERGE": at, "AT_WHY": why}
+        done = [row("#31", "yes", "in batch #40; checks green"),
+                row("#32", "no", "before #30, which it depends on"),
+                row("#33", "no", "checks not finished")]
+        self.assertEqual(keys(ua.prqueue_findings([], [], done, NOW, LIM_Q)),
+                         {"PASS.PRQUEUE:#32:out-of-order": "REVIEW"})
+
     def test_thresholds_come_from_the_catalog_entry(self):
         d = Path(tempfile.mkdtemp())
         try:

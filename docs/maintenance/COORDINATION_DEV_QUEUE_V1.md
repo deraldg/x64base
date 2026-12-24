@@ -87,7 +87,7 @@ in `dottalkpp/data/metadata/reports/`, gitignored):
 | --- | --- |
 | SYSQRUN | RUN_ID C(24), QUEUE C(8), RUN_DATE D, RUN_TS C(25), OPEN_N N(4), READY_N N(4), NEXT_ITEM C(10), DONE_N N(4) |
 | SYSQITEM | RUN_ID C(24), QUEUE C(8), POS N(4), ITEM C(10), KIND C(10), LANE C(10), PRIORITY C(2), SIZE C(1), STATE C(8), OWNER C(16), DEPENDS C(60), RAISED D, WHY C(200), TITLE C(120) |
-| SYSQDONE | QUEUE C(8), ITEM C(10), OUTCOME C(8) (done / dropped / closed / removed), DONE_DATE D, LAST_POS N(4), LAST_STATE C(8), IN_ORDER C(3), RUN_ID C(24), TITLE C(120) |
+| SYSQDONE | QUEUE C(8), ITEM C(10), OUTCOME C(8) (done / dropped / closed / removed), DONE_DATE D, LAST_POS N(4), LAST_STATE C(8), IN_ORDER C(3), RUN_ID C(24), TITLE C(120); PR queue only, since 2026-12-24: AT_MERGE C(3), AT_WHY C(120) |
 
 Read it: `USE metadata/reports/SYSQDONE` then
 `SQLSEL SELECT ITEM, OUTCOME, IN_ORDER, TITLE FROM SYSQDONE WHERE QUEUE = 'dev'`.
