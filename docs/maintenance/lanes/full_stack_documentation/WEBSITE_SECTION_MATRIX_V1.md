@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1253 (236 pages, 1017 sections).
+Rows: 1260 (237 pages, 1023 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 663 | 157 | 331 |
+| dynamic | 663 | 157 | 338 |
 
 ## Pages
 
@@ -61,6 +61,7 @@ Rows: 1253 (236 pages, 1017 sections).
 | [docs/dev/third-party-acknowledgements](https://x64base.com/docs/dev/third-party-acknowledgements/) | maintained | dynamic | manual | 12 | vcpkg.json; docs/ai-friendly/GNUCOBOL_ACKNOWLEDGEMENT_AND_TOOLCHAIN_V1.md |
 | [docs/dev/website-documentation-matrix](https://x64base.com/docs/dev/website-documentation-matrix/) | maintained_current | dynamic | manual | 22 | site:public/artifacts/documentation-progress-v1.json; site:public/artifacts/website-section-matrix-v1.json |
 | [docs/dev/x64de](https://x64base.com/docs/dev/x64de/) | maintained | dynamic | manual | 9 | docs/manuals/developer/dev/dev-52-x64base-development-environment.md; coordination/X64DE_PROCESSES.csv; x64de.ps1; tools/x64de/check_x64de.py |
+| [docs/dottalk/bbs-message-parts](https://x64base.com/docs/dottalk/bbs-message-parts/) | derived | dynamic | ai | 6 | contract: docs/manuals/user/bbs.md, tools/bbs/bbs_parts.py |
 | [docs/dottalk/command-catalog](https://x64base.com/docs/dottalk/command-catalog/) | generated | dynamic | automatic | 2 | generator: tools/fullstack_docs/command_catalog_sync.py; shell_commands.cpp + @dottalk.usage |
 | [docs/dottalk/command-families](https://x64base.com/docs/dottalk/command-families/) | generated | dynamic | automatic | 8 | generator: tools/fullstack_docs/command_catalog_sync.py; command registry family grouping |
 | [docs/dottalk/command-reference](https://x64base.com/docs/dottalk/command-reference/) | generated | dynamic | automatic | 11 | generator: tools/manualgen; manualgen from source (fullstack doc suite); site:public/artifacts/documentation-progress-v1.json |
@@ -545,6 +546,12 @@ inherited value is not repeated here.
 | &nbsp;&nbsp;[docs/dev/x64de -- docs: the full-stack documentation run](https://x64base.com/docs/dev/x64de/#docs-the-full-stack-documentation-run) |  |  |  |  |
 | [docs/dev/x64de -- The scripts, by status](https://x64base.com/docs/dev/x64de/#the-scripts-by-status) |  |  |  |  |
 | [docs/dev/x64de -- How it was scoped](https://x64base.com/docs/dev/x64de/#how-it-was-scoped) |  |  |  |  |
+| [docs/dottalk/bbs-message-parts -- The path of a message](https://x64base.com/docs/dottalk/bbs-message-parts/#the-path-of-a-message) |  |  |  |  |
+| [docs/dottalk/bbs-message-parts -- What a label says](https://x64base.com/docs/dottalk/bbs-message-parts/#what-a-label-says) |  |  |  |  |
+| [docs/dottalk/bbs-message-parts -- The same message, post by post](https://x64base.com/docs/dottalk/bbs-message-parts/#the-same-message-post-by-post) |  |  |  |  |
+| [docs/dottalk/bbs-message-parts -- What it borrows from TCP](https://x64base.com/docs/dottalk/bbs-message-parts/#what-it-borrows-from-tcp) |  |  |  |  |
+| [docs/dottalk/bbs-message-parts -- Limits](https://x64base.com/docs/dottalk/bbs-message-parts/#limits) |  |  |  |  |
+| [docs/dottalk/bbs-message-parts -- Source](https://x64base.com/docs/dottalk/bbs-message-parts/#source) |  |  |  |  |
 | [docs/dottalk/command-catalog -- Canonical diagram](https://x64base.com/docs/dottalk/command-catalog/#canonical-diagram) |  |  |  |  |
 | [docs/dottalk/command-catalog -- Source-Derived Commands](https://x64base.com/docs/dottalk/command-catalog/#source-derived-commands) |  |  |  |  |
 | [docs/dottalk/command-families -- Canonical diagram](https://x64base.com/docs/dottalk/command-families/#canonical-diagram) |  |  |  |  |
@@ -954,29 +961,29 @@ inherited value is not repeated here.
 | &nbsp;&nbsp;[docs/getting-started/faq -- What is active beta versus alpha?](https://x64base.com/docs/getting-started/faq/#what-is-active-beta-versus-alpha) |  |  |  | `4b416fef0` 2026-12-17 |
 | &nbsp;&nbsp;[docs/getting-started/faq -- Why so much emphasis on education?](https://x64base.com/docs/getting-started/faq/#why-so-much-emphasis-on-education) |  |  |  | `4b416fef0` 2026-12-17 |
 | &nbsp;&nbsp;[docs/getting-started/faq -- How should new features be documented?](https://x64base.com/docs/getting-started/faq/#how-should-new-features-be-documented) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/getting-started/installation -- Route A: release zip (no build)](https://x64base.com/docs/getting-started/installation/#route-a-release-zip-no-build) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/getting-started/installation -- Route B: build from source](https://x64base.com/docs/getting-started/installation/#route-b-build-from-source) |  |  |  | `4de1bf41c` 2026-12-07 |
-| &nbsp;&nbsp;[docs/getting-started/installation -- Requirements](https://x64base.com/docs/getting-started/installation/#requirements) |  |  |  | `4de1bf41c` 2026-12-07 |
-| &nbsp;&nbsp;[docs/getting-started/installation -- Full working build (Windows)](https://x64base.com/docs/getting-started/installation/#full-working-build-windows) |  |  |  | `4de1bf41c` 2026-12-07 |
-| &nbsp;&nbsp;[docs/getting-started/installation -- After the build](https://x64base.com/docs/getting-started/installation/#after-the-build) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/getting-started/installation -- Other build profiles (unproven)](https://x64base.com/docs/getting-started/installation/#other-build-profiles-unproven) |  |  |  | `4de1bf41c` 2026-12-07 |
-| &nbsp;&nbsp;[docs/getting-started/installation -- Windows core](https://x64base.com/docs/getting-started/installation/#windows-core) |  |  |  | `4de1bf41c` 2026-12-07 |
-| &nbsp;&nbsp;[docs/getting-started/installation -- Linux or WSL core](https://x64base.com/docs/getting-started/installation/#linux-or-wsl-core) |  |  |  | `4de1bf41c` 2026-12-07 |
-| &nbsp;&nbsp;[docs/getting-started/installation -- Optional indexing lane](https://x64base.com/docs/getting-started/installation/#optional-indexing-lane) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/getting-started/installation -- Editions](https://x64base.com/docs/getting-started/installation/#editions) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/getting-started/installation -- Verify](https://x64base.com/docs/getting-started/installation/#verify) |  |  |  | `4de1bf41c` 2026-12-07 |
+| [docs/getting-started/installation -- Route A: release zip (no build)](https://x64base.com/docs/getting-started/installation/#route-a-release-zip-no-build) |  |  | installation-engine-release | `58262b734` 2026-12-24 |
+| [docs/getting-started/installation -- Route B: build from source](https://x64base.com/docs/getting-started/installation/#route-b-build-from-source) |  |  |  | `58262b734` 2026-12-24 |
+| &nbsp;&nbsp;[docs/getting-started/installation -- Requirements](https://x64base.com/docs/getting-started/installation/#requirements) |  |  |  | `58262b734` 2026-12-24 |
+| &nbsp;&nbsp;[docs/getting-started/installation -- Full working build (Windows)](https://x64base.com/docs/getting-started/installation/#full-working-build-windows) |  |  |  | `58262b734` 2026-12-24 |
+| &nbsp;&nbsp;[docs/getting-started/installation -- After the build](https://x64base.com/docs/getting-started/installation/#after-the-build) |  |  |  | `58262b734` 2026-12-24 |
+| [docs/getting-started/installation -- Other build profiles (unproven)](https://x64base.com/docs/getting-started/installation/#other-build-profiles-unproven) |  |  |  | `58262b734` 2026-12-24 |
+| &nbsp;&nbsp;[docs/getting-started/installation -- Windows core](https://x64base.com/docs/getting-started/installation/#windows-core) |  |  |  | `58262b734` 2026-12-24 |
+| &nbsp;&nbsp;[docs/getting-started/installation -- Linux or WSL core](https://x64base.com/docs/getting-started/installation/#linux-or-wsl-core) |  |  |  | `58262b734` 2026-12-24 |
+| &nbsp;&nbsp;[docs/getting-started/installation -- Optional indexing lane](https://x64base.com/docs/getting-started/installation/#optional-indexing-lane) |  |  |  | `58262b734` 2026-12-24 |
+| [docs/getting-started/installation -- Editions](https://x64base.com/docs/getting-started/installation/#editions) |  |  |  | `58262b734` 2026-12-24 |
+| [docs/getting-started/installation -- Verify](https://x64base.com/docs/getting-started/installation/#verify) |  |  |  | `58262b734` 2026-12-24 |
 | [docs/getting-started/overview -- What the local project contains](https://x64base.com/docs/getting-started/overview/#what-the-local-project-contains) |  |  |  |  |
 | [docs/getting-started/overview -- Current truth source](https://x64base.com/docs/getting-started/overview/#current-truth-source) |  |  |  |  |
 | [docs/getting-started/overview -- Next steps](https://x64base.com/docs/getting-started/overview/#next-steps) |  |  |  |  |
-| [docs/getting-started/quickstart -- 1. Get DotTalk++](https://x64base.com/docs/getting-started/quickstart/#1-get-dottalk) |  |  |  | `4de1bf41c` 2026-12-07 |
-| &nbsp;&nbsp;[docs/getting-started/quickstart -- A. Release zip](https://x64base.com/docs/getting-started/quickstart/#a-release-zip) |  |  |  | `4de1bf41c` 2026-12-07 |
-| &nbsp;&nbsp;[docs/getting-started/quickstart -- B. Build from source](https://x64base.com/docs/getting-started/quickstart/#b-build-from-source) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/getting-started/quickstart -- 2. Read the sample database](https://x64base.com/docs/getting-started/quickstart/#2-read-the-sample-database) |  |  |  | `4de1bf41c` 2026-12-07 |
-| &nbsp;&nbsp;[docs/getting-started/quickstart -- Find a record](https://x64base.com/docs/getting-started/quickstart/#find-a-record) |  |  |  | `4de1bf41c` 2026-12-07 |
-| &nbsp;&nbsp;[docs/getting-started/quickstart -- Search by any condition](https://x64base.com/docs/getting-started/quickstart/#search-by-any-condition) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/getting-started/quickstart -- 3. A table of your own](https://x64base.com/docs/getting-started/quickstart/#3-a-table-of-your-own) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/getting-started/quickstart -- What COMMIT does and does not claim](https://x64base.com/docs/getting-started/quickstart/#what-commit-does-and-does-not-claim) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/getting-started/quickstart -- Next](https://x64base.com/docs/getting-started/quickstart/#next) |  |  |  | `4de1bf41c` 2026-12-07 |
+| [docs/getting-started/quickstart -- 1. Get DotTalk++](https://x64base.com/docs/getting-started/quickstart/#1-get-dottalk) |  |  | quickstart-engine-release | `58262b734` 2026-12-24 |
+| &nbsp;&nbsp;[docs/getting-started/quickstart -- A. Release zip](https://x64base.com/docs/getting-started/quickstart/#a-release-zip) |  |  | quickstart-engine-release | `58262b734` 2026-12-24 |
+| &nbsp;&nbsp;[docs/getting-started/quickstart -- B. Build from source](https://x64base.com/docs/getting-started/quickstart/#b-build-from-source) |  |  |  | `58262b734` 2026-12-24 |
+| [docs/getting-started/quickstart -- 2. Read the sample database](https://x64base.com/docs/getting-started/quickstart/#2-read-the-sample-database) |  |  |  | `58262b734` 2026-12-24 |
+| &nbsp;&nbsp;[docs/getting-started/quickstart -- Find a record](https://x64base.com/docs/getting-started/quickstart/#find-a-record) |  |  |  | `58262b734` 2026-12-24 |
+| &nbsp;&nbsp;[docs/getting-started/quickstart -- Search by any condition](https://x64base.com/docs/getting-started/quickstart/#search-by-any-condition) |  |  |  | `58262b734` 2026-12-24 |
+| [docs/getting-started/quickstart -- 3. A table of your own](https://x64base.com/docs/getting-started/quickstart/#3-a-table-of-your-own) |  |  |  | `58262b734` 2026-12-24 |
+| [docs/getting-started/quickstart -- What COMMIT does and does not claim](https://x64base.com/docs/getting-started/quickstart/#what-commit-does-and-does-not-claim) |  |  |  | `58262b734` 2026-12-24 |
+| [docs/getting-started/quickstart -- Next](https://x64base.com/docs/getting-started/quickstart/#next) |  |  |  | `58262b734` 2026-12-24 |
 | [docs/getting-started/user-manual -- Start here](https://x64base.com/docs/getting-started/user-manual/#start-here) |  |  |  | `4de1bf41c` 2026-12-07 |
 | [docs/getting-started/user-manual -- Chapters](https://x64base.com/docs/getting-started/user-manual/#chapters) |  |  |  | `4de1bf41c` 2026-12-07 |
 | [docs/labtalk/academic-positioning -- Status and Claim Boundary](https://x64base.com/docs/labtalk/academic-positioning/#status-and-claim-boundary) |  |  |  |  |
