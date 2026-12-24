@@ -82,7 +82,7 @@ address is never an authorization input (XWP section 1a).
 
 | Platform | Script | Actions |
 | --- | --- | --- |
-| Windows | `start_sqld.ps1` (clone root) | `start`, `stop`, `restart`, `status`, `register -Account <user>`, `unregister`; `-Config` (default `dottalkpp\data\sqld.json`), `-Exe` (default the newest Release `x64base_sqld.exe` under `build*`), `-GraceSeconds` (20) |
+| Windows | `start_sqld.ps1` (clone root) | `start`, `stop`, `restart`, `rebuild`, `refresh`, `status`, `register -Account <user>`, `unregister`; `-Config` (default `dottalkpp\data\sqld.json`), `-Exe` (default the newest Release `x64base_sqld.exe` under `build*`), `-GraceSeconds` (20) |
 | Linux | `start_sqld.sh` (clone root) | `start`, `stop`, `restart`, `status`; `--config`, `--exe`, `--grace` |
 | Linux service | `tools/sqld/x64base-sqld.service` | example systemd unit, own user |
 
@@ -94,6 +94,11 @@ Behaviour (contract S, section 9e; header of `start_sqld.ps1`):
   route for a server that must stay up.
 - `stop` sets the named quit event `Local\x64base_sqld_quit_<pid>`, waits the grace
   period, then kills; an open write transaction rolls back.
+- `rebuild` links a new server while the old one runs, then does `refresh`.
+  `build.ps1` (Release) calls it, so every house build updates the server.
+- `refresh` restarts a server that is older than its exe, but only when nobody is
+  connected; otherwise it says the old build is still running. It never starts a
+  stopped server.
 - `status`: pid, uptime, workers, STALE if the exe is newer, task, last log lines.
 - `register` refuses SYSTEM, LocalService, NetworkService, Administrator and members
   of Administrators: a dedicated low-privilege local account (sub-ruling S-e).

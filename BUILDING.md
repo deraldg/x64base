@@ -51,12 +51,15 @@ the fullest build (indexing, the Turbo Vision UI and the house GUI) and is the o
 named for day-to-day development.
 
 **The house GUI, the ArcticTalk Workbench (`WORKBENCH` at the prompt), is built
-by default on Windows** by `pro-md` and `.\build.ps1` (owner, 2026-12-15). The
-CLI sources compile once for both; building `dottalkpp` builds the Workbench
-too, and the build stages it into `dottalkpp\bin` with an
+by default on Windows** by `pro-md`, and by `.\build.ps1 -WithWorkbench` (plain
+`.\build.ps1` builds the programs only: `dottalkpp`, the SQL server and the BBS
+server; owner, 2026-12-24; `-WithTests` adds the test programs, `-All` both). The
+CLI sources compile once for both; under `pro-md` building `dottalkpp` builds the
+Workbench too, and the build stages it into `dottalkpp\bin` with an
 `arctictalk_workbench.stamp` naming the commit it came from. `WORKBENCH` refuses
 a copy from another commit (`WORKBENCH STALE` launches anyway). The first build
-installs wxWidgets through vcpkg once. `.\build.ps1 -NoWorkbench` skips it.
+installs wxWidgets through vcpkg once. `.\build.ps1 -NoWorkbench` leaves
+wxWidgets out too.
 Linux presets leave it off. The older wx GUI, `dottalk_wb` (APPGUI), is frozen
 and built only with `.\build.ps1 -WithWx`.
 

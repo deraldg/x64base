@@ -33,7 +33,7 @@ finally {
   around cmake, when the daemon knows the key (DQ-0226, owner rulings 2026-12-21): checks
   queue for the folder first come, first served, and CONCH STATUS shows who is building.
   15-min lease renewed every 5 min; a check waits up to 60 min, then stops naming the holder.
-  Builds by hand (IDE, cmake) take no lease, so the process wait still runs after the grant.
+  `build.ps1` takes the same lease, or stops if it is held (2026-12-24). Builds by hand (IDE, bare cmake) take no lease, so the process wait still runs after the grant.
   The verdict row `Build folder` says FREE, WAITED or "process wait only" (and why).
   One conch per script: build first, release, then `Enter-CheckData`.
 

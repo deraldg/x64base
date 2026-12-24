@@ -644,10 +644,10 @@ Added 2026-10-15. It had been established in conversation many times and written
 down in neither this file nor the x64base skill, which is why it kept recurring.
 A rule that lives only in the owner's patience is not a rule.
 
-Build:
+Build (it stops if someone else holds the build conch, and compiles only what changed):
 
 ```powershell
-cmake --build build --config Release --target dottalkpp
+.\build.ps1
 ```
 
 ### WSL working environment (added 2026-07-31, AIF-082 / C8)

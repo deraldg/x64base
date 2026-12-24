@@ -218,7 +218,7 @@ editing; git's lock covers only one write, so another session could slip a
 
 | Point | Ruling |
 | --- | --- |
-| Granularity | one conch per repository, registered keys (`git:ccode`, `git:x64base-staging`, `git:x64base-site`, `git:dottalkpp-lean`; plus `data:ccode`, the development data tree that check scripts hold around spec and suite runs, and `build:ccode`, the build folder they hold around cmake); hierarchical keys with `PARENT_KEY` reserved for later (C-a, C-b) |
+| Granularity | one conch per repository, registered keys (`git:ccode`, `git:x64base-staging`, `git:x64base-site`, `git:dottalkpp-lean`; plus `data:ccode`, the development data tree that check scripts hold around spec and suite runs, and `build:ccode`, the build folder they and `build.ps1` hold around cmake; `build.ps1` stops instead of queueing, 2026-12-24); hierarchical keys with `PARENT_KEY` reserved for later (C-a, C-b) |
 | Lease | TTL default 15 min, min 30 s, max 60 min; renew at one third of TTL (C-c) |
 | Queue | FIFO; waiters keep alive every 60 s; 60 s pickup window on release (C-f) |
 | Permission | `conch.take` for AI and service members that write git; `conch.break` owner only (C-i) |

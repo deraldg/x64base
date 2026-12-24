@@ -1,19 +1,21 @@
 # @dottalk.file v1
 # subsystem: sqld
 # layer: launcher
-# owns: start, stop, restart, status and scheduled-task registration of the SQL server x64base_sqld
+# owns: start, stop, restart, rebuild, refresh, status and scheduled-task registration of the SQL server x64base_sqld
 # project: project.x64base.odbc
 # lane: AIF-196
 # owner: member.derald
 # status: candidate
-# entry: .\start_sqld.ps1 start|stop|restart|status|register|unregister [-Config <sqld.json>] [-Exe <path>]
-# invoked_by: manual
+# entry: .\start_sqld.ps1 start|stop|restart|rebuild|refresh|status|register|unregister [-Config <sqld.json>] [-Exe <path>]
+# invoked_by: manual; build.ps1 (rebuild)
 # start_sqld.ps1 -- run the x64base SQL server (x64base_sqld) in the background, stop it, and
 # report on it (docs/contracts/X64BASE_SQLD_SERVER_V1.md section 7, sub-ruling S-e).
 #
 #   .\start_sqld.ps1 start      start the listener DETACHED (it outlives this shell), wait for its port
 #   .\start_sqld.ps1 stop       ask the listener to stop (its quit event), then wait; kill only if it hangs
 #   .\start_sqld.ps1 restart    stop then start: puts a freshly built exe live
+#   .\start_sqld.ps1 rebuild    link the server (Release) WHILE IT RUNS, then refresh; build.ps1 calls this
+#   .\start_sqld.ps1 refresh    restart the server only if it is older than the exe AND nobody is connected
 #   .\start_sqld.ps1 status     listener pid, port, workers, exe staleness, last log lines
 #   .\start_sqld.ps1 register -Account <user>   scheduled task X64baseSQLD at boot (ELEVATED)
 #   .\start_sqld.ps1 unregister                 remove that task (ELEVATED)
@@ -27,6 +29,14 @@
 # listener stops accepting, tells its workers, waits for them (an open write transaction
 # rolls back), and exits. Stop-Process is the fallback after -GraceSeconds.
 #
+# WHY REBUILD MOVES THE EXE ASIDE (2026-12-24, the start_dtbbsd.ps1 method). A running
+# server holds x64base_sqld.exe open, so a plain link fails LNK1104. Windows lets a running
+# image be renamed: the process keeps it, and the linker writes a new file at the old name.
+#
+# WHY REFRESH WAITS FOR IDLE. Each connection is a worker process, and a restart ends it and
+# rolls back its open write transaction. So a server with workers is left alone, and refresh
+# says so. refresh never starts a server that was not running.
+#
 # WHY A DEDICATED ACCOUNT (S-e). The BBS daemon's task runs as SYSTEM, which is why
 # rebuilding it needs an elevated kill. register refuses SYSTEM and the built-in
 # administrator accounts; make a local standard user first, give it read (and, for a
@@ -38,7 +48,7 @@
 
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('start', 'stop', 'restart', 'status', 'register', 'unregister')]
+    [ValidateSet('start', 'stop', 'restart', 'rebuild', 'refresh', 'status', 'register', 'unregister')]
     [string]$Action,
 
     # The server's configuration. Default: dottalkpp\data\sqld.json beside this script.
@@ -51,7 +61,16 @@ param(
     [string]$Account = '',
 
     # stop: how long to wait for a graceful stop before killing.
-    [int]$GraceSeconds = 20
+    [int]$GraceSeconds = 20,
+
+    # rebuild: the CMake build tree. Default: build\ of this clone.
+    [string]$BuildDir = '',
+
+    # rebuild: also build sqld_smoke, so ctest does not grade an older one (build.ps1 passes it).
+    [switch]$WithSmoke,
+
+    # rebuild: link, but leave the running server alone.
+    [switch]$NoRestart
 )
 
 $ErrorActionPreference = 'Stop'
@@ -120,7 +139,22 @@ function Get-Workers([int]$listenerPid) {
 }
 
 function Test-PortListening([int]$port) {
-    [bool](Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue)
+    # Not Get-NetTCPConnection: its first call took about 8 s on Grimwood (2026-12-24),
+    # and a restart paid that as downtime. This one took 0.03 s.
+    $listening = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
+    [bool]($listening | Where-Object { $_.Port -eq $port })
+}
+
+# What a server that exits at once says on its console. The detached one has none, and
+# its log may not be open yet, so run it again with its output kept, for 3 s at most.
+function Show-StartError([string]$exePath, [string]$configPath) {
+    $out = New-TemporaryFile; $err = New-TemporaryFile
+    try {
+        $p = Start-Process -FilePath $exePath -ArgumentList ('--config "' + $configPath + '"') -PassThru -WindowStyle Hidden -RedirectStandardOutput $out.FullName -RedirectStandardError $err.FullName
+        if (-not $p.WaitForExit(3000)) { $p.Kill(); $p.WaitForExit(); Write-Host 'It stayed up when run a second time; try start again.' }
+        Get-Content -LiteralPath $err.FullName, $out.FullName | Select-Object -First 10 | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+    } catch { Write-Host "Could not run it again to see why: $($_.Exception.Message)" }
+    finally { Remove-Item -LiteralPath $out.FullName, $err.FullName -Force -ErrorAction SilentlyContinue }
 }
 
 # $true / $false: the process is / is not in a job object; $null when it cannot be asked.
@@ -182,7 +216,9 @@ function Start-Sqld {
         if (Test-PortListening $cfg.Port) { break }
         if (-not (Get-Process -Id $newPid -ErrorAction SilentlyContinue)) {
             Show-LogTail $cfg 10
-            throw "x64base_sqld (pid $newPid) exited during start; see its log above."
+            Write-Host 'The server said:'
+            Show-StartError $exePath $cfg.Path
+            throw "x64base_sqld (pid $newPid) exited during start; the reason is above."
         }
         Start-Sleep -Milliseconds 250
     }
@@ -226,6 +262,109 @@ function Stop-Sqld {
     Show-LogTail $cfg 3
 }
 
+function Test-FileLocked([string]$path) {
+    try { $fs = [IO.File]::Open($path, 'Open', 'ReadWrite', 'None'); $fs.Close(); return $false } catch { return $true }
+}
+
+# The exe path a listener was STARTED from: the first word of its command line. Not
+# ExecutablePath, which may name the moved-aside copy after a rebuild.
+function Get-StartedFrom($listener) {
+    $m = [regex]::Match([string]$listener.CommandLine, '^\s*(?:"([^"]+)"|(\S+))')
+    if ($m.Groups[1].Success) { $m.Groups[1].Value } else { $m.Groups[2].Value }
+}
+
+# Moved-aside copies nobody runs any more. Windows refuses to delete a running image, so
+# a copy still in use stays and goes at a later refresh.
+function Remove-OldCopies([string]$exePath) {
+    Get-ChildItem -Path (Split-Path -Parent $exePath) -Filter 'x64base_sqld.exe.prev-*' -ErrorAction SilentlyContinue |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+}
+
+# Build once, showing the output; returns the exit code and whether the link hit a held exe.
+function Invoke-SqldLink([string]$dir, [string[]]$targets) {
+    $ErrorActionPreference = 'Continue'   # a compiler line on stderr is not a script error
+    $locked = $false
+    cmake --build $dir --config Release --target $targets 2>&1 | ForEach-Object {
+        $line = "$_"; Write-Host $line
+        if ($line -match 'LNK1104' -and $line -match 'x64base_sqld\.exe') { $locked = $true }
+    }
+    [pscustomobject]@{ Code = $LASTEXITCODE; Locked = $locked }
+}
+
+function Invoke-Rebuild {
+    $dir = if ($BuildDir) { $BuildDir } else { Join-Path $root 'build' }
+    if (-not (Test-Path -LiteralPath (Join-Path $dir 'CMakeCache.txt'))) { throw "No CMakeCache.txt in ${dir}: run .\build.ps1 once first." }
+    $dir = (Resolve-Path -LiteralPath $dir).Path
+    $target = Join-Path $dir 'Release\x64base_sqld.exe'
+    $targets = @('x64base_sqld'); if ($WithSmoke) { $targets += 'sqld_smoke' }
+
+    # In place first: an up-to-date exe is never opened by the linker, so nothing moves.
+    # Only a link refused by a held exe earns the move; a compile error does not.
+    Write-Host ">>> cmake --build $dir --config Release --target $($targets -join ' ')"
+    $r = Invoke-SqldLink $dir $targets
+    $aside = $null
+    if ($r.Code -ne 0 -and $r.Locked -and (Test-Path -LiteralPath $target) -and (Test-FileLocked $target)) {
+        $aside = '{0}.prev-{1:yyyyMMdd-HHmmss}' -f $target, (Get-Date)
+        Move-Item -LiteralPath $target -Destination $aside
+        Write-Host "start_sqld: the running server holds its exe; moved it to $aside and linking again."
+        $r = Invoke-SqldLink $dir $targets
+    }
+    if ($r.Code -ne 0) {
+        if ($aside -and -not (Test-Path -LiteralPath $target)) {
+            Move-Item -LiteralPath $aside -Destination $target
+            Write-Host "start_sqld: put the previous exe back at $target."
+        }
+        throw "SQL server build FAILED (exit $($r.Code)). A server that is running was not touched."
+    }
+    Write-Host ("Built OK: {0} ({1:yyyy-MM-dd HH:mm:ss})" -f $target, (Get-Item -LiteralPath $target).LastWriteTime)
+    if ($NoRestart) { Write-Host 'start_sqld: -NoRestart given; a running server keeps its old copy.'; return }
+    if (-not $script:Exe) { $script:Exe = $target }   # refresh onto the exe just built
+    Update-Sqld
+}
+
+function Update-Sqld {
+    if (-not (Test-Path -LiteralPath $Config)) { Write-Host "SQL server: not set up here (no $Config); nothing to restart."; return }
+    $cfg = Read-SqldConfig $Config
+    $exePath = Get-SqldExe
+    $listeners = @(Get-Listener $cfg.Path)
+    if ($listeners.Count -eq 0) {
+        Remove-OldCopies $exePath
+        Write-Host 'SQL server: not running; the next start uses the new build.'
+        return
+    }
+    $built = (Get-Item -LiteralPath $exePath).LastWriteTime
+    foreach ($l in $listeners) {
+        $lpid = [int]$l.ProcessId
+        $from = Get-StartedFrom $l
+        if ($from -ne $exePath) {
+            Write-Host "SQL server: pid $lpid runs $from, not $exePath; left alone." -ForegroundColor Yellow
+            return
+        }
+        if ($l.CreationDate -ge $built) {
+            Remove-OldCopies $exePath
+            Write-Host "SQL server: pid $lpid already runs this build."
+            return
+        }
+        $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+        if ($task -and "$($task.State)" -eq 'Running') {
+            Write-Host "SQL server: STILL THE OLD BUILD. It runs from the task $taskName; from an elevated PowerShell:" -ForegroundColor Yellow
+            Write-Host "  Stop-ScheduledTask -TaskName $taskName; Start-ScheduledTask -TaskName $taskName" -ForegroundColor Yellow
+            return
+        }
+        $n = (Get-Workers $lpid).Count
+        if ($n -gt 0) {
+            Write-Host "SQL server: STILL THE OLD BUILD. $n client(s) are connected to pid $lpid, so it was not restarted." -ForegroundColor Yellow
+            Write-Host '  Close them (for example the Cascade app), then run: .\start_sqld.ps1 refresh' -ForegroundColor Yellow
+            return
+        }
+    }
+    Write-Host 'SQL server: nobody is connected; restarting it on the new build.'
+    $script:Exe = $exePath   # found already: start must not search again while the server is down
+    Stop-Sqld
+    try { Start-Sqld } catch { throw "THE SQL SERVER IS DOWN: it stopped for the new build and did not start again. $($_.Exception.Message)" }
+    Remove-OldCopies $exePath
+}
+
 function Show-Status {
     $cfg = Read-SqldConfig $Config
     Write-Host "Config : $($cfg.Path)"
@@ -245,13 +384,14 @@ function Show-Status {
         $parent = Get-CimInstance Win32_Process -Filter "ProcessId = $($l.ParentProcessId)" -ErrorAction SilentlyContinue
         $job = Test-InJob ([int]$l.ProcessId)
         Write-Host ("  parent {0} ({1}), in a job object: {2}" -f $l.ParentProcessId, $(if ($parent) { $parent.Name } else { 'gone' }), $(if ($null -eq $job) { 'unknown' } else { $job }))
-        if ($p -and $l.ExecutablePath -and (Test-Path -LiteralPath $l.ExecutablePath)) {
-            if ((Get-Item -LiteralPath $l.ExecutablePath).LastWriteTime -gt $p.StartTime) {
-                Write-Host "  STALE: the exe on disk is newer than the running server. .\start_sqld.ps1 restart" -ForegroundColor Yellow
+        $from = Get-StartedFrom $l
+        if ($p -and $from -and (Test-Path -LiteralPath $from)) {
+            if ((Get-Item -LiteralPath $from).LastWriteTime -gt $p.StartTime) {
+                Write-Host "  STALE: the exe on disk is newer than the running server. .\start_sqld.ps1 refresh" -ForegroundColor Yellow
             }
         }
-        if ($exePath -and $l.ExecutablePath -and ($l.ExecutablePath -ne $exePath)) {
-            Write-Host "  NOTE: running $($l.ExecutablePath), newest build is $exePath" -ForegroundColor Yellow
+        if ($exePath -and $from -and ($from -ne $exePath)) {
+            Write-Host "  NOTE: running $from, newest build is $exePath" -ForegroundColor Yellow
         }
     }
     Show-LogTail $cfg 5
@@ -293,7 +433,9 @@ function Unregister-Sqld {
 switch ($Action) {
     'start'      { Start-Sqld }
     'stop'       { Stop-Sqld }
-    'restart'    { Stop-Sqld; Start-Sqld }
+    'restart'    { $Exe = Get-SqldExe; Stop-Sqld; Start-Sqld }   # find the exe before the server is down
+    'rebuild'    { Invoke-Rebuild }
+    'refresh'    { Update-Sqld }
     'status'     { Show-Status }
     'register'   { Register-Sqld }
     'unregister' { Unregister-Sqld }

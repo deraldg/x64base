@@ -22,7 +22,14 @@ Param(
   [switch]$WithWx,
   [switch]$NoWorkbench,
   [switch]$WithPyDotTalk,
-  [switch]$NoTests
+  [switch]$NoTests,
+  # What to build beside the programs (owner, 2026-12-24: "we don't have to/want to build
+  # EVERYTHING each time we update a prg"). Default: dottalkpp and the two servers.
+  [switch]$WithWorkbench,
+  [switch]$WithTests,
+  [switch]$All,          # -WithWorkbench -WithTests
+  [switch]$NoConch,      # do not check or take the build conch
+  [switch]$ConchChecked  # internal: this is the build itself, run under the conch
 )
 
 $ErrorActionPreference = 'Stop'
@@ -81,6 +88,20 @@ if ([string]::IsNullOrWhiteSpace($BuildDir)) {
     $BuildDir = Join-Path $RepoRoot 'build'
   }
 }
+
+# THE BUILD CONCH, 2026-12-24 (owner: "it should still look to see if the conch is
+# available and warn me/error me"). First, before the cache check below can delete
+# anything: stop if somebody else is building in this folder, else hold build:ccode for
+# the whole build. The build itself is this script run again, so that Ctrl-C and every
+# throw below still give the conch back. Rules: tools/git/BuildConch.psm1.
+if (-not $ConchChecked -and -not $NoConch) {
+  Import-Module (Join-Path $RepoRoot 'tools\git\BuildConch.psm1') -Force -DisableNameChecking
+  Enter-BuildConch -BuildDir $BuildDir
+  try { & $MyInvocation.MyCommand.Path @PSBoundParameters -ConchChecked } finally { Exit-BuildConch }
+  return
+}
+$BuildWorkbench = $WbEnabled -and ($WithWorkbench -or $All)
+$BuildTests = (-not $NoTests) -and ($WithTests -or $All)
 
 if ($WithPyDotTalk -and [string]::IsNullOrWhiteSpace($PythonExe)) {
   # FIRST since 2026-12-13: the base behind .venv312 (python.org 3.12, make_venv.ps1).
@@ -225,6 +246,7 @@ $configureArgs = @(
   '-D', ('BUILD_PYDOTTALK=' + ($(if ($WithPyDotTalk) { 'ON' } else { 'OFF' }))),
   '-D', ('DOTTALK_BUILD_UIDEF_WORKBENCH=' + ($(if ($WbEnabled) { 'ON' } else { 'OFF' }))),
   '-D', ('DOTTALK_STAGE_WORKBENCH=' + ($(if ($WbEnabled) { 'ON' } else { 'OFF' }))),
+  '-D', 'DOTTALK_WORKBENCH_WITH_CLI=OFF',   # named in the target list below when asked for
   '-D', "DOTTALK_PROFILE=DEV"
 )
 if (-not $UseNinja) { $configureArgs += @('-A','x64') }
@@ -283,9 +305,9 @@ if (Test-Path $CacheFile) {
   $Testing = Select-String -Path $CacheFile -Pattern '^BUILD_TESTING:BOOL=ON' -Quiet
 }
 
-if ($GuiEnabled -or $WithWx) {
+if ($WithWx -or ($GuiEnabled -and $BuildTests)) {
   $Targets += 'dottalk_gui_core'
-  if ($Testing -and -not $NoTests) {
+  if ($Testing -and $BuildTests) {
     # dottalk_gui_core_async_smoke is declared by src/gui, not src/tests, so it
     # is NOT in the derived list below and is still named here.
     # dottalkpp_gui_match_count_test and dottalkpp_gui_area_membership_test used
@@ -306,10 +328,14 @@ $WbTests = @('uidef_catalog_test','uidef_session_test','uidef_paths_test',
              'uidef_images_test','uidef_table_test','uidef_save_test',
              'uidef_memo_image_test','uidef_store_image_test','uidef_describe_test',
              'uidef_provider_test','uidef_metadata_test','uidef_grid_test',
-             'uidef_data_local_test','uidef_metadata_server_test','uidef_two_client_test','x64base_sqld')
+             'uidef_data_local_test','uidef_metadata_server_test','uidef_two_client_test')
+if ($BuildWorkbench) { $Targets += 'arctictalk_workbench' }
 if ($WbEnabled) {
-  $Targets += 'arctictalk_workbench'
-  if ($Testing -and -not $NoTests) { $Targets += $WbTests }
+  if ($Testing -and $BuildTests) { $Targets += $WbTests }
+  if (-not $BuildWorkbench) {
+    Write-Host ">>> NOT BUILT HERE: arctictalk_workbench (the house GUI). WORKBENCH refuses a copy from"
+    Write-Host ">>>   another commit; bring it up to date with: .\build.ps1 -WithWorkbench"
+  }
 } else {
   # A Workbench an earlier build staged is now older than the CLI. Retire its
   # stamp so WORKBENCH refuses it by name instead of opening today's data with
@@ -348,7 +374,7 @@ if ($WbEnabled) {
 # failure being removed. Configure runs above, unconditionally, and throws on
 # its own failure, so reaching this with no file means something structural
 # changed and the build should stop and say so.
-if ($Testing -and -not $NoTests) {
+if ($Testing -and $BuildTests) {
   $TestTargetFile = Join-Path $BuildDir 'test_targets.txt'
   if (-not (Test-Path $TestTargetFile)) {
     throw ("BUILD_TESTING is ON but '$TestTargetFile' was not written by " +
@@ -365,49 +391,44 @@ if ($Testing -and -not $NoTests) {
   Write-Host (">>> Test targets derived from configure: " + $DerivedTests.Count)
   $Targets += $DerivedTests
 }
-if ($Testing -and $NoTests) {
-  # Opt-OUT, in the house idiom of -NoIndex / -NoTV / -NoGui. It does NOT turn
-  # BUILD_TESTING off: the tests still exist and ctest will still run them.
-  # That is precisely why it warns -- this switch is how a stale binary gets
-  # graded green, and using it should be a decision, not a default.
-  Write-Warning ("-NoTests: test binaries will NOT be rebuilt. Any ctest run " +
-                 "after this build grades binaries from an earlier one.")
+if ($Testing -and -not $BuildTests) {
+  # Tests are built on request since 2026-12-24 (owner). BUILD_TESTING stays ON, so
+  # ctest still runs whatever is on disk. That is how a stale binary gets graded
+  # green, so this is said on every build that leaves them out.
+  Write-Host ">>> NOT BUILT HERE: the test programs. Before ctest, run: .\build.ps1 -WithTests"
+  Write-Host ">>>   ctest would otherwise grade programs from an earlier build."
 }
 
 # Named twice is built twice; the GUI block and the derived list can overlap,
 # and a target may be handed to MSBuild only once.
 $Targets = @($Targets | Select-Object -Unique)
 
-# OI-022, owner ruling 2026-09-20: leave `dottalk_bbsd` OUT of the house build
-# and SAY SO, so the omission reads as a choice rather than an oversight.
+# THE BBS SERVER IS PART OF THE HOUSE BUILD TOO, 2026-12-24 (owner: an engine change
+# updates DotTalk++ and the servers). OI-022 (2026-09-20) left dottalk_bbsd out because a
+# running daemon holds its exe and the link failed LNK1104. start_dtbbsd.ps1 rebuild
+# (2026-12-13) links it while it runs, which removes that reason. The daemon belongs to a
+# SYSTEM task, so only an elevated build restarts it; otherwise start_dtbbsd.ps1 says the
+# old copy is still serving and gives the command.
+$BbsdConfigured = (Test-Path $CacheFile) -and
+  (Select-String -Path $CacheFile -Pattern '^DOTTALK_BUILD_BBSD:BOOL=ON' -Quiet)
+$BbsdStep = $BbsdConfigured -and (-not $WithPyDotTalk) -and (-not $UseNinja) -and ($Config -eq 'Release')
+
+# THE SQL SERVER IS PART OF THE HOUSE BUILD, 2026-12-24 (owner: "it should be in our build
+# cycle as we update code automatically"). It has the engine compiled in, so a server left
+# out falls behind every engine fix. It used to be built only as a Workbench test helper,
+# and a running server failed that link with LNK1104. start_sqld.ps1 rebuild links it while
+# it runs, then restarts it if nobody is connected.
 #
-# `DOTTALK_BUILD_BBSD` defaults ON and the target configures on every run, but
-# this script builds seven targets and that is not one of them, so A CHANGE
-# THAT BREAKS IT PASSES THIS BUILD IN SILENCE. That is the mirror of the
-# standing rule that a single-target build never proves the other six: a target
-# outside the seven is never proven at all.
-#
-# It is out ON PURPOSE. You cannot relink a running executable, so a daemon in
-# the default list fails the build for everyone who has it up -- LNK1104,
-# cannot open OUTPUT, which reads nothing like the missing symbol people expect
-# and cost an afternoon once already. That is a bad trade for the many to cover
-# the few who are actually touching bbsd. The hypothesis was in OI-022 from
-# 2026-08-30 and nothing in this file said it; now it does.
-#
-# DERIVED, NOT ASSERTED. It reads the cache and the live target list rather
-# than stating a fact that can rot: put `dottalk_bbsd` in $Targets some day and
-# this notice removes itself. A hardcoded sentence here would be the same shape
-# AIF-078 took out of this very block -- a summary that printed the same thing
-# whether or not it was true.
-$BbsdConfigured = $false
-if (Test-Path $CacheFile) {
-  $BbsdConfigured = Select-String -Path $CacheFile -Pattern '^DOTTALK_BUILD_BBSD:BOOL=ON' -Quiet
-}
-if ($BbsdConfigured -and ($Targets -notcontains 'dottalk_bbsd')) {
-  Write-Host ">>> NOT BUILT HERE: dottalk_bbsd -- configured ON, deliberately outside this build."
-  Write-Host ">>>   A running daemon holds its own exe open, so building it here would fail"
-  Write-Host ">>>   for anyone with it up. Relink it while it runs, and restart it:"
-  Write-Host ">>>   .\start_dtbbsd.ps1 rebuild     (then .\start_dtbbsd.ps1 status to check)"
+# It is its own step, after the main one, because of that lock. sqld_smoke rides along: it
+# depends on x64base_sqld, and ctest graded an older copy while nothing here built it.
+# Release Visual Studio builds only; a Ninja or Debug build links it plainly and leaves a
+# running server alone.
+$SqldConfigured = (-not $NoIndex) -and (-not $WithPyDotTalk) -and (Test-Path $CacheFile) -and
+  (Select-String -Path $CacheFile -Pattern '^DOTTALK_BUILD_SQLD:BOOL=ON' -Quiet)
+$SqldStep = $SqldConfigured -and (-not $UseNinja) -and ($Config -eq 'Release')
+if ($SqldConfigured -and -not $SqldStep) {
+  $Targets += 'x64base_sqld'
+  if ($Testing -and $BuildTests) { $Targets += 'sqld_smoke' }
 }
 
 Write-Host ">>> NOT BUILT HERE: memo_zoo -- the AIF-070 memo zoo stress harness."
@@ -427,6 +448,19 @@ if ($UseNinja) {
 }
 if ($LASTEXITCODE -ne 0) {
   throw "CMake build failed with exit code $LASTEXITCODE"
+}
+
+# --- 3a) The BBS server (see $BbsdStep above) ---
+if ($BbsdStep) {
+  Write-Host ">>> Building the BBS server: dottalk_bbsd"
+  & (Join-Path $RepoRoot 'start_dtbbsd.ps1') rebuild -BuildDir $BuildDir
+  if ($LASTEXITCODE -ne 0) { throw "BBS server build or restart failed (exit $LASTEXITCODE); see above." }
+}
+
+# --- 3b) The SQL server (see $SqldStep above) ---
+if ($SqldStep) {
+  Write-Host ">>> Building the SQL server: x64base_sqld"
+  & (Join-Path $RepoRoot 'start_sqld.ps1') rebuild -BuildDir $BuildDir -WithSmoke:($Testing -and $BuildTests)
 }
 
 # --- 4) Locate executable ---

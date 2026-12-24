@@ -104,7 +104,7 @@ void print_usage()
     cli::cmdout::print_line("  WORKBENCH USAGE   this text");
     cli::cmdout::print_line(
         "  Authorized by identity permission 'app.gui'. Built and staged by "
-        "build.ps1 / the pro-md preset. APPGUI launches the frozen dottalk_wb.");
+        "build.ps1 -WithWorkbench / the pro-md preset. APPGUI launches the frozen dottalk_wb.");
 }
 
 } // namespace
@@ -148,8 +148,8 @@ void cmd_WORKBENCH(DbArea& /*area*/, std::istringstream& iss)
     if (exe.empty()) {
         cli::cmdout::print_line("WORKBENCH: the house GUI is not present in this build.");
         cli::cmdout::print_line(
-            "WORKBENCH: .\\build.ps1 builds and stages it by default (unless "
-            "-NoWorkbench); CMake option DOTTALK_BUILD_UIDEF_WORKBENCH.");
+            "WORKBENCH: .\\build.ps1 -WithWorkbench builds and stages it; "
+            "CMake option DOTTALK_BUILD_UIDEF_WORKBENCH.");
         for (const auto& p : probes) {
             cli::cmdout::print_line("WORKBENCH:   looked for " + p.path.string() +
                                     "   [" + p.why + "]");
@@ -169,7 +169,7 @@ void cmd_WORKBENCH(DbArea& /*area*/, std::istringstream& iss)
             cli::cmdout::print_line("WORKBENCH:   this CLI  " + mine +
                                     "   [version|commit|dirty]");
             cli::cmdout::print_line(
-                "WORKBENCH: rebuild with .\\build.ps1, or type WORKBENCH STALE "
+                "WORKBENCH: rebuild with .\\build.ps1 -WithWorkbench, or type WORKBENCH STALE "
                 "to launch it anyway.");
             return;
         }

@@ -207,7 +207,7 @@ the Python clients split and label it, and join the parts when reading
 3. Calls `serve` (`:75`).
 
 It is built as the `dottalk_bbsd` target, guarded by the CMake option
-`DOTTALK_BUILD_BBSD` (default ON). `build.ps1` does not build it, so build it
+`DOTTALK_BUILD_BBSD` (default ON). `build.ps1` builds it since 2026-12-24; to build it alone, do it
 by name (see `CLAUDE.md`).
 
 On the host it runs from the `DotTalkBBSD` logon scheduled task.
