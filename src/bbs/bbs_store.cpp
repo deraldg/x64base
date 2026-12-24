@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: bbs
 // layer: engine-core
-// owns: BBS store on DBF: boards, threads, posts; exchange guard (per-thread post cap, closed threads take no posts)
+// owns: BBS store on DBF: boards, threads, posts; exchange guard (per-thread cap on posts with no person posting, closed threads take no posts)
 // project: project.x64base.runtime
 // lane: AIF-052
 // owner: member.derald
@@ -40,11 +40,21 @@ std::string s_u64(std::uint64_t v) { return std::to_string(v); }
 std::string s_int(int v)           { return std::to_string(v); }
 std::uint64_t now_epoch()          { return static_cast<std::uint64_t>(std::time(nullptr)); }
 
-// AIF-176 exchange guard. One exchange = one post; the cap is per thread and applies to
-// every thread (owner Phase-0 A/C/D). DOTTALK_BBS_EXCHANGE_CAP overrides it for the smoke
+// AIF-176 exchange guard. One exchange = one post, counted per thread (owner Phase-0 A/C).
+// D as ruled 2026-12-24 PT: the cap bounds posts IN A ROW WITH NO PERSON POSTING. A person's
+// post restarts the count and is never refused by the cap; AI, service, external and
+// unattributed posts all count. DOTTALK_BBS_EXCHANGE_CAP overrides the cap for the smoke
 // test; values below 2 are ignored, so the guard cannot be configured off.
 constexpr std::uint64_t kDefaultExchangeCap = 64;
 constexpr int           kSystemPostKind     = 4;
+constexpr int           kHumanAuthorKind    = 0;   // identity::MemberKind::Human, frozen in SYSPOST.AUTHKIND
+
+// AUTHKIND 0 alone is not proof of a person: an unattributed post and the engine's own
+// system post are both stored as author 0, kind 0. A person has a member id too.
+bool by_person(std::uint64_t author_id, int author_kind) {
+    return author_id != 0 && author_kind == kHumanAuthorKind;
+}
+
 // AIF-176: SYSPOST.BODY is a fixed-width C field. A longer body used to be cut off
 // silently, which turned a hash in a game post into a different hash. Refuse instead.
 bool fits(const std::string& body, const std::string& subject, std::string& err) {
@@ -371,15 +381,19 @@ bool reply_to(const std::string& dir, std::uint64_t post_id, const std::string& 
     const std::uint64_t cap = exchange_cap();
     const std::uint64_t now = now_epoch();
     std::uint64_t pid = 0;
+    const bool person = by_person(author_id, author_kind);
     bool trip = false, refused = false;
     { xbase::DbArea a; if (!open_table(dir, "SYSPOST", a, err)) return false;
       bool wrote = false;
       { TableLock lk(a, err);
         if (lk) {
-          std::uint64_t mx = 0, in_thread = 0, n = a.recCount64();
+          // in_run = this thread's posts since a person last posted (record order = append order).
+          std::uint64_t mx = 0, in_run = 0, n = a.recCount64();
           for (std::uint64_t i = 1; i <= n; ++i) { if (!a.gotoRec64(i)) continue; RowR r{a};
-              mx = std::max(mx, r.u64("ID")); if (r.u64("THREADID") == tid) ++in_thread; }
-          if (in_thread >= cap) { refused = true; trip = true; }
+              mx = std::max(mx, r.u64("ID"));
+              if (r.u64("THREADID") != tid) continue;
+              if (by_person(r.u64("AUTHORID"), r.i("AUTHKIND"))) in_run = 0; else ++in_run; }
+          if (!person && in_run >= cap) { refused = true; trip = true; }
           else {
             pid = mx + 1;
             (void)cli::fence::append_fenced(a); RowW w{a, err};
@@ -387,7 +401,7 @@ bool reply_to(const std::string& dir, std::uint64_t post_id, const std::string& 
             w.set("AUTHORID", s_u64(author_id)); w.set("AUTHKIND", s_int(author_kind)); w.set("KIND", "1");
             w.set("BODY", body); w.set("REFGRANT", "0"); w.set("RUNID", ""); w.set("POSTAT", s_u64(now)); w.set("STATUS", "0");
             if (w.ok) { a.writeCurrent(); wrote = true; }
-            if (wrote && in_thread + 1 >= cap) {
+            if (wrote && !person && in_run + 1 >= cap) {
               // The post that reaches the cap lands, then the engine says so on the thread
               // itself: one attributed system post, KIND=4, author 0 (the engine).
               trip = true;
@@ -395,7 +409,7 @@ bool reply_to(const std::string& dir, std::uint64_t post_id, const std::string& 
               g.set("ID", s_u64(pid + 1)); g.set("BOARDID", s_u64(bid)); g.set("THREADID", s_u64(tid));
               g.set("AUTHORID", "0"); g.set("AUTHKIND", "0"); g.set("KIND", s_int(kSystemPostKind));
               g.set("BODY", "[exchange guard] thread " + s_u64(tid) + " reached its cap of " + s_u64(cap) +
-                            " posts and is closed by the engine (AIF-176)");
+                            " posts with no person posting and is closed by the engine (AIF-176)");
               g.set("REFGRANT", "0"); g.set("RUNID", ""); g.set("POSTAT", s_u64(now)); g.set("STATUS", "0");
               if (g.ok) a.writeCurrent();
             }
@@ -413,7 +427,7 @@ bool reply_to(const std::string& dir, std::uint64_t post_id, const std::string& 
                      a.writeCurrent(); } } }
       a.close(); }
 
-    if (refused) { err = "bbs: thread " + s_u64(tid) + " reached its exchange cap (" + s_u64(cap) + "); closed"; return false; }
+    if (refused) { err = "bbs: thread " + s_u64(tid) + " reached its exchange cap (" + s_u64(cap) + " posts with no person posting); closed"; return false; }
     new_post_id = pid;
     return true;
 }
