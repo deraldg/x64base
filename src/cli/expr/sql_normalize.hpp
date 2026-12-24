@@ -43,7 +43,11 @@ namespace sqlnorm {
 // keep_logicals: .T., .F., TRUE and FALSE stay unquoted, so a condition can read
 // them as logicals (AIF-117). Off, they become the text "F" and "FALSE" as any
 // other bare word does.
-std::string sql_to_dottalk_where(const std::string& input, bool keep_logicals = false);
+//
+// Overloads, not default arguments: this header has two copies (include/cli/expr
+// and src/cli/expr), and a file that includes both may state a default only once.
+std::string sql_to_dottalk_where(const std::string& input);
+std::string sql_to_dottalk_where(const std::string& input, bool keep_logicals);
 
 } // namespace sqlnorm
 
