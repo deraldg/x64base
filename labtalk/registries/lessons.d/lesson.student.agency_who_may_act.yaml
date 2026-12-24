@@ -28,6 +28,10 @@ commands:
 - NET
 - BBS
 - AUTH
+proofs:
+- proof.agency.model
+- proof.bbs.guest
+- proof.bbs.m2_net_egress
 proof_state: runtime_observed
 next_gate: Turn the enumerate-your-agency and watch-a-boundary-hold steps into a runnable lab with a scripted
   readback, so the student produces their own proof row. Needs a student-safe data slot and an issue/revoke

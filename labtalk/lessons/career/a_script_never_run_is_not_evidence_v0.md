@@ -138,3 +138,12 @@ A strong student exercise, because the punchline is verifiable in one command:
 3. record the difference
 
 The gap between step 1 and step 3 is the lesson.
+
+## Proof Links
+
+The four transcripts this lesson speaks of are registered:
+
+- `proof.pdlc.cobol_fixed_record.hop_closed`
+- `proof.pdlc.csv_to_x64base.type_fidelity`
+- `proof.pdlc.dbf_csv_dbf.roundtrip_lossless`
+- `proof.pdlc.dialect_ladder.dbase3_to_x64`

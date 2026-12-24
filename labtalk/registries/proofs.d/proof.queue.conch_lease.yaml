@@ -1,0 +1,15 @@
+id: proof.queue.conch_lease
+label: The conch lease grants one holder, queues the rest, and frees itself on expiry
+state: runtime_observed
+source: labtalk/proofs/runs/20261224_queue_conch_lease_cloud.txt
+item_id: src/bbs/conch_lease.cpp
+return_code: 0
+related:
+- src/tools/conch_lease_smoke.cpp
+- docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md
+- labtalk/lessons/student/whose_turn_is_it_v0.md
+notes: 'Linux cloud container, g++ 13.3, 2026-12-24: conch_lease_smoke 53/53 on a throwaway store with
+  a fake clock. The target as declared did not link on Linux (xindex::manager_if_attached undefined),
+  so the same objects were linked by hand with libxindex and lmdb; no source was changed. NOT covered:
+  the daemon socket, the git scripts that take the conch, and two real programs competing. The conch is
+  advisory: git does not check it.'

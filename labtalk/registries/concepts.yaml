@@ -124,3 +124,15 @@ concepts:
   - id: concept.network.reliable_delivery
     label: Detecting and Repairing Loss
     edref: TESTING
+
+  # --- Coordination. Taught on the house queues, the conch and the outbox. See
+  # lessons/student/what_goes_next_v0.md, whose_turn_is_it_v0.md and did_it_arrive_v0.md
+  - id: concept.coordination.dependency_order
+    label: Putting Work in Dependency Order
+    edref: SEQUENTIAL
+  - id: concept.coordination.lock_and_lease
+    label: Taking Turns with Locks and Leases
+    edref: STATE
+  - id: concept.coordination.idempotency
+    label: Safe to Repeat
+    edref: TESTING

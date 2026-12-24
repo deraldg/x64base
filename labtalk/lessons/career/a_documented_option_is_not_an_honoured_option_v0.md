@@ -4,8 +4,10 @@ Status: draft
 Audience: developer, maintainer, technical writer, ai_partner
 Registry ID: `lesson.career.a_documented_option_is_not_an_honoured_option`
 Lane doc: [LMDB mapsize override](../../../docs/maintenance/LMDB_MAPSIZE_OVERRIDE_LANE_V1.md) (AIF-065)
-Observed: 2026-07-26 (run `COWORK-20260726-001`)
-Proof state: **source_defined** — the effect is measured, the cause is argued
+Observed: 2026-07-26 (run `COWORK-20260726-001`); settled and fixed 2026-07-27
+Proof state: **runtime_observed** -- the effect, the cause and the fix are each measured
+Proofs: `proof.lmdb.mapsize_override_on_attach`, `proof.lmdb.mapsize_override_replication_sysfunc`,
+`proof.lmdb.mapsize_ladder_honoured_after_fix`
 
 ## Career Lesson
 
@@ -27,6 +29,9 @@ Exiting 0 is not honouring it. An option is honoured only when something
 both, it is an unverified claim wearing the costume of a feature.
 
 ## The Case
+
+This section and the next three describe the system as it was on 2026-07-26. The defect was
+fixed the next day; see "How It Was Settled".
 
 `BUILDLMDB` builds the LMDB index backend for a table. Its `@dottalk.usage`
 contract documents a six-step size ladder and an explicit override:
@@ -114,24 +119,38 @@ stop reading and start counting.
 The third is the expensive one. A storage number published from this tree would
 have been wrong, defensible-looking, and very hard to retract.
 
-## What This Lesson Does Not Yet Have
+## How It Was Settled
 
-The **effect** is measured. The **cause** is inferred — from two constants in the
-source, two sizes on disk matching them, and a per-lane split that correlates with
-attach behaviour. That is strong circumstantial evidence and it is not a
-transcript, so by the companion lesson's own rule this document stays at
-`source_defined`.
+On 2026-07-26 the **effect** was measured and the **cause** was only argued, from two
+constants in the source and two sizes on disk that matched them. By the companion
+lesson's rule that is not a transcript, so this document stayed at `source_defined`
+and named the experiment that would decide it: build small, attach an index, measure
+the file again.
 
-Settling it takes two `stat` calls:
+The next day it was run, on three tables:
 
-```text
-BUILDLMDB CLEAN TINY YES     -> stat data.mdb    expect 33,554,432
-force an index attach        -> stat data.mdb    33,554,432 = mechanism wrong
-                                                 1,073,741,824 = mechanism right
-```
+| Table | Rows | Program | Before attach | After attach |
+| --- | --- | --- | --- | --- |
+| SYSSUBCMD | 31 | before the fix | 134,217,728 | 1,073,741,824 |
+| SYSFUNC | 69 | before the fix | 134,217,728 | 1,073,741,824 |
+| SYSARGS | 249 | before the fix | 33,554,432 | 1,073,741,824 |
+| SYSARGS | 249 | after the fix | 33,554,432 | 33,554,432 |
 
-Recording the gap is part of the lesson. The temptation to write "proven" because
-the argument is good is exactly the failure both lessons are about.
+The last two rows are the strongest evidence: same table, same commands, and only the
+program differs. The size no longer changes, so `TINY`, the preset tested after the fix,
+is honoured.
+
+Three things the experiment taught that the argument had not:
+
+- **The trigger was not the one predicted.** The file grew at `USE`, when the index was
+  attached automatically, and not at `SET ORDER` or `SEEK`.
+- **Two earlier tries showed no change, for reasons that had nothing to do with the
+  question.** One run stopped early on a bad path; the other could not find the index.
+  A test that never ran and a test that found nothing look the same from outside, so
+  the procedure now names the lines a transcript must contain before its numbers count.
+- **The obvious fix was wrong.** Deleting the two calls would have left LMDB's own
+  default of 10 MiB. Passing zero, `mdb_env_set_mapsize(env_, 0)`, tells LMDB to keep
+  the size already stored in the file.
 
 ## The Gap It Exposes in Our Own Tooling
 
@@ -148,6 +167,5 @@ both — would be the natural next guard.
 
 ## Next Gate
 
-Run the two-`stat` proof, preserve the transcript, register it in `proofs.yaml`,
-promote this lesson to `runtime_observed`, and only then apply the correction in
-AIF-065.
+A reader who did not write this lesson follows it, then owner review. The check described
+above, which would test each documented option against its effect, is a separate piece of work.

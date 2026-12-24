@@ -1,0 +1,42 @@
+LMS outbox tests: receipts, retries, repeats (stand-in transport; no LMS was contacted)
+Date (UTC): 2026-12-24T17:13:03Z
+Platform: cloud container, Linux 6.18.44-fc-v5705, Python 3.13.18
+Tree: deraldg/x64base development @ 1ea3150, clean checkout
+
+== python3 -B labtalk/lms/tests/test_lms_pipe.py -v
+test_claimed_message_is_not_sent_twice (__main__.DeliveryTests.test_claimed_message_is_not_sent_twice) ... ok
+test_enqueue_once_is_idempotent_across_states (__main__.DeliveryTests.test_enqueue_once_is_idempotent_across_states) ... ok
+test_gives_up_after_max_attempts (__main__.DeliveryTests.test_gives_up_after_max_attempts) ... ok
+test_only_filter_leaves_others_pending (__main__.DeliveryTests.test_only_filter_leaves_others_pending) ... ok
+test_refusal_fails_at_once_with_reason (__main__.DeliveryTests.test_refusal_fails_at_once_with_reason) ... ok
+test_retryable_failure_stays_queued_then_sends (__main__.DeliveryTests.test_retryable_failure_stays_queued_then_sends) ... ok
+test_sent_message_carries_its_receipt (__main__.DeliveryTests.test_sent_message_carries_its_receipt) ... ok
+test_stale_claim_is_requeued (__main__.DeliveryTests.test_stale_claim_is_requeued) ... ok
+test_transport_bug_keeps_message_queued (__main__.DeliveryTests.test_transport_bug_keeps_message_queued) ... ok
+test_enqueue_round_trips_a_versioned_message (__main__.FileOutboxTests.test_enqueue_round_trips_a_versioned_message) ... ok
+test_rejects_an_empty_operation (__main__.FileOutboxTests.test_rejects_an_empty_operation) ... ok
+test_reserved_transport_never_delivers (__main__.FileOutboxTests.test_reserved_transport_never_delivers) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.022s
+
+OK
+exit 0
+
+== the Python blocks of lessons/student/did_it_arrive_v0.md, run in order; -- ends a block
+===== did_it_arrive
+--
+(['retry'], {'pending': 1, 'sent': 0, 'failed': 0})
+(['sent'], {'pending': 0, 'sent': 1, 'failed': 0})
+[('quiz-1', 9)]
+--
+(False, {'pending': 0, 'sent': 1, 'failed': 0})
+--
+(['failed'], {'pending': 0, 'sent': 0, 'failed': 1})
+--
+(['retry'], {'pending': 1, 'sent': 0, 'failed': 0})
+(['sent'], {'pending': 0, 'sent': 1, 'failed': 0})
+[('quiz-3', 8), ('quiz-3', 8)]
+--
+{'quiz-3': 8}
+--

@@ -21,7 +21,7 @@ apps:
 proofs:
 - proof.case.registry_exists
 - proof.lab.database_literacy_starter.first_run
-evidence:
+related:
 - D:/code/ccode/docs/media/LabTalk_DotTalkpp_Systems_Storyboard_Deck.pptx
 proof_state: case_registered
 next_gate: Add career-source notes, source memory boundaries, and reviewed public wording.

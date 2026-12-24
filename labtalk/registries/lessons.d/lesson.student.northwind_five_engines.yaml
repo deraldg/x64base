@@ -15,8 +15,8 @@ apps:
 - app.dottalkpp.runtime
 commands:
 - SQLSEL
-proof_links:
-- dottalkpp/data/systems/northwind/README.md
-- dottalkpp/data/systems/northwind/conformance/questions.py
+related:
+- ../dottalkpp/data/systems/northwind/README.md
+- ../dottalkpp/data/systems/northwind/conformance/questions.py
 proof_state: source_defined
 next_gate: A student who did not write it follows the lesson, then a reviewed worksheet.

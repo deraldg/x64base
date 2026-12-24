@@ -1,0 +1,20 @@
+id: lesson.career.the_log_only_knows_what_it_saw
+title: The Log Only Knows What It Saw
+kind: lesson
+lane: career
+status: draft
+audience:
+- developer
+- maintainer
+- technical writer
+- ai_partner
+path: lessons/career/the_log_only_knows_what_it_saw_v0.md
+website_path: /docs/labtalk/career-lessons
+concepts:
+- concept.evidence.review
+proofs:
+- proof.queue.pr_history_coverage
+related:
+- ../tools/git/pr_queue.py
+proof_state: runtime_observed
+next_gate: Owner decision on recording at every merge, then count again.

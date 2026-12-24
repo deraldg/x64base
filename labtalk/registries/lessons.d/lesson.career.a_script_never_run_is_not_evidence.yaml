@@ -26,11 +26,15 @@ commands:
 - DDL
 - SETPATH
 - DOTSCRIPT
+proofs:
+- proof.pdlc.cobol_fixed_record.hop_closed
+- proof.pdlc.csv_to_x64base.type_fidelity
+- proof.pdlc.dbf_csv_dbf.roundtrip_lossless
+- proof.pdlc.dialect_ladder.dbase3_to_x64
 proof_state: runtime_observed
 observed: 2026-07-26
 run: COWORK-20260726-001
-next_gate: Write the lesson body from the 2026-07-26 evidence below, then cite the four transcripts from
-  proofs.yaml once they are registered.
+next_gate: A reader who did not write it follows the lesson, then owner review.
 notes: 'MEASURED 2026-07-26 across one session. Nearly every defect found that day was found by EXECUTING
   something that had only ever been WRITTEN, and none of them were visible to reading.
 

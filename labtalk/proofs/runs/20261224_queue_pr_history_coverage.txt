@@ -1,0 +1,23 @@
+PR queue history: how much of it was judged
+Date: 2026-12-24 (Pacific), read only
+Platform: Grimwood ledger CSVs (dottalkpp/data/metadata/reports, machine-local, gitignored), read with Python's csv module
+Measure: rows with QUEUE = pr. IN_ORDER is yes / no when a recorded run saw the PR open, ? when none did (tools/git/pr_queue.py, in_order).
+
+SYSQRUN_LOG_v1.csv 2325 bytes sha256 6402ba05ef37f34bfed0afefdd6ffcc9846f033610471058095d8761fc40004b
+SYSQITEM_LOG_v1.csv 293659 bytes sha256 a28f7515767aca9bd2d2d6c346b0316801f03c3dcc0afb726050b87d032dcb59
+SYSQDONE_LOG_v1.csv 115659 bytes sha256 d78507e98cddfab2eea9116b87073a728c4ecde949922f1be47ea0dfae994af8
+pr runs 14 2026-12-16T11:40:16-08:00 to 2026-12-24T07:15:27-08:00
+pr departures 574 {'merged': 570, 'closed': 4}
+merged 570 IN_ORDER {'yes': 16, 'no': 13, '?': 541}
+merged with a LAST_POS recorded 29
+dates 20261214 20261224
+20261214 merged 1 judged 0 runs 0
+20261216 merged 22 judged 8 runs 6
+20261217 merged 85 judged 0 runs 2
+20261218 merged 64 judged 0 runs 0
+20261219 merged 107 judged 0 runs 1
+20261220 merged 25 judged 2 runs 1
+20261221 merged 49 judged 3 runs 1
+20261222 merged 74 judged 3 runs 1
+20261223 merged 117 judged 13 runs 1
+20261224 merged 26 judged 0 runs 1

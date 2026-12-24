@@ -1,0 +1,20 @@
+id: lesson.student.did_it_arrive
+title: Did It Arrive?
+kind: lesson
+lane: student
+status: draft
+audience:
+- student
+- self-learner
+- instructor
+path: lessons/student/did_it_arrive_v0.md
+website_path: /docs/labtalk/student-lessons
+concepts:
+- concept.coordination.idempotency
+- concept.network.reliable_delivery
+proofs:
+- proof.queue.outbox_delivery
+related:
+- ../src/labtalk/lms/pipe.py
+proof_state: runtime_observed
+next_gate: A student who did not write it follows the lesson on Windows (run on Linux only, 2026-12-24).

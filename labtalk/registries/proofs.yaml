@@ -1883,6 +1883,59 @@ proofs:
   - D:/code/ccode/docs/manuals/developer/manualgen/reports/mdo_226_build_dry_run_summary_v1.csv
   notes: Preserves the first Manualgen product board and records initial hardening evidence using repo-local
     vcpkg Python 3.12.9.
+- id: proof.queue.conch_lease
+  label: The conch lease grants one holder, queues the rest, and frees itself on expiry
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261224_queue_conch_lease_cloud.txt
+  item_id: src/bbs/conch_lease.cpp
+  return_code: 0
+  related:
+  - src/tools/conch_lease_smoke.cpp
+  - docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md
+  - labtalk/lessons/student/whose_turn_is_it_v0.md
+  notes: 'Linux cloud container, g++ 13.3, 2026-12-24: conch_lease_smoke 53/53 on a throwaway store with
+    a fake clock. The target as declared did not link on Linux (xindex::manager_if_attached undefined),
+    so the same objects were linked by hand with libxindex and lmdb; no source was changed. NOT covered:
+    the daemon socket, the git scripts that take the conch, and two real programs competing. The conch
+    is advisory: git does not check it.'
+- id: proof.queue.dependency_order
+  label: House queues put each item after what it depends on, and report a cycle
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261224_queue_dependency_order_cloud.txt
+  item_id: tools/git/queue_core.py
+  return_code: 0
+  related:
+  - tools/git/pr_queue.py
+  - tools/git/dev_queue.py
+  - docs/maintenance/COORDINATION_DEV_QUEUE_V1.md
+  - labtalk/lessons/student/what_goes_next_v0.md
+  notes: 'Linux cloud container, Python 3.13, 2026-12-24: test_queue_core 14, test_pr_queue 23, test_dev_queue
+    19, all passed. The tests use stand-in data. NOT covered: reading GitHub, rebuilding the x64 ledger
+    tables with the engine, and PR batches (pr_batch.py). Not run on Windows for this row.'
+- id: proof.queue.outbox_delivery
+  label: The LMS outbox keeps a message until a receipt or a recorded refusal
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261224_queue_outbox_delivery_cloud.txt
+  item_id: src/labtalk/lms/pipe.py
+  return_code: 0
+  related:
+  - labtalk/lms/tests/test_lms_pipe.py
+  - labtalk/lessons/student/did_it_arrive_v0.md
+  notes: 'Linux cloud container, Python 3.13, 2026-12-24: test_lms_pipe 12 passed, with a stand-in transport.
+    No LMS was contacted. Also observed: when the receiver accepts a message and its answer is lost, the
+    retry delivers the message a second time (at-least-once delivery), so the receiver must recognize
+    the correlation id. Needs Python 3.11 or newer (datetime.UTC).'
+- id: proof.queue.pr_history_coverage
+  label: The PR queue history judged 29 of 570 merges; 541 were never seen open
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261224_queue_pr_history_coverage.txt
+  item_id: tools/git/pr_queue.py
+  return_code: 0
+  related:
+  - labtalk/lessons/career/the_log_only_knows_what_it_saw_v0.md
+  notes: 'Read-only count of the machine-local ledger on Grimwood, 2026-12-24: 14 recorded runs, 570 merged
+    pull requests, IN_ORDER yes 16, no 13, ? 541. The CSVs are gitignored, so a clone cannot repeat the
+    count; their checksums are in the transcript. ''no'' means not READY when last seen, not merged wrongly.'
 - id: proof.selfdoc.comments_workflow_exists
   label: Comments to HELP workflow exists
   state: source_defined
