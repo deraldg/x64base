@@ -667,7 +667,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if onboarding:
             self.send_header(
                 "Content-Security-Policy",
-                "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'",
+                onboarding_view.CONTENT_SECURITY_POLICY,
             )
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()

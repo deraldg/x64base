@@ -2,16 +2,16 @@
 
     GENERATED FILE. Do not edit; edits are overwritten.
     generator   : labtalk/ai_portal/generate_tier0_state.py
-    generated_utc : 2026-12-14T07:30:29Z
+    generated_utc : 2026-12-24T17:37:04Z
     lane        : AIF-082 (6.1)
 
 Before relying on this snapshot, run the generator with --check.
 
 ## Tree
 
-    branch        : claude/project-thread-8lph5w
-    HEAD          : 48ff7621c  (2026-12-13)
-    upstream      : 48ff7621c
+    branch        : development
+    HEAD          : d8c750b011  (2026-12-24)
+    upstream      : d8c750b011
     unpushed      : 0 commit(s) ahead of upstream
 
 ## Declared target
@@ -25,48 +25,57 @@ Before relying on this snapshot, run the generator with --check.
 
 ### Latest dated closeout filename (all lanes; context only)
 
-    file          : SESSION_CLOSEOUT_ODBC_MW0_2026-12-07.md
-    commits behind HEAD : 515
+    file          : SESSION_CLOSEOUT_INDEX_CREDITS_2026-12-23.md
+    commits behind HEAD : 108
 
 ## Staleness warnings
 
-- The global dated closeout is 515 commit(s) behind HEAD. Read the assigned lane's handoff and `git log` for its actual state.
+- Untracked closeout(s): SESSION_CLOSEOUT_AIF171_PHASE8_REPAIR_PLAN_2026-10-15.md, SESSION_CLOSEOUT_AIF171_PHASE8_M4_PLAN_2026-10-15.md (+16 more).
+- The global dated closeout is 108 commit(s) behind HEAD. Read the assigned lane's handoff and `git log` for its actual state.
 - Claim(s) with no intake row, so they read as ABANDONED from HEAD: AIF-192. Same shape as AIF-062/078/080.
 
 ## Claimed lanes (newest first)
 
 | AIF | lane | steward | intake row |
 | --- | --- | --- | --- |
-| AIF-200 | house_schema | member.ai.claude.cowork | yes |
-| AIF-199 | m365_command | member.ai.claude.cowork | yes |
-| AIF-198 | canvas_command | member.ai.claude.cowork | yes |
-| AIF-197 | moodle_command | member.ai.claude.cowork | yes |
-| AIF-196 | JDBC Type 4 driver scoping | member.ai.claude.cowork | yes |
-| AIF-195 | conch as a BBS lease lock | member.ai.claude.cowork | yes |
-| AIF-194 | LTI 1.3 tool at the LabTalk level | member.ai.claude.cowork | yes |
-| AIF-193 | Scheduled maintenance passes concept | member.ai.claude.cowork | yes |
-| AIF-192 | TALK command: AI talk mode at the dot prompt (local Ollama, multi-turn) | member.ai.claude.cowork | **MISSING** |
-| AIF-189 | DotTalk AI question and AI member-assets survey (BBS peer review) | member.ai.claude.cowork | yes |
-| AIF-188 | house talk vs pseudo-chat vocabulary (BBS peer review) | member.ai.claude.cowork | yes |
-| AIF-187 | house local AI (Ollama) expansion, local-only | member.ai.claude.cowork | yes |
-| ... | 116 older claims omitted | | |
+| AIF-212 | dbase2_cpm | member.ai.claude.chan_014MvuW4nTRJxA7dx3ivhXNm | yes |
+| AIF-211 | snowflake-pull-pdlc | member.ai.grok.xai | yes |
+| AIF-210 | planning_tools | member.ai.claude.cowork | yes |
+| AIF-209 | columnar_storage | member.ai.claude.chan_014MvuW4nTRJxA7dx3ivhXNm | yes |
+| AIF-208 | dev_queue | member.ai.claude.cowork | yes |
+| AIF-207 | benchmark_recipes | member.ai.claude.cowork | yes |
+| AIF-206 | data_formats | member.ai.claude.cowork | yes |
+| AIF-205 | odbc_client | member.ai.claude.cowork | yes |
+| AIF-204 | agent_objects | member.ai.claude.cowork | yes |
+| AIF-203 | odbc_linux | member.ai.claude.cowork | yes |
+| AIF-202 | index_object | member.ai.claude.cowork | yes |
+| AIF-201 | self-describing-objects | member.ai.claude.cowork | yes |
+| ... | 131 older claims omitted | | |
 
 ## Sessions, lineage, asides
 
-    live   : none checked in
+    live   : 2026-07-31_cowork_bbs_agency_legs  (member.ai.claude.cowork)  [stale, reapable]
+    live   : AIPR-20260729-001  (member.ai.claude.cowork)  [stale, reapable]
+    live   : CODEX-20261203-ODBC-009  (member.ai.codex)  [stale, reapable]
+    live   : CODEX-20261204-ODBC-019  (member.ai.codex)  [stale, reapable]
+    live   : COWORK-20260818-001  (member.ai.claude.cowork)  [stale, reapable]
+    live   : COWORK-20260821-002  (member.ai.claude.cowork)  [stale, reapable]
+    live   : COWORK-20260826-001  (member.ai.claude.cowork)  [stale, reapable]
+    live   : DECLARED-CAPABILITY-VALIDATOR-20260730  (member.ai.claude.cowork)  [stale, reapable]
+    live   : DOCFLUSH-20261013-002  (member.ai.codex)  [stale, reapable]
 
 Aside chains are ordered claims. Parent and birth UTC come from the lineage ledger.
 
 | run | member | parent | born_utc | asides |
 | --- | --- | --- | --- | --- |
-| project-thread-house-schema | member.ai.claude.cowork | - | - | AIF-200 |
-| project-thread-m365-command | member.ai.claude.cowork | - | - | AIF-199 |
-| project-thread-canvas-command | member.ai.claude.cowork | - | - | AIF-198 |
-| project-thread-moodle-command | member.ai.claude.cowork | - | - | AIF-197 |
-| project-thread-jdbc | member.ai.claude.cowork | - | - | AIF-196 |
-| project-thread-conch | member.ai.claude.cowork | - | - | AIF-195 |
-| project-thread-lti | member.ai.claude.cowork | - | - | AIF-194 |
-| project-thread-ss0zn2 | member.ai.claude.cowork | - | - | AIF-193 |
-| ... | | | | 84 older run(s) omitted |
+| project-thread-dbase2-cpm | member.ai.claude.chan_014MvuW4nTRJxA7dx3ivhXNm | - | - | AIF-212 |
+| AIFGEN-20261219-snowflake | member.ai.grok.xai | - | - | AIF-211 |
+| AIFGEN-20261219-planning | member.ai.claude.cowork | - | - | AIF-210 |
+| project-thread-columnar | member.ai.claude.chan_014MvuW4nTRJxA7dx3ivhXNm | - | - | AIF-209 |
+| project-thread-dev-queue | member.ai.claude.cowork | - | - | AIF-208 |
+| project-thread-recipe-book | member.ai.claude.cowork | - | - | AIF-207 |
+| project-thread-data-formats | member.ai.claude.cowork | - | - | AIF-206 |
+| project-thread-odbc-client | member.ai.claude.cowork | - | - | AIF-205 |
+| ... | | | | 99 older run(s) omitted |
 
 Use the source artifacts for detail. Regenerate instead of restating this snapshot.
