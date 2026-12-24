@@ -789,6 +789,10 @@ struct AreaCommitContext {
     // applying as one chunk. 0 = not chunked.
     std::uint64_t chunk_rows  = 0;
     std::uint64_t chunk_bytes = 0;   // 0 = no byte cap (SET COMMIT CHUNK MB)
+
+    // DQ-0149 K4: where the checked rows' keys move, applied to the key index
+    // (or a no-LMDB build's in-memory copy) once the whole area is applied.
+    std::vector<dottalk::keys::KeyChange> key_changes;
 };
 
 // The phase-1 fence choice, shared by prepare and by each chunk boundary:
@@ -935,9 +939,10 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
     // complete and before anything is journaled; a refusal keeps the buffer.
     // The key indexes are not moved here: the commit changes the table, so the
     // next check finds them stale and rebuilds them.
-    // Not in the SQL core alone (SQLSEL_CORE_ONLY: the ODBC driver, x64base_sqld):
-    // they get the check with the clients phase, K4.
-#if !defined(SQLSEL_CORE_ONLY)
+    // K4 (2026-12-23 PT): the SQL core runs it too, so the ODBC driver and
+    // x64base_sqld refuse a repeated key the way the CLI does. When the whole
+    // area is applied the keys are moved in the index (commit_apply_area), so
+    // the next write does not rebuild it.
     {
         std::vector<dottalk::keys::RowWrite> writes;
         for (auto it = tb.changes.begin(); it != tb.changes.end();
@@ -965,8 +970,8 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
             commit_out() << "COMMIT: refused -- " << ctx.rule_refusal << "; the buffer is kept.\n";
             return {CommitStatus::RefusedByRule, 0, 0};
         }
+        ctx.key_changes = std::move(key_changes);
     }
-#endif
 
     // A later memo/index/journal failure must not make the pending operation
     // disappear. Inserts, updates, and deletes are idempotent at their reserved
@@ -1466,6 +1471,10 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
     if (maintain_index) orderhooks::reconcile_after_mutation(A);
 #endif
 #endif
+
+    // DQ-0149 K4: the whole area is applied; the key index follows.
+    dottalk::keys::index_after_write(A, ctx.key_changes);
+    ctx.key_changes.clear();
 
     tb.clear();
     dottalk::table::set_dirty(area0, false);

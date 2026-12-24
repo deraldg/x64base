@@ -17,8 +17,16 @@
 #include "common/path_resolver.hpp"
 #include "xindex/lmdb_key.hpp"
 
-#if DOTTALK_HAS_XINDEX
+// The key index lives in LMDB where the build has it. A build with the index
+// layer but no LMDB (DOTTALK_INDEX_MODE=LEGACY, the nolmdb ODBC driver) or no
+// index layer at all reads the table instead (DQ-0149 K4).
+#if DOTTALK_HAS_XINDEX && DOTTALK_WITH_INDEX
+#define KEYIDX_LMDB 1
 #include "xindex/lmdb_backend.hpp"
+#include "xindex/lmdb_map_growth.hpp"
+#include <lmdb.h>
+#else
+#define KEYIDX_LMDB 0
 #endif
 
 #include <algorithm>
@@ -27,6 +35,7 @@
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <mutex>
 #include <sstream>
 
 namespace fs = std::filesystem;
@@ -238,11 +247,67 @@ fs::path index_dir(const xbase::DbArea& A, const KeyDef& k)
     return index_root_for_dbf(fs::path(A.filename())) / k.name;
 }
 
+#if KEYIDX_LMDB
+namespace {
+
+// Every row of a key index in ONE write transaction (DQ-0149 K4, 2026-12-23 PT).
+// LmdbBackend::upsert commits a transaction per call, which made the first
+// check on a 1M-row table take 154 s (cloud Linux). The env is LmdbBackend's
+// own layout: the unnamed database, MDB_DUPSORT | MDB_DUPFIXED, the record
+// number as lmdbkey::encode_recno's 8 bytes. The map is sized for the rows
+// first, and grows (OI-076) if that was not enough.
+bool bulk_put(const fs::path& dir, const std::map<std::vector<std::uint8_t>, std::vector<std::uint64_t>>& rows,
+              std::string& err)
+{
+    MDB_env* env = nullptr;
+    if (mdb_env_create(&env) != MDB_SUCCESS || !env) { err = "cannot create an LMDB env for " + dir.string(); return false; }
+    struct EnvGuard { MDB_env* e; ~EnvGuard() { if (e) mdb_env_close(e); } } guard{env};
+    (void)mdb_env_set_mapsize(env, 0);
+    (void)mdb_env_set_maxdbs(env, 128);
+    if (mdb_env_open(env, dir.string().c_str(), MDB_NOTLS, 0664) != MDB_SUCCESS) {
+        err = "cannot open the key index at " + dir.string();
+        return false;
+    }
+    std::uint64_t want = 1024ull * 1024ull;
+    for (const auto& [key, recs] : rows) want += (key.size() + xindex::lmdbkey::kRecnoLen + 32u) * 2u * recs.size();
+    MDB_envinfo info{};
+    if (mdb_env_info(env, &info) == MDB_SUCCESS && static_cast<std::uint64_t>(info.me_mapsize) < want)
+        (void)mdb_env_set_mapsize(env, static_cast<size_t>(want));
+    for (int attempt = 0; attempt < 8; ++attempt) {
+        MDB_txn* txn = nullptr;
+        if (xindex::lmdb_begin_txn(env, 0, &txn) != MDB_SUCCESS || !txn) { err = "cannot begin a write on " + dir.string(); return false; }
+        MDB_dbi dbi = 0;
+        int rc = mdb_dbi_open(txn, nullptr, MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED, &dbi);
+        unsigned char rb[xindex::lmdbkey::kRecnoLen];
+        for (auto it = rows.begin(); rc == MDB_SUCCESS && it != rows.end(); ++it) {
+            for (const auto r : it->second) {
+                xindex::lmdbkey::encode_recno(r, rb);
+                MDB_val k{it->first.size(), const_cast<std::uint8_t*>(it->first.data())};
+                MDB_val v{sizeof rb, rb};
+                rc = mdb_put(txn, dbi, &k, &v, 0);
+                if (rc != MDB_SUCCESS) break;
+            }
+        }
+        if (rc == MDB_SUCCESS) rc = mdb_txn_commit(txn);
+        else mdb_txn_abort(txn);
+        if (rc == MDB_SUCCESS) return true;
+        if (rc != MDB_MAP_FULL || !xindex::lmdb_grow_map(env, "key index build", dir.string())) {
+            err = std::string("key index build failed: ") + mdb_strerror(rc);
+            return false;
+        }
+    }
+    err = "key index build failed: the map kept filling";
+    return false;
+}
+
+} // namespace
+#endif
+
 bool build_index(xbase::DbArea& A, const KeyDef& k, KeyReport& rep, std::string& err)
 {
     rep = KeyReport{};
     rep.key = k;
-#if DOTTALK_HAS_XINDEX
+#if KEYIDX_LMDB
     if (part_fields(A, k).empty()) { err = "key " + k.name + " names a field the table does not have"; return false; }
     const fs::path dir = index_dir(A, k);
     std::error_code ec;
@@ -254,21 +319,28 @@ bool build_index(xbase::DbArea& A, const KeyDef& k, KeyReport& rep, std::string&
     std::map<std::vector<std::uint8_t>, std::vector<std::uint64_t>> seen;
     std::map<std::vector<std::uint8_t>, std::string> text;
     try {
-        xindex::LmdbBackend be;
-        if (!be.open(dir.string())) { err = "cannot open the key index at " + dir.string(); return false; }
-        be.rebuild();
+        {
+            // The backend empties the env (and owns its layout); the rows go
+            // in below in one write transaction (bulk_put).
+            xindex::LmdbBackend be;
+            if (!be.open(dir.string())) { err = "cannot open the key index at " + dir.string(); return false; }
+            be.rebuild();
+            be.close();
+        }
         const std::uint64_t n = A.recCount64();
         for (std::uint64_t r = 1; r <= n; ++r) {
             if (!A.gotoRec64(r) || !A.readCurrent()) continue;
             std::vector<std::uint8_t> key;
             if (!record_key(A, k, key)) { ++rep.null_rows; continue; }
             ++rep.rows;
-            be.upsert(key, r);
             auto& v = seen[key];
             if (v.empty()) text[key] = record_key_text(A, k);
             v.push_back(r);
         }
-        be.close();
+        if (!bulk_put(dir, seen, err)) {
+            if (keep) { A.gotoRec64(keep); A.readCurrent(); }
+            return false;
+        }
     } catch (const std::exception& e) {
         err = std::string("key index build failed: ") + e.what();
         if (keep) { A.gotoRec64(keep); A.readCurrent(); }
@@ -295,7 +367,7 @@ bool check_key(xbase::DbArea& A, const KeyDef& k, KeyReport& rep, std::string& e
 {
     rep = KeyReport{};
     rep.key = k;
-#if DOTTALK_HAS_XINDEX
+#if KEYIDX_LMDB
     const fs::path dir = index_dir(A, k);
     if (!stamp_matches(dir, k, A)) {
         // Missing or stale (the table changed since the build): rebuild; the
@@ -419,16 +491,44 @@ void restore_cursor(xbase::DbArea& A, std::uint64_t keep)
     if (keep && keep <= A.recCount64()) { A.gotoRec64(keep); A.readCurrent(); }
 }
 
+#if !KEYIDX_LMDB
+// A build without LMDB has no key index on disk. Reading the whole table on
+// every write would make each write cost a table scan, so the holders of each
+// key are kept in memory per table and key, with the table's fingerprint
+// (rows, bytes, write time) when they were read. A write that passes the check
+// moves its keys in the copy and stamps it again (index_after_write); any
+// other change to the table changes the fingerprint and the next write reads
+// the table again. One copy per process, shared by its connections.
+struct ScanCacheEntry {
+    std::string stamp;
+    std::map<std::vector<std::uint8_t>, std::vector<std::uint64_t>> holders;
+};
+std::map<std::string, ScanCacheEntry>& scan_cache()
+{
+    static std::map<std::string, ScanCacheEntry> c;
+    return c;
+}
+std::mutex& scan_cache_mutex()
+{
+    static std::mutex m;
+    return m;
+}
+std::string scan_cache_id(const xbase::DbArea& A, const KeyDef& k)
+{
+    return index_dir(A, k).string();
+}
+#endif
+
 // Who holds `key` now, from the index (fresh, or rebuilt first) or a scan.
 struct Holders {
     bool fresh_index = false;   // the index matched its stamp (or was rebuilt)
-    std::map<std::vector<std::uint8_t>, std::vector<std::uint64_t>> scan;   // no-LMDB build
-    bool scanned = false;
+    bool scanned = false;       // no-LMDB build: the holders are scan_cache()[cache_id]
+    std::string cache_id;
 };
 
 bool prepare_holders(xbase::DbArea& A, const KeyDef& k, Holders& h, std::string& err)
 {
-#if DOTTALK_HAS_XINDEX
+#if KEYIDX_LMDB
     const fs::path dir = index_dir(A, k);
     if (!stamp_matches(dir, k, A)) {
         KeyReport rep;
@@ -438,13 +538,30 @@ bool prepare_holders(xbase::DbArea& A, const KeyDef& k, Holders& h, std::string&
     return true;
 #else
     (void)err;
+    // No LMDB: the holders come from a read of the table, kept for the next
+    // write while the table's fingerprint is unchanged (scan_cache above).
+    // holders_of reads the kept copy in place, so a write costs a lookup.
+    const std::string id = scan_cache_id(A, k);
+    const std::string stamp = stamp_line(k, A);
+    h.cache_id = id;
+    h.scanned = true;
+    h.fresh_index = true;
+    {
+        std::lock_guard<std::mutex> lock(scan_cache_mutex());
+        auto it = scan_cache().find(id);
+        if (it != scan_cache().end() && it->second.stamp == stamp) return true;
+    }
+    std::map<std::vector<std::uint8_t>, std::vector<std::uint64_t>> held;
+    const std::uint64_t keep = A.recno64();
     const std::uint64_t n = A.recCount64();
     for (std::uint64_t r = 1; r <= n; ++r) {
         if (!A.gotoRec64(r) || !A.readCurrent()) continue;
         std::vector<std::uint8_t> key;
-        if (row_key(A, k, RowValues{}, key)) h.scan[key].push_back(r);
+        if (row_key(A, k, RowValues{}, key)) held[key].push_back(r);
     }
-    h.scanned = true;
+    if (keep) { A.gotoRec64(keep); A.readCurrent(); }
+    std::lock_guard<std::mutex> lock(scan_cache_mutex());
+    scan_cache()[id] = ScanCacheEntry{stamp, std::move(held)};
     return true;
 #endif
 }
@@ -453,12 +570,17 @@ bool holders_of(xbase::DbArea& A, const KeyDef& k, Holders& h, const std::vector
                 std::vector<std::uint64_t>& recs, std::string& err)
 {
     recs.clear();
+#if !KEYIDX_LMDB
     if (h.scanned) {
-        auto it = h.scan.find(key);
-        if (it != h.scan.end()) recs = it->second;
+        std::lock_guard<std::mutex> lock(scan_cache_mutex());
+        auto c = scan_cache().find(h.cache_id);
+        if (c == scan_cache().end()) return true;
+        auto it = c->second.holders.find(key);
+        if (it != c->second.holders.end()) recs = it->second;
         return true;
     }
-#if DOTTALK_HAS_XINDEX
+#endif
+#if KEYIDX_LMDB
     try {
         xindex::LmdbBackend be;
         const fs::path dir = index_dir(A, k);
@@ -567,10 +689,15 @@ bool check_writes(xbase::DbArea& A, const std::vector<RowWrite>& writes,
         bool probed = false;
         Holders h;
         // Whether the index is current, for the re-stamp after the write.
-#if DOTTALK_HAS_XINDEX
+#if KEYIDX_LMDB
         const bool was_fresh = stamp_matches(index_dir(A, k), k, A);
 #else
-        const bool was_fresh = false;
+        bool was_fresh = false;
+        {
+            std::lock_guard<std::mutex> lock(scan_cache_mutex());
+            auto c = scan_cache().find(scan_cache_id(A, k));
+            was_fresh = c != scan_cache().end() && c->second.stamp == stamp_line(k, A);
+        }
 #endif
         std::map<std::vector<std::uint8_t>, std::uint64_t> in_write;
         for (const auto& it : items) {
@@ -620,7 +747,7 @@ bool check_writes(xbase::DbArea& A, const std::vector<RowWrite>& writes,
 
 void index_after_write(xbase::DbArea& A, const std::vector<KeyChange>& changes)
 {
-#if DOTTALK_HAS_XINDEX
+#if KEYIDX_LMDB
     // Group by key: apply the moves, then one stamp.
     std::map<std::string, std::vector<const KeyChange*>> by;
     std::map<std::string, KeyDef> defs;
@@ -649,7 +776,30 @@ void index_after_write(xbase::DbArea& A, const std::vector<KeyChange>& changes)
         if (!st) { st.close(); fs::remove(dir / "stamp.txt", ec); }
     }
 #else
-    (void)A; (void)changes;
+    // The in-memory copy follows the write the same way the index does.
+    std::map<std::string, std::vector<const KeyChange*>> by;
+    std::map<std::string, KeyDef> defs;
+    for (const auto& c : changes) { by[c.key.name].push_back(&c); defs[c.key.name] = c.key; }
+    std::lock_guard<std::mutex> lock(scan_cache_mutex());
+    for (auto& [name, list] : by) {
+        const KeyDef& k = defs[name];
+        auto it = scan_cache().find(scan_cache_id(A, k));
+        if (it == scan_cache().end()) continue;
+        auto& held = it->second.holders;
+        for (const KeyChange* c : list) {
+            if (!c->recno) continue;
+            if (c->before) {
+                auto h = held.find(*c->before);
+                if (h != held.end()) {
+                    auto& v = h->second;
+                    v.erase(std::remove(v.begin(), v.end(), c->recno), v.end());
+                    if (v.empty()) held.erase(h);
+                }
+            }
+            if (c->after) held[*c->after].push_back(c->recno);
+        }
+        it->second.stamp = stamp_line(k, A);
+    }
 #endif
 }
 
