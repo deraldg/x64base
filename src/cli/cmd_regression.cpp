@@ -339,6 +339,7 @@ enum class RegressionValidator {
     ForDollarListV1,     // 2026-12-15 $ operator, unknown characters refuse, LIST FIELDS/clauses
     CountEvalRefuseV1,   // 2026-12-15 COUNT refuses a predicate it cannot evaluate
     EmptyTableNavV1,     // 2026-12-21 GO / TOP / BOTTOM / DISPLAY on a table with no records (DQ-0240)
+    IfSharedTestV1,      // 2026-12-23 IF uses the row test COUNT FOR uses (AIF-117)
     IfFieldCompareV1,    // 2026-12-23 IF A = B compares two fields by value (AIF-117)
     BlankLogicalV1,      // 2026-12-23 a blank logical equals .F. in the native commands (AIF-117)
     DoubleConditionV1,   // 2026-12-23 FOR reads the whole value of a double (B) field (AIF-117)
@@ -2514,9 +2515,18 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         true
     },
     {
+        "IF_SHARED_TEST",
+        "if_shared_test_regression.dts",
+        "IF, WHILE AND UNTIL USE THE ROW TEST COUNT FOR USES (AIF-117, 2026-12-23 PT). They had an evaluator of their own, which skipped signs and operators it did not know: IF A = -5 was true when A was 5, IF A - 4 = 1 and IF 1 + 1 = 2 were untrue, IF NOFIELD = 5 was silently untrue, and IF A IN (5,9) stopped with an error. The adapter now calls cli::scan::RowMatcher (DQ-0208) the way LIST does; SIMPLEBROWSER and BROWSE FOR do too. NULL keeps the answers it had: neither = nor <> is taken. IfSharedTestV1 grades eight exact blocks: I1 to I3 the same 21 conditions on three rows; I4 COUNT FOR on them, equal to the number of yes answers; I5 a condition that cannot be evaluated reports it; I6 text ignores case; I7 WHILE, UNTIL and BROWSE FOR with a sign; I8 no table open. NOT CLAIMED: WHERE's own syntax check, which still uses the older evaluator, and .5 without a leading 0, which FOR and IF refuse. Disk sandbox (dbf/sandbox), ISFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IfSharedTestV1,
+        true
+    },
+    {
         "IF_FIELD_COMPARE",
         "if_field_compare_regression.dts",
-        "IF BETWEEN TWO FIELDS COMPARES THEIR VALUES (AIF-117, found 2026-12-23 PT). IF A = B compared the value of A with the text B, so it was untrue when both held 5 while IF A < B was true; IF (A = B) and IF .NOT. A = B stopped with an error. COUNT FOR A = B and ? A = B were right. A bare word on the right that names a field of the current table is now that field, and the two compare as FOR compares them; any other bare word is text as before. IfFieldCompareV1 grades eight exact blocks: F1 and F2 number, double, character, date and logical fields on two rows; F3 AND / OR / NOT / parentheses; F4 words that name no field, and quoted text; F5 NULL; F6 WHILE and UNTIL; F7 a field named F against .F.; F8 COUNT FOR on the same questions. NOT CLAIMED: IF with arithmetic or a minus sign, which drops it. Disk sandbox (dbf/sandbox), FCFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "IF BETWEEN TWO FIELDS COMPARES THEIR VALUES (AIF-117, found 2026-12-23 PT). IF A = B compared the value of A with the text B, so it was untrue when both held 5 while IF A < B was true; IF (A = B) and IF .NOT. A = B stopped with an error. COUNT FOR A = B and ? A = B were right. A bare word on the right that names a field of the current table is now that field, and the two compare as FOR compares them; any other bare word is text as before. IfFieldCompareV1 grades eight exact blocks: F1 and F2 number, double, character, date and logical fields on two rows; F3 AND / OR / NOT / parentheses; F4 words that name no field, and quoted text; F5 NULL; F6 WHILE and UNTIL; F7 a field named F against .F.; F8 COUNT FOR on the same questions. Signs and arithmetic are IF_SHARED_TEST's. Disk sandbox (dbf/sandbox), FCFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::IfFieldCompareV1,
@@ -10225,6 +10235,142 @@ bool validate_scope_order(const RegressionSpec& spec, const std::string& transcr
     }
     std::cout << "SCOPE_ORDER: PASS -- REST, NEXT n and WHILE start at the current row's place\n"
                  "  in the index order for REPLACE and DELETE; physical order is unchanged.\n";
+    return true;
+}
+
+// IF_SHARED_TEST (2026-12-23 PT, AIF-117): IF, WHILE and UNTIL answer as COUNT
+// FOR does, signs and arithmetic included.
+bool validate_if_shared_test(const RegressionSpec&, const std::string& transcript)
+{
+    const char* L = "IF_SHARED_TEST";
+    static constexpr std::array<const char*, 21> i1{{
+        "A = -5 : no",
+        "A > -5 : yes",
+        "A <> -5 : yes",
+        "NN = -1 : no",
+        "X = -0.5 : no",
+        "A - 4 = 1 : yes",
+        "A * 2 = 10 : yes",
+        "A + 0 = B : yes",
+        "A = B - 1 : no",
+        "(A - 4) = 1 : yes",
+        "-A = 5 : no",
+        "C = \"x-y\" : no",
+        "A IN (5,9) : yes",
+        "NN IS NULL : no",
+        "NN <> 5 : no",
+        ".NOT. NN = 5 : no",
+        "L1 = .F. : no",
+        "!L1 : no",
+        "LEFT(C,1) = \"s\" : yes",
+        "D1 = CTOD(\"2026-01-02\") : yes",
+        "A = 5 .AND. B = 5 : yes"}};
+    static constexpr std::array<const char*, 21> i2{{
+        "A = -5 : no",
+        "A > -5 : yes",
+        "A <> -5 : yes",
+        "NN = -1 : no",
+        "X = -0.5 : no",
+        "A - 4 = 1 : no",
+        "A * 2 = 10 : no",
+        "A + 0 = B : no",
+        "A = B - 1 : yes",
+        "(A - 4) = 1 : no",
+        "-A = 5 : no",
+        "C = \"x-y\" : no",
+        "A IN (5,9) : yes",
+        "NN IS NULL : yes",
+        "NN <> 5 : no",
+        ".NOT. NN = 5 : no",
+        "L1 = .F. : yes",
+        "!L1 : yes",
+        "LEFT(C,1) = \"s\" : no",
+        "D1 = CTOD(\"2026-01-02\") : no",
+        "A = 5 .AND. B = 5 : no"}};
+    static constexpr std::array<const char*, 21> i3{{
+        "A = -5 : yes",
+        "A > -5 : no",
+        "A <> -5 : no",
+        "NN = -1 : yes",
+        "X = -0.5 : yes",
+        "A - 4 = 1 : no",
+        "A * 2 = 10 : no",
+        "A + 0 = B : no",
+        "A = B - 1 : no",
+        "(A - 4) = 1 : no",
+        "-A = 5 : yes",
+        "C = \"x-y\" : yes",
+        "A IN (5,9) : no",
+        "NN IS NULL : no",
+        "NN <> 5 : yes",
+        ".NOT. NN = 5 : yes",
+        "L1 = .F. : yes",
+        "!L1 : yes",
+        "LEFT(C,1) = \"s\" : no",
+        "D1 = CTOD(\"2026-01-02\") : no",
+        "A = 5 .AND. B = 5 : no"}};
+    static constexpr std::array<const char*, 21> i4{{
+        "1",
+        "2",
+        "2",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "2",
+        "1",
+        "1",
+        "1",
+        "2",
+        "2",
+        "1",
+        "1",
+        "1"}};
+    static constexpr std::array<const char*, 4> i5{{
+        "IF error: unknown field 'NOFIELD'",
+        "IF error: Unexpected token",
+        "IF error: unknown field 'NOFIELD'",
+        "A = 5 : yes"}};
+    static constexpr std::array<const char*, 5> i6{{
+        "C = \"abc\" : yes",
+        "C = \"ABC\" : yes",
+        "C = abc : yes",
+        "\"abc\" = C : yes",
+        "C <> \"abc\" : no"}};
+    static constexpr std::array<const char*, 9> i7{{
+        "WHILE: buffering body. Type ENDWHILE to execute loop.",
+        "WHILE on row",
+        "3",
+        "ENDWHILE: executed 1 iteration(s) over 2 line(s).",
+        "UNTIL: buffering body. Type ENDUNTIL to execute loop.",
+        "UNTIL on row",
+        "2",
+        "ENDUNTIL: executed 1 iteration(s) over 2 line(s).",
+        "; TUPLE:    3 |    -5.00 |    -7.50 | -0.5     | x-y        |   |    -1 |"}};
+    static constexpr std::array<const char*, 6> i8{{
+        "1 = 1 : yes",
+        "2 > 3 : no",
+        "-1 < 0 : yes",
+        "1 + 1 = 2 : yes",
+        ".T. .AND. .F. : no",
+        "EOF() : yes"}};
+    if (!require_exact_transcript_block(transcript, L, "IS-I1", i1) ||
+        !require_exact_transcript_block(transcript, L, "IS-I2", i2) ||
+        !require_exact_transcript_block(transcript, L, "IS-I3", i3) ||
+        !require_exact_transcript_block(transcript, L, "IS-I4", i4) ||
+        !require_exact_transcript_block(transcript, L, "IS-I5", i5) ||
+        !require_exact_transcript_block(transcript, L, "IS-I6", i6) ||
+        !require_exact_transcript_block(transcript, L, "IS-I7", i7) ||
+        !require_exact_transcript_block(transcript, L, "IS-I8", i8)) {
+        return false;
+    }
+    std::cout << "IF_SHARED_TEST: PASS -- IF, WHILE and UNTIL answer as COUNT FOR does, with signs\n"
+                 "  and arithmetic; a condition that cannot be evaluated says so.\n";
     return true;
 }
 
@@ -18939,6 +19085,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_for_null(transcript);
         case RegressionValidator::EmptyTableNavV1:
             return validate_empty_table_nav(spec, transcript);
+        case RegressionValidator::IfSharedTestV1:
+            return validate_if_shared_test(spec, transcript);
         case RegressionValidator::IfFieldCompareV1:
             return validate_if_field_compare(spec, transcript);
         case RegressionValidator::BlankLogicalV1:

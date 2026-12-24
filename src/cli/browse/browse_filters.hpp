@@ -14,19 +14,19 @@
 namespace xbase { class DbArea; }
 
 // Forward decl to avoid heavy includes here.
-namespace where_eval { struct CacheEntry; }
+namespace cli::scan { class RowMatcher; }
 
 namespace dottalk::browse::filters {
 
 struct ForProgram {
-    // If compiled via where_eval; null if compile failed or empty expr.
-    std::shared_ptr<const where_eval::CacheEntry> prog;
+    // The FOR test LIST and SCAN use; null when there is no FOR.
+    std::shared_ptr<cli::scan::RowMatcher> prog;
     // Always keep the original (possibly implicit) FOR text for simple fallback.
     std::string original_expr;
 };
 
 // Compile the FOR expression; empty/invalid → prog == nullptr (fallback may still run).
-ForProgram compile_for(const std::string& expr, const ::xbase::DbArea& area);
+ForProgram compile_for(const std::string& expr, ::xbase::DbArea& area);
 
 // Visibility check used by BROWSE:
 //  - respects SET DELETED (caller passes deleted_on)
