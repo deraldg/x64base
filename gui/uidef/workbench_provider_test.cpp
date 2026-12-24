@@ -123,6 +123,19 @@ int main() {
             require(inner == 2, "seam call from the worker");
         }
 
+        {
+            // The default form's table (DESCRIBE step D5) through the seam: the
+            // area the session already has answers, and stays open.
+            command("SET PATH DBF " + root.string());
+            const auto names = provider->tables();
+            require(names.size() == 1 && names[0] == "PEOPLE", "tables() through the seam");
+            const auto t = provider->open_table("people");
+            require(t.error.empty() && t.slot == slot, "open_table answers with the session's area: " + t.error);
+            provider->close_table(t.slot);
+            require(command("BROWSE").table.open, "close_table leaves the session's area open");
+            require(!provider->open_table("NOPE").error.empty(), "a table that is not there is refused");
+        }
+
         // Staged edit through the seam = the Workbench's own write path: the
         // session sees it pending, rollback clears it, commit writes it.
         auto f = provider->edit_begin(slot, 7, "NAME");

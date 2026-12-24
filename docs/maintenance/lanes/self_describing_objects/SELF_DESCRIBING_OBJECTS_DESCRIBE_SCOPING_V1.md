@@ -59,7 +59,7 @@ hand-edited). DESCRIBE gives every UI a correct *default*. UIDEF stays the
 override layer for screens a person designs. We already have both halves.
 That is why this is realistic and not just a nice idea.
 
-## 0b. Status (refreshed 2026-12-22 PT)
+## 0b. Status (refreshed 2026-12-24 PT)
 
 Owner rulings: D-a..D-l approved 2026-12-14 7:04 PM PT; phase U ("unify")
 rulings U-a..U-h approved 2026-12-14 8:56 PM PT ("yes on all, but protect our
@@ -88,14 +88,17 @@ self-describing objects". Phase U scope and its rulings:
 | D4, functions | `DESCRIBE FUNCTION <name> [AS JSON]`: declared argument and result types, result width with its rule, for every built-in function; DEFFN names too. Owner go for D4 2026-12-22 PT ("Start with functions"). PR open, not merged at the time of writing | `src/cli/expr/function_signature.cpp`, `src/cli/describe_function.cpp` | `DESCRIBE` DS-T5 and DS-T6; ctest `dottalkpp_function_signature_test`; cloud only so far, DEFFN names not run |
 | D4, queries | `DESCRIBE EXPR <expression>` (reads the field list, no row) and `DESCRIBE SQLSEL SELECT ...` (runs the query, drops its rows; FIT works on it). PR open, not merged at the time of writing | `src/cli/expr/expression_type.cpp`, `src/cli/describe_query.cpp` | `DESCRIBE` DS-T7 to DS-T11, `DESCRIBE_STORED` DSS-T10; ctest `dottalkpp_expression_type_test`; cloud only so far |
 | D4, catalog | SYSFUNC columns `ARG_TYPES`, `RES_TYPE`, `WIDTH_RULE`, `DETERMIN`, written by `metacollect` from the same declared types; table reloaded, 82 to 87 functions. PR open, not merged at the time of writing | `src/meta/metacollect.cpp`, `SYSFUNC_SEED_v1.dts` | ctest `dottalkpp_function_signature_test` compares every row; cloud only so far |
+| D5, wx | the default form: any table gets a window made at run time from DESCRIBE, no UIDEF and no rebuild; rows in the shared grid, the selected row under them as a record form laid out by FIT's rule; read-only. The Cascade app opens it from its Tables menu, in-process and over `x64base_sqld`. Owner go 2026-12-24 PT ("yes and yes", "begin") | `gui/uidef/uidef_form.cpp`; `Provider::tables` / `open_table` / `close_table` in `uidef_data.hpp` | ctests `uidef_form_test`, `uidef_data_local_test`, `uidef_two_client_test` S0; cloud only so far |
 
 Ruled to stay as they are: LIST and DISPLAY print raw values (U-ruling);
 FIELDMGR SHOW is engine core and untouched (U-g).
 
-**Not built** (section 7; each needs an owner "go"): D3b the TUIs and the
-generated ArcticTalk Workbench (house GUI, owner 2026-12-15 5:44 PM PT) read
-`FIT` instead of their own layout; D5 UIDEF inheriting from
-DESCRIBE (a default form with no UIDEF).
+D3b is built too: the TUI browse grid and the ArcticTalk Workbench size
+themselves with FIT (DEV-51 section 5).
+
+**Not built** (section 7; each needs an owner "go"): the rest of D5, which is
+editing in the default form, the same form in the Tk, HTML and cell renderers,
+and UIDEF inheriting from DESCRIBE.
 
 **Open items** (2026-12-15)
 - Report defects recorded in `FIELD_REPORTS`: DBAREA names only C N D L M and

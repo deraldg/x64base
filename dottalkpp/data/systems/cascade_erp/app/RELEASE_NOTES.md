@@ -7,6 +7,14 @@ version; the engine inside it keeps its own ("beta 1.e").
 
 ## Unreleased (version not bumped yet)
 
+- Tables menu (AIF-201 D5; owner 2026-12-24: "yes and yes", "begin"): "Open a
+  table..." (Ctrl+T) lists every table in the database and opens a form for the
+  one you pick, also for a table no screen was designed for. The rows are on
+  top, 200 at a time, and the selected row is below with its captions, formats,
+  help and whole memos. It is read-only and works in-process and with -Server;
+  over a server it reaches the first 5,000 rows of a table and says so. Nothing
+  is generated or rebuilt: the form is made from the table's own description
+  (DESCRIBE). The designed screens are unchanged.
 - Add row marks the fields that need a value with `*` and shows a field's
   default in its empty box (in-process mode; a server does not send the rules).
   A missing value is refused in one plain sentence. The message after Commit

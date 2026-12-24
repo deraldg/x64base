@@ -112,6 +112,7 @@ struct View {
     Cursor* stream = nullptr;
     std::size_t rows = 20;
     int lead = 0;          // leading columns now on screen (Record, State)
+    std::vector<std::vector<std::string>> text;   // Options::keep_text
 };
 std::map<wxListCtrl*, View> g_view;
 
@@ -382,6 +383,7 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
     View& view = g_view[grid];
     view.stream = &s;
     view.rows = max_rows;
+    view.text.clear();
     grid->DeleteAllItems();
     if (!visible(grid)) { g_pending[grid] = Pending{&s, max_rows}; return; }
     g_pending.erase(grid);
@@ -493,6 +495,10 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
         for (std::size_t c = (lead == 0 ? 1 : 0); c < t.values.size(); ++c)
             grid->SetItem(i, lead + static_cast<int>(c),
                           wxString::FromUTF8(shown(c, t.values[c]).c_str()));
+        if (view.opts.keep_text) {
+            view.text.emplace_back();
+            for (std::size_t c = 0; c < t.values.size(); ++c) view.text.back().push_back(shown(c, t.values[c]));
+        }
         ++row;
     }
     if (keep) {
@@ -515,6 +521,20 @@ void set_options(wxListCtrl* grid, const Options& options) {
     v.lead = 0;
     Provider* data = data_of(grid);
     if (v.stream && data) fill(grid, *v.stream, v.rows, *data);
+}
+
+std::vector<ShownField> record_text(wxListCtrl* grid, long row) {
+    std::vector<ShownField> out;
+    const auto v = g_view.find(grid);
+    const auto cols = g_grid_cols.find(grid);
+    if (v == g_view.end() || cols == g_grid_cols.end() || row < 0 ||
+        row >= static_cast<long>(v->second.text.size())) return out;
+    const auto& text = v->second.text[static_cast<std::size_t>(row)];
+    for (std::size_t c = 0; c < text.size() && c < cols->second.size(); ++c) {
+        const auto& tc = cols->second[c];
+        out.push_back({tc.field.empty() ? tc.name : tc.field, text[c]});
+    }
+    return out;
 }
 
 long page_to(wxListCtrl* grid, std::size_t skip) {
@@ -621,7 +641,9 @@ void status_follow(wxFrame* f) {
     };
     g_after_fill = [f] {
         for (const auto& b : g_bound)
-            if (visible(b.grid)) { status_from(f, b, true); return; }
+            // This window's own grids only: a default form (uidef_form.cpp) is
+            // another window over a table this one may be showing.
+            if (wxGetTopLevelParent(b.grid) == f && visible(b.grid)) { status_from(f, b, true); return; }
     };
     f->Bind(wxEVT_NOTEBOOK_PAGE_CHANGED, [f](wxBookCtrlEvent& e) {
         e.Skip();

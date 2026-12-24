@@ -30,7 +30,7 @@
 //    code the app runs, not a re-write) as A and B, a plain XWP connection R
 //    that reads what is committed, and the Workbench Metadata page's reader
 //    (inspect_metadata_server) as a fourth client.
-// 4. Scenarios S1..S7 print "STEP <name> <ms> ms: <what happened>". Checks
+// 4. Scenarios S0..S7 print "STEP <name> <ms> ms: <what happened>". Checks
 //    cover what the contract claims (FAIL lines). What the contract leaves
 //    open is printed as "FINDING" and does not fail the run.
 // 5. After the server stops, the CLI SEEKs the changed key through the tag,
@@ -308,6 +308,30 @@ void scenarios(const Scratch& s) {
     App B("B", server, "member.ai.wbclientb", s.token_b);
     const auto na = A.refresh(), nb = B.refresh();
     check(na > 1 && na == nb, "both grids read " + std::to_string(na) + " / " + std::to_string(nb) + " customers");
+    // S0: the default form's table (DESCRIBE step D5): any table the server
+    // has, opened beside the app's own grids and never in place of one.
+    {
+        Step st("S0 A opens a table its document does not name");
+        const auto names = A.p->tables();
+        check(names.size() > 20 && std::is_sorted(names.begin(), names.end(), [](std::string x, std::string y) {
+                  for (auto* v : {&x, &y}) for (char& c : *v) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+                  return x < y; }), "S0 the server's tables, sorted: " + std::to_string(names.size()));
+        check(!A.p->open_table("NOPE").error.empty(), "S0 a table the server has not is refused");
+        const auto t = A.p->open_table("cascade_customers");
+        const auto u = A.p->open_table(kTable);
+        check(t.error.empty() && t.table == kTable && t.slot != 1 && t.slot != u.slot,
+              "S0 it opens under the server's spelling, in a slot of its own: " + t.error);
+        {
+            auto form = A.p->cursor(t.spec, t.slot, "");
+            const auto page = form->page_from(1, 2);
+            check(page.size() == 2 && page[0].values == A.rows[1].values, "S0 its second page starts at row 2");
+            check(!A.p->describe(t.slot).empty() && form->reach() == 5000, "S0 it describes itself and says its reach");
+        }
+        A.p->close_table(t.slot);
+        A.p->close_table(u.slot);
+        check(A.p->describe(t.slot).empty() && !A.p->describe(1).empty(), "S0 closing it leaves the app's grid open");
+        st.say(std::to_string(names.size()) + " tables listed");
+    }
     // The first customer by key is the row both apps work on.
     const auto first = R.c.query(std::string("SELECT ") + kKey + " FROM " + kTable + " ORDER BY " + kKey, 1);
     check(first.ok() && !first.rows.empty(), "reader finds the first customer");

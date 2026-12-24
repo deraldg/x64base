@@ -290,6 +290,7 @@ Each step landed as its own PR (`git log --oneline --grep=AIF-201`).
 | TUI browse grid | column widths from `fit()` | D3b |
 | house GUI (ArcticTalk Workbench, `gui/uidef`) | captions, formats, hidden, align, widths; grid and record view sized with FIT | D3 |
 | Cascade ERP sample app | captions and display domains on every table and view; its UIDEF stream grids read DESCRIBE | D5a |
+| the default form (Cascade app, Tables menu) | everything: a table with no designed screen gets one from its description alone, read-only | D5 |
 
 What does NOT change: **LIST, SMARTLIST and DISPLAY stay raw** (ruling U-b:
 field names as headers, stored data -- the VFP split); **FIELDMGR SHOW is
@@ -338,8 +339,9 @@ Not built (each needs an owner go):
 
 - **D4, the rest** -- `FUNCTION`, `EXPR`, `SQLSEL` and the SYSFUNC type columns
   are built. `ORDER` and `WORKSPACE` are refused by name and not scheduled.
-- **D5 in full** -- UIDEF inheriting from DESCRIBE, a default form for a table
-  with no UIDEF. Only the Cascade sample app (D5a) reads DESCRIBE so far.
+- **D5, the rest** -- the wx default form is built and read-only. Editing in it,
+  the same form in the Tk, HTML and cell renderers, and UIDEF inheriting from
+  DESCRIBE are not.
 - **`LOCALE <id>`** is in the scoping doc's proposed syntax, not the command;
   **lookups** (ruling D-i, hint only) are in the proposed answer shape, not the
   stored properties.

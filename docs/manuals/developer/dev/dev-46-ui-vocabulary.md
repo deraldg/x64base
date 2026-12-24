@@ -6,8 +6,8 @@ title: "UI Vocabulary: the Industry Names We Use"
 status: DRAFT
 review: PENDING
 anchor: null
-last_verified: 2026-12-14
-revision: 2 (owner 2026-12-14 "flesh it out in more detail": toolkit names, layout, state, dialog conventions)
+last_verified: 2026-12-24
+revision: 3 (owner 2026-12-24 "yes and yes": UI descriptors and renderers, section 1b)
 evidence_classes: [SOURCE, EXTERNAL]
 lane: self_describing_objects
 related_lanes: [AIF-120, AIF-201]
@@ -40,6 +40,32 @@ it but I would like the list in our references for dev."
    prose use the standard name.
 5. **"Frame" is never used alone.** It means four different things in the tools
    we touch (section 4). Say window, border, data frame, or iframe.
+
+## 1b. What the engine publishes, and what draws it
+
+Owner, 2026-12-24 ("yes and yes" to both names):
+
+> x64base publishes **UI descriptors** that any GUI client can render, and our
+> free house renderer is built on wx.
+
+| name | what it is | in the tree |
+| --- | --- | --- |
+| **UI descriptors** | the engine's description of a user interface, as data. Two kinds, and both keep their own names | UIDEF and DESCRIBE, below |
+| -- UIDEF | describes a **screen** somebody designed: which controls, bound to what, laid out how. A table of rows (DEV-22) | `gui/uidef/uidef.py`; documents are `.DBF` |
+| -- DESCRIBE | describes the **data**: each field's caption, format, width, alignment, help, and what is hidden. Read live from the table (DEV-51) | `DESCRIBE [<alias>] AS JSON`, XWP META kind 6 |
+| **renderer** | a program that reads UI descriptors and draws them with its own toolkit | below |
+| -- house renderer | wx, free with the house apps (Cascade sample app, ArcticTalk Workbench) | `gui/uidef/uidef_wx.py`, `uidef_grid.cpp`, `uidef_form.cpp` |
+| -- other renderers | Tk, HTML, character cell | `uidef_tk.py`, `uidef_html.py`, `uidef_text.py` |
+| **default form** | the screen a renderer makes for a table with no UIDEF, from DESCRIBE alone. In VFP it was AutoForm, in Access the one-click Form | `gui/uidef/uidef_form.hpp` (wx) |
+
+What a descriptor is not: a drawing. It names a control, a caption, a width in
+characters. It holds no lines, shapes or pixels, so "vector data" is the wrong
+picture for it, and each renderer is free to look like its own platform.
+
+Neighbours, for a reader who knows them: XAML and Qt Designer's `.ui` describe
+screens the way UIDEF does; OData's UI annotations and JSON Schema form
+generators describe data the way DESCRIBE does; Naked Objects and Django's admin
+make a screen from the data's own description, as the default form does.
 
 ## 2. The screen, outside in
 

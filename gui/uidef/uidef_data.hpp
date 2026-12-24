@@ -86,6 +86,18 @@ public:
     }
     // The table's current record (0 = none or not known).
     virtual std::uint64_t current_record() { return 0; }
+    // How many rows of a table page_from() can reach (0 = all of them). Over
+    // the server one read is capped, and SQLSEL has no OFFSET to go past it.
+    virtual std::size_t reach() const { return 0; }
+};
+
+// A table opened by name, for a form no document describes (default form).
+// error says why it could not be opened; spec is what cursor() takes.
+struct OpenTable {
+    std::string error;
+    std::string table;      // the table's own spelling
+    std::string spec;       // alias.*
+    int slot = -1;
 };
 
 // One field of one record, read for editing. error or reason says why not.
@@ -122,6 +134,19 @@ public:
                                            const std::string& anchor) = 0;
     // Back to the document's home: area 0, the document's anchor.
     virtual void home() = 0;
+    // The tables this provider's database holds, by name, sorted; and one of
+    // them opened for a form that is in no document (DESCRIBE step D5, the
+    // default form). A table the app already has open answers with that area,
+    // so its staged edits show and nothing is opened twice. Each open_table()
+    // that worked is paid back with one close_table(), which closes only what
+    // open_table() itself opened. Drop the table's cursors first.
+    virtual std::vector<std::string> tables() { return {}; }
+    virtual OpenTable open_table(const std::string& name) {
+        OpenTable t;
+        t.error = "This app cannot open " + name + ": its data source has no table list.";
+        return t;
+    }
+    virtual void close_table(int slot) { (void)slot; }
     // DESCRIBE for the table in slot: captions, formats, widths, hidden.
     virtual std::vector<cli::fielddisp::FieldDescription> describe(int slot) = 0;
 

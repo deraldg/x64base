@@ -40,6 +40,7 @@
 #include <filesystem>
 #include "cli/shell_commands.hpp"
 #include "workbench_table.hpp"
+#include "cli/output_router.hpp"
 #include "shell_api.hpp"              // shell_execute_line: the Workbench's DELETE route
 #include "cli/table_state.hpp"
 #include "cli/table_object.hpp"
@@ -251,6 +252,71 @@ public:
         if (!anchor_.empty()) relations_api::set_current_parent_name(anchor_);
         eng->selectArea(0);
     }
+
+#ifdef UIDEF_HOST_IN_TREE
+    // The default form's tables (DESCRIBE step D5): the .dbf files of the DBF
+    // path slot, which is where the host opened the document's own.
+    std::vector<std::string> tables() override {
+        namespace fs = std::filesystem;
+        std::map<std::string, std::string> found;   // by upper-case name
+        std::error_code ec;
+        for (fs::directory_iterator it(dottalk::paths::get_slot(dottalk::paths::Slot::DBF), ec), end;
+             !ec && it != end; it.increment(ec)) {
+            std::error_code type_ec;
+            if (!it->is_regular_file(type_ec) || upper(it->path().extension().string()) != ".DBF") continue;
+            const std::string stem = it->path().stem().string();
+            found.emplace(upper(stem), stem);
+        }
+        std::vector<std::string> out;
+        for (const auto& [key, name] : found) out.push_back(name);
+        return out;
+    }
+
+    // A table already open in some area answers with that area: a tuple spec
+    // names its table by alias, so a second area under the same alias would be
+    // ambiguous, and staged edits live in the area that made them. Otherwise
+    // the shell's own USE opens it (NOINDEX: physical order, index kept for
+    // upkeep), so there is one way a table is opened.
+    uidef::data::OpenTable open_table(const std::string& name) override {
+        uidef::data::OpenTable t;
+        xbase::XBaseEngine* eng = shell_engine();
+        if (!eng) { t.error = "No engine."; return t; }
+        for (const auto& have : tables()) if (upper(have) == upper(trim(name))) t.table = have;
+        if (t.table.empty()) { t.error = "There is no table " + name + " in this database."; return t; }
+        t.slot = area_of(t.table);
+        if (t.slot < 0) {
+            const int at = eng->currentArea();
+            const std::string said = quietly([&] {
+                (void)shell_execute_line(eng->area(at), "USE " + t.table + " NOINDEX IN FREE");
+            });
+            eng->selectArea(at);
+            t.slot = area_of(t.table);
+            if (t.slot < 0) {
+                t.error = said.empty() ? "Could not open " + t.table + ". The app's log says why." : said;
+                return t;
+            }
+            opened_[t.slot] = 0;
+        }
+        if (const auto it = opened_.find(t.slot); it != opened_.end()) ++it->second;
+        t.spec = t.table + ".*";
+        return t;
+    }
+
+    void close_table(int slot) override {
+        const auto it = opened_.find(slot);
+        if (it == opened_.end() || --it->second > 0) return;
+        opened_.erase(it);
+        xbase::XBaseEngine* eng = shell_engine();
+        if (!eng) return;
+        const int at = eng->currentArea();
+        eng->selectArea(slot);
+        (void)quietly([&] {
+            std::istringstream none("");
+            cmd_CLOSE(eng->area(slot), none);
+        });
+        eng->selectArea(at);
+    }
+#endif
 
     std::vector<cli::fielddisp::FieldDescription> describe(int slot) override {
         std::vector<cli::fielddisp::FieldDescription> ds;
@@ -538,6 +604,18 @@ public:
     }
 
 private:
+#ifdef UIDEF_HOST_IN_TREE
+    // The area holding the table whose file is named `stem`, or -1.
+    static int area_of(const std::string& stem) {
+        xbase::XBaseEngine* eng = shell_engine();
+        for (int i = 0; eng && i < xbase::MAX_AREA; ++i) {
+            const xbase::DbArea* a = eng->areaPtr(i);
+            if (a && a->isOpen() && upper(std::filesystem::path(a->filename()).stem().string()) == upper(stem)) return i;
+        }
+        return -1;
+    }
+    std::map<int, int> opened_;       // areas open_table() opened -> forms on them
+#endif
     std::string anchor_;
     std::uint64_t added_recno_ = 0;   // the row the last row_add wrote
     std::string added_key_;
@@ -545,6 +623,11 @@ private:
     // index's trace lines (on by default, DOTTALK_INDEX_TRACE) are left out:
     // the text ends up in a message box.
     template <class F> static std::string quietly(F&& f) {
+#ifdef UIDEF_HOST_IN_TREE
+        // The router keeps the buffer std::cout had when it was first used;
+        // first used in here, it would keep one that is gone afterwards.
+        (void)cli::OutputRouter::instance();
+#endif
         std::ostringstream out;
         auto* old = std::cout.rdbuf(out.rdbuf());
         try { f(); } catch (const std::exception& x) { out << x.what(); }

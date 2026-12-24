@@ -323,8 +323,9 @@ if(UIDEF_BUILD_WORKBENCH)
   # Client mode (AIF-196 J1 step 4): uidef_data_server.cpp answers the same
   # seam over XWP when the launcher sets UIDEF_SERVER (cascade_app.run.ps1 -Server).
   add_executable(cascade_app WIN32 "${_casc_cpp}" wx_host.cpp uidef_grid.cpp uidef_data_local.cpp uidef_data_server.cpp
-    ui_text_settings.cpp)   # one text size for the house apps (owner 2026-12-19)
-  target_compile_definitions(cascade_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1)
+    ui_text_settings.cpp   # one text size for the house apps (owner 2026-12-19)
+    uidef_form.cpp)        # AIF-201 D5: the default form and its Tables menu
+  target_compile_definitions(cascade_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1 UIDEF_DEFAULT_FORM=1)
   # The app's own version (owner 2026-12-17: "we version it starting alpha", and
   # "yes" to the app having its own). Set here and nowhere else; rendered by
   # dottalk::version::release_label_of (1.0 + alpha -> "alpha 1.a") in the
@@ -354,6 +355,11 @@ if(UIDEF_BUILD_WORKBENCH)
   add_executable(uidef_grid_test uidef_grid_test.cpp uidef_grid.cpp)
   target_include_directories(uidef_grid_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(uidef_grid_test PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
+
+  # The default form (AIF-201 D5) over a fake provider: no document, no engine.
+  add_executable(uidef_form_test uidef_form_test.cpp uidef_form.cpp uidef_grid.cpp)
+  target_include_directories(uidef_form_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(uidef_form_test PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
 
   # The in-process grid cursor reads past a short page: FOR matches beyond the
   # first page of records are found (DQ-0129).
@@ -410,7 +416,7 @@ if(UIDEF_BUILD_WORKBENCH)
   # and build_workbench.py look (DQ-0157: the five newer tests landed in
   # uidef/<config> and verify_workbench.py stopped on uidef_metadata_test).
   foreach(_exe arctictalk_workbench uidef_catalog_test uidef_session_test uidef_paths_test uidef_images_test uidef_table_test uidef_save_test uidef_memo_image_test uidef_store_image_test
-               uidef_metadata_test uidef_metadata_server_test uidef_two_client_test uidef_describe_test uidef_command_panel_test uidef_provider_test uidef_grid_test uidef_data_local_test)
+               uidef_metadata_test uidef_metadata_server_test uidef_two_client_test uidef_describe_test uidef_command_panel_test uidef_provider_test uidef_grid_test uidef_form_test uidef_data_local_test)
     set_target_properties(${_exe} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
   endforeach()
   enable_testing()
@@ -435,6 +441,8 @@ if(UIDEF_BUILD_WORKBENCH)
   add_test(NAME uidef_command_panel_test COMMAND uidef_command_panel_test)
   add_test(NAME uidef_grid_test COMMAND uidef_grid_test)
   set_tests_properties(uidef_grid_test PROPERTIES SKIP_RETURN_CODE 77)
+  add_test(NAME uidef_form_test COMMAND uidef_form_test)
+  set_tests_properties(uidef_form_test PROPERTIES SKIP_RETURN_CODE 77)
   add_test(NAME uidef_data_local_test COMMAND uidef_data_local_test)
   add_test(NAME uidef_provider_test COMMAND uidef_provider_test)
   add_test(NAME uidef_workbench_m1_design COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/workbench_m1_test.py")
