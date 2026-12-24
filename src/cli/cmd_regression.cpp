@@ -384,6 +384,7 @@ enum class RegressionValidator {
     LockEscalateV1,       // 2026-12-21 SQLSEL row-lock escalation + SET LOCKESCALATE (DQ-0225)
     KeysPolicyV1,         // 2026-12-22 what a key must make true on every write (DQ-0149 K0)
     RequiredDefaultV1,    // 2026-12-23 what REQUIRED and DEFAULT must make true on a new row (AIF-184 RD0)
+    SilentZeroV1,         // 2026-12-24 division by zero, MOD by zero and CAST of text refuse (AIF-117)
     ForeignKeysV1,        // 2026-12-23 what a foreign key must make true on every write (AIF-184 FK0)
     TriggersV1,           // 2026-12-23 what a trigger must make true on every write (AIF-087 T0)
     DescribeViewV1,       // 2026-12-22 DESCRIBE a view, step 4 (DQ-0263)
@@ -2533,6 +2534,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false,
         RegressionValidator::LeadingDotNumberV1,
         true
+    },
+    {
+        "SILENT_ZERO",
+        "silent_zero_regression.dts",
+        "NO ANSWER IS NOT THE NUMBER 0 (AIF-117, 2026-12-24 PT; owner card 'Approve the plan to stop silent zeros?', 'Approve the whole plan'). A/B with B = 0 answered 0, and SQLSEL UPDATE and REPLACE saved that 0 over real data and reported success; MOD(5,0) and CAST('abc' AS INTEGER) answered 0 too. PostgreSQL refuses all three. Written FIRST, in the KEYS shape. Part A, eight guards SZ_G1..G8 and three read blocks, must be green on every build: each verb writes a good quotient, VAL of text stays 0 (FoxPro), a NULL divisor gives NULL, and the usual guards (WHERE B <> 0 AND ..., CASE) answer. Part B, thirty-three arms, states the TARGET: SZ_T1..T8, T12, T14 a write that divides by 0, takes MOD by 0 or CASTs text writes nothing (UPDATE, INSERT, REPLACE, REPLACE ALL, MULTIREP, CALCWRITE); T9..T11, T13 a blank divisor or a blank CAST stores NULL; SZ-R01..R12, R16..R18 the same in SELECT, WHERE, SUM, AVG, GROUP BY, HAVING, ?, CALC, COUNT FOR and native SUM and AVG say why; R13, R19 give .NULL.; R14, R15 NULLIF. SilentZeroV1 is a ratchet in both directions on kSilentZeroAcceptanceExpected (0 when written): the step that turns arms green bumps it in its own PR. NOT CLAIMED: the ODBC driver's SQLSTATEs (odbc ctest), the column copy (XCOL_SQLSEL_AGG G13), text * number. Fixture SZ_T in SANDBOX, erased at both ends; mints no catalog row. Explicit-run while Part B is red.",
+        false,
+        false,
+        RegressionValidator::SilentZeroV1,
+        true    // markers are `?` output; REPLACE, SUM and COUNT print on the routed channel
     },
     {
         "IF_SHARED_TEST",
@@ -13795,6 +13805,106 @@ bool block_says(const char* L, const std::string& transcript, const char* begin,
     return true;
 }
 
+// AIF-117 (2026-12-24 PT): division by zero, MOD by zero, CAST of text.
+// A ratchet in both directions, as kKeysAcceptanceExpected is.
+constexpr std::size_t kSilentZeroAcceptanceExpected = 0;
+
+// True when the block holds every text of `has` and none of `hasnt`.
+struct BlockArm {
+    const char* name;
+    std::vector<const char*> has;
+    std::vector<const char*> hasnt;
+};
+
+bool block_arm_green(const std::string& transcript, const BlockArm& arm, bool& green, std::string& error)
+{
+    std::vector<std::string> block;
+    if (!transcript_block(transcript, std::string(arm.name) + "-BEGIN",
+                          std::string(arm.name) + "-END", block, error)) return false;
+    const auto says = [&](const char* text) {
+        return std::any_of(block.begin(), block.end(),
+                           [&](const std::string& line) { return line.find(text) != std::string::npos; });
+    };
+    green = std::all_of(arm.has.begin(), arm.has.end(), says) &&
+            std::none_of(arm.hasnt.begin(), arm.hasnt.end(), says);
+    return true;
+}
+
+bool validate_silent_zero(const std::string& transcript)
+{
+    const char* L = "SILENT_ZERO";
+    static constexpr std::array<const char*, 8> guards{{
+        "SZ_G1_sqlsel_update_writes_a_quotient:", "SZ_G2_replace_writes_a_quotient:",
+        "SZ_G3_calcwrite_writes_a_quotient:", "SZ_G4_scoped_replace_writes_a_quotient:",
+        "SZ_G5_cast_of_a_number_lands:", "SZ_G6_val_of_text_stays_0:",
+        "SZ_G7_multirep_writes_a_quotient:", "SZ_G8_mod_lands:"}};
+    static constexpr std::array<const char*, 14> marked{{
+        "SZ_T1_sqlsel_update_by_zero_writes_nothing:", "SZ_T2_sqlsel_update_is_whole_or_nothing:",
+        "SZ_T3_replace_by_zero_writes_nothing:", "SZ_T4_replace_all_is_whole_or_nothing:",
+        "SZ_T5_multirep_by_zero_writes_nothing:", "SZ_T6_calcwrite_by_zero_writes_nothing:",
+        "SZ_T7_sqlsel_update_mod_by_zero_writes_nothing:", "SZ_T8_replace_mod_by_zero_writes_nothing:",
+        "SZ_T9_sqlsel_update_by_blank_stores_null:", "SZ_T10_replace_by_blank_stores_null:",
+        "SZ_T11_scoped_replace_by_blank_stores_null:", "SZ_T12_cast_of_text_writes_nothing:",
+        "SZ_T13_cast_of_blank_stores_null:", "SZ_T14_insert_of_a_zero_division_adds_no_row:"}};
+    const std::vector<BlockArm> guard_blocks{
+        {"SZ-NULLDIV", {"4 | .NULL.", "1 row(s) selected."}, {}},
+        {"SZ-WHEREGUARD", {"1 row(s) selected."}, {}},
+        {"SZ-CASEGUARD", {"1 | 5.000000", "2 | -1.000000", "2 row(s) selected."}, {}}};
+    const char* zero = "division by zero";
+    const char* rows = "row(s) selected";
+    const char* text = "'abc' is not a number";
+    const std::vector<BlockArm> arms{
+        {"SZ-R01", {zero}, {rows}},
+        {"SZ-R02", {zero}, {rows}},
+        {"SZ-R03", {zero}, {rows, "Command error"}},
+        {"SZ-R04", {zero}, {rows, "must appear in GROUP BY"}},
+        {"SZ-R05", {zero}, {rows}},
+        {"SZ-R06", {zero}, {rows}},
+        {"SZ-R07", {zero}, {}},
+        {"SZ-R08", {zero}, {}},
+        {"SZ-R09", {zero}, {"Command error"}},
+        {"SZ-R10", {zero}, {}},
+        {"SZ-R11", {zero}, {}},
+        {"SZ-R12", {zero}, {}},
+        {"SZ-R13", {"3 | .NULL.", "1 row(s) selected."}, {}},
+        {"SZ-R14", {"1 | 5.000000", "2 | .NULL.", "2 row(s) selected."}, {}},
+        {"SZ-R15", {"1 | 5", "2 | .NULL.", "2 row(s) selected."}, {}},
+        {"SZ-R16", {text}, {rows}},
+        {"SZ-R17", {text}, {rows}},
+        {"SZ-R18", {text}, {rows}},
+        {"SZ-R19", {"3 | .NULL.", "1 row(s) selected."}, {}}};
+
+    bool guards_ok = true;
+    std::vector<std::string> greens;
+    std::string error;
+    for (const auto& g : guard_blocks) {
+        bool green = false;
+        if (!block_arm_green(transcript, g, green, error)) {
+            std::cout << L << ": FAIL -- " << error << "\n";
+            return false;
+        }
+        if (!green) {
+            std::cout << L << ": FAIL -- Part A guard " << g.name << " red\n";
+            guards_ok = false;
+        }
+    }
+    for (const auto& a : arms) {
+        bool green = false;
+        if (!block_arm_green(transcript, a, green, error)) {
+            std::cout << L << ": FAIL -- " << error << "\n";
+            return false;
+        }
+        if (green) greens.push_back(a.name);
+    }
+    const std::size_t total = marked.size() + arms.size();
+    if (!validate_acceptance_ratchet(L, transcript, guards, marked, guards_ok, greens, total,
+                                     kSilentZeroAcceptanceExpected, "kSilentZeroAcceptanceExpected"))
+        return false;
+    std::cout << L << ": PASS -- " << guards.size() + guard_blocks.size() << " guards green; "
+              << kSilentZeroAcceptanceExpected << " of " << total << " arms green, as recorded.\n";
+    return true;
+}
+
 // How many Part B arms read green when each spec was last reviewed.
 constexpr std::size_t kReqdefAcceptanceExpected = 52;   // RD3 and RD-h, 2026-12-23 PT
 constexpr std::size_t kFkeyAcceptanceExpected = 0;
@@ -19338,6 +19448,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_keys_policy(transcript);
         case RegressionValidator::RequiredDefaultV1:
             return validate_required_default(transcript);
+        case RegressionValidator::SilentZeroV1:
+            return validate_silent_zero(transcript);
         case RegressionValidator::ForeignKeysV1:
             return validate_foreign_keys(transcript);
         case RegressionValidator::TriggersV1:
