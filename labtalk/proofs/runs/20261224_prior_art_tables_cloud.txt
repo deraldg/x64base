@@ -1,0 +1,63 @@
+Prior-art tables: build, read back, and one deliberate mismatch
+Date 2026-12-24. Linux cloud container, g++ 13.3, engine built from development 57c1863a (-O0, LMDB). Python 3.13.18.
+
+== rebuild
+prior_art: 26 sources, 14 ideas, 30 links
+prior_art: not read: src.duboulay1981, src.papert1991
+prior_art: sources no idea uses yet: 15
+prior_art: ideas with no house proof: idea.a_report_is_not_an_assignment, idea.merge_many_at_once, idea.one_id_two_runs
+prior_art: rebuild: SYSPASRC 26 rows, SYSPAIDEA 14 rows, SYSPALINK 30 rows
+exit 0
+
+== check
+prior_art: 26 sources, 14 ideas, 30 links
+prior_art: not read: src.duboulay1981, src.papert1991
+prior_art: sources no idea uses yet: 15
+prior_art: ideas with no house proof: idea.a_report_is_not_an_assignment, idea.merge_many_at_once, idea.one_id_two_runs
+prior_art: tables match the CSVs
+exit 0
+
+== check after one CSV line was changed and the tables were not rebuilt (must fail)
+prior_art: 26 sources, 14 ideas, 30 links
+prior_art: not read: src.duboulay1981, src.papert1991
+prior_art: sources no idea uses yet: 15
+prior_art: ideas with no house proof: idea.a_report_is_not_an_assignment, idea.merge_many_at_once, idea.one_id_two_runs
+prior_art: SYSPALINK (30 rows) differs from SYSPALINK_IMPORT_v1.csv (30 rows); run rebuild
+exit 1
+
+== the two queries in docs/datadict/PRIOR_ART_TABLES_V1.md
+. SQLSEL: INNER JOIN read transaction -- table fence (SYSPALINK -> SYSPASRC).
+SQLSEL: INNER JOIN access path -- nested-loop scan (outer=30 row(s), inner=26 row(s)).
+SQLSEL: WHERE pushdown -- SYSPALINK: 4 of 30 row(s) kept before the inner side was read (1 condition(s)); the full WHERE still decides every joined row.
+SQLSEL: INNER JOIN inner rows read once (26 row(s)); scan offered only the ON-key bucket (3 candidate(s) over 4 outer row(s)).
+SYSPASRC.SRC_ID | SYSPASRC.READ_LVL | SYSPALINK.WHY
+src.kahn1962 | abstract | The algorithm
+src.github_merge_queue | part | A public tool that solves the same problem
+src.ananthanarayanan2019 | summary | Why order matters at all
+3 row(s) selected.
+. SQLSEL: LEFT JOIN read transaction -- table fence (SYSPALINK -> SYSPASRC).
+SQLSEL: LEFT JOIN access path -- nested-loop scan (outer=26 row(s), inner=30 row(s)).
+SQLSEL: LEFT JOIN inner rows read once (30 row(s)); scan offered only the ON-key bucket (17 candidate(s) over 26 outer row(s)).
+SQLSEL: LEFT JOIN left-extended 15 row(s) with <UNMATCHED> right-side cells.
+SYSPASRC.SRC_ID
+src.abdelaziz2025
+src.acm_badging
+src.bustub
+src.duboulay1981
+src.edudb2026
+src.halfpap2026
+src.hao2019
+src.hundhausen2002
+src.kessler2019
+src.miedema2021
+src.mior2023
+src.mitrovic2002
+src.naps2002
+src.papert1991
+src.taipalus2020
+15 row(s) selected.
+
+== unit tests
+Ran 13 tests in 0.193s
+
+OK
