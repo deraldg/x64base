@@ -280,6 +280,24 @@ std::unique_ptr<Expr> Parser::nud(Token t) {
           return value;
         throw ParseError{"CAST to " + type + " is not supported"};
       }
+      // NULLIF(a, b) is CASE WHEN a = b THEN NULL ELSE a END, as SQL defines it
+      // (AIF-117). `a` stands in it twice, so its text is parsed twice.
+      if (U == "NULLIF" && m_lex.peek().kind == TokKind::LParen) {
+        m_lex.consume();
+        Lexer start = m_lex;
+        auto equal_left = expression(0);
+        expect(TokKind::Comma, "NULLIF needs two arguments");
+        auto equal_right = expression(0);
+        expect(TokKind::RParen, "NULLIF needs two arguments");
+        std::swap(m_lex, start);
+        auto node = std::make_unique<CaseExpr>();
+        node->otherwise = expression(0);
+        std::swap(m_lex, start);
+        node->arms.emplace_back(
+            std::make_unique<Cmp>(std::move(equal_left), CmpOp::EQ, std::move(equal_right)),
+            std::make_unique<LitNull>());
+        return node;
+      }
       // SUBSTRING(x, start[, length]) is SUBSTR, SQL 1-based (round 2).
       if (U == "SUBSTRING" && m_lex.peek().kind == TokKind::LParen) t.lexeme = "SUBSTR";
       if (m_lex.peek().kind != TokKind::LParen) return std::make_unique<FieldRef>(t.lexeme);

@@ -34,6 +34,7 @@
 * copy, the same under OFF; a blank field reads 0; a NULL operand, a
 * function call and a C field send the statement to the rows.
 * An alias.field in the argument is answered from the copy too (DQ-0234).
+* A / G meets G = 0: the rows refuse it (AIF-117, 2026-12-24 PT; it gave 0).
 * G14 (CG-2, 2026-12-22 PT, DQ-0246) GROUP BY from the copy (two keys, a
 * NULL date key with HAVING / ORDER BY DESC / LIMIT, a NULL number key over
 * 1,001 groups), the same under OFF; then a blank key cell, more than 10,000
@@ -150,9 +151,9 @@ BUILDCOL TRACE ON
 FORMULA "XSA-G12-END"
 
 FORMULA "XSA-G13-BEGIN"
-SQLSEL SELECT SUM(A * 2), AVG(E * (1 - G)), SUM(E / 7), SUM(A / G), COUNT(*) FROM XSAFIX WHERE A > 20000 / 2
+SQLSEL SELECT SUM(A * 2), AVG(E * (1 - G)), SUM(E / 7), SUM(A / (G + 1)), COUNT(*) FROM XSAFIX WHERE A > 20000 / 2
 SET COLUMNAR OFF
-SQLSEL SELECT SUM(A * 2), AVG(E * (1 - G)), SUM(E / 7), SUM(A / G), COUNT(*) FROM XSAFIX WHERE A > 20000 / 2
+SQLSEL SELECT SUM(A * 2), AVG(E * (1 - G)), SUM(E / 7), SUM(A / (G + 1)), COUNT(*) FROM XSAFIX WHERE A > 20000 / 2
 SET COLUMNAR AUTO
 SQLSEL SELECT SUM(B * 2 - 1), COUNT(*) FROM XSAFIX WHERE A > 17990
 SET COLUMNAR OFF
@@ -166,6 +167,7 @@ SET COLUMNAR OFF
 SQLSEL SELECT SUM(X.A * 2) FROM XSAFIX AS X
 SET COLUMNAR AUTO
 SQLSEL SELECT SUM(Z.A * 2) FROM XSAFIX AS X
+SQLSEL SELECT SUM(A / G) FROM XSAFIX
 FORMULA "XSA-G13-END"
 
 FORMULA "XSA-G14-BEGIN"

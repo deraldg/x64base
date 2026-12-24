@@ -98,7 +98,7 @@
 #include "cli/expr/api.hpp"         // dottalk::expr::compile_where(...)
 #include "cli/expr/value_eval.hpp"  // unknown_name_for_area
 #include "cli/expr/ast.hpp"         // Expr, LitNumber, Arith, RecordView
-#include "cli/expr/exact_decimal.hpp" // ExactOverflow
+#include "cli/expr/exact_decimal.hpp" // ArithmeticRefusal
 #include "cli/expr/typed_batch.hpp"   // whole_at_scale
 #include "cli/expr/glue_xbase.hpp"  // glue::make_record_view(...)
 #include "filters/filter_registry.hpp"
@@ -581,7 +581,7 @@ static bool eval_value_plan(ValuePlan& vp, xbase::DbArea& area, const RecordView
             try {
                 out = ar->evalNumber(rv);
                 return std::isfinite(out);
-            } catch (const dottalk::expr::ExactOverflow&) {
+            } catch (const dottalk::expr::ArithmeticRefusal&) {
                 throw;   // DQ-0235: refuse the command; a skipped row is a wrong total
             } catch (...) {
                 return false;
@@ -612,7 +612,7 @@ static bool eval_value_plan(ValuePlan& vp, xbase::DbArea& area, const RecordView
 }
 
 // The row's value as digits. False: no value here (blank or NULL), which the
-// totals skip, as eval_value_plan does. ExactOverflow refuses the command.
+// totals skip, as eval_value_plan does. ArithmeticRefusal refuses the command.
 static bool eval_exact_plan(ValuePlan& vp, xbase::DbArea& area, const RecordView& rv, ExactDecimal& out, bool raw) {
     if (vp.mode == ValuePlan::DIRECT_FIELD) {
         try {
@@ -624,7 +624,7 @@ static bool eval_exact_plan(ValuePlan& vp, xbase::DbArea& area, const RecordView
     }
     try {
         if (dottalk::expr::exact_number(rv, vp.prog, out)) return true;
-    } catch (const dottalk::expr::ExactOverflow&) {
+    } catch (const dottalk::expr::ArithmeticRefusal&) {
         throw;
     } catch (...) {
         return false;

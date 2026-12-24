@@ -136,6 +136,7 @@ const std::vector<FunctionSignature>& table()
         {"COALESCE", {{"value", 'X', true, true}}, 'A', R::Widest},
         {"NVL",      {{"value", 'X'}, {"if_null", 'X'}}, 'A', R::Widest},
         {"IFNULL",   {{"value", 'X'}, {"if_null", 'X'}}, 'A', R::Widest},
+        {"NULLIF",   {{"value", 'X'}, {"equal_to", 'X'}}, 'A', R::Widest},
     };
     return t;
 }
@@ -284,7 +285,7 @@ bool function_arg_counts(const std::string& name, int& min_args, int& max_args)
         return true;
     }
     if (up == "COALESCE") { min_args = 1; max_args = -1; return true; }   // -1: no limit
-    if (up == "NVL" || up == "IFNULL") { min_args = max_args = 2; return true; }
+    if (up == "NVL" || up == "IFNULL" || up == "NULLIF") { min_args = max_args = 2; return true; }
     return false;
 }
 
@@ -292,8 +293,9 @@ bool function_is_callable(const std::string& name)
 {
     const std::string up = upcopy(name);
     if (find_spec(up)) return true;
-    // The names FunctionCall::evalString (eval.cpp) answers itself.
-    for (const char* n : {"DELETED", "RECNO", "RECCOUNT", "EOF", "BOF", "FOUND", "ISNULL", "COALESCE", "NVL", "IFNULL"})
+    // The names FunctionCall::evalString (eval.cpp) answers itself, and NULLIF,
+    // which the parser turns into a CASE.
+    for (const char* n : {"DELETED", "RECNO", "RECCOUNT", "EOF", "BOF", "FOUND", "ISNULL", "COALESCE", "NVL", "IFNULL", "NULLIF"})
         if (up == n) return true;
     return false;
 }

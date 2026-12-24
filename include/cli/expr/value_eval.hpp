@@ -28,6 +28,7 @@ struct EvalValue {
     std::string text;
     bool        tf = false;
     std::int32_t date8 = 0;   // YYYYMMDD
+    bool        refused = false;  // K_None because the calculation has no answer (ArithmeticRefusal)
     bool        is_null = false;  // K_None because the value was SQL NULL (R5, 2026-12-19 PT)
     // DQ-0235 step 4: an exact K_Number's own digits; `number` is the double
     // nearest them. Empty for a floating-point result.
@@ -59,10 +60,13 @@ EvalValue eval_any(xbase::DbArea& A,
 
 // Boolean helper (FOR/WHILE):
 // Accepts boolean results; also treats numeric as truthy (non-zero).
+// `refused`: set true when it failed because a calculation has no answer
+// (ArithmeticRefusal), which no command may read as "no match".
 bool eval_bool(xbase::DbArea& A,
                const std::string& exprText,
                bool& out,
-               std::string* errOut = nullptr);
+               std::string* errOut = nullptr,
+               bool* refused = nullptr);
 
 // --- Compile-once predicate (scan-evaluator optimization lane, M1) -----------
 // A boolean predicate compiled ONCE for repeated per-row evaluation across a

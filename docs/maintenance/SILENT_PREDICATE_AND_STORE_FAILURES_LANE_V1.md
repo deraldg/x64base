@@ -346,6 +346,15 @@ bare cloud copy, and scripts kept only on Grimwood were not looked at.
 A refusal in the evaluator alone is not enough: tried, REPLACE then stored the
 dividend and said "Replaced", and native SUM and AVG skipped the row in silence.
 
+Built 2026-12-24 (step 2), 27 of 33 arms green. `ArithmeticRefusal`
+(exact_decimal.hpp) is the family of "no answer" errors; ExactOverflow is one.
+A command that catches one must stop. LOCATE and CONTINUE now stop too, where a
+row they could not test used to read as no match. A value that is NULL is stored
+as NULL by REPLACE, MULTIREP and CALCWRITE, which stored the text of the
+expression or refused before. The column copy hands a zero or blank divisor to
+the rows. `IIF(B = 0, 0, A/B)` is no guard: IIF works out both answers, and with
+a field in its condition it did not work before this either; use CASE.
+
 Steps, one pull request each: the spec `SILENT_ZERO` (0 of 33 arms green when
 written); division, MOD and NULLIF; CAST; the ODBC SQLSTATEs and the manuals.
 

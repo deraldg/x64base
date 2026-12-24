@@ -216,6 +216,14 @@ little low: it rounded to 1.00, and `DISCOUNT * 3 = 0.3` missed every 0.10.
   such as `SQRT`. An exact number combined with one of these
   gives a floating-point result. `ROUND` and `CAST AS DECIMAL` read such a value
   at 15 digits first, so a `B` field holding 1.005 also rounds to 1.01.
+- **Dividing by zero stops the statement** (since 2026-12-24), and so does
+  `MOD(x, 0)`. Nothing is shown and nothing is written; it used to answer 0, and
+  an `UPDATE` saved that 0. Dividing by a blank or a NULL gives NULL. To get NULL
+  for a zero too, divide by `NULLIF(QTY, 0)`; to leave the rows out, use
+  `WHERE QTY <> 0`. `?`, `CALC`, `REPLACE`, `MULTIREP`, `SUM`, `AVG` and `FOR`
+  conditions follow the same rule. Setting `DOTTALK_DIV0_ZERO=1` in the
+  environment before the program starts brings the old 0 back.
+- **`NULLIF(a, b)`** (since 2026-12-24) is NULL when the two are equal, else `a`.
 - **The limit is 38 digits.** An exact result that needs more stops the
   statement with a message. Round one of the values to fewer decimals first.
 - `?`, `CALC`, `REPLACE` and the `SUM` and `AVG` commands work the same way: see

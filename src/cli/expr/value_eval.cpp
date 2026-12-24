@@ -523,7 +523,15 @@ static std::string expand_value_builtins_in_text(xbase::DbArea& A, const std::st
             const std::string callText = s.substr(c.start, len);
 
             std::string out;
-            if (!dottalk::expr::eval_string_value_expr(A, callText, out)) continue;
+            // A MOD(x, 0) or a NULL stays a call: only the compiled expression
+            // knows whether this row reaches it (B <> 0 AND MOD(A, B) = 0).
+            try {
+                if (!dottalk::expr::eval_string_value_expr(A, callText, out)) continue;
+            } catch (const dottalk::expr::ArithmeticRefusal&) {
+                continue;
+            } catch (const dottalk::expr::SqlNull&) {
+                continue;
+            }
 
             const std::string out_upper = up(trim(out));
             const bool logical_literal = out_upper == ".T." || out_upper == ".F." ||
@@ -1042,8 +1050,9 @@ EvalValue eval_compiled_program(const Expr* prog, const RecordView& rv) {
             ev.number = n;
             if (is_exact) exact_result(exact);
             return ev;
-        } catch (const ExactOverflow& ex) {   // DQ-0235: say why, as below
+        } catch (const ArithmeticRefusal& ex) {   // DQ-0235: say why, as below
             ev.kind = EvalValue::K_None;
+            ev.refused = true;
             ev.text = ex.what();
             return ev;
         } catch (...) {
@@ -1067,6 +1076,11 @@ EvalValue eval_compiled_program(const Expr* prog, const RecordView& rv) {
     } catch (const SqlNull& ex) {
         ev.kind = EvalValue::K_None;
         ev.is_null = true;
+        ev.text = ex.what();
+        return ev;
+    } catch (const ArithmeticRefusal& ex) {
+        ev.kind = EvalValue::K_None;
+        ev.refused = true;
         ev.text = ex.what();
         return ev;
     } catch (const std::exception& ex) {
@@ -1151,11 +1165,16 @@ static bool row_has_stored_null(const xbase::DbArea& A) {
 // AND / OR / NOT go through eval_condition's three-valued tables; anything
 // else keeps eval_compiled_program's typing (bool, or a number as truthy) and
 // a NULL result is "not taken". Errors are reported as before.
-static bool condition_verdict(const Expr* prog, const RecordView& rv, bool& out, std::string* errOut) {
+static bool condition_verdict(const Expr* prog, const RecordView& rv, bool& out, std::string* errOut,
+                              bool* refused = nullptr) {
     if (dynamic_cast<const BoolBin*>(prog) || dynamic_cast<const Not*>(prog)) {
         try {
             out = eval_condition(prog, rv);
             return true;
+        } catch (const ArithmeticRefusal& ex) {
+            if (refused) *refused = true;
+            if (errOut) *errOut = ex.what();
+            return false;
         } catch (const std::exception& ex) {
             if (errOut) *errOut = ex.what();
             return false;
@@ -1168,11 +1187,12 @@ static bool condition_verdict(const Expr* prog, const RecordView& rv, bool& out,
     if (ev.kind == EvalValue::K_Bool)   { out = ev.tf; return true; }
     if (ev.kind == EvalValue::K_Number) { out = (ev.number != 0.0); return true; }
     if (ev.is_null) { out = false; return true; }
+    if (refused) *refused = ev.refused;
     if (errOut) *errOut = predicate_kind_error(ev);
     return false;
 }
 
-bool eval_bool(xbase::DbArea& A, const std::string& exprText, bool& out, std::string* errOut) {
+bool eval_bool(xbase::DbArea& A, const std::string& exprText, bool& out, std::string* errOut, bool* refused) {
     // R5 (2026-12-19 PT): the text preprocessing below expands calls such as
     // EMPTY(S) with the row's values, where a stored NULL reads as its blank.
     // A row that holds a NULL is decided from the text as written when the
@@ -1197,7 +1217,7 @@ bool eval_bool(xbase::DbArea& A, const std::string& exprText, bool& out, std::st
             };
             bool v = false;
             std::string e1;
-            const bool ok = condition_verdict(p0.get(), rv0, v, &e1);
+            const bool ok = condition_verdict(p0.get(), rv0, v, &e1, refused);
             if (*touched) {
                 if (!ok && errOut) *errOut = e1;
                 out = v;
@@ -1236,7 +1256,7 @@ bool eval_bool(xbase::DbArea& A, const std::string& exprText, bool& out, std::st
     }
 
     auto rv = dottalk::expr::glue::make_record_view(A, /*sql_null=*/true);
-    return condition_verdict(prog.get(), rv, out, errOut);
+    return condition_verdict(prog.get(), rv, out, errOut, refused);
 }
 
 // --- Compile-once predicate (scan-evaluator optimization lane, M1) -----------

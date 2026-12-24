@@ -13,6 +13,7 @@
 #include "filters/filter_registry.hpp"
 #include "cli/order_state.hpp"
 #include "cli/order_iterator.hpp"
+#include "cli/expr/exact_decimal.hpp"
 #include "cli/expr/value_eval.hpp"
 #include "cli/bulk_source.hpp"
 #include "cli/expr/bound_predicate.hpp"   // cli::bulk::RowSource: block reads (columnar lane C0a)
@@ -292,13 +293,15 @@ bool match_current(xbase::DbArea& area,
         if (!expr_norm.empty()) {
             refuse_unknown_name_once(area, expr_norm);
             bool ok = false;
+            bool refused = false;
+            std::string err;
             try {
                 bool result = false;
-                std::string err;
-                ok = dottalk::expr::eval_bool(area, expr_norm, result, &err) && result;
+                ok = dottalk::expr::eval_bool(area, expr_norm, result, &err, &refused) && result;
             } catch (...) {
                 ok = false;
             }
+            if (refused) throw dottalk::expr::ArithmeticRefusal(err);
             if (!ok) return false;
         }
     }

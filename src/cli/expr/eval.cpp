@@ -891,6 +891,19 @@ bool expr_is_character(const RecordView& rv, const Expr* e);
 bool expr_is_logical(const RecordView& rv, const Expr* e);
 }
 
+namespace {
+// AIF-117: what a division answers when its divisor is 0 or no number. A blank
+// (no value) gives NULL, since a blank passes the usual guard B <> 0; anything
+// else refuses.
+double divide_by_nothing(const RecordView& rv, const Expr* divisor) {
+  if (div0_gives_zero()) return 0.0;
+  if (!dynamic_cast<const Arith*>(divisor) && !dynamic_cast<const LitNumber*>(divisor) &&
+      value_as_string(rv, divisor).find_first_not_of(' ') == std::string::npos)
+    throw SqlNull("the divisor is blank");
+  throw DivideByZero();
+}
+}
+
 double Arith::evalNumber(const RecordView& rv) const {
   // DQ-0235: worked out in decimal digits when both operands are exact, then
   // the nearest double. Otherwise floating point, as below.
@@ -963,7 +976,7 @@ double Arith::evalNumber(const RecordView& rv) const {
     case ArithOp::Add: return decimal_clean(L + R);
     case ArithOp::Sub: return decimal_clean(L - R);
     case ArithOp::Mul: return L * R;
-    case ArithOp::Div: return (R==0.0 ? 0.0 : L / R);
+    case ArithOp::Div: return R == 0.0 ? divide_by_nothing(rv, rhs.get()) : L / R;
   }
   return 0.0;
 }

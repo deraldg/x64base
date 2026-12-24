@@ -35,6 +35,8 @@ static xexpr::Value from_legacy_eval_value(const dottalk::expr::EvalValue& ev,
 
         case dottalk::expr::EvalValue::K_None:
         default:
+            if (ev.refused) return xexpr::Value::refusal(ev.text);
+            if (ev.is_null) return xexpr::Value::null();
             if (!err.empty()) return xexpr::Value::error(err);
             return xexpr::Value::none();
     }

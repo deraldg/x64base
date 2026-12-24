@@ -604,6 +604,7 @@ public:
     ValueParser(xbase::DbArea* A, const std::vector<Tok>& t) : area_(A), toks_(t) {}
     bool parse_expr(ScalarValue& out) { return parse_or(out); }
     bool at_end() const { return peek().kind == Tok::End; }
+    bool zero_divisor = false;   // stopped at x / 0 (AIF-117)
 private:
     xbase::DbArea* area_;
     const std::vector<Tok>& toks_;
@@ -768,7 +769,7 @@ private:
             if (accept(Tok::Slash)) {
                 ScalarValue rhs; if (!parse_unary(rhs)) return false;
                 double a=0,b=0; if(!as_number(out,a)||!as_number(rhs,b)) return false;
-                if (std::fabs(b)<1e-12) return false;
+                if (b==0.0) { zero_divisor=true; return false; }   // the compiled path tells a 0 from a blank
                 out=make_number(a/b);
                 continue;
             }
@@ -1064,13 +1065,16 @@ static dottalk::expr::EvalValue scalar_to_eval(const ScalarValue& v) {
     return ev;
 }
 
-static bool eval_scalar_expr(xbase::DbArea* A, const std::string& exprText, dottalk::expr::EvalValue& out) {
+static bool eval_scalar_expr(xbase::DbArea* A, const std::string& exprText, dottalk::expr::EvalValue& out,
+                             bool* zero_divisor = nullptr) {
     bool stopped_early = false;
     auto toks = lex_value_expr(exprText, &stopped_early);
     if (stopped_early) return false;   // a prefix is not the expression (R115)
     ValueParser p(A, toks);
     ScalarValue v;
-    if (!p.parse_expr(v)) return false;
+    const bool parsed = p.parse_expr(v);
+    if (zero_divisor) *zero_divisor = p.zero_divisor;
+    if (!parsed) return false;
     if (!p.at_end()) return false;
     out = scalar_to_eval(v);
     return true;
@@ -1099,15 +1103,20 @@ static EvalValue eval_rhs_or_throw(xbase::DbArea* areaOrNull,
     }
 
     const bool function_syntax = looks_like_function_call(expr);
+    bool zero_divisor = false;
 
     if (areaOrNull && areaOrNull->isOpen()) {
         EvalValue ev;
-        if (eval_scalar_expr(areaOrNull, expr, ev)) return ev;
+        if (eval_scalar_expr(areaOrNull, expr, ev, &zero_divisor)) return ev;
 
         std::string err;
         ev = eval_any(*areaOrNull, expr, &err);
         if (ev.kind != EvalValue::K_None) return ev;
-        if (is_exact_overflow(ev)) throw ExactOverflow();
+        if (ev.refused || ev.is_null) {
+            if (errOut) *errOut = ev.text;
+            return ev;
+        }
+        if (zero_divisor) throw DivideByZero();   // only this evaluator reads the expression
 
         if (errOut) {
             if (!err.empty()) {
@@ -1129,7 +1138,8 @@ static EvalValue eval_rhs_or_throw(xbase::DbArea* areaOrNull,
     }
 
     EvalValue ev;
-    if (eval_scalar_expr(nullptr, expr, ev)) return ev;
+    if (eval_scalar_expr(nullptr, expr, ev, &zero_divisor)) return ev;
+    if (zero_divisor) throw DivideByZero();
     if (errOut) {
         *errOut = function_syntax ? "function evaluation failed" : "scalar evaluation failed";
         if (function_syntax && !g_fn_refusal.empty()) *errOut += ": " + g_fn_refusal;
@@ -1144,16 +1154,13 @@ EvalValue eval_rhs(xbase::DbArea* areaOrNull,
     if (errOut) errOut->clear();
     try {
         return eval_rhs_or_throw(areaOrNull, exprText, errOut);
-    } catch (const ExactOverflow& ex) {   // rule 6: say why, never a double instead
+    } catch (const ArithmeticRefusal& ex) {   // rule 6: say why, never a double instead
         if (errOut) *errOut = ex.what();
         EvalValue ev;
+        ev.refused = true;
         ev.text = ex.what();
         return ev;
     }
-}
-
-bool is_exact_overflow(const EvalValue& ev) {
-    return ev.kind == EvalValue::K_None && ev.text == ExactOverflow().what();
 }
 
 bool eval_rhs_avalue(xbase::DbArea* areaOrNull,
@@ -1188,8 +1195,12 @@ bool eval_rhs_avalue(xbase::DbArea* areaOrNull,
             out = sv_to_avalue(v);
             return true;
         }
-    } catch (const ExactOverflow& ex) {
+    } catch (const ArithmeticRefusal& ex) {
         if (errOut) *errOut = ex.what();
+        return false;
+    }
+    if (p.zero_divisor) {
+        if (errOut) *errOut = DivideByZero().what();
         return false;
     }
     if (errOut) *errOut = "scalar evaluation failed";

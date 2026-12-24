@@ -39,9 +39,31 @@ namespace dottalk::expr {
 
 inline constexpr int kExactMaxDigits = 38;
 
-struct ExactOverflow : std::runtime_error {
+// A calculation with no answer. The command stops with the message and writes
+// nothing: a skipped row or a 0 in its place would be a wrong result.
+struct ArithmeticRefusal : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
+// AIF-117 (2026-12-24 PT): x / 0 and MOD(x, 0). It answered 0 before.
+struct DivideByZero : ArithmeticRefusal {
+    DivideByZero()
+        : ArithmeticRefusal("division by zero; refusing (test the divisor first, "
+                            "or divide by NULLIF(divisor, 0) to get NULL)") {}
+};
+
+// DOTTALK_DIV0_ZERO=1 brings back the answer 0, for a script that needs it.
+inline bool div0_gives_zero() {
+    static const bool on = [] {
+        const char* v = std::getenv("DOTTALK_DIV0_ZERO");
+        return v && std::string_view(v) == "1";
+    }();
+    return on;
+}
+
+struct ExactOverflow : ArithmeticRefusal {
     ExactOverflow()
-        : std::runtime_error("the exact result needs more than 38 digits; refusing "
+        : ArithmeticRefusal("the exact result needs more than 38 digits; refusing "
                              "(ROUND an operand to fewer decimals first)") {}
 };
 

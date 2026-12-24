@@ -2538,7 +2538,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "SILENT_ZERO",
         "silent_zero_regression.dts",
-        "NO ANSWER IS NOT THE NUMBER 0 (AIF-117, 2026-12-24 PT; owner card 'Approve the plan to stop silent zeros?', 'Approve the whole plan'). A/B with B = 0 answered 0, and SQLSEL UPDATE and REPLACE saved that 0 over real data and reported success; MOD(5,0) and CAST('abc' AS INTEGER) answered 0 too. PostgreSQL refuses all three. Written FIRST, in the KEYS shape. Part A, eight guards SZ_G1..G8 and three read blocks, must be green on every build: each verb writes a good quotient, VAL of text stays 0 (FoxPro), a NULL divisor gives NULL, and the usual guards (WHERE B <> 0 AND ..., CASE) answer. Part B, thirty-three arms, states the TARGET: SZ_T1..T8, T12, T14 a write that divides by 0, takes MOD by 0 or CASTs text writes nothing (UPDATE, INSERT, REPLACE, REPLACE ALL, MULTIREP, CALCWRITE); T9..T11, T13 a blank divisor or a blank CAST stores NULL; SZ-R01..R12, R16..R18 the same in SELECT, WHERE, SUM, AVG, GROUP BY, HAVING, ?, CALC, COUNT FOR and native SUM and AVG say why; R13, R19 give .NULL.; R14, R15 NULLIF. SilentZeroV1 is a ratchet in both directions on kSilentZeroAcceptanceExpected (0 when written): the step that turns arms green bumps it in its own PR. NOT CLAIMED: the ODBC driver's SQLSTATEs (odbc ctest), the column copy (XCOL_SQLSEL_AGG G13), text * number. Fixture SZ_T in SANDBOX, erased at both ends; mints no catalog row. Explicit-run while Part B is red.",
+        "NO ANSWER IS NOT THE NUMBER 0 (AIF-117, 2026-12-24 PT; owner card 'Approve the plan to stop silent zeros?', 'Approve the whole plan'). A/B with B = 0 answered 0, and SQLSEL UPDATE and REPLACE saved that 0 over real data and reported success; MOD(5,0) and CAST('abc' AS INTEGER) answered 0 too. PostgreSQL refuses all three. Written FIRST, in the KEYS shape. Part A, eight guards SZ_G1..G8 and three read blocks, must be green on every build: each verb writes a good quotient, VAL of text stays 0 (FoxPro), a NULL divisor gives NULL, and the usual guards (WHERE B <> 0 AND ..., CASE) answer. Part B, thirty-three arms, states the TARGET: SZ_T1..T8, T12, T14 a write that divides by 0, takes MOD by 0 or CASTs text writes nothing (UPDATE, INSERT, REPLACE, REPLACE ALL, MULTIREP, CALCWRITE); T9..T11, T13 a blank divisor or a blank CAST stores NULL; SZ-R01..R12, R16..R18 the same in SELECT, WHERE, SUM, AVG, GROUP BY, HAVING, ?, CALC, COUNT FOR and native SUM and AVG say why; R13, R19 give .NULL.; R14, R15 NULLIF. SilentZeroV1 is a ratchet in both directions on kSilentZeroAcceptanceExpected (0 when written; 27 since division, MOD and NULLIF; the six CAST arms T12, T13, R16..R19 are next): the step that turns arms green bumps it in its own PR. NOT CLAIMED: the ODBC driver's SQLSTATEs (odbc ctest), the column copy (XCOL_SQLSEL_AGG G13), text * number. Fixture SZ_T in SANDBOX, erased at both ends; mints no catalog row. Explicit-run while Part B is red.",
         false,
         false,
         RegressionValidator::SilentZeroV1,
@@ -9267,15 +9267,15 @@ bool validate_xcol_sqlsel_agg(const std::string& transcript)
         "SQLSEL: LIMIT reached; 19801 more row(s) available.",
         "XCOL: SQLSEL aggregate not read from the column copy (a GROUP BY key the copy does not answer (G + 1))",
         "SQLSEL: aggregation produced 0 group row(s) from 19802 source row(s)."}};
-    static constexpr std::array<const char*, 32> g13{{
+    static constexpr std::array<const char*, 34> g13{{
         "XCOL: SQLSEL aggregate read from the column copy (1 of 3 blocks skipped, 1 decided row by row)",
         "SQLSEL: aggregation produced 1 group row(s) from 9901 source row(s).",
-        "SUM(A * 2) | AVG(E * (1 - G)) | SUM(E / 7) | SUM(A / G) | COUNT(*)",
-        "297030298.000000 | -139.847449 | 98612.307291 | 51985343.450000 | 9901",
+        "SUM(A * 2) | AVG(E * (1 - G)) | SUM(E / 7) | SUM(A / (G + 1)) | COUNT(*)",
+        "297030298.000000 | -139.847449 | 98612.307291 | 55019442.216869 | 9901",
         "XCOL: SQLSEL XSAFIX no skipping (SET COLUMNAR OFF)",
         "SQLSEL: aggregation produced 1 group row(s) from 9901 source row(s).",
-        "SUM(A * 2) | AVG(E * (1 - G)) | SUM(E / 7) | SUM(A / G) | COUNT(*)",
-        "297030298.000000 | -139.847449 | 98612.307291 | 51985343.450000 | 9901",
+        "SUM(A * 2) | AVG(E * (1 - G)) | SUM(E / 7) | SUM(A / (G + 1)) | COUNT(*)",
+        "297030298.000000 | -139.847449 | 98612.307291 | 55019442.216869 | 9901",
         "XCOL: SQLSEL aggregate read from the column copy (2 of 3 blocks skipped, 1 decided row by row)",
         "SQLSEL: aggregation produced 1 group row(s) from 1990 source row(s).",
         "SUM(B * 2 - 1) | COUNT(*)",
@@ -9299,7 +9299,9 @@ bool validate_xcol_sqlsel_agg(const std::string& transcript)
         "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
         "396040398.000000",
         "XCOL: SQLSEL aggregate not read from the column copy (an item the copy does not answer (SUM(Z.A * 2): a qualifier the table does not answer to (Z.A)))",
-        "SQLSEL: column 'Z.A' was not found in XSAFIX."}};
+        "SQLSEL: column 'Z.A' was not found in XSAFIX.",
+        "XCOL: SQLSEL aggregate not read from the column copy (a division by 0 or a blank (record 7))",
+        "SQLSEL: aggregate argument 'A / G' failed: division by zero; refusing (test the divisor first, or divide by NULLIF(divisor, 0) to get NULL)."}};
     // DQ-0248 (2026-12-21 PT): a WHERE date written as CTOD('..'), also moved by
     // days or by INTERVAL 1 MONTH, is decided from the copy, the same answers
     // under OFF; CTOD of text that is no date stays with the rows.
@@ -13807,7 +13809,7 @@ bool block_says(const char* L, const std::string& transcript, const char* begin,
 
 // AIF-117 (2026-12-24 PT): division by zero, MOD by zero, CAST of text.
 // A ratchet in both directions, as kKeysAcceptanceExpected is.
-constexpr std::size_t kSilentZeroAcceptanceExpected = 0;
+constexpr std::size_t kSilentZeroAcceptanceExpected = 27;   // division, MOD, NULLIF; CAST is next
 
 // True when the block holds every text of `has` and none of `hasnt`.
 struct BlockArm {

@@ -46,6 +46,10 @@ public:
     static Value string(std::string v);
     static Value date(std::int32_t yyyymmdd);
     static Value error(std::string message);
+    // An error because the calculation has no answer (a division by zero, more
+    // than 38 digits); a command that is quiet about errors says this one.
+    static Value refusal(std::string message);
+    static Value null();
     static Value array(dottalk::array::ArrayRef a);
 
     ValueKind kind() const noexcept { return kind_; }
@@ -57,6 +61,9 @@ public:
     bool is_date() const noexcept { return kind_ == ValueKind::Date; }
     bool is_error() const noexcept { return kind_ == ValueKind::Error; }
     bool is_array() const noexcept { return kind_ == ValueKind::Array; }
+    bool has_no_answer() const noexcept { return kind_ == ValueKind::Error && tf_; }
+    // SQL NULL, not a value that is missing: kind None.
+    bool is_null() const noexcept { return kind_ == ValueKind::None && tf_; }
 
     bool as_bool() const noexcept { return tf_; }
     double as_number() const noexcept { return number_; }

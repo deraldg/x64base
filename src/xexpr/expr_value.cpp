@@ -63,6 +63,18 @@ Value Value::error(std::string message) {
     return out;
 }
 
+Value Value::refusal(std::string message) {
+    Value out = error(std::move(message));
+    out.tf_ = true;
+    return out;
+}
+
+Value Value::null() {
+    Value out;
+    out.tf_ = true;
+    return out;
+}
+
 Value Value::array(dottalk::array::ArrayRef a) {
     Value out;
     out.kind_ = ValueKind::Array;

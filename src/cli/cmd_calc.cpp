@@ -259,7 +259,7 @@ void cmd_CALC(xbase::DbArea& area, std::istringstream& args) {
             return;
 
         case xexpr::ValueKind::Error:
-            if (ev.error_message() == dottalk::expr::ExactOverflow().what()) {   // DQ-0235 rule 6
+            if (ev.has_no_answer()) {   // DQ-0235 rule 6, AIF-117
                 cli::cmdout::print_line("CALC: " + ev.error_message());
                 return;
             }

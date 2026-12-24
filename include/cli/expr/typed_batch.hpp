@@ -32,7 +32,7 @@
 //     term the zone rules never decide (text, opaque), is Defer;
 //   - BatchNumeric computes what SQLSEL's PreparedNumeric computes for a row
 //     (sqlsel_statement.cpp): + - * / over N/F fields and number literals,
-//     x / 0 is 0, a blank field reads 0. A NULL operand, or a cell the copy
+//     a blank field reads 0. A division by 0 or a blank, a NULL operand, or a cell the copy
 //     does not hold as a number and that is not blank, is not answered here.
 #include "cli/expr/exact_decimal.hpp"
 #include <cstdint>
