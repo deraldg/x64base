@@ -70,6 +70,7 @@ export const docsSidebar: SidebarGroup[] = [
       { label: "Command Catalog", href: "/docs/dottalk/command-catalog" },
       { label: "Command Reference", href: "/docs/dottalk/command-reference" },
       { label: "Function Catalog", href: "/docs/dottalk/function-catalog" },
+      { label: "BBS: Long Messages in Parts", href: "/docs/dottalk/bbs-message-parts" },
       { label: "Examples", href: "/docs/dottalk/examples" },
       { label: "Curriculum", href: "/docs/dottalk/curriculum" }
     ]
