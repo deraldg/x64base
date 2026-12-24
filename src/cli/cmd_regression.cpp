@@ -311,6 +311,7 @@ enum class RegressionValidator {
     LmdbMapGrowthV1,     // 2026-12-15 OI-076 a full index map grows on the write path
     RelSeekV1,           // 2026-12-15 the keyed relation hop answers as the scan does
     RelSeekInxV1,        // 2026-12-17 the keyed hop over an attached 2INX answers as the scan does
+    RelSeekCnxV1,        // 2026-12-23 the keyed hop over a CNX child answers as the scan does
     CommitChunkV1,       // 2026-12-17 chunked COMMIT phase 1 lands every row, same as OFF
     MemoryBudgetV1,      // 2026-12-22 SET MEMORY (budget B3) sets, refuses and reports only
     InxNumericKeyV1,     // 2026-12-18 DQ-0083: a numeric 2INX orders and seeks as numbers
@@ -2136,6 +2137,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false,
         RegressionValidator::RelSeekInxV1,
         true    // markers and STATUS lines are routed and std::cout; both in the capture
+    },
+    {
+        "RELSEEKCNX",
+        "rel_seek_cnx_regression.dts",
+        "THE KEYED RELATION HOP OVER A CNX CHILD (2026-12-23 PT, thread 'Check ArcticTalk menus still make sense'). A CNX stores record numbers and no keys, so the hop's key walk stopped at the first entry and every relation into a CNX child whose active tag was the join field answered 'no match' with no warning; ERSATZ MCC showed an empty grid. RELSEEK covers CDX children and RELSEEKINX 2INX ones, so no spec saw it. A numeric key is now found by value through IIndexBackend::walkValue, as SEEK does; a character key is scanned. RelSeekCnxV1 FAILS unless four true markers hold (numeric key, deleted and absent keys, a key edited under the open index, character key: each the same under REL SEEK ON and OFF and equal to the expected record), the REL ENUM rows under ON equal those under OFF and are exactly the three expected, and the REL SEEK STATUS lines show the numeric arm seeked under ON with no fallback, nothing seeked under OFF, and the character arm scanned. Fixture RSCC (classic DBF, 200 rows, keys 1..100 twice, three deleted) and RSCP (4 rows); SANDBOX only, both erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::RelSeekCnxV1,
+        true    // markers, ENUM rows and STATUS lines are in the capture
     },
     {
         "COMMITCHUNK",
@@ -12776,6 +12786,55 @@ bool validate_rel_seek_inx(const std::string& transcript)
     return ok;
 }
 
+// RELSEEKCNX (2026-12-23 PT): the keyed hop over a CNX child gives the scan's answer.
+bool validate_rel_seek_cnx(const std::string& transcript)
+{
+    bool ok = true;
+    auto fail = [&](const std::string& why) { std::cout << "RELSEEKCNX: FAIL -- " << why << "\n"; ok = false; };
+
+    std::vector<std::string> status, rows_on, rows_off;
+    std::vector<std::string>* rows = nullptr;
+    std::istringstream in(transcript);
+    std::string line;
+    while (std::getline(in, line)) {
+        line = clean_transcript_line(std::move(line));
+        if (line.rfind("REL: hops since REL SEEK ON|OFF: seeked ", 0) == 0) status.push_back(line);
+        if (line == "RSC-ENUM-ON-BEGIN") { rows = &rows_on; continue; }
+        if (line == "RSC-ENUM-OFF-BEGIN") { rows = &rows_off; continue; }
+        if (line == "RSC-ENUM-ON-END" || line == "RSC-ENUM-OFF-END") { rows = nullptr; continue; }
+        if (rows && line.find(" | ") != std::string::npos) rows->push_back(line);
+    }
+
+    const std::vector<std::string> want{"7 | 7 | C7", "7 | 7 | C7", "2 | 2 | C2"};
+    if (rows_on != want) fail("REL ENUM under SEEK ON gave " + std::to_string(rows_on.size()) + " row(s), not the three expected");
+    if (rows_off != want) fail("REL ENUM under SEEK OFF gave " + std::to_string(rows_off.size()) + " row(s), not the three expected");
+
+    static constexpr std::array<bool, 3> kSeeks = {{true, false, false}};
+    static constexpr std::array<const char*, 3> kArm = {{"numeric key ON", "numeric key OFF", "character key ON"}};
+    if (status.size() != kSeeks.size()) {
+        fail("expected 3 REL SEEK STATUS line(s), saw " + std::to_string(status.size()));
+    } else {
+        for (std::size_t i = 0; i < status.size(); ++i) {
+            const bool none = status[i].find("seeked 0,") != std::string::npos;
+            if (none == kSeeks[i]) fail(std::string(kArm[i]) + (none ? ": no hop seeked" : ": a hop seeked, expected none"));
+            if (status[i].find("after a seek 0.") == std::string::npos) fail(std::string(kArm[i]) + ": a seek fell back to the scan");
+        }
+    }
+
+    static constexpr std::array<const char*, 4> kMarkers = {{
+        "RSC_T1_numeric_key_same_answer",
+        "RSC_T2_deleted_and_absent_go_top",
+        "RSC_T3_edited_key_same_answer",
+        "RSC_T4_character_key_same_answer"
+    }};
+    if (!validate_true_marker_contract(transcript, "RELSEEKCNX", "RSC_", kMarkers)) ok = false;
+    if (ok) {
+        std::cout << "RELSEEKCNX: PASS -- four markers, REL ENUM rows equal under ON and OFF, the numeric CNX hop "
+                     "seeked with no fallback, the character key scanned\n";
+    }
+    return ok;
+}
+
 bool validate_index_bench(const std::string& transcript)
 {
     static constexpr std::array<const char*, 6> kExpected = {{
@@ -19389,6 +19448,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_rel_seek(transcript);
         case RegressionValidator::RelSeekInxV1:
             return validate_rel_seek_inx(transcript);
+        case RegressionValidator::RelSeekCnxV1:
+            return validate_rel_seek_cnx(transcript);
         case RegressionValidator::CommitChunkV1:
             return validate_commit_chunk(transcript);
         case RegressionValidator::MemoryBudgetV1:
