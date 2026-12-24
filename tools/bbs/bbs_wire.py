@@ -2,13 +2,13 @@
 # @dottalk.file v1
 # subsystem: bbs
 # layer: tool
-# owns: the tracked Python client for the dottalk_bbsd line protocol (AUTH, BBS BOARDS/READ/POST/REPLY/CLOSE)
+# owns: the tracked Python client for the dottalk_bbsd line protocol (AUTH, BBS BOARDS/READ/POST/REPLY/CLOSE) and split messages
 # project: project.ai_systems.integration
 # lane: AIF-183
 # owner: member.derald
 # status: candidate
 # entry: import bbs_wire  (library; see tools/bbs/bbs_cli.py for the command line)
-# invoked_by: tools/bbs/bbs_cli.py, tools/ai_plugins/mcp_server/x64base_mcp.py, tools/reports/report_notify.py, tools/reports/check_codex_tracker.py
+# invoked_by: tools/bbs/bbs_cli.py, tools/bbs/ai_relay_watch.py, tools/ai_plugins/mcp_server/x64base_mcp.py, tools/reports/report_notify.py, tools/reports/check_codex_tracker.py
 """bbs_wire.py -- one tracked client for the dottalk_bbsd wire protocol.
 
 WHY THIS FILE EXISTS. The transport lived in tools/bbs/bbs_match.py, the game
@@ -33,6 +33,10 @@ must never hold a socket open between calls.
     BBS REPLY <post.id> :: <body>            OK replied #<id>
     BBS CLOSE <thread.id>                    OK closed thread <id>
 
+LONG TEXT. post() and reply() are one post each and refuse more than BODY_MAX
+bytes. post_message(), reply_message() and read_messages() split long text into
+labelled parts and join them back (bbs_parts.py).
+
 TOKENS. A member's token is read from its own file,
 %LOCALAPPDATA%\\x64base\\bbs\\tokens\\<member>.token (X64BASE_BBS_STATE
 overrides the base). This module never accepts a token for a member other than
@@ -55,7 +59,11 @@ from __future__ import annotations
 import os
 import re
 import socket
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bbs_parts as bp  # noqa: E402
 
 BOARD = "board.worklog"
 BODY_MAX = 240     # include/bbs/bbs_schema.hpp w::BODY; the store refuses longer
@@ -68,6 +76,17 @@ MEMBER_RE = re.compile(r"member\.[A-Za-z0-9][A-Za-z0-9._-]{0,95}")
 
 class BbsError(RuntimeError):
     """The daemon answered ERR (permission, closed thread, exchange cap, bad board)."""
+
+
+class PartialSend(BbsError):
+    """A message in parts stopped before part `next_part`; the parts before it are on the board.
+    If the connection died after the daemon stored that part, resuming repeats it and a reader
+    keeps the first copy."""
+
+    def __init__(self, msg_id: int, next_part: int, total: int, cause: Exception):
+        self.msg_id, self.next_part, self.total, self.cause = msg_id, next_part, total, cause
+        super().__init__(f"message #{msg_id} stopped at part {next_part} of {total}: {cause}. To finish it, "
+                         f"reply to {msg_id} with the same text from part {next_part}.")
 
 
 def check_member(member: str) -> str:
@@ -220,6 +239,57 @@ class BbsClient:
         body = clean_line(body, BODY_MAX)
         lines = self._ok(self._session([f"BBS REPLY {int(parent)} :: {body}"])[0])
         return int(lines[0].split("#")[-1])
+
+    # -- messages: post()/reply() above are one post each; these split long text into labelled
+    #    parts (bbs_parts). All parts go into the first part's thread.
+    def _send_parts(self, first, text: str, resume: int | None = None, start: int = 1) -> list[int]:
+        chunks = bp.split_text(text, BODY_MAX)
+        n = len(chunks)
+        if resume is not None and not 2 <= start <= n:
+            raise ValueError(f"part {start} is not one of the parts 2..{n} of this text" if n > 1
+                             else "this text fits one post; there is no later part to send")
+        if n == 1:
+            return [first(chunks[0])]
+        ids = [] if resume is None else [resume]
+        for i in range(start, n + 1):
+            try:
+                if i == 1:
+                    ids.append(first(bp.label(1, n) + chunks[0]))
+                else:
+                    ids.append(self.reply(ids[0], bp.label(i, n, ids[0]) + chunks[i - 1]))
+            except (BbsError, OSError, PermissionError) as e:
+                if not ids:
+                    raise       # nothing landed: report the daemon's own refusal
+                raise PartialSend(ids[0], i, n, e) from e
+        return ids if resume is None else ids[1:]
+
+    def post_message(self, subject: str, text: str, board: str | None = None) -> list[int]:
+        """Open a thread with text of any length up to bbs_parts.MAX_PARTS parts. Returns the post ids."""
+        return self._send_parts(lambda b: self.post(subject, b, board=board), text)
+
+    def reply_message(self, parent: int, text: str) -> list[int]:
+        """Reply with text of any length up to bbs_parts.MAX_PARTS parts. Returns the post ids."""
+        return self._send_parts(lambda b: self.reply(parent, b), text)
+
+    def resume_message(self, msg_id: int, text: str, start: int) -> list[int]:
+        """Send parts start..n of a message whose first part is post msg_id (after PartialSend)."""
+        return self._send_parts(None, text, resume=int(msg_id), start=int(start))
+
+    def read_messages(self, thread: int | None = None, board: str | None = None,
+                      last: int | None = None) -> list[dict]:
+        """read(), with split messages joined. A message cut by LAST is completed from its thread,
+        so 'missing' means the part is not on the board."""
+        posts = self.read(thread=thread, board=board, last=last)
+        msgs = bp.join_posts(posts)
+        cut = sorted({m["thread"] for m in msgs if m.get("missing")}) if last and not thread else []
+        for t in cut:
+            have = {p["id"] for p in posts}
+            want = {m["id"] for m in msgs if m.get("missing") and m["thread"] == t}
+            for p in self.read(thread=t, board=board):
+                g = bp.LABEL.match(p["body"])
+                if g and p["id"] not in have and (int(g[3]) if g[3] else p["id"]) in want:
+                    posts.append(p)
+        return bp.join_posts(sorted(posts, key=lambda p: p["id"])) if cut else msgs
 
     def close(self, thread: int) -> None:
         self._ok(self._session([f"BBS CLOSE {int(thread)}"])[0])

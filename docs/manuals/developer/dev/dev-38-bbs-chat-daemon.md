@@ -185,6 +185,10 @@ The wire framing is one line per item, CRLF, and each response ends with a
 lone `.` line. A reply line that is exactly `.` is dot-stuffed to ` .`
 (`:227`).
 
+The daemon knows nothing about split messages. A body over 240 bytes is refused;
+the Python clients split and label it, and join the parts when reading
+(`tools/bbs/bbs_parts.py`; user manual, "The BBS", section 7).
+
 ### 2.3 The daemon and its launcher
 
 `src/tools/bbsd_main.cpp` is the whole daemon (M6). Its flags are parsed at

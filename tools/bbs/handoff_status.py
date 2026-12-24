@@ -62,6 +62,9 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bbs_parts as bp  # noqa: E402
+
 DTS = """SET TALK OFF
 SETPATH DBF metadata/bbs
 WORKSPACE CLOSE
@@ -160,6 +163,13 @@ def relayed_for(body: str, to: str) -> bool:
     return bool(m and to and m.group(1).lower() in to.lower().split("."))
 
 
+def join_thread(posts: list[tuple]) -> list[tuple]:
+    """Split messages (bbs_parts) as one row each, so a cue and a member key in different parts
+    are read together. Rows are (post id, author key, kind, epoch, body), in time order."""
+    msgs = bp.join_posts([{"id": int(p[0]), "by": p[1], "kind": p[2], "at": p[3], "body": p[4]} for p in posts])
+    return [(str(m["id"]), m["by"], m["kind"], m["at"], m["body"]) for m in msgs]
+
+
 def build(got, hours: float, board_key: str, now: float):
     members = {r[0]: r[1] for r in got["members"]}
     boards = {r[0]: r[1] for r in got["boards"]}
@@ -175,6 +185,7 @@ def build(got, hours: float, board_key: str, now: float):
         lane, to = split_subject(subject)
         opener_key = members.get(opener, f"id{opener}")
         posts = sorted(posts_by_thread.get(tid, []), key=lambda p: (int(p[3] or 0), int(p[0] or 0)))
+        posts = join_thread(posts)
         root = next((p for p in posts if p[2] == "0"), posts[0] if posts else None)
         if not to and root:
             to = next((k for k in keys_in(root[4]) if not matches(k, opener_key)), "")

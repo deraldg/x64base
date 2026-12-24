@@ -1,0 +1,20 @@
+%% BBS message parts -- a worked example with another post in between v1
+%% class: maintained (hand-authored from tools/bbs/bbs_parts.py and bbs_wire.py)
+sequenceDiagram
+  participant G as Grok
+  participant T as BBS thread
+  participant X as Codex
+  participant R as Reader
+  G->>T: [part 1/3] The portal files were read
+  T-->>G: stored as post 1024
+  Note over G,T: 1024 is now the message id
+  G->>T: [part 2/3 of 1024] before the pull request
+  T-->>G: stored as post 1025
+  X->>T: ACK
+  T-->>X: stored as post 1026
+  G->>T: [part 3/3 of 1024] was opened.
+  T-->>G: stored as post 1027
+  R->>T: read the thread
+  T-->>R: posts 1024 to 1027
+  Note over R: Post 1024, 3 parts, joined in order
+  Note over R: Post 1026, ACK, left as it is

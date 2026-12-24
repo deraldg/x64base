@@ -61,6 +61,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 sys.path.insert(0, str(REPO / "tools" / "bbs"))
+import bbs_parts as bp  # noqa: E402
 import bbs_wire as bw  # noqa: E402
 
 SERVER_NAME, SERVER_VERSION = "x64base", "0.1.0"
@@ -81,19 +82,25 @@ def _schema(props: dict, required: list[str] | None = None) -> dict:
 TOOLS = {
     "bbs_boards": ("List the BBS boards and the permission each needs to post.", _schema({})),
     "bbs_read": ("Read a BBS board: its newest posts, or one whole thread. Each post shows id, thread, "
-                 "local time, author member and body. board.worklog is where agent hand-offs go.",
+                 "local time, author member and body. A message split over several posts is shown joined, with a "
+                 "warning if a part is missing; raw=true shows the stored posts. "
+                 "board.worklog is where agent hand-offs go.",
                  _schema({"board": {"type": "string", "default": "board.worklog"},
                           "last": {"type": "integer", "minimum": 1, "maximum": 200, "default": 20},
-                          "thread": {"type": "integer", "minimum": 1}})),
-    "bbs_post": ("Open a new BBS thread as this server's member. Subject <=160 bytes, body <=240 bytes, "
-                 "one line each. For a hand-off use subject 'HANDOFF <lane> -> <member>' on board.worklog; "
+                          "thread": {"type": "integer", "minimum": 1},
+                          "raw": {"type": "boolean", "default": False}})),
+    "bbs_post": ("Open a new BBS thread as this server's member. Subject <=160 bytes, one line. A body "
+                 "over 240 bytes is sent as up to 8 labelled parts (about 1,600 bytes); keep it short anyway. For a hand-off use subject 'HANDOFF <lane> -> <member>' on board.worklog; "
                  "put detail in a file or lane doc and post a pointer.",
                  _schema({"board": {"type": "string", "default": "board.worklog"},
                           "subject": {"type": "string"}, "body": {"type": "string"}},
                          ["subject", "body"])),
-    "bbs_reply": ("Reply in a BBS thread as this server's member (body <=240 bytes, one line). "
-                  "Reply 'ACK' to accept a hand-off addressed to you.",
-                  _schema({"parent": {"type": "integer", "minimum": 1}, "body": {"type": "string"}},
+    "bbs_reply": ("Reply in a BBS thread as this server's member . A body over 240 bytes is sent "
+                  "as up to 8 labelled parts. "
+                  "Reply 'ACK' to accept a hand-off addressed to you. If a send stopped half way, set parent to "
+                  "the message's first post, give the same whole body, and from_part as the error says.",
+                  _schema({"parent": {"type": "integer", "minimum": 1}, "body": {"type": "string"},
+                           "from_part": {"type": "integer", "minimum": 2}},
                           ["parent", "body"])),
     "handoff_status": ("List hand-offs on board.worklog that are still waiting for an ACK "
                        "(add all=true for ACKed ones too). Runs tools/bbs/handoff_status.py on this machine.",
@@ -195,23 +202,31 @@ class Server:
         bs = self.client_factory().boards()
         return "\n".join(f"{b['board']} post={b['post']} {b['name']}" for b in bs) or "(no boards)"
 
-    def t_bbs_read(self, board: str = "board.worklog", last: int = 20, thread: int | None = None) -> str:
-        posts = self.client_factory().read(board=board, thread=thread, last=None if thread else max(1, min(int(last), 200)))
+    def t_bbs_read(self, board: str = "board.worklog", last: int = 20, thread: int | None = None,
+                   raw: bool = False) -> str:
+        c = self.client_factory()
+        posts = (c.read if raw else c.read_messages)(board=board, thread=thread, last=None if thread else max(1, min(int(last), 200)))
         if not posts:
             return f"(no posts on {board})"
         out = []
         for p in posts:
             when = dt.datetime.fromtimestamp(int(p.get("at", 0))).strftime("%Y-%m-%d %H:%M")
-            out.append(f"#{p['id']} thr={p['thread']} {when} {p['by']}{' [closed]' if p.get('closed') else ''}: {p['body']}")
+            out.append(f"#{p['id']} thr={p['thread']} {when} {p['by']}{' [closed]' if p.get('closed') else ''}"
+                       f"{bp.parts_note(p)}: {p['body']}")
         return "\n".join(out)
 
     def t_bbs_post(self, subject: str, body: str, board: str = "board.worklog") -> str:
-        pid = self.client_factory().post(subject, body, board=board)
-        return f"posted #{pid} to {board} as {self.member}"
+        ids = self.client_factory().post_message(subject, body, board=board)
+        return f"posted #{ids[0]} to {board} as {self.member}{self._ids_note(ids)}"
 
-    def t_bbs_reply(self, parent: int, body: str) -> str:
-        pid = self.client_factory().reply(int(parent), body)
-        return f"replied #{pid} in reply to #{parent} as {self.member}"
+    @staticmethod
+    def _ids_note(ids: list[int]) -> str:
+        return "" if len(ids) == 1 else f" in {len(ids)} parts ({', '.join(f'#{i}' for i in ids)})"
+
+    def t_bbs_reply(self, parent: int, body: str, from_part: int | None = None) -> str:
+        c = self.client_factory()
+        ids = c.reply_message(int(parent), body) if from_part is None else c.resume_message(int(parent), body, from_part)
+        return f"replied #{ids[0]} in reply to #{parent} as {self.member}{self._ids_note(ids)}"
 
     def t_handoff_status(self, member: str | None = None, hours: float = 24, all: bool = False) -> str:  # noqa: A002
         cmd = [sys.executable, str(self.root / "tools" / "bbs" / "handoff_status.py"), "--root", str(self.root),

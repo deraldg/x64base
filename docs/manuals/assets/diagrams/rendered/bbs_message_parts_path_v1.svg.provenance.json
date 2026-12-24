@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "diagram_id": "DIAG-BBSPARTS-067",
+  "path": "docs/manuals/assets/diagrams/rendered/bbs_message_parts_path_v1.svg",
+  "derived_from": [
+    "labtalk/diagrams/bbs_message_parts_path_v1.mmd"
+  ],
+  "upstream_authority": "ccode:labtalk/diagrams/bbs_message_parts_path_v1.mmd",
+  "generator": "@mermaid-js/mermaid-cli@11.16.0",
+  "generator_config": "x64base-site:diagrams/mermaid-config.json",
+  "source_sha256": "b0eec0161bc5dae89d01903893c66414f291b67879e9bc953a3d65db548049ac",
+  "output_sha256": "c74992e0e77c5e654a2a1d7264206d0f7edcf777e12631f66e5c82b066e1cf85",
+  "truth_status": "source-derived",
+  "review_status": "reviewed"
+}
