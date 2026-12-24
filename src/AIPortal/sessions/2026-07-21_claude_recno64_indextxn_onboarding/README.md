@@ -15,6 +15,8 @@ no dashboard/intake/projects.yaml edits were made).
   Read it first: it groups everything by lane, flags superseded drafts, and lists the
   AIF disposition + next gate for each item. (Its opening line predates filing; as of
   this collection the material is **collected here**, still **not promoted**.)
+- The house theses, their two ledgers and the inspirations log were promoted on 2026-12-24 to
+  `labtalk/philosophy/`. The copies here are history.
 - `*.md` — findings, lane docs, change packages, steward package, audits, logs.
 - `*.patch`, `*.dts` — candidate diffs and a regression script.
 - `candidate_source/*.txt` — candidate **source drafts** with a `.txt` suffix so

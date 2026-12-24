@@ -1,5 +1,8 @@
 # Co-Development Thesis — Ledger
 
+> **Superseded 2026-12-24.** Kept as the session record. The current copy, and the place for
+> new entries, is `labtalk/philosophy/CO_DEVELOPMENT_THESIS_LEDGER_V1.md`.
+
 > **Thesis (house doctrine, Derald):** New work *proves* the engine. Testing and
 > documentation **co-develop** with the code — not after it. A feature build is also an
 > audit of every surface it touches; latent defects that hide below the test frontier are
