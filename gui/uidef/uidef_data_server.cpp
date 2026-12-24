@@ -32,6 +32,9 @@
 //                     XWP 7.7a); physical = the server's natural order
 //   status()          "row N / M" of the rows the grid holds; no record number
 //                     crosses the wire (7.7a: rows are named by key only)
+//   tables()          META kind 1; open_table() gives a listed table a slot of
+//                     its own, so a default form never takes over the slot (and
+//                     the staged edits) of a designed grid on the same table
 //   describe()        META kind 6 (XWP 1.1): DESCRIBE's captions, formats,
 //                     widths, hidden and help, read on the server
 //   edit_*()          XWP 1.2 (J5): edit_begin reads the cell and the row's
@@ -126,6 +129,11 @@ std::string native_text(const xwp::Column& c, const xwp::Cell& v) {
 
 class ServerProvider;
 
+// The most rows one page read asks for (the server's max_batch_rows default).
+constexpr std::size_t kMaxFetch = 5000;
+// Slots open_table() hands out: past every work area a document can name.
+constexpr int kOpenedSlots = 100000;
+
 class ServerCursor final : public uidef::data::Cursor {
 public:
     ServerCursor(ServerProvider& p, std::string table, std::vector<std::string> fields, int slot);
@@ -139,6 +147,7 @@ public:
     std::vector<dottalk::TupleRow> page(std::size_t max_rows) override;
     std::string status(std::uint64_t recno) override;
     bool field_text(const std::string& field, std::string& value, char& type) override;
+    std::size_t reach() const override { return kMaxFetch; }
 
     const std::string& table() const { return table_; }
     // Row `n` (1-based, as page() numbers fragments): the field's native text and
@@ -299,6 +308,30 @@ public:
 
     void home() override { current_ = nullptr; }
 
+    std::vector<std::string> tables() override {
+        std::vector<std::string> out;
+        (void)actual_table("");   // reads the list on first use
+        for (const auto& [key, name] : names_) out.push_back(name);
+        return out;
+    }
+
+    uidef::data::OpenTable open_table(const std::string& name) override {
+        uidef::data::OpenTable t;
+        (void)actual_table("");
+        const auto it = names_.find(upper(trim(name)));
+        if (it == names_.end()) {
+            t.error = error_.empty() ? "The server's database " + db_ + " has no table " + name + "." : error_;
+            return t;
+        }
+        t.table = it->second;
+        t.spec = t.table + ".*";
+        t.slot = opened_++;
+        tables_[t.slot] = t.table;
+        return t;
+    }
+
+    void close_table(int slot) override { if (slot >= kOpenedSlots) tables_.erase(slot); }
+
     std::vector<cli::fielddisp::FieldDescription> describe(int slot) override {
         std::vector<cli::fielddisp::FieldDescription> out;
         const auto it = tables_.find(slot);
@@ -366,6 +399,7 @@ private:
     bool gave_up_ = false;
     xwp::client::Client client_;
     std::map<int, std::string> tables_;          // slot -> table
+    int opened_ = kOpenedSlots;                  // the next open_table() slot
     std::map<std::string, std::vector<cli::fielddisp::FieldDescription>> described_;   // table -> hints
     std::map<std::string, std::string> pk_;      // TABLE -> key field
     std::map<std::string, std::string> names_;   // TABLE -> the server's spelling
@@ -719,7 +753,7 @@ std::vector<dottalk::TupleRow> ServerCursor::page(std::size_t max_rows) {
         const std::string key = p_.primary_key(table_);
         if (!key.empty()) sql += " ORDER BY " + key;
     }
-    const auto max = static_cast<std::uint32_t>(std::max<std::size_t>(1, std::min<std::size_t>(max_rows, 5000)));
+    const auto max = static_cast<std::uint32_t>(std::max<std::size_t>(1, std::min(max_rows, kMaxFetch)));
     auto r = p_.client().query(sql, max);
     if (!r.ok()) { error_ = r.message(); p_.say(table_ + ": " + error_); return out; }
     cols_ = r.cols;

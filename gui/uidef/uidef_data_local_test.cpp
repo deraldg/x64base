@@ -20,6 +20,8 @@
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
 #include "cli/settings.hpp"
+#include "cli/shell_commands.hpp"
+#include "common/path_state.hpp"
 
 #include <chrono>
 #include <cstdio>
@@ -154,6 +156,47 @@ int main() {
             auto hidden = cur->page_from(0, 10);
             check(hidden.size() == 10 && first_last(hidden) == "1..11", "SET DELETED ON: record 4 not shown, skip counts shown rows");
             cli::Settings::instance().deleted_on = false;
+        }
+        {
+            // The default form's tables (DESCRIBE step D5): list, open, close.
+            // The host registers the commands (wx_host.cpp); USE is one.
+            register_shell_commands(eng, /*include_ui_cmds=*/false);
+            dottalk::paths::init_defaults(root);
+            dottalk::paths::set_slot(dottalk::paths::Slot::DBF, root);
+            dottalk::paths::set_slot(dottalk::paths::Slot::INDEXES, root);
+            fs::copy_file(table, root / "Others.dbf");
+            if (fs::exists(root / "PEOPLE.dtx")) fs::copy_file(root / "PEOPLE.dtx", root / "Others.dtx");
+            check(data.tables() == std::vector<std::string>{"Others", "PEOPLE"}, "tables() lists the folder, sorted");
+            const auto none = data.open_table("NOPE");
+            check(!none.error.empty() && none.slot < 0, "a table that is not there is refused: " + none.error);
+
+            (void)eng.area(0).gotoRec64(9);
+            const auto same = data.open_table("people");
+            check(same.error.empty() && same.slot == 0, "a table already open answers with its own area");
+            {
+                auto cur = data.cursor(same.spec, same.slot, "");
+                check(cur->page(10).size() == 10 && eng.area(0).recno() == 9, "reading it leaves its record alone");
+            }
+            data.close_table(same.slot);
+            check(eng.area(0).isOpen(), "close_table() leaves an area it did not open");
+
+            const auto t = data.open_table("OTHERS");
+            check(t.error.empty() && t.slot > 0 && t.table == "Others", "another table opens in a free area: " + t.error);
+            check(eng.currentArea() == 0, "opening it leaves the selected area alone");
+            const auto twice = data.open_table("Others");
+            check(twice.slot == t.slot, "a second form shares the area");
+            if (t.slot > 0) {
+                {
+                    auto cur = data.cursor(t.spec, t.slot, "");
+                    const auto rows = cur->page_from(200, 200);
+                    check(rows.size() == 5 && first_last(rows) == "201..205", "its rows page, got " + first_last(rows));
+                }
+                check(data.describe(t.slot).size() == 2, "and it describes itself");
+                data.close_table(twice.slot);
+                check(eng.area(t.slot).isOpen(), "it stays open while one form is on it");
+                data.close_table(t.slot);
+                check(!eng.area(t.slot).isOpen() && eng.currentArea() == 0, "the last close closes it");
+            }
         }
         eng.area(0).close();
         shell_bind_engine(nullptr);

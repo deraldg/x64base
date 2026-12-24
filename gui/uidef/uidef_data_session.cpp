@@ -127,6 +127,7 @@ public:
     std::uint64_t current_record() override {
         return m_->run([&] { return inner_->current_record(); });
     }
+    std::size_t reach() const override { return inner_->reach(); }   // a constant: no engine call
 
 private:
     std::shared_ptr<Marshal> m_;
@@ -148,6 +149,11 @@ public:
         return std::make_unique<SessionCursor>(m_, std::move(inner));
     }
     void home() override { m_->run([&] { inner_.home(); }); }
+    std::vector<std::string> tables() override { return m_->run([&] { return inner_.tables(); }); }
+    uidef::data::OpenTable open_table(const std::string& name) override {
+        return m_->run([&] { return inner_.open_table(name); });
+    }
+    void close_table(int slot) override { m_->run([&] { inner_.close_table(slot); }); }
     std::vector<cli::fielddisp::FieldDescription> describe(int slot) override {
         return m_->run([&] { return inner_.describe(slot); });
     }

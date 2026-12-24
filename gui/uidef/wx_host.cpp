@@ -66,6 +66,10 @@
 #ifdef UIDEF_TEXT_SIZE
 #include "ui_text_settings.hpp"         // one text size for the house apps
 #endif
+#ifdef UIDEF_DEFAULT_FORM
+#include "uidef_data.hpp"
+#include "uidef_form.hpp"               // the Tables menu: a form for any table
+#endif
 #include <sstream>
 #endif
 
@@ -244,9 +248,12 @@ extern "C" void uidef_host_frame(wxFrame* frame) {
 extern "C" void uidef_host_frame_ready(wxFrame* frame) {
 #ifdef UIDEF_TEXT_SIZE
     uidef_text::install(frame);
-#else
-    (void)frame;
 #endif
+#ifdef UIDEF_DEFAULT_FORM
+    // DESCRIBE step D5: any table, not only the ones the document drew.
+    if (frame) uidef::form::install_menu(frame, uidef::data::provider());
+#endif
+    (void)frame;
 }
 
 extern "C" void uidef_host_dress(wxWindow* top) {

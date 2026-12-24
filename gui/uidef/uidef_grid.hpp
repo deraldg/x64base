@@ -110,9 +110,18 @@ struct Options {
     bool record_column = false;
     bool state_column = false;
     bool keep_current = false;
+    // Keep each row's shown text for record_text() (a record form beside the
+    // grid). The list control itself cuts long text on some platforms.
+    bool keep_text = false;
 };
 // Set a grid's options; its columns are rebuilt and it is read again.
 void set_options(wxListCtrl* grid, const Options& options);
+
+// One row as the grid shows it, field by field in column order (formatted,
+// hidden fields included): what a record form displays, without reading the
+// row again or moving the table. Empty unless Options::keep_text is on.
+struct ShownField { std::string field, text; };
+std::vector<ShownField> record_text(wxListCtrl* grid, long row);
 
 // Paging (DQ-0134): read the grid again from row skip+1 (rows counted after
 // its filter and SET DELETED). The offset stays with the grid until the next
