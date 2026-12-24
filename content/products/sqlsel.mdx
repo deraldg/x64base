@@ -206,9 +206,10 @@ and are not comparable to published TPC results.
 
 ## The guards, and what promoting them found
 
-There are **37 `SQLSEL_*` specifications, 7 of them in the default suite** and
-30 explicit-run, and every one is graded against the SQLite oracle except
-`SQLSEL_PARALLEL`, whose serial leg is its own oracle. The default seven cover
+There are **43 `SQLSEL_*` specifications, 7 of them in the default suite** and
+36 explicit-run. 39 of them are graded against the SQLite oracle;
+`SQLSEL_PARALLEL` is graded against its own serial run, and three against
+answers written into the test. The default seven cover
 `SELECT`, buffer visibility, the inner and left joins, the `RIGHT` / `FULL` /
 `CROSS` family, join edges and the `SET PARALLEL` differential. Aggregates, set
 operations, subqueries, chains, DML, the stored-`NULL` and date-arithmetic

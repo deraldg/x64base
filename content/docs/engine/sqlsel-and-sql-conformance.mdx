@@ -1,6 +1,6 @@
 ---
 title: "SQLsel and SQL Conformance"
-description: "The SELECT surface x64base actually implements, verified against SQLite, with the gaps listed rather than glossed."
+description: "What x64base's SQL query surface does, how much of the SQL standard's Core it covers, and the gaps, each one tested."
 ---
 
 ## What SQLsel is
@@ -10,6 +10,11 @@ grouping, subqueries and set operations, plus `INSERT`, `UPDATE` and `DELETE`
 inside transactions, over tables open in the current workspace. The
 [x64base ODBC driver](/products/odbc) runs the same core, so Access, DBeaver and
 SQL Server (as a linked server) query x64base tables through it.
+
+Measured against the SQL standard on 2026-12-24, it covers **6 of the 36
+features of Core SQL in full and 16 in part**. It is not a conforming SQL
+implementation, and [the table below](#how-much-of-the-sql-standard-it-covers)
+says what is missing.
 
 `SQLSEL` **is itself the verb** -- a leading `SELECT` keyword parses but is
 redundant, and the syntax below omits it. The separate verb exists because
@@ -62,43 +67,133 @@ The regression also asserts the parts that are easy to get quietly wrong:
   `ORDER BY` on `COUNT(*)` each report what is wrong.
 - **`LIMIT` says what it withheld**, and `ORDER BY` names its access path.
 
+## How much of the SQL standard it covers
+
+The SQL standard (ISO/IEC 9075) names a minimum set of features, called Core,
+that a product must support in full before it may call itself conforming.
+**SQLsel does not conform to Core.** This is how far it gets, measured on
+2026-12-24:
+
+| | Yes | Partly | No |
+|---|---|---|---|
+| The 36 Core features | 6 | 16 | 14 |
+| Their 153 parts | 60 | 24 | 69 |
+
+"Yes" means every test of it passed, "partly" means some did, and "no" means
+none did. SQLsel is strongest at asking questions of data: predicates,
+grouping, joins, subqueries, `CASE` and `CAST`. Most of what is missing is
+making and guarding tables in SQL: x64base has its own commands for part of
+that, and 22 of the 69 missing parts exist there, 13 in full and 9 in part.
+
+### Core features covered in full
+
+| ID | Feature | Note |
+|---|---|---|
+| E131 | Null value support | |
+| E171 | SQLSTATE support | through the ODBC driver; the console prints the message only |
+| F081 | `UNION` and `EXCEPT` in views | the view is made with `VIEW ADD` |
+| F201 | `CAST` function | some target types are missing, see E011, E021 and F051 below |
+| F261 | `CASE` expression | with `NULLIF` and `COALESCE` |
+| T631 | `IN` predicate with one list element | |
+
+### Core features covered in part
+
+| ID | Feature | Parts: yes / partly / no | What is missing |
+|---|---|---|---|
+| E011 | Numeric data types | 4 / 2 / 0 | `CAST` to `SMALLINT` does not check the range; `CAST` to `DOUBLE PRECISION`; numbers written `1E2` |
+| E021 | Character data types | 6 / 3 / 3 | `CAST` to `CHAR(n)` or `VARCHAR(n)` does not cut the text; `CHARACTER_LENGTH`; `SUBSTRING(x FROM 2 FOR 3)`; `TRIM(LEADING ...)`; `POSITION`; keeping blanks at the end of a `VARCHAR` |
+| E031 | Identifiers | 2 / 1 / 0 | a quoted column name on its own: `"NAME"` is read as text, while `T."NAME"` works |
+| E051 | Basic query specification | 7 / 0 / 1 | new column names in `FROM`: `T AS X (P, Q)` |
+| E061 | Basic predicates and search conditions | 11 / 0 / 2 | `ANY`, `SOME` and `ALL` |
+| E071 | Basic query expressions | 3 / 2 / 0 | the words `EXCEPT DISTINCT`; `UNION` inside `IN (...)` |
+| E091 | Set functions | 5 / 1 / 1 | `SUM(ALL x)`; `COUNT(x)` skips an empty text, which SQL counts |
+| E101 | Basic data manipulation | 0 / 3 / 0 | `INSERT ... SELECT`; `INSERT` without a column list; a subquery in `UPDATE` or `DELETE`; `UPDATE` or `DELETE` without `WHERE`, which SQLsel refuses on purpose |
+| E121 | Basic cursor support | 1 / 1 / 7 | cursor statements (ODBC gives a program the same for reading); `ORDER BY` an expression when the select list has only plain columns |
+| E151 | Transaction support | 0 / 2 / 0 | the word `WORK`, as in `COMMIT WORK` |
+| E182 | Host language binding | | programs call SQLsel through ODBC; there is no SQL embedded in a host language |
+| F041 | Basic joined table | 5 / 2 / 0 | `RIGHT JOIN` in a chain of joins; a join in parentheses |
+| F051 | Basic date and time | 3 / 4 / 1 | the `TIME` type; fractions of a second past three digits; a date cast to text as `YYYY-MM-DD` |
+| F131 | Grouped operations | 4 / 0 / 1 | `SELECT ... INTO` |
+| F471 | Scalar subquery values | | a subquery in the select list that refers to the outer query |
+| F481 | Expanded NULL predicate | | `(A, B) IS NULL` |
+
+### Core features not covered
+
+| ID | Feature | What x64base has instead |
+|---|---|---|
+| E081 | Basic privileges (`GRANT`) | |
+| E111 | Single row `SELECT ... INTO` | an ODBC fetch of one row |
+| E141 | Basic integrity constraints | declared by x64base's own commands, not in SQL: unique and primary keys, `REQUIRED` and `DEFAULT` rules, and limits, lists and patterns on one field. SQLsel writes obey them. No foreign keys |
+| E152 | Basic `SET TRANSACTION` | |
+| E153 | Updatable queries with subqueries | views are read-only |
+| E161 | SQL comments with `--` | |
+| F021 | Basic information schema | `DESCRIBE`, `VIEW LIST`, and the ODBC catalog calls |
+| F031 | Basic schema manipulation (`CREATE TABLE` and others) | `CREATE X64`, `DDL CREATE`, `FIELDMGR APPEND`, `ERASE TABLE`, `VIEW ADD`, `VIEW DROP` |
+| F181 | Multiple module support | |
+| F221 | Explicit defaults (the word `DEFAULT` as a value) | a `DEFAULT` rule fills a field that `INSERT` leaves out |
+| F311 | Schema definition statement | `CREATE X64`, `DDL CREATE`, `VIEW ADD` |
+| F501 | Features and conformance views | |
+| S011 | Distinct data types | |
+| T321 | Basic SQL-invoked routines | |
+
+### Beyond Core
+
+SQLsel also runs things the standard keeps outside Core: `WITH`, `FULL JOIN`,
+`INTERSECT`, window functions, `ROLLUP`, `NULLS FIRST`, `INTERVAL` arithmetic,
+`STDDEV_SAMP` and `VAR_SAMP`.
+
+### How this was measured
+
+190 test statements, one or more for each part that can be tried as a
+statement, ran on SQLsel and on PostgreSQL 16 over the same rows. The
+PostgreSQL answer is the expected one: 95 of the 190 matched. Three features
+(E171, E182 and F181) were judged by hand. The run used the Linux build at
+development commit `f8766a0b7`; the Windows build was not run.
+
+The feature IDs and names come from PostgreSQL's own list of the standard's
+features (`sql_features.txt`, PostgreSQL Global Development Group, PostgreSQL
+License), because the text of the standard itself is copyrighted. This is our own
+test, not a certification.
+
 ## What it does and does not do
 
-Revised 2026-12-14 against the engine code at development commit `112ef0920`,
-together with a revision of the engine's own internals chapter,
-[DEV-42 SQLsel Internals](https://github.com/deraldg/x64base/blob/development/docs/manuals/developer/dev/dev-42-sqlsel-internals.md)
-(sections 3, 6, 9, 10 and 11; the revision is in review). The table was first
-written on 2026-12-07 from that chapter at engine commit `4de1bf41c`, and about
-thirty SQLsel changes landed after it. That chapter is the authority; this page
-summarizes it. **When one row here changes, re-read the others** -- the lane moves faster
-than a table does.
+Revised 2026-12-24 against development commit `f8766a0b7`, from the
+[SQLsel user manual](https://github.com/deraldg/x64base/blob/development/docs/manuals/user/sqlsel.md)
+and from statements run on that build. How it works inside is in
+[DEV-42 SQLsel Internals](https://github.com/deraldg/x64base/blob/development/docs/manuals/developer/dev/dev-42-sqlsel-internals.md),
+last revised for the engine of 2026-12-14. **When one row here changes, re-read
+the others** -- the engine moves faster than a table does.
 
 | Area | Supported | Refused, with a message |
 |---|---|---|
 | Statements | `SELECT` (keyword optional), `INSERT`, `UPDATE`, `DELETE`, `BEGIN [TRANSACTION]`, `COMMIT`, `ROLLBACK` | `BEGIN` outside `SQL` mode |
-| Select list | `*` and `alias.*` (alone or beside other items), columns, `t.col`, expressions with an alias, `AS` optional (for example `UPPER(name) uname`), a quoted alias (`AS "two words"`), `ORDER BY` on the alias, `DISTINCT`, uncorrelated scalar subqueries (run once) | |
-| `FROM` | one open table with an alias, plus joins, derived tables and `WITH` names | a table that is not open |
+| Select list | `*` and `alias.*` (alone or beside other items), columns, `t.col`, expressions with an alias, `AS` optional (for example `UPPER(name) uname`), a quoted alias (`AS "two words"`), `ORDER BY` on the alias, `DISTINCT`, uncorrelated scalar subqueries (run once), a literal beside `COUNT(*)` | a scalar subquery that refers to the outer query |
+| `FROM` | one open table with an alias, plus joins, derived tables, `WITH` names and views (`VIEW ADD <name> AS SELECT ...`: read-only, one workspace, CLI only); a quoted table name, alias or qualifier (`FROM "Orders" AS "O"`) | a table that is not open; a quoted name with a space or a reserved word |
 | Joins | two tables, or a table and a derived table or `WITH` result: `INNER`, `LEFT`, `RIGHT`, `FULL` and `CROSS`; chains of three or more tables: `INNER`, `LEFT` and `CROSS` stages; comma joins (`FROM a, b WHERE ...`); composite `ON` | a `RIGHT` or `FULL` stage in a longer chain or a comma item; `RIGHT` / `FULL` over rows staged in the current transaction |
-| `WHERE` | three-valued: `TRUE` keeps a row, `FALSE` and `UNKNOWN` both drop it; `IS [NOT] NULL`, `CASE`, `COALESCE` / `NVL` / `IFNULL`, `LIKE`, `BETWEEN`, `IN` / `INLIST`, `CAST` (to `DATE`, `DECIMAL` / `NUMERIC`, the integer, floating and text types), `SUBSTRING` and the xBase function library. **This applies after outer extension too**: outer-join `WHERE` runs with the same three-valued rule | `CAST` to any other type |
+| `WHERE` | three-valued: `TRUE` keeps a row, `FALSE` and `UNKNOWN` both drop it; `IS [NOT] NULL`, `CASE`, `COALESCE` / `NVL` / `IFNULL`, `NULLIF`, `LIKE` with `ESCAPE`, `BETWEEN`, `IN` / `INLIST`, `CAST` (to `DATE`, `DECIMAL` / `NUMERIC`, the integer, floating and text types), `SUBSTRING(s, start, len)`, `\|\|` to join text, and the xBase function library. **This applies after outer extension too**: outer-join `WHERE` runs with the same three-valued rule | `CAST` to any other type; `CAST` of a text that is no number to a number type |
+| Arithmetic | `+`, `-`, `*`, `ROUND`, `CAST AS DECIMAL` and `SUM` are exact in decimal digits, up to 38, over `N`, `Y` and `I` fields and written numbers; `F` and `B` fields and division are floating point; dividing by a blank or `NULL` gives `NULL` | dividing by zero, and `MOD(x, 0)`: the statement stops and nothing is written; an exact result of more than 38 digits |
 | Grouping | `GROUP BY`, `HAVING`, `COUNT` / `SUM` / `AVG` / `MIN` / `MAX` / `STDDEV_SAMP` / `VAR_SAMP` over a column **or an expression** -- `SUM(GPA+1)` works; `GROUP BY ROLLUP` with `GROUPING()`. Numeric aggregates skip blank and `NULL` cells and report the split (R28) | `SUM(*)` and the like (only `COUNT(*)` takes `*`); unsupported aggregates; `CUBE`; `GROUPING SETS` |
 | Window functions | `RANK`, `DENSE_RANK`, `ROW_NUMBER`, and `SUM` / `AVG` / `MIN` / `MAX` / `COUNT` `OVER ([PARTITION BY ...] [ORDER BY ...])`, with the default frame or `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`; also over `GROUP BY` and `ROLLUP` | `LAG`, `LEAD`, `NTILE` and other window functions; other frames; a window in `WHERE`; named `WINDOW` clauses |
 | Ordering | `ORDER BY` with several keys, `ASC` / `DESC`, `NULLS FIRST` / `NULLS LAST`; `LIMIT` | `ORDER BY` or `LIMIT` on a set expression |
-| Set operations | `UNION [ALL]`, `INTERSECT`, `EXCEPT`; `INTERSECT` binds tighter than `UNION` and `EXCEPT`; duplicates are found by hashing, not by comparing every pair | `INTERSECT ALL`; operands with different column counts or incompatible column families |
-| Subqueries | scalar, `IN`, `NOT IN`, `EXISTS`, `NOT EXISTS`, correlated or not, to a single-table or (since 2026-12-11, engine PR 60) a joined outer query; inside `AND` / `OR` / `NOT`; derived tables and `WITH` | a correlated aggregate subquery correlated other than through `<inner column> = <outer column>`; `WITH RECURSIVE` |
-| Writes | `INSERT` (explicit field list, several `VALUES` groups), `UPDATE`, `DELETE` (logical; it does not `PACK`); transactional, single- or multi-table, with one group-log row deciding every enlisted table | `UPDATE` or `DELETE` without `WHERE`; `NULL` into a field not declared `NULL`; writes to a declared primary key; memo writes other than text into an x64 `M(8)` memo |
-| Dates on write | an ISO `'YYYY-MM-DD'` date is converted to the `D` field's stored form; an ISO datetime with a zone is converted to UTC for a `T` field | a datetime with a non-zero fractional second (refused rather than dropped) |
-| Planning | the access path is always reported; index use by fixed rules, described under [Index use](#index-use) | |
+| Set operations | `UNION [ALL]`, `INTERSECT`, `EXCEPT`; `INTERSECT` binds tighter than `UNION` and `EXCEPT`; duplicates are found by hashing, not by comparing every pair | `INTERSECT ALL`, `EXCEPT ALL`; operands with different column counts or incompatible column families |
+| Subqueries | scalar, `IN`, `NOT IN`, `EXISTS`, `NOT EXISTS`, correlated or not, to a single-table or a joined outer query; inside `AND` / `OR` / `NOT`; derived tables and `WITH` | a correlated aggregate subquery correlated other than through `<inner column> = <outer column>`; `WITH RECURSIVE`; `LATERAL` |
+| Writes | `INSERT` (explicit field list, several `VALUES` groups), `UPDATE`, `DELETE` (logical; it does not `PACK`); transactional, single- or multi-table, with one group-log row deciding every enlisted table. A field left out gets its `DEFAULT`. `UPDATE` and `DELETE` lock only the rows they change, or the whole table past a set number of rows | `UPDATE` or `DELETE` without `WHERE`, or with a subquery; `NULL` into a field not declared `NULL`; an `INSERT` that leaves a `REQUIRED` field empty; a value that repeats a unique or primary key; a value for a one-field primary key, which the engine numbers itself; memo writes other than text into an x64 `M(8)` memo |
+| Dates on write | an ISO `'YYYY-MM-DD'` date is converted to the `D` field's stored form; an ISO datetime with a zone is converted to UTC for a `T` field, which keeps milliseconds; finer digits round to the nearest one | |
+| Planning | a report names the access path of a seek, a sort or a join; index use by fixed rules and join order by estimate, described under [Index use](#index-use) | |
 | Names | | an unknown name in an expression, or a table qualifier that names no `FROM` table, refused before any row is read |
-| Date arithmetic | `date - date` is whole days; `date + n` and `date - n` are dates; `DATEADD`, `DATEDIFF`, `GOMONTH` | a blank date, a fractional day count, `date + date` |
+| Date arithmetic | `date - date` is whole days; `date + n` and `date - n` are dates; `INTERVAL '1' MONTH` (in a select list, give the item an `AS` alias); `DATEADD`, `DATEDIFF`, `GOMONTH`; `CURRENT_DATE`, `CURRENT_TIME`, `CURRENT_TIMESTAMP`, `LOCALTIME`, `LOCALTIMESTAMP` | a blank date, a fractional day count, `date + date` |
 | Bare `SELECT` without the `SQLSEL` prefix | in `SET MODE SQL`, seven verbs route to `SQLSEL`; see [the hard switch](#the-hard-switch-set-mode-sql) | |
 
 ### Not supported
 
-These are not implemented at all, rather than refused case by case: `OFFSET`,
-`TOP`, `INSERT ... SELECT`, DDL (`CREATE` / `ALTER` / `DROP` through SQLsel),
-parameter markers in the CLI (the ODBC driver accepts `?` markers and binds
-them as literals), `workspace.table` names, quoted identifiers (a quoted
-alias after `AS` does work), `EXPLAIN` and cost-based planning.
+These are not implemented at all: `OFFSET`, `TOP`, `FETCH FIRST`,
+`INSERT ... SELECT`, DDL (`CREATE` / `ALTER` / `DROP` through SQLsel), parameter
+markers in the CLI (the ODBC driver accepts `?` markers and binds them as
+literals), `workspace.table` names and `EXPLAIN`.
+
+**One trap gives an answer instead of an error.** A double-quoted word on its own
+is text, not a column: `SELECT "NAME" FROM STUDENTS` prints the word `NAME` once
+for each row. Write `NAME`, or `S."NAME"` with a table name or alias in front.
 
 ### `NULL`, blank and absence
 
@@ -133,35 +228,46 @@ staged read against the same transaction run in SQLite.
 
 ### Index use
 
-Real but rule-based: there is no cost model, so an index is used when fixed
-rules say it can be, and every statement prints the path it took.
+An index is used when fixed rules say it can be, not by comparing the cost of
+every way to run the statement. A statement that seeks, sorts or joins prints
+the path it took, and `SET OPTIMIZE REPORT ON` also says why a `WHERE` found no
+index to use.
 
 - **Single-table `WHERE` reads through an index** when a top-level `AND` term
-  compares a field that has its own single-field tag in an attached,
-  self-maintaining CDX or LMDB index: a number with `=` or a range (`<`,
-  `<=`, `>`, `>=`), text with `=`, an `IN` list of up to 1,000 values, or a
-  date with `=` or a range. Several such terms are intersected. The full
-  `WHERE` still decides every row. This covers `SELECT`, `UPDATE` and
-  `DELETE`, and in the CLI it needs `SET INDEXTXN ON`, the default.
-- **`ORDER BY <field> LIMIT n` walks the active tag** instead of sorting, when
-  the tag is on a number or date field. Every other `ORDER BY` sorts; with
-  `LIMIT` only the first n positions are sorted.
-- **A two-table join probes the inner side with a seek** when its `ON` field
+  compares a field that has its own tag in an attached, self-maintaining CDX or
+  LMDB index: a number with `=` or a range (`<`, `<=`, `>`, `>=`), text with
+  `=`, an `IN` list of up to 1,000 values, or a date with `=` or a range.
+  Several such terms are intersected, and an `OR` is read through indexes when
+  every side of it can be. The full `WHERE` still decides every row. This covers
+  `SELECT`, `UPDATE` and `DELETE`, and in the CLI it needs `SET INDEXTXN ON`,
+  the default.
+- **`ORDER BY <field> LIMIT n` walks a tag** on a number or date field instead
+  of sorting, in the CLI. The tag need not be the active one. Every other
+  `ORDER BY` sorts; with `LIMIT` only the first n positions are sorted.
+- **`MIN`, `MAX` and `COUNT` of a whole table** can come from tags in the CLI,
+  when there is no `WHERE`.
+- **A column copy answers some totals.** After `BUILDCOL`, `COUNT`, `SUM`, `AVG`,
+  `MIN` and `MAX` over one table, with or without `GROUP BY`, can be read from a
+  copy stored column by column. When the copy cannot be sure of the same answer,
+  the rows are read.
+- **A two-table join probes the inner side with a seek**, in the CLI, when its `ON` field
   is the active tag of an attached CDX index (open item OI-064: the engine
   comment says CDX/LMDB, but the gate is CDX-only). Every probed row is
   re-verified; a probe that cannot serve an outer row falls back to a scan for
   that row, reported as `hybrid CDX seek + nested-loop scan`. Without a probe
   the inner side is read once and matched through hash buckets on the `ON` key.
 - **Join chains of three or more tables** match through composite hash keys,
-  run their leading `INNER` stages in order of filtered size, and push `WHERE`
+  order their `INNER` stages by estimated size, counted during the statement (the
+  answer and its row order do not change), and push `WHERE`
   conditions down to each table first. A large table tied by an `INNER`
   equality to one read before it is **read by key** through its own tag when
   few enough keys are needed (at most 1,000, and at most a quarter of its rows).
 - **Correlated subqueries** are read once and hashed on their `inner = outer`
   terms; `EXISTS` and `NOT EXISTS` stop at the first match.
-- **What still scans** (open item OI-063, narrowed 2026-12-14): composite
-  (multi-field) tags, `OR`, `NOT IN`, datetime fields, number-looking text
-  literals, and any choice that would need a cost estimate.
+- **What still scans** (open item OI-063): `NOT`, `NOT IN`, `<>`, `LIKE`,
+  `BETWEEN` (two comparisons do seek), datetime fields, text ranges, text that
+  reads as a number, negative numbers, and a range that holds 0 or matches more
+  than a quarter of the table (or 1,000 rows, if that is more).
 
 ### The same core under ODBC
 
@@ -170,7 +276,7 @@ the same statement executors with its own context (its own table resolver,
 field decoder, lock owner and, per connection, its own transaction). Nothing is
 printed; results and diagnostics come back as structures with SQLSTATEs. One
 difference worth knowing: the CLI has one transaction per process, while the
-driver has one per connection.
+driver has one per connection. Another: the driver does not see views.
 
 Clients proven through the driver: Microsoft Access (the Cascade ERP sample
 opens whole, 43 tables and 9 views), Excel and Power Query, LibreOffice Base,
@@ -182,12 +288,13 @@ each.
 
 `SQLSEL` result sets are compared against an in-process SQLite oracle by
 executable validators, which also assert the reported access path **separately
-from the answer** -- **37 `SQLSEL_*` specifications, 7 of them in the default suite**
-and 30 explicit-run. Counting specs graded against the oracle rather than specs
-named `SQLSEL_*` gives **38 oracle-graded specs**, and they are not the same
+from the answer** -- **43 `SQLSEL_*` specifications, 7 of them in the default suite**
+and 36 explicit-run. Counting specs graded against the oracle rather than specs
+named `SQLSEL_*` gives **41 oracle-graded specs**, and they are not the same
 set: `SQLMODE_SMOKE` and `EXPR_UNKNOWN_NAME` are oracle-graded without the `SQLSEL_` name, and
-`SQLSEL_PARALLEL` carries the name without the oracle -- its serial leg is its
-own oracle. The specs are `SQLSEL_ADVANCED_JOIN`, `SQLSEL_AGGREGATES`, `SQLSEL_BUFFER_VIS`, `SQLSEL_CASCADE`, `SQLSEL_COMMA_JOIN`, `SQLSEL_DATE_ARITH`, `SQLSEL_DERIVED`, `SQLSEL_DML`, `SQLSEL_DML_NULL`, `SQLSEL_DS_ROUND2`, `SQLSEL_INNER_JOIN`, `SQLSEL_JOIN_EDGES`, `SQLSEL_JOIN_FAMILY`, `SQLSEL_JOIN_KEYREAD`, `SQLSEL_JOIN_SUBQUERY`, `SQLSEL_LEFT_JOIN`, `SQLSEL_NULL_CASE`, `SQLSEL_ORDERBY`, `SQLSEL_PARALLEL`, `SQLSEL_PREDICATES`, `SQLSEL_QUALIFIER`, `SQLSEL_RANGE_SEEK`, `SQLSEL_SELECT_V1`, `SQLSEL_SEMI_ANTI`, `SQLSEL_SET_HASH`, `SQLSEL_SET_OPS`, `SQLSEL_STORED_NULL`, `SQLSEL_SUBQUERIES`, `SQLSEL_SUBQUERY_BOOL`, `SQLSEL_SUBQUERY_FILTER`, `SQLSEL_TEXT_SEEK`, `SQLSEL_WHERE_SEEK`, `SQLSEL_WINDOW` and `SQLSEL_WORKSPACE` -- the
+four carry the name without the oracle. `SQLSEL_PARALLEL` is graded against its
+own serial run; `SQLSEL_AGG_ALIAS`, `SQLSEL_DATE_RANGE_SEEK` and
+`SQLSEL_SQL_GAPS` are graded against answers written into the test. The specs are `SQLSEL_ADVANCED_JOIN`, `SQLSEL_AGGREGATES`, `SQLSEL_AGG_ALIAS`, `SQLSEL_BUFFER_VIS`, `SQLSEL_CASCADE`, `SQLSEL_COMMA_EDGES`, `SQLSEL_COMMA_JOIN`, `SQLSEL_DATE_ARITH`, `SQLSEL_DATE_RANGE_SEEK`, `SQLSEL_DERIVED`, `SQLSEL_DML`, `SQLSEL_DML_NULL`, `SQLSEL_DS_ROUND2`, `SQLSEL_EXACT_DECIMAL`, `SQLSEL_INNER_JOIN`, `SQLSEL_JOIN_EDGES`, `SQLSEL_JOIN_FAMILY`, `SQLSEL_JOIN_KEYREAD`, `SQLSEL_JOIN_ORDER`, `SQLSEL_JOIN_STREAM`, `SQLSEL_JOIN_SUBQUERY`, `SQLSEL_LEFT_JOIN`, `SQLSEL_LONG_DIGITS`, `SQLSEL_NULL_CASE`, `SQLSEL_ORDERBY`, `SQLSEL_PARALLEL`, `SQLSEL_PREDICATES`, `SQLSEL_QUALIFIER`, `SQLSEL_RANGE_SEEK`, `SQLSEL_SELECT_V1`, `SQLSEL_SEMI_ANTI`, `SQLSEL_SET_HASH`, `SQLSEL_SET_OPS`, `SQLSEL_SQL_GAPS`, `SQLSEL_STANDARD_SQL`, `SQLSEL_STORED_NULL`, `SQLSEL_SUBQUERIES`, `SQLSEL_SUBQUERY_BOOL`, `SQLSEL_SUBQUERY_FILTER`, `SQLSEL_TEXT_SEEK`, `SQLSEL_WHERE_SEEK`, `SQLSEL_WINDOW` and `SQLSEL_WORKSPACE` -- the
 `SQLSEL_*` entries of `kRegressionSpecs` in `src/cli/cmd_regression.cpp`. See
 [Regression & Proof Testing](/docs/engine/regression-and-proof-testing) for the
 full registry.
@@ -344,10 +451,10 @@ reference itself, and covers equivalences as well as absences:
   in SQLsel (`BEGIN` needs `SET MODE SQL`), single- or multi-table, and natively
   via `TABLE BUFFER ON`, `COMMIT`, `ROLLBACK`; both write a journal that is fsynced
   before any DBF byte moves
-- `EXPLAIN QUERY PLAN` - **partial**: there is no planner to explain, because
-  access paths are chosen by the operator, not a cost model. What exists is
-  reporting - SQLsel names its access path, and `GPS` shows physical record
-  against logical row
+- `EXPLAIN QUERY PLAN` - **partial**: no statement shows a plan without running
+  it. What exists is reporting - SQLsel names its access path and join order,
+  `SET OPTIMIZE REPORT ON` says why no index was used, and `GPS` shows physical
+  record against logical row
 - `GROUP BY` - **supported** (P4.6), with the aggregate family; blanks are skipped and the split is reported (R28)
 - `JOIN` - **ships**, the full family, alongside the three RelTalk forms. It is
   statement-scoped: the `ON` clause is declared per statement and **does not
@@ -399,7 +506,10 @@ this page to that artifact -- change the spec count, the command list, the alias
 set or the map's coverage in the engine without changing this page, and the
 build fails naming the sentence.
 
-**Derived from engine commit `55fd7073b` (2026-12-19).**
+**Derived from engine commit `f8766a0b7` (2026-12-24).**
+
+The counts in the SQL standard section are the exception: they come from the
+2026-12-24 test run and change only when that run is repeated.
 
 A build runs on machines with no engine clone, so the generator does not make
 this page self-updating; it makes re-deriving one command against a checked-out
@@ -410,6 +520,13 @@ the key policy.
 
 ## Page history
 
+- **2026-12-24:** added the comparison with the SQL standard's Core. The table
+  and the index section were brought to the engine at `f8766a0b7`. The page had
+  said quoted names and fractions of a second were not supported, and that an
+  `OR` always scans; all three had changed since 2026-12-14. Added: exact
+  decimals, division by zero as an error, `NULLIF`, `ESCAPE`, `||`, `INTERVAL`,
+  the current date and time, views, key and rule checks on write, row locks,
+  join order by estimate and the column copy.
 - **2026-12-14:** the "What it does" table and the index section were brought
   to the engine at `112ef0920`. The page had said single-table `WHERE` never
   uses an index and join chains are always nested-loop; both stopped being true

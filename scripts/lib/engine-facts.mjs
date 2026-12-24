@@ -93,10 +93,21 @@ export function suiteFlags(registrySource) {
   return flags;
 }
 
+/**
+ * How many specs the registry holds. The engine used to type this count in the
+ * array's own declaration; since engine PR 778 the array counts itself, so the
+ * entries are counted here. Zero means the shape changed again: stop, because
+ * a zero written into an artifact would reach a page.
+ */
 export function registryTotal(registrySource) {
-  return Number(
-    (registrySource.match(/std::array<RegressionSpec,\s*(\d+)>/) ?? [])[1] ?? 0
-  );
+  const typed = registrySource.match(/std::array<RegressionSpec,\s*(\d+)>/);
+  const total = typed
+    ? Number(typed[1])
+    : Object.keys(suiteFlags(registrySource)).length;
+  if (!total) {
+    throw new Error("no regression specs found in cmd_regression.cpp");
+  }
+  return total;
 }
 
 /**
