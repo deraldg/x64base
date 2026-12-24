@@ -230,6 +230,15 @@ bool BatchNumeric::compute(const TypedBatch& batch, const std::vector<std::uint3
         const std::vector<double>& L = v[static_cast<std::size_t>(node.lhs)];
         const std::vector<double>& R = v[static_cast<std::size_t>(node.rhs)];
         dst.resize(n);
+        // AIF-117: the rows say whether a 0 is a zero (refuse) or a blank (NULL).
+        if (node.op == ArithOp::Div && !div0_gives_zero()) {
+            const auto zero = std::find(R.begin(), R.end(), 0.0);
+            if (zero != R.end()) {
+                if (why) *why = "a division by 0 or a blank (record " +
+                                std::to_string(batch.first + selection[static_cast<std::size_t>(zero - R.begin())]) + ")";
+                return false;
+            }
+        }
         for (std::size_t k = 0; k < n; ++k) dst[k] = Impl::apply(node.op, L[k], R[k]);
     }
     const std::vector<double>& result = v[static_cast<std::size_t>(m.root)];

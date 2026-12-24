@@ -124,6 +124,7 @@
 #include <limits>
 #include <locale>
 #include <sstream>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -474,7 +475,8 @@ static void print_replace_usage()
 // The RHS of REPLACE, evaluated against the CURRENT record: the expression
 // evaluator first, then the legacy string/date forms, else the raw text.
 // One definition for the single-record and the scoped form (2026-12-21).
-static std::string evaluate_replace_value(xbase::DbArea& A, const std::string& value_raw)
+// No value means NULL; a calculation with no answer throws ArithmeticRefusal.
+static std::optional<std::string> evaluate_replace_value(xbase::DbArea& A, const std::string& value_raw)
 {
     if (const auto digits = dottalk::expr::long_number_literal(value_raw); !digits.empty())
         return std::string(digits);
@@ -532,8 +534,10 @@ static std::string evaluate_replace_value(xbase::DbArea& A, const std::string& v
             default:
                 break;
         }
-    } else if (dottalk::expr::is_exact_overflow(ev)) {
-        throw dottalk::expr::ExactOverflow();
+    } else if (ev.refused) {
+        throw dottalk::expr::ArithmeticRefusal(ev.text);
+    } else if (ev.is_null) {
+        return std::nullopt;
     } else {
         std::string legacy_value;
         if (eval_legacy_replace_expr(A, value_raw, legacy_value)) {
@@ -767,7 +771,8 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
     }
 
     // ---- Phase 1b: WHILE / FOR per row, then the value per row. ----
-    std::vector<std::pair<std::uint64_t, std::string>> plan;
+    std::vector<std::pair<std::uint64_t, std::optional<std::string>>> plan;   // no value = NULL
+    bool any_null = false;
     plan.reserve(rows.size());
     for (std::uint64_t rn : rows) {
         if (!A.gotoRec64(rn)) { scoped_refuse("record " + std::to_string(rn) + " could not be read"); return; }
@@ -795,17 +800,16 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
             return;
         }
 
-        if (null_value) { plan.emplace_back(rn, std::string{}); continue; }
-
-        std::string user_value;
+        std::optional<std::string> user_value;
         try {
-            user_value = evaluate_replace_value(A, value_raw);
-        } catch (const dottalk::expr::ExactOverflow& ex) {
+            if (!null_value) user_value = evaluate_replace_value(A, value_raw);
+        } catch (const dottalk::expr::ArithmeticRefusal& ex) {
             scoped_refuse("record " + std::to_string(rn) + ": " + ex.what());
             return;
         }
+        if (!user_value) { plan.emplace_back(rn, std::nullopt); any_null = true; continue; }
         std::string normalized, err;
-        if (!cli_currency::validate_and_normalize_currency_pair_field(A, field1, user_value, normalized, err)) {
+        if (!cli_currency::validate_and_normalize_currency_pair_field(A, field1, *user_value, normalized, err)) {
             scoped_refuse("record " + std::to_string(rn) + ": " + err);
             return;
         }
@@ -824,14 +828,20 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
     // ---- Phase 1c: whole-command gates. ----
     if (!plan.empty()) {
         std::string gate_err;
-        if (!xbase::cli::gateFieldWrites(A, {{field1, plan.front().second}}, &gate_err)) {
+        if (!xbase::cli::gateFieldWrites(A, {{field1, plan.front().second.value_or("")}}, &gate_err)) {
             scoped_refuse(fd.name + ": " + gate_err);
             return;
         }
     }
+    // Asked before the first write: a later row's NULL must not stop the command
+    // with the earlier rows written.
+    if (any_null && !null_value && !A.fieldIsNullable(field1)) {
+        scoped_refuse(fd.name + ": the value is NULL in some rows and the field does not allow NULL");
+        return;
+    }
     const bool buffered = dottalk::table::is_enabled(area0);
-    if (buffered && null_value) {
-        scoped_refuse("WITH NULL cannot be buffered while TABLE buffering is ON (COMMIT or ROLLBACK first)");
+    if (buffered && any_null) {
+        scoped_refuse(std::string(null_value ? "WITH NULL" : "a NULL value") + " cannot be buffered while TABLE buffering is ON (COMMIT or ROLLBACK first)");
         return;
     }
     if (buffered) {
@@ -853,8 +863,8 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
         bool ok = false;
         try {
             ok = A.gotoRec64(rn) &&
-                 (null_value ? xbase::cli::replaceFieldNull(A, field1, true, &err)
-                             : xbase::cli::replaceFieldStored(A, field1, stored, &err));
+                 (stored ? xbase::cli::replaceFieldStored(A, field1, *stored, &err)
+                         : xbase::cli::replaceFieldNull(A, field1, true, &err));
         } catch (const std::exception& e) {
             ok = false; err = e.what();
         }
@@ -963,52 +973,53 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
     // Both spellings are taken -- bare NULL and the FoxPro .NULL. -- for the same
     // reason APPEND BLANK is now routed: the spelling a FoxPro user types should
     // reach the thing it names.
-    {
-        const std::string nv = to_upper_copy(textio::trim(value_raw));
-        if (nv == "NULL" || nv == ".NULL.") {
-            // THE FUNNEL OWNS THE NULLABILITY CHECK AND THE BUFFERED
-            // REFUSAL NOW, along with the constraint gate that is the reason
-            // this branch had to be wired at all. REPLACE <pk> WITH NULL was a
-            // SECOND DOOR: a null is intercepted above BEFORE the value
-            // pipeline -- correctly, since it must not be evaluated,
-            // currency-normalized, memo-encoded or width-validated -- so a gate
-            // on the value path alone never saw it. A nulled key is worse than
-            // an overwritten one: the row keeps its place and loses its
-            // identity.
-            std::string null_err;
-            if (!xbase::cli::replaceFieldNull(A, field1, true, &null_err)) {
-                // The funnel does not know the spelling the user typed, so the
-                // field name is prefixed here. It was part of the nullability
-                // message before the funnel and a reason without a name is a
-                // worse message than the one it replaced.
-                cli::cmdout::print_prefixed_message(
-                    "REPLACE", dottalk::helpdata::MessageId::ReplaceDetailText,
-                    {{"detail", field_name + ": " +
-                                (null_err.empty() ? std::string("write failed")
-                                                  : null_err) + "."}});
-                return;
-            }
-
-            // A true return with a NON-EMPTY err means "record written, index NOT
-            // maintained" -- replaceFieldStored's contract, inherited here because
-            // both go through the same envelope. Say so rather than printing a
-            // clean success over a stale index.
-            if (!null_err.empty()) {
-                cli::cmdout::print_prefixed_message(
-                    "REPLACE", dottalk::helpdata::MessageId::ReplaceDetailText,
-                    {{"detail", "NULL written, but the index was not maintained: " +
-                                null_err + ". Treat the index as stale for this "
-                                "field."}});
-                return;
-            }
-
-            if (Settings::instance().talk_on.load()) {
-                cli::cmdout::print_prefixed_message(
-                    "REPLACE", dottalk::helpdata::MessageId::ReplaceDetailText,
-                    {{"detail", "field " + std::to_string(field1) + " set to NULL"}});
-            }
+    // An expression whose value is NULL comes here too, once it is evaluated.
+    const auto store_null = [&] {
+        // THE FUNNEL OWNS THE NULLABILITY CHECK AND THE BUFFERED
+        // REFUSAL NOW, along with the constraint gate that is the reason
+        // this branch had to be wired at all. REPLACE <pk> WITH NULL was a
+        // SECOND DOOR: a null is intercepted above BEFORE the value
+        // pipeline -- correctly, since it must not be evaluated,
+        // currency-normalized, memo-encoded or width-validated -- so a gate
+        // on the value path alone never saw it. A nulled key is worse than
+        // an overwritten one: the row keeps its place and loses its
+        // identity.
+        std::string null_err;
+        if (!xbase::cli::replaceFieldNull(A, field1, true, &null_err)) {
+            // The funnel does not know the spelling the user typed, so the
+            // field name is prefixed here. It was part of the nullability
+            // message before the funnel and a reason without a name is a
+            // worse message than the one it replaced.
+            cli::cmdout::print_prefixed_message(
+                "REPLACE", dottalk::helpdata::MessageId::ReplaceDetailText,
+                {{"detail", field_name + ": " +
+                            (null_err.empty() ? std::string("write failed")
+                                              : null_err) + "."}});
             return;
         }
+
+        // A true return with a NON-EMPTY err means "record written, index NOT
+        // maintained" -- replaceFieldStored's contract, inherited here because
+        // both go through the same envelope. Say so rather than printing a
+        // clean success over a stale index.
+        if (!null_err.empty()) {
+            cli::cmdout::print_prefixed_message(
+                "REPLACE", dottalk::helpdata::MessageId::ReplaceDetailText,
+                {{"detail", "NULL written, but the index was not maintained: " +
+                            null_err + ". Treat the index as stale for this "
+                            "field."}});
+            return;
+        }
+
+        if (Settings::instance().talk_on.load()) {
+            cli::cmdout::print_prefixed_message(
+                "REPLACE", dottalk::helpdata::MessageId::ReplaceDetailText,
+                {{"detail", "field " + std::to_string(field1) + " set to NULL"}});
+        }
+    };
+    {
+        const std::string nv = to_upper_copy(textio::trim(value_raw));
+        if (nv == "NULL" || nv == ".NULL.") { store_null(); return; }
     }
 
     // DQ-0084 B2b: is this REPLACE <blob> WITH <BLOB value>? A BLOB value is
@@ -1029,8 +1040,11 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
 
     std::string user_value;
     try {
-        user_value = blob_valued ? value_raw : evaluate_replace_value(A, value_raw);
-    } catch (const dottalk::expr::ExactOverflow& ex) {
+        const std::optional<std::string> value =
+            blob_valued ? std::optional<std::string>(value_raw) : evaluate_replace_value(A, value_raw);
+        if (!value) { store_null(); return; }
+        user_value = *value;
+    } catch (const dottalk::expr::ArithmeticRefusal& ex) {
         cli::cmdout::print_prefixed_message(
             "REPLACE", dottalk::helpdata::MessageId::ReplaceDetailText,
             {{"detail", std::string(ex.what()) + "; nothing written."}});

@@ -489,7 +489,8 @@ What CG-1 adds (include/cli/expr/typed_batch.hpp, src/cli/expr/typed_batch.cpp):
 - BatchNumeric: + - * / over N/F fields and numbers, a column at a time.
   A NULL operand, a function call, a non-N/F field or RECNO()/DELETED()
   sends the statement to the rows. (An alias-qualified field did too until
-  DQ-0234, 2026-12-21 PT; both paths now answer it.) x/0 gives 0 as the row path does.
+  DQ-0234, 2026-12-21 PT; both paths now answer it.) A division by 0 or a
+  blank goes to the rows, which refuse it or give NULL (AIF-117, 2026-12-24 PT; it gave 0).
 - Rounding (ruling CG-c): the row path stores each expression value as
   std::to_string text and sums std::stod of it. include/cli/expr/text_round.hpp
   gives the same double without the text when it can prove it (|v*1e6| <

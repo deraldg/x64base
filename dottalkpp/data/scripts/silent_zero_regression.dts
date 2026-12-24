@@ -1,0 +1,220 @@
+; ============================================================================
+; silent_zero_regression.dts
+; No answer is not the number 0: division by zero, MOD by zero, and CAST of
+; text that is no number (AIF-117, 2026-12-24 PT; owner card "Approve the plan
+; to stop silent zeros?", "Approve the whole plan").
+;
+; Status: CANDIDATE / explicit-run. Owner: member.derald.
+;   authored_by: member.ai.claude (2026-12-24).
+;
+; WHY: A/B with B = 0 answered 0. The zero was also SAVED: SQLSEL UPDATE and
+; REPLACE wrote 0.00 over A = 10 and reported success. MOD(5,0) and
+; CAST('abc' AS INTEGER) answered 0 too. The SQL standard and PostgreSQL refuse
+; all three; our own help for MOD says "Division by zero must be treated as an
+; error."
+;
+; RULES GRADED: dividing by 0, or MOD by 0, refuses the command and writes
+; nothing; dividing by a blank gives NULL (a blank N field passes B <> 0, so a
+; refusal would defeat the usual guard); CAST of text that is no number refuses
+; and of a blank gives NULL; NULLIF(a, b) is the guard. VAL("abc") stays 0, as
+; in FoxPro (guard SZ_G6).
+;
+; Written FIRST, in the KEYS shape. Part A guards SZ_G* prove each verb really
+; writes. Part B arms SZ_T* state the TARGET; the count that is green is a
+; ratchet, kSilentZeroAcceptanceExpected in cmd_regression.cpp.
+; Fixture: SZ_T in SANDBOX, R = 7 before each write. Row 1 divides by 2, row 2
+; by 0, row 3 by a blank, row 4 by NULL. Erased at both ends; mints no catalog
+; row.
+; ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+WORKSPACE CLOSE
+CLOSE ALL
+ERASE TABLE SZ_T CONFIRM
+
+CREATE X64 SZ_T (ID N(4,0), A N(8,2) NULL, B N(8,2) NULL, C C(6) NULL, R N(8,2) NULL)
+APPEND BLANK
+REPLACE ID WITH 1
+REPLACE A WITH 10
+REPLACE B WITH 2
+REPLACE C WITH "5"
+APPEND BLANK
+REPLACE ID WITH 2
+REPLACE A WITH 10
+REPLACE B WITH 0
+REPLACE C WITH "abc"
+APPEND BLANK
+REPLACE ID WITH 3
+REPLACE A WITH 10
+APPEND BLANK
+REPLACE ID WITH 4
+REPLACE A WITH 10
+REPLACE B WITH NULL
+REPLACE C WITH NULL
+
+* ---- Part A: each verb writes ----
+SQLSEL UPDATE SZ_T SET R = A/B WHERE ID = 1
+GO 1
+? "SZ_G1_sqlsel_update_writes_a_quotient:" + (R = 5)
+REPLACE R WITH 7
+REPLACE R WITH A/B
+? "SZ_G2_replace_writes_a_quotient:" + (R = 5)
+REPLACE R WITH 7
+CALCWRITE R = A/B
+? "SZ_G3_calcwrite_writes_a_quotient:" + (R = 5)
+REPLACE ALL R WITH 7
+REPLACE R WITH A/B FOR ID = 1
+GO 1
+? "SZ_G4_scoped_replace_writes_a_quotient:" + (R = 5)
+REPLACE R WITH 7
+SQLSEL UPDATE SZ_T SET R = CAST(C AS INTEGER) WHERE ID = 1
+GO 1
+? "SZ_G5_cast_of_a_number_lands:" + (R = 5)
+? "SZ_G6_val_of_text_stays_0:" + (VAL("abc") = 0)
+MULTIREP R WITH A/B
+? "SZ_G7_multirep_writes_a_quotient:" + (R = 5)
+SQLSEL UPDATE SZ_T SET R = MOD(A,3) WHERE ID = 1
+GO 1
+? "SZ_G8_mod_lands:" + (R = 1)
+
+FORMULA "SZ-NULLDIV-BEGIN"
+SQLSEL SELECT ID, A/B AS Q FROM SZ_T WHERE ID = 4
+FORMULA "SZ-NULLDIV-END"
+FORMULA "SZ-WHEREGUARD-BEGIN"
+SQLSEL SELECT ID FROM SZ_T WHERE B <> 0 AND A/B > 1
+FORMULA "SZ-WHEREGUARD-END"
+FORMULA "SZ-CASEGUARD-BEGIN"
+SQLSEL SELECT ID, CASE WHEN B = 0 THEN -1 ELSE A/B END AS Q FROM SZ_T WHERE ID <= 2 ORDER BY ID
+FORMULA "SZ-CASEGUARD-END"
+
+* ---- Part B: writes ----
+REPLACE ALL R WITH 7
+SQLSEL UPDATE SZ_T SET R = A/B WHERE ID = 2
+GO 2
+? "SZ_T1_sqlsel_update_by_zero_writes_nothing:" + (R = 7)
+REPLACE ALL R WITH 7
+SQLSEL UPDATE SZ_T SET R = A/B WHERE ID <= 2
+GO 1
+? "SZ_T2_sqlsel_update_is_whole_or_nothing:" + (R = 7)
+REPLACE ALL R WITH 7
+GO 2
+REPLACE R WITH A/B
+? "SZ_T3_replace_by_zero_writes_nothing:" + (R = 7)
+REPLACE ALL R WITH 7
+REPLACE ALL R WITH A/B
+GO 1
+? "SZ_T4_replace_all_is_whole_or_nothing:" + (R = 7)
+REPLACE ALL R WITH 7
+GO 2
+MULTIREP R WITH A/B
+? "SZ_T5_multirep_by_zero_writes_nothing:" + (R = 7)
+REPLACE ALL R WITH 7
+GO 2
+CALCWRITE R = A/B
+? "SZ_T6_calcwrite_by_zero_writes_nothing:" + (R = 7)
+REPLACE ALL R WITH 7
+SQLSEL UPDATE SZ_T SET R = MOD(A,B) WHERE ID = 2
+GO 2
+? "SZ_T7_sqlsel_update_mod_by_zero_writes_nothing:" + (R = 7)
+REPLACE ALL R WITH 7
+GO 2
+REPLACE R WITH MOD(A,B)
+? "SZ_T8_replace_mod_by_zero_writes_nothing:" + (R = 7)
+REPLACE ALL R WITH 7
+SQLSEL UPDATE SZ_T SET R = A/B WHERE ID = 3
+GO 1
+LOCATE FOR ISNULL(R)
+? "SZ_T9_sqlsel_update_by_blank_stores_null:" + (ID = 3)
+REPLACE ALL R WITH 7
+GO 3
+REPLACE R WITH A/B
+GO 1
+LOCATE FOR ISNULL(R)
+? "SZ_T10_replace_by_blank_stores_null:" + (ID = 3)
+REPLACE ALL R WITH 7
+REPLACE R WITH A/B FOR ID = 1 .OR. ID = 3
+GO 1
+LOCATE FOR ISNULL(R)
+? "SZ_T11_scoped_replace_by_blank_stores_null:" + (ID = 3)
+REPLACE ALL R WITH 7
+SQLSEL UPDATE SZ_T SET R = CAST(C AS INTEGER) WHERE ID = 2
+GO 2
+? "SZ_T12_cast_of_text_writes_nothing:" + (R = 7)
+REPLACE ALL R WITH 7
+SQLSEL UPDATE SZ_T SET R = CAST(C AS INTEGER) WHERE ID = 3
+GO 1
+LOCATE FOR ISNULL(R)
+? "SZ_T13_cast_of_blank_stores_null:" + (ID = 3)
+SQLSEL INSERT INTO SZ_T (ID, A) VALUES (9, 10/0)
+GO 1
+LOCATE FOR ID = 9
+? "SZ_T14_insert_of_a_zero_division_adds_no_row:" + (.NOT. FOUND())
+SQLSEL DELETE FROM SZ_T WHERE ID = 9
+
+* ---- Part B: reads. Each block is one command. ----
+FORMULA "SZ-R01-BEGIN"
+SQLSEL SELECT ID, A/B AS Q FROM SZ_T WHERE ID <= 2
+FORMULA "SZ-R01-END"
+FORMULA "SZ-R02-BEGIN"
+SQLSEL SELECT ID FROM SZ_T WHERE A/B = 0
+FORMULA "SZ-R02-END"
+FORMULA "SZ-R03-BEGIN"
+SQLSEL SELECT SUM(A/B), AVG(A/B) FROM SZ_T
+FORMULA "SZ-R03-END"
+FORMULA "SZ-R04-BEGIN"
+SQLSEL SELECT ID, SUM(A)/SUM(B) AS Q FROM SZ_T GROUP BY ID
+FORMULA "SZ-R04-END"
+FORMULA "SZ-R05-BEGIN"
+SQLSEL SELECT ID FROM SZ_T GROUP BY ID HAVING SUM(A)/SUM(B) > 1
+FORMULA "SZ-R05-END"
+FORMULA "SZ-R06-BEGIN"
+SQLSEL SELECT ID, MOD(A,B) AS Q FROM SZ_T WHERE ID = 2
+FORMULA "SZ-R06-END"
+FORMULA "SZ-R07-BEGIN"
+? 5/0
+FORMULA "SZ-R07-END"
+FORMULA "SZ-R08-BEGIN"
+CALC 5/0
+FORMULA "SZ-R08-END"
+FORMULA "SZ-R09-BEGIN"
+? MOD(5,0)
+FORMULA "SZ-R09-END"
+FORMULA "SZ-R10-BEGIN"
+COUNT FOR A/B = 0
+FORMULA "SZ-R10-END"
+FORMULA "SZ-R11-BEGIN"
+SUM A/B
+FORMULA "SZ-R11-END"
+FORMULA "SZ-R12-BEGIN"
+AVG A/B
+FORMULA "SZ-R12-END"
+FORMULA "SZ-R13-BEGIN"
+SQLSEL SELECT ID, A/B AS Q FROM SZ_T WHERE ID = 3
+FORMULA "SZ-R13-END"
+FORMULA "SZ-R14-BEGIN"
+SQLSEL SELECT ID, A/NULLIF(B,0) AS Q FROM SZ_T WHERE ID <= 2 ORDER BY ID
+FORMULA "SZ-R14-END"
+FORMULA "SZ-R15-BEGIN"
+SQLSEL SELECT ID, NULLIF(C,'abc') AS Q FROM SZ_T WHERE ID <= 2 ORDER BY ID
+FORMULA "SZ-R15-END"
+FORMULA "SZ-R16-BEGIN"
+SQLSEL SELECT ID, CAST(C AS INTEGER) AS Q FROM SZ_T WHERE ID = 2
+FORMULA "SZ-R16-END"
+FORMULA "SZ-R17-BEGIN"
+SQLSEL SELECT ID, CAST(C AS DECIMAL(6,2)) AS Q FROM SZ_T WHERE ID = 2
+FORMULA "SZ-R17-END"
+FORMULA "SZ-R18-BEGIN"
+SQLSEL SELECT ID, CAST(C AS DOUBLE) AS Q FROM SZ_T WHERE ID = 2
+FORMULA "SZ-R18-END"
+FORMULA "SZ-R19-BEGIN"
+SQLSEL SELECT ID, CAST(C AS INTEGER) AS Q FROM SZ_T WHERE ID = 3
+FORMULA "SZ-R19-END"
+
+CLOSE ALL
+ERASE TABLE SZ_T CONFIRM

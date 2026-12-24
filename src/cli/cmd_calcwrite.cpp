@@ -495,6 +495,19 @@ void cmd_CALCWRITE(xbase::DbArea& area, std::istringstream& in) {
     ctx.area = &area;
 
     const xexpr::Value ev = xexpr::evaluate_expression(rhs, ctx);
+    if (ev.is_null()) {   // AIF-117: as REPLACE stores it
+        std::string null_err;
+        const bool stored = xbase::cli::replaceFieldNull(area, field1, true, &null_err);
+        if (!stored || !null_err.empty()) {
+            const std::string detail = !stored
+                ? lhs + ": " + (null_err.empty() ? std::string("write failed") : null_err) + "."
+                : "NULL written, but the index was not maintained: " + null_err +
+                      ". Treat the index as stale for this field.";
+            cli::cmdout::print_prefixed_message(
+                "CALCWRITE", dottalk::helpdata::MessageId::CalcWriteDetailText, {{"detail", detail}});
+        }
+        return;
+    }
     if (ev.is_none() || ev.is_error()) {
         const std::string detail =
             (ev.is_error() && !ev.error_message().empty())

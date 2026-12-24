@@ -41,6 +41,7 @@
 
 #include "cli/expr/fn_string.hpp"   // brings in BuiltinFnSpec definition
 #include "cli/expr/fn_numeric.hpp"
+#include "cli/expr/ast.hpp"           // SqlNull
 #include "cli/expr/exact_decimal.hpp"
 
 #include <cmath>
@@ -212,8 +213,12 @@ static std::string num_mod(const std::vector<std::string>& argv) {
 
     double a = 0.0, b = 0.0;
     if (!parse_double_arg(argv[0], a)) return "0";
-    if (!parse_double_arg(argv[1], b)) return "0";
-    if (std::fabs(b) < 1e-12) return "0";
+    // AIF-117: as x / 0 (eval.cpp, divide_by_nothing).
+    if (!parse_double_arg(argv[1], b) || b == 0.0) {
+        if (div0_gives_zero()) return "0";
+        if (argv[1].find_first_not_of(' ') == std::string::npos) throw SqlNull("the divisor is blank");
+        throw DivideByZero();
+    }
 
     double r = std::fmod(a, b);
 

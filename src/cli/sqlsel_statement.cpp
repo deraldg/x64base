@@ -6957,10 +6957,10 @@ std::string aggregate_source_list(QueryExecution& execution, const std::string& 
 // numbers. Those answers depend on the layout, not the row, so they are
 // settled once here, and a row is computed directly: a field reads as
 // to_number(trim(text)), blank or unparsable reads 0 (the generic path's
-// value_or(0.0)), x / 0 is 0, and the result is std::to_string of the value
+// value_or(0.0)), and the result is std::to_string of the value
 // -- byte for byte what Arith::evalString returns for numeric operands. A row
-// whose fields are not all present cells (NULL, outer-join absent) goes to
-// the generic evaluator, which owns those rules.
+// whose fields are not all present cells (NULL, outer-join absent), or that
+// divides by 0 or a blank, goes to the generic evaluator, which owns those rules.
 // DQ-0235 step 2: when every operand is exact (exact_number_type), the row is
 // worked out in decimal digits instead, and its text is exact_number_text's:
 // at least six decimals, more when the value has them.
@@ -7024,7 +7024,10 @@ struct PreparedNumeric {
             case dottalk::expr::ArithOp::Add: return L + R;
             case dottalk::expr::ArithOp::Sub: return L - R;
             case dottalk::expr::ArithOp::Mul: return L * R;
-            case dottalk::expr::ArithOp::Div: return R == 0.0 ? 0.0 : L / R;
+            case dottalk::expr::ArithOp::Div:
+                if (R != 0.0) return L / R;
+                if (dottalk::expr::div0_gives_zero()) return 0.0;
+                throw dottalk::expr::DivideByZero();
         }
         return 0.0;
     }
@@ -7055,7 +7058,9 @@ struct PreparedNumeric {
             out = dottalk::expr::exact_to_text(d, 6);
             return true;
         }
-        out = std::to_string(eval(root, row));
+        try {
+            out = std::to_string(eval(root, row));
+        } catch (const dottalk::expr::DivideByZero&) { return false; }
         return true;
     }
 };
@@ -8270,7 +8275,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                     row.cell_kinds.push_back(kind);
                     continue;
                 }
-            } catch (const dottalk::expr::ExactOverflow& ex) {
+            } catch (const dottalk::expr::ArithmeticRefusal& ex) {
                 diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: aggregate argument '" << item.source
                           << "' failed: " << ex.what() << ".\n";
                 return false;
@@ -8753,7 +8758,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                     else if (item.kind != AggregateKind::Count) stream_sum += std::stod(raw);
                     ++contributed[item_index];
                 }
-            } catch (const dottalk::expr::ExactOverflow& ex) {
+            } catch (const dottalk::expr::ArithmeticRefusal& ex) {
                 diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: " << item.label << " failed: "
                           << ex.what() << ".\n";
                 return true;
@@ -8863,6 +8868,10 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             } catch (const dottalk::expr::SqlNull&) {
                 out.values[index].clear();
                 out.cell_kinds[index] = dottalk::TupleCellKind::Null;
+            } catch (const dottalk::expr::ArithmeticRefusal& ex) {
+                diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: select item '" << items[index].label << "' failed: "
+                          << ex.what() << ".\n";
+                return true;
             } catch (const std::exception& ex) {
                 diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: select item '" << items[index].label << "' failed: "
                           << ex.what()
@@ -10109,7 +10118,8 @@ bool literalize_uncorrelated_subqueries(QueryExecution& execution, std::string& 
                 const std::string U = up(term);
                 if (!comparison && (U.find(" IS ") != std::string::npos || U.find("COALESCE") != std::string::npos ||
                                     U.find("NVL") != std::string::npos || U.find("CASE") != std::string::npos ||
-                                    U.find("IFNULL") != std::string::npos)) {
+                                    U.find("IFNULL") != std::string::npos ||
+                                    U.find("NULLIF") != std::string::npos)) {
                     cursor = close + 1;
                     continue;
                 }
@@ -11391,7 +11401,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         bool windowed = false;
         try {
             if (!expand_window_functions(execution, tail, windowed)) return true;
-        } catch (const dottalk::expr::ExactOverflow& ex) {   // DQ-0235: a SUM or AVG past 38 digits
+        } catch (const dottalk::expr::ArithmeticRefusal& ex) {   // DQ-0235: a SUM or AVG past 38 digits
             diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: window functions: " << ex.what() << ".\n";
             return true;
         }

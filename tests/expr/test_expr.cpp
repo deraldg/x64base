@@ -72,7 +72,7 @@ int main(){
   { auto cr=C("lname = \"WHITE\""); EXPECT(cr.program); MapRecord r{{{"lname","White"}}}; auto rv=make_rv(r); EXPECT(cr.program->eval(rv)); }
   { auto cr=C("A = \"x\" OR B = \"y\" AND C = \"z\""); EXPECT(cr.program); MapRecord r{{{"A","x"},{"B","n"},{"C","n"}}}; auto rv=make_rv(r); EXPECT(cr.program->eval(rv)); }
   { auto cr=C("lname = \"White\" AND gpa > 3 OR (gpa + age > 40)"); EXPECT(cr.program); MapRecord r{{{"lname","White"},{"gpa","3.1"},{"age","38"}}}; auto rv=make_rv(r); EXPECT(cr.program->eval(rv)); }
-  { auto cr=C("10 / 0"); EXPECT(cr.program); MapRecord r{}; auto rv=make_rv(r); EXPECT_EQ(eval_number(cr.program, rv), 0.0); }
+  { auto cr=C("10 / 0"); EXPECT(cr.program); MapRecord r{}; auto rv=make_rv(r); bool refused=false; try { eval_number(cr.program, rv); } catch (const dottalk::expr::DivideByZero&) { refused=true; } EXPECT(refused); }
   { auto cr=C("gpa + 1"); EXPECT(cr.program); MapRecord r{{{"gpa","3.50"}}}; auto rv=make_rv(r); EXPECT_EQ(eval_number(cr.program, rv), 4.5); }
   { auto cr=C("code < \"ZZZ\""); EXPECT(cr.program); MapRecord r{{{"code","ABC"}}}; auto rv=make_rv(r); EXPECT(cr.program->eval(rv)); }
   { std::istringstream iss("FOR lname = \"White\" AND gpa > 3"); std::string out; bool ok=dottalk::expr::extract_for_clause(iss,out); EXPECT(ok); EXPECT_EQ(out, "lname = \"White\" AND gpa > 3"); }

@@ -322,6 +322,42 @@ old against new: every change is from an error to the answer `0.5` gives. `.5.5`
 `..5` and a lone dot are still refused. The ODBC driver and x64base_sqld compile
 the same lexer, so they accept `.5` once rebuilt. Spec `LEADING_DOT_NUMBER`.
 
+## 5h. No answer is not the number 0 (2026-12-24 PT, owner "Approve the whole plan")
+
+`A/B` with B = 0 answered 0, and SQLSEL UPDATE and REPLACE saved that 0 over
+real data and reported success. `MOD(5,0)` and `CAST('abc' AS INTEGER)` answered
+0 too. Our own help for MOD says "Division by zero must be treated as an error."
+
+Owner rulings, from the approval card:
+
+1. Dividing by 0, or MOD by 0, refuses the command and writes nothing.
+2. Dividing by a blank gives NULL. A blank passes `B <> 0`, so refusing it would
+   defeat the usual guard `B <> 0 AND A/B > 1`.
+3. CAST of text that is no number refuses; CAST of a blank gives NULL.
+4. NULLIF is added, so `A / NULLIF(B, 0)` is the short guard.
+5. VAL("abc") stays 0, as in FoxPro.
+6. `DOTTALK_DIV0_ZERO=1` brings the old zero back.
+
+Who relied on the zero (cloud Linux, `f6af80895`, an engine that logs each case):
+of 271 registered specs only `XCOL_SQLSEL_AGG` divides by zero (G13, `A / G`),
+and `tests/expr/test_expr.cpp` expects `10 / 0` to be 0. Some specs fail in a
+bare cloud copy, and scripts kept only on Grimwood were not looked at.
+
+A refusal in the evaluator alone is not enough: tried, REPLACE then stored the
+dividend and said "Replaced", and native SUM and AVG skipped the row in silence.
+
+Built 2026-12-24 (step 2), 27 of 33 arms green. `ArithmeticRefusal`
+(exact_decimal.hpp) is the family of "no answer" errors; ExactOverflow is one.
+A command that catches one must stop. LOCATE and CONTINUE now stop too, where a
+row they could not test used to read as no match. A value that is NULL is stored
+as NULL by REPLACE, MULTIREP and CALCWRITE, which stored the text of the
+expression or refused before. The column copy hands a zero or blank divisor to
+the rows. `IIF(B = 0, 0, A/B)` is no guard: IIF works out both answers, and with
+a field in its condition it did not work before this either; use CASE.
+
+Steps, one pull request each: the spec `SILENT_ZERO` (0 of 33 arms green when
+written); division, MOD and NULLIF; CAST; the ODBC SQLSTATEs and the manuals.
+
 ## 6. Not proposed
 
 - No change to logical storage. `T`/`F` on disk is correct and the dotted-form

@@ -116,6 +116,7 @@
 #include <iomanip>
 #include <locale>
 #include <sstream>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -245,7 +246,8 @@ static std::string format_number_for_internal_transfer(double value) {
     return out.empty() ? "0" : out;
 }
 
-static std::string rhs_to_user_value(xbase::DbArea& A, const std::string& raw) {
+// No value means NULL; a calculation with no answer throws ArithmeticRefusal.
+static std::optional<std::string> rhs_to_user_value(xbase::DbArea& A, const std::string& raw) {
     if (const auto digits = dottalk::expr::long_number_literal(raw); !digits.empty())
         return std::string(digits);
     std::string err;
@@ -265,7 +267,8 @@ static std::string rhs_to_user_value(xbase::DbArea& A, const std::string& raw) {
             return std::to_string(ev.date8);
 
         default:
-            if (dottalk::expr::is_exact_overflow(ev)) throw dottalk::expr::ExactOverflow();
+            if (ev.refused) throw dottalk::expr::ArithmeticRefusal(ev.text);
+            if (ev.is_null) return std::nullopt;
             return trim_copy(raw);
     }
 }
@@ -431,6 +434,7 @@ struct Resolved {
     std::string storeValue;  // normalized value actually written or buffered
     std::string before;
     bool isMemo{false};
+    bool isNull{false};      // write NULL; storeValue is empty and isMemo is false
 };
 
 // Type, width and decimals validation plus canonicalisation. Memo fields are
@@ -443,6 +447,14 @@ static bool multirep_validate_and_normalize(xbase::DbArea& A,
         if (r.isMemo) {
             r.storeValue = r.value;
             continue;
+        }
+        if (r.isNull) {
+            if (A.fieldIsNullable(r.field1)) continue;
+            local_error = cli::cmdout::message_text(
+                dottalk::helpdata::MessageId::ReplaceMultiDetailText,
+                {{"detail", A.fields()[static_cast<std::size_t>(r.field1 - 1)].name +
+                            ": the value is NULL and the field does not allow NULL. Nothing was written."}});
+            return false;
         }
 
         // WM-3e-2 (AIF-177): the shared type gate, REPLACE's rule (owner ruling
@@ -600,13 +612,15 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
         Resolved r;
         r.field1 = fld;
         try {
-            r.value = rhs_to_user_value(A, u.value);
-        } catch (const dottalk::expr::ExactOverflow& ex) {
+            const std::optional<std::string> value = rhs_to_user_value(A, u.value);
+            r.isNull = !value;
+            r.value = value.value_or("");
+        } catch (const dottalk::expr::ArithmeticRefusal& ex) {
             if (error) *error = ex.what();
             return false;
         }
         r.storeValue = r.value;
-        r.isMemo = is_memo_field_type(A, fld);
+        r.isMemo = !r.isNull && is_memo_field_type(A, fld);
         try { r.before = A.get(fld); } catch (...) { r.before.clear(); }
         resolved.push_back(std::move(r));
     }
@@ -664,7 +678,7 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
             }
 
             const auto je_priority = tb.add_change(
-                rn, dottalk::table::CHANGE_UPDATE, field_mask, r.field1, r.storeValue);
+                rn, dottalk::table::CHANGE_UPDATE, field_mask, r.field1, r.storeValue, r.isNull);
             if (je_priority == 0) {
                 // Capacity counts records, so only the first field of a new
                 // record can be refused: nothing of this record is staged.
@@ -681,11 +695,12 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
                 je.dirty_flags = dottalk::table::CHANGE_UPDATE;
                 je.priority = je_priority;
                 je.new_values[r.field1] = r.storeValue;
+                if (r.isNull) je.null_fields.insert(r.field1);
                 (void)dottalk::table::journal_note_change(area0, je);
             }
 
             dottalk::table::mark_stale_field(area0, r.field1);
-            dottalk::table::note_new_row_field(A, r.field1, r.storeValue);
+            dottalk::table::note_new_row_field(A, r.field1, r.storeValue, r.isNull);
         }
 
         if (!dottalk::table::is_dirty(area0)) dottalk::table::set_dirty(area0, true);
@@ -737,7 +752,8 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
             dottalk::keys::RowWrite w;
             w.recno = rn;
             for (const auto& r : resolved) {
-                if (!r.isMemo) w.row.values[r.field1] = r.storeValue;
+                if (r.isNull) w.row.nulls.insert(r.field1);
+                else if (!r.isMemo) w.row.values[r.field1] = r.storeValue;
             }
             dottalk::keys::KeyRefusal refusal;
             std::string kerr;
@@ -764,7 +780,7 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
                         break;
                     }
                 } else {
-                    if (!A.set(r.field1, r.storeValue)) {
+                    if (!(r.isNull ? A.setFieldNull(r.field1) : A.set(r.field1, r.storeValue))) {
                         local_error = cli::cmdout::message_text(
                             dottalk::helpdata::MessageId::ReplaceMultiFieldSetFailedText);
                         ok = false;
