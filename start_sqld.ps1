@@ -281,12 +281,16 @@ function Remove-OldCopies([string]$exePath) {
 }
 
 # Build once, showing the output; returns the exit code and whether the link hit a held exe.
-function Invoke-SqldLink([string]$dir, [string[]]$targets) {
+# -MayBeHeld: the first try, where a held exe is expected and handled, so say that
+# instead of printing the linker's "fatal error".
+function Invoke-SqldLink([string]$dir, [string[]]$targets, [switch]$MayBeHeld) {
     $ErrorActionPreference = 'Continue'   # a compiler line on stderr is not a script error
     $locked = $false
     cmake --build $dir --config Release --target $targets 2>&1 | ForEach-Object {
-        $line = "$_"; Write-Host $line
-        if ($line -match 'LNK1104' -and $line -match 'x64base_sqld\.exe') { $locked = $true }
+        $line = "$_"
+        $held = $line -match 'LNK1104' -and $line -match 'x64base_sqld\.exe'
+        if ($held) { $locked = $true }
+        if ($held -and $MayBeHeld) { Write-Host '  (the server is running and holds its exe: expected, handled next)' } else { Write-Host $line }
     }
     [pscustomobject]@{ Code = $LASTEXITCODE; Locked = $locked }
 }
@@ -301,7 +305,7 @@ function Invoke-Rebuild {
     # In place first: an up-to-date exe is never opened by the linker, so nothing moves.
     # Only a link refused by a held exe earns the move; a compile error does not.
     Write-Host ">>> cmake --build $dir --config Release --target $($targets -join ' ')"
-    $r = Invoke-SqldLink $dir $targets
+    $r = Invoke-SqldLink $dir $targets -MayBeHeld
     $aside = $null
     if ($r.Code -ne 0 -and $r.Locked -and (Test-Path -LiteralPath $target) -and (Test-FileLocked $target)) {
         $aside = '{0}.prev-{1:yyyyMMdd-HHmmss}' -f $target, (Get-Date)
