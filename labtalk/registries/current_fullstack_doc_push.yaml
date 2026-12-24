@@ -2,23 +2,24 @@ schema: dottalk.fullstack.current.v1
 owner: member.derald
 steward: member.ai.codex
 maintenance_class: maintained_current
-observed_at_utc: 2026-12-19T10:21:22Z
-source_commit: 39687c23273e9a1fa3d46560ff025b4c0083b1da
+observed_at_utc: 2026-12-24T23:30:00Z
+source_commit: 5e72a028b2b64747036eccabaa16cf8684809983
 
 current:
-  run_id: DOCFLUSH-20261013-001
+  run_id: FSRUN-run5
   lane: full_stack_documentation
   canonical_process: development_closeout
-  legacy_label: Phase 8 repair (M4 apply, M5 remeasure)
-  state: development_inputs_green_publication_entry_failed
+  legacy_label: Full-stack run 5 (recipe book v8)
+  state: complete_e8_publication_record_open
   publication_state: not_entered
-  authority_path: docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate4_apply_authorization.json
-  run_record: labtalk/registries/runs.d/CODEX-20261015-PHASE8-M4-APPLY-M5-REMEASURE-001.yaml
+  authority_path: docs/maintenance/lanes/full_stack_documentation/runs/FSRUN-run5/run_record.yaml
+  run_record: docs/maintenance/lanes/full_stack_documentation/runs/FSRUN-run5/run_record.yaml
+  gate4_run: DOCFLUSH-20261013-001
   manual_candidate_run: MANRUN-20261015T022545Z-48908677
   next_process: publication_ascent
   next_entry_state: blocked
   first_open_entry: E8
-  first_open_entry_summary: "Repointed 2026-12-19 (owner card: Yes, add it to PR 528) from DOCFLUSH-20260825-001, which never had a gate4_apply_authorization.json, to the run the site's documentation-progress-v1.json was derived from. The tracked run record says M4 applied the canonical HELP/META harvest and M5 found development inputs green with the website progress authority six fields stale; no publication record (gate8) exists for this run. Later full-stack driver runs (run 4, recipe book v7, 2026-12-19) applied no manual and so are not a current-run candidate."
+  first_open_entry_summary: "Repointed 2026-12-24 (DQ-0298) from DOCFLUSH-20261013-001 to full-stack driver run 5, the newest completed run. Driver runs apply no Gate 4 manual, so the manual candidate is still the one DOCFLUSH-20261013-001 applied. The site has been published since (release 165 first carried run 5's manual), but no Gate 8 record was written for this run, so publication_state stays not_entered and E8 stays open until the owner authorizes one."
 
 rules:
   - development closeout does not imply promotion
