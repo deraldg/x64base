@@ -13169,7 +13169,7 @@ bool validate_keys_policy(const std::string& transcript)
         }
         bool line_ok = false, pk1 = false, pk2 = false;
         for (const auto& d : desc) {
-            if (d.find("primary key: PLAYLIST, TRACK (repeats refused on write; ODBC not yet)") != std::string::npos) line_ok = true;
+            if (d.find("primary key: PLAYLIST, TRACK (repeats refused on write)") != std::string::npos) line_ok = true;
             if (d.find("PLAYLIST") != std::string::npos && d.find("PK 1/2") != std::string::npos) pk1 = true;
             if (d.find("TRACK") != std::string::npos && d.find("PK 2/2") != std::string::npos) pk2 = true;
         }
@@ -13189,8 +13189,8 @@ bool validate_keys_policy(const std::string& transcript)
             std::cout << L << ": FAIL -- " << uerr << "\n";
             return false;
         }
-        const std::string want = "UQ_PO_LINE = PO_ID, LINE_NO (repeats refused on write; ODBC not yet)";
-        const std::string want_desc = "unique key UQ_PO_LINE: PO_ID, LINE_NO (repeats refused on write; ODBC not yet)";
+        const std::string want = "UQ_PO_LINE = PO_ID, LINE_NO (repeats refused on write)";
+        const std::string want_desc = "unique key UQ_PO_LINE: PO_ID, LINE_NO (repeats refused on write)";
         bool valid = false, created = false, stored = false, described = false;
         for (const auto& u : uq) {
             if (u.find("DDL VALIDATE: OK") != std::string::npos) valid = true;
