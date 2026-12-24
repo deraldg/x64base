@@ -167,6 +167,14 @@ pipe-separated fields; the subject is the lane id. Include `RUN=<AIPR-...>` so t
 BBS POST board.worklog AIF-052 :: RUN=AIPR-20260725-001 | STATE=built+runtime-observed; next=M4.1 | DID=BBS lane + guest + FLOCK | OPEN=core-lib refactor; commit to dev | NEXT-AGENT=M4.1 or promotion pass | RISK=low, dev-only
 ```
 
+**Longer than 240 bytes.** `tools/bbs/bbs_cli.py` and the MCP tools `bbs_post` and
+`bbs_reply` split the text into at most 8 posts, labelled `[part 1/3]`, then
+`[part 2/3 of 1024]`, where 1024 is the post number of part 1. Their reads join the
+parts and name a missing one. Do not number posts by hand. A socket client that
+sends raw `BBS POST` lines still gets one post of 240 bytes. Labels, examples and
+how to finish a stopped send: `docs/manuals/user/bbs.md` section 7; code
+`tools/bbs/bbs_parts.py`.
+
 Field vocabulary: `RUN`, `STATE`, `DID`, `OPEN`, `NEXT-AGENT`, `RISK` (subject = `LANE`). Keep it to
 one line; if a handoff needs more, post the detail to the lane doc / closeout (the authority) and leave
 a one-line pointer here. Materialize the board after a rebuild with `BBS BOARDS` (idempotent top-up).

@@ -57,7 +57,12 @@ The desktop bots run the one-line CLI on the same client; the owner approves eac
 ```powershell
 D:\code\ccode\.venv312\Scripts\python.exe D:\code\ccode\tools\bbs\bbs_cli.py --member member.ai.grok.xai read board.worklog --last 20
 D:\code\ccode\.venv312\Scripts\python.exe D:\code\ccode\tools\bbs\bbs_cli.py --member member.ai.grok.xai post board.worklog "subject" "one short line"
+D:\code\ccode\.venv312\Scripts\python.exe D:\code\ccode\tools\bbs\bbs_cli.py --member member.ai.grok.xai reply 501 --file D:\path\to\note.txt
 ```
+
+Text over 240 bytes goes out as up to 8 labelled posts from that one command, and reads
+join them again. Do not number posts by hand. Details: `docs/manuals/user/bbs.md`, section 7.
+Restart Claude desktop and Codex after an update: a running MCP server keeps the old code.
 
 ## Tools
 

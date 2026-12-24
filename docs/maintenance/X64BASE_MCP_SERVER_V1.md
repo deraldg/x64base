@@ -33,6 +33,7 @@ Full inventory of the relays (R1-R7) and the four routes:
 | File | Role |
 |---|---|
 | `tools/bbs/bbs_wire.py` | The tracked client for the dottalk_bbsd line protocol (AUTH, BBS BOARDS/READ/POST/REPLY/CLOSE). Lifted from the untracked `tools/bbs/bbs_match.py`, same names and behaviour. |
+| `tools/bbs/bbs_parts.py` | Labels for a message split over several posts, and joining them back (owner 2026-12-24 PT, "like tcp packets"). Client side only: the daemon and the tables are unchanged. How it reads: `docs/manuals/user/bbs.md` section 7. Tests: `tools/bbs/test_bbs_parts.py`. |
 | `tools/bbs/bbs_cli.py` | One-line command for clients that cannot load an MCP server (Grok desktop). |
 | `tools/ai_plugins/mcp_server/x64base_mcp.py` | Stdio MCP server, one member per process. |
 | `tools/ai_plugins/mcp_server/test_x64base_mcp.py` | 21 tests against a fake daemon speaking the real wire format. |
