@@ -155,7 +155,10 @@ inline std::vector<SToken> stok(const std::string& s){
     return out;
 }
 
-struct Clause { std::string field; STok op; std::string sval; double nval=0; bool isNum=false; };
+struct Clause {
+    std::string field; STok op; std::string sval; double nval=0; bool isNum=false;
+    bool isWord=false;   // the value was an unquoted word: .F. arrives as F
+};
 
 inline bool parse_simple_chain(const std::vector<SToken>& tks,
                                std::vector<Clause>& outClauses,
@@ -165,7 +168,7 @@ inline bool parse_simple_chain(const std::vector<SToken>& tks,
     auto peek=[&](size_t k=0)->const SToken&{ return tks[i+k]; };
     auto eat=[&](){ return tks[i++]; };
 
-    auto parse_value = [&](std::string& sval, double& nval, bool& isNum)->bool{
+    auto parse_value = [&](std::string& sval, double& nval, bool& isNum, bool& isWord)->bool{
         const auto& tk = peek();
         if(tk.k==STok::String){
             std::string v=tk.text;
@@ -179,7 +182,7 @@ inline bool parse_simple_chain(const std::vector<SToken>& tks,
             eat(); return true;
         }
         if(tk.k==STok::Ident){
-            sval = tk.text; isNum=false; eat(); return true;
+            sval = tk.text; isNum=false; isWord=true; eat(); return true;
         }
         return false;
     };
@@ -196,7 +199,7 @@ inline bool parse_simple_chain(const std::vector<SToken>& tks,
         STok op = peek().k;
         if(op!=STok::Eq && op!=STok::Ne && op!=STok::Gt && op!=STok::Lt && op!=STok::Ge && op!=STok::Le) return false;
         c.op = op; eat();
-        if(!parse_value(c.sval,c.nval,c.isNum)) return false;
+        if(!parse_value(c.sval,c.nval,c.isNum,c.isWord)) return false;
         if(neg){
             if(c.op==STok::Eq) c.op=STok::Ne;
             else if(c.op==STok::Ne) c.op=STok::Eq;
@@ -217,7 +220,36 @@ inline bool parse_simple_chain(const std::vector<SToken>& tks,
     return peek().k==STok::End;
 }
 
+// A logical field against .T. / .F. / TRUE / FALSE compares as a logical, with
+// the reading FOR uses: a blank is .F. (AIF-117). Else the caller goes on.
+inline bool logical_clause_sides(const Clause& c, const xbase::DbArea& A, double& l, double& r){
+    if(!c.isWord) return false;
+    if(c.sval=="T" || c.sval=="TRUE") r=1.0;
+    else if(c.sval=="F" || c.sval=="FALSE") r=0.0;
+    else return false;
+    const int i0 = xfg::resolve_field_index_std(A, c.field);
+    if(i0<0) return false;
+    const char type = A.fields()[static_cast<size_t>(i0)].type;
+    if(type!='L' && type!='l') return false;
+    const auto n = dottalk::expr::glue::logical_number(A, i0+1, A.get(i0+1));
+    if(!n) return false;
+    l = *n;
+    return true;
+}
+
 inline bool eval_clause(const Clause& c, xbase::DbArea& A){
+    double ll=0, lr=0;
+    if(logical_clause_sides(c, A, ll, lr)){
+        switch(c.op){
+            case STok::Eq: return ll==lr;
+            case STok::Ne: return ll!=lr;
+            case STok::Gt: return ll> lr;
+            case STok::Ge: return ll>=lr;
+            case STok::Lt: return ll< lr;
+            case STok::Le: return ll<=lr;
+            default: return false;
+        }
+    }
     std::string fs; double fn=0; bool fnum_ok=false;
     try { fs = dt_upcase(dt_trim(xfg::getFieldAsString(A, c.field))); } catch(...) { fs=""; }
     try { fn = xfg::getFieldAsNumber(A, c.field); fnum_ok = std::isfinite(fn); } catch(...) { fnum_ok=false; }
@@ -347,7 +379,7 @@ inline std::shared_ptr<const CacheEntry> compile_where_expr_cached(const std::st
 
     if (capacity == 0) capacity = cache_cap().load();
 
-    const std::string norm = sqlnorm::sql_to_dottalk_where(raw);
+    const std::string norm = sqlnorm::sql_to_dottalk_where(raw, /*keep_logicals=*/true);
 
     auto hit = map_.find(norm);
     if (hit != map_.end()) {

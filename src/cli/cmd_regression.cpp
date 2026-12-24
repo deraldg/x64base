@@ -339,6 +339,7 @@ enum class RegressionValidator {
     ForDollarListV1,     // 2026-12-15 $ operator, unknown characters refuse, LIST FIELDS/clauses
     CountEvalRefuseV1,   // 2026-12-15 COUNT refuses a predicate it cannot evaluate
     EmptyTableNavV1,     // 2026-12-21 GO / TOP / BOTTOM / DISPLAY on a table with no records (DQ-0240)
+    BlankLogicalV1,      // 2026-12-23 a blank logical equals .F. in the native commands (AIF-117)
     DoubleConditionV1,   // 2026-12-23 FOR reads the whole value of a double (B) field (AIF-117)
     LogicalConditionV1,  // 2026-12-23 a logical field standing alone as a condition (AIF-117)
     LegacyMemoNoDtxV1,   // 2026-12-21 opening a FoxPro memo table creates no .dtx (DQ-0239)
@@ -2512,6 +2513,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         true
     },
     {
+        "BLANK_LOGICAL",
+        "blank_logical_regression.dts",
+        "IN THE NATIVE COMMANDS A BLANK LOGICAL FIELD EQUALS .F. (AIF-117, DQ-0288, owner 'ok to do that' 2026-12-23 PT). FOR ACTIVE = .F. passed over a blank row and ACTIVE <> .F. took it, while FOR .NOT. ACTIVE and ? read a blank as .F., as FoxPro does. IF, WHILE and the browser filters use another evaluator that compared the text F, so IF ACTIVE = FALSE was untrue even on a stored F. Both now read a logical through one function (glue::logical_number). NULL is no value: it is taken neither by = .F. nor by <> .F. SQLSEL keeps its own answer, stored F only. BlankLogicalV1 grades eight exact blocks on four rows (T, F, blank with a NULL, blank): B1 COUNT, B2 NULL, B3 LIST / SUM / LOCATE / SCAN / SET FILTER / ?, B4 the writes, B5 SQLSEL unchanged, B6 with an index on the field, B7 a VFP copy, B8 IF. NOT CLAIMED: IF with a field on the right of the comparison, which reads the field's name as text whatever its type, and a comparison with the quoted text 'F'. Disk sandbox (dbf/sandbox), BLFIX and BLVFP erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::BlankLogicalV1,
+        true
+    },
+    {
         "DOUBLE_CONDITION",
         "double_condition_regression.dts",
         "A CONDITION READS THE WHOLE VALUE OF A DOUBLE FIELD (AIF-117, owner 'yes' 2026-12-23 PT). The table view FOR uses read every type but N, D and L as an N of the field's declared decimals. A B field declares 0 by default, so 0.5 was refused as 'not an integer' and the comparison fell back to text: FOR B = 0.5 took no row, FOR B > 9 missed 1234567.891, and FOR B * 2 = 1 read the value as 0. COUNT, SCAN, LOCATE, SET FILTER, REPLACE FOR and DELETE FOR shared it; IF, ? and SQLSEL did not. B, F, I and Y are now read as they are. DoubleConditionV1 grades six exact blocks on five rows (0.5, 10, -2.75, blank, 1234567.891): D1 COUNT, D2 LOCATE / SCAN / SET FILTER / SUM / IF, D3 Y, I, F and N unchanged, D4 the writes, D5 SQLSEL agrees, D6 a VFP copy. NOT CLAIMED: a character field that holds a number with a fraction, which FOR still compares with a number as text. Disk sandbox (dbf/sandbox), DCFIX and DCVFP erased at both ends; mints no catalog row. Explicit-run until soaked.",
@@ -2523,7 +2533,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "LOGICAL_CONDITION",
         "logical_condition_regression.dts",
-        "A LOGICAL FIELD STANDING ALONE AS A CONDITION IS ITS VALUE (AIF-117, found 2026-08-15, owner 'logical field bug --- yes' 2026-12-23 PT). FieldRef::eval asked whether the field was blank, and F is not blank, so COUNT FOR ACTIVE took the F rows, .NOT. ACTIVE took none of them, SQLSEL ... WHERE ACTIVE returned them, and REPLACE ... FOR ACTIVE, SQLSEL UPDATE and SQLSEL DELETE wrote to them. It now reads the field's type: a logical is true for T (or Y), false for F and for blank (as in FoxPro), and a stored NULL stays NULL, so it is taken neither by ACTIVE nor by .NOT. ACTIVE. A number standing alone means 'not zero' (N, F, B, I, Y; blank is false, NULL is neither; owner 'ok' 2026-12-23 PT). LogicalConditionV1 grades twelve exact blocks on five rows (T, F, T, blank, T): C1 COUNT with NOT, AND, OR and parentheses, C2 NULL, C3 LIST / SUM / LOCATE / SET FILTER / SCAN, C4 IF, S1 SQLSEL, W1 to W3 the writes, V1 a VFP copy, N1 and N2 numbers alone on x64 and VFP, and K1 the counterweight: a character field alone still means 'not blank', and DELETED without parentheses is the deleted mark. DBASE2_READ expected the wrong count (3 for 2 true rows) and was corrected with it. NOT CLAIMED: ACTIVE = .F., which does not take a blank. Disk sandbox (dbf/sandbox), LCFIX, LCVFP, LCNUM and LCNVF erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "A LOGICAL FIELD STANDING ALONE AS A CONDITION IS ITS VALUE (AIF-117, found 2026-08-15, owner 'logical field bug --- yes' 2026-12-23 PT). FieldRef::eval asked whether the field was blank, and F is not blank, so COUNT FOR ACTIVE took the F rows, .NOT. ACTIVE took none of them, SQLSEL ... WHERE ACTIVE returned them, and REPLACE ... FOR ACTIVE, SQLSEL UPDATE and SQLSEL DELETE wrote to them. It now reads the field's type: a logical is true for T (or Y), false for F and for blank (as in FoxPro), and a stored NULL stays NULL, so it is taken neither by ACTIVE nor by .NOT. ACTIVE. A number standing alone means 'not zero' (N, F, B, I, Y; blank is false, NULL is neither; owner 'ok' 2026-12-23 PT). LogicalConditionV1 grades twelve exact blocks on five rows (T, F, T, blank, T): C1 COUNT with NOT, AND, OR and parentheses, C2 NULL, C3 LIST / SUM / LOCATE / SET FILTER / SCAN, C4 IF, S1 SQLSEL, W1 to W3 the writes, V1 a VFP copy, N1 and N2 numbers alone on x64 and VFP, and K1 the counterweight: a character field alone still means 'not blank', and DELETED without parentheses is the deleted mark. DBASE2_READ expected the wrong count (3 for 2 true rows) and was corrected with it. ACTIVE = .F. on a blank is BLANK_LOGICAL's. Disk sandbox (dbf/sandbox), LCFIX, LCVFP, LCNUM and LCNVF erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::LogicalConditionV1,
@@ -10205,6 +10215,120 @@ bool validate_scope_order(const RegressionSpec& spec, const std::string& transcr
     }
     std::cout << "SCOPE_ORDER: PASS -- REST, NEXT n and WHILE start at the current row's place\n"
                  "  in the index order for REPLACE and DELETE; physical order is unchanged.\n";
+    return true;
+}
+
+// BLANK_LOGICAL (2026-12-23 PT, AIF-117): a blank logical field equals .F. in the
+// native commands; NULL never does, and SQLSEL keeps its own answer.
+bool validate_blank_logical(const RegressionSpec&, const std::string& transcript)
+{
+    const char* L = "BLANK_LOGICAL";
+    static constexpr std::array<const char*, 12> b1{{
+        "3",
+        "1",
+        "1",
+        "3",
+        "3",
+        "3",
+        "3",
+        "3",
+        "2",
+        "4",
+        "3",
+        "1"}};
+    static constexpr std::array<const char*, 6> b2{{
+        "2",
+        "1",
+        "1",
+        "2",
+        "1",
+        "1"}};
+    static constexpr std::array<const char*, 18> b3{{
+        "ID   ACTIVE OK2 PAID   QTY",
+        "2 2    F          F",
+        "3 3               .NULL.",
+        "4 4           F",
+        "3 record(s) listed.",
+        "9",
+        "Located.",
+        "3",
+        "SCAN: buffering lines. Type ENDSCAN to execute (FOR present).",
+        "2",
+        "3",
+        "4",
+        "ENDSCAN: 3 match(es), 3 iteration(s) over 1 line(s).",
+        "SET FILTER: TO ACTIVE = .F.",
+        "3",
+        "SET FILTER: cleared.",
+        ".T.",
+        ".F."}};
+    static constexpr std::array<const char*, 10> b4{{
+        "REPLACE: 3 replaced",
+        "3",
+        "REPLACE: 3 replaced",
+        "3",
+        "3 deleted",
+        "3",
+        "3 recalled",
+        "2 deleted",
+        "2",
+        "2 recalled"}};
+    static constexpr std::array<const char*, 18> b5{{
+        "ID",
+        "2",
+        "1 row(s) selected.",
+        "ID",
+        "1",
+        "3",
+        "4",
+        "3 row(s) selected.",
+        "ID",
+        "2",
+        "3",
+        "4",
+        "3 row(s) selected.",
+        "ID",
+        "2",
+        "1 row(s) selected.",
+        "SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL.",
+        "1"}};
+    static constexpr std::array<const char*, 3> b6{{
+        "3",
+        "1",
+        "9"}};
+    static constexpr std::array<const char*, 9> b7{{
+        "3",
+        "1",
+        "2",
+        "1",
+        "ID",
+        "2",
+        "1 row(s) selected.",
+        "REPLACE: 3 replaced",
+        "3"}};
+    static constexpr std::array<const char*, 10> b8{{
+        "blank = .F. taken",
+        "blank <> .F. not taken",
+        "blank = .T. not taken",
+        "blank = FALSE taken",
+        "blank in parentheses taken",
+        "blank under NOT not taken",
+        "F = FALSE taken",
+        "F = .F. taken",
+        "NULL = .F. not taken",
+        "NULL <> .F. not taken"}};
+    if (!require_exact_transcript_block(transcript, L, "BL-B1", b1) ||
+        !require_exact_transcript_block(transcript, L, "BL-B2", b2) ||
+        !require_exact_transcript_block(transcript, L, "BL-B3", b3) ||
+        !require_exact_transcript_block(transcript, L, "BL-B4", b4) ||
+        !require_exact_transcript_block(transcript, L, "BL-B5", b5) ||
+        !require_exact_transcript_block(transcript, L, "BL-B6", b6) ||
+        !require_exact_transcript_block(transcript, L, "BL-B7", b7) ||
+        !require_exact_transcript_block(transcript, L, "BL-B8", b8)) {
+        return false;
+    }
+    std::cout << "BLANK_LOGICAL: PASS -- a blank logical field equals .F. in FOR, SCAN, SET FILTER\n"
+                 "  and IF, on x64 and VFP; NULL equals nothing and SQLSEL is unchanged.\n";
     return true;
 }
 
@@ -18713,6 +18837,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_for_null(transcript);
         case RegressionValidator::EmptyTableNavV1:
             return validate_empty_table_nav(spec, transcript);
+        case RegressionValidator::BlankLogicalV1:
+            return validate_blank_logical(spec, transcript);
         case RegressionValidator::DoubleConditionV1:
             return validate_double_condition(spec, transcript);
         case RegressionValidator::LogicalConditionV1:

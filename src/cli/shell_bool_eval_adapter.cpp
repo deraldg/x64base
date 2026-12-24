@@ -86,7 +86,7 @@ static bool where_boolean_eval(xbase::DbArea& area,
         using namespace dottalk::expr;
 
         // --- NEW: normalization pipeline (same as SCAN) ---
-        std::string normalized_sql = sqlnorm::sql_to_dottalk_where(expr);
+        std::string normalized_sql = sqlnorm::sql_to_dottalk_where(expr, /*keep_logicals=*/true);
         std::string cleaned        = strip_line_comments(normalized_sql);
         std::string normalized     = normalize_unquoted_rhs_literals(area, cleaned);
 
