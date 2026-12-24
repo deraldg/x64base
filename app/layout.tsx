@@ -5,6 +5,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { goatcounterEndpoint } from "@/config/analytics";
+import { engineVersionLabel, siteVersionLabel } from "@/lib/versions";
 import documentationProgress from "@/public/artifacts/documentation-progress-v1.json";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -112,7 +113,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             visible, above the fold, on every route and every width. */}
         <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-b border-border bg-card/40 px-4 py-1.5 text-center text-xs text-muted">
           <ThemeToggle />
-          <span className="font-mono text-brand">WEBSITE ALPHA</span>
+          <span className="font-mono text-brand">WEBSITE <span className="uppercase">{siteVersionLabel.split(" ")[0]}</span> {siteVersionLabel.split(" ")[1]}</span>
+          {" · "}
+          <span className="font-mono">engine {engineVersionLabel}</span>
           {" · "}
           <span className="text-fg">AI-assisted, source-reviewed documentation</span>
           {" · "}
