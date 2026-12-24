@@ -25,7 +25,7 @@ Every thesis in this registry carries:
 |----|--------|-------------------|--------------|--------|
 | **T1** | Co-Development | New work proves the engine; testing and documentation co-develop with the code, not after it (build the pieces together). | `CO_DEVELOPMENT_THESIS_LEDGER_V1.md` | 6 on 2026-08-12: 5 Strong, 1 Moderate |
 | **T2** | Co-Planning | Top-down design and bottom-up foundation are planned from both ends to meet in the middle, like a bridge (plan the directions to converge). | `CO_PLANNING_THESIS_LEDGER_V1.md` | 1 on 2026-07-21: 1 Strong |
-| T3 | Computer Fundamentals (**DRAFT**) | Known computer fundamentals solve modern problems. Wording waits for Derald. | `COMPUTER_FUNDAMENTALS_THESIS_LEDGER_V0.md` | None accepted; 3 candidates |
+| T3 | Computer Fundamentals (**not recorded yet**) | Known computer fundamentals solve modern problems. Wording approved 2026-12-24; waits for a Strong proof. | `COMPUTER_FUNDAMENTALS_THESIS_LEDGER_V0.md` | None accepted; 3 candidates |
 
 ## T1 -- Co-Development (recorded)
 
@@ -56,17 +56,18 @@ Every thesis in this registry carries:
   the same bridge. It uses "build up" for declared structure and "build down" for observed
   evidence, so do not map its up and down onto this entry's top and bottom.
 
-## T3 -- Computer Fundamentals (DRAFT, not recorded)
+## T3 -- Computer Fundamentals (wording approved, not recorded)
 
-**Not house doctrine yet.** Drafted by Claude on 2026-12-24 at Derald's request. The wording is
-Derald's to change or refuse, and by this registry's own rule a thesis is not real until it has
-its first Strong proof.
+**Not house doctrine yet.** Drafted by Claude at Derald's request. Derald approved the statement
+as written on 2026-12-24. By this registry's own rule a thesis is not real until it has its first
+Strong proof, and it has none. The falsification clause and the ledger's proof test and grades
+are still Claude's proposals.
 
 Derald's words, 2026-12-24 (spelling corrected):
 
 > "I am using computer fundamentals to solve modern problems."
 
-Proposed statement:
+Statement (wording approved by Derald, 2026-12-24):
 
 > A problem that looks new, such as several AI sessions sharing one repository, usually contains
 > an old one that computing has already solved. **Find and name the fundamental first**, then

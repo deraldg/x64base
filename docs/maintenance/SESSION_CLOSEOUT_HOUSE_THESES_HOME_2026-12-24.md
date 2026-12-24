@@ -29,7 +29,7 @@ ai_report_audit:
 
 Date: 2026-12-24.
 Owning lifecycle: LabTalk campus.
-Truth state: documents only. T3 is a draft.
+Truth state: documents only. T3 has owner-approved wording and is not recorded.
 Proof state: no new run. T3's candidates cite existing `proof.queue.*` rows.
 
 No lane number was claimed: this is document upkeep.
@@ -40,7 +40,7 @@ No lane number was claimed: this is document upkeep.
 | --- | --- |
 | `labtalk/philosophy/` | New `README.md`, theses registry, two ledgers and the inspirations log, beside the maxims already there |
 | Registry | T1's proof count said 3 and its ledger lists 6. T2 points to the later bridge doctrine |
-| T3 | A **draft** statement from the owner's words, and a draft ledger with three candidates, none Strong |
+| T3 | A statement from the owner's words, wording approved by the owner the same day, and a draft ledger with three candidates, none Strong |
 | July session folder | The four originals stay, each with a pointer to its current copy |
 | Pointers | Search map, `labtalk/README.md`, the session README, one Session Log row |
 
@@ -71,6 +71,7 @@ No handoff owed.
 
 ## Still open -- for the next session
 
-- Owner: accept, change or refuse the wording of T3, its proof test and its grades.
+- Owner: accept, change or refuse T3's falsification clause, proof test and grades. The wording
+  of the statement was approved on 2026-12-24.
 - T3 needs one Strong proof before it is recorded. Its ledger says what would raise each grade.
 - Residue: none in the repository. The worktree was in a cloud container.

@@ -4,7 +4,7 @@ The curated home of the owner's ideas about how this system is built. Owner: `me
 
 | What | File | Standing |
 | --- | --- | --- |
-| House theses: claims that could be proved wrong | `THESES_REGISTRY_V1.md` | T1 and T2 recorded, T3 draft |
+| House theses: claims that could be proved wrong | `THESES_REGISTRY_V1.md` | T1 and T2 recorded; T3 has approved wording and waits for a Strong proof |
 | Proofs for each thesis | `CO_DEVELOPMENT_THESIS_LEDGER_V1.md`, `CO_PLANNING_THESIS_LEDGER_V1.md`, `COMPUTER_FUNDAMENTALS_THESIS_LEDGER_V0.md` | Graded in each file |
 | Maxims: short working thoughts | `DEVELOPER_PHILOSOPHY_v0.md` | Notebook, not doctrine |
 | Inspirations and decisions, in the owner's words | `INSPIRATIONS_AND_DECISIONS_LOG_V1.md` | Living log |

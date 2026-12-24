@@ -1,11 +1,12 @@
 # Computer Fundamentals Thesis (T3) -- Ledger
 
-Status: **DRAFT**, review-needed. The thesis is not recorded yet; see `THESES_REGISTRY_V1.md`.
+Status: **DRAFT** ledger, review-needed. Derald approved the thesis statement on 2026-12-24. The
+thesis is not recorded until it has a Strong proof; see `THESES_REGISTRY_V1.md`.
 The proof test, the grades and the entries below are proposals by Claude, 2026-12-24.
 
-> **Proposed thesis.** A problem that looks new usually contains an old one that computing has
-> already solved. Find and name the fundamental first, then build on it. Its known strengths and
-> its known limits both carry over.
+> **Thesis.** A problem that looks new, such as several AI sessions sharing one repository,
+> usually contains an old one that computing has already solved. Find and name the fundamental
+> first, then build on it. Its known strengths and its known limits both carry over.
 
 ## What counts as a proof (all three)
 
