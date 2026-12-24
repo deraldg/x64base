@@ -20,7 +20,7 @@ import check_codex_tracker as ct  # noqa: E402
 DAY = dt.date(2026, 12, 4)
 BODY = ("Project tracker 2026-12-04: Excel ODBC verification and 45/45 CTest results "
         "recorded. Two memo gaps and two contract-audit failures remain. "
-        "Waiting on Derald: none")
+        "Findings: 0. Waiting on Derald: none")
 
 
 def at(day, hour):
@@ -133,7 +133,7 @@ class Run(Base):
         self.history([{"date": "2026-12-03", "state": "OK",
                        "metrics": {"ctest_passed": 45, "ctest_total": 45, "memo_gaps": 1,
                                    "audit_fails": 2}}])
-        body = "Project tracker: 44/45 CTest. Two memo gaps and two contract-audit failures."
+        body = "Project tracker: 44/45 CTest. Two memo gaps and two contract-audit failures. Findings: 0"
         r = ct.run(self.root, DAY, "m", "board.worklog", [post(38, body=body)], None)
         kinds = {f.split(":")[0] for f in r["flags"]}
         self.assertEqual(kinds, {"CTEST_RED", "CTEST_DROP", "NEW_FAILURES"})
@@ -163,7 +163,8 @@ class Run(Base):
         a37 = post(37, body=AUDIT37, by="member.svc.contract_audit",
                    day=dt.date(2026, 12, 3), hour=20)
         a37["at"] = 1796358437   # the real #37 stamp, after the 16:37 PT weekly row
-        r = ct.run(self.root, DAY, "m", "board.worklog", [a37, post(38, body=REAL38)], None)
+        r = ct.run(self.root, DAY, "m", "board.worklog", [a37, post(38, body=REAL38 + " Findings: 0")],
+                   None)
         self.assertEqual(r["state"], "OK", r["flags"])
         self.assertEqual(r["audit_local"], 2)
 
@@ -171,6 +172,69 @@ class Run(Base):
         r = ct.run(self.root, DAY, "m", "board.worklog", [post(41, body=LANE41)], None)
         self.assertEqual(r["state"], "MISSING")
         self.assertIn("#41", r["flags"][0])
+
+
+QHEAD = ("ITEM,TITLE,KIND,LANE,PRIORITY,SIZE,DEADLINE,STATUS,OWNER,DEPENDS,NEEDS_RULING,"
+         "RAISED,SOURCE,NOTE,SITE_IMPACT\n")
+
+
+class Findings(Base):
+    def queue(self):
+        f = self.root / ct.DEV_QUEUE
+        f.parent.mkdir(parents=True, exist_ok=True)
+        row = "DQ-%s,t,fix,,P2,S,,%s,%s,,,2026-12-01,s,n,\n"
+        f.write_text(QHEAD + row % ("0001", "doing", "claude") + row % ("0002", "open", "")
+                     + row % ("0003", "done", "claude"))
+
+    def check(self, count, *bodies):
+        posts = [post(38, body="Tracker. CTest 45/45. Findings: %s" % count)]
+        posts += [post(39 + n, body=b) for n, b in enumerate(bodies)]
+        return ct.run(self.root, DAY, "m", "board.worklog", posts, None)
+
+    def kinds(self, rec):
+        return [f.split(":")[0] for f in rec["flags"]]
+
+    def test_queued_and_owned_is_ok(self):
+        self.queue()
+        r = self.check(1, "FINDING 1/1 | DQ-0001 | JOINORDER rerun")
+        self.assertEqual(r["state"], "OK", r["flags"])
+        self.assertIn("DQ-0001 | doing | claude | JOINORDER rerun", ct.render_md(r))
+
+    def test_each_gap_is_flagged(self):
+        self.queue()
+        r = self.check(5, "FINDING 1/5 | NO-DQ | phone tests", "FINDING 2/5 | DQ-0002 | b",
+                       "FINDING 3/5 | DQ-0003 | c", "FINDING 4/5 | DQ-9999 | d",
+                       "FINDING phone, no bars")
+        self.assertEqual(self.kinds(r), ["UNQUEUED", "UNASSIGNED", "CLOSED_DQ", "UNKNOWN_DQ",
+                                         "UNQUEUED"])
+        self.assertEqual(r["state"], "ATTENTION")
+
+    def test_count_missing_or_short(self):
+        self.queue()
+        self.assertEqual(self.kinds(self.check(2, "FINDING 1/2 | DQ-0001 | a")),
+                         ["FINDING_COUNT"])
+        r = ct.run(self.root, DAY, "m", "b", [post(38, body=REAL38)], None)
+        self.assertEqual(self.kinds(r), ["FINDING_COUNT"])
+
+    def test_second_set_replaces_first(self):
+        self.queue()
+        r = self.check(1, "FINDING 1/2 | NO-DQ | a", "FINDING 2/2 | NO-DQ | b",
+                       "FINDING 1/1 | DQ-0001 | a")
+        self.assertEqual(r["state"], "OK", r["flags"])
+
+    def test_finding_that_says_tracker_is_not_the_summary(self):
+        posts = [post(38), post(39, body="FINDING 1/1 | NO-DQ | tracker page is stale")]
+        self.assertEqual(ct.pick_tracker_post(posts, DAY)[0]["id"], 38)
+
+    def test_other_members_and_days_are_not_findings(self):
+        b = "FINDING 1/1 | NO-DQ | x"
+        self.assertEqual(ct.pick_findings([post(1, body=b, by="member.ai.grok.xai"),
+                                           post(2, body=b, day=DAY - dt.timedelta(days=1))],
+                                          DAY), [])
+
+    def test_unreadable_queue_is_said(self):
+        self.assertEqual(self.kinds(self.check(1, "FINDING 1/1 | DQ-0001 | a")),
+                         ["QUEUE_UNREAD"])
 
 
 class Notify(Base):
