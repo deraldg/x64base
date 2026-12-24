@@ -200,7 +200,14 @@ enum : unsigned short {
     // Appended so existing professional menu command ids remain stable.
     cmFtTestRegressionList,
     cmFtTestRegressionRun,
-    cmFtTestRegressionAll
+    cmFtTestRegressionAll,
+
+    // Added 2026-12-23 with the menu review.
+    cmFtErsatzShow,
+    cmFtErsatzNext,
+    cmFtErsatzPrev,
+    cmFtCmdViewList,
+    cmFtCmdTalk
 };
 
 } // namespace foxtalk
