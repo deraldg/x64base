@@ -529,6 +529,29 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
         mark(text, "Z_S2_cast_of_text_22018", why);
         dump += "[Z]\n" + e.sink.str();
     }
+    // ---- AIF-117: "QTY" on its own is the column QTY -------------------------
+    // It was the text QTY, so "QTY" > 3 was true for every row and an UPDATE or
+    // DELETE changed the whole table. A quoted word that is no column, beside
+    // constants only, is refused.
+    {
+        const fs::path dir = root / "quoted";
+        const fs::path table = rd_make(dir);
+        Connection e;
+        e.open("N", table);
+        e.start();
+        e.run("INSERT INTO N (ID,QTY) VALUES (1,2),(2,5)");
+        std::string why = rd_rows(table) + " ";
+        auto r = e.run("UPDATE N SET QTY = 9 WHERE \"QTY\" > 3");
+        why += text_of(r) + " N='" + rd_rows(table) + "' ";
+        const bool updated = r.kind == sqlsel::StatementKind::RowCount && rd_rows(table) == "1/2,2/9";
+        r = e.run("DELETE FROM N WHERE \"QQTY\" > 3");
+        why += text_of(r) + " N='" + rd_rows(table) + "' ";
+        const bool refused = !r.diagnostics.empty() && std::string(r.diagnostics.back().sqlstate()) == "42S22" &&
+                             rd_rows(table) == "1/2,2/9";
+        mark(updated, "Q_S1_quoted_column_updates_its_rows", why);
+        mark(refused, "Q_S2_quoted_word_no_column_42S22", why);
+        dump += "[Q]\n" + e.sink.str();
+    }
     // ---- AIF-184 RD1 --------------------------------------------------------
     {
         const fs::path dir = root / "rd";
