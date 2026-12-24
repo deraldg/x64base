@@ -61,6 +61,11 @@ set(X64BASE_SQLSEL_CORE_SOURCES
   # Index-assisted selection S1 (2026-12-20 PT): the shared index probe the
   # WHERE seek and the join key read call (one copy for SQLSEL and FOR).
   src/cli/index_assist.cpp
+  # DQ-0149 K4 (2026-12-23 PT): the key check COMMIT runs, so the driver and
+  # x64base_sqld refuse a repeated key as the CLI does. key_catalog_read.cpp is
+  # the read side of the key catalog (the writer needs the identity layer).
+  src/cli/key_index.cpp
+  src/cli/key_catalog_read.cpp
 )
 
 # The absolute paths of the list under `root`, in `out_var`.

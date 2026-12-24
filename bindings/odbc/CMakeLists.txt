@@ -108,6 +108,12 @@ if(X64BASE_ODBC_TEST_HOOKS)
   target_compile_definitions(sqlsel_native PRIVATE X64BASE_TEST_CRASH_HOOKS=1)
 endif()
 target_link_libraries(sqlsel_native PUBLIC xbase memo xindex)
+# DQ-0149 K4: the key check (src/cli/key_index.cpp) writes its key index with
+# LMDB directly in the lmdb flavor, so the core needs LMDB's header too.
+if(X64BASE_ODBC_FLAVOR STREQUAL "lmdb")
+  find_package(unofficial-lmdb CONFIG REQUIRED)
+  target_link_libraries(sqlsel_native PRIVATE unofficial::lmdb::lmdb)
+endif()
 # AIF-203 L1: the shared session library (cmake/X64baseSession.cmake), the one
 # x64base_sqld (AIF-196 J1) links too. It used to be this folder's
 # odbc_session_spike.
@@ -132,6 +138,10 @@ add_test(NAME odbc_commit_core COMMAND odbc_commit_core_test)
 add_executable(odbc_dml_context_test tests/dml_context_test.cpp)
 target_link_libraries(odbc_dml_context_test PRIVATE x64base_session)
 add_test(NAME odbc_dml_context COMMAND odbc_dml_context_test)
+# DQ-0149 K4: a write that repeats a key is refused over the session too.
+add_executable(odbc_keys_test tests/keys_test.cpp)
+target_link_libraries(odbc_keys_test PRIVATE x64base_session)
+add_test(NAME odbc_keys COMMAND odbc_keys_test)
 if(X64BASE_ODBC_TEST_HOOKS)   # RD_S4 (AIF-184) needs the crash point
   target_compile_definitions(odbc_dml_context_test PRIVATE X64BASE_TEST_CRASH_HOOKS=1)
 endif()

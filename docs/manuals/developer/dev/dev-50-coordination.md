@@ -174,8 +174,8 @@ caused it, and open the batch again without it:
 `.\PR-Batch.ps1 -Open -Replace <batch> -Without <PR>`. That closes the old batch.
 The member left out is ready for review again, and its author fixes it there.
 
-**What the first day showed** (2026-12-23 PT, first batch opened 1:15 AM, last
-merged 12:25 PM):
+**What the first day showed** (2026-12-23 PT, from the first batch, opened at
+1:15 AM, to 12:25 PM):
 
 | Batch | Members | Outcome |
 | --- | --- | --- |
