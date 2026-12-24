@@ -14,7 +14,8 @@
 # a temporary user DSN that points at the file, so nothing is installed and no
 # administrator rights are needed. The test table (KPU: primary key LINE_ID,
 # unique key PO_ID + LINE_NO, made by DDL CREATE DBF), the DSN and the .accdb are
-# removed at the end. Run in 64-bit PowerShell 7. A missing client is a SKIP.
+# removed at the end. Run in 64-bit PowerShell 7, from a normal terminal: Excel does
+# not see a DSN written by a shell inside the Claude app ("General ODBC Error"). A missing client is a SKIP.
 param([Parameter(Mandatory)][string]$Dll,
       [ValidateSet('nolmdb', 'lmdb')][string]$Flavor = 'nolmdb')
 $ErrorActionPreference = 'Stop'
@@ -88,7 +89,7 @@ try {
   if ($IsWindows) { try { $dao = New-Object -ComObject DAO.DBEngine.120 } catch { $dao = $null } }
   if (-not $dao) { Write-Skip 'Access' 'DAO.DBEngine.120 is not available in this process' }
   else {
-    $db = $null; $rs = $null
+    $db = $null; $td = $null; $rs = $null; $q = $null
     # A write through the linked table: '00000', or the SQLSTATE named in the ODBC error.
     $write = {
       param([scriptblock]$Do)
@@ -117,7 +118,9 @@ try {
     } finally {
       if ($rs) { $rs.Close() }
       if ($db) { $db.Close() }
-      [void][Runtime.InteropServices.Marshal]::ReleaseComObject($dao)
+      # Access keeps the ODBC connection, and so the table file, open until every DAO object is let go.
+      foreach ($o in $q, $rs, $td, $db, $dao) { if ($o) { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($o) } }
+      $q = $rs = $td = $db = $dao = $null
     }
     Test-Equal 'rows after Access' (Get-Scalar 'SELECT COUNT(*) FROM KPU') 5
   }
