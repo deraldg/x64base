@@ -15,7 +15,7 @@ candidate_feeds:
 generated_at: "2026-12-07"
 spine: simplex_duplex_direction_gates   # S-impl | S-rep | D-man | WO
 site_root: x64base-site/content
-totals: {generated: 9, derived: 55, maintained: 83, maintained_current: 9, reported: 4, static: 20, total: 180, app_routes: 17}
+totals: {generated: 9, derived: 56, maintained: 83, maintained_current: 9, reported: 4, static: 20, total: 181, app_routes: 17}
 publication_check:
   runner: tools/fullstack_docs/website_matrix_check.py
   required_gates:
@@ -204,6 +204,11 @@ classes:
       - path: docs/dottalk/set-output-and-session
         contract:
           - src/cli/cmd_set.cpp
+      # Added 2026-12-24 (AIF-183): explains the manual section; the two link to each other.
+      - path: docs/dottalk/bbs-message-parts
+        contract:
+          - docs/manuals/user/bbs.md
+          - tools/bbs/bbs_parts.py
       - path: docs/dottalk/set-paths
         contract:
           - src/cli/cmd_setpath.cpp
