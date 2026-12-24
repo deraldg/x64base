@@ -2,6 +2,26 @@
   "schema": "x64base.site-freshness-contracts.v1",
   "contracts": [
     {
+      "id": "installation-engine-release",
+      "authority": "config/engine-release.json",
+      "target": "content/docs/getting-started/installation.mdx",
+      "mustContain": [
+        "releases/tag/{tag}",
+        "x64base-{tag}-windows-x64.zip",
+        "cd x64base-{tag}-windows-x64"
+      ]
+    },
+    {
+      "id": "quickstart-engine-release",
+      "authority": "config/engine-release.json",
+      "target": "content/docs/getting-started/quickstart.mdx",
+      "mustContain": [
+        "releases/tag/{tag}",
+        "x64base-{tag}-windows-x64.zip",
+        "cd x64base-{tag}-windows-x64"
+      ]
+    },
+    {
       "id": "command-reference-current-snapshot",
       "authority": "public/artifacts/documentation-progress-v1.json",
       "target": "content/docs/dottalk/command-reference.mdx",
