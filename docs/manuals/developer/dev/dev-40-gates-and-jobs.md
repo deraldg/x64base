@@ -310,7 +310,8 @@ not.
   `--daily`. Live pages go to `docs/reports/`; dated snapshots, history rows and
   `run.log` go to `docs/reports/daily/` (gitignored). `check_codex_tracker.py`
   posts one `TRACKER-CHECK` to `board.worklog` every day and emails only when
-  Codex's 06:00 tracker run is not OK
+  Codex's 06:00 tracker run is not OK, which includes a finding with no
+  dev-queue number or no owner
   (`docs/maintenance/CODEX_DAILY_TRACKER_TAKEOVER_RUNBOOK_V1.md`). Exit 1 if any
   report failed, which is what the scheduler records.
 - **DotTalkWeeklyContractAudit** reads committed content only and writes the
