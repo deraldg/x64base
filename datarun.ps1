@@ -8,6 +8,7 @@
 # status: candidate
 # entry: ./datarun.ps1 [-Config Release|Debug] [-NoStage] [-CommandLines '<line>','<line>']
 # invoked_by: manual
+[CmdletBinding(PositionalBinding = $false)]  # so "--script <file>" reaches the exe, not -CommandLines and -Config
 param(
     [string[]]$CommandLines,
 
