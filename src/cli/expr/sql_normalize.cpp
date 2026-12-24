@@ -386,6 +386,10 @@ static std::string consume_simple_expr(const std::vector<Token>& toks, size_t& i
 
 // ------------------------------- Public API --------------------------------
 
+std::string sql_to_dottalk_where(const std::string& input) {
+    return sql_to_dottalk_where(input, /*keep_logicals=*/false, {});
+}
+
 std::string sql_to_dottalk_where(const std::string& input, bool keep_logicals,
                                  const std::function<bool(const std::string&)>& is_field) {
     auto toks = tokenize(input, keep_logicals, is_field);

@@ -47,8 +47,12 @@ namespace sqlnorm {
 //
 // is_field: a bare word it accepts stays unquoted too, so A = B compares two
 // fields (AIF-117). Without it, B becomes the text "B".
-std::string sql_to_dottalk_where(const std::string& input, bool keep_logicals = false,
-                                 const std::function<bool(const std::string&)>& is_field = {});
+//
+// Overloads, not default arguments: this header has two copies (include/cli/expr
+// and src/cli/expr), and a file that includes both may state a default only once.
+std::string sql_to_dottalk_where(const std::string& input);
+std::string sql_to_dottalk_where(const std::string& input, bool keep_logicals,
+                                 const std::function<bool(const std::string&)>& is_field);
 
 } // namespace sqlnorm
 
