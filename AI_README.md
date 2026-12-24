@@ -468,6 +468,29 @@ source/runtime evidence disagree, follow the authority order in
 
 ## Promotion And Staging Convention
 
+**How an AI's work reaches production (owner rule 2026-12-24).** Owner's words:
+"the ai works in a sandbox, when code is ready it goes for peer review or
+approval then to dev and approval and then to prd".
+
+```text
+sandbox -> peer review or approval -> dev -> approval -> production
+```
+
+- **Sandbox:** the AI's own workspace, such as its cloud container or its lane
+  worktree. Nothing there is dev yet.
+- **Two gates.** The first is before dev, the second before production. Passing
+  the first never counts as the second, and an author never approves their own
+  work.
+- **Existing approvals stay.** The owner still merges every pull request into
+  `development` and `main`. A peer review informs that decision; it does not
+  replace it.
+
+| | Dev | Production |
+| --- | --- | --- |
+| Engine | `development` | `main`, by reviewed promotion through `C:\x64base` |
+| x64base.com | `D:\dev\x64base-site` | `.\Publish-Site.ps1` |
+| dottalkpp.com | `D:\dev\dottalkpp-lean` | merge to `main` of `deraldg/dottalkpp` |
+
 Use this as the default local authority map:
 
 - primary implementation/source truth: `D:\code\ccode`
@@ -505,7 +528,19 @@ that folder at the pushed commit with `.\Publish-Site.ps1` (it holds the site
 conch and runs `npm run publish:github-pages`), which
 refuses any other folder, branch, a dirty tree, or a commit that is not the
 branch tip on origin. Nothing is copied from `gh-pages` or the live site back
-into the source. dottalkpp.com has no equivalent step yet (OI-093).
+into the source.
+
+**dottalkpp.com dev -> prod (owner rule 2026-12-23: "from now on dev then
+prod").** The dev folder is `D:\dev\dottalkpp-lean`, which rests on `main`
+between changes. Work that has passed the first gate goes there on a branch,
+never on `main`: build with `build_lean_site.py`, pass `check_site.py`, copy
+the output to the root, then push the branch and open a pull request against
+`main` of `deraldg/dottalkpp`. The owner previews it from that folder with
+`python preview_site.py <pull request number>`, which shows the site as GitHub
+Pages would. Merging is the second approval AND the publish: the site is live
+about a minute later. An agent never merges, and `main` refuses a direct push.
+After the merge, run `git switch main` and `git pull --ff-only` in that folder.
+Steps and rollback: `DEPLOY.md` in that repository.
 
 Normal documentation evidence flow:
 
