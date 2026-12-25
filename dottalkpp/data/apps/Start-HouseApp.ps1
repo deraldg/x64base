@@ -152,7 +152,14 @@ if ($Server) {
     return
 }
 
-if ($Reset -and (Test-Path -LiteralPath $dataDir)) {
+# An app with its own table definitions (tables\*.dts in its folder) builds its
+# tables from them; the others copy theirs. A copy made before there were
+# definitions has the old tables, so it is moved aside once.
+$buildTables = Get-ChildItem -Path (Join-Path (Join-Path $appDir 'tables') '*.dts') -ErrorAction SilentlyContinue | Select-Object -First 1
+$tablesLog = Join-Path $dataDir 'tables.log'
+$oldTables = $buildTables -and -not (Test-Path -LiteralPath $tablesLog)
+if (($Reset -or $oldTables) -and (Test-Path -LiteralPath $dataDir)) {
+    if (-not $Reset) { Write-Host "This app's tables have new definitions, so it gets a new copy." }
     $aside = Join-Path $appDir ('data.old-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
     Move-Item -LiteralPath $dataDir -Destination $aside
     Write-Host "Old copy moved aside (not deleted): $aside"
@@ -161,7 +168,17 @@ if ($Reset -and (Test-Path -LiteralPath $dataDir)) {
 if (-not (Test-Path -LiteralPath $dbfDir)) {
     Write-Host "Making the app's data copy in $dataDir"
     New-Item -ItemType Directory -Path $dbfDir -Force | Out-Null
-    Get-ChildItem -LiteralPath $tablesDir -File | Where-Object { Test-Listed $_ } | Copy-Item -Destination $dbfDir
+    if ($buildTables) {
+        New-Item -ItemType Directory -Path (Join-Path $dataDir 'schemas') -Force | Out-Null
+        $lines = @("SET PATH DBF $dbfDir", "SET PATH INDEXES $dbfDir", "SET PATH LMDB $dataDir", "SET PATH TMP $dbfDir",
+                   "DOTSCRIPT $($row.Folder)/tables/$($buildTables.Name)")   # from the data root, where datarun runs it
+        & (Join-Path $repo 'datarun.ps1') -CommandLines $lines *> $tablesLog
+        foreach ($t in $listed) {
+            if (-not (Test-Path -LiteralPath (Join-Path $dbfDir "$t.dbf"))) { Write-Warning "$t was not built. See $tablesLog" }
+        }
+    } else {
+        Get-ChildItem -LiteralPath $tablesDir -File | Where-Object { Test-Listed $_ } | Copy-Item -Destination $dbfDir
+    }
     # The display catalog: the database's own, or one made from the row's captions.
     $schemas = Join-Path (Split-Path -Parent $tablesDir) 'schemas'
     $captions = if ($row.Captions) { Join-Data $row.Captions } else { '' }

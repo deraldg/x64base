@@ -8,7 +8,8 @@
   "table": "ROOMS",
   "description": "Captions and help for the student app (GUI app harness step 3).",
   "fields": [
-    {"name": "ROOM", "type": "C", "length": 8, "display": {"caption": "Room"}},
+    {"name": "ROOM_NO", "type": "N", "length": 6, "decimals": 0, "display": {"caption": "Room number", "help": "Made when the row is saved"}},
+    {"name": "ROOM", "type": "C", "length": 10, "display": {"caption": "Room"}},
     {"name": "BLDG", "type": "C", "length": 6, "display": {"caption": "Building code"}},
     {"name": "CAP", "type": "N", "length": 3, "decimals": 0, "display": {"caption": "Seats", "help": "How many people fit"}}
   ]

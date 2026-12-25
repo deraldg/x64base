@@ -10,7 +10,7 @@
   "fields": [
     {"name": "ENR_ID", "type": "N", "length": 9, "decimals": 0, "display": {"caption": "Enrollment ID"}},
     {"name": "SID", "type": "N", "length": 8, "decimals": 0, "display": {"caption": "Student ID"}},
-    {"name": "CLS_ID", "type": "C", "length": 10, "display": {"caption": "Class ID"}},
+    {"name": "CLS_ID", "type": "C", "length": 13, "display": {"caption": "Class ID"}},
     {"name": "GRADE", "type": "C", "length": 2, "display": {"caption": "Grade"}},
     {"name": "STATUS", "type": "C", "length": 1, "display": {"caption": "Status"}},
     {"name": "ENR_DATE", "type": "D", "length": 8, "display": {"caption": "Enrolled on"}}

@@ -1,0 +1,21 @@
+{
+  "version": "1.0",
+  "name": "ENROLL",
+  "table": "ENROLL",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "description": "The student app: labtalk/house_schema/schemas/ENROLL.schema.json as it is. The launcher declares the primary key after the rows are in (HOUSE_Apps, Keys): the rows bring their own numbers, and the engine never imports a primary key. Rows: labtalk/house_schema/feed.",
+  "fields": [
+    {"name": "ENR_ID", "type": "N", "length": 9, "decimals": 0, "required": true},
+    {"name": "SID", "type": "N", "length": 8, "decimals": 0},
+    {"name": "CLS_ID", "type": "C", "length": 13},
+    {"name": "GRADE", "type": "C", "length": 2},
+    {"name": "STATUS", "type": "C", "length": 1},
+    {"name": "ENR_DATE", "type": "D"}
+  ],
+  "keys": [
+    {"name": "UK_ENROLL", "fields": ["SID", "CLS_ID"]}
+  ]
+}

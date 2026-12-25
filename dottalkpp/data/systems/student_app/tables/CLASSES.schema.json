@@ -1,0 +1,26 @@
+{
+  "version": "1.0",
+  "name": "CLASSES",
+  "table": "CLASSES",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "description": "The student app: labtalk/house_schema/schemas/CLASSES.schema.json with a number key that the engine makes. Rows: labtalk/house_schema/feed.",
+  "primary_key": ["CLS_NO"],
+  "fields": [
+    {"name": "CLS_NO", "type": "N", "length": 6, "decimals": 0, "required": true},
+    {"name": "CLS_ID", "type": "C", "length": 13, "required": true},
+    {"name": "TERM", "type": "C", "length": 6},
+    {"name": "CID", "type": "C", "length": 8},
+    {"name": "SEC", "type": "N", "length": 2, "decimals": 0},
+    {"name": "ROOM", "type": "C", "length": 10},
+    {"name": "DAYS", "type": "C", "length": 7},
+    {"name": "TIME", "type": "C", "length": 11},
+    {"name": "TID", "type": "N", "length": 6, "decimals": 0},
+    {"name": "CAP", "type": "N", "length": 3, "decimals": 0}
+  ],
+  "keys": [
+    {"name": "UK_CLASSES", "fields": ["CLS_ID"]}
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "version": "1.0",
+  "name": "TASSIGN",
+  "table": "TASSIGN",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "description": "The student app: labtalk/house_schema/schemas/TASSIGN.schema.json with a number key that the engine makes. Rows: labtalk/house_schema/feed.",
+  "primary_key": ["TASG_NO"],
+  "fields": [
+    {"name": "TASG_NO", "type": "N", "length": 6, "decimals": 0, "required": true},
+    {"name": "CLS_ID", "type": "C", "length": 13, "required": true},
+    {"name": "TID", "type": "N", "length": 6, "decimals": 0},
+    {"name": "ASSIGN_D", "type": "D"}
+  ],
+  "keys": [
+    {"name": "UK_TASSIGN", "fields": ["CLS_ID", "TID"]}
+  ]
+}

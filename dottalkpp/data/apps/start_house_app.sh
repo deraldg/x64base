@@ -44,7 +44,12 @@ check() {
 # Only check the row and the menu, by the rules the app uses, and start nothing.
 if [[ "$WHAT" == "--check" ]]; then check; exit; fi
 
-if [[ "$WHAT" == "--reset" && -d "$DATA" ]]; then
+# An app with its own table definitions (tables/*.dts in its folder) builds its
+# tables from them; the others copy theirs. A copy made before there were
+# definitions has the old tables, so it is moved aside once.
+BUILD_TABLES="$(ls "$APP"/tables/*.dts 2>/dev/null | head -1 || true)"
+if [[ -d "$DATA" ]] && [[ "$WHAT" == "--reset" || ( -n "$BUILD_TABLES" && ! -f "$DATA/tables.log" ) ]]; then
+  [[ "$WHAT" == "--reset" ]] || echo "This app's tables have new definitions, so it gets a new copy."
   mv "$DATA" "$APP/data.old-$(date +%Y%m%d-%H%M%S)"
   echo "Old copy moved aside (not deleted)."
 fi
@@ -56,7 +61,14 @@ listed() { local t="${1##*/}"; [[ -z "${row[Table_List]}" || " ${row[Table_List]
 if [[ ! -d "$DBF" ]]; then
   echo "Making the app's data copy in $DATA"
   mkdir -p "$DBF" "$DATA/logs"
-  for f in "$TABLES"/*; do [[ -f "$f" ]] && listed "$f" && cp "$f" "$DBF"/; done || true
+  if [[ -n "$BUILD_TABLES" ]]; then
+    mkdir -p "$DATA/schemas"
+    printf '%s\n' "SET PATH DBF $DBF" "SET PATH INDEXES $DBF" "SET PATH LMDB $DATA" "SET PATH TMP $DBF" "DOTSCRIPT $BUILD_TABLES" > "$DATA/tables.dts"
+    (cd "$ROOT" && "$CLI" --script "$DATA/tables.dts" > "$DATA/tables.log" 2>&1) || true
+    for t in ${row[Table_List]}; do [[ -f "$DBF/$t.dbf" ]] || echo "WARNING: $t was not built; see $DATA/tables.log"; done
+  else
+    for f in "$TABLES"/*; do [[ -f "$f" ]] && listed "$f" && cp "$f" "$DBF"/; done || true
+  fi
   SCHEMAS="$(dirname "$TABLES")/schemas"; CAPTIONS="${row[Captions]:+$ROOT/${row[Captions]}}"
   if [[ -f "$SCHEMAS/SYSDISPFLD.dbf" ]]; then cp -r "$SCHEMAS" "$DATA/schemas"
   elif [[ -d "$CAPTIONS" ]]; then

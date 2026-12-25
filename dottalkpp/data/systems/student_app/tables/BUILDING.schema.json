@@ -1,0 +1,19 @@
+{
+  "version": "1.0",
+  "name": "BUILDING",
+  "table": "BUILDING",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "description": "The student app: labtalk/house_schema/schemas/BUILDING.schema.json with a number key that the engine makes. Rows: labtalk/house_schema/feed.",
+  "primary_key": ["BLDG_NO"],
+  "fields": [
+    {"name": "BLDG_NO", "type": "N", "length": 6, "decimals": 0, "required": true},
+    {"name": "BLDG", "type": "C", "length": 6, "required": true},
+    {"name": "NAME", "type": "C", "length": 40}
+  ],
+  "keys": [
+    {"name": "UK_BUILDING", "fields": ["BLDG"]}
+  ]
+}

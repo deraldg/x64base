@@ -8,6 +8,7 @@
   "table": "MAJORS",
   "description": "Captions and help for the student app (GUI app harness step 3).",
   "fields": [
+    {"name": "MAJOR_NO", "type": "N", "length": 6, "decimals": 0, "display": {"caption": "Major number", "help": "Made when the row is saved"}},
     {"name": "MAJOR", "type": "C", "length": 4, "display": {"caption": "Major code"}},
     {"name": "NAME", "type": "C", "length": 40, "display": {"caption": "Major"}},
     {"name": "DEPT_ID", "type": "C", "length": 4, "display": {"caption": "Department"}}

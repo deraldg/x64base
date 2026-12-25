@@ -1,0 +1,21 @@
+{
+  "version": "1.0",
+  "name": "COURSES",
+  "table": "COURSES",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "description": "The student app: labtalk/house_schema/schemas/COURSES.schema.json with a number key that the engine makes. Rows: labtalk/house_schema/feed.",
+  "primary_key": ["CRS_NO"],
+  "fields": [
+    {"name": "CRS_NO", "type": "N", "length": 6, "decimals": 0, "required": true},
+    {"name": "CID", "type": "C", "length": 8, "required": true},
+    {"name": "TITLE", "type": "C", "length": 50},
+    {"name": "DEPT_ID", "type": "C", "length": 4},
+    {"name": "CREDITS", "type": "N", "length": 2, "decimals": 0}
+  ],
+  "keys": [
+    {"name": "UK_COURSES", "fields": ["CID"]}
+  ]
+}
