@@ -25,6 +25,7 @@ param(
   [string]$FixtureExe = '',  # WM-8b: reads a CNX order back (IndexCheck)
   [ValidateSet('nolmdb','lmdb')][string]$Flavor = 'nolmdb',   # WM-14: probes with Flavor= run only on that driver
   [string]$CliExe = '',      # WM-14: the LMDB-mode CLI, for CliSetup / CliCheck
+  [int]$KeepRows = 0,        # AIF-196 step 4: rows kept per result (0 = the probe's own 20)
   [string]$CascadeOracle = '' # 2026-12-07: JSON of oracle row counts for the Cascade probes (Root='cascade')
 )
 $ErrorActionPreference = 'Stop'
@@ -34,6 +35,7 @@ if (-not [Environment]::Is64BitProcess) { throw 'OdbcProbeRunner.ps1 must run in
 
 Add-Type -AssemblyName System.Data
 Add-Type -Path (Join-Path $PSScriptRoot 'OdbcProbe.cs')
+if ($KeepRows -gt 0) { [OdbcProbe]::MaxKeptRows = $KeepRows }
 if ($onWin) {
 Add-Type -TypeDefinition @'
 using System; using System.Runtime.InteropServices;

@@ -682,6 +682,24 @@ static std::unordered_map<std::string, std::string> stored_captions(
     }
     return out;
 }
+
+// SQLSEL retains alias.field for resolution. Only that exact shape is shortened, where
+// a client describes the result: AS labels are simple identifiers in SQLSEL, and
+// expression labels (decimal points and dotted references) stay intact. The server sent
+// the name as it stood until the JDBC comparison (AIF-196 step 4) found that a join
+// answered "o.ORDER_ID" over JDBC and "ORDER_ID" over ODBC.
+std::string result_label(const std::string& name) {
+    const auto dot = name.find('.');
+    const auto identifier = [](const std::string& value) {
+        const auto initial = [](char ch) { return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch == '_'; };
+        return !value.empty() && initial(value.front()) &&
+               std::all_of(value.begin(), value.end(), [&](char ch) { return initial(ch) || (ch >= '0' && ch <= '9'); });
+    };
+    if (dot != std::string::npos && identifier(name.substr(0, dot)) && identifier(name.substr(dot + 1)))
+        return name.substr(dot + 1);
+    return name;
+}
+
 // ODBC-015 (Cascade ERP in Excel, 2026-12-03). SQLsel types a projected or
 // computed numeric column only roughly: a projection of an x64 N(20,6) field
 // arrived as N with length 1 and no decimals, and an expression as N with no

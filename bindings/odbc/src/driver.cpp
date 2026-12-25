@@ -1421,23 +1421,7 @@ ColumnFacts result_facts(const Handle& h, size_t index) {
 // before 0.3.6 this sign-extended bytes 0x80-0xFF (LX-m).
 wtext widen(const std::string& s) { return x64odbc_platform::ansi_to_utf16(s); }
 
-// SQLSEL retains alias.field for resolution. Only shorten that exact shape at
-// the ODBC metadata boundary: AS labels are simple identifiers in SQLSEL, and
-// expression labels (including decimal points and dotted references) stay intact.
-wtext result_label(const dottalk::TupleColumn& c) {
-    const auto dot=c.name.find('.');
-    auto identifier=[](const std::string& value) {
-        auto initial=[](char ch) { return (ch>='A' && ch<='Z') ||
-            (ch>='a' && ch<='z') || ch=='_'; };
-        if(value.empty() || !initial(value.front())) return false;
-        return std::all_of(value.begin(),value.end(),[&](char ch) {
-            return initial(ch) || (ch>='0' && ch<='9');
-        });
-    };
-    if(dot!=std::string::npos && identifier(c.name.substr(0,dot)) &&
-       identifier(c.name.substr(dot+1))) return widen(c.name.substr(dot+1));
-    return widen(c.name);
-}
+wtext result_label(const dottalk::TupleColumn& c) { return widen(x64odbc::result_label(c.name)); }
 
 // Catalog arguments: NULL and empty mean "not given". Non-ASCII text cannot
 // name anything under this driver's simple-name rule, so it matches nothing.

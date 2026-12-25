@@ -280,7 +280,7 @@ ROW_DESC `d`:
     u32 stmt_id
     u16 column_count
     column_count times:
-      str  name                   result label (ODBC-016 labels)
+      str  name                   result label (ODBC-016 labels: a.FIELD is sent as FIELD)
       str  table                  source table, or empty for computed columns
       u8   x64_type               ASCII storage letter: C N F I B Y D T L M G V, or '?' computed
       u32  length                 declared width (C, N, F, V); 0 when not applicable

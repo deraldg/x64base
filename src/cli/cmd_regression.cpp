@@ -57,6 +57,7 @@
 //   REGRESSION CURATED SUITE LOG tmp\suite_20260913.log
 //   REGRESSION RUN NULLASSERT LOG
 //   REGRESSION RUN ODBC_DRIVER
+//   REGRESSION RUN JDBC_COMPARE
 //   REGRESSION GRPMINT
 //   REGRESSION FIXTURECHECK
 //
@@ -116,13 +117,14 @@
 //   SET ALTERNATE is already active the read is DEGRADED to the tee, each
 //   ungraded spec says so on one line, and FIXTURECHECK reports UNMEASURED
 //   rather than grading nothing.
-//   HOST-SHELL SPECS (PKDURABLE, ODBC_DRIVER) shell out to a child process and run
+//   HOST-SHELL SPECS (PKDURABLE, ODBC_DRIVER, JDBC_COMPARE) shell out to a child process and run
 //   as member.ai.regression. They need DOTTALK_ALLOW_HOST_COMMANDS=1 AND a live
 //   USER GRANT host.shell TO member.ai.regression; grants lapse after their HOURS
 //   window. Without both, BANG refuses the shell-out and the spec cannot pass. Each
 //   grades a file its child writes, and clears that file before the run, so
 //   stale evidence cannot pass. ODBC_DRIVER (AIF-177) builds and probes both
-//   driver flavors (nolmdb, lmdb), takes minutes, and is explicit-run.
+//   driver flavors (nolmdb, lmdb), takes minutes, and is explicit-run. JDBC_COMPARE
+//   (AIF-196) asks the CLI, ODBC and JDBC the same questions; also explicit-run.
 //   Dev-only warning/repro canaries should remain outside this surface unless
 //   they are intentionally promoted.
 //
@@ -152,6 +154,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <map>
 #include <regex>
 #include <optional>
@@ -257,6 +260,7 @@ enum class RegressionValidator {
     PkPolicyV1,
     PkDurabilityV1,
     OdbcDriverV1,        // AIF-177 2026-12-07: REGRESSION RUN ODBC_DRIVER
+    JdbcCompareV1,       // AIF-196 2026-12-24: REGRESSION RUN JDBC_COMPARE
     MoodleReadOnlyV1,    // AIF-197 2026-12-12: REGRESSION RUN MOODLERO
     CanvasReadOnlyV1,    // AIF-198 2026-12-13: REGRESSION RUN CANVASRO
     VarcharAreaResetV1,
@@ -1677,6 +1681,17 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     }
     ,
     {
+        "JDBC_COMPARE",
+        "jdbc_compare_regression.dts",
+        "THE CLI, ODBC AND JDBC ANSWER THE SAME (2026-12-24 PT, DQ-0314, AIF-196 step 4). A thin wrapper on ODBC_DRIVER's shape: the spec shells out to tools/jdbc/compare/Invoke-JdbcComparison.ps1. That builds the nolmdb ODBC driver and its fixture tables with the ODBC harness, starts a scratch read-only x64base_sqld over the same tables (sqld_test_host: own login catalog, own port), compiles the JDBC driver from the tree, and asks all three the SELECTs of tools/odbc_inspect/probes.psd1 plus every Cascade table whole. COMPARED against ODBC: answered, refused or stopped while fetching; SQLSTATE; warnings; column names and types; row count; every cell. The CLI has no SQLSTATE, column types, parameters or read-only mode, so those are not asked of it. A difference passes only when tools/jdbc/compare/accepted_differences.csv names it with a reason; the few rules for one value written two ways (1.50 and 1.500000) are counted in the summary. A compared probe that ODBC itself fails is a FAIL: agreeing with a wrong answer proves nothing. GRADING reads the child's summary file from the TMP slot (X64BASE_JDBC_COMPARE_SUMMARY); the runner deletes the old one BEFORE the shell-out, so stale evidence cannot grade. REQUIREMENTS: what ODBC_DRIVER needs, a JDK 11 or newer, and .\\build.ps1 -WithTests. NOT COVERED: writes, catalog calls (tables, columns, keys), the lmdb flavor. EXPLICIT-RUN. Reads copies only; installs nothing; the house server and login catalog are not used. Mints no catalog rows.",
+        false,
+        false,
+        RegressionValidator::JdbcCompareV1,
+        true, // the spec's own markers print through the routed channel
+        true  // needs a `!` shell-out; see ActingIdentityBracket
+    }
+    ,
+    {
         "MOODLERO",
         "moodlero_regression.dts",
         "THE MOODLE READ-ONLY REGRESSION (AIF-197, ruling M-k: opt-in, against the local moodle-docker sandbox). OPT-IN: with DOTTALK_MOODLE_TEST_SITE unset it reports UNMEASURED and does not run, and the same when the build has no MOODLE (non-DEVELOPMENT products), when DOTTALK_ALLOW_HOST_COMMANDS/DOTTALK_ALLOW_NETWORK are off, or when the acting member may not use MOODLE's network verbs (AI members never may). Those refusals are correct behavior, so none of them is a FAIL. WHEN IT RUNS, the runner first sets X64BASE_MOODLE_SITE to the test site for this process (so the operator's saved site is not changed), deletes that site's old MDL* tables and checks they are gone (a table from an earlier run cannot grade: PKDURABLE's lesson), prints a sentinel the validator requires, and points the DBF slot at the table directory so the script's bare USE lines open this run's tables; both are put back afterwards. The script proves three refusals that send nothing (a _view_ function name, plain http to a non-loopback host, a token typed on the command line), runs PROBE and PULL (5 of 5 steps), then reads the claims back FROM THE TABLES: MDLSITE one row as lti_student1, MDLCOURSE has LTI101, MDLASSIGN has Lab 1 out of 100, MDLGRADE has the assign row at 87. The test site must be the seeded sandbox (labtalk/lti/sandbox/moodle_sandbox.sh up, seed, ws-token). Every MDLRO_ marker must print and read .T.; a missing marker is counted apart from a red one. NOT CLAIMED: CONTENTS, SUBMISSION and CALENDAR values, DPAPI tokens (Windows), and writes to Moodle (there are none). EXPLICIT-RUN. Writes only the test site's MDL* tables under DATA/lms/moodle. Mints no catalog rows.",
@@ -3013,6 +3028,9 @@ const RegressionGroup kRegressionGroups[] = {
     {"ODBC_DRIVER", "build driver -> ctest -> probe matrix -> Cascade oracle, both flavors",
      "ODBC_DRIVER",
      "Requires VS 2022 C++, CMake, PowerShell 7 x64, vcpkg, .venv312 and DOTTALK_ALLOW_HOST_COMMANDS=1; see SHOW ODBC_DRIVER."},
+    {"JDBC_COMPARE", "same questions -> CLI, ODBC, JDBC -> compare rows, SQLSTATEs, warnings",
+     "JDBC_COMPARE",
+     "Requires ODBC_DRIVER's tools, a JDK 11+, build.ps1 -WithTests and DOTTALK_ALLOW_HOST_COMMANDS=1; see SHOW JDBC_COMPARE."},
     {"WORKSPACE_PERSISTENCE", "save -> reload -> session restoration -> RAM hydration -> writeback",
      "WORKSPACE_MEMO WORKSPACE_V3 WORKSPACE_RAM WORKSPACE_SESSION WORKSPACE_WRITEBACK",
      "Extended fixtures: MCC/cascade workspaces and x64 tables. Some specs are not graded; PARTIAL is not PASS."}
@@ -3115,7 +3133,7 @@ void print_regression_usage()
         << "    prints FD_C0_channel_that_carried_it as an OBSERVATION, never a\n"
         << "    verdict. If an operator SET ALTERNATE is already running, the read is\n"
         << "    degraded to the tee and each ungraded spec says so in one line.\n"
-        << "  - HOST-SHELL SPECS (PKDURABLE, ODBC_DRIVER) run as member.ai.regression\n"
+        << "  - HOST-SHELL SPECS (PKDURABLE, ODBC_DRIVER, JDBC_COMPARE) run as member.ai.regression\n"
         << "    and need DOTTALK_ALLOW_HOST_COMMANDS=1 plus a live\n"
         << "    USER GRANT host.shell TO member.ai.regression (grants lapse after\n"
         << "    their HOURS window). Without both, BANG refuses and the spec cannot pass.\n"
@@ -6529,7 +6547,7 @@ constexpr int kPkAcceptanceExpected = 7;
 // on PKDURABLE's shape (below). The driver regression runs in a child
 // PowerShell, tools/odbc_inspect/Invoke-OdbcRegression.ps1, whose stdout never
 // passes through the routed capture; it writes a summary file instead, at the
-// path clear_odbc_driver_summary() put in X64BASE_ODBC_REGRESSION_SUMMARY.
+// path clear_child_summary() put in X64BASE_ODBC_REGRESSION_SUMMARY.
 //
 // Graded, in order: the spec reached and returned from the shell-out (G0/G1),
 // the pre-clear sentinel (so the file was written by THIS run), then the file:
@@ -6593,6 +6611,68 @@ bool validate_odbc_driver(const std::string& transcript)
         return false;
     }
     std::cout << "ODBC DRIVER: PASS -- both flavors' gates passed.\n";
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// JDBC_COMPARE (AIF-196 step 4, 2026-12-24) -- ODBC_DRIVER's shape, one file: the
+// child (tools/jdbc/compare/Invoke-JdbcComparison.ps1) writes the summary, this
+// grades it. A PASS verdict also needs a COMPARED line with questions on both
+// sides, so a run that asked nothing cannot read green.
+std::filesystem::path jdbc_compare_summary_path()
+{
+    return dottalk::paths::get_slot(dottalk::paths::Slot::TMP) / "jdbc_compare_summary.txt";
+}
+
+bool validate_jdbc_compare(const std::string& transcript)
+{
+    const struct { const char* text; const char* why; } marks[] = {
+        {"JDBCCMP_G0_reached_the_shellout:.T.", "the spec did not reach the shell-out line"},
+        {"JDBCCMP_G1_shellout_returned:.T.", "the shell-out did not return; PowerShell or the execution policy is the suspect"},
+        {"JDBC_COMPARE pre-clear -- the old summary is gone", "the pre-clear sentinel is absent, so a summary on disk "
+                                                              "cannot be attributed to THIS run and is not graded"},
+    };
+    for (const auto& m : marks) {
+        if (transcript.find(m.text) == std::string::npos) {
+            std::cout << "JDBC COMPARE: FAIL -- " << m.why << ".\n";
+            return false;
+        }
+    }
+    const std::filesystem::path path = jdbc_compare_summary_path();
+    std::ifstream in(path);
+    if (!in) {
+        std::cout << "JDBC COMPARE: FAIL -- no summary at " << path.string() << ". The child could not "
+                     "start (DOTTALK_ALLOW_HOST_COMMANDS=1?) or stopped with a NOT RUN line on the console; "
+                     "nothing about the drivers is claimed.\n";
+        return false;
+    }
+    int jdbc = 0, cli = 0;
+    bool pass = false;
+    std::string line;
+    std::cout << "JDBC COMPARE: summary " << path.string() << "\n";
+    while (std::getline(in, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        std::cout << "  " << line << "\n";
+        if (line.rfind("COMPARED ", 0) == 0) {
+            const auto count = [&](const char* side) {
+                const auto at = line.find(side);
+                return at == std::string::npos ? 0 : std::atoi(line.c_str() + at + std::strlen(side));
+            };
+            jdbc = count("jdbc ");
+            cli = count("cli ");
+        }
+        if (line.rfind("JDBC_COMPARE_VERDICT: ", 0) == 0) pass = line == "JDBC_COMPARE_VERDICT: PASS";
+    }
+    if (!pass) {
+        std::cout << "JDBC COMPARE: FAIL -- the verdict is not PASS; read the DIFFERENT lines above.\n";
+        return false;
+    }
+    if (jdbc < 100 || cli < 100) {
+        std::cout << "JDBC COMPARE: FAIL -- " << jdbc << " JDBC and " << cli
+                  << " CLI questions were compared; at least 100 of each are expected.\n";
+        return false;
+    }
+    std::cout << "JDBC COMPARE: PASS -- the CLI, ODBC and JDBC agree, or the difference is accepted.\n";
     return true;
 }
 
@@ -19389,6 +19469,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_pk_durability(transcript);
         case RegressionValidator::OdbcDriverV1:
             return validate_odbc_driver(transcript);
+        case RegressionValidator::JdbcCompareV1:
+            return validate_jdbc_compare(transcript);
         case RegressionValidator::MoodleReadOnlyV1:
             return validate_moodle_readonly(transcript);
         case RegressionValidator::CanvasReadOnlyV1:
@@ -19849,28 +19931,27 @@ bool clear_pk_durability_child_captures()
     return true;
 }
 
-// ODBC_DRIVER's stale-evidence guard, PKDURABLE's rule applied to one file:
+// ODBC_DRIVER's and JDBC_COMPARE's stale-evidence guard, PKDURABLE's rule applied to one file:
 // delete the summary BEFORE anything the host-command policy can refuse, ask
 // the filesystem whether it is gone, and only then print the sentinel the
-// validator requires. Also names the file for the child in
-// X64BASE_ODBC_REGRESSION_SUMMARY, so the TMP slot is the one authority for
+// validator requires. Also names the file for the child in the given environment
+// variable, so the TMP slot is the one authority for
 // where it lands (a relative path in the .dts would assume a working folder).
-bool clear_odbc_driver_summary()
+bool clear_child_summary(const char* spec, const char* variable, const std::filesystem::path& target)
 {
-    const std::filesystem::path target = odbc_driver_summary_path();
     std::error_code ec;
     std::filesystem::remove(target, ec);
     if (std::filesystem::exists(target)) {
-        std::cout << "REGRESSION: ODBC_DRIVER pre-clear could NOT remove a stale summary: "
+        std::cout << "REGRESSION: " << spec << " pre-clear could NOT remove a stale summary: "
                   << target.string() << "\n";
         return false;
     }
 #ifdef _WIN32
-    _putenv_s("X64BASE_ODBC_REGRESSION_SUMMARY", target.string().c_str());
+    _putenv_s(variable, target.string().c_str());
 #else
-    setenv("X64BASE_ODBC_REGRESSION_SUMMARY", target.string().c_str(), 1);
+    setenv(variable, target.string().c_str(), 1);
 #endif
-    std::cout << "REGRESSION: ODBC_DRIVER pre-clear -- the old summary is gone BEFORE the "
+    std::cout << "REGRESSION: " << spec << " pre-clear -- the old summary is gone BEFORE the "
                  "shell-out; the child writes " << target.string() << "\n";
     return true;
 }
@@ -20269,7 +20350,10 @@ RegressionOutcome run_regression_script(DbArea& area, const RegressionSpec& spec
             clear_pk_durability_child_captures();
         }
         if (spec.validator == RegressionValidator::OdbcDriverV1) {
-            clear_odbc_driver_summary();
+            clear_child_summary("ODBC_DRIVER", "X64BASE_ODBC_REGRESSION_SUMMARY", odbc_driver_summary_path());
+        }
+        if (spec.validator == RegressionValidator::JdbcCompareV1) {
+            clear_child_summary("JDBC_COMPARE", "X64BASE_JDBC_COMPARE_SUMMARY", jdbc_compare_summary_path());
         }
 
         // The bracket lives in the ONE place a spec is run, so a new caller

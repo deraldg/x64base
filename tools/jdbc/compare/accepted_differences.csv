@@ -1,0 +1,13 @@
+PROBE,SIDE,ASPECT,REASON
+type.date-blank-default,cli,outcome,"Ruling D1 (a blank date is refused unless the connection says otherwise) is for the drivers. The CLI shows a blank date as blanks."
+type.datetime-blank-default,cli,outcome,"Ruling D1 is for the drivers, as above."
+type.general-selected,cli,outcome,"The drivers cannot decode a General field and refuse it (0A000). The CLI prints a marker."
+type.join-selected-undecodable,cli,outcome,"The drivers refuse the undecodable field of the joined table (0A000). The CLI prints a marker."
+journal.readonly-refused,cli,outcome,"The drivers are read-only here and never replay a journal. CLI USE opens to write and recovers the table first."
+type.memo-long,cli,value,"The driver probes answer with a check of the memo read in pieces. The CLI prints the memo."
+type.blob-long,cli,value,"The driver probes answer with a check of the bytes read in pieces. The CLI prints the memo's object number."
+type.blob-hex,cli,value,"The CLI prints a binary memo's object number, not its bytes."
+type.blob-describe,cli,value,"The CLI prints a binary memo's object number, not its bytes."
+type.wblob-hex,cli,value,"The CLI prints a BLOB as <blob n bytes>."
+type.wblob-describe,cli,value,"The CLI prints a BLOB as <blob n bytes>."
+params.wchar-unencodable-where,jdbc,outcome,"No stored value can equal a character the table's code page lacks. JDBC answers no rows; ODBC refuses the parameter (22018) before it asks."

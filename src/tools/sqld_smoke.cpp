@@ -824,6 +824,10 @@ int main(int argc, char** argv) {
                 check(mean.ready && !mean.error && mean.rows.size() == 1 && mean.rows[0][0].text == "187.50" &&
                           mean.rows[0][1].text == "107.142857",
                       "AVG and a computed SUM keep their fractions" + why(mean));
+                auto joined = c.query("SELECT a.ID, b.NAME, a.SAL + 1 FROM pay a INNER JOIN pay b ON a.ID = b.ID WHERE a.ID = 1");
+                check(joined.ready && !joined.error && joined.rows.size() == 1 && joined.cols.size() == 3 &&
+                          joined.cols[0].name == "ID" && joined.cols[1].name == "NAME",
+                      "a join's columns are named without their alias, as over ODBC" + why(joined));
                 refused("UPDATE pay SET SAL = 1 WHERE \"SLA\" > 150", "42S22");
                 refused("DELETE FROM pay WHERE \"SLA\" > 150", "42S22");
                 refused("SELECT SAL/DIV FROM pay WHERE ID = 2", "22012");

@@ -866,6 +866,19 @@ elseif (DOTTALK_BUILD_SQLD AND NOT TARGET x64base_sqld)
     if (BUILD_TESTING)
         add_test(NAME sqld_smoke COMMAND sqld_smoke "$<TARGET_FILE:x64base_sqld>")
     endif()
+
+    # AIF-196 step 4: a scratch read-only server for a test in another language.
+    # REGRESSION RUN JDBC_COMPARE starts it (tools/jdbc/compare).
+    add_executable(sqld_test_host "${CMAKE_SOURCE_DIR}/src/tools/sqld_test_host.cpp" ${_sqld_identity}
+        "${CMAKE_SOURCE_DIR}/src/common/path_state.cpp"
+        "${CMAKE_SOURCE_DIR}/src/common/path_resolver.cpp")
+    target_include_directories(sqld_test_host PRIVATE "${CMAKE_SOURCE_DIR}/include")
+    target_compile_features(sqld_test_host PRIVATE cxx_std_20)
+    target_link_libraries(sqld_test_host PRIVATE xbase memo xindex dottalk_inx_payload
+        nlohmann_json::nlohmann_json unofficial-sodium::sodium)
+    if (WIN32)
+        target_link_libraries(sqld_test_host PRIVATE ws2_32)
+    endif()
 endif()
 
 # AIF-196 J1 step 2: the XWP v1 wire codec (include/xwp/xwp.hpp, header only) against the

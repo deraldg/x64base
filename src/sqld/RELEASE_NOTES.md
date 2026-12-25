@@ -22,6 +22,8 @@ is 1.1 ("alpha 1.b"); at beta only the word changes.
   '<accented text>'` matched nothing in a Windows-1252 or DOS 850 table, because the
   server compared the UTF-8 it was sent with the bytes stored. SELECT, UPDATE and
   DELETE now look for both forms with `=`, `<>`, `!=`, `IN` and `LIKE`.
+- A join's columns are named by the field alone (AIF-196, 2026-12-24 PT): `SELECT o.ID` was
+  sent as "o.ID", so a JDBC program that asked for column "ID" failed. ODBC already did this.
 - Accented text is stored in the table's own code page (AIF-196, 2026-12-24 PT).
   INSERT and UPDATE used to put the UTF-8 they were sent into every table, which
   other programs read as garbage in a Windows-1252 or DOS 850 table. A memo still
