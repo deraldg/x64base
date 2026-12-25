@@ -19,6 +19,7 @@
 
 #include <wx/statusbr.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <sstream>
@@ -185,8 +186,14 @@ public:
     bool OnInit() override {
         uidef_attach_source();
         if (!App::OnInit()) return false;
+        const auto lists = [](const std::string& start) {
+            return std::count_if(g_asked.begin(), g_asked.end(), [&](const std::string& a) { return a.rfind(start, 0) == 0; }); };
+        const auto at_start = lists("cursor ") + lists("view ");
         auto* first = wxDynamicCast(GetTopWindow(), wxFrame);
         const Told generated = look(first);
+        const auto in_all = lists("cursor ") + lists("view ");
+        check(in_all < 10 || at_start * 5 < in_all, "a window of many lists makes few of them before it opens: " +
+              std::to_string(at_start) + " of " + std::to_string(in_all));
         const std::vector<std::string> tables = uidef_source_tables(), related = g_related;
         uidef::grid::clear();
         uidef::record::clear();
@@ -217,6 +224,7 @@ public:
 extern "C" void uidef_host_frame(wxFrame*) {}
 extern "C" void uidef_host_frame_ready(wxFrame*) {}
 extern "C" void uidef_host_dress(wxWindow*) {}
+extern "C" void uidef_host_page(wxWindow*, const std::function<void()>& make) { make(); }
 namespace uidef::data { Provider& provider() { return g_data; } }
 
 wxIMPLEMENT_APP_NO_MAIN(Test);

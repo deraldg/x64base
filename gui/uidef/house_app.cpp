@@ -34,6 +34,7 @@ namespace uidef_host { void boot(); std::string start(const std::vector<std::str
 extern "C" void uidef_host_frame(wxFrame* frame);
 extern "C" void uidef_host_frame_ready(wxFrame* frame);
 extern "C" void uidef_host_dress(wxWindow* top);
+extern "C" void uidef_host_page(wxWindow* page, const std::function<void()>& make);
 
 const std::vector<std::string>& uidef_source_tables() { static const std::vector<std::string> none; return none; }
 static uidef::document::Document g_document;   // empty when the app has no designed screens
@@ -60,7 +61,7 @@ public:
             for (const auto& w : wrong) why += "\n- " + w;
             return stop(why);
         }
-        uidef::grid::set_host({app->title, &uidef_host_dress});
+        uidef::grid::set_host({app->title, &uidef_host_dress, &uidef_host_page});
         if (!app->screens.empty()) return designed(*app) ? true : stop(why_);
         const char* server = std::getenv("UIDEF_SERVER");
         if (!server || !*server) uidef_host::boot();

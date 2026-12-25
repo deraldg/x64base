@@ -353,4 +353,18 @@ void dress(wxWindow* top) {
     }
 }
 
+void page(wxWindow* w, const std::function<void()>& make) {
+    // A new control takes its first font from its parent, so the page has its
+    // own again while they are made: theirs is then read before any change.
+    if (const auto it = g_base.find(w); it != g_base.end()) w->SetFont(it->second.font);
+    make();
+#ifdef _WIN32
+    if (const double f = w->GetDPIScaleFactor(); f > 1.01)
+        for (wxWindow* c : w->GetChildren())
+            if (!c->IsTopLevel()) scale_for_dpi(c, f);
+#endif
+    capture_tree(w);
+    apply_tree(w, g_now, system_size());
+}
+
 }  // namespace uidef_text

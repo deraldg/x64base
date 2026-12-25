@@ -62,7 +62,14 @@ bool screen(wxFrame* frame, const std::string& target, bool go) {
     std::vector<Screen> found;
     std::vector<Page> where;
     pages(frame, {}, found, where);
-    const int at = find_screen(found, target);
+    int at = find_screen(found, target);
+    if (at < 0 && uidef::grid::make_all(frame)) {
+        // A tab inside a page nobody has opened yet.
+        found.clear();
+        where.clear();
+        pages(frame, {}, found, where);
+        at = find_screen(found, target);
+    }
     if (at < 0) return false;
     if (!go) return true;
     // Outer tabs first: a page is read when it comes on screen.

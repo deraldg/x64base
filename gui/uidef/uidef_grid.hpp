@@ -59,6 +59,10 @@ using uidef::data::Provider;
 struct Host {
     std::string title = "Cascade";
     void (*dress)(wxWindow*) = nullptr;
+    // Makes what is on a page after the window opened, by calling the function
+    // it is given, and brings it to the window's text size (wx_host.cpp
+    // uidef_host_page). None: the function is called as it is.
+    void (*page)(wxWindow* page, const std::function<void()>& make) = nullptr;
 };
 void set_host(const Host& host);
 
@@ -96,6 +100,21 @@ bool fill_if_pending(wxListCtrl* grid);
 // After the window is shown: read what is on screen, and from then on read a
 // remembered grid when a tab change shows it.
 void fill_start(wxWindow* top);
+// A page whose lists are made the first time it is shown. A window with many
+// tabs spent its start making lists nobody had asked for (measured on Grimwood
+// 2026-12-25: the pseudo-SAP app, 78 lists, 7 to 10 s, three quarters of it
+// making controls). make() fills the page; the page itself, its name and its
+// tab are there from the start, so a menu finds it.
+void later(wxWindow* page, std::function<void()> make);
+// Make the pages the user would see now in this window (every notebook between
+// has them as its current page). Call it before the window is shown, after the
+// last later(); fill_start makes the others as their tabs are shown. True when
+// a page was made.
+bool make_shown(wxWindow* top);
+// Make every page of this window that is still to be made: to look for
+// something that may be on one of them. True when there was one.
+bool make_all(wxWindow* top);
+
 // A grid of rows worked out from other tables (a report: Provider::view) has no
 // edit of its own to follow. It is read again each time a tab change shows it,
 // and when its window becomes the active one (a table was changed in another).
@@ -110,7 +129,8 @@ void bind_status(wxListCtrl* grid, Cursor& cursor, int slot);
 void add_drill(wxListCtrl* parent, wxListCtrl* child, Cursor& parent_cursor,
                Cursor& child_cursor, const std::string& on, int rows);
 // Wire row clicks (status + drill), tab changes (status) and first-row
-// selection for every grid registered so far.
+// selection for every grid registered so far, and for those of a later() page
+// when it is made.
 void status_follow(wxFrame* frame);
 
 // Staged editing on one grid: double-click or F2 edits a cell, Delete stages

@@ -27,6 +27,7 @@
 #include <wx/textctrl.h>
 #include <wx/textdlg.h>
 #include <wx/wrapsizer.h>
+#include <wx/wupdlock.h>
 
 #include <algorithm>
 #include <cctype>
@@ -151,6 +152,13 @@ struct Owned {
     std::size_t rows = 20;
 };
 std::map<wxListCtrl*, Owned> g_owned;
+
+// Pages to be made when they are first shown (later()).
+struct Later { wxWindow* page; std::function<void()> make; };
+std::vector<Later> g_later;
+bool g_making = false;          // no list is read before its page is whole
+wxFrame* g_follow = nullptr;    // the window status_follow was called for
+bool g_started = false;         // fill_start was called: a page made now is dressed here
 
 Provider* data_of(wxListCtrl* g) {
     const auto it = g_data.find(g);
@@ -558,7 +566,7 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
     view.rows = max_rows;
     view.text.clear();
     grid->DeleteAllItems();
-    if (!visible(grid)) { g_pending[grid] = Pending{&s, max_rows}; return; }
+    if (g_making || !visible(grid)) { g_pending[grid] = Pending{&s, max_rows}; return; }
     g_pending.erase(grid);
     // keep_current: the record the table is on BEFORE the page is read (a
     // read walks the table).
@@ -776,10 +784,15 @@ void reread_live(wxWindow* top) {
 void reread_on_show(wxListCtrl* grid) { g_live.insert(grid); }
 
 void fill_start(wxWindow* top) {
+    g_started = true;
     fill_pending(false);
     top->Bind(wxEVT_NOTEBOOK_PAGE_CHANGED, [top](wxBookCtrlEvent& ev) {
         ev.Skip();
-        top->CallAfter([top] { reread_live(top); fill_pending(true); });
+        // Bound last, so called first: the other handlers of this event find
+        // the page made. An editable list made just now was not here to hear
+        // it, so it is read with the rest.
+        const bool made = make_shown(top);
+        top->CallAfter([top, made] { reread_live(top); fill_pending(!made); });
     });
     top->Bind(wxEVT_ACTIVATE, [top](wxActivateEvent& ev) {
         ev.Skip();
@@ -798,22 +811,75 @@ void add_drill(wxListCtrl* parent, wxListCtrl* child, Cursor& parent_cursor,
     g_drill.push_back({parent, child, &parent_cursor, &child_cursor, on, rows});
 }
 
-void status_follow(wxFrame* f) {
-    for (const auto& b : g_bound) {
-        // Looked up when the row is clicked, not copied here, so a grid that
-        // is rebound to another cursor reports the new one.
-        wxListCtrl* const grid = b.grid;
-        grid->Bind(wxEVT_LIST_ITEM_SELECTED, [f, grid](wxListEvent& e) {
-            if (const Bound* bb = bound_of(grid)) {
-                const Bound now = *bb;
-                status_from(f, now, true);
-                for (const auto& d : g_drill)
-                    if (d.parent == grid) drill(d);
-                status_from(f, now, false);
-            }
-            e.Skip();
-        });
+namespace {
+
+// A row click on this grid: the status bar, and the lists that follow it.
+void follow_clicks(wxFrame* f, wxListCtrl* grid) {
+    // Looked up when the row is clicked, not copied here, so a grid that is
+    // rebound to another cursor reports the new one.
+    grid->Bind(wxEVT_LIST_ITEM_SELECTED, [f, grid](wxListEvent& e) {
+        if (const Bound* bb = bound_of(grid)) {
+            const Bound now = *bb;
+            status_from(f, now, true);
+            for (const auto& d : g_drill)
+                if (d.parent == grid) drill(d);
+            status_from(f, now, false);
+        }
+        e.Skip();
+    });
+}
+
+void make(const Later& l) {
+    wxWindowUpdateLocker still(l.page);
+    const std::size_t had = g_bound.size();
+    g_making = true;
+    if (g_started && g_host.page) g_host.page(l.page, l.make);
+    else l.make();
+    g_making = false;
+    if (g_follow)
+        for (std::size_t i = had; i < g_bound.size(); ++i) follow_clicks(g_follow, g_bound[i].grid);
+    if (!g_started) return;    // the window is laid out as a whole
+    l.page->Layout();
+    l.page->SendSizeEvent();   // a scrolled page measures what it holds
+}
+
+// Make the pages of this window that pass, one at a time: make() may change g_later.
+bool make_pages(wxWindow* top, const std::function<bool(wxWindow*)>& wanted) {
+    bool any = false;
+    for (;;) {
+        const auto it = std::find_if(g_later.begin(), g_later.end(), [&](const Later& l) {
+            return top->IsDescendant(l.page) && wanted(l.page); });
+        if (it == g_later.end()) return any;
+        const Later now = std::move(*it);
+        g_later.erase(it);
+        make(now);
+        any = true;
     }
+}
+
+} // namespace
+
+void later(wxWindow* page, std::function<void()> make) {
+    g_later.push_back({page, std::move(make)});
+    page->Bind(wxEVT_DESTROY, [page](wxWindowDestroyEvent& e) {
+        e.Skip();
+        if (e.GetEventObject() == page)
+            g_later.erase(std::remove_if(g_later.begin(), g_later.end(), [page](const Later& l) { return l.page == page; }),
+                          g_later.end());
+    });
+}
+
+bool make_shown(wxWindow* top) {
+    return make_pages(top, [top](wxWindow* page) { return on_current_page(page, top); });
+}
+
+bool make_all(wxWindow* top) {
+    return make_pages(top, [](wxWindow*) { return true; });
+}
+
+void status_follow(wxFrame* f) {
+    g_follow = f;
+    for (const auto& b : g_bound) follow_clicks(f, b.grid);
     for (const auto& d : g_drill)
         if (d.parent->GetItemCount() > 0)
             d.parent->SetItemState(0, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
@@ -1013,6 +1079,9 @@ void clear() {
     g_pending.clear();
     g_self_refill.clear();
     g_live.clear();
+    g_later.clear();
+    g_follow = nullptr;
+    g_started = false;
     g_bound.clear();
     g_drill.clear();
     g_grid_cols.clear();
