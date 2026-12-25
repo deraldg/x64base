@@ -539,7 +539,7 @@ ODBC driver (hand-off 4.4, D5, D7):
 | T | TIMESTAMP_WITH_TIMEZONE (2014) | TIMESTAMP WITH TIME ZONE | `i64` milliseconds since 1970-01-01T00:00:00Z (T holds UTC, ruling 2026-12-04; ruling J-l) |
 | M (text) | LONGVARCHAR (-1) | LONGVARCHAR | `str`, or tag 2 chunks |
 | M (binary), G | LONGVARBINARY (-4) | LONGVARBINARY | `bytes`, or tag 2 chunks |
-| computed numeric | DECIMAL or DOUBLE as SQLsel types it | | as above |
+| computed numeric | by the N rows above, once the length and decimals are widened to fit the values returned (ODBC-015) | | as above |
 | computed logical | BOOLEAN (16) | BOOLEAN | `u8` |
 
 Dates and times are binary, not text: fixed width, no parsing, no locale, and a direct

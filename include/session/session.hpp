@@ -181,4 +181,7 @@ private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };
+// ODBC-015: widen each numeric result column to fit the values it holds. Both
+// clients of the session call it once, before they describe a SELECT's columns.
+void fit_numeric_columns(sqlsel::QueryResult& r);
 }
