@@ -1,0 +1,15 @@
+{
+  "version": "1.0",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "name": "MAJORS",
+  "table": "MAJORS",
+  "description": "Captions and help for the student app (GUI app harness step 3).",
+  "fields": [
+    {"name": "MAJOR", "type": "C", "length": 4, "display": {"caption": "Major code"}},
+    {"name": "NAME", "type": "C", "length": 40, "display": {"caption": "Major"}},
+    {"name": "DEPT_ID", "type": "C", "length": 4, "display": {"caption": "Department"}}
+  ]
+}

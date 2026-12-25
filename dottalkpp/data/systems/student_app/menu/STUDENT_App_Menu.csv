@@ -1,0 +1,37 @@
+Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
+1,0,10,&File,,,,
+2,0,20,&Edit,,,,
+3,0,30,&View,,,,
+4,0,50,&Help,,,,
+5,0,40,&College,,,,
+11,1,10,&Open table...,Ctrl+O,file.open_table,,Open any table in the database
+12,1,20,-,,,,
+13,1,30,&Commit edits,Ctrl+S,row.commit,,Write the changes you made in this list
+14,1,40,&Roll back edits,,row.rollback,,Drop the changes you made in this list
+15,1,50,-,,,,
+16,1,60,E&xit,Alt+F4,file.exit,,Close the app
+21,2,10,&Copy row,Ctrl+C,edit.copy,,Copy the selected row to the clipboard
+22,2,20,-,,,,
+23,2,30,&Edit value...,,row.edit,,Change one value in the selected row (F2)
+24,2,40,&Add row...,Ctrl+N,row.add,,Add a row to this list
+25,2,50,&Delete row...,,row.delete,,Delete the selected row (Delete)
+33,3,30,&Larger text,Ctrl+=,view.text_larger,,Make the letters larger
+34,3,40,&Smaller text,Ctrl+-,view.text_smaller,,Make the letters smaller
+35,3,50,&Normal text size,Ctrl+0,view.text_normal,,Back to the computer's own size
+41,4,10,About this &menu,,help.menu,,Where this menu is kept and how to change it
+42,4,20,&About this app,,help.about,,What this app is and the version of the engine
+51,5,10,&Students,Ctrl+1,open.table,STUDENTS,Everyone who studies here
+52,5,20,&Teachers,Ctrl+2,open.table,TEACHERS,Everyone who teaches here
+53,5,30,-,,,,
+54,5,40,&Courses,Ctrl+3,open.table,COURSES,What is taught
+55,5,50,C&lasses,Ctrl+4,open.table,CLASSES,"A course in one term, with its room and teacher"
+56,5,60,&Enrollments,Ctrl+5,open.table,ENROLL,"Who is in which class, with the grade"
+57,5,70,-,,,,
+58,5,80,&More lists,,,,Terms and majors and departments and rooms
+61,58,10,&Terms,,open.table,TERMS,When each term starts and ends
+62,58,20,&Majors,,open.table,MAJORS,What a student can major in
+63,58,30,&Declared majors,,open.table,STUD_MAJ,Which student declared which major
+64,58,40,De&partments,,open.table,DEPT,The departments
+65,58,50,&Buildings,,open.table,BUILDING,The buildings
+66,58,60,&Rooms,,open.table,ROOMS,The rooms and how many people fit
+67,58,70,Teaching &assignments,,open.table,TASSIGN,Which teacher has which class

@@ -1,0 +1,6 @@
+* Builds HOUSE_Apps.dbf, the house's apps, one row each, from the two files
+* beside it: the schema and the rows (GUI app harness step 3).
+* Run from the data root after changing either one:
+*   DOTSCRIPT apps/house_apps.dts
+* What the columns mean: gui/uidef/uidef_app.hpp. README.md says how to add an app.
+DDL CREATE DBF X64 ../apps/HOUSE_Apps.dbf FROM ../apps/HOUSE_Apps.schema.json OVERWRITE SEED CSV ../apps/HOUSE_Apps.csv

@@ -23,8 +23,8 @@ $verdicts = [ordered]@{}
 try {
     & (Join-Path (Get-Location) 'tools\git\Sync-Development.ps1')
     git log --oneline -1
-    if (-not (Select-String -Path 'gui\uidef\CMakeLists.txt' -Pattern 'cascade_menu_check' -Quiet)) {
-        throw 'The menu checker is not merged into development yet (gui\uidef\CMakeLists.txt has no cascade_menu_check). Merge its PR on GitHub, then run this script again.'
+    if (-not (Select-String -Path 'gui\uidef\CMakeLists.txt' -Pattern 'house_app_check' -Quiet)) {
+        throw 'The menu checker is not merged into development yet (gui\uidef\CMakeLists.txt has no house_app_check). Merge its PR on GitHub, then run this script again.'
     }
     $verdicts['Menu checker present'] = 'PASS'
 
@@ -35,7 +35,7 @@ try {
         $verdicts['Cascade app rebuilt'] = 'NOT DONE (the app is open; close it and run .\build.ps1 -All, or this script again)'
     }
     else { $targets = @('cascade_app') + $tests }
-    $targets += 'cascade_menu_check'
+    $targets += 'house_app_check'
     $buildArgs = @('--build', 'build', '--config', 'Release', '--target') + $targets
     . $(if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'CheckWait.ps1'))) { Join-Path $PSScriptRoot 'CheckWait.ps1' } else { 'D:\code\ccode\tools\checks\pr\CheckWait.ps1' })
     Invoke-CheckBuild -BuildArgs $buildArgs -RunLog $runLog -Verdicts $verdicts
@@ -54,20 +54,23 @@ try {
         $verdicts[$t] = if ($rc -eq 0) { 'PASS' } elseif ($rc -eq 77) { 'SKIPPED (no display)' } else { "FAIL (exit $rc; $($bad | Select-Object -First 1))" }
     }
 
-    $check = Get-ChildItem -Path 'build' -Recurse -File -Filter 'cascade_menu_check.exe' | Where-Object { $_.FullName -like '*\Release\*' } | Select-Object -First 1
-    if (-not $check) { $verdicts['Menu checker'] = 'FAIL (cascade_menu_check.exe is missing)' }
+    $check = Get-ChildItem -Path 'build' -Recurse -File -Filter 'house_app_check.exe' | Where-Object { $_.FullName -like '*\Release\*' } | Select-Object -First 1
+    if (-not $check) { $verdicts['Menu checker'] = 'FAIL (house_app_check.exe is missing)' }
     else {
         $menu = Join-Path (Get-Location) 'dottalkpp\data\systems\cascade_erp\app\menu\CASCADE_App_Menu.dbf'
-        $said = @(& $check.FullName $menu --tables 'dottalkpp\data\systems\cascade_erp\dbf' 2>&1 | ForEach-Object { "$_" })
+        $row = @('dottalkpp\data\apps\HOUSE_Apps.dbf', 'cascade', '--data', 'dottalkpp\data')
+        $said = @(& $check.FullName @row 2>&1 | ForEach-Object { "$_" })
         $rc = $LASTEXITCODE
         $said | Out-File -Append -FilePath $runLog
         $verdicts['Shipped menu table has nothing to fix'] = if ($rc -eq 0) { 'PASS' } else { "FAIL (exit $rc; $($said | Where-Object { $_ -like 'FIX *' } | Select-Object -First 1))" }
-        $cut = Join-Path $env:TEMP "menucheck_$stamp.dbf"
+        $cutDir = Join-Path $env:TEMP "menucheck_$stamp"
+        New-Item -ItemType Directory -Path $cutDir | Out-Null
+        $cut = Join-Path $cutDir 'CASCADE_App_Menu.dbf'
         [IO.File]::WriteAllBytes($cut, [byte[]]([IO.File]::ReadAllBytes($menu)[0..199]))
-        $said = @(& $check.FullName $cut 2>&1 | ForEach-Object { "$_" })
+        $said = @(& $check.FullName @row --copy $cutDir 2>&1 | ForEach-Object { "$_" })
         $rc = $LASTEXITCODE
         $said | Out-File -Append -FilePath $runLog
-        Remove-Item -LiteralPath $cut
+        Remove-Item -LiteralPath $cutDir -Recurse
         $verdicts['A damaged menu table is refused'] = if ($rc -eq 2) { 'PASS' } else { "FAIL (exit $rc)" }
     }
     $PSNativeCommandUseErrorActionPreference = $true

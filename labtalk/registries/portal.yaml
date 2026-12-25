@@ -465,6 +465,12 @@ sections:
         kind: powershell_launcher
         path: ../cascade_app.run.ps1
         status: interactive
+      - id: launcher.student_app
+        label: Student app (a row in HOUSE_Apps, edits a copy)
+        kind: powershell_launcher
+        path: ../house_app.run.ps1
+        arguments: [students]
+        status: interactive
       - id: launcher.tvision
         label: ArcticTalk Turbo Vision TUI (TVISION)
         kind: powershell_launcher

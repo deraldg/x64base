@@ -1,0 +1,20 @@
+{
+  "version": "1.0",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "name": "TEACHERS",
+  "table": "TEACHERS",
+  "description": "Captions and help for the student app (GUI app harness step 3).",
+  "fields": [
+    {"name": "TID", "type": "N", "length": 6, "decimals": 0, "display": {"caption": "Teacher ID"}},
+    {"name": "LNAME", "type": "C", "length": 20, "display": {"caption": "Last name"}},
+    {"name": "FNAME", "type": "C", "length": 15, "display": {"caption": "First name"}},
+    {"name": "DEPT_ID", "type": "C", "length": 4, "display": {"caption": "Department", "help": "A code from the list of departments"}},
+    {"name": "EMAIL", "type": "C", "length": 40, "display": {"caption": "Email"}},
+    {"name": "HIRE_DATE", "type": "D", "length": 8, "display": {"caption": "Hired on"}},
+    {"name": "TENURED", "type": "L", "length": 1, "display": {"caption": "Tenured"}},
+    {"name": "NOTES", "type": "M", "length": 8, "display": {"caption": "Notes"}}
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "name": "STUDENT_App_Menu",
+  "table": "STUDENT_App_Menu",
+  "encoding": "UTF-8",
+  "null_policy": "EMPTY_AS_NULL",
+  "primary_key": ["Menu_ID"],
+  "fields": [
+    { "name": "Menu_ID",   "type": "N", "length": 6,   "decimals": 0, "required": true },
+    { "name": "Parent_ID", "type": "N", "length": 6,   "decimals": 0, "required": false },
+    { "name": "Ordinal",   "type": "N", "length": 4,   "decimals": 0, "required": false },
+    { "name": "Caption",   "type": "C", "length": 40,  "required": true },
+    { "name": "Shortcut",  "type": "C", "length": 16,  "required": false },
+    { "name": "Action",    "type": "C", "length": 24,  "required": false },
+    { "name": "Target",    "type": "C", "length": 80,  "required": false },
+    { "name": "Message",   "type": "C", "length": 120, "required": false }
+  ]
+}

@@ -72,6 +72,7 @@
 #endif
 #ifdef UIDEF_MENU_TABLE
 #include <wx/msgdlg.h>
+#include "uidef_app.hpp"                // the whole app as one row
 #include "uidef_menu.hpp"               // the menu bar read from a table
 #endif
 #include <sstream>
@@ -224,6 +225,35 @@ void end() {
 
 } // namespace uidef_host
 
+#ifdef UIDEF_MENU_TABLE
+namespace uidef_host {
+// The app's own row (GUI app harness step 3, uidef_app.hpp), which the launcher
+// names: UIDEF_APPS is the table, UIDEF_APP the App_ID. nullptr: none was
+// named, or it cannot be read, and why says so.
+const uidef::app::App* app(std::string* why) {
+    static std::string error;
+    static const uidef::app::App* found = [] {
+        static uidef::app::Apps apps;
+        const char* path = std::getenv("UIDEF_APPS");
+        const char* id = std::getenv("UIDEF_APP");
+        const uidef::app::App* row = nullptr;
+        if (!path || !*path || !id || !*id) {
+            error = "No app was named. Start it with house_app.run.ps1 and the app's id, such as students.";
+            return row;
+        }
+        apps = uidef::app::read(path);
+        error = apps.error;
+        if (error.empty() && !(row = uidef::app::find(apps, id)))
+            error = "There is no app \"" + std::string(id) + "\" in " + path + ".";
+        std::cout << "uidef_host: " << (row ? "app " + row->id + " from " + path : error) << std::endl;
+        return row;
+    }();
+    if (why) *why = error;
+    return found;
+}
+} // namespace uidef_host
+#endif
+
 // Called by the generated code right after it creates its frame. The root
 // build gives the window the house x64base icon (title bar, taskbar, Alt+Tab),
 // the same bundle the Workbench and the wx GUI use (src/gui/wx/res/app_icon.hpp,
@@ -231,6 +261,14 @@ void end() {
 extern "C" void uidef_host_frame(wxFrame* frame) {
 #ifdef UIDEF_HOST_IN_TREE
     if (frame) frame->SetIcons(dottalk::gui::wxui::app_icon_bundle());
+#ifdef UIDEF_MENU_TABLE
+    // The title is the row's. An app with no designed screens shows a table in
+    // its main window, and says which.
+    if (const auto* row = uidef_host::app(nullptr); frame && row && !row->title.empty()) {
+        const wxString title = wxString::FromUTF8(row->title.c_str());
+        frame->SetTitle(row->program == "house_app" ? title + " - " + frame->GetTitle() : title);
+    }
+#endif
 #ifdef CASCADE_APP_VERSION
     // The app's own version (gui/uidef/CMakeLists.txt, cascade_app), in the
     // title, and in the log with the engine compiled into it.
@@ -262,8 +300,11 @@ static bool menu_from_table(wxFrame* frame) {
     const char* server = std::getenv("UIDEF_SERVER");
     const std::string stem = std::filesystem::path(path).stem().string();
     uidef::menu::App app;
-    app.name = std::string(frame->GetTitle().utf8_str());
+    const uidef::app::App* row = uidef_host::app(nullptr);
+    const bool only_row = row && row->program == "house_app";
+    app.name = only_row ? row->title : std::string(frame->GetTitle().utf8_str());
     app.about = app.name;
+    if (row && !row->about.empty()) app.about += "\n\n" + row->about;
 #ifdef CASCADE_APP_VERSION
     app.about += "\n\nThe Cascade sample app, version " CASCADE_APP_VERSION " (" CASCADE_APP_MATURITY ")";
 #endif
@@ -273,10 +314,19 @@ static bool menu_from_table(wxFrame* frame) {
     app.where += server && *server
         ? "Change a row with DotTalk++, then start the app again."
         : "To change it: File, Open table, " + stem + ". Change a row, Commit edits, then start the app again.";
-    const auto problems = uidef::menu::install(frame, table.rows,
-        uidef::menu::standard_actions(frame, uidef::data::provider(), app));
+    if (row) app.where += "\n\nThe app itself is a row too: " + row->id + " in\n" + std::getenv("UIDEF_APPS");
+    const auto actions = uidef::menu::standard_actions(frame, uidef::data::provider(), app);
+    const auto problems = uidef::menu::install(frame, table.rows, actions);
     std::cout << "uidef_host: menus read from " << path << ", " << table.rows.size() << " row(s)" << std::endl;
     for (const auto& p : problems) std::cout << "uidef_host: menu: " << p << std::endl;
+    // What the row says to open first; house_app has opened it already.
+    if (row && !only_row && !row->first_action.empty()) {
+        const auto a = actions.find(row->first_action);
+        const std::string why = a == actions.end() ? "this app has no action named " + row->first_action + "."
+                              : a->second.refuse ? a->second.refuse(row->first_target) : std::string();
+        if (!why.empty()) std::cout << "uidef_host: first screen: " << why << std::endl;
+        else frame->CallAfter([run = a->second.run, target = row->first_target] { run(target); });
+    }
     return true;
 }
 #endif

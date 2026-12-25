@@ -1,0 +1,30 @@
+# @dottalk.file v1
+# subsystem: gui
+# layer: launcher
+# owns: root entry point for every house app that is a row in HOUSE_Apps, beside datarun.ps1
+# project: project.x64base.gui
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: .\house_app.run.ps1 [<App_ID>] [-Check] [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]]
+# invoked_by: labtalk/registries/portal.yaml (launcher.student_app)
+#
+#   .\house_app.run.ps1             lists the apps
+#   .\house_app.run.ps1 students    starts the student app
+#
+# A thin wrapper: every parameter goes unchanged to
+# dottalkpp\data\apps\Start-HouseApp.ps1, which holds the logic.
+[CmdletBinding()]
+param(
+    [Parameter(Position = 0)]
+    [string]$App = '',
+    [switch]$Check,
+    [switch]$Reset,
+    [switch]$NoIndexBuild,
+    [string]$Exe = '',
+    [string]$Server = '',
+    [string]$Member = 'member.ai.cascadeapp'
+)
+$ErrorActionPreference = 'Stop'
+& (Join-Path $PSScriptRoot 'dottalkpp\data\apps\Start-HouseApp.ps1') @PSBoundParameters
+if ($Check) { exit $LASTEXITCODE }

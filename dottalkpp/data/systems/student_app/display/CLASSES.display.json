@@ -1,0 +1,21 @@
+{
+  "version": "1.0",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "name": "CLASSES",
+  "table": "CLASSES",
+  "description": "Captions and help for the student app (GUI app harness step 3).",
+  "fields": [
+    {"name": "CLS_ID", "type": "C", "length": 10, "display": {"caption": "Class ID", "help": "The term and the course"}},
+    {"name": "TERM", "type": "C", "length": 6, "display": {"caption": "Term"}},
+    {"name": "CID", "type": "C", "length": 8, "display": {"caption": "Course ID"}},
+    {"name": "SEC", "type": "N", "length": 2, "decimals": 0, "display": {"caption": "Section"}},
+    {"name": "ROOM", "type": "C", "length": 8, "display": {"caption": "Room"}},
+    {"name": "DAYS", "type": "C", "length": 7, "display": {"caption": "Days", "help": "M T W R F: R is Thursday"}},
+    {"name": "TIME", "type": "C", "length": 11, "display": {"caption": "Time"}},
+    {"name": "TID", "type": "N", "length": 6, "decimals": 0, "display": {"caption": "Teacher ID"}},
+    {"name": "CAP", "type": "N", "length": 3, "decimals": 0, "display": {"caption": "Seats", "help": "How many students fit"}}
+  ]
+}
