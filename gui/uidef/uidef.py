@@ -9,6 +9,7 @@ The point of writing this is that a contract nobody has produced from is a
 hypothesis. Section 5b of the contract exists because this file was attempted.
 """
 import datetime as dt
+import re
 import struct
 
 # The v1 schema from the contract, section 3. Order is not significant to a
@@ -273,6 +274,48 @@ def doc_source(rows):
                     a_, b_ = body.split(' -> ', 1)
                     rels.append((a_.strip().lower(), b_.strip().lower(), expr.strip()))
     return aliases, rels
+
+
+def doc_views(rows):
+    """The DOC's `View = <name> AS <select>` lines, {name.lower(): (name, select)}.
+
+    The line is the workspace file's VIEW line (WORKSPACE_VIEWS_SCOPING_V1.md,
+    V-c). A SELECT that reads another view of the document gets that view's
+    SELECT as a derived table, so each one runs where no view is known: the
+    x64base_sqld server. A view that reads itself is refused.
+    """
+    views = {}
+    for r in rows:
+        if (r.get('RECKIND') or '').strip() != 'DOC':
+            continue
+        for line in (r.get('SOURCE') or '').replace('\r\n', '\n').split('\n'):
+            key, sep, value = line.strip().partition(' = ')
+            if not sep or key.strip().lower() != 'view':
+                continue
+            name, word, select = (value.split(None, 2) + ['', '', ''])[:3]
+            if word.upper() != 'AS' or not select.upper().startswith('SELECT '):
+                raise ValueError('REFUSED View line, expected <name> AS SELECT ...: %s' % line.strip())
+            views[name.lower()] = (name, select)
+
+    def whole(key, above):
+        name, select = views[key]
+        if key in above:
+            raise ValueError('REFUSED view %s: it reads itself' % name)
+
+        def put(m):
+            if m.group(2).lower() not in views:
+                return m.group(0)
+            inner = '%s (%s)' % (m.group(1), whole(m.group(2).lower(), above + [key]))
+            rest = m.string[m.end():].split(None, 1)
+            named = rest and re.match(r'\w+$', rest[0]) and rest[0].upper() not in AFTER_A_TABLE
+            return inner if named else '%s AS %s' % (inner, m.group(2))
+        return re.sub(r'\b(FROM|JOIN)\s+(\w+)', put, select, flags=re.I)
+    return {k: (views[k][0], whole(k, [])) for k in views}
+
+
+# What can follow a table that has no alias of its own.
+AFTER_A_TABLE = {'WHERE', 'GROUP', 'ORDER', 'HAVING', 'LIMIT', 'JOIN', 'INNER', 'LEFT', 'RIGHT',
+                 'FULL', 'CROSS', 'NATURAL', 'ON', 'USING', 'UNION', 'INTERSECT', 'EXCEPT'}
 
 
 def doc_alias_tables(rows):

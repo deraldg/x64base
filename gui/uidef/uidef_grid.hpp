@@ -95,6 +95,11 @@ bool fill_if_pending(wxListCtrl* grid);
 // After the window is shown: read what is on screen, and from then on read a
 // remembered grid when a tab change shows it.
 void fill_start(wxWindow* top);
+// A grid of rows worked out from other tables (a report: Provider::view) has no
+// edit of its own to follow. It is read again each time a tab change shows it,
+// and when its window becomes the active one (a table was changed in another).
+// Before fill_start.
+void reread_on_show(wxListCtrl* grid);
 
 // Contract 4b(c): the status bar shows the grid the user is on. bind_status
 // registers a grid as one the status bar can follow; slot < 0 never reports.

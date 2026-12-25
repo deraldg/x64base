@@ -160,7 +160,7 @@ first kinds in this vocabulary with a **runtime** provenance rather than a corpu
 
 | `KIND` | the region it names | `BINDING` | `PROPS` it honours |
 | --- | --- | --- | --- |
-| `grid` | the tabular projection -- `TUPLE GRID` | a **tuple spec** (10b): `alias.*`, `alias.field,...`, or `*` | `RowLimit`, `Order`, `Filter`, `ReadOnly`, `ColumnWidths` -- section 4c |
+| `grid` | the tabular projection -- `TUPLE GRID` | a **tuple spec** (10b): `alias.*`, `alias.field,...`, or `*` | `RowLimit`, `Order`, `Filter`, `ReadOnly`, `ColumnWidths` -- section 4c; `View` -- section 10d |
 | `tree` | the hierarchy and its join conditions -- `RELATION TREE` | a **bare alias**: the root | `Order` |
 | `detail` | one record as `label : value` -- `CURRENT ROOT RECORD` | a **tuple spec**, usually `alias.*` | `ReadOnly` |
 | `summary` | per-child counts over the closure -- `DESCENDANT SUMMARY` | a **bare alias**: the root | (none) |
@@ -964,6 +964,29 @@ asked for. If the collision is ever resolved -- a different ordinal sigil, or `#
 comments requiring leading whitespace -- this refusal should be revisited, and until
 then a reader must say *"ordinal spec `#n` is unreachable through the shell (AIF-037
 cuts `#`); name the field"*, not *"bad binding"*.
+
+### 10d. `View`: a grid whose rows are a saved SELECT
+
+**Added 2026-12-24 (owner "yes" to live reports).** `SOURCE` may carry a view, in
+the words of the workspace file's own line (`WORKSPACE_VIEWS_SCOPING_V1.md`, V-c):
+
+```text
+View = v_Reorder_Alert AS SELECT * FROM v_Available_Stock WHERE ...
+```
+
+A `grid` with `View = "v_Reorder_Alert"` in its `PROPS` shows that view's rows. The
+SELECT runs each time the grid is read, so the rows follow the tables. `BINDING`
+still names one table, `alias.*`: it describes the columns (captions, formats,
+widths) by field name, and its rows are not shown.
+
+- The grid is read-only, follows no parent row, and takes no `Filter`.
+- A name with no `View` line in `SOURCE` is refused when the screen is generated.
+- A view may read another view of the same document. The reader writes the inner
+  SELECT into the outer one, so it also runs over `x64base_sqld`, which knows no
+  views. A view that reads itself is refused.
+- A host that cannot run a SELECT (the standalone `uidef_wx_demo`) shows the
+  `BINDING` table's rows and says so in its log.
+- Today the wx renderer honours it; the others show the `BINDING` table.
 
 ## 11. Menus
 

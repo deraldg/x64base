@@ -272,6 +272,33 @@ int main() {
                 check(again.get(1).rfind("Person 7", 0) == 0, "and what was not committed was not written");
             }
         }
+        // A view (a report): its SELECT runs at every read, so it follows the
+        // table; the application's record pointer and area stay where they were.
+        {
+            auto& a = eng.area(0);
+            auto v = data.view("v_Last", "SELECT p.NUMBER, p.NAME FROM PEOPLE p WHERE p.NUMBER > 203 ORDER BY p.NUMBER DESC", "PEOPLE", 0);
+            check(v != nullptr, "the app can run a view");
+            if (v) {
+                (void)a.gotoRec64(9); (void)a.readCurrent();
+                const auto second_name = [&] {
+                    const auto rows = v->page(100);
+                    std::string s = rows.size() == 2 && rows[1].values.size() == 2 ? rows[1].values[1] : "?";
+                    return s.erase(s.find_last_not_of(' ') + 1);
+                };
+                check(second_name() == "Person 204" && v->page(1).size() == 1, "a view gives its rows, up to the row limit");
+                check(a.recno() == 9 && eng.currentArea() == 0, "reading a view leaves the record and area where they were");
+                (void)a.gotoRec64(204); (void)a.readCurrent();
+                check(a.set(1, "Renamed") && a.writeCurrent(), "fixture: record 204 renamed");
+                check(second_name() == "Renamed", "read again, the view shows the change");
+                check(v->status(2).find("LIVE  [v_Last]  row 2 / 2") == 0, "the status bar says it is live: " + v->status(2));
+                std::string value; char type = 0;
+                check(v->field_text("name", value, type) && value == "Renamed", "a field of the selected row reads by name");
+            }
+            auto bad = data.view("v_Bad", "SELECT NOPE FROM PEOPLE", "PEOPLE", 0);
+            const bool none = bad && bad->page(10).empty();
+            const std::string why = bad ? bad->status(0) : "";
+            check(none && why.find("NOPE") != std::string::npos, "a view that cannot run shows no rows and says why: " + why);
+        }
         eng.area(0).close();
         shell_bind_engine(nullptr);
     }

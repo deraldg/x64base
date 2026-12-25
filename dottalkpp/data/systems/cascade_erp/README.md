@@ -33,6 +33,9 @@ Cascade objects: one page per module (Sales and receivables, Purchasing and
 payables, Inventory, Production, Quality, People, Finance) plus Reports (the 9
 views), each module with a tab per master table and the master's children as tabs
 below it; a child follows the master row you click (36 same-name relations).
+Six reports run their view each time they are shown (the VIEW ADD lines of
+`scripts/cascade_erp_views.dts`); AR aging, AP aging and Three-way match show
+the saved copy and say so (2026-12-24).
 Headers, alignment,
 widths and number formats come from DESCRIBE over the stored captions above, so
 run the display script first. Build and run (any platform with wxWidgets):

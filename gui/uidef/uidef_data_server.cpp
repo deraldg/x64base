@@ -136,7 +136,10 @@ constexpr int kOpenedSlots = 100000;
 
 class ServerCursor final : public uidef::data::Cursor {
 public:
-    ServerCursor(ServerProvider& p, std::string table, std::vector<std::string> fields, int slot);
+    // select: a view's SELECT, sent as it is instead of a SELECT of the table,
+    // which then only describes the columns (Provider::view).
+    ServerCursor(ServerProvider& p, std::string table, std::vector<std::string> fields, int slot,
+                 std::string view = {}, std::string select = {});
     ~ServerCursor() override;
 
     int slot() const override { return slot_; }
@@ -166,6 +169,7 @@ private:
     std::string table_;
     std::vector<std::string> fields_;   // empty = all
     int slot_;
+    std::string view_, select_;         // a view's name and SELECT; empty = the table's rows
     bool ordered_ = false;
     std::string where_;                 // translated FOR; empty = none
     std::string refused_;               // a FOR this client cannot send
@@ -306,6 +310,14 @@ public:
         return std::make_unique<ServerCursor>(*this, table, fields, slot);
     }
 
+    // The server knows no views (WORKSPACE_VIEWS_SCOPING_V1.md, V-i): it is sent
+    // the view's SELECT, and the rows come back like any other query's.
+    std::unique_ptr<uidef::data::Cursor> view(const std::string& name, const std::string& select,
+                                              const std::string& table, int slot) override {
+        tables_[slot] = table;
+        return std::make_unique<ServerCursor>(*this, table, std::vector<std::string>(), slot, name, select);
+    }
+
     void home() override { current_ = nullptr; }
 
     std::vector<std::string> tables() override {
@@ -427,8 +439,10 @@ private:
     std::string why_untouched(const Begun& b, const std::string& verb);
 };
 
-ServerCursor::ServerCursor(ServerProvider& p, std::string table, std::vector<std::string> fields, int slot)
-    : p_(p), table_(std::move(table)), fields_(std::move(fields)), slot_(slot) {
+ServerCursor::ServerCursor(ServerProvider& p, std::string table, std::vector<std::string> fields, int slot,
+                           std::string view, std::string select)
+    : p_(p), table_(std::move(table)), fields_(std::move(fields)), slot_(slot),
+      view_(std::move(view)), select_(std::move(select)) {
     p_.enroll(slot_, this);
 }
 
@@ -760,13 +774,24 @@ std::vector<dottalk::TupleRow> ServerCursor::page(std::size_t max_rows) {
         const std::string key = p_.primary_key(table_);
         if (!key.empty()) sql += " ORDER BY " + key;
     }
-    const auto max = static_cast<std::uint32_t>(std::max<std::size_t>(1, std::min(max_rows, kMaxFetch)));
+    if (!select_.empty()) {
+        if (!where_.empty()) { error_ = "a view takes no filter: " + where_; return out; }
+        sql = select_;
+    }
+    // A view is read whole, up to the cap, so its rows are counted here.
+    const auto max = static_cast<std::uint32_t>(!select_.empty() ? kMaxFetch
+        : std::max<std::size_t>(1, std::min(max_rows, kMaxFetch)));
     auto r = p_.client().query(sql, max);
     if (!r.ok()) { error_ = r.message(); p_.say(table_ + ": " + error_); return out; }
     cols_ = r.cols;
+    // A view's "so.Status" is the describing table's field Status.
+    if (!select_.empty())
+        for (auto& c : cols_)
+            if (const auto dot = c.name.rfind('.'); dot != std::string::npos) c.name.erase(0, dot + 1);
     shown_ = cols_.size() - (key_added && !cols_.empty() ? 1 : 0);
     total_ = r.rows.size();
-    if (r.more) {
+    if (!select_.empty() && r.rows.size() > max_rows) r.rows.resize(max_rows);
+    if (r.more && select_.empty()) {
         const auto n = p_.client().query("SELECT COUNT(*) FROM " + table + where_sql());
         if (n.ok() && !n.rows.empty() && !n.rows[0].empty())
             total_ = static_cast<std::uint64_t>(n.rows[0][0].tag == xwp::kTagValue
@@ -803,7 +828,8 @@ std::vector<dottalk::TupleRow> ServerCursor::page(std::size_t max_rows) {
 std::string ServerCursor::status(std::uint64_t recno) {
     focus();
     if (recno > 0 && recno <= rows_.size()) cur_ = recno;
-    const std::string where = "SERVER " + p_.where() + "  [" + p_.actual_table(table_) + "]";
+    const std::string where = "SERVER " + p_.where() +
+        (view_.empty() ? "  [" + p_.actual_table(table_) + "]" : "  LIVE  [" + view_ + "]");
     if (!error_.empty()) return where + "  " + error_;
     std::ostringstream o;
     o << where << "  row " << cur_ << " / " << total_;

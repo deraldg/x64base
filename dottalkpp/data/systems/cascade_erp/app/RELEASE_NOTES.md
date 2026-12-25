@@ -7,6 +7,12 @@ version; the engine inside it keeps its own ("beta 1.e").
 
 ## Unreleased (version not bumped yet)
 
+- Six reports are live (owner "yes" 2026-12-24): Open sales orders, Available
+  stock, Reorder alert, Trial balance, Work order status and BOM explosion. Each
+  is worked out from the tables when its tab is shown and when you come back to
+  the window, in the app and with `-Server`. A change shows after Commit
+  (over the server, your own shows at once). The status bar says LIVE. AR aging, AP aging and Three-way match are still copies
+  made when the database was built, and now say so on their tab.
 - The app is one row (GUI app harness step 3; owner "yes" 2026-12-24). The row
   `cascade` in `dottalkpp/data/apps/HOUSE_Apps` names its title, database, menu
   and first screen, and every house app starts from its row the same way

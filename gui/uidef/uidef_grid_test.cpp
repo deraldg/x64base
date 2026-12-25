@@ -18,6 +18,7 @@
 
 #include <wx/wx.h>
 #include <wx/listctrl.h>
+#include <wx/notebook.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -49,7 +50,9 @@ struct FakeCursor : uidef::data::Cursor {
     void set_order_ordered() override {}
     void set_filter(const std::string&) override {}
     void focus() override {}
+    int pages = 0;
     std::vector<dottalk::TupleRow> page(std::size_t max_rows) override {
+        ++pages;
         const std::vector<std::string> f = slot_ == 1
             ? std::vector<std::string>{"ID", "NAME"}
             : slot_ == 2 ? std::vector<std::string>{"SKU", "DESC", "PRICE"}
@@ -241,6 +244,43 @@ int main(int argc, char** argv) {
         uidef::grid::rebind(log_grid, data.cursor("", 3, ""));
         check(uidef::grid::skip_of(log_grid) == 0 && log_grid->GetItemText(0, 0) == "N1",
               "rebind starts on the first page");
+
+        // A report: read again when its tab shows and when its window is
+        // activated; a plain grid is not.
+        {
+            auto* book = new wxNotebook(frame, wxID_ANY, wxDefaultPosition, wxSize(400, 200));
+            auto list = [&](const char* tab) {
+                auto* page = new wxPanel(book);
+                auto* g = new wxListCtrl(page, wxID_ANY, wxDefaultPosition, wxSize(300, 100), wxLC_REPORT | wxLC_SINGLE_SEL);
+                book->AddPage(page, tab);
+                return g;
+            };
+            wxListCtrl* other = list("Table");
+            wxListCtrl* report = list("Report");
+            auto& oc = dynamic_cast<FakeCursor&>(uidef::grid::bind(other, data.cursor("", 1, ""), 20, data));
+            auto& rc = dynamic_cast<FakeCursor&>(uidef::grid::bind(report, data.cursor("", 2, ""), 20, data));
+            uidef::grid::reread_on_show(report);
+            uidef::grid::fill_start(frame);
+            const auto settle = [&] { wxTheApp->ProcessPendingEvents(); };
+            const auto wake = [&] {
+                wxActivateEvent e(wxEVT_ACTIVATE, true, frame->GetId());
+                e.SetEventObject(frame);
+                frame->GetEventHandler()->ProcessEvent(e);
+                settle();
+            };
+            settle();
+            check(rc.pages == 0 && oc.pages == 1, "a report on a tab not shown is not read");
+            book->SetSelection(1); settle();
+            check(rc.pages == 1 && report->GetItemCount() == 3, "it is read once when its tab shows");
+            report->SetItemState(2, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
+            wake();
+            check(rc.pages == 2 && report->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED) == 2,
+                  "and again when its window is activated, with the same row selected");
+            book->SetSelection(0); settle(); wake();
+            check(rc.pages == 2 && oc.pages == 1, "not while another tab shows, and the plain grid is not read again");
+            book->SetSelection(1); settle();
+            check(rc.pages == 3, "and again when its tab comes back");
+        }
 
         uidef::grid::clear();
         check(g_alive == 0, "clear() drops the bound cursors");

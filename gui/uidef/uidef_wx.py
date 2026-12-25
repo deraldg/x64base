@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # working copy in this directory. `_vfp` loads the TRACKED tools/vfp reader by
 # absolute path, so a clean clone works and the ignored copy cannot shadow it.
 from _vfp import Dbf
-from uidef import doc_source, doc_alias_tables, combo_style
+from uidef import doc_source, doc_alias_tables, doc_views, combo_style
 
 KINDS_RENDERED = frozenset((
     'form', 'label', 'text', 'button', 'check', 'radio', 'list', 'combo',
@@ -137,6 +137,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
     rows = list(Dbf(path).rows())
     src_aliases, src_rels = doc_source(rows)
     src_tables = doc_alias_tables(rows)
+    src_views = doc_views(rows)
     objs = [r for r in rows if (r['RECKIND'] or '').strip() == 'OBJ']
     for r in objs:
         if parse_props(r['PROPS']).get('modal', '').lower() not in FALSEY + ('',):
@@ -628,8 +629,29 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                     # The data seam (owner 2026-12-17, "go client mode"): the
                     # generated file asks uidef::data::provider() for a cursor
                     # and never touches the engine itself.
-                    body.append('%sg_streams.push_back(uidef::data::provider().cursor(%s, %d, %s));'
-                                % (ind, cstr(spec), drive, cstr(lead.upper())))
+                    table_cursor = ('uidef::data::provider().cursor(%s, %d, %s)'
+                                    % (cstr(spec), drive, cstr(lead.upper())))
+                    live = str(pr.get('view', '')).strip().lower()
+                    if live:
+                        # The grid's rows are a view's (SOURCE `View` line), run
+                        # at every read; BINDING's table describes the columns.
+                        if live not in src_views:
+                            raise ValueError('REFUSED grid %s View %s: SOURCE has no such View line'
+                                             % (oid, pr['view']))
+                        if drive < 0:
+                            raise ValueError('REFUSED grid %s View %s: its BINDING names no table of SOURCE'
+                                             % (oid, pr['view']))
+                        vname, select = src_views[live]
+                        body.append('%sg_streams.push_back(uidef::data::provider().view(%s, %s, %s, %d));'
+                                    % (ind, cstr(vname), cstr(select), cstr(lead), drive))
+                        body.append('%sif (!g_streams.back()) {' % ind)
+                        body.append('%s    std::cout << %s << std::endl;' % (ind, cstr(
+                            'uidef: this build cannot run view %s; the grid shows the rows saved in %s'
+                            % (vname, src_tables[lead]))))
+                        body.append('%s    g_streams.back() = %s;' % (ind, table_cursor))
+                        body.append('%s}' % ind)
+                    else:
+                        body.append('%sg_streams.push_back(%s);' % (ind, table_cursor))
                     body.append('%sauto& %s = *g_streams.back();' % (ind, sv))
                     # R73. Two modes, not three. `inx` and `cnx` are accepted
                     # as deprecated spellings of `ordered` because the corpus
@@ -669,6 +691,8 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                     filt = str(pr.get('filter', '')).strip()
                     if filt:
                         body.append('%s%s.set_filter(%s);' % (ind, sv, cstr(filt)))
+                    if live:
+                        body.append('%suidef::grid::reread_on_show(%s);' % (ind, v))
                     nrows = max(1, min(int(float(pr.get('rowlimit', 20) or 20)), 200))
                     body.append('%suidef::grid::fill(%s, %s, %d, uidef::data::provider());' % (ind, v, sv, nrows))
                     if drive > 0:
@@ -1115,7 +1139,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                  '#include <wx/bookctrl.h>'] + (
                 ['#include "uidef_record.hpp"'] if record_boxes else []) + [
                  '#include <algorithm>', '#include <cctype>', '#include <functional>',
-                 '#include <map>', '#include <set>',
+                 '#include <iostream>', '#include <map>', '#include <set>',
                  '#include <memory>', '#include <string>', '#include <vector>']
         pre += [
             '// R70: the frame\'s runtime contract (contract 4c) is TupleStream; the',

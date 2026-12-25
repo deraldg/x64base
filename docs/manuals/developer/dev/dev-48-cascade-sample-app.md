@@ -52,7 +52,8 @@ in that folder's `README.md`.
 | Part | What is there | Source |
 | --- | --- | --- |
 | Tables | 34 `CASCADE_*.dbf` table mirrors of the sealed SQLite V1 package | `dottalkpp/data/systems/cascade_erp/README.md` (dbf row); 43 files in `dbf/`, 9 of them views |
-| Views | 9 `CASCADE_v_*` materialized view snapshots (Open sales orders, AR aging, AP aging, Available stock, Reorder alert, Three-way match, Trial balance, Work order status, BOM explosion) | `gui/uidef/author_cascade.py` (`REPORTS`) |
+| Views | 6 live views: Open sales orders, Available stock, Reorder alert, Trial balance, Work order status, BOM explosion | `dottalkpp/data/systems/cascade_erp/scripts/cascade_erp_views.dts` |
+| View copies | 9 `CASCADE_v_*` tables with the rows each view gave when the database was built: the six above, plus AR aging, AP aging and Three-way match | `gui/uidef/author_cascade.py` (`REPORTS`) |
 | Metadata | 172 generated JSON sidecars (`*.ddl/indexes/load/schema.copy.json`) | `dottalkpp/data/systems/cascade_erp/meta/` |
 | Indexes | 34 `*.cdx` physical indexes, built by `scripts/cascade_erp_build_indexes.dts` | `dottalkpp/data/systems/cascade_erp/indexes/` |
 | Relations | 58 declared relations in the schema copies; 48 of them are single-column, same-name, between two different tables | measured over `meta/CASCADE_*.schema.copy.json` with the same test `declared_relations()` applies |
@@ -161,6 +162,16 @@ Every one of the 34 tables appears on some tab, and the 9 views are on Reports
 
 Children are tabs because side-by-side wxListCtrl grids overlapped (measured
 2026-12-17). Row limits: master 100, child 50, report 200 (`RowLimit`).
+
+Six of the nine reports are live (owner "yes", 2026-12-24): the app runs the
+view's SELECT each time its tab is shown and when its window is activated, in
+both modes, and the status bar says LIVE. A change shows after its Commit;
+over the server, your own change shows as soon as it is staged. The
+`CASCADE_v_*` table of a live report only gives the columns their captions. AR
+aging, AP aging and Three-way match are still the copies and say so on the tab
+and above the grid: the first two need the SQLite function `julianday`, and the
+third selects a column its GROUP BY lacks, which SQLSEL refuses. File, Open
+table... on a `CASCADE_v_*` table shows the stored copy.
 
 ### 4b. Grids read DESCRIBE
 
@@ -311,6 +322,8 @@ start figure of 322 requests in 17 s is from the owner's machine
   (`gui/uidef/author_cascade.py`).
 - Only Customers, Sales orders and Items are editable; every other grid is
   read-only, and the 9 views have no key and stay read-only.
+- Three reports are saved copies, not live: AR aging, AP aging and Three-way
+  match (section 4a).
 - Over the server, a drill-down filter other than `FIELD = value` is refused
   (contract section 9b).
 - Optimistic checks skip B, M, T and G cells (contract section 9f).

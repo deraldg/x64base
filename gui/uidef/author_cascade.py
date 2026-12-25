@@ -14,7 +14,8 @@ is a master grid with its children as tabs below it, bound to Cascade tables and
 views through the DOC record's SOURCE. Nothing here says how wide a column is or
 what it is called: captions, formats and widths are the DATABASE's, stored by
 systems/cascade_erp/scripts/cascade_erp_display.dts and read through DESCRIBE
-(AIF-201). The Customers, Sales orders and Items masters are editable through
+(AIF-201). Six of the nine reports are live views; three are saved copies and say
+so on their tab. The Customers, Sales orders and Items masters are editable through
 the Workbench staged-edit path (root build, --edit).
 
 Aliases are the table names: the sample host opens each area under its file's
@@ -87,6 +88,16 @@ MODULES = [
 REPORTS = ['v_Open_Sales_Orders', 'v_AR_Aging', 'v_AP_Aging', 'v_Available_Stock',
            'v_Reorder_Alert', 'v_Three_Way_Match', 'v_Trial_Balance',
            'v_Work_Order_Status', 'v_BOM_Explosion']
+# The reports that are live: the views of cascade_erp_views.dts, run each time
+# they are read (owner "yes" 2026-12-24 PT, to six live and the rest labelled).
+# The CASCADE_v_* tables hold rows copied when the database was built; under a
+# live report such a table only gives the columns their captions and formats. A
+# report with no VIEW ADD line there still shows its copy, and says so.
+VIEWS_DTS = os.path.join(HERE, '..', '..', 'dottalkpp', 'data', 'systems',
+                         'cascade_erp', 'scripts', 'cascade_erp_views.dts')
+with open(VIEWS_DTS, encoding='utf-8') as _f:
+    VIEWS = dict(_l.split(None, 2)[2].rstrip().split(' AS ', 1)
+                 for _l in _f if _l.upper().startswith('VIEW ADD '))
 # The grids that were editable before phase 1 stay editable (module, master).
 EDITABLE = {('Sales and receivables', 'Customers'),
             ('Sales and receivables', 'Sales_Orders'),
@@ -205,7 +216,8 @@ def alias(t):
 SOURCE = "\n".join(sum([["Alias = %s" % alias(t), "Table = CASCADE_%s.dbf" % t]
                          for t in TABLES], []) +
                     ["Relation = %s -> %s ON %s" % (alias(p), alias(c), f)
-                     for p, c, f in declared_relations(TABLES)])
+                     for p, c, f in declared_relations(TABLES)] +
+                    ["View = %s AS %s" % v for v in VIEWS.items()])
 
 
 
@@ -251,12 +263,13 @@ def main(stem):
         if origin:
             out[-1]['ORIGIN'] = uidef.props(list(origin))
 
-    def grid(oid, parent, ordinal, table, title, rows, weight, editable=False):
+    def grid(oid, parent, ordinal, table, title, rows, weight, editable=False, view=''):
         obj(oid, parent, 'grid', ordinal, binding='%s.*' % alias(table),
             pairs=[('Caption', '"%s"' % title), ('RowLimit', str(rows)),
                    ('Order', '"physical"'),
                    ('ReadOnly', '.F.' if editable else '.T.'),
-                   ('Weight', str(weight)), ('Fill', '.T.')])
+                   ('Weight', str(weight)), ('Fill', '.T.')] +
+                  ([('View', '"%s"' % view)] if view else []))
 
     obj('F1', '', 'form', 1, flow='column',
         pairs=[('Caption', '"Cascade Precision Mfg"')],
@@ -293,8 +306,12 @@ def main(stem):
     obj(rp + 'S', screen_id('Reports'), 'pageset', 1, pairs=[('Weight', '1'), ('Fill', '.T.')])
     for t, v in enumerate(REPORTS, 1):
         tp = '%sT%d' % (rp, t)
-        obj(screen_id(v), rp + 'S', 'page', t, flow='column', pairs=[('Caption', '"%s"' % caption(v))])
-        grid(tp + 'G0', screen_id(v), 1, v, caption(v), 200, 1)
+        obj(screen_id(v), rp + 'S', 'page', t, flow='column', pairs=[
+            ('Caption', '"%s%s"' % (caption(v), '' if v in VIEWS else ' (saved copy)'))])
+        if v not in VIEWS:
+            obj(tp + 'L', screen_id(v), 'label', 1, pairs=[
+                ('Caption', '"Saved copy, made when the database was built. Your changes do not show here."')])
+        grid(tp + 'G0', screen_id(v), 2, v, caption(v), 200, 1, view=v if v in VIEWS else '')
 
     obj('B1', 'F1', 'statusbar', 2, pairs=[('Shows', '"rows limit order root recno status"')])
 
