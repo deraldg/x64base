@@ -246,10 +246,10 @@ the highest value plus one, and a number that was handed out does not come back,
 even after `PACK`. Up to 0.3.13 every new row got the highest value plus one, so a
 removed last row's number was used again.
 
-**Trap: an older program refuses a table that uses the counter**, with "x64
-table_flags contain unknown bits". That includes driver 0.3.13 and earlier. An
-INSERT starts the counter; reading, UPDATE and DELETE do not. Update every program
-that opens the table before you add rows.
+**Trap: an older program refuses a table that uses the counter.** Driver 0.3.13 and
+earlier answers `HY000` "Native table open failed", and an older CLI says "x64
+table_flags contain unknown bits". An INSERT starts the counter; reading, UPDATE
+and DELETE do not. Update every program that opens the table before you add rows.
 
 **A new row is completed before it is stored (0.3.10 and later).** A field left
 out gets its DEFAULT, and an INSERT that leaves a REQUIRED field empty is refused

@@ -12,8 +12,9 @@ come from 0.3.9 or later; from 0.3.8 or earlier, read the 0.3.9 notes first.
   table** (AIF-156, owner 2026-12-25 PT). This is for x64 tables with a one-field
   PRIMARY key. The driver used the highest value plus one, so after `PACK` had
   removed the last row, the next `INSERT` handed out that row's number again.
-- **Programs older than the counter refuse a table that uses it**, with "x64
-  table_flags contain unknown bits". That includes this driver up to 0.3.13.
+- **Programs older than the counter refuse a table that uses it.** This driver up
+  to 0.3.13 answers `HY000` "Native table open failed"; an older CLI says "x64
+  table_flags contain unknown bits".
   Reading, `UPDATE` and `DELETE` never start the counter. An `INSERT` by this
   driver does, and so does adding a row, `PACK` or `ZAP` in a CLI, server or app
   built with the counter. Update every program that opens the table before you
