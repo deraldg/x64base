@@ -71,10 +71,10 @@ def main() -> int:
         ap.error("price and cost must be more than zero")
     r = rebuild(a.price, a.cost)
     print(f"Trailer price {a.price:,.2f}, our cost {a.cost:,.2f}")
-    print(f"{'':10}{'sold':>6}{'sales':>14}{'cost':>14}{'left over':>14}")
-    for name in ("trailer", "boat"):
+    print(f"{'':20}{'sold':>6}{'sales':>14}{'cost':>14}{'left over':>14}")
+    for name, text in (("trailer", "drift boat trailers"), ("boat", "drift boats")):
         x = r[name]
-        print(f"{name + 's':10}{x['sold']:>6.0f}{x['sales']:>14,.2f}{x['cost']:>14,.2f}{x['sales'] - x['cost']:>14,.2f}")
+        print(f"{text:20}{x['sold']:>6.0f}{x['sales']:>14,.2f}{x['cost']:>14,.2f}{x['sales'] - x['cost']:>14,.2f}")
     print(f"Whole company, profit for the year: {r['profit']:,.2f}")
     return 0
 

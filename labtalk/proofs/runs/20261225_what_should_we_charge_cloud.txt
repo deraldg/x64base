@@ -1,48 +1,48 @@
 What Should We Charge? runs for lesson.student.what_should_we_charge
-Date 2026-12-25 (UTC). Linux cloud container, Python 3.13.18. Data: Oregon Rain Forest, commit 07165ad12820e5ea27bc96c60686ce1c282e5fcd (PR 953, not merged).
+Date 2026-12-25 (UTC). Linux cloud container, Python 3.13.18. Data: Oregon Rain Forest, commit f419a05289c287fd7997652f89be3df39cdedd54 (PR 956).
 
 > python labtalk/labs/what_should_we_charge/trailer_price.py --price 4600 --cost 3700
 Trailer price 4,600.00, our cost 3,700.00
-            sold         sales          cost     left over
-trailers      78    358,800.00    288,600.00     70,200.00
-boats         90    576,000.00    343,565.10    232,434.90
-Whole company, profit for the year: 93,729.85
+                      sold         sales          cost     left over
+drift boat trailers     78    358,800.00    288,600.00     70,200.00
+drift boats             90    576,000.00    343,565.10    232,434.90
+Whole company, profit for the year: 152,308.66
 return code 0
 
 > python labtalk/labs/what_should_we_charge/trailer_price.py --price 3000 --cost 3700
 Trailer price 3,000.00, our cost 3,700.00
-            sold         sales          cost     left over
-trailers      78    234,000.00    288,600.00    -54,600.00
-boats         90    576,000.00    343,565.10    232,434.90
-Whole company, profit for the year: -31,070.15
+                      sold         sales          cost     left over
+drift boat trailers     78    234,000.00    288,600.00    -54,600.00
+drift boats             90    576,000.00    343,565.10    232,434.90
+Whole company, profit for the year: 27,508.66
 return code 0
 
 > python labtalk/labs/what_should_we_charge/trailer_price.py --price 3000 --cost 2400
 Trailer price 3,000.00, our cost 2,400.00
-            sold         sales          cost     left over
-trailers      78    234,000.00    187,200.00     46,800.00
-boats         90    576,000.00    343,565.10    232,434.90
-Whole company, profit for the year: 70,329.85
+                      sold         sales          cost     left over
+drift boat trailers     78    234,000.00    187,200.00     46,800.00
+drift boats             90    576,000.00    343,565.10    232,434.90
+Whole company, profit for the year: 128,908.66
 return code 0
 
 > python labtalk/labs/what_should_we_charge/trailer_price.py --price 3700 --cost 3700
 Trailer price 3,700.00, our cost 3,700.00
-            sold         sales          cost     left over
-trailers      78    288,600.00    288,600.00          0.00
-boats         90    576,000.00    343,565.10    232,434.90
-Whole company, profit for the year: 23,529.85
+                      sold         sales          cost     left over
+drift boat trailers     78    288,600.00    288,600.00          0.00
+drift boats             90    576,000.00    343,565.10    232,434.90
+Whole company, profit for the year: 82,108.66
 return code 0
 
 > python labtalk/labs/what_should_we_charge/trailer_price.py --price 9000 --cost 3700
 Trailer price 9,000.00, our cost 3,700.00
-            sold         sales          cost     left over
-trailers      78    702,000.00    288,600.00    413,400.00
-boats         90    576,000.00    343,565.10    232,434.90
-Whole company, profit for the year: 436,929.85
+                      sold         sales          cost     left over
+drift boat trailers     78    702,000.00    288,600.00    413,400.00
+drift boats             90    576,000.00    343,565.10    232,434.90
+Whole company, profit for the year: 495,508.66
 return code 0
 
 > orf_checks.py on the year built with price 3000, cost 3700
-42/42 checks pass
+52/52 checks pass
 
 > python -m unittest discover -s labtalk/labs/what_should_we_charge -p "test_*.py"
 test_company_facts_are_put_back (test_trailer_price.TrailerPrice.test_company_facts_are_put_back) ... ok
@@ -50,7 +50,7 @@ test_price_moves_only_the_trailer_and_the_profit (test_trailer_price.TrailerPric
 test_trailer_line_is_quantity_times_price_and_cost (test_trailer_price.TrailerPrice.test_trailer_line_is_quantity_times_price_and_cost) ... ok
 
 ----------------------------------------------------------------------
-Ran 3 tests in 2.677s
+Ran 3 tests in 6.101s
 
 OK
 return code 0

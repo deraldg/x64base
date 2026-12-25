@@ -40,7 +40,8 @@ sell for $4,600 and that we would pay $3,700 for it. Then we looked at what real
 
 - Python 3. Nothing else to install, and no internet needed.
 - One command: `labtalk/labs/what_should_we_charge/trailer_price.py`
-- Data: one invented business year, 2025, in which the company sells 90 drift boats and 78 trailers.
+- Data: one invented business year, 2025. The company sells 90 drift boats with 78 trailers, two other kinds
+  of boat, and gear.
 
 **Safety.** The program works in a temporary folder and deletes it afterwards. It changes no project
 file, so you can try any price, as often as you like.
@@ -101,38 +102,41 @@ write your final price, and say whether it changed since step 1.
 **Step 3.** 78 times $900 is $70,200, and the program agrees:
 
     Trailer price 4,600.00, our cost 3,700.00
-                sold         sales          cost     left over
-    trailers      78    358,800.00    288,600.00     70,200.00
-    boats         90    576,000.00    343,565.10    232,434.90
-    Whole company, profit for the year: 93,729.85
+                          sold         sales          cost     left over
+    drift boat trailers     78    358,800.00    288,600.00     70,200.00
+    drift boats             90    576,000.00    343,565.10    232,434.90
+    Whole company, profit for the year: 152,308.66
 
-**Step 4.** Every trailer now loses $700. The company still sells just as many boats, but it ends the
-year with a loss:
+**Step 4.** Every trailer now loses $700. The company still makes a profit, but $124,800 less than in
+step 3:
 
     Trailer price 3,000.00, our cost 3,700.00
-                sold         sales          cost     left over
-    trailers      78    234,000.00    288,600.00    -54,600.00
-    boats         90    576,000.00    343,565.10    232,434.90
-    Whole company, profit for the year: -31,070.15
+                          sold         sales          cost     left over
+    drift boat trailers     78    234,000.00    288,600.00    -54,600.00
+    drift boats             90    576,000.00    343,565.10    232,434.90
+    Whole company, profit for the year: 27,508.66
+
+The rest of the company is paying for the trailers. Look only at the last line and you might never
+notice.
 
 **Step 5.** At a cost of $2,400 the trailers earn again:
 
     Trailer price 3,000.00, our cost 2,400.00
-                sold         sales          cost     left over
-    trailers      78    234,000.00    187,200.00     46,800.00
-    boats         90    576,000.00    343,565.10    232,434.90
-    Whole company, profit for the year: 70,329.85
+                          sold         sales          cost     left over
+    drift boat trailers     78    234,000.00    187,200.00     46,800.00
+    drift boats             90    576,000.00    343,565.10    232,434.90
+    Whole company, profit for the year: 128,908.66
 
 One boat leaves about $2,583, so a boat and a trailer sold at a $700 loss still leave about $1,883
-together. If trailers earn nothing and lose nothing, the profit is $23,529.85.
+together. If trailers earn nothing and lose nothing, the profit is $82,108.66.
 
 **Step 6.** The best year yet, and it is nonsense:
 
     Trailer price 9,000.00, our cost 3,700.00
-                sold         sales          cost     left over
-    trailers      78    702,000.00    288,600.00    413,400.00
-    boats         90    576,000.00    343,565.10    232,434.90
-    Whole company, profit for the year: 436,929.85
+                          sold         sales          cost     left over
+    drift boat trailers     78    702,000.00    288,600.00    413,400.00
+    drift boats             90    576,000.00    343,565.10    232,434.90
+    Whole company, profit for the year: 495,508.66
 
 The program sold 78 trailers at every price. The 78 comes from an assumption: nine customers in ten
 buy a trailer, whatever it costs. The data records what the company charged. It does not know what
@@ -148,8 +152,8 @@ customers would have done at another price.
 2. Selling more does not repair a loss on each one. It makes the loss bigger.
 3. A system can add up your assumptions perfectly and still be wrong. **The $4,600 guess looks better
    in our books than the $3,000 price does, because the books never saw a customer walk away.** The
-   project has 42 automatic checks on this company's records, and all 42 pass on the year in step 4
-   that loses money. The records are correct. The decision was wrong.
+   project has 52 automatic checks on this company's records, and all 52 pass on the year in step 4,
+   when every trailer loses money. The records are correct. The decision was wrong.
 
 ## Questions
 
@@ -177,8 +181,8 @@ system SAP S/4HANA, which many companies use.
 
 ## Where the comparison stops
 
-- The numbers cover the drift boat business alone, with an estimated fifth of the company's office
-  costs. They are no forecast for a real boat shop.
+- The numbers cover three kinds of boat, with an estimated 60% of the company's office costs. The
+  first two lines on the screen are the drift boat and its trailer; the profit is for everything. They are no forecast for a real boat shop.
 - The program uses the SQLite copy of the year. Asking the same questions in DotTalk++ is a later
   version of this lesson.
 - "Left over" on the trailer line counts only what we pay the supplier. Storing, selling and
@@ -213,7 +217,7 @@ Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks of SAP
   asking what others charge. That is the mistake we made.
 - Question 1: $46,800 / $900 is 52, so losing up to 26 of the 78 leaves you no worse off. The program
   can't do this one, because it always sells 78.
-- Step 5: with no trailers, take the $70,200 out of the first guess's $93,729.85.
+- Step 5: with no trailers, take the $70,200 out of the first guess's $152,308.66.
 - Step 7 has no key. Look for someone who is worse off in every plan, and ask whether the student
   noticed.
 
