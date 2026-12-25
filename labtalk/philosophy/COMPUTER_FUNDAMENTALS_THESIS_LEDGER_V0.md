@@ -46,7 +46,19 @@ first conch code is `c1216bcee`, about two hours later. Proofs:
   only expiry on this repository in the log so far.
 - **A real wait, seen separately:** on 2026-12-24 Codex held lease 795, a Claude sync queued with
   ticket 15, and it got lease 796 after Codex gave the conch back.
-- **The known limit carried over too:** the lease is advisory, and git does not check it.
+- **The extreme, staged:** `proof.queue.lease_extremes_staged`, set up on purpose on a throwaway
+  store with the real conch server. The holder and the first program in line were both killed. The
+  lease ran out, the dead waiter was skipped, and the two live programs got their turns in order.
+  With the expiry rule removed, nobody got a turn. A staged run is support, not a second Strong
+  proof, because "observed" asks for the real setting.
+- **The known limits carried over too:** the lease is advisory, and git does not check it. The design
+  said on 2026-12-11, before the code, that a holder which stalls past its expiry "can wake up and
+  keep writing" (section 6.6). The staged run shows it. Paused before its last check, the old holder
+  was stopped. Paused between the check and the commit, it committed during someone else's turn and
+  broke that landing.
+- **Found on the way:** the lease passes on the turn, not a clean work area. In a shared staging area,
+  the old holder's staged file ended up in the next program's commit. The house script `New-LanePR`
+  has a staged-files guard and a separate worktree for this; the staged run used neither.
 
 **CF2, the queues.** Proof: `proof.queue.dependency_order`.
 The first queue code, commit `dad235224`, already says "topological order" in a comment. The
@@ -62,8 +74,8 @@ was contacted. No design record that names the pattern before the code was found
 
 ## What would raise the grades
 
-- CF1 is Strong. It would be stronger with a program from another member already waiting when a
-  lease runs out.
+- CF1 is Strong. It would be stronger with a natural case of a program from another member already
+  waiting when a lease runs out. So far that exists only as a staged run.
 - CF2: evidence that the order prevented a bad merge. "Named first" cannot be repaired now, so
   Moderate is the most it can reach.
 - CF3: one delivery to a sandbox learning system, with the answer lost on purpose.

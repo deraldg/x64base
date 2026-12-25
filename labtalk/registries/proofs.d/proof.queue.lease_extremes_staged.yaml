@@ -1,0 +1,18 @@
+id: proof.queue.lease_extremes_staged
+label: 'Staged: a dead holder and a dead waiter do not block the line, and a late holder can still commit'
+state: runtime_observed
+source: labtalk/proofs/runs/20261225_queue_lease_extremes_staged.txt
+item_id: src/bbs/conch_lease.cpp
+return_code: 0
+related:
+- tools/git/Assert-GitReady.ps1
+- docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md
+- labtalk/philosophy/COMPUTER_FUNDAMENTALS_THESIS_LEDGER_V0.md
+notes: 'STAGED on a throwaway store in a Linux cloud container, 2026-12-25, with the real conch server,
+  separate processes, real git and the default 900 s lease. (A) Holder and head waiter killed: the
+  waiter was skipped, the lease ran out, and the two live waiters got their turns in order. (B) Holder
+  paused past its expiry before the last check: refused with EXPIRED, wrote nothing more. (C) Holder
+  paused between the check and the commit: it committed during the other program''s turn, took its
+  staged file, and that program''s commit failed. (D) Expiry removed: nobody got the conch in 600 s.
+  In A and B the old holder''s staged file ended up in the next program''s commit. NOT covered: a natural
+  case, Windows, separate worktrees, the staged-files guard, and how likely C is.'
