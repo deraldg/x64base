@@ -27,6 +27,9 @@ ai_report_audit:
 
 # Session Closeout -- T3's first Strong proof (no lane)
 
+> Superseded the same day on the grade: the owner set this proof to Moderate, so T3 is not recorded.
+> See `docs/maintenance/SESSION_CLOSEOUT_T3_PROOF_SET_TO_MODERATE_2026-12-24.md`. The evidence below stands.
+
 Date: 2026-12-24 (Pacific).
 Owning lifecycle: LabTalk campus.
 Truth state: documents and one proof record. The owner records T3 by merging.

@@ -1,8 +1,9 @@
 # Computer Fundamentals Thesis (T3) -- Ledger
 
-Status: recorded, with one Strong proof. Derald approved the thesis statement on 2026-12-24. The proof
-test, the grades and the entries below were written by Claude, and Derald accepted them by merging
-the pull request that added the Strong grade; see `THESES_REGISTRY_V1.md`.
+Status: **not recorded**, no Strong proof yet; see `THESES_REGISTRY_V1.md`. Derald approved the thesis
+statement on 2026-12-24. The entries below were written by Claude. CF1 was graded Strong for a few
+minutes that day (pull request 910); Derald then set it to Moderate: "go with moderate proof, and look
+for another instance where there is another in the queue".
 
 > **Thesis.** A problem that looks new, such as several AI sessions sharing one repository,
 > usually contains an old one that computing has already solved. Find and name the fundamental
@@ -15,8 +16,9 @@ the pull request that added the Strong grade; see `THESES_REGISTRY_V1.md`.
 2. **Load-bearing:** the code really uses it. Take it out and the problem returns.
 3. **Observed:** a saved run shows it solving the problem in its real setting.
 
-For a lease, "observed" needs a real lease that ended by itself. Giving the conch back shows only that
-the queue works, which any lock with a queue could do.
+For a lease, "observed" needs a real lease that ended by itself **while someone else was already in the
+queue**, and that waiter getting the next turn. Giving the conch back shows only that the queue works,
+which any lock with a queue could do. A run that was set up on purpose must say so.
 
 **Strong** meets all three. **Moderate** meets two. **Weak** meets one, or is a likeness noticed
 afterwards.
@@ -25,7 +27,7 @@ afterwards.
 
 | # | Modern problem | Fundamental | Named first | Load-bearing | Observed | Grade |
 | --- | --- | --- | --- | --- | --- | --- |
-| CF1 | Several AI sessions want to land work in one repository | Lease: a lock that ends by itself (Gray and Cheriton, 1989) | Yes | Yes | Yes, once: a real lease ended by itself | **Strong** |
+| CF1 | Several AI sessions want to land work in one repository | Lease: a lock that ends by itself (Gray and Cheriton, 1989) | Yes | Yes | Partly: a real lease ended by itself, with nobody in the queue | Moderate |
 | CF2 | Many pull requests wait, and some need others first | Dependency order (Kahn, 1962) | No | Yes | On stand-in data only | Weak |
 | CF3 | A message to a learning system may get lost | Outbox, retry and a repeat-safe key | Not shown | Yes | With a stand-in receiver only | Weak |
 
@@ -41,7 +43,7 @@ first conch code is `c1216bcee`, about two hours later. Proofs:
 - **Take it out and the problem returns:** the same requests were replayed at the same times. The
   shipped code grants the second one. With the expiry rule removed, it waits behind a holder that
   is gone, until the owner steps in.
-- **What it does not show:** nobody was in the queue when the lease ran out, both programs used the
+- **Why it is not Strong:** nobody was in the queue when the lease ran out, both programs used the
   same member name, and why the first one never gave the lease back is not known. It is also the
   only expiry on this repository in the log so far.
 - **A real wait, seen separately:** on 2026-12-24 Codex held lease 795, a Claude sync queued with
@@ -62,12 +64,12 @@ was contacted. No design record that names the pattern before the code was found
 
 ## What would raise the grades
 
-- CF1 is Strong. It would be stronger with a program from another member already waiting when a
-  lease runs out.
+- CF1: a real lease that runs out while another program is already in the queue, and that program
+  getting the next turn. Best if the two use different members.
 - CF2: evidence that the order prevented a bad merge. "Named first" cannot be repaired now, so
   Moderate is the most it can reach.
 - CF3: one delivery to a sandbox learning system, with the answer lost on purpose.
 
 ## Scoreboard
 
-One Strong proof (CF1). Two candidates, both Weak (2026-12-24).
+No Strong proof. Three candidates: 1 Moderate, 2 Weak (2026-12-24). T3 needs one Strong proof.

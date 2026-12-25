@@ -25,7 +25,7 @@ Every thesis in this registry carries:
 |----|--------|-------------------|--------------|--------|
 | **T1** | Co-Development | New work proves the engine; testing and documentation co-develop with the code, not after it (build the pieces together). | `CO_DEVELOPMENT_THESIS_LEDGER_V1.md` | 6 on 2026-08-12: 5 Strong, 1 Moderate |
 | **T2** | Co-Planning | Top-down design and bottom-up foundation are planned from both ends to meet in the middle, like a bridge (plan the directions to converge). | `CO_PLANNING_THESIS_LEDGER_V1.md` | 1 on 2026-07-21: 1 Strong |
-| **T3** | Computer Fundamentals | Known computer fundamentals solve modern problems: find and name the fundamental first, then build on it. | `COMPUTER_FUNDAMENTALS_THESIS_LEDGER_V0.md` | 1 on 2026-12-24: 1 Strong; 2 candidates |
+| T3 | Computer Fundamentals (**not recorded yet**) | Known computer fundamentals solve modern problems: find and name the fundamental first, then build on it. | `COMPUTER_FUNDAMENTALS_THESIS_LEDGER_V0.md` | No Strong proof; 3 candidates, best Moderate (2026-12-24) |
 
 ## T1 -- Co-Development (recorded)
 
@@ -56,11 +56,11 @@ Every thesis in this registry carries:
   the same bridge. It uses "build up" for declared structure and "build down" for observed
   evidence, so do not map its up and down onto this entry's top and bottom.
 
-## T3 -- Computer Fundamentals
+## T3 -- Computer Fundamentals (wording approved, not recorded)
 
 Drafted by Claude at Derald's request. Derald approved the statement as written on 2026-12-24.
-Derald recorded the thesis, with its falsification clause, proof test and first Strong proof, by
-merging the pull request that added this line.
+**Not recorded yet:** by this registry's own rule a thesis is not real until it has its first Strong
+proof. Its best proof was graded Strong at first, and Derald set it to Moderate the same day.
 
 Derald's words, 2026-12-24 (spelling corrected):
 
@@ -77,8 +77,9 @@ Statement (wording approved by Derald, 2026-12-24):
 - **Falsification:** modern problems here that no known fundamental fits; fundamentals that are
   only named after the work is done; or a known limit that never shows up in ours, which would
   mean the likeness is only in the name.
-- **Proof-ledger:** `COMPUTER_FUNDAMENTALS_THESIS_LEDGER_V0.md`. First Strong proof:
-  a conch lease that nobody gave back ended by itself, and the next landing got its turn.
+- **Proof-ledger:** `COMPUTER_FUNDAMENTALS_THESIS_LEDGER_V0.md`. Best so far, Moderate:
+  a conch lease that nobody gave back ended by itself, and the next landing got its turn. Nobody was
+  waiting in the queue at the time.
 
 ## How to add a thesis (template)
 
