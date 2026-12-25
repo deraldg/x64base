@@ -7,6 +7,7 @@
 // owner: member.derald
 // status: candidate
 #include "workbench_table.hpp"
+#include "uidef_date_text.hpp"
 #include "xbase.hpp"
 #include "xbase_64.hpp"
 #include "cli/order_iterator.hpp"
@@ -65,7 +66,8 @@ std::string short_cell(std::string value) {
 // NULL, memo and empty cells stay as they are; a stored format the formatter
 // refuses (written before formats were checked) shows the raw value.
 std::string display_cell(const std::string& raw, const TableField& field) {
-    if (field.format.empty() || raw.empty() || raw == cli::nulldisp::kMarker) return raw;
+    if (raw.empty() || raw == cli::nulldisp::kMarker) return raw;
+    if (field.format.empty()) return uidef::datetext::shown(field.type, raw);   // as the shared grid
     if (field.type == 'M' || field.type == 'm') return raw;
     try { return cli::picture::apply_for_type(raw, field.type, field.format); }
     catch (const std::exception&) { return raw; }

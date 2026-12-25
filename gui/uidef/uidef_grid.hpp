@@ -158,9 +158,16 @@ void set_options(wxListCtrl* grid, const Options& options);
 struct ShownField { std::string field, text; };
 std::vector<ShownField> record_text(wxListCtrl* grid, long row);
 
-// A value as a grid cell shows it: trimmed, in the field's stored format.
+// A value as a grid cell shows it: trimmed, in the field's stored format; a
+// date without one as YYYY-MM-DD (uidef_date_text.hpp).
 // d: the field's description, or null for the value as it is.
 std::string shown_text(const cli::fielddisp::FieldDescription* d, const std::string& raw);
+// How many characters that takes at most.
+int shown_width(const cli::fielddisp::FieldDescription& d);
+
+// Why a field cannot be typed in, short enough for a status bar when it is the
+// key: the field by its caption, not the engine's words.
+std::string why_locked(const cli::fielddisp::FieldDescription* d, const uidef::data::EditField& field);
 
 // Paging (DQ-0134): read the grid again from row skip+1 (rows counted after
 // its filter and SET DELETED). The offset stays with the grid until the next

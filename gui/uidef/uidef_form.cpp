@@ -15,6 +15,7 @@
 #include <wx/listctrl.h>
 #include <wx/scrolwin.h>
 #include <wx/splitter.h>
+#include <wx/wrapsizer.h>
 
 #include <algorithm>
 #include <memory>
@@ -73,13 +74,13 @@ public:
         split->SplitHorizontally(grid_, record_);
         column->Add(split, 1, wxEXPAND);
 
-        auto* bar = new wxBoxSizer(wxHORIZONTAL);
+        auto* bar = new wxWrapSizer(wxHORIZONTAL, 0);   // large letters: a second line, not cut-off buttons
         previous_ = new wxButton(all, wxID_ANY, "Previous rows");
         next_ = new wxButton(all, wxID_ANY, "Next rows");
         auto* refresh = new wxButton(all, wxID_ANY, "Refresh");
         count_ = new wxStaticText(all, wxID_ANY, wxEmptyString);
         for (wxButton* b : {previous_, next_, refresh}) bar->Add(b, 0, wxALL, 3);
-        bar->Add(count_, 1, wxALIGN_CENTER_VERTICAL | wxLEFT, 8);
+        bar->Add(count_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, 8);
         // The designed screens' four, with their names (uidef_wx.py, EDIT).
         add_ = new wxButton(all, wxID_ANY, "Add row...");
         delete_ = new wxButton(all, wxID_ANY, "Delete row");
@@ -107,9 +108,15 @@ public:
 
         const wxSize size = FromDIP(wxSize(900, 640));
         SetSize(size);
-        lay_out_record(size.x);
+        make_record();
         uidef_host_dress(this);
         SetSize(size);   // dress() fits the window to its controls
+        lay_out_record();
+        // The text size changed (ui_text_settings.cpp sends a size event).
+        Bind(wxEVT_SIZE, [this](wxSizeEvent& e) {
+            e.Skip();
+            if (record_->GetCharHeight() != letters_) CallAfter([this] { lay_out_record(); });
+        });
         CentreOnParent();
         g_open.insert(this);
     }
@@ -138,6 +145,12 @@ public:
         for (wxButton* b : {commit_, rollback_, add_, delete_})
             b->Bind(wxEVT_BUTTON, [this](wxCommandEvent& e) { if (boxes_->settle()) e.Skip(); });
         after_read();
+        // Half for the rows, half for the record, once the window has its size.
+        CallAfter([this] {
+            Layout();
+            auto* split = static_cast<wxSplitterWindow*>(grid_->GetParent());
+            split->SetSashPosition(split->GetClientSize().y / 2);
+        });
     }
 
     bool may_close() { return boxes_->may_close(); }
@@ -154,12 +167,30 @@ public:
     bool ShouldPreventAppExit() const override { return false; }
 
 private:
+    // A label and a box for every field that is not hidden.
+    void make_record() {
+        for (const auto& d : fields_) {
+            if (d.hidden) continue;
+            auto* label = new wxStaticText(record_, wxID_ANY, text(caption_of(d)));
+            auto* value = new wxTextCtrl(record_, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize,
+                                         (cli::fielddisp::is_memo_like(d.type) ? wxTE_MULTILINE : wxTE_PROCESS_ENTER) |
+                                             (d.align == "right" ? wxTE_RIGHT : 0));
+            value->SetName(text(d.name));
+            if (!d.help.empty()) { label->SetToolTip(text(d.help)); value->SetToolTip(text(d.help)); }
+            boxes_->add(d.name, value);
+            lines_.push_back({&d, label, value});
+        }
+    }
+
     // The record form, by DESCRIBE FIT's rule: hidden fields left out, one
     // label column as wide as the widest caption, two fields side by side when
     // the widest value fits in half the window.
-    void lay_out_record(int width) {
-        if (fields_.empty()) return;   // an XWP 1.0 server describes nothing: grid only
-        const int cell = std::max(1, GetCharWidth());
+    // Laid out with the letters on screen, so again when their size changes.
+    void lay_out_record() {
+        letters_ = record_->GetCharHeight();
+        if (lines_.empty()) return;   // an XWP 1.0 server describes nothing: grid only
+        const int width = GetClientSize().x;
+        const int cell = std::max(1, record_->GetCharWidth());
         const int cols = std::clamp(width / cell, cli::fielddisp::kFitMinCols, cli::fielddisp::kFitMaxCols);
         const auto fit = cli::fielddisp::fit(fields_, cols, cli::fielddisp::kFitMaxRows);
         const int pairs = fit.form_two_up ? 2 : 1;
@@ -171,31 +202,24 @@ private:
         memos->AddGrowableCol(1, 1);
         const int label_px = [&] {
             int px = 0;
-            for (const auto& d : fields_)
-                if (!d.hidden) px = std::max(px, record_->GetTextExtent(text(caption_of(d))).x);
+            for (const auto& l : lines_) px = std::max(px, l.label->GetTextExtent(l.label->GetLabel()).x);
             return px;
         }();
-        for (const auto& d : fields_) {
-            if (d.hidden) continue;
-            const bool memo = cli::fielddisp::is_memo_like(d.type);
-            auto* label = new wxStaticText(record_, wxID_ANY, text(caption_of(d)));
+        record_->SetSizer(nullptr);   // a control belongs to one sizer
+        for (const auto& [d, label, value] : lines_) {
+            const bool memo = cli::fielddisp::is_memo_like(d->type);
             label->SetMinSize(wxSize(label_px, -1));
-            const int cells = std::clamp(d.display_width, 6, 40);
-            auto* value = new wxTextCtrl(record_, wxID_ANY, wxEmptyString, wxDefaultPosition,
-                                         wxSize((cells + 3) * cell, memo ? FromDIP(90) : -1),
-                                         (memo ? wxTE_MULTILINE : wxTE_PROCESS_ENTER) |
-                                             (d.align == "right" ? wxTE_RIGHT : 0));
-            value->SetName(text(d.name));
-            if (!d.help.empty()) { label->SetToolTip(text(d.help)); value->SetToolTip(text(d.help)); }
+            const int cells = std::clamp(uidef::grid::shown_width(*d), 6, 40);
+            value->SetMinSize(wxSize((cells + 3) * cell, memo ? 5 * record_->GetCharHeight() : -1));
             auto* into = memo ? memos : lines;
             into->Add(label, 0, memo ? wxALIGN_TOP : wxALIGN_CENTER_VERTICAL);
             into->Add(value, 1, wxEXPAND);
-            boxes_->add(d.name, value);
         }
         form->Add(lines, 0, wxEXPAND | wxALL, FromDIP(8));
         form->Add(memos, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, FromDIP(8));
         record_->SetSizer(form);
         record_->FitInside();
+        record_->Layout();
     }
 
     long selected() const { return grid_->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED); }
@@ -256,6 +280,7 @@ private:
         count_->SetLabel(wxString::Format("Rows %zu to %zu", skip_ + 1, skip_ + static_cast<std::size_t>(shown)) +
                          (at_reach ? wxString::Format(". The server sends this window at most %zu rows.", reach)
                                    : wxString()));
+        count_->GetParent()->Layout();   // the words above are longer or shorter now
         select(std::clamp(row, 0L, shown - 1));
     }
 
@@ -266,7 +291,7 @@ private:
         const int cell = std::max(1, grid_->GetCharWidth());
         int c = 0;
         for (const auto& d : fields_) {
-            const int cells = d.hidden ? 0 : std::max(d.display_width, cli::fielddisp::text_cells(caption_of(d)));
+            const int cells = d.hidden ? 0 : std::max(uidef::grid::shown_width(d), cli::fielddisp::text_cells(caption_of(d)));
             grid_->InsertColumn(c++, text(caption_of(d)),
                                 d.align == "right" ? wxLIST_FORMAT_RIGHT : wxLIST_FORMAT_LEFT,
                                 cells == 0 ? 0 : (cells * 6 / 5 + 2) * cell);
@@ -279,6 +304,9 @@ private:
     uidef::data::Cursor* cursor_ = nullptr;   // the grid owns it
     wxListCtrl* grid_ = nullptr;
     wxScrolledWindow* record_ = nullptr;
+    struct Line { const FieldDescription* d; wxStaticText* label; wxTextCtrl* value; };
+    std::vector<Line> lines_;   // one for each field on the form
+    int letters_ = 0;           // their height when the record was last laid out
     std::unique_ptr<uidef::record::Boxes> boxes_;   // typing in the record form
     wxButton* previous_ = nullptr;
     wxButton* next_ = nullptr;

@@ -12,6 +12,7 @@
 // the reasons for it are unchanged, and the comments that carried those
 // reasons came along.
 #include "uidef_grid.hpp"
+#include "uidef_date_text.hpp"
 
 #include <wx/wx.h>
 #include <wx/bookctrl.h>
@@ -250,13 +251,16 @@ void edit_cell(Edit& e, long row) {
     if (!rn) return;
     auto& data = *e.data;
     const auto fv = data.edit_begin(e.slot, rn, tc.field);
-    if (!fv.error.empty()) { edit_say(e.grid, fv.error); return; }
-    if (!fv.editable) { edit_say(e.grid, fv.reason); return; }
+    std::map<int, std::vector<cli::fielddisp::FieldDescription>> described;
+    const auto* d = describe_col(data, described, tc);
+    if (!fv.error.empty() || !fv.editable) { edit_say(e.grid, why_locked(d, fv)); return; }
+    const char type = d ? d->type : 'C';
     wxTextEntryDialog dlg(e.grid, "New value. It is staged: Commit edits writes it, Roll back drops it.",
-                          wxString::FromUTF8(fv.title.c_str()), wxString::FromUTF8(fv.text.c_str()));
+                          wxString::FromUTF8(fv.title.c_str()),
+                          wxString::FromUTF8(uidef::datetext::shown(type, fv.text).c_str()));
     dress(&dlg);
     if (dlg.ShowModal() != wxID_OK) return;
-    const std::string err = data.edit_stage(e.slot, fv, std::string(dlg.GetValue().utf8_str()));
+    const std::string err = data.edit_stage(e.slot, fv, uidef::datetext::typed(type, std::string(dlg.GetValue().utf8_str())));
     // A refused edit (someone changed the value first, a rule, the width)
     // re-reads the grid too, so the value now stored is what shows.
     if (!err.empty()) { edit_say(e.grid, err); edit_refill(e, row); return; }
@@ -507,8 +511,19 @@ std::string shown_text(const cli::fielddisp::FieldDescription* d, const std::str
     v.erase(e == std::string::npos ? 0 : e + 1);
     // A blank value stays blank: a picture over "" prints its
     // punctuation (" ,  , .") and blank N/F is SQL NULL over ODBC.
-    if (v.empty() || d->format.empty()) return v;
+    if (v.empty()) return v;
+    if (d->format.empty()) return uidef::datetext::shown(d->type, v);
     return cli::picture::apply_for_type(raw, d->type, d->format);
+}
+
+int shown_width(const cli::fielddisp::FieldDescription& d) {
+    return d.type == 'D' && d.format.empty() ? std::max(d.display_width, 10) : d.display_width;
+}
+
+std::string why_locked(const cli::fielddisp::FieldDescription* d, const uidef::data::EditField& field) {
+    if (!field.error.empty()) return field.error;
+    if (!field.key) return field.reason;
+    return (!d ? field.field_name : d->caption.empty() ? d->name : d->caption) + " is made by the engine and can't be changed.";
 }
 
 // next_page(max_rows) is the paging verb (contract 4c); the house clamps
@@ -603,7 +618,7 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
                 grid->SetColumn(gc, col);
                 if (d) {
                     const int cells = d->hidden ? 0
-                        : std::max(d->display_width, cli::fielddisp::text_cells(nm));
+                        : std::max(shown_width(*d), cli::fielddisp::text_cells(nm));
                     grid->SetColumnWidth(gc, cells == 0 ? 0 : (cells * 6 / 5 + 2) * cell);
                 }
             }

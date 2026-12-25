@@ -9,6 +9,7 @@
 
 // gui/uidef/uidef_record.cpp -- see uidef_record.hpp.
 #include "uidef_record.hpp"
+#include "uidef_date_text.hpp"
 
 #include <wx/wx.h>
 #include <wx/display.h>
@@ -103,6 +104,11 @@ std::string Boxes::caption(const std::string& field) const {
     return !d ? field : d->caption.empty() ? d->name : d->caption;
 }
 
+char Boxes::type_of(const std::string& field) const {
+    const auto* d = described(fields_, field);
+    return d ? d->type : 'C';
+}
+
 void Boxes::say(const std::string& what) {
     const Busy busy(*this);   // the message box moves the focus; that is not the user moving on
     wxMessageBox(text(what), text(title_), wxOK | wxICON_INFORMATION, window_);
@@ -115,10 +121,10 @@ void Boxes::enter(Box& b) {
     if (!record || b.locked) return;
     auto f = data_.edit_begin(slot_, record, b.field);
     if (!f.error.empty() || !f.editable) {
-        if (auto* frame = dynamic_cast<wxFrame*>(window_)) frame->SetStatusText(text(f.error.empty() ? f.reason : f.error));
+        if (auto* frame = dynamic_cast<wxFrame*>(window_)) frame->SetStatusText(text(uidef::grid::why_locked(described(fields_, b.field), f)));
         return;
     }
-    b.text->ChangeValue(text(f.text));
+    b.text->ChangeValue(text(uidef::datetext::shown(type_of(b.field), f.text)));
     b.text->SelectAll();
     now_ = &b;
     edit_ = std::move(f);
@@ -137,7 +143,7 @@ bool Boxes::settle() {
         b.text->ChangeValue(b.shown);
         return true;
     }
-    const std::string refused = data_.edit_stage(slot_, f, utf8(value));
+    const std::string refused = data_.edit_stage(slot_, f, uidef::datetext::typed(type_of(b.field), utf8(value)));
     now_ = nullptr;
     owner_.reread();   // what the table now holds, also after a refusal
     if (refused.empty()) return true;
@@ -199,7 +205,7 @@ void Boxes::mark_editable() {
         const auto f = record && !b->locked ? data_.edit_begin(slot_, record, b->field) : uidef::data::EditField{};
         const bool can = record && !b->locked && f.error.empty() && f.editable;
         if (can) ++open;
-        else if (!b->locked) why = f.error.empty() ? f.reason : f.error;
+        else if (!b->locked && (why.empty() || !f.key)) why = uidef::grid::why_locked(described(fields_, b->field), f);
         allow(*b, can);
     }
     const auto n = data_.staged(slot_);
@@ -304,7 +310,7 @@ public:
             locked = true;
         } else if (d && !d->help.empty()) control->SetToolTip(text(d->help));
         if (d && d->type == 'D') dates_.insert(control);
-        if (d && d->display_width > 0) letters_wide_[control] = d->display_width;
+        if (d && d->display_width > 0) letters_wide_[control] = uidef::grid::shown_width(*d);
         boxes_.add(d ? d->name : field, control, locked || !edit_);
     }
 
@@ -583,7 +589,7 @@ private:
         };
         // FoxPro shows a date in two digits less than we do.
         const int margin = 4 * body_->GetCharWidth();
-        const int date = body_->GetTextExtent("00000000").x + margin;
+        const int date = body_->GetTextExtent("0000-00-00").x + margin;
         const int one = body_->GetTextExtent("M").x + margin;   // a one-letter field shows its letter
         const auto by = [](int n, double f) { return static_cast<int>(std::lround(n * f)); };
         for (const auto& p : placed_) {

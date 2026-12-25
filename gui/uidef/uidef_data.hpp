@@ -105,6 +105,7 @@ struct EditField {
     std::string error;          // could not read it
     std::string reason;         // read, but not editable here
     bool editable = false;
+    bool key = false;           // the primary key, which the engine makes
     std::string title, text, field_name;
     int field1 = 0;
     std::uint64_t handle = 0, record = 0;

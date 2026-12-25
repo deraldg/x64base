@@ -483,6 +483,7 @@ uidef::data::EditField ServerProvider::edit_begin(int slot, std::uint64_t record
         return f;
     }
     if (upper(key) == upper(name)) {
+        f.key = true;
         f.reason = "Field " + name + " is the table's primary key. The engine mints it when a row is "
                    "created and never changes it.";
         return f;

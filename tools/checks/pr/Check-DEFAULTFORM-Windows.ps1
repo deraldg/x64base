@@ -1,8 +1,9 @@
 # Windows check for AIF-201 D5 (wx): the default form and the Cascade app's
 # Tables menu, with editing in the form. Owner go 2026-12-24 PT ("yes and yes",
 # "begin"; then "yes add editing"). Builds the
-# Cascade app (with the row colors of uidef_grid.cpp) and the five tests of its data layer in the existing D:\code\ccode
-# build (Release; waits for other builds) and runs the tests. An open Cascade
+# house apps (cascade_app, house_app, foxpro_app) and the tests of the forms,
+# the row colors, the dates and the data layer in the existing D:\code\ccode
+# build (Release; waits for other builds) and runs the tests. An open
 # app is left alone: it is then not rebuilt, and the summary says so.
 # The server test uses the x64base_sqld and dottalkpp already in the build, on a
 # scratch copy under %TEMP% that it removes; your data and server are not used.
@@ -33,18 +34,26 @@ try {
         throw 'The row colors are not merged into development yet (gui\uidef\uidef_grid.cpp has no band_colour). Merge their PR on GitHub, then run this script again.'
     }
     $verdicts['Row colors present'] = 'PASS'
-
-    Write-Host 'Building the Cascade app and its tests (output in the runs log)...'
-    $tests = @('uidef_form_test', 'uidef_grid_test', 'uidef_data_local_test', 'uidef_provider_test', 'uidef_two_client_test')
-    $targets = $tests
-    if (Get-Process cascade_app -ErrorAction SilentlyContinue) {
-        $verdicts['Cascade app rebuilt'] = 'NOT DONE (the app is open; close it and run .\build.ps1 -All, or this script again)'
+    if (-not (Test-Path 'gui\uidef\uidef_date_text.hpp')) {
+        throw 'Whole labels and readable dates are not merged into development yet (there is no gui\uidef\uidef_date_text.hpp). Merge their PR on GitHub, then run this script again.'
     }
-    else { $targets = @('cascade_app') + $tests }
+    $verdicts['Labels and dates present'] = 'PASS'
+
+    Write-Host 'Building the house apps and their tests (output in the runs log)...'
+    $tests = @('uidef_form_test', 'uidef_grid_test', 'uidef_record_test', 'uidef_data_local_test', 'uidef_provider_test', 'uidef_two_client_test')
+    # The house apps draw their forms with the same code. An open one is left alone.
+    $apps = @()
+    foreach ($app in 'cascade_app', 'house_app', 'foxpro_app') {
+        if (Get-Process $app -ErrorAction SilentlyContinue) {
+            $verdicts["$app rebuilt"] = 'NOT DONE (the app is open; close it and run .\build.ps1 -All, or this script again)'
+        }
+        else { $apps += $app }
+    }
+    $targets = $apps + $tests
     $buildArgs = @('--build', 'build', '--config', 'Release', '--target') + $targets
     . $(if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'CheckWait.ps1'))) { Join-Path $PSScriptRoot 'CheckWait.ps1' } else { 'D:\code\ccode\tools\checks\pr\CheckWait.ps1' })
     Invoke-CheckBuild -BuildArgs $buildArgs -RunLog $runLog -Verdicts $verdicts
-    if ($targets -contains 'cascade_app') { $verdicts['Cascade app rebuilt'] = 'PASS' }
+    foreach ($app in $apps) { $verdicts["$app rebuilt"] = 'PASS' }
 
     # A test's exit code is its verdict; 77 means it had no display to draw on.
     $PSNativeCommandUseErrorActionPreference = $false
@@ -77,7 +86,7 @@ finally {
     Write-Host ''
     Write-Host '==== Default form (Tables menu, editing) check summary ===='
     foreach ($k in $verdicts.Keys) { Write-Host ('{0,-40} {1}' -f $k, $verdicts[$k]) }
-    Write-Host 'To look at it: .\cascade_app.run.ps1, then Tables, Open a table..., and type in a box under the rows'
+    Write-Host 'To look at it: .\house_app.run.ps1 students, then College, Enrollments'
     Write-Host "Full log: $transcript"
     Write-Host "Build + run log: $runLog"
     Stop-Transcript | Out-Null
