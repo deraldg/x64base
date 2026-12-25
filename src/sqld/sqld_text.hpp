@@ -27,13 +27,24 @@
 #include "xbase/code_page.hpp"
 
 #include <cstddef>
+#include <functional>
 #include <string>
+#include <vector>
 
 namespace sqld::text {
 
 // Rewrites the literals of `sql` from offset `from` on. The caller leaves out what an
 // INSERT or an UPDATE's SET list stores.
 std::string for_tables(const std::string& sql, const xbase::codepage::TablePage& page, std::size_t from = 0);
+
+// What an INSERT's VALUES or an UPDATE's SET list stores. The page depends on the target:
+// a memo holds UTF-8, a C field its table's page. So a constant with text above U+007F
+// that is a column's whole value goes to `values` (as UTF-8) and the SQL gets
+// token(i), the caller's sqlsel::wide_text_token, for it; the engine's store step picks the bytes, or
+// refuses 22018 (sqlsel/dml_context.hpp, WideTextScope; the ODBC driver's way since 0.3.8).
+// A constant inside an expression, and an INSERT .. SELECT, stay as sent.
+std::string for_storing(const std::string& sql, const std::string& verb,
+                        const std::function<std::string(std::size_t)>& token, std::vector<std::string>& values);
 
 // The first WHERE outside quotes, or npos.
 std::size_t where_at(const std::string& sql);

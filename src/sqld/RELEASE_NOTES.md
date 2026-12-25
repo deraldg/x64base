@@ -17,11 +17,16 @@ is 1.1 ("alpha 1.b"); at beta only the word changes.
 - C and V text is read in the table's own code page (DQ-0243, 2026-12-22 PT):
   the `.cpg` file, else text already UTF-8, else the page the header names, else
   Windows-1252. It was always read as Windows-1252, which garbled UTF-8 tables
-  (Chinook) and DOS 850 tables. SQL text still arrives and is stored as UTF-8.
+  (Chinook) and DOS 850 tables.
 - Searching for accented text finds its rows (AIF-196, 2026-12-24 PT): `NAME =
   '<accented text>'` matched nothing in a Windows-1252 or DOS 850 table, because the
   server compared the UTF-8 it was sent with the bytes stored. SELECT, UPDATE and
   DELETE now look for both forms with `=`, `<>`, `!=`, `IN` and `LIKE`.
+- Accented text is stored in the table's own code page (AIF-196, 2026-12-24 PT).
+  INSERT and UPDATE used to put the UTF-8 they were sent into every table, which
+  other programs read as garbage in a Windows-1252 or DOS 850 table. A memo still
+  holds UTF-8. A character the page does not have is refused with `22018`, and
+  nothing is written; it used to be stored as UTF-8.
 - Datetime (T) columns can be read (DQ-0250 step 5, 2026-12-22): TIMESTAMP WITH
   TIME ZONE, scale 3, as milliseconds since 1970 UTC, the encoding XWP 1.0
   already defined (10.1). They used to end the statement with an error. A

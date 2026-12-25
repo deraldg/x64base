@@ -16,6 +16,7 @@
 #include "sqld_text.hpp"
 #include "sqld_values.hpp"
 #include "sqld_version.hpp"
+#include "sqlsel/dml_context.hpp"
 #include "sqlsel/interrupt.hpp"   // DQ-0051: the engine's stop flag
 #include <sodium.h>
 
@@ -520,8 +521,8 @@ int Conversation::serve() {
     }
 }
 
-// The statement with its accented text as the tables' bytes (sqld_text.hpp). What an
-// INSERT or a SET list stores is left as sent.
+// The statement with the accented text it searches for as the tables' bytes
+// (sqld_text.hpp). What an INSERT or a SET list stores is on_dml's.
 std::string Conversation::table_text(const std::string& sql, const std::string& verb) const {
     if (verb == "INSERT" || std::none_of(sql.begin(), sql.end(), [](char c) { return static_cast<unsigned char>(c) > 0x7F; }))
         return sql;
@@ -664,7 +665,19 @@ bool Conversation::on_dml(const xwp::Query& q, const std::string& verb,
     if (want_keys) dottalk::rowkeys::minted_rows_arm();
     sqlsel::StatementResult r;
     try {
-        r = session_->execute_dml(table_text(q.sql, verb));
+        // Accented text to store: the engine turns it into the column's bytes. The nonce
+        // keeps a client from naming a token in its own SQL.
+        unsigned char nonce[12];
+        randombytes_buf(nonce, sizeof nonce);
+        char hex[sizeof nonce * 2 + 1];
+        const std::string prefix = std::string("\x1F" "x64wtext:") + sodium_bin2hex(hex, sizeof hex, nonce, sizeof nonce) + ":";
+        std::vector<std::string> stored;
+        std::string sql = table_text(q.sql, verb);
+        if (verb != "DELETE") sql = text::for_storing(sql, verb, [&](std::size_t i) { return sqlsel::wide_text_token(prefix, i); }, stored);
+        std::vector<sqlsel::WideTextValue> wide;
+        for (auto& s : stored) wide.push_back({std::move(s), {}, false});
+        const sqlsel::WideTextScope scope(stored.empty() ? std::string() : prefix, std::move(wide));
+        r = session_->execute_dml(sql);
     } catch (const x64odbc::Error& e) {
         return refuse_stmt(session_sqlstate(e.code), e.what());
     } catch (const std::exception& e) {
