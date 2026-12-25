@@ -4,11 +4,10 @@ Status: proposal, review-needed. Started 2026-12-25 by member.ai.claude.
 The books as they stand: `BOOKS.md`. Everything here is for a fictional shop of about 20 people. Only the
 pay of people (section 2) is in the data so far. **Not affiliated with or endorsed by SAP SE.** This is not tax advice.
 
-**The numbers below are from before the real prices went in** (build history, section 15). The year's profit is now $305,009, not
-$112,045, and `BOOKS.md` has the new books. The list of what is missing has not changed.
+The sums below use the year with the researched prices (build history, section 15).
 
 The books balance, and every number leads back to its entries. But they are a list of what the generator
-does, and it leaves out things every real shop has. So the profit of $112,045 is not one to trust yet.
+does, and it leaves out things every real shop has. So the profit of $305,009 is not one to trust yet.
 
 ## 1. What is missing, in the order to add it
 
@@ -16,8 +15,8 @@ does, and it leaves out things every real shop has. So the profit of $112,045 is
 
 | Add | Why | Effect on 2025 |
 |---|---|---|
-| Unfinished boats | Parts in builds still open on December 31 count as used up today | Profit up $16,053 |
-| Paying over the sales tax | $37,609 was collected for Washington, Idaho and California, and never sent | Cash down, profit unchanged |
+| Unfinished boats | Parts in builds still open on December 31 count as used up today | Profit up $8,800 |
+| Paying over the sales tax | $38,506 was collected for Washington, Idaho and California, and never sent | Cash down, profit unchanged |
 | The owners' money as one account | It sits in two: cash brought in, and "initial stock entry offset" | None |
 | Last year's profit kept apart from what the owners put in | Owners want to see which is which | None |
 
@@ -28,21 +27,25 @@ does, and it leaves out things every real shop has. So the profit of $112,045 is
 | Equipment (welders, plate shear and brake, forklifts, coating booth, truck) and its wear | $260,000, worn out evenly over 10 years | $26,000 |
 | A bank loan for part of it, and the interest | $150,000 at 8% | $12,000 in the first year |
 | PSAP, the ERP service. The client never pays for it today | $2,000 a month | $24,000 |
-| Repairs under warranty, set aside when a boat is sold | 1% of boat sales | $15,200 |
+| Repairs under warranty, set aside when a boat is sold | 1% of boat sales | $17,100 |
 
 **Third: people and taxes.** See section 2 for the wages.
 
 | Add | What is known | A year |
 |---|---|---:|
-| Wages split into pay, payroll taxes, health insurance and paid days off | **Done:** `PEOPLE.md` | $845,864 in all, $16,864 more than the one line before |
-| Oregon's Corporate Activity Tax | [$250 plus 0.57%](https://www.oregon.gov/dor/programs/businesses/Pages/corporate-activity-tax.aspx) of Oregon sales over $1 million, after subtracting 35% of the larger of labor or cost of goods | About $3,200 |
+| Wages split into pay, payroll taxes, health insurance and paid days off | **Done:** `PEOPLE.md` | $844,890 in all, $15,890 more than the one line before |
+| Oregon's Corporate Activity Tax | [$250 plus 0.57%](https://www.oregon.gov/dor/programs/businesses/Pages/corporate-activity-tax.aspx) of Oregon sales over $1 million, after subtracting 35% of the larger of labor or cost of goods | About $3,900 |
 | Payments to the owners | None are recorded | Not a cost; it lowers the owners' share |
 
-The tax estimate: $1,990,337 of the year's invoices went to Oregon customers, 77% of all. 35% of that share of the cost of
-goods is about $469,000. That leaves $1,522,000, so $522,000 is over the first million.
+The tax estimate: $2,085,642 of the year's invoices went to Oregon customers, 77% of all. 35% of that share of the cost of
+goods is about $453,000. That leaves $1,633,000, so $633,000 is over the first million.
 
-**Together, the shop would earn about $48,000, not $112,000:** 112,045 + 16,053 - 26,000 - 12,000 - 24,000 - 15,200 -
-3,200 = 47,698. That is about 1.8 cents of each sales dollar.
+**Together, the shop would earn about $231,000, not $305,000:** 305,009 + 8,800 - 26,000 - 12,000 - 24,000 - 17,100 -
+3,900 = 230,809. That is about 8.5 cents of each sales dollar.
+
+**Why this is still too rosy.** With our first prices the same sum came to about $48,000. The prices went up and the year
+sold exactly as many boats, because the generator does not let customers react to a price. Real customers would, so
+some of this profit would not be there.
 
 **Left out on purpose**
 
@@ -60,13 +63,13 @@ the split is worked out from 14 made-up people and the real tax rates (`PEOPLE.m
 
 | Part | Estimate: of $35 | Estimate: a year | From the pay slips |
 |---|---:|---:|---:|
-| Pay for hours worked | $25.69 | $608,500 | $649,572 |
-| Payroll taxes and required insurance | $2.82 | $66,900 | $83,039 |
+| Pay for hours worked | $25.69 | $608,500 | $648,691 |
+| Payroll taxes and required insurance | $2.82 | $66,900 | $82,946 |
 | Health insurance | $3.63 | $85,900 | $72,600 |
 | Paid days off | $2.86 | $67,700 | $40,653 |
-| **Together** | **$35.00** | **$829,000** | **$845,864** |
+| **Together** | **$35.00** | **$829,000** | **$844,890** |
 
-Why it is $16,864 more: the builders are here for more hours than the boats use. Boats are still charged $35 an hour, but
+Why it is $15,890 more: the builders are here for more hours than the boats use. Boats are still charged $35 an hour, but
 with the time between jobs each hour of building costs the shop close to $39.
 
 How the estimate was made. In US manufacturing, for each $30.94 of pay, employers also spent [$3.40 on required taxes and
@@ -75,8 +78,9 @@ insurance, $4.37 on insurance such as health, and $3.44 on paid leave](https://w
 [$25.84 in May 2025](https://www.bls.gov/OOH/production/welders-cutters-solderers-and-brazers.htm). These are national
 figures. No Oregon wage was found, and retirement pay is left out.
 
-**A lesson for later.** If $35 were the pay itself, taxes and required insurance would add about $91,000, and the $48,000
-profit would become a loss of about $43,000. To pay $35, what would a boat have to cost, and would people still buy it?
+**A lesson for later.** If $35 were the pay itself, taxes and required insurance would add about $91,000 a year. With our
+first prices that meant a loss of about $43,000. With the researched prices the shop would still earn about $140,000, if just
+as many people bought the boats. So can it pay $35? That depends on how many customers a higher price loses.
 
 **One more thing to look at.** The first plan paid the shop for 11,000 hours and used about 10,730 of them to build. That left
 2% for cleaning, training and waiting. With real people, vacations and a busy spring, the builders are here for about
