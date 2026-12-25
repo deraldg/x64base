@@ -1,10 +1,10 @@
 {
   "source": "sqlite/s4style_erp.sqlite",
-  "source_sha256": "3f49a009f7e42f3f479c91f073e0f24f5be8c5bef59dfb30964f0640a8215012",
+  "source_sha256": "ccad0c8bbab892d6a9caa9fcfc3b5960579e0bc12607d01feaf6b343b44ef5df",
   "generator": {
     "company": "Oregon Rain Forest LLC",
     "generator": "generate_orf.py",
-    "generator_version": "1.2",
+    "generator_version": "2.0",
     "seed": "1959",
     "sf": "1",
     "sqlite_version": "3.55.0",
@@ -527,223 +527,6 @@
       ],
       "lmdb_mapsize_mib": 8,
       "feed_sha256": "07d5ff1a11f7aa344255b46d441e8e322795d17f0a8a677e6f7fc96dd1b5a6b2"
-    },
-    "CRHD": {
-      "rows": 12,
-      "module": "PP",
-      "kind": "master",
-      "primary_key": [
-        "ARBPL",
-        "WERKS"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "WERKS"
-          ],
-          "parent": "T001W",
-          "to": [
-            "WERKS"
-          ]
-        }
-      ],
-      "tags": [
-        "ARBPL",
-        "WERKS"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "00c5d92fab7f28e73316120b5f0d68b186899338754490e55acc2fc984dd52d3"
-    },
-    "STKO": {
-      "rows": 14,
-      "module": "PP",
-      "kind": "master",
-      "primary_key": [
-        "STLNR"
-      ],
-      "foreign_keys": [],
-      "tags": [
-        "STLNR"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "b2b817c7ebb66e0fc3c201bfeb43569f2fa9c89f78b6f33ab60212e547368de7"
-    },
-    "MAST": {
-      "rows": 14,
-      "module": "PP",
-      "kind": "master",
-      "primary_key": [
-        "MATNR",
-        "WERKS",
-        "STLAN",
-        "STLNR",
-        "STLAL"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "MATNR",
-            "WERKS"
-          ],
-          "parent": "MARC",
-          "to": [
-            "MATNR",
-            "WERKS"
-          ]
-        },
-        {
-          "from": [
-            "STLNR"
-          ],
-          "parent": "STKO",
-          "to": [
-            "STLNR"
-          ]
-        }
-      ],
-      "tags": [
-        "MATNR",
-        "STLNR"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "ba53d2f8bc481f19185625cdc43496b3a635ae64e1911bf03d1c88b5a7b40f25"
-    },
-    "STPO": {
-      "rows": 75,
-      "module": "PP",
-      "kind": "master",
-      "primary_key": [
-        "STLNR",
-        "POSNR"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "STLNR"
-          ],
-          "parent": "STKO",
-          "to": [
-            "STLNR"
-          ]
-        },
-        {
-          "from": [
-            "IDNRK"
-          ],
-          "parent": "MARA",
-          "to": [
-            "MATNR"
-          ]
-        }
-      ],
-      "tags": [
-        "STLNR",
-        "IDNRK"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "0e81d43e8a7b0620fe30f972e3c125cedb261748424dc1ddda5229ae46bc2519"
-    },
-    "PLKO": {
-      "rows": 14,
-      "module": "PP",
-      "kind": "master",
-      "primary_key": [
-        "PLNNR"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "WERKS"
-          ],
-          "parent": "T001W",
-          "to": [
-            "WERKS"
-          ]
-        }
-      ],
-      "tags": [
-        "PLNNR",
-        "WERKS"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "afdda82eff975d0959d9e32126f2a4bdaa409fcacd911493b36c7ac8a6682074"
-    },
-    "MAPL": {
-      "rows": 14,
-      "module": "PP",
-      "kind": "master",
-      "primary_key": [
-        "MATNR",
-        "WERKS",
-        "PLNTY",
-        "PLNNR",
-        "PLNAL"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "MATNR",
-            "WERKS"
-          ],
-          "parent": "MARC",
-          "to": [
-            "MATNR",
-            "WERKS"
-          ]
-        },
-        {
-          "from": [
-            "PLNNR"
-          ],
-          "parent": "PLKO",
-          "to": [
-            "PLNNR"
-          ]
-        }
-      ],
-      "tags": [
-        "MATNR",
-        "PLNNR"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "63a5b64347f53f803d391d08d7df989e1246474ee55ded7c3d8cb87f8819afc9"
-    },
-    "PLPO": {
-      "rows": 33,
-      "module": "PP",
-      "kind": "master",
-      "primary_key": [
-        "PLNNR",
-        "VORNR"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "PLNNR"
-          ],
-          "parent": "PLKO",
-          "to": [
-            "PLNNR"
-          ]
-        },
-        {
-          "from": [
-            "ARBPL",
-            "WERKS"
-          ],
-          "parent": "CRHD",
-          "to": [
-            "ARBPL",
-            "WERKS"
-          ]
-        }
-      ],
-      "tags": [
-        "PLNNR",
-        "ARBPL"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "bc850431eb878295e47bfde6854e20b884ddfb09795b8a8e5c1dde26601f1607"
     },
     "EINA": {
       "rows": 46,
@@ -1358,223 +1141,6 @@
       "lmdb_mapsize_mib": 8,
       "feed_sha256": "e2a1e1d818930e911c4326e1b8a3d491b87ef69425f590d4bde4b8482025f107"
     },
-    "AUFK": {
-      "rows": 470,
-      "module": "PP",
-      "kind": "transaction",
-      "primary_key": [
-        "AUFNR"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "WERKS"
-          ],
-          "parent": "T001W",
-          "to": [
-            "WERKS"
-          ]
-        }
-      ],
-      "tags": [
-        "AUFNR",
-        "WERKS"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "79718256a12265155a6617e797611d5d8f3df4d41dcb32e2bad3478f1776de7a"
-    },
-    "AFKO": {
-      "rows": 470,
-      "module": "PP",
-      "kind": "transaction",
-      "primary_key": [
-        "AUFNR"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "AUFNR"
-          ],
-          "parent": "AUFK",
-          "to": [
-            "AUFNR"
-          ]
-        },
-        {
-          "from": [
-            "PLNNR"
-          ],
-          "parent": "PLKO",
-          "to": [
-            "PLNNR"
-          ]
-        },
-        {
-          "from": [
-            "STLNR"
-          ],
-          "parent": "STKO",
-          "to": [
-            "STLNR"
-          ]
-        }
-      ],
-      "tags": [
-        "AUFNR",
-        "PLNNR",
-        "STLNR"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "555315ea331edb971fc8f27435bc24d8b65d6b0a5013835e9a70f16861a0f769"
-    },
-    "AFPO": {
-      "rows": 470,
-      "module": "PP",
-      "kind": "transaction",
-      "primary_key": [
-        "AUFNR",
-        "POSNR"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "AUFNR"
-          ],
-          "parent": "AFKO",
-          "to": [
-            "AUFNR"
-          ]
-        },
-        {
-          "from": [
-            "MATNR"
-          ],
-          "parent": "MARA",
-          "to": [
-            "MATNR"
-          ]
-        },
-        {
-          "from": [
-            "KDAUF",
-            "KDPOS"
-          ],
-          "parent": "VBAP",
-          "to": [
-            "VBELN",
-            "POSNR"
-          ]
-        }
-      ],
-      "tags": [
-        "AUFNR",
-        "MATNR",
-        "KDAUF"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "49a83ccecbe9c2f9bf3106e30353aacf9ca948415bfcb3fbf41d9d2736f86973"
-    },
-    "RESB": {
-      "rows": 3342,
-      "module": "PP",
-      "kind": "transaction",
-      "primary_key": [
-        "RSNUM",
-        "RSPOS",
-        "RSART"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "AUFNR"
-          ],
-          "parent": "AFKO",
-          "to": [
-            "AUFNR"
-          ]
-        },
-        {
-          "from": [
-            "MATNR"
-          ],
-          "parent": "MARA",
-          "to": [
-            "MATNR"
-          ]
-        }
-      ],
-      "tags": [
-        "RSNUM",
-        "AUFNR",
-        "MATNR"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "0dd9e2338d09a5b4a037488532c20bb390214b195552d90232869f8515155c32"
-    },
-    "AFVC": {
-      "rows": 1349,
-      "module": "PP",
-      "kind": "transaction",
-      "primary_key": [
-        "AUFPL",
-        "APLZL"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "AUFNR"
-          ],
-          "parent": "AFKO",
-          "to": [
-            "AUFNR"
-          ]
-        },
-        {
-          "from": [
-            "ARBPL",
-            "WERKS"
-          ],
-          "parent": "CRHD",
-          "to": [
-            "ARBPL",
-            "WERKS"
-          ]
-        }
-      ],
-      "tags": [
-        "AUFPL",
-        "AUFNR",
-        "ARBPL"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "eb3f8512115d72a2ed77889ce0c37e917c05c32e7e8ad67c9e1c0477d466a72d"
-    },
-    "AFRU": {
-      "rows": 1327,
-      "module": "PP",
-      "kind": "transaction",
-      "primary_key": [
-        "RUECK",
-        "RMZHL"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "AUFNR"
-          ],
-          "parent": "AFKO",
-          "to": [
-            "AUFNR"
-          ]
-        }
-      ],
-      "tags": [
-        "RUECK",
-        "AUFNR"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "34c0b91a0445fe08430d6aefe0632872916e4a6219e7983fcf821a12f43af91a"
-    },
     "BKPF": {
       "rows": 6625,
       "module": "FI",
@@ -1644,6 +1210,227 @@
       "lmdb_mapsize_mib": 8,
       "feed_sha256": "7715efd8644ebf2fbaf5cd996acfc406fe0dc569461b7e150e64cedce15be432"
     },
+    "ERGS": {
+      "rows": 12,
+      "module": "PP",
+      "kind": "master",
+      "primary_key": [
+        "ERG"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PLANT"
+          ],
+          "parent": "T001W",
+          "to": [
+            "WERKS"
+          ]
+        }
+      ],
+      "tags": [
+        "ERG",
+        "PLANT"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "061e6391f9d018f96ee72623732647649789e635b758719ced588260743435fa"
+    },
+    "BOMS": {
+      "rows": 14,
+      "module": "PP",
+      "kind": "master",
+      "primary_key": [
+        "BOM"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PART",
+            "PLANT"
+          ],
+          "parent": "MARC",
+          "to": [
+            "MATNR",
+            "WERKS"
+          ]
+        }
+      ],
+      "tags": [
+        "BOM",
+        "PART"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "e75317aba65fca76e5a0fc65120b1608fc7213f553831e1cbe9002d67b9f198c"
+    },
+    "BOM_STEPS": {
+      "rows": 33,
+      "module": "PP",
+      "kind": "master",
+      "primary_key": [
+        "BOM",
+        "STEP"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "BOM"
+          ],
+          "parent": "BOMS",
+          "to": [
+            "BOM"
+          ]
+        },
+        {
+          "from": [
+            "ERG"
+          ],
+          "parent": "ERGS",
+          "to": [
+            "ERG"
+          ]
+        }
+      ],
+      "tags": [
+        "BOM",
+        "ERG"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "81701ea329c088085e8338ded9634edeaebed117c4e3f78644b473ff0100b1a5"
+    },
+    "BOM_LINES": {
+      "rows": 75,
+      "module": "PP",
+      "kind": "master",
+      "primary_key": [
+        "BOM",
+        "LINE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "BOM",
+            "STEP"
+          ],
+          "parent": "BOM_STEPS",
+          "to": [
+            "BOM",
+            "STEP"
+          ]
+        },
+        {
+          "from": [
+            "PART"
+          ],
+          "parent": "MARA",
+          "to": [
+            "MATNR"
+          ]
+        }
+      ],
+      "tags": [
+        "BOM",
+        "PART"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "6eba028d34333369dea73b7dba267283f8856e73dbf86a83feb439ac915da626"
+    },
+    "RUNS": {
+      "rows": 470,
+      "module": "PP",
+      "kind": "transaction",
+      "primary_key": [
+        "RUN"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "BOM"
+          ],
+          "parent": "BOMS",
+          "to": [
+            "BOM"
+          ]
+        },
+        {
+          "from": [
+            "SALESORDER",
+            "ORDERLINE"
+          ],
+          "parent": "VBAP",
+          "to": [
+            "VBELN",
+            "POSNR"
+          ]
+        }
+      ],
+      "tags": [
+        "RUN",
+        "BOM",
+        "SALESORDER"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "b5224d45b92c95e55b9eb31f04d6b40afc015cafababd4e907159f0778b3d779"
+    },
+    "RUN_STEPS": {
+      "rows": 1349,
+      "module": "PP",
+      "kind": "transaction",
+      "primary_key": [
+        "RUN",
+        "STEP"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "RUN"
+          ],
+          "parent": "RUNS",
+          "to": [
+            "RUN"
+          ]
+        }
+      ],
+      "tags": [
+        "RUN"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "241faaebc47d6c9e44130df72c634aa96be2d55db15b142c98480305c1bc2931"
+    },
+    "RUN_PARTS": {
+      "rows": 3342,
+      "module": "PP",
+      "kind": "transaction",
+      "primary_key": [
+        "RUN",
+        "LINE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "RUN"
+          ],
+          "parent": "RUNS",
+          "to": [
+            "RUN"
+          ]
+        },
+        {
+          "from": [
+            "PART"
+          ],
+          "parent": "MARA",
+          "to": [
+            "MATNR"
+          ]
+        }
+      ],
+      "tags": [
+        "RUN",
+        "PART"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "b84745fae967f87539e54d4c719b99db7f873b440eef2049e1301b2c12947789"
+    },
     "TVTWT": {
       "rows": 3,
       "module": "SD",
@@ -1684,13 +1471,11 @@
       "foreign_keys": [
         {
           "from": [
-            "PPAUFNR",
-            "PPPOSNR"
+            "PPAUFNR"
           ],
-          "parent": "AFPO",
+          "parent": "RUNS",
           "to": [
-            "AUFNR",
-            "POSNR"
+            "RUN"
           ]
         }
       ],
@@ -1790,5 +1575,5 @@
       "feed_sha256": "517d69208a0dfc5ebd6e42a69e9cd6ded0adfe7e5489330115fa70ce209d0512"
     }
   },
-  "feeds_sha256": "f69a1d4a0fe99812628849229564f14fb35197ea5a78ac71d21f8bda0af03cb3"
+  "feeds_sha256": "a2c874630647b7fd95f0259bf1fd70c5aea4b7f2c71d9181a1be75f6fb5534b5"
 }
