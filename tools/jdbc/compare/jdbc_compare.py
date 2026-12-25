@@ -27,6 +27,10 @@ no column types, so for it the outcome, the row count and the cells are compared
 A value may be written differently and still be the same value. RULES below names
 every such rule, and the summary counts how often each was used. Anything else must
 be listed in accepted_differences.csv with its reason, or the run fails.
+
+Writes are not asked here. The driver's own WriteTest runs the write.* and txn.* probes
+against scratch copies and holds each to what probes.psd1 wants from ODBC; its report
+is read into the same summary, and a failed or skipped test fails the run.
 """
 from __future__ import annotations
 
@@ -41,6 +45,7 @@ import shutil
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 from collections import Counter
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -339,6 +344,22 @@ def judge(odbc, sides, accepted, wrong=()):
     return lines, used, compared, bad
 
 
+def judge_writes(suite):
+    """(counts line, problems) from the JUnit report of the driver's write tests. A
+    skipped test proves nothing, so it is a problem, and so is a run of none."""
+    n = {k: int(suite.get(k, 0)) for k in ("tests", "failures", "errors", "skipped")}
+    lines = []
+    for case in suite.iter("testcase"):
+        for problem in case:
+            if problem.tag in ("failure", "error", "skipped"):
+                message = " ".join((problem.get("message") or "").split())[:200]
+                lines.append(f"DIFFERENT jdbc write test {case.get('name')}: {problem.tag} {message}".rstrip())
+    if not lines and (n["tests"] == 0 or n["failures"] + n["errors"] + n["skipped"]):
+        lines.append(f"DIFFERENT jdbc write tests: the report counts {n}")
+    failed = n["failures"] + n["errors"]
+    return f"WRITES jdbc {n['tests']} tests, {failed} failed, {n['skipped']} skipped", lines
+
+
 def hashes(folder: Path):
     return {p.relative_to(folder).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in sorted(folder.rglob("*")) if p.is_file()}
@@ -372,10 +393,14 @@ def run(a):
     if changed:
         bad += 1
         lines.append("DIFFERENT the read-only server changed table files: " + ", ".join(changed[:5]))
+    writes, problems = judge_writes(ET.parse(a.writes).getroot())
+    bad += len(problems)
+    lines += problems
     count = Counter(line.split(" ", 1)[0] for line in lines)
     ok = bad == 0
     text = ["JDBC_COMPARE v1", f"ODBC inspection: gate {report['Gate']}, {len(wrong)} probe(s) failed of {len(report['Probes'])}",
             f"COMPARED jdbc {compared['jdbc']} questions, {used['cells jdbc']} cells; cli {compared['cli']} questions, {used['cells cli']} cells",
+            writes,
             *(f"RULE {k}: {used[k]} cells -- {v}" for k, v in RULES.items()),
             *sorted(lines),
             f"RESULT different {count['DIFFERENT']}, accepted {count['ACCEPTED']}, closed {count['CLOSED']}",
@@ -422,6 +447,15 @@ def self_test():
         (parse_cli("? JCMP-BEGIN-a\nID\n7 | x\n1 row(s) selected\nJCMP-END-a", ["a"])["a"]["Rows"], [["7", "x"]]),
         (parse_cli("JCMP-BEGIN-a\nSQLSEL: no\nJCMP-END-a", ["a"])["a"]["Rc"], "SQL_ERROR"),
     ]
+    suite = lambda body, **k: judge_writes(ET.fromstring(
+        "<testsuite " + " ".join(f'{n}="{v}"' for n, v in {"tests": 1, "failures": 0, "errors": 0, "skipped": 0, **k}.items()) + f">{body}</testsuite>"))[1]
+    checks += [
+        (suite('<testcase name="a"/>'), []),
+        (len(suite("", tests=0)), 1),                                          # no test is never a pass
+        (len(suite('<testcase name="a"><skipped/></testcase>', skipped=1)), 1),
+        (suite('<testcase name="a"><failure message="x  y"/></testcase>', failures=1), ["DIFFERENT jdbc write test a: failure x y"]),
+        (len(suite('<testcase name="a"/>', errors=1)), 1),
+    ]
     bad = [(i, got, want) for i, (got, want) in enumerate(checks) if got != want]
     for b in bad:
         print("self-test FAIL", *b)
@@ -435,7 +469,7 @@ def main():
     for n, h in (("work", "scratch folder"), ("probes", "probes.psd1 as JSON"), ("oracle", "cascade_oracle.json"),
                  ("run", "the ODBC inspection's run folder"),
                  ("report", "the ODBC inspection's JSON report"), ("sqld", "x64base_sqld"), ("host", "sqld_test_host"),
-                 ("cli", "dottalkpp"), ("summary", "file to write"), ("java-home", "JDK 11 or newer (default: PATH)")):
+                 ("cli", "dottalkpp"), ("writes", "JUnit XML of the write tests"), ("summary", "file to write"), ("java-home", "JDK 11 or newer (default: PATH)")):
         p.add_argument("--" + n, type=Path, help=h)
     p.add_argument("--accepted", type=Path, default=HERE / "accepted_differences.csv")
     a = p.parse_args()

@@ -20,11 +20,13 @@
   3. jdbc_compare.py compiles the JDBC driver from the tree, starts a scratch
      x64base_sqld over the same tables (own login catalog, own port, read-only),
      asks it the same questions over JDBC, asks the CLI, and compares.
+  4. Runs the JDBC driver's write tests (WriteTest in bindings/jdbc, the write.* and
+     txn.* probes) against a second scratch server that writes only to its own copies.
   Nothing is installed. The house server on port 8766, its config and the house
   login catalog are not used. Every table read is a copy.
 
   Needs what the ODBC regression needs, a JDK 11 or newer (JAVA_HOME or PATH),
-  and .\build.ps1 -WithTests, which makes x64base_sqld and sqld_test_host.
+  Maven (mvn on PATH), and .\build.ps1 -WithTests, which makes x64base_sqld and sqld_test_host.
 
   The summary is deleted first and written last, so a summary on disk belongs to
   a run that finished. Its last line is JDBC_COMPARE_VERDICT: PASS or FAIL.
@@ -82,6 +84,8 @@ if (-not (Test-Path $py)) { Stop-NotRun "$py is missing; run .\make_venv.ps1" }
 $javaHome = @()
 if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME 'bin'))) { $javaHome = @('--java-home', $env:JAVA_HOME) }
 elseif (-not (Get-Command javac -ErrorAction SilentlyContinue)) { Stop-NotRun 'no JDK: set JAVA_HOME or put javac on PATH' }
+$mvn = Get-Command mvn -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $mvn) { Stop-NotRun 'no Maven: put mvn on PATH' }
 # A server older than its source would be compared as if it were today's.
 $newest = Get-ChildItem (Join-Path $root 'src/sqld'), (Join-Path $root 'src/session'), (Join-Path $root 'src/cli/sqlsel_statement.cpp') -Recurse -File -Include *.cpp, *.hpp |
           Sort-Object LastWriteTimeUtc | Select-Object -Last 1
@@ -120,6 +124,38 @@ Remove-Item $tables -ErrorAction SilentlyContinue
   -ProbeFile (Join-Path $WorkDir 'tables.psd1') -OutJson $tables -KeepRows 1000000
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $tables)) { Stop-NotRun 'the whole-table read over ODBC failed' }
 
+Write-Host '==== the JDBC write tests, on scratch copies ===='
+# A copy of the test project, so its output and its scratch tables stay in this work folder.
+$tests = Join-Path $WorkDir 'write-tests'
+if (Test-Path $tests) { Remove-Item -LiteralPath $tests -Recurse -Force }
+$project = Join-Path $tests 'bindings/jdbc'
+$ext = if ($onWin) { '.exe' } else { '' }
+$odbcBin = Join-Path $OdbcBuildDir $(if ($onWin) { 'Release' } else { '.' })
+New-Item -ItemType Directory -Force (Join-Path $project 'target'), (Join-Path $tests 'tools/odbc_inspect'),
+  (Join-Path $tests 'build/Release'), (Join-Path $tests 'build-odbc-inspect/Release') | Out-Null
+Copy-Item (Join-Path $root 'bindings/jdbc/pom.xml') $project
+Copy-Item (Join-Path $root 'bindings/jdbc/src') $project -Recurse
+Copy-Item (Join-Path $inspect 'probes.psd1') (Join-Path $tests 'tools/odbc_inspect')
+# The names ScratchHost.java looks for, on every platform.
+$programs = [ordered]@{
+  $sqld = 'build/Release/x64base_sqld.exe'; $testHost = 'build/Release/sqld_test_host.exe'
+  (Join-Path $odbcBin "odbc_inspect_fixture$ext") = 'build-odbc-inspect/Release/odbc_inspect_fixture.exe'
+  (Join-Path $odbcBin "jdbc_fixture$ext") = 'bindings/jdbc/target/fixture.exe'
+}
+foreach ($p in $programs.Keys) {
+  if (-not (Test-Path $p)) { Stop-NotRun "$p is missing; run this without -SkipBuild" }
+  Copy-Item $p (Join-Path $tests $programs[$p])
+}
+$oldRoot = $env:X64BASE_JDBC_BUILD_ROOT
+$env:X64BASE_JDBC_BUILD_ROOT = (Resolve-Path $tests).Path
+try {
+  & $mvn.Source '-B' '-ntp' '-f' (Join-Path $project 'pom.xml') 'test' '-Dtest=WriteTest' 2>&1 |
+    Out-File (Join-Path $WorkDir 'write-tests.log')
+} finally { $env:X64BASE_JDBC_BUILD_ROOT = $oldRoot }
+# A failed test is a difference, which jdbc_compare.py reports. No report is no run.
+$writes = Join-Path $project 'target/surefire-reports/TEST-org.x64base.jdbc.WriteTest.xml'
+if (-not (Test-Path $writes)) { Stop-NotRun "the write tests gave no report; read $(Join-Path $WorkDir 'write-tests.log')" }
+
 Write-Host '==== JDBC and the CLI, then the comparison ===='
-& $py $compare run --work $WorkDir --probes $probeJson --run $run --report $report.FullName --sqld $sqld --host $testHost --cli $CliExe --summary $Summary @javaHome
+& $py $compare run --work $WorkDir --probes $probeJson --run $run --report $report.FullName --sqld $sqld --host $testHost --cli $CliExe --writes $writes --summary $Summary @javaHome
 exit $LASTEXITCODE

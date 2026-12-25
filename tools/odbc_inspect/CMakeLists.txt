@@ -54,6 +54,14 @@ target_compile_definitions(odbc_inspect_fixture PRIVATE DOTTALK_HAS_XINDEX=1 DOT
   NOMINMAX _CRT_SECURE_NO_WARNINGS)
 set_property(TARGET odbc_inspect_fixture PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
 
+# The tables of the JDBC driver's live tests (AIF-196; REGRESSION RUN JDBC_COMPARE).
+add_executable(jdbc_fixture "${ODBC_INSPECT_ROOT}/bindings/jdbc/src/test/fixtures/fixture.cpp")
+target_link_libraries(jdbc_fixture PRIVATE xbase memo xindex x64base_session)
+target_compile_features(jdbc_fixture PRIVATE cxx_std_20)
+target_include_directories(jdbc_fixture PRIVATE "${CMAKE_BINARY_DIR}/generated" "${ODBC_INSPECT_ROOT}" "${ODBC_INSPECT_ROOT}/include")
+target_compile_definitions(jdbc_fixture PRIVATE $<TARGET_PROPERTY:odbc_inspect_fixture,COMPILE_DEFINITIONS>)
+set_property(TARGET jdbc_fixture PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
+
 # Regression gate: the probe matrix passes or fails against probes.psd1.
 # Uses 64-bit PowerShell 7 (the driver is x64-only).
 set(ODBC_INSPECT_PWSH "C:/Program Files/PowerShell/7/pwsh.exe" CACHE FILEPATH "64-bit pwsh for the probe matrix")

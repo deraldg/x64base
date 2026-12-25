@@ -132,9 +132,15 @@ stops the server when that input closes.
   `tools/odbc_inspect/probes.psd1`. The ODBC driver passes them on the keyed tables too
   (`Invoke-OdbcInspection.ps1 -Keyed -Only 'write.*'`).
 - **Two known differences**, both from the server's rules. `write.foreign-format-*`
-  (dBASE and VFP tables) answers `55000`, where ODBC says `0A000`. A binary memo cannot
-  be written: ODBC does it with a bound binary value, which XWP does not carry, so the
-  answer stays `0A000`. A native BLOB field takes bytes as the literal `X'00FF'`.
+  (dBASE and VFP tables) answers `55000`, where ODBC says `0A000`. A binary value in a
+  WHERE clause answers `42000`, where ODBC says `07006`. A binary memo CAN be written:
+  the driver sends the bytes as the literal `X'00FF'` (corrected 2026-12-25; this page
+  first said `0A000`).
+- **Text values go as one quoted literal**, every `'` and every `\` doubled. The form
+  `'a' + CHR(13) + 'b'` costs time in the square of its length: a memo of 3,000 line
+  breaks took 24 seconds and one of 10,000 ended the session.
+- **The gate.** `REGRESSION RUN JDBC_COMPARE` runs `WriteTest` and fails on a failed or
+  skipped test.
 - **Generated keys.** Outside a transaction an INSERT answers with its keys. Inside one
   the key does not exist until commit, and the server says so with warning `01000`
   (XWP 7.12). `getGeneratedKeys` is then an empty result, not a guess.
