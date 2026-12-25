@@ -14,6 +14,7 @@
 #include "xbase/code_page.hpp"
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <variant>
@@ -115,6 +116,10 @@ public:
     // client that sends Unicode text to compare with it. Throws as
     // describe_table does for a name that is no table here.
     xbase::codepage::TablePage text_page(const std::string& table) const;
+    // The page of the table the statement names after UPDATE, FROM, INTO or JOIN;
+    // nothing when it names none that opens, or several whose pages differ. Used by
+    // the ODBC driver for its parameters and by x64base_sqld for its SQL text.
+    std::optional<xbase::codepage::TablePage> statement_page(const std::string& sql) const;
     // WM-7b (AIF-177, s4.2). Manual-commit mode: the first DML statement with
     // no transaction open begins one in this connection's context; SELECTs
     // before it read committed truth. Turning manual mode off is the driver's

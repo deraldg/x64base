@@ -29,6 +29,7 @@
 #include "cdx/cdx.hpp"                  // XWP 1.4: a CDX tag directory for META kind 4
 #include "xbase/formats/cdx.gen.hpp"
 #include "xwp/xwp_net.hpp"
+#include "sqld_text.hpp"
 #include "sqld_values.hpp"
 #include "dottalk/version.hpp"   // the server's version label, same rule as the engine's
 
@@ -238,6 +239,41 @@ bool has_state(const std::optional<xwp::Error>& e, const char* state) { return e
 
 // ------------------------------------------------------------------ value mapping
 
+// AIF-196: accented text in a statement, as the bytes of the tables it names.
+void text_checks() {
+    using namespace sqld::text;
+    xbase::codepage::TablePage win;                        // 1252, no override
+    xbase::codepage::TablePage dos; dos.page = 850; dos.source = xbase::codepage::Source::Header;
+    xbase::codepage::TablePage forced; forced.page = 1250; forced.source = xbase::codepage::Source::Override;
+    const std::string w = "'Zo\xEB'", d = "'Zo\x89'", u = "'Zo\xC3\xAB'";
+    const auto is = [](const std::string& got, const std::string& want, const char* what) {
+        check(got == want, std::string("accented text: ") + what + (got == want ? "" : " (got " + got + ")"));
+    };
+    const std::string q = "SELECT * FROM t WHERE ";
+    is(for_tables(q + "N = 'Zoe'", win), q + "N = 'Zoe'", "plain ASCII is untouched");
+    is(for_tables(q + "N = " + u, win), q + "N  IN (" + w + ", " + u + ")", "= asks for both forms");
+    is(for_tables(q + "N = " + u, dos), q + "N  IN (" + d + ", " + u + ")", "= in a DOS 850 table");
+    is(for_tables(q + "N <> " + u + " AND ID=1", win), q + "N  NOT IN (" + w + ", " + u + ") AND ID=1", "<> excludes both forms");
+    is(for_tables(q + "N != " + u, win), q + "N  NOT IN (" + w + ", " + u + ")", "!= excludes both forms");
+    is(for_tables(q + "N IN ('Ann', " + u + ")", win), q + "N IN ('Ann', " + w + ", " + u + ")", "an IN list gets both forms");
+    is(for_tables(q + "N LIKE " + u, win), q + "(N LIKE " + w + " OR N LIKE " + u + ")", "LIKE");
+    is(for_tables(q + "ID=1 AND t.N NOT LIKE " + u, win), q + "ID=1 AND (t.N NOT LIKE " + w + " AND t.N NOT LIKE " + u + ")", "NOT LIKE");
+    is(for_tables(q + "N = ('O' + CHR(39) + " + u + ")", win),
+       q + "N  IN (('O' + CHR(39) + " + w + "), ('O' + CHR(39) + " + u + "))", "a value a driver wrote in pieces");
+    is(for_tables(q + "N >= " + u, dos), q + "N >= " + d, ">= takes the page's bytes");
+    is(for_tables(q + "N >= " + u, win), q + "N >= " + u, ">= in a 1252 table stays as sent");
+    is(for_tables(q + "N >= '\xC5\x81'", forced), q + "N >= '\xA3'", ">= under a .cpg override");
+    is(for_tables(q + "N = '\xE6\x97\xA5'", win), q + "N = '\xE6\x97\xA5'", "a character the page does not have stays UTF-8");
+    is(for_tables("SELECT N AS \"Pr\xC3\xA9nom\" FROM t", dos), "SELECT N AS \"Pr\xC3\xA9nom\" FROM t", "a quoted name is no value");
+    is(for_tables("SELECT " + u + ", (" + u + ") FROM (SELECT " + u + " AS X FROM t WHERE N = " + u + ") s WHERE X >= " + u + " ORDER BY " + u, dos),
+       "SELECT " + u + ", (" + u + ") FROM (SELECT " + u + " AS X FROM t WHERE N  IN (" + d + ", " + u + ")) s WHERE X >= " + d + " ORDER BY " + u,
+       "column lists and ORDER BY stay as sent");
+    is(for_tables(q + "N = 'Zo\xC3\xAB", win), q + "N = 'Zo\xC3\xAB", "an unclosed quote is left for the parser");
+    const std::string up = "UPDATE t SET N = 'where " + u.substr(1) + " WHERE N = " + u;
+    is(for_tables(up, win, where_at(up)), "UPDATE t SET N = 'where " + u.substr(1) + " WHERE N  IN (" + w + ", " + u + ")",
+       "an UPDATE's stored value is left alone");
+}
+
 void value_checks() {
     using namespace sqld::values;
     std::string d;
@@ -299,6 +335,7 @@ int main(int argc, char** argv) {
 #endif
     const std::string exe = argv[1];
     value_checks();
+    text_checks();
 
     std::random_device rd;
     const fs::path root = fs::temp_directory_path() / ("sqld_smoke_" + std::to_string(rd()) + std::to_string(rd()));
@@ -354,6 +391,7 @@ int main(int argc, char** argv) {
         page("forced", 0x03, "\xA3\xF3" "d\x9F", "1250");
         std::string big(200000, 'x');
         for (std::size_t i = 0; i < big.size(); i += 1000) big[i] = static_cast<char>('A' + (i / 1000) % 26);
+        big.replace(0, 5, "caf\xC3\xA9");   // memo text is UTF-8 in every table
         memo_table(db, "notes", big);
         table(db / "blankd.dbf", {{"ID", 'N', 4, 0}, {"D", 'D', 8, 0}}, {{"1", "20260101"}, {"2", ""}});
         table(db / "moments.dbf", {{"ID", 'N', 4, 0}, {"MOMENT", 'T', 8, 0}},
@@ -557,6 +595,31 @@ int main(int argc, char** argv) {
                 }
                 auto forced = c.query("SELECT NAME FROM forced");
                 check(forced.rows.size() == 1 && forced.rows[0][0].text == "\xC5\x81\xC3\xB3" "d\xC5\xBA", "text by the .cpg override");
+                // AIF-196: a search finds the row whichever bytes the table holds.
+                const auto found = [&](const std::string& from, const char* want) {
+                    auto a = c.query("SELECT COUNT(*) FROM " + from);
+                    const bool ok = a.rows.size() == 1 && (a.rows[0][0].text == want || std::to_string(a.rows[0][0].i) == want);
+                    check(ok, "accented search: " + from + " counts " + want + (a.error ? " (" + a.error->state + " " + a.error->message + ")" : std::string()));
+                };
+                found("cust WHERE NAME = 'Zo\xC3\xAB'", "1");
+                found("cust WHERE NAME = ('Zo' + '\xC3\xAB')", "1");
+                found("cust WHERE NAME <> 'Zo\xC3\xAB'", "2");
+                found("cust WHERE NAME IN ('Ann', 'Zo\xC3\xAB')", "2");
+                found("cust WHERE NAME LIKE '%\xC3\xAB%'", "1");
+                found("cust WHERE NAME NOT LIKE '%\xC3\xAB%'", "2");
+                found("cust WHERE NAME = '\xE6\x97\xA5'", "0");
+                for (const std::string t : {"dos", "utf"}) {
+                    found(t + " WHERE NAME = 'Guaran\xC3\xA1'", "1");
+                    found(t + " WHERE NAME <> 'Guaran\xC3\xA1'", "0");
+                    found(t + " WHERE NAME LIKE 'Guaran\xC3\xA1%'", "1");
+                }
+                for (const char* t : {"cust WHERE ID = 2", "dos", "utf", "forced"}) {
+                    auto a = c.query(std::string("SELECT 'Zo\xC3\xAB', NAME FROM ") + t);
+                    check(a.rows.size() == 1 && a.rows[0][0].text == "Zo\xC3\xAB",
+                          std::string("an accented constant comes back as sent: ") + t + (a.rows.empty() ? "" : " (got " + a.rows[0][0].text + ")"));
+                }
+                found("forced WHERE NAME = '\xC5\x81\xC3\xB3" "d\xC5\xBA'", "1");
+                found("notes WHERE NOTES LIKE 'caf\xC3\xA9%'", "1");
                 auto r = c.query("SELECT ID, NAME, BORN, ACTIVE, AMT FROM cust ORDER BY ID");
                 check(r.ready && r.rows.size() == 2 && r.complete && r.complete->more == 1, "first batch is 2 rows, more=1");
                 check(r.cols.size() == 5 && r.cols[0].jdbc_type == xwp::jdbc::BIGINT && r.cols[1].jdbc_type == xwp::jdbc::CHAR &&
@@ -789,6 +852,14 @@ int main(int argc, char** argv) {
                         v.bye();
                     }
                 }
+                // AIF-196: UPDATE and DELETE reach the rows an accented search finds, and no other.
+                c.query("UPDATE cust SET NAME = 'Zo\xC3\xAB' WHERE ID = 1");
+                auto acc = c.query("UPDATE cust SET NAME = 'Anna' WHERE NAME = 'Zo\xC3\xAB' AND ID = 1");
+                check(acc.ready && !acc.error && acc.complete && acc.complete->rows_sent == 1 && name_of(1) == "Anna",
+                      "UPDATE .. WHERE an accented name changes its row" + (acc.error ? " (" + acc.error->state + " " + acc.error->message + ")" : std::string()));
+                auto accd = c.query("DELETE FROM cust WHERE NAME = 'Zo\xC3\xAB' AND ID = 1");
+                check(accd.ready && !accd.error && accd.complete && accd.complete->rows_sent == 0 && name_of(1) == "Anna",
+                      "DELETE .. WHERE an accented name leaves other rows");
                 c.query("UPDATE cust SET NAME = 'Anna' WHERE ID = 1");
                 auto pku = c.query("UPDATE cust SET ID = 7 WHERE ID = 1");
                 check(pku.ready && pku.error.has_value(), "UPDATE of the primary key itself is refused (" +
