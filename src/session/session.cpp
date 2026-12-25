@@ -685,6 +685,43 @@ static std::unordered_map<std::string, std::string> stored_captions(
 xbase::codepage::TablePage Session::text_page(const std::string& table) const {
     return xbase::codepage::table_page(table_path(table).string());
 }
+std::optional<xbase::codepage::TablePage> Session::statement_page(const std::string& sql) const {
+    std::optional<xbase::codepage::TablePage> page;
+    std::vector<std::string> words;
+    std::string word;
+    const auto flush=[&]{ if(!word.empty()) { words.push_back(word); word.clear(); } };
+    for(size_t i=0;i<sql.size();++i) {
+        const char c=sql[i];
+        if(c=='\'') {                      // a literal is one word that names nothing
+            flush();
+            while(++i<sql.size() && sql[i]!='\'') {}
+            words.push_back("'");
+        } else if(c=='"') {                // a quoted name keeps its spaces
+            flush();
+            while(++i<sql.size() && sql[i]!='"') word+=sql[i];
+            flush();
+        } else if(std::isalnum(static_cast<unsigned char>(c)) || c=='_' || c=='$' || c=='.' || c=='/') word+=c;
+        else { flush(); if(c==',' || c=='(' || c==')') words.push_back(std::string(1,c)); }
+    }
+    flush();
+    const auto upper=[](std::string s){ for(auto& c:s) c=char(std::toupper(static_cast<unsigned char>(c))); return s; };
+    const auto add=[&](const std::string& name) {
+        xbase::codepage::TablePage found;
+        try { found=text_page(name); } catch(const std::exception&) { return true; }
+        const bool forced=found.source==xbase::codepage::Source::Override;
+        if(page && (page->page!=found.page || forced!=(page->source==xbase::codepage::Source::Override))) return false;
+        page=found; return true;
+    };
+    bool in_from=false;
+    for(size_t i=0;i<words.size();++i) {
+        const auto w=upper(words[i]);
+        const bool names=w=="UPDATE" || w=="INTO" || w=="JOIN" || w=="FROM";
+        if(w=="FROM") in_from=true;
+        else if(w=="WHERE" || w=="GROUP" || w=="ORDER" || w=="HAVING" || w=="SELECT") in_from=false;
+        if((names || (in_from && w==",")) && i+1<words.size() && words[i+1]!="(" && !add(words[i+1])) return std::nullopt;
+    }
+    return page;
+}
 std::vector<FieldInfo> Session::describe_table(const std::string& name) {
     const auto path = table_path(name);
     xbase::DbArea area;

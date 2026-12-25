@@ -2280,45 +2280,6 @@ std::string new_wide_prefix();
 // a client that finds a row again by its old values (Access, .NET's command
 // builder) depended on that.
 //
-// The page of the table the statement names after UPDATE, FROM, INTO or JOIN;
-// nothing when it names none that opens, or several whose pages differ.
-std::optional<xbase::codepage::TablePage> statement_page(const x64odbc::Session& session, const std::string& sql) {
-    std::optional<xbase::codepage::TablePage> page;
-    std::vector<std::string> words;
-    std::string word;
-    const auto flush=[&]{ if(!word.empty()) { words.push_back(word); word.clear(); } };
-    for(size_t i=0;i<sql.size();++i) {
-        const char c=sql[i];
-        if(c=='\'') {                      // a literal is one word that names nothing
-            flush();
-            while(++i<sql.size() && sql[i]!='\'') {}
-            words.push_back("'");
-        } else if(c=='"') {                // a quoted name keeps its spaces
-            flush();
-            while(++i<sql.size() && sql[i]!='"') word+=sql[i];
-            flush();
-        } else if(std::isalnum(static_cast<unsigned char>(c)) || c=='_' || c=='$' || c=='.' || c=='/') word+=c;
-        else { flush(); if(c==',' || c=='(' || c==')') words.push_back(std::string(1,c)); }
-    }
-    flush();
-    const auto upper=[](std::string s){ for(auto& c:s) c=char(std::toupper(static_cast<unsigned char>(c))); return s; };
-    const auto add=[&](const std::string& name) {
-        xbase::codepage::TablePage found;
-        try { found=session.text_page(name); } catch(const std::exception&) { return true; }
-        const bool forced=found.source==xbase::codepage::Source::Override;
-        if(page && (page->page!=found.page || forced!=(page->source==xbase::codepage::Source::Override))) return false;
-        page=found; return true;
-    };
-    bool in_from=false;
-    for(size_t i=0;i<words.size();++i) {
-        const auto w=upper(words[i]);
-        const bool names=w=="UPDATE" || w=="INTO" || w=="JOIN" || w=="FROM";
-        if(w=="FROM") in_from=true;
-        else if(w=="WHERE" || w=="GROUP" || w=="ORDER" || w=="HAVING" || w=="SELECT") in_from=false;
-        if((names || (in_from && w==",")) && i+1<words.size() && words[i+1]!="(" && !add(words[i+1])) return std::nullopt;
-    }
-    return page;
-}
 bool bind_markers(Handle& h, const Handle& dbc, std::string& sql, ByteValues& bytes) {
     const auto markers=marker_positions(sql);
     if (markers.empty()) return true;
@@ -2346,7 +2307,7 @@ bool bind_markers(Handle& h, const Handle& dbc, std::string& sql, ByteValues& by
             // the store step picks the bytes by the target column (memo UTF-8,
             // C field its table's code page); the SQL carries a token for it.
             // Anywhere else (a WHERE, a number, a date) the value is the code
-            // page of the statement's table (DQ-0243, statement_page), or the
+            // page of the statement's table (DQ-0243, Session::statement_page), or the
             // ANSI code page when that is not one page.
             // Only a marker that IS the stored value -- after '=' / '(' / ',' and
             // before ',' / ')' / the WHERE / the end -- carries the token; one
@@ -2383,7 +2344,7 @@ bool bind_markers(Handle& h, const Handle& dbc, std::string& sql, ByteValues& by
                 from=markers[i]+1;
                 continue;
             }
-            if (!page_asked) { page=statement_page(*dbc.session,sql); page_asked=true; }
+            if (!page_asked) { page=dbc.session->statement_page(sql); page_asked=true; }
             const bool utf8_ok=x64text::utf16_to_utf8(v.wide,w.utf8);
             if (page && xbase::codepage::supported(page->page))
                 w.ansi_ok=utf8_ok && xbase::codepage::encode(page->page,w.utf8,w.ansi);
