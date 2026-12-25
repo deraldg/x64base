@@ -77,10 +77,10 @@ const ecosystem = [
     icon: BarChart3
   },
   {
-    title: "ODBC Driver",
+    title: "ODBC and JDBC Drivers",
     href: "/products/odbc",
-    desc: "Excel, Access, LibreOffice Base and .NET read and write x64base tables through standard ODBC, read-only unless the connection asks for ACCESS=READWRITE. Two permanent flavors from one source: nolmdb keeps indexes in files and never loads LMDB; lmdb has LMDB built in and keeps every tag current inside the commit.",
-    state: { label: "pre-release / proof-gated; Windows x64, no installer", stateIn: "GitHub releases", href: "https://github.com/deraldg/x64base/releases" },
+    desc: "Other programs use x64base tables through two standard doors. ODBC: Excel, Access, LibreOffice Base and .NET read and write, read-only unless the connection asks for ACCESS=READWRITE. JDBC: Java programs connect through the x64base SQL server and run read-only queries. One regression test asks both drivers and the command line the same questions and compares every answer.",
+    state: { label: "ODBC: pre-release for Windows and Linux, no installer. JDBC: experimental, read-only, built from source", stateIn: "the drivers page", href: "/products/odbc" },
     icon: Plug
   },
   {
@@ -202,17 +202,35 @@ const startPoints = [
   }
 ];
 
-// Written by hand, unlike the derived cards it sits beside (owner, 2026-12-22:
-// an Android/ARM notice under the ODBC "Binding surface" card). It opens a
-// milestone page and has no developer-manual chapter, so it can't be a row in the
-// engine tree's home_cards_v1.csv. If it gets a chapter, add the row and delete this.
-const androidNotice = {
-  kicker: "Platform",
-  title: "x64base on Android and ARM",
-  text: "The engine and the DotTalk++ shell run natively on a 64-bit ARM Android phone, inside Termux, and gave correct answers to all 23 queries of a TPC-H-derived check.",
-  href: "/docs/engine/android-native-milestone",
-  linkLabel: "Android milestone"
-};
+// Written by hand, unlike the derived cards they sit beside. Each opens a site page
+// and has no developer-manual chapter, so it can't be a row in the engine tree's
+// home_cards_v1.csv. If one gets a chapter, add the row and delete it here.
+//   - JDBC and ODBC (owner, 2026-12-25): one shared product card in `ecosystem`
+//     above, but a recent event each, here and in the News ledger.
+//   - Android/ARM (owner, 2026-12-22).
+const pageNotices = [
+  {
+    kicker: "Driver, 2026-12-25",
+    title: "A JDBC driver for Java",
+    text: "Java programs can connect to the x64base SQL server, run read-only queries and list tables, columns and keys. On Linux and Windows its answers match the ODBC driver and the command line, apart from 12 explained differences.",
+    href: "/products/odbc#jdbc-the-java-driver",
+    linkLabel: "JDBC driver"
+  },
+  {
+    kicker: "Driver, 2026-12-24",
+    title: "ODBC driver 0.3.13",
+    text: "Money is worked out in exact decimals, a repeated key or a division by zero is refused instead of saved, and a quoted column name now means the column. For Windows and Linux.",
+    href: "/products/odbc#new-from-0310-to-0313",
+    linkLabel: "ODBC driver"
+  },
+  {
+    kicker: "Platform",
+    title: "x64base on Android and ARM",
+    text: "The engine and the DotTalk++ shell run natively on a 64-bit ARM Android phone, inside Termux, and gave correct answers to all 23 queries of a TPC-H-derived check.",
+    href: "/docs/engine/android-native-milestone",
+    linkLabel: "Android milestone"
+  }
+];
 
 export default function HomePage() {
   return (
@@ -339,16 +357,16 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* New in x64base: DERIVED from the engine tree (lib/home-cards.ts), except the
-          Android notice (androidNotice above). Do not add a card here by hand; add a row to docs/manuals/anchors/home_cards_v1.csv
+      {/* New in x64base: DERIVED from the engine tree (lib/home-cards.ts), except
+          pageNotices above. Do not add a card here by hand; add a row to docs/manuals/anchors/home_cards_v1.csv
           in the engine tree, give it a manual chapter, and re-derive. */}
       <section aria-labelledby="new-in-x64base" className="rounded-lg border border-border bg-card/40 p-5">
         <p className="font-mono text-xs uppercase tracking-wide text-brand">New in x64base</p>
         <h2 id="new-in-x64base" className="mt-2 text-2xl font-semibold tracking-tight">
-          Recently landed, each with its chapter or milestone page.
+          Recently landed, each with its chapter or page.
         </h2>
         <p className="mt-2 text-sm leading-6 text-muted">
-          Each card opens its developer-manual chapter, or its milestone page. The dated record, with the commits behind
+          Each card opens its developer-manual chapter, or its page on this site. The dated record, with the commits behind
           each item, is in <Link href="/news" className="font-semibold text-brand hover:underline">News</Link>.
         </p>
         <div className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -366,17 +384,20 @@ export default function HomePage() {
               </span>
             </a>
           ))}
-          <Link
-            href={androidNotice.href}
-            className="group rounded-lg border border-border bg-card/70 p-5 shadow-soft transition hover:border-brand/60 hover:bg-card/90"
-          >
-            <p className="font-mono text-xs text-muted">{androidNotice.kicker}</p>
-            <h3 className="mt-2 text-lg font-semibold tracking-tight">{androidNotice.title}</h3>
-            <p className="mt-2 text-sm leading-6 text-muted">{androidNotice.text}</p>
-            <span className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-brand">
-              {androidNotice.linkLabel} <ArrowRight size={14} aria-hidden="true" />
-            </span>
-          </Link>
+          {pageNotices.map((notice) => (
+            <Link
+              key={notice.href}
+              href={notice.href}
+              className="group rounded-lg border border-border bg-card/70 p-5 shadow-soft transition hover:border-brand/60 hover:bg-card/90"
+            >
+              <p className="font-mono text-xs text-muted">{notice.kicker}</p>
+              <h3 className="mt-2 text-lg font-semibold tracking-tight">{notice.title}</h3>
+              <p className="mt-2 text-sm leading-6 text-muted">{notice.text}</p>
+              <span className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-brand">
+                {notice.linkLabel} <ArrowRight size={14} aria-hidden="true" />
+              </span>
+            </Link>
+          ))}
         </div>
       </section>
       <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

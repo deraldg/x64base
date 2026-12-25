@@ -1,9 +1,12 @@
 ---
-title: "ODBC Driver"
-description: "x64base tables through standard ODBC: Excel, Access, LibreOffice Base and .NET, read-only by default, in two permanent flavors."
+title: "ODBC and JDBC Drivers"
+description: "x64base tables in other programs: ODBC for Excel, Access, LibreOffice Base and .NET, and an experimental read-only JDBC driver for Java."
 ---
 
 ## Overview
+
+This page covers both drivers. ODBC comes first; the newer Java driver is under
+[JDBC, the Java driver](#jdbc-the-java-driver).
 
 The x64base ODBC driver lets an ordinary database client read and write
 x64base tables: Excel and Power Query, Microsoft Access linked tables,
@@ -16,12 +19,27 @@ cross-process locks and index maintenance as the same statement typed in the
 DotTalk++ CLI. The CLI sees an ODBC commit from its next statement, and the
 driver sees a CLI commit the same way.
 
-**Status as of 2026-12-22:** 0.3.9, pre-release, for 64-bit Windows and Linux.
+**ODBC status as of 2026-12-24:** 0.3.13, pre-release, for 64-bit Windows and Linux.
 Both are built from one source and released together with the same features.
 There is no installer; you register the driver by hand.
 
 The driver compiles the CLI's own SQLSEL core (since 0.3.5), so a query runs the
 same code through the driver as at the DotTalk++ prompt.
+
+## New from 0.3.10 to 0.3.13
+
+- **Money is worked out in exact decimals**, up to 38 digits, as at the DotTalk++
+  prompt (0.3.10).
+- **A repeated UNIQUE or PRIMARY key is refused** instead of stored (0.3.11).
+- **A division by zero is an error.** It used to answer 0, and an UPDATE saved
+  that 0 (0.3.12).
+- **A quoted column name is the column.** Up to 0.3.12, `DELETE FROM T WHERE
+  "SAL" > 250` read `"SAL"` as text and deleted every row. If you write through an
+  earlier version, do not quote column names there (0.3.13).
+- **`WHERE ACTIVE` on a logical column takes only the true rows.** In 0.3.9, and
+  perhaps earlier, it took every row (0.3.10).
+
+Coming from 0.3.8 or earlier, read the note on datetime indexes below first.
 
 ## New in 0.3.9
 
@@ -112,17 +130,43 @@ The driver refuses these with a message: DDL (`CREATE`, `DROP`, `ALTER`),
 positioned updates, `INSERT ... SELECT`, a user name or password, and isolation
 levels above READ COMMITTED. There is also no setup dialog and no installer.
 
-## JDBC: no driver yet
+## JDBC, the Java driver
 
-Java programs are the next client family: BI and ETL tools, DBeaver, app
+Java programs are the other client family: BI and ETL tools, DBeaver, app
 servers, student Java code, and later a JVM on a mainframe. ODBC cannot reach
-all of them, because a JDBC-to-ODBC bridge needs an ODBC driver manager, and
-z/OS has none. The plan (AIF-196, scoped and approved 2026-12-12) is an
-open-source, pure-Java Type 4 JDBC driver that talks to the x64base SQL server.
-The wire protocol is written (`docs/contracts/X64BASE_XWP_V1.md`) and the server,
-`x64base_sqld`, speaks it as an alpha that accepts connections from its own
-machine only. **The Java driver itself is not built yet.** Scoping:
-[X64BASE_JDBC_DRIVER_SCOPING_V1.md](https://github.com/deraldg/x64base/blob/development/docs/maintenance/X64BASE_JDBC_DRIVER_SCOPING_V1.md).
+all of them. The x64base JDBC driver is written in Java alone, needs Java 11 or
+newer, and uses no native code and no ODBC bridge. It connects to the x64base SQL
+server, `x64base_sqld`, over the server's own protocol
+([XWP](https://github.com/deraldg/x64base/blob/development/docs/contracts/X64BASE_XWP_V1.md)).
+
+**Status as of 2026-12-25: experimental and read-only.** There is no download
+yet; it is built from source.
+
+| | State |
+| --- | --- |
+| Connect and sign in | Works, on the same machine as the server only |
+| Read-only queries, with parameters | Works |
+| List tables, columns, keys and indexes | Works |
+| INSERT, UPDATE, DELETE, transactions | Not built |
+| DBeaver and other Java tools | Not tried yet |
+
+**Checked against ODBC.** One regression test, `JDBC_COMPARE`, asks the DotTalk++
+command line, the ODBC driver and the JDBC driver the same questions, and compares
+rows, column types, warnings and error codes. On 2026-12-25 they agreed on about
+4,400 values on Linux and on Windows, apart from 12 differences that are listed
+with their reasons. It does not cover the table and key lists, which have their own
+tests.
+
+```text
+jdbc:x64base://127.0.0.1:8766/<database>
+```
+
+The driver's source and its test steps are in
+[`bindings/jdbc`](https://github.com/deraldg/x64base/tree/development/bindings/jdbc).
+A page in the user manual is still to come.
+
+Codex (OpenAI) wrote the Java driver. Claude (Anthropic) wrote the server and its
+protocol, reviewed the driver, and wrote the comparison test.
 
 ## Where the current state lives
 
@@ -134,6 +178,6 @@ The surface moves faster than this page.
   record every version, with the inspection run that verified it.
 - [The ODBC capability matrix](https://github.com/deraldg/x64base/blob/development/docs/manuals/user/odbc-capability-matrix.md)
   lists every ODBC function and client, with the evidence for each status.
-- Downloads, Windows and Linux: [0.3.9 nolmdb](https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.9-nolmdb)
-  and [0.3.9 lmdb](https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.9-lmdb),
+- ODBC downloads, Windows and Linux: [0.3.13 nolmdb](https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.13-nolmdb)
+  and [0.3.13 lmdb](https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.13-lmdb),
   or [all releases](https://github.com/deraldg/x64base/releases).
