@@ -15,6 +15,7 @@ as it is: this bundle imports its scripts and never writes to it.
 
 **Each boat's parts, stock and build steps:** `BUILD_SHEETS.md`.
 **Our names and SAP's:** `SAP_NAMES.md`.
+**Who works here, and how an hour becomes pay:** `PEOPLE.md`.
 **How and why it was built, step by step:** `docs/maintenance/lanes/pseudo_sap_erp/PSEUDO_SAP_BUILD_HISTORY_V1.md`.
 
 ## What is here: steps 2 to 4 of the plan, three boats
@@ -90,14 +91,32 @@ Ask a BOM (after the year is generated; `DB` is `y2025/sqlite/s4style_erp.sqlite
     python -I scripts/orf_bom.py DB need FG-DB16 10    what to make and buy for ten, after what is on the shelf
     python -I scripts/orf_bom.py DB used RM-AL-PLATE   everything a part goes into
 
+## People and pay, in our own names
+
+| Table | Holds |
+|---|---|
+| `PEOPLE` | Everyone who works here: job, plant, boss, first and last day |
+| `SKILLS` | The kinds of Erg each person is trained for |
+| `RUN_CREW` | Who did each step of a run. The minutes stay in `RUN_STEPS` |
+| `TIMECARDS` | Hours by person and day: work, extra hours, holiday, vacation, sick time |
+| `PAYRATES` | **Private.** What each person is paid, and their tax choices, from a day on |
+| `PAYRULES` | Taxes and insurance: rate, who pays, where it stops, source |
+| `PAYRUNS` | The pay runs, twice a month |
+| `PAYLINES` | **Private.** The lines of each pay slip |
+
+Everyone is made up. There are no Social Security numbers, bank numbers, birth dates or addresses.
+
 ## Files
 
 | Script | Does |
 |---|---|
 | `orf_company.py` | The facts: parts, work steps, prices, seasons, suppliers, customers |
-| `orf_schema.py` | 42 of the bicycle version's 55 tables with 4 more fields, 7 production tables of our own, and 6 more |
+| `orf_schema.py` | 42 of the bicycle version's 55 tables with 4 more fields, 15 tables of our own (production, people and pay), and 6 more |
 | `generate_orf.py` | Runs the year and writes the SQLite file |
-| `orf_checks.py` | 62 checks: 18 from the bicycle version (3 adapted) and 44 for the boat builder |
+| `orf_people.py` | The facts about people: jobs, skills, rates, vacations, and the 2025 tax rates with their sources |
+| `orf_pay.py` | Who did each step, the time cards, the pay slips and their journal entries |
+| `orf_payslip.py` | Shows a pay slip to someone who may see it, and who built a boat; writes `PEOPLE.md` |
+| `orf_checks.py` | 74 checks: 18 from the bicycle version (3 adapted), 44 for the boat builder and 12 for people and pay |
 | `orf_bom.py` | The BOM as an object: cost, weight, what to make and buy, where a part is used |
 | `orf_sap_map.py` | Reads SAP's production tables from ours, so checks written for SAP's names still run, and writes `SAP_NAMES.md` |
 | `orf_feeds.py`, `orf_oracle.py` | Run the bicycle version's feed and SQLSEL-against-SQLite scripts on this company |
@@ -121,15 +140,15 @@ committed. The same seed gives the same rows: compare `feeds_sha256` in `y2025/s
 
 ## What was run
 
-On Linux (cloud container, GCC build of the engine), 2026-12-25: 62 of 62 checks, also with six other
-seeds; all 55 tables loaded; 41 of 41 SQLSEL answers match SQLite (`y2025/proofs/oracle_report.txt`).
+On Linux (cloud container, GCC build of the engine), 2026-12-25: 74 of 74 checks, also with twelve other
+seeds; all 63 tables loaded; 49 of 49 SQLSEL answers match SQLite (`y2025/proofs/oracle_report.txt`).
 The tables were built with their CDX and LMDB indexes. Rows and indexes together load in about a second.
 **Not yet run on Windows.** The bicycle version's 55 table fingerprints were rebuilt and are unchanged.
 
 ## Simplifications, and what comes next
 
 - Runs still open on December 31 keep their parts cost in the year's expenses. SAP would move it to work in process.
-- Office salaries and overhead carry only these three boats' share, 60% of the whole company's plan.
+- The office and overhead carry only these three boats' share, 60% of the whole company's plan.
 - All steps of a run are reported on its last day.
 - Every BOM is at version 1. No recipe changes during the year.
 - The weights typed in for the boats differ from the sum of their parts: the bay skiff by 114 lb. They get settled when parts and stock move to our names.

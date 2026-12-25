@@ -78,6 +78,21 @@ OWN = [
     ("R22 everything that aluminum plate goes into",
      "SELECT x.MAKTX, b.PLANT, l.QTY, l.OFFCUT FROM BOM_LINES AS l JOIN BOMS AS b ON b.BOM = l.BOM JOIN MAKT AS x "
      "ON x.MATNR = b.PART WHERE l.PART = 'RM-AL-PLATE'"),
+    ("R23 hours each person spent on runs, by Erg",
+     "SELECT c.PERSON, b.ERG, COUNT(*), SUM(s.MINUTES) FROM RUN_CREW AS c JOIN RUN_STEPS AS s ON s.RUN = c.RUN AND s.STEP = c.STEP "
+     "JOIN RUNS AS r ON r.RUN = c.RUN JOIN BOM_STEPS AS b ON b.BOM = r.BOM AND b.STEP = c.STEP GROUP BY c.PERSON, b.ERG"),
+    ("R24 time cards by person and kind of time",
+     "SELECT PERSON, KIND, COUNT(*), SUM(HOURS) FROM TIMECARDS GROUP BY PERSON, KIND"),
+    ("R25 who reports to whom", "SELECT p.NAME, p.JOB, b.NAME FROM PEOPLE AS p JOIN PEOPLE AS b ON b.PERSON = p.BOSS"),
+    ("R26 who can do what", "SELECT p.PLANT, k.KIND, COUNT(*) FROM SKILLS AS k JOIN PEOPLE AS p ON p.PERSON = k.PERSON GROUP BY p.PLANT, k.KIND"),
+    ("R27 the year's taxes and insurance, by rule and who pays",
+     "SELECT r.NAME, r.PAID_BY, r.RATE, COUNT(*), SUM(l.AMOUNT) FROM PAYLINES AS l JOIN PAYRULES AS r ON r.RULE = l.KIND "
+     "GROUP BY r.NAME, r.PAID_BY, r.RATE"),
+    ("R28 pay before taxes, by pay run", "SELECT u.PAYRUN, u.PAY_DAY, SUM(l.AMOUNT) FROM PAYRUNS AS u JOIN PAYLINES AS l ON l.PAYRUN = u.PAYRUN "
+     "WHERE l.HOURS IS NOT NULL GROUP BY u.PAYRUN, u.PAY_DAY"),
+    ("R29 what people cost in the books, by account and month",
+     "SELECT RACCT, POPER, SUM(HSL) FROM ACDOCA WHERE RACCT >= '0000620000' AND RACCT <= '0000623000' GROUP BY RACCT, POPER"),
+    ("R30 raises: people with more than one rate", "SELECT PERSON, COUNT(*) FROM PAYRATES GROUP BY PERSON HAVING COUNT(*) > 1"),
 ]
 
 if __name__ == "__main__":

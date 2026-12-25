@@ -240,17 +240,17 @@ MORE_LAST = ["Abbott", "Barlow", "Crane", "Dunn", "Ellis", "Frost", "Greer", "Ho
 # Sales tax by the customer's state. Oregon and Montana have none. The others are round sample rates, not tax advice.
 TAX_PERCENT = {"OR": 0.0, "WA": 9.0, "ID": 6.0, "CA": 8.0, "MT": 0.0}
 
-# cost center: (text, who answers for it, plant if it is in one, share of support salaries, of shop wages, of overhead)
+# cost center: (text, who answers for it, plant if it is in one, share of overhead)
 COST_CENTERS = [
-    ("Management", "General manager", None, .22, 0, .08), ("Finance", "Controller", None, .18, 0, .04),
-    ("Sales", "Sales manager", None, .20, 0, .09), ("Purchasing, planning", "Planner", None, .16, 0, .04),
-    ("Medford warehouse", "Warehouse lead", MEDFORD, .12, 0, .11), ("Portland warehouse", "Warehouse lead", PORTLAND, .12, 0, .10),
-    ("Medford cutting", "Cutting lead", MEDFORD, 0, .10, .07), ("Medford welding", "Welding lead", MEDFORD, 0, .28, .10),
-    ("Medford seat shop", "Seat shop lead", MEDFORD, 0, .05, .04), ("Medford coating", "Coating lead", MEDFORD, 0, .04, .04),
-    ("Medford assembly", "Assembly lead", MEDFORD, 0, .13, .05), ("Medford inspection", "Inspector", MEDFORD, 0, .05, .02),
-    ("Portland cutting", "Cutting lead", PORTLAND, 0, .04, .05), ("Portland welding", "Welding lead", PORTLAND, 0, .16, .08),
-    ("Portland coating", "Coating lead", PORTLAND, 0, .02, .02), ("Portland assembly", "Rigging lead", PORTLAND, 0, .10, .04),
-    ("Portland water test", "Test lead", PORTLAND, 0, .01, .01), ("Portland inspection", "Inspector", PORTLAND, 0, .02, .02)]
+    ("Management", "General manager", None, .08), ("Finance", "Controller", None, .04),
+    ("Sales", "Sales manager", None, .09), ("Purchasing, planning", "Planner", None, .04),
+    ("Medford warehouse", "Warehouse lead", MEDFORD, .11), ("Portland warehouse", "Warehouse lead", PORTLAND, .10),
+    ("Medford cutting", "Cutting lead", MEDFORD, .07), ("Medford welding", "Welding lead", MEDFORD, .10),
+    ("Medford seat shop", "Seat shop lead", MEDFORD, .04), ("Medford coating", "Coating lead", MEDFORD, .04),
+    ("Medford assembly", "Assembly lead", MEDFORD, .05), ("Medford inspection", "Inspector", MEDFORD, .02),
+    ("Portland cutting", "Cutting lead", PORTLAND, .05), ("Portland welding", "Welding lead", PORTLAND, .08),
+    ("Portland coating", "Coating lead", PORTLAND, .02), ("Portland assembly", "Rigging lead", PORTLAND, .04),
+    ("Portland water test", "Test lead", PORTLAND, .01), ("Portland inspection", "Inspector", PORTLAND, .02)]
 # An Erg is what SAP calls a work center (Derald's name, 2026-12-25): a place where a crew turns inputs into an
 # output that the next Erg takes in. The Ergs themselves go to ERGS, the steps done there to BOM_STEPS, and the
 # parts each step takes in to BOM_LINES.
@@ -301,9 +301,8 @@ def step_makes(m, i):
     return MADE[m][3] if i == len(MADE[m][6]) - 1 else STEP_MAKES[MADE[m][6][i][1]]
 
 
-# The plan's yearly support salaries (7 people in the office, 3 shop helpers) and overhead are for the whole company.
-# The boats here carry their share of it by sales; the jet sled and the wooden boats carry the rest when they come.
+# The plan's yearly overhead is for the whole company. The boats here carry their share of it by sales; the jet sled and
+# the wooden boats carry the rest when they come. The same goes for the office: 6 of its 10 people are here (orf_people.py).
 SHARE_SO_FAR = 0.6
-SUPPORT_SALARIES, OVERHEAD = 740_000 * SHARE_SO_FAR, 400_000 * SHARE_SO_FAR
-SHOP_WAGES = 385_000        # about 11,000 paid hours at the labor rate
+OVERHEAD = 400_000 * SHARE_SO_FAR
 OPENING_CASH = 350_000.00

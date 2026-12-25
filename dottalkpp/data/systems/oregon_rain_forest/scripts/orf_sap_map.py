@@ -37,6 +37,28 @@ NAMES = {
         "GOOD": "AFRU.LMNGA", "SCRAP": "AFRU.XMNGA", "REPORT": "AFRU.RUECK"}),
     "RUN_PARTS": ("the parts set aside for a run: SAP's reservations", {
         "RUN": "RESB.AUFNR", "LINE": "RESB.RSPOS", "PART": "RESB.MATNR", "QTY": "RESB.BDMNG", "STEP": "RESB.VORNR"}),
+    # People and pay: SAP's names here are from general knowledge and have not been checked against a source.
+    "PEOPLE": ("everyone who works here: SAP keeps a person in infotypes, one table for each kind of fact", {
+        "PERSON": "PERNR, in every infotype", "NAME": "PA0002, personal data", "JOB": "PA0001.STELL", "TEAM": "PA0001.PERSK, employee subgroup",
+        "PLANT": "PA0001.WERKS, personnel area", "COSTCENTER": "PA0001.KOSTL", "BOSS": "HRP1001, reports to",
+        "FIRST_DAY": "PA0000, hiring", "LAST_DAY": "PA0000, leaving"}),
+    "SKILLS": ("the kinds of Erg a person is trained for: SAP's qualifications", {
+        "PERSON": "HRP1001.OBJID", "KIND": "HRP1001, qualification", "SIGNED_OFF": "HRP1001.BEGDA"}),
+    "RUN_CREW": ("who did each step of a run", {"RUN": "AFRU.AUFNR", "STEP": "AFRU.VORNR", "PERSON": "AFRU.PERNR"}),
+    "TIMECARDS": ("hours by person, day and kind of time: SAP splits absences and hours worked", {
+        "PERSON": "PA2001.PERNR and PA2002.PERNR", "DAY": "PA2001.BEGDA and PA2002.BEGDA", "KIND": "PA2001.AWART and PA2002.AWART",
+        "HOURS": "PA2001.STDAZ and PA2002.STDAZ"}),
+    "PAYRATES": ("private: what a person is paid, and their tax choices, from a day on", {
+        "PERSON": "PA0008.PERNR", "FROM_DAY": "PA0008.BEGDA", "PER": "PA0008, pay scale", "RATE": "PA0008, basic pay",
+        "FILING": "PA0210, tax form W-4", "ALLOWANCES": "PA0210, state form"}),
+    "PAYRULES": ("taxes and insurance on pay: SAP's wage types and tax tables", {
+        "RULE": "T512W, wage type", "NAME": "T512T.LGTXT", "PAID_BY": "T512W, processing class", "PER": "(ours)", "RATE": "tax tables",
+        "CEILING": "tax tables", "APPLIES_TO": "(ours)", "ACCOUNT": "T030, symbolic account", "SOURCE": "(ours)"}),
+    "PAYRUNS": ("pay runs, everyone at once: SAP's payroll periods", {
+        "PAYRUN": "T549Q, period", "FIRST_DAY": "T549Q.BEGDA", "LAST_DAY": "T549Q.ENDDA", "PAY_DAY": "T549S, pay day"}),
+    "PAYLINES": ("private: the lines of each pay slip. SAP packs payroll results into one cluster, not a plain table", {
+        "PAYRUN": "PCL2, results", "PERSON": "PCL2, results", "LINE": "(ours)", "KIND": "PCL2, table RT, wage type",
+        "HOURS": "PCL2, table RT", "AMOUNT": "PCL2, table RT"}),
 }
 
 # SAP's table: how to read it from ours. What SAP stores twice is worked out here once.
@@ -84,7 +106,9 @@ def page():
              "Written by `scripts/orf_sap_map.py`. Do not edit by hand. Status: review-needed.", "",
              "Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks of SAP SE.", "",
              "Oregon Rain Forest stores its data under plain names, one area at a time. If you know SAP, or will work with it,",
-             "this page says where each thing lives there. Production has moved. The other tables still have SAP's names.", ""]
+             "this page says where each thing lives there. Production has moved, and people and pay started under our names.",
+             "The other tables still have SAP's names. SAP's names for people and pay, from PEOPLE down, are from general",
+             "knowledge and have not been checked against a source.", ""]
     for table, (holds, columns) in NAMES.items():
         lines += [f"## {table}", "", holds[0].upper() + holds[1:] + ".", "", "| Our column | In SAP |", "|---|---|"]
         lines += [f"| {ours} | {sap} |" for ours, sap in columns.items()] + [""]
