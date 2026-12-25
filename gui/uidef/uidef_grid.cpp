@@ -497,6 +497,19 @@ bool on_current_page(wxWindow* grid, wxWindow* page) {
     return true;
 }
 
+std::string shown_text(const cli::fielddisp::FieldDescription* d, const std::string& raw) {
+    if (!d) return raw;
+    std::string v = raw;
+    const auto b = v.find_first_not_of(' ');
+    v.erase(0, b == std::string::npos ? v.size() : b);
+    const auto e = v.find_last_not_of(' ');
+    v.erase(e == std::string::npos ? 0 : e + 1);
+    // A blank value stays blank: a picture over "" prints its
+    // punctuation (" ,  , .") and blank N/F is SQL NULL over ODBC.
+    if (v.empty() || d->format.empty()) return v;
+    return cli::picture::apply_for_type(raw, d->type, d->format);
+}
+
 // next_page(max_rows) is the paging verb (contract 4c); the house clamps
 // max_rows to 1..200 and the generator has already clamped RowLimit to the
 // same range.
@@ -552,17 +565,7 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
     std::vector<const cli::fielddisp::FieldDescription*> descs;
     const int cell = std::max(1, grid->GetCharWidth());
     auto shown = [&](std::size_t c, const std::string& raw) {
-        const auto* d = c < descs.size() ? descs[c] : nullptr;
-        if (!d) return raw;
-        std::string v = raw;
-        const auto b = v.find_first_not_of(' ');
-        v.erase(0, b == std::string::npos ? v.size() : b);
-        const auto e = v.find_last_not_of(' ');
-        v.erase(e == std::string::npos ? 0 : e + 1);
-        // A blank value stays blank: a picture over "" prints its
-        // punctuation (" ,  , .") and blank N/F is SQL NULL over ODBC.
-        if (v.empty() || d->format.empty()) return v;
-        return cli::picture::apply_for_type(raw, d->type, d->format);
+        return shown_text(c < descs.size() ? descs[c] : nullptr, raw);
     };
     for (std::size_t ri = 0; ri < rows.size(); ++ri) {
         const auto& t = rows[ri];

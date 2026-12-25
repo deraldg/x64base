@@ -153,6 +153,10 @@ void set_options(wxListCtrl* grid, const Options& options);
 struct ShownField { std::string field, text; };
 std::vector<ShownField> record_text(wxListCtrl* grid, long row);
 
+// A value as a grid cell shows it: trimmed, in the field's stored format.
+// d: the field's description, or null for the value as it is.
+std::string shown_text(const cli::fielddisp::FieldDescription* d, const std::string& raw);
+
 // Paging (DQ-0134): read the grid again from row skip+1 (rows counted after
 // its filter and SET DELETED). The offset stays with the grid until the next
 // page_to or rebind (which starts at 0). Returns the rows shown.

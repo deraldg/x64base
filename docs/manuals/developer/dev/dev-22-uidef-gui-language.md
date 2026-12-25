@@ -378,6 +378,14 @@ Measured over the 170-form corpus, 159 `ControlSource` occurrences:
 | object reference, e.g. `This.Parent.SysTray1.Tiptext` | 4 | 2.5% | **refused** |
 | bare `field` | 2 | 1.3% | **refused** |
 
+**What wx does with it (2026-12-24, GUI app harness step 4).** With `--stream`, a
+form whose `text` or `check` controls are bound shows one record of that table,
+with buttons to move; with `--edit` too, a value is typed in its box, and rows are
+added and deleted. The runtime is `gui/uidef/uidef_record.cpp`. One form shows one
+table, the first bound alias that `SOURCE` opens. A binding to another table, or on
+a combo, list or radio, is named in the generator's notes and stays empty.
+`foxpro_app` is the worked example: `STUDENTS.SCX`, imported.
+
 Alias resolution is case-insensitive. VFP writes the value quoted in the designer
 record; `BINDING` holds it unquoted -- the quotes are the container's, not the
 value's.
@@ -429,6 +437,10 @@ binding"*.
 ### 11c. On a root frame: a bare alias
 
 `tree` and `summary` bind the root of the relation closure, as a bare alias name.
+
+A value longer than `BINDING`'s 64 characters is refused by `uidef.write`, and
+`import_scx.py` refuses the grid it belongs to by name. Until 2026-12-24 it was cut
+without a word, which lost the last columns.
 
 ### 11d. On `statusbar`: nothing
 

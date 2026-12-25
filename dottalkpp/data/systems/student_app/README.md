@@ -15,5 +15,6 @@ step 3, owner "yes" 2026-12-24 PT).
     .\house_app.run.ps1 students
 
 Try it: open File, Open table..., STUDENT_App_Menu, change a caption, press
-Commit edits, and start the app again. How to make another app:
+Commit edits, and start the app again. `.\house_app.run.ps1 foxpro`
+shows the same records in a form drawn in FoxPro. How to make another app:
 `dottalkpp/data/apps/README.md`.
