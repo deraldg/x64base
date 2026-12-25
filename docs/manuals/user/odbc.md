@@ -236,9 +236,20 @@ Measured through the driver (probe ids in brackets):
 | a literal with fractional seconds, `'2024-01-15 12:00:00.250'` | datetime (T) | stored to the millisecond; finer digits round to the nearest one with warning `01S07` (since 2026-12-22) |
 | a timestamp parameter with fractional seconds | datetime (T) | stored to the millisecond [`wm11.timestamp-fraction`]; finer digits round to the nearest one with warning `01S07` [`wm11.timestamp-fraction-rounds`] (since 2026-12-22; driver 0.3.8 and earlier refused it `22008`) |
 
-**A row's PRIMARY key is minted when the row is created**, the highest value
-plus one, as APPEND does, so an INSERT leaves it out [`wm11.insert-mints-key`];
-naming it is refused `23000`. The CLI's `SQLSEL INSERT` does the same.
+**A row's PRIMARY key is minted when the row is created**, as APPEND does, so an
+INSERT leaves it out [`wm11.insert-mints-key`]; naming it is refused `23000`. The
+CLI's `SQLSEL INSERT` does the same.
+
+**The number comes from a counter in the table (0.3.14 and later).** This is for
+x64 tables with a one-field PRIMARY key. The first new row starts the counter at
+the highest value plus one, and a number that was handed out does not come back,
+even after `PACK`. Up to 0.3.13 every new row got the highest value plus one, so a
+removed last row's number was used again.
+
+**Trap: an older program refuses a table that uses the counter.** Driver 0.3.13 and
+earlier answers `HY000` "Native table open failed", and an older CLI says "x64
+table_flags contain unknown bits". An INSERT starts the counter; reading, UPDATE
+and DELETE do not. Update every program that opens the table before you add rows.
 
 **A new row is completed before it is stored (0.3.10 and later).** A field left
 out gets its DEFAULT, and an INSERT that leaves a REQUIRED field empty is refused
@@ -296,7 +307,8 @@ tests the column SAL. A double-quoted word that is no column is text beside a
 column (`MAJOR = "CSCI"`), and is refused `42S22` where only constants stand
 beside it. Write text in single quotes. **Up to 0.3.12, `"SAL"` was the text SAL,
 and that condition was true for every row: an `UPDATE` or `DELETE` changed the
-whole table.** With those versions, do not quote column names.
+whole table.** With those versions, do not quote column names. On Linux, 0.3.13 did
+the same when the table's file name was not upper case; 0.3.14 fixes that.
 
 Text loses trailing spaces when read back (`'abc '` reads as `'abc'`): the
 fixed-width DBF rule.

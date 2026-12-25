@@ -2,6 +2,34 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## 0.3.14 -- a removed row's number does not come back
+
+Windows and Linux together, one version number and the same features. The
+Linux requirements are those of 0.3.8 (below). No index needs a rebuild when you
+come from 0.3.9 or later; from 0.3.8 or earlier, read the 0.3.9 notes first.
+
+- **Changed: new rows take their PRIMARY key number from a counter in the
+  table** (AIF-156, owner 2026-12-25 PT). This is for x64 tables with a one-field
+  PRIMARY key. The driver used the highest value plus one, so after `PACK` had
+  removed the last row, the next `INSERT` handed out that row's number again.
+- **Programs older than the counter refuse a table that uses it.** This driver up
+  to 0.3.13 answers `HY000` "Native table open failed"; an older CLI says "x64
+  table_flags contain unknown bits".
+  Reading, `UPDATE` and `DELETE` never start the counter. An `INSERT` by this
+  driver does, and so does adding a row, `PACK` or `ZAP` in a CLI, server or app
+  built with the counter. Update every program that opens the table before you
+  add rows; there is no switch to turn the counter off.
+- **Fixed on Linux: a quoted column name when the table's file name is not upper
+  case** (AIF-117). With 0.3.13 on Linux, `UPDATE pay SET SAL = 1 WHERE "SAL" >
+  250` still changed **every row** when the file was `pay.dbf`. Windows was not
+  affected.
+- **Fixed: a memo that was never written reads as empty.** A row added with
+  `APPEND BLANK` made a query of its memo field fail.
+- **Changed: the driver says that it cannot sort by an expression**
+  (`SQL_EXPRESSIONS_IN_ORDERBY` is `N`, AIF-177). It said `Y`, but
+  `ORDER BY CREDIT + 1` is refused `42000`. Name the expression and sort by the
+  name: `SELECT CREDIT + 1 AS K ... ORDER BY K`.
+
 ## 0.3.13 -- a quoted column name is the column
 
 Windows and Linux together, one version number and the same features. The

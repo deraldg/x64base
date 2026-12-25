@@ -20,6 +20,11 @@
 //   K5 a write made outside the session (another program) is seen too
 //   K6 one INSERT of two rows that repeat each other is refused
 //   K7 a NULL part leaves the row out of the key (two land)
+// AUTOINC plan, x64 step (0.3.14): the one-field PRIMARY key's header counter:
+//   K8 an INSERT without the key draws the next number and puts the counter in use
+//   K9 a counter ahead of the rows (as after PACK) is obeyed: no number comes back
+//   K10 a table whose counter is in use can be read and updated
+//   K11 an INSERT of two rows moves the counter past both
 // With --bench N it also times INSERTs into an N-row table (first and later).
 #include "session/session.hpp"
 #include "sqlsel/dml_context.hpp"
@@ -86,6 +91,31 @@ static fs::path fixture(const fs::path& root, std::uint64_t rows) {
     t.close();
     return dbf;
 }
+// dbf/OWN.dbf (ID PRIMARY, NAME) with rows 1..3, its counter not in use yet.
+static fs::path own_fixture(const fs::path& root) {
+    const fs::path dir = root / "own" / "dbf";
+    fs::create_directories(dir);
+    make(dir / "OWN.dbf", "OWN", {{"ID", 'N', 10, 0}, {"NAME", 'C', 10, 0}});
+    xbase::DbArea a; a.open((dir / "OWN.dbf").string());
+    std::string err;
+    require(a.setFieldPrimaryDurable(1, true, &err), "primary: " + err);
+    for (int i = 1; i <= 3; ++i) put_row(a, {{1, std::to_string(i)}, {2, "row"}});
+    a.close();
+    return dir;
+}
+static std::uint64_t counter_of(const fs::path& dbf) {   // 0 = not in use
+    xbase::DbArea a; a.open(dbf.string());
+    std::uint64_t next = 0; bool live = false;
+    require(a.readAutoQNext64(next, live), "read the counter"); a.close();
+    return live ? next : 0;
+}
+static std::string last_id(const fs::path& dbf) {
+    xbase::DbArea a; a.open(dbf.string());
+    require(a.gotoRec64(a.recCount64()) && a.readCurrent(), "last row");
+    std::string v = a.get(1); a.close();
+    v.erase(0, v.find_first_not_of(' '));
+    return v.substr(0, v.find(' '));
+}
 static double ms_since(std::chrono::steady_clock::time_point t0) {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
 }
@@ -135,7 +165,27 @@ int main(int argc, char** argv) {
             auto k7 = a.execute_dml("INSERT INTO KPU (LINE_ID, PO_ID, LINE_NO) VALUES (10, 400, NULL), (11, 400, NULL)");
             require(!k7.has_error() && k7.affected == 2, "K7 NULL parts: " + all_text(k7));
             require(rows_of(dbf / "KPU.dbf") == 7, "rows after K1..K7");
-            std::cout << "odbc_keys: PASS -- K1..K7\n";
+
+            const fs::path own_dir = own_fixture(root), own = own_dir / "OWN.dbf";
+            require(counter_of(own) == 0, "K8 the counter is in use before any INSERT");
+            {
+                x64odbc::Session o(own_dir, true);
+                auto k8 = o.execute_dml("INSERT INTO OWN (NAME) VALUES ('new')");
+                require(!k8.has_error() && k8.affected == 1, "K8 INSERT: " + all_text(k8));
+            }
+            require(last_id(own) == "4" && counter_of(own) == 5,
+                    "K8 key " + last_id(own) + ", counter " + std::to_string(counter_of(own)));
+            { xbase::DbArea t; t.open(own.string()); require(t.storeAutoQNext64(10), "K9 set the counter"); t.close(); }
+            x64odbc::Session o(own_dir, true);
+            auto k9 = o.execute_dml("INSERT INTO OWN (NAME) VALUES ('after')");
+            require(!k9.has_error() && last_id(own) == "10" && counter_of(own) == 11,
+                    "K9 key " + last_id(own) + ": " + all_text(k9));
+            auto k10 = o.execute_dml("UPDATE OWN SET NAME = 'edited' WHERE ID = 10");
+            require(!k10.has_error() && k10.affected == 1, "K10 UPDATE: " + all_text(k10));
+            auto k11 = o.execute_dml("INSERT INTO OWN (NAME) VALUES ('two'), ('more')");
+            require(!k11.has_error() && k11.affected == 2 && last_id(own) == "12" && counter_of(own) == 13 && rows_of(own) == 7,
+                    "K11 key " + last_id(own) + ", counter " + std::to_string(counter_of(own)) + ": " + all_text(k11));
+            std::cout << "odbc_keys: PASS -- K1..K11\n";
         }
     } catch (const std::exception& e) {
         std::cerr << "odbc_keys: FAIL -- " << e.what() << "\n";
