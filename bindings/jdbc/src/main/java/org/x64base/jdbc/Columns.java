@@ -18,6 +18,19 @@ final class Columns extends JdbcObject {
         for (int i = 0; i < count; ++i) javaType(type(i));
     }
 
+    // Local catalogs share the ROW_DESC layout without encoding a wire message.
+    Columns(String labels, int... types) {
+        String[] names = labels.split(" ");
+        count = names.length;
+        if (count != types.length) throw new IllegalArgumentException(labels);
+        fields = new java.util.ArrayList<>();
+        fields.add(0);
+        fields.add((short) count);
+        for (int i = 0; i < count; i++)
+            java.util.Collections.addAll(fields, names[i], "", (byte) 0, 0, (short) 0,
+                    (byte) ResultSetMetaData.columnNullableUnknown, types[i], JDBCType.valueOf(types[i]).getName());
+    }
+
     int type(int i) { return (int) fields.get(2 + 8*i + 6); }
 
     int index(Object key) throws SQLException {
@@ -37,6 +50,7 @@ final class Columns extends JdbcObject {
             case Types.LONGVARBINARY: return byte[].class;
             case Types.DECIMAL: return BigDecimal.class;
             case Types.BIGINT: return Long.class;
+            case Types.SMALLINT: return Short.class;
             case Types.INTEGER: return Integer.class;
             case Types.DOUBLE: return Double.class;
             case Types.BOOLEAN: return Boolean.class;

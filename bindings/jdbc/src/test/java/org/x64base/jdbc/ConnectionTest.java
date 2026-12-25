@@ -390,6 +390,147 @@ class ConnectionTest {
         assertEquals("07006", assertThrows(SQLException.class, () -> literal(new byte[1], Types.CHAR)).getSQLState());
     }
 
+    @Test void c1ControlsStayInText() throws Exception {
+        assertEquals("('\u0080\u0085\u009f')", literal("\u0080\u0085\u009f", Types.VARCHAR));
+    }
+
+    @Test void binaryStrings() throws Exception {
+        assertEquals("0001ABFF", Values.get("getString", new Object[]{1}, new byte[]{0,1,-85,-1}));
+    }
+
+    @Test void timestampStrings() throws Exception {
+        OffsetDateTime t = OffsetDateTime.parse("2024-01-15T12:00:00Z");
+        assertEquals("2024-01-15 12:00:00", Values.get("getString", new Object[]{1}, t));
+        assertEquals("2024-01-15 12:00:00.250", Values.get("getString", new Object[]{1}, t.plusNanos(250000000)));
+    }
+
+    @Test void indexesFilterExactNameAndUniquenessAcrossBatches() throws Exception {
+        exchange((in, out) -> {
+            login(in, out);
+            Xwp.Message request = new Xwp().read(in, false);
+            assertEquals('M', request.type);
+            assertEquals(List.of(1, (byte) 4, "A_B", ""), request.fields);
+            Xwp.send(out, 'd', 1, (short) 2,
+                    "TABLE_NAME", "", (byte) '?', 0, (short) 0, (byte) 1, Types.VARCHAR, "VARCHAR",
+                    "NON_UNIQUE", "", (byte) '?', 0, (short) 0, (byte) 1, Types.BOOLEAN, "BOOLEAN");
+            Xwp.send(out, 'r', 1, (short) 2,
+                    (byte) 1, "AXB", (byte) 1, (byte) 0,
+                    (byte) 1, "A_B", (byte) 1, (byte) 1);
+            Xwp.send(out, 'c', 1, 2L, (byte) 1, "META");
+            Xwp.send(out, 'z', (byte) 'I');
+            assertEquals('F', new Xwp().read(in, false).type);
+            Xwp.send(out, 'r', 1, (short) 1, (byte) 1, "A_B", (byte) 1, (byte) 0);
+            Xwp.send(out, 'c', 1, 3L, (byte) 0, "META");
+            Xwp.send(out, 'z', (byte) 'I');
+            assertEquals('X', new Xwp().read(in, false).type);
+        }, url -> {
+            try (Connection c = DriverManager.getConnection(url, MEMBER, TOKEN);
+                 ResultSet r = c.getMetaData().getIndexInfo(null, null, "A_B", true, false)) {
+                assertTrue(r.next());
+                assertEquals(1, r.getRow());
+                assertEquals("A_B", r.getString(1));
+                assertFalse(r.getBoolean(2));
+                assertFalse(r.next());
+            }
+        });
+    }
+
+    private static void emptyCatalog(ResultSet rows, String labels, String types) throws SQLException {
+        try (rows) {
+            ResultSetMetaData columns = rows.getMetaData();
+            String[] names = labels.split(" ");
+            assertEquals(names.length, columns.getColumnCount());
+            assertEquals(names.length, types.length());
+            for (int i = 0; i < names.length; i++) {
+                assertEquals(names[i], columns.getColumnLabel(i + 1));
+                int type = types.charAt(i) == 'I' ? Types.INTEGER :
+                        types.charAt(i) == 'S' ? Types.SMALLINT : Types.VARCHAR;
+                assertEquals(type, columns.getColumnType(i + 1), names[i]);
+            }
+            assertFalse(rows.next());
+        }
+    }
+
+    @Test void emptyRoutineAndClientCatalogs() throws Exception {
+        exchange((in, out) -> {
+            login(in, out);
+            assertEquals('X', new Xwp().read(in, false).type);
+        }, url -> {
+            try (Connection c = DriverManager.getConnection(url, MEMBER, TOKEN)) {
+                DatabaseMetaData m = c.getMetaData();
+                String procedure = "PROCEDURE_CAT PROCEDURE_SCHEM PROCEDURE_NAME ";
+                String function = "FUNCTION_CAT FUNCTION_SCHEM FUNCTION_NAME ";
+                String parameter = "COLUMN_NAME COLUMN_TYPE DATA_TYPE TYPE_NAME PRECISION LENGTH SCALE RADIX NULLABLE REMARKS ";
+                String tail = "CHAR_OCTET_LENGTH ORDINAL_POSITION IS_NULLABLE SPECIFIC_NAME";
+                emptyCatalog(m.getProcedures(null, null, "%"), procedure +
+                        "RESERVED1 RESERVED2 RESERVED3 REMARKS PROCEDURE_TYPE SPECIFIC_NAME", "VVVVVVVSV");
+                emptyCatalog(m.getFunctions(null, null, "%"), function +
+                        "REMARKS FUNCTION_TYPE SPECIFIC_NAME", "VVVVSV");
+                emptyCatalog(m.getProcedureColumns(null, null, "%", "%"), procedure + parameter +
+                        "COLUMN_DEF SQL_DATA_TYPE SQL_DATETIME_SUB " + tail, "VVVVSIVIISSSVVIIIIVV");
+                emptyCatalog(m.getFunctionColumns(null, null, "%", "%"), function + parameter + tail,
+                        "VVVVSIVIISSSVIIVV");
+                emptyCatalog(m.getClientInfoProperties(), "NAME MAX_LEN DEFAULT_VALUE DESCRIPTION", "VIVV");
+            }
+        });
+    }
+
+    @Test void localCatalogsNeedNoMetaRequest() throws Exception {
+        exchange((in, out) -> {
+            login(in, out);
+            assertEquals('X', new Xwp().read(in, false).type);
+        }, url -> {
+            try (Connection c = DriverManager.getConnection(url, MEMBER, TOKEN); Statement s = c.createStatement()) {
+                DatabaseMetaData m = c.getMetaData();
+                assertSame(c, m.getConnection());
+                assertEquals(MEMBER, m.getUserName());
+                assertEquals(url.split("[?]")[0], m.getURL());
+                assertEquals("test", m.getDatabaseProductVersion());
+                assertEquals(" ", m.getIdentifierQuoteString());
+                assertTrue(m.isReadOnly());
+                assertTrue(m.nullsAreSortedLow());
+                assertFalse(m.nullsAreSortedHigh());
+                assertFalse(m.nullsAreSortedAtStart());
+                assertFalse(m.nullsAreSortedAtEnd());
+                assertEquals(Connection.TRANSACTION_NONE, c.getTransactionIsolation());
+                assertFalse(m.supportsTransactions());
+                assertFalse(m.supportsBatchUpdates());
+                assertFalse(m.supportsGetGeneratedKeys());
+                assertTrue(m.supportsResultSetConcurrency(ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY));
+                assertFalse(m.supportsResultSetConcurrency(ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_UPDATABLE));
+                assertFalse(m.supportsResultSetType(ResultSet.TYPE_SCROLL_INSENSITIVE));
+                s.setEscapeProcessing(false);
+                s.setEscapeProcessing(true);
+                try (ResultSet r = m.getTypeInfo()) {
+                    assertEquals(18, r.getMetaData().getColumnCount());
+                    Set<Integer> codes = new HashSet<>();
+                    Set<String> names = new HashSet<>();
+                    int last = Integer.MIN_VALUE;
+                    while (r.next()) {
+                        int code = r.getInt("DATA_TYPE");
+                        assertTrue(code >= last);
+                        last = code;
+                        codes.add(code);
+                        assertTrue(names.add(r.getString("TYPE_NAME")));
+                        if (r.getBoolean("FIXED_PREC_SCALE")) {
+                            assertEquals("CURRENCY", r.getString("TYPE_NAME"));
+                            assertEquals(4, r.getShort("MAXIMUM_SCALE"));
+                        }
+                        assertEquals(DatabaseMetaData.typeNullable, r.getShort("NULLABLE"));
+                    }
+                    assertEquals(Set.of(1,12,-5,3,4,8,16,91,2014,-1,-4), codes);
+                }
+                try (ResultSet r = m.getCatalogs(); ResultSet schemas = m.getSchemas(); ResultSet t = m.getTableTypes()) {
+                    assertTrue(r.next());
+                    assertEquals("cascade", r.getString(1));
+                    assertFalse(schemas.next());
+                    assertTrue(t.next());
+                    assertEquals("TABLE", t.getString(1));
+                }
+            }
+        });
+    }
+
     @Test void unicodeTextStaysInsideSqlQuotes() throws Exception {
         String name = "Zo\u00eb \u6771\u4eac e\u0301 \ud83c\udf0d";
         assertEquals("('" + name + "')", literal(name, JDBCType.NVARCHAR));

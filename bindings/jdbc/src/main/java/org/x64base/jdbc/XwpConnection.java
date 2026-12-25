@@ -16,6 +16,7 @@ final class XwpConnection implements Connection {
     private final OutputStream output;
     private final Xwp codec = new Xwp();
     private final String database;
+    private Catalog metadata;
     private int nonce;
     private boolean authenticated;
 
@@ -88,6 +89,7 @@ final class XwpConnection implements Connection {
         Xwp.send(output, 'A', member, token);
         if (!member.equals(expect('a').fields.get(0))) throw Xwp.invalid();
         ready();
+        metadata = new Catalog(this, member, (String) welcome.fields.get(2), (String) welcome.fields.get(3));
         authenticated = true;
     }
 
@@ -280,7 +282,7 @@ final class XwpConnection implements Connection {
 
     public boolean isClosed() { return socket.isClosed(); }
 
-    private void checkOpen() throws SQLException {
+    void checkOpen() throws SQLException {
         if (isClosed()) throw new SQLException("Connection closed", "08003");
     }
 
@@ -350,10 +352,18 @@ final class XwpConnection implements Connection {
     public void commit() throws SQLException { throw unsupported(); }
     public void rollback() throws SQLException { throw unsupported(); }
     public void rollback(Savepoint point) throws SQLException { throw unsupported(); }
-    public DatabaseMetaData getMetaData() throws SQLException { throw unsupported(); }
+    public synchronized DatabaseMetaData getMetaData() throws SQLException {
+        checkOpen();
+        return metadata.as(DatabaseMetaData.class);
+    }
+
+    String url() {
+        String host = socket.getInetAddress() instanceof Inet6Address ? "[::1]" : "127.0.0.1";
+        return "jdbc:x64base://" + host + ":" + socket.getPort() + "/" + database;
+    }
     public void setCatalog(String name) throws SQLException { throw unsupported(); }
     public void setTransactionIsolation(int level) throws SQLException { throw unsupported(); }
-    public int getTransactionIsolation() throws SQLException { throw unsupported(); }
+    public int getTransactionIsolation() throws SQLException { checkOpen(); return TRANSACTION_NONE; }
     public Map<String, Class<?>> getTypeMap() throws SQLException { throw unsupported(); }
     public void setTypeMap(Map<String, Class<?>> map) throws SQLException { throw unsupported(); }
     public void setHoldability(int hold) throws SQLException { throw unsupported(); }
@@ -372,7 +382,7 @@ final class XwpConnection implements Connection {
     public Array createArrayOf(String name, Object[] values) throws SQLException { throw unsupported(); }
     public Struct createStruct(String name, Object[] values) throws SQLException { throw unsupported(); }
     public void setSchema(String name) throws SQLException { throw unsupported(); }
-    public String getSchema() throws SQLException { throw unsupported(); }
+    public String getSchema() throws SQLException { checkOpen(); return null; }
     public void setNetworkTimeout(Executor executor, int ms) throws SQLException { throw unsupported(); }
     public int getNetworkTimeout() throws SQLException { throw unsupported(); }
 }
