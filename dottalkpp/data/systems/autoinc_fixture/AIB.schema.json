@@ -1,0 +1,19 @@
+{
+  "version": "1.0",
+  "name": "AIB",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "ID",
+      "type": "AUTOINC"
+    },
+    {
+      "name": "NAME",
+      "type": "C",
+      "length": 10
+    }
+  ]
+}
