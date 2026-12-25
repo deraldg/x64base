@@ -209,7 +209,13 @@ final class Catalog extends JdbcObject {
             case "getRowIdLifetime": return RowIdLifetime.ROWID_UNSUPPORTED;
             case "getMaxLogicalLobSize": return 0L;
             case "getMaxTableNameLength": case "getMaxColumnNameLength": return 128;
-            case "isReadOnly": case "allTablesAreSelectable": case "storesMixedCaseIdentifiers":
+            case "isReadOnly": return connection.isReadOnly();
+            case "supportsTransactions": case "supportsDataManipulationTransactionsOnly":
+            case "supportsOpenCursorsAcrossCommit": return connection.supportsTransactions();
+            case "supportsTransactionIsolationLevel":
+                return connection.supportsTransactions() && (int) args[0] == Connection.TRANSACTION_READ_COMMITTED;
+            case "supportsGetGeneratedKeys": return connection.supportsKeys();
+            case "allTablesAreSelectable": case "storesMixedCaseIdentifiers":
             case "supportsColumnAliasing": case "supportsTableCorrelationNames": case "supportsGroupBy":
             case "supportsGroupByBeyondSelect": case "nullsAreSortedLow":
             case "supportsOuterJoins": case "supportsFullOuterJoins": case "supportsLimitedOuterJoins":

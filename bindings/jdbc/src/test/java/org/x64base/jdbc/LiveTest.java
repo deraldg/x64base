@@ -9,15 +9,18 @@ import java.sql.*;
 import java.time.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.condition.EnabledIf;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
-@EnabledIfEnvironmentVariable(named="X64BASE_JDBC_TEST_PORT", matches="[0-9]+",
-        disabledReason="No isolated read-only sqld address configured")
-class LiveTest {
+@EnabledIf(value="configured", disabledReason="No isolated sqld configured")
+class LiveTest extends ScratchHost {
+    static boolean configured() {
+        return System.getenv("X64BASE_JDBC_BUILD_ROOT") != null || System.getenv("X64BASE_JDBC_TEST_PORT") != null;
+    }
     private Connection open(String database) throws Exception {
+        if (System.getenv("X64BASE_JDBC_BUILD_ROOT") != null) return connect(database, false);
         int port = Integer.parseInt(System.getenv("X64BASE_JDBC_TEST_PORT"));
         assertNotEquals(8766, port);
         String member = "member.ai.codex.local";
@@ -40,6 +43,20 @@ class LiveTest {
             for (int i = 2; i <= 7; ++i) assertTrue(first.next());
             assertFalse(first.next());
             assertFalse(b.getMoreResults());
+            assertTrue(c.isValid(2));
+        }
+    }
+
+    @Test void executeQueryPreservesReadOnlyWriteErrors() throws Exception {
+        try (Connection c = open("cascade"); Statement s = c.createStatement();
+             PreparedStatement p = c.prepareStatement("INSERT INTO CASCADE_Items (SKU) VALUES (?)")) {
+            for (String sql : new String[]{"INSERT INTO CASCADE_Items (SKU) VALUES ('read-only')",
+                    "UPDATE CASCADE_Items SET SKU = 'read-only' WHERE 1 = 0",
+                    "DELETE FROM CASCADE_Items WHERE 1 = 0"}) {
+                assertEquals("25006", assertThrows(SQLException.class, () -> s.executeQuery(sql)).getSQLState(), sql);
+            }
+            p.setString(1, "read-only");
+            assertEquals("25006", assertThrows(SQLException.class, p::executeQuery).getSQLState());
             assertTrue(c.isValid(2));
         }
     }

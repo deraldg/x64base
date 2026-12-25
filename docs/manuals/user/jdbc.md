@@ -1,12 +1,12 @@
-# Reading x64base Tables over JDBC
+# Reading and Writing x64base Tables over JDBC
 
 ```yaml
 page_id: USER-JDBC-01
-title: Reading tables over JDBC
+title: Reading and writing tables over JDBC
 audience: writes Java and knows SQL; may not know xBase
 status: DEVELOPMENT-RUNTIME-VERIFIED
 last_verified: 2026-12-25
-runtime_scope: development, local read-only SQL server, Cascade and test tables
+runtime_scope: development, local SQL server, Cascade reads and isolated test tables
 ```
 
 The driver is experimental. There is no published jar. With Maven and
@@ -145,3 +145,51 @@ checked on the live server.
 | No server listening on the port | `08001` |
 | Unknown table | `42S02` |
 | Unknown column | `42S22` |
+
+## 6. Writing rows
+
+Connections start read-only. To write, open a new connection with
+`readOnly=false`. The server must serve the database as `read_write`,
+your member needs `data.sql.write`, and the table must have a declared
+primary key. Calling `setReadOnly` cannot change the mode after login.
+
+This example uses the keyed test database on the isolated test host.
+Use the port, member and token supplied by that host. Each successful
+statement commits immediately by default.
+
+```java
+String url = "jdbc:x64base://127.0.0.1:" + port + "/keyed?readOnly=false";
+try (Connection c = DriverManager.getConnection(url, member, token);
+     PreparedStatement p = c.prepareStatement(
+         "INSERT INTO customers (CUST_ID,NAME) VALUES (?,?)",
+         Statement.RETURN_GENERATED_KEYS)) {
+    p.setInt(1, 8);
+    p.setString(2, "Eight");
+    System.out.println(p.executeUpdate());
+    try (ResultSet keys = p.getGeneratedKeys()) {
+        while (keys.next()) System.out.println(keys.getObject("ROW_KEY"));
+    }
+}
+```
+
+`executeUpdate` returns the affected row count for INSERT, UPDATE and
+DELETE. With `execute`, a write returns `false`. Read the count with
+`getUpdateCount()` and any generated keys separately. The engine assigns
+the primary key. Supplying it yourself raises `23000`. A read-only
+connection raises `25006`, a reader without write permission gets
+`42501`, and a table without a primary key gives `55000`.
+
+Use `setBytes` to insert or update a binary memo and `getBytes` to read it
+back. Binary memo parameters in a WHERE clause raise `42000`. The driver
+rejects INSERT, UPDATE and DELETE in `executeQuery` before sending them.
+JDBC batches (`addBatch`) are unsupported.
+
+To group changes, call `c.setAutoCommit(false)`, then `c.commit()` on
+success or `c.rollback()` on failure. Both leave auto-commit off.
+Turning it back on commits pending changes. Closing with changes pending
+rolls them back. Use the JDBC methods for transaction control. SQL
+`BEGIN` and `COMMIT` and JDBC savepoints are unsupported.
+
+Inside a transaction, INSERT reports warning `01000` on the statement.
+The key is assigned at commit, so `getGeneratedKeys()` is empty.
+Use auto-commit and XWP 1.3 or later when you need the keys immediately.

@@ -16,6 +16,7 @@ final class Rows extends JdbcObject {
     final int id;
     int fetch;
     long received;
+    long updateCount = -1;
     Columns columns;
     SQLException failure;
     private final ArrayDeque<Object[]> pending = new ArrayDeque<>();

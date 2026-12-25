@@ -18,7 +18,8 @@ final class Query extends JdbcObject {
     int fetch, maxRows;
     private int seconds;
     private boolean closed;
-    private Rows current;
+    private Rows current, keys;
+    private long updateCount = -1;
     SQLWarning warnings;
 
     Query(XwpConnection connection, String sql) {
@@ -59,7 +60,9 @@ final class Query extends JdbcObject {
 
     private void release() throws SQLException {
         if (current != null) current.close();
-        current = null;
+        if (keys != null) keys.close();
+        keys = current = null;
+        updateCount = -1;
     }
 
     private ResultSet result() {
@@ -97,19 +100,44 @@ final class Query extends JdbcObject {
                 case "setQueryTimeout": seconds = nonnegative((int) args[0]); break;
                 case "clearWarnings": warnings = null; break;
                 case "getWarnings": return warnings;
-                case "getUpdateCount": return -1;
+                case "getUpdateCount": return (int) updateCount;
+                case "getLargeUpdateCount": return updateCount;
+                case "getGeneratedKeys":
+                    if (!connection.supportsKeys()) throw unsupported();
+                    if (keys == null) {
+                        keys = new Rows(this, 0);
+                        keys.columns = new Columns("GENERATED_KEY", Types.VARCHAR);
+                    }
+                    return keys.as(ResultSet.class);
                 case "getResultSet": return result();
                 case "getMoreResults":
                     if (args.length > 0 && (int) args[0] == Statement.KEEP_CURRENT_RESULT) throw unsupported();
                     release();
                     return false;
                 case "executeQuery": case "execute": case "executeUpdate": case "executeLargeUpdate":
-                    if (args.length != (parameters == null ? 1 : 0)) throw unsupported();
+                    if (parameters == null && args.length == 2) {
+                        if (!(args[1] instanceof Integer)) throw unsupported();
+                        int mode = (int) args[1];
+                        if (mode != Statement.NO_GENERATED_KEYS &&
+                                (mode != Statement.RETURN_GENERATED_KEYS || !connection.supportsKeys()))
+                            throw unsupported();
+                    } else if (args.length != (parameters == null ? 1 : 0)) throw unsupported();
                     String sql = parameters == null ? (String) args[0] : parameters.render();
                     if (sql == null) throw new SQLException("Missing SQL", "HY009");
+                    if (method.equals("executeQuery") && !connection.isReadOnly() && Parameters.isDml(sql))
+                        throw new SQLException("Use executeUpdate or execute for writes", "02000");
                     release();
                     warnings = null;
-                    current = connection.request(this, 'Q', sql, fetch, maxRows);
+                    Rows response = connection.request(this, 'Q', sql, fetch, maxRows);
+                    if (response.updateCount >= 0) {
+                        updateCount = response.updateCount;
+                        if (response.columns != null) keys = response;
+                        if (method.equals("execute")) return false;
+                        if (method.equals("executeLargeUpdate")) return updateCount;
+                        if (method.equals("executeUpdate")) return (int) updateCount;
+                        throw new SQLException("No query result", "02000");
+                    }
+                    current = response;
                     if (method.equals("execute")) return true;
                     if (method.equals("executeQuery")) return result();
                     release();

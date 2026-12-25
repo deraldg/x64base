@@ -163,7 +163,7 @@ class ConnectionTest {
         assertNull(driver.connect("jdbc:other:db", null));
         for (String address : List.of("example.org/db", "[::2]/db", "127.0.0.2/db", "localhost@other/db",
                 "localhost:0/db", "localhost:65536/db", "localhost/../db", "localhost/db?fetchSize=0",
-                "localhost/db?ssl=true", "localhost/db?readOnly=false", "localhost/db?blankAsNull=maybe")) {
+                "localhost/db?ssl=true", "localhost/db?readOnly=no", "localhost/db?blankAsNull=maybe")) {
             SQLException e = assertThrows(SQLException.class,
                     () -> driver.connect("jdbc:x64base://" + address + (address.contains("?") ? "&" : "?") + "user=test&password=" + TOKEN, new Properties()));
             assertTrue(Set.of("08001", "0A000").contains(e.getSQLState()));
@@ -281,7 +281,7 @@ class ConnectionTest {
         exchange((in, out) -> {
             login(in, out);
             Xwp.Message q = new Xwp().read(in, false);
-            assertEquals("SELECT '?', \"?\", ('?' + CHR(39) + CHR(92) + CHR(34) + '\u00e9'), "
+            assertEquals("SELECT '?', \"?\", ('?''\\\\\"\u00e9'), "
                     + "(1000), .T., ('20241231'), NULL FROM t", q.fields.get(1));
             describe(out);
             Xwp.send(out, 'c', 1, 0L, (byte) 0, "SELECT");
@@ -534,8 +534,14 @@ class ConnectionTest {
     @Test void unicodeTextStaysInsideSqlQuotes() throws Exception {
         String name = "Zo\u00eb \u6771\u4eac e\u0301 \ud83c\udf0d";
         assertEquals("('" + name + "')", literal(name, JDBCType.NVARCHAR));
-        assertEquals("('\u00e9' + CHR(39) + '\u00df' + CHR(92) + CHR(34) + CHR(10) + CHR(0) + CHR(127))",
-                literal("\u00e9'\u00df\\\"\n\0\177", Types.VARCHAR));
+        assertEquals("('\u00e9''\u00df\\\\\"\n\177')",
+                literal("\u00e9'\u00df\\\"\n\177", Types.VARCHAR));
+    }
+
+    @Test void nulInTextIsRejectedAtBind() throws SQLException {
+        Parameters p = new Parameters("?");
+        assertEquals("22021", assertThrows(SQLException.class,
+                () -> p.bind("setString", new Object[]{1, "a\0b"})).getSQLState());
     }
 
     @Test void binaryParametersKeepByteValues() throws Exception {
