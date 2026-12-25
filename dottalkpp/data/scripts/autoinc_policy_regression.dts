@@ -10,36 +10,38 @@
 ; for autoincrement, never the design: "that should be a type not a name".
 ; The name rule also numbers SID where it is a REFERENCE to a student
 ; (ENROLL.SID, STUD_MAJ.SID), so it can invent one. This spec is written
-; FIRST, test-only; steps A1 (x64), A2 (VFP), A3 (classic) and A4 (the name
-; rule ends) turn arms green one by one. It changes no engine code.
+; FIRST, test-only; steps A1 (x64 key counter), A2 (VFP), A3 (classic) and
+; A4 (the name rule ends) turn arms green one by one.
+; A1 (2026-12-25 PT): T1 and T2 green (2 of 7). The x64 header counter
+; autoq_next numbers the one-field PRIMARY key; DBF64_FLAG_AUTOQ_LIVE makes
+; older programs refuse such a table (owner card "Old programs refuse it").
 ;
 ; SHAPE (the KEYS idiom). Part A guards must read .T. on every build.
 ; Part B arms state the target; AutoincPolicyV1 counts the arms that read
 ; .T. (kAutoincAcceptanceExpected, 0 at A0) and FAILS when the count moves
-; either way, so each step bumps it in its own PR. An arm whose table a
-; refused declaration never made prints nothing; that reads as red.
+; either way, so each step bumps it in its own PR.
 ;
 ;   Part A guards
-;     AI_G1  an x64 table takes a typed ID and APPEND adds a row
+;     AI_G1  an x64 table's one-field PRIMARY key numbers rows 1, 2, 3
 ;     AI_G2  a VFP table (I field) takes APPEND
 ;     AI_G3  a FoxPro 2.6 table takes APPEND
-;     AI_G4  PACK removes a deleted row (so T6 reads a real pack)
+;     AI_G4  PACK removes a deleted row (so T1 reads a real pack)
 ;   Part B acceptance arms
-;     AI_T1  CREATE X64 accepts ID AUTOINC and APPEND numbers 1, 2     (A-a, A1)
-;     AI_T2  DDL CREATE accepts "type": "AUTOINC" and numbers rows     (A-a, A1)
+;     AI_T1  x64: after PACK removes the row holding 3, APPEND numbers 4  (A-c, A1)
+;     AI_T2  x64: after ZAP, APPEND numbers 5, not 1                       (A-c, A1)
 ;     AI_T3  x64: a field named SID with no mark stays blank on APPEND  (A-d, A4)
 ;     AI_T4  VFP: the same                                              (A-d, A4)
 ;     AI_T5  FoxPro 2.6: the same                                       (A-d, A4)
-;     AI_T6  the counter never reuses a number after PACK               (A-c, A1)
-;     AI_T7  SET AUTOINC FIELD on an x64 table holding 1..3 numbers 4   (A-a, A-c, A1)
 ;     AI_T8  VFP: SET AUTOINC FIELD on an I field numbers rows, and the
 ;            next number survives CLOSE and USE (kept in the file)      (A-b, A2)
 ;     AI_T9  FoxPro 2.6: the same, kept in the key catalog              (A-b, A3)
-;     AI_T10 DESCRIBE shows AUTOINC on the marked field                 (A1)
+;   An x64 AUTOINC field is not tested: in x64 the one-field PRIMARY key
+;   numbers rows, and a separate AUTOINC field waits until a table needs
+;   one (owner, 2026-12-25 PT).
 ;   AI_P1 prints what APPEND put in the unmarked SID (not graded).
 ;
-; Fixture systems/autoinc_fixture: AIB.schema.json tracked; tables under
-; dbf/ and cdb/ are erased at both ends. Mints no workspace catalog row.
+; Fixture systems/autoinc_fixture: only README and .gitkeep files tracked;
+; tables under dbf/ and cdb/ are erased at both ends. Mints no workspace catalog row.
 ; PACK closes the table it packs, so each PACK is followed by USE.
 ; ============================================================
 SET ECHO OFF
@@ -59,8 +61,6 @@ ERASE AIFA CONFIRM
 SET PATH DBF systems/autoinc_fixture/dbf
 SET PATH INDEXES systems/autoinc_fixture/dbf
 SET PATH LMDB systems/autoinc_fixture/dbf
-ERASE AIA CONFIRM
-ERASE AIB CONFIRM
 ERASE AIC CONFIRM
 ERASE AIR CONFIRM
 ERASE AIS CONFIRM
@@ -70,14 +70,25 @@ ERASE AIVA CONFIRM
 FORMULA "AI-BEGIN"
 
 ; ---- x64 -------------------------------------------------------------
+; The one-field PRIMARY key numbers its rows (ruling K-b). Its next number
+; lives in the header counter (autoq_next), so PACK and ZAP never hand out
+; the number of a row they removed.
 CREATE X64 AIR (ID N(6,0), NAME C(10))
+SET UNIQUE FIELD ID PRIMARY
 APPEND
-REPLACE ID WITH 1
 APPEND
-REPLACE ID WITH 2
 APPEND
-REPLACE ID WITH 3
-? "AI_G1_x64_typed_ids_land:" + (RECCOUNT() = 3 .AND. ID = 3)
+? "AI_G1_x64_primary_key_numbers_rows:" + (RECCOUNT() = 3 .AND. ID = 3)
+GO BOTTOM
+DELETE
+PACK
+USE AIR
+APPEND
+? "AI_T1_x64_pack_does_not_reuse_a_number:" + (ID = 4)
+ZAP
+USE AIR
+APPEND
+? "AI_T2_x64_zap_does_not_reuse_a_number:" + (ID = 5)
 CLOSE
 
 CREATE X64 AIS (ID N(6,0), NAME C(10))
@@ -91,38 +102,10 @@ USE AIS
 ? "AI_G4_pack_removes_deleted_row:" + (RECCOUNT() = 1)
 CLOSE
 
-CREATE X64 AIA (ID AUTOINC, NAME C(10))
-APPEND
-APPEND
-? "AI_T1_create_x64_autoinc_numbers:" + (RECCOUNT() = 2 .AND. ID = 2)
-CLOSE
-
-DDL CREATE DBF X64 ../systems/autoinc_fixture/dbf/AIB.dbf FROM systems/autoinc_fixture/AIB.schema.json
-USE AIB
-APPEND
-APPEND
-? "AI_T2_ddl_autoinc_numbers:" + (RECCOUNT() = 2 .AND. ID = 2)
-CLOSE
-
 CREATE X64 AIC (SID N(8,0), NAME C(10))
 APPEND
 ? "AI_P1_unmarked_sid_after_append:" + STR(SID)
 ? "AI_T3_x64_unmarked_sid_stays_blank:" + (SID = 0)
-CLOSE
-
-USE AIR
-SET AUTOINC FIELD ID
-APPEND
-? "AI_T7_set_autoinc_continues_after_max:" + (ID = 4)
-GO BOTTOM
-DELETE
-PACK
-USE AIR
-APPEND
-? "AI_T6_no_reuse_after_pack:" + (ID = 5)
-FORMULA "AI-DESC-BEGIN"
-DESCRIBE
-FORMULA "AI-DESC-END"
 CLOSE
 
 ; ---- VFP -------------------------------------------------------------
@@ -178,8 +161,6 @@ ERASE SYSKEYFLD CONFIRM
 SET PATH DBF systems/autoinc_fixture/dbf
 SET PATH INDEXES systems/autoinc_fixture/dbf
 SET PATH LMDB systems/autoinc_fixture/dbf
-ERASE AIA CONFIRM
-ERASE AIB CONFIRM
 ERASE AIC CONFIRM
 ERASE AIR CONFIRM
 ERASE AIS CONFIRM

@@ -103,6 +103,7 @@
 #include "textio.hpp"
 #include "cli/command_output.hpp"
 #include "cli/order_state.hpp"
+#include "cli/row_key_plan.hpp"   // identity_secure: the key counter outlives PACK
 #include "memo/memostore.hpp"
 #include "memo/memo_auto.hpp"   // cli_memo::memo_auto_on_close -- see the close site in cmd_PACK
 #include <cctype>
@@ -988,6 +989,11 @@ void cmd_PACK(xbase::DbArea& A, std::istringstream& in)
             return;
         }
     }
+
+    // AUTOINC plan, x64 step (2026-12-25 PT): the numbers of the rows PACK
+    // removes are never handed out again. The header block is copied into
+    // the packed file, so the counter set here travels with it.
+    dottalk::rowkeys::identity_secure(A);
 
     std::string orderContainer;
     try { orderContainer = orderstate::orderName(A); } catch (...) {}

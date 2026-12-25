@@ -46,6 +46,20 @@ constexpr uint8_t DBF_VERSION_64 = 0x64;
 // X64 LARGE HEADER EXTENSION (64 bytes)
 // -----------------------------------------------------------------------------
 //
+// autoq_next WAS RESERVED AND UNWIRED UNTIL 2026-12-25 PT. It is now LIVE for
+// one question only: the next number of the table's one-field PRIMARY key
+// (AUTOINC plan, x64 step; DBF64_FLAG_AUTOQ_LIVE below). The three parts this
+// note asked for land together: the consumer is row_key_plan.cpp
+// (identity_next), the increment happens under the append lock or commit
+// fence that every minting path already holds, and the store-back is
+// DbArea::storeAutoQNext64 (dbf_file.cpp), patched at its own offsetof. The
+// sentinel hazard is closed by the flag: without it the slot means nothing
+// (the 1 written at create and the 0 of the in-memory reset are both ignored),
+// and with it the stored value is always >= 1. PACK and ZAP copy the header
+// block, so the counter survives them; PACK also raises it to the highest key
+// it saw. WORKSPACE NEW's WS_ID ladder below is unchanged.
+//
+// What follows is the note as it stood before the slot was wired.
 // autoq_next IS RESERVED AND DELIBERATELY UNWIRED.
 // Steward ruling R119, 2026-08-24 (AIF-078 lane). This is a decision, not an
 // oversight, and it is written here so the next reader does not have to
@@ -97,7 +111,7 @@ struct LargeHeaderExtension {
     uint64_t record_count;     // total records (64-bit)
     uint64_t data_start_64;    // data section offset
     uint64_t record_size_64;   // bytes per record
-    uint64_t autoq_next;       // sequence slot -- RESERVED, NOT WIRED (see above)
+    uint64_t autoq_next;       // next one-field PRIMARY key number when DBF64_FLAG_AUTOQ_LIVE (see above)
     uint32_t table_flags;      // x64 table capability flags
     uint32_t null_bitmap_bytes; // width of the trailing NULL bitmap (AIF-169 P1);
                                 // was `reserved32`, always written as 0, and
@@ -238,6 +252,16 @@ constexpr uint32_t DBF64_FLAG_HAS_NULL_BITMAP       = 0x00000010;
 // table ("unknown bits") instead of doing that.
 constexpr uint32_t DBF64_FLAG_HAS_BLOB              = 0x00000020;
 
+// AUTOINC plan, x64 step (owner 2026-12-25 PT: "yes" to the counter behind
+// the one-field primary key, and card "Old programs refuse it"). Set the first
+// time a number is drawn from LargeHeaderExtension::autoq_next. From then on
+// autoq_next is the next number the one-field PRIMARY key hands out, and every
+// writer must advance it. A binary that predates this flag finds the next
+// number by reading the table and would leave the counter behind, so it refuses
+// the table ("unknown bits") rather than let the counter fall behind and hand
+// out a number already in use. Cleared when the PRIMARY designation moves.
+constexpr uint32_t DBF64_FLAG_AUTOQ_LIVE            = 0x00000040;
+
 // -----------------------------------------------------------------------------
 // X64 MEMO STORAGE CONTRACT -- TWO CONVENTIONS ON ONE FORMAT
 // -----------------------------------------------------------------------------
@@ -353,7 +377,8 @@ constexpr uint32_t DBF64_KNOWN_TABLE_FLAGS =
     DBF64_FLAG_STRICT_FALLBACK_NAMES |
     DBF64_FLAG_HAS_META_BLOCK |
     DBF64_FLAG_HAS_NULL_BITMAP |
-    DBF64_FLAG_HAS_BLOB;
+    DBF64_FLAG_HAS_BLOB |
+    DBF64_FLAG_AUTOQ_LIVE;
 
 // -----------------------------------------------------------------------------
 // X64 NAMING / VECTOR CONTRACT

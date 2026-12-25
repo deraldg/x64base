@@ -331,6 +331,16 @@ public:
     // field existed, or when the header cannot be read. A session that writes
     // row bytes adds 1 once, at its first write; reads never move it.
     std::uint64_t writeGeneration();
+    // AUTOINC plan, x64 step (2026-12-25 PT). The one-field PRIMARY key's
+    // counter, LargeHeaderExtension::autoq_next, read from disk now, so a
+    // number another process drew is seen. True with live=false when the
+    // counter is not in use yet (DBF64_FLAG_AUTOQ_LIVE clear); false for a
+    // classic/VFP table or when the header cannot be read.
+    bool readAutoQNext64(std::uint64_t& next, bool& live);
+    // Store `next` (>= 1) as the counter and mark it live. Patched in place at
+    // its own offsetof, like record_count; flushed. Call it under the append
+    // lock or commit fence the minting path already holds.
+    bool storeAutoQNext64(std::uint64_t next);
     // Columnar C1b: make the next write in THIS open move the generation
     // again. BUILDCOL calls it after a build, so a write later in the same
     // open still marks the new column copy stale (otherwise only the file

@@ -619,11 +619,11 @@ void DbArea::patchRecordCount_() {
     // x64 dialect also keeps the authoritative record count in the extension block
     // immediately after the 32-byte VFP-style header.
     //
-    // THIS IS WHERE autoq_next's STORE-BACK WOULD GO, and it is deliberately
-    // not here: the slot is reserved and unwired (ruling R119, see
-    // xbase_64.hpp). The patch-one-field-in-place idiom below is exactly the
-    // shape it would take. Writing it before there is a consumer and an
-    // increment is the combination that reissues identities silently.
+    // autoq_next is NOT stored here. Since 2026-12-25 PT (AUTOINC step A1)
+    // it is live for a table's one-field PRIMARY key, and its store-back is
+    // storeAutoQNext64() below, called only by the key planner under the
+    // append lock (row_key_plan.cpp identity_next). Writing it on every
+    // header flush would write back a stale copy over a newer value.
     if (_dbf_version_byte == DBF_VERSION_64) {
         const std::uint64_t rc64 = _rec_count64;
         io().seekp(static_cast<std::streamoff>(sizeof(VfpHeader)) +
@@ -681,6 +681,65 @@ std::uint64_t DbArea::writeGeneration() {
     if (!io()) { io().clear(); return 0; }
     io().clear();
     return le::load_u64(b);
+}
+
+// ---- One-field PRIMARY key counter (AUTOINC plan, x64 step, 2026-12-25 PT) --
+//
+// autoq_next and table_flags are read and written in place at their own
+// offsetof, never through a whole-header rewrite, so dialect tail bytes and
+// the other extension fields are left alone. See DBF64_FLAG_AUTOQ_LIVE.
+bool DbArea::readAutoQNext64(std::uint64_t& next, bool& live) {
+    next = 0;
+    live = false;
+    if (_dbf_version_byte != DBF_VERSION_64) return false;
+    const std::streamoff base = static_cast<std::streamoff>(sizeof(VfpHeader));
+    unsigned char q[8] = {};
+    unsigned char f[4] = {};
+    io().clear();
+    io().seekg(base + static_cast<std::streamoff>(offsetof(LargeHeaderExtension, autoq_next)), std::ios::beg);
+    io().read(reinterpret_cast<char*>(q), sizeof(q));
+    if (!io()) { io().clear(); return false; }
+    io().seekg(base + static_cast<std::streamoff>(offsetof(LargeHeaderExtension, table_flags)), std::ios::beg);
+    io().read(reinterpret_cast<char*>(f), sizeof(f));
+    if (!io()) { io().clear(); return false; }
+    io().clear();
+    const std::uint32_t tf = le::load_u32(f);
+    live = (tf & DBF64_FLAG_AUTOQ_LIVE) != 0 && le::load_u64(q) >= 1;
+    next = live ? le::load_u64(q) : 0;
+    return true;
+}
+
+bool DbArea::storeAutoQNext64(std::uint64_t next) {
+    if (_read_only || _dbf_version_byte != DBF_VERSION_64 || next == 0) return false;
+    const std::streamoff base = static_cast<std::streamoff>(sizeof(VfpHeader));
+    const std::streamoff flags_at = base + static_cast<std::streamoff>(offsetof(LargeHeaderExtension, table_flags));
+    unsigned char f[4] = {};
+    io().clear();
+    io().seekg(flags_at, std::ios::beg);
+    io().read(reinterpret_cast<char*>(f), sizeof(f));
+    if (!io()) { io().clear(); return false; }
+    // The counter first, then the flag that makes it mean something: a crash
+    // between the two leaves a counter nobody reads, never a live flag over a
+    // stale value.
+    unsigned char q[8];
+    le::store_u64(q, next);
+    io().clear();
+    io().seekp(base + static_cast<std::streamoff>(offsetof(LargeHeaderExtension, autoq_next)), std::ios::beg);
+    io().write(reinterpret_cast<const char*>(q), sizeof(q));
+    io().flush();
+    if (!io()) { io().clear(); return false; }
+    const std::uint32_t tf = le::load_u32(f);
+    if ((tf & DBF64_FLAG_AUTOQ_LIVE) == 0) {
+        le::store_u32(f, tf | DBF64_FLAG_AUTOQ_LIVE);
+        io().seekp(flags_at, std::ios::beg);
+        io().write(reinterpret_cast<const char*>(f), sizeof(f));
+        io().flush();
+        if (!io()) { io().clear(); return false; }
+    }
+    _autoq_next64 = next;
+    _table_flags |= DBF64_FLAG_AUTOQ_LIVE;
+    _x64_table_flags |= DBF64_FLAG_AUTOQ_LIVE;
+    return true;
 }
 
 bool DbArea::appendBlank() {
