@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate one business year of Oregon Rain Forest LLC (SQLite carrier). Step 2: the drift boat.
+"""Generate one business year of Oregon Rain Forest LLC (SQLite carrier): the drift boat.
 
 Deterministic: the same --seed always gives the same rows. Python standard library only.
 
@@ -16,6 +16,10 @@ makes a boat late instead of stock going below zero.
   * each boat is built for one sales order item (AFPO.KDAUF, KDPOS);
   * parts and trading goods are bought once a week, against the season and the supplier's lead time;
   * life vests, bottles and other gear are resold as bought: with a boat, or over the counter;
+  * a boat order carries its options as sub-items (VBAP.UEPOS) and a 30% deposit, which stays a debt
+    to the customer until the invoice; no run opens before the deposit is in;
+  * online orders are paid in full first, then shipped by parcel;
+  * every finished boat gets its hull number, which follows it to the customer;
   * labor is posted to the run, and each finished run settles its variance.
 
 Fictional company. Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks
@@ -34,14 +38,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import orf_company as co  # noqa: E402
-from orf_company import BENCH, BOAT, BOUGHT, HULL, MADE, MEDFORD, SEAT, TRAILER  # noqa: E402
+from orf_company import BENCH, BOAT, BOUGHT, HULL, MADE, MEDFORD, OARS, OPTIONS, SEAT, TRAILER  # noqa: E402
 from orf_schema import ORDER, T, base  # noqa: E402  (also puts the bicycle scripts on the path)
 from generate_s4style import (BKLAS, FIRST, INV_ACCT, LAST, STREETS, SLOC_FG, SLOC_RAW,  # noqa: E402
                               Ranges, Writer, d, money)
 
-GENERATOR_VERSION = "1.0"
+GENERATOR_VERSION = "1.1"
 BUKRS, KTOPL, KOKRS, WAERS = "1000", "ORF1", "A000", "USD"
-VKORG, VTWEG, SPART, EKORG = "1000", "10", "00", "1000"
+VKORG, SPART, EKORG = "1000", "00", "1000"
+DIRECT, ONLINE = "10", "20"     # distribution channels
 TERMS = {"NT00": 0, "NT30": 30, "NT45": 45}
 DAY = dt.timedelta(days=1)
 
@@ -50,14 +55,16 @@ GL = {  # account: (group, balance sheet?, type, text)
     "121000": ("ASST", "X", "X", "Receivables domestic (reconciliation)"),
     "140000": ("ASST", "X", "X", "Inventory raw materials"),
     "141000": ("ASST", "X", "X", "Inventory hulls and seats"),
-    "142000": ("ASST", "X", "X", "Inventory finished boats"),
+    "142000": ("ASST", "X", "X", "Inventory boats and options"),
     "143000": ("ASST", "X", "X", "Inventory trading goods"),
+    "212000": ("LIAB", "X", "X", "Customer deposits and prepayments"),
     "211000": ("LIAB", "X", "X", "Payables domestic (reconciliation)"),
     "219000": ("LIAB", "X", "X", "GR/IR clearing"),
     "220000": ("LIAB", "X", "X", "Sales tax payable"),
     "300000": ("EQTY", "X", "X", "Retained earnings / opening balance"),
     "399999": ("EQTY", "X", "X", "Initial stock entry offset"),
     "400000": ("PL", None, "P", "Revenue product sales"),
+    "401000": ("PL", None, "P", "Shipping charged to customers"),
     "500000": ("PL", None, "P", "Cost of goods sold"),
     "510000": ("PL", None, "P", "Consumption of parts (production)"),
     "520000": ("PL", None, "P", "Production output (inventory change)"),
@@ -65,6 +72,7 @@ GL = {  # account: (group, balance sheet?, type, text)
     "540000": ("PL", None, "P", "Production variance (settled runs)"),
     "610000": ("PL", None, "P", "Rent, power, insurance"),
     "620000": ("PL", None, "P", "Salaries and wages"),
+    "630000": ("PL", None, "P", "Parcel carrier"),
     "940000": ("SECC", None, "S", "Labor charged to production runs"),
 }
 
@@ -96,9 +104,9 @@ class Calendar:
         return self.days[max(0, self.index[self.on_or_after(day)] + n)]
 
 
-def by_season(n):
-    """n boats spread over 12 months by the season table, largest remainders first."""
-    exact = [n * s / 100 for s in co.SEASON]
+def by_season(n, season=co.SEASON):
+    """n orders or boats spread over 12 months by a season table, largest remainders first."""
+    exact = [n * s / 100 for s in season]
     out = [int(x) for x in exact]
     for m in sorted(range(12), key=lambda m: (out[m] - exact[m], m))[:n - sum(out)]:
         out[m] += 1
@@ -134,6 +142,10 @@ def main() -> int:
         W.add("T001L", WERKS=w, LGORT=SLOC_RAW, LGOBE="Parts and hulls")
         W.add("T001L", WERKS=w, LGORT=SLOC_FG, LGOBE="Boats, trailers")
     W.add("TVKO", VKORG=VKORG, VTEXT="Boat sales", BUKRS=BUKRS, WAERS=WAERS)
+    for code, text in co.CHANNELS.items():
+        W.add("TVTWT", SPRAS="E", VTWEG=code, VTEXT=text)
+    for code, text in co.OFFICES.items():
+        W.add("TVKBT", SPRAS="E", VKBUR=code, BEZEI=text)
     for acct, (grp, bs, typ, text) in GL.items():
         W.add("SKA1", KTOPL=KTOPL, SAKNR=acct.zfill(10), KTOKS=grp, XBILK=bs, GLACCOUNT_TYPE=typ)
         W.add("SKAT", SPRAS="E", KTOPL=KTOPL, SAKNR=acct.zfill(10), TXT50=text)
@@ -212,7 +224,10 @@ def main() -> int:
         W.add("KONH", KNUMH=kn, KSCHL=kschl, KOTABNR=table, VAKEY=vakey, DATAB=d(before), DATBI="9999-12-31")
         W.add("KONP", KNUMH=kn, KOPOS="01", KSCHL=kschl, KBETR=rate, KONWA=unit, KPEIN=1)
     for m, price in co.PRICES.items():
-        condition("PR00", "304", f"{VKORG}{VTWEG}{m}", price, WAERS)
+        condition("PR00", "304", f"{VKORG}{DIRECT}{m}", price, WAERS)
+        if m in co.GEAR:
+            condition("PR00", "304", f"{VKORG}{ONLINE}{m}", price, WAERS)
+    condition("HD00", "303", f"{VKORG}{ONLINE}", co.SHIPPING, WAERS)
     for st, pct in co.TAX_PERCENT.items():
         condition("MWST", "078", f"US{st}", pct, "%")
 
@@ -231,29 +246,38 @@ def main() -> int:
             vdatu = rnd.choice(days)
             trailers = sum(rnd.random() < co.TRAILER_SHARE for _ in range(qty))
             erdat = max(y0, cal.on_or_after(vdatu - dt.timedelta(days=rnd.randint(35, 63))))
+            options = [(m, qty) for m, share in OPTIONS.items() if rnd.random() < share]
+            offices = co.OFFICE_MIX[0 if erdat > y0 and erdat.month <= 5 else 1]
             gear = [(m, n * qty) for m, (chance, n, _c) in co.GEAR.items() if rnd.random() < chance]
-            book.append(dict(erdat=erdat, vdatu=vdatu, buyer="guide" if guide else "family",
-                             goods=[(BOAT, qty), (TRAILER, trailers), *gear]))
+            book.append(dict(erdat=erdat, vdatu=vdatu, buyer="guide" if guide else "family", channel=DIRECT,
+                             office=rnd.choices(list(offices), weights=list(offices.values()))[0],
+                             goods=[(BOAT, qty), *options, (TRAILER, trailers), *gear]))
     for mth, sales in enumerate(by_season(co.COUNTER_SALES)):
         days = [x for x in workdays if x.month - 1 == mth]
         for _ in range(sales):
             day = rnd.choice(days)
             picks = rnd.sample(list(co.GEAR), k=rnd.choice([1, 1, 2]))
             book.append(dict(erdat=day, vdatu=day, buyer="guide" if rnd.random() < 0.2 else "counter",
-                             goods=[(m, co.GEAR[m][2]) for m in picks]))
+                             channel=DIRECT, office=co.MEDFORD_COUNTER, goods=[(m, co.GEAR[m][2]) for m in picks]))
+    for mth, orders in enumerate(by_season(co.ONLINE_ORDERS, co.ONLINE_SEASON)):    # any day, weekends too
+        days = [y0 + i * DAY for i in range(1, (workdays[-1] - y0).days + 1) if (y0 + i * DAY).month - 1 == mth]
+        for _ in range(orders):
+            day = rnd.choice(days)
+            picks = rnd.sample(list(co.GEAR), k=rnd.choice([1, 1, 2, 3]))
+            book.append(dict(erdat=day, vdatu=cal.add(day, 1 if day in cal.index else 0), buyer="web", channel=ONLINE,
+                             office=co.WEB, goods=[(m, rnd.choice([1, 1, 2])) for m in picks]))
     book = [o for o in book if o["erdat"] <= y1]
     book.sort(key=lambda o: (o["erdat"], o["vdatu"]))
 
-    names = [f"{f} {l}" for f in FIRST for l in LAST]
+    names = [f"{f} {l}" for f in FIRST + co.MORE_FIRST for l in LAST + co.MORE_LAST]
     rnd.shuffle(names)
     guides = {}
     n_cust = 0
 
-    def customer(name, person, city, st, zipc, day):
+    def customer(name, person, city, st, zipc, day, group, channel=DIRECT):
         nonlocal n_cust
         k = f"{10000001 + n_cust:010d}"
         n_cust += 1
-        group = "02" if person else "04" if name == co.COUNTER[0] else "01"     # family, counter, guide
         first, last = name.split(" ", 1) if person else (None, None)
         W.add("BUT000", PARTNER=k, BU_TYPE="1" if person else "2", NAME_ORG1=None if person else name,
               NAME_FIRST=first, NAME_LAST=last, BU_SORT1=(last or name.split()[0]).upper()[:20], BPROLE="FLCU01",
@@ -261,29 +285,44 @@ def main() -> int:
         W.add("KNA1", KUNNR=k, NAME1=name, STRAS=f"{rnd.randint(10, 9999)} {rnd.choice(STREETS)}", ORT01=city,
               PSTLZ=zipc, REGIO=st, LAND1="US", KTOKD="CUST", ERDAT=d(day))
         W.add("KNB1", KUNNR=k, BUKRS=BUKRS, AKONT="0000121000", ZTERM="NT00")
-        W.add("KNVV", KUNNR=k, VKORG=VKORG, VTWEG=VTWEG, SPART=SPART, KDGRP=group, WAERS=WAERS,
+        W.add("KNVV", KUNNR=k, VKORG=VKORG, VTWEG=channel, SPART=SPART, KDGRP=group, WAERS=WAERS,
               ZTERM="NT00", KONDA="00")
         return dict(kunnr=k, tax=co.TAX_PERCENT[st])
 
     for name, city, st, zipc in co.GUIDES:
-        guides[name] = customer(name, False, city, st, zipc, before)
-    counter = customer(co.COUNTER[0], False, *co.COUNTER[1:], before)
+        guides[name] = customer(name, False, city, st, zipc, before, "01")
+    counter = customer(co.COUNTER[0], False, *co.COUNTER[1:], before, "04")
+    shoppers = []
     for i, o in enumerate(book):
         if o["buyer"] == "counter":
             o["cust"] = counter
         elif o["buyer"] == "guide":
             o["cust"] = guides[rnd.choice(list(guides))]
+        elif o["buyer"] == "web" and shoppers and rnd.random() < co.REPEAT_BUYERS:
+            o["cust"] = rnd.choice(shoppers)
         else:
-            city, st, zipc, _w = rnd.choices(co.TOWNS, weights=[t[3] for t in co.TOWNS])[0]
-            o["cust"] = customer(names.pop(), True, city, st, zipc, o["erdat"])
+            web = o["buyer"] == "web"
+            towns = co.SHOPPER_TOWNS if web else co.TOWNS
+            city, st, zipc, _w = rnd.choices(towns, weights=[t[3] for t in towns])[0]
+            o["cust"] = customer(names.pop(), True, city, st, zipc, o["erdat"], "03" if web else "02", o["channel"])
+            if web:
+                shoppers.append(o["cust"])
         o["vbeln"] = f"{1 + i:010d}"
         goods = [(m, q) for m, q in o["goods"] if q]
         o["items"] = [(f"{n * 10:06d}", m, q) for n, (m, q) in enumerate(goods, 1)]
+        o["shipping"] = co.SHIPPING if o["channel"] == ONLINE else 0.0
+        o["net"] = money(sum(money(co.PRICES[m] * q) for m, q in goods) + o["shipping"])
+        o["tax"] = money(o["net"] * o["cust"]["tax"] / 100)
+        o["gross"] = money(o["net"] + o["tax"])
         o["boats"] = sum(q for m, q in goods if m == BOAT)
+        # a deposit on a boat, the whole amount online, nothing at the counter
+        o["ahead"] = money(o["net"] * co.DEPOSIT_PERCENT / 100) if o["boats"] else o["gross"] if o["shipping"] else 0.0
+        o["paid_ahead"] = None      # (document, line, year) of the payment, once it is in
 
     # ================================================================== postings
     stock, on_order = defaultdict(float), defaultdict(float)
     clear_updates = []
+    parcels = defaultdict(int)      # month -> parcels sent
 
     def fi_doc(blart, day, rng_key, start, awtyp, awkey, lines, belnr=None):
         tot = round(sum(l["amt"] for l in lines), 2)
@@ -322,6 +361,7 @@ def main() -> int:
     for i in range(co.BOATS_A_YEAR):
         hull_day[workdays[int((i + 0.5) * len(workdays) / co.BOATS_A_YEAR)]] += 1
     boats_per_day = [wanted[m] / 30.4 for m in range(12)]
+    online_per_day = [n / 30.4 for n in by_season(co.ONLINE_ORDERS, co.ONLINE_SEASON)]
     hulls_per_day = co.BOATS_A_YEAR / 365
 
     def expected(m, day, span):
@@ -329,12 +369,17 @@ def main() -> int:
         boats = sum(boats_per_day[(day + dt.timedelta(days=i)).month - 1] for i in range(span))
         if m == TRAILER:
             return boats * co.TRAILER_SHARE
+        if m == OARS:
+            return boats * OPTIONS[OARS]
         if m in co.GEAR:
             chance, each, taken = co.GEAR[m]
             counter_sales = boats / co.BOATS_A_YEAR * co.COUNTER_SALES
-            return boats * chance * each + counter_sales * taken * 1.33 / len(co.GEAR)      # 4 picks in 3 sales
+            online = sum(online_per_day[(day + dt.timedelta(days=i)).month - 1] for i in range(span))
+            # an average counter sale has 4/3 different goods; an online order 7/4, each 4/3 pieces
+            return boats * chance * each + (counter_sales * taken * 4 / 3 + online * 7 / 3) / len(co.GEAR)
         per = {top: sum(q * (1 + s / 100) for p, q, s in MADE[top][5] if p == m) for top in MADE}
-        return per[HULL] * hulls_per_day * span + (per[BOAT] + per[SEAT] + per[BENCH]) * boats
+        with_boats = per[BOAT] + per[SEAT] + per[BENCH] + sum(per.get(o, 0) * share for o, share in OPTIONS.items())
+        return per[HULL] * hulls_per_day * span + with_boats * boats
 
     def in_lots(m, qty):
         lot = BOUGHT[m][8]
@@ -343,12 +388,18 @@ def main() -> int:
     # ------------------------------------------------------------ opening balances
     opening = [(m, float(co.OPENING_STOCK.get(m, 0)) or
                 in_lots(m, expected(m, y0, supplier[BOUGHT[m][5]]["lead"] + 28)))
-               for m in [HULL, SEAT, BENCH, *BOUGHT]]
+               for m in [HULL, *co.RUN_LOT, *BOUGHT]]
     mblnr, vals = matdoc(y0, "561", opening, +1, number=("MATDOC0", 4800000001))
     lines = [dict(acct=inv(m), amt=v, MATNR=m, WERKS=MEDFORD, MSL=q) for (m, q), v in zip(opening, vals)]
     fi_doc("WA", y0, "FIMM0", 4990000001, "MKPF", mblnr, lines + [dict(acct="399999", amt=-money(sum(vals)))])
-    fi_doc("SA", y0, "SA0", 100000000, "BKPF", "", [
-        dict(acct="110000", amt=co.OPENING_CASH), dict(acct="300000", amt=-co.OPENING_CASH)])
+    # Orders already on the books come with the deposits their customers have paid.
+    moved_in = [o for o in book if o["erdat"] == y0 and o["ahead"]]
+    owed = money(sum(o["ahead"] for o in moved_in))
+    doc = fi_doc("SA", y0, "SA0", 100000000, "BKPF", "", [
+        dict(acct="110000", amt=co.OPENING_CASH), dict(acct="300000", amt=-money(co.OPENING_CASH - owed)),
+        *(dict(acct="212000", amt=-o["ahead"], KUNNR=o["cust"]["kunnr"], KDAUF=o["vbeln"]) for o in moved_in)])
+    for i, o in enumerate(moved_in, 3):
+        o["paid_ahead"] = (doc, f"{i:06d}", str(year))
 
     # ------------------------------------------------------------ production
     runs = []
@@ -396,18 +447,27 @@ def main() -> int:
                 dict(acct="540000", amt=variance, MATNR=m, WERKS=MEDFORD, **ref),
                 dict(acct="520000", amt=-variance, MATNR=m, WERKS=MEDFORD, **ref)])
         run["done"] = day
+        if m == BOAT:       # twelve characters: builder, serial, month and year built, model year
+            run["hull_no"] = f"{co.BUILDER_CODE}{R.take('HULLNO', 1, 5)}{'ABCDEFGHIJKL'[day.month - 1]}{day.year % 10}{day.year % 100:02d}"
+            obknr = R.take("OBKNR", 1)
+            W.add("SER05", OBKNR=obknr, PPAUFNR=run["aufnr"], PPPOSNR="0001", PPWERK=MEDFORD)
+            W.add("OBJK", OBKNR=obknr, OBZAE=1, MATNR=m, SERNR=run["hull_no"], TASER="SER05")
 
     # ------------------------------------------------------------ purchasing
     purchase_orders = []
 
     def buy(day):
         """Monday: compare each part with what the shop will use until the next chance to buy."""
-        need = defaultdict(list)
+        need, waiting = defaultdict(list), defaultdict(float)
+        for run in runs:
+            if not run["finish"]:
+                for p, q in run["parts"]:
+                    waiting[p] += q     # a batch can need more than the season alone would call for
         for m in BOUGHT:
             cover = supplier[BOUGHT[m][5]]["lead"] + 7 + 10       # lead time, a week to the next run, 10 days spare
             have = stock[m] + on_order[m]
-            if have < expected(m, day, cover):
-                qty = in_lots(m, expected(m, day, cover + 30) - have)
+            if have < max(expected(m, day, cover), waiting[m]):
+                qty = in_lots(m, max(expected(m, day, cover + 30), waiting[m]) - have)
                 need[BOUGHT[m][5]].append((m, qty))
                 on_order[m] += qty
         for key, items in need.items():
@@ -458,19 +518,34 @@ def main() -> int:
         clear_updates.extend([(kz, d(day), p["gj"], p["belnr"], "000001"), (kz, d(day), str(day.year), kz, "000001")])
 
     # ------------------------------------------------------------ sales
+    def item_values(o):
+        """Each item with its net value. The first item of an online order carries the shipping charge."""
+        for i, (posnr, m, qty) in enumerate(o["items"]):
+            yield posnr, m, float(qty), money(co.PRICES[m] * qty + (0.0 if i else o["shipping"]))
+
     def enter_order(day, o):
-        net_total = 0.0
-        for posnr, m, qty in o["items"]:
-            net = money(co.PRICES[m] * qty)
-            net_total += net
-            W.add("VBAP", VBELN=o["vbeln"], POSNR=posnr, MATNR=m, WERKS=MEDFORD, KWMENG=float(qty), VRKME="EA",
-                  NETPR=co.PRICES[m], NETWR=net)
-            W.add("VBEP", VBELN=o["vbeln"], POSNR=posnr, ETENR="0001", EDATU=d(o["vdatu"]), WMENG=float(qty),
-                  BMENG=float(qty))
-        W.add("VBAK", VBELN=o["vbeln"], AUART="OR", ERDAT=d(day), VKORG=VKORG, VTWEG=VTWEG, SPART=SPART,
-              KUNNR=o["cust"]["kunnr"], BSTNK={"guide": f"PO-{rnd.randint(10000, 99999)}", "family": "WEB",
-                                                   "counter": "COUNTER"}[o["buyer"]],
-              VDATU=d(o["vdatu"]), NETWR=money(net_total), WAERK=WAERS)
+        boat_item = o["items"][0][0] if o["boats"] else None
+        for posnr, m, qty, net in item_values(o):
+            W.add("VBAP", VBELN=o["vbeln"], POSNR=posnr, MATNR=m, WERKS=MEDFORD, KWMENG=qty, VRKME="EA",
+                  NETPR=co.PRICES[m], NETWR=net, UEPOS=boat_item if m in OPTIONS else None)
+            W.add("VBEP", VBELN=o["vbeln"], POSNR=posnr, ETENR="0001", EDATU=d(o["vdatu"]), WMENG=qty, BMENG=qty)
+        W.add("VBAK", VBELN=o["vbeln"], AUART="OR", ERDAT=d(day), VKORG=VKORG, VTWEG=o["channel"], SPART=SPART,
+              VKBUR=o["office"], KUNNR=o["cust"]["kunnr"],
+              BSTNK={"guide": f"PO-{rnd.randint(10000, 99999)}", "family": "BOAT ORDER", "counter": "COUNTER",
+                     "web": f"WEB-{o['vbeln'][-5:]}"}[o["buyer"]],
+              VDATU=d(o["vdatu"]), NETWR=o["net"], WAERK=WAERS)
+        if o["ahead"] and not o["paid_ahead"]:
+            if o["channel"] == ONLINE:
+                pay_ahead(day, o)       # the store takes the money before it takes the order
+            else:
+                at(cal.add(day, rnd.randint(0, 3)), pay_ahead, o)
+
+    def pay_ahead(day, o):
+        """A deposit, or an online payment: money in, and a debt to the customer until the invoice."""
+        dz = fi_doc("DZ", day, "DZ", 1400000001, "BKPF", "", [
+            dict(acct="110000", amt=o["ahead"]),
+            dict(acct="212000", amt=-o["ahead"], KUNNR=o["cust"]["kunnr"], KDAUF=o["vbeln"])])
+        o["paid_ahead"] = (dz, "000002", str(day.year))
 
     def deliver(day, o):
         dl, kunnr = R.take("LIKP", 80000001), o["cust"]["kunnr"]
@@ -488,39 +563,57 @@ def main() -> int:
                   ERDAT=d(day))
             lines.append(dict(acct="500000", amt=val, MATNR=m, WERKS=MEDFORD, MSL=qty, KDAUF=o["vbeln"]))
             lines.append(dict(acct=inv(m), amt=-val, MATNR=m, WERKS=MEDFORD, MSL=-qty))
+            if m == BOAT:
+                obknr = R.take("OBKNR", 1)
+                W.add("SER01", OBKNR=obknr, LIEF_NR=dl, POSNR=posnr, DATUM=d(day), KUNDE=kunnr, ANZSN=len(o["runs"]))
+                for n, run in enumerate(o["runs"], 1):
+                    W.add("OBJK", OBKNR=obknr, OBZAE=n, MATNR=m, SERNR=run["hull_no"], TASER="SER01")
         fi_doc("WA", day, "FIMM", 5000000001, "MKPF", mblnr, lines)
         o["delivery"] = dl
+        parcels[day.month] += o["channel"] == ONLINE
         at(cal.add(day, rnd.randint(0, 1)), bill, o)
 
     def bill(day, o):
         vb, kunnr, dl = R.take("VBRK", 90000001), o["cust"]["kunnr"], o["delivery"]
-        lines, net_total = [], 0.0
-        for posnr, m, qty in o["items"]:
-            net = money(co.PRICES[m] * qty)
-            net_total += net
-            W.add("VBRP", VBELN=vb, POSNR=posnr, MATNR=m, FKIMG=float(qty), NETWR=net, VGBEL=dl, VGPOS=posnr,
+        lines = []
+        for posnr, m, qty, net in item_values(o):
+            W.add("VBRP", VBELN=vb, POSNR=posnr, MATNR=m, FKIMG=qty, NETWR=net, VGBEL=dl, VGPOS=posnr,
                   AUBEL=o["vbeln"], AUPOS=posnr)
-            W.add("VBFA", VBELV=dl, POSNV=posnr, VBELN=vb, POSNN=posnr, VBTYP_V="J", VBTYP_N="M", RFMNG=float(qty),
+            W.add("VBFA", VBELV=dl, POSNV=posnr, VBELN=vb, POSNN=posnr, VBTYP_V="J", VBTYP_N="M", RFMNG=qty,
                   ERDAT=d(day))
-            lines.append(dict(acct="400000", amt=-net, MATNR=m, WERKS=MEDFORD, MSL=-float(qty), KDAUF=o["vbeln"],
-                              KUNNR=kunnr))
-        net_total = money(net_total)
-        tax = money(net_total * o["cust"]["tax"] / 100)
-        gross = money(net_total + tax)
-        if tax:
-            lines.append(dict(acct="220000", amt=-tax))
+            lines.append(dict(acct="400000", amt=-money(co.PRICES[m] * qty), MATNR=m, WERKS=MEDFORD, MSL=-qty,
+                              KDAUF=o["vbeln"], KUNNR=kunnr))
+        if o["shipping"]:
+            lines.append(dict(acct="401000", amt=-o["shipping"], KDAUF=o["vbeln"], KUNNR=kunnr))
+        if o["tax"]:
+            lines.append(dict(acct="220000", amt=-o["tax"]))
+        gj = str(day.year)
         belnr = fi_doc("RV", day, "RV", 0, "VBRK", vb,
-                       [dict(acct="121000", amt=gross, KUNNR=kunnr, KDAUF=o["vbeln"])] + lines, belnr=vb)
-        W.add("VBRK", VBELN=vb, FKART="F2", FKDAT=d(day), KUNRG=kunnr, NETWR=net_total, MWSBK=tax, WAERK=WAERS,
+                       [dict(acct="121000", amt=o["gross"], KUNNR=kunnr, KDAUF=o["vbeln"])] + lines, belnr=vb)
+        W.add("VBRK", VBELN=vb, FKART="F2", FKDAT=d(day), KUNRG=kunnr, NETWR=o["net"], MWSBK=o["tax"], WAERK=WAERS,
               BUKRS=BUKRS, BELNR=belnr)
-        # Due at delivery. Families pay at once; a guide in season can take up to two weeks.
+        open_items = [(gj, belnr, "000001")]
+        if o["ahead"]:      # the deposit now pays part of the invoice, or all of it
+            da = fi_doc("DA", day, "DA", 1600000001, "BKPF", "", [
+                dict(acct="212000", amt=o["ahead"], KUNNR=kunnr, KDAUF=o["vbeln"]),
+                dict(acct="121000", amt=-o["ahead"], KUNNR=kunnr, KDAUF=o["vbeln"])])
+            doc, line, doc_year = o["paid_ahead"]
+            clear(da, day, [(doc_year, doc, line), (gj, da, "000001")])
+            open_items.append((gj, da, "000002"))
+            if o["ahead"] == o["gross"]:
+                clear(da, day, open_items)
+                return
+        # The rest is due at delivery. Families pay at once; a guide in season can take up to two weeks.
         at(cal.add(day, rnd.randint(*{"guide": (0, 10), "family": (0, 1), "counter": (0, 0)}[o["buyer"]])), customer_pays,
-           dict(kunnr=kunnr, gross=gross, belnr=belnr, gj=str(day.year)))
+           dict(kunnr=kunnr, rest=money(o["gross"] - o["ahead"]), open_items=open_items))
+
+    def clear(by, day, items):
+        clear_updates.extend((by, d(day), gj, belnr, line) for gj, belnr, line in items)
 
     def customer_pays(day, p):
         dz = fi_doc("DZ", day, "DZ", 1400000001, "BKPF", "", [
-            dict(acct="110000", amt=p["gross"]), dict(acct="121000", amt=-p["gross"], KUNNR=p["kunnr"])])
-        clear_updates.extend([(dz, d(day), p["gj"], p["belnr"], "000001"), (dz, d(day), str(day.year), dz, "000002")])
+            dict(acct="110000", amt=p["rest"]), dict(acct="121000", amt=-p["rest"], KUNNR=p["kunnr"])])
+        clear(dz, day, p["open_items"] + [(str(day.year), dz, "000002")])
 
     def month_end(day):
         lines = []
@@ -528,6 +621,8 @@ def main() -> int:
             wages = money((office * co.SUPPORT_SALARIES + shop * co.SHOP_WAGES) / 12)
             lines.append(dict(acct="620000", amt=wages, RCNTR=k))
             lines.append(dict(acct="610000", amt=money(over * co.OVERHEAD / 12 * rnd.uniform(0.9, 1.1)), RCNTR=k))
+        if parcels[day.month]:
+            lines.append(dict(acct="630000", amt=money(parcels[day.month] * co.PARCEL_COST), RCNTR=kostl[4]))
         lines.append(dict(acct="110000", amt=-money(sum(l["amt"] for l in lines))))
         fi_doc("SA", day, "SA", 100000001, "BKPF", "", lines)
 
@@ -537,10 +632,11 @@ def main() -> int:
     def at(day, what, arg):
         todo[day].append((what, arg))
 
-    open_orders = []
+    waiting_book, open_orders = list(book), []
     for day in [y0] + workdays:
-        for o in [o for o in book if o["erdat"] == day]:
-            enter_order(day, o)
+        while waiting_book and waiting_book[0]["erdat"] <= day:     # weekend orders keep their own date
+            o = waiting_book.pop(0)
+            enter_order(o["erdat"], o)
             open_orders.append(o)
         if day == y0:
             continue        # January 1: opening balances and the open order book, then the shop opens
@@ -554,16 +650,19 @@ def main() -> int:
         for o in open_orders:       # a boat run is opened two weeks before the customer wants the boat
             if not o["boats"]:
                 o["runs"] = []
-            elif "runs" not in o and cal.add(o["vdatu"], -13) <= day:
+            elif "runs" not in o and o["paid_ahead"] and cal.add(o["vdatu"], -13) <= day:
                 o["runs"] = [create_run(day, BOAT, 1, max(day, cal.add(o["vdatu"], -8)), o["vbeln"], o["items"][0][0])
                              for _ in range(o["boats"])]
         for _ in range(hull_day[day]):
             create_run(day, HULL, 1, day)
-        for m in (SEAT, BENCH):
-            waiting = sum(r["qty"] for r in runs if r["mat"] == m and not r["done"])
-            promised = sum(1 for r in runs if r["mat"] == BOAT and not r["finish"])
-            if stock[m] + waiting - promised < co.SEAT_LOT * 0.6:
-                create_run(day, m, co.SEAT_LOT, cal.add(day, 1))
+        for m, lot in co.RUN_LOT.items():
+            coming = sum(r["qty"] for r in runs if r["mat"] == m and not r["done"])
+            if m in OPTIONS:        # wanted by boats going out in the next 15 workdays
+                promised = sum(q for o in open_orders if o["vdatu"] <= cal.add(day, 15) for _p, x, q in o["items"] if x == m)
+            else:                   # wanted by boat runs not started yet
+                promised = sum(1 for r in runs if r["mat"] == BOAT and not r["finish"])
+            if stock[m] + coming - promised < lot * 0.6:
+                create_run(day, m, lot, cal.add(day, 1))
         if day.weekday() == 0 or cal.add(day, -1).isocalendar()[1] != day.isocalendar()[1]:
             buy(day)                # the first workday of the week
         for run in sorted((r for r in runs if not r["finish"] and r["start"] <= day),
