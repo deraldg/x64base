@@ -1028,6 +1028,79 @@ int main(int argc, char** argv) {
                 c.bye();
             }
             {
+                // AIF-196: accented saves inside a transaction, as cascade_app's Commit and
+                // Rollback send them. The files are read once the transaction has ended.
+                const std::string rene = "Ren\xC3\xA9", zoe = "Zo\xC3\xAB";
+                Client c;
+                check(c.hello(port, "rw", {{"read_only", "0"}}) && c.auth("member.ai.sqldsmoke", tok_ok), "a writer connects for accented transactions");
+                const auto bytes = [&](const char* file) {
+                    std::ifstream f(dbrw / file, std::ios::binary);
+                    return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+                };
+                const auto holds = [&](const char* file, const std::string& b) { return bytes(file).find(b) != std::string::npos; };
+                const auto staged = [&](const std::string& sql, const char* what) {
+                    auto u = c.query(sql);
+                    check(u.ready && !u.error && u.ready_state == 'T' && u.complete && u.complete->rows_sent == 1,
+                          std::string("staged: ") + what + (u.error ? " (" + u.error->state + " " + u.error->message + ")" : std::string()));
+                };
+                const auto end = [&](std::uint8_t op, const char* what) {
+                    auto e = c.txn(op);
+                    check(e.ready && !e.error && e.ready_state == 'I', std::string(what) + (e.error ? " (" + e.error->state + " " + e.error->message + ")" : std::string()));
+                };
+                const std::string set1 = "UPDATE cust SET NAME = '" + rene + "' WHERE ID = 1";
+                const std::string dos1 = "UPDATE wdos SET NAME = '" + zoe + "' WHERE ID = 1";
+                const std::string memo1 = "UPDATE wmemo SET NOTES = 'tx " + zoe + "' WHERE ID = 1";
+                const std::string ins = "INSERT INTO wdos (NAME) VALUES ('tx" + rene + "')";
+                const auto memo_of = [&]() -> std::string {
+                    Client v;
+                    if (!v.hello(port, "rw") || !v.auth("member.ai.sqldsmoke", tok_ok)) return "?";
+                    auto r = v.query("SELECT NOTES FROM wmemo WHERE ID = 1");
+                    v.bye();
+                    return r.rows.size() == 1 ? r.rows[0][0].text : std::string("?");
+                };
+                const std::string name_was = name_of(1), memo_was = memo_of(), cust_was = bytes("cust.dbf"), dos_was = bytes("wdos.dbf");
+                c.txn(xwp::Txn::AutocommitOff);
+
+                staged(set1, "Windows-1252 UPDATE"); staged(dos1, "DOS 850 UPDATE");
+                staged(memo1, "memo UPDATE"); staged(ins, "DOS 850 INSERT");
+                check(name_of(1) == name_was, "another connection does not see the staged name");
+                end(xwp::Txn::Rollback, "rollback of accented saves");
+                check(name_of(1) == name_was && memo_of() == memo_was && bytes("cust.dbf") == cust_was && bytes("wdos.dbf") == dos_was,
+                      "a rollback leaves the tables byte for byte, and the memo, as they were");
+
+                staged(set1, "Windows-1252 UPDATE"); staged(dos1, "DOS 850 UPDATE");
+                staged(memo1, "memo UPDATE"); staged(ins, "DOS 850 INSERT");
+                end(xwp::Txn::Commit, "commit of accented saves");
+                check(name_of(1) == rene && holds("cust.dbf", "Ren\xE9 "), "committed in the Windows-1252 table's page");
+                check(holds("wdos.dbf", "Zo\x89 ") && holds("wdos.dbf", "txRen\x82 "), "committed in the DOS 850 table's page, UPDATE and INSERT");
+                check(memo_of() == "tx " + zoe, "committed in the memo as UTF-8");
+
+                // A refused character stops its own statement; the edits around it stay staged.
+                const std::string two_was = name_of(2);
+                staged("UPDATE cust SET NAME = '" + zoe + "' WHERE ID = 1", "an edit before the refusal");
+                auto no = c.query("UPDATE cust SET NAME = '\xE6\x97\xA5' WHERE ID = 2");
+                check(no.ready && has_state(no.error, "22018") && no.ready_state == 'T',
+                      std::string("a refused character inside a transaction -> 22018, still open (") + static_cast<char>(no.ready_state) + " " + (no.error ? no.error->state + " " + no.error->message : std::string("no error")) + ")");
+                staged("UPDATE cust SET NAME = '" + rene + "' WHERE ID = 3", "an edit after the refusal");
+                end(xwp::Txn::Commit, "commit after a refusal");
+                check(name_of(1) == zoe && name_of(2) == two_was && name_of(3) == rene, "the commit saved the two good edits and not the refused one");
+
+                staged("UPDATE cust SET NAME = 'Gone' WHERE ID = 1", "an edit before the refusal");
+                auto no2 = c.query("UPDATE cust SET NAME = '\xE6\x97\xA5' WHERE ID = 2");
+                check(has_state(no2.error, "22018"), "refused again");
+                end(xwp::Txn::Rollback, "rollback after a refusal");
+                check(name_of(1) == zoe && name_of(2) == two_was, "the rollback undid the edit before the refusal");
+
+                // cascade_app finds the row again by its old values.
+                staged("UPDATE cust SET NAME = 'Anna' WHERE ID = 1 AND NAME = '" + zoe + "'", "an edit that checks the old accented value");
+                staged("UPDATE cust SET NAME = '" + rene + "' WHERE ID = 1 AND NAME = 'Anna'", "a second edit of the staged row");
+                end(xwp::Txn::Commit, "commit of edits checked by old value");
+                check(name_of(1) == rene, "the last edit won");
+                c.query("UPDATE cust SET NAME = 'Bo' WHERE ID = 3");
+                end(xwp::Txn::AutocommitOn, "autocommit back on");
+                c.bye();
+            }
+            {
                 // DQ-0051 (owner 2026-12-17, "Check points in the engine"): statement_timeout_s
                 // and CANCEL stop a statement at the engine's next check point with 57014,
                 // and the connection goes on.
