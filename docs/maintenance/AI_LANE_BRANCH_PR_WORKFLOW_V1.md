@@ -143,8 +143,11 @@ guard: `main`, `development`, `codex/work`, `promote/*`, `promotion/*`.
    worktree under `D:\code\ccode.worktrees\` from `origin/development`, copies
    ONLY the named files, commits (the managed hooks run the role guard and
    `prepush_gate.py`), builds the gate table, pushes the lane branch and opens
-   the PR assigned to the owner. A red gate stops before the push; fix it in
-   the worktree, commit there, and re-run with `-PushOnly`. `-GateRow` adds rows
+   the PR assigned to the owner. After the commit, and again before the push, it
+   reads the commit back and stops if it holds a path you did not name; the
+   message says how to take that commit apart. A red gate stops before the push;
+   fix it in the worktree, commit there, and re-run with `-PushOnly` (add the
+   lane's whole `-Files` list to keep the path check). `-GateRow` adds rows
    the gate cannot produce (MSVC build, REGRESSION CURATED SUITE, WSL build),
    and they appear only when the lane really ran them.
 3. The owner reviews and merges (merge commit).
@@ -342,6 +345,10 @@ that would stop `Sync-Development` (stale, already on development, or a hook fil
   `DevelopmentTopicWorktreeTests`.
 * `Assert-GitReady -Lane`: lane branch name, and a linked worktree, never the
   shared tree.
+* `Assert-CommittedOnly` (2026-12-25): a file staged while the pre-commit hook
+  runs is committed after the last `Assert-StagedOnly` has looked, so New-LanePR
+  checks the finished commit too. Names only: another session's edits inside a
+  named file still go in. Tests: `tools/git/test_committed_only.py`.
 * `Assert-GitReady -Conch` (AIF-195): the BBS lease for the repository
   (`git:ccode` covers the shared tree and every lane worktree), renewed in the
   background, re-checked by `Assert-ConchHeld` before each commit and push, and

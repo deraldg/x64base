@@ -30,6 +30,9 @@
        after).
     6. Commits. The managed pre-commit hook runs the role guard and
        prepush_gate.py, as on development.
+       Then Assert-CommittedOnly reads the commit back and STOPS if it holds a
+       path that was not named: the hook runs after the last staged check, and
+       a file staged meanwhile would be committed too. Step 8 checks again.
     7. Builds the PR body with tools/git/pr_gate_table.py. A red gate STOPS
        here: the commit stays local and nothing is pushed.
     8. Pushes the lane branch (the pre-push hook checks the development-topic
@@ -56,7 +59,9 @@
 
   -PushOnly resumes after a red gate was fixed: the lane worktree already
   holds the commits, so it skips steps 3 to 6 and runs the gate, the push and
-  the PR. -Files and -Delete are then not needed.
+  the PR. -Files and -Delete are then not needed. Without them there is no list
+  to check the lane's files against, and the script says so and prints them. Give
+  the lane's whole list to have the push stopped on any other path.
 
   -AllowData names data fixtures (a .dbf, .dtx, ... the gate reports as
   "data/runtime fixtures staged", exit 3) that the lane commits ON PURPOSE.
@@ -223,9 +228,11 @@ if ($PushOnly) {
   if ($AllowData.Count -gt 0) { $env:X64BASE_ALLOW_DATA = '1' }
   $msgFile = Join-Path ([System.IO.Path]::GetTempPath()) ("lane_msg_{0}.txt" -f ([guid]::NewGuid().ToString('N')))
   Set-Content -LiteralPath $msgFile -Value $Message -Encoding utf8NoBOM
+  $since = (git -C $wt rev-parse HEAD).Trim()
   Assert-ConchHeld -Before 'git commit'
   git -C $wt commit -q -F $msgFile
   git -C $wt --no-pager log -1 --format='committed %h %s'
+  Assert-CommittedOnly -Repo $wt -Since $since -Allowed $all -Label 'lane, after commit'
 }
 
 # 6. Gate table. A red gate stops before the push.
@@ -286,7 +293,14 @@ $body = @(
 ) -join "`n"
 Set-Content -LiteralPath $bodyFile -Value $body -Encoding utf8NoBOM
 
-# 8. Push the lane branch, open the PR.
+# 8. Push the lane branch, open the PR. The committed files are checked once more:
+# the gate table above takes a while, and -PushOnly comes here without step 5.
+if ($PushOnly) { $since = (git -C $wt merge-base $baseRef HEAD).Trim() }
+if ($all.Count -gt 0) {
+  Assert-CommittedOnly -Repo $wt -Since $since -Allowed $all -Label 'lane, before push' -WholeLane:$PushOnly
+} else {
+  Write-Warning "-PushOnly without -Files or -Delete: the lane's files were not checked against a list. It pushes:$([Environment]::NewLine)$($fileList -join [Environment]::NewLine)"
+}
 Assert-ConchHeld -Before 'git push'
 git -C $wt push -u origin $Lane
 if ($gh) {
