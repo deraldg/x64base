@@ -325,7 +325,7 @@ if(UIDEF_BUILD_WORKBENCH)
   add_executable(cascade_app WIN32 "${_casc_cpp}" wx_host.cpp uidef_grid.cpp uidef_data_local.cpp uidef_data_server.cpp
     ui_text_settings.cpp   # one text size for the house apps (owner 2026-12-19)
     uidef_form.cpp         # AIF-201 D5: the default form and its Tables menu
-    uidef_menu.cpp)        # GUI app harness step 1: the menu bar read from a table
+    uidef_menu.cpp uidef_menu_rules.cpp)   # GUI app harness step 1: the menu bar read from a table
   target_compile_definitions(cascade_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1 UIDEF_DEFAULT_FORM=1 UIDEF_MENU_TABLE=1)
   # The app's own version (owner 2026-12-17: "we version it starting alpha", and
   # "yes" to the app having its own). Set here and nowhere else; rendered by
@@ -362,9 +362,23 @@ if(UIDEF_BUILD_WORKBENCH)
   target_include_directories(uidef_form_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(uidef_form_test PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
 
-  # The menu bar from a table (GUI app harness step 1): the shipped Cascade menu
+  # The app's screens as a list, from its document (step 2), and the checker
+  # that says what is wrong with a menu table before the app starts. Built
+  # beside cascade_app, where the launchers look for it.
+  set(_casc_screens "${CMAKE_CURRENT_BINARY_DIR}/CASCADEAPP_screens.cpp")
+  add_custom_command(OUTPUT "${_casc_screens}"
+    COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/uidef_screens.py"
+            "${_casc_doc}" "${_casc_screens}"
+    DEPENDS "${_casc_doc}" uidef_screens.py manifest.py
+    COMMENT "UIDEF: listing the Cascade sample app's screens")
+  add_executable(cascade_menu_check uidef_menu_check.cpp uidef_menu_rules.cpp "${_casc_screens}")
+  target_include_directories(cascade_menu_check PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(cascade_menu_check PRIVATE uidef_session dottalk_cli_runtime)
+  add_dependencies(cascade_app cascade_menu_check)   # one build gives both
+
+  # The menu bar from a table (GUI app harness steps 1 and 2): the shipped Cascade menu
   # table read and built, then a changed row, wrong rows and a missing table.
-  add_executable(uidef_menu_test uidef_menu_test.cpp uidef_menu.cpp uidef_form.cpp uidef_grid.cpp ui_text_settings.cpp)
+  add_executable(uidef_menu_test uidef_menu_test.cpp uidef_menu.cpp uidef_menu_rules.cpp "${_casc_screens}" uidef_form.cpp uidef_grid.cpp ui_text_settings.cpp)
   target_include_directories(uidef_menu_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(uidef_menu_test PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
   target_compile_definitions(uidef_menu_test PRIVATE
@@ -453,6 +467,9 @@ if(UIDEF_BUILD_WORKBENCH)
   add_test(NAME uidef_form_test COMMAND uidef_form_test)
   set_tests_properties(uidef_form_test PROPERTIES SKIP_RETURN_CODE 77)
   add_test(NAME uidef_menu_test COMMAND uidef_menu_test)
+  add_test(NAME cascade_menu_check COMMAND cascade_menu_check
+    "${DOTTALK_ROOT}/dottalkpp/data/systems/cascade_erp/app/menu/CASCADE_App_Menu.dbf"
+    --tables "${DOTTALK_ROOT}/dottalkpp/data/systems/cascade_erp/dbf")
   set_tests_properties(uidef_menu_test PROPERTIES SKIP_RETURN_CODE 77)
   add_test(NAME uidef_data_local_test COMMAND uidef_data_local_test)
   add_test(NAME uidef_provider_test COMMAND uidef_provider_test)

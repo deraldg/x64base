@@ -16,6 +16,7 @@
 #include "xbase.hpp"
 
 #include <wx/wx.h>
+#include <wx/accel.h>
 #include <wx/modalhook.h>
 #include <wx/notebook.h>
 
@@ -26,6 +27,7 @@
 #include <string>
 #include <vector>
 
+const std::vector<uidef::menu::Screen>& uidef_screens();   // generated from the app's document
 extern "C" void uidef_host_dress(wxWindow*) {}   // wx_host.cpp's text size
 
 namespace {
@@ -143,17 +145,21 @@ int main(int argc, char** argv) {
         NoData data;
         Boxes boxes;
         boxes.Register();
-        // The Cascade app's screens, by name only.
+        // The top row of Cascade app's screens, named as the generator names them.
         auto* frame = new wxFrame(nullptr, wxID_ANY, "Cascade");
         auto* book = new wxNotebook(frame, wxID_ANY);
-        for (const char* p : {"Sales and receivables", "Purchasing and payables", "Inventory", "Production",
-                              "Quality", "People", "Finance", "Reports"}) {
+        for (const auto& [id, caption] : uidef_screens()) {
+            if (caption.find('/') != std::string::npos) continue;   // the top row of tabs
             auto* page = new wxPanel(book);
-            book->AddPage(page, p);
-            if (std::string(p) != "Inventory") continue;
+            page->SetName(id);
+            book->AddPage(page, caption);
+            if (id != "INVENTORY") continue;
             auto* inner = new wxNotebook(page, wxID_ANY);
-            inner->AddPage(new wxPanel(inner), "Items");
-            inner->AddPage(new wxPanel(inner), "Warehouses");
+            for (const char* t : {"ITEMS", "WAREHOUSES"}) {
+                auto* tab = new wxPanel(inner);
+                tab->SetName(t);
+                inner->AddPage(tab, t);
+            }
         }
         frame->CreateStatusBar();
         frame->Show();
@@ -187,13 +193,19 @@ int main(int argc, char** argv) {
         const std::string mine = (tmp / "MYMENU.dbf").string();
         fs::copy_file(CASCADE_MENU_DBF, mine);
         replace(mine, "1", "Caption", "&Tables");
-        replace(mine, "57", "Target", "Inventory / Warehouses");
+        replace(mine, "57", "Target", "warehouses");
         replace(mine, "57", "Caption", "&Warehouses");
         problems = uidef::menu::install(frame, uidef::menu::read(mine).rows, actions);
         check(problems.empty() && bar_of(frame) == "Tables Edit View Help", "a changed caption is on the bar: " + bar_of(frame));
         choose(frame, "View", "Warehouses");
         auto* inner = dynamic_cast<wxNotebook*>(book->GetPage(2)->GetChildren().front());
         check(book->GetSelection() == 2 && inner && inner->GetSelection() == 1, "a changed target goes to the tab inside a screen");
+        // Fixed ids (step 2): a tab with a new caption is still the same screen.
+        book->SetSelection(0);
+        book->SetPageText(2, "Stock on hand");
+        problems = uidef::menu::install(frame, uidef::menu::read(mine).rows, actions);
+        choose(frame, "View", "Inventory");
+        check(problems.empty() && book->GetSelection() == 2, "a screen whose tab was renamed still opens");
 
         // 3. Wrong rows are named, and the rest of the menu works.
         problems = uidef::menu::install(frame, {
@@ -214,7 +226,7 @@ int main(int argc, char** argv) {
         }, actions);
         for (const auto& p : problems) std::printf("  %s\n", p.c_str());
         check(problems.size() == 12 && has(problems, "no action named file.explode") && has(problems, "no screen \"Nowhere\"") &&
-              has(problems, "already used by Good") && has(problems, "cannot use Delete") && has(problems, "cannot use F2") &&
+              has(problems, "already used by \"Good\"") && has(problems, "cannot use Delete") && has(problems, "cannot use F2") &&
               has(problems, "is not a key") && has(problems, "no row 99") && has(problems, "same Menu_ID") &&
               has(problems, "no caption") && has(problems, "needs rows under it"),
               "every wrong row is named, with why (" + std::to_string(problems.size()) + ")");
@@ -225,6 +237,33 @@ int main(int argc, char** argv) {
         boxes.said.clear();
         actions.at("help.menu").run("");
         check(has(boxes.said, "Where text") && has(boxes.said, "file.explode"), "About this menu lists the rows to fix");
+
+        // The rules the app and the checker share.
+        std::string names;
+        for (const auto& [name, takes] : uidef::menu::actions()) if (!actions.count(name)) names += name + " ";
+        for (const auto& [name, a] : actions) if (!uidef::menu::actions().count(name)) names += name + " ";
+        check(names.empty(), "the checker knows the actions the app has " + names);
+        using uidef::menu::normal_key;
+        check(normal_key("ctrl + shift+o") == "Ctrl+Shift+O" && normal_key("Ctrl+=") == "Ctrl+=" && normal_key("Ctrl+-") == "Ctrl+-" &&
+              normal_key("Ctrl++") == "Ctrl++" && normal_key("Alt+F4") == "Alt+F4" && normal_key("Ctrl+pgup") == "Ctrl+PageUp",
+              "keys are read however they are typed");
+        check(normal_key("Ctrl+").empty() && normal_key("Ctrl+F99").empty() && normal_key("Ctrl+Ctrl+A").empty() && normal_key("Fast+A").empty(),
+              "what is not a key is refused");
+        bool same = true;
+        for (const char* k : {"Ctrl+O", "Ctrl+=", "Ctrl+-", "Ctrl++", "Ctrl+0", "Alt+F4", "F5", "F24", "Ctrl+Shift+S", "Ctrl+Alt+Delete", "Ctrl+Insert",
+                              "Ctrl+Enter", "Ctrl+PageUp", "Ctrl+PageDown", "Ctrl+Left", "Ctrl+Right", "Ctrl+Up", "Ctrl+Down", "Ctrl+Home",
+                              "Ctrl+End", "Ctrl+Space", "Ctrl+Tab", "Ctrl+Esc", "Ctrl+Back"}) {
+            wxAcceleratorEntry e;
+            if (normal_key(k) != k || !e.FromString(wxString("\t") + k)) { same = false; std::printf("  %s\n", k); }
+        }
+        check(same, "every key the rules allow is a key to wx");
+        const auto hints = uidef::menu::advice({
+            {1, 0, 1, "&File", "", "", "", ""},
+            {2, 1, 1, "&Stock", "", "open.screen", "Inventory / Items", ""},
+            {3, 1, 2, "&Save", "", "row.commit", "me", ""},
+        }, uidef_screens());
+        check(hints.size() == 3 && has(hints, "Use the screen's id, ITEMS") && has(hints, "does not use a target") && has(hints, "letter S"),
+              "advice: a caption as a target, a target not used, one letter twice");
 
         // 4. No table, or something that is not one.
         check(uidef::menu::read((tmp / "NOPE.dbf").string()).error.find("There is no menu table") == 0, "a missing table is said");

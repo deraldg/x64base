@@ -7,6 +7,16 @@ version; the engine inside it keeps its own ("beta 1.e").
 
 ## Unreleased (version not bumped yet)
 
+- The menu checker and fixed screen ids (GUI app harness step 2; owner "yes"
+  2026-12-24). `.\cascade_app.run.ps1 -CheckMenu` says what is wrong with the
+  menu table and starts nothing: an unknown action, screen or table, a key used
+  twice or not allowed, a row under no menu. Every start runs it too and prints
+  the rows to fix. It uses the same rules as the app.
+  - Every screen has a fixed id (`SALES`, `ITEMS`, `CU_SO` for a customer's sales
+    orders), and a menu row's Target names it, so a tab can get a new caption
+    without breaking the menu. A wrong id makes the checker print them all. A
+    Target that is a caption, as in the first menu table, still works and gets a
+    note.
 - The menu is a table (GUI app harness step 1; owner go 2026-12-24). File,
   Edit, View and Help come from `CASCADE_App_Menu`, one row per item, read each
   time the app starts: change a row, start the app again, and the menu has
@@ -17,7 +27,7 @@ version; the engine inside it keeps its own ("beta 1.e").
   - `Action` is one of: file.open_table, file.exit, row.commit, row.rollback,
     row.edit, row.add, row.delete, edit.copy, edit.cut, edit.paste,
     edit.select_all, view.text_larger, view.text_smaller, view.text_normal,
-    open.screen (Target `Inventory / Items`), open.table (Target a table name),
+    open.screen (Target a screen's id, such as `ITEMS`), open.table (Target a table name),
     help.about, help.menu. A row that runs an engine command is not possible yet.
   - The Tables menu is now File, Open table..., and its key is Ctrl+O (it was
     Ctrl+T). View, Go to and Ctrl+1 to Ctrl+8 show the eight screens.

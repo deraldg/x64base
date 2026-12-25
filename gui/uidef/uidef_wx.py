@@ -801,6 +801,9 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             body.append('%sauto* %s = %s;' % (ind, v, ctor % (parent_var, pos, size)))
         if kind == 'page':
             body.append('%s%s->SetScrollRate(10, 10);' % (ind, v))
+            # A page carries its OBJID too: it is the screen id a menu row's
+            # target names (uidef_menu.cpp), which a new caption does not change.
+            body.append('%s%s->SetName(%s);' % (ind, v, cstr(oid)))
         if kind not in ('panel', 'page', 'pageset', 'splitter'):
             # Stable document identity for native host lookup, tooltips and
             # activation tests. Naming does not create a new dispatch scope.

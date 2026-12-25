@@ -6,7 +6,7 @@
 # lane: AIF-120
 # owner: member.derald
 # status: candidate
-# entry: .\cascade_app.run.ps1 [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]]
+# entry: .\cascade_app.run.ps1 [-CheckMenu] [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]]
 # invoked_by: cascade_app.run.ps1 at the repo root (portal launcher.cascade_app)
 #
 # The app always writes to a COPY (owner ruling 2026-12-17): Cascade's own files
@@ -28,7 +28,9 @@
 # The app's menu is a table (GUI app harness step 1): menu\CASCADE_App_Menu.dbf
 # is the one that ships, data\dbf\CASCADE_App_Menu.dbf the copy the app reads
 # and you change. UIDEF_MENU names it. With -Server the same copy is read, or
-# the shipped one when there is no data copy.
+# the shipped one when there is no data copy. Every start checks it and names the
+# rows to fix (cascade_menu_check, built with the app); -CheckMenu only checks,
+# starts nothing, and ends with 0 when there is nothing to fix.
 #
 # Client mode (-Server, AIF-196 J1 step 4; owner 2026-12-17 "definitely go client
 # mode"): the app opens no table itself and asks x64base_sqld over XWP instead.
@@ -40,6 +42,7 @@
 # until writes by primary key (J5).
 [CmdletBinding()]
 param(
+    [switch]$CheckMenu,
     [switch]$Reset,
     [switch]$NoIndexBuild,
     [string]$Exe = '',
@@ -73,6 +76,27 @@ function Find-AppExe {
     return $pick
 }
 
+# Says what is wrong with a menu table, by the rules the app uses. Returns the
+# checker's exit code: 0 nothing to fix, 1 rows to fix, 2 it cannot be read.
+function Test-MenuTable([string]$Menu, [switch]$Quiet) {
+    $PSNativeCommandUseErrorActionPreference = $false
+    $exe = Join-Path (Find-AppExe).DirectoryName 'cascade_menu_check.exe'
+    if (-not (Test-Path -LiteralPath $exe)) {
+        if ($Quiet) { return 0 }
+        throw "The menu checker is not built ($exe). Build cascade_app again; it comes with it."
+    }
+    $tables = if (Test-Path -LiteralPath $dbfDir) { $dbfDir } else { Join-Path $sysDir 'dbf' }
+    $said = @(& $exe $Menu --tables $tables 2>&1 | ForEach-Object { "$_" })
+    $rc = $LASTEXITCODE
+    if ($rc -ne 0 -or -not $Quiet) { $said | ForEach-Object { Write-Host $_ } }
+    return $rc
+}
+
+if ($CheckMenu) {
+    $menu = if (Test-Path -LiteralPath $menuCopy) { $menuCopy } else { $menuShipped }
+    exit (Test-MenuTable $menu)
+}
+
 if ($Server) {
     if ($Server -notmatch '^[^:/]+:\d+/.+$') { throw "-Server must be host:port/database, e.g. 127.0.0.1:8766/cascade" }
     $tokenFile = Join-Path $env:LOCALAPPDATA ('x64base\bbs\tokens\' + $Member + '.token')
@@ -91,6 +115,7 @@ if ($Server) {
     $env:UIDEF_SERVER_MEMBER     = $Member
     $env:UIDEF_SERVER_TOKEN_FILE = $tokenFile
     $env:UIDEF_MENU = if (Test-Path -LiteralPath $menuCopy) { $menuCopy } else { $menuShipped }
+    $null = Test-MenuTable $env:UIDEF_MENU -Quiet
     $env:PATH = $app.DirectoryName + [IO.Path]::PathSeparator + $env:PATH
     Write-Host ("cascade_app: {0} (built {1})" -f $app.FullName, $app.LastWriteTime)
     Write-Host "Client mode: server $Server as $Member (no local tables opened)"
@@ -173,6 +198,7 @@ $env:UIDEF_DATA_ROOT = Join-Path $repo 'dottalkpp\data'
 $env:UIDEF_DBF_ROOT  = $dbfDir
 $env:UIDEF_LMDB_ROOT = $dataDir
 $env:UIDEF_MENU      = $menuCopy
+$null = Test-MenuTable $menuCopy -Quiet
 $env:PATH = $app.DirectoryName + [IO.Path]::PathSeparator + $env:PATH
 Start-Process -FilePath $app.FullName -WorkingDirectory $dataDir `
     -RedirectStandardOutput $log -RedirectStandardError ($log + '.err')
