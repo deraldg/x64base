@@ -13,6 +13,7 @@ Oregon Rain Forest builds small specialty boats for Oregon's rivers, lakes, bays
 is in Bend, and the plants are in Medford and Portland. The bicycle company in `../s4style_erp` stays
 as it is: this bundle imports its scripts and never writes to it.
 
+**The sales catalog, with a picture of everything it sells:** open `catalog/index.html`.
 **Each boat's parts, stock and build steps:** `BUILD_SHEETS.md`.
 **Our names and SAP's:** `SAP_NAMES.md`.
 **Who works here, and how an hour becomes pay:** `PEOPLE.md`.
@@ -139,6 +140,8 @@ tables or to none. One person at a time: the next numbers are read before a step
 | `orf_sap_map.py` | Reads SAP's production tables from ours, so checks written for SAP's names still run, and writes `SAP_NAMES.md` |
 | `orf_feeds.py`, `orf_oracle.py` | Run the bicycle version's feed and SQLSEL-against-SQLite scripts on this company |
 | `orf_sheets.py` | Writes `BUILD_SHEETS.md`: each boat's parts, stock and build steps, from `orf_company.py` |
+| `orf_catalog.py` | Builds the sales catalog, `catalog/index.html`, from `catalog/catalog.yaml` and `orf_company.py`; `--pdf` prints it |
+| `orf_pictures.py` | Draws the catalog's 22 pictures from the models in `catalog/draw`; needs numpy and Pillow |
 | `run_orf.ps1` | All of it, in order |
 
 Added fields: `EKPO.PEINH` price unit (gas and rope are priced per 100), `VBAP.UEPOS` the boat an option
@@ -146,6 +149,28 @@ belongs to, `VBAK.VKBUR` the sales office, `VBAK.CMGST` the credit status of an 
 
 Other added tables: `SER05` (run), `SER01` (delivery) and `OBJK` (the numbers) for hull numbers; `TVTWT` and
 `TVKBT` for the names of channels and sales offices; `UKMBP_CMS_SGM` for credit limits. "Who has hull number X?" is `OBJK` -> `SER01` -> `KNA1`.
+
+## The sales catalog
+
+`catalog/catalog.yaml` holds the words and the order of the pages. Names, weights, parts, prices and what fits what come
+from `orf_company.py`, so **after any price change, rebuild the catalog in the same commit**; `run_orf.ps1` stops if it is out of date:
+
+    cd D:\code\ccode
+    $py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
+    $orf = '.\dottalkpp\data\systems\oregon_rain_forest'
+    & $py12 -I "$orf\scripts\orf_catalog.py" --pdf .\tmp\orf_catalog.pdf
+
+The PDF needs Chromium, found the same way as for the manual, and is not committed. The build stops if the catalog promises
+a part that is not in the boat's BOM, or leaves out something that has a price. The pictures are drawn, not photographed: each is a 3D
+model in `catalog/draw`. Only the lengths come from the products; the other sizes are estimates for drawing. To redraw them:
+
+    cd D:\code\ccode
+    $py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
+    & $py12 -m pip install numpy pillow
+    & $py12 .\dottalkpp\data\systems\oregon_rain_forest\scripts\orf_pictures.py
+
+The jet sled and the two wooden boats show the plan's prices until step 5 puts them in the data.
+Fonts: National Park and Source Serif 4, under the SIL Open Font License (`catalog/fonts`).
 
 ## Run (Windows, from the clone root)
 

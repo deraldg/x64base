@@ -362,6 +362,29 @@ came out the same. A deliberately wrong statement in x64base left nothing behind
 **Credit.** Design, scripts, tests and text: Claude (Anthropic). The question of how to link things, and the words recipe and
 cookbook, are Derald's.
 
+## 15. The sales catalog (2026-12-25, branch `claude/orf-catalog`)
+
+**Asked.** "I want a sales catalog with images of our products", built so it can be reproduced "like our website and manual".
+
+**Decided.**
+- *Same shape as the manual.* A manifest (`catalog/catalog.yaml`), a builder (`orf_catalog.py`), a page in HTML, a PDF
+  printed by Chromium, and a `--check` that says when it is out of date. The manual goes through Markdown and pandoc; a catalog page
+  is a layout, so this one is written straight to HTML.
+- *The catalog holds no facts.* Names, weights, parts, prices and what fits what are read from `orf_company.py`. A promise
+  such as "foot brace" is tied to a part number, and the build stops if that part is not in the boat's BOM.
+- *Pictures are drawn by a script.* Photos would have shown somebody else's boats, and a picture generator would not draw the same
+  boat twice. So each product is a 3D model in Python, and a small renderer gives it sun, shadow and water.
+- *The planned boats are in it.* The jet sled is marked "Coming next" and the wooden boats "Built to order", at the plan's prices.
+
+**Went wrong.** The first water was so rough that it looked like stone, and the sun stood behind the boats. The water also showed
+inside the hulls, because a boat sits lower than the lake around it. The first oar set had two oars; the data says two and a spare.
+
+**Tested (Linux).** All 22 pictures were drawn twice and came out the same, byte for byte. The page was built twice, the same. No text
+runs off any of the 14 pages. Five deliberate mistakes were each caught: a changed price, a part taken out of a BOM, a priced item
+missing from the catalog, a changed model, and an edited picture. Not yet run on Windows.
+
+**Who did what.** Claude (Opus 5.6) wrote the words, the models, the renderer and the builder.
+
 ## Next
 
 The next area to move to our own names: parts and stock. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
