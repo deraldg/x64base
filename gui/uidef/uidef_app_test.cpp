@@ -1,0 +1,67 @@
+// @dottalk.file v1
+// subsystem: gui
+// layer: test
+// owns: proof that an app is a row: the shipped rows, a wrong row, no table
+// project: project.x64base.gui
+// lane: AIF-120
+// owner: member.derald
+// status: experimental
+
+// gui/uidef/uidef_app_test.cpp -- uidef::app over the committed table of apps.
+// Draws nothing. The checker's two CTest runs check each shipped app's folders
+// and menu; this checks what is said about a row that is wrong.
+#include "uidef_app.hpp"
+
+#include <cstdio>
+#include <string>
+
+namespace {
+
+int g_fail = 0;
+void check(bool ok, const std::string& what) {
+    std::printf("%s %s\n", ok ? "PASS" : "FAIL", what.c_str());
+    if (!ok) ++g_fail;
+}
+
+} // namespace
+
+int main() {
+    using uidef::app::App;
+    const auto apps = uidef::app::read(HOUSE_APPS_DBF);
+    check(apps.error.empty(), "the shipped table of apps is read " + apps.error);
+    const App* cascade = uidef::app::find(apps, "CASCADE");
+    const App* students = uidef::app::find(apps, "students");
+    check(cascade && cascade->program == "cascade_app" && cascade->menu == "CASCADE_App_Menu", "Cascade is a row");
+    check(students && students->program == "house_app" && uidef::app::table_list(*students).size() == 12, "the student app is a row, with twelve tables");
+    check(!uidef::app::find(apps, "nobody"), "an app that is not there is not found");
+    if (!cascade || !students) return 1;
+    const auto columns = uidef::app::columns(*students);
+    check(columns.size() == 13 && columns[0].second == "students" && columns[12].first == "First_Target",
+          "a launcher gets every column by name");
+
+    const uidef::menu::Known known{{"open.table", [](const std::string& t) {
+        return t == "STUDENTS" ? std::string() : "there is no table \"" + t + "\".";
+    }}, {"open.screen", {}}};
+    check(uidef::app::problems(*students, known).empty() && uidef::app::problems(*cascade, known).empty(), "nothing is wrong with either");
+    const auto said = [&](auto change) {
+        App a = *students;
+        change(a);
+        std::string all;
+        for (const auto& s : uidef::app::problems(a, known)) all += s + " ";
+        std::printf("  %s\n", all.c_str());
+        return all;
+    };
+    check(said([](App& a) { a.first_target = "STUDENT"; }).find("no table \"STUDENT\"") != std::string::npos, "a first table that is not there");
+    check(said([](App& a) { a.first_action = "open.screen"; }).find("no designed screens") != std::string::npos, "a designed screen in an app that has none");
+    check(said([](App& a) { a.first_action = "file.exit"; }).find("must be open.table or open.screen") != std::string::npos, "an action that opens nothing");
+    check(said([](App& a) { a.program = "calc"; }).find("Program must be") != std::string::npos, "a program that is not one of ours");
+    for (const char* out : {"../elsewhere", "/etc", "C:/data", "a\\b"})
+        check(said([&](App& a) { a.tables = out; }).find("inside the data folder") != std::string::npos, std::string("a folder outside the data root: ") + out);
+    check(said([](App& a) { a.menu = "../menu"; }).find("Menu is a table's name") != std::string::npos, "a menu that is a path");
+    check(said([](App& a) { a.keys = "STUDENTS.SID TEACHERS"; }).find("\"TEACHERS\" must be a table and a field") != std::string::npos, "a key without its field");
+    check(said([](App& a) { a.title.clear(); }).find("Title is empty") != std::string::npos, "no title");
+
+    check(uidef::app::read("NOPE.dbf").error.find("There is no table of apps") == 0, "a missing table is said");
+    std::printf("%s\n", g_fail ? "uidef_app_test: FAIL" : "uidef_app_test: PASS");
+    return g_fail ? 1 : 0;
+}

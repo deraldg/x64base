@@ -1,0 +1,22 @@
+{
+  "version": "1.0",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "name": "STUDENTS",
+  "table": "STUDENTS",
+  "description": "Captions and help for the student app (GUI app harness step 3).",
+  "fields": [
+    {"name": "SID", "type": "N", "length": 8, "decimals": 0, "display": {"caption": "Student ID"}},
+    {"name": "LNAME", "type": "C", "length": 20, "display": {"caption": "Last name"}},
+    {"name": "FNAME", "type": "C", "length": 15, "display": {"caption": "First name"}},
+    {"name": "DOB", "type": "D", "length": 8, "display": {"caption": "Date of birth"}},
+    {"name": "GENDER", "type": "C", "length": 1, "display": {"caption": "Gender"}},
+    {"name": "MAJOR", "type": "C", "length": 4, "display": {"caption": "Major", "help": "A code from the list of majors"}},
+    {"name": "ENROLL_D", "type": "D", "length": 8, "display": {"caption": "Enrolled on"}},
+    {"name": "GPA", "type": "N", "length": 4, "decimals": 2, "display": {"caption": "Grade average", "help": "From 0.00 to 4.00"}},
+    {"name": "EMAIL", "type": "C", "length": 40, "display": {"caption": "Email"}},
+    {"name": "NOTES", "type": "M", "length": 8, "display": {"caption": "Notes"}}
+  ]
+}

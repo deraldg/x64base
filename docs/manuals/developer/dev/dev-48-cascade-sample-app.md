@@ -104,14 +104,16 @@ and LMDB indexes:
 | Linux | `dottalkpp/data/systems/cascade_erp/app/start_cascade_app.sh [--reset]` |
 
 Windows parameters (`cascade_app.run.ps1`, `entry:` line):
-`[-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]]`.
+`[-CheckMenu] [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]]`.
 Without `-Exe` the launcher picks the newest `cascade_app.exe` under any
 `build*` folder. The portal lists it as `launcher.cascade_app`
 (`labtalk/registries/portal.yaml`).
 
 ### 3c. Local mode (the default)
 
-From `Start-CascadeApp.ps1`:
+The app is the row `cascade` in `dottalkpp/data/apps/HOUSE_Apps`, and
+`Start-CascadeApp.ps1` starts that row with `dottalkpp/data/apps/Start-HouseApp.ps1`,
+as every house app starts (`dottalkpp/data/apps/README.md`). From that script:
 
 1. **First run (or `-Reset`)** copies `dbf/*`, `indexes/*.cdx` and `schemas/`
    into `app/data/` (gitignored). `-Reset` MOVES the old copy aside to
@@ -129,7 +131,7 @@ From `Start-CascadeApp.ps1`:
 
     .\cascade_app.run.ps1 -Server 127.0.0.1:8766/cascade
 
-From `Start-CascadeApp.ps1` and `docs/contracts/X64BASE_SQLD_SERVER_V1.md`
+From `Start-HouseApp.ps1` and `docs/contracts/X64BASE_SQLD_SERVER_V1.md`
 section 9b:
 
 - `-Server` must be `host:port/database`; the database is a key in the server's

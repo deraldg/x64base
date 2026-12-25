@@ -1,0 +1,144 @@
+// @dottalk.file v1
+// subsystem: gui
+// layer: tool
+// owns: reading an app's row for its launcher, and checking the row and its menu before the app starts
+// project: project.x64base.gui
+// lane: AIF-120
+// owner: member.derald
+// status: experimental
+
+// gui/uidef/uidef_app_check.cpp -- GUI app harness steps 2 and 3 (owner "yes"
+// 2026-12-24 PT, twice). Says what is wrong with an app's row and its menu
+// table, by the rules the app itself uses (uidef_app.cpp, uidef_menu_rules.cpp).
+// It opens no window, starts no engine and changes nothing. The Cascade app's
+// screens are compiled in, from the UIDEF document its window is made from
+// (uidef_screens.py); house_app has none.
+//
+//   house_app_check <HOUSE_Apps.dbf>                          the apps, one a line
+//   house_app_check <HOUSE_Apps.dbf> <App_ID> --row           its row, Column=value
+//   house_app_check <HOUSE_Apps.dbf> <App_ID> --data <root>   check it as it ships
+//       [--copy <folder>]   check the app's own data copy instead (its dbf folder)
+//
+// Exit 0: nothing to fix (advice may be printed); 1: something to fix; 2: no
+// such app, a table that cannot be read, or a wrong command line.
+#include "uidef_app.hpp"
+#include "uidef_menu_rules.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <filesystem>
+#include <set>
+#include <string>
+
+const std::vector<uidef::menu::Screen>& uidef_screens();   // generated, the Cascade app's
+
+namespace {
+
+namespace fs = std::filesystem;
+
+std::string lower(std::string s) {
+    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+std::set<std::string> tables_in(const fs::path& folder) {
+    std::set<std::string> out;
+    std::error_code ec;
+    for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec))
+        if (lower(it->path().extension().string()) == ".dbf") out.insert(lower(it->path().stem().string()));
+    return out;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    using namespace uidef::menu;
+    std::string path, id, root, copy;
+    bool usage = false, row_only = false;
+    for (int i = 1; i < argc; ++i) {
+        const std::string a = argv[i];
+        if (a == "--data" && i + 1 < argc) root = argv[++i];
+        else if (a == "--copy" && i + 1 < argc) copy = argv[++i];
+        else if (a == "--row") row_only = true;
+        else if (a.rfind("--", 0) == 0) usage = true;
+        else if (path.empty()) path = a;
+        else if (id.empty()) id = a;
+        else usage = true;
+    }
+    if (usage || path.empty() || (!id.empty() && !row_only && root.empty())) {
+        std::printf("Usage: house_app_check <HOUSE_Apps.dbf> [<App_ID> --row | <App_ID> --data <data root> [--copy <folder>]]\n");
+        return 2;
+    }
+
+    const auto apps = uidef::app::read(path);
+    if (!apps.error.empty()) { std::printf("%s\n", apps.error.c_str()); return 2; }
+    const uidef::app::App* app = uidef::app::find(apps, id);
+    if (!app) {
+        if (!id.empty()) std::printf("There is no app \"%s\" in %s. ", id.c_str(), path.c_str());
+        std::printf("The apps are:\n");
+        for (const auto& a : apps.all) std::printf("  %-12s %s\n", a.id.c_str(), a.title.c_str());
+        return id.empty() ? 0 : 2;
+    }
+    if (row_only) {
+        for (const auto& [name, value] : uidef::app::columns(*app)) std::printf("%s=%s\n", name.c_str(), value.c_str());
+        return 0;
+    }
+
+    // The app's tables: its copy, or what a copy would get.
+    const fs::path data(root), menu_shipped = data / app->folder / "menu" / (app->menu + ".dbf");
+    const fs::path menu = copy.empty() ? menu_shipped : fs::path(copy) / (app->menu + ".dbf");
+    const auto there = tables_in(copy.empty() ? data / app->tables : fs::path(copy));
+    const auto listed = uidef::app::table_list(*app);
+    std::vector<std::string> fix;
+    std::set<std::string> tables = there;
+    if (!listed.empty()) {
+        for (const auto& t : listed)
+            if (!there.count(lower(t))) fix.push_back("Table_List: there is no table \"" + t + "\".");
+        if (copy.empty()) {
+            tables.clear();
+            for (const auto& t : listed) if (there.count(lower(t))) tables.insert(lower(t));
+        }
+    }
+    if (there.empty()) fix.push_back("Tables: no tables were found in " + (copy.empty() ? app->tables : copy) + ".");
+    for (const auto& [name, folder] : {std::pair("Indexes", app->indexes), std::pair("Captions", app->captions)})
+        if (std::error_code ec; !folder.empty() && !fs::is_directory(data / folder, ec))
+            fix.push_back(std::string(name) + ": there is no folder " + folder + ".");
+    tables.insert(lower(app->menu));
+
+    static const std::vector<Screen> none;
+    const auto& screens = app->program == "cascade_app" ? uidef_screens() : none;
+    Known known;
+    for (const auto& [name, takes] : actions()) {
+        auto& refuse = known[name];
+        if (takes == Takes::Screen)
+            refuse = [&](const std::string& t) {
+                return find_screen(screens, t) >= 0 ? std::string() : "there is no screen \"" + t + "\".";
+            };
+        if (takes == Takes::Table)
+            refuse = [&](const std::string& t) {
+                if (t.empty()) return std::string("its target names no table.");
+                return tables.count(lower(t)) ? std::string() : "there is no table \"" + t + "\".";
+            };
+    }
+
+    for (const auto& s : uidef::app::problems(*app, known)) fix.push_back(s);
+    std::printf("App %s: %s\n", app->id.c_str(), path.c_str());
+    for (const auto& s : fix) std::printf("FIX   %s\n", s.c_str());
+
+    const Table table = read(menu.string());
+    if (!table.error.empty()) { std::printf("%s\n", table.error.c_str()); return 2; }
+    const Plan p = plan(table.rows, known);
+    std::printf("Menu table: %s, %zu rows\n", menu.string().c_str(), table.rows.size());
+    for (const auto& s : p.problems) std::printf("FIX   %s\n", s.c_str());
+    for (const auto& s : advice(table.rows, screens)) std::printf("NOTE  %s\n", s.c_str());
+    fix.insert(fix.end(), p.problems.begin(), p.problems.end());
+    if (!screens.empty() && std::any_of(fix.begin(), fix.end(),
+                    [](const std::string& s) { return s.find("there is no screen") != std::string::npos; })) {
+        std::printf("The screens are:\n");
+        for (const auto& s : screens) std::printf("  %-12s %s\n", s.id.c_str(), s.path.c_str());
+    }
+    if (fix.empty()) std::printf("Nothing to fix.\n");
+    else std::printf("%zu to fix. A menu item that is wrong is greyed or left out; the rest works.\n", fix.size());
+    return fix.empty() ? 0 : 1;
+}

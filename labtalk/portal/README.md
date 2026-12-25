@@ -119,6 +119,7 @@ to the script, one argv entry per value (`tests/test_launcher_arguments.py`).
 | DotTalk++ CLI | `datarun.ps1` | - | PowerShell |
 | ArcticTalk Workbench GUI (UIDEF) | `arctictalk_workbench.run.ps1` | - | PowerShell |
 | Cascade ERP sample app (generated UIDEF, edits a copy) | `cascade_app.run.ps1` | - | PowerShell |
+| Student app (a row in HOUSE_Apps, edits a copy) | `house_app.run.ps1` | `students` | PowerShell |
 | ArcticTalk Turbo Vision TUI (TVISION) | `tvision.run.ps1` | - | PowerShell |
 | DotTalk command window (FOXTUI) | `foxtui.run.ps1` | - | PowerShell |
 | ArcticTalk Tk GUI | `tk.run.ps1` | - | PowerShell |

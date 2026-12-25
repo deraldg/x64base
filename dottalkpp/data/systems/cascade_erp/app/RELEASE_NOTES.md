@@ -7,6 +7,14 @@ version; the engine inside it keeps its own ("beta 1.e").
 
 ## Unreleased (version not bumped yet)
 
+- The app is one row (GUI app harness step 3; owner "yes" 2026-12-24). The row
+  `cascade` in `dottalkpp/data/apps/HOUSE_Apps` names its title, database, menu
+  and first screen, and every house app starts from its row the same way
+  (`dottalkpp/data/apps/README.md`). `.\cascade_app.run.ps1` and its switches
+  work as before. Help, About this menu also says where the row is.
+  - `-CheckMenu` checks the row too, and its exit code now reaches the caller.
+  - A new data copy made where Cascade's display catalog has not been built gets
+    its captions from `display/`, so the grids no longer show field names.
 - The menu checker and fixed screen ids (GUI app harness step 2; owner "yes"
   2026-12-24). `.\cascade_app.run.ps1 -CheckMenu` says what is wrong with the
   menu table and starts nothing: an unknown action, screen or table, a key used

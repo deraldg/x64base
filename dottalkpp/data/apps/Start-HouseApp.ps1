@@ -1,0 +1,244 @@
+# @dottalk.file v1
+# subsystem: gui
+# layer: launcher
+# owns: launch of any house app from its row in HOUSE_Apps, over the app's own data copy
+# project: project.x64base.gui
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: .\house_app.run.ps1 [<App_ID>] [-Check] [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]]
+# invoked_by: house_app.run.ps1 at the repo root; Start-CascadeApp.ps1 (the row named cascade)
+#
+# One row of HOUSE_Apps.dbf, beside this file, names the app, its database, its
+# first screen and its menu (GUI app harness step 3; gui/uidef/uidef_app.hpp
+# says what each column means). This script reads the row with house_app_check,
+# which every app's build brings along. With no App_ID it lists the apps.
+#
+# The app always writes to a COPY (owner ruling 2026-12-17): the tables it comes
+# from are also test and comparison data. The copy is data\ in the row's Folder
+# (gitignored) and is kept between runs, so edits made in the app stay.
+#
+# First run (or -Reset): copies the row's tables, its CDX files and its display
+# catalog into data\, stamps the row's keys on them, then builds each table's LMDB index once with BUILDLMDB
+# through the house CLI (datarun.ps1). A database with no display catalog gets
+# one from the captions the row names. The app keeps the indexes current on
+# every write (PR 352). -Reset MOVES the old copy aside to data.old-<stamp>;
+# nothing is deleted.
+#
+# Layout the app expects (wx_host.cpp + the index attach step), in the row's Folder:
+#   menu\<Menu>.dbf          the menu table that ships
+#   data\dbf\                tables, their CDX containers, and the menu table's copy
+#   data\schemas\SYSDISP*    captions/formats (DESCRIBE), beside dbf
+#   data\<table>.cdx.d\      LMDB envs; the app runs with cwd = data
+#
+# The menu the app reads, and you change, is the copy in data\dbf. With -Server
+# the same copy is read, or the shipped one when there is no data copy. Every
+# start checks the row and the menu and names what to fix; -Check only checks,
+# starts nothing, and ends with 0 when there is nothing to fix.
+#
+# Client mode (-Server, AIF-196 J1 step 4; owner 2026-12-17 "definitely go client
+# mode"): the app opens no table itself and asks x64base_sqld over XWP instead.
+#   .\house_app.run.ps1 cascade -Server 127.0.0.1:8766/cascade
+# -Member names who logs in (default member.ai.cascadeapp, which needs the
+# data.sql.read grant); its token is read from the file USER TOKEN writes,
+# %LOCALAPPDATA%\x64base\bbs\tokens\<member>.token. The token never goes on a
+# command line. No data copy is made or touched in this mode.
+[CmdletBinding()]
+param(
+    [Parameter(Position = 0)]
+    [string]$App = '',
+    [switch]$Check,
+    [switch]$Reset,
+    [switch]$NoIndexBuild,
+    [string]$Exe = '',
+    [string]$Server = '',
+    [string]$Member = 'member.ai.cascadeapp'
+)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false   # the checker answers with its exit code
+
+$dataRoot = Split-Path -Parent $PSScriptRoot                # dottalkpp\data
+$repo     = (Resolve-Path (Join-Path $dataRoot '..\..')).Path
+$apps     = Join-Path $PSScriptRoot 'HOUSE_Apps.dbf'
+
+# The newest build of a program, or $null.
+function Find-Program([string]$Name) {
+    $roots = Get-ChildItem -LiteralPath $repo -Directory -Filter 'build*' -ErrorAction SilentlyContinue
+    $found = foreach ($r in $roots) {
+        Get-ChildItem -LiteralPath $r.FullName -Recurse -File -Filter "$Name.exe" -ErrorAction SilentlyContinue
+    }
+    return $found | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+}
+function Get-BuildHelp([string]$Target) {
+    return ("Build it: python gui\uidef\build_workbench.py, then " +
+            "cmake --build build\uidef-native --config Release --target $Target")
+}
+
+$checker = Find-Program 'house_app_check'
+if (-not $checker) { throw ("house_app_check.exe, which reads the table of apps, is not built. " + (Get-BuildHelp 'house_app_check')) }
+
+if (-not $App) {
+    & $checker.FullName $apps
+    Write-Host 'Start one with: .\house_app.run.ps1 <its name>'
+    return
+}
+$said = @(& $checker.FullName $apps $App --row 2>&1 | ForEach-Object { "$_" })
+if ($LASTEXITCODE -ne 0) { throw ($said -join [Environment]::NewLine) }
+$row = @{}
+foreach ($line in $said) { $name, $value = $line -split '=', 2; $row[$name] = $value }
+
+function Join-Data([string]$Folder) { return Join-Path $dataRoot ($Folder -replace '/', [IO.Path]::DirectorySeparatorChar) }
+$appDir      = Join-Data $row.Folder
+$tablesDir   = Join-Data $row.Tables
+$dataDir     = Join-Path $appDir 'data'
+$dbfDir      = Join-Path $dataDir 'dbf'
+$menuShipped = Join-Path (Join-Path $appDir 'menu') ($row.Menu + '.dbf')
+$menuCopy    = Join-Path $dbfDir ($row.Menu + '.dbf')
+$listed      = @($row.Table_List -split '\s+' | Where-Object { $_ })
+
+# True when the app takes this file's table: every table, or the ones listed.
+function Test-Listed($File) { return ($listed.Count -eq 0) -or ($listed -contains $File.BaseName) }
+
+# Says what is wrong with the row and the menu, by the rules the app uses.
+# Returns the checker's exit code: 0 nothing to fix, 1 something, 2 unreadable.
+function Test-App([switch]$Quiet) {
+    $with = @($apps, $App, '--data', $dataRoot)
+    if (Test-Path -LiteralPath $menuCopy) { $with += @('--copy', $dbfDir) }
+    $out = @(& $checker.FullName @with 2>&1 | ForEach-Object { "$_" })
+    $rc = $LASTEXITCODE
+    if ($rc -ne 0 -or -not $Quiet) { $out | ForEach-Object { Write-Host $_ } }
+    return $rc
+}
+
+if ($Check) { exit (Test-App) }
+
+if ($Exe) {
+    if (-not (Test-Path -LiteralPath $Exe)) { throw "There is no program at -Exe $Exe" }
+    $program = Get-Item -LiteralPath $Exe
+} else {
+    $program = Find-Program $row.Program
+    if (-not $program) { throw ("$($row.Program).exe is not built. " + (Get-BuildHelp $row.Program)) }
+}
+$env:UIDEF_DATA_ROOT = $dataRoot
+$env:UIDEF_APPS      = $apps
+$env:UIDEF_APP       = $row.App_ID
+
+function Start-App([string]$RunDir, [string]$Where) {
+    $logDir = Join-Path $RunDir 'logs'
+    New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+    $log = Join-Path $logDir ($row.Program + '-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.log')
+    $env:PATH = $program.DirectoryName + [IO.Path]::PathSeparator + $env:PATH
+    Write-Host ("{0}: {1} (built {2})" -f $row.Title, $program.FullName, $program.LastWriteTime)
+    Write-Host $Where
+    Start-Process -FilePath $program.FullName -WorkingDirectory $RunDir `
+        -RedirectStandardOutput $log -RedirectStandardError ($log + '.err')
+    Write-Host "Console output: $log"
+}
+
+if ($Server) {
+    if ($Server -notmatch '^[^:/]+:\d+/.+$') { throw "-Server must be host:port/database, e.g. 127.0.0.1:8766/cascade" }
+    $tokenFile = Join-Path $env:LOCALAPPDATA ('x64base\bbs\tokens\' + $Member + '.token')
+    if (-not (Test-Path -LiteralPath $tokenFile)) {
+        throw ("No token file for $Member at $tokenFile. As the owner, in the CLI: " +
+               "USER ADD $Member AI ; USER GRANT data.sql.read TO $Member ; USER TOKEN $Member ; USER SAVE")
+    }
+    Remove-Item Env:UIDEF_DBF_ROOT, Env:UIDEF_LMDB_ROOT -ErrorAction SilentlyContinue
+    $env:UIDEF_SERVER            = $Server
+    $env:UIDEF_SERVER_MEMBER     = $Member
+    $env:UIDEF_SERVER_TOKEN_FILE = $tokenFile
+    $env:UIDEF_MENU = if (Test-Path -LiteralPath $menuCopy) { $menuCopy } else { $menuShipped }
+    $null = Test-App -Quiet
+    Start-App (Join-Path $appDir 'client') "Client mode: server $Server as $Member (no local tables opened)"
+    return
+}
+
+if ($Reset -and (Test-Path -LiteralPath $dataDir)) {
+    $aside = Join-Path $appDir ('data.old-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    Move-Item -LiteralPath $dataDir -Destination $aside
+    Write-Host "Old copy moved aside (not deleted): $aside"
+}
+
+if (-not (Test-Path -LiteralPath $dbfDir)) {
+    Write-Host "Making the app's data copy in $dataDir"
+    New-Item -ItemType Directory -Path $dbfDir -Force | Out-Null
+    Get-ChildItem -LiteralPath $tablesDir -File | Where-Object { Test-Listed $_ } | Copy-Item -Destination $dbfDir
+    # The display catalog: the database's own, or one made from the row's captions.
+    $schemas = Join-Path (Split-Path -Parent $tablesDir) 'schemas'
+    $captions = if ($row.Captions) { Join-Data $row.Captions } else { '' }
+    if (Test-Path -LiteralPath (Join-Path $schemas 'SYSDISPFLD.dbf')) {
+        Copy-Item -LiteralPath $schemas -Destination (Join-Path $dataDir 'schemas') -Recurse
+    } elseif ($captions -and (Test-Path -LiteralPath $captions)) {
+        # Domains first: a field's display can name one.
+        $first = (Get-ChildItem -LiteralPath $dbfDir -Filter '*.dbf' | Select-Object -First 1).FullName
+        New-Item -ItemType Directory -Path (Join-Path $dataDir 'schemas') -Force | Out-Null
+        $lines = @(Get-ChildItem -LiteralPath $captions -Filter '*.domains.json' | ForEach-Object { "DDL DISPLAY FROM $($_.FullName) TO $first" })
+        foreach ($j in Get-ChildItem -LiteralPath $captions -Filter '*.display.json') {
+            $table = Join-Path $dbfDir ($j.Name -replace '\.display\.json$', '.dbf')
+            if (Test-Path -LiteralPath $table) { $lines += "DDL DISPLAY FROM $($j.FullName) TO $table" }
+        }
+        $captionLog = Join-Path $dataDir 'captions.log'
+        & (Join-Path $repo 'datarun.ps1') -CommandLines $lines *> $captionLog
+        if (-not (Test-Path -LiteralPath (Join-Path $dataDir 'schemas\SYSDISPFLD.dbf'))) {
+            Write-Warning "The captions were not stored, so the lists will show field names. See $captionLog"
+        }
+    } else {
+        Write-Warning "This database has no captions, so the lists will show field names."
+    }
+}
+
+# The row's primary keys, stamped on the copy once.
+$keyLog = Join-Path $dataDir 'keys.log'
+if ($row.Keys -and -not (Test-Path -LiteralPath $keyLog)) {
+    $lines = @("SET PATH DBF $dbfDir")
+    foreach ($k in ($row.Keys -split '\s+')) {
+        $table, $field = $k -split '\.', 2
+        $lines += @("USE $table NOINDEX", "SET UNIQUE FIELD $field PRIMARY", 'CLOSE ALL')
+    }
+    & (Join-Path $repo 'datarun.ps1') -CommandLines $lines *> $keyLog
+}
+
+# A copy without the menu table (made before the menu was one) gets it.
+if (-not (Test-Path -LiteralPath $menuCopy)) { Copy-Item -LiteralPath $menuShipped -Destination $menuCopy }
+
+# Every run: a table with a CDX in the copy but no LMDB env gets one, built from
+# the copy's CURRENT rows (BUILDLMDB reads the table, so edits are kept). A CDX
+# is copied in only where the copy has none.
+if ($row.Indexes -and -not $NoIndexBuild) {
+    foreach ($c in Get-ChildItem -LiteralPath (Join-Data $row.Indexes) -Filter '*.cdx') {
+        $dest = Join-Path $dbfDir $c.Name
+        if ((Test-Path -LiteralPath (Join-Path $dbfDir ($c.BaseName + '.dbf'))) -and -not (Test-Path -LiteralPath $dest)) {
+            Copy-Item -LiteralPath $c.FullName -Destination $dest
+        }
+    }
+    $tables = Get-ChildItem -LiteralPath $dbfDir -Filter '*.cdx' |
+        Where-Object { -not (Test-Path -LiteralPath (Join-Path $dataDir ($_.Name + '.d'))) } |
+        ForEach-Object { $_.BaseName }
+    if ($tables) {
+        $lines = @(
+            "SET PATH DBF $dbfDir",
+            "SET PATH INDEXES $dbfDir",
+            "SET PATH LMDB $dataDir"
+        )
+        foreach ($t in $tables) { $lines += @("USE $t", 'BUILDLMDB YES QUIET', 'CLOSE ALL') }
+        Write-Host ("Building LMDB indexes for {0} table(s) that have none yet" -f @($tables).Count)
+        $buildLog = Join-Path $dataDir 'index_build.log'
+        & (Join-Path $repo 'datarun.ps1') -CommandLines $lines *> $buildLog
+        Write-Host "Index build log: $buildLog"
+        $total = @(Get-ChildItem -LiteralPath $dbfDir -Filter '*.cdx').Count
+        $built = @(Get-ChildItem -LiteralPath $dataDir -Directory -Filter '*.cdx.d').Count
+        Write-Host ("LMDB envs in the copy: {0} of {1}" -f $built, $total)
+        if ($built -lt $total) {
+            Write-Warning "Some indexes were not built; the app will name them when it opens those tables."
+        }
+    }
+}
+
+# The app starts the way the shell starts (wx_host.cpp boot()): the house data
+# root names the BIN slot, so INIT runs dottalkpp\bin\dottalkpp.ini and init.ini;
+# the copy's own folders are the DBF/INDEXES and LMDB slots.
+Remove-Item Env:UIDEF_SERVER, Env:UIDEF_SERVER_MEMBER, Env:UIDEF_SERVER_TOKEN_FILE -ErrorAction SilentlyContinue
+$env:UIDEF_DBF_ROOT  = $dbfDir
+$env:UIDEF_LMDB_ROOT = $dataDir
+$env:UIDEF_MENU      = $menuCopy
+$null = Test-App -Quiet
+Start-App $dataDir "Data copy: $dataDir"

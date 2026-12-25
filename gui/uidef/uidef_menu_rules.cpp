@@ -13,11 +13,10 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
-#include <filesystem>
 #include <set>
 #include <utility>
 
-#include "xbase.hpp"
+#include "uidef_rows.hpp"
 
 namespace uidef::menu {
 namespace {
@@ -134,33 +133,14 @@ struct Planner {
 
 Table read(const std::string& path) {
     Table t;
-    std::error_code ec;
-    if (!std::filesystem::is_regular_file(std::filesystem::path(path), ec)) {
-        t.error = "There is no menu table at " + path + ".";
-        return t;
-    }
-    try {
-        xbase::DbArea area;
-        area.open(path, xbase::DbArea::OpenMode::ReadOnly);
-        std::map<std::string, int> at;   // column -> 1-based field
-        for (std::size_t i = 0; i < area.fields().size(); ++i)
-            at[lower(area.fields()[i].name)] = static_cast<int>(i) + 1;
-        for (const char* need : {"menu_id", "parent_id", "ordinal", "caption", "shortcut", "action", "target", "message"})
-            if (!at.count(need)) t.error += (t.error.empty() ? "" : ", ") + std::string(need);
-        if (!t.error.empty()) { t.error = path + " is not a menu table. It has no column " + t.error + "."; return t; }
-        const auto get = [&](const char* c) { return trim(area.get(at[c])); };
-        const auto num = [&](const char* c) { return std::strtol(get(c).c_str(), nullptr, 10); };
-        for (std::uint64_t n = 1; n <= area.recCount64(); ++n) {
-            if (!area.gotoRec64(n) || area.isDeleted()) continue;
-            t.rows.push_back({num("menu_id"), num("parent_id"), num("ordinal"), get("caption"), get("shortcut"),
-                              get("action"), get("target"), get("message")});
-        }
-        area.close();
-    } catch (const std::exception& e) {
-        t.rows.clear();
-        t.error = "The menu table " + path + " cannot be read: " + e.what();
-        return t;
-    }
+    const auto found = uidef::rows::read(path, "menu table",
+        {"menu_id", "parent_id", "ordinal", "caption", "shortcut", "action", "target", "message"});
+    t.error = found.error;
+    if (!t.error.empty()) return t;
+    const auto num = [](const std::string& s) { return std::strtol(s.c_str(), nullptr, 10); };
+    for (const auto& r : found.rows)
+        t.rows.push_back({num(r.at("menu_id")), num(r.at("parent_id")), num(r.at("ordinal")), r.at("caption"),
+                          r.at("shortcut"), r.at("action"), r.at("target"), r.at("message")});
     if (std::none_of(t.rows.begin(), t.rows.end(), [](const Row& r) { return r.parent == 0 && !r.caption.empty(); }))
         t.error = "The menu table " + path + " has no row for the menu bar (Parent_ID 0).";
     return t;

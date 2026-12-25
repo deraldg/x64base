@@ -10,8 +10,8 @@
 # invoked_by: labtalk/registries/portal.yaml (launcher.cascade_app)
 #
 # A thin wrapper: every parameter goes unchanged to
-# dottalkpp\data\systems\cascade_erp\app\Start-CascadeApp.ps1, which holds the
-# logic. The app runs over its own data copy in that folder's data\ (gitignored),
+# dottalkpp\data\systems\cascade_erp\app\Start-CascadeApp.ps1, which starts the
+# row named cascade with dottalkpp\data\apps\Start-HouseApp.ps1. The app runs over its own data copy in that folder's data\ (gitignored),
 # never over Cascade's own files.
 [CmdletBinding()]
 param(
@@ -24,3 +24,4 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 & (Join-Path $PSScriptRoot 'dottalkpp\data\systems\cascade_erp\app\Start-CascadeApp.ps1') @PSBoundParameters
+if ($CheckMenu) { exit $LASTEXITCODE }

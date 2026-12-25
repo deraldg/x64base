@@ -1,0 +1,15 @@
+{
+  "version": "1.0",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "name": "ROOMS",
+  "table": "ROOMS",
+  "description": "Captions and help for the student app (GUI app harness step 3).",
+  "fields": [
+    {"name": "ROOM", "type": "C", "length": 8, "display": {"caption": "Room"}},
+    {"name": "BLDG", "type": "C", "length": 6, "display": {"caption": "Building code"}},
+    {"name": "CAP", "type": "N", "length": 3, "decimals": 0, "display": {"caption": "Seats", "help": "How many people fit"}}
+  ]
+}

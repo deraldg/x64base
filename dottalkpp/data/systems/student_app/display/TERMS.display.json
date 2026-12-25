@@ -1,0 +1,15 @@
+{
+  "version": "1.0",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "name": "TERMS",
+  "table": "TERMS",
+  "description": "Captions and help for the student app (GUI app harness step 3).",
+  "fields": [
+    {"name": "TERM", "type": "C", "length": 6, "display": {"caption": "Term"}},
+    {"name": "START", "type": "D", "length": 8, "display": {"caption": "Starts"}},
+    {"name": "END", "type": "D", "length": 8, "display": {"caption": "Ends"}}
+  ]
+}
