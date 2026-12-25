@@ -19,6 +19,8 @@ final class XwpConnection implements Connection {
     private Catalog metadata;
     private int nonce;
     private boolean authenticated;
+    private boolean readOnly, inTransaction;
+    private boolean autoCommit = true;
 
     private XwpConnection(Socket socket, String database) throws IOException {
         this.socket = socket;
@@ -52,7 +54,7 @@ final class XwpConnection implements Connection {
     }
 
     static Connection open(InetSocketAddress address, String database, String member, String token,
-                           boolean blankAsNull, int fetchSize, int connectMs, int socketMs) throws SQLException {
+                           boolean readOnly, boolean blankAsNull, int fetchSize, int connectMs, int socketMs) throws SQLException {
         Socket socket = new Socket(Proxy.NO_PROXY);
         boolean success = false;
         try {
@@ -61,6 +63,7 @@ final class XwpConnection implements Connection {
                     connectMs == 0 ? socketMs : Math.min(connectMs, socketMs));
             XwpConnection connection = new XwpConnection(socket, database);
             connection.timed.start(connectMs, socketMs);
+            connection.readOnly = readOnly;
             connection.login(member, token, blankAsNull, fetchSize);
             connection.timed.start(0, socketMs);
             socket.setSoTimeout(socketMs);
@@ -78,11 +81,12 @@ final class XwpConnection implements Connection {
         short major = 1, minor = 4;
         Xwp.send(output, (char) 0, major, minor);
         Xwp.send(output, 'H', major, minor, "x64base-jdbc", "0.1.0", database, (short) 3,
-                "blank_as_null", blank ? "1" : "0", "fetch_size", Integer.toString(fetch), "read_only", "1");
+                "blank_as_null", blank ? "1" : "0", "fetch_size", Integer.toString(fetch), "read_only", readOnly ? "1" : "0");
         Xwp.Message welcome = expect('w');
         if ((short) welcome.fields.get(0) != major ||
                 Short.toUnsignedInt((short) welcome.fields.get(1)) > minor) throw Xwp.invalid();
         version = (short) welcome.fields.get(1);
+        if (!readOnly && version < 2) throw unsupported();
         session = (int) welcome.fields.get(4);
         cancelKey = (long) welcome.fields.get(5);
         defaultFetch = fetch;
@@ -199,9 +203,17 @@ final class XwpConnection implements Connection {
                 rows.failure = error;
                 m = reply(rows);
             } else if (request != 'C') {
-                if (m.type != 'c' || rows.columns == null || (long) m.fields.get(1) != rows.received)
-                    throw violation(m.type);
-                if ((byte) m.fields.get(2) != 0) {
+                if (m.type != 'c') throw violation(m.type);
+                long count = (long) m.fields.get(1);
+                boolean more = (byte) m.fields.get(2) != 0;
+                String tag = (String) m.fields.get(3);
+                if (request == 'Q' && ("INSERT".equals(tag) || "UPDATE".equals(tag) || "DELETE".equals(tag))) {
+                    // INSERT can carry a key result, separate from the JDBC update count.
+                    if (readOnly || more || count < 0 || (rows.columns != null &&
+                            (!"INSERT".equals(tag) || count != rows.received))) throw violation(m.type);
+                    rows.updateCount = count;
+                } else if (rows.columns == null || count != rows.received) throw violation(m.type);
+                if (more) {
                     if (before == rows.received) throw violation(m.type);
                     active = rows;
                 }
@@ -220,7 +232,9 @@ final class XwpConnection implements Connection {
     }
 
     private void requireReady(Xwp.Message m) throws SQLException {
-        if (m.type != 'z' || (byte) m.fields.get(0) != 'I') throw violation(m.type);
+        if (m.type != 'z') throw violation(m.type);
+        inTransaction = (byte) m.fields.get(0) == 'T';
+        if (inTransaction && autoCommit) throw violation(m.type);
     }
 
     // Independent socket: the connection monitor is held by the blocked reader.
@@ -248,7 +262,7 @@ final class XwpConnection implements Connection {
     }
 
     private void ready() throws IOException, SQLException {
-        if ((byte) expect('z').fields.get(0) != 'I') throw Xwp.invalid();
+        requireReady(expect('z'));
     }
 
     public synchronized boolean isValid(int seconds) throws SQLException {
@@ -275,7 +289,10 @@ final class XwpConnection implements Connection {
 
     public synchronized void close() throws SQLException {
         if (isClosed()) return;
-        try { Xwp.send(output, 'X'); }
+        try {
+            if (inTransaction) rollback();
+            Xwp.send(output, 'X');
+        }
         catch (IOException e) { throw new SQLException("Could not send BYE", "08006", e); }
         finally { disconnect(socket); }
     }
@@ -291,11 +308,46 @@ final class XwpConnection implements Connection {
         return new SQLFeatureNotSupportedException("Operation unavailable on this XWP connection", "0A000");
     }
 
-    public boolean isReadOnly() throws SQLException { checkOpen(); return true; }
-    public void setReadOnly(boolean value) throws SQLException { checkOpen(); if (!value) throw unsupported(); }
+    public boolean isReadOnly() throws SQLException { checkOpen(); return readOnly; }
+    public void setReadOnly(boolean value) throws SQLException { checkOpen(); if (value != readOnly) throw unsupported(); }
     public String getCatalog() throws SQLException { checkOpen(); return database; }
-    public boolean getAutoCommit() throws SQLException { checkOpen(); return true; }
-    public void setAutoCommit(boolean value) throws SQLException { checkOpen(); if (!value) throw unsupported(); }
+    boolean supportsTransactions() { return version >= 2; }
+    boolean supportsKeys() { return version >= 3; }
+
+    public synchronized boolean getAutoCommit() throws SQLException { checkOpen(); return autoCommit; }
+
+    public synchronized void setAutoCommit(boolean value) throws SQLException {
+        checkOpen();
+        if (autoCommit == value) return;
+        transaction(value ? 1 : 2);
+        autoCommit = value;
+    }
+
+    private void transaction(int op) throws SQLException {
+        checkOpen();
+        if (!supportsTransactions()) throw unsupported();
+        if (op >= 3 && autoCommit) throw new SQLException("Auto-commit enabled", "25000");
+        while (active != null) fetch(active);
+        try {
+            Xwp.send(output, 'T', (byte) op);
+            Xwp.Message m;
+            do {
+                m = readFrame();
+                if (m.type == 'n') notice(m, null, false);
+            } while (m.type == 'n');
+            if (m.type == 'e') {
+                SQLException error = new SQLException((String) m.fields.get(3),
+                        ((Xwp.State) m.fields.get(1)).value, (int) m.fields.get(2));
+                ready();
+                throw error;
+            }
+            requireReady(m);
+            if (inTransaction) throw violation(m.type);
+        } catch (IOException e) {
+            disconnect(socket);
+            throw new SQLNonTransientConnectionException("XWP transaction failed", "08006", e);
+        }
+    }
     public SQLWarning getWarnings() throws SQLException { checkOpen(); return warnings; }
     public void clearWarnings() throws SQLException { checkOpen(); warnings = null; }
     public boolean isWrapperFor(Class<?> type) { return type.isInstance(this); }
@@ -333,7 +385,7 @@ final class XwpConnection implements Connection {
         return new Query(this, s).as(PreparedStatement.class);
     }
     public PreparedStatement prepareStatement(String s, int keys) throws SQLException {
-        if (keys != Statement.NO_GENERATED_KEYS) throw unsupported();
+        if (keys != Statement.NO_GENERATED_KEYS && (keys != Statement.RETURN_GENERATED_KEYS || !supportsKeys())) throw unsupported();
         return prepareStatement(s);
     }
     public PreparedStatement prepareStatement(String s, int t, int c) throws SQLException {
@@ -349,8 +401,8 @@ final class XwpConnection implements Connection {
     public CallableStatement prepareCall(String s, int t, int c) throws SQLException { throw unsupported(); }
     public CallableStatement prepareCall(String s, int t, int c, int h) throws SQLException { throw unsupported(); }
     public String nativeSQL(String s) throws SQLException { throw unsupported(); }
-    public void commit() throws SQLException { throw unsupported(); }
-    public void rollback() throws SQLException { throw unsupported(); }
+    public synchronized void commit() throws SQLException { transaction(3); }
+    public synchronized void rollback() throws SQLException { transaction(4); }
     public void rollback(Savepoint point) throws SQLException { throw unsupported(); }
     public synchronized DatabaseMetaData getMetaData() throws SQLException {
         checkOpen();
@@ -362,12 +414,21 @@ final class XwpConnection implements Connection {
         return "jdbc:x64base://" + host + ":" + socket.getPort() + "/" + database;
     }
     public void setCatalog(String name) throws SQLException { throw unsupported(); }
-    public void setTransactionIsolation(int level) throws SQLException { throw unsupported(); }
-    public int getTransactionIsolation() throws SQLException { checkOpen(); return TRANSACTION_NONE; }
+    public synchronized void setTransactionIsolation(int level) throws SQLException {
+        checkOpen();
+        if (!supportsTransactions()) throw unsupported();
+        if (level == TRANSACTION_READ_COMMITTED) return;
+        if (level != TRANSACTION_READ_UNCOMMITTED)
+            throw new SQLFeatureNotSupportedException("Only READ_COMMITTED available", "HYC00");
+        SQLWarning w = new SQLWarning("Using READ_COMMITTED", "01S02");
+        if (warnings == null) warnings = w;
+        else warnings.setNextWarning(w);
+    }
+    public int getTransactionIsolation() throws SQLException { checkOpen(); return supportsTransactions() ? TRANSACTION_READ_COMMITTED : TRANSACTION_NONE; }
     public Map<String, Class<?>> getTypeMap() throws SQLException { throw unsupported(); }
     public void setTypeMap(Map<String, Class<?>> map) throws SQLException { throw unsupported(); }
     public void setHoldability(int hold) throws SQLException { throw unsupported(); }
-    public int getHoldability() throws SQLException { checkOpen(); return ResultSet.CLOSE_CURSORS_AT_COMMIT; }
+    public int getHoldability() throws SQLException { checkOpen(); return supportsTransactions() ? ResultSet.HOLD_CURSORS_OVER_COMMIT : ResultSet.CLOSE_CURSORS_AT_COMMIT; }
     public Savepoint setSavepoint() throws SQLException { throw unsupported(); }
     public Savepoint setSavepoint(String name) throws SQLException { throw unsupported(); }
     public void releaseSavepoint(Savepoint point) throws SQLException { throw unsupported(); }

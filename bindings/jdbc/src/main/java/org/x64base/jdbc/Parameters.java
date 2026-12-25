@@ -17,8 +17,14 @@ import java.util.List;
 final class Parameters {
     private final List<String> parts = new ArrayList<>();
     private final String[] values;
+    private final boolean dml;
+
+    static boolean isDml(String sql) {
+        return sql.matches("(?is)\\s*(INSERT|UPDATE|DELETE)\\b.*");
+    }
 
     Parameters(String sql) {
+        dml = isDml(sql);
         int start = 0;
         char quote = 0;
         for (int i = 0; i < sql.length(); i++) {
@@ -63,7 +69,23 @@ final class Parameters {
         if (v instanceof Timestamp) v = ((Timestamp) v).toInstant();
         if (v instanceof OffsetDateTime) v = ((OffsetDateTime) v).toInstant();
         if (v instanceof Instant) v = LocalDateTime.ofInstant((Instant) v, ZoneOffset.UTC);
-        values[index-1] = typed ? convert(v, args[2]) : literal(v);
+        if (dml && v instanceof byte[]) {
+            if (typed && !binaryType(args[2])) throw incompatible();
+            // XWP has no bound binary message. SQLSEL accepts native BLOB hex literals.
+            byte[] bytes = (byte[]) v;
+            StringBuilder hex = new StringBuilder("X'");
+            for (byte b : bytes) {
+                hex.append(Character.forDigit((b & 255) >>> 4, 16));
+                hex.append(Character.forDigit(b & 15, 16));
+            }
+            values[index-1] = hex.append("'").toString();
+        } else values[index-1] = typed ? convert(v, args[2]) : literal(v);
+    }
+
+    private static boolean binaryType(Object type) {
+        if (type instanceof JDBCType) type = ((JDBCType) type).getVendorTypeNumber();
+        return type instanceof Integer && ((int) type == Types.BINARY ||
+                (int) type == Types.VARBINARY || (int) type == Types.LONGVARBINARY);
     }
 
     private static final DateTimeFormatter TIMESTAMP = new DateTimeFormatterBuilder()
@@ -169,24 +191,25 @@ final class Parameters {
     }
 
     private static String text(String s) throws SQLException {
-        if (!StandardCharsets.UTF_8.newEncoder().canEncode(s)) throw new SQLException("Invalid text", "22021");
-        return quotedLiteral(s, false);
+        if (s.indexOf('\0') >= 0 || !StandardCharsets.UTF_8.newEncoder().canEncode(s))
+            throw new SQLException("Invalid text", "22021");
+        // Keep even multiline memos in one literal, without a chain of CHR calls.
+        return "('" + s.replace("\\", "\\\\").replace("'", "''") + "')";
     }
 
     private static String bytes(byte[] data) {
         // One char per unsigned byte. Binary values never undergo UTF-8 decoding.
-        return quotedLiteral(new String(data, StandardCharsets.ISO_8859_1), true);
+        return binaryLiteral(new String(data, StandardCharsets.ISO_8859_1));
     }
 
-    private static String quotedLiteral(String data, boolean binary) {
+    private static String binaryLiteral(String data) {
         if (data.isEmpty()) return "('')";
         StringBuilder out = new StringBuilder("(");
         boolean quoted = false;
         for (int i = 0; i < data.length();) {
             int c = data.codePointAt(i);
             i += Character.charCount(c);
-            // Keep Unicode text visible to the server's table code-page conversion.
-            boolean printable = c >= 32 && c != 127 && (!binary || c < 128);
+            boolean printable = c >= 32 && c < 127;
             if (printable && c != '\'' && c != '"' && c != '\\') {
                 if (!quoted) out.append(out.length() == 1 ? "'" : " + '");
                 out.appendCodePoint(c);

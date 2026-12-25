@@ -8,7 +8,7 @@ import java.sql.*;
 import java.util.*;
 import java.util.logging.Logger;
 
-/** JDBC 4 service provider for the local, read-only XWP endpoint. */
+/** JDBC 4 service provider for the local XWP endpoint. */
 public final class X64BaseDriver implements Driver {
     private static final String PREFIX = "jdbc:x64base:";
     private static final List<String> KEYS = List.of("user", "password", "readOnly",
@@ -76,8 +76,8 @@ public final class X64BaseDriver implements Driver {
         // Never resolve an arbitrary name or let a SOCKS proxy forward AUTH.
         boolean ipv6 = "[::1]".equals(host);
         if (!ipv6 && !"127.0.0.1".equals(host) && !"localhost".equalsIgnoreCase(host)) throw badUrl();
-        if (flag(properties, "ssl", false) || !flag(properties, "readOnly", true))
-            throw new SQLFeatureNotSupportedException("Only read-only loopback XWP is available", "0A000");
+        if (flag(properties, "ssl", false))
+            throw new SQLFeatureNotSupportedException("Only plaintext loopback XWP is available", "0A000");
         String user = properties.getProperty("user");
         String token = properties.getProperty("password");
         if (user == null || user.isBlank() || token == null || token.isBlank())
@@ -86,7 +86,7 @@ public final class X64BaseDriver implements Driver {
         int login = DriverManager.getLoginTimeout();
         if (login > 0) connect = (int) Math.min(login * 1000L, connect == 0 ? Integer.MAX_VALUE : connect);
         return XwpConnection.open(new InetSocketAddress(ipv6 ? "::1" : "127.0.0.1", port),
-                path.substring(1), user, token, flag(properties, "blankAsNull", false),
+                path.substring(1), user, token, flag(properties, "readOnly", true), flag(properties, "blankAsNull", false),
                 number(properties, "fetchSize", 500, 1, 5000), connect,
                 number(properties, "socketTimeout", 0, 0, 2147483) * 1000);
     }
