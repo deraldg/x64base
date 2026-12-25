@@ -10,7 +10,7 @@ Dollars and cents. Brackets mean minus.
 
 - **To the people who work here:** wages and salaries cost $829,000, 32 cents of each sales dollar.
   After paying suppliers, landlords and carriers, $957,908 was left to share: 87% went to workers and 13% to the owners.
-  Whether that includes payroll taxes and health insurance is not settled yet (`BOOKS_PLAN.md`).
+  That is the full cost of the people: pay, payroll taxes, health insurance and paid leave (`BOOKS_PLAN.md`).
 - **To the owners and investors:** the company earned $128,909 on the $581,997 they had in it, 22%.
   That is too good: these books have no wear on equipment, no loan and no business tax yet.
 - **To whoever runs it:** the bank grew by $269,067, 2.1 times the profit. The rest comes from

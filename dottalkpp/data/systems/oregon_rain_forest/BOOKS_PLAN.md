@@ -31,7 +31,7 @@ does, and it leaves out things every real shop has. So the profit of $128,909 is
 
 | Add | What is known | A year |
 |---|---|---:|
-| Wages split into pay, payroll taxes, health insurance and paid leave | One line of $829,000 today | Depends on section 2 |
+| Wages split into pay, payroll taxes, health insurance and paid leave | One line of $829,000 today | No change in total |
 | Oregon's Corporate Activity Tax | [$250 plus 0.57%](https://www.oregon.gov/dor/programs/businesses/Pages/corporate-activity-tax.aspx) of Oregon sales over $1 million, after subtracting 35% of the larger of labor or cost of goods | About $3,200 |
 | Payments to the owners | None are recorded | Not a cost; it lowers the owners' share |
 
@@ -48,27 +48,30 @@ goods is about $469,000. That leaves $1,522,000, so $522,000 is over the first m
 - *A pay slip for each worker.* That belongs with a people area: workers, skills, schedules and pay.
 - *Card fees, bad debts and returned goods.* Real, small, and better added when the app can post an entry.
 
-## 2. What does $35 an hour mean?
+## 2. What $35 an hour means
 
-The company plan has a labor rate of $35 and does not say if that is what a worker is paid or what an hour costs the
-company. Office people are at $80,000 and helpers at $60,000, with the same question.
+**Decided by Derald, 2026-12-25: it is the full cost of an hour,** not the pay. Office people at $80,000 and helpers at
+$60,000 are read the same way. The company's total does not change; the one line of $829,000 splits into four.
 
-| Reading | What a worker is paid | What happens to the company |
-|---|---|---|
-| **A. The full cost of an hour (proposed)** | About $25.70, near the middle for welders in the US | Nothing changes. The $829,000 is split into its parts |
-| B. The pay itself | $35 | Payroll taxes and required insurance add about $91,000. The $65,000 profit becomes a loss of about $27,000, before any health insurance |
+| Part | Of $35 | Of $829,000 |
+|---|---:|---:|
+| Pay for hours worked | $25.69 | $608,500 |
+| Payroll taxes and required insurance | $2.82 | $66,900 |
+| Health and other insurance | $3.63 | $85,900 |
+| Paid leave | $2.86 | $67,700 |
 
-How the numbers were made. The middle wage for welders in the US was
-[$25.84 in May 2025](https://www.bls.gov/OOH/production/welders-cutters-solderers-and-brazers.htm). In manufacturing, for
-each $30.94 of pay, employers also spent [$3.40 on required taxes and insurance, $4.37 on insurance such as health, and
-$3.44 on paid leave](https://www.bls.gov/news.release/archives/ecec_09122025.htm) (June 2025). That is 36% on top of pay, so
-$35 pays for a wage of about $25.70. These are national figures. No Oregon wage was found.
+How the numbers were made. In US manufacturing, for each $30.94 of pay, employers also spent [$3.40 on required taxes and
+insurance, $4.37 on insurance such as health, and $3.44 on paid leave](https://www.bls.gov/news.release/archives/ecec_09122025.htm)
+(June 2025). We split our $35 the same way. The pay it gives is close to the middle wage for welders in the US,
+[$25.84 in May 2025](https://www.bls.gov/OOH/production/welders-cutters-solderers-and-brazers.htm). These are national
+figures. No Oregon wage was found, and retirement pay is left out.
 
-Reading B is a good lesson later: to pay $35, what would a boat have to cost, and would people still buy it?
+**A lesson for later.** If $35 were the pay itself, taxes and required insurance would add about $91,000, and the $65,000
+profit would become a loss of about $27,000. To pay $35, what would a boat have to cost, and would people still buy it?
 
-**One more thing to look at.** The shop is paid for 11,000 hours and spends about 10,730 of them building. That
-leaves 2% for holidays, cleaning, training and waiting. A real shop has far more hours like that. Either
-the paid hours go up or the plan needs fewer boats.
+**One more thing to look at.** The shop is paid for 11,000 hours and spends about 10,730 of them building. That leaves
+2% for cleaning, training and waiting. A real shop has far more hours like that. Either the paid hours go
+up or the plan needs fewer boats.
 
 **And the office.** These three boats carry 60% of the office pay and overhead. The other $456,000 has no one to pay it
 until the jet sled and the wooden boats arrive.
@@ -89,9 +92,9 @@ The numbers follow the ones in use. SAP's words are for students, from general k
 | 301000 | Profit kept from earlier years | Retained earnings |
 | 302000 | Paid to the owners | Distributions |
 | 545000 | Change in unfinished boats | Work in process, inventory change |
-| 620000 | Pay (now all people costs) | Salaries and wages |
+| 620000 | Pay for hours worked (now all people costs) | Salaries and wages |
 | 621000 | Payroll taxes and required insurance | Employer social costs |
-| 622000 | Health insurance | Employee benefits |
+| 622000 | Health and other insurance | Employee benefits |
 | 623000 | Paid leave | Paid absences |
 | 640000 | Wear on equipment | Depreciation expense |
 | 650000 | Interest on the loan | Interest expense |

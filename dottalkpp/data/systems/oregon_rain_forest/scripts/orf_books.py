@@ -228,7 +228,7 @@ def page(b):
            "## What the books say", "",
            f"- **To the people who work here:** wages and salaries cost {dollars(wages)}, {100 * wages / sales:.0f} cents of each sales dollar.",
            f"  After paying suppliers, landlords and carriers, {dollars(added)} was left to share: {100 * wages / added:.0f}% went to workers and {100 * profit / added:.0f}% to the owners.",
-           "  Whether that includes payroll taxes and health insurance is not settled yet (`BOOKS_PLAN.md`).",
+           "  That is the full cost of the people: pay, payroll taxes, health insurance and paid leave (`BOOKS_PLAN.md`).",
            f"- **To the owners and investors:** the company earned {dollars(profit)} on the {dollars(owners)} they had in it, {100 * profit / owners:.0f}%.",
            "  That is too good: these books have no wear on equipment, no loan and no business tax yet.",
            f"- **To whoever runs it:** the bank grew by {dollars(ends[-1] - start)}, {(ends[-1] - start) / profit:.1f} times the profit. The rest comes from",

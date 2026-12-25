@@ -254,7 +254,8 @@ are never more than about three quarters full. The jet sled comes to Portland ne
 **What the books show.** Profit is $128,909, but the bank grew by $269,067. The rest comes from using up stock, bills not
 paid yet and sales tax never sent to the states. Six months of the year lose money. With the missing costs added, our
 estimate is a profit near $65,000. That holds only if the $35 an hour already covers payroll taxes and benefits. If it
-is the pay alone, the shop loses money. This is open, for the owner to decide.
+were the pay alone, the shop would lose money. Derald was asked, and chose the full cost: a worker is paid about $25.70,
+close to the middle wage for US welders.
 
 **Went wrong.** The first stock check added the four stock accounts together, so a deliberate error between two of
 them was missed. It now checks each account. One question took x64base 94 seconds: finding the other side of each bank
