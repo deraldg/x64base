@@ -1,0 +1,27 @@
+// @dottalk.file v1
+// subsystem: gui
+// layer: host
+// owns: how the web page is built and what every answer carries
+// project: project.x64base.gui
+// lane: AIF-201
+// owner: member.derald
+// status: experimental
+import path from 'node:path';
+
+const repo = path.resolve(import.meta.dirname, '../..');   // the XWP client is in bindings/js
+
+export default {
+  turbopack: { root: repo },
+  outputFileTracingRoot: repo,
+  poweredByHeader: false,
+  devIndicators: false,
+  headers: async () => [{
+    source: '/((?!_next/static).*)',
+    headers: [
+      { key: 'X-Frame-Options', value: 'DENY' },
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      { key: 'Referrer-Policy', value: 'no-referrer' },
+      { key: 'Cache-Control', value: 'no-store' },
+    ],
+  }],
+};

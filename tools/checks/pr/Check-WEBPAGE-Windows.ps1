@@ -1,0 +1,74 @@
+# Windows check for the web page of a house app (DQ-0318): the JavaScript client for the
+# SQL server (bindings\js) and the Next.js page (gui\web). Builds the scratch-server
+# helper and the SQL server in the existing D:\code\ccode build (Release; waits for
+# other builds), installs and builds the page, then runs both test sets. The live test
+# serves a scratch copy of Cascade on ports of its own and removes it. The house SQL
+# server, its data and port 3020 are not touched, and the page is not left running.
+# Needs Node.js 20.9 or later on PATH. npm downloads Next.js and React.
+# Fallback: revert the PR. It changes no engine code and no file format.
+# The merge-check runner (task "x64base Merge Checks") runs it by itself after
+# the merge and posts the verdict on board.worklog. By hand:
+#   pwsh -NoProfile -File D:\code\ccode\tools\checks\pr\Check-WEBPAGE-Windows.ps1
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$env:GIT_PAGER = 'cat'
+Set-Location D:\code\ccode
+$stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+$tmp = Join-Path (Get-Location) 'dottalkpp\data\tmp'
+$transcript = Join-Path $tmp "webpage_check_$stamp.log"
+$runLog = Join-Path $tmp "webpage_runs_$stamp.log"
+Start-Transcript -Path $transcript | Out-Null
+$verdicts = [ordered]@{}
+
+try {
+    & (Join-Path (Get-Location) 'tools\git\Sync-Development.ps1')
+    git log --oneline -1
+    if (-not (Test-Path 'gui\web\package-lock.json')) {
+        throw 'The web page is not merged into development yet (gui\web is missing). Merge the PR on GitHub, then run this script again.'
+    }
+    $verdicts['Web page present'] = 'PASS'
+    . $(if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'CheckWait.ps1'))) { Join-Path $PSScriptRoot 'CheckWait.ps1' } else { 'D:\code\ccode\tools\checks\pr\CheckWait.ps1' })
+
+    Write-Host 'Building the scratch-server helper (output in the runs log)...'
+    Invoke-CheckBuild -BuildArgs @('--build', 'build', '--config', 'Release', '--target', 'sqld_test_host') -RunLog $runLog -Verdicts $verdicts
+    $env:SQLD_TEST_HOST = Join-Path (Get-Location) 'build\Release\sqld_test_host.exe'
+    $env:X64BASE_SQLD   = Join-Path (Get-Location) 'build\Release\x64base_sqld.exe'
+    foreach ($exe in $env:SQLD_TEST_HOST, $env:X64BASE_SQLD) { if (-not (Test-Path $exe)) { throw "$exe is missing. Run .\build.ps1, then this script again." } }
+    $env:PATH = (Join-Path (Get-Location) 'build\Release') + ';' + (Join-Path (Get-Location) 'build\vcpkg_installed\x64-windows\bin') + ';' + (Join-Path (Get-Location) 'dottalkpp\bin') + ';' + $env:PATH
+    $env:NEXT_TELEMETRY_DISABLED = '1'
+
+    $PSNativeCommandUseErrorActionPreference = $false
+    "node $(node --version)" | Out-File -Append -FilePath $runLog
+    $steps = @(
+        @{ Name = 'JavaScript client tests'; In = 'bindings\js'; Run = @('node', '--test') },
+        @{ Name = 'Page: npm ci';            In = 'gui\web';     Run = @('npm.cmd', 'ci', '--no-audit', '--no-fund') },
+        @{ Name = 'Page: build';             In = 'gui\web';     Run = @('npm.cmd', 'run', 'build') },
+        @{ Name = 'Page tests, with a server'; In = 'gui\web';   Run = @('node', '--test') }
+    )
+    foreach ($s in $steps) {
+        Write-Host "$($s.Name)..."
+        "==== $($s.Name)" | Out-File -Append -FilePath $runLog
+        Push-Location $s.In
+        $exe, $with = $s.Run
+        $out = @(& $exe @with 2>&1 | ForEach-Object { "$_" })
+        $rc = $LASTEXITCODE
+        Pop-Location
+        $out | Out-File -Append -FilePath $runLog
+        $skipped = $s.Name -like '*server' -and -not ($out -match 'skipped 0')
+        $verdicts[$s.Name] = if ($rc -ne 0) { "FAIL (exit $rc; $($out | Where-Object { $_ -match 'not ok|error' } | Select-Object -First 1))" } elseif ($skipped) { 'FAIL (the live test was skipped)' } else { 'PASS' }
+        if ($rc -ne 0) { break }
+    }
+    $PSNativeCommandUseErrorActionPreference = $true
+}
+catch {
+    $verdicts['Script stopped'] = "FAIL ($($_.Exception.Message))"
+}
+finally {
+    Write-Host ''
+    Write-Host '==== Web page check summary ===='
+    foreach ($k in $verdicts.Keys) { Write-Host ('{0,-40} {1}' -f $k, $verdicts[$k]) }
+    Write-Host 'To look at it: .\cascade_app.run.ps1 -Web'
+    Write-Host "Full log: $transcript"
+    Write-Host "Build + run log: $runLog"
+    Stop-Transcript | Out-Null
+}
