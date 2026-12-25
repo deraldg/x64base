@@ -6,7 +6,7 @@
 # lane: AIF-120
 # owner: member.derald
 # status: candidate
-# entry: .\cascade_app.run.ps1 [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]]
+# entry: .\cascade_app.run.ps1 [-CheckMenu] [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]]
 # invoked_by: labtalk/registries/portal.yaml (launcher.cascade_app)
 #
 # A thin wrapper: every parameter goes unchanged to
@@ -15,6 +15,7 @@
 # never over Cascade's own files.
 [CmdletBinding()]
 param(
+    [switch]$CheckMenu,
     [switch]$Reset,
     [switch]$NoIndexBuild,
     [string]$Exe = '',

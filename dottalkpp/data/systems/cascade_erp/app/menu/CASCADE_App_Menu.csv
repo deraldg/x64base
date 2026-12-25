@@ -21,11 +21,11 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 35,3,50,&Normal text size,Ctrl+0,view.text_normal,,Back to the computer's own size
 41,4,10,About this &menu,,help.menu,,Where this menu is kept and how to change it
 42,4,20,&About Cascade,,help.about,,The version of the app and the engine
-51,31,10,&Sales and receivables,Ctrl+1,open.screen,Sales and receivables,"Customers, orders, shipments and invoices"
-52,31,20,&Purchasing and payables,Ctrl+2,open.screen,Purchasing and payables,"Vendors, purchase orders and what we owe"
-53,31,30,&Inventory,Ctrl+3,open.screen,Inventory,Items and warehouses
-54,31,40,P&roduction,Ctrl+4,open.screen,Production,"Bills of material, work centers and work orders"
-55,31,50,&Quality,Ctrl+5,open.screen,Quality,Tests and results
-56,31,60,P&eople,Ctrl+6,open.screen,People,Departments and employees
-57,31,70,&Finance,Ctrl+7,open.screen,Finance,Accounts and the journal
-58,31,80,Repor&ts,Ctrl+8,open.screen,Reports,"Aging, stock, matching and other reports"
+51,31,10,&Sales and receivables,Ctrl+1,open.screen,SALES,"Customers, orders, shipments and invoices"
+52,31,20,&Purchasing and payables,Ctrl+2,open.screen,PURCHASING,"Vendors, purchase orders and what we owe"
+53,31,30,&Inventory,Ctrl+3,open.screen,INVENTORY,Items and warehouses
+54,31,40,P&roduction,Ctrl+4,open.screen,PRODUCTION,"Bills of material, work centers and work orders"
+55,31,50,&Quality,Ctrl+5,open.screen,QUALITY,Tests and results
+56,31,60,P&eople,Ctrl+6,open.screen,PEOPLE,Departments and employees
+57,31,70,&Finance,Ctrl+7,open.screen,FINANCE,Accounts and the journal
+58,31,80,Repor&ts,Ctrl+8,open.screen,REPORTS,"Aging, stock, matching and other reports"

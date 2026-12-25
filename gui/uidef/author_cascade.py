@@ -92,6 +92,79 @@ EDITABLE = {('Sales and receivables', 'Customers'),
             ('Sales and receivables', 'Sales_Orders'),
             ('Inventory', 'Items')}
 
+# Each screen's fixed id (its page's OBJID, at most 12 characters). A menu row
+# that opens a screen names this id, so a caption can change and a tab can move
+# without breaking a menu. Do not change an id once it has shipped; add a line
+# for a new screen. screen_id() refuses a screen with none.
+SCREEN_IDS = {
+    'Sales and receivables': 'SALES',
+    'Purchasing and payables': 'PURCHASING',
+    'Inventory': 'INVENTORY',
+    'Production': 'PRODUCTION',
+    'Quality': 'QUALITY',
+    'People': 'PEOPLE',
+    'Finance': 'FINANCE',
+    'Reports': 'REPORTS',
+    'Customers': 'CUSTOMERS',
+    'Sales_Orders': 'SALES_ORDERS',
+    'Shipments': 'SHIPMENTS',
+    'AR_Invoices': 'AR_INVOICES',
+    'Vendors': 'VENDORS',
+    'Purchase_Orders': 'PURCH_ORDERS',
+    'AP_Invoices': 'AP_INVOICES',
+    'Items': 'ITEMS',
+    'Warehouses': 'WAREHOUSES',
+    'BOM_Headers': 'BOMS',
+    'Work_Centers': 'WORK_CENTERS',
+    'Work_Orders': 'WORK_ORDERS',
+    'Quality_Tests': 'TESTS',
+    'Departments': 'DEPARTMENTS',
+    'Employees': 'EMPLOYEES',
+    'GL_Accounts': 'GL_ACCOUNTS',
+    'v_Open_Sales_Orders': 'OPEN_ORDERS',
+    'v_AR_Aging': 'AR_AGING',
+    'v_AP_Aging': 'AP_AGING',
+    'v_Available_Stock': 'AVAIL_STOCK',
+    'v_Reorder_Alert': 'REORDER',
+    'v_Three_Way_Match': 'THREE_WAY',
+    'v_Trial_Balance': 'TRIAL_BAL',
+    'v_Work_Order_Status': 'ORDER_STATUS',
+    'v_BOM_Explosion': 'BOM_EXPLODE',
+}
+
+
+# A list under a master is a screen too. Its id is two table codes, so moving a
+# tab does not change it: CU_SO is a customer's sales orders.
+TABLE_CODES = {
+    'Customers': 'CU', 'Sales_Orders': 'SO', 'SO_Lines': 'SOL', 'Price_Lists': 'PL',
+    'Shipments': 'SH', 'Shipment_Lines': 'SHL', 'AR_Invoices': 'ARI', 'AR_Payments': 'ARP',
+    'Vendors': 'VN', 'Vendor_Items': 'VI', 'Purchase_Orders': 'PO', 'PO_Lines': 'POL',
+    'Receiving': 'RCV', 'AP_Invoices': 'API', 'AP_Payments': 'APP', 'Items': 'IT',
+    'Stock_Levels': 'STK', 'Inventory_Movements': 'MOV', 'Warehouses': 'WH',
+    'BOM_Headers': 'BOM', 'BOM_Details': 'BOD', 'Work_Orders': 'WO', 'WO_Materials': 'WOM',
+    'WO_Operations': 'WOP', 'Work_Centers': 'WC', 'Routings': 'RTG', 'Time_Cards': 'TIM',
+    'Quality_Tests': 'QT', 'Quality_Results': 'QR', 'Departments': 'DEP', 'Employees': 'EMP',
+    'Payroll_Runs': 'PAY', 'GL_Accounts': 'GLA', 'GL_Journal': 'GLJ',
+}
+
+
+def child_id(master, child):
+    for t in (master, child):
+        if t not in TABLE_CODES or list(TABLE_CODES.values()).count(TABLE_CODES[t]) != 1:
+            raise SystemExit('REFUSED: table %r has no code of its own; add it to TABLE_CODES' % t)
+    return TABLE_CODES[master] + '_' + TABLE_CODES[child]
+
+
+def screen_id(what):
+    """The fixed id of a module, master tab or report. Refuse one with no id, or
+    one the C(12) OBJID column would cut."""
+    sid = SCREEN_IDS.get(what)
+    if not sid:
+        raise SystemExit('REFUSED: screen %r has no fixed id; add it to SCREEN_IDS' % what)
+    if len(sid) > 12 or list(SCREEN_IDS.values()).count(sid) != 1:
+        raise SystemExit('REFUSED: screen id %r is longer than 12 characters or used twice' % sid)
+    return sid
+
 
 def _all_tables():
     seen = []
@@ -192,34 +265,36 @@ def main(stem):
 
     for m, (mod, tabs) in enumerate(MODULES, 1):
         mp = 'M%d' % m
-        obj(mp, 'PS', 'page', m, flow='column', pairs=[('Caption', '"%s"' % mod)])
-        obj(mp + 'S', mp, 'pageset', 1, pairs=[('Weight', '1'), ('Fill', '.T.')])
+        page = screen_id(mod)
+        obj(page, 'PS', 'page', m, flow='column', pairs=[('Caption', '"%s"' % mod)])
+        obj(mp + 'S', page, 'pageset', 1, pairs=[('Weight', '1'), ('Fill', '.T.')])
         for t, tab in enumerate(tabs, 1):
             master, children = tab
             title = caption(master)
             tp = '%sT%d' % (mp, t)
-            obj(tp, mp + 'S', 'page', t, flow='column', pairs=[('Caption', '"%s"' % title)])
-            grid(tp + 'G0', tp, 1, master, caption(master), 100, 3,
+            tab_page = screen_id(master)
+            obj(tab_page, mp + 'S', 'page', t, flow='column', pairs=[('Caption', '"%s"' % title)])
+            grid(tp + 'G0', tab_page, 1, master, caption(master), 100, 3,
                  editable=(mod, master) in EDITABLE)
             # Children as tabs below the master (a wxListCtrl sizes to its
             # columns, so three side by side overlapped -- measured 2026-12-17).
             # The generator's drill scope is page ancestry, so a child on a
             # sub-tab still follows the master's clicked row.
             if children:
-                obj(tp + 'C', tp, 'pageset', 2, pairs=[('Weight', '2'), ('Fill', '.T.')])
+                obj(tp + 'C', tab_page, 'pageset', 2, pairs=[('Weight', '2'), ('Fill', '.T.')])
                 for k, c in enumerate(children, 1):
-                    cp = '%sC%d' % (tp, k)
+                    cp = child_id(master, c)
                     obj(cp, tp + 'C', 'page', k, flow='column',
                         pairs=[('Caption', '"%s"' % caption(c))])
                     grid('%sG%d' % (tp, k), cp, 1, c, caption(c), 50, 1)
 
     rp = 'M%d' % (len(MODULES) + 1)
-    obj(rp, 'PS', 'page', len(MODULES) + 1, flow='column', pairs=[('Caption', '"Reports"')])
-    obj(rp + 'S', rp, 'pageset', 1, pairs=[('Weight', '1'), ('Fill', '.T.')])
+    obj(screen_id('Reports'), 'PS', 'page', len(MODULES) + 1, flow='column', pairs=[('Caption', '"Reports"')])
+    obj(rp + 'S', screen_id('Reports'), 'pageset', 1, pairs=[('Weight', '1'), ('Fill', '.T.')])
     for t, v in enumerate(REPORTS, 1):
         tp = '%sT%d' % (rp, t)
-        obj(tp, rp + 'S', 'page', t, flow='column', pairs=[('Caption', '"%s"' % caption(v))])
-        grid(tp + 'G0', tp, 1, v, caption(v), 200, 1)
+        obj(screen_id(v), rp + 'S', 'page', t, flow='column', pairs=[('Caption', '"%s"' % caption(v))])
+        grid(tp + 'G0', screen_id(v), 1, v, caption(v), 200, 1)
 
     obj('B1', 'F1', 'statusbar', 2, pairs=[('Shows', '"rows limit order root recno status"')])
 

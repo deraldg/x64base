@@ -19,13 +19,8 @@
 // REPLACE or the app's own table form can edit them. The words are UIDEF's:
 // parent, ordinal, caption, message, and its capability names (edit.copy).
 //
-// Columns (character unless said):
-//   Menu_ID   number, the row's own key      Parent_ID  number, 0 = on the bar
-//   Ordinal   number, order under the parent
-//   Caption   "&File"; "-" is a separator    Shortcut   "Ctrl+O"
-//   Action    a name from Actions below      Target     what the action acts on
-//   Message   shown in the status bar
-// A row other rows name as their parent is a menu; it needs no action.
+// The columns, the action names and what counts as a wrong row are in
+// uidef_menu_rules.hpp, which the checker (uidef_menu_check.cpp) shares.
 #pragma once
 
 #include <functional>
@@ -33,25 +28,13 @@
 #include <string>
 #include <vector>
 
+#include "uidef_menu_rules.hpp"
+
 class wxFrame;
 
 namespace uidef::data { class Provider; }
 
 namespace uidef::menu {
-
-struct Row {
-    long id = 0, parent = 0, ordinal = 0;
-    std::string caption, shortcut, action, target, message;
-};
-
-struct Table {
-    std::vector<Row> rows;   // deleted records left out
-    std::string error;       // why the table cannot be used; empty = it can
-};
-
-// Read a menu table by path. Opens the file read-only and closes it again, so
-// it works with no engine in the process (client mode).
-Table read(const std::string& path);
 
 struct Action {
     std::function<void(const std::string& target)> run;
@@ -69,10 +52,7 @@ struct App {
     std::string where;    // Help, About this menu: which table, how to change it
 };
 
-// The actions every house app has: file.open_table, file.exit, edit.cut, copy,
-// paste, select_all, row.edit, row.add, row.delete, row.commit, row.rollback,
-// view.text_larger, text_smaller, text_normal, open.screen, open.table,
-// help.about, help.menu.
+// What each action in actions() does in a wx app.
 Actions standard_actions(wxFrame* frame, uidef::data::Provider& data, const App& app);
 
 // Build the menu bar from the rows and put it on the frame. Returns what is

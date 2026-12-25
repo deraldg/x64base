@@ -7,7 +7,7 @@
 # lane: AIF-120
 # owner: member.derald
 # status: candidate
-# entry: dottalkpp/data/systems/cascade_erp/app/start_cascade_app.sh [--reset]
+# entry: dottalkpp/data/systems/cascade_erp/app/start_cascade_app.sh [--reset | --check-menu]
 #
 # Needs a root build with the Workbench on and LMDB indexes:
 #   cmake -S . -B build-wb -DDOTTALK_BUILD_UIDEF_WORKBENCH=ON -DDOTTALK_INDEX_MODE=LMDB
@@ -22,6 +22,14 @@ DBF="$DATA/dbf"
 BUILD="${CASCADE_APP_BUILD:-$REPO/build-wb}"
 EXE="$BUILD/uidef/cascade_app"
 CLI="$BUILD/src/dottalkpp"
+CHECK="$BUILD/uidef/cascade_menu_check"
+
+# Only check the menu table, by the rules the app uses, and start nothing.
+if [[ "${1:-}" == "--check-menu" ]]; then
+  M="$DBF/CASCADE_App_Menu.dbf"; T="$DBF"
+  [[ -f "$M" ]] || { M="$APP/menu/CASCADE_App_Menu.dbf"; T="$SYS/dbf"; }
+  exec "$CHECK" "$M" --tables "$T"
+fi
 
 if [[ "${1:-}" == "--reset" && -d "$DATA" ]]; then
   mv "$DATA" "$APP/data.old-$(date +%Y%m%d-%H%M%S)"
@@ -41,6 +49,7 @@ fi
 # The app's menu is a table; a copy without it gets the shipped one.
 MENU="$DBF/CASCADE_App_Menu.dbf"
 [[ -f "$MENU" ]] || cp "$APP/menu/CASCADE_App_Menu.dbf" "$MENU"
+if [[ -x "$CHECK" ]]; then said="$("$CHECK" "$MENU" --tables "$DBF")" || echo "$said"; fi
 
 # Every run: copy in a missing CDX, then build an LMDB env from the copy's
 # current rows for each table that has none (same rule as Start-CascadeApp.ps1).
