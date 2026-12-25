@@ -128,6 +128,7 @@ int main(int argc, char** argv) {
 
     std::vector<std::int32_t> types;
     std::size_t frames = 0, preambles = 0, errors_close = 0;
+    std::size_t long_cells = 0, long_ends = 0;   // section 7.6: each tag-2 cell gets its LONG_CHUNK frames
     for (const auto& v : vectors) {
         const std::string tag = "[" + v.name + "] ";
         check(v.bytes.size() == v.declared, tag + "byte count matches header (" + std::to_string(v.bytes.size()) + " vs " + std::to_string(v.declared) + ")");
@@ -144,11 +145,21 @@ int main(int argc, char** argv) {
             const auto again = xwp::encode_frame(f.type, roundtrip(f, types));
             check(again == v.bytes, tag + "decode then encode gives the same bytes");
             if (f.type == xwp::Error::type && xwp::Error::decode(f.payload).closes_connection()) ++errors_close;
+            if (f.type == xwp::LongChunk::type) {
+                check(long_ends < long_cells, tag + "LONG_CHUNK follows a tag-2 cell");
+                if (xwp::LongChunk::decode(f.payload).last) ++long_ends;
+            } else {
+                check(long_ends == long_cells, tag + "no other frame before a tag-2 cell's last LONG_CHUNK");
+            }
+            if (f.type == xwp::Rows::type)
+                for (const auto& row : xwp::Rows::decode(f.payload, types).rows)
+                    for (const auto& cell : row) long_cells += cell.tag == xwp::kTagLong;
             ++frames;
         } catch (const std::exception& e) {
             check(false, tag + "decode threw: " + e.what());
         }
     }
+    check(long_cells == 1 && long_ends == 1, "one long value in the vectors, and it is complete");
     check(preambles == 2, "two preambles (connect and cancel), found " + std::to_string(preambles));
     // Section 8 rule 3 (classes 08, 28, 57P01): 28000 and 08P01 in the vectors. 3D000 also
     // closes, but by the handshake rule of section 4, not by its class; 22007, 25006 and
