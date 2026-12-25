@@ -36,8 +36,12 @@ class wxListBox;
 namespace uidef_text {
 
 // Before the frame is shown: apply the saved size and family to the frame and
-// every window in it, and add the View menu and its keys.
-void install(wxFrame* frame);
+// every window in it, and add the View menu and its keys (menu = false: the
+// app's own menu calls step() instead, uidef_menu.cpp).
+void install(wxFrame* frame, bool menu = true);
+
+// What those menu items do: +1 larger, -1 smaller, 0 the system default.
+void step(wxFrame* frame, int by);
 
 // A dialog built later (Add row): the same size and family.
 void dress(wxWindow* top);

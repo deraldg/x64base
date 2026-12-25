@@ -38,6 +38,10 @@ if [[ ! -d "$DBF" ]]; then
   else echo "WARNING: no display catalog in $SYS/schemas (not committed); run scripts/cascade_erp_display.dts, then --reset"; fi
 fi
 
+# The app's menu is a table; a copy without it gets the shipped one.
+MENU="$DBF/CASCADE_App_Menu.dbf"
+[[ -f "$MENU" ]] || cp "$APP/menu/CASCADE_App_Menu.dbf" "$MENU"
+
 # Every run: copy in a missing CDX, then build an LMDB env from the copy's
 # current rows for each table that has none (same rule as Start-CascadeApp.ps1).
 for c in "$SYS"/indexes/*.cdx; do b="$(basename "$c")"
@@ -53,4 +57,4 @@ fi
 
 mkdir -p "$DATA/logs"
 cd "$DATA"
-UIDEF_DATA_ROOT="$REPO/dottalkpp/data" UIDEF_DBF_ROOT="$DBF" UIDEF_LMDB_ROOT="$DATA" exec "$EXE" > "$DATA/logs/cascade_app-$(date +%Y%m%d-%H%M%S).log" 2>&1
+UIDEF_DATA_ROOT="$REPO/dottalkpp/data" UIDEF_DBF_ROOT="$DBF" UIDEF_LMDB_ROOT="$DATA" UIDEF_MENU="$MENU" exec "$EXE" > "$DATA/logs/cascade_app-$(date +%Y%m%d-%H%M%S).log" 2>&1

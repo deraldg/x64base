@@ -1,0 +1,244 @@
+// @dottalk.file v1
+// subsystem: gui
+// layer: test
+// owns: proof that a menu bar comes from a table: the shipped Cascade menu, a changed row, wrong rows, no table
+// project: project.x64base.gui
+// lane: AIF-120
+// owner: member.derald
+// status: experimental
+
+// gui/uidef/uidef_menu_test.cpp -- uidef::menu over the committed Cascade menu
+// table and over a scratch copy the engine's own record calls change. Needs a
+// display; exits 77 (skipped) without one.
+#include "uidef_menu.hpp"
+#include "uidef_data.hpp"
+#include "uidef_grid.hpp"
+#include "xbase.hpp"
+
+#include <wx/wx.h>
+#include <wx/modalhook.h>
+#include <wx/notebook.h>
+
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+extern "C" void uidef_host_dress(wxWindow*) {}   // wx_host.cpp's text size
+
+namespace {
+
+namespace fs = std::filesystem;
+using uidef::menu::Row;
+
+int g_fail = 0;
+void check(bool ok, const std::string& what) {
+    std::printf("%s %s\n", ok ? "PASS" : "FAIL", what.c_str());
+    if (!ok) ++g_fail;
+}
+
+struct NoCursor : uidef::data::Cursor {
+    int slot() const override { return 0; }
+    void set_order_physical() override {}
+    void set_order_ordered() override {}
+    void set_filter(const std::string&) override {}
+    void focus() override {}
+    std::vector<dottalk::TupleRow> page(std::size_t) override { return {}; }
+    std::string status(std::uint64_t) override { return {}; }
+    bool field_text(const std::string&, std::string&, char&) override { return false; }
+};
+
+// A database with no tables: enough for a menu.
+struct NoData : uidef::data::Provider {
+    void attach(const std::vector<uidef::data::Relation>&, const std::string&) override {}
+    std::unique_ptr<uidef::data::Cursor> cursor(const std::string&, int, const std::string&) override {
+        return std::make_unique<NoCursor>();
+    }
+    void home() override {}
+    std::vector<cli::fielddisp::FieldDescription> describe(int) override { return {}; }
+    uidef::data::EditField edit_begin(int, std::uint64_t, const std::string&) override { return {}; }
+    std::string edit_stage(int, const uidef::data::EditField&, const std::string&) override { return {}; }
+    std::string edit_finish(int, bool) override { return {}; }
+    uidef::data::EditField row_delete_begin(int, std::uint64_t) override { return {}; }
+    std::string row_delete(int, const uidef::data::EditField&) override { return {}; }
+    uidef::data::NewRow row_add_begin(int) override { return {}; }
+    std::string row_add(int, const std::vector<std::pair<std::string, std::string>>&, std::string&) override { return {}; }
+    std::uint64_t row_of_key(int, const std::string&) override { return 0; }
+    int match_count(const std::string&) override { return 0; }
+    std::vector<std::string> tree_lines(int) override { return {}; }
+    void detach() override {}
+    void close_all() override {}
+    void shutdown() override {}
+};
+
+// Every message box answers itself, and is remembered.
+struct Boxes : wxModalDialogHook {
+    std::vector<std::string> said;
+    int Enter(wxDialog* d) override {
+        auto* m = dynamic_cast<wxMessageDialog*>(d);
+        said.push_back(m ? std::string(m->GetMessage().utf8_str()) : std::string("<a dialog>"));
+        return wxID_CANCEL;
+    }
+};
+
+std::string bar_of(wxFrame* f) {
+    std::string out;
+    for (std::size_t i = 0; i < f->GetMenuBar()->GetMenuCount(); ++i)
+        out += (i ? " " : "") + std::string(f->GetMenuBar()->GetMenuLabelText(i).utf8_str());
+    return out;
+}
+
+wxMenuItem* item(wxFrame* f, const char* menu, const char* caption) {
+    const int id = f->GetMenuBar()->FindMenuItem(menu, caption);
+    return id == wxNOT_FOUND ? nullptr : f->GetMenuBar()->FindItem(id);
+}
+
+void choose(wxFrame* f, const char* menu, const char* caption) {
+    wxMenuItem* it = item(f, menu, caption);
+    if (!it) { check(false, std::string("there is an item ") + caption); return; }
+    wxCommandEvent e(wxEVT_MENU, it->GetId());
+    f->ProcessWindowEvent(e);
+}
+
+bool has(const std::vector<std::string>& all, const std::string& part) {
+    for (const auto& s : all) if (s.find(part) != std::string::npos) return true;
+    return false;
+}
+
+// What the engine does for REPLACE, on the row with this Menu_ID.
+void replace(const std::string& table, const std::string& id, const std::string& field, const std::string& value) {
+    xbase::DbArea a;
+    a.open(table);
+    int key = 0, at = 0;
+    for (std::size_t i = 0; i < a.fields().size(); ++i) {
+        if (a.fields()[i].name == "Menu_ID") key = static_cast<int>(i) + 1;
+        if (a.fields()[i].name == field) at = static_cast<int>(i) + 1;
+    }
+    for (std::uint64_t n = 1; n <= a.recCount64(); ++n) {
+        if (!a.gotoRec64(n)) continue;
+        const std::string have = a.get(key);
+        if (have.substr(std::min(have.find_first_not_of(' '), have.size())) != id) continue;
+        a.set(at, value);
+        a.writeCurrent();
+    }
+    a.close();
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+#ifndef _WIN32
+    if (!std::getenv("DISPLAY") && !std::getenv("WAYLAND_DISPLAY")) { std::printf("SKIP no display\n"); return 77; }
+#endif
+    // Text size is a per-user file; the test keeps its own.
+    const fs::path tmp = fs::temp_directory_path() / ("uidef_menu_test_" + std::to_string(static_cast<long>(wxGetProcessId())));
+    fs::create_directories(tmp);
+    wxSetEnv("LOCALAPPDATA", wxString(tmp.string()));
+    wxSetEnv("XDG_CONFIG_HOME", wxString(tmp.string()));
+    wxApp::SetInstance(new wxApp());
+    if (!wxEntryStart(argc, argv) || !wxTheApp->CallOnInit()) { std::printf("SKIP wx could not start\n"); return 77; }
+    {
+        NoData data;
+        Boxes boxes;
+        boxes.Register();
+        // The Cascade app's screens, by name only.
+        auto* frame = new wxFrame(nullptr, wxID_ANY, "Cascade");
+        auto* book = new wxNotebook(frame, wxID_ANY);
+        for (const char* p : {"Sales and receivables", "Purchasing and payables", "Inventory", "Production",
+                              "Quality", "People", "Finance", "Reports"}) {
+            auto* page = new wxPanel(book);
+            book->AddPage(page, p);
+            if (std::string(p) != "Inventory") continue;
+            auto* inner = new wxNotebook(page, wxID_ANY);
+            inner->AddPage(new wxPanel(inner), "Items");
+            inner->AddPage(new wxPanel(inner), "Warehouses");
+        }
+        frame->CreateStatusBar();
+        frame->Show();
+        const auto actions = uidef::menu::standard_actions(frame, data, {"Cascade", "About text", "Where text"});
+
+        // 1. The table the app ships.
+        const auto shipped = uidef::menu::read(CASCADE_MENU_DBF);
+        check(shipped.error.empty(), "the shipped menu table can be read " + shipped.error);
+        auto problems = uidef::menu::install(frame, shipped.rows, actions);
+        for (const auto& p : problems) std::printf("  %s\n", p.c_str());
+        check(problems.empty(), "nothing is wrong with the shipped rows");
+        check(bar_of(frame) == "File Edit View Help", "the bar is File, Edit, View, Help: " + bar_of(frame));
+        auto* open = item(frame, "File", "Open table...");
+        check(open && open->GetItemLabel().EndsWith("\tCtrl+O") && open->GetHelp() == "Open any table in the database",
+              "an item has its key and its message");
+        choose(frame, "View", "Finance");
+        check(book->GetSelection() == 6, "View, Go to, Finance shows the Finance screen");
+        choose(frame, "Help", "About Cascade");
+        check(boxes.said.size() == 1 && boxes.said.back() == "About text", "Help, About Cascade says what the app says");
+        choose(frame, "File", "Open table...");
+        check(boxes.said.size() == 2 && boxes.said.back().find("No tables were found") == 0, "File, Open table runs the table picker");
+        wxUpdateUIEvent ask(item(frame, "File", "Commit edits")->GetId());
+        frame->ProcessWindowEvent(ask);
+        check(ask.GetSetEnabled() && !ask.GetEnabled(), "Commit edits is grey where no list can be changed");
+        const int before = frame->GetFont().GetPointSize();
+        choose(frame, "View", "Larger text");
+        check(frame->GetFont().GetPointSize() == before + 1, "View, Larger text makes the letters larger");
+        choose(frame, "View", "Normal text size");
+
+        // 2. Change rows, read again: the menu has changed.
+        const std::string mine = (tmp / "MYMENU.dbf").string();
+        fs::copy_file(CASCADE_MENU_DBF, mine);
+        replace(mine, "1", "Caption", "&Tables");
+        replace(mine, "57", "Target", "Inventory / Warehouses");
+        replace(mine, "57", "Caption", "&Warehouses");
+        problems = uidef::menu::install(frame, uidef::menu::read(mine).rows, actions);
+        check(problems.empty() && bar_of(frame) == "Tables Edit View Help", "a changed caption is on the bar: " + bar_of(frame));
+        choose(frame, "View", "Warehouses");
+        auto* inner = dynamic_cast<wxNotebook*>(book->GetPage(2)->GetChildren().front());
+        check(book->GetSelection() == 2 && inner && inner->GetSelection() == 1, "a changed target goes to the tab inside a screen");
+
+        // 3. Wrong rows are named, and the rest of the menu works.
+        problems = uidef::menu::install(frame, {
+            {1, 0, 1, "&File", "", "", "", ""},
+            {2, 1, 1, "No such action", "", "file.explode", "", "m"},
+            {3, 1, 2, "No such screen", "", "open.screen", "Nowhere", "m"},
+            {4, 1, 3, "Good", "Ctrl+G", "help.about", "", "m"},
+            {5, 1, 4, "Same key", "Ctrl+G", "help.about", "", "m"},
+            {6, 1, 5, "Takes Delete", "Delete", "help.about", "", "m"},
+            {7, 1, 6, "Takes F2", "F2", "help.about", "", "m"},
+            {8, 1, 7, "No such key", "Ctrl+Banana", "help.about", "", "m"},
+            {9, 99, 1, "Orphan", "", "help.about", "", "m"},
+            {10, 11, 1, "Ring a", "", "", "", ""},
+            {11, 10, 1, "Ring b", "", "", "", ""},
+            {4, 1, 9, "Same number", "", "help.about", "", "m"},
+            {12, 1, 10, "", "", "help.about", "", "m"},
+            {13, 0, 2, "&Empty", "", "", "", ""},
+        }, actions);
+        for (const auto& p : problems) std::printf("  %s\n", p.c_str());
+        check(problems.size() == 12 && has(problems, "no action named file.explode") && has(problems, "no screen \"Nowhere\"") &&
+              has(problems, "already used by Good") && has(problems, "cannot use Delete") && has(problems, "cannot use F2") &&
+              has(problems, "is not a key") && has(problems, "no row 99") && has(problems, "same Menu_ID") &&
+              has(problems, "no caption") && has(problems, "needs rows under it"),
+              "every wrong row is named, with why (" + std::to_string(problems.size()) + ")");
+        check(bar_of(frame) == "File" && item(frame, "File", "Good") && item(frame, "File", "Takes F2")->IsEnabled(),
+              "the rest is there; an item whose key was refused still works");
+        check(!item(frame, "File", "No such action")->IsEnabled() &&
+              item(frame, "File", "No such action")->GetHelp().StartsWith("Not available"), "a row that cannot work is grey and says so");
+        boxes.said.clear();
+        actions.at("help.menu").run("");
+        check(has(boxes.said, "Where text") && has(boxes.said, "file.explode"), "About this menu lists the rows to fix");
+
+        // 4. No table, or something that is not one.
+        check(uidef::menu::read((tmp / "NOPE.dbf").string()).error.find("There is no menu table") == 0, "a missing table is said");
+        { std::FILE* f = std::fopen((tmp / "JUNK.dbf").string().c_str(), "wb"); std::fputs("this is not a table", f); std::fclose(f); }
+        const auto junk = uidef::menu::read((tmp / "JUNK.dbf").string());
+        check(!junk.error.empty() && junk.rows.empty(), "a file that is not a table is refused: " + junk.error);
+
+        boxes.Unregister();
+        frame->Destroy();
+        wxTheApp->ProcessPendingEvents();
+    }
+    wxEntryCleanup();
+    std::error_code ec;
+    fs::remove_all(tmp, ec);
+    std::printf("%s\n", g_fail ? "uidef_menu_test: FAIL" : "uidef_menu_test: PASS");
+    return g_fail ? 1 : 0;
+}

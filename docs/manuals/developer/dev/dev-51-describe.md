@@ -290,7 +290,7 @@ Each step landed as its own PR (`git log --oneline --grep=AIF-201`).
 | TUI browse grid | column widths from `fit()` | D3b |
 | house GUI (ArcticTalk Workbench, `gui/uidef`) | captions, formats, hidden, align, widths; grid and record view sized with FIT | D3 |
 | Cascade ERP sample app | captions and display domains on every table and view; its UIDEF stream grids read DESCRIBE | D5a |
-| the default form (Cascade app, Tables menu) | everything: a table with no designed screen gets one from its description alone, and can be edited there | D5 |
+| the default form (Cascade app, File, Open table...) | everything: a table with no designed screen gets one from its description alone, and can be edited there | D5 |
 
 What does NOT change: **LIST, SMARTLIST and DISPLAY stay raw** (ruling U-b:
 field names as headers, stored data -- the VFP split); **FIELDMGR SHOW is

@@ -463,6 +463,15 @@ void pick(wxWindow* parent, uidef::data::Provider& data) {
         wxMessageBox(text(error), "Open a table", wxOK | wxICON_INFORMATION, parent);
 }
 
+void guard_close(wxFrame* frame) {
+    frame->Bind(wxEVT_CLOSE_WINDOW, [](wxCloseEvent& e) {
+        const auto forms = g_open;
+        for (auto* f : forms)
+            if (e.CanVeto() && g_open.count(f) && !f->may_close()) { e.Veto(); return; }
+        e.Skip();
+    });
+}
+
 void install_menu(wxFrame* frame, uidef::data::Provider& data) {
     wxMenuBar* bar = frame->GetMenuBar();
     if (!bar) { bar = new wxMenuBar; frame->SetMenuBar(bar); }
@@ -470,13 +479,7 @@ void install_menu(wxFrame* frame, uidef::data::Provider& data) {
     const int id = wxWindow::NewControlId();
     menu->Append(id, "&Open a table...\tCtrl+T");
     bar->Insert(0, menu, "&Tables");
-    // The app asks its forms before it goes, so nothing typed is lost unasked.
-    frame->Bind(wxEVT_CLOSE_WINDOW, [](wxCloseEvent& e) {
-        const auto forms = g_open;
-        for (auto* f : forms)
-            if (e.CanVeto() && g_open.count(f) && !f->may_close()) { e.Veto(); return; }
-        e.Skip();
-    });
+    guard_close(frame);
     frame->Bind(wxEVT_MENU, [frame, &data](wxCommandEvent&) { pick(frame, data); }, id);
 }
 

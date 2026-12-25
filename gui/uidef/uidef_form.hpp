@@ -51,7 +51,12 @@ wxFrame* open(wxWindow* parent, uidef::data::Provider& data, const std::string& 
 // Let the user pick a table from the provider's list, then open it.
 void pick(wxWindow* parent, uidef::data::Provider& data);
 
-// Add the Tables menu ("Open a table...", Ctrl+T) to an app's window.
+// Closing the app's window asks the open forms first, so nothing typed in one
+// is lost unasked. install_menu() does this too.
+void guard_close(wxFrame* frame);
+
+// Add the Tables menu ("Open a table...", Ctrl+T) to an app's window, for an
+// app with no menu table (uidef_menu.hpp).
 void install_menu(wxFrame* frame, uidef::data::Provider& data);
 
 } // namespace uidef::form

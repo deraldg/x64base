@@ -70,6 +70,10 @@
 #include "uidef_data.hpp"
 #include "uidef_form.hpp"               // the Tables menu: a form for any table
 #endif
+#ifdef UIDEF_MENU_TABLE
+#include <wx/msgdlg.h>
+#include "uidef_menu.hpp"               // the menu bar read from a table
+#endif
 #include <sstream>
 #endif
 
@@ -241,18 +245,60 @@ extern "C" void uidef_host_frame(wxFrame* frame) {
 #endif
 }
 
+#ifdef UIDEF_MENU_TABLE
+// The menu bar is a table (GUI app harness step 1, uidef_menu.hpp). The
+// launcher says which one (UIDEF_MENU). Without it, or when the table cannot be
+// used, the app keeps its built-in menus and says why.
+static bool menu_from_table(wxFrame* frame) {
+    const char* path = std::getenv("UIDEF_MENU");
+    if (!path || !*path) return false;
+    const uidef::menu::Table table = uidef::menu::read(path);
+    if (!table.error.empty()) {
+        std::cout << "uidef_host: " << table.error << " The app uses its built-in menus.\n";
+        const wxString why = wxString::FromUTF8((table.error + "\n\nThe app uses its built-in menus.").c_str());
+        frame->CallAfter([frame, why] { wxMessageBox(why, "Menu", wxOK | wxICON_INFORMATION, frame); });
+        return false;
+    }
+    const char* server = std::getenv("UIDEF_SERVER");
+    const std::string stem = std::filesystem::path(path).stem().string();
+    uidef::menu::App app;
+    app.name = std::string(frame->GetTitle().utf8_str());
+    app.about = app.name;
+#ifdef CASCADE_APP_VERSION
+    app.about += "\n\nThe Cascade sample app, version " CASCADE_APP_VERSION " (" CASCADE_APP_MATURITY ")";
+#endif
+    app.about += "\nEngine: x64base " + std::string(dottalk::version::display_version());
+    app.about += server && *server ? "\nData: server " + std::string(server) : std::string("\nData: the app's own copy");
+    app.where = "This menu is a table. Each row is one item.\n\n" + std::string(path) + "\n\n";
+    app.where += server && *server
+        ? "Change a row with DotTalk++, then start the app again."
+        : "To change it: File, Open table, " + stem + ". Change a row, Commit edits, then start the app again.";
+    const auto problems = uidef::menu::install(frame, table.rows,
+        uidef::menu::standard_actions(frame, uidef::data::provider(), app));
+    std::cout << "uidef_host: menus read from " << path << ", " << table.rows.size() << " row(s)" << std::endl;
+    for (const auto& p : problems) std::cout << "uidef_host: menu: " << p << std::endl;
+    return true;
+}
+#endif
+
 // One text size for the house apps (owner 2026-12-19: "one source of truth for
 // all our apps"): the per-user file the LabTalk Portal writes too
 // (gui/uidef/ui_text_settings.hpp). Applied after the window is built and before it
 // is shown; a build without ui_text_settings.cpp (uidef_wx_demo) leaves fonts alone.
 extern "C" void uidef_host_frame_ready(wxFrame* frame) {
+    bool menus = false;   // the menu bar came from the app's menu table
+#ifdef UIDEF_MENU_TABLE
+    if (frame) menus = menu_from_table(frame);
+#endif
 #ifdef UIDEF_TEXT_SIZE
-    uidef_text::install(frame);
+    uidef_text::install(frame, !menus);
 #endif
 #ifdef UIDEF_DEFAULT_FORM
     // DESCRIBE step D5: any table, not only the ones the document drew.
-    if (frame) uidef::form::install_menu(frame, uidef::data::provider());
+    if (frame && menus) uidef::form::guard_close(frame);
+    else if (frame) uidef::form::install_menu(frame, uidef::data::provider());
 #endif
+    (void)menus;
     (void)frame;
 }
 
