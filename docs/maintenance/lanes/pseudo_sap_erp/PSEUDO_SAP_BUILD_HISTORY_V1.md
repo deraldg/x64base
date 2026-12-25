@@ -362,7 +362,45 @@ came out the same. A deliberately wrong statement in x64base left nothing behind
 **Credit.** Design, scripts, tests and text: Claude (Anthropic). The question of how to link things, and the words recipe and
 cookbook, are Derald's.
 
-## 15. The sales catalog (2026-12-25, branch `claude/orf-catalog`)
+## 15. Real prices (2026-12-25, branch `claude/orf-real-prices`)
+
+**Asked.** "get somebody (one of the ai's) started looking for realistic prices for what we buy and what we sell, we can continue with our
+best guesses and then fix anything that comes back we were too wild on".
+**Decided.** Another Claude thread compared our numbers with real sellers, and these were too far off. The suggested numbers are
+Claude's judgments from the sources. Derald has not commented on them one by one.
+
+| Thing | Was | Now | What real sellers ask |
+| --- | --- | --- | --- |
+| Bay skiff, fresh / salt | $14,500 / $14,850 | $17,500 / $17,850 | A bare 16 ft open hull is [$21,999](https://www.wooldridgeboats.com/models/alaskan-lt/). An 18 ft one with motor and trailer is [$38,635](https://www.coosbaymarine.com/--inventory?make=klamath+boats), about $26,000 bare |
+| Lake boat | $5,900 | $7,000 | With trailer and no motor, a 12 ft is [$7,529 and a 15 ft $11,082](https://www.coosbaymarine.com/--inventory?make=klamath+boats) |
+| 60 hp motor | $10,300, bought at $8,600 | $9,300, bought at $7,700 | [$10,380 list](https://yamahaoutboards.com/getmedia/88ab70ad-2f50-48e0-afbc-fd4a7611f8b8/PY27_Consumer_Dealer_Price_List_EFF_July_1_2026_FEB_2026_WEB.pdf); [$9,640 list and $8,869 on sale](https://www.boatspecialists.com/mercury-60hp-efi-outboard-60elhpt/) |
+| 9.9 hp motor | $3,900, bought at $3,250 | $3,400, bought at $2,800 | [$3,690 list](https://yamahaoutboards.com/getmedia/88ab70ad-2f50-48e0-afbc-fd4a7611f8b8/PY27_Consumer_Dealer_Price_List_EFF_July_1_2026_FEB_2026_WEB.pdf); [$3,385](https://onlineoutboards.com/products/2022-honda-9-9-hp-bfp10d3lht-outboard-motor) |
+| Skiff trailer | $3,800, bought at $3,050 | $3,000, bought at $2,450 | [$2,400 to $3,300](https://ezloadertrailers411.com/shop/galvanized-boat-trailers/) |
+| Anchor system | $480 | $700 | About $760 from [one maker's parts](https://www.willieboats.com/wp-content/uploads/2015/07/Drift-Boat-Pricing-2-1-23-4.pdf) |
+| 30 lb anchor, bought | $62 | $95 | [$140](https://letemrun.com/products/30-lb-lead-pyramid-drift-boat-anchor) retail |
+
+- *What we pay is still an estimate,* about 20% under real list prices. Shops do not publish it.
+- *The hull plate now has a name.* 5052 sheet costs [$3.40 to $3.68 a pound](https://www.materialpricebook.com/prices/aluminum/5052/sheet/0.125)
+  by one site's estimate, so our $3.40 fits. Alloy 5086 would be about [$6.05](https://www.materialpricebook.com/prices/aluminum/5086/sheet).
+- *Kept:* the drift boat at $6,400 and its trailer at $3,000. More real drift boats cost more than ours than less.
+- *Dealers' credit limits went up by a fifth,* so that each still covers about as many boats as before.
+
+**What it shows.** The year's profit goes from $112,045 to $305,009. **That does not mean a shop would earn it.** Our year sells the same number of boats at
+any price, and real customers would not. The books also still leave out equipment, a loan, a warranty and business tax. How many boats would we lose at
+the higher price before we were worse off? That is a question for a class.
+
+**Went wrong.** With the new prices and the old credit limits, one of seven random years stopped: nobody in Portland had time to fit a boat. More
+dealer orders had been held for credit, and that moved the work into October. Raising the limits with the prices fixed it. The test of the loop had pointed at one purchase
+by its number, and in the new year that one had already arrived. It now looks for one that has not.
+
+**Tested (Linux).** 74 checks on 13 random years. 66 of 66 tests of the loop. x64base and SQLite agree on 49 of 49 questions about the company
+and 31 of 31 about the books. **Not yet run on Windows.**
+
+**Credit.** Claude (Anthropic) found and opened the sources in this table, and made the suggested numbers. Codex (OpenAI) found the $11,995 drift boat with its
+trailer and the wooden boat maker. Grok (xAI) found the seller with the $13,670 drift boat and the $15,000 wooden boat. Those supported numbers we kept.
+All the links, with what was not found: [real prices against our guesses](https://claude.ai/artifact/6dAZkEPr1bohFWwDiQC7Gh).
+
+## 16. The sales catalog (2026-12-25, branch `claude/orf-catalog`)
 
 **Asked.** "I want a sales catalog with images of our products", built so it can be reproduced "like our website and manual".
 
@@ -374,7 +412,8 @@ cookbook, are Derald's.
   such as "foot brace" is tied to a part number, and the build stops if that part is not in the boat's BOM.
 - *Pictures are drawn by a script.* Photos would have shown somebody else's boats, and a picture generator would not draw the same
   boat twice. So each product is a 3D model in Python, and a small renderer gives it sun, shadow and water.
-- *The planned boats are in it.* The jet sled is marked "Coming next" and the wooden boats "Built to order", at the plan's prices.
+- *The planned boats are in it.* The jet sled is marked "Coming next" and the wooden boats "Built to order", at planned prices. The sled's is $24,000,
+  from the same look at real sellers as section 15; the plan had said $18,000.
 
 **Went wrong.** The first water was so rough that it looked like stone, and the sun stood behind the boats. The water also showed
 inside the hulls, because a boat sits lower than the lake around it. The first oar set had two oars; the data says two and a spare.

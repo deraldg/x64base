@@ -207,7 +207,7 @@ def back(p, book):
             '<h2>A teaching company</h2><p>Oregon Rain Forest LLC is fictional. It was made to teach how a business runs on a database, and nothing '
             'in this catalog can be bought. The people and companies it deals with are made up too.</p>'
             '<h2>The numbers</h2><p>Names, parts, weights and prices come straight from the company\'s data, so the catalog and the order desk '
-            'cannot disagree. Every weight, hour and price there is an estimate. The jet sled and the two wooden boats are planned: their prices are from the company plan.</p>'
+            'cannot disagree. Every weight, hour and price there is an estimate. The jet sled and the two wooden boats are planned, and so are their prices.</p>'
             '<h2>The pictures</h2><p>There are no photographs here. Each picture is a model drawn by a script. Only the lengths come from the '
             'products. The other sizes are the artist\'s estimate and are not plans to build from.</p>'
             f'<h2>Credits</h2><ul>{credit}<li>Lettering: National Park and Source Serif 4, both under the SIL Open Font License.</li></ul>'

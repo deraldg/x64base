@@ -53,7 +53,7 @@ Bought parts open with enough for the supplier's lead time and four more weeks, 
 | Part | Number | Quantity | Unit | Offcuts | From |
 |---|---|---|---|---|---|
 | 16 ft drift boat hull, welded | `SF-DB16-HULL` | 1 | each |  | Medford |
-| -- Aluminum plate and sheet, hull | `RM-AL-PLATE` | 245 | lb | 25% | Ostrell Aluminum |
+| -- 5052 aluminum plate, hull | `RM-AL-PLATE` | 245 | lb | 25% | Ostrell Aluminum |
 | -- Gunwale rail | `RM-RAIL-GUN` | 36 | ft |  | Ostrell Aluminum |
 | -- Chine and frame extrusion | `RM-EXT-CHINE` | 32 | ft |  | Ostrell Aluminum |
 | -- Welding wire | `RM-WELD-WIRE` | 5 | lb |  | Ostrell Aluminum |
@@ -82,7 +82,7 @@ Amounts taken in are for one hull, seat or boat; hours are for the whole boat.
 
 | Step | Erg | Takes in | Process | Hours | Makes | Feeds |
 |---|---|---|---|---|---|---|
-| 1 | MED-CUT | 245 lb aluminum plate and sheet, hull (+25%) | Cut and form plate | 6 | Cut hull panels | MED-WELD |
+| 1 | MED-CUT | 245 lb 5052 aluminum plate, hull (+25%) | Cut and form plate | 6 | Cut hull panels | MED-WELD |
 | 2 | MED-WELD | Cut hull panels; 36 ft gunwale rail; 32 ft chine and frame extrusion; 5 lb welding wire; 150 cu ft welding gas | Weld hull | 22 | Welded hull, not tested | MED-CHECK |
 | 3 | MED-CHECK | Welded hull, not tested | Leak test and inspect | 2 | 16 ft drift boat hull, welded | MED-COAT |
 | 4 | MED-CUT | 12 lb aluminum sheet, seats (+20%) | Cut and bend seat frame | 0.5 | Cut seat frame | MED-SEAT |
@@ -101,7 +101,7 @@ Amounts taken in are for one hull, seat or boat; hours are for the whole boat.
 | Part | Number | Quantity | Unit | Offcuts | From |
 |---|---|---|---|---|---|
 | 14 ft lake boat hull, welded | `SF-LB14-HULL` | 1 | each |  | Medford |
-| -- Aluminum plate and sheet, hull | `RM-AL-PLATE` | 170 | lb | 25% | Ostrell Aluminum |
+| -- 5052 aluminum plate, hull | `RM-AL-PLATE` | 170 | lb | 25% | Ostrell Aluminum |
 | -- Gunwale rail | `RM-RAIL-GUN` | 30 | ft |  | Ostrell Aluminum |
 | -- Chine and frame extrusion | `RM-EXT-CHINE` | 20 | ft |  | Ostrell Aluminum |
 | -- Welding wire | `RM-WELD-WIRE` | 4 | lb |  | Ostrell Aluminum |
@@ -128,7 +128,7 @@ Amounts taken in are for one hull, seat or boat; hours are for the whole boat.
 
 | Step | Erg | Takes in | Process | Hours | Makes | Feeds |
 |---|---|---|---|---|---|---|
-| 1 | MED-CUT | 170 lb aluminum plate and sheet, hull (+25%) | Cut and form plate | 4 | Cut hull panels | MED-WELD |
+| 1 | MED-CUT | 170 lb 5052 aluminum plate, hull (+25%) | Cut and form plate | 4 | Cut hull panels | MED-WELD |
 | 2 | MED-WELD | Cut hull panels; 30 ft gunwale rail; 20 ft chine and frame extrusion; 4 lb welding wire; 120 cu ft welding gas | Weld hull | 16 | Welded hull, not tested | MED-CHECK |
 | 3 | MED-CHECK | Welded hull, not tested | Leak test and inspect | 2 | 14 ft lake boat hull, welded | MED-COAT |
 | 4 | MED-CUT | 22 lb aluminum sheet, seats (+20%) | Cut and bend bench | 1 | Cut bench | MED-SEAT |
@@ -146,7 +146,7 @@ Amounts taken in are for one hull, seat or boat; hours are for the whole boat.
 | Part | Number | Quantity | Unit | Offcuts | From |
 |---|---|---|---|---|---|
 | 17 ft bay skiff hull, welded | `SF-BS17-HULL` | 1 | each |  | Portland |
-| -- Aluminum plate and sheet, hull | `RM-AL-PLATE` | 385 | lb | 25% | Ostrell Aluminum |
+| -- 5052 aluminum plate, hull | `RM-AL-PLATE` | 385 | lb | 25% | Ostrell Aluminum |
 | -- Gunwale rail | `RM-RAIL-GUN` | 38 | ft |  | Ostrell Aluminum |
 | -- Chine and frame extrusion | `RM-EXT-CHINE` | 80 | ft |  | Ostrell Aluminum |
 | -- Welding wire | `RM-WELD-WIRE` | 9 | lb |  | Ostrell Aluminum |
@@ -170,7 +170,7 @@ Amounts taken in are for one hull, seat or boat; hours are for the whole boat.
 
 | Step | Erg | Takes in | Process | Hours | Makes | Feeds |
 |---|---|---|---|---|---|---|
-| 1 | POR-CUT | 385 lb aluminum plate and sheet, hull (+25%) | Cut and form plate | 10 | Cut hull panels | POR-WELD |
+| 1 | POR-CUT | 385 lb 5052 aluminum plate, hull (+25%) | Cut and form plate | 10 | Cut hull panels | POR-WELD |
 | 2 | POR-WELD | Cut hull panels; 38 ft gunwale rail; 80 ft chine and frame extrusion; 9 lb welding wire; 270 cu ft welding gas | Weld hull | 39 | Welded hull, not tested | POR-CHECK |
 | 3 | POR-CHECK | Welded hull, not tested | Leak test and inspect | 3 | 17 ft bay skiff hull, welded | POR-COAT |
 | 4 | MED-CUT | 22 lb aluminum sheet, seats (+20%) | Cut and bend bench | 1 | Cut bench | MED-SEAT |
@@ -189,7 +189,7 @@ Amounts taken in are for one hull, seat or boat; hours are for the whole boat.
 | Part | Number | Quantity | Unit | Offcuts | From |
 |---|---|---|---|---|---|
 | 17 ft bay skiff hull, welded | `SF-BS17-HULL` | 1 | each |  | Portland |
-| -- Aluminum plate and sheet, hull | `RM-AL-PLATE` | 385 | lb | 25% | Ostrell Aluminum |
+| -- 5052 aluminum plate, hull | `RM-AL-PLATE` | 385 | lb | 25% | Ostrell Aluminum |
 | -- Gunwale rail | `RM-RAIL-GUN` | 38 | ft |  | Ostrell Aluminum |
 | -- Chine and frame extrusion | `RM-EXT-CHINE` | 80 | ft |  | Ostrell Aluminum |
 | -- Welding wire | `RM-WELD-WIRE` | 9 | lb |  | Ostrell Aluminum |
@@ -214,7 +214,7 @@ Amounts taken in are for one hull, seat or boat; hours are for the whole boat.
 
 | Step | Erg | Takes in | Process | Hours | Makes | Feeds |
 |---|---|---|---|---|---|---|
-| 1 | POR-CUT | 385 lb aluminum plate and sheet, hull (+25%) | Cut and form plate | 10 | Cut hull panels | POR-WELD |
+| 1 | POR-CUT | 385 lb 5052 aluminum plate, hull (+25%) | Cut and form plate | 10 | Cut hull panels | POR-WELD |
 | 2 | POR-WELD | Cut hull panels; 38 ft gunwale rail; 80 ft chine and frame extrusion; 9 lb welding wire; 270 cu ft welding gas | Weld hull | 39 | Welded hull, not tested | POR-CHECK |
 | 3 | POR-CHECK | Welded hull, not tested | Leak test and inspect | 3 | 17 ft bay skiff hull, welded | POR-COAT |
 | 4 | MED-CUT | 22 lb aluminum sheet, seats (+20%) | Cut and bend bench | 1 | Cut bench | MED-SEAT |

@@ -10,7 +10,7 @@ edition: "2026"
 credits:
   - Claude (Opus 5.6) wrote the words, the models behind the pictures and the scripts.
   - The history of the river boats and dories, and the company plan, are from the plan Derald and Claude wrote, and the sources it lists.
-  - Codex and Grok found some of the real prices the drift boat was checked against. Claude checked them.
+  - Claude compared the prices with real sellers. Codex and Grok found some of the ones the drift boat was checked against.
 
 pages:
   - type: cover
@@ -92,7 +92,7 @@ pages:
   - type: boat
     picture: jet-sled
     title: 18 ft jet sled
-    plan: {price: 18000, plant: Portland, ribbon: Coming next, note: Planned price. Not yet on sale.}
+    plan: {price: 24000, plant: Portland, ribbon: Coming next, note: Planned price. Not yet on sale.}
     water: Big, shallow rivers, fresh water only
     power: Jet outboard, 115 hp
     lead: No propeller below the hull, so it runs where the river is thin.

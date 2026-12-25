@@ -24,8 +24,6 @@ from orf_schema import T  # noqa: E402
 
 YEAR = loop.BUNDLE / "y2025"
 HERE = Path(__file__).resolve().parent
-COATING = "4500000226"      # a purchase of the year that is still on its way: coating and foam for Portland
-EYES = "4500000238"         # and one with bow and transom eyes for Medford, enough for the second boat
 results = []
 
 
@@ -38,6 +36,18 @@ def fresh(folder, name):
     path = Path(folder) / f"{name}.sqlite"
     shutil.copy(YEAR / "sqlite" / "s4style_erp.sqlite", path)
     return path, loop.Shop(loop.Sqlite(path))
+
+
+def on_the_way(shop, part=None):
+    """The year's purchases that have not arrived yet, or the ones that bring a part to Medford."""
+    rows = shop.ask("SELECT p.EBELN, p.MATNR, p.WERKS FROM EKPO AS p JOIN EKET AS t ON t.EBELN = p.EBELN AND t.EBELP = p.EBELP "
+                    "WHERE t.WEMNG < t.MENGE")
+    return sorted({n for n, m, w in rows if part is None or (m, w) == (part, co.MEDFORD)})
+
+
+def receive_all(shop):
+    for number in on_the_way(shop):
+        shop.receive(shop.today(), number)
 
 
 def plain(value, kind):
@@ -118,8 +128,9 @@ def on_sqlite(folder):
     refuses("an entry on a Sunday", lambda: shop.today(dt.date(2026, 1, 4)))
     refuses("an order that does not exist", lambda: shop.collect_deposit(day, 99999))
     refuses("an online order", lambda: shop.collect_deposit(day, 884))
-    shop.receive(day, COATING)
-    refuses("a purchase that already arrived", lambda: shop.receive(day, COATING))
+    number = on_the_way(shop)[0]
+    shop.receive(day, number)
+    refuses("a purchase that already arrived", lambda: shop.receive(day, number))
     key, _said = shop.take_order(day, "FG-DB16")
     turn = {"open": loop.Shop.open_traveler, "work": loop.Shop.work, "deliver": loop.Shop.deliver, "invoice": loop.Shop.invoice,
             "collect": loop.Shop.collect}
@@ -135,9 +146,10 @@ def on_sqlite(folder):
     refuses("someone who has left", lambda: shop.work(day, key, None, "P13"))
     shop.work(day, key)
     refuses("deliver a half-built boat", lambda: shop.deliver(day, key))
+    kept = shop.part("RM-OARLOCK", co.MEDFORD)["shelf"]
     shop.data.conn.execute("UPDATE MARD SET LABST = 1 WHERE MATNR = 'RM-OARLOCK'")
     refuses("a step with a part missing", lambda: shop.work(day, key))
-    shop.data.conn.execute("UPDATE MARD SET LABST = 6 WHERE MATNR = 'RM-OARLOCK'")
+    shop.data.conn.execute("UPDATE MARD SET LABST = ? WHERE MATNR = 'RM-OARLOCK'", [kept])
     shop.work(day, key, None, "P08")
     refuses("a final inspection by the person who fitted the boat", lambda: shop.work(day, key, None, "P08"))
     shop.work(day, key)
@@ -152,6 +164,7 @@ def on_sqlite(folder):
 
     # orders the year left open go on where they stand, one of them in Portland
     path, shop = fresh(folder, "left_open")
+    receive_all(shop)
     left = [r[0] for r in shop.ask("SELECT r.SALESORDER FROM RUNS r JOIN RUN_STEPS s USING (RUN) WHERE r.SALESORDER IS NOT NULL "
                                    "AND s.REPORT IS NULL GROUP BY 1 ORDER BY 1")]
     for order in left:
@@ -161,15 +174,22 @@ def on_sqlite(folder):
         wrong = year_checks(path)
         check(f"order {int(order)}, open at the end of the year, is built, delivered and paid", not wrong, wrong)
 
+    # purchases arrive
+    path, shop = fresh(folder, "arrive")
+    receive_all(shop)
+    wrong = year_checks(path)
+    check("every check of the year holds after the purchases on the way arrive", not wrong and not on_the_way(shop), wrong)
+
     # a part runs out: the shop is told which purchase brings it, and can go on when that arrives
     path, shop = fresh(folder, "missing")
-    key, _said = shop.take_order(shop.today(), co.SKIFF_SALT)
+    part = next(p for p, *_ in co.MADE["FG-DB16"][5] if on_the_way(shop, p))
+    text, number = shop.part(part, co.MEDFORD)["text"], on_the_way(shop, part)[0]
+    shop.data.conn.execute("UPDATE MARD SET LABST = 0 WHERE MATNR = ? AND WERKS = ?", (part, co.MEDFORD))
+    key, _said = shop.take_order(shop.today(), "FG-DB16")
     told = "\n".join(shop.check_parts(None, key))
-    check("a missing part is named, with the purchase that brings it", "SHORT Interior coating" in told and COATING in told, told)
-    shop.receive(shop.today(), COATING)
-    wrong = year_checks(path)
-    check("every check of the year holds after the purchase arrives", not wrong, wrong)
-    check("and the part is no longer missing", "SHORT Interior coating" not in "\n".join(shop.check_parts(None, key)))
+    check("a missing part is named, with the purchase that brings it", f"SHORT {text}" in told and number in told, told)
+    shop.receive(shop.today(), number)
+    check("and when that arrives, the part is no longer missing", f"SHORT {text}" not in "\n".join(shop.check_parts(None, key)))
 
 
 def in_engine(folder, program):
@@ -196,7 +216,7 @@ def in_engine(folder, program):
         check("and it left nothing behind", picture(engine.data) == start)
 
         for shop in (engine, lite):
-            shop.receive(shop.today(), EYES)
+            receive_all(shop)
         for boat in ("FG-DB16", "FG-LB14"):
             told = [list(loop.demo(shop, shop.today(), boat)) for shop in (engine, lite)]
             check(f"{boat}: the engine and SQLite tell the same story", told[0] == told[1])
