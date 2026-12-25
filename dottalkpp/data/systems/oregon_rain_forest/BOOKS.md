@@ -135,3 +135,5 @@ Plus is a debit, brackets a credit. The column adds up to zero.
 | 630000 | Parcel carrier | 2,607.50 | Parcel carrier |
 | 940000 | Labor charged to production runs | 0.00 | Shop hours moved from Ergs to runs (always zero) |
 | | **Together** | **0.00** | |
+
+Statements and wording: Claude (Anthropic). Who found the facts behind them: `BOOKS_PLAN.md`, section 5.

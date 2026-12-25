@@ -284,7 +284,8 @@ def page(b):
     place = {a: x for x, (accounts, _s) in ALL_LINES.items() for a in accounts}
     for a in sorted(b.balance):
         out.append(f"| {a} | {b.names[a]} | {usd(b.balance[a])} | {place[a]} |")
-    out += [f"| | **Together** | **{usd(sum(b.balance.values()))}** | |", ""]
+    out += [f"| | **Together** | **{usd(sum(b.balance.values()))}** | |", "",
+            "Statements and wording: Claude (Anthropic). Who found the facts behind them: `BOOKS_PLAN.md`, section 5.", ""]
     return "\n".join(out)
 
 

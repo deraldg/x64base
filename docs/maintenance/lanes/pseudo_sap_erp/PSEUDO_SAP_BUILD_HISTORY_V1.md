@@ -265,6 +265,9 @@ answer was the same both ways.
 **Tested (Linux).** 19 checks on seven random years, among them that sales match the invoices, stock matches the shelf and labor
 matches the hours reported. 17 deliberate errors in the data are each caught. 27 of 27 answers match between
 x64base and SQLite.
+**Credit.** Claude (Anthropic) wrote the statements and found the wage and tax sources. Grok (xAI) researched the prices
+behind the sales figures (section 9). Derald decided what the $35 means, and asked that each AI be credited for the
+information we use. The full list: `BOOKS_PLAN.md`, section 5.
 
 ## Next
 

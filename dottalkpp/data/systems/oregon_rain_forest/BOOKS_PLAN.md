@@ -118,3 +118,14 @@ No name is longer than 10 characters, the limit for field names in a DBF file.
 | COSTCENTER | Each cost center, and who answers for it | COSTCENTER, NAME, LEAD | CSKS |
 
 A plus is a debit and a minus is a credit, as the journal has it now. People who read the statements never see that.
+
+## 5. Who found what
+
+| Who | What |
+|---|---|
+| Derald (owner) | Asked for the books, gave the purpose they open with, and decided what $35 an hour means |
+| Claude (Anthropic, Opus 5.6; the thread that built the books) | Wrote the statements, checks and this plan. Found the wage, benefit and tax sources linked above. Made the equipment, loan, warranty and ERP service estimates, which have no source |
+| Claude (Anthropic; the thread that designs the company) | Built the year and its journal, made the wage and cost estimates in `orf_company.py`, and pointed out that parts in unfinished builds count as used up |
+| Grok (xAI) | Researched the boat and trailer prices that the sales figures rest on. What was used of it, and what was checked: build history, section 9 |
+
+The facts belong to the pages linked beside them. An AI is credited for finding them, not as proof that they are right.
