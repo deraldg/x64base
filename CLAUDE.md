@@ -355,6 +355,7 @@ push `development`. `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md`.
 Every PR body opens with the merge note (safe to merge, project, regression spec,
 `Depends-on: #N`; `tools/git/merge_note.py`, same doc, "The merge note"); the owner merges in `.\PR-Queue.ps1` order,
 or several at once as a batch (`.\PR-Batch.ps1`; same doc, "Batches": ask for dev-queue rows in the PR body).
+You review code by other AIs before the owner merges it, and ask for a second opinion on your own risky work (same doc, "Peer review").
 
 Concurrent AI sessions share ONE working tree, so commits go out as scoped, per-path
 slices -- NEVER `git add -A`/`git add .` (that fuses several sessions' half-done work).

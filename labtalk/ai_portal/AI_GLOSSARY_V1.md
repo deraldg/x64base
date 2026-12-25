@@ -415,7 +415,8 @@ sitting under the BBS.
   on `concur`, nothing is deleted on `blocking_conflict`, the owner rules. Supplies the party
   `AI_REPORT_AUDIT_CONTRACT_V1` left unnamed when it said a report cannot approve itself.
   Home: `docs/maintenance/PEER_DESIGN_REVIEW_SESSION_PROTOCOL_V1.md`; gate: BETA-1 E1 via
-  AIF-041 M6.
+  AIF-041 M6. For pull requests: `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md`,
+  "Peer review".
 - **seat** -- a charge in a review session that only its holder can discharge, assigned from
   what the member actually *is* (`AI_ROLES_TAXONOMY_V1`): host (moderates, does not vote),
   reproducer (runs the packet's own repro), adversary (assigned to argue the losing side),

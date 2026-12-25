@@ -36,6 +36,9 @@ that must merge first (`New-LanePR.ps1 -Project <name> -DependsOn N`, or
 `.\PR-Queue.ps1` prints, or several at once as a batch (`.\PR-Batch.ps1`). Leave
 `coordination/DEV_QUEUE.csv` alone in a PR that rides a batch and ask for the row
 in the PR body instead (same doc, "Merge order: the PR queue" and "Batches").
+Code by any AI other than Claude waits for Claude's review: open the PR with
+"Safe to merge: not yet: waiting for Claude's review" and post a hand-off on
+`board.worklog` (same doc, "Peer review").
 
 The durable contract is
 `docs/contracts/REPOSITORY_ROLE_AND_PROMOTION_CONTRACT_V1.md`. If an older
