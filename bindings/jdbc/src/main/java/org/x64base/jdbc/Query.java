@@ -124,6 +124,8 @@ final class Query extends JdbcObject {
                     } else if (args.length != (parameters == null ? 1 : 0)) throw unsupported();
                     String sql = parameters == null ? (String) args[0] : parameters.render();
                     if (sql == null) throw new SQLException("Missing SQL", "HY009");
+                    if (method.equals("executeQuery") && Parameters.isDml(sql))
+                        throw new SQLException("Use executeUpdate or execute for writes", "02000");
                     release();
                     warnings = null;
                     Rows response = connection.request(this, 'Q', sql, fetch, maxRows);

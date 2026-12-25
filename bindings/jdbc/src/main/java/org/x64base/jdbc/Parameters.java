@@ -19,8 +19,12 @@ final class Parameters {
     private final String[] values;
     private final boolean dml;
 
+    static boolean isDml(String sql) {
+        return sql.matches("(?is)\\s*(INSERT|UPDATE|DELETE)\\b.*");
+    }
+
     Parameters(String sql) {
-        dml = sql.matches("(?is)\\s*(INSERT|UPDATE|DELETE)\\b.*");
+        dml = isDml(sql);
         int start = 0;
         char quote = 0;
         for (int i = 0; i < sql.length(); i++) {
@@ -188,23 +192,23 @@ final class Parameters {
 
     private static String text(String s) throws SQLException {
         if (!StandardCharsets.UTF_8.newEncoder().canEncode(s)) throw new SQLException("Invalid text", "22021");
-        return quotedLiteral(s, false);
+        // Keep even multiline memos in one literal, without a chain of CHR calls.
+        return "('" + s.replace("\\", "\\\\").replace("'", "''") + "')";
     }
 
     private static String bytes(byte[] data) {
         // One char per unsigned byte. Binary values never undergo UTF-8 decoding.
-        return quotedLiteral(new String(data, StandardCharsets.ISO_8859_1), true);
+        return binaryLiteral(new String(data, StandardCharsets.ISO_8859_1));
     }
 
-    private static String quotedLiteral(String data, boolean binary) {
+    private static String binaryLiteral(String data) {
         if (data.isEmpty()) return "('')";
         StringBuilder out = new StringBuilder("(");
         boolean quoted = false;
         for (int i = 0; i < data.length();) {
             int c = data.codePointAt(i);
             i += Character.charCount(c);
-            // Keep Unicode text visible to the server's table code-page conversion.
-            boolean printable = c >= 32 && c != 127 && (!binary || c < 128);
+            boolean printable = c >= 32 && c < 127;
             if (printable && c != '\'' && c != '"' && c != '\\') {
                 if (!quoted) out.append(out.length() == 1 ? "'" : " + '");
                 out.appendCodePoint(c);

@@ -20,6 +20,46 @@ class WriteTest extends ScratchHost {
 
     @AfterEach void restore() throws Exception { reset(); }
 
+    @Test void queryRefusesWritesBeforeExecution() throws Exception {
+        try (Connection c = writer(); Statement s = c.createStatement()) {
+            assertThrows(SQLException.class, () -> s.executeQuery(INSERT));
+            assertEquals(0, read(c, "SELECT NAME FROM customers WHERE CUST_ID = 5", ""));
+            assertEquals(1, s.executeUpdate(INSERT));
+            try (PreparedStatement p = c.prepareStatement("  update customers SET NAME = ? WHERE CUST_ID = 5")) {
+                p.setString(1, "Changed");
+                assertThrows(SQLException.class, p::executeQuery);
+            }
+            assertThrows(SQLException.class, () -> s.executeQuery("DELETE FROM customers WHERE CUST_ID = 5"));
+            assertEquals(1, read(c, "SELECT NAME FROM customers WHERE CUST_ID = 5", "Five"));
+        }
+    }
+
+    @Test void multilineMemo() throws Exception {
+        String memo = "a\r\n".repeat(10000);
+        try (Connection c = writer();
+             PreparedStatement p = c.prepareStatement("UPDATE t_memo SET NOTES = ? WHERE ID = 1")) {
+            p.setString(1, memo);
+            assertEquals(1, p.executeUpdate());
+            assertEquals(1, read(c, "SELECT NOTES FROM t_memo WHERE ID = 1", memo));
+        }
+    }
+
+    @Test void textInSetAndWhere() throws Exception {
+        try (Connection c = writer();
+             Statement insert = c.createStatement();
+             PreparedStatement p = c.prepareStatement("UPDATE customers SET NAME = ? WHERE NAME = ?")) {
+            assertEquals(1, insert.executeUpdate(INSERT));
+            String previous = "Five";
+            for (String value : new String[]{"O'Brien", "a\\b", "end\\", "a\tb", "Zo\u00eb's", "Done"}) {
+                p.setString(1, value);
+                p.setString(2, previous);
+                assertEquals(1, p.executeUpdate());
+                assertEquals(1, read(c, "SELECT NAME FROM customers WHERE CUST_ID = 5", value));
+                previous = value;
+            }
+        }
+    }
+
     @Test void keys() throws Exception {
         try (Connection c = writer(); Statement s = c.createStatement()) {
             assertFalse(s.execute(INSERT + ",(6,'Six')", Statement.RETURN_GENERATED_KEYS));
@@ -84,6 +124,12 @@ class WriteTest extends ScratchHost {
         }
     }
 
+    private static byte[] binaryMemo(String length) {
+        byte[] bytes = new byte[Integer.parseInt(length)];
+        for (int i = 0; i < bytes.length; i++) bytes[i] = (byte) i;
+        return bytes;
+    }
+
     private static void bind(PreparedStatement p, String params) throws Exception {
         if (params.isEmpty()) return;
         int i = 0;
@@ -102,7 +148,7 @@ class WriteTest extends ScratchHost {
                         bytes[j] = (byte) Integer.parseInt(value.substring(2*j, 2*j+2), 16);
                     p.setBytes(i, bytes);
                     break;
-                case "binlong": case "dae-binary": p.setBytes(i, new byte[Integer.parseInt(value)]); break;
+                case "binlong": case "dae-binary": p.setBytes(i, binaryMemo(value)); break;
                 default: fail(pair);
             }
         }
@@ -145,7 +191,7 @@ class WriteTest extends ScratchHost {
             }
             String expected = f[3];
             if (id.startsWith("write.foreign-format-")) expected = "55000";
-            if (id.matches("write[.]memo-(binary-param|binary-insert-long|dae-binary)")) expected = "0A000";
+            if (id.equals("write.memo-binary-in-where")) expected = "42000";
             String state = "";
             int count = -1;
             for (String sql : f[1].split("[|]")) {
@@ -184,9 +230,18 @@ class WriteTest extends ScratchHost {
             assertEquals(expected, state);
             if (!f[8].isEmpty()) assertNotEquals(f[8], state);
             if (count >= 0 && !f[4].isEmpty()) assertEquals(Integer.parseInt(f[4]), count);
-            if (!f[5].isEmpty() && !expected.equals("0A000")) {
+            if (!f[5].isEmpty()) {
                 int rows = read(c, f[5], f[7]);
                 if (!f[6].isEmpty()) assertEquals(Integer.parseInt(f[6]), rows);
+            }
+            if (id.equals("write.memo-binary-insert-long") || id.equals("write.memo-dae-binary")) {
+                int row = id.endsWith("long") ? 2 : 1;
+                try (Statement s = c.createStatement();
+                     ResultSet r = s.executeQuery("SELECT NOTES FROM t_blob WHERE ID = " + row)) {
+                    assertTrue(r.next());
+                    assertArrayEquals(binaryMemo(f[2].split(":")[1]), r.getBytes(1));
+                    assertFalse(r.next());
+                }
             }
             if (id.equals("write.memo-long-param") || id.equals("write.memo-dae-text"))
                 read(c, "SELECT ID, NOTES FROM t_memo WHERE ID = 1", "1|" + "a".repeat(id.endsWith("text") ? 30000 : 20000));

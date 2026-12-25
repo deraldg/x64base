@@ -281,7 +281,7 @@ class ConnectionTest {
         exchange((in, out) -> {
             login(in, out);
             Xwp.Message q = new Xwp().read(in, false);
-            assertEquals("SELECT '?', \"?\", ('?' + CHR(39) + CHR(92) + CHR(34) + '\u00e9'), "
+            assertEquals("SELECT '?', \"?\", ('?''\\\\\"\u00e9'), "
                     + "(1000), .T., ('20241231'), NULL FROM t", q.fields.get(1));
             describe(out);
             Xwp.send(out, 'c', 1, 0L, (byte) 0, "SELECT");
@@ -534,7 +534,7 @@ class ConnectionTest {
     @Test void unicodeTextStaysInsideSqlQuotes() throws Exception {
         String name = "Zo\u00eb \u6771\u4eac e\u0301 \ud83c\udf0d";
         assertEquals("('" + name + "')", literal(name, JDBCType.NVARCHAR));
-        assertEquals("('\u00e9' + CHR(39) + '\u00df' + CHR(92) + CHR(34) + CHR(10) + CHR(0) + CHR(127))",
+        assertEquals("('\u00e9''\u00df\\\\\"\n\0\177')",
                 literal("\u00e9'\u00df\\\"\n\0\177", Types.VARCHAR));
     }
 

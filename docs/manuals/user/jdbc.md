@@ -179,6 +179,11 @@ the primary key. Supplying it yourself raises `23000`. A read-only
 connection raises `25006`, a reader without write permission gets
 `42501`, and a table without a primary key gives `55000`.
 
+Use `setBytes` to insert or update a binary memo and `getBytes` to read it
+back. Binary memo parameters in a WHERE clause raise `42000`. The driver
+rejects INSERT, UPDATE and DELETE in `executeQuery` before sending them.
+JDBC batches (`addBatch`) are unsupported.
+
 To group changes, call `c.setAutoCommit(false)`, then `c.commit()` on
 success or `c.rollback()` on failure. Both leave auto-commit off.
 Turning it back on commits pending changes. Closing with changes pending
