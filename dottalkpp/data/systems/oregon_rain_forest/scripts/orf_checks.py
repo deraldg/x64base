@@ -13,6 +13,7 @@ for SAP's tables; orf_sap_map.py makes those from ours, in memory. So the same c
 """
 from __future__ import annotations
 
+import calendar
 import datetime as dt
 import re
 import sqlite3
@@ -78,6 +79,12 @@ OWN = [
     ("every finished run settles to zero",
      "SELECT COUNT(*) FROM (SELECT a.AUFNR FROM ACDOCA a JOIN AFPO f USING (AUFNR) WHERE f.WEMNG > 0 AND a.RACCT IN "
      "('0000510000', '0000520000', '0000940000') GROUP BY a.AUFNR HAVING ABS(SUM(a.HSL)) > 0.004)"),
+    ("unfinished boats = what went into the runs still open at year end, and nothing for finished ones",
+     "SELECT COUNT(*) FROM (SELECT a.AUFNR, f.WEMNG, SUM(CASE WHEN a.RACCT = '0000144000' THEN a.HSL ELSE 0 END) KEPT, "
+     "SUM(CASE WHEN a.RACCT = '0000545000' THEN a.HSL ELSE 0 END) MOVED, SUM(CASE WHEN a.RACCT IN ('0000510000', '0000940000') "
+     "AND a.BUDAT <= (SELECT value || '-12-31' FROM s4style_meta WHERE key = 'year') THEN a.HSL ELSE 0 END) COST "
+     "FROM ACDOCA a JOIN AFPO f USING (AUFNR) GROUP BY a.AUFNR) "
+     "WHERE ABS(KEPT + MOVED) > 0.004 OR ABS(KEPT - CASE WHEN WEMNG > 0 THEN 0 ELSE COST END) > 0.004"),
     ("labor posted = confirmed minutes x rate",
      f"SELECT COUNT(*) FROM AFRU c LEFT JOIN BKPF b ON b.AWTYP = 'AFRU' AND b.AWKEY = c.RUECK || b.GJAHR "
      f"LEFT JOIN ACDOCA a ON a.BELNR = b.BELNR AND a.GJAHR = b.GJAHR AND a.AUFNR = c.AUFNR "
@@ -319,6 +326,25 @@ def bad_payment_days(conn):
     return bad
 
 
+def bad_tax_payments(conn):
+    """Sales tax that a state did not get in full, on its due day or the next workday, or got without being owed it."""
+    year = int(conn.execute("SELECT value FROM s4style_meta WHERE key = 'year'").fetchone()[0])
+    owed = {(state, month): cents for state, month, cents in conn.execute(
+        "SELECT c.REGIO, CAST(SUBSTR(v.FKDAT, 6, 2) AS INTEGER), CAST(ROUND(SUM(v.MWSBK) * 100) AS INTEGER) FROM VBRK v "
+        "JOIN KNA1 c ON c.KUNNR = v.KUNRG WHERE v.MWSBK <> 0 AND v.FKDAT LIKE ? GROUP BY 1, 2", [f"{year}-%"])}
+    paid = {key: (day, cents) for key, day, cents in conn.execute(
+        "SELECT b.AWKEY, a.BUDAT, CAST(ROUND(a.HSL * 100) AS INTEGER) FROM BKPF b JOIN ACDOCA a ON a.BELNR = b.BELNR AND a.GJAHR = b.GJAHR "
+        "WHERE a.RACCT = '0000220000' AND a.HSL > 0 AND a.GJAHR = ?", [str(year)])}
+    bad = 0
+    for state, (months, due) in co.TAX_RETURNS.items():
+        for last in range(months, 12, months):
+            cents = sum(owed.get((state, m), 0) for m in range(last - months + 1, last + 1))
+            day, got = paid.pop(f"{state}{year}-{last:02d}{year}", (None, 0))
+            on = dt.date(year, last + 1, min(due, calendar.monthrange(year, last + 1)[1]))
+            bad += got != cents or (got != 0 and not 0 <= (dt.date.fromisoformat(day) - on).days <= 4)
+    return bad + len(paid) + len({state for state, _m in owed} - set(co.TAX_RETURNS))
+
+
 def cut_short(conn):
     """Texts longer than their field. The engine refuses the whole table for one of them, and SQLite does not."""
     bad = 0
@@ -346,6 +372,7 @@ def main() -> int:
     results.append(("credit passed or stopped each wholesale order as its documents say", bad_credit_answers(conn)))
     results.append(("no wholesale buyer's unpaid invoices ever pass the credit limit", over_the_limit(conn)))
     results.append(("wholesale invoices are paid on their terms, none later than that buyer's habit", bad_payment_days(conn)))
+    results.append(("each state got its sales tax, in full and on time", bad_tax_payments(conn)))
     results += orf_payslip.checks(conn)
     results.append(("hull numbers have the federal twelve-character form", bad_hull_numbers(conn)))
     for name, n in results:
