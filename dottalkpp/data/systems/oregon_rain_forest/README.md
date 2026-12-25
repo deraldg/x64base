@@ -25,8 +25,8 @@ One business year, 2025.
 | Boat | Built in | Boats a year | Price | Standard cost |
 |---|---|---|---|---|
 | 16 ft drift boat, for rivers | Medford | 90 | $6,400 | $3,817.39 |
-| 14 ft lake boat | Medford | 60 | $5,900 | $3,300.49 |
-| 17 ft bay skiff, freshwater or saltwater build | Portland | 45 | $14,500 / $14,850 | $8,513.04 / $8,644.04 |
+| 14 ft lake boat | Medford | 60 | $7,000 | $3,300.49 |
+| 17 ft bay skiff, freshwater or saltwater build | Portland | 45 | $17,500 / $17,850 | $8,513.04 / $8,644.04 |
 
 The company also resells motors, trailers and gear as bought: life vests, insulated bottles, canteens, dry
 bags, first aid kits. It sells three ways:
@@ -66,8 +66,9 @@ or Q, month and year built, model year. The builder code here, `0RF`, starts wit
 placeholder, not a code assigned to any builder.
 
 **Every weight, hour, cost, price and volume is an estimate** waiting for someone who knows the boats.
-They are all in `scripts/orf_company.py`. The drift boat's and its trailer's prices were checked against real
-ones; the trailer's purchase cost was not.
+They are all in `scripts/orf_company.py`. The prices of the boats, the motors, two of the trailers and the anchor system were set after a look at
+real sellers (build history, sections 9 and 15). What the shop pays for motors, trailers and the anchor is about 20% under real list
+prices, which is an estimate. The year sells the same number of boats at any price, so its profit does not show what a price rise would earn.
 
 ## Production, in our own names
 
@@ -169,7 +170,7 @@ The loop: 66 of 66 tests, with all 63 tables the same in x64base and SQLite afte
 
 The ideas and decisions are Derald's. Claude (Anthropic) wrote the scripts, the data and the text, and made the estimates marked as ours.
 Grok (xAI) found the price list that kept the drift boat at $6,400, and the hours, price and builder's plate behind the wooden river
-boat. Codex (OpenAI) counted the drift boat's cost again and found two boats to compare. Claude opened the pages before we
+boat. Codex (OpenAI) counted the drift boat's cost again and found boats to compare. Claude also found the real prices behind the motors, the skiff, the lake boat and the trailers. Claude opened the pages before we
 used them. Each source and its finder: "Who found what" in the build history.
 
 ## Simplifications, and what comes next

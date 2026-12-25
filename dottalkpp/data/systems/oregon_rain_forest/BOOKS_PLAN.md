@@ -4,6 +4,9 @@ Status: proposal, review-needed. Started 2026-12-25 by member.ai.claude.
 The books as they stand: `BOOKS.md`. Everything here is for a fictional shop of about 20 people. Only the
 pay of people (section 2) is in the data so far. **Not affiliated with or endorsed by SAP SE.** This is not tax advice.
 
+**The numbers below are from before the real prices went in** (build history, section 15). The year's profit is now $305,009, not
+$112,045, and `BOOKS.md` has the new books. The list of what is missing has not changed.
+
 The books balance, and every number leads back to its entries. But they are a list of what the generator
 does, and it leaves out things every real shop has. So the profit of $112,045 is not one to trust yet.
 
