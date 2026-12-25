@@ -5,6 +5,7 @@ package org.x64base.jdbc;
 import java.io.*;
 import java.net.*;
 import java.sql.*;
+import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
@@ -281,14 +282,14 @@ class ConnectionTest {
             login(in, out);
             Xwp.Message q = new Xwp().read(in, false);
             assertEquals("SELECT '?', \"?\", ('?' + CHR(39) + CHR(92) + CHR(34) + CHR(195) + CHR(169)), "
-                    + "(1000), .T., ('20241231'), NULL FROM t /* ? */", q.fields.get(1));
+                    + "(1000), .T., ('20241231'), NULL FROM t", q.fields.get(1));
             describe(out);
             Xwp.send(out, 'c', 1, 0L, (byte) 0, "SELECT");
             Xwp.send(out, 'z', (byte) 'I');
             assertEquals('X', new Xwp().read(in, false).type);
         }, url -> {
             try (Connection c = DriverManager.getConnection(url, MEMBER, TOKEN);
-                 PreparedStatement s = c.prepareStatement("SELECT '?', \"?\", ?, ?, ?, ?, ? FROM t /* ? */")) {
+                 PreparedStatement s = c.prepareStatement("SELECT '?', \"?\", ?, ?, ?, ?, ? FROM t")) {
                 assertThrows(SQLFeatureNotSupportedException.class, () -> s.execute("other"));
                 assertThrows(SQLException.class, () -> s.setInt(0, 1));
                 assertThrows(SQLException.class, () -> s.setDouble(2, Double.NaN));
@@ -343,5 +344,49 @@ class ConnectionTest {
                 assertTrue(r.isClosed());
             }
         });
+    }
+
+    private String literal(Object value, Object type) throws SQLException {
+        Parameters p = new Parameters("?");
+        p.bind("setObject", new Object[]{1, value, type});
+        return p.render();
+    }
+
+    @Test void midnightTimestampUsesIsoDate() throws Exception {
+        Parameters p = new Parameters("BORN = ?");
+        p.bind("setTimestamp", new Object[]{1, Timestamp.from(Instant.parse("2024-01-15T00:00:00Z"))});
+        assertEquals("BORN = ('2024-01-15')", p.render());
+    }
+
+    @Test void timestampPreservesSignificantDigits() throws Exception {
+        Parameters p = new Parameters("?");
+        for (String suffix : new String[]{"", ".25", ".2509", ".000000001", ".123456789"}) {
+            p.bind("setTimestamp", new Object[]{1, Timestamp.from(Instant.parse("2024-01-15T12:00:00" + suffix + "Z"))});
+            assertEquals("('2024-01-15 12:00:00" + suffix + "')", p.render());
+        }
+    }
+
+    @Test void sqlselSkipsOnlyQuotedMarkers() throws Exception {
+        Parameters p = new Parameters("SELECT 3--1, '?', \"?\" FROM typed WHERE ID = ? /* ? */");
+        p.bind("setInt", new Object[]{1, 7});
+        p.bind("setInt", new Object[]{2, 8});
+        assertEquals("SELECT 3--1, '?', \"?\" FROM typed WHERE ID = (7) /* (8) */", p.render());
+    }
+
+    @Test void typedSetObjectConvertsBeforeRendering() throws Exception {
+        assertEquals("('42')", literal(42, Types.VARCHAR));
+        assertEquals("('1')", literal(true, JDBCType.CHAR));
+        assertEquals("(-0.25)", literal(" -.25 ", Types.DECIMAL));
+        assertEquals("1", literal(true, Types.INTEGER));
+        assertEquals(".F.", literal("0", JDBCType.BOOLEAN));
+        assertEquals("('20240115')", literal("2024-01-15", Types.DATE));
+        assertEquals("('2024-01-15')", literal(LocalDate.of(2024,1,15), Types.TIMESTAMP));
+        assertEquals("NULL", literal(null, Types.INTEGER));
+        assertEquals("22018", assertThrows(SQLException.class, () -> literal("1 OR 1=1", Types.INTEGER)).getSQLState());
+        assertEquals("22018", assertThrows(SQLException.class, () -> literal(2, Types.BIT)).getSQLState());
+        assertEquals("22007", assertThrows(SQLException.class, () -> literal("2024-02-30", Types.DATE)).getSQLState());
+        assertEquals("22008", assertThrows(SQLException.class, () ->
+                literal(Instant.parse("2024-01-15T00:00:00.000000001Z"), Types.DATE)).getSQLState());
+        assertEquals("07006", assertThrows(SQLException.class, () -> literal(new byte[1], Types.CHAR)).getSQLState());
     }
 }

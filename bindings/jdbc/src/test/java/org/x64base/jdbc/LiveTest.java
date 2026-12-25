@@ -208,4 +208,25 @@ class LiveTest {
             } finally { worker.shutdownNow(); }
         }
     }
+
+    @Test void parameterComparisons() throws Exception {
+        try (Connection c = open("fixtures");
+             PreparedStatement date = c.prepareStatement("SELECT ID FROM typed WHERE BORN = ? AND ID = 1");
+             PreparedStatement time = c.prepareStatement("SELECT ID FROM typed WHERE MOMENT = ? AND ID = 1");
+             PreparedStatement minus = c.prepareStatement("SELECT 3--1 AS N FROM typed WHERE ID = ?")) {
+            date.setTimestamp(1, Timestamp.from(Instant.parse("2024-01-15T00:00:00Z")));
+            assertTrue(date.executeQuery().next());
+            time.setTimestamp(1, Timestamp.from(Instant.parse("2024-01-15T12:00:00.2509Z")));
+            assertFalse(time.executeQuery().next());
+            time.setTimestamp(1, Timestamp.from(Instant.parse("2024-01-15T12:00:00.250Z")));
+            assertTrue(time.executeQuery().next());
+            minus.setObject(1, "1", Types.INTEGER);
+            ResultSet r = minus.executeQuery();
+            assertTrue(r.next());
+            assertEquals(4, r.getInt(1));
+            assertFalse(r.next());
+            minus.setObject(1, "2", JDBCType.INTEGER);
+            assertTrue(minus.executeQuery().next());
+        }
+    }
 }

@@ -7,6 +7,8 @@ import java.nio.charset.StandardCharsets;
 import java.sql.*;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
+import java.time.temporal.ChronoField;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -24,13 +26,7 @@ final class Parameters {
             if (quote != 0) {
                 if (c == quote) quote = 0;
             } else if (c == '\'' || c == '"') quote = c;
-            else if (sql.startsWith("--", i)) {
-                while (i+1 < sql.length() && "\r\n".indexOf(sql.charAt(i+1)) < 0) i++;
-            } else if (sql.startsWith("/*", i)) {
-                int end = sql.indexOf("*/", i+2);
-                if (end < 0) break;
-                i = end+1;
-            } else if (c == '?') {
+            else if (c == '?') {
                 parts.add(sql.substring(start, i));
                 start = i+1;
             }
@@ -51,7 +47,8 @@ final class Parameters {
     }
 
     void bind(String method, Object[] args) throws SQLException {
-        if (args.length != 2) throw JdbcObject.unsupported();
+        boolean typed = method.equals("setObject") && args.length == 3;
+        if (!typed && args.length != 2) throw JdbcObject.unsupported();
         switch (method) {
             case "setNull": case "setObject": case "setString": case "setNString":
             case "setBoolean": case "setByte": case "setShort": case "setInt": case "setLong":
@@ -61,32 +58,114 @@ final class Parameters {
         }
         int index = (int) args[0];
         if (index < 1 || index > values.length) throw new SQLException("Invalid parameter index", "07009");
-        values[index-1] = literal(method.equals("setNull") ? null : args[1]);
+        Object v = method.equals("setNull") ? null : args[1];
+        if (v instanceof Date) v = ((Date) v).toLocalDate();
+        if (v instanceof Timestamp) v = ((Timestamp) v).toInstant();
+        if (v instanceof OffsetDateTime) v = ((OffsetDateTime) v).toInstant();
+        if (v instanceof Instant) v = LocalDateTime.ofInstant((Instant) v, ZoneOffset.UTC);
+        values[index-1] = typed ? convert(v, args[2]) : literal(v);
+    }
+
+    private static final DateTimeFormatter TIMESTAMP = new DateTimeFormatterBuilder()
+            .appendPattern("uuuu-MM-dd HH:mm:ss")
+            .appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true)
+            .toFormatter(java.util.Locale.ROOT);
+
+    private static String timestamp(LocalDateTime t) throws SQLException {
+        checkDate(t.toLocalDate());
+        return t.toLocalTime().equals(LocalTime.MIDNIGHT) ? t.toLocalDate().toString() : TIMESTAMP.format(t);
+    }
+
+    private static void checkDate(LocalDate d) throws SQLException {
+        if (d.getYear() < 1 || d.getYear() > 9999) throw new SQLException("Invalid calendar date", "22007");
+    }
+
+    private static boolean integral(Object v) {
+        return v instanceof BigInteger || v instanceof Integer || v instanceof Long || v instanceof Short || v instanceof Byte;
+    }
+
+    private static String number(Object v) throws SQLException {
+        if (v instanceof Boolean) return (boolean) v ? "1" : "0";
+        if (v instanceof String) {
+            String s = ((String) v).strip();
+            if (!s.matches("[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)"))
+                throw new SQLException("Value is not a number", "22018");
+            return new BigDecimal(s).toPlainString();
+        }
+        if (!(integral(v) || v instanceof BigDecimal || v instanceof Float || v instanceof Double))
+            throw incompatible();
+        try {
+            BigDecimal n = new BigDecimal(v.toString());
+            if (Math.abs((long) n.scale()) > Xwp.MAX) throw new NumberFormatException();
+            return n.toPlainString();
+        } catch (NumberFormatException invalid) {
+            throw new SQLException("Invalid numeric parameter", "22003");
+        }
+    }
+
+    private static SQLException incompatible() {
+        return new SQLException("Value incompatible with target SQL type", "07006");
+    }
+
+    // Three-argument setObject accepts both the legacy Types code and JDBC 4.2 SQLType.
+    private static String convert(Object v, Object target) throws SQLException {
+        if (v == null) return "NULL";
+        if (target instanceof SQLType) target = ((SQLType) target).getVendorTypeNumber();
+        if (!(target instanceof Integer)) throw incompatible();
+        switch ((int) target) {
+            case Types.BINARY: case Types.VARBINARY: case Types.LONGVARBINARY:
+                if (!(v instanceof byte[])) throw incompatible();
+                return bytes((byte[]) v);
+            case Types.CHAR: case Types.VARCHAR: case Types.LONGVARCHAR:
+            case Types.NCHAR: case Types.NVARCHAR: case Types.LONGNVARCHAR:
+                if (v instanceof String) return text((String) v);
+                if (v instanceof LocalDate) return text(timestamp(((LocalDate) v).atStartOfDay()));
+                if (v instanceof LocalDateTime) return text(timestamp((LocalDateTime) v));
+                return text(number(v));
+            case Types.INTEGER: case Types.BIGINT: case Types.SMALLINT: case Types.TINYINT:
+            case Types.FLOAT: case Types.REAL: case Types.DOUBLE: case Types.DECIMAL: case Types.NUMERIC:
+                String n = number(v);
+                return n.startsWith("-") ? "(" + n + ")" : n;
+            case Types.DATE:
+                if (v instanceof String) {
+                    try { v = LocalDate.parse(((String) v).strip()); }
+                    catch (DateTimeException bad) { throw new SQLException("Invalid calendar date", "22007"); }
+                }
+                if (v instanceof LocalDateTime) {
+                    LocalDateTime t = (LocalDateTime) v;
+                    if (!t.toLocalTime().equals(LocalTime.MIDNIGHT))
+                        throw new SQLException("DATE cannot hold a time of day", "22008");
+                    v = t.toLocalDate();
+                }
+                if (!(v instanceof LocalDate)) throw incompatible();
+                return literal(v);
+            case Types.TIMESTAMP: case Types.TIMESTAMP_WITH_TIMEZONE:
+                if (v instanceof LocalDate) v = ((LocalDate) v).atStartOfDay();
+                if (!(v instanceof LocalDateTime || v instanceof String)) throw incompatible();
+                return literal(v);
+            case Types.BOOLEAN: case Types.BIT:
+                if (v instanceof Boolean) return literal(v);
+                if (v instanceof byte[]) throw incompatible();
+                if (integral(v) || v instanceof String) {
+                    if ("1".equals(v.toString())) return ".T.";
+                    if ("0".equals(v.toString())) return ".F.";
+                }
+                throw new SQLException("A bit parameter takes 0 or 1", "22018");
+            default: throw new SQLFeatureNotSupportedException("Unsupported target SQL type", "HYC00");
+        }
     }
 
     private static String literal(Object v) throws SQLException {
         if (v == null) return "NULL";
         if (v instanceof Boolean) return (boolean) v ? ".T." : ".F.";
-        if (v instanceof Date) v = ((Date) v).toLocalDate();
-        if (v instanceof LocalDate) return text(((LocalDate) v).format(DateTimeFormatter.BASIC_ISO_DATE));
-        if (v instanceof Timestamp) v = ((Timestamp) v).toInstant();
-        if (v instanceof OffsetDateTime) v = ((OffsetDateTime) v).toInstant();
-        if (v instanceof Instant) v = LocalDateTime.ofInstant((Instant) v, ZoneOffset.UTC);
-        if (v instanceof LocalDateTime)
-            return text(((LocalDateTime) v).format(DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss.SSS")));
+        if (v instanceof LocalDate) {
+            checkDate((LocalDate) v);
+            return text(((LocalDate) v).format(DateTimeFormatter.BASIC_ISO_DATE));
+        }
+        if (v instanceof LocalDateTime) return text(timestamp((LocalDateTime) v));
         if (v instanceof String) return text((String) v);
         if (v instanceof byte[]) return bytes((byte[]) v);
-        if (v instanceof BigDecimal || v instanceof BigInteger || v instanceof Integer ||
-                v instanceof Long || v instanceof Short || v instanceof Byte || v instanceof Float || v instanceof Double) {
-            try {
-                BigDecimal n = new BigDecimal(v.toString());
-                if (Math.abs((long) n.scale()) > Xwp.MAX) throw new NumberFormatException();
-                return "(" + n.toPlainString() + ")";
-            } catch (NumberFormatException invalid) {
-                throw new SQLException("Invalid numeric parameter", "22003");
-            }
-        }
-        throw JdbcObject.unsupported();
+        return "(" + number(v) + ")";
     }
 
     private static String text(String s) throws SQLException {
