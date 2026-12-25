@@ -1,0 +1,26 @@
+param([switch]$SkipBuild)
+# Oregon Rain Forest LLC: generate the year, check it, build the x64 tables, compare SQLSEL with SQLite.
+$ErrorActionPreference = 'Stop'
+$root = Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..\..')
+Set-Location $root
+$py = Join-Path $root '.venv312\Scripts\python.exe'
+$rel = 'systems/oregon_rain_forest/y2025'
+$out = Join-Path $root 'dottalkpp\data\systems\oregon_rain_forest\y2025'
+function Step([string]$name, [scriptblock]$body) {
+    $t = [Diagnostics.Stopwatch]::StartNew()
+    & $body
+    if ($LASTEXITCODE -ne 0) { throw "STOP: $name failed ($LASTEXITCODE)" }
+    Write-Host ("TIMING {0}: {1:N1} s" -f $name, $t.Elapsed.TotalSeconds)
+}
+Step 'generate' { & $py -I (Join-Path $PSScriptRoot 'generate_orf.py') --out $out }
+Step 'sqlite checks' { & $py -I (Join-Path $PSScriptRoot 'orf_checks.py') (Join-Path $out 'sqlite\s4style_erp.sqlite') }
+Step 'feeds' { & $py -I (Join-Path $PSScriptRoot 'orf_feeds.py') --root $out --rel $rel }
+if ($SkipBuild) { return }
+New-Item -ItemType Directory -Force (Join-Path $out 'proofs') | Out-Null
+$log = Join-Path $out 'proofs\build_transcript.txt'
+Step 'engine build' {
+    pwsh -NoProfile -File (Join-Path $root 'datarun.ps1') -CommandLines "DOTSCRIPT $rel/scripts/build.dts" *> $log
+}
+$bad = Select-String -Path $log -Pattern 'refus|error|fail' -SimpleMatch:$false | Select-Object -First 20
+if ($bad) { Write-Host 'Build transcript lines to read:'; $bad | ForEach-Object { $_.Line } }
+Step 'oracle' { & $py -I (Join-Path $PSScriptRoot 'orf_oracle.py') }
