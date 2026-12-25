@@ -63,13 +63,17 @@ struct List {
     std::vector<std::string> above;        // the pages and the window it is in, nearest first
 };
 
-class Builder {
+class Builder : public std::enable_shared_from_this<Builder> {
 public:
     Builder(const Document& doc, uidef::data::Provider& data) : doc_(doc), data_(data) {}
 
     wxFrame* window() {
         const Object& o = doc_.objects.at(doc_.form);
         const std::string caption = o.prop("caption");
+        for (const auto& [id, part] : doc_.objects) {
+            lists_in_all_ += part.kind == "grid";
+            status_ = status_ || part.kind == "statusbar";
+        }
         frame_ = new wxFrame(nullptr, wxID_ANY, text(caption.empty() ? "UIDEF" : caption), wxDefaultPosition,
                              wxSize(o.place("origin_width", 620), o.place("origin_height", 420) + 40));
         uidef_host_frame(frame_);
@@ -87,8 +91,12 @@ public:
         if (record_ && sizer && !buttons_) add(sizer, uidef::record::buttons(*record_, inside), 0, false);
         if (sizer) inside->SetSizer(sizer);
         if (frame_->GetStatusBar()) {
-            if (lists_.size() == 1) frame_->SetStatusText(text(lists_.front().cursor->status(0)));
-            else if (lists_.size() > 1) { follow(); uidef::grid::status_follow(frame_); }
+            if (lists_in_all_ == 1 && lists_.size() == 1) frame_->SetStatusText(text(lists_.front().cursor->status(0)));
+            else if (lists_in_all_ > 1) {
+                follow(0);
+                uidef::grid::make_shown(frame_);
+                uidef::grid::status_follow(frame_);
+            }
         }
         if (sizer) frame_->Layout();
         uidef_host_frame_ready(frame_);
@@ -101,6 +109,23 @@ public:
 private:
     static void add(wxSizer* to, wxWindow* w, int weight, bool fill) {
         to->Add(w, weight, wxALL | (fill ? wxEXPAND : 0), 6);
+    }
+
+    // A page that holds a list itself, not only on tabs of its own, is made when
+    // it is first shown, with all it holds: a list follows only lists on its
+    // page or a page around it, so none is left waiting for one of another
+    // page (uidef_wx.py makes the same choice).
+    bool made_later(const Object& page) const {
+        return !record_ && !making_ && lists_in_all_ > 1 && status_ && holds_list(page);
+    }
+    bool holds_list(const Object& o) const {
+        const auto kids = doc_.children.find(o.id);
+        if (kids == doc_.children.end()) return false;
+        for (const auto& c : kids->second) {
+            const Object& kid = doc_.objects.at(c);
+            if (kid.kind == "grid" || (kid.kind != "page" && kid.kind != "pageset" && holds_list(kid))) return true;
+        }
+        return false;
     }
 
     // The parts inside one, and the sizer they are in; null when each stands
@@ -157,7 +182,15 @@ private:
                     w->SetScrollRate(10, 10);
                     w->SetName(text(page.id));
                     dress(page, w);
-                    if (wxSizer* inside = children(page, w)) w->SetSizer(inside);
+                    if (made_later(page)) {
+                        uidef::grid::later(w, [self = shared_from_this(), &page, w] {
+                            const std::size_t had = self->lists_.size();
+                            self->making_ = true;
+                            if (wxSizer* inside = self->children(page, w)) w->SetSizer(inside);
+                            self->making_ = false;
+                            self->follow(had);
+                        });
+                    } else if (wxSizer* inside = children(page, w)) w->SetSizer(inside);
                     book->AddPage(w, text(page.prop("caption")));
                 }
             made = book;
@@ -229,11 +262,12 @@ private:
     }
 
     // Each list follows one other: the nearest one above it, on its page or a
-    // page around that, whose table SOURCE makes a parent of its own.
-    void follow() {
-        for (std::size_t c = 1; c < lists_.size(); ++c) {
+    // page around that, whose table SOURCE makes a parent of its own. from: the
+    // first of the lists made together.
+    void follow(std::size_t from) {
+        for (std::size_t c = from + 1; c < lists_.size(); ++c) {
             const List& child = lists_[c];
-            for (std::size_t p = c; p-- > 0;) {
+            for (std::size_t p = c; p-- > from;) {
                 const List& parent = lists_[p];
                 if (parent.above.empty() || child.above.empty()) continue;
                 const std::string& page = parent.above.front();
@@ -262,18 +296,21 @@ private:
         frame_->SetStatusText(text(all));
     }
 
-    const Document& doc_;
+    const Document doc_;               // its own: a page can be made long after open() returned
     uidef::data::Provider& data_;
     wxFrame* frame_ = nullptr;
     uidef::record::Form* record_ = nullptr;
     bool buttons_ = false;             // the record buttons have a place in the document
     wxSizer* edit_row_ = nullptr;      // the list just made has one, to go under it
     std::vector<List> lists_;
+    int lists_in_all_ = 0;             // in the document, made or not
+    bool status_ = false;              // it has a status bar
+    bool making_ = false;              // inside a page that was made later: its tabs come with it
 };
 
 } // namespace
 
-wxFrame* open(const Document& doc, uidef::data::Provider& data) { return Builder(doc, data).window(); }
+wxFrame* open(const Document& doc, uidef::data::Provider& data) { return std::make_shared<Builder>(doc, data)->window(); }
 
 void clear() { g_cursors.clear(); }
 

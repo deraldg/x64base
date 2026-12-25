@@ -29,6 +29,8 @@
 // system default (font_size removed, families emptied); also a View menu.
 #pragma once
 
+#include <functional>
+
 class wxWindow;
 class wxFrame;
 class wxListBox;
@@ -45,6 +47,11 @@ void step(wxFrame* frame, int by);
 
 // A dialog built later (Add row): the same size and family.
 void dress(wxWindow* top);
+
+// A page of an open window whose controls are made now, by make(): the same
+// size and family, and on Windows the display's scale, as the rest got when
+// the window opened.
+void page(wxWindow* page, const std::function<void()>& make);
 
 // A list box whose entries were just (re)filled: its minimum width fits the
 // widest entry in the current letters, capped at 40% of the screen (the rest

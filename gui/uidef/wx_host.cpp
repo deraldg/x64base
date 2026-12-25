@@ -46,6 +46,7 @@
 
 #include <cstdlib>
 #include <iostream>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -359,6 +360,16 @@ extern "C" void uidef_host_dress(wxWindow* top) {
     uidef_text::dress(top);
 #else
     (void)top;
+#endif
+}
+
+// A page made after the window opened (uidef_grid.hpp Host::page).
+extern "C" void uidef_host_page(wxWindow* page, const std::function<void()>& make) {
+#ifdef UIDEF_TEXT_SIZE
+    uidef_text::page(page, make);
+#else
+    (void)page;
+    make();
 #endif
 }
 

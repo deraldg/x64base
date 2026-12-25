@@ -276,6 +276,49 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
         return any((c['KIND'] or '').strip().lower() == 'statusbar'
                    for c in kids.get(form_oid, []))
 
+    # A page that holds a list itself, not only on tabs of its own, is made when
+    # it is first shown, with all it holds (uidef_grid.hpp later(); the
+    # pseudo-SAP app spent 7 to 10 s at start on lists nobody had opened). A
+    # list follows only lists on its page or a page around it, so each such page
+    # is whole by itself. Only where a page cannot be reached another way: no
+    # button handlers, no record of boxes, no tree or summary filled at the end.
+    # uidef_screen.cpp makes the same choice.
+    def kind_of(r):
+        return (r['KIND'] or '').strip().lower()
+
+    lazy = (will_bind and not dispatch and not record_boxes
+            and not any(kind_of(r) in ('tree', 'summary') for r in objs)
+            and sum(kind_of(r) == 'grid' and bool((r['BINDING'] or '').strip())
+                    and (r['OBJID'] or '').strip() not in stream_refused for r in objs) > 1
+            and any(kind_of(r) == 'form' and has_statusbar((r['OBJID'] or '').strip()) for r in objs))
+    made_now = []         # the page being made later, while its parts are emitted
+
+    def holds_list(oid):
+        return any(kind_of(c) == 'grid'
+                   or (kind_of(c) not in ('page', 'pageset') and holds_list((c['OBJID'] or '').strip()))
+                   for c in kids.get(oid, []))
+
+    drilled = set()       # lists whose followers are wired on the page made later
+
+    def emit_drills(_order, ind):
+        for _co in _order:
+            _ci = grid_info[_co]
+            for _po in reversed(_order[:_order.index(_co)]):
+                _pi = grid_info[_po]
+                _ppg = _pi[5][0] if _pi[5] else ''
+                _nest = (_ppg in _ci[5] and
+                         (rec[_ppg]['KIND'] or '').strip().lower() == 'page')
+                if not _ppg or not (_ci[5] and _ci[5][0] == _ppg or _nest):
+                    continue
+                _on = next((e for a_, c_, e in src_rels
+                            if e and a_.upper() == _pi[3] and c_.upper() == _ci[3]), '')
+                if not _on:
+                    continue
+                body.append('%suidef::grid::add_drill(%s, %s, %s, %s, %s, %d);'
+                            % (ind, _pi[0], _ci[0], _pi[1], _ci[1],
+                               cstr(_on.upper()), _ci[4]))
+                break
+
     # R44: R39 fixed this on Tk and the wx generator was written from R38, so it
     # shipped the defect R39 had already named -- one scope for the whole window,
     # which makes ANY container's destruction cancel every SIBLING's queued work.
@@ -487,24 +530,10 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                     # on the page whose table is a declared parent of the child's.
                     # So customer -> orders -> invoices chains, and a grid never
                     # answers two clicks with two different meanings.
-                    _order = list(grid_info.keys())   # emission order = page order
-                    for _co in _order:
-                        _ci = grid_info[_co]
-                        for _po in reversed(_order[:_order.index(_co)]):
-                            _pi = grid_info[_po]
-                            _ppg = _pi[5][0] if _pi[5] else ''
-                            _nest = (_ppg in _ci[5] and
-                                     (rec[_ppg]['KIND'] or '').strip().lower() == 'page')
-                            if not _ppg or not (_ci[5] and _ci[5][0] == _ppg or _nest):
-                                continue
-                            _on = next((e for a_, c_, e in src_rels
-                                        if e and a_.upper() == _pi[3] and c_.upper() == _ci[3]), '')
-                            if not _on:
-                                continue
-                            body.append('%suidef::grid::add_drill(%s, %s, %s, %s, %s, %d);'
-                                        % (ind, _pi[0], _ci[0], _pi[1], _ci[1],
-                                           cstr(_on.upper()), _ci[4]))
-                            break
+                    emit_drills([g for g in grid_info if g not in drilled], ind)
+                    # The first screen now, the others when their tabs are shown.
+                    if lazy:
+                        body.append('%suidef::grid::make_shown(%s);' % (ind, v))
                     # Was R70 OPEN ("contract 4b(c) names ONE status source and
                     # does not say which"). Ruled 2026-12-16: the grid the user
                     # is on. Still one source at any moment.
@@ -907,6 +936,11 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             # through a sizer -- the same shape as `pageset` and AddPage, and
             # the same reason: a wxBoxSizer nobody adds to is the unused-variable
             # defect R70.3 and correction 54 already paid for twice.
+            opens_later = kind == 'page' and lazy and not made_now and holds_list(oid)
+            if opens_later:
+                made_now.append(oid)
+                before = set(grid_info)
+                body.append('%suidef::grid::later(%s, [%s] {' % (ind, v, v))
             sub = None if kind in ('pageset', 'splitter') else child_sizer(oid, flow, pr, v, ind)
             for c in kids.get(oid, []):
                 if kind == 'splitter':
@@ -964,6 +998,12 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                                     % (ind, v, float(w1) / float(w1 + w2)))
             elif kind != 'pageset':
                 close_sizer(oid, flow, v, sub, ind)
+            if opens_later:
+                mine = [g for g in grid_info if g not in before]   # in page order
+                emit_drills(mine, ind)
+                drilled.update(mine)
+                body.append('%s});' % ind)
+                made_now.pop()
         if sizer_var:
             add_to(sizer_var, v, ind,
                    span=int(float((r['SPAN'] or '0').strip() or 0)) or 1,
@@ -1116,6 +1156,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '// Owner 2026-12-19: one text size for all house apps (the host reads it).',
             'extern "C" void uidef_host_frame_ready(wxFrame* frame);',
             'extern "C" void uidef_host_dress(wxWindow* top);',
+            'extern "C" void uidef_host_page(wxWindow* page, const std::function<void()>& make);',
             '',
             'std::vector<std::unique_ptr<uidef::data::Cursor>> g_streams;',
             '// The grid runtime (fill, drill, status bar, edit) is gui/uidef/uidef_grid.cpp',
@@ -1220,7 +1261,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
         pre += ['std::map<std::string, int> g_menu_ids;']
     src = head + [''] + pre + dialogs + [
            'class App : public wxApp { public: bool OnInit() override {'] + (
-           ['  uidef::grid::set_host({%s, &uidef_host_dress});   // DQ-0128: message title, dialog text size'
+           ['  uidef::grid::set_host({%s, &uidef_host_dress, &uidef_host_page});   // DQ-0128: message title, dialog text size'
             % cstr(host_title)]
            if will_bind else []) + (
            ['  static const std::vector<std::vector<std::string>> DOMAINS = {%s};'

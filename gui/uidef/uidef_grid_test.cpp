@@ -282,6 +282,69 @@ int main(int argc, char** argv) {
             check(rc.pages == 3, "and again when its tab comes back");
         }
 
+        // A page made the first time it is shown: the one on screen before the
+        // window opens, the others with their tabs, dressed by the host, and
+        // each once.
+        uidef::grid::clear();
+        {
+            auto* window = new wxFrame(nullptr, wxID_ANY, "later", wxDefaultPosition, wxSize(500, 300));
+            window->CreateStatusBar();
+            auto* book = new wxNotebook(window, wxID_ANY);
+            struct Made { int times = 0; wxListCtrl* master = nullptr; wxListCtrl* detail = nullptr; };
+            static Made made[3];
+            static std::vector<std::unique_ptr<uidef::data::Cursor>> cursors;
+            static int dressed = 0;
+            uidef::grid::set_host({"Test", nullptr, [](wxWindow*, const std::function<void()>& make) { ++dressed; make(); }});
+            for (int p = 0; p < 3; ++p) {
+                auto* page = new wxPanel(book);
+                uidef::grid::later(page, [page, p, &data] {
+                    auto* sizer = new wxBoxSizer(wxVERTICAL);
+                    const auto list = [&](int slot) {
+                        auto* g = new wxListCtrl(page, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxLC_SINGLE_SEL);
+                        cursors.push_back(data.cursor("", slot, ""));
+                        uidef::grid::fill(g, *cursors.back(), 20, data);
+                        uidef::grid::bind_status(g, *cursors.back(), slot);
+                        sizer->Add(g, 1, wxEXPAND);
+                        return g;
+                    };
+                    ++made[p].times;
+                    made[p].master = list(1);
+                    auto& master = *cursors.back();
+                    made[p].detail = list(2);
+                    uidef::grid::add_drill(made[p].master, made[p].detail, master, *cursors.back(), "ID", 20);
+                    page->SetSizer(sizer);
+                });
+                book->AddPage(page, wxString::Format("Page %d", p));
+            }
+            const auto settle = [&] { wxTheApp->ProcessPendingEvents(); };
+            const auto pages = [](std::size_t c) { return dynamic_cast<FakeCursor&>(*cursors.at(c)).pages; };
+            uidef::grid::make_shown(window);
+            uidef::grid::status_follow(window);
+            check(made[0].times == 1 && made[1].times == 0 && made[2].times == 0, "only the page on screen is made at the start");
+            window->Show();
+            uidef::grid::fill_start(window);
+            wxTheApp->Yield();
+            check(dressed == 0 && made[0].master->GetItemCount() == 3, "the host dresses the window itself, and its list is read");
+            book->SetSelection(1); settle();
+            check(made[1].times == 1 && made[2].times == 0 && dressed == 1, "a page is made and dressed when its tab is shown");
+            wxTheApp->Yield();   // GTK gives a page its size in its own time
+            check(made[1].master->GetItemCount() == 3 && made[1].detail->GetItemCount() == 3 && made[1].detail->GetSize().x > 100,
+                  "its lists are read and have their place");
+            check(pages(2) == 1 && pages(3) == 1, "each of them once");
+            made[1].master->SetItemState(2, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED); settle();
+            check(pages(3) == 2 && window->GetStatusBar()->GetStatusText() == "slot 1 rec 3",
+                  "a click on its first list moves the second, and the status bar follows");
+            book->SetSelection(0); settle();
+            book->SetSelection(1); settle();
+            check(made[1].times == 1 && dressed == 1, "it is made once");
+            check(uidef::grid::make_all(window) && made[2].times == 1 && !uidef::grid::make_all(window),
+                  "make_all makes the rest, and only once");
+            uidef::grid::clear();
+            cursors.clear();
+            uidef::grid::set_host({"Test"});
+            window->Destroy();
+        }
+
         uidef::grid::clear();
         check(g_alive == 0, "clear() drops the bound cursors");
         frame->Destroy();

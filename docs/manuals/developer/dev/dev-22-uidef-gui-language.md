@@ -395,6 +395,11 @@ documents use (`form`, `label`, `text`, `check`, `panel`, `page`, `pageset`, `gr
 a change to one of `uidef_wx.py` and `uidef_screen.cpp` needs the other. How an app
 names its screens: `dottalkpp/data/apps/README.md`.
 
+**Tabs are filled when they are first shown (2026-12-25).** In a window with a status bar
+and more than one list, a `page` that holds a list itself is made, with everything inside
+it, the first time its tab is shown. Its name and tab are there from the start, so a menu
+row can name it. Both ways of drawing choose the same pages (`uidef::grid::later`).
+
 Alias resolution is case-insensitive. VFP writes the value quoted in the designer
 record; `BINDING` holds it unquoted -- the quotes are the container's, not the
 value's.

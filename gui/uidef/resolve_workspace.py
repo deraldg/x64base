@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Resolve a workspace name the way the ENGINE resolves it, and name the shadows. AIF-120 R84.
+r"""Resolve a workspace name the way the ENGINE resolves it, and name the shadows. AIF-120 R84.
 
 WHY THIS EXISTS, stated plainly because it is a correction to my own method.
 
