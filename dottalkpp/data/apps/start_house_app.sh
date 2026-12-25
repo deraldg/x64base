@@ -7,13 +7,16 @@
 # lane: AIF-120
 # owner: member.derald
 # status: candidate
-# entry: dottalkpp/data/apps/start_house_app.sh [<App_ID> [--reset | --check]]
+# entry: dottalkpp/data/apps/start_house_app.sh [<App_ID> [--reset | --check] [--server host:port/db [--member key]]]
 #
 # With no App_ID it lists the apps. Needs a root build with the Workbench on and
 # LMDB indexes:
 #   cmake -S . -B build-wb -DDOTTALK_BUILD_UIDEF_WORKBENCH=ON -DDOTTALK_INDEX_MODE=LMDB
 #   cmake --build build-wb --target dottalkpp house_app cascade_app sap_app foxpro_app
 # --reset moves the old copy aside (data.old-<stamp>); nothing is deleted.
+# --server: the app asks x64base_sqld and opens no table itself, with the same
+# rules as Start-HouseApp.ps1 -Server (default member member.ai.cascadeapp; the
+# token is read from the file USER TOKEN writes, never from a command line).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$HERE")"                 # dottalkpp/data
@@ -25,7 +28,15 @@ CHECK="$BUILD/uidef/house_app_check"
 [[ -x "$CHECK" ]] || { echo "house_app_check is not built at $CHECK (set HOUSE_APP_BUILD)"; exit 1; }
 [[ $# -gt 0 ]] || { "$CHECK" "$APPS"; exit 0; }
 
-ID="$1"; WHAT="${2:-}"
+ID="$1"; shift
+WHAT=""; SERVER=""; MEMBER="member.ai.cascadeapp"
+while [[ $# -gt 0 ]]; do case "$1" in
+  --reset|--check) WHAT="$1"; shift ;;
+  --server) SERVER="${2:-}"; shift; shift || true
+    [[ "$SERVER" =~ ^[^:/]+:[0-9]+/.+$ ]] || { echo "--server must be host:port/database, e.g. 127.0.0.1:8766/cascade"; exit 1; } ;;
+  --member) MEMBER="${2:?--member needs a member key}"; shift 2 ;;
+  *) echo "unknown option $1"; exit 1 ;;
+esac; done
 said="$("$CHECK" "$APPS" "$ID" --row)" || { echo "$said"; exit 2; }
 declare -A row
 while IFS= read -r line; do row["${line%%=*}"]="${line#*=}"; done <<< "$said"
@@ -44,10 +55,30 @@ check() {
 # Only check the row and the menu, by the rules the app uses, and start nothing.
 if [[ "$WHAT" == "--check" ]]; then check; exit; fi
 
+start_client() {
+  local state="${X64BASE_BBS_STATE:-$HOME/.local/share/x64base/bbs}" menu="$MENU" logs="$APP/client/logs"
+  local token="$state/tokens/$MEMBER.token"
+  [[ -x "$EXE" ]] || { echo "${row[Program]} is not built at $EXE (set HOUSE_APP_BUILD)"; exit 1; }
+  [[ -f "$token" ]] || { echo "No token file for $MEMBER at $token. As the owner, in the CLI:"
+    echo "USER ADD $MEMBER AI ; USER GRANT data.sql.read TO $MEMBER ; USER GRANT data.sql.write TO $MEMBER ; USER TOKEN $MEMBER ; USER SAVE"
+    exit 1; }
+  [[ -f "$menu" ]] || menu="$SHIPPED"
+  mkdir -p "$logs"; cd "$APP/client"
+  echo "Client mode: server $SERVER as $MEMBER (no local tables opened)"
+  unset UIDEF_DBF_ROOT UIDEF_LMDB_ROOT
+  UIDEF_DATA_ROOT="$ROOT" UIDEF_MENU="$menu" UIDEF_APPS="$APPS" UIDEF_APP="${row[App_ID]}" \
+    UIDEF_SERVER="$SERVER" UIDEF_SERVER_MEMBER="$MEMBER" UIDEF_SERVER_TOKEN_FILE="$token" \
+    exec "$EXE" > "$logs/${row[Program]}-$(date +%Y%m%d-%H%M%S).log" 2>&1
+}
+
 # An app with its own table definitions (tables/*.dts in its folder) builds its
 # tables from them; the others copy theirs. tables.stamp in the copy says which
 # definitions made it: a copy made from others, or from none, is moved aside once.
 BUILD_TABLES="$(ls "$APP"/tables/*.dts 2>/dev/null | head -1 || true)"
+# Such an app has nowhere else to keep its tables, so a server on this computer
+# opens the copy: it is made with --server too. No other app needs one then.
+MADE=""
+if [[ -n "$SERVER" ]] && [[ -z "$BUILD_TABLES" || ! "$SERVER" =~ ^(127\.0\.0\.1|localhost): ]]; then start_client; fi
 STAMP=""; [[ -z "$BUILD_TABLES" ]] || STAMP="$(cat "$APP"/tables/* | sha256sum | cut -d' ' -f1)"
 if [[ -d "$DATA" ]] && [[ "$WHAT" == "--reset" || ( -n "$STAMP" && "$(cat "$DATA/tables.stamp" 2>/dev/null)" != "$STAMP" ) ]]; then
   [[ "$WHAT" == "--reset" ]] || echo "This app's tables have new definitions, so it gets a new copy."
@@ -61,6 +92,7 @@ listed() { local t="${1##*/}"; [[ -z "${row[Table_List]}" || " ${row[Table_List]
 
 if [[ ! -d "$DBF" ]]; then
   echo "Making the app's data copy in $DATA"
+  MADE=1
   mkdir -p "$DBF" "$DATA/logs"
   if [[ -n "$BUILD_TABLES" ]]; then
     mkdir -p "$DATA/schemas"
@@ -111,7 +143,15 @@ if [[ -n "${row[Indexes]}" ]]; then
   fi
 fi
 
+if [[ -n "$SERVER" ]]; then
+  if [[ -n "$MADE" ]]; then
+    echo "These tables are new. The server on this computer finds them by this line in its sqld.json, under databases (then restart it):"
+    echo "    \"${SERVER#*/}\": { \"path\": \"$DBF\", \"access\": \"read_write\", \"lmdb\": \"$DATA\" }"
+  fi
+  start_client
+fi
 mkdir -p "$DATA/logs"
 cd "$DATA"
+unset UIDEF_SERVER UIDEF_SERVER_MEMBER UIDEF_SERVER_TOKEN_FILE
 UIDEF_DATA_ROOT="$ROOT" UIDEF_DBF_ROOT="$DBF" UIDEF_LMDB_ROOT="$DATA" UIDEF_MENU="$MENU" \
   UIDEF_APPS="$APPS" UIDEF_APP="${row[App_ID]}" exec "$EXE" > "$DATA/logs/${row[Program]}-$(date +%Y%m%d-%H%M%S).log" 2>&1

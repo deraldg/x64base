@@ -1114,6 +1114,8 @@ bool Conversation::on_meta(const xwp::Meta& m) {
                 {"ALIGN", false}, {"ALIGN_SOURCE", false}, {"HIDDEN", false}, {"HIDDEN_SOURCE", false},
                 {"HELP", false}, {"HELP_SOURCE", false}, {"DOMAIN", false}};
             for (const auto& [n, num] : spec) cols.push_back(num ? integer(n) : text(n));
+            const bool rules = minor_ >= 5;   // 1.5: what a new row must be given
+            if (rules) { cols.push_back(text("REQUIRED")); cols.push_back(text("DEFAULT_VALUE")); }
             auto opt = [&](const std::string& v) { return v.empty() ? null : s(v); };
             for (const auto& t : tables)
                 for (const auto& d : session_->describe_display(t)) {
@@ -1123,13 +1125,28 @@ bool Conversation::on_meta(const xwp::Meta& m) {
                                     opt(d.caption_msgid), opt(d.format), s(d.format_prov), i(d.display_width),
                                     s(d.display_width_prov), s(d.align), s(d.align_prov), s(d.hidden ? "YES" : "NO"),
                                     s(d.hidden_prov), opt(d.help), s(d.help_prov), opt(d.domain)});
+                    if (rules) {
+                        rows.back().push_back(s(d.required ? "YES" : "NO"));
+                        rows.back().push_back(opt(d.default_value));
+                    }
                 }
         } else if ((kind == 4 || kind == 7) && minor_ >= 4) {   // XWP 1.4: indexes, imported keys (M5a, DQ-0095)
             meta_keys(kind, tables, cols, rows);
+        } else if (kind == 8 && minor_ >= 5) {   // XWP 1.5: the declared UNIQUE keys, in getPrimaryKeys' shape
+            for (const char* n : {"TABLE_CAT", "TABLE_SCHEM", "TABLE_NAME", "COLUMN_NAME"}) cols.push_back(text(n));
+            cols.push_back(integer("KEY_SEQ"));
+            cols.push_back(text("KEY_NAME"));
+            for (const auto& t : tables)
+                for (const auto& key : session_->unique_keys(t)) {
+                    if (key.name == "PRIMARY") continue;   // kind 3 answers that one
+                    std::int64_t seq = 0;
+                    for (const auto& f : key.fields) rows.push_back({s(db_key_), null, s(t), s(f), i(++seq), s(key.name)});
+                }
         } else {
-            std::string why = " yet (this server serves 1, 2, 3, from 1.1 6, and from 1.4 4 and 7)";
+            std::string why = " yet (this server serves 1, 2, 3, from 1.1 6, from 1.4 4 and 7, and from 1.5 8)";
             if (kind == 6) why = " to a 1.0 client (it needs XWP 1.1)";
             else if (kind == 4 || kind == 7) why = " to a client below XWP 1.4";
+            else if (kind == 8) why = " to a client below XWP 1.5";
             return send_error(m.stmt_id, "0A000", "META kind " + std::to_string(kind) + " is not served" + why) && ready();
         }
     } catch (const x64odbc::Error& e) {

@@ -53,6 +53,7 @@
 // text, integers as digits. Text arrives as UTF-8 (the server converts cp1252).
 
 #include "uidef_data.hpp"
+#include "uidef_rules.hpp"
 #include "uidef_sql_literal.hpp"
 
 #include "xwp/xwp_client.hpp"
@@ -231,9 +232,12 @@ public:
             std::cout << "uidef_data_server: " << client_.welcome()->server_name << " "
                       << client_.welcome()->server_version << ", XWP 1." << client_.minor() << std::endl;
         if (client_.welcome()) for (const auto& [k, v] : client_.welcome()->params) if (k == "access") access = v;
-        writable_ = asked_write && client_.minor() >= 2 && access == "read_write";
-        read_only_reason_ = !asked_write || client_.minor() < 2
-            ? "The server speaks XWP 1." + std::to_string(client_.minor()) + ", which has no writes (they came in 1.2)."
+        // 1.5: the server says which codes are unique and which fields need a
+        // value, so the rules of uidef_rules.hpp hold here too. Without them the
+        // app does not edit at all, rather than edit by fewer rules.
+        writable_ = asked_write && client_.minor() >= 5 && access == "read_write";
+        read_only_reason_ = !asked_write || client_.minor() < 5
+            ? "The server speaks XWP 1." + std::to_string(client_.minor()) + "; editing needs 1.5. Build the server again and restart it."
             : access != "read_write" ? "The server serves database " + db_ + " read-only (sqld.json access)."
             : std::string();
         if (!client_.auth(member_, token, err, &display))
@@ -268,6 +272,62 @@ public:
         }
         pk_[t] = key;
         return key;
+    }
+
+    // Why a field of a declared UNIQUE key (META kind 8) is locked on a saved
+    // row (uidef_rules.hpp); empty when it is in none. A list that cannot be
+    // read locks the field and says why.
+    std::string unique_code(const std::string& table, const std::string& field) {
+        auto it = unique_.find(table);
+        if (it == unique_.end()) {
+            const auto r = client_.meta(xwp::Meta::UniqueKeys, table);
+            if (!r.ok()) return "The server did not say which codes are unique: " + r.message();
+            it = unique_.emplace(table, std::map<std::string, std::string>{}).first;
+            const auto fields = describe_table(table);
+            for (const auto& row : r.rows)
+                if (row.size() > 3 && upper(row[2].text) == upper(table))
+                    it->second[upper(row[3].text)] = uidef::rules::locked_code(uidef::rules::caption_of(fields, row[3].text));
+        }
+        const auto found = it->second.find(upper(field));
+        return found == it->second.end() ? std::string() : found->second;
+    }
+
+    // uidef_rules.hpp's check that an ID exists in the table it points to. The
+    // declared relations are META kind 7.
+    std::string no_such_parent(const std::string& table, const std::string& field, const std::string& typed) {
+        if (trim(typed).empty()) return {};
+        auto it = links_.find(table);
+        if (it == links_.end()) {
+            const auto r = client_.meta(xwp::Meta::ImportedKeys, table);
+            if (!r.ok()) return "could not be checked, the table's links are unreadable: " + r.message();
+            // One row per field pair; a second pair of a relation has KEY_SEQ 2
+            // and follows its first (contract 9i).
+            std::vector<uidef::rules::Link> links;
+            for (const auto& row : r.rows) {
+                if (row.size() < 18 || upper(row[17].text) != "HARD" || upper(row[6].text) != upper(table)) continue;
+                if (row[8].i == 1) links.push_back({row[7].text, row[2].text, row[3].text});
+                else if (row[8].i == 2 && !links.empty()) links.pop_back();
+            }
+            it = links_.emplace(table, std::move(links)).first;
+        }
+        return uidef::rules::no_such_parent(it->second, field, typed,
+            [this](const uidef::rules::Link& link, const std::string& value) { return in_parent(link, value); });
+    }
+
+    uidef::rules::Parent in_parent(const uidef::rules::Link& link, const std::string& value) {
+        uidef::rules::Parent p;
+        p.table = actual_table(link.parent);
+        if (!names_.count(upper(link.parent))) { p.error = "There is no table " + link.parent + " in this database."; return p; }
+        for (const auto& d : describe_table(p.table)) {
+            if (upper(d.name) != upper(link.parent_field)) continue;
+            std::string literal;
+            if (!to_literal(d.type, value, literal, p.error)) return p;
+            const auto r = client_.query(uidef::rules::parent_sql(p.table, d.name, literal), 1);
+            if (r.ok()) p.found = !r.rows.empty(); else p.error = r.message();
+            return p;
+        }
+        p.error = p.table + " has no field " + link.parent_field + ".";
+        return p;
     }
 
     void set_current(ServerCursor* c) { current_ = c; }
@@ -347,13 +407,18 @@ public:
     std::vector<cli::fielddisp::FieldDescription> describe(int slot) override {
         std::vector<cli::fielddisp::FieldDescription> out;
         const auto it = tables_.find(slot);
-        if (it == tables_.end() || !ensure() || client_.minor() < 1) return out;
+        return it == tables_.end() ? out : describe_table(it->second);
+    }
+
+    std::vector<cli::fielddisp::FieldDescription> describe_table(const std::string& name) {
+        std::vector<cli::fielddisp::FieldDescription> out;
+        if (!ensure() || client_.minor() < 1) return out;
         // Display hints change only by DDL DISPLAY, so one read per table per
         // session (start-up measured 156 META 6 calls, one before each grid).
-        const std::string table = actual_table(it->second);
+        const std::string table = actual_table(name);
         if (const auto c = described_.find(table); c != described_.end()) return c->second;
         const auto r = client_.meta(xwp::Meta::Display, table);
-        if (!r.ok()) { say("display hints for " + it->second + ": " + r.message()); return out; }
+        if (!r.ok()) { say("display hints for " + name + ": " + r.message()); return out; }
         for (const auto& row : r.rows) {
             if (row.size() < 22) continue;
             cli::fielddisp::FieldDescription d;
@@ -370,6 +435,7 @@ public:
             d.hidden = row[17].text == "YES"; d.hidden_prov = row[18].text;
             d.help = row[19].text;          d.help_prov = row[20].text;
             d.domain = row[21].text;
+            if (row.size() > 23) { d.required = row[22].text == "YES"; d.default_value = row[23].text; }   // 1.5
             out.push_back(std::move(d));
         }
         described_[table] = out;
@@ -419,6 +485,8 @@ private:
     int opened_ = kOpenedSlots;                  // the next open_table() slot
     std::map<std::string, std::vector<cli::fielddisp::FieldDescription>> described_;   // table -> hints
     std::map<std::string, std::string> pk_;      // TABLE -> key field
+    std::map<std::string, std::map<std::string, std::string>> unique_;   // table -> UNIQUE key field -> why it is locked
+    std::map<std::string, std::vector<uidef::rules::Link>> links_;       // table -> its HARD relations
     std::map<std::string, std::string> names_;   // TABLE -> the server's spelling
     std::vector<uidef::data::Relation> relations_;
     ServerCursor* current_ = nullptr;
@@ -488,6 +556,7 @@ uidef::data::EditField ServerProvider::edit_begin(int slot, std::uint64_t record
                    "created and never changes it.";
         return f;
     }
+    if (f.reason = unique_code(table, name); !f.reason.empty()) return f;
     std::string kv, kname, lit, err; char kt = 'N';
     if (!c.cell(record, key, kv, kt, kname) || !to_literal(kt, kv, lit, err) || lit == "NULL") {
         f.error = "The row's key " + key + " is not loaded; refresh the grid.";
@@ -509,6 +578,7 @@ std::string ServerProvider::edit_stage(int slot, const uidef::data::EditField& f
     std::string lit, err;
     if (!to_literal(begun.type, value, lit, err)) return err;
     if (!ensure()) return error_;
+    if (const std::string none = no_such_parent(begun.table, begun.field, value); !none.empty()) return none;
     const std::string said = stage(slot, "UPDATE " + begun.table + " SET " + begun.field + " = " + lit +
                                    " WHERE " + begun.where + (begun.check.empty() ? "" : " AND " + begun.check));
     if (said == "0") return why_untouched(begun, "changed");
@@ -585,8 +655,7 @@ std::string ServerProvider::edit_finish(int, bool commit) {
     const auto on = client_.txn(xwp::Txn::AutocommitOn);
     if (!r.ok()) return std::string(commit ? "Commit" : "Rollback") + " failed: " + r.message();
     if (!on.ok()) say("autocommit on: " + on.message());
-    return std::string(commit ? "Committed " : "Rolled back ") + std::to_string(n) + " change(s) on the server" +
-           (commit ? "." : "; nothing was written.");
+    return uidef::rules::finished(commit, n);
 }
 
 // ---- rows (DQ-0047) --------------------------------------------------------
@@ -658,30 +727,10 @@ uidef::data::NewRow ServerProvider::row_add_begin(int slot) {
         return r;
     }
     if (staged_ > 0) {
-        r.reason = "Commit or roll back the " + std::to_string(staged_) + " staged change(s) first. A new row is "
-                   "written at once, because its key is minted only when it is written.";
+        r.reason = uidef::rules::finish_first(staged_);
         return r;
     }
-    if (client_.minor() < 3) {
-        r.reason = "This server speaks XWP 1." + std::to_string(client_.minor()) +
-                   "; adding rows needs 1.3 (the server returns the new key).";
-        return r;
-    }
-    std::map<std::string, std::string> caption;
-    for (const auto& d : describe(slot)) caption[upper(d.name)] = d.caption.empty() ? d.name : d.caption;
-    for (std::size_t i = 0; i < c.shown() && i < c.columns().size(); ++i) {
-        const auto& col = c.columns()[i];
-        if (upper(col.name) == upper(r.key)) continue;
-        const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(col.x64_type)));
-        if (t == 'B' || t == 'T' || t == 'G' || t == 'W') continue;   // not typed in a text box
-        r.fields.push_back(col.name);
-        const auto cap = caption.find(upper(col.name));
-        r.captions.push_back(cap == caption.end() ? col.name : cap->second);
-        r.types.push_back(col.x64_type);
-        r.required.push_back(0);        // META kind 6 does not carry the rules, so none is marked
-        r.defaults.emplace_back();
-    }
-    if (r.fields.empty()) r.reason = "This grid shows no field a new row could be given.";
+    uidef::rules::add_form(r, describe(slot));
     return r;
 }
 
@@ -692,18 +741,10 @@ std::string ServerProvider::row_add(int slot, const std::vector<std::pair<std::s
     if (!nr.error.empty()) return nr.error;
     if (!nr.reason.empty()) return nr.reason;
     std::string names, lits;
-    for (const auto& [field, typed] : values) {
-        std::size_t i = 0;
-        while (i < nr.fields.size() && upper(nr.fields[i]) != upper(field)) ++i;
-        if (i == nr.fields.size()) return "Field " + field + " is not on this form.";
-        if (trim(typed).empty()) continue;   // left out: the engine's blank, or NULL where declared NULL
-        std::string lit, err;
-        if (!to_literal(nr.types[i], typed, lit, err)) return nr.captions[i] + ": " + err;
-        names += (names.empty() ? "" : ", ") + nr.fields[i];
-        lits += (lits.empty() ? "" : ", ") + lit;
-    }
-    if (names.empty()) return "Fill in at least one field.";
     const std::string table = actual_table(cursors_.at(slot)->table());
+    if (const std::string wrong = uidef::rules::insert_lists(nr, values,
+            [&](const std::string& f, const std::string& v) { return no_such_parent(table, f, v); }, names, lits);
+        !wrong.empty()) return wrong;
     const auto r = client_.query("INSERT INTO " + table + " (" + names + ") VALUES (" + lits + ")");
     for (const auto& n : r.notices) say(n.state + " " + n.message);
     if (!r.ok()) return uidef::sqllit::plain_refusal(r.message(), nr.fields, nr.captions);

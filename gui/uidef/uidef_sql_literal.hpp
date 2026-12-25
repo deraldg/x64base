@@ -15,6 +15,7 @@
 
 #include <cctype>
 #include <regex>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -107,11 +108,29 @@ inline std::string without_trace(const std::string& said) {
 // a missing value names the field and then the field again:
 //   SQLSEL: INSERT refused -- CUST_NAME: a value is required (CUST_NAME is required).
 //   -> Customer name: a value is required.
-// Several missing values stand on lines of their own. Anything that is not an
-// INSERT refusal comes back as it was said.
+// Several missing values stand on lines of their own. A value a unique key
+// already holds names the field too:
+//   ... the write would repeat unique key UK_DEPT (DEPT_ID) = TST, already held by record 11; ...
+//   -> Department code: TST is already used by another row. Nothing was written.
+// Anything that is not an INSERT refusal comes back as it was said.
 inline std::string plain_refusal(const std::string& said, const std::vector<std::string>& fields,
                                  const std::vector<std::string>& captions) {
     static const std::string mark = "INSERT refused -- ", need = ": a value is required";
+    static const std::string repeat = "would repeat unique key ", held = ", already held by ";
+    if (const auto k = said.rfind(repeat); k != std::string::npos) {
+        const auto open = said.find(" (", k + repeat.size()), close = said.find(") = ", k), stop = said.find(held, k);
+        if (open < close && close < stop && stop != std::string::npos) {
+            std::istringstream names(said.substr(open + 2, close - open - 2));
+            std::string name, shown;
+            while (std::getline(names, name, ',')) {
+                name = detail::trim(name);
+                for (std::size_t i = 0; i < fields.size() && i < captions.size(); ++i)
+                    if (detail::upper(fields[i]) == detail::upper(name) && !captions[i].empty()) { name = captions[i]; break; }
+                shown += (shown.empty() ? "" : ", ") + name;
+            }
+            return shown + ": " + said.substr(close + 4, stop - close - 4) + " is already used by another row. Nothing was written.";
+        }
+    }
     const auto at = said.rfind(mark);
     std::string out = at == std::string::npos ? said : said.substr(at + mark.size());
     const std::string up = detail::upper(out);

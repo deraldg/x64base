@@ -40,9 +40,12 @@
 # mode"): the app opens no table itself and asks x64base_sqld over XWP instead.
 #   .\house_app.run.ps1 cascade -Server 127.0.0.1:8766/cascade
 # -Member names who logs in (default member.ai.cascadeapp, which needs the
-# data.sql.read grant); its token is read from the file USER TOKEN writes,
-# %LOCALAPPDATA%\x64base\bbs\tokens\<member>.token. The token never goes on a
-# command line. No data copy is made or touched in this mode.
+# data.sql.read grant, and data.sql.write to edit); its token is read from the
+# file USER TOKEN writes, %LOCALAPPDATA%\x64base\bbs\tokens\<member>.token. The
+# token never goes on a command line. An app that builds its own tables (the
+# student app) has nowhere else to keep them, so with a server on this computer
+# its copy is made, as without -Server, for the server to open; the first time,
+# the line for the server's sqld.json is printed. No other copy is made.
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
@@ -135,12 +138,12 @@ function Start-App([string]$RunDir, [string]$Where) {
     Write-Host "Console output: $log"
 }
 
-if ($Server) {
-    if ($Server -notmatch '^[^:/]+:\d+/.+$') { throw "-Server must be host:port/database, e.g. 127.0.0.1:8766/cascade" }
+function Start-Client {
     $tokenFile = Join-Path $env:LOCALAPPDATA ('x64base\bbs\tokens\' + $Member + '.token')
     if (-not (Test-Path -LiteralPath $tokenFile)) {
         throw ("No token file for $Member at $tokenFile. As the owner, in the CLI: " +
-               "USER ADD $Member AI ; USER GRANT data.sql.read TO $Member ; USER TOKEN $Member ; USER SAVE")
+               "USER ADD $Member AI ; USER GRANT data.sql.read TO $Member ; USER GRANT data.sql.write TO $Member ; " +
+               "USER TOKEN $Member ; USER SAVE  (without data.sql.write the app only shows the rows)")
     }
     Remove-Item Env:UIDEF_DBF_ROOT, Env:UIDEF_LMDB_ROOT -ErrorAction SilentlyContinue
     $env:UIDEF_SERVER            = $Server
@@ -149,13 +152,18 @@ if ($Server) {
     $env:UIDEF_MENU = if (Test-Path -LiteralPath $menuCopy) { $menuCopy } else { $menuShipped }
     $null = Test-App -Quiet
     Start-App (Join-Path $appDir 'client') "Client mode: server $Server as $Member (no local tables opened)"
-    return
 }
 
 # An app with its own table definitions (tables\*.dts in its folder) builds its
 # tables from them; the others copy theirs. tables.stamp in the copy says which
 # definitions made it: a copy made from others, or from none, is moved aside once.
+$madeCopy = $false
 $buildTables = Get-ChildItem -Path (Join-Path (Join-Path $appDir 'tables') '*.dts') -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($Server) {
+    if ($Server -notmatch '^([^:/]+):\d+/(.+)$') { throw "-Server must be host:port/database, e.g. 127.0.0.1:8766/cascade" }
+    $database = $Matches[2]
+    if (-not $buildTables -or $Matches[1] -notin '127.0.0.1', 'localhost') { Start-Client; return }
+}
 $tablesLog = Join-Path $dataDir 'tables.log'
 $stampFile = Join-Path $dataDir 'tables.stamp'
 $stamp = if ($buildTables) { (Get-ChildItem -LiteralPath (Join-Path $appDir 'tables') -File | Sort-Object Name | Get-FileHash).Hash -join ' ' } else { '' }
@@ -164,12 +172,14 @@ $oldTables = $stamp -ne $madeFrom
 if (($Reset -or $oldTables) -and (Test-Path -LiteralPath $dataDir)) {
     if (-not $Reset) { Write-Host "This app's tables have new definitions, so it gets a new copy." }
     $aside = Join-Path $appDir ('data.old-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
-    Move-Item -LiteralPath $dataDir -Destination $aside
+    try { Move-Item -LiteralPath $dataDir -Destination $aside }
+    catch { throw "The old copy $dataDir could not be moved aside, something has it open. Close the app and stop the SQL server (start_sqld.ps1 stop), then start this again. $($_.Exception.Message)" }
     Write-Host "Old copy moved aside (not deleted): $aside"
 }
 
 if (-not (Test-Path -LiteralPath $dbfDir)) {
     Write-Host "Making the app's data copy in $dataDir"
+    $madeCopy = $true
     New-Item -ItemType Directory -Path $dbfDir -Force | Out-Null
     if ($buildTables) {
         New-Item -ItemType Directory -Path (Join-Path $dataDir 'schemas') -Force | Out-Null
@@ -256,6 +266,15 @@ if ($row.Indexes -and -not $NoIndexBuild) {
             Write-Warning "Some indexes were not built; the app will name them when it opens those tables."
         }
     }
+}
+
+if ($Server) {
+    if ($madeCopy) {
+        Write-Host "These tables are new. The server on this computer finds them by this line in dottalkpp\data\sqld.json, under databases (then: .\start_sqld.ps1 restart):"
+        Write-Host ('    "{0}": {{ "path": "{1}", "access": "read_write", "lmdb": "{2}" }}' -f $database, ($dbfDir -replace '\\', '/'), ($dataDir -replace '\\', '/'))
+    }
+    Start-Client
+    return
 }
 
 # The app starts the way the shell starts (wx_host.cpp boot()): the house data

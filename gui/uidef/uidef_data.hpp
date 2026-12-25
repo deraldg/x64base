@@ -112,8 +112,8 @@ struct EditField {
 };
 
 // Changes staged and not yet written. here: through this slot. elsewhere: in
-// other windows but in the same transaction (one connection has one), so a
-// Commit or Roll back here takes them along.
+// other windows. Commit edits and Roll back take both, in every provider
+// (owner 2026-12-25 PT): an app's staged changes are one transaction.
 struct Staged { int here = 0, elsewhere = 0; };
 // What edit_finish() says when nothing is staged; it then does nothing.
 inline const char* nothing_to(bool commit) {

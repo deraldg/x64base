@@ -19,6 +19,7 @@
 // uidef_host_release() is the host's half of shutdown that destroys it.
 
 #include "uidef_data.hpp"
+#include "uidef_rules.hpp"
 #include "uidef_sql_literal.hpp"
 
 #include <algorithm>
@@ -44,6 +45,7 @@
 #include "shell_api.hpp"              // shell_execute_line: the Workbench's DELETE route
 #include "cli/table_state.hpp"
 #include "cli/table_object.hpp"
+#include "cli/table_buffer.hpp"        // commit_group: every staged table as one
 #include "cli/ddl_sidecar_relations.hpp"   // the relations a table declares
 #include "cli/key_catalog.hpp"        // the declared UNIQUE keys
 #include "cli/row_key_plan.hpp"       // the keys COMMIT minted (DQ-0057, as XWP 1.3)
@@ -393,8 +395,15 @@ public:
         t.slot = area_of(t.table);
         if (t.slot < 0) {
             const int at = eng->currentArea();
+            // USE asks first when the area it is typed in has changes waiting,
+            // on a console this app does not have. IN FREE leaves that area
+            // alone anyway, so it is typed in one with none.
+            int from = at;
+            for (int i = 0; dottalk::table::is_dirty(from) && i < xbase::MAX_AREA; ++i)
+                if (!dottalk::table::is_dirty(i)) from = i;
+            eng->selectArea(from);
             const std::string said = quietly([&] {
-                (void)shell_execute_line(eng->area(at), "USE " + t.table + " NOINDEX IN FREE");
+                (void)shell_execute_line(eng->area(from), "USE " + t.table + " NOINDEX IN FREE");
             });
             eng->selectArea(at);
             t.slot = area_of(t.table);
@@ -445,10 +454,8 @@ public:
     }
 
 #ifdef UIDEF_HOST_IN_TREE
-    // Owner 2026-12-24 PT, "not allowing edits on unique keys": a field of a
-    // declared UNIQUE key (SYSKEY) is typed when its row is added and stays as it
-    // is after that, because other tables name the row by it. The house apps'
-    // rule, not the engine's: a command can still change it. Empty = not in one.
+    // Why a field of a declared UNIQUE key (SYSKEY) is locked on a saved row
+    // (uidef_rules.hpp). Empty = not in one.
     std::string unique_code(int slot, const xbase::DbArea& area, const std::string& field) {
         const auto handle = area.areaHandle();   // asked for every box of every record, so read once
         auto it = unique_.find(handle);
@@ -456,64 +463,54 @@ public:
             it = unique_.emplace(handle, std::map<std::string, std::string>{}).first;
             for (const auto& key : dottalk::keys::keys_for_area(area))
                 for (const auto& part : key.fields)
-                    it->second[upper(part)] = caption(slot, part) + " is set when the row is added and can't be changed.";
+                    it->second[upper(part)] = uidef::rules::locked_code(uidef::rules::caption_of(describe(slot), part));
         }
         const auto found = it->second.find(upper(field));
         return found == it->second.end() ? std::string() : found->second;
     }
 
-    std::string caption(int slot, const std::string& field) {
-        for (const auto& d : describe(slot))
-            if (upper(d.name) == upper(field)) return d.caption.empty() ? d.name : d.caption;
-        return field;
-    }
-
-    // Owner 2026-12-24 PT, IDs that point to another table are protected too: a
-    // value typed in a field that a HARD relation links must be in the table it
-    // points to. The declaration is the schema's own relations[] (the .ddl.json
-    // beside the table); SOFT, the default, is not checked. The app's check, for
-    // a link of one field, until the engine checks HARD relations itself
-    // (DQ-0279 FK2). Blank means "no reference". Empty = nothing to refuse; the caller puts the caption before it.
+    // uidef_rules.hpp's check that an ID exists in the table it points to. The
+    // declaration is the schema's own relations[] (the .ddl.json beside the table).
     std::string no_such_parent(int slot, const std::string& field, const std::string& typed) {
-        const std::string value = trim(typed);
-        if (value.empty()) return {};
-        xbase::XBaseEngine* eng = shell_engine();
-        const xbase::DbArea& area = eng->area(slot);
+        if (trim(typed).empty()) return {};
+        const xbase::DbArea& area = shell_engine()->area(slot);
         const auto handle = area.areaHandle();
         auto it = links_.find(handle);
         if (it == links_.end()) {
             const std::filesystem::path file(area.filename());
             const auto dir = std::filesystem::absolute(file).parent_path();
-            it = links_.emplace(handle, cli::ddlrel::read_table_relations(dir.parent_path(), dir, file.stem().string())).first;
+            const auto declared = cli::ddlrel::read_table_relations(dir.parent_path(), dir, file.stem().string());
+            if (!declared.error.empty()) return "could not be checked, the table's links are unreadable: " + declared.error;
+            it = links_.emplace(handle, std::vector<uidef::rules::Link>{}).first;
+            for (const auto& r : declared.items)
+                if (upper(r.enforce) == "HARD" && r.on.size() == 1)
+                    it->second.push_back({r.on[0].child, r.parent, r.on[0].parent});
         }
-        if (!it->second.error.empty()) return "could not be checked, the table's links are unreadable: " + it->second.error;
-        for (const auto& link : it->second.items) {
-            if (upper(link.enforce) != "HARD" || link.on.size() != 1 || upper(link.on[0].child) != upper(field)) continue;
-            const auto parent = open_table(cli::ddlrel::resolve_table_name(link.parent, tables()));
-            if (!parent.error.empty()) return "could not be checked: " + parent.error;
-            std::string said;
-            xbase::DbArea& other = eng->area(parent.slot);
-            if (const int n = field_number(other, link.on[0].parent)) {
-                const auto& key = other.fields()[static_cast<std::size_t>(n - 1)];
-                std::string literal;
-                if (uidef::sqllit::to_literal(key.type, value, literal, said)) {
-                    sqlsel::SelectContext look;
-                    look.resolve_table = [&](const std::string&) { return &other; };
-                    // Keys only: a parent with memo fields needs a decoder named, and none is asked for.
-                    look.decode_field = [](xbase::DbArea&, int, const std::string& stored) { return stored; };
-                    const auto found = sqlsel::execute_select(look, "SELECT " + key.name + " FROM " + other.logicalName() +
-                        " WHERE " + key.name + " = " + literal + " AND NOT DELETED()");
-                    if (!found.rows.ok)
-                        said = "could not be checked: " +
-                               (found.diagnostics.empty() ? std::string("the look-up failed.") : found.diagnostics.front().text);
-                    else if (found.rows.rows.empty())
-                        said = value + " is not in " + parent.table + ". Nothing was changed.";
-                }
-            } else said = "could not be checked: " + parent.table + " has no field " + link.on[0].parent + ".";
-            close_table(parent.slot);
-            if (!said.empty()) return said;
-        }
-        return {};
+        return uidef::rules::no_such_parent(it->second, field, typed,
+            [this](const uidef::rules::Link& link, const std::string& value) { return in_parent(link, value); });
+    }
+
+    uidef::rules::Parent in_parent(const uidef::rules::Link& link, const std::string& value) {
+        uidef::rules::Parent p;
+        const auto parent = open_table(cli::ddlrel::resolve_table_name(link.parent, tables()));
+        if (!parent.error.empty()) { p.error = parent.error; return p; }
+        p.table = parent.table;
+        xbase::DbArea& other = shell_engine()->area(parent.slot);
+        if (const int n = field_number(other, link.parent_field)) {
+            const auto& key = other.fields()[static_cast<std::size_t>(n - 1)];
+            std::string literal;
+            if (uidef::sqllit::to_literal(key.type, value, literal, p.error)) {
+                sqlsel::SelectContext look;
+                look.resolve_table = [&](const std::string&) { return &other; };
+                // Keys only: a parent with memo fields needs a decoder named, and none is asked for.
+                look.decode_field = [](xbase::DbArea&, int, const std::string& stored) { return stored; };
+                const auto rows = sqlsel::execute_select(look, uidef::rules::parent_sql(other.logicalName(), key.name, literal));
+                if (rows.rows.ok) p.found = !rows.rows.rows.empty();
+                else p.error = rows.diagnostics.empty() ? std::string("the look-up failed.") : rows.diagnostics.front().text;
+            }
+        } else p.error = parent.table + " has no field " + link.parent_field + ".";
+        close_table(parent.slot);
+        return p;
     }
 
     // Editing (owner go 2026-12-16). No second write path: the Workbench's
@@ -566,26 +563,47 @@ public:
         return dottalk::workbench::stage_field_edit(*eng, ed);
     }
 
+    // Every table with staged changes, as one: the engine's group commit writes
+    // all of them or none, as the server's transaction does.
     std::string edit_finish(int slot, bool commit) override {
         xbase::XBaseEngine* eng = shell_engine();
         if (!eng || slot < 0) return "No engine.";
-        if (!staged(slot).here && !dottalk::table::is_dirty(slot)) return uidef::data::nothing_to(commit);
-        const BackTo selected(eng, opened_.count(slot) != 0);
-        eng->selectArea(slot);
-        auto& area = eng->area(slot);
+        int n = 0;
+        std::vector<cli::commit::GroupMember> tables;
+        for (int i = 0; i < xbase::MAX_AREA; ++i) {
+            const int here = eng->areaPtr(i) && eng->area(i).isOpen() ? staged_in(i) : 0;
+            if (!here && !(i == slot && dottalk::table::is_dirty(i))) continue;
+            n += here;
+            tables.push_back({&eng->area(i), i});
+        }
+        if (tables.empty()) return uidef::data::nothing_to(commit);
+        if (sqlsel::transaction_active()) return "End the active SQL transaction first.";
+        const BackTo selected(eng, true);
+        cli::commit::GroupCommitResult done;
         const std::string said = quietly([&] {
-            std::istringstream args;
-            if (commit) cmd_COMMIT(area, args); else cmd_ROLLBACK(area, args);
+            if (commit) { done = cli::commit::commit_group(tables, /*talk=*/false, /*interactive_rebuild=*/false); return; }
+            for (const auto& t : tables) {
+                std::istringstream none;
+                eng->selectArea(t.area0);
+                cmd_ROLLBACK(*t.A, none);
+            }
         });
-        return said.empty() ? std::string(commit ? "Committed." : "Rolled back.") : said;
+        if (!commit) return uidef::rules::finished(false, n);
+        const std::string why = said.empty() ? done.error : said;
+        if (!done.committed) return "Commit failed, nothing was written and your changes are still here: " + why;
+        if (done.applied_bad || !done.error.empty())
+            return "Committed, but " + std::to_string(done.applied_bad) + " row(s) are not in the table yet: " + why;
+        return uidef::rules::finished(true, n);
     }
 
     uidef::data::Staged staged(int slot) override {
-        uidef::data::Staged n;   // a TABLE buffer is one table's own: nothing elsewhere goes along
-        if (slot < 0) return n;
-        for (const auto& [recno, change] : dottalk::table::get_tb_const(slot).changes)
-            n.here += std::max(1, static_cast<int>(change.new_values.size()));
-        return n;
+        if (slot < 0) return {};
+        int all = 0;
+        if (xbase::XBaseEngine* eng = shell_engine())
+            for (int i = 0; i < xbase::MAX_AREA; ++i)
+                if (eng->areaPtr(i) && eng->area(i).isOpen()) all += staged_in(i);
+        const int here = staged_in(slot);
+        return {here, all - here};
     }
 #else
     uidef::data::EditField edit_begin(int, std::uint64_t, const std::string&) override {
@@ -671,22 +689,11 @@ public:
         }
         r.key = area.fields()[static_cast<std::size_t>(key - 1)].name;
         if (sqlsel::transaction_active()) { r.reason = "End the active SQL transaction first."; return r; }
-        if (dottalk::table::is_dirty(slot) || !dottalk::table::get_tb_const(slot).empty()) {
-            r.reason = "Commit or roll back the staged change(s) first. A new row is written at once, "
-                       "because its key is minted only when it is written.";
+        if (const auto n = staged(slot); n.here + n.elsewhere) {
+            r.reason = uidef::rules::finish_first(n.here + n.elsewhere);
             return r;
         }
-        for (const auto& d : describe(slot)) {
-            if (d.primary || d.hidden) continue;
-            const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(d.type)));
-            if (t == 'B' || t == 'T' || t == 'G' || t == 'W' || t == 'M') continue;
-            r.fields.push_back(d.name);
-            r.captions.push_back(d.caption.empty() ? d.name : d.caption);
-            r.types.push_back(d.type);
-            r.required.push_back(d.required && d.default_value.empty() ? 1 : 0);
-            r.defaults.push_back(d.default_value);
-        }
-        if (r.fields.empty()) r.reason = "This table has no field a new row could be given here.";
+        uidef::rules::add_form(r, describe(slot));
         return r;
     }
 
@@ -698,18 +705,9 @@ public:
         if (!nr.error.empty()) return nr.error;
         if (!nr.reason.empty()) return nr.reason;
         std::string names, lits;
-        for (const auto& [field, typed] : values) {
-            std::size_t i = 0;
-            while (i < nr.fields.size() && upper(nr.fields[i]) != upper(field)) ++i;
-            if (i == nr.fields.size()) return "Field " + field + " is not on this form.";
-            if (trim(typed).empty()) continue;
-            std::string lit, err;
-            if (!uidef::sqllit::to_literal(nr.types[i], typed, lit, err)) return nr.captions[i] + ": " + err;
-            if (const std::string said = no_such_parent(slot, nr.fields[i], typed); !said.empty()) return nr.captions[i] + ": " + said;
-            names += (names.empty() ? "" : ", ") + nr.fields[i];
-            lits += (lits.empty() ? "" : ", ") + lit;
-        }
-        if (names.empty()) return "Fill in at least one field.";
+        if (const std::string wrong = uidef::rules::insert_lists(nr, values,
+                [&](const std::string& f, const std::string& v) { return no_such_parent(slot, f, v); }, names, lits);
+            !wrong.empty()) return wrong;
         xbase::XBaseEngine* eng = shell_engine();
         auto& area = eng->area(slot);
         const BackTo selected(eng, opened_.count(slot) != 0);
@@ -812,6 +810,13 @@ public:
 
 private:
 #ifdef UIDEF_HOST_IN_TREE
+    // Changes the TABLE buffer of one area holds.
+    static int staged_in(int slot) {
+        int n = 0;
+        for (const auto& [recno, change] : dottalk::table::get_tb_const(slot).changes)
+            n += std::max(1, static_cast<int>(change.new_values.size()));
+        return n;
+    }
     // The area holding the table whose file is named `stem`, or -1.
     static int area_of(const std::string& stem) {
         xbase::XBaseEngine* eng = shell_engine();
@@ -833,7 +838,7 @@ private:
         int at;
     };
     std::map<std::uint64_t, std::map<std::string, std::string>> unique_;   // open table -> UNIQUE key field -> why it is locked
-    std::map<std::uint64_t, cli::ddlrel::TableRelations> links_;           // open table -> its declared relations
+    std::map<std::uint64_t, std::vector<uidef::rules::Link>> links_;       // open table -> its HARD relations
     std::map<int, int> opened_;       // areas open_table() opened -> forms on them
 #endif
     std::string anchor_;

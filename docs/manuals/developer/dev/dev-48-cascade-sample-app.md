@@ -213,7 +213,8 @@ and ROLLBACK (`dottalkpp/data/systems/cascade_erp/README.md`).
 - Client mode: the first edit turns autocommit off and sends
   `UPDATE <table> SET <field> = <literal> WHERE <key> = <value>`; the status bar
   shows `[N staged, not committed]`; one connection is one transaction across
-  all grids (contract section 9c).
+  all grids (contract section 9c). Local mode does the same with the engine's
+  group commit: every grid's changes, all or none.
 - Edits are optimistic in both modes: if someone changed the value first, the
   app says what it was and what it is now, and stages nothing (contract
   section 9f; `RELEASE_NOTES.md`).
@@ -228,11 +229,10 @@ From contract section 9f and `RELEASE_NOTES.md`, both modes:
   key; B, T and G fields left out). It writes at once, because a row's key is
   minted only when it is written; the minted key selects the new row. It is
   refused while edits are staged, against a keyless table, a read-only
-  database, and a server older than XWP 1.3.
-- In-process, a field whose rule asks for a value and has no default is marked
+  database, and a server older than XWP 1.5.
+- A field whose rule asks for a value and has no default is marked
   `*` in that form, and a field with a default shows it in its empty box
-  ("NET30 if left blank"). Over a server neither shows, because the server does
-  not send the rules; the server still refuses the row. A refusal is one
+  ("NET30 if left blank"), in both modes (contract section 9k). A refusal is one
   sentence by caption ("Customer name: a value is required."), and the form
   keeps what was typed.
 - **Delete row** (button or the Delete key) names the row in a confirmation

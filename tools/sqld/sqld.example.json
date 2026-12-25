@@ -13,6 +13,10 @@
   // folders; otherwise writes use <data root>/lmdb (contract 6.1).
   "databases": {
     "cascade": "D:/code/ccode/dottalkpp/data/systems/cascade_erp/dbf"
+    // The student app's tables (.\house_app.run.ps1 students -Server 127.0.0.1:8766/students).
+    // Start it once first: the launcher makes them, and a folder that is not there stops the server.
+    // , "students": { "path": "D:/code/ccode/dottalkpp/data/systems/student_app/data/dbf",
+    //                 "access": "read_write", "lmdb": "D:/code/ccode/dottalkpp/data/systems/student_app/data" }
   },
   "access": "read_only",                               // default for every database
   // The CLI's data root: the identity catalog (metadata/identity) members log in against.

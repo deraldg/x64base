@@ -75,6 +75,8 @@ struct DisplayInfo {
     std::string hidden_prov;
     std::string help, help_prov;
     std::string domain;
+    bool required{};                // AIF-184 RD3: a new row must be given a value
+    std::string default_value;      // what it gets when none is given; empty = none
 };
 
 // Experimental native seam only, NOT an ODBC API or SQL executor. No mutations

@@ -28,8 +28,8 @@ Owner "Add a number key" and "not allowing edits on unique keys", 2026-12-24 PT.
   TASSIGN on class and teacher.
 - A class is also unique on term, course and section together, because its class
   ID is made of them. So those three are locked too.
-- The lock is the app's. A command such as `REPLACE` can still change a code, and
-  so can the app with `-Server`: the server does not say yet which keys are unique.
+- The lock is the app's, with and without `-Server`. A command such as `REPLACE`
+  can still change a code.
 - In `dbf/x64` some codes repeat (45 class IDs, 6 rooms five times each). The house
   schema's rows repaired that by written rules (rulings H-a to H-k, 2026-12-13), so
   the app uses those rows. `dbf/x64` is not changed.
@@ -56,8 +56,33 @@ marked `"enforce": "HARD"`; the app reads them from the `.ddl.json` beside each 
 
 This is the app's check. The engine does not check HARD relations yet
 (`docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md`, FK2), so a command can still
-write an ID that does not exist, a row that others point to can still be deleted, and
-the app with `-Server` does not check.
+write an ID that does not exist, and a row that others point to can still be deleted.
+
+## Through the SQL server
+
+    .\house_app.run.ps1 students -Server 127.0.0.1:8766/students
+
+Owner 2026-12-25 PT, "all must sync ... processes and code": with `-Server` the app
+follows the same rules and says the same words. The rules are written once, in
+`gui/uidef/uidef_rules.hpp`; `uidef_same_rules_test` puts the same questions to both.
+In both, Commit edits and Roll back take the changes of every open window, all or none.
+
+To set it up once:
+
+1. Run the line above. It makes the tables if there are none, and prints the line
+   the server needs.
+2. Put that line in `dottalkpp/data/sqld.json`, under `databases`, and restart the
+   server: `.\start_sqld.ps1 restart`. A folder that is not there stops the server
+   from starting, so do step 1 first.
+3. The member who logs in (`-Member`, else `member.ai.cascadeapp`) needs
+   `data.sql.read`, and `data.sql.write` to edit. The owner types, in the CLI:
+   `USER GRANT data.sql.write TO member.ai.cascadeapp`, then `USER SAVE`.
+4. Run the line again.
+
+The server then opens the app's own copy, `data/`, so both ways show the same rows.
+Use one way at a time: the app without `-Server` does not see the server's changes
+until it reads the rows again. The server has to be built from the same source as the
+app or newer (XWP 1.5); with an older one the app shows the rows and does not edit.
 
 Try it: open File, Open table..., STUDENT_App_Menu, change a caption, press
 Commit edits, and start the app again. `.\house_app.run.ps1 foxpro`
