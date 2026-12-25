@@ -27,6 +27,8 @@ Generated HELP/CMDHELP owns command existence and syntax. The User Manual explai
   indexes, crash recovery, and what is refused (experimental, 2026-12).
 - [ODBC capability matrix](odbc-capability-matrix.md) -- every ODBC function,
   info answer and client status, generated from driver answers and probe runs.
+- [Reading tables over JDBC](jdbc.md) -- connect from Java, read rows, and
+  find columns and keys (experimental, read-only).
 - [Workspaces and MiniDBs](workspaces-and-minidbs.md) -- workspace membership,
   durable identity, nesting, and MiniDB lifecycle.
 - [Performance](performance.md) -- where the time goes, SET PARALLEL and the

@@ -9,14 +9,25 @@ last_verified: 2026-12-25
 runtime_scope: development, local read-only SQL server, Cascade and test tables
 ```
 
-> Experimental. These examples use the development driver on the Java
-> class path. There is no published jar. The examples follow the live
-> checks in `bindings/jdbc/src/test/java/org/x64base/jdbc/LiveTest.java`.
+The driver is experimental. There is no published jar. With Maven and
+JDK 11 or newer, run these commands from the repository root in PowerShell
+to build the driver and open JShell with the classes on its class path.
+
+```powershell
+mvn -f bindings/jdbc/pom.xml compile
+jshell --class-path bindings/jdbc/target/classes
+```
+
+In JShell, run `java.sql.DriverManager.getDriver("jdbc:x64base://127.0.0.1:8766/cascade")`.
+You should see `org.x64base.jdbc.X64BaseDriver`. Type `/exit` to return to PowerShell.
+
+Connections are local only (loopback). Your BBS member needs `data.sql.read`.
+Check the SQL server with `.\start_sqld.ps1 status`. If it is stopped, run
+`.\start_sqld.ps1 start`. The default port is `8766`.
 
 ## 1. Connecting and logging in
 
-To read the Cascade sample tables, use the port of the SQL server running
-on your machine and the database name `cascade`. The JDBC user is your BBS
+For the Cascade sample tables, use the database name `cascade`. The JDBC user is your BBS
 member key. The password is that member's token. Keep the token out of the
 URL and the source file.
 
@@ -115,7 +126,8 @@ On the test tables, `next()` raises SQLSTATE `22007` for a blank date or
 timestamp and `22018` for a blank logical field. To read past those blanks,
 append `?blankAsNull=true` to the database name in the URL. The field then
 reads as NULL and `getWarnings()` on both the statement and the result
-set reports `01000`.
+set reports `01000`. The next call to `next()` clears the warning on the
+result set. The statement keeps it.
 
 ## 5. Limits and errors
 
@@ -126,5 +138,10 @@ checked on the live server.
 | --- | --- |
 | `INSERT` into `CASCADE_Items` on the read-only connection | `25006`. The connection stays valid. |
 | Cancel a long query with `Statement.cancel()` or let it exceed `setQueryTimeout(1)` | `57014`. The timeout throws `SQLTimeoutException`. You can run another query on the statement. |
-| Combine two `SELECT ID FROM typed` queries with `UNION` or `UNION ALL` | Both return rows. Adding `ORDER BY ID` gives `0A000`. |
-| Sort the test table by `ORDER BY ID + 1` or `ORDER BY UPPER(LABEL)` | `42000`. |
+| `SELECT SKU FROM CASCADE_Items UNION SELECT SKU FROM CASCADE_Items ORDER BY SKU` | `0A000` |
+| `SELECT SKU FROM CASCADE_Items ORDER BY UPPER(SKU)` | `42000` |
+| Bad token | `28000` |
+| Unknown database | `3D000` |
+| No server listening on the port | `08001` |
+| Unknown table | `42S02` |
+| Unknown column | `42S22` |
