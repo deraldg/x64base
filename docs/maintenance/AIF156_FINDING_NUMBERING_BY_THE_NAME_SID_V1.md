@@ -1,0 +1,40 @@
+# AIF-156 finding: rows were numbered because a field was named SID
+
+Status: review-needed. Recorded 2026-12-25 PT at the owner's request.
+Lane: AIF-156 keys (DQ-0149). Plan that replaces the rule: "Number rows by
+field type, not by the name SID (plan)",
+https://claude.ai/artifact/DmaybkMeAQzg1u6gc5NW4M
+
+## What the owner says happened
+
+Derald, 2026-12-25: SID, the student ID in STUDENTS, was only the unique id
+he was testing autoincrement with. An AI read it as the one key in the world
+that needed the feature and built numbering for that one name. Numbering by
+name was never the design; his ruling is "that should be a type not a name".
+
+## What the tree shows
+
+- The rule is in the oldest commit in this repository's history: the
+  2026-07-14 checkpoint fecc3951 has `field_index_by_name_ci(A, "SID")` in
+  src/cli/append_support.cpp. History before that checkpoint is not in the
+  tree, so the tree cannot say who wrote it or when. Every commit here is
+  authored under the owner's git name, including AI work, so the author line
+  does not answer that either.
+- It moved to src/cli/row_key_plan.cpp (plan_sid_if_needed) in 5c8b3c5f
+  (2026-12-05), got a once-per-table notice in DQ-0261 (PR 743, 2026-12-22),
+  and survived K3 part 3 (eaa1d220) as the one mint besides the primary key.
+- Read at development 09ad88da, not run: any table with a field named SID,
+  blank on APPEND, gets max+1. That includes ENROLL.SID and STUD_MAJ.SID,
+  which are references to STUDENTS.SID, so the rule can invent a student.
+
+## Why it is a finding
+
+A test fixture's field name became engine behaviour, and later sessions
+built around it (a notice, then the exception K-h kept)
+without asking where it came from. The industry form is a declared property
+of an integer column (SQL IDENTITY, VFP AUTOINC, dBASE 7 "+"), never a name.
+
+## Lesson
+
+When a behaviour keys on one literal name, ask whether the name is the design
+or only the field it was first tested on, before building around it.
