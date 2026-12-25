@@ -1,7 +1,7 @@
 1:"$Sreact.fragment"
-4:I[97367,["/_next/static/chunks/35h-szyvloymp.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+4:I[97367,["/_next/static/chunks/1aj0a3g810b4u.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
 5:"$Sreact.suspense"
-2:T5ef4,<h2 id="overview"><a class="no-underline" href="#overview">Overview</a></h2>
+2:T5f1e,<h2 id="overview"><a class="no-underline" href="#overview">Overview</a></h2>
 <p>SQLsel names the SQL-facing query workflow in the DotTalk++ / x64base system.</p>
 <p>Its subject is set-oriented retrieval: a <code>SELECT</code> statement that describes the
 rows it wants and returns them, rather than positioning a cursor and navigating.
@@ -174,9 +174,10 @@ of a fixed one. TPC-H-derived Q05 went from 140 s to 16 s.</li>
 <p>These are TPC-derived workloads: they are not TPC results, are not audited,
 and are not comparable to published TPC results.</p>
 <h2 id="the-guards-and-what-promoting-them-found"><a class="no-underline" href="#the-guards-and-what-promoting-them-found">The guards, and what promoting them found</a></h2>
-<p>There are <strong>37 <code>SQLSEL_*</code> specifications, 7 of them in the default suite</strong> and
-30 explicit-run, and every one is graded against the SQLite oracle except
-<code>SQLSEL_PARALLEL</code>, whose serial leg is its own oracle. The default seven cover
+<p>There are <strong>44 <code>SQLSEL_*</code> specifications, 7 of them in the default suite</strong> and
+37 explicit-run. 40 of them are graded against the SQLite oracle;
+<code>SQLSEL_PARALLEL</code> is graded against its own serial run, and three against
+answers written into the test. The default seven cover
 <code>SELECT</code>, buffer visibility, the inner and left joins, the <code>RIGHT</code> / <code>FULL</code> /
 <code>CROSS</code> family, join edges and the <code>SET PARALLEL</code> differential. Aggregates, set
 operations, subqueries, chains, DML, the stored-<code>NULL</code> and date-arithmetic
@@ -313,6 +314,6 @@ RelTalk is the older model, inherited through the xBase line; SQLsel is the newe
 one. Neither replaces the other.</p>
 <p>See <a href="/docs/engine/sqlsel-and-sql-conformance">SQLsel and SQL Conformance</a> for the
 verification detail and the conformance map, <a href="/docs/talk-family/reltalk">RelTalk docs</a>,
-and the canonical public repo <a href="https://github.com/deraldg/x64base">deraldg/x64base</a>.</p>0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=52e3b113232a","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/?v=52e3b113232a","children":"Products"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products/sqlsel",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/sqlsel/?v=52e3b113232a","children":"SQLsel"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"SQLsel"}],["$","p",null,{"className":"mt-2 text-muted","children":"Set-oriented SELECT over open work areas, verified against a SQLite oracle."}],null,["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit [&_pre_code]:whitespace-pre-wrap","dangerouslySetInnerHTML":{"__html":"$2"},"children":null}]}]]}],null,"$L3"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"rfeD0fbhof4IkVGsUJP2o"}
+and the canonical public repo <a href="https://github.com/deraldg/x64base">deraldg/x64base</a>.</p>0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=e6b567d9a62d","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/?v=e6b567d9a62d","children":"Products"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products/sqlsel",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/sqlsel/?v=e6b567d9a62d","children":"SQLsel"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"SQLsel"}],["$","p",null,{"className":"mt-2 text-muted","children":"Set-oriented SELECT over open work areas, verified against a SQLite oracle."}],null,["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit [&_pre_code]:whitespace-pre-wrap","dangerouslySetInnerHTML":{"__html":"$2"},"children":null}]}]]}],null,"$L3"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"8LJwS2di-4kXAgguhHZFB"}
 3:["$","$L4",null,{"children":["$","$5",null,{"name":"Next.MetadataOutlet","children":"$@6"}]}]
 6:null

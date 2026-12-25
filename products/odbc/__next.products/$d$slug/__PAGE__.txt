@@ -1,7 +1,9 @@
 1:"$Sreact.fragment"
-4:I[97367,["/_next/static/chunks/35h-szyvloymp.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+4:I[97367,["/_next/static/chunks/1aj0a3g810b4u.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
 5:"$Sreact.suspense"
-2:T21c6,<h2 id="overview"><a class="no-underline" href="#overview">Overview</a></h2>
+2:T2ad9,<h2 id="overview"><a class="no-underline" href="#overview">Overview</a></h2>
+<p>This page covers both drivers. ODBC comes first; the newer Java driver is under
+<a href="#jdbc-the-java-driver">JDBC, the Java driver</a>.</p>
 <p>The x64base ODBC driver lets an ordinary database client read and write
 x64base tables: Excel and Power Query, Microsoft Access linked tables,
 LibreOffice Base, .NET <code>System.Data.Odbc</code>, Python <code>pyodbc</code>, or anything else
@@ -11,11 +13,24 @@ that speaks ODBC.</p>
 cross-process locks and index maintenance as the same statement typed in the
 DotTalk++ CLI. The CLI sees an ODBC commit from its next statement, and the
 driver sees a CLI commit the same way.</p>
-<p><strong>Status as of 2026-12-22:</strong> 0.3.9, pre-release, for 64-bit Windows and Linux.
+<p><strong>ODBC status as of 2026-12-24:</strong> 0.3.13, pre-release, for 64-bit Windows and Linux.
 Both are built from one source and released together with the same features.
 There is no installer; you register the driver by hand.</p>
 <p>The driver compiles the CLI's own SQLSEL core (since 0.3.5), so a query runs the
 same code through the driver as at the DotTalk++ prompt.</p>
+<h2 id="new-from-0310-to-0313"><a class="no-underline" href="#new-from-0310-to-0313">New from 0.3.10 to 0.3.13</a></h2>
+<ul>
+<li><strong>Money is worked out in exact decimals</strong>, up to 38 digits, as at the DotTalk++
+prompt (0.3.10).</li>
+<li><strong>A repeated UNIQUE or PRIMARY key is refused</strong> instead of stored (0.3.11).</li>
+<li><strong>A division by zero is an error.</strong> It used to answer 0, and an UPDATE saved
+that 0 (0.3.12).</li>
+<li><strong>A quoted column name is the column.</strong> Up to 0.3.12, <code>DELETE FROM T WHERE "SAL" > 250</code> read <code>"SAL"</code> as text and deleted every row. If you write through an
+earlier version, do not quote column names there (0.3.13).</li>
+<li><strong><code>WHERE ACTIVE</code> on a logical column takes only the true rows.</strong> In 0.3.9, and
+perhaps earlier, it took every row (0.3.10).</li>
+</ul>
+<p>Coming from 0.3.8 or earlier, read the note on datetime indexes below first.</p>
 <h2 id="new-in-039"><a class="no-underline" href="#new-in-039">New in 0.3.9</a></h2>
 <ul>
 <li><strong>Datetime (T) columns can be read</strong>, as timestamps to the millisecond, in UTC.
@@ -117,16 +132,58 @@ nullability fixes.</li>
 <p>The driver refuses these with a message: DDL (<code>CREATE</code>, <code>DROP</code>, <code>ALTER</code>),
 positioned updates, <code>INSERT ... SELECT</code>, a user name or password, and isolation
 levels above READ COMMITTED. There is also no setup dialog and no installer.</p>
-<h2 id="jdbc-no-driver-yet"><a class="no-underline" href="#jdbc-no-driver-yet">JDBC: no driver yet</a></h2>
-<p>Java programs are the next client family: BI and ETL tools, DBeaver, app
+<h2 id="jdbc-the-java-driver"><a class="no-underline" href="#jdbc-the-java-driver">JDBC, the Java driver</a></h2>
+<p>Java programs are the other client family: BI and ETL tools, DBeaver, app
 servers, student Java code, and later a JVM on a mainframe. ODBC cannot reach
-all of them, because a JDBC-to-ODBC bridge needs an ODBC driver manager, and
-z/OS has none. The plan (AIF-196, scoped and approved 2026-12-12) is an
-open-source, pure-Java Type 4 JDBC driver that talks to the x64base SQL server.
-The wire protocol is written (<code>docs/contracts/X64BASE_XWP_V1.md</code>) and the server,
-<code>x64base_sqld</code>, speaks it as an alpha that accepts connections from its own
-machine only. <strong>The Java driver itself is not built yet.</strong> Scoping:
-<a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/X64BASE_JDBC_DRIVER_SCOPING_V1.md">X64BASE_JDBC_DRIVER_SCOPING_V1.md</a>.</p>
+all of them. The x64base JDBC driver is written in Java alone, needs Java 11 or
+newer, and uses no native code and no ODBC bridge. It connects to the x64base SQL
+server, <code>x64base_sqld</code>, over the server's own protocol
+(<a href="https://github.com/deraldg/x64base/blob/development/docs/contracts/X64BASE_XWP_V1.md">XWP</a>).</p>
+<p><strong>Status as of 2026-12-25: experimental and read-only.</strong> There is no download
+yet; it is built from source.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th>State</th></tr></thead><tbody><tr><td>Connect and sign in</td><td>Works, on the same machine as the server only</td></tr><tr><td>Read-only queries, with parameters</td><td>Works</td></tr><tr><td>List tables, columns, keys and indexes</td><td>Works</td></tr><tr><td>INSERT, UPDATE, DELETE, transactions</td><td>Not built</td></tr><tr><td>DBeaver and other Java tools</td><td>Not tried yet</td></tr></tbody></table>
+<p><strong>Checked against ODBC.</strong> One regression test, <code>JDBC_COMPARE</code>, asks the DotTalk++
+command line, the ODBC driver and the JDBC driver the same questions, and compares
+rows, column types, warnings and error codes. On 2026-12-25 they agreed on about
+4,400 values on Linux and on Windows, apart from 12 differences that are listed
+with their reasons. It does not cover the table and key lists, which have their own
+tests.</p>
+<pre><code class="language-text">jdbc:x64base://127.0.0.1:8766/&#x3C;database>
+</code></pre>
+<p>The driver's source and its test steps are in
+<a href="https://github.com/deraldg/x64base/tree/development/bindings/jdbc"><code>bindings/jdbc</code></a>.
+A page in the user manual is still to come.</p>
+<p>Codex (OpenAI) wrote the Java driver. Claude (Anthropic) wrote the server and its
+protocol, reviewed the driver, and wrote the comparison test.</p>
 <h2 id="where-the-current-state-lives"><a class="no-underline" href="#where-the-current-state-lives">Where the current state lives</a></h2>
 <p>The surface moves faster than this page.</p>
 <ul>
@@ -136,9 +193,9 @@ is the authority for installing, connecting and what a write accepts.</li>
 record every version, with the inspection run that verified it.</li>
 <li><a href="https://github.com/deraldg/x64base/blob/development/docs/manuals/user/odbc-capability-matrix.md">The ODBC capability matrix</a>
 lists every ODBC function and client, with the evidence for each status.</li>
-<li>Downloads, Windows and Linux: <a href="https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.9-nolmdb">0.3.9 nolmdb</a>
-and <a href="https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.9-lmdb">0.3.9 lmdb</a>,
+<li>ODBC downloads, Windows and Linux: <a href="https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.13-nolmdb">0.3.13 nolmdb</a>
+and <a href="https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.13-lmdb">0.3.13 lmdb</a>,
 or <a href="https://github.com/deraldg/x64base/releases">all releases</a>.</li>
-</ul>0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=52e3b113232a","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/?v=52e3b113232a","children":"Products"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products/odbc",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/odbc/?v=52e3b113232a","children":"ODBC Driver"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"ODBC Driver"}],["$","p",null,{"className":"mt-2 text-muted","children":"x64base tables through standard ODBC: Excel, Access, LibreOffice Base and .NET, read-only by default, in two permanent flavors."}],null,["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit [&_pre_code]:whitespace-pre-wrap","dangerouslySetInnerHTML":{"__html":"$2"},"children":null}]}]]}],null,"$L3"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"rfeD0fbhof4IkVGsUJP2o"}
+</ul>0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=e6b567d9a62d","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/?v=e6b567d9a62d","children":"Products"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products/odbc",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/odbc/?v=e6b567d9a62d","children":"ODBC and JDBC Drivers"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"ODBC and JDBC Drivers"}],["$","p",null,{"className":"mt-2 text-muted","children":"x64base tables in other programs: ODBC for Excel, Access, LibreOffice Base and .NET, and an experimental read-only JDBC driver for Java."}],null,["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit [&_pre_code]:whitespace-pre-wrap","dangerouslySetInnerHTML":{"__html":"$2"},"children":null}]}]]}],null,"$L3"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"8LJwS2di-4kXAgguhHZFB"}
 3:["$","$L4",null,{"children":["$","$5",null,{"name":"Next.MetadataOutlet","children":"$@6"}]}]
 6:null

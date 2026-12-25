@@ -1,14 +1,18 @@
 1:"$Sreact.fragment"
-2:I[87771,["/_next/static/chunks/35h-szyvloymp.js","/_next/static/chunks/14mumt5_n0xhi.js","/_next/static/chunks/3xuq_c5klwj32.js"],"Sidebar"]
-8:I[97367,["/_next/static/chunks/35h-szyvloymp.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+2:I[87771,["/_next/static/chunks/1aj0a3g810b4u.js","/_next/static/chunks/14mumt5_n0xhi.js","/_next/static/chunks/3xuq_c5klwj32.js"],"Sidebar"]
+8:I[97367,["/_next/static/chunks/1aj0a3g810b4u.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
 9:"$Sreact.suspense"
-0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"className":"flex gap-8","children":[["$","$L2",null,{"groups":[{"label":"Getting Started","items":[{"label":"Overview","href":"/docs/getting-started/overview"},{"label":"Installation","href":"/docs/getting-started/installation"},{"label":"Quickstart","href":"/docs/getting-started/quickstart"},{"label":"Android (Termux)","href":"/docs/getting-started/android"},{"label":"User Manual","href":"/docs/getting-started/user-manual"},{"label":"FAQ","href":"/docs/getting-started/faq"}]},{"label":"x64base Engine","items":[{"label":"Architecture","href":"/docs/engine/architecture"},{"label":"Engine Specifications","href":"/docs/engine/specifications"},{"label":"Proven Capabilities","href":"/docs/engine/proven-capabilities"},{"label":"ACID and the Glass-Box Engine","href":"/docs/engine/acid-and-glass-box"},{"label":"Runtime Footprint","href":"/docs/engine/runtime-footprint"},{"label":"xBase Ecosystem Context","href":"/docs/engine/xbase-ecosystem-context"},{"label":"Ecosystem Feature Comparison","href":"/docs/engine/ecosystem-feature-comparison"},{"label":"x64 Capacity Math","href":"/docs/engine/x64-capacity-math"},{"label":"DBF Flavors and Index Defaults","href":"/docs/engine/dbf-flavors-and-indexes"},{"label":"DBF_64 Specification","href":"/docs/engine/dbf-64-specification"},{"label":"FPT64 Memo Format","href":"/docs/engine/fpt64-memo-format"},{"label":"The xBase Family","href":"/docs/engine/xbase-family"},{"label":"Memo File History","href":"/docs/engine/memo-file-history"},{"label":"FoxPro SQL and SET RELATION","href":"/docs/engine/foxpro-sql-history"},{"label":"RAM DBF and VDISK","href":"/docs/engine/ram-dbf-vdisk"},{"label":"Workspaces","href":"/docs/engine/workspaces"},{"label":"In-Memory Databases","href":"/docs/engine/in-memory-databases"},{"label":"Indexing Rules","href":"/docs/engine/indexing-rules"},{"label":"CDX and LMDB Indexing","href":"/docs/engine/cdx-lmdb-indexing"},{"label":"Pinocchio Benchmarks","href":"/docs/engine/pinocchio-benchmarks"},{"label":"Android Milestone","href":"/docs/engine/android-native-milestone"},{"label":"Regression & Proof Testing","href":"/docs/engine/regression-and-proof-testing"},{"label":"Engine Feature Crosswalk","href":"/docs/engine/feature-crosswalk"},{"label":"DBMS and RDBMS","href":"/docs/engine/rdbms"},{"label":"Primary Keys","href":"/docs/engine/primary-keys"},{"label":"SQLsel and SQL Conformance","href":"/docs/engine/sqlsel-and-sql-conformance"},{"label":"Error Codes","href":"/docs/engine/error-codes"},{"label":"Messaging & Localization","href":"/docs/engine/messaging-and-localization"},{"label":"Identity, Authentication & RBAC","href":"/docs/engine/identity-security"},{"label":"API Reference","href":"/docs/engine/api-reference"},{"label":"Python Integration","href":"/docs/engine/python-integration"}]},{"label":"DotTalk++","items":[{"label":"Language Guide","href":"/docs/dottalk/language-guide"},{"label":"DotScript Language Guide","href":"/docs/dottalk/dotscript-language-guide"},{"label":"SET Family","href":"/docs/dottalk/set-family"},{"label":"SET: Output and Session","href":"/docs/dottalk/set-output-and-session"},{"label":"SET: Data and Editing","href":"/docs/dottalk/set-data-and-editing"},{"label":"SET: Paths","href":"/docs/dottalk/set-paths"},{"label":"SET: Filters and Relations","href":"/docs/dottalk/set-filters-and-relations"},{"label":"SET: Formatting","href":"/docs/dottalk/set-formatting"},{"label":"SET: Control and Diagnostics","href":"/docs/dottalk/set-control-and-diagnostics"},{"label":"Command Families","href":"/docs/dottalk/command-families"},{"label":"Data Mutators","href":"/docs/dottalk/data-mutators"},{"label":"Syntax","href":"/docs/dottalk/syntax"},{"label":"REPL","href":"/docs/dottalk/repl"},{"label":"Command Catalog","href":"/docs/dottalk/command-catalog"},{"label":"Command Reference","href":"/docs/dottalk/command-reference"},{"label":"Function Catalog","href":"/docs/dottalk/function-catalog"},{"label":"BBS: Long Messages in Parts","href":"/docs/dottalk/bbs-message-parts"},{"label":"Examples","href":"/docs/dottalk/examples"},{"label":"Curriculum","href":"/docs/dottalk/curriculum"}]},{"label":"DotTalk++ Workbench","items":[{"label":"TupTalk","href":"/docs/talk-family/tuptalk"},{"label":"TableTalk","href":"/docs/talk-family/tabletalk"},{"label":"RelTalk","href":"/docs/talk-family/reltalk"},{"label":"SQLsel","href":"/docs/talk-family/sqlsel"},{"label":"Parallel GUI/TUI","href":"/docs/talk-family/parallel-gui-tui"},{"label":"Arctic TUI","href":"/docs/talk-family/arctic"}]},{"label":"Laboratory Campus","items":[{"label":"Academic Start Here","href":"/docs/labtalk/academic-start"},{"label":"STEM: Where We Could Fill a Need","href":"/docs/labtalk/stem"},{"label":"Overview","href":"/docs/labtalk/overview"},{"label":"AI Portal — Alpha/Experimental","href":"/docs/labtalk/ai-portal"},{"label":"AI Agent Sync -- Snapshot","href":"/docs/labtalk/agent-sync"},{"label":"Current Tasks & Projects","href":"/docs/labtalk/current-work"},{"label":"Cases and Storyboard","href":"/docs/labtalk/cases-storyboard"},{"label":"Database Evolution Path","href":"/docs/labtalk/database-evolution"},{"label":"Education Features","href":"/docs/labtalk/education-features"},{"label":"Lesson Platform","href":"/docs/labtalk/lessons"},{"label":"LMS Communications Lane","href":"/docs/labtalk/lms-integration-lane"},{"label":"Student Lessons","href":"/docs/labtalk/student-lessons"},{"label":"Guided Lesson: Records, Fields, Tables","href":"/docs/labtalk/lesson-records-fields-tables"},{"label":"Career Lessons","href":"/docs/labtalk/career-lessons"},{"label":"Suggest a Lesson","href":"/docs/labtalk/suggest-a-lesson"},{"label":"Runtime Evidence Gallery","href":"/docs/labtalk/runtime-evidence"},{"label":"SelfDoc Lane Diagrams","href":"/docs/labtalk/selfdoc-lane"},{"label":"Non-Profit Guide","href":"/docs/labtalk/non-profit-guide"},{"label":"Examples","href":"/docs/labtalk/examples"},{"label":"Academic Positioning","href":"/docs/labtalk/academic-positioning"}]},{"label":"Developer Resources","items":[{"label":"Development Environment (x64de)","href":"/docs/dev/x64de"},{"label":"Current Project Truth","href":"/docs/dev/project-truth"},{"label":"Recursive Co-development","href":"/docs/dev/recursive-co-development"},{"label":"Current Work Lanes","href":"/docs/dev/current-lanes"},{"label":"Roadmap","href":"/docs/dev/roadmap"},{"label":"Developer Manual (Assembled)","href":"/docs/dev/developer-manual"},{"label":"How the Manual Assembles Itself","href":"/docs/dev/manual-assembly"},{"label":"Documentation Progress","href":"/docs/dev/documentation-progress"},{"label":"Full-stack Documentation Push","href":"/docs/dev/full-stack-documentation-push"},{"label":"Site Improvement Plan","href":"/docs/dev/site-improvement-plan"},{"label":"Important Documents","href":"/docs/dev/important-documents"},{"label":"Website Documentation Matrix","href":"/docs/dev/website-documentation-matrix"},{"label":"Coined Vocabulary (Glossary)","href":"/docs/dev/coined-vocabulary"},{"label":"Vocabulary Index (all terms)","href":"/docs/dev/coined-vocabulary-index"},{"label":"Historical Source Lineage","href":"/docs/dev/historical-source-lineage"},{"label":"Historical Family Tree","href":"/docs/dev/historical-family-tree"},{"label":"Historical Source Files","href":"/docs/dev/historical-source-files"},{"label":"Application UI DSL Lane","href":"/docs/dev/application-ui-dsl-lane"},{"label":"Developer Profile","href":"/docs/dev/developer-profile"},{"label":"Developer Handbook","href":"/docs/dev/developer-handbook"},{"label":"SelfDoc Website Publication","href":"/docs/dev/selfdoc-website-publication"},{"label":"Public Site Architecture","href":"/docs/dev/public-site-architecture"},{"label":"SelfDoc Feed Pipeline","href":"/docs/dev/selfdoc-feed-pipeline"},{"label":"HELP / Message / SelfDoc DFD","href":"/docs/dev/help-message-selfdoc-dfd"},{"label":"Onboarding Guide","href":"/docs/dev/onboarding-guide"},{"label":"Naming Conventions","href":"/docs/dev/naming-conventions"},{"label":"Coding Standards","href":"/docs/dev/coding-standards"},{"label":"Contribution Guide","href":"/docs/dev/contribution-guide"}]}]}],"$L3"]}],["$L4"],"$L5"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"rfeD0fbhof4IkVGsUJP2o"}
-6:T954f,<h2 id="what-sqlsel-is"><a class="no-underline" href="#what-sqlsel-is">What SQLsel is</a></h2>
+0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"className":"flex gap-8","children":[["$","$L2",null,{"groups":[{"label":"Getting Started","items":[{"label":"Overview","href":"/docs/getting-started/overview"},{"label":"Installation","href":"/docs/getting-started/installation"},{"label":"Quickstart","href":"/docs/getting-started/quickstart"},{"label":"Android (Termux)","href":"/docs/getting-started/android"},{"label":"User Manual","href":"/docs/getting-started/user-manual"},{"label":"FAQ","href":"/docs/getting-started/faq"}]},{"label":"x64base Engine","items":[{"label":"Architecture","href":"/docs/engine/architecture"},{"label":"Engine Specifications","href":"/docs/engine/specifications"},{"label":"Proven Capabilities","href":"/docs/engine/proven-capabilities"},{"label":"ACID and the Glass-Box Engine","href":"/docs/engine/acid-and-glass-box"},{"label":"Runtime Footprint","href":"/docs/engine/runtime-footprint"},{"label":"xBase Ecosystem Context","href":"/docs/engine/xbase-ecosystem-context"},{"label":"Ecosystem Feature Comparison","href":"/docs/engine/ecosystem-feature-comparison"},{"label":"x64 Capacity Math","href":"/docs/engine/x64-capacity-math"},{"label":"DBF Flavors and Index Defaults","href":"/docs/engine/dbf-flavors-and-indexes"},{"label":"DBF_64 Specification","href":"/docs/engine/dbf-64-specification"},{"label":"FPT64 Memo Format","href":"/docs/engine/fpt64-memo-format"},{"label":"The xBase Family","href":"/docs/engine/xbase-family"},{"label":"Memo File History","href":"/docs/engine/memo-file-history"},{"label":"FoxPro SQL and SET RELATION","href":"/docs/engine/foxpro-sql-history"},{"label":"RAM DBF and VDISK","href":"/docs/engine/ram-dbf-vdisk"},{"label":"Workspaces","href":"/docs/engine/workspaces"},{"label":"In-Memory Databases","href":"/docs/engine/in-memory-databases"},{"label":"Indexing Rules","href":"/docs/engine/indexing-rules"},{"label":"CDX and LMDB Indexing","href":"/docs/engine/cdx-lmdb-indexing"},{"label":"Pinocchio Benchmarks","href":"/docs/engine/pinocchio-benchmarks"},{"label":"Android Milestone","href":"/docs/engine/android-native-milestone"},{"label":"Regression & Proof Testing","href":"/docs/engine/regression-and-proof-testing"},{"label":"Engine Feature Crosswalk","href":"/docs/engine/feature-crosswalk"},{"label":"DBMS and RDBMS","href":"/docs/engine/rdbms"},{"label":"Primary Keys","href":"/docs/engine/primary-keys"},{"label":"SQLsel and SQL Conformance","href":"/docs/engine/sqlsel-and-sql-conformance"},{"label":"Error Codes","href":"/docs/engine/error-codes"},{"label":"Messaging & Localization","href":"/docs/engine/messaging-and-localization"},{"label":"Identity, Authentication & RBAC","href":"/docs/engine/identity-security"},{"label":"API Reference","href":"/docs/engine/api-reference"},{"label":"Python Integration","href":"/docs/engine/python-integration"}]},{"label":"DotTalk++","items":[{"label":"Language Guide","href":"/docs/dottalk/language-guide"},{"label":"DotScript Language Guide","href":"/docs/dottalk/dotscript-language-guide"},{"label":"SET Family","href":"/docs/dottalk/set-family"},{"label":"SET: Output and Session","href":"/docs/dottalk/set-output-and-session"},{"label":"SET: Data and Editing","href":"/docs/dottalk/set-data-and-editing"},{"label":"SET: Paths","href":"/docs/dottalk/set-paths"},{"label":"SET: Filters and Relations","href":"/docs/dottalk/set-filters-and-relations"},{"label":"SET: Formatting","href":"/docs/dottalk/set-formatting"},{"label":"SET: Control and Diagnostics","href":"/docs/dottalk/set-control-and-diagnostics"},{"label":"Command Families","href":"/docs/dottalk/command-families"},{"label":"Data Mutators","href":"/docs/dottalk/data-mutators"},{"label":"Syntax","href":"/docs/dottalk/syntax"},{"label":"REPL","href":"/docs/dottalk/repl"},{"label":"Command Catalog","href":"/docs/dottalk/command-catalog"},{"label":"Command Reference","href":"/docs/dottalk/command-reference"},{"label":"Function Catalog","href":"/docs/dottalk/function-catalog"},{"label":"BBS: Long Messages in Parts","href":"/docs/dottalk/bbs-message-parts"},{"label":"Examples","href":"/docs/dottalk/examples"},{"label":"Curriculum","href":"/docs/dottalk/curriculum"}]},{"label":"DotTalk++ Workbench","items":[{"label":"TupTalk","href":"/docs/talk-family/tuptalk"},{"label":"TableTalk","href":"/docs/talk-family/tabletalk"},{"label":"RelTalk","href":"/docs/talk-family/reltalk"},{"label":"SQLsel","href":"/docs/talk-family/sqlsel"},{"label":"Parallel GUI/TUI","href":"/docs/talk-family/parallel-gui-tui"},{"label":"Arctic TUI","href":"/docs/talk-family/arctic"}]},{"label":"Laboratory Campus","items":[{"label":"Academic Start Here","href":"/docs/labtalk/academic-start"},{"label":"STEM: Where We Could Fill a Need","href":"/docs/labtalk/stem"},{"label":"Overview","href":"/docs/labtalk/overview"},{"label":"AI Portal — Alpha/Experimental","href":"/docs/labtalk/ai-portal"},{"label":"AI Agent Sync -- Snapshot","href":"/docs/labtalk/agent-sync"},{"label":"Current Tasks & Projects","href":"/docs/labtalk/current-work"},{"label":"Cases and Storyboard","href":"/docs/labtalk/cases-storyboard"},{"label":"Database Evolution Path","href":"/docs/labtalk/database-evolution"},{"label":"Education Features","href":"/docs/labtalk/education-features"},{"label":"Lesson Platform","href":"/docs/labtalk/lessons"},{"label":"LMS Communications Lane","href":"/docs/labtalk/lms-integration-lane"},{"label":"Student Lessons","href":"/docs/labtalk/student-lessons"},{"label":"Guided Lesson: Records, Fields, Tables","href":"/docs/labtalk/lesson-records-fields-tables"},{"label":"Career Lessons","href":"/docs/labtalk/career-lessons"},{"label":"Suggest a Lesson","href":"/docs/labtalk/suggest-a-lesson"},{"label":"Runtime Evidence Gallery","href":"/docs/labtalk/runtime-evidence"},{"label":"SelfDoc Lane Diagrams","href":"/docs/labtalk/selfdoc-lane"},{"label":"Non-Profit Guide","href":"/docs/labtalk/non-profit-guide"},{"label":"Examples","href":"/docs/labtalk/examples"},{"label":"Academic Positioning","href":"/docs/labtalk/academic-positioning"}]},{"label":"Developer Resources","items":[{"label":"Development Environment (x64de)","href":"/docs/dev/x64de"},{"label":"Current Project Truth","href":"/docs/dev/project-truth"},{"label":"Recursive Co-development","href":"/docs/dev/recursive-co-development"},{"label":"Current Work Lanes","href":"/docs/dev/current-lanes"},{"label":"Roadmap","href":"/docs/dev/roadmap"},{"label":"Developer Manual (Assembled)","href":"/docs/dev/developer-manual"},{"label":"How the Manual Assembles Itself","href":"/docs/dev/manual-assembly"},{"label":"Documentation Progress","href":"/docs/dev/documentation-progress"},{"label":"Full-stack Documentation Push","href":"/docs/dev/full-stack-documentation-push"},{"label":"Site Improvement Plan","href":"/docs/dev/site-improvement-plan"},{"label":"Important Documents","href":"/docs/dev/important-documents"},{"label":"Website Documentation Matrix","href":"/docs/dev/website-documentation-matrix"},{"label":"Coined Vocabulary (Glossary)","href":"/docs/dev/coined-vocabulary"},{"label":"Vocabulary Index (all terms)","href":"/docs/dev/coined-vocabulary-index"},{"label":"Historical Source Lineage","href":"/docs/dev/historical-source-lineage"},{"label":"Historical Family Tree","href":"/docs/dev/historical-family-tree"},{"label":"Historical Source Files","href":"/docs/dev/historical-source-files"},{"label":"Application UI DSL Lane","href":"/docs/dev/application-ui-dsl-lane"},{"label":"Developer Profile","href":"/docs/dev/developer-profile"},{"label":"Developer Handbook","href":"/docs/dev/developer-handbook"},{"label":"SelfDoc Website Publication","href":"/docs/dev/selfdoc-website-publication"},{"label":"Public Site Architecture","href":"/docs/dev/public-site-architecture"},{"label":"SelfDoc Feed Pipeline","href":"/docs/dev/selfdoc-feed-pipeline"},{"label":"HELP / Message / SelfDoc DFD","href":"/docs/dev/help-message-selfdoc-dfd"},{"label":"Onboarding Guide","href":"/docs/dev/onboarding-guide"},{"label":"Naming Conventions","href":"/docs/dev/naming-conventions"},{"label":"Coding Standards","href":"/docs/dev/coding-standards"},{"label":"Contribution Guide","href":"/docs/dev/contribution-guide"}]}]}],"$L3"]}],["$L4"],"$L5"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"8LJwS2di-4kXAgguhHZFB"}
+6:Tc90e,<h2 id="what-sqlsel-is"><a class="no-underline" href="#what-sqlsel-is">What SQLsel is</a></h2>
 <p><code>SQLsel</code> is the x64base SQL query surface. It runs <code>SELECT</code> with joins,
 grouping, subqueries and set operations, plus <code>INSERT</code>, <code>UPDATE</code> and <code>DELETE</code>
 inside transactions, over tables open in the current workspace. The
 <a href="/products/odbc">x64base ODBC driver</a> runs the same core, so Access, DBeaver and
 SQL Server (as a linked server) query x64base tables through it.</p>
+<p>Measured against the SQL standard on 2026-12-24, it covers <strong>6 of the 36
+features of Core SQL in full and 16 in part</strong>. It is not a conforming SQL
+implementation, and <a href="#how-much-of-the-sql-standard-it-covers">the table below</a>
+says what is missing.</p>
 <p><code>SQLSEL</code> <strong>is itself the verb</strong> -- a leading <code>SELECT</code> keyword parses but is
 redundant, and the syntax below omits it. The separate verb exists because
 xBase already spends <code>SELECT</code> on <code>SELECT &#x3C;area></code>, which switches the active
@@ -51,15 +55,293 @@ where a column name belongs, a bad <code>LIMIT</code>, an unknown <code>ORDER BY
 <code>ORDER BY</code> on <code>COUNT(*)</code> each report what is wrong.</li>
 <li><strong><code>LIMIT</code> says what it withheld</strong>, and <code>ORDER BY</code> names its access path.</li>
 </ul>
+<h2 id="how-much-of-the-sql-standard-it-covers"><a class="no-underline" href="#how-much-of-the-sql-standard-it-covers">How much of the SQL standard it covers</a></h2>
+<p>The SQL standard (ISO/IEC 9075) names a minimum set of features, called Core,
+that a product must support in full before it may call itself conforming.
+<strong>SQLsel does not conform to Core.</strong> This is how far it gets, measured on
+2026-12-24:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th>Yes</th><th>Partly</th><th>No</th></tr></thead><tbody><tr><td>The 36 Core features</td><td>7</td><td>15</td><td>14</td></tr><tr><td>Their 153 parts</td><td>61</td><td>23</td><td>69</td></tr></tbody></table>
+<p>"Yes" means every test of it passed, "partly" means some did, and "no" means
+none did. SQLsel is strongest at asking questions of data: predicates,
+grouping, joins, subqueries, <code>CASE</code> and <code>CAST</code>. Most of what is missing is
+making and guarding tables in SQL: x64base has its own commands for part of
+that, and 22 of the 69 missing parts exist there, 13 in full and 9 in part.</p>
+<h3 id="core-features-covered-in-full"><a class="no-underline" href="#core-features-covered-in-full">Core features covered in full</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>ID</th><th>Feature</th><th>Note</th></tr></thead><tbody><tr><td>E031</td><td>Identifiers</td><td>quoted names with letters, digits and <code>_</code>; upper and lower case are the same name</td></tr><tr><td>E131</td><td>Null value support</td><td></td></tr><tr><td>E171</td><td>SQLSTATE support</td><td>through the ODBC driver; the console prints the message only</td></tr><tr><td>F081</td><td><code>UNION</code> and <code>EXCEPT</code> in views</td><td>the view is made with <code>VIEW ADD</code></td></tr><tr><td>F201</td><td><code>CAST</code> function</td><td>some target types are missing, see E011, E021 and F051 below</td></tr><tr><td>F261</td><td><code>CASE</code> expression</td><td>with <code>NULLIF</code> and <code>COALESCE</code></td></tr><tr><td>T631</td><td><code>IN</code> predicate with one list element</td><td></td></tr></tbody></table>
+<h3 id="core-features-covered-in-part"><a class="no-underline" href="#core-features-covered-in-part">Core features covered in part</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>ID</th><th>Feature</th><th>Parts: yes / partly / no</th><th>What is missing</th></tr></thead><tbody><tr><td>E011</td><td>Numeric data types</td><td>4 / 2 / 0</td><td><code>CAST</code> to <code>SMALLINT</code> does not check the range; <code>CAST</code> to <code>DOUBLE PRECISION</code>; numbers written <code>1E2</code></td></tr><tr><td>E021</td><td>Character data types</td><td>6 / 3 / 3</td><td><code>CAST</code> to <code>CHAR(n)</code> or <code>VARCHAR(n)</code> does not cut the text; <code>CHARACTER_LENGTH</code>; <code>SUBSTRING(x FROM 2 FOR 3)</code>; <code>TRIM(LEADING ...)</code>; <code>POSITION</code>; keeping blanks at the end of a <code>VARCHAR</code></td></tr><tr><td>E051</td><td>Basic query specification</td><td>7 / 0 / 1</td><td>new column names in <code>FROM</code>: <code>T AS X (P, Q)</code></td></tr><tr><td>E061</td><td>Basic predicates and search conditions</td><td>11 / 0 / 2</td><td><code>ANY</code>, <code>SOME</code> and <code>ALL</code></td></tr><tr><td>E071</td><td>Basic query expressions</td><td>3 / 2 / 0</td><td>the words <code>EXCEPT DISTINCT</code>; <code>UNION</code> inside <code>IN (...)</code></td></tr><tr><td>E091</td><td>Set functions</td><td>5 / 1 / 1</td><td><code>SUM(ALL x)</code>; <code>COUNT(x)</code> skips an empty text, which SQL counts</td></tr><tr><td>E101</td><td>Basic data manipulation</td><td>0 / 3 / 0</td><td><code>INSERT ... SELECT</code>; <code>INSERT</code> without a column list; a subquery in <code>UPDATE</code> or <code>DELETE</code>; <code>UPDATE</code> or <code>DELETE</code> without <code>WHERE</code>, which SQLsel refuses on purpose</td></tr><tr><td>E121</td><td>Basic cursor support</td><td>1 / 1 / 7</td><td>cursor statements (ODBC gives a program the same for reading); <code>ORDER BY</code> an expression when the select list has only plain columns</td></tr><tr><td>E151</td><td>Transaction support</td><td>0 / 2 / 0</td><td>the word <code>WORK</code>, as in <code>COMMIT WORK</code></td></tr><tr><td>E182</td><td>Host language binding</td><td></td><td>programs call SQLsel through ODBC; there is no SQL embedded in a host language</td></tr><tr><td>F041</td><td>Basic joined table</td><td>5 / 2 / 0</td><td><code>RIGHT JOIN</code> in a chain of joins; a join in parentheses</td></tr><tr><td>F051</td><td>Basic date and time</td><td>3 / 4 / 1</td><td>the <code>TIME</code> type; fractions of a second past three digits; a date cast to text as <code>YYYY-MM-DD</code></td></tr><tr><td>F131</td><td>Grouped operations</td><td>4 / 0 / 1</td><td><code>SELECT ... INTO</code></td></tr><tr><td>F471</td><td>Scalar subquery values</td><td></td><td>a subquery in the select list that refers to the outer query</td></tr><tr><td>F481</td><td>Expanded NULL predicate</td><td></td><td><code>(A, B) IS NULL</code></td></tr></tbody></table>
+<h3 id="core-features-not-covered"><a class="no-underline" href="#core-features-not-covered">Core features not covered</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>ID</th><th>Feature</th><th>What x64base has instead</th></tr></thead><tbody><tr><td>E081</td><td>Basic privileges (<code>GRANT</code>)</td><td></td></tr><tr><td>E111</td><td>Single row <code>SELECT ... INTO</code></td><td>an ODBC fetch of one row</td></tr><tr><td>E141</td><td>Basic integrity constraints</td><td>declared by x64base's own commands, not in SQL: unique and primary keys, <code>REQUIRED</code> and <code>DEFAULT</code> rules, and limits, lists and patterns on one field. SQLsel writes obey them. No foreign keys</td></tr><tr><td>E152</td><td>Basic <code>SET TRANSACTION</code></td><td></td></tr><tr><td>E153</td><td>Updatable queries with subqueries</td><td>views are read-only</td></tr><tr><td>E161</td><td>SQL comments with <code>--</code></td><td></td></tr><tr><td>F021</td><td>Basic information schema</td><td><code>DESCRIBE</code>, <code>VIEW LIST</code>, and the ODBC catalog calls</td></tr><tr><td>F031</td><td>Basic schema manipulation (<code>CREATE TABLE</code> and others)</td><td><code>CREATE X64</code>, <code>DDL CREATE</code>, <code>FIELDMGR APPEND</code>, <code>ERASE TABLE</code>, <code>VIEW ADD</code>, <code>VIEW DROP</code></td></tr><tr><td>F181</td><td>Multiple module support</td><td></td></tr><tr><td>F221</td><td>Explicit defaults (the word <code>DEFAULT</code> as a value)</td><td>a <code>DEFAULT</code> rule fills a field that <code>INSERT</code> leaves out</td></tr><tr><td>F311</td><td>Schema definition statement</td><td><code>CREATE X64</code>, <code>DDL CREATE</code>, <code>VIEW ADD</code></td></tr><tr><td>F501</td><td>Features and conformance views</td><td></td></tr><tr><td>S011</td><td>Distinct data types</td><td></td></tr><tr><td>T321</td><td>Basic SQL-invoked routines</td><td></td></tr></tbody></table>
+<h3 id="beyond-core"><a class="no-underline" href="#beyond-core">Beyond Core</a></h3>
+<p>SQLsel also runs things the standard keeps outside Core: <code>WITH</code>, <code>FULL JOIN</code>,
+<code>INTERSECT</code>, window functions, <code>ROLLUP</code>, <code>NULLS FIRST</code>, <code>INTERVAL</code> arithmetic,
+<code>STDDEV_SAMP</code> and <code>VAR_SAMP</code>.</p>
+<h3 id="how-this-was-measured"><a class="no-underline" href="#how-this-was-measured">How this was measured</a></h3>
+<p>190 test statements, one or more for each part that can be tried as a
+statement, ran on SQLsel and on PostgreSQL 16 over the same rows. The
+PostgreSQL answer is the expected one: 96 of the 190 matched. Three features
+(E171, E182 and F181) were judged by hand. The run used the Linux build at
+development commit <code>d8c750b01</code>; the Windows build was not run.</p>
+<p>The feature IDs and names come from PostgreSQL's own list of the standard's
+features (<code>sql_features.txt</code>, PostgreSQL Global Development Group, PostgreSQL
+License), because the text of the standard itself is copyrighted. This is our own
+test, not a certification.</p>
 <h2 id="what-it-does-and-does-not-do"><a class="no-underline" href="#what-it-does-and-does-not-do">What it does and does not do</a></h2>
-<p>Revised 2026-12-14 against the engine code at development commit <code>112ef0920</code>,
-together with a revision of the engine's own internals chapter,
-<a href="https://github.com/deraldg/x64base/blob/development/docs/manuals/developer/dev/dev-42-sqlsel-internals.md">DEV-42 SQLsel Internals</a>
-(sections 3, 6, 9, 10 and 11; the revision is in review). The table was first
-written on 2026-12-07 from that chapter at engine commit <code>4de1bf41c</code>, and about
-thirty SQLsel changes landed after it. That chapter is the authority; this page
-summarizes it. <strong>When one row here changes, re-read the others</strong> -- the lane moves faster
-than a table does.</p>
+<p>Revised 2026-12-24 against development commit <code>d8c750b01</code>, from the
+<a href="https://github.com/deraldg/x64base/blob/development/docs/manuals/user/sqlsel.md">SQLsel user manual</a>
+and from statements run on that build. How it works inside is in
+<a href="https://github.com/deraldg/x64base/blob/development/docs/manuals/developer/dev/dev-42-sqlsel-internals.md">DEV-42 SQLsel Internals</a>,
+last revised for the engine of 2026-12-14. <strong>When one row here changes, re-read
+the others</strong> -- the engine moves faster than a table does.</p>
 
 
 
@@ -150,13 +432,25 @@ than a table does.</p>
 
 
 
-<table><thead><tr><th>Area</th><th>Supported</th><th>Refused, with a message</th></tr></thead><tbody><tr><td>Statements</td><td><code>SELECT</code> (keyword optional), <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>, <code>BEGIN [TRANSACTION]</code>, <code>COMMIT</code>, <code>ROLLBACK</code></td><td><code>BEGIN</code> outside <code>SQL</code> mode</td></tr><tr><td>Select list</td><td><code>*</code> and <code>alias.*</code> (alone or beside other items), columns, <code>t.col</code>, expressions with an alias, <code>AS</code> optional (for example <code>UPPER(name) uname</code>), a quoted alias (<code>AS "two words"</code>), <code>ORDER BY</code> on the alias, <code>DISTINCT</code>, uncorrelated scalar subqueries (run once)</td><td></td></tr><tr><td><code>FROM</code></td><td>one open table with an alias, plus joins, derived tables and <code>WITH</code> names</td><td>a table that is not open</td></tr><tr><td>Joins</td><td>two tables, or a table and a derived table or <code>WITH</code> result: <code>INNER</code>, <code>LEFT</code>, <code>RIGHT</code>, <code>FULL</code> and <code>CROSS</code>; chains of three or more tables: <code>INNER</code>, <code>LEFT</code> and <code>CROSS</code> stages; comma joins (<code>FROM a, b WHERE ...</code>); composite <code>ON</code></td><td>a <code>RIGHT</code> or <code>FULL</code> stage in a longer chain or a comma item; <code>RIGHT</code> / <code>FULL</code> over rows staged in the current transaction</td></tr><tr><td><code>WHERE</code></td><td>three-valued: <code>TRUE</code> keeps a row, <code>FALSE</code> and <code>UNKNOWN</code> both drop it; <code>IS [NOT] NULL</code>, <code>CASE</code>, <code>COALESCE</code> / <code>NVL</code> / <code>IFNULL</code>, <code>LIKE</code>, <code>BETWEEN</code>, <code>IN</code> / <code>INLIST</code>, <code>CAST</code> (to <code>DATE</code>, <code>DECIMAL</code> / <code>NUMERIC</code>, the integer, floating and text types), <code>SUBSTRING</code> and the xBase function library. <strong>This applies after outer extension too</strong>: outer-join <code>WHERE</code> runs with the same three-valued rule</td><td><code>CAST</code> to any other type</td></tr><tr><td>Grouping</td><td><code>GROUP BY</code>, <code>HAVING</code>, <code>COUNT</code> / <code>SUM</code> / <code>AVG</code> / <code>MIN</code> / <code>MAX</code> / <code>STDDEV_SAMP</code> / <code>VAR_SAMP</code> over a column <strong>or an expression</strong> -- <code>SUM(GPA+1)</code> works; <code>GROUP BY ROLLUP</code> with <code>GROUPING()</code>. Numeric aggregates skip blank and <code>NULL</code> cells and report the split (R28)</td><td><code>SUM(*)</code> and the like (only <code>COUNT(*)</code> takes <code>*</code>); unsupported aggregates; <code>CUBE</code>; <code>GROUPING SETS</code></td></tr><tr><td>Window functions</td><td><code>RANK</code>, <code>DENSE_RANK</code>, <code>ROW_NUMBER</code>, and <code>SUM</code> / <code>AVG</code> / <code>MIN</code> / <code>MAX</code> / <code>COUNT</code> <code>OVER ([PARTITION BY ...] [ORDER BY ...])</code>, with the default frame or <code>ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW</code>; also over <code>GROUP BY</code> and <code>ROLLUP</code></td><td><code>LAG</code>, <code>LEAD</code>, <code>NTILE</code> and other window functions; other frames; a window in <code>WHERE</code>; named <code>WINDOW</code> clauses</td></tr><tr><td>Ordering</td><td><code>ORDER BY</code> with several keys, <code>ASC</code> / <code>DESC</code>, <code>NULLS FIRST</code> / <code>NULLS LAST</code>; <code>LIMIT</code></td><td><code>ORDER BY</code> or <code>LIMIT</code> on a set expression</td></tr><tr><td>Set operations</td><td><code>UNION [ALL]</code>, <code>INTERSECT</code>, <code>EXCEPT</code>; <code>INTERSECT</code> binds tighter than <code>UNION</code> and <code>EXCEPT</code>; duplicates are found by hashing, not by comparing every pair</td><td><code>INTERSECT ALL</code>; operands with different column counts or incompatible column families</td></tr><tr><td>Subqueries</td><td>scalar, <code>IN</code>, <code>NOT IN</code>, <code>EXISTS</code>, <code>NOT EXISTS</code>, correlated or not, to a single-table or (since 2026-12-11, engine PR 60) a joined outer query; inside <code>AND</code> / <code>OR</code> / <code>NOT</code>; derived tables and <code>WITH</code></td><td>a correlated aggregate subquery correlated other than through <code>&#x3C;inner column> = &#x3C;outer column></code>; <code>WITH RECURSIVE</code></td></tr><tr><td>Writes</td><td><code>INSERT</code> (explicit field list, several <code>VALUES</code> groups), <code>UPDATE</code>, <code>DELETE</code> (logical; it does not <code>PACK</code>); transactional, single- or multi-table, with one group-log row deciding every enlisted table</td><td><code>UPDATE</code> or <code>DELETE</code> without <code>WHERE</code>; <code>NULL</code> into a field not declared <code>NULL</code>; writes to a declared primary key; memo writes other than text into an x64 <code>M(8)</code> memo</td></tr><tr><td>Dates on write</td><td>an ISO <code>'YYYY-MM-DD'</code> date is converted to the <code>D</code> field's stored form; an ISO datetime with a zone is converted to UTC for a <code>T</code> field</td><td>a datetime with a non-zero fractional second (refused rather than dropped)</td></tr><tr><td>Planning</td><td>the access path is always reported; index use by fixed rules, described under <a href="#index-use">Index use</a></td><td></td></tr><tr><td>Names</td><td></td><td>an unknown name in an expression, or a table qualifier that names no <code>FROM</code> table, refused before any row is read</td></tr><tr><td>Date arithmetic</td><td><code>date - date</code> is whole days; <code>date + n</code> and <code>date - n</code> are dates; <code>DATEADD</code>, <code>DATEDIFF</code>, <code>GOMONTH</code></td><td>a blank date, a fractional day count, <code>date + date</code></td></tr><tr><td>Bare <code>SELECT</code> without the <code>SQLSEL</code> prefix</td><td>in <code>SET MODE SQL</code>, seven verbs route to <code>SQLSEL</code>; see <a href="#the-hard-switch-set-mode-sql">the hard switch</a></td><td></td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>Area</th><th>Supported</th><th>Refused, with a message</th></tr></thead><tbody><tr><td>Statements</td><td><code>SELECT</code> (keyword optional), <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>, <code>BEGIN [TRANSACTION]</code>, <code>COMMIT</code>, <code>ROLLBACK</code></td><td><code>BEGIN</code> outside <code>SQL</code> mode</td></tr><tr><td>Select list</td><td><code>*</code> and <code>alias.*</code> (alone or beside other items), columns, <code>t.col</code>, expressions with an alias, <code>AS</code> optional (for example <code>UPPER(name) uname</code>), a quoted column name (<code>"NAME"</code>), a quoted alias (<code>AS "two words"</code>), <code>ORDER BY</code> on the alias, <code>DISTINCT</code>, uncorrelated scalar subqueries (run once), a literal beside <code>COUNT(*)</code></td><td>a scalar subquery that refers to the outer query</td></tr><tr><td><code>FROM</code></td><td>one open table with an alias, plus joins, derived tables, <code>WITH</code> names and views (<code>VIEW ADD &#x3C;name> AS SELECT ...</code>: read-only, one workspace, CLI only); a quoted table name, alias or qualifier (<code>FROM "Orders" AS "O"</code>)</td><td>a table that is not open; a quoted name with a space or a reserved word</td></tr><tr><td>Joins</td><td>two tables, or a table and a derived table or <code>WITH</code> result: <code>INNER</code>, <code>LEFT</code>, <code>RIGHT</code>, <code>FULL</code> and <code>CROSS</code>; chains of three or more tables: <code>INNER</code>, <code>LEFT</code> and <code>CROSS</code> stages; comma joins (<code>FROM a, b WHERE ...</code>); composite <code>ON</code></td><td>a <code>RIGHT</code> or <code>FULL</code> stage in a longer chain or a comma item; <code>RIGHT</code> / <code>FULL</code> over rows staged in the current transaction</td></tr><tr><td><code>WHERE</code></td><td>three-valued: <code>TRUE</code> keeps a row, <code>FALSE</code> and <code>UNKNOWN</code> both drop it; <code>IS [NOT] NULL</code>, <code>CASE</code>, <code>COALESCE</code> / <code>NVL</code> / <code>IFNULL</code>, <code>NULLIF</code>, <code>LIKE</code> with <code>ESCAPE</code>, <code>BETWEEN</code>, <code>IN</code> / <code>INLIST</code>, <code>CAST</code> (to <code>DATE</code>, <code>DECIMAL</code> / <code>NUMERIC</code>, the integer, floating and text types), <code>SUBSTRING(s, start, len)</code>, <code>||</code> to join text, and the xBase function library. <strong>This applies after outer extension too</strong>: outer-join <code>WHERE</code> runs with the same three-valued rule</td><td><code>CAST</code> to any other type; <code>CAST</code> of a text that is no number to a number type</td></tr><tr><td>Arithmetic</td><td><code>+</code>, <code>-</code>, <code>*</code>, <code>ROUND</code>, <code>CAST AS DECIMAL</code> and <code>SUM</code> are exact in decimal digits, up to 38, over <code>N</code>, <code>Y</code> and <code>I</code> fields and written numbers; <code>F</code> and <code>B</code> fields and division are floating point; dividing by a blank or <code>NULL</code> gives <code>NULL</code></td><td>dividing by zero, and <code>MOD(x, 0)</code>: the statement stops and nothing is written; an exact result of more than 38 digits</td></tr><tr><td>Grouping</td><td><code>GROUP BY</code>, <code>HAVING</code>, <code>COUNT</code> / <code>SUM</code> / <code>AVG</code> / <code>MIN</code> / <code>MAX</code> / <code>STDDEV_SAMP</code> / <code>VAR_SAMP</code> over a column <strong>or an expression</strong> -- <code>SUM(GPA+1)</code> works; <code>GROUP BY ROLLUP</code> with <code>GROUPING()</code>. Numeric aggregates skip blank and <code>NULL</code> cells and report the split (R28)</td><td><code>SUM(*)</code> and the like (only <code>COUNT(*)</code> takes <code>*</code>); unsupported aggregates; <code>CUBE</code>; <code>GROUPING SETS</code></td></tr><tr><td>Window functions</td><td><code>RANK</code>, <code>DENSE_RANK</code>, <code>ROW_NUMBER</code>, and <code>SUM</code> / <code>AVG</code> / <code>MIN</code> / <code>MAX</code> / <code>COUNT</code> <code>OVER ([PARTITION BY ...] [ORDER BY ...])</code>, with the default frame or <code>ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW</code>; also over <code>GROUP BY</code> and <code>ROLLUP</code></td><td><code>LAG</code>, <code>LEAD</code>, <code>NTILE</code> and other window functions; other frames; a window in <code>WHERE</code>; named <code>WINDOW</code> clauses</td></tr><tr><td>Ordering</td><td><code>ORDER BY</code> with several keys, <code>ASC</code> / <code>DESC</code>, <code>NULLS FIRST</code> / <code>NULLS LAST</code>; <code>LIMIT</code></td><td><code>ORDER BY</code> or <code>LIMIT</code> on a set expression</td></tr><tr><td>Set operations</td><td><code>UNION [ALL]</code>, <code>INTERSECT</code>, <code>EXCEPT</code>; <code>INTERSECT</code> binds tighter than <code>UNION</code> and <code>EXCEPT</code>; duplicates are found by hashing, not by comparing every pair</td><td><code>INTERSECT ALL</code>, <code>EXCEPT ALL</code>; operands with different column counts or incompatible column families</td></tr><tr><td>Subqueries</td><td>scalar, <code>IN</code>, <code>NOT IN</code>, <code>EXISTS</code>, <code>NOT EXISTS</code>, correlated or not, to a single-table or a joined outer query; inside <code>AND</code> / <code>OR</code> / <code>NOT</code>; derived tables and <code>WITH</code></td><td>a correlated aggregate subquery correlated other than through <code>&#x3C;inner column> = &#x3C;outer column></code>; <code>WITH RECURSIVE</code>; <code>LATERAL</code></td></tr><tr><td>Writes</td><td><code>INSERT</code> (explicit field list, several <code>VALUES</code> groups), <code>UPDATE</code>, <code>DELETE</code> (logical; it does not <code>PACK</code>); transactional, single- or multi-table, with one group-log row deciding every enlisted table. A field left out gets its <code>DEFAULT</code>. <code>UPDATE</code> and <code>DELETE</code> lock only the rows they change, or the whole table past a set number of rows</td><td><code>UPDATE</code> or <code>DELETE</code> without <code>WHERE</code>, or with a subquery; <code>NULL</code> into a field not declared <code>NULL</code>; an <code>INSERT</code> that leaves a <code>REQUIRED</code> field empty; a value that repeats a unique or primary key; a value for a one-field primary key, which the engine numbers itself; memo writes other than text into an x64 <code>M(8)</code> memo</td></tr><tr><td>Dates on write</td><td>an ISO <code>'YYYY-MM-DD'</code> date is converted to the <code>D</code> field's stored form; an ISO datetime with a zone is converted to UTC for a <code>T</code> field, which keeps milliseconds; finer digits round to the nearest one</td><td></td></tr><tr><td>Planning</td><td>a report names the access path of a seek, a sort or a join; index use by fixed rules and join order by estimate, described under <a href="#index-use">Index use</a></td><td></td></tr><tr><td>Names</td><td></td><td>an unknown name in an expression, or a table qualifier that names no <code>FROM</code> table, refused before any row is read</td></tr><tr><td>Date arithmetic</td><td><code>date - date</code> is whole days; <code>date + n</code> and <code>date - n</code> are dates; <code>INTERVAL '1' MONTH</code> (in a select list, give the item an <code>AS</code> alias); <code>DATEADD</code>, <code>DATEDIFF</code>, <code>GOMONTH</code>; <code>CURRENT_DATE</code>, <code>CURRENT_TIME</code>, <code>CURRENT_TIMESTAMP</code>, <code>LOCALTIME</code>, <code>LOCALTIMESTAMP</code></td><td>a blank date, a fractional day count, <code>date + date</code></td></tr><tr><td>Bare <code>SELECT</code> without the <code>SQLSEL</code> prefix</td><td>in <code>SET MODE SQL</code>, seven verbs route to <code>SQLSEL</code>; see <a href="#the-hard-switch-set-mode-sql">the hard switch</a></td><td></td></tr></tbody></table>
 <h3 id="not-supported"><a class="no-underline" href="#not-supported">Not supported</a></h3>
-<p>These are not implemented at all, rather than refused case by case: <code>OFFSET</code>,
-<code>TOP</code>, <code>INSERT ... SELECT</code>, DDL (<code>CREATE</code> / <code>ALTER</code> / <code>DROP</code> through SQLsel),
-parameter markers in the CLI (the ODBC driver accepts <code>?</code> markers and binds
-them as literals), <code>workspace.table</code> names, quoted identifiers (a quoted
-alias after <code>AS</code> does work), <code>EXPLAIN</code> and cost-based planning.</p>
+<p>These are not implemented at all: <code>OFFSET</code>, <code>TOP</code>, <code>FETCH FIRST</code>,
+<code>INSERT ... SELECT</code>, DDL (<code>CREATE</code> / <code>ALTER</code> / <code>DROP</code> through SQLsel), parameter
+markers in the CLI (the ODBC driver accepts <code>?</code> markers and binds them as
+literals), <code>workspace.table</code> names and <code>EXPLAIN</code>.</p>
+<p><strong>A double-quoted word is a column when there is one.</strong> <code>SELECT "LNAME" FROM STUDENTS</code> reads the column <code>LNAME</code>. If no table in the statement has that column,
+the word is text beside a column (<code>WHERE MAJOR = "CSCI"</code>), and the statement is
+refused where only constants stand beside it. Write text in single quotes:
+<code>'LNAME'</code> is always text.</p>
+<p><strong>Older versions read it as text, and that can damage data.</strong> Before 2026-12-24,
+and in the ODBC driver up to 0.3.12, <code>DELETE FROM T WHERE "SAL" > 250</code> compared
+the word <code>SAL</code> with 250, which is true for every row, and deleted them all.
+<code>UPDATE</code> did the same. With those versions, write column names without quotes.</p>
 <h3 id="null-blank-and-absence"><a class="no-underline" href="#null-blank-and-absence"><code>NULL</code>, blank and absence</a></h3>
 <ul>
 <li><strong>A blank is a value, never <code>NULL</code>.</strong> <code>WHERE MAJOR IS NULL</code> keeps no rows of
@@ -185,35 +479,46 @@ read from the file. Two-table joins over staged rows go through the multi-join
 path, so <code>RIGHT</code> and <code>FULL</code> over staged rows refuse. <code>SQLSEL_DML</code> grades the
 staged read against the same transaction run in SQLite.</p>
 <h3 id="index-use"><a class="no-underline" href="#index-use">Index use</a></h3>
-<p>Real but rule-based: there is no cost model, so an index is used when fixed
-rules say it can be, and every statement prints the path it took.</p>
+<p>An index is used when fixed rules say it can be, not by comparing the cost of
+every way to run the statement. A statement that seeks, sorts or joins prints
+the path it took, and <code>SET OPTIMIZE REPORT ON</code> also says why a <code>WHERE</code> found no
+index to use.</p>
 <ul>
 <li><strong>Single-table <code>WHERE</code> reads through an index</strong> when a top-level <code>AND</code> term
-compares a field that has its own single-field tag in an attached,
-self-maintaining CDX or LMDB index: a number with <code>=</code> or a range (<code>&#x3C;</code>,
-<code>&#x3C;=</code>, <code>></code>, <code>>=</code>), text with <code>=</code>, an <code>IN</code> list of up to 1,000 values, or a
-date with <code>=</code> or a range. Several such terms are intersected. The full
-<code>WHERE</code> still decides every row. This covers <code>SELECT</code>, <code>UPDATE</code> and
-<code>DELETE</code>, and in the CLI it needs <code>SET INDEXTXN ON</code>, the default.</li>
-<li><strong><code>ORDER BY &#x3C;field> LIMIT n</code> walks the active tag</strong> instead of sorting, when
-the tag is on a number or date field. Every other <code>ORDER BY</code> sorts; with
-<code>LIMIT</code> only the first n positions are sorted.</li>
-<li><strong>A two-table join probes the inner side with a seek</strong> when its <code>ON</code> field
+compares a field that has its own tag in an attached, self-maintaining CDX or
+LMDB index: a number with <code>=</code> or a range (<code>&#x3C;</code>, <code>&#x3C;=</code>, <code>></code>, <code>>=</code>), text with
+<code>=</code>, an <code>IN</code> list of up to 1,000 values, or a date with <code>=</code> or a range.
+Several such terms are intersected, and an <code>OR</code> is read through indexes when
+every side of it can be. The full <code>WHERE</code> still decides every row. This covers
+<code>SELECT</code>, <code>UPDATE</code> and <code>DELETE</code>, and in the CLI it needs <code>SET INDEXTXN ON</code>,
+the default.</li>
+<li><strong><code>ORDER BY &#x3C;field> LIMIT n</code> walks a tag</strong> on a number or date field instead
+of sorting, in the CLI. The tag need not be the active one. Every other
+<code>ORDER BY</code> sorts; with <code>LIMIT</code> only the first n positions are sorted.</li>
+<li><strong><code>MIN</code>, <code>MAX</code> and <code>COUNT</code> of a whole table</strong> can come from tags in the CLI,
+when there is no <code>WHERE</code>.</li>
+<li><strong>A column copy answers some totals.</strong> After <code>BUILDCOL</code>, <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>,
+<code>MIN</code> and <code>MAX</code> over one table, with or without <code>GROUP BY</code>, can be read from a
+copy stored column by column. When the copy cannot be sure of the same answer,
+the rows are read.</li>
+<li><strong>A two-table join probes the inner side with a seek</strong>, in the CLI, when its <code>ON</code> field
 is the active tag of an attached CDX index (open item OI-064: the engine
 comment says CDX/LMDB, but the gate is CDX-only). Every probed row is
 re-verified; a probe that cannot serve an outer row falls back to a scan for
 that row, reported as <code>hybrid CDX seek + nested-loop scan</code>. Without a probe
 the inner side is read once and matched through hash buckets on the <code>ON</code> key.</li>
 <li><strong>Join chains of three or more tables</strong> match through composite hash keys,
-run their leading <code>INNER</code> stages in order of filtered size, and push <code>WHERE</code>
+order their <code>INNER</code> stages by estimated size, counted during the statement (the
+answer and its row order do not change), and push <code>WHERE</code>
 conditions down to each table first. A large table tied by an <code>INNER</code>
 equality to one read before it is <strong>read by key</strong> through its own tag when
 few enough keys are needed (at most 1,000, and at most a quarter of its rows).</li>
 <li><strong>Correlated subqueries</strong> are read once and hashed on their <code>inner = outer</code>
 terms; <code>EXISTS</code> and <code>NOT EXISTS</code> stop at the first match.</li>
-<li><strong>What still scans</strong> (open item OI-063, narrowed 2026-12-14): composite
-(multi-field) tags, <code>OR</code>, <code>NOT IN</code>, datetime fields, number-looking text
-literals, and any choice that would need a cost estimate.</li>
+<li><strong>What still scans</strong> (open item OI-063): <code>NOT</code>, <code>NOT IN</code>, <code>&#x3C;></code>, <code>LIKE</code>,
+<code>BETWEEN</code> (two comparisons do seek), datetime fields, text ranges, text that
+reads as a number, negative numbers, and a range that holds 0 or matches more
+than a quarter of the table (or 1,000 rows, if that is more).</li>
 </ul>
 <h3 id="the-same-core-under-odbc"><a class="no-underline" href="#the-same-core-under-odbc">The same core under ODBC</a></h3>
 <p>The <a href="/products/odbc">x64base ODBC driver</a> runs the same SQLsel core: it calls
@@ -221,7 +526,7 @@ the same statement executors with its own context (its own table resolver,
 field decoder, lock owner and, per connection, its own transaction). Nothing is
 printed; results and diagnostics come back as structures with SQLSTATEs. One
 difference worth knowing: the CLI has one transaction per process, while the
-driver has one per connection.</p>
+driver has one per connection. Another: the driver does not see views.</p>
 <p>Clients proven through the driver: Microsoft Access (the Cascade ERP sample
 opens whole, 43 tables and 9 views), Excel and Power Query, LibreOffice Base,
 .NET <code>System.Data.Odbc</code>, DBeaver, and SQL Server 2022 as a linked server. The driver also takes <code>?</code> parameter markers. The
@@ -230,12 +535,13 @@ each.</p>
 <h3 id="verification-counts"><a class="no-underline" href="#verification-counts">Verification counts</a></h3>
 <p><code>SQLSEL</code> result sets are compared against an in-process SQLite oracle by
 executable validators, which also assert the reported access path <strong>separately
-from the answer</strong> -- <strong>37 <code>SQLSEL_*</code> specifications, 7 of them in the default suite</strong>
-and 30 explicit-run. Counting specs graded against the oracle rather than specs
-named <code>SQLSEL_*</code> gives <strong>38 oracle-graded specs</strong>, and they are not the same
+from the answer</strong> -- <strong>44 <code>SQLSEL_*</code> specifications, 7 of them in the default suite</strong>
+and 37 explicit-run. Counting specs graded against the oracle rather than specs
+named <code>SQLSEL_*</code> gives <strong>42 oracle-graded specs</strong>, and they are not the same
 set: <code>SQLMODE_SMOKE</code> and <code>EXPR_UNKNOWN_NAME</code> are oracle-graded without the <code>SQLSEL_</code> name, and
-<code>SQLSEL_PARALLEL</code> carries the name without the oracle -- its serial leg is its
-own oracle. The specs are <code>SQLSEL_ADVANCED_JOIN</code>, <code>SQLSEL_AGGREGATES</code>, <code>SQLSEL_BUFFER_VIS</code>, <code>SQLSEL_CASCADE</code>, <code>SQLSEL_COMMA_JOIN</code>, <code>SQLSEL_DATE_ARITH</code>, <code>SQLSEL_DERIVED</code>, <code>SQLSEL_DML</code>, <code>SQLSEL_DML_NULL</code>, <code>SQLSEL_DS_ROUND2</code>, <code>SQLSEL_INNER_JOIN</code>, <code>SQLSEL_JOIN_EDGES</code>, <code>SQLSEL_JOIN_FAMILY</code>, <code>SQLSEL_JOIN_KEYREAD</code>, <code>SQLSEL_JOIN_SUBQUERY</code>, <code>SQLSEL_LEFT_JOIN</code>, <code>SQLSEL_NULL_CASE</code>, <code>SQLSEL_ORDERBY</code>, <code>SQLSEL_PARALLEL</code>, <code>SQLSEL_PREDICATES</code>, <code>SQLSEL_QUALIFIER</code>, <code>SQLSEL_RANGE_SEEK</code>, <code>SQLSEL_SELECT_V1</code>, <code>SQLSEL_SEMI_ANTI</code>, <code>SQLSEL_SET_HASH</code>, <code>SQLSEL_SET_OPS</code>, <code>SQLSEL_STORED_NULL</code>, <code>SQLSEL_SUBQUERIES</code>, <code>SQLSEL_SUBQUERY_BOOL</code>, <code>SQLSEL_SUBQUERY_FILTER</code>, <code>SQLSEL_TEXT_SEEK</code>, <code>SQLSEL_WHERE_SEEK</code>, <code>SQLSEL_WINDOW</code> and <code>SQLSEL_WORKSPACE</code> -- the
+four carry the name without the oracle. <code>SQLSEL_PARALLEL</code> is graded against its
+own serial run; <code>SQLSEL_AGG_ALIAS</code>, <code>SQLSEL_DATE_RANGE_SEEK</code> and
+<code>SQLSEL_SQL_GAPS</code> are graded against answers written into the test. The specs are <code>SQLSEL_ADVANCED_JOIN</code>, <code>SQLSEL_AGGREGATES</code>, <code>SQLSEL_AGG_ALIAS</code>, <code>SQLSEL_BUFFER_VIS</code>, <code>SQLSEL_CASCADE</code>, <code>SQLSEL_COMMA_EDGES</code>, <code>SQLSEL_COMMA_JOIN</code>, <code>SQLSEL_DATE_ARITH</code>, <code>SQLSEL_DATE_RANGE_SEEK</code>, <code>SQLSEL_DERIVED</code>, <code>SQLSEL_DML</code>, <code>SQLSEL_DML_NULL</code>, <code>SQLSEL_DS_ROUND2</code>, <code>SQLSEL_EXACT_DECIMAL</code>, <code>SQLSEL_INNER_JOIN</code>, <code>SQLSEL_JOIN_EDGES</code>, <code>SQLSEL_JOIN_FAMILY</code>, <code>SQLSEL_JOIN_KEYREAD</code>, <code>SQLSEL_JOIN_ORDER</code>, <code>SQLSEL_JOIN_STREAM</code>, <code>SQLSEL_JOIN_SUBQUERY</code>, <code>SQLSEL_LEFT_JOIN</code>, <code>SQLSEL_LONG_DIGITS</code>, <code>SQLSEL_NULL_CASE</code>, <code>SQLSEL_ORDERBY</code>, <code>SQLSEL_PARALLEL</code>, <code>SQLSEL_PREDICATES</code>, <code>SQLSEL_QUALIFIER</code>, <code>SQLSEL_RANGE_SEEK</code>, <code>SQLSEL_SELECT_V1</code>, <code>SQLSEL_SEMI_ANTI</code>, <code>SQLSEL_SET_HASH</code>, <code>SQLSEL_SET_OPS</code>, <code>SQLSEL_SQL_GAPS</code>, <code>SQLSEL_STANDARD_SQL</code>, <code>SQLSEL_STORED_NULL</code>, <code>SQLSEL_SUBQUERIES</code>, <code>SQLSEL_SUBQUERY_BOOL</code>, <code>SQLSEL_SUBQUERY_FILTER</code>, <code>SQLSEL_TEXT_SEEK</code>, <code>SQLSEL_WHERE_SEEK</code>, <code>SQLSEL_WINDOW</code> and <code>SQLSEL_WORKSPACE</code> -- the
 <code>SQLSEL_*</code> entries of <code>kRegressionSpecs</code> in <code>src/cli/cmd_regression.cpp</code>. See
 <a href="/docs/engine/regression-and-proof-testing">Regression &#x26; Proof Testing</a> for the
 full registry.</p>
@@ -426,10 +732,10 @@ un-marks, <code>PACK</code> removes. Closer to a soft delete than SQL's</li>
 in SQLsel (<code>BEGIN</code> needs <code>SET MODE SQL</code>), single- or multi-table, and natively
 via <code>TABLE BUFFER ON</code>, <code>COMMIT</code>, <code>ROLLBACK</code>; both write a journal that is fsynced
 before any DBF byte moves</li>
-<li><code>EXPLAIN QUERY PLAN</code> - <strong>partial</strong>: there is no planner to explain, because
-access paths are chosen by the operator, not a cost model. What exists is
-reporting - SQLsel names its access path, and <code>GPS</code> shows physical record
-against logical row</li>
+<li><code>EXPLAIN QUERY PLAN</code> - <strong>partial</strong>: no statement shows a plan without running
+it. What exists is reporting - SQLsel names its access path and join order,
+<code>SET OPTIMIZE REPORT ON</code> says why no index was used, and <code>GPS</code> shows physical
+record against logical row</li>
 <li><code>GROUP BY</code> - <strong>supported</strong> (P4.6), with the aggregate family; blanks are skipped and the split is reported (R28)</li>
 <li><code>JOIN</code> - <strong>ships</strong>, the full family, alongside the three RelTalk forms. It is
 statement-scoped: the <code>ON</code> clause is declared per statement and <strong>does not
@@ -475,7 +781,9 @@ either is worth reporting.</p>
 this page to that artifact -- change the spec count, the command list, the alias
 set or the map's coverage in the engine without changing this page, and the
 build fails naming the sentence.</p>
-<p><strong>Derived from engine commit <code>55fd7073b</code> (2026-12-19).</strong></p>
+<p><strong>Derived from engine commit <code>d8c750b01</code> (2026-12-24).</strong></p>
+<p>The counts in the SQL standard section are the exception: they come from the
+2026-12-24 test run and change only when that run is repeated.</p>
 <p>A build runs on machines with no engine clone, so the generator does not make
 this page self-updating; it makes re-deriving one command against a checked-out
 engine tree, and the commit stamped above makes staleness visible without
@@ -484,6 +792,15 @@ reading a single fact. See
 the key policy.</p>
 <h2 id="page-history"><a class="no-underline" href="#page-history">Page history</a></h2>
 <ul>
+<li><strong>2026-12-24, later:</strong> a double-quoted column name is read as the column, so
+E031 is covered in full and the warning about it now names the older versions.</li>
+<li><strong>2026-12-24:</strong> added the comparison with the SQL standard's Core. The table
+and the index section were brought to the engine at <code>f8766a0b7</code>. The page had
+said quoted names and fractions of a second were not supported, and that an
+<code>OR</code> always scans; all three had changed since 2026-12-14. Added: exact
+decimals, division by zero as an error, <code>NULLIF</code>, <code>ESCAPE</code>, <code>||</code>, <code>INTERVAL</code>,
+the current date and time, views, key and rule checks on write, row locks,
+join order by estimate and the column copy.</li>
 <li><strong>2026-12-14:</strong> the "What it does" table and the index section were brought
 to the engine at <code>112ef0920</code>. The page had said single-table <code>WHERE</code> never
 uses an index and join chains are always nested-loop; both stopped being true
@@ -506,8 +823,8 @@ not about the code.</strong> The same day the map stopped denying <code>AUTOINCR
 which had shipped 2026-09-07.</li>
 <li><strong>2026-09-04:</strong> the <code>SQL</code> predicate scanner retired into <code>COUNT</code>.</li>
 <li><strong>2026-07-29:</strong> SQLsel became a supported surface.</li>
-</ul>3:["$","div",null,{"className":"min-w-0 flex-1","children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=52e3b113232a","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/?v=52e3b113232a","children":"Documentation"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs/engine/sqlsel-and-sql-conformance",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/engine/sqlsel-and-sql-conformance/?v=52e3b113232a","children":"SQLsel and SQL Conformance"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"SQLsel and SQL Conformance"}],["$","p",null,{"className":"mt-2 text-muted","children":"The SELECT surface x64base actually implements, verified against SQLite, with the gaps listed rather than glossed."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit [&_pre_code]:whitespace-pre-wrap","dangerouslySetInnerHTML":{"__html":"$6"},"children":null}]}],"$L7"]}]
+</ul>3:["$","div",null,{"className":"min-w-0 flex-1","children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=e6b567d9a62d","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/?v=e6b567d9a62d","children":"Documentation"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs/engine/sqlsel-and-sql-conformance",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/engine/sqlsel-and-sql-conformance/?v=e6b567d9a62d","children":"SQLsel and SQL Conformance"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"SQLsel and SQL Conformance"}],["$","p",null,{"className":"mt-2 text-muted","children":"What x64base's SQL query surface does, how much of the SQL standard's Core it covers, and the gaps, each one tested."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit [&_pre_code]:whitespace-pre-wrap","dangerouslySetInnerHTML":{"__html":"$6"},"children":null}]}],"$L7"]}]
 4:["$","script","script-0",{"src":"/_next/static/chunks/3xuq_c5klwj32.js","async":true}]
 5:["$","$L8",null,{"children":["$","$9",null,{"name":"Next.MetadataOutlet","children":"$@a"}]}]
-7:["$","div",null,{"className":"mt-10 flex flex-col gap-3 border-t border-border pt-6 text-sm md:flex-row md:items-center md:justify-between","children":[["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/engine/primary-keys/?v=52e3b113232a","children":["← ","Primary Keys"]}]}],["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/engine/error-codes/?v=52e3b113232a","children":["Error Codes"," →"]}]}]]}]
+7:["$","div",null,{"className":"mt-10 flex flex-col gap-3 border-t border-border pt-6 text-sm md:flex-row md:items-center md:justify-between","children":[["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/engine/primary-keys/?v=e6b567d9a62d","children":["← ","Primary Keys"]}]}],["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/engine/error-codes/?v=e6b567d9a62d","children":["Error Codes"," →"]}]}]]}]
 a:null
