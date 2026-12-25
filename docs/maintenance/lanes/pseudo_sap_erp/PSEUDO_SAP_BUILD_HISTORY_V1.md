@@ -299,6 +299,10 @@ checked their own weld, that percent taxes come out the same when worked out aga
 worked example gives Oregon's answer. 14 deliberate errors were each caught. All 63 tables load with their indexes, and x64base and
 SQLite agree on 49 of 49 questions about the company and 31 of 31 about the books. **Not yet run on Windows.**
 
+**Credit.** Research, estimates, scripts and text: Claude, an AI model made by Anthropic (`member.ai.claude`). The $25.69 and the
+account numbers came from Claude's work in section 12. Derald asked, on the same day, that AI agents be credited for the information
+we use; `PEOPLE.md` ends with who made what, and how the official sources were read.
+
 ## Next
 
 The next area to move to our own names: parts and stock. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
