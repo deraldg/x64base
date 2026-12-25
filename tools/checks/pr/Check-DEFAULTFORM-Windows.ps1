@@ -1,5 +1,6 @@
 # Windows check for AIF-201 D5 (wx): the default form and the Cascade app's
-# Tables menu. Owner go 2026-12-24 PT ("yes and yes", "begin"). Builds the
+# Tables menu, with editing in the form. Owner go 2026-12-24 PT ("yes and yes",
+# "begin"; then "yes add editing"). Builds the
 # Cascade app and the five tests of its data layer in the existing D:\code\ccode
 # build (Release; waits for other builds) and runs the tests. An open Cascade
 # app is left alone: it is then not rebuilt, and the summary says so.
@@ -24,10 +25,10 @@ $verdicts = [ordered]@{}
 try {
     & (Join-Path (Get-Location) 'tools\git\Sync-Development.ps1')
     git log --oneline -1
-    if (-not (Test-Path 'gui\uidef\uidef_form.cpp')) {
-        throw 'The default form PR is not merged into development yet (gui\uidef\uidef_form.cpp is missing). Merge it on GitHub, then run this script again.'
+    if (-not (Select-String -Path 'gui\uidef\uidef_form.cpp' -Pattern 'mark_editable' -Quiet)) {
+        throw 'Editing in the default form is not merged into development yet (gui\uidef\uidef_form.cpp has no mark_editable). Merge its PR on GitHub, then run this script again.'
     }
-    $verdicts['Default form PR present'] = 'PASS'
+    $verdicts['Default form with editing present'] = 'PASS'
 
     Write-Host 'Building the Cascade app and its tests (output in the runs log)...'
     $tests = @('uidef_form_test', 'uidef_grid_test', 'uidef_data_local_test', 'uidef_provider_test', 'uidef_two_client_test')
@@ -70,9 +71,9 @@ catch {
 }
 finally {
     Write-Host ''
-    Write-Host '==== Default form (Tables menu) check summary ===='
+    Write-Host '==== Default form (Tables menu, editing) check summary ===='
     foreach ($k in $verdicts.Keys) { Write-Host ('{0,-40} {1}' -f $k, $verdicts[$k]) }
-    Write-Host 'To look at it: .\cascade_app.run.ps1, then Tables, Open a table...'
+    Write-Host 'To look at it: .\cascade_app.run.ps1, then Tables, Open a table..., and type in a box under the rows'
     Write-Host "Full log: $transcript"
     Write-Host "Build + run log: $runLog"
     Stop-Transcript | Out-Null

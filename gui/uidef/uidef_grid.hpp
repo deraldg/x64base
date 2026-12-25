@@ -34,6 +34,7 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -97,6 +98,10 @@ void status_follow(wxFrame* frame);
 void edit_wire(wxListCtrl* grid, Cursor& cursor, int slot, int rows,
                wxButton* commit, wxButton* rollback, wxButton* add, wxButton* del,
                Provider& data);
+
+// Called after every time an edit, Commit, Roll back, Add or Delete on this
+// grid has read it again (after edit_wire): what stands beside the grid follows.
+void on_edited(wxListCtrl* grid, std::function<void()> changed);
 
 // Per-grid view options (DQ-0134, Workbench shared grids phase 2). All off by
 // default, so a generated grid looks as it always did.

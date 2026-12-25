@@ -340,6 +340,35 @@ void scenarios(const Scratch& s) {
     const std::string original = R.value(K, kField);
     std::cout << "row " << kKey << " = " << K << ", " << kField << " = '" << original << "'\n";
 
+    // S0b: editing in the default form. It has the app's one connection, so
+    // its changes and the app's own are one transaction, and each says so.
+    {
+        Step st("S0b A edits in a default form");
+        const auto t = A.p->open_table(kTable);
+        {
+            auto form = A.p->cursor(t.spec, t.slot, "");
+            form->page(500);
+            const auto n = A.p->row_of_key(t.slot, K);
+            check(!A.p->edit_begin(t.slot, n, kKey).editable, "S0b the key does not");
+            const auto f = A.p->edit_begin(t.slot, n, kField);
+            (void)A.p->edit_begin(1, A.row(K), kField);   // another window opens a cell meanwhile
+            check(f.editable, "S0b the cell opens: " + f.error + f.reason);
+            std::string said = A.p->edit_stage(t.slot, f, "Form A");
+            check(said.empty() && A.p->staged(t.slot).here == 1 && A.p->staged(1).here == 0 && A.p->staged(1).elsewhere == 1,
+                  "S0b staged by the form, seen from the app's own grid as elsewhere: " + said);
+            check(R.value(K, kField) == original, "S0b nobody else sees it yet");
+            said = A.p->edit_finish(t.slot, true);
+            check(R.value(K, kField) == "Form A" && A.p->staged(t.slot).here == 0, "S0b committed: " + said);
+            form->page(500);
+            const auto back = A.p->edit_begin(t.slot, A.p->row_of_key(t.slot, K), kField);
+            said = A.p->edit_stage(t.slot, back, original);
+            if (said.empty()) said = A.p->edit_finish(t.slot, true);
+            check(R.value(K, kField) == original, "S0b and put back: " + said);
+        }
+        A.p->close_table(t.slot);
+        A.refresh(); B.refresh();
+    }
+
     // S1: A stages an edit. Nobody else sees it until A commits.
     {
         Step st("S1 A stages an edit");

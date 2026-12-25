@@ -367,6 +367,11 @@ public:
     uidef::data::EditField edit_begin(int slot, std::uint64_t record, const std::string& field) override;
     std::string edit_stage(int slot, const uidef::data::EditField& field, const std::string& value) override;
     std::string edit_finish(int slot, bool commit) override;
+    uidef::data::Staged staged(int slot) override {
+        const auto it = staged_by_.find(slot);
+        const int here = it == staged_by_.end() ? 0 : it->second;
+        return {here, staged_ - here};
+    }
     uidef::data::EditField row_delete_begin(int slot, std::uint64_t record) override;
     std::string row_delete(int slot, const uidef::data::EditField& row) override;
     uidef::data::NewRow row_add_begin(int slot) override;
@@ -383,7 +388,7 @@ public:
     // BYE with edits staged: the server rolls them back (XWP 7.10).
     void close_all() override {
         if (staged_) say(std::to_string(staged_) + " staged edit(s) not committed; the server rolls them back");
-        staged_ = 0;
+        staged_ = 0; staged_by_.clear();
         client_.bye();
     }
     void shutdown() override {
@@ -409,13 +414,14 @@ private:
     bool writable_ = false;                      // read_only=0 accepted on a read_write database
     std::string read_only_reason_;
     int staged_ = 0;                             // UPDATEs and DELETEs in the open server transaction
+    std::map<int, int> staged_by_;               // the same, by the slot that staged them
     // The cell edit_begin read. `check` is the optimistic test (DQ-0047): the
     // field still holds what the grid showed, so a change someone else
     // committed since is refused, not overwritten. Empty for B, M, T and G.
     struct Begun { int slot = -1; std::uint64_t record = 0; std::string field, table, where, check, shown; char type = 'C'; };
-    Begun begun_;
+    std::map<int, Begun> begun_;                 // by slot: two windows can each have a cell open
     Begun doomed_;                               // the row row_delete_begin named
-    std::string stage(const std::string& sql);   // opens the transaction on the first staged change
+    std::string stage(int slot, const std::string& sql);   // opens the transaction on the first staged change
     static std::string busy(const xwp::client::Result& r);   // 40001 "lock exists" in words
     // Why an UPDATE/DELETE ... WHERE key AND check touched nothing: gone, or changed.
     std::string why_untouched(const Begun& b, const std::string& verb);
@@ -446,7 +452,7 @@ bool ServerCursor::cell(std::uint64_t n, const std::string& field, std::string& 
 
 uidef::data::EditField ServerProvider::edit_begin(int slot, std::uint64_t record, const std::string& field) {
     uidef::data::EditField f;
-    begun_ = Begun{};
+    begun_.erase(slot);
     if (!ensure()) { f.error = error_; return f; }
     const auto it = cursors_.find(slot);
     if (it == cursors_.end()) { f.error = "No grid is open for this table."; return f; }
@@ -477,32 +483,33 @@ uidef::data::EditField ServerProvider::edit_begin(int slot, std::uint64_t record
         return f;
     }
     f.editable = true;
-    begun_ = Begun{slot, record, name, table, kname + " = " + lit, still_holds(name, type, value), f.text, type};
+    begun_[slot] = Begun{slot, record, name, table, kname + " = " + lit, still_holds(name, type, value), f.text, type};
     return f;
 }
 
 std::string ServerProvider::edit_stage(int slot, const uidef::data::EditField& field, const std::string& value) {
-    if (begun_.slot != slot || begun_.record != field.record || upper(begun_.field) != upper(field.field_name))
+    const Begun begun = begun_[slot];
+    if (begun.slot != slot || begun.record != field.record || upper(begun.field) != upper(field.field_name))
         return "Open the cell again before changing it.";
     std::string lit, err;
-    if (!to_literal(begun_.type, value, lit, err)) return err;
+    if (!to_literal(begun.type, value, lit, err)) return err;
     if (!ensure()) return error_;
-    const std::string said = stage("UPDATE " + begun_.table + " SET " + begun_.field + " = " + lit +
-                                   " WHERE " + begun_.where + (begun_.check.empty() ? "" : " AND " + begun_.check));
-    if (said == "0") return why_untouched(begun_, "changed");
+    const std::string said = stage(slot, "UPDATE " + begun.table + " SET " + begun.field + " = " + lit +
+                                   " WHERE " + begun.where + (begun.check.empty() ? "" : " AND " + begun.check));
+    if (said == "0") return why_untouched(begun, "changed");
     return said;
 }
 
 // One staged statement. The first opens the server transaction (XWP 7.11).
 // "" when it touched a row, "0" when it touched none, else the message.
-std::string ServerProvider::stage(const std::string& sql) {
+std::string ServerProvider::stage(int slot, const std::string& sql) {
     if (staged_ == 0) {
         const auto off = client_.txn(xwp::Txn::AutocommitOff);
         if (!off.ok()) return "Could not start a transaction: " + off.message();
     }
     const auto r = client_.query(sql);
     for (const auto& n : r.notices) say(n.state + " " + n.message);
-    if (r.ok() && r.affected > 0) { staged_ += 1; return {}; }
+    if (r.ok() && r.affected > 0) { staged_ += 1; staged_by_[slot] += 1; return {}; }
     // A refused statement can end the whole server transaction (40001 "lock
     // exists; the transaction was rolled back": another app holds the table
     // while its own edits are staged). READY then says no transaction is open,
@@ -511,7 +518,7 @@ std::string ServerProvider::stage(const std::string& sql) {
     // (measured by uidef_two_client_test S2c, metadata viewer M5c).
     if (!r.ok() && r.transport.empty() && staged_ > 0 && !r.in_transaction) {
         const int lost = staged_;
-        staged_ = 0;
+        staged_ = 0; staged_by_.clear();
         const auto on = client_.txn(xwp::Txn::AutocommitOn);
         if (!on.ok()) say("autocommit on: " + on.message());
         return busy(r) + " The server rolled back this connection's transaction, so the " + std::to_string(lost) +
@@ -559,7 +566,7 @@ std::string ServerProvider::edit_finish(int, bool commit) {
     if (staged_ == 0) return "Nothing is staged.";
     const int n = staged_;
     const auto r = client_.txn(commit ? xwp::Txn::Commit : xwp::Txn::Rollback);
-    staged_ = 0;
+    staged_ = 0; staged_by_.clear();
     const auto on = client_.txn(xwp::Txn::AutocommitOn);
     if (!r.ok()) return std::string(commit ? "Commit" : "Rollback") + " failed: " + r.message();
     if (!on.ok()) say("autocommit on: " + on.message());
@@ -616,7 +623,7 @@ std::string ServerProvider::row_delete(int slot, const uidef::data::EditField& r
     if (!ensure()) return error_;
     const Begun b = doomed_;
     doomed_ = Begun{};
-    const std::string said = stage("DELETE FROM " + b.table + " WHERE " + b.where +
+    const std::string said = stage(slot, "DELETE FROM " + b.table + " WHERE " + b.where +
                                    (b.check.empty() ? "" : " AND " + b.check));
     if (said == "0") return why_untouched(b, "changed");
     return said;

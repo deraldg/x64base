@@ -100,6 +100,7 @@ struct Edit {
     Provider* data;
     int col = -1;
     int guess = -1;
+    std::function<void()> changed;   // on_edited
 };
 std::vector<std::unique_ptr<Edit>> g_edits;
 
@@ -212,6 +213,7 @@ void edit_refill(Edit& e, long keep_row) {
         e.grid->SetItemState(keep_row, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
         e.grid->EnsureVisible(keep_row);
     }
+    if (e.changed) e.changed();
 }
 
 void edit_say(wxWindow* w, const std::string& text) {
@@ -320,6 +322,7 @@ void row_add(Edit& e) {
     top->Add(dlg.CreateStdDialogButtonSizer(wxOK | wxCANCEL), 0, wxEXPAND | wxALL, 8);
     dlg.SetSizerAndFit(top);
     dress(&dlg);
+    if (!boxes.empty()) boxes.front()->SetFocus();   // type at once
     for (;;) {
         if (dlg.ShowModal() != wxID_OK) return;
         std::vector<std::pair<std::string, std::string>> values;
@@ -327,7 +330,10 @@ void row_add(Edit& e) {
             values.emplace_back(nr.fields[i], std::string(boxes[i]->GetValue().utf8_str()));
         std::string key;
         const std::string err = data.row_add(e.slot, values, key);
-        if (!err.empty()) { edit_say(&dlg, err); continue; }
+        // Over the grid's window: the dialog is hidden between two ShowModal()
+        // calls, and a message over a hidden window brings the app's main
+        // window in front of the one the grid is in.
+        if (!err.empty()) { edit_say(e.grid, err); continue; }
         edit_refill(e, -1);
         const auto n = data.row_of_key(e.slot, key);
         for (long i = 0; n && i < e.grid->GetItemCount(); ++i)
@@ -709,6 +715,10 @@ void edit_wire(wxListCtrl* grid, Cursor& s, int slot, int rows,
                 edit_refill(*e, e->grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED));
             });
         });
+}
+
+void on_edited(wxListCtrl* grid, std::function<void()> changed) {
+    for (auto& e : g_edits) if (e->grid == grid) e->changed = changed;
 }
 
 Cursor& bind(wxListCtrl* grid, std::unique_ptr<Cursor> cursor, std::size_t max_rows,

@@ -11,10 +11,19 @@ version; the engine inside it keeps its own ("beta 1.e").
   table..." (Ctrl+T) lists every table in the database and opens a form for the
   one you pick, also for a table no screen was designed for. The rows are on
   top, 200 at a time, and the selected row is below with its captions, formats,
-  help and whole memos. It is read-only and works in-process and with -Server;
+  help and whole memos. It works in-process and with -Server;
   over a server it reaches the first 5,000 rows of a table and says so. Nothing
   is generated or rebuilt: the form is made from the table's own description
   (DESCRIBE). The designed screens are unchanged.
+- Editing in those forms (owner 2026-12-24: "yes add editing"): type in a box
+  under the rows, or double-click a cell. Leaving the box stages the value;
+  Enter goes to the next field, Esc puts the old value back. Add row, Delete
+  row, Commit edits and Roll back are the designed screens'. A value the table
+  refuses stays in its box with the reason. Greyed boxes cannot be changed (the
+  key, for one). Closing the form, or the app, with changes not written asks
+  what to do with them. Over a server all windows share one transaction, so
+  Commit edits in one writes what the others staged too, and the form says so.
+- Add row starts with the cursor in the first box, on the designed screens too.
 - Add row marks the fields that need a value with `*` and shows a field's
   default in its empty box (in-process mode; a server does not send the rules).
   A missing value is refused in one plain sentence. The message after Commit

@@ -167,6 +167,7 @@ public:
     std::string edit_finish(int slot, bool commit) override {
         return m_->run([&] { return inner_.edit_finish(slot, commit); });
     }
+    uidef::data::Staged staged(int slot) override { return m_->run([&] { return inner_.staged(slot); }); }
 
     uidef::data::EditField row_delete_begin(int slot, std::uint64_t record) override {
         return m_->run([&] { return inner_.row_delete_begin(slot, record); });
