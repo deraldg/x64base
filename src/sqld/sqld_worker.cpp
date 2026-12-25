@@ -13,8 +13,10 @@
 // whole life (S-a, process per connection), so the session, the identity principal and
 // every engine global are this connection's alone.
 #include "sqld_worker.hpp"
+#include "sqld_text.hpp"
 #include "sqld_values.hpp"
 #include "sqld_version.hpp"
+#include "sqlsel/dml_context.hpp"
 #include "sqlsel/interrupt.hpp"   // DQ-0051: the engine's stop flag
 #include <sodium.h>
 
@@ -276,6 +278,7 @@ private:
 
     int handshake();
     int serve();
+    std::string table_text(const std::string& sql, const std::string& verb) const;
     bool on_query(const xwp::Query& q);
     bool on_fetch(const xwp::Fetch& f);
     bool on_meta(const xwp::Meta& m);
@@ -518,6 +521,15 @@ int Conversation::serve() {
     }
 }
 
+// The statement with the accented text it searches for as the tables' bytes
+// (sqld_text.hpp). What an INSERT or a SET list stores is on_dml's.
+std::string Conversation::table_text(const std::string& sql, const std::string& verb) const {
+    if (verb == "INSERT" || std::none_of(sql.begin(), sql.end(), [](char c) { return static_cast<unsigned char>(c) > 0x7F; }))
+        return sql;
+    const auto page = session_->statement_page(sql).value_or(xbase::codepage::TablePage{});
+    return text::for_tables(sql, page, verb == "UPDATE" ? text::where_at(sql) : 0);
+}
+
 bool Conversation::on_query(const xwp::Query& q) {
     ++statements_;
     st_ = Statement{};
@@ -546,7 +558,7 @@ bool Conversation::on_query(const xwp::Query& q) {
     }
     sqlsel::SelectResult r;
     try {
-        r = session_->execute_select(q.sql);
+        r = session_->execute_select(table_text(q.sql, verb));
     } catch (const x64odbc::Error& e) {
         done_log(std::string("sqlstate=") + session_sqlstate(e.code));
         return send_error(q.stmt_id, session_sqlstate(e.code), e.what()) && ready();
@@ -653,7 +665,19 @@ bool Conversation::on_dml(const xwp::Query& q, const std::string& verb,
     if (want_keys) dottalk::rowkeys::minted_rows_arm();
     sqlsel::StatementResult r;
     try {
-        r = session_->execute_dml(q.sql);
+        // Accented text to store: the engine turns it into the column's bytes. The nonce
+        // keeps a client from naming a token in its own SQL.
+        unsigned char nonce[12];
+        randombytes_buf(nonce, sizeof nonce);
+        char hex[sizeof nonce * 2 + 1];
+        const std::string prefix = std::string("\x1F" "x64wtext:") + sodium_bin2hex(hex, sizeof hex, nonce, sizeof nonce) + ":";
+        std::vector<std::string> stored;
+        std::string sql = table_text(q.sql, verb);
+        if (verb != "DELETE") sql = text::for_storing(sql, verb, [&](std::size_t i) { return sqlsel::wide_text_token(prefix, i); }, stored);
+        std::vector<sqlsel::WideTextValue> wide;
+        for (auto& s : stored) wide.push_back({std::move(s), {}, false});
+        const sqlsel::WideTextScope scope(stored.empty() ? std::string() : prefix, std::move(wide));
+        r = session_->execute_dml(sql);
     } catch (const x64odbc::Error& e) {
         return refuse_stmt(session_sqlstate(e.code), e.what());
     } catch (const std::exception& e) {

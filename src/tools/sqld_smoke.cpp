@@ -29,6 +29,7 @@
 #include "cdx/cdx.hpp"                  // XWP 1.4: a CDX tag directory for META kind 4
 #include "xbase/formats/cdx.gen.hpp"
 #include "xwp/xwp_net.hpp"
+#include "sqld_text.hpp"
 #include "sqld_values.hpp"
 #include "dottalk/version.hpp"   // the server's version label, same rule as the engine's
 
@@ -50,6 +51,7 @@
 #include <random>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 #ifdef _WIN32
@@ -238,6 +240,60 @@ bool has_state(const std::optional<xwp::Error>& e, const char* state) { return e
 
 // ------------------------------------------------------------------ value mapping
 
+// AIF-196: accented text in a statement, as the bytes of the tables it names.
+void text_checks() {
+    using namespace sqld::text;
+    xbase::codepage::TablePage win;                        // 1252, no override
+    xbase::codepage::TablePage dos; dos.page = 850; dos.source = xbase::codepage::Source::Header;
+    xbase::codepage::TablePage forced; forced.page = 1250; forced.source = xbase::codepage::Source::Override;
+    const std::string w = "'Zo\xEB'", d = "'Zo\x89'", u = "'Zo\xC3\xAB'";
+    const auto is = [](const std::string& got, const std::string& want, const char* what) {
+        check(got == want, std::string("accented text: ") + what + (got == want ? "" : " (got " + got + ")"));
+    };
+    const std::string q = "SELECT * FROM t WHERE ";
+    is(for_tables(q + "N = 'Zoe'", win), q + "N = 'Zoe'", "plain ASCII is untouched");
+    is(for_tables(q + "N = " + u, win), q + "N  IN (" + w + ", " + u + ")", "= asks for both forms");
+    is(for_tables(q + "N = " + u, dos), q + "N  IN (" + d + ", " + u + ")", "= in a DOS 850 table");
+    is(for_tables(q + "N <> " + u + " AND ID=1", win), q + "N  NOT IN (" + w + ", " + u + ") AND ID=1", "<> excludes both forms");
+    is(for_tables(q + "N != " + u, win), q + "N  NOT IN (" + w + ", " + u + ")", "!= excludes both forms");
+    is(for_tables(q + "N IN ('Ann', " + u + ")", win), q + "N IN ('Ann', " + w + ", " + u + ")", "an IN list gets both forms");
+    is(for_tables(q + "N LIKE " + u, win), q + "(N LIKE " + w + " OR N LIKE " + u + ")", "LIKE");
+    is(for_tables(q + "ID=1 AND t.N NOT LIKE " + u, win), q + "ID=1 AND (t.N NOT LIKE " + w + " AND t.N NOT LIKE " + u + ")", "NOT LIKE");
+    is(for_tables(q + "N = ('O' + CHR(39) + " + u + ")", win),
+       q + "N  IN (('O' + CHR(39) + " + w + "), ('O' + CHR(39) + " + u + "))", "a value a driver wrote in pieces");
+    is(for_tables(q + "N >= " + u, dos), q + "N >= " + d, ">= takes the page's bytes");
+    is(for_tables(q + "N >= " + u, win), q + "N >= " + u, ">= in a 1252 table stays as sent");
+    is(for_tables(q + "N >= '\xC5\x81'", forced), q + "N >= '\xA3'", ">= under a .cpg override");
+    is(for_tables(q + "N = '\xE6\x97\xA5'", win), q + "N = '\xE6\x97\xA5'", "a character the page does not have stays UTF-8");
+    // What a statement stores: a token for each whole accented value.
+    const auto stores = [&](const std::string& sql, const char* verb, const std::string& want, std::vector<std::string> texts, const char* what) {
+        std::vector<std::string> got;
+        const std::string out = for_storing(sql, verb, [](std::size_t i) { return "\x1Fp:" + std::to_string(i) + "\x1F"; }, got);
+        is(out, want, what);
+        check(got == texts, std::string("accented text: the values of ") + what);
+    };
+    const std::string zoe = "Zo\xC3\xAB", t0 = "(CHR(31) + 'p:0' + CHR(31))", t1 = "(CHR(31) + 'p:1' + CHR(31))";
+    stores("INSERT INTO t (N, M) VALUES (" + u + ", ('O' + CHR(39) + " + u + ")), ('a', 'b')", "INSERT",
+           "INSERT INTO t (N, M) VALUES (" + t0 + ", " + t1 + "), ('a', 'b')", {zoe, "O'" + zoe}, "an INSERT");
+    stores("INSERT INTO t (N) VALUES (" + u + ")", "INSERT", "INSERT INTO t (N) VALUES (" + t0 + ")", {zoe}, "a one-column INSERT");
+    stores("INSERT INTO t (N) VALUES ('O''" + zoe + "\\\\')", "INSERT", "INSERT INTO t (N) VALUES (" + t0 + ")", {"O'" + zoe + "\\"}, "doubled quotes and backslashes");
+    stores("UPDATE t SET N = " + u + ", M = " + u + " WHERE N = " + u, "UPDATE",
+           "UPDATE t SET N = " + t0 + ", M = " + t1 + " WHERE N = " + u, {zoe, zoe}, "an UPDATE");
+    stores("UPDATE t SET N = " + u, "UPDATE", "UPDATE t SET N = " + t0, {zoe}, "an UPDATE without WHERE");
+    for (const std::string& same : {"UPDATE t SET N = UPPER(" + u + ")", "UPDATE t SET N = " + u + " || N", "UPDATE t SET N = CASE WHEN M = " + u + " THEN 'a' END"})
+        stores(same, "UPDATE", same, {}, "an expression, left as sent");
+    const std::string copy = "INSERT INTO t (N) SELECT " + u + ", N FROM s";
+    stores(copy, "INSERT", copy, {}, "an INSERT .. SELECT, left as sent");
+    is(for_tables("SELECT N AS \"Pr\xC3\xA9nom\" FROM t", dos), "SELECT N AS \"Pr\xC3\xA9nom\" FROM t", "a quoted name is no value");
+    is(for_tables("SELECT " + u + ", (" + u + ") FROM (SELECT " + u + " AS X FROM t WHERE N = " + u + ") s WHERE X >= " + u + " ORDER BY " + u, dos),
+       "SELECT " + u + ", (" + u + ") FROM (SELECT " + u + " AS X FROM t WHERE N  IN (" + d + ", " + u + ")) s WHERE X >= " + d + " ORDER BY " + u,
+       "column lists and ORDER BY stay as sent");
+    is(for_tables(q + "N = 'Zo\xC3\xAB", win), q + "N = 'Zo\xC3\xAB", "an unclosed quote is left for the parser");
+    const std::string up = "UPDATE t SET N = 'where " + u.substr(1) + " WHERE N = " + u;
+    is(for_tables(up, win, where_at(up)), "UPDATE t SET N = 'where " + u.substr(1) + " WHERE N  IN (" + w + ", " + u + ")",
+       "an UPDATE's stored value is left alone");
+}
+
 void value_checks() {
     using namespace sqld::values;
     std::string d;
@@ -299,6 +355,7 @@ int main(int argc, char** argv) {
 #endif
     const std::string exe = argv[1];
     value_checks();
+    text_checks();
 
     std::random_device rd;
     const fs::path root = fs::temp_directory_path() / ("sqld_smoke_" + std::to_string(rd()) + std::to_string(rd()));
@@ -354,6 +411,7 @@ int main(int argc, char** argv) {
         page("forced", 0x03, "\xA3\xF3" "d\x9F", "1250");
         std::string big(200000, 'x');
         for (std::size_t i = 0; i < big.size(); i += 1000) big[i] = static_cast<char>('A' + (i / 1000) % 26);
+        big.replace(0, 5, "caf\xC3\xA9");   // memo text is UTF-8 in every table
         memo_table(db, "notes", big);
         table(db / "blankd.dbf", {{"ID", 'N', 4, 0}, {"D", 'D', 8, 0}}, {{"1", "20260101"}, {"2", ""}});
         table(db / "moments.dbf", {{"ID", 'N', 4, 0}, {"MOMENT", 'T', 8, 0}},
@@ -428,6 +486,22 @@ int main(int argc, char** argv) {
             xbase::DbArea a; a.open((dbrw / "pay.dbf").string());
             std::string err;
             check(a.setFieldPrimaryDurable(1, true, &err), "stamp writable PAY.ID primary: " + err);
+        }
+        // AIF-196: what a write stores, by page and in a memo.
+        for (const auto& [name, header, cpg] : {std::tuple<const char*, int, const char*>{"wdos", 0x02, nullptr}, {"wforced", 0x03, "1250"}}) {
+            const fs::path p = dbrw / (std::string(name) + ".dbf");
+            table(p, {{"ID", 'N', 6, 0}, {"NAME", 'C', 12, 0}}, {{"1", "Ann"}});
+            { std::fstream f(p, std::ios::in | std::ios::out | std::ios::binary); f.seekp(29); f.put(static_cast<char>(header)); }
+            if (cpg) std::ofstream(dbrw / (std::string(name) + ".cpg"), std::ios::binary) << cpg;
+            xbase::DbArea a; a.open(p.string());
+            std::string err;
+            check(a.setFieldPrimaryDurable(1, true, &err), std::string("stamp ") + name + ".ID primary: " + err);
+        }
+        memo_table(dbrw, "wmemo", "first");
+        {
+            xbase::DbArea a; a.open((dbrw / "wmemo.dbf").string());
+            std::string err;
+            check(a.setFieldPrimaryDurable(1, true, &err), "stamp WMEMO.ID primary: " + err);
         }
         table(dbrw / "nokey.dbf", {{"ID", 'N', 6, 0}, {"NAME", 'C', 12, 0}}, {{"1", "Kim"}});
 
@@ -557,6 +631,31 @@ int main(int argc, char** argv) {
                 }
                 auto forced = c.query("SELECT NAME FROM forced");
                 check(forced.rows.size() == 1 && forced.rows[0][0].text == "\xC5\x81\xC3\xB3" "d\xC5\xBA", "text by the .cpg override");
+                // AIF-196: a search finds the row whichever bytes the table holds.
+                const auto found = [&](const std::string& from, const char* want) {
+                    auto a = c.query("SELECT COUNT(*) FROM " + from);
+                    const bool ok = a.rows.size() == 1 && (a.rows[0][0].text == want || std::to_string(a.rows[0][0].i) == want);
+                    check(ok, "accented search: " + from + " counts " + want + (a.error ? " (" + a.error->state + " " + a.error->message + ")" : std::string()));
+                };
+                found("cust WHERE NAME = 'Zo\xC3\xAB'", "1");
+                found("cust WHERE NAME = ('Zo' + '\xC3\xAB')", "1");
+                found("cust WHERE NAME <> 'Zo\xC3\xAB'", "2");
+                found("cust WHERE NAME IN ('Ann', 'Zo\xC3\xAB')", "2");
+                found("cust WHERE NAME LIKE '%\xC3\xAB%'", "1");
+                found("cust WHERE NAME NOT LIKE '%\xC3\xAB%'", "2");
+                found("cust WHERE NAME = '\xE6\x97\xA5'", "0");
+                for (const std::string t : {"dos", "utf"}) {
+                    found(t + " WHERE NAME = 'Guaran\xC3\xA1'", "1");
+                    found(t + " WHERE NAME <> 'Guaran\xC3\xA1'", "0");
+                    found(t + " WHERE NAME LIKE 'Guaran\xC3\xA1%'", "1");
+                }
+                for (const char* t : {"cust WHERE ID = 2", "dos", "utf", "forced"}) {
+                    auto a = c.query(std::string("SELECT 'Zo\xC3\xAB', NAME FROM ") + t);
+                    check(a.rows.size() == 1 && a.rows[0][0].text == "Zo\xC3\xAB",
+                          std::string("an accented constant comes back as sent: ") + t + (a.rows.empty() ? "" : " (got " + a.rows[0][0].text + ")"));
+                }
+                found("forced WHERE NAME = '\xC5\x81\xC3\xB3" "d\xC5\xBA'", "1");
+                found("notes WHERE NOTES LIKE 'caf\xC3\xA9%'", "1");
                 auto r = c.query("SELECT ID, NAME, BORN, ACTIVE, AMT FROM cust ORDER BY ID");
                 check(r.ready && r.rows.size() == 2 && r.complete && r.complete->more == 1, "first batch is 2 rows, more=1");
                 check(r.cols.size() == 5 && r.cols[0].jdbc_type == xwp::jdbc::BIGINT && r.cols[1].jdbc_type == xwp::jdbc::CHAR &&
@@ -789,6 +888,34 @@ int main(int argc, char** argv) {
                         v.bye();
                     }
                 }
+                // AIF-196: UPDATE and DELETE reach the rows an accented search finds, and no other.
+                c.query("UPDATE cust SET NAME = 'Zo\xC3\xAB' WHERE ID = 1");
+                auto acc = c.query("UPDATE cust SET NAME = 'Anna' WHERE NAME = 'Zo\xC3\xAB' AND ID = 1");
+                check(acc.ready && !acc.error && acc.complete && acc.complete->rows_sent == 1 && name_of(1) == "Anna",
+                      "UPDATE .. WHERE an accented name changes its row" + (acc.error ? " (" + acc.error->state + " " + acc.error->message + ")" : std::string()));
+                auto accd = c.query("DELETE FROM cust WHERE NAME = 'Zo\xC3\xAB' AND ID = 1");
+                check(accd.ready && !accd.error && accd.complete && accd.complete->rows_sent == 0 && name_of(1) == "Anna",
+                      "DELETE .. WHERE an accented name leaves other rows");
+                // What is stored is the table's page, or UTF-8 in a memo.
+                const auto holds = [&](const char* file, const std::string& bytes) {
+                    std::ifstream f(dbrw / file, std::ios::binary);
+                    const std::string all((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+                    return all.find(bytes) != std::string::npos;
+                };
+                const auto wrote = [&](const std::string& sql, const char* file, const std::string& bytes) {
+                    auto w = c.query(sql);
+                    check(w.ready && !w.error && w.complete && w.complete->rows_sent == 1 && holds(file, bytes),
+                          std::string("stored in the table's own page: ") + file + (w.error ? " (" + w.error->state + " " + w.error->message + ")" : std::string()));
+                };
+                wrote("UPDATE cust SET NAME = 'Ren\xC3\xA9' WHERE ID = 1", "cust.dbf", "Ren\xE9 ");
+                check(name_of(1) == "Ren\xC3\xA9", "the stored name reads back");
+                wrote("UPDATE wdos SET NAME = ('O' + CHR(39) + 'Ren\xC3\xA9') WHERE ID = 1", "wdos.dbf", "O'Ren\x82 ");
+                wrote("UPDATE wforced SET NAME = '\xC5\x81\xC3\xB3" "d\xC5\xBA' WHERE ID = 1", "wforced.dbf", "\xA3\xF3" "d\x9F ");
+                wrote("INSERT INTO wdos (NAME) VALUES ('\xC3\x85sa')", "wdos.dbf", "\x8Fsa ");
+                wrote("UPDATE wmemo SET NOTES = 'Ren\xC3\xA9 \xE6\x97\xA5' WHERE ID = 1", "wmemo.dtx", "Ren\xC3\xA9 \xE6\x97\xA5");
+                auto lacks = c.query("UPDATE cust SET NAME = '\xE6\x97\xA5' WHERE ID = 1");
+                check(lacks.ready && has_state(lacks.error, "22018") && name_of(1) == "Ren\xC3\xA9",
+                      "a character the page lacks -> 22018, nothing written (" + (lacks.error ? lacks.error->state + " " + lacks.error->message : std::string("no error")) + ")");
                 c.query("UPDATE cust SET NAME = 'Anna' WHERE ID = 1");
                 auto pku = c.query("UPDATE cust SET ID = 7 WHERE ID = 1");
                 check(pku.ready && pku.error.has_value(), "UPDATE of the primary key itself is refused (" +
@@ -898,6 +1025,79 @@ int main(int argc, char** argv) {
                 auto on = c.txn(xwp::Txn::AutocommitOn);
                 check(on.ready && !on.error && on.ready_state == 'I', "TXN autocommit on -> READY idle");
                 check(name_of(3) == "Bo", "autocommit on committed the open UPDATE");
+                c.bye();
+            }
+            {
+                // AIF-196: accented saves inside a transaction, as cascade_app's Commit and
+                // Rollback send them. The files are read once the transaction has ended.
+                const std::string rene = "Ren\xC3\xA9", zoe = "Zo\xC3\xAB";
+                Client c;
+                check(c.hello(port, "rw", {{"read_only", "0"}}) && c.auth("member.ai.sqldsmoke", tok_ok), "a writer connects for accented transactions");
+                const auto bytes = [&](const char* file) {
+                    std::ifstream f(dbrw / file, std::ios::binary);
+                    return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+                };
+                const auto holds = [&](const char* file, const std::string& b) { return bytes(file).find(b) != std::string::npos; };
+                const auto staged = [&](const std::string& sql, const char* what) {
+                    auto u = c.query(sql);
+                    check(u.ready && !u.error && u.ready_state == 'T' && u.complete && u.complete->rows_sent == 1,
+                          std::string("staged: ") + what + (u.error ? " (" + u.error->state + " " + u.error->message + ")" : std::string()));
+                };
+                const auto end = [&](std::uint8_t op, const char* what) {
+                    auto e = c.txn(op);
+                    check(e.ready && !e.error && e.ready_state == 'I', std::string(what) + (e.error ? " (" + e.error->state + " " + e.error->message + ")" : std::string()));
+                };
+                const std::string set1 = "UPDATE cust SET NAME = '" + rene + "' WHERE ID = 1";
+                const std::string dos1 = "UPDATE wdos SET NAME = '" + zoe + "' WHERE ID = 1";
+                const std::string memo1 = "UPDATE wmemo SET NOTES = 'tx " + zoe + "' WHERE ID = 1";
+                const std::string ins = "INSERT INTO wdos (NAME) VALUES ('tx" + rene + "')";
+                const auto memo_of = [&]() -> std::string {
+                    Client v;
+                    if (!v.hello(port, "rw") || !v.auth("member.ai.sqldsmoke", tok_ok)) return "?";
+                    auto r = v.query("SELECT NOTES FROM wmemo WHERE ID = 1");
+                    v.bye();
+                    return r.rows.size() == 1 ? r.rows[0][0].text : std::string("?");
+                };
+                const std::string name_was = name_of(1), memo_was = memo_of(), cust_was = bytes("cust.dbf"), dos_was = bytes("wdos.dbf");
+                c.txn(xwp::Txn::AutocommitOff);
+
+                staged(set1, "Windows-1252 UPDATE"); staged(dos1, "DOS 850 UPDATE");
+                staged(memo1, "memo UPDATE"); staged(ins, "DOS 850 INSERT");
+                check(name_of(1) == name_was, "another connection does not see the staged name");
+                end(xwp::Txn::Rollback, "rollback of accented saves");
+                check(name_of(1) == name_was && memo_of() == memo_was && bytes("cust.dbf") == cust_was && bytes("wdos.dbf") == dos_was,
+                      "a rollback leaves the tables byte for byte, and the memo, as they were");
+
+                staged(set1, "Windows-1252 UPDATE"); staged(dos1, "DOS 850 UPDATE");
+                staged(memo1, "memo UPDATE"); staged(ins, "DOS 850 INSERT");
+                end(xwp::Txn::Commit, "commit of accented saves");
+                check(name_of(1) == rene && holds("cust.dbf", "Ren\xE9 "), "committed in the Windows-1252 table's page");
+                check(holds("wdos.dbf", "Zo\x89 ") && holds("wdos.dbf", "txRen\x82 "), "committed in the DOS 850 table's page, UPDATE and INSERT");
+                check(memo_of() == "tx " + zoe, "committed in the memo as UTF-8");
+
+                // A refused character stops its own statement; the edits around it stay staged.
+                const std::string two_was = name_of(2);
+                staged("UPDATE cust SET NAME = '" + zoe + "' WHERE ID = 1", "an edit before the refusal");
+                auto no = c.query("UPDATE cust SET NAME = '\xE6\x97\xA5' WHERE ID = 2");
+                check(no.ready && has_state(no.error, "22018") && no.ready_state == 'T',
+                      std::string("a refused character inside a transaction -> 22018, still open (") + static_cast<char>(no.ready_state) + " " + (no.error ? no.error->state + " " + no.error->message : std::string("no error")) + ")");
+                staged("UPDATE cust SET NAME = '" + rene + "' WHERE ID = 3", "an edit after the refusal");
+                end(xwp::Txn::Commit, "commit after a refusal");
+                check(name_of(1) == zoe && name_of(2) == two_was && name_of(3) == rene, "the commit saved the two good edits and not the refused one");
+
+                staged("UPDATE cust SET NAME = 'Gone' WHERE ID = 1", "an edit before the refusal");
+                auto no2 = c.query("UPDATE cust SET NAME = '\xE6\x97\xA5' WHERE ID = 2");
+                check(has_state(no2.error, "22018"), "refused again");
+                end(xwp::Txn::Rollback, "rollback after a refusal");
+                check(name_of(1) == zoe && name_of(2) == two_was, "the rollback undid the edit before the refusal");
+
+                // cascade_app finds the row again by its old values.
+                staged("UPDATE cust SET NAME = 'Anna' WHERE ID = 1 AND NAME = '" + zoe + "'", "an edit that checks the old accented value");
+                staged("UPDATE cust SET NAME = '" + rene + "' WHERE ID = 1 AND NAME = 'Anna'", "a second edit of the staged row");
+                end(xwp::Txn::Commit, "commit of edits checked by old value");
+                check(name_of(1) == rene, "the last edit won");
+                c.query("UPDATE cust SET NAME = 'Bo' WHERE ID = 3");
+                end(xwp::Txn::AutocommitOn, "autocommit back on");
                 c.bye();
             }
             {

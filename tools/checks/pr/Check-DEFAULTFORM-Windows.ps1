@@ -1,7 +1,7 @@
 # Windows check for AIF-201 D5 (wx): the default form and the Cascade app's
 # Tables menu, with editing in the form. Owner go 2026-12-24 PT ("yes and yes",
 # "begin"; then "yes add editing"). Builds the
-# Cascade app and the five tests of its data layer in the existing D:\code\ccode
+# Cascade app (with the row colors of uidef_grid.cpp) and the five tests of its data layer in the existing D:\code\ccode
 # build (Release; waits for other builds) and runs the tests. An open Cascade
 # app is left alone: it is then not rebuilt, and the summary says so.
 # The server test uses the x64base_sqld and dottalkpp already in the build, on a
@@ -29,6 +29,10 @@ try {
         throw 'Editing in the default form is not merged into development yet (gui\uidef\uidef_form.cpp has no mark_editable). Merge its PR on GitHub, then run this script again.'
     }
     $verdicts['Default form with editing present'] = 'PASS'
+    if (-not (Select-String -Path 'gui\uidef\uidef_grid.cpp' -Pattern 'band_colour' -Quiet)) {
+        throw 'The row colors are not merged into development yet (gui\uidef\uidef_grid.cpp has no band_colour). Merge their PR on GitHub, then run this script again.'
+    }
+    $verdicts['Row colors present'] = 'PASS'
 
     Write-Host 'Building the Cascade app and its tests (output in the runs log)...'
     $tests = @('uidef_form_test', 'uidef_grid_test', 'uidef_data_local_test', 'uidef_provider_test', 'uidef_two_client_test')

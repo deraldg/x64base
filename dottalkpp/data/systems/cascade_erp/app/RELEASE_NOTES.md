@@ -17,6 +17,10 @@ version; the engine inside it keeps its own ("beta 1.e").
     without breaking the menu. A wrong id makes the checker print them all. A
     Target that is a caption, as in the first menu table, still works and gets a
     note.
+- Clearer row colors (owner 2026-12-24: the two shades were "very faded and
+  hard to differentiate"): every second row of a grid is pale green, on the
+  detail grids too, the selected row is also bold, and a box that cannot be
+  typed in is a darker grey. The ArcticTalk Workbench's grids get the same.
 - The menu is a table (GUI app harness step 1; owner go 2026-12-24). File,
   Edit, View and Help come from `CASCADE_App_Menu`, one row per item, read each
   time the app starts: change a row, start the app again, and the menu has
