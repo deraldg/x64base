@@ -12,7 +12,7 @@
 # With no App_ID it lists the apps. Needs a root build with the Workbench on and
 # LMDB indexes:
 #   cmake -S . -B build-wb -DDOTTALK_BUILD_UIDEF_WORKBENCH=ON -DDOTTALK_INDEX_MODE=LMDB
-#   cmake --build build-wb --target dottalkpp house_app cascade_app foxpro_app
+#   cmake --build build-wb --target dottalkpp house_app cascade_app sap_app foxpro_app
 # --reset moves the old copy aside (data.old-<stamp>); nothing is deleted.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -66,7 +66,9 @@ if [[ ! -d "$DBF" ]]; then
     mkdir -p "$DATA/schemas"
     printf '%s\n' "SET PATH DBF $DBF" "SET PATH INDEXES $DBF" "SET PATH LMDB $DATA" "SET PATH TMP $DBF" "DOTSCRIPT $BUILD_TABLES" > "$DATA/tables.dts"
     (cd "$ROOT" && "$CLI" --script "$DATA/tables.dts" > "$DATA/tables.log" 2>&1) || true
-    for t in ${row[Table_List]}; do [[ -f "$DBF/$t.dbf" ]] || echo "WARNING: $t was not built; see $DATA/tables.log"; done
+    # Every table the row lists, or every one that has a definition.
+    made="${row[Table_List]:-$(cd "$APP/tables" && ls ./*.schema.json | sed 's#^\./##; s#\.schema\.json$##')}"
+    for t in $made; do [[ -f "$DBF/$t.dbf" ]] || echo "WARNING: $t was not built; see $DATA/tables.log"; done
     echo "$STAMP" > "$DATA/tables.stamp"
   else
     for f in "$TABLES"/*; do [[ -f "$f" ]] && listed "$f" && cp "$f" "$DBF"/; done || true

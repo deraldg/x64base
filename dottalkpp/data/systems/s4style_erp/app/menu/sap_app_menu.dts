@@ -1,0 +1,6 @@
+* Builds SAP_App_Menu.dbf, the menu the pseudo-SAP app ships with, from the two
+* files beside it: the schema and the rows. Run from the data root after changing either one:
+*   DOTSCRIPT systems/s4style_erp/app/menu/sap_app_menu.dts
+* The app reads its own copy (data/dbf), so start it once with -Reset, or copy
+* the table there, to see a rebuilt menu.
+DDL CREATE DBF X64 ../systems/s4style_erp/app/menu/SAP_App_Menu.dbf FROM ../systems/s4style_erp/app/menu/SAP_App_Menu.schema.json OVERWRITE SEED CSV ../systems/s4style_erp/app/menu/SAP_App_Menu.csv

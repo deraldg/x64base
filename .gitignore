@@ -81,6 +81,9 @@ DartConfiguration.tcl
 /dottalkpp/data/systems/student_app/data/
 /dottalkpp/data/systems/student_app/client/
 /dottalkpp/data/systems/student_app/data.old-*/
+/dottalkpp/data/systems/s4style_erp/app/data/
+/dottalkpp/data/systems/s4style_erp/app/client/
+/dottalkpp/data/systems/s4style_erp/app/data.old-*/
 /dottalkpp/data/lms/
 /dottalkpp/data/m365/
 /dottalkpp/data/logfile.txt

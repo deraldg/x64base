@@ -1,0 +1,20 @@
+SKAT_NO|SPRAS|KTOPL|SAKNR|TXT50
+1|E|S4CA|0000110000|Bank account
+2|E|S4CA|0000121000|Receivables domestic (reconciliation)
+3|E|S4CA|0000140000|Inventory raw materials
+4|E|S4CA|0000141000|Inventory semi-finished goods
+5|E|S4CA|0000142000|Inventory finished goods
+6|E|S4CA|0000143000|Inventory trading goods
+7|E|S4CA|0000154000|Input tax
+8|E|S4CA|0000211000|Payables domestic (reconciliation)
+9|E|S4CA|0000219000|GR/IR clearing
+10|E|S4CA|0000220000|Output tax payable
+11|E|S4CA|0000300000|Retained earnings / opening balance
+12|E|S4CA|0000399999|Initial stock entry offset
+13|E|S4CA|0000400000|Revenue product sales
+14|E|S4CA|0000500000|Cost of goods sold
+15|E|S4CA|0000510000|Consumption raw materials (production)
+16|E|S4CA|0000520000|Production output (inventory change)
+17|E|S4CA|0000530000|Purchase price variance
+18|E|S4CA|0000610000|Utilities
+19|E|S4CA|0000620000|Salaries and wages

@@ -70,6 +70,8 @@ std::vector<std::pair<std::string, std::string>> columns(const App& app) {
     return out;
 }
 
+bool has_screens(const std::string& program) { return program == "cascade_app" || program == "sap_app"; }
+
 std::vector<std::string> table_list(const App& app) {
     std::istringstream in(app.table_list);
     return {std::istream_iterator<std::string>(in), {}};
@@ -84,8 +86,8 @@ std::vector<std::string> problems(const App& app, const uidef::menu::Known& know
     need("Folder", app.folder);
     need("Tables", app.tables);
     need("Menu", app.menu);
-    if (app.program != "cascade_app" && app.program != "house_app" && app.program != "foxpro_app")
-        out.push_back("Program must be house_app, cascade_app or foxpro_app, not \"" + app.program + "\".");
+    if (!has_screens(app.program) && app.program != "house_app" && app.program != "foxpro_app")
+        out.push_back("Program must be house_app, cascade_app, sap_app or foxpro_app, not \"" + app.program + "\".");
     for (const auto& [name, value] : {std::pair("Folder", app.folder), std::pair("Tables", app.tables),
                                       std::pair("Indexes", app.indexes), std::pair("Captions", app.captions)})
         if (!inside(value)) out.push_back(std::string(name) + " must be a folder inside the data folder, with / between names, not \"" + value + "\".");
@@ -100,7 +102,7 @@ std::vector<std::string> problems(const App& app, const uidef::menu::Known& know
     if (action.empty() && app.program != "house_app") return out;   // it starts on its own form, or first page
     if (action != "open.table" && action != "open.screen") {
         out.push_back("First_Action must be open.table or open.screen, not \"" + app.first_action + "\".");
-    } else if (app.program != "cascade_app" && action != "open.table") {
+    } else if (!has_screens(app.program) && action != "open.table") {
         out.push_back("First_Action must be open.table, because this program has no designed screens.");
     } else if (const auto k = known.find(action); k != known.end() && k->second) {
         const std::string why = k->second(app.first_target);

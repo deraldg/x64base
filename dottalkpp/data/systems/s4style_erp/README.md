@@ -62,6 +62,11 @@ Open: `DOTSCRIPT systems/s4style_erp/sf0_01/scripts/open.dts`. SQLite side: `ERP
 systems/s4style_erp/sf0_01/sqlite/s4style_erp.sqlite`, then `ERP TABLES` / `ERP SELECT ...` (the ERP
 domain shortcuts are still Cascade-specific).
 
+## The app
+
+`.\house_app.run.ps1 sap` opens a desktop app over its own copy of these tables:
+screens by module, linked rows, editing and live reports. See `app/README.md`.
+
 ## License
 
 The generator, scripts and generated data are part of x64base and carry the repository license

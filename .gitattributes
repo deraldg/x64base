@@ -125,3 +125,8 @@ dottalkpp/data/gedcom_rows/** -text
 dottalkpp/data/systems/northwind/source/** -text
 dottalkpp/data/systems/northwind/feed/** -text
 dottalkpp/data/systems/northwind/conformance/answers/** -text
+
+# The pseudo-SAP app's rows and definitions are generated with LF and checked byte for byte.
+dottalkpp/data/systems/s4style_erp/app/feed/*.psv          text eol=lf
+dottalkpp/data/systems/s4style_erp/app/tables/**           text eol=lf
+dottalkpp/data/systems/s4style_erp/app/display/**          text eol=lf

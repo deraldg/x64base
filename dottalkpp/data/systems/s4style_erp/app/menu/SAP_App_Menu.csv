@@ -1,0 +1,38 @@
+Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
+1,0,10,&File,,,,
+2,0,20,&Edit,,,,
+3,0,30,&View,,,,
+4,0,60,&Help,,,,
+11,1,10,&Open table...,Ctrl+O,file.open_table,,Open any table in the database
+12,1,20,-,,,,
+13,1,30,&Commit edits,Ctrl+S,row.commit,,Write the changes you made in this list
+14,1,40,&Roll back edits,,row.rollback,,Drop the changes you made in this list
+15,1,50,-,,,,
+16,1,60,E&xit,Alt+F4,file.exit,,Close the app
+21,2,10,&Copy row,Ctrl+C,edit.copy,,Copy the selected row to the clipboard
+22,2,20,-,,,,
+23,2,30,&Edit value...,,row.edit,,Change one value in the selected row (F2)
+24,2,40,&Add row...,Ctrl+N,row.add,,Add a row to this list
+25,2,50,&Delete row...,,row.delete,,Delete the selected row (Delete)
+33,3,30,&Larger text,Ctrl+=,view.text_larger,,Make the letters larger
+34,3,40,&Smaller text,Ctrl+-,view.text_smaller,,Make the letters smaller
+35,3,50,&Normal text size,Ctrl+0,view.text_normal,,Back to the computer's own size
+41,4,10,About this &menu,,help.menu,,Where this menu is kept and how to change it
+42,4,20,&About this app,,help.about,,"What this app is, and the version of the engine"
+5,0,40,&Go to,,,,
+6,0,50,&Reports,,,,
+51,5,10,&Sales (SD),Ctrl+1,open.screen,SALES,"Customers, sales orders, deliveries and billing"
+52,5,20,&Purchasing (MM),Ctrl+2,open.screen,PURCHASING,"Vendors, requisitions, purchase orders and supplier invoices"
+53,5,30,&Materials (MM),Ctrl+3,open.screen,MATERIALS,"Materials, stock and goods movements"
+54,5,40,P&roduction (PP),Ctrl+4,open.screen,PRODUCTION,"Production orders, bills of material, routings and work centers"
+55,5,50,&Finance (FI/CO),Ctrl+5,open.screen,FINANCE,"The journal, G/L accounts and cost centers"
+56,5,60,&Organization,Ctrl+6,open.screen,ORG,"Company codes, plants and business partners"
+61,6,10,&Order to cash,Ctrl+7,open.screen,ORDER_CASH,"Each order item with its delivery, billing and journal entry"
+62,6,20,Open order &items,,open.screen,OPEN_ORDERS,Sales order items with no delivery yet
+63,6,30,&Three-way match,Ctrl+8,open.screen,THREE_WAY,"Ordered, received and invoiced, for each purchase order item"
+64,6,40,&Stock and value,,open.screen,STOCK_VALUE,Stock in each storage location at standard price
+65,6,50,Pro&duction status,,open.screen,PROD_STATUS,"Each production order, ordered and received"
+66,6,60,-,,,,
+67,6,70,Open &receivables,,open.screen,OPEN_AR,Customer invoices not paid yet
+68,6,80,Open &payables,,open.screen,OPEN_AP,Supplier invoices not paid yet
+69,6,90,Trial &balance,Ctrl+9,open.screen,TRIAL_BAL,"Debits, credits and balance for each G/L account"

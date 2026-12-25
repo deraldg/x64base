@@ -26,6 +26,10 @@ first start makes the copy, and `-Reset` moves it aside and makes a new one. If 
 app's `Folder` has a script in `tables/`, the launcher builds the tables with it
 (output in `data/tables.log`), and again when that folder changes, with the old copy moved aside; otherwise it copies the files in `Tables`.
 
+The pseudo-SAP ERP app (`sap`) is a fourth row: program `sap_app` with designed
+screens like Cascade's, and tables built from `tables/` like the student app's. See
+`dottalkpp/data/systems/s4style_erp/app/README.md`.
+
 ## Add an app without writing a program
 
 1. Make a folder for it, such as `systems/library_app`, with a menu table in

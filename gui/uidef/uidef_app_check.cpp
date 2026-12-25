@@ -10,9 +10,9 @@
 // gui/uidef/uidef_app_check.cpp -- GUI app harness steps 2 and 3 (owner "yes"
 // 2026-12-24 PT, twice). Says what is wrong with an app's row and its menu
 // table, by the rules the app itself uses (uidef_app.cpp, uidef_menu_rules.cpp).
-// It opens no window, starts no engine and changes nothing. The Cascade app's
-// screens are compiled in, from the UIDEF document its window is made from
-// (uidef_screens.py); house_app has none.
+// It opens no window, starts no engine and changes nothing. The Cascade and
+// pseudo-SAP apps' screens are compiled in, from the UIDEF documents their
+// windows are made from (uidef_screens.py); house_app has none.
 //
 //   house_app_check <HOUSE_Apps.dbf>                          the apps, one a line
 //   house_app_check <HOUSE_Apps.dbf> <App_ID> --row           its row, Column=value
@@ -31,7 +31,8 @@
 #include <set>
 #include <string>
 
-const std::vector<uidef::menu::Screen>& uidef_screens();   // generated, the Cascade app's
+const std::vector<uidef::menu::Screen>& uidef_screens();       // generated, the Cascade app's
+const std::vector<uidef::menu::Screen>& uidef_sap_screens();   // generated, the pseudo-SAP app's
 
 namespace {
 
@@ -48,6 +49,22 @@ std::set<std::string> tables_in(const fs::path& folder) {
     for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec))
         if (lower(it->path().extension().string()) == ".dbf") out.insert(lower(it->path().stem().string()));
     return out;
+}
+
+// The tables an app builds itself, by the names of its definitions
+// (tables/<TABLE>.schema.json in its folder); empty when it builds none.
+std::set<std::string> tables_built(const fs::path& folder) {
+    static const std::string kEnd = ".schema.json";
+    std::set<std::string> out;
+    bool script = false;
+    std::error_code ec;
+    for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+        const std::string name = lower(it->path().filename().string());
+        script = script || it->path().extension() == ".dts";
+        if (name.size() > kEnd.size() && name.compare(name.size() - kEnd.size(), kEnd.size(), kEnd) == 0)
+            out.insert(name.substr(0, name.size() - kEnd.size()));
+    }
+    return script ? out : std::set<std::string>();
 }
 
 } // namespace
@@ -88,7 +105,8 @@ int main(int argc, char** argv) {
     // The app's tables: its copy, or what a copy would get.
     const fs::path data(root), menu_shipped = data / app->folder / "menu" / (app->menu + ".dbf");
     const fs::path menu = copy.empty() ? menu_shipped : fs::path(copy) / (app->menu + ".dbf");
-    const auto there = tables_in(copy.empty() ? data / app->tables : fs::path(copy));
+    auto there = copy.empty() ? tables_built(data / app->folder / "tables") : tables_in(copy);
+    if (copy.empty() && there.empty()) there = tables_in(data / app->tables);
     const auto listed = uidef::app::table_list(*app);
     std::vector<std::string> fix;
     std::set<std::string> tables = there;
@@ -107,7 +125,7 @@ int main(int argc, char** argv) {
     tables.insert(lower(app->menu));
 
     static const std::vector<Screen> none;
-    const auto& screens = app->program == "cascade_app" ? uidef_screens() : none;
+    const auto& screens = app->program == "cascade_app" ? uidef_screens() : app->program == "sap_app" ? uidef_sap_screens() : none;
     Known known;
     for (const auto& [name, takes] : actions()) {
         auto& refuse = known[name];
