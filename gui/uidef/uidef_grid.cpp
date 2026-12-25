@@ -430,6 +430,52 @@ void copy_row(wxWindow* top) {
 
 void set_host(const Host& host) { g_host = host; }
 
+namespace {
+
+bool dark_desktop() {
+    const wxColour c = wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOX);
+    return c.Red() * 299 + c.Green() * 587 + c.Blue() * 114 < 128000;
+}
+
+// Which row of each painted grid is bold now, and in which font.
+struct Marked { long row = -1; wxFont font; };
+std::map<wxListCtrl*, Marked> g_marked;
+
+bool is_bold(const wxFont& f) { return f.IsOk() && f.GetWeight() >= wxFONTWEIGHT_BOLD; }
+
+// Runs when the app is idle, not on the selection event: a page that handles
+// that event need not pass it on, a refill drops rows without one, and a
+// change of the text size (ui_text_settings.cpp) is none at all.
+void mark_selected(wxListCtrl* grid, Marked& m) {
+    const long now = grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
+    const wxFont plain = grid->GetFont();
+    if (now == m.row && m.font.IsOk() && m.font == plain &&
+        (now < 0 || is_bold(grid->GetItemFont(now)))) return;
+    if (m.row >= 0 && m.row != now && m.row < grid->GetItemCount()) grid->SetItemFont(m.row, plain);
+    if (now >= 0) grid->SetItemFont(now, plain.Bold());
+    m.row = now;
+    m.font = plain;
+}
+
+} // namespace
+
+wxColour band_colour() { return dark_desktop() ? wxColour(36, 62, 44) : wxColour(208, 232, 208); }
+wxColour locked_colour() { return dark_desktop() ? wxColour(84, 84, 84) : wxColour(208, 208, 208); }
+
+void paint_row(wxListCtrl* grid, long row) {
+    if (row % 2) grid->SetItemBackgroundColour(row, band_colour());
+    if (!grid->HasFlag(wxLC_SINGLE_SEL) || g_marked.count(grid)) return;
+    g_marked[grid];
+    grid->Bind(wxEVT_IDLE, [grid](wxIdleEvent& e) {
+        e.Skip();
+        if (const auto it = g_marked.find(grid); it != g_marked.end()) mark_selected(grid, it->second);
+    });
+    grid->Bind(wxEVT_DESTROY, [grid](wxWindowDestroyEvent& e) {
+        e.Skip();
+        if (e.GetEventObject() == grid) g_marked.erase(grid);
+    });
+}
+
 bool visible(wxWindow* w) {
     for (; w; w = w->GetParent()) {
         if (!w->IsShown()) return false;
@@ -574,6 +620,7 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
                              : wxString::FromUTF8(shown(0, t.values[0]).c_str());
         const long i = grid->InsertItem(row, first);
         if (rn) grid->SetItemData(i, static_cast<wxUIntPtr>(rn));
+        paint_row(grid, i);
         if (state_col > 0) grid->SetItem(i, state_col, state_of());
         for (std::size_t c = (lead == 0 ? 1 : 0); c < t.values.size(); ++c)
             grid->SetItem(i, lead + static_cast<int>(c),

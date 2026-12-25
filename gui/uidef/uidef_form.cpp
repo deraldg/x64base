@@ -318,7 +318,7 @@ private:
             if (can) ++open;
             else why = f.error.empty() ? f.reason : f.error;
             if (box->IsEditable() != can) box->SetEditable(can);
-            box->SetBackgroundColour(wxSystemSettings::GetColour(can ? wxSYS_COLOUR_WINDOW : wxSYS_COLOUR_BTNFACE));
+            box->SetBackgroundColour(can ? wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW) : uidef::grid::locked_colour());
             box->Refresh();
         }
         const auto n = data_.staged(table_.slot);

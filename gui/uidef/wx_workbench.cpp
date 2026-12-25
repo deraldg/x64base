@@ -96,6 +96,7 @@ void row(wxListCtrl* grid, const std::vector<std::string>& values) {
     if (values.empty()) return;
     const auto n = grid->InsertItem(grid->GetItemCount(), wstr(values.front()));
     for (std::size_t i = 1; i < values.size(); ++i) grid->SetItem(n, static_cast<int>(i), wstr(values[i]));
+    uidef::grid::paint_row(grid, n);
 }
 class Workbench : public wxEvtHandler {
     wxFrame* frame_;

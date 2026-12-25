@@ -8,6 +8,7 @@
 // status: candidate
 #include "wx_command_panel.hpp"
 #include "ui_text_settings.hpp"
+#include "uidef_grid.hpp"   // the house's row colors
 #include <wx/clipbrd.h>
 #include <wx/dataobj.h>
 #include <wx/notebook.h>
@@ -46,6 +47,7 @@ void set_note(wxStaticText* label, const std::string& text) {
 void add_row(wxListCtrl* grid, const std::vector<std::string>& cells) {
     const auto n = grid->InsertItem(grid->GetItemCount(), wstr(cells.front()));
     for (std::size_t i = 1; i < cells.size(); ++i) grid->SetItem(n, static_cast<int>(i), wstr(cells[i]));
+    uidef::grid::paint_row(grid, n);
 }
 void fit_columns(wxListCtrl* grid, int widest) {
     for (int c = 0; c < grid->GetColumnCount(); ++c) {

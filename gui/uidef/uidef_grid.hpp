@@ -42,6 +42,7 @@
 
 class wxBookCtrlBase;
 class wxButton;
+class wxColour;
 class wxFrame;
 class wxListCtrl;
 class wxWindow;
@@ -72,6 +73,19 @@ bool on_current_page(wxWindow* grid, wxWindow* page);
 // formats, alignment and widths from DESCRIBE). A grid not on screen is
 // remembered and read when it shows (fill_pending / fill_if_pending).
 void fill(wxListCtrl* grid, Cursor& cursor, std::size_t max_rows, Provider& data);
+
+// The house's row colors (owner 2026-12-24 PT: the two shades were "very faded
+// and hard to differentiate"; alternate them row by row). fill() paints every
+// row it adds; a list that adds its own rows calls paint_row() after each one.
+// Every second row gets band_colour(), and the selected row of a single-select
+// list is bold: Windows draws a selection in a pale blue, and in grey when the
+// list has not the focus, so color alone does not say which row it is.
+// band_colour() is a green, as on ledger paper, to stay clear of both.
+// locked_colour() is the ground of a box that cannot be typed in.
+// Both follow a dark desktop.
+wxColour band_colour();
+wxColour locked_colour();
+void paint_row(wxListCtrl* grid, long row);
 
 // Read every remembered grid that is now on screen. from_tab: a tab change,
 // where an edit grid re-reads itself (edit_wire).
