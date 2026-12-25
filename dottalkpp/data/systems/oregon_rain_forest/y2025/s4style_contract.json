@@ -1,6 +1,6 @@
 {
   "source": "sqlite/s4style_erp.sqlite",
-  "source_sha256": "ccad0c8bbab892d6a9caa9fcfc3b5960579e0bc12607d01feaf6b343b44ef5df",
+  "source_sha256": "e235a2efce460cb4bbc0143144b1e4dab51a3f0e9d18cad0053ee2957691a144",
   "generator": {
     "company": "Oregon Rain Forest LLC",
     "generator": "generate_orf.py",
@@ -434,7 +434,7 @@
       "feed_sha256": "97320493a3a09610e0b7c0dae183bff5ad586492e567995a41b2f50f0ee1a158"
     },
     "SKA1": {
-      "rows": 23,
+      "rows": 27,
       "module": "FI",
       "kind": "master",
       "primary_key": [
@@ -446,10 +446,10 @@
         "KTOPL"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "4a28844ff09b3a027b2c8b45ce6c498580fbb509e4487522155d4813f94340ad"
+      "feed_sha256": "8c5e0b3ac0fa42737d9c5e3ff78cb4562df8b10130a7bedb1746c6feb29fca2b"
     },
     "SKAT": {
-      "rows": 23,
+      "rows": 27,
       "module": "FI",
       "kind": "master",
       "primary_key": [
@@ -475,10 +475,10 @@
         "KTOPL"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "f6a1c329fb5d08582157ebaac14861d9c3c64f83cbc9cb066bf826fbb6b5812d"
+      "feed_sha256": "459022ee3f6db701fa0e57824df4d525616ad3cf8779edc00b12b6e1c541754f"
     },
     "SKB1": {
-      "rows": 23,
+      "rows": 27,
       "module": "FI",
       "kind": "master",
       "primary_key": [
@@ -500,7 +500,7 @@
         "BUKRS"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "8988e34e0774702a6866c06569dce54c1e4dc56047818a42091af1ed32fc1c7a"
+      "feed_sha256": "b0abdcf809267a37919a485975e40c935db01c947a87969e5c05e46fb479d86d"
     },
     "CSKS": {
       "rows": 18,
@@ -1142,7 +1142,7 @@
       "feed_sha256": "e2a1e1d818930e911c4326e1b8a3d491b87ef69425f590d4bde4b8482025f107"
     },
     "BKPF": {
-      "rows": 6625,
+      "rows": 6660,
       "module": "FI",
       "kind": "transaction",
       "primary_key": [
@@ -1165,10 +1165,10 @@
         "BUKRS"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "5faa968656a7337177ef0f17a1932057658d80b3ef153e4466653314755b4917"
+      "feed_sha256": "88d2bf75d73d613bc0694fb9d640c62b2b038accc69ed05ba805e27e5b2c97b0"
     },
     "ACDOCA": {
-      "rows": 24009,
+      "rows": 25174,
       "module": "FI",
       "kind": "transaction",
       "primary_key": [
@@ -1208,7 +1208,7 @@
         "RACCT"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "7715efd8644ebf2fbaf5cd996acfc406fe0dc569461b7e150e64cedce15be432"
+      "feed_sha256": "6e75ab53cdc0c5770e401fc2f581c6c0c4e3f19a1dd448946707a6380a9dd5b9"
     },
     "ERGS": {
       "rows": 12,
@@ -1431,6 +1431,208 @@
       "lmdb_mapsize_mib": 8,
       "feed_sha256": "b84745fae967f87539e54d4c719b99db7f873b440eef2049e1301b2c12947789"
     },
+    "PEOPLE": {
+      "rows": 14,
+      "module": "HR",
+      "kind": "master",
+      "primary_key": [
+        "PERSON"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "BOSS"
+          ],
+          "parent": "PEOPLE",
+          "to": [
+            "PERSON"
+          ]
+        }
+      ],
+      "tags": [
+        "PERSON",
+        "BOSS"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "064f02c739d65a3c8fa20045c38fa68949cb7be0726a2dce7c66b810369f2c9f"
+    },
+    "SKILLS": {
+      "rows": 33,
+      "module": "HR",
+      "kind": "master",
+      "primary_key": [
+        "PERSON",
+        "KIND"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PERSON"
+          ],
+          "parent": "PEOPLE",
+          "to": [
+            "PERSON"
+          ]
+        }
+      ],
+      "tags": [
+        "PERSON"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "8d1c51d9dfd70f13d896fe56549190325921980a5d7ebecfa0c42434c85861ca"
+    },
+    "RUN_CREW": {
+      "rows": 1327,
+      "module": "HR",
+      "kind": "transaction",
+      "primary_key": [
+        "RUN",
+        "STEP"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "RUN",
+            "STEP"
+          ],
+          "parent": "RUN_STEPS",
+          "to": [
+            "RUN",
+            "STEP"
+          ]
+        },
+        {
+          "from": [
+            "PERSON"
+          ],
+          "parent": "PEOPLE",
+          "to": [
+            "PERSON"
+          ]
+        }
+      ],
+      "tags": [
+        "RUN",
+        "PERSON"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "bc62a3d0a79f76765543b7bb1cc2633a1004fb89077866100c55df082c740cca"
+    },
+    "TIMECARDS": {
+      "rows": 3310,
+      "module": "HR",
+      "kind": "transaction",
+      "primary_key": [
+        "PERSON",
+        "DAY",
+        "KIND"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PERSON"
+          ],
+          "parent": "PEOPLE",
+          "to": [
+            "PERSON"
+          ]
+        }
+      ],
+      "tags": [
+        "PERSON"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "44006886da5f7047819f7949ff04c7c6563101c2810150a2649a5f2290978538"
+    },
+    "PAYRATES": {
+      "rows": 15,
+      "module": "HR",
+      "kind": "master",
+      "primary_key": [
+        "PERSON",
+        "FROM_DAY"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PERSON"
+          ],
+          "parent": "PEOPLE",
+          "to": [
+            "PERSON"
+          ]
+        }
+      ],
+      "tags": [
+        "PERSON"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "0653dff85836832e8ae95f7ea6f4a505b22f75a974ceeacf9a6fe31b91094546"
+    },
+    "PAYRULES": {
+      "rows": 16,
+      "module": "HR",
+      "kind": "config",
+      "primary_key": [
+        "RULE"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "RULE"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "e336e92f58ecc70e3047306f00baffca1bb7ca3758a0b346cd64823e9b85e3b4"
+    },
+    "PAYRUNS": {
+      "rows": 24,
+      "module": "HR",
+      "kind": "transaction",
+      "primary_key": [
+        "PAYRUN"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "PAYRUN"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "60b0fd6608bd8a09c64a0d72e10ba5c52c301cbb78badb0d5e74fb52c29630dd"
+    },
+    "PAYLINES": {
+      "rows": 4296,
+      "module": "HR",
+      "kind": "transaction",
+      "primary_key": [
+        "PAYRUN",
+        "PERSON",
+        "LINE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PAYRUN"
+          ],
+          "parent": "PAYRUNS",
+          "to": [
+            "PAYRUN"
+          ]
+        },
+        {
+          "from": [
+            "PERSON"
+          ],
+          "parent": "PEOPLE",
+          "to": [
+            "PERSON"
+          ]
+        }
+      ],
+      "tags": [
+        "PAYRUN",
+        "PERSON"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "bde80cd9e02deee90a5897e8cb97945fba74dd06fc475d1293ad2433c8e69dc3"
+    },
     "TVTWT": {
       "rows": 3,
       "module": "SD",
@@ -1575,5 +1777,5 @@
       "feed_sha256": "517d69208a0dfc5ebd6e42a69e9cd6ded0adfe7e5489330115fa70ce209d0512"
     }
   },
-  "feeds_sha256": "a2c874630647b7fd95f0259bf1fd70c5aea4b7f2c71d9181a1be75f6fb5534b5"
+  "feeds_sha256": "9fa186972302ed4fb5f7dc157840f739b0e78eb19dc174b4cf4cb54d40cec354"
 }
