@@ -534,8 +534,14 @@ class ConnectionTest {
     @Test void unicodeTextStaysInsideSqlQuotes() throws Exception {
         String name = "Zo\u00eb \u6771\u4eac e\u0301 \ud83c\udf0d";
         assertEquals("('" + name + "')", literal(name, JDBCType.NVARCHAR));
-        assertEquals("('\u00e9''\u00df\\\\\"\n\0\177')",
-                literal("\u00e9'\u00df\\\"\n\0\177", Types.VARCHAR));
+        assertEquals("('\u00e9''\u00df\\\\\"\n\177')",
+                literal("\u00e9'\u00df\\\"\n\177", Types.VARCHAR));
+    }
+
+    @Test void nulInTextIsRejectedAtBind() throws SQLException {
+        Parameters p = new Parameters("?");
+        assertEquals("22021", assertThrows(SQLException.class,
+                () -> p.bind("setString", new Object[]{1, "a\0b"})).getSQLState());
     }
 
     @Test void binaryParametersKeepByteValues() throws Exception {

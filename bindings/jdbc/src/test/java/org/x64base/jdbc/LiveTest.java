@@ -47,6 +47,20 @@ class LiveTest extends ScratchHost {
         }
     }
 
+    @Test void executeQueryPreservesReadOnlyWriteErrors() throws Exception {
+        try (Connection c = open("cascade"); Statement s = c.createStatement();
+             PreparedStatement p = c.prepareStatement("INSERT INTO CASCADE_Items (SKU) VALUES (?)")) {
+            for (String sql : new String[]{"INSERT INTO CASCADE_Items (SKU) VALUES ('read-only')",
+                    "UPDATE CASCADE_Items SET SKU = 'read-only' WHERE 1 = 0",
+                    "DELETE FROM CASCADE_Items WHERE 1 = 0"}) {
+                assertEquals("25006", assertThrows(SQLException.class, () -> s.executeQuery(sql)).getSQLState(), sql);
+            }
+            p.setString(1, "read-only");
+            assertEquals("25006", assertThrows(SQLException.class, p::executeQuery).getSQLState());
+            assertTrue(c.isValid(2));
+        }
+    }
+
     @Test void cascadePreparedAndReadOnly() throws Exception {
         try (Connection c = open("cascade"); Statement s = c.createStatement();
              PreparedStatement p = c.prepareStatement("SELECT SKU FROM CASCADE_Items WHERE SKU = ?")) {

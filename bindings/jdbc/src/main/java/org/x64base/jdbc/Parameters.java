@@ -191,7 +191,8 @@ final class Parameters {
     }
 
     private static String text(String s) throws SQLException {
-        if (!StandardCharsets.UTF_8.newEncoder().canEncode(s)) throw new SQLException("Invalid text", "22021");
+        if (s.indexOf('\0') >= 0 || !StandardCharsets.UTF_8.newEncoder().canEncode(s))
+            throw new SQLException("Invalid text", "22021");
         // Keep even multiline memos in one literal, without a chain of CHR calls.
         return "('" + s.replace("\\", "\\\\").replace("'", "''") + "')";
     }
