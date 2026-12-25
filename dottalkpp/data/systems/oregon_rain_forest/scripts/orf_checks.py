@@ -4,8 +4,9 @@
     python -I orf_checks.py <path>/s4style_erp.sqlite
 
 Runs the bicycle version's bookkeeping checks, then the boat builder's own. Exit 0 when all pass.
-Three bicycle checks are replaced: stock value has to use the price unit (dollars per 100 feet), a run
-that has not started yet has reserved parts but no issues, and each sales channel has its own prices.
+Four bicycle checks are replaced: stock value has to use the price unit (dollars per 100 feet), a run
+that has not started yet has reserved parts but no issues, a run between two steps has not made its boat yet,
+and each sales channel has its own prices.
 
 Production is stored in our own names. The bicycle checks, and those of ours written before the move, still ask
 for SAP's tables; orf_sap_map.py makes those from ours, in memory. So the same checks test the map too.
@@ -37,6 +38,9 @@ REPLACED = {
         "SELECT COUNT(*) FROM RESB r LEFT JOIN (SELECT AUFNR, MATNR, SUM(MENGE) Q FROM MATDOC WHERE BWART = '261' "
         "GROUP BY 1, 2) m USING (AUFNR, MATNR) WHERE ABS(r.ENMNG - COALESCE(m.Q, 0)) > 0.0005 "
         "OR r.ENMNG NOT IN (0, r.BDMNG)",
+    "order receipts = confirmed yield of the last operation":
+        "SELECT COUNT(*) FROM AFPO f WHERE f.WEMNG <> COALESCE((SELECT s.GOOD FROM RUN_STEPS s WHERE s.RUN = f.AUFNR "
+        "ORDER BY s.STEP DESC LIMIT 1), 0)",
     "every order item has one price condition (PR00)":
         "SELECT COUNT(*) FROM VBAP p JOIN VBAK k USING (VBELN) WHERE (SELECT COUNT(*) FROM KONH h JOIN KONP c "
         "USING (KNUMH) WHERE h.KSCHL = 'PR00' AND h.VAKEY = k.VKORG || k.VTWEG || p.MATNR AND c.KBETR = p.NETPR) <> 1",

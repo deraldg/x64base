@@ -106,6 +106,23 @@ Ask a BOM (after the year is generated; `DB` is `y2025/sqlite/s4style_erp.sqlite
 
 Everyone is made up. There are no Social Security numbers, bank numbers, birth dates or addresses.
 
+## Run the company: one boat from order to payment
+
+The year is a record. `orf_loop.py` does the next piece of work on a copy of it (`live/`), through x64base:
+
+    python -I scripts/orf_loop.py new                 make the copy
+    python -I scripts/orf_loop.py demo                one drift boat, from order to payment
+    python -I scripts/orf_loop.py order FG-DB16       or step by step. It answers with the order's number, such as 885
+    python -I scripts/orf_loop.py deposit 885         then check, open, work (once for each step), deliver, invoice, collect
+    python -I scripts/orf_loop.py receive 4500000238  a purchase arrives
+    python -I scripts/orf_loop.py show 885            where it stands, and every number linked to it
+
+A **recipe** is a BOM with its steps, the **cookbook** is all of them, and a **traveler** is one recipe being made for one order
+(`RUNS`). They are linked by keys. A step out of turn is refused with its reason, and a step that is done is written to all its
+tables or to none. One person at a time: the next numbers are read before a step is written.
+
+`orf_loop_test.py --engine <dottalkpp program>` checks all of this. It takes about three minutes, so `run_orf.ps1` does not run it.
+
 ## Files
 
 | Script | Does |
@@ -116,7 +133,8 @@ Everyone is made up. There are no Social Security numbers, bank numbers, birth d
 | `orf_people.py` | The facts about people: jobs, skills, rates, vacations, and the 2025 tax rates with their sources |
 | `orf_pay.py` | Who did each step, the time cards, the pay slips and their journal entries |
 | `orf_payslip.py` | Shows a pay slip to someone who may see it, and who built a boat; writes `PEOPLE.md` |
-| `orf_checks.py` | 74 checks: 18 from the bicycle version (3 adapted), 44 for the boat builder and 12 for people and pay |
+| `orf_checks.py` | 74 checks: 18 from the bicycle version (4 adapted), 44 for the boat builder and 12 for people and pay |
+| `orf_loop.py`, `orf_loop_test.py` | Runs the company one step at a time, and the tests of that |
 | `orf_bom.py` | The BOM as an object: cost, weight, what to make and buy, where a part is used |
 | `orf_sap_map.py` | Reads SAP's production tables from ours, so checks written for SAP's names still run, and writes `SAP_NAMES.md` |
 | `orf_feeds.py`, `orf_oracle.py` | Run the bicycle version's feed and SQLSEL-against-SQLite scripts on this company |
@@ -144,6 +162,15 @@ On Linux (cloud container, GCC build of the engine), 2026-12-25: 74 of 74 checks
 seeds; all 63 tables loaded; 49 of 49 SQLSEL answers match SQLite (`y2025/proofs/oracle_report.txt`).
 The tables were built with their CDX and LMDB indexes. Rows and indexes together load in about a second.
 **Not yet run on Windows.** The bicycle version's 55 table fingerprints were rebuilt and are unchanged.
+
+The loop: 66 of 66 tests, with all 63 tables the same in x64base and SQLite after two boats.
+
+## Who found what
+
+The ideas and decisions are Derald's. Claude (Anthropic) wrote the scripts, the data and the text, and made the estimates marked as ours.
+Grok (xAI) found the price list that kept the drift boat at $6,400, and the hours, price and builder's plate behind the wooden river
+boat. Codex (OpenAI) counted the drift boat's cost again and found two boats to compare. Claude opened the pages before we
+used them. Each source and its finder: "Who found what" in the build history.
 
 ## Simplifications, and what comes next
 
