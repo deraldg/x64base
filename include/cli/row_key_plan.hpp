@@ -31,6 +31,18 @@ std::vector<std::pair<int, std::string>> plan_new_row_keys(xbase::DbArea& A, boo
 // DQ-0261). Upper case.
 std::vector<std::string> minted_field_names(xbase::DbArea& A);
 
+// AUTOINC plan, x64 step (2026-12-25 PT): a path that writes a one-field
+// PRIMARY key number it did not draw from plan_new_row_keys (APPEND n and
+// COMMIT count forward from the first row) reports the number here, and the
+// x64 header counter is raised past it. Does nothing for other fields, other
+// formats, or a table whose counter is not in use yet.
+void identity_written(xbase::DbArea& A, int field1, long long value);
+
+// Before PACK or ZAP removes rows: raise the counter past every number the
+// table holds, deleted rows included, and put it in use. The rewrite copies
+// the header block, so the numbers of removed rows are never handed out again.
+void identity_secure(xbase::DbArea& A);
+
 // AIF-196 XWP 1.3 (owner choice 2026-12-17 PT, "Server returns the new key"):
 // what COMMIT minted, read back by a caller that asked. JDBC getGeneratedKeys
 // and ODBC's SQL_DESC_AUTO_UNIQUE_VALUE readers need the key a new row was

@@ -234,6 +234,7 @@ bool DbArea::setPrimaryKeyDurable(const std::vector<int>& parts, std::string* er
         }
     }
 
+    bool moved_key = false;   // any entry's PRIMARY bit or position changes
     // ---- Pass 2: write only the entries whose flags actually change --------
     //
     // Clearing every other field first is not tidiness: a table has at most one
@@ -255,6 +256,7 @@ bool DbArea::setPrimaryKeyDurable(const std::vector<int>& parts, std::string* er
         }
 
         if (next == s.flags) continue;
+        moved_key = true;
 
         io().clear();
         io().seekp(static_cast<std::streamoff>(s.flags_pos), std::ios::beg);
@@ -296,9 +298,13 @@ bool DbArea::setPrimaryKeyDurable(const std::vector<int>& parts, std::string* er
             return false;
         }
 
-        const std::uint32_t next_tf = make_primary
+        std::uint32_t next_tf = make_primary
             ? (tf | DBF64_FLAG_HAS_RECID_PK)
             : static_cast<std::uint32_t>(tf & ~DBF64_FLAG_HAS_RECID_PK);
+        // AUTOINC plan, x64 step: the header counter belongs to the key it
+        // numbered. When the designation moves, the next key number is found
+        // from the table again (row_key_plan.cpp) and the counter restarts.
+        if (moved_key) next_tf &= ~DBF64_FLAG_AUTOQ_LIVE;
 
         if (next_tf != tf) {
             io().clear();

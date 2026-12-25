@@ -4002,11 +4002,12 @@ static std::uint64_t catalog_live_head_id(const std::string& name) {
 // disk -- disk was measured at 703 bytes a row and was never the reason.
 //
 // DO NOT ADD A PACK OPTION. The x64 header's autoq_next slot -- the only place
-// a high-water mark could survive a pack -- is RESERVED AND UNWIRED by steward
-// ruling R119 (2026-08-24). The full statement, the measured population, and the
-// three-part recipe for making it live are at the LargeHeaderExtension
-// declaration in xbase_64.hpp; they are stated there rather than here because
-// that is where anyone wiring it would land.
+// a high-water mark could survive a pack -- was RESERVED AND UNWIRED by steward
+// ruling R119 (2026-08-24). Since 2026-12-25 PT (AUTOINC step A1) it is live,
+// but only on the APPEND/COMMIT key path. This catalog writes WS_ID itself
+// (max+1, appendBlank + set_by_name), so the counter does not number it; a
+// counter that a pack had advanced would not reach these writes. See the
+// LargeHeaderExtension declaration in xbase_64.hpp.
 //
 // What that means for this verb: max(WS_ID)+1 over a scan that COUNTS DELETED
 // ROWS is the only thing standing between a purge and a reissued identity.
@@ -4126,12 +4127,11 @@ static void save_to_memo(const std::string& name, int version,
         // Behaviour is unchanged: same max+1, same prevId, same supersede.
         //
         // Allocation is max(WS_ID)+1 under this FLOCK, the proven bbs_store
-        // next_id pattern. The x64 header slot autoq_next EXISTS but is
-        // LOAD-ONLY -- measured 2026-08-11, re-measured 2026-08-24 across all
-        // of src and include: no consumer, no increment, no store path back to
-        // the header, and autoQNext64() has zero callers. RULED R119, 2026-08-24:
-        // the slot stays reserved and unwired, so max+1 is not a placeholder
-        // waiting on an engine lane -- it is the answer. It is also the better
+        // next_id pattern. The x64 header slot autoq_next was LOAD-ONLY until
+        // 2026-12-25 PT (ruling R119, 2026-08-24); it is now live only for a
+        // table's one-field PRIMARY key on the APPEND/COMMIT key path (AUTOINC
+        // step A1). This writer does not take that path, so max+1 is still the
+        // answer here. It is also the better
         // one here: it self-heals after a hand-edited row, which a header
         // high-water mark cannot. See xbase_64.hpp for the ruling.
         const WsCatalogScan scan = scan_catalog(a, name);

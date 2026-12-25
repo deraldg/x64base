@@ -77,6 +77,7 @@
 #include "textio.hpp"
 #include "cli/command_output.hpp"
 #include "cli/order_state.hpp"
+#include "cli/row_key_plan.hpp"   // identity_secure: the key counter outlives ZAP
 
 #if __has_include("cli/cmd_setpath.hpp")
   #include "cli/cmd_setpath.hpp"
@@ -309,6 +310,10 @@ void cmd_ZAP(xbase::DbArea& A, std::istringstream& in) {
             return;
         }
     }
+
+    // AUTOINC plan, x64 step (2026-12-25 PT): ZAP keeps the header block, so
+    // the key counter set here outlives the rows; their numbers are not reused.
+    dottalk::rowkeys::identity_secure(A);
 
     std::string orderContainer;
     try { orderContainer = orderstate::orderName(A); } catch (...) {}

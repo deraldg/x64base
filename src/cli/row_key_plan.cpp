@@ -204,6 +204,67 @@ namespace
     // C field such as a customer code must (before, APPEND wrote "1" into
     // it). DOTTALK_UNIQUE_MINT=1 brings the old numbering back for a table
     // that relied on it. SID numbered by name is plan_sid_if_needed below.
+    // AUTOINC plan, x64 step (owner 2026-12-25 PT: the counter goes behind the
+    // existing one-field primary key; card "Old programs refuse it"). The
+    // x64 header's autoq_next holds the next number once DBF64_FLAG_AUTOQ_LIVE
+    // is set. Before that, the number comes from reading the table, and the
+    // counter starts there. Either way it is stored back one higher, so a
+    // number is never handed out twice, even after PACK.
+    //
+    // THE LAST OTHER ROW IS READ AS A FLOOR. Rows can reach the file without
+    // drawing from the counter: APPEND n and COMMIT count their keys forward
+    // from the first row's number, and a binary that knows the flag still
+    // writes those rows at the end of the file. The highest of them is almost
+    // always the last row, so one extra record read keeps the counter ahead of
+    // them; identity_written() below moves it for those paths as well.
+    static bool is_identity_field(const xbase::DbArea& A, int field1)
+    {
+        return A.versionByte() == xbase::DBF_VERSION_64 && field1 > 0 &&
+               A.primaryFieldIndex() == field1;
+    }
+
+    static long long last_other_row_value(xbase::DbArea& A, int field1)
+    {
+        const std::uint64_t save = A.recno64();
+        std::uint64_t r = A.recCount64();
+        if (r > 0 && r == save) --r;
+        long long out = std::numeric_limits<long long>::min();
+        if (r >= 1 && A.gotoRec64(r) && A.readCurrent()) {
+            try {
+                const std::string v = A.get(field1);
+                if (v.find_first_not_of(' ') != std::string::npos) out = std::stoll(v);
+            } catch (...) {}
+        }
+        if (save > 0) { A.gotoRec64(save); A.readCurrent(); }
+        return out;
+    }
+
+    static long long identity_next(xbase::DbArea& A, int field1, bool trace)
+    {
+        std::uint64_t stored = 0;
+        bool live = false;
+        long long next = 0;
+        const char* from = "table scan";
+        if (A.readAutoQNext64(stored, live) && live &&
+            stored <= static_cast<std::uint64_t>(std::numeric_limits<long long>::max())) {
+            next = static_cast<long long>(stored);
+            from = "header counter";
+            const long long last = last_other_row_value(A, field1);
+            if (last != std::numeric_limits<long long>::min() && last >= next) {
+                next = last + 1;
+                from = "header counter, raised to the last row";
+            }
+        } else {
+            next = compute_next_numeric(A, field1);
+        }
+        if (next >= 1 && next < std::numeric_limits<long long>::max())
+            (void)A.storeAutoQNext64(static_cast<std::uint64_t>(next) + 1u);
+        if (trace)
+            std::cout << "[APPEND TRACE] primary key field #" << field1 << " next=" << next
+                      << " (" << from << ")\n";
+        return next;
+    }
+
     static bool mint_every_unique()
     {
         const char* v = std::getenv("DOTTALK_UNIQUE_MINT");
@@ -235,6 +296,10 @@ namespace
             const std::string v = A.get(idx);
             if (!trim_copy(v).empty()) continue;
 
+            if (is_identity_field(A, idx)) {
+                plan.push_back(PlannedKey{idx, std::to_string(identity_next(A, idx, trace))});
+                continue;
+            }
             const long long next = compute_next_numeric(A, idx);
             if (trace) {
                 std::cout << "[APPEND TRACE] unique field " << f
@@ -316,6 +381,36 @@ std::vector<std::string> minted_field_names(xbase::DbArea& A)
     } catch (...) {}
     out.push_back("SID");
     return out;
+}
+
+void identity_secure(xbase::DbArea& A)
+{
+    try {
+        const int f = A.primaryFieldIndex();
+        if (!is_identity_field(A, f)) return;
+        const long long scan = compute_next_numeric(A, f);   // deleted rows included
+        std::uint64_t stored = 0;
+        bool live = false;
+        if (!A.readAutoQNext64(stored, live)) return;
+        if (scan < 1) return;
+        std::uint64_t want = static_cast<std::uint64_t>(scan);
+        if (live && stored > want) want = stored;
+        if (!live || want != stored) (void)A.storeAutoQNext64(want);
+    } catch (...) {}
+}
+
+void identity_written(xbase::DbArea& A, int field1, long long value)
+{
+    try {
+        if (!is_identity_field(A, field1) || value < 1 ||
+            value >= std::numeric_limits<long long>::max())
+            return;
+        std::uint64_t stored = 0;
+        bool live = false;
+        if (!A.readAutoQNext64(stored, live) || !live) return;   // not in use: the scan finds it
+        const std::uint64_t want = static_cast<std::uint64_t>(value) + 1u;
+        if (want > stored) (void)A.storeAutoQNext64(want);
+    } catch (...) {}
 }
 
 std::vector<std::pair<int, std::string>> plan_new_row_keys(xbase::DbArea& A, bool trace)

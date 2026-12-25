@@ -457,6 +457,12 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
                         if (!sink.finish()) ok = false;
                         // Rows that reached the file, whatever the sink still held.
                         done = static_cast<std::size_t>(A.recCount64() - before_count);
+                        // AUTOINC plan, x64 step: the counted-forward keys
+                        // move the header counter past the last one written.
+                        if (done >= 1)
+                            for (const auto& k : keys)
+                                dottalk::rowkeys::identity_written(
+                                    A, k.first, k.second + static_cast<long long>(done) - 1);
                     }
                 }
             }
