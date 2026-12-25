@@ -26,7 +26,8 @@ a due date even if you forget about it.
 ## Apps, dataset and commands
 
 - Python 3 and one file of the project: `tools/git/queue_core.py`
-- A saved record of the project's conch test (part 2). You do not need the BBS.
+- Two saved records: the project's conch test (part 2) and three real waits (part 3). You do not
+  need the BBS.
 
 ## Setup
 
@@ -97,6 +98,19 @@ should the holder renew it?
 
 **8.** Follow the lease numbers from `K1` to `K8`. Do they ever go down?
 
+## Student Path, part 3: three real waits
+
+Open `labtalk/proofs/runs/20261224_queue_conch_real_waits_grimwood.txt`. This is no test. It is the
+conch's own log from a working day, with a real clock and real programs. Each wait has four lines:
+one program is granted the lease, another joins the queue, the first releases, the second is granted.
+
+**9.** For each wait, count the seconds from `QUEUE` to the second program's `GRANT`.
+
+**10.** Now count the seconds from `RELEASE` to that `GRANT`. The conch was free all that time.
+Before you read on, guess why the waiting program did not notice at once.
+
+**11.** Look at the second answer in the file. How many leases of this key ever ran out?
+
 ## Expected Observations
 
 - **Step 1.** `Ben has the turn`.
@@ -109,6 +123,12 @@ should the holder renew it?
 - **Step 6.** A ticket and a place in line: `ticket=1 position=1`.
 - **Step 7.** `FREE`. Nobody had to clean up. Time did it.
 - **Step 8.** They only rise: 1, 2, 3, 4. A new holder never gets an old number.
+- **Step 9.** 31, 60 and 31 seconds.
+- **Step 10.** 28, 5 and 17 seconds. The waiting script asks, sleeps 30 seconds, and asks again
+  (`tools/git/Assert-GitReady.ps1`, `Start-Sleep -Seconds 30`). Nobody calls it when the conch comes
+  free. That is also why the waits in step 9 are close to 30 or 60.
+- **Step 11.** One, on 2026-12-15. In the ordinary case the holder gives the lease back. The due date
+  is there for the other case.
 
 ## Questions
 
@@ -117,6 +137,8 @@ should the holder renew it?
 3. A lease can end while its holder is only slow, not gone. What could then go wrong, and how
    could the rising lease numbers help to notice it?
 4. What is the drawback of a very short lease? And of a very long one?
+5. The waiting script could ask every second instead of every 30. What would that gain, and what would
+   it cost? What would have to change so that it did not need to ask at all?
 
 ## Where the comparison stops
 
@@ -131,17 +153,17 @@ should the holder renew it?
 
 ## Proof Links
 
-- `proof.queue.conch_lease`: the conch test, 53 of 53 checks
+- `proof.queue.conch_lease`: the conch test, 53 of 53 checks, and three real waits on Windows
 - `docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md`: the design, with its sources
 - `tools/git/queue_core.py`, class `FileLock`
 
 ## Instructor Notes
 
-- Allow about 25 minutes (an estimate, not yet timed with a class).
+- Allow about 35 minutes (an estimate, not yet timed with a class).
 - "The conch" comes from William Golding, *Lord of the Flies* (1954). The idea of a lease is from
   C. Gray and D. Cheriton, "Leases" (SOSP 1989).
 
 ## Next Gate
 
-A student who did not write the lesson follows it on Windows. The steps were run on Linux with
-Python 3.13 on 2026-12-24.
+A student who did not write the lesson follows it on Windows. Parts 1 and 2 were run on
+Linux with Python 3.13 on 2026-12-24. Part 3 reads a log that was recorded on Windows.

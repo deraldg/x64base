@@ -1,0 +1,33 @@
+Conch log, key git:ccode: three real waits between two running programs
+Host: Grimwood (Windows). Run by the owner on 2026-12-24, about 17:07 local time (America/Los_Angeles).
+Engine: dottalk++ beta 1.e, 05eaf9ca, built Dec 24 2026 11:20:56.
+Command: .\datarun.ps1 -CommandLines 'CONCH LOG git:ccode LAST 200','CONCH LOG git:ccode EVENT EXPIRE LAST 50'
+
+EXCERPT. The output listed 200 events, #2494 to #2966, from 2026-12-23 01:41:03 to 2026-12-24 17:06:22.
+Copied here unchanged: the header, the lines of the three waits and the answer to the second query.
+Everything else is left out. The lines starting with "--" are added.
+
+OK LOG 200 event(s) of 1612 matching  (local time)
+(read from the tables: no daemon credential for member.public)
+
+-- wait 1, ticket 13
+  #2740  2026-12-23 15:55:42  git:ccode            GRANT    member.ai.claude.cowork lease 745 [GRIMWOOD-ps-183308-Sync-Development]  Sync-Development
+  #2742  2026-12-23 15:55:46  git:ccode            QUEUE    member.ai.claude.cowork [GRIMWOOD-ps-294508-Check-KEYS6-Windows_246a1b6db]  ticket 13: Sync-Development
+  #2743  2026-12-23 15:55:49  git:ccode            RELEASE  member.ai.claude.cowork lease 745 [GRIMWOOD-ps-183308-Sync-Development]  done
+  #2744  2026-12-23 15:56:17  git:ccode            GRANT    member.ai.claude.cowork lease 746 [GRIMWOOD-ps-294508-Check-KEYS6-Windows_246a1b6db]  Sync-Development
+
+-- wait 2, ticket 14
+  #2876  2026-12-24 08:14:16  git:ccode            GRANT    member.ai.claude.cowork lease 776 [GRIMWOOD-ps-223840-New-LanePR]  New-LanePR claude/datarun-script-args
+  #2878  2026-12-24 08:15:17  git:ccode            QUEUE    member.ai.claude.cowork [GRIMWOOD-ps-230028-Sync-Development]  ticket 14: Sync-Development
+  #2880  2026-12-24 08:16:12  git:ccode            RELEASE  member.ai.claude.cowork lease 776 [GRIMWOOD-ps-223840-New-LanePR]  done
+  #2881  2026-12-24 08:16:17  git:ccode            GRANT    member.ai.claude.cowork lease 777 [GRIMWOOD-ps-230028-Sync-Development]  Sync-Development
+
+-- wait 3, ticket 15
+  #2955  2026-12-24 17:00:38  git:ccode            GRANT    member.ai.codex.local lease 795 [GRIMWOOD-ps-86436-shell]  shell on D:/code/ccode by deral
+  #2956  2026-12-24 17:00:43  git:ccode            QUEUE    member.ai.claude.cowork [GRIMWOOD-ps-98132-Sync-Development]  ticket 15: Sync-Development
+  #2957  2026-12-24 17:00:57  git:ccode            RELEASE  member.ai.codex.local lease 795 [GRIMWOOD-ps-86436-shell]  done
+  #2958  2026-12-24 17:01:14  git:ccode            GRANT    member.ai.claude.cowork lease 796 [GRIMWOOD-ps-98132-Sync-Development]  Sync-Development
+
+OK LOG 1 event(s) of 1 matching  (local time)
+(read from the tables: no daemon credential for member.public)
+  #431   2026-12-15 00:49:53  git:ccode            EXPIRE   member.ai.claude.cowork lease 135 [GRIMWOOD-ps-36368-New-LanePR]  lease ran out (no RENEW)
