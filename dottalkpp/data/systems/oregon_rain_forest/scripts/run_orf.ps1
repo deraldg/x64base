@@ -12,6 +12,7 @@ function Step([string]$name, [scriptblock]$body) {
     if ($LASTEXITCODE -ne 0) { throw "STOP: $name failed ($LASTEXITCODE)" }
     Write-Host ("TIMING {0}: {1:N1} s" -f $name, $t.Elapsed.TotalSeconds)
 }
+Step 'build sheets' { & $py -I (Join-Path $PSScriptRoot 'orf_sheets.py') --check }
 Step 'generate' { & $py -I (Join-Path $PSScriptRoot 'generate_orf.py') --out $out }
 Step 'sqlite checks' { & $py -I (Join-Path $PSScriptRoot 'orf_checks.py') (Join-Path $out 'sqlite\s4style_erp.sqlite') }
 Step 'feeds' { & $py -I (Join-Path $PSScriptRoot 'orf_feeds.py') --root $out --rel $rel }

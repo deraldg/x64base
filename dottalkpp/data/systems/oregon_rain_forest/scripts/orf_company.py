@@ -13,12 +13,33 @@ MEDFORD, PORTLAND = "1000", "1100"
 PLANTS = [(MEDFORD, "Medford Boat Plant", "Medford", "OR"), (PORTLAND, "Portland Boat Plant", "Portland", "OR")]
 
 LABOR_RATE = 35.00          # dollars an hour, every work center
-BOATS_A_YEAR = 90
-TRAILER_SHARE = 0.9         # nine boats in ten leave with a trailer
-SEASON = [4, 8, 14, 16, 15, 12, 8, 6, 7, 5, 3, 2]   # % of the year's requested deliveries, Jan..Dec
 
-BOAT, HULL, SEAT, BENCH, TRAILER = "FG-DB16", "SF-DB16-HULL", "SF-SEAT-ROW", "SF-BENCH-FRT", "TG-TRL-DB16"
-ANCHOR, BOX_SEAT, OARS = "OP-ANCHOR", "OP-SEAT-BOX", "OP-OARS"
+# Material numbers. FG = finished boat, SF = made for our own boats, OP = option, TG = bought and resold, RM = bought to build with.
+DRIFT, LAKE, SKIFF_FRESH, SKIFF_SALT = "FG-DB16", "FG-LB14", "FG-BS17-F", "FG-BS17-S"
+DRIFT_HULL, LAKE_HULL, SKIFF_HULL = "SF-DB16-HULL", "SF-LB14-HULL", "SF-BS17-HULL"
+SEAT, BENCH, FRESH_KIT, SALT_KIT = "SF-SEAT-ROW", "SF-BENCH-FRT", "SF-KIT-FRESH", "SF-KIT-SALT"
+DRIFT_TRAILER, LAKE_TRAILER, SKIFF_TRAILER = "TG-TRL-DB16", "TG-TRL-LB14", "TG-TRL-BS17"
+LAKE_MOTOR, SKIFF_MOTOR = "TG-MTR-09", "TG-MTR-60"
+ANCHOR, BOX_SEAT, OARS, FISH_BOX, CRAB_PULLER = "OP-ANCHOR", "OP-SEAT-BOX", "OP-OARS", "OP-FISH-BOX", "OP-CRAB-PULL"
+
+# The boats we sell. season: % of the year's requested deliveries, Jan..Dec. builds: the materials a customer can
+# choose from, and how often. dealers: share of the year's boats sold wholesale. guides: share of the direct orders.
+# goods: bought and sold with the boat, share of direct boats. options: share of direct boats ordered with each.
+LINES = {
+    "DB16": dict(plant=MEDFORD, hull=DRIFT_HULL, a_year=90, season=[4, 8, 14, 16, 15, 12, 8, 6, 7, 5, 3, 2],
+                 builds={DRIFT: 1.0}, dealers=0.0, guides=0.35, goods={DRIFT_TRAILER: 0.9},
+                 options={ANCHOR: 0.5, OARS: 0.6, BOX_SEAT: 0.25}),
+    "LB14": dict(plant=MEDFORD, hull=LAKE_HULL, a_year=60, season=[1, 3, 10, 17, 21, 19, 13, 7, 3, 2, 1, 3],
+                 builds={LAKE: 1.0}, dealers=0.35, guides=0.0, goods={LAKE_MOTOR: 0.9, LAKE_TRAILER: 0.9},
+                 options={BOX_SEAT: 0.3}),
+    "BS17": dict(plant=PORTLAND, hull=SKIFF_HULL, a_year=45, season=[3, 4, 7, 10, 13, 15, 15, 13, 9, 5, 3, 3],
+                 builds={SKIFF_FRESH: 0.5, SKIFF_SALT: 0.5}, dealers=0.25, guides=0.15,
+                 goods={SKIFF_MOTOR: 0.95, SKIFF_TRAILER: 0.95},
+                 options={BOX_SEAT: 0.3, FISH_BOX: 0.4, CRAB_PULLER: 0.35}),
+}
+BOATS = [m for line in LINES.values() for m in line["builds"]]
+HULLS = [line["hull"] for line in LINES.values()]
+OPTIONS = list(dict.fromkeys(m for line in LINES.values() for m in line["options"]))
 
 # material: (type, group, unit, weight lb, text, supplier, standard price, price unit, order lot)
 BOUGHT = {
@@ -52,22 +73,49 @@ BOUGHT = {
     "TG-CANTEEN":    ("HAWA", "GEAR", "EA", 0.6, "Canteen", "TAMREL", 9.00, 1, 24),
     "TG-DRY-BAG":    ("HAWA", "GEAR", "EA", 1.2, "Dry bag", "TAMREL", 17.00, 1, 12),
     "TG-FIRST-AID":  ("HAWA", "GEAR", "EA", 1.8, "First aid kit", "TAMREL", 21.00, 1, 12),
-    TRAILER:         ("HAWA", "TRAILERS", "EA", 480.0, "Drift boat trailer", "QUENNOCK", 3700.00, 1, 2),
+    "RM-FOAM-LAKE":  ("ROH", "FITTINGS", "EA", 12.0, "Flotation foam set, lake boat", "TAMREL", 140.00, 1, 5),
+    "RM-FOAM-SKIFF": ("ROH", "FITTINGS", "EA", 26.0, "Flotation foam set, bay skiff", "TAMREL", 260.00, 1, 5),
+    "RM-WIRE-LAKE":  ("ROH", "FITTINGS", "EA", 8.0, "Fuel line and light set", "TAMREL", 180.00, 1, 5),
+    "RM-WIRE-SKIFF": ("ROH", "FITTINGS", "EA", 85.0, "Fuel, steering and wiring set", "TAMREL", 1900.00, 1, 2),
+    "RM-ANODE-MG":   ("ROH", "FITTINGS", "EA", 1.0, "Magnesium anode, fresh water", "TAMREL", 24.00, 1, 10),
+    "RM-ANODE-AL":   ("ROH", "FITTINGS", "EA", 1.2, "Aluminum anode, salt water", "TAMREL", 27.00, 1, 15),
+    "RM-FAST-ZINC":  ("ROH", "FASTENER", "EA", 2.0, "Fastener set, plated", "CORVANE", 30.00, 1, 10),
+    "RM-FAST-SS":    ("ROH", "FASTENER", "EA", 2.0, "Fastener set, stainless", "CORVANE", 68.00, 1, 10),
+    "RM-CONN-SEAL":  ("ROH", "FITTINGS", "EA", 0.8, "Sealed connector set", "TAMREL", 60.00, 1, 5),
+    FISH_BOX:        ("HAWA", "OPTIONS", "EA", 22.0, "Fish box", "TAMREL", 210.00, 1, 4),
+    CRAB_PULLER:     ("HAWA", "OPTIONS", "EA", 28.0, "Crab pot puller", "TAMREL", 430.00, 1, 3),
+    LAKE_MOTOR:      ("HAWA", "MOTORS", "EA", 85.0, "Outboard motor, 9.9 hp", "WEXMERE", 3250.00, 1, 2),
+    SKIFF_MOTOR:     ("HAWA", "MOTORS", "EA", 260.0, "Outboard motor, 60 hp", "WEXMERE", 8600.00, 1, 2),
+    DRIFT_TRAILER:   ("HAWA", "TRAILERS", "EA", 480.0, "Drift boat trailer", "QUENNOCK", 2400.00, 1, 2),
+    LAKE_TRAILER:    ("HAWA", "TRAILERS", "EA", 310.0, "Lake boat trailer", "QUENNOCK", 1600.00, 1, 2),
+    SKIFF_TRAILER:   ("HAWA", "TRAILERS", "EA", 620.0, "Bay skiff trailer", "QUENNOCK", 3050.00, 1, 2),
 }
 
-# made in Medford: (type, group, weight lb, text, days in the shop, parts, work steps)
+# made by us: (type, group, weight lb, text, days in the shop, parts, work steps)
 #   part = (material, quantity for one, offcut %);  step = (work center, text, hours for one)
 MADE = {
-    HULL: ("HALB", "HULLS", 291.0, "16 ft drift boat hull, welded", 5,
+    DRIFT_HULL: ("HALB", "HULLS", 291.0, "16 ft drift boat hull, welded", 5,
            [("RM-AL-PLATE", 245, 25), ("RM-RAIL-GUN", 36, 0), ("RM-EXT-CHINE", 32, 0),
             ("RM-WELD-WIRE", 5, 0), ("RM-WELD-GAS", 150, 0)],
            [("CUT", "Cut and form plate", 6.0), ("WELD", "Weld hull", 22.0), ("INSP", "Leak test and inspect", 2.0)]),
+    LAKE_HULL: ("HALB", "HULLS", 205.0, "14 ft lake boat hull, welded", 4,
+                [("RM-AL-PLATE", 170, 25), ("RM-RAIL-GUN", 30, 0), ("RM-EXT-CHINE", 20, 0),
+                 ("RM-WELD-WIRE", 4, 0), ("RM-WELD-GAS", 120, 0)],
+                [("CUT", "Cut and form plate", 4.0), ("WELD", "Weld hull", 16.0), ("INSP", "Leak test and inspect", 2.0)]),
+    SKIFF_HULL: ("HALB", "HULLS", 475.0, "17 ft bay skiff hull, welded", 8,
+                 [("RM-AL-PLATE", 385, 25), ("RM-RAIL-GUN", 38, 0), ("RM-EXT-CHINE", 80, 0),
+                  ("RM-WELD-WIRE", 9, 0), ("RM-WELD-GAS", 270, 0)],
+                 [("CUT", "Cut and form plate", 10.0), ("WELD", "Weld hull", 39.0), ("INSP", "Leak test and inspect", 3.0)]),
     SEAT: ("HALB", "SEATS", 13.0, "Rower's seat", 3,
            [("RM-AL-SHEET", 12, 20), ("RM-SEAT-ROPE", 40, 0), ("RM-FAST-SEAT", 1, 0)],
            [("CUT", "Cut and bend seat frame", 0.5), ("SEAT", "Weld frame and lace rope", 1.0)]),
     BENCH: ("HALB", "SEATS", 32.0, "Front bench", 3,
             [("RM-AL-SHEET", 22, 20), ("RM-CUSHION", 2, 0), ("RM-SLIDE-SET", 1, 0)],
             [("CUT", "Cut and bend bench", 0.5), ("SEAT", "Weld bench, fit cushions and slide", 1.5)]),
+    FRESH_KIT: ("HALB", "KITS", 4.0, "Freshwater kit", 1,
+                [("RM-ANODE-MG", 2, 0), ("RM-FAST-ZINC", 1, 0)], [("ASSY", "Pack kit", 0.25)]),
+    SALT_KIT: ("HALB", "KITS", 6.5, "Saltwater kit", 1,
+               [("RM-ANODE-AL", 3, 0), ("RM-FAST-SS", 1, 0), ("RM-CONN-SEAL", 1, 0)], [("ASSY", "Pack kit", 0.25)]),
     ANCHOR: ("FERT", "OPTIONS", 38.0, "Anchor system", 2,
              [("RM-PULLEY", 3, 0), ("RM-ANCHOR-LINE", 50, 0), ("RM-ANCHOR", 1, 0), ("RM-CLEAT", 1, 0),
               ("RM-ANCHOR-ARM", 1, 0)],
@@ -75,25 +123,51 @@ MADE = {
     BOX_SEAT: ("FERT", "OPTIONS", 40.0, "Storage seat", 3,
                [("RM-AL-SHEET", 30, 20), ("RM-CUSHION", 1, 0), ("RM-FAST-SEAT", 1, 0)],
                [("CUT", "Cut and bend box", 1.0), ("SEAT", "Weld box, fit lid and cushion", 2.0)]),
-    BOAT: ("FERT", "BOATS", 440.0, "16 ft drift boat, complete", 4,
-           [(HULL, 1, 0), (SEAT, 1, 0), (BENCH, 1, 0), ("RM-AL-DIAMOND", 60, 15), ("RM-OAR-BLOCK", 4, 0),
+    DRIFT: ("FERT", "BOATS", 440.0, "16 ft drift boat, complete", 4,
+           [(DRIFT_HULL, 1, 0), (SEAT, 1, 0), (BENCH, 1, 0), ("RM-AL-DIAMOND", 60, 15), ("RM-OAR-BLOCK", 4, 0),
             ("RM-OARLOCK", 2, 0), ("RM-FOOT-BRACE", 1, 0), ("RM-GUARD", 36, 0), ("RM-COATING", 1, 0),
             ("RM-EYE", 3, 0), ("RM-HULL-PLATE", 2, 0), ("RM-FAST-BOAT", 1, 0)],
            [("COAT", "Coat interior", 3.0), ("ASSY", "Final assembly", 10.0), ("INSP", "Final inspection", 1.0)]),
+    LAKE: ("FERT", "BOATS", 330.0, "14 ft lake boat, complete", 4,
+           [(LAKE_HULL, 1, 0), (BENCH, 2, 0), ("RM-AL-DIAMOND", 40, 15), ("RM-FOAM-LAKE", 1, 0), ("RM-WIRE-LAKE", 1, 0),
+            (FRESH_KIT, 1, 0), ("RM-COATING", 1, 0), ("RM-GUARD", 30, 0), ("RM-EYE", 3, 0), ("RM-HULL-PLATE", 2, 0),
+            ("RM-FAST-BOAT", 1, 0)],
+           [("COAT", "Coat interior", 2.0), ("ASSY", "Final assembly", 7.0), ("INSP", "Final inspection", 1.0)]),
 }
-PRICES = {BOAT: 6400.00, TRAILER: 4600.00, ANCHOR: 480.00, BOX_SEAT: 520.00, OARS: 640.00, "TG-VEST": 64.00, "TG-BOTTLE": 26.00, "TG-CANTEEN": 17.00,
-          "TG-DRY-BAG": 32.00, "TG-FIRST-AID": 39.00}
+for _boat, _kit, _water in ((SKIFF_FRESH, FRESH_KIT, "freshwater"), (SKIFF_SALT, SALT_KIT, "saltwater")):
+    MADE[_boat] = ("FERT", "BOATS", 890.0, f"17 ft bay skiff, {_water} build", 7,       # the kit is the only difference
+                   [(SKIFF_HULL, 1, 0), (BENCH, 2, 0), ("RM-AL-DIAMOND", 90, 15), ("RM-WIRE-SKIFF", 1, 0),
+                    ("RM-FOAM-SKIFF", 1, 0), (_kit, 1, 0), ("RM-COATING", 2, 0), ("RM-HULL-PLATE", 2, 0)],
+                   [("COAT", "Coat interior", 5.0), ("ASSY", "Final assembly and rigging", 26.0), ("TEST", "Water test", 3.0),
+                    ("INSP", "Final inspection", 2.0)])
+
+# Where each thing is made. Medford makes the seats and benches for both plants; a truck takes them to Portland.
+MADE_AT = {m: [MEDFORD] for m in MADE}
+MADE_AT.update({m: [PORTLAND] for m in (SKIFF_HULL, SKIFF_FRESH, SKIFF_SALT, SALT_KIT)})
+MADE_AT[FRESH_KIT] = [MEDFORD, PORTLAND]
+SENT_TO_PORTLAND = [BENCH, BOX_SEAT]
+TRUCK_COVER = 24            # days of Portland's needs the weekly truck keeps on its shelf
+
+# List prices. The drift boat and its trailer were checked against real price lists; the rest are guesses.
+# The story: docs/maintenance/lanes/pseudo_sap_erp/PSEUDO_SAP_BUILD_HISTORY_V1.md, section 9.
+PRICES = {DRIFT: 6400.00, LAKE: 5900.00, SKIFF_FRESH: 14500.00, SKIFF_SALT: 14850.00,
+          LAKE_MOTOR: 3900.00, SKIFF_MOTOR: 10300.00, DRIFT_TRAILER: 3000.00, LAKE_TRAILER: 2000.00, SKIFF_TRAILER: 3800.00,
+          ANCHOR: 480.00, BOX_SEAT: 520.00, OARS: 640.00, FISH_BOX: 340.00, CRAB_PULLER: 690.00,
+          "TG-VEST": 64.00, "TG-BOTTLE": 26.00, "TG-CANTEEN": 17.00, "TG-DRY-BAG": 32.00, "TG-FIRST-AID": 39.00}
 # Trading goods, bought and resold as they are: (chance a boat order adds some, how many per boat, pieces a counter sale takes)
 GEAR = {"TG-VEST": (0.6, 3, 2), "TG-BOTTLE": (0.35, 2, 2), "TG-CANTEEN": (0.2, 2, 1), "TG-DRY-BAG": (0.3, 1, 1),
         "TG-FIRST-AID": (0.4, 1, 1)}
-COUNTER_SALES = 160         # a year, over the counter at the Medford plant, following the same season
+COUNTER_SALES = {MEDFORD: 160, PORTLAND: 110}      # a year, over each plant's counter, in its boats' season
 
 DEPOSIT_PERCENT = 30        # of a boat order's net value, paid within days of ordering
-CHANNELS = {"10": "Direct sales", "20": "Online store"}
-MEDFORD_COUNTER, BEND, SHOWS, WEB = "0100", "0200", "0300", "0900"
-OFFICES = {MEDFORD_COUNTER: "Medford counter", BEND: "Bend showroom", SHOWS: "Shows and demo days", WEB: "Online store"}
-# where boat orders are taken: in show season (January to May), and the rest of the year
-OFFICE_MIX = ({SHOWS: 50, MEDFORD_COUNTER: 30, BEND: 20}, {MEDFORD_COUNTER: 60, BEND: 40})
+CHANNELS = {"10": "Direct sales", "20": "Online store", "30": "Wholesale"}
+MEDFORD_COUNTER, PORTLAND_COUNTER, BEND, SHOWS, TRADE_DESK, WEB = "0100", "0110", "0200", "0300", "0400", "0900"
+OFFICES = {MEDFORD_COUNTER: "Medford counter", PORTLAND_COUNTER: "Portland counter", BEND: "Bend showroom",
+           SHOWS: "Shows and demo days", TRADE_DESK: "Wholesale desk", WEB: "Online store"}
+COUNTER_OFFICE = {MEDFORD: MEDFORD_COUNTER, PORTLAND: PORTLAND_COUNTER}
+# where direct boat orders are taken: in show season (January to May), and the rest of the year. "plant" is the
+# counter of the plant that builds the boat.
+OFFICE_MIX = ({SHOWS: 50, "plant": 30, BEND: 20}, {"plant": 60, BEND: 40})
 ONLINE_ORDERS = 300         # a year: trading goods only, paid in full when ordering, sent by parcel
 ONLINE_SEASON = [4, 4, 7, 9, 11, 13, 12, 9, 6, 5, 8, 12]
 REPEAT_BUYERS = 0.25        # online orders from someone who has bought before
@@ -101,10 +175,46 @@ SHIPPING, PARCEL_COST = 9.50, 8.75      # charged per online order; paid to the 
 # First three characters of a hull number: a placeholder, not a code assigned to any builder. The zero is
 # deliberate, so that it does not read as one.
 BUILDER_CODE = "0RF"
-COUNTER = ("Counter sales, Medford", "Medford", "OR", "97501")      # one account for walk-in buyers
-RUN_LOT = {SEAT: 10, BENCH: 10, ANCHOR: 5, BOX_SEAT: 5}        # made in batches, to stock
-OPTIONS = {ANCHOR: 0.5, OARS: 0.6, BOX_SEAT: 0.25}      # share of boats ordered with each option
-OPENING_STOCK = {HULL: 20, SEAT: 12, BENCH: 12, ANCHOR: 5, BOX_SEAT: 4, TRAILER: 8}   # bought parts are worked out from their lead time
+COUNTERS = {MEDFORD: ("Counter sales, Medford", "Medford", "OR", "97501"),      # one account a plant for walk-in buyers
+            PORTLAND: ("Counter sales, Portland", "Portland", "OR", "97201")}
+# made in batches, to stock: {(material, plant): (batch, make more when fewer than this are free)}
+RUN_LOT = {(SEAT, MEDFORD): (10, 6), (BENCH, MEDFORD): (10, 14), (ANCHOR, MEDFORD): (5, 3), (BOX_SEAT, MEDFORD): (5, 4),
+           (FRESH_KIT, MEDFORD): (5, 4), (FRESH_KIT, PORTLAND): (5, 3), (SALT_KIT, PORTLAND): (5, 3)}
+OPENING_STOCK = {       # bought parts and goods are worked out from their lead time
+    (DRIFT_HULL, MEDFORD): 20, (LAKE_HULL, MEDFORD): 14, (SKIFF_HULL, PORTLAND): 8, (SEAT, MEDFORD): 12, (BENCH, MEDFORD): 24,
+    (BENCH, PORTLAND): 10, (ANCHOR, MEDFORD): 5, (BOX_SEAT, MEDFORD): 6, (BOX_SEAT, PORTLAND): 2, (FRESH_KIT, MEDFORD): 6,
+    (FRESH_KIT, PORTLAND): 4, (SALT_KIT, PORTLAND): 4}
+
+# Wholesale (channel 30): a trade price, 30 or 45 days to pay, and a credit limit.
+TRADE_DISCOUNT = {"BOATS": 15, "GEAR": 30}      # % off list; nothing else is sold wholesale
+# kind: (customer group, orders of goods a year from all of them, season, {good: (chance an order has it, pieces)})
+TRADE_KINDS = {
+    "marina": ("05", 40, [4, 8, 14, 16, 16, 14, 10, 6, 4, 3, 2, 3],
+               {"TG-VEST": (0.7, (6, 12)), "TG-BOTTLE": (0.4, (12,)), "TG-DRY-BAG": (0.4, (6, 12)), "TG-FIRST-AID": (0.4, (6,))}),
+    "shop":   ("06", 40, [4, 12, 18, 14, 10, 8, 8, 10, 6, 4, 4, 2],
+               {"TG-VEST": (0.4, (6,)), "TG-BOTTLE": (0.6, (12, 24)), "TG-DRY-BAG": (0.6, (6, 12))}),
+    "guide":  ("01", 16, [2, 10, 24, 22, 14, 10, 6, 4, 4, 2, 1, 1],
+               {"TG-VEST": (0.9, (6, 12)), "TG-DRY-BAG": (0.4, (6,)), "TG-FIRST-AID": (0.5, (6,))}),
+    "camp":   ("07", 34, [0, 2, 6, 10, 18, 24, 20, 12, 5, 2, 1, 0],
+               {"TG-BOTTLE": (0.8, (12, 24)), "TG-CANTEEN": (0.7, (12, 24)), "TG-FIRST-AID": (0.3, (6,))}),
+}
+# name: (kind, city, state, postal code, terms, credit limit, most days late). The river guides who already buy
+# direct also have a wholesale account, with GUIDE_TRADE as their terms.
+TRADE_BUYERS = {
+    "Brackwell Marina": ("marina", "Coos Bay", "OR", "97420", "NT30", 45_000, 4),
+    "Sorrelby Boat Center": ("marina", "Portland", "OR", "97217", "NT45", 60_000, 6),
+    "Tarnmere Boats and Motors": ("marina", "Klamath Falls", "OR", "97601", "NT30", 40_000, 25),
+    "Holvane Lake Marina": ("marina", "Vancouver", "WA", "98660", "NT45", 40_000, 10),
+    "Caddisfen Fly Shop": ("shop", "Maupin", "OR", "97037", "NT30", 2_500, 3),
+    "Rifflemoor Tackle": ("shop", "Roseburg", "OR", "97470", "NT30", 2_000, 20),
+    "Spinnerlow Outdoors": ("shop", "Boise", "ID", "83702", "NT30", 2_500, 8),
+    "Netherbrook Fly and Tackle": ("shop", "Redding", "CA", "96001", "NT30", 2_000, 5),
+    "Pinemarrow Campground Store": ("camp", "Sisters", "OR", "97759", "NT30", 1_500, 5),
+    "Lakefallow Resort": ("camp", "La Pine", "OR", "97739", "NT30", 2_000, 15),
+    "Duskwater Camp Store": ("camp", "Astoria", "OR", "97103", "NT30", 1_500, 3),
+}
+GUIDE_TRADE = ("NT30", 3_000, 12)
+CREDIT_SEGMENT = "1000"
 
 # key: (name, city, state, postal code, lead days, terms, price against standard)
 SUPPLIERS = {
@@ -113,6 +223,7 @@ SUPPLIERS = {
     "TAMREL":    ("Tamrel Marine Supply", "Tacoma", "WA", "98402", 21, "NT30", 0.98),
     "HARLOWICK": ("Harlowick Upholstery", "Salem", "OR", "97301", 14, "NT30", 1.01),
     "CORVANE":   ("Corvane Fasteners", "Reno", "NV", "89501", 10, "NT45", 0.97),
+    "WEXMERE":   ("Wexmere Outboards", "Stockton", "CA", "95202", 30, "NT30", 1.00),      # a US distributor
 }
 GUIDES = [("Fernlap River Guides", "Grants Pass", "OR", "97526"), ("Quillrock Outfitters", "Bend", "OR", "97701"),
           ("Dunmarrow Drift Trips", "Roseburg", "OR", "97470"), ("Tolvane Fishing Guides", "Maupin", "OR", "97037"),
@@ -129,19 +240,30 @@ MORE_LAST = ["Abbott", "Barlow", "Crane", "Dunn", "Ellis", "Frost", "Greer", "Ho
 # Sales tax by the customer's state. Oregon and Montana have none. The others are round sample rates, not tax advice.
 TAX_PERCENT = {"OR": 0.0, "WA": 9.0, "ID": 6.0, "CA": 8.0, "MT": 0.0}
 
-# cost center: (text, who answers for it, share of support salaries, share of shop wages, share of overhead)
+# cost center: (text, who answers for it, plant if it is in one, share of support salaries, of shop wages, of overhead)
 COST_CENTERS = [
-    ("Management", "General manager", .25, 0, .10), ("Finance", "Controller", .20, 0, .05),
-    ("Sales", "Sales manager", .20, 0, .10), ("Purchasing, planning", "Planner", .20, 0, .05),
-    ("Medford warehouse", "Warehouse lead", .15, 0, .15), ("Cutting", "Cutting lead", 0, .15, .12),
-    ("Welding", "Welding lead", 0, .46, .18), ("Seat shop", "Seat shop lead", 0, .05, .05),
-    ("Coating", "Coating lead", 0, .06, .08), ("Final assembly", "Assembly lead", 0, .21, .08),
-    ("Inspection", "Inspector", 0, .07, .04)]
-WORK_CENTERS = [("CUT", "Cutting", 5), ("WELD", "Welding", 6), ("SEAT", "Seat shop", 7), ("COAT", "Coating", 8),
-                ("ASSY", "Final assembly", 9), ("INSP", "Inspection", 10)]   # last = index of its cost center
+    ("Management", "General manager", None, .22, 0, .08), ("Finance", "Controller", None, .18, 0, .04),
+    ("Sales", "Sales manager", None, .20, 0, .09), ("Purchasing, planning", "Planner", None, .16, 0, .04),
+    ("Medford warehouse", "Warehouse lead", MEDFORD, .12, 0, .11), ("Portland warehouse", "Warehouse lead", PORTLAND, .12, 0, .10),
+    ("Medford cutting", "Cutting lead", MEDFORD, 0, .10, .07), ("Medford welding", "Welding lead", MEDFORD, 0, .28, .10),
+    ("Medford seat shop", "Seat shop lead", MEDFORD, 0, .05, .04), ("Medford coating", "Coating lead", MEDFORD, 0, .04, .04),
+    ("Medford assembly", "Assembly lead", MEDFORD, 0, .13, .05), ("Medford inspection", "Inspector", MEDFORD, 0, .05, .02),
+    ("Portland cutting", "Cutting lead", PORTLAND, 0, .04, .05), ("Portland welding", "Welding lead", PORTLAND, 0, .16, .08),
+    ("Portland coating", "Coating lead", PORTLAND, 0, .02, .02), ("Portland assembly", "Rigging lead", PORTLAND, 0, .10, .04),
+    ("Portland water test", "Test lead", PORTLAND, 0, .01, .01), ("Portland inspection", "Inspector", PORTLAND, 0, .02, .02)]
+# The words people see for SAP's production terms. They are SAP's own until the owner picks ours: change the right
+# side only, then run orf_sheets.py. Table and field names keep SAP's.
+WORDS = {"routing": "routing", "operation": "operation", "work center": "work center",
+         "production order": "production order", "confirmation": "confirmation", "bill of materials": "bill of materials"}
+WORK_CENTERS = [    # (code, plant, text, index of its cost center)
+    ("CUT", MEDFORD, "Cutting", 6), ("WELD", MEDFORD, "Welding", 7), ("SEAT", MEDFORD, "Seat shop", 8),
+    ("COAT", MEDFORD, "Coating", 9), ("ASSY", MEDFORD, "Final assembly", 10), ("INSP", MEDFORD, "Inspection", 11),
+    ("CUT", PORTLAND, "Cutting", 12), ("WELD", PORTLAND, "Welding", 13), ("COAT", PORTLAND, "Coating", 14),
+    ("ASSY", PORTLAND, "Final assembly and rigging", 15), ("TEST", PORTLAND, "Water test", 16), ("INSP", PORTLAND, "Inspection", 17)]
 
-# The plan's yearly support salaries and overhead for all five boats; the drift boat carries a fifth.
-DRIFT_BOAT_SHARE = 0.20
-SUPPORT_SALARIES, OVERHEAD = 880_000 * DRIFT_BOAT_SHARE, 400_000 * DRIFT_BOAT_SHARE
-SHOP_WAGES = 156_000        # about 4,460 paid hours at the labor rate
-OPENING_CASH = 200_000.00
+# The plan's yearly support salaries (7 people in the office, 3 shop helpers) and overhead are for the whole company.
+# The boats here carry their share of it by sales; the jet sled and the wooden boats carry the rest when they come.
+SHARE_SO_FAR = 0.6
+SUPPORT_SALARIES, OVERHEAD = 740_000 * SHARE_SO_FAR, 400_000 * SHARE_SO_FAR
+SHOP_WAGES = 385_000        # about 11,000 paid hours at the labor rate
+OPENING_CASH = 350_000.00
