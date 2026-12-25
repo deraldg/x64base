@@ -266,6 +266,39 @@ answer was the same both ways.
 matches the hours reported. 17 deliberate errors in the data are each caught. 27 of 27 answers match between
 x64base and SQLite.
 
+## 13. People and pay (2026-12-25, branch `claude/orf-people`)
+
+**Asked.** "hr and payroll".
+**Decided.**
+
+- *People first, then pay.* The year had labor hours but nobody who worked them. Now 14 made-up people have jobs, bosses
+  and skills, and each finished step of a run names who did it. The minutes stay where they were, on the step.
+- *Pay comes from time cards.* Work, extra hours, holidays, vacation and sick time become pay slips twice a month, and
+  each pay run is one journal entry. This replaces one flat wage amount a month.
+- *Real 2025 tax rates, each with its source,* kept as data in `PAYRULES`, so a class can change one and pay everyone again.
+  Injury and health insurance are our estimates.
+- *$35 stays the full cost of an hour* that boats are charged (section 12), so no boat's cost moved.
+- *Pay sits in tables of its own,* apart from who people are. `PEOPLE.md` says who may see what, and shows how a cost
+  center with one person in it gives that person's pay away.
+- *No Social Security numbers, bank numbers, birth dates or addresses,* not even invented ones.
+
+**What it shows.** People cost $845,864 a year, $16,864 more than the flat amount, and the year's profit is $112,045
+instead of $128,909. The builders are paid for time that no boat uses, so an hour of building costs the shop nearer $39 than $35.
+
+**Went wrong.**
+
+- The first roster could not build the year. With people trained for one or two Ergs, a week of vacation left nobody to weld,
+  or nobody allowed to check the weld. Two builders learned to weld, and the Portland warehouse lead became an inspector.
+- Vacation weeks were first typed in as dates. Other random years broke them. Now builders ask for weeks, and a week is
+  granted when the others can cover the work.
+- One builder first came out at 63 hours in a week. Oregon's limit in a factory is 55 without written consent. The plan now stops at 54.
+- A document type of six letters did not fit its field of five. The text-length check from section 10 caught it.
+
+**Tested (Linux).** 74 checks on 13 random years, among them that each person's work fits in the hours on their cards, that nobody
+checked their own weld, that percent taxes come out the same when worked out again for the year, and that Oregon's own
+worked example gives Oregon's answer. 14 deliberate errors were each caught. All 63 tables load with their indexes, and x64base and
+SQLite agree on 49 of 49 questions about the company and 31 of 31 about the books. **Not yet run on Windows.**
+
 ## Next
 
 The next area to move to our own names: parts and stock. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls

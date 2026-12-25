@@ -1,11 +1,11 @@
 # What Oregon Rain Forest's books still need
 
 Status: proposal, review-needed. Started 2026-12-25 by member.ai.claude.
-The books as they stand: `BOOKS.md`. Everything here is for a fictional shop of about 20 people. Nothing in this
-file is in the data yet. **Not affiliated with or endorsed by SAP SE.** This is not tax advice.
+The books as they stand: `BOOKS.md`. Everything here is for a fictional shop of about 20 people. Only the
+pay of people (section 2) is in the data so far. **Not affiliated with or endorsed by SAP SE.** This is not tax advice.
 
 The books balance, and every number leads back to its entries. But they are a list of what the generator
-does, and it leaves out things every real shop has. So the profit of $128,909 is not one to trust yet.
+does, and it leaves out things every real shop has. So the profit of $112,045 is not one to trust yet.
 
 ## 1. What is missing, in the order to add it
 
@@ -31,47 +31,53 @@ does, and it leaves out things every real shop has. So the profit of $128,909 is
 
 | Add | What is known | A year |
 |---|---|---:|
-| Wages split into pay, payroll taxes, health insurance and paid leave | One line of $829,000 today | No change in total |
+| Wages split into pay, payroll taxes, health insurance and paid days off | **Done:** `PEOPLE.md` | $845,864 in all, $16,864 more than the one line before |
 | Oregon's Corporate Activity Tax | [$250 plus 0.57%](https://www.oregon.gov/dor/programs/businesses/Pages/corporate-activity-tax.aspx) of Oregon sales over $1 million, after subtracting 35% of the larger of labor or cost of goods | About $3,200 |
 | Payments to the owners | None are recorded | Not a cost; it lowers the owners' share |
 
 The tax estimate: $1,990,337 of the year's invoices went to Oregon customers, 77% of all. 35% of that share of the cost of
 goods is about $469,000. That leaves $1,522,000, so $522,000 is over the first million.
 
-**Together, the shop would earn about $65,000, not $129,000:** 128,909 + 16,053 - 26,000 - 12,000 - 24,000 - 15,200 -
-3,200 = 64,562. That is about 2.5 cents of each sales dollar.
+**Together, the shop would earn about $48,000, not $112,000:** 112,045 + 16,053 - 26,000 - 12,000 - 24,000 - 15,200 -
+3,200 = 47,698. That is about 1.8 cents of each sales dollar.
 
 **Left out on purpose**
 
 - *Income tax.* An LLC with two or more members is [taxed as a partnership](https://www.irs.gov/businesses/small-businesses-self-employed/limited-liability-company-llc)
   unless it chooses otherwise. The members pay the tax on their shares, not the company. We assume that here.
-- *A pay slip for each worker.* That belongs with a people area: workers, skills, schedules and pay.
 - *Card fees, bad debts and returned goods.* Real, small, and better added when the app can post an entry.
 
 ## 2. What $35 an hour means
 
 **Decided by Derald, 2026-12-25: it is the full cost of an hour,** not the pay. Office people at $80,000 and helpers at
-$60,000 are read the same way. The company's total does not change; the one line of $829,000 splits into four.
+$60,000 are read the same way.
 
-| Part | Of $35 | Of $829,000 |
-|---|---:|---:|
-| Pay for hours worked | $25.69 | $608,500 |
-| Payroll taxes and required insurance | $2.82 | $66,900 |
-| Health and other insurance | $3.63 | $85,900 |
-| Paid leave | $2.86 | $67,700 |
+First the $829,000 was split by national shares, as an estimate. Now the data has people, time cards and pay slips, so
+the split is worked out from 14 made-up people and the real tax rates (`PEOPLE.md`).
 
-How the numbers were made. In US manufacturing, for each $30.94 of pay, employers also spent [$3.40 on required taxes and
+| Part | Estimate: of $35 | Estimate: a year | From the pay slips |
+|---|---:|---:|---:|
+| Pay for hours worked | $25.69 | $608,500 | $649,572 |
+| Payroll taxes and required insurance | $2.82 | $66,900 | $83,039 |
+| Health insurance | $3.63 | $85,900 | $72,600 |
+| Paid days off | $2.86 | $67,700 | $40,653 |
+| **Together** | **$35.00** | **$829,000** | **$845,864** |
+
+Why it is $16,864 more: the builders are here for more hours than the boats use. Boats are still charged $35 an hour, but
+with the time between jobs each hour of building costs the shop close to $39.
+
+How the estimate was made. In US manufacturing, for each $30.94 of pay, employers also spent [$3.40 on required taxes and
 insurance, $4.37 on insurance such as health, and $3.44 on paid leave](https://www.bls.gov/news.release/archives/ecec_09122025.htm)
 (June 2025). We split our $35 the same way. The pay it gives is close to the middle wage for welders in the US,
 [$25.84 in May 2025](https://www.bls.gov/OOH/production/welders-cutters-solderers-and-brazers.htm). These are national
 figures. No Oregon wage was found, and retirement pay is left out.
 
-**A lesson for later.** If $35 were the pay itself, taxes and required insurance would add about $91,000, and the $65,000
-profit would become a loss of about $27,000. To pay $35, what would a boat have to cost, and would people still buy it?
+**A lesson for later.** If $35 were the pay itself, taxes and required insurance would add about $91,000, and the $48,000
+profit would become a loss of about $43,000. To pay $35, what would a boat have to cost, and would people still buy it?
 
-**One more thing to look at.** The shop is paid for 11,000 hours and spends about 10,730 of them building. That leaves
-2% for cleaning, training and waiting. A real shop has far more hours like that. Either the paid hours go
-up or the plan needs fewer boats.
+**One more thing to look at.** The first plan paid the shop for 11,000 hours and used about 10,730 of them to build. That left
+2% for cleaning, training and waiting. With real people, vacations and a busy spring, the builders are here for about
+12,400 hours. A real shop may well need more.
 
 **And the office.** These three boats carry 60% of the office pay and overhead. The other $456,000 has no one to pay it
 until the jet sled and the wooden boats arrive.
@@ -92,7 +98,7 @@ The numbers follow the ones in use. SAP's words are for students, from general k
 | 301000 | Profit kept from earlier years | Retained earnings |
 | 302000 | Paid to the owners | Distributions |
 | 545000 | Change in unfinished boats | Work in process, inventory change |
-| 620000 | Pay for hours worked (now all people costs) | Salaries and wages |
+| 620000 | Pay for hours worked | Salaries and wages |
 | 621000 | Payroll taxes and required insurance | Employer social costs |
 | 622000 | Health and other insurance | Employee benefits |
 | 623000 | Paid leave | Paid absences |

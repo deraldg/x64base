@@ -5,7 +5,9 @@ Written by `scripts/orf_sap_map.py`. Do not edit by hand. Status: review-needed.
 Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks of SAP SE.
 
 Oregon Rain Forest stores its data under plain names, one area at a time. If you know SAP, or will work with it,
-this page says where each thing lives there. Production has moved. The other tables still have SAP's names.
+this page says where each thing lives there. Production has moved, and people and pay started under our names.
+The other tables still have SAP's names. SAP's names for people and pay, from PEOPLE down, are from general
+knowledge and have not been checked against a source.
 
 ## ERGS
 
@@ -101,6 +103,106 @@ The parts set aside for a run: SAP's reservations.
 | PART | RESB.MATNR |
 | QTY | RESB.BDMNG |
 | STEP | RESB.VORNR |
+
+## PEOPLE
+
+Everyone who works here: SAP keeps a person in infotypes, one table for each kind of fact.
+
+| Our column | In SAP |
+|---|---|
+| PERSON | PERNR, in every infotype |
+| NAME | PA0002, personal data |
+| JOB | PA0001.STELL |
+| TEAM | PA0001.PERSK, employee subgroup |
+| PLANT | PA0001.WERKS, personnel area |
+| COSTCENTER | PA0001.KOSTL |
+| BOSS | HRP1001, reports to |
+| FIRST_DAY | PA0000, hiring |
+| LAST_DAY | PA0000, leaving |
+
+## SKILLS
+
+The kinds of Erg a person is trained for: SAP's qualifications.
+
+| Our column | In SAP |
+|---|---|
+| PERSON | HRP1001.OBJID |
+| KIND | HRP1001, qualification |
+| SIGNED_OFF | HRP1001.BEGDA |
+
+## RUN_CREW
+
+Who did each step of a run.
+
+| Our column | In SAP |
+|---|---|
+| RUN | AFRU.AUFNR |
+| STEP | AFRU.VORNR |
+| PERSON | AFRU.PERNR |
+
+## TIMECARDS
+
+Hours by person, day and kind of time: SAP splits absences and hours worked.
+
+| Our column | In SAP |
+|---|---|
+| PERSON | PA2001.PERNR and PA2002.PERNR |
+| DAY | PA2001.BEGDA and PA2002.BEGDA |
+| KIND | PA2001.AWART and PA2002.AWART |
+| HOURS | PA2001.STDAZ and PA2002.STDAZ |
+
+## PAYRATES
+
+Private: what a person is paid, and their tax choices, from a day on.
+
+| Our column | In SAP |
+|---|---|
+| PERSON | PA0008.PERNR |
+| FROM_DAY | PA0008.BEGDA |
+| PER | PA0008, pay scale |
+| RATE | PA0008, basic pay |
+| FILING | PA0210, tax form W-4 |
+| ALLOWANCES | PA0210, state form |
+
+## PAYRULES
+
+Taxes and insurance on pay: SAP's wage types and tax tables.
+
+| Our column | In SAP |
+|---|---|
+| RULE | T512W, wage type |
+| NAME | T512T.LGTXT |
+| PAID_BY | T512W, processing class |
+| PER | (ours) |
+| RATE | tax tables |
+| CEILING | tax tables |
+| APPLIES_TO | (ours) |
+| ACCOUNT | T030, symbolic account |
+| SOURCE | (ours) |
+
+## PAYRUNS
+
+Pay runs, everyone at once: SAP's payroll periods.
+
+| Our column | In SAP |
+|---|---|
+| PAYRUN | T549Q, period |
+| FIRST_DAY | T549Q.BEGDA |
+| LAST_DAY | T549Q.ENDDA |
+| PAY_DAY | T549S, pay day |
+
+## PAYLINES
+
+Private: the lines of each pay slip. SAP packs payroll results into one cluster, not a plain table.
+
+| Our column | In SAP |
+|---|---|
+| PAYRUN | PCL2, results |
+| PERSON | PCL2, results |
+| LINE | (ours) |
+| KIND | PCL2, table RT, wage type |
+| HOURS | PCL2, table RT |
+| AMOUNT | PCL2, table RT |
 
 `(ours)` means SAP has no single plain field for it that we know of.
 

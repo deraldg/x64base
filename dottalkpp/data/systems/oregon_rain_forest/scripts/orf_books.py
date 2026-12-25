@@ -67,12 +67,16 @@ PROFIT = {
     "Cost of what we sold": (["500000"], 1),
     "Paid above or below the planned part price": (["530000"], 1),
     "Built above or below the planned cost": (["540000"], 1),
-    "Wages and salaries": (["620000"], 1),
+    "Pay for hours worked": (["620000"], 1),
+    "Paid days off": (["623000"], 1),
+    "Payroll taxes and required insurance": (["621000"], 1),
+    "Health insurance": (["622000"], 1),
     "Wages already counted in the boats, less parts in unfinished builds": (["510000", "520000"], 1),
     "Rent, power, insurance": (["610000"], 1),
     "Parcel carrier": (["630000"], 1),
 }
 INCOME = ["Sales", "Shipping paid by customers"]
+PEOPLE = ["Pay for hours worked", "Paid days off", "Payroll taxes and required insurance", "Health insurance"]
 OWN = {
     "Cash in the bank": (["110000"], 1),
     "Customers owe us": (["121000"], 1),
@@ -86,13 +90,14 @@ OWE = {
     "Received, supplier's invoice not in yet": (["219000"], -1),
     "Customer deposits on boats not delivered": (["212000"], -1),
     "Sales tax collected, not yet paid over": (["220000"], -1),
+    "Payroll taxes and benefits owed": (["221000"], -1),
 }
 OWNERS = {"Owners' money at the start": (["300000", "399999"], -1)}
 MOVES_ONLY = {"Shop hours moved from Ergs to runs (always zero)": (["940000"], 1)}     # not in any statement
 ALL_LINES = {**PROFIT, **OWN, **OWE, **OWNERS, **MOVES_ONLY}
 # where cash came from or went, by the account on the other side of the bank line
 CASH = {"From customers, deposits and online orders": ["212000"], "From customers, invoices": ["121000"],
-        "To suppliers": ["211000"], "Wages and salaries": ["620000"], "Rent, power, insurance": ["610000"],
+        "To suppliers": ["211000"], "People: pay, taxes and benefits": ["620000", "621000", "622000", "623000", "221000"], "Rent, power, insurance": ["610000"],
         "Parcel carrier": ["630000"]}
 
 
@@ -211,7 +216,7 @@ def checks(b):
 
 
 def page(b):
-    wages, profit, sales = b.value("Wages and salaries"), b.profit, b.total(INCOME)
+    wages, profit, sales = b.total(PEOPLE), b.profit, b.total(INCOME)
     start, ends, cash = b.opening["110000"], b.cash_at_month_ends(), b.cash()
     owners = b.value("Owners' money at the start")
     added = wages + profit
@@ -226,13 +231,13 @@ def page(b):
            "**To see the entries behind any line:** `python -I scripts/orf_books.py --line \"Sales\"`, with the line's name.",
            "Dollars and cents. Brackets mean minus.", "",
            "## What the books say", "",
-           f"- **To the people who work here:** wages and salaries cost {dollars(wages)}, {100 * wages / sales:.0f} cents of each sales dollar.",
+           f"- **To the people who work here:** pay, payroll taxes and benefits cost {dollars(wages)}, {100 * wages / sales:.0f} cents of each sales dollar.",
            f"  After paying suppliers, landlords and carriers, {dollars(added)} was left to share: {100 * wages / added:.0f}% went to workers and {100 * profit / added:.0f}% to the owners.",
-           "  That is the full cost of the people: pay, payroll taxes, health insurance and paid leave (`BOOKS_PLAN.md`).",
+           "  Who they are, and how an hour becomes pay: `PEOPLE.md`.",
            f"- **To the owners and investors:** the company earned {dollars(profit)} on the {dollars(owners)} they had in it, {100 * profit / owners:.0f}%.",
            "  That is too good: these books have no wear on equipment, no loan and no business tax yet.",
            f"- **To whoever runs it:** the bank grew by {dollars(ends[-1] - start)}, {(ends[-1] - start) / profit:.1f} times the profit. The rest comes from",
-           "  using up stock, bills not paid yet and sales tax not paid over. It is not extra earnings.",
+           "  using up stock, bills not paid yet, and sales and payroll taxes not paid over. It is not extra earnings.",
            f"- **To customers and the states:** {dollars(owed_out)} of the cash is not ours. It is deposits on boats not delivered and sales tax.",
            "  No sales tax was paid over all year.",
            f"- **Season:** {len(losing)} months lose money ({', '.join(losing)}). Spring has to carry them." if losing else "- **Season:** no month lost money.",
@@ -241,7 +246,7 @@ def page(b):
         sign = 1 if x in INCOME else -1
         out.append(f"| {x} | {usd(sign * b.value(x))} | {', '.join(PROFIT[x][0])} |")
     out += [f"| **Profit** | **{usd(profit)}** | |", "",
-            "**Why wages appear twice.** All pay is on the wages line. The hours spent building are also part of what each boat costs,",
+            "**Why wages appear twice.** All pay is on the four lines for people. The hours spent building are also part of what each boat costs,",
             f"so they would count twice when the boat is sold. {usd(labor)} of labor went into builds, and that much is taken back out.",
             f"The same line still holds {usd(unfinished)} of parts in builds that were open on December 31. Those parts were not used up,",
             "so the true profit is that much higher. An account for unfinished boats would fix it (`BOOKS_PLAN.md`).", "",
