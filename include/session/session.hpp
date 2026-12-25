@@ -184,4 +184,6 @@ private:
 // ODBC-015: widen each numeric result column to fit the values it holds. Both
 // clients of the session call it once, before they describe a SELECT's columns.
 void fit_numeric_columns(sqlsel::QueryResult& r);
+// ODBC-016: the name a client sees for a result column. alias.field is shown as field.
+std::string result_label(const std::string& name);
 }

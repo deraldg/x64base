@@ -431,6 +431,10 @@ if ($SqldConfigured -and -not $SqldStep) {
   if ($Testing -and $BuildTests) { $Targets += 'sqld_smoke' }
 }
 
+# The scratch server REGRESSION RUN JDBC_COMPARE starts (AIF-196 step 4). Its own program,
+# so a running x64base_sqld never blocks its link.
+if ($SqldConfigured -and $Testing -and $BuildTests) { $Targets += 'sqld_test_host' }
+
 Write-Host ">>> NOT BUILT HERE: memo_zoo -- the AIF-070 memo zoo stress harness."
 Write-Host ">>>   A standalone soak target, not part of the product or the suite, so it"
 Write-Host ">>>   is left out of the default build rather than paying for it every time."

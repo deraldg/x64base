@@ -597,7 +597,7 @@ bool Conversation::on_query(const xwp::Query& q) {
         if (!text_table.empty()) t.page = xbase::codepage::table_page(text_table);
         t.computed = origin == nullptr;
         xwp::Column col = values::describe(t);
-        col.name = c.name;
+        col.name = x64odbc::result_label(c.name);
         col.table = i < tables.size() ? tables[i] : std::string();
         st_.src.push_back(t);
         st_.cols.push_back(col);

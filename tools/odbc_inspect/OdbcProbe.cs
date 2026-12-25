@@ -103,7 +103,7 @@ public static class OdbcProbe {
     [DllImport(DM, CharSet = CharSet.Unicode)] static extern short SQLGetDiagRecW(short t, IntPtr h, short rec, StringBuilder state, out int native, StringBuilder msg, short cap, out short len);
 
     const short ENV = 1, DBC = 2, STMT = 3;
-    const int MaxKeptRows = 20;
+    public static int MaxKeptRows = 20;   // the JDBC comparison keeps every row (OdbcProbeRunner.ps1 -KeepRows)
     static IntPtr env = IntPtr.Zero, dbc = IntPtr.Zero;
 
     public static string RcName(short rc) {
