@@ -16,9 +16,10 @@ for the student app: `systems/student_app/README.md`.
 | Column | Cascade | Student app | Students (FoxPro form) |
 | --- | --- | --- | --- |
 | `App_ID` | cascade | students | foxpro |
-| `Program` | `cascade_app`: its designed screens are compiled into it | `house_app`: every screen is made from a table's description | `foxpro_app`: the form `STUDENTS.SCX`, imported and compiled into it |
+| `Program` | `cascade_app`: its designed screens are compiled into it | `house_app`: every screen is made from a table's description | `house_app` |
 | `Folder` | `systems/cascade_erp/app` | `systems/student_app` | the student app's, so both show the same records |
 | `Tables` | `systems/cascade_erp/dbf` | the twelve in `Table_List`, built from `tables/` in its `Folder` | the same |
+| `Screens` | empty | empty | `STUDENTS_Form`: its screen, drawn from that table |
 | `Menu` | `CASCADE_App_Menu` | `STUDENT_App_Menu` | the same |
 | `First_Action`, `First_Target` | `open.screen` SALES | `open.table` STUDENTS | empty: it starts on its form |
 
@@ -41,19 +42,57 @@ screens like Cascade's, and tables built from `tables/` like the student app's. 
    actions a row can use are listed in `gui/uidef/uidef_menu_rules.cpp`.
 2. Optional: captions and help for the fields, one `<TABLE>.display.json` for
    each table, as in `systems/student_app/display`.
-3. Add a row to `HOUSE_Apps.csv` with `house_app` as its `Program`, and build the
+3. Optional: a designed screen, see below. With none, every table opens in the
+   standard form.
+4. Add a row to `HOUSE_Apps.csv` with `house_app` as its `Program`, and build the
    table from the data root: `DOTSCRIPT apps/house_apps.dts`.
-4. `.\house_app.run.ps1 library -Check`, then the same line without `-Check`.
-5. Add the folder's `data/`, `client/` and `data.old-*/` to `.gitignore`.
+5. `.\house_app.run.ps1 library -Check`, then the same line without `-Check`.
+6. Add the folder's `data/`, `client/` and `data.old-*/` to `.gitignore`.
 
 ## A FoxPro form as an app
 
-`.\house_app.run.ps1 foxpro` starts a form drawn in FoxPro. The build imports
-`tools/vfp/fixtures/STUDENTS.SCX` (`gui/uidef/import_scx.py`), and
-`gui/uidef/uidef_wx.py --stream --edit` writes the program. Each text box is
-connected to the field its FoxPro `ControlSource` names. FoxPro's own row of
-buttons is in a class library that stays with FoxPro, so ours are in its place.
+`.\house_app.run.ps1 foxpro` starts a form drawn in FoxPro,
+`tools/vfp/fixtures/STUDENTS.SCX`, from a table made of it once (next section).
+Each text box is connected to the field its FoxPro `ControlSource` names. FoxPro's
+own row of buttons is in a class library that stays with FoxPro, so ours are in
+its place.
 
-Limits today: a designed screen still has to be compiled into a program, so an
-app made only of rows shows its tables one window each. A row can be added only
-to a table whose key is a number, because the engine makes the next key.
+## Designed screens
+
+`Screens` names a table in `screens/` inside the app's `Folder`. The app reads it
+when it starts and draws the screen it describes, with nothing to compile (GUI app
+harness step 5, owner "good" 2026-12-25 PT). It holds one row for the document, one
+for each font and one for each part of the screen. Try it from the data root, then
+start the app `foxpro` again:
+
+    USE systems/student_app/screens/STUDENTS_Form
+    LOCATE FOR OBJID = "O004"
+    DISPLAY
+    REPLACE PROPS WITH "Caption = Family name"
+
+| Column | What it says |
+| --- | --- |
+| `RECKIND` | `DOC`, `FONT` or `OBJ` |
+| `OBJID`, `PARENT`, `ORDINAL` | the part's name, the part it is in, and its place there |
+| `KIND` | `form`, `label`, `text`, `check`, `panel`, `page`, `pageset`, `grid`, `statusbar` |
+| `FLOW` | how a part lays out what is in it: `row`, `column`, or `free`, each at its place in `ORIGIN` |
+| `BINDING` | the data it shows: `table.field`, or a grid's table |
+| `FONTREF` | its `FONT` row, counted from 1; 0 is the usual font |
+| `PROPS`, `ORIGIN`, `SOURCE` | lines of `Name = value`: captions and the like; the place in pixels; on the `DOC` row, the tables and how they are related |
+
+Every column in full: `docs/manuals/developer/dev/dev-22-uidef-gui-language.md`. A part
+this cannot draw (a list box, a button's code) is left out and named by `-Check`;
+the rest of the screen is drawn.
+
+To make one from a FoxPro form: `gui/uidef/import_scx.py FORM.SCX FORM`, then
+`gui/uidef/uidef_csv.py FORM.DBF FORM_Form.csv`, then a script like
+`systems/student_app/screens/student_app_screens.dts` that builds the table. From then
+on the CSV and its table are the screen. A change made in the table is lost when
+the table is built from the CSV again, so make a change you keep in the CSV.
+
+The screens of Cascade and pseudo-SAP are still compiled. `uidef_screen_test` draws
+them both ways and compares every part, so they can move when the owner wants it.
+
+Limits today: an app has one table of screens, and a form shows one record of one
+table. A row can be added only to a table whose key is a number, because the engine
+makes the next key.

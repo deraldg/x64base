@@ -384,7 +384,16 @@ with buttons to move; with `--edit` too, a value is typed in its box, and rows a
 added and deleted. The runtime is `gui/uidef/uidef_record.cpp`. One form shows one
 table, the first bound alias that `SOURCE` opens. A binding to another table, or on
 a combo, list or radio, is named in the generator's notes and stays empty.
-`foxpro_app` is the worked example: `STUDENTS.SCX`, imported.
+`STUDENTS.SCX`, imported, is the worked example: the app `foxpro`.
+
+**Read when the app starts (2026-12-25, step 5).** `house_app` draws a document from
+its table with no generated code: `gui/uidef/uidef_document.cpp` reads it and
+`uidef_screen.cpp` draws it. It covers what the Cascade, pseudo-SAP and FoxPro
+documents use (`form`, `label`, `text`, `check`, `panel`, `page`, `pageset`, `grid`,
+`statusbar`; `row`, `column` and placed flows). Any other part is left out by name.
+`uidef_screen_test` draws all three documents both ways and compares the windows, so
+a change to one of `uidef_wx.py` and `uidef_screen.cpp` needs the other. How an app
+names its screens: `dottalkpp/data/apps/README.md`.
 
 Alias resolution is case-insensitive. VFP writes the value quoted in the designer
 record; `BINDING` holds it unquoted -- the quotes are the container's, not the

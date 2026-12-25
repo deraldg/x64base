@@ -30,7 +30,7 @@ struct Column { const char* name; std::string App::*value; };
 const Column kColumns[] = {
     {"App_ID", &App::id}, {"Title", &App::title}, {"About", &App::about}, {"Program", &App::program},
     {"Folder", &App::folder}, {"Tables", &App::tables}, {"Table_List", &App::table_list},
-    {"Keys", &App::keys}, {"Indexes", &App::indexes}, {"Captions", &App::captions}, {"Menu", &App::menu},
+    {"Keys", &App::keys}, {"Indexes", &App::indexes}, {"Captions", &App::captions}, {"Menu", &App::menu}, {"Screens", &App::screens},
     {"First_Action", &App::first_action}, {"First_Target", &App::first_target},
 };
 
@@ -70,7 +70,11 @@ std::vector<std::pair<std::string, std::string>> columns(const App& app) {
     return out;
 }
 
-bool has_screens(const std::string& program) { return program == "cascade_app" || program == "sap_app"; }
+static bool compiled(const App& app) { return app.program == "cascade_app" || app.program == "sap_app"; }
+bool has_screens(const App& app) { return compiled(app) || !app.screens.empty(); }
+std::string screens_path(const App& app, const std::string& data_root) {
+    return app.screens.empty() ? std::string() : data_root + "/" + app.folder + "/screens/" + app.screens + ".dbf";
+}
 
 std::vector<std::string> table_list(const App& app) {
     std::istringstream in(app.table_list);
@@ -86,8 +90,9 @@ std::vector<std::string> problems(const App& app, const uidef::menu::Known& know
     need("Folder", app.folder);
     need("Tables", app.tables);
     need("Menu", app.menu);
-    if (!has_screens(app.program) && app.program != "house_app" && app.program != "foxpro_app")
-        out.push_back("Program must be house_app, cascade_app, sap_app or foxpro_app, not \"" + app.program + "\".");
+    if (!compiled(app) && app.program != "house_app")
+        out.push_back("Program must be house_app, cascade_app or sap_app, not \"" + app.program + "\".");
+    if (compiled(app) && !app.screens.empty()) out.push_back("Screens must be empty: this program's screens are compiled into it.");
     for (const auto& [name, value] : {std::pair("Folder", app.folder), std::pair("Tables", app.tables),
                                       std::pair("Indexes", app.indexes), std::pair("Captions", app.captions)})
         if (!inside(value)) out.push_back(std::string(name) + " must be a folder inside the data folder, with / between names, not \"" + value + "\".");
@@ -95,15 +100,16 @@ std::vector<std::string> problems(const App& app, const uidef::menu::Known& know
     for (std::string key; keys >> key;)
         if (const auto dot = key.find('.'); dot == 0 || dot == std::string::npos || dot + 1 == key.size() || key.find('.', dot + 1) != std::string::npos)
             out.push_back("Keys: \"" + key + "\" must be a table and a field, such as STUDENTS.SID.");
-    if (app.menu.find_first_of("/\\:.") != std::string::npos)
-        out.push_back("Menu is a table's name, without a folder or .dbf, not \"" + app.menu + "\".");
+    for (const auto& [name, value] : {std::pair("Menu", app.menu), std::pair("Screens", app.screens)})
+        if (value.find_first_of("/\\:.") != std::string::npos)
+            out.push_back(std::string(name) + " is a table's name, without a folder or .dbf, not \"" + value + "\".");
 
     const std::string action = lower(app.first_action);
-    if (action.empty() && app.program != "house_app") return out;   // it starts on its own form, or first page
+    if (action.empty() && has_screens(app)) return out;   // it starts on its form, or first page
     if (action != "open.table" && action != "open.screen") {
         out.push_back("First_Action must be open.table or open.screen, not \"" + app.first_action + "\".");
-    } else if (!has_screens(app.program) && action != "open.table") {
-        out.push_back("First_Action must be open.table, because this program has no designed screens.");
+    } else if (!has_screens(app) && action != "open.table") {
+        out.push_back("First_Action must be open.table, because this app has no designed screens.");
     } else if (const auto k = known.find(action); k != known.end() && k->second) {
         const std::string why = k->second(app.first_target);
         if (!why.empty()) out.push_back("First_Target: " + why);

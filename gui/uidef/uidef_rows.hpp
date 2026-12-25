@@ -18,7 +18,7 @@
 
 namespace uidef::rows {
 
-using Row = std::map<std::string, std::string>;   // column in lower case -> its text, trimmed
+using Row = std::map<std::string, std::string>;   // column in lower case -> its text (a memo's too), trimmed
 
 struct Rows {
     std::vector<Row> rows;   // deleted records left out

@@ -1,0 +1,27 @@
+{
+  "version": "1.0",
+  "name": "UIDEF_Screen",
+  "table": "UIDEF_Screen",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    { "name": "RECKIND",    "type": "C", "length": 4 },
+    { "name": "OBJID",      "type": "C", "length": 12 },
+    { "name": "PARENT",     "type": "C", "length": 12 },
+    { "name": "ORDINAL",    "type": "N", "length": 5, "decimals": 0 },
+    { "name": "TABORDINAL", "type": "N", "length": 5, "decimals": 0 },
+    { "name": "SPAN",       "type": "N", "length": 5, "decimals": 0 },
+    { "name": "KIND",       "type": "C", "length": 20 },
+    { "name": "FLOW",       "type": "C", "length": 8 },
+    { "name": "BINDING",    "type": "C", "length": 64 },
+    { "name": "FONTREF",    "type": "N", "length": 3, "decimals": 0 },
+    { "name": "PROVENANCE", "type": "C", "length": 10 },
+    { "name": "PROPS",      "type": "M" },
+    { "name": "ORIGIN",     "type": "M" },
+    { "name": "HANDLERS",   "type": "M" },
+    { "name": "SOURCE",     "type": "M" },
+    { "name": "NOTES",      "type": "M" }
+  ]
+}
