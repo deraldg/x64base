@@ -117,7 +117,8 @@ bool make_all(wxWindow* top);
 
 // A grid of rows worked out from other tables (a report: Provider::view) has no
 // edit of its own to follow. It is read again each time a tab change shows it,
-// and when its window becomes the active one (a table was changed in another).
+// and when its window becomes the active one (a table was changed in another),
+// unless its cursor says that nothing it reads has changed (Cursor::since_read).
 // Before fill_start.
 void reread_on_show(wxListCtrl* grid);
 

@@ -25,7 +25,12 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cctype>
+#include <cstdint>
+#include <cstring>
+#include <ctime>
+#include <fstream>
 #include <iostream>
+#include <map>
 #include <memory>
 #include <set>
 #include <sstream>
@@ -98,6 +103,48 @@ bool names_only(const std::string& spec, const std::string& table) {
     return any;
 }
 
+// What a table's rows are now, as a short text that is another one when a byte
+// of its file is; empty when that cannot be known for certain, and the caller
+// reads the rows again. The file is read whole (all 55 tables of the
+// pseudo-SAP app, 7 MB, in a few ms), because no cheaper sign is certain: the
+// write generation in an x64 header moves once per open (dbf_file.cpp), so a
+// program that stays open changes rows without moving it, and Windows writes a
+// file's modified time late while the file is open. Every row write is flushed
+// to the file, by this program and by others, so the file is what a read sees.
+constexpr std::uintmax_t kMostToCompare = 64u * 1024u * 1024u;
+
+std::string bytes_of(const xbase::DbArea* a) {
+    if (!a || !a->isOpen()) return {};
+    // A memo's text is in another file, which can change on its own.
+    for (const auto& f : a->fields())
+        if (std::strchr("MGPW", std::toupper(static_cast<unsigned char>(f.type)))) return {};
+    std::ifstream in(std::filesystem::path(a->filename()), std::ios::binary);   // a RAM table has none
+    if (!in) return {};
+    std::uint64_t h = 0x9E3779B97F4A7C15ull;
+    std::uintmax_t size = 0;
+    std::vector<char> part(256 * 1024);
+    for (;;) {
+        in.read(part.data(), static_cast<std::streamsize>(part.size()));
+        const auto got = static_cast<std::size_t>(in.gcount());
+        if (!got) break;
+        if ((size += got) > kMostToCompare) return {};
+        std::fill(part.begin() + static_cast<std::ptrdiff_t>(got), part.begin() + static_cast<std::ptrdiff_t>(std::min(part.size(), (got + 7) / 8 * 8)), '\0');
+        for (std::size_t i = 0; i < got; i += 8) {
+            std::uint64_t word;
+            std::memcpy(&word, part.data() + i, sizeof word);
+            h = (h ^ word) * 0x9E3779B97F4A7C15ull;
+            h ^= h >> 32;
+        }
+    }
+    if (!in.eof()) return {};
+    return std::to_string(size) + ":" + std::to_string(h) + ":" + std::to_string(a->recCount64());
+}
+
+uidef::data::Cursor::Since compared(const std::string& then, const std::string& now) {
+    using Since = uidef::data::Cursor::Since;
+    return then.empty() || now.empty() ? Since::Unknown : then == now ? Since::Same : Since::Changed;
+}
+
 class LocalCursor final : public uidef::data::Cursor {
 public:
     LocalCursor(const std::string& spec, int slot, std::string anchor)
@@ -107,14 +154,15 @@ public:
         // With them on, one customer click read the tables 77,000 times.
         xbase::XBaseEngine* eng = shell_engine();
         const xbase::DbArea* a = eng && slot_ >= 0 ? eng->areaPtr(slot_) : nullptr;
-        if (a && a->isOpen()) stream_.set_own_columns_only(names_only(spec, std::filesystem::path(a->filename()).stem().string()));
+        own_only_ = a && a->isOpen() && names_only(spec, std::filesystem::path(a->filename()).stem().string());
+        if (a && a->isOpen()) stream_.set_own_columns_only(own_only_);
     }
 
     int slot() const override { return slot_; }
-    void set_order_physical() override { stream_.set_order_physical(); }
+    void set_order_physical() override { ordered_ = false; stream_.set_order_physical(); }
     // R73: set_order_inx() and set_order_cnx() are byte-identical in the engine.
-    void set_order_ordered() override { stream_.set_order_cnx(); }
-    void set_filter(const std::string& for_expr) override { stream_.set_filter_for(for_expr); }
+    void set_order_ordered() override { ordered_ = true; stream_.set_order_cnx(); }
+    void set_filter(const std::string& for_expr) override { filter_ = for_expr; stream_.set_filter_for(for_expr); }
 
     // R70.5: DbTupleStream walks the engine's CURRENT area, and every tuple
     // refreshes from the relation anchor, so a grid's own area drives and is
@@ -154,6 +202,7 @@ public:
         xbase::DbArea* a = (eng && slot_ >= 0) ? eng->areaPtr(slot_) : nullptr;
         const Keep keep{eng, eng ? eng->currentArea() : -1, a,
                         (a && a->isOpen()) ? a->recno64() : 0, (a && a->isOpen()) ? a->eof() : true};
+        read_ = sees();   // before the rows: what is written meanwhile is a change
         focus();
         stream_.top();
         // DbTupleStream::next_page(n) STEPS n records and keeps the ones the
@@ -221,6 +270,8 @@ public:
         return out;
     }
 
+    Since since_read() override { return compared(read_, sees()); }
+
     std::uint64_t current_record() override {
         xbase::XBaseEngine* eng = shell_engine();
         if (!eng || slot_ < 0) return 0;
@@ -249,9 +300,24 @@ public:
     }
 
 private:
+    // Everything this list's rows come from, or empty when that is more than
+    // its own table's file: an index's order, fields of other tables, a filter
+    // that calls a function, changes staged in the TABLE buffer.
+    std::string sees() const {
+        xbase::XBaseEngine* eng = shell_engine();
+        if (!eng || slot_ < 0 || !own_only_ || ordered_ || filter_.find('(') != std::string::npos) return {};
+#ifdef UIDEF_HOST_IN_TREE
+        if (dottalk::table::is_dirty(slot_) || sqlsel::transaction_active()) return {};
+#endif
+        const std::string table = bytes_of(eng->areaPtr(slot_));
+        return table.empty() ? table : table + (cli::Settings::deletedOn() ? " hidden " : " shown ") + filter_;
+    }
+
     dottalk::DbTupleStream stream_;
     int slot_;
-    std::string anchor_;
+    std::string anchor_, filter_;
+    std::string read_;        // sees(), when the rows were last read
+    bool own_only_ = false, ordered_ = false;
 };
 
 #ifdef UIDEF_HOST_IN_TREE
@@ -282,9 +348,14 @@ public:
         rows_.clear();
         error_.clear();
         cur_ = 0;
+        from_.clear();
         if (!filter_.empty()) return fail("a view takes no filter: " + filter_);
         sqlsel::SelectContext context;
-        context.resolve_table = [](const std::string& table) { return open_area(table); };
+        context.resolve_table = [this](const std::string& table) {
+            xbase::DbArea* a = open_area(table);
+            from_.emplace(upper(table), bytes_of(a));   // before its rows are read
+            return a;
+        };
         context.decode_field = [](xbase::DbArea& a, int field1, const std::string& raw) {
             const char t = a.fields().at(static_cast<std::size_t>(field1 - 1)).type;
             return t == 'M' || t == 'G' || t == 'P' || t == 'W' ? cli_memo::resolve_display_value(a, field1, raw) : raw;
@@ -315,7 +386,16 @@ public:
             row.fragments.assign(1, f);
         }
         cur_ = rows_.empty() ? 0 : 1;
+        day_ = today();
         return {rows_.begin(), rows_.begin() + static_cast<std::ptrdiff_t>(std::min(max_rows, rows_.size()))};
+    }
+
+    // The tables the SELECT read, and the day, for one that asks what day it is.
+    Since since_read() override {
+        if (!error_.empty() || from_.empty() || day_ != today() || sqlsel::transaction_active()) return Since::Unknown;
+        for (const auto& [table, then] : from_)
+            if (const Since s = compared(then, bytes_of(open_area(table))); s != Since::Same) return s;
+        return Since::Same;
     }
 
     std::string status(std::uint64_t recno) override {
@@ -337,6 +417,12 @@ public:
     }
 
 private:
+    static std::string today() {
+        const std::time_t now = std::time(nullptr);
+        char day[16] = {};
+        if (const std::tm* t = std::localtime(&now)) std::strftime(day, sizeof day, "%Y%m%d", t);
+        return day;
+    }
     std::vector<dottalk::TupleRow> fail(const std::string& why) {
         error_ = trim(why.substr(0, why.find_last_not_of("\r\n") + 1));
         std::cout << "uidef_data_local: " << name_ << ": " << error_ << std::endl;
@@ -346,6 +432,8 @@ private:
     int slot_;
     std::vector<dottalk::TupleRow> rows_;
     std::uint64_t cur_ = 0;   // 1-based row in rows_
+    std::map<std::string, std::string> from_;   // each table read, and its bytes_of() then
+    std::string day_;
 };
 #endif
 

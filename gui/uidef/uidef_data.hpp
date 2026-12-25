@@ -84,6 +84,14 @@ public:
     virtual std::vector<RowState> states(const std::vector<std::uint64_t>& records) {
         return std::vector<RowState>(records.size(), RowState::Current);
     }
+    // Would page() give the rows the last page() gave? Unknown: this cursor
+    // cannot tell for certain, and the caller reads again. Same is a promise
+    // that covers what other programs wrote too, so a list may keep its rows
+    // when its tab comes back (owner "yes" 2026-12-25 PT) and still re-read by
+    // itself when something changed (owner 2026-12-17: "shouldn't it be
+    // automatic").
+    enum class Since { Unknown, Same, Changed };
+    virtual Since since_read() { return Since::Unknown; }
     // The table's current record (0 = none or not known).
     virtual std::uint64_t current_record() { return 0; }
     // How many rows of a table page_from() can reach (0 = all of them). Over
