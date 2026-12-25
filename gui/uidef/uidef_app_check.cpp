@@ -12,7 +12,8 @@
 // table, by the rules the app itself uses (uidef_app.cpp, uidef_menu_rules.cpp).
 // It opens no window, starts no engine and changes nothing. The Cascade and
 // pseudo-SAP apps' screens are compiled in, from the UIDEF documents their
-// windows are made from (uidef_screens.py); house_app has none.
+// windows are made from (uidef_screens.py). An app whose row names a table of
+// Screens has that table read here, by the code that draws it.
 //
 //   house_app_check <HOUSE_Apps.dbf>                          the apps, one a line
 //   house_app_check <HOUSE_Apps.dbf> <App_ID> --row           its row, Column=value
@@ -22,6 +23,7 @@
 // Exit 0: nothing to fix (advice may be printed); 1: something to fix; 2: no
 // such app, a table that cannot be read, or a wrong command line.
 #include "uidef_app.hpp"
+#include "uidef_document.hpp"
 #include "uidef_menu_rules.hpp"
 
 #include <algorithm>
@@ -124,8 +126,15 @@ int main(int argc, char** argv) {
             fix.push_back(std::string(name) + ": there is no folder " + folder + ".");
     tables.insert(lower(app->menu));
 
-    static const std::vector<Screen> none;
-    const auto& screens = app->program == "cascade_app" ? uidef_screens() : app->program == "sap_app" ? uidef_sap_screens() : none;
+    std::vector<Screen> screens = app->program == "cascade_app" ? uidef_screens() : app->program == "sap_app" ? uidef_sap_screens() : std::vector<Screen>();
+    if (const std::string at = uidef::app::screens_path(*app, root); !at.empty()) {
+        const auto drawn = uidef::document::read(at);
+        if (!drawn.error.empty()) fix.push_back("Screens: " + drawn.error);
+        for (const auto& s : drawn.problems) fix.push_back("Screens: " + s);
+        for (const auto& t : drawn.tables)
+            if (!tables.count(lower(fs::path(t).stem().string()))) fix.push_back("Screens: there is no table \"" + t + "\".");
+        screens = drawn.screens();
+    }
     Known known;
     for (const auto& [name, takes] : actions()) {
         auto& refuse = known[name];

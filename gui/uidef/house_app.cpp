@@ -1,36 +1,45 @@
 // @dottalk.file v1
 // subsystem: gui
 // layer: app
-// owns: an app that is only a row: its main window is a table's default form
+// owns: an app that is only a row: its main window is a designed screen read from its table, or a table's default form
 // project: project.x64base.gui
 // lane: AIF-120
 // owner: member.derald
 // status: experimental
 
 // gui/uidef/house_app.cpp -- GUI app harness step 3 (owner "yes" 2026-12-24 PT).
-// One program for every app with no designed screens. The launcher names the
-// row (UIDEF_APPS, UIDEF_APP; uidef_app.hpp). Its First_Target table opens in
-// the main window as the default form (uidef_form.hpp), and its menu table is
-// the menu bar. There is no UIDEF document here, so the three things a
-// generated file gives the host (wx_host.cpp) are given empty below.
+// One program for every app that is only rows. The launcher names the row
+// (UIDEF_APPS, UIDEF_APP; uidef_app.hpp), and its menu table is the menu bar.
+// When the row names a table of designed screens (step 5, owner "good"
+// 2026-12-25 PT), the main window is drawn from it (uidef_screen.hpp).
+// Otherwise its First_Target table opens there as the default form
+// (uidef_form.hpp). Nothing is generated, so what a generated file gives the
+// host (wx_host.cpp) is given below.
 #include <wx/wx.h>
 
 #include <cstdlib>
+#include <iostream>
 #include <string>
 #include <vector>
 
 #include "uidef_app.hpp"
 #include "uidef_data.hpp"
+#include "uidef_document.hpp"
 #include "uidef_form.hpp"
 #include "uidef_grid.hpp"
+#include "uidef_record.hpp"
+#include "uidef_screen.hpp"
 
-namespace uidef_host { void boot(); const uidef::app::App* app(std::string* why); }
+namespace uidef_host { void boot(); std::string start(const std::vector<std::string>& tables); const uidef::app::App* app(std::string* why); }
 extern "C" void uidef_host_frame(wxFrame* frame);
 extern "C" void uidef_host_frame_ready(wxFrame* frame);
 extern "C" void uidef_host_dress(wxWindow* top);
 
 const std::vector<std::string>& uidef_source_tables() { static const std::vector<std::string> none; return none; }
-void uidef_attach_source() { uidef::data::provider().attach({}, ""); }
+static uidef::document::Document g_document;   // empty when the app has no designed screens
+void uidef_attach_source() {
+    uidef::data::provider().attach(g_document.relations, g_document.anchor());
+}
 
 namespace {
 
@@ -52,6 +61,7 @@ public:
             return stop(why);
         }
         uidef::grid::set_host({app->title, &uidef_host_dress});
+        if (!app->screens.empty()) return designed(*app) ? true : stop(why_);
         const char* server = std::getenv("UIDEF_SERVER");
         if (!server || !*server) uidef_host::boot();
         uidef_attach_source();
@@ -65,10 +75,28 @@ public:
     int OnExit() override { finish(); return 0; }
 
 private:
+    // The main window, from the app's table of designed screens.
+    bool designed(const uidef::app::App& app) {
+        const char* root = std::getenv("UIDEF_DATA_ROOT");
+        const std::string path = uidef::app::screens_path(app, root && *root ? root : ".");
+        g_document = uidef::document::read(path);
+        why_ = g_document.error;
+        if (!why_.empty()) return false;
+        why_ = uidef_host::start(g_document.tables);
+        if (!why_.empty()) { finish(); return false; }
+        uidef::screen::open(g_document, uidef::data::provider());
+        std::cout << "house_app: screens read from " << path << ", " << g_document.objects.size() << " part(s)" << std::endl;
+        for (const auto& p : g_document.problems) std::cout << "house_app: screen: " << p << std::endl;
+        return true;
+    }
+    std::string why_;
+
     // As a generated app's uidef_detach_source() does: cursors first, then the
     // relations, the files and the engine.
     static void finish() {
         uidef::grid::clear();
+        uidef::record::clear();
+        uidef::screen::clear();
         auto& data = uidef::data::provider();
         data.detach();
         data.close_all();

@@ -36,15 +36,15 @@ int main() {
     check(!uidef::app::find(apps, "nobody"), "an app that is not there is not found");
     if (!cascade || !students) return 1;
     const auto columns = uidef::app::columns(*students);
-    check(columns.size() == 13 && columns[0].second == "students" && columns[12].first == "First_Target",
+    check(columns.size() == 14 && columns[0].second == "students" && columns[13].first == "First_Target",
           "a launcher gets every column by name");
 
     const App* foxpro = uidef::app::find(apps, "foxpro");
-    check(foxpro && foxpro->program == "foxpro_app" && foxpro->folder == students->folder && foxpro->first_action.empty(),
-          "the FoxPro form is a row, over the student app's records");
+    check(foxpro && foxpro->program == "house_app" && uidef::app::has_screens(*foxpro) && foxpro->folder == students->folder && foxpro->first_action.empty(),
+          "the FoxPro form is a row and a table of screens, over the student app's records");
 
     const App* sap = uidef::app::find(apps, "sap");
-    check(sap && uidef::app::has_screens(sap->program) && sap->first_action == "open.screen", "the pseudo-SAP app is a row, with designed screens");
+    check(sap && uidef::app::has_screens(*sap) && sap->first_action == "open.screen", "the pseudo-SAP app is a row, with designed screens");
 
     const uidef::menu::Known known{{"open.table", [](const std::string& t) {
         return t == "STUDENTS" ? std::string() : "there is no table \"" + t + "\".";
@@ -67,6 +67,9 @@ int main() {
     for (const char* out : {"../elsewhere", "/etc", "C:/data", "a\\b"})
         check(said([&](App& a) { a.tables = out; }).find("inside the data folder") != std::string::npos, std::string("a folder outside the data root: ") + out);
     check(said([](App& a) { a.menu = "../menu"; }).find("Menu is a table's name") != std::string::npos, "a menu that is a path");
+    check(said([](App& a) { a.screens = "screens/A"; }).find("Screens is a table's name") != std::string::npos, "a table of screens that is a path");
+    check(said([](App& a) { a.program = "cascade_app"; a.screens = "A"; }).find("Screens must be empty") != std::string::npos, "a table of screens for a program that has its own");
+    check(uidef::app::screens_path(*students, "d").empty() && foxpro && uidef::app::screens_path(*foxpro, "d") == "d/systems/student_app/screens/STUDENTS_Form.dbf", "where the table of screens is");
     check(said([](App& a) { a.keys = "STUDENTS.SID TEACHERS"; }).find("\"TEACHERS\" must be a table and a field") != std::string::npos, "a key without its field");
     check(said([](App& a) { a.title.clear(); }).find("Title is empty") != std::string::npos, "no title");
 

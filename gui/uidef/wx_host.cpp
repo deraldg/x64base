@@ -120,6 +120,8 @@ extern "C" xbase::XBaseEngine* shell_engine() { return g_engine; }
 
 namespace uidef_host {
 
+std::string start(const std::vector<std::string>& names);
+
 // run_shell() 506-550, in its order: engine, command surface, INIT. Runs
 // BEFORE the table root is read, because INIT (and an init.ini line such as
 // SET PATH) is allowed to decide it, as it does for the shell.
@@ -266,7 +268,7 @@ extern "C" void uidef_host_frame(wxFrame* frame) {
     // its main window, and says which.
     if (const auto* row = uidef_host::app(nullptr); frame && row && !row->title.empty()) {
         const wxString title = wxString::FromUTF8(row->title.c_str());
-        frame->SetTitle(row->program == "house_app" ? title + " - " + frame->GetTitle() : title);
+        frame->SetTitle(row->program == "house_app" && row->screens.empty() ? title + " - " + frame->GetTitle() : title);
     }
 #endif
 #ifdef CASCADE_APP_VERSION
@@ -301,7 +303,7 @@ static bool menu_from_table(wxFrame* frame) {
     const std::string stem = std::filesystem::path(path).stem().string();
     uidef::menu::App app;
     const uidef::app::App* row = uidef_host::app(nullptr);
-    const bool only_row = row && row->program == "house_app";
+    const bool only_row = row && row->program == "house_app" && row->screens.empty();
     app.name = only_row ? row->title : std::string(frame->GetTitle().utf8_str());
     app.about = app.name;
     if (row && !row->about.empty()) app.about += "\n\n" + row->about;
@@ -422,6 +424,49 @@ fs::path table_root() {
     return {};
 }
 
+} // namespace
+
+// Open a document's tables and attach its relations: here for a generated
+// program, and from house_app for a screen read from its table. Empty: done.
+std::string uidef_host::start(const std::vector<std::string>& names) {
+#ifdef UIDEF_WITH_SERVER
+    // Client mode: the tables live in x64base_sqld, so this process makes
+    // no engine and opens nothing. The relation graph still goes to the
+    // data seam (uidef_data_server.cpp keeps it for match counts).
+    if (const char* s = std::getenv("UIDEF_SERVER"); s && *s) {
+        std::cout << "uidef_host: client mode, server " << s
+                  << " (no engine in this process)\n";
+        uidef_attach_source();
+        return {};
+    }
+#endif
+    uidef_host::boot();                 // engine + INIT first: they may set the root
+    const fs::path root = table_root();
+    if (root.empty()) {
+        // Before R83 this returned in silence and the frontend came up with
+        // every grid empty. `WORKSPACE LOAD` refuses a shortfall for this
+        // reason -- "standing up empty areas over missing files is the
+        // silent-success failure this codebase hunts" -- and a frontend that
+        // does it quietly is the same failure with a window in front of it.
+        std::cout << "uidef_host: the document declares " << names.size()
+                  << " table(s) and NOTHING SAYS WHERE THEY ARE. The DBF path"
+                  << " slot is unset and UIDEF_DBF_ROOT is not in the"
+                  << " environment, so no area was opened and every bound"
+                  << " control will be empty. Location is a workspace fact"
+                  << " (AIF-120 R82).\n";
+        return "Nothing says where the app's tables are. Start it with house_app.run.ps1.";
+    }
+    std::vector<std::string> t;
+    t.reserve(names.size());
+    for (const std::string& n : names) t.push_back(resolve_ci(root, n).string());
+    if (!uidef_host::begin(t)) return "One of the screen's tables cannot be opened. The app's log says which.";
+    std::cout << "uidef_host: " << t.size() << " area(s) open from the "
+              << "document's SOURCE, cursor hook installed, "
+              << "SOURCE relations attached\n";
+    return {};
+}
+
+namespace {
 // wxApp::OnInit runs after static initialization, so the host is up before the
 // generated file constructs a stream.
 //
@@ -433,42 +478,7 @@ fs::path table_root() {
 struct Boot {
     Boot() {
         const std::vector<std::string>& names = uidef_source_tables();
-        if (names.empty()) return;          // the document declares no tables
-#ifdef UIDEF_WITH_SERVER
-        // Client mode: the tables live in x64base_sqld, so this process makes
-        // no engine and opens nothing. The relation graph still goes to the
-        // data seam (uidef_data_server.cpp keeps it for match counts).
-        if (const char* s = std::getenv("UIDEF_SERVER"); s && *s) {
-            std::cout << "uidef_host: client mode, server " << s
-                      << " (no engine in this process)\n";
-            uidef_attach_source();
-            return;
-        }
-#endif
-        uidef_host::boot();                 // engine + INIT first: they may set the root
-        const fs::path root = table_root();
-        if (root.empty()) {
-            // Before R83 this returned in silence and the frontend came up with
-            // every grid empty. `WORKSPACE LOAD` refuses a shortfall for this
-            // reason -- "standing up empty areas over missing files is the
-            // silent-success failure this codebase hunts" -- and a frontend that
-            // does it quietly is the same failure with a window in front of it.
-            std::cout << "uidef_host: the document declares " << names.size()
-                      << " table(s) and NOTHING SAYS WHERE THEY ARE. The DBF path"
-                      << " slot is unset and UIDEF_DBF_ROOT is not in the"
-                      << " environment, so no area was opened and every bound"
-                      << " control will be empty. Location is a workspace fact"
-                      << " (AIF-120 R82).\n";
-            return;
-        }
-        std::vector<std::string> t;
-        t.reserve(names.size());
-        for (const std::string& n : names) t.push_back(resolve_ci(root, n).string());
-        if (uidef_host::begin(t)) {
-            std::cout << "uidef_host: " << t.size() << " area(s) open from the "
-                      << "document's SOURCE, cursor hook installed, "
-                      << "SOURCE relations attached\n";
-        }
+        if (!names.empty()) (void)uidef_host::start(names);   // none: the document declares no tables
     }
     ~Boot() { uidef_host::end(); }
 } g_boot;

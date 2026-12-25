@@ -412,15 +412,16 @@ if(UIDEF_BUILD_WORKBENCH)
     target_sources(sap_app PRIVATE "${DOTTALK_ROOT}/src/gui/wx/res/x64base.rc" "${CMAKE_CURRENT_SOURCE_DIR}/house_dpi_aware.manifest")
   endif()
 
-  add_executable(house_app_check uidef_app_check.cpp uidef_app.cpp uidef_menu_rules.cpp uidef_rows.cpp "${_casc_screens}" "${_sap_screens}")
+  add_executable(house_app_check uidef_app_check.cpp uidef_app.cpp uidef_document.cpp uidef_menu_rules.cpp uidef_rows.cpp "${_casc_screens}" "${_sap_screens}")
   target_include_directories(house_app_check PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(house_app_check PRIVATE uidef_session dottalk_cli_runtime)
   add_dependencies(cascade_app house_app_check)   # one build gives both
   add_dependencies(sap_app house_app_check)
 
-  # Every app with no designed screens (GUI app harness step 3): one program,
-  # and the app is a row of dottalkpp/data/apps/HOUSE_Apps.
-  add_executable(house_app WIN32 house_app.cpp wx_host.cpp uidef_grid.cpp uidef_data_local.cpp uidef_data_server.cpp
+  # Every app that is only rows (GUI app harness step 3): one program, and the
+  # app is a row of dottalkpp/data/apps/HOUSE_Apps. Its designed screens, if it
+  # has any, are read from their table when it starts (step 5).
+  add_executable(house_app WIN32 house_app.cpp uidef_screen.cpp uidef_document.cpp wx_host.cpp uidef_grid.cpp uidef_data_local.cpp uidef_data_server.cpp
     ui_text_settings.cpp uidef_form.cpp uidef_record.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_app.cpp uidef_rows.cpp)
   target_compile_definitions(house_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1 UIDEF_DEFAULT_FORM=1 UIDEF_MENU_TABLE=1)
   target_include_directories(house_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${DOTTALK_ROOT}/src/gui/wx/res")
@@ -431,9 +432,10 @@ if(UIDEF_BUILD_WORKBENCH)
   endif()
   add_dependencies(house_app house_app_check)
 
-  # An imported FoxPro form as an app (GUI app harness step 4): STUDENTS.SCX, as
-  # FoxPro's form wizard wrote it, to a UIDEF document, to C++. Its text boxes
-  # show and edit the student app's STUDENTS table (uidef_record.hpp).
+  # FoxPro's form STUDENTS.SCX, as its form wizard wrote it, to a UIDEF document,
+  # to C++ (GUI app harness step 4). Since step 5 the app `foxpro` is house_app
+  # reading that document's rows from a table; the C++ is what the test below
+  # compares its window with.
   set(_scx "${DOTTALK_ROOT}/tools/vfp/fixtures/STUDENTS.SCX")
   set(_scx_stem "${CMAKE_CURRENT_BINARY_DIR}/STUDENTS_SCX")
   add_custom_command(OUTPUT "${_scx_stem}.DBF" "${_scx_stem}.FPT"
@@ -445,16 +447,35 @@ if(UIDEF_BUILD_WORKBENCH)
             "${_scx_stem}.DBF" "${_scx_stem}_ui.cpp" --stream --edit
     DEPENDS "${_scx_stem}.DBF" uidef_wx.py uidef.py manifest.py
     COMMENT "UIDEF: generating the FoxPro form's window")
-  add_executable(foxpro_app WIN32 "${_scx_stem}_ui.cpp" wx_host.cpp uidef_grid.cpp uidef_data_local.cpp uidef_data_server.cpp
-    ui_text_settings.cpp uidef_form.cpp uidef_record.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_app.cpp uidef_rows.cpp)
-  target_compile_definitions(foxpro_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1 UIDEF_DEFAULT_FORM=1 UIDEF_MENU_TABLE=1)
-  target_include_directories(foxpro_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${DOTTALK_ROOT}/src/gui/wx/res")
-  target_link_libraries(foxpro_app PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
-  if(WIN32)
-    target_link_libraries(foxpro_app PRIVATE ws2_32)
-    target_sources(foxpro_app PRIVATE "${DOTTALK_ROOT}/src/gui/wx/res/x64base.rc" "${CMAKE_CURRENT_SOURCE_DIR}/house_dpi_aware.manifest")
-  endif()
-  add_dependencies(foxpro_app house_app_check)
+  add_custom_target(foxpro_app DEPENDS house_app)   # the program it was; older check scripts build it by name
+
+  # Step 5: a screen drawn from its table is the window its generated C++ makes.
+  # One program for each document, because the generated file, which the test
+  # includes, is a whole wxApp. The *_ui targets make each file once.
+  add_custom_target(uidef_cascade_ui DEPENDS "${_casc_cpp}")
+  add_custom_target(uidef_sap_ui DEPENDS "${_sap_cpp}")
+  add_custom_target(uidef_foxpro_ui DEPENDS "${_scx_stem}_ui.cpp")
+  add_dependencies(cascade_app uidef_cascade_ui)
+  add_dependencies(sap_app uidef_sap_ui)
+  function(uidef_screen_test name cpp document)
+    set(_t uidef_screen_test_${name})
+    add_executable(${_t} uidef_screen_test.cpp uidef_screen.cpp uidef_document.cpp uidef_rows.cpp uidef_menu_rules.cpp uidef_record.cpp uidef_grid.cpp)
+    add_dependencies(${_t} uidef_${name}_ui)
+    target_compile_definitions(${_t} PRIVATE UIDEF_GENERATED="${cpp}" UIDEF_DOCUMENT="${document}")
+    target_include_directories(${_t} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(${_t} PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
+    set_target_properties(${_t} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+    add_test(NAME ${_t} COMMAND ${_t})
+    set_tests_properties(${_t} PROPERTIES SKIP_RETURN_CODE 77)
+  endfunction()
+  uidef_screen_test(cascade "${_casc_cpp}" "${_casc_doc}")
+  uidef_screen_test(sap "${_sap_cpp}" "${_sap_doc}")
+  uidef_screen_test(foxpro "${_scx_stem}_ui.cpp" "${DOTTALK_ROOT}/dottalkpp/data/systems/student_app/screens/STUDENTS_Form.dbf")
+
+  # What a wrong row of a screen's table does: said, and the rest is kept.
+  add_executable(uidef_document_test uidef_document_test.cpp uidef_document.cpp uidef_rows.cpp uidef_menu_rules.cpp)
+  target_include_directories(uidef_document_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(uidef_document_test PRIVATE uidef_session dottalk_cli_runtime)
 
   # The table of apps: the shipped rows read, and wrong rows named.
   add_executable(uidef_app_test uidef_app_test.cpp uidef_app.cpp uidef_menu_rules.cpp uidef_rows.cpp)
@@ -535,7 +556,7 @@ if(UIDEF_BUILD_WORKBENCH)
   # and build_workbench.py look (DQ-0157: the five newer tests landed in
   # uidef/<config> and verify_workbench.py stopped on uidef_metadata_test).
   foreach(_exe arctictalk_workbench uidef_catalog_test uidef_session_test uidef_paths_test uidef_images_test uidef_table_test uidef_save_test uidef_memo_image_test uidef_store_image_test
-               uidef_metadata_test uidef_metadata_server_test uidef_two_client_test uidef_describe_test uidef_command_panel_test uidef_provider_test uidef_grid_test uidef_form_test uidef_record_test uidef_menu_test uidef_app_test uidef_data_local_test uidef_same_rules_test)
+               uidef_metadata_test uidef_metadata_server_test uidef_two_client_test uidef_describe_test uidef_command_panel_test uidef_provider_test uidef_grid_test uidef_form_test uidef_record_test uidef_menu_test uidef_app_test uidef_data_local_test uidef_same_rules_test uidef_document_test)
     set_target_properties(${_exe} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
   endforeach()
   enable_testing()
@@ -569,12 +590,17 @@ if(UIDEF_BUILD_WORKBENCH)
   set_tests_properties(uidef_form_test PROPERTIES SKIP_RETURN_CODE 77)
   add_test(NAME uidef_menu_test COMMAND uidef_menu_test)
   add_test(NAME uidef_app_test COMMAND uidef_app_test)
+  add_test(NAME uidef_document_test COMMAND uidef_document_test)
   foreach(_app cascade sap students foxpro)
     add_test(NAME house_app_check_${_app} COMMAND house_app_check
       "${DOTTALK_ROOT}/dottalkpp/data/apps/HOUSE_Apps.dbf" ${_app} --data "${DOTTALK_ROOT}/dottalkpp/data")
   endforeach()
   add_test(NAME s4style_app_test COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/s4style_app_test.py")
   set_tests_properties(uidef_menu_test PROPERTIES SKIP_RETURN_CODE 77)
+  # They open windows and need the keyboard focus, so ctest -j runs them one at a time.
+  foreach(_t uidef_screen_test_cascade uidef_screen_test_sap uidef_screen_test_foxpro uidef_record_test uidef_form_test uidef_grid_test uidef_menu_test)
+    set_property(TEST ${_t} APPEND PROPERTY RESOURCE_LOCK window_focus)
+  endforeach()
   add_test(NAME uidef_data_local_test COMMAND uidef_data_local_test)
   add_test(NAME uidef_provider_test COMMAND uidef_provider_test)
   add_test(NAME uidef_workbench_m1_design COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/workbench_m1_test.py")

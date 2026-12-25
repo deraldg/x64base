@@ -277,7 +277,7 @@ class Form {
 public:
     Form(wxFrame* frame, uidef::data::Provider& data, const std::string& spec, int slot, const std::string& anchor, bool edit)
         : frame_(frame), data_(data), slot_(slot), table_(spec.substr(0, spec.find('.'))), edit_(edit),
-          fields_(data.describe(slot)), cursor_(data.cursor(spec, slot, anchor)),
+          cursor_(data.cursor(spec, slot, anchor)), fields_(data.describe(slot)),   // the server knows a slot's table from its cursor
           boxes_(frame, data, slot, table_, fields_,
                  {[this] { return record(); },
                   [this] { read(at_); },
@@ -636,8 +636,8 @@ private:
     int slot_;
     std::string table_;
     bool edit_;
-    std::vector<FieldDescription> fields_;
     std::unique_ptr<uidef::data::Cursor> cursor_;
+    std::vector<FieldDescription> fields_;
     Boxes boxes_;
     std::vector<Row> rows_;          // one page, from row skip_ on
     std::size_t skip_ = 0, at_ = 0;  // at_: the row shown, from the top of the table
