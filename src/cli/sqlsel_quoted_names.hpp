@@ -56,6 +56,7 @@ enum class Clause { List, From, Where, Group, Having, Order, Limit, Set, Names, 
 struct Token {
     Kind kind = Kind::Other;
     std::size_t begin = 0, end = 0;
+    std::string raw;            // the word as written: a table lookup is case-sensitive on Linux
     std::string word;           // upper-cased word, or the body of a quoted word
     std::size_t scope = 0;      // the query this token belongs to
     std::size_t frame = 0;      // the parenthesis it stands in
@@ -126,7 +127,8 @@ inline std::vector<Token> tokenize(const std::string& s, bool& whole) {
             while (j < s.size() && (word_char(s[j]) ||
                    (number && s[j] == '.' && j + 1 < s.size() && std::isdigit(static_cast<unsigned char>(s[j + 1]))))) ++j;
             t.kind = number ? Kind::Number : Kind::Word;
-            t.word = upper(s.substr(i, j - i));
+            t.raw = s.substr(i, j - i);
+            t.word = upper(t.raw);
             i = j;
         } else if (c == '.') {
             // xBase .AND. .OR. .NOT. .T. .F. .NULL. are one word; any other dot
@@ -246,12 +248,12 @@ inline void place(std::vector<Token>& tokens, std::vector<Scope>& scopes, std::v
             if (t.word == "JOIN") { s.on = false; s.expects_table = true; }
             else if (t.word == "ON") { s.on = true; }
             else if (s.expects_table && t.word != "FROM" && t.word != "UPDATE") {
-                s.tables.push_back(t.word);
+                s.tables.push_back(t.raw);
                 s.expects_table = false;
             }
         } else if (t.kind == Kind::Word && scopes[q].clause == Clause::Names && scopes[q].expects_table &&
                    t.word != "INTO") {
-            scopes[q].tables.push_back(t.word);
+            scopes[q].tables.push_back(t.raw);
             scopes[q].expects_table = false;
         } else if (t.kind == Kind::Quoted && from_level && !scopes[q].on) {
             // A table name or alias unquote_identifiers would not take; the
