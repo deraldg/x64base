@@ -867,7 +867,8 @@ elseif (DOTTALK_BUILD_SQLD AND NOT TARGET x64base_sqld)
         add_test(NAME sqld_smoke COMMAND sqld_smoke "$<TARGET_FILE:x64base_sqld>")
     endif()
 
-    # AIF-196 step 4: a scratch read-only server for a test in another language.
+    # AIF-196 steps 4 and 5: a scratch server for a test in another language, read-only
+    # or, with --write, writing to its own copies of the tables.
     # REGRESSION RUN JDBC_COMPARE starts it (tools/jdbc/compare).
     add_executable(sqld_test_host "${CMAKE_SOURCE_DIR}/src/tools/sqld_test_host.cpp" ${_sqld_identity}
         "${CMAKE_SOURCE_DIR}/src/common/path_state.cpp"
@@ -878,6 +879,11 @@ elseif (DOTTALK_BUILD_SQLD AND NOT TARGET x64base_sqld)
         nlohmann_json::nlohmann_json unofficial-sodium::sodium)
     if (WIN32)
         target_link_libraries(sqld_test_host PRIVATE ws2_32)
+    endif()
+    # No add_dependencies on x64base_sqld: a running server holds its exe, so only
+    # start_sqld.ps1 rebuild links it (build.ps1).
+    if (BUILD_TESTING)
+        add_test(NAME sqld_test_host COMMAND sqld_test_host --self-test "$<TARGET_FILE:x64base_sqld>")
     endif()
 endif()
 
