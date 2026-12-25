@@ -318,7 +318,7 @@ bool DbTupleStream::step_raw(RecordDelta delta) {
 
 TupleRow DbTupleStream::build_current_tuple() {
     TupleBuildOptions opt;
-    opt.refresh_relations  = true;
+    opt.refresh_relations  = !own_columns_only_;
     opt.header_area_prefix = true;
     opt.strict_fields      = false;
 

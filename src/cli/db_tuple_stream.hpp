@@ -38,6 +38,11 @@ public:
     std::vector<TupleRow> next_page(std::size_t max_rows) override;
     std::string status_line() const override;
     void set_filter_for(std::string expr);
+    // Every column is this stream's own table's, so a row needs no relation:
+    // reading it leaves the child tables where they are. Off, each record read
+    // also moves every related child to its matching row, which on a table with
+    // large children costs far more than the row itself.
+    void set_own_columns_only(bool on) { own_columns_only_ = on; }
     void set_spec(std::string spec) { spec_ = std::move(spec); top(); }
     std::string current_filter() const { return filter_for_; }
     const std::string& current_spec() const { return spec_; }
@@ -55,6 +60,7 @@ private:
     enum class NavMode : uint8_t { Physical = 0, OrderVector = 1 };
     std::string spec_;
     std::string hint_;
+    bool own_columns_only_{false};
     std::string filter_for_;
     std::unique_ptr<dottalk::expr::Expr> filter_prog_;
     NavMode     mode_              = NavMode::Physical;
