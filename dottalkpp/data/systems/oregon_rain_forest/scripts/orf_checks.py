@@ -9,6 +9,7 @@ that has not started yet has reserved parts but no issues, and each sales channe
 """
 from __future__ import annotations
 
+import datetime as dt
 import re
 import sqlite3
 import sys
@@ -45,7 +46,7 @@ OWN = [
      f"SELECT COUNT(*) FROM MBEW h JOIN MAST a ON a.MATNR = h.MATNR AND a.WERKS = h.BWKEY "
      f"JOIN MAPL l ON l.MATNR = h.MATNR AND l.WERKS = h.BWKEY WHERE ABS(h.STPRS - "
      f"(SELECT SUM(ROUND(p.MENGE * (1 + p.AUSCH / 100.0) * c.STPRS / c.PEINH, 2)) FROM STPO p "
-     f"JOIN MBEW c ON c.MATNR = p.IDNRK WHERE p.STLNR = a.STLNR) - "
+     f"JOIN MBEW c ON c.MATNR = p.IDNRK AND c.BWKEY = h.BWKEY WHERE p.STLNR = a.STLNR) - "
      f"(SELECT SUM(o.VGW02) / 60.0 * {co.LABOR_RATE} FROM PLPO o WHERE o.PLNNR = l.PLNNR)) > 0.004"),
     ("reserved parts = bill of material x run size x offcuts",
      "SELECT COUNT(*) FROM RESB r JOIN AFKO k USING (AUFNR) LEFT JOIN STPO p ON p.STLNR = k.STLNR "
@@ -80,23 +81,24 @@ OWN = [
      "LEFT JOIN EINE e ON e.INFNR = a.INFNR AND e.WERKS = p.WERKS "
      "WHERE e.NETPR IS NULL OR e.NETPR <> p.NETPR OR e.PEINH <> p.PEINH "
      "OR ABS(p.NETWR - 1.0 * p.MENGE * p.NETPR / p.PEINH) > 0.0051"),
-    ("sales tax follows the customer's state, none in Oregon",
-     "SELECT COUNT(*) FROM VBRK v JOIN KNA1 c ON c.KUNNR = v.KUNRG LEFT JOIN KONH h ON h.KSCHL = 'MWST' "
+    ("sales tax follows the customer's state, none in Oregon, none on wholesale",
+     "SELECT COUNT(*) FROM VBRK v JOIN VBRP r ON r.VBELN = v.VBELN AND r.POSNR = '000010' JOIN VBAK k ON k.VBELN = r.AUBEL "
+     "JOIN KNA1 c ON c.KUNNR = v.KUNRG LEFT JOIN KONH h ON h.KSCHL = 'MWST' "
      "AND h.VAKEY = c.LAND1 || c.REGIO LEFT JOIN KONP p ON p.KNUMH = h.KNUMH "
-     "WHERE p.KBETR IS NULL OR ABS(v.MWSBK - v.NETWR * p.KBETR / 100.0) > 0.0051 OR (c.REGIO = 'OR' AND v.MWSBK <> 0)"),
+     "WHERE p.KBETR IS NULL OR ABS(v.MWSBK - v.NETWR * CASE k.VTWEG WHEN '30' THEN 0 ELSE p.KBETR END / 100.0) > 0.0051 OR (c.REGIO = 'OR' AND v.MWSBK <> 0)"),
     ("no sales tax on parts bought to build with", "SELECT COUNT(*) FROM RBKP WHERE WMWST1 <> 0"),
-    (f"boat deposits = {co.DEPOSIT_PERCENT}% of the order; online orders paid in full; nothing ahead at the counter",
+    (f"boat deposits = {co.DEPOSIT_PERCENT}% of the order; online orders paid in full; nothing ahead at the counter or from wholesale",
      f"SELECT COUNT(*) FROM VBAK k LEFT JOIN {AHEAD} a ON a.KDAUF = k.VBELN LEFT JOIN VBRP r ON r.AUBEL = k.VBELN AND r.POSNR = '000010' "
-     f"LEFT JOIN VBRK v ON v.VBELN = r.VBELN WHERE CASE WHEN {BOAT_ORDER} "
+     f"LEFT JOIN VBRK v ON v.VBELN = r.VBELN WHERE CASE WHEN k.VTWEG = '10' AND {BOAT_ORDER} "
      f"THEN COALESCE(a.PAID, 0) <> 0 AND ABS(a.PAID - k.NETWR * {co.DEPOSIT_PERCENT} / 100.0) > 0.0051 "
      f"WHEN k.VTWEG = '20' THEN COALESCE(a.PAID, 0) < k.NETWR OR ABS(a.PAID - v.NETWR - v.MWSBK) > 0.004 "
      f"ELSE a.PAID IS NOT NULL END"),
     ("deposits still owed = those of orders not invoiced yet",
      f"SELECT COUNT(*) FROM {AHEAD} a WHERE ABS(a.BAL + CASE WHEN EXISTS (SELECT 1 FROM VBRP r WHERE r.AUBEL = a.KDAUF) "
      f"THEN 0 ELSE a.PAID END) > 0.004"),
-    ("no boat run opened, and no online order shipped, before the money is in",
-     f"SELECT (SELECT COUNT(*) FROM AFPO f JOIN AUFK o USING (AUFNR) LEFT JOIN {AHEAD} a USING (KDAUF) "
-     f"WHERE f.KDAUF IS NOT NULL AND (a.DAY IS NULL OR a.DAY > o.ERDAT)) + (SELECT COUNT(*) FROM LIPS l JOIN LIKP d USING (VBELN) "
+    ("no direct boat run opened, and no online order shipped, before the money is in",
+     f"SELECT (SELECT COUNT(*) FROM AFPO f JOIN AUFK o USING (AUFNR) JOIN VBAK s ON s.VBELN = f.KDAUF "
+     f"LEFT JOIN {AHEAD} a USING (KDAUF) WHERE s.VTWEG = '10' AND (a.DAY IS NULL OR a.DAY > o.ERDAT)) + (SELECT COUNT(*) FROM LIPS l JOIN LIKP d USING (VBELN) "
      f"JOIN VBAK k ON k.VBELN = l.VGBEL LEFT JOIN {AHEAD} a ON a.KDAUF = k.VBELN "
      f"WHERE k.VTWEG = '20' AND (a.DAY IS NULL OR a.DAY > d.WADAT_IST))"),
     ("cleared customer items add up to zero",
@@ -124,8 +126,36 @@ OWN = [
      "SELECT COUNT(*) FROM AFKO k JOIN AFPO f USING (AUFNR) WHERE julianday(COALESCE((SELECT MIN(g.BUDAT) FROM MATDOC g "
      "WHERE g.AUFNR = k.AUFNR AND g.BWART = '261'), (SELECT value || '-12-31' FROM s4style_meta WHERE key = 'year'))) "
      "- julianday(k.GSTRP) > 42"),
-    ("nothing is built, bought or stored in Portland yet",
-     f"SELECT COUNT(*) FROM MARC WHERE WERKS <> '{co.MEDFORD}'"),
+    ("each boat is built, stored and shipped by its own plant",
+     f"SELECT (SELECT COUNT(*) FROM AFPO f JOIN VBAP p ON p.VBELN = f.KDAUF AND p.POSNR = f.KDPOS JOIN AUFK o USING (AUFNR) "
+     f"WHERE o.WERKS <> p.WERKS) + (SELECT COUNT(*) FROM VBAP p JOIN LIPS l ON l.VGBEL = p.VBELN AND l.VGPOS = p.POSNR "
+     f"WHERE l.WERKS <> p.WERKS) + (SELECT COUNT(*) FROM MATDOC g JOIN MARA m USING (MATNR) WHERE m.MATKL = 'BOATS' "
+     f"AND (g.WERKS = '{co.PORTLAND}') <> (g.MATNR LIKE 'FG-BS17%'))"),
+    ("stock account = stock on hand, for each material in each plant",
+     "SELECT COUNT(*) FROM (SELECT d.MATNR, d.WERKS, SUM(ROUND(1.0 * d.LABST * b.STPRS / b.PEINH, 2)) VAL FROM MARD d "
+     "JOIN MBEW b ON b.MATNR = d.MATNR AND b.BWKEY = d.WERKS GROUP BY 1, 2) s LEFT JOIN (SELECT MATNR, WERKS, SUM(HSL) BAL "
+     "FROM ACDOCA WHERE RACCT BETWEEN '0000140000' AND '0000143000' GROUP BY 1, 2) a USING (MATNR, WERKS) "
+     "WHERE ABS(COALESCE(a.BAL, 0) - s.VAL) > 0.05"),
+    ("the truck: what leaves Medford reaches Portland, same document, same value",
+     f"SELECT (SELECT COUNT(*) FROM (SELECT MBLNR, MATNR FROM MATDOC WHERE BWART = '301' GROUP BY 1, 2 HAVING COUNT(*) <> 2 "
+     f"OR SUM(CASE WHEN SHKZG = 'H' AND WERKS = '{co.MEDFORD}' THEN MENGE WHEN SHKZG = 'S' AND WERKS = '{co.PORTLAND}' THEN -MENGE END) <> 0 "
+     f"OR SUM(CASE SHKZG WHEN 'S' THEN DMBTR ELSE -DMBTR END) <> 0)) "
+     f"+ (SELECT COUNT(*) FROM MATDOC WHERE BWART = '301' AND MATNR NOT IN ({', '.join(repr(m) for m in co.SENT_TO_PORTLAND)})) "
+     f"+ (SELECT COUNT(*) = 0 FROM MATDOC WHERE BWART = '301')"),
+    ("the two bay skiff builds differ only in the kit",
+     f"SELECT ABS(COUNT(*) - 2) + SUM(MATNR NOT IN ('{co.FRESH_KIT}', '{co.SALT_KIT}')) FROM (SELECT p.IDNRK MATNR FROM STPO p "
+     f"JOIN MAST a USING (STLNR) WHERE a.MATNR IN ('{co.SKIFF_FRESH}', '{co.SKIFF_SALT}') GROUP BY p.IDNRK, p.MENGE, p.AUSCH "
+     f"HAVING COUNT(*) <> 2)"),
+    ("wholesale price = list less the trade discount, and only boats and gear",
+     "SELECT COUNT(*) FROM VBAP p JOIN VBAK k USING (VBELN) JOIN MARA m USING (MATNR) LEFT JOIN KONH h ON h.KSCHL = 'PR00' "
+     "AND h.VAKEY = k.VKORG || '10' || p.MATNR LEFT JOIN KONP c USING (KNUMH) WHERE k.VTWEG = '30' AND COALESCE(ABS(p.NETPR - c.KBETR * "
+     f"(1 - CASE m.MATKL {' '.join(f'WHEN {g!r} THEN {pct}' for g, pct in co.TRADE_DISCOUNT.items())} END / 100.0)), 1) > 0.0051"),
+    ("only wholesale orders have a credit check, and all of them do",
+     "SELECT COUNT(*) FROM VBAK k LEFT JOIN UKMBP_CMS_SGM c ON c.PARTNER = k.KUNNR WHERE CASE WHEN k.VTWEG = '30' "
+     "THEN k.CMGST IS NULL OR k.CMGST NOT IN ('A', 'B', 'D') OR c.CREDIT_LIMIT IS NULL ELSE k.CMGST IS NOT NULL END"),
+    ("a blocked order is neither built nor shipped",
+     "SELECT COUNT(*) FROM VBAK k WHERE k.CMGST = 'B' AND (EXISTS (SELECT 1 FROM LIPS l WHERE l.VGBEL = k.VBELN) "
+     "OR EXISTS (SELECT 1 FROM AFPO f WHERE f.KDAUF = k.VBELN))"),
 ]
 
 
@@ -142,13 +172,86 @@ def bad_hull_numbers(conn):
 
 
 def season_misses(conn):
-    """Boats wanted per month of the year against the season table, within one boat."""
-    got = dict(conn.execute(
-        "SELECT CAST(strftime('%m', k.VDATU) AS INTEGER), SUM(p.KWMENG) FROM VBAK k JOIN VBAP p USING (VBELN) "
-        "JOIN MARA m USING (MATNR) WHERE m.MATKL = 'BOATS' AND strftime('%Y', k.VDATU) = "
-        "(SELECT value FROM s4style_meta WHERE key = 'year') GROUP BY 1"))
-    off = [m for m, pct in enumerate(co.SEASON, 1) if abs(got.get(m, 0) - co.BOATS_A_YEAR * pct / 100) >= 1]
-    return len(off) + (sum(got.values()) != co.BOATS_A_YEAR)
+    """Boats wanted per month of the year against each boat's season table, within one boat."""
+    off = 0
+    for line in co.LINES.values():
+        got = dict(conn.execute(
+            f"SELECT CAST(strftime('%m', k.VDATU) AS INTEGER), SUM(p.KWMENG) FROM VBAK k JOIN VBAP p USING (VBELN) "
+            f"WHERE p.MATNR IN ({', '.join('?' * len(line['builds']))}) AND strftime('%Y', k.VDATU) = "
+            f"(SELECT value FROM s4style_meta WHERE key = 'year') GROUP BY 1", list(line["builds"])))
+        off += sum(abs(got.get(m, 0) - line["a_year"] * pct / 100) >= 1 for m, pct in enumerate(line["season"], 1))
+        off += sum(got.values()) != line["a_year"]
+    return off
+
+
+def wholesale_orders(conn):
+    """Every wholesale order: buyer, number, day entered, value, status, day invoiced, day paid, and the first
+    day it was surely let through: its first boat run opened, or it was invoiced (None = not yet)."""
+    return conn.execute(
+        "SELECT k.KUNNR, k.VBELN, k.ERDAT, k.NETWR, k.CMGST, c.CREDIT_LIMIT, v.FKDAT, "
+        "(SELECT a.AUGDT FROM ACDOCA a WHERE a.RACCT = '0000121000' AND a.KDAUF = k.VBELN AND a.HSL > 0), "
+        "COALESCE((SELECT MIN(o.ERDAT) FROM AFPO f JOIN AUFK o USING (AUFNR) WHERE f.KDAUF = k.VBELN), v.FKDAT) "
+        "FROM VBAK k JOIN UKMBP_CMS_SGM c ON c.PARTNER = k.KUNNR LEFT JOIN "
+        "(SELECT DISTINCT AUBEL, VBELN FROM VBRP) r ON r.AUBEL = k.VBELN LEFT JOIN VBRK v ON v.VBELN = r.VBELN "
+        "WHERE k.VTWEG = '30' ORDER BY k.VBELN").fetchall()
+
+
+def bad_credit_answers(conn):
+    """Work the credit check out again from the documents. An order that passed must fit beside what surely counted
+    that day, and one that was stopped must not fit beside all that could have counted. The day a stopped order was
+    released is not recorded, so the two sums can differ."""
+    bad, before = 0, {}
+    for buyer, _order, day, value, status, limit, _billed, paid, passed in wholesale_orders(conn):
+        earlier = before.setdefault(buyer, [])
+        surely = sum(v for v, s, b, p in earlier if (s == "A" or (b and b <= day)) and (p is None or p > day))
+        possibly = sum(v for v, s, _b, p in earlier if s != "B" and (p is None or p >= day))
+        bad += surely + value > limit + 0.004 if status == "A" else possibly + value <= limit
+        earlier.append((value, status, passed, paid))
+    return bad
+
+
+def over_the_limit(conn):
+    """Days on which a wholesale buyer's unpaid invoices come to more than the credit limit."""
+    bad = 0
+    owed, limits = {}, {}
+    for buyer, _order, _day, value, _status, limit, billed, paid, _passed in wholesale_orders(conn):
+        limits[buyer] = limit
+        if billed:
+            owed.setdefault(buyer, []).append((billed, value))
+            if paid:
+                owed[buyer].append((paid, -value))
+    for buyer, moves in owed.items():
+        total = 0
+        for _day, value in sorted(moves):       # a payment comes before an invoice of the same day
+            total += value
+            bad += total > limits[buyer] + 0.004
+    return bad
+
+
+def bad_payment_days(conn):
+    """Wholesale invoices paid before their due date, or later than that buyer ever is."""
+    terms = dict(conn.execute("SELECT KUNNR, CAST(SUBSTR(ZTERM, 3) AS INTEGER) FROM KNVV WHERE VTWEG = '30'"))
+    late = {name: v[-1] for name, v in co.TRADE_BUYERS.items()}
+    names = dict(conn.execute("SELECT KUNNR, NAME1 FROM KNA1"))
+    last = conn.execute("SELECT value || '-12-31' FROM s4style_meta WHERE key = 'year'").fetchone()[0]
+    bad = 0
+    for buyer, _order, _day, _value, _status, _limit, billed, paid, _passed in wholesale_orders(conn):
+        if not billed:
+            continue
+        days = (dt.date.fromisoformat(paid or last) - dt.date.fromisoformat(billed)).days
+        latest = terms[buyer] + late.get(names[buyer], co.GUIDE_TRADE[2]) + 5       # to the next workday
+        bad += days > latest or (paid is not None and days < terms[buyer])
+    return bad
+
+
+def cut_short(conn):
+    """Texts longer than their field. The engine refuses the whole table for one of them, and SQLite does not."""
+    bad = 0
+    for (table,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
+        for _i, field, kind, *_rest in conn.execute(f"PRAGMA table_info({table})").fetchall():
+            if m := re.search(r"CHAR\((\d+)\)", kind.upper()):
+                bad += conn.execute(f"SELECT COUNT(*) FROM {table} WHERE LENGTH({field}) > {m[1]}").fetchone()[0]
+    return bad
 
 
 def main() -> int:
@@ -157,7 +260,11 @@ def main() -> int:
     if missing := set(REPLACED) - set(names):
         raise SystemExit(f"STOP: the bicycle checks were renamed: {missing}")
     results = [(n, conn.execute(REPLACED.get(n, sql)).fetchone()[0]) for n, sql in s4style_checks.CHECKS + OWN]
-    results.append(("boats wanted per month follow the season table", season_misses(conn)))
+    results.append(("boats wanted per month follow each boat's season table", season_misses(conn)))
+    results.append(("every text fits its field", cut_short(conn)))
+    results.append(("credit passed or stopped each wholesale order as its documents say", bad_credit_answers(conn)))
+    results.append(("no wholesale buyer's unpaid invoices ever pass the credit limit", over_the_limit(conn)))
+    results.append(("wholesale invoices are paid on their terms, none later than that buyer's habit", bad_payment_days(conn)))
     results.append(("hull numbers have the federal twelve-character form", bad_hull_numbers(conn)))
     for name, n in results:
         print(f"{'PASS' if n == 0 else 'FAIL'}  {name}  ({n})")
@@ -170,10 +277,20 @@ def main() -> int:
         ("boat orders delivered after the requested day",
          one("SELECT SUM(k.WADAT_IST > o.VDATU) || ' of ' || COUNT(*) FROM LIPS l JOIN LIKP k USING (VBELN) "
              "JOIN MARA m USING (MATNR) JOIN VBAK o ON o.VBELN = l.VGBEL WHERE m.MATKL = 'BOATS'")),
-        ("revenue, trailers / gear / options",
-         one("SELECT SUM((MATKL = 'TRAILERS') * NETWR) || ' / ' || SUM((MATKL = 'GEAR') * NETWR) || ' / ' "
-             "|| SUM((MATKL = 'OPTIONS') * NETWR) FROM VBRP "
-             "JOIN MARA USING (MATNR)")),
+        ("of those, held for credit first", one(
+            "SELECT COUNT(*) FROM LIPS l JOIN LIKP k USING (VBELN) JOIN MARA m USING (MATNR) JOIN VBAK o ON o.VBELN = l.VGBEL "
+            "WHERE m.MATKL = 'BOATS' AND k.WADAT_IST > o.VDATU AND o.CMGST = 'D'")),
+        ("late by boat", ", ".join(f"{t}: {late} of {n}" for t, late, n in conn.execute(
+            "SELECT SUBSTR(l.MATNR, 1, 7), SUM(k.WADAT_IST > o.VDATU), COUNT(*) FROM LIPS l JOIN LIKP k USING (VBELN) "
+            "JOIN MARA m USING (MATNR) JOIN VBAK o ON o.VBELN = l.VGBEL WHERE m.MATKL = 'BOATS' GROUP BY 1"))),
+        ("sales by material group", ", ".join(f"{g} {v:,.0f}" for g, v in conn.execute(
+            "SELECT MATKL, SUM(NETWR) FROM VBRP JOIN MARA USING (MATNR) GROUP BY 1"))),
+        ("sales by channel", ", ".join(f"{t} {v:,.0f}" for t, v in conn.execute(
+            "SELECT t.VTEXT, SUM(r.NETWR) FROM VBRP r JOIN VBAK k ON k.VBELN = r.AUBEL JOIN TVTWT t USING (VTWEG) GROUP BY t.VTWEG"))),
+        ("wholesale credit: passed / released later / still blocked",
+         one("SELECT SUM(CMGST = 'A') || ' / ' || SUM(CMGST = 'D') || ' / ' || SUM(CMGST = 'B') FROM VBAK")),
+        ("truck days, pieces sent", one("SELECT COUNT(DISTINCT MBLNR) || ', ' || SUM(MENGE) FROM MATDOC "
+                                        "WHERE BWART = '301' AND SHKZG = 'S'")),
         ("runs finished / started / opened",
          one("SELECT SUM(WEMNG > 0) || ' / ' || (SELECT COUNT(DISTINCT AUFNR) FROM MATDOC WHERE BWART = '261') || ' / ' "
              "|| COUNT(*) FROM AFPO")),

@@ -10,7 +10,10 @@ Fields added for the drift boat year (steps 2 and 3 of the company plan):
   AFPO.KDAUF, KDPOS   the sales order item a boat is built for
   VBAP.UEPOS          the boat an option belongs to
   VBAK.VKBUR          where the order was taken
-Tables added: SER01, SER05, OBJK (hull numbers), TVTWT, TVKBT (names of the channels and sales offices).
+Fields and tables added for wholesale (step 4):
+  VBAK.CMGST          result of the credit check
+  UKMBP_CMS_SGM       a customer's credit limit
+Tables added in step 3: SER01, SER05, OBJK (hull numbers), TVTWT, TVKBT (names of the channels and sales offices).
 
 Fictional company. Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are
 trademarks of SAP SE.
@@ -50,6 +53,9 @@ add_field("VBAP", "UEPOS", "C6", "Higher-level item: the boat this option belong
 add_field("VBAK", "VKBUR", "C4", "Sales office where the order was taken", after="SPART")
 
 
+add_field("VBAK", "CMGST", "C1", "Credit check: A passed, B blocked, D released later; blank = no check", null=True)
+
+
 def add_table(name, module, kind, desc, pk, cols, fks=()):
     T[name] = dict(name=name, module=module, kind=kind, desc=desc, pk=list(pk),
                    cols=[base.c(*col) for col in cols], fks=[(list(a), p, list(b)) for a, p, b in fks])
@@ -71,6 +77,9 @@ add_table("OBJK", "PP", "transaction", "Object list: the serial (hull) numbers o
     ("OBKNR", "C10", "Object list (SER05 or SER01)"), ("OBZAE", "I", "Counter"), ("MATNR", "C40", "Material"),
     ("SERNR", "C18", "Serial number: the hull number"), ("TASER", "C5", "Header table: SER05 or SER01")],
     [(["MATNR"], "MARA", ["MATNR"])])
+add_table("UKMBP_CMS_SGM", "FI", "master", "Credit limit per customer and credit segment", ["PARTNER", "CREDIT_SGMNT"], [
+    ("PARTNER", "C10", "Business partner (the customer)"), ("CREDIT_SGMNT", "C10", "Credit segment"),
+    ("CREDIT_LIMIT", "N15.2", "Credit limit")], [(["PARTNER"], "BUT000", ["PARTNER"])])
 ORDER = list(T)     # the new tables follow their parents
 
 # Boats are built by hand, so the time fields carry labor instead of machine time.
@@ -80,3 +89,4 @@ describe("KONH", "KSCHL", "Condition type: PR00 price, HD00 shipping, MWST sales
 describe("KONH", "VAKEY", "Variable key (channel and material, channel, or country and state for tax)")
 describe("VBAP", "NETWR", "Net value (the first item of an online order carries the shipping charge)")
 describe("KONP", "KBETR", "Rate (amount, or percent for MWST)")
+describe("MATDOC", "BWART", "Movement type: 561 initial, 101 GR, 261 GI order, 301 plant to plant, 601 GI delivery")

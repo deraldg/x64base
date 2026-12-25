@@ -16,6 +16,7 @@ intent, not a paraphrase that softens it.
 
 ## Design principles / working philosophy
 
+- **2026-12-25 -- Why databases and ERP systems exist.** "It just bring to mind, the reasons we have have databases and erp systems in the first place, to build thriving business that support workers and investors that make products of value for the community at large." Said while pricing boat trailers for the pseudo-SAP company, right after "are all business lessons too are they not?" (Derald's words, unedited; added by member.ai.claude with Derald's OK. The build it came from: `docs/maintenance/lanes/pseudo_sap_erp/PSEUDO_SAP_BUILD_HISTORY_V1.md`.)
 - **2026-07-21 -- Quality is recursive and cyclical.** Best practice isn't a phase; it re-enters the work at every layer and iteration. Real dev lessons/decisions/solutions are the product, not a byproduct.
 - **2026-07-21 -- Be a good steward of the code.** If you see a problem while developing, flag it even if it's out of your lane. (-> `OBSERVATIONS_STEWARDSHIP` log.)
 - **2026-07-21 -- Constructive & safety pushback welcome; Derald is final authority.** Disagree plainly with reasoning on correctness/safety; flag taste once and move on; once decided, build it that way without relitigating.

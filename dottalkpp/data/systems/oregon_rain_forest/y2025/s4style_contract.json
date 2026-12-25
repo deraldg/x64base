@@ -1,10 +1,10 @@
 {
   "source": "sqlite/s4style_erp.sqlite",
-  "source_sha256": "75d0e7a105dab216916dfe858d38abcd477ba27c19254960437a9cdfc8be2285",
+  "source_sha256": "3f49a009f7e42f3f479c91f073e0f24f5be8c5bef59dfb30964f0640a8215012",
   "generator": {
     "company": "Oregon Rain Forest LLC",
     "generator": "generate_orf.py",
-    "generator_version": "1.1",
+    "generator_version": "1.2",
     "seed": "1959",
     "sf": "1",
     "sqlite_version": "3.55.0",
@@ -101,7 +101,7 @@
       "feed_sha256": "5deb5acffc95feb879e76513bc54e33298c1575e076eb5db4173d922f391f6d6"
     },
     "BUT000": {
-      "rows": 282,
+      "rows": 374,
       "module": "BP",
       "kind": "master",
       "primary_key": [
@@ -112,10 +112,10 @@
         "PARTNER"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "2d3777255377d57edca0ccce52572601a655d43cfd8afb73e47f181760561add"
+      "feed_sha256": "856e61a71a9960f65da1e566d045c9a3ec50e02dd451b8be81d97d60dac06af1"
     },
     "KNA1": {
-      "rows": 277,
+      "rows": 368,
       "module": "SD",
       "kind": "master",
       "primary_key": [
@@ -136,10 +136,10 @@
         "KUNNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "e3f0e7b59ce1f067d4ebe4c5e4d99e2011abcc908cd439a4cbc574f2cbf24466"
+      "feed_sha256": "60bdabcf21eea31bb85ec39e4e9251cd8ff49d8bf4e43a02e4ba0109dc2f54d0"
     },
     "KNB1": {
-      "rows": 277,
+      "rows": 368,
       "module": "FI",
       "kind": "master",
       "primary_key": [
@@ -171,10 +171,10 @@
         "BUKRS"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "99ce4cd0c9a0e45f9f29406549eeb298f4590f53a0561a3f7d1304a366ab2993"
+      "feed_sha256": "2406d32f35311cdbda5cfc9fce2e22c807867696e16d804449845d58bbdfb480"
     },
     "KNVV": {
-      "rows": 277,
+      "rows": 376,
       "module": "SD",
       "kind": "master",
       "primary_key": [
@@ -208,10 +208,10 @@
         "VKORG"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "6e8e6e4477d24d83e4c1aa597021411a3c7c97a921f1e38265eb880e72e1c30f"
+      "feed_sha256": "50e46d7afb096ca262a29054919daa0cbd238c81a0682d4b0ca48a767b7ef897"
     },
     "LFA1": {
-      "rows": 5,
+      "rows": 6,
       "module": "MM",
       "kind": "master",
       "primary_key": [
@@ -232,10 +232,10 @@
         "LIFNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "858da9435d35e15689da155061ab234a754a306241a8934752c910b06f029cc1"
+      "feed_sha256": "1bec180fb49b279122d760b5e082fd7c4e13ccfd9f1dca5462380cb1234e1f8d"
     },
     "LFB1": {
-      "rows": 5,
+      "rows": 6,
       "module": "FI",
       "kind": "master",
       "primary_key": [
@@ -267,10 +267,10 @@
         "BUKRS"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "f5171205305f80adf44791c0f43c857f087bf7421ce5084a14415d1ea160ba1b"
+      "feed_sha256": "e7bedbd8f7a006ff097b15f738e117250ff6fc6e164dc6368fe8672ce6914c15"
     },
     "LFM1": {
-      "rows": 5,
+      "rows": 6,
       "module": "MM",
       "kind": "master",
       "primary_key": [
@@ -292,10 +292,10 @@
         "LIFNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "9091d86cad8ab353c0bdcea6bd89c7c0e1496f816207f850ca91f4563bbe2544"
+      "feed_sha256": "44d063e2b1e4f361092c587f09dfcc09e785d1f5e6be2c56216c97d5b994873f"
     },
     "MARA": {
-      "rows": 37,
+      "rows": 59,
       "module": "MM",
       "kind": "master",
       "primary_key": [
@@ -306,10 +306,10 @@
         "MATNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "adcef765c2da12db4b9608a518f8f5fd21d2e20d7fe231ac3afe606201ceb788"
+      "feed_sha256": "a4ca10ca90b63a4b2053de748de523fcfff11dedb787d5c51e01b875faec482d"
     },
     "MAKT": {
-      "rows": 37,
+      "rows": 59,
       "module": "MM",
       "kind": "master",
       "primary_key": [
@@ -331,10 +331,10 @@
         "MATNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "067f8ac8fa1122c6ee168f254a1b74a1e1d2fe2b906901835f66ae1bc4b6878b"
+      "feed_sha256": "fd22817fabe417139b906e33fb827857995c6d91b8cb92a57510c319e414c142"
     },
     "MARC": {
-      "rows": 37,
+      "rows": 77,
       "module": "PP",
       "kind": "master",
       "primary_key": [
@@ -366,10 +366,10 @@
         "WERKS"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "4ac2bb47d5341ee830e800efc03aa92c66ba887111c84dfdf9fca5a3e6f6b160"
+      "feed_sha256": "83fce7f32e67cf3737813fcf17987715bd5cae17a2f505fab78fe8caefaac099"
     },
     "MARD": {
-      "rows": 37,
+      "rows": 77,
       "module": "MM",
       "kind": "master",
       "primary_key": [
@@ -406,10 +406,10 @@
         "WERKS"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "96bf33e5b9c003bfbb9b5739d59ce7c6e0163ca5ddf152e95ecde1ab0790966c"
+      "feed_sha256": "0a51122cccfa038595ee385cf49c5c1f0fe76c34514758ff3e92f4fa1dbab50a"
     },
     "MBEW": {
-      "rows": 37,
+      "rows": 77,
       "module": "FI",
       "kind": "master",
       "primary_key": [
@@ -431,7 +431,7 @@
         "MATNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "65c113bbb7b396c5e23dfc3c14f5eb4b4457311867c16b5e13867880ae1c7937"
+      "feed_sha256": "97320493a3a09610e0b7c0dae183bff5ad586492e567995a41b2f50f0ee1a158"
     },
     "SKA1": {
       "rows": 23,
@@ -503,7 +503,7 @@
       "feed_sha256": "8988e34e0774702a6866c06569dce54c1e4dc56047818a42091af1ed32fc1c7a"
     },
     "CSKS": {
-      "rows": 11,
+      "rows": 18,
       "module": "CO",
       "kind": "master",
       "primary_key": [
@@ -526,10 +526,10 @@
         "BUKRS"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "de644400e15b0e796ba4c75adf1c74be61771fcd10741108366f590aa6e0e069"
+      "feed_sha256": "07d5ff1a11f7aa344255b46d441e8e322795d17f0a8a677e6f7fc96dd1b5a6b2"
     },
     "CRHD": {
-      "rows": 6,
+      "rows": 12,
       "module": "PP",
       "kind": "master",
       "primary_key": [
@@ -552,10 +552,10 @@
         "WERKS"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "6b37102a00fd0177baaea306e159c9bdfc64733e91e73d7bce7055f75f7b2fc8"
+      "feed_sha256": "00c5d92fab7f28e73316120b5f0d68b186899338754490e55acc2fc984dd52d3"
     },
     "STKO": {
-      "rows": 6,
+      "rows": 14,
       "module": "PP",
       "kind": "master",
       "primary_key": [
@@ -566,10 +566,10 @@
         "STLNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "2a41a2566daf9be24b5d30c80f48470e20ec4a61efa38360c1204f7c1990b1de"
+      "feed_sha256": "b2b817c7ebb66e0fc3c201bfeb43569f2fa9c89f78b6f33ab60212e547368de7"
     },
     "MAST": {
-      "rows": 6,
+      "rows": 14,
       "module": "PP",
       "kind": "master",
       "primary_key": [
@@ -606,10 +606,10 @@
         "STLNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "70d9ba8a7dec07dc5ea843f7df795716c3816ccc84d838d6f8b9e7a5be82b73e"
+      "feed_sha256": "ba53d2f8bc481f19185625cdc43496b3a635ae64e1911bf03d1c88b5a7b40f25"
     },
     "STPO": {
-      "rows": 31,
+      "rows": 75,
       "module": "PP",
       "kind": "master",
       "primary_key": [
@@ -641,10 +641,10 @@
         "IDNRK"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "db3a9ff26e8d9c3a11b782466163487a89772d9bf93fe446a8614b840c81ce81"
+      "feed_sha256": "0e81d43e8a7b0620fe30f972e3c125cedb261748424dc1ddda5229ae46bc2519"
     },
     "PLKO": {
-      "rows": 6,
+      "rows": 14,
       "module": "PP",
       "kind": "master",
       "primary_key": [
@@ -666,10 +666,10 @@
         "WERKS"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "90b17d23993cb3e14ede697970e6e4e9b5f76c50bd85f7bcabc9d653d6243b0e"
+      "feed_sha256": "afdda82eff975d0959d9e32126f2a4bdaa409fcacd911493b36c7ac8a6682074"
     },
     "MAPL": {
-      "rows": 6,
+      "rows": 14,
       "module": "PP",
       "kind": "master",
       "primary_key": [
@@ -706,10 +706,10 @@
         "PLNNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "095b370d4964d8333a9086d0831424e3a4887a301de959c623192b70781dafcf"
+      "feed_sha256": "63a5b64347f53f803d391d08d7df989e1246474ee55ded7c3d8cb87f8819afc9"
     },
     "PLPO": {
-      "rows": 13,
+      "rows": 33,
       "module": "PP",
       "kind": "master",
       "primary_key": [
@@ -743,10 +743,10 @@
         "ARBPL"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "e8f795521c5692e393aa19a96f6bb41476bd833a43fc44af6c3222e893473769"
+      "feed_sha256": "bc850431eb878295e47bfde6854e20b884ddfb09795b8a8e5c1dde26601f1607"
     },
     "EINA": {
-      "rows": 31,
+      "rows": 46,
       "module": "MM",
       "kind": "master",
       "primary_key": [
@@ -778,10 +778,10 @@
         "LIFNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "864d74c8d7c56c07a6302de6f81ac003d1a9e0ab6d4469ba943e167d36ff99fb"
+      "feed_sha256": "5f870763f1078f1746675f371eb5a3125a816501bcdb41c615b9084fe8339aa8"
     },
     "EINE": {
-      "rows": 31,
+      "rows": 61,
       "module": "MM",
       "kind": "master",
       "primary_key": [
@@ -804,10 +804,10 @@
         "INFNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "9c7d3e4ad82f6712e8ac2c448eb2e5f5d1b4502c7caf3054adccdb406b93fa7e"
+      "feed_sha256": "644b6b46da91341dcc28321944fab764f5cd581130441a8fca4606bcb2d042a6"
     },
     "KONH": {
-      "rows": 21,
+      "rows": 39,
       "module": "SD",
       "kind": "master",
       "primary_key": [
@@ -818,10 +818,10 @@
         "KNUMH"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "f1fa49bbea69f02372c5f4b386964c75007145f97e107c8e91f0fa4178282f23"
+      "feed_sha256": "9467330b0d02ac25fb32fd92ed0b672955b6f986d91347c6203108e88614e69d"
     },
     "KONP": {
-      "rows": 21,
+      "rows": 39,
       "module": "SD",
       "kind": "master",
       "primary_key": [
@@ -843,10 +843,10 @@
         "KNUMH"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "f5e8c12c3965be70edf02c495801c91e9268dbdc67e9cc6b6e7032180596d3aa"
+      "feed_sha256": "14044b6152f3f8991dfd0c622432cfce146d703415c9690503048344429d6135"
     },
     "VBAK": {
-      "rows": 548,
+      "rows": 884,
       "module": "SD",
       "kind": "transaction",
       "primary_key": [
@@ -878,10 +878,10 @@
         "VKORG"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "94649a5c3b392c01076766822e34162a449ccea3e7db4abaa25b06b299615ca4"
+      "feed_sha256": "88e89d9265e4611685ffe8364f73cb57a52791acbd9a203524421f9b5376f5ed"
     },
     "VBAP": {
-      "rows": 1200,
+      "rows": 2024,
       "module": "SD",
       "kind": "transaction",
       "primary_key": [
@@ -923,10 +923,10 @@
         "WERKS"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "633c61223583666ea3491822dc501f82fc549178d0480a91dc9a0298e2606f25"
+      "feed_sha256": "9f39465191a54ecf1643bcb45c444f255592cc38019a03b8823a9691b3379199"
     },
     "VBEP": {
-      "rows": 1200,
+      "rows": 2024,
       "module": "SD",
       "kind": "transaction",
       "primary_key": [
@@ -951,10 +951,10 @@
         "VBELN"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "cd4994a1a4cbb854f831b8940a44aee246cb7a5d55c41d0b5e2274aa2aa55321"
+      "feed_sha256": "b7890866e382a9d6ffd68bb0336521fa0345377dc83f07d7fca7cf8d5093c492"
     },
     "LIKP": {
-      "rows": 542,
+      "rows": 869,
       "module": "LE",
       "kind": "transaction",
       "primary_key": [
@@ -976,10 +976,10 @@
         "KUNNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "41ef1c6c77618fc4fade2aa932064f9925049e8ef2f4f217c89c3148dbd486b5"
+      "feed_sha256": "f3648b7f03d8fd118781f293ecaffef1d9c124c1eb77bafff46be870f707af27"
     },
     "LIPS": {
-      "rows": 1172,
+      "rows": 1957,
       "module": "LE",
       "kind": "transaction",
       "primary_key": [
@@ -1013,10 +1013,10 @@
         "VGBEL"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "8eb18fba7512e8087bf4bb89580d5375c356b2198caa885db5828e7401cff4ee"
+      "feed_sha256": "04f6c762de9592de9451066e4c83cc25efc2b4ef6cf3f53dfe413b604d3cc601"
     },
     "VBRK": {
-      "rows": 542,
+      "rows": 869,
       "module": "SD",
       "kind": "transaction",
       "primary_key": [
@@ -1038,10 +1038,10 @@
         "KUNRG"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "c1703c97a6f750e8e4d6eab4b586f2eabb375773aeb2713eb32f698f1651273c"
+      "feed_sha256": "83c39d9ca5914eb3c8a78027c8994d77746e9600de24d7dcf63fb6e8094f9cf4"
     },
     "VBRP": {
-      "rows": 1172,
+      "rows": 1957,
       "module": "SD",
       "kind": "transaction",
       "primary_key": [
@@ -1087,10 +1087,10 @@
         "AUBEL"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "931ea6c1c693d532c33f42b05efeeec2fb6aa708f20745d0ecd21d167bce7a21"
+      "feed_sha256": "6000066bcbcf254134afc1afc1d0575dcab5d00f04a6f26cbd9c609e215bd592"
     },
     "VBFA": {
-      "rows": 3516,
+      "rows": 5871,
       "module": "SD",
       "kind": "transaction",
       "primary_key": [
@@ -1104,10 +1104,10 @@
         "VBELV"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "1b6fbe54544e77f0678e1bbe6a83edd6b42e5faf5bc8ee41be27dc18389d90a7"
+      "feed_sha256": "0ab99a30fc7051d919c9973c9ad2c5d7cbcc955c74119e938c20add0691bf8db"
     },
     "EBAN": {
-      "rows": 225,
+      "rows": 408,
       "module": "MM",
       "kind": "transaction",
       "primary_key": [
@@ -1130,10 +1130,10 @@
         "MATNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "f153fd5326e2a4a3054dd7386441623bea1f61e3de35fb2e9bd844a959f8c0a6"
+      "feed_sha256": "b5a8cdf9e49a758e478698d8c2c1494ecde98e47de165a95da5026f8a02723ec"
     },
     "EKKO": {
-      "rows": 118,
+      "rows": 240,
       "module": "MM",
       "kind": "transaction",
       "primary_key": [
@@ -1165,10 +1165,10 @@
         "BUKRS"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "3e05abbc44d1761ef0858eb47c7d79f77cd4b8d6ce979d22375f64595f9f8e60"
+      "feed_sha256": "2efc6ba956b249ad8dcdda9ee1af0274988fb50ff16aba53b53d6232212483fd"
     },
     "EKPO": {
-      "rows": 225,
+      "rows": 408,
       "module": "MM",
       "kind": "transaction",
       "primary_key": [
@@ -1200,10 +1200,10 @@
         "MATNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "0deedad7c9a76d826b3af0614d0f1f6072c5440c05f3a61d89827b2267f1122b"
+      "feed_sha256": "1b88e69bc86889d546b42f167a9efa4475aefc8b497aace5c0a52823a9a857dc"
     },
     "EKET": {
-      "rows": 225,
+      "rows": 408,
       "module": "MM",
       "kind": "transaction",
       "primary_key": [
@@ -1228,10 +1228,10 @@
         "EBELN"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "f2e7c7612ac2485cdf840a321342390b7b55159cb1adbc7d166dfcb74f6a2c0f"
+      "feed_sha256": "044c11e27fbea2812f44d73a1d7ccd7b613b2656be67af678850b3008e1a2358"
     },
     "RBKP": {
-      "rows": 110,
+      "rows": 222,
       "module": "MM",
       "kind": "transaction",
       "primary_key": [
@@ -1254,10 +1254,10 @@
         "LIFNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "cd96e654f23ab8824fbd517a4971589f429fb15c5f146c5cc4af2ff6b2056783"
+      "feed_sha256": "e0fa64b3962640e8d44816b6306efea8fbf25e66e7fd806bd4d6010b36c2e523"
     },
     "RSEG": {
-      "rows": 212,
+      "rows": 380,
       "module": "MM",
       "kind": "transaction",
       "primary_key": [
@@ -1294,10 +1294,10 @@
         "EBELN"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "5636e23ad947580818904ba68fef48df52dc60329089879deab7831517e18ae3"
+      "feed_sha256": "83170d9927d68259937250b7dd16e6fb961b542369e371afc21edaf053e7cd11"
     },
     "EKBE": {
-      "rows": 425,
+      "rows": 765,
       "module": "MM",
       "kind": "transaction",
       "primary_key": [
@@ -1325,10 +1325,10 @@
         "EBELN"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "662240a2b6b75b7335cb31bbebaba512d9ee6ddbd76051ff1c55ec19865c8321"
+      "feed_sha256": "7430e4c9c4e116518e489afcb23c7e900a9a677ebe945361ee5a72e10d364986"
     },
     "MATDOC": {
-      "rows": 3301,
+      "rows": 6288,
       "module": "MM",
       "kind": "transaction",
       "primary_key": [
@@ -1356,10 +1356,10 @@
         "MATNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "ffc9b1e768fee919c17993aa275d377aabd7bb9cec31bf643e11c22c11fcb45f"
+      "feed_sha256": "e2a1e1d818930e911c4326e1b8a3d491b87ef69425f590d4bde4b8482025f107"
     },
     "AUFK": {
-      "rows": 217,
+      "rows": 470,
       "module": "PP",
       "kind": "transaction",
       "primary_key": [
@@ -1381,10 +1381,10 @@
         "WERKS"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "2b5c97a9ba24bcb24d529b58331467db2270553407daeab3b4b68d47bf1c34c4"
+      "feed_sha256": "79718256a12265155a6617e797611d5d8f3df4d41dcb32e2bad3478f1776de7a"
     },
     "AFKO": {
-      "rows": 217,
+      "rows": 470,
       "module": "PP",
       "kind": "transaction",
       "primary_key": [
@@ -1425,10 +1425,10 @@
         "STLNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "1cc13602a11155fe669fca54b944d9f09cc48511557b2fc85ab9f07de5ec6a6f"
+      "feed_sha256": "555315ea331edb971fc8f27435bc24d8b65d6b0a5013835e9a70f16861a0f769"
     },
     "AFPO": {
-      "rows": 217,
+      "rows": 470,
       "module": "PP",
       "kind": "transaction",
       "primary_key": [
@@ -1472,10 +1472,10 @@
         "KDAUF"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "748ffe69e063cedb9ec7558f5ada36d56f4dbaf443c00f77768ff53efa774670"
+      "feed_sha256": "49a83ccecbe9c2f9bf3106e30353aacf9ca948415bfcb3fbf41d9d2736f86973"
     },
     "RESB": {
-      "rows": 1672,
+      "rows": 3342,
       "module": "PP",
       "kind": "transaction",
       "primary_key": [
@@ -1509,10 +1509,10 @@
         "MATNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "dbc137cf9b76be9db33952775b028f2e84ea72a9174ce4649b0038b0fa6880c9"
+      "feed_sha256": "0dd9e2338d09a5b4a037488532c20bb390214b195552d90232869f8515155c32"
     },
     "AFVC": {
-      "rows": 604,
+      "rows": 1349,
       "module": "PP",
       "kind": "transaction",
       "primary_key": [
@@ -1547,10 +1547,10 @@
         "ARBPL"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "b1a92e46edd1a6ef7b741e6c1f09c61ae19cc521ec6dc4840c1b32e9dfdf0d35"
+      "feed_sha256": "eb3f8512115d72a2ed77889ce0c37e917c05c32e7e8ad67c9e1c0477d466a72d"
     },
     "AFRU": {
-      "rows": 594,
+      "rows": 1327,
       "module": "PP",
       "kind": "transaction",
       "primary_key": [
@@ -1573,10 +1573,10 @@
         "AUFNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "cee71bfcff386f259e8fdf0dc11b5897d22ccfb535a6a1141e4fa4f370ab9c39"
+      "feed_sha256": "34c0b91a0445fe08430d6aefe0632872916e4a6219e7983fcf821a12f43af91a"
     },
     "BKPF": {
-      "rows": 3659,
+      "rows": 6625,
       "module": "FI",
       "kind": "transaction",
       "primary_key": [
@@ -1599,10 +1599,10 @@
         "BUKRS"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "e7ea12e50376b80c7767dcf5692579932749847aea23d1ec920af2cf954d4700"
+      "feed_sha256": "5faa968656a7337177ef0f17a1932057658d80b3ef153e4466653314755b4917"
     },
     "ACDOCA": {
-      "rows": 13310,
+      "rows": 24009,
       "module": "FI",
       "kind": "transaction",
       "primary_key": [
@@ -1642,10 +1642,10 @@
         "RACCT"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "d44f3b090616c854d9bc42c2de26963ee815aa76c0211576c7f31b4306e1d2de"
+      "feed_sha256": "7715efd8644ebf2fbaf5cd996acfc406fe0dc569461b7e150e64cedce15be432"
     },
     "TVTWT": {
-      "rows": 2,
+      "rows": 3,
       "module": "SD",
       "kind": "config",
       "primary_key": [
@@ -1657,10 +1657,10 @@
         "SPRAS"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "e953e87d2349d8ee03aab55b64a5857ac4f148927c7240dd7f6e28fa6baa2ce5"
+      "feed_sha256": "4202e5cd295a77308192b28981bdb328aa4e39052adf2b8ba22aec2e9922bc73"
     },
     "TVKBT": {
-      "rows": 4,
+      "rows": 6,
       "module": "SD",
       "kind": "config",
       "primary_key": [
@@ -1672,10 +1672,10 @@
         "SPRAS"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "5348a8af1bcfef840fda2c9c4228eabb7c6689b1f0b674be873de9e1e4e788d1"
+      "feed_sha256": "b3b0707188d46fc073d17e3c625b4621e16fd3036241a614f5cdda4e0580eb55"
     },
     "SER05": {
-      "rows": 90,
+      "rows": 195,
       "module": "PP",
       "kind": "transaction",
       "primary_key": [
@@ -1699,10 +1699,10 @@
         "PPAUFNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "f9584b75dc2469baed13a0093e5c36ff3146907ff70046d905f291f0b57c5683"
+      "feed_sha256": "db4a1b5416e0541ea8689806c3adcf39511eea8fa3120096435545c46523e974"
     },
     "SER01": {
-      "rows": 82,
+      "rows": 172,
       "module": "LE",
       "kind": "transaction",
       "primary_key": [
@@ -1736,10 +1736,10 @@
         "KUNDE"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "7da72ace0ad054474c70c641f650afd8729a2b0e9409a197ed19dea0a14ea7fb"
+      "feed_sha256": "50bdffaa2fb83ad7882bb32a3898a1d51509e34a422c09b3538de3510fbf780d"
     },
     "OBJK": {
-      "rows": 180,
+      "rows": 388,
       "module": "PP",
       "kind": "transaction",
       "primary_key": [
@@ -1762,8 +1762,33 @@
         "MATNR"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "0f71a121a333e15d320b28635846aef45cfbf8f839d89928a8e5c87ca7feb886"
+      "feed_sha256": "c5e36005a2cf95372d5be4a3a13a853da94270e38acab8272e6ff25af8134548"
+    },
+    "UKMBP_CMS_SGM": {
+      "rows": 19,
+      "module": "FI",
+      "kind": "master",
+      "primary_key": [
+        "PARTNER",
+        "CREDIT_SGMNT"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PARTNER"
+          ],
+          "parent": "BUT000",
+          "to": [
+            "PARTNER"
+          ]
+        }
+      ],
+      "tags": [
+        "PARTNER"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "517d69208a0dfc5ebd6e42a69e9cd6ded0adfe7e5489330115fa70ce209d0512"
     }
   },
-  "feeds_sha256": "c6be8d7aee3f983494a8f5dfe05056fe76524eb4cd356eb88c5c20dfa93d26c6"
+  "feeds_sha256": "f69a1d4a0fe99812628849229564f14fb35197ea5a78ac71d21f8bda0af03cb3"
 }
