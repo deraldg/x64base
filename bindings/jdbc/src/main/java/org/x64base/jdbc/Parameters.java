@@ -170,18 +170,26 @@ final class Parameters {
 
     private static String text(String s) throws SQLException {
         if (!StandardCharsets.UTF_8.newEncoder().canEncode(s)) throw new SQLException("Invalid text", "22021");
-        return bytes(s.getBytes(StandardCharsets.UTF_8));
+        return quotedLiteral(s, false);
     }
 
     private static String bytes(byte[] data) {
-        if (data.length == 0) return "('')";
+        // One char per unsigned byte. Binary values never undergo UTF-8 decoding.
+        return quotedLiteral(new String(data, StandardCharsets.ISO_8859_1), true);
+    }
+
+    private static String quotedLiteral(String data, boolean binary) {
+        if (data.isEmpty()) return "('')";
         StringBuilder out = new StringBuilder("(");
         boolean quoted = false;
-        for (byte b : data) {
-            int c = b & 255;
-            if (c >= 32 && c <= 126 && c != '\'' && c != '"' && c != '\\') {
+        for (int i = 0; i < data.length();) {
+            int c = data.codePointAt(i);
+            i += Character.charCount(c);
+            // Keep Unicode text visible to the server's table code-page conversion.
+            boolean printable = !Character.isISOControl(c) && (!binary || c < 128);
+            if (printable && c != '\'' && c != '"' && c != '\\') {
                 if (!quoted) out.append(out.length() == 1 ? "'" : " + '");
-                out.append((char) c);
+                out.appendCodePoint(c);
                 quoted = true;
             } else {
                 if (quoted) out.append('\'');

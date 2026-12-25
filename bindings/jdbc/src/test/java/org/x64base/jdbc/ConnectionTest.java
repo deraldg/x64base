@@ -281,7 +281,7 @@ class ConnectionTest {
         exchange((in, out) -> {
             login(in, out);
             Xwp.Message q = new Xwp().read(in, false);
-            assertEquals("SELECT '?', \"?\", ('?' + CHR(39) + CHR(92) + CHR(34) + CHR(195) + CHR(169)), "
+            assertEquals("SELECT '?', \"?\", ('?' + CHR(39) + CHR(92) + CHR(34) + '\u00e9'), "
                     + "(1000), .T., ('20241231'), NULL FROM t", q.fields.get(1));
             describe(out);
             Xwp.send(out, 'c', 1, 0L, (byte) 0, "SELECT");
@@ -388,5 +388,21 @@ class ConnectionTest {
         assertEquals("22008", assertThrows(SQLException.class, () ->
                 literal(Instant.parse("2024-01-15T00:00:00.000000001Z"), Types.DATE)).getSQLState());
         assertEquals("07006", assertThrows(SQLException.class, () -> literal(new byte[1], Types.CHAR)).getSQLState());
+    }
+
+    @Test void unicodeTextStaysInsideSqlQuotes() throws Exception {
+        String name = "Zo\u00eb \u6771\u4eac e\u0301 \ud83c\udf0d";
+        assertEquals("('" + name + "')", literal(name, JDBCType.NVARCHAR));
+        assertEquals("('\u00e9' + CHR(39) + '\u00df' + CHR(92) + CHR(34) + CHR(10) + CHR(0) + CHR(127))",
+                literal("\u00e9'\u00df\\\"\n\0\177", Types.VARCHAR));
+    }
+
+    @Test void binaryParametersKeepByteValues() throws Exception {
+        byte[] data = {(byte) 0xc3, (byte) 0xa9, 0, (byte) 0xff};
+        assertEquals("(CHR(195) + CHR(169) + CHR(0) + CHR(255))", literal(data, Types.VARBINARY));
+    }
+
+    @Test void unpairedSurrogateIsRejectedBeforeSending() {
+        assertEquals("22021", assertThrows(SQLException.class, () -> literal("\ud800", Types.VARCHAR)).getSQLState());
     }
 }
