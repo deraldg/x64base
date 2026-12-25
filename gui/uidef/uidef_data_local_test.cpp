@@ -304,6 +304,62 @@ int main() {
             const std::string why = bad ? bad->status(0) : "";
             check(none && why.find("NOPE") != std::string::npos, "a view that cannot run shows no rows and says why: " + why);
         }
+        // since_read(): may a list keep its rows. The other program is a second
+        // open of the file, which stays open, as a CLI does: the header's write
+        // generation moves only at its first write.
+        {
+            using Since = uidef::data::Cursor::Since;
+            xbase::DbArea other; other.open(table.string());
+            const auto writes = [&](std::uint64_t rn, const std::string& name) {
+                return other.gotoRec64(rn) && other.readCurrent() && other.set(1, name) && other.writeCurrent(); };
+            auto list = data.cursor("PEOPLE.*", 0, "PEOPLE");
+            list->set_filter("NUMBER < 6");
+            auto report = data.view("v_Some", "SELECT p.NAME FROM PEOPLE p WHERE p.NUMBER < 6", "PEOPLE", 0);
+            check(list->since_read() == Since::Unknown && report->since_read() == Since::Unknown, "nothing read yet: read");
+            const auto name1 = [&] {
+                const auto rows = list->page(10);
+                std::string s = rows.empty() ? "?" : rows[0].values[0];
+                return s.erase(s.find_last_not_of(' ') + 1);
+            };
+            (void)list->page(10); (void)report->page(10);
+            check(list->since_read() == Since::Same && report->since_read() == Since::Same, "nothing written: the rows are kept");
+            check(writes(1, "First") && list->since_read() == Since::Changed && report->since_read() == Since::Changed,
+                  "another program wrote a row: read again");
+            check(name1() == "First" && list->since_read() == Since::Same, "and then the new value shows");
+            (void)report->page(10);
+            const auto generation = other.writeGeneration();
+            check(writes(1, "Second") && other.writeGeneration() == generation && list->since_read() == Since::Changed &&
+                  report->since_read() == Since::Changed && name1() == "Second",
+                  "so is its second write, which the header does not count");
+            {
+                auto all = data.cursor("PEOPLE.*", 0, "PEOPLE");
+                (void)all->page(1000);
+                check(other.appendBlank() && other.set(1, "New") && other.set(2, "900") && other.writeCurrent() &&
+                      all->since_read() == Since::Changed, "another program's new row is a change");
+            }
+            check(writes(200, "Far off") && list->since_read() == Since::Changed, "a row the filter hides counts too");
+            (void)list->page(10);
+            cli::Settings::instance().deleted_on = !cli::Settings::deletedOn();
+            check(list->since_read() == Since::Changed, "SET DELETED changes what is shown");
+            cli::Settings::instance().deleted_on = !cli::Settings::deletedOn();
+            check(list->since_read() == Since::Same, "and back");
+            list->set_filter("NUMBER < 7");
+            check(list->since_read() != Since::Same, "another filter: other rows");
+            list->set_filter("UPPER(NAME) = 'X'"); (void)list->page(10);
+            check(list->since_read() == Since::Unknown, "a filter that calls a function: it cannot tell");
+            list->set_filter("NUMBER < 6");
+            list->set_order_ordered(); (void)list->page(10);
+            check(list->since_read() == Since::Unknown, "nor by an index's order");
+            list->set_order_physical(); (void)list->page(10);
+#ifdef UIDEF_HOST_IN_TREE
+            const auto f = data.edit_begin(0, 2, "NAME");
+            check(data.edit_stage(0, f, "Staged").empty() && list->since_read() == Since::Unknown, "a change is staged: it cannot tell");
+            (void)list->page(10);
+            check(data.edit_finish(0, false).rfind("Rolled back", 0) == 0 && list->since_read() == Since::Unknown,
+                  "rows read with it staged are read again after Roll back");
+#endif
+            check(uidef::data::provider().cursor("NAME", 0, "PEOPLE")->since_read() == Since::Unknown, "a bare field name: it cannot tell");
+        }
         eng.area(0).close();
         shell_bind_engine(nullptr);
     }

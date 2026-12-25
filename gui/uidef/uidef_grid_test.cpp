@@ -51,8 +51,11 @@ struct FakeCursor : uidef::data::Cursor {
     void set_filter(const std::string&) override {}
     void focus() override {}
     int pages = 0;
+    Since since = Since::Unknown;   // what since_read() answers until the next read
+    Since since_read() override { return since; }
     std::vector<dottalk::TupleRow> page(std::size_t max_rows) override {
         ++pages;
+        if (since == Since::Changed) since = Since::Same;
         const std::vector<std::string> f = slot_ == 1
             ? std::vector<std::string>{"ID", "NAME"}
             : slot_ == 2 ? std::vector<std::string>{"SKU", "DESC", "PRICE"}
@@ -280,6 +283,67 @@ int main(int argc, char** argv) {
             check(rc.pages == 2 && oc.pages == 1, "not while another tab shows, and the plain grid is not read again");
             book->SetSelection(1); settle();
             check(rc.pages == 3, "and again when its tab comes back");
+        }
+
+        // A tab that comes back: a list whose rows are as they were keeps them,
+        // with the row picked, and the others are read.
+        uidef::grid::clear();
+        {
+            using Since = uidef::data::Cursor::Since;
+            auto* window = new wxFrame(nullptr, wxID_ANY, "back", wxDefaultPosition, wxSize(500, 300));
+            window->CreateStatusBar();
+            auto* book = new wxNotebook(window, wxID_ANY);
+            auto* page = new wxPanel(book);
+            auto* sizer = new wxBoxSizer(wxVERTICAL);
+            const auto list = [&](wxWindow* in) {
+                auto* g = new wxListCtrl(in, wxID_ANY, wxDefaultPosition, wxSize(300, 80), wxLC_REPORT | wxLC_SINGLE_SEL);
+                if (in == page) sizer->Add(g, 1, wxEXPAND);
+                return g;
+            };
+            wxListCtrl* master = list(page);
+            wxListCtrl* detail = list(page);
+            page->SetSizer(sizer);
+            wxListCtrl* report = list(book);
+            book->AddPage(page, "Area");
+            book->AddPage(report, "Report");
+            const auto open = [&](wxListCtrl* g, int slot) -> FakeCursor& {
+                return dynamic_cast<FakeCursor&>(uidef::grid::bind(g, data.cursor("", slot, ""), 20, data)); };
+            FakeCursor& m = open(master, 1);
+            FakeCursor& d = open(detail, 2);
+            FakeCursor& r = open(report, 1);
+            uidef::grid::reread_on_show(report);
+            uidef::grid::edit_wire(master, m, 1, 20, nullptr, nullptr, nullptr, nullptr, data);
+            uidef::grid::add_drill(master, detail, m, d, "ID", 20);
+            uidef::grid::status_follow(window);
+            window->Show();
+            uidef::grid::fill_start(window);
+            const auto settle = [&] { wxTheApp->Yield(); };
+            settle();
+            book->SetSelection(1); settle();
+            book->SetSelection(0); settle();
+            master->SetItemState(1, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED); settle();
+            // Away and back, with what the three cursors say; the reads of master, detail and report.
+            const auto back = [&](Since sm, Since sd, Since sr) {
+                m.since = sm; d.since = sd; r.since = sr;
+                const int m0 = m.pages, d0 = d.pages, r0 = r.pages;
+                book->SetSelection(1); settle();
+                book->SetSelection(0); settle();
+                const bool kept = master->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED) == 1 && master->GetItemCount() == 3;
+                return std::to_string(m.pages - m0) + " " + std::to_string(d.pages - d0) + " " + std::to_string(r.pages - r0) + (kept ? "" : " lost");
+            };
+            const auto U = Since::Unknown, S = Since::Same, C = Since::Changed;
+            const auto is = [&](const std::string& got, const char* want, const char* what) {
+                check(got == want, what);
+                if (got != want) std::printf("  reads: %s, not %s\n", got.c_str(), want);
+            };
+            is(back(S, S, S), "0 0 0", "nothing changed: no list is read, and the picked row stays");
+            is(back(U, U, U), "1 1 1", "cursors that cannot tell: each is read once, as before");
+            is(back(S, C, S), "0 1 0", "only the detail's table changed: only it is read");
+            is(back(S, U, S), "0 1 0", "a detail that cannot tell is read though its master is not");
+            is(back(C, S, C), "1 1 1", "the master's table changed: it is read, and its detail follows");
+            is(back(S, S, S), "0 0 0", "and after that nothing");
+            uidef::grid::clear();
+            window->Destroy();
         }
 
         // A page made the first time it is shown: the one on screen before the

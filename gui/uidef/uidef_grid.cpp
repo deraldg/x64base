@@ -765,8 +765,49 @@ bool fill_if_pending(wxListCtrl* g) {
 }
 
 namespace {
+using Since = Cursor::Since;
+
+Since since(wxListCtrl* g) {
+    const auto v = g_view.find(g);
+    return v == g_view.end() || !v->second.stream ? Since::Unknown : v->second.stream->since_read();
+}
+
+// The same grid read again, with the same row selected (which moves the lists
+// that follow it).
+void read_again(wxListCtrl* g) {
+    const View& v = g_view.at(g);
+    const long keep = selected(g);
+    fill(g, *v.stream, v.rows, *data_of(g));
+    if (keep >= 0 && keep < g->GetItemCount()) {
+        g->SetItemState(keep, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
+        g->EnsureVisible(keep);
+    }
+}
+
+// The lists on screen that no edit row re-reads: a tab change brought them
+// back. One is read again when its table changed. One that cannot tell is read
+// again when it follows a list that kept its rows: that list used to be read
+// each time, and moved this one with it. Reports are reread_live's.
+void reread_changed(wxWindow* top) {
+    bool any = false;
+    const std::vector<Bound> all = g_bound;   // the masters come first
+    for (const auto& b : all) {
+        if (!g_view.count(b.grid) || !data_of(b.grid) || g_pending.count(b.grid) || g_self_refill.count(b.grid) ||
+            g_live.count(b.grid) || wxGetTopLevelParent(b.grid) != top || !visible(b.grid)) continue;
+        wxListCtrl* const master = g_drill_parent ? g_drill_parent(b.grid) : nullptr;
+        const bool follows = master && visible(master);
+        if (follows && g_self_refill.count(master) && since(master) != Since::Same) continue;   // its re-read moves this one
+        const Since s = since(b.grid);
+        if (s == Since::Same || (s == Since::Unknown && !(follows && since(master) == Since::Same))) continue;
+        read_again(b.grid);
+        any = true;
+    }
+    if (any && g_after_fill) g_after_fill();
+}
+
 // The reports on screen in this window, read again with the same row selected.
-// One never read yet is left to fill_pending.
+// One never read yet is left to fill_pending, and one whose tables are as they
+// were keeps its rows.
 void reread_live(wxWindow* top) {
     bool any = false;
     const std::set<wxListCtrl*> live = g_live;
@@ -774,13 +815,8 @@ void reread_live(wxWindow* top) {
         const auto v = g_view.find(g);
         Provider* data = data_of(g);
         if (v == g_view.end() || !v->second.stream || !data || g_pending.count(g) ||
-            wxGetTopLevelParent(g) != top || !visible(g)) continue;
-        const long keep = selected(g);
-        fill(g, *v->second.stream, v->second.rows, *data);
-        if (keep >= 0 && keep < g->GetItemCount()) {
-            g->SetItemState(keep, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
-            g->EnsureVisible(keep);
-        }
+            wxGetTopLevelParent(g) != top || !visible(g) || since(g) == Since::Same) continue;
+        read_again(g);
         any = true;
     }
     if (any && g_after_fill) g_after_fill();
@@ -798,7 +834,7 @@ void fill_start(wxWindow* top) {
         // the page made. An editable list made just now was not here to hear
         // it, so it is read with the rest.
         const bool made = make_shown(top);
-        top->CallAfter([top, made] { reread_live(top); fill_pending(!made); });
+        top->CallAfter([top, made] { reread_live(top); fill_pending(!made); reread_changed(top); });
     });
     top->Bind(wxEVT_ACTIVATE, [top](wxActivateEvent& ev) {
         ev.Skip();
@@ -962,8 +998,8 @@ void edit_wire(wxListCtrl* grid, Cursor& s, int slot, int rows,
     if (del) del->Bind(wxEVT_BUTTON, [e](wxCommandEvent&) { row_delete(*e); });
     // Owner 2026-12-17: refreshing is automatic, not a button. Besides the
     // re-reads after an edit, Commit, Roll back, Add and Delete, the grid
-    // re-reads whenever a tab change brings it on screen (what others
-    // committed since). A tab change is a command event, so it reaches the
+    // re-reads whenever a tab change brings it on screen, if anything was
+    // written to its table since (by anyone) or its cursor cannot tell. A tab change is a command event, so it reaches the
     // top-level window from any notebook depth; one bind there per grid.
     // Staged changes stay staged and still show.
     if (wxWindow* top = wxGetTopLevelParent(grid))
@@ -973,6 +1009,9 @@ void edit_wire(wxListCtrl* grid, Cursor& s, int slot, int rows,
                 if (!visible(e->grid)) return;
                 // Never read yet (not on screen at start): its first read.
                 if (fill_if_pending(e->grid)) return;
+                // Nothing changed since: the rows, the row picked and the
+                // place scrolled to stay as they were left.
+                if (since(e->grid) == Since::Same) return;
                 edit_refill(*e, e->grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED));
             });
         });
