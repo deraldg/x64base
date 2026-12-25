@@ -80,6 +80,7 @@ final class Query extends JdbcObject {
             }
             if (closed || connection.isClosed()) throw new SQLException("Statement closed", "HY010");
             switch (method) {
+                case "setEscapeProcessing": break; // SQLSEL passes through unchanged.
                 case "getConnection": return connection;
                 case "getFetchSize": return fetch;
                 case "setFetchSize": fetch = nonnegative((int) args[0]); break;

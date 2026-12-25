@@ -68,17 +68,156 @@ class LiveTest {
         }
     }
 
-    // The session decoder currently refuses VFP V fields. Exercise real VARCHAR
-    // frames via XWP TABLES without implementing DatabaseMetaData (step 3).
-    @Test void cascadeVarchar() throws Exception {
-        try (Connection c = open("cascade")) {
-            Query owner = new Query(c.unwrap(XwpConnection.class), null);
-            Rows result = owner.connection.request(owner, 'M', (byte) 1, "CASCADE_Items", "");
-            try (ResultSet r = result.as(ResultSet.class)) {
+    @Test void browseCascade() throws Exception {
+        try (Connection c = open("cascade"); Statement s = c.createStatement()) {
+            DatabaseMetaData m = c.getMetaData();
+            String table = "CASCADE_Items";
+            s.setFetchSize(1);
+            s.setMaxRows(2);
+            s.setEscapeProcessing(false);
+            try (ResultSet data = s.executeQuery("SELECT SKU FROM CASCADE_Items");
+                 ResultSet r = m.getTables(c.getCatalog(), null, table, new String[]{"TABLE"})) {
                 assertTrue(r.next());
-                int name = r.findColumn("TABLE_NAME");
-                assertEquals(Types.VARCHAR, r.getMetaData().getColumnType(name));
-                assertEquals("CASCADE_ITEMS", r.getString(name).toUpperCase(java.util.Locale.ROOT));
+                assertEquals(10, r.getMetaData().getColumnCount());
+                assertEquals(Types.VARCHAR, r.getMetaData().getColumnType(r.findColumn("TABLE_NAME")));
+                assertTrue(table.equalsIgnoreCase(r.getString("TABLE_NAME")));
+                assertTrue(data.next());
+                assertTrue(data.next());
+            }
+            try (ResultSet r = m.getColumns(null, "", table, "SK_")) {
+                assertEquals(24, r.getMetaData().getColumnCount());
+                assertTrue(r.next());
+                assertEquals("SKU", r.getString("COLUMN_NAME"));
+                assertFalse(r.next());
+            }
+            try (ResultSet r = m.getPrimaryKeys(null, null, table)) {
+                assertEquals(6, r.getMetaData().getColumnCount());
+                while (r.next()) assertTrue(table.equalsIgnoreCase(r.getString("TABLE_NAME")));
+            }
+            try (ResultSet r = m.getIndexInfo(null, null, table, true, false)) {
+                assertEquals(17, r.getMetaData().getColumnCount());
+                assertEquals(14, r.findColumn("X64_CONTAINER"));
+                while (r.next()) assertFalse(r.getBoolean("NON_UNIQUE"));
+            }
+            try (ResultSet r = m.getImportedKeys(null, null, table)) {
+                assertEquals(19, r.getMetaData().getColumnCount());
+                assertEquals(19, r.findColumn("X64_SIDECAR"));
+                while (r.next()) assertTrue(table.equalsIgnoreCase(r.getString("FKTABLE_NAME")));
+            }
+            try (ResultSet r = m.getTables(null, null, "%", new String[]{"VIEW"});
+                 ResultSet other = m.getColumns("other", null, table, null)) {
+                assertFalse(r.next());
+                assertFalse(other.next());
+            }
+            assertTrue(c.isValid(2));
+        }
+    }
+
+    @Test void sqlselCapabilities() throws Exception {
+        try (Connection c = open("fixtures"); Statement s = c.createStatement()) {
+            DatabaseMetaData m = c.getMetaData();
+            assertTrue(m.supportsOuterJoins());
+            assertTrue(m.supportsLimitedOuterJoins());
+            assertTrue(m.supportsFullOuterJoins());
+            assertFalse(m.supportsUnion());
+            assertFalse(m.supportsUnionAll());
+            assertTrue(m.supportsSubqueriesInExists());
+            assertTrue(m.supportsSubqueriesInComparisons());
+            assertTrue(m.supportsCorrelatedSubqueries());
+            assertFalse(m.supportsExpressionsInOrderBy());
+            for (String sql : new String[]{
+                    "SELECT a.ID FROM typed a LEFT OUTER JOIN typed b ON a.ID = b.ID",
+                    "SELECT a.ID FROM typed a FULL OUTER JOIN typed b ON a.ID = b.ID",
+                    "SELECT a.ID FROM typed a WHERE EXISTS (SELECT b.ID FROM typed b WHERE b.ID = a.ID)",
+                    "SELECT ID FROM typed WHERE ID = (SELECT MAX(ID) FROM typed)"}) {
+                try (ResultSet rows = s.executeQuery(sql)) {
+                    assertTrue(rows.next(), sql);
+                }
+            }
+            for (String operator : new String[]{"UNION", "UNION ALL"}) {
+                String sql = "SELECT ID FROM typed " + operator + " SELECT ID FROM typed";
+                try (ResultSet rows = s.executeQuery(sql)) {
+                    assertTrue(rows.next(), sql);
+                }
+                SQLException error = assertThrows(SQLException.class, () -> s.executeQuery(sql + " ORDER BY ID"));
+                assertEquals("0A000", error.getSQLState(), operator);
+            }
+            for (String expression : new String[]{"ID + 1", "UPPER(LABEL)"}) {
+                SQLException error = assertThrows(SQLException.class,
+                        () -> s.executeQuery("SELECT ID, LABEL FROM typed ORDER BY " + expression));
+                assertEquals("42000", error.getSQLState(), expression);
+            }
+        }
+    }
+
+    @Test void exportedKeysAndCrossReference() throws Exception {
+        try (Connection c = open("cascade")) {
+            DatabaseMetaData m = c.getMetaData();
+            String parent = "CASCADE_Items", child = "CASCADE_BOM_Headers";
+            boolean found = false;
+            try (ResultSet r = m.getExportedKeys(c.getCatalog(), "", "cascade_items")) {
+                assertEquals(19, r.findColumn("X64_SIDECAR"));
+                String last = "";
+                int seq = 0;
+                while (r.next()) {
+                    assertTrue(parent.equalsIgnoreCase(r.getString("PKTABLE_NAME")));
+                    String name = r.getString("FKTABLE_NAME");
+                    int key = r.getInt("KEY_SEQ");
+                    assertTrue(last.compareTo(name) < 0 || last.equals(name) && seq <= key);
+                    last = name;
+                    seq = key;
+                    found |= child.equalsIgnoreCase(name);
+                }
+                assertTrue(found);
+            }
+            try (ResultSet r = m.getCrossReference(null, null, parent, c.getCatalog(), "", "cascade_bom_headers")) {
+                assertTrue(r.next());
+                do {
+                    assertTrue(parent.equalsIgnoreCase(r.getString("PKTABLE_NAME")));
+                    assertTrue(child.equalsIgnoreCase(r.getString("FKTABLE_NAME")));
+                    assertTrue("Item_ID".equalsIgnoreCase(r.getString("FKCOLUMN_NAME")));
+                } while (r.next());
+            }
+            try (ResultSet miss = m.getExportedKeys(null, null, "CASCADE_I%");
+                 ResultSet pattern = m.getCrossReference(null, null, parent, null, null, "CASCADE_B_M_Headers");
+                 ResultSet catalog = m.getCrossReference(null, null, parent, "other", null, child)) {
+                assertFalse(miss.next());
+                assertFalse(pattern.next());
+                assertFalse(catalog.next());
+            }
+        }
+    }
+
+    @Test void cascadeKeysAndUniqueFilter() throws Exception {
+        try (Connection c = open("cascade")) {
+            DatabaseMetaData m = c.getMetaData();
+            String table = "CASCADE_BOM_Headers";
+            try (ResultSet r = m.getPrimaryKeys(null, null, table)) {
+                assertTrue(r.next());
+                assertEquals("BOM_ID", r.getString("COLUMN_NAME"));
+                assertEquals(1, r.getShort("KEY_SEQ"));
+            }
+            try (ResultSet r = m.getImportedKeys(null, null, table)) {
+                assertTrue(r.next());
+                assertTrue("CASCADE_Items".equalsIgnoreCase(r.getString("PKTABLE_NAME")));
+                assertTrue("Item_ID".equalsIgnoreCase(r.getString("FKCOLUMN_NAME")));
+                assertEquals(1, r.getShort("KEY_SEQ"));
+            }
+            java.util.Set<String> unique = new java.util.HashSet<>();
+            int total = 0;
+            try (ResultSet r = m.getIndexInfo(null, null, table, false, true)) {
+                while (r.next()) {
+                    total++;
+                    if (!r.getBoolean("NON_UNIQUE")) unique.add(r.getString("INDEX_NAME"));
+                }
+            }
+            assertTrue(total > unique.size());
+            try (ResultSet r = m.getIndexInfo(null, null, table, true, true)) {
+                while (r.next()) assertTrue(unique.remove(r.getString("INDEX_NAME")));
+                assertTrue(unique.isEmpty());
+            }
+            try (ResultSet r = m.getPrimaryKeys(null, null, "CASCADE_B_M_Headers")) {
+                assertFalse(r.next());
             }
         }
     }
@@ -106,6 +245,7 @@ class LiveTest {
             assertEquals(r.getDate("BORN").toLocalDate(), r.getObject("BORN"));
             assertTrue(r.getBoolean("ACTIVE"));
             OffsetDateTime utc = OffsetDateTime.parse("2024-01-15T12:00:00.250Z");
+            assertEquals("2024-01-15 12:00:00.250", r.getString("MOMENT"));
             assertEquals(utc, r.getObject("MOMENT", OffsetDateTime.class));
             assertEquals(utc.toInstant(), r.getTimestamp(6).toInstant());
             assertEquals(42, r.getInt("NUM"));
@@ -179,6 +319,7 @@ class LiveTest {
             r = s.executeQuery("SELECT NOTES FROM images WHERE ID = 1");
             assertTrue(r.next());
             assertEquals(Types.LONGVARBINARY, r.getMetaData().getColumnType(1));
+            assertEquals("610062", r.getString(1));
             assertArrayEquals(new byte[]{97,0,98}, r.getBinaryStream(1).readAllBytes());
             r = s.executeQuery("SELECT PIC FROM vfpmemo WHERE ID = 1");
             assertTrue(r.next());

@@ -19,7 +19,14 @@ final class Rows extends JdbcObject {
     Columns columns;
     SQLException failure;
     private final ArrayDeque<Object[]> pending = new ArrayDeque<>();
+    java.util.function.Predicate<Object[]> filter;
     private Object[] row;
+
+    void add(Object... values) {
+        if (values.length != columns.count) throw new IllegalArgumentException("Catalog row width");
+        pending.add(values);
+        ++received;
+    }
     private int position;
     private boolean closed, wasNull;
     private SQLWarning warnings;
@@ -124,9 +131,11 @@ final class Rows extends JdbcObject {
 
     private boolean advance() throws SQLException {
         row = null;
-        if (pending.isEmpty()) owner.connection.fetch(this);
-        warnings = notices.remove((long) position);
-        row = pending.poll();
+        do {
+            if (pending.isEmpty()) owner.connection.fetch(this);
+            warnings = notices.remove(received - pending.size());
+            row = pending.poll();
+        } while (row != null && filter != null && !filter.test(row));
         if (row != null) {
             ++position;
             return true;

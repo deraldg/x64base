@@ -186,7 +186,7 @@ final class Parameters {
             int c = data.codePointAt(i);
             i += Character.charCount(c);
             // Keep Unicode text visible to the server's table code-page conversion.
-            boolean printable = !Character.isISOControl(c) && (!binary || c < 128);
+            boolean printable = c >= 32 && c != 127 && (!binary || c < 128);
             if (printable && c != '\'' && c != '"' && c != '\\') {
                 if (!quoted) out.append(out.length() == 1 ? "'" : " + '");
                 out.appendCodePoint(c);
