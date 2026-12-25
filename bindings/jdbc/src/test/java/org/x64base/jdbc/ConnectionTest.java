@@ -73,7 +73,7 @@ class ConnectionTest {
                 assertTrue(c.isReadOnly());
                 assertEquals("cascade", c.getCatalog());
                 assertThrows(SQLFeatureNotSupportedException.class, () -> c.setReadOnly(false));
-                assertThrows(SQLFeatureNotSupportedException.class, c::createStatement);
+                assertSame(c, c.createStatement().getConnection());
                 assertThrows(SQLException.class, () -> c.isValid(-1));
                 assertTrue(c.isValid(2));
                 c.close();
@@ -168,5 +168,180 @@ class ConnectionTest {
             assertTrue(Set.of("08001", "0A000").contains(e.getSQLState()));
             assertFalse(e.toString().contains(TOKEN));
         }
+    }
+
+    private void describe(OutputStream out) throws Exception {
+        Xwp.send(out, 'd', 1, (short) 1, "Body", "Notes", (byte) 'M', 0, (short) 0, (byte) 1,
+                Types.LONGVARCHAR, "LONGVARCHAR");
+    }
+
+    @Test
+    void noticeOrderingAndSplitUtf8() throws Exception {
+        exchange((in, out) -> {
+            Xwp.send(out, 'n', 0, new Xwp.State("01000"), TOKEN, "");
+            login(in, out);
+            assertEquals(List.of(1, "SELECT Body FROM Notes", 25, 0), new Xwp().read(in, false).fields);
+            Xwp.send(out, 'n', 1, new Xwp.State("01000"), "query warning", "");
+            describe(out);
+            Xwp.send(out, 'n', 1, new Xwp.State("01004"), "row warning", "");
+            Xwp.send(out, 'r', 1, (short) 1, (byte) 2);
+            Xwp.send(out, 'l', 1, (short) 0, -1L, (byte) 0, new byte[]{(byte) 0xc3});
+            Xwp.send(out, 'l', 1, (short) 0, 2L, (byte) 1, new byte[]{(byte) 0xa9});
+            Xwp.send(out, 'c', 1, 1L, (byte) 1, "SELECT");
+            Xwp.send(out, 'n', 0, new Xwp.State("01000"), "session warning", "");
+            Xwp.send(out, 'z', (byte) 'I');
+            Xwp.Message fetch = new Xwp().read(in, false);
+            assertEquals('F', fetch.type);
+            assertEquals(List.of(1, 2), fetch.fields);
+            Xwp.send(out, 'r', 1, (short) 1, (byte) 1, "");
+            Xwp.send(out, 'c', 1, 2L, (byte) 0, "SELECT");
+            Xwp.send(out, 'z', (byte) 'I');
+            assertEquals('X', new Xwp().read(in, false).type);
+        }, url -> {
+            try (Connection c = DriverManager.getConnection(url, MEMBER, TOKEN); Statement s = c.createStatement()) {
+                assertFalse(c.getWarnings().getMessage().contains(TOKEN));
+                c.clearWarnings();
+                ResultSet r = s.executeQuery("SELECT Body FROM Notes");
+                assertEquals("session warning", c.getWarnings().getMessage());
+                assertEquals("query warning", s.getWarnings().getMessage());
+                assertEquals("01004", s.getWarnings().getNextWarning().getSQLState());
+                assertTrue(r.next());
+                assertEquals("row warning", r.getWarnings().getMessage());
+                assertEquals("\u00e9", r.getString("body"));
+                r.setFetchSize(2);
+                assertTrue(r.next());
+                assertNull(r.getWarnings());
+                assertEquals("", r.getString(1));
+                assertFalse(r.wasNull());
+                assertFalse(r.next());
+            }
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings={"missing","column","length","statement","utf8","early","notice"})
+    void longCellRequiresItsChunks(String problem) throws Exception {
+        exchange((in, out) -> {
+            login(in, out);
+            assertEquals('Q', new Xwp().read(in, false).type);
+            describe(out);
+            if (problem.equals("early")) Xwp.send(out, 'r', 1, (short) 2, (byte) 2, (byte) 0);
+            else {
+                Xwp.send(out, 'r', 1, (short) 1, (byte) 2);
+                switch (problem) {
+                    case "missing": Xwp.send(out, 'c', 1, 1L, (byte) 0, "SELECT"); break;
+                    case "notice": Xwp.send(out, 'n', 1, new Xwp.State("01000"), "interleaved", ""); break;
+                    default:
+                        Xwp.send(out, 'l', problem.equals("statement") ? 2 : 1,
+                                (short) (problem.equals("column") ? 1 : 0), problem.equals("length") ? 2L : 1L,
+                                (byte) 1, new byte[]{(byte) (problem.equals("utf8") ? 255 : 65)});
+                }
+            }
+            Xwp.Message refusal = new Xwp().read(in, false);
+            assertEquals('e', refusal.type);
+            assertEquals("08P01", ((Xwp.State) refusal.fields.get(1)).value);
+            assertEquals(-1, in.read());
+        }, url -> {
+            try (Connection c = DriverManager.getConnection(url, MEMBER, TOKEN); Statement s = c.createStatement()) {
+                assertEquals("08P01", assertThrows(SQLException.class, () -> s.executeQuery("SELECT Body FROM Notes")).getSQLState());
+                assertTrue(c.isClosed());
+            }
+        });
+    }
+
+    @Test
+    void statementErrorsRetainTextAndSession() throws Exception {
+        exchange((in, out) -> {
+            login(in, out);
+            assertEquals('Q', new Xwp().read(in, false).type);
+            Xwp.send(out, 'n', 1, new Xwp.State("01000"), "before error", "");
+            Xwp.send(out, 'e', 1, new Xwp.State("42S02"), 17, "Unknown table", "");
+            Xwp.send(out, 'z', (byte) 'I');
+            Xwp.Message ping = new Xwp().read(in, false);
+            Xwp.send(out, 'n', 0, new Xwp.State("01000"), "ping", "");
+            Xwp.send(out, 'p', ping.fields.get(0));
+            Xwp.send(out, 'z', (byte) 'I');
+            assertEquals('X', new Xwp().read(in, false).type);
+        }, url -> {
+            try (Connection c = DriverManager.getConnection(url, MEMBER, TOKEN); Statement s = c.createStatement()) {
+                SQLException e = assertThrows(SQLException.class, () -> s.execute("SELECT * FROM missing"));
+                assertEquals("Unknown table", e.getMessage());
+                assertEquals("42S02", e.getSQLState());
+                assertEquals(17, e.getErrorCode());
+                assertEquals("before error", s.getWarnings().getMessage());
+                assertTrue(c.isValid(2));
+                assertEquals("ping", c.getWarnings().getMessage());
+            }
+        });
+    }
+
+    @Test
+    void parametersAreTypedAndNeverRescanned() throws Exception {
+        exchange((in, out) -> {
+            login(in, out);
+            Xwp.Message q = new Xwp().read(in, false);
+            assertEquals("SELECT '?', \"?\", ('?' + CHR(39) + CHR(92) + CHR(34) + CHR(195) + CHR(169)), "
+                    + "(1000), .T., ('20241231'), NULL FROM t /* ? */", q.fields.get(1));
+            describe(out);
+            Xwp.send(out, 'c', 1, 0L, (byte) 0, "SELECT");
+            Xwp.send(out, 'z', (byte) 'I');
+            assertEquals('X', new Xwp().read(in, false).type);
+        }, url -> {
+            try (Connection c = DriverManager.getConnection(url, MEMBER, TOKEN);
+                 PreparedStatement s = c.prepareStatement("SELECT '?', \"?\", ?, ?, ?, ?, ? FROM t /* ? */")) {
+                assertThrows(SQLFeatureNotSupportedException.class, () -> s.execute("other"));
+                assertThrows(SQLException.class, () -> s.setInt(0, 1));
+                assertThrows(SQLException.class, () -> s.setDouble(2, Double.NaN));
+                s.setString(1, "?'\\\"\u00e9");
+                s.setBigDecimal(2, new java.math.BigDecimal("1E+3"));
+                s.setBoolean(3, true);
+                s.setDate(4, java.sql.Date.valueOf("2024-12-31"));
+                s.setNull(5, Types.CHAR);
+                assertFalse(s.executeQuery().next());
+                s.clearParameters();
+                assertEquals("07002", assertThrows(SQLException.class, s::executeQuery).getSQLState());
+            }
+        });
+    }
+
+    @Test
+    void overlappingCursorKeepsItsRemainingRowsAndDeferredError() throws Exception {
+        exchange((in, out) -> {
+            login(in, out);
+            assertEquals('Q', new Xwp().read(in, false).type);
+            describe(out);
+            Xwp.send(out, 'r', 1, (short) 1, (byte) 1, "one");
+            Xwp.send(out, 'c', 1, 1L, (byte) 1, "SELECT");
+            Xwp.send(out, 'z', (byte) 'I');
+            assertEquals('F', new Xwp().read(in, false).type);
+            Xwp.send(out, 'r', 1, (short) 1, (byte) 1, "two");
+            Xwp.send(out, 'e', 1, new Xwp.State("22018"), 0, "Bad row", "");
+            Xwp.send(out, 'z', (byte) 'I');
+            assertEquals(List.of(2, "SELECT ID FROM t", 25, 1), new Xwp().read(in, false).fields);
+            Xwp.send(out, 'd', 2, (short) 1, "ID", "t", (byte) 'N', 18, (short) 0,
+                    (byte) 1, Types.BIGINT, "BIGINT");
+            Xwp.send(out, 'r', 2, (short) 1, (byte) 1, 4294967296L);
+            Xwp.send(out, 'c', 2, 1L, (byte) 0, "SELECT");
+            Xwp.send(out, 'z', (byte) 'I');
+            assertEquals('X', new Xwp().read(in, false).type);
+        }, url -> {
+            try (Connection c = DriverManager.getConnection(url, MEMBER, TOKEN);
+                 Statement a = c.createStatement(); Statement b = c.createStatement()) {
+                ResultSet r = a.executeQuery("SELECT Body FROM Notes");
+                b.setMaxRows(1);
+                ResultSet other = b.executeQuery("SELECT ID FROM t");
+                assertTrue(other.next());
+                assertEquals(4294967296L, other.getLong(1));
+                assertEquals("22003", assertThrows(SQLException.class, () -> other.getInt(1)).getSQLState());
+                assertTrue(r.next());
+                assertEquals("one", r.getString(1));
+                assertTrue(r.next());
+                assertEquals("two", r.getString(1));
+                assertEquals("22018", assertThrows(SQLException.class, r::next).getSQLState());
+                assertFalse(other.next());
+                a.close();
+                assertTrue(r.isClosed());
+            }
+        });
     }
 }

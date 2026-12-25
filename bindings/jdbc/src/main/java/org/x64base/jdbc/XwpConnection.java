@@ -17,6 +17,7 @@ final class XwpConnection implements Connection {
     private final Xwp codec = new Xwp();
     private final String database;
     private int nonce;
+    private boolean authenticated;
 
     private XwpConnection(Socket socket, String database) throws IOException {
         this.socket = socket;
@@ -80,32 +81,157 @@ final class XwpConnection implements Connection {
         Xwp.Message welcome = expect('w');
         if ((short) welcome.fields.get(0) != major ||
                 Short.toUnsignedInt((short) welcome.fields.get(1)) > minor) throw Xwp.invalid();
+        version = (short) welcome.fields.get(1);
+        session = (int) welcome.fields.get(4);
+        cancelKey = (long) welcome.fields.get(5);
+        defaultFetch = fetch;
         Xwp.send(output, 'A', member, token);
         if (!member.equals(expect('a').fields.get(0))) throw Xwp.invalid();
         ready();
+        authenticated = true;
     }
 
+    private int session, nextId;
+    private long cancelKey;
+    private short version;
+    int defaultFetch;
+    private SQLWarning warnings;
+    private Rows active;
+
     private Xwp.Message expect(char type) throws IOException, SQLException {
-        input.mark(1);
-        int actual = input.readUnsignedByte();
-        input.reset();
-        if (actual != type && actual != 'e') throw violation(actual);
-        Xwp.Message message;
-        try {
-            message = codec.read(input, false);
-        } catch (SQLException invalid) {
-            throw violation(actual);
-        }
-        if (message.type == 'e') {
-            String state = ((Xwp.State) message.fields.get(1)).value;
-            int vendor = (int) message.fields.get(2);
-            // A login peer may echo secrets in its text. Keep only structured diagnostics.
+        for (;;) {
+            Xwp.Message m = readFrame();
+            if (m.type == type) return m;
+            if (m.type == 'n') {
+                // Even a login notice could contain an echoed credential.
+                notice(m, null, !authenticated);
+                continue;
+            }
+            if (m.type != 'e') throw violation(m.type);
+            String state = ((Xwp.State) m.fields.get(1)).value;
+            int vendor = (int) m.fields.get(2);
             if (state.equals("28000"))
                 throw new SQLInvalidAuthorizationSpecException("Authentication failed", state, vendor);
             throw new SQLException("XWP request refused", state, vendor);
         }
+    }
 
-        return message;
+    private Xwp.Message readFrame() throws IOException, SQLException {
+        input.mark(1);
+        int actual = input.readUnsignedByte();
+        input.reset();
+        try { return codec.read(input, false); }
+        catch (SQLException invalid) { throw violation(actual); }
+    }
+
+    private void notice(Xwp.Message m, Rows rows, boolean redact) throws SQLException {
+        int id = (int) m.fields.get(0);
+        SQLWarning warning = new SQLWarning(redact ? "XWP connection notice" : (String) m.fields.get(2),
+                ((Xwp.State) m.fields.get(1)).value);
+        if (id == 0) {
+            if (warnings == null) warnings = warning;
+            else warnings.setNextWarning(warning);
+        } else if (rows != null && id == rows.id) rows.notice(warning);
+        else throw violation(m.type);
+    }
+
+    private Xwp.Message reply(Rows rows) throws IOException, SQLException {
+        Xwp.Message m;
+        while ((m = readFrame()).type == 'n') notice(m, rows, false);
+        if (m.type != 'z' && (m.fields.isEmpty() || !m.fields.get(0).equals(rows.id)
+                && !(m.type == 'e' && m.fields.get(0).equals(0)))) throw violation(m.type);
+        return m;
+    }
+
+    // XWP 7.3 has only one server cursor. Detach just the unread tail on overlap.
+    synchronized Rows request(Query owner, char type, Object... arguments) throws SQLException {
+        checkOpen();
+        while (active != null) fetch(active);
+        if (++nextId == 0) ++nextId;
+        Rows rows = new Rows(owner, nextId);
+        Object[] fields = new Object[arguments.length+1];
+        fields[0] = nextId;
+        System.arraycopy(arguments, 0, fields, 1, arguments.length);
+        exchange(rows, type, fields);
+        return rows;
+    }
+
+    synchronized void fetch(Rows rows) throws SQLException {
+        checkOpen();
+        if (active == rows) exchange(rows, 'F', rows.id, rows.fetch);
+    }
+
+    synchronized void discard(Rows rows) throws SQLException {
+        if (!isClosed() && active == rows) exchange(rows, 'C', rows.id);
+    }
+
+    private void exchange(Rows rows, char request, Object... fields) throws SQLException {
+        try {
+            Xwp.send(output, request, fields);
+            rows.owner.arm();
+            active = null;
+            Xwp.Message m = reply(rows);
+            if ((request == 'Q' || request == 'M') && m.type == 'd') {
+                rows.describe(m);
+                m = reply(rows);
+            }
+            long before = rows.received;
+            while (request != 'C' && m.type == 'r' && rows.columns != null) {
+                rows.read(m, this::readFrame);
+                m = reply(rows);
+            }
+            if (m.type == 'e') {
+                String state = ((Xwp.State) m.fields.get(1)).value;
+                String text = (String) m.fields.get(3);
+                int code = (int) m.fields.get(2);
+                SQLException error = rows.owner.timedOut() && state.equals("57014")
+                        ? new SQLTimeoutException(text, state, code) : new SQLException(text, state, code);
+                if (state.startsWith("08") || state.startsWith("28") || state.equals("57P01")) {
+                    disconnect(socket);
+                    throw error;
+                }
+                if (rows.columns == null || request == 'C') {
+                    requireReady(reply(rows));
+                    throw error;
+                }
+                rows.failure = error;
+                m = reply(rows);
+            } else if (request != 'C') {
+                if (m.type != 'c' || rows.columns == null || (long) m.fields.get(1) != rows.received)
+                    throw violation(m.type);
+                if ((byte) m.fields.get(2) != 0) {
+                    if (before == rows.received) throw violation(m.type);
+                    active = rows;
+                }
+                m = reply(rows);
+            }
+            requireReady(m);
+        } catch (IOException e) {
+            disconnect(socket);
+            throw new SQLNonTransientConnectionException("XWP exchange failed", "08006", e);
+        } catch (SQLException e) {
+            if ("08P01".equals(e.getSQLState()) && !isClosed()) throw violation(request);
+            throw e;
+        } finally {
+            rows.owner.disarm();
+        }
+    }
+
+    private void requireReady(Xwp.Message m) throws SQLException {
+        if (m.type != 'z' || (byte) m.fields.get(0) != 'I') throw violation(m.type);
+    }
+
+    // Independent socket: the connection monitor is held by the blocked reader.
+    void cancelQuery() throws SQLException {
+        try (Socket other = new Socket(Proxy.NO_PROXY)) {
+            other.connect(socket.getRemoteSocketAddress(), 3000);
+            other.setSoTimeout(3000);
+            Xwp.send(other.getOutputStream(), (char) 0, (short) 1, version);
+            Xwp.send(other.getOutputStream(), 'K', session, cancelKey);
+            if (other.getInputStream().read() != -1) throw Xwp.invalid();
+        } catch (IOException e) {
+            throw new SQLException("XWP cancel failed", "08006", e);
+        }
     }
 
     private SQLException violation(int type) {
@@ -115,6 +241,7 @@ final class XwpConnection implements Connection {
         } catch (IOException | SQLException ignored) {
             // Preserve the original protocol error even if the peer has disconnected.
         }
+        disconnect(socket);
         return Xwp.invalid();
     }
 
@@ -167,28 +294,55 @@ final class XwpConnection implements Connection {
     public String getCatalog() throws SQLException { checkOpen(); return database; }
     public boolean getAutoCommit() throws SQLException { checkOpen(); return true; }
     public void setAutoCommit(boolean value) throws SQLException { checkOpen(); if (!value) throw unsupported(); }
-    public SQLWarning getWarnings() throws SQLException { checkOpen(); return null; }
-    public void clearWarnings() throws SQLException { checkOpen(); }
+    public SQLWarning getWarnings() throws SQLException { checkOpen(); return warnings; }
+    public void clearWarnings() throws SQLException { checkOpen(); warnings = null; }
     public boolean isWrapperFor(Class<?> type) { return type.isInstance(this); }
     public <T> T unwrap(Class<T> type) throws SQLException {
         if (!isWrapperFor(type)) throw new SQLException("Not a wrapper for that type", "HY000");
         return type.cast(this);
     }
 
+    void breakSession() { disconnect(socket); }
+
     public void abort(Executor executor) throws SQLException {
         if (executor == null) throw new SQLException("Missing executor", "HY009");
         disconnect(socket);
     }
 
-    public Statement createStatement() throws SQLException { throw unsupported(); }
-    public Statement createStatement(int t, int c) throws SQLException { throw unsupported(); }
-    public Statement createStatement(int t, int c, int h) throws SQLException { throw unsupported(); }
-    public PreparedStatement prepareStatement(String s) throws SQLException { throw unsupported(); }
-    public PreparedStatement prepareStatement(String s, int keys) throws SQLException { throw unsupported(); }
+    private void mode(int t, int c, int h) throws SQLException {
+        if (t != ResultSet.TYPE_FORWARD_ONLY || c != ResultSet.CONCUR_READ_ONLY || h != getHoldability())
+            throw unsupported();
+    }
+
+    public Statement createStatement() throws SQLException {
+        checkOpen();
+        return new Query(this, null).as(Statement.class);
+    }
+    public Statement createStatement(int t, int c) throws SQLException {
+        return createStatement(t, c, getHoldability());
+    }
+    public Statement createStatement(int t, int c, int h) throws SQLException {
+        mode(t, c, h);
+        return createStatement();
+    }
+    public PreparedStatement prepareStatement(String s) throws SQLException {
+        checkOpen();
+        if (s == null) throw new SQLException("Missing SQL", "HY009");
+        return new Query(this, s).as(PreparedStatement.class);
+    }
+    public PreparedStatement prepareStatement(String s, int keys) throws SQLException {
+        if (keys != Statement.NO_GENERATED_KEYS) throw unsupported();
+        return prepareStatement(s);
+    }
+    public PreparedStatement prepareStatement(String s, int t, int c) throws SQLException {
+        return prepareStatement(s, t, c, getHoldability());
+    }
+    public PreparedStatement prepareStatement(String s, int t, int c, int h) throws SQLException {
+        mode(t, c, h);
+        return prepareStatement(s);
+    }
     public PreparedStatement prepareStatement(String s, int[] ids) throws SQLException { throw unsupported(); }
     public PreparedStatement prepareStatement(String s, String[] names) throws SQLException { throw unsupported(); }
-    public PreparedStatement prepareStatement(String s, int t, int c) throws SQLException { throw unsupported(); }
-    public PreparedStatement prepareStatement(String s, int t, int c, int h) throws SQLException { throw unsupported(); }
     public CallableStatement prepareCall(String s) throws SQLException { throw unsupported(); }
     public CallableStatement prepareCall(String s, int t, int c) throws SQLException { throw unsupported(); }
     public CallableStatement prepareCall(String s, int t, int c, int h) throws SQLException { throw unsupported(); }
@@ -203,7 +357,7 @@ final class XwpConnection implements Connection {
     public Map<String, Class<?>> getTypeMap() throws SQLException { throw unsupported(); }
     public void setTypeMap(Map<String, Class<?>> map) throws SQLException { throw unsupported(); }
     public void setHoldability(int hold) throws SQLException { throw unsupported(); }
-    public int getHoldability() throws SQLException { throw unsupported(); }
+    public int getHoldability() throws SQLException { checkOpen(); return ResultSet.CLOSE_CURSORS_AT_COMMIT; }
     public Savepoint setSavepoint() throws SQLException { throw unsupported(); }
     public Savepoint setSavepoint(String name) throws SQLException { throw unsupported(); }
     public void releaseSavepoint(Savepoint point) throws SQLException { throw unsupported(); }
