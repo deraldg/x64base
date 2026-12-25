@@ -25,7 +25,14 @@
 // What it shows: the table's rows in the shared grid, 200 at a time, and under
 // them the selected row as a record form: caption, value as the stored format
 // shows it, help as the tooltip, hidden fields left out, memos full width at
-// the end. Read-only. It never moves a designed screen's record.
+// the end.
+//
+// Editing (owner "yes add editing", 2026-12-24 PT) is the designed screens'
+// (uidef_grid.hpp edit_wire): a cell, Add row, Delete row, Commit edits, Roll
+// back. The record form adds one thing, typing in place: leaving a box stages
+// its value through the same two calls. No second write path. Fields the seam
+// refuses (the key, a table without one over the server) are greyed, and the
+// status bar says why. A form with changes not written asks before it closes.
 #pragma once
 
 #include <string>

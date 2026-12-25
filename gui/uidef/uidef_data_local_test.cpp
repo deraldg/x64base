@@ -192,10 +192,40 @@ int main() {
                     check(rows.size() == 5 && first_last(rows) == "201..205", "its rows page, got " + first_last(rows));
                 }
                 check(data.describe(t.slot).size() == 2, "and it describes itself");
+                // Editing it (the default form's calls), with area 0 the app's.
+                const auto shows = [&](std::uint64_t record) {
+                    xbase::DbArea& a = eng.area(t.slot);
+                    (void)a.gotoRec64(record); (void)a.readCurrent();
+                    std::string v = a.get(1);
+                    v.erase(v.find_last_not_of(' ') + 1);
+                    return v;
+                };
+                auto f = data.edit_begin(t.slot, 5, "NAME");
+                check(f.editable && f.error.empty() && eng.currentArea() == 0, "a cell reads for editing: " + f.error + f.reason);
+                std::string said = data.edit_stage(t.slot, f, "Changed");
+                check(said.empty() && data.staged(t.slot).here == 1 && data.staged(0).here == 0 && shows(5) == "Person 5",
+                      "a change is staged on its own table and not written: " + said);
+                f = data.edit_begin(t.slot, 5, "NAME");
+                check(f.text.rfind("Changed", 0) == 0, "reading the cell again gives the staged value: " + f.text);
+                said = data.edit_finish(t.slot, true);
+                check(shows(5) == "Changed" && data.staged(t.slot).here == 0 && eng.currentArea() == 0, "Commit writes it: " + said);
+                const auto gone = data.row_delete_begin(t.slot, 6);
+                check(gone.editable && data.row_delete(t.slot, gone).empty() && data.staged(t.slot).here == 1 &&
+                      eng.currentArea() == 0, "a delete is staged: " + gone.error + gone.reason);
+                said = data.edit_finish(t.slot, false);
+                (void)eng.area(t.slot).gotoRec64(6);
+                check(!eng.area(t.slot).isDeleted() && data.staged(t.slot).here == 0, "Roll back keeps the row: " + said);
+                check(!data.row_add_begin(t.slot).reason.empty(), "no key, no Add row, and it says so");
+                // Left staged: the last close drops it and still closes.
+                f = data.edit_begin(t.slot, 7, "NAME");
+                check(data.edit_stage(t.slot, f, "Never").empty(), "another change is staged");
                 data.close_table(twice.slot);
                 check(eng.area(t.slot).isOpen(), "it stays open while one form is on it");
                 data.close_table(t.slot);
                 check(!eng.area(t.slot).isOpen() && eng.currentArea() == 0, "the last close closes it");
+                xbase::DbArea again; again.open((root / "Others.dbf").string());
+                (void)again.gotoRec64(7); (void)again.readCurrent();
+                check(again.get(1).rfind("Person 7", 0) == 0, "and what was not committed was not written");
             }
         }
         eng.area(0).close();

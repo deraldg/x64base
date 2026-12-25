@@ -9,16 +9,19 @@
 
 // gui/uidef/uidef_form_test.cpp -- uidef::form::open for a table no document
 // describes. No engine: the form is made from describe() and page_from() alone,
-// which is the claim. Needs a display; exits 77 (skipped) without one.
+// which is the claim; editing goes through the seam's edit calls and no others. Needs a display; exits 77 (skipped) without one.
 #include "uidef_form.hpp"
 #include "uidef_data.hpp"
 #include "uidef_grid.hpp"
 
 #include <wx/wx.h>
 #include <wx/listctrl.h>
+#include <wx/modalhook.h>
 
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -34,6 +37,7 @@ void check(bool ok, const std::string& what) {
 
 int g_alive = 0, g_closed = 0;
 std::size_t g_reach = 0;
+std::map<std::string, std::string> g_staged, g_written;   // "record FIELD" -> value
 
 // Slot 7 = PARTS, `rows` rows: PART_ID, PRICE (a picture), NOTES (memo),
 // SECRET (hidden). Slot 8 = EMPTY, the same fields and no rows.
@@ -56,7 +60,8 @@ struct FakeCursor : uidef::data::Cursor {
             for (const auto& [f, v] : cells) {
                 dottalk::TupleColumn c; c.name = f; c.field = f; c.area_slot = slot_;
                 t.columns.push_back(c);
-                t.values.push_back(v);
+                const std::string at = n + " " + f;
+                t.values.push_back(g_staged.count(at) ? g_staged[at] : g_written.count(at) ? g_written[at] : v);
             }
             dottalk::TupleFragment fr; fr.area_slot = slot_; fr.recno = static_cast<std::int64_t>(r);
             t.fragments.push_back(fr);
@@ -98,9 +103,31 @@ struct FakeProvider : uidef::data::Provider {
     }
     void attach(const std::vector<uidef::data::Relation>&, const std::string&) override {}
     void home() override {}
-    uidef::data::EditField edit_begin(int, std::uint64_t, const std::string&) override { return {}; }
-    std::string edit_stage(int, const uidef::data::EditField&, const std::string&) override { return {}; }
-    std::string edit_finish(int, bool) override { return {}; }
+    // PART_ID is the key. A price must not be negative.
+    uidef::data::EditField edit_begin(int slot, std::uint64_t record, const std::string& field) override {
+        uidef::data::EditField f;
+        f.field_name = field; f.record = record; f.title = field;
+        if (read_only || field == "PART_ID") { f.reason = read_only ? "This table is read-only here." : "The key is never changed."; return f; }
+        for (const auto& row : FakeCursor(slot, rows).page(static_cast<std::size_t>(record)))
+            for (std::size_t c = 0; c < row.values.size(); ++c)
+                if (row.columns[c].field == field) f.text = row.values[c];   // the last one is the record's
+        f.editable = true;
+        return f;
+    }
+    std::string edit_stage(int, const uidef::data::EditField& f, const std::string& value) override {
+        ++stages;
+        if (f.field_name == "PRICE" && !value.empty() && value[0] == '-') return "A price must not be negative.";
+        g_staged[std::to_string(f.record) + " " + f.field_name] = value;
+        return {};
+    }
+    std::string edit_finish(int, bool commit) override {
+        if (commit) for (const auto& [at, v] : g_staged) g_written[at] = v;
+        g_staged.clear();
+        return commit ? "Committed." : "Rolled back.";
+    }
+    uidef::data::Staged staged(int) override { return {static_cast<int>(g_staged.size()), 0}; }
+    bool read_only = false;
+    int stages = 0;
     uidef::data::EditField row_delete_begin(int, std::uint64_t) override { return {}; }
     std::string row_delete(int, const uidef::data::EditField&) override { return {}; }
     uidef::data::NewRow row_add_begin(int) override { return {}; }
@@ -145,6 +172,18 @@ void pick_row(wxListCtrl* g, long row) {
     g->GetEventHandler()->ProcessEvent(e);
 }
 
+// Answers every dialog, so the test needs nobody: OK to a message, `answer` to
+// a question. Remembers what was asked.
+struct Answers : wxModalDialogHook {
+    int answer = wxID_CANCEL, shown = 0;
+    int Enter(wxDialog*) override { ++shown; return answer; }
+};
+wxTextCtrl* box(wxWindow* f, const char* field) {
+    return find<wxTextCtrl>(f, [&](wxTextCtrl* t) { return t->GetName() == field; });
+}
+void settle_events() { for (int i = 0; i < 5; ++i) { wxTheApp->Yield(true); wxMilliSleep(10); wxTheApp->ProcessPendingEvents(); } }
+bool go_to(wxTextCtrl* b) { b->SetFocus(); settle_events(); return b->HasFocus(); }
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -175,7 +214,8 @@ int main(int argc, char** argv) {
               "the first row is shown, formatted as the grid shows it: '" + value(form, "PRICE") + "'");
         check(value(form, "NOTES") == "line one\nline two of 1", "a memo is shown whole");
         auto* price = find<wxTextCtrl>(form, [](wxTextCtrl* t) { return t->GetName() == "PRICE"; });
-        check(price && !price->IsEditable() && price->GetToolTipText() == "Before tax", "read-only, with the field's help");
+        check(price && price->IsEditable() && price->GetToolTipText() == "Before tax", "a field can be typed in, and has its help");
+        check(!box(form, "PART_ID")->IsEditable(), "the key cannot");
 
         leaked = 0;
         pick_row(grid, 1);
@@ -194,6 +234,66 @@ int main(int argc, char** argv) {
         check(value(form, "PART_ID") == "201", "Previous goes back");
         delete form;
         check(g_closed == 1 && g_alive == 0, "closing the form closes its table");
+
+        // Editing. A box holds the stored value while the cursor is in it, and
+        // leaving it stages what was typed.
+        {
+            Answers user;
+            user.Register();
+            data.rows = 3; g_closed = 0;
+            form = uidef::form::open(app, data, "PARTS", error);
+            grid = find<wxListCtrl>(form, [](wxListCtrl*) { return true; });
+            wxTextCtrl* p = box(form, "PRICE");
+            wxTextCtrl* n = box(form, "NOTES");
+            settle_events();
+            if (!go_to(p)) std::printf("SKIP editing: this display gives no keyboard focus\n");
+            else {
+                check(p->GetValue() == "1234.5", "in the box: the stored value, not the formatted one");
+                check(go_to(n) && value(form, "PRICE") == " 1,234.50" && data.stages == 0, "leaving it unchanged stages nothing");
+                go_to(p); p->ChangeValue("99");
+                check(go_to(n) && g_staged["1 PRICE"] == "99" && g_written.empty(), "leaving a changed box stages it");
+                check(value(form, "PRICE") == "    99.00" && form->GetStatusBar()->GetStatusText().Contains("1 change(s)"),
+                      "the form shows it and says it is not written: '" + value(form, "PRICE") + "'");
+
+                // A row picked while a value is still being typed.
+                go_to(p); p->ChangeValue("77");
+                pick_row(grid, 2); settle_events();
+                check(g_staged["1 PRICE"] == "77" && value(form, "PART_ID") == "3" && !g_staged.count("3 PRICE"),
+                      "a value typed for one row is staged there when another row is picked");
+
+                // A refusal keeps the typed value in its box.
+                go_to(p); p->ChangeValue("-5"); user.shown = 0;
+                press(button(form, "Commit edits")); settle_events();
+                check(user.shown == 1 && g_written.empty() && value(form, "PART_ID") == "3" && p->GetValue() == "-5",
+                      "a refused value: the reason, no commit, and the text still there to correct");
+                p->ChangeValue("5");
+                press(button(form, "Commit edits")); settle_events();
+                check(g_staged.empty() && g_written["1 PRICE"] == "77" && g_written["3 PRICE"] == "5",
+                      "Commit edits stages what is being typed, then writes it all");
+
+                // Closing with a change not written asks.
+                go_to(n); n->ChangeValue("a\nb");
+                user.answer = wxID_CANCEL;
+                check(!form->Close() && g_staged["3 NOTES"] == "a\nb", "Keep open keeps the form and the change");
+                user.answer = wxID_CANCEL;
+                uidef::form::install_menu(app, data);
+                check(!app->Close(), "the app asks too, and stays when told to");
+                user.answer = wxID_NO;
+                check(form->Close() && g_staged.empty() && !g_written.count("3 NOTES"), "Roll back closes and drops it");
+                settle_events();
+                check(g_closed == 1, "and the table is closed");
+                form = nullptr;
+            }
+            if (form) delete form;
+            data.read_only = true;
+            form = uidef::form::open(app, data, "PARTS", error);
+            check(!box(form, "PRICE")->IsEditable() && form->GetStatusBar()->GetStatusText().Contains("read-only here"),
+                  "a table that cannot be edited says why");
+            delete form;
+            data.read_only = false; g_closed = 1; g_written.clear();
+            app->SetMenuBar(nullptr);
+            user.Unregister();
+        }
 
         // A table that ends exactly on a page: Next finds nothing and stays.
         data.rows = 200;

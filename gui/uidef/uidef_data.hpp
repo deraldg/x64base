@@ -110,6 +110,11 @@ struct EditField {
     std::uint64_t handle = 0, record = 0;
 };
 
+// Changes staged and not yet written. here: through this slot. elsewhere: in
+// other windows but in the same transaction (one connection has one), so a
+// Commit or Roll back here takes them along.
+struct Staged { int here = 0, elsewhere = 0; };
+
 // A new row's form (DQ-0047): the fields the user fills, in grid order, and the
 // key the server mints. error or reason says why rows cannot be added here.
 struct NewRow {
@@ -155,6 +160,8 @@ public:
     virtual EditField edit_begin(int slot, std::uint64_t record, const std::string& field) = 0;
     virtual std::string edit_stage(int slot, const EditField& field, const std::string& value) = 0;
     virtual std::string edit_finish(int slot, bool commit) = 0;
+    // What edit_finish(slot, ...) would write or drop now.
+    virtual Staged staged(int slot) { (void)slot; return {}; }
 
     // Rows (DQ-0047). A delete is staged like an edit (Commit edits writes it);
     // row_delete_begin's text is what the confirmation names. An add writes at

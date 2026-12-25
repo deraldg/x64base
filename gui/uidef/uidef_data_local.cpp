@@ -312,6 +312,10 @@ public:
         eng->selectArea(slot);
         (void)quietly([&] {
             std::istringstream none("");
+            // Changes nobody committed are dropped: CLOSE would ask about them
+            // on a console this app does not have. The form asked first.
+            if (dottalk::table::is_dirty(slot)) cmd_ROLLBACK(eng->area(slot), none);
+            none.clear();
             cmd_CLOSE(eng->area(slot), none);
         });
         eng->selectArea(at);
@@ -345,6 +349,9 @@ public:
         auto& area = eng->area(slot);
         f.field1 = field_number(area, field);
         if (!f.field1 || !record) { f.error = "No such field or record."; return f; }
+        // Asking about a cell leaves the app's selected table as it was: the
+        // default form asks for every field of the row it shows.
+        const BackTo selected(eng, true);
         eng->selectArea(slot);
         f.field_name = area.fields()[static_cast<std::size_t>(f.field1 - 1)].name;
         f.handle = area.areaHandle();
@@ -369,6 +376,7 @@ public:
         ed.slot = slot; ed.field1 = field.field1; ed.handle = field.handle;
         ed.record = field.record; ed.field_name = field.field_name;
         ed.expected_value = field.text; ed.value = value;
+        const BackTo selected(eng, opened_.count(slot) != 0);
         eng->selectArea(slot);
         return dottalk::workbench::stage_field_edit(*eng, ed);
     }
@@ -376,6 +384,7 @@ public:
     std::string edit_finish(int slot, bool commit) override {
         xbase::XBaseEngine* eng = shell_engine();
         if (!eng || slot < 0) return "No engine.";
+        const BackTo selected(eng, opened_.count(slot) != 0);
         eng->selectArea(slot);
         auto& area = eng->area(slot);
         const std::string said = quietly([&] {
@@ -383,6 +392,14 @@ public:
             if (commit) cmd_COMMIT(area, args); else cmd_ROLLBACK(area, args);
         });
         return said.empty() ? std::string(commit ? "Committed." : "Rolled back.") : said;
+    }
+
+    uidef::data::Staged staged(int slot) override {
+        uidef::data::Staged n;   // a TABLE buffer is one table's own: nothing elsewhere goes along
+        if (slot < 0) return n;
+        for (const auto& [recno, change] : dottalk::table::get_tb_const(slot).changes)
+            n.here += std::max(1, static_cast<int>(change.new_values.size()));
+        return n;
     }
 #else
     uidef::data::EditField edit_begin(int, std::uint64_t, const std::string&) override {
@@ -413,6 +430,7 @@ public:
         if (sqlsel::transaction_active()) { f.reason = "End the active SQL transaction first."; return f; }
         f.record = record;
         f.handle = area.areaHandle();
+        const BackTo selected(eng, opened_.count(slot) != 0);
         eng->selectArea(slot);
         area.gotoRec64(record);
         (void)area.readCurrent();
@@ -441,6 +459,7 @@ public:
         auto& area = eng->area(slot);
         if (!area.isOpen() || area.areaHandle() != row.handle) return "The table was reopened; refresh the grid.";
         if (!row.record || row.record > area.recCount64()) return "That row is not there any more; refresh the grid.";
+        const BackTo selected(eng, opened_.count(slot) != 0);
         eng->selectArea(slot);
         // workbench_session.cpp Action::TableCommand "delete", same steps.
         if (!dottalk::table::is_enabled(slot)) { std::istringstream on("ON"); cmd_TABLE_BUFFER(area, on); }
@@ -506,6 +525,7 @@ public:
         if (names.empty()) return "Fill in at least one field.";
         xbase::XBaseEngine* eng = shell_engine();
         auto& area = eng->area(slot);
+        const BackTo selected(eng, opened_.count(slot) != 0);
         eng->selectArea(slot);
         // A clean TABLE buffer left on by earlier edits is switched off first:
         // the Workbench refuses an append under TABLE ON (workbench_session.cpp).
@@ -614,6 +634,17 @@ private:
         }
         return -1;
     }
+    // Selects the area that was selected before, when it goes. A default form
+    // edits a table the app's own window does not show, so that window's
+    // table stays the selected one; a designed screen's edit selects its table.
+    struct BackTo {
+        BackTo(xbase::XBaseEngine* e, bool on) : eng(on ? e : nullptr), at(e->currentArea()) {}
+        ~BackTo() { if (eng) eng->selectArea(at); }
+        BackTo(const BackTo&) = delete;
+        BackTo& operator=(const BackTo&) = delete;
+        xbase::XBaseEngine* eng;
+        int at;
+    };
     std::map<int, int> opened_;       // areas open_table() opened -> forms on them
 #endif
     std::string anchor_;
