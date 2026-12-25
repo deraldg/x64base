@@ -580,11 +580,11 @@
        Why='A VFP table is read-only over ODBC (OW10): 0A000, no byte changed.' }
     # MW-0: measurement targets are the historical defect, not desired semantics.
     # ExpectedRed is distinct from PASS; a different result still fails the gate.
-    @{ Id='read.memo-blank-slot'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true; ExpectedRed=$true
+    @{ Id='read.memo-blank-slot'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true
        CliSetup=@('USE t_memo','APPEND','REPLACE ID WITH 2')
        Steps=@('SELECT NOTES FROM t_memo WHERE ID = 2')
-       Want=@{ Rc='SQL_ERROR'; State='HY000'; Cow='PASS' }
-       Why='MW-0 G1 expected-red: CLI APPEND leaves a space-filled memo slot; capture the ODBC read failure without fixing it.' }
+       Want=@{ Rc='OK'; Rows=1; First=@(''); Cow='PASS' }
+       Why='CLI APPEND leaves a space-filled memo slot. Up to 0.3.13 the read failed HY000 (MW-0 G1); from 0.3.14 it is an empty memo.' }
     @{ Id='write.memo-blank-slot-prev'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true; ExpectedRed=$true
        CliSetup=@('USE t_memo','APPEND','REPLACE ID WITH 2')
        Steps=@("UPDATE t_memo SET NOTES = 'first write' WHERE ID = 2")
