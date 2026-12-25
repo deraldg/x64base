@@ -173,6 +173,7 @@ this record.
   plan and get their sheets in step 5.
 - *Our own words.* Derald wants a different name from SAP's for terms such as routing and work center. The
   words are not chosen yet. They are kept in one list, `WORDS` in `orf_company.py`.
+  (Section 11 replaced this.)
 
 **Went wrong.**
 
@@ -190,7 +191,53 @@ for credit: Holvane Lake Marina ordered $37,867 of boats while it still owed for
 of $40,000, and got them in August instead of May. Its smaller orders fitted and went ahead. A credit
 manager would have picked up the phone, which is a good question for a class.
 
+## 11. The Erg, the BOM, and our own names (2026-12-25, branch `claude/oregon-rain-forest-erg`)
+
+**Asked.** "work center -- that is the word i am working about / a place / a process / input and output /
+assembly / object --- / erg object". Then: "what common things do work centers have and build on it". And: "we are
+not copying sap , we are free to be better in someways they have a 1/2 a century of legacy to support".
+And: "boms have to be an object too --- are they not".
+
+**The name.** Erg is Derald's idea. The erg is the physics unit of work, from the Greek
+[ergon, "work"](https://www.merriam-webster.com/dictionary/erg).
+
+**Decided.**
+
+- *An Erg is an object, not a label.* Every one has a place, a kind of work, spots for jobs, open hours, a skill,
+  tools and a cost center. Each step says what it takes in and what it hands on, so a boat is a chain of Ergs. The
+  drift boat's hull goes through cutting (6 hours), welding (22) and inspection (2).
+  SAP's [work center](https://learning.sap.com/courses/exploring-basic-data-for-manufacturing-and-product-management-in-sap-s-4hana/creating-work-centers)
+  gave us the list to start from. The named output of each step is ours.
+- *Left out for now:* setup time, scrap and breakdowns. A 20-person shop would not track them on its first day.
+- *Our own plain table names, one area at a time*, each in its own pull request: production, parts and stock,
+  buying, customers and sales, the books, then the company's places. The bicycle version keeps SAP's names, for the
+  record and to compare.
+- *Each fact once.* Production's 13 tables became 7. SAP keeps the parts list and the steps in
+  separate objects, each with its own header and link table. Here both belong to one BOM.
+- *A BOM is an object too.* It has an output, a plant, a version with a first day, lines and steps. Each line names
+  the step that takes the part in, so an Erg's inputs come from the BOM and are never stored twice. A run keeps the
+  version it was built from. `orf_bom.py` answers what a BOM costs and weighs, what to make and buy for ten boats
+  after what is on the shelf, and where a part is used.
+- *The map to SAP is run, not only written.* `orf_sap_map.py` makes SAP's production tables from ours in memory, and
+  the bicycle version's checks run on them without a change. `SAP_NAMES.md` is the same map for students.
+
+**Went wrong.** The first version of the Erg was built SAP's way, with two tables of our own beside SAP's. It passed
+its checks, and was then replaced by the tables above when the names were decided. The BOM tables were first called builds,
+and became BOMs when Derald asked for that object. In the rewrite, a new list was
+called `build`, a name the order code already used, and the generator stopped at once.
+
+Adding up the parts showed that our typed boat weights were off: the bay skiff is about 776 lb by its BOM and 890 lb
+by our first guess, the lake boat 366 against 330, the drift boat 449 against 440. All are estimates. They are left as
+they are here, and get settled when parts and stock move, because then the weight is stored once.
+
+**Tested (Linux).** 62 checks on seven random years. 41 of 41 answers match SQLite. All 55 tables were built with
+their indexes. 18 deliberate errors in the production tables were each caught. The year itself did not change: read
+through the map, only key numbers, names and default values differ from the year before the move, and the profit is
+still $128,909.
+**What the year shows.** Portland's one welding spot is full in November (162 hours of work, 160 open). Medford's two
+are never more than about three quarters full. The jet sled comes to Portland next, so it needs a second spot there.
+
 ## Next
 
-Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
+The next area to move to our own names: parts and stock. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
 made to stock. Step 7: the app screens. The first Windows run of this data is still to come.
