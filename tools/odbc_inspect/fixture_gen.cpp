@@ -41,10 +41,23 @@ using Row = std::vector<std::string>;  // "\x01" marks a stored NULL
 
 static const std::string kNull = "\x01";
 
+// --keyed (AIF-196 step 5): the SQL server writes only a table with a declared
+// primary key (XWP 7.11), so each x64 table without one gets a last field ROW_KEY,
+// numbered 1, 2, 3 and stamped PRIMARY. The other fields and the rows are the same.
+static bool g_keyed = false;
+
 // primary: 1-based field to stamp as the table's durable PRIMARY key, 0 = none.
-static bool make(const fs::path& dir, const std::string& name, const std::vector<FieldSpec>& fields,
-                 const std::vector<Row>& rows, int primary = 0,
+static bool make(const fs::path& dir, const std::string& name, std::vector<FieldSpec> fields,
+                 std::vector<Row> rows, int primary = 0,
                  xbase::dbf_create::Flavor flavor = xbase::dbf_create::Flavor::X64) {
+    if (g_keyed && !primary && flavor == xbase::dbf_create::Flavor::X64) {
+        for (std::size_t i = 0; i < rows.size(); ++i) {
+            rows[i].resize(fields.size());
+            rows[i].push_back(std::to_string(i + 1));
+        }
+        fields.push_back({"ROW_KEY", 'N', 10, 0});
+        primary = static_cast<int>(fields.size());
+    }
     std::string error;
     const auto path = (dir / (name + ".dbf")).string();
     try {
@@ -231,7 +244,8 @@ int main(int argc, char** argv) {
         std::cout << (rc == 1 ? "SURVIVED with an error\n" : rc == 2 ? "SURVIVED with a warning\n" : "SURVIVED\n");
         return rc;
     }
-    if (argc != 2) { std::cerr << "usage: odbc_inspect_fixture <output-dir>\n"; return 2; }
+    if (argc == 3 && std::string(argv[2]) == "--keyed") g_keyed = true;
+    else if (argc != 2) { std::cerr << "usage: odbc_inspect_fixture <output-dir> [--keyed]\n"; return 2; }
     const fs::path dir = argv[1];
     std::error_code ec;
     fs::create_directories(dir, ec);

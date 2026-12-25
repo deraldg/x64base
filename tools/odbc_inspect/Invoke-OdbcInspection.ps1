@@ -37,6 +37,10 @@ param(
   [switch]$SkipBuild,
   [switch]$SkipCtest,
   [switch]$NoReport,
+  # AIF-196 step 5: fixture tables with a declared primary key (a last field ROW_KEY),
+  # as the SQL server needs for a write. For -Only 'write.*' and 'txn.*'; other groups
+  # check exact column lists and fail on the extra field.
+  [switch]$Keyed,
   # WM-14: which driver flavor to build and probe. lmdb builds into its own
   # folder with the vcpkg toolchain (VCPKG_ROOT, or the main build's), and its
   # CliSetup / CliCheck probes run the LMDB-mode CLI as another process.
@@ -164,7 +168,7 @@ Say "  driver   $Dll  sha256:$dllHash"
 
 # ---- fixtures ---------------------------------------------------------------
 $data = Join-Path $run 'data'
-$fx = & $FixtureExe $data 2>&1
+$fx = & $FixtureExe $data @(if ($Keyed) { '--keyed' }) 2>&1
 if ($LASTEXITCODE -ne 0) { Say "  fixture generator failed: $fx"; exit 2 }
 $fixtures = @($fx | ForEach-Object { "$_" })
 $fixtureSkips = @($fixtures | Where-Object { $_ -like 'SKIP*' })

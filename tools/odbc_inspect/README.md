@@ -47,6 +47,7 @@ cd D:\code\ccode
 - Console: one line per probe, then the gate summary. Exit 0 = gate passed.
 
 Useful switches: `-SkipBuild` (reuse the existing build), `-SkipCtest`,
+`-Keyed` (fixture tables with a primary key, for `-Only 'write.*'` and `'txn.*'`),
 `-Only 'type.*'` (a subset of probes), `-NoReport` (gate only, nothing written
 to reports), `-ReportDir <dir>` (write somewhere else, e.g. for a scratch run).
 
