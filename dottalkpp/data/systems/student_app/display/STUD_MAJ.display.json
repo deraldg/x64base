@@ -8,6 +8,7 @@
   "table": "STUD_MAJ",
   "description": "Captions and help for the student app (GUI app harness step 3).",
   "fields": [
+    {"name": "SMAJ_NO", "type": "N", "length": 6, "decimals": 0, "display": {"caption": "Declaration number", "help": "Made when the row is saved"}},
     {"name": "SID", "type": "N", "length": 8, "decimals": 0, "display": {"caption": "Student ID"}},
     {"name": "MAJOR", "type": "C", "length": 4, "display": {"caption": "Major code"}},
     {"name": "DECLARED", "type": "D", "length": 8, "display": {"caption": "Declared on"}}

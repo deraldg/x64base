@@ -8,6 +8,7 @@
   "table": "COURSES",
   "description": "Captions and help for the student app (GUI app harness step 3).",
   "fields": [
+    {"name": "CRS_NO", "type": "N", "length": 6, "decimals": 0, "display": {"caption": "Course number", "help": "Made when the row is saved"}},
     {"name": "CID", "type": "C", "length": 8, "display": {"caption": "Course ID"}},
     {"name": "TITLE", "type": "C", "length": 50, "display": {"caption": "Title"}},
     {"name": "DEPT_ID", "type": "C", "length": 4, "display": {"caption": "Department", "help": "A code from the list of departments"}},

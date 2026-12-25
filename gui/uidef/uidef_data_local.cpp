@@ -44,6 +44,7 @@
 #include "shell_api.hpp"              // shell_execute_line: the Workbench's DELETE route
 #include "cli/table_state.hpp"
 #include "cli/table_object.hpp"
+#include "cli/key_catalog.hpp"        // the declared UNIQUE keys
 #include "cli/row_key_plan.hpp"       // the keys COMMIT minted (DQ-0057, as XWP 1.3)
 #include "sqlsel_statement.hpp"
 #include <map>
@@ -338,6 +339,22 @@ public:
     }
 
 #ifdef UIDEF_HOST_IN_TREE
+    // Owner 2026-12-24 PT, "not allowing edits on unique keys": a field of a
+    // declared UNIQUE key (SYSKEY) is typed when its row is added and stays as it
+    // is after that, because other tables name the row by it. The house apps'
+    // rule, not the engine's: a command can still change it. Empty = not in one.
+    std::string unique_code(xbase::DbArea& area, const std::string& field) {
+        const auto handle = area.areaHandle();   // asked for every box of every record, so read once
+        auto it = unique_.find(handle);
+        if (it == unique_.end()) it = unique_.emplace(handle, dottalk::keys::keys_for_area(area)).first;
+        for (const auto& key : it->second)
+            for (const auto& part : key.fields)
+                if (upper(part) == upper(field))
+                    return "Field " + field + " is part of the unique key " + dottalk::keys::join_fields(key) +
+                           ". It is typed when a row is added and does not change after that.";
+        return {};
+    }
+
     // Editing (owner go 2026-12-16). No second write path: the Workbench's
     // stage_field_edit (field rules, width, gates, "changed while open", TABLE
     // buffer), and the engine's own COMMIT / ROLLBACK on that table.
@@ -363,6 +380,10 @@ public:
         f.reason = fv.editable ? std::string()
                  : (fv.edit_reason.empty() ? std::string("This field cannot be edited here.")
                                            : fv.edit_reason);
+        if (f.editable) {
+            f.reason = unique_code(area, f.field_name);
+            f.editable = f.reason.empty();
+        }
         f.title = fv.title;
         f.text = fv.text;
         return f;
@@ -650,6 +671,7 @@ private:
     std::string anchor_;
     std::uint64_t added_recno_ = 0;   // the row the last row_add wrote
     std::string added_key_;
+    std::map<std::uint64_t, std::vector<dottalk::keys::KeyDef>> unique_;   // open table -> its UNIQUE keys
     // Runs an engine command with its console output captured, trimmed. The
     // index's trace lines (on by default, DOTTALK_INDEX_TRACE) are left out:
     // the text ends up in a message box.
