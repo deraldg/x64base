@@ -8,11 +8,13 @@
 * cmd_regression.cpp grades that file. The runner deletes the old one first.
 *
 * REQUIREMENTS: what REGRESSION RUN ODBC_DRIVER needs, a JDK 11 or newer
-* (JAVA_HOME or PATH), and .\build.ps1 -WithTests, which makes x64base_sqld and
+* (JAVA_HOME or PATH), Maven (mvn on PATH), and .\build.ps1 -WithTests, which makes x64base_sqld and
 * sqld_test_host. A missing one stops the child with a NOT RUN line on the
 * console and no summary, which grades as FAIL.
 *
-* EXPLICIT-RUN. Reads copies of tables only. Installs nothing. The house SQL
+* Since DQ-0315 it also runs the JDBC driver's write tests, on scratch copies.
+*
+* EXPLICIT-RUN. Opens copies of tables only. Installs nothing. The house SQL
 * server and the house login catalog are not used.
 
 SET TALK OFF
