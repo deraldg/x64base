@@ -239,6 +239,8 @@ postgresql.org/about/featurematrix/detail/392/ (UNIQUE NULLS NOT DISTINCT).
 - Related owner ruling (OI-035, 2026-12-22 PT, "Warn now, stop later"): numbering a blank
   field only because it is named SID gets a warning now (DQ-0261) and ends with the IDENTITY
   mark of ruling K-b.
+  2026-12-25 PT: the owner says SID was only his autoincrement test field and the name rule
+  was never the design ("that should be a type not a name"): AIF156_FINDING_NUMBERING_BY_THE_NAME_SID_V1.md.
 - 2026-12-22 PT, DQ-0261 built: `plan_sid_if_needed` (src/cli/row_key_plan.cpp) reports a
   name-only SID number through a notice sink, once per table file per process. Only the CLI
   (`main.cpp`) installs the sink, so the ODBC driver, the GUI and the tests stay silent. The
