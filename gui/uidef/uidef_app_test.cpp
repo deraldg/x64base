@@ -39,10 +39,15 @@ int main() {
     check(columns.size() == 13 && columns[0].second == "students" && columns[12].first == "First_Target",
           "a launcher gets every column by name");
 
+    const App* foxpro = uidef::app::find(apps, "foxpro");
+    check(foxpro && foxpro->program == "foxpro_app" && foxpro->folder == students->folder && foxpro->first_action.empty(),
+          "the FoxPro form is a row, over the student app's records");
+
     const uidef::menu::Known known{{"open.table", [](const std::string& t) {
         return t == "STUDENTS" ? std::string() : "there is no table \"" + t + "\".";
     }}, {"open.screen", {}}};
-    check(uidef::app::problems(*students, known).empty() && uidef::app::problems(*cascade, known).empty(), "nothing is wrong with either");
+    check(uidef::app::problems(*students, known).empty() && uidef::app::problems(*cascade, known).empty() &&
+          foxpro && uidef::app::problems(*foxpro, known).empty(), "nothing is wrong with any of them");
     const auto said = [&](auto change) {
         App a = *students;
         change(a);
@@ -53,6 +58,7 @@ int main() {
     };
     check(said([](App& a) { a.first_target = "STUDENT"; }).find("no table \"STUDENT\"") != std::string::npos, "a first table that is not there");
     check(said([](App& a) { a.first_action = "open.screen"; }).find("no designed screens") != std::string::npos, "a designed screen in an app that has none");
+    check(said([](App& a) { a.first_action.clear(); }).find("First_Action") != std::string::npos, "house_app with nothing to open first");
     check(said([](App& a) { a.first_action = "file.exit"; }).find("must be open.table or open.screen") != std::string::npos, "an action that opens nothing");
     check(said([](App& a) { a.program = "calc"; }).find("Program must be") != std::string::npos, "a program that is not one of ours");
     for (const char* out : {"../elsewhere", "/etc", "C:/data", "a\\b"})

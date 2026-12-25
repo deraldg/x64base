@@ -9,14 +9,14 @@ its menu. The launcher reads the row, so starting an app is:
     .\house_app.run.ps1 students -Check says what is wrong with its row and menu
     dottalkpp/data/apps/start_house_app.sh students     the same on Linux
 
-| Column | Cascade | Student app |
-| --- | --- | --- |
-| `App_ID` | cascade | students |
-| `Program` | `cascade_app`: its designed screens are compiled into it | `house_app`: every screen is made from a table's description |
-| `Folder` | `systems/cascade_erp/app` | `systems/student_app` |
-| `Tables` | `systems/cascade_erp/dbf` | `dbf/x64`, only the twelve in `Table_List` |
-| `Menu` | `CASCADE_App_Menu` | `STUDENT_App_Menu` |
-| `First_Action`, `First_Target` | `open.screen` SALES | `open.table` STUDENTS |
+| Column | Cascade | Student app | Students (FoxPro form) |
+| --- | --- | --- | --- |
+| `App_ID` | cascade | students | foxpro |
+| `Program` | `cascade_app`: its designed screens are compiled into it | `house_app`: every screen is made from a table's description | `foxpro_app`: the form `STUDENTS.SCX`, imported and compiled into it |
+| `Folder` | `systems/cascade_erp/app` | `systems/student_app` | the student app's, so both show the same records |
+| `Tables` | `systems/cascade_erp/dbf` | `dbf/x64`, only the twelve in `Table_List` | the same |
+| `Menu` | `CASCADE_App_Menu` | `STUDENT_App_Menu` | the same |
+| `First_Action`, `First_Target` | `open.screen` SALES | `open.table` STUDENTS | empty: it starts on its form |
 
 `Title`, `About`, `Keys`, `Indexes` and `Captions` are the rest;
 `gui/uidef/uidef_app.hpp` says what every column means.
@@ -35,6 +35,14 @@ first start makes the copy, and `-Reset` moves it aside and makes a new one.
    table from the data root: `DOTSCRIPT apps/house_apps.dts`.
 4. `.\house_app.run.ps1 library -Check`, then the same line without `-Check`.
 5. Add the folder's `data/`, `client/` and `data.old-*/` to `.gitignore`.
+
+## A FoxPro form as an app
+
+`.\house_app.run.ps1 foxpro` starts a form drawn in FoxPro. The build imports
+`tools/vfp/fixtures/STUDENTS.SCX` (`gui/uidef/import_scx.py`), and
+`gui/uidef/uidef_wx.py --stream --edit` writes the program. Each text box is
+connected to the field its FoxPro `ControlSource` names. FoxPro's own row of
+buttons is in a class library that stays with FoxPro, so ours are in its place.
 
 Limits today: a designed screen still has to be compiled into a program, so an
 app made only of rows shows its tables one window each. A row can be added only

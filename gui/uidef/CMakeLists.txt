@@ -325,6 +325,7 @@ if(UIDEF_BUILD_WORKBENCH)
   add_executable(cascade_app WIN32 "${_casc_cpp}" wx_host.cpp uidef_grid.cpp uidef_data_local.cpp uidef_data_server.cpp
     ui_text_settings.cpp   # one text size for the house apps (owner 2026-12-19)
     uidef_form.cpp         # AIF-201 D5: the default form and its Tables menu
+    uidef_record.cpp       # step 4: typing in a form's boxes
     uidef_menu.cpp uidef_menu_rules.cpp    # GUI app harness step 1: the menu bar read from a table
     uidef_app.cpp uidef_rows.cpp)          # step 3: the whole app as one row
   target_compile_definitions(cascade_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1 UIDEF_DEFAULT_FORM=1 UIDEF_MENU_TABLE=1)
@@ -358,8 +359,13 @@ if(UIDEF_BUILD_WORKBENCH)
   target_include_directories(uidef_grid_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(uidef_grid_test PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
 
+  # Step 4: a designed form's record. Fake provider, so no engine and no data.
+  add_executable(uidef_record_test uidef_record_test.cpp uidef_record.cpp uidef_grid.cpp)
+  target_include_directories(uidef_record_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(uidef_record_test PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
+
   # The default form (AIF-201 D5) over a fake provider: no document, no engine.
-  add_executable(uidef_form_test uidef_form_test.cpp uidef_form.cpp uidef_grid.cpp)
+  add_executable(uidef_form_test uidef_form_test.cpp uidef_form.cpp uidef_record.cpp uidef_grid.cpp)
   target_include_directories(uidef_form_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(uidef_form_test PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
 
@@ -381,7 +387,7 @@ if(UIDEF_BUILD_WORKBENCH)
   # Every app with no designed screens (GUI app harness step 3): one program,
   # and the app is a row of dottalkpp/data/apps/HOUSE_Apps.
   add_executable(house_app WIN32 house_app.cpp wx_host.cpp uidef_grid.cpp uidef_data_local.cpp uidef_data_server.cpp
-    ui_text_settings.cpp uidef_form.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_app.cpp uidef_rows.cpp)
+    ui_text_settings.cpp uidef_form.cpp uidef_record.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_app.cpp uidef_rows.cpp)
   target_compile_definitions(house_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1 UIDEF_DEFAULT_FORM=1 UIDEF_MENU_TABLE=1)
   target_include_directories(house_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${DOTTALK_ROOT}/src/gui/wx/res")
   target_link_libraries(house_app PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
@@ -391,6 +397,31 @@ if(UIDEF_BUILD_WORKBENCH)
   endif()
   add_dependencies(house_app house_app_check)
 
+  # An imported FoxPro form as an app (GUI app harness step 4): STUDENTS.SCX, as
+  # FoxPro's form wizard wrote it, to a UIDEF document, to C++. Its text boxes
+  # show and edit the student app's STUDENTS table (uidef_record.hpp).
+  set(_scx "${DOTTALK_ROOT}/tools/vfp/fixtures/STUDENTS.SCX")
+  set(_scx_stem "${CMAKE_CURRENT_BINARY_DIR}/STUDENTS_SCX")
+  add_custom_command(OUTPUT "${_scx_stem}.DBF" "${_scx_stem}.FPT"
+    COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/import_scx.py" "${_scx}" "${_scx_stem}"
+    DEPENDS "${_scx}" "${DOTTALK_ROOT}/tools/vfp/fixtures/STUDENTS.SCT" import_scx.py classlib.py uidef.py
+    COMMENT "UIDEF: importing the FoxPro form STUDENTS.SCX")
+  add_custom_command(OUTPUT "${_scx_stem}_ui.cpp"
+    COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/uidef_wx.py"
+            "${_scx_stem}.DBF" "${_scx_stem}_ui.cpp" --stream --edit
+    DEPENDS "${_scx_stem}.DBF" uidef_wx.py uidef.py manifest.py
+    COMMENT "UIDEF: generating the FoxPro form's window")
+  add_executable(foxpro_app WIN32 "${_scx_stem}_ui.cpp" wx_host.cpp uidef_grid.cpp uidef_data_local.cpp uidef_data_server.cpp
+    ui_text_settings.cpp uidef_form.cpp uidef_record.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_app.cpp uidef_rows.cpp)
+  target_compile_definitions(foxpro_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1 UIDEF_DEFAULT_FORM=1 UIDEF_MENU_TABLE=1)
+  target_include_directories(foxpro_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${DOTTALK_ROOT}/src/gui/wx/res")
+  target_link_libraries(foxpro_app PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
+  if(WIN32)
+    target_link_libraries(foxpro_app PRIVATE ws2_32)
+    target_sources(foxpro_app PRIVATE "${DOTTALK_ROOT}/src/gui/wx/res/x64base.rc" "${CMAKE_CURRENT_SOURCE_DIR}/house_dpi_aware.manifest")
+  endif()
+  add_dependencies(foxpro_app house_app_check)
+
   # The table of apps: the shipped rows read, and wrong rows named.
   add_executable(uidef_app_test uidef_app_test.cpp uidef_app.cpp uidef_menu_rules.cpp uidef_rows.cpp)
   target_include_directories(uidef_app_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -399,7 +430,7 @@ if(UIDEF_BUILD_WORKBENCH)
 
   # The menu bar from a table (GUI app harness steps 1 and 2): the shipped Cascade menu
   # table read and built, then a changed row, wrong rows and a missing table.
-  add_executable(uidef_menu_test uidef_menu_test.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_rows.cpp "${_casc_screens}" uidef_form.cpp uidef_grid.cpp ui_text_settings.cpp)
+  add_executable(uidef_menu_test uidef_menu_test.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_rows.cpp "${_casc_screens}" uidef_form.cpp uidef_record.cpp uidef_grid.cpp ui_text_settings.cpp)
   target_include_directories(uidef_menu_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(uidef_menu_test PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
   target_compile_definitions(uidef_menu_test PRIVATE
@@ -460,7 +491,7 @@ if(UIDEF_BUILD_WORKBENCH)
   # and build_workbench.py look (DQ-0157: the five newer tests landed in
   # uidef/<config> and verify_workbench.py stopped on uidef_metadata_test).
   foreach(_exe arctictalk_workbench uidef_catalog_test uidef_session_test uidef_paths_test uidef_images_test uidef_table_test uidef_save_test uidef_memo_image_test uidef_store_image_test
-               uidef_metadata_test uidef_metadata_server_test uidef_two_client_test uidef_describe_test uidef_command_panel_test uidef_provider_test uidef_grid_test uidef_form_test uidef_menu_test uidef_app_test uidef_data_local_test)
+               uidef_metadata_test uidef_metadata_server_test uidef_two_client_test uidef_describe_test uidef_command_panel_test uidef_provider_test uidef_grid_test uidef_form_test uidef_record_test uidef_menu_test uidef_app_test uidef_data_local_test)
     set_target_properties(${_exe} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
   endforeach()
   enable_testing()
@@ -485,11 +516,14 @@ if(UIDEF_BUILD_WORKBENCH)
   add_test(NAME uidef_command_panel_test COMMAND uidef_command_panel_test)
   add_test(NAME uidef_grid_test COMMAND uidef_grid_test)
   set_tests_properties(uidef_grid_test PROPERTIES SKIP_RETURN_CODE 77)
+  add_test(NAME uidef_import_form_test COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/import_form_test.py")
+  add_test(NAME uidef_record_test COMMAND uidef_record_test)
+  set_tests_properties(uidef_record_test PROPERTIES SKIP_RETURN_CODE 77)
   add_test(NAME uidef_form_test COMMAND uidef_form_test)
   set_tests_properties(uidef_form_test PROPERTIES SKIP_RETURN_CODE 77)
   add_test(NAME uidef_menu_test COMMAND uidef_menu_test)
   add_test(NAME uidef_app_test COMMAND uidef_app_test)
-  foreach(_app cascade students)
+  foreach(_app cascade students foxpro)
     add_test(NAME house_app_check_${_app} COMMAND house_app_check
       "${DOTTALK_ROOT}/dottalkpp/data/apps/HOUSE_Apps.dbf" ${_app} --data "${DOTTALK_ROOT}/dottalkpp/data")
   endforeach()

@@ -17,7 +17,7 @@
 #include <wx/splitter.h>
 
 #include <algorithm>
-#include <map>
+#include <memory>
 #include <set>
 #include <utility>
 #include <vector>
@@ -25,6 +25,7 @@
 #include "cli/field_fit.hpp"
 #include "uidef_data.hpp"
 #include "uidef_grid.hpp"
+#include "uidef_record.hpp"
 
 // The app's text size (wx_host.cpp; every generated app links it).
 extern "C" void uidef_host_dress(wxWindow* top);
@@ -37,8 +38,6 @@ using cli::fielddisp::FieldDescription;
 constexpr std::size_t kPage = 200;   // the house's page cap (uidef_grid.cpp)
 
 wxString text(const std::string& s) { return wxString::FromUTF8(s.c_str()); }
-
-std::string utf8(const wxString& s) { return std::string(s.utf8_str()); }
 
 const std::string& caption_of(const FieldDescription& d) { return d.caption.empty() ? d.name : d.caption; }
 
@@ -55,6 +54,12 @@ public:
         CreateStatusBar();
         if (auto* top = dynamic_cast<wxTopLevelWindow*>(parent)) SetIcons(top->GetIcons());
         fields_ = data_.describe(table_.slot);
+        boxes_ = std::make_unique<uidef::record::Boxes>(this, data_, table_.slot, table_.table, fields_,
+            uidef::record::Boxes::Owner{
+                [this] { return record_at(selected()); },
+                [this] { turn(skip_); },
+                [this](std::uint64_t record) { return bring_back(record); },
+                [this] { return text(table_.table); }});
 
         auto* all = new wxPanel(this);
         auto* column = new wxBoxSizer(wxVERTICAL);
@@ -84,15 +89,15 @@ public:
         column->Add(bar, 0, wxEXPAND);
         all->SetSizer(column);
 
-        previous_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { if (settle()) turn(skip_ > kPage ? skip_ - kPage : 0); });
-        next_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { if (settle()) turn(skip_ + kPage); });
-        refresh->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { if (settle()) turn(skip_); });
+        previous_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { if (boxes_->settle()) turn(skip_ > kPage ? skip_ - kPage : 0); });
+        next_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { if (boxes_->settle()) turn(skip_ + kPage); });
+        refresh->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { if (boxes_->settle()) turn(skip_); });
         grid_->Bind(wxEVT_LIST_ITEM_SELECTED, [this](wxListEvent& e) {
             e.Skip();
             if (reading_) return;   // the grid is being filled: whoever fills it shows the record
             // A typed value belongs to the row it was typed for: stage it
             // first. That reads the grid again, so not inside its own event.
-            if (typed()) CallAfter([this] { if (settle()) show_record(selected()); });
+            if (boxes_->typed()) CallAfter([this] { if (boxes_->settle()) show_record(selected()); });
             else show_record(e.GetIndex());
         });
         Bind(wxEVT_CLOSE_WINDOW, [this](wxCloseEvent& e) {
@@ -131,37 +136,18 @@ public:
         // Bound last, so asked first: a value still being typed is staged
         // before the button does its work, or the button does nothing.
         for (wxButton* b : {commit_, rollback_, add_, delete_})
-            b->Bind(wxEVT_BUTTON, [this](wxCommandEvent& e) { if (settle()) e.Skip(); });
+            b->Bind(wxEVT_BUTTON, [this](wxCommandEvent& e) { if (boxes_->settle()) e.Skip(); });
         after_read();
     }
 
-    // True when the window can go: nothing is staged here, or the user said
-    // what to do with it.
-    bool may_close() {
-        if (!settle()) return false;
-        const auto n = data_.staged(table_.slot);
-        if (!n.here) return true;
-        Raise();
-        const Busy busy(*this);
-        wxString ask = wxString::Format("%s has %d change(s) that are not written yet.", text(table_.table), n.here);
-        if (n.elsewhere)
-            ask += wxString::Format("\n\n%d more, made in other windows, are in the same transaction and go with them.",
-                                    n.elsewhere);
-        wxMessageDialog dlg(this, ask, "Close " + text(table_.table), wxYES_NO | wxCANCEL | wxICON_QUESTION);
-        dlg.SetYesNoCancelLabels("Commit edits", "Roll back", "Keep open");
-        const int said = dlg.ShowModal();
-        if (said != wxID_YES && said != wxID_NO) return false;
-        say(data_.edit_finish(table_.slot, said == wxID_YES));
-        if (!data_.staged(table_.slot).here) return true;
-        turn(skip_);   // refused: the changes are still here to see
-        return false;
-    }
+    bool may_close() { return boxes_->may_close(); }
 
     // The cursor goes before its table is closed.
     ~DefaultForm() override {
         g_open.erase(this);
         uidef::grid::forget(grid_);
         data_.close_table(table_.slot);
+        DestroyChildren();   // while boxes_, which their handlers use, is still here
     }
 
     // Closing the app's window closes the app, forms and all.
@@ -204,9 +190,7 @@ private:
             auto* into = memo ? memos : lines;
             into->Add(label, 0, memo ? wxALIGN_TOP : wxALIGN_CENTER_VERTICAL);
             into->Add(value, 1, wxEXPAND);
-            values_[d.name] = value;
-            value->SetEditable(false);
-            wire_box(value, d.name);
+            boxes_->add(d.name, value);
         }
         form->Add(lines, 0, wxEXPAND | wxALL, FromDIP(8));
         form->Add(memos, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, FromDIP(8));
@@ -214,138 +198,18 @@ private:
         record_->FitInside();
     }
 
-    // ---- editing in the record form --------------------------------------
-    // A box shows the value as the grid does (formatted) until the cursor is
-    // in it; then it holds the stored value, which is what gets edited. Moving
-    // on stages the change: the seam's edit_begin / edit_stage, the same two
-    // calls the grid's own cell editor makes.
-
-    struct Busy {
-        explicit Busy(DefaultForm& f) : form(f) { ++form.busy_; }
-        ~Busy() { --form.busy_; }
-        Busy(const Busy&) = delete;
-        Busy& operator=(const Busy&) = delete;
-        DefaultForm& form;
-    };
-
-    void say(const std::string& what) {
-        const Busy busy(*this);   // the message box moves the focus; that is not the user moving on
-        wxMessageBox(text(what), text(table_.table), wxOK | wxICON_INFORMATION, this);
-    }
-
-    std::string caption(const std::string& field) const {
-        for (const auto& d : fields_) if (d.name == field) return caption_of(d);
-        return field;
-    }
     long selected() const { return grid_->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED); }
     std::uint64_t record_at(long row) const {
         return row < 0 ? 0 : static_cast<std::uint64_t>(grid_->GetItemData(row));
     }
 
-    void wire_box(wxTextCtrl* box, const std::string& field) {
-        // Both wait for the focus change to finish. They keep their order, so
-        // the box left is staged before the next one is read.
-        box->Bind(wxEVT_SET_FOCUS, [this, box, field](wxFocusEvent& e) {
-            e.Skip();
-            if (!busy_) CallAfter([this, box, field] { if (box->HasFocus()) enter(box, field); });
-        });
-        box->Bind(wxEVT_KILL_FOCUS, [this, box](wxFocusEvent& e) {
-            e.Skip();
-            // Gone to another program: the value waits, still being typed.
-            if (!busy_) CallAfter([this, box] { if (box_ == box && !box->HasFocus() && IsActive()) settle(); });
-        });
-        // Enter moves on to the next field, Esc puts the stored value back.
-        if (!box->IsMultiLine()) box->Bind(wxEVT_TEXT_ENTER, [box](wxCommandEvent&) { box->Navigate(); });
-        box->Bind(wxEVT_CHAR_HOOK, [this, box](wxKeyEvent& e) {
-            if (e.GetKeyCode() == WXK_ESCAPE && box_ == box) box->ChangeValue(loaded_);
-            else e.Skip();
-        });
-    }
-
-    void enter(wxTextCtrl* box, const std::string& field) {
-        if (busy_ || box_ == box) return;
-        if (!settle()) return;
-        const auto record = record_at(selected());
-        if (!record) return;
-        auto f = data_.edit_begin(table_.slot, record, field);
-        if (!f.error.empty() || !f.editable) {
-            SetStatusText(text(f.error.empty() ? f.reason : f.error));
-            return;
-        }
-        box->ChangeValue(text(f.text));
-        box->SelectAll();
-        box_ = box;
-        box_field_ = field;
-        edit_ = std::move(f);
-        loaded_ = box->GetValue();   // as the control gives it back (line ends)
-    }
-
-    bool typed() const { return box_ && box_->GetValue() != loaded_; }
-
-    // Finish with the box being edited. False when its new value was refused:
-    // the reason was shown, and the value is back in its box to be corrected.
-    bool settle() {
-        if (busy_ || !box_) return true;
-        wxTextCtrl* box = box_;
-        const std::string field = box_field_;
-        const auto f = edit_;
-        const wxString value = box->GetValue();
-        if (value == loaded_) {
-            box_ = nullptr;
-            box->ChangeValue(shown_[field]);
-            return true;
-        }
-        const std::string refused = data_.edit_stage(table_.slot, f, utf8(value));
-        turn(skip_);   // what the table now holds, also after a refusal
-        if (refused.empty()) return true;
-        say(caption(field) + ": " + refused);
+    bool bring_back(std::uint64_t record) {
         for (long i = 0; i < grid_->GetItemCount(); ++i)
-            if (record_at(i) == f.record) { select(i); break; }
-        if (record_at(selected()) != f.record) return false;   // the row is gone
-        box->SetFocus();
-        enter(box, field);
-        if (box_ == box) box->ChangeValue(value);
+            if (record_at(i) == record) { select(i); return true; }
         return false;
     }
 
-    // Which fields can be typed in, for this row: the seam says, with why not.
-    void mark_editable(std::uint64_t record) {
-        std::string why;
-        int open = 0;
-        for (auto& [name, box] : values_) {
-            const auto f = record ? data_.edit_begin(table_.slot, record, name) : uidef::data::EditField{};
-            const bool can = record && f.error.empty() && f.editable;
-            if (can) ++open;
-            else why = f.error.empty() ? f.reason : f.error;
-            if (box->IsEditable() != can) box->SetEditable(can);
-            box->SetBackgroundColour(can ? wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW) : uidef::grid::locked_colour());
-            box->Refresh();
-        }
-        const auto n = data_.staged(table_.slot);
-        wxString line = text(table_.table);
-        if (n.here || n.elsewhere)
-            line += wxString::Format("  %d change(s) not written yet: Commit edits writes them, Roll back drops them",
-                                     n.here + n.elsewhere);
-        else if (record && !open && !values_.empty()) line += "  " + text(why);
-        SetStatusText(line);
-    }
-
-    void show_record(long row) {
-        box_ = nullptr;
-        for (auto& [name, box] : values_) { box->ChangeValue(wxEmptyString); shown_[name].clear(); }
-        for (const auto& f : uidef::grid::record_text(grid_, row))
-            for (auto& [name, box] : values_)
-                if (wxString(name).IsSameAs(f.field, false)) {
-                    shown_[name] = text(f.text);
-                    box->ChangeValue(shown_[name]);
-                    break;
-                }
-        mark_editable(record_at(row));
-        // The cursor stayed in a box while the record under it was read again.
-        for (auto& [name, box] : values_)
-            if (box->HasFocus())
-                CallAfter([this, b = box, field = name] { if (b->HasFocus()) enter(b, field); });
-    }
+    void show_record(long row) { boxes_->show(uidef::grid::record_text(grid_, row)); }
 
     void select(long row) {
         const bool was = reading_;
@@ -415,7 +279,7 @@ private:
     uidef::data::Cursor* cursor_ = nullptr;   // the grid owns it
     wxListCtrl* grid_ = nullptr;
     wxScrolledWindow* record_ = nullptr;
-    std::map<std::string, wxTextCtrl*> values_;
+    std::unique_ptr<uidef::record::Boxes> boxes_;   // typing in the record form
     wxButton* previous_ = nullptr;
     wxButton* next_ = nullptr;
     wxButton* add_ = nullptr;
@@ -423,12 +287,6 @@ private:
     wxButton* commit_ = nullptr;
     wxButton* rollback_ = nullptr;
     wxStaticText* count_ = nullptr;
-    std::map<std::string, wxString> shown_;   // what each box shows when it is not being edited
-    wxTextCtrl* box_ = nullptr;               // the box being edited, its field, the cell as read
-    std::string box_field_;
-    uidef::data::EditField edit_;
-    wxString loaded_;                         // what the box held when editing began
-    int busy_ = 0;                            // a message is on screen
     bool reading_ = false;
     std::size_t skip_ = 0;
     bool ended_ = false;
