@@ -1,7 +1,7 @@
 # Windows check for AUTOINC plan step A1 (2026-12-25 PT): the x64 header
 # counter autoq_next numbers a table's one-field PRIMARY key, so PACK and ZAP
 # never hand out the number of a row they removed, and the table flag
-# DBF64_FLAG_AUTOQ_LIVE makes older programs (and ODBC 0.3.11) refuse such a
+# DBF64_FLAG_AUTOQ_LIVE makes older programs (and ODBC 0.3.13) refuse such a
 # table. Builds dottalkpp in the existing D:\code\ccode build (Release), runs
 # AUTOINC (now 2 of 7 arms green), KEYS, PKPOLICY, DDL_PRIMARY_KEY,
 # SQLSEL_DML, IMPORTSQL_CSV and VARCHARRESET, then the curated suite (answers
