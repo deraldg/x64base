@@ -7,11 +7,6 @@ version; the engine inside it keeps its own ("beta 1.e").
 
 ## Unreleased (version not bumped yet)
 
-- Easier to read forms (owner's screenshot of the student app, 2026-12-24):
-  field names are no longer cut off at larger text sizes, and neither are the
-  buttons under them. A date without a display format of its own is shown and
-  typed as 2026-04-06, not 20260406. The key's box says in few words that it
-  can't be changed. All house apps get this.
 - The app is one row (GUI app harness step 3; owner "yes" 2026-12-24). The row
   `cascade` in `dottalkpp/data/apps/HOUSE_Apps` names its title, database, menu
   and first screen, and every house app starts from its row the same way
@@ -30,6 +25,11 @@ version; the engine inside it keeps its own ("beta 1.e").
     without breaking the menu. A wrong id makes the checker print them all. A
     Target that is a caption, as in the first menu table, still works and gets a
     note.
+- Easier to read forms (owner's screenshot of the student app, 2026-12-24):
+  field names are no longer cut off at larger text sizes, and neither are the
+  buttons under them. A date without a display format of its own is shown and
+  typed as 2026-04-06, not 20260406. The key's box says in few words that it
+  can't be changed. All house apps get this.
 - Clearer row colors (owner 2026-12-24: the two shades were "very faded and
   hard to differentiate"): every second row of a grid is pale green, on the
   detail grids too, the selected row is also bold, and a box that cannot be
