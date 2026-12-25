@@ -1,0 +1,275 @@
+STAGED TEST. The conch lease pushed to its limits, on a throwaway store
+These are not natural events. A tester killed and paused the programs on purpose, at chosen moments.
+
+Date (UTC): 2026-12-25. Host: cloud container, Linux, g++ 13.3.0, PowerShell 7.5.4.
+Source: development @ d858d954. No source was changed, except for the one-line variant in D.
+Real parts: the conch server dottalk_bbsd over its socket, separate operating-system processes, the
+real clock, a real git repository, and the house functions Enter-Conch, Assert-ConchHeld and
+Release-Conch from tools/git/Assert-GitReady.ps1.
+Staged parts: four made-up members, a small landing script (below), the kill and pause signals, and in C
+a 3 second gap between the check and the commit so that the pause could be aimed. In all runs the
+programs share one git work tree and one staging area. The landing script does not call the
+staged-files guard Assert-StagedOnly.
+
+Results
+  A  The dead waiter was skipped after 60 s. Lease 1 ran out at its due time with two live programs in
+     the queue. The next live one got lease 2 in the same second, then the other got lease 3.
+     Side effect: the dead holder's staged file was swept into the next program's commit.
+  B  The holder woke after its lease had moved on, was told ERR EXPIRED, and wrote nothing more.
+     The same side effect: its staged file went into the other program's commit.
+  C  The holder woke and committed while the other program held lease 2. It also took that program's
+     staged file, and that program's own commit then failed. The conch did not prevent it.
+  D  Without the rule nobody got the conch. Both live programs waited 600 s and gave up.
+Runs A, B and C were first done with a 60 s lease, with the same results. Each case ran once per lease
+length.
+
+==== A. Holder killed, and the first in line killed too. Lease 900 s
+-- events, in UTC epoch seconds
+1798162890.312 holder ASKS
+1798162890.692 holder HAS lease 1
+1798162890.700 holder STAGED its file
+1798162891.011 first ASKS
+1798162891.583 second ASKS
+1798162892.162 third ASKS
+1798162892.478 TESTER KILLED holder (SIGKILL), which held the conch
+1798162892.478 TESTER KILLED first (SIGKILL), which was at the head of the line
+1798163795.407 second HAS lease 2
+1798163795.424 second STAGED its file
+1798163800.560 second CHECKED the conch: still held
+1798163800.782 second COMMITTED holder.txt second.txt (git exit 0)
+1798163800.943 second ENDS
+1798163826.088 third HAS lease 3
+1798163826.109 third STAGED its file
+1798163831.253 third CHECKED the conch: still held
+1798163831.502 third COMMITTED third.txt (git exit 0)
+1798163831.667 third ENDS
+-- the conch's own log (LOG ALL)
+OK LOG 12 event(s) of 12 matching
+id=1 ts=1798162890 key=git:ccode event=GRANT member=member.ai.staged.holder lease=1 session=STAGED-ps-2710-landing detail=STAGED TEST holder
+id=2 ts=1798162891 key=git:ccode event=QUEUE member=member.ai.staged.first lease=0 session=STAGED-ps-2797-landing detail=ticket 1: STAGED TEST first
+id=3 ts=1798162891 key=git:ccode event=QUEUE member=member.ai.staged.second lease=0 session=STAGED-ps-2859-landing detail=ticket 2: STAGED TEST second
+id=4 ts=1798162892 key=git:ccode event=QUEUE member=member.ai.staged.third lease=0 session=STAGED-ps-2893-landing detail=ticket 3: STAGED TEST third
+id=5 ts=1798162952 key=git:ccode event=SKIP member=member.ai.staged.first lease=0 session=STAGED-ps-2797-landing detail=stopped WAITing, ticket 1
+id=6 ts=1798163795 key=git:ccode event=EXPIRE member=member.ai.staged.holder lease=1 session=STAGED-ps-2710-landing detail=lease ran out (no RENEW)
+id=7 ts=1798163795 key=git:ccode event=GRANT member=member.ai.staged.second lease=2 session=STAGED-ps-2859-landing detail=STAGED TEST second
+id=8 ts=1798163800 key=git:ccode event=RENEW member=member.ai.staged.second lease=2 session=STAGED-ps-2859-landing
+id=9 ts=1798163800 key=git:ccode event=RELEASE member=member.ai.staged.second lease=2 session=STAGED-ps-2859-landing detail=done
+id=10 ts=1798163825 key=git:ccode event=GRANT member=member.ai.staged.third lease=3 session=STAGED-ps-2893-landing detail=STAGED TEST third
+id=11 ts=1798163831 key=git:ccode event=RENEW member=member.ai.staged.third lease=3 session=STAGED-ps-2893-landing
+id=12 ts=1798163831 key=git:ccode event=RELEASE member=member.ai.staged.third lease=3 session=STAGED-ps-2893-landing detail=done
+-- git, oldest first
+commit start (1798162888)
+commit second, lease 2 (1798163800)
+
+A	holder.txt
+A	second.txt
+commit third, lease 3 (1798163831)
+
+A	third.txt
+
+==== B. Holder paused before its last check. Lease 900 s
+-- events, in UTC epoch seconds
+1798162890.354 holder ASKS
+1798162890.736 holder HAS lease 1
+1798162890.745 holder STAGED its file
+1798162890.754 TESTER PAUSED holder (SIGSTOP)
+1798162891.040 first ASKS
+1798163795.109 first HAS lease 2
+1798163795.129 first STAGED its file
+1798163800.142 TESTER WOKE holder (SIGCONT)
+1798163800.440 holder STOPPED: STOP: lost the conch git:ccode (lease 1) before commit: ERR EXPIRED git:ccode lease=1 (TAKE again). Nothing more was written.
+1798163800.444 holder ENDS
+1798163840.269 first CHECKED the conch: still held
+1798163840.462 first COMMITTED first.txt holder.txt (git exit 0)
+1798163840.623 first ENDS
+-- the conch's own log (LOG ALL)
+OK LOG 6 event(s) of 6 matching
+id=1 ts=1798162890 key=git:ccode event=GRANT member=member.ai.staged.holder lease=1 session=STAGED-ps-2722-landing detail=STAGED TEST holder
+id=2 ts=1798162891 key=git:ccode event=QUEUE member=member.ai.staged.first lease=0 session=STAGED-ps-2809-landing detail=ticket 1: STAGED TEST first
+id=3 ts=1798163794 key=git:ccode event=EXPIRE member=member.ai.staged.holder lease=1 session=STAGED-ps-2722-landing detail=lease ran out (no RENEW)
+id=4 ts=1798163794 key=git:ccode event=GRANT member=member.ai.staged.first lease=2 session=STAGED-ps-2809-landing detail=STAGED TEST first
+id=5 ts=1798163840 key=git:ccode event=RENEW member=member.ai.staged.first lease=2 session=STAGED-ps-2809-landing
+id=6 ts=1798163840 key=git:ccode event=RELEASE member=member.ai.staged.first lease=2 session=STAGED-ps-2809-landing detail=done
+-- git, oldest first
+commit start (1798162888)
+commit first, lease 2 (1798163840)
+
+A	first.txt
+A	holder.txt
+
+==== C. Holder paused between its last check and the commit. Lease 900 s
+-- events, in UTC epoch seconds
+1798162890.406 holder ASKS
+1798162890.778 holder HAS lease 1
+1798162890.786 holder STAGED its file
+1798162891.903 holder CHECKED the conch: still held
+1798162891.904 TESTER PAUSED holder (SIGSTOP)
+1798162892.184 first ASKS
+1798163796.065 first HAS lease 2
+1798163796.086 first STAGED its file
+1798163801.100 TESTER WOKE holder (SIGCONT)
+1798163801.326 holder COMMITTED first.txt holder.txt (git exit 0)
+1798163801.482 holder ENDS
+1798163841.209 first CHECKED the conch: still held
+1798163841.233 first STOPPED: Program "git" ended with non-zero exit code: 1.
+1798163841.383 first ENDS
+-- the conch's own log (LOG ALL)
+OK LOG 7 event(s) of 7 matching
+id=1 ts=1798162890 key=git:ccode event=GRANT member=member.ai.staged.holder lease=1 session=STAGED-ps-2732-landing detail=STAGED TEST holder
+id=2 ts=1798162891 key=git:ccode event=RENEW member=member.ai.staged.holder lease=1 session=STAGED-ps-2732-landing
+id=3 ts=1798162892 key=git:ccode event=QUEUE member=member.ai.staged.first lease=0 session=STAGED-ps-2909-landing detail=ticket 1: STAGED TEST first
+id=4 ts=1798163795 key=git:ccode event=EXPIRE member=member.ai.staged.holder lease=1 session=STAGED-ps-2732-landing detail=lease ran out (no RENEW)
+id=5 ts=1798163795 key=git:ccode event=GRANT member=member.ai.staged.first lease=2 session=STAGED-ps-2909-landing detail=STAGED TEST first
+id=6 ts=1798163841 key=git:ccode event=RENEW member=member.ai.staged.first lease=2 session=STAGED-ps-2909-landing
+id=7 ts=1798163841 key=git:ccode event=RELEASE member=member.ai.staged.first lease=2 session=STAGED-ps-2909-landing detail=done
+-- git, oldest first
+commit start (1798162888)
+commit holder, lease 1 (1798163801)
+
+A	first.txt
+A	holder.txt
+
+==== D. Same as A, with the expiry rule removed. Lease 60 s, waiters give up after 600 s
+-- events, in UTC epoch seconds
+1798162890.280 holder ASKS
+1798162890.654 holder HAS lease 1
+1798162890.662 holder STAGED its file
+1798162890.953 first ASKS
+1798162891.488 second ASKS
+1798162892.045 third ASKS
+1798162892.336 TESTER KILLED holder (SIGKILL), which held the conch
+1798162892.337 TESTER KILLED first (SIGKILL), which was at the head of the line
+-- the conch's own log (LOG ALL)
+OK LOG 7 event(s) of 7 matching
+id=1 ts=1798162890 key=git:ccode event=GRANT member=member.ai.staged.holder lease=1 session=STAGED-ps-2709-landing detail=STAGED TEST holder
+id=2 ts=1798162891 key=git:ccode event=QUEUE member=member.ai.staged.first lease=0 session=STAGED-ps-2783-landing detail=ticket 1: STAGED TEST first
+id=3 ts=1798162891 key=git:ccode event=QUEUE member=member.ai.staged.second lease=0 session=STAGED-ps-2847-landing detail=ticket 2: STAGED TEST second
+id=4 ts=1798162892 key=git:ccode event=QUEUE member=member.ai.staged.third lease=0 session=STAGED-ps-2883-landing detail=ticket 3: STAGED TEST third
+id=5 ts=1798162952 key=git:ccode event=SKIP member=member.ai.staged.first lease=0 session=STAGED-ps-2783-landing detail=stopped WAITing, ticket 1
+id=6 ts=1798163494 key=git:ccode event=LEAVE member=member.ai.staged.second lease=0 session=STAGED-ps-2847-landing detail=ticket 2
+id=7 ts=1798163494 key=git:ccode event=LEAVE member=member.ai.staged.third lease=0 session=STAGED-ps-2883-landing detail=ticket 3
+-- git, oldest first
+commit start (1798162888)
+
+D's one changed line in src/bbs/conch_lease.cpp:
+  from:  if (k.lease.lease_no && k.lease.expires <= t) {
+  to:    if (false) {
+
+==== landing.ps1
+# One staged landing: take the conch, stage a file, work, re-check the conch, commit, give it back.
+# Uses the house functions from tools/git/Assert-GitReady.ps1 unchanged.
+param([string]$Tools, [string]$Repo, [string]$Name, [int]$Ttl, [int]$Work, [int]$Gap, [int]$Wait, [string]$Events)
+$ErrorActionPreference = 'Stop'
+. $Tools
+function Say([string]$What) {
+  $t = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() / 1000.0
+  [System.IO.File]::AppendAllText($Events, ('{0:F3} {1} {2}' -f $t, $Name, $What) + "`n")
+}
+Say 'ASKS'
+[void](Enter-Conch -Repo $Repo -Ttl $Ttl -WaitSeconds $Wait -RequireConch -Reason "STAGED TEST $Name")
+$lease = $global:X64ConchState.Lease
+Say "HAS lease $lease"
+try {
+  Set-Content -LiteralPath (Join-Path $Repo "$Name.txt") -Value "written by $Name under lease $lease"
+  & git -C $Repo add "$Name.txt"
+  Say 'STAGED its file'
+  Start-Sleep -Seconds $Work
+  Assert-ConchHeld -Before 'commit'
+  Say 'CHECKED the conch: still held'
+  if ($Gap) { Start-Sleep -Seconds $Gap }
+  & git -C $Repo commit -q -m "$Name, lease $lease"
+  Say "COMMITTED $((& git -C $Repo show --name-only --format= HEAD) -join ' ') (git exit $LASTEXITCODE)"
+} catch {
+  Say "STOPPED: $($_.Exception.Message)"
+} finally {
+  Release-Conch
+  Say 'ENDS'
+}
+
+==== run.py
+#!/usr/bin/env python3
+"""Staged extremes for the conch: real daemon, real processes, real git, real clock."""
+import os, pathlib, shutil, signal, subprocess, sys, time
+HERE = pathlib.Path(__file__).resolve().parent
+PWSH, TOOLS = "/tmp/pw/ps/pwsh", "/root/lane-wt/tools/git/Assert-GitReady.ps1"
+mode, exe, ttl, port, wait = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4], int(sys.argv[5])
+W = HERE / f"run_{mode}_{exe}_{ttl}"
+shutil.rmtree(W, ignore_errors=True); W.mkdir()
+EV = W / "events.txt"; EV.touch()
+subprocess.run([HERE / "setup", W / "data", W / "state"], check=True, stdout=subprocess.DEVNULL)
+repo = W / "repo"; subprocess.run(["git", "init", "-q", repo], check=True)
+for k, v in (("user.name", "staged"), ("user.email", "staged@example.invalid")):
+    subprocess.run(["git", "-C", repo, "config", k, v], check=True)
+subprocess.run(["git", "-C", repo, "commit", "-q", "--allow-empty", "-m", "start"], check=True)
+daemon = subprocess.Popen([HERE / exe, "--data", W / "data", "--port", port], stdout=open(W / "daemon.log", "w"), stderr=subprocess.STDOUT)
+time.sleep(1.5)
+def say(t):
+    with open(EV, "a") as f: f.write(f"{time.time():.3f} TESTER {t}\n")
+def start(name, work, gap=0):
+    env = dict(os.environ, X64BASE_CONCH_MEMBER=f"member.ai.staged.{name}", X64BASE_BBS_STATE=str(W / "state"),
+               DOTTALK_BBS_PORT=port, X64BASE_CONCH_KEY="git:ccode", COMPUTERNAME="STAGED")
+    env.pop("X64BASE_CONCH_HELD", None)
+    return subprocess.Popen([PWSH, "-NoProfile", "-File", HERE / "landing.ps1", "-Tools", TOOLS, "-Repo", repo, "-Name", name,
+        "-Ttl", str(ttl), "-Work", str(work), "-Gap", str(gap), "-Wait", str(wait), "-Events", EV],
+        env=env, stdout=open(W / f"{name}.log", "w"), stderr=subprocess.STDOUT)
+def until(text, limit):
+    end = time.time() + limit
+    while time.time() < end:
+        if text in EV.read_text(): return True
+        time.sleep(0.02)
+    say(f"gave up waiting for: {text}"); return False
+def until_log(name, text, limit):
+    end = time.time() + limit
+    while time.time() < end:
+        if text in (W / f"{name}.log").read_text(): return True
+        time.sleep(0.05)
+    return False
+try:
+    if mode == "killed":
+        h = start("holder", 100000); until("holder STAGED", 60)
+        ps = []
+        for n in ("first", "second", "third"):
+            ps.append(start(n, 5)); assert until_log(n, "queued at position", 60)
+        h.kill(); say("KILLED holder (SIGKILL), which held the conch")
+        ps[0].kill(); say("KILLED first (SIGKILL), which was at the head of the line")
+        for p in ps[1:]: p.wait(timeout=ttl + wait + 300)
+    else:
+        early = mode == "paused_before_check"
+        h = start("holder", 3 if early else 1, 0 if early else 3)
+        until("holder STAGED" if early else "holder CHECKED", 60)
+        h.send_signal(signal.SIGSTOP); say("PAUSED holder (SIGSTOP)")
+        p = start("first", 45)
+        if until("first STAGED", ttl + 200):
+            time.sleep(5); h.send_signal(signal.SIGCONT); say("WOKE holder (SIGCONT)")
+        h.wait(timeout=120); p.wait(timeout=300)
+finally:
+    daemon.terminate(); daemon.wait()
+    for n in ("holder", "first", "second", "third"): subprocess.run(["pkill", "-KILL", "-f", f"{HERE}/landing.ps1 .*-Name {n} .*{W}/"])
+with open(W / "git.txt", "w") as f:
+    subprocess.run(["git", "-C", repo, "log", "--reverse", "--name-status", "--format=commit %s (%ct)"], stdout=f)
+print(EV.read_text()); print((W / "git.txt").read_text())
+
+==== setup.cpp (makes the throwaway members)
+// Throwaway identity store: four staged members with conch.take, one token file each.
+#include "identity/identity_admin.hpp"
+#include "identity/identity_bootstrap.hpp"
+#include "common/path_state.hpp"
+#include <fstream>
+#include <iostream>
+using namespace dottalk::identity;
+int main(int, char** v) {
+    namespace fs = std::filesystem;
+    fs::create_directories(fs::path(v[1])); fs::create_directories(fs::path(v[2]) / "tokens");
+    dottalk::paths::set_slot(dottalk::paths::Slot::DATA, fs::path(v[1]));
+    (void)identity_store();
+    set_acting_member("member.derald");
+    auto r = set_password("member.derald", "throwaway-store-only"); std::cout << r.message << "\n";
+    r = login("member.derald", "throwaway-store-only"); std::cout << r.message << "\n";
+    for (const char* n : {"holder", "first", "second", "third"}) {
+        const std::string m = std::string("member.ai.staged.") + n;
+        r = admit_member(m, MemberKind::AI, RoleId{6}); if (!r.ok) { std::cout << r.message << "\n"; return 1; }
+        std::string tok; r = issue_token(m, tok); if (!r.ok) { std::cout << r.message << "\n"; return 1; }
+        std::ofstream(fs::path(v[2]) / "tokens" / (m + ".token")) << tok;
+    }
+    std::cout << "4 members ready\n";
+}
