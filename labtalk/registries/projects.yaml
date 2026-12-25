@@ -80,6 +80,7 @@ projects:
       - docs/contracts/X64BASE_SQLD_SERVER_V1.md
       - docs/contracts/X64BASE_XWP_V1.md
       - docs/contracts/X64BASE_XWP_V1_VECTORS.txt
+      - docs/maintenance/lanes/jdbc_driver/X64BASE_JDBC_CODEX_HANDOFF_V1.md
     notes: >-
       Owner 2026-12-12: scope a JDBC lane, design only. Recommended: own
       pure-Java Type 4 driver (bindings/jdbc) over a small binary protocol
@@ -92,7 +93,8 @@ projects:
       sub-rulings N-a..N-e and S-a..S-g APPROVED 2026-12-12 as recommended
       (process per connection; Universal FOSS Exception on the jar). J0
       drafted 2026-12-12: XWP 1.0 spec + golden frames (tools/jdbc/xwp_vectors.py). Background; ODBC
-      keeps priority. No code. 2026-12-14: the ODBC-on-Linux lane (AIF-203) comes first;
+      keeps priority. The server is built (XWP 1.4); the Java driver was handed to
+      Codex 2026-12-24, no code yet. 2026-12-14: the ODBC-on-Linux lane (AIF-203) comes first;
       its L1 creates x64base_session, which J1 builds on (JDBC branches off
       after L1).
   - id: project.x64base.mainframe
