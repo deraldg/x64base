@@ -179,6 +179,21 @@ int main(int argc, char** argv) {
         check(std::string(frame->GetStatusBar()->GetStatusText().utf8_str()) == "slot 2 rec 2",
               "a row click reports the NEW cursor and its record");
 
+        // Row colors: every second row banded, the selected row bold.
+        const auto bold = [&](long r) { const wxFont f = grid->GetItemFont(r); return f.IsOk() && f.GetWeight() >= wxFONTWEIGHT_BOLD; };
+        const auto idle = [&] { wxIdleEvent e; e.SetEventObject(grid); grid->GetEventHandler()->ProcessEvent(e); };
+        const wxColour band = uidef::grid::band_colour(), ground = wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOX);
+        check(grid->GetItemBackgroundColour(1) == band && grid->GetItemBackgroundColour(0) != band &&
+              grid->GetItemBackgroundColour(2) != band, "rows alternate: the second is banded, its neighbors are not");
+        check(std::abs(band.Red() - ground.Red()) >= 24 && uidef::grid::locked_colour() != band,
+              "the band stands off the list's own color, and is not a locked box's");
+        idle();
+        check(bold(1) && !bold(0), "the selected row is bold");
+        grid->SetItemState(1, 0, wxLIST_STATE_SELECTED);
+        grid->SetItemState(2, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
+        idle();
+        check(bold(2) && !bold(1), "and only that one, when the selection moves");
+
         // Rebinding back to slot 1 shrinks the columns again.
         uidef::grid::rebind(grid, data.cursor("", 1, ""));
         check(grid->GetColumnCount() == 2 && heading(grid, 1) == "Customer",
