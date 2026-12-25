@@ -1,0 +1,125 @@
+// @dottalk.file v1
+// subsystem: gui
+// layer: gui
+// owns: what every page shares: the menu's commands, the dialogs, the text size and the status bar
+// project: project.x64base.gui
+// lane: AIF-201
+// owner: member.derald
+// status: experimental
+'use client';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { MenuBar } from './MenuBar.jsx';
+import { TableList } from './TableList.jsx';
+
+const SIZES = [80, 90, 100, 110, 125, 150, 175, 200];   // percent
+const SIZE_KEY = 'x64base-web.text-size';
+// Keys the browser has its own good use for. They still do what the menu says.
+const BROWSER_KEYS = new Set(['view.text_larger', 'view.text_smaller', 'view.text_normal']);
+
+const Context = createContext(null);
+/** { setRow(cells | null), setPlace(text) }: a page tells the frame what is selected. */
+export const useShell = () => useContext(Context);
+
+const items = (list) => list.flatMap((i) => (i.under ? items(i.under) : i));
+// 'Ctrl+Shift+O', from the menu table or from a key press.
+const keyOf = (e) => (e.ctrlKey || e.metaKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + e.key.toUpperCase();
+
+function Dialog({ title, onClose, children }) {
+  const box = useRef(null);
+  useEffect(() => { box.current.showModal(); }, []);
+  return (
+    <dialog ref={box} onClose={onClose} aria-labelledby="dialog-title" onClick={(e) => { if (e.target === box.current) box.current.close(); }}>
+      <div>
+        <h2 id="dialog-title">{title}</h2>
+        {children}
+        <button type="button" onClick={() => box.current.close()}>Close</button>
+      </div>
+    </dialog>
+  );
+}
+
+export function Shell({ app, children }) {
+  const router = useRouter();
+  const [hint, setHint] = useState('');
+  const [place, setPlace] = useState('');
+  const [dialog, setDialog] = useState('');   // 'open', 'about' or 'menu'
+  const [size, setSize] = useState(100);
+  const row = useRef(null);
+  const setRow = useCallback((cells) => { row.current = cells; }, []);
+  const shell = useMemo(() => ({ setRow, setPlace }), [setRow]);
+  const close = useCallback(() => setDialog(''), []);
+
+  useEffect(() => {
+    const kept = Number(localStorage.getItem(SIZE_KEY));
+    if (SIZES.includes(kept)) setSize(kept);
+  }, []);
+  useEffect(() => { document.documentElement.style.fontSize = `${size}%`; }, [size]);
+
+  const resize = (to) => { setSize(to); localStorage.setItem(SIZE_KEY, to); };
+  const copyRow = async () => {
+    if (!row.current) return setHint('Click a row first, then copy it.');
+    try {
+      await navigator.clipboard.writeText(row.current.map((text) => text.trim()).join('\t'));
+      setHint('The row is on the clipboard.');
+    } catch { setHint('The browser did not allow copying.'); }
+  };
+  const run = ({ action, target }) => {
+    const step = SIZES.indexOf(size);
+    switch (action) {
+      case 'file.open_table': return setDialog('open');
+      case 'open.table': return router.push(`/tables/${encodeURIComponent(target)}`);
+      case 'edit.copy': return copyRow();
+      case 'view.text_larger': return resize(SIZES[Math.min(step + 1, SIZES.length - 1)]);
+      case 'view.text_smaller': return resize(SIZES[Math.max(step - 1, 0)]);
+      case 'view.text_normal': return resize(100);
+      case 'help.about': return setDialog('about');
+      case 'help.menu': return setDialog('menu');
+    }
+  };
+
+  const latest = useRef(run);
+  useEffect(() => { latest.current = run; });
+  useEffect(() => {
+    const keys = new Map(items(app.bar).filter((i) => i.shortcut && !i.why && !BROWSER_KEYS.has(i.action)).map((i) => [i.shortcut.toUpperCase(), i]));
+    const onKeyDown = (e) => {
+      const item = keys.get(keyOf(e).toUpperCase());
+      if (!item || document.querySelector('dialog[open]')) return;
+      // Copy means the marked text when there is some, or when typing.
+      if (item.action === 'edit.copy' && (String(getSelection()) || e.target.matches('input') || !row.current)) return;
+      e.preventDefault();
+      latest.current(item);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [app.bar]);
+
+  return (
+    <Context value={shell}>
+      <header>
+        {app.bar.length > 0 && <MenuBar bar={app.bar} run={run} setHint={setHint} />}
+        <Link href="/">{app.title}</Link>
+      </header>
+      <main>{children}</main>
+      <footer>
+        <span role="status">{hint}</span>
+        <span>{place}</span>
+      </footer>
+      {dialog === 'open' && <Dialog title="Open a table" onClose={close}><TableList tables={app.tables} onOpen={close} /></Dialog>}
+      {dialog === 'about' && (
+        <Dialog title={`About ${app.title}`} onClose={close}>
+          {app.about && <p>{app.about}</p>}
+          <p>This web page only reads. The desktop app can change the data.</p>
+          <p>Database server: {app.server}</p>
+        </Dialog>
+      )}
+      {dialog === 'menu' && (
+        <Dialog title="About this menu" onClose={close}>
+          <p>This menu is the table <Link href={`/tables/${encodeURIComponent(app.menuTable)}`} onClick={close}>{app.menuTable}</Link>, the same one the desktop app reads. Change its rows and reload this page to change the menu.</p>
+          {app.problems.length > 0 && <><p>Rows to fix:</p><ul>{app.problems.map((p) => <li key={p}>{p}</li>)}</ul></>}
+        </Dialog>
+      )}
+    </Context>
+  );
+}
