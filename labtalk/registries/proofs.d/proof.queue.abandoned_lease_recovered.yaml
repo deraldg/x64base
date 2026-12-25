@@ -1,0 +1,16 @@
+id: proof.queue.abandoned_lease_recovered
+label: A conch lease nobody gave back ended by itself, and the next program got its turn
+state: runtime_observed
+source: labtalk/proofs/runs/20261224_queue_abandoned_lease_recovered.txt
+item_id: src/bbs/conch_lease.cpp
+return_code: 0
+related:
+- docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md
+- labtalk/philosophy/COMPUTER_FUNDAMENTALS_THESIS_LEDGER_V0.md
+notes: 'Real event on Grimwood (Windows), 2026-12-15 UTC, SYSCONLOG rows 428 to 435: lease 135 was last
+  renewed at 07:57:34 and never given back; at 08:49:53 another program asked, 135 was marked expired and
+  136 was granted in the same second, with no BREAK. Replay on Linux, in memory: the shipped code grants
+  the second request; with the expiry rule removed it is queued behind the dead lease. NOT shown: why the
+  first program never gave the lease back; a program already waiting when a lease runs out; two different
+  members (both programs used member.ai.claude.cowork); a holder that is slow but still working. This is
+  the only expiry on git:ccode in the log up to 2026-12-24. The conch is advisory: git does not check it.'

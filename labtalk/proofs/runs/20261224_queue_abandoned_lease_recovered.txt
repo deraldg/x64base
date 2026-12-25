@@ -1,0 +1,88 @@
+A lease nobody gave back ended by itself, and the next program got the conch
+
+== Part 1. The real event, from the conch's own table
+Host: Grimwood (Windows). Read by the owner on 2026-12-24 (Pacific), engine 05eaf9ca, built Dec 24 2026 11:20:56.
+Command: .\datarun.ps1 -CommandLines 'SETPATH DBF metadata/bbs','USE SYSCONLOG','SQLSEL SELECT ID, TS, CKEY,
+  EVENT, MEMBER, SESSION, LEASENO, DETAIL FROM SYSCONLOG WHERE ID >= 400 AND ID <= 460 ORDER BY ID'
+EXCERPT: 8 of 61 rows, copied unchanged. No BREAK and no QUEUE row is among the 61.
+
+ID | TS | CKEY | EVENT | MEMBER | SESSION | LEASENO | DETAIL
+428 | 1797321379 | git:ccode | GRANT | member.ai.claude.cowork | GRIMWOOD-ps-36368-New-LanePR | 135 | New-LanePR claude/project-thread-dn83uf
+429 | 1797321388 | git:ccode | RENEW | member.ai.claude.cowork | GRIMWOOD-ps-36368-New-LanePR | 135 |
+430 | 1797321454 | git:ccode | RENEW | member.ai.claude.cowork | GRIMWOOD-ps-36368-New-LanePR | 135 |
+431 | 1797324593 | git:ccode | EXPIRE | member.ai.claude.cowork | GRIMWOOD-ps-36368-New-LanePR | 135 | lease ran out (no RENEW)
+432 | 1797324593 | git:ccode | GRANT | member.ai.claude.cowork | GRIMWOOD-ps-76832-New-LanePR | 136 | New-LanePR claude/project-thread-dn83uf
+433 | 1797324597 | git:ccode | RENEW | member.ai.claude.cowork | GRIMWOOD-ps-76832-New-LanePR | 136 |
+434 | 1797324646 | git:ccode | RENEW | member.ai.claude.cowork | GRIMWOOD-ps-76832-New-LanePR | 136 |
+435 | 1797324660 | git:ccode | RELEASE | member.ai.claude.cowork | GRIMWOOD-ps-76832-New-LanePR | 136 | done
+
+Times worked out from TS (UTC epoch seconds; 2026-12-15 UTC, the evening of 2026-12-14 Pacific):
+  07:56:19  lease 135 granted
+  07:57:34  lease 135 renewed for the last time; at the default 900 s it was due at 08:12:34
+  08:49:53  EXPIRE of 135 and GRANT of 136, in the same second
+  08:51:00  lease 136 given back
+The conch notices an expired lease when the next request arrives, so EXPIRE carries the time of the
+request (37 min 19 s after the due time), not the time the lease ran out.
+
+Two different landings, from GitHub: pull request 233 was opened at 07:59:03 and pull request 234 at
+08:50:57, both from claude/project-thread-dn83uf. They match the two leases by time and branch.
+
+A query for every EXPIRE event on git:ccode returned this one row out of 1612 non-RENEW events.
+
+== Part 2. The same requests, with the rule and without it
+Host: cloud container, Linux, g++ (Ubuntu 13.3.0), 2026-12-25 UTC. Source: development @ f806f31f.
+Method: the program below sends the logged requests to ConchBoard at the logged times, in memory only
+(no tables, no daemon). It was linked twice: with src/bbs/conch_lease.cpp as it is, and with a scratch
+copy in which one condition is changed. Unused table functions were left unresolved at link time.
+Lease numbers start at 1 here, so lease 1 stands for 135 and lease 2 for 136.
+  changed:  if (k.lease.lease_no && k.lease.expires <= t) {      // rule 3: expiry frees it
+  to:       if (false) {
+
+-- as shipped
+1797321379  TAKE git:ccode TTL 900 AS GRIMWOOD-ps-36368-New-LanePR
+            OK GRANTED git:ccode lease=1 expires_in=900 renew_every=300
+1797321388  RENEW git:ccode 1
+            OK RENEWED git:ccode lease=1 expires_in=900
+1797321454  RENEW git:ccode 1
+            OK RENEWED git:ccode lease=1 expires_in=900
+1797324593  TAKE git:ccode TTL 900 AS GRIMWOOD-ps-76832-New-LanePR
+            OK GRANTED git:ccode lease=2 expires_in=900 renew_every=300
+1797324593  STATUS git:ccode
+            OK STATUS 1 key(s)
+            git:ccode HELD holder=member.ai.claude.cowork session=GRIMWOOD-ps-76832-New-LanePR lease=2 expires_in=900 queue=0
+
+-- with expiry removed (the huge expires_in is a past due time printed as an unsigned number)
+1797321379  TAKE git:ccode TTL 900 AS GRIMWOOD-ps-36368-New-LanePR
+            OK GRANTED git:ccode lease=1 expires_in=900 renew_every=300
+1797321388  RENEW git:ccode 1
+            OK RENEWED git:ccode lease=1 expires_in=900
+1797321454  RENEW git:ccode 1
+            OK RENEWED git:ccode lease=1 expires_in=900
+1797324593  TAKE git:ccode TTL 900 AS GRIMWOOD-ps-76832-New-LanePR
+            OK QUEUED git:ccode ticket=1 position=1 holder=member.ai.claude.cowork expires_in=0 wait_every=60
+1797324593  STATUS git:ccode
+            OK STATUS 1 key(s)
+            git:ccode HELD holder=member.ai.claude.cowork session=GRIMWOOD-ps-36368-New-LanePR lease=1 expires_in=18446744073709549377 queue=1
+
+-- the program
+// Replays the Grimwood SYSCONLOG rows #428-#435 (git:ccode, 2026-12-15 UTC) against the shipped
+// ConchBoard in memory only (no tables). The clock is set to the logged times.
+#include "bbs/conch_lease.hpp"
+#include <iostream>
+#include <string>
+#include <vector>
+int main() {
+    std::uint64_t T = 0;
+    dottalk::bbs::conch::ConchBoard b("", [&] { return T; });
+    const std::string M = "member.ai.claude.cowork";
+    auto go = [&](std::uint64_t t, const std::string& c) {
+        T = t;
+        std::cout << t << "  " << c << "\n";
+        for (const auto& l : b.handle(M, c)) std::cout << "            " << l << "\n";
+    };
+    go(1797321379, "TAKE git:ccode TTL 900 AS GRIMWOOD-ps-36368-New-LanePR");
+    go(1797321388, "RENEW git:ccode 1");
+    go(1797321454, "RENEW git:ccode 1");
+    go(1797324593, "TAKE git:ccode TTL 900 AS GRIMWOOD-ps-76832-New-LanePR");
+    go(1797324593, "STATUS git:ccode");
+}
