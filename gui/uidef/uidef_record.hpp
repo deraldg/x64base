@@ -143,8 +143,10 @@ wxPanel* buttons(Form& f, wxWindow* parent);
 void start(Form& f, wxWindow* body);
 
 // What a menu does to the record of a designed form (uidef_menu.cpp), as
-// uidef::grid::act does to a list. can_act: this window has such a record.
+// uidef::grid::act does to a list. can_act: this window has such a record, and
+// for Commit and RollBack something to write or drop.
 bool can_act(wxWindow* top);
+bool can_act(wxWindow* top, uidef::grid::Do what);
 void act(wxWindow* top, uidef::grid::Do what);
 
 // Drop every form's cursor; before the provider shuts down.

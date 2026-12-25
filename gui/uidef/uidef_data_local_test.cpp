@@ -217,6 +217,8 @@ int main() {
                 check(f.text.rfind("Changed", 0) == 0, "reading the cell again gives the staged value: " + f.text);
                 said = data.edit_finish(t.slot, true);
                 check(shows(5) == "Changed" && data.staged(t.slot).here == 0 && eng.currentArea() == 0, "Commit writes it: " + said);
+                check(data.edit_finish(t.slot, true) == "There is nothing to commit." &&
+                      data.edit_finish(t.slot, false) == "There is nothing to roll back.", "with nothing staged it says so and does nothing");
                 const auto gone = data.row_delete_begin(t.slot, 6);
                 check(gone.editable && data.row_delete(t.slot, gone).empty() && data.staged(t.slot).here == 1 &&
                       eng.currentArea() == 0, "a delete is staged: " + gone.error + gone.reason);

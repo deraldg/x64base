@@ -115,6 +115,10 @@ struct EditField {
 // other windows but in the same transaction (one connection has one), so a
 // Commit or Roll back here takes them along.
 struct Staged { int here = 0, elsewhere = 0; };
+// What edit_finish() says when nothing is staged; it then does nothing.
+inline const char* nothing_to(bool commit) {
+    return commit ? "There is nothing to commit." : "There is nothing to roll back.";
+}
 
 // A new row's form (DQ-0047): the fields the user fills, in grid order, and the
 // key the server mints. error or reason says why rows cannot be added here.

@@ -332,6 +332,8 @@ public:
             delete_ = button("Delete row", [this] { act(uidef::grid::Do::Delete); });
             commit_ = button("Commit edits", [this] { act(uidef::grid::Do::Commit); });
             rollback_ = button("Roll back", [this] { act(uidef::grid::Do::RollBack); });
+            commit_->Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent& e) { e.Enable(!adding_ && can_act(uidef::grid::Do::Commit)); });
+            rollback_->Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent& e) { e.Enable(can_act(uidef::grid::Do::RollBack)); });
         }
         panel->SetSizer(rows);
     }
@@ -363,6 +365,7 @@ public:
             const std::string said = data_.edit_finish(slot_, what == Do::Commit);
             read(at_);
             boxes_.say(said);
+            boxes_.focus_first();   // the button just pressed is grey now; the keys go on working
             return;
         }
         }
@@ -370,6 +373,12 @@ public:
 
     bool on(wxWindow* top) const { return top == frame_ && cursor_; }
     bool can_act() const { return edit_; }
+    bool can_act(uidef::grid::Do what) const {
+        if (!edit_ || !cursor_) return false;
+        if (adding_ || (what != uidef::grid::Do::Commit && what != uidef::grid::Do::RollBack)) return true;
+        const auto n = data_.staged(slot_);
+        return n.here || n.elsewhere || boxes_.typed();
+    }
     void drop() { cursor_.reset(); }
     wxFrame* frame() const { return frame_; }
 
@@ -484,7 +493,6 @@ private:
         rollback_->SetLabel("Roll back");
         add_->Enable();
         delete_->Enable(row() != nullptr);
-        commit_->Enable();
     }
 
     void begin_new() {
@@ -494,7 +502,7 @@ private:
         adding_ = true;
         add_->SetLabel("Save row");
         rollback_->SetLabel("Cancel");
-        for (wxButton* b : {first_, previous_, next_, last_, delete_, commit_}) b->Disable();
+        for (wxButton* b : {first_, previous_, next_, last_, delete_}) b->Disable();
         boxes_.begin_new(fresh);
         frame_->SetStatusText(text(table_) + "  New row: Save row writes it, Cancel drops it");
     }
@@ -676,6 +684,7 @@ wxPanel* buttons(Form& f, wxWindow* parent) {
 void start(Form& f, wxWindow* body) { f.start(body); }
 
 bool can_act(wxWindow* top) { const Form* f = of(top); return f && f->can_act(); }
+bool can_act(wxWindow* top, uidef::grid::Do what) { const Form* f = of(top); return f && f->can_act(what); }
 void act(wxWindow* top, uidef::grid::Do what) { if (Form* f = of(top)) f->act(what); }
 
 void clear() { for (const auto& f : g_forms) f->drop(); }

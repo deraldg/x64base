@@ -7,6 +7,9 @@ version; the engine inside it keeps its own ("beta 1.e").
 
 ## Unreleased (version not bumped yet)
 
+- Commit edits and Roll back, the buttons and the menu items, are grey until there
+  is a change to write or drop (owner 2026-12-25: the student app "rolls back when
+  there is nothing to roll back"). All house apps get this.
 - Six reports are live (owner "yes" 2026-12-24): Open sales orders, Available
   stock, Reorder alert, Trial balance, Work order status and BOM explosion. Each
   is worked out from the tables when its tab is shown and when you come back to

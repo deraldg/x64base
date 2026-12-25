@@ -105,7 +105,15 @@ struct Edit {
     int col = -1;
     int guess = -1;
     std::function<void()> changed;   // on_edited
+    std::function<bool()> typed;
 };
+// Something for Commit edits to write and Roll back to drop.
+bool has_changes(const Edit& e) {
+    if (e.typed && e.typed()) return true;
+    if (!g_data.count(e.grid)) return false;   // its window is closing
+    const auto n = e.data->staged(e.slot);
+    return n.here || n.elsewhere;
+}
 std::vector<std::unique_ptr<Edit>> g_edits;
 
 // What each grid shows besides its rows (DQ-0134): leading columns, the page
@@ -272,6 +280,7 @@ void edit_finish(Edit& e, bool commit) {
     const long keep = e.grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
     edit_refill(e, keep);
     edit_say(e.grid, said);
+    e.grid->SetFocus();   // the button just pressed is grey now; the keys go on working
 }
 
 // DQ-0047: delete the selected row (staged) after a confirmation.
@@ -385,6 +394,11 @@ wxListCtrl* copy_from(wxWindow* top) {
 } // namespace
 
 bool can_act(wxWindow* top) { return !edits_on_screen(top).empty(); }
+bool can_act(wxWindow* top, Do what) {
+    const auto all = edits_on_screen(top);
+    if (what != Do::Commit && what != Do::RollBack) return !all.empty();
+    return std::any_of(all.begin(), all.end(), [](const Edit* e) { return has_changes(*e); });
+}
 
 void act(wxWindow* top, Do what) {
     const auto all = edits_on_screen(top);
@@ -869,6 +883,8 @@ void edit_wire(wxListCtrl* grid, Cursor& s, int slot, int rows,
     });
     if (commit) commit->Bind(wxEVT_BUTTON, [e](wxCommandEvent&) { edit_finish(*e, true); });
     if (rollback) rollback->Bind(wxEVT_BUTTON, [e](wxCommandEvent&) { edit_finish(*e, false); });
+    for (wxButton* b : {commit, rollback})
+        if (b) b->Bind(wxEVT_UPDATE_UI, [e](wxUpdateUIEvent& ev) { ev.Enable(has_changes(*e)); });
     if (add) add->Bind(wxEVT_BUTTON, [e](wxCommandEvent&) { row_add(*e); });
     if (del) del->Bind(wxEVT_BUTTON, [e](wxCommandEvent&) { row_delete(*e); });
     // Owner 2026-12-17: refreshing is automatic, not a button. Besides the
@@ -889,8 +905,8 @@ void edit_wire(wxListCtrl* grid, Cursor& s, int slot, int rows,
         });
 }
 
-void on_edited(wxListCtrl* grid, std::function<void()> changed) {
-    for (auto& e : g_edits) if (e->grid == grid) e->changed = changed;
+void on_edited(wxListCtrl* grid, std::function<void()> changed, std::function<bool()> typed) {
+    for (auto& e : g_edits) if (e->grid == grid) { e->changed = changed; e->typed = typed; }
 }
 
 Cursor& bind(wxListCtrl* grid, std::unique_ptr<Cursor> cursor, std::size_t max_rows,

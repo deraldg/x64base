@@ -174,6 +174,13 @@ void press(wxButton* b) {
     e.SetEventObject(b);
     b->GetEventHandler()->ProcessEvent(e);
 }
+// Whether wx would show this button ready now (it asks each one when idle).
+bool ready(wxButton* b) {
+    wxUpdateUIEvent ask(b->GetId());
+    ask.SetEventObject(b);
+    b->GetEventHandler()->ProcessEvent(ask);
+    return ask.GetSetEnabled() && ask.GetEnabled();
+}
 void pick_row(wxListCtrl* g, long row) {
     g->SetItemState(row, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
     wxListEvent e(wxEVT_LIST_ITEM_SELECTED, g->GetId());
@@ -262,7 +269,11 @@ int main(int argc, char** argv) {
             else {
                 check(p->GetValue() == "1234.5", "in the box: the stored value, not the formatted one");
                 check(go_to(n) && value(form, "PRICE") == " 1,234.50" && data.stages == 0, "leaving it unchanged stages nothing");
+                check(!ready(button(form, "Commit edits")) && !ready(button(form, "Roll back")) &&
+                      !uidef::grid::can_act(form, uidef::grid::Do::Commit) && uidef::grid::can_act(form, uidef::grid::Do::Add),
+                      "with nothing changed, Commit edits and Roll back are grey");
                 go_to(p); p->ChangeValue("99");
+                check(ready(button(form, "Commit edits")) && ready(button(form, "Roll back")), "typing makes them ready");
                 check(go_to(n) && g_staged["1 PRICE"] == "99" && g_written.empty(), "leaving a changed box stages it");
                 check(value(form, "PRICE") == "    99.00" && form->GetStatusBar()->GetStatusText().Contains("1 change(s)"),
                       "the form shows it and says it is not written: '" + value(form, "PRICE") + "'");
@@ -295,6 +306,7 @@ int main(int argc, char** argv) {
                 press(button(form, "Commit edits")); settle_events();
                 check(g_staged.empty() && g_written["1 PRICE"] == "77" && g_written["3 PRICE"] == "5",
                       "Commit edits stages what is being typed, then writes it all");
+                check(!ready(button(form, "Commit edits")) && !ready(button(form, "Roll back")), "and they are grey again");
 
                 // Closing with a change not written asks.
                 go_to(n); n->ChangeValue("a\nb");

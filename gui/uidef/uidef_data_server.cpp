@@ -578,7 +578,7 @@ std::string ServerProvider::why_untouched(const Begun& b, const std::string& ver
 
 std::string ServerProvider::edit_finish(int, bool commit) {
     if (!ensure()) return error_;
-    if (staged_ == 0) return "Nothing is staged.";
+    if (staged_ == 0) return uidef::data::nothing_to(commit);
     const int n = staged_;
     const auto r = client_.txn(commit ? xwp::Txn::Commit : xwp::Txn::Rollback);
     staged_ = 0; staged_by_.clear();

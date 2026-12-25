@@ -118,7 +118,7 @@ Actions standard_actions(wxFrame* frame, uidef::data::Provider& data, const App&
                           if (uidef::grid::can_act(frame)) uidef::grid::act(frame, what);
                           else uidef::record::act(frame, what);
                       },
-                      [frame] { return uidef::grid::can_act(frame) || uidef::record::can_act(frame); }, {}};
+                      [frame, what] { return uidef::grid::can_act(frame) ? uidef::grid::can_act(frame, what) : uidef::record::can_act(frame, what); }, {}};
     };
     const auto letters = [frame](int step) {
         return Action{[frame, step](const std::string&) { uidef_text::step(frame, step); }, {}, {}};

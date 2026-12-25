@@ -205,7 +205,8 @@ Over the server, "status" is row N / M of the result (contract section 9b).
 
 Customers, Sales orders and Items are editable (`EDITABLE` in
 `author_cascade.py`); every other grid is read-only. Double-click a cell (or
-F2) to stage a value; **Commit edits** and **Roll back** are the engine's COMMIT
+F2) to stage a value; **Commit edits** and **Roll back**
+(grey until something is staged or being typed) are the engine's COMMIT
 and ROLLBACK (`dottalkpp/data/systems/cascade_erp/README.md`).
 
 - Local mode uses the Workbench's staged-edit path (commit 276d0ae40).
