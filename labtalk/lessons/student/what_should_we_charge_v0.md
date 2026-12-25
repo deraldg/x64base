@@ -202,13 +202,26 @@ All read on 2026-12-25. They are cited for their prices only. None of these busi
 this lesson or in the fictional company.
 
 1. Willie Boats, *Drift Boat Pricing*, "updated 01/22":
-   <https://www.willieboats.com/wp-content/uploads/2015/07/Drift-Boat-Pricing-1-22-a.pdf>
+   <https://www.willieboats.com/wp-content/uploads/2015/07/Drift-Boat-Pricing-1-22-a.pdf>.
+   Found by Grok, which cited it for a boat price. Claude read the trailer prices in it.
 2. Coos Bay Marine, listing of a 2024 galvanized 14 x 48 drift boat trailer. The copy we read has no date:
-   <https://boats.iboats.com/2024-rd-baker-trailers-14x48db-48/2347874.html>
+   <https://boats.iboats.com/2024-rd-baker-trailers-14x48db-48/2347874.html>.
+   Found by Claude.
 3. Koffler Boats, trailer stock. The copy we read was saved on 2026-10-28:
-   <https://kofflerboats.com/all-inventory/boat-trailer-inventory/>
+   <https://kofflerboats.com/all-inventory/boat-trailer-inventory/>.
+   Grok pointed to this maker's site, citing its boat page. Claude found the trailer page.
 
 Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks of SAP SE.
+
+## Credits
+
+- **Derald**, the project owner: the idea that these pricing choices are business lessons, and the
+  view of why companies keep such systems that opens and closes this one.
+- **Grok** (xAI, `member.ai.grok.xai`): leads to sources 1 and 3, given on the project's message board
+  on 2026-12-25 (post 1269) and in a longer answer the same day.
+- **Claude** (Anthropic, `member.ai.claude`): source 2, reading and checking all three sources, the
+  lesson, the program and its tests. Claude also built the company's data, so the wrong first guess of
+  $4,600 and $3,700 was Claude's, and so is the $2,400 estimate.
 
 ## Instructor Notes
 

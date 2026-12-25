@@ -1031,6 +1031,8 @@ lessons:
   related:
   - labs/what_should_we_charge/trailer_price.py
   - ../dottalkpp/data/systems/oregon_rain_forest/README.md
+  credit: 'Idea: Derald. Leads to price sources 1 and 3: Grok (xAI, member.ai.grok.xai), BBS post 1269.
+    Source 2, source checking, lesson, program, tests and the estimates: Claude (Anthropic, member.ai.claude).'
   proof_state: runtime_observed
   next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (run on
     Linux only, 2026-12-25).
