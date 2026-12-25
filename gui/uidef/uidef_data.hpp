@@ -137,6 +137,15 @@ public:
     // spec is the grid's BINDING (alias.* or a field list), slot its driving area.
     virtual std::unique_ptr<Cursor> cursor(const std::string& spec, int slot,
                                            const std::string& anchor) = 0;
+    // The rows of a saved SELECT, run again at every page(), so a report
+    // follows its tables. table, open in slot, only describes the columns
+    // (captions, formats). Read-only: no filter and no edits. Null: this
+    // provider cannot run a SELECT, and the caller says so.
+    virtual std::unique_ptr<Cursor> view(const std::string& name, const std::string& select,
+                                         const std::string& table, int slot) {
+        (void)name; (void)select; (void)table; (void)slot;
+        return nullptr;
+    }
     // Back to the document's home: area 0, the document's anchor.
     virtual void home() = 0;
     // The tables this provider's database holds, by name, sorted; and one of

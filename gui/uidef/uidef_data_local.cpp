@@ -46,6 +46,8 @@
 #include "cli/table_object.hpp"
 #include "cli/row_key_plan.hpp"       // the keys COMMIT minted (DQ-0057, as XWP 1.3)
 #include "sqlsel_statement.hpp"
+#include "sqlsel/select_context.hpp"   // a view's rows (Provider::view)
+#include "cli/memo_display.hpp"
 #include <map>
 #include <memory>
 void cmd_SHUTDOWN_from(xbase::DbArea&, std::istringstream&, const std::filesystem::path&);
@@ -226,6 +228,101 @@ private:
     std::string anchor_;
 };
 
+#ifdef UIDEF_HOST_IN_TREE
+xbase::DbArea* open_area(const std::string& table) {
+    xbase::XBaseEngine* eng = shell_engine();
+    for (int i = 0; eng && i < xbase::MAX_AREA; ++i) {
+        xbase::DbArea* a = eng->areaPtr(i);
+        if (a && a->isOpen() && upper(std::filesystem::path(a->filename()).stem().string()) == upper(table)) return a;
+    }
+    return nullptr;
+}
+
+// A saved SELECT over the app's open tables (Provider::view): the entry the
+// ODBC driver and x64base_sqld use, so both modes give the same rows. It reads
+// what is written; a change staged in a TABLE buffer shows after its COMMIT.
+class LocalView final : public uidef::data::Cursor {
+public:
+    LocalView(std::string name, std::string select, int slot)
+        : name_(std::move(name)), select_(std::move(select)), slot_(slot) {}
+
+    int slot() const override { return slot_; }
+    void set_order_physical() override {}
+    void set_order_ordered() override {}
+    void set_filter(const std::string& for_expr) override { filter_ = for_expr; }
+    void focus() override {}
+
+    std::vector<dottalk::TupleRow> page(std::size_t max_rows) override {
+        rows_.clear();
+        error_.clear();
+        cur_ = 0;
+        if (!filter_.empty()) return fail("a view takes no filter: " + filter_);
+        sqlsel::SelectContext context;
+        context.resolve_table = [](const std::string& table) { return open_area(table); };
+        context.decode_field = [](xbase::DbArea& a, int field1, const std::string& raw) {
+            const char t = a.fields().at(static_cast<std::size_t>(field1 - 1)).type;
+            return t == 'M' || t == 'G' || t == 'P' || t == 'W' ? cli_memo::resolve_display_value(a, field1, raw) : raw;
+        };
+        auto result = sqlsel::execute_select(context, select_);
+        for (const auto& d : result.diagnostics) if (d.is_error()) return fail(d.text);
+        if (!result.rows.ok) return fail("the SELECT produced no result");
+        // Each column is the describing table's field of that name.
+        std::vector<dottalk::TupleColumn> cols;
+        for (std::size_t i = 0; i < result.rows.columns.size(); ++i) {
+            dottalk::TupleColumn c = result.rows.columns[i];
+            c.area_slot = slot_;
+            // "so.Status" is Status, as the server names it.
+            if (const auto dot = c.name.rfind('.'); dot != std::string::npos) c.name.erase(0, dot + 1);
+            c.field = c.name;
+            cols.push_back(std::move(c));
+        }
+        const dottalk::TupleColumns shared(std::move(cols));
+        rows_ = std::move(result.rows.rows);
+        std::uint64_t n = 0;
+        for (auto& row : rows_) {
+            for (std::size_t i = 0; i < row.values.size() && i < row.cell_kinds.size(); ++i)
+                if (row.cell_kinds[i] != dottalk::TupleCellKind::Present) row.values[i].clear();
+            row.columns = shared;
+            dottalk::TupleFragment f;
+            f.area_slot = slot_;
+            f.recno = ++n;   // the row's place in this result, not a record number
+            row.fragments.assign(1, f);
+        }
+        cur_ = rows_.empty() ? 0 : 1;
+        return {rows_.begin(), rows_.begin() + static_cast<std::ptrdiff_t>(std::min(max_rows, rows_.size()))};
+    }
+
+    std::string status(std::uint64_t recno) override {
+        if (recno > 0 && recno <= rows_.size()) cur_ = recno;
+        const std::string where = "LIVE  [" + name_ + "]  ";
+        return where + (error_.empty() ? "row " + std::to_string(cur_) + " / " + std::to_string(rows_.size()) : error_);
+    }
+
+    bool field_text(const std::string& field, std::string& value, char& type) override {
+        if (!cur_) return false;
+        const auto& row = rows_[cur_ - 1];
+        for (std::size_t i = 0; i < row.columns.size() && i < row.values.size(); ++i) {
+            if (upper(row.columns[i].name) != upper(field)) continue;
+            value = trim(row.values[i]);
+            type = row.columns[i].ftype;
+            return true;
+        }
+        return false;
+    }
+
+private:
+    std::vector<dottalk::TupleRow> fail(const std::string& why) {
+        error_ = trim(why.substr(0, why.find_last_not_of("\r\n") + 1));
+        std::cout << "uidef_data_local: " << name_ << ": " << error_ << std::endl;
+        return {};
+    }
+    std::string name_, select_, filter_, error_;
+    int slot_;
+    std::vector<dottalk::TupleRow> rows_;
+    std::uint64_t cur_ = 0;   // 1-based row in rows_
+};
+#endif
+
 class LocalProvider final : public uidef::data::Provider {
 public:
     void attach(const std::vector<uidef::data::Relation>& relations,
@@ -245,6 +342,13 @@ public:
                                                 const std::string& anchor) override {
         return std::make_unique<LocalCursor>(spec, slot, upper(anchor));
     }
+
+#ifdef UIDEF_HOST_IN_TREE
+    std::unique_ptr<uidef::data::Cursor> view(const std::string& name, const std::string& select,
+                                              const std::string&, int slot) override {
+        return std::make_unique<LocalView>(name, select, slot);
+    }
+#endif
 
     void home() override {
         xbase::XBaseEngine* eng = shell_engine();

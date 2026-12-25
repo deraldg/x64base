@@ -60,6 +60,7 @@ std::map<wxListCtrl*, std::vector<dottalk::TupleColumn>> g_grid_cols;
 struct Pending { Cursor* stream; std::size_t rows; };
 std::map<wxListCtrl*, Pending> g_pending;
 std::set<wxListCtrl*> g_self_refill;            // edit grids re-read themselves
+std::set<wxListCtrl*> g_live;                   // reread_on_show
 std::function<void(wxListCtrl*)> g_on_filled;   // drill-down: pick row 1
 std::function<void()> g_after_fill;             // status bar: the grid on screen
 std::function<wxListCtrl*(wxListCtrl*)> g_drill_parent;   // a child's master, or null
@@ -716,11 +717,40 @@ bool fill_if_pending(wxListCtrl* g) {
     return true;
 }
 
+namespace {
+// The reports on screen in this window, read again with the same row selected.
+// One never read yet is left to fill_pending.
+void reread_live(wxWindow* top) {
+    bool any = false;
+    const std::set<wxListCtrl*> live = g_live;
+    for (wxListCtrl* g : live) {
+        const auto v = g_view.find(g);
+        Provider* data = data_of(g);
+        if (v == g_view.end() || !v->second.stream || !data || g_pending.count(g) ||
+            wxGetTopLevelParent(g) != top || !visible(g)) continue;
+        const long keep = selected(g);
+        fill(g, *v->second.stream, v->second.rows, *data);
+        if (keep >= 0 && keep < g->GetItemCount()) {
+            g->SetItemState(keep, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
+            g->EnsureVisible(keep);
+        }
+        any = true;
+    }
+    if (any && g_after_fill) g_after_fill();
+}
+} // namespace
+
+void reread_on_show(wxListCtrl* grid) { g_live.insert(grid); }
+
 void fill_start(wxWindow* top) {
     fill_pending(false);
     top->Bind(wxEVT_NOTEBOOK_PAGE_CHANGED, [top](wxBookCtrlEvent& ev) {
         ev.Skip();
-        top->CallAfter([] { fill_pending(true); });
+        top->CallAfter([top] { reread_live(top); fill_pending(true); });
+    });
+    top->Bind(wxEVT_ACTIVATE, [top](wxActivateEvent& ev) {
+        ev.Skip();
+        if (ev.GetActive() && !g_live.empty()) top->CallAfter([top] { reread_live(top); });
     });
 }
 
@@ -896,6 +926,7 @@ void forget(wxListCtrl* grid) {
     g_grid_cols.erase(grid);
     g_pending.erase(grid);
     g_self_refill.erase(grid);
+    g_live.erase(grid);
     g_bound.erase(std::remove_if(g_bound.begin(), g_bound.end(),
                                  [grid](const Bound& b) { return b.grid == grid; }), g_bound.end());
     g_drill.erase(std::remove_if(g_drill.begin(), g_drill.end(), [grid](const Drill& d) {
@@ -909,6 +940,7 @@ void forget(wxListCtrl* grid) {
 void clear() {
     g_pending.clear();
     g_self_refill.clear();
+    g_live.clear();
     g_bound.clear();
     g_drill.clear();
     g_grid_cols.clear();

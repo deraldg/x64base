@@ -80,8 +80,11 @@ see views later, a per-database list can be added beside this one.
    as SQLite does, and the stored copy has a blank.
 4. **DESCRIBE a view**, so a form or grid can use it. BUILT: `DESCRIBE VIEW
    <name>` and `DESCRIBE <name>` (`src/cli/cmd_describe.cpp`), and views inside
-   `DESCRIBE SQLSEL` (`src/cli/describe_query.cpp`), spec `DESCRIBE_VIEW`. No
-   screen uses it yet.
+   `DESCRIBE SQLSEL` (`src/cli/describe_query.cpp`), spec `DESCRIBE_VIEW`.
+5. **A view on a screen.** BUILT (2026-12-24): a grid with a `View` runs its
+   SELECT at every read (`AIF120_DESIGN_TABLE_CONTRACT_V1.md` section 10d). The
+   Cascade app's six live reports use the lines of step 3. The app holds the
+   SELECT in its own document, so V-i stands: the server still knows no views.
 
 Each step ships a regression spec with a control that must fail. A new command
 also needs the command catalog rebuild (DQ-0096).

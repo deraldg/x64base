@@ -746,6 +746,33 @@ void scenarios(const Scratch& s) {
         X.bye();
         Y.bye();
     }
+    {   // S11: a view (a report) over the server runs again at every read.
+        Step st("S11 B's report follows B's commit");
+        B.refresh();
+        const auto before = R.value(K, kField);
+        auto v = B.p->view("v_One", std::string("SELECT t.") + kKey + ", t." + kField + " FROM " + kTable +
+                           " t WHERE t." + kKey + " = " + K, kTable, 2);
+        const auto shown = [&]() -> std::string {
+            const auto rows = v ? v->page(100) : std::vector<dottalk::TupleRow>{};
+            // Named as the field, so the table's caption and format apply.
+            return rows.size() == 1 && rows[0].values.size() == 2 && rows[0].columns[1].name == kField
+                       ? trim(rows[0].values[1]) : "?";
+        };
+        const auto first = shown();
+        std::string said = B.edit(K, kField, "Live L");
+        const auto staged = shown();
+        said += B.p->edit_finish(1, true);
+        const auto after = shown();
+        st.say("'" + first + "', staged '" + staged + "', committed '" + after + "'; " + said);
+        check(first == before, "S11 the report shows the committed value");
+        check(after == "Live L", "S11 and the new one after Commit, with no rebuild: " + said);
+        check(v && v->status(1).find("LIVE  [v_One]  row 1 / 1") != std::string::npos,
+              "S11 the status bar says it is live: " + (v ? v->status(1) : ""));
+        B.refresh();
+        (void)B.edit(K, kField, before);
+        (void)B.p->edit_finish(1, true);
+        check(R.value(K, kField) == before, "S11 and put back");
+    }
     B.p->close_all();
     R.c.bye();
 }

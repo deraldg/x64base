@@ -314,6 +314,7 @@ if(UIDEF_BUILD_WORKBENCH)
     COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/author_cascade.py" CASCADEAPP
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     DEPENDS author_cascade.py uidef.py
+            "${DOTTALK_ROOT}/dottalkpp/data/systems/cascade_erp/scripts/cascade_erp_views.dts"   # the live reports
     COMMENT "UIDEF: authoring the Cascade sample app")
   add_custom_command(OUTPUT "${_casc_cpp}"
     COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/uidef_wx.py"

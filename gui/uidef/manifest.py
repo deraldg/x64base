@@ -135,6 +135,7 @@ PROPS_KNOWN = {
     'FONT': {'name', 'size', 'metrics', 'bold', 'italic'},
     'OBJ':  {'caption', 'columns', 'columnwidths', 'fill', 'filter', 'mask',
              'minpane', 'order', 'readonly', 'rowlimit', 'shows', 'weight',
+             'view',   # on a grid: the SOURCE View whose rows it shows (wx; contract 10d)
              'modal', 'dialogresult', 'container', 'separator', 'mnemonic', 'key', 'message',
              # combo Style 0/2 (uidef.combo_style): wx wxCB_READONLY, Tk state readonly,
              # HTML <select>, character cell draws [____ v] for both.
