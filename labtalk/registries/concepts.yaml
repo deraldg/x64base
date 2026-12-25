@@ -136,3 +136,9 @@ concepts:
   - id: concept.coordination.idempotency
     label: Safe to Repeat
     edref: TESTING
+
+  # --- Business decisions, seen in the records they leave behind. Taught on Oregon Rain Forest, a
+  # fictional boat builder. See lessons/student/what_should_we_charge_v0.md
+  - id: concept.business.price_cost_margin
+    label: Price, Cost and Margin
+    edref: MODEL

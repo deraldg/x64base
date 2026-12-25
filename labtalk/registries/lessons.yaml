@@ -1013,6 +1013,27 @@ lessons:
   - ../tools/git/queue_core.py
   proof_state: runtime_observed
   next_gate: A student who did not write it follows the lesson on Windows (run on Linux only, 2026-12-24).
+- id: lesson.student.what_should_we_charge
+  title: What Should We Charge?
+  kind: lesson
+  lane: student
+  status: draft
+  audience:
+  - student
+  - self-learner
+  - instructor
+  path: lessons/student/what_should_we_charge_v0.md
+  website_path: /docs/labtalk/student-lessons
+  concepts:
+  - concept.business.price_cost_margin
+  proofs:
+  - proof.lesson.what_should_we_charge
+  related:
+  - labs/what_should_we_charge/trailer_price.py
+  - ../dottalkpp/data/systems/oregon_rain_forest/README.md
+  proof_state: runtime_observed
+  next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (run on
+    Linux only, 2026-12-25).
 - id: lesson.student.whose_turn_is_it
   title: Whose Turn Is It?
   kind: lesson

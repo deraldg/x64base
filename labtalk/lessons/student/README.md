@@ -18,6 +18,7 @@ Current seed lessons:
 - `did_it_arrive_v0.md`
 - `three_things_called_a_set_v0.md`
 - `what_goes_next_v0.md`
+- `what_should_we_charge_v0.md`
 - `whose_turn_is_it_v0.md`
 
 Promotion rule:

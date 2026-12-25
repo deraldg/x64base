@@ -1601,6 +1601,20 @@ proofs:
     from their CSVs and read back equal through SQLSEL; a changed CSV made the check fail, as it should;
     both documented joins ran. NOT covered: Windows. The proof is about the tables. It does not say that
     the sources are well chosen or that their findings hold.'
+- id: proof.lesson.what_should_we_charge
+  label: A trailer price and cost change only the trailer line and the profit in the rebuilt year
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261225_what_should_we_charge_cloud.txt
+  item_id: labtalk/labs/what_should_we_charge/trailer_price.py
+  return_code: 0
+  related:
+  - labtalk/labs/what_should_we_charge/test_trailer_price.py
+  - labtalk/lessons/student/what_should_we_charge_v0.md
+  notes: 'Linux cloud container, Python 3.13, 2026-12-25: five price and cost pairs, 3 of 3 tests, and
+    42 of 42 company checks on the losing year. It would be false if a trailer line differed from quantity
+    times price or cost, or if the boat line moved. One test was made to fail by removing the line that
+    sets the cost. NOT covered: Windows, the x64 tables or SQLSEL, what customers would do at another
+    price (the data assumes the same demand at every price), and whether anyone learns from the lesson.'
 - id: proof.lmdb.mapsize_ladder_honoured_after_fix
   label: BUILDLMDB TINY survives an index attach -- the size ladder is honoured
   state: runtime_observed
