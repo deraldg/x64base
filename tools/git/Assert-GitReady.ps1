@@ -69,6 +69,14 @@
   staged path (both sides of a rename) is not in -Allowed. Call it BEFORE
   `git add` (catches another session's staged files) and AFTER it.
 
+  Assert-CommittedOnly reads the finished commits instead of the staging area:
+  it throws if any path changed between -Since and HEAD is not in -Allowed. A
+  file staged while the pre-commit hook runs is committed after the last
+  Assert-StagedOnly has looked (seen in a staged test, 2026-12-25), so call this
+  AFTER `git commit` and again before `git push`. An allowed path that did not
+  change is fine. It checks names, not contents. -WholeLane says that the range
+  is every commit of the lane, which changes only the advice in the message.
+
 .EXAMPLE
   param([switch]$DryRun)
   . 'D:\code\ccode\tools\git\Assert-GitReady.ps1'
@@ -644,4 +652,39 @@ function Assert-StagedOnly {
       @('Leave them alone. Ask that session, or unstage only with its owner''s OK.')) -join [Environment]::NewLine)
   }
   return ,$staged
+}
+
+function Assert-CommittedOnly {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory)][string]$Repo,
+    [Parameter(Mandatory)][string]$Since,
+    [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Allowed,
+    [string]$Label = '',
+    [switch]$WholeLane
+  )
+  $norm = { param($s) ($s -replace '\\', '/').Trim() }
+  $allow = @($Allowed | ForEach-Object { & $norm $_ })
+  # --no-renames lists both sides of a rename, so neither can slip through.
+  $committed = @(& git -C $Repo -c core.quotePath=false diff --no-renames --name-only $Since HEAD --)
+  $foreign = @($committed | Where-Object { $_ -and ($allow -notcontains (& $norm $_)) })
+  $where = if ($Label) { " ($Label)" } else { '' }
+  if ($foreign.Count -gt 0) {
+    # The advice is written line by line: PowerShell shows a thrown message with
+    # its line breaks removed, and the commands must stay copyable.
+    Write-Host "Committed, but not named$where`:"
+    $foreign | ForEach-Object { Write-Host "  $_" }
+    if ($WholeLane) {
+      Write-Host "If a path belongs to this lane, add it to -Files (or -Delete) and re-run."
+      Write-Host "If not, take it out with a new commit in $Repo first."
+    } else {
+      Write-Host 'Another program probably staged them while the commit was being checked. To take'
+      Write-Host 'the commit apart without losing any file, once no other program uses that folder:'
+      Write-Host "  git -C '$Repo' reset --soft $Since"
+      $foreign | ForEach-Object { Write-Host "  git -C '$Repo' restore --staged -- '$_'" }
+      Write-Host 'Then run the same command again. Do NOT use -PushOnly: it would push this commit as it is.'
+    }
+    throw "STOP: the commit holds $($foreign.Count) path(s) that were not named$where`: $($foreign -join ', '). Not pushed; see the lines above."
+  }
+  Write-Host "git: committed files checked$where`: $($committed.Count) changed, none outside the named list."
 }
