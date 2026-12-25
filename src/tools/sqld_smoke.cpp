@@ -814,6 +814,16 @@ int main(int argc, char** argv) {
                       "a quoted column in SELECT and WHERE is the column" + why(sel));
                 auto quotient = c.query("SELECT SAL/DIV FROM pay WHERE ID = 1");
                 check(quotient.ready && !quotient.error && quotient.rows.size() == 1, "an ordinary division answers" + why(quotient));
+                // AIF-196: a computed value with a fraction ended the query with 22018,
+                // because its column was described with no decimals (ODBC-015's fit).
+                auto computed = c.query("SELECT ID, SAL / 7, SAL + 0.5 FROM pay WHERE ID = 1");
+                check(computed.ready && !computed.error && computed.rows.size() == 1 && computed.rows[0][1].text == "14.285714" &&
+                          computed.rows[0][2].text == "100.500000" && computed.cols[1].scale == 6,
+                      "a computed value keeps its fraction, 14.285714 at scale 6" + why(computed));
+                auto mean = c.query("SELECT AVG(SAL), SUM(SAL) / 7 FROM pay");
+                check(mean.ready && !mean.error && mean.rows.size() == 1 && mean.rows[0][0].text == "187.50" &&
+                          mean.rows[0][1].text == "107.142857",
+                      "AVG and a computed SUM keep their fractions" + why(mean));
                 refused("UPDATE pay SET SAL = 1 WHERE \"SLA\" > 150", "42S22");
                 refused("DELETE FROM pay WHERE \"SLA\" > 150", "42S22");
                 refused("SELECT SAL/DIV FROM pay WHERE ID = 2", "22012");

@@ -582,6 +582,7 @@ bool Conversation::on_query(const xwp::Query& q) {
     st_.id = q.stmt_id;
     st_.fetch_size = q.fetch_size ? std::min<std::uint32_t>(q.fetch_size, 5000) : fetch_size_;
     st_.result = std::move(r.rows);
+    x64odbc::fit_numeric_columns(st_.result);
     st_.limit = st_.result.rows.size();
     if (q.max_rows && q.max_rows < st_.limit) st_.limit = q.max_rows;
     const auto& tables = session_->last_select_base_tables();

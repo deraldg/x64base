@@ -682,6 +682,36 @@ static std::unordered_map<std::string, std::string> stored_captions(
     }
     return out;
 }
+// ODBC-015 (Cascade ERP in Excel, 2026-12-03). SQLsel types a projected or
+// computed numeric column only roughly: a projection of an x64 N(20,6) field
+// arrived as N with length 1 and no decimals, and an expression as N with no
+// length, while the values are "43.0" and "42.000000". Described as BIGINT,
+// .NET and Excel refused the first such value ("input string '3.0' was not in
+// a correct format"). The rows are already materialized, so each N column is
+// widened to fit every value it actually holds: decimals to the most fraction
+// digits seen, length to the widest value. A stored N(5,0) column holding
+// integers is left exactly as declared.
+// The server used the rough type as it stood until AIF-196's first JDBC comparison
+// (2026-12-24 PT): every computed value with a fraction ended the query with 22018.
+void fit_numeric_columns(sqlsel::QueryResult& r) {
+    for (size_t i=0;i<r.columns.size();++i) {
+        auto& c=r.columns.mut()[i];   // B2: an explicit write detaches the shared header
+        if (c.ftype!='N') continue;
+        int digits=0, fraction=0;
+        for (const auto& row:r.rows) {
+            if (row.cell_kind(i)!=dottalk::TupleCellKind::Present || i>=row.values.size()) continue;
+            const auto& v=row.values[i];
+            const auto dot=v.find('.');
+            int whole=0, frac=0;
+            for (size_t k=0;k<v.size();++k)
+                if (v[k]>='0' && v[k]<='9') { if (dot!=std::string::npos && k>dot) ++frac; else ++whole; }
+            digits=std::max(digits,whole); fraction=std::max(fraction,frac);
+        }
+        if (fraction>c.fdec) c.fdec=fraction;
+        const int needed=digits+c.fdec+(c.fdec ? 1 : 0)+1;   // sign and point
+        if (c.flen<needed) c.flen=needed;
+    }
+}
 xbase::codepage::TablePage Session::text_page(const std::string& table) const {
     return xbase::codepage::table_page(table_path(table).string());
 }
