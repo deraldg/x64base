@@ -237,6 +237,34 @@ still $128,909.
 **What the year shows.** Portland's one welding spot is full in November (162 hours of work, 160 open). Medford's two
 are never more than about three quarters full. The jet sled comes to Portland next, so it needs a second spot there.
 
+## 12. The books (2026-12-25, branch `claude/orf-books`)
+
+**Asked.** "we need the books". Read as: the company's accounts, made from the journal it already has.
+**Decided.**
+
+- *Statements first, new accounts second.* The journal already held a balanced year that nobody could read. Now
+  `BOOKS.md` shows profit and loss, the balance sheet, cash by month and every account, in plain words. It opens
+  with what the numbers say to workers, owners, customers and the person running the shop, because that is the reason
+  given at the top of this record.
+- *Every number can be followed.* A statement line is a list of accounts, and `orf_books.py --line "Sales"` lists its
+  entries. An account that has no line stops the script, so a new one cannot be left out by accident.
+- *Nothing in the data changed.* The script only reads. What is missing goes into `BOOKS_PLAN.md`, with our
+  estimates marked, 19 new or changed accounts, and names for the four tables when their turn comes.
+
+**What the books show.** Profit is $128,909, but the bank grew by $269,067. The rest comes from using up stock, bills not
+paid yet and sales tax never sent to the states. Six months of the year lose money. With the missing costs added, our
+estimate is a profit near $65,000. That holds only if the $35 an hour already covers payroll taxes and benefits. If it
+is the pay alone, the shop loses money. This is open, for the owner to decide.
+
+**Went wrong.** The first stock check added the four stock accounts together, so a deliberate error between two of
+them was missed. It now checks each account. One question took x64base 94 seconds: finding the other side of each bank
+line, with the year before the entry number in the join. With the entry number first it takes 0.1 seconds. The
+answer was the same both ways.
+
+**Tested (Linux).** 19 checks on seven random years, among them that sales match the invoices, stock matches the shelf and labor
+matches the hours reported. 17 deliberate errors in the data are each caught. 27 of 27 answers match between
+x64base and SQLite.
+
 ## Next
 
 The next area to move to our own names: parts and stock. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
