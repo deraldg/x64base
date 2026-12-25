@@ -1,7 +1,29 @@
-# Build sheets: parts, stock and build steps
+# Build sheets: Ergs, parts, stock and build steps
 
 Written by `scripts/orf_sheets.py` from `scripts/orf_company.py`. Do not edit by hand. Quantities and hours are estimates.
-Parts marked `--` go into the part above them. The jet sled and the two wooden boats get their sheets in step 5.
+The jet sled and the two wooden boats get their sheets in step 5.
+
+## The Ergs
+
+An Erg is what SAP calls a work center: a place where a crew turns inputs into an output, and that output is what
+the next Erg takes in. Every Erg has the same parts. Hours open are for one day, and spots are jobs it can hold at once.
+
+| Erg | Place | Skill | Main tools | Spots | Hours open | Answers for it |
+|---|---|---|---|---|---|---|
+| MED-CUT | Cutting, Medford | Read plans, run shear and brake | Shear, press brake, router table | 1 | 8 | Cutting lead |
+| MED-WELD | Welding, Medford | Aluminum welding | Welders, hull jigs, overhead hoist | 2 | 8 | Welding lead |
+| MED-SEAT | Seat shop, Medford | Light welding, upholstery | Bench welder, lacing frame | 1 | 8 | Seat shop lead |
+| MED-COAT | Coating, Medford | Surface preparation, spraying | Spray booth, sanders | 1 | 8 | Coating lead |
+| MED-FIT | Final assembly, Medford | Fitting, wiring, rigging | Hand tools, boat cradles, hoist | 2 | 8 | Assembly lead |
+| MED-CHECK | Inspection, Medford | Trained inspector | Leak test tank, checklist | 1 | 8 | Inspector |
+| POR-CUT | Cutting, Portland | Read plans, run shear and brake | Shear, press brake, router table | 1 | 8 | Cutting lead |
+| POR-WELD | Welding, Portland | Aluminum welding | Welders, hull jigs, overhead hoist | 1 | 8 | Welding lead |
+| POR-COAT | Coating, Portland | Surface preparation, spraying | Spray booth, sanders | 1 | 8 | Coating lead |
+| POR-FIT | Final assembly and rigging, Portland | Fitting, wiring, rigging | Hand tools, boat cradles, hoist | 1 | 8 | Rigging lead |
+| POR-TEST | Water test, Portland | Boat handling | Launch trailer, gauges | 1 | 8 | Test lead |
+| POR-CHECK | Inspection, Portland | Trained inspector | Leak test tank, checklist | 1 | 8 | Inspector |
+
+An hour of work costs $35 at every Erg.
 
 ## Made parts on the shelf on January 1
 
@@ -54,21 +76,23 @@ Bought parts open with enough for the supplier's lead time and four more weeks, 
 | Hull number plate, blank | `RM-HULL-PLATE` | 2 | each |  | Corvane Fasteners |
 | Fastener set, boat | `RM-FAST-BOAT` | 1 | each |  | Corvane Fasteners |
 
-### Routing
+### From Erg to Erg
 
-| Operation | Work center | Making | What is done | Hours |
-|---|---|---|---|---|
-| 1 | Cutting, Medford | 16 ft drift boat hull, welded | Cut and form plate | 6 |
-| 2 | Welding, Medford | 16 ft drift boat hull, welded | Weld hull | 22 |
-| 3 | Inspection, Medford | 16 ft drift boat hull, welded | Leak test and inspect | 2 |
-| 4 | Cutting, Medford | Rower's seat | Cut and bend seat frame | 0.5 |
-| 5 | Seat shop, Medford | Rower's seat | Weld frame and lace rope | 1 |
-| 6 | Cutting, Medford | Front bench | Cut and bend bench | 0.5 |
-| 7 | Seat shop, Medford | Front bench | Weld bench, fit cushions and slide | 1.5 |
-| 8 | Coating, Medford | 16 ft drift boat, complete | Coat interior | 3 |
-| 9 | Final assembly, Medford | 16 ft drift boat, complete | Final assembly | 10 |
-| 10 | Inspection, Medford | 16 ft drift boat, complete | Final inspection | 1 |
-| | | | **Total** | **47.5** |
+Amounts taken in are for one hull, seat or boat; hours are for the whole boat.
+
+| Step | Erg | Takes in | Process | Hours | Makes | Feeds |
+|---|---|---|---|---|---|---|
+| 1 | MED-CUT | 245 lb aluminum plate and sheet, hull (+25%) | Cut and form plate | 6 | Cut hull panels | MED-WELD |
+| 2 | MED-WELD | Cut hull panels; 36 ft gunwale rail; 32 ft chine and frame extrusion; 5 lb welding wire; 150 cu ft welding gas | Weld hull | 22 | Welded hull, not tested | MED-CHECK |
+| 3 | MED-CHECK | Welded hull, not tested | Leak test and inspect | 2 | 16 ft drift boat hull, welded | MED-COAT |
+| 4 | MED-CUT | 12 lb aluminum sheet, seats (+20%) | Cut and bend seat frame | 0.5 | Cut seat frame | MED-SEAT |
+| 5 | MED-SEAT | Cut seat frame; 40 ft seat rope; 1 fastener set, seat | Weld frame and lace rope | 1 | Rower's seat | MED-FIT |
+| 6 | MED-CUT | 22 lb aluminum sheet, seats (+20%) | Cut and bend bench | 0.5 | Cut bench | MED-SEAT |
+| 7 | MED-SEAT | Cut bench; 2 bench cushion; 1 seat slide set | Weld bench, fit cushions and slide | 1.5 | Front bench | MED-FIT |
+| 8 | MED-COAT | 1 16 ft drift boat hull, welded; 1 gallon interior coating | Coat interior | 3 | Coated hull | MED-FIT |
+| 9 | MED-FIT | Coated hull; 1 rower's seat; 1 front bench; 60 lb aluminum diamond plate, floor (+15%); 4 oarlock block; 2 oarlock; 1 foot brace; 36 ft gunwale guard; 3 bow and transom eye; 2 hull number plate, blank; 1 fastener set, boat | Final assembly | 10 | Assembled boat | MED-CHECK |
+| 10 | MED-CHECK | Assembled boat | Final inspection | 1 | 16 ft drift boat, complete | Customer |
+| | | | **Total** | **47.5** | | |
 
 ## 14 ft lake boat, complete (`FG-LB14`), Medford
 
@@ -98,20 +122,22 @@ Bought parts open with enough for the supplier's lead time and four more weeks, 
 | Hull number plate, blank | `RM-HULL-PLATE` | 2 | each |  | Corvane Fasteners |
 | Fastener set, boat | `RM-FAST-BOAT` | 1 | each |  | Corvane Fasteners |
 
-### Routing
+### From Erg to Erg
 
-| Operation | Work center | Making | What is done | Hours |
-|---|---|---|---|---|
-| 1 | Cutting, Medford | 14 ft lake boat hull, welded | Cut and form plate | 4 |
-| 2 | Welding, Medford | 14 ft lake boat hull, welded | Weld hull | 16 |
-| 3 | Inspection, Medford | 14 ft lake boat hull, welded | Leak test and inspect | 2 |
-| 4 | Cutting, Medford | Front bench | Cut and bend bench | 1 |
-| 5 | Seat shop, Medford | Front bench | Weld bench, fit cushions and slide | 3 |
-| 6 | Final assembly, Medford | Freshwater kit | Pack kit | 0.25 |
-| 7 | Coating, Medford | 14 ft lake boat, complete | Coat interior | 2 |
-| 8 | Final assembly, Medford | 14 ft lake boat, complete | Final assembly | 7 |
-| 9 | Inspection, Medford | 14 ft lake boat, complete | Final inspection | 1 |
-| | | | **Total** | **36.25** |
+Amounts taken in are for one hull, seat or boat; hours are for the whole boat.
+
+| Step | Erg | Takes in | Process | Hours | Makes | Feeds |
+|---|---|---|---|---|---|---|
+| 1 | MED-CUT | 170 lb aluminum plate and sheet, hull (+25%) | Cut and form plate | 4 | Cut hull panels | MED-WELD |
+| 2 | MED-WELD | Cut hull panels; 30 ft gunwale rail; 20 ft chine and frame extrusion; 4 lb welding wire; 120 cu ft welding gas | Weld hull | 16 | Welded hull, not tested | MED-CHECK |
+| 3 | MED-CHECK | Welded hull, not tested | Leak test and inspect | 2 | 14 ft lake boat hull, welded | MED-COAT |
+| 4 | MED-CUT | 22 lb aluminum sheet, seats (+20%) | Cut and bend bench | 1 | Cut bench | MED-SEAT |
+| 5 | MED-SEAT | Cut bench; 2 bench cushion; 1 seat slide set | Weld bench, fit cushions and slide | 3 | Front bench | MED-FIT |
+| 6 | MED-FIT | 2 magnesium anode, fresh water; 1 fastener set, plated | Pack kit | 0.25 | Freshwater kit | MED-FIT |
+| 7 | MED-COAT | 1 14 ft lake boat hull, welded; 1 gallon interior coating | Coat interior | 2 | Coated hull | MED-FIT |
+| 8 | MED-FIT | Coated hull; 2 front bench; 40 lb aluminum diamond plate, floor (+15%); 1 flotation foam set, lake boat; 1 fuel line and light set; 1 freshwater kit; 30 ft gunwale guard; 3 bow and transom eye; 2 hull number plate, blank; 1 fastener set, boat | Final assembly | 7 | Assembled boat | MED-CHECK |
+| 9 | MED-CHECK | Assembled boat | Final inspection | 1 | 14 ft lake boat, complete | Customer |
+| | | | **Total** | **36.25** | | |
 
 ## 17 ft bay skiff, freshwater build (`FG-BS17-F`), Portland
 
@@ -138,21 +164,23 @@ Bought parts open with enough for the supplier's lead time and four more weeks, 
 | Interior coating | `RM-COATING` | 2 | gallon |  | Tamrel Marine Supply |
 | Hull number plate, blank | `RM-HULL-PLATE` | 2 | each |  | Corvane Fasteners |
 
-### Routing
+### From Erg to Erg
 
-| Operation | Work center | Making | What is done | Hours |
-|---|---|---|---|---|
-| 1 | Cutting, Portland | 17 ft bay skiff hull, welded | Cut and form plate | 10 |
-| 2 | Welding, Portland | 17 ft bay skiff hull, welded | Weld hull | 39 |
-| 3 | Inspection, Portland | 17 ft bay skiff hull, welded | Leak test and inspect | 3 |
-| 4 | Cutting, Medford | Front bench | Cut and bend bench | 1 |
-| 5 | Seat shop, Medford | Front bench | Weld bench, fit cushions and slide | 3 |
-| 6 | Final assembly and rigging, Portland | Freshwater kit | Pack kit | 0.25 |
-| 7 | Coating, Portland | 17 ft bay skiff, freshwater build | Coat interior | 5 |
-| 8 | Final assembly and rigging, Portland | 17 ft bay skiff, freshwater build | Final assembly and rigging | 26 |
-| 9 | Water test, Portland | 17 ft bay skiff, freshwater build | Water test | 3 |
-| 10 | Inspection, Portland | 17 ft bay skiff, freshwater build | Final inspection | 2 |
-| | | | **Total** | **92.25** |
+Amounts taken in are for one hull, seat or boat; hours are for the whole boat.
+
+| Step | Erg | Takes in | Process | Hours | Makes | Feeds |
+|---|---|---|---|---|---|---|
+| 1 | POR-CUT | 385 lb aluminum plate and sheet, hull (+25%) | Cut and form plate | 10 | Cut hull panels | POR-WELD |
+| 2 | POR-WELD | Cut hull panels; 38 ft gunwale rail; 80 ft chine and frame extrusion; 9 lb welding wire; 270 cu ft welding gas | Weld hull | 39 | Welded hull, not tested | POR-CHECK |
+| 3 | POR-CHECK | Welded hull, not tested | Leak test and inspect | 3 | 17 ft bay skiff hull, welded | POR-COAT |
+| 4 | MED-CUT | 22 lb aluminum sheet, seats (+20%) | Cut and bend bench | 1 | Cut bench | MED-SEAT |
+| 5 | MED-SEAT | Cut bench; 2 bench cushion; 1 seat slide set | Weld bench, fit cushions and slide | 3 | Front bench | POR-FIT |
+| 6 | POR-FIT | 2 magnesium anode, fresh water; 1 fastener set, plated | Pack kit | 0.25 | Freshwater kit | POR-FIT |
+| 7 | POR-COAT | 1 17 ft bay skiff hull, welded; 2 gallon interior coating | Coat interior | 5 | Coated hull | POR-FIT |
+| 8 | POR-FIT | Coated hull; 2 front bench; 90 lb aluminum diamond plate, floor (+15%); 1 fuel, steering and wiring set; 1 flotation foam set, bay skiff; 1 freshwater kit; 2 hull number plate, blank | Final assembly and rigging | 26 | Rigged boat | POR-TEST |
+| 9 | POR-TEST | Rigged boat | Water test | 3 | Water-tested boat | POR-CHECK |
+| 10 | POR-CHECK | Water-tested boat | Final inspection | 2 | 17 ft bay skiff, freshwater build | Customer |
+| | | | **Total** | **92.25** | | |
 
 ## 17 ft bay skiff, saltwater build (`FG-BS17-S`), Portland
 
@@ -180,18 +208,20 @@ Bought parts open with enough for the supplier's lead time and four more weeks, 
 | Interior coating | `RM-COATING` | 2 | gallon |  | Tamrel Marine Supply |
 | Hull number plate, blank | `RM-HULL-PLATE` | 2 | each |  | Corvane Fasteners |
 
-### Routing
+### From Erg to Erg
 
-| Operation | Work center | Making | What is done | Hours |
-|---|---|---|---|---|
-| 1 | Cutting, Portland | 17 ft bay skiff hull, welded | Cut and form plate | 10 |
-| 2 | Welding, Portland | 17 ft bay skiff hull, welded | Weld hull | 39 |
-| 3 | Inspection, Portland | 17 ft bay skiff hull, welded | Leak test and inspect | 3 |
-| 4 | Cutting, Medford | Front bench | Cut and bend bench | 1 |
-| 5 | Seat shop, Medford | Front bench | Weld bench, fit cushions and slide | 3 |
-| 6 | Final assembly and rigging, Portland | Saltwater kit | Pack kit | 0.25 |
-| 7 | Coating, Portland | 17 ft bay skiff, saltwater build | Coat interior | 5 |
-| 8 | Final assembly and rigging, Portland | 17 ft bay skiff, saltwater build | Final assembly and rigging | 26 |
-| 9 | Water test, Portland | 17 ft bay skiff, saltwater build | Water test | 3 |
-| 10 | Inspection, Portland | 17 ft bay skiff, saltwater build | Final inspection | 2 |
-| | | | **Total** | **92.25** |
+Amounts taken in are for one hull, seat or boat; hours are for the whole boat.
+
+| Step | Erg | Takes in | Process | Hours | Makes | Feeds |
+|---|---|---|---|---|---|---|
+| 1 | POR-CUT | 385 lb aluminum plate and sheet, hull (+25%) | Cut and form plate | 10 | Cut hull panels | POR-WELD |
+| 2 | POR-WELD | Cut hull panels; 38 ft gunwale rail; 80 ft chine and frame extrusion; 9 lb welding wire; 270 cu ft welding gas | Weld hull | 39 | Welded hull, not tested | POR-CHECK |
+| 3 | POR-CHECK | Welded hull, not tested | Leak test and inspect | 3 | 17 ft bay skiff hull, welded | POR-COAT |
+| 4 | MED-CUT | 22 lb aluminum sheet, seats (+20%) | Cut and bend bench | 1 | Cut bench | MED-SEAT |
+| 5 | MED-SEAT | Cut bench; 2 bench cushion; 1 seat slide set | Weld bench, fit cushions and slide | 3 | Front bench | POR-FIT |
+| 6 | POR-FIT | 3 aluminum anode, salt water; 1 fastener set, stainless; 1 sealed connector set | Pack kit | 0.25 | Saltwater kit | POR-FIT |
+| 7 | POR-COAT | 1 17 ft bay skiff hull, welded; 2 gallon interior coating | Coat interior | 5 | Coated hull | POR-FIT |
+| 8 | POR-FIT | Coated hull; 2 front bench; 90 lb aluminum diamond plate, floor (+15%); 1 fuel, steering and wiring set; 1 flotation foam set, bay skiff; 1 saltwater kit; 2 hull number plate, blank | Final assembly and rigging | 26 | Rigged boat | POR-TEST |
+| 9 | POR-TEST | Rigged boat | Water test | 3 | Water-tested boat | POR-CHECK |
+| 10 | POR-CHECK | Water-tested boat | Final inspection | 2 | 17 ft bay skiff, saltwater build | Customer |
+| | | | **Total** | **92.25** | | |

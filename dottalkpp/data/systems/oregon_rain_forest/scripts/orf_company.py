@@ -12,7 +12,7 @@ COMPANY, HQ = "Oregon Rain Forest LLC", "Bend"
 MEDFORD, PORTLAND = "1000", "1100"
 PLANTS = [(MEDFORD, "Medford Boat Plant", "Medford", "OR"), (PORTLAND, "Portland Boat Plant", "Portland", "OR")]
 
-LABOR_RATE = 35.00          # dollars an hour, every work center
+LABOR_RATE = 35.00          # dollars an hour, at every Erg
 
 # Material numbers. FG = finished boat, SF = made for our own boats, OP = option, TG = bought and resold, RM = bought to build with.
 DRIFT, LAKE, SKIFF_FRESH, SKIFF_SALT = "FG-DB16", "FG-LB14", "FG-BS17-F", "FG-BS17-S"
@@ -92,7 +92,7 @@ BOUGHT = {
 }
 
 # made by us: (type, group, weight lb, text, days in the shop, parts, work steps)
-#   part = (material, quantity for one, offcut %);  step = (work center, text, hours for one)
+#   part = (material, quantity for one, offcut %);  step = (Erg kind, text, hours for one)
 MADE = {
     DRIFT_HULL: ("HALB", "HULLS", 291.0, "16 ft drift boat hull, welded", 5,
            [("RM-AL-PLATE", 245, 25), ("RM-RAIL-GUN", 36, 0), ("RM-EXT-CHINE", 32, 0),
@@ -251,15 +251,55 @@ COST_CENTERS = [
     ("Portland cutting", "Cutting lead", PORTLAND, 0, .04, .05), ("Portland welding", "Welding lead", PORTLAND, 0, .16, .08),
     ("Portland coating", "Coating lead", PORTLAND, 0, .02, .02), ("Portland assembly", "Rigging lead", PORTLAND, 0, .10, .04),
     ("Portland water test", "Test lead", PORTLAND, 0, .01, .01), ("Portland inspection", "Inspector", PORTLAND, 0, .02, .02)]
-# The words people see for SAP's production terms. They are SAP's own until the owner picks ours: change the right
-# side only, then run orf_sheets.py. Table and field names keep SAP's.
-WORDS = {"routing": "routing", "operation": "operation", "work center": "work center",
-         "production order": "production order", "confirmation": "confirmation", "bill of materials": "bill of materials"}
+# An Erg is what SAP calls a work center (Derald's name, 2026-12-25): a place where a crew turns inputs into an
+# output that the next Erg takes in. The Ergs themselves go to ERGS, the steps done there to BOM_STEPS, and the
+# parts each step takes in to BOM_LINES.
 WORK_CENTERS = [    # (code, plant, text, index of its cost center)
     ("CUT", MEDFORD, "Cutting", 6), ("WELD", MEDFORD, "Welding", 7), ("SEAT", MEDFORD, "Seat shop", 8),
     ("COAT", MEDFORD, "Coating", 9), ("ASSY", MEDFORD, "Final assembly", 10), ("INSP", MEDFORD, "Inspection", 11),
     ("CUT", PORTLAND, "Cutting", 12), ("WELD", PORTLAND, "Welding", 13), ("COAT", PORTLAND, "Coating", 14),
     ("ASSY", PORTLAND, "Final assembly and rigging", 15), ("TEST", PORTLAND, "Water test", 16), ("INSP", PORTLAND, "Inspection", 17)]
+ERG_KINDS = {       # code: (short name, skill it needs, main tools)
+    "CUT": ("CUT", "Read plans, run shear and brake", "Shear, press brake, router table"),
+    "WELD": ("WELD", "Aluminum welding", "Welders, hull jigs, overhead hoist"),
+    "SEAT": ("SEAT", "Light welding, upholstery", "Bench welder, lacing frame"),
+    "COAT": ("COAT", "Surface preparation, spraying", "Spray booth, sanders"),
+    "ASSY": ("FIT", "Fitting, wiring, rigging", "Hand tools, boat cradles, hoist"),
+    "TEST": ("TEST", "Boat handling", "Launch trailer, gauges"),
+    "INSP": ("CHECK", "Trained inspector", "Leak test tank, checklist"),
+}
+ERG_HOURS = 8.0             # hours a day an Erg is open
+ERG_SPOTS = {("WELD", MEDFORD): 2, ("ASSY", MEDFORD): 2}        # boats or batches worked on at once; one everywhere else
+# Which Erg takes a part in. Anything not named here goes in at final assembly.
+TAKES_IN = {
+    "CUT": ["RM-AL-PLATE", "RM-AL-SHEET"],
+    "WELD": ["RM-RAIL-GUN", "RM-EXT-CHINE", "RM-WELD-WIRE", "RM-WELD-GAS"],
+    "SEAT": ["RM-SEAT-ROPE", "RM-FAST-SEAT", "RM-CUSHION", "RM-SLIDE-SET"],
+    "COAT": [*HULLS, "RM-COATING"],
+}
+# What each step hands to the next one. The last step of anything makes the thing itself.
+STEP_MAKES = {
+    "Cut and form plate": "Cut hull panels", "Weld hull": "Welded hull, not tested", "Cut and bend seat frame": "Cut seat frame",
+    "Cut and bend bench": "Cut bench", "Cut and bend box": "Cut storage box", "Coat interior": "Coated hull",
+    "Final assembly": "Assembled boat", "Final assembly and rigging": "Rigged boat", "Water test": "Water-tested boat",
+}
+
+
+def erg_name(code, plant):
+    """Short name of an Erg, such as MED-WELD."""
+    return f"{'MED' if plant == MEDFORD else 'POR'}-{ERG_KINDS[code][0]}"
+
+
+def takes_at(m, part):
+    """The number of the step of `m` that takes `part` in: 0 for the first."""
+    code = next((c for c, parts in TAKES_IN.items() if part in parts), "ASSY")
+    return [step[0] for step in MADE[m][6]].index(code)
+
+
+def step_makes(m, i):
+    """What step i of `m` hands on."""
+    return MADE[m][3] if i == len(MADE[m][6]) - 1 else STEP_MAKES[MADE[m][6][i][1]]
+
 
 # The plan's yearly support salaries (7 people in the office, 3 shop helpers) and overhead are for the whole company.
 # The boats here carry their share of it by sales; the jet sled and the wooden boats carry the rest when they come.

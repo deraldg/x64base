@@ -4,9 +4,9 @@ Status: review-needed. Started 2026-12-25 by member.ai.claude.
 Purpose: a teaching company for the pseudo-SAP ERP deep dive. It is the client; PSAP, short for
 PseudoSAP, a firm in Eugene, is its ERP service. **Both are fictional.**
 
-**Not affiliated with or endorsed by SAP SE.** SAP and S/4HANA are trademarks of SAP SE. Table and
-field names follow the S/4HANA objects students meet in class. The words people read for production terms
-(routing, work center) are set in one place, `WORDS` in `scripts/orf_company.py`. Every row is synthetic. Customer and
+**Not affiliated with or endorsed by SAP SE.** SAP and S/4HANA are trademarks of SAP SE. The tables are moving
+to our own plain names, one area at a time. Production has moved; the rest still have S/4HANA-style names.
+`SAP_NAMES.md` says what each of our names is called in SAP. Every row is synthetic. Customer and
 supplier names are made up.
 
 Oregon Rain Forest builds small specialty boats for Oregon's rivers, lakes, bays and ocean. The office
@@ -14,6 +14,7 @@ is in Bend, and the plants are in Medford and Portland. The bicycle company in `
 as it is: this bundle imports its scripts and never writes to it.
 
 **Each boat's parts, stock and build steps:** `BUILD_SHEETS.md`.
+**Our names and SAP's:** `SAP_NAMES.md`.
 **How and why it was built, step by step:** `docs/maintenance/lanes/pseudo_sap_erp/PSEUDO_SAP_BUILD_HISTORY_V1.md`.
 
 ## What is here: steps 2 to 4 of the plan, three boats
@@ -50,7 +51,9 @@ bags, first aid kits. It sells three ways:
 | Hull numbers | Each finished boat gets one, 12 characters, and it follows the boat to its customer |
 | Motors, trailers and gear | Bought and resold, never built |
 | Parts | Bought once a week against the season and the supplier's lead time |
-| Labor | Confirmed per work step, charged to the run at $35 an hour. A finished run settles its variance |
+| Ergs | An Erg is a place where a crew turns inputs into an output, and that output is what the next Erg takes in. SAP's nearest object is the work center |
+| BOMs | A BOM says what one thing is made of. Each line names the step that takes the part in, and each step names its Erg |
+| Labor | Reported per step, charged to the run at $35 an hour. A finished run settles its variance |
 | Sales tax | By the customer's state, none in Oregon or Montana, none on wholesale. The other rates are round samples, not tax advice |
 
 The year runs forward from a counted opening stock. If a part is missing, the run waits, so a late
@@ -65,24 +68,46 @@ placeholder, not a code assigned to any builder.
 They are all in `scripts/orf_company.py`. The drift boat's and its trailer's prices were checked against real
 ones; the trailer's purchase cost was not.
 
+## Production, in our own names
+
+| Table | Holds |
+|---|---|
+| `ERGS` | Each Erg: place, kind, spots, hours open, skill, tools, cost center |
+| `BOMS` | Each BOM: what it makes, in which plant, version, first day it may be used |
+| `BOM_LINES` | What it is made of: part, quantity for one, offcuts, and the step that takes it in |
+| `BOM_STEPS` | Its steps, from Erg to Erg: the work, the minutes, and what each hands on |
+| `RUNS` | One job in the shop: which BOM, how many, when, for which sales order line |
+| `RUN_STEPS` | The run's steps, and what was reported when each was done |
+| `RUN_PARTS` | The parts set aside for the run |
+
+Each fact is stored once. How much of a part was used is the sum of the stock movements, and a part's unit is on
+the part. Spots, hours open, skills and tools are estimates. The year does not plan around spots: the check script
+shows how full each Erg gets, and the welding Erg in Portland runs slightly over 100% in November. That is a question for a class.
+
+Ask a BOM (after the year is generated; `DB` is `y2025/sqlite/s4style_erp.sqlite`):
+
+    python -I scripts/orf_bom.py DB cost FG-DB16       what it costs and weighs, line by line
+    python -I scripts/orf_bom.py DB need FG-DB16 10    what to make and buy for ten, after what is on the shelf
+    python -I scripts/orf_bom.py DB used RM-AL-PLATE   everything a part goes into
+
 ## Files
 
 | Script | Does |
 |---|---|
 | `orf_company.py` | The facts: parts, work steps, prices, seasons, suppliers, customers |
-| `orf_schema.py` | The bicycle version's 55 tables plus 6 tables and 8 fields |
+| `orf_schema.py` | 42 of the bicycle version's 55 tables with 4 more fields, 7 production tables of our own, and 6 more |
 | `generate_orf.py` | Runs the year and writes the SQLite file |
-| `orf_checks.py` | 52 checks: 18 from the bicycle version (3 adapted) and 34 for the boat builder |
+| `orf_checks.py` | 62 checks: 18 from the bicycle version (3 adapted) and 44 for the boat builder |
+| `orf_bom.py` | The BOM as an object: cost, weight, what to make and buy, where a part is used |
+| `orf_sap_map.py` | Reads SAP's production tables from ours, so checks written for SAP's names still run, and writes `SAP_NAMES.md` |
 | `orf_feeds.py`, `orf_oracle.py` | Run the bicycle version's feed and SQLSEL-against-SQLite scripts on this company |
 | `orf_sheets.py` | Writes `BUILD_SHEETS.md`: each boat's parts, stock and build steps, from `orf_company.py` |
 | `run_orf.ps1` | All of it, in order |
 
-Added fields: `STPO.AUSCH` planned offcuts, `RESB.MEINS` unit, `EKPO.PEINH` price unit (gas and rope are
-priced per 100), `AFPO.KDAUF` and `AFPO.KDPOS` the sales order item a boat is built for, `VBAP.UEPOS` the
-boat an option belongs to, `VBAK.VKBUR` the sales office,
-`VBAK.CMGST` the credit status of an order.
+Added fields: `EKPO.PEINH` price unit (gas and rope are priced per 100), `VBAP.UEPOS` the boat an option
+belongs to, `VBAK.VKBUR` the sales office, `VBAK.CMGST` the credit status of an order.
 
-Added tables: `SER05` (run), `SER01` (delivery) and `OBJK` (the numbers) for hull numbers; `TVTWT` and
+Other added tables: `SER05` (run), `SER01` (delivery) and `OBJK` (the numbers) for hull numbers; `TVTWT` and
 `TVKBT` for the names of channels and sales offices; `UKMBP_CMS_SGM` for credit limits. "Who has hull number X?" is `OBJK` -> `SER01` -> `KNA1`.
 
 ## Run (Windows, from the clone root)
@@ -96,8 +121,8 @@ committed. The same seed gives the same rows: compare `feeds_sha256` in `y2025/s
 
 ## What was run
 
-On Linux (cloud container, GCC build of the engine), 2026-12-25: 52 of 52 checks, also with six other
-seeds; all 61 tables loaded; 36 of 36 SQLSEL answers match SQLite (`y2025/proofs/oracle_report.txt`).
+On Linux (cloud container, GCC build of the engine), 2026-12-25: 62 of 62 checks, also with six other
+seeds; all 55 tables loaded; 41 of 41 SQLSEL answers match SQLite (`y2025/proofs/oracle_report.txt`).
 The tables were built with their CDX and LMDB indexes. Rows and indexes together load in about a second.
 **Not yet run on Windows.** The bicycle version's 55 table fingerprints were rebuilt and are unchanged.
 
@@ -105,7 +130,10 @@ The tables were built with their CDX and LMDB indexes. Rows and indexes together
 
 - Runs still open on December 31 keep their parts cost in the year's expenses. SAP would move it to work in process.
 - Office salaries and overhead carry only these three boats' share, 60% of the whole company's plan.
-- All steps of a run are confirmed on its last day.
+- All steps of a run are reported on its last day.
+- Every BOM is at version 1. No recipe changes during the year.
+- The weights typed in for the boats differ from the sum of their parts: the bay skiff by 114 lb. They get settled when parts and stock move to our names.
+- An Erg has no setup time, scrap or breakdowns yet.
 - The shipping charge sits in the net value of an online order's first item, posted to its own revenue account.
 - Tax on a boat order is charged on the invoice, not on the deposit. Card fees and returns are left out.
 - An order is worth the same to the credit check whenever it is due, and nobody can overrule a block.

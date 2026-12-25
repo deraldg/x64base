@@ -6,6 +6,9 @@
 Runs the bicycle version's bookkeeping checks, then the boat builder's own. Exit 0 when all pass.
 Three bicycle checks are replaced: stock value has to use the price unit (dollars per 100 feet), a run
 that has not started yet has reserved parts but no issues, and each sales channel has its own prices.
+
+Production is stored in our own names. The bicycle checks, and those of ours written before the move, still ask
+for SAP's tables; orf_sap_map.py makes those from ours, in memory. So the same checks test the map too.
 """
 from __future__ import annotations
 
@@ -16,8 +19,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import orf_bom  # noqa: E402
 import orf_company as co  # noqa: E402
-import orf_schema  # noqa: E402,F401  (puts the bicycle scripts on the path)
+import orf_sap_map  # noqa: E402
+import orf_schema  # noqa: E402  (also puts the bicycle scripts on the path)
 import s4style_checks  # noqa: E402
 
 REPLACED = {
@@ -159,6 +164,70 @@ OWN = [
 ]
 
 
+# production, asked in our own names
+MADE_HERE = [
+    ("one BOM for a part, plant and version, and no run opened before its first day",
+     "SELECT (SELECT COUNT(*) - COUNT(DISTINCT PART || PLANT || VERSION) FROM BOMS) + (SELECT COUNT(*) FROM RUNS r "
+     "JOIN BOMS b USING (BOM) WHERE r.OPENED < b.FROM_DAY)"),
+    ("every Erg does some step, at its own plant",
+     "SELECT (SELECT COUNT(*) FROM ERGS WHERE ERG NOT IN (SELECT ERG FROM BOM_STEPS)) + (SELECT COUNT(*) FROM BOM_STEPS s "
+     "JOIN BOMS b USING (BOM) JOIN ERGS e USING (ERG) WHERE e.PLANT <> b.PLANT)"),
+    ("every Erg has a spot, open hours, a skill and tools",
+     "SELECT COUNT(*) FROM ERGS WHERE SPOTS < 1 OR HOURS <= 0 OR SKILL = '' OR TOOLS = ''"),
+    ("steps count 1, 2, 3; each hands on something new, and the last one makes the part itself",
+     "SELECT COUNT(*) FROM (SELECT s.BOM, COUNT(*) N, MIN(STEP) A, MAX(STEP) Z, COUNT(DISTINCT MAKES) K FROM BOM_STEPS s "
+     "GROUP BY 1) t JOIN BOMS b USING (BOM) JOIN MAKT x ON x.MATNR = b.PART JOIN BOM_STEPS e ON e.BOM = b.BOM "
+     "AND e.STEP = t.Z WHERE A <> 1 OR Z <> N OR K <> N OR e.MAKES <> x.MAKTX"),
+    ("a run has the steps and the parts of its BOM, each part at the same step",
+     "SELECT COUNT(*) FROM RUNS r WHERE EXISTS (SELECT STEP FROM BOM_STEPS b WHERE b.BOM = r.BOM EXCEPT "
+     "SELECT STEP FROM RUN_STEPS s WHERE s.RUN = r.RUN) OR EXISTS (SELECT STEP FROM RUN_STEPS s WHERE s.RUN = r.RUN EXCEPT "
+     "SELECT STEP FROM BOM_STEPS b WHERE b.BOM = r.BOM) OR EXISTS (SELECT LINE, PART, STEP FROM BOM_LINES b "
+     "WHERE b.BOM = r.BOM EXCEPT SELECT LINE, PART, STEP FROM RUN_PARTS p WHERE p.RUN = r.RUN) OR EXISTS (SELECT LINE, PART, "
+     "STEP FROM RUN_PARTS p WHERE p.RUN = r.RUN EXCEPT SELECT LINE, PART, STEP FROM BOM_LINES b WHERE b.BOM = r.BOM)"),
+    ("a step's report is all there or not there, never before the step ahead of it",
+     "SELECT (SELECT COUNT(*) FROM RUN_STEPS WHERE (DONE_DAY IS NULL) + (MINUTES IS NULL) + (GOOD IS NULL) + (SCRAP IS NULL) "
+     "+ (REPORT IS NULL) NOT IN (0, 5)) + (SELECT COUNT(*) FROM RUN_STEPS b JOIN RUN_STEPS a ON a.RUN = b.RUN "
+     "AND a.STEP = b.STEP - 1 WHERE b.REPORT IS NOT NULL AND (a.REPORT IS NULL OR a.DONE_DAY > b.DONE_DAY))"),
+]
+
+
+def circles(conn):
+    """BOMs that need themselves, at any depth. Asking one for its cost would never end."""
+    return conn.execute("WITH RECURSIVE inside (TOP, PART) AS (SELECT b.PART, l.PART FROM BOMS b JOIN BOM_LINES l USING (BOM) UNION "
+                        "SELECT i.TOP, l.PART FROM inside i JOIN BOMS b ON b.PART = i.PART JOIN BOM_LINES l USING (BOM)) "
+                        "SELECT COUNT(*) FROM inside WHERE TOP = PART").fetchone()[0]
+
+
+def wrong_costs(conn):
+    """BOMs whose cost, worked out from the bought parts and labor up, is not the standard cost in the books."""
+    books = conn.execute("SELECT b.BOM, v.STPRS FROM BOMS b JOIN MBEW v ON v.MATNR = b.PART AND v.BWKEY = b.PLANT").fetchall()
+    return sum(abs(orf_bom.Bom(conn, bom).cost() - cost) > 0.004 for bom, cost in books)
+
+
+def orphans(conn):
+    """Rows of the tables with our own names that point at something that is not there."""
+    bad = 0
+    for table in ("ERGS", "BOMS", "BOM_STEPS", "BOM_LINES", "RUNS", "RUN_STEPS", "RUN_PARTS"):
+        for cols, parent, keys in orf_schema.T[table]["fks"]:
+            on = " AND ".join(f"p.{k} = t.{c}" for c, k in zip(cols, keys))
+            bad += conn.execute(f"SELECT COUNT(*) FROM {table} t WHERE t.{cols[0]} IS NOT NULL "
+                                f"AND NOT EXISTS (SELECT 1 FROM {parent} p WHERE {on})").fetchone()[0]
+    return bad
+
+
+def busiest(conn):
+    """How full each Erg is in its busiest month: hours reported against spots x hours open x working days."""
+    load = {}
+    for erg, spots, hours, month, worked in conn.execute(
+            "SELECT e.ERG, e.SPOTS, e.HOURS, SUBSTR(s.DONE_DAY, 1, 7), SUM(s.MINUTES) / 60.0 FROM RUN_STEPS s JOIN RUNS r USING (RUN) "
+            "JOIN BOM_STEPS b ON b.BOM = r.BOM AND b.STEP = s.STEP JOIN ERGS e USING (ERG) WHERE s.REPORT IS NOT NULL "
+            "GROUP BY 1, 4").fetchall():
+        first = dt.date.fromisoformat(month + "-01")
+        days = sum((first + dt.timedelta(i)).weekday() < 5 for i in range(31) if (first + dt.timedelta(i)).month == first.month)
+        load[erg] = max(load.get(erg, (0, "")), (worked / (spots * hours * days), month))
+    return ", ".join(f"{e} {100 * p:.0f}% in {m}" for e, (p, m) in sorted(load.items(), key=lambda x: -x[1][0])[:4])
+
+
 def bad_hull_numbers(conn):
     """Twelve characters: builder, serial without I, O or Q, month letter and year finished, model year."""
     form = re.compile(re.escape(co.BUILDER_CODE) + r"[0-9A-HJ-NPR-Z]{5}([A-L])(\d)(\d\d)")
@@ -256,10 +325,16 @@ def cut_short(conn):
 
 def main() -> int:
     conn = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
+    orf_sap_map.as_sap(conn)
     names = [n for n, _s in s4style_checks.CHECKS]
     if missing := set(REPLACED) - set(names):
         raise SystemExit(f"STOP: the bicycle checks were renamed: {missing}")
-    results = [(n, conn.execute(REPLACED.get(n, sql)).fetchone()[0]) for n, sql in s4style_checks.CHECKS + OWN]
+    results = [(n, conn.execute(REPLACED.get(n, sql)).fetchone()[0]) for n, sql in s4style_checks.CHECKS + OWN + MADE_HERE]
+    results.append(("everything in the production tables points at something that is there", orphans(conn)))
+    results.append(("no BOM needs itself", loops := circles(conn)))
+    results.append(("each BOM's cost, worked out from bought parts and labor, is its standard cost", loops or wrong_costs(conn)))
+    results.append(("the map to SAP names every production column", sum(
+        set(columns) != {c[0] for c in orf_schema.T[table]["cols"]} for table, (_holds, columns) in orf_sap_map.NAMES.items())))
     results.append(("boats wanted per month follow each boat's season table", season_misses(conn)))
     results.append(("every text fits its field", cut_short(conn)))
     results.append(("credit passed or stopped each wholesale order as its documents say", bad_credit_answers(conn)))
@@ -294,6 +369,7 @@ def main() -> int:
         ("runs finished / started / opened",
          one("SELECT SUM(WEMNG > 0) || ' / ' || (SELECT COUNT(DISTINCT AUFNR) FROM MATDOC WHERE BWART = '261') || ' / ' "
              "|| COUNT(*) FROM AFPO")),
+        ("fullest Ergs, busiest month (weekdays, holidays not taken off)", busiest(conn)),
         ("revenue", one(bal.format("-", "400000"))), ("cost of goods sold", one(bal.format("", "500000"))),
         ("salaries, wages, overhead", one("SELECT ROUND(SUM(HSL), 2) FROM ACDOCA WHERE RACCT IN "
                                           "('0000610000', '0000620000')")),

@@ -4,7 +4,7 @@
     .venv312\\Scripts\\python.exe -I dottalkpp\\data\\systems\\oregon_rain_forest\\scripts\\orf_oracle.py
 
 Runs the bicycle version's oracle (s4style_oracle.py) on this bundle: its questions, then the
-boat builder's own. --engine <path> runs a given dottalkpp binary instead of datarun.ps1.
+boat builder's own. Three of its questions are about production and are asked here in our own names. --engine <path> runs a given dottalkpp binary instead of datarun.ps1.
 """
 from __future__ import annotations
 
@@ -15,16 +15,24 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "s4style_erp" / "scripts"))
 import s4style_oracle  # noqa: E402
 
+# the bicycle's production questions, in our own names
+REPLACED = {
+    "Q09": "SELECT b.PLANT, COUNT(*), SUM(r.QTY) FROM RUNS AS r JOIN BOMS AS b ON b.BOM = r.BOM GROUP BY b.PLANT",
+    "Q10": "SELECT b.PART, COUNT(*) FROM BOMS AS b JOIN BOM_LINES AS p ON p.BOM = b.BOM WHERE b.PLANT = '1000' GROUP BY b.PART",
+    "Q18": "SELECT b.ERG, COUNT(*), SUM(s.MINUTES) FROM RUN_STEPS AS s JOIN RUNS AS r ON r.RUN = s.RUN JOIN BOM_STEPS AS b "
+           "ON b.BOM = r.BOM AND b.STEP = s.STEP WHERE s.REPORT IS NOT NULL GROUP BY b.ERG",
+}
+
 OWN = [
-    ("R01 boats built per sales order item (AFPO.KDAUF, KDPOS)",
-     "SELECT p.VBELN, p.KWMENG, COUNT(*) FROM VBAP AS p JOIN AFPO AS f ON f.KDAUF = p.VBELN AND f.KDPOS = p.POSNR "
+    ("R01 boats built per sales order item",
+     "SELECT p.VBELN, p.KWMENG, COUNT(*) FROM VBAP AS p JOIN RUNS AS r ON r.SALESORDER = p.VBELN AND r.ORDERLINE = p.POSNR "
      "GROUP BY p.VBELN, p.KWMENG"),
     ("R02 runs for stock (NULL sales order) by material",
-     "SELECT MATNR, COUNT(*), SUM(PSMNG) FROM AFPO WHERE KDAUF IS NULL GROUP BY MATNR"),
+     "SELECT b.PART, COUNT(*), SUM(r.QTY) FROM RUNS AS r JOIN BOMS AS b ON b.BOM = r.BOM WHERE r.SALESORDER IS NULL GROUP BY b.PART"),
     ("R03 planned offcuts by component",
-     "SELECT IDNRK, MEINS, SUM(MENGE), SUM(MENGE * AUSCH * 0.01) FROM STPO WHERE AUSCH > 0 GROUP BY IDNRK, MEINS"),
+     "SELECT PART, SUM(QTY), SUM(QTY * OFFCUT * 0.01) FROM BOM_LINES WHERE OFFCUT > 0 GROUP BY PART"),
     ("R04 parts issued by material and unit",
-     "SELECT MATNR, MEINS, SUM(ENMNG) FROM RESB GROUP BY MATNR, MEINS"),
+     "SELECT MATNR, MEINS, SUM(MENGE) FROM MATDOC WHERE BWART = '261' GROUP BY MATNR, MEINS"),
     ("R05 purchases by price unit", "SELECT PEINH, COUNT(*), SUM(NETWR) FROM EKPO GROUP BY PEINH"),
     ("R06 sales by material group: boats, options, trailers, gear",
      "SELECT m.MATKL, SUM(r.FKIMG), SUM(r.NETWR) FROM VBRP AS r JOIN MARA AS m ON m.MATNR = r.MATNR GROUP BY m.MATKL"),
@@ -50,19 +58,33 @@ OWN = [
      "SELECT c.NAME1, l.CREDIT_LIMIT, k.CMGST, COUNT(*), SUM(k.NETWR) FROM VBAK AS k JOIN KNA1 AS c ON c.KUNNR = k.KUNNR "
      "JOIN UKMBP_CMS_SGM AS l ON l.PARTNER = k.KUNNR WHERE k.VTWEG = '30' GROUP BY c.NAME1, l.CREDIT_LIMIT, k.CMGST"),
     ("R15 parts of the two bay skiff builds",
-     "SELECT p.IDNRK, a.MATNR, p.MENGE FROM STPO AS p JOIN MAST AS a ON a.STLNR = p.STLNR "
-     "WHERE a.MATNR = 'FG-BS17-F' OR a.MATNR = 'FG-BS17-S'"),
+     "SELECT p.PART, b.PART, p.QTY FROM BOM_LINES AS p JOIN BOMS AS b ON b.BOM = p.BOM "
+     "WHERE b.PART = 'FG-BS17-F' OR b.PART = 'FG-BS17-S'"),
     ("R16 orders by plant and material group",
      "SELECT p.WERKS, m.MATKL, SUM(p.KWMENG), SUM(p.NETWR) FROM VBAP AS p JOIN MARA AS m ON m.MATNR = p.MATNR "
      "GROUP BY p.WERKS, m.MATKL"),
     ("R17 what wholesale buyers owe at year end",
      "SELECT a.KUNNR, SUM(a.HSL) FROM ACDOCA AS a JOIN UKMBP_CMS_SGM AS l ON l.PARTNER = a.KUNNR "
      "WHERE a.RACCT = '0000121000' AND a.AUGBL IS NULL GROUP BY a.KUNNR"),
+    ("R18 the Ergs, with who pays for them",
+     "SELECT e.ERG, e.KIND, e.SPOTS, e.HOURS, e.SKILL, e.TOOLS, c.KTEXT FROM ERGS AS e JOIN CSKS AS c ON c.KOSTL = e.COSTCENTER"),
+    ("R19 from Erg to Erg: what each one hands to the next",
+     "SELECT a.BOM, a.ERG, a.MAKES, z.ERG FROM BOM_STEPS AS a JOIN BOM_STEPS AS z ON z.BOM = a.BOM AND z.STEP = a.STEP + 1"),
+    ("R20 parts each Erg takes in",
+     "SELECT s.ERG, p.PART, SUM(p.QTY) FROM RUN_PARTS AS p JOIN RUNS AS r ON r.RUN = p.RUN JOIN BOM_STEPS AS s "
+     "ON s.BOM = r.BOM AND s.STEP = p.STEP GROUP BY s.ERG, p.PART"),
+    ("R21 steps not reported yet at year end, by BOM",
+     "SELECT r.BOM, COUNT(*) FROM RUN_STEPS AS s JOIN RUNS AS r ON r.RUN = s.RUN WHERE s.REPORT IS NULL GROUP BY r.BOM"),
+    ("R22 everything that aluminum plate goes into",
+     "SELECT x.MAKTX, b.PLANT, l.QTY, l.OFFCUT FROM BOM_LINES AS l JOIN BOMS AS b ON b.BOM = l.BOM JOIN MAKT AS x "
+     "ON x.MATNR = b.PART WHERE l.PART = 'RM-AL-PLATE'"),
 ]
 
 if __name__ == "__main__":
     s4style_oracle.BUNDLE = HERE.parent
-    s4style_oracle.PAIRS = s4style_oracle.PAIRS + OWN
+    if missing := set(REPLACED) - {q.split()[0] for q, _s in s4style_oracle.PAIRS}:
+        raise SystemExit(f"STOP: the bicycle questions were renumbered: {missing}")
+    s4style_oracle.PAIRS = [(q, REPLACED.get(q.split()[0], s)) for q, s in s4style_oracle.PAIRS] + OWN
     if "--sf" not in sys.argv:
         sys.argv += ["--sf", "y2025"]
     raise SystemExit(s4style_oracle.main())

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Write BUILD_SHEETS.md: for each boat, its parts, what is on the shelf, and its build steps with where each is done.
+"""Write BUILD_SHEETS.md: the Ergs, what is on the shelf, and each boat's parts and steps.
 
     python -I orf_sheets.py            write it
     python -I orf_sheets.py --check    say if it is out of date
 
-Everything comes from orf_company.py. The database has the same facts: parts in STPO, steps in PLPO, places in CRHD,
-opening stock in MATDOC (movement type 561).
+Everything comes from orf_company.py. The database has the same facts: Ergs in ERGS, parts in BOM_LINES, steps
+in BOM_STEPS, opening stock in MATDOC (movement type 561).
 """
 from __future__ import annotations
 
@@ -16,18 +16,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import orf_company as co  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[1] / "BUILD_SHEETS.md"
-PLACE = {(code, plant): text for code, plant, text, _cc in co.WORK_CENTERS}
 TOWN = {plant: town for plant, _name, town, _state in co.PLANTS}
 UNIT = {"EA": "each", "LB": "lb", "FT": "ft", "FT3": "cu ft", "GLL": "gallon"}
 
 
 def text_of(m):
     return co.MADE[m][3] if m in co.MADE else co.BOUGHT[m][4]
-
-
-def word(term):
-    """Our word for an SAP production term, as a heading."""
-    return co.WORDS[term][:1].upper() + co.WORDS[term][1:]
 
 
 def number(q):
@@ -48,36 +42,55 @@ def tree(m, plant, level=0, qty=1):
             yield from tree(part, made_in(part, plant), level + 1, q * qty)
 
 
-def steps(m, plant):
-    """Every build step of one boat, the parts it needs first: (what is being made, where, step, hours)."""
+def uses(part, q, scrap):
+    unit = "" if part in co.MADE or co.BOUGHT[part][2] == "EA" else UNIT[co.BOUGHT[part][2]] + " "
+    name = text_of(part)
+    return f"{number(q)} {unit}{name[0].lower() + name[1:]}" + (f" (+{scrap}%)" if scrap else "")
+
+
+def jobs(m, plant, feeds):
+    """Every job one boat needs, those for its parts first: (Erg, takes in, process, hours, makes, feeds)."""
     for part, q, _scrap in co.MADE[m][5]:
         if part in co.MADE:
-            for made, where, text, hours in steps(part, made_in(part, plant)):
-                yield made, where, text, hours * q
-    for code, text, hours in co.MADE[m][6]:
-        yield m, f"{PLACE[code, plant]}, {TOWN[plant]}", text, hours
+            into = co.erg_name(co.MADE[m][6][co.takes_at(m, part)][0], plant)
+            for erg, inputs, text, hours, makes, then in jobs(part, made_in(part, plant), into):
+                yield erg, inputs, text, hours * q, makes, then
+    steps = co.MADE[m][6]
+    for i, (code, text, hours) in enumerate(steps):
+        inputs = [co.step_makes(m, i - 1)] if i else []
+        inputs += [uses(part, q, scrap) for part, q, scrap in co.MADE[m][5] if co.takes_at(m, part) == i]
+        yield (co.erg_name(code, plant), "; ".join(inputs), text, hours, co.step_makes(m, i),
+               co.erg_name(steps[i + 1][0], plant) if i + 1 < len(steps) else feeds)
 
 
 def sheet(boat, plant):
-    lines = [f"## {text_of(boat)} (`{boat}`), {TOWN[plant]}", "", f"### {word('bill of materials')} for one boat", "",
+    lines = [f"## {text_of(boat)} (`{boat}`), {TOWN[plant]}", "", "### Bill of materials for one boat", "",
              "| Part | Number | Quantity | Unit | Offcuts | From |", "|---|---|---|---|---|---|"]
     for level, m, q, scrap, where in tree(boat, plant):
         unit = "each" if m in co.MADE else UNIT[co.BOUGHT[m][2]]
         lines.append(f"| {'-- ' * level}{text_of(m)} | `{m}` | {number(q)} | {unit} | {f'{scrap}%' if scrap else ''} | {where} |")
-    lines += ["", f"### {word('routing')}", "", f"| {word('operation')} | {word('work center')} | Making | What is done | Hours |",
-              "|---|---|---|---|---|"]
+    lines += ["", "### From Erg to Erg", "", "Amounts taken in are for one hull, seat or boat; hours are for the whole boat.", "",
+              "| Step | Erg | Takes in | Process | Hours | Makes | Feeds |", "|---|---|---|---|---|---|---|"]
     total = 0
-    for i, (made, where, text, hours) in enumerate(steps(boat, plant), 1):
+    for i, (erg, inputs, text, hours, makes, then) in enumerate(jobs(boat, plant, "Customer"), 1):
         total += hours
-        lines.append(f"| {i} | {where} | {text_of(made)} | {text} | {number(hours)} |")
-    return lines + [f"| | | | **Total** | **{number(total)}** |", ""]
+        lines.append(f"| {i} | {erg} | {inputs} | {text} | {number(hours)} | {makes} | {then} |")
+    return lines + [f"| | | | **Total** | **{number(total)}** | | |", ""]
 
 
 def page():
-    lines = ["# Build sheets: parts, stock and build steps", "",
+    lines = ["# Build sheets: Ergs, parts, stock and build steps", "",
              "Written by `scripts/orf_sheets.py` from `scripts/orf_company.py`. Do not edit by hand. Quantities and hours are estimates.",
-             "Parts marked `--` go into the part above them. The jet sled and the two wooden boats get their sheets in step 5.", "",
-             "## Made parts on the shelf on January 1", "",
+             "The jet sled and the two wooden boats get their sheets in step 5.", "",
+             "## The Ergs", "",
+             "An Erg is what SAP calls a work center: a place where a crew turns inputs into an output, and that output is what",
+             "the next Erg takes in. Every Erg has the same parts. Hours open are for one day, and spots are jobs it can hold at once.", "",
+             "| Erg | Place | Skill | Main tools | Spots | Hours open | Answers for it |", "|---|---|---|---|---|---|---|"]
+    for code, plant, text, cc in co.WORK_CENTERS:
+        _kind, skill, tools = co.ERG_KINDS[code]
+        lines.append(f"| {co.erg_name(code, plant)} | {text}, {TOWN[plant]} | {skill} | {tools} | {co.ERG_SPOTS.get((code, plant), 1)} | "
+                     f"{number(co.ERG_HOURS)} | {co.COST_CENTERS[cc][1]} |")
+    lines += ["", f"An hour of work costs ${co.LABOR_RATE:.0f} at every Erg.", "", "## Made parts on the shelf on January 1", "",
              "Hulls are welded at a steady pace all year. The others are made in batches when few are left.", "",
              "| Part | Plant | On the shelf | Batch | Make more below |", "|---|---|---|---|---|"]
     for (m, plant), n in co.OPENING_STOCK.items():
