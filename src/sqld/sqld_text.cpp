@@ -83,6 +83,34 @@ std::size_t constant_end(const std::string& s, std::size_t i) {
     }
 }
 
+// The text of the constant sql[begin, end), which constant_end accepted. False when it is
+// not UTF-8, or when a backslash stands before a quote (the expression lexer escapes with it).
+bool constant_text(const std::string& s, std::size_t begin, std::size_t end, std::string& out) {
+    out.clear();
+    for (std::size_t i = begin; i < end;) {
+        if (s[i] == '\'' || s[i] == '"') {
+            const std::size_t close = quoted_end(s, i) - 1;
+            const char q = s[i];
+            for (++i; i < close; ++i) {
+                if (s[i] == '\\' && s[i + 1] == q) return false;
+                out += s[i];
+                if (s[i] == q || (s[i] == '\\' && s[i + 1] == '\\')) ++i;   // written twice
+            }
+            i = close + 1;
+        } else if (std::isdigit(static_cast<unsigned char>(s[i]))) {
+            unsigned code = 0;
+            for (; std::isdigit(static_cast<unsigned char>(s[i])); ++i) {
+                code = code * 10 + static_cast<unsigned>(s[i] - '0');
+                if (code > 255) return false;
+            }
+            out += static_cast<char>(code);
+        } else {
+            ++i;
+        }
+    }
+    return xbase::codepage::is_utf8(out);
+}
+
 // Where `operand` [NOT] LIKE starts, when the operand is a column name on its own.
 // npos when it is part of an expression.
 std::size_t like_operand(const std::string& s, std::size_t like_begin, bool& negated) {
@@ -118,6 +146,68 @@ std::size_t where_at(const std::string& sql) {
         }
     }
     return npos;
+}
+
+std::string for_storing(const std::string& sql, const std::string& verb,
+                        const std::function<std::string(std::size_t)>& token, std::vector<std::string>& values) {
+    const bool insert = verb == "INSERT";
+    const std::size_t stop = insert ? sql.size() : std::min(where_at(sql), sql.size());
+    if (std::none_of(sql.begin(), sql.begin() + static_cast<std::ptrdiff_t>(stop), is_wide)) return sql;
+    // A token as SQL text: its unit separators go as CHR(31).
+    const auto written = [&](std::size_t index) {
+        std::string t = "(", run;
+        for (const char c : token(index)) {
+            if (c != '\x1F') { run += c; continue; }
+            if (!run.empty()) t += "'" + run + "' + ";
+            run.clear();
+            t += t.size() == 1 ? "CHR(31) + " : "CHR(31)";
+        }
+        return t + ")";
+    };
+    std::string out;
+    int depth = 0;
+    bool listed = false;   // past VALUES or SET, at the statement's own level
+    for (std::size_t i = 0; i < sql.size();) {
+        const char c = sql[i];
+        if (i >= stop) return out + sql.substr(i);
+        if (is_word(c)) {
+            const std::string w = word_at(sql, i);
+            if (depth == 0 && w == (insert ? "VALUES" : "SET")) listed = true;
+            out += sql.substr(i, w.size());
+            i += w.size();
+            continue;
+        }
+        const bool quote = c == '\'' || c == '"';
+        const std::size_t prev = before(sql, i);
+        const char p = prev == npos ? ' ' : sql[prev];
+        std::size_t end = npos;
+        if (listed && depth == (insert ? 1 : 0) && (quote || c == '(') && (insert ? p == '(' || p == ',' : p == '='))
+            end = constant_end(sql, i);
+        if (end != npos) {
+            const std::size_t next = skip(sql, end);
+            const char after = next < sql.size() ? sql[next] : ';';
+            std::string text;
+            const bool whole = insert ? after == ',' || after == ')' : after == ',' || after == ';' || next == stop;
+            if (whole && constant_text(sql, i, end, text) && std::any_of(text.begin(), text.end(), is_wide)) {
+                out += written(values.size());
+                values.push_back(std::move(text));
+                i = end;
+                continue;
+            }
+        }
+        if (quote) {
+            end = quoted_end(sql, i);
+            if (end == npos) return out + sql.substr(i);
+            out += sql.substr(i, end - i);
+            i = end;
+            continue;
+        }
+        if (c == '(') ++depth;
+        else if (c == ')') --depth;
+        out += c;
+        ++i;
+    }
+    return out;
 }
 
 std::string for_tables(const std::string& sql, const xbase::codepage::TablePage& page, std::size_t from) {
