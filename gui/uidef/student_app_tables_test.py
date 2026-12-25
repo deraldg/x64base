@@ -61,13 +61,22 @@ for table, schema in ours.items():
     else:
         check(key == [fields[0][0]] and fields[0][1] == "N", f"{table}: the first field is the number key {key}")
         check(fields[1:] == want, f"{table}: then the house fields")
-        check(len(schema.get("keys", [])) == 1, f"{table}: one unique code")
+        check(len(schema.get("keys", [])) >= 1, f"{table}: a unique code")
     with (HOUSE / f"feed/{table}.psv").open(encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f, delimiter="|"))
     for unique in schema.get("keys", []):
         values = [tuple(r[n].strip() for n in unique["fields"]) for r in rows]
         check(len(set(values)) == len(values) and all(all(v) for v in values),
               f"{table}: {'+'.join(unique['fields'])} is filled and never repeats in {len(values)} rows")
+    links = {(r["parent_table"], r["on"][0]["parent"], r["on"][0]["child"]) for r in schema.get("relations", [])}
+    check(links == {(r["parent_table"], r["on"][0]["parent"], r["on"][0]["child"]) for r in houses[table]["relations"]}
+          and all(r.get("enforce") == "HARD" for r in schema.get("relations", [])),
+          f"{table}: the house relations, checked by the app ({len(links)})")
+    for parent, there, here in sorted(links):
+        with (HOUSE / f"feed/{parent}.psv").open(encoding="utf-8", newline="") as f:
+            known = {r[there].strip() for r in csv.DictReader(f, delimiter="|")}
+        lost = {r[here].strip() for r in rows} - known - {""}
+        check(not lost, f"{table}.{here}: every value is in {parent} {sorted(lost)[:3]}")
     shown = [shape(f) for f in load(APP / f"display/{table}.display.json")["fields"]]
     check(all(f in fields for f in shown) and fields[0] in shown, f"{table}: its captions name its fields")
     check(f"{table}.dbf FROM systems/student_app/tables/{table}.schema.json" in script and f"feed/{table}.psv" in script,

@@ -45,10 +45,11 @@ check() {
 if [[ "$WHAT" == "--check" ]]; then check; exit; fi
 
 # An app with its own table definitions (tables/*.dts in its folder) builds its
-# tables from them; the others copy theirs. A copy made before there were
-# definitions has the old tables, so it is moved aside once.
+# tables from them; the others copy theirs. tables.stamp in the copy says which
+# definitions made it: a copy made from others, or from none, is moved aside once.
 BUILD_TABLES="$(ls "$APP"/tables/*.dts 2>/dev/null | head -1 || true)"
-if [[ -d "$DATA" ]] && [[ "$WHAT" == "--reset" || ( -n "$BUILD_TABLES" && ! -f "$DATA/tables.log" ) ]]; then
+STAMP=""; [[ -z "$BUILD_TABLES" ]] || STAMP="$(cat "$APP"/tables/* | sha256sum | cut -d' ' -f1)"
+if [[ -d "$DATA" ]] && [[ "$WHAT" == "--reset" || ( -n "$STAMP" && "$(cat "$DATA/tables.stamp" 2>/dev/null)" != "$STAMP" ) ]]; then
   [[ "$WHAT" == "--reset" ]] || echo "This app's tables have new definitions, so it gets a new copy."
   mv "$DATA" "$APP/data.old-$(date +%Y%m%d-%H%M%S)"
   echo "Old copy moved aside (not deleted)."
@@ -66,6 +67,7 @@ if [[ ! -d "$DBF" ]]; then
     printf '%s\n' "SET PATH DBF $DBF" "SET PATH INDEXES $DBF" "SET PATH LMDB $DATA" "SET PATH TMP $DBF" "DOTSCRIPT $BUILD_TABLES" > "$DATA/tables.dts"
     (cd "$ROOT" && "$CLI" --script "$DATA/tables.dts" > "$DATA/tables.log" 2>&1) || true
     for t in ${row[Table_List]}; do [[ -f "$DBF/$t.dbf" ]] || echo "WARNING: $t was not built; see $DATA/tables.log"; done
+    echo "$STAMP" > "$DATA/tables.stamp"
   else
     for f in "$TABLES"/*; do [[ -f "$f" ]] && listed "$f" && cp "$f" "$DBF"/; done || true
   fi

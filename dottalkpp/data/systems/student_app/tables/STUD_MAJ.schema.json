@@ -11,10 +11,16 @@
   "fields": [
     {"name": "SMAJ_NO", "type": "N", "length": 6, "decimals": 0, "required": true},
     {"name": "SID", "type": "N", "length": 8, "decimals": 0, "required": true},
-    {"name": "MAJOR", "type": "C", "length": 4},
+    {"name": "MAJOR", "type": "C", "length": 4, "required": true},
     {"name": "DECLARED", "type": "D"}
   ],
   "keys": [
     {"name": "UK_STUD_MAJ", "fields": ["SID", "MAJOR"]}
+  ],
+  "relations": [
+    {"name": "stud_maj_sid_students", "parent_table": "STUDENTS", "child_table": "STUD_MAJ", "cardinality": "N:1", "enforce": "HARD",
+     "on": [{"parent": "SID", "child": "SID"}]},
+    {"name": "stud_maj_major_majors", "parent_table": "MAJORS", "child_table": "STUD_MAJ", "cardinality": "N:1", "enforce": "HARD",
+     "on": [{"parent": "MAJOR", "child": "MAJOR"}]}
   ]
 }

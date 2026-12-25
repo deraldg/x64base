@@ -9,13 +9,19 @@
   "description": "The student app: labtalk/house_schema/schemas/ENROLL.schema.json as it is. The launcher declares the primary key after the rows are in (HOUSE_Apps, Keys): the rows bring their own numbers, and the engine never imports a primary key. Rows: labtalk/house_schema/feed.",
   "fields": [
     {"name": "ENR_ID", "type": "N", "length": 9, "decimals": 0, "required": true},
-    {"name": "SID", "type": "N", "length": 8, "decimals": 0},
-    {"name": "CLS_ID", "type": "C", "length": 13},
+    {"name": "SID", "type": "N", "length": 8, "decimals": 0, "required": true},
+    {"name": "CLS_ID", "type": "C", "length": 13, "required": true},
     {"name": "GRADE", "type": "C", "length": 2},
     {"name": "STATUS", "type": "C", "length": 1},
     {"name": "ENR_DATE", "type": "D"}
   ],
   "keys": [
     {"name": "UK_ENROLL", "fields": ["SID", "CLS_ID"]}
+  ],
+  "relations": [
+    {"name": "enroll_sid_students", "parent_table": "STUDENTS", "child_table": "ENROLL", "cardinality": "N:1", "enforce": "HARD",
+     "on": [{"parent": "SID", "child": "SID"}]},
+    {"name": "enroll_cls_id_classes", "parent_table": "CLASSES", "child_table": "ENROLL", "cardinality": "N:1", "enforce": "HARD",
+     "on": [{"parent": "CLS_ID", "child": "CLS_ID"}]}
   ]
 }

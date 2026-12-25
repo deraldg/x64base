@@ -24,7 +24,7 @@ its menu. The launcher reads the row, so starting an app is:
 An app works on its own copy of the tables, in `data/` inside its `Folder`. The
 first start makes the copy, and `-Reset` moves it aside and makes a new one. If the
 app's `Folder` has a script in `tables/`, the launcher builds the tables with it
-(output in `data/tables.log`); otherwise it copies the files in `Tables`.
+(output in `data/tables.log`), and again when that folder changes, with the old copy moved aside; otherwise it copies the files in `Tables`.
 
 ## Add an app without writing a program
 

@@ -44,8 +44,10 @@
 #include "shell_api.hpp"              // shell_execute_line: the Workbench's DELETE route
 #include "cli/table_state.hpp"
 #include "cli/table_object.hpp"
+#include "cli/ddl_sidecar_relations.hpp"   // the relations a table declares
 #include "cli/key_catalog.hpp"        // the declared UNIQUE keys
 #include "cli/row_key_plan.hpp"       // the keys COMMIT minted (DQ-0057, as XWP 1.3)
+#include "sqlsel/select_context.hpp"  // the look-up behind a link
 #include "sqlsel_statement.hpp"
 #include <map>
 #include <memory>
@@ -343,15 +345,70 @@ public:
     // declared UNIQUE key (SYSKEY) is typed when its row is added and stays as it
     // is after that, because other tables name the row by it. The house apps'
     // rule, not the engine's: a command can still change it. Empty = not in one.
-    std::string unique_code(xbase::DbArea& area, const std::string& field) {
+    std::string unique_code(int slot, const xbase::DbArea& area, const std::string& field) {
         const auto handle = area.areaHandle();   // asked for every box of every record, so read once
         auto it = unique_.find(handle);
-        if (it == unique_.end()) it = unique_.emplace(handle, dottalk::keys::keys_for_area(area)).first;
-        for (const auto& key : it->second)
-            for (const auto& part : key.fields)
-                if (upper(part) == upper(field))
-                    return "Field " + field + " is part of the unique key " + dottalk::keys::join_fields(key) +
-                           ". It is typed when a row is added and does not change after that.";
+        if (it == unique_.end()) {
+            it = unique_.emplace(handle, std::map<std::string, std::string>{}).first;
+            for (const auto& key : dottalk::keys::keys_for_area(area))
+                for (const auto& part : key.fields)
+                    it->second[upper(part)] = caption(slot, part) + " is set when the row is added and can't be changed.";
+        }
+        const auto found = it->second.find(upper(field));
+        return found == it->second.end() ? std::string() : found->second;
+    }
+
+    std::string caption(int slot, const std::string& field) {
+        for (const auto& d : describe(slot))
+            if (upper(d.name) == upper(field)) return d.caption.empty() ? d.name : d.caption;
+        return field;
+    }
+
+    // Owner 2026-12-24 PT, IDs that point to another table are protected too: a
+    // value typed in a field that a HARD relation links must be in the table it
+    // points to. The declaration is the schema's own relations[] (the .ddl.json
+    // beside the table); SOFT, the default, is not checked. The app's check, for
+    // a link of one field, until the engine checks HARD relations itself
+    // (DQ-0279 FK2). Blank means "no reference". Empty = nothing to refuse; the caller puts the caption before it.
+    std::string no_such_parent(int slot, const std::string& field, const std::string& typed) {
+        const std::string value = trim(typed);
+        if (value.empty()) return {};
+        xbase::XBaseEngine* eng = shell_engine();
+        const xbase::DbArea& area = eng->area(slot);
+        const auto handle = area.areaHandle();
+        auto it = links_.find(handle);
+        if (it == links_.end()) {
+            const std::filesystem::path file(area.filename());
+            const auto dir = std::filesystem::absolute(file).parent_path();
+            it = links_.emplace(handle, cli::ddlrel::read_table_relations(dir.parent_path(), dir, file.stem().string())).first;
+        }
+        if (!it->second.error.empty()) return "could not be checked, the table's links are unreadable: " + it->second.error;
+        for (const auto& link : it->second.items) {
+            if (upper(link.enforce) != "HARD" || link.on.size() != 1 || upper(link.on[0].child) != upper(field)) continue;
+            const auto parent = open_table(cli::ddlrel::resolve_table_name(link.parent, tables()));
+            if (!parent.error.empty()) return "could not be checked: " + parent.error;
+            std::string said;
+            xbase::DbArea& other = eng->area(parent.slot);
+            if (const int n = field_number(other, link.on[0].parent)) {
+                const auto& key = other.fields()[static_cast<std::size_t>(n - 1)];
+                std::string literal;
+                if (uidef::sqllit::to_literal(key.type, value, literal, said)) {
+                    sqlsel::SelectContext look;
+                    look.resolve_table = [&](const std::string&) { return &other; };
+                    // Keys only: a parent with memo fields needs a decoder named, and none is asked for.
+                    look.decode_field = [](xbase::DbArea&, int, const std::string& stored) { return stored; };
+                    const auto found = sqlsel::execute_select(look, "SELECT " + key.name + " FROM " + other.logicalName() +
+                        " WHERE " + key.name + " = " + literal + " AND NOT DELETED()");
+                    if (!found.rows.ok)
+                        said = "could not be checked: " +
+                               (found.diagnostics.empty() ? std::string("the look-up failed.") : found.diagnostics.front().text);
+                    else if (found.rows.rows.empty())
+                        said = value + " is not in " + parent.table + ". Nothing was changed.";
+                }
+            } else said = "could not be checked: " + parent.table + " has no field " + link.on[0].parent + ".";
+            close_table(parent.slot);
+            if (!said.empty()) return said;
+        }
         return {};
     }
 
@@ -381,7 +438,7 @@ public:
                  : (fv.edit_reason.empty() ? std::string("This field cannot be edited here.")
                                            : fv.edit_reason);
         if (f.editable) {
-            f.reason = unique_code(area, f.field_name);
+            f.reason = unique_code(slot, area, f.field_name);
             f.editable = f.reason.empty();
         }
         f.title = fv.title;
@@ -399,6 +456,8 @@ public:
         ed.expected_value = field.text; ed.value = value;
         const BackTo selected(eng, opened_.count(slot) != 0);
         eng->selectArea(slot);
+        if (eng->area(slot).areaHandle() == field.handle)   // else the edit itself is refused
+            if (const std::string said = no_such_parent(slot, field.field_name, value); !said.empty()) return said;
         return dottalk::workbench::stage_field_edit(*eng, ed);
     }
 
@@ -540,6 +599,7 @@ public:
             if (trim(typed).empty()) continue;
             std::string lit, err;
             if (!uidef::sqllit::to_literal(nr.types[i], typed, lit, err)) return nr.captions[i] + ": " + err;
+            if (const std::string said = no_such_parent(slot, nr.fields[i], typed); !said.empty()) return nr.captions[i] + ": " + said;
             names += (names.empty() ? "" : ", ") + nr.fields[i];
             lits += (lits.empty() ? "" : ", ") + lit;
         }
@@ -666,12 +726,13 @@ private:
         xbase::XBaseEngine* eng;
         int at;
     };
+    std::map<std::uint64_t, std::map<std::string, std::string>> unique_;   // open table -> UNIQUE key field -> why it is locked
+    std::map<std::uint64_t, cli::ddlrel::TableRelations> links_;           // open table -> its declared relations
     std::map<int, int> opened_;       // areas open_table() opened -> forms on them
 #endif
     std::string anchor_;
     std::uint64_t added_recno_ = 0;   // the row the last row_add wrote
     std::string added_key_;
-    std::map<std::uint64_t, std::vector<dottalk::keys::KeyDef>> unique_;   // open table -> its UNIQUE keys
     // Runs an engine command with its console output captured, trimmed. The
     // index's trace lines (on by default, DOTTALK_INDEX_TRACE) are left out:
     // the text ends up in a message box.

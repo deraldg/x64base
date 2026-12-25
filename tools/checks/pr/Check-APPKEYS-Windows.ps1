@@ -1,6 +1,7 @@
 # Windows check for the student app's keys: every table has a number as its
 # primary key, the code people know is a unique key, and a unique code is locked
-# once its row is saved. Owner "Add a number key" and "not allowing edits on
+# once its row is saved. An ID that points to another table must exist there
+# (HARD relations, checked in uidef_data_local_test). Owner "Add a number key" and "not allowing edits on
 # unique keys", 2026-12-24 PT. Builds the three apps and their tests in the
 # existing D:\code\ccode build (Release; waits for other builds), runs the tests,
 # builds the twelve tables into a scratch copy under dottalkpp\data\tmp and asks
@@ -79,6 +80,7 @@ try {
     $out | Out-File -Append -FilePath $runLog
     $loaded = @($out | Where-Object { $_ -match 'IMPORT: OK' }).Count
     $verdicts['Twelve tables built and filled'] = if ($loaded -eq 12) { 'PASS' } else { "FAIL ($loaded of 12)" }
+    $verdicts['The links are beside the tables'] = if (@(Get-ChildItem -LiteralPath $dbf -Filter '*.ddl.json' | Select-String -SimpleMatch '"HARD"' -List).Count -eq 9) { 'PASS' } else { 'FAIL (see the runs log)' }
     $ask = $paths + @('USE COURSES NOINDEX',
         "SQLSEL INSERT INTO COURSES (CID, TITLE) VALUES ('MATH160', 'Repeat')",
         "SQLSEL INSERT INTO COURSES (CID, TITLE) VALUES ('MATH999', 'New')",

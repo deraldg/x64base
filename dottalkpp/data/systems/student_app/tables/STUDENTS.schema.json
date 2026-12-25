@@ -18,5 +18,9 @@
     {"name": "GPA", "type": "N", "length": 4, "decimals": 2},
     {"name": "EMAIL", "type": "C", "length": 40},
     {"name": "NOTES", "type": "M"}
+  ],
+  "relations": [
+    {"name": "students_major_majors", "parent_table": "MAJORS", "child_table": "STUDENTS", "cardinality": "N:1", "enforce": "HARD",
+     "on": [{"parent": "MAJOR", "child": "MAJOR"}]}
   ]
 }

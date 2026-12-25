@@ -26,14 +26,38 @@ Owner "Add a number key" and "not allowing edits on unique keys", 2026-12-24 PT.
   locked. If a code was typed wrong, add the row again and delete the wrong one.
 - ENROLL is unique on student and class together, STUD_MAJ on student and major,
   TASSIGN on class and teacher.
+- A class is also unique on term, course and section together, because its class
+  ID is made of them. So those three are locked too.
 - The lock is the app's. A command such as `REPLACE` can still change a code, and
   so can the app with `-Server`: the server does not say yet which keys are unique.
 - In `dbf/x64` some codes repeat (45 class IDs, 6 rooms five times each). The house
   schema's rows repaired that by written rules (rulings H-a to H-k, 2026-12-13), so
   the app uses those rows. `dbf/x64` is not changed.
 
-A copy made before this has the old tables. The next start moves it aside to
-`data.old-<date>/`, with your edits in it, and makes a new one.
+A copy made from other table definitions, or from none, is moved aside to
+`data.old-<date>/` at the next start, with your edits in it, and a new one is made.
+
+## IDs that point to another table
+
+Owner 2026-12-24 PT: IDs that point to another table are protected too. Each one
+must exist in its own table, or the app refuses it, when a row is added and when it
+is changed. Blank means "none". The links are the `relations` in `tables/*.schema.json`,
+marked `"enforce": "HARD"`; the app reads them from the `.ddl.json` beside each table.
+
+| Table | Set when the row is added, then locked | Can be changed to another one that exists |
+| --- | --- | --- |
+| ENROLL | student, class | |
+| STUD_MAJ | student, major | |
+| TASSIGN | class, teacher | |
+| CLASSES | term, course | room, teacher |
+| STUDENTS | | major |
+| TEACHERS, COURSES, MAJORS | | department |
+| ROOMS | | building |
+
+This is the app's check. The engine does not check HARD relations yet
+(`docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md`, FK2), so a command can still
+write an ID that does not exist, a row that others point to can still be deleted, and
+the app with `-Server` does not check.
 
 Try it: open File, Open table..., STUDENT_App_Menu, change a caption, press
 Commit edits, and start the app again. `.\house_app.run.ps1 foxpro`

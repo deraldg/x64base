@@ -16,5 +16,9 @@
   ],
   "keys": [
     {"name": "UK_ROOMS", "fields": ["ROOM"]}
+  ],
+  "relations": [
+    {"name": "rooms_bldg_building", "parent_table": "BUILDING", "child_table": "ROOMS", "cardinality": "N:1", "enforce": "HARD",
+     "on": [{"parent": "BLDG", "child": "BLDG"}]}
   ]
 }
