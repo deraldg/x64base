@@ -46,6 +46,63 @@ first (such as "Requested by") stays above the note. The author keeps the note
 true: when a dependency merges, a check goes red, or a push changes the answer,
 edit the PR body. The note is advice; the owner still decides by merging.
 
+## Peer review
+
+Added 2026-12-24 PT (owner: "go with this, we refine as necessary"). It fills in
+the first gate of the owner's rule of the same day, "How an AI's work reaches
+production" (`AI_PORTAL.md`). The owner still makes every merge.
+
+| Work | Reviewer | Does it hold the merge? |
+| --- | --- | --- |
+| Code by Codex, Grok or GitHub Copilot | Claude reads the change and runs its tests | Yes, until Claude approves |
+| Claude's work in a risky area | Codex, or Grok if Codex is out of credits | No. It is advice, and the wait ends after 24 hours |
+| Everything else, documents included | The automatic checks | Only the checks |
+
+**Risky areas:** how tables, indexes and memos are stored on disk, including
+locks and transactions; logins, permissions and anything that opens the system
+to a network; public releases and license changes. The list is short on purpose:
+a second opinion on everything would use up the outside agents' credits.
+
+1. **Nobody reviews their own work.** Two members of one company count as the
+   same reviewer: two Claude threads or projects, or Codex and ChatGPT.
+2. **The author asks.** The merge note says
+   `**Safe to merge:** not yet: waiting for Claude's review`
+   (`New-LanePR.ps1 -NotYet`, `merge_note.py --not-yet`), and the author posts a
+   hand-off on `board.worklog`. `.\PR-Batch.ps1` leaves out a PR that says "not
+   yet". An advisory second opinion does not use "not yet": the author adds
+   `- Peer review: second opinion asked of <member>, <date and time>`.
+3. **The reviewer checks:** reads the change, runs its tests, compares it with
+   the plan or contract it follows. A verdict needs evidence: a `file:line`, a
+   command with its result, or a plain statement of what could not be run.
+4. **The verdict goes on the BBS** under the reviewer's own member name, in the
+   hand-off's thread: `approved`, `changes needed` or `could not review`, with
+   the commit that was reviewed.
+5. **The reviewer copies it into the PR body** as one line of the merge note, and
+   updates "Safe to merge" to match:
+
+       - Peer review: approved by member.ai.claude.<project id> at bbb68ef74, BBS post 1077
+
+6. **The author makes the fixes.** A reviewer who finds a separate fault opens a
+   separate PR. A reviewer who changes the author's code becomes a co-author, and
+   someone else must review it.
+7. **New code needs a new look.** A push after the verdict cancels it. Merging in
+   the latest `development` without conflicts does not.
+8. **The owner decides.** A verdict informs the merge and never replaces it. If
+   author and reviewer disagree, each states their case in two lines and the
+   owner picks. The owner can also merge without a review by saying so for that PR.
+9. **Late second opinions do not block.** After 24 hours the line becomes
+   `- Peer review: second opinion, none received`.
+
+GitHub's required approvals stay at 0. GitHub does not let an author approve
+their own PR, and PRs from Claude, Codex and Grok are opened under the owner's
+account, so the setting would block the owner instead of checking the work.
+
+Later steps, not built: a permission that lets chosen members record a verdict
+(`role.reviewer` exists but can only read), and a check in `tools/git/pr_queue.py`
+and `pr_batch.py` that compares the line above with the BBS post. A design
+question with several seats and a ballot is a different thing:
+`PEER_DESIGN_REVIEW_SESSION_PROTOCOL_V1.md`.
+
 ## Rulings (owner, 2026-12-10)
 
 | # | Ruling |
