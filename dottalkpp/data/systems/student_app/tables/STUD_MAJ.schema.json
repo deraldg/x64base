@@ -1,0 +1,20 @@
+{
+  "version": "1.0",
+  "name": "STUD_MAJ",
+  "table": "STUD_MAJ",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "description": "The student app: labtalk/house_schema/schemas/STUD_MAJ.schema.json with a number key that the engine makes. Rows: labtalk/house_schema/feed.",
+  "primary_key": ["SMAJ_NO"],
+  "fields": [
+    {"name": "SMAJ_NO", "type": "N", "length": 6, "decimals": 0, "required": true},
+    {"name": "SID", "type": "N", "length": 8, "decimals": 0, "required": true},
+    {"name": "MAJOR", "type": "C", "length": 4},
+    {"name": "DECLARED", "type": "D"}
+  ],
+  "keys": [
+    {"name": "UK_STUD_MAJ", "fields": ["SID", "MAJOR"]}
+  ]
+}

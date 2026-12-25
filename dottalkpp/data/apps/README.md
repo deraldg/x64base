@@ -14,7 +14,7 @@ its menu. The launcher reads the row, so starting an app is:
 | `App_ID` | cascade | students | foxpro |
 | `Program` | `cascade_app`: its designed screens are compiled into it | `house_app`: every screen is made from a table's description | `foxpro_app`: the form `STUDENTS.SCX`, imported and compiled into it |
 | `Folder` | `systems/cascade_erp/app` | `systems/student_app` | the student app's, so both show the same records |
-| `Tables` | `systems/cascade_erp/dbf` | `dbf/x64`, only the twelve in `Table_List` | the same |
+| `Tables` | `systems/cascade_erp/dbf` | the twelve in `Table_List`, built from `tables/` in its `Folder` | the same |
 | `Menu` | `CASCADE_App_Menu` | `STUDENT_App_Menu` | the same |
 | `First_Action`, `First_Target` | `open.screen` SALES | `open.table` STUDENTS | empty: it starts on its form |
 
@@ -22,7 +22,9 @@ its menu. The launcher reads the row, so starting an app is:
 `gui/uidef/uidef_app.hpp` says what every column means.
 
 An app works on its own copy of the tables, in `data/` inside its `Folder`. The
-first start makes the copy, and `-Reset` moves it aside and makes a new one.
+first start makes the copy, and `-Reset` moves it aside and makes a new one. If the
+app's `Folder` has a script in `tables/`, the launcher builds the tables with it
+(output in `data/tables.log`); otherwise it copies the files in `Tables`.
 
 ## Add an app without writing a program
 

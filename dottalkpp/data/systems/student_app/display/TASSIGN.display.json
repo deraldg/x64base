@@ -8,7 +8,8 @@
   "table": "TASSIGN",
   "description": "Captions and help for the student app (GUI app harness step 3).",
   "fields": [
-    {"name": "CLS_ID", "type": "C", "length": 10, "display": {"caption": "Class ID"}},
+    {"name": "TASG_NO", "type": "N", "length": 6, "decimals": 0, "display": {"caption": "Assignment number", "help": "Made when the row is saved"}},
+    {"name": "CLS_ID", "type": "C", "length": 13, "display": {"caption": "Class ID"}},
     {"name": "TID", "type": "N", "length": 6, "decimals": 0, "display": {"caption": "Teacher ID"}},
     {"name": "ASSIGN_D", "type": "D", "length": 8, "display": {"caption": "Assigned on"}}
   ]

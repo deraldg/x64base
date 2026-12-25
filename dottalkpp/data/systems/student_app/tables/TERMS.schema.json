@@ -1,0 +1,20 @@
+{
+  "version": "1.0",
+  "name": "TERMS",
+  "table": "TERMS",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "description": "The student app: labtalk/house_schema/schemas/TERMS.schema.json with a number key that the engine makes. Rows: labtalk/house_schema/feed.",
+  "primary_key": ["TERM_NO"],
+  "fields": [
+    {"name": "TERM_NO", "type": "N", "length": 6, "decimals": 0, "required": true},
+    {"name": "TERM", "type": "C", "length": 6, "required": true},
+    {"name": "START", "type": "D"},
+    {"name": "END", "type": "D"}
+  ],
+  "keys": [
+    {"name": "UK_TERMS", "fields": ["TERM"]}
+  ]
+}

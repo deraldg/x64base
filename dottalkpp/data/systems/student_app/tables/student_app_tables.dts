@@ -1,0 +1,112 @@
+* Builds the student app's own tables (owner "Add a number key" 2026-12-24 PT).
+* The launcher runs it from the data root when it makes a new copy, with the DBF,
+* INDEXES, LMDB and TMP paths set to the copy. Definitions: the schema files beside this one.
+* Rows: labtalk/house_schema/feed, where every code is already unique; the number
+* keys are not in the rows, the engine makes them as the rows come in. STUDENTS,
+* TEACHERS and ENROLL had numbers already: the launcher declares those three keys.
+
+DDL CREATE DBF X64 BUILDING.dbf FROM systems/student_app/tables/BUILDING.schema.json WITH RULES
+USE BUILDING NOINDEX
+IMPORTSQL FILE ../../labtalk/house_schema/feed/BUILDING.psv TO BUILDING DELIM PIPE NULL AS \N
+CDX CREATE
+CDX ADDTAG BLDG_NO
+CDX ADDTAG BLDG
+CLOSE ALL
+
+DDL CREATE DBF X64 CLASSES.dbf FROM systems/student_app/tables/CLASSES.schema.json WITH RULES
+USE CLASSES NOINDEX
+IMPORTSQL FILE ../../labtalk/house_schema/feed/CLASSES.psv TO CLASSES DELIM PIPE NULL AS \N
+CDX CREATE
+CDX ADDTAG CLS_NO
+CDX ADDTAG CLS_ID
+CDX ADDTAG CID
+CDX ADDTAG TERM
+CDX ADDTAG TID
+CDX ADDTAG ROOM
+CLOSE ALL
+
+DDL CREATE DBF X64 COURSES.dbf FROM systems/student_app/tables/COURSES.schema.json WITH RULES
+USE COURSES NOINDEX
+IMPORTSQL FILE ../../labtalk/house_schema/feed/COURSES.psv TO COURSES DELIM PIPE NULL AS \N
+CDX CREATE
+CDX ADDTAG CRS_NO
+CDX ADDTAG CID
+CDX ADDTAG DEPT_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 DEPT.dbf FROM systems/student_app/tables/DEPT.schema.json WITH RULES
+USE DEPT NOINDEX
+IMPORTSQL FILE ../../labtalk/house_schema/feed/DEPT.psv TO DEPT DELIM PIPE NULL AS \N
+CDX CREATE
+CDX ADDTAG DEPT_NO
+CDX ADDTAG DEPT_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 ENROLL.dbf FROM systems/student_app/tables/ENROLL.schema.json WITH RULES
+USE ENROLL NOINDEX
+IMPORTSQL FILE ../../labtalk/house_schema/feed/ENROLL.psv TO ENROLL DELIM PIPE NULL AS \N
+CDX CREATE
+CDX ADDTAG ENR_ID
+CDX ADDTAG SID
+CDX ADDTAG CLS_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 MAJORS.dbf FROM systems/student_app/tables/MAJORS.schema.json WITH RULES
+USE MAJORS NOINDEX
+IMPORTSQL FILE ../../labtalk/house_schema/feed/MAJORS.psv TO MAJORS DELIM PIPE NULL AS \N
+CDX CREATE
+CDX ADDTAG MAJOR_NO
+CDX ADDTAG MAJOR
+CDX ADDTAG DEPT_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 ROOMS.dbf FROM systems/student_app/tables/ROOMS.schema.json WITH RULES
+USE ROOMS NOINDEX
+IMPORTSQL FILE ../../labtalk/house_schema/feed/ROOMS.psv TO ROOMS DELIM PIPE NULL AS \N
+CDX CREATE
+CDX ADDTAG ROOM_NO
+CDX ADDTAG ROOM
+CDX ADDTAG BLDG
+CLOSE ALL
+
+DDL CREATE DBF X64 STUDENTS.dbf FROM systems/student_app/tables/STUDENTS.schema.json WITH RULES
+USE STUDENTS NOINDEX
+IMPORTSQL FILE ../../labtalk/house_schema/feed/STUDENTS.psv TO STUDENTS DELIM PIPE NULL AS \N
+CDX CREATE
+CDX ADDTAG SID
+CDX ADDTAG MAJOR
+CLOSE ALL
+
+DDL CREATE DBF X64 STUD_MAJ.dbf FROM systems/student_app/tables/STUD_MAJ.schema.json WITH RULES
+USE STUD_MAJ NOINDEX
+IMPORTSQL FILE ../../labtalk/house_schema/feed/STUD_MAJ.psv TO STUD_MAJ DELIM PIPE NULL AS \N
+CDX CREATE
+CDX ADDTAG SMAJ_NO
+CDX ADDTAG SID
+CDX ADDTAG MAJOR
+CLOSE ALL
+
+DDL CREATE DBF X64 TASSIGN.dbf FROM systems/student_app/tables/TASSIGN.schema.json WITH RULES
+USE TASSIGN NOINDEX
+IMPORTSQL FILE ../../labtalk/house_schema/feed/TASSIGN.psv TO TASSIGN DELIM PIPE NULL AS \N
+CDX CREATE
+CDX ADDTAG TASG_NO
+CDX ADDTAG CLS_ID
+CDX ADDTAG TID
+CLOSE ALL
+
+DDL CREATE DBF X64 TEACHERS.dbf FROM systems/student_app/tables/TEACHERS.schema.json WITH RULES
+USE TEACHERS NOINDEX
+IMPORTSQL FILE ../../labtalk/house_schema/feed/TEACHERS.psv TO TEACHERS DELIM PIPE NULL AS \N
+CDX CREATE
+CDX ADDTAG TID
+CDX ADDTAG DEPT_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 TERMS.dbf FROM systems/student_app/tables/TERMS.schema.json WITH RULES
+USE TERMS NOINDEX
+IMPORTSQL FILE ../../labtalk/house_schema/feed/TERMS.psv TO TERMS DELIM PIPE NULL AS \N
+CDX CREATE
+CDX ADDTAG TERM_NO
+CDX ADDTAG TERM
+CLOSE ALL

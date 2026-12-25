@@ -1,0 +1,19 @@
+{
+  "version": "1.0",
+  "name": "DEPT",
+  "table": "DEPT",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "description": "The student app: labtalk/house_schema/schemas/DEPT.schema.json with a number key that the engine makes. Rows: labtalk/house_schema/feed.",
+  "primary_key": ["DEPT_NO"],
+  "fields": [
+    {"name": "DEPT_NO", "type": "N", "length": 6, "decimals": 0, "required": true},
+    {"name": "DEPT_ID", "type": "C", "length": 4, "required": true},
+    {"name": "NAME", "type": "C", "length": 40}
+  ],
+  "keys": [
+    {"name": "UK_DEPT", "fields": ["DEPT_ID"]}
+  ]
+}

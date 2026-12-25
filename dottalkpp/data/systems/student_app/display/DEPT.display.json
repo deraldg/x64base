@@ -8,6 +8,7 @@
   "table": "DEPT",
   "description": "Captions and help for the student app (GUI app harness step 3).",
   "fields": [
+    {"name": "DEPT_NO", "type": "N", "length": 6, "decimals": 0, "display": {"caption": "Department number", "help": "Made when the row is saved"}},
     {"name": "DEPT_ID", "type": "C", "length": 4, "display": {"caption": "Department code"}},
     {"name": "NAME", "type": "C", "length": 40, "display": {"caption": "Department"}}
   ]

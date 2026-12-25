@@ -19,6 +19,7 @@
 
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
+#include "cli/key_catalog.hpp"
 #include "cli/settings.hpp"
 #include "cli/shell_commands.hpp"
 #include "common/path_state.hpp"
@@ -77,8 +78,9 @@ void refusal_text() {
 int main() {
     refusal_text();
     namespace fs = std::filesystem;
-    const auto root = fs::temp_directory_path() /
+    const auto base = fs::temp_directory_path() /
         ("uidef_data_local_test_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const auto root = base / "dbf";   // beside it, schemas: the database's own catalogs
     fs::create_directories(root);
     const auto table = root / "PEOPLE.dbf";
     std::string error;
@@ -161,7 +163,7 @@ int main() {
             // The default form's tables (DESCRIBE step D5): list, open, close.
             // The host registers the commands (wx_host.cpp); USE is one.
             register_shell_commands(eng, /*include_ui_cmds=*/false);
-            dottalk::paths::init_defaults(root);
+            dottalk::paths::init_defaults(base);
             dottalk::paths::set_slot(dottalk::paths::Slot::DBF, root);
             dottalk::paths::set_slot(dottalk::paths::Slot::INDEXES, root);
             fs::copy_file(table, root / "Others.dbf");
@@ -216,6 +218,24 @@ int main() {
                 (void)eng.area(t.slot).gotoRec64(6);
                 check(!eng.area(t.slot).isDeleted() && data.staged(t.slot).here == 0, "Roll back keeps the row: " + said);
                 check(!data.row_add_begin(t.slot).reason.empty(), "no key, no Add row, and it says so");
+                // A field of a declared unique key is not edited on a saved row
+                // (owner 2026-12-24 PT); the other fields of the row still are.
+                {
+                    dottalk::keys::KeyDef key;
+                    key.table = "PEOPLE"; key.name = "UK_PEOPLE"; key.fields = {"NAME"};
+                    int written = 0, unchanged = 0;
+                    std::string err;
+                    fs::create_directories(base / "schemas");
+                    const bool put = dottalk::keys::put_keys(eng.area(0), {key}, written, unchanged, err);
+                    check(put && written == 1, "a unique key is declared: " + err);
+                    f = data.edit_begin(0, 5, "NAME");
+                    check(!f.editable && f.reason.find("unique key") != std::string::npos && f.text.rfind("Person 5", 0) == 0,
+                          "a unique code on a saved row is shown and locked: " + f.reason + f.error);
+                    f = data.edit_begin(0, 5, "NUMBER");
+                    check(f.editable, "the row's other fields are not: " + f.reason + f.error);
+                    f = data.edit_begin(t.slot, 5, "NAME");
+                    check(f.editable, "nor is the same field of another table: " + f.reason + f.error);
+                }
                 // Left staged: the last close drops it and still closes.
                 f = data.edit_begin(t.slot, 7, "NAME");
                 check(data.edit_stage(t.slot, f, "Never").empty(), "another change is staged");
@@ -232,7 +252,7 @@ int main() {
         shell_bind_engine(nullptr);
     }
     std::error_code ec;
-    fs::remove_all(root, ec);
+    fs::remove_all(base, ec);
     std::printf("%s uidef_data_local_test (%d failure(s))\n", g_fail ? "FAIL" : "PASS", g_fail);
     return g_fail ? 1 : 0;
 }

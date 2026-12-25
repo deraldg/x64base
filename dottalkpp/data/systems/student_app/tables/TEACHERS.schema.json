@@ -1,0 +1,20 @@
+{
+  "version": "1.0",
+  "name": "TEACHERS",
+  "table": "TEACHERS",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "description": "The student app: labtalk/house_schema/schemas/TEACHERS.schema.json as it is. The launcher declares the primary key after the rows are in (HOUSE_Apps, Keys): the rows bring their own numbers, and the engine never imports a primary key. Rows: labtalk/house_schema/feed.",
+  "fields": [
+    {"name": "TID", "type": "N", "length": 6, "decimals": 0, "required": true},
+    {"name": "LNAME", "type": "C", "length": 20},
+    {"name": "FNAME", "type": "C", "length": 15},
+    {"name": "DEPT_ID", "type": "C", "length": 4},
+    {"name": "EMAIL", "type": "C", "length": 40},
+    {"name": "HIRE_DATE", "type": "D"},
+    {"name": "TENURED", "type": "L"},
+    {"name": "NOTES", "type": "M"}
+  ]
+}

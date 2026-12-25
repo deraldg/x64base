@@ -8,6 +8,7 @@
   "table": "BUILDING",
   "description": "Captions and help for the student app (GUI app harness step 3).",
   "fields": [
+    {"name": "BLDG_NO", "type": "N", "length": 6, "decimals": 0, "display": {"caption": "Building number", "help": "Made when the row is saved"}},
     {"name": "BLDG", "type": "C", "length": 6, "display": {"caption": "Building code"}},
     {"name": "NAME", "type": "C", "length": 40, "display": {"caption": "Building"}}
   ]

@@ -8,6 +8,7 @@
   "table": "TERMS",
   "description": "Captions and help for the student app (GUI app harness step 3).",
   "fields": [
+    {"name": "TERM_NO", "type": "N", "length": 6, "decimals": 0, "display": {"caption": "Term number", "help": "Made when the row is saved"}},
     {"name": "TERM", "type": "C", "length": 6, "display": {"caption": "Term"}},
     {"name": "START", "type": "D", "length": 8, "display": {"caption": "Starts"}},
     {"name": "END", "type": "D", "length": 8, "display": {"caption": "Ends"}}
