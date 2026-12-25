@@ -1,0 +1,7 @@
+* Builds CASCADE_App_Menu.dbf, the menu the Cascade app ships with, from the
+* two files beside it: the schema and the rows (GUI app harness step 1).
+* Run from the data root after changing either one:
+*   DOTSCRIPT systems/cascade_erp/app/menu/cascade_app_menu.dts
+* The app reads its own copy (app/data/dbf), so start it once with -Reset, or
+* copy the table there, to see a rebuilt menu.
+DDL CREATE DBF X64 ../systems/cascade_erp/app/menu/CASCADE_App_Menu.dbf FROM ../systems/cascade_erp/app/menu/CASCADE_App_Menu.schema.json OVERWRITE SEED CSV ../systems/cascade_erp/app/menu/CASCADE_App_Menu.csv

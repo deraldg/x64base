@@ -103,6 +103,17 @@ void edit_wire(wxListCtrl* grid, Cursor& cursor, int slot, int rows,
 // grid has read it again (after edit_wire): what stands beside the grid follows.
 void on_edited(wxListCtrl* grid, std::function<void()> changed);
 
+// What a menu does to the list the user is in (uidef_menu.cpp): the same work
+// as the buttons edit_wire was given. The list is the one with the focus, or
+// the only editable one on screen in this window; act() says so when neither
+// is clear. can_act: there is an editable list on screen.
+enum class Do { Edit, Add, Delete, Commit, RollBack };
+bool can_act(wxWindow* top);
+void act(wxWindow* top, Do what);
+// Copy the selected row as shown, a tab between fields, to the clipboard.
+bool can_copy(wxWindow* top);
+void copy_row(wxWindow* top);
+
 // Per-grid view options (DQ-0134, Workbench shared grids phase 2). All off by
 // default, so a generated grid looks as it always did.
 // - record_column: a leading "Record" column with the record number.

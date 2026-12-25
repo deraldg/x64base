@@ -7,6 +7,24 @@ version; the engine inside it keeps its own ("beta 1.e").
 
 ## Unreleased (version not bumped yet)
 
+- The menu is a table (GUI app harness step 1; owner go 2026-12-24). File,
+  Edit, View and Help come from `CASCADE_App_Menu`, one row per item, read each
+  time the app starts: change a row, start the app again, and the menu has
+  changed. File, Open table... opens the menu table like any other; Help, About
+  this menu says where it is kept and names any row that is wrong. Such a row is
+  greyed or left out and the rest work. With no menu table the app says so and
+  shows the menus it had before.
+  - `Action` is one of: file.open_table, file.exit, row.commit, row.rollback,
+    row.edit, row.add, row.delete, edit.copy, edit.cut, edit.paste,
+    edit.select_all, view.text_larger, view.text_smaller, view.text_normal,
+    open.screen (Target `Inventory / Items`), open.table (Target a table name),
+    help.about, help.menu. A row that runs an engine command is not possible yet.
+  - The Tables menu is now File, Open table..., and its key is Ctrl+O (it was
+    Ctrl+T). View, Go to and Ctrl+1 to Ctrl+8 show the eight screens.
+  - The shipped rows are `app/menu/CASCADE_App_Menu.csv` (built into the table by
+    `cascade_app_menu.dts`). The app reads the copy in `app/data/dbf`, so your
+    changes are yours: a new version's rows arrive only with `-Reset`, or by
+    copying the table over.
 - Tables menu (AIF-201 D5; owner 2026-12-24: "yes and yes", "begin"): "Open a
   table..." (Ctrl+T) lists every table in the database and opens a form for the
   one you pick, also for a table no screen was designed for. The rows are on

@@ -297,7 +297,9 @@ void fit_list(wxListBox* list) {
     if (wxWindow* top = wxGetTopLevelParent(list)) top->Layout();
 }
 
-void install(wxFrame* frame) {
+void step(wxFrame* frame, int by) { change(frame, by); }
+
+void install(wxFrame* frame, bool menu) {
     if (!frame) return;
 #ifdef _WIN32
     if (const double f = frame->GetDPIScaleFactor(); f > 1.01) {
@@ -324,6 +326,7 @@ void install(wxFrame* frame) {
         });
     });
 
+    if (!menu) return;
     wxMenuBar* bar = frame->GetMenuBar();
     if (!bar) { bar = new wxMenuBar; frame->SetMenuBar(bar); }
     // An app that already has a View menu (the Workbench) gets the items there.

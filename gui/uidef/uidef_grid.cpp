@@ -16,6 +16,8 @@
 #include <wx/wx.h>
 #include <wx/bookctrl.h>
 #include <wx/choicdlg.h>
+#include <wx/clipbrd.h>
+#include <wx/dataobj.h>
 #include <wx/dialog.h>
 #include <wx/listctrl.h>
 #include <wx/msgdlg.h>
@@ -349,7 +351,82 @@ void row_add(Edit& e) {
     }
 }
 
+// The list of this window that has the focus, or null. The generic list
+// control (GTK) gives the focus to a window inside itself.
+wxListCtrl* focused_list(wxWindow* top) {
+    for (wxWindow* w = wxWindow::FindFocus(); w && w != top; w = w->GetParent())
+        if (auto* g = dynamic_cast<wxListCtrl*>(w)) return wxGetTopLevelParent(g) == top ? g : nullptr;
+    return nullptr;
+}
+
+std::vector<Edit*> edits_on_screen(wxWindow* top) {
+    std::vector<Edit*> out;
+    for (const auto& e : g_edits)
+        if (g_data.count(e->grid) && wxGetTopLevelParent(e->grid) == top && visible(e->grid)) out.push_back(e.get());
+    return out;
+}
+
+long selected(wxListCtrl* g) { return g->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED); }
+
+// The list a Copy would take its row from: the one with the focus, else the
+// first on screen with a row picked.
+wxListCtrl* copy_from(wxWindow* top) {
+    if (wxListCtrl* g = focused_list(top)) return selected(g) >= 0 ? g : nullptr;
+    for (const auto& b : g_bound)
+        if (wxGetTopLevelParent(b.grid) == top && visible(b.grid) && selected(b.grid) >= 0) return b.grid;
+    return nullptr;
+}
+
 } // namespace
+
+bool can_act(wxWindow* top) { return !edits_on_screen(top).empty(); }
+
+void act(wxWindow* top, Do what) {
+    const auto all = edits_on_screen(top);
+    if (all.empty()) return;
+    wxListCtrl* const at = focused_list(top);
+    const auto mine = std::find_if(all.begin(), all.end(), [at](const Edit* e) { return e->grid == at; });
+    const bool to_a_row = what == Do::Edit || what == Do::Add || what == Do::Delete;
+    if (mine == all.end() && at && to_a_row) {
+        edit_say(top, "The list you are in cannot be changed here. Click in the list you mean first.");
+        return;
+    }
+    if (mine == all.end() && all.size() > 1) {
+        edit_say(top, "More than one list here can be changed. Click in the one you mean first.");
+        return;
+    }
+    Edit& e = mine == all.end() ? *all.front() : **mine;
+    switch (what) {
+    case Do::Edit: {
+        const long row = selected(e.grid);
+        if (row < 0) { edit_say(top, "Select the row to change first."); return; }
+        e.col = e.guess = -1;   // no pointer: it asks which field
+        edit_cell(e, row);
+        e.col = -1;
+        return;
+    }
+    case Do::Add:      row_add(e); return;
+    case Do::Delete:   row_delete(e); return;
+    case Do::Commit:   edit_finish(e, true); return;
+    case Do::RollBack: edit_finish(e, false); return;
+    }
+}
+
+bool can_copy(wxWindow* top) { return copy_from(top) != nullptr; }
+
+void copy_row(wxWindow* top) {
+    wxListCtrl* g = copy_from(top);
+    if (!g) return;
+    wxString line;
+    for (int c = 0, n = 0; c < g->GetColumnCount(); ++c) {
+        if (g->GetColumnWidth(c) == 0) continue;   // a hidden field
+        if (n++) line += "\t";
+        line += g->GetItemText(selected(g), c);
+    }
+    if (!wxTheClipboard->Open()) return;
+    wxTheClipboard->SetData(new wxTextDataObject(line));
+    wxTheClipboard->Close();
+}
 
 void set_host(const Host& host) { g_host = host; }
 

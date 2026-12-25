@@ -25,6 +25,11 @@
 #   data\schemas\SYSDISP*.dbf                captions/formats (DESCRIBE), beside dbf
 #   data\CASCADE_*.cdx.d\                    LMDB envs; the app runs with cwd = data
 #
+# The app's menu is a table (GUI app harness step 1): menu\CASCADE_App_Menu.dbf
+# is the one that ships, data\dbf\CASCADE_App_Menu.dbf the copy the app reads
+# and you change. UIDEF_MENU names it. With -Server the same copy is read, or
+# the shipped one when there is no data copy.
+#
 # Client mode (-Server, AIF-196 J1 step 4; owner 2026-12-17 "definitely go client
 # mode"): the app opens no table itself and asks x64base_sqld over XWP instead.
 #   .\cascade_app.run.ps1 -Server 127.0.0.1:8766/cascade
@@ -48,6 +53,8 @@ $sysDir  = Split-Path -Parent $appDir                       # systems\cascade_er
 $repo    = (Resolve-Path (Join-Path $appDir '..\..\..\..\..')).Path
 $dataDir = Join-Path $appDir 'data'
 $dbfDir  = Join-Path $dataDir 'dbf'
+$menuShipped = Join-Path $appDir 'menu\CASCADE_App_Menu.dbf'
+$menuCopy    = Join-Path $dbfDir 'CASCADE_App_Menu.dbf'
 
 function Find-AppExe {
     if ($Exe) {
@@ -83,6 +90,7 @@ if ($Server) {
     $env:UIDEF_SERVER            = $Server
     $env:UIDEF_SERVER_MEMBER     = $Member
     $env:UIDEF_SERVER_TOKEN_FILE = $tokenFile
+    $env:UIDEF_MENU = if (Test-Path -LiteralPath $menuCopy) { $menuCopy } else { $menuShipped }
     $env:PATH = $app.DirectoryName + [IO.Path]::PathSeparator + $env:PATH
     Write-Host ("cascade_app: {0} (built {1})" -f $app.FullName, $app.LastWriteTime)
     Write-Host "Client mode: server $Server as $Member (no local tables opened)"
@@ -112,6 +120,9 @@ if (-not (Test-Path -LiteralPath $dbfDir)) {
     }
 
 }
+
+# A copy without the menu table (made before the menu was one) gets it.
+if (-not (Test-Path -LiteralPath $menuCopy)) { Copy-Item -LiteralPath $menuShipped -Destination $menuCopy }
 
 # Every run: a table with a CDX in the copy but no LMDB env gets one, built from
 # the copy's CURRENT rows (BUILDLMDB reads the table, so edits are kept). This
@@ -161,6 +172,7 @@ Remove-Item Env:UIDEF_SERVER, Env:UIDEF_SERVER_MEMBER, Env:UIDEF_SERVER_TOKEN_FI
 $env:UIDEF_DATA_ROOT = Join-Path $repo 'dottalkpp\data'
 $env:UIDEF_DBF_ROOT  = $dbfDir
 $env:UIDEF_LMDB_ROOT = $dataDir
+$env:UIDEF_MENU      = $menuCopy
 $env:PATH = $app.DirectoryName + [IO.Path]::PathSeparator + $env:PATH
 Start-Process -FilePath $app.FullName -WorkingDirectory $dataDir `
     -RedirectStandardOutput $log -RedirectStandardError ($log + '.err')
