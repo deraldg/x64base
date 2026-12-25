@@ -26,12 +26,23 @@ OWN = [
     ("R04 parts issued by material and unit",
      "SELECT MATNR, MEINS, SUM(ENMNG) FROM RESB GROUP BY MATNR, MEINS"),
     ("R05 purchases by price unit", "SELECT PEINH, COUNT(*), SUM(NETWR) FROM EKPO GROUP BY PEINH"),
-    ("R06 sales by material group: boats, trailers, gear",
+    ("R06 sales by material group: boats, options, trailers, gear",
      "SELECT m.MATKL, SUM(r.FKIMG), SUM(r.NETWR) FROM VBRP AS r JOIN MARA AS m ON m.MATNR = r.MATNR GROUP BY m.MATKL"),
     ("R07 sales tax by the customer's state",
      "SELECT k.REGIO, COUNT(*), SUM(v.MWSBK) FROM VBRK AS v JOIN KNA1 AS k ON k.KUNNR = v.KUNRG GROUP BY k.REGIO"),
     ("R08 labor charged by cost center",
      "SELECT RCNTR, SUM(HSL) FROM ACDOCA WHERE RACCT = '0000940000' AND RCNTR IS NOT NULL GROUP BY RCNTR"),
+    ("R09 orders by channel and sales office",
+     "SELECT k.VTWEG, t.BEZEI, COUNT(*), SUM(k.NETWR) FROM VBAK AS k JOIN TVKBT AS t ON t.VKBUR = k.VKBUR "
+     "GROUP BY k.VTWEG, t.BEZEI"),
+    ("R10 deposits still owed, by sales order",
+     "SELECT KDAUF, SUM(HSL) FROM ACDOCA WHERE RACCT = '0000212000' AND AUGBL IS NULL GROUP BY KDAUF"),
+    ("R11 options sold under a boat (UEPOS)",
+     "SELECT o.MATNR, COUNT(*), SUM(o.NETWR) FROM VBAP AS o JOIN VBAP AS b ON b.VBELN = o.VBELN AND b.POSNR = o.UEPOS "
+     "GROUP BY o.MATNR"),
+    ("R12 hull numbers with the customer who has the boat",
+     "SELECT j.SERNR, c.NAME1, s.DATUM FROM OBJK AS j JOIN SER01 AS s ON s.OBKNR = j.OBKNR "
+     "JOIN KNA1 AS c ON c.KUNNR = s.KUNDE"),
 ]
 
 if __name__ == "__main__":
