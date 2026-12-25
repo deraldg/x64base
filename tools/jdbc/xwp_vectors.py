@@ -31,6 +31,7 @@ BIGINT, DECIMAL, INTEGER, DOUBLE = -5, 3, 4, 8
 BOOLEAN, DATE, TIMESTAMP_WITH_TIMEZONE, LONGVARBINARY = 16, 91, 2014, -4
 
 TAG_NULL, TAG_VALUE, TAG_LONG = 0, 1, 2
+LONG = object()   # a cell whose value follows in LONG_CHUNK frames; never equal to a real value such as 2
 
 
 # ---- field encoders (spec section 4) ------------------------------------------------
@@ -118,7 +119,7 @@ def canonical_decimal(text: str, scale: int) -> str:
 def cell(jdbc_type: int, value, scale: int = 0) -> bytes:
     if value is None:
         return u8(TAG_NULL)
-    if value is TAG_LONG:
+    if value is LONG:
         return u8(TAG_LONG)
     if jdbc_type in (CHAR, VARCHAR, LONGVARCHAR):
         enc = s(value)
@@ -294,7 +295,7 @@ def conversations() -> list[tuple[str, list[tuple[str, str, str, bytes]]]]:
         ("READY", "S->C", "idle", ready()),
         ("FETCH", "C->S", "stmt 1, count 0 (= fetch_size)", fetch(1, 0)),
     ]
-    long_row = [[3, "Grace", 7, "0.05", 2.5, True, DAY_2026_12_12, MS_2026_12_12T2130Z, TAG_LONG]]
+    long_row = [[3, "Grace", 7, "0.05", 2.5, True, DAY_2026_12_12, MS_2026_12_12T2130Z, LONG]]
     raw = LONG_TEXT.encode("utf-8")
     c2 += [
         ("ROWS", "S->C", "stmt 1, 1 row, NOTES is tag 2 (LONG); this frame ends with that row",
@@ -415,6 +416,9 @@ def self_test() -> int:
                 print(f"FAIL {name}: type case does not match direction {direction}")
                 return 1
             n += 1
+    for number in range(4):   # 2 was once written as the LONG tag
+        assert cell(INTEGER, number) == u8(TAG_VALUE) + i32(number)
+    assert cell(LONGVARCHAR, LONG) == u8(TAG_LONG)
     assert canonical_decimal("12.5", 2) == "12.50"
     assert canonical_decimal("-3", 2) == "-3.00"
     assert canonical_decimal("-0.00", 2) == "0.00"
