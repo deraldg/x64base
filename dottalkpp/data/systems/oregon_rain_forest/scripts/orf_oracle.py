@@ -43,6 +43,21 @@ OWN = [
     ("R12 hull numbers with the customer who has the boat",
      "SELECT j.SERNR, c.NAME1, s.DATUM FROM OBJK AS j JOIN SER01 AS s ON s.OBKNR = j.OBKNR "
      "JOIN KNA1 AS c ON c.KUNNR = s.KUNDE"),
+    ("R13 sent by truck from Medford to Portland, by day (movement type 301)",
+     "SELECT BUDAT, MATNR, WERKS, SHKZG, SUM(MENGE), SUM(DMBTR) FROM MATDOC WHERE BWART = '301' "
+     "GROUP BY BUDAT, MATNR, WERKS, SHKZG"),
+    ("R14 wholesale orders by buyer and credit status, beside the credit limit",
+     "SELECT c.NAME1, l.CREDIT_LIMIT, k.CMGST, COUNT(*), SUM(k.NETWR) FROM VBAK AS k JOIN KNA1 AS c ON c.KUNNR = k.KUNNR "
+     "JOIN UKMBP_CMS_SGM AS l ON l.PARTNER = k.KUNNR WHERE k.VTWEG = '30' GROUP BY c.NAME1, l.CREDIT_LIMIT, k.CMGST"),
+    ("R15 parts of the two bay skiff builds",
+     "SELECT p.IDNRK, a.MATNR, p.MENGE FROM STPO AS p JOIN MAST AS a ON a.STLNR = p.STLNR "
+     "WHERE a.MATNR = 'FG-BS17-F' OR a.MATNR = 'FG-BS17-S'"),
+    ("R16 orders by plant and material group",
+     "SELECT p.WERKS, m.MATKL, SUM(p.KWMENG), SUM(p.NETWR) FROM VBAP AS p JOIN MARA AS m ON m.MATNR = p.MATNR "
+     "GROUP BY p.WERKS, m.MATKL"),
+    ("R17 what wholesale buyers owe at year end",
+     "SELECT a.KUNNR, SUM(a.HSL) FROM ACDOCA AS a JOIN UKMBP_CMS_SGM AS l ON l.PARTNER = a.KUNNR "
+     "WHERE a.RACCT = '0000121000' AND a.AUGBL IS NULL GROUP BY a.KUNNR"),
 ]
 
 if __name__ == "__main__":
