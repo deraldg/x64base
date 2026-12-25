@@ -21,6 +21,7 @@
 #include "uidef_data.hpp"
 #include "uidef_form.hpp"
 #include "uidef_grid.hpp"
+#include "uidef_record.hpp"
 
 namespace uidef::menu {
 namespace {
@@ -112,8 +113,12 @@ Actions standard_actions(wxFrame* frame, uidef::data::Provider& data, const App&
         wxMessageBox(text(what), title.empty() ? text(name) : title, wxOK | wxICON_INFORMATION, frame);
     };
     const auto row = [frame](Do what) {
-        return Action{[frame, what](const std::string&) { uidef::grid::act(frame, what); },
-                      [frame] { return uidef::grid::can_act(frame); }, {}};
+        // A window with a list: the list. A designed form: its record.
+        return Action{[frame, what](const std::string&) {
+                          if (uidef::grid::can_act(frame)) uidef::grid::act(frame, what);
+                          else uidef::record::act(frame, what);
+                      },
+                      [frame] { return uidef::grid::can_act(frame) || uidef::record::can_act(frame); }, {}};
     };
     const auto letters = [frame](int step) {
         return Action{[frame, step](const std::string&) { uidef_text::step(frame, step); }, {}, {}};

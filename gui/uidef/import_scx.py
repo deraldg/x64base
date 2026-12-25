@@ -80,6 +80,7 @@ LAST_UNRESOLVED = []        # R31: [(instance, class, classloc, why), ...]
 LAST_INH_HANDLERS = 0       # R32: event handlers inherited from a class
 LAST_INH_CUSTOM = []        # R32: custom method names v1 cannot carry
 LAST_GRID_REFUSED = []      # R67: [(objname, reason)] -- named, never dropped in silence
+LAST_NO_PLACE = []          # step 4: dotted paths whose container v1 does not carry
 
 
 def split_members(p):
@@ -209,6 +210,7 @@ def implied_children(keep):
         if head and head not in names:
             names.append(head)
     return sorted(names)
+BINDING_WIDTH = next(w for name, _, w in uidef.FIELDS if name == 'BINDING')
 GEO  = ('top','left','height','width')
 # Contract section 9 event names
 EVENTS = {'click':'Click','init':'Init','interactivechange':'Change','activate':'Activate',
@@ -343,6 +345,19 @@ def convert(scx_path, out_stem):
         if b in SKIP: continue
         if b not in KINDMAP: refused.append(b); continue
         n+=1; ids[path(r)] = 'O%03d'%n
+    # A control whose container is not in the document has no place in it: the
+    # header and text box FoxPro keeps in each grid column (the column is
+    # BINDING's, contract 10c), or what stood in a refused kind. With PARENT
+    # empty they became windows of their own, and wx stopped on the first (found
+    # with form1.scx). A form in a form set keeps its place: it is a window.
+    no_place=[]
+    while True:
+        lost=[path(r) for r in objs if path(r) in ids and (r['PARENT'] or '').strip()
+              and (r['PARENT'] or '').strip().lower() not in ids
+              and (r['BASECLASS'] or '').strip().lower()!='form']
+        if not lost: break
+        for k in lost: del ids[k]
+        no_place+=lost
 
     n=0; ordinal={}; implied=[]; materialised=[]; counts=[]; mn_total=[0]
     inherited=[]; unresolved=[]; inherited_refused=[]
@@ -350,7 +365,7 @@ def convert(scx_path, out_stem):
     inh_handlers=[0]; inh_custom=[]
     for r in objs:
         b=(r['BASECLASS'] or '').strip().lower()
-        if b in SKIP or b not in KINDMAP: continue
+        if b in SKIP or b not in KINDMAP or path(r) not in ids: continue
         p=sprops(r); par=(r['PARENT'] or '').strip()
         pid=ids.get(par.lower(),'')
         ordinal[pid]=ordinal.get(pid,0)+1
@@ -361,6 +376,7 @@ def convert(scx_path, out_stem):
         keep={RENAME_PROPS.get(k, k): v for k,v in p.items()
               if k not in GEO and k not in PROMOTED
               and k not in ('name','scalemode','controlsource')}
+        if b=='editbox': keep['MultiLine']='.T.'   # both boxes are KIND text; FoxPro says which by class
         try:
             tabord = int(float(p.get('tabindex') or 0))
         except ValueError:
@@ -489,6 +505,9 @@ def convert(scx_path, out_stem):
             # nothing -- R28.1's rule: v1 may decline to carry something, but it
             # may not lose it in silence.
             spec, why = grid_spec(p)
+            if not why and len(spec) > BINDING_WIDTH:
+                why = ('its column list is %d characters and BINDING holds %d, so its '
+                       'last columns would be cut off' % (len(spec), BINDING_WIDTH))
             if why:
                 grid_refused.append(((r.get('OBJNAME') or '').strip() or oid, why))
                 continue
@@ -536,6 +555,8 @@ def convert(scx_path, out_stem):
     # fourth return value, so every existing caller of convert() keeps working.
     global LAST_IMPLIED, LAST_MATERIALISED, LAST_COUNT_MISMATCH, LAST_GRID_REFUSED
     LAST_GRID_REFUSED = grid_refused
+    global LAST_NO_PLACE
+    LAST_NO_PLACE = no_place
     LAST_IMPLIED = implied
     LAST_MATERIALISED = materialised
     LAST_COUNT_MISMATCH = counts
@@ -588,6 +609,11 @@ if __name__=='__main__':
     for oid,b,key,dec,act in LAST_COUNT_MISMATCH:
         print("  R30.1 COUNT MISMATCH on %s (%s): %s says %d, %d materialised"
               % (oid,b,key,dec,act))
+    for name, why in LAST_GRID_REFUSED:
+        print("  REFUSED grid %s (R67): %s" % (name, why))
+    if LAST_NO_PLACE:
+        print("  LEFT OUT -- %d object(s) inside something v1 does not carry: %s"
+              % (len(LAST_NO_PLACE), ", ".join(LAST_NO_PLACE)))
     if LAST_IMPLIED:
         tot=sum(len(v) for _,_,v in LAST_IMPLIED)
         print("  IMPLIED CHILDREN dropped -- %d object(s) name %d child(ren) only as"

@@ -68,6 +68,16 @@ def fill_of(pr):
     return v not in FALSEY
 
 
+def truthy(pr, name):
+    return str(pr.get(name, '')).strip().lower() not in FALSEY + ('',)
+
+
+# The FoxPro form wizard's own rows of buttons (Top, Prev, Next, Add ...),
+# wizbtns.vcx. The class library stays with FoxPro, so an imported form has an
+# empty panel where they were, and the house's record buttons go there.
+RECORD_BUTTON_CLASSES = ('txtbtns', 'picbtns')
+
+
 def cstr(s):
     return '"' + (s or '').replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n').replace('\r', '\\r').replace('\t', '\\t') + '"'
 
@@ -230,6 +240,29 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
         and (r['BINDING'] or '').strip()
         and (r['OBJID'] or '').strip() not in stream_refused
         for r in objs)
+    # GUI app harness step 4 (owner "yes" 2026-12-24 PT): a text box or check
+    # box whose BINDING is alias.field shows that field of the record on screen
+    # and lets it be edited (uidef_record.hpp). One record for each form, so one
+    # table: the first bound alias SOURCE opens. The rest are named, not dropped.
+    opened = [a.lower() for a in src_aliases if src_tables.get(a)]
+    record_boxes, record_alias = {}, ''
+    for r in objs if stream else ():
+        oid, kind = (r['OBJID'] or '').strip(), (r['KIND'] or '').strip().lower()
+        alias, _, field = (r['BINDING'] or '').strip().partition('.')
+        alias = alias.lower()
+        if not alias or kind in FRAME_KINDS:
+            continue
+        if kind not in ('text', 'check'):
+            notes.append('REFUSED data on %s -- a %s is not bound yet, only text and check boxes' % (oid, kind))
+        elif not field.isidentifier() or alias not in opened:
+            notes.append('REFUSED data on %s -- %s is not a field of a table SOURCE opens' % (oid, (r['BINDING'] or '').strip()))
+        elif record_alias and alias != record_alias:
+            notes.append('REFUSED data on %s -- this form shows a record of %s, not of %s' % (oid, record_alias, alias))
+        else:
+            record_alias = alias
+            record_boxes[oid] = field.upper()
+    will_bind = will_bind or bool(record_boxes)
+    record_started, record_panel = [], []
     stream_relations = list(src_rels) if will_bind else []
     made_rels = []
     live_trees = []       # R74: [treevar]
@@ -385,7 +418,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                         % (ind, v, cstr(cap or title or 'UIDEF'),
                            org.get('origin_width', '620'),
                            str(int(float(org.get('origin_height', 420))) + 40)))
-            if stream:
+            if will_bind:
                 # The host dresses the window (owner 2026-12-17, "add our icon"):
                 # the root build sets the house x64base icon, as the Workbench does.
                 body.append('%suidef_host_frame(%s);' % (ind, v))
@@ -410,13 +443,28 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                 scopes[oid] = 'g_scope'
                 body.append('%sg_scope_owner = %s;' % (ind, v))
                 body.append('%suidef_register(*g_rt);' % ind)
-            sub = child_sizer(oid, flow, pr, v, ind)
+            holds_record = bool(record_boxes) and not record_started
+            inside = v
+            if holds_record:
+                # The boxes stand in a scrolled panel: the Tab key moves between
+                # them there, and not in a bare frame on Windows.
+                record_started.append(oid)
+                inside = '%s_body' % v
+                body.append('%sauto* %s = new wxScrolledWindow(%s);' % (ind, inside, v))
+                body.append('%s%s->SetScrollRate(10, 10);' % (ind, inside))
+                body.append('%sauto& record_form = uidef::record::form(%s, uidef::data::provider(), %s, %d, %s, %s);'
+                            % (ind, v, cstr(record_alias.upper() + '.*'), opened.index(record_alias),
+                               cstr(record_alias.upper()), 'true' if edit else 'false'))
+            sub = child_sizer(oid, flow, pr, inside, ind)
             for c in kids.get(oid, []):
                 if (c['KIND'] or '').strip().lower() == 'menu':
                     emit_menu(c, v, ind)
                 else:
-                    emit(c, v, flow, sub, depth)
-            close_sizer(oid, flow, v, sub, ind)
+                    emit(c, inside, flow, sub, depth)
+            if holds_record and sub and not record_panel:
+                body.append('%sauto* %s_buttons = uidef::record::buttons(record_form, %s);' % (ind, v, inside))
+                add_to(sub, '%s_buttons' % v, ind)
+            close_sizer(oid, flow, inside, sub, ind)
             for _tv in live_trees:
                 body.append('%suidef_fill_tree(%s);' % (ind, _tv))
             for _lv, _child in live_summaries:
@@ -465,8 +513,10 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                                 % (ind, v, len(stream_vars)))
             if sub:
                 body.append('%s%s->Layout();' % (ind, v))
-            if stream:
+            if will_bind:
                 body.append('%suidef_host_frame_ready(%s);   // text size, View menu' % (ind, v))
+            if holds_record:
+                body.append('%suidef::record::start(record_form, %s);   // read the first record' % (ind, inside))
             body.append('%s%s->Show();' % (ind, v))
             if stream and stream_vars:
                 body.append('%suidef::grid::fill_start(%s);   // read the grids on screen; '
@@ -571,7 +621,6 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                     lead = specs[0].split('.')[0].strip().lower() if specs else ''
                     if not lead or lead == '*':
                         lead = first.lower()
-                    opened = [a.lower() for a in src_aliases if src_tables.get(a)]
                     drive = opened.index(lead) if lead in opened else -1
                     if drive < 0:
                         notes.append('DEGRADED grid %s -- alias %s is not an opened '
@@ -819,6 +868,17 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
         if kind == 'combo' and combo_style(pr, oid) == 2:
             # Style 2 = dropdown list, made so at construction (uidef.combo_style).
             ctor = 'new wxComboBox(%s, wxID_ANY, wxEmptyString, %s, %s, 0, nullptr, wxCB_READONLY)'
+        if kind == 'text' and (oid in record_boxes or truthy(pr, 'multiline')):
+            # A FoxPro edit box has several lines; its size comes with it, or
+            # from the wizard's class, which is not here.
+            many = truthy(pr, 'multiline')
+            styles = ['wxTE_MULTILINE' if many else 'wxTE_PROCESS_ENTER']
+            if pr.get('alignment') == '1':
+                styles.append('wxTE_RIGHT')
+            if many:
+                size = 'wxSize(%d,%d)' % (int(float(org.get('origin_width', 290))),
+                                          int(float(org.get('origin_height', 48))))
+            ctor = 'new wxTextCtrl(%%s, wxID_ANY, wxEmptyString, %%s, %%s, %s)' % ' | '.join(styles)
         if kind in ('label', 'button', 'check', 'radio'):
             body.append('%sauto* %s = %s;' % (ind, v, ctor % (parent_var, cstr(cap), pos, size)))
         else:
@@ -838,6 +898,14 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                 raise ValueError('REFUSED DialogResult on %s: use accept or cancel' % oid)
             if result == 'accept':
                 body.append('%s%s->SetDefault();' % (ind, v))
+
+        if oid in record_boxes:
+            body.append('%suidef::record::box(record_form, %s, %s%s);'
+                        % (ind, v, cstr(record_boxes[oid]), ', true' if truthy(pr, 'readonly') else ''))
+        if (kind == 'panel' and record_started and not record_panel and not kids.get(oid)
+                and pr.get('class', '').lower() in RECORD_BUTTON_CLASSES):
+            record_panel.append(oid)
+            body.append('%suidef::record::buttons_in(record_form, %s);' % (ind, v))
 
         f = fontexpr(r)
         if f:
@@ -1006,6 +1074,13 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
         body.append('%s%s->SetSizer(%s);' % (ind, owner, sizer_var))
 
     roots = kids.get('', [])
+    host_title = next((parse_props(r['PROPS']).get('caption', '') for r in roots
+                       if r['KIND'].strip().lower() == 'form'), '') or 'UIDEF'
+    for r in [r for r in roots if r['KIND'].strip().lower() not in ('form', 'menu')]:
+        # A control in no window: wx stops at the first one it makes (found
+        # with form1.scx, 2026-12-24).
+        notes.append('REFUSED %s %s -- it is in no form' % (r['KIND'].strip().lower(), r['OBJID'].strip()))
+        roots.remove(r)
     dialogs = []
     modal_ids = []
     for r in roots:
@@ -1061,7 +1136,8 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                  # DQ-0128: fill, drill, status bar and edit are one shared
                  # file (it asks DESCRIBE how each table shows itself, D5a).
                  '#include "uidef_grid.hpp"',
-                 '#include <wx/bookctrl.h>',
+                 '#include <wx/bookctrl.h>'] + (
+                ['#include "uidef_record.hpp"'] if record_boxes else []) + [
                  '#include <algorithm>', '#include <cctype>', '#include <functional>',
                  '#include <iostream>', '#include <map>', '#include <set>',
                  '#include <memory>', '#include <string>', '#include <vector>']
@@ -1143,6 +1219,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             ''] if live_trees else []) + [
             'void uidef_detach_source() {',
             '    uidef::grid::clear();       // the grids let go of their cursors first',
+           ] + (['    uidef::record::clear();'] if record_boxes else []) + [
             '    g_streams.clear();          // cursors hold engine state: die first',
             '    // The exit messages, while the program is still running: relations',
             '    // off, close the files, shut down (CLOSE ALL, then SHUTDOWN and',
@@ -1178,7 +1255,8 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
         pre += ['std::map<std::string, int> g_menu_ids;']
     src = head + [''] + pre + dialogs + [
            'class App : public wxApp { public: bool OnInit() override {'] + (
-           ['  uidef::grid::set_host({"Cascade", &uidef_host_dress});   // DQ-0128: message title, dialog text size']
+           ['  uidef::grid::set_host({%s, &uidef_host_dress});   // DQ-0128: message title, dialog text size'
+            % (cstr(host_title) if record_boxes else '"Cascade"')]
            if will_bind else []) + (
            ['  static const std::vector<std::vector<std::string>> DOMAINS = {%s};'
             % ', '.join('{%s}' % ', '.join('"%s"' % a for a in d) for d in doms)]

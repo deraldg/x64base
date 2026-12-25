@@ -21,6 +21,7 @@
 //   App_ID        the name the launcher takes, such as students
 //   Title         the window's title        About     a line for Help, About
 //   Program       cascade_app: its designed screens are compiled into it
+//                 foxpro_app: its window is the FoxPro form STUDENTS.SCX, imported
 //                 house_app: every screen is made from a table's description
 //   Folder        the app's own folder: its menu (menu/) and its data copy (data/)
 //   Tables        the folder its tables are copied from

@@ -84,8 +84,8 @@ std::vector<std::string> problems(const App& app, const uidef::menu::Known& know
     need("Folder", app.folder);
     need("Tables", app.tables);
     need("Menu", app.menu);
-    if (app.program != "cascade_app" && app.program != "house_app")
-        out.push_back("Program must be house_app or cascade_app, not \"" + app.program + "\".");
+    if (app.program != "cascade_app" && app.program != "house_app" && app.program != "foxpro_app")
+        out.push_back("Program must be house_app, cascade_app or foxpro_app, not \"" + app.program + "\".");
     for (const auto& [name, value] : {std::pair("Folder", app.folder), std::pair("Tables", app.tables),
                                       std::pair("Indexes", app.indexes), std::pair("Captions", app.captions)})
         if (!inside(value)) out.push_back(std::string(name) + " must be a folder inside the data folder, with / between names, not \"" + value + "\".");
@@ -97,10 +97,10 @@ std::vector<std::string> problems(const App& app, const uidef::menu::Known& know
         out.push_back("Menu is a table's name, without a folder or .dbf, not \"" + app.menu + "\".");
 
     const std::string action = lower(app.first_action);
-    if (action.empty() && app.program == "cascade_app") return out;   // it starts on its first page
+    if (action.empty() && app.program != "house_app") return out;   // it starts on its own form, or first page
     if (action != "open.table" && action != "open.screen") {
         out.push_back("First_Action must be open.table or open.screen, not \"" + app.first_action + "\".");
-    } else if (app.program == "house_app" && action != "open.table") {
+    } else if (app.program != "cascade_app" && action != "open.table") {
         out.push_back("First_Action must be open.table, because this program has no designed screens.");
     } else if (const auto k = known.find(action); k != known.end() && k->second) {
         const std::string why = k->second(app.first_target);

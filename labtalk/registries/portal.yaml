@@ -471,6 +471,12 @@ sections:
         path: ../house_app.run.ps1
         arguments: [students]
         status: interactive
+      - id: launcher.foxpro_form
+        label: Students, a FoxPro form (a row in HOUSE_Apps, edits a copy)
+        kind: powershell_launcher
+        path: ../house_app.run.ps1
+        arguments: [foxpro]
+        status: interactive
       - id: launcher.tvision
         label: ArcticTalk Turbo Vision TUI (TVISION)
         kind: powershell_launcher

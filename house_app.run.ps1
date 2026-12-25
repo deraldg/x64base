@@ -7,10 +7,11 @@
 # owner: member.derald
 # status: candidate
 # entry: .\house_app.run.ps1 [<App_ID>] [-Check] [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]]
-# invoked_by: labtalk/registries/portal.yaml (launcher.student_app)
+# invoked_by: labtalk/registries/portal.yaml (launcher.student_app, launcher.foxpro_form)
 #
 #   .\house_app.run.ps1             lists the apps
 #   .\house_app.run.ps1 students    starts the student app
+#   .\house_app.run.ps1 foxpro      starts the FoxPro form over the same records
 #
 # A thin wrapper: every parameter goes unchanged to
 # dottalkpp\data\apps\Start-HouseApp.ps1, which holds the logic.

@@ -136,8 +136,12 @@ def write(dbf_path, fpt_path, records, today=None, encoding=DEFAULT_ENCODING):
                 s="" if v in ("",None) else str(int(v))
                 row += s.encode("ascii")[:w].rjust(w,b" ")
             else:
-                row += encode_or_explain(str(v), encoding,
-                                         "record %d field %s" % (i+1, name))[:w].ljust(w,b" ")
+                c = encode_or_explain(str(v), encoding, "record %d field %s" % (i+1, name))
+                if len(c.rstrip(b" ")) > w:
+                    # Cut without a word until 2026-12-24: a grid lost its last column to it.
+                    raise ValueError("record %d (%s): %s holds %d characters and this value has %d: %r"
+                                     % (i+1, rec.get("OBJID",""), name, w, len(c), str(v)))
+                row += c[:w].ljust(w,b" ")
         if len(row)!=rlen:
             raise ValueError("record %d is %d bytes, expected %d" % (i+1,len(row),rlen))
         packed.append(row)
