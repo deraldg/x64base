@@ -1,0 +1,631 @@
+#!/usr/bin/env python3
+"""Generate one business year of Oregon Rain Forest LLC (SQLite carrier). Step 2: the drift boat.
+
+Deterministic: the same --seed always gives the same rows. Python standard library only.
+
+    python -I generate_orf.py --out <bundle>/y2025
+
+Writes <out>/sqlite/s4style_erp.sqlite: the file name the shared pseudo-SAP feed and oracle
+scripts look for. The company's facts are in orf_company.py, the tables in orf_schema.py.
+
+How it differs from the bicycle generator: the year runs forward, one workday at a time, from
+a counted opening stock. A run starts only when its parts are on the shelf, so a late delivery
+makes a boat late instead of stock going below zero.
+  * hulls are welded one at a time, at a steady pace, to stock;
+  * seats and benches are made in batches of 10, to stock, when the shelf runs low;
+  * each boat is built for one sales order item (AFPO.KDAUF, KDPOS);
+  * parts and trading goods are bought once a week, against the season and the supplier's lead time;
+  * life vests, bottles and other gear are resold as bought: with a boat, or over the counter;
+  * labor is posted to the run, and each finished run settles its variance.
+
+Fictional company. Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks
+of SAP SE.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import random
+import sqlite3
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import orf_company as co  # noqa: E402
+from orf_company import BENCH, BOAT, BOUGHT, HULL, MADE, MEDFORD, SEAT, TRAILER  # noqa: E402
+from orf_schema import ORDER, T, base  # noqa: E402  (also puts the bicycle scripts on the path)
+from generate_s4style import (BKLAS, FIRST, INV_ACCT, LAST, STREETS, SLOC_FG, SLOC_RAW,  # noqa: E402
+                              Ranges, Writer, d, money)
+
+GENERATOR_VERSION = "1.0"
+BUKRS, KTOPL, KOKRS, WAERS = "1000", "ORF1", "A000", "USD"
+VKORG, VTWEG, SPART, EKORG = "1000", "10", "00", "1000"
+TERMS = {"NT00": 0, "NT30": 30, "NT45": 45}
+DAY = dt.timedelta(days=1)
+
+GL = {  # account: (group, balance sheet?, type, text)
+    "110000": ("ASST", "X", "X", "Bank account"),
+    "121000": ("ASST", "X", "X", "Receivables domestic (reconciliation)"),
+    "140000": ("ASST", "X", "X", "Inventory raw materials"),
+    "141000": ("ASST", "X", "X", "Inventory hulls and seats"),
+    "142000": ("ASST", "X", "X", "Inventory finished boats"),
+    "143000": ("ASST", "X", "X", "Inventory trading goods"),
+    "211000": ("LIAB", "X", "X", "Payables domestic (reconciliation)"),
+    "219000": ("LIAB", "X", "X", "GR/IR clearing"),
+    "220000": ("LIAB", "X", "X", "Sales tax payable"),
+    "300000": ("EQTY", "X", "X", "Retained earnings / opening balance"),
+    "399999": ("EQTY", "X", "X", "Initial stock entry offset"),
+    "400000": ("PL", None, "P", "Revenue product sales"),
+    "500000": ("PL", None, "P", "Cost of goods sold"),
+    "510000": ("PL", None, "P", "Consumption of parts (production)"),
+    "520000": ("PL", None, "P", "Production output (inventory change)"),
+    "530000": ("PL", None, "P", "Purchase price variance"),
+    "540000": ("PL", None, "P", "Production variance (settled runs)"),
+    "610000": ("PL", None, "P", "Rent, power, insurance"),
+    "620000": ("PL", None, "P", "Salaries and wages"),
+    "940000": ("SECC", None, "S", "Labor charged to production runs"),
+}
+
+
+def holidays(year):
+    """New Year, Independence Day, Thanksgiving (fourth Thursday of November), Christmas."""
+    nov1 = dt.date(year, 11, 1)
+    thanks = nov1 + dt.timedelta(days=(3 - nov1.weekday()) % 7 + 21)
+    return {dt.date(year, 1, 1), dt.date(year, 7, 4), thanks, dt.date(year, 12, 25)}
+
+
+class Calendar:
+    def __init__(self, first, last):
+        off = set().union(*(holidays(y) for y in range(first.year, last.year + 1)))
+        self.days = []
+        day = first
+        while day <= last:
+            if day.weekday() < 5 and day not in off:
+                self.days.append(day)
+            day += DAY
+        self.index = {day: i for i, day in enumerate(self.days)}
+
+    def on_or_after(self, day):
+        while day not in self.index:
+            day += DAY
+        return day
+
+    def add(self, day, n):
+        return self.days[max(0, self.index[self.on_or_after(day)] + n)]
+
+
+def by_season(n):
+    """n boats spread over 12 months by the season table, largest remainders first."""
+    exact = [n * s / 100 for s in co.SEASON]
+    out = [int(x) for x in exact]
+    for m in sorted(range(12), key=lambda m: (out[m] - exact[m], m))[:n - sum(out)]:
+        out[m] += 1
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seed", type=int, default=1959)
+    ap.add_argument("--year", type=int, default=2025)
+    ap.add_argument("--out", type=Path, required=True)
+    a = ap.parse_args()
+    rnd, year = random.Random(a.seed), a.year
+    y0, y1 = dt.date(year, 1, 1), dt.date(year, 12, 31)
+    cal = Calendar(y0 - dt.timedelta(days=120), y1 + dt.timedelta(days=200))
+    workdays = [x for x in cal.days if y0 <= x <= y1]
+
+    (a.out / "sqlite").mkdir(parents=True, exist_ok=True)
+    dbp = a.out / "sqlite" / "s4style_erp.sqlite"
+    dbp.unlink(missing_ok=True)
+    conn = sqlite3.connect(dbp)
+    base_tables, base.T = base.T, T     # base.ddl() reads the table set from its own module
+    for t in ORDER:
+        conn.execute(base.ddl(t))
+    base.T = base_tables
+    W, R = Writer(conn), Ranges()
+    W.cols = {t: [c[0] for c in T[t]["cols"]] for t in T}
+
+    # ------------------------------------------------------------ company, accounts, shop
+    W.add("T001", BUKRS=BUKRS, BUTXT=co.COMPANY, ORT01=co.HQ, LAND1="US", WAERS=WAERS, KTOPL=KTOPL)
+    for w, name, city, st in co.PLANTS:
+        W.add("T001W", WERKS=w, NAME1=name, BWKEY=w, BUKRS=BUKRS, ORT01=city, REGIO=st, LAND1="US")
+        W.add("T001L", WERKS=w, LGORT=SLOC_RAW, LGOBE="Parts and hulls")
+        W.add("T001L", WERKS=w, LGORT=SLOC_FG, LGOBE="Boats, trailers")
+    W.add("TVKO", VKORG=VKORG, VTEXT="Boat sales", BUKRS=BUKRS, WAERS=WAERS)
+    for acct, (grp, bs, typ, text) in GL.items():
+        W.add("SKA1", KTOPL=KTOPL, SAKNR=acct.zfill(10), KTOKS=grp, XBILK=bs, GLACCOUNT_TYPE=typ)
+        W.add("SKAT", SPRAS="E", KTOPL=KTOPL, SAKNR=acct.zfill(10), TXT50=text)
+        W.add("SKB1", BUKRS=BUKRS, SAKNR=acct.zfill(10), WAERS=WAERS,
+              MITKZ={"121000": "D", "211000": "K"}.get(acct),
+              XOPVW="X" if acct in ("110000", "121000", "211000", "219000") else None, XKRES="X")
+    kostl = [f"{1000 + i * 10:010d}" for i in range(len(co.COST_CENTERS))]
+    for k, (text, lead, *_shares) in zip(kostl, co.COST_CENTERS):
+        W.add("CSKS", KOKRS=KOKRS, KOSTL=k, DATBI="9999-12-31", BUKRS=BUKRS,
+              KOSAR="F" if kostl.index(k) >= 5 else "H", KTEXT=text, VERAK=lead)
+    wc_kostl = {}
+    for code, text, cc in co.WORK_CENTERS:
+        wc_kostl[code] = kostl[cc]
+        W.add("CRHD", ARBPL=code, WERKS=MEDFORD, VERWE="0001", KTEXT=f"{text}, Medford", KOSTL=kostl[cc])
+
+    # ------------------------------------------------------------ suppliers
+    before = y0 - dt.timedelta(days=30)     # master data is loaded ahead of go-live
+    supplier = {}
+    for i, (key, (name, city, st, zipc, lead, zterm, factor)) in enumerate(co.SUPPLIERS.items()):
+        k = f"{20000001 + i:010d}"
+        supplier[key] = dict(lifnr=k, lead=lead, zterm=zterm, factor=factor)
+        W.add("BUT000", PARTNER=k, BU_TYPE="2", NAME_ORG1=name, BU_SORT1=key, BPROLE="FLVN01", CRDAT=d(before))
+        W.add("LFA1", LIFNR=k, NAME1=name, STRAS=f"{rnd.randint(10, 9999)} {rnd.choice(STREETS)}", ORT01=city,
+              PSTLZ=zipc, REGIO=st, LAND1="US", KTOKK="SUPL", ERDAT=d(before))
+        W.add("LFB1", LIFNR=k, BUKRS=BUKRS, AKONT="0000211000", ZTERM=zterm)
+        W.add("LFM1", LIFNR=k, EKORG=EKORG, WAERS=WAERS, ZTERM=zterm, WEBRE="X")
+
+    # ------------------------------------------------------------ materials, bills of material, work steps
+    mat = {}    # material -> type, unit, standard price in cents, price unit, planned hours for one
+    for m, (typ, grp, unit, wt, text, sup, std, per, lot) in BOUGHT.items():
+        mat[m] = dict(typ=typ, grp=grp, unit=unit, wt=wt, text=text, std=std, per=per)
+    for m, (typ, grp, wt, text, _days, parts, steps) in MADE.items():    # parts are listed before what uses them
+        cost = sum(money(q * (1 + s / 100) * mat[p]["std"] / mat[p]["per"]) for p, q, s in parts)
+        hours = sum(h for _w, _t, h in steps)
+        mat[m] = dict(typ=typ, grp=grp, unit="EA", wt=wt, text=text, std=money(cost + hours * co.LABOR_RATE), per=1)
+
+    def sloc_of(m):
+        return SLOC_FG if mat[m]["typ"] in ("FERT", "HAWA") else SLOC_RAW
+
+    def value(m, qty):
+        return money(qty * mat[m]["std"] / mat[m]["per"])
+
+    stlnr, plnnr = {}, {}
+    for m, v in mat.items():
+        made, sup = m in MADE, None if m in MADE else supplier[BOUGHT[m][5]]
+        W.add("MARA", MATNR=m, MTART=v["typ"], MATKL=v["grp"], MEINS=v["unit"], BRGEW=v["wt"], NTGEW=v["wt"],
+              GEWEI="LB", ERSDA=d(before))
+        W.add("MAKT", MATNR=m, SPRAS="E", MAKTX=v["text"])
+        W.add("MARC", MATNR=m, WERKS=MEDFORD, BESKZ="E" if made else "F", DISMM="PD", EISBE=0.0,
+              PLIFZ=0 if made else sup["lead"], DZEIT=MADE[m][4] if made else 0, EKGRP=None if made else "001")
+        W.add("MBEW", MATNR=m, BWKEY=MEDFORD, BKLAS=BKLAS[v["typ"]], VPRSV="S", STPRS=v["std"], PEINH=v["per"],
+              VERPR=v["std"])
+        if made:
+            n = len(stlnr) + 1
+            stlnr[m], plnnr[m] = f"{n:08d}", f"5{n:07d}"
+            W.add("STKO", STLTY="M", STLNR=stlnr[m], STLAL="01", BMENG=1.0, STLST="01", DATUV=d(before))
+            W.add("MAST", MATNR=m, WERKS=MEDFORD, STLAN="1", STLNR=stlnr[m], STLAL="01")
+            for i, (part, q, scrap) in enumerate(MADE[m][5], 1):
+                W.add("STPO", STLNR=stlnr[m], POSNR=f"{i * 10:04d}", IDNRK=part, MENGE=float(q),
+                      MEINS=mat[part]["unit"], AUSCH=float(scrap))
+            W.add("PLKO", PLNTY="N", PLNNR=plnnr[m], PLNAL="01", WERKS=MEDFORD, KTEXT=f"Build {v['text']}"[:40])
+            W.add("MAPL", MATNR=m, WERKS=MEDFORD, PLNTY="N", PLNNR=plnnr[m], PLNAL="01")
+            for i, (wc, text, hours) in enumerate(MADE[m][6], 1):
+                W.add("PLPO", PLNNR=plnnr[m], VORNR=f"{i * 10:04d}", ARBPL=wc, WERKS=MEDFORD, LTXA1=text,
+                      VGW01=0.0, VGW02=hours * 60, BMSCH=1.0)
+    po_price = {}
+    for i, m in enumerate(BOUGHT, 1):
+        s = supplier[BOUGHT[m][5]]
+        po_price[m] = money(mat[m]["std"] * s["factor"])
+        W.add("EINA", INFNR=f"{5300000000 + i}", MATNR=m, LIFNR=s["lifnr"])
+        W.add("EINE", INFNR=f"{5300000000 + i}", EKORG=EKORG, WERKS=MEDFORD, NETPR=po_price[m],
+              PEINH=mat[m]["per"], APLFZ=s["lead"])
+
+    def condition(kschl, table, vakey, rate, unit):
+        kn = R.take("KNUMH", 1)
+        W.add("KONH", KNUMH=kn, KSCHL=kschl, KOTABNR=table, VAKEY=vakey, DATAB=d(before), DATBI="9999-12-31")
+        W.add("KONP", KNUMH=kn, KOPOS="01", KSCHL=kschl, KBETR=rate, KONWA=unit, KPEIN=1)
+    for m, price in co.PRICES.items():
+        condition("PR00", "304", f"{VKORG}{VTWEG}{m}", price, WAERS)
+    for st, pct in co.TAX_PERCENT.items():
+        condition("MWST", "078", f"US{st}", pct, "%")
+
+    # ================================================================== the order book
+    # The season table gives the boats wanted in each month of this year; the first two months of
+    # next year fill the book at year end. Orders arrive 5 to 9 weeks ahead. Those already on the
+    # books at go-live are loaded on January 1.
+    wanted = by_season(co.BOATS_A_YEAR)
+    book = []
+    for mth, boats in [(m, n) for m, n in enumerate(wanted)] + [(12, wanted[0]), (13, wanted[1])]:
+        days = [x for x in cal.days if (x.year - year) * 12 + x.month - 1 == mth and x >= y0 + dt.timedelta(days=13)]
+        while boats:
+            guide = rnd.random() < 0.35
+            qty = min(boats, rnd.choice([1, 1, 2])) if guide else 1
+            boats -= qty
+            vdatu = rnd.choice(days)
+            trailers = sum(rnd.random() < co.TRAILER_SHARE for _ in range(qty))
+            erdat = max(y0, cal.on_or_after(vdatu - dt.timedelta(days=rnd.randint(35, 63))))
+            gear = [(m, n * qty) for m, (chance, n, _c) in co.GEAR.items() if rnd.random() < chance]
+            book.append(dict(erdat=erdat, vdatu=vdatu, buyer="guide" if guide else "family",
+                             goods=[(BOAT, qty), (TRAILER, trailers), *gear]))
+    for mth, sales in enumerate(by_season(co.COUNTER_SALES)):
+        days = [x for x in workdays if x.month - 1 == mth]
+        for _ in range(sales):
+            day = rnd.choice(days)
+            picks = rnd.sample(list(co.GEAR), k=rnd.choice([1, 1, 2]))
+            book.append(dict(erdat=day, vdatu=day, buyer="guide" if rnd.random() < 0.2 else "counter",
+                             goods=[(m, co.GEAR[m][2]) for m in picks]))
+    book = [o for o in book if o["erdat"] <= y1]
+    book.sort(key=lambda o: (o["erdat"], o["vdatu"]))
+
+    names = [f"{f} {l}" for f in FIRST for l in LAST]
+    rnd.shuffle(names)
+    guides = {}
+    n_cust = 0
+
+    def customer(name, person, city, st, zipc, day):
+        nonlocal n_cust
+        k = f"{10000001 + n_cust:010d}"
+        n_cust += 1
+        group = "02" if person else "04" if name == co.COUNTER[0] else "01"     # family, counter, guide
+        first, last = name.split(" ", 1) if person else (None, None)
+        W.add("BUT000", PARTNER=k, BU_TYPE="1" if person else "2", NAME_ORG1=None if person else name,
+              NAME_FIRST=first, NAME_LAST=last, BU_SORT1=(last or name.split()[0]).upper()[:20], BPROLE="FLCU01",
+              CRDAT=d(day))
+        W.add("KNA1", KUNNR=k, NAME1=name, STRAS=f"{rnd.randint(10, 9999)} {rnd.choice(STREETS)}", ORT01=city,
+              PSTLZ=zipc, REGIO=st, LAND1="US", KTOKD="CUST", ERDAT=d(day))
+        W.add("KNB1", KUNNR=k, BUKRS=BUKRS, AKONT="0000121000", ZTERM="NT00")
+        W.add("KNVV", KUNNR=k, VKORG=VKORG, VTWEG=VTWEG, SPART=SPART, KDGRP=group, WAERS=WAERS,
+              ZTERM="NT00", KONDA="00")
+        return dict(kunnr=k, tax=co.TAX_PERCENT[st])
+
+    for name, city, st, zipc in co.GUIDES:
+        guides[name] = customer(name, False, city, st, zipc, before)
+    counter = customer(co.COUNTER[0], False, *co.COUNTER[1:], before)
+    for i, o in enumerate(book):
+        if o["buyer"] == "counter":
+            o["cust"] = counter
+        elif o["buyer"] == "guide":
+            o["cust"] = guides[rnd.choice(list(guides))]
+        else:
+            city, st, zipc, _w = rnd.choices(co.TOWNS, weights=[t[3] for t in co.TOWNS])[0]
+            o["cust"] = customer(names.pop(), True, city, st, zipc, o["erdat"])
+        o["vbeln"] = f"{1 + i:010d}"
+        goods = [(m, q) for m, q in o["goods"] if q]
+        o["items"] = [(f"{n * 10:06d}", m, q) for n, (m, q) in enumerate(goods, 1)]
+        o["boats"] = sum(q for m, q in goods if m == BOAT)
+
+    # ================================================================== postings
+    stock, on_order = defaultdict(float), defaultdict(float)
+    clear_updates = []
+
+    def fi_doc(blart, day, rng_key, start, awtyp, awkey, lines, belnr=None):
+        tot = round(sum(l["amt"] for l in lines), 2)
+        if tot:
+            raise AssertionError(f"unbalanced {blart} {awkey}: {tot}")
+        belnr, gj = belnr or R.take(rng_key, start), str(day.year)
+        W.add("BKPF", BUKRS=BUKRS, BELNR=belnr, GJAHR=gj, BLART=blart, BLDAT=d(day), BUDAT=d(day),
+              MONAT=f"{day.month:02d}", WAERS=WAERS, AWTYP=awtyp, AWKEY=(awkey + gj)[:20], USNAM="ORFGEN")
+        for i, l in enumerate(lines, 1):
+            amt, acct = l.pop("amt"), l.pop("acct")
+            W.add("ACDOCA", RLDNR="0L", RBUKRS=BUKRS, GJAHR=gj, BELNR=belnr, DOCLN=f"{i:06d}",
+                  RACCT=acct.zfill(10), DRCRK="S" if amt >= 0 else "H", HSL=amt, RHCUR=WAERS, BUDAT=d(day),
+                  POPER=f"{day.month:03d}", BLART=blart, **l)
+        return belnr
+
+    def matdoc(day, bwart, entries, sign, number=("MATDOC", 4900000001), **ref):
+        """entries: [(material, quantity)]. Moves stock and returns the document and each line's value."""
+        mblnr, vals = R.take(*number), []
+        for i, (m, qty) in enumerate(entries, 1):
+            stock[m] = round(stock[m] + sign * qty, 3)
+            if stock[m] < 0:
+                raise AssertionError(f"{day}: {m} went below zero")
+            vals.append(value(m, qty))
+            row = dict(MBLNR=mblnr, MJAHR=str(day.year), ZEILE=f"{i:04d}", BWART=bwart, MATNR=m, WERKS=MEDFORD,
+                       LGORT=sloc_of(m), SHKZG="S" if sign > 0 else "H", MENGE=qty, MEINS=mat[m]["unit"],
+                       DMBTR=vals[-1], BUDAT=d(day))
+            row.update({k: v[i - 1] if isinstance(v, list) else v for k, v in ref.items()})
+            W.add("MATDOC", **row)
+        return mblnr, vals
+
+    def inv(m):
+        return INV_ACCT[mat[m]["typ"]]
+
+    # ------------------------------------------------------------ demand the planner expects
+    hull_day = {x: 0 for x in workdays}
+    for i in range(co.BOATS_A_YEAR):
+        hull_day[workdays[int((i + 0.5) * len(workdays) / co.BOATS_A_YEAR)]] += 1
+    boats_per_day = [wanted[m] / 30.4 for m in range(12)]
+    hulls_per_day = co.BOATS_A_YEAR / 365
+
+    def expected(m, day, span):
+        """Units of a bought part the shop will use in the next `span` days."""
+        boats = sum(boats_per_day[(day + dt.timedelta(days=i)).month - 1] for i in range(span))
+        if m == TRAILER:
+            return boats * co.TRAILER_SHARE
+        if m in co.GEAR:
+            chance, each, taken = co.GEAR[m]
+            counter_sales = boats / co.BOATS_A_YEAR * co.COUNTER_SALES
+            return boats * chance * each + counter_sales * taken * 1.33 / len(co.GEAR)      # 4 picks in 3 sales
+        per = {top: sum(q * (1 + s / 100) for p, q, s in MADE[top][5] if p == m) for top in MADE}
+        return per[HULL] * hulls_per_day * span + (per[BOAT] + per[SEAT] + per[BENCH]) * boats
+
+    def in_lots(m, qty):
+        lot = BOUGHT[m][8]
+        return float(max(1, -(-qty // lot)) * lot)
+
+    # ------------------------------------------------------------ opening balances
+    opening = [(m, float(co.OPENING_STOCK.get(m, 0)) or
+                in_lots(m, expected(m, y0, supplier[BOUGHT[m][5]]["lead"] + 28)))
+               for m in [HULL, SEAT, BENCH, *BOUGHT]]
+    mblnr, vals = matdoc(y0, "561", opening, +1, number=("MATDOC0", 4800000001))
+    lines = [dict(acct=inv(m), amt=v, MATNR=m, WERKS=MEDFORD, MSL=q) for (m, q), v in zip(opening, vals)]
+    fi_doc("WA", y0, "FIMM0", 4990000001, "MKPF", mblnr, lines + [dict(acct="399999", amt=-money(sum(vals)))])
+    fi_doc("SA", y0, "SA0", 100000000, "BKPF", "", [
+        dict(acct="110000", amt=co.OPENING_CASH), dict(acct="300000", amt=-co.OPENING_CASH)])
+
+    # ------------------------------------------------------------ production
+    runs = []
+
+    def create_run(day, m, qty, start, so=None, posnr=None):
+        """A production order. so/posnr: the sales order item a boat is built for."""
+        run = dict(aufnr=R.take("AUFNR", 1000001, 12), mat=m, qty=float(qty), start=start, created=day,
+                   finish=None, done=None, so=so, posnr=posnr, rsnum=R.take("RSNUM", 1), aufpl=R.take("AUFPL", 1),
+                   parts=[(p, round(q * (1 + s / 100) * qty, 3)) for p, q, s in MADE[m][5]])
+        runs.append(run)
+        return run
+
+    def start_run(day, run):
+        if any(stock[p] < q for p, q in run["parts"]):
+            return False        # a part is missing: try again tomorrow
+        run["finish"] = cal.add(day, MADE[run["mat"]][4])
+        mblnr, vals = matdoc(day, "261", run["parts"], -1, AUFNR=run["aufnr"])
+        lines = []
+        for (p, q), v in zip(run["parts"], vals):
+            lines.append(dict(acct="510000", amt=v, MATNR=p, WERKS=MEDFORD, MSL=q, AUFNR=run["aufnr"]))
+            lines.append(dict(acct=inv(p), amt=-v, MATNR=p, WERKS=MEDFORD, MSL=-q))
+        fi_doc("WA", day, "FIMM", 5000000001, "MKPF", mblnr, lines)
+        run["cost"] = sum(vals)
+        return True
+
+    def finish_run(day, run):
+        m, qty, ref = run["mat"], run["qty"], dict(AUFNR=run["aufnr"])
+        for i, (wc, _text, hours) in enumerate(MADE[m][6], 1):
+            minutes = round(hours * 60 * qty * rnd.uniform(0.92, 1.10), 1)
+            rueck, labor = R.take("RUECK", 1), money(minutes / 60 * co.LABOR_RATE)
+            W.add("AFRU", RUECK=rueck, RMZHL="00000001", AUFNR=run["aufnr"], VORNR=f"{i * 10:04d}", ARBPL=wc,
+                  WERKS=MEDFORD, BUDAT=d(day), LMNGA=qty, XMNGA=0.0, ISM01=0.0, ISM02=minutes)
+            fi_doc("CO", day, "CO", 200000001, "AFRU", rueck, [
+                dict(acct="940000", amt=labor, WERKS=MEDFORD, **ref),
+                dict(acct="940000", amt=-labor, WERKS=MEDFORD, RCNTR=wc_kostl[wc])])
+            run["cost"] += labor
+        mblnr, (val,) = matdoc(day, "101", [(m, qty)], +1, **ref)
+        fi_doc("WE", day, "FIMM", 5000000001, "MKPF", mblnr, [
+            dict(acct=inv(m), amt=val, MATNR=m, WERKS=MEDFORD, MSL=qty, **ref),
+            dict(acct="520000", amt=-val, MATNR=m, WERKS=MEDFORD, MSL=-qty, **ref)])
+        variance = money(run["cost"]) - val
+        if abs(variance) >= 0.005:
+            variance = round(variance, 2)
+            fi_doc("SA", day, "SA", 100000001, "AUAK", run["aufnr"], [
+                dict(acct="540000", amt=variance, MATNR=m, WERKS=MEDFORD, **ref),
+                dict(acct="520000", amt=-variance, MATNR=m, WERKS=MEDFORD, **ref)])
+        run["done"] = day
+
+    # ------------------------------------------------------------ purchasing
+    purchase_orders = []
+
+    def buy(day):
+        """Monday: compare each part with what the shop will use until the next chance to buy."""
+        need = defaultdict(list)
+        for m in BOUGHT:
+            cover = supplier[BOUGHT[m][5]]["lead"] + 7 + 10       # lead time, a week to the next run, 10 days spare
+            have = stock[m] + on_order[m]
+            if have < expected(m, day, cover):
+                qty = in_lots(m, expected(m, day, cover + 30) - have)
+                need[BOUGHT[m][5]].append((m, qty))
+                on_order[m] += qty
+        for key, items in need.items():
+            s, banfn = supplier[key], R.take("BANFN", 10000001)
+            po = dict(sup=s, items=items, banfn=banfn, pr_day=day, day=cal.add(day, 1), ebeln=None, received=None,
+                      due=cal.on_or_after(day + dt.timedelta(days=1 + s["lead"])))
+            po["gr"] = cal.add(po["due"], rnd.choice([-2, -1, 0, 0, 0, 0, 1, 2, 4]))
+            purchase_orders.append(po)
+
+    def receive(day, po):
+        ebelps = [f"{i * 10:05d}" for i in range(1, len(po["items"]) + 1)]
+        mblnr, vals = matdoc(day, "101", po["items"], +1, EBELN=po["ebeln"], EBELP=ebelps, LIFNR=po["sup"]["lifnr"])
+        lines = []
+        for i, ((m, qty), ebelp, val) in enumerate(zip(po["items"], ebelps, vals), 1):
+            on_order[m] -= qty
+            ref = dict(MATNR=m, WERKS=MEDFORD, EBELN=po["ebeln"], EBELP=ebelp)
+            net = money(qty * po_price[m] / mat[m]["per"])
+            lines.append(dict(acct=inv(m), amt=val, MSL=qty, **ref))
+            lines.append(dict(acct="219000", amt=-net, LIFNR=po["sup"]["lifnr"], **ref))
+            if abs(net - val) >= 0.005:
+                lines.append(dict(acct="530000", amt=round(net - val, 2), **ref))
+            W.add("EKBE", EBELN=po["ebeln"], EBELP=ebelp, VGABE="1", GJAHR=str(day.year), BELNR=mblnr,
+                  BUZEI=f"{i:06d}", BEWTP="E", BWART="101", BUDAT=d(day), MENGE=qty, DMBTR=net, SHKZG="S")
+        fi_doc("WE", day, "FIMM", 5000000001, "MKPF", mblnr, lines)
+        po["received"] = day
+        at(cal.add(day, rnd.randint(1, 5)), supplier_invoice, po)
+
+    def supplier_invoice(day, po):
+        belnr_mm, gj, lifnr = R.take("RBKP", 5105600001), str(day.year), po["sup"]["lifnr"]
+        nets = [money(q * po_price[m] / mat[m]["per"]) for m, q in po["items"]]
+        gross = money(sum(nets))        # parts bought to build with carry no sales tax
+        W.add("RBKP", BELNR=belnr_mm, GJAHR=gj, BUKRS=BUKRS, BLDAT=d(day), BUDAT=d(day), LIFNR=lifnr, RMWWR=gross,
+              WMWST1=0.0, WAERS=WAERS)
+        lines = [dict(acct="211000", amt=-gross, LIFNR=lifnr)]
+        for i, ((m, qty), net) in enumerate(zip(po["items"], nets), 1):
+            ref = dict(EBELN=po["ebeln"], EBELP=f"{i * 10:05d}")
+            W.add("RSEG", BELNR=belnr_mm, GJAHR=gj, BUZEI=f"{i:06d}", MATNR=m, MENGE=qty, WRBTR=net, **ref)
+            W.add("EKBE", VGABE="2", GJAHR=gj, BELNR=belnr_mm, BUZEI=f"{i:06d}", BEWTP="Q", BUDAT=d(day), MENGE=qty,
+                  DMBTR=net, SHKZG="S", **ref)
+            lines.append(dict(acct="219000", amt=net, MATNR=m, LIFNR=lifnr, **ref))
+        belnr = fi_doc("RE", day, "RE", 5100000001, "RMRP", belnr_mm, lines)
+        at(cal.on_or_after(day + dt.timedelta(days=TERMS[po["sup"]["zterm"]])), pay_supplier,
+           dict(lifnr=lifnr, gross=gross, belnr=belnr, gj=gj))
+
+    def pay_supplier(day, p):
+        kz = fi_doc("KZ", day, "KZ", 1500000001, "BKPF", "", [
+            dict(acct="211000", amt=p["gross"], LIFNR=p["lifnr"]), dict(acct="110000", amt=-p["gross"])])
+        clear_updates.extend([(kz, d(day), p["gj"], p["belnr"], "000001"), (kz, d(day), str(day.year), kz, "000001")])
+
+    # ------------------------------------------------------------ sales
+    def enter_order(day, o):
+        net_total = 0.0
+        for posnr, m, qty in o["items"]:
+            net = money(co.PRICES[m] * qty)
+            net_total += net
+            W.add("VBAP", VBELN=o["vbeln"], POSNR=posnr, MATNR=m, WERKS=MEDFORD, KWMENG=float(qty), VRKME="EA",
+                  NETPR=co.PRICES[m], NETWR=net)
+            W.add("VBEP", VBELN=o["vbeln"], POSNR=posnr, ETENR="0001", EDATU=d(o["vdatu"]), WMENG=float(qty),
+                  BMENG=float(qty))
+        W.add("VBAK", VBELN=o["vbeln"], AUART="OR", ERDAT=d(day), VKORG=VKORG, VTWEG=VTWEG, SPART=SPART,
+              KUNNR=o["cust"]["kunnr"], BSTNK={"guide": f"PO-{rnd.randint(10000, 99999)}", "family": "WEB",
+                                                   "counter": "COUNTER"}[o["buyer"]],
+              VDATU=d(o["vdatu"]), NETWR=money(net_total), WAERK=WAERS)
+
+    def deliver(day, o):
+        dl, kunnr = R.take("LIKP", 80000001), o["cust"]["kunnr"]
+        W.add("LIKP", VBELN=dl, LFART="LF", ERDAT=d(day), VSTEL=MEDFORD, KUNNR=kunnr, WADAT_IST=d(day))
+        entries = [(m, float(q)) for _p, m, q in o["items"]]
+        posnrs = [p for p, _m, _q in o["items"]]
+        mblnr, vals = matdoc(day, "601", entries, -1, VBELN_IM=dl, VBELP_IM=posnrs, KUNNR=kunnr)
+        lines = []
+        for i, (posnr, (m, qty), val) in enumerate(zip(posnrs, entries, vals), 1):
+            W.add("LIPS", VBELN=dl, POSNR=posnr, MATNR=m, WERKS=MEDFORD, LGORT=sloc_of(m), LFIMG=qty,
+                  VGBEL=o["vbeln"], VGPOS=posnr)
+            W.add("VBFA", VBELV=o["vbeln"], POSNV=posnr, VBELN=dl, POSNN=posnr, VBTYP_V="C", VBTYP_N="J", RFMNG=qty,
+                  ERDAT=d(day))
+            W.add("VBFA", VBELV=dl, POSNV=posnr, VBELN=mblnr, POSNN=f"{i:06d}", VBTYP_V="J", VBTYP_N="R", RFMNG=qty,
+                  ERDAT=d(day))
+            lines.append(dict(acct="500000", amt=val, MATNR=m, WERKS=MEDFORD, MSL=qty, KDAUF=o["vbeln"]))
+            lines.append(dict(acct=inv(m), amt=-val, MATNR=m, WERKS=MEDFORD, MSL=-qty))
+        fi_doc("WA", day, "FIMM", 5000000001, "MKPF", mblnr, lines)
+        o["delivery"] = dl
+        at(cal.add(day, rnd.randint(0, 1)), bill, o)
+
+    def bill(day, o):
+        vb, kunnr, dl = R.take("VBRK", 90000001), o["cust"]["kunnr"], o["delivery"]
+        lines, net_total = [], 0.0
+        for posnr, m, qty in o["items"]:
+            net = money(co.PRICES[m] * qty)
+            net_total += net
+            W.add("VBRP", VBELN=vb, POSNR=posnr, MATNR=m, FKIMG=float(qty), NETWR=net, VGBEL=dl, VGPOS=posnr,
+                  AUBEL=o["vbeln"], AUPOS=posnr)
+            W.add("VBFA", VBELV=dl, POSNV=posnr, VBELN=vb, POSNN=posnr, VBTYP_V="J", VBTYP_N="M", RFMNG=float(qty),
+                  ERDAT=d(day))
+            lines.append(dict(acct="400000", amt=-net, MATNR=m, WERKS=MEDFORD, MSL=-float(qty), KDAUF=o["vbeln"],
+                              KUNNR=kunnr))
+        net_total = money(net_total)
+        tax = money(net_total * o["cust"]["tax"] / 100)
+        gross = money(net_total + tax)
+        if tax:
+            lines.append(dict(acct="220000", amt=-tax))
+        belnr = fi_doc("RV", day, "RV", 0, "VBRK", vb,
+                       [dict(acct="121000", amt=gross, KUNNR=kunnr, KDAUF=o["vbeln"])] + lines, belnr=vb)
+        W.add("VBRK", VBELN=vb, FKART="F2", FKDAT=d(day), KUNRG=kunnr, NETWR=net_total, MWSBK=tax, WAERK=WAERS,
+              BUKRS=BUKRS, BELNR=belnr)
+        # Due at delivery. Families pay at once; a guide in season can take up to two weeks.
+        at(cal.add(day, rnd.randint(*{"guide": (0, 10), "family": (0, 1), "counter": (0, 0)}[o["buyer"]])), customer_pays,
+           dict(kunnr=kunnr, gross=gross, belnr=belnr, gj=str(day.year)))
+
+    def customer_pays(day, p):
+        dz = fi_doc("DZ", day, "DZ", 1400000001, "BKPF", "", [
+            dict(acct="110000", amt=p["gross"]), dict(acct="121000", amt=-p["gross"], KUNNR=p["kunnr"])])
+        clear_updates.extend([(dz, d(day), p["gj"], p["belnr"], "000001"), (dz, d(day), str(day.year), dz, "000002")])
+
+    def month_end(day):
+        lines = []
+        for k, (_t, _l, office, shop, over) in zip(kostl, co.COST_CENTERS):
+            wages = money((office * co.SUPPORT_SALARIES + shop * co.SHOP_WAGES) / 12)
+            lines.append(dict(acct="620000", amt=wages, RCNTR=k))
+            lines.append(dict(acct="610000", amt=money(over * co.OVERHEAD / 12 * rnd.uniform(0.9, 1.1)), RCNTR=k))
+        lines.append(dict(acct="110000", amt=-money(sum(l["amt"] for l in lines))))
+        fi_doc("SA", day, "SA", 100000001, "BKPF", "", lines)
+
+    # ================================================================== the year, one workday at a time
+    todo = defaultdict(list)    # day -> [(function, argument)] in the order they were booked
+
+    def at(day, what, arg):
+        todo[day].append((what, arg))
+
+    open_orders = []
+    for day in [y0] + workdays:
+        for o in [o for o in book if o["erdat"] == day]:
+            enter_order(day, o)
+            open_orders.append(o)
+        if day == y0:
+            continue        # January 1: opening balances and the open order book, then the shop opens
+        for po in purchase_orders:
+            if po["day"] == day:
+                po["ebeln"] = R.take("EBELN", 4500000001)
+            elif po["ebeln"] and not po["received"] and po["gr"] <= day:
+                receive(day, po)
+        for run in [r for r in runs if r["finish"] == day]:
+            finish_run(day, run)
+        for o in open_orders:       # a boat run is opened two weeks before the customer wants the boat
+            if not o["boats"]:
+                o["runs"] = []
+            elif "runs" not in o and cal.add(o["vdatu"], -13) <= day:
+                o["runs"] = [create_run(day, BOAT, 1, max(day, cal.add(o["vdatu"], -8)), o["vbeln"], o["items"][0][0])
+                             for _ in range(o["boats"])]
+        for _ in range(hull_day[day]):
+            create_run(day, HULL, 1, day)
+        for m in (SEAT, BENCH):
+            waiting = sum(r["qty"] for r in runs if r["mat"] == m and not r["done"])
+            promised = sum(1 for r in runs if r["mat"] == BOAT and not r["finish"])
+            if stock[m] + waiting - promised < co.SEAT_LOT * 0.6:
+                create_run(day, m, co.SEAT_LOT, cal.add(day, 1))
+        if day.weekday() == 0 or cal.add(day, -1).isocalendar()[1] != day.isocalendar()[1]:
+            buy(day)                # the first workday of the week
+        for run in sorted((r for r in runs if not r["finish"] and r["start"] <= day),
+                          key=lambda r: (r["start"], r["aufnr"])):
+            start_run(day, run)
+        for o in sorted(open_orders, key=lambda o: (o["vdatu"], o["vbeln"])):
+            ready = o["vdatu"] <= day and "runs" in o and all(r["done"] for r in o["runs"])
+            if ready and all(stock[m] >= q for _p, m, q in o["items"]):
+                deliver(day, o)
+                open_orders.remove(o)
+        while todo[day]:
+            what, arg = todo[day].pop(0)
+            what(day, arg)
+        if cal.add(day, 1).month != day.month:
+            month_end(day)
+
+    # ================================================================== documents whose rows carry their final state
+    for po in purchase_orders:
+        s = po["sup"]
+        if po["ebeln"]:
+            W.add("EKKO", EBELN=po["ebeln"], BUKRS=BUKRS, BSART="NB", LIFNR=s["lifnr"], EKORG=EKORG, EKGRP="001",
+                  BEDAT=d(po["day"]), WAERS=WAERS, ZTERM=s["zterm"])
+        for i, (m, qty) in enumerate(po["items"], 1):
+            item = f"{i * 10:05d}"
+            W.add("EBAN", BANFN=po["banfn"], BNFPO=item, MATNR=m, WERKS=MEDFORD, MENGE=qty, BADAT=d(po["pr_day"]),
+                  LFDAT=d(po["due"]), EBELN=po["ebeln"], EBELP=item if po["ebeln"] else None)
+            if po["ebeln"]:
+                W.add("EKPO", EBELN=po["ebeln"], EBELP=item, MATNR=m, WERKS=MEDFORD, LGORT=sloc_of(m), MENGE=qty,
+                      MEINS=mat[m]["unit"], NETPR=po_price[m], PEINH=mat[m]["per"],
+                      NETWR=money(qty * po_price[m] / mat[m]["per"]), BANFN=po["banfn"], BNFPO=item)
+                W.add("EKET", EBELN=po["ebeln"], EBELP=item, ETENR="0001", EINDT=d(po["due"]), MENGE=qty,
+                      WEMNG=qty if po["received"] else 0.0)
+    for r in runs:
+        m = r["mat"]
+        W.add("AUFK", AUFNR=r["aufnr"], AUART="PP01", AUTYP="10", BUKRS=BUKRS, WERKS=MEDFORD, ERDAT=d(r["created"]),
+              KTEXT=mat[m]["text"])
+        W.add("AFKO", AUFNR=r["aufnr"], GSTRP=d(r["start"]), GLTRP=d(cal.add(r["start"], MADE[m][4])), GAMNG=r["qty"],
+              PLNNR=plnnr[m], STLNR=stlnr[m], RSNUM=r["rsnum"], AUFPL=r["aufpl"])
+        W.add("AFPO", AUFNR=r["aufnr"], POSNR="0001", MATNR=m, PSMNG=r["qty"], WEMNG=r["qty"] if r["done"] else 0.0,
+              LGORT=sloc_of(m), KDAUF=r["so"], KDPOS=r["posnr"])
+        for i, (p, q) in enumerate(r["parts"], 1):
+            W.add("RESB", RSNUM=r["rsnum"], RSPOS=f"{i:04d}", RSART="R", MATNR=p, WERKS=MEDFORD, LGORT=sloc_of(p),
+                  BDTER=d(r["start"]), BDMNG=q, ENMNG=q if r["finish"] else 0.0, MEINS=mat[p]["unit"],
+                  AUFNR=r["aufnr"])
+        for i, (wc, text, _h) in enumerate(MADE[m][6], 1):
+            W.add("AFVC", AUFPL=r["aufpl"], APLZL=f"{i:08d}", VORNR=f"{i * 10:04d}", ARBPL=wc, WERKS=MEDFORD,
+                  LTXA1=text, AUFNR=r["aufnr"])
+    for m, qty in stock.items():
+        W.add("MARD", MATNR=m, WERKS=MEDFORD, LGORT=sloc_of(m), LABST=qty)
+    W.flush()
+    conn.executemany("UPDATE ACDOCA SET AUGBL=?, AUGDT=? WHERE RLDNR='0L' AND RBUKRS='1000' AND GJAHR=? "
+                     "AND BELNR=? AND DOCLN=?", clear_updates)
+    conn.execute("CREATE TABLE s4style_meta (key TEXT PRIMARY KEY, value TEXT)")    # the shared feed script reads it
+    meta = {"generator": "generate_orf.py", "generator_version": GENERATOR_VERSION, "company": co.COMPANY,
+            "sf": "1", "seed": str(a.seed), "year": str(year), "sqlite_version": sqlite3.sqlite_version}
+    conn.executemany("INSERT INTO s4style_meta VALUES (?,?)", sorted(meta.items()))
+    conn.commit()
+    counts = {t: conn.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0] for t in ORDER}
+    conn.close()
+    print(json.dumps({"seed": a.seed, "rows": counts, "total": sum(counts.values())}))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

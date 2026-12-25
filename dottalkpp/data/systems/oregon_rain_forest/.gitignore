@@ -1,0 +1,12 @@
+# generated; rebuild with scripts/run_orf.ps1
+y*/sqlite/
+y*/feed/
+y*/schemas/
+y*/dbf/
+y*/indexes/
+y*/lmdb/
+y*/scripts/
+y*/proofs/oracle_run.dts
+# holds the paths of the machine that ran it
+y*/proofs/oracle_engine_transcript.txt
+y*/proofs/build_transcript.txt
