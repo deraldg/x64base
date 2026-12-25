@@ -316,9 +316,13 @@ bool DbTupleStream::step_raw(RecordDelta delta) {
     return goto_physical_recno(static_cast<RecordNo>(target));
 }
 
-TupleRow DbTupleStream::build_current_tuple() {
+TupleRow DbTupleStream::build_current_tuple(const TupleBuildPlan* plan) {
+    if (plan) {
+        auto r = build_tuple_from_plan(*plan);
+        return r.ok ? std::move(r.row) : TupleRow{};
+    }
     TupleBuildOptions opt;
-    opt.refresh_relations  = true;
+    opt.refresh_relations  = !own_columns_only_;
     opt.header_area_prefix = true;
     opt.strict_fields      = false;
 
@@ -355,8 +359,19 @@ std::vector<TupleRow> DbTupleStream::next_page(std::size_t max_rows) {
         }
     }
 
+    // The names are resolved once for the page, not once for each record: a
+    // filter that keeps 5 of 13,700 records builds a row for every one of them.
+    TupleBuildPlan plan;
+    if (own_columns_only_) {
+        TupleBuildOptions opt;
+        opt.refresh_relations  = false;
+        opt.header_area_prefix = true;
+        opt.strict_fields      = false;
+        plan = compile_tuple_plan(spec_, opt);
+    }
+
     for (std::size_t i = 0; i < max_rows; ++i) {
-        TupleRow row = build_current_tuple();
+        TupleRow row = build_current_tuple(plan.ok ? &plan : nullptr);
         if (!row.empty() && passes_filter_on_tuple(row)) {
             out.push_back(std::move(row));
             last_emitted_recno_ = cur_recno_;

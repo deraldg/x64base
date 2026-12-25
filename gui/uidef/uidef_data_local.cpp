@@ -84,10 +84,31 @@ int field_number(const xbase::DbArea& a, const std::string& name) {
     return 0;
 }
 
+// True when every part of a tuple spec is <table>.<field> or <table>.*. A bare
+// name is not: it is looked up in whatever area is current.
+bool names_only(const std::string& spec, const std::string& table) {
+    std::istringstream in(spec);
+    std::string part;
+    bool any = false;
+    while (std::getline(in, part, ',')) {
+        const auto dot = part.find('.');
+        if (dot == std::string::npos || upper(trim(part.substr(0, dot))) != upper(table)) return false;
+        any = true;
+    }
+    return any;
+}
+
 class LocalCursor final : public uidef::data::Cursor {
 public:
     LocalCursor(const std::string& spec, int slot, std::string anchor)
-        : stream_(spec), slot_(slot), anchor_(std::move(anchor)) {}
+        : stream_(spec), slot_(slot), anchor_(std::move(anchor)) {
+        // A linked list is filtered by its parent's key (uidef_grid.cpp drill),
+        // so a grid of one table's columns needs no relation to read its rows.
+        // With them on, one customer click read the tables 77,000 times.
+        xbase::XBaseEngine* eng = shell_engine();
+        const xbase::DbArea* a = eng && slot_ >= 0 ? eng->areaPtr(slot_) : nullptr;
+        if (a && a->isOpen()) stream_.set_own_columns_only(names_only(spec, std::filesystem::path(a->filename()).stem().string()));
+    }
 
     int slot() const override { return slot_; }
     void set_order_physical() override { stream_.set_order_physical(); }

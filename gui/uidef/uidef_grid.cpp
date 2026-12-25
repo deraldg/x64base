@@ -27,12 +27,14 @@
 #include <wx/textctrl.h>
 #include <wx/textdlg.h>
 #include <wx/wrapsizer.h>
+#include <wx/wupdlock.h>
 
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <utility>
@@ -595,6 +597,10 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
     std::map<int, std::vector<cli::fielddisp::FieldDescription>> described;
     std::vector<const cli::fielddisp::FieldDescription*> descs;
     const int cell = std::max(1, grid->GetCharWidth());
+    // Drawn once, when the rows are in. The Windows list control redraws what is
+    // on screen for each row added below it: measured on Grimwood 2026-12-25,
+    // 200 rows took 5 s for a query of 0.1 s, 19 rows 0.4 s.
+    std::optional<wxWindowUpdateLocker> still(grid);
     auto shown = [&](std::size_t c, const std::string& raw) {
         return shown_text(c < descs.size() ? descs[c] : nullptr, raw);
     };
@@ -665,6 +671,7 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
         }
         ++row;
     }
+    still.reset();
     if (keep) {
         for (long i = 0; i < grid->GetItemCount(); ++i)
             if (static_cast<std::uint64_t>(grid->GetItemData(i)) == keep) {
