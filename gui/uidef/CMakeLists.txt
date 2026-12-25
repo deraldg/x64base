@@ -444,6 +444,16 @@ if(UIDEF_BUILD_WORKBENCH)
   target_link_libraries(uidef_data_local_test PRIVATE uidef_session dottalk_cli_runtime)
   target_compile_definitions(uidef_data_local_test PRIVATE UIDEF_HOST_IN_TREE=1)   # the root build's provider, as cascade_app
 
+  # The student app's rules over its own copy and over a server, one list of
+  # questions for both data layers (uidef_rules.hpp).
+  add_executable(uidef_same_rules_test same_rules_test.cpp uidef_data_local.cpp uidef_data_server.cpp)
+  target_include_directories(uidef_same_rules_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(uidef_same_rules_test PRIVATE uidef_session dottalk_cli_runtime)
+  target_compile_definitions(uidef_same_rules_test PRIVATE UIDEF_HOST_IN_TREE=1 DOTTALK_SOURCE_ROOT="${DOTTALK_ROOT}")
+  if(WIN32)
+    target_link_libraries(uidef_same_rules_test PRIVATE ws2_32)
+  endif()
+
   add_executable(arctictalk_workbench WIN32 "${_wb_cpp}" wx_workbench.cpp
     ui_text_settings.cpp   # one text size for the house apps (owner 2026-12-19)
     uidef_grid.cpp         # shared grids phase 2 (DQ-0132): the Cascade app's grid
@@ -492,7 +502,7 @@ if(UIDEF_BUILD_WORKBENCH)
   # and build_workbench.py look (DQ-0157: the five newer tests landed in
   # uidef/<config> and verify_workbench.py stopped on uidef_metadata_test).
   foreach(_exe arctictalk_workbench uidef_catalog_test uidef_session_test uidef_paths_test uidef_images_test uidef_table_test uidef_save_test uidef_memo_image_test uidef_store_image_test
-               uidef_metadata_test uidef_metadata_server_test uidef_two_client_test uidef_describe_test uidef_command_panel_test uidef_provider_test uidef_grid_test uidef_form_test uidef_record_test uidef_menu_test uidef_app_test uidef_data_local_test)
+               uidef_metadata_test uidef_metadata_server_test uidef_two_client_test uidef_describe_test uidef_command_panel_test uidef_provider_test uidef_grid_test uidef_form_test uidef_record_test uidef_menu_test uidef_app_test uidef_data_local_test uidef_same_rules_test)
     set_target_properties(${_exe} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
   endforeach()
   enable_testing()
@@ -506,6 +516,7 @@ if(UIDEF_BUILD_WORKBENCH)
       add_test(NAME uidef_two_client_test COMMAND uidef_two_client_test "$<TARGET_FILE:x64base_sqld>" "$<TARGET_FILE:dottalkpp>")
       # Record-level writers (DQ-0161): the same scenarios with DOTTALK_ROW_WRITE_LOCKS=1.
       add_test(NAME uidef_two_client_test_row_locks COMMAND uidef_two_client_test "$<TARGET_FILE:x64base_sqld>" "$<TARGET_FILE:dottalkpp>" --row-locks)
+      add_test(NAME uidef_same_rules_test COMMAND uidef_same_rules_test "$<TARGET_FILE:x64base_sqld>" "$<TARGET_FILE:dottalkpp>")
     endif()
   endif()
   add_test(NAME uidef_images_test COMMAND uidef_images_test)

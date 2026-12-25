@@ -7,7 +7,11 @@ its menu. The launcher reads the row, so starting an app is:
     .\house_app.run.ps1                 lists the apps
     .\house_app.run.ps1 students        starts one
     .\house_app.run.ps1 students -Check says what is wrong with its row and menu
-    dottalkpp/data/apps/start_house_app.sh students     the same on Linux
+    .\house_app.run.ps1 students -Server 127.0.0.1:8766/students    through the SQL server
+    dottalkpp/data/apps/start_house_app.sh students     the same on Linux (--check, --server)
+
+Both ways follow the same rules (`gui/uidef/uidef_rules.hpp`). What the server needs
+for the student app: `systems/student_app/README.md`.
 
 | Column | Cascade | Student app | Students (FoxPro form) |
 | --- | --- | --- | --- |

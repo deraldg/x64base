@@ -156,8 +156,8 @@ struct Session::Impl {
     std::string memo_payload(xbase::DbArea& area, int field, const std::string& native) {
         auto kind=xbase::x64_memo_slot_kind(area,field);
         // DQ-0084 B2: a native BLOB W(8) holds the same 8-byte object id as
-        // M(8); its payload is always the bytes. A never-written slot (APPEND
-        // BLANK space-fills it) is the empty BLOB, as the CLI reads it.
+        // M(8); its payload is always the bytes. A never-written slot of either
+        // (APPEND BLANK space-fills it) is empty, as the CLI reads it.
         const bool blob=kind==xbase::X64MemoSlotKind::BlobId8;
         if(blob) kind=xbase::X64MemoSlotKind::ObjectId8;
         if(kind!=xbase::X64MemoSlotKind::ObjectId8 && kind!=xbase::X64MemoSlotKind::RefToken16)
@@ -168,7 +168,7 @@ struct Session::Impl {
             bool valid=false; id=xbase::parse_u64_or_zero(native,valid);
             if(!valid) throw Error(Code::conversion,"Invalid memo object id");
             if(!id) return {};
-            if(blob && id==0x2020202020202020ULL) return {};
+            if(id==0x2020202020202020ULL) return {};
         } else if(trim_spaces(native).empty()) return {};
         auto sidecar=fs::path(area.filename()); sidecar.replace_extension(".dtx");
         std::error_code ec;
@@ -846,7 +846,7 @@ std::vector<DisplayInfo> Session::describe_display(const std::string& name) {
     for (const auto& d : descs)
         out.push_back({d.ordinal, d.name, d.type, d.length, d.decimals, d.caption, d.caption_prov, d.caption_msgid, d.format, d.format_prov,
                        d.display_width, d.display_width_prov, d.align, d.align_prov, d.hidden, d.hidden_prov,
-                       d.help, d.help_prov, d.domain});
+                       d.help, d.help_prov, d.domain, d.required, d.default_value});
     return out;
 }
 Cursor Session::open_table_impl(const std::string& name, bool sql_types) {

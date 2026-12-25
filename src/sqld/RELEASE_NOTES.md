@@ -11,6 +11,10 @@ is 1.1 ("alpha 1.b"); at beta only the word changes.
 
 ## Unreleased (version not bumped yet)
 
+- XWP 1.5 (AIF-120, 2026-12-25 PT): the server says which keys are unique (META kind 8)
+  and which fields a new row must fill, with their defaults (META kind 6), so the house
+  apps follow the same rules through the server as without it. Older clients get the
+  same answers as before.
 - Operations (2026-12-24): `build.ps1` builds the server on every Release run,
   even while it is running, and restarts it on the new build when nobody is
   connected (`start_sqld.ps1 rebuild` / `refresh`, contract 9e).

@@ -70,6 +70,9 @@ void refusal_text() {
        "OTHER: a value is required.", "a field that is not on the form keeps its name");
     is(plain_refusal("23000 INSERT refused -- key 7 is already used.", f, c), "key 7 is already used.",
        "another reason is kept");
+    is(plain_refusal("group aborted in pass 1 -- a member refused before any durable write (23000: the write would repeat "
+                     "unique key UK (CUST_CODE, Other) = A1, x, already held by record 4; nothing was written); rolled back.", f, c),
+       "Customer code, Other: A1, x is already used by another row. Nothing was written.", "a repeated code, by caption");
     is(plain_refusal("connection lost", f, c), "connection lost", "text that is no refusal is untouched");
     is(plain_refusal("", f, c), "", "nothing said stays nothing");
     is(without_trace("[INDEX TRACE] apply_replace rec=1\r\nCOMMIT: 1 row.\n[INDEX TRACE] x\n\n"),

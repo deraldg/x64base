@@ -105,6 +105,16 @@ public:
             if (e.CanVeto() && !may_close()) { e.Veto(); return; }
             e.Skip();
         });
+        // Commit edits and Roll back in one window take every window's changes,
+        // so a window that comes back reads its rows again when they went.
+        Bind(wxEVT_ACTIVATE, [this](wxActivateEvent& e) {
+            e.Skip();
+            if (e.GetActive() && cursor_)
+                CallAfter([this] {
+                    const auto n = data_.staged(table_.slot);
+                    if (!boxes_->busy() && !boxes_->typed() && (n.here != staged_.here || n.elsewhere != staged_.elsewhere)) turn(skip_);
+                });
+        });
 
         const wxSize size = FromDIP(wxSize(900, 640));
         SetSize(size);
@@ -264,6 +274,7 @@ private:
     }
 
     void after_read(long row = 0) {
+        staged_ = data_.staged(table_.slot);
         const long shown = grid_->GetItemCount();
         const std::size_t reach = cursor_->reach();
         const bool at_reach = reach && skip_ + static_cast<std::size_t>(shown) >= reach;
@@ -317,6 +328,7 @@ private:
     wxStaticText* count_ = nullptr;
     bool reading_ = false;
     std::size_t skip_ = 0;
+    uidef::data::Staged staged_;   // when the rows were last read
     bool ended_ = false;
 };
 

@@ -496,6 +496,20 @@ writes keep the CDX/LMDB tag current (CLI SEEK after). App fix: after a `40001`
 that ends the transaction the provider stops counting staged edits and says so.
 Measured in the cloud (Linux, g++ 13); Windows: Check-M5C PASS on Grimwood 2026-12-19 PT (48/48).
 
+### 9k. The row rules, for a client that shows them (2026-12-25 PT, XWP 1.5, AIF-120)
+
+Owner: "all must sync", "processes and code". The student app has to follow the same
+rules over its own copy and over the server, so the server says what they are.
+
+| Item | As built |
+| --- | --- |
+| XWP 1.5 | `kMinor` 5. A connection below 1.5 gets kind 6 with 22 columns and `0A000` for kind 8. |
+| META kind 8 | Unique keys, JDBC `getPrimaryKeys` shape, 6 columns: `TABLE_CAT`, `TABLE_SCHEM`, `TABLE_NAME`, `COLUMN_NAME`, `KEY_SEQ`, `KEY_NAME`. One row per field of each declared UNIQUE key (SYSKEY); the primary key is kind 3's. Read by `x64odbc::Session::unique_keys`, which the ODBC driver already used. |
+| META kind 6 | Two more columns, `REQUIRED` (`YES`/`NO`) and `DEFAULT_VALUE` (NULL = none), from the same `describe_fields` reader. |
+| The apps' client | Locks a saved row's unique codes (kind 8), refuses an ID its HARD relation's parent does not have (kind 7, one `SELECT` for each changed value), marks required boxes and shows defaults (kind 6). It edits only on 1.5 or later. The rules and their words are `gui/uidef/uidef_rules.hpp`, shared with the in-process provider, which now also commits every open window together. |
+| What it is not | The server itself still enforces no HARD relation (DQ-0279 FK2): another client can write an unknown ID, and the app's look-up and its write are two statements. |
+| Test | `uidef_same_rules_test`: the same questions to both providers over two copies of the student tables, the answers compared word for word. `sqld_smoke` checks the shapes and the refusals below 1.5. |
+
 ---
 
 ## 10. Sub-rulings (APPROVED 2026-12-12 1:28 PM PT, all as recommended)

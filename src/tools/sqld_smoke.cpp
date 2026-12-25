@@ -547,7 +547,7 @@ int main(int argc, char** argv) {
                 check(pk.ready && pk.rows.size() == 1 && pk.rows[0][3].text == "ID", "META primary keys: cust.ID (7.7a)");
                 auto cols = c.meta(2, "cust");
                 check(cols.ready && cols.cols.size() == 24 && cols.rows.size() == 5, "META columns: 24 JDBC columns, 5 fields");
-                check(c.welcome->minor == 4, "WELCOME negotiates 1.4 with a 1.4 client");
+                check(c.welcome->minor == 5, "WELCOME negotiates 1.5 with a 1.5 client");
                 {   // XWP 1.4 META kind 4: getIndexInfo order (NON_UNIQUE, TYPE, INDEX_NAME), X64_* after.
                     auto ix = c.meta(xwp::Meta::Indexes, "cust");
                     const bool shape = ix.ready && !ix.error && ix.cols.size() == 17 && ix.rows.size() == 3 &&
@@ -598,11 +598,18 @@ int main(int argc, char** argv) {
                           "WELCOME server_version is '" + want + "' (got '" + c.welcome->server_version + "')");
                 }
 #endif
+                {   // XWP 1.5 META kind 8: getPrimaryKeys' columns, the declared UNIQUE keys.
+                    auto uk = c.meta(xwp::Meta::UniqueKeys, "cust");
+                    check(uk.ready && !uk.error && uk.cols.size() == 6 && uk.cols[3].name == "COLUMN_NAME" && uk.rows.empty(),
+                          "META unique keys (kind 8): 6 columns, none declared for cust" +
+                              (uk.error ? " (" + uk.error->state + " " + uk.error->message + ")" : std::string()));
+                }
                 auto disp = c.meta(xwp::Meta::Display, "cust");
-                check(disp.ready && !disp.error && disp.cols.size() == 22 && disp.rows.size() == 5,
-                      "META display (kind 6): 22 columns, 5 fields" + (disp.error ? " (" + disp.error->state + " " + disp.error->message + ")" : std::string()));
+                check(disp.ready && !disp.error && disp.cols.size() == 24 && disp.rows.size() == 5 &&
+                          disp.cols[22].name == "REQUIRED" && disp.cols[23].name == "DEFAULT_VALUE",
+                      "META display (kind 6): 24 columns with REQUIRED and DEFAULT_VALUE, 5 fields" + (disp.error ? " (" + disp.error->state + " " + disp.error->message + ")" : std::string()));
                 for (const auto& row : disp.rows) {
-                    if (row.size() != 22) continue;
+                    if (row.size() != 24) continue;
                     if (row[3].text == "ID")
                         check(row[8].text == "ID" && row[9].text == "default:name" && row[17].text == "NO",
                               "display ID: caption defaults to the name, shown (" + row[8].text + " / " + row[9].text + ")");
@@ -760,6 +767,8 @@ int main(int argc, char** argv) {
                 check(d.ready && !d.error && d.cols.size() == 22, "META kind 6 still served to a 1.1 client");
                 auto k7 = c.meta(xwp::Meta::ImportedKeys, "cust");
                 check(k7.ready && has_state(k7.error, "0A000"), "META kind 7 from a 1.1 client -> 0A000 (it needs XWP 1.4)");
+                auto k8 = c.meta(xwp::Meta::UniqueKeys, "cust");
+                check(k8.ready && has_state(k8.error, "0A000"), "META kind 8 from a 1.1 client -> 0A000 (it needs XWP 1.5)");
                 auto u = c.query("UPDATE cust SET NAME = 'X' WHERE ID = 1");
                 check(u.ready && has_state(u.error, "25006"), "UPDATE from a 1.1 client -> 25006");
                 xwp::Txn t; t.op = xwp::Txn::Commit;

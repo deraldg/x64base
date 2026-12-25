@@ -7,6 +7,14 @@ version; the engine inside it keeps its own ("beta 1.e").
 
 ## Unreleased (version not bumped yet)
 
+- The same rules with and without `-Server` (owner 2026-12-25: "all must sync ...
+  processes and code"). Through the server a unique code is now locked once its row is
+  saved, an ID that points to another table must exist there where the table asks for
+  it (HARD relations), and the Add row form marks the fields that need a value and
+  shows defaults. Without a server, Commit edits and Roll back now take every
+  window's changes, all or none, as they do through the server. Editing through the
+  server needs a server built from this source or newer (XWP 1.5). All house apps
+  get this.
 - Commit edits and Roll back, the buttons and the menu items, are grey until there
   is a change to write or drop (owner 2026-12-25: the student app "rolls back when
   there is nothing to roll back"). All house apps get this.

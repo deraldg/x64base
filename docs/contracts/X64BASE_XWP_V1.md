@@ -1,4 +1,4 @@
-# XWP v1 -- the x64base Wire Protocol, version 1.4
+# XWP v1 -- the x64base Wire Protocol, version 1.5
 
 Status: **APPROVED 2026-12-17** by the owner ("ok", 5:37 AM PT, thread "Rough out a
 Cascade ERP sample app"), as amended that day (sections 1a and 7.7a). Phase J0 of AIF-196
@@ -32,6 +32,8 @@ dev queue DQ-0047; owner choice "Server returns the new key") adds generated key
 INSERT that commits answers with the primary keys the engine minted (section 7.12). No
 new message type. Version 1.4 (2026-12-19 PT, metadata viewer M5a, DQ-0095) answers META
 kind 4 (indexes) and a new kind 7 (imported keys); no new message type (section 7.7).
+Version 1.5 (2026-12-25 PT, AIF-120) answers a new META kind 8 (unique keys) and adds two
+columns to kind 6 (`REQUIRED`, `DEFAULT_VALUE`); no new message type (section 7.7).
 Everything else below is 1.0 and unchanged.
 
 In: connect, version negotiation, authentication, read-only SQL (simple query), batched
@@ -349,7 +351,7 @@ META `M`:
 
     u32 stmt_id
     u8  kind                      1 tables, 2 columns, 3 primary keys, 4 indexes (1.4), 5 types,
-                                  6 display hints (1.1), 7 imported keys (1.4)
+                                  6 display hints (1.1), 7 imported keys (1.4), 8 unique keys (1.5)
     str table_pattern             SQL LIKE pattern ('%', '_'); empty = all
     str column_pattern            kind 2 only; empty = all
 
@@ -377,6 +379,14 @@ an index; the names as declared, cardinality, enforcement and source of a relati
 column lists are in the server contract (`X64BASE_SQLD_SERVER_V1.md` section 9i). A
 server answers kinds 4 and 7 only on a connection that negotiated 1.4 or later; below
 that it is `0A000`. Kind 5 stays reserved.
+
+**Kind 8, unique keys, and the row rules in kind 6 (added in 1.5, 2026-12-25).** Kind 8
+answers in the JDBC `getPrimaryKeys` shape, one row per field of each declared UNIQUE key
+other than the primary key (kind 3). On a connection that negotiated 1.5 or later kind 6
+ends with two more columns: `REQUIRED` (`YES` when a new row must be given a value) and
+`DEFAULT_VALUE` (what it gets when none is given; NULL = none). With kind 7 they let a
+client show a table's rules before the server refuses a row. A connection below 1.5 gets
+kind 6 without the two columns, and `0A000` for kind 8.
 
 ### 7.7a Row identity (primary keys)
 
@@ -653,7 +663,7 @@ needs a minor version or an owner ruling.
 
 The META result columns, server limits and the J5 write messages are fixed in the server
 contract, not here. Implemented: x64base_sqld (J1, 1.1 with META kind 6, 1.2 with writes,
-1.3 with generated keys, 2026-12-17; 1.4 with META kinds 4 and 7, 2026-12-19) and the codec + golden-vector test (conversation 7 covers 1.2); the vectors
+1.3 with generated keys, 2026-12-17; 1.4 with META kinds 4 and 7, 2026-12-19; 1.5 with META kind 8, 2026-12-25) and the codec + golden-vector test (conversation 7 covers 1.2); the vectors
 file has no kind-6 answer frame yet. READY `'F'` is not sent. Savepoints, isolation
-levels and parameter binding are not in 1.3. The vectors file has no 1.3 or 1.4 answer frame yet
+levels and parameter binding are not in 1.3. The vectors file has no 1.3, 1.4 or 1.5 answer frame yet
 (a 1.3 INSERT answer is ROW_DESC + ROWS + COMPLETE, frames already covered).
