@@ -484,6 +484,8 @@ sandbox -> peer review or approval -> dev -> approval -> production
 - **Existing approvals stay.** The owner still merges every pull request into
   `development` and `main`. A peer review informs that decision; it does not
   replace it.
+- **Who reviews what:** `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md`, "Peer
+  review". Claude reviews code by other AIs before the owner is asked to merge.
 
 | | Dev | Production |
 | --- | --- | --- |

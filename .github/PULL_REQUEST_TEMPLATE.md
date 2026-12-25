@@ -11,6 +11,8 @@ Branch name: <agent>/<lane>, for example claude/aif-187-ollama-rulings.
 <!-- Keep this note first, and true: python tools/git/merge_note.py --project <name>
      prints it. Not ready: "not yet: <why>". Waiting for other PRs: "yes, after #N,
      once the checks are green" and "- Depends-on: #N". A new spec: name it.
+     Code by an AI other than Claude: "not yet: waiting for Claude's review"; the
+     reviewer then adds a "- Peer review:" line (workflow doc, "Peer review").
      A new or changed dev-queue row: ask for it here in a dev-queue block (workflow
      doc, "Batches"). Update the note whenever the answer changes. -->
 
