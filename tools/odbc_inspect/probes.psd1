@@ -159,6 +159,18 @@
        Sql='SELECT NAME FROM customers ORDER BY CREDIT DESC'
        Want=@{ Rc='OK'; Rows=4; First=@('Columbia Process') }
        Why='Descending numeric sort.' }
+    @{ Id='info.no-expressions-in-order-by'; Group='select'; Kind='dml'; Tables='customers'; Access='none'
+       Steps=@("INFO:27")
+       Want=@{ Rc='OK'; Contains='N'; TableBytes='unchanged' }
+       Why='SQL_EXPRESSIONS_IN_ORDERBY (27) says N. It said Y, and a client that believed it sent SQL that fails.' }
+    @{ Id='select.order-by-expression-refused'; Group='select'; Kind='exec'; Tables='customers'
+       Sql='SELECT NAME FROM customers ORDER BY CREDIT + 1'
+       Want=@{ Rc='SQL_ERROR'; State='42000' }
+       Why='The measurement behind info.no-expressions-in-order-by. If SQLSEL learns this, change both.' }
+    @{ Id='select.order-by-alias-of-expression'; Group='select'; Kind='exec'; Tables='customers'
+       Sql='SELECT CREDIT + 1 AS K FROM customers ORDER BY K'
+       Want=@{ Rc='OK'; Rows=4; First=@('40001.000000') }
+       Why='The way that works: name the expression in the column list and sort by the name.' }
     @{ Id='select.empty'; Group='select'; Kind='exec'; Tables='customers'
        Sql='SELECT NAME FROM customers WHERE CUST_ID = 999'
        Want=@{ Rc='OK'; Rows=0 }

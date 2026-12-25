@@ -912,13 +912,16 @@ X64_ODBC_API SQLGetInfoW(SQLHDBC id, SQLUSMALLINT info, SQLPOINTER value, SQLSMA
         case SQL_SERVER_NAME: case SQL_DATA_SOURCE_NAME: case SQL_DATABASE_NAME: answer = u""; break;
         case SQL_TABLE_TERM: answer = u"table"; break;
         case SQL_XOPEN_CLI_YEAR: answer = u"1995"; break;
-        case SQL_COLUMN_ALIAS: case SQL_DESCRIBE_PARAMETER: case SQL_EXPRESSIONS_IN_ORDERBY: case SQL_INTEGRITY:
+        case SQL_COLUMN_ALIAS: case SQL_DESCRIBE_PARAMETER: case SQL_INTEGRITY:
         case SQL_LIKE_ESCAPE_CLAUSE: case SQL_MAX_ROW_SIZE_INCLUDES_LONG:
         case SQL_MULTIPLE_ACTIVE_TXN:   // WM-7b (s12.1): one transaction per connection, many connections
             answer = u"Y"; break;
         // SQL_MULT_RESULT_SETS: one statement and one result set per call;
         // stacked statements are refused and SQLMoreResults is not exported.
+        // SQL_EXPRESSIONS_IN_ORDERBY: SQLSEL sorts by a column, an alias or a selected
+        // aggregate; ORDER BY CREDIT + 1 is 42000 (probe select.order-by-expression-refused).
         case SQL_MULT_RESULT_SETS:
+        case SQL_EXPRESSIONS_IN_ORDERBY:
         case SQL_NEED_LONG_DATA_LEN: case SQL_ORDER_BY_COLUMNS_IN_SELECT:
         case SQL_PROCEDURES: case SQL_ROW_UPDATES: case SQL_OUTER_JOINS:
             answer = u"N"; break;
