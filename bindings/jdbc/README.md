@@ -59,9 +59,12 @@ refusal and JDBC catalog browsing. The live key checks use CASCADE_BOM_Headers
 and its relation to CASCADE_Items. The other fixtures exercise nulls, blank
 policy, native types, chunked memos, General, timeout and cancellation.
 
+Report a SQL capability as supported only when a live test successfully runs
+the SQL a client tool would generate for it.
+
 DatabaseMetaData exposes the connected database as the only catalog, with no
 schemas. Tables and columns accept XWP patterns (% and _). Primary keys, indexes
-and imported keys use exact table names. Indexes and imported keys require XWP
+and foreign key lookups use exact table names. Indexes and foreign keys require XWP
 1.4 and retain the server's additional X64_* columns. Type information comes
 from the driver. Transactions and JDBC escape rewriting are unavailable.
 Statement.setEscapeProcessing accepts either setting and leaves SQL unchanged.

@@ -435,6 +435,46 @@ class ConnectionTest {
         });
     }
 
+    private static void emptyCatalog(ResultSet rows, String labels, String types) throws SQLException {
+        try (rows) {
+            ResultSetMetaData columns = rows.getMetaData();
+            String[] names = labels.split(" ");
+            assertEquals(names.length, columns.getColumnCount());
+            assertEquals(names.length, types.length());
+            for (int i = 0; i < names.length; i++) {
+                assertEquals(names[i], columns.getColumnLabel(i + 1));
+                int type = types.charAt(i) == 'I' ? Types.INTEGER :
+                        types.charAt(i) == 'S' ? Types.SMALLINT : Types.VARCHAR;
+                assertEquals(type, columns.getColumnType(i + 1), names[i]);
+            }
+            assertFalse(rows.next());
+        }
+    }
+
+    @Test void emptyRoutineAndClientCatalogs() throws Exception {
+        exchange((in, out) -> {
+            login(in, out);
+            assertEquals('X', new Xwp().read(in, false).type);
+        }, url -> {
+            try (Connection c = DriverManager.getConnection(url, MEMBER, TOKEN)) {
+                DatabaseMetaData m = c.getMetaData();
+                String procedure = "PROCEDURE_CAT PROCEDURE_SCHEM PROCEDURE_NAME ";
+                String function = "FUNCTION_CAT FUNCTION_SCHEM FUNCTION_NAME ";
+                String parameter = "COLUMN_NAME COLUMN_TYPE DATA_TYPE TYPE_NAME PRECISION LENGTH SCALE RADIX NULLABLE REMARKS ";
+                String tail = "CHAR_OCTET_LENGTH ORDINAL_POSITION IS_NULLABLE SPECIFIC_NAME";
+                emptyCatalog(m.getProcedures(null, null, "%"), procedure +
+                        "RESERVED1 RESERVED2 RESERVED3 REMARKS PROCEDURE_TYPE SPECIFIC_NAME", "VVVVVVVSV");
+                emptyCatalog(m.getFunctions(null, null, "%"), function +
+                        "REMARKS FUNCTION_TYPE SPECIFIC_NAME", "VVVVSV");
+                emptyCatalog(m.getProcedureColumns(null, null, "%", "%"), procedure + parameter +
+                        "COLUMN_DEF SQL_DATA_TYPE SQL_DATETIME_SUB " + tail, "VVVVSIVIISSSVVIIIIVV");
+                emptyCatalog(m.getFunctionColumns(null, null, "%", "%"), function + parameter + tail,
+                        "VVVVSIVIISSSVIIVV");
+                emptyCatalog(m.getClientInfoProperties(), "NAME MAX_LEN DEFAULT_VALUE DESCRIPTION", "VIVV");
+            }
+        });
+    }
+
     @Test void localCatalogsNeedNoMetaRequest() throws Exception {
         exchange((in, out) -> {
             login(in, out);
@@ -448,6 +488,10 @@ class ConnectionTest {
                 assertEquals("test", m.getDatabaseProductVersion());
                 assertEquals(" ", m.getIdentifierQuoteString());
                 assertTrue(m.isReadOnly());
+                assertTrue(m.nullsAreSortedLow());
+                assertFalse(m.nullsAreSortedHigh());
+                assertFalse(m.nullsAreSortedAtStart());
+                assertFalse(m.nullsAreSortedAtEnd());
                 assertEquals(Connection.TRANSACTION_NONE, c.getTransactionIsolation());
                 assertFalse(m.supportsTransactions());
                 assertFalse(m.supportsBatchUpdates());

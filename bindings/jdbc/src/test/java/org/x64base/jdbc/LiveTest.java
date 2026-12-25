@@ -113,6 +113,81 @@ class LiveTest {
         }
     }
 
+    @Test void sqlselCapabilities() throws Exception {
+        try (Connection c = open("fixtures"); Statement s = c.createStatement()) {
+            DatabaseMetaData m = c.getMetaData();
+            assertTrue(m.supportsOuterJoins());
+            assertTrue(m.supportsLimitedOuterJoins());
+            assertTrue(m.supportsFullOuterJoins());
+            assertFalse(m.supportsUnion());
+            assertFalse(m.supportsUnionAll());
+            assertTrue(m.supportsSubqueriesInExists());
+            assertTrue(m.supportsSubqueriesInComparisons());
+            assertTrue(m.supportsCorrelatedSubqueries());
+            assertFalse(m.supportsExpressionsInOrderBy());
+            for (String sql : new String[]{
+                    "SELECT a.ID FROM typed a LEFT OUTER JOIN typed b ON a.ID = b.ID",
+                    "SELECT a.ID FROM typed a FULL OUTER JOIN typed b ON a.ID = b.ID",
+                    "SELECT a.ID FROM typed a WHERE EXISTS (SELECT b.ID FROM typed b WHERE b.ID = a.ID)",
+                    "SELECT ID FROM typed WHERE ID = (SELECT MAX(ID) FROM typed)"}) {
+                try (ResultSet rows = s.executeQuery(sql)) {
+                    assertTrue(rows.next(), sql);
+                }
+            }
+            for (String operator : new String[]{"UNION", "UNION ALL"}) {
+                String sql = "SELECT ID FROM typed " + operator + " SELECT ID FROM typed";
+                try (ResultSet rows = s.executeQuery(sql)) {
+                    assertTrue(rows.next(), sql);
+                }
+                SQLException error = assertThrows(SQLException.class, () -> s.executeQuery(sql + " ORDER BY ID"));
+                assertEquals("0A000", error.getSQLState(), operator);
+            }
+            for (String expression : new String[]{"ID + 1", "UPPER(LABEL)"}) {
+                SQLException error = assertThrows(SQLException.class,
+                        () -> s.executeQuery("SELECT ID, LABEL FROM typed ORDER BY " + expression));
+                assertEquals("42000", error.getSQLState(), expression);
+            }
+        }
+    }
+
+    @Test void exportedKeysAndCrossReference() throws Exception {
+        try (Connection c = open("cascade")) {
+            DatabaseMetaData m = c.getMetaData();
+            String parent = "CASCADE_Items", child = "CASCADE_BOM_Headers";
+            boolean found = false;
+            try (ResultSet r = m.getExportedKeys(c.getCatalog(), "", "cascade_items")) {
+                assertEquals(19, r.findColumn("X64_SIDECAR"));
+                String last = "";
+                int seq = 0;
+                while (r.next()) {
+                    assertTrue(parent.equalsIgnoreCase(r.getString("PKTABLE_NAME")));
+                    String name = r.getString("FKTABLE_NAME");
+                    int key = r.getInt("KEY_SEQ");
+                    assertTrue(last.compareTo(name) < 0 || last.equals(name) && seq <= key);
+                    last = name;
+                    seq = key;
+                    found |= child.equalsIgnoreCase(name);
+                }
+                assertTrue(found);
+            }
+            try (ResultSet r = m.getCrossReference(null, null, parent, c.getCatalog(), "", "cascade_bom_headers")) {
+                assertTrue(r.next());
+                do {
+                    assertTrue(parent.equalsIgnoreCase(r.getString("PKTABLE_NAME")));
+                    assertTrue(child.equalsIgnoreCase(r.getString("FKTABLE_NAME")));
+                    assertTrue("Item_ID".equalsIgnoreCase(r.getString("FKCOLUMN_NAME")));
+                } while (r.next());
+            }
+            try (ResultSet miss = m.getExportedKeys(null, null, "CASCADE_I%");
+                 ResultSet pattern = m.getCrossReference(null, null, parent, null, null, "CASCADE_B_M_Headers");
+                 ResultSet catalog = m.getCrossReference(null, null, parent, "other", null, child)) {
+                assertFalse(miss.next());
+                assertFalse(pattern.next());
+                assertFalse(catalog.next());
+            }
+        }
+    }
+
     @Test void cascadeKeysAndUniqueFilter() throws Exception {
         try (Connection c = open("cascade")) {
             DatabaseMetaData m = c.getMetaData();
