@@ -16,5 +16,9 @@
     {"name": "HIRE_DATE", "type": "D"},
     {"name": "TENURED", "type": "L"},
     {"name": "NOTES", "type": "M"}
+  ],
+  "relations": [
+    {"name": "teachers_dept_id_dept", "parent_table": "DEPT", "child_table": "TEACHERS", "cardinality": "N:1", "enforce": "HARD",
+     "on": [{"parent": "DEPT_ID", "child": "DEPT_ID"}]}
   ]
 }

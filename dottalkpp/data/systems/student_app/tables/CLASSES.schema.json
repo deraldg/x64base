@@ -11,9 +11,9 @@
   "fields": [
     {"name": "CLS_NO", "type": "N", "length": 6, "decimals": 0, "required": true},
     {"name": "CLS_ID", "type": "C", "length": 13, "required": true},
-    {"name": "TERM", "type": "C", "length": 6},
-    {"name": "CID", "type": "C", "length": 8},
-    {"name": "SEC", "type": "N", "length": 2, "decimals": 0},
+    {"name": "TERM", "type": "C", "length": 6, "required": true},
+    {"name": "CID", "type": "C", "length": 8, "required": true},
+    {"name": "SEC", "type": "N", "length": 2, "decimals": 0, "required": true},
     {"name": "ROOM", "type": "C", "length": 10},
     {"name": "DAYS", "type": "C", "length": 7},
     {"name": "TIME", "type": "C", "length": 11},
@@ -21,6 +21,17 @@
     {"name": "CAP", "type": "N", "length": 3, "decimals": 0}
   ],
   "keys": [
-    {"name": "UK_CLASSES", "fields": ["CLS_ID"]}
+    {"name": "UK_CLASSES", "fields": ["CLS_ID"]},
+    {"name": "UK_CLASSES_SECTION", "fields": ["TERM", "CID", "SEC"]}
+  ],
+  "relations": [
+    {"name": "classes_cid_courses", "parent_table": "COURSES", "child_table": "CLASSES", "cardinality": "N:1", "enforce": "HARD",
+     "on": [{"parent": "CID", "child": "CID"}]},
+    {"name": "classes_term_terms", "parent_table": "TERMS", "child_table": "CLASSES", "cardinality": "N:1", "enforce": "HARD",
+     "on": [{"parent": "TERM", "child": "TERM"}]},
+    {"name": "classes_room_rooms", "parent_table": "ROOMS", "child_table": "CLASSES", "cardinality": "N:1", "enforce": "HARD",
+     "on": [{"parent": "ROOM", "child": "ROOM"}]},
+    {"name": "classes_tid_teachers", "parent_table": "TEACHERS", "child_table": "CLASSES", "cardinality": "N:1", "enforce": "HARD",
+     "on": [{"parent": "TID", "child": "TID"}]}
   ]
 }

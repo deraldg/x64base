@@ -27,6 +27,7 @@
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <string>
 
 void shell_bind_engine(xbase::XBaseEngine* engine) noexcept;
@@ -168,6 +169,11 @@ int main() {
             dottalk::paths::set_slot(dottalk::paths::Slot::INDEXES, root);
             fs::copy_file(table, root / "Others.dbf");
             if (fs::exists(root / "PEOPLE.dtx")) fs::copy_file(root / "PEOPLE.dtx", root / "Others.dtx");
+            std::ofstream(root / "Others.ddl.json")
+                << R"({"relations": [{"name": "a", "parent_table": "PEOPLE", "child_table": "Others", "cardinality": "N:1",)"
+                << R"( "enforce": "HARD", "on": [{"parent": "NUMBER", "child": "NUMBER"}]},)"
+                << R"({"name": "b", "parent_table": "PEOPLE", "child_table": "Others", "cardinality": "N:1",)"
+                << R"( "on": [{"parent": "NAME", "child": "NAME"}]}]})";
             check(data.tables() == std::vector<std::string>{"Others", "PEOPLE"}, "tables() lists the folder, sorted");
             const auto none = data.open_table("NOPE");
             check(!none.error.empty() && none.slot < 0, "a table that is not there is refused: " + none.error);
@@ -218,6 +224,24 @@ int main() {
                 (void)eng.area(t.slot).gotoRec64(6);
                 check(!eng.area(t.slot).isDeleted() && data.staged(t.slot).here == 0, "Roll back keeps the row: " + said);
                 check(!data.row_add_begin(t.slot).reason.empty(), "no key, no Add row, and it says so");
+                // A HARD relation: the value must be in the table it points to.
+                {
+                    (void)eng.area(0).gotoRec64(9);
+                    f = data.edit_begin(t.slot, 5, "NUMBER");
+                    said = data.edit_stage(t.slot, f, "9999");
+                    check(said.rfind("9999 is not in PEOPLE", 0) == 0 && data.staged(t.slot).here == 0,
+                          "a number its parent table does not have is refused: " + said);
+                    said = data.edit_stage(t.slot, f, "4");
+                    check(said.find("is not in PEOPLE") != std::string::npos, "so is a deleted parent's: " + said);
+                    said = data.edit_stage(t.slot, f, "12");
+                    check(said.empty() && data.staged(t.slot).here == 1, "one it has is staged: " + said);
+                    check(eng.area(0).recno() == 9 && eng.currentArea() == 0, "looking it up moves nothing");
+                    (void)data.edit_finish(t.slot, false);
+                    f = data.edit_begin(t.slot, 5, "NAME");
+                    said = data.edit_stage(t.slot, f, "Nobody");
+                    check(said.empty(), "a relation not marked HARD is not checked: " + said);
+                    (void)data.edit_finish(t.slot, false);
+                }
                 // A field of a declared unique key is not edited on a saved row
                 // (owner 2026-12-24 PT); the other fields of the row still are.
                 {
@@ -229,7 +253,7 @@ int main() {
                     const bool put = dottalk::keys::put_keys(eng.area(0), {key}, written, unchanged, err);
                     check(put && written == 1, "a unique key is declared: " + err);
                     f = data.edit_begin(0, 5, "NAME");
-                    check(!f.editable && f.reason.find("unique key") != std::string::npos && f.text.rfind("Person 5", 0) == 0,
+                    check(!f.editable && f.reason == "NAME is set when the row is added and can't be changed." && f.text.rfind("Person 5", 0) == 0,
                           "a unique code on a saved row is shown and locked: " + f.reason + f.error);
                     f = data.edit_begin(0, 5, "NUMBER");
                     check(f.editable, "the row's other fields are not: " + f.reason + f.error);

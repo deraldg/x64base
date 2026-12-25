@@ -11,10 +11,16 @@
   "fields": [
     {"name": "TASG_NO", "type": "N", "length": 6, "decimals": 0, "required": true},
     {"name": "CLS_ID", "type": "C", "length": 13, "required": true},
-    {"name": "TID", "type": "N", "length": 6, "decimals": 0},
+    {"name": "TID", "type": "N", "length": 6, "decimals": 0, "required": true},
     {"name": "ASSIGN_D", "type": "D"}
   ],
   "keys": [
     {"name": "UK_TASSIGN", "fields": ["CLS_ID", "TID"]}
+  ],
+  "relations": [
+    {"name": "tassign_cls_id_classes", "parent_table": "CLASSES", "child_table": "TASSIGN", "cardinality": "N:1", "enforce": "HARD",
+     "on": [{"parent": "CLS_ID", "child": "CLS_ID"}]},
+    {"name": "tassign_tid_teachers", "parent_table": "TEACHERS", "child_table": "TASSIGN", "cardinality": "N:1", "enforce": "HARD",
+     "on": [{"parent": "TID", "child": "TID"}]}
   ]
 }

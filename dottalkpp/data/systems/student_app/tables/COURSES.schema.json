@@ -17,5 +17,9 @@
   ],
   "keys": [
     {"name": "UK_COURSES", "fields": ["CID"]}
+  ],
+  "relations": [
+    {"name": "courses_dept_id_dept", "parent_table": "DEPT", "child_table": "COURSES", "cardinality": "N:1", "enforce": "HARD",
+     "on": [{"parent": "DEPT_ID", "child": "DEPT_ID"}]}
   ]
 }

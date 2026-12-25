@@ -16,5 +16,9 @@
   ],
   "keys": [
     {"name": "UK_MAJORS", "fields": ["MAJOR"]}
+  ],
+  "relations": [
+    {"name": "majors_dept_id_dept", "parent_table": "DEPT", "child_table": "MAJORS", "cardinality": "N:1", "enforce": "HARD",
+     "on": [{"parent": "DEPT_ID", "child": "DEPT_ID"}]}
   ]
 }

@@ -153,11 +153,14 @@ if ($Server) {
 }
 
 # An app with its own table definitions (tables\*.dts in its folder) builds its
-# tables from them; the others copy theirs. A copy made before there were
-# definitions has the old tables, so it is moved aside once.
+# tables from them; the others copy theirs. tables.stamp in the copy says which
+# definitions made it: a copy made from others, or from none, is moved aside once.
 $buildTables = Get-ChildItem -Path (Join-Path (Join-Path $appDir 'tables') '*.dts') -ErrorAction SilentlyContinue | Select-Object -First 1
 $tablesLog = Join-Path $dataDir 'tables.log'
-$oldTables = $buildTables -and -not (Test-Path -LiteralPath $tablesLog)
+$stampFile = Join-Path $dataDir 'tables.stamp'
+$stamp = if ($buildTables) { (Get-ChildItem -LiteralPath (Join-Path $appDir 'tables') -File | Sort-Object Name | Get-FileHash).Hash -join ' ' } else { '' }
+$madeFrom = if (Test-Path -LiteralPath $stampFile) { (Get-Content -LiteralPath $stampFile -Raw).Trim() } else { '' }
+$oldTables = $stamp -ne $madeFrom
 if (($Reset -or $oldTables) -and (Test-Path -LiteralPath $dataDir)) {
     if (-not $Reset) { Write-Host "This app's tables have new definitions, so it gets a new copy." }
     $aside = Join-Path $appDir ('data.old-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
@@ -176,6 +179,7 @@ if (-not (Test-Path -LiteralPath $dbfDir)) {
         foreach ($t in $listed) {
             if (-not (Test-Path -LiteralPath (Join-Path $dbfDir "$t.dbf"))) { Write-Warning "$t was not built. See $tablesLog" }
         }
+        Set-Content -LiteralPath $stampFile -Value $stamp
     } else {
         Get-ChildItem -LiteralPath $tablesDir -File | Where-Object { Test-Listed $_ } | Copy-Item -Destination $dbfDir
     }
