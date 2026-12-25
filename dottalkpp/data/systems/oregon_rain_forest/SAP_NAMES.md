@@ -5,8 +5,8 @@ Written by `scripts/orf_sap_map.py`. Do not edit by hand. Status: review-needed.
 Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks of SAP SE.
 
 Oregon Rain Forest stores its data under plain names, one area at a time. If you know SAP, or will work with it,
-this page says where each thing lives there. Production has moved, and people and pay started under our names.
-The other tables still have SAP's names. SAP's names for people and pay, from PEOPLE down, are from general
+this page says where each thing lives there. Production has moved. People and pay, and equipment, started under our names.
+The other tables still have SAP's names. SAP's names from PEOPLE down are from general
 knowledge and have not been checked against a source.
 
 ## ERGS
@@ -203,6 +203,19 @@ Private: the lines of each pay slip. SAP packs payroll results into one cluster,
 | KIND | PCL2, table RT, wage type |
 | HOURS | PCL2, table RT |
 | AMOUNT | PCL2, table RT |
+
+## EQUIPMENT
+
+The machines and vehicles the shop owns: SAP's fixed assets.
+
+| Our column | In SAP |
+|---|---|
+| ITEM | ANLA.ANLN1 |
+| NAME | ANLA.TXT50 |
+| COSTCENTER | ANLZ.KOSTL |
+| FROM_DAY | ANLA.AKTIV, capitalized on |
+| WORTH | ANLC, acquisition value |
+| YEARS | ANLB.NDJAR, useful life |
 
 `(ours)` means SAP has no single plain field for it that we know of.
 

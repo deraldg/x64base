@@ -1,34 +1,41 @@
-PASS B01 Sales: 1 row(s); sqlite 5.2 ms; in-session engine 26 ms, sqlite 5 ms
-PASS B02 Shipping paid by customers: 1 row(s); sqlite 2.8 ms; in-session engine 25 ms, sqlite 3 ms
-PASS B03 Cost of what we sold: 1 row(s); sqlite 2.7 ms; in-session engine 28 ms, sqlite 3 ms
-PASS B04 Paid above or below the planned part price: 1 row(s); sqlite 2.6 ms; in-session engine 26 ms, sqlite 3 ms
-PASS B05 Built above or below the planned cost: 1 row(s); sqlite 2.5 ms; in-session engine 24 ms, sqlite 2 ms
-PASS B06 Pay for hours worked: 1 row(s); sqlite 2.6 ms; in-session engine 24 ms, sqlite 3 ms
-PASS B07 Paid days off: 1 row(s); sqlite 2.3 ms; in-session engine 23 ms, sqlite 2 ms
-PASS B08 Payroll taxes and required insurance: 1 row(s); sqlite 2.4 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B09 Health insurance: 1 row(s); sqlite 2.4 ms; in-session engine 24 ms, sqlite 2 ms
-PASS B10 Wages already counted in the boats: 1 row(s); sqlite 3.5 ms; in-session engine 51 ms, sqlite 4 ms
-PASS B11 Rent, power, insurance: 1 row(s); sqlite 2.1 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B12 Parcel carrier: 1 row(s); sqlite 2.4 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B13 Cash in the bank: 1 row(s); sqlite 2.6 ms; in-session engine 26 ms, sqlite 3 ms
-PASS B14 Customers owe us: 1 row(s); sqlite 2.7 ms; in-session engine 28 ms, sqlite 3 ms
-PASS B15 Parts to build with: 1 row(s); sqlite 2.7 ms; in-session engine 29 ms, sqlite 3 ms
-PASS B16 Hulls, seats and kits: 1 row(s); sqlite 2.6 ms; in-session engine 25 ms, sqlite 3 ms
-PASS B17 Unfinished boats: 1 row(s); sqlite 2.6 ms; in-session engine 24 ms, sqlite 3 ms
-PASS B18 Finished boats and options: 1 row(s); sqlite 2.4 ms; in-session engine 24 ms, sqlite 2 ms
-PASS B19 Goods to resell: 1 row(s); sqlite 2.2 ms; in-session engine 28 ms, sqlite 2 ms
-PASS B20 Owed to suppliers: 1 row(s); sqlite 2.5 ms; in-session engine 25 ms, sqlite 3 ms
-PASS B21 Received, supplier's invoice not in yet: 1 row(s); sqlite 2.5 ms; in-session engine 25 ms, sqlite 3 ms
-PASS B22 Customer deposits on boats not delivered: 1 row(s); sqlite 2.6 ms; in-session engine 25 ms, sqlite 3 ms
-PASS B23 Sales tax collected, not yet paid over: 1 row(s); sqlite 2.6 ms; in-session engine 25 ms, sqlite 3 ms
-PASS B24 Payroll taxes and benefits owed: 1 row(s); sqlite 2.6 ms; in-session engine 25 ms, sqlite 3 ms
-PASS B25 What the owners put in: 1 row(s); sqlite 2.6 ms; in-session engine 25 ms, sqlite 3 ms
-PASS B26 Profit kept from earlier years: 1 row(s); sqlite 2.5 ms; in-session engine 30 ms, sqlite 2 ms
-PASS B27 Shop hours moved from Ergs to runs (always zero): 1 row(s); sqlite 2.5 ms; in-session engine 27 ms, sqlite 2 ms
-PASS B50 the opening day, by account: 8 row(s); sqlite 4.0 ms; in-session engine 30 ms, sqlite 4 ms
-PASS B51 every account by month: 326 row(s); sqlite 18.1 ms; in-session engine 52 ms, sqlite 18 ms
-PASS B52 cash by month, by the account on the other side: 131 row(s); sqlite 45.5 ms; in-session engine 108 ms, sqlite 45 ms
-PASS B53 parts and hours in builds not finished on the last day: 1 row(s); sqlite 3608.8 ms; in-session engine 216 ms, sqlite 3609 ms
-PASS B54 labor put into builds: 1 row(s); sqlite 1.6 ms; in-session engine 77 ms, sqlite 2 ms
-PASS B55 sales and cost by what we sell: 10 row(s); sqlite 3.8 ms; in-session engine 76 ms, sqlite 4 ms
-TOTAL 33/33 pass; engine run (open y2025 + 33 queries) 1.4 s; sqlite queries 3.8 s
+PASS B01 Sales: 1 row(s); sqlite 3.0 ms; in-session engine 27 ms, sqlite 3 ms
+PASS B02 Shipping paid by customers: 1 row(s); sqlite 1.8 ms; in-session engine 24 ms, sqlite 2 ms
+PASS B03 Cost of what we sold: 1 row(s); sqlite 1.6 ms; in-session engine 27 ms, sqlite 2 ms
+PASS B04 Paid above or below the planned part price: 1 row(s); sqlite 1.6 ms; in-session engine 24 ms, sqlite 2 ms
+PASS B05 Built above or below the planned cost: 1 row(s); sqlite 1.5 ms; in-session engine 24 ms, sqlite 1 ms
+PASS B06 Pay for hours worked: 1 row(s); sqlite 1.5 ms; in-session engine 48 ms, sqlite 1 ms
+PASS B07 Paid days off: 1 row(s); sqlite 1.6 ms; in-session engine 49 ms, sqlite 2 ms
+PASS B08 Payroll taxes and required insurance: 1 row(s); sqlite 1.5 ms; in-session engine 49 ms, sqlite 2 ms
+PASS B09 Health insurance: 1 row(s); sqlite 1.6 ms; in-session engine 54 ms, sqlite 2 ms
+PASS B10 Wages already counted in the boats: 1 row(s); sqlite 2.6 ms; in-session engine 75 ms, sqlite 3 ms
+PASS B11 Rent, power, insurance: 1 row(s); sqlite 1.6 ms; in-session engine 25 ms, sqlite 2 ms
+PASS B12 Parcel carrier: 1 row(s); sqlite 1.6 ms; in-session engine 25 ms, sqlite 2 ms
+PASS B13 Wear on equipment: 1 row(s); sqlite 1.6 ms; in-session engine 24 ms, sqlite 2 ms
+PASS B14 Set aside for warranty repairs: 1 row(s); sqlite 1.6 ms; in-session engine 25 ms, sqlite 2 ms
+PASS B15 ERP service (PSAP): 1 row(s); sqlite 1.5 ms; in-session engine 25 ms, sqlite 2 ms
+PASS B16 Interest on the bank loan: 1 row(s); sqlite 1.5 ms; in-session engine 25 ms, sqlite 2 ms
+PASS B17 Cash in the bank: 1 row(s); sqlite 1.5 ms; in-session engine 26 ms, sqlite 1 ms
+PASS B18 Customers owe us: 1 row(s); sqlite 1.5 ms; in-session engine 27 ms, sqlite 1 ms
+PASS B19 Parts to build with: 1 row(s); sqlite 1.6 ms; in-session engine 28 ms, sqlite 2 ms
+PASS B20 Hulls, seats and kits: 1 row(s); sqlite 1.5 ms; in-session engine 26 ms, sqlite 1 ms
+PASS B21 Unfinished boats: 1 row(s); sqlite 1.5 ms; in-session engine 46 ms, sqlite 2 ms
+PASS B22 Finished boats and options: 1 row(s); sqlite 1.5 ms; in-session engine 49 ms, sqlite 2 ms
+PASS B23 Goods to resell: 1 row(s); sqlite 1.8 ms; in-session engine 55 ms, sqlite 2 ms
+PASS B24 Equipment, less its wear: 1 row(s); sqlite 2.1 ms; in-session engine 41 ms, sqlite 2 ms
+PASS B25 Owed to suppliers: 1 row(s); sqlite 1.6 ms; in-session engine 26 ms, sqlite 2 ms
+PASS B26 Received, supplier's invoice not in yet: 1 row(s); sqlite 1.6 ms; in-session engine 26 ms, sqlite 2 ms
+PASS B27 Customer deposits on boats not delivered: 1 row(s); sqlite 1.8 ms; in-session engine 26 ms, sqlite 2 ms
+PASS B28 Sales tax collected, not yet paid over: 1 row(s); sqlite 2.5 ms; in-session engine 25 ms, sqlite 3 ms
+PASS B29 Payroll taxes and benefits owed: 1 row(s); sqlite 2.3 ms; in-session engine 25 ms, sqlite 2 ms
+PASS B30 Warranty repairs we may have to do: 1 row(s); sqlite 1.7 ms; in-session engine 26 ms, sqlite 2 ms
+PASS B31 Bank loan: 1 row(s); sqlite 1.8 ms; in-session engine 24 ms, sqlite 2 ms
+PASS B32 What the owners put in: 1 row(s); sqlite 2.1 ms; in-session engine 25 ms, sqlite 2 ms
+PASS B33 Profit kept from earlier years: 1 row(s); sqlite 1.5 ms; in-session engine 24 ms, sqlite 2 ms
+PASS B34 Shop hours moved from Ergs to runs (always zero): 1 row(s); sqlite 1.6 ms; in-session engine 30 ms, sqlite 2 ms
+PASS B50 the opening day, by account: 10 row(s); sqlite 2.4 ms; in-session engine 31 ms, sqlite 2 ms
+PASS B51 every account by month: 411 row(s); sqlite 11.4 ms; in-session engine 81 ms, sqlite 11 ms
+PASS B52 cash by month, by the account on the other side: 168 row(s); sqlite 25.9 ms; in-session engine 217 ms, sqlite 26 ms
+PASS B53 parts and hours in builds not finished on the last day: 1 row(s); sqlite 4362.7 ms; in-session engine 276 ms, sqlite 4363 ms
+PASS B54 labor put into builds: 1 row(s); sqlite 1.5 ms; in-session engine 169 ms, sqlite 2 ms
+PASS B55 sales and cost by what we sell: 10 row(s); sqlite 4.1 ms; in-session engine 88 ms, sqlite 4 ms
+TOTAL 40/40 pass; engine run (open y2025 + 40 queries) 2.2 s; sqlite queries 4.5 s
