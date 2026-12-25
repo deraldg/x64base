@@ -1,8 +1,8 @@
-# Read-only JDBC tests
+# JDBC tests
 
 From the repository root run `mvn -B -ntp -f bindings/jdbc/pom.xml test` with JDK 11
 or newer. The protocol vectors, fake peers and parameter tests need no server.
-The live cases skip unless `X64BASE_JDBC_TEST_PORT` names a dedicated loopback port.
+Live tests skip unless one of the configurations below is supplied.
 The driver and test suite use no native bridge.
 
 ## Reproduce the live cases on Windows
@@ -32,7 +32,33 @@ try {
 } finally { Pop-Location }
 ```
 
-Copy `tools/sqld/sqld.example.json` to `bindings/jdbc/target/jdbc2.json`. Set
+## Full live suite including writes
+
+After building `target/fixture.exe` as above, set the root containing the
+Release builds of sqld, sqld_test_host and odbc_inspect_fixture. Run from
+the repository root with PowerShell 7 (`pwsh` on PATH).
+
+```powershell
+$env:X64BASE_JDBC_BUILD_ROOT = $root
+$env:PATH = "$build/Release;$build/vcpkg_installed/x64-windows/bin;$root/dottalkpp/bin;$env:PATH"
+mvn -B -ntp -f bindings/jdbc/pom.xml test
+```
+
+The read suite starts a read-only host for Cascade and fresh JDBC fixtures.
+The write suite starts a separate `--write` host with only disposable copies
+of keyed ODBC and keyless JDBC fixtures. Both use private accounts and
+ephemeral ports. Each run leaves its scratch folders under `target`.
+The host resets its copies after each write case. The tests read SQL,
+parameters and expected results from `tools/odbc_inspect/probes.psd1`.
+They check JDBC-visible results. They do not inspect memo storage internals,
+use a network share or emulate ODBC data-at-execution streaming. The share
+probe runs its SQL locally, and long parameters are materialized in memory.
+JDBC fixes access at login and rolls back on close.
+
+## Existing read-only listener option
+
+With `X64BASE_JDBC_BUILD_ROOT` unset, only the read tests use
+`X64BASE_JDBC_TEST_PORT`. Copy `tools/sqld/sqld.example.json` to `bindings/jdbc/target/jdbc2.json`. Set
 `127.0.0.1:8767`, `access` to `read_only`, and a private log under `target`.
 Keep the example data root and Cascade directory. Add `fixtures` to `databases`
 with the absolute path of the new fixtures directory. Use forward slashes in JSON.
@@ -66,7 +92,7 @@ DatabaseMetaData exposes the connected database as the only catalog, with no
 schemas. Tables and columns accept XWP patterns (% and _). Primary keys, indexes
 and foreign key lookups use exact table names. Indexes and foreign keys require XWP
 1.4 and retain the server's additional X64_* columns. Type information comes
-from the driver. Transactions and JDBC escape rewriting are unavailable.
+from the driver. XWP 1.2 adds transactions and 1.3 adds generated keys. JDBC escape rewriting is unavailable.
 Statement.setEscapeProcessing accepts either setting and leaves SQL unchanged.
 
 Results fetch one batch at a time. Opening another query on the same connection

@@ -9,15 +9,18 @@ import java.sql.*;
 import java.time.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.condition.EnabledIf;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
-@EnabledIfEnvironmentVariable(named="X64BASE_JDBC_TEST_PORT", matches="[0-9]+",
-        disabledReason="No isolated read-only sqld address configured")
-class LiveTest {
+@EnabledIf(value="configured", disabledReason="No isolated sqld configured")
+class LiveTest extends ScratchHost {
+    static boolean configured() {
+        return System.getenv("X64BASE_JDBC_BUILD_ROOT") != null || System.getenv("X64BASE_JDBC_TEST_PORT") != null;
+    }
     private Connection open(String database) throws Exception {
+        if (System.getenv("X64BASE_JDBC_BUILD_ROOT") != null) return connect(database, false);
         int port = Integer.parseInt(System.getenv("X64BASE_JDBC_TEST_PORT"));
         assertNotEquals(8766, port);
         String member = "member.ai.codex.local";

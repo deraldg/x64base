@@ -15,7 +15,7 @@ abstract class JdbcObject implements InvocationHandler {
     }
 
     static SQLException unsupported() {
-        return new SQLFeatureNotSupportedException("Unsupported read-only JDBC operation", "0A000");
+        return new SQLFeatureNotSupportedException("Unsupported JDBC operation", "0A000");
     }
 
     static int nonnegative(int n) throws SQLException {

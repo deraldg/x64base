@@ -17,8 +17,10 @@ import java.util.List;
 final class Parameters {
     private final List<String> parts = new ArrayList<>();
     private final String[] values;
+    private final boolean dml;
 
     Parameters(String sql) {
+        dml = sql.matches("(?is)\\s*(INSERT|UPDATE|DELETE)\\b.*");
         int start = 0;
         char quote = 0;
         for (int i = 0; i < sql.length(); i++) {
@@ -63,7 +65,23 @@ final class Parameters {
         if (v instanceof Timestamp) v = ((Timestamp) v).toInstant();
         if (v instanceof OffsetDateTime) v = ((OffsetDateTime) v).toInstant();
         if (v instanceof Instant) v = LocalDateTime.ofInstant((Instant) v, ZoneOffset.UTC);
-        values[index-1] = typed ? convert(v, args[2]) : literal(v);
+        if (dml && v instanceof byte[]) {
+            if (typed && !binaryType(args[2])) throw incompatible();
+            // XWP has no bound binary message. SQLSEL accepts native BLOB hex literals.
+            byte[] bytes = (byte[]) v;
+            StringBuilder hex = new StringBuilder("X'");
+            for (byte b : bytes) {
+                hex.append(Character.forDigit((b & 255) >>> 4, 16));
+                hex.append(Character.forDigit(b & 15, 16));
+            }
+            values[index-1] = hex.append("'").toString();
+        } else values[index-1] = typed ? convert(v, args[2]) : literal(v);
+    }
+
+    private static boolean binaryType(Object type) {
+        if (type instanceof JDBCType) type = ((JDBCType) type).getVendorTypeNumber();
+        return type instanceof Integer && ((int) type == Types.BINARY ||
+                (int) type == Types.VARBINARY || (int) type == Types.LONGVARBINARY);
     }
 
     private static final DateTimeFormatter TIMESTAMP = new DateTimeFormatterBuilder()

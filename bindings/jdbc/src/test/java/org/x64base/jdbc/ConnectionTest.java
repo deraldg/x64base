@@ -163,7 +163,7 @@ class ConnectionTest {
         assertNull(driver.connect("jdbc:other:db", null));
         for (String address : List.of("example.org/db", "[::2]/db", "127.0.0.2/db", "localhost@other/db",
                 "localhost:0/db", "localhost:65536/db", "localhost/../db", "localhost/db?fetchSize=0",
-                "localhost/db?ssl=true", "localhost/db?readOnly=false", "localhost/db?blankAsNull=maybe")) {
+                "localhost/db?ssl=true", "localhost/db?readOnly=no", "localhost/db?blankAsNull=maybe")) {
             SQLException e = assertThrows(SQLException.class,
                     () -> driver.connect("jdbc:x64base://" + address + (address.contains("?") ? "&" : "?") + "user=test&password=" + TOKEN, new Properties()));
             assertTrue(Set.of("08001", "0A000").contains(e.getSQLState()));
