@@ -55,11 +55,16 @@ try {
 ```
 
 Cascade exercises overlapping queries, row limits, prepared statements, read-only
-refusal and a TABLES wire response for VARCHAR. The session decoder currently
-returns 0A000 for `SELECT VNAME FROM other` on the VFP fixture. The catalog test
-covers the JDBC value mapping separately from that server limitation. The other
-fixtures exercise nulls, blank policy, native types, chunked memos, General,
-timeout and cancellation. No JDBC catalog API is exposed yet.
+refusal and JDBC catalog browsing. The live key checks use CASCADE_BOM_Headers
+and its relation to CASCADE_Items. The other fixtures exercise nulls, blank
+policy, native types, chunked memos, General, timeout and cancellation.
+
+DatabaseMetaData exposes the connected database as the only catalog, with no
+schemas. Tables and columns accept XWP patterns (% and _). Primary keys, indexes
+and imported keys use exact table names. Indexes and imported keys require XWP
+1.4 and retain the server's additional X64_* columns. Type information comes
+from the driver. Transactions and JDBC escape rewriting are unavailable.
+Statement.setEscapeProcessing accepts either setting and leaves SQL unchanged.
 
 Results fetch one batch at a time. Opening another query on the same connection
 buffers the unread rows of the previous query. Long cells are assembled in

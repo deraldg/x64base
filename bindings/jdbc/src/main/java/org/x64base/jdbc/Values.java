@@ -7,6 +7,7 @@ import java.math.*;
 import java.nio.charset.StandardCharsets;
 import java.sql.*;
 import java.time.*;
+import java.time.format.DateTimeFormatter;
 
 final class Values {
     private Values() {}
@@ -80,8 +81,21 @@ final class Values {
         }
     }
 
+    private static final String HEX = "0123456789ABCDEF";
+    private static final DateTimeFormatter SECONDS = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss");
+    private static final DateTimeFormatter MILLIS = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss.SSS");
+
     private static String text(Object v) {
-        return v instanceof byte[] ? new String((byte[]) v, StandardCharsets.UTF_8) : v.toString();
+        if (v instanceof byte[]) {
+            StringBuilder hex = new StringBuilder();
+            for (byte b : (byte[]) v) hex.append(HEX.charAt((b & 255) >>> 4)).append(HEX.charAt(b & 15));
+            return hex.toString();
+        }
+        if (v instanceof OffsetDateTime) {
+            OffsetDateTime t = (OffsetDateTime) v;
+            return t.format(t.getNano() == 0 ? SECONDS : MILLIS);
+        }
+        return v.toString();
     }
 
     private static byte[] bytes(Object v) {
