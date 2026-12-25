@@ -392,6 +392,7 @@ enum class RegressionValidator {
     SilentZeroV1,         // 2026-12-24 division by zero, MOD by zero and CAST of text refuse (AIF-117)
     ForeignKeysV1,        // 2026-12-23 what a foreign key must make true on every write (AIF-184 FK0)
     TriggersV1,           // 2026-12-23 what a trigger must make true on every write (AIF-087 T0)
+    AutoincPolicyV1,      // 2026-12-25 rows numbered by a declared AUTOINC type, not the name SID (A0)
     DescribeViewV1,       // 2026-12-22 DESCRIBE a view, step 4 (DQ-0263)
     WorkspaceViewsV1,     // 2026-12-22 VIEW: saved SELECTs of a workspace, read by SQLSEL (DQ-0263)
     WorkspaceViewsSaveV1, // 2026-12-22 views in the workspace file, memo and minidb (DQ-0263 step 2)
@@ -2846,6 +2847,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false,
         true,
         RegressionValidator::ForeignKeysV1,
+        true    // markers are `?` output; DDL prints through std::cout
+    },
+    {
+        "AUTOINC",
+        "autoinc_policy_regression.dts",
+        "ROWS NUMBERED BY A DECLARED FIELD TYPE, NOT BY A NAME (2026-12-25 PT, AUTOINC plan step A0; owner card 'Approve all as recommended' on the plan 'Number rows by field type, not by the name SID', rulings A-a..A-e; finding docs/maintenance/AIF156_FINDING_NUMBERING_BY_THE_NAME_SID_V1.md). Test-only, written FIRST, in the KEYS shape. APPEND numbers a blank field only because it is named SID; SID was the owner's autoincrement test field, never the design, and the rule also numbers SID where it is a reference to a student. Part A, guards AI_G1..G4, must read green on every build (typed ids land on x64; APPEND adds a row on VFP and FoxPro 2.6; PACK removes a deleted row). Part B, ten arms AI_T1..T10, state the TARGET: CREATE X64 and DDL accept an AUTOINC field and number rows (A1); an unmarked SID stays blank on APPEND in x64, VFP and FoxPro 2.6 (A4); the counter never reuses a number after PACK and SET AUTOINC FIELD on a table that holds 1..3 numbers 4 (A1); VFP keeps the next number in its own field descriptor (A2) and FoxPro 2.6 in the key catalog (A3), both across CLOSE and USE; DESCRIBE shows AUTOINC (A1). T1 and T2 print nothing while the declaration is refused (no table), which reads as red. AutoincPolicyV1 is a ratchet in both directions on kAutoincAcceptanceExpected (0 at A0): each step that turns arms green bumps it in its own PR. AI_P1 prints what APPEND put in the unmarked SID and is not graded. NOT CLAIMED: the ODBC driver and server, IMPORT/COPY/SORT carrying the mark, two sessions drawing at once. Fixture systems/autoinc_fixture; its tables are erased at both ends. Mints no workspace catalog row. Explicit-run while Part B is red.",
+        false,
+        false,
+        RegressionValidator::AutoincPolicyV1,
         true    // markers are `?` output; DDL prints through std::cout
     },
     {
@@ -14223,6 +14233,58 @@ bool validate_foreign_keys(const std::string& transcript)
     return true;
 }
 
+// AUTOINC (plan step A0, 2026-12-25 PT): a ratchet in both directions, as
+// kKeysAcceptanceExpected is. A0 = 0 of 10. Each step that turns arms green
+// bumps this in its own PR: A1 (T1, T2, T6, T7, T10), A2 (T8), A3 (T9),
+// A4 (T3, T4, T5).
+constexpr std::size_t kAutoincAcceptanceExpected = 0;
+
+bool validate_autoinc_policy(const std::string& transcript)
+{
+    const char* L = "AUTOINC";
+    static constexpr std::array<const char*, 4> guards{{
+        "AI_G1_x64_typed_ids_land:",
+        "AI_G2_vfp_append_adds_row:",
+        "AI_G3_classic_append_adds_row:",
+        "AI_G4_pack_removes_deleted_row:"}};
+    // Arms that always print .T. or .F. (their tables exist today).
+    static constexpr std::array<const char*, 7> marked{{
+        "AI_T3_x64_unmarked_sid_stays_blank:",
+        "AI_T4_vfp_unmarked_sid_stays_blank:",
+        "AI_T5_classic_unmarked_sid_stays_blank:",
+        "AI_T6_no_reuse_after_pack:",
+        "AI_T7_set_autoinc_continues_after_max:",
+        "AI_T8_vfp_autoinc_kept_in_file:",
+        "AI_T9_classic_autoinc_kept_in_catalog:"}};
+    // T1 and T2 read a table that a refused AUTOINC declaration never made, so
+    // they print nothing until A1; only a printed .T. counts. T10 is read from
+    // the DESCRIBE block.
+    std::vector<std::string> more;
+    for (const char* name : {"AI_T1_create_x64_autoinc_numbers:", "AI_T2_ddl_autoinc_numbers:"})
+        if (transcript.find(std::string(name) + ".T.") != std::string::npos) more.push_back(name);
+    {
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, "AI-DESC-BEGIN", "AI-DESC-END", lines, error)) {
+            std::cout << L << ": FAIL -- " << error << "\n";
+            return false;
+        }
+        for (const auto& line : lines)
+            if (line.find(" ID ") != std::string::npos && line.find("AUTOINC") != std::string::npos) {
+                more.push_back("AI_T10_describe_shows_autoinc");
+                break;
+            }
+    }
+    const std::size_t total = marked.size() + 3;
+    if (!validate_acceptance_ratchet(L, transcript, guards, marked, true, more, total,
+                                     kAutoincAcceptanceExpected, "kAutoincAcceptanceExpected"))
+        return false;
+    std::cout << L << ": PASS -- " << guards.size() << " guards green; "
+              << kAutoincAcceptanceExpected << " of " << total
+              << " arms green, as recorded (A0: no AUTOINC type yet; SID is still numbered by name).\n";
+    return true;
+}
+
 bool validate_triggers(const std::string& transcript)
 {
     static constexpr std::array<const char*, 15> guards{{
@@ -19610,6 +19672,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_foreign_keys(transcript);
         case RegressionValidator::TriggersV1:
             return validate_triggers(transcript);
+        case RegressionValidator::AutoincPolicyV1:
+            return validate_autoinc_policy(transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:

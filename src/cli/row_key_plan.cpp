@@ -27,6 +27,7 @@
 #include <vector>
 
 #include "xbase.hpp"
+#include "xbase_64.hpp"
 #include "cli/unique_registry.hpp"
 
 namespace
@@ -258,9 +259,18 @@ namespace
         }
         std::string table = A.name();
         if (table.empty()) table = "this table";
+        // AUTOINC ruling A-e (2026-12-25 PT): the advice must be one this
+        // table accepts. SET UNIQUE FIELD ... PRIMARY is stored in the x64
+        // header only; a VFP or classic table refuses it, so those are told
+        // what replaces the name rule instead of a command they cannot run.
+        // Same test as DbArea::setPrimaryKeyDurable (x64_field_meta.cpp).
+        const bool x64 = (A.versionByte() == xbase::DBF_VERSION_64);
         sink("NOTE: " + table + ".SID was numbered " + std::to_string(next) +
              " only because the field is named SID; nothing declares it. Numbering by"
-             " name will end. To keep it: SET UNIQUE FIELD SID PRIMARY."
+             " name will end." +
+             std::string(x64 ? " To keep it: SET UNIQUE FIELD SID PRIMARY."
+                             : " A declared AUTOINC field will replace it; this table"
+                               " format cannot hold SET UNIQUE FIELD SID PRIMARY.") +
              " (Shown once per table.)");
     }
 
