@@ -103,6 +103,7 @@ private:
     };
     wxWindow* window_of(const Box& b) const;
     std::string caption(const std::string& field) const;
+    char type_of(const std::string& field) const;
     void enter(Box& b);
     void clicked(Box& b);
     void allow(Box& b, bool can);

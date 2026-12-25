@@ -365,6 +365,7 @@ public:
                                            : fv.edit_reason);
         f.title = fv.title;
         f.text = fv.text;
+        f.key = area.primaryFieldIndex() == f.field1;
         return f;
     }
 

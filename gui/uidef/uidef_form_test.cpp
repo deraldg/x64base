@@ -25,7 +25,16 @@
 #include <string>
 #include <vector>
 
-extern "C" void uidef_host_dress(wxWindow*) {}   // wx_host.cpp's text size
+// wx_host.cpp's text size: here, every window's letters grow by g_larger points.
+int g_larger = 0;
+void enlarge(wxWindow* w, int by) {
+    wxFont f = w->GetFont();
+    f.SetPointSize(f.GetPointSize() + by);
+    for (wxWindow* c : w->GetChildren()) enlarge(c, by);
+    w->SetFont(f);
+    w->InvalidateBestSize();
+}
+extern "C" void uidef_host_dress(wxWindow* w) { if (g_larger) enlarge(w, g_larger); }
 
 namespace {
 
@@ -56,7 +65,7 @@ struct FakeCursor : uidef::data::Cursor {
             dottalk::TupleRow t;
             const std::string n = std::to_string(r);
             const std::pair<const char*, std::string> cells[] = {
-                {"PART_ID", n}, {"PRICE", r == 2 ? "" : "1234.5"}, {"NOTES", "line one\nline two of " + n}, {"SECRET", "x"}};
+                {"PART_ID", n}, {"PRICE", r == 2 ? "" : "1234.5"}, {"NOTES", "line one\nline two of " + n}, {"SECRET", "x"}, {"MADE", "20260406"}};
             for (const auto& [f, v] : cells) {
                 dottalk::TupleColumn c; c.name = f; c.field = f; c.area_slot = slot_;
                 t.columns.push_back(c);
@@ -99,6 +108,7 @@ struct FakeProvider : uidef::data::Provider {
         price.format = "99,999.99"; price.help = "Before tax";
         add("NOTES", "", 'M', 40);
         add("SECRET", "Secret", 'C', 4).hidden = true;
+        add("MADE", "Made in the shop on", 'D', 8);
         return d;
     }
     void attach(const std::vector<uidef::data::Relation>&, const std::string&) override {}
@@ -107,7 +117,7 @@ struct FakeProvider : uidef::data::Provider {
     uidef::data::EditField edit_begin(int slot, std::uint64_t record, const std::string& field) override {
         uidef::data::EditField f;
         f.field_name = field; f.record = record; f.title = field;
-        if (read_only || field == "PART_ID") { f.reason = read_only ? "This table is read-only here." : "The key is never changed."; return f; }
+        if (read_only || field == "PART_ID") { f.key = !read_only; f.reason = read_only ? "This table is read-only here." : "The key is never changed."; return f; }
         for (const auto& row : FakeCursor(slot, rows).page(static_cast<std::size_t>(record)))
             for (std::size_t c = 0; c < row.values.size(); ++c)
                 if (row.columns[c].field == field) f.text = row.values[c];   // the last one is the record's
@@ -206,7 +216,7 @@ int main(int argc, char** argv) {
         wxFrame* form = uidef::form::open(app, data, "PARTS", error);
         check(form && error.empty() && form->GetTitle() == "PARTS", "a form opens for a table nobody designed");
         auto* grid = find<wxListCtrl>(form, [](wxListCtrl*) { return true; });
-        check(grid && grid->GetItemCount() == 200 && grid->GetColumnCount() == 4, "the grid shows the first 200 rows");
+        check(grid && grid->GetItemCount() == 200 && grid->GetColumnCount() == 5, "the grid shows the first 200 rows");
         check(label(form, "Part") && label(form, "Unit price") && label(form, "NOTES"),
               "labels are the captions, or the field name where there is none");
         check(!label(form, "Secret") && value(form, "SECRET") == "<no box>", "a hidden field is not on the form");
@@ -216,6 +226,8 @@ int main(int argc, char** argv) {
         auto* price = find<wxTextCtrl>(form, [](wxTextCtrl* t) { return t->GetName() == "PRICE"; });
         check(price && price->IsEditable() && price->GetToolTipText() == "Before tax", "a field can be typed in, and has its help");
         check(!box(form, "PART_ID")->IsEditable(), "the key cannot");
+        check(value(form, "MADE") == "2026-04-06" && grid->GetItemText(0, 4) == "2026-04-06",
+              "a date with no format of its own reads YYYY-MM-DD, in the box and in the grid");
 
         leaked = 0;
         pick_row(grid, 1);
@@ -261,6 +273,19 @@ int main(int argc, char** argv) {
                 check(g_staged["1 PRICE"] == "77" && value(form, "PART_ID") == "3" && !g_staged.count("3 PRICE"),
                       "a value typed for one row is staged there when another row is picked");
 
+                // A date is typed as it is shown, and staged as it is stored.
+                wxTextCtrl* made = box(form, "MADE");
+                go_to(made);
+                check(made->GetValue() == "2026-04-06", "in the box a date still reads YYYY-MM-DD");
+                made->ChangeValue("2026-05-01");
+                go_to(n);
+                check(g_staged["3 MADE"] == "20260501" && value(form, "MADE") == "2026-05-01", "and goes to the table as it is stored");
+
+                g_staged.erase("3 MADE");
+                go_to(box(form, "PART_ID"));
+                check(form->GetStatusBar()->GetStatusText() == "Part is made by the engine and can't be changed.",
+                      "the key says so in few words, by its caption: '" + std::string(form->GetStatusBar()->GetStatusText().utf8_str()) + "'");
+
                 // A refusal keeps the typed value in its box.
                 go_to(p); p->ChangeValue("-5"); user.shown = 0;
                 press(button(form, "Commit edits")); settle_events();
@@ -295,6 +320,26 @@ int main(int argc, char** argv) {
             user.Unregister();
         }
 
+        // Labels are whole at any text size: the size the form opens with, and
+        // the size it is changed to while open.
+        const auto labels_whole = [&] {
+            for (const char* t : {"Part", "Unit price", "Made in the shop on", "NOTES"}) {
+                auto* l = find<wxStaticText>(form, [&](wxStaticText* s) { return s->GetLabel() == t; });
+                if (!l || l->GetSize().x < l->GetTextExtent(t).x) return false;
+            }
+            return true;
+        };
+        g_larger = 8;
+        form = uidef::form::open(app, data, "PARTS", error);
+        settle_events();
+        check(labels_whole(), "large text: no label is cut off");
+        enlarge(form, 6);
+        form->SendSizeEvent();
+        settle_events();
+        check(labels_whole(), "larger still while the form is open: the same");
+        delete form;
+        g_larger = 0; g_closed = 1;
+
         // A table that ends exactly on a page: Next finds nothing and stays.
         data.rows = 200;
         form = uidef::form::open(app, data, "PARTS", error);
@@ -312,7 +357,7 @@ int main(int argc, char** argv) {
         form = uidef::form::open(app, data, "EMPTY", error);
         grid = find<wxListCtrl>(form, [](wxListCtrl*) { return true; });
         wxListItem li; li.SetMask(wxLIST_MASK_TEXT);
-        check(grid->GetColumnCount() == 4 && grid->GetColumn(1, li) && li.GetText() == "Unit price" &&
+        check(grid->GetColumnCount() == 5 && grid->GetColumn(1, li) && li.GetText() == "Unit price" &&
               said(form, "No rows"), "an empty table still shows its headings");
         check(form->GetStatusBar()->GetStatusText() == "why there is nothing", "and why, when the source says");
 

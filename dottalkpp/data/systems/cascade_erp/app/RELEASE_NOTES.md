@@ -7,6 +7,11 @@ version; the engine inside it keeps its own ("beta 1.e").
 
 ## Unreleased (version not bumped yet)
 
+- Easier to read forms (owner's screenshot of the student app, 2026-12-24):
+  field names are no longer cut off at larger text sizes, and neither are the
+  buttons under them. A date without a display format of its own is shown and
+  typed as 2026-04-06, not 20260406. The key's box says in few words that it
+  can't be changed. All house apps get this.
 - The app is one row (GUI app harness step 3; owner "yes" 2026-12-24). The row
   `cascade` in `dottalkpp/data/apps/HOUSE_Apps` names its title, database, menu
   and first screen, and every house app starts from its row the same way
