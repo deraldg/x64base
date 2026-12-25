@@ -488,7 +488,7 @@ void scenarios(const Scratch& s) {
                 s4.say(b + " -> reader reads Items " + ik + " Description = '" + after + "'");
                 check(clash.find("were not written either") != std::string::npos,
                       "S2c the app says the server rolled back its earlier staged change: " + clash);
-                check(b == "Nothing is staged.", "S2c Commit edits then has nothing to commit: " + b);
+                check(b == uidef::data::nothing_to(true), "S2c Commit edits then has nothing to commit: " + b);
                 check(after == idesc, "S2c the rolled-back Items edit is not on the server");
                 if (!clash.empty() && after == idesc && b.rfind("Committed", 0) == 0)
                     finding("S2c one refused statement rolls back B's whole server transaction (\"" + clash +

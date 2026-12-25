@@ -139,7 +139,7 @@ public:
             // The last row of a page went away: show the page before it.
             if (grid_->GetItemCount() == 0 && skip_ > 0) turn(skip_ > kPage ? skip_ - kPage : 0);
             else after_read(selected());
-        });
+        }, [this] { return boxes_->typed(); });
         // Bound last, so asked first: a value still being typed is staged
         // before the button does its work, or the button does nothing.
         for (wxButton* b : {commit_, rollback_, add_, delete_})

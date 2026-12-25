@@ -120,14 +120,18 @@ void edit_wire(wxListCtrl* grid, Cursor& cursor, int slot, int rows,
 
 // Called after every time an edit, Commit, Roll back, Add or Delete on this
 // grid has read it again (after edit_wire): what stands beside the grid follows.
-void on_edited(wxListCtrl* grid, std::function<void()> changed);
+// typed: a value beside the grid is being typed and is not staged yet, which
+// Commit edits and Roll back must then stay ready for.
+void on_edited(wxListCtrl* grid, std::function<void()> changed, std::function<bool()> typed = {});
 
 // What a menu does to the list the user is in (uidef_menu.cpp): the same work
 // as the buttons edit_wire was given. The list is the one with the focus, or
 // the only editable one on screen in this window; act() says so when neither
-// is clear. can_act: there is an editable list on screen.
+// is clear. can_act: there is an editable list on screen, and for Commit and
+// RollBack one of them has something to write or drop (owner 2026-12-25 PT).
 enum class Do { Edit, Add, Delete, Commit, RollBack };
 bool can_act(wxWindow* top);
+bool can_act(wxWindow* top, Do what);
 void act(wxWindow* top, Do what);
 // Copy the selected row as shown, a tab between fields, to the clipboard.
 bool can_copy(wxWindow* top);

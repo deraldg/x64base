@@ -569,6 +569,7 @@ public:
     std::string edit_finish(int slot, bool commit) override {
         xbase::XBaseEngine* eng = shell_engine();
         if (!eng || slot < 0) return "No engine.";
+        if (!staged(slot).here && !dottalk::table::is_dirty(slot)) return uidef::data::nothing_to(commit);
         const BackTo selected(eng, opened_.count(slot) != 0);
         eng->selectArea(slot);
         auto& area = eng->area(slot);

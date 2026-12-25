@@ -208,6 +208,14 @@ void fill(std::size_t n) {
         g_rows.push_back({{"PET_ID", std::to_string(i)}, {"NAME", "Pet " + std::to_string(i)}, {"WEIGHT", "2.5"}, {"TAME", i % 2 ? "T" : "F"}});
 }
 
+// Whether wx would show this button ready now (it asks each one when idle).
+bool ready(wxButton* b) {
+    wxUpdateUIEvent ask(b->GetId());
+    ask.SetEventObject(b);
+    b->GetEventHandler()->ProcessEvent(ask);
+    return ask.GetSetEnabled() && ask.GetEnabled();
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -255,7 +263,13 @@ int main(int argc, char** argv) {
             // Editing.
             if (!go_to(s.name)) std::printf("SKIP typing: this display gives no keyboard focus\n");
             else {
+                const auto can = [&s](uidef::grid::Do what) { return uidef::record::can_act(s.frame, what); };
+                using uidef::grid::Do;
+                check(!ready(button(s.frame, "Commit edits")) && !ready(button(s.frame, "Roll back")) && !can(Do::Commit) &&
+                      !can(Do::RollBack) && can(Do::Add), "with nothing changed, Commit edits and Roll back are grey");
                 s.name->ChangeValue("Rex");
+                check(ready(button(s.frame, "Commit edits")) && ready(button(s.frame, "Roll back")) && can(Do::Commit),
+                      "typing makes them ready");
                 go_to(s.weight);
                 check(g_staged.size() == 1 && s.look->GetValue() == "Rex" && s.status().find("1 change(s)") != std::string::npos,
                       "leaving a box stages it, and every box of that field shows it");
@@ -268,6 +282,7 @@ int main(int argc, char** argv) {
                 check(g_staged[{1, "WEIGHT"}] == "3" && s.id->GetValue() == "2", "a corrected one is staged, and Next moves");
                 press(s.frame, "Commit edits");
                 check(g_staged.empty() && g_rows[0]["NAME"] == "Rex" && g_rows[0]["WEIGHT"] == "3", "Commit edits writes them");
+                check(!ready(button(s.frame, "Commit edits")) && !can(Do::RollBack), "and they are grey again");
             }
             click(s.tame);
             check(g_staged[{2, "TAME"}] == "T" && s.tame->GetValue(), "a click on a check box is a change");
@@ -281,6 +296,7 @@ int main(int argc, char** argv) {
             check(s.name->GetValue().empty() && s.name->IsEditable() && !s.id->IsEditable() && !s.look->IsEditable() &&
                   s.id->GetHint() == "made when saved" && s.name->GetHint() == "needs a value" && s.weight->GetHint() == "1.00 if left blank" &&
                   !button(s.frame, "Next")->IsEnabled(), "Add row empties the boxes and says what each one needs");
+            check(!ready(button(s.frame, "Commit edits")) && ready(button(s.frame, "Cancel")), "Cancel is ready, Commit edits is not");
             user.shown = 0;
             press(s.frame, "Save row");
             check(user.shown == 1 && g_rows.size() == 450 && button(s.frame, "Save row"), "a row without a name is refused and stays on screen");

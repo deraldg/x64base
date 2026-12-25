@@ -2,7 +2,8 @@
 # Tables menu, with editing in the form. Owner go 2026-12-24 PT ("yes and yes",
 # "begin"; then "yes add editing"). Builds the
 # house apps (cascade_app, house_app, foxpro_app) and the tests of the forms,
-# the row colors, the dates and the data layer in the existing D:\code\ccode
+# the row colors, the dates, Commit edits and Roll back being grey when nothing
+# has changed (owner 2026-12-25 PT), and the data layer in the existing D:\code\ccode
 # build (Release; waits for other builds) and runs the tests. An open
 # app is left alone: it is then not rebuilt, and the summary says so.
 # The server test uses the x64base_sqld and dottalkpp already in the build, on a
@@ -26,8 +27,8 @@ $verdicts = [ordered]@{}
 try {
     & (Join-Path (Get-Location) 'tools\git\Sync-Development.ps1')
     git log --oneline -1
-    if (-not (Select-String -Path 'gui\uidef\uidef_form.cpp' -Pattern 'mark_editable' -Quiet)) {
-        throw 'Editing in the default form is not merged into development yet (gui\uidef\uidef_form.cpp has no mark_editable). Merge its PR on GitHub, then run this script again.'
+    if (-not (Select-String -Path 'gui\uidef\uidef_record.cpp' -Pattern 'mark_editable' -Quiet)) {
+        throw 'Editing in the default form is not merged into development yet (gui\uidef\uidef_record.cpp has no mark_editable). Merge its PR on GitHub, then run this script again.'
     }
     $verdicts['Default form with editing present'] = 'PASS'
     if (-not (Select-String -Path 'gui\uidef\uidef_grid.cpp' -Pattern 'band_colour' -Quiet)) {
