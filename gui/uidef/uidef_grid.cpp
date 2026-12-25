@@ -26,6 +26,7 @@
 #include <wx/stattext.h>
 #include <wx/textctrl.h>
 #include <wx/textdlg.h>
+#include <wx/wrapsizer.h>
 #include <wx/wupdlock.h>
 
 #include <algorithm>
@@ -959,6 +960,43 @@ Cursor& rebind(wxListCtrl* grid, std::unique_ptr<Cursor> cursor) {
     g_view[grid].lead = 0;
     fill(grid, now, it->second.rows, *data);
     return now;
+}
+
+wxSizer* edit_row(wxListCtrl* grid, Cursor& cursor, int slot, int rows, wxWindow* parent, Provider& data) {
+    // The hint sits on its own line and wraps to the window's width, and the
+    // buttons flow onto a new line when they do not fit, so the row reflows at
+    // every text size (8..32 pt, owner 2026-12-18).
+    auto* all = new wxBoxSizer(wxVERTICAL);
+    auto* buttons = new wxWrapSizer(wxHORIZONTAL, 0);   // 0: the last button keeps its size
+    auto* hint = new wxStaticText(parent, wxID_ANY,
+        "Double-click a cell (or F2) to stage a new value; the Delete key stages removing the row.",
+        wxDefaultPosition, wxDefaultSize, wxST_NO_AUTORESIZE);
+    hint->SetMinSize(wxSize(1, -1));
+    // Wrap to the width the sizer gave the hint; a new wrap changes only its
+    // height, so the re-layout does not loop.
+    hint->Bind(wxEVT_SIZE, [hint, text = hint->GetLabel(), last = -1, busy = false](wxSizeEvent& e) mutable {
+        e.Skip();
+        const int w = e.GetSize().x, key = w * 100 + hint->GetFont().GetPointSize();
+        if (busy || w <= 40 || key == last) return;
+        last = key;
+        busy = true;
+        hint->SetLabel(text);
+        hint->Wrap(w);
+        hint->InvalidateBestSize();
+        busy = false;
+        hint->CallAfter([hint] { if (hint->GetParent()) hint->GetParent()->Layout(); });
+    });
+    auto* commit = new wxButton(parent, wxID_ANY, "Commit edits");
+    auto* rollback = new wxButton(parent, wxID_ANY, "Roll back");
+    // DQ-0047: Add row writes at once (the key is minted when it is written);
+    // Delete row is staged like an edit.
+    auto* add = new wxButton(parent, wxID_ANY, "Add row...");
+    auto* del = new wxButton(parent, wxID_ANY, "Delete row");
+    all->Add(hint, 0, wxEXPAND | wxALL, 3);
+    all->Add(buttons, 0, wxEXPAND);
+    for (auto* b : {add, del, commit, rollback}) buttons->Add(b, 0, wxALL, 3);
+    edit_wire(grid, cursor, slot, rows, commit, rollback, add, del, data);
+    return all;
 }
 
 void forget(wxListCtrl* grid) {

@@ -265,3 +265,16 @@ acc.20261219.the-fourth-push-found-two-wrong-answers-and,commit,ccode,806473e96,
 acc.20261219.x64base-runs-natively-on-android-termux,commit,ccode,e5e474b2e,T,merge of PR #597 (first Android build)
 acc.20261219.x64base-runs-natively-on-android-termux,commit,ccode,688adf2a0,T,merge of PR #598 (Android index build)
 acc.20261219.x64base-runs-natively-on-android-termux,commit,ccode,81ec19bf7,F,commit built and tested on the phone
+acc.20261224.odbc-driver-exact-money-and-refusals,tag,ccode,odbc-v0.3.10-nolmdb,T,
+acc.20261224.odbc-driver-exact-money-and-refusals,tag,ccode,odbc-v0.3.10-lmdb,T,
+acc.20261224.odbc-driver-exact-money-and-refusals,tag,ccode,odbc-v0.3.11-nolmdb,T,
+acc.20261224.odbc-driver-exact-money-and-refusals,tag,ccode,odbc-v0.3.11-lmdb,T,
+acc.20261224.odbc-driver-exact-money-and-refusals,tag,ccode,odbc-v0.3.12-nolmdb,T,
+acc.20261224.odbc-driver-exact-money-and-refusals,tag,ccode,odbc-v0.3.12-lmdb,T,
+acc.20261224.odbc-driver-exact-money-and-refusals,tag,ccode,odbc-v0.3.13-nolmdb,T,
+acc.20261224.odbc-driver-exact-money-and-refusals,tag,ccode,odbc-v0.3.13-lmdb,T,
+acc.20261225.a-jdbc-driver-for-java,spec,ccode,JDBC_COMPARE,T,passed on Linux and on Windows 2026-12-25 PT
+acc.20261225.a-jdbc-driver-for-java,commit,ccode,6996727eb,T,merge of PR #905 (connect and sign in)
+acc.20261225.a-jdbc-driver-for-java,commit,ccode,947c9c6b4,T,merge of PR #911 (read-only queries)
+acc.20261225.a-jdbc-driver-for-java,commit,ccode,f474a3804,T,"merge of PR #923 (tables, columns and keys)"
+acc.20261225.a-jdbc-driver-for-java,commit,ccode,135f2d273,T,merge of PR #926 (three-way comparison)

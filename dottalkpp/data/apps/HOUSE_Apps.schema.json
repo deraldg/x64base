@@ -19,6 +19,7 @@
     { "name": "Indexes",      "type": "C", "length": 80,  "required": false },
     { "name": "Captions",     "type": "C", "length": 80,  "required": false },
     { "name": "Menu",         "type": "C", "length": 40,  "required": true },
+    { "name": "Screens",      "type": "C", "length": 40,  "required": false },
     { "name": "First_Action", "type": "C", "length": 24,  "required": false },
     { "name": "First_Target", "type": "C", "length": 80,  "required": false }
   ]

@@ -1,0 +1,7 @@
+* Builds STUDENTS_Form.dbf and its .dtx, the designed screen the app `foxpro`
+* draws when it starts (GUI app harness step 5), from the rows beside it.
+* Run from the data root after changing the CSV:
+*   DOTSCRIPT systems/student_app/screens/student_app_screens.dts
+* The rows came from FoxPro's STUDENTS.SCX, once: gui/uidef/import_scx.py, then
+* gui/uidef/uidef_csv.py. What a row means: dottalkpp/data/apps/README.md.
+DDL CREATE DBF X64 ../systems/student_app/screens/STUDENTS_Form.dbf FROM ../apps/UIDEF_Screen.schema.json OVERWRITE SEED CSV ../systems/student_app/screens/STUDENTS_Form.csv

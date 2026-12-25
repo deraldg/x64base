@@ -64,18 +64,23 @@ $dataRoot = Split-Path -Parent $PSScriptRoot                # dottalkpp\data
 $repo     = (Resolve-Path (Join-Path $dataRoot '..\..')).Path
 $apps     = Join-Path $PSScriptRoot 'HOUSE_Apps.dbf'
 
-# The newest build of a program, or $null. The build folders are walked once: they
-# hold tens of thousands of files, and an app needs two programs from them.
-$script:builtPrograms = $null
+# The newest build of a program, or $null. It looks where a build puts its
+# programs (build*, up to two folders down, and Release and the like below that);
+# only when there is none are the build folders searched whole, which took 10
+# seconds for each program on Grimwood (2026-12-25).
 function Find-Program([string]$Name) {
-    if ($null -eq $script:builtPrograms) {
-        $roots = Get-ChildItem -LiteralPath $repo -Directory -Filter 'build*' -ErrorAction SilentlyContinue
-        $script:builtPrograms = @(foreach ($r in $roots) {
-            Get-ChildItem -LiteralPath $r.FullName -Recurse -File -Filter '*.exe' -ErrorAction SilentlyContinue
-        })
+    $roots = @(Get-ChildItem -LiteralPath $repo -Directory -Filter 'build*' -ErrorAction SilentlyContinue)
+    $found = foreach ($r in $roots) {
+        foreach ($depth in '', '*', '*\*', '*\*\*') {
+            Get-ChildItem -Path (Join-Path (Join-Path $r.FullName $depth) "$Name.exe") -File -ErrorAction SilentlyContinue
+        }
     }
-    return $script:builtPrograms | Where-Object { $_.Name -eq "$Name.exe" } |
-        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $found) {
+        $found = foreach ($r in $roots) {
+            Get-ChildItem -LiteralPath $r.FullName -Recurse -File -Filter "$Name.exe" -ErrorAction SilentlyContinue
+        }
+    }
+    return $found | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 }
 function Get-BuildHelp([string]$Target) {
     return ("Build it: python gui\uidef\build_workbench.py, then " +

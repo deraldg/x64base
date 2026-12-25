@@ -12,7 +12,7 @@
 # With no App_ID it lists the apps. Needs a root build with the Workbench on and
 # LMDB indexes:
 #   cmake -S . -B build-wb -DDOTTALK_BUILD_UIDEF_WORKBENCH=ON -DDOTTALK_INDEX_MODE=LMDB
-#   cmake --build build-wb --target dottalkpp house_app cascade_app sap_app foxpro_app
+#   cmake --build build-wb --target dottalkpp house_app cascade_app sap_app
 # --reset moves the old copy aside (data.old-<stamp>); nothing is deleted.
 # --server: the app asks x64base_sqld and opens no table itself, with the same
 # rules as Start-HouseApp.ps1 -Server (default member member.ai.cascadeapp; the

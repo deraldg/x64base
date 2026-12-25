@@ -28,6 +28,8 @@ inline RecordNo order_find_pos(const std::vector<RecordNo>& v, RecordNo rn) {
     return 0;
 }
 
+struct TupleBuildPlan;   // tuple_builder.hpp
+
 class DbTupleStream final : public TupleStream {
 public:
     explicit DbTupleStream(std::string spec, std::string page_hint = "");
@@ -97,7 +99,7 @@ private:
     bool hidden_now() const;
     bool settle(RecordDelta dir);   // off a hidden record, toward dir
     void restore_position(RecordNo pos, RecordNo recno);
-    TupleRow build_current_tuple();
+    TupleRow build_current_tuple(const TupleBuildPlan* plan = nullptr);
     bool passes_filter_on_tuple(const TupleRow& row) const;
     std::string current_order_hint() const;
 };

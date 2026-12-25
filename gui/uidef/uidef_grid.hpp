@@ -45,6 +45,7 @@ class wxButton;
 class wxColour;
 class wxFrame;
 class wxListCtrl;
+class wxSizer;
 class wxWindow;
 
 namespace uidef::grid {
@@ -117,6 +118,9 @@ void status_follow(wxFrame* frame);
 void edit_wire(wxListCtrl* grid, Cursor& cursor, int slot, int rows,
                wxButton* commit, wxButton* rollback, wxButton* add, wxButton* del,
                Provider& data);
+// The same, with its hint and its four buttons made here, for a designed
+// screen: the row goes under the grid.
+wxSizer* edit_row(wxListCtrl* grid, Cursor& cursor, int slot, int rows, wxWindow* parent, Provider& data);
 
 // Called after every time an edit, Commit, Roll back, Add or Delete on this
 // grid has read it again (after edit_wire): what stands beside the grid follows.

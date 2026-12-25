@@ -1,0 +1,226 @@
+RECKIND,OBJID,PARENT,ORDINAL,TABORDINAL,SPAN,KIND,FLOW,BINDING,FONTREF,PROVENANCE,PROPS,ORIGIN,HANDLERS,SOURCE,NOTES
+DOC,DOC1,,,,,,,,,imported,"Version = 1
+Origin = vfp-scx
+SourceFile = STUDENTS.SCX",,,"Alias = students
+Table = students.dbf
+Order = wizard_1",
+FONT,FONT1,,1,,,,,,,imported,"Name = ""Arial""
+Size = 9
+Bold = .F.
+Italic = .F.
+Metrics = Arial, 0, 9, 5, 15, 12, 32, 3, 0",,,,
+FONT,FONT2,,2,,,,,,,imported,"Name = ""Arial""
+Size = 8
+Bold = .F.
+Italic = .F.
+Metrics = Arial, 0, 8, 5, 14, 11, 29, 3, 0",,,,
+FONT,FONT3,,3,,,,,,,imported,"Name = ""MS Sans Serif""
+Size = 8
+Bold = .F.
+Italic = .F.
+Metrics = MS Sans Serif, 0, 8, 5, 13, 11, 11, 2, 0",,,,
+OBJ,O001,,1,0,,form,free,,0,imported,"Class = ""embossedform""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizembss.vcx""
+caption = ""STUDENTS""
+docreate = .T.
+label1.caption = ""STUDENTS""
+label1.name = ""Label1""
+label1.width = 144
+layoutsty.left = 4004
+layoutsty.name = ""layoutsty""
+layoutsty.shape1.name = ""Shape1""
+layoutsty.shape2.name = ""Shape2""
+layoutsty.shape3.name = ""Shape3""
+layoutsty.shape4.name = ""Shape4""
+layoutsty.visible = .F.
+scrollbars = 3
+shape1.name = ""Shape1""
+shape2.name = ""Shape2""
+shape3.name = ""Shape3""
+shape3.top = 282
+shape4.name = ""Shape4""
+shape4.top = 283","ORIGIN_HEIGHT = 338
+ORIGIN_SCALE = px",,,
+OBJ,O002,O001,1,0,,label,,,0,imported,"Class = ""embossedlabel""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizembss.vcx""
+caption = ""Sid:""
+visible = .T.","ORIGIN_TOP = 61
+ORIGIN_LEFT = 10
+ORIGIN_WIDTH = 41
+ORIGIN_SCALE = px",,,
+OBJ,O003,O001,2,0,,text,,students.sid,0,imported,"Class = ""embossedfield""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizembss.vcx""
+Mask = ""99,999,999""
+alignment = 1
+readonly = .F.
+visible = .T.","ORIGIN_TOP = 57
+ORIGIN_LEFT = 71
+ORIGIN_WIDTH = 72
+ORIGIN_SCALE = px",,,
+OBJ,O004,O001,3,0,,label,,,0,imported,"Class = ""embossedlabel""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizembss.vcx""
+caption = ""Lname:""
+visible = .T.","ORIGIN_TOP = 85
+ORIGIN_LEFT = 10
+ORIGIN_WIDTH = 41
+ORIGIN_SCALE = px",,,
+OBJ,O005,O001,4,0,,text,,students.lname,0,imported,"Class = ""embossedfield""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizembss.vcx""
+Mask = ""XXXXXXXXXXXXXXXXXXXX""
+readonly = .F.
+visible = .T.","ORIGIN_TOP = 81
+ORIGIN_LEFT = 71
+ORIGIN_WIDTH = 150
+ORIGIN_SCALE = px",,,
+OBJ,O006,O001,5,0,,label,,,0,imported,"Class = ""embossedlabel""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizembss.vcx""
+caption = ""Fname:""
+visible = .T.","ORIGIN_TOP = 109
+ORIGIN_LEFT = 10
+ORIGIN_WIDTH = 41
+ORIGIN_SCALE = px",,,
+OBJ,O007,O001,6,0,,text,,students.fname,0,imported,"Class = ""embossedfield""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizembss.vcx""
+Mask = ""XXXXXXXXXXXXXXX""
+readonly = .F.
+visible = .T.","ORIGIN_TOP = 105
+ORIGIN_LEFT = 71
+ORIGIN_WIDTH = 115
+ORIGIN_SCALE = px",,,
+OBJ,O008,O001,7,0,,label,,,0,imported,"Class = ""embossedlabel""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizembss.vcx""
+caption = ""Dob:""
+visible = .T.","ORIGIN_TOP = 133
+ORIGIN_LEFT = 10
+ORIGIN_WIDTH = 41
+ORIGIN_SCALE = px",,,
+OBJ,O009,O001,8,0,,text,,students.dob,0,imported,"Class = ""embossedfield""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizembss.vcx""
+alignment = 3
+readonly = .F.
+visible = .T.","ORIGIN_TOP = 129
+ORIGIN_LEFT = 71
+ORIGIN_WIDTH = 62
+ORIGIN_SCALE = px",,,
+OBJ,O010,O001,9,0,,label,,,0,imported,"Class = ""embossedlabel""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizembss.vcx""
+caption = ""Gender:""
+visible = .T.","ORIGIN_TOP = 157
+ORIGIN_LEFT = 10
+ORIGIN_WIDTH = 41
+ORIGIN_SCALE = px",,,
+OBJ,O011,O001,10,0,,text,,students.gender,0,imported,"Class = ""embossedfield""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizembss.vcx""
+Mask = ""X""
+readonly = .F.
+visible = .T.","ORIGIN_TOP = 153
+ORIGIN_LEFT = 71
+ORIGIN_WIDTH = 20
+ORIGIN_SCALE = px",,,
+OBJ,O012,O001,11,0,,label,,,0,imported,"Class = ""embossedlabel""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizembss.vcx""
+caption = ""Major:""
+visible = .T.","ORIGIN_TOP = 181
+ORIGIN_LEFT = 10
+ORIGIN_WIDTH = 41
+ORIGIN_SCALE = px",,,
+OBJ,O013,O001,12,0,,text,,students.major,0,imported,"Class = ""embossedfield""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizembss.vcx""
+Mask = ""XXXX""
+readonly = .F.
+visible = .T.","ORIGIN_TOP = 177
+ORIGIN_LEFT = 71
+ORIGIN_WIDTH = 50
+ORIGIN_SCALE = px",,,
+OBJ,O014,O001,13,0,,label,,,0,imported,"Class = ""embossedlabel""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizembss.vcx""
+caption = ""Enroll_d:""
+visible = .T.","ORIGIN_TOP = 205
+ORIGIN_LEFT = 10
+ORIGIN_WIDTH = 41
+ORIGIN_SCALE = px",,,
+OBJ,O015,O001,14,0,,text,,students.enroll_d,0,imported,"Class = ""embossedfield""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizembss.vcx""
+alignment = 3
+readonly = .F.
+visible = .T.","ORIGIN_TOP = 201
+ORIGIN_LEFT = 71
+ORIGIN_WIDTH = 62
+ORIGIN_SCALE = px",,,
+OBJ,O016,O001,15,0,,label,,,0,imported,"Class = ""embossedlabel""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizembss.vcx""
+caption = ""Gpa:""
+visible = .T.","ORIGIN_TOP = 229
+ORIGIN_LEFT = 10
+ORIGIN_WIDTH = 41
+ORIGIN_SCALE = px",,,
+OBJ,O017,O001,16,0,,text,,students.gpa,0,imported,"Class = ""embossedfield""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizembss.vcx""
+Mask = ""9.99""
+alignment = 1
+readonly = .F.
+visible = .T.","ORIGIN_TOP = 225
+ORIGIN_LEFT = 71
+ORIGIN_WIDTH = 36
+ORIGIN_SCALE = px",,,
+OBJ,O018,O001,17,0,,label,,,0,imported,"Class = ""embossedlabel""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizembss.vcx""
+caption = ""Email:""
+visible = .T.","ORIGIN_TOP = 253
+ORIGIN_LEFT = 10
+ORIGIN_WIDTH = 41
+ORIGIN_SCALE = px",,,
+OBJ,O019,O001,18,0,,text,,students.email,0,imported,"Class = ""embossedfield""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizembss.vcx""
+Mask = ""XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX""
+readonly = .F.
+visible = .T.","ORIGIN_TOP = 249
+ORIGIN_LEFT = 71
+ORIGIN_WIDTH = 290
+ORIGIN_SCALE = px",,,
+OBJ,O020,O001,19,0,,panel,free,,0,imported,"Class = ""txtbtns""
+ClassSource = ""c:\program files (x86)\microsoft visual foxpro 9\wizards\wizbtns.vcx""
+addmode = .F.
+cmdadd.caption = ""\<Add""
+cmdadd.enabled = .T.
+cmdadd.name = ""cmdAdd""
+cmddelete.enabled = .T.
+cmddelete.name = ""cmdDelete""
+cmdedit.caption = ""\<Edit""
+cmdedit.enabled = .T.
+cmdedit.name = ""cmdEdit""
+cmdend.enabled = .T.
+cmdend.name = ""cmdEnd""
+cmdexit.enabled = .T.
+cmdexit.name = ""cmdExit""
+cmdfind.enabled = .T.
+cmdfind.name = ""cmdFind""
+cmdnext.enabled = .T.
+cmdnext.name = ""cmdNext""
+cmdprev.enabled = .F.
+cmdprev.name = ""cmdPrev""
+cmdprint.enabled = .T.
+cmdprint.name = ""cmdPrint""
+cmdtop.enabled = .F.
+cmdtop.name = ""cmdTop""
+editmode = .F.
+endfile = .F.
+gridalias = 
+gridref = 
+nworkarea = 1
+oldbuffering = 1
+oldmultilocks = ON
+oldreprocess = 0
+oldsetdelete = OFF
+oldsetfields = OFF
+oldtalk = OFF
+parentkey = 
+previewinit = .T.
+previewmode = .F.
+topfile = .T.
+usedataenv = .F.
+viewkey = ("""")
+viewtype = 3
+visible = .T.","ORIGIN_TOP = 295
+ORIGIN_LEFT = 19
+ORIGIN_SCALE = px",,,

@@ -55,7 +55,7 @@ One PR per step. Each starts from fresh `development` after the previous one mer
 | **2. Read-only queries** (J2) | `Statement`, `PreparedStatement`, `ResultSet`, `ResultSetMetaData`, every type in XWP 10.1, batches, long memo values, `SQLWarning`, `setMaxRows`, query timeout and `cancel` | Live tests pass against Cascade: every type, NULL and blanks (XWP 10.3), a memo larger than one chunk, two statements open at once, `57014`, and `25006` for an INSERT |
 | **3. Table information** (J2) | `DatabaseMetaData`: tables, columns, primary keys, indexes, imported keys, types, and `supports...` answers that are true | DBeaver Community browses Cascade and opens a table |
 | **4. Comparison gate** (J3) | Claude writes the check that runs the same probes through the CLI, ODBC and JDBC and registers it as a regression. Codex fixes what it finds and drafts `docs/manuals/user/jdbc.md`. | The three give the same rows, SQLSTATEs and warnings, or each difference has a ruling |
-| **5. Writes** (J5) | `readOnly=false`, `executeUpdate`, `setAutoCommit`, `commit`, `rollback`, generated keys. Savepoints answer `SQLFeatureNotSupportedException`. | JDBC write probes match the ODBC write probes. Do not start until Claude posts that a separate write-test server is ready. |
+| **5. Writes** (J5) | `readOnly=false`, `executeUpdate`, `setAutoCommit`, `commit`, `rollback`, generated keys. Savepoints answer `SQLFeatureNotSupportedException`. | JDBC write probes match the ODBC write probes. The write-test server is section 6a. |
 
 Claude checks steps 1 to 3 the same way before the owner merges: the same questions
 asked through the ODBC driver, answers compared. A difference comes back as a PR comment.
@@ -99,6 +99,45 @@ If a step is too big for one sitting, split it and say so in the PR.
 - Read the token from its file under `%LOCALAPPDATA%\x64base\bbs\tokens`. It never goes in
   source, a test resource, a log, a command line or a PR.
 - Live tests are skipped, and say so, when no server address is set.
+
+## 6a. The write-test server (step 5)
+
+Never test a write against the server on 8766 or a folder in the tree. `sqld_test_host
+--write` copies the tables you name into a scratch folder and serves only the copies,
+with its own login catalog, its own tokens and a free port. It needs no grant from the
+owner and no token file of yours. `.\build.ps1 -WithTests` builds it into `build\Release`.
+
+    # PowerShell, from the root of the clone that was built
+    .\build-odbc-inspect\Release\odbc_inspect_fixture.exe <scratch>\tables --keyed
+    .\build\Release\sqld_test_host.exe --write build\Release\x64base_sqld.exe <scratch>\server `
+        fixtures=<scratch>\tables cascade=dottalkpp\data\systems\cascade_erp\dbf
+
+Both folders under `<scratch>` must be new. On Windows put `build\Release`,
+`build\vcpkg_installed\x64-windows\bin` and `dottalkpp\bin` first on `PATH`. Start the
+program from the test itself (`ProcessBuilder`) and keep its standard input open: it
+stops the server when that input closes.
+
+| It gives you | |
+| --- | --- |
+| `<scratch>\server\port` | written last, so when it exists the server is ready |
+| `<scratch>\server\token` | the token of `member.ai.sqldtest`, who may read and write |
+| `<scratch>\server\token.reader` | the token of `member.ai.sqldreader`, who may only read: a write is `42501` |
+| the line `reset` on its input | every table back as it was, answered `reset ok`. Close your connections first. Run it between tests. |
+
+- **Keyed tables.** The server writes only a table with a declared primary key (`55000`
+  otherwise, XWP 7.11). `--keyed` adds a last field `ROW_KEY` to each ODBC fixture table
+  and stamps it PRIMARY. The other fields and the rows are those the ODBC probes use. The
+  engine fills the key in; a statement that sets it is refused `23000`.
+- **The questions** are the `write.*` and `txn.*` probes in
+  `tools/odbc_inspect/probes.psd1`. The ODBC driver passes them on the keyed tables too
+  (`Invoke-OdbcInspection.ps1 -Keyed -Only 'write.*'`).
+- **Two known differences**, both from the server's rules. `write.foreign-format-*`
+  (dBASE and VFP tables) answers `55000`, where ODBC says `0A000`. A binary memo cannot
+  be written: ODBC does it with a bound binary value, which XWP does not carry, so the
+  answer stays `0A000`. A native BLOB field takes bytes as the literal `X'00FF'`.
+- **Generated keys.** Outside a transaction an INSERT answers with its keys. Inside one
+  the key does not exist until commit, and the server says so with warning `01000`
+  (XWP 7.12). `getGeneratedKeys` is then an empty result, not a guess.
 
 ## 7. Boundaries
 

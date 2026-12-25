@@ -21,8 +21,8 @@
 //   App_ID        the name the launcher takes, such as students
 //   Title         the window's title        About     a line for Help, About
 //   Program       cascade_app, sap_app: its designed screens are compiled into it
-//                 foxpro_app: its window is the FoxPro form STUDENTS.SCX, imported
-//                 house_app: every screen is made from a table's description
+//                 house_app: its screens are read when it starts: the designed
+//                 ones in Screens, or else each made from a table's description
 //   Folder        the app's own folder: its menu (menu/) and its data copy (data/)
 //   Tables        the folder its tables are copied from
 //   Table_List    which of them, with blanks between; empty = all
@@ -33,6 +33,8 @@
 //   Captions      the folder of their DESCRIBE captions (*.display.json), used
 //                 when the database has no display catalog; empty = none
 //   Menu          the menu table's name (uidef_menu_rules.hpp)
+//   Screens       house_app: the table its designed screens are in, in screens/
+//                 of its Folder (uidef_document.hpp); empty = none
 //   First_Action, First_Target  what it opens first, in a menu row's words:
 //                 open.screen ITEMS, or open.table STUDENTS
 #pragma once
@@ -46,7 +48,7 @@ namespace uidef::app {
 
 struct App {
     std::string id, title, about, program, folder, tables, table_list, keys, indexes, captions, menu,
-        first_action, first_target;
+        screens, first_action, first_target;
 };
 
 struct Apps {
@@ -61,8 +63,10 @@ const App* find(const Apps& apps, const std::string& id);
 // The columns by their own names, in table order, for a launcher to read.
 std::vector<std::pair<std::string, std::string>> columns(const App& app);
 
-// Has this program designed screens, so that open.screen can open one?
-bool has_screens(const std::string& program);
+// Has this app designed screens, so that open.screen can open one?
+bool has_screens(const App& app);
+// Where the table of its designed screens is; empty when Screens is.
+std::string screens_path(const App& app, const std::string& data_root);
 
 // The names in Table_List.
 std::vector<std::string> table_list(const App& app);

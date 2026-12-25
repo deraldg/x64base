@@ -49,9 +49,8 @@ not stored numbers.
   that is saved but not in the list: use File, Open table to reach the rest.
 - File, Open table can edit any table, the posted ones included. The read-only
   rule is the screens', not the engine's.
-- Some clicks take 1 to 3 seconds, mostly customers and production orders.
-  Following a link by a key made only of digits scans the linked table instead of
-  using its index (`src/cli/set_relations.cpp`).
+- The first start builds the tables and takes 1 to 3 minutes on Windows; later starts
+  took 8 to 10 seconds (Grimwood, 2026-12-25), mostly making every screen's controls.
 - The `V_*` tables are empty on purpose. They hold the reports' captions.
 
 ## Where it comes from
