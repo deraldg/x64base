@@ -35,7 +35,7 @@ table on no tab or a child its master does not declare.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import uidef
+import erp_pages
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Cascade's declared relations, from its own DDL schema (schema_json_v1
@@ -252,73 +252,15 @@ def check_reach(rels):
 def main(stem):
     rels = declared_relations(TABLES)
     check_reach(rels)
-    out = [{'RECKIND': 'DOC', 'OBJID': 'DOC', 'PROVENANCE': 'authored',
-            'SOURCE': SOURCE,
-            'PROPS': uidef.props([('SourceFile', '"CASCADE ERP APP"')])}]
-
-    def obj(oid, parent, kind, ordinal, flow='', binding='', pairs=(), origin=()):
-        out.append({'RECKIND': 'OBJ', 'OBJID': oid, 'PARENT': parent, 'KIND': kind,
-                    'ORDINAL': ordinal, 'FLOW': flow, 'BINDING': binding,
-                    'PROVENANCE': 'authored', 'PROPS': uidef.props(list(pairs))})
-        if origin:
-            out[-1]['ORIGIN'] = uidef.props(list(origin))
-
-    def grid(oid, parent, ordinal, table, title, rows, weight, editable=False, view=''):
-        obj(oid, parent, 'grid', ordinal, binding='%s.*' % alias(table),
-            pairs=[('Caption', '"%s"' % title), ('RowLimit', str(rows)),
-                   ('Order', '"physical"'),
-                   ('ReadOnly', '.F.' if editable else '.T.'),
-                   ('Weight', str(weight)), ('Fill', '.T.')] +
-                  ([('View', '"%s"' % view)] if view else []))
-
-    obj('F1', '', 'form', 1, flow='column',
-        pairs=[('Caption', '"Cascade Precision Mfg"')],
-        origin=[('ORIGIN_WIDTH', '1280'), ('ORIGIN_HEIGHT', '760'), ('ORIGIN_SCALE', 'px')])
-    obj('PS', 'F1', 'pageset', 1, pairs=[('Weight', '1'), ('Fill', '.T.')])
-
-    for m, (mod, tabs) in enumerate(MODULES, 1):
-        mp = 'M%d' % m
-        page = screen_id(mod)
-        obj(page, 'PS', 'page', m, flow='column', pairs=[('Caption', '"%s"' % mod)])
-        obj(mp + 'S', page, 'pageset', 1, pairs=[('Weight', '1'), ('Fill', '.T.')])
-        for t, tab in enumerate(tabs, 1):
-            master, children = tab
-            title = caption(master)
-            tp = '%sT%d' % (mp, t)
-            tab_page = screen_id(master)
-            obj(tab_page, mp + 'S', 'page', t, flow='column', pairs=[('Caption', '"%s"' % title)])
-            grid(tp + 'G0', tab_page, 1, master, caption(master), 100, 3,
-                 editable=(mod, master) in EDITABLE)
-            # Children as tabs below the master (a wxListCtrl sizes to its
-            # columns, so three side by side overlapped -- measured 2026-12-17).
-            # The generator's drill scope is page ancestry, so a child on a
-            # sub-tab still follows the master's clicked row.
-            if children:
-                obj(tp + 'C', tab_page, 'pageset', 2, pairs=[('Weight', '2'), ('Fill', '.T.')])
-                for k, c in enumerate(children, 1):
-                    cp = child_id(master, c)
-                    obj(cp, tp + 'C', 'page', k, flow='column',
-                        pairs=[('Caption', '"%s"' % caption(c))])
-                    grid('%sG%d' % (tp, k), cp, 1, c, caption(c), 50, 1)
-
-    rp = 'M%d' % (len(MODULES) + 1)
-    obj(screen_id('Reports'), 'PS', 'page', len(MODULES) + 1, flow='column', pairs=[('Caption', '"Reports"')])
-    obj(rp + 'S', screen_id('Reports'), 'pageset', 1, pairs=[('Weight', '1'), ('Fill', '.T.')])
-    for t, v in enumerate(REPORTS, 1):
-        tp = '%sT%d' % (rp, t)
-        obj(screen_id(v), rp + 'S', 'page', t, flow='column', pairs=[
-            ('Caption', '"%s%s"' % (caption(v), '' if v in VIEWS else ' (saved copy)'))])
-        if v not in VIEWS:
-            obj(tp + 'L', screen_id(v), 'label', 1, pairs=[
-                ('Caption', '"Saved copy, made when the database was built. Your changes do not show here."')])
-        grid(tp + 'G0', screen_id(v), 2, v, caption(v), 200, 1, view=v if v in VIEWS else '')
-
-    obj('B1', 'F1', 'statusbar', 2, pairs=[('Shows', '"rows limit order root recno status"')])
-
-    nrec, rlen, hlen = uidef.write(stem + '.DBF', stem + '.FPT', out)
-    print("%s.DBF records=%d rlen=%d hlen=%d" % (stem, nrec, rlen, hlen))
-    print("  conformance findings:", uidef.validate(out) or "none")
-    return out
+    pages = [erp_pages.Page(screen_id(mod), mod, [
+        erp_pages.Tab(screen_id(master), caption(master), alias(master),
+                      [erp_pages.Child(child_id(master, c), caption(c), alias(c)) for c in children],
+                      editable=(mod, master) in EDITABLE)
+        for master, children in tabs]) for mod, tabs in MODULES]
+    reports = erp_pages.Page(screen_id('Reports'), 'Reports', [
+        erp_pages.Report(screen_id(v), caption(v), alias(v), view=v if v in VIEWS else '')
+        for v in REPORTS])
+    return erp_pages.write(stem, 'Cascade Precision Mfg', 'CASCADE ERP APP', SOURCE, pages, reports)
 
 
 if __name__ == '__main__':

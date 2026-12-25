@@ -20,7 +20,7 @@
 // root (dottalkpp/data) and use "/". Columns, all character:
 //   App_ID        the name the launcher takes, such as students
 //   Title         the window's title        About     a line for Help, About
-//   Program       cascade_app: its designed screens are compiled into it
+//   Program       cascade_app, sap_app: its designed screens are compiled into it
 //                 foxpro_app: its window is the FoxPro form STUDENTS.SCX, imported
 //                 house_app: every screen is made from a table's description
 //   Folder        the app's own folder: its menu (menu/) and its data copy (data/)
@@ -60,6 +60,9 @@ const App* find(const Apps& apps, const std::string& id);
 
 // The columns by their own names, in table order, for a launcher to read.
 std::vector<std::pair<std::string, std::string>> columns(const App& app);
+
+// Has this program designed screens, so that open.screen can open one?
+bool has_screens(const std::string& program);
 
 // The names in Table_List.
 std::vector<std::string> table_list(const App& app);

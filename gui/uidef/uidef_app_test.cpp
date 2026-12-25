@@ -43,11 +43,14 @@ int main() {
     check(foxpro && foxpro->program == "foxpro_app" && foxpro->folder == students->folder && foxpro->first_action.empty(),
           "the FoxPro form is a row, over the student app's records");
 
+    const App* sap = uidef::app::find(apps, "sap");
+    check(sap && uidef::app::has_screens(sap->program) && sap->first_action == "open.screen", "the pseudo-SAP app is a row, with designed screens");
+
     const uidef::menu::Known known{{"open.table", [](const std::string& t) {
         return t == "STUDENTS" ? std::string() : "there is no table \"" + t + "\".";
     }}, {"open.screen", {}}};
     check(uidef::app::problems(*students, known).empty() && uidef::app::problems(*cascade, known).empty() &&
-          foxpro && uidef::app::problems(*foxpro, known).empty(), "nothing is wrong with any of them");
+          sap && uidef::app::problems(*sap, known).empty() && foxpro && uidef::app::problems(*foxpro, known).empty(), "nothing is wrong with any of them");
     const auto said = [&](auto change) {
         App a = *students;
         change(a);

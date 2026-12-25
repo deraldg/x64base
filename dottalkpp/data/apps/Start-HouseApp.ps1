@@ -176,7 +176,11 @@ if (-not (Test-Path -LiteralPath $dbfDir)) {
         $lines = @("SET PATH DBF $dbfDir", "SET PATH INDEXES $dbfDir", "SET PATH LMDB $dataDir", "SET PATH TMP $dbfDir",
                    "DOTSCRIPT $($row.Folder)/tables/$($buildTables.Name)")   # from the data root, where datarun runs it
         & (Join-Path $repo 'datarun.ps1') -CommandLines $lines *> $tablesLog
-        foreach ($t in $listed) {
+        # Every table the row lists, or every one that has a definition.
+        $made = if ($listed.Count) { $listed } else {
+            Get-ChildItem -LiteralPath (Join-Path $appDir 'tables') -Filter '*.schema.json' | ForEach-Object { $_.Name -replace '\.schema\.json$', '' }
+        }
+        foreach ($t in $made) {
             if (-not (Test-Path -LiteralPath (Join-Path $dbfDir "$t.dbf"))) { Write-Warning "$t was not built. See $tablesLog" }
         }
         Set-Content -LiteralPath $stampFile -Value $stamp

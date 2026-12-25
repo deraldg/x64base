@@ -1256,7 +1256,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
     src = head + [''] + pre + dialogs + [
            'class App : public wxApp { public: bool OnInit() override {'] + (
            ['  uidef::grid::set_host({%s, &uidef_host_dress});   // DQ-0128: message title, dialog text size'
-            % (cstr(host_title) if record_boxes else '"Cascade"')]
+            % cstr(host_title)]
            if will_bind else []) + (
            ['  static const std::vector<std::vector<std::string>> DOMAINS = {%s};'
             % ', '.join('{%s}' % ', '.join('"%s"' % a for a in d) for d in doms)]

@@ -313,7 +313,7 @@ if(UIDEF_BUILD_WORKBENCH)
   add_custom_command(OUTPUT "${_casc_doc}"
     COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/author_cascade.py" CASCADEAPP
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
-    DEPENDS author_cascade.py uidef.py
+    DEPENDS author_cascade.py erp_pages.py uidef.py
             "${DOTTALK_ROOT}/dottalkpp/data/systems/cascade_erp/scripts/cascade_erp_views.dts"   # the live reports
     COMMENT "UIDEF: authoring the Cascade sample app")
   add_custom_command(OUTPUT "${_casc_cpp}"
@@ -380,10 +380,43 @@ if(UIDEF_BUILD_WORKBENCH)
             "${_casc_doc}" "${_casc_screens}"
     DEPENDS "${_casc_doc}" uidef_screens.py manifest.py
     COMMENT "UIDEF: listing the Cascade sample app's screens")
-  add_executable(house_app_check uidef_app_check.cpp uidef_app.cpp uidef_menu_rules.cpp uidef_rows.cpp "${_casc_screens}")
+
+  # The pseudo-SAP sample app (owner 2026-12-25): the Cascade app's layout
+  # (erp_pages.py) over the S/4-style tables, and the list of its screens.
+  set(_sap_scripts "${DOTTALK_ROOT}/dottalkpp/data/systems/s4style_erp/scripts")
+  set(_sap_doc "${CMAKE_CURRENT_BINARY_DIR}/SAPAPP.DBF")
+  set(_sap_cpp "${CMAKE_CURRENT_BINARY_DIR}/SAPAPP_edit_ui.cpp")
+  set(_sap_screens "${CMAKE_CURRENT_BINARY_DIR}/SAPAPP_screens.cpp")
+  add_custom_command(OUTPUT "${_sap_doc}"
+    COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/author_sap.py" SAPAPP
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    DEPENDS author_sap.py erp_pages.py uidef.py "${_sap_scripts}/s4style_schema.py" "${_sap_scripts}/s4style_reports.py"
+    COMMENT "UIDEF: authoring the pseudo-SAP sample app")
+  add_custom_command(OUTPUT "${_sap_cpp}"
+    COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/uidef_wx.py"
+            "${_sap_doc}" "${_sap_cpp}" --stream --edit
+    DEPENDS "${_sap_doc}" uidef_wx.py uidef.py manifest.py
+    COMMENT "UIDEF: generating the pseudo-SAP sample app (editing)")
+  add_custom_command(OUTPUT "${_sap_screens}"
+    COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/uidef_screens.py"
+            "${_sap_doc}" "${_sap_screens}" uidef_sap_screens
+    DEPENDS "${_sap_doc}" uidef_screens.py manifest.py
+    COMMENT "UIDEF: listing the pseudo-SAP sample app's screens")
+  add_executable(sap_app WIN32 "${_sap_cpp}" wx_host.cpp uidef_grid.cpp uidef_data_local.cpp uidef_data_server.cpp
+    ui_text_settings.cpp uidef_form.cpp uidef_record.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_app.cpp uidef_rows.cpp)
+  target_compile_definitions(sap_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1 UIDEF_DEFAULT_FORM=1 UIDEF_MENU_TABLE=1)
+  target_include_directories(sap_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${DOTTALK_ROOT}/src/gui/wx/res")
+  target_link_libraries(sap_app PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
+  if(WIN32)
+    target_link_libraries(sap_app PRIVATE ws2_32)
+    target_sources(sap_app PRIVATE "${DOTTALK_ROOT}/src/gui/wx/res/x64base.rc" "${CMAKE_CURRENT_SOURCE_DIR}/house_dpi_aware.manifest")
+  endif()
+
+  add_executable(house_app_check uidef_app_check.cpp uidef_app.cpp uidef_menu_rules.cpp uidef_rows.cpp "${_casc_screens}" "${_sap_screens}")
   target_include_directories(house_app_check PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(house_app_check PRIVATE uidef_session dottalk_cli_runtime)
   add_dependencies(cascade_app house_app_check)   # one build gives both
+  add_dependencies(sap_app house_app_check)
 
   # Every app with no designed screens (GUI app harness step 3): one program,
   # and the app is a row of dottalkpp/data/apps/HOUSE_Apps.
@@ -525,10 +558,11 @@ if(UIDEF_BUILD_WORKBENCH)
   set_tests_properties(uidef_form_test PROPERTIES SKIP_RETURN_CODE 77)
   add_test(NAME uidef_menu_test COMMAND uidef_menu_test)
   add_test(NAME uidef_app_test COMMAND uidef_app_test)
-  foreach(_app cascade students foxpro)
+  foreach(_app cascade sap students foxpro)
     add_test(NAME house_app_check_${_app} COMMAND house_app_check
       "${DOTTALK_ROOT}/dottalkpp/data/apps/HOUSE_Apps.dbf" ${_app} --data "${DOTTALK_ROOT}/dottalkpp/data")
   endforeach()
+  add_test(NAME s4style_app_test COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/s4style_app_test.py")
   set_tests_properties(uidef_menu_test PROPERTIES SKIP_RETURN_CODE 77)
   add_test(NAME uidef_data_local_test COMMAND uidef_data_local_test)
   add_test(NAME uidef_provider_test COMMAND uidef_provider_test)
