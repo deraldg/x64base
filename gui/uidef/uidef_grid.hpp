@@ -122,6 +122,24 @@ bool make_all(wxWindow* top);
 // Before fill_start.
 void reread_on_show(wxListCtrl* grid);
 
+// This list's columns are as wide as what is in them, up to 48 characters
+// (the screen property Fit). Say it before the first fill().
+void fit_columns(wxListCtrl* grid);
+
+// While a program of the app changes the tables (uidef_work.cpp), no list is
+// read: hold(true) before Provider::step_aside(), hold(false) after come_back().
+// read_all_again() then reads what is on screen, with the same row selected, and
+// what is not when it is shown.
+void hold(bool on);
+void read_all_again();
+// A field of the row selected on screen in this window: of the list with the
+// focus, else of the first list that has such a field. False: there is none.
+bool selected_field(wxWindow* top, const std::string& field, std::string& value);
+// The list on screen (the one with the focus, else the first) as a web page to
+// print or keep, headed with its tab; empty when it has no rows. The cells as
+// shown, hidden fields left out.
+std::string list_page(wxWindow* top, const std::string& title, const std::string& foot);
+
 // Contract 4b(c): the status bar shows the grid the user is on. bind_status
 // registers a grid as one the status bar can follow; slot < 0 never reports.
 void bind_status(wxListCtrl* grid, Cursor& cursor, int slot);

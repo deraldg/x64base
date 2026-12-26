@@ -492,6 +492,12 @@ sections:
         path: ../house_app.run.ps1
         arguments: [sap]
         status: interactive
+      - id: launcher.boats_app
+        label: Oregon Rain Forest, the boat company's app (input forms and reports, edits a copy)
+        kind: powershell_launcher
+        path: ../house_app.run.ps1
+        arguments: [boats]
+        status: interactive
       - id: launcher.foxpro_form
         label: Students, a FoxPro form (a row in HOUSE_Apps, edits a copy)
         kind: powershell_launcher

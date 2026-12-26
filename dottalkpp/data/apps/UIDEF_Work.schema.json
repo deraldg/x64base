@@ -1,0 +1,19 @@
+{
+  "version": "1.0",
+  "name": "UIDEF_Work",
+  "table": "UIDEF_Work",
+  "encoding": "UTF-8",
+  "null_policy": "EMPTY_AS_NULL",
+  "fields": [
+    { "name": "Form_ID", "type": "C", "length": 24, "required": true },
+    { "name": "Ordinal", "type": "N", "length": 5, "decimals": 0, "required": true },
+    { "name": "Field",   "type": "C", "length": 20 },
+    { "name": "Caption", "type": "C", "length": 60 },
+    { "name": "Kind",    "type": "C", "length": 8 },
+    { "name": "Choices", "type": "C", "length": 24 },
+    { "name": "Take",    "type": "C", "length": 20 },
+    { "name": "Preset",  "type": "C", "length": 40 },
+    { "name": "Needed",  "type": "C", "length": 1 },
+    { "name": "Help",    "type": "C", "length": 250 }
+  ]
+}

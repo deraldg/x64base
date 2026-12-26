@@ -91,6 +91,15 @@ int main() {
     wrong("a layout that cannot be drawn", object("T", "P1", 3, "panel", "", "", "grid"), "FLOW grid");
     wrong("a box of a second table", object("DAY", "P1", 3, "text", "visits.day"), "DAY shows no data");
 
+    wrong("a button that does nothing", object("B", "P1", 3, "button", "", "Caption = Go"), "a button needs an Action");
+    wrong("a button with an action nobody has", object("B", "P1", 3, "button", "", "Action = file.burn"), "no action named file.burn");
+    {
+        auto more = good();
+        more.push_back(object("B", "P1", 3, "button", "", "Caption = Deliver\nAction = work.form\nTarget = DELIVER"));
+        const auto b = read(more);
+        check(b.problems.empty() && b.objects.at("B").prop("target") == "DELIVER", "a button with a menu row's action is drawn");
+    }
+
     auto rows = good();
     rows.push_back(object("G1", "P2", 9, "label"));
     check(read(rows).problems.size() == 1, "two rows with one OBJID");

@@ -814,6 +814,46 @@ in sections 9 and 15. The loop cannot buy wood for a new wooden boat. One builde
 **Credit.** The wooden boats, their fittings and their history are Derald's idea. Grok (xAI) found the page behind the 150 hours, the $15,000 comparison and the builder's plate (section 9 and
 "Who found what"). Claude (Anthropic) wrote the change, chose the made-up names, and made the other estimates. A web search found no real company called Aldervane, the wood supplier's name.
 
+## 29. The company's own app (2026-12-26, branch `claude/orf-app`)
+
+**Asked.** Derald: "all of this looks wonderful and instructional, what about the application itself, the input screens, and report screens?" Read as: a
+desktop app the company would work with, where an input screen does the work and a report is worked out from the tables. Start it with
+`.\house_app.run.ps1 boats`; `app/README.md` says how.
+
+**Made.**
+
+| Part | What |
+| --- | --- |
+| Input forms | 18: from New order to Take payment, and buying, bills, making for the shelf, the truck, printing |
+| Lists and reports | 45, each a question over the tables. Ten are reports, such as profit and loss, who owes us, and late boats |
+| Rules | The loop (section 14) does a boat's steps. `orf_office.py` is new: customers, purchases, bills, shelf runs, the truck |
+| The program | None of its own. `house_app` draws rows of tables, as it does for the student app. It learned three things that any app can use: buttons, input forms that do a step, and a list to print |
+
+**Decided, and why.** Claude decided these.
+
+- *A form does a step, it does not edit a table.* An order, a delivery and an invoice each change several tables by rules. The rules stay in the loop, so the app and the
+  command line cannot disagree.
+- *"Try it, save nothing" is on every form.* A learner can see what a step would book before booking it.
+- *The first page says what is next.* It lists the boats that are not finished and paid for, with the one step each is waiting for.
+- *It works on its own copy, dated from January 2, 2026.* The year 2025 stays as recorded.
+- *What each person earns is not in the app at all.* The two tables are left out of its copy, not only off its screens.
+
+**What went wrong.**
+
+- *Two reports took 6 seconds.* Each line of the profit report read the books again. They now read them three or four times in all, and take about 1.5 seconds.
+- *The same question gave whole numbers in SQLite and fractions in x64base,* where a whole number is divided by a whole number. The questions now say which they want.
+- *After a step, the form lost its place,* so the next step of the same boat had to be looked up again. It keeps the boat now.
+- *A boat in the middle of its build looks like a loss.* Its parts are a cost until it is finished, because the app has no month end. The report's heading says so.
+
+**Tested (Linux).** `gui/uidef/orf_app_test.py`: every one of 92 questions gives the same rows in x64base and SQLite, all 18 forms do their step on a fresh copy, seven wrong
+steps are refused, and afterwards the books add up to zero and the shelf matches its moves. The loop's own tests, 69 of 69 with the engine; the office's, 29 of 29; the 37 tests of the program that
+draws the apps. The order, build step, delivery and invoice were also done by hand on the screen. **Not run on Windows yet.**
+
+**Left open.** Wholesale and online orders can be read, not taken. Nobody is paid in 2026. One person at a time, not through the SQL server.
+
+**Credit.** The question is Derald's, and so are the words Erg, recipe and cookbook. "Traveler" is Claude's word, still to be confirmed. Claude (Anthropic) wrote the forms, the reports, the
+rules and the tests.
+
 ## Next
 
-Step 6: forecast tables for hulls made to stock. Step 7: screens that do the work through the loop; the ones for looking are in section 23. The six boats and the loop still have to run on Windows.
+Step 6: forecast tables for hulls made to stock. Step 7, screens that do the work, is section 29. The six boats, the loop and the app still have to run on Windows.

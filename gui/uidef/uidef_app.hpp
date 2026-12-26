@@ -37,6 +37,9 @@
 //                 (uidef_document.hpp); empty = none. For cascade_app it holds the
 //                 rows the program was made from, and the web page (gui/web) draws
 //                 them; house_app_check says when the two differ
+//   Work          the table of its work forms, in work/ of its Folder, beside the
+//                 program that does them, work.py (uidef_work.hpp); empty = none.
+//                 For house_app with Screens only
 //   First_Action, First_Target  what it opens first, in a menu row's words:
 //                 open.screen ITEMS, or open.table STUDENTS
 #pragma once
@@ -50,7 +53,7 @@ namespace uidef::app {
 
 struct App {
     std::string id, title, about, program, folder, tables, table_list, keys, indexes, captions, menu,
-        screens, first_action, first_target;
+        screens, work, first_action, first_target;
 };
 
 struct Apps {
@@ -69,6 +72,9 @@ std::vector<std::pair<std::string, std::string>> columns(const App& app);
 bool has_screens(const App& app);
 // Where the table of its designed screens is; empty when Screens is.
 std::string screens_path(const App& app, const std::string& data_root);
+
+// Where the table of its work forms is; empty when Work is.
+std::string work_path(const App& app, const std::string& data_root);
 
 // The names in Table_List.
 std::vector<std::string> table_list(const App& app);

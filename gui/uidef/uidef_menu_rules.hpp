@@ -53,7 +53,8 @@ struct Screen { std::string id, path; };
 int find_screen(const std::vector<Screen>& screens, const std::string& target);
 
 // Every action a house app has, and what its Target must name.
-enum class Takes { Nothing, Screen, Table };
+// Work: a form of the app's table of work forms (uidef_work.hpp).
+enum class Takes { Nothing, Screen, Table, Work };
 const std::map<std::string, Takes>& actions();
 
 // What is wrong with a target for an action the app has; empty = nothing.

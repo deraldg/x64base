@@ -299,6 +299,19 @@ int main() {
                 std::string value; char type = 0;
                 check(v->field_text("name", value, type) && value == "Renamed", "a field of the selected row reads by name");
             }
+            {   // a list that follows another one: FIELD = value, and nothing else
+                auto some = data.view("v_Some", "SELECT p.NUMBER, p.NAME FROM PEOPLE p WHERE p.NUMBER > 200", "PEOPLE", 0);
+                some->set_filter("NUMBER = 203");
+                const auto one = some->page(10);
+                std::string got = one.size() == 1 && one[0].values.size() == 2 ? one[0].values[1] : "?";
+                check(got.erase(got.find_last_not_of(' ') + 1) == "Person 203", "a view follows a row by FIELD = value: " + got);
+                some->set_filter("NUMBER = 7");
+                check(some->page(10).empty() && some->status(0).find("no rows") != std::string::npos, "none of its rows: said as no rows");
+                some->set_filter("NOPE = 7");
+                check(some->page(10).empty() && some->status(0).find("no column NOPE") != std::string::npos, "a column the view has not: said");
+                some->set_filter("NUMBER > 7");
+                check(some->page(10).empty() && some->status(0).find("only FIELD = value") != std::string::npos, "any other filter is refused");
+            }
             auto bad = data.view("v_Bad", "SELECT NOPE FROM PEOPLE", "PEOPLE", 0);
             const bool none = bad && bad->page(10).empty();
             const std::string why = bad ? bad->status(0) : "";

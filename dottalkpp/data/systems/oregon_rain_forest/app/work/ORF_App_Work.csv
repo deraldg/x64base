@@ -1,0 +1,77 @@
+Form_ID,Ordinal,Field,Caption,Kind,Choices,Take,Preset,Needed,Help
+NEWORDER,0,,New order,,,,Take the order,,Writes the order at today's prices. Nothing is promised to the shop until the deposit is in.
+NEWORDER,10,CUSTOMER,Customer,choice,C_CUSTOMERS,CUSTOMER,,Y,"Not in the list? Add them first, with New customer"
+NEWORDER,20,BOAT,Boat,choice,C_BOATS,,,Y,
+NEWORDER,30,OUTLET,Taken at,choice,C_OUTLETS,,,,Leave it empty for the counter of the plant that builds the boat
+NEWORDER,40,WANTED,Wanted by,date,,,,,Leave it empty for six weeks from now
+NEWORDER,50,TRAILER,With its trailer,check,,,,,
+NEWORDER,60,MOTOR,With its motor,check,,,,,
+NEWORDER,70,OPTION1,Option,choice,C_OPTIONS,,,,
+NEWORDER,80,OPTION2,Another option,choice,C_OPTIONS,,,,
+NEWORDER,90,GEAR,Gear,choice,C_GEAR,,,,
+NEWORDER,100,GEAR_QTY,How many,number,,,1,,
+NEWORDER,110,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+NEWCUSTOMER,0,,New customer,,,,Add the customer,,"Someone who buys direct. Wholesale customers need a credit check, which this app does not do."
+NEWCUSTOMER,10,NAME,Name,text,,,,Y,
+NEWCUSTOMER,20,STREET,Street,text,,,,Y,
+NEWCUSTOMER,30,CITY,City,text,,,,Y,
+NEWCUSTOMER,40,STATE,State,choice,C_STATES,,OR,Y,Where we have sales tax set up
+NEWCUSTOMER,50,ZIP,Zip code,text,,,,Y,
+NEWCUSTOMER,60,GUIDE,Is a fishing guide,check,,,,,
+DEPOSIT,0,,Take the deposit,,,,Take the deposit,,30 percent of the order goes into the bank. The company owes the customer a boat for it until the invoice.
+DEPOSIT,10,ORDER,Order,choice,C_DEPOSIT,SALESORDER,,Y,
+DEPOSIT,20,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+CHECK,0,,Are the parts there?,,,,Look,,"Compares what the order still needs with the shelf, less what other boats were promised. Changes nothing."
+CHECK,10,ORDER,Order,choice,C_UNSENT,SALESORDER,,Y,
+BUYMISSING,0,,Order the parts that are missing,,,,Order them,,"A purchase for each supplier, for what is short and not on its way yet."
+BUYMISSING,10,ORDER,For order,choice,C_UNSENT,SALESORDER,,Y,
+BUYMISSING,20,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+OPEN,0,,Open the traveler,,,,Open it,,Starts the boat: a copy of its recipe goes to the first Erg.
+OPEN,10,ORDER,Order,choice,C_OPEN,SALESORDER,,Y,
+OPEN,20,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+WORK,0,,Do the next step,,,,Report it done,,"Takes the step's parts off the shelf, and books the hours. The last step puts the boat on the shelf and gives it its hull number."
+WORK,10,RUN,Traveler,choice,C_RUNS,RUN,,Y,
+WORK,20,PERSON,Who did it,choice,C_CREW,,,,Leave it empty for whoever is signed off for that Erg
+WORK,30,MINUTES,Minutes it took,number,,,,,Leave it empty for the time in the recipe
+WORK,40,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+DELIVER,0,,Deliver the boat,,,,It is delivered,,The boat and all that goes with it leave the shelf.
+DELIVER,10,ORDER,Order,choice,C_DELIVER,SALESORDER,,Y,
+DELIVER,20,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+INVOICE,0,,Send the invoice,,,,Send it,,"Books the sale and the sales tax, and uses up the deposit. The invoice opens in your browser, to print."
+INVOICE,10,ORDER,Order,choice,C_INVOICE,SALESORDER,,Y,
+INVOICE,20,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+COLLECT,0,,Take the payment,,,,It is paid,,What is left on the invoice goes into the bank.
+COLLECT,10,ORDER,Order,choice,C_COLLECT,SALESORDER,,Y,
+COLLECT,20,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+MAKE,0,,Make something for the shelf,,,,Open its traveler,,"Hulls, seats, kits and options. A boat is made for an order."
+MAKE,10,BOM,What to make,choice,C_MAKE,BOM,,Y,
+MAKE,20,QTY,How many,number,,,1,Y,Hulls one at a time
+MAKE,30,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+TRUCK,0,,Send the truck to Portland,,,,Send it,,Medford makes the seats and options for both plants.
+TRUCK,10,PART1,What,choice,C_TRUCK,PART,,Y,
+TRUCK,20,QTY1,How many,number,,,1,Y,
+TRUCK,30,PART2,And,choice,C_TRUCK,,,,
+TRUCK,40,QTY2,How many,number,,,1,,
+TRUCK,50,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+BUY,0,,Order parts,,,,Order them,,"A purchase for each supplier, at the price they offer."
+BUY,10,PLANT,For the plant in,choice,C_PLANTS,PLANT,1000,Y,
+BUY,20,PART1,Part,choice,C_BUYABLE,PART,,Y,
+BUY,30,QTY1,How many,number,,,,Y,In the unit beside the part
+BUY,40,PART2,Another part,choice,C_BUYABLE,,,,
+BUY,50,QTY2,How many,number,,,,,
+BUY,60,PART3,Another part,choice,C_BUYABLE,,,,
+BUY,70,QTY3,How many,number,,,,,
+BUY,80,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+ARRIVED,0,,Parts arrived,,,,They are here,,"The whole purchase goes on the shelf. We owe the supplier for it, though the bill comes later."
+ARRIVED,10,PURCHASE,Purchase,choice,C_ARRIVE,PURCHASE,,Y,
+ARRIVED,20,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+BILL,0,,The bill came,,,,Book it,,"For what arrived, at the price agreed."
+BILL,10,PURCHASE,Purchase,choice,C_BILL,PURCHASE,,Y,
+BILL,20,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+PAYBILL,0,,Pay a bill,,,,Pay it,,The money leaves the bank.
+PAYBILL,10,BILL,Bill,choice,C_PAY,BILL,,Y,
+PAYBILL,20,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+PAPER,0,,Print an invoice,,,,Show it,,"Opens the invoice in your browser, to print. Changes nothing."
+PAPER,10,INVOICE,Invoice,choice,C_PAPER,INVOICE,,Y,
+TRAVELER,0,,Print a traveler,,,,Show it,,The paper that goes through the shop with the job. Opens in your browser. Changes nothing.
+TRAVELER,10,RUN,Traveler,choice,C_RUNS,RUN,,Y,
