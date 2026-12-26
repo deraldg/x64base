@@ -311,5 +311,5 @@ DQ-0337,Cascade's designed screens as table rows and drawn read-only on the web 
 DQ-0338,A log of speed changes (SYSTIMING) and a benchmark recipe for the SQL server,feature,AIF-207,P2,S,,done,claude,,,2026-12-25,PR 980,"Windows check Check-TIMINGLOG passed on Grimwood, 7 of 7 (BBS post 1385)",
 DQ-0339,SQL server: look the field rules up once per query instead of once per column,perf,AIF-201,P2,S,,done,claude,,,2026-12-25,PR 984,Live and timed on Grimwood 2026-12-25 PT,
 DQ-0340,SQL server on Windows: find why the live server takes twice as long as a scratch copy,perf,AIF-207,P2,S,,open,,,,2026-12-26,PR 992,,
-DQ-0341,SQL server: keep the captions table in memory until it changes,perf,AIF-201,P2,S,,done,,,,2026-12-26,PR 993,PR 1007 merged 2026-12-26 PT,
-DQ-0342,Merge checks: a check that hangs is stopped and reported instead of blocking the queue,fix,AIF-183,P1,S,,open,,,,2026-12-26,PR 1006,,
+DQ-0341,SQL server: keep the captions table in memory until it changes,perf,AIF-201,P2,S,,done,claude,,,2026-12-26,PR 993,PR 993 live on Grimwood 2026-12-26 PT: one row 48.5 to 17.8 ms; an order click 201 to 67 ms (PR 1007),
+DQ-0342,Merge checks: a check that hangs is stopped and reported instead of blocking the queue,fix,AIF-183,P1,S,,done,claude,,,2026-12-26,PR 1006,The runner on Grimwood posts results again since 2026-12-26 7:54 AM PT (BBS post 1390 on),
