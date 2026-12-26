@@ -7,19 +7,17 @@
 # lane: AIF-120
 # owner: member.derald
 # status: experimental
-"""The screens, menu and input forms of the boat company's app, as rows. orf_app.py writes them.
+"""The screens, menu and input forms of the boat company's app, as rows. orf_app.py writes them, with the kit's app_maker.py.
 
 The words people read are all here and in orf_app_reports.py. The rows' columns are explained in
 dottalkpp/data/apps/README.md (screens and menu) and gui/uidef/uidef_work.hpp (input forms).
 """
 from __future__ import annotations
 
-from orf_app_reports import CHOICES, LISTS, PARTLY
+import orf_schema  # noqa: F401  (puts the kit on the path)
+from company_kit.app_maker import TIES  # noqa: F401  (the boats need no other)
 
 TITLE = "Oregon Rain Forest LLC, small boats for Oregon's waters (a made-up company)"
-MENU, SCREENS, WORK = "ORF_App_Menu", "ORF_App_Screens", "ORF_App_Work"
-MENU_SCHEMA, SCREEN_SCHEMA, WORK_SCHEMA = "systems/s4style_erp/app/menu/SAP_App_Menu.schema.json", "apps/UIDEF_Screen.schema.json", "apps/UIDEF_Work.schema.json"
-TABLES = [("screens", SCREENS, SCREEN_SCHEMA), ("menu", MENU, MENU_SCHEMA), ("work", WORK, WORK_SCHEMA)]
 
 # ------------------------------------------------------------------ the pages
 # (id, tab, list, buttons, [(id, tab, list below)]). A list starting V_ or R_ is one of orf_app_reports.py; any other is a table,
@@ -63,10 +61,6 @@ SECTIONS = [
         ("RP_GUESS", "Forecast and orders", "R_GUESS", [], []),
         ("RP_ERGS", "Hours by Erg", "R_ERGS", [], [])]),
 ]
-# which field ties a list to the one above it
-TIES = {"SALESORDER": ["V_ORDER_LINES", "V_ORDER_STEPS", "V_ORDER_PARTS", "V_ORDER_BOOKS"], "CUSTOMER": ["V_THEIR_ORDERS"], "ERG": ["V_WAITING"],
-        "RUN": ["V_RUN_STEPS", "V_RUN_PARTS"], "BOM": ["V_BOM_STEPS", "V_BOM_PARTS"], "PART": ["V_MOVES", "V_OFFERS"], "PURCHASE": ["V_PURCHASE_LINES"],
-        "SUPPLIER": ["V_THEY_SELL", "V_THEIR_PURCHASES"], "ENTRY": ["V_ENTRY_LINES"], "ACCOUNT": ["V_ACCOUNT_LINES"], "PERSON": ["V_THEIR_WORK", "V_SKILLS", "V_TIME"]}
 
 # ------------------------------------------------------------------ the input forms
 # id: (title, button on the form, button on a page, what it does, [(field, caption, kind, choices, take, preset, needed, help)])
@@ -117,125 +111,9 @@ FORMS = {
 }
 
 
-# ------------------------------------------------------------------ as rows
-def is_view(name):
-    return name.startswith(("V_", "R_"))
-
-
-def every_page():
-    yield TODAY
-    for _id, _caption, pages in SECTIONS:
-        yield from pages
-
-
-def props(*pairs):
-    return "\n".join(f"{k} = {v}" for k, v in pairs)
-
-
-def screens(tables):
-    """The rows of the table of screens: one for the document, then one for each part."""
-    head = ["RECKIND", "OBJID", "PARENT", "ORDINAL", "TABORDINAL", "SPAN", "KIND", "FLOW", "BINDING", "FONTREF", "PROVENANCE", "PROPS", "ORIGIN", "HANDLERS", "SOURCE", "NOTES"]
-    rows, used, ties = [], [], []
-    for _id, _tab, main, _b, below in every_page():
-        used += [main] + [x[2] for x in below]
-        ties += [(main, x[2], next(f for f, lists in TIES.items() if x[2] in lists)) for x in below]
-    used, sql = list(dict.fromkeys(used + tables)), {r["name"]: r["sql"] for r in LISTS}
-    # every table is opened, because a question reads only open ones
-    source = [f"Alias = {u.lower()}\nTable = {u}.dbf" for u in used] + [f"Relation = {p.lower()} -> {c.lower()} ON {f}" for p, c, f in dict.fromkeys(ties)]
-    source += [f"View = {n} AS {s}" for n, s in [*PARTLY.items(), *((u, sql[u]) for u in used if is_view(u)), *CHOICES.items()]]
-    rows.append(dict(RECKIND="DOC", OBJID="DOC", PROVENANCE="authored", SOURCE="\n".join(source), PROPS=props(("SourceFile", '"orf_app_design.py"'))))
-
-    def obj(oid, parent, kind, ordinal, flow="", binding="", pairs=(), origin=""):
-        rows.append(dict(RECKIND="OBJ", OBJID=oid, PARENT=parent, KIND=kind, ORDINAL=ordinal, FLOW=flow, BINDING=binding, PROVENANCE="authored", PROPS=props(*pairs), ORIGIN=origin))
-
-    def grid(oid, parent, ordinal, name, caption, weight):
-        obj(oid, parent, "grid", ordinal, binding=name.lower() + ".*", pairs=[
-            ("Caption", f'"{caption}"'), ("RowLimit", 200), ("Order", '"physical"'), ("ReadOnly", ".T." if is_view(name) else ".F."), ("Weight", weight), ("Fill", ".T."), ("Fit", ".T."),
-            *([("View", f'"{name}"')] if is_view(name) else [])])
-
-    def page(n, parent, at, what):
-        oid, tab, main, buttons, below = what
-        g = f"G{n}"
-        obj(oid, parent, "page", at, "column", pairs=[("Caption", f'"{tab}"')])
-        desc = next((r["desc"] for r in LISTS if r["name"] == main), "Change a value in the row below the list, then Commit edits")
-        obj(g + "L", oid, "label", 1, pairs=[("Caption", f'"{desc}"')])
-        if buttons:
-            obj(g + "B", oid, "panel", 2, "row")
-            for i, b in enumerate(buttons, 1):
-                obj(f"{g}B{i}", g + "B", "button", i, pairs=[("Caption", f'"{FORMS[b][2]}"'), ("Action", "work.form"), ("Target", b), ("Message", f'"{FORMS[b][3]}"')])
-        grid(g, oid, 3, main, tab, 3)
-        if below:
-            obj(g + "S", oid, "pageset", 4, pairs=[("Weight", 2), ("Fill", ".T.")])
-            for i, (cid, ctab, name) in enumerate(below, 1):
-                obj(cid, g + "S", "page", i, "column", pairs=[("Caption", f'"{ctab}"')])
-                grid(f"{g}G{i}", cid, 1, name, ctab, 1)
-
-    obj("F1", "", "form", 1, "column", pairs=[("Caption", f'"{TITLE}"')], origin=props(("ORIGIN_WIDTH", 1280), ("ORIGIN_HEIGHT", 760), ("ORIGIN_SCALE", "px")))
-    obj("PS", "F1", "pageset", 1, pairs=[("Weight", 1), ("Fill", ".T.")])
-    page(1, "PS", 1, TODAY)
-    n = 1
-    for s, (sid, caption, pages) in enumerate(SECTIONS, 2):
-        obj(sid, "PS", "page", s, "column", pairs=[("Caption", f'"{caption}"')])
-        obj(f"S{s}", sid, "pageset", 1, pairs=[("Weight", 1), ("Fill", ".T.")])
-        for i, p in enumerate(pages, 1):
-            n += 1
-            page(n, f"S{s}", i, p)
-    obj("B1", "F1", "statusbar", 2, pairs=[("Shows", '"rows limit order root recno status"')])
-    return head, [[r.get(h, "") for h in head] for r in rows]
-
-
-def menu():
-    head = ["Menu_ID", "Parent_ID", "Ordinal", "Caption", "Shortcut", "Action", "Target", "Message"]
-    line = ("-", "", "", "", "")
-    do = lambda form, key="": (FORMS[form][0].replace("?", "") + "...", key, "work.form", form, FORMS[form][3][:120])  # noqa: E731
-    go = lambda page, key="": (page[1], key, "open.screen", page[0], next((r["desc"] for r in LISTS if len(page) > 3 and r["name"] == page[2]), "")[:120])  # noqa: E731
-    menus = [
-        ("&File", [("&Print this list", "Ctrl+P", "file.print_list", "", "Opens the list on screen in your browser, to print"), line,
-                   ("&Commit edits", "Ctrl+S", "row.commit", "", "Write the changes you made in this list"),
-                   ("&Roll back edits", "", "row.rollback", "", "Drop the changes you made in this list"), line,
-                   ("&Open table...", "Ctrl+O", "file.open_table", "", "Open any table of the company"), line, ("E&xit", "Alt+F4", "file.exit", "", "Close the app")]),
-        ("&Edit", [("&Copy row", "Ctrl+C", "edit.copy", "", "Copy the selected row to the clipboard"), ("&Edit value...", "", "row.edit", "", "Change one value in the selected row (F2)")]),
+def menus(do, line):
+    """The company's own menus, between Edit and Go to. do(form, shortcut key) is a line of a menu."""
+    return [
         ("&Sell", [do("NEWORDER", "Ctrl+N"), do("NEWCUSTOMER"), line, do("DEPOSIT"), do("DELIVER"), do("INVOICE"), do("COLLECT"), line, do("PAPER")]),
         ("S&hop", [do("CHECK"), do("OPEN"), do("WORK", "Ctrl+W"), line, do("MAKE"), do("TRUCK"), line, do("TRAVELER")]),
-        ("&Buy", [do("BUY"), do("BUYMISSING"), do("ARRIVED"), line, do("BILL"), do("PAYBILL")]),
-        ("&Go to", [go(TODAY, "Ctrl+1")] + [go((s[0], s[1]), f"Ctrl+{i}") for i, s in enumerate(SECTIONS, 2)]),
-        ("&Reports", [go(p) for p in SECTIONS[-1][2]]),
-        ("&View", [("&Larger text", "Ctrl+=", "view.text_larger", "", "Make the letters larger"), ("&Smaller text", "Ctrl+-", "view.text_smaller", "", "Make the letters smaller"),
-                   ("&Normal text size", "Ctrl+0", "view.text_normal", "", "Back to the computer's own size")]),
-        ("He&lp", [("About this &menu", "", "help.menu", "", "Where this menu is kept and how to change it"), ("&About this app", "", "help.about", "", "What this app is, and the version of the engine")]),
-    ]
-    rows = []
-    for m, (caption, items) in enumerate(menus, 1):
-        rows.append([m, 0, m * 10, caption, "", "", "", ""])
-        rows += [[m * 100 + i, m, i * 10, *item] for i, item in enumerate(items, 1)]
-    return head, rows
-
-
-def work():
-    head = ["Form_ID", "Ordinal", "Field", "Caption", "Kind", "Choices", "Take", "Preset", "Needed", "Help"]
-    rows = []
-    for fid, (title, button, _short, about, fields) in FORMS.items():
-        rows.append([fid, 0, "", title, "", "", "", button, "", about])
-        rows += [[fid, i * 10, *f] for i, f in enumerate(fields, 1)]
-    return head, rows
-
-
-def check(tables):
-    """Stop on a slip that the app would only show as an empty list."""
-    lists, by = {r["name"]: r for r in LISTS}, []
-    ids = [s[0] for s in SECTIONS]
-    for oid, tab, main, buttons, below in every_page():
-        ids += [oid] + [b[0] for b in below]
-        by += [b for b in buttons if b not in FORMS]
-        for name in [main] + [b[2] for b in below]:
-            by += [] if name in lists or name in tables else [name]
-        for _c, _t, name in below:
-            tie = next((f for f, group in TIES.items() if name in group), None)
-            for n in (main, name):
-                if n in lists and tie not in [c[0] for c in lists[n]["cols"]]:
-                    by.append(f"{n} has no {tie}")
-    by += [i for i in ids if len(i) > 12 or ids.count(i) > 1]
-    by += [f"{fid}: {f[3]}" for fid, form in FORMS.items() for f in form[4] if f[2] == "choice" and f[3] not in CHOICES]
-    by += [n for n in lists if n not in [x for p in every_page() for x in (p[2], *(b[2] for b in p[4]))]]
-    if by:
-        raise SystemExit("STOP: " + "; ".join(map(str, by)))
+        ("&Buy", [do("BUY"), do("BUYMISSING"), do("ARRIVED"), line, do("BILL"), do("PAYBILL")])]

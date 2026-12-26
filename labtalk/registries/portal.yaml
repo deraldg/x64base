@@ -498,6 +498,12 @@ sections:
         path: ../house_app.run.ps1
         arguments: [boats]
         status: interactive
+      - id: launcher.creamery_app
+        label: Long Tom Creamery's app (milk, vats, lab, stores; input forms and reports, edits a copy)
+        kind: powershell_launcher
+        path: ../house_app.run.ps1
+        arguments: [creamery]
+        status: interactive
       - id: launcher.foxpro_form
         label: Students, a FoxPro form (a row in HOUSE_Apps, edits a copy)
         kind: powershell_launcher

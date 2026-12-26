@@ -39,8 +39,8 @@ systems:       # each sample company has a row in test_schemas.yaml or HOUSE_App
 
   - id: inventory.system.long_tom_creamery
     name: Long Tom Creamery
-    what: "A made-up yogurt creamery near Eugene with a year of business data: goods that spoil, milk that comes on fixed days, and batches to trace."
-    state: in progress, one product and one year; moves to test_schemas.yaml when the company is finished
+    what: "A made-up yogurt creamery near Eugene with a year of business data: goods that spoil, milk that comes on fixed days, and batches to trace. Has a desktop app and four lessons."
+    state: in progress, all products and one year; moves to test_schemas.yaml when the company is finished
     path: dottalkpp/data/systems/long_tom_creamery
 
 outside:
