@@ -305,3 +305,8 @@ DQ-0331,"A long 'a' + CHR(13) + 'b' + ... expression costs time in the square of
 DQ-0332,Release ODBC driver 0.3.14: reads and writes tables that use the key counter,fix,AIF-177,P1,S,,done,claude,,,2026-12-25,bindings/odbc/RELEASE_NOTES.md,Released 2026-12-25 PT: tags odbc-v0.3.14-nolmdb and odbc-v0.3.14-lmdb; installed and checked on Grimwood,
 DQ-0333,"Keep the next number of a one-field x64 primary key in the table header, as VFP's AUTOINC does, instead of scanning the table on every append",feature,AIF-156,P3,M,,done,claude,,,2026-12-24,PR 950,"Owner asked for the row 2026-12-24 PT; built as AUTOINC step A1 (PR 950, tests first in PR 945). Steps A2 to A4 are in that plan. Windows check Check-AUTOINC1 passed on Grimwood, 12 of 12 (BBS post 1278)",
 DQ-0334,Name the Orchestrator role and the owner's four roles in the glossary and roles page,doc,AIF-058,P3,S,,done,claude,,,2026-12-25,PR 967,,
+DQ-0335,Routine merges reach the owner only in batches; urgent ones go direct,doc,AIF-082,P2,S,,done,claude,,,2026-12-25,PR 973,,
+DQ-0336,SQL server sends each answer at once instead of waiting 40 ms for an acknowledgement,perf,AIF-196,P2,S,,open,,,,2026-12-25,PR 976,,
+DQ-0337,Cascade's designed screens as table rows and drawn read-only on the web page,feature,AIF-201,P2,M,,open,,,,2026-12-25,PR 977,,
+DQ-0338,A log of speed changes (SYSTIMING) and a benchmark recipe for the SQL server,feature,AIF-207,P2,S,,open,,,,2026-12-25,PR 980,,
+DQ-0339,SQL server: look the field rules up once per query instead of once per column,perf,AIF-201,P2,S,,open,,,,2026-12-25,PR 984,,
