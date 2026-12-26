@@ -141,6 +141,7 @@ OWN = [
     ("R41 bills not paid yet at year end, by supplier",
      "SELECT s.NAME, b.BILL, b.DAY, l.AMOUNT FROM ENTRY_LINES AS l JOIN BILLS AS b ON b.BILL = l.BILL JOIN SUPPLIERS AS s ON s.SUPPLIER = b.SUPPLIER "
      "WHERE l.SETTLED_BY IS NULL"),
+    ("R43 the company, and how its hull numbers start", "SELECT NAME, CITY, STATE, MONEY, HULLCODE FROM COMPANY"),
     ("R42 what settled each invoice, and when",
      "SELECT i.INVOICE, l.AMOUNT, e.KIND, e.DAY FROM INVOICES AS i JOIN ENTRY_LINES AS l ON l.ENTRY = i.INVOICE JOIN ENTRIES AS e ON e.ENTRY = l.SETTLED_BY"),
 ]

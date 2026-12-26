@@ -1,54 +1,29 @@
 {
   "source": "sqlite/s4style_erp.sqlite",
-  "source_sha256": "6ea3c014557204472f0d8af2d45af08e4aaa5314a888176aa7e65061beeaffd1",
+  "source_sha256": "9142a6ba88fcc0090ce8e53125de2a8c4a67020425a738901f0028c7e88d00eb",
   "generator": {
     "company": "Oregon Rain Forest LLC",
     "generator": "generate_orf.py",
-    "generator_version": "2.7",
+    "generator_version": "2.8",
     "seed": "1959",
     "sf": "1",
     "sqlite_version": "3.55.0",
     "year": "2025"
   },
   "tables": {
-    "T001": {
+    "COMPANY": {
       "rows": 1,
-      "module": "ORG",
+      "module": "FI",
       "kind": "config",
       "primary_key": [
-        "BUKRS"
+        "NAME"
       ],
       "foreign_keys": [],
       "tags": [
-        "BUKRS"
+        "NAME"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "27f319ff2f40d6ed09ff7e79364bdb5958da8564f2042b7d2a346c8fdd6af937"
-    },
-    "TVKO": {
-      "rows": 1,
-      "module": "ORG",
-      "kind": "config",
-      "primary_key": [
-        "VKORG"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "BUKRS"
-          ],
-          "parent": "T001",
-          "to": [
-            "BUKRS"
-          ]
-        }
-      ],
-      "tags": [
-        "VKORG",
-        "BUKRS"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "5deb5acffc95feb879e76513bc54e33298c1575e076eb5db4173d922f391f6d6"
+      "feed_sha256": "c4fecc24d0be941bc903269ec8848d94ee0b1e938ed0b9ced8b9d074547edad3"
     },
     "ACCOUNTS": {
       "rows": 39,
@@ -1287,5 +1262,5 @@
       "feed_sha256": "503f229e5d9a0ea7a088e458eb6b5cefdfe6b480e29c453f63d96aa9db040dc8"
     }
   },
-  "feeds_sha256": "6a00e2724f3ed9bd0dfebc301ceddb35c9219ed8ad772640453181ceef9cef6e"
+  "feeds_sha256": "36123ae82dc5227ef1b7d98ebb2fbbca2b899fbb5682f60b99642c6d00a1a1e5"
 }
