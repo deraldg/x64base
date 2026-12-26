@@ -8,7 +8,7 @@ Four bicycle checks are replaced: stock value has to use the price unit (dollars
 that has not started yet has reserved parts but no issues, a run between two steps has not made its boat yet,
 and each sales channel has its own prices.
 
-Everything but the company itself is stored in our own names. The bicycle checks, and those of ours written before the move, still ask
+Everything is stored in our own names. The bicycle checks, and those of ours written before the move, still ask
 for SAP's tables; orf_sap_map.py makes those from ours, in memory. So the same checks test the map too.
 """
 from __future__ import annotations
@@ -271,6 +271,8 @@ MADE_HERE = [
     ("what is still open for an order or a bill is more than nothing",
      "SELECT COUNT(*) FROM (SELECT ACCOUNT, SALESORDER, BILL, SUM(AMOUNT) S FROM ENTRY_LINES WHERE SETTLED_BY IS NULL AND ACCOUNT IN ('121000', '211000', '212000') "
      "GROUP BY 1, 2, 3) WHERE CASE ACCOUNT WHEN '121000' THEN S ELSE -S END < 0.005"),
+    ("there is one company, and its hull code starts every hull number",
+     "SELECT ((SELECT COUNT(*) FROM COMPANY) <> 1) + COUNT(*) FROM HULLS WHERE SUBSTR(HULL, 1, 3) IS NOT (SELECT HULLCODE FROM COMPANY)"),
     ("one BOM for a part, plant and version, and no run opened before its first day",
      "SELECT (SELECT COUNT(*) - COUNT(DISTINCT PART || PLANT || VERSION) FROM BOMS) + (SELECT COUNT(*) FROM RUNS r "
      "JOIN BOMS b USING (BOM) WHERE r.OPENED < b.FROM_DAY)"),
@@ -351,7 +353,8 @@ def busiest(conn):
 
 def bad_hull_numbers(conn):
     """Twelve characters: builder, serial without I, O or Q, month letter and year finished, model year."""
-    form = re.compile(re.escape(co.BUILDER_CODE) + r"[0-9A-HJ-NPR-Z]{5}([A-L])(\d)(\d\d)")
+    codes = [c for c, in conn.execute("SELECT HULLCODE FROM COMPANY")]
+    form = re.compile("(?:" + "|".join(map(re.escape, codes)) + r")[0-9A-HJ-NPR-Z]{5}([A-L])(\d)(\d\d)")
     rows = conn.execute("SELECT o.SERNR, g.BUDAT FROM OBJK o JOIN SER05 s USING (OBKNR) JOIN MATDOC g "
                         "ON g.AUFNR = s.PPAUFNR AND g.BWART = '101'").fetchall()
     bad = 0

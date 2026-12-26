@@ -4,8 +4,8 @@ They start as a copy, in memory, of the 55 tables in systems/s4style_erp/scripts
 version never changes. The owner decided (2026-12-25) that this company moves to our own plain names, one area at a
 time. Production has moved: its 13 S/4-style tables are taken out here and 7 of ours put in. So have parts and stock:
 8 taken out, 5 put in. And buying: 12 taken out, 6 put in. And customers and sales: 14 taken out, 9 put in. And the books:
-6 taken out, 4 put in. People and pay are our own from the start, 8 tables, and so is EQUIPMENT. Two tables still have SAP's
-names: the company itself, T001, and its sales organization, TVKO. orf_sap_map.py says how to read SAP's tables from ours.
+6 taken out, 4 put in. And the company itself: 2 taken out, 1 put in. People and pay are our own from the start, 8 tables, and so is EQUIPMENT. So none of the
+55 is left; what we still use of that file is its way to describe a table. orf_sap_map.py says how to read SAP's tables from ours.
 
 Fictional company. Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are
 trademarks of SAP SE.
@@ -28,6 +28,13 @@ def add_table(name, module, kind, desc, pk, cols, fks=()):
     T[name] = dict(name=name, module=module, kind=kind, desc=desc, pk=list(pk),
                    cols=[base.c(*col) for col in cols], fks=[(list(a), p, list(b)) for a, p, b in fks])
 
+
+# ---- the company itself, in our own names
+for sap_name in ("T001", "TVKO"):
+    del T[sap_name]
+add_table("COMPANY", "FI", "config", "The company itself: one row", ["NAME"], [
+    ("NAME", "C30", "Name"), ("CITY", "C25", "City of the main office"), ("STATE", "C3", "State"), ("MONEY", "C3", "The money it keeps its books in"),
+    ("HULLCODE", "C3", "How each of its hull numbers starts")])
 
 # ---- the books, in our own names: what the other tables point at. The entries are at the end, because they point at the rest
 for sap_name in ("SKA1", "SKAT", "SKB1", "CSKS", "BKPF", "ACDOCA"):

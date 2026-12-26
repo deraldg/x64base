@@ -4,9 +4,8 @@ Status: review-needed. Started 2026-12-25 by member.ai.claude.
 Purpose: a teaching company for the pseudo-SAP ERP deep dive. It is the client; PSAP, short for
 PseudoSAP, a firm in Eugene, is its ERP service. **Both are fictional.**
 
-**Not affiliated with or endorsed by SAP SE.** SAP and S/4HANA are trademarks of SAP SE. The tables are moving
-to our own plain names, one area at a time. Production, parts and stock, buying, and customers and sales have moved; the books and
-the company itself still have S/4HANA-style names.
+**Not affiliated with or endorsed by SAP SE.** SAP and S/4HANA are trademarks of SAP SE. All tables have
+plain names of our own. They started with S/4HANA-style names and moved one area at a time, on 2026-12-25 and 26.
 `SAP_NAMES.md` says what each of our names is called in SAP. Every row is synthetic. Customer and
 supplier names are made up.
 
@@ -80,6 +79,13 @@ placeholder, not a code assigned to any builder.
 They are all in `scripts/orf_company.py`. The prices of the boats, the motors, two of the trailers and the anchor system were set after a look at
 real sellers (build history, sections 9 and 15). What the shop pays for motors, trailers and the anchor is about 20% under real list
 prices, which is an estimate. The year sells the same number of boats at any price, so its profit does not show what a price rise would earn.
+
+## The company, in our own names
+
+`COMPANY` is one row: the company's name, city and state, the money it keeps its books in, and how each of its hull numbers starts. No other table names the
+company, because there is only one. SAP repeats a company code on most of its tables, since one system there can hold many companies.
+
+With it, all 41 tables have names of our own. `SAP_NAMES.md` says where each thing lives in SAP, table by table and column by column.
 
 ## Parts and stock, in our own names
 
@@ -204,15 +210,15 @@ tables or to none. One person at a time: the next numbers are read before a step
 | Script | Does |
 |---|---|
 | `orf_company.py` | The facts: parts, work steps, prices, seasons, suppliers, customers |
-| `orf_schema.py` | 2 of the bicycle version's 55 tables, for the company itself, and 40 of our own |
+| `orf_schema.py` | All 41 tables, in our own names. It uses the bicycle version's way to describe a table, and none of its tables |
 | `generate_orf.py` | Runs the year and writes the SQLite file |
 | `orf_people.py` | The facts about people: jobs, skills, rates, vacations, and the 2025 tax rates with their sources |
 | `orf_pay.py` | Who did each step, the time cards, the pay slips and their journal entries |
 | `orf_payslip.py` | Shows a pay slip to someone who may see it, and who built a boat; writes `PEOPLE.md` |
-| `orf_checks.py` | 99 checks: 18 from the bicycle version (4 adapted), 69 for the boat builder and 12 for people and pay |
+| `orf_checks.py` | 100 checks: 18 from the bicycle version (4 adapted), 70 for the boat builder and 12 for people and pay |
 | `orf_loop.py`, `orf_loop_test.py` | Runs the company one step at a time, and the tests of that |
 | `orf_bom.py` | The BOM as an object: cost, weight, what to make and buy, where a part is used |
-| `orf_sap_map.py` | Reads SAP's production, parts, stock, buying, sales and finance tables from ours, so checks written for SAP's names still run, and writes `SAP_NAMES.md` |
+| `orf_sap_map.py` | Reads SAP's tables from ours, so checks written for SAP's names still run, and writes `SAP_NAMES.md` |
 | `orf_feeds.py`, `orf_oracle.py` | Run the bicycle version's feed and SQLSEL-against-SQLite scripts on this company |
 | `orf_books.py`, `orf_books_oracle.py` | Writes the statements in `BOOKS.md` and checks them; asks x64base and SQLite for the same lines |
 | `orf_sheets.py` | Writes `BUILD_SHEETS.md`: each boat's parts, stock and build steps, from `orf_company.py` |
@@ -258,15 +264,15 @@ committed. The same seed gives the same rows: `scripts/orf_record.py` compares t
 
 ## What was run
 
-On Linux (cloud container, GCC build of the engine), 2026-12-26: 99 of 99 checks, also with twelve other
-seeds; all 42 tables loaded; 61 of 61 SQLSEL answers about the company and 42 of 42 about the books match SQLite (`recorded/`).
+On Linux (cloud container, GCC build of the engine), 2026-12-26: 100 of 100 checks, also with twelve other
+seeds; all 41 tables loaded; 62 of 62 SQLSEL answers about the company and 42 of 42 about the books match SQLite (`recorded/`).
 The tables were built with their CDX and LMDB indexes. Rows and indexes together load in about a second.
 The bicycle version's 55 table fingerprints were rebuilt and are unchanged.
 
-The loop: 67 of 67 tests, with all 42 tables the same in x64base and SQLite after two boats.
+The loop: 67 of 67 tests, with all 41 tables the same in x64base and SQLite after two boats.
 
 On Windows, Derald ran `run_orf.ps1` on the evening of 2026-12-25 (Pacific time), with equipment, the loan, the warranty and the business tax,
-but before parts, stock, buying, sales and the books got our own names: 80 of 80 checks, 12 of 12 for pay, 20 of 20 for the books, the same rows as the recorded year, the tables
+but before parts, stock, buying, sales, the books and the company got our own names: 80 of 80 checks, 12 of 12 for pay, 20 of 20 for the books, the same rows as the recorded year, the tables
 built in 8.7 seconds, and 49 of 49 and 42 of 42 answers the same as SQLite. The loop and the newer table names have not been run on Windows.
 
 ## Who found what

@@ -492,7 +492,7 @@ class Shop:
             e.enter("UNFINISHED", 100000001, run, [dict(acct=UNFINISHED, amt=-waiting, PART=part, PLANT=plant, **ref),
                                                     dict(acct=UNFINISHED_MOVED, amt=waiting, PART=part, PLANT=plant, **ref)])
         serial = int(self.ask("SELECT MAX(HULL) FROM HULLS")[0][0][3:8]) + 1
-        hull = f"{co.BUILDER_CODE}{serial:05d}{'ABCDEFGHIJKL'[day.month - 1]}{day.year % 10}{day.year % 100:02d}"
+        hull = f"{self.ask('SELECT HULLCODE FROM COMPANY')[0][0]}{serial:05d}{'ABCDEFGHIJKL'[day.month - 1]}{day.year % 10}{day.year % 100:02d}"
         e.add("HULLS", HULL=hull, RUN=run)
         e.said.append(f"Finished: hull number {hull}. It cost ${cost:,.2f}, planned ${value:,.2f}")
 

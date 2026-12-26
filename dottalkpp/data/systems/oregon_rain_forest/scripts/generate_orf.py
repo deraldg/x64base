@@ -53,9 +53,7 @@ from orf_schema import ORDER, T, base  # noqa: E402  (also puts the bicycle scri
 from generate_s4style import (FIRST, LAST, STREETS, SLOC_FG, SLOC_RAW,  # noqa: E402
                               Ranges, Writer, d, money)
 
-GENERATOR_VERSION = "2.7"
-BUKRS, KTOPL, WAERS = "1000", "ORF1", "USD"
-VKORG = "1000"
+GENERATOR_VERSION = "2.8"
 DIRECT, ONLINE, WHOLESALE = "DIRECT", "ONLINE", "WHOLESALE"      # the channels
 TERMS = {"NT00": 0, "NT30": 30, "NT45": 45}
 DAY = dt.timedelta(days=1)
@@ -168,12 +166,11 @@ def main() -> int:
     W.cols = {t: [c[0] for c in T[t]["cols"]] for t in T}
 
     # ------------------------------------------------------------ company, accounts, shop
-    W.add("T001", BUKRS=BUKRS, BUTXT=co.COMPANY, ORT01=co.HQ, LAND1="US", WAERS=WAERS, KTOPL=KTOPL)
+    W.add("COMPANY", NAME=co.COMPANY, CITY=co.HQ, STATE="OR", MONEY="USD", HULLCODE=co.BUILDER_CODE)
     for w, name, city, st in co.PLANTS:
         W.add("PLANTS", PLANT=w, NAME=name, CITY=city, STATE=st)
         W.add("PLACES", PLANT=w, PLACE=SLOC_RAW, NAME="Parts and hulls")
         W.add("PLACES", PLANT=w, PLACE=SLOC_FG, NAME="Boats, trailers")
-    W.add("TVKO", VKORG=VKORG, VTEXT="Boat sales", BUKRS=BUKRS, WAERS=WAERS)
     for code, text in co.CHANNELS.items():
         W.add("CHANNELS", CHANNEL=code, NAME=text, SHIPPING=co.SHIPPING if code == ONLINE else 0.0)
     for code, (text, channel) in co.OUTLETS.items():

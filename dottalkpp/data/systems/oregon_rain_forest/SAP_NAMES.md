@@ -4,10 +4,9 @@ Written by `scripts/orf_sap_map.py`. Do not edit by hand. Status: review-needed.
 
 Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks of SAP SE.
 
-Oregon Rain Forest stores its data under plain names, one area at a time. If you know SAP, or will work with it,
-this page says where each thing lives there. Production, parts and stock, buying, customers and sales, and the books have moved.
-People and pay, and equipment, started under our names. Only the company itself still has SAP's names,
-in two tables of one row: T001 and TVKO. SAP's names from PEOPLE down are from general
+Oregon Rain Forest stores its data under plain names. If you know SAP, or will work with it,
+this page says where each thing lives there. People and pay, and equipment, started under our names; the other tables had SAP's until
+December 26, 2026. SAP's names from PEOPLE down are from general
 knowledge and have not been checked against a source.
 
 ## PARTS
@@ -60,6 +59,18 @@ A part going on or off the shelf: SAP's material document.
 | RUN | MATDOC.AUFNR |
 | SALESORDER | LIPS.VGBEL, through the delivery in MATDOC.VBELN_IM |
 | ORDERLINE | LIPS.VGPOS, through MATDOC.VBELP_IM |
+
+## COMPANY
+
+The company itself, in one row: SAP's company code, with a sales organization beside it.
+
+| Our column | In SAP |
+|---|---|
+| NAME | T001.BUTXT |
+| CITY | T001.ORT01 |
+| STATE | (ours) |
+| MONEY | T001.WAERS and TVKO.WAERS |
+| HULLCODE | (ours) |
 
 ## PLANTS
 
@@ -552,6 +563,7 @@ The machines and vehicles the shop owns: SAP's fixed assets.
 | ACDOCA.GJAHR, POPER, BUDAT and BLART, repeated on every line | The entry's day and kind |
 | ACDOCA.DRCRK, debit or credit | The sign of the amount |
 | ACDOCA.AUGDT, the day a line was cleared | The day of the entry that settled it |
+| BUKRS, VKORG and EKORG, the company's codes on other tables | There is one company |
 | CSKS.KOSAR, making or office | Whether an Erg belongs to it |
 | MATDOC.MJAHR, the year | The year of the move's day |
 | MBEW.BKLAS, valuation class | The part's kind |

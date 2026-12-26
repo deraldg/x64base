@@ -34,8 +34,8 @@ DATA_SHEET = 4              # the sheet with the heart of the data; the areas fo
 
 # title, what it shows, columns of tables from left to right
 AREAS = [
-    ("Company, plants and cost centers", "One company, one sales organization, two plants. Each Erg and each office team has its own cost center.",
-     [["T001", "PLANTS"], ["TVKO", "PLACES", "COSTCENTERS"], ["EQUIPMENT"]]),
+    ("Company, plants and cost centers", "One company, two plants. Each Erg and each office team has its own cost center.",
+     [["COMPANY", "PLANTS"], ["PLACES", "COSTCENTERS"], ["EQUIPMENT"]]),
     ("Customers, prices and outlets", "Each outlet sells through one channel, and each channel has its own prices.",
      [["CUSTOMERS", "SALESTAX"], ["OUTLETS", "CHANNELS"], ["PRICES"]]),
     ("Parts, stock and hull numbers", "Everything we buy, make or sell is a part. Every change on a shelf is a move.",
@@ -225,7 +225,7 @@ def company_sheet(y):
     col = [x0 + i * (wide_col + gap) for i in range(4)]
     mids = [c + wide_col / 2 for c in col]
     s, h = card(W / 2 - 230, 160, 460, co.COMPANY, ["Builds small specialty boats for Oregon's rivers, lakes, bays and ocean",
-                f"One set of books, code {y.ask('SELECT BUKRS FROM T001')[0][0]}, in US dollars"], sub=f"{co.HQ}, Oregon")
+                f"One set of books, in {y.ask('SELECT MONEY FROM COMPANY')[0][0]}"], sub=f"{co.HQ}, Oregon")
     o.append(fork(W / 2, 160 + h, mids, 380))
     o.append(s)
     s, _ = card(75, 160, 330, "The owners", [f"Put in {money(co.OWNERS_PUT_IN)} (our estimate)"], "#66736d")
@@ -243,7 +243,7 @@ def company_sheet(y):
         s, h = card(col[0] + 24, yy, wide_col - 24, name, [f"{lead[1]}: {lead[0]}"], "#235a78")
         o += [line([(col[0] + 8, top + foot), (col[0] + 8, yy + 18), (col[0] + 24, yy + 18)], FIR, 2), s]
         yy += h + 16
-    s, h = card(col[1], top, wide_col, "Boat sales", ["Three channels, six places to buy"], sub=f"Sales organization {y.ask('SELECT VKORG FROM TVKO')[0][0]}")
+    s, h = card(col[1], top, wide_col, "Boat sales", ["Three channels, six places to buy"], sub="Sells what we build, and gear")
     o.append(s)
     foot, yy = h, top + h + 34
     who = {"DIRECT": "Families, anglers and river guides", "ONLINE": "Anyone, gear only", "WHOLESALE": "Marinas, tackle shops, guides, camps"}
@@ -391,7 +391,7 @@ def trade_sheet(y):
 
 def sheets(y):
     n_links = len(links())
-    out = [("How the company is put together", f"One company, an office in {co.HQ}, a sales organization, and two plants made of Ergs.", *company_sheet(y)),
+    out = [("How the company is put together", f"One company, an office in {co.HQ}, a sales side, and two plants made of Ergs.", *company_sheet(y)),
            ("Who works here, and who they answer to", f"The {len(pe.PEOPLE)} people of {YEAR}, and what each builder is trained to do.", *people_sheet(y)),
            ("Who we buy from and sell to", f"Six suppliers, three ways to sell, and the dollars of {YEAR}.", *trade_sheet(y))]
     w, h, body, _n = data_sheet(y, HEART, False)
@@ -488,8 +488,7 @@ def build(y):
 <footer><h2>Reading the drawings</h2><ul>
 <li>PK marks the fields that name a row. FK marks a field that points to another table. An orange note such as "to PARTS (7)" means that table is on sheet 7.</li>
 <li>The end that splits in three is the side with many rows. A circle means there may be none, and two bars mean exactly one.</li>
-<li>{declared} links are declared in the schema, with solid lines. The other {n_links - declared} are not declared, but every row that uses one points at a real row. They have dashed lines.</li>
-<li>Two tables, T001 and TVKO, still have SAP's names. They hold the company itself, and move to our own names last.</li></ul>
+<li>{declared} links are declared in the schema, with solid lines. The other {n_links - declared} are not declared, but every row that uses one points at a real row. They have dashed lines.</li></ul>
 <p>Oregon Rain Forest, PSAP, and all their people, customers and suppliers are made up. Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks of SAP SE. Drawn by Claude (Anthropic) with scripts/orf_diagrams.py; the company, the Erg and the plain names are Derald's.</p></footer>
 <script>{SCRIPT}</script></body></html>
 """

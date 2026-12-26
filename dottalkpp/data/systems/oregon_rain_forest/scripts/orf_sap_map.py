@@ -33,6 +33,8 @@ NAMES = {
         "PLANT": "MATDOC.WERKS", "PLACE": "MATDOC.LGORT", "QTY": "MATDOC.MENGE, with the direction in SHKZG",
         "VALUE": "MATDOC.DMBTR, with the direction in SHKZG", "PURCHASE": "MATDOC.EBELN", "PURCH_LINE": "MATDOC.EBELP", "RUN": "MATDOC.AUFNR",
         "SALESORDER": "LIPS.VGBEL, through the delivery in MATDOC.VBELN_IM", "ORDERLINE": "LIPS.VGPOS, through MATDOC.VBELP_IM"}),
+    "COMPANY": ("the company itself, in one row: SAP's company code, with a sales organization beside it", {
+        "NAME": "T001.BUTXT", "CITY": "T001.ORT01", "STATE": "(ours)", "MONEY": "T001.WAERS and TVKO.WAERS", "HULLCODE": "(ours)"}),
     "PLANTS": ("where we build", {"PLANT": "T001W.WERKS", "NAME": "T001W.NAME1", "CITY": "T001W.ORT01", "STATE": "T001W.REGIO"}),
     "PLACES": ("where in a plant stock is kept: SAP's storage locations", {
         "PLANT": "T001L.WERKS", "PLACE": "T001L.LGORT", "NAME": "T001L.LGOBE"}),
@@ -167,6 +169,8 @@ VIEWS = {
     # SAP numbers a delivery and its goods issue apart. Here both are the move, so the delivery's number is counted.
     "SENT": "SELECT printf('%010d', 80000000 + DENSE_RANK() OVER (ORDER BY MOVE)) DELIVERY, MOVE, LINE, DAY, PART, PLANT, PLACE, "
             "-QTY QTY, SALESORDER, ORDERLINE FROM MOVES WHERE KIND = 'SHIPPED'",
+    "T001": "SELECT '1000' BUKRS, NAME BUTXT, CITY ORT01, 'US' LAND1, MONEY WAERS, 'ORF1' KTOPL FROM COMPANY",
+    "TVKO": "SELECT '1000' VKORG, 'Boat sales' VTEXT, '1000' BUKRS, MONEY WAERS FROM COMPANY",
     "T001W": "SELECT PLANT WERKS, NAME NAME1, PLANT BWKEY, '1000' BUKRS, CITY ORT01, STATE REGIO, 'US' LAND1 FROM PLANTS",
     "T001L": "SELECT PLANT WERKS, PLACE LGORT, NAME LGOBE FROM PLACES",
     "MARA": f"SELECT PART MATNR, {case('KIND', {k: v[0] for k, v in KINDS.items()})} MTART, FAMILY MATKL, UNIT MEINS, WEIGHT BRGEW, "
@@ -342,10 +346,9 @@ def page():
     lines = ["# Our names and SAP's", "",
              "Written by `scripts/orf_sap_map.py`. Do not edit by hand. Status: review-needed.", "",
              "Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks of SAP SE.", "",
-             "Oregon Rain Forest stores its data under plain names, one area at a time. If you know SAP, or will work with it,",
-             "this page says where each thing lives there. Production, parts and stock, buying, customers and sales, and the books have moved.",
-             "People and pay, and equipment, started under our names. Only the company itself still has SAP's names,",
-             "in two tables of one row: T001 and TVKO. SAP's names from PEOPLE down are from general",
+             "Oregon Rain Forest stores its data under plain names. If you know SAP, or will work with it,",
+             "this page says where each thing lives there. People and pay, and equipment, started under our names; the other tables had SAP's until",
+             "December 26, 2026. SAP's names from PEOPLE down are from general",
              "knowledge and have not been checked against a source.", ""]
     for table, (holds, columns) in NAMES.items():
         lines += [f"## {table}", "", holds[0].upper() + holds[1:] + ".", "", "| Our column | In SAP |", "|---|---|"]
@@ -372,6 +375,7 @@ def page():
         "| ACDOCA.LIFNR, the supplier on a line | Follow the line to its purchase or its bill |",
         "| ACDOCA.GJAHR, POPER, BUDAT and BLART, repeated on every line | The entry's day and kind |",
         "| ACDOCA.DRCRK, debit or credit | The sign of the amount |", "| ACDOCA.AUGDT, the day a line was cleared | The day of the entry that settled it |",
+        "| BUKRS, VKORG and EKORG, the company's codes on other tables | There is one company |",
         "| CSKS.KOSAR, making or office | Whether an Erg belongs to it |",
         "| MATDOC.MJAHR, the year | The year of the move's day |", "| MBEW.BKLAS, valuation class | The part's kind |"]) + "\n"
 
