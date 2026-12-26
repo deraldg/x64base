@@ -1102,6 +1102,37 @@ With a view spoiled on purpose, 3 of the 6 answers fail. The year in x64base: 10
 
 **Credit.** Claude (Anthropic): the script, the count, the pages and the tests.
 
+## 39. Honey, berry and strained yogurt (2026-12-26, branch `claude/long-tom-flavors`)
+
+**Asked.** The first half of step 7 of the plan Derald approved: "Honey, berry cup and strained yogurt, then the aged cheese and the split of cost with whey."
+
+**Made.** Three more yogurts from the same milk, two suppliers, a strainer and a cup filler. The stores' standing orders use about as much milk as before, now shared among four. In the kit, `MADE_FROM` can name several goods with one main input. Each run
+then makes the one that would run out first, against a usual week's orders, among those whose other parts are here. A new check goes through the year again and works out each choice from the tables alone. `BOOKS.md` has a new table: which yogurt pays the rent.
+
+**What it shows.** The company loses $12,441 in the recorded year instead of $33,040. Plain yogurt leaves 53 cents of each sales dollar for pay and rent, the berry cup 52, honey 43, and strained nothing: it takes four times the milk, so $8.49 on the shelf only just
+pays for making it. The slow sellers are wasted most, because a vat is made whole.
+
+**Decided, and why.** Claude decided these.
+
+- *The strained tub costs $8.49 in the store,* the top of what was advertised in 2026. At the $4.66 to $5.00 of most weeks, its milk alone would cost about all that the store pays us.
+- *The honey is not organic,* because almost none sold here is, so that tub may only say "made with organic milk".
+- *Berry cups fill half a vat.* A whole vat is two weeks of orders, and a cup must leave within two weeks.
+- *The filling lead may now also check a batch.* With three more kinds, on some days nobody else was left who had not worked on it.
+
+**What went wrong.**
+
+- A run of honey yogurt stood still for a weekend for want of honey, with a tank full of milk. A creamery would make plain that day, and now ours does.
+- A vat of 360 strained tubs used 363.6 tubs and lids, and shares of a pouch of culture did not add up to one. Cents went missing on the shelf, and the check found them. The vats are now of a size where they add up.
+- The pay program remembered only the last person of each kind of work on a run. With two steps in the vat room, the first yogurt maker could check their own batch, and did in 2 of 13 years. Fixed in the kit. The boats never met it.
+- The line of figures in `ltc_checks.py` compared a whole order with each of its lines, so it counted too few short orders once an order had several lines.
+
+**Tested (Linux).** Creamery: 91 of 91 checks in each of 13 random years, 27 of 27 planted mistakes, 106 of 106 answers the same in x64base, 425 recalls with 2,550 of 2,550 answers the same. The recall of berry cup 0000000890 was added up by hand: 1,308 cups and 657 tubs
+at 5 stores. Books 20 of 20, pay slips 12 of 12. Boats: the same rows for the recorded year and seven random years; 104 of 104, 20 of 20, 12 of 12, office 29 of 29, loop 64 of 64. Stools: 0 failures. **Not run on Windows.**
+
+**Left open.** The whey, about 1,800 pounds from each strained vat, is given away and costs nothing. Nobody makes a smaller vat of a slow seller, or drops one.
+
+**Credit.** Claude (Anthropic): the design, the code, the tests and the text. Prices: USDA's Dairy Market News and Honey report, WebstaurantStore, and NPR for the milk in strained yogurt.
+
 ## Next
 
 All steps of the plan are in the data now. The six boats, the loop, the app and the forecast still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and

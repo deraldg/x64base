@@ -54,7 +54,7 @@ Each of these is off when its fact is empty, as it is for the boats and the stoo
 | Fact | What it does |
 |---|---|
 | `PICKUPS` | Goods that come on fixed weekdays, needed or not: `(weekday, supplier, part, about how many)`, up or down by `PICKUP_SWING`. After a holiday they come the next workday. Several suppliers can bring the same part, at the same price |
-| `MADE_FROM` | `{(product, plant): (main input, lot)}`: a run of that size starts whenever there is enough of the main input. The product goes on the shelf, for no order in particular |
+| `MADE_FROM` | `{(product, plant): (main input, lot)}`: a run of that size starts whenever there is enough of the main input. The product goes on the shelf, for no order in particular. When several goods share a main input, each run makes the one that would run out first: the least on the shelf and on its way, against a usual week of `STANDING` orders, among those whose other parts are here |
 | `LOSES` | `{product: (least %, most %)}` lost in a run and counted at its last step. The loss shows in the books as made above the planned cost |
 | `TESTED` | `{product: (workdays, % that fail)}`: a new batch waits for its answer (`TESTS`). A batch that fails is thrown out whole |
 | `STANDING` | `{customer: (weekday, {product: how many})}`: the same order each week, by `STANDING_SEASON`, up or down by `STANDING_SWING`, in packs of `STANDING_PACK`, called in `STANDING_AHEAD` workdays before |

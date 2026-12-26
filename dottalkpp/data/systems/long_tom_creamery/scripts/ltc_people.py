@@ -25,7 +25,7 @@ PEOPLE = {
     "P06": ("Marcus Tull", "Lead yogurt maker", "FLOOR", PLANT, 1, "P01", START, None, {MAKE: OLD, FILL: OLD, CHECK: OLD}),
     "P07": ("Delia Rourke", "Yogurt maker", "FLOOR", PLANT, 1, "P06", START, None, {MAKE: OLD, FILL: OLD}),
     "P08": ("Hollis Brandt", "Yogurt maker", "FLOOR", PLANT, 1, "P06", START, None, {MAKE: OLD, PACK: OLD, CHECK: OLD}),
-    "P09": ("Priya Sandoval", "Filling lead", "FLOOR", PLANT, 2, "P01", START, None, {FILL: OLD, PACK: OLD}),
+    "P09": ("Priya Sandoval", "Filling lead", "FLOOR", PLANT, 2, "P01", START, None, {FILL: OLD, PACK: OLD, CHECK: OLD}),
     "P10": ("Jonah Whitlock", "Filler", "FLOOR", PLANT, 2, "P09", START, None, {FILL: OLD, PACK: OLD}),
     "P11": ("Mavis Teller", "Packer", "FLOOR", PLANT, 2, "P09", START, None, {FILL: OLD, PACK: OLD}),
     "P12": ("Anton Greaves", "Packer and cleaner", "FLOOR", PLANT, 2, "P09", START, None, {PACK: OLD}),

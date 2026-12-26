@@ -5,15 +5,15 @@ Purpose: a teaching company for goods that spoil. It is the client; PSAP (Pseudo
 
 **Not affiliated with or endorsed by SAP SE, or by any real creamery.** Every row is made up, and no person, farm or store here is based on a real one.
 
-A small yogurt creamery in Veneta, near Eugene, named for the Long Tom River. Three farms, 14 people, one truck and 20 stores, cafes and school kitchens. So far it makes one thing: plain organic whole-milk
-yogurt in a 32-ounce tub. It teaches what the boats can't: milk that comes whether or not anyone ordered, yogurt that must be sent within two weeks, and one batch that may be bad.
+A small yogurt creamery in Veneta, near Eugene, named for the Long Tom River. Three farms, 14 people, one truck and 20 stores, cafes and school kitchens. It makes four yogurts from organic milk: plain, honey
+and strained in 32-ounce tubs, and a berry cup of 6 ounces. It teaches what the boats can't: milk that comes whether or not anyone ordered, yogurt that must be sent within two weeks, and one batch that may be bad.
 
 ## One year, 2025
 
 | What happens | How |
 |---|---|
 | Milk comes | Three farms, Monday, Wednesday and Friday. Monday's pickup has the weekend's milk in it |
-| Yogurt is made | A vat of 1,400 tubs, whenever there is milk for one. No order is needed |
+| Yogurt is made | A vat, whenever there is milk for one: 1,400 plain, 1,500 honey, 4,000 berry cups or 300 strained. It becomes the one that would run out first, against a usual week's orders |
 | Some is lost | 0.5 to 2.5% of a vat, in filling |
 | It waits for the lab | Two workdays. About one batch in a hundred fails, and all of it is thrown out |
 | Stores order | The same day each week, about the same number, called in two workdays before |
@@ -21,8 +21,8 @@ yogurt in a 32-ounce tub. It teaches what the boats can't: milk that comes wheth
 | Stores pay | In 15 or 30 days, and some pay late |
 | Tubs expire in a store | Four weeks after one delivery in five, the store asks its money back for 2 to 10% of the tubs. It comes off the oldest bill it has not paid |
 
-In the recorded year (seed 1959) it sold 490,620 tubs for $1,951,517 and **lost $33,040**. Every one of 13 random years loses money, from $21,965 to $52,182. That is left as it is on purpose: the company has one product
-and thin margins, and of the tubs it fills, about 1 in 20 is lost, thrown out or credited. What to do about it is work for a lesson.
+In the recorded year (seed 1959) it sold 404,646 tubs and 283,608 cups for $2,086,647 and **lost $12,441**. Every one of 13 random years loses money, from $9,869 to $31,364. That is left as it is on purpose. Plain yogurt pays most of the rent, the strained tub
+pays none, though it costs the most on the shelf, and the yogurts that sell least are thrown out most: 3% of the plain, 11% of the strained. What to do about it is work for a lesson.
 
 - **[The books](BOOKS.md):** profit and loss, what was wasted, balance sheet, cash by month.
 - **[People and pay](PEOPLE.md):** who works here, and how an hour becomes pay.
@@ -41,8 +41,8 @@ The first two need Python 3.12 and nothing else; the third also needs a built `d
     & $py12 -I .\dottalkpp\data\systems\long_tom_creamery\scripts\ltc_x64base.py
     & $py12 -I .\dottalkpp\data\systems\long_tom_creamery\scripts\ltc_recall.py
 
-The first makes 13 random years in a temporary folder, runs all 90 checks on each, plants 26 mistakes to see that the checks find them, and leaves nothing. It takes a minute or two.
-The second only makes the year. The third makes it, checks it, builds its 48 tables in x64base, and asks x64base and SQLite 104 questions. Every answer must match. The fourth, run after the third, does one recall in x64base and counts the same tubs one row at a time in Python;
+The first makes 13 random years in a temporary folder, runs all 91 checks on each, plants 27 mistakes to see that the checks find them, and leaves nothing. It takes a minute or two.
+The second only makes the year. The third makes it, checks it, builds its 48 tables in x64base, and asks x64base and SQLite 106 questions. Every answer must match. The fourth, run after the third, does one recall in x64base and counts the same tubs one row at a time in Python;
 `--every` does it for every batch of yogurt, in about a minute. On Linux, add `--engine <dottalkpp>` to the last two.
 
 To do the recall yourself in x64base, from the data root: `DOTSCRIPT systems/long_tom_creamery/scripts/recall.dts`. To follow another tub, change the one number in it.
@@ -62,11 +62,11 @@ To do the recall yourself in x64base, from the data root: `DOTSCRIPT systems/lon
 | `scripts/ltc_guesses.py` | Writes `GUESSES.md` from the facts, or checks it |
 | `recorded/` | What git keeps of a run: rows and fingerprints of each table, and the answers |
 
-The code that runs the year is in `../company_kit`. How and why it was built: sections 35 to 38 of `docs/maintenance/lanes/pseudo_sap_erp/PSEUDO_SAP_BUILD_HISTORY_V1.md`.
+The code that runs the year is in `../company_kit`. How and why it was built: sections 35 to 39 of `docs/maintenance/lanes/pseudo_sap_erp/PSEUDO_SAP_BUILD_HISTORY_V1.md`.
 
 ## What is a guess, and what is left out
 
-Prices of milk, tubs, wages, vats and the shelf rest on published figures, named beside each in the facts file. Guesses: culture, printing on the tub, rent, power, insurance, the size of each store's order, the season, the hours
+Prices of milk, honey, berries, tubs, wages, vats and the shelf rest on published figures, named beside each in the facts file. Guesses: the shelf price of honey yogurt, culture, printing on the tub, rent, power, insurance, the size of each store's order, the season, the hours
 in a vat, the share lost in filling, the share that fails, how many tubs expire in a store, and how long milk and yogurt keep. How long raw milk may be held in Oregon is still to be checked.
 
-Not here yet: money set aside for credits still to come, the counter at the plant, other products, and the test of each milk load. All three farms get one price all year.
+Not here yet: money set aside for credits still to come, the counter at the plant, a cheese, a use for the whey, and the test of each milk load. All three farms get one price all year.

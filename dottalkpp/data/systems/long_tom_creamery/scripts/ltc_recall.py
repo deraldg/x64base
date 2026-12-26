@@ -42,6 +42,7 @@ class Year:
     def __init__(self, conn):
         self.moves = rows(conn, "MOVES")
         self.batch = {b["BATCH"]: b for b in rows(conn, "BATCHES")}
+        self.name = {p["PART"]: p["NAME"] for p in rows(conn, "PARTS")}
         self.result = {t["BATCH"]: t["RESULT"] for t in rows(conn, "TESTS")}
         self.customer = {c["CUSTOMER"]: c for c in rows(conn, "CUSTOMERS")}
         self.buyer = {o["SALESORDER"]: o["CUSTOMER"] for o in rows(conn, "ORDERS")}
@@ -72,17 +73,21 @@ class Year:
                 if m["KIND"] == "SHIPPED":
                     sent[b] -= qty
                     c = self.customer[self.buyer[m["SALESORDER"]]]
-                    stores[c["CUSTOMER"], c["NAME"], c["CITY"], b, m["DAY"]] -= qty
+                    stores[c["CUSTOMER"], c["NAME"], c["CITY"], self.name[m["PART"]], b, m["DAY"]] -= qty
         for x in self.credit_lines:
             if x["BATCH"] in recalled:
                 taken_off[self.buyer[self.credit[x["CREDIT"]]], x["BATCH"]] += x["QTY"]
+        in_all = defaultdict(lambda: [set(), 0.0])
+        for (customer, _name, _city, what, *_when), tubs in stores.items():
+            in_all[what][0].add(customer)
+            in_all[what][1] += tubs
         day = self.batch
         return [[(tub, day[tub]["MADE"], day[tub]["USE_BY"])],
                 [(b, day[b]["MADE"], *came[b], here[b]) for b in sorted(milk)],
-                [(b, day[b]["MADE"], day[b]["USE_BY"], self.result.get(b), filled[b], sent[b], thrown[b], here[b]) for b in sorted(recalled)],
-                [(*key, tubs) for key, tubs in sorted(stores.items(), key=lambda s: (s[0][0], *s[0][3:]))],
+                [(b, self.name[day[b]["PART"]], day[b]["MADE"], day[b]["USE_BY"], self.result.get(b), filled[b], sent[b], thrown[b], here[b]) for b in sorted(recalled)],
+                [(*key, tubs) for key, tubs in sorted(stores.items(), key=lambda s: (s[0][0], *s[0][4:]))],
                 [(*key, tubs) for key, tubs in sorted(taken_off.items())],
-                [(len({key[0] for key in stores}), sum(stores.values()) if stores else None)]]
+                [(what, len(who), tubs) for what, (who, tubs) in sorted(in_all.items())]]
 
 
 def plain(v):
@@ -126,19 +131,20 @@ def page(tub, answers):
     """RECALL.md: the same answers, as tables a person can add up."""
     (_, made, use_by), = answers[0]
     farms = sorted({r[2] for r in answers[1]})
-    (stores, tubs), = answers[5]
-    here = sum(r[7] for r in answers[2])
+    stores, kinds = len({r[0] for r in answers[3]}), len({r[1] for r in answers[2]})
+    sent, here = "; ".join(f"{tubs:,.0f} x {what}" for what, _n, tubs in answers[5]), sum(r[8] for r in answers[2])
+    its_name = next(r[1] for r in answers[2] if r[0] == tub)
     return f"""# One bad tub
 
 Made by `scripts/ltc_recall.py --page`. Do not edit: run it again. Everything here is made up.
 
-A customer brings back a tub. The number on it is **{tub}**: made {made}, good until {use_by}. Nobody knows yet what is wrong. It may be the milk, so every tub made from that milk has to come back.
+A customer brings one back: {its_name}. The number on it is **{tub}**: made {made}, good until {use_by}. Nobody knows yet what is wrong. It may be the milk, so everything made from that milk has to come back.
 
-**To call back: {len(answers[2])} batches. {tubs:,.0f} tubs went to {stores} stores, and {here:,.0f} are still at the creamery and must not leave.**
+**To call back: {len(answers[2])} batches of {kinds} kind{"s" * (kinds > 1)}. {stores} stores got some: {sent}. Another {here:,.0f} are still at the creamery and must not leave.**
 
 ## Back to the milk
 
-The number leads to one run, and the run names the milk that went into it. That milk came from {len(farms)} farms.
+The number leads to one run, and the run names the milk that went into it. That milk came from {len(farms)} farm{"s" * (len(farms) > 1)}.
 
 {table(["Milk batch", "Picked up", "Farm", "Pounds", "Still in the tank"], answers[1])}
 
@@ -148,11 +154,11 @@ The same milk also went into other vats. The lab passed each batch marked PASSED
 
 We stop there. These vats also used other milk, which went into other vats, and so on: followed to the end, one tub would call back every vat of the year.
 
-{table(["Batch", "Made", "Good until", "Lab", "Filled", "Sent", "Thrown out", "Still here"], answers[2])}
+{table(["Batch", "Yogurt", "Made", "Good until", "Lab", "Filled", "Sent", "Thrown out", "Still here"], answers[2])}
 
 ## Every store to call
 
-{table(["Customer", "Name", "City", "Batch", "Sent", "Tubs"], answers[3])}
+{table(["Customer", "Name", "City", "Yogurt", "Batch", "Sent", "How many"], answers[3])}
 
 """ + (table(["Customer", "Batch", "Tubs a store already took off its shelf"], answers[4]) if answers[4] else "No store has taken any of these tubs off its shelf yet.") + """
 

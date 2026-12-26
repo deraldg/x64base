@@ -130,7 +130,7 @@ class Payroll:
         for run in done:
             report_days = sorted({date(rep["DONE_DAY"]) for rep in run["reports"]})
             begins = dict(zip(report_days, [run["began"]] + [d + DAY for d in report_days]))    # a step has the days since the last report
-            did = {}
+            did = set()     # (kind of work, who): one kind can have several steps, and several people
             steps = [(i, self.co.ERG_KINDS[code][0], rep["MINUTES"] / 60, date(rep["DONE_DAY"])) for i, ((code, _t, _h), rep)
                      in enumerate(zip(self.co.MADE[run["mat"]][5], run["reports"]), 1)]
             for step, kind, hours, end in sorted(steps, key=lambda s: (s[1] == "CHECK", -s[2])):     # the inspection is given out last
@@ -138,7 +138,7 @@ class Payroll:
                 for p, person in self.people.PEOPLE.items():
                     if person[3] != run["plant"] or kind not in person[8] or date(person[8][kind]) > run["began"]:
                         continue
-                    if kind == "CHECK" and any(did.get(k) == p for k in self.people.MAY_NOT_CHECK):
+                    if kind == "CHECK" and any((k, p) in did for k in self.people.MAY_NOT_CHECK):
                         continue
                     normal = sum(free[p, d] for d in span)
                     if normal + spare(p, span) >= hours - 1e-9:
@@ -156,7 +156,7 @@ class Payroll:
                     use = min(left, room[p, d], week[p, monday])
                     week[p, monday] -= use
                     room[p, d], extra[p, d], left = room[p, d] - use, extra[p, d] + use, left - use
-                did[kind] = p
+                did.add((kind, p))
                 crew.append((run["aufnr"], step, p))
         return sorted(crew), {k: math.ceil(v * 4 - 1e-6) / 4 for k, v in extra.items() if v > 1e-6}
 

@@ -6,9 +6,9 @@ Not affiliated with or endorsed by SAP SE, or by any real creamery.
 
 ## What the year says
 
-- **14 people work here, and cost $892,847.** $713,584 of it is their pay. The rest is taxes and insurance the company pays on top.
-- **They took home $551,226**, 77 cents of each dollar of pay. The rest was held back for their own taxes.
-- **Extra hours: 10.** Sick days: 51.
+- **14 people work here, and cost $893,203.** $713,897 of it is their pay. The rest is taxes and insurance the company pays on top.
+- **They took home $551,463**, 77 cents of each dollar of pay. The rest was held back for their own taxes.
+- **Extra hours: 20.** Sick days: 51.
 
 ## Who works here
 
@@ -22,7 +22,7 @@ Not affiliated with or endorsed by SAP SE, or by any real creamery.
 | P06 | Marcus Tull | Lead yogurt maker | General manager | MAKE, FILL, CHECK |
 | P07 | Delia Rourke | Yogurt maker | Lead yogurt maker | MAKE, FILL |
 | P08 | Hollis Brandt | Yogurt maker | Lead yogurt maker | MAKE, PACK, CHECK |
-| P09 | Priya Sandoval | Filling lead | General manager | FILL, PACK |
+| P09 | Priya Sandoval | Filling lead | General manager | FILL, PACK, CHECK |
 | P10 | Jonah Whitlock | Filler | Filling lead | FILL, PACK |
 | P11 | Mavis Teller | Packer | Filling lead | FILL, PACK |
 | P12 | Anton Greaves | Packer and cleaner | Filling lead | PACK |

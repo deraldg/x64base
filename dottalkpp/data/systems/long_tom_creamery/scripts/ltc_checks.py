@@ -24,7 +24,7 @@ from company_kit import batch_checks, books, checks, flow_checks  # noqa: E402
 
 SEEDS = (1959, *range(1, 13))
 A_RUN = "(SELECT MIN(RUN) FROM RUNS)"
-LAST_STEP = f"RUN = {A_RUN} AND STEP = 4"
+LAST_STEP = f"RUN = {A_RUN} AND STEP = (SELECT MAX(STEP) FROM RUN_STEPS WHERE RUN = {A_RUN})"
 A_PASSED = "(SELECT MIN(BATCH) FROM TESTS WHERE RESULT = 'PASSED')"
 A_FAILED = "(SELECT MIN(BATCH) FROM TESTS WHERE RESULT = 'FAILED')"
 AN_ORDER = "(SELECT MIN(SALESORDER) FROM ORDERS WHERE SALESORDER IN (SELECT SALESORDER FROM INVOICES))"
@@ -35,6 +35,7 @@ MISTAKES = [
     ("DELETE FROM MOVES WHERE KIND = 'BOUGHT' AND PART = 'RM-MILK' AND MOVE = (SELECT MAX(MOVE) FROM MOVES WHERE KIND = 'BOUGHT' AND PART = 'RM-MILK')", "every pickup came"),
     ("UPDATE PURCHASES SET SUPPLIER = (SELECT SUPPLIER FROM SUPPLIERS WHERE NAME = 'Quiet Heifer Dairy') WHERE PURCHASE = (SELECT MIN(PURCHASE) FROM PURCHASES JOIN SUPPLIERS USING (SUPPLIER) WHERE NAME = 'Marsh Hawk Dairy')", "every pickup came"),
     (f"UPDATE RUNS SET OPENED = DATE(OPENED, '-1 day') WHERE RUN = {A_RUN}", "a run was never put off"),
+    ("UPDATE STANDING_LINES SET QTY = QTY * 20 WHERE PART = 'FG-STRAINED-32'", "of the goods that share a main input"),
     (f"UPDATE RUN_STEPS SET SCRAP = SCRAP + 100 WHERE {LAST_STEP}", "what a run lost"),
     (f"UPDATE RUN_STEPS SET GOOD = GOOD - 100, SCRAP = SCRAP + 100 WHERE {LAST_STEP}", "only the good ones"),
     (f"DELETE FROM TESTS WHERE BATCH = {A_PASSED}", "every batch we make that needs a test"),
@@ -78,11 +79,12 @@ def figures(db):
     with contextlib.closing(books.Books(db, LINES)) as b:
         made, thrown, lost, tubs, short, never = b.conn.execute(
             "SELECT (SELECT SUM(QTY) FROM RUNS JOIN (SELECT DISTINCT RUN FROM MOVES WHERE KIND = 'BUILT') USING (RUN)), "
-            "(SELECT -COALESCE(SUM(QTY), 0) FROM MOVES WHERE KIND = 'THROWN' AND PART = 'FG-PLAIN-32'), (SELECT SUM(SCRAP) FROM RUN_STEPS), "
+            "(SELECT -COALESCE(SUM(QTY), 0) FROM MOVES WHERE KIND = 'THROWN' AND PART LIKE 'FG-%'), (SELECT SUM(SCRAP) FROM RUN_STEPS), "
             "(SELECT -SUM(QTY) FROM MOVES WHERE KIND = 'SHIPPED'), "
-            "(SELECT COUNT(*) FROM ORDER_LINES l JOIN (SELECT SALESORDER, SUM(QTY) Q FROM MOVES WHERE KIND = 'SHIPPED' GROUP BY 1) m USING (SALESORDER) WHERE -m.Q < l.QTY), "
+            "(SELECT COUNT(DISTINCT l.SALESORDER) FROM ORDER_LINES l LEFT JOIN (SELECT SALESORDER, ORDERLINE, SUM(QTY) Q FROM MOVES WHERE KIND = 'SHIPPED' GROUP BY 1, 2) m "
+            "ON m.SALESORDER = l.SALESORDER AND m.ORDERLINE = l.LINE WHERE l.SALESORDER IN (SELECT SALESORDER FROM MOVES) AND -COALESCE(m.Q, 0) < l.QTY), "
             "(SELECT COUNT(*) FROM ORDERS WHERE WANTED <= (SELECT MAX(DAY) FROM ENTRIES) AND SALESORDER NOT IN (SELECT SALESORDER FROM MOVES WHERE KIND = 'SHIPPED'))").fetchone()
-        return (f"{tubs:,.0f} tubs sold, sales {books.dollars(b.total(LINES.INCOME))}, profit {books.dollars(b.profit)}; lost in filling {100 * lost / made:.1f}%, "
+        return (f"{tubs:,.0f} tubs and cups sold, sales {books.dollars(b.total(LINES.INCOME))}, profit {books.dollars(b.profit)}; lost in filling {100 * lost / made:.1f}%, "
                 f"thrown out {100 * thrown / made:.1f}%; {short} orders short, {never} not filled at all; least cash at a month's end {books.dollars(min(b.cash_at_month_ends()))}")
 
 

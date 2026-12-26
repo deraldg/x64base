@@ -34,7 +34,7 @@ import datetime as dt
 import json
 import random
 import sqlite3
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from .pay import Payroll
@@ -218,10 +218,18 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
         for m, (chance, each, _taken) in co.GEAR.items():
             add_use(m, line["plant"], key, chance * each * direct)
     # what is made as fast as its main input comes in: how much of everything a day needs, weekends counted
-    a_day = defaultdict(float)
+    a_day, made_of = defaultdict(float), defaultdict(list)      # made_of: (main input, plant) -> what is made from it
+    for (m, w), (main_input, lot) in co.MADE_FROM.items():
+        made_of[main_input, w].append((m, lot, next(q * (1 + scrap / 100) for part, q, scrap in MADE[m][4] if part == main_input)))
+    a_week = Counter()      # what the standing orders ask for in a usual week. It says how what we have is shared
+    for _weekday, usual in co.STANDING.values():
+        a_week.update(usual)
     for (m, w), (main_input, _lot) in co.MADE_FROM.items():
-        needs = {part: q * (1 + scrap / 100) for part, q, scrap in MADE[m][4]}
-        made_a_day = sum(qty for _weekday, _key, part, qty in co.PICKUPS if part == main_input) / 7 / needs[main_input]
+        needs, together = {part: q * (1 + scrap / 100) for part, q, scrap in MADE[m][4]}, made_of[main_input, w]
+        if len(together) > 1 and (odd := [x for x, *_ in together if not a_week[x]]):
+            raise SystemExit(f"STOP: goods made from the same {main_input} share it by their standing orders (STANDING), and there are none for {odd}.")
+        share = needs[main_input] * a_week[m] / sum(each * a_week[x] for x, _lot, each in together) if len(together) > 1 else 1
+        made_a_day = share * sum(qty for _weekday, _key, part, qty in co.PICKUPS if part == main_input) / 7 / needs[main_input]
         for part, q in [(m, 0.0), *needs.items()]:
             a_day[part, w] += made_a_day * q
             use[part, w].update({})
@@ -610,6 +618,20 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
                    parts=[(p, round(q * (1 + s / 100) * qty, 3)) for p, q, s in MADE[m][4]])
         runs.append(run)
         return run
+
+    def runs_out_first(together, w):
+        """Of what can be made from the same main input: the one with the least on the shelf and on its way, against a usual week. It must have its
+        other parts here; if none has, it is the same choice and the run waits. together: [(what, how many in a run, main input for one)]"""
+        wanted = Counter()
+        for r in runs:
+            if r["plant"] == w and not r["finish"]:
+                wanted.update(dict(r["parts"]))
+        here = [x for x in together if all(free(p, w) - wanted[p] >= q * (1 + s / 100) * x[1] - 0.0005 for p, q, s in MADE[x[0]][4][1:])]
+        on_its_way = Counter()
+        for r in runs:
+            if r["plant"] == w and not r["done"]:
+                on_its_way[r["mat"]] += r["qty"]
+        return min(here or together, key=lambda x: (stock[x[0], w] + on_its_way[x[0]]) / a_week[x[0]])
 
     def start_run(day, run):
         w = run["plant"]
@@ -1002,11 +1024,14 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
         for m, w in base_day[day]:
             create_run(day, w, m, 1, day)
         ask_for_pickups(day)
-        for (m, w), (main_input, lot) in co.MADE_FROM.items():      # as many runs as there is enough for
-            needs = next(q * (1 + s / 100) * lot for p, q, s in MADE[m][4] if p == main_input)
-            planned = sum(1 for r in runs if r["mat"] == m and r["plant"] == w and not r["finish"])
-            for _ in range(int(free(main_input, w) / needs) - planned):
+        for (main_input, w), together in made_of.items():       # as many runs as there is enough for
+            left = free(main_input, w) - sum(q for r in runs if r["plant"] == w and not r["finish"] for p, q in r["parts"] if p == main_input)
+            while True:
+                m, lot, each = together[0] if len(together) == 1 else runs_out_first(together, w)
+                if left < each * lot - 0.0005:
+                    break
                 create_run(day, w, m, lot, day)
+                left -= each * lot
         for (m, w), (lot, low) in co.RUN_LOT.items():
             coming = sum(r["qty"] for r in runs if r["mat"] == m and r["plant"] == w and not r["done"])
             # wanted by runs not started yet, by orders going out in the next 15 workdays, and by the plants the truck goes to
