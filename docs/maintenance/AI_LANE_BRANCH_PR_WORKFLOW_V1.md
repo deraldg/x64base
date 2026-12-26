@@ -288,6 +288,24 @@ a PR it drops, or one left by a batch that was closed, is ready again at the nex
 `-Open`. Urgent work can still be merged alone: click "Ready for review" first. The rules are in the header of
 `tools/git/pr_batch.py`; tests: `tools/git/test_pr_batch.py`.
 
+**Routine merges reach the owner only in batches (owner ruling 2026-12-25 PT,
+"Batches only, urgent ones direct").** Single merges while a batch is building
+make it conflict, and each rebuild costs about half an hour. So, in every project:
+
+* **Do not send the owner a merge link for a routine PR.** Open it, get it green,
+  and say it waits for the next batch (about three a day).
+* **One opener.** The thread "Plan an assembly line for merges" in the x64base
+  project opens the batches and sends the one link. The owner can always run
+  `.\PR-Batch.ps1 -Open`. Any other session leaves an open batch alone.
+* **Tell the opener only what the PR cannot say.** `PR-Batch.ps1` finds green PRs
+  by itself. For anything else, such as "keep this one out", post on `board.worklog`.
+* **Urgent goes straight to the owner:** the owner asked for it now, or something
+  people use is broken. Say why in the merge ask.
+* **Still merged alone:** a release, a HELP rebuild, and site PRs, which have
+  their own line (above). Name the open batch, if there is one, in the ask.
+
+The owner still does every merge.
+
 What a PR's author does differently:
 
 * **Leave `coordination/DEV_QUEUE.csv` alone.** Say `Item: DQ-0012` for an item

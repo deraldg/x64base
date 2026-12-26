@@ -69,6 +69,8 @@ and keep it true while the PR is open (same doc, "The merge note"). Commit only 
 never `git commit -a`. Scripts handed to the owner: a file run with
 `pwsh -NoProfile -File`, `$env:GIT_PAGER='cat'`, throw on any git failure, log,
 verdict at the end. After a merge the owner runs `.\Sync-Development.ps1`.
+Routine PRs reach the owner only in batches: send no single merge link unless it is urgent,
+and leave open batches to their opener (same doc, "Batches").
 
 ## 6. Share, don't hoard
 Anything every project needs goes in the playbook (by PR) or on board.worklog,
