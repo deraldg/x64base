@@ -22,6 +22,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -168,6 +169,40 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.ran, [])
         rmc.cmd_run(r, args(), runner=self.runner)
         self.assertEqual(len(self.ran), 1)
+
+    def test_only_the_newest_copy_of_a_script_runs(self):
+        r = self.repo.r
+        rmc.cmd_baseline(r, args())
+        w = "tools/checks/pr/Check-W-Windows.ps1"
+        self.repo.merge_pr({w: "broken, FAIL\n"})
+        self.repo.merge_pr({"tools/checks/pr/Check-V-Windows.ps1": "==== v summary ====\nx PASS\n"})
+        self.repo.merge_pr({w: "==== w summary ====\nx PASS\n"})
+        self.assertEqual(rmc.cmd_run(r, args(), runner=self.runner), 0)
+        self.assertEqual([n.split("_")[0] for n in self.ran], ["Check-V-Windows", "Check-W-Windows"])
+        self.assertEqual(rmc.cmd_run(r, args(), runner=self.runner), 0)
+        self.assertEqual(len(self.ran), 2, "the replaced copy is marked seen")
+
+    def test_a_check_that_hangs_is_stopped_with_its_children(self):
+        # The child holds the output open after its parent is gone, as node did.
+        out, pid = Path(self.tmp.name) / "hang.log", Path(self.tmp.name) / "pid"
+        child = f"import os,time; open({str(pid)!r},'w').write(str(os.getpid())); time.sleep(60)"
+        parent = f"import subprocess,sys; print('started',flush=True); subprocess.run([sys.executable,'-c',{child!r}])"
+        t = time.time()
+        code, text = rmc.run_script([sys.executable, "-c", parent], Path(self.tmp.name), out, 3)
+        self.assertLess(time.time() - t, 30)
+        self.assertEqual((code, rmc.verdict_of(text, code)[0]), (124, "FAIL"))
+        self.assertIn("started", text)
+        if os.name != "nt":
+            with self.assertRaises(ProcessLookupError):
+                for _ in range(50):
+                    os.kill(int(pid.read_text()), 0)
+                    time.sleep(0.1)
+
+    def test_a_check_that_reads_its_input_gets_none(self):
+        out = Path(self.tmp.name) / "in.log"
+        code, text = rmc.run_script([sys.executable, "-c", "import sys; print(repr(sys.stdin.read()))"],
+                                    Path(self.tmp.name), out, 20)
+        self.assertEqual((code, text.strip()), (0, "''"))
 
 
 if __name__ == "__main__":

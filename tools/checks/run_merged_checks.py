@@ -41,6 +41,9 @@ SAFETY.
   - Only scripts that are in a MERGED commit of origin/development run: code
     the owner reviewed and merged. Nothing from an open PR, a branch or a
     comment ever runs.
+  - Of one script only the newest merged copy runs; an older one still waiting is
+    marked seen. A check that gives no answer in 3 hours is stopped with every
+    program it started, and reported as FAIL.
   - One check at a time (a lock file); a run already in progress is never
     started twice. Checks queue in merge order.
   - %LOCALAPPDATA%\\x64base\\checks\\PAUSE (any content) stops every run until
@@ -59,6 +62,7 @@ import datetime as dt
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -134,7 +138,11 @@ def pending(root: Path, st: dict) -> list[dict]:
                 todo.append({**m, "script": path})
         if not found:
             todo.append({**m, "script": None})   # nothing to run; marked seen
-    return todo
+    # A check syncs the tree and tests what is there now, so of one script only the
+    # newest merged copy is worth running: a fixed script replaces the broken one
+    # waiting ahead of it (Check-WEBPAGE hung in the queue, 2026-12-26).
+    newest = {t["script"]: t["sha"] for t in todo if t["script"]}
+    return [{**t, "replaced": bool(t["script"]) and newest[t["script"]] != t["sha"]} for t in todo]
 
 
 # ---------------------------------------------------------------- verdicts
@@ -178,6 +186,33 @@ def counts(block: list[str]) -> tuple[int, int]:
 
 
 # ---------------------------------------------------------------- run one
+def kill_tree(p: subprocess.Popen) -> None:
+    """Stop the check and everything it started."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
+    else:
+        os.killpg(p.pid, signal.SIGKILL)
+    p.wait(timeout=60)
+
+
+def run_script(cmd: list[str], cwd: Path, out: Path, timeout: float) -> tuple[int, str]:
+    """Run cmd with its output in a file and nothing on its standard input.
+
+    Not subprocess.run(capture_output, timeout): on a timeout that ends only pwsh, then
+    waits for the output pipe, which a program the check started can hold open for good.
+    """
+    with out.open("wb") as f:
+        p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT,
+                             start_new_session=os.name != "nt")
+        try:
+            code, late = p.wait(timeout=timeout), ""
+        except subprocess.TimeoutExpired:
+            kill_tree(p)
+            code = 124
+            late = f"\n==== Runner summary ====\nFAIL: stopped after {timeout:g} s without an answer\n"
+    return code, out.read_bytes().decode("utf-8", "replace") + late
+
+
 def run_one(root: Path, item: dict, sd: Path, runner=None) -> dict:
     stamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
     name = Path(item["script"]).stem
@@ -193,9 +228,7 @@ def run_one(root: Path, item: dict, sd: Path, runner=None) -> dict:
     if runner:
         code, text = runner(local)
     else:
-        r = subprocess.run(["pwsh", "-NoProfile", "-File", str(local)], cwd=root, capture_output=True,
-                           timeout=TIMEOUT_S)
-        code, text = r.returncode, (r.stdout + r.stderr).decode("utf-8", "replace")
+        code, text = run_script(["pwsh", "-NoProfile", "-File", str(local)], root, log, TIMEOUT_S)
     log.write_text(text, encoding="utf-8")
     verdict, block = verdict_of(text, code)
     p, f = counts(block)
@@ -285,6 +318,10 @@ def cmd_run(root: Path, args, runner=None) -> int:
             if item["script"] is None:
                 st["seen"].append(item["sha"])
                 continue
+            if item["replaced"]:
+                print(f"merge-checks: PR {item['pr']} {item['script']}: a later merge carries a newer copy; not run")
+                st["seen"].append(f"{item['sha']}:{item['script']}")
+                continue
             print(f"merge-checks: PR {item['pr']} {item['script']} ...")
             if args.dry_run:
                 print("  DRY RUN: would run it")
@@ -321,7 +358,7 @@ def cmd_list(root: Path, args) -> int:
     if not args.no_fetch:
         git(root, "fetch", "-q", "origin", "development")
     st = load_state(state_dir())
-    todo = [t for t in pending(root, st) if t["script"]]
+    todo = [t for t in pending(root, st) if t["script"] and not t["replaced"]]
     for t in todo:
         print(f"PR {t['pr']}  {t['sha'][:9]}  {t['script']}")
     print(f"merge-checks: {len(todo)} check(s) waiting" + ("" if st.get("baseline") else " (no baseline yet)"))
