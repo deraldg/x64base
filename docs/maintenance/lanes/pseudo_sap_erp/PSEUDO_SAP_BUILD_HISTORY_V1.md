@@ -1231,6 +1231,24 @@ The text also said why yogurt runs short on a full shelf before anybody had look
 
 **Credit.** Derald: the creamery and the yes to its lessons. Claude (Anthropic): the lesson, the program, the tests and the text, and the poor guess. Source: MIT OpenCourseWare 15.772J, on the newspaper seller.
 
+## 44. Long Tom Creamery: the fourth lesson, What Do We Pay the Farmers? (2026-12-26)
+
+**Asked.** The same step of the plan. It names this lesson, the last of four.
+
+**What it is.** A farm family asks for $50 for a hundred pounds of milk in place of $42. The student sees what is left for each family and for the creamery, finds that the creamery can give about $1.20 more, and then decides who pays: the farms, the creamery or the shoppers.
+
+**Decided, and why.** Claude decided these.
+
+- *The farm's side has a real number.* The creamery's tables can't know what a farm spends. So the program takes the cash cost from a study of 31 organic farms by the University of Vermont, prints it as such, and lets the student change it.
+- *The company's price stays at $42.* The study's farms were paid $46.24, and ours may be paid too little. But those farms feed only grass, in another part of the country, and we found no figure for Oregon. This is a good question for somebody who knows.
+- *No right answer.* The lesson asks for one line for each of the five sides.
+
+**Tested (Linux).** Every command in the lesson; 6 of 6 tests, which compare the farms' money with their bills and the profit with the creamery's statements; 11 other years. **Not run on Windows, and no student has tried it.**
+
+**Left open.** What organic milk is paid in Oregon. Whether shoppers would buy less at $6.10: the program sells the same number at any price.
+
+**Credit.** Derald: the creamery, the yes to its lessons, and the purpose quoted at the top of this record, which this lesson is about. Claude (Anthropic): the lesson, the program, the tests and the text. Sources: Darby, Ziegler, Anderson and Flack, University of Vermont, 2025, on what milk costs a farm; nodpa.com for what farms are paid.
+
 ## Next
 
 All steps of the plan are in the data now. The six boats, the loop, the app and the forecast still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and

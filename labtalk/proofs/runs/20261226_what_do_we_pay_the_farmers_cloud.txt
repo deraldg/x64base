@@ -1,0 +1,89 @@
+The lesson What Do We Pay the Farmers?, every command in it, on Long Tom Creamery's year.
+Linux cloud container, Python 3.13.18, 2026-12-26 UTC, branch claude/long-tom-lessons. Run by Claude (Anthropic, member.ai.claude).
+
+$ python labtalk/labs/what_do_we_pay_the_farmers/milk_price.py
+Milk at 42.00 for a hundred pounds. A tub of plain at 5.70 in the store.
+
+                      pounds of milk      we pay  cash it spends  left for the family
+Marsh Hawk Dairy             543,249     228,165         171,667               56,498
+Two Gates Farm               362,424     152,218         114,526               37,692
+Quiet Heifer Dairy           181,156      76,086          57,245               18,840
+
+The creamery: sales 2,090,069, pay and benefits 893,257, profit before business tax 12,860
+return code 0
+
+$ python labtalk/labs/what_do_we_pay_the_farmers/milk_price.py --milk 43
+Milk at 43.00 for a hundred pounds. A tub of plain at 5.70 in the store.
+
+                      pounds of milk      we pay  cash it spends  left for the family
+Marsh Hawk Dairy             543,249     233,597         171,667               61,930
+Two Gates Farm               362,424     155,842         114,526               41,316
+Quiet Heifer Dairy           181,156      77,897          57,245               20,652
+
+The creamery: sales 2,090,069, pay and benefits 893,257, profit before business tax 2,209
+return code 0
+
+$ python labtalk/labs/what_do_we_pay_the_farmers/milk_price.py --milk 50
+Milk at 50.00 for a hundred pounds. A tub of plain at 5.70 in the store.
+
+                      pounds of milk      we pay  cash it spends  left for the family
+Marsh Hawk Dairy             543,249     271,624         171,667               99,958
+Two Gates Farm               362,424     181,212         114,526               66,686
+Quiet Heifer Dairy           181,156      90,578          57,245               33,333
+
+The creamery: sales 2,090,069, pay and benefits 893,257, profit before business tax -72,421
+return code 0
+
+$ python labtalk/labs/what_do_we_pay_the_farmers/milk_price.py --milk 50 --tub 6.10
+Milk at 50.00 for a hundred pounds. A tub of plain at 6.10 in the store.
+
+                      pounds of milk      we pay  cash it spends  left for the family
+Marsh Hawk Dairy             543,739     271,870         171,822              100,048
+Two Gates Farm               362,070     181,035         114,414               66,621
+Quiet Heifer Dairy           180,994      90,497          57,194               33,303
+
+The creamery: sales 2,174,180, pay and benefits 893,055, profit before business tax 12,882
+return code 0
+
+$ python labtalk/labs/what_do_we_pay_the_farmers/milk_price.py --milk 50 --tub 6.10 --seed 5
+Milk at 50.00 for a hundred pounds. A tub of plain at 6.10 in the store.
+
+                      pounds of milk      we pay  cash it spends  left for the family
+Marsh Hawk Dairy             543,720     271,860         171,816              100,044
+Two Gates Farm               361,317     180,658         114,176               66,482
+Quiet Heifer Dairy           180,584      90,292          57,065               33,227
+
+The creamery: sales 2,146,793, pay and benefits 893,448, profit before business tax -19,518
+return code 0
+
+$ python labtalk/labs/what_do_we_pay_the_farmers/milk_price.py --farm-cost 40
+Milk at 42.00 for a hundred pounds. A tub of plain at 5.70 in the store.
+
+                      pounds of milk      we pay  cash it spends  left for the family
+Marsh Hawk Dairy             543,249     228,165         217,300               10,865
+Two Gates Farm               362,424     152,218         144,970                7,248
+Quiet Heifer Dairy           181,156      76,086          72,462                3,623
+
+The creamery: sales 2,090,069, pay and benefits 893,257, profit before business tax 12,860
+return code 0
+
+$ python -m unittest discover -s labtalk/labs/what_do_we_pay_the_farmers -p "test_*.py"
+......
+----------------------------------------------------------------------
+Ran 6 tests in 9.705s
+
+OK
+return code 0
+
+Eleven other years, profit before business tax:
+seed 1: at 42 14,135, at 43 3,474, at 50 -71,211, at 50 and a tub at 6.10 -13,009
+seed 2: at 42 -1,739, at 43 -12,398, at 50 -87,056, at 50 and a tub at 6.10 -9,717
+seed 3: at 42 11,107, at 43 431, at 50 -74,382, at 50 and a tub at 6.10 3,917
+seed 4: at 42 13,356, at 43 2,647, at 50 -72,339, at 50 and a tub at 6.10 -7,527
+seed 5: at 42 8,637, at 43 -2,089, at 50 -77,260, at 50 and a tub at 6.10 -19,518
+seed 6: at 42 13,523, at 43 2,842, at 50 -72,038, at 50 and a tub at 6.10 10,678
+seed 7: at 42 18,282, at 43 7,627, at 50 -67,052, at 50 and a tub at 6.10 -1,010
+seed 8: at 42 -4,928, at 43 -15,571, at 50 -90,069, at 50 and a tub at 6.10 8,786
+seed 9: at 42 5,848, at 43 -4,768, at 50 -79,149, at 50 and a tub at 6.10 -12,663
+seed 10: at 42 10,027, at 43 -655, at 50 -75,519, at 50 and a tub at 6.10 -350
+seed 11: at 42 12,608, at 43 1,931, at 50 -72,900, at 50 and a tub at 6.10 -6,133

@@ -147,7 +147,7 @@ concepts:
     label: Bottleneck, Buffer and Cause
     edref: MODEL
   # Taught on Long Tom Creamery, a fictional yogurt creamery. See lessons/student/who_got_the_bad_batch_v0.md
-  # and in the same folder what_does_whey_cost_v0.md and how_much_should_we_make_v0.md
+  # and in the same folder what_does_whey_cost_v0.md, how_much_should_we_make_v0.md and what_do_we_pay_the_farmers_v0.md
   - id: concept.business.traceability
     label: Batch, Trace and Recall
     edref: MODEL
@@ -156,4 +156,7 @@ concepts:
     edref: MODEL
   - id: concept.business.too_much_too_little
     label: Too Much, Too Little and Luck
+    edref: MODEL
+  - id: concept.business.fair_price
+    label: A Fair Price, and Who Pays It
     edref: MODEL

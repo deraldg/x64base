@@ -1,0 +1,13 @@
+id: proof.lesson.what_do_we_pay_the_farmers
+label: The creamery can pay its farms about $1.20 more for a hundred pounds of milk before its profit is gone
+state: runtime_observed
+source: labtalk/proofs/runs/20261226_what_do_we_pay_the_farmers_cloud.txt
+item_id: labtalk/labs/what_do_we_pay_the_farmers/milk_price.py
+return_code: 0
+related:
+- labtalk/labs/what_do_we_pay_the_farmers/test_milk_price.py
+- labtalk/lessons/student/what_do_we_pay_the_farmers_v0.md
+notes: 'Linux cloud container, 2026-12-26 UTC: every command in the lesson, 6 of 6 tests, and 11 other years. The tests compare what the farms get with their bills, and the profit with the company''s
+  own statements. It would be false if the profit at $43 were gone or as big as at $42: it falls from $12,860 to $2,209 before business tax. True for the recorded year; in 2 of the 11 others there was a loss already at $42.
+  LIMIT: what a farm spends ($31.60 in cash for a hundred pounds) is from 31 grass-fed organic farms in the Northeast in a dry year, not from Oregon. Shoppers buy the same at any price here, so a dearer tub looks better than it is.
+  NOT covered: Windows, the x64 tables, and whether anyone learns from the lesson. Program, tests and runs by Claude (Anthropic, member.ai.claude).'

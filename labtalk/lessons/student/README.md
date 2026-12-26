@@ -19,6 +19,7 @@ Current seed lessons:
 - `agency_who_may_act_v0.md`
 - `did_it_arrive_v0.md`
 - `three_things_called_a_set_v0.md`
+- `what_do_we_pay_the_farmers_v0.md`
 - `what_does_whey_cost_v0.md`
 - `what_goes_next_v0.md`
 - `what_should_we_charge_v0.md`
