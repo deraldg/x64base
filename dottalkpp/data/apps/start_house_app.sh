@@ -91,6 +91,10 @@ fi
 listed() { local t="${1##*/}"; [[ -z "${row[Table_List]}" || " ${row[Table_List]} " == *" ${t%.*} "* ]]; }
 
 if [[ ! -d "$DBF" ]]; then
+  # Rows a program makes: tables/make.py runs before there is a copy to build.
+  if [[ -n "$BUILD_TABLES" && -f "$APP/tables/make.py" ]]; then
+    python3 -I "$APP/tables/make.py" || { echo "STOP: the app's rows were not made; the reason is above."; exit 1; }
+  fi
   echo "Making the app's data copy in $DATA"
   MADE=1
   mkdir -p "$DBF" "$DATA/logs"
@@ -153,5 +157,7 @@ fi
 mkdir -p "$DATA/logs"
 cd "$DATA"
 unset UIDEF_SERVER UIDEF_SERVER_MEMBER UIDEF_SERVER_TOKEN_FILE
+# For an app with input forms (Work): what runs work/work.py, and what writes its tables.
+export UIDEF_PYTHON="${UIDEF_PYTHON:-python3}" UIDEF_ENGINE="$CLI"
 UIDEF_DATA_ROOT="$ROOT" UIDEF_DBF_ROOT="$DBF" UIDEF_LMDB_ROOT="$DATA" UIDEF_MENU="$MENU" \
   UIDEF_APPS="$APPS" UIDEF_APP="${row[App_ID]}" exec "$EXE" > "$DATA/logs/${row[Program]}-$(date +%Y%m%d-%H%M%S).log" 2>&1

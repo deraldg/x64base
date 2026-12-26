@@ -116,9 +116,10 @@ void read_source(Document& d, const std::string& source) {
     for (const auto& [key, v] : views) d.views[key] = {v.name, whole_select(views, key, {})};
 }
 
-// What can be drawn. uidef_wx.py draws more (trees, buttons with work of their
-// own, dialogs); a screen that needs those is still generated.
-const std::set<std::string> kKinds = {"form", "label", "text", "check", "panel", "page", "pageset", "grid", "statusbar"};
+// What can be drawn. uidef_wx.py draws more (trees, buttons with C++ of their
+// own, dialogs); a screen that needs those is still generated. A button here
+// does what a menu row can: its Action and Target are a menu row's words.
+const std::set<std::string> kKinds = {"form", "label", "text", "check", "button", "panel", "page", "pageset", "grid", "statusbar"};
 
 bool can_hold(const std::string& kind) { return kind == "form" || kind == "panel" || kind == "page" || kind == "pageset"; }
 
@@ -130,6 +131,8 @@ std::string why_not(const Document& d, const Object& o) {
     const std::string& in = d.objects.at(o.parent).kind;
     if (!can_hold(in)) return "it is inside a " + in + ", which holds nothing.";
     if ((o.kind == "page") != (in == "pageset")) return o.kind == "page" ? "a page must be in a pageset." : "a pageset holds only pages.";
+    if (o.kind == "button" && !uidef::menu::actions().count(lower(o.prop("action"))))
+        return o.prop("action").empty() ? "a button needs an Action, as a menu row has." : "there is no action named " + o.prop("action") + ".";
     if (o.kind == "statusbar" && in != "form") return "a status bar must be directly in the form.";
     if (o.kind == "grid") {
         const auto dot = o.binding.find('.');

@@ -163,6 +163,7 @@ class Entry:
 
     def __init__(self, shop, day):
         self.shop, self.day, self.rows, self.changes, self.said = shop, day, defaultdict(list), [], []
+        shop.entry = self       # what the last step wrote, for whoever wants to show it
         self.numbers = {}
 
     def add(self, table, **row):
@@ -298,7 +299,8 @@ class Shop:
         return [(p, left, int(step)) for p, q, step in rows if (left := round(float(q) - used.get(p, 0.0), 3)) > 0.0005]
 
     # ---- one method for each step of the loop. Each returns what it did, in words.
-    def take_order(self, day, part, customer=None, wanted=None):
+    def take_order(self, day, part, customer=None, wanted=None, with_it=(), outlet=None):
+        """with_it: what else is on the order, [(part, how many)]; outlet: where it is taken, the plant's own counter if not said."""
         made = self.ask("SELECT b.PLANT, p.FAMILY, p.NAME FROM BOMS AS b JOIN PARTS AS p ON p.PART = b.PART "
                         f"WHERE b.PART = '{part}'")
         if not made or made[0][1] != "BOATS":
@@ -313,14 +315,34 @@ class Shop:
         wanted = wanted or CAL.on_or_after(day + dt.timedelta(days=42))
         if wanted <= day:
             raise Refused(f"The boat cannot be wanted by {wanted}: today is {day}")
-        price = float(self.ask(f"SELECT PRICE FROM PRICES WHERE CHANNEL = '{DIRECT}' AND PART = '{part}'")[0][0])
+        outlet = outlet or co.COUNTER_OUTLET[plant]
+        if not self.ask(f"SELECT OUTLET FROM OUTLETS WHERE OUTLET = '{outlet}' AND CHANNEL = '{DIRECT}'"):
+            raise Refused(f"{outlet} is not a place where we sell direct")
+        price = self.price(part)
         e = Entry(self, day)
         key = e.number("ORDERS", "SALESORDER", 1)
-        e.add("ORDERS", SALESORDER=key, CUSTOMER=customer, OUTLET=co.COUNTER_OUTLET[plant], PLANT=plant, DAY=d(day), WANTED=d(wanted), SHIPPING=0.0)
+        e.add("ORDERS", SALESORDER=key, CUSTOMER=customer, OUTLET=outlet, PLANT=plant, DAY=d(day), WANTED=d(wanted), SHIPPING=0.0)
         e.add("ORDER_LINES", SALESORDER=key, LINE=1, PART=part, QTY=1.0, PRICE=price)
         name = self.ask(f"SELECT NAME FROM CUSTOMERS WHERE CUSTOMER = '{customer}'")[0][0]
         e.said.append(f"Order {int(key)}: {text} for {name}, ${price:,.2f}, wanted by {wanted}")
+        total = price
+        for i, (extra, qty) in enumerate(with_it, 2):
+            if qty <= 0 or qty != int(qty):
+                raise Refused(f"{extra} is sold by the piece, not {qty:g}")
+            x, each = self.part(extra, plant), self.price(extra)
+            e.add("ORDER_LINES", SALESORDER=key, LINE=i, PART=extra, QTY=float(qty), PRICE=each, FOR_LINE=1 if extra in co.OPTIONS else None)
+            total += money(qty * each)
+            e.said.append(f"  with {qty:g} {x['text']}, ${qty * each:,.2f}")
+        if with_it:
+            e.said.append(f"Together ${total:,.2f} before tax")
         return key, e.write()
+
+    def price(self, part):
+        """What one costs a customer who buys direct."""
+        found = self.ask(f"SELECT PRICE FROM PRICES WHERE CHANNEL = '{DIRECT}' AND PART = '{part}'")
+        if not found:
+            raise Refused(f"{part} has no price in direct sales")
+        return float(found[0][0])
 
     def collect_deposit(self, day, number):
         o = self.order(number)
@@ -333,12 +355,13 @@ class Shop:
         e.said.append(f"${amount:,.2f} in the bank. We owe the customer a boat for it")
         return e.write()
 
-    def check_parts(self, _day, number):
-        """What the order's boats still need, against the shelf less what other open travelers will take."""
-        o = self.order(number)
+    def needs(self, o):
+        """What an order still takes off the shelf, and what other open travelers will: two of {(part, plant): quantity}."""
         need, promised = defaultdict(float), defaultdict(float)
         mine = {r[0] for r in o["runs"]}
         for line in o["lines"]:
+            if not line["boat"] and not o["sent"]:
+                need[line["part"], line["plant"]] += line["qty"]        # goes along with the boat
             if line["boat"] and not mine:
                 for p, q, offcut in self.ask("SELECT l.PART, l.QTY, l.OFFCUT FROM BOM_LINES AS l JOIN BOMS AS b ON b.BOM = l.BOM "
                                              f"WHERE b.PART = '{line['part']}' AND b.PLANT = '{line['plant']}'"):
@@ -348,6 +371,11 @@ class Shop:
         for run, plant, _n in opened:
             for p, q, _step in self.still_needed(run):
                 (need if run in mine else promised)[p, plant] += q
+        return need, promised
+
+    def check_parts(self, _day, number):
+        """What the order still needs, against the shelf less what other open travelers will take."""
+        need, promised = self.needs(self.order(number))
         said, short, tight = [], 0, 0
         for (p, plant), q in need.items():
             x = self.part(p, plant)
@@ -396,21 +424,26 @@ class Shop:
             raise Refused("The deposit is not in yet")
         e = Entry(self, day)
         for line in (x for x in o["lines"] if x["boat"]):
-            bom = self.ask(f"SELECT BOM, VERSION, FROM_DAY FROM BOMS WHERE PART = '{line['part']}' AND PLANT = '{line['plant']}'")
-            bom, version, _from = max((b for b in bom if as_day(b[2]) <= day), key=lambda b: int(b[1]))
-            parts = self.ask(f"SELECT LINE, PART, QTY, OFFCUT, STEP FROM BOM_LINES WHERE BOM = '{bom}'")
-            steps = self.ask(f"SELECT STEP, ERG FROM BOM_STEPS WHERE BOM = '{bom}'")
             for _ in range(round(line["qty"])):
-                run = e.number("RUNS", "RUN", 1000001, width=12)
-                e.add("RUNS", RUN=run, BOM=bom, QTY=1.0, OPENED=d(day), START_DAY=d(day),
-                      DUE_DAY=d(CAL.add(day, co.MADE[line["part"]][3])), SALESORDER=o["key"], ORDERLINE=line["line"])
-                for n, _erg in steps:
-                    e.add("RUN_STEPS", RUN=run, STEP=int(n))
-                for n, part, q, offcut, step in parts:
-                    e.add("RUN_PARTS", RUN=run, LINE=int(n), PART=part, QTY=round(float(q) * (1 + float(offcut) / 100), 3), STEP=int(step))
-                e.said.append(f"{TRAVELER.capitalize()} {int(run)}, from recipe {bom} version {version}: "
-                              + " -> ".join(erg for _n, erg in sorted(steps, key=lambda s: int(s[0]))))
+                self.start_run(e, day, line["part"], line["plant"], 1.0, SALESORDER=o["key"], ORDERLINE=line["line"])
         return e.write()
+
+    def start_run(self, e, day, part, plant, qty, **order):
+        """A traveler: the recipe's steps, still to do, and the parts it will take. order: the line it is made for."""
+        bom = [b for b in self.ask(f"SELECT BOM, VERSION, FROM_DAY FROM BOMS WHERE PART = '{part}' AND PLANT = '{plant}'") if as_day(b[2]) <= day]
+        if not bom:
+            raise Refused(f"There is no recipe for {part} in plant {plant}")
+        bom, version, _from = max(bom, key=lambda b: int(b[1]))
+        parts = self.ask(f"SELECT LINE, PART, QTY, OFFCUT, STEP FROM BOM_LINES WHERE BOM = '{bom}'")
+        steps = self.ask(f"SELECT STEP, ERG FROM BOM_STEPS WHERE BOM = '{bom}'")
+        run = e.number("RUNS", "RUN", 1000001, width=12)
+        e.add("RUNS", RUN=run, BOM=bom, QTY=float(qty), OPENED=d(day), START_DAY=d(day), DUE_DAY=d(CAL.add(day, co.MADE[part][3])), **order)
+        for n, _erg in steps:
+            e.add("RUN_STEPS", RUN=run, STEP=int(n))
+        for n, p, q, offcut, step in parts:
+            e.add("RUN_PARTS", RUN=run, LINE=int(n), PART=p, QTY=round(float(q) * (1 + float(offcut) / 100) * qty, 3), STEP=int(step))
+        e.said.append(f"{TRAVELER.capitalize()} {int(run)}, from recipe {bom} version {version}: "
+                      + " -> ".join(erg for _n, erg in sorted(steps, key=lambda s: int(s[0]))))
 
     def work(self, day, number, minutes=None, person=None):
         """The next step of the order's first unfinished traveler: parts in, hours reported, and at the last one, the boat."""
@@ -423,9 +456,12 @@ class Shop:
                 break
         else:
             raise Refused("Every step is done")
-        step, erg, text, planned, makes, _report, cost_center, kind = todo[0]
         line = next(x for x in o["lines"] if x["line"] == _line)
-        plant, part, qty = line["plant"], line["part"], float(qty)
+        return self.work_on(day, run, line["part"], line["plant"], float(qty), todo, minutes, person)
+
+    def work_on(self, day, run, part, plant, qty, todo, minutes=None, person=None):
+        """The first of a traveler's steps that are left, todo."""
+        step, erg, text, planned, makes, _report, cost_center, kind = todo[0]
         minutes = float(planned * qty if minutes is None else minutes)
         if minutes <= 0:
             raise Refused("A step takes more than zero minutes")
@@ -491,6 +527,9 @@ class Shop:
         if waiting:     # it was open at a month end, and stood on the books as an unfinished boat
             e.enter("UNFINISHED", 100000001, run, [dict(acct=UNFINISHED, amt=-waiting, PART=part, PLANT=plant, **ref),
                                                     dict(acct=UNFINISHED_MOVED, amt=waiting, PART=part, PLANT=plant, **ref)])
+        if part not in co.BOATS:        # a hull, a seat or a kit, made for the shelf
+            e.said.append(f"Finished: {qty:g} on the shelf. It cost ${cost:,.2f}, planned ${value:,.2f}")
+            return
         serial = int(self.ask("SELECT MAX(HULL) FROM HULLS")[0][0][3:8]) + 1
         hull = f"{self.ask('SELECT HULLCODE FROM COMPANY')[0][0]}{serial:05d}{'ABCDEFGHIJKL'[day.month - 1]}{day.year % 10}{day.year % 100:02d}"
         e.add("HULLS", HULL=hull, RUN=run)

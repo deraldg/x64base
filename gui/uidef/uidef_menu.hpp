@@ -52,6 +52,14 @@ struct App {
     std::string where;    // Help, About this menu: which table, how to change it
 };
 
+// What work.form does, for an app that has work forms (uidef_work.hpp); call it
+// before the menu is made. Without it, such a menu row is greyed and says why.
+void set_work(std::function<void(const std::string& form)> run, std::function<std::string(const std::string& form)> refuse);
+
+// Do what a menu row with this action and target would, for a button of a
+// designed screen. Nothing happens when the app's menu could not do it.
+void run(const std::string& action, const std::string& target);
+
 // What each action in actions() does in a wx app.
 Actions standard_actions(wxFrame* frame, uidef::data::Provider& data, const App& app);
 

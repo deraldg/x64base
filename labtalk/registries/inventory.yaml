@@ -30,13 +30,7 @@ schema:
   pending: "The pull request (a number) or the branch (its name) that will bring `source`. Remove it once merged; the check says when."
   checked: Date somebody last looked at the thing itself (UTC).
 
-systems:
-  - id: inventory.oregon_rain_forest
-    name: Oregon Rain Forest LLC
-    what: A made-up Oregon boat builder with a year of business data, books, payroll, build sheets and a sales catalog.
-    state: in use, still growing
-    path: dottalkpp/data/systems/oregon_rain_forest
-    checked: 2026-12-26
+systems: []    # none now: each sample company has a row in test_schemas.yaml or HOUSE_Apps
 
 outside:
   # --- pages on claude.ai (private to the owner) -------------------------------

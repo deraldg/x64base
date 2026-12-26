@@ -197,6 +197,17 @@ public:
                                 std::string& key) = 0;
     virtual std::uint64_t row_of_key(int slot, const std::string& key) = 0;
 
+    // Another program of the app is about to change the tables (uidef_work.hpp).
+    // step_aside() closes them, and come_back() opens the same ones in the same
+    // places, so what was added shows (a table held open keeps the row count it
+    // had). Each says why it could not; empty means it did. No list is read in
+    // between. Over a server there is nothing of the app's own to close, and
+    // the tables are not where the app's program would look.
+    virtual std::string step_aside() {
+        return "This step works on the app's own copy of the tables, and this app reads them from a server.";
+    }
+    virtual std::string come_back() { return {}; }
+
     // Relation read-outs for summary and tree frames.
     virtual int match_count(const std::string& child) = 0;
     virtual std::vector<std::string> tree_lines(int max_depth) = 0;

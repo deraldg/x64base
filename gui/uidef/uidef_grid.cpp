@@ -159,6 +159,7 @@ struct Later { wxWindow* page; std::function<void()> make; };
 std::vector<Later> g_later;
 bool g_making = false;          // no list is read before its page is whole
 wxFrame* g_follow = nullptr;    // the window status_follow was called for
+bool g_held = false;            // hold(): the tables are closed for a moment
 bool g_started = false;         // fill_start was called: a page made now is dressed here
 
 Provider* data_of(wxListCtrl* g) {
@@ -560,6 +561,15 @@ std::string why_locked(const cli::fielddisp::FieldDescription* d, const uidef::d
 // not have. So the columns are reconciled against the engine on the first row:
 // the arity comes from TupleRow::columns, the labels from DESCRIBE (AIF-201
 // D5a), falling back to the engine's column name.
+// A list whose columns are as wide as what is in them (screen property Fit), not
+// as wide as the fields could be. Later rows can make a column wider, never
+// narrower, so a width the user dragged stays.
+struct Fitted { bool once = false; };
+std::map<wxListCtrl*, Fitted> g_fit;
+constexpr int kFitMost = 48;     // cells; a longer text is cut, and Copy row has it whole
+
+void fit_columns(wxListCtrl* grid) { g_fit[grid] = {}; }
+
 void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
     g_data[grid] = &data;
     View& view = g_view[grid];
@@ -567,7 +577,7 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
     view.rows = max_rows;
     view.text.clear();
     grid->DeleteAllItems();
-    if (g_making || !visible(grid)) { g_pending[grid] = Pending{&s, max_rows}; return; }
+    if (g_making || g_held || !visible(grid)) { g_pending[grid] = Pending{&s, max_rows}; return; }
     g_pending.erase(grid);
     // keep_current: the record the table is on BEFORE the page is read (a
     // read walks the table).
@@ -608,8 +618,12 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
     // on screen for each row added below it: measured on Grimwood 2026-12-25,
     // 200 rows took 5 s for a query of 0.1 s, 19 rows 0.4 s.
     std::optional<wxWindowUpdateLocker> still(grid);
+    std::vector<int> widest;
     auto shown = [&](std::size_t c, const std::string& raw) {
-        return shown_text(c < descs.size() ? descs[c] : nullptr, raw);
+        std::string out = shown_text(c < descs.size() ? descs[c] : nullptr, raw);
+        if (c >= widest.size()) widest.resize(c + 1, 0);
+        widest[c] = std::max(widest[c], cli::fielddisp::text_cells(out));
+        return out;
     };
     for (std::size_t ri = 0; ri < rows.size(); ++ri) {
         const auto& t = rows[ri];
@@ -644,7 +658,7 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
                 col.SetText(wxString::FromUTF8(nm.c_str()));
                 col.SetAlign(d && d->align == "right" ? wxLIST_FORMAT_RIGHT : wxLIST_FORMAT_LEFT);
                 grid->SetColumn(gc, col);
-                if (d) {
+                if (d && !(g_fit.count(grid) && g_fit[grid].once)) {
                     const int cells = d->hidden ? 0
                         : std::max(shown_width(*d), cli::fielddisp::text_cells(nm));
                     grid->SetColumnWidth(gc, cells == 0 ? 0 : (cells * 6 / 5 + 2) * cell);
@@ -677,6 +691,26 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
             for (std::size_t c = 0; c < t.values.size(); ++c) view.text.back().push_back(shown(c, t.values[c]));
         }
         ++row;
+    }
+    if (!reconciled && grid->GetColumnCount() == 1) {     // no row, so no columns yet: say so, not "V_WAITING.*"
+        wxListItem head;
+        head.SetMask(wxLIST_MASK_TEXT);
+        head.SetText("Nothing here");
+        grid->SetColumn(0, head);
+        grid->SetColumnWidth(0, 16 * cell);
+    }
+    if (const auto fit = g_fit.find(grid); fit != g_fit.end() && row > 0) {
+        for (std::size_t c = 0; c < widest.size(); ++c) {
+            const int gc = lead + static_cast<int>(c);
+            if (gc >= grid->GetColumnCount() || (c < descs.size() && descs[c] && descs[c]->hidden)) continue;
+            wxListItem head;
+            head.SetMask(wxLIST_MASK_TEXT);
+            grid->GetColumn(gc, head);
+            const int cells = std::max(std::min(widest[c], kFitMost), static_cast<int>(head.GetText().length()));
+            const int width = (cells * 6 / 5 + 2) * cell;
+            if (!fit->second.once || width > grid->GetColumnWidth(gc)) grid->SetColumnWidth(gc, width);
+        }
+        fit->second.once = true;
     }
     still.reset();
     if (keep) {
@@ -730,6 +764,7 @@ std::size_t skip_of(wxListCtrl* grid) {
 }
 
 void fill_pending(bool from_tab) {
+    if (g_held) return;
     std::vector<wxListCtrl*> due;
     for (const auto& [g, p] : g_pending)
         if (visible(g) && !(from_tab && g_self_refill.count(g))) due.push_back(g);
@@ -753,6 +788,7 @@ void fill_pending(bool from_tab) {
 }
 
 bool fill_if_pending(wxListCtrl* g) {
+    if (g_held) return false;
     const auto it = g_pending.find(g);
     if (it == g_pending.end()) return false;
     const Pending p = it->second;
@@ -789,6 +825,7 @@ void read_again(wxListCtrl* g) {
 // again when it follows a list that kept its rows: that list used to be read
 // each time, and moved this one with it. Reports are reread_live's.
 void reread_changed(wxWindow* top) {
+    if (g_held) return;
     bool any = false;
     const std::vector<Bound> all = g_bound;   // the masters come first
     for (const auto& b : all) {
@@ -809,6 +846,7 @@ void reread_changed(wxWindow* top) {
 // One never read yet is left to fill_pending, and one whose tables are as they
 // were keeps its rows.
 void reread_live(wxWindow* top) {
+    if (g_held) return;
     bool any = false;
     const std::set<wxListCtrl*> live = g_live;
     for (wxListCtrl* g : live) {
@@ -824,6 +862,102 @@ void reread_live(wxWindow* top) {
 } // namespace
 
 void reread_on_show(wxListCtrl* grid) { g_live.insert(grid); }
+
+void hold(bool on) { g_held = on; }
+
+void read_all_again() {
+    const std::vector<Bound> all = g_bound;   // the masters come first
+    for (const auto& b : all) {
+        const auto v = g_view.find(b.grid);
+        Provider* data = data_of(b.grid);
+        if (v == g_view.end() || !v->second.stream || !data) continue;
+        // One not on screen is remembered by fill() and read when it shows.
+        if (!visible(b.grid)) { fill(b.grid, *v->second.stream, v->second.rows, *data); continue; }
+        wxListCtrl* const master = g_drill_parent ? g_drill_parent(b.grid) : nullptr;
+        if (master && visible(master)) {
+            // Its master's selected row reads it; a master with no row has no rows for it.
+            if (master->GetItemCount() == 0) b.grid->DeleteAllItems();
+            continue;
+        }
+        const long was = selected(b.grid);
+        const wxString key = was < 0 ? wxString() : b.grid->GetItemText(was);
+        fill(b.grid, *v->second.stream, v->second.rows, *data);
+        // The same row by its first column, because a step can add and drop rows.
+        const long found = key.empty() ? -1 : b.grid->FindItem(-1, key);
+        const long pick = std::min<long>(found >= 0 ? found : was, b.grid->GetItemCount() - 1);
+        if (pick >= 0) {
+            b.grid->SetItemState(pick, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
+            b.grid->EnsureVisible(pick);
+        } else if (g_on_filled) g_on_filled(b.grid);
+        for (const auto& e : g_edits) if (e->grid == b.grid && e->changed) e->changed();
+    }
+    if (g_after_fill) g_after_fill();
+}
+
+bool selected_field(wxWindow* top, const std::string& field, std::string& value) {
+    std::vector<wxListCtrl*> look;
+    if (wxListCtrl* g = focused_list(top)) look.push_back(g);
+    for (const auto& b : g_bound)
+        if (wxGetTopLevelParent(b.grid) == top && visible(b.grid)) look.push_back(b.grid);
+    for (wxListCtrl* g : look) {
+        const Bound* b = bound_of(g);
+        const long row = selected(g);
+        if (!b || row < 0) continue;
+        (void)b->stream->status(static_cast<std::uint64_t>(g->GetItemData(row)));   // another list may have moved the table
+        char type = 'C';
+        if (b->stream->field_text(field, value, type)) return true;
+    }
+    return false;
+}
+
+std::string list_page(wxWindow* top, const std::string& title, const std::string& foot) {
+    wxListCtrl* g = focused_list(top);
+    for (const auto& b : g_bound) {
+        if (g) break;
+        if (wxGetTopLevelParent(b.grid) == top && visible(b.grid)) g = b.grid;
+    }
+    if (!g || g->GetItemCount() == 0) return {};
+    const auto safe = [](const wxString& s) {
+        std::string out;
+        for (const char c : std::string(s.utf8_str()))
+            out += c == '&' ? "&amp;" : c == '<' ? "&lt;" : c == '>' ? "&gt;" : std::string(1, c);
+        return out;
+    };
+    std::vector<int> cols;
+    for (int c = 0; c < g->GetColumnCount(); ++c) if (g->GetColumnWidth(c) != 0) cols.push_back(c);   // 0: a hidden field
+    const auto line = [&](const char* tag, const std::function<wxString(int)>& cell) {
+        std::string out = "<tr>";
+        for (const int c : cols) {
+            wxListItem head;
+            head.SetMask(wxLIST_MASK_FORMAT);
+            g->GetColumn(c, head);
+            out += std::string("<") + tag + (head.GetAlign() == wxLIST_FORMAT_RIGHT ? " class=\"n\">" : ">") + safe(cell(c)) + "</" + tag + ">";
+        }
+        return out + "</tr>\n";
+    };
+    // The page the list is on names it, innermost last: "Reports / Sales by boat".
+    wxString name = wxString::FromUTF8(title.c_str());
+    std::vector<wxString> tabs;
+    for (wxWindow* w = g; w && w != top; w = w->GetParent())
+        if (auto* book = dynamic_cast<wxBookCtrlBase*>(w->GetParent()))
+            if (const int at = book->FindPage(w); at != wxNOT_FOUND) tabs.insert(tabs.begin(), wxStripMenuCodes(book->GetPageText(static_cast<std::size_t>(at))));
+    for (std::size_t i = 0; i < tabs.size(); ++i) name = i ? name + " / " + tabs[i] : tabs[i];
+    std::string out = "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>" + safe(name) + "</title>\n<style>"
+        "body{font:14px/1.4 sans-serif;margin:2em}table{border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:3px 10px;text-align:left}"
+        ".n{text-align:right}tr:nth-child(even) td{background:#edf5ed}</style></head><body>\n<h1>" + safe(name) + "</h1>\n<p>" +
+        safe(wxString::FromUTF8(title.c_str())) + "</p>\n<table>\n<thead>" + line("th", [&](int c) {
+            wxListItem head;
+            head.SetMask(wxLIST_MASK_TEXT);
+            g->GetColumn(c, head);
+            return head.GetText();
+        }) + "</thead>\n<tbody>\n";
+    for (long r = 0; r < g->GetItemCount(); ++r) out += line("td", [&](int c) { return g->GetItemText(r, c); });
+    const std::string many = std::to_string(g->GetItemCount());
+    const auto view = g_view.find(g);
+    const bool full = view != g_view.end() && static_cast<std::size_t>(g->GetItemCount()) >= view->second.rows;
+    return out + "</tbody></table>\n<p>" + (full ? "The first " + many + " rows; the list shows no more." : many + " row(s).") + "</p>\n<p>" +
+           safe(wxString::FromUTF8(foot.c_str())) + "</p>\n</body></html>\n";
+}
 
 void fill_start(wxWindow* top) {
     g_started = true;
@@ -1105,6 +1239,7 @@ wxSizer* edit_row(wxListCtrl* grid, Cursor& cursor, int slot, int rows, wxWindow
 
 void forget(wxListCtrl* grid) {
     g_view.erase(grid);
+    g_fit.erase(grid);
     g_data.erase(grid);
     g_grid_cols.erase(grid);
     g_pending.erase(grid);
@@ -1127,6 +1262,7 @@ void clear() {
     g_later.clear();
     g_follow = nullptr;
     g_started = false;
+    g_held = false;
     g_bound.clear();
     g_drill.clear();
     g_grid_cols.clear();

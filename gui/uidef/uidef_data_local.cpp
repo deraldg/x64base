@@ -53,6 +53,7 @@
 #include "cli/table_buffer.hpp"        // commit_group: every staged table as one
 #include "cli/ddl_sidecar_relations.hpp"   // the relations a table declares
 #include "cli/key_catalog.hpp"        // the declared UNIQUE keys
+#include "cli/index_upkeep.hpp"       // come_back: a table opened as the host opened it
 #include "cli/row_key_plan.hpp"       // the keys COMMIT minted (DQ-0057, as XWP 1.3)
 #include "sqlsel/select_context.hpp"  // the look-up behind a link
 #include "sqlsel_statement.hpp"
@@ -349,7 +350,16 @@ public:
         error_.clear();
         cur_ = 0;
         from_.clear();
-        if (!filter_.empty()) return fail("a view takes no filter: " + filter_);
+        // The one filter a list that follows another gets (uidef_grid.cpp drill):
+        // FIELD = value. Its rows are taken from the whole result, below.
+        std::string field, value;
+        if (!filter_.empty()) {
+            const auto eq = filter_.find(" = ");
+            if (eq == std::string::npos) return fail("a view takes only FIELD = value as its filter: " + filter_);
+            field = upper(trim(filter_.substr(0, eq)));
+            value = trim(filter_.substr(eq + 3));
+            if (value.size() > 1 && value.front() == '"' && value.back() == '"') value = trim(value.substr(1, value.size() - 2));
+        }
         sqlsel::SelectContext context;
         context.resolve_table = [this](const std::string& table) {
             xbase::DbArea* a = open_area(table);
@@ -375,6 +385,13 @@ public:
         }
         const dottalk::TupleColumns shared(std::move(cols));
         rows_ = std::move(result.rows.rows);
+        if (!field.empty()) {
+            std::size_t at = 0;
+            while (at < shared.size() && upper(shared[at].name) != field) ++at;
+            if (at == shared.size()) { rows_.clear(); return fail("it has no column " + field + " to follow by"); }
+            rows_.erase(std::remove_if(rows_.begin(), rows_.end(), [&](const dottalk::TupleRow& r) {
+                return at >= r.values.size() || trim(r.values[at]) != value; }), rows_.end());
+        }
         std::uint64_t n = 0;
         for (auto& row : rows_) {
             for (std::size_t i = 0; i < row.values.size() && i < row.cell_kinds.size(); ++i)
@@ -401,7 +418,7 @@ public:
     std::string status(std::uint64_t recno) override {
         if (recno > 0 && recno <= rows_.size()) cur_ = recno;
         const std::string where = "LIVE  [" + name_ + "]  ";
-        return where + (error_.empty() ? "row " + std::to_string(cur_) + " / " + std::to_string(rows_.size()) : error_);
+        return where + (error_.empty() && rows_.empty() ? "no rows" : error_.empty() ? "row " + std::to_string(cur_) + " / " + std::to_string(rows_.size()) : error_);
     }
 
     bool field_text(const std::string& field, std::string& value, char& type) override {
@@ -442,6 +459,7 @@ public:
     void attach(const std::vector<uidef::data::Relation>& relations,
                 const std::string& anchor) override {
         xbase::XBaseEngine* eng = shell_engine();
+        relations_ = relations;
         if (!eng) return;
         // R72: run_shell()'s setup shape (src/cli/shell.cpp attach at 532-534).
         relations_api::attach_engine(eng);
@@ -865,6 +883,48 @@ public:
     std::uint64_t row_of_key(int, const std::string&) override { return 0; }
 #endif
 
+#ifdef UIDEF_HOST_IN_TREE
+    std::string step_aside() override {
+        xbase::XBaseEngine* eng = shell_engine();
+        if (!eng) return "No engine.";
+        if (sqlsel::transaction_active()) return "End the active SQL transaction first.";
+        aside_.clear();
+        int n = 0;
+        for (int i = 0; i < xbase::MAX_AREA; ++i) {
+            const xbase::DbArea* a = eng->areaPtr(i);
+            if (!a || !a->isOpen()) continue;
+            n += staged_in(i);
+            aside_.emplace_back(i, a->filename());
+        }
+        if (n) {
+            aside_.clear();
+            return "Commit or roll back the " + std::to_string(n) + " staged change(s) first. This step writes to the same tables.";
+        }
+        close_all();
+        return {};
+    }
+
+    std::string come_back() override {
+        xbase::XBaseEngine* eng = shell_engine();
+        if (!eng) return "No engine.";
+        std::string wrong;
+        for (const auto& [slot, file] : aside_) {
+            try {
+                eng->selectArea(slot);
+                eng->area(slot).open(file);
+                cli::index_upkeep::report(cli::index_upkeep::attach_for_upkeep(eng->area(slot)));   // as the host opened it
+            } catch (const std::exception& e) {
+                wrong += (wrong.empty() ? "" : "\n") + file + " could not be opened again: " + e.what();
+            }
+        }
+        aside_.clear();
+        relations_api::clear_all_relations();
+        attach(std::vector<uidef::data::Relation>(relations_), anchor_);
+        home();
+        return wrong.empty() ? wrong : wrong + "\nStart the app again.";
+    }
+#endif
+
     int match_count(const std::string& child) override {
         return relations_api::match_count_for_child(child);
     }
@@ -948,9 +1008,11 @@ private:
     };
     std::map<std::uint64_t, std::map<std::string, std::string>> unique_;   // open table -> UNIQUE key field -> why it is locked
     std::map<std::uint64_t, std::vector<uidef::rules::Link>> links_;       // open table -> its HARD relations
+    std::vector<std::pair<int, std::string>> aside_;   // step_aside: the open tables, by area
     std::map<int, int> opened_;       // areas open_table() opened -> forms on them
 #endif
     std::string anchor_;
+    std::vector<uidef::data::Relation> relations_;
     std::uint64_t added_recno_ = 0;   // the row the last row_add wrote
     std::string added_key_;
     // Runs an engine command with its console output captured, trimmed. The

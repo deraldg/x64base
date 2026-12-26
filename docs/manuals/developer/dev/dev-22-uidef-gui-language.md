@@ -389,11 +389,18 @@ a combo, list or radio, is named in the generator's notes and stays empty.
 **Read when the app starts (2026-12-25, step 5).** `house_app` draws a document from
 its table with no generated code: `gui/uidef/uidef_document.cpp` reads it and
 `uidef_screen.cpp` draws it. It covers what the Cascade, pseudo-SAP and FoxPro
-documents use (`form`, `label`, `text`, `check`, `panel`, `page`, `pageset`, `grid`,
+documents use (`form`, `label`, `text`, `check`, `button`, `panel`, `page`, `pageset`, `grid`,
 `statusbar`; `row`, `column` and placed flows). Any other part is left out by name.
 `uidef_screen_test` draws all three documents both ways and compares the windows, so
 a change to one of `uidef_wx.py` and `uidef_screen.cpp` needs the other. How an app
 names its screens: `dottalkpp/data/apps/README.md`.
+
+**A button, and lists that fit (2026-12-26).** `house_app` also draws a `button`. Its `Action`
+and `Target` are a menu row's, checked against the same list, so a document still holds no
+code; `uidef_wx.py` does not draw this one yet. A `grid` with `Fit = .T.` has columns as wide
+as their content. A `grid` over a `View` can follow another by one field, `FIELD = value`, in
+the app's own copy; over a server it is refused by name. The boat company's app is the worked
+example (`dottalkpp/data/systems/oregon_rain_forest/app`).
 
 **Tabs are filled when they are first shown (2026-12-25).** In a window with a status bar
 and more than one list, a `page` that holds a list itself is made, with everything inside

@@ -65,7 +65,7 @@ struct List {
 
 class Builder : public std::enable_shared_from_this<Builder> {
 public:
-    Builder(const Document& doc, uidef::data::Provider& data) : doc_(doc), data_(data) {}
+    Builder(const Document& doc, uidef::data::Provider& data, Press press) : doc_(doc), data_(data), press_(std::move(press)) {}
 
     wxFrame* window() {
         const Object& o = doc_.objects.at(doc_.form);
@@ -144,7 +144,7 @@ private:
     void part(const Object& o, wxWindow* parent, wxSizer* sizer, bool free) {
         const wxPoint at = free && o.placed() ? wxPoint(o.place("origin_left"), o.place("origin_top")) : wxDefaultPosition;
         wxSize size = wxDefaultSize;
-        const bool own_size = o.kind == "label" || o.kind == "check" || o.kind == "page";   // its words give its size
+        const bool own_size = o.kind == "label" || o.kind == "check" || o.kind == "button" || o.kind == "page";   // its words give its size
         if (free && o.placed() && o.origin.count("origin_width") && !own_size) size = wxSize(o.place("origin_width"), -1);
         if (const std::string mask = o.prop("mask"); !mask.empty() && !own_size && size == wxDefaultSize)
             size = wxSize(7 * static_cast<int>(mask.size()) + 10, -1);
@@ -159,6 +159,13 @@ private:
             made = list(o, parent, at, size);
         } else if (o.kind == "label") {
             made = new wxStaticText(parent, wxID_ANY, text(o.prop("caption")), at, size);
+        } else if (o.kind == "button") {
+            auto* button = new wxButton(parent, wxID_ANY, text(o.prop("caption")), at, size);
+            button->SetToolTip(text(o.prop("message")));
+            button->Bind(wxEVT_BUTTON, [press = press_, action = o.prop("action"), target = o.prop("target")](wxCommandEvent&) {
+                if (press) press(action, target);
+            });
+            made = button;
         } else if (o.kind == "check") {
             auto* box = new wxCheckBox(parent, wxID_ANY, text(o.prop("caption")), at, size);
             if (!field.empty()) uidef::record::box(*record_, box, field, o.on("readonly"));
@@ -204,7 +211,7 @@ private:
             if (wxSizer* inside = children(o, panel)) panel->SetSizer(inside);
             made = panel;
         }
-        if (o.kind == "label" || o.kind == "check" || o.kind == "text") made->SetName(text(o.id));
+        if (o.kind == "label" || o.kind == "check" || o.kind == "text" || o.kind == "button") made->SetName(text(o.id));
         dress(o, made);
         if (sizer) add(sizer, made, std::max(0, o.number("weight")), o.on("fill"));
         if (edit_row_) {
@@ -248,6 +255,10 @@ private:
         else if (!order.empty()) rows.set_order_ordered();
         if (const std::string filter = o.prop("filter"); !filter.empty()) rows.set_filter(filter);
         if (view != doc_.views.end()) uidef::grid::reread_on_show(grid);
+        if (o.on("fit")) {
+            uidef::grid::fit_columns(grid);
+            grid->SetMinSize(grid->FromDIP(wxSize(200, 80)));    // it scrolls itself, so the page need not be as wide as its columns
+        }
         const int most = std::clamp(o.number("rowlimit", 20), 1, 200);
         uidef::grid::fill(grid, rows, static_cast<std::size_t>(most), data_);
         if (slot > 0) data_.home();
@@ -298,6 +309,7 @@ private:
 
     const Document doc_;               // its own: a page can be made long after open() returned
     uidef::data::Provider& data_;
+    Press press_;
     wxFrame* frame_ = nullptr;
     uidef::record::Form* record_ = nullptr;
     bool buttons_ = false;             // the record buttons have a place in the document
@@ -310,7 +322,9 @@ private:
 
 } // namespace
 
-wxFrame* open(const Document& doc, uidef::data::Provider& data) { return std::make_shared<Builder>(doc, data)->window(); }
+wxFrame* open(const Document& doc, uidef::data::Provider& data, Press press) {
+    return std::make_shared<Builder>(doc, data, std::move(press))->window();
+}
 
 void clear() { g_cursors.clear(); }
 

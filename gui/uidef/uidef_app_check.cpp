@@ -25,6 +25,7 @@
 #include "uidef_app.hpp"
 #include "uidef_document.hpp"
 #include "uidef_menu_rules.hpp"
+#include "uidef_work.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -126,6 +127,8 @@ int main(int argc, char** argv) {
             fix.push_back(std::string(name) + ": there is no folder " + folder + ".");
     tables.insert(lower(app->menu));
 
+    uidef::work::Forms forms;
+    std::vector<std::pair<std::string, uidef::document::Object>> buttons;   // each button's id
     std::vector<Screen> screens = app->program == "cascade_app" ? uidef_screens() : app->program == "sap_app" ? uidef_sap_screens() : std::vector<Screen>();
     if (const std::string at = uidef::app::screens_path(*app, root); !at.empty()) {
         const auto drawn = uidef::document::read(at);
@@ -133,6 +136,16 @@ int main(int argc, char** argv) {
         for (const auto& s : drawn.problems) fix.push_back("Screens: " + s);
         for (const auto& t : drawn.tables)
             if (!tables.count(lower(fs::path(t).stem().string()))) fix.push_back("Screens: there is no table \"" + t + "\".");
+        for (const auto& [parent, kids] : drawn.children)
+            for (const auto& k : kids)
+                if (const auto& o = drawn.objects.at(k); o.kind == "button") buttons.emplace_back(k, o);
+        if (const std::string work = uidef::app::work_path(*app, root); !work.empty()) {
+            forms = uidef::work::read(work, [&](const std::string& v) { return drawn.views.count(lower(v)) > 0; });
+            if (!forms.error.empty()) fix.push_back("Work: " + forms.error);
+            for (const auto& s : forms.problems) fix.push_back("Work: " + s);
+            if (std::error_code ec; !fs::is_regular_file(fs::path(work).parent_path() / "work.py", ec))
+                fix.push_back("Work: there is no program work.py beside " + work + ".");
+        }
         // A program with its screens compiled in: the web page draws these rows, so
         // a menu row must open the same screen in both.
         const auto same = [](const Screen& a, const Screen& b) { return a.id == b.id && a.path == b.path; };
@@ -153,9 +166,16 @@ int main(int argc, char** argv) {
                 if (t.empty()) return std::string("its target names no table.");
                 return tables.count(lower(t)) ? std::string() : "there is no table \"" + t + "\".";
             };
+        if (takes == Takes::Work)
+            refuse = [&](const std::string& t) {
+                return app->work.empty() ? std::string("this app has no work forms.") : uidef::work::refuse(forms, t);
+            };
     }
 
     for (const auto& s : uidef::app::problems(*app, known)) fix.push_back(s);
+    for (const auto& [name, b] : buttons)
+        if (const auto& refuse = known.at(lower(b.prop("action"))); refuse)
+            if (const std::string why = refuse(b.prop("target")); !why.empty()) fix.push_back("Button " + name + ": " + why);
     std::printf("App %s: %s\n", app->id.c_str(), path.c_str());
     for (const auto& s : fix) std::printf("FIX   %s\n", s.c_str());
 

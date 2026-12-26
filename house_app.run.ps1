@@ -7,12 +7,13 @@
 # owner: member.derald
 # status: candidate
 # entry: .\house_app.run.ps1 [<App_ID>] [-Check] [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]] [-Web]
-# invoked_by: labtalk/registries/portal.yaml (launcher.student_app, launcher.foxpro_form, launcher.sap_app)
+# invoked_by: labtalk/registries/portal.yaml (launcher.student_app, launcher.foxpro_form, launcher.sap_app, launcher.boats_app)
 #
 #   .\house_app.run.ps1             lists the apps
 #   .\house_app.run.ps1 students    starts the student app
 #   .\house_app.run.ps1 foxpro      starts the FoxPro form over the same records
 #   .\house_app.run.ps1 sap         starts the pseudo-SAP ERP app
+#   .\house_app.run.ps1 boats       starts the boat company's app, with input forms that do the work
 #
 # A thin wrapper: every parameter goes unchanged to
 # dottalkpp\data\apps\Start-HouseApp.ps1, which holds the logic.

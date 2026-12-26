@@ -91,6 +91,12 @@ function Find-Program([string]$Name) {
     }
     return $found | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 }
+# The house Python, for an app whose rows or steps are a program (tables\make.py, work\work.py).
+function Get-HousePython {
+    $python = if ($IsWindows -or $env:OS -eq 'Windows_NT') { Join-Path $repo '.venv312\Scripts\python.exe' } else { 'python3' }
+    if (($python -ne 'python3') -and -not (Test-Path -LiteralPath $python)) { throw "This app needs the house Python, which is not at $python. Make it: .\make_venv.ps1" }
+    return $python
+}
 function Get-BuildHelp([string]$Target) {
     return ("Build it: python gui\uidef\build_workbench.py, then " +
             "cmake --build build\uidef-native --config Release --target $Target")
@@ -277,7 +283,13 @@ if (($Reset -or $oldTables) -and (Test-Path -LiteralPath $dataDir)) {
     Write-Host "Old copy moved aside (not deleted): $aside"
 }
 
+$makeRows = Join-Path (Join-Path $appDir 'tables') 'make.py'
 if (-not (Test-Path -LiteralPath $dbfDir)) {
+    # Rows a program makes: tables\make.py runs before there is a copy to build.
+    if ($buildTables -and (Test-Path -LiteralPath $makeRows)) {
+        & (Get-HousePython) -I $makeRows | ForEach-Object { Write-Host $_ }
+        if ($LASTEXITCODE -ne 0) { throw "The app's rows were not made; the reason is above." }
+    }
     Write-Host "Making the app's data copy in $dataDir"
     $madeCopy = $true
     New-Item -ItemType Directory -Path $dbfDir -Force | Out-Null
@@ -383,5 +395,9 @@ Remove-Item Env:UIDEF_SERVER, Env:UIDEF_SERVER_MEMBER, Env:UIDEF_SERVER_TOKEN_FI
 $env:UIDEF_DBF_ROOT  = $dbfDir
 $env:UIDEF_LMDB_ROOT = $dataDir
 $env:UIDEF_MENU      = $menuCopy
+if ($row.Work) {   # an app with input forms: what runs work\work.py, and what writes its tables
+    $env:UIDEF_PYTHON = Get-HousePython
+    $env:UIDEF_ENGINE = Join-Path $repo 'dottalkpp\bin\dottalkpp.exe'
+}
 $null = Test-App -Quiet
 Start-App $dataDir "Data copy: $dataDir"

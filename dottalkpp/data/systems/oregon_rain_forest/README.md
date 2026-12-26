@@ -15,6 +15,7 @@ as it is: this bundle imports its scripts and never writes to it.
 
 **The sales catalog, with a picture of everything it sells:** open `catalog/index.html`.
 **The company on screen, any day of the year:** open `screens/index.html`. The shop floor in 3D, orders, shelf, money and crew. Look only; nothing is saved.
+**The app the company works with:** `.\house_app.run.ps1 boats`. Take an order, build the boat, send the invoice, get paid, and read the reports. `app/README.md` says how.
 **The company and all its tables, drawn:** open `diagrams/index.html`. Twelve sheets: structure, people, trade, and entity relationship diagrams.
 **Each boat's parts, stock and build steps:** `BUILD_SHEETS.md`.
 **Our names and SAP's:** `SAP_NAMES.md`.
