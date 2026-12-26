@@ -312,6 +312,8 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
             web = o["buyer"] == "web"
             towns = co.SHOPPER_TOWNS if web else co.TOWNS
             city, st, zipc, _w = rnd.choices(towns, weights=[t[3] for t in towns])[0]
+            if not names:
+                raise SystemExit("STOP: more buyers than names. Add some to MORE_FIRST and MORE_LAST.")
             o["cust"] = customer(names.pop(), "WEB" if web else "FAMILY", city, st, zipc, o["erdat"])
             if web:
                 shoppers.append(o["cust"])

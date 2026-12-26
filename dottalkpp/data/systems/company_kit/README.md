@@ -13,6 +13,7 @@ company starts with its own facts instead of a copy of the boats' code. Status: 
 | `bom.py` | The BOM as an object: cost, weight, what to make and buy, where a part is used |
 | `checks.py`, `pay_checks.py` | Checks on a year that hold for any company, and the ones on people and pay |
 | `books.py` | Profit and loss, balance sheet and cash by month, with their 20 checks |
+| `small_company/` | The smallest company the kit can run, kept as a test: see below |
 | `workdays.py` | A calendar of workdays without holidays, and a year's orders spread over its months |
 | `steps.py` | Asks questions of a company's year and writes steps to it, all or nothing, in x64base or in a SQLite copy |
 | `record.py` | Compares the rows just made with the recorded ones, or records them |
@@ -28,6 +29,20 @@ company starts with its own facts instead of a copy of the boats' code. Status: 
 - A change here can change every company. Afterwards run each company's own checks. For the boats, the rows of the year must
   still be the recorded ones, and `orf_pictures.py --check` and `orf_screens.py --check` ask for a new run when `pictures/` changes.
 
+## The test company
+
+`small_company` is Kit Test Stool Company: one plant, one product, six bought parts, three people. It is made up, and it is a test, not a sample company to learn from.
+`try_stools.py` runs five random years and every check in the kit, and compares the facts the kit reads with the list below. Run it after every change here:
+
+    cd D:\code\ccode
+    $py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
+    & $py12 -I .\dottalkpp\data\systems\company_kit\small_company\try_stools.py --engine datarun
+
+With `--engine` it also builds the year's 40 tables in x64base, and asks x64base and SQLite for every table's size and sums and every line of the statements. That leaves a folder
+`y2025` there, which git ignores. Without `--engine` it takes about ten seconds and leaves nothing.
+
+It does not reach everything: no wholesale, online store, options, truck, goods for resale, serial numbers or building to order. For those the boats are the only proof so far.
+
 ## Use
 
 A script in a company's `scripts` folder puts `systems` on the path, then imports from the kit:
@@ -37,7 +52,8 @@ A script in a company's `scripts` folder puts `systems` on the path, then import
 
 ## What a company brings
 
-Two modules of facts. Oregon Rain Forest's are `orf_company.py` (`co` below) and `orf_people.py` (`people`), and each fact is explained there.
+Two modules of facts. Oregon Rain Forest's are `orf_company.py` (`co` below) and `orf_people.py` (`people`), and each fact is explained there. The shortest that work are
+in `small_company`: an empty list means the company does not do that.
 
 | Facts in `co` | Names |
 |---|---|

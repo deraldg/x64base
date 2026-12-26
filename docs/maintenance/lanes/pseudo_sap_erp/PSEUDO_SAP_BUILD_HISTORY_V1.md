@@ -907,6 +907,32 @@ of the loop with the engine, 29 of 29 of the office, the app's own test, the mod
 
 **Credit.** Claude (Anthropic) wrote the moved code in the earlier sections, and moved it.
 
+## 32. Shared code moves to a company kit, part 3: a company that is not the boats (2026-12-26, branch `claude/company-kit-3`)
+
+**Asked.** The last of the three parts Derald said yes to (section 30): a very small second company, kept as a test.
+
+**Made.** `company_kit/small_company`: Kit Test Stool Company, with one plant, one product, six bought parts and three people. Its facts take 150 lines.
+`try_stools.py` runs five random years and asks every question the kit has. With `--engine` it builds the 40 tables in x64base and compares the answers.
+
+**Decided, and why.** Claude decided these.
+
+- *It is a test and says so in its name.* It is not a second sample company, so it is not in the list of sample databases, and nobody should learn stool prices from it.
+- *It does as little as it can.* No wholesale, online store, options, truck or serial numbers. That shows which facts a company can leave empty. What it leaves out is proved by the boats only.
+- *The test reads the kit's code* for the facts it asks for, and fails when the README or the stool company misses one. So the list of facts in the README can't go out of date.
+
+**What went wrong, and what it found.** Two things that part 2 had left in the kit, and that all of the boats' checks had passed:
+
+- Three questions about bills and invoices still asked SAP's tables. The boats have a map that makes those tables, so there they worked. They now ask our own tables, and still fail when a bill, an invoice or a
+  payment is spoiled on purpose.
+- More buyers than made-up names stopped the generator with a Python error. It now says which facts need more names.
+
+**Tested (Linux).** Stools: 63 of 63 checks in each of five random years, the same rows from the same seed, and x64base and SQLite agree on 76 of 76 questions. Boats, after the two changes: the same rows for 20 random years,
+101 of 101, 12 of 12 and 20 of 20 checks, 62 of 62 and 42 of 42 questions, and every page and file up to date. **Not run on Windows.**
+
+**Left open.** The running loop, the build sheets, the drawings and the app are still the boats' own. A next company will show what of them can be shared.
+
+**Credit.** Claude (Anthropic).
+
 ## Next
 
 Step 6: forecast tables for hulls made to stock. Step 7, screens that do the work, is section 29. The six boats, the loop and the app still have to run on Windows.
