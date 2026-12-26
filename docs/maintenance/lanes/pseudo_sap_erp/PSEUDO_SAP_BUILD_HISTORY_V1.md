@@ -611,7 +611,61 @@ the rows were the same as the recorded year, and x64base and SQLite agreed on 49
 
 **Credit.** Claude (Anthropic) chose the names and wrote the change. The purpose, plain names of our own, is Derald's, and so is the Windows run.
 
+## 24. Customers and sales, in our own names (2026-12-26, branch `claude/orf-sales-names`)
+
+**Asked.** The fourth area of the move Derald decided on 2026-12-25 (sections 11, 20 and 22). Section 23 is kept for the app screens, which are being
+written on a branch of their own.
+
+**Built.** Twenty SAP-style tables became nine:
+
+| Ours | Holds | Was |
+| --- | --- | --- |
+| `CUSTOMERS` | Who buys from us, of what kind, and the terms of wholesale buyers | `BUT000`, `KNA1`, `KNB1`, `KNVV`, `UKMBP_CMS_SGM` |
+| `CHANNELS`, `OUTLETS` | Three ways to sell, and six places where we do | `TVTWT`, `TVKBT` |
+| `PRICES`, `SALESTAX` | The price of a part in a channel; the tax of a state | `KONH`, `KONP` |
+| `ORDERS`, `ORDER_LINES` | Who ordered what, where, for which day and at what price | `VBAK`, `VBAP`, `VBEP` |
+| `INVOICES` | What we ask a customer to pay | `VBRK`, `VBRP` |
+| `HULLS` | A hull number and the run that built the boat | `SER05`, `SER01`, `OBJK` |
+| (none) | The order's moves of kind `SHIPPED` | `LIKP`, `LIPS` |
+| (none) | Moves and invoices name their order | `VBFA` |
+
+The company went from 55 tables to 44, and from 74,029 rows to 59,620, with nothing lost. Eight tables still have SAP's names: the books and the company itself.
+
+**Decided, and why.** Claude chose the names.
+
+- *What left is a move*, as what came is a move in buying. A delivery repeated the order's lines and the day of the move.
+- *An invoice has no lines.* It bills a whole order, so its lines were the order's lines again. The price is that an order cannot be billed in parts. If the
+  company ever does that, invoices need lines.
+- *Shipping stands on the order.* SAP's way here was to hide it in the amount of the first line, so that line looked too dear.
+- *The channel follows from the outlet.* Nobody can take a wholesale order at the web shop.
+- *A hull number names only its run.* The boat, the order, the day it left and the customer all follow from there.
+- *Words instead of codes:* `WHOLESALE` was 30, `RELEASED` was D, `MARINA` was 05.
+- *The customer's own order number* is stored only when there is one. The year had filled the rest with words such as `BOAT ORDER`.
+
+**What went wrong.** The first run built a different year and stopped, because no one had time for a hull. The old code had drawn a random order number for every
+order and thrown most of them away; without those draws every later choice changed. The draw is back, with a note. And the test of the pricing lesson had
+been failing on `development` since section 19: Oregon's business tax grows a little with sales, so a price change no longer moved the profit by exactly the
+trailers' share. No gate runs that test. The lesson now shows the profit before that tax, with the numbers of today's year.
+
+**Tested (Linux).** `orf_sap_map.py` builds the 20 old tables back from the new ones, down to their document numbers. For the year they equal the old tables row by row. No journal
+line changed, and profit is the same, $231,465. 93 checks on 13 random years, six of them new. Fourteen data errors made on purpose, such as an order sent short or a hull
+number on the wrong run, were each caught. 20 of 20 checks of the books. 67 of 67 tests of the loop. x64base and SQLite agree on 58 of 58 questions about the company and 42 of 42 about the books.
+The drawings were redrawn, and the two lessons that read sales tables ask for the new names; their tests pass. **Not yet run on Windows.**
+
+**Credit.** Claude (Anthropic) chose the names and wrote the change. The purpose, plain names of our own, is Derald's.
+
+## 25. One learning module (2026-12-26, PR 981, branch `claude/orf-learning-module`)
+
+**Asked.** Derald asked to merge the boat company into one learning module.
+
+**Built.** "Build Boats, Run a Company" (`labtalk/lessons/student/build_boats_run_a_company_v0.md`): ten stops, from the catalog to advice for the owners. The files of the
+company stay where they are and the page links to them. `check_module.py` runs every command on the page and compares what it prints with the page.
+
+**Tested (Linux).** With the sales tables of section 24: 18 commands, nothing on the page is wrong. No student has tried it, and it has not been run on Windows.
+
+**Credit.** Claude (Anthropic) wrote the page and the program. The company, the Erg and the purpose that opens the module are Derald's.
+
 ## Next
 
-The next area to move to our own names: customers and sales. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
+The next area to move to our own names: the books. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
 made to stock. Step 7: the app screens. The loop and the new table names still have to run on Windows.

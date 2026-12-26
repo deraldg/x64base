@@ -90,8 +90,7 @@ def on_sqlite(folder):
     bank = "SELECT SUM(HSL) FROM ACDOCA WHERE RACCT = '0000110000'"
     for boat, state in (("FG-DB16", None), ("FG-LB14", "WA")):
         path, shop = fresh(folder, boat)
-        customer = state and shop.ask("SELECT MIN(k.KUNNR) FROM KNA1 k JOIN KNVV v USING (KUNNR) WHERE v.VTWEG = '10' "
-                                      f"AND k.REGIO = '{state}'")[0][0]
+        customer = state and shop.ask(f"SELECT MIN(CUSTOMER) FROM CUSTOMERS WHERE KIND IN ('FAMILY', 'GUIDE') AND STATE = '{state}'")[0][0]
         before = shop.ask(bank)[0][0]
         for n, (step, _said) in enumerate(loop.demo(shop, shop.today(), boat, customer), 1):
             wrong = year_checks(path)

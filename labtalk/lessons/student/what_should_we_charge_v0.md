@@ -100,7 +100,7 @@ write your final price, and say whether it changed since step 1.
 ## Expected Observations
 
 The company's data is still growing, so **your last line, the profit, may differ from the one printed
-here.** These runs use the data as it stood on 2026-12-26 (UTC), after pull request 962. Compare the trailer line, and how much the profit changes from one run to the next. Those should match.
+here.** These runs use the data as it stood on 2026-12-26 (UTC), with the equipment, the loan and the warranty in it. Oregon's business tax is left out, because it moves a little with the sales. Compare the trailer line, and how much the profit changes from one run to the next. Those should match.
 
 **Step 3.** 78 times $900 is $70,200, and the program agrees:
 
@@ -108,7 +108,7 @@ here.** These runs use the data as it stood on 2026-12-26 (UTC), after pull requ
                           sold         sales          cost     left over
     drift boat trailers     78    358,800.00    288,600.00     70,200.00
     drift boats             90    576,000.00    343,565.10    232,434.90
-    Whole company, profit for the year: 328,408.73
+    Whole company, profit before business tax: 258,720.61
 
 **Step 4.** Every trailer now loses $700. The company still makes a profit, but $124,800 less than in
 step 3:
@@ -117,7 +117,7 @@ step 3:
                           sold         sales          cost     left over
     drift boat trailers     78    234,000.00    288,600.00    -54,600.00
     drift boats             90    576,000.00    343,565.10    232,434.90
-    Whole company, profit for the year: 203,608.73
+    Whole company, profit before business tax: 133,920.61
 
 The rest of the company is paying for the trailers. Look only at the last line and you might never
 notice.
@@ -128,11 +128,11 @@ notice.
                           sold         sales          cost     left over
     drift boat trailers     78    234,000.00    187,200.00     46,800.00
     drift boats             90    576,000.00    343,565.10    232,434.90
-    Whole company, profit for the year: 305,008.73
+    Whole company, profit before business tax: 235,320.61
 
 One boat leaves about $2,583, so a boat and a trailer sold at a $700 loss still leave about $1,883
 together. With no trailers at all, the profit is step 3's profit minus $70,200. Here that is
-$258,208.73.
+$188,520.61.
 
 **Step 6.** The best year yet, and it is nonsense:
 
@@ -140,7 +140,7 @@ $258,208.73.
                           sold         sales          cost     left over
     drift boat trailers     78    702,000.00    288,600.00    413,400.00
     drift boats             90    576,000.00    343,565.10    232,434.90
-    Whole company, profit for the year: 671,608.73
+    Whole company, profit before business tax: 601,920.61
 
 The program sold 78 trailers at every price. The 78 comes from an assumption: nine customers in ten
 buy a trailer, whatever it costs. The data records what the company charged. It does not know what
@@ -173,15 +173,15 @@ customers would have done at another price.
 
 ## Where the numbers come from
 
-The program reads these tables after the year has run. They are named after tables in the ERP
-system SAP S/4HANA, which many companies use.
+The program reads these tables after the year has run. `ACDOCA` is named after a table in the
+ERP system SAP S/4HANA, which many companies use. The others are the company's own names.
 
 | On the screen | Read from |
 | --- | --- |
-| sold | `VBRP`, the lines of the invoices sent to customers |
+| sold | `INVOICES`, each for one order, and `ORDER_LINES`, what the order was for |
 | sales | `ACDOCA`, the journal, account 400000 (revenue) |
 | cost | `ACDOCA`, account 500000 (cost of goods sold) |
-| profit | `ACDOCA`, every income and expense account together |
+| profit | `ACDOCA`, every income and expense account together, without 660000 (Oregon's business tax) |
 
 ## Where the comparison stops
 
