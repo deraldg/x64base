@@ -50,7 +50,10 @@ try {
         Write-Host "$($s.Name)..."
         "==== $($s.Name)" | Out-File -Append -FilePath $runLog
         Push-Location $s.In
-        $exe, $with = $s.Run
+        # Not `$exe, $with = $s.Run`: one argument left over is a plain string, and @with
+        # then passes it letter by letter. `node - - t e s t` waits for input forever.
+        $exe = $s.Run[0]
+        $with = @($s.Run | Select-Object -Skip 1)
         $out = @(& $exe @with 2>&1 | ForEach-Object { "$_" })
         $rc = $LASTEXITCODE
         Pop-Location
