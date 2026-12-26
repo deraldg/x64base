@@ -6,7 +6,7 @@
 # lane: AIF-120
 # owner: member.derald
 # status: candidate
-# entry: .\cascade_app.run.ps1 [-CheckMenu] [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]]
+# entry: .\cascade_app.run.ps1 [-CheckMenu] [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]] [-Web]
 # invoked_by: cascade_app.run.ps1 at the repo root (portal launcher.cascade_app)
 #
 # The Cascade app is the row named cascade in dottalkpp\data\apps\HOUSE_Apps
@@ -21,7 +21,8 @@ param(
     [switch]$NoIndexBuild,
     [string]$Exe = '',
     [string]$Server = '',
-    [string]$Member = 'member.ai.cascadeapp'
+    [string]$Member = 'member.ai.cascadeapp',
+    [switch]$Web
 )
 $ErrorActionPreference = 'Stop'
 $with = @{} + $PSBoundParameters
