@@ -1,0 +1,110 @@
+# The catalog's words, pages and pictures, for stores. scripts/ltc_catalog.py turns this into catalog/index.html.
+#
+# Names, prices, what is in a tub, how long it keeps and when the truck comes are NOT typed here. They come from
+# scripts/ltc_company.py, by part number or as {words in braces}. The builder stops if something under `has` is not in
+# that product's recipe, or if something with a price has no place in the catalog.
+schema_version: 1
+id: ltc.sales_catalog
+status: review-needed
+edition: "2026"
+credits:
+  - Claude (Opus 5.6) wrote the words, drew the labels and the models behind the pictures, and wrote the scripts.
+  - Derald chose the company, its name and the made-up family that owns it.
+  - "Lettering: Caprasimo and Hanken Grotesk, both under the SIL Open Font License."
+  - Where a price or a figure was published, the source is beside it in scripts/ltc_company.py.
+
+pages:
+  - type: cover
+    picture: cover
+    title: Yogurt and cheese for your store
+    line: Four organic yogurts and one aged cheese, made by the Long Tom River and brought to you once a week.
+
+  - type: shelf
+    title: The whole shelf
+    text: Everything we make, and what it earns you. We sell to stores, cafes and school kitchens between Portland, Florence and Cottage Grove.
+
+  - type: product
+    part: FG-PLAIN-32
+    picture: plain
+    title: Plain
+    lead: Milk and culture. Nothing else goes in.
+    text: >-
+      This is what most of our milk becomes. We warm it slowly, cool it, stir in the culture and leave it alone
+      until it sets. It is the tub that nearly every store starts with.
+    has: {RM-MILK: "Organic whole milk, {milk} pounds in a tub", RM-CULTURE: Live yogurt culture}
+    use: With granola, in a sauce, or in place of sour cream.
+
+  - type: product
+    part: FG-HONEY-32
+    picture: honey
+    title: Honey
+    lead: Sweetened once, with honey, and not very much.
+    text: >-
+      We stir the honey into the finished yogurt while it is still soft. The honey is not organic, because hardly any
+      sold here is. So the label says "made with organic milk", which is all it may say.
+    has: {RM-MILK: "Organic whole milk, {milk} pounds in a tub", RM-HONEY: "Honey, {honey} ounces in a tub", RM-CULTURE: Live yogurt culture}
+    use: On its own, or with walnuts.
+
+  - type: product
+    part: FG-BERRY-6
+    picture: berry
+    title: Berry
+    lead: Blueberries first, then yogurt on top.
+    text: >-
+      One cup, one lunch. An ounce of organic blueberries lies under five ounces of plain yogurt, and there is no added
+      sugar. School kitchens take more of these than of anything else.
+    has: {RM-BERRIES: "Organic blueberries, {berries} ounce in a cup", RM-MILK: Organic whole milk, RM-CULTURE: Live yogurt culture}
+    use: Stir from the bottom.
+
+  - type: product
+    part: FG-STRAINED-32
+    picture: strained
+    title: Strained
+    lead: Thick enough to stand a spoon in.
+    text: >-
+      We strain plain yogurt until the whey has run off. It takes about four times as much milk as our plain, and that is
+      most of the price. We make a small vat of it, so order early.
+    has: {RM-MILK: "Organic whole milk, {milk} pounds in a tub", RM-CULTURE: Live yogurt culture}
+    use: As a dip, or with olive oil and salt.
+
+  - type: product
+    part: FG-CHEESE-2LB
+    picture: cheese
+    title: Aged cheese
+    lead: Made when the cows are ahead of the orders.
+    text: >-
+      Cows do not take a week off. When there is more milk than the yogurt needs, we press it into wheels of two
+      pounds, dip them in wax and turn them for three months. Nothing else we make will wait for you this long.
+    has: {RM-MILK: "Organic whole milk, {milk} pounds in a wheel", RM-RENNET: Cheese culture and rennet, PK-WRAP: Wax and a paper label}
+    use: Cut it to order, or sell the whole wheel.
+
+  - type: week
+    title: How a week goes
+    steps:
+      - [Pick your numbers, "Tell us what you sell in a usual week, in cases of {pack}. That is your standing order, and it comes until you change it."]
+      - [Call it in, "Call {ahead} working days before your truck day to take more or less."]
+      - [The truck comes, "We load the oldest good batch first. You get everything on your order that is here. If we run short, the rest is dropped and next week starts fresh."]
+      - [Pay, "In {terms_low} or {terms_high} days, whichever we agreed."]
+      - [Old tubs, "If yogurt goes past its day on your shelf, count the tubs and tell us. We take them off a bill you have not paid yet."]
+    truck: When the truck is near you
+    whey: The whey that runs off is for sale too, for feed, at {whey} for a hundred pounds. Bring a tank on a Friday.
+
+  - type: number
+    title: The number on the lid
+    text: >-
+      Every tub, cup and wheel carries the number of its batch. With that number we can say which farms the milk came from,
+      what else was made of it, and which stores have some.
+    steps:
+      - ["{lab} working days", "A batch waits until the lab has answered. Nothing leaves before that, and a batch that fails is thrown out."]
+      - ["{keeps} days", "Yogurt is on the truck within {keeps} days of the vat, so most of its life is left for your shelf."]
+      - ["{aged} days", "A wheel is at least this old before it is sold."]
+      - ["The same day", "If something is wrong with a batch, we call every store that has it. Keep the number and we can tell you if yours is one of them."]
+    farms: Whose milk it is
+    farm_text: "Three farms near the creamery, all paid the same: {milk_price} for a hundred pounds, with the hauling."
+
+  - type: prices
+    title: Order sheet
+    text: Prices for one tub, cup or wheel. A case holds {pack}, all of one kind.
+
+  - type: back
+    title: About this catalog

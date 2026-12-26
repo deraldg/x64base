@@ -1275,6 +1275,28 @@ The text also said why yogurt runs short on a full shelf before anybody had look
 
 **Credit.** Derald: the question that moved it to the front, and the creamery. Claude (Anthropic): the design, the code and the tests. The program that draws it is the house app of this project; the recall follows this record's section on it.
 
+## 46. Long Tom Creamery: the catalog for stores (2026-12-26)
+
+**Asked.** Step 8 of the plan names it. Derald had liked the boats' catalog.
+
+**What it is.** Eleven pages in `catalog/index.html`: a cover, the whole shelf with what a store pays and keeps, a page for each of the five products, how a week goes, what the batch number on a lid can tell, an order sheet, and a page that says what is made up. Six pictures, drawn by a script like the boats'.
+
+**Decided, and why.** Claude decided these.
+
+- *It is written for stores.* The creamery sells to nobody else, so the first question a page answers is what the store pays and what it keeps.
+- *One river runs around everything.* The company is named for the Long Tom River, so a white river winds around every tub at the same height, and crosses every page at the same height at both edges.
+- *Blue camas on the plain tub*, because it grows in the wet meadows west of Eugene. Each flavor has its own plant. No cow anywhere.
+- *Honey says "made with organic milk".* The honey is not organic, so the label may not call the yogurt organic.
+- *What both catalogs do moved into the kit:* `catalog.py` and `picture_files.py`. The boats' page is the same, letter for letter.
+
+**What went wrong.** The first wheel of cheese was half again as big as two pounds of cheese is. Its size now fits its weight. The spoon hung in the air above the bowl.
+
+**Tested (Linux).** `ltc_catalog.py --check` and `orf_catalog.py --check`; one of the boats' pictures drawn again, the same file; every page looked at. **Not run on Windows.**
+
+**Left open.** A real label needs a list of ingredients, nutrition facts and a certifier's name.
+
+**Credit.** Derald: the creamery and its name. Claude (Anthropic): the words, the labels, the models, the page design and the scripts. Lettering: Caprasimo and Hanken Grotesk, SIL Open Font License.
+
 ## Next
 
 All steps of the plan are in the data now. The six boats, the loop, the app and the forecast still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and
