@@ -19,7 +19,8 @@ What links things is keys, not positions: the order's number is on its deposit, 
 payment; the traveler's number is on every part, hour, builder and hull number.
 
 Each step is one transaction over all its tables. It is rehearsed first and rolled back, and only written when every
-statement did what it should: the engine reports a wrong statement in a script and still commits the rest of the transaction.
+statement did what it should. The engine refuses to commit after a failed statement (SET TXNABORT, PR 970), but a statement that
+matches no row is not a failure to it, and here it is.
 Prices, costs and postings follow the same rules as generate_orf.py; orf_loop_test.py runs the year's checks on them.
 
 Fictional company. Not affiliated with or endorsed by SAP SE.

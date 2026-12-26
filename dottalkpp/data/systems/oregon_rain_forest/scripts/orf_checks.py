@@ -369,6 +369,17 @@ def bad_loan_months(conn):
     return bad + (len(rows) != 12) + (abs(owed - left) > 0.004)
 
 
+def bad_business_tax(conn):
+    """Oregon's business tax, worked out again from the invoices and the journal of the year."""
+    year = conn.execute("SELECT value FROM s4style_meta WHERE key = 'year'").fetchone()[0]
+    oregon, everywhere = conn.execute("SELECT SUM(CASE WHEN c.REGIO = 'OR' THEN v.NETWR ELSE 0 END), SUM(v.NETWR) FROM VBRK v "
+                                      "JOIN KNA1 c ON c.KUNNR = v.KUNRG WHERE v.FKDAT LIKE ?", [year + "-%"]).fetchone()
+    booked = {a: v for a, v in conn.execute("SELECT RACCT, SUM(HSL) FROM ACDOCA WHERE GJAHR = ? GROUP BY RACCT", [year])}
+    labor = sum(booked.get(f"0000{a}", 0) for a in (620000, 621000, 622000, 623000))
+    tax = co.business_tax(oregon, everywhere, booked["0000500000"], labor)
+    return (abs(booked.get("0000660000", 0) - tax) > 0.0051) + (abs(booked.get("0000222000", 0) + tax) > 0.0051)
+
+
 def cut_short(conn):
     """Texts longer than their field. The engine refuses the whole table for one of them, and SQLite does not."""
     bad = 0
@@ -398,6 +409,7 @@ def main() -> int:
     results.append(("wholesale invoices are paid on their terms, none later than that buyer's habit", bad_payment_days(conn)))
     results.append(("each state got its sales tax, in full and on time", bad_tax_payments(conn)))
     results.append(("the loan: interest on what is still owed, the same payment each month", bad_loan_months(conn)))
+    results.append(("Oregon's business tax, worked out again from the invoices", bad_business_tax(conn)))
     results += orf_payslip.checks(conn)
     results.append(("hull numbers have the federal twelve-character form", bad_hull_numbers(conn)))
     for name, n in results:

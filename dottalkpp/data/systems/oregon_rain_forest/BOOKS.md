@@ -10,11 +10,11 @@ Dollars and cents. Brackets mean minus.
 ## What the books say
 
 - **To the people who work here:** pay, payroll taxes and benefits cost $844,890, 31 cents of each sales dollar.
-  After paying everyone else, $1,080,210 was left to share: 78% went to workers and 22% to the owners.
+  After paying everyone else, $1,076,355 was left to share: 78% went to workers and 22% to the owners.
   Who they are, and how an hour becomes pay: `PEOPLE.md`.
-- **To the owners and investors:** the company earned $235,321 on the $683,753 they had in it, 34%.
-  That is too good: there is no business tax yet, the owners still pay income tax on it themselves, and our customers never react to a price.
-- **To whoever runs it:** the bank grew by $359,578, 1.5 times the profit. The rest comes from
+- **To the owners and investors:** the company earned $231,465 on the $683,753 they had in it, 34%.
+  That is still too good: the owners pay income tax on it themselves, and our customers never react to a price.
+- **To whoever runs it:** the bank grew by $359,578, 1.6 times the profit. The rest comes from
   using up stock, bills and taxes not paid yet, and wear on equipment, which costs no cash. It is not extra earnings.
 - **To customers and the states:** $55,469 of the cash is not ours. It is deposits on boats not delivered and sales tax.
   The states got $37,550 of sales tax in the year, each on its own due days.
@@ -40,7 +40,8 @@ Dollars and cents. Brackets mean minus.
 | Set aside for warranty repairs | (17,090.04) | 670000 |
 | ERP service (PSAP) | (24,000.00) | 680000 |
 | Interest on the bank loan | (11,398.02) | 650000 |
-| **Profit** | **235,320.61** | |
+| Oregon business tax | (3,855.76) | 660000 |
+| **Profit** | **231,464.85** | |
 
 **Why wages appear twice.** All pay is on the four lines for people. The hours spent building are also part of what each boat costs,
 so they would count twice when the boat is sold. 376,109.18 of labor went into builds, and that much is taken back out.
@@ -76,13 +77,14 @@ The cost of a boat holds its parts and the hours to build it. Rent and office pa
 | Customer deposits on boats not delivered | 57,700.80 | 54,513.90 | 212000 |
 | Sales tax collected, not yet paid over | 0.00 | 955.40 | 220000 |
 | Payroll taxes and benefits owed | 0.00 | 24,995.56 | 221000 |
+| Oregon business tax, due in April | 0.00 | 3,855.76 | 222000 |
 | Warranty repairs we may have to do | 0.00 | 17,090.04 | 213000 |
 | Bank loan | 150,000.00 | 133,342.86 | 230000 |
-| **We owe** | **207,700.80** | **304,510.68** | |
+| **We owe** | **207,700.80** | **308,366.44** | |
 | What the owners put in | 250,000.00 | 250,000.00 | 300000 |
 | Profit kept from earlier years | 433,753.02 | 433,753.02 | 301000 |
-| Profit of the year | 0.00 | 235,320.61 | |
-| **The owners' share** | **683,753.02** | **919,073.63** | |
+| Profit of the year | 0.00 | 231,464.85 | |
+| **The owners' share** | **683,753.02** | **915,217.87** | |
 
 What we own equals what we owe plus the owners' share, on both days.
 
@@ -105,15 +107,15 @@ What the equipment is worth, the loan, the ERP fee and the warranty share are ou
 | ERP service (PSAP) | (24,000) | (2,000) | (2,000) | (2,000) | (2,000) | (2,000) | (2,000) | (2,000) | (2,000) | (2,000) | (2,000) | (2,000) | (2,000) |
 | Bank loan: interest and paying it back | (28,055) | (2,338) | (2,338) | (2,338) | (2,338) | (2,338) | (2,338) | (2,338) | (2,338) | (2,338) | (2,338) | (2,338) | (2,338) |
 | **Cash at the end** | **709,578** | **377,936** | **503,058** | **595,552** | **706,810** | **764,645** | **791,714** | **770,244** | **784,426** | **788,797** | **824,209** | **758,656** | **709,578** |
-| Profit, to compare | 235,321 | (73,530) | 14,390 | 53,388 | 60,964 | 95,284 | 87,228 | 34,403 | 34,974 | 7,881 | (20,608) | (28,505) | (30,549) |
+| Profit, to compare | 231,465 | (73,530) | 14,390 | 53,388 | 60,964 | 95,284 | 87,228 | 34,403 | 34,974 | 7,881 | (20,608) | (28,505) | (34,405) |
 
-Whole dollars, so a column can be off by one or two. No business tax or owner payment appears because none was made.
+Whole dollars, so a column can be off by one or two. Oregon's business tax is not here because it is paid in April. No owner payment appears because none was made.
 
 ### From profit to cash
 
 | | Amount |
 |---|---:|
-| Profit | 235,320.61 |
+| Profit | 231,464.85 |
 | Customers owe us: more than at the start | (74,967.72) |
 | Parts to build with: less than at the start | 28,252.75 |
 | Hulls, seats and kits: less than at the start | 14,028.99 |
@@ -126,6 +128,7 @@ Whole dollars, so a column can be off by one or two. No business tax or owner pa
 | Customer deposits on boats not delivered: less than at the start | (3,186.90) |
 | Sales tax collected, not yet paid over: more than at the start | 955.40 |
 | Payroll taxes and benefits owed: more than at the start | 24,995.56 |
+| Oregon business tax, due in April: more than at the start | 3,855.76 |
 | Warranty repairs we may have to do: more than at the start | 17,090.04 |
 | Bank loan: less than at the start | (16,657.14) |
 | **Cash grew by** | **359,577.99** |
@@ -151,6 +154,7 @@ Plus is a debit, brackets a credit. The column adds up to zero.
 | 219000 | GR/IR clearing | (16,925.80) | Received, supplier's invoice not in yet |
 | 220000 | Sales tax payable | (955.40) | Sales tax collected, not yet paid over |
 | 221000 | Payroll taxes and benefits owed | (24,995.56) | Payroll taxes and benefits owed |
+| 222000 | Oregon business tax owed | (3,855.76) | Oregon business tax, due in April |
 | 230000 | Bank loan | (133,342.86) | Bank loan |
 | 300000 | What the owners put in | (250,000.00) | What the owners put in |
 | 301000 | Profit kept from earlier years | (433,753.02) | Profit kept from earlier years |
@@ -170,6 +174,7 @@ Plus is a debit, brackets a credit. The column adds up to zero.
 | 630000 | Parcel carrier | 2,607.50 | Parcel carrier |
 | 640000 | Wear on equipment | 26,000.00 | Wear on equipment |
 | 650000 | Interest on the loan | 11,398.02 | Interest on the bank loan |
+| 660000 | Oregon Corporate Activity Tax | 3,855.76 | Oregon business tax |
 | 670000 | Warranty repairs | 17,090.04 | Set aside for warranty repairs |
 | 680000 | ERP service (PSAP) | 24,000.00 | ERP service (PSAP) |
 | 940000 | Labor charged to production runs | 0.00 | Shop hours moved from Ergs to runs (always zero) |

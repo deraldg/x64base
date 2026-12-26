@@ -7,7 +7,7 @@ pay of people (section 2) is in the data so far. **Not affiliated with or endors
 The sums below use the year with the researched prices (build history, section 15).
 
 The books balance, and every number leads back to its entries. But they are a list of what the generator
-does, and it leaves out things every real shop has. So the profit of $235,321 is not one to trust yet.
+does, and it leaves out things every real shop has. So the profit of $231,465 is not one to trust yet.
 
 ## 1. What is missing, in the order to add it
 
@@ -34,14 +34,14 @@ does, and it leaves out things every real shop has. So the profit of $235,321 is
 | Add | What is known | A year |
 |---|---|---:|
 | Wages split into pay, payroll taxes, health insurance and paid days off | **Done:** `PEOPLE.md` | $844,890 in all, $15,890 more than the one line before |
-| Oregon's Corporate Activity Tax | [$250 plus 0.57%](https://www.oregon.gov/dor/programs/businesses/Pages/corporate-activity-tax.aspx) of Oregon sales over $1 million, after subtracting 35% of the larger of labor or cost of goods | About $3,900 |
+| Oregon's Corporate Activity Tax | [$250 plus 0.57%](https://www.oregon.gov/dor/programs/businesses/Pages/corporate-activity-tax.aspx) of Oregon sales over $1 million, after subtracting 35% of the larger of labor or cost of goods. **Done** | $3,856, due in April |
 | Payments to the owners | None are recorded | Not a cost; it lowers the owners' share |
 
-The tax estimate: $2,085,642 of the year's invoices went to Oregon customers, 77% of all. 35% of that share of the cost of
+How the tax comes about: $2,085,642 of the year's invoices went to Oregon customers, 77% of all. 35% of that share of the cost of
 goods is about $453,000. That leaves $1,633,000, so $633,000 is over the first million.
 
-**With that tax, the shop would earn about $231,000:** 235,321 - 3,900 = 231,421. That is about 8.5 cents of each sales
-dollar. Before the second table was in the books, the profit was $313,809.
+**With all of this in the books, the shop earns $231,465,** about 8.5 cents of each sales dollar. Before the second and third
+tables were in, it was $313,809. Only payments to the owners are left.
 
 **Why this is still too rosy.** With our first prices the same sum came to about $48,000. The prices went up and the year
 sold exactly as many boats, because the generator does not let customers react to a price. Real customers would, so
