@@ -1035,7 +1035,7 @@ lessons:
     Source 2, source checking, lesson, program, tests and the estimates: Claude (Anthropic, member.ai.claude).'
   proof_state: runtime_observed
   next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (run on
-    Linux only, 2026-12-25).
+    Linux only, 2026-12-26 UTC).
 - id: lesson.student.whose_turn_is_it
   title: Whose Turn Is It?
   kind: lesson
