@@ -1639,6 +1639,60 @@ proofs:
     (remove the new file, put dark first, drop the ignore rule) and each verdict flips. NOT covered: Windows,
     the question that asks an AI assistant, and whether anyone learns from it. Written and run by Claude
     (Anthropic, member.ai.claude).'
+- id: proof.lesson.how_much_should_we_make
+  label: Keeping 1.25 usual weeks of yogurt earned about twice as much as the creamery's rule of one week,
+    on average over 12 years
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261226_how_much_should_we_make_cloud.txt
+  item_id: labtalk/labs/how_much_should_we_make/how_much.py
+  return_code: 0
+  related:
+  - labtalk/labs/how_much_should_we_make/test_how_much.py
+  - labtalk/lessons/student/how_much_should_we_make_v0.md
+  notes: 'Linux cloud container, 2026-12-26 UTC: every command in the lesson, 7 of 7 tests, and six rules
+    on 11 other years. The tests check what ran short one order at a time, what was sent against the bills,
+    and the profit against the company''s own statements. The label would be false if one week had earned
+    as much on average: it earned $9,476 before business tax, and 1.25 weeks $20,160. LIMIT: the numbers
+    to try were picked after looking at the recorded year, so a fair test needs years nobody has looked
+    at. Stores order the same however often they get too little, so the data makes too little look cheaper
+    than it is. NOT covered: Windows, the x64 tables, and whether anyone learns from the lesson. Program,
+    tests and runs by Claude (Anthropic, member.ai.claude).'
+- id: proof.lesson.what_do_we_pay_the_farmers
+  label: The creamery can pay its farms about $1.20 more for a hundred pounds of milk before its profit
+    is gone
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261226_what_do_we_pay_the_farmers_cloud.txt
+  item_id: labtalk/labs/what_do_we_pay_the_farmers/milk_price.py
+  return_code: 0
+  related:
+  - labtalk/labs/what_do_we_pay_the_farmers/test_milk_price.py
+  - labtalk/lessons/student/what_do_we_pay_the_farmers_v0.md
+  notes: 'Linux cloud container, 2026-12-26 UTC: every command in the lesson, 6 of 6 tests, and 11 other
+    years. The tests compare what the farms get with their bills, and the profit with the company''s own
+    statements. It would be false if the profit at $43 were gone or as big as at $42: it falls from $12,860
+    to $2,209 before business tax. True for the recorded year; in 2 of the 11 others there was a loss
+    already at $42. LIMIT: what a farm spends ($31.60 in cash for a hundred pounds) is from 31 grass-fed
+    organic farms in the Northeast in a dry year, not from Oregon. Shoppers buy the same at any price
+    here, so a dearer tub looks better than it is. NOT covered: Windows, the x64 tables, and whether anyone
+    learns from the lesson. Program, tests and runs by Claude (Anthropic, member.ai.claude).'
+- id: proof.lesson.what_does_whey_cost
+  label: Four ways to split one vat's cost make a wheel cost from $1.28 to $13.09, and the vat earns $1,771.20
+    each time
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261226_what_does_whey_cost_cloud.txt
+  item_id: labtalk/labs/what_does_whey_cost/whey_cost.py
+  return_code: 0
+  related:
+  - labtalk/labs/what_does_whey_cost/test_whey_cost.py
+  - labtalk/lessons/student/what_does_whey_cost_v0.md
+  notes: 'Linux cloud container, 2026-12-26 UTC: every command in the lesson, 6 of 6 tests, and 11 other
+    years. The tests compare the split with the creamery''s own books (ltc_books.py) and the profit with
+    its statements. The claim that the cheese is worth making would be false if the year without it earned
+    as much; it lost $20,663 where the recorded one earned $12,860 before business tax, and the cheese
+    was better in all 11 other years too. LIMIT: in the year without cheese nobody sells the milk elsewhere
+    or buys less of it, so the difference is the most the cheese is worth. The price of whey is a guess.
+    NOT covered: Windows, the x64 tables, and whether anyone learns from the lesson. Program, tests and
+    runs by Claude (Anthropic, member.ai.claude).'
 - id: proof.lesson.what_should_we_charge
   label: A trailer price and cost change only the trailer line and the profit in the rebuilt year
   state: runtime_observed
@@ -1656,6 +1710,24 @@ proofs:
     the year with a forecast (20261226_boat_lessons_forecast_cloud.txt). NOT covered: Windows, the x64
     tables or SQLSEL, what customers would do at another price (the data assumes the same demand at every
     price), and whether anyone learns from the lesson. Program, tests and runs by Claude (Anthropic, member.ai.claude).'
+- id: proof.lesson.who_got_the_bad_batch
+  label: One cup of yogurt leads back to its milk and forward to 4 batches, 14 stores and a pig farm
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261226_who_got_the_bad_batch_cloud.txt
+  item_id: labtalk/labs/who_got_the_bad_batch/bad_batch.py
+  return_code: 0
+  related:
+  - labtalk/labs/who_got_the_bad_batch/test_bad_batch.py
+  - labtalk/lessons/student/who_got_the_bad_batch_v0.md
+  notes: 'Linux cloud container, 2026-12-26 UTC: every command in the lesson, 6 of 6 tests, and 11 other
+    years. The tests compare 73 recalls with the creamery''s own count (ltc_recall.py), which reads the
+    rows one at a time and shares no query with the program, and check for every batch that filled is
+    sent, thrown out and still here together. It would be false if a run had used the milk and what it
+    made were not on the list; a test that changes one milk number makes exactly that happen, and a batch
+    drops off the list. LIMIT: a vat fails by chance in this data, whatever went into it, so nothing here
+    shows that bad milk was the cause. Both counts read the same MOVES rows, so a mistake in the rows
+    themselves would not show. NOT covered: Windows, the x64 tables (the company''s ltc_recall.py checks
+    those), and whether anyone learns from the lesson. Program, tests and runs by Claude (Anthropic, member.ai.claude).'
 - id: proof.lesson.who_holds_up_the_boats
   label: Half of the late boats of the 2025 year waited for a hull the forecast had not planned, not for
     a full Erg

@@ -1,0 +1,257 @@
+The lesson Who Got the Bad Batch?, every command in it, on Long Tom Creamery's year with yogurt, cheese and whey.
+Linux cloud container, Python 3.13.18, 2026-12-26 UTC, branch claude/long-tom-lessons. Run by Claude (Anthropic, member.ai.claude).
+
+$ python labtalk/labs/who_got_the_bad_batch/bad_batch.py --batch 0000000749
+day         what     how many  batch       run           what of, and who sold or got it
+2025-10-02  BUILT       3,976  0000000749  000001000314  Berry yogurt, organic, 6 oz cup
+2025-10-07  SHIPPED      -242  0000000749  -             Berry yogurt, organic, 6 oz cup to Blackberry Alley Market
+2025-10-07  SHIPPED      -300  0000000749  -             Berry yogurt, organic, 6 oz cup to Millrace Pantry
+2025-10-08  SHIPPED      -288  0000000749  -             Berry yogurt, organic, 6 oz cup to Three Rivers Co-op
+2025-10-08  SHIPPED      -276  0000000749  -             Berry yogurt, organic, 6 oz cup to Marysfield Foods
+2025-10-08  SHIPPED      -192  0000000749  -             Berry yogurt, organic, 6 oz cup to Oakfern Natural Market
+2025-10-08  SHIPPED      -366  0000000749  -             Berry yogurt, organic, 6 oz cup to Capitol Hollow Co-op
+2025-10-08  SHIPPED      -282  0000000749  -             Berry yogurt, organic, 6 oz cup to Santiam Table Foods
+2025-10-09  SHIPPED      -456  0000000749  -             Berry yogurt, organic, 6 oz cup to Dayflower Grocers
+2025-10-09  SHIPPED      -468  0000000749  -             Berry yogurt, organic, 6 oz cup to Eastbank Food Co-op
+2025-10-09  SHIPPED      -294  0000000749  -             Berry yogurt, organic, 6 oz cup to Northgate Pantry
+2025-10-09  SHIPPED      -348  0000000749  -             Berry yogurt, organic, 6 oz cup to Tillbrook Market
+2025-10-09  SHIPPED      -162  0000000749  -             Berry yogurt, organic, 6 oz cup to Copperleaf Foods
+2025-10-10  SHIPPED      -302  0000000749  -             Berry yogurt, organic, 6 oz cup to Hazel Street Grocers
+return code 0
+
+$ python labtalk/labs/who_got_the_bad_batch/bad_batch.py --run 000001000314
+day         what     how many  batch       run           what of, and who sold or got it
+2025-10-01  USED       -1,320  0000000744  000001000314  Organic whole milk, raw
+2025-10-01  USED         -0.5  0000000615  000001000314  Yogurt culture, one pouch for a vat
+2025-10-01  USED         -255  0000000644  000001000314  Organic blueberries, frozen, 30 lb case
+2025-10-02  BUILT       3,976  0000000749  000001000314  Berry yogurt, organic, 6 oz cup
+return code 0
+
+$ python labtalk/labs/who_got_the_bad_batch/bad_batch.py --recall 0000000749 --names
+Batches of milk in question: 0000000744
+Batches of ours to call back: 4
+
+batch       made        good until  lab     on          filled   sent  thrown  still here  what
+0000000748  2025-10-02  2025-10-16  PASSED  2025-10-06   1,382  1,382       0           0  Plain whole-milk yogurt, organic, 32 oz
+0000000749  2025-10-02  2025-10-16  PASSED  2025-10-06   3,976  3,976       0           0  Berry yogurt, organic, 6 oz cup
+0000000750  2025-10-02  2026-10-02  PASSED  2025-10-06     142      0       0         142  Aged cheese, organic, 2 lb wheel
+0000000751  2025-10-02  2025-10-09  -       -            2,664  2,664       0           0  Whey, for feed
+
+To call: 14 customers, 5,358 tubs, cups and wheels. And the pig farm: 2,664 pounds of whey.
+  Blackberry Alley Market     Eugene            373
+  Capitol Hollow Co-op        Salem             366
+  Copperleaf Foods            Newberg           162
+  Dayflower Grocers           Portland          456
+  Eastbank Food Co-op         Portland          468
+  Hazel Street Grocers        Eugene            302
+  Lantern Cafe                Eugene             36
+  Marysfield Foods            Corvallis         618
+  Millrace Pantry             Springfield       654
+  Northgate Pantry            Portland          294
+  Oakfern Natural Market      Albany            363
+  Santiam Table Foods         Salem             282
+  Three Rivers Co-op          Corvallis         636
+  Tillbrook Market            Beaverton         348
+return code 0
+
+$ python labtalk/labs/who_got_the_bad_batch/bad_batch.py --recall 0000000749 --suspect berries
+Batches of berries in question: 0000000644
+Batches of ours to call back: 7
+
+batch       made        good until  lab     on          filled   sent  thrown  still here  what
+0000000700  2025-09-15  2025-09-29  PASSED  2025-09-17   3,966  3,966       0           0  Berry yogurt, organic, 6 oz cup
+0000000710  2025-09-18  2025-10-02  PASSED  2025-09-22   3,975  3,975       0           0  Berry yogurt, organic, 6 oz cup
+0000000724  2025-09-23  2025-10-07  PASSED  2025-09-25   3,922  3,922       0           0  Berry yogurt, organic, 6 oz cup
+0000000738  2025-09-29  2025-10-13  PASSED  2025-10-01   3,917  3,917       0           0  Berry yogurt, organic, 6 oz cup
+0000000749  2025-10-02  2025-10-16  PASSED  2025-10-06   3,976  3,976       0           0  Berry yogurt, organic, 6 oz cup
+0000000764  2025-10-07  2025-10-21  PASSED  2025-10-09   3,956  3,956       0           0  Berry yogurt, organic, 6 oz cup
+0000000779  2025-10-13  2025-10-27  PASSED  2025-10-15   3,907  3,907       0           0  Berry yogurt, organic, 6 oz cup
+
+To call: 18 customers, 27,619 tubs, cups and wheels.
+return code 0
+
+$ python labtalk/labs/who_got_the_bad_batch/bad_batch.py --recall 0000000749 --suspect culture
+Batches of culture in question: 0000000615
+Batches of ours to call back: 50
+
+To call: 20 customers, 75,326 tubs, cups and wheels. And the pig farm: 10,800 pounds of whey.
+return code 0
+
+$ python labtalk/labs/who_got_the_bad_batch/bad_batch.py --recall 0000000749 --rounds 2
+Batches of milk in question: 0000000735, 0000000736, 0000000744, 0000000745
+Batches of ours to call back: 6
+
+batch       made        good until  lab     on          filled   sent  thrown  still here  what
+0000000743  2025-09-30  2025-10-14  PASSED  2025-10-02   1,367  1,367       0           0  Plain whole-milk yogurt, organic, 32 oz
+0000000748  2025-10-02  2025-10-16  PASSED  2025-10-06   1,382  1,382       0           0  Plain whole-milk yogurt, organic, 32 oz
+0000000749  2025-10-02  2025-10-16  PASSED  2025-10-06   3,976  3,976       0           0  Berry yogurt, organic, 6 oz cup
+0000000750  2025-10-02  2026-10-02  PASSED  2025-10-06     142      0       0         142  Aged cheese, organic, 2 lb wheel
+0000000751  2025-10-02  2025-10-09  -       -            2,664  2,664       0           0  Whey, for feed
+0000000758  2025-10-06  2025-10-20  PASSED  2025-10-08   1,384  1,384       0           0  Plain whole-milk yogurt, organic, 32 oz
+
+To call: 20 customers, 8,109 tubs, cups and wheels. And the pig farm: 2,664 pounds of whey.
+return code 0
+
+$ python labtalk/labs/who_got_the_bad_batch/bad_batch.py --recall 0000000749 --rounds 3
+Batches of milk in question: 0000000734, 0000000735, 0000000736, 0000000744, 0000000745, 0000000746, 0000000752
+Batches of ours to call back: 10
+
+batch       made        good until  lab     on          filled   sent  thrown  still here  what
+0000000740  2025-09-30  2025-10-14  PASSED  2025-10-02   1,380  1,380       0           0  Plain whole-milk yogurt, organic, 32 oz
+0000000741  2025-09-30  2025-10-14  PASSED  2025-10-02     293    293       0           0  Strained yogurt, organic, 32 oz
+0000000742  2025-09-30  2025-10-07  -       -            1,800  1,800       0           0  Whey, for feed
+0000000743  2025-09-30  2025-10-14  PASSED  2025-10-02   1,367  1,367       0           0  Plain whole-milk yogurt, organic, 32 oz
+0000000748  2025-10-02  2025-10-16  PASSED  2025-10-06   1,382  1,382       0           0  Plain whole-milk yogurt, organic, 32 oz
+0000000749  2025-10-02  2025-10-16  PASSED  2025-10-06   3,976  3,976       0           0  Berry yogurt, organic, 6 oz cup
+0000000750  2025-10-02  2026-10-02  PASSED  2025-10-06     142      0       0         142  Aged cheese, organic, 2 lb wheel
+0000000751  2025-10-02  2025-10-09  -       -            2,664  2,664       0           0  Whey, for feed
+0000000758  2025-10-06  2025-10-20  PASSED  2025-10-08   1,384  1,384       0           0  Plain whole-milk yogurt, organic, 32 oz
+0000000759  2025-10-06  2025-10-20  PASSED  2025-10-08   1,475  1,475       0           0  Honey yogurt, organic milk, 32 oz
+
+To call: 20 customers, 11,257 tubs, cups and wheels. And the pig farm: 4,464 pounds of whey.
+return code 0
+
+$ python labtalk/labs/who_got_the_bad_batch/bad_batch.py --recall 0000000749 --rounds 999
+Batches of milk in question: 0000000001, 0000000011, 0000000012, 0000000013, 0000000019, 0000000020, 0000000021, 0000000024 and more
+Batches of ours to call back: 497
+
+To call: 20 customers, 661,358 tubs, cups and wheels. And the pig farm: 162,954 pounds of whey.
+return code 0
+
+$ python labtalk/labs/who_got_the_bad_batch/bad_batch.py --no-numbers 2025-10-13
+Batches made by 2025-10-13 and still good on that day: 39
+
+To call: 20 customers, 22,984 tubs, cups and wheels.
+return code 0
+
+$ python labtalk/labs/who_got_the_bad_batch/bad_batch.py --recall 0000000749 --day 2025-10-05
+Batches of milk in question: 0000000744
+Batches of ours to call back: 4
+
+batch       made        good until  lab     on          filled   sent  thrown  still here  what
+0000000748  2025-10-02  2025-10-16  not yet -            1,382      0       0       1,382  Plain whole-milk yogurt, organic, 32 oz
+0000000749  2025-10-02  2025-10-16  not yet -            3,976      0       0       3,976  Berry yogurt, organic, 6 oz cup
+0000000750  2025-10-02  2026-10-02  not yet -              142      0       0         142  Aged cheese, organic, 2 lb wheel
+0000000751  2025-10-02  2025-10-09  -       -            2,664  2,664       0           0  Whey, for feed
+
+To call: 0 customers, 0 tubs, cups and wheels. And the pig farm: 2,664 pounds of whey.
+return code 0
+
+$ python labtalk/labs/who_got_the_bad_batch/bad_batch.py --recall 0000000749 --day 2025-10-07
+Batches of milk in question: 0000000744
+Batches of ours to call back: 4
+
+batch       made        good until  lab     on          filled   sent  thrown  still here  what
+0000000748  2025-10-02  2025-10-16  PASSED  2025-10-06   1,382    521       0         861  Plain whole-milk yogurt, organic, 32 oz
+0000000749  2025-10-02  2025-10-16  PASSED  2025-10-06   3,976    542       0       3,434  Berry yogurt, organic, 6 oz cup
+0000000750  2025-10-02  2026-10-02  PASSED  2025-10-06     142      0       0         142  Aged cheese, organic, 2 lb wheel
+0000000751  2025-10-02  2025-10-09  -       -            2,664  2,664       0           0  Whey, for feed
+
+To call: 3 customers, 1,063 tubs, cups and wheels. And the pig farm: 2,664 pounds of whey.
+return code 0
+
+$ python labtalk/labs/who_got_the_bad_batch/bad_batch.py --recall 0000000749 --day 2025-10-08
+Batches of milk in question: 0000000744
+Batches of ours to call back: 4
+
+batch       made        good until  lab     on          filled   sent  thrown  still here  what
+0000000748  2025-10-02  2025-10-16  PASSED  2025-10-06   1,382  1,382       0           0  Plain whole-milk yogurt, organic, 32 oz
+0000000749  2025-10-02  2025-10-16  PASSED  2025-10-06   3,976  1,946       0       2,030  Berry yogurt, organic, 6 oz cup
+0000000750  2025-10-02  2026-10-02  PASSED  2025-10-06     142      0       0         142  Aged cheese, organic, 2 lb wheel
+0000000751  2025-10-02  2025-10-09  -       -            2,664  2,664       0           0  Whey, for feed
+
+To call: 8 customers, 3,328 tubs, cups and wheels. And the pig farm: 2,664 pounds of whey.
+return code 0
+
+$ python labtalk/labs/who_got_the_bad_batch/bad_batch.py --lab
+0000000260  2025-04-10  FAILED  Honey yogurt, organic milk, 32 oz
+return code 0
+
+$ python labtalk/labs/who_got_the_bad_batch/bad_batch.py --recall 0000000260
+Batches of milk in question: 0000000252, 0000000253, 0000000254
+Batches of ours to call back: 4
+
+batch       made        good until  lab     on          filled   sent  thrown  still here  what
+0000000259  2025-04-07  2025-04-21  PASSED  2025-04-09   1,380  1,380       0           0  Plain whole-milk yogurt, organic, 32 oz
+0000000260  2025-04-08  2025-04-22  FAILED  2025-04-10   1,489      0   1,489           0  Honey yogurt, organic milk, 32 oz
+0000000261  2025-04-08  2025-04-22  PASSED  2025-04-10   1,380  1,380       0           0  Plain whole-milk yogurt, organic, 32 oz
+0000000262  2025-04-08  2025-04-22  PASSED  2025-04-10   3,944  3,944       0           0  Berry yogurt, organic, 6 oz cup
+
+To call: 17 customers, 6,704 tubs, cups and wheels.
+return code 0
+
+$ python labtalk/labs/who_got_the_bad_batch/bad_batch.py --batch 0000000744
+day         what     how many  batch       run           what of, and who sold or got it
+2025-10-01  BOUGHT      3,015  0000000744  -             Organic whole milk, raw from Marsh Hawk Dairy
+2025-10-01  USED         -424  0000000744  000001000313  Organic whole milk, raw
+2025-10-01  USED       -1,320  0000000744  000001000314  Organic whole milk, raw
+2025-10-01  USED       -1,271  0000000744  000001000315  Organic whole milk, raw
+return code 0
+
+$ python labtalk/labs/who_got_the_bad_batch/bad_batch.py --recall 0000000260 --day 2025-04-09
+Batches of milk in question: 0000000252, 0000000253, 0000000254
+Batches of ours to call back: 4
+
+batch       made        good until  lab     on          filled   sent  thrown  still here  what
+0000000259  2025-04-07  2025-04-21  PASSED  2025-04-09   1,380    726       0         654  Plain whole-milk yogurt, organic, 32 oz
+0000000260  2025-04-08  2025-04-22  not yet -            1,489      0       0       1,489  Honey yogurt, organic milk, 32 oz
+0000000261  2025-04-08  2025-04-22  not yet -            1,380      0       0       1,380  Plain whole-milk yogurt, organic, 32 oz
+0000000262  2025-04-08  2025-04-22  not yet -            3,944      0       0       3,944  Berry yogurt, organic, 6 oz cup
+
+To call: 2 customers, 726 tubs, cups and wheels.
+return code 0
+
+$ python labtalk/labs/who_got_the_bad_batch/bad_batch.py --recall 0000000260 --day 2025-04-10
+Batches of milk in question: 0000000252, 0000000253, 0000000254
+Batches of ours to call back: 4
+
+batch       made        good until  lab     on          filled   sent  thrown  still here  what
+0000000259  2025-04-07  2025-04-21  PASSED  2025-04-09   1,380  1,380       0           0  Plain whole-milk yogurt, organic, 32 oz
+0000000260  2025-04-08  2025-04-22  FAILED  2025-04-10   1,489      0   1,489           0  Honey yogurt, organic milk, 32 oz
+0000000261  2025-04-08  2025-04-22  PASSED  2025-04-10   1,380  1,368       0          12  Plain whole-milk yogurt, organic, 32 oz
+0000000262  2025-04-08  2025-04-22  PASSED  2025-04-10   3,944    480       0       3,464  Berry yogurt, organic, 6 oz cup
+
+To call: 7 customers, 3,228 tubs, cups and wheels.
+return code 0
+
+$ python labtalk/labs/who_got_the_bad_batch/bad_batch.py --recall 0000000749 --day 2025-10-10
+Batches of milk in question: 0000000744
+Batches of ours to call back: 4
+
+batch       made        good until  lab     on          filled   sent  thrown  still here  what
+0000000748  2025-10-02  2025-10-16  PASSED  2025-10-06   1,382  1,382       0           0  Plain whole-milk yogurt, organic, 32 oz
+0000000749  2025-10-02  2025-10-16  PASSED  2025-10-06   3,976  3,976       0           0  Berry yogurt, organic, 6 oz cup
+0000000750  2025-10-02  2026-10-02  PASSED  2025-10-06     142      0       0         142  Aged cheese, organic, 2 lb wheel
+0000000751  2025-10-02  2025-10-09  -       -            2,664  2,664       0           0  Whey, for feed
+
+To call: 14 customers, 5,358 tubs, cups and wheels. And the pig farm: 2,664 pounds of whey.
+return code 0
+
+$ python labtalk/labs/who_got_the_bad_batch/bad_batch.py --lab --seed 4
+0000000157  2025-03-03  FAILED  Plain whole-milk yogurt, organic, 32 oz
+0000000672  2025-09-08  FAILED  Aged cheese, organic, 2 lb wheel
+0000000729  2025-09-29  FAILED  Plain whole-milk yogurt, organic, 32 oz
+0000000892  2025-11-28  FAILED  Plain whole-milk yogurt, organic, 32 oz
+return code 0
+
+$ python -m unittest discover -s labtalk/labs/who_got_the_bad_batch -p "test_*.py"
+......
+----------------------------------------------------------------------
+Ran 6 tests in 9.089s
+
+OK
+return code 0
+
+Eleven other years, and the recorded one (seed 1959). One recall for every yogurt and cheese batch; then one tub from the middle of the year, followed to the end; then the vats the lab failed:
+seed 1959: batches in one recall 2 to 7, middle 4; followed to the end 497 of 497; failed vats 1, tubs sold from the same milk: 6,704
+seed 1: batches in one recall 3 to 7, middle 4; followed to the end 485 of 493; failed vats 2, tubs sold from the same milk: 1,669, 5,601
+seed 2: batches in one recall 3 to 7, middle 4; followed to the end 495 of 495; failed vats 6, tubs sold from the same milk: 5,288, 8,183, 1,661, 2,743, 2,736, 4,128
+seed 3: batches in one recall 2 to 6, middle 4; followed to the end 483 of 493; failed vats 4, tubs sold from the same milk: 1,531, 2,752, 3,043, 5,641
+seed 4: batches in one recall 2 to 7, middle 4; followed to the end 492 of 492; failed vats 4, tubs sold from the same milk: 5,572, 2,752, 2,872, 3,162
+seed 5: batches in one recall 3 to 7, middle 4; followed to the end 492 of 492; failed vats 4, tubs sold from the same milk: 5,624, 5,346, 3,049, 3,068
+seed 6: batches in one recall 2 to 7, middle 4; followed to the end 448 of 494; failed vats 3, tubs sold from the same milk: 441, 2,751, 1,814
+seed 7: batches in one recall 2 to 7, middle 4; followed to the end 362 of 496; failed vats 2, tubs sold from the same milk: 2,865, 5,282
+seed 8: batches in one recall 2 to 7, middle 4; followed to the end 333 of 494; failed vats 5, tubs sold from the same milk: 2,756, 5,702, 4,246, 2,747, 2,866
+seed 9: batches in one recall 2 to 7, middle 4; followed to the end 381 of 496; failed vats 4, tubs sold from the same milk: 5,295, 2,773, 2,774, 2,763
+seed 10: batches in one recall 3 to 7, middle 4; followed to the end 494 of 494; failed vats 6, tubs sold from the same milk: 1,613, 5,314, 5,352, 4,061, 2,761, 1,671
+seed 11: batches in one recall 3 to 7, middle 4; followed to the end 494 of 494; failed vats 5, tubs sold from the same milk: 3,165, 5,670, 2,739, 1,681, 2,773

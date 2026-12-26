@@ -1,0 +1,15 @@
+id: proof.lesson.who_got_the_bad_batch
+label: One cup of yogurt leads back to its milk and forward to 4 batches, 14 stores and a pig farm
+state: runtime_observed
+source: labtalk/proofs/runs/20261226_who_got_the_bad_batch_cloud.txt
+item_id: labtalk/labs/who_got_the_bad_batch/bad_batch.py
+return_code: 0
+related:
+- labtalk/labs/who_got_the_bad_batch/test_bad_batch.py
+- labtalk/lessons/student/who_got_the_bad_batch_v0.md
+notes: 'Linux cloud container, 2026-12-26 UTC: every command in the lesson, 6 of 6 tests, and 11 other years. The tests compare 73 recalls with the
+  creamery''s own count (ltc_recall.py), which reads the rows one at a time and shares no query with the program, and check for every batch that filled is
+  sent, thrown out and still here together. It would be false if a run had used the milk and what it made were not on the list; a test that changes one milk
+  number makes exactly that happen, and a batch drops off the list. LIMIT: a vat fails by chance in this data, whatever went into it, so nothing here shows
+  that bad milk was the cause. Both counts read the same MOVES rows, so a mistake in the rows themselves would not show. NOT covered: Windows,
+  the x64 tables (the company''s ltc_recall.py checks those), and whether anyone learns from the lesson. Program, tests and runs by Claude (Anthropic, member.ai.claude).'

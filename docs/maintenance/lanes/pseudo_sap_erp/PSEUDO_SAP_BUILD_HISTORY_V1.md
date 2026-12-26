@@ -1165,6 +1165,90 @@ The three ways to split the cost give a wheel that costs $12.90, $13.09 or $1.28
 
 **Credit.** Derald: the names, the book and the show. Claude (Anthropic): the design, the code, the tests and the text. Sources: agproud.com for the milk in a pound of cheddar, montavilla.coop and igourmet.com for prices, 21 CFR 133 for aging, accountingtools.com for by-products, North Dakota State University for whey as feed.
 
+## 41. Long Tom Creamery: the first lesson, Who Got the Bad Batch? (2026-12-26)
+
+**Asked.** Step 8 of the plan that Derald approved: pages, app and lessons. The plan names four lessons, and this is the first.
+
+**What it is.** A student gets one cup of yogurt with a number on it, and finds the milk, the sister batches and the stores, first by hand and then with a program. Then the student decides how far a recall goes. One round is 4 batches and 5,358 tubs;
+followed to the end it is all 497 batches of the year.
+
+**Decided, and why.** Claude decided these.
+
+- *By hand first.* The program shows one batch or one run at a time, so the student does the tracing. The whole recall comes after that.
+- *No right answer for where to stop.* The records can't give one, so the lesson asks for a rule and a reason.
+- *The surprise at the end was already in the data.* On April 10 the lab failed a vat of honey yogurt. It was thrown out, and the 6,704 tubs made from the same milk were sold. Nobody had planned that. The program that makes the year lets each vat pass or fail by itself, as a creamery without a rule would.
+  It was left so: the lesson asks students to write the missing rule.
+
+**What went wrong.** The program first asked for a column that isn't in `TESTS`, twice, because Claude guessed the name and did not look it up.
+
+**Tested (Linux).** Every command in the lesson; 6 of 6 tests, which compare 73 recalls with the creamery's own count and change one number to see a batch go missing; 11 other years. **Not run on Windows, and no student has tried it.**
+
+**Left open.** Whether the creamery should get the rule, so that a failed vat holds back its sisters. The program doesn't trace a bad machine. The other lessons, the drawings, the screens and the app are still to come.
+
+**Credit.** Derald: the creamery and the yes to its lessons. Claude (Anthropic): the lesson, the program, the tests and the text. Sources: 21 CFR 1.345 for the records a food company keeps, and CIDRAP News for the peanut plant of 2009.
+
+## 42. Long Tom Creamery: the second lesson, What Does Whey Cost? (2026-12-26)
+
+**Asked.** The same step of the plan. It names this lesson.
+
+**What it is.** A student splits the cost of one vat, $1,884.24, between 144 wheels and 2,664 pounds of whey. Four fair rules make a wheel cost from $1.28 to $13.09, and the vat earns $1,771.20 every time. Then the student stops arguing about the split and compares two years:
+with the cheese the company earns $12,860 before business tax, and without it it loses $20,663.
+
+**Decided, and why.** Claude decided these.
+
+- *The student splits first,* before seeing any rule, so that the rules answer a question the student already has.
+- *Two whole years, not a formula.* The program makes the year again with no cheese. Milk and pay stay within 1%, and 17,272 tubs get too old. That shows what "paid either way" means better than the words do.
+- *The lesson says that $33,523 is the most the cheese is worth.* In the year without it nobody sells the milk elsewhere, as a real creamery would try to.
+
+**What went wrong.** The program first let a student set any price for whey. At 10 cents a pound the pig farm bought none at all, because its bills went over its credit limit of $500, and the company seemed to earn more. That is right for the data and useless for the lesson, so now there is one choice: the farm pays, or it doesn't.
+
+**Tested (Linux).** Every command in the lesson; 6 of 6 tests, which compare the split with the creamery's own books and the profit with its statements; 11 other years, in all of which the cheese was better than none. **Not run on Windows, and no student has tried it.**
+
+**Left open.** What a real creamery near Eugene pays or gets for its whey.
+
+**Credit.** Derald: the creamery and the yes to its lessons. Claude (Anthropic): the lesson, the program, the tests and the text. Sources: OpenStax, *Principles of Managerial Accounting*, chapter 10.5, and AccountingTools, both on joint costs.
+
+## 43. Long Tom Creamery: the third lesson, How Much Should We Make? (2026-12-26)
+
+**Asked.** The same step of the plan. It names this lesson.
+
+**What it is.** The creamery makes yogurt until every kind has one usual week of orders on the shelf or on its way, and then the milk becomes cheese. A student chooses another number, makes the year again, and counts what ran short, what got too old and what was earned. Then the same rule meets other years.
+
+**What it found.** The rule of one week was Claude's guess, and a poor one. Over the recorded year and 11 others, 1.25 weeks earned $20,160 on average before business tax, and one week $9,476. One week was the best of the six numbers in none of the 12.
+
+**Decided, and why.** Claude decided these.
+
+- *The company keeps the rule of one week.* A student who finds a better rule than the owner's has learned something, and every figure in the other lessons and pages stays as it is. Changing it is one number in `ltc_company.py`.
+- *Luck is part of the lesson.* In the recorded year 1.1 weeks looks best, and it is so by chance. So the lesson has a step in which the class puts many years on one board.
+- *It says that the test was not fair:* the numbers for the 11 years were picked after looking at the first one.
+
+**What went wrong.** The first count of missing tubs was twice too high, 29,070 in place of 14,928. It took in the orders for the first days of January, and 7 orders that were held back for unpaid bills. The first test did not see it, because it looked only at what was sent. A new test counts one order at a time.
+The text also said why yogurt runs short on a full shelf before anybody had looked. The real reason is that the shelf holds tubs the lab has not answered for.
+
+**Tested (Linux).** Every command in the lesson; 7 of 7 tests; 11 other years. **Not run on Windows, and no student has tried it.**
+
+**Left open.** Whether the creamery should change its rule. In the data a store that gets too little orders the same again, so too little looks cheaper than it is.
+
+**Credit.** Derald: the creamery and the yes to its lessons. Claude (Anthropic): the lesson, the program, the tests and the text, and the poor guess. Source: MIT OpenCourseWare 15.772J, on the newspaper seller.
+
+## 44. Long Tom Creamery: the fourth lesson, What Do We Pay the Farmers? (2026-12-26)
+
+**Asked.** The same step of the plan. It names this lesson, the last of four.
+
+**What it is.** A farm family asks for $50 for a hundred pounds of milk in place of $42. The student sees what is left for each family and for the creamery, finds that the creamery can give about $1.20 more, and then decides who pays: the farms, the creamery or the shoppers.
+
+**Decided, and why.** Claude decided these.
+
+- *The farm's side has a real number.* The creamery's tables can't know what a farm spends. So the program takes the cash cost from a study of 31 organic farms by the University of Vermont, prints it as such, and lets the student change it.
+- *The company's price stays at $42.* The study's farms were paid $46.24, and ours may be paid too little. But those farms feed only grass, in another part of the country, and we found no figure for Oregon. This is a good question for somebody who knows.
+- *No right answer.* The lesson asks for one line for each of the five sides.
+
+**Tested (Linux).** Every command in the lesson; 6 of 6 tests, which compare the farms' money with their bills and the profit with the creamery's statements; 11 other years. **Not run on Windows, and no student has tried it.**
+
+**Left open.** What organic milk is paid in Oregon. Whether shoppers would buy less at $6.10: the program sells the same number at any price.
+
+**Credit.** Derald: the creamery, the yes to its lessons, and the purpose quoted at the top of this record, which this lesson is about. Claude (Anthropic): the lesson, the program, the tests and the text. Sources: Darby, Ziegler, Anderson and Flack, University of Vermont, 2025, on what milk costs a farm; nodpa.com for what farms are paid.
+
 ## Next
 
 All steps of the plan are in the data now. The six boats, the loop, the app and the forecast still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and

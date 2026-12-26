@@ -793,6 +793,30 @@ lessons:
   - ../src/labtalk/lms/pipe.py
   proof_state: runtime_observed
   next_gate: A student who did not write it follows the lesson on Windows (run on Linux only, 2026-12-24).
+- id: lesson.student.how_much_should_we_make
+  title: How Much Should We Make?
+  kind: lesson
+  lane: student
+  status: draft
+  audience:
+  - student
+  - self-learner
+  - instructor
+  path: lessons/student/how_much_should_we_make_v0.md
+  website_path: /docs/labtalk/student-lessons
+  concepts:
+  - concept.business.too_much_too_little
+  proofs:
+  - proof.lesson.how_much_should_we_make
+  related:
+  - labs/how_much_should_we_make/how_much.py
+  - lessons/student/what_does_whey_cost_v0.md
+  - ../dottalkpp/data/systems/long_tom_creamery/README.md
+  credit: 'The creamery and the yes to its lessons: Derald. Company data, lesson, program, tests, and
+    the poor first guess of one week: Claude (Anthropic, member.ai.claude).'
+  proof_state: runtime_observed
+  next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (run on
+    Linux only, 2026-12-26 UTC).
 - id: lesson.student.lmdb_map_growth_80_20
   title: The 80/20 Rule and a Full Index Map
   kind: lesson
@@ -1052,6 +1076,57 @@ lessons:
     performed. Promote to `draft` when a student can actually place one workspace in two groups and observe
     the difference; marking it runnable now would be the documented-not-honoured defect the campus records
     elsewhere.'
+- id: lesson.student.what_do_we_pay_the_farmers
+  title: What Do We Pay the Farmers?
+  kind: lesson
+  lane: student
+  status: draft
+  audience:
+  - student
+  - self-learner
+  - instructor
+  path: lessons/student/what_do_we_pay_the_farmers_v0.md
+  website_path: /docs/labtalk/student-lessons
+  concepts:
+  - concept.business.fair_price
+  - concept.business.price_cost_margin
+  proofs:
+  - proof.lesson.what_do_we_pay_the_farmers
+  related:
+  - labs/what_do_we_pay_the_farmers/milk_price.py
+  - lessons/student/how_much_should_we_make_v0.md
+  - ../dottalkpp/data/systems/long_tom_creamery/README.md
+  credit: 'The creamery and the yes to its lessons: Derald. Company data, lesson, program and tests: Claude
+    (Anthropic, member.ai.claude). What milk costs a farm: Darby, Ziegler, Anderson and Flack, University
+    of Vermont, 2025.'
+  proof_state: runtime_observed
+  next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (run on
+    Linux only, 2026-12-26 UTC).
+- id: lesson.student.what_does_whey_cost
+  title: What Does Whey Cost?
+  kind: lesson
+  lane: student
+  status: draft
+  audience:
+  - student
+  - self-learner
+  - instructor
+  path: lessons/student/what_does_whey_cost_v0.md
+  website_path: /docs/labtalk/student-lessons
+  concepts:
+  - concept.business.joint_cost
+  - concept.business.price_cost_margin
+  proofs:
+  - proof.lesson.what_does_whey_cost
+  related:
+  - labs/what_does_whey_cost/whey_cost.py
+  - lessons/student/who_got_the_bad_batch_v0.md
+  - ../dottalkpp/data/systems/long_tom_creamery/BOOKS.md
+  credit: 'The creamery and the yes to its lessons: Derald. Company data, lesson, program and tests: Claude
+    (Anthropic, member.ai.claude).'
+  proof_state: runtime_observed
+  next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (run on
+    Linux only, 2026-12-26 UTC).
 - id: lesson.student.what_goes_next
   title: What Goes Next?
   kind: lesson
@@ -1091,6 +1166,30 @@ lessons:
   - ../dottalkpp/data/systems/oregon_rain_forest/README.md
   credit: 'Idea: Derald. Leads to price sources 1 and 3: Grok (xAI, member.ai.grok.xai), BBS post 1269.
     Source 2, source checking, lesson, program, tests and the estimates: Claude (Anthropic, member.ai.claude).'
+  proof_state: runtime_observed
+  next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (run on
+    Linux only, 2026-12-26 UTC).
+- id: lesson.student.who_got_the_bad_batch
+  title: Who Got the Bad Batch?
+  kind: lesson
+  lane: student
+  status: draft
+  audience:
+  - student
+  - self-learner
+  - instructor
+  path: lessons/student/who_got_the_bad_batch_v0.md
+  website_path: /docs/labtalk/student-lessons
+  concepts:
+  - concept.business.traceability
+  proofs:
+  - proof.lesson.who_got_the_bad_batch
+  related:
+  - labs/who_got_the_bad_batch/bad_batch.py
+  - ../dottalkpp/data/systems/long_tom_creamery/README.md
+  - ../dottalkpp/data/systems/long_tom_creamery/RECALL.md
+  credit: 'The creamery and the yes to its lessons: Derald. Company data, lesson, program and tests: Claude
+    (Anthropic, member.ai.claude).'
   proof_state: runtime_observed
   next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (run on
     Linux only, 2026-12-26 UTC).

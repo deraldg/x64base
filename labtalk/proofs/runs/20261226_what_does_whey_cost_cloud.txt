@@ -1,0 +1,102 @@
+The lesson What Does Whey Cost?, every command in it, on Long Tom Creamery's year with yogurt, cheese and whey.
+Linux cloud container, Python 3.13.18, 2026-12-26 UTC, branch claude/long-tom-lessons. Run by Claude (Anthropic, member.ai.claude).
+
+$ python labtalk/labs/what_does_whey_cost/whey_cost.py --vat
+Organic whole milk, raw                     1,239.84
+Cheese culture and rennet for a vat            65.00
+Wax, wrap and label for a wheel               129.60
+Hours on the vat, at $30 each                 449.80
+One vat                                     1,884.24
+
+Out of it come 144 wheels of 2 pounds and 2,664 pounds of whey.
+A store pays us 25.20 for a wheel. The pig farm pays 0.01 for a pound of whey.
+return code 0
+
+$ python labtalk/labs/what_does_whey_cost/whey_cost.py --split 300
+             carries   for one   brings in   left over
+cheese      1,584.24     11.00    3,628.80    2,044.56
+whey          300.00      0.11       26.64     -273.36
+the vat     1,884.24              3,655.44    1,771.20
+return code 0
+
+$ python labtalk/labs/what_does_whey_cost/whey_cost.py --split nothing
+             carries   for one   brings in   left over
+cheese      1,884.24     13.09    3,628.80    1,744.56
+whey            0.00      0.00       26.64       26.64
+the vat     1,884.24              3,655.44    1,771.20
+return code 0
+
+$ python labtalk/labs/what_does_whey_cost/whey_cost.py --split sales
+             carries   for one   brings in   left over
+cheese      1,857.60     12.90    3,628.80    1,771.20
+whey           26.64      0.01       26.64        0.00
+the vat     1,884.24              3,655.44    1,771.20
+return code 0
+
+$ python labtalk/labs/what_does_whey_cost/whey_cost.py --split worth
+             carries   for one   brings in   left over
+cheese      1,870.51     12.99    3,628.80    1,758.29
+whey           13.73      0.01       26.64       12.91
+the vat     1,884.24              3,655.44    1,771.20
+return code 0
+
+$ python labtalk/labs/what_does_whey_cost/whey_cost.py --split weight
+             carries   for one   brings in   left over
+cheese        183.83      1.28    3,628.80    3,444.97
+whey        1,700.41      0.64       26.64   -1,673.77
+the vat     1,884.24              3,655.44    1,771.20
+return code 0
+
+$ python labtalk/labs/what_does_whey_cost/whey_cost.py --year
+vats of cheese                                27
+wheels sold                                2,646
+yogurt tubs and cups filled              669,815
+tubs and cups too old to send                  5
+pounds of whey sold                      162,954
+paid to the farms for milk               456,468
+pay for hours worked                     666,085
+profit before business tax                12,860
+return code 0
+
+$ python labtalk/labs/what_does_whey_cost/whey_cost.py --year --no-cheese
+vats of cheese                                 0
+wheels sold                                    0
+yogurt tubs and cups filled              718,525
+tubs and cups too old to send             17,272
+pounds of whey sold                      102,600
+paid to the farms for milk               455,469
+pay for hours worked                     666,247
+profit before business tax               -20,663
+return code 0
+
+$ python labtalk/labs/what_does_whey_cost/whey_cost.py --year --free-whey
+vats of cheese                                27
+wheels sold                                2,646
+yogurt tubs and cups filled              669,815
+tubs and cups too old to send                  5
+pounds of whey sold                      162,954
+paid to the farms for milk               456,468
+pay for hours worked                     666,085
+profit before business tax                11,230
+return code 0
+
+$ python -m unittest discover -s labtalk/labs/what_does_whey_cost -p "test_*.py"
+......
+----------------------------------------------------------------------
+Ran 6 tests in 26.695s
+
+OK
+return code 0
+
+Eleven other years:
+seed 1: profit before business tax 14,135, without cheese -26,392
+seed 2: profit before business tax -1,739, without cheese -14,427
+seed 3: profit before business tax 11,107, without cheese -19,257
+seed 4: profit before business tax 13,356, without cheese -21,236
+seed 5: profit before business tax 8,637, without cheese -9,406
+seed 6: profit before business tax 13,523, without cheese -24,098
+seed 7: profit before business tax 18,282, without cheese -30,198
+seed 8: profit before business tax -4,928, without cheese -21,970
+seed 9: profit before business tax 5,848, without cheese -28,479
+seed 10: profit before business tax 10,027, without cheese -17,093
+seed 11: profit before business tax 12,608, without cheese -16,356

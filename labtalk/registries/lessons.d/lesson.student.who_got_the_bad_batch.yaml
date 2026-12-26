@@ -1,0 +1,22 @@
+id: lesson.student.who_got_the_bad_batch
+title: Who Got the Bad Batch?
+kind: lesson
+lane: student
+status: draft
+audience:
+- student
+- self-learner
+- instructor
+path: lessons/student/who_got_the_bad_batch_v0.md
+website_path: /docs/labtalk/student-lessons
+concepts:
+- concept.business.traceability
+proofs:
+- proof.lesson.who_got_the_bad_batch
+related:
+- labs/who_got_the_bad_batch/bad_batch.py
+- ../dottalkpp/data/systems/long_tom_creamery/README.md
+- ../dottalkpp/data/systems/long_tom_creamery/RECALL.md
+credit: 'The creamery and the yes to its lessons: Derald. Company data, lesson, program and tests: Claude (Anthropic, member.ai.claude).'
+proof_state: runtime_observed
+next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (run on Linux only, 2026-12-26 UTC).

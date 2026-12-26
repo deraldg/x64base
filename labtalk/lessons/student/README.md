@@ -12,14 +12,18 @@ Current seed lessons:
 - `data_systems_history_trail_v0.md`
 - `schema_change_real_world_field_types_v0.md`
 - `sorted_array_vs_btree_v0.md`
+- `how_much_should_we_make_v0.md`
 - `lmdb_map_growth_80_20_v0.md`
 - `northwind_five_engines_v0.md`
 - `long_messages_like_tcp_v0.md`
 - `agency_who_may_act_v0.md`
 - `did_it_arrive_v0.md`
 - `three_things_called_a_set_v0.md`
+- `what_do_we_pay_the_farmers_v0.md`
+- `what_does_whey_cost_v0.md`
 - `what_goes_next_v0.md`
 - `what_should_we_charge_v0.md`
+- `who_got_the_bad_batch_v0.md`
 - `who_holds_up_the_boats_v0.md`
 - `whose_turn_is_it_v0.md`
 

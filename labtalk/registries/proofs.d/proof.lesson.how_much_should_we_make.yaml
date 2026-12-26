@@ -1,0 +1,14 @@
+id: proof.lesson.how_much_should_we_make
+label: Keeping 1.25 usual weeks of yogurt earned about twice as much as the creamery's rule of one week, on average over 12 years
+state: runtime_observed
+source: labtalk/proofs/runs/20261226_how_much_should_we_make_cloud.txt
+item_id: labtalk/labs/how_much_should_we_make/how_much.py
+return_code: 0
+related:
+- labtalk/labs/how_much_should_we_make/test_how_much.py
+- labtalk/lessons/student/how_much_should_we_make_v0.md
+notes: 'Linux cloud container, 2026-12-26 UTC: every command in the lesson, 7 of 7 tests, and six rules on 11 other years. The tests check what ran short one order at a time, what was
+  sent against the bills, and the profit against the company''s own statements. The label would be false if one week had earned as much on average: it earned $9,476 before business tax,
+  and 1.25 weeks $20,160. LIMIT: the numbers to try were picked after looking at the recorded year, so a fair test needs years nobody has looked at. Stores order the same however often they
+  get too little, so the data makes too little look cheaper than it is. NOT covered: Windows, the x64 tables, and whether anyone learns from the lesson.
+  Program, tests and runs by Claude (Anthropic, member.ai.claude).'
