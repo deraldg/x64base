@@ -444,6 +444,23 @@ TPC-E-derived read-only: EGen 1000 customers x 10 days vs DuckDB.
 
 Cook it: `run_recipe.py run RCP.TPCE.C1000_D10.SQLSEL --milestone`
 
+### Manual recipes
+
+#### `RCP.SQLD.CASCADE.JS` (version 1)
+
+SQL server over Cascade ERP: five small jobs from the JavaScript client.
+
+| Part | Value |
+| --- | --- |
+| Ingredients | family `sqld`, scale `rounds=50` |
+| Equipment | path `js-client`, flavor `lmdb`, SET PARALLEL OFF; oracle none |
+| Serving | 3 repeat(s), median per item; compare band 20%; timeout 600 s per statement |
+| Time | about 1 min |
+| Status | active |
+| Notes | Speed only; a scratch server from sqld_test_host; needs Node.js and .\build.ps1 -WithTests; runs differ about 15% on Grimwood |
+
+Cook it: `run_recipe.py run RCP.SQLD.CASCADE.JS`
+
 <!-- recipe-cards:end -->
 
 ## Proof

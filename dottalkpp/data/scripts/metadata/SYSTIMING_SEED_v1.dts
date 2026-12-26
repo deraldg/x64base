@@ -1,0 +1,41 @@
+* @dottalk.file v1
+* subsystem: metadata
+* layer: registry
+* owns: SYSTIMING, the log of speed changes, rebuilt from its import CSV
+* project: project.x64base.runtime
+* lane: AIF-207
+* owner: member.derald
+* status: candidate
+* entry: python tools/registries/timing_log.py rebuild
+* invoked_by: tools/registries/timing_log.py
+&& SYSTIMING_SEED_v1.dts
+&&
+&& One row per change that moved a speed: before, after, where, what we did.
+&& The CSV beside this script is the source; edit it by pull request, then
+&& rebuild. The table lands in metadata/reports/ (gitignored, machine-local).
+&& Fields: docs/datadict/TIMING_LOG_V1.md. The widths below are the only copy:
+&& timing_log.py reads them and refuses a wider value, because IMPORT cuts it
+&& without a warning.
+
+SET TALK OFF
+
+SETPATH DBF metadata/reports
+SETPATH INDEXES indexes/metadata/reports
+SETPATH LMDB lmdb/metadata/reports
+
+WORKSPACE CLOSE
+SELECT 0
+
+CREATE X64 SYSTIMING ( TIM_ID C(48), ON_DATE D, WHAT C(80), BEFORE_MS N(12,2), AFTER_MS N(12,2), MACHINE C(12), CHANGE C(120), PR C(16), NOTE C(80) )
+
+USE SYSTIMING
+
+CDX CREATE
+CDX ADDTAG TIM_ID
+CDX ADDTAG ON_DATE
+
+IMPORT scripts/metadata/SYSTIMING_IMPORT_v1.csv
+
+BUILDLMDB CLEAN SMALL YES
+
+WORKSPACE CLOSE

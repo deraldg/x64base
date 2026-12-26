@@ -1,0 +1,24 @@
+TIM_ID,ON_DATE,WHAT,BEFORE_MS,AFTER_MS,MACHINE,CHANGE,PR,NOTE
+tim.20261215.buildlmdb_sf1,20261215,"BUILDLMDB of the 8 TPC-H-derived tables, SF1",474100.00,28500.00,grimwood,"One read of the table for all tags and sorted writes, instead of a full read per tag",233,
+tim.20261215.sqlsel_insert_2000,20261215,"SQLSEL INSERT of 2,000 rows",17600.00,220.00,grimwood,Bulk writing: one lock and one flush for the statement instead of one per row,226-238,Several pull requests; the after is the last of them
+tim.20261215.sqlsel_insert_1,20261215,"SQLSEL INSERT of 1 row, median",45.50,23.40,grimwood,A commit on one table no longer writes the multi-table group log,258,
+tim.20261215.lock_file_sync,20261215,"SQLSEL INSERT of 1 row, median",24.97,17.64,grimwood,Lock files are no longer forced to disk,264,Timed on the prototype
+tim.20261217.go_related_inx,20261217,"5,000 GO with a relation to an INX child",69600.00,2540.00,grimwood,The relation seeks the child index instead of reading the child from the top,411,
+tim.20261217.replace_1,20261217,REPLACE of 1 row,5.82,3.78,grimwood,The rules lookup stops at the data root; a record lock already held is kept,413 416,"0.64 ms under LOCK TABLE, was 6.21"
+tim.20261217.commit_10000,20261217,"COMMIT of 10,000 changed rows",23600.00,220.00,grimwood,One table lock for the whole COMMIT instead of a lock file per row,420,"The after is 22 us a row, measured apart"
+tim.20261219.count_under_order,20261219,COUNT of 1M rows with an index order set,7530.00,1000.00,grimwood,COUNT reads the table straight through instead of in index order,536,Includes program start
+tim.20261219.minmax_copy,20261219,"Six MIN/MAX over 1M rows, column copy",5780.00,880.00,grimwood,SQLSEL totals are read from the column copy,538,Includes program start; needs BUILDCOL
+tim.20261219.minmax_tags,20261219,"Six MIN/MAX over 1M rows, indexed fields",6010.00,1060.00,grimwood,MIN and MAX are read from the ends of the index,539,Includes program start
+tim.20261219.order_limit,20261219,ORDER BY with LIMIT 5 over 1M rows,380.00,30.00,cloud-linux,"ORDER BY follows any index on the field, not only the active one",541,Grimwood: about 2 s to 0.9 s with program start
+tim.20261219.totals_after_change,20261219,Totals over 1M rows after a change to the table,2650.00,680.00,grimwood,"Only the changed blocks are read from the table, the rest from the column copy",559,Includes program start; needs BUILDCOL
+tim.20261221.date_range,20261221,"SQLSEL, one month out of 1M rows",2500.00,100.00,cloud-linux,Both ends of a date range go into one index seek,621,
+tim.20261221.function_in_for,20261221,COUNT FOR UPPER(B) = '...' over 1M rows,3520.00,1610.00,cloud-linux,A function on a field is compiled once instead of once per row,623,
+tim.20261221.negative_number,20261221,COUNT FOR C > -1 over 1M rows,1220.00,100.00,cloud-linux,"A negative number is worked out once, when the command is read",624,
+tim.20261221.narrow_key,20261221,"COUNT FOR on a key, 1 row of 1M",495.00,42.00,grimwood,"FOR commands use an index (SET OPTIMIZE ON, off by default)",641,One month of dates: 942 to 460 ms
+tim.20261221.tpch_q06_copy,20261221,TPC-H-derived Q06 at SF1,46080.00,4390.00,grimwood,Sums of expressions are worked out from the column copy,649,Needs BUILDCOL
+tim.20261221.tpch_q01_copy,20261221,TPC-H-derived Q01 at SF1,82550.00,6730.00,grimwood,GROUP BY is worked out from the column copy,651,Needs BUILDCOL; on Linux memory fell from 5.1 GB to 19 MB
+tim.20261222.tpch_q05_join,20261222,TPC-H-derived Q05 at SF1,140500.00,19200.00,grimwood,Joins are ordered by estimated size,675,One run each
+tim.20261222.tpch_q09_join,20261222,TPC-H-derived Q09 at SF1,38300.00,43300.00,grimwood,Joins are ordered by estimated size,675,"SLOWER; one run each, not repeated yet"
+tim.20261225.sqld_one_row,20261225,"SQL server, SELECT of 1 row, median of 50",44.00,2.00,cloud-linux,The server sends each piece of an answer at once (TCP_NODELAY),976,Not merged when written
+tim.20261225.sqld_one_row_win,20261225,"SQL server, SELECT of 1 row, median of 50",69.50,,grimwood,The server sends each piece of an answer at once (TCP_NODELAY),976,After: once merged and built
+tim.20261225.sqld_click_win,20261225,"SQL server, 4 queries as for a click on an order",249.00,,grimwood,The server sends each piece of an answer at once (TCP_NODELAY),976,After: once merged and built; Linux 176 to 5.9 ms
