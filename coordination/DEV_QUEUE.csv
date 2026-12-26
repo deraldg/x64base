@@ -310,3 +310,5 @@ DQ-0336,SQL server sends each answer at once instead of waiting 40 ms for an ack
 DQ-0337,Cascade's designed screens as table rows and drawn read-only on the web page,feature,AIF-201,P2,M,,doing,claude,,,2026-12-25,PR 977,Built; done once its Windows result is in,
 DQ-0338,A log of speed changes (SYSTIMING) and a benchmark recipe for the SQL server,feature,AIF-207,P2,S,,doing,claude,,,2026-12-25,PR 980,Built; done once its Windows result is in,
 DQ-0339,SQL server: look the field rules up once per query instead of once per column,perf,AIF-201,P2,S,,doing,claude,,,2026-12-25,PR 984,Built; done once its Windows result is in,
+DQ-0340,SQL server on Windows: find why the live server takes twice as long as a scratch copy,perf,AIF-207,P2,S,,open,,,,2026-12-26,PR 992,,
+DQ-0341,SQL server: keep the captions table in memory until it changes,perf,AIF-201,P2,S,,open,,,,2026-12-26,PR 993,,
