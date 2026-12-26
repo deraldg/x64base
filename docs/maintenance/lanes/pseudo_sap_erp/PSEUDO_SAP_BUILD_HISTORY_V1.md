@@ -574,7 +574,44 @@ place each stopped the script. The invoices add up to the sales on sheet 3. **No
 
 **Credit.** Claude (Anthropic) drew the sheets and wrote the scripts. The company, the Erg and the plain names are Derald's.
 
+## 22. Buying, in our own names (2026-12-26, branch `claude/orf-buying-names`)
+
+**Asked.** The third area of the move Derald decided on 2026-12-25 (sections 11 and 20).
+
+**Built.** Twelve SAP-style tables became six:
+
+| Ours | Holds | Was |
+| --- | --- | --- |
+| `SUPPLIERS` | Who we buy from | `LFA1`, `LFB1`, `LFM1`, and the suppliers in `BUT000` |
+| `OFFERS` | What a supplier sells us, for how much and how soon | `EINA`, `EINE` |
+| `PURCHASES`, `PURCH_LINES` | What we asked for and ordered | `EBAN`, `EKKO`, `EKPO`, `EKET` |
+| `BILLS`, `BILL_LINES` | What the supplier asks us to pay | `RBKP`, `RSEG` |
+| (none) | Worked out from `MOVES` and `BILL_LINES` | `EKBE` |
+
+**Decided, and why.** Claude chose the names.
+
+- *Asking and ordering are one purchase.* SAP writes a requisition, then a purchase order that repeats it. In a shop this size it is one paper that gets a second
+  date: `ASKED`, then `ORDERED`, which stays empty until someone orders.
+- *What arrived is not copied.* SAP keeps the received quantity on the schedule line and again in the purchase history. Here it is the purchase's moves onto
+  the shelf, so the two can never disagree.
+- *A bill's total is the sum of its lines*, and a check compares it with the books.
+- *A bill says who sent it*, although the purchase names the supplier too. They are two separate facts, and a bill from someone we did not buy from is worth catching.
+- *How long a supplier needs* moved from `STOCK` to `OFFERS`, because it depends on the supplier.
+- *Bill* is what a supplier sends us, and *invoice* stays the word for what we send a customer.
+
+The journal keeps SAP's field names until the books move, so a purchase's line is 1 in `PURCH_LINES` and still 00010 in `ACDOCA`.
+
+**Tested (Linux).** `orf_sap_map.py` builds the 12 old tables, and the old business partners, back from the new ones. For the year they equal the old tables row by row. No journal line
+changed, and profit is the same, $231,465. 87 checks on 13 random years: five are new, and two that asked for the old tables are gone. Eight data errors made on purpose, such as a bill for
+one piece too many, were each caught. 20 of 20 checks of the books. 67 of 67 tests of the loop, which now refuses goods that were asked for but never ordered. x64base and SQLite
+agree on 55 of 55 questions about the company and 42 of 42 about the books. The drawings were redrawn; 30 links are still not declared, 8 fewer than before. **Not yet run on Windows.**
+
+**Windows, before sections 20 to 22.** On the evening of 2026-12-25 (Pacific time) Derald ran `run_orf.ps1` with the business tax of section 19 in it. 80 of 80 checks, 12 of 12 and 20 of 20 passed,
+the rows were the same as the recorded year, and x64base and SQLite agreed on 49 of 49 and 42 of 42 questions. So the script changed in section 19 works there.
+
+**Credit.** Claude (Anthropic) chose the names and wrote the change. The purpose, plain names of our own, is Derald's, and so is the Windows run.
+
 ## Next
 
-The next area to move to our own names: buying. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
-made to stock. Step 7: the app screens. The loop and the newest accounts still have to run on Windows.
+The next area to move to our own names: customers and sales. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
+made to stock. Step 7: the app screens. The loop and the new table names still have to run on Windows.

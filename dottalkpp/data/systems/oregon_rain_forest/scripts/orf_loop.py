@@ -364,33 +364,33 @@ class Shop:
                         + (f", {promised[p, plant]:g} promised to others" if promised[p, plant] else ""))
             if not spare:
                 said += [f"        {float(q):g} more on purchase {po}, due {as_day(due)}" for po, q, due in self.ask(
-                    "SELECT p.EBELN, p.MENGE, t.EINDT FROM EKPO AS p JOIN EKET AS t ON t.EBELN = p.EBELN AND t.EBELP = p.EBELP "
-                    f"WHERE p.MATNR = '{p}' AND p.WERKS = '{plant}' AND t.WEMNG < t.MENGE")]
+                    "SELECT h.PURCHASE, l.QTY, h.DUE FROM PURCH_LINES AS l JOIN PURCHASES AS h ON h.PURCHASE = l.PURCHASE "
+                    f"WHERE l.PART = '{p}' AND h.PLANT = '{plant}' AND h.ORDERED IS NOT NULL "
+                    "AND NOT EXISTS (SELECT m.MOVE FROM MOVES AS m WHERE m.PURCHASE = l.PURCHASE AND m.PURCH_LINE = l.LINE)")]
         said.append("Nothing more is needed" if not need else f"Kinds of parts missing: {short}" if short else "Every part is there"
                     + (f", but taking the ones marked TIGHT leaves another {TRAVELER} short" if tight else ""))
         return said
 
     def receive(self, day, number):
         """A purchase arrives, whole: onto the shelf at planned cost, owed to the supplier at the price agreed."""
-        lines = sorted(self.ask("SELECT p.EBELP, p.MATNR, p.WERKS, p.MENGE, p.NETWR, t.WEMNG, h.LIFNR FROM EKPO AS p JOIN EKET AS t "
-                                "ON t.EBELN = p.EBELN AND t.EBELP = p.EBELP JOIN EKKO AS h ON h.EBELN = p.EBELN "
-                                f"WHERE p.EBELN = '{number}'"))
+        lines = sorted(self.ask("SELECT l.LINE, l.PART, h.PLANT, l.QTY, l.PRICE, l.PRICE_PER, h.SUPPLIER, h.ORDERED FROM PURCH_LINES AS l "
+                                f"JOIN PURCHASES AS h ON h.PURCHASE = l.PURCHASE WHERE l.PURCHASE = '{number}'"), key=lambda x: int(x[0]))
         if not lines:
             raise Refused(f"There is no purchase {number}")
-        if any(float(x[5]) for x in lines):
+        if not lines[0][7]:
+            raise Refused("The shop asked for it, but it is not ordered yet")
+        if self.ask(f"SELECT MOVE FROM MOVES WHERE PURCHASE = '{number}'"):
             raise Refused("It already arrived")
         e, entry, plant, supplier = Entry(self, day), [], lines[0][2], lines[0][6]
         moved, values = e.move("BOUGHT", plant, [(x[1], float(x[3])) for x in lines], +1, PURCHASE=number,
-                               PURCH_LINE=[x[0] for x in lines], SUPPLIER=supplier)
-        for i, ((item, part, _w, qty, price, _in, _s), value) in enumerate(zip(lines, values), 1):
-            p, qty, price = self.part(part, plant), float(qty), float(price)
-            ref = dict(MATNR=part, WERKS=plant, EBELN=number, EBELP=item)
+                               PURCH_LINE=[int(x[0]) for x in lines])
+        for (item, part, _w, qty, price, per, _s, _o), value in zip(lines, values):
+            p, qty = self.part(part, plant), float(qty)
+            price = money(qty * float(price) / float(per))
+            ref = dict(MATNR=part, WERKS=plant, EBELN=number, EBELP=f"{int(item) * 10:05d}")
             entry += [dict(acct=p["stock"], amt=value, MSL=qty, **ref), dict(acct=NOT_BILLED_YET, amt=-price, LIFNR=supplier, **ref)]
             if off := round(price - value, 2):
                 entry.append(dict(acct=OFF_PRICE, amt=off, **ref))
-            e.add("EKBE", EBELN=number, EBELP=item, VGABE="1", GJAHR=str(day.year), BELNR=moved, BUZEI=f"{i:06d}", BEWTP="E",
-                  BWART="101", BUDAT=d(day), MENGE=qty, DMBTR=price, SHKZG="S")
-            e.change("EKET", {"WEMNG": repr(qty)}, f"EBELN = '{number}' AND EBELP = '{item}' AND WEMNG = 0")
             e.said.append(f"{qty:g} {p['unit']} of {p['text']} on the shelf")
         e.journal("WE", 5000000001, "MKPF", moved, entry)
         return e.write()

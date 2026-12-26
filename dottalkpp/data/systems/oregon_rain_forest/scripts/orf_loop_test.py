@@ -40,8 +40,9 @@ def fresh(folder, name):
 
 def on_the_way(shop, part=None):
     """The year's purchases that have not arrived yet, or the ones that bring a part to Medford."""
-    rows = shop.ask("SELECT p.EBELN, p.MATNR, p.WERKS FROM EKPO AS p JOIN EKET AS t ON t.EBELN = p.EBELN AND t.EBELP = p.EBELP "
-                    "WHERE t.WEMNG < t.MENGE")
+    rows = shop.ask("SELECT h.PURCHASE, l.PART, h.PLANT FROM PURCH_LINES AS l JOIN PURCHASES AS h ON h.PURCHASE = l.PURCHASE "
+                    "WHERE h.ORDERED IS NOT NULL AND NOT EXISTS (SELECT m.MOVE FROM MOVES AS m WHERE m.PURCHASE = l.PURCHASE "
+                    "AND m.PURCH_LINE = l.LINE)")
     return sorted({n for n, m, w in rows if part is None or (m, w) == (part, co.MEDFORD)})
 
 
@@ -131,6 +132,15 @@ def on_sqlite(folder):
     number = on_the_way(shop)[0]
     shop.receive(day, number)
     refuses("a purchase that already arrived", lambda: shop.receive(day, number))
+    waiting = on_the_way(shop)[-1]
+    conn = sqlite3.connect(_path)
+    ordered = conn.execute("SELECT ORDERED FROM PURCHASES WHERE PURCHASE = ?", (waiting,)).fetchone()
+    conn.execute("UPDATE PURCHASES SET ORDERED = NULL WHERE PURCHASE = ?", (waiting,))
+    conn.commit()
+    refuses("a purchase that was asked for but not ordered", lambda: shop.receive(day, waiting))
+    conn.execute("UPDATE PURCHASES SET ORDERED = ? WHERE PURCHASE = ?", (*ordered, waiting))
+    conn.commit()
+    conn.close()
     key, _said = shop.take_order(day, "FG-DB16")
     turn = {"open": loop.Shop.open_traveler, "work": loop.Shop.work, "deliver": loop.Shop.deliver, "invoice": loop.Shop.invoice,
             "collect": loop.Shop.collect}
