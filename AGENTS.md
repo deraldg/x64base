@@ -70,6 +70,12 @@ handoff (AIF-057)".
 - **Stays AI-optional:** any scheduled check that lists unacked hand-offs runs
   as a plain script, never as a precondition on an agent being awake.
 
+## Build only the targets you need (owner ruling 2026-12-25)
+
+**Name your build targets (owner ruling 2026-12-25):** use `--target` whenever possible:
+`.\build.ps1 -Target dottalkpp,<your tests>`. Full builds are for releases, shared core code
+and full regression runs. Rule: `BUILDING.md`, "Build only what you need".
+
 ## Clean up after yourself (owner ruling 2026-12-17 PT; adds to the housekeeping rules)
 
 Owner: "housekeeping would imply cleaning up after yourself", and "it doesn't

@@ -190,7 +190,7 @@ binding exposes an index API.
 
 | script | builds | notes |
 | --- | --- | --- |
-| `build.ps1` | the root tree | `-Config`, `-UseNinja`, `-BuildDir`, `-VcpkgRoot`, `-VcpkgTriplet`, `-PythonExe`, `-NoIndex`, `-NoTV`, `-WithGui`, `-WithWx`, `-WithPyDotTalk`, `-WithWorkbench`, `-WithTests`, `-All`, `-NoConch`. By default it builds `dottalkpp`, `x64base_sqld` and `dottalk_bbsd`; the Workbench and tests are on request. It takes the build conch, or stops if it is held (DEV-50) |
+| `build.ps1` | the root tree | `-Config`, `-UseNinja`, `-BuildDir`, `-VcpkgRoot`, `-VcpkgTriplet`, `-PythonExe`, `-NoIndex`, `-NoTV`, `-WithGui`, `-WithWx`, `-WithPyDotTalk`, `-WithWorkbench`, `-WithTests`, `-All`, `-Target`, `-NoConch`. `-Target a,b` builds only those targets (owner rule 2026-12-25; `BUILDING.md`). By default it builds `dottalkpp`, `x64base_sqld` and `dottalk_bbsd`; the Workbench and tests are on request. It takes the build conch, or stops if it is held (DEV-50) |
 | `build_pydottalk.ps1` | the module ONLY | lean standalone by default; `-ViaRootBuild` restores the heavy path |
 | `build-labtalk.ps1` | root tree into `build-labtalk` | |
 | `build_help.ps1` | HELP artifacts | not measured for this chapter |
@@ -199,7 +199,7 @@ binding exposes an index API.
 
 **`build.ps1 -WithPyDotTalk` also builds the CLI.** The target list starts as
 `dottalkpp` and `-WithPyDotTalk` appends `pydottalk` (`build.ps1:242-243`);
-there is no switch to drop the CLI. That is OI-003. Use `build_pydottalk.ps1` when you want the module alone.
+add `-Target pydottalk` to leave the CLI out (2026-12-25; OI-003). Use `build_pydottalk.ps1` when you want the module alone.
 
 ## Two builds, two trees
 

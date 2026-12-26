@@ -26,7 +26,7 @@
   login catalog are not used. Every table read is a copy.
 
   Needs what the ODBC regression needs, a JDK 11 or newer (JAVA_HOME or PATH),
-  Maven (mvn on PATH), and .\build.ps1 -WithTests, which makes x64base_sqld and sqld_test_host.
+  Maven (mvn on PATH), and .\build.ps1 -Target x64base_sqld,sqld_test_host.
 
   The summary is deleted first and written last, so a summary on disk belongs to
   a run that finished. Its last line is JDBC_COMPARE_VERDICT: PASS or FAIL.
@@ -78,7 +78,7 @@ $testHost = Join-Path $BuildDir $(if ($onWin) { 'Release/sqld_test_host.exe' } e
 $dll = Join-Path $OdbcBuildDir $(if ($onWin) { 'odbc/Release/x64base_odbc.dll' } else { 'odbc/libx64base_odbc.so' })
 $py = Join-Path $root $(if ($onWin) { '.venv312/Scripts/python.exe' } else { '.venv312/bin/python' })
 if (-not $onWin -and -not (Test-Path $py)) { $py = (Get-Command python3).Source }
-foreach ($p in $sqld, $testHost) { if (-not (Test-Path $p)) { Stop-NotRun "$p is missing; run .\build.ps1 -WithTests" } }
+foreach ($p in $sqld, $testHost) { if (-not (Test-Path $p)) { Stop-NotRun "$p is missing; run .\build.ps1 -Target x64base_sqld,sqld_test_host" } }
 if (-not (Test-Path $CliExe)) { Stop-NotRun "$CliExe is missing; run .\datarun.ps1 once" }
 if (-not (Test-Path $py)) { Stop-NotRun "$py is missing; run .\make_venv.ps1" }
 $javaHome = @()
@@ -89,7 +89,7 @@ if (-not $mvn) { Stop-NotRun 'no Maven: put mvn on PATH' }
 # A server older than its source would be compared as if it were today's.
 $newest = Get-ChildItem (Join-Path $root 'src/sqld'), (Join-Path $root 'src/session'), (Join-Path $root 'src/cli/sqlsel_statement.cpp') -Recurse -File -Include *.cpp, *.hpp |
           Sort-Object LastWriteTimeUtc | Select-Object -Last 1
-if ((Get-Item $sqld).LastWriteTimeUtc -lt $newest.LastWriteTimeUtc) { Stop-NotRun "x64base_sqld is older than $($newest.Name); run .\build.ps1 -WithTests" }
+if ((Get-Item $sqld).LastWriteTimeUtc -lt $newest.LastWriteTimeUtc) { Stop-NotRun "x64base_sqld is older than $($newest.Name); run .\build.ps1 -Target x64base_sqld,sqld_test_host" }
 if ($onWin) {   # the test server's DLLs, as sqld_smoke finds them
   $env:PATH = (@((Join-Path $BuildDir 'Release'), (Join-Path $BuildDir 'vcpkg_installed/x64-windows/bin'), (Join-Path $root 'dottalkpp/bin')) -join ';') + ';' + $env:PATH
 }
