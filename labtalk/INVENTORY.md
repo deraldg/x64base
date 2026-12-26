@@ -8,7 +8,8 @@ Everything stays where it is. This page says what there is and where to find it.
 
 GitHub holds no copy of these. The backups on Grimwood were not looked at.
 
-- **Pages on claude.ai:** Oregon Rain Forest: real prices against our guesses; LabTalk prior art, proofs and lessons; Laboratory Campus: where we are, what we have, what we need; Fix for half-saved transactions in x64base
+- **Pages on claude.ai:** Oregon Rain Forest LLC: company draft; Oregon Rain Forest: real prices against our guesses; LabTalk prior art, proofs and lessons; Laboratory Campus: where we are, what we have, what we need; Fix for half-saved transactions in x64base
+- **Skills saved in the Claude account:** labtalk skill; frontdoor skill; tvision skill
 - **Files in the claude.ai project:** Two test runs from 2026-12-24; New-LanePR guard test, staged run
 - **On Grimwood:** BibleTalk database; LabTalk systems storyboard deck; DB_Converter; DotTalk web UI, SelfDoc page; GPTbase instructions; Documentation build cycle guides, student and developer
 
@@ -102,7 +103,7 @@ GitHub holds no copy of these. The backups on Grimwood were not looked at.
 
 | Name | What it is | State | Other copy | Looked at |
 | --- | --- | --- | --- | --- |
-| [Oregon Rain Forest LLC: company draft](https://claude.ai/artifact/TbmRRCxwEjvHDyNYD5pCXA) | The company plan, which says who the company is and why it was designed that way. | draft the build follows; still edited here, the repository has a dated copy | In the repository: `docs/maintenance/lanes/pseudo_sap_erp/OREGON_RAIN_FOREST_COMPANY_PLAN_V1.md` | 2026-12-26 |
+| [Oregon Rain Forest LLC: company draft](https://claude.ai/artifact/TbmRRCxwEjvHDyNYD5pCXA) | The company plan, which says who the company is and why it was designed that way. | draft the build follows | **Not in GitHub** | 2026-12-26 |
 | [Oregon Rain Forest: real prices against our guesses](https://claude.ai/artifact/6dAZkEPr1bohFWwDiQC7Gh) | Prices found at real sellers, beside the prices we had guessed. | used for the price changes in pull request 962 | **Not in GitHub** | 2026-12-26 |
 | [Oregon Rain Forest drawings](https://claude.ai/artifact/Be4PyYoWmx2X8D6uxcDyGE) | The company and all its tables, drawn. | current when made; rebuild after a table is added or renamed | Made from `dottalkpp/data/systems/oregon_rain_forest/diagrams/index.html` | 2026-12-26 |
 | [Oregon Rain Forest on PSAP](https://claude.ai/artifact/BvLjouUyJMuaBrTKxBKLTA) | The boat company's screens in a web page, with models of the boats. | in progress | Made from `dottalkpp/data/systems/oregon_rain_forest/scripts/orf_screens.py` (arrives with branch claude/psap-screens) | 2026-12-26 |
@@ -114,10 +115,10 @@ GitHub holds no copy of these. The backups on Grimwood were not looked at.
 
 | Name | What it is | State | Where | Other copy | Looked at |
 | --- | --- | --- | --- | --- | --- |
-| labtalk skill | How Claude writes and checks lessons, labs and proofs for LabTalk. | in use | `labtalk` | In the repository: `.claude/skills/labtalk/SKILL.md` | 2026-12-26 |
-| frontdoor skill | How Claude answers questions about the project without the files at hand. | in use | `frontdoor` | In the repository: `.claude/skills/frontdoor/SKILL.md` | 2026-12-26 |
-| tvision skill | How Claude builds and tests the Turbo Vision text screens. | in use | `tvision` | In the repository: `.claude/skills/tvision/SKILL.md` | 2026-12-26 |
-| x64base, xbbs and xconnect skills | Working rules for the engine tree, the BBS and landing changes. | in use; each differs from the repository's copy, x64base the most | `x64base`, `xbbs`, `xconnect` | In the repository: `.claude/skills` | 2026-12-26 |
+| labtalk skill | How Claude writes and checks lessons, labs and proofs for LabTalk. | in use | `labtalk` | **Not in GitHub** | 2026-12-26 |
+| frontdoor skill | How Claude answers questions about the project without the files at hand. | in use | `frontdoor` | **Not in GitHub** | 2026-12-26 |
+| tvision skill | How Claude builds and tests the Turbo Vision text screens. | in use | `tvision` | **Not in GitHub** | 2026-12-26 |
+| x64base, xbbs and xconnect skills | Working rules for the engine tree, the BBS and landing changes. | in use; each differs from the repository's copy, x64base the most | `x64base`, `xbbs`, `xconnect` | Copy of `.claude/skills` | 2026-12-26 |
 
 ### Files in the claude.ai project
 
@@ -126,15 +127,15 @@ GitHub holds no copy of these. The backups on Grimwood were not looked at.
 | Oregon Rain Forest sales catalog, PDF and one-file page | The 2026 catalog, ready to print or send. | current when made; rebuild after a price or product change | `pseudo-sap/catalog/` | Made from `dottalkpp/data/systems/oregon_rain_forest/scripts/orf_catalog.py` | 2026-12-26 |
 | Oregon Rain Forest drawings, PDF | The drawings, ready to print. | current when made; rebuild after a table is added or renamed | `pseudo-sap/drawings/` | Made from `dottalkpp/data/systems/oregon_rain_forest/scripts/orf_diagrams.py` | 2026-12-26 |
 | Oregon Rain Forest on PSAP, one-file page | The same screens as one file, to open or send. | in progress | `pseudo-sap/screens/` | Made from `dottalkpp/data/systems/oregon_rain_forest/scripts/orf_screens.py` (arrives with branch claude/psap-screens) | 2026-12-26 |
-| The boat company's books, reading copies | BOOKS.md and BOOKS_PLAN.md as they were on 2026-12-25. | older than the repository; read the repository's | `pseudo-sap/books/` | In the repository: `dottalkpp/data/systems/oregon_rain_forest/BOOKS.md` | 2026-12-26 |
-| The boat company's people, reading copy | PEOPLE.md as it was on 2026-12-25. | older than the repository; read the repository's | `pseudo-sap/people/` | In the repository: `dottalkpp/data/systems/oregon_rain_forest/PEOPLE.md` | 2026-12-26 |
+| The boat company's books, reading copies | BOOKS.md and BOOKS_PLAN.md as they were on 2026-12-25. | older than the repository; read the repository's | `pseudo-sap/books/` | Copy of `dottalkpp/data/systems/oregon_rain_forest/BOOKS.md` | 2026-12-26 |
+| The boat company's people, reading copy | PEOPLE.md as it was on 2026-12-25. | older than the repository; read the repository's | `pseudo-sap/people/` | Copy of `dottalkpp/data/systems/oregon_rain_forest/PEOPLE.md` | 2026-12-26 |
 | Pseudo-SAP app screenshots | Two pictures of the app, the sales orders and the order-to-cash report. | as of 2026-12-25 | `pseudo-sap/order-to-cash-report.png`, `pseudo-sap/sales-orders.png` | Made from `dottalkpp/data/systems/s4style_erp/app` | 2026-12-26 |
-| What Should We Charge?, reading copy | The trailer pricing lesson. | same as the repository's | `lessons/what_should_we_charge_v0.md` | In the repository: `labtalk/lessons/student/what_should_we_charge_v0.md` | 2026-12-26 |
-| Who Holds Up the Boats?, reading copy | The late-boats lesson. | as of 2026-12-26; read the repository's | `lessons/who_holds_up_the_boats_v0.md` | In the repository: `labtalk/lessons/student/who_holds_up_the_boats_v0.md` | 2026-12-26 |
-| Build Boats, Run a Company, reading copy | The learning module that walks a student through the boat company in ten stops. | waiting for pull request 981 | `lessons/build_boats_run_a_company_v0.md` | In the repository: `labtalk/lessons/student/build_boats_run_a_company_v0.md` (arrives with pull request 981) | 2026-12-26 |
+| What Should We Charge?, reading copy | The trailer pricing lesson. | same as the repository's | `lessons/what_should_we_charge_v0.md` | Copy of `labtalk/lessons/student/what_should_we_charge_v0.md` | 2026-12-26 |
+| Who Holds Up the Boats?, reading copy | The late-boats lesson. | as of 2026-12-26; read the repository's | `lessons/who_holds_up_the_boats_v0.md` | Copy of `labtalk/lessons/student/who_holds_up_the_boats_v0.md` | 2026-12-26 |
+| Build Boats, Run a Company, reading copy | The learning module that walks a student through the boat company in ten stops. | waiting for pull request 981 | `lessons/build_boats_run_a_company_v0.md` | Copy of `labtalk/lessons/student/build_boats_run_a_company_v0.md` (arrives with pull request 981) | 2026-12-26 |
 | Two test runs from 2026-12-24 | Saved output of the house queue tests and the LMS outbox tests. | kept as evidence; not in the repository | `proofs/` | **Not in GitHub** | 2026-12-26 |
 | New-LanePR guard test, staged run | Saved output of a staged test for thesis T3. | kept as evidence; not in the repository | `t3-staged-tests/` | **Not in GitHub** | 2026-12-26 |
-| Half-saved transactions, working files | Two patches and a test from the fix. | finished with; the fix is in the engine | `half-saved-transactions/` | In the repository: `src/tests/test_half_saved_transaction_cli.py` | 2026-12-26 |
+| Half-saved transactions, working files | Two patches and a test from the fix. | finished with; the fix is in the engine | `half-saved-transactions/` | Copy of `src/tests/test_half_saved_transaction_cli.py` | 2026-12-26 |
 | AI onboarding page screenshots | Four pictures of the local AI pages, light and dark. | as of 2026-12-24 | `ai-onboarding/` | Made from `tools/reports/onboarding_view.py` | 2026-12-26 |
 
 ### On Grimwood
