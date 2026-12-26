@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1436 (247 pages, 1189 sections).
+Rows: 1430 (246 pages, 1184 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 669 | 297 | 368 |
+| dynamic | 669 | 299 | 360 |
 
 ## Pages
 
@@ -65,7 +65,6 @@ Rows: 1436 (247 pages, 1189 sections).
 | [docs/dottalk/command-catalog](https://x64base.com/docs/dottalk/command-catalog/) | generated | dynamic | automatic | 2 | generator: tools/fullstack_docs/command_catalog_sync.py; shell_commands.cpp + @dottalk.usage |
 | [docs/dottalk/command-families](https://x64base.com/docs/dottalk/command-families/) | generated | dynamic | automatic | 8 | generator: tools/fullstack_docs/command_catalog_sync.py; command registry family grouping |
 | [docs/dottalk/command-reference](https://x64base.com/docs/dottalk/command-reference/) | generated | dynamic | automatic | 11 | generator: tools/manualgen; manualgen from source (fullstack doc suite); site:public/artifacts/documentation-progress-v1.json |
-| [docs/dottalk/communications](https://x64base.com/docs/dottalk/communications/) | derived | dynamic | ai | 7 | contract: docs/manuals/developer/dev/dev-53-communications.md, labtalk/ai_portal/AI_HOSTED_BOOTSTRAP_V1.md, tools/bbs/relay_outside_ai.py, tools/bbs/copilot_inbox_bridge.py |
 | [docs/dottalk/curriculum](https://x64base.com/docs/dottalk/curriculum/) | maintained | dynamic | manual | 9 | labtalk/lessons/README.md; labtalk/registries/lessons.yaml |
 | [docs/dottalk/data-mutators](https://x64base.com/docs/dottalk/data-mutators/) | derived | dynamic | ai | 7 | REPLACE/CALC/COMMIT/buffer source |
 | [docs/dottalk/dotscript-language-guide](https://x64base.com/docs/dottalk/dotscript-language-guide/) | derived | dynamic | ai | 15 | DotScript command/HELP source |
@@ -139,7 +138,7 @@ Rows: 1436 (247 pages, 1189 sections).
 | [docs/labtalk/oregon-rain-forest/books](https://x64base.com/docs/labtalk/oregon-rain-forest/books/) | derived | dynamic | automatic | 7 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/BOOKS.md |
 | [docs/labtalk/oregon-rain-forest/build-boats-run-a-company](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/) | derived | dynamic | automatic | 23 | generator: site:scripts/sync-oregon-rain-forest.mjs; labtalk/lessons/student/build_boats_run_a_company_v0.md |
 | [docs/labtalk/oregon-rain-forest/build-sheets](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/) | derived | dynamic | automatic | 23 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/BUILD_SHEETS.md |
-| [docs/labtalk/oregon-rain-forest/names](https://x64base.com/docs/labtalk/oregon-rain-forest/names/) | derived | dynamic | automatic | 42 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/SAP_NAMES.md |
+| [docs/labtalk/oregon-rain-forest/names](https://x64base.com/docs/labtalk/oregon-rain-forest/names/) | derived | dynamic | automatic | 44 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/SAP_NAMES.md |
 | [docs/labtalk/oregon-rain-forest/people-and-pay](https://x64base.com/docs/labtalk/oregon-rain-forest/people-and-pay/) | derived | dynamic | automatic | 9 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/PEOPLE.md |
 | [docs/labtalk/oregon-rain-forest/what-should-we-charge](https://x64base.com/docs/labtalk/oregon-rain-forest/what-should-we-charge/) | derived | dynamic | automatic | 15 | generator: site:scripts/sync-oregon-rain-forest.mjs; labtalk/lessons/student/what_should_we_charge_v0.md |
 | [docs/labtalk/oregon-rain-forest/who-holds-up-the-boats](https://x64base.com/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/) | derived | dynamic | automatic | 14 | generator: site:scripts/sync-oregon-rain-forest.mjs; labtalk/lessons/student/who_holds_up_the_boats_v0.md |
@@ -583,13 +582,6 @@ inherited value is not repeated here.
 | [docs/dottalk/command-reference -- Manualgen command-reference lane -- accepted in dev, not deployed (2026-07-28)](https://x64base.com/docs/dottalk/command-reference/#manualgen-command-reference-lane--accepted-in-dev-not-deployed-2026-07-28) |  |  |  |  |
 | [docs/dottalk/command-reference -- Read and inspect](https://x64base.com/docs/dottalk/command-reference/#read-and-inspect) |  |  |  |  |
 | [docs/dottalk/command-reference -- Authority and regeneration](https://x64base.com/docs/dottalk/command-reference/#authority-and-regeneration) |  |  |  |  |
-| [docs/dottalk/communications -- How the BBS started](https://x64base.com/docs/dottalk/communications/#how-the-bbs-started) |  |  |  |  |
-| [docs/dottalk/communications -- How the pieces connect](https://x64base.com/docs/dottalk/communications/#how-the-pieces-connect) |  |  |  |  |
-| [docs/dottalk/communications -- Which channel for what](https://x64base.com/docs/dottalk/communications/#which-channel-for-what) |  |  |  |  |
-| [docs/dottalk/communications -- How each AI takes part](https://x64base.com/docs/dottalk/communications/#how-each-ai-takes-part) |  |  |  |  |
-| [docs/dottalk/communications -- House rules for messages](https://x64base.com/docs/dottalk/communications/#house-rules-for-messages) |  |  |  |  |
-| [docs/dottalk/communications -- Limits today](https://x64base.com/docs/dottalk/communications/#limits-today) |  |  |  |  |
-| [docs/dottalk/communications -- More detail](https://x64base.com/docs/dottalk/communications/#more-detail) |  |  |  |  |
 | [docs/dottalk/curriculum -- Curriculum status](https://x64base.com/docs/dottalk/curriculum/#curriculum-status) |  |  |  |  |
 | [docs/dottalk/curriculum -- Module 1 - Tables and records](https://x64base.com/docs/dottalk/curriculum/#module-1---tables-and-records) |  |  |  |  |
 | [docs/dottalk/curriculum -- Module 2 - Memos](https://x64base.com/docs/dottalk/curriculum/#module-2---memos) |  |  |  |  |
@@ -1227,6 +1219,8 @@ inherited value is not repeated here.
 | [docs/labtalk/oregon-rain-forest/names -- BOMS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#boms) |  |  |  |  |
 | [docs/labtalk/oregon-rain-forest/names -- BOM_STEPS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#bom_steps) |  |  |  |  |
 | [docs/labtalk/oregon-rain-forest/names -- BOM_LINES](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#bom_lines) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- FORECASTS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#forecasts) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- FORECAST_LINES](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#forecast_lines) |  |  |  |  |
 | [docs/labtalk/oregon-rain-forest/names -- RUNS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#runs) |  |  |  |  |
 | [docs/labtalk/oregon-rain-forest/names -- RUN_STEPS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#run_steps) |  |  |  |  |
 | [docs/labtalk/oregon-rain-forest/names -- RUN_PARTS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#run_parts) |  |  |  |  |
