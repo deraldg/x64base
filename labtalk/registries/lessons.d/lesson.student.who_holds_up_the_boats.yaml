@@ -1,0 +1,23 @@
+id: lesson.student.who_holds_up_the_boats
+title: Who Holds Up the Boats?
+kind: lesson
+lane: student
+status: draft
+audience:
+- student
+- self-learner
+- instructor
+path: lessons/student/who_holds_up_the_boats_v0.md
+website_path: /docs/labtalk/student-lessons
+concepts:
+- concept.business.bottleneck_and_cause
+proofs:
+- proof.lesson.who_holds_up_the_boats
+related:
+- labs/who_holds_up_the_boats/late_boats.py
+- lessons/student/what_should_we_charge_v0.md
+- ../dottalkpp/data/systems/oregon_rain_forest/README.md
+credit: 'The Erg and the yes to this lesson: Derald. Company data, lesson, program, tests, and the wrong first conclusion
+  about welding: Claude (Anthropic, member.ai.claude).'
+proof_state: runtime_observed
+next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (run on Linux only, 2026-12-26 UTC).
