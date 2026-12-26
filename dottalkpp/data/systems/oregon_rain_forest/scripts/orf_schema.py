@@ -2,12 +2,11 @@
 
 They start as a copy, in memory, of the 55 tables in systems/s4style_erp/scripts/s4style_schema.py, so the bicycle
 version never changes. The owner decided (2026-12-25) that this company moves to our own plain names, one area at a
-time. Production has moved: its 13 S/4-style tables are taken out here and 7 of ours put in. People and pay are
-our own from the start, 8 tables, and so is EQUIPMENT. orf_sap_map.py says how
-to read SAP's tables from ours.
+time. Production has moved: its 13 S/4-style tables are taken out here and 7 of ours put in. So have parts and stock:
+8 taken out, 5 put in. And buying: 12 taken out, 6 put in. People and pay are our own from the start, 8 tables, and so
+is EQUIPMENT. orf_sap_map.py says how to read SAP's tables from ours.
 
 Fields added to the tables that still have SAP's names:
-  EKPO.PEINH          price per 100 on a purchase order
   VBAP.UEPOS          the boat an option belongs to
   VBAK.VKBUR          where the order was taken
   VBAK.CMGST          result of the credit check
@@ -41,7 +40,6 @@ def describe(table, name, desc):
     T[table]["cols"] = [(n, t, nul, desc if n == name else old) for n, t, nul, old in T[table]["cols"]]
 
 
-add_field("EKPO", "PEINH", "I", "Price unit: NETPR buys this many units", after="NETPR")
 add_field("VBAP", "UEPOS", "C6", "Higher-level item: the boat this option belongs to", null=True)
 add_field("VBAK", "VKBUR", "C4", "Sales office where the order was taken", after="SPART")
 add_field("VBAK", "CMGST", "C1", "Credit check: A passed, B blocked, D released later; blank = no check", null=True)
@@ -52,6 +50,54 @@ def add_table(name, module, kind, desc, pk, cols, fks=()):
                    cols=[base.c(*col) for col in cols], fks=[(list(a), p, list(b)) for a, p, b in fks])
 
 
+# ---- parts and stock, in our own names
+OURS_FOR = {"MARA": "PARTS", "T001W": "PLANTS"}      # the tables that keep SAP's names point at these two
+for sap_name in ("MARA", "MAKT", "MARC", "MARD", "MBEW", "MATDOC", "T001L", "T001W"):
+    del T[sap_name]
+for table in T.values():
+    table["fks"] = [(cols, OURS_FOR.get(parent, parent), {"MARA": ["PART"], "T001W": ["PLANT"]}.get(parent, keys))
+                    for cols, parent, keys in table["fks"]]
+add_table("PLANTS", "MM", "config", "Plants: where we build", ["PLANT"], [
+    ("PLANT", "C4", "Plant"), ("NAME", "C30", "Name"), ("CITY", "C25", "City"), ("STATE", "C3", "State")])
+add_table("PLACES", "MM", "config", "Places in a plant where stock is kept", ["PLANT", "PLACE"], [
+    ("PLANT", "C4", "Plant"), ("PLACE", "C4", "Place"), ("NAME", "C16", "Name")], [(["PLANT"], "PLANTS", ["PLANT"])])
+add_table("PARTS", "MM", "master", "Parts: everything we buy, make or sell", ["PART"], [
+    ("PART", "C40", "Part"), ("NAME", "C40", "Name"),
+    ("KIND", "C8", "PART to build with, MADEPART for a boat, PRODUCT to sell, GOODS to resell"),
+    ("FAMILY", "C9", "What it belongs with: BOATS, MOTORS, GEAR"), ("UNIT", "C3", "Unit it is counted in"),
+    ("WEIGHT", "N13.3", "Pounds for one unit; for what we make, the sum of its parts"), ("ADDED", "D", "Day it was added")])
+add_table("STOCK", "MM", "master", "Stock: one part at one plant, how many, where from and what one costs", ["PART", "PLANT"], [
+    ("PART", "C40", "Part"), ("PLANT", "C4", "Plant"), ("PLACE", "C4", "Place it is kept"), ("ON_HAND", "N15.3", "How many are there"),
+    ("KEEP_MIN", "N13.3", "Make a batch when fewer are free; empty when planned another way", True),
+    ("SOURCE", "C5", "BUY, MAKE, or TRUCK from the other plant"),
+    ("MAKE_DAYS", "I", "Days in the shop", True), ("COST", "N11.2", "Standard cost"), ("COST_PER", "I", "of this many units")],
+    [(["PART"], "PARTS", ["PART"]), (["PLANT", "PLACE"], "PLACES", ["PLANT", "PLACE"])])
+
+# ---- buying, in our own names
+for sap_name in ("LFA1", "LFB1", "LFM1", "EINA", "EINE", "EBAN", "EKKO", "EKPO", "EKET", "EKBE", "RBKP", "RSEG"):
+    del T[sap_name]
+add_table("SUPPLIERS", "MM", "master", "Suppliers: who we buy from", ["SUPPLIER"], [
+    ("SUPPLIER", "C10", "Supplier"), ("NAME", "C40", "Name"), ("STREET", "C35", "Street"), ("CITY", "C25", "City"),
+    ("STATE", "C3", "State"), ("ZIP", "C10", "Zip code"), ("PAY_DAYS", "I", "Days we have to pay a bill"), ("ADDED", "D", "Day it was added")])
+add_table("OFFERS", "MM", "master", "Offers: what a supplier sells us, for how much and how soon", ["SUPPLIER", "PART"], [
+    ("SUPPLIER", "C10", "Supplier"), ("PART", "C40", "Part"), ("PRICE", "N11.2", "Price"), ("PRICE_PER", "I", "for this many units"),
+    ("DAYS", "I", "Days from order to arrival")], [(["SUPPLIER"], "SUPPLIERS", ["SUPPLIER"]), (["PART"], "PARTS", ["PART"])])
+add_table("PURCHASES", "MM", "transaction", "Purchases: from the day the shop asks to the day it is due", ["PURCHASE"], [
+    ("PURCHASE", "C10", "Purchase"), ("SUPPLIER", "C10", "Supplier"), ("PLANT", "C4", "Plant it comes to"),
+    ("ASKED", "D", "Day the shop asked for it"), ("ORDERED", "D", "Day it was ordered; empty until then", True),
+    ("DUE", "D", "Day it should arrive")], [(["SUPPLIER"], "SUPPLIERS", ["SUPPLIER"]), (["PLANT"], "PLANTS", ["PLANT"])])
+add_table("PURCH_LINES", "MM", "transaction", "The lines of a purchase", ["PURCHASE", "LINE"], [
+    ("PURCHASE", "C10", "Purchase"), ("LINE", "I", "Line"), ("PART", "C40", "Part"), ("QTY", "N15.3", "How many"),
+    ("PRICE", "N11.2", "Price agreed"), ("PRICE_PER", "I", "for this many units")],
+    [(["PURCHASE"], "PURCHASES", ["PURCHASE"]), (["PART"], "PARTS", ["PART"])])
+add_table("BILLS", "MM", "transaction", "Bills: what suppliers ask us to pay", ["BILL"], [
+    ("BILL", "C10", "Bill"), ("SUPPLIER", "C10", "Who sent it"), ("DAY", "D", "Day it came")],
+    [(["SUPPLIER"], "SUPPLIERS", ["SUPPLIER"])])
+add_table("BILL_LINES", "MM", "transaction", "The lines of a bill, each for a line of a purchase", ["BILL", "LINE"], [
+    ("BILL", "C10", "Bill"), ("LINE", "I", "Line"), ("PURCHASE", "C10", "Purchase"), ("PURCH_LINE", "I", "Its line"),
+    ("QTY", "N15.3", "How many they bill"), ("AMOUNT", "N15.2", "What they ask for it")],
+    [(["BILL"], "BILLS", ["BILL"]), (["PURCHASE", "PURCH_LINE"], "PURCH_LINES", ["PURCHASE", "LINE"])])
+
 # ---- production, in our own names
 for sap_name in ("CRHD", "STKO", "MAST", "STPO", "PLKO", "MAPL", "PLPO", "AUFK", "AFKO", "AFPO", "RESB", "AFVC", "AFRU"):
     del T[sap_name]
@@ -59,11 +105,11 @@ add_table("ERGS", "PP", "master", "Ergs: places where a crew turns inputs into a
     ("ERG", "C12", "Erg"), ("NAME", "C40", "Name"), ("PLANT", "C4", "Plant"), ("KIND", "C8", "Kind of work"),
     ("SPOTS", "I", "Jobs it can hold at once"), ("HOURS", "N5.2", "Hours open a day"),
     ("SKILL", "C40", "Skill the crew needs"), ("TOOLS", "C40", "Main tools"), ("COSTCENTER", "C10", "Cost center")],
-    [(["PLANT"], "T001W", ["WERKS"])])
+    [(["PLANT"], "PLANTS", ["PLANT"])])
 add_table("BOMS", "PP", "master", "BOMs: how one thing is made in one plant", ["BOM"], [
     ("BOM", "C8", "BOM"), ("PART", "C40", "What it makes"), ("PLANT", "C4", "Plant"),
     ("VERSION", "I", "Version, 1 for the first"), ("FROM_DAY", "D", "First day a run may use it")],
-    [(["PART", "PLANT"], "MARC", ["MATNR", "WERKS"])])
+    [(["PART", "PLANT"], "STOCK", ["PART", "PLANT"])])
 add_table("BOM_STEPS", "PP", "master", "The steps of a BOM: from Erg to Erg", ["BOM", "STEP"], [
     ("BOM", "C8", "BOM"), ("STEP", "I", "Step"), ("ERG", "C12", "Erg that does it"), ("WORK", "C40", "What is done"),
     ("MINUTES", "N9.3", "Labor minutes for one"), ("MAKES", "C40", "What it hands to the next step")],
@@ -71,7 +117,7 @@ add_table("BOM_STEPS", "PP", "master", "The steps of a BOM: from Erg to Erg", ["
 add_table("BOM_LINES", "PP", "master", "What a BOM is made of, and the step that takes each one in", ["BOM", "LINE"], [
     ("BOM", "C8", "BOM"), ("LINE", "I", "Line"), ("PART", "C40", "Part"), ("QTY", "N13.3", "Quantity for one"),
     ("OFFCUT", "N5.2", "Planned offcuts, percent"), ("STEP", "I", "Step that takes it in")],
-    [(["BOM", "STEP"], "BOM_STEPS", ["BOM", "STEP"]), (["PART"], "MARA", ["MATNR"])])
+    [(["BOM", "STEP"], "BOM_STEPS", ["BOM", "STEP"]), (["PART"], "PARTS", ["PART"])])
 add_table("RUNS", "PP", "transaction", "Runs: one job in the shop", ["RUN"], [
     ("RUN", "C12", "Run"), ("BOM", "C8", "BOM"), ("QTY", "N15.3", "How many"), ("OPENED", "D", "Day it was opened"),
     ("START_DAY", "D", "Planned start"), ("DUE_DAY", "D", "Planned finish"),
@@ -84,7 +130,17 @@ add_table("RUN_STEPS", "PP", "transaction", "The steps of a run; the reported co
     [(["RUN"], "RUNS", ["RUN"])])
 add_table("RUN_PARTS", "PP", "transaction", "The parts set aside for a run", ["RUN", "LINE"], [
     ("RUN", "C12", "Run"), ("LINE", "I", "Line"), ("PART", "C40", "Part"), ("QTY", "N15.3", "Quantity needed, with offcuts"),
-    ("STEP", "I", "Step that takes it in")], [(["RUN"], "RUNS", ["RUN"]), (["PART"], "MARA", ["MATNR"])])
+    ("STEP", "I", "Step that takes it in")], [(["RUN"], "RUNS", ["RUN"]), (["PART"], "PARTS", ["PART"])])
+add_table("MOVES", "MM", "transaction", "Moves: a part going on or off the shelf", ["MOVE", "LINE"], [
+    ("MOVE", "C10", "Move"), ("LINE", "I", "Line"), ("DAY", "D", "Day"),
+    ("KIND", "C8", "OPENING, BOUGHT, BUILT, USED, SHIPPED or TRUCKED"), ("PART", "C40", "Part"), ("PLANT", "C4", "Plant"),
+    ("PLACE", "C4", "Place"), ("QTY", "N15.3", "Quantity: plus onto the shelf, minus off it"),
+    ("VALUE", "N15.2", "At standard cost, with the same sign"), ("PURCHASE", "C10", "Purchase it came on", True),
+    ("PURCH_LINE", "I", "Its line", True), ("RUN", "C12", "Run that used it or built it", True),
+    ("DELIVERY", "C10", "Delivery it left on", True), ("DELIV_LINE", "C6", "Its line", True),
+    ("CUSTOMER", "C10", "Customer", True)],
+    [(["PART", "PLANT"], "STOCK", ["PART", "PLANT"]), (["RUN"], "RUNS", ["RUN"]),
+     (["PURCHASE", "PURCH_LINE"], "PURCH_LINES", ["PURCHASE", "LINE"]), (["DELIVERY", "DELIV_LINE"], "LIPS", ["VBELN", "POSNR"])])
 
 # ---- people and pay, in our own names. Who may read which: PEOPLE.md
 add_table("PEOPLE", "HR", "master", "People: everyone who works here", ["PERSON"], [
@@ -139,7 +195,7 @@ add_table("OBJK", "PP", "transaction", "Object list: the serial (hull) numbers o
           ["OBKNR", "OBZAE"], [
     ("OBKNR", "C10", "Object list (SER05 or SER01)"), ("OBZAE", "I", "Counter"), ("MATNR", "C40", "Material"),
     ("SERNR", "C18", "Serial number: the hull number"), ("TASER", "C5", "Header table: SER05 or SER01")],
-    [(["MATNR"], "MARA", ["MATNR"])])
+    [(["MATNR"], "PARTS", ["PART"])])
 add_table("UKMBP_CMS_SGM", "FI", "master", "Credit limit per customer and credit segment", ["PARTNER", "CREDIT_SGMNT"], [
     ("PARTNER", "C10", "Business partner (the customer)"), ("CREDIT_SGMNT", "C10", "Credit segment"),
     ("CREDIT_LIMIT", "N15.2", "Credit limit")], [(["PARTNER"], "BUT000", ["PARTNER"])])
@@ -149,4 +205,3 @@ describe("KONH", "KSCHL", "Condition type: PR00 price, HD00 shipping, MWST sales
 describe("KONH", "VAKEY", "Variable key (channel and material, channel, or country and state for tax)")
 describe("VBAP", "NETWR", "Net value (the first item of an online order carries the shipping charge)")
 describe("KONP", "KBETR", "Rate (amount, or percent for MWST)")
-describe("MATDOC", "BWART", "Movement type: 561 initial, 101 GR, 261 GI order, 301 plant to plant, 601 GI delivery")

@@ -519,7 +519,99 @@ now writes only to `y2025`, which git ignores, and says whether its rows are the
 
 **Credit.** Derald ran it on Windows, and found that the run blocked the sync. Claude (Anthropic) wrote the tax entry and its check; the books thread, also Claude, found the rule.
 
+## 20. Parts and stock, in our own names (2026-12-26, branch `claude/orf-parts-names`)
+
+**Asked.** Derald decided on 2026-12-25 to move to our own names, one area at a time. Production went first (section 11). This is the second area.
+
+**Built.** Eight SAP-style tables became five:
+
+| Ours | Holds | Was |
+| --- | --- | --- |
+| `PARTS` | Everything we buy, make or sell | `MARA`, `MAKT` |
+| `STOCK` | One part at one plant | `MARC`, `MARD`, `MBEW` |
+| `MOVES` | A part going on or off the shelf | `MATDOC` |
+| `PLANTS`, `PLACES` | Where we build, and where stock is kept | `T001W`, `T001L` |
+
+**Decided, and why.** Claude chose the names and put them in the company plan first.
+
+- *A move says what happened.* `BOUGHT` and `BUILT` were both 101 in SAP's codes. Quantity and value carry a plus or a minus, so adding up a part's
+  moves gives its stock.
+- *One row for a part in a plant.* SAP allows several storage places and prices there. We have one of each, so three tables only repeated the key.
+- *Weights come from the parts.* Typed weights had drifted from the BOMs: the bay skiff said 890 lb and its parts add up to about 775, the lake boat 330
+  against 366, the drift boat 440 against 449. Now only bought parts have a typed weight, and the catalog shows the new numbers.
+- *Two fields of the plan's list were left out.* The buyer was always the same, and the booking group follows from the part's kind.
+- *The point to make more* is stored now (`KEEP_MIN`). It was only in the script before.
+
+**What went wrong.** The question about stock value by kind gave 42,649.45 in SQLite and 42,650.25 in x64base. x64base was right, and `BOOKS.md` agrees with it.
+SQLite had stored whole amounts as integers, and dividing two integers there drops the cents. The question now multiplies by 1.0 first.
+
+**Tested (Linux).** `orf_sap_map.py` builds the eight old tables back from the five new ones. For the year they equal the old tables row by row, except for the 11
+weights. No other table changed, and profit is the same, $231,465. 84 checks on 13 random years, four of them new. 20 of 20 checks of the books. 66 of 66 tests of the loop.
+x64base and SQLite agree on 52 of 52 questions about the company and 42 of 42 about the books. **Not yet run on Windows.**
+
+**Credit.** Claude (Anthropic) chose the names and wrote the change. The purpose, plain names of our own, is Derald's.
+
+## 21. The company and its tables, drawn (2026-12-26, branch `claude/orf-diagrams`)
+
+**Asked.** Derald: "let's make this look real - entity relationship diagram, company_business structure".
+
+**Built.** `diagrams/index.html`, a set of twelve sheets: how the company is put together, who works here and for whom, who we buy from and sell to in dollars, the
+heart of the data (24 tables an order touches), and eight sheets that hold all 61 tables with every field. `orf_diagrams.py` draws it.
+
+**Decided, and why.**
+
+- *Drawn from the schema and the year, not by hand*, because tables are still being renamed. A new or renamed table stops the script until it has a place, and
+  `run_orf.ps1` stops if the sheets are out of date.
+- *One area on each sheet.* All 61 tables on one drawing could not be read. A link to a table on another sheet is a note with that sheet's number.
+- *Two kinds of line.* Solid lines are links the schema declares. Dashed ones are not declared, but the data follows them.
+- *Our own line finder* (`orf_drawing.py`), so the build needs nothing installed.
+
+**Found.** 38 links are followed in every row that uses them and are not declared, such as `PEOPLE.COSTCENTER` to `CSKS`. `PAYRULES.ACCOUNT` holds 6-digit account numbers
+where `SKA1` holds 10, so those two do not join as they are. Neither was changed.
+
+**Tested (Linux).** Every link was checked against every row of the year. The same file comes out of Python 3.11, 3.12 and 3.13. A wrong cost center and a table without a
+place each stopped the script. The invoices add up to the sales on sheet 3. **Not yet run on Windows.**
+
+**Credit.** Claude (Anthropic) drew the sheets and wrote the scripts. The company, the Erg and the plain names are Derald's.
+
+## 22. Buying, in our own names (2026-12-26, branch `claude/orf-buying-names`)
+
+**Asked.** The third area of the move Derald decided on 2026-12-25 (sections 11 and 20).
+
+**Built.** Twelve SAP-style tables became six:
+
+| Ours | Holds | Was |
+| --- | --- | --- |
+| `SUPPLIERS` | Who we buy from | `LFA1`, `LFB1`, `LFM1`, and the suppliers in `BUT000` |
+| `OFFERS` | What a supplier sells us, for how much and how soon | `EINA`, `EINE` |
+| `PURCHASES`, `PURCH_LINES` | What we asked for and ordered | `EBAN`, `EKKO`, `EKPO`, `EKET` |
+| `BILLS`, `BILL_LINES` | What the supplier asks us to pay | `RBKP`, `RSEG` |
+| (none) | Worked out from `MOVES` and `BILL_LINES` | `EKBE` |
+
+**Decided, and why.** Claude chose the names.
+
+- *Asking and ordering are one purchase.* SAP writes a requisition, then a purchase order that repeats it. In a shop this size it is one paper that gets a second
+  date: `ASKED`, then `ORDERED`, which stays empty until someone orders.
+- *What arrived is not copied.* SAP keeps the received quantity on the schedule line and again in the purchase history. Here it is the purchase's moves onto
+  the shelf, so the two can never disagree.
+- *A bill's total is the sum of its lines*, and a check compares it with the books.
+- *A bill says who sent it*, although the purchase names the supplier too. They are two separate facts, and a bill from someone we did not buy from is worth catching.
+- *How long a supplier needs* moved from `STOCK` to `OFFERS`, because it depends on the supplier.
+- *Bill* is what a supplier sends us, and *invoice* stays the word for what we send a customer.
+
+The journal keeps SAP's field names until the books move, so a purchase's line is 1 in `PURCH_LINES` and still 00010 in `ACDOCA`.
+
+**Tested (Linux).** `orf_sap_map.py` builds the 12 old tables, and the old business partners, back from the new ones. For the year they equal the old tables row by row. No journal line
+changed, and profit is the same, $231,465. 87 checks on 13 random years: five are new, and two that asked for the old tables are gone. Eight data errors made on purpose, such as a bill for
+one piece too many, were each caught. 20 of 20 checks of the books. 67 of 67 tests of the loop, which now refuses goods that were asked for but never ordered. x64base and SQLite
+agree on 55 of 55 questions about the company and 42 of 42 about the books. The drawings were redrawn; 30 links are still not declared, 8 fewer than before. **Not yet run on Windows.**
+
+**Windows, before sections 20 to 22.** On the evening of 2026-12-25 (Pacific time) Derald ran `run_orf.ps1` with the business tax of section 19 in it. 80 of 80 checks, 12 of 12 and 20 of 20 passed,
+the rows were the same as the recorded year, and x64base and SQLite agreed on 49 of 49 and 42 of 42 questions. So the script changed in section 19 works there.
+
+**Credit.** Claude (Anthropic) chose the names and wrote the change. The purpose, plain names of our own, is Derald's, and so is the Windows run.
+
 ## Next
 
-The next area to move to our own names: parts and stock. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
-made to stock. Step 7: the app screens. The loop and the newest accounts still have to run on Windows.
+The next area to move to our own names: customers and sales. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
+made to stock. Step 7: the app screens. The loop and the new table names still have to run on Windows.

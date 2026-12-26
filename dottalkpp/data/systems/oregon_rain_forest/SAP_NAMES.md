@@ -5,9 +5,158 @@ Written by `scripts/orf_sap_map.py`. Do not edit by hand. Status: review-needed.
 Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks of SAP SE.
 
 Oregon Rain Forest stores its data under plain names, one area at a time. If you know SAP, or will work with it,
-this page says where each thing lives there. Production has moved. People and pay, and equipment, started under our names.
+this page says where each thing lives there. Production, parts and stock, and buying have moved. People and pay, and equipment, started under our names.
 The other tables still have SAP's names. SAP's names from PEOPLE down are from general
 knowledge and have not been checked against a source.
+
+## PARTS
+
+Everything we buy, make or sell: SAP's material and its text.
+
+| Our column | In SAP |
+|---|---|
+| PART | MARA.MATNR |
+| NAME | MAKT.MAKTX, one row a language |
+| KIND | MARA.MTART: PART is ROH, MADEPART HALB, PRODUCT FERT, GOODS HAWA |
+| FAMILY | MARA.MATKL, material group |
+| UNIT | MARA.MEINS |
+| WEIGHT | MARA.NTGEW, typed in; ours comes from the BOM |
+| ADDED | MARA.ERSDA |
+
+## STOCK
+
+One part at one plant: how many, where from and what one costs. SAP keeps this in three tables.
+
+| Our column | In SAP |
+|---|---|
+| PART | MARC.MATNR, MARD.MATNR and MBEW.MATNR |
+| PLANT | MARC.WERKS, MARD.WERKS and MBEW.BWKEY |
+| PLACE | MARD.LGORT |
+| ON_HAND | MARD.LABST |
+| KEEP_MIN | MARC.MINBE, reorder point |
+| SOURCE | MARC.BESKZ and MARC.SOBSL |
+| MAKE_DAYS | MARC.DZEIT |
+| COST | MBEW.STPRS |
+| COST_PER | MBEW.PEINH |
+
+## MOVES
+
+A part going on or off the shelf: SAP's material document.
+
+| Our column | In SAP |
+|---|---|
+| MOVE | MATDOC.MBLNR |
+| LINE | MATDOC.ZEILE |
+| DAY | MATDOC.BUDAT |
+| KIND | MATDOC.BWART: OPENING is 561, BOUGHT and BUILT 101, USED 261, SHIPPED 601, TRUCKED 301 |
+| PART | MATDOC.MATNR |
+| PLANT | MATDOC.WERKS |
+| PLACE | MATDOC.LGORT |
+| QTY | MATDOC.MENGE, with the direction in SHKZG |
+| VALUE | MATDOC.DMBTR, with the direction in SHKZG |
+| PURCHASE | MATDOC.EBELN |
+| PURCH_LINE | MATDOC.EBELP |
+| RUN | MATDOC.AUFNR |
+| DELIVERY | MATDOC.VBELN_IM |
+| DELIV_LINE | MATDOC.VBELP_IM |
+| CUSTOMER | MATDOC.KUNNR |
+
+## PLANTS
+
+Where we build.
+
+| Our column | In SAP |
+|---|---|
+| PLANT | T001W.WERKS |
+| NAME | T001W.NAME1 |
+| CITY | T001W.ORT01 |
+| STATE | T001W.REGIO |
+
+## PLACES
+
+Where in a plant stock is kept: SAP's storage locations.
+
+| Our column | In SAP |
+|---|---|
+| PLANT | T001L.WERKS |
+| PLACE | T001L.LGORT |
+| NAME | T001L.LGOBE |
+
+## SUPPLIERS
+
+Who we buy from: SAP's business partner and vendor, four tables.
+
+| Our column | In SAP |
+|---|---|
+| SUPPLIER | LFA1.LIFNR and BUT000.PARTNER |
+| NAME | LFA1.NAME1 and BUT000.NAME_ORG1 |
+| STREET | LFA1.STRAS |
+| CITY | LFA1.ORT01 |
+| STATE | LFA1.REGIO |
+| ZIP | LFA1.PSTLZ |
+| PAY_DAYS | LFB1.ZTERM and LFM1.ZTERM: 30 days is NT30 |
+| ADDED | LFA1.ERDAT |
+
+## OFFERS
+
+What a supplier sells us, for how much and how soon: SAP's purchasing info record.
+
+| Our column | In SAP |
+|---|---|
+| SUPPLIER | EINA.LIFNR |
+| PART | EINA.MATNR |
+| PRICE | EINE.NETPR |
+| PRICE_PER | EINE.PEINH |
+| DAYS | EINE.APLFZ and MARC.PLIFZ |
+
+## PURCHASES
+
+One purchase, from asking to ordering: SAP's requisition and purchase order.
+
+| Our column | In SAP |
+|---|---|
+| PURCHASE | EKKO.EBELN; a requisition has its own number, EBAN.BANFN |
+| SUPPLIER | EKKO.LIFNR |
+| PLANT | EKPO.WERKS and EBAN.WERKS |
+| ASKED | EBAN.BADAT |
+| ORDERED | EKKO.BEDAT |
+| DUE | EKET.EINDT and EBAN.LFDAT |
+
+## PURCH_LINES
+
+The lines of a purchase: SAP's requisition items, order items and schedule lines.
+
+| Our column | In SAP |
+|---|---|
+| PURCHASE | EKPO.EBELN |
+| LINE | EKPO.EBELP and EBAN.BNFPO |
+| PART | EKPO.MATNR and EBAN.MATNR |
+| QTY | EKPO.MENGE, EBAN.MENGE and EKET.MENGE |
+| PRICE | EKPO.NETPR |
+| PRICE_PER | EKPO.PEINH |
+
+## BILLS
+
+What suppliers ask us to pay: SAP's supplier invoice.
+
+| Our column | In SAP |
+|---|---|
+| BILL | RBKP.BELNR |
+| SUPPLIER | RBKP.LIFNR |
+| DAY | RBKP.BLDAT and RBKP.BUDAT |
+
+## BILL_LINES
+
+The lines of a bill, each for a line of a purchase: SAP's invoice items.
+
+| Our column | In SAP |
+|---|---|
+| BILL | RSEG.BELNR |
+| LINE | RSEG.BUZEI |
+| PURCHASE | RSEG.EBELN |
+| PURCH_LINE | RSEG.EBELP |
+| QTY | RSEG.MENGE |
+| AMOUNT | RSEG.WRBTR |
 
 ## ERGS
 
@@ -223,7 +372,13 @@ The machines and vehicles the shop owns: SAP's fixed assets.
 
 | In SAP | Here |
 |---|---|
-| RESB.ENMNG, quantity withdrawn | Sum of the run's stock movements of type 261 |
-| AFPO.WEMNG, quantity received | Sum of the run's stock movements of type 101 |
-| STPO.MEINS, RESB.MEINS, the unit | The part's own unit |
+| RESB.ENMNG, quantity withdrawn | The run's moves of kind USED, added up |
+| AFPO.WEMNG, quantity received | The run's moves of kind BUILT, added up |
+| MATDOC.MEINS, STPO.MEINS, RESB.MEINS, the unit | The part's own unit |
 | AFRU.ARBPL, AFVC.ARBPL, AUFK.WERKS, AFPO.MATNR | Follow the run to its BOM |
+| EKBE, purchase history | The moves and the bill lines of that purchase line |
+| EKET.WEMNG, quantity received | The purchase line's moves of kind BOUGHT, added up |
+| EKPO.NETWR, RBKP.RMWWR, amounts | Quantity x price; the bill's lines added up |
+| MATDOC.LIFNR, the supplier | Follow the move to its purchase |
+| MATDOC.MJAHR, the year | The year of the move's day |
+| MBEW.BKLAS, valuation class | The part's kind |

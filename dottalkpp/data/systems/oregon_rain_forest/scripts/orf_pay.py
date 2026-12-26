@@ -151,7 +151,7 @@ def place(runs, year, calendar, off, urgent):
         span = [run["began"] + DAY * i for i in range((run["done"] - run["began"]).days + 1)]
         did = {}
         steps = [(i, co.ERG_KINDS[code][0], rep["MINUTES"] / 60) for i, ((code, _t, _h), rep)
-                 in enumerate(zip(co.MADE[run["mat"]][6], run["reports"]), 1)]
+                 in enumerate(zip(co.MADE[run["mat"]][5], run["reports"]), 1)]
         for step, kind, hours in sorted(steps, key=lambda s: (s[1] == "CHECK", -s[2])):     # the inspection is given out last
             best = None
             for p, person in pp.PEOPLE.items():
@@ -275,7 +275,7 @@ def build(W, runs, calendar, year, seed, center_of_erg, centers, post):
     where = defaultdict(lambda: defaultdict(float))
     who = {(run, step): p for run, step, p in crew}
     for r in runs:
-        for i, (rep, (code, _t, _h)) in enumerate(zip(r["reports"], co.MADE[r["mat"]][6]), 1):
+        for i, (rep, (code, _t, _h)) in enumerate(zip(r["reports"], co.MADE[r["mat"]][5]), 1):
             where[who[r["aufnr"], i], date(rep["DONE_DAY"])][center_of_erg[code, r["plant"]]] += rep["MINUTES"]
     so_far, owed = defaultdict(float), defaultdict(float)
     entries = []

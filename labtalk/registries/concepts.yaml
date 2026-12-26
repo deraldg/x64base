@@ -139,6 +139,10 @@ concepts:
 
   # --- Business decisions, seen in the records they leave behind. Taught on Oregon Rain Forest, a
   # fictional boat builder. See lessons/student/what_should_we_charge_v0.md
+  # and lessons/student/who_holds_up_the_boats_v0.md
   - id: concept.business.price_cost_margin
     label: Price, Cost and Margin
+    edref: MODEL
+  - id: concept.business.bottleneck_and_cause
+    label: Bottleneck, Buffer and Cause
     edref: MODEL

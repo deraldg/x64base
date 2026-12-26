@@ -50,12 +50,12 @@ import orf_company as co  # noqa: E402
 import orf_pay  # noqa: E402
 from orf_company import BOATS, BOUGHT, HULLS, LINES, MADE, MADE_AT, MEDFORD, OPTIONS, PORTLAND  # noqa: E402
 from orf_schema import ORDER, T, base  # noqa: E402  (also puts the bicycle scripts on the path)
-from generate_s4style import (BKLAS, FIRST, INV_ACCT, LAST, STREETS, SLOC_FG, SLOC_RAW,  # noqa: E402
+from generate_s4style import (FIRST, LAST, STREETS, SLOC_FG, SLOC_RAW,  # noqa: E402
                               Ranges, Writer, d, money)
 
-GENERATOR_VERSION = "2.3"
+GENERATOR_VERSION = "2.5"
 BUKRS, KTOPL, KOKRS, WAERS = "1000", "ORF1", "A000", "USD"
-VKORG, SPART, EKORG = "1000", "00", "1000"
+VKORG, SPART = "1000", "00"
 DIRECT, ONLINE, WHOLESALE = "10", "20", "30"     # distribution channels
 TERMS = {"NT00": 0, "NT30": 30, "NT45": 45}
 DAY = dt.timedelta(days=1)
@@ -170,9 +170,9 @@ def main() -> int:
     # ------------------------------------------------------------ company, accounts, shop
     W.add("T001", BUKRS=BUKRS, BUTXT=co.COMPANY, ORT01=co.HQ, LAND1="US", WAERS=WAERS, KTOPL=KTOPL)
     for w, name, city, st in co.PLANTS:
-        W.add("T001W", WERKS=w, NAME1=name, BWKEY=w, BUKRS=BUKRS, ORT01=city, REGIO=st, LAND1="US")
-        W.add("T001L", WERKS=w, LGORT=SLOC_RAW, LGOBE="Parts and hulls")
-        W.add("T001L", WERKS=w, LGORT=SLOC_FG, LGOBE="Boats, trailers")
+        W.add("PLANTS", PLANT=w, NAME=name, CITY=city, STATE=st)
+        W.add("PLACES", PLANT=w, PLACE=SLOC_RAW, NAME="Parts and hulls")
+        W.add("PLACES", PLANT=w, PLACE=SLOC_FG, NAME="Boats, trailers")
     W.add("TVKO", VKORG=VKORG, VTEXT="Boat sales", BUKRS=BUKRS, WAERS=WAERS)
     for code, text in co.CHANNELS.items():
         W.add("TVTWT", SPRAS="E", VTWEG=code, VTEXT=text)
@@ -201,23 +201,20 @@ def main() -> int:
     for i, (key, (name, city, st, zipc, lead, zterm, factor)) in enumerate(co.SUPPLIERS.items()):
         k = f"{20000001 + i:010d}"
         supplier[key] = dict(lifnr=k, lead=lead, zterm=zterm, factor=factor)
-        W.add("BUT000", PARTNER=k, BU_TYPE="2", NAME_ORG1=name, BU_SORT1=key, BPROLE="FLVN01", CRDAT=d(before))
-        W.add("LFA1", LIFNR=k, NAME1=name, STRAS=f"{rnd.randint(10, 9999)} {rnd.choice(STREETS)}", ORT01=city,
-              PSTLZ=zipc, REGIO=st, LAND1="US", KTOKK="SUPL", ERDAT=d(before))
-        W.add("LFB1", LIFNR=k, BUKRS=BUKRS, AKONT="0000211000", ZTERM=zterm)
-        W.add("LFM1", LIFNR=k, EKORG=EKORG, WAERS=WAERS, ZTERM=zterm, WEBRE="X")
+        W.add("SUPPLIERS", SUPPLIER=k, NAME=name, STREET=f"{rnd.randint(10, 9999)} {rnd.choice(STREETS)}", CITY=city, STATE=st, ZIP=zipc,
+              PAY_DAYS=TERMS[zterm], ADDED=d(before))
 
     # ------------------------------------------------------------ materials, bills of material, work steps
     mat = {}    # material -> type, unit, standard price in cents, price unit, planned hours for one
-    for m, (typ, grp, unit, wt, text, sup, std, per, lot) in BOUGHT.items():
-        mat[m] = dict(typ=typ, grp=grp, unit=unit, wt=wt, text=text, std=std, per=per)
-    for m, (typ, grp, wt, text, _days, parts, steps) in MADE.items():    # parts are listed before what uses them
+    for m, (typ, grp, unit, _wt, text, _sup, std, per, _lot) in BOUGHT.items():
+        mat[m] = dict(typ=typ, grp=grp, unit=unit, text=text, std=std, per=per)
+    for m, (typ, grp, text, _days, parts, steps) in MADE.items():    # parts are listed before what uses them
         cost = sum(money(q * (1 + s / 100) * mat[p]["std"] / mat[p]["per"]) for p, q, s in parts)
         hours = sum(h for _w, _t, h in steps)
-        mat[m] = dict(typ=typ, grp=grp, unit="EA", wt=wt, text=text, std=money(cost + hours * co.LABOR_RATE), per=1)
+        mat[m] = dict(typ=typ, grp=grp, unit="EA", text=text, std=money(cost + hours * co.LABOR_RATE), per=1)
 
     def sloc_of(m):
-        return SLOC_FG if mat[m]["typ"] in ("FERT", "HAWA") else SLOC_RAW
+        return SLOC_FG if mat[m]["typ"] in ("PRODUCT", "GOODS") else SLOC_RAW
 
     def value(m, qty):
         return money(qty * mat[m]["std"] / mat[m]["per"])
@@ -232,7 +229,7 @@ def main() -> int:
             made_in = w if w in MADE_AT[m] else MEDFORD
             if made_in != w:
                 use[m, made_in][line][steady] += qty
-            for part, q, scrap in MADE[m][5]:
+            for part, q, scrap in MADE[m][4]:
                 add_use(part, made_in, line, qty * q * (1 + scrap / 100), steady or m in HULLS)
     for key, line in LINES.items():
         direct = 1 - line["dealers"]
@@ -246,32 +243,22 @@ def main() -> int:
 
     bom_of = {}     # (material, plant) -> its BOM
     for m, v in mat.items():
-        W.add("MARA", MATNR=m, MTART=v["typ"], MATKL=v["grp"], MEINS=v["unit"], BRGEW=v["wt"], NTGEW=v["wt"],
-              GEWEI="LB", ERSDA=d(before))
-        W.add("MAKT", MATNR=m, SPRAS="E", MAKTX=v["text"])
+        W.add("PARTS", PART=m, NAME=v["text"], KIND=v["typ"], FAMILY=v["grp"], UNIT=v["unit"], WEIGHT=round(co.weight(m), 3),
+              ADDED=d(before))
     for m, w in kept:
-        v, made = mat[m], m in MADE and w in MADE_AT[m]
-        sup = None if m in MADE else supplier[BOUGHT[m][5]]
-        W.add("MARC", MATNR=m, WERKS=w, BESKZ="E" if made else "F", DISMM="PD", EISBE=0.0,
-              PLIFZ=sup["lead"] if sup else 0, DZEIT=MADE[m][4] if made else 0, EKGRP="001" if sup else None)
-        W.add("MBEW", MATNR=m, BWKEY=w, BKLAS=BKLAS[v["typ"]], VPRSV="S", STPRS=v["std"], PEINH=v["per"], VERPR=v["std"])
-        if made:
+        if m in MADE and w in MADE_AT[m]:
             bom_of[m, w] = b = f"B{len(bom_of) + 1:03d}"
             W.add("BOMS", BOM=b, PART=m, PLANT=w, VERSION=1, FROM_DAY=d(before))
-            for i, (code, text, hours) in enumerate(MADE[m][6]):
+            for i, (code, text, hours) in enumerate(MADE[m][5]):
                 W.add("BOM_STEPS", BOM=b, STEP=i + 1, ERG=co.erg_name(code, w), WORK=text, MINUTES=hours * 60,
                       MAKES=co.step_makes(m, i))
-            for i, (part, q, scrap) in enumerate(MADE[m][5], 1):
+            for i, (part, q, scrap) in enumerate(MADE[m][4], 1):
                 W.add("BOM_LINES", BOM=b, LINE=i, PART=part, QTY=float(q), OFFCUT=float(scrap), STEP=co.takes_at(m, part) + 1)
     po_price = {}
-    for i, m in enumerate(BOUGHT, 1):
+    for m in BOUGHT:
         s = supplier[BOUGHT[m][5]]
         po_price[m] = money(mat[m]["std"] * s["factor"])
-        W.add("EINA", INFNR=f"{5300000000 + i}", MATNR=m, LIFNR=s["lifnr"])
-        for w in (MEDFORD, PORTLAND):
-            if (m, w) in use:
-                W.add("EINE", INFNR=f"{5300000000 + i}", EKORG=EKORG, WERKS=w, NETPR=po_price[m],
-                      PEINH=mat[m]["per"], APLFZ=s["lead"])
+        W.add("OFFERS", SUPPLIER=s["lifnr"], PART=m, PRICE=po_price[m], PRICE_PER=mat[m]["per"], DAYS=s["lead"])
 
     def condition(kschl, table, vakey, rate, unit):
         kn = R.take("KNUMH", 1)
@@ -439,23 +426,22 @@ def main() -> int:
                   POPER=f"{day.month:03d}", BLART=blart, **l)
         return belnr
 
-    def matdoc(day, w, bwart, entries, sign, number=("MATDOC", 4900000001), mblnr=None, first=1, **ref):
+    def move_goods(day, w, kind, entries, sign, number=("MOVE", 4900000001), move_no=None, first=1, **ref):
         """entries: [(material, quantity)] at plant w. Moves stock and returns the document and each line's value."""
-        mblnr, vals = mblnr or R.take(*number), []
+        move_no, vals = move_no or R.take(*number), []
         for i, (m, qty) in enumerate(entries, 1):
             stock[m, w] = round(stock[m, w] + sign * qty, 3)
             if stock[m, w] < 0:
                 raise AssertionError(f"{day}: {m} went below zero in {w}")
             vals.append(value(m, qty))
-            row = dict(MBLNR=mblnr, MJAHR=str(day.year), ZEILE=f"{first + i - 1:04d}", BWART=bwart, MATNR=m, WERKS=w,
-                       LGORT=sloc_of(m), SHKZG="S" if sign > 0 else "H", MENGE=qty, MEINS=mat[m]["unit"],
-                       DMBTR=vals[-1], BUDAT=d(day))
+            row = dict(MOVE=move_no, LINE=first + i - 1, DAY=d(day), KIND=kind, PART=m, PLANT=w, PLACE=sloc_of(m),
+                       QTY=sign * qty, VALUE=sign * vals[-1])
             row.update({k: v[i - 1] if isinstance(v, list) else v for k, v in ref.items()})
-            W.add("MATDOC", **row)
-        return mblnr, vals
+            W.add("MOVES", **row)
+        return move_no, vals
 
     def inv(m):
-        return INV_ACCT[mat[m]["typ"]]
+        return co.STOCK_ACCOUNT[mat[m]["typ"]]
 
     # ------------------------------------------------------------ demand the planner expects
     hull_day = defaultdict(list)        # a steady pace for each hull
@@ -489,15 +475,15 @@ def main() -> int:
 
     # ------------------------------------------------------------ opening balances
     lines = []
-    mblnr, first = None, 1
+    move_no, first = None, 1
     for w in (MEDFORD, PORTLAND):
         opening = [(m, float(co.OPENING_STOCK.get((m, w), 0)) or
                     in_lots(m, expected(m, w, y0, supplier[BOUGHT[m][5]]["lead"] + 28)))
                    for m, x in kept if x == w and (m in BOUGHT or (m, w) in co.OPENING_STOCK)]
-        mblnr, vals = matdoc(y0, w, "561", opening, +1, number=("MATDOC0", 4800000001), mblnr=mblnr, first=first)
+        move_no, vals = move_goods(y0, w, "OPENING", opening, +1, number=("MOVE0", 4800000001), move_no=move_no, first=first)
         first += len(opening)
         lines += [dict(acct=inv(m), amt=v, MATNR=m, WERKS=w, MSL=q) for (m, q), v in zip(opening, vals)]
-    fi_doc("WA", y0, "FIMM0", 4990000001, "MKPF", mblnr,
+    fi_doc("WA", y0, "FIMM0", 4990000001, "MKPF", move_no,
            lines + [dict(acct="301000", amt=-money(sum(l["amt"] for l in lines)))])
     center = {text: k for k, (text, *_x) in zip(kostl, co.COST_CENTERS)}
     for i, (name, where, value_then) in enumerate(co.EQUIPMENT, 1):
@@ -522,7 +508,7 @@ def main() -> int:
         """A production order. so/posnr: the sales order item a boat is built for."""
         run = dict(aufnr=R.take("AUFNR", 1000001, 12), plant=w, mat=m, qty=float(qty), start=start, created=day,
                    finish=None, done=None, so=so, posnr=posnr, reports=[],
-                   parts=[(p, round(q * (1 + s / 100) * qty, 3)) for p, q, s in MADE[m][5]])
+                   parts=[(p, round(q * (1 + s / 100) * qty, 3)) for p, q, s in MADE[m][4]])
         runs.append(run)
         return run
 
@@ -530,13 +516,13 @@ def main() -> int:
         w = run["plant"]
         if any(stock[p, w] < q for p, q in run["parts"]):
             return False        # a part is missing: try again tomorrow
-        run["began"], run["finish"] = day, cal.add(day, MADE[run["mat"]][4])
-        mblnr, vals = matdoc(day, w, "261", run["parts"], -1, AUFNR=run["aufnr"])
+        run["began"], run["finish"] = day, cal.add(day, MADE[run["mat"]][3])
+        move_no, vals = move_goods(day, w, "USED", run["parts"], -1, RUN=run["aufnr"])
         lines = []
         for (p, q), v in zip(run["parts"], vals):
             lines.append(dict(acct="510000", amt=v, MATNR=p, WERKS=w, MSL=q, AUFNR=run["aufnr"]))
             lines.append(dict(acct=inv(p), amt=-v, MATNR=p, WERKS=w, MSL=-q))
-        fi_doc("WA", day, "FIMM", 5000000001, "MKPF", mblnr, lines)
+        fi_doc("WA", day, "FIMM", 5000000001, "MKPF", move_no, lines)
         run["cost"] = sum(vals)
         return True
 
@@ -556,7 +542,7 @@ def main() -> int:
 
     def finish_run(day, run):
         m, w, qty, ref = run["mat"], run["plant"], run["qty"], dict(AUFNR=run["aufnr"])
-        for i, (wc, _text, hours) in enumerate(MADE[m][6], 1):
+        for i, (wc, _text, hours) in enumerate(MADE[m][5], 1):
             minutes = round(hours * 60 * qty * rnd.uniform(0.92, 1.10), 1)
             rueck, labor = R.take("RUECK", 1), money(minutes / 60 * co.LABOR_RATE)
             run["reports"].append(dict(DONE_DAY=d(day), MINUTES=minutes, GOOD=qty, SCRAP=0.0, REPORT=rueck))
@@ -564,8 +550,8 @@ def main() -> int:
                 dict(acct="940000", amt=labor, WERKS=w, **ref),
                 dict(acct="940000", amt=-labor, WERKS=w, RCNTR=wc_kostl[wc, w])])
             run["cost"] += labor
-        mblnr, (val,) = matdoc(day, w, "101", [(m, qty)], +1, **ref)
-        fi_doc("WE", day, "FIMM", 5000000001, "MKPF", mblnr, [
+        move_no, (val,) = move_goods(day, w, "BUILT", [(m, qty)], +1, RUN=run["aufnr"])
+        fi_doc("WE", day, "FIMM", 5000000001, "MKPF", move_no, [
             dict(acct=inv(m), amt=val, MATNR=m, WERKS=w, MSL=qty, **ref),
             dict(acct="520000", amt=-val, MATNR=m, WERKS=w, MSL=-qty, **ref)])
         variance = money(run["cost"]) - val
@@ -591,9 +577,9 @@ def main() -> int:
             if (qty := min(float(short), stock[m, MEDFORD])) >= 1:
                 load.append((m, float(int(qty))))
         if load:
-            mblnr, vals = matdoc(day, MEDFORD, "301", load, -1)
-            matdoc(day, PORTLAND, "301", load, +1, mblnr=mblnr, first=len(load) + 1)
-            fi_doc("WA", day, "FIMM", 5000000001, "MKPF", mblnr, [
+            move_no, vals = move_goods(day, MEDFORD, "TRUCKED", load, -1)
+            move_goods(day, PORTLAND, "TRUCKED", load, +1, move_no=move_no, first=len(load) + 1)
+            fi_doc("WA", day, "FIMM", 5000000001, "MKPF", move_no, [
                 dict(acct=inv(m), amt=sign * v, MATNR=m, WERKS=w, MSL=sign * q)
                 for w, sign in ((MEDFORD, -1), (PORTLAND, 1)) for (m, q), v in zip(load, vals)])
 
@@ -627,8 +613,8 @@ def main() -> int:
                 need[BOUGHT[m][5], w].append((m, qty))
                 on_order[m, w] += qty
         for (key, w), items in need.items():
-            s, banfn = supplier[key], R.take("BANFN", 10000001)
-            po = dict(sup=s, plant=w, items=items, banfn=banfn, pr_day=day, day=cal.add(day, 1), ebeln=None, received=None,
+            s = supplier[key]
+            po = dict(sup=s, plant=w, items=items, pr_day=day, day=cal.add(day, 1), ebeln=None, received=None,
                       due=cal.on_or_after(day + dt.timedelta(days=1 + s["lead"])))
             po["gr"] = cal.add(po["due"], rnd.choice([-2, -1, 0, 0, 0, 0, 1, 2, 4]))
             purchase_orders.append(po)
@@ -636,9 +622,10 @@ def main() -> int:
     def receive(day, po):
         w = po["plant"]
         ebelps = [f"{i * 10:05d}" for i in range(1, len(po["items"]) + 1)]
-        mblnr, vals = matdoc(day, w, "101", po["items"], +1, EBELN=po["ebeln"], EBELP=ebelps, LIFNR=po["sup"]["lifnr"])
+        move_no, vals = move_goods(day, w, "BOUGHT", po["items"], +1, PURCHASE=po["ebeln"],
+                                   PURCH_LINE=list(range(1, len(ebelps) + 1)))
         lines = []
-        for i, ((m, qty), ebelp, val) in enumerate(zip(po["items"], ebelps, vals), 1):
+        for (m, qty), ebelp, val in zip(po["items"], ebelps, vals):
             on_order[m, w] -= qty
             ref = dict(MATNR=m, WERKS=w, EBELN=po["ebeln"], EBELP=ebelp)
             net = money(qty * po_price[m] / mat[m]["per"])
@@ -646,24 +633,19 @@ def main() -> int:
             lines.append(dict(acct="219000", amt=-net, LIFNR=po["sup"]["lifnr"], **ref))
             if abs(net - val) >= 0.005:
                 lines.append(dict(acct="530000", amt=round(net - val, 2), **ref))
-            W.add("EKBE", EBELN=po["ebeln"], EBELP=ebelp, VGABE="1", GJAHR=str(day.year), BELNR=mblnr,
-                  BUZEI=f"{i:06d}", BEWTP="E", BWART="101", BUDAT=d(day), MENGE=qty, DMBTR=net, SHKZG="S")
-        fi_doc("WE", day, "FIMM", 5000000001, "MKPF", mblnr, lines)
+        fi_doc("WE", day, "FIMM", 5000000001, "MKPF", move_no, lines)
         po["received"] = day
         at(cal.add(day, rnd.randint(1, 5)), supplier_invoice, po)
 
     def supplier_invoice(day, po):
-        belnr_mm, gj, lifnr = R.take("RBKP", 5105600001), str(day.year), po["sup"]["lifnr"]
+        belnr_mm, gj, lifnr = R.take("BILLS", 5105600001), str(day.year), po["sup"]["lifnr"]
         nets = [money(q * po_price[m] / mat[m]["per"]) for m, q in po["items"]]
         gross = money(sum(nets))        # parts bought to build with carry no sales tax
-        W.add("RBKP", BELNR=belnr_mm, GJAHR=gj, BUKRS=BUKRS, BLDAT=d(day), BUDAT=d(day), LIFNR=lifnr, RMWWR=gross,
-              WMWST1=0.0, WAERS=WAERS)
+        W.add("BILLS", BILL=belnr_mm, SUPPLIER=lifnr, DAY=d(day))
         lines = [dict(acct="211000", amt=-gross, LIFNR=lifnr)]
         for i, ((m, qty), net) in enumerate(zip(po["items"], nets), 1):
             ref = dict(EBELN=po["ebeln"], EBELP=f"{i * 10:05d}")
-            W.add("RSEG", BELNR=belnr_mm, GJAHR=gj, BUZEI=f"{i:06d}", MATNR=m, MENGE=qty, WRBTR=net, **ref)
-            W.add("EKBE", VGABE="2", GJAHR=gj, BELNR=belnr_mm, BUZEI=f"{i:06d}", BEWTP="Q", BUDAT=d(day), MENGE=qty,
-                  DMBTR=net, SHKZG="S", **ref)
+            W.add("BILL_LINES", BILL=belnr_mm, LINE=i, PURCHASE=po["ebeln"], PURCH_LINE=i, QTY=qty, AMOUNT=net)
             lines.append(dict(acct="219000", amt=net, MATNR=m, LIFNR=lifnr, **ref))
         belnr = fi_doc("RE", day, "RE", 5100000001, "RMRP", belnr_mm, lines)
         at(cal.on_or_after(day + dt.timedelta(days=TERMS[po["sup"]["zterm"]])), pay_supplier,
@@ -718,14 +700,14 @@ def main() -> int:
         W.add("LIKP", VBELN=dl, LFART="LF", ERDAT=d(day), VSTEL=w, KUNNR=kunnr, WADAT_IST=d(day))
         entries = [(m, float(q)) for _p, m, q in o["items"]]
         posnrs = [p for p, _m, _q in o["items"]]
-        mblnr, vals = matdoc(day, w, "601", entries, -1, VBELN_IM=dl, VBELP_IM=posnrs, KUNNR=kunnr)
+        move_no, vals = move_goods(day, w, "SHIPPED", entries, -1, DELIVERY=dl, DELIV_LINE=posnrs, CUSTOMER=kunnr)
         lines = []
         for i, (posnr, (m, qty), val) in enumerate(zip(posnrs, entries, vals), 1):
             W.add("LIPS", VBELN=dl, POSNR=posnr, MATNR=m, WERKS=w, LGORT=sloc_of(m), LFIMG=qty,
                   VGBEL=o["vbeln"], VGPOS=posnr)
             W.add("VBFA", VBELV=o["vbeln"], POSNV=posnr, VBELN=dl, POSNN=posnr, VBTYP_V="C", VBTYP_N="J", RFMNG=qty,
                   ERDAT=d(day))
-            W.add("VBFA", VBELV=dl, POSNV=posnr, VBELN=mblnr, POSNN=f"{i:06d}", VBTYP_V="J", VBTYP_N="R", RFMNG=qty,
+            W.add("VBFA", VBELV=dl, POSNV=posnr, VBELN=move_no, POSNN=f"{i:06d}", VBTYP_V="J", VBTYP_N="R", RFMNG=qty,
                   ERDAT=d(day))
             lines.append(dict(acct="500000", amt=val, MATNR=m, WERKS=w, MSL=qty, KDAUF=o["vbeln"]))
             lines.append(dict(acct=inv(m), amt=-val, MATNR=m, WERKS=w, MSL=-qty))
@@ -734,7 +716,7 @@ def main() -> int:
                 W.add("SER01", OBKNR=obknr, LIEF_NR=dl, POSNR=posnr, DATUM=d(day), KUNDE=kunnr, ANZSN=len(o["runs"]))
                 for n, run in enumerate(o["runs"], 1):
                     W.add("OBJK", OBKNR=obknr, OBZAE=n, MATNR=m, SERNR=run["hull_no"], TASER="SER01")
-        fi_doc("WA", day, "FIMM", 5000000001, "MKPF", mblnr, lines)
+        fi_doc("WA", day, "FIMM", 5000000001, "MKPF", move_no, lines)
         o["delivery"] = dl
         parcels[day.month] += o["channel"] == ONLINE
         at(cal.add(day, rnd.randint(0, 1)), bill, o)
@@ -902,30 +884,24 @@ def main() -> int:
               VKBUR=o["office"], KUNNR=o["cust"]["kunnr"], BSTNK=o["ref"], VDATU=d(o["vdatu"]), NETWR=o["net"],
               WAERK=WAERS, CMGST=o["check"])
     for po in purchase_orders:
-        s, w = po["sup"], po["plant"]
-        if po["ebeln"]:
-            W.add("EKKO", EBELN=po["ebeln"], BUKRS=BUKRS, BSART="NB", LIFNR=s["lifnr"], EKORG=EKORG, EKGRP="001",
-                  BEDAT=d(po["day"]), WAERS=WAERS, ZTERM=s["zterm"])
+        number = po["ebeln"] or R.take("EBELN", 4500000001)     # asked for, not ordered yet: it has its number already
+        W.add("PURCHASES", PURCHASE=number, SUPPLIER=po["sup"]["lifnr"], PLANT=po["plant"], ASKED=d(po["pr_day"]),
+              ORDERED=d(po["day"]) if po["ebeln"] else None, DUE=d(po["due"]))
         for i, (m, qty) in enumerate(po["items"], 1):
-            item = f"{i * 10:05d}"
-            W.add("EBAN", BANFN=po["banfn"], BNFPO=item, MATNR=m, WERKS=w, MENGE=qty, BADAT=d(po["pr_day"]),
-                  LFDAT=d(po["due"]), EBELN=po["ebeln"], EBELP=item if po["ebeln"] else None)
-            if po["ebeln"]:
-                W.add("EKPO", EBELN=po["ebeln"], EBELP=item, MATNR=m, WERKS=w, LGORT=sloc_of(m), MENGE=qty,
-                      MEINS=mat[m]["unit"], NETPR=po_price[m], PEINH=mat[m]["per"],
-                      NETWR=money(qty * po_price[m] / mat[m]["per"]), BANFN=po["banfn"], BNFPO=item)
-                W.add("EKET", EBELN=po["ebeln"], EBELP=item, ETENR="0001", EINDT=d(po["due"]), MENGE=qty,
-                      WEMNG=qty if po["received"] else 0.0)
+            W.add("PURCH_LINES", PURCHASE=number, LINE=i, PART=m, QTY=qty, PRICE=po_price[m], PRICE_PER=mat[m]["per"])
     for r in runs:
         m, w = r["mat"], r["plant"]
         W.add("RUNS", RUN=r["aufnr"], BOM=bom_of[m, w], QTY=r["qty"], OPENED=d(r["created"]), START_DAY=d(r["start"]),
-              DUE_DAY=d(cal.add(r["start"], MADE[m][4])), SALESORDER=r["so"], ORDERLINE=r["posnr"])
+              DUE_DAY=d(cal.add(r["start"], MADE[m][3])), SALESORDER=r["so"], ORDERLINE=r["posnr"])
         for i, (p, q) in enumerate(r["parts"], 1):
             W.add("RUN_PARTS", RUN=r["aufnr"], LINE=i, PART=p, QTY=q, STEP=co.takes_at(m, p) + 1)
-        for i in range(len(MADE[m][6])):
+        for i in range(len(MADE[m][5])):
             W.add("RUN_STEPS", RUN=r["aufnr"], STEP=i + 1, **(r["reports"][i] if r["reports"] else {}))
     for (m, w), qty in stock.items():
-        W.add("MARD", MATNR=m, WERKS=w, LGORT=sloc_of(m), LABST=qty)
+        made = m in MADE and w in MADE_AT[m]
+        W.add("STOCK", PART=m, PLANT=w, PLACE=sloc_of(m), ON_HAND=qty, KEEP_MIN=co.RUN_LOT.get((m, w), (0, None))[1],
+              SOURCE="BUY" if m in BOUGHT else "MAKE" if made else "TRUCK",
+              MAKE_DAYS=MADE[m][3] if made else None, COST=mat[m]["std"], COST_PER=mat[m]["per"])
     W.flush()
     conn.executemany("UPDATE ACDOCA SET AUGBL=?, AUGDT=? WHERE RLDNR='0L' AND RBUKRS='1000' AND GJAHR=? "
                      "AND BELNR=? AND DOCLN=?", clear_updates)

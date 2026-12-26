@@ -8,7 +8,7 @@ Four bicycle checks are replaced: stock value has to use the price unit (dollars
 that has not started yet has reserved parts but no issues, a run between two steps has not made its boat yet,
 and each sales channel has its own prices.
 
-Production is stored in our own names. The bicycle checks, and those of ours written before the move, still ask
+Production, parts and stock, and buying are stored in our own names. The bicycle checks, and those of ours written before the move, still ask
 for SAP's tables; orf_sap_map.py makes those from ours, in memory. So the same checks test the map too.
 """
 from __future__ import annotations
@@ -103,17 +103,11 @@ OWN = [
      "SELECT COUNT(*) FROM MARA m WHERE m.MTART = 'HAWA' AND (EXISTS (SELECT 1 FROM MAST a WHERE a.MATNR = m.MATNR) "
      "OR EXISTS (SELECT 1 FROM STPO p WHERE p.IDNRK = m.MATNR) OR NOT EXISTS (SELECT 1 FROM EKPO e WHERE e.MATNR = m.MATNR) "
      "OR NOT EXISTS (SELECT 1 FROM VBAP v WHERE v.MATNR = m.MATNR))"),
-    ("purchase price = the supplier's info record",
-     "SELECT COUNT(*) FROM EKPO p JOIN EKKO k USING (EBELN) LEFT JOIN EINA a ON a.MATNR = p.MATNR AND a.LIFNR = k.LIFNR "
-     "LEFT JOIN EINE e ON e.INFNR = a.INFNR AND e.WERKS = p.WERKS "
-     "WHERE e.NETPR IS NULL OR e.NETPR <> p.NETPR OR e.PEINH <> p.PEINH "
-     "OR ABS(p.NETWR - 1.0 * p.MENGE * p.NETPR / p.PEINH) > 0.0051"),
     ("sales tax follows the customer's state, none in Oregon, none on wholesale",
      "SELECT COUNT(*) FROM VBRK v JOIN VBRP r ON r.VBELN = v.VBELN AND r.POSNR = '000010' JOIN VBAK k ON k.VBELN = r.AUBEL "
      "JOIN KNA1 c ON c.KUNNR = v.KUNRG LEFT JOIN KONH h ON h.KSCHL = 'MWST' "
      "AND h.VAKEY = c.LAND1 || c.REGIO LEFT JOIN KONP p ON p.KNUMH = h.KNUMH "
      "WHERE p.KBETR IS NULL OR ABS(v.MWSBK - v.NETWR * CASE k.VTWEG WHEN '30' THEN 0 ELSE p.KBETR END / 100.0) > 0.0051 OR (c.REGIO = 'OR' AND v.MWSBK <> 0)"),
-    ("no sales tax on parts bought to build with", "SELECT COUNT(*) FROM RBKP WHERE WMWST1 <> 0"),
     (f"boat deposits = {co.DEPOSIT_PERCENT}% of the order; online orders paid in full; nothing ahead at the counter or from wholesale",
      f"SELECT COUNT(*) FROM VBAK k LEFT JOIN {AHEAD} a ON a.KDAUF = k.VBELN LEFT JOIN VBRP r ON r.AUBEL = k.VBELN AND r.POSNR = '000010' "
      f"LEFT JOIN VBRK v ON v.VBELN = r.VBELN WHERE CASE WHEN k.VTWEG = '10' AND {BOAT_ORDER} "
@@ -186,8 +180,44 @@ OWN = [
 ]
 
 
-# production, asked in our own names
+# production, parts and stock, asked in our own names
 MADE_HERE = [
+    ("what is on the shelf = its moves added up, in number and in value",
+     "SELECT COUNT(*) FROM STOCK s LEFT JOIN (SELECT PART, PLANT, SUM(QTY) Q, SUM(VALUE) V FROM MOVES GROUP BY 1, 2) m USING (PART, PLANT) "
+     "WHERE ABS(s.ON_HAND - COALESCE(m.Q, 0)) > 0.0005 OR ABS(1.0 * s.ON_HAND * s.COST / s.COST_PER - COALESCE(m.V, 0)) > 0.05"),
+    ("a move goes the way its kind says, from or to its shelf, and names what it was for",
+     "SELECT COUNT(*) FROM MOVES m JOIN STOCK s USING (PART, PLANT) WHERE m.PLACE <> s.PLACE OR m.QTY = 0 OR m.QTY * m.VALUE < 0 OR CASE m.KIND "
+     "WHEN 'OPENING' THEN m.QTY < 0 WHEN 'BOUGHT' THEN m.QTY < 0 WHEN 'BUILT' THEN m.QTY < 0 WHEN 'USED' THEN m.QTY > 0 "
+     "WHEN 'SHIPPED' THEN m.QTY > 0 OR m.CUSTOMER IS NULL WHEN 'TRUCKED' THEN 0 ELSE 1 END OR (m.KIND = 'BOUGHT') <> (m.PURCHASE IS NOT NULL) "
+     "OR (m.KIND IN ('USED', 'BUILT')) <> (m.RUN IS NOT NULL) OR (m.KIND = 'SHIPPED') <> (m.DELIVERY IS NOT NULL)"),
+    ("a part's source fits: we buy it, make it here, or truck it from the plant that does",
+     "SELECT COUNT(*) FROM STOCK s JOIN PARTS p USING (PART) WHERE CASE s.SOURCE WHEN 'BUY' THEN p.KIND NOT IN ('PART', 'GOODS') "
+     "OR NOT EXISTS (SELECT 1 FROM OFFERS o WHERE o.PART = s.PART) OR s.MAKE_DAYS IS NOT NULL WHEN 'MAKE' THEN NOT EXISTS (SELECT 1 FROM BOMS b WHERE b.PART = s.PART "
+     "AND b.PLANT = s.PLANT) OR s.MAKE_DAYS IS NULL WHEN 'TRUCK' THEN NOT EXISTS (SELECT 1 FROM STOCK o WHERE o.PART = s.PART "
+     "AND o.SOURCE = 'MAKE') OR EXISTS (SELECT 1 FROM BOMS b WHERE b.PART = s.PART AND b.PLANT = s.PLANT) ELSE 1 END"),
+    ("a purchase is at the price its supplier offers, and due when that supplier needs",
+     "SELECT COUNT(*) FROM PURCH_LINES l JOIN PURCHASES h USING (PURCHASE) LEFT JOIN OFFERS o ON o.PART = l.PART AND o.SUPPLIER = h.SUPPLIER "
+     "WHERE o.PART IS NULL OR o.PRICE <> l.PRICE OR o.PRICE_PER <> l.PRICE_PER OR h.ORDERED <= h.ASKED "
+     "OR JULIANDAY(h.DUE) - JULIANDAY(h.ASKED) - 1 - o.DAYS NOT BETWEEN 0 AND 5"),
+    ("a purchase arrives once, whole, at its own plant, after it was ordered",
+     "SELECT (SELECT COUNT(*) FROM MOVES m JOIN PURCHASES h USING (PURCHASE) JOIN PURCH_LINES l ON l.PURCHASE = m.PURCHASE AND l.LINE = m.PURCH_LINE "
+     "WHERE h.ORDERED IS NULL OR m.DAY <= h.ORDERED OR m.PLANT <> h.PLANT OR m.PART <> l.PART OR m.QTY <> l.QTY) "
+     "+ (SELECT COUNT(*) FROM (SELECT PURCHASE, COUNT(*) N, COUNT(DISTINCT PURCH_LINE) D, COUNT(DISTINCT MOVE) M FROM MOVES "
+     "WHERE KIND = 'BOUGHT' GROUP BY 1) g WHERE N <> D OR M <> 1 OR N <> (SELECT COUNT(*) FROM PURCH_LINES l WHERE l.PURCHASE = g.PURCHASE))"),
+    ("what we ordered, what came and what is billed agree: supplier, number and price",
+     "SELECT (SELECT COUNT(*) FROM BILL_LINES b JOIN BILLS k USING (BILL) JOIN PURCHASES h ON h.PURCHASE = b.PURCHASE JOIN PURCH_LINES l "
+     "ON l.PURCHASE = b.PURCHASE AND l.LINE = b.PURCH_LINE LEFT JOIN MOVES m ON m.PURCHASE = b.PURCHASE AND m.PURCH_LINE = b.PURCH_LINE "
+     "WHERE k.SUPPLIER <> h.SUPPLIER OR m.MOVE IS NULL OR m.DAY >= k.DAY OR b.QTY <> m.QTY "
+     "OR ABS(b.AMOUNT - 1.0 * l.QTY * l.PRICE / l.PRICE_PER) > 0.0051) "
+     "+ (SELECT COUNT(*) - COUNT(DISTINCT PURCHASE || '/' || PURCH_LINE) FROM BILL_LINES)"),
+    ("each bill is in the books as its lines add up, with no sales tax on top",
+     "SELECT COUNT(*) FROM (SELECT b.BILL, b.SUPPLIER, b.DAY, SUM(l.AMOUNT) S FROM BILLS b LEFT JOIN BILL_LINES l USING (BILL) GROUP BY 1) x "
+     "LEFT JOIN BKPF k ON k.AWTYP = 'RMRP' AND k.AWKEY = x.BILL || SUBSTR(x.DAY, 1, 4) LEFT JOIN ACDOCA a ON a.BELNR = k.BELNR AND a.GJAHR = k.GJAHR "
+     "AND a.RACCT = '0000211000' WHERE x.S IS NULL OR a.HSL IS NULL OR ABS(a.HSL + x.S) > 0.004 OR a.LIFNR <> x.SUPPLIER"),
+    ("each bill is paid when it is due, no sooner, and none is late",
+     "SELECT COUNT(*) FROM (SELECT DATE(b.DAY, '+' || s.PAY_DAYS || ' days') DUE, (SELECT MIN(a.AUGDT) FROM BKPF k JOIN ACDOCA a USING (BELNR, GJAHR) "
+     "WHERE k.AWTYP = 'RMRP' AND k.AWKEY = b.BILL || SUBSTR(b.DAY, 1, 4) AND a.RACCT = '0000211000') PAID FROM BILLS b JOIN SUPPLIERS s USING (SUPPLIER)) "
+     "WHERE PAID < DUE OR JULIANDAY(PAID) - JULIANDAY(DUE) > 5 OR (PAID IS NULL AND DUE < (SELECT value || '-12-27' FROM s4style_meta WHERE key = 'year'))"),
     ("one BOM for a part, plant and version, and no run opened before its first day",
      "SELECT (SELECT COUNT(*) - COUNT(DISTINCT PART || PLANT || VERSION) FROM BOMS) + (SELECT COUNT(*) FROM RUNS r "
      "JOIN BOMS b USING (BOM) WHERE r.OPENED < b.FROM_DAY)"),
@@ -198,8 +228,8 @@ MADE_HERE = [
      "SELECT COUNT(*) FROM ERGS WHERE SPOTS < 1 OR HOURS <= 0 OR SKILL = '' OR TOOLS = ''"),
     ("steps count 1, 2, 3; each hands on something new, and the last one makes the part itself",
      "SELECT COUNT(*) FROM (SELECT s.BOM, COUNT(*) N, MIN(STEP) A, MAX(STEP) Z, COUNT(DISTINCT MAKES) K FROM BOM_STEPS s "
-     "GROUP BY 1) t JOIN BOMS b USING (BOM) JOIN MAKT x ON x.MATNR = b.PART JOIN BOM_STEPS e ON e.BOM = b.BOM "
-     "AND e.STEP = t.Z WHERE A <> 1 OR Z <> N OR K <> N OR e.MAKES <> x.MAKTX"),
+     "GROUP BY 1) t JOIN BOMS b USING (BOM) JOIN PARTS x USING (PART) JOIN BOM_STEPS e ON e.BOM = b.BOM "
+     "AND e.STEP = t.Z WHERE A <> 1 OR Z <> N OR K <> N OR e.MAKES <> x.NAME"),
     ("a run has the steps and the parts of its BOM, each part at the same step",
      "SELECT COUNT(*) FROM RUNS r WHERE EXISTS (SELECT STEP FROM BOM_STEPS b WHERE b.BOM = r.BOM EXCEPT "
      "SELECT STEP FROM RUN_STEPS s WHERE s.RUN = r.RUN) OR EXISTS (SELECT STEP FROM RUN_STEPS s WHERE s.RUN = r.RUN EXCEPT "
@@ -222,14 +252,20 @@ def circles(conn):
 
 def wrong_costs(conn):
     """BOMs whose cost, worked out from the bought parts and labor up, is not the standard cost in the books."""
-    books = conn.execute("SELECT b.BOM, v.STPRS FROM BOMS b JOIN MBEW v ON v.MATNR = b.PART AND v.BWKEY = b.PLANT").fetchall()
+    books = conn.execute("SELECT b.BOM, s.COST FROM BOMS b JOIN STOCK s USING (PART, PLANT)").fetchall()
     return sum(abs(orf_bom.Bom(conn, bom).cost() - cost) > 0.004 for bom, cost in books)
 
 
+def wrong_weights(conn):
+    """Things we make whose weight is not that of their parts."""
+    made = conn.execute("SELECT PART, WEIGHT FROM PARTS WHERE KIND IN ('MADEPART', 'PRODUCT')").fetchall()
+    return sum(abs(orf_bom.Bom.of(conn, part).weight() - pounds) > 0.001 for part, pounds in made) + (not made)
+
+
 def orphans(conn):
-    """Rows of the tables with our own names that point at something that is not there."""
+    """Rows of our own tables, and of those that name a part or a plant, that point at something that is not there."""
     bad = 0
-    for table in ("ERGS", "BOMS", "BOM_STEPS", "BOM_LINES", "RUNS", "RUN_STEPS", "RUN_PARTS", "PEOPLE", "SKILLS",
+    for table in ("PLACES", "STOCK", "MOVES", "OFFERS", "PURCHASES", "PURCH_LINES", "BILLS", "BILL_LINES", "VBAP", "OBJK", "ERGS", "BOMS", "BOM_STEPS", "BOM_LINES", "RUNS", "RUN_STEPS", "RUN_PARTS", "PEOPLE", "SKILLS",
                   "RUN_CREW", "TIMECARDS", "PAYRATES", "PAYLINES"):
         for cols, parent, keys in orf_schema.T[table]["fks"]:
             on = " AND ".join(f"p.{k} = t.{c}" for c, k in zip(cols, keys))
@@ -397,9 +433,10 @@ def main() -> int:
     if missing := set(REPLACED) - set(names):
         raise SystemExit(f"STOP: the bicycle checks were renamed: {missing}")
     results = [(n, conn.execute(REPLACED.get(n, sql)).fetchone()[0]) for n, sql in s4style_checks.CHECKS + OWN + MADE_HERE]
-    results.append(("everything in the production tables points at something that is there", orphans(conn)))
+    results.append(("everything that names a part, plant, run or person points at something that is there", orphans(conn)))
     results.append(("no BOM needs itself", loops := circles(conn)))
     results.append(("each BOM's cost, worked out from bought parts and labor, is its standard cost", loops or wrong_costs(conn)))
+    results.append(("what we make weighs what its parts do", loops or wrong_weights(conn)))
     results.append(("the map to SAP names every column of our own tables", sum(
         set(columns) != {c[0] for c in orf_schema.T[table]["cols"]} for table, (_holds, columns) in orf_sap_map.NAMES.items())))
     results.append(("boats wanted per month follow each boat's season table", season_misses(conn)))

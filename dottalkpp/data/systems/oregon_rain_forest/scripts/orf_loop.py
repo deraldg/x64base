@@ -43,7 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import orf_company as co  # noqa: E402
 from orf_schema import T  # noqa: E402  (also puts the bicycle scripts on the path)
 from generate_orf import BUKRS, DIRECT, SPART, VKORG, WAERS, Calendar  # noqa: E402
-from generate_s4style import INV_ACCT, SLOC_FG, SLOC_RAW, d, money  # noqa: E402
+from generate_s4style import d, money  # noqa: E402
 
 # The words people read. They are the owner's to change; nothing else depends on them.
 TRAVELER = "traveler"
@@ -215,17 +215,15 @@ class Entry:
 
     def move(self, kind, plant, goods, sign, number=None, first=1, **links):
         """Goods onto the shelf (+1) or off it (-1): [(part, quantity)]. Returns the document and each line's value."""
-        number, values = number or self.number("MATDOC", "MBLNR", 4900000001, 4999999999), []
+        number, values = number or self.number("MOVES", "MOVE", 4900000001, 4999999999), []
         for i, (part, qty) in enumerate(goods):
             p = self.shop.part(part, plant)
             if sign < 0 and p["shelf"] < qty - 0.0005:
                 raise Refused(f"{p['text']}: {qty:g} {p['unit']} needed and {p['shelf']:g} on the shelf")
             values.append(money(qty * p["cost"]))
-            self.add("MATDOC", MBLNR=number, MJAHR=str(self.day.year), ZEILE=f"{first + i:04d}", BWART=kind, MATNR=part, WERKS=plant,
-                     LGORT=p["place"], SHKZG="S" if sign > 0 else "H", MENGE=qty, MEINS=p["unit"], DMBTR=values[-1],
-                     BUDAT=d(self.day), **{k: v[i] if isinstance(v, list) else v for k, v in links.items()})
-            self.change("MARD", {"LABST": f"LABST {'+' if sign > 0 else '-'} {qty!r}"},
-                        f"MATNR = '{part}' AND WERKS = '{plant}' AND LGORT = '{p['place']}'")
+            self.add("MOVES", MOVE=number, LINE=first + i, DAY=d(self.day), KIND=kind, PART=part, PLANT=plant, PLACE=p["place"],
+                     QTY=sign * qty, VALUE=sign * values[-1], **{k: v[i] if isinstance(v, list) else v for k, v in links.items()})
+            self.change("STOCK", {"ON_HAND": f"ON_HAND {'+' if sign > 0 else '-'} {qty!r}"}, f"PART = '{part}' AND PLANT = '{plant}'")
         return number, values
 
     def write(self):
@@ -261,14 +259,12 @@ class Shop:
         return wanted
 
     def part(self, m, plant):
-        (kind, unit, text), = self.ask("SELECT a.MTART, a.MEINS, t.MAKTX FROM MARA AS a JOIN MAKT AS t ON t.MATNR = a.MATNR "
-                                       f"WHERE a.MATNR = '{m}'")
-        place = SLOC_FG if kind in ("FERT", "HAWA") else SLOC_RAW
-        shelf = self.ask(f"SELECT LABST FROM MARD WHERE MATNR = '{m}' AND WERKS = '{plant}' AND LGORT = '{place}'")
+        (kind, unit, text), = self.ask(f"SELECT KIND, UNIT, NAME FROM PARTS WHERE PART = '{m}'")
+        shelf = self.ask(f"SELECT PLACE, ON_HAND, COST, COST_PER FROM STOCK WHERE PART = '{m}' AND PLANT = '{plant}'")
         if not shelf:
             raise Refused(f"{text} is not kept in plant {plant}")
-        (price, per), = self.ask(f"SELECT STPRS, PEINH FROM MBEW WHERE MATNR = '{m}' AND BWKEY = '{plant}'")
-        return dict(text=text, unit=unit, place=place, shelf=float(shelf[0][0]), cost=float(price) / float(per), stock=INV_ACCT[kind])
+        place, on_hand, cost, per = shelf[0]
+        return dict(text=text, unit=unit, place=place, shelf=float(on_hand), cost=float(cost) / float(per), stock=co.STOCK_ACCOUNT[kind])
 
     def order(self, number):
         key = f"{int(number):010d}"
@@ -279,8 +275,8 @@ class Shop:
         if channel != DIRECT:
             raise Refused("The loop handles boats sold direct. This order came through another channel")
         lines = [dict(line=r[0], part=r[1], plant=r[2], qty=float(r[3]), price=float(r[4]), net=float(r[5]), boat=r[6] == "BOATS")
-                 for r in self.ask("SELECT p.POSNR, p.MATNR, p.WERKS, p.KWMENG, p.NETPR, p.NETWR, m.MATKL FROM VBAP AS p "
-                                   f"JOIN MARA AS m ON m.MATNR = p.MATNR WHERE p.VBELN = '{key}'")]
+                 for r in self.ask("SELECT p.POSNR, p.MATNR, p.WERKS, p.KWMENG, p.NETPR, p.NETWR, m.FAMILY FROM VBAP AS p "
+                                   f"JOIN PARTS AS m ON m.PART = p.MATNR WHERE p.VBELN = '{key}'")]
         if not any(line["boat"] for line in lines):
             raise Refused(f"Order {number} has no boat in it")
         money_in = self.ask(f"SELECT GJAHR, BELNR, DOCLN, HSL, AUGBL FROM ACDOCA WHERE KDAUF = '{key}' "
@@ -301,15 +297,14 @@ class Shop:
 
     def still_needed(self, run):
         """What a traveler has not taken yet: (part, quantity, step)."""
-        used = {p: float(q) for p, q in self.ask(f"SELECT MATNR, SUM(MENGE) FROM MATDOC WHERE AUFNR = '{run}' AND BWART = '261' "
-                                                 "GROUP BY MATNR")}
+        used = {p: -float(q) for p, q in self.ask(f"SELECT PART, SUM(QTY) FROM MOVES WHERE RUN = '{run}' AND KIND = 'USED' GROUP BY PART")}
         rows = self.ask(f"SELECT PART, QTY, STEP FROM RUN_PARTS WHERE RUN = '{run}'")
         return [(p, left, int(step)) for p, q, step in rows if (left := round(float(q) - used.get(p, 0.0), 3)) > 0.0005]
 
     # ---- one method for each step of the loop. Each returns what it did, in words.
     def take_order(self, day, part, customer=None, wanted=None):
-        made = self.ask("SELECT b.PLANT, m.MATKL, t.MAKTX FROM BOMS AS b JOIN MARA AS m ON m.MATNR = b.PART JOIN MAKT AS t "
-                        f"ON t.MATNR = b.PART WHERE b.PART = '{part}'")
+        made = self.ask("SELECT b.PLANT, p.FAMILY, p.NAME FROM BOMS AS b JOIN PARTS AS p ON p.PART = b.PART "
+                        f"WHERE b.PART = '{part}'")
         if not made or made[0][1] != "BOATS":
             raise Refused(f"{part} is not a boat we build")
         plant, _group, text = made[0]
@@ -369,33 +364,33 @@ class Shop:
                         + (f", {promised[p, plant]:g} promised to others" if promised[p, plant] else ""))
             if not spare:
                 said += [f"        {float(q):g} more on purchase {po}, due {as_day(due)}" for po, q, due in self.ask(
-                    "SELECT p.EBELN, p.MENGE, t.EINDT FROM EKPO AS p JOIN EKET AS t ON t.EBELN = p.EBELN AND t.EBELP = p.EBELP "
-                    f"WHERE p.MATNR = '{p}' AND p.WERKS = '{plant}' AND t.WEMNG < t.MENGE")]
+                    "SELECT h.PURCHASE, l.QTY, h.DUE FROM PURCH_LINES AS l JOIN PURCHASES AS h ON h.PURCHASE = l.PURCHASE "
+                    f"WHERE l.PART = '{p}' AND h.PLANT = '{plant}' AND h.ORDERED IS NOT NULL "
+                    "AND NOT EXISTS (SELECT m.MOVE FROM MOVES AS m WHERE m.PURCHASE = l.PURCHASE AND m.PURCH_LINE = l.LINE)")]
         said.append("Nothing more is needed" if not need else f"Kinds of parts missing: {short}" if short else "Every part is there"
                     + (f", but taking the ones marked TIGHT leaves another {TRAVELER} short" if tight else ""))
         return said
 
     def receive(self, day, number):
         """A purchase arrives, whole: onto the shelf at planned cost, owed to the supplier at the price agreed."""
-        lines = sorted(self.ask("SELECT p.EBELP, p.MATNR, p.WERKS, p.MENGE, p.NETWR, t.WEMNG, h.LIFNR FROM EKPO AS p JOIN EKET AS t "
-                                "ON t.EBELN = p.EBELN AND t.EBELP = p.EBELP JOIN EKKO AS h ON h.EBELN = p.EBELN "
-                                f"WHERE p.EBELN = '{number}'"))
+        lines = sorted(self.ask("SELECT l.LINE, l.PART, h.PLANT, l.QTY, l.PRICE, l.PRICE_PER, h.SUPPLIER, h.ORDERED FROM PURCH_LINES AS l "
+                                f"JOIN PURCHASES AS h ON h.PURCHASE = l.PURCHASE WHERE l.PURCHASE = '{number}'"), key=lambda x: int(x[0]))
         if not lines:
             raise Refused(f"There is no purchase {number}")
-        if any(float(x[5]) for x in lines):
+        if not lines[0][7]:
+            raise Refused("The shop asked for it, but it is not ordered yet")
+        if self.ask(f"SELECT MOVE FROM MOVES WHERE PURCHASE = '{number}'"):
             raise Refused("It already arrived")
         e, entry, plant, supplier = Entry(self, day), [], lines[0][2], lines[0][6]
-        moved, values = e.move("101", plant, [(x[1], float(x[3])) for x in lines], +1, EBELN=number, EBELP=[x[0] for x in lines],
-                               LIFNR=supplier)
-        for i, ((item, part, _w, qty, price, _in, _s), value) in enumerate(zip(lines, values), 1):
-            p, qty, price = self.part(part, plant), float(qty), float(price)
-            ref = dict(MATNR=part, WERKS=plant, EBELN=number, EBELP=item)
+        moved, values = e.move("BOUGHT", plant, [(x[1], float(x[3])) for x in lines], +1, PURCHASE=number,
+                               PURCH_LINE=[int(x[0]) for x in lines])
+        for (item, part, _w, qty, price, per, _s, _o), value in zip(lines, values):
+            p, qty = self.part(part, plant), float(qty)
+            price = money(qty * float(price) / float(per))
+            ref = dict(MATNR=part, WERKS=plant, EBELN=number, EBELP=f"{int(item) * 10:05d}")
             entry += [dict(acct=p["stock"], amt=value, MSL=qty, **ref), dict(acct=NOT_BILLED_YET, amt=-price, LIFNR=supplier, **ref)]
             if off := round(price - value, 2):
                 entry.append(dict(acct=OFF_PRICE, amt=off, **ref))
-            e.add("EKBE", EBELN=number, EBELP=item, VGABE="1", GJAHR=str(day.year), BELNR=moved, BUZEI=f"{i:06d}", BEWTP="E",
-                  BWART="101", BUDAT=d(day), MENGE=qty, DMBTR=price, SHKZG="S")
-            e.change("EKET", {"WEMNG": repr(qty)}, f"EBELN = '{number}' AND EBELP = '{item}' AND WEMNG = 0")
             e.said.append(f"{qty:g} {p['unit']} of {p['text']} on the shelf")
         e.journal("WE", 5000000001, "MKPF", moved, entry)
         return e.write()
@@ -415,7 +410,7 @@ class Shop:
             for _ in range(round(line["qty"])):
                 run = e.number("RUNS", "RUN", 1000001, width=12)
                 e.add("RUNS", RUN=run, BOM=bom, QTY=1.0, OPENED=d(day), START_DAY=d(day),
-                      DUE_DAY=d(CAL.add(day, co.MADE[line["part"]][4])), SALESORDER=o["key"], ORDERLINE=line["line"])
+                      DUE_DAY=d(CAL.add(day, co.MADE[line["part"]][3])), SALESORDER=o["key"], ORDERLINE=line["line"])
                 for n, _erg in steps:
                     e.add("RUN_STEPS", RUN=run, STEP=int(n))
                 for n, part, q, offcut, step in parts:
@@ -446,7 +441,7 @@ class Shop:
         goods = [(p, q) for p, q, at in self.still_needed(run) if at == step]
         cost = 0.0
         if goods:
-            number, values = e.move("261", plant, goods, -1, **ref)
+            number, values = e.move("USED", plant, goods, -1, RUN=run)
             lines = []
             for (p, q), v in zip(goods, values):
                 lines += [dict(acct=PARTS_USED, amt=v, MATNR=p, WERKS=plant, MSL=q, **ref),
@@ -492,7 +487,7 @@ class Shop:
         before = self.ask(f"SELECT SUM(HSL) FROM ACDOCA WHERE AUFNR = '{run}' AND RACCT IN ('{PARTS_USED.zfill(10)}', "
                           f"'{HOURS_USED.zfill(10)}')")[0][0]
         cost += float(before or 0)
-        number, (value,) = e.move("101", plant, [(part, qty)], +1, **ref)
+        number, (value,) = e.move("BUILT", plant, [(part, qty)], +1, RUN=run)
         e.journal("WE", 5000000001, "MKPF", number, [
             dict(acct=self.part(part, plant)["stock"], amt=value, MATNR=part, WERKS=plant, MSL=qty, **ref),
             dict(acct=OUTPUT, amt=-value, MATNR=part, WERKS=plant, MSL=-qty, **ref)])
@@ -521,8 +516,8 @@ class Shop:
         e, plant = Entry(self, day), o["lines"][0]["plant"]
         key = e.number("LIKP", "VBELN", 80000001)
         e.add("LIKP", VBELN=key, LFART="LF", ERDAT=d(day), VSTEL=plant, KUNNR=o["customer"], WADAT_IST=d(day))
-        moved, values = e.move("601", plant, [(x["part"], x["qty"]) for x in o["lines"]], -1, VBELN_IM=key,
-                               VBELP_IM=[x["line"] for x in o["lines"]], KUNNR=o["customer"])
+        moved, values = e.move("SHIPPED", plant, [(x["part"], x["qty"]) for x in o["lines"]], -1, DELIVERY=key,
+                               DELIV_LINE=[x["line"] for x in o["lines"]], CUSTOMER=o["customer"])
         entry = []
         for i, (x, value) in enumerate(zip(o["lines"], values), 1):
             p = self.part(x["part"], plant)
@@ -636,7 +631,7 @@ def demo(shop, day, part, customer=None):
     yield "order", said
     for step in ("deposit", "check", "open"):
         yield step, STEPS[step](shop, day, key)
-    for n in range(len(co.MADE[part][6])):
+    for n in range(len(co.MADE[part][5])):
         day = CAL.add(day, 1)
         yield "work", shop.work(day, key)
     for step in ("deliver", "invoice", "collect", "show"):
