@@ -26,6 +26,8 @@ and thin margins, and of the tubs it fills, about 1 in 20 is lost, thrown out or
 
 - **[The books](BOOKS.md):** profit and loss, what was wasted, balance sheet, cash by month.
 - **[People and pay](PEOPLE.md):** who works here, and how an hour becomes pay.
+- **[One bad tub](RECALL.md):** the milk in it, the sister batches, and every store to call.
+- **[What we guessed](GUESSES.md):** every guess on one page, for someone who knows the work and can correct it.
 
 ## Run it
 
@@ -37,9 +39,13 @@ The first two need Python 3.12 and nothing else; the third also needs a built `d
     & $py12 -I .\dottalkpp\data\systems\long_tom_creamery\scripts\generate_ltc.py --out .\dottalkpp\data\systems\long_tom_creamery\y2025
 
     & $py12 -I .\dottalkpp\data\systems\long_tom_creamery\scripts\ltc_x64base.py
+    & $py12 -I .\dottalkpp\data\systems\long_tom_creamery\scripts\ltc_recall.py
 
 The first makes 13 random years in a temporary folder, runs all 90 checks on each, plants 26 mistakes to see that the checks find them, and leaves nothing. It takes a minute or two.
-The second only makes the year. The third makes it, checks it, builds its 48 tables in x64base, and asks x64base and SQLite 104 questions. Every answer must match. On Linux, add `--engine <dottalkpp>`.
+The second only makes the year. The third makes it, checks it, builds its 48 tables in x64base, and asks x64base and SQLite 104 questions. Every answer must match. The fourth, run after the third, does one recall in x64base and counts the same tubs one row at a time in Python;
+`--every` does it for every batch of yogurt, in about a minute. On Linux, add `--engine <dottalkpp>` to the last two.
+
+To do the recall yourself in x64base, from the data root: `DOTSCRIPT systems/long_tom_creamery/scripts/recall.dts`. To follow another tub, change the one number in it.
 
 | File | What is in it |
 |---|---|
@@ -51,13 +57,16 @@ The second only makes the year. The third makes it, checks it, builds its 48 tab
 | `scripts/ltc_books.py` | Writes `BOOKS.md`, checks it, or lists the entries behind one line |
 | `scripts/ltc_payslip.py` | Writes `PEOPLE.md`, or shows one pay slip to someone who may see it |
 | `scripts/ltc_x64base.py` | The year in x64base, and the questions |
+| `scripts/recall.dts` | The recall, in x64base: three views and six questions |
+| `scripts/ltc_recall.py` | The same recall counted without x64base, compared; writes `RECALL.md` |
+| `scripts/ltc_guesses.py` | Writes `GUESSES.md` from the facts, or checks it |
 | `recorded/` | What git keeps of a run: rows and fingerprints of each table, and the answers |
 
-The code that runs the year is in `../company_kit`. How and why it was built: sections 35 to 37 of `docs/maintenance/lanes/pseudo_sap_erp/PSEUDO_SAP_BUILD_HISTORY_V1.md`.
+The code that runs the year is in `../company_kit`. How and why it was built: sections 35 to 38 of `docs/maintenance/lanes/pseudo_sap_erp/PSEUDO_SAP_BUILD_HISTORY_V1.md`.
 
 ## What is a guess, and what is left out
 
 Prices of milk, tubs, wages, vats and the shelf rest on published figures, named beside each in the facts file. Guesses: culture, printing on the tub, rent, power, insurance, the size of each store's order, the season, the hours
 in a vat, the share lost in filling, the share that fails, how many tubs expire in a store, and how long milk and yogurt keep. How long raw milk may be held in Oregon is still to be checked.
 
-Not here yet: money set aside for credits still to come, the counter at the plant, the recall, other products, and the test of each milk load. All three farms get one price all year.
+Not here yet: money set aside for credits still to come, the counter at the plant, other products, and the test of each milk load. All three farms get one price all year.

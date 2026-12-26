@@ -1080,6 +1080,28 @@ checks, 29 of 29 office steps, 64 of 64 loop tests, pages and app up to date. St
 
 **Credit.** Claude (Anthropic): the design, the code, the tests and the text.
 
+## 38. One bad tub: the recall (2026-12-26, branch `claude/long-tom-recall`)
+
+**Asked.** Step 6 of the plan Derald approved: "Pick a tub and get the milk, the sister batches and every store, in one x64base script. Done when it matches a count made by hand." Derald also decided that the company goes on losing money for now.
+
+**Made.** `recall.dts`: three views (the tub, the milk in it, every batch made from that milk) and six questions. The tub's number is the only thing to change. In the recorded year, tub 0000000823 leads to 3 milk batches from 3 farms, 3 batches of yogurt,
+2,890 tubs at 7 stores and 1,253 still in the cold room. `RECALL.md` shows it with the steps to count it with a pencil. `GUESSES.md` lists every guess the company rests on, with room for a better number; it is made from the facts files, so it cannot fall behind them.
+
+**Decided, and why.** Claude decided these.
+
+- *One step from the milk, not every step.* The sister batches used milk that was in the tub's vat. Their other milk leads to more vats, and theirs to more; followed to the end, one tub calls back all 372 vats of the year. The milk in the tub is what is under suspicion.
+- *Views, not saved lists.* The chain is written once and read by each question, and it follows the tables as they are.
+- *The count beside it shares nothing with the script:* no SQL joins, only the rows of the tables, one at a time.
+
+**What went wrong.** An empty cell from a LEFT JOIN with no match reads `<UNMATCHED>` in x64base and is blank in SQLite. The comparison took the four of them for differences. They mean the same, and it now says so.
+
+**Tested (Linux).** The recall of 0000000823 was added up from the rows of `MOVES` by Claude, apart from both programs: 1,380 + 1,387 + 123 = 2,890 tubs, 7 stores. All 371 batches of yogurt in the year, one recall each: 2,226 of 2,226 answers the same as the count.
+With a view spoiled on purpose, 3 of the 6 answers fail. The year in x64base: 104 of 104, same rows. Stools: 0 failures. **Not run on Windows.**
+
+**Left open.** The recall starts from milk. If the culture or the tubs were bad, the way back is the same, but nobody has written it. The recall itself is not in the books: no credit for the tubs called back, no calls, no truck.
+
+**Credit.** Claude (Anthropic): the script, the count, the pages and the tests.
+
 ## Next
 
 All steps of the plan are in the data now. The six boats, the loop, the app and the forecast still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and
