@@ -67,7 +67,7 @@ def layout(seed: Path) -> dict[str, list[tuple[str, str, int]]]:
     """{table: [(field, type, width)]} from the seed's CREATE lines."""
     out = {}
     for table, body in re.findall(r"^CREATE X64 (\w+) \( (.*) \)\s*$", seed.read_text(encoding="ascii"), re.M):
-        out[table] = [(n, t, int(w or 0)) for n, t, w in re.findall(r"(\w+) ([A-Z])(?:\((\d+)\))?", body)]
+        out[table] = [(n, t, int(w or 0)) for n, t, w in re.findall(r"(\w+) ([A-Z])(?:\((\d+)(?:,\d+)?\))?", body)]
     return out
 
 

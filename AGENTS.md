@@ -37,9 +37,8 @@ that must merge first (`New-LanePR.ps1 -Project <name> -DependsOn N`, or
 only in batches: send no single merge link unless it is urgent. Leave
 `coordination/DEV_QUEUE.csv` alone in a PR that rides a batch and ask for the row
 in the PR body instead (same doc, "Merge order: the PR queue" and "Batches").
-Code by any AI other than Claude waits for Claude's review: open the PR with
-"Safe to merge: not yet: waiting for Claude's review" and post a hand-off on
-`board.worklog` (same doc, "Peer review").
+Who reviews your code, who publishes the websites, what counts as an assignment,
+and what the Lounge is for: the seed, section 2a. It binds every AI and bot.
 
 The durable contract is
 `docs/contracts/REPOSITORY_ROLE_AND_PROMOTION_CONTRACT_V1.md`. If an older

@@ -16,6 +16,7 @@
 // Protocol (line-based, UTF-8; server frames each response with a lone "." line):
 //   -> AUTH <member.key> <token>
 //   <- OK <display> | ERR <reason>          (must AUTH first)
+//        Too many wrong logins in a row pause that member name: include/bbs/login_limit.hpp.
 //   -> CHAT <text...>                        (requires chat.invoke)
 //   -> BBS BOARDS                            (requires bbs.read; AIF-191)
 //   -> BBS READ <board.key> [THREAD <id>] [LAST <n>]   (requires bbs.read)
@@ -49,6 +50,7 @@
 #include "bbs/bbs_server.hpp"
 #include "bbs/bbs_store.hpp"
 #include "bbs/conch_lease.hpp"            // AIF-195: the conch lease lock
+#include "bbs/login_limit.hpp"            // AIF-179: failed-login limit
 #include "identity/identity_admin.hpp"
 #include "identity/identity_bootstrap.hpp"     // find_member_by_key, identity_store
 #include "selfdoc/event_record.hpp"            // M5: runtime->doc intake
@@ -376,8 +378,39 @@ void do_conch(socket_t s, std::istringstream& iss) {
     send_line(s, ".");
 }
 
+// ---- the failed-login limit (AIF-179; include/bbs/login_limit.hpp) ----
+// A name as the daemon log may show it: a caller chose it, so no control bytes and a bounded length.
+std::string log_name(const std::string& n) {
+    std::string out;
+    for (unsigned char c : n.substr(0, 64)) out.push_back(c < 0x20 || c > 0x7e ? '?' : static_cast<char>(c));
+    return out;
+}
+
+// True (and answered) when this name is paused. The credential is then not looked at.
+bool refuse_paused(socket_t s, LoginLimiter& limiter, const LoginLimiter::Caller& who) {
+    const std::uint64_t left = limiter.paused_for(who);
+    if (left == 0) return false;
+    const std::uint64_t minutes = (left + 59) / 60;
+    send_line(s, "ERR too many failed logins; try again in " + std::to_string(minutes) +
+                 (minutes == 1 ? " minute" : " minutes"));
+    send_line(s, ".");
+    return true;
+}
+
+void note_failed_login(LoginLimiter& limiter, const LoginLimiter::Caller& who) {
+    const std::string name = log_name(who.name);
+    if (limiter.failed(who)) {
+        print_info("BBS", "failed logins for " + name + " reached the limit of " +
+                          std::to_string(limiter.limit_for(who)) + "; logins under that name are paused");
+        dottalk::selfdoc::record_event("runtime", "bbs_login_paused", name, "failed-login limit reached", {});
+    } else {
+        print_info("BBS", "failed login for " + name + " (" + std::to_string(limiter.count(who)) + " of " +
+                          std::to_string(limiter.limit_for(who)) + ")");
+    }
+}
+
 // ---- handle one authenticated connection; returns true if server should shut down ----
-bool handle_conn(socket_t s, const std::string& model, const std::string& operator_key) {
+bool handle_conn(socket_t s, const std::string& model, const std::string& operator_key, LoginLimiter& limiter) {
     bool shutdown = false;
     // 0) See the catalog as it is on disk NOW (AIF-191). The CLI shares this store and writes
     //    it directly (USER INVITE / PASSWD / ADD); without this the daemon answers from the copy
@@ -404,16 +437,29 @@ bool handle_conn(socket_t s, const std::string& model, const std::string& operat
                 send_line(s, "ERR SETUP <member> <setup-code> <new-password> (no spaces in the password)"); send_line(s, ".");
                 return false;
             }
+            // A setup code is a credential, so a wrong one counts like a wrong password. A refusal
+            // of the NEW password (too short) does not.
+            const LoginLimiter::Caller who = login_caller(member);
+            if (refuse_paused(s, limiter, who)) return false;
             const dottalk::identity::AdminResult r = dottalk::identity::redeem_invite(member, token, pw);
+            if (r.ok) limiter.succeeded(who);
+            else if (r.credential_refused) note_failed_login(limiter, who);
             send_line(s, (r.ok ? "OK " : "ERR ") + r.message); send_line(s, ".");
             dottalk::selfdoc::record_event("runtime", "bbs_serve_setup", member,
                 r.ok ? "setup code redeemed over the socket" : "setup refused over the socket", {});
             return false;
         }
         if (cmd != "AUTH" || member.empty() || token.empty()) { send_line(s, "ERR AUTH <member> <token> required first"); send_line(s, "."); return false; }
+        const LoginLimiter::Caller who = login_caller(member);
+        if (refuse_paused(s, limiter, who)) return false;
         dottalk::identity::AdminResult r = dottalk::identity::login(member, token,
             dottalk::identity::LoginChannel::Socket);   // Argon2id verify (M3); never bootstrap (AIF-179)
-        if (!r.ok) { send_line(s, "ERR auth failed"); send_line(s, "."); return false; }   // do not leak which of member/token was wrong
+        if (!r.ok) {
+            note_failed_login(limiter, who);
+            send_line(s, "ERR auth failed"); send_line(s, ".");   // do not leak which of member/token was wrong
+            return false;
+        }
+        limiter.succeeded(who);
         send_line(s, "OK " + dottalk::identity::acting_member_key()); send_line(s, ".");
     }
     // 2) command loop
@@ -479,12 +525,21 @@ bool serve(std::uint16_t port, const std::string& model, std::string& err) {
         print_info("BBS SERVE", "simplex cascade guard: idle connections drop after " +
                                 std::to_string(idle) + "s (DOTTALK_BBS_IDLE_TIMEOUT_SEC to change; 0 = off)");
 
+    std::string limit_warning;
+    const LoginLimits limits = login_limits_from_env(limit_warning);
+    LoginLimiter limiter(limits);
+    if (!limit_warning.empty()) print_info("BBS SERVE", "WARNING: " + limit_warning);
+    print_info("BBS SERVE", "failed logins in a row before a pause: people " + std::to_string(limits.human_max) +
+                            " (DOTTALK_BBS_MAX_FAILED_LOGINS_HUMAN), AI and services " + std::to_string(limits.ai_max) +
+                            " (DOTTALK_BBS_MAX_FAILED_LOGINS_AI); pause " + std::to_string(limits.pause_min) +
+                            " min (DOTTALK_BBS_LOGIN_PAUSE_MINUTES)");
+
     bool stop = false;
     while (!stop) {
         socket_t c = ::accept(srv, nullptr, nullptr);
         if (c == kBadSock) { continue; }
         set_recv_timeout(c, idle);                     // cascade guard: no client may wedge the gate
-        stop = handle_conn(c, model, operator_key);    // serialized: one connection at a time
+        stop = handle_conn(c, model, operator_key, limiter);    // serialized: one connection at a time
         sock_close(c);
     }
     sock_close(srv);

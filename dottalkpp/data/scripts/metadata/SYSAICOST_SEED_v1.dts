@@ -1,0 +1,57 @@
+* @dottalk.file v1
+* subsystem: metadata
+* layer: registry
+* owns: SYSAIPLAN and SYSAICOST, the AI cost log, rebuilt from its machine-local log CSVs
+* project: project.labtalk.ai_portal
+* lane: AIF-189
+* owner: member.derald
+* status: candidate
+* entry: python tools/reports/ai_costs.py rebuild
+* invoked_by: tools/reports/ai_costs.py
+&& SYSAICOST_SEED_v1.dts
+&&
+&& SYSAIPLAN  one row each time an AI's plan or access is learned or changes
+&& SYSAICOST  one row per dated reading of what an AI used
+&& Both the log CSVs and the tables live in metadata/reports/ (gitignored,
+&& machine-local): what the owner pays is private and never enters git.
+&& Fields: docs/datadict/AI_COST_LOG_V1.md. The widths below are the only copy:
+&& ai_costs.py reads them and refuses a wider value, because IMPORT cuts it
+&& without a warning.
+
+SET TALK OFF
+
+SETPATH DBF metadata/reports
+SETPATH INDEXES indexes/metadata/reports
+SETPATH LMDB lmdb/metadata/reports
+
+WORKSPACE CLOSE
+SELECT 0
+
+CREATE X64 SYSAIPLAN ( AI C(20), ON_DATE D, PLAN C(40), USD_MONTH N(10,2), RENEWS D, ACCESS C(120), SOURCE C(40), NOTE C(120) )
+
+USE SYSAIPLAN
+
+CDX CREATE
+CDX ADDTAG AI
+
+IMPORT metadata/reports/SYSAIPLAN_LOG_v1.csv
+
+BUILDLMDB CLEAN SMALL YES
+
+WORKSPACE CLOSE
+SELECT 0
+
+CREATE X64 SYSAICOST ( READ_ID C(20), ON_DATE D, AT_TIME C(5), AI C(20), ITEM C(48), AMOUNT N(14,2), UNIT C(12), PERIOD C(8), RESETS C(16), QUALITY C(8), SOURCE C(40), NOTE C(120) )
+
+USE SYSAICOST
+
+CDX CREATE
+CDX ADDTAG READ_ID
+CDX ADDTAG ON_DATE
+CDX ADDTAG AI
+
+IMPORT metadata/reports/SYSAICOST_LOG_v1.csv
+
+BUILDLMDB CLEAN SMALL YES
+
+WORKSPACE CLOSE

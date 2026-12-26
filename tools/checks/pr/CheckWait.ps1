@@ -14,6 +14,8 @@
 #                        already had. It no longer waits on idle MSBuild worker
 #                        nodes (/nodemode: with no live parent), and its own
 #                        build sets MSBUILDDISABLENODEREUSE=1 so it leaves none.
+#                        A link refused because the house SQL server runs its
+#                        own exe moves that exe aside (Move-CheckHeldServer).
 #   Enter-CheckData      takes the development data folder before the first
 #   Exit-CheckData       engine run (spec, suite, probe) and gives it back in
 #                        the script's finally. Two checks never run specs in
@@ -130,6 +132,24 @@ function Exit-CheckBuildConch {
     }
 }
 
+function Move-CheckHeldServer {
+    # The house SQL server holds its exe open while it runs, so a link of
+    # x64base_sqld fails LNK1104 however long we wait. Same method and same file
+    # name as start_sqld.ps1 rebuild: rename the running image (Windows allows
+    # that) and link again. The server is not stopped or restarted; the next
+    # .\start_sqld.ps1 refresh or .\build.ps1 puts the new exe live and removes
+    # the renamed copy. Returns Exe and Copy, or nothing when this is not the case.
+    param([string[]]$BuildOutput)
+    $line = $BuildOutput | Where-Object { $_ -match "LNK1104.*'([^']*x64base_sqld\.exe)'" } | Select-Object -First 1
+    if (-not $line) { return }
+    $exe = [regex]::Match($line, "'([^']*x64base_sqld\.exe)'").Groups[1].Value
+    if (-not [IO.Path]::IsPathRooted($exe) -or -not (Test-Path -LiteralPath $exe)) { return }
+    try { [IO.File]::Open($exe, 'Open', 'ReadWrite', 'None').Close(); return } catch { }   # opened: nobody holds it now
+    $copy = '{0}.prev-{1:yyyyMMdd-HHmmss}' -f $exe, (Get-Date)
+    try { Move-Item -LiteralPath $exe -Destination $copy -ErrorAction Stop } catch { return }
+    [pscustomobject]@{ Exe = $exe; Copy = $copy }
+}
+
 function Invoke-CheckBuild {
     # Waits for other builds, builds, retries twice on LNK1104 or a held
     # Workbench copy. Writes verdict rows; throws when the build fails.
@@ -154,6 +174,7 @@ function Invoke-CheckBuild {
     # A failed cmake must not throw here: its exit code drives the retries.
     # Local to this function, so the caller's own setting is left alone.
     $PSNativeCommandUseErrorActionPreference = $false
+    $aside = $null
     $mark = if (Test-Path $RunLog) { (Get-Content $RunLog).Count } else { 0 }
     cmake @BuildArgs *>&1 | Out-File -Append -FilePath $RunLog
     $rc = $LASTEXITCODE
@@ -161,6 +182,9 @@ function Invoke-CheckBuild {
         $tailLog = Get-Content $RunLog | Select-Object -Skip $mark
         if ($tailLog -match 'StageWorkbench: could not copy') {
             $Verdicts['Workbench staging'] = 'WARN (a running Workbench held dottalkpp\bin\arctictalk_workbench.exe; not staged, built again without it)'
+        }
+        elseif (-not $aside -and ($aside = Move-CheckHeldServer $tailLog)) {
+            $Verdicts['Server link'] = "MOVED ASIDE (the running SQL server held its exe; it keeps running as $(Split-Path -Leaf $aside.Copy))"
         }
         elseif ($tailLog -match 'LNK1104') {
             $held = ($tailLog | Where-Object { $_ -match 'LNK1104' } | Select-Object -First 1).Trim()
@@ -174,7 +198,10 @@ function Invoke-CheckBuild {
         cmake @BuildArgs *>&1 | Out-File -Append -FilePath $RunLog
         $rc = $LASTEXITCODE
     }
-    if ($rc -ne 0) { throw "cmake build failed (exit $rc); see the runs log" }
+    if ($rc -ne 0) {
+        if ($aside -and -not (Test-Path -LiteralPath $aside.Exe)) { Move-Item -LiteralPath $aside.Copy -Destination $aside.Exe }
+        throw "cmake build failed (exit $rc); see the runs log"
+    }
     $Verdicts['Build (Release)'] = 'PASS'
     }
     finally { Exit-CheckBuildConch }

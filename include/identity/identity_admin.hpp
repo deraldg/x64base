@@ -33,6 +33,7 @@ inline constexpr std::uint64_t kDefaultGrantHours = 24;
 struct AdminResult {
     bool        ok = false;
     std::string message;
+    bool        credential_refused = false;   // redeem_invite: the setup code itself was wrong (AIF-179 login limit)
     static AdminResult fail(std::string m) { return {false, std::move(m)}; }
     static AdminResult good(std::string m) { return {true,  std::move(m)}; }
 };

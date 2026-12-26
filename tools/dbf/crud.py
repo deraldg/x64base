@@ -451,7 +451,8 @@ def _read_dbf_pure(
         if not name:
             break
         disp = struct.unpack_from("<I", raw, 12)[0]
-        flen = struct.unpack_from("<I", raw, 16)[0]
+        # Byte 17 is the decimal count of a number, not the high byte of its length.
+        flen = raw[16] if raw[11:12] in (b"N", b"F") else struct.unpack_from("<I", raw, 16)[0]
         fields.append((name, disp, flen))
         off += 32
     nrec = struct.unpack_from("<I", b, 4)[0]

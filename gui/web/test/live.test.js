@@ -40,18 +40,37 @@ const get = (port, at, headers = {}) => new Promise((done, fail) => {
     res.setEncoding('utf8').on('data', (d) => { body += d; }).on('end', () => done({ status: res.statusCode, location: res.headers.location, body }));
   }).on('error', fail);
 });
-const ended = (child) => (child.exitCode === null && child.signalCode === null ? new Promise((done) => child.once('exit', done)) : null);
+/** Waits for a program to end, and stops it if it is still there after 20 seconds. */
+async function ended(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const late = setTimeout(() => child.kill('SIGKILL'), 20_000);
+  await new Promise((done) => child.once('exit', done));
+  clearTimeout(late);
+}
+/** Clean-up in reverse order, every step even when one fails. node:test runs its own `after`
+ *  hooks first come, first served, and stops at the first error: the scratch copy would go
+ *  before the programs that hold it open. Windows refuses that, and both keep running. */
+function cleanUp(t) {
+  const steps = [];
+  t.after(async () => {
+    const errors = [];
+    for (const step of steps.reverse()) try { await step(); } catch (e) { errors.push(e); }
+    if (errors.length) throw errors[0];
+  });
+  return (step) => steps.push(step);
+}
 
-test('the page shows the menu, every designed screen and every Cascade table', { skip: !(host && sqld) && 'SQLD_TEST_HOST and X64BASE_SQLD are not set' }, async (t) => {
+test('the page shows the menu, every designed screen and every Cascade table', { timeout: 300_000, skip: !(host && sqld) && 'SQLD_TEST_HOST and X64BASE_SQLD are not set' }, async (t) => {
+  const later = cleanUp(t);
   const scratch = await mkdtemp(path.join(tmpdir(), 'x64base-web-'));
-  t.after(() => rm(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+  later(() => rm(scratch, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 }));   // tried again at every folder level: 20 took hours
   const tables = path.join(scratch, 'dbf');
   await cp(path.join(cascade, 'dbf'), tables, { recursive: true });
   await cp(path.join(cascade, 'app/menu/CASCADE_App_Menu.dbf'), path.join(tables, 'CASCADE_App_Menu.dbf'));
   for (const end of ['dbf', 'dtx']) await cp(path.join(cascade, `app/screens/CASCADE_App_Screens.${end}`), path.join(tables, `CASCADE_App_Screens.${end}`));
 
   const server = spawn(host, [sqld, path.join(scratch, 'server'), `cascade=${tables}`], { stdio: ['pipe', 'inherit', 'inherit'] });
-  t.after(async () => { server.stdin.end(); await ended(server); });   // it stops its server when its input ends
+  later(async () => { server.stdin.end(); await ended(server); });   // it stops its server when its input ends
   const at = await until('The SQL server', () => readFile(path.join(scratch, 'server/port'), 'utf8'));
 
   const port = await freePort();
@@ -61,7 +80,7 @@ test('the page shows the menu, every designed screen and every Cascade table', {
            UIDEF_SERVER_TOKEN_FILE: path.join(scratch, 'server/token'), UIDEF_WEB_TITLE: 'Cascade', UIDEF_WEB_MENU: 'CASCADE_App_Menu',
            UIDEF_WEB_SCREENS: 'CASCADE_App_Screens', UIDEF_WEB_FIRST: 'SALES' },
   });
-  t.after(async () => { page.kill(); await ended(page); });
+  later(async () => { page.kill(); await ended(page); });
   const home = await until('The web page', () => get(port, '/tables'));
 
   assert.equal(home.status, 200);
