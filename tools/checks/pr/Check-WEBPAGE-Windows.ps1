@@ -58,6 +58,9 @@ try {
         $verdicts[$s.Name] = if ($rc -ne 0) { "FAIL (exit $rc; $($out | Where-Object { $_ -match 'not ok|error' } | Select-Object -First 1))" } elseif ($skipped) { 'FAIL (the live test was skipped)' } else { 'PASS' }
         if ($rc -ne 0) { break }
     }
+    # Cascade's own copy, which the house SQL server reads. Looked at, not changed.
+    $copy = 'dottalkpp\data\systems\cascade_erp\app\data\dbf'
+    $verdicts["Cascade's copy has its menu table"] = if (-not (Test-Path $copy)) { 'NOT CHECKED (no copy yet)' } elseif (Test-Path "$copy\CASCADE_App_Menu.dbf") { 'PASS' } else { 'MISSING (the next .\cascade_app.run.ps1 -Web adds it)' }
     $PSNativeCommandUseErrorActionPreference = $true
 }
 catch {

@@ -131,6 +131,15 @@ function Test-App([switch]$Quiet) {
     return $rc
 }
 
+# A data copy without the menu table (made before the menu was one) gets it. The
+# server on this computer reads that copy, and the web page finds its menu there.
+function Add-MenuCopy {
+    if ((Test-Path -LiteralPath $dbfDir) -and -not (Test-Path -LiteralPath $menuCopy)) {
+        Copy-Item -LiteralPath $menuShipped -Destination $menuCopy
+        Write-Host "Added the menu table to the app's data copy: $menuCopy"
+    }
+}
+
 if ($Check) { exit (Test-App) }
 
 if ($Web) {
@@ -237,6 +246,7 @@ $buildTables = Get-ChildItem -Path (Join-Path (Join-Path $appDir 'tables') '*.dt
 if ($Server) {
     if ($Server -notmatch '^([^:/]+):\d+/(.+)$') { throw "-Server must be host:port/database, e.g. 127.0.0.1:8766/cascade" }
     $database = $Matches[2]
+    if ($Matches[1] -in '127.0.0.1', 'localhost') { Add-MenuCopy }
     if (-not $buildTables -or $Matches[1] -notin '127.0.0.1', 'localhost') { Start-Client; return }
 }
 $tablesLog = Join-Path $dataDir 'tables.log'
@@ -307,8 +317,7 @@ if ($row.Keys -and -not (Test-Path -LiteralPath $keyLog)) {
     & (Join-Path $repo 'datarun.ps1') -CommandLines $lines *> $keyLog
 }
 
-# A copy without the menu table (made before the menu was one) gets it.
-if (-not (Test-Path -LiteralPath $menuCopy)) { Copy-Item -LiteralPath $menuShipped -Destination $menuCopy }
+Add-MenuCopy
 
 # Every run: a table with a CDX in the copy but no LMDB env gets one, built from
 # the copy's CURRENT rows (BUILDLMDB reads the table, so edits are kept). A CDX
