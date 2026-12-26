@@ -154,6 +154,13 @@ OWN = [
     ("R43 the company, and how its hull numbers start", "SELECT NAME, CITY, STATE, MONEY, HULLCODE FROM COMPANY"),
     ("R42 what settled each invoice, and when",
      "SELECT i.INVOICE, l.AMOUNT, e.KIND, e.DAY FROM INVOICES AS i JOIN ENTRY_LINES AS l ON l.ENTRY = i.INVOICE JOIN ENTRIES AS e ON e.ENTRY = l.SETTLED_BY"),
+    ("R44 the forecasts, and what each expected and planned to weld",
+     "SELECT f.FORECAST, f.MADE_ON, f.BASIS, l.PART, COUNT(*), SUM(l.WANTED), SUM(l.TO_MAKE) FROM FORECASTS AS f JOIN FORECAST_LINES AS l "
+     "ON l.FORECAST = f.FORECAST GROUP BY f.FORECAST, f.MADE_ON, f.BASIS, l.PART"),
+    ("R45 June in the first forecast, beside the boats customers wanted in June from each hull",
+     "SELECT l.PART, l.WANTED, SUM(x.QTY) FROM FORECAST_LINES AS l JOIN BOM_LINES AS h ON h.PART = l.PART JOIN BOMS AS b ON b.BOM = h.BOM "
+     "JOIN ORDER_LINES AS x ON x.PART = b.PART JOIN ORDERS AS o ON o.SALESORDER = x.SALESORDER WHERE l.FORECAST = '000001' "
+     "AND l.FOR_MONTH = '2025-06-01' AND o.WANTED >= '2025-06-01' AND o.WANTED < '2025-07-01' GROUP BY l.PART, l.WANTED"),
 ]
 
 if __name__ == "__main__":

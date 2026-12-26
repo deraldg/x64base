@@ -45,7 +45,7 @@ Send the truck, Print invoice and Print traveler: 18 in all, in the menus Sell, 
 | Parts | On the shelf, purchases, bills, suppliers |
 | The books | What happened, accounts, equipment |
 | People | Who works here, what they did, what they are signed off for |
-| Reports | Sales by boat, profit and loss, what we own and owe, cash by month, who owes us, whom we owe, parts to buy or make, parts on their way, late boats, hours by Erg |
+| Reports | Sales by boat, profit and loss, what we own and owe, cash by month, who owes us, whom we owe, parts to buy or make, parts on their way, late boats, forecast and orders, hours by Erg |
 
 Every list is worked out from the tables when you open it. Any of them can be printed from the
 File menu. Below most lists are the rows that belong to the one you picked.
@@ -71,5 +71,5 @@ File menu. Below most lists are the rows that belong to the one you picked.
 | The rows of 2025 | `tables/make.py`, which runs the company's generator on the first start |
 | The program | `gui/uidef/house_app`; how an app is a row: `dottalkpp/data/apps/README.md` |
 
-Test: `python gui/uidef/orf_app_test.py <dottalkpp program>`. It builds a fresh copy, compares all 92
+Test: `python gui/uidef/orf_app_test.py <dottalkpp program>`. It builds a fresh copy, compares all 95
 questions with SQLite, and does every form, from an order to its payment.

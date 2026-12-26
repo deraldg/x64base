@@ -27,9 +27,11 @@ COMPANY_FIELDS, MADE_BY = {}, "STOOLGEN"
 
 # ---- what it sells
 STOOL, SEAT = "FG-STOOL", "SF-SEAT"
-LINES = {"STOOL": dict(plant=SHOP, base=SEAT, a_year=600, season=[6, 6, 7, 8, 9, 9, 8, 8, 8, 9, 11, 11], builds={STOOL: 1.0},
+LINES = {"STOOL": dict(plant=SHOP, base=SEAT, a_year=600, season=[6, 6, 7, 8, 9, 9, 8, 8, 8, 9, 11, 11],
+                       last_year=[30, 38, 40, 50, 55, 52, 50, 47, 48, 55, 66, 60], builds={STOOL: 1.0},
                        dealers=0.0, regulars=0.0, goods={}, options={})}
 AHEAD, START, OPEN = (10, 20), 4, 2
+PLANNED_ON, PLAN_AGAIN = (12, 1), (4, 7, 10)
 PRICES = {STOOL: 390.00}
 GEAR = {}
 SERIALS = serial_number = None      # a stool has no number of its own

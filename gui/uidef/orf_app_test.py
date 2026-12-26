@@ -94,13 +94,13 @@ for name, sql in views.items():
         columns = [d[0].split(".")[-1] for d in cur.description]
         if name in lists and columns != [c[0] for c in lists[name]["cols"]]:
             wrong.append(f"{name} has the columns {columns}")
-        if not answers[name] and name != "C_INVOICE":       # on the first day no boat is waiting for its invoice
+        if not answers[name] and name not in ("C_DELIVER", "C_INVOICE"):       # on the first day no finished boat waits to be sent, or for its invoice
             wrong.append(f"{name} is empty")
     except sqlite3.Error as e:
         wrong.append(f"{name}: {e}")
 check(not wrong, f"{len(lists)} lists and reports, and {len(CHOICES)} boxes with choices, all with rows and with captions for their columns", wrong)
 profit = {r[1]: r for r in answers["R_PROFIT"]}
-check(profit["PROFIT"][2] == norm(378616.28) and profit["PROFIT"][3] == "0.00", "the report's profit is the one in BOOKS.md: 378,616.28", profit["PROFIT"])
+check(profit["PROFIT"][2] == norm(380660.52) and profit["PROFIT"][3] == "0.00", "the report's profit is the one in BOOKS.md: 380,660.52", profit["PROFIT"])
 owns = {r[1]: float(r[4]) for r in answers["R_OWNS"]}
 check(abs(owns["EVERYTHING WE OWN"] - owns["EVERYTHING WE OWE"] - owns["WHAT IS LEFT FOR THE OWNERS"]) < 0.005, "what we own is what we owe and the owners' share")
 check(len({r[0] for r in answers["C_CUSTOMERS"]}) == len(answers["C_CUSTOMERS"]) == len({tuple(r[1:]) for r in answers["C_CUSTOMERS"]}), "no two customers look the same in the order form")

@@ -1,4 +1,4 @@
-"""The 40 tables every company in the kit has, in our own plain names: parts, building, stock, buying, selling, people, the books.
+"""The 42 tables every company in the kit has, in our own plain names: parts, building, stock, buying, selling, people, the books.
 
 A company starts from a copy, for_company(), puts its own words where a description should name what it makes, and adds the
 tables and fields only it needs. A new table has a place, because the feeds load them in this order: what a table points at first.
@@ -105,6 +105,16 @@ add_table("ORDER_LINES", "SD", "transaction", "The lines of an order", ["SALESOR
 add_table("INVOICES", "SD", "transaction", "Invoices: what we ask a customer to pay, one for a whole order", ["INVOICE"], [
     ("INVOICE", "C10", "Invoice, and its number in the journal"), ("SALESORDER", "C10", "The order it bills"), ("DAY", "D", "Day it was sent"),
     ("TAX", "N15.2", "Sales tax charged")], [(["SALESORDER"], "ORDERS", ["SALESORDER"])])
+
+# ---- the plan: how many we think customers will want, and how many bases we make for them ahead of their orders
+add_table("FORECASTS", "PP", "transaction", "Forecasts: each time the planner made a guess for the months ahead", ["FORECAST"], [
+    ("FORECAST", "C6", "Forecast"), ("MADE_ON", "D", "Day it was made"), ("FIRST_DAY", "D", "First day it plans; the next forecast takes over on its own first day"),
+    ("BASIS", "C60", "What the guess rests on")])
+add_table("FORECAST_LINES", "PP", "transaction", "The lines of a forecast: one part, one month", ["FORECAST", "PART", "PLANT", "FOR_MONTH"], [
+    ("FORECAST", "C6", "Forecast"), ("PART", "C40", "What we make to stock"), ("PLANT", "C4", "Plant"),
+    ("FOR_MONTH", "D", "First day of the month it is about"), ("WANTED", "I", "Products made from it that customers will want that month"),
+    ("TO_MAKE", "I", "How many of it to start that month")],
+    [(["FORECAST"], "FORECASTS", ["FORECAST"]), (["PART", "PLANT"], "STOCK", ["PART", "PLANT"])])
 
 # ---- production
 add_table("ERGS", "PP", "master", "Ergs: places where a crew turns inputs into an output", ["ERG"], [

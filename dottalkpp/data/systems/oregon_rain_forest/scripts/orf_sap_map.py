@@ -90,6 +90,10 @@ NAMES = {
     "BOM_LINES": ("what a BOM is made of, each line with the step that takes it in: SAP's bill of material items", {
         "BOM": "STPO.STLNR", "LINE": "STPO.POSNR", "PART": "STPO.IDNRK", "QTY": "STPO.MENGE", "OFFCUT": "STPO.AUSCH",
         "STEP": "PLMZ, component allocation"}),
+    "FORECASTS": ("each guess the planner made for the months ahead: SAP's planned independent requirements, the header", {
+        "FORECAST": "PBIM.VERSB, version", "MADE_ON": "(ours)", "FIRST_DAY": "(ours)", "BASIS": "(ours)"}),
+    "FORECAST_LINES": ("its lines, one for a hull and a month: SAP's planned independent requirements, the schedule", {
+        "FORECAST": "PBIM.VERSB", "PART": "PBIM.MATNR", "PLANT": "PBIM.WERKS", "FOR_MONTH": "PBED.PDATU", "WANTED": "PBED.PLNMG", "TO_MAKE": "PLAF.GSMNG, planned orders, added up by month"}),
     "RUNS": ("one job in the shop: SAP's production order, three tables in one", {
         "RUN": "AUFK.AUFNR", "BOM": "AFKO.PLNNR and AFKO.STLNR", "QTY": "AFKO.GAMNG and AFPO.PSMNG", "OPENED": "AUFK.ERDAT",
         "START_DAY": "AFKO.GSTRP", "DUE_DAY": "AFKO.GLTRP", "SALESORDER": "AFPO.KDAUF", "ORDERLINE": "AFPO.KDPOS"}),

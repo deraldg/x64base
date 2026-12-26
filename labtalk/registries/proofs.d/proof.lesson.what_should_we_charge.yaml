@@ -11,6 +11,6 @@ notes: 'Linux cloud container, Python 3.13, 2026-12-26 UTC: five price and cost 
   company checks on the year when every trailer loses money. It would be false if a trailer line differed from quantity times price
   or cost, or if the boat line moved. One test was made to fail by removing the line that sets the cost.
   Rerun the same day on the year with all six kinds of boat: 81 trailers instead of 78, 3 of 3 tests
-  (20261226_boat_lessons_six_boats_cloud.txt). NOT covered: Windows, the x64 tables or SQLSEL, what customers would do at another price (the data
+  (20261226_boat_lessons_six_boats_cloud.txt), and again on the year with a forecast (20261226_boat_lessons_forecast_cloud.txt). NOT covered: Windows, the x64 tables or SQLSEL, what customers would do at another price (the data
   assumes the same demand at every price), and whether anyone learns from the lesson. Program, tests and
   runs by Claude (Anthropic, member.ai.claude).'

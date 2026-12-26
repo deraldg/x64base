@@ -1,7 +1,7 @@
 # Oregon Rain Forest LLC: the company plan
 
     status   : review-needed, a dated copy
-    copied   : 2026-12-26 UTC, from the plan page on claude.ai (revision 151)
+    copied   : 2026-12-26 UTC, from the plan page on claude.ai (revision 159)
     original : https://claude.ai/artifact/TbmRRCxwEjvHDyNYD5pCXA (opens only for its owner)
     ideas and decisions: Derald. Text and estimates: Claude (Anthropic). Others: "Who found what", at the end
 
@@ -223,7 +223,7 @@ The freshwater build swaps one line, the kit, and costs $8,513. The motor and tr
 
 ### Jet sled, complete: $10,008
 
-This list and the two after it are first estimates for step 5.
+This list and the two after it are estimates, and are in the data since step 5.
 
 | Part | Quantity | Unit | Price |
 | --- | --- | --- | --- |
@@ -324,7 +324,7 @@ Medford and Portland each count their own stock. These made parts are on the she
 | Freshwater kit | 6 | 4 | 5 at a time |
 | Saltwater kit | none | 4 | 5 at a time |
 
-Bought parts start with enough for the supplier's lead time and four more weeks. After that, each plant orders once a week. The jet sled's hulls and the wood are added in step 5.
+Bought parts start with enough for the supplier's lead time and four more weeks. After that, each plant orders once a week. The jet sled's hulls start at 8 in Portland. The wood and brass for a wooden boat are bought for that one order.
 
 ## The Erg
 
@@ -532,7 +532,7 @@ Each column is one boat's year of requested deliveries and adds to 100%.
 
 Customers want 35 aluminum boats in May but only 5 in November, while the welders can do about 19 hulls a month. The answer is to weld bare hulls to stock in the slow months and finish each boat to order.
 
-At a steady pace Medford welds about 12 hulls a month and Portland about 6. To keep up with spring, Medford needs about 32 hulls on hand on January 1 and Portland about 12. The company must guess in fall which hulls spring will want. That is the main planning lesson.
+At a steady pace Medford welds about 12 hulls a month and Portland about 6. To keep up with spring, Medford needs about 32 hulls on hand on January 1 and Portland about 12. The company must guess in fall which hulls spring will want. That is the main planning lesson. In the data the first guess is last year's sales, made in November and made again in April, July and October. For 2025 it expected 51 lake boats, and customers wanted 60, so lake boats ran late in summer.
 
 | Production run | Runs a year | Made |
 | --- | --- | --- |
@@ -582,7 +582,7 @@ The 55 tables can hold most of this company as they are, including two plants an
 | Options listed under their boat | VBAP field UEPOS | First |
 | Hull numbers | Serial number tables SER01, SER05 and OBJK | First |
 | Channels and places of sale | VBAK field VKBUR, name tables TVTWT and TVKBT | First |
-| Monthly forecast for hulls | Tables PBIM and PBED | First |
+| Monthly forecast for hulls | Tables PBIM and PBED. Ours are FORECASTS and FORECAST\_LINES | First |
 | Planned offcuts | STPO field AUSCH | First |
 | Price per 100 on a purchase order | EKPO field PEINH | First |
 | Unit on production order parts | RESB field MEINS | First |
@@ -679,7 +679,7 @@ Three things get simpler:
 
 ### Customers and sales: the name list
 
-Nine tables of ours take the place of 20 with SAP's names. In progress.
+Nine tables of ours take the place of 20 with SAP's names. Done.
 
 | Our table | What it holds | In SAP |
 | --- | --- | --- |
@@ -698,9 +698,40 @@ Nine tables of ours take the place of 20 with SAP's names. In progress.
 - SAP's document flow, VBFA, writes down which paper followed which. Here every paper names the order, so nobody has to.
 - "Who has hull number X?" is HULLS, its run, the run's order, the customer.
 
+### The books: the name list
+
+Four tables of ours take the place of six with SAP's names. Done.
+
+| Our table | What it holds | In SAP |
+| --- | --- | --- |
+| ACCOUNTS | each account: its number, a plain name, and its kind (what we own, what we owe, the owners' share, income, cost, or hours inside the shop) | SKA1, SKAT, SKB1 |
+| COSTCENTERS | each part of the company that costs money, and the job that answers for it | CSKS |
+| ENTRIES | one event in the books: its day, its kind, the paper it came from, and what wrote it | BKPF |
+| ENTRY\_LINES | the lines of an entry, which add up to zero: the account and the amount, plus the part, plant, run, order, purchase, bill or cost center it is about, and the entry that settled it | ACDOCA |
+
+- An entry says in a word what happened: INVOICE, BILL, PAID, HOURS, WEAR, PAYRUN. SAP says it with two codes.
+- The day stands once, on the entry. SAP repeats the day, month, year, company, currency and document type on every line.
+- A line names the order or the bill, and those know the customer or the supplier. A customer's payment now names its order too, which it did not before.
+- Parts, plants and quantities do stand on both a move and its journal line. That is on purpose: the checks compare the shelf with the books, and they can only do that if each writes down its own.
+- Account numbers have 6 digits, the way the pay rules already write them. SAP fills them up to 10.
+
+### The company itself: the name list
+
+One table of ours takes the place of the last two with SAP's names. Done.
+
+| Our table | Holds | Our columns | SAP's tables |
+| --- | --- | --- | --- |
+| COMPANY | The company, in one row | NAME, CITY, STATE, MONEY, HULLCODE (how each of its hull numbers starts) | T001, TVKO |
+
+- There is one company and it sells as one, so SAP's sales organization needs no table.
+- No other table names the company. SAP repeats a company code on most of its tables, because one system there can hold many companies.
+- The hull code belongs to the company, so it stands here once, and the checks compare every hull number with it.
+
 ## Build order
 
 Each step adds one idea and has to pass its check before the next one starts.
+
+Steps 1 to 5 are done. All six boats have been in the data since 26 December 2026 ([pull request 1001](https://github.com/deraldg/x64base/pull/1001)), with 21 people and 13 Ergs. Step 6 waits until the code that any company could share has its own folder.
 
 | Step | What is added | Check |
 | --- | --- | --- |
@@ -709,7 +740,7 @@ Each step adds one idea and has to pass its check before the next one starts.
 | 3 | Options, deposits, hull numbers and online sales | Each boat run points to one sales order, and no hull number repeats |
 | 4 | Lake boat and bay skiff, with motors, trailers, both builds, wholesale, and seats moving from Medford to Portland | The two skiff builds differ only by the kit, and every transfer has a line out and a line in |
 | 5 | Jet sled and the two wooden boats | Each wooden boat uses one builder's plate |
-| 6 | Seasons, forecast and hulls to stock | Orders follow the season table, and no stock goes below zero |
+| 6 | Seasons, forecast and hulls to stock | Orders follow the season table, and no stock goes below zero (built 26 December 2026, waiting for Derald's review) |
 | 7 | App screens | Reports match a second database, as the bicycle set does |
 
 The new company gets its own folder and data file beside the bicycle one. The bicycle data has a recorded fingerprint for each table, and those must stay the same at every step.

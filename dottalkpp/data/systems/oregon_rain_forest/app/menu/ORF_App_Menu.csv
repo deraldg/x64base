@@ -55,7 +55,8 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 707,7,70,Parts to buy or make,,open.screen,RP_TO_BUY,What to buy or make: what is free or coming is less than orders need and we keep
 708,7,80,Parts on their way,,open.screen,RP_COMING,Parts on their way to us
 709,7,90,Late boats,,open.screen,RP_LATE,"Boats that reached their customer after the day they were wanted, or are late now"
-710,7,100,Hours by Erg,,open.screen,RP_ERGS,Hours at each Erg: planned and reported
+710,7,100,Forecast and orders,,open.screen,RP_GUESS,"The forecast of each month in 2025, beside what customers wanted. No forecast is made in the app for 2026 yet"
+711,7,110,Hours by Erg,,open.screen,RP_ERGS,Hours at each Erg: planned and reported
 8,0,80,&View,,,,
 801,8,10,&Larger text,Ctrl+=,view.text_larger,,Make the letters larger
 802,8,20,&Smaller text,Ctrl+-,view.text_smaller,,Make the letters smaller

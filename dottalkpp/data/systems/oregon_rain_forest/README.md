@@ -16,7 +16,7 @@ as it is: this bundle imports its scripts and never writes to it.
 **The sales catalog, with a picture of everything it sells:** open `catalog/index.html`.
 **The company on screen, any day of the year:** open `screens/index.html`. The shop floor in 3D, orders, shelf, money and crew. Look only; nothing is saved.
 **The app the company works with:** `.\house_app.run.ps1 boats`. Take an order, build the boat, send the invoice, get paid, and read the reports. `app/README.md` says how.
-**The company and all its tables, drawn:** open `diagrams/index.html`. Twelve sheets: structure, people, trade, and entity relationship diagrams.
+**The company and all its tables, drawn:** open `diagrams/index.html`. Thirteen sheets: structure, people, trade, and entity relationship diagrams.
 **Each boat's parts, stock and build steps:** `BUILD_SHEETS.md`.
 **Our names and SAP's:** `SAP_NAMES.md`.
 **Who works here, and how an hour becomes pay:** `PEOPLE.md`.
@@ -56,7 +56,7 @@ bags, first aid kits. It sells three ways:
 | Deposit | 30% of a boat order, paid within days. It stays a debt to the customer (account 212000) until the invoice, and no run opens before it is in |
 | Options | Anchor system, oar set, storage seat, fish box, crab pot puller. Each names the line of its boat on the order (`ORDER_LINES.FOR_LINE`) |
 | Online orders | Any day of the week. Paid in full first, then shipped by parcel with one shipping charge |
-| Hulls | Welded one at a time, at a steady pace, to stock |
+| Hulls | Welded one at a time, to stock, before anyone orders the boat. How many a month comes from the forecast |
 | Wooden boats | Built only for an order, in a fixed list of days the wood bay can have one ready, 32 workdays each. Their wood and brass are bought for that order (`STOCK.SOURCE` is `ORDER`). Each step is reported on the day it is done |
 | Seats, benches and kits | Batches of 5 or 10, to stock |
 | The truck | Medford makes the benches and storage seats for both plants. A weekly truck takes them to Portland: one move of kind `TRUCKED`, a line out and a line in |
@@ -65,7 +65,8 @@ bags, first aid kits. It sells three ways:
 | Boats | One run per boat, tied to its sales order item |
 | Hull numbers | Each finished boat gets one, 12 characters, and its run says which order the boat was built for |
 | Motors, trailers and gear | Bought and resold, never built |
-| Parts | Bought once a week against the season and the supplier's lead time |
+| Forecast | How many boats of each kind customers will want, month by month. First made in November 2024 from that year's sales, which are made up too. Made again on the first workday of April, July and October, halfway between the first guess and this year's orders |
+| Parts | Bought once a week against the forecast and the supplier's lead time |
 | Ergs | An Erg is a place where a crew turns inputs into an output, and that output is what the next Erg takes in. SAP's nearest object is the work center |
 | BOMs | A BOM says what one thing is made of. Each line names the step that takes the part in, and each step names its Erg |
 | Labor | Reported per step, charged to the run at $35 an hour. A finished run settles its variance |
@@ -77,7 +78,8 @@ bags, first aid kits. It sells three ways:
 
 The year runs forward from a counted opening stock. If a part is missing, the run waits, so a late
 delivery makes a boat late instead of stock going below zero. That gives the class a planning question.
-In this year 29 of 206 boat orders go out late. Change `OPENING_STOCK` or a credit limit and see.
+In this year 30 of 206 boat orders go out late, and 14 of them waited for a lake boat hull or a drift boat hull: last year's sales said 51 lake boats, and
+customers wanted 60. Change `last_year`, `OPENING_STOCK` or a credit limit and see.
 
 The hull number follows the federal form (33 CFR 181.25): builder code, five-character serial without I, O
 or Q, month and year built, model year. The builder code here, `0RF`, starts with a zero on purpose. It is a
@@ -93,7 +95,7 @@ prices, which is an estimate. The year sells the same number of boats at any pri
 `COMPANY` is one row: the company's name, city and state, the money it keeps its books in, and how each of its hull numbers starts. No other table names the
 company, because there is only one. SAP repeats a company code on most of its tables, since one system there can hold many companies.
 
-With it, all 41 tables have names of our own. `SAP_NAMES.md` says where each thing lives in SAP, table by table and column by column.
+With it, all 43 tables have names of our own. `SAP_NAMES.md` says where each thing lives in SAP, table by table and column by column.
 
 ## Parts and stock, in our own names
 
@@ -128,13 +130,19 @@ paying are `PURCH_LINES` (what we ordered), `MOVES` (what came) and `BILL_LINES`
 | `BOMS` | Each BOM: what it makes, in which plant, version, first day it may be used |
 | `BOM_LINES` | What it is made of: part, quantity for one, offcuts, and the step that takes it in |
 | `BOM_STEPS` | Its steps, from Erg to Erg: the work, the minutes, and what each hands on |
+| `FORECASTS` | Each time the planner guessed what customers will want: the day, the first month it covers, and what the guess was based on |
+| `FORECAST_LINES` | Its lines, one for a hull and a month: how many boats we expect customers to want, and how many hulls to start |
 | `RUNS` | One job in the shop: which BOM, how many, when, for which sales order line |
 | `RUN_STEPS` | The run's steps, and what was reported when each was done |
 | `RUN_PARTS` | The parts set aside for the run |
 
 Each fact is stored once. How much of a part was used is the sum of the run's moves, and a part's unit is on
 the part. Spots, hours open, skills and tools are estimates. The year does not plan around spots: the check script
-shows how full each Erg gets. The fullest is final assembly in Portland, at 91% in March. Whether that is what makes boats late is a question for a class.
+shows how full each Erg gets. The fullest is final assembly in Portland, at 104% in March. It can pass 100% because all the hours of a boat are counted on the day it is
+finished, and some of March's boats were begun in February. Whether that is what makes boats late is a question for a class.
+
+The forecast in force in a month is the latest one that had begun. `R_GUESS`, a report in the app, puts it beside what customers wanted. A forecast is kept when a new
+one is made, so anyone can see later what we thought at the time.
 
 Ask a BOM (after the year is generated; `DB` is `y2025/sqlite/s4style_erp.sqlite`):
 
@@ -220,11 +228,11 @@ Code that knows nothing about boats is not here. It is in `../company_kit`, for 
 | Script | Does |
 |---|---|
 | `orf_company.py` | The facts: parts, work steps, prices, seasons, suppliers, customers |
-| `orf_schema.py` | All 41 tables, in our own names: the kit's 40, with a boat builder's words, and `HULLS` |
+| `orf_schema.py` | All 43 tables, in our own names: the kit's 42, with a boat builder's words, and `HULLS` |
 | `generate_orf.py` | Runs the year and writes the SQLite file. The work is in the kit's `generate.py` |
 | `orf_people.py` | The facts about people: jobs, skills, rates, vacations, and the insurance we pay for them. The 2025 taxes, with their sources, and the rules that turn hours into pay are in the kit |
 | `orf_payslip.py` | Shows a pay slip to someone who may see it, and who built a boat; writes `PEOPLE.md` |
-| `orf_checks.py` | 101 checks: 18 from the bicycle version (4 adapted), 71 for the boat builder and 12 for people and pay |
+| `orf_checks.py` | 104 checks: 18 from the bicycle version (4 adapted), 74 for the boat builder and 12 for people and pay |
 | `orf_loop.py`, `orf_loop_test.py` | Runs the company one step at a time, and the tests of that |
 | `orf_bom.py` | The BOM as an object: cost, weight, what to make and buy, where a part is used |
 | `orf_sap_map.py` | Reads SAP's tables from ours, so checks written for SAP's names still run, and writes `SAP_NAMES.md` |
@@ -272,12 +280,12 @@ committed. The same seed gives the same rows: `scripts/orf_record.py` compares t
 
 ## What was run
 
-On Linux (cloud container, GCC build of the engine), 2026-12-26: 101 of 101 checks, also with twenty other
-seeds; all 41 tables loaded; 62 of 62 SQLSEL answers about the company and 42 of 42 about the books match SQLite (`recorded/`).
+On Linux (cloud container, GCC build of the engine), 2026-12-26: 104 of 104 checks, also with twenty other
+seeds; all 43 tables loaded; 64 of 64 SQLSEL answers about the company and 42 of 42 about the books match SQLite (`recorded/`).
 The tables were built with their CDX and LMDB indexes. Rows and indexes together load in about a second.
 The bicycle version's 55 table fingerprints were rebuilt and are unchanged.
 
-The loop: 69 of 69 tests, with all 41 tables the same in x64base and SQLite after two boats.
+The loop: 69 of 69 tests, with all 43 tables the same in x64base and SQLite after two boats.
 
 On Windows, Derald ran `run_orf.ps1` three times. The last, on 2026-12-26, was with every table under our own names and three boats: 100 of 100 checks,
 12 of 12 for pay, 20 of 20 for the books, the same rows as the recorded year, the tables built in 9.5 seconds, and 62 of 62 and 42 of 42 answers the same as SQLite.
@@ -304,7 +312,9 @@ used them. Each source and its finder: "Who found what" in the build history.
 - An order is worth the same to the credit check whenever it is due, and nobody can overrule a block.
 - Medford's truck is not costed. A transfer moves stock value from one plant to the other and nothing else.
 - Bottom coating, an option in the plan, is work on the boat itself and is left out so far.
-- The forecast tables and the screens that do the work follow in steps 6 and 7.
+- Nothing plans 2026 yet: the last forecast ends in December 2025, and the app and the loop cannot make a new one.
+- Only hulls are forecast. Seats, benches and kits are made when the shelf runs low, and parts are bought to match.
+- The forecast knows last year and this year's orders. It knows nothing of the weather, the price of gas or a rival's sale.
 - Not yet in `labtalk/registries/test_schemas.yaml`: that row measures the built DBF files, so it follows
   the owner's first Windows build and keep decision.
 

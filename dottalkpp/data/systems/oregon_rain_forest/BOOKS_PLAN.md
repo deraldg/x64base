@@ -5,7 +5,7 @@ The books as they stand: `BOOKS.md`. Everything here is for a fictional shop of 
 pay of people (section 2) is in the data so far. **Not affiliated with or endorsed by SAP SE.** This is not tax advice.
 
 The sums below use the year with the researched prices and three boats (build history, sections 15 to 20). They are kept as they were worked out.
-**Since then all six boats are in the year, and it earns $378,616** (build history, section 28). `BOOKS.md` always has today's figures.
+**Since then all six boats are in the year, and it earns $380,661** (build history, sections 28 and 33). `BOOKS.md` always has today's figures.
 
 The books balance, and every number leads back to its entries. But they are a list of what the generator
 does, and it leaves out things every real shop has. So the profit, $231,465 with three boats, is not one to trust yet.
