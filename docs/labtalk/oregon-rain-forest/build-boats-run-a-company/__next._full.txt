@@ -1,0 +1,410 @@
+1:"$Sreact.fragment"
+2:I[62474,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"ThemeToggle"]
+3:I[62319,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"Navbar"]
+4:I[39756,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"default"]
+5:I[37457,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"default"]
+11:I[68027,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"default",1]
+:HL["/_next/static/chunks/3qmj_d3qph72u.css","style"]
+:HL["/_next/static/media/70bc3e132a0a741e-s.p.3t6q91iet4nsy.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/_next/static/media/83afe278b6a6bb3c-s.p.27fa3ydrbgk29.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+0:{"P":null,"c":["","docs","labtalk","oregon-rain-forest","build-boats-run-a-company",""],"q":"","i":false,"f":[[["",{"children":["docs",{"children":[["slug","labtalk/oregon-rain-forest/build-boats-run-a-company","c",null],{"children":["__PAGE__",{}]}]}]},"$undefined","$undefined",16],[["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/3qmj_d3qph72u.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/_next/static/chunks/1bizqxt0j2t1t.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/14mumt5_n0xhi.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"en","suppressHydrationWarning":true,"className":"inter_5901b7c6-module__ec5Qua__variable jetbrains_mono_eaae45be-module__q-fJ7q__variable","children":["$","body",null,{"className":"min-h-screen","children":[["$","script",null,{"dangerouslySetInnerHTML":{"__html":"(function(){try{var t=localStorage.getItem('theme')||'light';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();"}}],null,["$","div",null,{"className":"flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-b border-border bg-card/40 px-4 py-1.5 text-center text-xs text-muted","children":[["$","$L2",null,{}],["$","span",null,{"className":"font-mono text-brand","children":["WEBSITE ",["$","span",null,{"className":"uppercase","children":"beta"}]," ","1.a"]}]," · ",["$","span",null,{"className":"font-mono","children":["engine ","beta 1.e"]}]," · ",["$","span",null,{"className":"text-fg","children":"AI-assisted, source-reviewed documentation"}]," · ","Full-stack docs reconciled ","2026-12-19",null]}],["$","$L3",null,{}],["$","main",null,{"className":"mx-auto w-full max-w-6xl px-4 py-10","data-pagefind-body":true,"children":["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","div",null,{"className":"space-y-6","children":[["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"Page not found"}],["$","p",null,{"className":"text-muted","children":"The page you requested does not exist (or hasn’t been published yet)."}],["$","a",null,{"className":"inline-flex rounded-2xl border border-border bg-bg/30 px-4 py-2 text-sm font-semibold hover:bg-bg/40","href":"/?v=5e2e614d6954","children":"Back to home"}]]}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}],["$","footer",null,{"className":"border-t border-border bg-bg/40","children":["$","div",null,{"className":"mx-auto w-full max-w-6xl px-4 py-10","children":[["$","div",null,{"className":"flex flex-col gap-6 md:flex-row md:items-start md:justify-between","children":[["$","div",null,{"className":"max-w-xl","children":[["$","div",null,{"className":"font-semibold","children":"x64base"}],["$","p",null,{"className":"mt-2 text-sm text-muted","children":"A modern 64-bit research evolution of the xBase lineage. Born in 1993. Reimagined for 2026."}],["$","div",null,{"className":"mt-4 flex flex-wrap gap-4 text-xs","children":[["$","a",null,{"href":"https://github.com/deraldg/x64base","target":"_blank","rel":"noreferrer","className":"text-muted hover:text-fg","children":"GitHub: x64base"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dev/selfdoc-website-publication/?v=5e2e614d6954","children":"SelfDoc → Website"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/downloads/?v=5e2e614d6954","children":"Downloads"}]]}],["$","div",null,{"className":"mt-4","children":[["$","div",null,{"className":"text-xs font-semibold uppercase tracking-wide text-muted","children":"Credits & Contributors"}],["$","div",null,{"className":"mt-2 flex flex-wrap gap-4 text-xs","children":[["$","a",null,{"className":"text-muted hover:text-fg","href":"/about/contributors/?v=5e2e614d6954","children":"Contributors"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dev/third-party-acknowledgements/?v=5e2e614d6954","children":"Third-party credits"}]]}]]}]]}],["$","div",null,{"className":"grid grid-cols-2 gap-3 text-sm","children":[["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/?v=5e2e614d6954","children":"Documentation"}],"$L6","$L7","$L8","$L9","$La"]}]]}],"$Lb"]}]}]]}]}]]}],{"children":["$Lc",{"children":["$Ld",{"children":["$Le",{},null,false,null]},null,false,"$@f"]},null,false,"$@f"]},null,false,null],"$L10",false]],"m":"$undefined","G":["$11",["$L12"]],"S":true,"h":null,"s":"$undefined","l":"$undefined","p":"$undefined","d":"$undefined","b":"-qfZZyxZDQEv-sbSV2iyD"}
+13:I[1922,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"ReleaseStamp"]
+14:I[6463,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"VisitorCount"]
+16:I[97367,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+17:"$Sreact.suspense"
+1a:I[97367,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"ViewportBoundary"]
+1c:I[97367,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"MetadataBoundary"]
+6:["$","a",null,{"className":"text-muted hover:text-fg","href":"/products/?v=5e2e614d6954","children":"Products"}]
+7:["$","a",null,{"className":"text-muted hover:text-fg","href":"/downloads/?v=5e2e614d6954","children":"Downloads"}]
+8:["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dev/coined-vocabulary-index/?v=5e2e614d6954","children":"Glossary"}]
+9:["$","a",null,{"className":"text-muted hover:text-fg","href":"/news/?v=5e2e614d6954","children":"News"}]
+a:["$","a",null,{"className":"text-muted hover:text-fg","href":"/contact/?v=5e2e614d6954","children":"Contact"}]
+b:["$","div",null,{"className":"mt-8 flex flex-col gap-3 border-t border-border pt-6 text-xs text-muted md:flex-row md:items-center md:justify-between","children":[["$","span",null,{"children":["© 1993–2026 Derald R Grimwood Jr. Dual-licensed: GPLv3, or a ",["$","a",null,{"href":"/licensing","className":"hover:text-fg hover:underline","children":"commercial license"}],". ",["$","a",null,{"href":"/about/legal","className":"hover:text-fg hover:underline","children":"Legal, warranty & trademarks"}],"."]}],["$","span",null,{"className":"flex flex-wrap items-center gap-x-3 gap-y-1","children":[["$","span",null,{"className":"font-mono","children":"DBF_64 • FPT64 • Indexing • Education-first"}],["$","$L13",null,{}],["$","$L14",null,{}]]}]]}]
+c:["$","$1","c",{"children":[null,["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}]
+d:["$","$1","c",{"children":[null,["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}]
+e:["$","$1","c",{"children":["$L15",[["$","script","script-0",{"src":"/_next/static/chunks/3xuq_c5klwj32.js","async":true,"nonce":"$undefined"}]],["$","$L16",null,{"children":["$","$17",null,{"name":"Next.MetadataOutlet","children":"$@18"}]}]]}]
+19:[]
+f:"$W19"
+10:["$","$1","h",{"children":[null,["$","$L1a",null,{"children":"$L1b"}],["$","div",null,{"hidden":true,"children":["$","$L1c",null,{"children":["$","$17",null,{"name":"Next.Metadata","children":"$L1d"}]}]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}]
+12:["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/3qmj_d3qph72u.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]
+1e:I[87771,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js","/_next/static/chunks/3xuq_c5klwj32.js"],"Sidebar"]
+15:["$","div",null,{"className":"flex gap-8","children":[["$","$L1e",null,{"groups":[{"label":"Getting Started","items":[{"label":"Overview","href":"/docs/getting-started/overview"},{"label":"Installation","href":"/docs/getting-started/installation"},{"label":"Quickstart","href":"/docs/getting-started/quickstart"},{"label":"Android (Termux)","href":"/docs/getting-started/android"},{"label":"User Manual","href":"/docs/getting-started/user-manual"},{"label":"FAQ","href":"/docs/getting-started/faq"}]},{"label":"x64base Engine","items":[{"label":"Architecture","href":"/docs/engine/architecture"},{"label":"Engine Specifications","href":"/docs/engine/specifications"},{"label":"Proven Capabilities","href":"/docs/engine/proven-capabilities"},{"label":"ACID and the Glass-Box Engine","href":"/docs/engine/acid-and-glass-box"},{"label":"Runtime Footprint","href":"/docs/engine/runtime-footprint"},{"label":"xBase Ecosystem Context","href":"/docs/engine/xbase-ecosystem-context"},{"label":"Ecosystem Feature Comparison","href":"/docs/engine/ecosystem-feature-comparison"},{"label":"x64 Capacity Math","href":"/docs/engine/x64-capacity-math"},{"label":"DBF Flavors and Index Defaults","href":"/docs/engine/dbf-flavors-and-indexes"},{"label":"DBF_64 Specification","href":"/docs/engine/dbf-64-specification"},{"label":"FPT64 Memo Format","href":"/docs/engine/fpt64-memo-format"},{"label":"The xBase Family","href":"/docs/engine/xbase-family"},{"label":"Memo File History","href":"/docs/engine/memo-file-history"},{"label":"FoxPro SQL and SET RELATION","href":"/docs/engine/foxpro-sql-history"},{"label":"RAM DBF and VDISK","href":"/docs/engine/ram-dbf-vdisk"},{"label":"Workspaces","href":"/docs/engine/workspaces"},{"label":"In-Memory Databases","href":"/docs/engine/in-memory-databases"},{"label":"Indexing Rules","href":"/docs/engine/indexing-rules"},{"label":"CDX and LMDB Indexing","href":"/docs/engine/cdx-lmdb-indexing"},{"label":"Pinocchio Benchmarks","href":"/docs/engine/pinocchio-benchmarks"},{"label":"Android Milestone","href":"/docs/engine/android-native-milestone"},{"label":"Regression & Proof Testing","href":"/docs/engine/regression-and-proof-testing"},{"label":"Engine Feature Crosswalk","href":"/docs/engine/feature-crosswalk"},{"label":"DBMS and RDBMS","href":"/docs/engine/rdbms"},{"label":"Primary Keys","href":"/docs/engine/primary-keys"},{"label":"SQLsel and SQL Conformance","href":"/docs/engine/sqlsel-and-sql-conformance"},{"label":"Error Codes","href":"/docs/engine/error-codes"},{"label":"Messaging & Localization","href":"/docs/engine/messaging-and-localization"},{"label":"Identity, Authentication & RBAC","href":"/docs/engine/identity-security"},{"label":"API Reference","href":"/docs/engine/api-reference"},{"label":"Python Integration","href":"/docs/engine/python-integration"}]},{"label":"DotTalk++","items":[{"label":"Language Guide","href":"/docs/dottalk/language-guide"},{"label":"DotScript Language Guide","href":"/docs/dottalk/dotscript-language-guide"},{"label":"SET Family","href":"/docs/dottalk/set-family"},{"label":"SET: Output and Session","href":"/docs/dottalk/set-output-and-session"},{"label":"SET: Data and Editing","href":"/docs/dottalk/set-data-and-editing"},{"label":"SET: Paths","href":"/docs/dottalk/set-paths"},{"label":"SET: Filters and Relations","href":"/docs/dottalk/set-filters-and-relations"},{"label":"SET: Formatting","href":"/docs/dottalk/set-formatting"},{"label":"SET: Control and Diagnostics","href":"/docs/dottalk/set-control-and-diagnostics"},{"label":"Command Families","href":"/docs/dottalk/command-families"},{"label":"Data Mutators","href":"/docs/dottalk/data-mutators"},{"label":"Syntax","href":"/docs/dottalk/syntax"},{"label":"REPL","href":"/docs/dottalk/repl"},{"label":"Command Catalog","href":"/docs/dottalk/command-catalog"},{"label":"Command Reference","href":"/docs/dottalk/command-reference"},{"label":"Function Catalog","href":"/docs/dottalk/function-catalog"},{"label":"BBS: Long Messages in Parts","href":"/docs/dottalk/bbs-message-parts"},{"label":"Examples","href":"/docs/dottalk/examples"},{"label":"Curriculum","href":"/docs/dottalk/curriculum"}]},{"label":"DotTalk++ Workbench","items":[{"label":"TupTalk","href":"/docs/talk-family/tuptalk"},{"label":"TableTalk","href":"/docs/talk-family/tabletalk"},{"label":"RelTalk","href":"/docs/talk-family/reltalk"},{"label":"SQLsel","href":"/docs/talk-family/sqlsel"},{"label":"Parallel GUI/TUI","href":"/docs/talk-family/parallel-gui-tui"},{"label":"Arctic TUI","href":"/docs/talk-family/arctic"}]},{"label":"Laboratory Campus","items":[{"label":"Academic Start Here","href":"/docs/labtalk/academic-start"},{"label":"STEM: Where We Could Fill a Need","href":"/docs/labtalk/stem"},{"label":"Overview","href":"/docs/labtalk/overview"},{"label":"AI Portal — Alpha/Experimental","href":"/docs/labtalk/ai-portal"},{"label":"AI Agent Sync -- Snapshot","href":"/docs/labtalk/agent-sync"},{"label":"Current Tasks & Projects","href":"/docs/labtalk/current-work"},{"label":"Cases and Storyboard","href":"/docs/labtalk/cases-storyboard"},{"label":"Database Evolution Path","href":"/docs/labtalk/database-evolution"},{"label":"Education Features","href":"/docs/labtalk/education-features"},{"label":"Lesson Platform","href":"/docs/labtalk/lessons"},{"label":"LMS Communications Lane","href":"/docs/labtalk/lms-integration-lane"},{"label":"Student Lessons","href":"/docs/labtalk/student-lessons"},{"label":"Oregon Rain Forest: Run a Boat Company","href":"/docs/labtalk/oregon-rain-forest"},{"label":"Module: Build Boats, Run a Company","href":"/docs/labtalk/oregon-rain-forest/build-boats-run-a-company"},{"label":"Guided Lesson: Records, Fields, Tables","href":"/docs/labtalk/lesson-records-fields-tables"},{"label":"Career Lessons","href":"/docs/labtalk/career-lessons"},{"label":"Suggest a Lesson","href":"/docs/labtalk/suggest-a-lesson"},{"label":"Runtime Evidence Gallery","href":"/docs/labtalk/runtime-evidence"},{"label":"SelfDoc Lane Diagrams","href":"/docs/labtalk/selfdoc-lane"},{"label":"Non-Profit Guide","href":"/docs/labtalk/non-profit-guide"},{"label":"Examples","href":"/docs/labtalk/examples"},{"label":"Academic Positioning","href":"/docs/labtalk/academic-positioning"}]},{"label":"Developer Resources","items":[{"label":"Development Environment (x64de)","href":"/docs/dev/x64de"},{"label":"Current Project Truth","href":"/docs/dev/project-truth"},{"label":"Recursive Co-development","href":"/docs/dev/recursive-co-development"},{"label":"Current Work Lanes","href":"/docs/dev/current-lanes"},{"label":"Roadmap","href":"/docs/dev/roadmap"},{"label":"Developer Manual (Assembled)","href":"/docs/dev/developer-manual"},{"label":"How the Manual Assembles Itself","href":"/docs/dev/manual-assembly"},{"label":"Documentation Progress","href":"/docs/dev/documentation-progress"},{"label":"Full-stack Documentation Push","href":"/docs/dev/full-stack-documentation-push"},{"label":"Site Improvement Plan","href":"/docs/dev/site-improvement-plan"},{"label":"Important Documents","href":"/docs/dev/important-documents"},{"label":"Website Documentation Matrix","href":"/docs/dev/website-documentation-matrix"},{"label":"Coined Vocabulary (Glossary)","href":"/docs/dev/coined-vocabulary"},{"label":"Vocabulary Index (all terms)","href":"/docs/dev/coined-vocabulary-index"},{"label":"Historical Source Lineage","href":"/docs/dev/historical-source-lineage"},{"label":"Historical Family Tree","href":"/docs/dev/historical-family-tree"},{"label":"Historical Source Files","href":"/docs/dev/historical-source-files"},{"label":"Application UI DSL Lane","href":"/docs/dev/application-ui-dsl-lane"},{"label":"Developer Profile","href":"/docs/dev/developer-profile"},{"label":"Developer Handbook","href":"/docs/dev/developer-handbook"},{"label":"SelfDoc Website Publication","href":"/docs/dev/selfdoc-website-publication"},{"label":"Public Site Architecture","href":"/docs/dev/public-site-architecture"},{"label":"SelfDoc Feed Pipeline","href":"/docs/dev/selfdoc-feed-pipeline"},{"label":"HELP / Message / SelfDoc DFD","href":"/docs/dev/help-message-selfdoc-dfd"},{"label":"Onboarding Guide","href":"/docs/dev/onboarding-guide"},{"label":"Naming Conventions","href":"/docs/dev/naming-conventions"},{"label":"Coding Standards","href":"/docs/dev/coding-standards"},{"label":"Contribution Guide","href":"/docs/dev/contribution-guide"}]}]}],"$L1f"]}]
+20:T5f75,<p>Part of <a href="/docs/labtalk/oregon-rain-forest/">Oregon Rain Forest</a>, a fictional teaching company. Source: <a href="https://github.com/deraldg/x64base/blob/development/labtalk/lessons/student/build_boats_run_a_company_v0.md">build_boats_run_a_company_v0.md</a>.</p>
+<p>Status: draft
+Audience: student, self-learner, instructor
+Registry ID: lesson.student.build_boats_run_a_company</p>
+<h2 id="purpose"><a class="no-underline" href="#purpose">Purpose</a></h2>
+<p>This is a learning module: ten stops through one small company, from its story to its books. You will see
+how it is organized, take a boat apart, sell one, build it, get paid, and follow the money. At the end you give the owners
+one piece of advice, and show the numbers behind it.</p>
+<p>The question behind every stop: <strong>why does a company need a database at all?</strong> The project owner's answer:</p>
+<blockquote>
+<p>"the reasons we have have databases and erp systems in the first place, to build thriving business
+that support workers and investors that make products of value for the community at large."</p>
+<p>-- Derald, 2026-12-25</p>
+</blockquote>
+<p>An ERP system is that database plus the programs that keep it true: one record of orders, stock, work, people and money.</p>
+<h2 id="source-story"><a class="no-underline" href="#source-story">Source story</a></h2>
+<p>The company is Oregon Rain Forest LLC. It builds small boats for Oregon's rivers, lakes and bays, with an office in Bend and
+plants in Medford and Portland. <strong>It is fictional, and so are its people, customers and suppliers.</strong> So is PSAP, the firm in
+Eugene that runs its ERP system. Its prices, hours and volumes are estimates. Not affiliated with or endorsed by SAP SE.</p>
+<h2 id="the-ten-stops"><a class="no-underline" href="#the-ten-stops">The ten stops</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Stop</th><th>You find out</th><th>The fundamental idea</th></tr></thead><tbody><tr><td>1. The company</td><td>what it sells, and to whom</td><td>one fact, many readers</td></tr><tr><td>2. The people</td><td>who answers to whom</td><td>a tree</td></tr><tr><td>3. The recipe</td><td>what a boat is made of, and where</td><td>a structure inside a structure</td></tr><tr><td>4. The data</td><td>where all of this is stored</td><td>tables, keys and links</td></tr><tr><td>5. One boat</td><td>an order becomes a boat and then cash</td><td>state, and all-or-nothing changes</td></tr><tr><td>6. An hour of work</td><td>how an hour becomes pay, and who may see it</td><td>who may read what</td></tr><tr><td>7. The books</td><td>whether the company made money</td><td>two paths to one number</td></tr><tr><td>8. Two decisions</td><td>what to charge, and who holds up the boats</td><td>a cause is not a coincidence</td></tr><tr><td>9. Other names</td><td>what a big ERP system calls these things</td><td>a map between two models</td></tr><tr><td>10. Your advice</td><td>what you would change, and who pays for it</td><td>evidence</td></tr></tbody></table>
+<p>Stops 1 to 5 build on each other. After that, take 6 to 9 in any order. Allow about four hours in all, in two or three
+sittings. That is an estimate: nobody has timed it.</p>
+<h2 id="apps-data-and-safety"><a class="no-underline" href="#apps-data-and-safety">Apps, data and safety</a></h2>
+<ul>
+<li>Python 3. Nothing else to install, and no internet needed.</li>
+<li>DotTalk++, the command program of x64base, for the second half of stop 4. Without it you can still do the rest.</li>
+<li>Data: one invented business year, 2025, and in stop 5 the first days of 2026.</li>
+</ul>
+<p><strong>Safety.</strong> The year is made on your own computer, in a folder that git ignores. Stop 5 is the first one that changes
+data, and it changes only your copy, <code>y2025/my_company.sqlite</code>. If anything goes wrong, do the setup again.</p>
+<h2 id="setup"><a class="no-underline" href="#setup">Setup</a></h2>
+<p>Open a terminal in the top folder of the project. On Windows, in PowerShell, this makes <code>python</code> mean the project's own Python:</p>
+<pre><code>Set-Alias python (Resolve-Path .venv312\Scripts\python.exe)
+</code></pre>
+<p>Then go to the company's folder. Every command in this module is typed there:</p>
+<pre><code>cd dottalkpp/data/systems/oregon_rain_forest
+</code></pre>
+<p>Make the year, and then your own copy of it:</p>
+<pre><code class="language-sh">python -I scripts/generate_orf.py --out y2025
+</code></pre>
+<pre><code class="language-sh">python -c "import shutil; shutil.copy('y2025/sqlite/s4style_erp.sqlite', 'y2025/my_company.sqlite')"
+</code></pre>
+<p>The first command prints one long line of table names and row counts. The second prints nothing.</p>
+<h2 id="student-path"><a class="no-underline" href="#student-path">Student Path</a></h2>
+<p>Keep a notebook. Each stop ends with something to write down, and stop 10 uses all of it.</p>
+<h3 id="stop-1-the-company"><a class="no-underline" href="#stop-1-the-company">Stop 1. The company</a></h3>
+<p>Open the <a href="/labtalk/oregon-rain-forest/catalog/index.html">sales catalog</a> in a browser and read it as a customer would.
+Choose the boat you would buy, and write down its price with everything you need to use it.</p>
+<p>Then read <a href="/docs/labtalk/oregon-rain-forest/">"What is here"</a> in the company's README. Three of the six boats are
+built and sold in the data. The jet sled and the two wooden boats are plans so far.</p>
+<p>The catalog takes its prices from the same file that the order desk uses. <strong>Write down:</strong> what could go wrong if each had its own price
+list?</p>
+<h3 id="stop-2-the-people-and-the-places"><a class="no-underline" href="#stop-2-the-people-and-the-places">Stop 2. The people and the places</a></h3>
+<p>Open the <a href="/labtalk/oregon-rain-forest/diagrams/index.html">drawings</a>. Look at three sheets: how the company is
+<a href="/labtalk/oregon-rain-forest/diagrams/index.html#sheet-1">put together</a>, <a href="/labtalk/oregon-rain-forest/diagrams/index.html#sheet-2">who answers to whom</a>, and who it <a href="/labtalk/oregon-rain-forest/diagrams/index.html#sheet-3">buys from and sells to</a>.</p>
+<p>Follow one line upward from Noor Tamsett, cutter and seat maker, to the general manager. A tree like this can be stored as a table in
+which each person's row names one other person. <strong>Write down:</strong> what does the top person's row say?</p>
+<h3 id="stop-3-the-recipe"><a class="no-underline" href="#stop-3-the-recipe">Stop 3. The recipe</a></h3>
+<p>A BOM, a bill of materials, says what one thing is made of and the steps that make it. Before you run this, guess what share of a drift boat's cost
+is its welded hull.</p>
+<pre><code class="language-sh">python -I scripts/orf_bom.py y2025/sqlite/s4style_erp.sqlite cost FG-DB16
+</code></pre>
+<pre><code class="language-text">  2,407.05  1 EA 16 ft drift boat hull, welded
+    113.22  1 EA Rower's seat
+    253.12  1 EA Front bench
+    248.40  60 LB Aluminum diamond plate, floor
+...
+    490.00  Labor, 14 hours: MED-COAT -> MED-FIT -> MED-CHECK
+  3,817.39  16 ft drift boat, complete, version 1, about 449 lb
+</code></pre>
+<p>The hull is a line in the boat's BOM, and it has a BOM of its own:</p>
+<pre><code class="language-sh">python -I scripts/orf_bom.py y2025/sqlite/s4style_erp.sqlite cost SF-DB16-HULL
+</code></pre>
+<pre><code class="language-text">  1,041.25  245 LB 5052 aluminum plate, hull
+...
+  1,050.00  Labor, 30 hours: MED-CUT -> MED-WELD -> MED-CHECK
+  2,407.05  16 ft drift boat hull, welded, version 1, about 305 lb
+</code></pre>
+<p><code>MED-CUT</code>, <code>MED-WELD</code> and the others are <strong>Ergs</strong>. An Erg is a place where a crew turns inputs into an output, and that output is what the
+next Erg takes in. So a boat is a chain of Ergs. The <a href="/docs/labtalk/oregon-rain-forest/build-sheets/">build sheets</a> list every
+Erg, with its tools and skills.</p>
+<p>Now ask the question the other way round. Which boats does the aluminum plate go into?</p>
+<pre><code class="language-sh">python -I scripts/orf_bom.py y2025/sqlite/s4style_erp.sqlite used RM-AL-PLATE
+</code></pre>
+<pre><code class="language-text">17 ft bay skiff hull, welded (SF-BS17-HULL, plant 1100): 385 LB
+...
+16 ft drift boat hull, welded (SF-DB16-HULL, plant 1000): 245 LB
+...
+14 ft lake boat hull, welded (SF-LB14-HULL, plant 1000): 170 LB
+</code></pre>
+<p><strong>Write down:</strong> aluminum plate goes up by 10%. What does one drift boat cost now, and which other boats change?</p>
+<h3 id="stop-4-the-data"><a class="no-underline" href="#stop-4-the-data">Stop 4. The data</a></h3>
+<p>Go back to the drawings, to <a href="/labtalk/oregon-rain-forest/diagrams/index.html#sheet-4">the heart of the data</a>. Find the table that holds the BOMs, the one that holds their lines, and the link between them.
+Then follow the links from a customer's order to a run in the shop. The other sheets hold the rest of the tables.</p>
+<p><strong>With x64base.</strong> The rest of this stop needs the year built as x64base tables. On Windows, from the top folder of the project:</p>
+<pre><code>pwsh -NoProfile -File .\dottalkpp\data\systems\oregon_rain_forest\scripts\run_orf.ps1
+.\datarun.ps1
+</code></pre>
+<p>The first line builds and checks everything. The second starts DotTalk++. Type these at its prompt, one line at a time. The first opens
+all the tables and prints a lot:</p>
+<pre><code class="language-x64base">DOTSCRIPT systems/oregon_rain_forest/y2025/scripts/open.dts
+SELECT PARTS
+SEEK FG-DB16
+DISPLAY
+SQLSEL KIND, COUNT(*), SUM(QTY), SUM(VALUE) FROM MOVES GROUP BY KIND
+SQLSEL DAY, KIND, PART, QTY, VALUE FROM MOVES WHERE RUN = '000001000100'
+SQLSEL s.WORK, s.ERG, s.MAKES FROM BOM_STEPS AS s JOIN BOMS AS b ON b.BOM = s.BOM WHERE b.PART = 'SF-DB16-HULL'
+</code></pre>
+<pre><code class="language-text">Found at 3.
+Record 3
+  PART = FG-DB16
+  NAME = 16 ft drift boat, complete
+...
+KIND | COUNT(*) | SUM(QTY) | SUM(VALUE)
+OPENING | 73 | 20483.000 | 281453.82
+USED | 3322 | -149918.750 | -1170296.39
+SHIPPED | 1957 | -5047.000 | -1685252.97
+BUILT | 463 | 961.000 | 1532470.20
+BOUGHT | 384 | 146523.000 | 1237864.00
+TRUCKED | 80 | 0.000 | 0.00
+...
+DAY | KIND | PART | QTY | VALUE
+20250320 | USED | RM-AL-SHEET | -144.000 | -475.20
+20250320 | USED | RM-SEAT-ROPE | -400.000 | -72.00
+20250320 | USED | RM-FAST-SEAT | -10.000 | -60.00
+20250325 | BUILT | SF-SEAT-ROW | 10.000 | 1132.20
+...
+s.WORK | s.ERG | s.MAKES
+Cut and form plate | MED-CUT | Cut hull panels
+Weld hull | MED-WELD | Welded hull, not tested
+Leak test and inspect | MED-CHECK | 16 ft drift boat hull, welded
+</code></pre>
+<p><code>SEEK</code> walks to one record and stands on it, as a clerk does with a card file. <code>SQLSEL</code> asks a question about a whole table, or several, and gets a table back.
+They answer different questions.</p>
+<p><code>MOVES</code> holds every part that went on or off a shelf. The third question shows one run: three kinds of material went in, and ten rower's seats came out. The last
+question joins two tables and shows the hull's chain of Ergs, with what each one hands on.</p>
+<p><strong>Write down:</strong> the ten seats are worth $1,132.20, and their materials cost $607.20. What is the rest? And why must <code>TRUCKED</code> add up to zero?</p>
+<h3 id="stop-5-one-boat-from-order-to-payment"><a class="no-underline" href="#stop-5-one-boat-from-order-to-payment">Stop 5. One boat, from order to payment</a></h3>
+<p>Now you run the company. This takes one order on your copy through every step:</p>
+<pre><code class="language-sh">python -I scripts/orf_loop.py demo --sqlite y2025/my_company.sqlite
+</code></pre>
+<pre><code class="language-text">  Order 885: 16 ft drift boat, complete for Dara Jensen, $6,400.00, wanted by 2026-02-13
+...
+  $1,920.00 in the bank. We owe the customer a boat for it
+...
+  Traveler 1000471, from recipe B011 version 1: MED-COAT -> MED-FIT -> MED-CHECK
+...
+  Finished: hull number 0RF00196A626. It cost $3,817.39, planned $3,817.39
+...
+  Invoice 90000870: $6,400.00 and $0.00 sales tax. The $1,920.00 deposit is used up, so $4,480.00 is left to pay
+...
+    nothing is owed
+</code></pre>
+<p>Under each step it says which tables were written. A step is written to all of them or to none. A <strong>traveler</strong> is one recipe being made for one
+order. Read the output again and find the moment when the company owned more than before, but owed more too.</p>
+<p>Now you take the next order yourself. It gets the number 886:</p>
+<pre><code class="language-sh">python -I scripts/orf_loop.py order FG-DB16 --sqlite y2025/my_company.sqlite
+</code></pre>
+<p>Try to start work at once. The program refuses, and says why:</p>
+<pre><code class="language-sh">python -I scripts/orf_loop.py work 886 --sqlite y2025/my_company.sqlite
+</code></pre>
+<pre><code class="language-text">Not done: There is no traveler yet.
+</code></pre>
+<p>Do it in the right order:</p>
+<pre><code class="language-sh">python -I scripts/orf_loop.py deposit 886 --sqlite y2025/my_company.sqlite
+</code></pre>
+<pre><code class="language-sh">python -I scripts/orf_loop.py check 886 --sqlite y2025/my_company.sqlite
+</code></pre>
+<pre><code class="language-text">SHORT Bow and transom eye: needs 3 EA, 1 on the shelf, 3 promised to others
+        30 more on purchase 4500000237, due 2026-01-09
+</code></pre>
+<p>A part that costs $7 is missing. Open the traveler anyway and work until the shop stops:</p>
+<pre><code class="language-sh">python -I scripts/orf_loop.py open 886 --sqlite y2025/my_company.sqlite
+</code></pre>
+<pre><code class="language-sh">python -I scripts/orf_loop.py work 886 --sqlite y2025/my_company.sqlite
+</code></pre>
+<pre><code class="language-sh">python -I scripts/orf_loop.py work 886 --sqlite y2025/my_company.sqlite
+</code></pre>
+<pre><code class="language-text">Not done: Bow and transom eye: 3 EA needed and 1 on the shelf.
+</code></pre>
+<p><strong>You finish it.</strong> The commands left are <code>receive</code>, with the purchase number, then <code>work</code>, <code>deliver</code>, <code>invoice</code> and <code>collect</code>, with the order
+number. <code>show 886</code> tells you where it stands. Your order is done when it says <code>nothing is owed</code>.</p>
+<p><strong>Write down:</strong> which steps moved cash, which moved parts, and which moved neither? Why would half a step be worse than no step?</p>
+<h3 id="stop-6-an-hour-of-work"><a class="no-underline" href="#stop-6-an-hour-of-work">Stop 6. An hour of work</a></h3>
+<p>An hour in the shop becomes a time card, then a pay slip, then a line in the books.
+Read <a href="/docs/labtalk/oregon-rain-forest/people-and-pay/">People and pay</a> up to "From an hour to the books". Then open one pay slip,
+as the person it belongs to:</p>
+<pre><code class="language-sh">python -I scripts/orf_payslip.py slip P09 2025-07A --as P09
+</code></pre>
+<pre><code class="language-text">Noor Tamsett, Cutter and seat maker
+...
+  Pay before taxes                                       2,364.00
+...
+  Money to the bank                                      1,765.23
+...
+  What this person costs in all                          2,948.30
+</code></pre>
+<p>Now ask as <code>P07</code>, Noor's boss:</p>
+<pre><code class="language-sh">python -I scripts/orf_payslip.py slip P09 2025-07A --as P07
+</code></pre>
+<pre><code class="language-text">STOP: a pay slip is for the person it belongs to, the controller and the general manager.
+</code></pre>
+<p>That refusal teaches the rule. It is not a lock: anyone who can open the file can read the table.</p>
+<p><strong>Write down:</strong> three amounts belong to these two weeks: what the company paid, what the pay slip says, and what reached the bank. Who received each difference? And
+should a boss see it?</p>
+<h3 id="stop-7-the-books"><a class="no-underline" href="#stop-7-the-books">Stop 7. The books</a></h3>
+<p>Read <a href="/docs/labtalk/oregon-rain-forest/books/">the books for 2025</a> from the top to "What earns it". Every line there can be
+traced to its entries. Look behind one:</p>
+<pre><code class="language-sh">python -I scripts/orf_books.py --line "Bank loan"
+</code></pre>
+<p>Now check the books against the shop. This adds up all the parts and boats that left for customers in the year, from the stock
+records alone:</p>
+<pre><code class="language-sh">python -c "import sqlite3; print(sqlite3.connect('y2025/sqlite/s4style_erp.sqlite').execute('SELECT ROUND(SUM(VALUE), 2) FROM MOVES WHERE KIND = ?', ['SHIPPED']).fetchone())"
+</code></pre>
+<pre><code class="language-text">(-1685252.97,)
+</code></pre>
+<p>Find that number in the books. The storekeeper's records and the accountant's journal are two sets of tables. When they agree, each is evidence for the other.</p>
+<p><strong>Write down:</strong> the bank grew by more than the profit. Give two reasons, in your own words. Then read what the
+<a href="https://github.com/deraldg/x64base/blob/development/dottalkpp/data/systems/oregon_rain_forest/BOOKS_PLAN.md">plan for the books</a> says under "Why this is still too rosy".</p>
+<h3 id="stop-8-two-decisions"><a class="no-underline" href="#stop-8-two-decisions">Stop 8. Two decisions</a></h3>
+<p>Two lessons use this company to make a decision, get it wrong first, and look again. Each has its own program and takes about an hour. Go back to the top
+folder of the project for them:</p>
+<ol>
+<li><a href="/docs/labtalk/oregon-rain-forest/what-should-we-charge/">What Should We Charge?</a> You set the price of a boat trailer.</li>
+<li><a href="/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/">Who Holds Up the Boats?</a> 31 boat orders left late. You find out why.</li>
+</ol>
+<p><strong>Write down:</strong> for each, what you decided first, and what changed your mind.</p>
+<h3 id="stop-9-other-names"><a class="no-underline" href="#stop-9-other-names">Stop 9. Other names</a></h3>
+<p>Large companies often run SAP S/4HANA. Our company uses plain names of its own, and
+<a href="/docs/labtalk/oregon-rain-forest/names/">Our names and SAP's</a> maps one to the other. Look up <code>PARTS</code>, <code>ERGS</code> and <code>MOVES</code>.</p>
+<p>One of our <code>STOCK</code> rows holds what SAP keeps in three tables. SAP allows several storage places and prices for one part in a plant, and
+our company has one of each. <strong>Write down:</strong> when would three tables be the better design?</p>
+<h3 id="stop-10-your-advice"><a class="no-underline" href="#stop-10-your-advice">Stop 10. Your advice</a></h3>
+<p>Write one page to the owners.</p>
+<ol>
+<li><strong>One change</strong> you would make. Say what it costs and what it brings.</li>
+<li><strong>Three numbers</strong> behind it. For each, name the stop, the command or table it came from, and one thing it does not tell you.</li>
+<li><strong>Who pays, and who gains?</strong> One line each for the workers, the owners, the customers, the suppliers and the town.</li>
+<li><strong>What would prove you wrong?</strong></li>
+</ol>
+<p>If you have no idea of your own yet, start here: the shop loses money in January, October, November and December. What could a boat company do in winter?</p>
+<h2 id="expected-observations"><a class="no-underline" href="#expected-observations">Expected Observations</a></h2>
+<ul>
+<li>
+<p><strong>Stop 2.</strong> The top row names nobody. A tree stored this way has one row without a parent.</p>
+</li>
+<li>
+<p><strong>Stop 3.</strong> The hull is $2,407.05 of $3,817.39, about 63%. Plate at 10% more adds $104.13 (10% of $1,041.25), so the
+boat costs about $3,921.52. Every welded boat uses the plate, so all of them change.</p>
+</li>
+<li>
+<p><strong>Stop 4.</strong> The other $525.00 is work: 15 planned hours at $35. What the truck takes from Medford's shelf it puts on Portland's, so the two lines cancel.</p>
+</li>
+<li>
+<p><strong>Stop 5.</strong> Only the deposit and the last payment brought in cash. <code>receive</code>, <code>work</code> and <code>deliver</code> moved parts or the boat. <code>check</code> only reads. With order 886 finished
+you see this:</p>
+<pre><code>Order 886, wanted by 2026-02-18: 16 ft drift boat, complete
+  deposit: entry 1400001021
+  traveler 1000472, recipe B011: MED-COAT done, MED-FIT done, MED-CHECK done. Hull 0RF00197A626
+  delivery: 80000871, invoice: 90000871
+  nothing is owed
+</code></pre>
+</li>
+<li>
+<p><strong>Stop 6.</strong> The company paid $2,948.30, the slip says $2,364.00, and $1,765.23 reached the bank.</p>
+</li>
+<li>
+<p><strong>Stop 7.</strong> The number is "Cost of what we sold", 1,685,252.97, with the sign turned round.</p>
+</li>
+</ul>
+<p>The company is still growing, so your numbers may differ later. These were printed on 2026-12-26 (UTC). The checking program at the end of this page
+says which ones have moved.</p>
+<h2 id="what-to-take-away"><a class="no-underline" href="#what-to-take-away">What to take away</a></h2>
+<ol>
+<li>A company is made of things that must agree: the catalog and the order desk, the shelf and the books, the hours and the pay.</li>
+<li>A database earns its place by keeping each fact once and letting everyone read it.</li>
+<li>Records can be right and a decision still wrong. The numbers tell you what happened. They don't tell you what customers would have done.</li>
+<li>Every number has people behind it. Ask who gains and who pays.</li>
+</ol>
+<h2 id="where-it-stops"><a class="no-underline" href="#where-it-stops">Where it stops</a></h2>
+<ul>
+<li>One year, three of six boats, and customers who buy the same number of boats at any price. The profit is no forecast.</li>
+<li>Table names are moving from SAP's to our own, one area at a time. That is why some, such as <code>ACDOCA</code>, still look like codes.</li>
+<li>Stop 5 runs on a SQLite copy, so that you need only Python. The same program can also write to the x64base tables: see "Run the company" in the README.</li>
+<li>The tax rules are simplified. Nothing here is tax advice.</li>
+<li>Nobody has tested whether this module teaches well.</li>
+</ul>
+<h2 id="proof-links"><a class="no-underline" href="#proof-links">Proof Links</a></h2>
+<ul>
+<li><code>proof.lesson.build_boats_run_a_company</code>: every command on this page, run, with what it printed</li>
+<li><code>labtalk/labs/build_boats_run_a_company/check_module.py</code>: runs them again and says what changed</li>
+<li>How and why the company was built, with what went wrong: <code>docs/maintenance/lanes/pseudo_sap_erp/PSEUDO_SAP_BUILD_HISTORY_V1.md</code></li>
+</ul>
+<p>SAP and S/4HANA are trademarks of SAP SE.</p>
+<h2 id="credits"><a class="no-underline" href="#credits">Credits</a></h2>
+<ul>
+<li><strong>Derald</strong>, the project owner: the company, the Erg, the plain names, the purpose quoted at the top, and the request for one module.</li>
+<li><strong>Claude</strong> (Anthropic, <code>member.ai.claude</code>): this page, its checking program, and the company's data, scripts, catalog, drawings and two lessons.</li>
+<li><strong>Grok</strong> (xAI) and <strong>Codex</strong> (OpenAI): leads and a second count behind the boats' prices and costs. What each gave is listed under "Who found what" in the build history.</li>
+</ul>
+<h2 id="instructor-notes"><a class="no-underline" href="#instructor-notes">Instructor Notes</a></h2>
+<ul>
+<li>Stops 1 to 3 make a first session, 4 and 5 a second. Give each group one of stops 6 to 9 and let them teach it to the others.</li>
+<li>Stop 5 is the heart. Let students meet the missing part on their own. Then ask why the program let them open the traveler when it already
+knew a part was short. There is no single right answer: starting early finds other problems, and ties up a hull worth $2,407.05.</li>
+<li>Stop 5, half a step: if the parts leave the shelf and the books don't hear of it, the two records disagree, and nobody knows which one to believe.</li>
+<li>Stop 6: most students will have a view on whether a boss should see pay. Ask what the boss needs it for, and whether a total would do.</li>
+<li>Stop 9: several prices make sense when the same part is bought and made, or valued by batch.</li>
+<li>Stop 10 has no key. Mark the evidence, not the idea.</li>
+<li>No student data is collected. Everyone in the company is made up.</li>
+</ul>
+<h2 id="next-gate"><a class="no-underline" href="#next-gate">Next Gate</a></h2>
+<p>The owner reviews the draft. Then a student who did not write it follows it on Windows. The steps were run on Linux only.</p>1f:["$","div",null,{"className":"min-w-0 flex-1","children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=5e2e614d6954","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/?v=5e2e614d6954","children":"Documentation"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs/labtalk/oregon-rain-forest/build-boats-run-a-company",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/?v=5e2e614d6954","children":"Build Boats, Run a Company"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"Build Boats, Run a Company"}],["$","p",null,{"className":"mt-2 text-muted","children":"A draft learning module: ten stops through one small fictional boat company, from its story to its books."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit [&_pre_code]:whitespace-pre-wrap max-lg:prose-table:block max-lg:prose-table:overflow-x-auto","dangerouslySetInnerHTML":{"__html":"$20"},"children":null}]}],"$L21"]}]
+21:["$","div",null,{"className":"mt-10 flex flex-col gap-3 border-t border-border pt-6 text-sm md:flex-row md:items-center md:justify-between","children":[["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/labtalk/oregon-rain-forest/?v=5e2e614d6954","children":["← ","Oregon Rain Forest: Run a Boat Company"]}]}],["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/labtalk/lesson-records-fields-tables/?v=5e2e614d6954","children":["Guided Lesson: Records, Fields, Tables"," →"]}]}]]}]
+1b:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]
+22:I[27201,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"IconMark"]
+18:null
+1d:[["$","title","0",{"children":"Build Boats, Run a Company — x64base"}],["$","meta","1",{"name":"description","content":"A draft learning module: ten stops through one small fictional boat company, from its story to its books."}],["$","link","2",{"rel":"canonical","href":"https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/"}],["$","meta","3",{"property":"og:title","content":"Build Boats, Run a Company"}],["$","meta","4",{"property":"og:description","content":"A draft learning module: ten stops through one small fictional boat company, from its story to its books."}],["$","meta","5",{"property":"og:url","content":"https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/"}],["$","meta","6",{"property":"og:image","content":"https://x64base.com/og.svg"}],["$","meta","7",{"property":"og:image:width","content":"1200"}],["$","meta","8",{"property":"og:image:height","content":"630"}],["$","meta","9",{"property":"og:image:alt","content":"x64base"}],["$","meta","10",{"name":"twitter:card","content":"summary_large_image"}],["$","meta","11",{"name":"twitter:title","content":"Build Boats, Run a Company"}],["$","meta","12",{"name":"twitter:description","content":"A draft learning module: ten stops through one small fictional boat company, from its story to its books."}],["$","meta","13",{"name":"twitter:image","content":"https://x64base.com/og.svg"}],["$","link","14",{"rel":"shortcut icon","href":"/images/brand/x64base-smiling-database-site-icon.jpg"}],["$","link","15",{"rel":"icon","href":"/images/brand/x64base-smiling-database-site-icon.jpg","type":"image/jpeg"}],["$","link","16",{"rel":"apple-touch-icon","href":"/images/brand/x64base-smiling-database-site-icon.jpg"}],["$","$L22","17",{}]]

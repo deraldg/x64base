@@ -1,0 +1,489 @@
+1:"$Sreact.fragment"
+2:I[62474,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"ThemeToggle"]
+3:I[62319,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"Navbar"]
+4:I[39756,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"default"]
+5:I[37457,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"default"]
+11:I[68027,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"default",1]
+:HL["/_next/static/chunks/3qmj_d3qph72u.css","style"]
+:HL["/_next/static/media/70bc3e132a0a741e-s.p.3t6q91iet4nsy.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/_next/static/media/83afe278b6a6bb3c-s.p.27fa3ydrbgk29.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+0:{"P":null,"c":["","docs","labtalk","oregon-rain-forest","people-and-pay",""],"q":"","i":false,"f":[[["",{"children":["docs",{"children":[["slug","labtalk/oregon-rain-forest/people-and-pay","c",null],{"children":["__PAGE__",{}]}]}]},"$undefined","$undefined",16],[["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/3qmj_d3qph72u.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/_next/static/chunks/1bizqxt0j2t1t.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/14mumt5_n0xhi.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"en","suppressHydrationWarning":true,"className":"inter_5901b7c6-module__ec5Qua__variable jetbrains_mono_eaae45be-module__q-fJ7q__variable","children":["$","body",null,{"className":"min-h-screen","children":[["$","script",null,{"dangerouslySetInnerHTML":{"__html":"(function(){try{var t=localStorage.getItem('theme')||'light';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();"}}],null,["$","div",null,{"className":"flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-b border-border bg-card/40 px-4 py-1.5 text-center text-xs text-muted","children":[["$","$L2",null,{}],["$","span",null,{"className":"font-mono text-brand","children":["WEBSITE ",["$","span",null,{"className":"uppercase","children":"beta"}]," ","1.a"]}]," · ",["$","span",null,{"className":"font-mono","children":["engine ","beta 1.e"]}]," · ",["$","span",null,{"className":"text-fg","children":"AI-assisted, source-reviewed documentation"}]," · ","Full-stack docs reconciled ","2026-12-19",null]}],["$","$L3",null,{}],["$","main",null,{"className":"mx-auto w-full max-w-6xl px-4 py-10","data-pagefind-body":true,"children":["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","div",null,{"className":"space-y-6","children":[["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"Page not found"}],["$","p",null,{"className":"text-muted","children":"The page you requested does not exist (or hasn’t been published yet)."}],["$","a",null,{"className":"inline-flex rounded-2xl border border-border bg-bg/30 px-4 py-2 text-sm font-semibold hover:bg-bg/40","href":"/?v=5e2e614d6954","children":"Back to home"}]]}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}],["$","footer",null,{"className":"border-t border-border bg-bg/40","children":["$","div",null,{"className":"mx-auto w-full max-w-6xl px-4 py-10","children":[["$","div",null,{"className":"flex flex-col gap-6 md:flex-row md:items-start md:justify-between","children":[["$","div",null,{"className":"max-w-xl","children":[["$","div",null,{"className":"font-semibold","children":"x64base"}],["$","p",null,{"className":"mt-2 text-sm text-muted","children":"A modern 64-bit research evolution of the xBase lineage. Born in 1993. Reimagined for 2026."}],["$","div",null,{"className":"mt-4 flex flex-wrap gap-4 text-xs","children":[["$","a",null,{"href":"https://github.com/deraldg/x64base","target":"_blank","rel":"noreferrer","className":"text-muted hover:text-fg","children":"GitHub: x64base"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dev/selfdoc-website-publication/?v=5e2e614d6954","children":"SelfDoc → Website"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/downloads/?v=5e2e614d6954","children":"Downloads"}]]}],["$","div",null,{"className":"mt-4","children":[["$","div",null,{"className":"text-xs font-semibold uppercase tracking-wide text-muted","children":"Credits & Contributors"}],["$","div",null,{"className":"mt-2 flex flex-wrap gap-4 text-xs","children":[["$","a",null,{"className":"text-muted hover:text-fg","href":"/about/contributors/?v=5e2e614d6954","children":"Contributors"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dev/third-party-acknowledgements/?v=5e2e614d6954","children":"Third-party credits"}]]}]]}]]}],["$","div",null,{"className":"grid grid-cols-2 gap-3 text-sm","children":[["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/?v=5e2e614d6954","children":"Documentation"}],"$L6","$L7","$L8","$L9","$La"]}]]}],"$Lb"]}]}]]}]}]]}],{"children":["$Lc",{"children":["$Ld",{"children":["$Le",{},null,false,null]},null,false,"$@f"]},null,false,"$@f"]},null,false,null],"$L10",false]],"m":"$undefined","G":["$11",["$L12"]],"S":true,"h":null,"s":"$undefined","l":"$undefined","p":"$undefined","d":"$undefined","b":"-qfZZyxZDQEv-sbSV2iyD"}
+13:I[1922,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"ReleaseStamp"]
+14:I[6463,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"VisitorCount"]
+16:I[97367,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+17:"$Sreact.suspense"
+1a:I[97367,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"ViewportBoundary"]
+1c:I[97367,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"MetadataBoundary"]
+6:["$","a",null,{"className":"text-muted hover:text-fg","href":"/products/?v=5e2e614d6954","children":"Products"}]
+7:["$","a",null,{"className":"text-muted hover:text-fg","href":"/downloads/?v=5e2e614d6954","children":"Downloads"}]
+8:["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dev/coined-vocabulary-index/?v=5e2e614d6954","children":"Glossary"}]
+9:["$","a",null,{"className":"text-muted hover:text-fg","href":"/news/?v=5e2e614d6954","children":"News"}]
+a:["$","a",null,{"className":"text-muted hover:text-fg","href":"/contact/?v=5e2e614d6954","children":"Contact"}]
+b:["$","div",null,{"className":"mt-8 flex flex-col gap-3 border-t border-border pt-6 text-xs text-muted md:flex-row md:items-center md:justify-between","children":[["$","span",null,{"children":["© 1993–2026 Derald R Grimwood Jr. Dual-licensed: GPLv3, or a ",["$","a",null,{"href":"/licensing","className":"hover:text-fg hover:underline","children":"commercial license"}],". ",["$","a",null,{"href":"/about/legal","className":"hover:text-fg hover:underline","children":"Legal, warranty & trademarks"}],"."]}],["$","span",null,{"className":"flex flex-wrap items-center gap-x-3 gap-y-1","children":[["$","span",null,{"className":"font-mono","children":"DBF_64 • FPT64 • Indexing • Education-first"}],["$","$L13",null,{}],["$","$L14",null,{}]]}]]}]
+c:["$","$1","c",{"children":[null,["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}]
+d:["$","$1","c",{"children":[null,["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}]
+e:["$","$1","c",{"children":["$L15",[["$","script","script-0",{"src":"/_next/static/chunks/3xuq_c5klwj32.js","async":true,"nonce":"$undefined"}]],["$","$L16",null,{"children":["$","$17",null,{"name":"Next.MetadataOutlet","children":"$@18"}]}]]}]
+19:[]
+f:"$W19"
+10:["$","$1","h",{"children":[null,["$","$L1a",null,{"children":"$L1b"}],["$","div",null,{"hidden":true,"children":["$","$L1c",null,{"children":["$","$17",null,{"name":"Next.Metadata","children":"$L1d"}]}]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}]
+12:["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/3qmj_d3qph72u.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]
+1e:I[87771,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js","/_next/static/chunks/3xuq_c5klwj32.js"],"Sidebar"]
+15:["$","div",null,{"className":"flex gap-8","children":[["$","$L1e",null,{"groups":[{"label":"Getting Started","items":[{"label":"Overview","href":"/docs/getting-started/overview"},{"label":"Installation","href":"/docs/getting-started/installation"},{"label":"Quickstart","href":"/docs/getting-started/quickstart"},{"label":"Android (Termux)","href":"/docs/getting-started/android"},{"label":"User Manual","href":"/docs/getting-started/user-manual"},{"label":"FAQ","href":"/docs/getting-started/faq"}]},{"label":"x64base Engine","items":[{"label":"Architecture","href":"/docs/engine/architecture"},{"label":"Engine Specifications","href":"/docs/engine/specifications"},{"label":"Proven Capabilities","href":"/docs/engine/proven-capabilities"},{"label":"ACID and the Glass-Box Engine","href":"/docs/engine/acid-and-glass-box"},{"label":"Runtime Footprint","href":"/docs/engine/runtime-footprint"},{"label":"xBase Ecosystem Context","href":"/docs/engine/xbase-ecosystem-context"},{"label":"Ecosystem Feature Comparison","href":"/docs/engine/ecosystem-feature-comparison"},{"label":"x64 Capacity Math","href":"/docs/engine/x64-capacity-math"},{"label":"DBF Flavors and Index Defaults","href":"/docs/engine/dbf-flavors-and-indexes"},{"label":"DBF_64 Specification","href":"/docs/engine/dbf-64-specification"},{"label":"FPT64 Memo Format","href":"/docs/engine/fpt64-memo-format"},{"label":"The xBase Family","href":"/docs/engine/xbase-family"},{"label":"Memo File History","href":"/docs/engine/memo-file-history"},{"label":"FoxPro SQL and SET RELATION","href":"/docs/engine/foxpro-sql-history"},{"label":"RAM DBF and VDISK","href":"/docs/engine/ram-dbf-vdisk"},{"label":"Workspaces","href":"/docs/engine/workspaces"},{"label":"In-Memory Databases","href":"/docs/engine/in-memory-databases"},{"label":"Indexing Rules","href":"/docs/engine/indexing-rules"},{"label":"CDX and LMDB Indexing","href":"/docs/engine/cdx-lmdb-indexing"},{"label":"Pinocchio Benchmarks","href":"/docs/engine/pinocchio-benchmarks"},{"label":"Android Milestone","href":"/docs/engine/android-native-milestone"},{"label":"Regression & Proof Testing","href":"/docs/engine/regression-and-proof-testing"},{"label":"Engine Feature Crosswalk","href":"/docs/engine/feature-crosswalk"},{"label":"DBMS and RDBMS","href":"/docs/engine/rdbms"},{"label":"Primary Keys","href":"/docs/engine/primary-keys"},{"label":"SQLsel and SQL Conformance","href":"/docs/engine/sqlsel-and-sql-conformance"},{"label":"Error Codes","href":"/docs/engine/error-codes"},{"label":"Messaging & Localization","href":"/docs/engine/messaging-and-localization"},{"label":"Identity, Authentication & RBAC","href":"/docs/engine/identity-security"},{"label":"API Reference","href":"/docs/engine/api-reference"},{"label":"Python Integration","href":"/docs/engine/python-integration"}]},{"label":"DotTalk++","items":[{"label":"Language Guide","href":"/docs/dottalk/language-guide"},{"label":"DotScript Language Guide","href":"/docs/dottalk/dotscript-language-guide"},{"label":"SET Family","href":"/docs/dottalk/set-family"},{"label":"SET: Output and Session","href":"/docs/dottalk/set-output-and-session"},{"label":"SET: Data and Editing","href":"/docs/dottalk/set-data-and-editing"},{"label":"SET: Paths","href":"/docs/dottalk/set-paths"},{"label":"SET: Filters and Relations","href":"/docs/dottalk/set-filters-and-relations"},{"label":"SET: Formatting","href":"/docs/dottalk/set-formatting"},{"label":"SET: Control and Diagnostics","href":"/docs/dottalk/set-control-and-diagnostics"},{"label":"Command Families","href":"/docs/dottalk/command-families"},{"label":"Data Mutators","href":"/docs/dottalk/data-mutators"},{"label":"Syntax","href":"/docs/dottalk/syntax"},{"label":"REPL","href":"/docs/dottalk/repl"},{"label":"Command Catalog","href":"/docs/dottalk/command-catalog"},{"label":"Command Reference","href":"/docs/dottalk/command-reference"},{"label":"Function Catalog","href":"/docs/dottalk/function-catalog"},{"label":"BBS: Long Messages in Parts","href":"/docs/dottalk/bbs-message-parts"},{"label":"Examples","href":"/docs/dottalk/examples"},{"label":"Curriculum","href":"/docs/dottalk/curriculum"}]},{"label":"DotTalk++ Workbench","items":[{"label":"TupTalk","href":"/docs/talk-family/tuptalk"},{"label":"TableTalk","href":"/docs/talk-family/tabletalk"},{"label":"RelTalk","href":"/docs/talk-family/reltalk"},{"label":"SQLsel","href":"/docs/talk-family/sqlsel"},{"label":"Parallel GUI/TUI","href":"/docs/talk-family/parallel-gui-tui"},{"label":"Arctic TUI","href":"/docs/talk-family/arctic"}]},{"label":"Laboratory Campus","items":[{"label":"Academic Start Here","href":"/docs/labtalk/academic-start"},{"label":"STEM: Where We Could Fill a Need","href":"/docs/labtalk/stem"},{"label":"Overview","href":"/docs/labtalk/overview"},{"label":"AI Portal — Alpha/Experimental","href":"/docs/labtalk/ai-portal"},{"label":"AI Agent Sync -- Snapshot","href":"/docs/labtalk/agent-sync"},{"label":"Current Tasks & Projects","href":"/docs/labtalk/current-work"},{"label":"Cases and Storyboard","href":"/docs/labtalk/cases-storyboard"},{"label":"Database Evolution Path","href":"/docs/labtalk/database-evolution"},{"label":"Education Features","href":"/docs/labtalk/education-features"},{"label":"Lesson Platform","href":"/docs/labtalk/lessons"},{"label":"LMS Communications Lane","href":"/docs/labtalk/lms-integration-lane"},{"label":"Student Lessons","href":"/docs/labtalk/student-lessons"},{"label":"Oregon Rain Forest: Run a Boat Company","href":"/docs/labtalk/oregon-rain-forest"},{"label":"Module: Build Boats, Run a Company","href":"/docs/labtalk/oregon-rain-forest/build-boats-run-a-company"},{"label":"Guided Lesson: Records, Fields, Tables","href":"/docs/labtalk/lesson-records-fields-tables"},{"label":"Career Lessons","href":"/docs/labtalk/career-lessons"},{"label":"Suggest a Lesson","href":"/docs/labtalk/suggest-a-lesson"},{"label":"Runtime Evidence Gallery","href":"/docs/labtalk/runtime-evidence"},{"label":"SelfDoc Lane Diagrams","href":"/docs/labtalk/selfdoc-lane"},{"label":"Non-Profit Guide","href":"/docs/labtalk/non-profit-guide"},{"label":"Examples","href":"/docs/labtalk/examples"},{"label":"Academic Positioning","href":"/docs/labtalk/academic-positioning"}]},{"label":"Developer Resources","items":[{"label":"Development Environment (x64de)","href":"/docs/dev/x64de"},{"label":"Current Project Truth","href":"/docs/dev/project-truth"},{"label":"Recursive Co-development","href":"/docs/dev/recursive-co-development"},{"label":"Current Work Lanes","href":"/docs/dev/current-lanes"},{"label":"Roadmap","href":"/docs/dev/roadmap"},{"label":"Developer Manual (Assembled)","href":"/docs/dev/developer-manual"},{"label":"How the Manual Assembles Itself","href":"/docs/dev/manual-assembly"},{"label":"Documentation Progress","href":"/docs/dev/documentation-progress"},{"label":"Full-stack Documentation Push","href":"/docs/dev/full-stack-documentation-push"},{"label":"Site Improvement Plan","href":"/docs/dev/site-improvement-plan"},{"label":"Important Documents","href":"/docs/dev/important-documents"},{"label":"Website Documentation Matrix","href":"/docs/dev/website-documentation-matrix"},{"label":"Coined Vocabulary (Glossary)","href":"/docs/dev/coined-vocabulary"},{"label":"Vocabulary Index (all terms)","href":"/docs/dev/coined-vocabulary-index"},{"label":"Historical Source Lineage","href":"/docs/dev/historical-source-lineage"},{"label":"Historical Family Tree","href":"/docs/dev/historical-family-tree"},{"label":"Historical Source Files","href":"/docs/dev/historical-source-files"},{"label":"Application UI DSL Lane","href":"/docs/dev/application-ui-dsl-lane"},{"label":"Developer Profile","href":"/docs/dev/developer-profile"},{"label":"Developer Handbook","href":"/docs/dev/developer-handbook"},{"label":"SelfDoc Website Publication","href":"/docs/dev/selfdoc-website-publication"},{"label":"Public Site Architecture","href":"/docs/dev/public-site-architecture"},{"label":"SelfDoc Feed Pipeline","href":"/docs/dev/selfdoc-feed-pipeline"},{"label":"HELP / Message / SelfDoc DFD","href":"/docs/dev/help-message-selfdoc-dfd"},{"label":"Onboarding Guide","href":"/docs/dev/onboarding-guide"},{"label":"Naming Conventions","href":"/docs/dev/naming-conventions"},{"label":"Coding Standards","href":"/docs/dev/coding-standards"},{"label":"Contribution Guide","href":"/docs/dev/contribution-guide"}]}]}],"$L1f"]}]
+20:T3cf0,<p>Part of <a href="/docs/labtalk/oregon-rain-forest/">Oregon Rain Forest</a>, a fictional teaching company. Source: <a href="https://github.com/deraldg/x64base/blob/development/dottalkpp/data/systems/oregon_rain_forest/PEOPLE.md">PEOPLE.md</a>.</p>
+<p>Written by <code>scripts/orf_payslip.py page</code>; do not edit by hand. Status: review-needed.</p>
+<p>The company and <strong>everyone in it are made up</strong>, and every rate of pay is an estimate. The tax rates are the real ones
+for 2025, simplified for teaching. <strong>This is not tax advice.</strong> Not affiliated with or endorsed by SAP SE.</p>
+<h2 id="what-the-year-says"><a class="no-underline" href="#what-the-year-says">What the year says</a></h2>
+<ul>
+<li><strong>14 people work here</strong>, 11 all year and 3 for the busy season. The plan's four other office and shop people come with the last three boats.</li>
+<li><strong>People cost $844,890.</strong> $689,344 of it is their pay. The rest is taxes and insurance the company pays on top.</li>
+<li><strong>Of their pay, people took home $525,110</strong>, 76 cents of each dollar. The rest was held back for their own taxes.</li>
+<li><strong>An hour of building really costs $38.72, not $35.</strong> The builders spent 10,530 hours on runs. They were here for 12,377
+and had 672 paid hours off. Cleaning, waiting and learning are paid too, but no boat is charged for them.</li>
+<li><strong>Extra hours: 297</strong>, 242 of them in Medford. The most were in November: 71 hours, when 3 of the builders had vacation.</li>
+</ul>
+<h2 id="who-works-here"><a class="no-underline" href="#who-works-here">Who works here</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th>Name</th><th>Job</th><th>Where</th><th>Reports to</th><th>Trained for</th></tr></thead><tbody><tr><td>P01</td><td>Maren Quillfen</td><td>General manager</td><td>Bend</td><td>-</td><td>-</td></tr><tr><td>P02</td><td>Tobias Dunlark</td><td>Controller</td><td>Bend</td><td>General manager</td><td>-</td></tr><tr><td>P03</td><td>Odessa Fernlow</td><td>Sales manager</td><td>Bend</td><td>General manager</td><td>-</td></tr><tr><td>P04</td><td>Ruben Marrowby</td><td>Planner</td><td>Bend</td><td>General manager</td><td>-</td></tr><tr><td>P05</td><td>Lena Hasprill</td><td>Warehouse lead, Medford</td><td>Medford</td><td>Planner</td><td>-</td></tr><tr><td>P06</td><td>Idris Colvane</td><td>Warehouse lead, Portland</td><td>Portland</td><td>Planner</td><td>CHECK</td></tr><tr><td>P07</td><td>Greta Stonwick</td><td>Welding lead, Medford</td><td>Medford</td><td>General manager</td><td>WELD, CUT, CHECK</td></tr><tr><td>P08</td><td>Anselm Brightmoor</td><td>Assembly lead, Medford</td><td>Medford</td><td>General manager</td><td>FIT, COAT, SEAT, CHECK</td></tr><tr><td>P09</td><td>Noor Tamsett</td><td>Cutter and seat maker</td><td>Medford</td><td>Welding lead, Medford</td><td>CUT, SEAT, COAT, FIT, WELD, CHECK</td></tr><tr><td>P10</td><td>Halden Wrenfield</td><td>Welding lead, Portland</td><td>Portland</td><td>General manager</td><td>WELD, CUT, TEST, CHECK</td></tr><tr><td>P11</td><td>Callista Rowmere</td><td>Rigging lead, Portland</td><td>Portland</td><td>General manager</td><td>FIT, COAT, TEST, CUT, WELD, CHECK</td></tr><tr><td>P12</td><td>Joss Penhallet</td><td>Seasonal welder (02-17 to 06-27)</td><td>Medford</td><td>Welding lead, Medford</td><td>WELD, CUT</td></tr><tr><td>P13</td><td>Mirela Ashcombe</td><td>Seasonal boat fitter (03-03 to 05-30)</td><td>Medford</td><td>Assembly lead, Medford</td><td>FIT, COAT, SEAT</td></tr><tr><td>P14</td><td>Emeric Sallowfield</td><td>Seasonal boat fitter (03-17 to 09-12)</td><td>Portland</td><td>Rigging lead, Portland</td><td>FIT, COAT, CUT, TEST</td></tr></tbody></table>
+<p>The table shows no pay. That is on purpose: see the privacy section.</p>
+<p><strong>Rules the shop keeps.</strong> A person needs a signed-off skill for each kind of Erg. Nobody checks a hull they welded or a boat
+they fitted. A builder's vacation is granted when the others can cover the work. That is why several people have more than one skill.</p>
+<p><strong>What the first try taught.</strong> With each person trained for only one or two Ergs, the year could not be built: one week of
+vacation left nobody to weld or to check. Training people for more than one Erg fixed it.</p>
+<h2 id="from-an-hour-to-the-books"><a class="no-underline" href="#from-an-hour-to-the-books">From an hour to the books</a></h2>
+<ol>
+<li>A step of a run is done. <code>RUN_STEPS</code> has the minutes, as before, and <code>RUN_CREW</code> says who did it.</li>
+<li>Each day has a time card (<code>TIMECARDS</code>): work, extra hours, holiday, vacation or sick time.</li>
+<li>Twice a month a pay run (<code>PAYRUNS</code>) turns cards and rates into pay slips (<code>PAYLINES</code>).</li>
+<li>Each pay run is one journal entry. A builder's pay goes to the Ergs where they finished steps in those two weeks.</li>
+<li>Taxes and insurance are owed until the 15th of the next month. December's are still owed on the last day of the year.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Account</th><th>What</th><th align="right">The year</th></tr></thead><tbody><tr><td>620000</td><td>Pay for hours worked</td><td align="right">648,690.57</td></tr><tr><td>623000</td><td>Paid days off</td><td align="right">40,653.08</td></tr><tr><td>621000</td><td>Payroll taxes and required insurance</td><td align="right">82,946.23</td></tr><tr><td>622000</td><td>Health insurance</td><td align="right">72,600.00</td></tr><tr><td></td><td><strong>All that people cost</strong></td><td align="right"><strong>844,889.88</strong></td></tr><tr><td>221000</td><td>Still owed on December 31</td><td align="right">24,995.56</td></tr></tbody></table>
+<p><strong>The $35.</strong> Derald decided that $35 is the full cost of an hour, not the pay. Boats are still charged $35 for each hour, so their
+cost did not move. The builders' normal pay averages $25.00 an hour, near the $25.69 the books plan worked out.</p>
+<h2 id="a-pay-slip"><a class="no-underline" href="#a-pay-slip">A pay slip</a></h2>
+<p>Shown with the permission of a made-up person:</p>
+<pre><code>Noor Tamsett, Cutter and seat maker
+2025-07-01 to 2025-07-15, paid 2025-07-15
+
+  Extra hours, at time and a half              7.00 h      252.00
+  Holiday                                      8.00 h      192.00
+  Sick time                                    8.00 h      192.00
+  Hours worked                                72.00 h    1,728.00
+  Pay before taxes                                       2,364.00
+
+  Federal income tax                                      -249.50
+  Oregon income tax                                       -151.09
+  Social Security                                         -146.57
+  Medicare                                                 -34.28
+  Oregon statewide transit tax                              -2.36
+  Paid Leave Oregon                                        -14.18
+  Workers' Benefit Fund, half                               -0.79
+  Money to the bank                                      1,765.23
+
+  What the company pays on top:
+  Social Security, company's half                          146.57
+  Medicare, company's half                                  34.28
+  Oregon unemployment tax, new employer                     56.74
+  Workers' Benefit Fund, half                                0.79
+  Injury insurance, shop floor                              70.92
+  Health insurance                                         275.00
+  What this person costs in all                          2,948.30
+</code></pre>
+<h2 id="who-may-see-what"><a class="no-underline" href="#who-may-see-what">Who may see what</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th>You, about yourself</th><th>Your boss</th><th>Controller, general manager</th><th>Everyone here</th></tr></thead><tbody><tr><td>Name, job, plant, skills</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr><tr><td>Who built a boat</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr><tr><td>Your time card</td><td>yes</td><td>yes</td><td>yes</td><td>no</td></tr><tr><td>Your rate, tax choices and pay slip</td><td>yes</td><td><strong>no</strong></td><td>yes</td><td>no</td></tr></tbody></table>
+<p>That is why pay sits in its own tables, <code>PAYRATES</code> and <code>PAYLINES</code>, apart from <code>PEOPLE</code>. Three things to talk about in class:</p>
+<ul>
+<li><strong>A total can give someone away.</strong> A total over fewer than 3 people is close to a pay slip. The books charge pay to cost centers, and
+"Management" has one person in it. So anyone who can read that line in the journal can read the general manager's pay.
+Who should be allowed to open the books by cost center?</li>
+<li><strong>Privacy is not a gag.</strong> In Oregon an employer <a href="https://oregon.public.law/statutes/ors_659A.355">may not punish people for asking about or sharing pay</a>.
+The exception is for people who see others' pay through their job. The controller may not pass it on.</li>
+<li><strong>A rule is not a lock.</strong> The viewer asks who you are and refuses others, but anyone who can open the file can read the table.</li>
+</ul>
+<p>There are no Social Security numbers, bank numbers, birth dates or addresses. Data you do not keep cannot leak.</p>
+<h2 id="the-rates"><a class="no-underline" href="#the-rates">The rates</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Rule</th><th>Who pays</th><th>Rate</th><th align="right">Stops at, a year</th><th>For</th><th>Source</th></tr></thead><tbody><tr><td>Federal income tax</td><td>The person</td><td>by formula</td><td align="right">-</td><td>Everyone</td><td>irs.gov Publication 15-T, 2025, standard withholding</td></tr><tr><td>Oregon income tax</td><td>The person</td><td>by formula</td><td align="right">-</td><td>Everyone</td><td>oregon.gov/dor withholding-tax-formulas_206-436_2025.pdf</td></tr><tr><td>Social Security</td><td>The person</td><td>6.2% of pay</td><td align="right">176,100</td><td>Everyone</td><td>irs.gov/pub/irs-prior/p15--2025.pdf</td></tr><tr><td>Medicare</td><td>The person</td><td>1.45% of pay</td><td align="right">-</td><td>Everyone</td><td>irs.gov/pub/irs-prior/p15--2025.pdf</td></tr><tr><td>Oregon statewide transit tax</td><td>The person</td><td>0.1% of pay</td><td align="right">-</td><td>Everyone</td><td>oregon.gov/dor combined-payroll_211-155-2_2025.pdf</td></tr><tr><td>Paid Leave Oregon</td><td>The person</td><td>0.6% of pay</td><td align="right">176,100</td><td>Everyone</td><td>oregon.gov/dor combined-payroll_211-155-2_2025.pdf</td></tr><tr><td>Workers' Benefit Fund, half</td><td>The person</td><td>$0.01 an hour</td><td align="right">-</td><td>Everyone</td><td>oregon.gov/dor combined-payroll_211-155-2_2025.pdf</td></tr><tr><td>Social Security, company's half</td><td>The company</td><td>6.2% of pay</td><td align="right">176,100</td><td>Everyone</td><td>irs.gov/pub/irs-prior/p15--2025.pdf</td></tr><tr><td>Medicare, company's half</td><td>The company</td><td>1.45% of pay</td><td align="right">-</td><td>Everyone</td><td>irs.gov/pub/irs-prior/p15--2025.pdf</td></tr><tr><td>Federal unemployment tax</td><td>The company</td><td>0.6% of pay</td><td align="right">7,000</td><td>Everyone</td><td>irs.gov Topic 759</td></tr><tr><td>Oregon unemployment tax, new employer</td><td>The company</td><td>2.4% of pay</td><td align="right">54,300</td><td>Everyone</td><td>Oregon Employment Dept press release, 2024-11-15</td></tr><tr><td>TriMet transit tax, Portland</td><td>The company</td><td>0.8237% of pay</td><td align="right">-</td><td>Portland</td><td>oregon.gov/dor combined-payroll_211-155-2_2025.pdf</td></tr><tr><td>Workers' Benefit Fund, half</td><td>The company</td><td>$0.01 an hour</td><td align="right">-</td><td>Everyone</td><td>oregon.gov/dor combined-payroll_211-155-2_2025.pdf</td></tr><tr><td>Injury insurance, shop floor</td><td>The company</td><td>3% of pay</td><td align="right">-</td><td>Shop floor</td><td>Our estimate</td></tr><tr><td>Injury insurance, office</td><td>The company</td><td>0.2% of pay</td><td align="right">-</td><td>Office</td><td>Our estimate</td></tr><tr><td>Health insurance</td><td>The company</td><td>$550 a month</td><td align="right">-</td><td>People who stay all year</td><td>Our estimate</td></tr></tbody></table>
+<ul>
+<li>The company is treated as a new employer for Oregon unemployment tax. Its real rate would follow its own record.</li>
+<li>With fewer than 25 people, it does <a href="https://paidleave.oregon.gov/employers/small-employers.html">not owe the employer's part of Paid Leave Oregon</a>, 0.4% of pay. What would the 25th person cost?</li>
+<li>Extra hours stop at 54 a week. Oregon's limit in a factory is <a href="https://www.oregon.gov/boli/employers/Pages/overtime-manufacturing-and-canneries.aspx">55 without written consent</a>.</li>
+<li>Sick time follows <a href="https://www.oregon.gov/boli/workers/pages/sick-time.aspx">Oregon's 40 hours a year</a>.</li>
+</ul>
+<h2 id="simplified-or-left-out"><a class="no-underline" href="#simplified-or-left-out">Simplified, or left out</a></h2>
+<ul>
+<li>Every extra hour pays time and a half. The law counts by the week and the day; this is a little more generous.</li>
+<li>All taxes are paid over once a month. In real life each has its own calendar and form.</li>
+<li>No W-2 or quarterly reports, retirement plan, pay for unused vacation, or employee share of health insurance.</li>
+<li>Everyone lives in Oregon. Local income taxes in Portland are left out.</li>
+<li>Each step has one person. A real crew often shares a weld or a fitting.</li>
+<li>Steps are reported on a run's last day, so pay lands on an Erg in the pay run when the step was reported.</li>
+<li>Not here yet: hiring, reviews, injuries, and the four people who come with the jet sled and the wooden boats.</li>
+</ul>
+<h2 id="who-made-this"><a class="no-underline" href="#who-made-this">Who made this</a></h2>
+<ul>
+<li><strong>Derald</strong> asked for it, and decided that $35 is the full cost of an hour. The Erg is Derald's idea.</li>
+<li><strong>Claude, an AI model made by Anthropic</strong> (<code>member.ai.claude</code>), looked up the rates and rules, invented the people, chose the
+estimates, and wrote the scripts and this page. SAP's names for these tables come from Claude's general knowledge, unchecked.</li>
+<li><strong>Claude, in the thread that built the books,</strong> worked out the $25.69 and proposed the account numbers.</li>
+<li><strong>The official sources</strong> are named beside each rate. Claude read them through a web tool in which an AI model summarizes each page,
+so a person should compare the rates with the originals. The federal table was read from
+<a href="https://trs.ky.gov/wp-content/uploads/2020/03/2025-Publication-15-T.pdf">a copy of Publication 15-T</a> on a Kentucky state site, not at irs.gov.</li>
+<li>No other AI's information was used on this page.</li>
+</ul>
+<h2 id="read-it-yourself"><a class="no-underline" href="#read-it-yourself">Read it yourself</a></h2>
+<pre><code>python -I scripts/orf_payslip.py slip P09 2025-07A --as P09
+python -I scripts/orf_payslip.py slip P09 2025-07A --as P07      (their boss: refused)
+python -I scripts/orf_payslip.py crew 000001000100
+</code></pre>
+<p>What each table is called in SAP: <code>SAP_NAMES.md</code>.</p>1f:["$","div",null,{"className":"min-w-0 flex-1","children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=5e2e614d6954","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/?v=5e2e614d6954","children":"Documentation"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs/labtalk/oregon-rain-forest/people-and-pay",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/labtalk/oregon-rain-forest/people-and-pay/?v=5e2e614d6954","children":"Oregon Rain Forest: People and Pay"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"Oregon Rain Forest: People and Pay"}],["$","p",null,{"className":"mt-2 text-muted","children":"Who works at the fictional boat company, and how an hour of work becomes pay."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit [&_pre_code]:whitespace-pre-wrap max-lg:prose-table:block max-lg:prose-table:overflow-x-auto","dangerouslySetInnerHTML":{"__html":"$20"},"children":null}]}],"$L21"]}]
+21:["$","div",null,{"className":"mt-10 flex flex-col gap-3 border-t border-border pt-6 text-sm md:flex-row md:items-center md:justify-between","children":[["$","div",null,{"children":null}],["$","div",null,{"children":null}]]}]
+1b:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]
+22:I[27201,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"IconMark"]
+18:null
+1d:[["$","title","0",{"children":"Oregon Rain Forest: People and Pay — x64base"}],["$","meta","1",{"name":"description","content":"Who works at the fictional boat company, and how an hour of work becomes pay."}],["$","link","2",{"rel":"canonical","href":"https://x64base.com/docs/labtalk/oregon-rain-forest/people-and-pay/"}],["$","meta","3",{"property":"og:title","content":"Oregon Rain Forest: People and Pay"}],["$","meta","4",{"property":"og:description","content":"Who works at the fictional boat company, and how an hour of work becomes pay."}],["$","meta","5",{"property":"og:url","content":"https://x64base.com/docs/labtalk/oregon-rain-forest/people-and-pay/"}],["$","meta","6",{"property":"og:image","content":"https://x64base.com/og.svg"}],["$","meta","7",{"property":"og:image:width","content":"1200"}],["$","meta","8",{"property":"og:image:height","content":"630"}],["$","meta","9",{"property":"og:image:alt","content":"x64base"}],["$","meta","10",{"name":"twitter:card","content":"summary_large_image"}],["$","meta","11",{"name":"twitter:title","content":"Oregon Rain Forest: People and Pay"}],["$","meta","12",{"name":"twitter:description","content":"Who works at the fictional boat company, and how an hour of work becomes pay."}],["$","meta","13",{"name":"twitter:image","content":"https://x64base.com/og.svg"}],["$","link","14",{"rel":"shortcut icon","href":"/images/brand/x64base-smiling-database-site-icon.jpg"}],["$","link","15",{"rel":"icon","href":"/images/brand/x64base-smiling-database-site-icon.jpg","type":"image/jpeg"}],["$","link","16",{"rel":"apple-touch-icon","href":"/images/brand/x64base-smiling-database-site-icon.jpg"}],["$","$L22","17",{}]]
