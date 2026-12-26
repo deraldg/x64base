@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "diagram_id": "security-doors-v1",
+  "path": "public/images/engine/security_doors_v1.svg",
+  "derived_from": [
+    "diagrams/sources/security_doors_v1.mmd"
+  ],
+  "upstream_authority": "ccode:labtalk/diagrams/security_doors_v1.mmd",
+  "generator": "@mermaid-js/mermaid-cli@11.16.0",
+  "generator_config": "diagrams/mermaid-config.json",
+  "source_sha256": "c7651e521691014d42dd662de3d3a6c8a7ce7e4410277bc96a64a0d9ac80026b",
+  "output_sha256": "6b3e7ad70bb3764ceb64c0ef09a5bd41099c24b84124e6f5b63c3f6aba4d4b15",
+  "truth_status": "source-derived",
+  "review_status": "review-needed"
+}
