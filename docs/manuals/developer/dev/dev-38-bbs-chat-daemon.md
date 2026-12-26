@@ -460,6 +460,7 @@ with C12 to C14 below.
 
 ## 8. Where to look
 
+- `dev-53-communications.md` -- every channel in one table, and which AI can use which.
 - `docs/maintenance/AI_BBS_OPERATIONS_RUNBOOK_V1.md` -- operating the BBS, and
   the worklog hand-off rules (AIF-057).
 - `docs/maintenance/AI_BBS_M6_STANDALONE_DAEMON_V1.md` -- the daemon design.

@@ -140,11 +140,11 @@ commercial systems used in industry are costly and closed.
   TPC-derived bundles. All are listed on the [schemas page](/schemas).
 - The [x64base ODBC driver](/products/odbc) for Windows and unixODBC, and the
   x64base_sqld server, so standard clients (Access, DBeaver, a SQL Server
-  linked server) can read the data.
+  linked server) can read the data. An experimental, read-only
+  [JDBC driver](/products/odbc#jdbc-the-java-driver) does the same for Java programs.
 
 **Under consideration.** These are directions, not commitments.
 
-- A JDBC driver (designed, not yet built).
 - Graded case studies built on the Cascade ERP and pseudo-SAP data.
 - A small fictional shop dataset (orders, stock, suppliers) sized for one class
   session.
@@ -163,6 +163,8 @@ queued and a message delivered, and how logs become data.
   x64 tables that can be queried like any other data. Every AI and person is a
   named member.
 - TALK, the house talk command, and agent hand-offs posted on a BBS board.
+- A map of every channel and who can use it
+  ([Communications](/docs/dottalk/communications)).
 - An SMTP command, and the M365 command's single plain-text SEND through
   Microsoft Graph.
 - The LabTalk LMS outbox, which keeps a strict rule: a queued message is
@@ -243,6 +245,8 @@ network.
 
 - Users, roles and an owner gate on sensitive commands, with a no-echo password
   prompt ([identity and security](/docs/engine/identity-security)).
+- A plain list of what is protected and what is not yet
+  ([Security and libsodium](/docs/engine/security-and-libsodium)).
 - Tokens and passwords kept out of the source tree, stored per user.
 - Network egress controls (NET EGRESS) that can isolate the BBS and AI lanes,
   and LMS connectors that are read-only first and refuse to run when the
