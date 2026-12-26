@@ -5,7 +5,7 @@
     python -I orf_sheets.py --check    say if it is out of date
 
 Everything comes from orf_company.py. The database has the same facts: Ergs in ERGS, parts in BOM_LINES, steps
-in BOM_STEPS, opening stock in MATDOC (movement type 561).
+in BOM_STEPS, opening stock in MOVES (kind OPENING).
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ UNIT = {"EA": "each", "LB": "lb", "FT": "ft", "FT3": "cu ft", "GLL": "gallon"}
 
 
 def text_of(m):
-    return co.MADE[m][3] if m in co.MADE else co.BOUGHT[m][4]
+    return co.MADE[m][2] if m in co.MADE else co.BOUGHT[m][4]
 
 
 def number(q):
@@ -35,7 +35,7 @@ def made_in(m, plant):
 
 def tree(m, plant, level=0, qty=1):
     """Every part of one boat, each under the part it goes into: (level, material, quantity, offcut %, where from)."""
-    for part, q, scrap in co.MADE[m][5]:
+    for part, q, scrap in co.MADE[m][4]:
         where = TOWN[made_in(part, plant)] if part in co.MADE else co.SUPPLIERS[co.BOUGHT[part][5]][0]
         yield level, part, q * qty, scrap, where
         if part in co.MADE:
@@ -50,15 +50,15 @@ def uses(part, q, scrap):
 
 def jobs(m, plant, feeds):
     """Every job one boat needs, those for its parts first: (Erg, takes in, process, hours, makes, feeds)."""
-    for part, q, _scrap in co.MADE[m][5]:
+    for part, q, _scrap in co.MADE[m][4]:
         if part in co.MADE:
-            into = co.erg_name(co.MADE[m][6][co.takes_at(m, part)][0], plant)
+            into = co.erg_name(co.MADE[m][5][co.takes_at(m, part)][0], plant)
             for erg, inputs, text, hours, makes, then in jobs(part, made_in(part, plant), into):
                 yield erg, inputs, text, hours * q, makes, then
-    steps = co.MADE[m][6]
+    steps = co.MADE[m][5]
     for i, (code, text, hours) in enumerate(steps):
         inputs = [co.step_makes(m, i - 1)] if i else []
-        inputs += [uses(part, q, scrap) for part, q, scrap in co.MADE[m][5] if co.takes_at(m, part) == i]
+        inputs += [uses(part, q, scrap) for part, q, scrap in co.MADE[m][4] if co.takes_at(m, part) == i]
         yield (co.erg_name(code, plant), "; ".join(inputs), text, hours, co.step_makes(m, i),
                co.erg_name(steps[i + 1][0], plant) if i + 1 < len(steps) else feeds)
 

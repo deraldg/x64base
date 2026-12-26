@@ -519,7 +519,39 @@ now writes only to `y2025`, which git ignores, and says whether its rows are the
 
 **Credit.** Derald ran it on Windows, and found that the run blocked the sync. Claude (Anthropic) wrote the tax entry and its check; the books thread, also Claude, found the rule.
 
+## 20. Parts and stock, in our own names (2026-12-26, branch `claude/orf-parts-names`)
+
+**Asked.** Derald decided on 2026-12-25 to move to our own names, one area at a time. Production went first (section 11). This is the second area.
+
+**Built.** Eight SAP-style tables became five:
+
+| Ours | Holds | Was |
+| --- | --- | --- |
+| `PARTS` | Everything we buy, make or sell | `MARA`, `MAKT` |
+| `STOCK` | One part at one plant | `MARC`, `MARD`, `MBEW` |
+| `MOVES` | A part going on or off the shelf | `MATDOC` |
+| `PLANTS`, `PLACES` | Where we build, and where stock is kept | `T001W`, `T001L` |
+
+**Decided, and why.** Claude chose the names and put them in the company plan first.
+
+- *A move says what happened.* `BOUGHT` and `BUILT` were both 101 in SAP's codes. Quantity and value carry a plus or a minus, so adding up a part's
+  moves gives its stock.
+- *One row for a part in a plant.* SAP allows several storage places and prices there. We have one of each, so three tables only repeated the key.
+- *Weights come from the parts.* Typed weights had drifted from the BOMs: the bay skiff said 890 lb and its parts add up to about 775, the lake boat 330
+  against 366, the drift boat 440 against 449. Now only bought parts have a typed weight, and the catalog shows the new numbers.
+- *Two fields of the plan's list were left out.* The buyer was always the same, and the booking group follows from the part's kind.
+- *The point to make more* is stored now (`KEEP_MIN`). It was only in the script before.
+
+**What went wrong.** The question about stock value by kind gave 42,649.45 in SQLite and 42,650.25 in x64base. x64base was right, and `BOOKS.md` agrees with it.
+SQLite had stored whole amounts as integers, and dividing two integers there drops the cents. The question now multiplies by 1.0 first.
+
+**Tested (Linux).** `orf_sap_map.py` builds the eight old tables back from the five new ones. For the year they equal the old tables row by row, except for the 11
+weights. No other table changed, and profit is the same, $231,465. 84 checks on 13 random years, four of them new. 20 of 20 checks of the books. 66 of 66 tests of the loop.
+x64base and SQLite agree on 52 of 52 questions about the company and 42 of 42 about the books. **Not yet run on Windows.**
+
+**Credit.** Claude (Anthropic) chose the names and wrote the change. The purpose, plain names of our own, is Derald's.
+
 ## Next
 
-The next area to move to our own names: parts and stock. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
+The next area to move to our own names: buying. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
 made to stock. Step 7: the app screens. The loop and the newest accounts still have to run on Windows.

@@ -41,106 +41,117 @@ BOATS = [m for line in LINES.values() for m in line["builds"]]
 HULLS = [line["hull"] for line in LINES.values()]
 OPTIONS = list(dict.fromkeys(m for line in LINES.values() for m in line["options"]))
 
-# material: (type, group, unit, weight lb, text, supplier, standard price, price unit, order lot)
+# What a part is, and the account its stock is kept in: bought to build with, made for a boat, made to sell, bought to resell.
+STOCK_ACCOUNT = {"PART": "140000", "MADEPART": "141000", "PRODUCT": "142000", "GOODS": "143000"}
+
+# part: (kind, family, unit, weight lb, text, supplier, standard price, price unit, order lot)
 #   Purchase costs are estimates. Shops do not publish what they pay: motors, trailers and the anchor are about 20% off real list prices.
 BOUGHT = {
-    "RM-AL-PLATE":   ("ROH", "ALUMINUM", "LB", 1.0, "5052 aluminum plate, hull", "OSTRELL", 3.40, 1, 500),
-    "RM-AL-SHEET":   ("ROH", "ALUMINUM", "LB", 1.0, "Aluminum sheet, seats", "OSTRELL", 3.30, 1, 100),
-    "RM-AL-DIAMOND": ("ROH", "ALUMINUM", "LB", 1.0, "Aluminum diamond plate, floor", "OSTRELL", 3.60, 1, 100),
-    "RM-RAIL-GUN":   ("ROH", "ALUMINUM", "FT", 0.9, "Gunwale rail", "OSTRELL", 4.10, 1, 100),
-    "RM-EXT-CHINE":  ("ROH", "ALUMINUM", "FT", 0.7, "Chine and frame extrusion", "OSTRELL", 3.60, 1, 100),
-    "RM-WELD-WIRE":  ("ROH", "WELDING", "LB", 1.0, "Welding wire", "OSTRELL", 7.00, 1, 20),
-    "RM-WELD-GAS":   ("ROH", "WELDING", "FT3", 0.1, "Welding gas", "CORVANE", 12.00, 100, 300),
-    "RM-SEAT-ROPE":  ("ROH", "SEATING", "FT", 0.02, "Seat rope", "HARLOWICK", 18.00, 100, 500),
-    "RM-CUSHION":    ("ROH", "SEATING", "EA", 3.0, "Bench cushion", "HARLOWICK", 34.00, 1, 10),
-    "RM-SLIDE-SET":  ("ROH", "SEATING", "EA", 4.0, "Seat slide set", "CORVANE", 28.00, 1, 10),
-    "RM-FAST-SEAT":  ("ROH", "FASTENER", "EA", 0.5, "Fastener set, seat", "CORVANE", 6.00, 1, 10),
-    "RM-FAST-BOAT":  ("ROH", "FASTENER", "EA", 2.0, "Fastener set, boat", "CORVANE", 18.00, 1, 10),
-    "RM-EYE":        ("ROH", "FASTENER", "EA", 0.6, "Bow and transom eye", "CORVANE", 7.00, 1, 10),
-    "RM-HULL-PLATE": ("ROH", "FASTENER", "EA", 0.1, "Hull number plate, blank", "CORVANE", 4.00, 1, 10),
-    "RM-OAR-BLOCK":  ("ROH", "FITTINGS", "EA", 1.0, "Oarlock block", "TAMREL", 9.00, 1, 10),
-    "RM-OARLOCK":    ("ROH", "FITTINGS", "EA", 2.0, "Oarlock", "TAMREL", 38.00, 1, 10),
-    "RM-FOOT-BRACE": ("ROH", "FITTINGS", "EA", 6.0, "Foot brace", "TAMREL", 45.00, 1, 5),
-    "RM-GUARD":      ("ROH", "FITTINGS", "FT", 0.3, "Gunwale guard", "TAMREL", 110.00, 100, 100),
-    "RM-COATING":    ("ROH", "FITTINGS", "GLL", 10.0, "Interior coating", "TAMREL", 62.00, 1, 5),
-    "RM-PULLEY":     ("ROH", "FITTINGS", "EA", 0.5, "Anchor pulley", "TAMREL", 14.00, 1, 15),
-    "RM-ANCHOR-LINE": ("ROH", "FITTINGS", "FT", 0.05, "Anchor line", "TAMREL", 55.00, 100, 300),
-    "RM-ANCHOR":     ("ROH", "FITTINGS", "EA", 30.0, "Anchor, 30 lb", "TAMREL", 95.00, 1, 5),
-    "RM-CLEAT":      ("ROH", "FITTINGS", "EA", 0.8, "Release cleat", "TAMREL", 34.00, 1, 5),
-    "RM-ANCHOR-ARM": ("ROH", "FITTINGS", "EA", 4.0, "Anchor arm", "TAMREL", 30.00, 1, 5),
-    OARS:            ("HAWA", "OPTIONS", "EA", 24.0, "Oar set, two and a spare", "TAMREL", 390.00, 1, 5),
-    "TG-VEST":       ("HAWA", "GEAR", "EA", 1.5, "Life vest, adult", "TAMREL", 38.00, 1, 24),
-    "TG-BOTTLE":     ("HAWA", "GEAR", "EA", 1.0, "Insulated bottle", "TAMREL", 14.00, 1, 24),
-    "TG-CANTEEN":    ("HAWA", "GEAR", "EA", 0.6, "Canteen", "TAMREL", 9.00, 1, 24),
-    "TG-DRY-BAG":    ("HAWA", "GEAR", "EA", 1.2, "Dry bag", "TAMREL", 17.00, 1, 12),
-    "TG-FIRST-AID":  ("HAWA", "GEAR", "EA", 1.8, "First aid kit", "TAMREL", 21.00, 1, 12),
-    "RM-FOAM-LAKE":  ("ROH", "FITTINGS", "EA", 12.0, "Flotation foam set, lake boat", "TAMREL", 140.00, 1, 5),
-    "RM-FOAM-SKIFF": ("ROH", "FITTINGS", "EA", 26.0, "Flotation foam set, bay skiff", "TAMREL", 260.00, 1, 5),
-    "RM-WIRE-LAKE":  ("ROH", "FITTINGS", "EA", 8.0, "Fuel line and light set", "TAMREL", 180.00, 1, 5),
-    "RM-WIRE-SKIFF": ("ROH", "FITTINGS", "EA", 85.0, "Fuel, steering and wiring set", "TAMREL", 1900.00, 1, 2),
-    "RM-ANODE-MG":   ("ROH", "FITTINGS", "EA", 1.0, "Magnesium anode, fresh water", "TAMREL", 24.00, 1, 10),
-    "RM-ANODE-AL":   ("ROH", "FITTINGS", "EA", 1.2, "Aluminum anode, salt water", "TAMREL", 27.00, 1, 15),
-    "RM-FAST-ZINC":  ("ROH", "FASTENER", "EA", 2.0, "Fastener set, plated", "CORVANE", 30.00, 1, 10),
-    "RM-FAST-SS":    ("ROH", "FASTENER", "EA", 2.0, "Fastener set, stainless", "CORVANE", 68.00, 1, 10),
-    "RM-CONN-SEAL":  ("ROH", "FITTINGS", "EA", 0.8, "Sealed connector set", "TAMREL", 60.00, 1, 5),
-    FISH_BOX:        ("HAWA", "OPTIONS", "EA", 22.0, "Fish box", "TAMREL", 210.00, 1, 4),
-    CRAB_PULLER:     ("HAWA", "OPTIONS", "EA", 28.0, "Crab pot puller", "TAMREL", 430.00, 1, 3),
-    LAKE_MOTOR:      ("HAWA", "MOTORS", "EA", 85.0, "Outboard motor, 9.9 hp", "WEXMERE", 2800.00, 1, 2),
-    SKIFF_MOTOR:     ("HAWA", "MOTORS", "EA", 260.0, "Outboard motor, 60 hp", "WEXMERE", 7700.00, 1, 2),
-    DRIFT_TRAILER:   ("HAWA", "TRAILERS", "EA", 480.0, "Drift boat trailer", "QUENNOCK", 2400.00, 1, 2),
-    LAKE_TRAILER:    ("HAWA", "TRAILERS", "EA", 310.0, "Lake boat trailer", "QUENNOCK", 1600.00, 1, 2),
-    SKIFF_TRAILER:   ("HAWA", "TRAILERS", "EA", 620.0, "Bay skiff trailer", "QUENNOCK", 2450.00, 1, 2),
+    "RM-AL-PLATE":   ("PART", "ALUMINUM", "LB", 1.0, "5052 aluminum plate, hull", "OSTRELL", 3.40, 1, 500),
+    "RM-AL-SHEET":   ("PART", "ALUMINUM", "LB", 1.0, "Aluminum sheet, seats", "OSTRELL", 3.30, 1, 100),
+    "RM-AL-DIAMOND": ("PART", "ALUMINUM", "LB", 1.0, "Aluminum diamond plate, floor", "OSTRELL", 3.60, 1, 100),
+    "RM-RAIL-GUN":   ("PART", "ALUMINUM", "FT", 0.9, "Gunwale rail", "OSTRELL", 4.10, 1, 100),
+    "RM-EXT-CHINE":  ("PART", "ALUMINUM", "FT", 0.7, "Chine and frame extrusion", "OSTRELL", 3.60, 1, 100),
+    "RM-WELD-WIRE":  ("PART", "WELDING", "LB", 1.0, "Welding wire", "OSTRELL", 7.00, 1, 20),
+    "RM-WELD-GAS":   ("PART", "WELDING", "FT3", 0.1, "Welding gas", "CORVANE", 12.00, 100, 300),
+    "RM-SEAT-ROPE":  ("PART", "SEATING", "FT", 0.02, "Seat rope", "HARLOWICK", 18.00, 100, 500),
+    "RM-CUSHION":    ("PART", "SEATING", "EA", 3.0, "Bench cushion", "HARLOWICK", 34.00, 1, 10),
+    "RM-SLIDE-SET":  ("PART", "SEATING", "EA", 4.0, "Seat slide set", "CORVANE", 28.00, 1, 10),
+    "RM-FAST-SEAT":  ("PART", "FASTENER", "EA", 0.5, "Fastener set, seat", "CORVANE", 6.00, 1, 10),
+    "RM-FAST-BOAT":  ("PART", "FASTENER", "EA", 2.0, "Fastener set, boat", "CORVANE", 18.00, 1, 10),
+    "RM-EYE":        ("PART", "FASTENER", "EA", 0.6, "Bow and transom eye", "CORVANE", 7.00, 1, 10),
+    "RM-HULL-PLATE": ("PART", "FASTENER", "EA", 0.1, "Hull number plate, blank", "CORVANE", 4.00, 1, 10),
+    "RM-OAR-BLOCK":  ("PART", "FITTINGS", "EA", 1.0, "Oarlock block", "TAMREL", 9.00, 1, 10),
+    "RM-OARLOCK":    ("PART", "FITTINGS", "EA", 2.0, "Oarlock", "TAMREL", 38.00, 1, 10),
+    "RM-FOOT-BRACE": ("PART", "FITTINGS", "EA", 6.0, "Foot brace", "TAMREL", 45.00, 1, 5),
+    "RM-GUARD":      ("PART", "FITTINGS", "FT", 0.3, "Gunwale guard", "TAMREL", 110.00, 100, 100),
+    "RM-COATING":    ("PART", "FITTINGS", "GLL", 10.0, "Interior coating", "TAMREL", 62.00, 1, 5),
+    "RM-PULLEY":     ("PART", "FITTINGS", "EA", 0.5, "Anchor pulley", "TAMREL", 14.00, 1, 15),
+    "RM-ANCHOR-LINE": ("PART", "FITTINGS", "FT", 0.05, "Anchor line", "TAMREL", 55.00, 100, 300),
+    "RM-ANCHOR":     ("PART", "FITTINGS", "EA", 30.0, "Anchor, 30 lb", "TAMREL", 95.00, 1, 5),
+    "RM-CLEAT":      ("PART", "FITTINGS", "EA", 0.8, "Release cleat", "TAMREL", 34.00, 1, 5),
+    "RM-ANCHOR-ARM": ("PART", "FITTINGS", "EA", 4.0, "Anchor arm", "TAMREL", 30.00, 1, 5),
+    OARS:            ("GOODS", "OPTIONS", "EA", 24.0, "Oar set, two and a spare", "TAMREL", 390.00, 1, 5),
+    "TG-VEST":       ("GOODS", "GEAR", "EA", 1.5, "Life vest, adult", "TAMREL", 38.00, 1, 24),
+    "TG-BOTTLE":     ("GOODS", "GEAR", "EA", 1.0, "Insulated bottle", "TAMREL", 14.00, 1, 24),
+    "TG-CANTEEN":    ("GOODS", "GEAR", "EA", 0.6, "Canteen", "TAMREL", 9.00, 1, 24),
+    "TG-DRY-BAG":    ("GOODS", "GEAR", "EA", 1.2, "Dry bag", "TAMREL", 17.00, 1, 12),
+    "TG-FIRST-AID":  ("GOODS", "GEAR", "EA", 1.8, "First aid kit", "TAMREL", 21.00, 1, 12),
+    "RM-FOAM-LAKE":  ("PART", "FITTINGS", "EA", 12.0, "Flotation foam set, lake boat", "TAMREL", 140.00, 1, 5),
+    "RM-FOAM-SKIFF": ("PART", "FITTINGS", "EA", 26.0, "Flotation foam set, bay skiff", "TAMREL", 260.00, 1, 5),
+    "RM-WIRE-LAKE":  ("PART", "FITTINGS", "EA", 8.0, "Fuel line and light set", "TAMREL", 180.00, 1, 5),
+    "RM-WIRE-SKIFF": ("PART", "FITTINGS", "EA", 85.0, "Fuel, steering and wiring set", "TAMREL", 1900.00, 1, 2),
+    "RM-ANODE-MG":   ("PART", "FITTINGS", "EA", 1.0, "Magnesium anode, fresh water", "TAMREL", 24.00, 1, 10),
+    "RM-ANODE-AL":   ("PART", "FITTINGS", "EA", 1.2, "Aluminum anode, salt water", "TAMREL", 27.00, 1, 15),
+    "RM-FAST-ZINC":  ("PART", "FASTENER", "EA", 2.0, "Fastener set, plated", "CORVANE", 30.00, 1, 10),
+    "RM-FAST-SS":    ("PART", "FASTENER", "EA", 2.0, "Fastener set, stainless", "CORVANE", 68.00, 1, 10),
+    "RM-CONN-SEAL":  ("PART", "FITTINGS", "EA", 0.8, "Sealed connector set", "TAMREL", 60.00, 1, 5),
+    FISH_BOX:        ("GOODS", "OPTIONS", "EA", 22.0, "Fish box", "TAMREL", 210.00, 1, 4),
+    CRAB_PULLER:     ("GOODS", "OPTIONS", "EA", 28.0, "Crab pot puller", "TAMREL", 430.00, 1, 3),
+    LAKE_MOTOR:      ("GOODS", "MOTORS", "EA", 85.0, "Outboard motor, 9.9 hp", "WEXMERE", 2800.00, 1, 2),
+    SKIFF_MOTOR:     ("GOODS", "MOTORS", "EA", 260.0, "Outboard motor, 60 hp", "WEXMERE", 7700.00, 1, 2),
+    DRIFT_TRAILER:   ("GOODS", "TRAILERS", "EA", 480.0, "Drift boat trailer", "QUENNOCK", 2400.00, 1, 2),
+    LAKE_TRAILER:    ("GOODS", "TRAILERS", "EA", 310.0, "Lake boat trailer", "QUENNOCK", 1600.00, 1, 2),
+    SKIFF_TRAILER:   ("GOODS", "TRAILERS", "EA", 620.0, "Bay skiff trailer", "QUENNOCK", 2450.00, 1, 2),
 }
 
-# made by us: (type, group, weight lb, text, days in the shop, parts, work steps)
+# made by us; the weight is worked out from the parts, see weight(): (kind, family, text, days in the shop, parts, work steps)
 #   part = (material, quantity for one, offcut %);  step = (Erg kind, text, hours for one)
 MADE = {
-    DRIFT_HULL: ("HALB", "HULLS", 291.0, "16 ft drift boat hull, welded", 5,
+    DRIFT_HULL: ("MADEPART", "HULLS", "16 ft drift boat hull, welded", 5,
            [("RM-AL-PLATE", 245, 25), ("RM-RAIL-GUN", 36, 0), ("RM-EXT-CHINE", 32, 0),
             ("RM-WELD-WIRE", 5, 0), ("RM-WELD-GAS", 150, 0)],
            [("CUT", "Cut and form plate", 6.0), ("WELD", "Weld hull", 22.0), ("INSP", "Leak test and inspect", 2.0)]),
-    LAKE_HULL: ("HALB", "HULLS", 205.0, "14 ft lake boat hull, welded", 4,
+    LAKE_HULL: ("MADEPART", "HULLS", "14 ft lake boat hull, welded", 4,
                 [("RM-AL-PLATE", 170, 25), ("RM-RAIL-GUN", 30, 0), ("RM-EXT-CHINE", 20, 0),
                  ("RM-WELD-WIRE", 4, 0), ("RM-WELD-GAS", 120, 0)],
                 [("CUT", "Cut and form plate", 4.0), ("WELD", "Weld hull", 16.0), ("INSP", "Leak test and inspect", 2.0)]),
-    SKIFF_HULL: ("HALB", "HULLS", 475.0, "17 ft bay skiff hull, welded", 8,
+    SKIFF_HULL: ("MADEPART", "HULLS", "17 ft bay skiff hull, welded", 8,
                  [("RM-AL-PLATE", 385, 25), ("RM-RAIL-GUN", 38, 0), ("RM-EXT-CHINE", 80, 0),
                   ("RM-WELD-WIRE", 9, 0), ("RM-WELD-GAS", 270, 0)],
                  [("CUT", "Cut and form plate", 10.0), ("WELD", "Weld hull", 39.0), ("INSP", "Leak test and inspect", 3.0)]),
-    SEAT: ("HALB", "SEATS", 13.0, "Rower's seat", 3,
+    SEAT: ("MADEPART", "SEATS", "Rower's seat", 3,
            [("RM-AL-SHEET", 12, 20), ("RM-SEAT-ROPE", 40, 0), ("RM-FAST-SEAT", 1, 0)],
            [("CUT", "Cut and bend seat frame", 0.5), ("SEAT", "Weld frame and lace rope", 1.0)]),
-    BENCH: ("HALB", "SEATS", 32.0, "Front bench", 3,
+    BENCH: ("MADEPART", "SEATS", "Front bench", 3,
             [("RM-AL-SHEET", 22, 20), ("RM-CUSHION", 2, 0), ("RM-SLIDE-SET", 1, 0)],
             [("CUT", "Cut and bend bench", 0.5), ("SEAT", "Weld bench, fit cushions and slide", 1.5)]),
-    FRESH_KIT: ("HALB", "KITS", 4.0, "Freshwater kit", 1,
+    FRESH_KIT: ("MADEPART", "KITS", "Freshwater kit", 1,
                 [("RM-ANODE-MG", 2, 0), ("RM-FAST-ZINC", 1, 0)], [("ASSY", "Pack kit", 0.25)]),
-    SALT_KIT: ("HALB", "KITS", 6.5, "Saltwater kit", 1,
+    SALT_KIT: ("MADEPART", "KITS", "Saltwater kit", 1,
                [("RM-ANODE-AL", 3, 0), ("RM-FAST-SS", 1, 0), ("RM-CONN-SEAL", 1, 0)], [("ASSY", "Pack kit", 0.25)]),
-    ANCHOR: ("FERT", "OPTIONS", 38.0, "Anchor system", 2,
+    ANCHOR: ("PRODUCT", "OPTIONS", "Anchor system", 2,
              [("RM-PULLEY", 3, 0), ("RM-ANCHOR-LINE", 50, 0), ("RM-ANCHOR", 1, 0), ("RM-CLEAT", 1, 0),
               ("RM-ANCHOR-ARM", 1, 0)],
              [("ASSY", "Assemble and test anchor system", 0.5)]),
-    BOX_SEAT: ("FERT", "OPTIONS", 40.0, "Storage seat", 3,
+    BOX_SEAT: ("PRODUCT", "OPTIONS", "Storage seat", 3,
                [("RM-AL-SHEET", 30, 20), ("RM-CUSHION", 1, 0), ("RM-FAST-SEAT", 1, 0)],
                [("CUT", "Cut and bend box", 1.0), ("SEAT", "Weld box, fit lid and cushion", 2.0)]),
-    DRIFT: ("FERT", "BOATS", 440.0, "16 ft drift boat, complete", 4,
+    DRIFT: ("PRODUCT", "BOATS", "16 ft drift boat, complete", 4,
            [(DRIFT_HULL, 1, 0), (SEAT, 1, 0), (BENCH, 1, 0), ("RM-AL-DIAMOND", 60, 15), ("RM-OAR-BLOCK", 4, 0),
             ("RM-OARLOCK", 2, 0), ("RM-FOOT-BRACE", 1, 0), ("RM-GUARD", 36, 0), ("RM-COATING", 1, 0),
             ("RM-EYE", 3, 0), ("RM-HULL-PLATE", 2, 0), ("RM-FAST-BOAT", 1, 0)],
            [("COAT", "Coat interior", 3.0), ("ASSY", "Final assembly", 10.0), ("INSP", "Final inspection", 1.0)]),
-    LAKE: ("FERT", "BOATS", 330.0, "14 ft lake boat, complete", 4,
+    LAKE: ("PRODUCT", "BOATS", "14 ft lake boat, complete", 4,
            [(LAKE_HULL, 1, 0), (BENCH, 2, 0), ("RM-AL-DIAMOND", 40, 15), ("RM-FOAM-LAKE", 1, 0), ("RM-WIRE-LAKE", 1, 0),
             (FRESH_KIT, 1, 0), ("RM-COATING", 1, 0), ("RM-GUARD", 30, 0), ("RM-EYE", 3, 0), ("RM-HULL-PLATE", 2, 0),
             ("RM-FAST-BOAT", 1, 0)],
            [("COAT", "Coat interior", 2.0), ("ASSY", "Final assembly", 7.0), ("INSP", "Final inspection", 1.0)]),
 }
 for _boat, _kit, _water in ((SKIFF_FRESH, FRESH_KIT, "freshwater"), (SKIFF_SALT, SALT_KIT, "saltwater")):
-    MADE[_boat] = ("FERT", "BOATS", 890.0, f"17 ft bay skiff, {_water} build", 7,       # the kit is the only difference
+    MADE[_boat] = ("PRODUCT", "BOATS", f"17 ft bay skiff, {_water} build", 7,       # the kit is the only difference
                    [(SKIFF_HULL, 1, 0), (BENCH, 2, 0), ("RM-AL-DIAMOND", 90, 15), ("RM-WIRE-SKIFF", 1, 0),
                     ("RM-FOAM-SKIFF", 1, 0), (_kit, 1, 0), ("RM-COATING", 2, 0), ("RM-HULL-PLATE", 2, 0)],
                    [("COAT", "Coat interior", 5.0), ("ASSY", "Final assembly and rigging", 26.0), ("TEST", "Water test", 3.0),
                     ("INSP", "Final inspection", 2.0)])
+
+USED_UP = ("RM-WELD-GAS",)      # needed for the job, but not in the boat when it leaves
+
+
+def weight(m):
+    """Pounds. A bought part has its own; anything we make weighs what its parts do, without offcuts and gas."""
+    return BOUGHT[m][3] if m in BOUGHT else sum(q * weight(p) for p, q, _offcut in MADE[m][4] if p not in USED_UP)
+
 
 # Where each thing is made. Medford makes the seats and benches for both plants; a truck takes them to Portland.
 MADE_AT = {m: [MEDFORD] for m in MADE}
@@ -299,12 +310,12 @@ def erg_name(code, plant):
 def takes_at(m, part):
     """The number of the step of `m` that takes `part` in: 0 for the first."""
     code = next((c for c, parts in TAKES_IN.items() if part in parts), "ASSY")
-    return [step[0] for step in MADE[m][6]].index(code)
+    return [step[0] for step in MADE[m][5]].index(code)
 
 
 def step_makes(m, i):
     """What step i of `m` hands on."""
-    return MADE[m][3] if i == len(MADE[m][6]) - 1 else STEP_MAKES[MADE[m][6][i][1]]
+    return MADE[m][2] if i == len(MADE[m][5]) - 1 else STEP_MAKES[MADE[m][5][i][1]]
 
 
 # The plan's yearly overhead is for the whole company. The boats here carry their share of it by sales; the jet sled and

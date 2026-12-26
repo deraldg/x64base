@@ -8,7 +8,7 @@ Four bicycle checks are replaced: stock value has to use the price unit (dollars
 that has not started yet has reserved parts but no issues, a run between two steps has not made its boat yet,
 and each sales channel has its own prices.
 
-Production is stored in our own names. The bicycle checks, and those of ours written before the move, still ask
+Production, parts and stock are stored in our own names. The bicycle checks, and those of ours written before the move, still ask
 for SAP's tables; orf_sap_map.py makes those from ours, in memory. So the same checks test the map too.
 """
 from __future__ import annotations
@@ -186,8 +186,21 @@ OWN = [
 ]
 
 
-# production, asked in our own names
+# production, parts and stock, asked in our own names
 MADE_HERE = [
+    ("what is on the shelf = its moves added up, in number and in value",
+     "SELECT COUNT(*) FROM STOCK s LEFT JOIN (SELECT PART, PLANT, SUM(QTY) Q, SUM(VALUE) V FROM MOVES GROUP BY 1, 2) m USING (PART, PLANT) "
+     "WHERE ABS(s.ON_HAND - COALESCE(m.Q, 0)) > 0.0005 OR ABS(1.0 * s.ON_HAND * s.COST / s.COST_PER - COALESCE(m.V, 0)) > 0.05"),
+    ("a move goes the way its kind says, from or to its shelf, and names what it was for",
+     "SELECT COUNT(*) FROM MOVES m JOIN STOCK s USING (PART, PLANT) WHERE m.PLACE <> s.PLACE OR m.QTY = 0 OR m.QTY * m.VALUE < 0 OR CASE m.KIND "
+     "WHEN 'OPENING' THEN m.QTY < 0 WHEN 'BOUGHT' THEN m.QTY < 0 OR m.SUPPLIER IS NULL WHEN 'BUILT' THEN m.QTY < 0 WHEN 'USED' THEN m.QTY > 0 "
+     "WHEN 'SHIPPED' THEN m.QTY > 0 OR m.CUSTOMER IS NULL WHEN 'TRUCKED' THEN 0 ELSE 1 END OR (m.KIND = 'BOUGHT') <> (m.PURCHASE IS NOT NULL) "
+     "OR (m.KIND IN ('USED', 'BUILT')) <> (m.RUN IS NOT NULL) OR (m.KIND = 'SHIPPED') <> (m.DELIVERY IS NOT NULL)"),
+    ("a part's source fits: we buy it, make it here, or truck it from the plant that does",
+     "SELECT COUNT(*) FROM STOCK s JOIN PARTS p USING (PART) WHERE CASE s.SOURCE WHEN 'BUY' THEN p.KIND NOT IN ('PART', 'GOODS') "
+     "OR s.BUY_DAYS IS NULL OR s.MAKE_DAYS IS NOT NULL WHEN 'MAKE' THEN NOT EXISTS (SELECT 1 FROM BOMS b WHERE b.PART = s.PART "
+     "AND b.PLANT = s.PLANT) OR s.MAKE_DAYS IS NULL WHEN 'TRUCK' THEN NOT EXISTS (SELECT 1 FROM STOCK o WHERE o.PART = s.PART "
+     "AND o.SOURCE = 'MAKE') OR EXISTS (SELECT 1 FROM BOMS b WHERE b.PART = s.PART AND b.PLANT = s.PLANT) ELSE 1 END"),
     ("one BOM for a part, plant and version, and no run opened before its first day",
      "SELECT (SELECT COUNT(*) - COUNT(DISTINCT PART || PLANT || VERSION) FROM BOMS) + (SELECT COUNT(*) FROM RUNS r "
      "JOIN BOMS b USING (BOM) WHERE r.OPENED < b.FROM_DAY)"),
@@ -198,8 +211,8 @@ MADE_HERE = [
      "SELECT COUNT(*) FROM ERGS WHERE SPOTS < 1 OR HOURS <= 0 OR SKILL = '' OR TOOLS = ''"),
     ("steps count 1, 2, 3; each hands on something new, and the last one makes the part itself",
      "SELECT COUNT(*) FROM (SELECT s.BOM, COUNT(*) N, MIN(STEP) A, MAX(STEP) Z, COUNT(DISTINCT MAKES) K FROM BOM_STEPS s "
-     "GROUP BY 1) t JOIN BOMS b USING (BOM) JOIN MAKT x ON x.MATNR = b.PART JOIN BOM_STEPS e ON e.BOM = b.BOM "
-     "AND e.STEP = t.Z WHERE A <> 1 OR Z <> N OR K <> N OR e.MAKES <> x.MAKTX"),
+     "GROUP BY 1) t JOIN BOMS b USING (BOM) JOIN PARTS x USING (PART) JOIN BOM_STEPS e ON e.BOM = b.BOM "
+     "AND e.STEP = t.Z WHERE A <> 1 OR Z <> N OR K <> N OR e.MAKES <> x.NAME"),
     ("a run has the steps and the parts of its BOM, each part at the same step",
      "SELECT COUNT(*) FROM RUNS r WHERE EXISTS (SELECT STEP FROM BOM_STEPS b WHERE b.BOM = r.BOM EXCEPT "
      "SELECT STEP FROM RUN_STEPS s WHERE s.RUN = r.RUN) OR EXISTS (SELECT STEP FROM RUN_STEPS s WHERE s.RUN = r.RUN EXCEPT "
@@ -222,14 +235,20 @@ def circles(conn):
 
 def wrong_costs(conn):
     """BOMs whose cost, worked out from the bought parts and labor up, is not the standard cost in the books."""
-    books = conn.execute("SELECT b.BOM, v.STPRS FROM BOMS b JOIN MBEW v ON v.MATNR = b.PART AND v.BWKEY = b.PLANT").fetchall()
+    books = conn.execute("SELECT b.BOM, s.COST FROM BOMS b JOIN STOCK s USING (PART, PLANT)").fetchall()
     return sum(abs(orf_bom.Bom(conn, bom).cost() - cost) > 0.004 for bom, cost in books)
 
 
+def wrong_weights(conn):
+    """Things we make whose weight is not that of their parts."""
+    made = conn.execute("SELECT PART, WEIGHT FROM PARTS WHERE KIND IN ('MADEPART', 'PRODUCT')").fetchall()
+    return sum(abs(orf_bom.Bom.of(conn, part).weight() - pounds) > 0.001 for part, pounds in made) + (not made)
+
+
 def orphans(conn):
-    """Rows of the tables with our own names that point at something that is not there."""
+    """Rows of our own tables, and of those that name a part or a plant, that point at something that is not there."""
     bad = 0
-    for table in ("ERGS", "BOMS", "BOM_STEPS", "BOM_LINES", "RUNS", "RUN_STEPS", "RUN_PARTS", "PEOPLE", "SKILLS",
+    for table in ("PLACES", "STOCK", "MOVES", "EINA", "VBAP", "EBAN", "EKPO", "OBJK", "ERGS", "BOMS", "BOM_STEPS", "BOM_LINES", "RUNS", "RUN_STEPS", "RUN_PARTS", "PEOPLE", "SKILLS",
                   "RUN_CREW", "TIMECARDS", "PAYRATES", "PAYLINES"):
         for cols, parent, keys in orf_schema.T[table]["fks"]:
             on = " AND ".join(f"p.{k} = t.{c}" for c, k in zip(cols, keys))
@@ -397,9 +416,10 @@ def main() -> int:
     if missing := set(REPLACED) - set(names):
         raise SystemExit(f"STOP: the bicycle checks were renamed: {missing}")
     results = [(n, conn.execute(REPLACED.get(n, sql)).fetchone()[0]) for n, sql in s4style_checks.CHECKS + OWN + MADE_HERE]
-    results.append(("everything in the production tables points at something that is there", orphans(conn)))
+    results.append(("everything that names a part, plant, run or person points at something that is there", orphans(conn)))
     results.append(("no BOM needs itself", loops := circles(conn)))
     results.append(("each BOM's cost, worked out from bought parts and labor, is its standard cost", loops or wrong_costs(conn)))
+    results.append(("what we make weighs what its parts do", loops or wrong_weights(conn)))
     results.append(("the map to SAP names every column of our own tables", sum(
         set(columns) != {c[0] for c in orf_schema.T[table]["cols"]} for table, (_holds, columns) in orf_sap_map.NAMES.items())))
     results.append(("boats wanted per month follow each boat's season table", season_misses(conn)))

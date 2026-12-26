@@ -94,7 +94,7 @@ def does_not_fit(conn, year):
     for p, day, h in conn.execute("SELECT PERSON, DAY, HOURS FROM TIMECARDS WHERE KIND IN ('WORK', 'EXTRA')"):
         cards[p][day] += h
     jobs = defaultdict(list)
-    began = dict(conn.execute("SELECT AUFNR, MIN(BUDAT) FROM MATDOC WHERE BWART = '261' GROUP BY AUFNR"))
+    began = dict(conn.execute("SELECT RUN, MIN(DAY) FROM MOVES WHERE KIND = 'USED' GROUP BY RUN"))
     for p, run, _s, done, minutes, *_x in conn.execute(f"{DID} WHERE {DONE} AND s.DONE_DAY <= '{year}-12-31'"):
         jobs[p].append((began[run], done, minutes / 60))
     bad = 0
