@@ -16,15 +16,31 @@ LABOR_RATE = 35.00          # dollars an hour, at every Erg
 
 # Material numbers. FG = finished boat, SF = made for our own boats, OP = option, TG = bought and resold, RM = bought to build with.
 DRIFT, LAKE, SKIFF_FRESH, SKIFF_SALT = "FG-DB16", "FG-LB14", "FG-BS17-F", "FG-BS17-S"
-DRIFT_HULL, LAKE_HULL, SKIFF_HULL = "SF-DB16-HULL", "SF-LB14-HULL", "SF-BS17-HULL"
+SLED, RIVER, DORY = "FG-JS18", "FG-DE14", "FG-SD20"         # the jet sled, and the two wooden boats
+DRIFT_HULL, LAKE_HULL, SKIFF_HULL, SLED_HULL = "SF-DB16-HULL", "SF-LB14-HULL", "SF-BS17-HULL", "SF-JS18-HULL"
 SEAT, BENCH, FRESH_KIT, SALT_KIT = "SF-SEAT-ROW", "SF-BENCH-FRT", "SF-KIT-FRESH", "SF-KIT-SALT"
-DRIFT_TRAILER, LAKE_TRAILER, SKIFF_TRAILER = "TG-TRL-DB16", "TG-TRL-LB14", "TG-TRL-BS17"
-LAKE_MOTOR, SKIFF_MOTOR = "TG-MTR-09", "TG-MTR-60"
+DRIFT_TRAILER, LAKE_TRAILER, SKIFF_TRAILER, SLED_TRAILER = "TG-TRL-DB16", "TG-TRL-LB14", "TG-TRL-BS17", "TG-TRL-JS18"
+LAKE_MOTOR, SKIFF_MOTOR, SLED_MOTOR = "TG-MTR-09", "TG-MTR-60", "TG-MTR-115J"
 ANCHOR, BOX_SEAT, OARS, FISH_BOX, CRAB_PULLER = "OP-ANCHOR", "OP-SEAT-BOX", "OP-OARS", "OP-FISH-BOX", "OP-CRAB-PULL"
+BUILDERS_PLATE = "RM-BRASS-PLATE"       # numbered, one on each wooden boat
+
+# The wood bay holds one boat at a time, so a customer takes the next opening: these are the days the year's wooden
+# boats are ready. The dories come before the summer ocean season, the river boats before fall and winter steelhead.
+OPENINGS = {"DE14": [(2, 21), (9, 5), (10, 24), (12, 12)], "SD20": [(4, 11), (5, 30), (7, 18)]}
+
+
+def months_of(openings):
+    """The openings as a season table: % of the year's boats in each month."""
+    return [100 * sum(m == month for m, _day in openings) / len(openings) for month in range(1, 13)]
+
+
 
 # The boats we sell. season: % of the year's requested deliveries, Jan..Dec. builds: the materials a customer can
 # choose from, and how often. dealers: share of the year's boats sold wholesale. guides: share of the direct orders.
 # goods: bought and sold with the boat, share of direct boats. options: share of direct boats ordered with each.
+# hull: the hull it is made from, welded to stock; None for a wooden boat, which is built to order from the first cut.
+# ahead: how many days before the wanted day a customer orders, fewest and most. start: workdays from the first day of
+# work to the wanted day. open: workdays from opening the run to starting it, so that wood can be bought for that one boat.
 LINES = {
     "DB16": dict(plant=MEDFORD, hull=DRIFT_HULL, a_year=90, season=[4, 8, 14, 16, 15, 12, 8, 6, 7, 5, 3, 2],
                  builds={DRIFT: 1.0}, dealers=0.0, guides=0.35, goods={DRIFT_TRAILER: 0.9},
@@ -36,9 +52,19 @@ LINES = {
                  builds={SKIFF_FRESH: 0.5, SKIFF_SALT: 0.5}, dealers=0.25, guides=0.15,
                  goods={SKIFF_MOTOR: 0.95, SKIFF_TRAILER: 0.95},
                  options={BOX_SEAT: 0.3, FISH_BOX: 0.4, CRAB_PULLER: 0.35}),
+    "JS18": dict(plant=PORTLAND, hull=SLED_HULL, a_year=30, season=[5, 12, 17, 14, 9, 7, 9, 11, 8, 4, 2, 2],
+                 builds={SLED: 1.0}, dealers=0.0, guides=0.4, goods={SLED_MOTOR: 0.95, SLED_TRAILER: 0.95},
+                 options={ANCHOR: 0.5, BOX_SEAT: 0.3, FISH_BOX: 0.4}, start=12),
+    "DE14": dict(plant=MEDFORD, hull=None, a_year=len(OPENINGS["DE14"]), season=months_of(OPENINGS["DE14"]),
+                 builds={RIVER: 1.0}, dealers=0.0, guides=0.25, goods={}, options={}, ahead=(98, 154), start=36, open=25),
+    "SD20": dict(plant=MEDFORD, hull=None, a_year=len(OPENINGS["SD20"]), season=months_of(OPENINGS["SD20"]),
+                 builds={DORY: 1.0}, dealers=0.0, guides=0.0, goods={}, options={OARS: 0.7, FISH_BOX: 0.5, CRAB_PULLER: 0.5},
+                 ahead=(98, 154), start=36, open=25),
 }
+AHEAD, START, OPEN = (35, 63), 8, 5     # for a line that does not say
 BOATS = [m for line in LINES.values() for m in line["builds"]]
-HULLS = [line["hull"] for line in LINES.values()]
+HULLS = [line["hull"] for line in LINES.values() if line["hull"]]
+WOODEN = [m for line in LINES.values() if not line["hull"] for m in line["builds"]]
 OPTIONS = list(dict.fromkeys(m for line in LINES.values() for m in line["options"]))
 
 # What a part is, and the account its stock is kept in: bought to build with, made for a boat, made to sell, bought to resell.
@@ -88,11 +114,28 @@ BOUGHT = {
     "RM-CONN-SEAL":  ("PART", "FITTINGS", "EA", 0.8, "Sealed connector set", "TAMREL", 60.00, 1, 5),
     FISH_BOX:        ("GOODS", "OPTIONS", "EA", 22.0, "Fish box", "TAMREL", 210.00, 1, 4),
     CRAB_PULLER:     ("GOODS", "OPTIONS", "EA", 28.0, "Crab pot puller", "TAMREL", 430.00, 1, 3),
+    "RM-FOAM-SLED":  ("PART", "FITTINGS", "EA", 30.0, "Flotation foam set, jet sled", "TAMREL", 300.00, 1, 2),
+    "RM-WIRE-SLED":  ("PART", "FITTINGS", "EA", 100.0, "Fuel, steering and wiring set, larger", "TAMREL", 2150.00, 1, 2),
+    # Wood and its fittings. Bought for each boat when it is ordered, so there is no order lot.
+    "RM-PLY-SIDE":   ("PART", "WOOD", "SHT", 25.0, "Marine plywood, 1/4 inch, sides", "ALDERVANE", 110.00, 1, 1),
+    "RM-PLY-BOTTOM": ("PART", "WOOD", "SHT", 48.0, "Marine plywood, 1/2 inch, bottom", "ALDERVANE", 190.00, 1, 1),
+    "RM-LUMBER":     ("PART", "WOOD", "BF", 2.6, "Frame lumber", "ALDERVANE", 9.00, 1, 1),
+    "RM-WOOD-STRIP": ("PART", "WOOD", "FT", 0.5, "Gunwale and chine strip", "ALDERVANE", 4.50, 1, 1),
+    "RM-EPOXY":      ("PART", "WOOD", "GLL", 9.0, "Epoxy", "ALDERVANE", 95.00, 1, 1),
+    "RM-PAINT":      ("PART", "WOOD", "GLL", 8.0, "Paint and varnish", "ALDERVANE", 70.00, 1, 1),
+    "RM-FAST-BRASS": ("PART", "FASTENER", "EA", 8.0, "Brass screw set", "CORVANE", 120.00, 1, 1),
+    "RM-FAST-BRONZE": ("PART", "FASTENER", "EA", 24.0, "Bronze fastener set", "CORVANE", 340.00, 1, 1),
+    "RM-LOCK-BRASS": ("PART", "FITTINGS", "EA", 3.0, "Brass oarlock and socket", "TAMREL", 48.00, 1, 1),
+    "RM-LOCK-BRONZE": ("PART", "FITTINGS", "EA", 4.0, "Bronze oarlock and socket", "TAMREL", 70.00, 1, 1),
+    "RM-EYE-BRONZE": ("PART", "FITTINGS", "EA", 1.2, "Bronze bow and transom eye", "TAMREL", 22.00, 1, 1),
+    BUILDERS_PLATE:  ("PART", "FITTINGS", "EA", 0.3, "Builder's plate, numbered brass", "CORVANE", 18.00, 1, 1),
     LAKE_MOTOR:      ("GOODS", "MOTORS", "EA", 85.0, "Outboard motor, 9.9 hp", "WEXMERE", 2800.00, 1, 2),
     SKIFF_MOTOR:     ("GOODS", "MOTORS", "EA", 260.0, "Outboard motor, 60 hp", "WEXMERE", 7700.00, 1, 2),
+    SLED_MOTOR:      ("GOODS", "MOTORS", "EA", 400.0, "Jet outboard motor, 115 hp", "WEXMERE", 12600.00, 1, 1),
     DRIFT_TRAILER:   ("GOODS", "TRAILERS", "EA", 480.0, "Drift boat trailer", "QUENNOCK", 2400.00, 1, 2),
     LAKE_TRAILER:    ("GOODS", "TRAILERS", "EA", 310.0, "Lake boat trailer", "QUENNOCK", 1600.00, 1, 2),
     SKIFF_TRAILER:   ("GOODS", "TRAILERS", "EA", 620.0, "Bay skiff trailer", "QUENNOCK", 2450.00, 1, 2),
+    SLED_TRAILER:    ("GOODS", "TRAILERS", "EA", 720.0, "Jet sled trailer", "QUENNOCK", 3250.00, 1, 2),
 }
 
 # made by us; the weight is worked out from the parts, see weight(): (kind, family, text, days in the shop, parts, work steps)
@@ -110,6 +153,10 @@ MADE = {
                  [("RM-AL-PLATE", 385, 25), ("RM-RAIL-GUN", 38, 0), ("RM-EXT-CHINE", 80, 0),
                   ("RM-WELD-WIRE", 9, 0), ("RM-WELD-GAS", 270, 0)],
                  [("CUT", "Cut and form plate", 10.0), ("WELD", "Weld hull", 39.0), ("INSP", "Leak test and inspect", 3.0)]),
+    SLED_HULL: ("MADEPART", "HULLS", "18 ft jet sled hull, welded", 9,
+                [("RM-AL-PLATE", 450, 25), ("RM-RAIL-GUN", 40, 0), ("RM-EXT-CHINE", 90, 0),
+                 ("RM-WELD-WIRE", 10, 0), ("RM-WELD-GAS", 300, 0)],
+                [("CUT", "Cut and form plate", 11.0), ("WELD", "Weld hull", 46.0), ("INSP", "Leak test and inspect", 3.0)]),
     SEAT: ("MADEPART", "SEATS", "Rower's seat", 3,
            [("RM-AL-SHEET", 12, 20), ("RM-SEAT-ROPE", 40, 0), ("RM-FAST-SEAT", 1, 0)],
            [("CUT", "Cut and bend seat frame", 0.5), ("SEAT", "Weld frame and lace rope", 1.0)]),
@@ -144,6 +191,34 @@ for _boat, _kit, _water in ((SKIFF_FRESH, FRESH_KIT, "freshwater"), (SKIFF_SALT,
                     ("RM-FOAM-SKIFF", 1, 0), (_kit, 1, 0), ("RM-COATING", 2, 0), ("RM-HULL-PLATE", 2, 0)],
                    [("COAT", "Coat interior", 5.0), ("ASSY", "Final assembly and rigging", 26.0), ("TEST", "Water test", 3.0),
                     ("INSP", "Final inspection", 2.0)])
+MADE[SLED] = ("PRODUCT", "BOATS", "18 ft jet sled, complete", 9,
+              [(SLED_HULL, 1, 0), (BENCH, 2, 0), ("RM-AL-DIAMOND", 110, 15), ("RM-WIRE-SLED", 1, 0), ("RM-FOAM-SLED", 1, 0),
+               (FRESH_KIT, 1, 0), ("RM-COATING", 2, 0), ("RM-EYE", 3, 0), ("RM-HULL-PLATE", 2, 0)],
+              [("COAT", "Coat interior", 6.0), ("ASSY", "Final assembly and rigging", 38.0), ("TEST", "Water test", 4.0),
+               ("INSP", "Final inspection", 2.0)])
+
+
+DRYING = {"Sand, paint and varnish": 3}      # workdays that go by between coats
+
+
+def _wooden(text, parts, hours):
+    """A wooden boat goes from board to boat in one run. Two of its steps wait for paint and glue to dry."""
+    return ("PRODUCT", "BOATS", text, 32, [*parts, (BUILDERS_PLATE, 1, 0), ("RM-HULL-PLATE", 2, 0)],
+            [(erg, step, h) for (erg, step), h in zip((
+                ("WOOD", "Lay out and cut panels and frames"), ("WOOD", "Set up frames, stem and transom"),
+                ("WOOD", "Bend on and fasten sides and bottom"), ("WOOD", "Fit gunwales and seats"),
+                ("COAT", "Sand, paint and varnish"), ("WOOD", "Fit metal fittings and builder's plate"),
+                ("INSP", "Leak test and final inspection")), hours)])
+
+
+MADE[RIVER] = _wooden("14 ft river double-ender, complete",
+                      [("RM-PLY-SIDE", 2.4, 25), ("RM-PLY-BOTTOM", 1.6, 25), ("RM-LUMBER", 48, 25), ("RM-WOOD-STRIP", 64, 0),
+                       ("RM-EPOXY", 2, 0), ("RM-FAST-BRASS", 1, 0), ("RM-PAINT", 2, 0), ("RM-LOCK-BRASS", 2, 0)],
+                      (22.0, 30.0, 38.0, 26.0, 24.0, 6.0, 4.0))
+MADE[DORY] = _wooden("20 ft surf dory, complete",
+                     [("RM-PLY-SIDE", 4, 25), ("RM-PLY-BOTTOM", 3.2, 25), ("RM-LUMBER", 104, 25), ("RM-WOOD-STRIP", 90, 0),
+                      ("RM-EPOXY", 5, 0), ("RM-FAST-BRONZE", 1, 0), ("RM-PAINT", 4, 0), ("RM-LOCK-BRONZE", 2, 0), ("RM-EYE-BRONZE", 3, 0)],
+                     (26.0, 34.0, 44.0, 26.0, 28.0, 7.0, 5.0))
 
 USED_UP = ("RM-WELD-GAS",)      # needed for the job, but not in the boat when it leaves
 
@@ -155,15 +230,15 @@ def weight(m):
 
 # Where each thing is made. Medford makes the seats and benches for both plants; a truck takes them to Portland.
 MADE_AT = {m: [MEDFORD] for m in MADE}
-MADE_AT.update({m: [PORTLAND] for m in (SKIFF_HULL, SKIFF_FRESH, SKIFF_SALT, SALT_KIT)})
+MADE_AT.update({m: [PORTLAND] for m in (SKIFF_HULL, SKIFF_FRESH, SKIFF_SALT, SALT_KIT, SLED_HULL, SLED)})
 MADE_AT[FRESH_KIT] = [MEDFORD, PORTLAND]
-SENT_TO_PORTLAND = [BENCH, BOX_SEAT]
+SENT_TO_PORTLAND = [BENCH, BOX_SEAT, ANCHOR]
 TRUCK_COVER = 24            # days of Portland's needs the weekly truck keeps on its shelf
 
 # List prices. Boats, motors, the drift boat's and skiff's trailers and the anchor system were compared with real ones; the
 # rest are guesses. Real sellers, links, and who found them: PSEUDO_SAP_BUILD_HISTORY_V1.md, sections 9 and 15.
-PRICES = {DRIFT: 6400.00, LAKE: 7000.00, SKIFF_FRESH: 17500.00, SKIFF_SALT: 17850.00,
-          LAKE_MOTOR: 3400.00, SKIFF_MOTOR: 9300.00, DRIFT_TRAILER: 3000.00, LAKE_TRAILER: 2000.00, SKIFF_TRAILER: 3000.00,
+PRICES = {DRIFT: 6400.00, LAKE: 7000.00, SKIFF_FRESH: 17500.00, SKIFF_SALT: 17850.00, SLED: 24000.00, RIVER: 14000.00, DORY: 19500.00,
+          LAKE_MOTOR: 3400.00, SKIFF_MOTOR: 9300.00, SLED_MOTOR: 15300.00, DRIFT_TRAILER: 3000.00, LAKE_TRAILER: 2000.00, SKIFF_TRAILER: 3000.00, SLED_TRAILER: 4000.00,
           ANCHOR: 700.00, BOX_SEAT: 520.00, OARS: 640.00, FISH_BOX: 340.00, CRAB_PULLER: 690.00,
           "TG-VEST": 64.00, "TG-BOTTLE": 26.00, "TG-CANTEEN": 17.00, "TG-DRY-BAG": 32.00, "TG-FIRST-AID": 39.00}
 # Trading goods, bought and resold as they are: (chance a boat order adds some, how many per boat, pieces a counter sale takes)
@@ -191,12 +266,12 @@ BUILDER_CODE = "0RF"
 COUNTERS = {MEDFORD: ("Counter sales, Medford", "Medford", "OR", "97501"),      # one account a plant for walk-in buyers
             PORTLAND: ("Counter sales, Portland", "Portland", "OR", "97201")}
 # made in batches, to stock: {(material, plant): (batch, make more when fewer than this are free)}
-RUN_LOT = {(SEAT, MEDFORD): (10, 6), (BENCH, MEDFORD): (10, 14), (ANCHOR, MEDFORD): (5, 3), (BOX_SEAT, MEDFORD): (5, 4),
-           (FRESH_KIT, MEDFORD): (5, 4), (FRESH_KIT, PORTLAND): (5, 3), (SALT_KIT, PORTLAND): (5, 3)}
+RUN_LOT = {(SEAT, MEDFORD): (10, 6), (BENCH, MEDFORD): (10, 18), (ANCHOR, MEDFORD): (5, 4), (BOX_SEAT, MEDFORD): (5, 4),
+           (FRESH_KIT, MEDFORD): (5, 4), (FRESH_KIT, PORTLAND): (5, 4), (SALT_KIT, PORTLAND): (5, 3)}
 OPENING_STOCK = {       # bought parts and goods are worked out from their lead time
-    (DRIFT_HULL, MEDFORD): 20, (LAKE_HULL, MEDFORD): 14, (SKIFF_HULL, PORTLAND): 8, (SEAT, MEDFORD): 12, (BENCH, MEDFORD): 24,
-    (BENCH, PORTLAND): 10, (ANCHOR, MEDFORD): 5, (BOX_SEAT, MEDFORD): 6, (BOX_SEAT, PORTLAND): 2, (FRESH_KIT, MEDFORD): 6,
-    (FRESH_KIT, PORTLAND): 4, (SALT_KIT, PORTLAND): 4}
+    (DRIFT_HULL, MEDFORD): 20, (LAKE_HULL, MEDFORD): 14, (SKIFF_HULL, PORTLAND): 8, (SLED_HULL, PORTLAND): 8, (SEAT, MEDFORD): 12, (BENCH, MEDFORD): 24,
+    (BENCH, PORTLAND): 16, (ANCHOR, MEDFORD): 7, (ANCHOR, PORTLAND): 3, (BOX_SEAT, MEDFORD): 6, (BOX_SEAT, PORTLAND): 2, (FRESH_KIT, MEDFORD): 6,
+    (FRESH_KIT, PORTLAND): 6, (SALT_KIT, PORTLAND): 4}
 
 # Wholesale: a trade price, 30 or 45 days to pay, and a credit limit.
 TRADE_DISCOUNT = {"BOATS": 15, "GEAR": 30}      # % off list; nothing else is sold wholesale
@@ -236,6 +311,7 @@ SUPPLIERS = {
     "HARLOWICK": ("Harlowick Upholstery", "Salem", "OR", "97301", 14, "NT30", 1.01),
     "CORVANE":   ("Corvane Fasteners", "Reno", "NV", "89501", 10, "NT45", 0.97),
     "WEXMERE":   ("Wexmere Outboards", "Stockton", "CA", "95202", 30, "NT30", 1.00),      # a US distributor
+    "ALDERVANE": ("Aldervane Marine Lumber", "Coos Bay", "OR", "97420", 14, "NT30", 1.01),
 }
 GUIDES = [("Fernlap River Guides", "Grants Pass", "OR", "97526"), ("Quillrock Outfitters", "Bend", "OR", "97701"),
           ("Dunmarrow Drift Trips", "Roseburg", "OR", "97470"), ("Tolvane Fishing Guides", "Maupin", "OR", "97037"),
@@ -261,13 +337,13 @@ TAX_RETURNS = {"WA": (1, 25), "ID": (1, 20), "CA": (3, 31)}
 COST_CENTERS = [
     ("Management", "General manager", None, .08), ("Finance", "Controller", None, .04),
     ("Sales", "Sales manager", None, .09), ("Purchasing, planning", "Planner", None, .04),
-    ("Medford warehouse", "Warehouse lead", MEDFORD, .11), ("Portland warehouse", "Warehouse lead", PORTLAND, .10),
+    ("Medford warehouse", "Warehouse lead", MEDFORD, .09), ("Portland warehouse", "Warehouse lead", PORTLAND, .08),
     ("Medford cutting", "Cutting lead", MEDFORD, .07), ("Medford welding", "Welding lead", MEDFORD, .10),
     ("Medford seat shop", "Seat shop lead", MEDFORD, .04), ("Medford coating", "Coating lead", MEDFORD, .04),
     ("Medford assembly", "Assembly lead", MEDFORD, .05), ("Medford inspection", "Inspector", MEDFORD, .02),
     ("Portland cutting", "Cutting lead", PORTLAND, .05), ("Portland welding", "Welding lead", PORTLAND, .08),
     ("Portland coating", "Coating lead", PORTLAND, .02), ("Portland assembly", "Rigging lead", PORTLAND, .04),
-    ("Portland water test", "Test lead", PORTLAND, .01), ("Portland inspection", "Inspector", PORTLAND, .02)]
+    ("Portland water test", "Test lead", PORTLAND, .01), ("Portland inspection", "Inspector", PORTLAND, .02), ("Medford wood bay", "Wooden boat builder", MEDFORD, .04)]
 # An Erg is what SAP calls a work center (Derald's name, 2026-12-25): a place where a crew turns inputs into an
 # output that the next Erg takes in. The Ergs themselves go to ERGS, the steps done there to BOM_STEPS, and the
 # parts each step takes in to BOM_LINES.
@@ -275,18 +351,20 @@ WORK_CENTERS = [    # (code, plant, text, index of its cost center)
     ("CUT", MEDFORD, "Cutting", 6), ("WELD", MEDFORD, "Welding", 7), ("SEAT", MEDFORD, "Seat shop", 8),
     ("COAT", MEDFORD, "Coating", 9), ("ASSY", MEDFORD, "Final assembly", 10), ("INSP", MEDFORD, "Inspection", 11),
     ("CUT", PORTLAND, "Cutting", 12), ("WELD", PORTLAND, "Welding", 13), ("COAT", PORTLAND, "Coating", 14),
-    ("ASSY", PORTLAND, "Final assembly and rigging", 15), ("TEST", PORTLAND, "Water test", 16), ("INSP", PORTLAND, "Inspection", 17)]
+    ("ASSY", PORTLAND, "Final assembly and rigging", 15), ("TEST", PORTLAND, "Water test", 16), ("INSP", PORTLAND, "Inspection", 17),
+    ("WOOD", MEDFORD, "Wood bay", 18)]
 ERG_KINDS = {       # code: (short name, skill it needs, main tools)
     "CUT": ("CUT", "Read plans, run shear and brake", "Shear, press brake, router table"),
     "WELD": ("WELD", "Aluminum welding", "Welders, hull jigs, overhead hoist"),
     "SEAT": ("SEAT", "Light welding, upholstery", "Bench welder, lacing frame"),
+    "WOOD": ("WOOD", "Wooden boat building", "Band saw, planes, clamps, steam box"),
     "COAT": ("COAT", "Surface preparation, spraying", "Spray booth, sanders"),
     "ASSY": ("FIT", "Fitting, wiring, rigging", "Hand tools, boat cradles, hoist"),
     "TEST": ("TEST", "Boat handling", "Launch trailer, gauges"),
     "INSP": ("CHECK", "Trained inspector", "Leak test tank, checklist"),
 }
 ERG_HOURS = 8.0             # hours a day an Erg is open
-ERG_SPOTS = {("WELD", MEDFORD): 2, ("ASSY", MEDFORD): 2}        # boats or batches worked on at once; one everywhere else
+ERG_SPOTS = {("WELD", MEDFORD): 2, ("ASSY", MEDFORD): 2, ("WELD", PORTLAND): 2, ("ASSY", PORTLAND): 2}        # boats or batches worked on at once; one everywhere else
 # Which Erg takes a part in. Anything not named here goes in at final assembly.
 TAKES_IN = {
     "CUT": ["RM-AL-PLATE", "RM-AL-SHEET"],
@@ -294,11 +372,21 @@ TAKES_IN = {
     "SEAT": ["RM-SEAT-ROPE", "RM-FAST-SEAT", "RM-CUSHION", "RM-SLIDE-SET"],
     "COAT": [*HULLS, "RM-COATING"],
 }
+# On a wooden boat one Erg does several steps, so here the step itself is named.
+STEP_TAKES_IN = {
+    "Lay out and cut panels and frames": ["RM-PLY-SIDE", "RM-PLY-BOTTOM", "RM-LUMBER"],
+    "Bend on and fasten sides and bottom": ["RM-EPOXY", "RM-FAST-BRASS", "RM-FAST-BRONZE"],
+    "Fit gunwales and seats": ["RM-WOOD-STRIP"], "Sand, paint and varnish": ["RM-PAINT"],
+    "Fit metal fittings and builder's plate": ["RM-LOCK-BRASS", "RM-LOCK-BRONZE", "RM-EYE-BRONZE", "RM-HULL-PLATE", BUILDERS_PLATE],
+}
 # What each step hands to the next one. The last step of anything makes the thing itself.
 STEP_MAKES = {
     "Cut and form plate": "Cut hull panels", "Weld hull": "Welded hull, not tested", "Cut and bend seat frame": "Cut seat frame",
     "Cut and bend bench": "Cut bench", "Cut and bend box": "Cut storage box", "Coat interior": "Coated hull",
     "Final assembly": "Assembled boat", "Final assembly and rigging": "Rigged boat", "Water test": "Water-tested boat",
+    "Lay out and cut panels and frames": "Cut panels and frames", "Set up frames, stem and transom": "Frames standing",
+    "Bend on and fasten sides and bottom": "Closed hull", "Fit gunwales and seats": "Boat in bare wood",
+    "Sand, paint and varnish": "Painted boat", "Fit metal fittings and builder's plate": "Finished boat, not tested",
 }
 
 
@@ -309,6 +397,9 @@ def erg_name(code, plant):
 
 def takes_at(m, part):
     """The number of the step of `m` that takes `part` in: 0 for the first."""
+    for i, (_code, text, _hours) in enumerate(MADE[m][5]):
+        if part in STEP_TAKES_IN.get(text, ()):
+            return i
     code = next((c for c, parts in TAKES_IN.items() if part in parts), "ASSY")
     return [step[0] for step in MADE[m][5]].index(code)
 
@@ -318,10 +409,7 @@ def step_makes(m, i):
     return MADE[m][2] if i == len(MADE[m][5]) - 1 else STEP_MAKES[MADE[m][5][i][1]]
 
 
-# The plan's yearly overhead is for the whole company. The boats here carry their share of it by sales; the jet sled and
-# the wooden boats carry the rest when they come. The same goes for the office: 6 of its 10 people are here (orf_people.py).
-SHARE_SO_FAR = 0.6
-OVERHEAD = 400_000 * SHARE_SO_FAR
+OVERHEAD = 400_000          # a year, for the whole company: rent, power, insurance and the rest
 OPENING_CASH = 350_000.00
 OWNERS_PUT_IN = 250_000.00      # an estimate; the rest of the owners' share on January 1 is profit kept from earlier years
 
@@ -345,7 +433,8 @@ EQUIPMENT = [
     ("Coating booth", "Medford coating", 18_000), ("Forklift", "Medford warehouse", 22_000),
     ("Delivery truck", "Medford warehouse", 35_000), ("Plate shear and press brake", "Portland cutting", 30_000),
     ("Welders", "Portland welding", 28_000), ("Coating booth", "Portland coating", 10_000),
-    ("Forklift", "Portland warehouse", 20_000)]
+    ("Forklift", "Portland warehouse", 20_000), ("Hull jig for the jet sled", "Portland welding", 15_000),
+    ("Woodworking machines and molds", "Medford wood bay", 25_000)]
 EQUIPMENT_YEARS = 10
 LOAN, LOAN_PERCENT, LOAN_MONTHS = 150_000.00, 8.0, 84       # the same payment every month, part interest and part paying back
 ERP_FEE = 2_000.00          # a month, to PSAP

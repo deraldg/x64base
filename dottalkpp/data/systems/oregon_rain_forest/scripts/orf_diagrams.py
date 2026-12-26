@@ -216,7 +216,7 @@ def fork(x, y, xs, to, color=FIR):
 
 
 def company_sheet(y):
-    built = dict(y.ask("SELECT b.PART, SUM(r.QTY) FROM RUNS r JOIN BOMS b ON b.BOM = r.BOM GROUP BY b.PART"))
+    built = dict(y.ask("SELECT PART, SUM(QTY) FROM MOVES WHERE KIND = 'BUILT' GROUP BY PART"))
     ergs = y.ask("SELECT ERG, NAME, PLANT, SPOTS, SKILL FROM ERGS ORDER BY COSTCENTER")
     places = y.ask("SELECT PLANT, NAME FROM PLACES ORDER BY PLANT, PLACE")
     centers = [c[0] for c in co.COST_CENTERS]
@@ -235,7 +235,7 @@ def company_sheet(y):
     o += [line([(W / 2 + 230, 190), (W - 405, 190)], "#66736d", 2, ' stroke-dasharray="7 5"'), s]
     top = 380
     office = [p for p in pe.PEOPLE.values() if p[2] == "OFFICE"]
-    s, h = card(col[0], top, wide_col, f"{co.HQ} office", [f"{len(office)} people. The plan is an office of 7"], sub="Runs the company")
+    s, h = card(col[0], top, wide_col, f"{co.HQ} office", [f"{len(office)} people"], sub="Runs the company")
     o.append(s)
     foot, yy = h, top + h + 34
     for name in centers[:4]:
@@ -252,12 +252,13 @@ def company_sheet(y):
         s, h = card(col[1] + 24, yy, wide_col - 24, name, [who[code]] + (["*" + ", ".join(outlets)] if code != "ONLINE" else []), "#235a78")
         o += [line([(col[1] + 8, top + foot), (col[1] + 8, yy + 18), (col[1] + 24, yy + 18)], FIR, 2), s]
         yy += h + 16
+    lowest = 0
     for i, (plant, pname, _town, _st) in enumerate(co.PLANTS, 2):
         boats = [(co.MADE[m][2].split(",")[0], built[m]) for m in co.BOATS if co.MADE_AT[m] == [plant]]
         total = {}
         for b, n in boats:
             total[b] = total.get(b, 0) + n
-        s, h = card(col[i], top, wide_col, pname, [f"{b[0].upper() + b[1:]}s built in {YEAR}: {int(n)}" for b, n in total.items()]
+        s, h = card(col[i], top, wide_col, pname, [f"{b[0].upper() + (b[1:-1] + 'ies' if b[-1] == 'y' else b[1:] + 's')} built in {YEAR}: {int(n)}" for b, n in total.items()]
                     + ["Stock is kept in: " + "; ".join(n for p, n in places if p == plant)], sub=f"Plant {plant}")
         o.append(s)
         foot, yy = h, top + h + 34
@@ -265,14 +266,11 @@ def company_sheet(y):
             s, h = card(col[i] + 24, yy, wide_col - 24, name.rsplit(",", 1)[0], [f"{erg}: {skill.lower()}" + (f", {spots} at once" if spots > 1 else "")], "#235a78")
             o += [line([(col[i] + 8, top + foot), (col[i] + 8, yy + 18), (col[i] + 24, yy + 18)], FIR, 2), s]
             yy += h + 16
+        lowest = max(lowest, yy)
     low = top + 560
-    s, _ = card(col[0], low, 2 * wide_col + gap, "Planned, not in the data yet", [
-        "A wood bay in Medford for two wooden boats, built to order: a river double-ender and a surf dory",
-        "An 18 ft jet sled, built in Portland", "Four more people, three of them in the Bend office"], FLAG, True)
-    o.append(s)
-    o.append(text(col[0], low + 150, "An Erg is a place where a crew turns inputs into an output, and that output is what the next Erg takes in.", 14, SOFT))
-    o.append(text(col[0], low + 171, "Under each plant, the blue boxes are its Ergs. Each one is also a cost center.", 14, SOFT))
-    return W, max(yy, low + 180), "".join(o)
+    o.append(text(col[0], low, "An Erg is a place where a crew turns inputs into an output, and that output is what the next Erg takes in.", 14, SOFT))
+    o.append(text(col[0], low + 21, "Under each plant, the blue boxes are its Ergs. Each one is also a cost center.", 14, SOFT))
+    return W, max(lowest, low + 30), "".join(o)
 
 
 def people_sheet(_y):
@@ -281,7 +279,7 @@ def people_sheet(_y):
         boss.setdefault(row[5], []).append(p)
     color = {None: "#66736d", co.MEDFORD: FIR, co.PORTLAND: "#235a78"}
     town = {None: co.HQ, **{p[0]: p[2] for p in co.PLANTS}}
-    names = {"CUT": "cutting", "WELD": "welding", "SEAT": "seats", "COAT": "coating", "FIT": "assembly", "TEST": "water test", "CHECK": "inspection"}
+    names = {"CUT": "cutting", "WELD": "welding", "SEAT": "seats", "COAT": "coating", "FIT": "assembly", "TEST": "water test", "CHECK": "inspection", "WOOD": "wooden boats"}
 
     def month(d):
         return f"{'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split()[int(d[5:7]) - 1]} {int(d[8:])}"
@@ -321,7 +319,7 @@ def people_sheet(_y):
         lx += 60 + wide(label, 14)
     o.append(rect(lx, low + 28, 24, 14, PAPER, FIR, ' stroke-dasharray="5 4" stroke-width="1.5"'))
     o.append(text(lx + 32, low + 40, f"Here for the busy season: {season} of the {n}", 14, SOFT))
-    o.append(text(x0, low + 66, "Nobody checks a hull they welded or a boat they fitted. That is why several people are trained for more than one Erg.", 14, SOFT))
+    o.append(text(x0, low + 66, "Nobody checks a boat they welded, fitted or built of wood. That is why several people are trained for more than one Erg.", 14, SOFT))
     return W, low + 80, "".join(o)
 
 
@@ -335,7 +333,7 @@ def trade_sheet(y):
     if abs(sum(r[3] for r in sold) - whole) > .01:
         raise Problem("the sales by channel do not add up to the sales in the books")
     makes = {n: set() for n, *_ in bought}
-    good = {"ALUMINUM": "aluminum", "WELDING": "welding supplies", "SEATING": "seat parts", "FASTENER": "fasteners", "FITTINGS": "fittings",
+    good = {"ALUMINUM": "aluminum", "WELDING": "welding supplies", "SEATING": "seat parts", "FASTENER": "fasteners", "FITTINGS": "fittings", "WOOD": "wood, epoxy and paint",
             "OPTIONS": "options", "GEAR": "gear", "MOTORS": "outboard motors", "TRAILERS": "trailers"}
     for _k, fam, _u, _w, _n, sup, *_ in co.BOUGHT.values():
         makes[co.SUPPLIERS[sup][0]].add(good[fam])
@@ -363,7 +361,7 @@ def trade_sheet(y):
         ya += slot + 28
         yb += h
     o += [rect(x2, top, x3 - x2, height, FIR), text((x2 + x3) / 2, top + height / 2 - 44, co.COMPANY, 21, "#fff", 800, "middle")]
-    for i, s in enumerate((f"{co.HQ}: the office", "Medford: drift boats and lake boats", "Portland: bay skiffs",
+    for i, s in enumerate((f"{co.HQ}: the office", "Medford: drift, lake and wooden boats", "Portland: bay skiffs and jet sleds",
                            f"{sum(1 for p in pe.PEOPLE.values())} people, {y.rows['ERGS']} Ergs")):
         o.append(text((x2 + x3) / 2, top + height / 2 - 12 + 24 * i, s, 15, "#e4ebe8", 400, "middle"))
     yb, ya = top, top
@@ -393,7 +391,7 @@ def sheets(y):
     n_links = len(links())
     out = [("How the company is put together", f"One company, an office in {co.HQ}, a sales side, and two plants made of Ergs.", *company_sheet(y)),
            ("Who works here, and who they answer to", f"The {len(pe.PEOPLE)} people of {YEAR}, and what each builder is trained to do.", *people_sheet(y)),
-           ("Who we buy from and sell to", f"Six suppliers, three ways to sell, and the dollars of {YEAR}.", *trade_sheet(y))]
+           ("Who we buy from and sell to", f"{'One Two Three Four Five Six Seven Eight Nine Ten'.split()[len(co.SUPPLIERS) - 1]} suppliers, three ways to sell, and the dollars of {YEAR}.", *trade_sheet(y))]
     w, h, body, _n = data_sheet(y, HEART, False)
     out.append(("Entity relationships: the heart of the data", "The tables an order touches on its way, from the parts we buy to the books. Only the fields that link them.", w, h, body))
     for name, says, cols in AREAS:

@@ -17,7 +17,7 @@ import orf_company as co  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[1] / "BUILD_SHEETS.md"
 TOWN = {plant: town for plant, _name, town, _state in co.PLANTS}
-UNIT = {"EA": "each", "LB": "lb", "FT": "ft", "FT3": "cu ft", "GLL": "gallon"}
+UNIT = {"EA": "each", "LB": "lb", "FT": "ft", "FT3": "cu ft", "GLL": "gallon", "SHT": "sheet", "BF": "board foot"}
 
 
 def text_of(m):
@@ -81,7 +81,7 @@ def sheet(boat, plant):
 def page():
     lines = ["# Build sheets: Ergs, parts, stock and build steps", "",
              "Written by `scripts/orf_sheets.py` from `scripts/orf_company.py`. Do not edit by hand. Quantities and hours are estimates.",
-             "The jet sled and the two wooden boats get their sheets in step 5.", "",
+             "",
              "## The Ergs", "",
              "An Erg is what SAP calls a work center: a place where a crew turns inputs into an output, and that output is what",
              "the next Erg takes in. Every Erg has the same parts. Hours open are for one day, and spots are jobs it can hold at once.", "",
@@ -91,12 +91,14 @@ def page():
         lines.append(f"| {co.erg_name(code, plant)} | {text}, {TOWN[plant]} | {skill} | {tools} | {co.ERG_SPOTS.get((code, plant), 1)} | "
                      f"{number(co.ERG_HOURS)} | {co.COST_CENTERS[cc][1]} |")
     lines += ["", f"An hour of work costs ${co.LABOR_RATE:.0f} at every Erg.", "", "## Made parts on the shelf on January 1", "",
-             "Hulls are welded at a steady pace all year. The others are made in batches when few are left.", "",
+             "Hulls are welded at a steady pace all year. The others are made in batches when few are left.",
+              "A wooden boat has no hull on the shelf: it is built for its order, from the first cut.", "",
              "| Part | Plant | On the shelf | Batch | Make more below |", "|---|---|---|---|---|"]
     for (m, plant), n in co.OPENING_STOCK.items():
         lot, low = co.RUN_LOT.get((m, plant), ("", ""))
         lines.append(f"| {text_of(m)} | {TOWN[plant]} | {n} | {lot or ('one' if m in co.HULLS else 'by truck')} | {low} |")
-    lines += ["", "Bought parts open with enough for the supplier's lead time and four more weeks, then are ordered once a week.", ""]
+    lines += ["", "Bought parts open with enough for the supplier's lead time and four more weeks, then are ordered once a week.",
+              "Wood and its fittings are bought for one boat at a time, when its run is opened.", ""]
     for line in co.LINES.values():
         for boat in line["builds"]:
             lines += sheet(boat, line["plant"])

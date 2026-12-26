@@ -4,10 +4,11 @@ Status: proposal, review-needed. Started 2026-12-25 by member.ai.claude.
 The books as they stand: `BOOKS.md`. Everything here is for a fictional shop of about 20 people. Only the
 pay of people (section 2) is in the data so far. **Not affiliated with or endorsed by SAP SE.** This is not tax advice.
 
-The sums below use the year with the researched prices (build history, section 15).
+The sums below use the year with the researched prices and three boats (build history, sections 15 to 20). They are kept as they were worked out.
+**Since then all six boats are in the year, and it earns $378,616** (build history, section 28). `BOOKS.md` always has today's figures.
 
 The books balance, and every number leads back to its entries. But they are a list of what the generator
-does, and it leaves out things every real shop has. So the profit of $231,465 is not one to trust yet.
+does, and it leaves out things every real shop has. So the profit, $231,465 with three boats, is not one to trust yet.
 
 ## 1. What is missing, in the order to add it
 
@@ -40,7 +41,7 @@ does, and it leaves out things every real shop has. So the profit of $231,465 is
 How the tax comes about: $2,085,642 of the year's invoices went to Oregon customers, 77% of all. 35% of that share of the cost of
 goods is about $453,000. That leaves $1,633,000, so $633,000 is over the first million.
 
-**With all of this in the books, the shop earns $231,465,** about 8.5 cents of each sales dollar. Before the second and third
+**With all of this in the books, the shop with three boats earned $231,465,** about 8.5 cents of each sales dollar. Before the second and third
 tables were in, it was $313,809. Only payments to the owners are left.
 
 **Why this is still too rosy.** With our first prices the same sum came to about $48,000. The prices went up and the year
@@ -59,7 +60,7 @@ some of this profit would not be there.
 $60,000 are read the same way.
 
 First the $829,000 was split by national shares, as an estimate. Now the data has people, time cards and pay slips, so
-the split is worked out from 14 made-up people and the real tax rates (`PEOPLE.md`).
+the split was worked out from the 14 made-up people of the time and the real tax rates (`PEOPLE.md`).
 
 | Part | Estimate: of $35 | Estimate: a year | From the pay slips |
 |---|---:|---:|---:|
@@ -86,8 +87,8 @@ as many people bought the boats. So can it pay $35? That depends on how many cus
 2% for cleaning, training and waiting. With real people, vacations and a busy spring, the builders are here for about
 12,400 hours. A real shop may well need more.
 
-**And the office.** These three boats carry 60% of the office pay and overhead. The other $456,000 has no one to pay it
-until the jet sled and the wooden boats arrive.
+**And the office.** The three boats carried 60% of the office pay and overhead. With the jet sled and the wooden boats in the year,
+all seven office people and the full $400,000 of overhead are there too, and the six boats together pay for them.
 
 ## 3. New accounts
 

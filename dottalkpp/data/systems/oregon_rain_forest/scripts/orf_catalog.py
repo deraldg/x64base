@@ -85,14 +85,14 @@ def cover(p, book):
 
 
 def boat_price(p):
-    return min(co.PRICES[m] for m in p["builds"]) if "builds" in p else p["plan"]["price"]
+    return min(co.PRICES[m] for m in p["builds"])
 
 
 def choose(p, book):
     cards = []
     for b in (x for x in book["pages"] if x["type"] == "boat"):
-        more = "from " if len(b.get("builds", [])) > 1 else ""
-        flag = f' {b["plan"]["ribbon"]}.' if "plan" in b else ""
+        more = "from " if len(b["builds"]) > 1 else ""
+        flag = f' {b["ribbon"]}.' if "ribbon" in b else ""
         cards.append(f'<div class="card">{picture(b["picture"], b["title"])}<h2><span>{esc(b["title"])}</span>'
                      f'<span class="price">{more}{money(boat_price(b))}</span></h2><p>{esc(b["water"])}. {esc(b["power"])}.{esc(flag)}</p></div>')
     return f'<h1>{esc(p["title"])}</h1><p class="intro">{esc(p["text"])}</p><div class="rows">{"".join(cards)}</div>'
@@ -112,38 +112,31 @@ def included(p):
 
 
 def boat(p, _book):
-    planned = p.get("plan")
-    facts = [("Water", p["water"]), ("Power", p["power"])]
-    if planned:
-        points, fits, goods = p["points"], p["fits"], []
-        price = f'{money(planned["price"])}<small>{esc(planned["note"].split(". ")[0].rstrip("."))}</small>'
-        facts.append(("Built in", planned["plant"]))
+    builds, line = p["builds"], line_of(p["builds"][0])
+    points, goods, fits = included(p), list(line["goods"]), list(line["options"])
+    if len(builds) == 1:
+        price = f'{money(co.PRICES[builds[0]])}<small>Item {esc(builds[0])}</small>'
     else:
-        builds, line = p["builds"], line_of(p["builds"][0])
-        points, goods, fits = included(p), list(line["goods"]), list(line["options"])
-        if len(builds) == 1:
-            price = f'{money(co.PRICES[builds[0]])}<small>Item {esc(builds[0])}</small>'
-        else:
-            price = '<span class="two">' + "".join(
-                f'<span>{money(co.PRICES[m])}<small>{esc(n)}, {esc(m)}</small></span>' for m, n in zip(builds, p["build_names"])) + "</span>"
-        facts += [("Weight", f"about {weight_of(builds[0]):,.0f} lb, boat only"), ("Built in", TOWN[line["plant"]])]
+        price = '<span class="two">' + "".join(
+            f'<span>{money(co.PRICES[m])}<small>{esc(n)}, {esc(m)}</small></span>' for m, n in zip(builds, p["build_names"])) + "</span>"
+    facts = [("Water", p["water"]), ("Power", p["power"]), ("Weight", f"about {weight_of(builds[0]):,.0f} lb, boat only"), ("Built in", TOWN[line["plant"]])]
     body = [f'<p>{esc(p["text"])}</p>', "<dl>" + "".join(f"<dt>{esc(a)}</dt><dd>{esc(b)}</dd>" for a, b in facts) + "</dl>"]
-    if planned:
-        body.append(f'<p style="margin-top:.13in"><em>{esc(planned["note"])}</em></p>')
+    if "note" in p:
+        body.append(f'<p style="margin-top:.13in"><em>{esc(p["note"])}</em></p>')
     side = [f'<h3>Comes with</h3><ul>{"".join(f"<li>{esc(x)}</li>" for x in points)}</ul>']
     if goods:
         ready = [(name_of(g), money(co.PRICES[g])) for g in goods]
         low = boat_price(p) + sum(co.PRICES[g] for g in goods)
-        label = "Boat, trailer and motor" if any(g in (co.LAKE_MOTOR, co.SKIFF_MOTOR) for g in goods) else "Boat and trailer"
+        label = "Boat, trailer and motor" if any(g in (co.LAKE_MOTOR, co.SKIFF_MOTOR, co.SLED_MOTOR) for g in goods) else "Boat and trailer"
         ready.append((label, ("from " if len(p["builds"]) > 1 else "") + money(low)))
         side.append(f'<h3>Ready to go</h3><table>{rows(ready, " class=total")}</table>')
     if fits and "compare" not in p:
-        (side if planned else body).append(
+        body.append(
             f'<h3 style="margin-top:.16in">Options that fit</h3><table>{rows([(name_of(m), money(co.PRICES[m])) for m in fits])}</table>')
     if "compare" in p:
         body.append(compare(p))
         side.append(f'<p style="margin-top:.14in">Options that fit: {esc(", ".join(name_of(m).lower() for m in fits))}. See the options page.</p>')
-    ribbon = f'<p class="ribbon">{esc(planned["ribbon"])}</p>' if planned else ""
+    ribbon = f'<p class="ribbon">{esc(p["ribbon"])}</p>' if "ribbon" in p else ""
     return (f'<div class="hero">{picture(p["picture"], p["title"])}{ribbon}<p class="shown">{esc(p["shown"])}</p></div>'
             f'<div class="top"><div><h1>{esc(p["title"])}</h1><p class="lead">{esc(p["lead"])}</p></div><div class="price">{price}</div></div>'
             f'<div class="cols"><div>{"".join(body)}</div><div>{"".join(side)}</div></div>')
@@ -193,8 +186,7 @@ def order(p, _book):
 
 
 def prices(p, book):
-    groups = [("Boats", [(m, name_of(m), money(co.PRICES[m])) for m in co.BOATS]
-               + [("", f'{b["title"]}, {b["plan"]["ribbon"].lower()}', money(b["plan"]["price"])) for b in book["pages"] if "plan" in b])]
+    groups = [("Boats", [(m, name_of(m), money(co.PRICES[m])) for m in co.BOATS])]
     groups += [(q["title"], [(m, name_of(m), money(co.PRICES[m])) for m in q["items"]]) for q in book["pages"] if q["type"] == "items"]
     body = "".join(f'<h2>{esc(title)}</h2><table>' + "".join(
         f'<tr><td class="item-no">{esc(m)}</td><td>{esc(n)}</td><td class="price">{x}</td></tr>' for m, n, x in lines) + "</table>" for title, lines in groups)
@@ -207,7 +199,7 @@ def back(p, book):
             '<h2>A teaching company</h2><p>Oregon Rain Forest LLC is fictional. It was made to teach how a business runs on a database, and nothing '
             'in this catalog can be bought. The people and companies it deals with are made up too.</p>'
             '<h2>The numbers</h2><p>Names, parts, weights and prices come straight from the company\'s data, so the catalog and the order desk '
-            'cannot disagree. Every weight, hour and price there is an estimate. The jet sled and the two wooden boats are planned, and so are their prices.</p>'
+            'cannot disagree. Every weight, hour and price there is an estimate.</p>'
             '<h2>The pictures</h2><p>There are no photographs here. Each picture is a model drawn by a script. Only the lengths come from the '
             'products. The other sizes are the artist\'s estimate and are not plans to build from.</p>'
             f'<h2>Credits</h2><ul>{credit}<li>Lettering: National Park and Source Serif 4, both under the SIL Open Font License.</li></ul>'
@@ -225,8 +217,7 @@ def build():
     out = []
     for n, p in enumerate(book["pages"], 1):
         foot = "" if p["type"] == "cover" else f'<div class="foot"><span>{esc(co.COMPANY)}, a fictional company</span><span>{n}</span></div>'
-        kind = p["type"] + (" planned" if "plan" in p else "")
-        out.append(f'<section class="page {kind}" id="p{n}">{PAGES[p["type"]](p, book)}{foot}</section>')
+        out.append(f'<section class="page {p["type"]}" id="p{n}">{PAGES[p["type"]](p, book)}{foot}</section>')
     return ('<!DOCTYPE html>\n<!-- Generated by scripts/orf_catalog.py from catalog.yaml and orf_company.py. Do not edit. Status: review-needed. -->\n'
             f'<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=880">\n<title>{esc(co.COMPANY)} catalog {esc(book["edition"])}</title>\n'
             '<link rel="stylesheet" href="catalog.css">\n</head>\n<body>\n' + "\n".join(out) + "\n</body>\n</html>\n")

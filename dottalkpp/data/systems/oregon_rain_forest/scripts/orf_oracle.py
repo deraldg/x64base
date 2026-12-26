@@ -16,6 +16,16 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "s4style_erp" / "scripts"))
 import s4style_oracle  # noqa: E402
 
+# what the bicycle's questions ask, in our own words
+PLAIN = {
+    "Q01": "every account and what is in it", "Q02": "sales by day", "Q03": "from order to delivery to invoice, line by line",
+    "Q04": "orders by the customer's state", "Q05": "what customers still owe", "Q06": "came in, and the supplier's bill has not",
+    "Q07": "stock value by kind of part", "Q08": "moves on and off the shelves, by kind", "Q09": "runs by plant",
+    "Q10": "how many parts each Medford BOM has", "Q11": "customers who are people, not businesses", "Q12": "costs by cost center",
+    "Q13": "the first orders (a date and a number with zeros in front)", "Q14": "customers without an order", "Q15": "all the books added up",
+    "Q17": "came in without a bill, asked another way", "Q18": "minutes reported by Erg", "Q19": "the price list: how many prices, and their sum",
+    "Q16": "invoices by customer",
+}
 # the bicycle's questions about production, parts and stock, buying, and customers and sales, in our own names
 REPLACED = {
     "Q01": "SELECT a.ACCOUNT, a.NAME, a.KIND, SUM(l.AMOUNT) FROM ENTRY_LINES AS l JOIN ACCOUNTS AS a ON a.ACCOUNT = l.ACCOUNT GROUP BY a.ACCOUNT, a.NAME, a.KIND",
@@ -49,14 +59,14 @@ OWN = [
     ("R01 boats built per sales order item",
      "SELECT l.SALESORDER, l.QTY, COUNT(*) FROM ORDER_LINES AS l JOIN RUNS AS r ON r.SALESORDER = l.SALESORDER AND r.ORDERLINE = l.LINE "
      "GROUP BY l.SALESORDER, l.QTY"),
-    ("R02 runs for stock (NULL sales order) by material",
+    ("R02 runs for the shelf, with no customer order, by part",
      "SELECT b.PART, COUNT(*), SUM(r.QTY) FROM RUNS AS r JOIN BOMS AS b ON b.BOM = r.BOM WHERE r.SALESORDER IS NULL GROUP BY b.PART"),
-    ("R03 planned offcuts by component",
+    ("R03 planned offcuts by part",
      "SELECT PART, SUM(QTY), SUM(QTY * OFFCUT * 0.01) FROM BOM_LINES WHERE OFFCUT > 0 GROUP BY PART"),
-    ("R04 parts issued by material and unit",
+    ("R04 parts used by part and unit",
      "SELECT m.PART, p.UNIT, SUM(m.QTY) FROM MOVES AS m JOIN PARTS AS p ON p.PART = m.PART WHERE m.KIND = 'USED' GROUP BY m.PART, p.UNIT"),
     ("R05 purchases by price unit", "SELECT PRICE_PER, COUNT(*), SUM(1.0 * QTY * PRICE / PRICE_PER) FROM PURCH_LINES GROUP BY PRICE_PER"),
-    ("R06 sales by material group: boats, options, trailers, gear",
+    ("R06 sales by family: boats, options, trailers, gear",
      "SELECT p.FAMILY, SUM(l.QTY), SUM(l.QTY * l.PRICE) FROM INVOICES AS i JOIN ORDER_LINES AS l ON l.SALESORDER = i.SALESORDER "
      "JOIN PARTS AS p ON p.PART = l.PART GROUP BY p.FAMILY"),
     ("R07 sales tax by the customer's state",
@@ -83,7 +93,7 @@ OWN = [
     ("R15 parts of the two bay skiff builds",
      "SELECT p.PART, b.PART, p.QTY FROM BOM_LINES AS p JOIN BOMS AS b ON b.BOM = p.BOM "
      "WHERE b.PART = 'FG-BS17-F' OR b.PART = 'FG-BS17-S'"),
-    ("R16 orders by plant and material group",
+    ("R16 orders by plant and family",
      "SELECT o.PLANT, p.FAMILY, SUM(l.QTY), SUM(l.QTY * l.PRICE) FROM ORDER_LINES AS l JOIN ORDERS AS o ON o.SALESORDER = l.SALESORDER "
      "JOIN PARTS AS p ON p.PART = l.PART GROUP BY o.PLANT, p.FAMILY"),
     ("R17 what wholesale buyers owe at year end",
@@ -148,9 +158,9 @@ OWN = [
 
 if __name__ == "__main__":
     s4style_oracle.BUNDLE = HERE.parent
-    if missing := set(REPLACED) - {q.split()[0] for q, _s in s4style_oracle.PAIRS}:
+    if missing := (set(REPLACED) | set(PLAIN)) ^ {q.split()[0] for q, _s in s4style_oracle.PAIRS}:
         raise SystemExit(f"STOP: the bicycle questions were renumbered: {missing}")
-    s4style_oracle.PAIRS = [(q, REPLACED.get(q.split()[0], s)) for q, s in s4style_oracle.PAIRS] + OWN
+    s4style_oracle.PAIRS = [(f"{(n := q.split()[0])} {PLAIN[n]}", REPLACED.get(n, s)) for q, s in s4style_oracle.PAIRS] + OWN
     if "--sf" not in sys.argv:
         sys.argv += ["--sf", "y2025"]
     raise SystemExit(s4style_oracle.main())

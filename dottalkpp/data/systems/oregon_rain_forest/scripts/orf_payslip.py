@@ -95,8 +95,10 @@ def does_not_fit(conn, year):
         cards[p][day] += h
     jobs = defaultdict(list)
     began = dict(conn.execute("SELECT RUN, MIN(DAY) FROM MOVES WHERE KIND = 'USED' GROUP BY RUN"))
+    after = {(run, day): dt.date.fromisoformat(before) + dt.timedelta(1) for run, day, before in conn.execute(
+        "SELECT a.RUN, a.DONE_DAY, MAX(b.DONE_DAY) FROM RUN_STEPS a JOIN RUN_STEPS b ON b.RUN = a.RUN AND b.DONE_DAY < a.DONE_DAY GROUP BY 1, 2")}
     for p, run, _s, done, minutes, *_x in conn.execute(f"{DID} WHERE {DONE} AND s.DONE_DAY <= '{year}-12-31'"):
-        jobs[p].append((began[run], done, minutes / 60))
+        jobs[p].append((str(after.get((run, done), began[run])), done, minutes / 60))
     bad = 0
     for p, work in jobs.items():
         for a in {w[0] for w in work}:
@@ -163,7 +165,7 @@ SQL = [
      "(SELECT 1 FROM RUN_CREW c WHERE c.RUN = s.RUN AND c.STEP = s.STEP)) + (SELECT COUNT(*) FROM ({did}) d JOIN PEOPLE p USING (PERSON) "
      "LEFT JOIN SKILLS k ON k.PERSON = d.PERSON AND k.KIND = d.KIND WHERE d.DONE_DAY IS NULL OR p.PLANT <> d.PLANT "
      "OR k.PERSON IS NULL OR k.SIGNED_OFF > d.DONE_DAY)"),
-    ("nobody checks a hull they welded or a boat they fitted",
+    ("nobody checks a boat they welded, fitted or built of wood",
      "SELECT COUNT(*) FROM ({did}) a JOIN ({did}) z ON z.RUN = a.RUN AND z.PERSON = a.PERSON WHERE a.KIND = 'CHECK' AND z.KIND IN ('WELD', 'FIT')"),
     ("one normal day of eight hours at most, and only while someone works here",
      "SELECT (SELECT COUNT(*) FROM (SELECT 1 FROM TIMECARDS WHERE KIND <> 'EXTRA' GROUP BY PERSON, DAY HAVING SUM(HOURS) <> 8)) + "
@@ -226,7 +228,7 @@ def page(conn):
            "The company and **everyone in it are made up**, and every rate of pay is an estimate. The tax rates are the real ones",
            "for 2025, simplified for teaching. **This is not tax advice.** Not affiliated with or endorsed by SAP SE.", "",
            "## What the year says", "",
-           f"- **{n} people work here**, {stay} all year and {n - stay} for the busy season. The plan's four other office and shop people come with the last three boats.",
+           f"- **{n} people work here**, {stay} all year and {n - stay} for the busy season.",
            f"- **People cost ${total:,.0f}.** ${pay:,.0f} of it is their pay. The rest is taxes and insurance the company pays on top.",
            f"- **Of their pay, people took home ${pay - held:,.0f}**, {100 * (pay - held) / pay:.0f} cents of each dollar. The rest was held back for their own taxes.",
            f"- **An hour of building really costs ${shop / built:.2f}, not $35.** The builders spent {built:,.0f} hours on runs. They were here for {here:,.0f}",
@@ -238,8 +240,8 @@ def page(conn):
         when = f" ({first[5:]} to {last[5:]})" if last else ""
         out.append(f"| {p} | {name} | {job}{when} | {where} | {pp.PEOPLE[boss][1] if boss else '-'} | {', '.join(skills) or '-'} |")
     out += ["", "The table shows no pay. That is on purpose: see the privacy section.", "",
-            "**Rules the shop keeps.** A person needs a signed-off skill for each kind of Erg. Nobody checks a hull they welded or a boat",
-            "they fitted. A builder's vacation is granted when the others can cover the work. That is why several people have more than one skill.", "",
+            "**Rules the shop keeps.** A person needs a signed-off skill for each kind of Erg. Nobody checks a boat they",
+            "welded, fitted or built of wood. A builder's vacation is granted when the others can cover the work. That is why several people have more than one skill.", "",
             "**What the first try taught.** With each person trained for only one or two Ergs, the year could not be built: one week of",
             "vacation left nobody to weld or to check. Training people for more than one Erg fixed it.", "",
             "## From an hour to the books", "",

@@ -29,6 +29,26 @@ import orf_sap_map  # noqa: E402
 import orf_schema  # noqa: E402  (also puts the bicycle scripts on the path)
 import s4style_checks  # noqa: E402
 
+# the bicycle's checks, named in our own words
+PLAIN = {
+    "every journal entry balances": "every entry in the books balances",
+    "every BKPF header has lines": "every entry has lines",
+    "MARD stock = signed MATDOC sum": "stock on the shelf = everything that came in, less everything that went out",
+    "inventory G/L = stock x standard price": "the stock accounts = stock on the shelf x planned cost",
+    "billing header = sum of items": "an invoice's total = its lines added up",
+    "order header = sum of open items": "an order's total = its lines added up",
+    "delivery items reference order items": "what we deliver was ordered",
+    "billed qty = delivered qty": "we invoice as many as we delivered",
+    "invoice items reference PO items": "what a supplier bills us for was ordered",
+    "cleared items come in pairs with a clearing doc": "what is settled names the entry that settled it, on both sides",
+    "PO history GR qty = MATDOC 101 qty per PO item": "what a purchase says came = what came onto the shelf",
+    "PO history invoice amount = RSEG per PO item": "what a purchase says was billed = the lines of its bills",
+    "PO schedule line received qty = PO history GR qty": "what was due and came = what came",
+    "component issues (261) = reservation withdrawals": "parts taken off the shelf for a run = parts set aside for it",
+    "order receipts = confirmed yield of the last operation": "what a run put on the shelf = what its last step finished",
+    "every order item has one price condition (PR00)": "every order line has one price on the price list",
+    "every FK value has its parent (sales, purchasing, production)": "every link in sales, buying and building leads somewhere",
+}
 REPLACED = {
     "inventory G/L = stock x standard price":
         "SELECT COUNT(*) FROM (SELECT CASE m.MTART WHEN 'ROH' THEN '0000140000' WHEN 'HALB' THEN '0000141000' "
@@ -66,29 +86,30 @@ PAPERS = " ".join(f"WHEN e.KIND = '{kind}' THEN {there}" for kind, there in {
     "OPENING": "e.SOURCE IS NULL", "COSTS": "e.SOURCE IS NULL", "RECEIVED": "e.SOURCE IS NULL", "APPLIED": "e.SOURCE IS NULL", "PAID": "e.SOURCE IS NULL"}.items())
 SHELF_LINES = ("SELECT e.SOURCE, e.DAY, l.PART, l.PLANT, ROUND(SUM(l.QTY), 3), ROUND(SUM(l.AMOUNT), 2) FROM ENTRIES e JOIN ENTRY_LINES l USING (ENTRY) "
                "WHERE e.KIND = 'MOVE' AND l.ACCOUNT IN ('140000', '141000', '142000', '143000') GROUP BY 1, 2, 3, 4")
+WOODEN = ", ".join(map(repr, co.WOODEN))
 BOAT_ORDER = "EXISTS (SELECT 1 FROM VBAP p JOIN MARA m USING (MATNR) WHERE p.VBELN = k.VBELN AND m.MATKL = 'BOATS')"
 
 OWN = [
-    ("standard cost = parts with offcuts + labor",
+    ("planned cost = parts with offcuts + labor",
      f"SELECT COUNT(*) FROM MBEW h JOIN MAST a ON a.MATNR = h.MATNR AND a.WERKS = h.BWKEY "
      f"JOIN MAPL l ON l.MATNR = h.MATNR AND l.WERKS = h.BWKEY WHERE ABS(h.STPRS - "
      f"(SELECT SUM(ROUND(p.MENGE * (1 + p.AUSCH / 100.0) * c.STPRS / c.PEINH, 2)) FROM STPO p "
      f"JOIN MBEW c ON c.MATNR = p.IDNRK AND c.BWKEY = h.BWKEY WHERE p.STLNR = a.STLNR) - "
      f"(SELECT SUM(o.VGW02) / 60.0 * {co.LABOR_RATE} FROM PLPO o WHERE o.PLNNR = l.PLNNR)) > 0.004"),
-    ("reserved parts = bill of material x run size x offcuts",
+    ("parts set aside for a run = its BOM x how many it makes, offcuts added",
      "SELECT COUNT(*) FROM RESB r JOIN AFKO k USING (AUFNR) LEFT JOIN STPO p ON p.STLNR = k.STLNR "
      "AND p.IDNRK = r.MATNR WHERE p.STLNR IS NULL OR ABS(r.BDMNG - k.GAMNG * p.MENGE * (1 + p.AUSCH / 100.0)) > 0.0005"),
-    ("one unit per material, everywhere",
+    ("one unit per part, everywhere",
      "SELECT COUNT(*) FROM MARA m JOIN (SELECT MATNR, MEINS FROM MATDOC UNION SELECT MATNR, MEINS FROM RESB "
      "UNION SELECT MATNR, MEINS FROM EKPO UNION SELECT IDNRK, MEINS FROM STPO) x USING (MATNR) WHERE x.MEINS <> m.MEINS"),
     ("stock never below zero on any day",
      "SELECT COUNT(*) FROM (SELECT SUM(CASE SHKZG WHEN 'S' THEN MENGE ELSE -MENGE END) OVER "
      "(PARTITION BY MATNR, WERKS, LGORT ORDER BY BUDAT, MBLNR, ZEILE) Q FROM MATDOC) WHERE Q < -0.0005"),
-    ("every boat run builds one boat for one sales order item; other runs are for stock",
+    ("every boat run builds one boat for one order line; other runs are for stock",
      "SELECT COUNT(*) FROM AFPO f JOIN MARA m USING (MATNR) LEFT JOIN VBAP p ON p.VBELN = f.KDAUF AND p.POSNR = f.KDPOS "
      "AND p.MATNR = f.MATNR WHERE (m.MATKL = 'BOATS' AND (p.VBELN IS NULL OR f.PSMNG <> 1)) "
      "OR (m.MATKL <> 'BOATS' AND f.KDAUF IS NOT NULL)"),
-    ("delivered boats = finished runs for that order item, finished by the delivery day",
+    ("delivered boats = finished runs for that order line, finished by the delivery day",
      "SELECT COUNT(*) FROM LIPS l JOIN LIKP k USING (VBELN) JOIN MARA m USING (MATNR) WHERE m.MATKL = 'BOATS' "
      "AND l.LFIMG <> (SELECT COUNT(*) FROM AFPO f JOIN MATDOC g ON g.AUFNR = f.AUFNR AND g.BWART = '101' "
      "WHERE f.KDAUF = l.VGBEL AND f.KDPOS = l.VGPOS AND g.BUDAT <= k.WADAT_IST)"),
@@ -111,11 +132,11 @@ OWN = [
      f"FROM VBRK v JOIN VBRP r USING (VBELN) JOIN MARA m USING (MATNR) GROUP BY 1) i LEFT JOIN (SELECT SUBSTR(b.AWKEY, 1, 10) VBELN, "
      f"-SUM(a.HSL) S FROM BKPF b JOIN ACDOCA a USING (BELNR, GJAHR) WHERE a.RACCT = '0000213000' GROUP BY 1) a USING (VBELN) "
      f"WHERE ABS(COALESCE(a.S, 0) - i.W) > 0.0151"),
-    ("labor posted = confirmed minutes x rate",
+    ("labor in the books = minutes reported x rate",
      f"SELECT COUNT(*) FROM AFRU c LEFT JOIN BKPF b ON b.AWTYP = 'AFRU' AND b.AWKEY = c.RUECK || b.GJAHR "
      f"LEFT JOIN ACDOCA a ON a.BELNR = b.BELNR AND a.GJAHR = b.GJAHR AND a.AUFNR = c.AUFNR "
      f"WHERE a.HSL IS NULL OR a.RACCT <> '0000940000' OR ABS(a.HSL - c.ISM02 / 60.0 * {co.LABOR_RATE}) > 0.0051"),
-    ("trading goods are bought and sold, never built",
+    ("goods to resell are bought and sold, never built",
      "SELECT COUNT(*) FROM MARA m WHERE m.MTART = 'HAWA' AND (EXISTS (SELECT 1 FROM MAST a WHERE a.MATNR = m.MATNR) "
      "OR EXISTS (SELECT 1 FROM STPO p WHERE p.IDNRK = m.MATNR) OR NOT EXISTS (SELECT 1 FROM EKPO e WHERE e.MATNR = m.MATNR) "
      "OR NOT EXISTS (SELECT 1 FROM VBAP v WHERE v.MATNR = m.MATNR))"),
@@ -138,7 +159,7 @@ OWN = [
      f"LEFT JOIN {AHEAD} a USING (KDAUF) WHERE s.VTWEG = '10' AND (a.DAY IS NULL OR a.DAY > o.ERDAT)) + (SELECT COUNT(*) FROM LIPS l JOIN LIKP d USING (VBELN) "
      f"JOIN VBAK k ON k.VBELN = l.VGBEL LEFT JOIN {AHEAD} a ON a.KDAUF = k.VBELN "
      f"WHERE k.VTWEG = '20' AND (a.DAY IS NULL OR a.DAY > d.WADAT_IST))"),
-    ("cleared customer items add up to zero",
+    ("what customers settled adds up to zero",
      "SELECT COUNT(*) FROM (SELECT AUGBL, RACCT FROM ACDOCA WHERE AUGBL IS NOT NULL AND RACCT IN ('0000121000', '0000212000') "
      "GROUP BY 1, 2 HAVING ABS(SUM(HSL)) > 0.004)"),
     ("options hang under a boat in the same order, one per boat; nothing else does",
@@ -153,7 +174,7 @@ OWN = [
      "ON s.PPAUFNR = f.AUFNR LEFT JOIN OBJK o ON o.OBKNR = s.OBKNR AND o.TASER = 'SER05' WHERE m.MATKL = 'BOATS' "
      "AND f.WEMNG > 0 GROUP BY f.AUFNR HAVING N <> 1 UNION ALL SELECT SERNR, COUNT(*) FROM OBJK GROUP BY SERNR, TASER "
      "HAVING COUNT(*) > 1)"),
-    ("delivered hull numbers are those built for that order item",
+    ("delivered hull numbers are those built for that order line",
      "SELECT (SELECT COUNT(*) FROM SER01 h JOIN LIPS l ON l.VBELN = h.LIEF_NR AND l.POSNR = h.POSNR JOIN OBJK o USING (OBKNR) "
      "WHERE NOT EXISTS (SELECT 1 FROM OBJK b JOIN SER05 s USING (OBKNR) JOIN AFPO f ON f.AUFNR = s.PPAUFNR "
      "WHERE b.SERNR = o.SERNR AND f.KDAUF = l.VGBEL AND f.KDPOS = l.VGPOS)) + (SELECT COUNT(*) FROM LIPS l JOIN MARA m USING (MATNR) "
@@ -167,13 +188,13 @@ OWN = [
      f"SELECT (SELECT COUNT(*) FROM AFPO f JOIN VBAP p ON p.VBELN = f.KDAUF AND p.POSNR = f.KDPOS JOIN AUFK o USING (AUFNR) "
      f"WHERE o.WERKS <> p.WERKS) + (SELECT COUNT(*) FROM VBAP p JOIN LIPS l ON l.VGBEL = p.VBELN AND l.VGPOS = p.POSNR "
      f"WHERE l.WERKS <> p.WERKS) + (SELECT COUNT(*) FROM MATDOC g JOIN MARA m USING (MATNR) WHERE m.MATKL = 'BOATS' "
-     f"AND (g.WERKS = '{co.PORTLAND}') <> (g.MATNR LIKE 'FG-BS17%'))"),
-    ("stock account = stock on hand, for each material in each plant",
+     f"AND (g.WERKS = '{co.PORTLAND}') <> (g.MATNR IN ({', '.join(repr(m) for m in co.BOATS if co.MADE_AT[m] == [co.PORTLAND])})))"),
+    ("stock account = stock on hand, for each part in each plant",
      "SELECT COUNT(*) FROM (SELECT d.MATNR, d.WERKS, SUM(ROUND(1.0 * d.LABST * b.STPRS / b.PEINH, 2)) VAL FROM MARD d "
      "JOIN MBEW b ON b.MATNR = d.MATNR AND b.BWKEY = d.WERKS GROUP BY 1, 2) s LEFT JOIN (SELECT MATNR, WERKS, SUM(HSL) BAL "
      "FROM ACDOCA WHERE RACCT BETWEEN '0000140000' AND '0000143000' GROUP BY 1, 2) a USING (MATNR, WERKS) "
      "WHERE ABS(COALESCE(a.BAL, 0) - s.VAL) > 0.05"),
-    ("the truck: what leaves Medford reaches Portland, same document, same value",
+    ("the truck: what leaves Medford reaches Portland, same move, same value",
      f"SELECT (SELECT COUNT(*) FROM (SELECT MBLNR, MATNR FROM MATDOC WHERE BWART = '301' GROUP BY 1, 2 HAVING COUNT(*) <> 2 "
      f"OR SUM(CASE WHEN SHKZG = 'H' AND WERKS = '{co.MEDFORD}' THEN MENGE WHEN SHKZG = 'S' AND WERKS = '{co.PORTLAND}' THEN -MENGE END) <> 0 "
      f"OR SUM(CASE SHKZG WHEN 'S' THEN DMBTR ELSE -DMBTR END) <> 0)) "
@@ -207,9 +228,9 @@ MADE_HERE = [
      "WHEN 'SHIPPED' THEN m.QTY > 0 WHEN 'TRUCKED' THEN 0 ELSE 1 END OR (m.KIND = 'BOUGHT') <> (m.PURCHASE IS NOT NULL) "
      "OR (m.KIND IN ('USED', 'BUILT')) <> (m.RUN IS NOT NULL) OR (m.KIND = 'SHIPPED') <> (m.SALESORDER IS NOT NULL)"),
     ("a part's source fits: we buy it, make it here, or truck it from the plant that does",
-     "SELECT COUNT(*) FROM STOCK s JOIN PARTS p USING (PART) WHERE CASE s.SOURCE WHEN 'BUY' THEN p.KIND NOT IN ('PART', 'GOODS') "
-     "OR NOT EXISTS (SELECT 1 FROM OFFERS o WHERE o.PART = s.PART) OR s.MAKE_DAYS IS NOT NULL WHEN 'MAKE' THEN NOT EXISTS (SELECT 1 FROM BOMS b WHERE b.PART = s.PART "
-     "AND b.PLANT = s.PLANT) OR s.MAKE_DAYS IS NULL WHEN 'TRUCK' THEN NOT EXISTS (SELECT 1 FROM STOCK o WHERE o.PART = s.PART "
+     "SELECT COUNT(*) FROM STOCK s JOIN PARTS p USING (PART) WHERE CASE WHEN s.SOURCE IN ('BUY', 'ORDER') THEN p.KIND NOT IN ('PART', 'GOODS') "
+     "OR NOT EXISTS (SELECT 1 FROM OFFERS o WHERE o.PART = s.PART) OR s.MAKE_DAYS IS NOT NULL WHEN s.SOURCE = 'MAKE' THEN NOT EXISTS (SELECT 1 FROM BOMS b WHERE b.PART = s.PART "
+     "AND b.PLANT = s.PLANT) OR s.MAKE_DAYS IS NULL WHEN s.SOURCE = 'TRUCK' THEN NOT EXISTS (SELECT 1 FROM STOCK o WHERE o.PART = s.PART "
      "AND o.SOURCE = 'MAKE') OR EXISTS (SELECT 1 FROM BOMS b WHERE b.PART = s.PART AND b.PLANT = s.PLANT) ELSE 1 END"),
     ("a purchase is at the price its supplier offers, and due when that supplier needs",
      "SELECT COUNT(*) FROM PURCH_LINES l JOIN PURCHASES h USING (PURCHASE) LEFT JOIN OFFERS o ON o.PART = l.PART AND o.SUPPLIER = h.SUPPLIER "
@@ -273,6 +294,11 @@ MADE_HERE = [
      "GROUP BY 1, 2, 3) WHERE CASE ACCOUNT WHEN '121000' THEN S ELSE -S END < 0.005"),
     ("there is one company, and its hull code starts every hull number",
      "SELECT ((SELECT COUNT(*) FROM COMPANY) <> 1) + COUNT(*) FROM HULLS WHERE SUBSTR(HULL, 1, 3) IS NOT (SELECT HULLCODE FROM COMPANY)"),
+    ("each wooden boat takes one builder's plate, its steps are reported on different days, and no other boat takes a plate",
+     f"SELECT COUNT(*) FROM RUNS r JOIN BOMS b USING (BOM) WHERE COALESCE((SELECT -SUM(m.QTY) FROM MOVES m WHERE m.RUN = r.RUN AND m.PART = '{co.BUILDERS_PLATE}'), 0) "
+     f"<> (b.PART IN ({WOODEN}) AND EXISTS (SELECT 1 FROM MOVES m WHERE m.RUN = r.RUN)) OR (b.PART IN ({WOODEN}) "
+     f"AND (SELECT COUNT(*) <> COUNT(DISTINCT s.DONE_DAY) FROM RUN_STEPS s WHERE s.RUN = r.RUN "
+     "AND s.DONE_DAY <= (SELECT value || '-12-31' FROM s4style_meta WHERE key = 'year')))"),
     ("one BOM for a part, plant and version, and no run opened before its first day",
      "SELECT (SELECT COUNT(*) - COUNT(DISTINCT PART || PLANT || VERSION) FROM BOMS) + (SELECT COUNT(*) FROM RUNS r "
      "JOIN BOMS b USING (BOM) WHERE r.OPENED < b.FROM_DAY)"),
@@ -495,12 +521,12 @@ def main() -> int:
     conn = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
     orf_sap_map.as_sap(conn)
     names = [n for n, _s in s4style_checks.CHECKS]
-    if missing := set(REPLACED) - set(names):
+    if missing := (set(REPLACED) | set(PLAIN)) - set(names):
         raise SystemExit(f"STOP: the bicycle checks were renamed: {missing}")
-    results = [(n, conn.execute(REPLACED.get(n, sql)).fetchone()[0]) for n, sql in s4style_checks.CHECKS + OWN + MADE_HERE]
+    results = [(PLAIN.get(n, n), conn.execute(REPLACED.get(n, sql)).fetchone()[0]) for n, sql in s4style_checks.CHECKS + OWN + MADE_HERE]
     results.append(("everything that names a part, plant, run, order or person points at something that is there", orphans(conn)))
     results.append(("no BOM needs itself", loops := circles(conn)))
-    results.append(("each BOM's cost, worked out from bought parts and labor, is its standard cost", loops or wrong_costs(conn)))
+    results.append(("each BOM's cost, worked out from bought parts and labor, is its planned cost", loops or wrong_costs(conn)))
     results.append(("what we make weighs what its parts do", loops or wrong_weights(conn)))
     results.append(("the statements use each account as the kind it is", wrong_kinds(conn)))
     results.append(("the map to SAP names every column of our own tables", sum(
@@ -532,7 +558,7 @@ def main() -> int:
         ("late by boat", ", ".join(f"{t}: {late} of {n}" for t, late, n in conn.execute(
             "SELECT SUBSTR(l.MATNR, 1, 7), SUM(k.WADAT_IST > o.VDATU), COUNT(*) FROM LIPS l JOIN LIKP k USING (VBELN) "
             "JOIN MARA m USING (MATNR) JOIN VBAK o ON o.VBELN = l.VGBEL WHERE m.MATKL = 'BOATS' GROUP BY 1"))),
-        ("sales by material group", ", ".join(f"{g} {v:,.0f}" for g, v in conn.execute(
+        ("sales by what we sell", ", ".join(f"{g} {v:,.0f}" for g, v in conn.execute(
             "SELECT MATKL, SUM(NETWR) FROM VBRP JOIN MARA USING (MATNR) GROUP BY 1"))),
         ("sales by channel", ", ".join(f"{t} {v:,.0f}" for t, v in conn.execute(
             "SELECT t.VTEXT, SUM(r.NETWR) FROM VBRP r JOIN VBAK k ON k.VBELN = r.AUBEL JOIN TVTWT t USING (VTWEG) GROUP BY t.VTWEG"))),
@@ -548,12 +574,12 @@ def main() -> int:
         ("salaries, wages, overhead", one("SELECT ROUND(SUM(HSL), 2) FROM ACDOCA WHERE RACCT IN "
                                           "('0000610000', '0000620000', '0000621000', '0000622000', '0000623000')")),
         ("deposits owed to customers at year end", one(bal.format("-", "212000"))),
-        ("orders by sales office", ", ".join(f"{t} {n}" for t, n in conn.execute(
+        ("orders by where they were taken", ", ".join(f"{t} {n}" for t, n in conn.execute(
             "SELECT t.BEZEI, COUNT(*) FROM VBAK k JOIN TVKBT t USING (VKBUR) GROUP BY t.VKBUR"))),
         ("labor charged to runs", one("SELECT ROUND(SUM(HSL), 2) FROM ACDOCA WHERE RACCT = '0000940000' "
                                       "AND AUFNR IS NOT NULL")),
-        ("purchase / production variance", f"{one(bal.format('', '530000'))} / {one(bal.format('', '540000'))}"),
-        ("profit (all P&L accounts)", one("SELECT ROUND(-SUM(HSL), 2) FROM ACDOCA JOIN SKA1 ON SAKNR = RACCT "
+        ("bought / built above or below plan", f"{one(bal.format('', '530000'))} / {one(bal.format('', '540000'))}"),
+        ("profit", one("SELECT ROUND(-SUM(HSL), 2) FROM ACDOCA JOIN SKA1 ON SAKNR = RACCT "
                                          "WHERE XBILK IS NULL")),
         ("lowest bank balance", one("SELECT ROUND(MIN(Q), 2) FROM (SELECT SUM(HSL) OVER (ORDER BY BUDAT) Q FROM ACDOCA "
                                     "WHERE RACCT = '0000110000')")),
