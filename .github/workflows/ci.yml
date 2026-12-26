@@ -100,6 +100,7 @@ jobs:
         run: |
           python tools/recipes/tests/test_run_recipe.py
           python tools/recipes/run_recipe.py cards --check
+          python tools/registries/tests/test_timing_log.py
       # The other checks that read documents. The build's ctest runs the format one as
       # well (dottalkpp_format_spec_drift_test); here it also covers a papers-only PR.
       - name: Generated format documents and the papers-only rule

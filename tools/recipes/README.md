@@ -24,6 +24,7 @@ Plan, prior art and the owner's rulings R-a..R-l (all approved 2026-12-16 PT):
 | --- | --- |
 | `recipes.csv` | the catalog. Adding or changing a recipe is a row and a PR; bump VERSION when a change can move the numbers |
 | `run_recipe.py` | the runner: `list`, `show`, `run`, `compare`, `status`, `seed`, `import`, `cards` |
+| `sqld_timing.mjs` | times the SQL server from the JavaScript client; the sqld recipe calls it, and it can time a running server too |
 | `tests/test_run_recipe.py` | unit tests, plus a ledger round trip through the engine when `DOTTALKPP_EXE` is set |
 
 ## Families (R2)
@@ -38,6 +39,7 @@ Plan, prior art and the owner's rulings R-a..R-l (all approved 2026-12-16 PT):
 | northwind | `dottalkpp/data/systems/northwind` | saved SQL Server answers, plus SQLite | nothing extra |
 | psap | `dottalkpp/data/systems/s4style_erp` (S/4-style, not affiliated with SAP) | SQLite | nothing extra |
 | cascade | `dottalkpp/data/systems/cascade_erp` + `scripts/sqlsel_cascade_oracle_regression.dts` | the engine's SQLITE SELECT | nothing extra |
+| sqld | `sqld_timing.mjs` over `dottalkpp/data/systems/cascade_erp` | none, speed only | Node.js 20.9 and `sqld_test_host` beside `x64base_sqld` (`.\build.ps1 -WithTests`), or their folder in `X64BASE_SQLD_DIR` |
 
 Tables live in `dottalkpp/data/bench/` (gitignored). Each cook keeps its raw
 reports in `dottalkpp/data/bench/runs/<run id>/`. The staged engine copy lives

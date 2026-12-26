@@ -1,0 +1,10 @@
+* Builds CASCADE_App_Screens.dbf and its .dtx, Cascade's designed screens as
+* rows, from the CSV beside it. The web page draws them (AIF-201).
+* Run from the data root after changing the CSV:
+*   DOTSCRIPT systems/cascade_erp/app/screens/cascade_app_screens.dts
+* The desktop app's screens are compiled from the same document, so change
+* gui/uidef/author_cascade.py and make the CSV again (from the repo root):
+*   python gui/uidef/author_cascade.py CASCADEAPP
+*   python gui/uidef/uidef_csv.py CASCADEAPP.DBF dottalkpp/data/systems/cascade_erp/app/screens/CASCADE_App_Screens.csv
+* What a row means: dottalkpp/data/apps/README.md, "Designed screens".
+DDL CREATE DBF X64 ../systems/cascade_erp/app/screens/CASCADE_App_Screens.dbf FROM ../apps/UIDEF_Screen.schema.json OVERWRITE SEED CSV ../systems/cascade_erp/app/screens/CASCADE_App_Screens.csv

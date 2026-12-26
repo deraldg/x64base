@@ -3,7 +3,8 @@
 # `foxpro`) is the first. Owner "good" 2026-12-25 PT. Builds house_app,
 # cascade_app and sap_app and their tests in the existing D:\code\ccode build
 # (Release; waits for other builds), draws the FoxPro, Cascade and pseudo-SAP
-# screens both ways and compares them, and checks the four shipped rows. It
+# screens both ways and compares them (for Cascade the table that ships, which the
+# web page draws, with the compiled app), and checks the four shipped rows. It
 # starts no app. An open app is left alone: it is then not rebuilt, and the
 # summary says so. Your data is not touched. The tests open windows for a while.
 # Fallback: revert the PR. It changes no engine code and no file format.

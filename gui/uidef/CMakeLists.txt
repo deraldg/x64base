@@ -468,7 +468,7 @@ if(UIDEF_BUILD_WORKBENCH)
     add_test(NAME ${_t} COMMAND ${_t})
     set_tests_properties(${_t} PROPERTIES SKIP_RETURN_CODE 77)
   endfunction()
-  uidef_screen_test(cascade "${_casc_cpp}" "${_casc_doc}")
+  uidef_screen_test(cascade "${_casc_cpp}" "${DOTTALK_ROOT}/dottalkpp/data/systems/cascade_erp/app/screens/CASCADE_App_Screens.dbf")   # what ships
   uidef_screen_test(sap "${_sap_cpp}" "${_sap_doc}")
   uidef_screen_test(foxpro "${_scx_stem}_ui.cpp" "${DOTTALK_ROOT}/dottalkpp/data/systems/student_app/screens/STUDENTS_Form.dbf")
 

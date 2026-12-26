@@ -47,12 +47,13 @@
 # its copy is made, as without -Server, for the server to open; the first time,
 # the line for the server's sqld.json is printed. No other copy is made.
 #
-# Web page (-Web, DQ-0318; owner 2026-12-25): the app's menu and any of its tables in
-# the browser, read-only, from the Next.js page in gui\web. It reads through the same
-# server and login as -Server, which defaults to 127.0.0.1:8766/<App_ID> here, and
-# only this computer can open it (http://127.0.0.1:3020). Needs Node.js 20.9 or
-# later, and no built app program. The first start installs and builds the page. The window stays
-# with the page: Ctrl+C stops it.
+# Web page (-Web, DQ-0318; owner 2026-12-25): the app's menu, the designed screens its
+# row names in Screens, and any of its tables in the browser, read-only, from the
+# Next.js page in gui\web. It reads through the same server and login as -Server,
+# which defaults to 127.0.0.1:8766/<App_ID> here, and only this computer can open it
+# (http://127.0.0.1:3020). Needs Node.js 20.9 or later, and no built app program. The
+# first start installs and builds the page. The window stays with the page: Ctrl+C
+# stops it.
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
@@ -131,6 +132,27 @@ function Test-App([switch]$Quiet) {
     return $rc
 }
 
+# A data copy without the menu table (made before the menu was one) gets it, and for
+# the web page the table of designed screens too. The server on this computer reads
+# that copy, so the page finds both there. A table the copy has is left as it is.
+function Add-AppTables {
+    if ((Test-Path -LiteralPath $dbfDir) -and -not (Test-Path -LiteralPath $menuCopy)) {
+        Copy-Item -LiteralPath $menuShipped -Destination $menuCopy
+        Write-Host "Added the menu table to the app's data copy: $menuCopy"
+    }
+    if (-not $Web -or -not $row.Screens -or -not (Test-Path -LiteralPath $dbfDir)) { return }
+    $shipped = Join-Path (Join-Path $appDir 'screens') ($row.Screens + '.dbf')
+    $copy    = Join-Path $dbfDir ($row.Screens + '.dbf')
+    if (-not (Test-Path -LiteralPath $copy)) {
+        foreach ($end in '.dtx', '.dbf') {   # the long text first: a table without it cannot be read
+            Copy-Item -LiteralPath ([IO.Path]::ChangeExtension($shipped, $end)) -Destination $dbfDir
+        }
+        Write-Host "Added the table of designed screens to the app's data copy: $copy"
+    } elseif ((Get-FileHash -LiteralPath $copy).Hash -ne (Get-FileHash -LiteralPath $shipped).Hash) {
+        Write-Host "The screens in the app's data copy are not the ones that ship; the page draws the copy: $copy"
+    }
+}
+
 if ($Check) { exit (Test-App) }
 
 if ($Web) {
@@ -199,6 +221,8 @@ function Start-Web {
         $env:UIDEF_WEB_TITLE = $row.Title
         $env:UIDEF_WEB_ABOUT = $row.About
         $env:UIDEF_WEB_MENU  = $row.Menu
+        $env:UIDEF_WEB_SCREENS = $row.Screens
+        $env:UIDEF_WEB_FIRST = if ($row.First_Action -eq 'open.screen') { $row.First_Target } else { '' }
         $running = Start-Process -FilePath $node.Source -ArgumentList "`"$next`"", 'start', '-H', '127.0.0.1', '-p', $port -NoNewWindow -PassThru
         try {
             for ($i = 0; $i -lt 100 -and -not $running.HasExited -and -not (Test-Port); ++$i) { Start-Sleep -Milliseconds 200 }
@@ -237,6 +261,7 @@ $buildTables = Get-ChildItem -Path (Join-Path (Join-Path $appDir 'tables') '*.dt
 if ($Server) {
     if ($Server -notmatch '^([^:/]+):\d+/(.+)$') { throw "-Server must be host:port/database, e.g. 127.0.0.1:8766/cascade" }
     $database = $Matches[2]
+    if ($Matches[1] -in '127.0.0.1', 'localhost') { Add-AppTables }
     if (-not $buildTables -or $Matches[1] -notin '127.0.0.1', 'localhost') { Start-Client; return }
 }
 $tablesLog = Join-Path $dataDir 'tables.log'
@@ -307,8 +332,7 @@ if ($row.Keys -and -not (Test-Path -LiteralPath $keyLog)) {
     & (Join-Path $repo 'datarun.ps1') -CommandLines $lines *> $keyLog
 }
 
-# A copy without the menu table (made before the menu was one) gets it.
-if (-not (Test-Path -LiteralPath $menuCopy)) { Copy-Item -LiteralPath $menuShipped -Destination $menuCopy }
+Add-AppTables
 
 # Every run: a table with a CDX in the copy but no LMDB env gets one, built from
 # the copy's CURRENT rows (BUILDLMDB reads the table, so edits are kept). A CDX

@@ -92,7 +92,6 @@ std::vector<std::string> problems(const App& app, const uidef::menu::Known& know
     need("Menu", app.menu);
     if (!compiled(app) && app.program != "house_app")
         out.push_back("Program must be house_app, cascade_app or sap_app, not \"" + app.program + "\".");
-    if (compiled(app) && !app.screens.empty()) out.push_back("Screens must be empty: this program's screens are compiled into it.");
     for (const auto& [name, value] : {std::pair("Folder", app.folder), std::pair("Tables", app.tables),
                                       std::pair("Indexes", app.indexes), std::pair("Captions", app.captions)})
         if (!inside(value)) out.push_back(std::string(name) + " must be a folder inside the data folder, with / between names, not \"" + value + "\".");

@@ -205,6 +205,15 @@ sections:
     description: Registered project families, source roots, publication surfaces, and active prototypes.
     registry: registries/projects.yaml
 
+  - id: portal.inventory
+    label: Inventory
+    description: What we have built besides the engine, in one page, with the things GitHub does not hold.
+    items:
+      - id: doc.inventory
+        label: What we have built
+        kind: markdown
+        path: INVENTORY.md
+
   - id: portal.campus_buildings
     label: Campus Buildings
     description: The buildings on the campus map (Systems Hall, labs, libraries, Academic Start Here) and the lab, app, dataset and service ids each one groups. Source for the names on the website.

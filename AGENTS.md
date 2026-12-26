@@ -33,7 +33,8 @@ Every PR body opens with the merge note: safe to merge or not, which project it
 is from, whether it adds a regression spec, and `Depends-on: #N` for each open PR
 that must merge first (`New-LanePR.ps1 -Project <name> -DependsOn N`, or
 `python tools/git/merge_note.py`; same doc, "The merge note"); the owner merges in the order
-`.\PR-Queue.ps1` prints, or several at once as a batch (`.\PR-Batch.ps1`). Leave
+`.\PR-Queue.ps1` prints, or several at once as a batch (`.\PR-Batch.ps1`). Routine PRs reach the owner
+only in batches: send no single merge link unless it is urgent. Leave
 `coordination/DEV_QUEUE.csv` alone in a PR that rides a batch and ask for the row
 in the PR body instead (same doc, "Merge order: the PR queue" and "Batches").
 Code by any AI other than Claude waits for Claude's review: open the PR with

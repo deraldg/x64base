@@ -2,7 +2,8 @@
 # SQL server (bindings\js) and the Next.js page (gui\web). Builds the scratch-server
 # helper and the SQL server in the existing D:\code\ccode build (Release; waits for
 # other builds), installs and builds the page, then runs both test sets. The live test
-# serves a scratch copy of Cascade on ports of its own and removes it. The house SQL
+# serves a scratch copy of Cascade on ports of its own, opens every designed screen and
+# table, and removes the copy. The house SQL
 # server, its data and port 3020 are not touched, and the page is not left running.
 # Needs Node.js 20.9 or later on PATH. npm downloads Next.js and React.
 # Fallback: revert the PR. It changes no engine code and no file format.
@@ -58,6 +59,9 @@ try {
         $verdicts[$s.Name] = if ($rc -ne 0) { "FAIL (exit $rc; $($out | Where-Object { $_ -match 'not ok|error' } | Select-Object -First 1))" } elseif ($skipped) { 'FAIL (the live test was skipped)' } else { 'PASS' }
         if ($rc -ne 0) { break }
     }
+    # Cascade's own copy, which the house SQL server reads. Looked at, not changed.
+    $copy = 'dottalkpp\data\systems\cascade_erp\app\data\dbf'
+    $verdicts["Cascade's copy has its menu table"] = if (-not (Test-Path $copy)) { 'NOT CHECKED (no copy yet)' } elseif (Test-Path "$copy\CASCADE_App_Menu.dbf") { 'PASS' } else { 'MISSING (the next .\cascade_app.run.ps1 -Web adds it)' }
     $PSNativeCommandUseErrorActionPreference = $true
 }
 catch {
