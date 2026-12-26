@@ -36,6 +36,7 @@ def questions(co):
     whole = not co.SENDS_WHAT_IT_HAS
     papers = PAPERS + (" WHEN e.KIND = 'CREDIT' THEN EXISTS (SELECT 1 FROM CREDITS c WHERE c.CREDIT = e.SOURCE AND c.DAY = e.DAY)" if co.TAKES_BACK else "")
     thrown = "WHEN 'THROWN' THEN m.QTY > 0 " if co.KEEPS else ""
+    beside = "WHEN s.SOURCE = 'WITH' THEN NOT EXISTS (SELECT 1 FROM ALSO_MADE a JOIN BOMS b USING (BOM) WHERE a.PART = s.PART AND b.PLANT = s.PLANT) " if co.ALSO_MAKES else ""
     return [
         ("what is on the shelf = its moves added up, in number and in value",
          "SELECT COUNT(*) FROM STOCK s LEFT JOIN (SELECT PART, PLANT, SUM(QTY) Q, SUM(VALUE) V FROM MOVES GROUP BY 1, 2) m USING (PART, PLANT) "
@@ -46,11 +47,12 @@ def questions(co):
          f"{thrown}"
          "WHEN 'SHIPPED' THEN m.QTY > 0 WHEN 'TRUCKED' THEN 0 ELSE 1 END OR (m.KIND = 'BOUGHT') <> (m.PURCHASE IS NOT NULL) "
          "OR (m.KIND IN ('USED', 'BUILT')) <> (m.RUN IS NOT NULL) OR (m.KIND = 'SHIPPED') <> (m.SALESORDER IS NOT NULL)"),
-        ("a part's source fits: we buy it, make it here, or truck it from the plant that does",
+        ("a part's source fits: we buy it, make it here, or truck it from the plant that does" + (", or it comes out beside something we make" if beside else ""),
          "SELECT COUNT(*) FROM STOCK s JOIN PARTS p USING (PART) WHERE CASE WHEN s.SOURCE IN ('BUY', 'ORDER') THEN p.KIND NOT IN ('PART', 'GOODS') "
          "OR NOT EXISTS (SELECT 1 FROM OFFERS o WHERE o.PART = s.PART) OR s.MAKE_DAYS IS NOT NULL WHEN s.SOURCE = 'MAKE' THEN NOT EXISTS (SELECT 1 FROM BOMS b WHERE b.PART = s.PART "
          "AND b.PLANT = s.PLANT) OR s.MAKE_DAYS IS NULL WHEN s.SOURCE = 'TRUCK' THEN NOT EXISTS (SELECT 1 FROM STOCK o WHERE o.PART = s.PART "
-         "AND o.SOURCE = 'MAKE') OR EXISTS (SELECT 1 FROM BOMS b WHERE b.PART = s.PART AND b.PLANT = s.PLANT) ELSE 1 END"),
+         "AND o.SOURCE = 'MAKE') OR EXISTS (SELECT 1 FROM BOMS b WHERE b.PART = s.PART AND b.PLANT = s.PLANT) "
+         f"{beside}ELSE 1 END"),
         ("a purchase is at the price its supplier offers, and due when that supplier needs",
          "SELECT COUNT(*) FROM PURCH_LINES l JOIN PURCHASES h USING (PURCHASE) LEFT JOIN OFFERS o ON o.PART = l.PART AND o.SUPPLIER = h.SUPPLIER "
          "WHERE o.PART IS NULL OR o.PRICE <> l.PRICE OR o.PRICE_PER <> l.PRICE_PER OR h.ORDERED <= h.ASKED "
@@ -159,7 +161,7 @@ def wrong_costs(conn, co):
 
 def wrong_weights(conn, co):
     """Things we make whose weight is not that of their parts."""
-    made = conn.execute("SELECT PART, WEIGHT FROM PARTS WHERE KIND IN ('MADEPART', 'PRODUCT')").fetchall()
+    made = [row for row in conn.execute("SELECT PART, WEIGHT FROM PARTS WHERE KIND IN ('MADEPART', 'PRODUCT')") if row[0] not in co.BYPRODUCTS]
     return sum(abs(Bom.of(conn, part, co).weight() - pounds) > 0.001 for part, pounds in made) + (not made)
 
 

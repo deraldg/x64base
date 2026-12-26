@@ -1133,6 +1133,38 @@ at 5 stores. Books 20 of 20, pay slips 12 of 12. Boats: the same rows for the re
 
 **Credit.** Claude (Anthropic): the design, the code, the tests and the text. Prices: USDA's Dairy Market News and Honey report, WebstaurantStore, and NPR for the milk in strained yogurt.
 
+## 40. An aged cheese, and what whey costs (2026-12-26, branch `claude/long-tom-cheese`)
+
+**Asked.** The second half of step 7: "then the aged cheese and the split of cost with whey." Derald also named the owner's family: Clara Belle and Eugene Hazelwood, "an industry in oregon", Eugene's book "Indigenous Cultures of the Pacific Northwest" and Eugene's TV show "Columbus Had It Wrong".
+
+**Made.** A wheel of 2 pounds, aged 90 days, and whey, which a farm fetches for its pigs. Four new things in the kit, each off when its fact is empty: a run can give something else beside the thing it is for (`ALSO_MAKES`, with the table `ALSO_MADE`), a batch can be too young to sell (`AGES`),
+one kind can be made only from what the others do not need (`LEFTOVER`), and customers can want something only from some day on (`STANDING_FROM`). `BOOKS.md` splits the cost of a vat between cheese and whey in three ways.
+
+**What it shows.** The company earns $8,403 in the recorded year instead of losing $12,441, and 11 of 13 random years earn something. Thrown-out yogurt fell from 2.7 to 4.7% of what was made to 0.2 to 2.3%: milk nobody needed now waits as cheese. The price of that is money on the shelf, $15,416 on December 31.
+The three ways to split the cost give a wheel that costs $12.90, $13.09 or $1.28, and always the same vat.
+
+**Decided, and why.** Claude decided these, except the names.
+
+- *Whey carries what it brings in, and the cheese the rest.* That is the usual way for a small by-product, and it cannot make the cheese look better or worse than it is. By weight, whey would carry nine tenths of the cost.
+- *Cheese is made from leftovers,* not on fixed days. A fixed day would take milk from yogurt the stores had ordered.
+- *There was no cheese on January 1.* It is new in 2025, so students see three months of cost before the first sale.
+- *The loss is gone, and was not kept on purpose.* Derald had said to go on with the loss until the pieces were together. No price or cost was changed to get here; the cheese did it.
+- *The family is made up, and every page that tells of it says so.* Web searches found no author, creamery owner, book or show with these names. A novelist called Ali Hazelwood is real, and so were Hazelwood dairies in Spokane and Portland. Only the title of the book is given, and nothing is claimed about any people.
+- *Clara Belle took the place of the made-up general manager* of the steps before.
+
+**What went wrong.**
+
+- A wheel's wrap was planned with 1% to spare, so a vat of 144 used 145.44 wraps, and the shelf was off by cents. The checks found it. Wraps are now counted one for a wheel.
+- The check that nobody gets less while there is enough on the shelf counted cheese that was too young to sell. The check was wrong, not the year.
+- The first comparison of the boats' rows said "same" for every year because the program it called was not installed, and two empty answers are equal. Done again by reading both files in Python.
+
+**Tested (Linux).** Creamery: 93 of 93 checks in each of 13 random years, 33 of 33 planted mistakes, 109 of 109 answers the same in x64base, 422 recalls with 2,532 of 2,532 answers the same, books 20 of 20, pay slips 12 of 12. Boats: the same rows for the recorded year and seven random years;
+104 of 104, 20 of 20, 12 of 12, office 29 of 29, loop 64 of 64. Stools: 0 failures. **Not run on Windows.**
+
+**Left open.** Cheese loses no weight as it ages, and the work of turning it is booked on the day it is waxed. Whey never costs anything to get rid of. The cheese's price is between two published ones, for a much younger and a much older cheese.
+
+**Credit.** Derald: the names, the book and the show. Claude (Anthropic): the design, the code, the tests and the text. Sources: agproud.com for the milk in a pound of cheddar, montavilla.coop and igourmet.com for prices, 21 CFR 133 for aging, accountingtools.com for by-products, North Dakota State University for whey as feed.
+
 ## Next
 
 All steps of the plan are in the data now. The six boats, the loop, the app and the forecast still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and

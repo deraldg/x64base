@@ -257,7 +257,8 @@ def with_standing_orders(T):
         ("STANDING", "C6", "Standing order"), ("CUSTOMER", "C10", "Customer"), ("WEEKDAY", "I", "Day they want it: 1 for Monday to 5 for Friday"),
         ("FROM_DAY", "D", "First day it counts")], [(["CUSTOMER"], "CUSTOMERS", ["CUSTOMER"])]))
     T = put_after(T, "STANDING_ORDERS", table("STANDING_LINES", "SD", "master", "What a standing order asks for in a usual week", ["STANDING", "LINE"], [
-        ("STANDING", "C6", "Standing order"), ("LINE", "I", "Line"), ("PART", "C40", "Part"), ("QTY", "N15.3", "How many")],
+        ("STANDING", "C6", "Standing order"), ("LINE", "I", "Line"), ("PART", "C40", "Part"), ("QTY", "N15.3", "How many"),
+        ("FROM_DAY", "D", "First day they want it")],
         [(["STANDING"], "STANDING_ORDERS", ["STANDING"]), (["PART"], "PARTS", ["PART"])]))
     T["ORDERS"]["cols"].append(base.c("STANDING", "C6", "Standing order it comes from", True))
     T["ORDERS"]["fks"].append((["STANDING"], "STANDING_ORDERS", ["STANDING"]))
@@ -273,6 +274,14 @@ def with_credits(T):
     return put_after(T, "CREDITS", table("CREDIT_LINES", "SD", "transaction", "What a credit is for, at the price of its order", ["CREDIT", "LINE"], [
         ("CREDIT", "C10", "Credit"), ("LINE", "I", "Line"), ("ORDERLINE", "I", "Line of the order"), ("BATCH", "C10", "Batch the goods were from"), ("QTY", "N15.3", "How many")],
         [(["CREDIT"], "CREDITS", ["CREDIT"]), (["BATCH"], "BATCHES", ["BATCH"])]))
+
+
+def with_byproducts(T):
+    """For a company where making one thing also gives another (ALSO_MAKES), as cheese gives whey."""
+    T = put_after(copy.deepcopy(T), "BOM_LINES", table("ALSO_MADE", "PP", "master", "What else comes out when a BOM is used", ["BOM", "LINE"], [
+        ("BOM", "C8", "BOM"), ("LINE", "I", "Line"), ("PART", "C40", "What comes out beside the thing itself"), ("QTY", "N13.3", "How much, for one of the thing itself")],
+        [(["BOM"], "BOMS", ["BOM"]), (["PART"], "PARTS", ["PART"])]))
+    return T
 
 
 def finer(T, table, field, places):

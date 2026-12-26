@@ -1,10 +1,10 @@
-PASS T01 COMPANY: 1 row(s); sqlite 0.9 ms; in-session engine 1 ms, sqlite 1 ms
+PASS T01 COMPANY: 1 row(s); sqlite 0.6 ms; in-session engine 1 ms, sqlite 1 ms
 PASS T02 ACCOUNTS: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
 PASS T03 COSTCENTERS: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
 PASS T04 PLANTS: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
 PASS T05 PLACES: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
-PASS T06 PARTS: 1 row(s); sqlite 0.0 ms; in-session engine 1 ms, sqlite 0 ms
-PASS T07 STOCK: 1 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
+PASS T06 PARTS: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
+PASS T07 STOCK: 1 row(s); sqlite 0.0 ms; in-session engine 1 ms, sqlite 0 ms
 PASS T08 BATCHES: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
 PASS T09 TESTS: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
 PASS T10 SUPPLIERS: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
@@ -19,9 +19,9 @@ PASS T18 SALESTAX: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
 PASS T19 PRICES: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
 PASS T20 CUSTOMERS: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
 PASS T21 STANDING_ORDERS: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
-PASS T22 STANDING_LINES: 1 row(s); sqlite 0.1 ms; in-session engine 0 ms, sqlite 0 ms
+PASS T22 STANDING_LINES: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
 PASS T23 ORDERS: 1 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
-PASS T24 ORDER_LINES: 1 row(s); sqlite 0.6 ms; in-session engine 4 ms, sqlite 1 ms
+PASS T24 ORDER_LINES: 1 row(s); sqlite 0.5 ms; in-session engine 4 ms, sqlite 1 ms
 PASS T25 INVOICES: 1 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
 PASS T26 CREDITS: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
 PASS T27 CREDIT_LINES: 1 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
@@ -31,77 +31,80 @@ PASS T30 ERGS: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
 PASS T31 BOMS: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
 PASS T32 BOM_STEPS: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
 PASS T33 BOM_LINES: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
-PASS T34 RUNS: 1 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
-PASS T35 RUN_STEPS: 1 row(s); sqlite 0.3 ms; in-session engine 2 ms, sqlite 0 ms
-PASS T36 RUN_PARTS: 1 row(s); sqlite 0.3 ms; in-session engine 2 ms, sqlite 0 ms
-PASS T37 MOVES: 1 row(s); sqlite 1.7 ms; in-session engine 7 ms, sqlite 2 ms
-PASS T38 PEOPLE: 1 row(s); sqlite 0.1 ms; in-session engine 0 ms, sqlite 0 ms
-PASS T39 SKILLS: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
-PASS T40 RUN_CREW: 1 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
-PASS T41 TIMECARDS: 1 row(s); sqlite 0.3 ms; in-session engine 2 ms, sqlite 0 ms
-PASS T42 PAYRATES: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
-PASS T43 PAYRULES: 1 row(s); sqlite 0.0 ms; in-session engine 1 ms, sqlite 0 ms
-PASS T44 PAYRUNS: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
-PASS T45 PAYLINES: 1 row(s); sqlite 0.7 ms; in-session engine 3 ms, sqlite 1 ms
-PASS T46 EQUIPMENT: 1 row(s); sqlite 0.0 ms; in-session engine 1 ms, sqlite 0 ms
-PASS T47 ENTRIES: 1 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
-PASS T48 ENTRY_LINES: 1 row(s); sqlite 5.2 ms; in-session engine 24 ms, sqlite 5 ms
-PASS B01 Sales: 1 row(s); sqlite 2.6 ms; in-session engine 27 ms, sqlite 3 ms
-PASS B02 Shipping paid by customers: 1 row(s); sqlite 2.2 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B03 Cost of what we sold: 1 row(s); sqlite 2.3 ms; in-session engine 30 ms, sqlite 2 ms
-PASS B04 Paid above or below the planned price: 1 row(s); sqlite 2.1 ms; in-session engine 30 ms, sqlite 2 ms
-PASS B05 Built above or below the planned cost: 1 row(s); sqlite 2.1 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B06 Pay for hours worked: 1 row(s); sqlite 2.1 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B07 Paid days off: 1 row(s); sqlite 2.1 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B08 Payroll taxes and required insurance: 1 row(s); sqlite 2.1 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B09 Health insurance: 1 row(s); sqlite 2.1 ms; in-session engine 24 ms, sqlite 2 ms
-PASS B10 Wages already counted in the products: 1 row(s); sqlite 3.7 ms; in-session engine 56 ms, sqlite 4 ms
-PASS B11 Rent, power, insurance: 1 row(s); sqlite 2.1 ms; in-session engine 24 ms, sqlite 2 ms
-PASS B12 Parcel carrier: 1 row(s); sqlite 2.1 ms; in-session engine 24 ms, sqlite 2 ms
-PASS B13 Wear on equipment: 1 row(s); sqlite 2.1 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B14 Set aside for warranty repairs: 1 row(s); sqlite 2.1 ms; in-session engine 24 ms, sqlite 2 ms
-PASS B15 ERP service (PSAP): 1 row(s); sqlite 2.1 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B16 Interest on the bank loan: 1 row(s); sqlite 2.2 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B17 Business tax: 1 row(s); sqlite 2.1 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B18 Milk and yogurt thrown out: 1 row(s); sqlite 2.2 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B19 Credits for tubs that expired in a store: 1 row(s); sqlite 2.2 ms; in-session engine 26 ms, sqlite 2 ms
-PASS B20 Cash in the bank: 1 row(s); sqlite 2.2 ms; in-session engine 27 ms, sqlite 2 ms
-PASS B21 Customers owe us: 1 row(s); sqlite 2.3 ms; in-session engine 29 ms, sqlite 2 ms
-PASS B22 Milk, culture and tubs: 1 row(s); sqlite 2.4 ms; in-session engine 29 ms, sqlite 2 ms
-PASS B23 Parts we made ourselves: 1 row(s); sqlite 2.2 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B24 Yogurt being made: 1 row(s); sqlite 2.2 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B25 Yogurt: 1 row(s); sqlite 2.4 ms; in-session engine 28 ms, sqlite 2 ms
-PASS B26 Goods to resell: 1 row(s); sqlite 2.2 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B27 Equipment, less its wear: 1 row(s); sqlite 3.0 ms; in-session engine 41 ms, sqlite 3 ms
-PASS B28 Owed to suppliers: 1 row(s); sqlite 2.2 ms; in-session engine 27 ms, sqlite 2 ms
-PASS B29 Received, supplier's invoice not in yet: 1 row(s); sqlite 2.2 ms; in-session engine 27 ms, sqlite 2 ms
-PASS B30 Customer deposits on orders not delivered: 1 row(s); sqlite 2.2 ms; in-session engine 24 ms, sqlite 2 ms
-PASS B31 Sales tax collected, not yet paid over: 1 row(s); sqlite 2.2 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B32 Payroll taxes and benefits owed: 1 row(s); sqlite 2.2 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B33 Business tax, due next year: 1 row(s); sqlite 2.2 ms; in-session engine 24 ms, sqlite 2 ms
-PASS B34 Warranty repairs we may have to do: 1 row(s); sqlite 2.2 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B35 Bank loan: 1 row(s); sqlite 2.3 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B36 What the owners put in: 1 row(s); sqlite 2.3 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B37 Profit kept from earlier years: 1 row(s); sqlite 2.2 ms; in-session engine 25 ms, sqlite 2 ms
-PASS B38 Shop hours moved from Ergs to runs (always zero): 1 row(s); sqlite 2.3 ms; in-session engine 27 ms, sqlite 2 ms
-PASS L01 milk by farm: pickups, pounds and what it cost: 3 row(s); sqlite 1.3 ms; in-session engine 9 ms, sqlite 1 ms
-PASS L02 how many batches of each thing: 7 row(s); sqlite 0.6 ms; in-session engine 5 ms, sqlite 1 ms
-PASS L03 what is left of each batch at year end: 18 row(s); sqlite 7.0 ms; in-session engine 51 ms, sqlite 7 ms
-PASS L04 the lab's answers: 2 row(s); sqlite 0.2 ms; in-session engine 1 ms, sqlite 0 ms
-PASS L05 batches still waiting for the lab: 4 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
-PASS L06 the batches that failed, and what was thrown out of each: 3 row(s); sqlite 0.7 ms; in-session engine 11 ms, sqlite 1 ms
-PASS L07 thrown out, day by day: 59 row(s); sqlite 1.4 ms; in-session engine 9 ms, sqlite 1 ms
-PASS L08 tubs lost in a run, by step: 5 row(s); sqlite 0.8 ms; in-session engine 4 ms, sqlite 1 ms
-PASS L09 each standing order, and who it is for: 68 row(s); sqlite 1.1 ms; in-session engine 2 ms, sqlite 1 ms
-PASS L10 a usual week against the year, by standing order: 20 row(s); sqlite 9.8 ms; in-session engine 36 ms, sqlite 10 ms
-PASS L11 tubs sent and what stores ordered, by customer: 20 row(s); sqlite 3.8 ms; in-session engine 19 ms, sqlite 4 ms
-PASS L12 orders never sent: 15 row(s); sqlite 295.9 ms; in-session engine 18 ms, sqlite 296 ms
-PASS L13 who got yogurt from the first ten batches: 77 row(s); sqlite 1.7 ms; in-session engine 14 ms, sqlite 2 ms
-PASS L14 the milk that went into each run of January: 69 row(s); sqlite 1.3 ms; in-session engine 5 ms, sqlite 1 ms
-PASS L15 what stores owe at year end: 20 row(s); sqlite 3.1 ms; in-session engine 40 ms, sqlite 3 ms
-PASS L16 credits by store: how many, and how many tubs: 20 row(s); sqlite 1.3 ms; in-session engine 7 ms, sqlite 1 ms
-PASS L17 what each credit came to, and the invoice it was taken off: 648 row(s); sqlite 6.2 ms; in-session engine 14 ms, sqlite 6 ms
-PASS L18 every account by day: 3100 row(s); sqlite 62.5 ms; in-session engine 239 ms, sqlite 62 ms
-PASS L19 each yogurt: how it moved: 16 row(s); sqlite 5.6 ms; in-session engine 28 ms, sqlite 6 ms
-PASS L20 the vats of each yogurt, by the day they were started: 337 row(s); sqlite 4.9 ms; in-session engine 5 ms, sqlite 5 ms
-TOTAL 106/106 pass; engine run (open y2025 + 106 queries) 1.8 s; sqlite queries 0.5 s
+PASS T34 ALSO_MADE: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
+PASS T35 RUNS: 1 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
+PASS T36 RUN_STEPS: 1 row(s); sqlite 0.2 ms; in-session engine 2 ms, sqlite 0 ms
+PASS T37 RUN_PARTS: 1 row(s); sqlite 0.2 ms; in-session engine 1 ms, sqlite 0 ms
+PASS T38 MOVES: 1 row(s); sqlite 1.2 ms; in-session engine 7 ms, sqlite 1 ms
+PASS T39 PEOPLE: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
+PASS T40 SKILLS: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
+PASS T41 RUN_CREW: 1 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
+PASS T42 TIMECARDS: 1 row(s); sqlite 0.2 ms; in-session engine 1 ms, sqlite 0 ms
+PASS T43 PAYRATES: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
+PASS T44 PAYRULES: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
+PASS T45 PAYRUNS: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
+PASS T46 PAYLINES: 1 row(s); sqlite 0.5 ms; in-session engine 3 ms, sqlite 0 ms
+PASS T47 EQUIPMENT: 1 row(s); sqlite 0.0 ms; in-session engine 0 ms, sqlite 0 ms
+PASS T48 ENTRIES: 1 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
+PASS T49 ENTRY_LINES: 1 row(s); sqlite 3.7 ms; in-session engine 23 ms, sqlite 4 ms
+PASS B01 Sales: 1 row(s); sqlite 1.6 ms; in-session engine 27 ms, sqlite 2 ms
+PASS B02 Shipping paid by customers: 1 row(s); sqlite 1.4 ms; in-session engine 25 ms, sqlite 1 ms
+PASS B03 Cost of what we sold: 1 row(s); sqlite 1.4 ms; in-session engine 26 ms, sqlite 1 ms
+PASS B04 Paid above or below the planned price: 1 row(s); sqlite 1.3 ms; in-session engine 24 ms, sqlite 1 ms
+PASS B05 Built above or below the planned cost: 1 row(s); sqlite 1.4 ms; in-session engine 25 ms, sqlite 1 ms
+PASS B06 Pay for hours worked: 1 row(s); sqlite 1.3 ms; in-session engine 24 ms, sqlite 1 ms
+PASS B07 Paid days off: 1 row(s); sqlite 1.3 ms; in-session engine 24 ms, sqlite 1 ms
+PASS B08 Payroll taxes and required insurance: 1 row(s); sqlite 1.4 ms; in-session engine 24 ms, sqlite 1 ms
+PASS B09 Health insurance: 1 row(s); sqlite 1.4 ms; in-session engine 23 ms, sqlite 1 ms
+PASS B10 Wages already counted in the products: 1 row(s); sqlite 2.5 ms; in-session engine 55 ms, sqlite 3 ms
+PASS B11 Rent, power, insurance: 1 row(s); sqlite 1.3 ms; in-session engine 23 ms, sqlite 1 ms
+PASS B12 Parcel carrier: 1 row(s); sqlite 1.3 ms; in-session engine 23 ms, sqlite 1 ms
+PASS B13 Wear on equipment: 1 row(s); sqlite 1.3 ms; in-session engine 25 ms, sqlite 1 ms
+PASS B14 Set aside for warranty repairs: 1 row(s); sqlite 1.3 ms; in-session engine 25 ms, sqlite 1 ms
+PASS B15 ERP service (PSAP): 1 row(s); sqlite 1.2 ms; in-session engine 24 ms, sqlite 1 ms
+PASS B16 Interest on the bank loan: 1 row(s); sqlite 1.6 ms; in-session engine 25 ms, sqlite 2 ms
+PASS B17 Business tax: 1 row(s); sqlite 1.4 ms; in-session engine 24 ms, sqlite 1 ms
+PASS B18 Milk, yogurt and cheese thrown out: 1 row(s); sqlite 1.9 ms; in-session engine 23 ms, sqlite 2 ms
+PASS B19 Credits for tubs that expired in a store: 1 row(s); sqlite 1.4 ms; in-session engine 23 ms, sqlite 1 ms
+PASS B20 Cash in the bank: 1 row(s); sqlite 1.4 ms; in-session engine 25 ms, sqlite 1 ms
+PASS B21 Customers owe us: 1 row(s); sqlite 1.7 ms; in-session engine 28 ms, sqlite 2 ms
+PASS B22 Milk, culture and tubs: 1 row(s); sqlite 1.4 ms; in-session engine 26 ms, sqlite 1 ms
+PASS B23 Parts we made ourselves: 1 row(s); sqlite 1.4 ms; in-session engine 24 ms, sqlite 1 ms
+PASS B24 Yogurt and cheese being made: 1 row(s); sqlite 1.4 ms; in-session engine 24 ms, sqlite 1 ms
+PASS B25 Yogurt, cheese and whey: 1 row(s); sqlite 1.4 ms; in-session engine 28 ms, sqlite 1 ms
+PASS B26 Goods to resell: 1 row(s); sqlite 1.4 ms; in-session engine 23 ms, sqlite 1 ms
+PASS B27 Equipment, less its wear: 1 row(s); sqlite 2.1 ms; in-session engine 36 ms, sqlite 2 ms
+PASS B28 Owed to suppliers: 1 row(s); sqlite 1.4 ms; in-session engine 24 ms, sqlite 1 ms
+PASS B29 Received, supplier's invoice not in yet: 1 row(s); sqlite 1.4 ms; in-session engine 24 ms, sqlite 1 ms
+PASS B30 Customer deposits on orders not delivered: 1 row(s); sqlite 1.3 ms; in-session engine 24 ms, sqlite 1 ms
+PASS B31 Sales tax collected, not yet paid over: 1 row(s); sqlite 1.4 ms; in-session engine 22 ms, sqlite 1 ms
+PASS B32 Payroll taxes and benefits owed: 1 row(s); sqlite 1.3 ms; in-session engine 24 ms, sqlite 1 ms
+PASS B33 Business tax, due next year: 1 row(s); sqlite 1.3 ms; in-session engine 25 ms, sqlite 1 ms
+PASS B34 Warranty repairs we may have to do: 1 row(s); sqlite 1.4 ms; in-session engine 25 ms, sqlite 1 ms
+PASS B35 Bank loan: 1 row(s); sqlite 1.4 ms; in-session engine 25 ms, sqlite 1 ms
+PASS B36 What the owners put in: 1 row(s); sqlite 2.0 ms; in-session engine 25 ms, sqlite 2 ms
+PASS B37 Profit kept from earlier years: 1 row(s); sqlite 1.3 ms; in-session engine 25 ms, sqlite 1 ms
+PASS B38 Shop hours moved from Ergs to runs (always zero): 1 row(s); sqlite 1.2 ms; in-session engine 30 ms, sqlite 1 ms
+PASS L01 milk by farm: pickups, pounds and what it cost: 3 row(s); sqlite 0.8 ms; in-session engine 11 ms, sqlite 1 ms
+PASS L02 how many batches of each thing: 10 row(s); sqlite 0.4 ms; in-session engine 6 ms, sqlite 0 ms
+PASS L03 what is left of each batch at year end: 22 row(s); sqlite 3.9 ms; in-session engine 51 ms, sqlite 4 ms
+PASS L04 the lab's answers: 2 row(s); sqlite 0.1 ms; in-session engine 4 ms, sqlite 0 ms
+PASS L05 batches still waiting for the lab: 3 row(s); sqlite 0.0 ms; in-session engine 1 ms, sqlite 0 ms
+PASS L06 the batches that failed, and what was thrown out of each: 1 row(s); sqlite 0.4 ms; in-session engine 12 ms, sqlite 0 ms
+PASS L07 thrown out, day by day: 3 row(s); sqlite 0.3 ms; in-session engine 9 ms, sqlite 0 ms
+PASS L08 tubs lost in a run, by step: 5 row(s); sqlite 0.4 ms; in-session engine 4 ms, sqlite 0 ms
+PASS L09 each standing order, and who it is for: 78 row(s); sqlite 0.6 ms; in-session engine 2 ms, sqlite 1 ms
+PASS L10 a usual week against the year, by standing order: 21 row(s); sqlite 6.7 ms; in-session engine 44 ms, sqlite 7 ms
+PASS L11 tubs sent and what stores ordered, by customer: 21 row(s); sqlite 2.6 ms; in-session engine 16 ms, sqlite 3 ms
+PASS L12 orders never sent: 21 row(s); sqlite 184.0 ms; in-session engine 13 ms, sqlite 184 ms
+PASS L13 who got yogurt from the first ten batches: 78 row(s); sqlite 1.0 ms; in-session engine 14 ms, sqlite 1 ms
+PASS L14 the milk that went into each run of January: 69 row(s); sqlite 0.7 ms; in-session engine 6 ms, sqlite 1 ms
+PASS L15 what stores owe at year end: 21 row(s); sqlite 2.1 ms; in-session engine 41 ms, sqlite 2 ms
+PASS L16 credits by store: how many, and how many tubs: 20 row(s); sqlite 0.8 ms; in-session engine 7 ms, sqlite 1 ms
+PASS L17 what each credit came to, and the invoice it was taken off: 634 row(s); sqlite 3.3 ms; in-session engine 14 ms, sqlite 3 ms
+PASS L18 every account by day: 3109 row(s); sqlite 35.0 ms; in-session engine 234 ms, sqlite 35 ms
+PASS L19 each thing we make: how it moved: 18 row(s); sqlite 3.6 ms; in-session engine 31 ms, sqlite 4 ms
+PASS L20 the vats of each kind, by the day they were started: 349 row(s); sqlite 2.9 ms; in-session engine 5 ms, sqlite 3 ms
+PASS L21 whey: what it came out of, and how much: 2 row(s); sqlite 0.8 ms; in-session engine 3 ms, sqlite 1 ms
+PASS L22 the cheese on the shelf at year end, by the day it was made: 9 row(s); sqlite 2.1 ms; in-session engine 11 ms, sqlite 2 ms
+TOTAL 109/109 pass; engine run (open y2025 + 109 queries) 1.7 s; sqlite queries 0.3 s

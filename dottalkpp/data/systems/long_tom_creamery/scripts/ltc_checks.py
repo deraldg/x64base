@@ -29,6 +29,8 @@ A_PASSED = "(SELECT MIN(BATCH) FROM TESTS WHERE RESULT = 'PASSED')"
 A_FAILED = "(SELECT MIN(BATCH) FROM TESTS WHERE RESULT = 'FAILED')"
 AN_ORDER = "(SELECT MIN(SALESORDER) FROM ORDERS WHERE SALESORDER IN (SELECT SALESORDER FROM INVOICES))"
 A_CREDIT = "(SELECT MIN(CREDIT) FROM CREDITS)"
+A_WHEY = "(SELECT MIN(MOVE) FROM MOVES WHERE KIND = 'BUILT' AND PART = 'BP-WHEY')"
+A_CHEESE = "(SELECT MIN(BATCH) FROM MOVES WHERE KIND = 'SHIPPED' AND PART = 'FG-CHEESE-2LB')"
 # what someone could get wrong, and the start of the check that must find it
 MISTAKES = [
     ("UPDATE MOVES SET DAY = DATE(DAY, '+1 day') WHERE KIND = 'BOUGHT' AND PART = 'RM-MILK' AND MOVE = (SELECT MIN(MOVE) FROM MOVES WHERE KIND = 'BOUGHT' AND PART = 'RM-MILK')", "every pickup came"),
@@ -36,6 +38,12 @@ MISTAKES = [
     ("UPDATE PURCHASES SET SUPPLIER = (SELECT SUPPLIER FROM SUPPLIERS WHERE NAME = 'Quiet Heifer Dairy') WHERE PURCHASE = (SELECT MIN(PURCHASE) FROM PURCHASES JOIN SUPPLIERS USING (SUPPLIER) WHERE NAME = 'Marsh Hawk Dairy')", "every pickup came"),
     (f"UPDATE RUNS SET OPENED = DATE(OPENED, '-1 day') WHERE RUN = {A_RUN}", "a run was never put off"),
     ("UPDATE STANDING_LINES SET QTY = QTY * 20 WHERE PART = 'FG-STRAINED-32'", "of the goods that share a main input"),
+    ("UPDATE RUNS SET BOM = (SELECT BOM FROM BOMS WHERE PART = 'FG-CHEESE-2LB') WHERE RUN = (SELECT MAX(RUN) FROM RUNS JOIN BOMS USING (BOM) WHERE PART = 'FG-PLAIN-32')", "of the goods that share a main input"),
+    (f"UPDATE MOVES SET QTY = QTY - 60 WHERE MOVE = {A_WHEY} AND PART = 'BP-WHEY'", "what comes out beside"),
+    (f"DELETE FROM MOVES WHERE MOVE = {A_WHEY} AND PART = 'BP-WHEY'", "what comes out beside"),
+    ("UPDATE STOCK SET SOURCE = 'WITH' WHERE PART = 'FG-CHEESE-2LB'", "a part's source fits"),
+    (f"UPDATE BATCHES SET MADE = DATE(MADE, '+30 days') WHERE BATCH = {A_CHEESE}", "nothing is used or sent before it is old enough"),
+    ("UPDATE ORDERS SET WANTED = DATE(WANTED, '-42 days') WHERE SALESORDER = (SELECT MIN(SALESORDER) FROM ORDER_LINES WHERE PART = 'FG-CHEESE-2LB')", "an order from a standing order"),
     (f"UPDATE RUN_STEPS SET SCRAP = SCRAP + 100 WHERE {LAST_STEP}", "what a run lost"),
     (f"UPDATE RUN_STEPS SET GOOD = GOOD - 100, SCRAP = SCRAP + 100 WHERE {LAST_STEP}", "only the good ones"),
     (f"DELETE FROM TESTS WHERE BATCH = {A_PASSED}", "every batch we make that needs a test"),
@@ -80,11 +88,11 @@ def figures(db):
         made, thrown, lost, tubs, short, never = b.conn.execute(
             "SELECT (SELECT SUM(QTY) FROM RUNS JOIN (SELECT DISTINCT RUN FROM MOVES WHERE KIND = 'BUILT') USING (RUN)), "
             "(SELECT -COALESCE(SUM(QTY), 0) FROM MOVES WHERE KIND = 'THROWN' AND PART LIKE 'FG-%'), (SELECT SUM(SCRAP) FROM RUN_STEPS), "
-            "(SELECT -SUM(QTY) FROM MOVES WHERE KIND = 'SHIPPED'), "
+            "(SELECT -SUM(QTY) FROM MOVES WHERE KIND = 'SHIPPED' AND PART LIKE 'FG-%'), "
             "(SELECT COUNT(DISTINCT l.SALESORDER) FROM ORDER_LINES l LEFT JOIN (SELECT SALESORDER, ORDERLINE, SUM(QTY) Q FROM MOVES WHERE KIND = 'SHIPPED' GROUP BY 1, 2) m "
-            "ON m.SALESORDER = l.SALESORDER AND m.ORDERLINE = l.LINE WHERE l.SALESORDER IN (SELECT SALESORDER FROM MOVES) AND -COALESCE(m.Q, 0) < l.QTY), "
-            "(SELECT COUNT(*) FROM ORDERS WHERE WANTED <= (SELECT MAX(DAY) FROM ENTRIES) AND SALESORDER NOT IN (SELECT SALESORDER FROM MOVES WHERE KIND = 'SHIPPED'))").fetchone()
-        return (f"{tubs:,.0f} tubs and cups sold, sales {books.dollars(b.total(LINES.INCOME))}, profit {books.dollars(b.profit)}; lost in filling {100 * lost / made:.1f}%, "
+            "ON m.SALESORDER = l.SALESORDER AND m.ORDERLINE = l.LINE WHERE l.PART LIKE 'FG-%' AND l.SALESORDER IN (SELECT SALESORDER FROM MOVES) AND -COALESCE(m.Q, 0) < l.QTY), "
+            "(SELECT COUNT(*) FROM ORDERS WHERE WANTED <= (SELECT MAX(DAY) FROM ENTRIES) AND SALESORDER IN (SELECT SALESORDER FROM ORDER_LINES WHERE PART LIKE 'FG-%') AND SALESORDER NOT IN (SELECT SALESORDER FROM MOVES WHERE KIND = 'SHIPPED'))").fetchone()
+        return (f"{tubs:,.0f} tubs, cups and wheels sold, sales {books.dollars(b.total(LINES.INCOME))}, profit {books.dollars(b.profit)}; lost in the making {100 * lost / made:.1f}%, "
                 f"thrown out {100 * thrown / made:.1f}%; {short} orders short, {never} not filled at all; least cash at a month's end {books.dollars(min(b.cash_at_month_ends()))}")
 
 

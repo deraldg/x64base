@@ -16,6 +16,7 @@ class Bom:
         self.lines = conn.execute("SELECT PART, QTY, OFFCUT, STEP FROM BOM_LINES WHERE BOM = ? ORDER BY LINE", (bom,)).fetchall()
         self.steps = conn.execute("SELECT STEP, ERG, WORK, MINUTES, MAKES FROM BOM_STEPS WHERE BOM = ? ORDER BY STEP",
                                   (bom,)).fetchall()
+        self.also = conn.execute("SELECT PART, QTY FROM ALSO_MADE WHERE BOM = ? ORDER BY LINE", (bom,)).fetchall() if co.ALSO_MAKES else []
 
     @classmethod
     def of(cls, conn, part, co, plant=None):
@@ -25,8 +26,9 @@ class Bom:
         return cls(conn, row[0], co) if row else None
 
     def cost(self):
-        """Parts with offcuts, plus labor. Made parts are costed from their own BOMs."""
-        return round(sum(c for _part, _qty, c in self.line_costs()) + self.labor(), 2)
+        """Parts with offcuts, plus labor, less what the by-products carry. Made parts are costed from their own BOMs."""
+        carried = sum(qty * self.conn.execute("SELECT 1.0 * COST / COST_PER FROM STOCK WHERE PART = ? AND PLANT = ?", (part, self.plant)).fetchone()[0] for part, qty in self.also)
+        return round(sum(c for _part, _qty, c in self.line_costs()) + self.labor() - carried, 2)
 
     def labor(self):
         return sum(step[3] for step in self.steps) / 60 * self.co.LABOR_RATE
@@ -39,8 +41,8 @@ class Bom:
             yield part, qty, round(qty * (1 + offcut / 100) * each, 2)
 
     def weight(self):
-        """Pounds in the finished thing: offcuts and gas are left behind in the shop."""
-        total = 0.0
+        """Pounds in the finished thing: offcuts and gas are left behind in the shop, and by-products are counted on their own."""
+        total = -sum(qty * self.conn.execute("SELECT WEIGHT FROM PARTS WHERE PART = ?", (part,)).fetchone()[0] for part, qty in self.also) if self.also else 0.0
         for part, qty, _offcut, _step in self.lines:
             made = Bom.of(self.conn, part, self.co, self.plant)
             if part not in self.co.USED_UP:

@@ -222,6 +222,7 @@ DRYING = {"Sand, paint and varnish": 3}      # workdays that go by between coats
 KEEPS = {}      # days a part is good after it came in or was made. Nothing here is kept in batches yet, paint and glue included
 PICKUPS, PICKUP_SWING, MADE_FROM, LOSES, TESTED = [], 0.0, {}, {}, {}       # nothing comes unasked, waits for a test or gets lost
 STANDING, STANDING_SEASON, STANDING_SWING, STANDING_AHEAD, STANDING_PACK, SENDS_WHAT_IT_HAS = {}, [], 0.0, 0, 1, False      # and no standing orders
+AGES, LEFTOVER, ALSO_MAKES, BYPRODUCTS, STANDING_FROM = {}, {}, {}, {}, {}       # nothing has to age, uses up what others leave, or comes out beside something else
 TAKES_BACK = {}     # and no credits for what went bad at a customer
 
 

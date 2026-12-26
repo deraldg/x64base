@@ -6,7 +6,12 @@ Purpose: a teaching company for goods that spoil. It is the client; PSAP (Pseudo
 **Not affiliated with or endorsed by SAP SE, or by any real creamery.** Every row is made up, and no person, farm or store here is based on a real one.
 
 A small yogurt creamery in Veneta, near Eugene, named for the Long Tom River. Three farms, 14 people, one truck and 20 stores, cafes and school kitchens. It makes four yogurts from organic milk: plain, honey
-and strained in 32-ounce tubs, and a berry cup of 6 ounces. It teaches what the boats can't: milk that comes whether or not anyone ordered, yogurt that must be sent within two weeks, and one batch that may be bad.
+and strained in 32-ounce tubs, and a berry cup of 6 ounces. Milk the yogurt does not need becomes an aged cheese. It teaches what the boats can't: milk that comes whether or not anyone ordered, yogurt that must be sent within two weeks, and one batch that may be bad.
+
+## The family (made up)
+
+Clara Belle Hazelwood owns the creamery and runs it. Her brother is Eugene Hazelwood, who wrote the book "Indigenous Cultures of the Pacific Northwest" and has a TV show, "Columbus Had It Wrong". He does not work here.
+**Clara Belle, Eugene, the book and the show are all made up.** They have nothing to do with any real Hazelwood, or with the Hazelwood dairies that Spokane and Portland once had. Derald chose the names; hazelnuts are an Oregon industry.
 
 ## One year, 2025
 
@@ -14,6 +19,8 @@ and strained in 32-ounce tubs, and a berry cup of 6 ounces. It teaches what the 
 |---|---|
 | Milk comes | Three farms, Monday, Wednesday and Friday. Monday's pickup has the weekend's milk in it |
 | Yogurt is made | A vat, whenever there is milk for one: 1,400 plain, 1,500 honey, 4,000 berry cups or 300 strained. It becomes the one that would run out first, against a usual week's orders |
+| Cheese is made | When even that yogurt has a usual week here or on its way: 144 wheels of 2 pounds. They age 90 days, so the first ones, made in January, are sold in the middle of April |
+| Whey runs off | From the cheese and the strained yogurt. A farm fetches it on Fridays for its pigs, at a dollar for a hundred pounds |
 | Some is lost | 0.5 to 2.5% of a vat, in filling |
 | It waits for the lab | Two workdays. About one batch in a hundred fails, and all of it is thrown out |
 | Stores order | The same day each week, about the same number, called in two workdays before |
@@ -21,12 +28,12 @@ and strained in 32-ounce tubs, and a berry cup of 6 ounces. It teaches what the 
 | Stores pay | In 15 or 30 days, and some pay late |
 | Tubs expire in a store | Four weeks after one delivery in five, the store asks its money back for 2 to 10% of the tubs. It comes off the oldest bill it has not paid |
 
-In the recorded year (seed 1959) it sold 404,646 tubs and 283,608 cups for $2,086,647 and **lost $12,441**. Every one of 13 random years loses money, from $9,869 to $31,364. That is left as it is on purpose. Plain yogurt pays most of the rent, the strained tub
-pays none, though it costs the most on the shelf, and the yogurts that sell least are thrown out most: 3% of the plain, 11% of the strained. What to do about it is work for a lesson.
+In the recorded year (seed 1959) it sold $2,090,069 worth and **earned $8,403**. Of 13 random years, 11 earn a little, at most $17,417, and 2 lose, at most $9,305. Before there was a cheese every one of them lost money, because milk nobody needed became yogurt that was thrown out.
+Now that milk becomes something that keeps for a year. It also ties up money: on December 31 there were 1,195 wheels aging, $15,416 spent and not earned back yet.
 
 - **[The books](BOOKS.md):** profit and loss, what was wasted, balance sheet, cash by month.
 - **[People and pay](PEOPLE.md):** who works here, and how an hour becomes pay.
-- **[One bad tub](RECALL.md):** the milk in it, the sister batches, and every store to call.
+- **[One bad tub](RECALL.md):** the milk in it, the sister batches, and everyone to call.
 - **[What we guessed](GUESSES.md):** every guess on one page, for someone who knows the work and can correct it.
 
 ## Run it
@@ -41,9 +48,9 @@ The first two need Python 3.12 and nothing else; the third also needs a built `d
     & $py12 -I .\dottalkpp\data\systems\long_tom_creamery\scripts\ltc_x64base.py
     & $py12 -I .\dottalkpp\data\systems\long_tom_creamery\scripts\ltc_recall.py
 
-The first makes 13 random years in a temporary folder, runs all 91 checks on each, plants 27 mistakes to see that the checks find them, and leaves nothing. It takes a minute or two.
-The second only makes the year. The third makes it, checks it, builds its 48 tables in x64base, and asks x64base and SQLite 106 questions. Every answer must match. The fourth, run after the third, does one recall in x64base and counts the same tubs one row at a time in Python;
-`--every` does it for every batch of yogurt, in about a minute. On Linux, add `--engine <dottalkpp>` to the last two.
+The first makes 13 random years in a temporary folder, runs all 93 checks on each, plants 33 mistakes to see that the checks find them, and leaves nothing. It takes a minute or two.
+The second only makes the year. The third makes it, checks it, builds its 49 tables in x64base, and asks x64base and SQLite 109 questions. Every answer must match. The fourth, run after the third, does one recall in x64base and counts the same tubs one row at a time in Python;
+`--every` does it for every batch we made, in a minute or two. On Linux, add `--engine <dottalkpp>` to the last two.
 
 To do the recall yourself in x64base, from the data root: `DOTSCRIPT systems/long_tom_creamery/scripts/recall.dts`. To follow another tub, change the one number in it.
 
@@ -51,7 +58,7 @@ To do the recall yourself in x64base, from the data root: `DOTSCRIPT systems/lon
 |---|---|
 | `scripts/ltc_company.py` | The facts: products, farms, stores, prices with their sources, money |
 | `scripts/ltc_people.py` | The people, their skills and their pay |
-| `scripts/ltc_schema.py` | The tables: the company kit's, with batches, tests, standing orders and credits |
+| `scripts/ltc_schema.py` | The tables: the company kit's, with batches, tests, standing orders, credits and by-products |
 | `scripts/generate_ltc.py` | Makes the year |
 | `scripts/ltc_checks.py` | The checks, 13 random years and the planted mistakes |
 | `scripts/ltc_books.py` | Writes `BOOKS.md`, checks it, or lists the entries behind one line |
@@ -62,11 +69,11 @@ To do the recall yourself in x64base, from the data root: `DOTSCRIPT systems/lon
 | `scripts/ltc_guesses.py` | Writes `GUESSES.md` from the facts, or checks it |
 | `recorded/` | What git keeps of a run: rows and fingerprints of each table, and the answers |
 
-The code that runs the year is in `../company_kit`. How and why it was built: sections 35 to 39 of `docs/maintenance/lanes/pseudo_sap_erp/PSEUDO_SAP_BUILD_HISTORY_V1.md`.
+The code that runs the year is in `../company_kit`. How and why it was built: sections 35 to 40 of `docs/maintenance/lanes/pseudo_sap_erp/PSEUDO_SAP_BUILD_HISTORY_V1.md`.
 
 ## What is a guess, and what is left out
 
-Prices of milk, honey, berries, tubs, wages, vats and the shelf rest on published figures, named beside each in the facts file. Guesses: the shelf price of honey yogurt, culture, printing on the tub, rent, power, insurance, the size of each store's order, the season, the hours
+Prices of milk, honey, berries, tubs, wages, vats and the shelf, and the milk in a pound of cheese, rest on published figures, named beside each in the facts file. Guesses: the shelf price of honey yogurt and of a cheese this young, the price of whey, how long the cheese ages, culture, printing on the tub, rent, power, insurance, the size of each store's order, the season, the hours
 in a vat, the share lost in filling, the share that fails, how many tubs expire in a store, and how long milk and yogurt keep. How long raw milk may be held in Oregon is still to be checked.
 
-Not here yet: money set aside for credits still to come, the counter at the plant, a cheese, a use for the whey, and the test of each milk load. All three farms get one price all year.
+Not here yet: money set aside for credits still to come, the counter at the plant, the weight a cheese loses as it ages, and the test of each milk load. All three farms get one price all year.

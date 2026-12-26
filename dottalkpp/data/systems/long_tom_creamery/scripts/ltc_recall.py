@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""One bad tub: the milk in it, the sister batches made from that milk, and every store that got a tub.
+"""One bad tub: the milk in it, the sister batches made from that milk, and every customer who got some.
 
     python -I ltc_recall.py                         the recall in recall.dts, by x64base and by a plain count, compared
     python -I ltc_recall.py --batch 0000000750      another tub
-    python -I ltc_recall.py --every                 every batch of yogurt in the year, one recall each
+    python -I ltc_recall.py --every                 every batch we made in the year, one recall each
     python -I ltc_recall.py --page                  write ../RECALL.md
     add --engine <dottalkpp> on Linux
 
@@ -26,7 +26,7 @@ from company_kit import x64base  # noqa: E402
 from s4style_oracle import parse  # noqa: E402
 
 YEAR, SCRIPT, PAGE = HERE.parent / "y2025", HERE / "recall.dts", HERE.parent / "RECALL.md"
-PARTS = ["the tub", "the milk in it", "every batch to call back", "every store to call", "tubs a store already took off its shelf", "stores and tubs in all"]
+PARTS = ["the tub", "the milk in it", "every batch to call back", "everyone to call", "tubs a store already took off its shelf", "customers and tubs in all"]
 TUB = re.compile(r"^VIEW ADD TUB AS .*BATCH = '(\d+)'$", re.M)
 
 
@@ -140,7 +140,7 @@ Made by `scripts/ltc_recall.py --page`. Do not edit: run it again. Everything he
 
 A customer brings one back: {its_name}. The number on it is **{tub}**: made {made}, good until {use_by}. Nobody knows yet what is wrong. It may be the milk, so everything made from that milk has to come back.
 
-**To call back: {len(answers[2])} batches of {kinds} kind{"s" * (kinds > 1)}. {stores} stores got some: {sent}. Another {here:,.0f} are still at the creamery and must not leave.**
+**To call back: {len(answers[2])} batches of {kinds} kind{"s" * (kinds > 1)}. {stores} customers got some: {sent}. Another {here:,.0f} are still at the creamery and must not leave.**
 
 ## Back to the milk
 
@@ -154,11 +154,11 @@ The same milk also went into other vats. The lab passed each batch marked PASSED
 
 We stop there. These vats also used other milk, which went into other vats, and so on: followed to the end, one tub would call back every vat of the year.
 
-{table(["Batch", "Yogurt", "Made", "Good until", "Lab", "Filled", "Sent", "Thrown out", "Still here"], answers[2])}
+{table(["Batch", "What", "Made", "Good until", "Lab", "Filled", "Sent", "Thrown out", "Still here"], answers[2])}
 
-## Every store to call
+## Everyone to call
 
-{table(["Customer", "Name", "City", "Yogurt", "Batch", "Sent", "How many"], answers[3])}
+{table(["Customer", "Name", "City", "What", "Batch", "Sent", "How many"], answers[3])}
 
 """ + (table(["Customer", "Batch", "Tubs a store already took off its shelf"], answers[4]) if answers[4] else "No store has taken any of these tubs off its shelf yet.") + """
 
@@ -170,7 +170,7 @@ Every line above comes from `MOVES`, where each row is one thing that happened t
 2. Find the rows where that run USED milk. Write down their batches.
 3. Find every row that USED one of those milk batches. Write down the runs.
 4. Find what those runs BUILT. These are the batches to call back.
-5. Find the rows where one of them was SHIPPED. Each has an order, and the order has the store.
+5. Find the rows where one of them was SHIPPED. Each has an order, and the order has the customer.
 6. For each batch: filled = sent + thrown out + still here. If not, a tub is missing.
 
 `scripts/recall.dts` does the same in x64base: three views, then six questions. To follow another tub, change one number.
@@ -185,18 +185,18 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--engine", default=x64base.DATARUN, help="a dottalkpp program; without it, datarun.ps1")
     ap.add_argument("--batch", help="the number on the tub")
-    ap.add_argument("--every", action="store_true", help="one recall for every batch of yogurt")
+    ap.add_argument("--every", action="store_true", help="one recall for every batch we made")
     ap.add_argument("--page", action="store_true", help="write RECALL.md")
     a = ap.parse_args()
     conn = sqlite3.connect(YEAR / "sqlite" / "s4style_erp.sqlite")
     year = Year(conn)
     conn.close()
-    yogurt = [b for b, row in year.batch.items() if row["PART"].startswith("FG-")]
+    ours = [b for b, row in year.batch.items() if row["PART"].startswith("FG-")]
     tub = a.batch or TUB.search(SCRIPT.read_text(encoding="utf-8"))[1]
-    if tub not in yogurt:
-        print(f"No batch of yogurt has the number {tub}.")
+    if tub not in ours:
+        print(f"No batch of ours has the number {tub}.")
         return 1
-    tubs = yogurt if a.every else [tub]
+    tubs = ours if a.every else [tub]
     got, wrong = in_x64base(a.engine, tubs), 0
     for one in tubs:
         for name, x64, hand in zip(PARTS, got[one], year.recall(one)):

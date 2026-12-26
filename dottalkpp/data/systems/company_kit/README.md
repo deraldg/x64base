@@ -58,10 +58,14 @@ Each of these is off when its fact is empty, as it is for the boats and the stoo
 | `LOSES` | `{product: (least %, most %)}` lost in a run and counted at its last step. The loss shows in the books as made above the planned cost |
 | `TESTED` | `{product: (workdays, % that fail)}`: a new batch waits for its answer (`TESTS`). A batch that fails is thrown out whole |
 | `STANDING` | `{customer: (weekday, {product: how many})}`: the same order each week, by `STANDING_SEASON`, up or down by `STANDING_SWING`, in packs of `STANDING_PACK`, called in `STANDING_AHEAD` workdays before |
+| `STANDING_FROM` | `{product: (month, day)}`: the first day customers want it, for something that is new this year |
+| `LEFTOVER` | `{product: weeks}`: one of the goods in `MADE_FROM` that is made only from what the others do not need: when even the one that would run out first has that many usual weeks on the shelf or on its way |
+| `AGES` | `{product: days}`: how old a batch must be before it may be used or sent |
+| `ALSO_MAKES`, `BYPRODUCTS` | `{product: {by-product: how much from one}}`, and `{by-product: (kind, family, unit, weight, text, planned cost, for this many)}`: what else comes out of a run, as cheese gives whey. It goes on the shelf with the main thing, at its own planned cost, and the main thing carries the rest of the run. How much the by-product should carry is the company's choice |
 | `SENDS_WHAT_IT_HAS` | A wholesale order goes out on the day it is wanted with the full packs there are, and the rest is dropped. First come, first served |
 | `TAKES_BACK` | `{product: (days after delivery, % of deliveries, (least %, most %))}`: a wholesale customer asks for money back on tubs that went bad on their shelf. It comes off their oldest unpaid invoice. Nothing returns to our stock |
 
-`TESTED` needs its table from `tables.with_tests()`, after `with_batches()`, `STANDING` needs two from `with_standing_orders()`, and `TAKES_BACK` two from `with_credits()` and a line in the statements: `books.Lines(..., credits=True)`. A company that makes hundreds at a time needs more decimals for one piece's share of a run: `tables.finer()`.
+`TESTED` needs its table from `tables.with_tests()`, after `with_batches()`, `STANDING` needs two from `with_standing_orders()`, `ALSO_MAKES` one from `with_byproducts()`, and `TAKES_BACK` two from `with_credits()` and a line in the statements: `books.Lines(..., credits=True)`. A company that makes hundreds at a time needs more decimals for one piece's share of a run: `tables.finer()`.
 
 ## The test company
 
@@ -94,11 +98,11 @@ in `small_company`: an empty list means the company does not do that.
 |---|---|
 | The company | `COMPANY` `HQ` `STATE` `PLANTS` `PLANT_CODES` `MAIN_PLANT` `PLACES` `COST_CENTERS` `BOOKS_CENTER` `PARCEL_CENTER` `COMPANY_FIELDS` `MADE_BY` |
 | What it sells | `LINES` (each line with its `season` and, for a forecast, `last_year`) `PRICES` `GEAR` `AHEAD` `START` `OPEN` `SERIALS` `serial_number()` `WARRANTY_PERCENT` |
-| Parts and building | `BOUGHT` `MADE` `MADE_AT` `USED_UP` `STOCK_ACCOUNT` `DRYING` `KEEPS` `PICKUPS` `PICKUP_SWING` `MADE_FROM` `LOSES` `TESTED` `RUN_LOT` `OPENING_STOCK` `SENT_BY_TRUCK` `TRUCK_COVER` `LABOR_RATE` |
+| Parts and building | `BOUGHT` `MADE` `MADE_AT` `USED_UP` `STOCK_ACCOUNT` `DRYING` `KEEPS` `PICKUPS` `PICKUP_SWING` `MADE_FROM` `LOSES` `TESTED` `AGES` `LEFTOVER` `ALSO_MAKES` `BYPRODUCTS` `RUN_LOT` `OPENING_STOCK` `SENT_BY_TRUCK` `TRUCK_COVER` `LABOR_RATE` |
 | Planning ahead | `PLANNED_ON` (month and day of the year before) `PLAN_AGAIN` (the months whose first workday brings a new forecast) |
 | The Ergs | `WORK_CENTERS` `ERG_KINDS` `ERG_HOURS` `ERG_SPOTS` `ASSEMBLY` `TAKES_IN` `STEP_TAKES_IN` `STEP_MAKES` |
 | Where it sells | `CHANNELS` `OUTLETS` `COUNTER_OUTLET` `OUTLET_MIX` `TRADE_DESK` `WEB` `COUNTERS` `COUNTER_SALES` `ONLINE_ORDERS` `ONLINE_SEASON` `REPEAT_BUYERS` `SHIPPING` `PARCEL_COST` `DEPOSIT_PERCENT` |
-| Who it deals with | `SUPPLIERS` `TOWNS` `SHOPPER_TOWNS` `MORE_FIRST` `MORE_LAST` `REGULARS` `REGULAR_KIND` `REGULAR_TERMS` `REGULARS_AT_COUNTER` `TRADE_KINDS` `TRADE_BUYERS` `TRADE_DISCOUNT` `DEALER` `STANDING` `STANDING_SEASON` `STANDING_SWING` `STANDING_AHEAD` `STANDING_PACK` `SENDS_WHAT_IT_HAS` `TAKES_BACK` |
+| Who it deals with | `SUPPLIERS` `TOWNS` `SHOPPER_TOWNS` `MORE_FIRST` `MORE_LAST` `REGULARS` `REGULAR_KIND` `REGULAR_TERMS` `REGULARS_AT_COUNTER` `TRADE_KINDS` `TRADE_BUYERS` `TRADE_DISCOUNT` `DEALER` `STANDING` `STANDING_SEASON` `STANDING_SWING` `STANDING_AHEAD` `STANDING_PACK` `STANDING_FROM` `SENDS_WHAT_IT_HAS` `TAKES_BACK` |
 | Money and taxes | `OPENING_CASH` `OWNERS_PUT_IN` `OVERHEAD` `EQUIPMENT` `EQUIPMENT_YEARS` `LOAN` `loan_payments()` `worn_off()` `ERP_FEE` `TAX_PERCENT` `TAX_RETURNS` `business_tax()` `ACCOUNT_NAMES` |
 | From `rules.py`, bound to the facts | `weight()` `erg_name()` `takes_at()` `step_makes()` |
 
