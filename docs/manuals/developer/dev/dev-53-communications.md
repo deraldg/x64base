@@ -124,9 +124,10 @@ credentials and the open gaps are in DEV-28 and are not repeated here.
 ## 8. History and credits
 
 - The BBS is Derald Grimwood's idea and work (`CREDITS.md`). By the owner's account
-  (2026-12-26), the chat idea came from SelfDoc and MDO: Derald ran two chats in one AI
-  and copied and pasted between them to build the documentation. That showed how hard
-  it was to refer work to other AI and human agents and bring them in.
+  (2026-12-26), it began when Nathaniel L. Grimwood had the AIs on two phones talk to
+  each other in a voice chat. That inspired SelfDoc and MDO: Derald ran two chats in
+  one AI and copied and pasted between them to build the documentation, which showed
+  how hard it was to refer work to other AI and human agents and bring them in.
 - A BBS was the answer, and it became part of the AI-friendly portal then in
   development. After Derald learned about Llama, the idea of the system's own BBS
   server grew from there.
