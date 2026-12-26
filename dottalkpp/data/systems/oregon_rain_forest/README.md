@@ -14,6 +14,7 @@ is in Bend, and the plants are in Medford and Portland. The bicycle company in `
 as it is: this bundle imports its scripts and never writes to it.
 
 **The sales catalog, with a picture of everything it sells:** open `catalog/index.html`.
+**The company and all its tables, drawn:** open `diagrams/index.html`. Twelve sheets: structure, people, trade, and entity relationship diagrams.
 **Each boat's parts, stock and build steps:** `BUILD_SHEETS.md`.
 **Our names and SAP's:** `SAP_NAMES.md`.
 **Who works here, and how an hour becomes pay:** `PEOPLE.md`.
@@ -159,6 +160,7 @@ tables or to none. One person at a time: the next numbers are read before a step
 | `orf_sheets.py` | Writes `BUILD_SHEETS.md`: each boat's parts, stock and build steps, from `orf_company.py` |
 | `orf_catalog.py` | Builds the sales catalog, `catalog/index.html`, from `catalog/catalog.yaml` and `orf_company.py`; `--pdf` prints it |
 | `orf_pictures.py` | Draws the catalog's 22 pictures from the models in `catalog/draw`; needs numpy and Pillow |
+| `orf_diagrams.py`, `orf_drawing.py` | Draws `diagrams/index.html` from the schema and the year, and checks each link in the data; `--pdf` prints it on 11 by 17 inch sheets. After a table is added or renamed, change its place in `AREAS`, and `FOLLOWED` if its links are there, then run it |
 | `run_orf.ps1` | All of it, in order |
 
 Added fields: `EKPO.PEINH` price unit (gas and rope are priced per 100), `VBAP.UEPOS` the boat an option

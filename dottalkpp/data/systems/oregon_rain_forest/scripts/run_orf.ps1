@@ -20,6 +20,7 @@ Step 'generate' { & $py -I (Join-Path $PSScriptRoot 'generate_orf.py') --out $ou
 Step 'sqlite checks' { & $py -I (Join-Path $PSScriptRoot 'orf_checks.py') (Join-Path $out 'sqlite\s4style_erp.sqlite') }
 Step 'people and pay' { & $py -I (Join-Path $PSScriptRoot 'orf_payslip.py') check }
 Step 'books' { & $py -I (Join-Path $PSScriptRoot 'orf_books.py') --check }
+Step 'drawings' { & $py -I (Join-Path $PSScriptRoot 'orf_diagrams.py') --check }
 Step 'feeds' { & $py -I (Join-Path $PSScriptRoot 'orf_feeds.py') --root $out --rel $rel }
 if ($Record -and $SkipBuild) { throw 'STOP: -Record needs the whole run, without -SkipBuild' }
 if (-not $Record) { Step 'same rows as recorded' { & $py -I (Join-Path $PSScriptRoot 'orf_record.py') } }
