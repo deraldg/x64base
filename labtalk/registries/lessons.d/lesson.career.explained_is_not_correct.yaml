@@ -1,0 +1,24 @@
+id: lesson.career.explained_is_not_correct
+title: Explained Is Not Correct
+kind: lesson
+lane: career
+status: draft
+audience:
+- developer
+- maintainer
+- technical writer
+- ai_partner
+path: lessons/career/explained_is_not_correct_v0.md
+website_path: /docs/labtalk/career-lessons
+concepts:
+- concept.evidence.review
+- concept.ai_literacy.explainability
+proofs:
+- proof.lesson.explained_is_not_correct
+- proof.evidence.inference_dressed_as_measurement
+related:
+- labs/explained_is_not_correct/three_claims.py
+- ../docs/datadict/PRIOR_ART_TABLES_V1.md
+credit: 'Idea, text and exercise: Claude (Anthropic, member.ai.claude). Derald accepted the idea on 2026-12-26.'
+proof_state: runtime_observed
+next_gate: A reader who did not write it follows the lesson on Windows (run on Linux only, 2026-12-26), then owner review.

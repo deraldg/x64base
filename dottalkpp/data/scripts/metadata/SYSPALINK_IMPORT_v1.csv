@@ -25,6 +25,7 @@ idea.explained_is_not_correct,proof,proof.evidence.inference_dressed_as_measurem
 idea.explained_is_not_correct,source,src.bansal2021,context,Explanations raised acceptance of right and wrong advice alike
 idea.explained_is_not_correct,source,src.miller2018,context,"People want one or two causes, so a neat cause satisfies"
 idea.explained_is_not_correct,source,src.kulesza2013,contrary,Fuller explanations did help people understand the system
+idea.explained_is_not_correct,proof,proof.lesson.explained_is_not_correct,shows,"Three claims tested a second way: two fail, one holds"
 idea.how_sure_are_you,source,src.panko2000,context,Builders guessed 10%; 86% had made an error
 idea.how_sure_are_you,source,src.panko2015,context,One person catches fewer errors than three
 idea.how_sure_are_you,source,src.ko2011,context,Wrong values are accepted more often than right ones are doubted

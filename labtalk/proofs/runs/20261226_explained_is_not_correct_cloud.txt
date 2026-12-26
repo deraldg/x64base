@@ -1,0 +1,70 @@
+Explained Is Not Correct: the exercise and its tests
+Date (UTC): 2026-12-26T15:13:49Z
+Platform: cloud container, Linux, Python 3.13.18, git version 2.43.0
+
+== python3 -B labtalk/labs/explained_is_not_correct/three_claims.py
+Claim 1
+  Measured: git status --porcelain
+    (nothing)
+  Explained: Git lists every change, and it lists none. So nobody has added a file here.
+
+Claim 2
+  Measured: git grep -n "color-scheme: " -- page.html
+    page.html:2:if (matchMedia('(prefers-color-scheme: dark)').matches) { note('dark') }
+    page.html:5::root { color-scheme: light }
+    page.html:6:.night { color-scheme: dark }
+  Explained: Dark is on line 2 and light is on line 5. Styles apply in order, so the page sets dark first.
+
+Claim 3
+  Measured: git ls-files run.log
+    (nothing)
+  Explained: Git does not know run.log. An ignore rule in .gitignore keeps log files out.
+
+For each claim, write down how sure you are that the explanation is right, from 0 to 100.
+Then run this again with --check.
+return code: 0
+
+== python3 -B labtalk/labs/explained_is_not_correct/three_claims.py --check
+Claim 1
+  Measured: git status --porcelain
+    (nothing)
+  Explained: Git lists every change, and it lists none. So nobody has added a file here.
+  Second measurement: git status --porcelain -uall
+    ?? report.txt
+  The explanation did NOT hold.
+
+Claim 2
+  Measured: git grep -n "color-scheme: " -- page.html
+    page.html:2:if (matchMedia('(prefers-color-scheme: dark)').matches) { note('dark') }
+    page.html:5::root { color-scheme: light }
+    page.html:6:.night { color-scheme: dark }
+  Explained: Dark is on line 2 and light is on line 5. Styles apply in order, so the page sets dark first.
+  Second measurement: read only the lines between <style> and </style>
+    5::root { color-scheme: light }
+    6:.night { color-scheme: dark }
+  The explanation did NOT hold.
+
+Claim 3
+  Measured: git ls-files run.log
+    (nothing)
+  Explained: Git does not know run.log. An ignore rule in .gitignore keeps log files out.
+  Second measurement: git check-ignore -v run.log
+    .gitignore:1:*.log	run.log
+  The explanation held.
+
+return code: 0
+
+== python3 -B labtalk/labs/explained_is_not_correct/test_three_claims.py -v
+test_the_answer_shows_only_on_request (__main__.ThreeClaims.test_the_answer_shows_only_on_request) ... ok
+test_the_first_readings_are_true (__main__.ThreeClaims.test_the_first_readings_are_true) ... ok
+test_two_explanations_fail_and_one_holds (__main__.ThreeClaims.test_two_explanations_fail_and_one_holds) ... ok
+test_with_dark_first_the_second_explanation_holds (__main__.ThreeClaims.test_with_dark_first_the_second_explanation_holds) ... ok
+test_without_the_new_file_the_first_explanation_holds (__main__.ThreeClaims.test_without_the_new_file_the_first_explanation_holds) ... ok
+test_without_the_rule_the_third_explanation_fails (__main__.ThreeClaims.test_without_the_rule_the_third_explanation_fails) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 6.674s
+
+OK
+return code: 0
+
