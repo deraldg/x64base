@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "diagram_id": "communications-map-v1",
+  "path": "public/images/dottalk/communications_map_v1.svg",
+  "derived_from": [
+    "diagrams/sources/communications_map_v1.mmd"
+  ],
+  "upstream_authority": "ccode:labtalk/diagrams/communications_map_v1.mmd",
+  "generator": "@mermaid-js/mermaid-cli@11.16.0",
+  "generator_config": "diagrams/mermaid-config.json",
+  "source_sha256": "32efd204835f6e7e1baf33eb2d6b994d4263b0720ff590855f12e0be17aa5702",
+  "output_sha256": "84f8a47af99847f87ce8a09f0732c95a810615507e87bbb103291f2ae9ad6d6e",
+  "truth_status": "source-derived",
+  "review_status": "review-needed"
+}
