@@ -2814,6 +2814,14 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         true    // SET lines print through cli::cmdout
     },
     {
+        "TXN_ABORT",
+        "txn_abort_regression.dts",
+        "A TRANSACTION IN A SCRIPT IS SAVED WHOLE OR NOT AT ALL (2026-12-25 PT, owner card 'Refuse the save'). A refused SQLSEL statement undoes only itself and the transaction stays open (OW6), so a script that nobody watches went on to COMMIT and saved the lines that worked: the bank up 4480, the customer still owing it. In a script COMMIT now refuses such a transaction and rolls it back, unless SET TXNABORT OFF. TXA_T1 a clean transaction over two tables commits; TXA_T2 an unknown column, TXA_T3 a value that does not fit and TXA_T4 a misspelled UPDATE each leave BOTH tables untouched; TXA_T5 the next transaction starts clean; TXA_T6 with SET TXNABORT OFF the line that worked is saved (the control: without the refusal the data IS half saved); TXA_T7 a refused SELECT does not block the COMMIT. NOT CLAIMED: --script and STOP_ON_ERROR, which one DOTSCRIPT cannot show from inside -- src/tests/test_half_saved_transaction_cli.py runs both; an UPDATE that matches no row, which is not an error.",
+        false,
+        false,
+        RegressionValidator::WorkspaceMarkersV1
+    },
+    {
         "COMMAND_REGISTRY",
         "command_registry_regression.dts",
         "THE LIVE COMMAND LIST AGAINST SYSCMD (2026-12-22 PT, DQ-0096; owner card 'Rebuild and add a check'). SYSCMD had 212 rows for 262 registered names because nothing asked the running engine what it knows. CMDHELP REGISTRY lists the live registry, AS JSON is the name list tools/fullstack_docs/generate_syscmd.py builds the table from, and CHECK compares it with metadata/SYSCMD.dbf or a named table. Entries that are not commands of their own (function, subcommand with a space, punctuation, session from DEFCMD) need no row. CommandRegistryV1 grades CRG-T1 (the shipped table: nothing missing, nothing repeated, PASS), CRG-T2 (the control, a table holding USE twice: FAIL, USE repeated, SQLSEL missing), CRG-T3 (JSON parsed: USE core, ! punctuation, STU_UPPER function, a DEFCMD name session) and CRG-T4 (three refusals, exact). NOT CLAIMED: HANDLER, TYPE and VIS (generate_syscmd.py --check compares those with source); a row this build cannot run is listed, not failed, because smaller builds leave commands out. Never writes SYSCMD. Disposable SANDBOX CRGFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
@@ -7813,6 +7821,27 @@ bool validate_workspace_markers(const RegressionSpec& spec,
             "RS_T2_scoped_close_spared_the_other_workspace"
         }};
         return validate_true_marker_contract(transcript, spec.name, "RS_", kExpected);
+    }
+    if (name == "TXN_ABORT") {
+        static constexpr std::array<const char*, 16> kExpected = {{
+            "TXA_G1_fixture_written_bank",
+            "TXA_G1_fixture_written_owed",
+            "TXA_T1_clean_transaction_saves_both_bank",
+            "TXA_T1_clean_transaction_saves_both_owed",
+            "TXA_T2_unknown_column_saves_nothing_bank",
+            "TXA_T2_unknown_column_saves_nothing_owed",
+            "TXA_T3_value_that_does_not_fit_saves_nothing_bank",
+            "TXA_T3_value_that_does_not_fit_saves_nothing_owed",
+            "TXA_T4_misspelled_update_saves_nothing_bank",
+            "TXA_T4_misspelled_update_saves_nothing_owed",
+            "TXA_T5_next_transaction_starts_clean_bank",
+            "TXA_T5_next_transaction_starts_clean_owed",
+            "TXA_T6_abort_off_saves_the_line_that_worked_bank",
+            "TXA_T6_abort_off_saves_the_line_that_worked_owed",
+            "TXA_T7_refused_select_does_not_block_bank",
+            "TXA_T7_refused_select_does_not_block_owed"
+        }};
+        return validate_true_marker_contract(transcript, spec.name, "TXA_", kExpected);
     }
     if (name == "MWXSHAKE") {
         static constexpr std::array<const char*, 48> kExpected = {{

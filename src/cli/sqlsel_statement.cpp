@@ -72,6 +72,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableA
 #include <vector>
 
 #include "xbase.hpp"
+#include "xbase_error_context.hpp"
 #include "xbase_field_getters.hpp"
 #include "xbase_locks.hpp"
 #include "xbase/field_codec.hpp"
@@ -13053,6 +13054,7 @@ struct SqlEnlistment {
 struct SqlTransactionState {
     bool active = false;
     bool explicit_scope = false;
+    std::string failed_line;   // the first line that failed; see script_depth
 
     // AIF-177: an AUTOCOMMIT statement's commit was refused and its work is
     // HELD. Retention is intentional (AIF-074/AIF-159: a refused commit never
@@ -15393,7 +15395,12 @@ bool try_execute_select(const std::string& statement) {
     auto execution = cli_execution();
     // READ-PATH: join sources decode only the fields the statement names.
     execution.all_fields = !statement_field_references(statement, execution.referenced_fields);
-    return try_execute_select(execution, statement, nullptr);
+    const bool handled = try_execute_select(execution, statement, nullptr);
+    // STOP_ON_ERROR sees a refused SELECT too. It changes nothing, so it does
+    // not mark an open transaction.
+    for (const auto& d : execution.diagnostics)
+        if (d.is_error()) { xbase::error::set_last_error(xbase::error::e_sql_statement_refused()); break; }
+    return handled;
 }
 #endif
 
@@ -15584,8 +15591,43 @@ StatementResult execute_dml_statement(DmlContext& context, const std::string& st
 // default, because a printed note would change every script's transcript.
 // With SET VERBOSE ON it prints the notes the statement recorded, after its
 // normal output. A refused statement stored nothing, so it reports nothing.
+void note_failed_line(const std::string& why) {
+    auto& state = sql_transaction_state();
+    if (state.active && state.explicit_scope && state.failed_line.empty())
+        state.failed_line = why.empty() ? std::string("a line failed") : why;
+}
+
+void abandon_script_transaction() {
+    const auto& state = sql_transaction_state();
+    if (state.active && state.explicit_scope) rollback_sql_transaction("the script stopped");
+}
+
+// The script's COMMIT after a failed line: nothing is saved. True when refused.
+static bool refuse_commit_after_failed_line() {
+    const auto& state = sql_transaction_state();
+    if (script_depth <= 0 || !state.active || state.failed_line.empty() ||
+        !cli::Settings::instance().txn_abort_on.load()) return false;
+    const std::string why = state.failed_line;
+    rollback_sql_transaction();
+    std::cout << "SQLSEL: COMMIT refused -- a line in this transaction failed, so it was rolled back and nothing was saved.\n"
+                 "SQLSEL: first failure -- " << why << "\n";
+    xbase::error::set_last_error(xbase::error::e_sql_statement_refused());
+    return true;
+}
+
 bool try_execute_statement(const std::string& statement_in) {
+    const bool commit = leading_word(statement_without_semicolon(statement_in)) == "COMMIT";
+    if (commit && refuse_commit_after_failed_line()) return true;
     StatementResult result = execute_dml_statement(statement_in);
+    if (result.has_error()) {
+        // Recorded, so STOP_ON_ERROR sees a refusal and not only its text.
+        xbase::error::set_last_error(xbase::error::e_sql_statement_refused());
+        // A refused COMMIT keeps its work for a retry; it is not a failed line.
+        if (!commit) {
+            for (const auto& d : result.diagnostics)
+                if (d.is_error()) { note_failed_line(d.text); break; }
+        }
+    }
     if (result.kind == StatementKind::NotAStatement) return try_execute_select(statement_in);
     trace_statement_result(result);
     if (detail::verbose_on() && !result.has_error()) {

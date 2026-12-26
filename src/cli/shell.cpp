@@ -82,6 +82,8 @@
 #include "cli/rel_refresh_suppress.hpp"
 #include "cli/settings.hpp"
 #include "sqlsel/mode.hpp"
+#include "sqlsel_statement.hpp"
+#include "xbase_error_context.hpp"
 #include "cmd_polling.hpp"
 #include "shell_commands.hpp"
 #include "shell_shortcuts.hpp"
@@ -728,7 +730,18 @@ int run_shell()
         // Shell-only paging / cout redirection for this one command.
         ShellCommandRouteGuard route_guard(router, interactive_shell);
 
+        const auto err_gen0 = xbase::error::error_generation();
         shell_execute_instrumented(cur, expandedLine);
+
+        // --script reads its lines through this loop, so STOP_ON_ERROR has to
+        // be asked here too. At the prompt script_depth is 0 and nothing stops.
+        if (sqlsel::script_depth > 0 && xbase::error::errorstop_tripped(err_gen0)) {
+            std::cout << "SCRIPT: stopped (STOP_ON_ERROR "
+                      << xbase::error::errorstop_level_name(xbase::error::get_errorstop()) << ") at: "
+                      << expandedLine << "\n";
+            sqlsel::abandon_script_transaction();
+            break;
+        }
 
         if (!loop_capture_state().active) {
             if (U == "WHILE" && while_is_active()) {

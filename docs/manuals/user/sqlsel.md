@@ -756,6 +756,29 @@ default suite proves the decision row and both members on every REGRESSION ALL.
 If COMMIT cannot clear the buffered work, the transaction remains available
 for retry or rollback. A caller-owned table lock remains owned by the caller.
 
+**A failed line in a script (added 2026-12-25 PT, owner "Refuse the save").** A
+statement that fails undoes only itself, and the transaction stays open. At the
+prompt you see the message and choose `COMMIT` or `ROLLBACK`. A script cannot
+choose, so in a script (`--script` or `DOTSCRIPT`) `COMMIT` refuses after a
+failed line, rolls the whole transaction back and names the first failure:
+
+```text
+SQLSEL: COMMIT refused -- a line in this transaction failed, so it was rolled back and nothing was saved.
+SQLSEL: first failure -- SQLSEL: ...
+```
+
+- `SET TXNABORT OFF` (or `DOTTALK_TXN_ABORT=0` at startup) saves the lines that
+  worked, as before. The default is `ON`.
+- A refused `SELECT` does not count, because it changes nothing. Neither does an
+  UPDATE that matches no row, because that is not an error.
+- With `STOP_ON_ERROR ERROR` the script stops at the failed line instead, and
+  the transaction it opened is rolled back. Use it as well: if `BEGIN` itself is
+  misspelled there is no transaction to refuse, and only `STOP_ON_ERROR` stops
+  the lines after it from being saved one by one.
+- ODBC and JDBC programs see each error themselves and are unchanged.
+
+Evidence: spec `TXN_ABORT`; `src/tests/test_half_saved_transaction_cli.py`.
+
 ### 9a. Write locks: rows first, then the whole table (added 2026-12-21 PT)
 
 Two writers can change the same table at the same time. Since 2026-12-19 a

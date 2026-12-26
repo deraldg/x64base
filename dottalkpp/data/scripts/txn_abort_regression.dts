@@ -1,0 +1,132 @@
+* txn_abort_regression.dts -- a transaction in a script is saved whole or not at all.
+* Owner card "Refuse the save", 2026-12-25 PT. Spec TXN_ABORT; explicit run.
+* Two one-row tables: a payment moves 10 from what is owed to the bank.
+* Mutating, SANDBOX only; TXABANK and TXAOWED are erased at both ends.
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET TXNABORT ON
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+CLOSE ALL
+ERASE TABLE TXABANK CONFIRM
+ERASE TABLE TXAOWED CONFIRM
+CREATE X64 TXABANK (ID N(6,0), AMT N(10,2))
+APPEND
+REPLACE ID WITH "1"
+REPLACE AMT WITH "100.00"
+CLOSE
+CREATE X64 TXAOWED (ID N(6,0), AMT N(10,2))
+APPEND
+REPLACE ID WITH "1"
+REPLACE AMT WITH "50.00"
+CLOSE
+SELECT 1
+USE TXABANK
+SELECT 2
+USE TXAOWED
+SELECT 1
+GOTO 1
+? "TXA_G1_fixture_written_bank:" + (AMT = 100)
+SELECT 2
+GOTO 1
+? "TXA_G1_fixture_written_owed:" + (AMT = 50)
+
+SET MODE SQL
+BEGIN
+UPDATE TXABANK SET AMT = AMT + 10 WHERE ID = 1
+UPDATE TXAOWED SET AMT = AMT - 10 WHERE ID = 1
+COMMIT
+SET MODE NATIVE
+SELECT 1
+GOTO 1
+? "TXA_T1_clean_transaction_saves_both_bank:" + (AMT = 110)
+SELECT 2
+GOTO 1
+? "TXA_T1_clean_transaction_saves_both_owed:" + (AMT = 40)
+
+SET MODE SQL
+BEGIN
+UPDATE TXABANK SET AMT = AMT + 10 WHERE ID = 1
+UPDATE TXAOWED SET NOSUCH = 0 WHERE ID = 1
+COMMIT
+SET MODE NATIVE
+SELECT 1
+GOTO 1
+? "TXA_T2_unknown_column_saves_nothing_bank:" + (AMT = 110)
+SELECT 2
+GOTO 1
+? "TXA_T2_unknown_column_saves_nothing_owed:" + (AMT = 40)
+
+SET MODE SQL
+BEGIN
+UPDATE TXABANK SET AMT = AMT + 10 WHERE ID = 1
+UPDATE TXAOWED SET AMT = 99999999999 WHERE ID = 1
+COMMIT
+SET MODE NATIVE
+SELECT 1
+GOTO 1
+? "TXA_T3_value_that_does_not_fit_saves_nothing_bank:" + (AMT = 110)
+SELECT 2
+GOTO 1
+? "TXA_T3_value_that_does_not_fit_saves_nothing_owed:" + (AMT = 40)
+
+SET MODE SQL
+BEGIN
+UPDATE TXABANK SET AMT = AMT + 10 WHERE ID = 1
+UPDTE TXAOWED SET AMT = 0 WHERE ID = 1
+COMMIT
+SET MODE NATIVE
+SELECT 1
+GOTO 1
+? "TXA_T4_misspelled_update_saves_nothing_bank:" + (AMT = 110)
+SELECT 2
+GOTO 1
+? "TXA_T4_misspelled_update_saves_nothing_owed:" + (AMT = 40)
+
+SET MODE SQL
+BEGIN
+UPDATE TXABANK SET AMT = AMT + 10 WHERE ID = 1
+UPDATE TXAOWED SET AMT = AMT - 10 WHERE ID = 1
+COMMIT
+SET MODE NATIVE
+SELECT 1
+GOTO 1
+? "TXA_T5_next_transaction_starts_clean_bank:" + (AMT = 120)
+SELECT 2
+GOTO 1
+? "TXA_T5_next_transaction_starts_clean_owed:" + (AMT = 30)
+
+* The control: with the refusal off, the first line is saved alone.
+SET TXNABORT OFF
+SET MODE SQL
+BEGIN
+UPDATE TXABANK SET AMT = AMT + 10 WHERE ID = 1
+UPDATE TXAOWED SET NOSUCH = 0 WHERE ID = 1
+COMMIT
+SET MODE NATIVE
+SELECT 1
+GOTO 1
+? "TXA_T6_abort_off_saves_the_line_that_worked_bank:" + (AMT = 130)
+SELECT 2
+GOTO 1
+? "TXA_T6_abort_off_saves_the_line_that_worked_owed:" + (AMT = 30)
+
+SET TXNABORT ON
+SET MODE SQL
+BEGIN
+UPDATE TXABANK SET AMT = AMT + 10 WHERE ID = 1
+SELECT NOSUCH FROM TXAOWED
+UPDATE TXAOWED SET AMT = AMT - 10 WHERE ID = 1
+COMMIT
+SET MODE NATIVE
+SELECT 1
+GOTO 1
+? "TXA_T7_refused_select_does_not_block_bank:" + (AMT = 140)
+SELECT 2
+GOTO 1
+? "TXA_T7_refused_select_does_not_block_owed:" + (AMT = 20)
+
+CLOSE ALL
+ERASE TABLE TXABANK CONFIRM
+ERASE TABLE TXAOWED CONFIRM

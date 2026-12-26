@@ -218,6 +218,12 @@ The CLI gets the same behaviour through the same core [REC]. It is the better
 rule there too. If any SQLSEL spec grades the old whole-transaction rollback
 text, the step must say so and update the spec with the owner's agreement.
 
+**Added 2026-12-25 PT (owner, card "Refuse the save").** The statement rule
+stands, but a SCRIPT cannot catch the error as the client above does, and saved
+half a payment. In a script the CLI's COMMIT now refuses and rolls back after a
+failed line (`SET TXNABORT`, default ON). The prompt and the drivers keep this
+section's rule. `docs/manuals/user/sqlsel.md` section 9.
+
 Capacity (`TableBuffer::kMaxChanges`, `sqlsel_statement.cpp:4836`) becomes a
 statement failure: `HY000` "transaction would exceed N buffered changes for
 <table>; commit and continue in a new transaction", with the transaction intact.
