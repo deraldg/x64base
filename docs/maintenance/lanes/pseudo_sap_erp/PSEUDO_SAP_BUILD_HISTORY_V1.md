@@ -930,7 +930,8 @@ of the loop with the engine, 29 of 29 of the office, the app's own test, the mod
 101 of 101, 12 of 12 and 20 of 20 checks, 62 of 62 and 42 of 42 questions, and every page and file up to date. **Not run on Windows.**
 
 **First Windows run (Derald, 2026-12-26).** All the checks on the five years passed, then the test stopped with an error while deleting its temporary folder: it still had one year's file open. Linux
-allows that and Windows does not. The x64base part comes after that point, so it did not run. The test now closes the file (branch `claude/stool-check-windows`).
+allows that and Windows does not. The x64base part comes after that point, so it did not run.
+The test now closes the file (branch `claude/stool-check-windows`). Derald then ran the x64base part on its own: 40 tables, 59,567 rows, and 76 of 76 answers the same as SQLite's.
 
 **Left open.** The running loop, the build sheets, the drawings and the app are still the boats' own. A next company will show what of them can be shared.
 
