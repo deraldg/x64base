@@ -30,13 +30,12 @@ DB = BUNDLE / "y2025" / "sqlite" / "s4style_erp.sqlite"
 
 # The one place that knows the journal's table and field names. If they change, change these views and nothing else.
 VIEWS = """
-CREATE TEMP VIEW entry_lines AS
-  SELECT GJAHR || '-' || BELNR AS entry, DOCLN AS line, BUDAT AS day, CAST(POPER AS INTEGER) AS month,
-         CAST(CAST(RACCT AS INTEGER) AS TEXT) AS account, CAST(ROUND(HSL * 100) AS INTEGER) AS cents,
-         AUFNR AS run, MATNR AS part, KDAUF AS sales_order, KUNNR AS customer, LIFNR AS supplier, AUGBL AS settled_by
-  FROM ACDOCA;
-CREATE TEMP VIEW accounts AS
-  SELECT CAST(CAST(SAKNR AS INTEGER) AS TEXT) AS account, TXT50 AS name FROM SKAT;
+CREATE TEMP VIEW ledger AS
+  SELECT l.ENTRY AS entry, l.LINE AS line, e.DAY AS day, CAST(SUBSTR(e.DAY, 6, 2) AS INTEGER) AS month, l.ACCOUNT AS account,
+         CAST(ROUND(l.AMOUNT * 100) AS INTEGER) AS cents, l.RUN AS run, l.PART AS part, l.SALESORDER AS sales_order, o.CUSTOMER AS customer,
+         COALESCE(b.SUPPLIER, p.SUPPLIER) AS supplier, l.SETTLED_BY AS settled_by
+  FROM ENTRY_LINES l JOIN ENTRIES e ON e.ENTRY = l.ENTRY LEFT JOIN ORDERS o ON o.SALESORDER = l.SALESORDER
+  LEFT JOIN BILLS b ON b.BILL = l.BILL LEFT JOIN PURCHASES p ON p.PURCHASE = l.PURCHASE;
 """
 # What the other departments' documents say, to compare with the journal. In cents, except where noted.
 DOCUMENTS = {
@@ -53,11 +52,11 @@ SHELF = """SELECT CASE p.KIND WHEN 'PART' THEN '140000' WHEN 'MADEPART' THEN '14
     CAST(SUM(ROUND(100.0 * s.ON_HAND * s.COST / s.COST_PER)) AS INTEGER) FROM STOCK s JOIN PARTS p USING (PART) GROUP BY 1"""
 # runs whose labor in the journal differs from the hours reported, by more than a cent of rounding for each step
 LABOR_OFF = f"""SELECT COUNT(*) FROM (SELECT RUN, SUM(MINUTES) / 60.0 * {co.LABOR_RATE} * 100 AS want, COUNT(*) AS steps
-    FROM RUN_STEPS WHERE DONE_DAY IS NOT NULL GROUP BY RUN) r LEFT JOIN (SELECT run, SUM(cents) AS got FROM entry_lines
+    FROM RUN_STEPS WHERE DONE_DAY IS NOT NULL GROUP BY RUN) r LEFT JOIN (SELECT run, SUM(cents) AS got FROM ledger
     WHERE account = '940000' AND run IS NOT NULL GROUP BY run) e ON e.run = r.RUN WHERE ABS(COALESCE(got, 0) - want) > steps"""
 SALES_BY_GROUP = """SELECT p.FAMILY, SUM(CASE WHEN e.account = '400000' THEN -e.cents ELSE 0 END),
     SUM(CASE WHEN e.account = '500000' THEN e.cents ELSE 0 END)
-    FROM entry_lines e JOIN PARTS p ON p.PART = e.part WHERE e.account IN ('400000', '500000') GROUP BY 1 ORDER BY 2 DESC"""
+    FROM ledger e JOIN PARTS p ON p.PART = e.part WHERE e.account IN ('400000', '500000') GROUP BY 1 ORDER BY 2 DESC"""
 GROUP_NAMES = {"BOATS": "Boats we build", "MOTORS": "Motors, resold", "TRAILERS": "Trailers, resold",
                "GEAR": "Gear, resold", "OPTIONS": "Boat options"}
 
@@ -129,18 +128,18 @@ class Books:
     def __init__(self, path):
         self.conn = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)
         self.conn.executescript(VIEWS)
-        self.names = dict(self.conn.execute("SELECT account, name FROM accounts"))
+        self.names = dict(self.conn.execute("SELECT ACCOUNT, NAME FROM ACCOUNTS"))
         self.balance = {a: 0 for a in self.names}
-        self.balance.update(self.conn.execute("SELECT account, SUM(cents) FROM entry_lines GROUP BY account"))
+        self.balance.update(self.conn.execute("SELECT account, SUM(cents) FROM ledger GROUP BY account"))
         placed = [a for accounts, _s in ALL_LINES.values() for a in accounts]
         if odd := {a for a in placed if placed.count(a) > 1} | set(self.balance) ^ set(placed):
             raise SystemExit(f"STOP: accounts without exactly one statement line: {sorted(odd)}")
-        self.first = self.one("SELECT MIN(day) FROM entry_lines")
+        self.first = self.one("SELECT MIN(day) FROM ledger")
         self.year = self.first[:4]
         # the opening entries: those of January 1, before the shop opens
         self.opening = {a: 0 for a in self.names}
         self.opening.update(self.conn.execute(
-            "SELECT account, SUM(cents) FROM entry_lines WHERE day = ? GROUP BY account", [self.first]))
+            "SELECT account, SUM(cents) FROM ledger WHERE day = ? GROUP BY account", [self.first]))
 
     def one(self, sql, args=()):
         return self.conn.execute(sql, args).fetchone()[0] or 0
@@ -158,24 +157,24 @@ class Books:
 
     def unfinished(self):
         """Parts and hours put into runs that had not made anything yet by the last day."""
-        return self.one("SELECT SUM(cents) FROM entry_lines WHERE account IN ('510000', '940000') AND run NOT IN "
-                        "(SELECT run FROM entry_lines WHERE account = '520000' AND run IS NOT NULL)")
+        return self.one("SELECT SUM(cents) FROM ledger WHERE account IN ('510000', '940000') AND run NOT IN "
+                        "(SELECT run FROM ledger WHERE account = '520000' AND run IS NOT NULL)")
 
     def labor_in_boats(self):
-        return self.one("SELECT SUM(cents) FROM entry_lines WHERE account = '940000' AND run IS NOT NULL")
+        return self.one("SELECT SUM(cents) FROM ledger WHERE account = '940000' AND run IS NOT NULL")
 
     def cash(self):
         """{line: [January .. December]} from the entries that touch the bank, after the opening."""
         got = {(m, a): -c for m, a, c in self.conn.execute(
-            "SELECT month, account, SUM(cents) FROM entry_lines WHERE account <> '110000' AND day > ? AND entry IN "
-            "(SELECT entry FROM entry_lines WHERE account = '110000') GROUP BY month, account", [self.first])}
+            "SELECT month, account, SUM(cents) FROM ledger WHERE account <> '110000' AND day > ? AND entry IN "
+            "(SELECT entry FROM ledger WHERE account = '110000') GROUP BY month, account", [self.first])}
         if odd := {a for _m, a in got} - {a for accounts in CASH.values() for a in accounts}:
             raise SystemExit(f"STOP: cash moved against accounts with no cash line: {sorted(odd)}")
         return {line: [sum(got.get((m, a), 0) for a in accounts) for m in range(1, 13)] for line, accounts in CASH.items()}
 
     def cash_at_month_ends(self):
         start = self.opening["110000"]
-        moved = dict(self.conn.execute("SELECT month, SUM(cents) FROM entry_lines WHERE account = '110000' AND day > ? "
+        moved = dict(self.conn.execute("SELECT month, SUM(cents) FROM ledger WHERE account = '110000' AND day > ? "
                                        "GROUP BY month", [self.first]))
         ends = []
         for m in range(1, 13):
@@ -185,7 +184,7 @@ class Books:
 
     def profit_by_month(self):
         accounts = [a for x in PROFIT for a in PROFIT[x][0]]
-        got = dict(self.conn.execute(f"SELECT month, -SUM(cents) FROM entry_lines WHERE account IN "
+        got = dict(self.conn.execute(f"SELECT month, -SUM(cents) FROM ledger WHERE account IN "
                                      f"({', '.join('?' * len(accounts))}) GROUP BY month", accounts))
         return [got.get(m, 0) for m in range(1, 13)]
 
@@ -203,7 +202,7 @@ def checks(b):
     paid_suppliers = -sum(cash["To suppliers"])
     owners = b.total(OWNERS)
     return [
-        ("every entry balances", b.one("SELECT COUNT(*) FROM (SELECT entry FROM entry_lines GROUP BY entry HAVING SUM(cents) <> 0)")),
+        ("every entry balances", b.one("SELECT COUNT(*) FROM (SELECT entry FROM ledger GROUP BY entry HAVING SUM(cents) <> 0)")),
         ("all accounts together add up to zero", sum(b.balance.values())),
         ("what we own = what we owe + the owners' share", b.total(OWN) - b.total(OWE) - owners - b.profit),
         ("the opening day balances the same way", b.total(OWN, b.opening) - b.total(OWE, b.opening) - b.total(OWNERS, b.opening)),
@@ -221,7 +220,7 @@ def checks(b):
         ("sales tax owed = tax on the invoices, less what the states got", b.value("Sales tax collected, not yet paid over")
          - doc["sales tax charged"] - sum(cash["Sales tax to the states"])),
         ("what customers owe = their items not settled yet", b.value("Customers owe us") - b.one(
-            "SELECT SUM(cents) FROM entry_lines WHERE account = '121000' AND settled_by IS NULL")),
+            "SELECT SUM(cents) FROM ledger WHERE account = '121000' AND settled_by IS NULL")),
         ("each stock account = its stock on the shelf at planned cost", sum(
             abs(b.balance[account] - cents) for account, cents in b.conn.execute(SHELF))),
         ("owed to suppliers = their invoices less what we paid", b.value("Owed to suppliers") - (doc["supplier invoices"] - paid_suppliers)),
@@ -318,13 +317,13 @@ def show_line(b, name):
     if len(match) != 1:
         raise SystemExit("Pick one line:\n  " + "\n  ".join(match or ALL_LINES))
     accounts, sign = ALL_LINES[match[0]]
-    print("entry            line    day         account  amount          run / part / order / customer / supplier")
+    print("entry            line  day         account  amount          run / part / order / customer / supplier")
     total = 0
     for entry, line, day, account, cents, *refs in b.conn.execute(
-            f"SELECT entry, line, day, account, cents, run, part, sales_order, customer, supplier FROM entry_lines "
+            f"SELECT entry, line, day, account, cents, run, part, sales_order, customer, supplier FROM ledger "
             f"WHERE account IN ({', '.join('?' * len(accounts))}) ORDER BY day, entry, line", accounts):
         total += sign * cents
-        print(f"{entry:<16} {line:<7} {day}  {account:<7} {usd(sign * cents):>14}  {' / '.join(r or '-' for r in refs)}")
+        print(f"{entry:<16} {line:<5} {day}  {account:<7} {usd(sign * cents):>14}  {' / '.join(r or '-' for r in refs)}")
     print(f"{match[0]}: {usd(total)}")
     return 0 if total == b.value(match[0]) else 1
 

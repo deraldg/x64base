@@ -50,7 +50,7 @@ def read_answers(db) -> dict:
         return db.execute(sql, args).fetchone()[0] or 0
 
     def journal(account, material):
-        return one("SELECT SUM(HSL) FROM ACDOCA WHERE RACCT = ? AND MATNR = ?", account.zfill(10), material)
+        return one("SELECT SUM(AMOUNT) FROM ENTRY_LINES WHERE ACCOUNT = ? AND PART = ?", account, material)
 
     out = {}
     for name, material in (("trailer", TRAILER), ("boat", BOAT)):
@@ -58,8 +58,8 @@ def read_answers(db) -> dict:
                          sales=-journal("400000", material), cost=journal("500000", material))
     # every profit-and-loss account but Oregon's business tax (660000), which moves a little with the sales;
     # in the journal, income is negative
-    out["profit"] = -one("SELECT SUM(a.HSL) FROM ACDOCA a JOIN SKA1 s ON s.SAKNR = a.RACCT "
-                         "WHERE s.GLACCOUNT_TYPE IN ('P', 'S') AND a.RACCT <> '0000660000'")
+    out["profit"] = -one("SELECT SUM(l.AMOUNT) FROM ENTRY_LINES l JOIN ACCOUNTS a USING (ACCOUNT) "
+                         "WHERE a.KIND IN ('INCOME', 'COST') AND a.ACCOUNT <> '660000'")
     return out
 
 

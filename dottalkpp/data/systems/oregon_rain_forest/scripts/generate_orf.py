@@ -53,53 +53,53 @@ from orf_schema import ORDER, T, base  # noqa: E402  (also puts the bicycle scri
 from generate_s4style import (FIRST, LAST, STREETS, SLOC_FG, SLOC_RAW,  # noqa: E402
                               Ranges, Writer, d, money)
 
-GENERATOR_VERSION = "2.6"
-BUKRS, KTOPL, KOKRS, WAERS = "1000", "ORF1", "A000", "USD"
+GENERATOR_VERSION = "2.7"
+BUKRS, KTOPL, WAERS = "1000", "ORF1", "USD"
 VKORG = "1000"
 DIRECT, ONLINE, WHOLESALE = "DIRECT", "ONLINE", "WHOLESALE"      # the channels
 TERMS = {"NT00": 0, "NT30": 30, "NT45": 45}
 DAY = dt.timedelta(days=1)
 
-GL = {  # account: (group, balance sheet?, type, text)
-    "110000": ("ASST", "X", "X", "Bank account"),
-    "121000": ("ASST", "X", "X", "Receivables domestic (reconciliation)"),
-    "140000": ("ASST", "X", "X", "Inventory raw materials"),
-    "141000": ("ASST", "X", "X", "Inventory hulls and seats"),
-    "142000": ("ASST", "X", "X", "Inventory boats and options"),
-    "143000": ("ASST", "X", "X", "Inventory trading goods"),
-    "144000": ("ASST", "X", "X", "Unfinished boats"),
-    "160000": ("ASST", "X", "X", "Equipment"),
-    "161000": ("ASST", "X", "X", "Equipment, worn off so far"),
-    "212000": ("LIAB", "X", "X", "Customer deposits and prepayments"),
-    "211000": ("LIAB", "X", "X", "Payables domestic (reconciliation)"),
-    "219000": ("LIAB", "X", "X", "GR/IR clearing"),
-    "220000": ("LIAB", "X", "X", "Sales tax payable"),
-    "221000": ("LIAB", "X", "X", "Payroll taxes and benefits owed"),
-    "213000": ("LIAB", "X", "X", "Set aside for warranty repairs"),
-    "222000": ("LIAB", "X", "X", "Oregon business tax owed"),
-    "230000": ("LIAB", "X", "X", "Bank loan"),
-    "300000": ("EQTY", "X", "X", "What the owners put in"),
-    "301000": ("EQTY", "X", "X", "Profit kept from earlier years"),
-    "400000": ("PL", None, "P", "Revenue product sales"),
-    "401000": ("PL", None, "P", "Shipping charged to customers"),
-    "500000": ("PL", None, "P", "Cost of goods sold"),
-    "510000": ("PL", None, "P", "Consumption of parts (production)"),
-    "520000": ("PL", None, "P", "Production output (inventory change)"),
-    "530000": ("PL", None, "P", "Purchase price variance"),
-    "540000": ("PL", None, "P", "Production variance (settled runs)"),
-    "545000": ("PL", None, "P", "Change in unfinished boats"),
-    "610000": ("PL", None, "P", "Rent, power, insurance"),
-    "620000": ("PL", None, "P", "Pay for hours worked"),
-    "621000": ("PL", None, "P", "Payroll taxes and required insurance"),
-    "622000": ("PL", None, "P", "Health insurance"),
-    "623000": ("PL", None, "P", "Paid days off"),
-    "630000": ("PL", None, "P", "Parcel carrier"),
-    "640000": ("PL", None, "P", "Wear on equipment"),
-    "650000": ("PL", None, "P", "Interest on the loan"),
-    "660000": ("PL", None, "P", "Oregon Corporate Activity Tax"),
-    "670000": ("PL", None, "P", "Warranty repairs"),
-    "680000": ("PL", None, "P", "ERP service (PSAP)"),
-    "940000": ("SECC", None, "S", "Labor charged to production runs"),
+GL = {  # account: (kind, name)
+    "110000": ("OWN", "Bank account"),
+    "121000": ("OWN", "Customers owe us"),
+    "140000": ("OWN", "Parts to build with"),
+    "141000": ("OWN", "Hulls, seats and kits"),
+    "142000": ("OWN", "Finished boats and options"),
+    "143000": ("OWN", "Goods to resell"),
+    "144000": ("OWN", "Unfinished boats"),
+    "160000": ("OWN", "Equipment"),
+    "161000": ("OWN", "Equipment, worn off so far"),
+    "212000": ("OWE", "Customer deposits on boats not delivered"),
+    "211000": ("OWE", "Owed to suppliers"),
+    "219000": ("OWE", "Received, supplier's bill not in yet"),
+    "220000": ("OWE", "Sales tax owed to the states"),
+    "221000": ("OWE", "Payroll taxes and benefits owed"),
+    "213000": ("OWE", "Warranty repairs we may have to do"),
+    "222000": ("OWE", "Oregon business tax owed"),
+    "230000": ("OWE", "Bank loan"),
+    "300000": ("OWNERS", "What the owners put in"),
+    "301000": ("OWNERS", "Profit kept from earlier years"),
+    "400000": ("INCOME", "Sales"),
+    "401000": ("INCOME", "Shipping paid by customers"),
+    "500000": ("COST", "Cost of what we sold"),
+    "510000": ("COST", "Parts used in builds"),
+    "520000": ("COST", "Builds put on the shelf"),
+    "530000": ("COST", "Paid above or below the planned part price"),
+    "540000": ("COST", "Built above or below the planned cost"),
+    "545000": ("COST", "Change in unfinished boats"),
+    "610000": ("COST", "Rent, power, insurance"),
+    "620000": ("COST", "Pay for hours worked"),
+    "621000": ("COST", "Payroll taxes and required insurance"),
+    "622000": ("COST", "Health insurance"),
+    "623000": ("COST", "Paid days off"),
+    "630000": ("COST", "Parcel carrier"),
+    "640000": ("COST", "Wear on equipment"),
+    "650000": ("COST", "Interest on the loan"),
+    "660000": ("COST", "Oregon business tax"),
+    "670000": ("COST", "Set aside for warranty repairs"),
+    "680000": ("COST", "ERP service (PSAP)"),
+    "940000": ("INSIDE", "Shop hours moved from Ergs to runs"),
 }
 
 
@@ -178,16 +178,11 @@ def main() -> int:
         W.add("CHANNELS", CHANNEL=code, NAME=text, SHIPPING=co.SHIPPING if code == ONLINE else 0.0)
     for code, (text, channel) in co.OUTLETS.items():
         W.add("OUTLETS", OUTLET=code, NAME=text, CHANNEL=channel)
-    for acct, (grp, bs, typ, text) in GL.items():
-        W.add("SKA1", KTOPL=KTOPL, SAKNR=acct.zfill(10), KTOKS=grp, XBILK=bs, GLACCOUNT_TYPE=typ)
-        W.add("SKAT", SPRAS="E", KTOPL=KTOPL, SAKNR=acct.zfill(10), TXT50=text)
-        W.add("SKB1", BUKRS=BUKRS, SAKNR=acct.zfill(10), WAERS=WAERS,
-              MITKZ={"121000": "D", "211000": "K"}.get(acct),
-              XOPVW="X" if acct in ("110000", "121000", "211000", "219000") else None, XKRES="X")
+    for acct, (kind, text) in GL.items():
+        W.add("ACCOUNTS", ACCOUNT=acct, NAME=text, KIND=kind)
     kostl = [f"{1000 + i * 10:010d}" for i in range(len(co.COST_CENTERS))]
-    shop = {kostl[i] for *_x, i in co.WORK_CENTERS}      # cost centers with an Erg
     for k, (text, lead, _plant, _over) in zip(kostl, co.COST_CENTERS):
-        W.add("CSKS", KOKRS=KOKRS, KOSTL=k, DATBI="9999-12-31", BUKRS=BUKRS, KOSAR="F" if k in shop else "H", KTEXT=text, VERAK=lead)
+        W.add("COSTCENTERS", COSTCENTER=k, NAME=text, LEAD=lead)
     wc_kostl = {}
     for code, w, text, cc in co.WORK_CENTERS:
         wc_kostl[code, w] = kostl[cc]
@@ -389,20 +384,17 @@ def main() -> int:
     sold_in = defaultdict(float)    # state -> what was invoiced there, before tax
     collected = defaultdict(float)  # (state, month) -> sales tax on its invoices
 
-    def fi_doc(blart, day, rng_key, start, awtyp, awkey, lines, belnr=None):
-        tot = round(sum(l["amt"] for l in lines), 2)
-        if tot:
-            raise AssertionError(f"unbalanced {blart} {awkey}: {tot}")
-        belnr, gj = belnr or R.take(rng_key, start), str(day.year)
-        W.add("BKPF", BUKRS=BUKRS, BELNR=belnr, GJAHR=gj, BLART=blart, BLDAT=d(day), BUDAT=d(day),
-              MONAT=f"{day.month:02d}", WAERS=WAERS, AWTYP=awtyp, AWKEY=(awkey + gj)[:20], USNAM="ORFGEN")
+    def enter(day, kind, series, start, source, lines, number=None):
+        """One entry in the books. A plus is a debit, a minus a credit, and the lines add up to zero."""
+        if off := round(sum(l["amt"] for l in lines), 2):
+            raise AssertionError(f"unbalanced {kind} {source}: {off}")
+        number = number or R.take(series, start)
+        W.add("ENTRIES", ENTRY=number, DAY=d(day), KIND=kind, SOURCE=source, MADE_BY="ORFGEN")
         for i, l in enumerate(lines, 1):
             amt, acct = l.pop("amt"), l.pop("acct")
             totals[acct] += amt
-            W.add("ACDOCA", RLDNR="0L", RBUKRS=BUKRS, GJAHR=gj, BELNR=belnr, DOCLN=f"{i:06d}",
-                  RACCT=acct.zfill(10), DRCRK="S" if amt >= 0 else "H", HSL=amt, RHCUR=WAERS, BUDAT=d(day),
-                  POPER=f"{day.month:03d}", BLART=blart, **l)
-        return belnr
+            W.add("ENTRY_LINES", ENTRY=number, LINE=i, ACCOUNT=acct, AMOUNT=amt, **l)
+        return number
 
     def move_goods(day, w, kind, entries, sign, number=("MOVE", 4900000001), move_no=None, first=1, **ref):
         """entries: [(material, quantity)] at plant w. Moves stock and returns the document and each line's value."""
@@ -460,8 +452,8 @@ def main() -> int:
                    for m, x in kept if x == w and (m in BOUGHT or (m, w) in co.OPENING_STOCK)]
         move_no, vals = move_goods(y0, w, "OPENING", opening, +1, number=("MOVE0", 4800000001), move_no=move_no, first=first)
         first += len(opening)
-        lines += [dict(acct=inv(m), amt=v, MATNR=m, WERKS=w, MSL=q) for (m, q), v in zip(opening, vals)]
-    fi_doc("WA", y0, "FIMM0", 4990000001, "MKPF", move_no,
+        lines += [dict(acct=inv(m), amt=v, PART=m, PLANT=w, QTY=q) for (m, q), v in zip(opening, vals)]
+    enter(y0, "MOVE", "FIMM0", 4990000001, move_no,
            lines + [dict(acct="301000", amt=-money(sum(l["amt"] for l in lines)))])
     center = {text: k for k, (text, *_x) in zip(kostl, co.COST_CENTERS)}
     for i, (name, where, value_then) in enumerate(co.EQUIPMENT, 1):
@@ -471,13 +463,13 @@ def main() -> int:
     # Orders already on the books come with the deposits their customers have paid.
     moved_in = [o for o in book if o["erdat"] == y0 and o["ahead"]]
     owed = money(sum(o["ahead"] for o in moved_in))
-    doc = fi_doc("SA", y0, "SA0", 100000000, "BKPF", "", [
+    doc = enter(y0, "OPENING", "SA0", 100000000, None, [
         dict(acct="110000", amt=co.OPENING_CASH), dict(acct="300000", amt=-co.OWNERS_PUT_IN),
         dict(acct="301000", amt=-money(co.OPENING_CASH + worth - co.LOAN - owed - co.OWNERS_PUT_IN)),
-        *(dict(acct="212000", amt=-o["ahead"], KUNNR=o["cust"]["kunnr"], KDAUF=o["vbeln"]) for o in moved_in),
+        *(dict(acct="212000", amt=-o["ahead"], SALESORDER=o["vbeln"]) for o in moved_in),
         dict(acct="160000", amt=worth), dict(acct="230000", amt=-co.LOAN)])
     for i, o in enumerate(moved_in, 4):
-        o["paid_ahead"] = (doc, f"{i:06d}", str(year))
+        o["paid_ahead"] = (doc, i)
 
     # ------------------------------------------------------------ production
     runs = []
@@ -498,14 +490,14 @@ def main() -> int:
         move_no, vals = move_goods(day, w, "USED", run["parts"], -1, RUN=run["aufnr"])
         lines = []
         for (p, q), v in zip(run["parts"], vals):
-            lines.append(dict(acct="510000", amt=v, MATNR=p, WERKS=w, MSL=q, AUFNR=run["aufnr"]))
-            lines.append(dict(acct=inv(p), amt=-v, MATNR=p, WERKS=w, MSL=-q))
-        fi_doc("WA", day, "FIMM", 5000000001, "MKPF", move_no, lines)
+            lines.append(dict(acct="510000", amt=v, PART=p, PLANT=w, QTY=q, RUN=run["aufnr"]))
+            lines.append(dict(acct=inv(p), amt=-v, PART=p, PLANT=w, QTY=-q))
+        enter(day, "MOVE", "FIMM", 5000000001, move_no, lines)
         run["cost"] = sum(vals)
         return True
 
     def unfinished_lines(run, amount):
-        ref = dict(MATNR=run["mat"], WERKS=run["plant"], AUFNR=run["aufnr"])
+        ref = dict(PART=run["mat"], PLANT=run["plant"], RUN=run["aufnr"])
         return [dict(acct="144000", amt=amount, **ref), dict(acct="545000", amt=-amount, **ref)]
 
     def count_unfinished(day):
@@ -516,30 +508,30 @@ def main() -> int:
                 run["unfinished"] = money(run["cost"])
                 lines += unfinished_lines(run, run["unfinished"])
         if lines:
-            fi_doc("SA", day, "SA", 100000001, "WIP", f"{day:%Y-%m}", lines)
+            enter(day, "UNFINISHED", "SA", 100000001, f"{day:%Y-%m}", lines)
 
     def finish_run(day, run):
-        m, w, qty, ref = run["mat"], run["plant"], run["qty"], dict(AUFNR=run["aufnr"])
+        m, w, qty, ref = run["mat"], run["plant"], run["qty"], dict(RUN=run["aufnr"])
         for i, (wc, _text, hours) in enumerate(MADE[m][5], 1):
             minutes = round(hours * 60 * qty * rnd.uniform(0.92, 1.10), 1)
             rueck, labor = R.take("RUECK", 1), money(minutes / 60 * co.LABOR_RATE)
             run["reports"].append(dict(DONE_DAY=d(day), MINUTES=minutes, GOOD=qty, SCRAP=0.0, REPORT=rueck))
-            fi_doc("CO", day, "CO", 200000001, "AFRU", rueck, [
-                dict(acct="940000", amt=labor, WERKS=w, **ref),
-                dict(acct="940000", amt=-labor, WERKS=w, RCNTR=wc_kostl[wc, w])])
+            enter(day, "HOURS", "CO", 200000001, rueck, [
+                dict(acct="940000", amt=labor, PLANT=w, **ref),
+                dict(acct="940000", amt=-labor, PLANT=w, COSTCENTER=wc_kostl[wc, w])])
             run["cost"] += labor
         move_no, (val,) = move_goods(day, w, "BUILT", [(m, qty)], +1, RUN=run["aufnr"])
-        fi_doc("WE", day, "FIMM", 5000000001, "MKPF", move_no, [
-            dict(acct=inv(m), amt=val, MATNR=m, WERKS=w, MSL=qty, **ref),
-            dict(acct="520000", amt=-val, MATNR=m, WERKS=w, MSL=-qty, **ref)])
+        enter(day, "MOVE", "FIMM", 5000000001, move_no, [
+            dict(acct=inv(m), amt=val, PART=m, PLANT=w, QTY=qty, **ref),
+            dict(acct="520000", amt=-val, PART=m, PLANT=w, QTY=-qty, **ref)])
         variance = money(run["cost"]) - val
         if abs(variance) >= 0.005:
             variance = round(variance, 2)
-            fi_doc("SA", day, "SA", 100000001, "AUAK", run["aufnr"], [
-                dict(acct="540000", amt=variance, MATNR=m, WERKS=w, **ref),
-                dict(acct="520000", amt=-variance, MATNR=m, WERKS=w, **ref)])
+            enter(day, "OFFPLAN", "SA", 100000001, run["aufnr"], [
+                dict(acct="540000", amt=variance, PART=m, PLANT=w, **ref),
+                dict(acct="520000", amt=-variance, PART=m, PLANT=w, **ref)])
         if run.get("unfinished"):       # it was on the books as an unfinished boat
-            fi_doc("SA", day, "SA", 100000001, "WIP", run["aufnr"], unfinished_lines(run, -run["unfinished"]))
+            enter(day, "UNFINISHED", "SA", 100000001, run["aufnr"], unfinished_lines(run, -run["unfinished"]))
         run["done"] = day
         if m in BOATS:     # twelve characters: builder, serial, month and year built, model year
             hull_no = f"{co.BUILDER_CODE}{R.take('HULLNO', 1, 5)}{'ABCDEFGHIJKL'[day.month - 1]}{day.year % 10}{day.year % 100:02d}"
@@ -555,8 +547,8 @@ def main() -> int:
         if load:
             move_no, vals = move_goods(day, MEDFORD, "TRUCKED", load, -1)
             move_goods(day, PORTLAND, "TRUCKED", load, +1, move_no=move_no, first=len(load) + 1)
-            fi_doc("WA", day, "FIMM", 5000000001, "MKPF", move_no, [
-                dict(acct=inv(m), amt=sign * v, MATNR=m, WERKS=w, MSL=sign * q)
+            enter(day, "MOVE", "FIMM", 5000000001, move_no, [
+                dict(acct=inv(m), amt=sign * v, PART=m, PLANT=w, QTY=sign * q)
                 for w, sign in ((MEDFORD, -1), (PORTLAND, 1)) for (m, q), v in zip(load, vals)])
 
     def portland_needs(day, m):
@@ -597,40 +589,39 @@ def main() -> int:
 
     def receive(day, po):
         w = po["plant"]
-        ebelps = [f"{i * 10:05d}" for i in range(1, len(po["items"]) + 1)]
         move_no, vals = move_goods(day, w, "BOUGHT", po["items"], +1, PURCHASE=po["ebeln"],
-                                   PURCH_LINE=list(range(1, len(ebelps) + 1)))
+                                   PURCH_LINE=list(range(1, len(po["items"]) + 1)))
         lines = []
-        for (m, qty), ebelp, val in zip(po["items"], ebelps, vals):
+        for line, ((m, qty), val) in enumerate(zip(po["items"], vals), 1):
             on_order[m, w] -= qty
-            ref = dict(MATNR=m, WERKS=w, EBELN=po["ebeln"], EBELP=ebelp)
+            ref = dict(PART=m, PLANT=w, PURCHASE=po["ebeln"], PURCH_LINE=line)
             net = money(qty * po_price[m] / mat[m]["per"])
-            lines.append(dict(acct=inv(m), amt=val, MSL=qty, **ref))
-            lines.append(dict(acct="219000", amt=-net, LIFNR=po["sup"]["lifnr"], **ref))
+            lines.append(dict(acct=inv(m), amt=val, QTY=qty, **ref))
+            lines.append(dict(acct="219000", amt=-net, **ref))
             if abs(net - val) >= 0.005:
                 lines.append(dict(acct="530000", amt=round(net - val, 2), **ref))
-        fi_doc("WE", day, "FIMM", 5000000001, "MKPF", move_no, lines)
+        enter(day, "MOVE", "FIMM", 5000000001, move_no, lines)
         po["received"] = day
         at(cal.add(day, rnd.randint(1, 5)), supplier_invoice, po)
 
     def supplier_invoice(day, po):
-        belnr_mm, gj, lifnr = R.take("BILLS", 5105600001), str(day.year), po["sup"]["lifnr"]
+        belnr_mm, lifnr = R.take("BILLS", 5105600001), po["sup"]["lifnr"]
         nets = [money(q * po_price[m] / mat[m]["per"]) for m, q in po["items"]]
         gross = money(sum(nets))        # parts bought to build with carry no sales tax
         W.add("BILLS", BILL=belnr_mm, SUPPLIER=lifnr, DAY=d(day))
-        lines = [dict(acct="211000", amt=-gross, LIFNR=lifnr)]
+        lines = [dict(acct="211000", amt=-gross, BILL=belnr_mm)]
         for i, ((m, qty), net) in enumerate(zip(po["items"], nets), 1):
-            ref = dict(EBELN=po["ebeln"], EBELP=f"{i * 10:05d}")
+            ref = dict(PURCHASE=po["ebeln"], PURCH_LINE=i)
             W.add("BILL_LINES", BILL=belnr_mm, LINE=i, PURCHASE=po["ebeln"], PURCH_LINE=i, QTY=qty, AMOUNT=net)
-            lines.append(dict(acct="219000", amt=net, MATNR=m, LIFNR=lifnr, **ref))
-        belnr = fi_doc("RE", day, "RE", 5100000001, "RMRP", belnr_mm, lines)
+            lines.append(dict(acct="219000", amt=net, PART=m, **ref))
+        entry = enter(day, "BILL", "RE", 5100000001, belnr_mm, lines)
         at(cal.on_or_after(day + dt.timedelta(days=TERMS[po["sup"]["zterm"]])), pay_supplier,
-           dict(lifnr=lifnr, gross=gross, belnr=belnr, gj=gj))
+           dict(bill=belnr_mm, gross=gross, entry=entry))
 
     def pay_supplier(day, p):
-        kz = fi_doc("KZ", day, "KZ", 1500000001, "BKPF", "", [
-            dict(acct="211000", amt=p["gross"], LIFNR=p["lifnr"]), dict(acct="110000", amt=-p["gross"])])
-        clear_updates.extend([(kz, d(day), p["gj"], p["belnr"], "000001"), (kz, d(day), str(day.year), kz, "000001")])
+        kz = enter(day, "PAID", "KZ", 1500000001, None, [
+            dict(acct="211000", amt=p["gross"], BILL=p["bill"]), dict(acct="110000", amt=-p["gross"])])
+        clear(kz, [(p["entry"], 1), (kz, 1)])
 
     # ------------------------------------------------------------ sales
     def item_values(o):
@@ -665,10 +656,10 @@ def main() -> int:
 
     def pay_ahead(day, o):
         """A deposit, or an online payment: money in, and a debt to the customer until the invoice."""
-        dz = fi_doc("DZ", day, "DZ", 1400000001, "BKPF", "", [
+        dz = enter(day, "RECEIVED", "DZ", 1400000001, None, [
             dict(acct="110000", amt=o["ahead"]),
-            dict(acct="212000", amt=-o["ahead"], KUNNR=o["cust"]["kunnr"], KDAUF=o["vbeln"])])
-        o["paid_ahead"] = (dz, "000002", str(day.year))
+            dict(acct="212000", amt=-o["ahead"], SALESORDER=o["vbeln"])])
+        o["paid_ahead"] = (dz, 2)
 
     def deliver(day, o):
         w = o["plant"]
@@ -676,81 +667,78 @@ def main() -> int:
         move_no, vals = move_goods(day, w, "SHIPPED", entries, -1, SALESORDER=o["vbeln"], ORDERLINE=[line for line, _m, _q in o["items"]])
         lines = []
         for (m, qty), val in zip(entries, vals):
-            lines.append(dict(acct="500000", amt=val, MATNR=m, WERKS=w, MSL=qty, KDAUF=o["vbeln"]))
-            lines.append(dict(acct=inv(m), amt=-val, MATNR=m, WERKS=w, MSL=-qty))
-        fi_doc("WA", day, "FIMM", 5000000001, "MKPF", move_no, lines)
+            lines.append(dict(acct="500000", amt=val, PART=m, PLANT=w, QTY=qty, SALESORDER=o["vbeln"]))
+            lines.append(dict(acct=inv(m), amt=-val, PART=m, PLANT=w, QTY=-qty))
+        enter(day, "MOVE", "FIMM", 5000000001, move_no, lines)
         parcels[day.month] += o["channel"] == ONLINE
         at(cal.add(day, rnd.randint(0, 1)), bill, o)
 
     def bill(day, o):
-        vb, kunnr = R.take("INVOICES", 90000001), o["cust"]["kunnr"]
+        vb = R.take("INVOICES", 90000001)
         lines = []
         for _line, m, qty, net in item_values(o):
-            lines.append(dict(acct="400000", amt=-net, MATNR=m, WERKS=o["plant"], MSL=-qty, KDAUF=o["vbeln"], KUNNR=kunnr))
+            lines.append(dict(acct="400000", amt=-net, PART=m, PLANT=o["plant"], QTY=-qty, SALESORDER=o["vbeln"]))
         if o["shipping"]:
-            lines.append(dict(acct="401000", amt=-o["shipping"], KDAUF=o["vbeln"], KUNNR=kunnr))
+            lines.append(dict(acct="401000", amt=-o["shipping"], SALESORDER=o["vbeln"]))
         if o["tax"]:
             lines.append(dict(acct="220000", amt=-o["tax"]))
             collected[o["cust"]["state"], day.month] += o["tax"]
         sold_in[o["cust"]["state"]] += o["net"]
-        gj = str(day.year)
-        belnr = fi_doc("RV", day, "RV", 0, "VBRK", vb,
-                       [dict(acct="121000", amt=o["gross"], KUNNR=kunnr, KDAUF=o["vbeln"])] + lines, belnr=vb)
+        enter(day, "INVOICE", "RV", 0, vb, [dict(acct="121000", amt=o["gross"], SALESORDER=o["vbeln"])] + lines, number=vb)
         W.add("INVOICES", INVOICE=vb, SALESORDER=o["vbeln"], DAY=d(day), TAX=o["tax"])
         lines = []
         for _line, m, _qty, net in item_values(o):
             if m in BOATS:
                 aside = money(net * co.WARRANTY_PERCENT / 100)
-                lines += [dict(acct="670000", amt=aside, MATNR=m, WERKS=o["plant"], KDAUF=o["vbeln"]),
-                          dict(acct="213000", amt=-aside, MATNR=m, WERKS=o["plant"], KDAUF=o["vbeln"])]
+                lines += [dict(acct="670000", amt=aside, PART=m, PLANT=o["plant"], SALESORDER=o["vbeln"]),
+                          dict(acct="213000", amt=-aside, PART=m, PLANT=o["plant"], SALESORDER=o["vbeln"])]
         if lines:
-            fi_doc("SA", day, "SA", 100000001, "WARTY", vb, lines)
-        open_items = [(gj, belnr, "000001")]
+            enter(day, "WARRANTY", "SA", 100000001, vb, lines)
+        open_items = [(vb, 1)]
         if o["ahead"]:      # the deposit now pays part of the invoice, or all of it
-            da = fi_doc("DA", day, "DA", 1600000001, "BKPF", "", [
-                dict(acct="212000", amt=o["ahead"], KUNNR=kunnr, KDAUF=o["vbeln"]),
-                dict(acct="121000", amt=-o["ahead"], KUNNR=kunnr, KDAUF=o["vbeln"])])
-            doc, line, doc_year = o["paid_ahead"]
-            clear(da, day, [(doc_year, doc, line), (gj, da, "000001")])
-            open_items.append((gj, da, "000002"))
+            da = enter(day, "APPLIED", "DA", 1600000001, None, [
+                dict(acct="212000", amt=o["ahead"], SALESORDER=o["vbeln"]),
+                dict(acct="121000", amt=-o["ahead"], SALESORDER=o["vbeln"])])
+            clear(da, [o["paid_ahead"], (da, 1)])
+            open_items.append((da, 2))
             if o["ahead"] == o["gross"]:
-                clear(da, day, open_items)
+                clear(da, open_items)
                 return
         if o["channel"] == WHOLESALE:       # 30 or 45 days, and some pay late
             c = o["cust"]
             at(cal.on_or_after(day + dt.timedelta(days=c["pay_days"] + rnd.randint(0, c["late"]))), customer_pays,
-               dict(kunnr=kunnr, rest=o["gross"], open_items=open_items, trade=c))
+               dict(order=o["vbeln"], rest=o["gross"], open_items=open_items, trade=c))
             return
         # The rest is due at delivery. Families pay at once; a guide in season can take up to two weeks.
         at(cal.add(day, rnd.randint(*{"guide": (0, 10), "family": (0, 1), "counter": (0, 0)}[o["buyer"]])), customer_pays,
-           dict(kunnr=kunnr, rest=money(o["gross"] - o["ahead"]), open_items=open_items))
+           dict(order=o["vbeln"], rest=money(o["gross"] - o["ahead"]), open_items=open_items))
 
-    def clear(by, day, items):
-        clear_updates.extend((by, d(day), gj, belnr, line) for gj, belnr, line in items)
+    def clear(by, items):
+        clear_updates.extend((by, number, line) for number, line in items)
 
     def customer_pays(day, p):
-        dz = fi_doc("DZ", day, "DZ", 1400000001, "BKPF", "", [
-            dict(acct="110000", amt=p["rest"]), dict(acct="121000", amt=-p["rest"], KUNNR=p["kunnr"])])
-        clear(dz, day, p["open_items"] + [(str(day.year), dz, "000002")])
+        dz = enter(day, "RECEIVED", "DZ", 1400000001, None, [
+            dict(acct="110000", amt=p["rest"]), dict(acct="121000", amt=-p["rest"], SALESORDER=p["order"])])
+        clear(dz, p["open_items"] + [(dz, 2)])
         if "trade" in p:
             p["trade"]["owes"] = round(p["trade"]["owes"] - p["rest"], 2)
 
     def month_end(day):
         lines = []
         for k, (_t, _l, _plant, over) in zip(kostl, co.COST_CENTERS):       # pay is posted by orf_pay.py
-            lines.append(dict(acct="610000", amt=money(over * co.OVERHEAD / 12 * rnd.uniform(0.9, 1.1)), RCNTR=k))
+            lines.append(dict(acct="610000", amt=money(over * co.OVERHEAD / 12 * rnd.uniform(0.9, 1.1)), COSTCENTER=k))
         if parcels[day.month]:
-            lines.append(dict(acct="630000", amt=money(parcels[day.month] * co.PARCEL_COST), RCNTR=kostl[4]))
-        lines.append(dict(acct="680000", amt=co.ERP_FEE, RCNTR=center["Finance"]))
+            lines.append(dict(acct="630000", amt=money(parcels[day.month] * co.PARCEL_COST), COSTCENTER=kostl[4]))
+        lines.append(dict(acct="680000", amt=co.ERP_FEE, COSTCENTER=center["Finance"]))
         lines.append(dict(acct="110000", amt=-money(sum(l["amt"] for l in lines))))
-        fi_doc("SA", day, "SA", 100000001, "BKPF", "", lines)
+        enter(day, "COSTS", "SA", 100000001, None, lines)
         interest, back = co.loan_payments()[day.month - 1]
-        fi_doc("SA", day, "SA", 100000001, "LOAN", f"{day:%Y-%m}", [
-            dict(acct="650000", amt=interest, RCNTR=center["Finance"]), dict(acct="230000", amt=back),
+        enter(day, "LOAN", "SA", 100000001, f"{day:%Y-%m}", [
+            dict(acct="650000", amt=interest, COSTCENTER=center["Finance"]), dict(acct="230000", amt=back),
             dict(acct="110000", amt=-money(interest + back))])
         wear = [dict(acct="640000", amt=money(co.worn_off(x, co.EQUIPMENT_YEARS, day.month) - co.worn_off(x, co.EQUIPMENT_YEARS, day.month - 1)),
-                     RCNTR=center[where]) for _name, where, x in co.EQUIPMENT]
-        fi_doc("SA", day, "SA", 100000001, "WEAR", f"{day:%Y-%m}", wear + [dict(acct="161000", amt=-money(sum(l["amt"] for l in wear)))])
+                     COSTCENTER=center[where]) for _name, where, x in co.EQUIPMENT]
+        enter(day, "WEAR", "SA", 100000001, f"{day:%Y-%m}", wear + [dict(acct="161000", amt=-money(sum(l["amt"] for l in wear)))])
         count_unfinished(day)
         for state, (months, due) in co.TAX_RETURNS.items():
             if day.month % months == 0 and day.month < 12:      # what December closes is due next year
@@ -762,7 +750,7 @@ def main() -> int:
     def pay_sales_tax(day, what):
         state, months = what
         if amount := money(sum(collected[state, m] for m in months)):
-            fi_doc("SA", day, "SA", 100000001, "SALTX", f"{state}{year}-{months[-1]:02d}",
+            enter(day, "SALESTAX", "SA", 100000001, f"{state}{year}-{months[-1]:02d}",
                    [dict(acct="220000", amt=amount), dict(acct="110000", amt=-amount)])
 
     # ================================================================== the year, one workday at a time
@@ -826,12 +814,12 @@ def main() -> int:
 
     # ================================================================== people: who did the work, time cards, pay
     orf_pay.build(W, runs, cal, year, a.seed, wc_kostl, kostl,
-                  lambda day, kind, key, lines: fi_doc("PY", day, "PY", 300000001, kind, key, lines))
+                  lambda day, kind, key, lines: enter(day, kind, "PY", 300000001, key, lines))
 
     labor = sum(totals[a] for a in ("620000", "621000", "622000", "623000"))
     if tax := co.business_tax(sold_in["OR"], sum(sold_in.values()), totals["500000"], labor):
-        fi_doc("SA", workdays[-1], "SA", 100000001, "CATAX", str(year), [
-            dict(acct="660000", amt=tax, RCNTR=center["Finance"]), dict(acct="222000", amt=-tax)])
+        enter(workdays[-1], "OURTAX", "SA", 100000001, str(year), [
+            dict(acct="660000", amt=tax, COSTCENTER=center["Finance"]), dict(acct="222000", amt=-tax)])
 
     # ================================================================== documents whose rows carry their final state
     for o in entered:
@@ -857,8 +845,7 @@ def main() -> int:
               SOURCE="BUY" if m in BOUGHT else "MAKE" if made else "TRUCK",
               MAKE_DAYS=MADE[m][3] if made else None, COST=mat[m]["std"], COST_PER=mat[m]["per"])
     W.flush()
-    conn.executemany("UPDATE ACDOCA SET AUGBL=?, AUGDT=? WHERE RLDNR='0L' AND RBUKRS='1000' AND GJAHR=? "
-                     "AND BELNR=? AND DOCLN=?", clear_updates)
+    conn.executemany("UPDATE ENTRY_LINES SET SETTLED_BY = ? WHERE ENTRY = ? AND LINE = ?", clear_updates)
     conn.execute("CREATE TABLE s4style_meta (key TEXT PRIMARY KEY, value TEXT)")    # the shared feed script reads it
     meta = {"generator": "generate_orf.py", "generator_version": GENERATOR_VERSION, "company": co.COMPANY,
             "sf": "1", "seed": str(a.seed), "year": str(year), "sqlite_version": sqlite3.sqlite_version}

@@ -39,10 +39,10 @@ CREATE TEMP VIEW v_orders AS SELECT o.SALESORDER AS id, o.DAY AS ordered, u.CHAN
     o.SHIPPING + (SELECT SUM(QTY * PRICE) FROM ORDER_LINES l WHERE l.SALESORDER = o.SALESORDER) AS net, o.SHIPPING AS shipping, o.CREDIT AS credit FROM ORDERS o JOIN OUTLETS u ON u.OUTLET = o.OUTLET;
 CREATE TEMP VIEW v_customers AS SELECT CUSTOMER AS customer, NAME AS name, CITY AS town, STATE AS state, CREDITLIMIT AS most FROM CUSTOMERS;
 CREATE TEMP VIEW v_shipped AS SELECT DISTINCT SALESORDER AS id, DAY AS day FROM MOVES WHERE KIND = 'SHIPPED';
-CREATE TEMP VIEW v_deposits AS SELECT KDAUF AS id, BUDAT AS day, -HSL AS amount FROM ACDOCA
-    WHERE RACCT = '0000212000' AND BLART IN ('DZ', 'SA');
-CREATE TEMP VIEW v_invoices AS SELECT KDAUF AS id, BUDAT AS day, HSL AS amount, AUGDT AS paid FROM ACDOCA
-    WHERE RACCT = '0000121000' AND BLART = 'RV';
+CREATE TEMP VIEW v_deposits AS SELECT l.SALESORDER AS id, e.DAY AS day, -l.AMOUNT AS amount FROM ENTRY_LINES l JOIN ENTRIES e ON e.ENTRY = l.ENTRY
+    WHERE l.ACCOUNT = '212000' AND e.KIND IN ('RECEIVED', 'OPENING');
+CREATE TEMP VIEW v_invoices AS SELECT l.SALESORDER AS id, e.DAY AS day, l.AMOUNT AS amount, s.DAY AS paid FROM ENTRY_LINES l JOIN ENTRIES e ON e.ENTRY = l.ENTRY
+    LEFT JOIN ENTRIES s ON s.ENTRY = l.SETTLED_BY WHERE l.ACCOUNT = '121000' AND e.KIND = 'INVOICE';
 """
 
 
@@ -153,7 +153,7 @@ def year_data(path):
     # the books: what each day changed, for each line of the statements, in cents
     line_of = {a: name for name, (accounts, _s) in books.ALL_LINES.items() for a in accounts}
     money = defaultdict(lambda: defaultdict(int))
-    for r in db.execute("SELECT day, account, SUM(cents) AS c FROM entry_lines GROUP BY day, account"):
+    for r in db.execute("SELECT day, account, SUM(cents) AS c FROM ledger GROUP BY day, account"):
         name = line_of[r["account"]]
         money[name][day(r["day"])] += books.ALL_LINES[name][1] * r["c"]
     statement = {k: list(v) for k, v in dict(profit=books.PROFIT, income=books.INCOME, own=books.OWN, owe=books.OWE, owners=books.OWNERS).items()}

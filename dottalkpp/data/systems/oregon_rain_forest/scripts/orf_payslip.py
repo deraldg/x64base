@@ -142,11 +142,10 @@ def wrong_entries(conn, year):
             slips[run, account] += amount
             slips[run, "221000"] -= amount
     books = {(run, account): amount for run, account, amount in conn.execute(
-        "SELECT SUBSTR(b.AWKEY, 1, 8), SUBSTR(a.RACCT, 5), SUM(a.HSL) FROM BKPF b JOIN ACDOCA a ON a.BELNR = b.BELNR "
-        "AND a.GJAHR = b.GJAHR WHERE b.AWTYP = 'PAYRN' GROUP BY 1, 2")}
+        "SELECT e.SOURCE, l.ACCOUNT, SUM(l.AMOUNT) FROM ENTRIES e JOIN ENTRY_LINES l USING (ENTRY) WHERE e.KIND = 'PAYRUN' GROUP BY 1, 2")}
     bad = sum(abs(slips.get(k, 0) - books.get(k, 0)) > 0.004 for k in set(slips) | set(books))
     owed = sum(a for (run, account), a in slips.items() if account == "221000" and run.startswith(f"{year}-12"))
-    left = conn.execute("SELECT SUM(HSL) FROM ACDOCA WHERE RACCT = '0000221000' AND GJAHR = ?", [year]).fetchone()[0]
+    left = conn.execute("SELECT SUM(l.AMOUNT) FROM ENTRY_LINES l JOIN ENTRIES e USING (ENTRY) WHERE l.ACCOUNT = '221000' AND e.DAY LIKE ?", [f"{year}-%"]).fetchone()[0]
     return bad + (abs(owed - left) > 0.004)
 
 
@@ -204,7 +203,7 @@ def page(conn):
     def one(sql, *args):
         return conn.execute(sql, args).fetchone()[0] or 0
     year = one("SELECT value FROM s4style_meta WHERE key = 'year'")
-    acct = {a: one("SELECT SUM(HSL) FROM ACDOCA WHERE RACCT = ? AND GJAHR = ?", a.zfill(10), year) for a in (*WAGES, "221000")}
+    acct = {a: one("SELECT SUM(l.AMOUNT) FROM ENTRY_LINES l JOIN ENTRIES e USING (ENTRY) WHERE l.ACCOUNT = ? AND e.DAY LIKE ?", a, f"{year}-%") for a in (*WAGES, "221000")}
     total = sum(acct[a] for a in WAGES)
     held = one("SELECT SUM(AMOUNT) FROM PAYLINES JOIN PAYRULES ON RULE = KIND WHERE PAID_BY = 'PERSON'")
     pay = acct["620000"] + acct["623000"]

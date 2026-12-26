@@ -405,7 +405,7 @@ says which ones have moved.
 ## Where it stops
 
 - One year, three of six boats, and customers who buy the same number of boats at any price. The profit is no forecast.
-- Table names are moving from SAP's to our own, one area at a time. That is why some, such as `ACDOCA`, still look like codes.
+- Table names are moving from SAP's to our own, one area at a time. Two still look like codes: `T001`, the company, and `TVKO`, its sales side.
 - Stop 5 runs on a SQLite copy, so that you need only Python. The same program can also write to the x64base tables: see "Run the company" in the README.
 - The tax rules are simplified. Nothing here is tax advice.
 - Nobody has tested whether this module teaches well.

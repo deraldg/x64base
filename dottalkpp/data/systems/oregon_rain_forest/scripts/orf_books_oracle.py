@@ -17,29 +17,29 @@ import orf_books  # noqa: E402
 import orf_oracle  # noqa: E402,F401  (puts the bicycle scripts on the path)
 import s4style_oracle  # noqa: E402
 
-BANK = "0000110000"
+BANK = "110000"
 
 
 def line_question(number, name, accounts):
-    where = " OR ".join(f"RACCT = '{a.zfill(10)}'" for a in accounts)
-    return f"B{number:02d} {name}", f"SELECT SUM(HSL) FROM ACDOCA WHERE {where}"
+    where = " OR ".join(f"ACCOUNT = '{a}'" for a in accounts)
+    return f"B{number:02d} {name}", f"SELECT SUM(AMOUNT) FROM ENTRY_LINES WHERE {where}"
 
 
 PAIRS = [line_question(i, name, accounts) for i, (name, (accounts, _sign)) in enumerate(orf_books.ALL_LINES.items(), 1)]
 PAIRS += [
-    ("B50 the opening day, by account", "SELECT RACCT, SUM(HSL) FROM ACDOCA WHERE BUDAT = '2025-01-01' GROUP BY RACCT"),
-    ("B51 every account by month", "SELECT RACCT, POPER, SUM(HSL) FROM ACDOCA GROUP BY RACCT, POPER"),
-    # the entry number comes first on purpose: with the year first, this one question took x64base 94 s instead of 0.1 s
-    ("B52 cash by month, by the account on the other side",
-     f"SELECT o.POPER, o.RACCT, SUM(o.HSL) FROM ACDOCA AS o JOIN ACDOCA AS b ON b.BELNR = o.BELNR AND b.GJAHR = o.GJAHR "
-     f"WHERE b.RACCT = '{BANK}' AND o.RACCT <> '{BANK}' GROUP BY o.POPER, o.RACCT"),
+    ("B50 the opening day, by account", "SELECT l.ACCOUNT, SUM(l.AMOUNT) FROM ENTRY_LINES AS l JOIN ENTRIES AS e ON e.ENTRY = l.ENTRY "
+     "WHERE e.DAY = '2025-01-01' GROUP BY l.ACCOUNT"),
+    ("B51 every account by day", "SELECT l.ACCOUNT, e.DAY, SUM(l.AMOUNT) FROM ENTRY_LINES AS l JOIN ENTRIES AS e ON e.ENTRY = l.ENTRY GROUP BY l.ACCOUNT, e.DAY"),
+    ("B52 cash by what happened, by the account on the other side",
+     "SELECT e.KIND, o.ACCOUNT, SUM(o.AMOUNT) FROM ENTRY_LINES AS o JOIN ENTRY_LINES AS b ON b.ENTRY = o.ENTRY JOIN ENTRIES AS e ON e.ENTRY = o.ENTRY "
+     f"WHERE b.ACCOUNT = '{BANK}' AND o.ACCOUNT <> '{BANK}' GROUP BY e.KIND, o.ACCOUNT"),
     ("B53 parts and hours in builds not finished on the last day",
-     "SELECT SUM(a.HSL) FROM ACDOCA AS a WHERE (a.RACCT = '0000510000' OR a.RACCT = '0000940000') AND a.AUFNR IS NOT NULL AND a.AUFNR NOT IN "
-     "(SELECT m.AUFNR FROM ACDOCA AS m WHERE m.RACCT = '0000520000' AND m.AUFNR IS NOT NULL)"),
-    ("B54 labor put into builds", "SELECT SUM(HSL) FROM ACDOCA WHERE RACCT = '0000940000' AND AUFNR IS NOT NULL"),
+     "SELECT SUM(a.AMOUNT) FROM ENTRY_LINES AS a WHERE (a.ACCOUNT = '510000' OR a.ACCOUNT = '940000') AND a.RUN IS NOT NULL AND a.RUN NOT IN "
+     "(SELECT m.RUN FROM ENTRY_LINES AS m WHERE m.ACCOUNT = '520000' AND m.RUN IS NOT NULL)"),
+    ("B54 labor put into builds", "SELECT SUM(AMOUNT) FROM ENTRY_LINES WHERE ACCOUNT = '940000' AND RUN IS NOT NULL"),
     ("B55 sales and cost by what we sell",
-     "SELECT p.FAMILY, a.RACCT, SUM(a.HSL) FROM ACDOCA AS a JOIN PARTS AS p ON p.PART = a.MATNR "
-     "WHERE a.RACCT = '0000400000' OR a.RACCT = '0000500000' GROUP BY p.FAMILY, a.RACCT"),
+     "SELECT p.FAMILY, a.ACCOUNT, SUM(a.AMOUNT) FROM ENTRY_LINES AS a JOIN PARTS AS p ON p.PART = a.PART "
+     "WHERE a.ACCOUNT = '400000' OR a.ACCOUNT = '500000' GROUP BY p.FAMILY, a.ACCOUNT"),
 ]
 
 

@@ -697,7 +697,46 @@ company stay where they are and the page links to them. `check_module.py` runs e
 
 **Credit.** Claude (Anthropic) wrote the page and the program. The company, the Erg and the purpose that opens the module are Derald's.
 
+## 26. The books, in our own names (2026-12-26, branch `claude/orf-books-names`)
+
+**Asked.** The fifth area of the move Derald decided on 2026-12-25 (sections 11, 20, 22 and 24).
+
+**Built.** Six SAP-style tables became four:
+
+| Ours | Holds | Was |
+| --- | --- | --- |
+| `ACCOUNTS` | Each account, its name in plain words, and its kind | `SKA1`, `SKAT`, `SKB1` |
+| `COSTCENTERS` | The groups that costs are kept for | `CSKS` |
+| `ENTRIES` | One event in the books: day, kind, and the paper it came from | `BKPF` |
+| `ENTRY_LINES` | Its lines, which add up to zero | `ACDOCA` |
+
+The company went from 44 tables to 42, and from 59,620 rows to 59,542. Two tables still have SAP's names: `T001`, the company, and `TVKO`, its sales side.
+
+**Decided, and why.** Claude chose the names, starting from the list in `BOOKS_PLAN.md` that the thread that built the books had written.
+
+- *The day stands once*, on the entry. SAP's journal repeats it on each line, with the year and the month.
+- *The kind says what happened:* `BILL`, `PAID`, `INVOICE`, `RECEIVED`. SAP's two letters needed a list to read, and payments and corrections shared one.
+- *No customer or supplier on a line.* The customer follows from the order, and the supplier from the purchase or the bill. That differs from the first list.
+- *A customer's payment names its order.* 566 payment lines had no order before, so "which order did this money pay?" could not be asked.
+- *What we owe a supplier names its bill,* and so does the payment.
+- *The day something was settled* is the day of the entry that settled it, so it is not stored.
+- *Parts, plants and quantities stay on the lines,* although the moves have them too. Two records of the same thing let us compare the shelf with the books.
+- *Account numbers have 6 digits* everywhere. `PAYRULES` had 6 and `SKA1` had 10, the mismatch found in section 21.
+- *Accounts in plain words:* "Customers owe us" instead of "Accounts receivable, domestic".
+
+**What went wrong.** SQLite does not care about capitals in names, so our new table `ENTRY_LINES` met a view of our own called `entry_lines` and the statements stopped. The view is
+now `ledger`. And the step where a purchase arrives still wrote SAP's fields for the purchase. The test of the loop stopped on it.
+
+**Tested (Linux).** `orf_sap_map.py` builds the six old tables back. For the year, five equal the old ones row by row, apart from the account names. In the sixth, `ACDOCA`, 26,065 lines are
+equal but for the order number that 566 payments now have. Profit is the same, $231,465. 99 checks on 13 random years. The six new ones compare the entries with the papers they come from,
+the moves with the books, and what is settled with what it settles. Eighteen data errors made on purpose, such as a payment that names another bill, were each caught. 20 of 20 checks of the
+books. 67 of 67 tests of the loop. x64base and SQLite agree on 61 of 61 questions about the company and 42 of 42 about the books. The drawings were redrawn: 3 links are not declared, down
+from 38 in section 21. The screens of section 23 read the new
+tables and show the same year: `screens/data.js` did not change by one byte. The two lessons and the learning module's 18 commands pass. **Not yet run on Windows.**
+
+**Credit.** Claude (Anthropic) chose the names and wrote the change; another thread of Claude's made the first list. The purpose, plain names of our own, is Derald's.
+
 ## Next
 
-The next area to move to our own names: the books. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
+The last area to move to our own names: the company itself, `T001` and `TVKO`. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
 made to stock. Step 7: screens that do the work through the loop; the ones for looking are in section 23. The loop and the new table names still have to run on Windows.

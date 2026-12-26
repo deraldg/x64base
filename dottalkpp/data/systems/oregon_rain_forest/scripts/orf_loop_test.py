@@ -74,20 +74,20 @@ def year_checks(path):
     return [line for line in done.stdout.splitlines() if line.startswith("FAIL")] + done.stderr.splitlines()[-1:]
 
 
-def shapes(conn, where):
-    """What the journal entries look like: kind, source, and for each account its side and the links it carries."""
-    links = ("RCNTR", "AUFNR", "MATNR", "WERKS", "KUNNR", "KDAUF")
+def shapes(conn, made_by):
+    """What the entries look like: kind, and for each account its side and the links it carries."""
+    links = ("COSTCENTER", "RUN", "PART", "PLANT", "SALESORDER")
     out = {}
-    for number, year, kind, source, account, side, *has in conn.execute(
-            "SELECT b.BELNR, b.GJAHR, b.BLART, b.AWTYP, a.RACCT, a.DRCRK, " + ", ".join(f"a.{x} IS NOT NULL" for x in links)
-            + f" FROM BKPF b JOIN ACDOCA a USING (BELNR, GJAHR) WHERE {where}"):
-        out.setdefault((number, year, kind, source), set()).add((account, side, frozenset(x for x, h in zip(links, has) if h)))
+    for number, kind, sourced, account, side, *has in conn.execute(
+            "SELECT e.ENTRY, e.KIND, e.SOURCE IS NOT NULL, l.ACCOUNT, l.AMOUNT < 0, " + ", ".join(f"l.{x} IS NOT NULL" for x in links)
+            + " FROM ENTRIES e JOIN ENTRY_LINES l USING (ENTRY) WHERE e.MADE_BY = ?", [made_by]):
+        out.setdefault((number, kind, sourced), set()).add((account, side, frozenset(x for x, h in zip(links, has) if h)))
     return out
 
 
 def on_sqlite(folder):
     # two boats, each on its own copy, with and without sales tax
-    bank = "SELECT SUM(HSL) FROM ACDOCA WHERE RACCT = '0000110000'"
+    bank = "SELECT SUM(AMOUNT) FROM ENTRY_LINES WHERE ACCOUNT = '110000'"
     for boat, state in (("FG-DB16", None), ("FG-LB14", "WA")):
         path, shop = fresh(folder, boat)
         customer = state and shop.ask(f"SELECT MIN(CUSTOMER) FROM CUSTOMERS WHERE KIND IN ('FAMILY', 'GUIDE') AND STATE = '{state}'")[0][0]
@@ -99,14 +99,13 @@ def on_sqlite(folder):
         check(f"{boat}: the bank went up by its price, with tax if there is any", abs(shop.ask(bank)[0][0] - before - price) < 0.005)
         conn = sqlite3.connect(path)
         known = {}
-        for (_n, _y, kind, source), lines in shapes(conn, "b.USNAM = 'ORFGEN'").items():
-            known.setdefault((kind, source), []).append({(a, s): has for a, s, has in lines})
+        for (_n, *kind), lines in shapes(conn, "ORFGEN").items():
+            known.setdefault(tuple(kind), []).append({(a, s): has for a, s, has in lines})
         odd = []
-        for (number, _y, kind, source), lines in shapes(conn, "b.USNAM = 'ORFLOOP'").items():
+        for (number, *kind), lines in shapes(conn, "ORFLOOP").items():
             mine = {(a, s): has for a, s, has in lines}
-            if not any(set(mine) <= set(k) and all(mine[x] - k[x] <= {"KDAUF"} and k[x] <= mine[x] for x in mine) for k in known.get((kind, source), [])):
+            if not any(set(mine) <= set(k) and all(mine[x] == k[x] for x in mine) for k in known.get(tuple(kind), [])):
                 odd.append((kind, number, mine))
-        # the loop also puts the order's number on the payment, which the year does not
         check(f"{boat}: its entries use the accounts, sides and links of the year's entries", not odd, odd[:2])
 
     # a step out of turn is refused and changes nothing
