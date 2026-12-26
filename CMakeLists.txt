@@ -777,6 +777,25 @@ if (DOTTALK_BUILD_BBSD AND NOT TARGET dottalk_bbsd)
     if (BUILD_TESTING)
         add_test(NAME conch_lease_smoke COMMAND conch_lease_smoke)
     endif()
+
+    # AIF-179: the failed-login limit (include/bbs/login_limit.hpp). Fake clock for the rules, then
+    # the real server on its own port over a throwaway store. Build BY NAME, like the above.
+    add_executable(bbs_login_limit_smoke
+        "${CMAKE_SOURCE_DIR}/src/tools/bbs_login_limit_smoke.cpp"
+        ${_bbsd_identity} ${_bbsd_bbs} ${_bbsd_sec} ${_bbsd_self} ${_bbsd_cdx}
+        "${CMAKE_SOURCE_DIR}/src/common/path_state.cpp"
+        "${CMAKE_SOURCE_DIR}/src/common/path_resolver.cpp")
+    target_include_directories(bbs_login_limit_smoke PRIVATE "${CMAKE_SOURCE_DIR}/include")
+    target_compile_features(bbs_login_limit_smoke PRIVATE cxx_std_20)
+    target_link_libraries(bbs_login_limit_smoke PRIVATE
+        xbase memo dottalk_inx_payload
+        nlohmann_json::nlohmann_json unofficial-sodium::sodium)
+    if (WIN32)
+        target_link_libraries(bbs_login_limit_smoke PRIVATE ws2_32)
+    endif()
+    if (BUILD_TESTING)
+        add_test(NAME bbs_login_limit_smoke COMMAND bbs_login_limit_smoke)
+    endif()
 endif()
 
 # AIF-196 J1 step 3: x64base_sqld, the SQL server (docs/contracts/X64BASE_SQLD_SERVER_V1.md).

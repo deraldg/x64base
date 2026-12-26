@@ -729,8 +729,11 @@ AdminResult issue_invite(const std::string& member_key, std::uint64_t hours, std
 
 AdminResult redeem_invite(const std::string& member_key, const std::string& code,
                           const std::string& new_password) {
-    static const AdminResult kRefused =
-        AdminResult::fail("setup refused: unknown member, wrong code, or no setup code pending");
+    static const AdminResult kRefused = [] {
+        AdminResult r = AdminResult::fail("setup refused: unknown member, wrong code, or no setup code pending");
+        r.credential_refused = true;
+        return r;
+    }();
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
     if (new_password.size() < kMinRemotePasswordLen)
         return AdminResult::fail("choose a password of at least " + std::to_string(kMinRemotePasswordLen) + " characters");
