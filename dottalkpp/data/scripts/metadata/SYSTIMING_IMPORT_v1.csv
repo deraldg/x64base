@@ -20,5 +20,6 @@ tim.20261221.tpch_q01_copy,20261221,TPC-H-derived Q01 at SF1,82550.00,6730.00,gr
 tim.20261222.tpch_q05_join,20261222,TPC-H-derived Q05 at SF1,140500.00,19200.00,grimwood,Joins are ordered by estimated size,675,One run each
 tim.20261222.tpch_q09_join,20261222,TPC-H-derived Q09 at SF1,38300.00,43300.00,grimwood,Joins are ordered by estimated size,675,"SLOWER; one run each, not repeated yet"
 tim.20261225.sqld_one_row,20261225,"SQL server, SELECT of 1 row, median of 50",44.00,2.00,cloud-linux,The server sends each piece of an answer at once (TCP_NODELAY),976,Not merged when written
-tim.20261225.sqld_one_row_win,20261225,"SQL server, SELECT of 1 row, median of 50",69.50,,grimwood,The server sends each piece of an answer at once (TCP_NODELAY),976,After: once merged and built
-tim.20261225.sqld_click_win,20261225,"SQL server, 4 queries as for a click on an order",249.00,,grimwood,The server sends each piece of an answer at once (TCP_NODELAY),976,After: once merged and built; Linux 176 to 5.9 ms
+tim.20261225.sqld_rules_once,20261225,"SQL server, SELECT of 1 row, median of 30",2.15,0.90,cloud-linux,Field rules looked up once per query instead of once per column,984,On top of PR 976
+tim.20261225.sqld_one_row_win,20261225,"SQL server, SELECT of 1 row, median of 50",69.50,48.50,grimwood,Answers sent at once (TCP_NODELAY) and field rules looked up once per query,"976, 984",Three runs each; both changes together; COUNT stayed near 15 ms
+tim.20261225.sqld_click_win,20261225,"SQL server, 4 queries as for a click on an order",249.00,201.20,grimwood,Answers sent at once (TCP_NODELAY) and field rules looked up once per query,"976, 984",Three runs each; both changes together; Linux gained far more
