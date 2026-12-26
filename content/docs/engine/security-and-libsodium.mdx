@@ -3,7 +3,8 @@ title: "Security and libsodium"
 description: "What protects LabTalk, DotTalk++ and x64base today, what libsodium does in it, and which gaps are still open."
 ---
 
-*As of December 26, 2026, development commit `68ce65b2d`.*
+*As of December 26, 2026, development commit `68ce65b2d`, plus the BBS login limit
+merged later that day.*
 
 The system is secured by member identity, permission checks and servers that
 listen only on your own machine. [libsodium](https://libsodium.gitbook.io/doc)
@@ -49,7 +50,7 @@ permissions also need a live grant, which can expire. The full model is on
 
 | Part | Protection |
 | --- | --- |
-| BBS server, [`dottalk_bbsd`](https://github.com/deraldg/x64base/blob/68ce65b2d/src/bbs/bbs_server.cpp) | Listens on 127.0.0.1 only. Login must come first, and a failed login gets one answer whatever the cause. Requests stop at 64 KB, and idle connections drop after 120 seconds. |
+| BBS server, [`dottalk_bbsd`](https://github.com/deraldg/x64base/blob/6937b9c/src/bbs/bbs_server.cpp) | Listens on 127.0.0.1 only. Login must come first, and a failed login gets one answer whatever the cause. Too many wrong logins in a row pause that member name for 15 minutes: 9 for a person, 3 for an AI or service. Builds from before December 26, 2026 do not have this limit. Requests stop at 64 KB, and idle connections drop after 120 seconds. |
 | SQL server, [`x64base_sqld`](https://github.com/deraldg/x64base/blob/68ce65b2d/src/sqld/sqld_main.cpp) | Refuses to start on any address other machines can reach. Each connection gets its own process. Five failed logins in a minute block that address for 60 seconds. |
 | SQL permissions | Reading needs `data.sql.read`. Each write needs `data.sql.write` and a database opened for writing. |
 | Shell and network commands | Off until `DOTTALK_ALLOW_HOST_COMMANDS=1`, and `DOTTALK_ALLOW_NETWORK=1` for network use. Shell, SFTP, SMTP, Moodle, Canvas and Microsoft 365 also need the `host.shell` permission. |
@@ -132,7 +133,7 @@ order is a judgment from reading the source.
 | Table commands skip permissions | `database.read` and `database.mutate` exist in the catalog, but no table command checks them. Anyone at the console can change any table the operating system lets them open. |
 | No encryption on disk | Tables, memos, indexes and the identity catalog are ordinary files. The catalog holds hashes, not passwords. |
 | `SECURITY RUNTIME` overstates | It lists path, header, atomic-write, elevated-write and secret rules as enforced. Only the shell and network rules are wired in. |
-| BBS server has no failed-login limit | A client can keep guessing. Argon2id slows each guess, and the server handles one connection at a time. |
+| BBS login pause can be turned on someone | The limit counts by member name, so anyone who can reach the server can pause another member's network login for 15 minutes at a time. |
 | SQL server limit is by address | Local clients all share 127.0.0.1, so five bad logins from one program block every local client for a minute. |
 | Old password format still accepted | A credential stored in the earlier FNV format, a weak hash, still works until it is reset. |
 | LTI private key is not encrypted | The tool's signing key is a plain file in the user's profile. |
@@ -157,7 +158,7 @@ are projects.
 1. Move libsodium to 1.0.23, then rerun the login and SHA-256 tests.
 2. Correct `SECURITY RUNTIME` so it reports only what is enforced, then wire in the
    other rules.
-3. Limit failed logins by member as well as by address, in both servers.
+3. Limit failed logins by member in the SQL server too, as the BBS server now does.
 4. Retire the old FNV password format.
 5. Finish the TLS and remote-access review before either server listens beyond one
    machine.
