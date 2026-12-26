@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1405 (245 pages, 1160 sections).
+Rows: 1414 (245 pages, 1169 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 669 | 288 | 346 |
+| dynamic | 669 | 297 | 346 |
 
 ## Pages
 
@@ -136,7 +136,7 @@ Rows: 1405 (245 pages, 1160 sections).
 | [docs/labtalk/non-profit-guide](https://x64base.com/docs/labtalk/non-profit-guide/) | maintained | dynamic | manual | 4 | labtalk/LABTALK_X64BASE_PRESENTATION_PLAN_v0.md |
 | [docs/labtalk/oregon-rain-forest/books](https://x64base.com/docs/labtalk/oregon-rain-forest/books/) | derived | dynamic | automatic | 7 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/BOOKS.md |
 | [docs/labtalk/oregon-rain-forest/build-boats-run-a-company](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/) | derived | dynamic | automatic | 23 | generator: site:scripts/sync-oregon-rain-forest.mjs; labtalk/lessons/student/build_boats_run_a_company_v0.md |
-| [docs/labtalk/oregon-rain-forest/build-sheets](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/) | derived | dynamic | automatic | 14 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/BUILD_SHEETS.md |
+| [docs/labtalk/oregon-rain-forest/build-sheets](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/) | derived | dynamic | automatic | 23 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/BUILD_SHEETS.md |
 | [docs/labtalk/oregon-rain-forest/names](https://x64base.com/docs/labtalk/oregon-rain-forest/names/) | derived | dynamic | automatic | 42 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/SAP_NAMES.md |
 | [docs/labtalk/oregon-rain-forest/people-and-pay](https://x64base.com/docs/labtalk/oregon-rain-forest/people-and-pay/) | derived | dynamic | automatic | 9 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/PEOPLE.md |
 | [docs/labtalk/oregon-rain-forest/what-should-we-charge](https://x64base.com/docs/labtalk/oregon-rain-forest/what-should-we-charge/) | derived | dynamic | automatic | 15 | generator: site:scripts/sync-oregon-rain-forest.mjs; labtalk/lessons/student/what_should_we_charge_v0.md |
@@ -1171,6 +1171,15 @@ inherited value is not repeated here.
 | [docs/labtalk/oregon-rain-forest/build-sheets -- 17 ft bay skiff, saltwater build (FG-BS17-S), Portland](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#17-ft-bay-skiff-saltwater-build-fg-bs17-s-portland) |  |  |  |  |
 | &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-sheets -- Bill of materials for one boat](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#bill-of-materials-for-one-boat-3) |  |  |  |  |
 | &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-sheets -- From Erg to Erg](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#from-erg-to-erg-3) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-sheets -- 18 ft jet sled, complete (FG-JS18), Portland](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#18-ft-jet-sled-complete-fg-js18-portland) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-sheets -- Bill of materials for one boat](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#bill-of-materials-for-one-boat-4) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-sheets -- From Erg to Erg](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#from-erg-to-erg-4) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-sheets -- 14 ft river double-ender, complete (FG-DE14), Medford](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#14-ft-river-double-ender-complete-fg-de14-medford) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-sheets -- Bill of materials for one boat](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#bill-of-materials-for-one-boat-5) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-sheets -- From Erg to Erg](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#from-erg-to-erg-5) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-sheets -- 20 ft surf dory, complete (FG-SD20), Medford](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#20-ft-surf-dory-complete-fg-sd20-medford) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-sheets -- Bill of materials for one boat](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#bill-of-materials-for-one-boat-6) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-sheets -- From Erg to Erg](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#from-erg-to-erg-6) |  |  |  |  |
 | [docs/labtalk/oregon-rain-forest/names -- PARTS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#parts) |  |  |  |  |
 | [docs/labtalk/oregon-rain-forest/names -- STOCK](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#stock) |  |  |  |  |
 | [docs/labtalk/oregon-rain-forest/names -- MOVES](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#moves) |  |  |  |  |
