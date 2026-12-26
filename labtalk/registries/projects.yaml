@@ -614,7 +614,7 @@ projects:
     name: DB_Converter
     kind: migration_project
     status: prototype
-    root: D:/code/ccode/Side Projects/DB_Converter
+    root: D:/dev/DB_Converter
     lanes: [dbf_to_sql, pydottalk, sqlite_sink, migration_smoke]
     docs:
       - README.md
