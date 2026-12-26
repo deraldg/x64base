@@ -313,3 +313,33 @@ SHARE_SO_FAR = 0.6
 OVERHEAD = 400_000 * SHARE_SO_FAR
 OPENING_CASH = 350_000.00
 OWNERS_PUT_IN = 250_000.00      # an estimate; the rest of the owners' share on January 1 is profit kept from earlier years
+
+# ---- what it costs to have a shop. All of it is our estimate, with no source (BOOKS_PLAN.md)
+# equipment: (what it is, cost center, what it was worth on January 1). It wears out evenly over the years below.
+EQUIPMENT = [
+    ("Plate shear and press brake", "Medford cutting", 55_000), ("Welders", "Medford welding", 42_000),
+    ("Coating booth", "Medford coating", 18_000), ("Forklift", "Medford warehouse", 22_000),
+    ("Delivery truck", "Medford warehouse", 35_000), ("Plate shear and press brake", "Portland cutting", 30_000),
+    ("Welders", "Portland welding", 28_000), ("Coating booth", "Portland coating", 10_000),
+    ("Forklift", "Portland warehouse", 20_000)]
+EQUIPMENT_YEARS = 10
+LOAN, LOAN_PERCENT, LOAN_MONTHS = 150_000.00, 8.0, 84       # the same payment every month, part interest and part paying back
+ERP_FEE = 2_000.00          # a month, to PSAP
+WARRANTY_PERCENT = 1.0      # of a boat's price, set aside when it is invoiced, for repairs later
+
+
+def loan_payments():
+    """Month by month: (interest, paid back)."""
+    rate, left, plan = LOAN_PERCENT / 1200, LOAN, []
+    payment = round(LOAN * rate / (1 - (1 + rate) ** -LOAN_MONTHS), 2)
+    for month in range(LOAN_MONTHS):
+        interest = round(left * rate, 2)
+        back = round(left if month == LOAN_MONTHS - 1 else payment - interest, 2)
+        left = round(left - back, 2)
+        plan.append((interest, back))
+    return plan
+
+
+def worn_off(worth, years, months):
+    """How much of a machine has worn off after this many months."""
+    return round(worth * min(months, years * 12) / (years * 12), 2)

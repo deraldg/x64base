@@ -74,6 +74,10 @@ PROFIT = {
     "Wages already counted in the boats": (["510000", "520000", "545000"], 1),
     "Rent, power, insurance": (["610000"], 1),
     "Parcel carrier": (["630000"], 1),
+    "Wear on equipment": (["640000"], 1),
+    "Set aside for warranty repairs": (["670000"], 1),
+    "ERP service (PSAP)": (["680000"], 1),
+    "Interest on the bank loan": (["650000"], 1),
 }
 INCOME = ["Sales", "Shipping paid by customers"]
 PEOPLE = ["Pay for hours worked", "Paid days off", "Payroll taxes and required insurance", "Health insurance"]
@@ -85,6 +89,7 @@ OWN = {
     "Unfinished boats": (["144000"], 1),
     "Finished boats and options": (["142000"], 1),
     "Goods to resell": (["143000"], 1),
+    "Equipment, less its wear": (["160000", "161000"], 1),
 }
 OWE = {
     "Owed to suppliers": (["211000"], -1),
@@ -92,6 +97,8 @@ OWE = {
     "Customer deposits on boats not delivered": (["212000"], -1),
     "Sales tax collected, not yet paid over": (["220000"], -1),
     "Payroll taxes and benefits owed": (["221000"], -1),
+    "Warranty repairs we may have to do": (["213000"], -1),
+    "Bank loan": (["230000"], -1),
 }
 OWNERS = {
     "What the owners put in": (["300000"], -1),
@@ -102,7 +109,8 @@ ALL_LINES = {**PROFIT, **OWN, **OWE, **OWNERS, **MOVES_ONLY}
 # where cash came from or went, by the account on the other side of the bank line
 CASH = {"From customers, deposits and online orders": ["212000"], "From customers, invoices": ["121000"],
         "To suppliers": ["211000"], "People: pay, taxes and benefits": ["620000", "621000", "622000", "623000", "221000"], "Rent, power, insurance": ["610000"],
-        "Parcel carrier": ["630000"], "Sales tax to the states": ["220000"]}
+        "Parcel carrier": ["630000"], "Sales tax to the states": ["220000"],
+        "ERP service (PSAP)": ["680000"], "Bank loan: interest and paying it back": ["650000", "230000"]}
 
 
 def usd(cents, brackets=True):
@@ -232,17 +240,18 @@ def page(b):
     losing = [months[m] for m in range(12) if monthly[m] < 0]
     out = [f"# Oregon Rain Forest LLC: the books for {b.year}", "",
            "Written by `scripts/orf_books.py` from the journal; do not edit by hand. The company is fictional, and every",
-           "price, wage and volume is an estimate. What is still missing from these books: `BOOKS_PLAN.md`.", "",
+           "price, wage and volume is an estimate. What is still missing from these books: `BOOKS_PLAN.md`. PSAP (PseudoSAP) is fictional too.",
+           "Not affiliated with or endorsed by SAP SE.", "",
            "**To see the entries behind any line:** `python -I scripts/orf_books.py --line \"Sales\"`, with the line's name.",
            "Dollars and cents. Brackets mean minus.", "",
            "## What the books say", "",
            f"- **To the people who work here:** pay, payroll taxes and benefits cost {dollars(wages)}, {100 * wages / sales:.0f} cents of each sales dollar.",
-           f"  After paying suppliers, landlords and carriers, {dollars(added)} was left to share: {100 * wages / added:.0f}% went to workers and {100 * profit / added:.0f}% to the owners.",
+           f"  After paying everyone else, {dollars(added)} was left to share: {100 * wages / added:.0f}% went to workers and {100 * profit / added:.0f}% to the owners.",
            "  Who they are, and how an hour becomes pay: `PEOPLE.md`.",
            f"- **To the owners and investors:** the company earned {dollars(profit)} on the {dollars(owners)} they had in it, {100 * profit / owners:.0f}%.",
-           "  That is too good: these books have no wear on equipment, no loan and no business tax yet.",
+           "  That is too good: there is no business tax yet, the owners still pay income tax on it themselves, and our customers never react to a price.",
            f"- **To whoever runs it:** the bank grew by {dollars(ends[-1] - start)}, {(ends[-1] - start) / profit:.1f} times the profit. The rest comes from",
-           "  using up stock, bills not paid yet, and sales and payroll taxes not paid over. It is not extra earnings.",
+           "  using up stock, bills and taxes not paid yet, and wear on equipment, which costs no cash. It is not extra earnings.",
            f"- **To customers and the states:** {dollars(owed_out)} of the cash is not ours. It is deposits on boats not delivered and sales tax.",
            f"  The states got {dollars(-sum(cash['Sales tax to the states']))} of sales tax in the year, each on its own due days.",
            f"- **Season:** {len(losing)} months lose money ({', '.join(losing)}). Spring has to carry them." if losing else "- **Season:** no month lost money.",
@@ -271,6 +280,9 @@ def page(b):
     block("We owe", OWE)
     block("The owners' share", OWNERS, [("Profit of the year", profit)])
     out += ["", "What we own equals what we owe plus the owners' share, on both days.", "",
+            f"The set-aside for warranty repairs is {co.WARRANTY_PERCENT:g}% of each boat's price. It only grows, because the data has no repairs yet.",
+            f"The bank loan was {dollars(b.value('Bank loan', b.opening))} at {co.LOAN_PERCENT:g}% a year. Paying it back is not a cost; only the interest is.",
+            "What the equipment is worth, the loan, the ERP fee and the warranty share are our estimates, with no source.", "",
             "## Where did the cash go? (cash by month)", "", "| | " + " | ".join(["Year", *months]) + " |", "|---|" + "---:|" * 13]
 
     def whole(cents):
@@ -281,7 +293,7 @@ def page(b):
         out.append(f"| {x} | " + " | ".join(map(whole, [sum(v), *v])) + " |")
     out.append("| **Cash at the end** | " + " | ".join(f"**{whole(v)}**" for v in [ends[-1], *ends]) + " |")
     out.append("| Profit, to compare | " + " | ".join(map(whole, [profit, *monthly])) + " |")
-    out += ["", "Whole dollars, so a column can be off by one or two. No business tax, loan or owner payment appears because none was made.", "",
+    out += ["", "Whole dollars, so a column can be off by one or two. No business tax or owner payment appears because none was made.", "",
             "### From profit to cash", "", "| | Amount |", "|---|---:|"]
     for name, v in b.bridge():
         if name != "Profit":        # cash comes in when we own less of a thing, or owe more

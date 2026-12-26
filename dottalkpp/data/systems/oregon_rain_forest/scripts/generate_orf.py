@@ -26,6 +26,8 @@ makes a boat late instead of stock going below zero.
   * labor is posted to the run, and each finished run settles its variance;
   * a run still open at a month end is put on the books as an unfinished boat, and taken off when it is done;
   * sales tax is paid over to each state when that state wants it;
+  * equipment wears out month by month, a bank loan is paid back with interest, PSAP gets its fee, and part of each
+    boat's price is set aside for warranty repairs;
   * pay comes from time cards and rates, twice a month (orf_pay.py).
 
 Fictional company. Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks
@@ -50,7 +52,7 @@ from orf_schema import ORDER, T, base  # noqa: E402  (also puts the bicycle scri
 from generate_s4style import (BKLAS, FIRST, INV_ACCT, LAST, STREETS, SLOC_FG, SLOC_RAW,  # noqa: E402
                               Ranges, Writer, d, money)
 
-GENERATOR_VERSION = "2.1"
+GENERATOR_VERSION = "2.2"
 BUKRS, KTOPL, KOKRS, WAERS = "1000", "ORF1", "A000", "USD"
 VKORG, SPART, EKORG = "1000", "00", "1000"
 DIRECT, ONLINE, WHOLESALE = "10", "20", "30"     # distribution channels
@@ -65,11 +67,15 @@ GL = {  # account: (group, balance sheet?, type, text)
     "142000": ("ASST", "X", "X", "Inventory boats and options"),
     "143000": ("ASST", "X", "X", "Inventory trading goods"),
     "144000": ("ASST", "X", "X", "Unfinished boats"),
+    "160000": ("ASST", "X", "X", "Equipment"),
+    "161000": ("ASST", "X", "X", "Equipment, worn off so far"),
     "212000": ("LIAB", "X", "X", "Customer deposits and prepayments"),
     "211000": ("LIAB", "X", "X", "Payables domestic (reconciliation)"),
     "219000": ("LIAB", "X", "X", "GR/IR clearing"),
     "220000": ("LIAB", "X", "X", "Sales tax payable"),
     "221000": ("LIAB", "X", "X", "Payroll taxes and benefits owed"),
+    "213000": ("LIAB", "X", "X", "Set aside for warranty repairs"),
+    "230000": ("LIAB", "X", "X", "Bank loan"),
     "300000": ("EQTY", "X", "X", "What the owners put in"),
     "301000": ("EQTY", "X", "X", "Profit kept from earlier years"),
     "400000": ("PL", None, "P", "Revenue product sales"),
@@ -86,6 +92,10 @@ GL = {  # account: (group, balance sheet?, type, text)
     "622000": ("PL", None, "P", "Health insurance"),
     "623000": ("PL", None, "P", "Paid days off"),
     "630000": ("PL", None, "P", "Parcel carrier"),
+    "640000": ("PL", None, "P", "Wear on equipment"),
+    "650000": ("PL", None, "P", "Interest on the loan"),
+    "670000": ("PL", None, "P", "Warranty repairs"),
+    "680000": ("PL", None, "P", "ERP service (PSAP)"),
     "940000": ("SECC", None, "S", "Labor charged to production runs"),
 }
 
@@ -483,13 +493,19 @@ def main() -> int:
         lines += [dict(acct=inv(m), amt=v, MATNR=m, WERKS=w, MSL=q) for (m, q), v in zip(opening, vals)]
     fi_doc("WA", y0, "FIMM0", 4990000001, "MKPF", mblnr,
            lines + [dict(acct="301000", amt=-money(sum(l["amt"] for l in lines)))])
+    center = {text: k for k, (text, *_x) in zip(kostl, co.COST_CENTERS)}
+    for i, (name, where, value_then) in enumerate(co.EQUIPMENT, 1):
+        W.add("EQUIPMENT", ITEM=f"EQ{i:04d}", NAME=name, COSTCENTER=center[where], FROM_DAY=d(y0), WORTH=float(value_then),
+              YEARS=co.EQUIPMENT_YEARS)
+    worth = money(sum(x[2] for x in co.EQUIPMENT))
     # Orders already on the books come with the deposits their customers have paid.
     moved_in = [o for o in book if o["erdat"] == y0 and o["ahead"]]
     owed = money(sum(o["ahead"] for o in moved_in))
     doc = fi_doc("SA", y0, "SA0", 100000000, "BKPF", "", [
         dict(acct="110000", amt=co.OPENING_CASH), dict(acct="300000", amt=-co.OWNERS_PUT_IN),
-        dict(acct="301000", amt=-money(co.OPENING_CASH - owed - co.OWNERS_PUT_IN)),
-        *(dict(acct="212000", amt=-o["ahead"], KUNNR=o["cust"]["kunnr"], KDAUF=o["vbeln"]) for o in moved_in)])
+        dict(acct="301000", amt=-money(co.OPENING_CASH + worth - co.LOAN - owed - co.OWNERS_PUT_IN)),
+        *(dict(acct="212000", amt=-o["ahead"], KUNNR=o["cust"]["kunnr"], KDAUF=o["vbeln"]) for o in moved_in),
+        dict(acct="160000", amt=worth), dict(acct="230000", amt=-co.LOAN)])
     for i, o in enumerate(moved_in, 4):
         o["paid_ahead"] = (doc, f"{i:06d}", str(year))
 
@@ -737,6 +753,14 @@ def main() -> int:
                        [dict(acct="121000", amt=o["gross"], KUNNR=kunnr, KDAUF=o["vbeln"])] + lines, belnr=vb)
         W.add("VBRK", VBELN=vb, FKART="F2", FKDAT=d(day), KUNRG=kunnr, NETWR=o["net"], MWSBK=o["tax"], WAERK=WAERS,
               BUKRS=BUKRS, BELNR=belnr)
+        lines = []
+        for _posnr, m, _qty, net in item_values(o):
+            if m in BOATS:
+                aside = money(net * co.WARRANTY_PERCENT / 100)
+                lines += [dict(acct="670000", amt=aside, MATNR=m, WERKS=o["plant"], KDAUF=o["vbeln"]),
+                          dict(acct="213000", amt=-aside, MATNR=m, WERKS=o["plant"], KDAUF=o["vbeln"])]
+        if lines:
+            fi_doc("SA", day, "SA", 100000001, "WARTY", vb, lines)
         open_items = [(gj, belnr, "000001")]
         if o["ahead"]:      # the deposit now pays part of the invoice, or all of it
             da = fi_doc("DA", day, "DA", 1600000001, "BKPF", "", [
@@ -773,8 +797,16 @@ def main() -> int:
             lines.append(dict(acct="610000", amt=money(over * co.OVERHEAD / 12 * rnd.uniform(0.9, 1.1)), RCNTR=k))
         if parcels[day.month]:
             lines.append(dict(acct="630000", amt=money(parcels[day.month] * co.PARCEL_COST), RCNTR=kostl[4]))
+        lines.append(dict(acct="680000", amt=co.ERP_FEE, RCNTR=center["Finance"]))
         lines.append(dict(acct="110000", amt=-money(sum(l["amt"] for l in lines))))
         fi_doc("SA", day, "SA", 100000001, "BKPF", "", lines)
+        interest, back = co.loan_payments()[day.month - 1]
+        fi_doc("SA", day, "SA", 100000001, "LOAN", f"{day:%Y-%m}", [
+            dict(acct="650000", amt=interest, RCNTR=center["Finance"]), dict(acct="230000", amt=back),
+            dict(acct="110000", amt=-money(interest + back))])
+        wear = [dict(acct="640000", amt=money(co.worn_off(x, co.EQUIPMENT_YEARS, day.month) - co.worn_off(x, co.EQUIPMENT_YEARS, day.month - 1)),
+                     RCNTR=center[where]) for _name, where, x in co.EQUIPMENT]
+        fi_doc("SA", day, "SA", 100000001, "WEAR", f"{day:%Y-%m}", wear + [dict(acct="161000", amt=-money(sum(l["amt"] for l in wear)))])
         count_unfinished(day)
         for state, (months, due) in co.TAX_RETURNS.items():
             if day.month % months == 0 and day.month < 12:      # what December closes is due next year

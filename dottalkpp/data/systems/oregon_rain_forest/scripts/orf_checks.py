@@ -85,6 +85,16 @@ OWN = [
      "AND a.BUDAT <= (SELECT value || '-12-31' FROM s4style_meta WHERE key = 'year') THEN a.HSL ELSE 0 END) COST "
      "FROM ACDOCA a JOIN AFPO f USING (AUFNR) GROUP BY a.AUFNR) "
      "WHERE ABS(KEPT + MOVED) > 0.004 OR ABS(KEPT - CASE WHEN WEMNG > 0 THEN 0 ELSE COST END) > 0.004"),
+    ("equipment: on the books at what it was worth, and worn off evenly since",
+     "SELECT (SELECT ABS(SUM(HSL) - (SELECT SUM(WORTH) FROM EQUIPMENT)) > 0.004 FROM ACDOCA WHERE RACCT = '0000160000') "
+     "+ (SELECT COUNT(*) FROM (SELECT COSTCENTER, SUM(WORTH / YEARS) W FROM EQUIPMENT GROUP BY 1) e LEFT JOIN (SELECT RCNTR, SUM(HSL) S "
+     "FROM ACDOCA WHERE RACCT = '0000640000' GROUP BY 1) a ON a.RCNTR = e.COSTCENTER WHERE ABS(COALESCE(a.S, 0) - e.W) > 0.004) "
+     "+ (SELECT ABS(SUM(HSL)) > 0.004 FROM ACDOCA WHERE RACCT IN ('0000161000', '0000640000'))"),
+    ("each boat invoice sets the warranty share of its boats aside, and nothing else does",
+     f"SELECT COUNT(*) FROM (SELECT v.VBELN, COALESCE(SUM(CASE WHEN m.MATKL = 'BOATS' THEN ROUND(r.NETWR * {co.WARRANTY_PERCENT} / 100, 2) END), 0) W "
+     f"FROM VBRK v JOIN VBRP r USING (VBELN) JOIN MARA m USING (MATNR) GROUP BY 1) i LEFT JOIN (SELECT SUBSTR(b.AWKEY, 1, 10) VBELN, "
+     f"-SUM(a.HSL) S FROM BKPF b JOIN ACDOCA a USING (BELNR, GJAHR) WHERE a.RACCT = '0000213000' GROUP BY 1) a USING (VBELN) "
+     f"WHERE ABS(COALESCE(a.S, 0) - i.W) > 0.0151"),
     ("labor posted = confirmed minutes x rate",
      f"SELECT COUNT(*) FROM AFRU c LEFT JOIN BKPF b ON b.AWTYP = 'AFRU' AND b.AWKEY = c.RUECK || b.GJAHR "
      f"LEFT JOIN ACDOCA a ON a.BELNR = b.BELNR AND a.GJAHR = b.GJAHR AND a.AUFNR = c.AUFNR "
@@ -345,6 +355,20 @@ def bad_tax_payments(conn):
     return bad + len(paid) + len({state for state, _m in owed} - set(co.TAX_RETURNS))
 
 
+def bad_loan_months(conn):
+    """Months whose interest is not the rate on what was still owed, or whose payment is not the agreed one."""
+    left, bad = co.LOAN, 0
+    rows = conn.execute("SELECT SUM(CASE WHEN a.RACCT = '0000650000' THEN a.HSL ELSE 0 END), SUM(CASE WHEN a.RACCT = '0000230000' "
+                        "THEN a.HSL ELSE 0 END) FROM BKPF b JOIN ACDOCA a USING (BELNR, GJAHR) WHERE b.AWTYP = 'LOAN' "
+                        "GROUP BY b.AWKEY ORDER BY b.AWKEY").fetchall()
+    payment = rows[0][0] + rows[0][1]
+    for interest, back in rows:
+        bad += abs(interest - left * co.LOAN_PERCENT / 1200) > 0.0051 or abs(interest + back - payment) > 0.004
+        left -= back
+    owed = -conn.execute("SELECT SUM(HSL) FROM ACDOCA WHERE RACCT = '0000230000'").fetchone()[0]
+    return bad + (len(rows) != 12) + (abs(owed - left) > 0.004)
+
+
 def cut_short(conn):
     """Texts longer than their field. The engine refuses the whole table for one of them, and SQLite does not."""
     bad = 0
@@ -373,6 +397,7 @@ def main() -> int:
     results.append(("no wholesale buyer's unpaid invoices ever pass the credit limit", over_the_limit(conn)))
     results.append(("wholesale invoices are paid on their terms, none later than that buyer's habit", bad_payment_days(conn)))
     results.append(("each state got its sales tax, in full and on time", bad_tax_payments(conn)))
+    results.append(("the loan: interest on what is still owed, the same payment each month", bad_loan_months(conn)))
     results += orf_payslip.checks(conn)
     results.append(("hull numbers have the federal twelve-character form", bad_hull_numbers(conn)))
     for name, n in results:

@@ -433,6 +433,29 @@ pay slip changed: only the journal and its accounts did. **Not yet run on Window
 **Credit.** Claude (Anthropic) in both threads: the books thread listed the gaps and named the accounts, and the design thread wrote the
 entries and checks and looked up the due dates. Derald asked for the books.
 
+## 17. What it costs to have a shop (2026-12-25, branch `claude/orf-books-shop-costs`)
+
+**Asked.** "we need the books". This is the second table of `BOOKS_PLAN.md`: costs that every real shop has and ours left out.
+**Decided.** All the numbers are estimates with no source, made by the books thread. The design thread added the list of machines and the loan's
+seven years.
+
+- *Equipment.* Nine items worth $260,000 on January 1, from the plate shears to the truck. They are in a table of our own, `EQUIPMENT`, because a shop needs to
+  know what it owns, where it stands and how long it will last. Each wears out evenly over 10 years, charged to the place that uses it. No cash moves.
+- *A bank loan.* $150,000 at 8%, paid back over seven years. Each month's $2,337.93 is part interest and part paying back. Only the interest is a cost.
+- *PSAP's fee.* $2,000 a month. The client had never paid its ERP service.
+- *Warranty.* When a boat is invoiced, 1% of its price is set aside for repairs that may come. The running loop does it too. The data
+  has no repairs yet, so the amount only grows.
+
+**What it shows.** Profit goes from $313,809 to $235,321. The bank still grew by $359,578. Cash and profit are different things: wear costs
+profit and no cash, and paying back a loan costs cash and no profit. Oregon's business tax, about $3,900, is the next thing missing.
+
+**Tested (Linux).** 79 checks on 13 random years, three of them new: equipment and its wear, the loan month by month, and the warranty share of each boat
+invoice. 20 of 20 checks of the books. 66 of 66 tests of the loop. x64base and SQLite agree on 49 of 49 questions about the company and
+40 of 40 about the books. No stock, order, boat or pay slip changed. **Not yet run on Windows.**
+
+**Credit.** Claude (Anthropic) in both threads: the books thread made the estimates and warned which entries are easy to get wrong, and the design
+thread wrote the table, entries and checks.
+
 ## Next
 
 The next area to move to our own names: parts and stock. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls

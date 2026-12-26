@@ -3,7 +3,7 @@
 They start as a copy, in memory, of the 55 tables in systems/s4style_erp/scripts/s4style_schema.py, so the bicycle
 version never changes. The owner decided (2026-12-25) that this company moves to our own plain names, one area at a
 time. Production has moved: its 13 S/4-style tables are taken out here and 7 of ours put in. People and pay are
-our own from the start, 8 tables. orf_sap_map.py says how
+our own from the start, 8 tables, and so is EQUIPMENT. orf_sap_map.py says how
 to read SAP's tables from ours.
 
 Fields added to the tables that still have SAP's names:
@@ -117,6 +117,12 @@ add_table("PAYLINES", "HR", "transaction", "PRIVATE: the lines of each pay slip"
     ("PAYRUN", "C8", "Pay run"), ("PERSON", "C6", "Person"), ("LINE", "I", "Line"),
     ("KIND", "C8", "A kind of time (TIMECARDS) or a rule (PAYRULES)"), ("HOURS", "N7.2", "Hours, on time lines", True),
     ("AMOUNT", "N11.2", "Dollars")], [(["PAYRUN"], "PAYRUNS", ["PAYRUN"]), (["PERSON"], "PEOPLE", ["PERSON"])])
+
+# ---- the books, in our own names. The rest of area 5 still has SAP's names.
+add_table("EQUIPMENT", "FI", "master", "The machines and vehicles the shop owns", ["ITEM"], [
+    ("ITEM", "C6", "Item"), ("NAME", "C40", "What it is"), ("COSTCENTER", "C10", "Cost center that uses it"),
+    ("FROM_DAY", "D", "Day it came on the books"), ("WORTH", "N11.2", "What it was worth that day"),
+    ("YEARS", "I", "Years it has left from that day")])
 
 add_table("TVTWT", "SD", "config", "Distribution channel names", ["SPRAS", "VTWEG"], [
     ("SPRAS", "C1", "Language"), ("VTWEG", "C2", "Distribution channel"), ("VTEXT", "C20", "Name")])
