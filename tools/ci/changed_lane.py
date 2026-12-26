@@ -45,7 +45,7 @@ FULL_BUILD_EVERY = timedelta(hours=24)
 
 SAFE = [
     # Documents and pictures. dottalkpp/ is left out on purpose: its .md files ship
-    # in the package. docs/ .txt is left out too: xwp_vectors_test reads one.
+    # in the package (one folder of it is at the end of this list). docs/ .txt is left out too: xwp_vectors_test reads one.
     re.compile(r"(docs|coordination|labtalk|selfdoc)/.+\.(md|mmd|png|jpg|jpeg|gif|svg)"),
     re.compile(r"[^/]+\.md"),
     # Queue rows and lane-number claims.
@@ -58,6 +58,14 @@ SAFE = [
     re.compile(r"tools/manualgen/manual_assembly_manifest\.yaml"),
     re.compile(r"docs/.+\.csv"),
     re.compile(r"labtalk/proofs/runs/.+\.txt"),
+    # The boat company, Oregon Rain Forest (owner "yes", 2026-12-25 PT): scripts, documents,
+    # pictures and reports that no build and no test reads. Its files do ship in the
+    # DEVELOPMENT package, but no job this rule can skip publishes that package: ci.yml
+    # uploads LEAN, and release.yml never asks this script. The folder names left out are the
+    # ones build_product_inventory.py refuses to package, which the package_manifest tests catch.
+    re.compile(r"dottalkpp/data/systems/oregon_rain_forest/"
+               r"(?!(?:.*/)?(?i:lmdb|og|scratch|tmp|[^/]*\.cdx\.d)/)"
+               r".+\.(css|html|jpg|json|md|png|ps1|py|svg|txt|woff2|yaml)"),
 ]
 # A name Windows cannot check out (a colon, a trailing dot, ...) must meet the Windows build.
 PLAIN_NAME = re.compile(r"[A-Za-z0-9._ /-]+")

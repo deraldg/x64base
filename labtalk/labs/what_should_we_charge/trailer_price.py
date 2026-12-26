@@ -54,11 +54,12 @@ def read_answers(db) -> dict:
 
     out = {}
     for name, material in (("trailer", TRAILER), ("boat", BOAT)):
-        out[name] = dict(sold=one("SELECT SUM(FKIMG) FROM VBRP WHERE MATNR = ?", material),
+        out[name] = dict(sold=one("SELECT SUM(l.QTY) FROM INVOICES i JOIN ORDER_LINES l ON l.SALESORDER = i.SALESORDER WHERE l.PART = ?", material),
                          sales=-journal("400000", material), cost=journal("500000", material))
-    # every profit-and-loss account; in the journal, income is negative
+    # every profit-and-loss account but Oregon's business tax (660000), which moves a little with the sales;
+    # in the journal, income is negative
     out["profit"] = -one("SELECT SUM(a.HSL) FROM ACDOCA a JOIN SKA1 s ON s.SAKNR = a.RACCT "
-                         "WHERE s.GLACCOUNT_TYPE IN ('P', 'S')")
+                         "WHERE s.GLACCOUNT_TYPE IN ('P', 'S') AND a.RACCT <> '0000660000'")
     return out
 
 
@@ -75,7 +76,7 @@ def main() -> int:
     for name, text in (("trailer", "drift boat trailers"), ("boat", "drift boats")):
         x = r[name]
         print(f"{text:20}{x['sold']:>6.0f}{x['sales']:>14,.2f}{x['cost']:>14,.2f}{x['sales'] - x['cost']:>14,.2f}")
-    print(f"Whole company, profit for the year: {r['profit']:,.2f}")
+    print(f"Whole company, profit before business tax: {r['profit']:,.2f}")
     return 0
 
 

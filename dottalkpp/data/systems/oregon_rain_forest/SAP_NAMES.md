@@ -5,7 +5,8 @@ Written by `scripts/orf_sap_map.py`. Do not edit by hand. Status: review-needed.
 Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks of SAP SE.
 
 Oregon Rain Forest stores its data under plain names, one area at a time. If you know SAP, or will work with it,
-this page says where each thing lives there. Production, parts and stock, and buying have moved. People and pay, and equipment, started under our names.
+this page says where each thing lives there. Production, parts and stock, buying, and customers and sales have moved.
+People and pay, and equipment, started under our names.
 The other tables still have SAP's names. SAP's names from PEOPLE down are from general
 knowledge and have not been checked against a source.
 
@@ -57,9 +58,8 @@ A part going on or off the shelf: SAP's material document.
 | PURCHASE | MATDOC.EBELN |
 | PURCH_LINE | MATDOC.EBELP |
 | RUN | MATDOC.AUFNR |
-| DELIVERY | MATDOC.VBELN_IM |
-| DELIV_LINE | MATDOC.VBELP_IM |
-| CUSTOMER | MATDOC.KUNNR |
+| SALESORDER | LIPS.VGBEL, through the delivery in MATDOC.VBELN_IM |
+| ORDERLINE | LIPS.VGPOS, through MATDOC.VBELP_IM |
 
 ## PLANTS
 
@@ -157,6 +157,113 @@ The lines of a bill, each for a line of a purchase: SAP's invoice items.
 | PURCH_LINE | RSEG.EBELP |
 | QTY | RSEG.MENGE |
 | AMOUNT | RSEG.WRBTR |
+
+## CHANNELS
+
+The ways we sell: SAP's distribution channels.
+
+| Our column | In SAP |
+|---|---|
+| CHANNEL | TVTWT.VTWEG: DIRECT is 10, ONLINE 20, WHOLESALE 30 |
+| NAME | TVTWT.VTEXT |
+| SHIPPING | KONP.KBETR, condition HD00 |
+
+## OUTLETS
+
+Where we sell: SAP's sales offices.
+
+| Our column | In SAP |
+|---|---|
+| OUTLET | TVKBT.VKBUR |
+| NAME | TVKBT.BEZEI |
+| CHANNEL | VBAK.VTWEG, chosen again on each order |
+
+## SALESTAX
+
+Sales tax by state: SAP's condition records for tax.
+
+| Our column | In SAP |
+|---|---|
+| STATE | KONH.VAKEY, after the country |
+| PERCENT | KONP.KBETR, condition MWST |
+| FROM_DAY | KONH.DATAB |
+
+## PRICES
+
+What one piece costs in a channel: SAP's condition records for price.
+
+| Our column | In SAP |
+|---|---|
+| CHANNEL | KONH.VAKEY, after the sales organization |
+| PART | KONH.VAKEY, at its end |
+| PRICE | KONP.KBETR, condition PR00 |
+| FROM_DAY | KONH.DATAB |
+
+## CUSTOMERS
+
+Who buys from us: SAP's business partner and customer, five tables.
+
+| Our column | In SAP |
+|---|---|
+| CUSTOMER | KNA1.KUNNR and BUT000.PARTNER |
+| NAME | KNA1.NAME1; BUT000 splits a person's into NAME_FIRST and NAME_LAST |
+| KIND | KNVV.KDGRP, customer group, and BUT000.BU_TYPE, person or company |
+| STREET | KNA1.STRAS |
+| CITY | KNA1.ORT01 |
+| STATE | KNA1.REGIO |
+| ZIP | KNA1.PSTLZ |
+| PAY_DAYS | KNVV.ZTERM and KNB1.ZTERM: 30 days is NT30, at once NT00 |
+| CREDITLIMIT | UKMBP_CMS_SGM.CREDIT_LIMIT |
+| ADDED | KNA1.ERDAT and BUT000.CRDAT |
+
+## ORDERS
+
+Who ordered, where, and the day they want it: SAP's sales order header.
+
+| Our column | In SAP |
+|---|---|
+| SALESORDER | VBAK.VBELN |
+| CUSTOMER | VBAK.KUNNR |
+| OUTLET | VBAK.VKBUR |
+| PLANT | VBAP.WERKS, on each line |
+| DAY | VBAK.ERDAT |
+| WANTED | VBAK.VDATU and VBEP.EDATU |
+| THEIR_NO | VBAK.BSTNK |
+| SHIPPING | in VBAP.NETWR of the first line; here on its own |
+| CREDIT | VBAK.CMGST: PASSED is A, BLOCKED B, RELEASED D |
+
+## ORDER_LINES
+
+The lines of an order: SAP's items and their schedule lines.
+
+| Our column | In SAP |
+|---|---|
+| SALESORDER | VBAP.VBELN |
+| LINE | VBAP.POSNR |
+| PART | VBAP.MATNR |
+| QTY | VBAP.KWMENG and VBEP.WMENG |
+| PRICE | VBAP.NETPR |
+| FOR_LINE | VBAP.UEPOS, higher-level item |
+
+## INVOICES
+
+What we ask a customer to pay, one for a whole order: SAP's billing document.
+
+| Our column | In SAP |
+|---|---|
+| INVOICE | VBRK.VBELN and VBRK.BELNR |
+| SALESORDER | VBRP.AUBEL, on each line |
+| DAY | VBRK.FKDAT |
+| TAX | VBRK.MWSBK |
+
+## HULLS
+
+The hull number of each boat we finish: SAP's serial numbers.
+
+| Our column | In SAP |
+|---|---|
+| HULL | OBJK.SERNR |
+| RUN | SER05.PPAUFNR, through OBJK.OBKNR |
 
 ## ERGS
 
@@ -380,5 +487,12 @@ The machines and vehicles the shop owns: SAP's fixed assets.
 | EKET.WEMNG, quantity received | The purchase line's moves of kind BOUGHT, added up |
 | EKPO.NETWR, RBKP.RMWWR, amounts | Quantity x price; the bill's lines added up |
 | MATDOC.LIFNR, the supplier | Follow the move to its purchase |
+| LIKP and LIPS, the delivery | The order's moves of kind SHIPPED |
+| VBFA, document flow | Moves and invoices name their order |
+| VBRP, the lines of an invoice | The lines of its order |
+| VBAP.NETWR, VBAK.NETWR, VBRK.NETWR, amounts | Quantity x price, added up, and the order's shipping |
+| VBAP.WERKS, LIPS.WERKS, the plant on each line | The order's plant |
+| VBAK.VTWEG, the channel | Follow the order to its outlet |
+| SER01, the delivery and customer of a hull number | Follow the hull to its run, and the run to its order |
 | MATDOC.MJAHR, the year | The year of the move's day |
 | MBEW.BKLAS, valuation class | The part's kind |

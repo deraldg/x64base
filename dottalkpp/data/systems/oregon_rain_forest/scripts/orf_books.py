@@ -40,8 +40,9 @@ CREATE TEMP VIEW accounts AS
 """
 # What the other departments' documents say, to compare with the journal. In cents, except where noted.
 DOCUMENTS = {
-    "invoiced": "SELECT ROUND(SUM(NETWR) * 100) FROM VBRK",
-    "sales tax charged": "SELECT ROUND(SUM(MWSBK) * 100) FROM VBRK",
+    "invoiced": "SELECT ROUND(SUM(S) * 100) FROM (SELECT SUM(l.QTY * l.PRICE) + o.SHIPPING S FROM INVOICES i JOIN ORDERS o USING (SALESORDER) "
+                "JOIN ORDER_LINES l USING (SALESORDER) GROUP BY i.INVOICE)",
+    "sales tax charged": "SELECT ROUND(SUM(TAX) * 100) FROM INVOICES",
     "supplier invoices": "SELECT ROUND(SUM(AMOUNT) * 100) FROM BILL_LINES",
     "received": "SELECT SUM(ROUND(100.0 * m.QTY * l.PRICE / l.PRICE_PER + 0.0001)) FROM MOVES m JOIN PURCH_LINES l "
                 "ON l.PURCHASE = m.PURCHASE AND l.LINE = m.PURCH_LINE",

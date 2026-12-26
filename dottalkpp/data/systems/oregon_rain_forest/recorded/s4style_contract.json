@@ -1,10 +1,10 @@
 {
   "source": "sqlite/s4style_erp.sqlite",
-  "source_sha256": "204d9535b4850db409471802d599559dadb350ae8af37f49c8c66b068861d75d",
+  "source_sha256": "b4bcfb9efeb6195aa871487ff9d3640e52404b9e3314fec222468fda19a49645",
   "generator": {
     "company": "Oregon Rain Forest LLC",
     "generator": "generate_orf.py",
-    "generator_version": "2.5",
+    "generator_version": "2.6",
     "seed": "1959",
     "sf": "1",
     "sqlite_version": "3.55.0",
@@ -49,116 +49,6 @@
       ],
       "lmdb_mapsize_mib": 8,
       "feed_sha256": "5deb5acffc95feb879e76513bc54e33298c1575e076eb5db4173d922f391f6d6"
-    },
-    "BUT000": {
-      "rows": 368,
-      "module": "BP",
-      "kind": "master",
-      "primary_key": [
-        "PARTNER"
-      ],
-      "foreign_keys": [],
-      "tags": [
-        "PARTNER"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "cd1003703e15a09fd11c80aa970e535f4f7bb111be07fc1ca3d89161f370588d"
-    },
-    "KNA1": {
-      "rows": 368,
-      "module": "SD",
-      "kind": "master",
-      "primary_key": [
-        "KUNNR"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "KUNNR"
-          ],
-          "parent": "BUT000",
-          "to": [
-            "PARTNER"
-          ]
-        }
-      ],
-      "tags": [
-        "KUNNR"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "60bdabcf21eea31bb85ec39e4e9251cd8ff49d8bf4e43a02e4ba0109dc2f54d0"
-    },
-    "KNB1": {
-      "rows": 368,
-      "module": "FI",
-      "kind": "master",
-      "primary_key": [
-        "KUNNR",
-        "BUKRS"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "KUNNR"
-          ],
-          "parent": "KNA1",
-          "to": [
-            "KUNNR"
-          ]
-        },
-        {
-          "from": [
-            "BUKRS"
-          ],
-          "parent": "T001",
-          "to": [
-            "BUKRS"
-          ]
-        }
-      ],
-      "tags": [
-        "KUNNR",
-        "BUKRS"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "2406d32f35311cdbda5cfc9fce2e22c807867696e16d804449845d58bbdfb480"
-    },
-    "KNVV": {
-      "rows": 376,
-      "module": "SD",
-      "kind": "master",
-      "primary_key": [
-        "KUNNR",
-        "VKORG",
-        "VTWEG",
-        "SPART"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "KUNNR"
-          ],
-          "parent": "KNA1",
-          "to": [
-            "KUNNR"
-          ]
-        },
-        {
-          "from": [
-            "VKORG"
-          ],
-          "parent": "TVKO",
-          "to": [
-            "VKORG"
-          ]
-        }
-      ],
-      "tags": [
-        "KUNNR",
-        "VKORG"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "50e46d7afb096ca262a29054919daa0cbd238c81a0682d4b0ca48a767b7ef897"
     },
     "SKA1": {
       "rows": 39,
@@ -254,306 +144,6 @@
       ],
       "lmdb_mapsize_mib": 8,
       "feed_sha256": "07d5ff1a11f7aa344255b46d441e8e322795d17f0a8a677e6f7fc96dd1b5a6b2"
-    },
-    "KONH": {
-      "rows": 39,
-      "module": "SD",
-      "kind": "master",
-      "primary_key": [
-        "KNUMH"
-      ],
-      "foreign_keys": [],
-      "tags": [
-        "KNUMH"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "9467330b0d02ac25fb32fd92ed0b672955b6f986d91347c6203108e88614e69d"
-    },
-    "KONP": {
-      "rows": 39,
-      "module": "SD",
-      "kind": "master",
-      "primary_key": [
-        "KNUMH",
-        "KOPOS"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "KNUMH"
-          ],
-          "parent": "KONH",
-          "to": [
-            "KNUMH"
-          ]
-        }
-      ],
-      "tags": [
-        "KNUMH"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "0868c7c018b5fa8810b97efe8b504434cf2f9c8b982fd212525cf8b17dfe5210"
-    },
-    "VBAK": {
-      "rows": 884,
-      "module": "SD",
-      "kind": "transaction",
-      "primary_key": [
-        "VBELN"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "KUNNR"
-          ],
-          "parent": "KNA1",
-          "to": [
-            "KUNNR"
-          ]
-        },
-        {
-          "from": [
-            "VKORG"
-          ],
-          "parent": "TVKO",
-          "to": [
-            "VKORG"
-          ]
-        }
-      ],
-      "tags": [
-        "VBELN",
-        "KUNNR",
-        "VKORG"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "6973548b866484362072b8b61550e331d556e07ca6fb3752b10900450216f35a"
-    },
-    "VBAP": {
-      "rows": 2024,
-      "module": "SD",
-      "kind": "transaction",
-      "primary_key": [
-        "VBELN",
-        "POSNR"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "VBELN"
-          ],
-          "parent": "VBAK",
-          "to": [
-            "VBELN"
-          ]
-        },
-        {
-          "from": [
-            "MATNR"
-          ],
-          "parent": "PARTS",
-          "to": [
-            "PART"
-          ]
-        },
-        {
-          "from": [
-            "WERKS"
-          ],
-          "parent": "PLANTS",
-          "to": [
-            "PLANT"
-          ]
-        }
-      ],
-      "tags": [
-        "VBELN",
-        "MATNR",
-        "WERKS"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "e6d9182ac4e957627190993965d4e502d872f19935ca7362abca5b7a0086afb5"
-    },
-    "VBEP": {
-      "rows": 2024,
-      "module": "SD",
-      "kind": "transaction",
-      "primary_key": [
-        "VBELN",
-        "POSNR",
-        "ETENR"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "VBELN",
-            "POSNR"
-          ],
-          "parent": "VBAP",
-          "to": [
-            "VBELN",
-            "POSNR"
-          ]
-        }
-      ],
-      "tags": [
-        "VBELN"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "b7890866e382a9d6ffd68bb0336521fa0345377dc83f07d7fca7cf8d5093c492"
-    },
-    "LIKP": {
-      "rows": 869,
-      "module": "LE",
-      "kind": "transaction",
-      "primary_key": [
-        "VBELN"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "KUNNR"
-          ],
-          "parent": "KNA1",
-          "to": [
-            "KUNNR"
-          ]
-        }
-      ],
-      "tags": [
-        "VBELN",
-        "KUNNR"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "5b37cb67050d7982e8f90b32ba419afa27ea90d547e5ec528b62ef62ce2c3d8f"
-    },
-    "LIPS": {
-      "rows": 1957,
-      "module": "LE",
-      "kind": "transaction",
-      "primary_key": [
-        "VBELN",
-        "POSNR"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "VBELN"
-          ],
-          "parent": "LIKP",
-          "to": [
-            "VBELN"
-          ]
-        },
-        {
-          "from": [
-            "VGBEL",
-            "VGPOS"
-          ],
-          "parent": "VBAP",
-          "to": [
-            "VBELN",
-            "POSNR"
-          ]
-        }
-      ],
-      "tags": [
-        "VBELN",
-        "VGBEL"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "91fc78851f5a03d2dd3b9400620a74b1c32766c6781eecdd7a48949d59b8feff"
-    },
-    "VBRK": {
-      "rows": 869,
-      "module": "SD",
-      "kind": "transaction",
-      "primary_key": [
-        "VBELN"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "KUNRG"
-          ],
-          "parent": "KNA1",
-          "to": [
-            "KUNNR"
-          ]
-        }
-      ],
-      "tags": [
-        "VBELN",
-        "KUNRG"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "cbbfcfca9b4cd2b1d8ef947400d8e63655a78dbca44b95d38148da69442db264"
-    },
-    "VBRP": {
-      "rows": 1957,
-      "module": "SD",
-      "kind": "transaction",
-      "primary_key": [
-        "VBELN",
-        "POSNR"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "VBELN"
-          ],
-          "parent": "VBRK",
-          "to": [
-            "VBELN"
-          ]
-        },
-        {
-          "from": [
-            "VGBEL",
-            "VGPOS"
-          ],
-          "parent": "LIPS",
-          "to": [
-            "VBELN",
-            "POSNR"
-          ]
-        },
-        {
-          "from": [
-            "AUBEL",
-            "AUPOS"
-          ],
-          "parent": "VBAP",
-          "to": [
-            "VBELN",
-            "POSNR"
-          ]
-        }
-      ],
-      "tags": [
-        "VBELN",
-        "VGBEL",
-        "AUBEL"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "5fd8b552cbd3dff054b8b37dbc88232762981bf358535d71ec3444af74b79dc4"
-    },
-    "VBFA": {
-      "rows": 5871,
-      "module": "SD",
-      "kind": "transaction",
-      "primary_key": [
-        "VBELV",
-        "POSNV",
-        "VBELN",
-        "POSNN"
-      ],
-      "foreign_keys": [],
-      "tags": [
-        "VBELV"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "39e39de2e7075b8430e700d206b2f12ec1b1f653945564063a66c3760373509d"
     },
     "BKPF": {
       "rows": 6973,
@@ -895,6 +485,236 @@
       "lmdb_mapsize_mib": 8,
       "feed_sha256": "caf69153843ec2b181e45875794e7d5716023a9249d4c07e5d7d36302bb8a098"
     },
+    "CHANNELS": {
+      "rows": 3,
+      "module": "SD",
+      "kind": "config",
+      "primary_key": [
+        "CHANNEL"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "CHANNEL"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "a3d4a7597d98905a43224fe50132d639943ad1717ad421ad5b2026f2f6158318"
+    },
+    "OUTLETS": {
+      "rows": 6,
+      "module": "SD",
+      "kind": "config",
+      "primary_key": [
+        "OUTLET"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "CHANNEL"
+          ],
+          "parent": "CHANNELS",
+          "to": [
+            "CHANNEL"
+          ]
+        }
+      ],
+      "tags": [
+        "OUTLET",
+        "CHANNEL"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "d7008dd238358852cf029151c2536abd01f7a080e347f5a243c576e740c5fc75"
+    },
+    "SALESTAX": {
+      "rows": 5,
+      "module": "SD",
+      "kind": "config",
+      "primary_key": [
+        "STATE"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "STATE"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "654b06d77328d23213d4e29f69bdc07ae5582e3c512ac2749f8db94d1e6c9f0b"
+    },
+    "PRICES": {
+      "rows": 33,
+      "module": "SD",
+      "kind": "master",
+      "primary_key": [
+        "CHANNEL",
+        "PART"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "CHANNEL"
+          ],
+          "parent": "CHANNELS",
+          "to": [
+            "CHANNEL"
+          ]
+        },
+        {
+          "from": [
+            "PART"
+          ],
+          "parent": "PARTS",
+          "to": [
+            "PART"
+          ]
+        }
+      ],
+      "tags": [
+        "CHANNEL",
+        "PART"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "dcd44cf023db58fbcaa27703f94b3df7aae9bf66f2662a7b53d26155dacf0478"
+    },
+    "CUSTOMERS": {
+      "rows": 368,
+      "module": "SD",
+      "kind": "master",
+      "primary_key": [
+        "CUSTOMER"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "STATE"
+          ],
+          "parent": "SALESTAX",
+          "to": [
+            "STATE"
+          ]
+        }
+      ],
+      "tags": [
+        "CUSTOMER",
+        "STATE"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "9a9ba6c985b3759cfd2ee2c044abb0194937a39c629c5c5a94c1ab5039c89dc1"
+    },
+    "ORDERS": {
+      "rows": 884,
+      "module": "SD",
+      "kind": "transaction",
+      "primary_key": [
+        "SALESORDER"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "CUSTOMER"
+          ],
+          "parent": "CUSTOMERS",
+          "to": [
+            "CUSTOMER"
+          ]
+        },
+        {
+          "from": [
+            "OUTLET"
+          ],
+          "parent": "OUTLETS",
+          "to": [
+            "OUTLET"
+          ]
+        },
+        {
+          "from": [
+            "PLANT"
+          ],
+          "parent": "PLANTS",
+          "to": [
+            "PLANT"
+          ]
+        }
+      ],
+      "tags": [
+        "SALESORDER",
+        "CUSTOMER",
+        "OUTLET",
+        "PLANT"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "7b728db37467012e7aaaef79f7a024883c86eb062094049d11000e113814443f"
+    },
+    "ORDER_LINES": {
+      "rows": 2024,
+      "module": "SD",
+      "kind": "transaction",
+      "primary_key": [
+        "SALESORDER",
+        "LINE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "SALESORDER"
+          ],
+          "parent": "ORDERS",
+          "to": [
+            "SALESORDER"
+          ]
+        },
+        {
+          "from": [
+            "PART"
+          ],
+          "parent": "PARTS",
+          "to": [
+            "PART"
+          ]
+        },
+        {
+          "from": [
+            "FOR_LINE",
+            "SALESORDER"
+          ],
+          "parent": "ORDER_LINES",
+          "to": [
+            "LINE",
+            "SALESORDER"
+          ]
+        }
+      ],
+      "tags": [
+        "SALESORDER",
+        "PART",
+        "FOR_LINE"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "bf9ee79660262fdecdfe3df73f3b6961a1a26365d9460baa611b4645d8ff3538"
+    },
+    "INVOICES": {
+      "rows": 869,
+      "module": "SD",
+      "kind": "transaction",
+      "primary_key": [
+        "INVOICE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "SALESORDER"
+          ],
+          "parent": "ORDERS",
+          "to": [
+            "SALESORDER"
+          ]
+        }
+      ],
+      "tags": [
+        "INVOICE",
+        "SALESORDER"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "7ca63826f83d3386ea86fd2af896897087fe1dd5a5def6a91adb1ddb9c732fe9"
+    },
     "ERGS": {
       "rows": 12,
       "module": "PP",
@@ -1041,10 +861,10 @@
             "SALESORDER",
             "ORDERLINE"
           ],
-          "parent": "VBAP",
+          "parent": "ORDER_LINES",
           "to": [
-            "VBELN",
-            "POSNR"
+            "SALESORDER",
+            "LINE"
           ]
         }
       ],
@@ -1054,7 +874,32 @@
         "SALESORDER"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "d4a1455b7930f64ebfbfa8f6e9e3b7b1210de737884bc86abcda06ef8bcd6c47"
+      "feed_sha256": "47727e9291e158de5bc6c4a62611e355f27d87581a5d953ff66d3748a0055cb3"
+    },
+    "HULLS": {
+      "rows": 195,
+      "module": "PP",
+      "kind": "transaction",
+      "primary_key": [
+        "HULL"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "RUN"
+          ],
+          "parent": "RUNS",
+          "to": [
+            "RUN"
+          ]
+        }
+      ],
+      "tags": [
+        "HULL",
+        "RUN"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "015751de0bd2411bc61da195c9cd093f288a9005e1273a47e0e37e87421ff1bc"
     },
     "RUN_STEPS": {
       "rows": 1349,
@@ -1158,13 +1003,13 @@
         },
         {
           "from": [
-            "DELIVERY",
-            "DELIV_LINE"
+            "SALESORDER",
+            "ORDERLINE"
           ],
-          "parent": "LIPS",
+          "parent": "ORDER_LINES",
           "to": [
-            "VBELN",
-            "POSNR"
+            "SALESORDER",
+            "LINE"
           ]
         }
       ],
@@ -1173,10 +1018,10 @@
         "PART",
         "RUN",
         "PURCHASE",
-        "DELIVERY"
+        "SALESORDER"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "b2ec38d9e188c49e499208334c4947e6c9b3ad091d5f1634d16a7ab80a53fa5e"
+      "feed_sha256": "1e2d086b3cbd101fa5e675c279e7c92312011fdc9adb301de86047e7abb9504b"
     },
     "PEOPLE": {
       "rows": 14,
@@ -1393,150 +1238,7 @@
       ],
       "lmdb_mapsize_mib": 8,
       "feed_sha256": "b80bdd12b7bf56899bb00de3e9d53976dd8ecc4acfcfb49e8bf8a14c118b7793"
-    },
-    "TVTWT": {
-      "rows": 3,
-      "module": "SD",
-      "kind": "config",
-      "primary_key": [
-        "SPRAS",
-        "VTWEG"
-      ],
-      "foreign_keys": [],
-      "tags": [
-        "SPRAS"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "4202e5cd295a77308192b28981bdb328aa4e39052adf2b8ba22aec2e9922bc73"
-    },
-    "TVKBT": {
-      "rows": 6,
-      "module": "SD",
-      "kind": "config",
-      "primary_key": [
-        "SPRAS",
-        "VKBUR"
-      ],
-      "foreign_keys": [],
-      "tags": [
-        "SPRAS"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "b3b0707188d46fc073d17e3c625b4621e16fd3036241a614f5cdda4e0580eb55"
-    },
-    "SER05": {
-      "rows": 195,
-      "module": "PP",
-      "kind": "transaction",
-      "primary_key": [
-        "OBKNR"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "PPAUFNR"
-          ],
-          "parent": "RUNS",
-          "to": [
-            "RUN"
-          ]
-        }
-      ],
-      "tags": [
-        "OBKNR",
-        "PPAUFNR"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "d11fb20a6e4d2a44c67c8459857e0e014c038a29a075644cd839a5b77a90ff38"
-    },
-    "SER01": {
-      "rows": 172,
-      "module": "LE",
-      "kind": "transaction",
-      "primary_key": [
-        "OBKNR"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "LIEF_NR",
-            "POSNR"
-          ],
-          "parent": "LIPS",
-          "to": [
-            "VBELN",
-            "POSNR"
-          ]
-        },
-        {
-          "from": [
-            "KUNDE"
-          ],
-          "parent": "KNA1",
-          "to": [
-            "KUNNR"
-          ]
-        }
-      ],
-      "tags": [
-        "OBKNR",
-        "LIEF_NR",
-        "KUNDE"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "f50103ab8194a94d3612b086256eabd81499f73e85b880f93c4723b6554f0cda"
-    },
-    "OBJK": {
-      "rows": 388,
-      "module": "PP",
-      "kind": "transaction",
-      "primary_key": [
-        "OBKNR",
-        "OBZAE"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "MATNR"
-          ],
-          "parent": "PARTS",
-          "to": [
-            "PART"
-          ]
-        }
-      ],
-      "tags": [
-        "OBKNR",
-        "MATNR"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "392f3856747c1564114d6f96e51f4a860b0da1a6a8613a5dbc65d7707ddd56b3"
-    },
-    "UKMBP_CMS_SGM": {
-      "rows": 19,
-      "module": "FI",
-      "kind": "master",
-      "primary_key": [
-        "PARTNER",
-        "CREDIT_SGMNT"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "PARTNER"
-          ],
-          "parent": "BUT000",
-          "to": [
-            "PARTNER"
-          ]
-        }
-      ],
-      "tags": [
-        "PARTNER"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "b096fa4c609c1ad6a4b0bc245759ea36fd44cc5d229f1b7b842bd697ea3573ac"
     }
   },
-  "feeds_sha256": "6ec72e57d587c2395188fdcc4d28a591ff7fca506b514d1030768dd16f07da9d"
+  "feeds_sha256": "fc4f12a848284eaac6fc9327da697a69d83d3da8f833ec47f1013fc1346ca90d"
 }

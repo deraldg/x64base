@@ -33,19 +33,16 @@ SCREENS = BUNDLE / "screens"
 DB = BUNDLE / "y2025" / "sqlite" / "s4style_erp.sqlite"
 
 VIEWS = """
-CREATE TEMP VIEW v_orders AS SELECT k.VBELN AS id, k.ERDAT AS ordered, k.VTWEG AS channel, t.BEZEI AS office, k.KUNNR AS customer,
-    k.VDATU AS wanted, k.NETWR AS net, k.CMGST AS credit FROM VBAK k JOIN TVKBT t ON t.VKBUR = k.VKBUR;
-CREATE TEMP VIEW v_order_lines AS SELECT VBELN AS id, POSNR AS line, MATNR AS part, WERKS AS plant, KWMENG AS qty, NETWR AS net FROM VBAP;
-CREATE TEMP VIEW v_customers AS SELECT KUNNR AS customer, NAME1 AS name, ORT01 AS town, REGIO AS state FROM KNA1;
-CREATE TEMP VIEW v_shipped AS SELECT DISTINCT l.VGBEL AS id, h.WADAT_IST AS day FROM LIPS l JOIN LIKP h ON h.VBELN = l.VBELN;
+CREATE TEMP VIEW v_order_lines AS SELECT l.SALESORDER AS id, l.LINE AS line, l.PART AS part, o.PLANT AS plant, l.QTY AS qty, l.QTY * l.PRICE AS net
+    FROM ORDER_LINES l JOIN ORDERS o ON o.SALESORDER = l.SALESORDER;
+CREATE TEMP VIEW v_orders AS SELECT o.SALESORDER AS id, o.DAY AS ordered, u.CHANNEL AS channel, u.NAME AS office, o.CUSTOMER AS customer, o.WANTED AS wanted,
+    o.SHIPPING + (SELECT SUM(QTY * PRICE) FROM ORDER_LINES l WHERE l.SALESORDER = o.SALESORDER) AS net, o.SHIPPING AS shipping, o.CREDIT AS credit FROM ORDERS o JOIN OUTLETS u ON u.OUTLET = o.OUTLET;
+CREATE TEMP VIEW v_customers AS SELECT CUSTOMER AS customer, NAME AS name, CITY AS town, STATE AS state, CREDITLIMIT AS most FROM CUSTOMERS;
+CREATE TEMP VIEW v_shipped AS SELECT DISTINCT SALESORDER AS id, DAY AS day FROM MOVES WHERE KIND = 'SHIPPED';
 CREATE TEMP VIEW v_deposits AS SELECT KDAUF AS id, BUDAT AS day, -HSL AS amount FROM ACDOCA
     WHERE RACCT = '0000212000' AND BLART IN ('DZ', 'SA');
 CREATE TEMP VIEW v_invoices AS SELECT KDAUF AS id, BUDAT AS day, HSL AS amount, AUGDT AS paid FROM ACDOCA
     WHERE RACCT = '0000121000' AND BLART = 'RV';
-CREATE TEMP VIEW v_hulls AS SELECT o.SERNR AS hull, m.PPAUFNR AS run, s.LIEF_NR AS delivery FROM SER05 m JOIN OBJK o ON o.OBKNR = m.OBKNR
-    LEFT JOIN OBJK p ON p.SERNR = o.SERNR AND p.TASER = 'SER01' LEFT JOIN SER01 s ON s.OBKNR = p.OBKNR;
-CREATE TEMP VIEW v_deliveries AS SELECT DISTINCT VBELN AS delivery, VGBEL AS id FROM LIPS;
-CREATE TEMP VIEW v_limits AS SELECT PARTNER AS customer, CREDIT_LIMIT AS most FROM UKMBP_CMS_SGM;
 """
 
 
@@ -79,7 +76,6 @@ def year_data(path):
 
     parts = {r["PART"]: dict(name=r["NAME"], kind=r["KIND"], family=r["FAMILY"], unit=r["UNIT"], lb=num(r["WEIGHT"])) for r in rows("SELECT * FROM PARTS")}
     customers = {r["customer"]: r for r in rows("SELECT * FROM v_customers")}
-    limits = {r["customer"]: num(r["most"]) for r in rows("SELECT * FROM v_limits")}
     lines, shipped, deposits, invoices = defaultdict(list), {}, {}, {}
     for r in rows("SELECT * FROM v_order_lines ORDER BY id, line"):
         lines[r["id"]].append([r["part"], num(r["qty"]), num(r["net"]), r["plant"]])
@@ -98,7 +94,7 @@ def year_data(path):
     for r in rows("SELECT * FROM v_orders ORDER BY id"):
         c = customers[r["customer"]]
         orders.append(dict(id=short(r["id"]), who=c["name"], town=f"{c['town']}, {c['state']}", ordered=day(r["ordered"]), office=r["office"],
-                           channel=r["channel"], wanted=day(r["wanted"]), net=num(r["net"]), credit=r["credit"], limit=limits.get(r["customer"]),
+                           channel=r["channel"], wanted=day(r["wanted"]), net=num(r["net"]), shipping=num(r["shipping"]), credit=r["credit"], limit=None if c["most"] is None else num(c["most"]),
                            lines=lines[r["id"]], left=shipped.get(r["id"]), deposit=deposits.get(r["id"]), invoice=invoices.get(r["id"])))
 
     boms = {r["BOM"]: r for r in rows("SELECT * FROM BOMS")}
@@ -120,15 +116,11 @@ def year_data(path):
         crew[r["RUN"]][r["STEP"]].append(r["PERSON"])
     for r in rows("SELECT RUN, STEP, MINUTES FROM RUN_STEPS WHERE DONE_DAY IS NOT NULL"):
         minutes[r["RUN"]][r["STEP"]] = num(r["MINUTES"])
-    hull = {r["run"]: r["hull"] for r in rows("SELECT * FROM v_hulls")}
-    of_delivery = {r["delivery"]: short(r["id"]) for r in rows("SELECT * FROM v_deliveries")}
-    hull_order = {r["run"]: of_delivery.get(r["delivery"]) for r in rows("SELECT * FROM v_hulls")}
+    hull = {r["RUN"]: r["HULL"] for r in rows("SELECT * FROM HULLS")}
     runs = []
     for r in rows("SELECT * FROM RUNS ORDER BY RUN"):
         k, n = r["RUN"], len(steps[r["BOM"]])
         order = short(r["SALESORDER"]) if r["SALESORDER"] else None
-        if hull_order.get(k) not in (None, order):
-            raise Problem(f"run {k} was made for order {order}, but its hull number went out on order {hull_order[k]}")
         runs.append(dict(id=short(k), bom=r["BOM"], qty=num(r["QTY"]), opened=day(r["OPENED"]), planned=day(r["START_DAY"]), due=day(r["DUE_DAY"]),
                          order=order, began=first.get(k), done=built.get(k), hull=hull.get(k),
                          crew=[crew[k].get(i, []) for i in range(1, n + 1)], minutes=[minutes[k].get(i) for i in range(1, n + 1)]))

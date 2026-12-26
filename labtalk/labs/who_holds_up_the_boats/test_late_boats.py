@@ -16,10 +16,9 @@ class LateBoats(unittest.TestCase):
             cls.queue = {(spots, extra): lb.welding_queue(db, spots, 8, extra) for spots in (1, 2) for extra in (0, 30)}
             # a boat order is one with a boat on it; this never looks at the runs
             cls.counted = {r[0] for r in db.execute(
-                "SELECT p.VBELN FROM VBAP p JOIN PARTS x ON x.PART = p.MATNR JOIN VBAK k ON k.VBELN = p.VBELN "
-                "JOIN LIPS i ON i.VGBEL = p.VBELN JOIN LIKP l ON l.VBELN = i.VBELN "
-                "WHERE x.FAMILY = 'BOATS' AND l.WADAT_IST > k.VDATU")}
-            cls.blocked = {r[0] for r in db.execute("SELECT VBELN FROM VBAK WHERE CMGST = 'D'")}
+                "SELECT l.SALESORDER FROM ORDER_LINES l JOIN PARTS p ON p.PART = l.PART JOIN ORDERS o ON o.SALESORDER = l.SALESORDER "
+                "JOIN MOVES m ON m.SALESORDER = l.SALESORDER WHERE p.FAMILY = 'BOATS' AND m.DAY > o.WANTED")}
+            cls.blocked = {r[0] for r in db.execute("SELECT SALESORDER FROM ORDERS WHERE CREDIT = 'RELEASED'")}
             # orders with a boat that was started on the very day a hull for it came off the welding floor
             cls.hull_came = {r[0] for r in db.execute(
                 "SELECT r.SALESORDER FROM RUNS r JOIN MOVES u ON u.RUN = r.RUN AND u.KIND = 'USED' AND u.PART LIKE '%-HULL' "
