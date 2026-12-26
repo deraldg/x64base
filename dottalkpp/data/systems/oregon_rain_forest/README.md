@@ -59,6 +59,7 @@ bags, first aid kits. It sells three ways:
 | Sales tax | By the customer's state, none in Oregon or Montana, none on wholesale. The other rates are round samples, not tax advice. Each state gets it on its own due days: Washington by the 25th and Idaho by the 20th of the next month, California after each quarter |
 | Unfinished boats | At a month end, the parts and hours in a run that is still open are something the company owns (`144000`). They come off when the run is done |
 | Owners' money | $250,000 the owners put in, which is an estimate, and apart from it the profit kept from earlier years |
+| Having a shop | Equipment worth $260,000 wears out over 10 years (`EQUIPMENT`). A $150,000 bank loan is paid back over 7. PSAP gets $2,000 a month. 1% of each boat's price is set aside for warranty repairs. All four are our estimates |
 
 The year runs forward from a counted opening stock. If a part is missing, the run waits, so a late
 delivery makes a boat late instead of stock going below zero. That gives the class a planning question.
@@ -132,12 +133,12 @@ tables or to none. One person at a time: the next numbers are read before a step
 | Script | Does |
 |---|---|
 | `orf_company.py` | The facts: parts, work steps, prices, seasons, suppliers, customers |
-| `orf_schema.py` | 42 of the bicycle version's 55 tables with 4 more fields, 15 tables of our own (production, people and pay), and 6 more |
+| `orf_schema.py` | 42 of the bicycle version's 55 tables with 4 more fields, 16 tables of our own (production, people and pay, equipment), and 6 more |
 | `generate_orf.py` | Runs the year and writes the SQLite file |
 | `orf_people.py` | The facts about people: jobs, skills, rates, vacations, and the 2025 tax rates with their sources |
 | `orf_pay.py` | Who did each step, the time cards, the pay slips and their journal entries |
 | `orf_payslip.py` | Shows a pay slip to someone who may see it, and who built a boat; writes `PEOPLE.md` |
-| `orf_checks.py` | 76 checks: 18 from the bicycle version (4 adapted), 46 for the boat builder and 12 for people and pay |
+| `orf_checks.py` | 79 checks: 18 from the bicycle version (4 adapted), 49 for the boat builder and 12 for people and pay |
 | `orf_loop.py`, `orf_loop_test.py` | Runs the company one step at a time, and the tests of that |
 | `orf_bom.py` | The BOM as an object: cost, weight, what to make and buy, where a part is used |
 | `orf_sap_map.py` | Reads SAP's production tables from ours, so checks written for SAP's names still run, and writes `SAP_NAMES.md` |
@@ -187,12 +188,12 @@ committed. The same seed gives the same rows: compare `feeds_sha256` in `y2025/s
 
 ## What was run
 
-On Linux (cloud container, GCC build of the engine), 2026-12-25: 76 of 76 checks, also with twelve other
-seeds; all 63 tables loaded; 49 of 49 SQLSEL answers about the company and 33 of 33 about the books match SQLite (`y2025/proofs`).
+On Linux (cloud container, GCC build of the engine), 2026-12-25: 79 of 79 checks, also with twelve other
+seeds; all 64 tables loaded; 49 of 49 SQLSEL answers about the company and 40 of 40 about the books match SQLite (`y2025/proofs`).
 The tables were built with their CDX and LMDB indexes. Rows and indexes together load in about a second.
 **Not yet run on Windows.** The bicycle version's 55 table fingerprints were rebuilt and are unchanged.
 
-The loop: 66 of 66 tests, with all 63 tables the same in x64base and SQLite after two boats.
+The loop: 66 of 66 tests, with all 64 tables the same in x64base and SQLite after two boats.
 
 ## Who found what
 

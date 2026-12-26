@@ -1,0 +1,10 @@
+{
+  "name": "x64base-xwp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "JavaScript client for x64base_sqld, the x64base SQL server (XWP protocol)",
+  "type": "module",
+  "exports": "./src/index.js",
+  "engines": { "node": ">=20.9" },
+  "scripts": { "test": "node --test" }
+}

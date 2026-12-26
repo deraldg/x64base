@@ -8,6 +8,7 @@ its menu. The launcher reads the row, so starting an app is:
     .\house_app.run.ps1 students        starts one
     .\house_app.run.ps1 students -Check says what is wrong with its row and menu
     .\house_app.run.ps1 students -Server 127.0.0.1:8766/students    through the SQL server
+    .\house_app.run.ps1 students -Web   its menu and tables in the browser, read-only (`gui/web/README.md`)
     dottalkpp/data/apps/start_house_app.sh students     the same on Linux (--check, --server)
 
 Both ways follow the same rules (`gui/uidef/uidef_rules.hpp`). What the server needs

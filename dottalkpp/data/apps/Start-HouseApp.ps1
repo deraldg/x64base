@@ -6,7 +6,7 @@
 # lane: AIF-120
 # owner: member.derald
 # status: candidate
-# entry: .\house_app.run.ps1 [<App_ID>] [-Check] [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]]
+# entry: .\house_app.run.ps1 [<App_ID>] [-Check] [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]] [-Web]
 # invoked_by: house_app.run.ps1 at the repo root; Start-CascadeApp.ps1 (the row named cascade)
 #
 # One row of HOUSE_Apps.dbf, beside this file, names the app, its database, its
@@ -46,6 +46,13 @@
 # student app) has nowhere else to keep them, so with a server on this computer
 # its copy is made, as without -Server, for the server to open; the first time,
 # the line for the server's sqld.json is printed. No other copy is made.
+#
+# Web page (-Web, DQ-0318; owner 2026-12-25): the app's menu and any of its tables in
+# the browser, read-only, from the Next.js page in gui\web. It reads through the same
+# server and login as -Server, which defaults to 127.0.0.1:8766/<App_ID> here, and
+# only this computer can open it (http://127.0.0.1:3020). Needs Node.js 20.9 or
+# later, and no built app program. The first start installs and builds the page. The window stays
+# with the page: Ctrl+C stops it.
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
@@ -55,7 +62,8 @@ param(
     [switch]$NoIndexBuild,
     [string]$Exe = '',
     [string]$Server = '',
-    [string]$Member = 'member.ai.cascadeapp'
+    [string]$Member = 'member.ai.cascadeapp',
+    [switch]$Web
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false   # the checker answers with its exit code
@@ -125,7 +133,10 @@ function Test-App([switch]$Quiet) {
 
 if ($Check) { exit (Test-App) }
 
-if ($Exe) {
+if ($Web) {
+    # Its rows come through the server, never from a program of the app's own.
+    if (-not $Server) { $Server = '127.0.0.1:8766/' + $row.App_ID }
+} elseif ($Exe) {
     if (-not (Test-Path -LiteralPath $Exe)) { throw "There is no program at -Exe $Exe" }
     $program = Get-Item -LiteralPath $Exe
 } else {
@@ -148,6 +159,59 @@ function Start-App([string]$RunDir, [string]$Where) {
     Write-Host "Console output: $log"
 }
 
+# The page in gui\web, as a server on this computer until Ctrl+C.
+function Start-Web {
+    if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'Start the web page from PowerShell 7 (pwsh).' }
+    $port = 3020
+    $url  = "http://127.0.0.1:$port"
+    $page = Join-Path $repo 'gui' 'web'
+    $next = Join-Path $page 'node_modules' 'next' 'dist' 'bin' 'next'
+    $node = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $node) { throw 'The web page needs Node.js 20.9 or later, from https://nodejs.org' }
+    $version = (& $node.Source --version).TrimStart('v')
+    if ([version]$version -lt [version]'20.9') { throw "The web page needs Node.js 20.9 or later; this is $version" }
+    function Test-Port {
+        $c = [Net.Sockets.TcpClient]::new()
+        try { $c.Connect('127.0.0.1', $port); return $true } catch { return $false } finally { $c.Dispose() }
+    }
+    if (Test-Port) { throw "Port $port is in use. If the page is already running, open $url or stop it with Ctrl+C in its window." }
+
+    # Written later than what it was made from, or there is nothing to do.
+    function Test-Fresh([string]$Made, $From) {
+        if (-not (Test-Path -LiteralPath $Made)) { return $false }
+        $when = (Get-Item -LiteralPath $Made -Force).LastWriteTime
+        return -not ($From | Where-Object { $_.LastWriteTime -gt $when })
+    }
+    $env:NEXT_TELEMETRY_DISABLED = '1'
+    Push-Location -LiteralPath $page
+    try {
+        if (-not (Test-Fresh (Join-Path 'node_modules' '.package-lock.json') (Get-Item -LiteralPath 'package-lock.json'))) {
+            Write-Host 'Installing what the page needs (Next.js and React)'
+            & $(if ($IsWindows) { 'npm.cmd' } else { 'npm' }) ci --no-audit --no-fund
+            if ($LASTEXITCODE -ne 0) { throw 'npm ci failed; its message is above.' }
+        }
+        $sources = @(Get-ChildItem -Path '*.*' -File) + @(Get-ChildItem -Path 'app', 'components', 'lib', (Join-Path $repo 'bindings' 'js' 'src') -Recurse -File)
+        if (-not (Test-Fresh (Join-Path '.next' 'BUILD_ID') $sources)) {
+            Write-Host 'Building the page'
+            & $node.Source $next build
+            if ($LASTEXITCODE -ne 0) { throw 'The page was not built; the reason is above.' }
+        }
+        $env:UIDEF_WEB_TITLE = $row.Title
+        $env:UIDEF_WEB_ABOUT = $row.About
+        $env:UIDEF_WEB_MENU  = $row.Menu
+        $running = Start-Process -FilePath $node.Source -ArgumentList "`"$next`"", 'start', '-H', '127.0.0.1', '-p', $port -NoNewWindow -PassThru
+        try {
+            for ($i = 0; $i -lt 100 -and -not $running.HasExited -and -not (Test-Port); ++$i) { Start-Sleep -Milliseconds 200 }
+            if ($running.HasExited) { throw 'The page did not start; the reason is above.' }
+            Write-Host "$($row.Title): $url (server $Server as $Member, read-only). Ctrl+C stops the page."
+            if ($IsWindows) { Start-Process $url }
+            $running.WaitForExit()
+        } finally {
+            if (-not $running.HasExited) { $running.Kill($true) }
+        }
+    } finally { Pop-Location }
+}
+
 function Start-Client {
     $tokenFile = Join-Path $env:LOCALAPPDATA ('x64base\bbs\tokens\' + $Member + '.token')
     if (-not (Test-Path -LiteralPath $tokenFile)) {
@@ -159,6 +223,7 @@ function Start-Client {
     $env:UIDEF_SERVER            = $Server
     $env:UIDEF_SERVER_MEMBER     = $Member
     $env:UIDEF_SERVER_TOKEN_FILE = $tokenFile
+    if ($Web) { Start-Web; return }
     $env:UIDEF_MENU = if (Test-Path -LiteralPath $menuCopy) { $menuCopy } else { $menuShipped }
     $null = Test-App -Quiet
     Start-App (Join-Path $appDir 'client') "Client mode: server $Server as $Member (no local tables opened)"
