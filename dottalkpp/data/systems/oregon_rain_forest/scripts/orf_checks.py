@@ -4,8 +4,9 @@
     python -I orf_checks.py <path>/s4style_erp.sqlite
 
 Runs the bicycle version's bookkeeping checks, then the boat builder's own. Exit 0 when all pass.
-Three bicycle checks are replaced: stock value has to use the price unit (dollars per 100 feet), a run
-that has not started yet has reserved parts but no issues, and each sales channel has its own prices.
+Four bicycle checks are replaced: stock value has to use the price unit (dollars per 100 feet), a run
+that has not started yet has reserved parts but no issues, a run between two steps has not made its boat yet,
+and each sales channel has its own prices.
 
 Production is stored in our own names. The bicycle checks, and those of ours written before the move, still ask
 for SAP's tables; orf_sap_map.py makes those from ours, in memory. So the same checks test the map too.
@@ -21,6 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import orf_bom  # noqa: E402
 import orf_company as co  # noqa: E402
+import orf_payslip  # noqa: E402
 import orf_sap_map  # noqa: E402
 import orf_schema  # noqa: E402  (also puts the bicycle scripts on the path)
 import s4style_checks  # noqa: E402
@@ -36,6 +38,9 @@ REPLACED = {
         "SELECT COUNT(*) FROM RESB r LEFT JOIN (SELECT AUFNR, MATNR, SUM(MENGE) Q FROM MATDOC WHERE BWART = '261' "
         "GROUP BY 1, 2) m USING (AUFNR, MATNR) WHERE ABS(r.ENMNG - COALESCE(m.Q, 0)) > 0.0005 "
         "OR r.ENMNG NOT IN (0, r.BDMNG)",
+    "order receipts = confirmed yield of the last operation":
+        "SELECT COUNT(*) FROM AFPO f WHERE f.WEMNG <> COALESCE((SELECT s.GOOD FROM RUN_STEPS s WHERE s.RUN = f.AUFNR "
+        "ORDER BY s.STEP DESC LIMIT 1), 0)",
     "every order item has one price condition (PR00)":
         "SELECT COUNT(*) FROM VBAP p JOIN VBAK k USING (VBELN) WHERE (SELECT COUNT(*) FROM KONH h JOIN KONP c "
         "USING (KNUMH) WHERE h.KSCHL = 'PR00' AND h.VAKEY = k.VKORG || k.VTWEG || p.MATNR AND c.KBETR = p.NETPR) <> 1",
@@ -207,7 +212,8 @@ def wrong_costs(conn):
 def orphans(conn):
     """Rows of the tables with our own names that point at something that is not there."""
     bad = 0
-    for table in ("ERGS", "BOMS", "BOM_STEPS", "BOM_LINES", "RUNS", "RUN_STEPS", "RUN_PARTS"):
+    for table in ("ERGS", "BOMS", "BOM_STEPS", "BOM_LINES", "RUNS", "RUN_STEPS", "RUN_PARTS", "PEOPLE", "SKILLS",
+                  "RUN_CREW", "TIMECARDS", "PAYRATES", "PAYLINES"):
         for cols, parent, keys in orf_schema.T[table]["fks"]:
             on = " AND ".join(f"p.{k} = t.{c}" for c, k in zip(cols, keys))
             bad += conn.execute(f"SELECT COUNT(*) FROM {table} t WHERE t.{cols[0]} IS NOT NULL "
@@ -333,13 +339,14 @@ def main() -> int:
     results.append(("everything in the production tables points at something that is there", orphans(conn)))
     results.append(("no BOM needs itself", loops := circles(conn)))
     results.append(("each BOM's cost, worked out from bought parts and labor, is its standard cost", loops or wrong_costs(conn)))
-    results.append(("the map to SAP names every production column", sum(
+    results.append(("the map to SAP names every column of our own tables", sum(
         set(columns) != {c[0] for c in orf_schema.T[table]["cols"]} for table, (_holds, columns) in orf_sap_map.NAMES.items())))
     results.append(("boats wanted per month follow each boat's season table", season_misses(conn)))
     results.append(("every text fits its field", cut_short(conn)))
     results.append(("credit passed or stopped each wholesale order as its documents say", bad_credit_answers(conn)))
     results.append(("no wholesale buyer's unpaid invoices ever pass the credit limit", over_the_limit(conn)))
     results.append(("wholesale invoices are paid on their terms, none later than that buyer's habit", bad_payment_days(conn)))
+    results += orf_payslip.checks(conn)
     results.append(("hull numbers have the federal twelve-character form", bad_hull_numbers(conn)))
     for name, n in results:
         print(f"{'PASS' if n == 0 else 'FAIL'}  {name}  ({n})")
@@ -372,7 +379,7 @@ def main() -> int:
         ("fullest Ergs, busiest month (weekdays, holidays not taken off)", busiest(conn)),
         ("revenue", one(bal.format("-", "400000"))), ("cost of goods sold", one(bal.format("", "500000"))),
         ("salaries, wages, overhead", one("SELECT ROUND(SUM(HSL), 2) FROM ACDOCA WHERE RACCT IN "
-                                          "('0000610000', '0000620000')")),
+                                          "('0000610000', '0000620000', '0000621000', '0000622000', '0000623000')")),
         ("deposits owed to customers at year end", one(bal.format("-", "212000"))),
         ("orders by sales office", ", ".join(f"{t} {n}" for t, n in conn.execute(
             "SELECT t.BEZEI, COUNT(*) FROM VBAK k JOIN TVKBT t USING (VKBUR) GROUP BY t.VKBUR"))),

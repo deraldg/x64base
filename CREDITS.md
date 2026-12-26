@@ -15,7 +15,7 @@ Recording influence honestly costs nothing and keeps the record true.
 
 ## Maintainer / owner
 
-**Derald Grimwood** (`member.derald`) -- owner, architect, sole committer. Authority for every change
+**Derald Grimwood** (`member.derald`) -- architect, designer, owner and maintainer; sole committer. Authority for every change
 in this repository rests here. The conversational surface of the system (the AI-BBS lane, AIF-052..057:
 `BBS CHAT`, The Lounge, the guestbook, and ultimately `board.worklog`) is Derald's idea and work.
 

@@ -2,7 +2,8 @@
 
 They start as a copy, in memory, of the 55 tables in systems/s4style_erp/scripts/s4style_schema.py, so the bicycle
 version never changes. The owner decided (2026-12-25) that this company moves to our own plain names, one area at a
-time. Production has moved: its 13 S/4-style tables are taken out here and 7 of ours put in. orf_sap_map.py says how
+time. Production has moved: its 13 S/4-style tables are taken out here and 7 of ours put in. People and pay are
+our own from the start, 8 tables. orf_sap_map.py says how
 to read SAP's tables from ours.
 
 Fields added to the tables that still have SAP's names:
@@ -84,6 +85,38 @@ add_table("RUN_STEPS", "PP", "transaction", "The steps of a run; the reported co
 add_table("RUN_PARTS", "PP", "transaction", "The parts set aside for a run", ["RUN", "LINE"], [
     ("RUN", "C12", "Run"), ("LINE", "I", "Line"), ("PART", "C40", "Part"), ("QTY", "N15.3", "Quantity needed, with offcuts"),
     ("STEP", "I", "Step that takes it in")], [(["RUN"], "RUNS", ["RUN"]), (["PART"], "MARA", ["MATNR"])])
+
+# ---- people and pay, in our own names. Who may read which: PEOPLE.md
+add_table("PEOPLE", "HR", "master", "People: everyone who works here", ["PERSON"], [
+    ("PERSON", "C6", "Person"), ("NAME", "C40", "Name"), ("JOB", "C40", "Job"), ("TEAM", "C6", "OFFICE or FLOOR"),
+    ("PLANT", "C4", "Plant; empty for the Bend office", True), ("COSTCENTER", "C10", "Home cost center"),
+    ("BOSS", "C6", "Who they report to", True), ("FIRST_DAY", "D", "First day"),
+    ("LAST_DAY", "D", "Last day; empty for people who stay", True)], [(["BOSS"], "PEOPLE", ["PERSON"])])
+add_table("SKILLS", "HR", "master", "The kinds of Erg a person is trained for", ["PERSON", "KIND"], [
+    ("PERSON", "C6", "Person"), ("KIND", "C8", "Kind of work, as in ERGS"), ("SIGNED_OFF", "D", "Day they were signed off")],
+    [(["PERSON"], "PEOPLE", ["PERSON"])])
+add_table("RUN_CREW", "HR", "transaction", "Who did each step of a run", ["RUN", "STEP"], [
+    ("RUN", "C12", "Run"), ("STEP", "I", "Step"), ("PERSON", "C6", "Person")],
+    [(["RUN", "STEP"], "RUN_STEPS", ["RUN", "STEP"]), (["PERSON"], "PEOPLE", ["PERSON"])])
+add_table("TIMECARDS", "HR", "transaction", "Hours by person, day and kind of time", ["PERSON", "DAY", "KIND"], [
+    ("PERSON", "C6", "Person"), ("DAY", "D", "Day"), ("KIND", "C8", "WORK, EXTRA, HOLIDAY, VACATION or SICK"),
+    ("HOURS", "N5.2", "Hours")], [(["PERSON"], "PEOPLE", ["PERSON"])])
+add_table("PAYRATES", "HR", "master", "PRIVATE: what a person is paid, and their tax choices, from a day on", ["PERSON", "FROM_DAY"], [
+    ("PERSON", "C6", "Person"), ("FROM_DAY", "D", "First day it counts"), ("PER", "C4", "HOUR or YEAR"),
+    ("RATE", "N11.2", "Dollars"), ("FILING", "C8", "Tax filing: SINGLE or MARRIED"), ("ALLOWANCES", "I", "Oregon allowances")],
+    [(["PERSON"], "PEOPLE", ["PERSON"])])
+add_table("PAYRULES", "HR", "config", "Taxes and insurance on pay: the rate, who pays, and the source", ["RULE"], [
+    ("RULE", "C8", "Rule"), ("NAME", "C40", "Name"), ("PAID_BY", "C8", "PERSON (held back) or COMPANY (on top)"),
+    ("PER", "C8", "PAY percent, HOUR or MONTH dollars, TABLE formula"), ("RATE", "N9.4", "Rate"),
+    ("CEILING", "N11.2", "Pay a year it stops at", True), ("APPLIES_TO", "C8", "Who it covers"),
+    ("ACCOUNT", "C10", "Account it goes to"), ("SOURCE", "C80", "Where the rate comes from")])
+add_table("PAYRUNS", "HR", "transaction", "Pay runs: twice a month, everyone at once", ["PAYRUN"], [
+    ("PAYRUN", "C8", "Pay run"), ("FIRST_DAY", "D", "First day it pays for"), ("LAST_DAY", "D", "Last day it pays for"),
+    ("PAY_DAY", "D", "Day the money goes out")])
+add_table("PAYLINES", "HR", "transaction", "PRIVATE: the lines of each pay slip", ["PAYRUN", "PERSON", "LINE"], [
+    ("PAYRUN", "C8", "Pay run"), ("PERSON", "C6", "Person"), ("LINE", "I", "Line"),
+    ("KIND", "C8", "A kind of time (TIMECARDS) or a rule (PAYRULES)"), ("HOURS", "N7.2", "Hours, on time lines", True),
+    ("AMOUNT", "N11.2", "Dollars")], [(["PAYRUN"], "PAYRUNS", ["PAYRUN"]), (["PERSON"], "PEOPLE", ["PERSON"])])
 
 add_table("TVTWT", "SD", "config", "Distribution channel names", ["SPRAS", "VTWEG"], [
     ("SPRAS", "C1", "Language"), ("VTWEG", "C2", "Distribution channel"), ("VTEXT", "C20", "Name")])

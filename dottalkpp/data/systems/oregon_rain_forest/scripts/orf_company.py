@@ -42,8 +42,9 @@ HULLS = [line["hull"] for line in LINES.values()]
 OPTIONS = list(dict.fromkeys(m for line in LINES.values() for m in line["options"]))
 
 # material: (type, group, unit, weight lb, text, supplier, standard price, price unit, order lot)
+#   Purchase costs are estimates. Shops do not publish what they pay: motors, trailers and the anchor are about 20% off real list prices.
 BOUGHT = {
-    "RM-AL-PLATE":   ("ROH", "ALUMINUM", "LB", 1.0, "Aluminum plate and sheet, hull", "OSTRELL", 3.40, 1, 500),
+    "RM-AL-PLATE":   ("ROH", "ALUMINUM", "LB", 1.0, "5052 aluminum plate, hull", "OSTRELL", 3.40, 1, 500),
     "RM-AL-SHEET":   ("ROH", "ALUMINUM", "LB", 1.0, "Aluminum sheet, seats", "OSTRELL", 3.30, 1, 100),
     "RM-AL-DIAMOND": ("ROH", "ALUMINUM", "LB", 1.0, "Aluminum diamond plate, floor", "OSTRELL", 3.60, 1, 100),
     "RM-RAIL-GUN":   ("ROH", "ALUMINUM", "FT", 0.9, "Gunwale rail", "OSTRELL", 4.10, 1, 100),
@@ -64,7 +65,7 @@ BOUGHT = {
     "RM-COATING":    ("ROH", "FITTINGS", "GLL", 10.0, "Interior coating", "TAMREL", 62.00, 1, 5),
     "RM-PULLEY":     ("ROH", "FITTINGS", "EA", 0.5, "Anchor pulley", "TAMREL", 14.00, 1, 15),
     "RM-ANCHOR-LINE": ("ROH", "FITTINGS", "FT", 0.05, "Anchor line", "TAMREL", 55.00, 100, 300),
-    "RM-ANCHOR":     ("ROH", "FITTINGS", "EA", 30.0, "Anchor, 30 lb", "TAMREL", 62.00, 1, 5),
+    "RM-ANCHOR":     ("ROH", "FITTINGS", "EA", 30.0, "Anchor, 30 lb", "TAMREL", 95.00, 1, 5),
     "RM-CLEAT":      ("ROH", "FITTINGS", "EA", 0.8, "Release cleat", "TAMREL", 34.00, 1, 5),
     "RM-ANCHOR-ARM": ("ROH", "FITTINGS", "EA", 4.0, "Anchor arm", "TAMREL", 30.00, 1, 5),
     OARS:            ("HAWA", "OPTIONS", "EA", 24.0, "Oar set, two and a spare", "TAMREL", 390.00, 1, 5),
@@ -84,11 +85,11 @@ BOUGHT = {
     "RM-CONN-SEAL":  ("ROH", "FITTINGS", "EA", 0.8, "Sealed connector set", "TAMREL", 60.00, 1, 5),
     FISH_BOX:        ("HAWA", "OPTIONS", "EA", 22.0, "Fish box", "TAMREL", 210.00, 1, 4),
     CRAB_PULLER:     ("HAWA", "OPTIONS", "EA", 28.0, "Crab pot puller", "TAMREL", 430.00, 1, 3),
-    LAKE_MOTOR:      ("HAWA", "MOTORS", "EA", 85.0, "Outboard motor, 9.9 hp", "WEXMERE", 3250.00, 1, 2),
-    SKIFF_MOTOR:     ("HAWA", "MOTORS", "EA", 260.0, "Outboard motor, 60 hp", "WEXMERE", 8600.00, 1, 2),
+    LAKE_MOTOR:      ("HAWA", "MOTORS", "EA", 85.0, "Outboard motor, 9.9 hp", "WEXMERE", 2800.00, 1, 2),
+    SKIFF_MOTOR:     ("HAWA", "MOTORS", "EA", 260.0, "Outboard motor, 60 hp", "WEXMERE", 7700.00, 1, 2),
     DRIFT_TRAILER:   ("HAWA", "TRAILERS", "EA", 480.0, "Drift boat trailer", "QUENNOCK", 2400.00, 1, 2),
     LAKE_TRAILER:    ("HAWA", "TRAILERS", "EA", 310.0, "Lake boat trailer", "QUENNOCK", 1600.00, 1, 2),
-    SKIFF_TRAILER:   ("HAWA", "TRAILERS", "EA", 620.0, "Bay skiff trailer", "QUENNOCK", 3050.00, 1, 2),
+    SKIFF_TRAILER:   ("HAWA", "TRAILERS", "EA", 620.0, "Bay skiff trailer", "QUENNOCK", 2450.00, 1, 2),
 }
 
 # made by us: (type, group, weight lb, text, days in the shop, parts, work steps)
@@ -148,11 +149,11 @@ MADE_AT[FRESH_KIT] = [MEDFORD, PORTLAND]
 SENT_TO_PORTLAND = [BENCH, BOX_SEAT]
 TRUCK_COVER = 24            # days of Portland's needs the weekly truck keeps on its shelf
 
-# List prices. The drift boat and its trailer were checked against real price lists; the rest are guesses.
-# The story: docs/maintenance/lanes/pseudo_sap_erp/PSEUDO_SAP_BUILD_HISTORY_V1.md, section 9.
-PRICES = {DRIFT: 6400.00, LAKE: 5900.00, SKIFF_FRESH: 14500.00, SKIFF_SALT: 14850.00,
-          LAKE_MOTOR: 3900.00, SKIFF_MOTOR: 10300.00, DRIFT_TRAILER: 3000.00, LAKE_TRAILER: 2000.00, SKIFF_TRAILER: 3800.00,
-          ANCHOR: 480.00, BOX_SEAT: 520.00, OARS: 640.00, FISH_BOX: 340.00, CRAB_PULLER: 690.00,
+# List prices. Boats, motors, the drift boat's and skiff's trailers and the anchor system were compared with real ones; the
+# rest are guesses. Real sellers, links, and who found them: PSEUDO_SAP_BUILD_HISTORY_V1.md, sections 9 and 15.
+PRICES = {DRIFT: 6400.00, LAKE: 7000.00, SKIFF_FRESH: 17500.00, SKIFF_SALT: 17850.00,
+          LAKE_MOTOR: 3400.00, SKIFF_MOTOR: 9300.00, DRIFT_TRAILER: 3000.00, LAKE_TRAILER: 2000.00, SKIFF_TRAILER: 3000.00,
+          ANCHOR: 700.00, BOX_SEAT: 520.00, OARS: 640.00, FISH_BOX: 340.00, CRAB_PULLER: 690.00,
           "TG-VEST": 64.00, "TG-BOTTLE": 26.00, "TG-CANTEEN": 17.00, "TG-DRY-BAG": 32.00, "TG-FIRST-AID": 39.00}
 # Trading goods, bought and resold as they are: (chance a boat order adds some, how many per boat, pieces a counter sale takes)
 GEAR = {"TG-VEST": (0.6, 3, 2), "TG-BOTTLE": (0.35, 2, 2), "TG-CANTEEN": (0.2, 2, 1), "TG-DRY-BAG": (0.3, 1, 1),
@@ -201,10 +202,10 @@ TRADE_KINDS = {
 # name: (kind, city, state, postal code, terms, credit limit, most days late). The river guides who already buy
 # direct also have a wholesale account, with GUIDE_TRADE as their terms.
 TRADE_BUYERS = {
-    "Brackwell Marina": ("marina", "Coos Bay", "OR", "97420", "NT30", 45_000, 4),
-    "Sorrelby Boat Center": ("marina", "Portland", "OR", "97217", "NT45", 60_000, 6),
-    "Tarnmere Boats and Motors": ("marina", "Klamath Falls", "OR", "97601", "NT30", 40_000, 25),
-    "Holvane Lake Marina": ("marina", "Vancouver", "WA", "98660", "NT45", 40_000, 10),
+    "Brackwell Marina": ("marina", "Coos Bay", "OR", "97420", "NT30", 54_000, 4),
+    "Sorrelby Boat Center": ("marina", "Portland", "OR", "97217", "NT45", 72_000, 6),
+    "Tarnmere Boats and Motors": ("marina", "Klamath Falls", "OR", "97601", "NT30", 48_000, 25),
+    "Holvane Lake Marina": ("marina", "Vancouver", "WA", "98660", "NT45", 48_000, 10),
     "Caddisfen Fly Shop": ("shop", "Maupin", "OR", "97037", "NT30", 2_500, 3),
     "Rifflemoor Tackle": ("shop", "Roseburg", "OR", "97470", "NT30", 2_000, 20),
     "Spinnerlow Outdoors": ("shop", "Boise", "ID", "83702", "NT30", 2_500, 8),
@@ -240,17 +241,17 @@ MORE_LAST = ["Abbott", "Barlow", "Crane", "Dunn", "Ellis", "Frost", "Greer", "Ho
 # Sales tax by the customer's state. Oregon and Montana have none. The others are round sample rates, not tax advice.
 TAX_PERCENT = {"OR": 0.0, "WA": 9.0, "ID": 6.0, "CA": 8.0, "MT": 0.0}
 
-# cost center: (text, who answers for it, plant if it is in one, share of support salaries, of shop wages, of overhead)
+# cost center: (text, who answers for it, plant if it is in one, share of overhead)
 COST_CENTERS = [
-    ("Management", "General manager", None, .22, 0, .08), ("Finance", "Controller", None, .18, 0, .04),
-    ("Sales", "Sales manager", None, .20, 0, .09), ("Purchasing, planning", "Planner", None, .16, 0, .04),
-    ("Medford warehouse", "Warehouse lead", MEDFORD, .12, 0, .11), ("Portland warehouse", "Warehouse lead", PORTLAND, .12, 0, .10),
-    ("Medford cutting", "Cutting lead", MEDFORD, 0, .10, .07), ("Medford welding", "Welding lead", MEDFORD, 0, .28, .10),
-    ("Medford seat shop", "Seat shop lead", MEDFORD, 0, .05, .04), ("Medford coating", "Coating lead", MEDFORD, 0, .04, .04),
-    ("Medford assembly", "Assembly lead", MEDFORD, 0, .13, .05), ("Medford inspection", "Inspector", MEDFORD, 0, .05, .02),
-    ("Portland cutting", "Cutting lead", PORTLAND, 0, .04, .05), ("Portland welding", "Welding lead", PORTLAND, 0, .16, .08),
-    ("Portland coating", "Coating lead", PORTLAND, 0, .02, .02), ("Portland assembly", "Rigging lead", PORTLAND, 0, .10, .04),
-    ("Portland water test", "Test lead", PORTLAND, 0, .01, .01), ("Portland inspection", "Inspector", PORTLAND, 0, .02, .02)]
+    ("Management", "General manager", None, .08), ("Finance", "Controller", None, .04),
+    ("Sales", "Sales manager", None, .09), ("Purchasing, planning", "Planner", None, .04),
+    ("Medford warehouse", "Warehouse lead", MEDFORD, .11), ("Portland warehouse", "Warehouse lead", PORTLAND, .10),
+    ("Medford cutting", "Cutting lead", MEDFORD, .07), ("Medford welding", "Welding lead", MEDFORD, .10),
+    ("Medford seat shop", "Seat shop lead", MEDFORD, .04), ("Medford coating", "Coating lead", MEDFORD, .04),
+    ("Medford assembly", "Assembly lead", MEDFORD, .05), ("Medford inspection", "Inspector", MEDFORD, .02),
+    ("Portland cutting", "Cutting lead", PORTLAND, .05), ("Portland welding", "Welding lead", PORTLAND, .08),
+    ("Portland coating", "Coating lead", PORTLAND, .02), ("Portland assembly", "Rigging lead", PORTLAND, .04),
+    ("Portland water test", "Test lead", PORTLAND, .01), ("Portland inspection", "Inspector", PORTLAND, .02)]
 # An Erg is what SAP calls a work center (Derald's name, 2026-12-25): a place where a crew turns inputs into an
 # output that the next Erg takes in. The Ergs themselves go to ERGS, the steps done there to BOM_STEPS, and the
 # parts each step takes in to BOM_LINES.
@@ -301,9 +302,8 @@ def step_makes(m, i):
     return MADE[m][3] if i == len(MADE[m][6]) - 1 else STEP_MAKES[MADE[m][6][i][1]]
 
 
-# The plan's yearly support salaries (7 people in the office, 3 shop helpers) and overhead are for the whole company.
-# The boats here carry their share of it by sales; the jet sled and the wooden boats carry the rest when they come.
+# The plan's yearly overhead is for the whole company. The boats here carry their share of it by sales; the jet sled and
+# the wooden boats carry the rest when they come. The same goes for the office: 6 of its 10 people are here (orf_people.py).
 SHARE_SO_FAR = 0.6
-SUPPORT_SALARIES, OVERHEAD = 740_000 * SHARE_SO_FAR, 400_000 * SHARE_SO_FAR
-SHOP_WAGES = 385_000        # about 11,000 paid hours at the labor rate
+OVERHEAD = 400_000 * SHARE_SO_FAR
 OPENING_CASH = 350_000.00

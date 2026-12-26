@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""The books asked twice: SQLSEL over the x64 tables, and SQLite over the source file. The answers must match.
+
+    .venv312\\Scripts\\python.exe -I dottalkpp\\data\\systems\\oregon_rain_forest\\scripts\\orf_books_oracle.py
+
+Runs after the tables are built (run_orf.ps1). Same method and options as orf_oracle.py; its own report is
+y2025/proofs/books_oracle_report.txt, and orf_oracle.py's report is left as it was.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import orf_books  # noqa: E402
+import orf_oracle  # noqa: E402,F401  (puts the bicycle scripts on the path)
+import s4style_oracle  # noqa: E402
+
+BANK = "0000110000"
+
+
+def line_question(number, name, accounts):
+    where = " OR ".join(f"RACCT = '{a.zfill(10)}'" for a in accounts)
+    return f"B{number:02d} {name}", f"SELECT SUM(HSL) FROM ACDOCA WHERE {where}"
+
+
+PAIRS = [line_question(i, name, accounts) for i, (name, (accounts, _sign)) in enumerate(orf_books.ALL_LINES.items(), 1)]
+PAIRS += [
+    ("B50 the opening day, by account", "SELECT RACCT, SUM(HSL) FROM ACDOCA WHERE BUDAT = '2025-01-01' GROUP BY RACCT"),
+    ("B51 every account by month", "SELECT RACCT, POPER, SUM(HSL) FROM ACDOCA GROUP BY RACCT, POPER"),
+    # the entry number comes first on purpose: with the year first, this one question took x64base 94 s instead of 0.1 s
+    ("B52 cash by month, by the account on the other side",
+     f"SELECT o.POPER, o.RACCT, SUM(o.HSL) FROM ACDOCA AS o JOIN ACDOCA AS b ON b.BELNR = o.BELNR AND b.GJAHR = o.GJAHR "
+     f"WHERE b.RACCT = '{BANK}' AND o.RACCT <> '{BANK}' GROUP BY o.POPER, o.RACCT"),
+    ("B53 parts in builds not finished on the last day",
+     "SELECT SUM(a.HSL) FROM ACDOCA AS a WHERE a.RACCT = '0000510000' AND NOT EXISTS "
+     "(SELECT m.BELNR FROM ACDOCA AS m WHERE m.AUFNR = a.AUFNR AND m.RACCT = '0000520000')"),
+    ("B54 labor put into builds", "SELECT SUM(HSL) FROM ACDOCA WHERE RACCT = '0000940000' AND AUFNR IS NOT NULL"),
+    ("B55 sales and cost by what we sell",
+     "SELECT m.MATKL, a.RACCT, SUM(a.HSL) FROM ACDOCA AS a JOIN MARA AS m ON m.MATNR = a.MATNR "
+     "WHERE a.RACCT = '0000400000' OR a.RACCT = '0000500000' GROUP BY m.MATKL, a.RACCT"),
+]
+
+
+def main() -> int:
+    s4style_oracle.BUNDLE = HERE.parent
+    s4style_oracle.PAIRS = PAIRS
+    if "--sf" not in sys.argv:
+        sys.argv += ["--sf", "y2025"]
+    proofs = HERE.parent / sys.argv[sys.argv.index("--sf") + 1] / "proofs"
+    shared, mine = proofs / "oracle_report.txt", proofs / "books_oracle_report.txt"
+    before = shared.read_bytes() if shared.exists() else None
+    try:
+        return s4style_oracle.main()        # writes to the shared name
+    finally:
+        if shared.exists() and shared.read_bytes() != before:
+            shared.replace(mine)
+        if before is not None:
+            shared.write_bytes(before)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

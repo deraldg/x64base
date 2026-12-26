@@ -23,7 +23,8 @@ makes a boat late instead of stock going below zero.
   * wholesale orders get a trade price and 30 or 45 days to pay. An order that would take the customer over
     the credit limit is blocked, and goes ahead once enough of the older invoices are paid;
   * every finished boat gets its hull number, which follows it to the customer;
-  * labor is posted to the run, and each finished run settles its variance.
+  * labor is posted to the run, and each finished run settles its variance;
+  * pay comes from time cards and rates, twice a month (orf_pay.py).
 
 Fictional company. Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks
 of SAP SE.
@@ -41,6 +42,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import orf_company as co  # noqa: E402
+import orf_pay  # noqa: E402
 from orf_company import BOATS, BOUGHT, HULLS, LINES, MADE, MADE_AT, MEDFORD, OPTIONS, PORTLAND  # noqa: E402
 from orf_schema import ORDER, T, base  # noqa: E402  (also puts the bicycle scripts on the path)
 from generate_s4style import (BKLAS, FIRST, INV_ACCT, LAST, STREETS, SLOC_FG, SLOC_RAW,  # noqa: E402
@@ -64,6 +66,7 @@ GL = {  # account: (group, balance sheet?, type, text)
     "211000": ("LIAB", "X", "X", "Payables domestic (reconciliation)"),
     "219000": ("LIAB", "X", "X", "GR/IR clearing"),
     "220000": ("LIAB", "X", "X", "Sales tax payable"),
+    "221000": ("LIAB", "X", "X", "Payroll taxes and benefits owed"),
     "300000": ("EQTY", "X", "X", "Retained earnings / opening balance"),
     "399999": ("EQTY", "X", "X", "Initial stock entry offset"),
     "400000": ("PL", None, "P", "Revenue product sales"),
@@ -74,7 +77,10 @@ GL = {  # account: (group, balance sheet?, type, text)
     "530000": ("PL", None, "P", "Purchase price variance"),
     "540000": ("PL", None, "P", "Production variance (settled runs)"),
     "610000": ("PL", None, "P", "Rent, power, insurance"),
-    "620000": ("PL", None, "P", "Salaries and wages"),
+    "620000": ("PL", None, "P", "Pay for hours worked"),
+    "621000": ("PL", None, "P", "Payroll taxes and required insurance"),
+    "622000": ("PL", None, "P", "Health insurance"),
+    "623000": ("PL", None, "P", "Paid days off"),
     "630000": ("PL", None, "P", "Parcel carrier"),
     "940000": ("SECC", None, "S", "Labor charged to production runs"),
 }
@@ -162,8 +168,9 @@ def main() -> int:
               MITKZ={"121000": "D", "211000": "K"}.get(acct),
               XOPVW="X" if acct in ("110000", "121000", "211000", "219000") else None, XKRES="X")
     kostl = [f"{1000 + i * 10:010d}" for i in range(len(co.COST_CENTERS))]
-    for k, (text, lead, _plant, _office, shop, _over) in zip(kostl, co.COST_CENTERS):
-        W.add("CSKS", KOKRS=KOKRS, KOSTL=k, DATBI="9999-12-31", BUKRS=BUKRS, KOSAR="F" if shop else "H", KTEXT=text, VERAK=lead)
+    shop = {kostl[i] for *_x, i in co.WORK_CENTERS}      # cost centers with an Erg
+    for k, (text, lead, _plant, _over) in zip(kostl, co.COST_CENTERS):
+        W.add("CSKS", KOKRS=KOKRS, KOSTL=k, DATBI="9999-12-31", BUKRS=BUKRS, KOSAR="F" if k in shop else "H", KTEXT=text, VERAK=lead)
     wc_kostl = {}
     for code, w, text, cc in co.WORK_CENTERS:
         wc_kostl[code, w] = kostl[cc]
@@ -495,7 +502,7 @@ def main() -> int:
         w = run["plant"]
         if any(stock[p, w] < q for p, q in run["parts"]):
             return False        # a part is missing: try again tomorrow
-        run["finish"] = cal.add(day, MADE[run["mat"]][4])
+        run["began"], run["finish"] = day, cal.add(day, MADE[run["mat"]][4])
         mblnr, vals = matdoc(day, w, "261", run["parts"], -1, AUFNR=run["aufnr"])
         lines = []
         for (p, q), v in zip(run["parts"], vals):
@@ -739,9 +746,7 @@ def main() -> int:
 
     def month_end(day):
         lines = []
-        for k, (_t, _l, _plant, office, shop, over) in zip(kostl, co.COST_CENTERS):
-            wages = money((office * co.SUPPORT_SALARIES + shop * co.SHOP_WAGES) / 12)
-            lines.append(dict(acct="620000", amt=wages, RCNTR=k))
+        for k, (_t, _l, _plant, over) in zip(kostl, co.COST_CENTERS):       # pay is posted by orf_pay.py
             lines.append(dict(acct="610000", amt=money(over * co.OVERHEAD / 12 * rnd.uniform(0.9, 1.1)), RCNTR=k))
         if parcels[day.month]:
             lines.append(dict(acct="630000", amt=money(parcels[day.month] * co.PARCEL_COST), RCNTR=kostl[4]))
@@ -806,6 +811,10 @@ def main() -> int:
             what(day, arg)
         if cal.add(day, 1).month != day.month:
             month_end(day)
+
+    # ================================================================== people: who did the work, time cards, pay
+    orf_pay.build(W, runs, cal, year, a.seed, wc_kostl, kostl,
+                  lambda day, kind, key, lines: fi_doc("PY", day, "PY", 300000001, kind, key, lines))
 
     # ================================================================== documents whose rows carry their final state
     for o in entered:
