@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1267 (237 pages, 1030 sections).
+Rows: 1400 (245 pages, 1155 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 663 | 157 | 345 |
+| dynamic | 669 | 283 | 346 |
 
 ## Pages
 
@@ -134,6 +134,14 @@ Rows: 1267 (237 pages, 1030 sections).
 | [docs/labtalk/lms-connectors](https://x64base.com/docs/labtalk/lms-connectors/) | maintained | dynamic | manual | 7 | docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; src/cli/cmd_moodle.cpp; src/cli/cmd_canvas.cpp; src/cli/cmd_m365.cpp; src/labtalk/lti |
 | [docs/labtalk/lms-integration-lane](https://x64base.com/docs/labtalk/lms-integration-lane/) | maintained | dynamic | manual | 9 | docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; labtalk/lms/README.md; labtalk/lms/contracts/lms_message_v1.schema.json; labtalk/lms/queue/outbox; labtalk/portal/labtalk_portal.py; labtalk/proofs/runs/20260710_180641_lms_pipe_status.txt; labtalk/registries/lms.yaml; src/labtalk/lms/cli.py; src/labtalk/lms/pipe.py |
 | [docs/labtalk/non-profit-guide](https://x64base.com/docs/labtalk/non-profit-guide/) | maintained | dynamic | manual | 4 | labtalk/LABTALK_X64BASE_PRESENTATION_PLAN_v0.md |
+| [docs/labtalk/oregon-rain-forest/books](https://x64base.com/docs/labtalk/oregon-rain-forest/books/) | derived | dynamic | automatic | 7 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/BOOKS.md |
+| [docs/labtalk/oregon-rain-forest/build-boats-run-a-company](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/) | derived | dynamic | automatic | 23 | generator: site:scripts/sync-oregon-rain-forest.mjs; labtalk/lessons/student/build_boats_run_a_company_v0.md |
+| [docs/labtalk/oregon-rain-forest/build-sheets](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/) | derived | dynamic | automatic | 14 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/BUILD_SHEETS.md |
+| [docs/labtalk/oregon-rain-forest/names](https://x64base.com/docs/labtalk/oregon-rain-forest/names/) | derived | dynamic | automatic | 37 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/SAP_NAMES.md |
+| [docs/labtalk/oregon-rain-forest/people-and-pay](https://x64base.com/docs/labtalk/oregon-rain-forest/people-and-pay/) | derived | dynamic | automatic | 9 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/PEOPLE.md |
+| [docs/labtalk/oregon-rain-forest/what-should-we-charge](https://x64base.com/docs/labtalk/oregon-rain-forest/what-should-we-charge/) | derived | dynamic | automatic | 15 | generator: site:scripts/sync-oregon-rain-forest.mjs; labtalk/lessons/student/what_should_we_charge_v0.md |
+| [docs/labtalk/oregon-rain-forest/who-holds-up-the-boats](https://x64base.com/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/) | derived | dynamic | automatic | 14 | generator: site:scripts/sync-oregon-rain-forest.mjs; labtalk/lessons/student/who_holds_up_the_boats_v0.md |
+| [docs/labtalk/oregon-rain-forest](https://x64base.com/docs/labtalk/oregon-rain-forest/) | maintained | dynamic | manual | 5 | dottalkpp/data/systems/oregon_rain_forest/README.md |
 | [docs/labtalk/overview](https://x64base.com/docs/labtalk/overview/) | maintained | dynamic | manual | 9 | labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md |
 | [docs/labtalk/runtime-evidence](https://x64base.com/docs/labtalk/runtime-evidence/) | reported | dynamic | automatic | 11 | screenshot/transcript evidence gallery |
 | [docs/labtalk/sdlc](https://x64base.com/docs/labtalk/sdlc/) | maintained | dynamic | manual | 5 | docs/planning/SDLC_PDLC_PLANNING_ADOPTION_v0.md; labtalk/LABTALK_SDLC_FRAMEWORK_v0.md; labtalk/diagrams/LABTALK_SDLC_DIAGRAMS_v0.md |
@@ -186,7 +194,7 @@ Rows: 1267 (237 pages, 1030 sections).
 | [products/arctictalk](https://x64base.com/products/arctictalk/) | derived | dynamic | ai | 1 | docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md |
 | [products/dotscript](https://x64base.com/products/dotscript/) | derived | dynamic | ai | 4 | docs/manuals/developer/dev/dev-06-dotscript.md |
 | [products/dottalk](https://x64base.com/products/dottalk/) | derived | dynamic | ai | 5 | src/cli/shell_commands.cpp; docs/manuals/user/core-commands.md |
-| [products/labtalk](https://x64base.com/products/labtalk/) | derived | dynamic | ai | 13 | labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md |
+| [products/labtalk](https://x64base.com/products/labtalk/) | derived | dynamic | ai | 14 | labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md |
 | [products/memotalk](https://x64base.com/products/memotalk/) | derived | dynamic | ai | 6 | src/memo; include/dottalk/minidb.hpp; src/memo/memo_zoo.cpp |
 | [products/odbc](https://x64base.com/products/odbc/) | derived | dynamic | ai | 10 | contract: bindings/odbc/CMakeLists.txt, bindings/odbc/RELEASE_NOTES.md, docs/manuals/user/odbc.md |
 | [products/parallel-gui-tui](https://x64base.com/products/parallel-gui-tui/) | derived | dynamic | ai | 7 | docs/gui/GUI_TUI_STATUS_AND_BRANCH_STRATEGY_V1.md; docs/gui/WORKBENCH_STORY_V1.md; gui/uidef/WORKBENCH.md; src/cli/cmd_workbench.cpp; src/cli/app_gui.cpp |
@@ -1119,6 +1127,130 @@ inherited value is not repeated here.
 | [docs/labtalk/non-profit-guide -- Best Practices](https://x64base.com/docs/labtalk/non-profit-guide/#best-practices) |  |  |  |  |
 | [docs/labtalk/non-profit-guide -- Campus Roles](https://x64base.com/docs/labtalk/non-profit-guide/#campus-roles) |  |  |  |  |
 | [docs/labtalk/non-profit-guide -- Proof Rule](https://x64base.com/docs/labtalk/non-profit-guide/#proof-rule) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/books -- What the books say](https://x64base.com/docs/labtalk/oregon-rain-forest/books/#what-the-books-say) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/books -- Did we make money? (profit and loss)](https://x64base.com/docs/labtalk/oregon-rain-forest/books/#did-we-make-money-profit-and-loss) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/books -- What earns it](https://x64base.com/docs/labtalk/oregon-rain-forest/books/#what-earns-it) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/books -- What do we own, and whose is it? (balance sheet)](https://x64base.com/docs/labtalk/oregon-rain-forest/books/#what-do-we-own-and-whose-is-it-balance-sheet) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/books -- Where did the cash go? (cash by month)](https://x64base.com/docs/labtalk/oregon-rain-forest/books/#where-did-the-cash-go-cash-by-month) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/books -- From profit to cash](https://x64base.com/docs/labtalk/oregon-rain-forest/books/#from-profit-to-cash) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/books -- Every account (trial balance)](https://x64base.com/docs/labtalk/oregon-rain-forest/books/#every-account-trial-balance) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Purpose](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#purpose) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Source story](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#source-story) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- The ten stops](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#the-ten-stops) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Apps, data and safety](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#apps-data-and-safety) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Setup](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#setup) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Student Path](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#student-path) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Stop 1. The company](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#stop-1-the-company) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Stop 2. The people and the places](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#stop-2-the-people-and-the-places) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Stop 3. The recipe](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#stop-3-the-recipe) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Stop 4. The data](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#stop-4-the-data) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Stop 5. One boat, from order to payment](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#stop-5-one-boat-from-order-to-payment) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Stop 6. An hour of work](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#stop-6-an-hour-of-work) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Stop 7. The books](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#stop-7-the-books) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Stop 8. Two decisions](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#stop-8-two-decisions) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Stop 9. Other names](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#stop-9-other-names) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Stop 10. Your advice](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#stop-10-your-advice) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Expected Observations](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#expected-observations) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- What to take away](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#what-to-take-away) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Where it stops](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#where-it-stops) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Proof Links](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#proof-links) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Credits](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#credits) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Instructor Notes](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#instructor-notes) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-boats-run-a-company -- Next Gate](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/#next-gate) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-sheets -- The Ergs](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#the-ergs) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-sheets -- Made parts on the shelf on January 1](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#made-parts-on-the-shelf-on-january-1) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-sheets -- 16 ft drift boat, complete (FG-DB16), Medford](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#16-ft-drift-boat-complete-fg-db16-medford) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-sheets -- Bill of materials for one boat](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#bill-of-materials-for-one-boat) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-sheets -- From Erg to Erg](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#from-erg-to-erg) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-sheets -- 14 ft lake boat, complete (FG-LB14), Medford](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#14-ft-lake-boat-complete-fg-lb14-medford) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-sheets -- Bill of materials for one boat](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#bill-of-materials-for-one-boat-1) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-sheets -- From Erg to Erg](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#from-erg-to-erg-1) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-sheets -- 17 ft bay skiff, freshwater build (FG-BS17-F), Portland](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#17-ft-bay-skiff-freshwater-build-fg-bs17-f-portland) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-sheets -- Bill of materials for one boat](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#bill-of-materials-for-one-boat-2) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-sheets -- From Erg to Erg](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#from-erg-to-erg-2) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/build-sheets -- 17 ft bay skiff, saltwater build (FG-BS17-S), Portland](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#17-ft-bay-skiff-saltwater-build-fg-bs17-s-portland) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-sheets -- Bill of materials for one boat](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#bill-of-materials-for-one-boat-3) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/oregon-rain-forest/build-sheets -- From Erg to Erg](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/#from-erg-to-erg-3) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- PARTS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#parts) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- STOCK](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#stock) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- MOVES](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#moves) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- PLANTS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#plants) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- PLACES](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#places) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- SUPPLIERS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#suppliers) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- OFFERS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#offers) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- PURCHASES](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#purchases) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- PURCH_LINES](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#purch_lines) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- BILLS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#bills) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- BILL_LINES](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#bill_lines) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- CHANNELS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#channels) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- OUTLETS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#outlets) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- SALESTAX](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#salestax) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- PRICES](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#prices) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- CUSTOMERS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#customers) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- ORDERS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#orders) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- ORDER_LINES](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#order_lines) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- INVOICES](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#invoices) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- HULLS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#hulls) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- ERGS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#ergs) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- BOMS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#boms) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- BOM_STEPS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#bom_steps) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- BOM_LINES](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#bom_lines) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- RUNS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#runs) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- RUN_STEPS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#run_steps) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- RUN_PARTS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#run_parts) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- PEOPLE](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#people) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- SKILLS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#skills) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- RUN_CREW](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#run_crew) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- TIMECARDS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#timecards) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- PAYRATES](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#payrates) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- PAYRULES](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#payrules) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- PAYRUNS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#payruns) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- PAYLINES](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#paylines) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- EQUIPMENT](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#equipment) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- Not stored, because it can be worked out](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#not-stored-because-it-can-be-worked-out) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/people-and-pay -- What the year says](https://x64base.com/docs/labtalk/oregon-rain-forest/people-and-pay/#what-the-year-says) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/people-and-pay -- Who works here](https://x64base.com/docs/labtalk/oregon-rain-forest/people-and-pay/#who-works-here) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/people-and-pay -- From an hour to the books](https://x64base.com/docs/labtalk/oregon-rain-forest/people-and-pay/#from-an-hour-to-the-books) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/people-and-pay -- A pay slip](https://x64base.com/docs/labtalk/oregon-rain-forest/people-and-pay/#a-pay-slip) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/people-and-pay -- Who may see what](https://x64base.com/docs/labtalk/oregon-rain-forest/people-and-pay/#who-may-see-what) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/people-and-pay -- The rates](https://x64base.com/docs/labtalk/oregon-rain-forest/people-and-pay/#the-rates) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/people-and-pay -- Simplified, or left out](https://x64base.com/docs/labtalk/oregon-rain-forest/people-and-pay/#simplified-or-left-out) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/people-and-pay -- Who made this](https://x64base.com/docs/labtalk/oregon-rain-forest/people-and-pay/#who-made-this) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/people-and-pay -- Read it yourself](https://x64base.com/docs/labtalk/oregon-rain-forest/people-and-pay/#read-it-yourself) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/what-should-we-charge -- Purpose](https://x64base.com/docs/labtalk/oregon-rain-forest/what-should-we-charge/#purpose) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/what-should-we-charge -- Source story](https://x64base.com/docs/labtalk/oregon-rain-forest/what-should-we-charge/#source-story) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/what-should-we-charge -- Concepts](https://x64base.com/docs/labtalk/oregon-rain-forest/what-should-we-charge/#concepts) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/what-should-we-charge -- App, data and command](https://x64base.com/docs/labtalk/oregon-rain-forest/what-should-we-charge/#app-data-and-command) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/what-should-we-charge -- Student Path](https://x64base.com/docs/labtalk/oregon-rain-forest/what-should-we-charge/#student-path) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/what-should-we-charge -- Expected Observations](https://x64base.com/docs/labtalk/oregon-rain-forest/what-should-we-charge/#expected-observations) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/what-should-we-charge -- What to take away](https://x64base.com/docs/labtalk/oregon-rain-forest/what-should-we-charge/#what-to-take-away) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/what-should-we-charge -- Questions](https://x64base.com/docs/labtalk/oregon-rain-forest/what-should-we-charge/#questions) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/what-should-we-charge -- Where the numbers come from](https://x64base.com/docs/labtalk/oregon-rain-forest/what-should-we-charge/#where-the-numbers-come-from) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/what-should-we-charge -- Where the comparison stops](https://x64base.com/docs/labtalk/oregon-rain-forest/what-should-we-charge/#where-the-comparison-stops) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/what-should-we-charge -- Proof Links](https://x64base.com/docs/labtalk/oregon-rain-forest/what-should-we-charge/#proof-links) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/what-should-we-charge -- Sources](https://x64base.com/docs/labtalk/oregon-rain-forest/what-should-we-charge/#sources) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/what-should-we-charge -- Credits](https://x64base.com/docs/labtalk/oregon-rain-forest/what-should-we-charge/#credits) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/what-should-we-charge -- Instructor Notes](https://x64base.com/docs/labtalk/oregon-rain-forest/what-should-we-charge/#instructor-notes) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/what-should-we-charge -- Next Gate](https://x64base.com/docs/labtalk/oregon-rain-forest/what-should-we-charge/#next-gate) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/who-holds-up-the-boats -- Purpose](https://x64base.com/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/#purpose) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/who-holds-up-the-boats -- Source story](https://x64base.com/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/#source-story) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/who-holds-up-the-boats -- Concepts](https://x64base.com/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/#concepts) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/who-holds-up-the-boats -- App, data and command](https://x64base.com/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/#app-data-and-command) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/who-holds-up-the-boats -- Student Path](https://x64base.com/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/#student-path) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/who-holds-up-the-boats -- Expected Observations](https://x64base.com/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/#expected-observations) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/who-holds-up-the-boats -- What to take away](https://x64base.com/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/#what-to-take-away) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/who-holds-up-the-boats -- Questions](https://x64base.com/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/#questions) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/who-holds-up-the-boats -- Where the numbers come from](https://x64base.com/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/#where-the-numbers-come-from) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/who-holds-up-the-boats -- Where the comparison stops](https://x64base.com/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/#where-the-comparison-stops) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/who-holds-up-the-boats -- Proof Links](https://x64base.com/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/#proof-links) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/who-holds-up-the-boats -- Credits](https://x64base.com/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/#credits) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/who-holds-up-the-boats -- Instructor Notes](https://x64base.com/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/#instructor-notes) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/who-holds-up-the-boats -- Next Gate](https://x64base.com/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/#next-gate) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest -- Look around](https://x64base.com/docs/labtalk/oregon-rain-forest/#look-around) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest -- Learn from it](https://x64base.com/docs/labtalk/oregon-rain-forest/#learn-from-it) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest -- Read the company's own pages](https://x64base.com/docs/labtalk/oregon-rain-forest/#read-the-companys-own-pages) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest -- Where it stops](https://x64base.com/docs/labtalk/oregon-rain-forest/#where-it-stops) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest -- Who made it](https://x64base.com/docs/labtalk/oregon-rain-forest/#who-made-it) |  |  |  |  |
 | [docs/labtalk/overview -- Campus Mission](https://x64base.com/docs/labtalk/overview/#campus-mission) |  |  |  |  |
 | [docs/labtalk/overview -- Cases and Storyboard](https://x64base.com/docs/labtalk/overview/#cases-and-storyboard) |  |  |  |  |
 | [docs/labtalk/overview -- Laboratory Campus](https://x64base.com/docs/labtalk/overview/#laboratory-campus) |  |  |  |  |
@@ -1228,6 +1360,7 @@ inherited value is not repeated here.
 | &nbsp;&nbsp;[products/labtalk -- The campus in the identity store](https://x64base.com/products/labtalk/#the-campus-in-the-identity-store) |  |  |  |  |
 | [products/labtalk -- Where the campus is going](https://x64base.com/products/labtalk/#where-the-campus-is-going) |  |  |  |  |
 | [products/labtalk -- Academic Start Here](https://x64base.com/products/labtalk/#academic-start-here) |  |  |  |  |
+| [products/labtalk -- Oregon Rain Forest](https://x64base.com/products/labtalk/#oregon-rain-forest) |  |  |  |  |
 | [products/labtalk -- Cases and Storyboard](https://x64base.com/products/labtalk/#cases-and-storyboard) |  |  |  |  |
 | [products/labtalk -- What It Is](https://x64base.com/products/labtalk/#what-it-is) |  |  |  |  |
 | [products/labtalk -- AI Portal -- Alpha/Experimental](https://x64base.com/products/labtalk/#ai-portal--alphaexperimental) |  |  |  |  |
