@@ -1,0 +1,23 @@
+id: lesson.student.what_does_whey_cost
+title: What Does Whey Cost?
+kind: lesson
+lane: student
+status: draft
+audience:
+- student
+- self-learner
+- instructor
+path: lessons/student/what_does_whey_cost_v0.md
+website_path: /docs/labtalk/student-lessons
+concepts:
+- concept.business.joint_cost
+- concept.business.price_cost_margin
+proofs:
+- proof.lesson.what_does_whey_cost
+related:
+- labs/what_does_whey_cost/whey_cost.py
+- lessons/student/who_got_the_bad_batch_v0.md
+- ../dottalkpp/data/systems/long_tom_creamery/BOOKS.md
+credit: 'The creamery and the yes to its lessons: Derald. Company data, lesson, program and tests: Claude (Anthropic, member.ai.claude).'
+proof_state: runtime_observed
+next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (run on Linux only, 2026-12-26 UTC).

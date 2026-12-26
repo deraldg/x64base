@@ -1183,9 +1183,30 @@ followed to the end it is all 497 batches of the year.
 
 **Tested (Linux).** Every command in the lesson; 6 of 6 tests, which compare 73 recalls with the creamery's own count and change one number to see a batch go missing; 11 other years. **Not run on Windows, and no student has tried it.**
 
-**Left open.** Whether the creamery should get the rule, so that a failed vat holds back its sisters. The program doesn't trace a bad machine. Three lessons, the drawings, the screens and the app are still to come.
+**Left open.** Whether the creamery should get the rule, so that a failed vat holds back its sisters. The program doesn't trace a bad machine. The other lessons, the drawings, the screens and the app are still to come.
 
 **Credit.** Derald: the creamery and the yes to its lessons. Claude (Anthropic): the lesson, the program, the tests and the text. Sources: 21 CFR 1.345 for the records a food company keeps, and CIDRAP News for the peanut plant of 2009.
+
+## 42. Long Tom Creamery: the second lesson, What Does Whey Cost? (2026-12-26)
+
+**Asked.** The same step of the plan. It names this lesson.
+
+**What it is.** A student splits the cost of one vat, $1,884.24, between 144 wheels and 2,664 pounds of whey. Four fair rules make a wheel cost from $1.28 to $13.09, and the vat earns $1,771.20 every time. Then the student stops arguing about the split and compares two years:
+with the cheese the company earns $12,860 before business tax, and without it it loses $20,663.
+
+**Decided, and why.** Claude decided these.
+
+- *The student splits first,* before seeing any rule, so that the rules answer a question the student already has.
+- *Two whole years, not a formula.* The program makes the year again with no cheese. Milk and pay stay within 1%, and 17,272 tubs get too old. That shows what "paid either way" means better than the words do.
+- *The lesson says that $33,523 is the most the cheese is worth.* In the year without it nobody sells the milk elsewhere, as a real creamery would try to.
+
+**What went wrong.** The program first let a student set any price for whey. At 10 cents a pound the pig farm bought none at all, because its bills went over its credit limit of $500, and the company seemed to earn more. That is right for the data and useless for the lesson, so now there is one choice: the farm pays, or it doesn't.
+
+**Tested (Linux).** Every command in the lesson; 6 of 6 tests, which compare the split with the creamery's own books and the profit with its statements; 11 other years, in all of which the cheese was better than none. **Not run on Windows, and no student has tried it.**
+
+**Left open.** What a real creamery near Eugene pays or gets for its whey.
+
+**Credit.** Derald: the creamery and the yes to its lessons. Claude (Anthropic): the lesson, the program, the tests and the text. Sources: OpenStax, *Principles of Managerial Accounting*, chapter 10.5, and AccountingTools, both on joint costs.
 
 ## Next
 

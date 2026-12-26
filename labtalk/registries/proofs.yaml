@@ -1639,6 +1639,24 @@ proofs:
     (remove the new file, put dark first, drop the ignore rule) and each verdict flips. NOT covered: Windows,
     the question that asks an AI assistant, and whether anyone learns from it. Written and run by Claude
     (Anthropic, member.ai.claude).'
+- id: proof.lesson.what_does_whey_cost
+  label: Four ways to split one vat's cost make a wheel cost from $1.28 to $13.09, and the vat earns $1,771.20
+    each time
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261226_what_does_whey_cost_cloud.txt
+  item_id: labtalk/labs/what_does_whey_cost/whey_cost.py
+  return_code: 0
+  related:
+  - labtalk/labs/what_does_whey_cost/test_whey_cost.py
+  - labtalk/lessons/student/what_does_whey_cost_v0.md
+  notes: 'Linux cloud container, 2026-12-26 UTC: every command in the lesson, 6 of 6 tests, and 11 other
+    years. The tests compare the split with the creamery''s own books (ltc_books.py) and the profit with
+    its statements. The claim that the cheese is worth making would be false if the year without it earned
+    as much; it lost $20,663 where the recorded one earned $12,860 before business tax, and the cheese
+    was better in all 11 other years too. LIMIT: in the year without cheese nobody sells the milk elsewhere
+    or buys less of it, so the difference is the most the cheese is worth. The price of whey is a guess.
+    NOT covered: Windows, the x64 tables, and whether anyone learns from the lesson. Program, tests and
+    runs by Claude (Anthropic, member.ai.claude).'
 - id: proof.lesson.what_should_we_charge
   label: A trailer price and cost change only the trailer line and the profit in the rebuilt year
   state: runtime_observed
