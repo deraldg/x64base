@@ -36,7 +36,7 @@ const jobs = {
   one_row: () => rows('SELECT * FROM CASCADE_Customers', 1),
   count: () => rows('SELECT COUNT(*) FROM CASCADE_Items', 1),
   table_list: async () => (await db.meta(MetaKind.Tables)).rows.length,
-  rows_200: () => rows('SELECT * FROM CASCADE_SO_Lines', 200),
+  order_lines: () => rows('SELECT * FROM CASCADE_SO_Lines', 200),
   // What a click on an order asks in the Cascade app: its lines, shipments, invoices, work orders.
   order_click: async () => {
     let n = 0;
