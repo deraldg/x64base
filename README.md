@@ -12,7 +12,7 @@
 
 **An educational-first, object-oriented hybrid xBase/DBF runtime and documentation system built in modern C++.**
 
-*"Mi casa, mis reglas."* -- the motto of the whole system. In Italian, *"Casa mia, regole mie."* In English, "My house, my rules."
+*"Casa mia, regole mie."* -- the motto of the whole system. In Spanish, *"Mi casa, mis reglas."* In English, "My house, my rules."
 
 DotTalk++ / x64base is a working beta research and teaching system for DBF-style database ideas: tables, records, fields, work areas, indexes, memos, relations, metadata, HELP, scripts, browsers, and GUI/TUI experiments.
 

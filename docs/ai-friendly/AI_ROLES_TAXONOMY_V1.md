@@ -22,8 +22,9 @@ currently, chatgpt prior). Architect Designer Owner Maintainer = me."*
 | **Maintainer** | Derald Grimwood | Keeps it running and correct over time |
 | **Orchestrator** | Claude (Anthropic) now; ChatGPT (OpenAI) before | Assistant, organizer and orchestrator, as below |
 
-The motto of the whole system is the owner's: **"Mi casa, mis reglas."** (Spanish, the main
-form.) In Italian: *"Casa mia, regole mie."* In English: "My house, my rules." (Owner, 2026-12-25.)
+The motto of the whole system is the owner's: **"Casa mia, regole mie."** (Italian, the main
+form, because Italian is the site's second language.) In Spanish: *"Mi casa, mis reglas."* In
+English: "My house, my rules." (Owner, 2026-12-25.)
 
 The Orchestrator does three things:
 
