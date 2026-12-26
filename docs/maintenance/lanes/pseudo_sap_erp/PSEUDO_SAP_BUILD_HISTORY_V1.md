@@ -611,6 +611,38 @@ the rows were the same as the recorded year, and x64base and SQLite agreed on 49
 
 **Credit.** Claude (Anthropic) chose the names and wrote the change. The purpose, plain names of our own, is Derald's, and so is the Windows run.
 
+## 23. The company on screen (2026-12-26, branch `claude/psap-screens`)
+
+**Asked.** Derald: "aren't you going to wowser me out with an psap UIE". Read as: show the company the way its own people would see it on PSAP.
+
+**Built.** `screens/index.html`, a page for looking, not for entering data. A dial along the bottom holds the whole year; every screen shows the company as it was on that day.
+
+- *Shop floor*: both shops in 3D on the river, with each Erg, the boats in it and the people at work. Choose a boat or an Erg to see more.
+- *Orders*: how far each one has come. A boat order opens with its boat, which can be watched being built, from flat plates to launch.
+- *Shelf*: what is there, how long it lasts, what is on its way.
+- *Money*: where each dollar went, month by month, and what the company has and owes.
+- *Crew*: who is at work and on what.
+
+**Decided, and why.**
+
+- *A day, not a menu.* The usual ERP screen starts with a transaction code. People in a shop ask what is happening today, so the day is the main control.
+- *Looking first.* Taking an order or finishing a step on screen has to go through the loop (`orf_loop.py`), and that is a later step.
+- *The catalog's boats and look.* The 3D models are the ones that drew the catalog pictures.
+- *Nobody's pay.* `PAYRATES` and `PAYLINES` are never read. The hours of the crew are shown as the general manager sees them.
+- *Nothing to install.* The page draws with the browser's own WebGL, and opens from the folder without a server.
+
+**Worked out, not recorded.** The data dates every step of a run on the day the run finished. Where a boat stands between its start and its finish is spread by the planned minutes, and so is who is
+on it. The boats' looks, the shops and the river are drawings.
+
+**What went wrong.** An empty finish date counted as day 0 in JavaScript, so unfinished boats were missing and only three people showed on the crew screen. Both are fixed.
+
+**Tested (Linux, Chromium without a graphics card).** 336 figures on seven days of the year (profit, cash, orders, people at work, every shelf) equal direct SQL. 98 orders were opened, and every screen at
+desktop size and at 390 pixels wide, without a script error. `run_orf.ps1` now stops if the screens' data is out of date. **Not yet run on Windows.**
+
+After section 24 the screens read the new sales names. All 884 orders show the same as before, except that shipping has a line of its own; the 336 figures were compared again.
+
+**Credit.** Claude (Anthropic) designed and wrote the screens. The company, the Erg and the plain names are Derald's.
+
 ## 24. Customers and sales, in our own names (2026-12-26, branch `claude/orf-sales-names`)
 
 **Asked.** The fourth area of the move Derald decided on 2026-12-25 (sections 11, 20 and 22). Section 23 is kept for the app screens, which are being
@@ -668,4 +700,4 @@ company stay where they are and the page links to them. `check_module.py` runs e
 ## Next
 
 The next area to move to our own names: the books. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
-made to stock. Step 7: the app screens. The loop and the new table names still have to run on Windows.
+made to stock. Step 7: screens that do the work through the loop; the ones for looking are in section 23. The loop and the new table names still have to run on Windows.
