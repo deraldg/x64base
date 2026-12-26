@@ -19,6 +19,11 @@ Lane AIF-050 (coordination). Written 2026-12-16 PT. ASCII (`--`, `->`).
 > its own rulings. If this page and a linked doc disagree, the linked doc wins
 > and this page is the one to fix.
 
+**Who does what.** Derald is the architect, designer, owner and maintainer. The
+**Orchestrator** (Claude now, ChatGPT before) assists the owner, keeps this workflow
+organized and hands out the work. Definitions:
+`docs/ai-friendly/AI_ROLES_TAXONOMY_V1.md`.
+
 ## 1. Where it is parked
 
 | What | Home |
