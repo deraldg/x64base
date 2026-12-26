@@ -134,6 +134,10 @@ class Books:
         self.opening.update(self.conn.execute(
             "SELECT account, SUM(cents) FROM ledger WHERE day = ? GROUP BY account", [self.first]))
 
+    def close(self):
+        """Let go of the file. Windows will not delete or replace a file that is still open."""
+        self.conn.close()
+
     def one(self, sql, args=()):
         return self.conn.execute(sql, args).fetchone()[0] or 0
 
