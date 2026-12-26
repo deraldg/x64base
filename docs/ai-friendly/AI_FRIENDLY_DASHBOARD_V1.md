@@ -81,6 +81,7 @@ Newest first. Each row is a durable closeout; the chat is not the record.
 
 | Date | Session | Lane state changed | Closeout |
 | --- | --- | --- | --- |
+| 2026-12-26 | Claude, an accepted AI-suggested lesson and two milestones (no lane) | No lane state changed. Draft career lesson "Explained Is Not Correct"; the accomplishments ledger gains that lesson and Oregon Rain Forest. Linux only. | `docs/maintenance/SESSION_CLOSEOUT_EXPLAINED_IS_NOT_CORRECT_2026-12-26.md` |
 | 2026-12-26 | Claude, prior art round two (no lane) | No lane state changed. The prior-art tables grow to 44 sources with the first findings that point the other way; three queue proofs added. Linux only. | `docs/maintenance/SESSION_CLOSEOUT_PRIOR_ART_ROUND_TWO_2026-12-26.md` |
 | 2026-12-24 | Claude, real conch waits in a lesson (no lane) | No lane state changed. "Whose Turn Is It?" and its proof gain three waits recorded on Grimwood. | `docs/maintenance/SESSION_CLOSEOUT_CONCH_REAL_WAITS_2026-12-24.md` |
 | 2026-12-24 | Claude, PR queue judges every merge (AIF-082, AIF-208) | SYSQDONE gains AT_MERGE and AT_WHY: 570 of 570 merges judged, up from 29. Linux only; the Grimwood ledger waits for one `-Mode judge` run. | `docs/maintenance/SESSION_CLOSEOUT_PR_QUEUE_JUDGE_MERGES_2026-12-24.md` |
