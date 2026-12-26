@@ -1,10 +1,10 @@
 {
   "source": "sqlite/s4style_erp.sqlite",
-  "source_sha256": "c49a0f26a2cf66b37126e4007e9f7e58a272100964c3e6061dd37dd983e8c2a6",
+  "source_sha256": "d7d904e91f638dcaa88a6a4075e2fa6f1d462ff0a1ef7ebc2b8a2dd9167d0057",
   "generator": {
     "company": "Oregon Rain Forest LLC",
     "generator": "generate_orf.py",
-    "generator_version": "2.2",
+    "generator_version": "2.3",
     "seed": "1959",
     "sf": "1",
     "sqlite_version": "3.55.0",
@@ -434,7 +434,7 @@
       "feed_sha256": "0c09f3442531889ee948a4b7de11dd8c91ed2e3c9a87f31b44eef8c6dd1214ca"
     },
     "SKA1": {
-      "rows": 37,
+      "rows": 39,
       "module": "FI",
       "kind": "master",
       "primary_key": [
@@ -446,10 +446,10 @@
         "KTOPL"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "a1b3cd26b462ccafcd61d3cef8d3a2b5bf0825f19c22e66a6d9606f358717032"
+      "feed_sha256": "2807caf0d79e6aca4f45c2f96a24822f9305c93693f528c072e29b5c0521f623"
     },
     "SKAT": {
-      "rows": 37,
+      "rows": 39,
       "module": "FI",
       "kind": "master",
       "primary_key": [
@@ -475,10 +475,10 @@
         "KTOPL"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "a392faef43279c75f34b4b5f9d501a1e24a75d344d4444bad64ad07f5ee6cd04"
+      "feed_sha256": "c66ef081d168817cd5217640cd6a57debb886b66c1562e844147f44032f1f942"
     },
     "SKB1": {
-      "rows": 37,
+      "rows": 39,
       "module": "FI",
       "kind": "master",
       "primary_key": [
@@ -500,7 +500,7 @@
         "BUKRS"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "2e27b49a946721b847caa472d2ee6f586602d1664d971421e681bada87716d69"
+      "feed_sha256": "f3776c1bb9976d0bc4b9acc68c9d196e6a925ed6ec0128aefd139bb35377eb4b"
     },
     "CSKS": {
       "rows": 18,
@@ -1142,7 +1142,7 @@
       "feed_sha256": "44ff1598eadbbbd10b692e83e584102071ae7225003f84af9bae33fde0535a22"
     },
     "BKPF": {
-      "rows": 6972,
+      "rows": 6973,
       "module": "FI",
       "kind": "transaction",
       "primary_key": [
@@ -1165,10 +1165,10 @@
         "BUKRS"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "4772968869105b13be0e5aada1ebd7ba1f7e09d718f7b2d2a60b6b613f8b5c7f"
+      "feed_sha256": "634704147f40c0206a2e1ec0a3a5127173295a905dd6331849d36c46db821294"
     },
     "ACDOCA": {
-      "rows": 26063,
+      "rows": 26065,
       "module": "FI",
       "kind": "transaction",
       "primary_key": [
@@ -1208,7 +1208,7 @@
         "RACCT"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "f50f0d0d2f32714e4fc49f7ce5f1184f167925e2e8330d27bd6255a3e53799a7"
+      "feed_sha256": "770432c28aaa052996140f796fab21bd69a4233ef43cc2752d7e8ed29c07d7c8"
     },
     "ERGS": {
       "rows": 12,
@@ -1791,5 +1791,5 @@
       "feed_sha256": "b096fa4c609c1ad6a4b0bc245759ea36fd44cc5d229f1b7b842bd697ea3573ac"
     }
   },
-  "feeds_sha256": "7318cfbb0ab8154b0a7028c16ea8c22be54b0c01691349f5cb1d1cb7ef7580d4"
+  "feeds_sha256": "057a9c5e282b6705396cdee502b4d134383f0a5634bf41a81c39f2016f6e753d"
 }

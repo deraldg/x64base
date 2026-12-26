@@ -314,6 +314,19 @@ OVERHEAD = 400_000 * SHARE_SO_FAR
 OPENING_CASH = 350_000.00
 OWNERS_PUT_IN = 250_000.00      # an estimate; the rest of the owners' share on January 1 is profit kept from earlier years
 
+
+# Oregon's Corporate Activity Tax: a flat amount plus a percent of what is over the threshold, after a subtraction.
+# https://www.oregon.gov/dor/programs/businesses/Pages/corporate-activity-tax.aspx. Below $5,000 there is nothing to
+# pay during the year; it is due on April 15 of the next one. Simplified, and not tax advice.
+BUSINESS_TAX = dict(flat=250.0, percent=0.57, over=1_000_000.0, subtract_percent=35.0)
+
+
+def business_tax(oregon_sales, all_sales, cost_of_goods, labor):
+    """The tax on a year: Oregon sales, less 35% of Oregon's share of the larger of cost of goods and labor."""
+    t = BUSINESS_TAX
+    counted = oregon_sales - t["subtract_percent"] / 100 * max(cost_of_goods, labor) * oregon_sales / all_sales
+    return round(t["flat"] + t["percent"] / 100 * (counted - t["over"]), 2) if counted > t["over"] else 0.0
+
 # ---- what it costs to have a shop. All of it is our estimate, with no source (BOOKS_PLAN.md)
 # equipment: (what it is, cost center, what it was worth on January 1). It wears out evenly over the years below.
 EQUIPMENT = [

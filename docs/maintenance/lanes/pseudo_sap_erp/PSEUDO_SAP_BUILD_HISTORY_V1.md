@@ -480,7 +480,46 @@ invoice. 20 of 20 checks of the books. 66 of 66 tests of the loop. x64base and S
 **Credit.** Claude (Anthropic) in both threads: the books thread made the estimates and warned which entries are easy to get wrong, and the design
 thread wrote the table, entries and checks.
 
+## 19. The first Windows run, and Oregon's business tax (2026-12-26, branch `claude/orf-oregon-tax`)
+
+**The first Windows run.** Derald ran `run_orf.ps1` on the evening of 2026-12-25 (Pacific time), at development `1ee59e44bd`, right after building
+x64base there. It had the year up to section 17, so without equipment, the loan and warranty. Everything passed:
+
+| Step | Result | Seconds |
+| --- | --- | ---: |
+| Build sheets, catalog, map to SAP | Up to date | 0.5 |
+| Generate the year | The same 75,149 rows in 63 tables as on Linux | 2.7 |
+| Checks of the data | 76 of 76 | 7.9 |
+| People and pay | 12 of 12 | 0.4 |
+| Books | 20 of 20 | 0.4 |
+| Feeds | Written | 0.8 |
+| Build the x64 tables with their indexes | No line to read in the transcript | 7.4 |
+| Questions about the company, x64base against SQLite | 49 of 49 | 5.4 |
+| Questions about the books, x64base against SQLite | 33 of 33 | 13.5 |
+
+One question, parts and hours in unfinished builds, took SQLite 7.2 seconds and x64base 0.6. For each entry it looked for another entry of the same run. The
+x64 tables have an index on the run and our SQLite file has none, so SQLite read the whole journal each time. The question is now asked as a
+list, and SQLite needs about 5 milliseconds. It was the way we asked, and says nothing about which of the two is faster.
+
+**A gap in the engine is closed.** Section 14 says that a script could save half a transaction. PR 970, from another thread, fixed that in the engine: `COMMIT` in a
+script now refuses after a failed line. The loop still rehearses each step, because a statement that matches no row is not a failure to the engine.
+
+**Oregon's business tax.** The last tax in `BOOKS_PLAN.md`. Oregon asks [$250 plus 0.57%](https://www.oregon.gov/dor/programs/businesses/Pages/corporate-activity-tax.aspx)
+of Oregon sales over $1 million, after subtracting 35% of the larger of labor and cost of goods. Ours is $3,856. Under $5,000 nothing is due during the year, so it is
+booked on the last day and owed until April 15. We subtract only Oregon's share of the cost. That is our simple reading of the rule, and not tax advice.
+
+**What it shows.** Profit goes from $235,321 to $231,465. The tax is on sales, not on profit: a shop that lost money would owe it too.
+
+**Tested (Linux).** 80 checks on 13 random years, one of them new. 20 of 20 checks of the books. 66 of 66 tests of the loop, on an engine that has PR 970. x64base and
+SQLite agree on 49 of 49 questions about the company and 42 of 42 about the books. **The tax and section 18 have not been run on Windows.**
+
+**What went wrong after that run.** `run_orf.ps1` wrote its reports over three files that git keeps, so Derald's next `Sync-Development.ps1` stopped. A run
+now writes only to `y2025`, which git ignores, and says whether its rows are the same as the recorded ones. The kept files moved to `recorded/`, and only
+`run_orf.ps1 -Record` changes them. The changed script has not been run on Windows yet; its Python part was tested on Linux.
+
+**Credit.** Derald ran it on Windows, and found that the run blocked the sync. Claude (Anthropic) wrote the tax entry and its check; the books thread, also Claude, found the rule.
+
 ## Next
 
 The next area to move to our own names: parts and stock. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
-made to stock. Step 7: the app screens. The first Windows run of this data is still to come.
+made to stock. Step 7: the app screens. The loop and the newest accounts still have to run on Windows.

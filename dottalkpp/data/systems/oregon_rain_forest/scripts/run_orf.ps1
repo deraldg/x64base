@@ -1,5 +1,6 @@
-param([switch]$SkipBuild)
+param([switch]$SkipBuild, [switch]$Record)
 # Oregon Rain Forest LLC: generate the year, check it, build the x64 tables, compare SQLSEL with SQLite.
+# Writes only to y2025, which git ignores. -Record also copies the reports to recorded/, for a commit.
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..\..')
 Set-Location $root
@@ -20,6 +21,8 @@ Step 'sqlite checks' { & $py -I (Join-Path $PSScriptRoot 'orf_checks.py') (Join-
 Step 'people and pay' { & $py -I (Join-Path $PSScriptRoot 'orf_payslip.py') check }
 Step 'books' { & $py -I (Join-Path $PSScriptRoot 'orf_books.py') --check }
 Step 'feeds' { & $py -I (Join-Path $PSScriptRoot 'orf_feeds.py') --root $out --rel $rel }
+if ($Record -and $SkipBuild) { throw 'STOP: -Record needs the whole run, without -SkipBuild' }
+if (-not $Record) { Step 'same rows as recorded' { & $py -I (Join-Path $PSScriptRoot 'orf_record.py') } }
 if ($SkipBuild) { return }
 New-Item -ItemType Directory -Force (Join-Path $out 'proofs') | Out-Null
 $log = Join-Path $out 'proofs\build_transcript.txt'
@@ -30,3 +33,4 @@ $bad = Select-String -Path $log -Pattern 'refus|error|fail' -SimpleMatch:$false 
 if ($bad) { Write-Host 'Build transcript lines to read:'; $bad | ForEach-Object { $_.Line } }
 Step 'oracle' { & $py -I (Join-Path $PSScriptRoot 'orf_oracle.py') }
 Step 'books oracle' { & $py -I (Join-Path $PSScriptRoot 'orf_books_oracle.py') }
+if ($Record) { Step 'record' { & $py -I (Join-Path $PSScriptRoot 'orf_record.py') save } }

@@ -28,6 +28,7 @@ makes a boat late instead of stock going below zero.
   * sales tax is paid over to each state when that state wants it;
   * equipment wears out month by month, a bank loan is paid back with interest, PSAP gets its fee, and part of each
     boat's price is set aside for warranty repairs;
+  * Oregon's business tax is worked out on the last day, and owed until April;
   * pay comes from time cards and rates, twice a month (orf_pay.py).
 
 Fictional company. Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks
@@ -52,7 +53,7 @@ from orf_schema import ORDER, T, base  # noqa: E402  (also puts the bicycle scri
 from generate_s4style import (BKLAS, FIRST, INV_ACCT, LAST, STREETS, SLOC_FG, SLOC_RAW,  # noqa: E402
                               Ranges, Writer, d, money)
 
-GENERATOR_VERSION = "2.2"
+GENERATOR_VERSION = "2.3"
 BUKRS, KTOPL, KOKRS, WAERS = "1000", "ORF1", "A000", "USD"
 VKORG, SPART, EKORG = "1000", "00", "1000"
 DIRECT, ONLINE, WHOLESALE = "10", "20", "30"     # distribution channels
@@ -75,6 +76,7 @@ GL = {  # account: (group, balance sheet?, type, text)
     "220000": ("LIAB", "X", "X", "Sales tax payable"),
     "221000": ("LIAB", "X", "X", "Payroll taxes and benefits owed"),
     "213000": ("LIAB", "X", "X", "Set aside for warranty repairs"),
+    "222000": ("LIAB", "X", "X", "Oregon business tax owed"),
     "230000": ("LIAB", "X", "X", "Bank loan"),
     "300000": ("EQTY", "X", "X", "What the owners put in"),
     "301000": ("EQTY", "X", "X", "Profit kept from earlier years"),
@@ -94,6 +96,7 @@ GL = {  # account: (group, balance sheet?, type, text)
     "630000": ("PL", None, "P", "Parcel carrier"),
     "640000": ("PL", None, "P", "Wear on equipment"),
     "650000": ("PL", None, "P", "Interest on the loan"),
+    "660000": ("PL", None, "P", "Oregon Corporate Activity Tax"),
     "670000": ("PL", None, "P", "Warranty repairs"),
     "680000": ("PL", None, "P", "ERP service (PSAP)"),
     "940000": ("SECC", None, "S", "Labor charged to production runs"),
@@ -417,6 +420,8 @@ def main() -> int:
     stock, on_order = defaultdict(float), defaultdict(float)
     clear_updates = []
     parcels = defaultdict(int)      # month -> parcels sent
+    totals = defaultdict(float)     # account -> what was posted to it
+    sold_in = defaultdict(float)    # state -> what was invoiced there, before tax
     collected = defaultdict(float)  # (state, month) -> sales tax on its invoices
 
     def fi_doc(blart, day, rng_key, start, awtyp, awkey, lines, belnr=None):
@@ -428,6 +433,7 @@ def main() -> int:
               MONAT=f"{day.month:02d}", WAERS=WAERS, AWTYP=awtyp, AWKEY=(awkey + gj)[:20], USNAM="ORFGEN")
         for i, l in enumerate(lines, 1):
             amt, acct = l.pop("amt"), l.pop("acct")
+            totals[acct] += amt
             W.add("ACDOCA", RLDNR="0L", RBUKRS=BUKRS, GJAHR=gj, BELNR=belnr, DOCLN=f"{i:06d}",
                   RACCT=acct.zfill(10), DRCRK="S" if amt >= 0 else "H", HSL=amt, RHCUR=WAERS, BUDAT=d(day),
                   POPER=f"{day.month:03d}", BLART=blart, **l)
@@ -748,6 +754,7 @@ def main() -> int:
         if o["tax"]:
             lines.append(dict(acct="220000", amt=-o["tax"]))
             collected[o["cust"]["state"], day.month] += o["tax"]
+        sold_in[o["cust"]["state"]] += o["net"]
         gj = str(day.year)
         belnr = fi_doc("RV", day, "RV", 0, "VBRK", vb,
                        [dict(acct="121000", amt=o["gross"], KUNNR=kunnr, KDAUF=o["vbeln"])] + lines, belnr=vb)
@@ -883,6 +890,11 @@ def main() -> int:
     # ================================================================== people: who did the work, time cards, pay
     orf_pay.build(W, runs, cal, year, a.seed, wc_kostl, kostl,
                   lambda day, kind, key, lines: fi_doc("PY", day, "PY", 300000001, kind, key, lines))
+
+    labor = sum(totals[a] for a in ("620000", "621000", "622000", "623000"))
+    if tax := co.business_tax(sold_in["OR"], sum(sold_in.values()), totals["500000"], labor):
+        fi_doc("SA", workdays[-1], "SA", 100000001, "CATAX", str(year), [
+            dict(acct="660000", amt=tax, RCNTR=center["Finance"]), dict(acct="222000", amt=-tax)])
 
     # ================================================================== documents whose rows carry their final state
     for o in entered:

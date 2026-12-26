@@ -59,6 +59,7 @@ bags, first aid kits. It sells three ways:
 | Sales tax | By the customer's state, none in Oregon or Montana, none on wholesale. The other rates are round samples, not tax advice. Each state gets it on its own due days: Washington by the 25th and Idaho by the 20th of the next month, California after each quarter |
 | Unfinished boats | At a month end, the parts and hours in a run that is still open are something the company owns (`144000`). They come off when the run is done |
 | Owners' money | $250,000 the owners put in, which is an estimate, and apart from it the profit kept from earlier years |
+| Oregon's business tax | $250 plus 0.57% of Oregon sales over $1 million, after a subtraction. Booked on the last day, due in April. Simplified, not tax advice |
 | Having a shop | Equipment worth $260,000 wears out over 10 years (`EQUIPMENT`). A $150,000 bank loan is paid back over 7. PSAP gets $2,000 a month. 1% of each boat's price is set aside for warranty repairs. All four are our estimates |
 
 The year runs forward from a counted opening stock. If a part is missing, the run waits, so a late
@@ -138,7 +139,7 @@ tables or to none. One person at a time: the next numbers are read before a step
 | `orf_people.py` | The facts about people: jobs, skills, rates, vacations, and the 2025 tax rates with their sources |
 | `orf_pay.py` | Who did each step, the time cards, the pay slips and their journal entries |
 | `orf_payslip.py` | Shows a pay slip to someone who may see it, and who built a boat; writes `PEOPLE.md` |
-| `orf_checks.py` | 79 checks: 18 from the bicycle version (4 adapted), 49 for the boat builder and 12 for people and pay |
+| `orf_checks.py` | 80 checks: 18 from the bicycle version (4 adapted), 50 for the boat builder and 12 for people and pay |
 | `orf_loop.py`, `orf_loop_test.py` | Runs the company one step at a time, and the tests of that |
 | `orf_bom.py` | The BOM as an object: cost, weight, what to make and buy, where a part is used |
 | `orf_sap_map.py` | Reads SAP's production tables from ours, so checks written for SAP's names still run, and writes `SAP_NAMES.md` |
@@ -182,18 +183,25 @@ Fonts: National Park and Source Serif 4, under the SIL Open Font License (`catal
     cd D:\code\ccode
     pwsh -NoProfile -File .\dottalkpp\data\systems\oregon_rain_forest\scripts\run_orf.ps1
 
+A run writes only to `y2025`, which git ignores, so it never gets in the way of a sync. It says whether the rows are the same as
+the recorded ones in `recorded/`. After a change to the data, add `-Record` to put this run's reports there, and commit them.
+
 Add `-SkipBuild` to stop after the feeds. The SQLite file is
 `y2025/sqlite/s4style_erp.sqlite`: the shared scripts look for that name. Generated folders are not
-committed. The same seed gives the same rows: compare `feeds_sha256` in `y2025/s4style_contract.json`.
+committed. The same seed gives the same rows: `scripts/orf_record.py` compares them table by table.
 
 ## What was run
 
-On Linux (cloud container, GCC build of the engine), 2026-12-25: 79 of 79 checks, also with twelve other
-seeds; all 64 tables loaded; 49 of 49 SQLSEL answers about the company and 40 of 40 about the books match SQLite (`y2025/proofs`).
+On Linux (cloud container, GCC build of the engine), 2026-12-26: 80 of 80 checks, also with twelve other
+seeds; all 64 tables loaded; 49 of 49 SQLSEL answers about the company and 42 of 42 about the books match SQLite (`recorded/`).
 The tables were built with their CDX and LMDB indexes. Rows and indexes together load in about a second.
-**Not yet run on Windows.** The bicycle version's 55 table fingerprints were rebuilt and are unchanged.
+The bicycle version's 55 table fingerprints were rebuilt and are unchanged.
 
 The loop: 66 of 66 tests, with all 64 tables the same in x64base and SQLite after two boats.
+
+On Windows, Derald ran `run_orf.ps1` on 2026-12-25 (Pacific time), at development `1ee59e44bd`. That was the year before equipment, the loan,
+the warranty and the business tax: 76 of 76 checks, 12 of 12 for pay, 20 of 20 for the books, all 63 tables built in 7.4 seconds, and 49 of 49 and
+33 of 33 answers the same as SQLite. The loop and the newer accounts have not been run on Windows.
 
 ## Who found what
 

@@ -78,6 +78,7 @@ PROFIT = {
     "Set aside for warranty repairs": (["670000"], 1),
     "ERP service (PSAP)": (["680000"], 1),
     "Interest on the bank loan": (["650000"], 1),
+    "Oregon business tax": (["660000"], 1),
 }
 INCOME = ["Sales", "Shipping paid by customers"]
 PEOPLE = ["Pay for hours worked", "Paid days off", "Payroll taxes and required insurance", "Health insurance"]
@@ -97,6 +98,7 @@ OWE = {
     "Customer deposits on boats not delivered": (["212000"], -1),
     "Sales tax collected, not yet paid over": (["220000"], -1),
     "Payroll taxes and benefits owed": (["221000"], -1),
+    "Oregon business tax, due in April": (["222000"], -1),
     "Warranty repairs we may have to do": (["213000"], -1),
     "Bank loan": (["230000"], -1),
 }
@@ -249,7 +251,7 @@ def page(b):
            f"  After paying everyone else, {dollars(added)} was left to share: {100 * wages / added:.0f}% went to workers and {100 * profit / added:.0f}% to the owners.",
            "  Who they are, and how an hour becomes pay: `PEOPLE.md`.",
            f"- **To the owners and investors:** the company earned {dollars(profit)} on the {dollars(owners)} they had in it, {100 * profit / owners:.0f}%.",
-           "  That is too good: there is no business tax yet, the owners still pay income tax on it themselves, and our customers never react to a price.",
+           "  That is still too good: the owners pay income tax on it themselves, and our customers never react to a price.",
            f"- **To whoever runs it:** the bank grew by {dollars(ends[-1] - start)}, {(ends[-1] - start) / profit:.1f} times the profit. The rest comes from",
            "  using up stock, bills and taxes not paid yet, and wear on equipment, which costs no cash. It is not extra earnings.",
            f"- **To customers and the states:** {dollars(owed_out)} of the cash is not ours. It is deposits on boats not delivered and sales tax.",
@@ -293,7 +295,7 @@ def page(b):
         out.append(f"| {x} | " + " | ".join(map(whole, [sum(v), *v])) + " |")
     out.append("| **Cash at the end** | " + " | ".join(f"**{whole(v)}**" for v in [ends[-1], *ends]) + " |")
     out.append("| Profit, to compare | " + " | ".join(map(whole, [profit, *monthly])) + " |")
-    out += ["", "Whole dollars, so a column can be off by one or two. No business tax or owner payment appears because none was made.", "",
+    out += ["", "Whole dollars, so a column can be off by one or two. Oregon's business tax is not here because it is paid in April. No owner payment appears because none was made.", "",
             "### From profit to cash", "", "| | Amount |", "|---|---:|"]
     for name, v in b.bridge():
         if name != "Profit":        # cash comes in when we own less of a thing, or owe more
