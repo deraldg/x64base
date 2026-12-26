@@ -21,6 +21,9 @@ as it is: this bundle imports its scripts and never writes to it.
 **Who works here, and how an hour becomes pay:** `PEOPLE.md`.
 **How and why it was built, step by step:** `docs/maintenance/lanes/pseudo_sap_erp/PSEUDO_SAP_BUILD_HISTORY_V1.md`.
 
+**Learn from it:** [Build Boats, Run a Company](../../../../labtalk/lessons/student/build_boats_run_a_company_v0.md), one module in ten stops. After a table is renamed or a price changes, run
+`labtalk/labs/build_boats_run_a_company/check_module.py` and correct the page.
+
 ## What is here: steps 2 to 4 of the plan, three boats
 
 One business year, 2025.
