@@ -195,6 +195,14 @@
       "upstream_authority": "ccode:labtalk/diagrams/security_doors_v1.mmd",
       "truth_status": "source-derived",
       "review_status": "review-needed"
+    },
+    {
+      "id": "communications-map-v1",
+      "source": "diagrams/sources/communications_map_v1.mmd",
+      "output": "public/images/dottalk/communications_map_v1.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/communications_map_v1.mmd",
+      "truth_status": "source-derived",
+      "review_status": "review-needed"
     }
   ]
 }
