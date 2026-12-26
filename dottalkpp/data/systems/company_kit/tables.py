@@ -264,6 +264,17 @@ def with_standing_orders(T):
     return T
 
 
+def with_credits(T):
+    """After with_batches(), for a company that takes money off a customer's bill for goods that went bad on the customer's shelf."""
+    T = put_after(copy.deepcopy(T), "INVOICES", table("CREDITS", "SD", "transaction", "Credits: money off a customer's bill for goods that went bad on their shelf", ["CREDIT"], [
+        ("CREDIT", "C10", "Credit"), ("SALESORDER", "C10", "Order the goods were sent for"), ("DAY", "D", "Day it was given"),
+        ("OFF_INVOICE", "C10", "The invoice it is taken off: the customer's oldest one not paid yet")],
+        [(["SALESORDER"], "ORDERS", ["SALESORDER"]), (["OFF_INVOICE"], "INVOICES", ["INVOICE"])]))
+    return put_after(T, "CREDITS", table("CREDIT_LINES", "SD", "transaction", "What a credit is for, at the price of its order", ["CREDIT", "LINE"], [
+        ("CREDIT", "C10", "Credit"), ("LINE", "I", "Line"), ("ORDERLINE", "I", "Line of the order"), ("BATCH", "C10", "Batch the goods were from"), ("QTY", "N15.3", "How many")],
+        [(["CREDIT"], "CREDITS", ["CREDIT"]), (["BATCH"], "BATCHES", ["BATCH"])]))
+
+
 def finer(T, table, field, places):
     """More decimals for one number, for a company that makes hundreds at a time: its share of an hour or a pouch is small."""
     T = copy.deepcopy(T)

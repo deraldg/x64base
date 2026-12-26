@@ -15,6 +15,8 @@ company starts with its own facts instead of a copy of the boats' code. Status: 
 | `batch_checks.py` | Eight checks on batches, only for a company whose goods spoil |
 | `flow_checks.py` | Checks on pickups, losses, tests, standing orders and part deliveries, each only for a company that has them |
 | `books.py` | Profit and loss, balance sheet and cash by month, with their 20 checks |
+| `statements.py` | The tables of the statements as Markdown, and the command that writes or checks a company's books page |
+| `payslip.py` | Pay slips, who may see them, and who did each step of a run |
 | `x64base.py` | Builds a year's tables in x64base, then asks x64base and SQLite the same questions |
 | `small_company/` | The smallest company the kit can run, kept as a test: see below |
 | `workdays.py` | A calendar of workdays without holidays, and a year's orders spread over its months |
@@ -57,8 +59,9 @@ Each of these is off when its fact is empty, as it is for the boats and the stoo
 | `TESTED` | `{product: (workdays, % that fail)}`: a new batch waits for its answer (`TESTS`). A batch that fails is thrown out whole |
 | `STANDING` | `{customer: (weekday, {product: how many})}`: the same order each week, by `STANDING_SEASON`, up or down by `STANDING_SWING`, in packs of `STANDING_PACK`, called in `STANDING_AHEAD` workdays before |
 | `SENDS_WHAT_IT_HAS` | A wholesale order goes out on the day it is wanted with the full packs there are, and the rest is dropped. First come, first served |
+| `TAKES_BACK` | `{product: (days after delivery, % of deliveries, (least %, most %))}`: a wholesale customer asks for money back on tubs that went bad on their shelf. It comes off their oldest unpaid invoice. Nothing returns to our stock |
 
-`TESTED` needs its table from `tables.with_tests()`, after `with_batches()`, and `STANDING` needs two from `with_standing_orders()`. A company that makes hundreds at a time needs more decimals for one piece's share of a run: `tables.finer()`.
+`TESTED` needs its table from `tables.with_tests()`, after `with_batches()`, `STANDING` needs two from `with_standing_orders()`, and `TAKES_BACK` two from `with_credits()` and a line in the statements: `books.Lines(..., credits=True)`. A company that makes hundreds at a time needs more decimals for one piece's share of a run: `tables.finer()`.
 
 ## The test company
 
@@ -95,7 +98,7 @@ in `small_company`: an empty list means the company does not do that.
 | Planning ahead | `PLANNED_ON` (month and day of the year before) `PLAN_AGAIN` (the months whose first workday brings a new forecast) |
 | The Ergs | `WORK_CENTERS` `ERG_KINDS` `ERG_HOURS` `ERG_SPOTS` `ASSEMBLY` `TAKES_IN` `STEP_TAKES_IN` `STEP_MAKES` |
 | Where it sells | `CHANNELS` `OUTLETS` `COUNTER_OUTLET` `OUTLET_MIX` `TRADE_DESK` `WEB` `COUNTERS` `COUNTER_SALES` `ONLINE_ORDERS` `ONLINE_SEASON` `REPEAT_BUYERS` `SHIPPING` `PARCEL_COST` `DEPOSIT_PERCENT` |
-| Who it deals with | `SUPPLIERS` `TOWNS` `SHOPPER_TOWNS` `MORE_FIRST` `MORE_LAST` `REGULARS` `REGULAR_KIND` `REGULAR_TERMS` `REGULARS_AT_COUNTER` `TRADE_KINDS` `TRADE_BUYERS` `TRADE_DISCOUNT` `DEALER` `STANDING` `STANDING_SEASON` `STANDING_SWING` `STANDING_AHEAD` `STANDING_PACK` `SENDS_WHAT_IT_HAS` |
+| Who it deals with | `SUPPLIERS` `TOWNS` `SHOPPER_TOWNS` `MORE_FIRST` `MORE_LAST` `REGULARS` `REGULAR_KIND` `REGULAR_TERMS` `REGULARS_AT_COUNTER` `TRADE_KINDS` `TRADE_BUYERS` `TRADE_DISCOUNT` `DEALER` `STANDING` `STANDING_SEASON` `STANDING_SWING` `STANDING_AHEAD` `STANDING_PACK` `SENDS_WHAT_IT_HAS` `TAKES_BACK` |
 | Money and taxes | `OPENING_CASH` `OWNERS_PUT_IN` `OVERHEAD` `EQUIPMENT` `EQUIPMENT_YEARS` `LOAN` `loan_payments()` `worn_off()` `ERP_FEE` `TAX_PERCENT` `TAX_RETURNS` `business_tax()` `ACCOUNT_NAMES` |
 | From `rules.py`, bound to the facts | `weight()` `erg_name()` `takes_at()` `step_makes()` |
 

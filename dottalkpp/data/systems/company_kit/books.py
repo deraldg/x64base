@@ -62,6 +62,7 @@ PROFIT = {
     "Business tax": (["660000"], 1),
 }
 THROWN_OUT = {"Thrown out past its day": (["550000"], 1)}     # only for a company whose goods spoil
+CREDITED = {"Credits for goods gone bad at a customer": (["410000"], 1)}      # only for a company that gives them
 INCOME = ["Sales", "Shipping paid by customers"]
 PEOPLE = ["Pay for hours worked", "Paid days off", "Payroll taxes and required insurance", "Health insurance"]
 OWN = {
@@ -98,12 +99,13 @@ CASH = {"From customers, deposits and online orders": ["212000"], "From customer
 
 class Lines:
     """The lines of a company's statements: the ones above, with its own words for some of them. words: {our line: its line}.
-    batches: does it have goods that spoil? Then what it threw out has a line too."""
+    batches: does it have goods that spoil? Then what it threw out has a line too. credits: does it take money off a bill for what
+    went bad at a customer? Then that has one."""
 
-    def __init__(self, words, batches=False):
+    def __init__(self, words, batches=False, credits=False):
         def named(lines):
             return {words.get(x, x): what for x, what in lines.items()}
-        profit = {**PROFIT, **THROWN_OUT} if batches else PROFIT
+        profit = {**PROFIT, **(THROWN_OUT if batches else {}), **(CREDITED if credits else {})}
         self.PROFIT, self.OWN, self.OWE, self.OWNERS, self.MOVES_ONLY = map(named, (profit, OWN, OWE, OWNERS, MOVES_ONLY))
         self.INCOME, self.PEOPLE, self.CASH = INCOME, PEOPLE, CASH
         self.ALL = {**self.PROFIT, **self.OWN, **self.OWE, **self.OWNERS, **self.MOVES_ONLY}
