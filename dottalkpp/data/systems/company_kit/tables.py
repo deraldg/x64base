@@ -264,6 +264,15 @@ def with_standing_orders(T):
     return T
 
 
+def finer(T, table, field, places):
+    """More decimals for one number, for a company that makes hundreds at a time: its share of an hour or a pouch is small."""
+    T = copy.deepcopy(T)
+    cols = T[table]["cols"]
+    i = [col[0] for col in cols].index(field)
+    cols[i] = (cols[i][0], f"N13.{places}", *cols[i][2:])
+    return T
+
+
 def ddl(T, name):
     """The SQL that makes one table in SQLite."""
     was, base.T = base.T, T     # the bicycle's function reads the tables from its own module

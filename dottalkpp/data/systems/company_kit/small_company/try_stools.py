@@ -16,17 +16,16 @@ import contextlib
 import io
 import re
 import sqlite3
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-KIT, ROOT = HERE.parent, HERE.parents[4]
+KIT = HERE.parent
 sys.path.insert(0, str(HERE))
 import stool_company as co  # noqa: E402  (also puts the kit on the path)
 import stool_people as people  # noqa: E402
-from company_kit import batch_checks, books, checks, tables  # noqa: E402  (tables.py puts the bicycle scripts on the path)
+from company_kit import batch_checks, books, checks, tables, x64base  # noqa: E402
 from company_kit.generate import make_year  # noqa: E402
 
 DB = Path("sqlite") / "s4style_erp.sqlite"
@@ -77,31 +76,12 @@ def year(folder, seed, shop):
 
 
 def in_x64base(engine, folder, shop):
-    """Build the year's tables in x64base, then ask both for every table's size and sums, and every line of the statements."""
-    import s4style_feeds
-    import s4style_oracle
+    """The year again, then in x64base: every table's size and sums, and every line of the statements."""
     out, (_spoils, T, LINES) = HERE / folder, shop
     year(out, SEEDS[0], shop)
     (out / ".gitignore").write_text("*\n", encoding="utf-8")       # git leaves the whole folder alone
-    rel = out.relative_to(ROOT / "dottalkpp" / "data").as_posix()
-    s4style_feeds.T, s4style_feeds.ORDER = T, list(T)
-    sys.argv = ["feeds", "--root", str(out), "--rel", rel]
-    s4style_feeds.main()
-    (out / "proofs").mkdir(exist_ok=True)
-    build = out / "scripts" / "build.dts"
-    run = ["pwsh", "-NoProfile", "-File", str(ROOT / "datarun.ps1"), "-CommandLines", f"DOTSCRIPT {rel}/scripts/build.dts"] \
-        if engine == "datarun" else [engine, "--script", str(build)]
-    subprocess.run(run, cwd=ROOT if engine == "datarun" else ROOT / "dottalkpp" / "data", stdin=subprocess.DEVNULL, check=True,
-                   stdout=(out / "proofs" / "build_transcript.txt").open("wb"), stderr=subprocess.STDOUT)
-    pairs = []
-    for i, (name, t) in enumerate(T.items(), 1):
-        numbers = [c[0] for c in t["cols"] if c[1][0] in "NI"]
-        pairs.append((f"T{i:02d} {name}", f"SELECT {', '.join(['COUNT(*)', *(f'SUM({c})' for c in numbers)])} FROM {name}"))
-    for i, (name, (accounts, _sign)) in enumerate(LINES.ALL.items(), 1):
-        pairs.append((f"B{i:02d} {name}", "SELECT SUM(AMOUNT) FROM ENTRY_LINES WHERE " + " OR ".join(f"ACCOUNT = '{a}'" for a in accounts)))
-    s4style_oracle.BUNDLE, s4style_oracle.PAIRS = HERE, pairs
-    sys.argv = ["oracle", "--sf", folder] + ([] if engine == "datarun" else ["--engine", engine])
-    return s4style_oracle.main()
+    x64base.build(engine, out, T)
+    return x64base.ask(engine, out, x64base.every_table(T) + x64base.every_line(LINES))
 
 
 def missed(db):

@@ -15,6 +15,7 @@ company starts with its own facts instead of a copy of the boats' code. Status: 
 | `batch_checks.py` | Eight checks on batches, only for a company whose goods spoil |
 | `flow_checks.py` | Checks on pickups, losses, tests, standing orders and part deliveries, each only for a company that has them |
 | `books.py` | Profit and loss, balance sheet and cash by month, with their 20 checks |
+| `x64base.py` | Builds a year's tables in x64base, then asks x64base and SQLite the same questions |
 | `small_company/` | The smallest company the kit can run, kept as a test: see below |
 | `workdays.py` | A calendar of workdays without holidays, and a year's orders spread over its months |
 | `steps.py` | Asks questions of a company's year and writes steps to it, all or nothing, in x64base or in a SQLite copy |
@@ -57,7 +58,7 @@ Each of these is off when its fact is empty, as it is for the boats and the stoo
 | `STANDING` | `{customer: (weekday, {product: how many})}`: the same order each week, by `STANDING_SEASON`, up or down by `STANDING_SWING`, in packs of `STANDING_PACK`, called in `STANDING_AHEAD` workdays before |
 | `SENDS_WHAT_IT_HAS` | A wholesale order goes out on the day it is wanted with the full packs there are, and the rest is dropped. First come, first served |
 
-`TESTED` needs its table from `tables.with_tests()`, after `with_batches()`, and `STANDING` needs two from `with_standing_orders()`.
+`TESTED` needs its table from `tables.with_tests()`, after `with_batches()`, and `STANDING` needs two from `with_standing_orders()`. A company that makes hundreds at a time needs more decimals for one piece's share of a run: `tables.finer()`.
 
 ## The test company
 

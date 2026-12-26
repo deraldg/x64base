@@ -25,14 +25,17 @@ company has one product, and what it wastes decides whether it lives. Changing t
 
 ## Run it
 
-It needs Python 3.12 and nothing else. The year goes into `y2025/`, which git ignores.
+The first two need Python 3.12 and nothing else; the third also needs a built `dottalkpp`. The year goes into `y2025/`, which git ignores.
 
     cd D:\code\ccode
     $py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
     & $py12 -I .\dottalkpp\data\systems\long_tom_creamery\scripts\ltc_checks.py
     & $py12 -I .\dottalkpp\data\systems\long_tom_creamery\scripts\generate_ltc.py --out .\dottalkpp\data\systems\long_tom_creamery\y2025
 
+    & $py12 -I .\dottalkpp\data\systems\long_tom_creamery\scripts\ltc_x64base.py
+
 The first makes 13 random years in a temporary folder, runs all 86 checks on each, plants 19 mistakes to see that the checks find them, and leaves nothing. It takes a minute or two.
+The second only makes the year. The third makes it, checks it, builds its 47 tables in x64base, and asks x64base and SQLite 99 questions. Every answer must match. On Linux, add `--engine <dottalkpp>`.
 
 | File | What is in it |
 |---|---|
@@ -41,12 +44,14 @@ The first makes 13 random years in a temporary folder, runs all 86 checks on eac
 | `scripts/ltc_schema.py` | The tables: the company kit's, with batches, tests and standing orders |
 | `scripts/generate_ltc.py` | Makes the year |
 | `scripts/ltc_checks.py` | The checks, 13 random years and the planted mistakes |
+| `scripts/ltc_x64base.py` | The year in x64base, and the questions |
+| `recorded/` | What git keeps of a run: rows and fingerprints of each table, and the answers |
 
-The code that runs the year is in `../company_kit`. How and why it was built: section 35 of `docs/maintenance/lanes/pseudo_sap_erp/PSEUDO_SAP_BUILD_HISTORY_V1.md`.
+The code that runs the year is in `../company_kit`. How and why it was built: sections 35 and 36 of `docs/maintenance/lanes/pseudo_sap_erp/PSEUDO_SAP_BUILD_HISTORY_V1.md`.
 
 ## What is a guess, and what is left out
 
 Prices of milk, tubs, wages, vats and the shelf rest on published figures, named beside each in the facts file. Guesses: culture, printing on the tub, rent, power, insurance, the size of each store's order, the season, the hours
 in a vat, the share lost in filling, the share that fails, and how long milk and yogurt keep. How long raw milk may be held in Oregon is still to be checked.
 
-Not here yet: x64base, credits for tubs that expire on a store's shelf, the counter at the plant, the recall, other products, and the test of each milk load. All three farms get one price all year.
+Not here yet: credits for tubs that expire on a store's shelf, the counter at the plant, the recall, other products, and the test of each milk load. All three farms get one price all year.

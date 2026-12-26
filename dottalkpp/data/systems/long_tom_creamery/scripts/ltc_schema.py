@@ -13,6 +13,7 @@ T = tables.with_standing_orders(tables.with_tests(tables.with_batches(tables.for
     ("CUSTOMERS", "KIND"): "COOP, GROCER, CAFE or SCHOOL",
     ("RUNS", "QTY"): "Tubs in the vat",
 }))))
+T = tables.finer(tables.finer(T, "BOM_LINES", "QTY", 6), "BOM_STEPS", "MINUTES", 6)     # a recipe is for one tub out of a vat of 1,400
 LINES = books.Lines({
     "Paid above or below the planned part price": "Paid above or below the planned price", "Parts to build with": "Milk, culture and tubs",
     "Finished products and options": "Yogurt", "Unfinished work": "Yogurt being made", "Thrown out past its day": "Milk and yogurt thrown out",

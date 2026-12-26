@@ -207,12 +207,14 @@ def low_guesses(conn, co):
 
 
 def cut_short(conn):
-    """Texts longer than their field. The engine refuses the whole table for one of them, and SQLite does not."""
+    """Texts longer than their field, and numbers with more decimals than theirs. x64base refuses a table for such a text and cuts such a number; SQLite keeps both."""
     bad = 0
     for (table,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
         for _i, field, kind, *_rest in conn.execute(f"PRAGMA table_info({table})").fetchall():
             if m := re.search(r"CHAR\((\d+)\)", kind.upper()):
                 bad += conn.execute(f"SELECT COUNT(*) FROM {table} WHERE LENGTH({field}) > {m[1]}").fetchone()[0]
+            elif m := re.search(r"\(\d+, ?(\d+)\)", kind):
+                bad += conn.execute(f"SELECT COUNT(*) FROM {table} WHERE ABS({field} - ROUND({field}, {m[1]})) > 1e-7").fetchone()[0]
     return bad
 
 
@@ -227,7 +229,7 @@ def run(conn, co, people, tables, lines):
         ("the statements use each account as the kind it is", wrong_kinds(conn, lines)),
         ("what is wanted per month follows each line's season table", season_misses(conn, co)),
         ("no forecast expects fewer than are ordered already", low_guesses(conn, co)),
-        ("every text fits its field", cut_short(conn))] + (batch_checks.checks(conn, co) if co.KEEPS else []) + flow_checks.checks(conn, co) + pay_checks.checks(conn, people)
+        ("every text and number fits its field", cut_short(conn))] + (batch_checks.checks(conn, co) if co.KEEPS else []) + flow_checks.checks(conn, co) + pay_checks.checks(conn, people)
 
 
 def report(results):

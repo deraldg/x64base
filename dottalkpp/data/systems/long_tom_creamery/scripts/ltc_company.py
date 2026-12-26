@@ -41,11 +41,18 @@ BOUGHT = {
 }
 VAT = 1_400         # tubs in one vat
 MILK_A_TUB = 2.1    # pounds. 32 ounces of yogurt weigh about 2, and some stays in the pipes. A guess
+
+
+def a_tub(for_a_vat, times=1):
+    """One tub's share of what a vat takes, with the six decimals the recipe keeps. times: 60 when hours are written down as minutes."""
+    return round(for_a_vat * times / VAT, 6) / times
+
+
 MADE = {
-    YOGURT: ("PRODUCT", "YOGURT", "Plain whole-milk yogurt, organic, 32 oz", 1, [(MILK, MILK_A_TUB, 0), (CULTURE, 1 / VAT, 0), (TUB, 1, 1), (LID, 1, 1)],
+    YOGURT: ("PRODUCT", "YOGURT", "Plain whole-milk yogurt, organic, 32 oz", 1, [(MILK, MILK_A_TUB, 0), (CULTURE, a_tub(1), 0), (TUB, 1, 1), (LID, 1, 1)],
              # hours for one tub, from hours for a vat. Guesses. The heat and the wait follow ift.org's description: 85 to 90 C for half an hour or more, cool to 40 to 44 C, 3 to 4 hours with the culture
-             [("MAKE", "Heat, cool, add culture, let it set", 4.0 / VAT), ("FILL", "Fill and lid", 6.0 / VAT),
-              ("PACK", "Print the date, pack, chill", 4.0 / VAT), ("LOOK", "Taste, measure acid, send the lab sample", 1.0 / VAT)]),
+             [("MAKE", "Heat, cool, add culture, let it set", a_tub(4.0, 60)), ("FILL", "Fill and lid", a_tub(6.0, 60)),
+              ("PACK", "Print the date, pack, chill", a_tub(4.0, 60)), ("LOOK", "Taste, measure acid, send the lab sample", a_tub(1.0, 60))]),
 }
 MADE_AT = {YOGURT: [PLANT]}
 USED_UP = ()
