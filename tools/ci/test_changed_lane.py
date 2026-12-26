@@ -10,6 +10,7 @@
 # invoked_by: .github/workflows/ci.yml (repository-policy job)
 from __future__ import annotations
 
+import importlib.util
 import os
 import subprocess
 import sys
@@ -44,6 +45,32 @@ class SafeList(unittest.TestCase):
                   "labtalk/registries/schema_catalog_v1.json", ".github/workflows/ci.yml", "CMakeLists.txt", "LICENSE", "vcpkg.json", "docs/x.unknown",
                   "docs/a:b.md", "docs/a\\b.md", "docs/a.md\n", "docs/x.md/y.cpp"):
             self.assertFalse(cl.is_paper(p), p)
+
+    def test_boat_company(self):
+        top = "dottalkpp/data/systems/oregon_rain_forest/"
+        for p in ("README.md", "scripts/orf_books.py", "scripts/run_orf.ps1", "recorded/oracle_report.txt",
+                  "recorded/s4style_contract.json", "catalog/catalog.css", "catalog/catalog.yaml",
+                  "catalog/images/cover.jpg", "catalog/fonts/a.woff2", "diagrams/index.html"):
+            self.assertTrue(cl.is_paper(top + p), p)
+        for p in (".gitignore", "data/a.dbf", "a.cpp", "a.exe", "scripts/CMakeLists.cmake"):
+            self.assertFalse(cl.is_paper(top + p), p)
+        for p in ("dottalkpp/data/systems/s4style_erp/scripts/a.py", "dottalkpp/data/systems/README.md",
+                  "dottalkpp/data/systems/oregon_rain_forest_2/a.py", "x/" + top + "a.py"):
+            self.assertFalse(cl.is_paper(p), p)
+
+    def test_boat_company_files_the_package_refuses(self):
+        """A folder or file type the packaging tests refuse must still get the builds."""
+        path = Path(__file__).resolve().parents[1] / "packaging" / "build_product_inventory.py"
+        spec = importlib.util.spec_from_file_location("build_product_inventory", path)
+        inventory = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(inventory)
+        top = "dottalkpp/data/systems/oregon_rain_forest/"
+        names = [f"{d}/{part}/a.py" for d in ("scripts", "a/b") for part in inventory.FORBIDDEN_PARTS]
+        names += [f"{part.upper()}/a.py" for part in inventory.FORBIDDEN_PARTS]
+        names += [f"a{suffix}" for suffix in inventory.FORBIDDEN_SUFFIXES] + ["x.cdx.d/a.json"]
+        for p in names:
+            self.assertIsNotNone(inventory.forbidden_reason(top + p), p)
+            self.assertFalse(cl.is_paper(top + p), p)
 
     def test_judge(self):
         self.assertFalse(cl.judge(PAPER)[0])
