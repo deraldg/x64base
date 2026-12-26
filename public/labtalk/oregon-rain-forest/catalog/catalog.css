@@ -1,0 +1,99 @@
+/* Letter pages, printed by Chromium. --table is the exact color under the product pictures, so they sit on the page. */
+@font-face { font-family: "National Park"; font-weight: 400; src: url("fonts/national-park-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "National Park"; font-weight: 600; src: url("fonts/national-park-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "National Park"; font-weight: 800; src: url("fonts/national-park-latin-800-normal.woff2") format("woff2"); }
+@font-face { font-family: "Source Serif 4"; font-weight: 400; src: url("fonts/source-serif-4-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Source Serif 4"; font-weight: 400; font-style: italic; src: url("fonts/source-serif-4-latin-400-italic.woff2") format("woff2"); }
+@font-face { font-family: "Source Serif 4"; font-weight: 600; src: url("fonts/source-serif-4-latin-600-normal.woff2") format("woff2"); }
+@page { size: 8.5in 11in; margin: 0; }
+:root { --table: #dadedd; --paper: #f6f8f7; --fir: #17392f; --ink: #1d2925; --soft: #51625b; --line: #b3beb9; --flag: #b8430f; }
+* { box-sizing: border-box; margin: 0; }
+html { background: #c3cac7; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font: 400 11.5pt/1.5 "Source Serif 4", Georgia, serif; color: var(--ink); }
+.page { position: relative; width: 8.5in; height: 11in; margin: 24px auto; padding: .62in .7in .75in; overflow: hidden; background: var(--paper);
+  break-after: page; break-inside: avoid; }
+@media print { .page { margin: 0; } }
+h1, h2, h3, th, .num, .price, .ribbon, .foot, dt, .lead { font-family: "National Park", "Segoe UI", sans-serif; }
+h1 { font-weight: 800; font-size: 31pt; line-height: 1.05; color: var(--fir); text-wrap: balance; }
+h2 { font-weight: 800; font-size: 15pt; line-height: 1.2; color: var(--fir); }
+h3 { font-weight: 600; font-size: 12.5pt; line-height: 1.25; color: var(--fir); }
+.intro { max-width: 5.6in; text-wrap: balance; margin-top: .12in; font-size: 12.5pt; }
+.foot { position: absolute; left: .7in; right: .7in; bottom: .36in; display: flex; justify-content: space-between; font-size: 8.5pt; color: var(--soft); }
+.price { font-weight: 800; color: var(--fir); font-variant-numeric: tabular-nums; }
+.item-no { font-family: "National Park", sans-serif; font-size: 8.5pt; color: var(--soft); }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 600; font-size: 9.5pt; color: var(--soft); }
+td, th { padding: .055in .12in .055in 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.price, th.price { text-align: right; padding-right: 0; white-space: nowrap; }
+th.price { font-weight: 600; color: var(--soft); }
+
+/* cover */
+.cover { padding: 0; }
+.cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cover header { position: absolute; top: .62in; left: .7in; right: .7in; color: var(--fir); }
+.cover .name { font: 600 16pt/1.2 "National Park", sans-serif; }
+.cover h1 { margin-top: .1in; font-size: 49pt; line-height: .98; max-width: 6.8in; }
+.cover footer { position: absolute; left: .7in; right: .7in; bottom: .5in; display: flex; justify-content: space-between; align-items: end; gap: .5in; color: #fff; }
+.cover footer p { max-width: 4.3in; font-size: 13pt; line-height: 1.4; }
+.cover footer .num { font: 800 26pt/1 "National Park", sans-serif; }
+
+/* which boat */
+.choose .rows { margin-top: .3in; display: grid; grid-template-columns: 1fr 1fr; gap: .22in .3in; }
+.choose .card img { width: 100%; height: 1.86in; object-fit: cover; object-position: 50% 62%; display: block; }
+.choose .card h2 { margin-top: .09in; display: flex; justify-content: space-between; }
+.choose .card h2 .price { font-size: 13pt; }
+.choose .card p { font-size: 10.5pt; line-height: 1.4; color: var(--soft); }
+
+/* one boat */
+.boat { padding-top: 0; }
+.boat .hero { margin: 0 -.7in; height: 5in; position: relative; }
+.boat.planned .hero { height: 6in; }
+.boat .hero img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; display: block; }
+.boat .shown { position: absolute; right: .7in; bottom: .1in; font-size: 8.5pt; font-style: italic; color: #fff; }
+.ribbon { position: absolute; left: .7in; top: 0; padding: .3in .16in .1in; background: var(--flag); color: #fff; font-weight: 600; font-size: 12pt; }
+.boat .top { display: flex; justify-content: space-between; align-items: start; gap: .3in; margin-top: .24in; }
+.boat .top .price { font-size: 24pt; line-height: 1.05; text-align: right; white-space: nowrap; }
+.boat .top .price small { display: block; font-weight: 600; font-size: 9.5pt; line-height: 1.5; color: var(--soft); }
+.boat .top .two { display: flex; gap: .28in; }
+.boat .lead { margin-top: .05in; font-weight: 600; font-size: 13pt; line-height: 1.35; color: var(--soft); max-width: 4.7in; text-wrap: balance; }
+.boat .cols { display: grid; grid-template-columns: 3.75in 1fr; gap: .4in; margin-top: .15in; }
+.boat .cols p { font-size: 11pt; line-height: 1.47; }
+.boat dl { margin-top: .13in; display: grid; grid-template-columns: max-content 1fr; gap: .02in .16in; font-size: 10.5pt; }
+dt { font-weight: 600; color: var(--soft); }
+.boat ul { list-style: none; padding: 0; margin-top: .05in; font-size: 10.5pt; line-height: 1.4; }
+.boat li { padding: .032in 0; }
+.boat .cols table { font-size: 10.5pt; margin-top: .03in; }
+.boat .cols td, .boat .cols th { padding-top: .035in; padding-bottom: .035in; }
+.boat .cols h3 + * + h3 { margin-top: .14in; }
+.boat .total td { font-weight: 600; border-bottom: 0; }
+.boat .total td.price { font-weight: 800; }
+
+/* motors, options, gear */
+.items { background: var(--table); }
+.items .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: .5in .3in; margin-top: .4in; }
+.items .item { grid-column: span 2; }
+.items .item.big { grid-column: span 3; }
+.items .item img { width: 100%; display: block; }
+.items .item.big img { height: 3.05in; object-fit: contain; }
+.items .item h3 { display: flex; justify-content: space-between; gap: .12in; align-items: baseline; }
+.items .item p { font-size: 10.5pt; line-height: 1.42; margin-top: .02in; }
+.items .item .item-no { margin-top: .04in; }
+
+/* how to order */
+.order ol { list-style: none; padding: 0; margin-top: .22in; }
+.order ol li { display: grid; grid-template-columns: 1.25in 1fr; padding: .1in 0; border-top: 1px solid var(--line); }
+.order h2 { margin-top: .26in; }
+.order .ergs { margin-top: .1in; font-size: 10.5pt; }
+.order .split { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .3in; margin-top: .02in; font-size: 10.5pt; line-height: 1.45; }
+
+.prices table { margin-top: .06in; font-size: 10.5pt; }
+.prices h2 { margin-top: .17in; }
+.prices td, .prices th { padding-top: .036in; padding-bottom: .036in; }
+.prices td:first-child, .prices th:first-child { width: 1.25in; }
+
+.back { background: var(--fir); color: #e6eeea; }
+.back h1, .back h2 { color: #fff; }
+.back h2 { margin-top: .26in; }
+.back p, .back li { max-width: 5.9in; margin-top: .07in; }
+.back ul { padding-left: .2in; }
+.back .foot { color: #a9bdb4; }

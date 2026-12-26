@@ -101,6 +101,8 @@ export const docsSidebar: SidebarGroup[] = [
       { label: "Lesson Platform", href: "/docs/labtalk/lessons" },
       { label: "LMS Communications Lane", href: "/docs/labtalk/lms-integration-lane" },
       { label: "Student Lessons", href: "/docs/labtalk/student-lessons" },
+      { label: "Oregon Rain Forest: Run a Boat Company", href: "/docs/labtalk/oregon-rain-forest" },
+      { label: "Module: Build Boats, Run a Company", href: "/docs/labtalk/oregon-rain-forest/build-boats-run-a-company" },
       { label: "Guided Lesson: Records, Fields, Tables", href: "/docs/labtalk/lesson-records-fields-tables" },
       { label: "Career Lessons", href: "/docs/labtalk/career-lessons" },
       { label: "Suggest a Lesson", href: "/docs/labtalk/suggest-a-lesson" },
