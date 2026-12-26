@@ -36,14 +36,14 @@ DATA_SHEET = 4              # the sheet with the heart of the data; the areas fo
 AREAS = [
     ("Company, plants and cost centers", "One company, one sales organization, two plants. Each Erg and each office team has its own cost center.",
      [["T001", "PLANTS"], ["TVKO", "CSKS", "PLACES"], ["TVTWT", "EQUIPMENT", "TVKBT"]]),
-    ("Customers and suppliers", "A customer and a supplier are both business partners. What we agreed with each one hangs off it.",
-     [["KNVV", "KNA1", "KNB1"], ["BUT000", "UKMBP_CMS_SGM"], ["LFB1", "LFA1", "LFM1"]]),
+    ("Customers", "A customer is a business partner. What we agreed with each one hangs off it.",
+     [["KNVV", "KNA1", "KNB1"], ["BUT000", "UKMBP_CMS_SGM"]]),
     ("Parts, stock and hull numbers", "Everything we buy, make or sell is a part. Every change on a shelf is a move.",
      [["PARTS", "STOCK"], ["OBJK", "MOVES"], ["SER05", "SER01"]]),
     ("Production", "A BOM says how one thing is made, step by step, from Erg to Erg. A run is one job that follows it.",
      [["RUN_PARTS", "RUN_STEPS"], ["RUNS", "BOMS"], ["BOM_LINES", "BOM_STEPS", "ERGS"]]),
-    ("Buying", "From a request, to a purchase order, to goods on the shelf and the supplier's invoice.",
-     [["EBAN", "EKKO"], ["EKPO", "EINA"], ["EKBE", "RSEG", "EKET"], ["RBKP", "EINE"]]),
+    ("Buying", "A supplier's offer becomes a purchase, the purchase becomes moves onto the shelf, and the supplier sends a bill.",
+     [["OFFERS", "PURCH_LINES"], ["SUPPLIERS", "PURCHASES"], ["BILLS", "BILL_LINES"]]),
     ("Sales, delivery and invoices", "One order line leads to a delivery line and then to an invoice line.",
      [["VBAK", "VBEP", "KONH"], ["VBAP", "VBFA", "KONP"], ["LIPS", "LIKP"], ["VBRP", "VBRK"]]),
     ("The books", "Every event with a dollar in it becomes one journal entry with two or more lines.",
@@ -52,9 +52,9 @@ AREAS = [
      [["PAYRUNS", "PAYLINES", "PAYRULES"], ["PEOPLE", "PAYRATES"], ["RUN_CREW", "SKILLS", "TIMECARDS"]]),
 ]
 # The heart of the data: the tables an order touches on its way, by their everyday names, and only the fields that link them.
-HEART = [["LFA1", "EKKO", "EKPO", "BOMS", "BOM_LINES"], ["PARTS", "STOCK", "BOM_STEPS", "ERGS"], ["MOVES", "RUNS", "RUN_STEPS", "RUN_CREW"],
+HEART = [["SUPPLIERS", "PURCHASES", "PURCH_LINES", "BOMS", "BOM_LINES"], ["PARTS", "STOCK", "BOM_STEPS", "ERGS"], ["MOVES", "RUNS", "RUN_STEPS", "RUN_CREW"],
          ["KNA1", "VBAK", "VBAP", "PEOPLE"], ["LIKP", "LIPS", "VBRP", "VBRK"], ["BKPF", "ACDOCA", "SKA1"]]
-EVERYDAY = {"LFA1": "Suppliers", "EKKO": "Purchase orders", "EKPO": "Purchase lines", "PARTS": "Parts", "STOCK": "Stock", "BOMS": "BOMs",
+EVERYDAY = {"SUPPLIERS": "Suppliers", "PURCHASES": "Purchases", "PURCH_LINES": "Purchase lines", "PARTS": "Parts", "STOCK": "Stock", "BOMS": "BOMs",
             "BOM_LINES": "BOM lines", "BOM_STEPS": "BOM steps", "ERGS": "Ergs", "MOVES": "Stock moves", "RUNS": "Runs",
             "RUN_STEPS": "Run steps", "RUN_CREW": "Who did it", "KNA1": "Customers", "VBAK": "Sales orders", "VBAP": "Order lines",
             "PEOPLE": "People", "LIKP": "Deliveries", "LIPS": "Delivery lines", "VBRK": "Invoices", "VBRP": "Invoice lines",
@@ -63,15 +63,15 @@ EVERYDAY = {"LFA1": "Suppliers", "EKKO": "Purchase orders", "EKPO": "Purchase li
 # Links that the data follows and the schema does not declare. Each is checked against the year; the last item limits it to some rows.
 FOLLOWED = [(t, tuple(a.split()), p, tuple(b.split()), *w) for t, a, p, b, *w in [
     ("ERGS", "COSTCENTER", "CSKS", "KOSTL"), ("PEOPLE", "COSTCENTER", "CSKS", "KOSTL"), ("EQUIPMENT", "COSTCENTER", "CSKS", "KOSTL"),
-    ("ACDOCA", "RCNTR", "CSKS", "KOSTL"), ("PEOPLE", "PLANT", "PLANTS", "PLANT"), ("EINE", "WERKS", "PLANTS", "PLANT"),
-    ("EBAN", "WERKS", "PLANTS", "PLANT"), ("EKPO", "WERKS", "PLANTS", "PLANT"), ("LIPS", "WERKS", "PLANTS", "PLANT"),
+    ("ACDOCA", "RCNTR", "CSKS", "KOSTL"), ("PEOPLE", "PLANT", "PLANTS", "PLANT"),
+    ("LIPS", "WERKS", "PLANTS", "PLANT"),
     ("ACDOCA", "WERKS", "PLANTS", "PLANT"), ("SER05", "PPWERK", "PLANTS", "PLANT"), ("MOVES", "PLANT PLACE", "PLACES", "PLANT PLACE"),
     ("KNVV", "VTWEG", "TVTWT", "VTWEG"), ("VBAK", "VTWEG", "TVTWT", "VTWEG"), ("VBAK", "VKBUR", "TVKBT", "VKBUR"),
-    ("LIPS", "MATNR", "PARTS", "PART"), ("VBRP", "MATNR", "PARTS", "PART"), ("RSEG", "MATNR", "PARTS", "PART"), ("ACDOCA", "MATNR", "PARTS", "PART"),
-    ("MOVES", "SUPPLIER", "LFA1", "LIFNR"), ("MOVES", "CUSTOMER", "KNA1", "KUNNR"), ("ACDOCA", "KUNNR", "KNA1", "KUNNR"),
-    ("ACDOCA", "LIFNR", "LFA1", "LIFNR"), ("ACDOCA", "AUFNR", "RUNS", "RUN"), ("ACDOCA", "EBELN EBELP", "EKPO", "EBELN EBELP"),
-    ("ACDOCA", "KDAUF", "VBAK", "VBELN"), ("VBRK", "BELNR", "BKPF", "BELNR"), ("RBKP", "BUKRS", "T001", "BUKRS"), ("VBRK", "BUKRS", "T001", "BUKRS"),
-    ("SKB1", "SAKNR", "SKA1", "SAKNR"), ("EKPO", "BANFN BNFPO", "EBAN", "BANFN BNFPO"), ("EBAN", "EBELN EBELP", "EKPO", "EBELN EBELP"),
+    ("LIPS", "MATNR", "PARTS", "PART"), ("VBRP", "MATNR", "PARTS", "PART"), ("ACDOCA", "MATNR", "PARTS", "PART"),
+    ("MOVES", "CUSTOMER", "KNA1", "KUNNR"), ("ACDOCA", "KUNNR", "KNA1", "KUNNR"),
+    ("ACDOCA", "LIFNR", "SUPPLIERS", "SUPPLIER"), ("ACDOCA", "AUFNR", "RUNS", "RUN"), ("ACDOCA", "EBELN", "PURCHASES", "PURCHASE"),
+    ("ACDOCA", "KDAUF", "VBAK", "VBELN"), ("VBRK", "BELNR", "BKPF", "BELNR"), ("VBRK", "BUKRS", "T001", "BUKRS"),
+    ("SKB1", "SAKNR", "SKA1", "SAKNR"),
     ("VBAP", "VBELN UEPOS", "VBAP", "VBELN POSNR"),
     ("RUN_PARTS", "RUN STEP", "RUN_STEPS", "RUN STEP"), ("OBJK", "OBKNR", "SER05", "OBKNR", "TASER = 'SER05'"),
     ("OBJK", "OBKNR", "SER01", "OBKNR", "TASER = 'SER01'"), ("VBFA", "VBELV POSNV", "VBAP", "VBELN POSNR", "VBTYP_V = 'C'"),
@@ -339,7 +339,7 @@ def people_sheet(_y):
 
 
 def trade_sheet(y):
-    bought = y.ask("SELECT l.NAME1, l.ORT01, l.REGIO, SUM(r.RMWWR) FROM RBKP r JOIN LFA1 l ON l.LIFNR = r.LIFNR GROUP BY l.LIFNR ORDER BY 4 DESC")
+    bought = y.ask("SELECT s.NAME, s.CITY, s.STATE, SUM(l.AMOUNT) FROM BILL_LINES l JOIN BILLS b USING (BILL) JOIN SUPPLIERS s USING (SUPPLIER) GROUP BY s.SUPPLIER ORDER BY 4 DESC")
     sold = y.ask("""SELECT k.VTWEG, v.KDGRP, COUNT(DISTINCT k.KUNNR), SUM(p.NETWR) FROM VBRP p JOIN VBAK k ON k.VBELN = p.AUBEL
                     JOIN KNVV v ON v.KUNNR = k.KUNNR AND v.VTWEG = k.VTWEG GROUP BY 1, 2 ORDER BY 1, 4 DESC""")
     whole = y.ask("SELECT SUM(NETWR) FROM VBRK")[0][0]

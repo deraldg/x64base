@@ -42,9 +42,10 @@ CREATE TEMP VIEW accounts AS
 DOCUMENTS = {
     "invoiced": "SELECT ROUND(SUM(NETWR) * 100) FROM VBRK",
     "sales tax charged": "SELECT ROUND(SUM(MWSBK) * 100) FROM VBRK",
-    "supplier invoices": "SELECT ROUND(SUM(RMWWR) * 100) FROM RBKP",
-    "received": "SELECT ROUND(SUM(DMBTR) * 100) FROM EKBE WHERE VGABE = '1'",
-    "received and invoiced": "SELECT ROUND(SUM(DMBTR) * 100) FROM EKBE WHERE VGABE = '2'",
+    "supplier invoices": "SELECT ROUND(SUM(AMOUNT) * 100) FROM BILL_LINES",
+    "received": "SELECT SUM(ROUND(100.0 * m.QTY * l.PRICE / l.PRICE_PER + 0.0001)) FROM MOVES m JOIN PURCH_LINES l "
+                "ON l.PURCHASE = m.PURCHASE AND l.LINE = m.PURCH_LINE",
+    "received and invoiced": "SELECT ROUND(SUM(AMOUNT) * 100) FROM BILL_LINES",
 }
 # the stock accounts, each with the stock on the shelf that belongs in it
 SHELF = """SELECT CASE p.KIND WHEN 'PART' THEN '140000' WHEN 'MADEPART' THEN '141000' WHEN 'PRODUCT' THEN '142000' ELSE '143000' END,
