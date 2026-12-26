@@ -46,7 +46,7 @@ sell for $4,600 and that we would pay $3,700 for it. Then we looked at what real
 
 - Python 3. Nothing else to install, and no internet needed.
 - One command: `labtalk/labs/what_should_we_charge/trailer_price.py`
-- Data: one invented business year, 2025. The company sells 90 drift boats with 78 trailers, two other kinds
+- Data: one invented business year, 2025. The company sells 90 drift boats with 81 trailers, five other kinds
   of boat, and gear.
 
 **Safety.** The program works in a temporary folder and deletes it afterwards. It changes no project
@@ -71,7 +71,7 @@ Compare them with your price, and with your cost.
 | Aluminum | $3,245 | the same January 2022 price list [1] |
 | Aluminum | $3,995 | the same stock page [3] |
 
-**3. Run the first guess.** Predict the profit on trailers for the year: margin times 78. Then run:
+**3. Run the first guess.** Predict the profit on trailers for the year: margin times 81. Then run:
 
     python labtalk/labs/what_should_we_charge/trailer_price.py --price 4600 --cost 3700
 
@@ -106,24 +106,24 @@ write your final price, and say whether it changed since step 1.
 ## Expected Observations
 
 The company's data is still growing, so **your last line, the profit, may differ from the one printed
-here.** These runs use the data as it stood on 2026-12-26 (UTC), with the equipment, the loan and the warranty in it. Oregon's business tax is left out, because it moves a little with the sales. Compare the trailer line, and how much the profit changes from one run to the next. Those should match.
+here.** These runs use the data as it stood on 2026-12-26 (UTC), with all six kinds of boat, the equipment, the loan and the warranty in it. Oregon's business tax is left out, because it moves a little with the sales. Compare the trailer line, and how much the profit changes from one run to the next. Those should match.
 
-**Step 3.** 78 times $900 is $70,200, and the program agrees:
+**Step 3.** 81 times $900 is $72,900, and the program agrees:
 
     Trailer price 4,600.00, our cost 3,700.00
                           sold         sales          cost     left over
-    drift boat trailers     78    358,800.00    288,600.00     70,200.00
+    drift boat trailers     81    372,600.00    299,700.00     72,900.00
     drift boats             90    576,000.00    343,565.10    232,434.90
-    Whole company, profit before business tax: 258,720.61
+    Whole company, profit before business tax: 411,159.81
 
-**Step 4.** Every trailer now loses $700. The company still makes a profit, but $124,800 less than in
+**Step 4.** Every trailer now loses $700. The company still makes a profit, but $129,600 less than in
 step 3:
 
     Trailer price 3,000.00, our cost 3,700.00
                           sold         sales          cost     left over
-    drift boat trailers     78    234,000.00    288,600.00    -54,600.00
+    drift boat trailers     81    243,000.00    299,700.00    -56,700.00
     drift boats             90    576,000.00    343,565.10    232,434.90
-    Whole company, profit before business tax: 133,920.61
+    Whole company, profit before business tax: 281,559.81
 
 The rest of the company is paying for the trailers. Look only at the last line and you might never
 notice.
@@ -132,23 +132,23 @@ notice.
 
     Trailer price 3,000.00, our cost 2,400.00
                           sold         sales          cost     left over
-    drift boat trailers     78    234,000.00    187,200.00     46,800.00
+    drift boat trailers     81    243,000.00    194,400.00     48,600.00
     drift boats             90    576,000.00    343,565.10    232,434.90
-    Whole company, profit before business tax: 235,320.61
+    Whole company, profit before business tax: 386,859.81
 
 One boat leaves about $2,583, so a boat and a trailer sold at a $700 loss still leave about $1,883
-together. With no trailers at all, the profit is step 3's profit minus $70,200. Here that is
-$188,520.61.
+together. With no trailers at all, the profit is step 3's profit minus $72,900. Here that is
+$338,259.81.
 
 **Step 6.** The best year yet, and it is nonsense:
 
     Trailer price 9,000.00, our cost 3,700.00
                           sold         sales          cost     left over
-    drift boat trailers     78    702,000.00    288,600.00    413,400.00
+    drift boat trailers     81    729,000.00    299,700.00    429,300.00
     drift boats             90    576,000.00    343,565.10    232,434.90
-    Whole company, profit before business tax: 601,920.61
+    Whole company, profit before business tax: 767,559.81
 
-The program sold 78 trailers at every price. The 78 comes from an assumption: nine customers in ten
+The program sold 81 trailers at every price. The 81 comes from an assumption: nine customers in ten
 buy a trailer, whatever it costs. The data records what the company charged. It does not know what
 customers would have done at another price.
 
@@ -167,8 +167,8 @@ customers would have done at another price.
 
 ## Questions
 
-1. At $3,000 and a cost of $2,400 the trailers leave $46,800. At $4,600 and a cost of $3,700 each one
-   leaves $900. How many must you sell at $4,600 to do as well? How many of the 78 customers could
+1. At $3,000 and a cost of $2,400 the trailers leave $48,600. At $4,600 and a cost of $3,700 each one
+   leaves $900. How many must you sell at $4,600 to do as well? How many of the 81 customers could
    you lose?
 2. The five market prices do not agree. Which would you compare yourself with, and what would you ask
    each seller first? (Think about year, size, material, and what is included.)
@@ -190,7 +190,7 @@ The program reads these tables after the year has run.
 
 ## Where the comparison stops
 
-- The numbers cover three kinds of boat, with an estimated 60% of the company's office costs. The
+- The numbers cover all six kinds of boat. The
   first two lines on the screen are the drift boat and its trailer; the profit is for everything. They are no forecast for a real boat shop.
 - The program uses the SQLite copy of the year. Asking the same questions in DotTalk++ is a later
   version of this lesson.
@@ -237,9 +237,9 @@ Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks of SAP
 - Allow about 40 minutes (an estimate, not yet timed with a class). Steps 5 and 7 work well in groups.
 - Collect the step 1 prices before showing step 2. Many students may add a margin to the cost without
   asking what others charge. That is the mistake we made.
-- Question 1: $46,800 / $900 is 52, so losing up to 26 of the 78 leaves you no worse off. The program
-  can't do this one, because it always sells 78.
-- Step 5: with no trailers, take the $70,200 out of the profit in step 3.
+- Question 1: $48,600 / $900 is 54, so losing up to 27 of the 81 leaves you no worse off. The program
+  can't do this one, because it always sells 81.
+- Step 5: with no trailers, take the $72,900 out of the profit in step 3.
 - Step 7 has no key. Look for someone who is worse off in every plan, and ask whether the student
   noticed.
 

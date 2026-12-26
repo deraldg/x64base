@@ -50,7 +50,7 @@ const PAGES = [
     description: "A draft lesson on price, cost and margin: set the price of a boat trailer, then see what a year does with it." },
   { src: `${LESSONS}/who_holds_up_the_boats_v0.md`, slug: "who-holds-up-the-boats",
     title: "Who Holds Up the Boats?",
-    description: "A draft lesson on cause and coincidence: 31 of 172 boat orders left late, and the first explanation was wrong." },
+    description: "A draft lesson on cause and coincidence: some boats left late, and the obvious explanation was wrong." },
   { src: `${ORF}/BUILD_SHEETS.md`, slug: "build-sheets",
     title: "Oregon Rain Forest: Build Sheets",
     description: "Each boat's parts, stock and build steps, and the places in the shop that do the work." },
