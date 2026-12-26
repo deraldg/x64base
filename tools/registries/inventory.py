@@ -17,6 +17,9 @@ what they cannot hold is typed, in labtalk/registries/inventory.yaml.
 
 MODES
   write   write labtalk/INVENTORY.md
+          Not in a pull request about something else: two of those would change
+          the same lines and conflict. Change inventory.yaml there, and rebuild
+          the page in a pull request of its own once the others have merged.
   check   exit 1 if something was made and not listed, if a listed thing is gone,
           or if the page is not what `write` would make. With --project-files DIR
           it also compares the claude.ai project's shared folder with the list.
@@ -43,7 +46,7 @@ PLACES = {"claude_page": "Pages on claude.ai",
           "claude_skill": "Skills saved in the Claude account",
           "project_files": "Files in the claude.ai project",
           "grimwood": "On Grimwood"}
-COPIES = {"only": "**Not in GitHub**", "copy": "Copy of", "build": "Made from",
+COPIES = {"only": "**Not in GitHub**", "copy": "In the repository:", "build": "Made from",
           "backed_up": "Also on GitHub:"}
 
 
@@ -233,6 +236,8 @@ def render(inv: dict, files: set[str]) -> str:
             + link("inventory.yaml", "labtalk/registries/inventory.yaml") + ". Then:", "",
             "    python tools/registries/inventory.py write",
             "    python tools/registries/inventory.py check", "",
+            "Rebuild the page in a pull request of its own, after the others have merged. Two pull requests that both rebuild",
+            "it conflict.", "",
             "The check reports a sample company, app or project file that is in no list. It cannot see claude.ai pages, skills or",
             "folders on Grimwood, so those carry the date somebody last looked. Test fixtures are left out."]
     return "\n".join(out) + "\n"
