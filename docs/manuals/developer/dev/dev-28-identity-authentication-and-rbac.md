@@ -3,39 +3,230 @@
 ```yaml
 page_id: DEV-28
 title: Identity, Authentication, and RBAC
-status: STUB_EXTERNAL_AUTHORITY
-last_verified: 2026-09-16
+status: DRAFT
+review: PENDING
+anchor: ANCHOR-IDENTITY-RBAC
+last_verified: 2026-12-26
+evidence_classes: [SOURCE, CONTRACT]
+related_lanes: [AIF-045, AIF-179, AIF-191]
+related_chapters: [DEV-37, DEV-38, DEV-44, DEV-47]
+summary: "Who may do what in x64base, DotTalk++ and LabTalk, how libsodium protects passwords and tokens, and which security gaps are open."
 ```
 
-## Status of this chapter
+This chapter covers the whole security picture: members and permissions, the
+servers, LabTalk's saved secrets, libsodium, and what is still missing.
 
-**This chapter is a stub.** The published website is the current authority for
-this topic and nothing here restates it yet.
+It describes `development` at commit `68ce65b2d` (2026-12-26) and rests on reading
+the source, the contracts and the build files. No penetration test was run, and the
+test suites were not rerun for it. Reader's version:
+`x64base-site/content/docs/engine/security-and-libsodium.mdx`. The member model on
+its own: `x64base-site/content/docs/engine/identity-security.mdx`.
 
-It was created 2026-09-16 so that `ANCHOR-IDENTITY-RBAC` has a target that exists.
-A deferred anchor pointing at a chapter title that resolves to nothing cannot be
-checked by any instrument -- the gap is real but invisible, which is the failure
-the anchor rule exists to prevent. A stub that names its own emptiness is worse
-reading and better engineering than a promise with no file behind it.
+**Where it is safe to run.** This is beta software. It is safe today for one machine
+or a trusted private network, and not ready to face the internet: the two servers
+speak plaintext, tables are not encrypted on disk, and permissions do not cover
+ordinary table commands typed at the console.
 
-**Do not cite this chapter as evidence** until the `status` field above changes.
+## 1. The model
 
-## Current authority
+| Layer | What it holds | Where |
+| --- | --- | --- |
+| User | the account and its stored credential hash | `include/identity/identity_entities.hpp` |
+| Member | a durable person, AI agent or service, such as `member.ai.codex.local` | the same file |
+| Role | what a member does; it carries permissions | `src/identity/identity_bootstrap.cpp` |
+| Permission | `resource.action`, a risk class, and whether it needs a grant | the same file |
+| Grant | who approved which permission, for whom, until when | `src/identity/identity_admin.cpp` |
+| Runtime policy | the final limit; it can refuse what everything above allows | `include/cli/external_process_policy.hpp` |
 
-- `x64base-site/content/docs/engine/identity-security.mdx`
+- Seeded roles: maintainer, developer, reviewer, teacher, student, AI development
+  partner, publication operator and guest.
+- A role makes a member eligible; it is not standing authority. High and critical
+  permissions also need a live grant (contract, sections 4 and 8).
+- A denial beats an allowance.
+- `USER GRANT ... HOURS n` sets when a grant ends, and `USER CAN` answers DENY once
+  that time has passed.
+- One conversation with an AI is not a member. The member is the durable agent
+  (contract, section 7).
 
-## What this chapter must cover
+"Contract" is `docs/maintenance/IDENTITY_RBAC_CONTRACT_V1.md`. It is the July 2026
+design, written before passwords and tokens existed; where its section 6 defers real
+credentials, the source is ahead of it.
 
-Derived 2026-09-16 from the section structure of the page(s) above. It is an
-inventory of what the site already says, not an outline anyone has agreed to.
+The catalog is stored as `SYS*` tables under `dottalkpp/data/metadata/identity`.
+That folder is not tracked in git. `USER STORE` says how it opened:
 
-1. The model
-2. SECURITY as a separate compatibility surface
-3. The proof and promotion boundary
+| Origin | Meaning |
+| --- | --- |
+| DBF | read from the stored catalog |
+| SEED | no catalog yet; the compiled standard one is in use |
+| DEGRADED | the stored catalog could not be read; read-only, and login without a password is refused |
 
-## Anchor
+## 2. Who gets in, and what checks them
 
-`ANCHOR-IDENTITY-RBAC` in `docs/manuals/anchors/manual_generation_anchor_map_v1.csv`.
+| Who | Door | What checks them |
+| --- | --- | --- |
+| Console user | `dottalkpp` | `USER LOGIN` against the catalog; table commands skip the check |
+| AI agents, testers | `dottalk_bbsd`, port 8765, loopback only | the catalog |
+| JDBC driver, Cascade app | `x64base_sqld`, port 8766, loopback only | the catalog |
+| LMS students | the LabTalk LTI tool, port 5001, loopback only | the LMS's signed launch |
+| Access, Excel | the ODBC driver, inside the application | nothing; it has no login |
 
-The anchor stays at its recorded state. Creating a file does not create
-evidence, and this chapter asserts nothing that could be proved or disproved.
+All five end at ordinary files. Someone holding a copy of the disk skips every check
+above, so file permissions and disk encryption matter as much as passwords.
+
+## 3. Logging in
+
+| Protection | How it works |
+| --- | --- |
+| Login | A person uses a password. An agent or service uses a random token the owner issues; a new one ends the old one. |
+| Prompt | `USER LOGIN` and `USER PASSWD` typed without a secret ask at a no-echo prompt. A script never prompts. |
+| First login for a person | `USER INVITE` issues a 10-character setup code that expires. The person's own password replaces it. |
+| Owner-only administration | Adding members, granting, issuing tokens and `USER SAVE` need a logged-in owner. |
+| First run | The owner may log in at the console before any password exists. The same login over a socket is refused. |
+
+`USER TOKEN` writes an agent's token to a file in the Windows profile; `SHOW` prints
+it instead. DEV-38 covers how agents use it.
+
+## 4. SECURITY is a separate compatibility surface
+
+`SECURITY SHOW`, `SELFTEST` and `RUNTIME` report policy. `SECURITY LOGIN
+<DEVELOPER|TEACHER|STUDENT>` selects an old diagnostic role: it authenticates nobody
+and grants nothing. Use `USER LOGIN`, `LOGOUT`, `WHOAMI` and `CAN`.
+
+`SECURITY RUNTIME` overstates. It lists path, header, atomic-write, elevated-write and
+secret rules as enforced, but those hooks in `include/xbase_security_runtime.hpp` have
+no caller. Only the shell and network rules are wired in.
+
+## 5. Servers and network commands
+
+| Part | Protection |
+| --- | --- |
+| BBS server (`src/bbs/bbs_server.cpp`) | Listens on 127.0.0.1 only. Login comes first, and a failed `AUTH` gets one answer whatever the cause. Requests stop at 64 KB; idle connections drop after 120 seconds. |
+| SQL server (`src/sqld/sqld_main.cpp`) | Refuses to start on a non-loopback address. One process per connection. Five failed logins in a minute block that address for 60 seconds. |
+| SQL permissions | Reading needs `data.sql.read`. Each write needs `data.sql.write` and a database opened for writing (DEV-47). |
+| Shell and network commands | Off until `DOTTALK_ALLOW_HOST_COMMANDS=1`, and `DOTTALK_ALLOW_NETWORK=1` for network use. Shell, SFTP, SMTP, Moodle, Canvas and Microsoft 365 also need `host.shell`. |
+| Web requests (`src/cli/net/http_client.hpp`) | HTTPS certificate errors are fatal, with no switch to ignore them. Error text masks tokens. |
+
+Remote BBS testers come in through Tailscale, which encrypts the connection. The
+server then sees them all as 127.0.0.1, so the login identifies them, not the address.
+
+## 6. LabTalk and saved secrets
+
+| Part | Protection |
+| --- | --- |
+| LTI launch (`src/labtalk/lti/app.py`) | The signed launch is checked and a replayed one is refused. Page buttons use one-time tickets. |
+| Student privacy | Launch records keep the LMS's opaque ID, roles and course details. Names and emails are not requested or stored. |
+| Canvas sign-in | In the browser with a one-time code challenge (PKCE), so a stolen code is useless elsewhere. |
+| Moodle and Canvas tokens | Encrypted for the Windows account (DPAPI). On Linux, a file only the owner can read. |
+| Microsoft 365 sign-in | An encrypted cache. A plaintext cache is refused unless the user opts in. |
+| ODBC client passwords | Windows Credential Manager. On Linux, a file only the owner can read. |
+
+## 7. libsodium
+
+libsodium is a free, open-source cryptography library, a portable fork of NaCl.
+x64base uses it so that logins do not depend on homemade cryptography.
+
+### 7.1 What it does here
+
+| Job | Function | Detail |
+| --- | --- | --- |
+| Store a password or token | `crypto_pwhash_str` | Argon2id, 64 MiB of memory, 2 passes; only the salted hash is stored |
+| Check a login | `crypto_pwhash_str_verify` | reads the cost settings from the stored hash |
+| Make a token | `randombytes_buf` | 256 random bits, written as 43 characters |
+| Make a setup code | `randombytes_buf` | 10 characters, 50 random bits, good for 72 hours unless the owner sets another limit |
+| Protect Canvas sign-in | `randombytes_buf` | the random PKCE code and state value; the code's SHA-256 is the project's own |
+| Identify content | `crypto_hash_sha256` | seed files, saved workspaces, copied memos |
+| Cancel an SQL statement | `crypto_generichash` | the marker file is named by a BLAKE2b hash of the cancel key, never the key |
+
+Nearly all of it goes through `src/security/token_crypto.cpp`; `src/sqld/sqld_worker.cpp`
+also calls the library directly. OWASP's minimum for Argon2id is 19 MiB with 2 passes.
+Each hash carries its own settings, so raising the cost later breaks no existing login.
+
+### 7.2 What it does not do here
+
+- It does not encrypt tables, memos, indexes or backups.
+- It does not provide TLS. Outgoing HTTPS uses WinHTTP on Windows and libcurl elsewhere.
+- It is not in the ODBC driver. The SQL function `SHA256()` uses
+  `include/security/sha256.hpp`; `src/tests/test_sha256_crosscheck.cpp` compares that
+  code with libsodium byte for byte.
+- It is not used by the LTI tool, which uses the Python packages PyLTI1p3, PyJWT and
+  cryptography.
+
+### 7.3 Version
+
+The Windows build uses 1.0.20, set by the vcpkg baseline in `vcpkg.json`, and ships
+`libsodium.dll` beside the programs. Linux and Android builds with system libraries use
+whatever version the system installs. The newest release on 2026-12-26 is 1.0.23.
+
+Version 1.0.20 has a known flaw, CVE-2025-69277, in
+`crypto_core_ed25519_is_valid_point`; 1.0.21 includes the fix. x64base never calls that
+function, so our own code cannot reach the flaw. Scanners still flag the file.
+
+## 8. Known gaps
+
+The first three set where the system can safely run. The order is a judgment from
+reading the source.
+
+| Gap | What it means |
+| --- | --- |
+| No TLS in either server | Passwords and tokens cross the socket in plaintext. Loopback and Tailscale cover this today. Queued as DQ-0202 and DQ-0231, both parked. |
+| Table commands skip permissions | `database.read` and `database.mutate` exist, but no table command checks them. Anyone at the console can change any table the operating system lets them open. |
+| No encryption on disk | Tables, memos, indexes and the identity catalog are ordinary files. The catalog holds hashes, not passwords. |
+| `SECURITY RUNTIME` overstates | See section 4. |
+| No failed-login limit on the BBS server | A client can keep guessing. Argon2id slows each guess, and the server handles one connection at a time. |
+| The SQL server's limit is by address | Local clients share 127.0.0.1, so five bad logins from one program block them all for a minute. |
+| Old password format still accepted | A credential in the earlier FNV format, a weak hash, works until it is reset. |
+| The LTI private key is not encrypted | The signing key is a plain file in the user's profile. |
+| Agent tokens are plain files | Only the Windows account's file permissions protect them. |
+| Releases are not signed | The SHA-256 file beside each zip catches a damaged download, not a tampered release page. |
+
+Two smaller points in the SQL server: a cancel request calls libsodium before
+`sodium_init()`, and the cancel key comes from `std::random_device`.
+
+## 9. Recommended next steps
+
+None of these is started or approved.
+
+1. Move libsodium to 1.0.23 in both vcpkg files, rebuild, and rerun the login and
+   SHA-256 tests.
+2. Make `SECURITY RUNTIME` report only what is enforced, then wire in the other rules
+   one at a time.
+3. Limit failed logins by member as well as by address, in both servers.
+4. Count the credentials that still use FNV, reset them, then remove the code. In the
+   same change, start libsodium when the SQL server starts and take the cancel key
+   from it.
+5. Finish the TLS and remote-access review before either server listens beyond loopback.
+6. Decide what console permissions should mean. Checking `database.mutate` on table
+   commands would help a shared classroom machine, but it changes how every script runs.
+
+Until then: run on one machine or over Tailscale, do not forward ports 8765, 8766 or
+5001, set the owner password at the prompt on first run, leave the shell and network
+switches off unless a task needs them, and keep backups. BitLocker or LUKS covers a
+lost machine.
+
+## 10. The proof and promotion boundary
+
+| Proof | What it checks |
+| --- | --- |
+| `identity_catalog_gate_smoke` (ctest) | the owner gate, first-run login, degraded start, invites and the save-and-reload round trip, on a throwaway data root |
+| `REGRESSION RUN IDENTITY_PERSIST` | save and verify as the owner; UNMEASURED with no owner logged in |
+| `REGRESSION RUN IDENTITY_ACCEPT` | a throwaway agent goes DENY, ALLOW, DENY as a grant comes and goes; same owner rule |
+| `sqld_smoke` (ctest) | refused logins, grants, and a log with no token in it (DEV-47) |
+
+These exist in the tree; this chapter does not claim a new run of them. The identity
+lane is development work with open promotion gates, not a tagged-release claim.
+
+## 11. References and credits
+
+- `docs/maintenance/IDENTITY_RBAC_CONTRACT_V1.md`, `SECURITY.md`
+- `docs/contracts/X64BASE_SQLD_SERVER_V1.md`, `docs/contracts/X64BASE_XWP_V1.md`
+- `docs/maintenance/AI_DEV_TOOLS_SECURITY_DOCTRINE_V1.md`
+- `src/cli/cmd_user.cpp`, `src/cli/cmd_security.cpp`
+- libsodium password hashing: <https://doc.libsodium.org/password_hashing/default_phf>
+- libsodium change log: <https://github.com/jedisct1/libsodium/blob/master/ChangeLog>
+- CVE-2025-69277: <https://security-tracker.debian.org/tracker/CVE-2025-69277>
+- OWASP Password Storage Cheat Sheet:
+  <https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html>
+
+libsodium is by Frank Denis and contributors, under the ISC license. The SHA-256
+standard is NIST FIPS 180-4.

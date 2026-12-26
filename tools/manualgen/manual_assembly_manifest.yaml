@@ -807,6 +807,7 @@ parts:
     source_file: docs/manuals/developer/dev/dev-28-identity-authentication-and-rbac.md
     proof_label: source-evidenced
     status: exists
+    note: "DRAFT 2026-12-26, owner review pending. Was a stub. Owner asked for the security and libsodium document in the manual and on the site (docs/engine/security-and-libsodium)."
 
   - id: dev-29
     order: 88
@@ -1154,9 +1155,24 @@ parts:
     status: exists
     note: "DRAFT 2026-12-17, owner review pending. DQ-0068 (x64de step 3); anchor ANCHOR-COORDINATION; companion to dev-50 (Coordination). Spine command reference moved from order 110 to 111 to keep orders unique."
 
+  - id: dev-53
+    order: 112
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-53 Communications"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-53-communications.md
+    source_file: docs/manuals/developer/dev/dev-53-communications.md
+    proof_label: source-evidenced
+    status: exists
+    note: "DRAFT 2026-12-26, owner review pending. Owner asked for a place for communications in the manual and on the site (docs/dottalk/communications). Spine command reference moved from order 112 to 113 to keep orders unique."
+
   # ===================== SPINE (generated reference) =====================
   - id: spine-command-reference
-    order: 112
+    order: 113
     kind: spine
     class: generated
     direction: S-impl

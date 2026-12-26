@@ -52,7 +52,7 @@ SECTIONS = [
      "project history and source lineage",
      ["docs/dev/historical-*.mdx"], []),
 ]
-SITE_EXCLUDE = ("identity-security", "identity_security")
+SITE_EXCLUDE = ("identity-security", "identity_security", "security-and-libsodium")
 
 _SCRUB = re.compile(r"(?:[A-Za-z]:\\[^\s`)\"']+|/mnt/[^\s`)\"']+|/home/[^\s`)\"']+)")
 _LEAK = re.compile(r"[A-Za-z]:\\|/mnt/|/home/|C:\\Users|BEGIN [A-Z ]*PRIVATE KEY|"

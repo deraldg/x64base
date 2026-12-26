@@ -4,7 +4,8 @@
 # "processes and code", 2026-12-25 PT. Builds the server, the three apps and their
 # tests in the existing D:\code\ccode build (Release; waits for other builds) and
 # runs the tests. The test makes its tables and its server in %TEMP% and removes
-# them. It does not start or stop the house SQL server, starts no app and does not
+# them. It does not start or stop the house SQL server (a running one keeps its old
+# exe, moved aside by CheckWait.ps1 for the link), starts no app and does not
 # touch the app's own copy. An open app is left alone: it is then not rebuilt, and
 # the summary says so. The form tests open small windows for a few seconds.
 # Fallback: revert the PR. It changes no file format.

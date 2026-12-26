@@ -23,6 +23,10 @@ finally {
 - `Invoke-CheckBuild` waits for other builds, but no longer for idle MSBuild worker nodes
   (`/nodemode:` with no live parent; MSBuild keeps them about 15 minutes). Its own build sets
   `MSBUILDDISABLENODEREUSE=1`, so it leaves none behind.
+- When the link of `x64base_sqld.exe` is refused because the house SQL server runs that file,
+  `Invoke-CheckBuild` renames the running exe to `x64base_sqld.exe.prev-<time>` and links again,
+  as `start_sqld.ps1 rebuild` does (2026-12-26). The server keeps running; the verdict row is
+  `Server link`. The next `.\start_sqld.ps1 refresh` puts the new exe live.
 - `Enter-CheckData` / `Exit-CheckData` hold the data folder (`dottalkpp\data`) while the
   check runs engine specs and suites: a lock file held open (Windows frees it if the script
   dies) and, when the BBS daemon knows the key, the conch `data:ccode` (shown by CONCH STATUS,

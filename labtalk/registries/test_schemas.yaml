@@ -533,7 +533,7 @@ catalogs:
 
   - id: catalog.local_ai
     name: Local AI
-    purpose: the house model roster, retrieval chunks and agent assignment links
+    purpose: the house model roster, retrieval chunks, agent assignment links and the AI cost log (its layout; the rows are private)
     category: system
     engines: ["x64 DBF"]
     links: []
