@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate one business year of Oregon Rain Forest LLC (SQLite carrier): three boats, two plants.
+"""Generate one business year of Oregon Rain Forest LLC (SQLite carrier): six boats, two plants.
 
 Deterministic: the same --seed always gives the same rows. Python standard library only.
 
@@ -53,7 +53,7 @@ from orf_schema import ORDER, T, base  # noqa: E402  (also puts the bicycle scri
 from generate_s4style import (FIRST, LAST, STREETS, SLOC_FG, SLOC_RAW,  # noqa: E402
                               Ranges, Writer, d, money)
 
-GENERATOR_VERSION = "2.8"
+GENERATOR_VERSION = "3.0"
 DIRECT, ONLINE, WHOLESALE = "DIRECT", "ONLINE", "WHOLESALE"      # the channels
 TERMS = {"NT00": 0, "NT30": 30, "NT45": 45}
 DAY = dt.timedelta(days=1)
@@ -216,7 +216,7 @@ def main() -> int:
     use = defaultdict(lambda: defaultdict(lambda: [0.0, 0.0]))
 
     def add_use(m, w, line, qty, steady=False):
-        use[m, w][line][steady] += qty
+        use[m, w][line][steady] += qty if LINES[line]["hull"] else 0        # what a wooden boat needs is bought for its order
         if m in MADE:
             made_in = w if w in MADE_AT[m] else MEDFORD
             if made_in != w:
@@ -266,12 +266,15 @@ def main() -> int:
     wanted = {key: by_season(line["a_year"], line["season"]) for key, line in LINES.items()}
     book = []
     for key, line in LINES.items():
-        months = [(m, n) for m, n in enumerate(wanted[key])] + [(12, wanted[key][0]), (13, wanted[key][1])]
+        ahead, openings = line.get("ahead", co.AHEAD), dict(co.OPENINGS.get(key, []))
+        months = list(enumerate(wanted[key])) + [(12 + m, wanted[key][m]) for m in range(6 if openings else 2)]
         for mth, boats in months:
             days = [x for x in cal.days if (x.year - year) * 12 + x.month - 1 == mth and x >= y0 + dt.timedelta(days=13)]
+            if openings and boats:
+                days = [cal.on_or_after(dt.date(year + mth // 12, mth % 12 + 1, openings[mth % 12 + 1]))]
             while boats:
                 vdatu = rnd.choice(days)
-                erdat = max(y0, cal.on_or_after(vdatu - dt.timedelta(days=rnd.randint(35, 63))))
+                erdat = max(y0, cal.on_or_after(vdatu - dt.timedelta(days=rnd.randint(*ahead))))
                 build = rnd.choices(list(line["builds"]), weights=list(line["builds"].values()))[0]
                 o = dict(erdat=erdat, vdatu=vdatu, line=key, plant=line["plant"])
                 # a dealer order brings 2 or 3 boats, so fewer orders than boats are a dealer's
@@ -413,7 +416,7 @@ def main() -> int:
     # ------------------------------------------------------------ demand the planner expects
     hull_day = defaultdict(list)        # a steady pace for each hull
     for line in LINES.values():
-        for i in range(line["a_year"]):
+        for i in range(line["a_year"] if line["hull"] else 0):
             hull_day[workdays[int((i + 0.5) * len(workdays) / line["a_year"])]].append((line["hull"], line["plant"]))
 
     def month_share(season, day, span):
@@ -436,17 +439,29 @@ def main() -> int:
                     out += orders * month_share(season, day, span) * chance * sum(sizes) / len(sizes)
         return out
 
+    def to_order(m, w):
+        """Is this part only for wooden boats? Then it is bought for each order, never for stock."""
+        return m not in co.GEAR and not any(map(any, use[m, w].values()))
+
     def in_lots(m, qty):
         lot = BOUGHT[m][8]
         return float(max(1, -(-qty // lot)) * lot)
 
     # ------------------------------------------------------------ opening balances
     lines = []
+    first_boat = min((o for o in book if LINES.get(o.get("line"), {"hull": 1})["hull"] is None), key=lambda o: o["vdatu"])["goods"][0][0]
+    in_the_bay = {(p, MEDFORD): q * (1 + s / 100) for p, q, s in MADE[first_boat][4]}      # its wood was bought in December
+
+    def opening_stock(m, w):
+        if (m, w) in co.OPENING_STOCK:
+            return float(co.OPENING_STOCK[m, w])
+        if to_order(m, w):
+            return round(in_the_bay.get((m, w), 0.0), 3)
+        return in_lots(m, expected(m, w, y0, supplier[BOUGHT[m][5]]["lead"] + 28))
     move_no, first = None, 1
     for w in (MEDFORD, PORTLAND):
-        opening = [(m, float(co.OPENING_STOCK.get((m, w), 0)) or
-                    in_lots(m, expected(m, w, y0, supplier[BOUGHT[m][5]]["lead"] + 28)))
-                   for m, x in kept if x == w and (m in BOUGHT or (m, w) in co.OPENING_STOCK)]
+        opening = [(m, opening_stock(m, w)) for m, x in kept if x == w and (m in BOUGHT or (m, w) in co.OPENING_STOCK)]
+        opening = [(m, q) for m, q in opening if q]
         move_no, vals = move_goods(y0, w, "OPENING", opening, +1, number=("MOVE0", 4800000001), move_no=move_no, first=first)
         first += len(opening)
         lines += [dict(acct=inv(m), amt=v, PART=m, PLANT=w, QTY=q) for (m, q), v in zip(opening, vals)]
@@ -491,6 +506,14 @@ def main() -> int:
             lines.append(dict(acct=inv(p), amt=-v, PART=p, PLANT=w, QTY=-q))
         enter(day, "MOVE", "FIMM", 5000000001, move_no, lines)
         run["cost"] = sum(vals)
+        steps = MADE[run["mat"]][5]
+        run["report_on"] = [run["finish"]] * len(steps)
+        if run["mat"] in co.WOODEN:     # weeks of work: each step is reported when it is done, not all of them on the last day
+            days, whole, so_far, dry = MADE[run["mat"]][3], sum(h for *_x, h in steps), 0, 0
+            for i, (_erg, text, hours) in enumerate(steps[:-1]):
+                so_far, dry = so_far + hours, dry + co.DRYING.get(text, 0)      # and two days at least for the small steps at the end
+                due = round((days - sum(co.DRYING.values())) * so_far / whole) + dry
+                run["report_on"][i] = cal.add(day, min(due, days - 2 * (len(steps) - 1 - i)))
         return True
 
     def unfinished_lines(run, amount):
@@ -501,15 +524,18 @@ def main() -> int:
         """Month end: what went into the runs that are not done is not used up. It is an unfinished boat we own."""
         lines = []
         for run in runs:
-            if run["finish"] and not run["done"] and not run.get("unfinished"):
+            if run["finish"] and not run["done"] and (more := money(money(run["cost"]) - run.get("unfinished", 0))):
                 run["unfinished"] = money(run["cost"])
-                lines += unfinished_lines(run, run["unfinished"])
+                lines += unfinished_lines(run, more)
         if lines:
             enter(day, "UNFINISHED", "SA", 100000001, f"{day:%Y-%m}", lines)
 
-    def finish_run(day, run):
-        m, w, qty, ref = run["mat"], run["plant"], run["qty"], dict(RUN=run["aufnr"])
-        for i, (wc, _text, hours) in enumerate(MADE[m][5], 1):
+    def report_steps(day, run):
+        """Report the steps that are done today, and put their hours on the run."""
+        w, qty, ref = run["plant"], run["qty"], dict(RUN=run["aufnr"])
+        for (wc, _text, hours), on in zip(MADE[run["mat"]][5], run["report_on"]):
+            if on != day:
+                continue
             minutes = round(hours * 60 * qty * rnd.uniform(0.92, 1.10), 1)
             rueck, labor = R.take("RUECK", 1), money(minutes / 60 * co.LABOR_RATE)
             run["reports"].append(dict(DONE_DAY=d(day), MINUTES=minutes, GOOD=qty, SCRAP=0.0, REPORT=rueck))
@@ -517,6 +543,9 @@ def main() -> int:
                 dict(acct="940000", amt=labor, PLANT=w, **ref),
                 dict(acct="940000", amt=-labor, PLANT=w, COSTCENTER=wc_kostl[wc, w])])
             run["cost"] += labor
+
+    def finish_run(day, run):
+        m, w, qty, ref = run["mat"], run["plant"], run["qty"], dict(RUN=run["aufnr"])
         move_no, (val,) = move_goods(day, w, "BUILT", [(m, qty)], +1, RUN=run["aufnr"])
         enter(day, "MOVE", "FIMM", 5000000001, move_no, [
             dict(acct=inv(m), amt=val, PART=m, PLANT=w, QTY=qty, **ref),
@@ -573,7 +602,11 @@ def main() -> int:
             ordered = waiting[m, w] + sum(q for o in open_orders if o["plant"] == w and o["vdatu"] <= by
                                           for _p, x, q in o["items"] if x == m)
             have = stock[m, w] + on_order[m, w]
-            if have < max(expected(m, w, day, cover), ordered):
+            if to_order(m, w):
+                if (qty := round(ordered - have, 3)) > 0:
+                    need[BOUGHT[m][5], w].append((m, qty))
+                    on_order[m, w] += qty
+            elif have < max(expected(m, w, day, cover), ordered):
                 qty = in_lots(m, max(expected(m, w, day, cover + 30), ordered) - have)
                 need[BOUGHT[m][5], w].append((m, qty))
                 on_order[m, w] += qty
@@ -769,16 +802,21 @@ def main() -> int:
                 po["ebeln"] = R.take("EBELN", 4500000001)
             elif po["ebeln"] and not po["received"] and po["gr"] <= day:
                 receive(day, po)
-        for run in [r for r in runs if r["finish"] == day]:
-            finish_run(day, run)
+        for run in [r for r in runs if day in r.get("report_on", ())]:
+            report_steps(day, run)
+            if run["finish"] == day:
+                finish_run(day, run)
         for o in open_orders:       # money has come in since: does a blocked order fit now?
             if o["check"] == "BLOCKED" and credit_check(o):
                 o["check"] = "RELEASED"
-        for o in open_orders:       # a boat run is opened two weeks before the customer wants the boat
+        for o in open_orders:       # a boat run is opened about two weeks before the customer wants the boat; a wooden one long before
             if not o["boats"]:
                 o["runs"] = []
-            elif "runs" not in o and (o["paid_ahead"] or o["check"] in ("PASSED", "RELEASED")) and cal.add(o["vdatu"], -13) <= day:
-                o["runs"] = [create_run(day, o["plant"], o["items"][0][1], 1, max(day, cal.add(o["vdatu"], -8)), o["vbeln"], o["items"][0][0])
+                continue
+            start = LINES[o["line"]].get("start", co.START)
+            opens = start + LINES[o["line"]].get("open", co.OPEN)
+            if "runs" not in o and (o["paid_ahead"] or o["check"] in ("PASSED", "RELEASED")) and cal.add(o["vdatu"], -opens) <= day:
+                o["runs"] = [create_run(day, o["plant"], o["items"][0][1], 1, max(day, cal.add(o["vdatu"], -start)), o["vbeln"], o["items"][0][0])
                              for _ in range(o["boats"])]
         for hull, w in hull_day[day]:
             create_run(day, w, hull, 1, day)
@@ -835,11 +873,11 @@ def main() -> int:
         for i, (p, q) in enumerate(r["parts"], 1):
             W.add("RUN_PARTS", RUN=r["aufnr"], LINE=i, PART=p, QTY=q, STEP=co.takes_at(m, p) + 1)
         for i in range(len(MADE[m][5])):
-            W.add("RUN_STEPS", RUN=r["aufnr"], STEP=i + 1, **(r["reports"][i] if r["reports"] else {}))
+            W.add("RUN_STEPS", RUN=r["aufnr"], STEP=i + 1, **(r["reports"][i] if i < len(r["reports"]) else {}))
     for (m, w), qty in stock.items():
         made = m in MADE and w in MADE_AT[m]
         W.add("STOCK", PART=m, PLANT=w, PLACE=sloc_of(m), ON_HAND=qty, KEEP_MIN=co.RUN_LOT.get((m, w), (0, None))[1],
-              SOURCE="BUY" if m in BOUGHT else "MAKE" if made else "TRUCK",
+              SOURCE=("ORDER" if to_order(m, w) else "BUY") if m in BOUGHT else "MAKE" if made else "TRUCK",
               MAKE_DAYS=MADE[m][3] if made else None, COST=mat[m]["std"], COST_PER=mat[m]["per"])
     W.flush()
     conn.executemany("UPDATE ENTRY_LINES SET SETTLED_BY = ? WHERE ENTRY = ? AND LINE = ?", clear_updates)

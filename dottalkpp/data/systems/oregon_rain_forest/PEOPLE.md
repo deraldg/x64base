@@ -7,12 +7,12 @@ for 2025, simplified for teaching. **This is not tax advice.** Not affiliated wi
 
 ## What the year says
 
-- **14 people work here**, 11 all year and 3 for the busy season. The plan's four other office and shop people come with the last three boats.
-- **People cost $844,890.** $689,344 of it is their pay. The rest is taxes and insurance the company pays on top.
-- **Of their pay, people took home $525,110**, 76 cents of each dollar. The rest was held back for their own taxes.
-- **An hour of building really costs $38.72, not $35.** The builders spent 10,530 hours on runs. They were here for 12,377
-  and had 672 paid hours off. Cleaning, waiting and learning are paid too, but no boat is charged for them.
-- **Extra hours: 297**, 242 of them in Medford. The most were in November: 71 hours, when 3 of the builders had vacation.
+- **21 people work here**, 18 all year and 3 for the busy season.
+- **People cost $1,273,570.** $1,030,237 of it is their pay. The rest is taxes and insurance the company pays on top.
+- **Of their pay, people took home $787,993**, 76 cents of each dollar. The rest was held back for their own taxes.
+- **An hour of building really costs $42.22, not $35.** The builders spent 14,353 hours on runs. They were here for 18,194
+  and had 1,096 paid hours off. Cleaning, waiting and learning are paid too, but no boat is charged for them.
+- **Extra hours: 274**, 216 of them in Medford. The most were in October: 73 hours, when 7 of the builders had vacation.
 
 ## Who works here
 
@@ -32,11 +32,18 @@ for 2025, simplified for teaching. **This is not tax advice.** Not affiliated wi
 | P12 | Joss Penhallet | Seasonal welder (02-17 to 06-27) | Medford | Welding lead, Medford | WELD, CUT |
 | P13 | Mirela Ashcombe | Seasonal boat fitter (03-03 to 05-30) | Medford | Assembly lead, Medford | FIT, COAT, SEAT |
 | P14 | Emeric Sallowfield | Seasonal boat fitter (03-17 to 09-12) | Portland | Rigging lead, Portland | FIT, COAT, CUT, TEST |
+| P15 | Tavish Cedarholt | Wooden boat builder | Medford | General manager | WOOD, COAT, FIT, SEAT |
+| P16 | Wilma Thornbeck | Welder | Portland | Welding lead, Portland | WELD, CUT, CHECK, FIT |
+| P17 | Oswin Larkmere | Boat rigger | Portland | Rigging lead, Portland | FIT, COAT, TEST, CHECK |
+| P18 | Fenna Millrose | Bookkeeper | Bend | Controller | - |
+| P19 | Corwin Ashdell | Buyer | Bend | Planner | - |
+| P20 | Zelda Marchbank | Orders and online store | Bend | Sales manager | - |
+| P21 | Bram Hollowell | Shop helper and driver | Medford | Planner | FIT, SEAT |
 
 The table shows no pay. That is on purpose: see the privacy section.
 
-**Rules the shop keeps.** A person needs a signed-off skill for each kind of Erg. Nobody checks a hull they welded or a boat
-they fitted. A builder's vacation is granted when the others can cover the work. That is why several people have more than one skill.
+**Rules the shop keeps.** A person needs a signed-off skill for each kind of Erg. Nobody checks a boat they
+welded, fitted or built of wood. A builder's vacation is granted when the others can cover the work. That is why several people have more than one skill.
 
 **What the first try taught.** With each person trained for only one or two Ergs, the year could not be built: one week of
 vacation left nobody to weld or to check. Training people for more than one Erg fixed it.
@@ -51,12 +58,12 @@ vacation left nobody to weld or to check. Training people for more than one Erg 
 
 | Account | What | The year |
 |---|---|---:|
-| 620000 | Pay for hours worked | 648,690.57 |
-| 623000 | Paid days off | 40,653.08 |
-| 621000 | Payroll taxes and required insurance | 82,946.23 |
-| 622000 | Health insurance | 72,600.00 |
-| | **All that people cost** | **844,889.88** |
-| 221000 | Still owed on December 31 | 24,995.56 |
+| 620000 | Pay for hours worked | 967,355.41 |
+| 623000 | Paid days off | 62,881.94 |
+| 621000 | Payroll taxes and required insurance | 124,533.07 |
+| 622000 | Health insurance | 118,800.00 |
+| | **All that people cost** | **1,273,570.42** |
+| 221000 | Still owed on December 31 | 38,944.55 |
 
 **The $35.** Derald decided that $35 is the full cost of an hour, not the pay. Boats are still charged $35 for each hour, so their
 cost did not move. The builders' normal pay averages $25.00 an hour, near the $25.69 the books plan worked out.
@@ -69,29 +76,29 @@ Shown with the permission of a made-up person:
 Noor Tamsett, Cutter and seat maker
 2025-07-01 to 2025-07-15, paid 2025-07-15
 
-  Extra hours, at time and a half              7.00 h      252.00
+  Extra hours, at time and a half              4.00 h      144.00
   Holiday                                      8.00 h      192.00
   Sick time                                    8.00 h      192.00
   Hours worked                                72.00 h    1,728.00
-  Pay before taxes                                       2,364.00
+  Pay before taxes                                       2,256.00
 
-  Federal income tax                                      -249.50
-  Oregon income tax                                       -151.09
-  Social Security                                         -146.57
-  Medicare                                                 -34.28
-  Oregon statewide transit tax                              -2.36
-  Paid Leave Oregon                                        -14.18
-  Workers' Benefit Fund, half                               -0.79
-  Money to the bank                                      1,765.23
+  Federal income tax                                      -228.78
+  Oregon income tax                                       -143.45
+  Social Security                                         -139.87
+  Medicare                                                 -32.71
+  Oregon statewide transit tax                              -2.26
+  Paid Leave Oregon                                        -13.54
+  Workers' Benefit Fund, half                               -0.76
+  Money to the bank                                      1,694.63
 
   What the company pays on top:
-  Social Security, company's half                          146.57
-  Medicare, company's half                                  34.28
-  Oregon unemployment tax, new employer                     56.74
-  Workers' Benefit Fund, half                                0.79
-  Injury insurance, shop floor                              70.92
+  Social Security, company's half                          139.87
+  Medicare, company's half                                  32.71
+  Oregon unemployment tax, new employer                     54.14
+  Workers' Benefit Fund, half                                0.76
+  Injury insurance, shop floor                              67.68
   Health insurance                                         275.00
-  What this person costs in all                          2,948.30
+  What this person costs in all                          2,826.16
 ```
 
 ## Who may see what

@@ -1,6 +1,6 @@
 """Oregon Rain Forest LLC: who did the work, the time cards, and the pay. generate_orf.py calls build() after the year has run.
 
-  1. Who:   each finished step of a run gets one trained person. Nobody checks a hull they welded or a boat they fitted.
+  1. Who:   each finished step of a run gets one trained person. Nobody checks a boat they welded, fitted or built of wood.
   2. Time:  a card for each person and day. When the steps do not fit in the normal day, extra hours are added.
   3. Pay:   twice a month the cards and the rates become pay slips, and each slip's lines become a journal entry.
   4. Taxes: what was held back and what the company owes on top is paid over on the 15th of the next month.
@@ -20,7 +20,7 @@ import orf_people as pp
 DAY = dt.timedelta(days=1)
 WORKED = ("WORK", "EXTRA")          # kinds of time that were spent working; the other kinds are paid days off
 TRIES = 12                          # how often a plan may start again with the hard runs first
-MAY_NOT_CHECK = ("WELD", "FIT")     # whoever did one of these in a run does not do its inspection
+MAY_NOT_CHECK = ("WELD", "FIT", "WOOD")     # whoever did one of these in a run does not do its inspection
 
 
 def cents(x):
@@ -143,17 +143,18 @@ def place(runs, year, calendar, off, urgent):
         for d in normal_days(p, year, calendar, off):
             free[p, d] = pp.DAY_HOURS
             room[p, d] = pp.MOST_EXTRA_WEEKDAY
-            if d.weekday() == 4 and (p, d + DAY) not in off and (d + DAY).year == year:
+            if d.weekday() == 4 and (p, d + DAY) not in off and (d + DAY).year == year and str(d) != person[7]:
                 room[p, d + DAY] = pp.MOST_EXTRA_SATURDAY
-    done = sorted((r for r in runs if r["done"]), key=lambda r: (
-        urgent.index(r["aufnr"]) if r["aufnr"] in urgent else len(urgent), r["done"], r["aufnr"]))
+    done = sorted((r for r in runs if r["reports"]), key=lambda r: (
+        urgent.index(r["aufnr"]) if r["aufnr"] in urgent else len(urgent), r["reports"][-1]["DONE_DAY"], r["aufnr"]))
     for run in done:
-        span = [run["began"] + DAY * i for i in range((run["done"] - run["began"]).days + 1)]
+        report_days = sorted({date(rep["DONE_DAY"]) for rep in run["reports"]})
+        begins = dict(zip(report_days, [run["began"]] + [d + DAY for d in report_days]))    # a step has the days since the last report
         did = {}
-        steps = [(i, co.ERG_KINDS[code][0], rep["MINUTES"] / 60) for i, ((code, _t, _h), rep)
+        steps = [(i, co.ERG_KINDS[code][0], rep["MINUTES"] / 60, date(rep["DONE_DAY"])) for i, ((code, _t, _h), rep)
                  in enumerate(zip(co.MADE[run["mat"]][5], run["reports"]), 1)]
-        for step, kind, hours in sorted(steps, key=lambda s: (s[1] == "CHECK", -s[2])):     # the inspection is given out last
-            best = None
+        for step, kind, hours, end in sorted(steps, key=lambda s: (s[1] == "CHECK", -s[2])):     # the inspection is given out last
+            best, span = None, [begins[end] + DAY * i for i in range((end - begins[end]).days + 1)]
             for p, person in pp.PEOPLE.items():
                 if person[3] != run["plant"] or kind not in person[8] or date(person[8][kind]) > run["began"]:
                     continue
@@ -165,7 +166,7 @@ def place(runs, year, calendar, off, urgent):
                     best = min(best, rank) if best else rank
             if not best:
                 return run["aufnr"], (f"nobody at plant {run['plant']} has {hours:.1f} free hours for {kind} in run "
-                                      f"{run['aufnr']}, {run['began']} to {run['done']}."), None
+                                      f"{run['aufnr']}, {span[0]} to {end}."), None
             p, left = best[2], hours
             for d in span:
                 use = min(left, free[p, d])

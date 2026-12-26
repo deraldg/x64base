@@ -88,14 +88,14 @@ def shapes(conn, made_by):
 def on_sqlite(folder):
     # two boats, each on its own copy, with and without sales tax
     bank = "SELECT SUM(AMOUNT) FROM ENTRY_LINES WHERE ACCOUNT = '110000'"
-    for boat, state in (("FG-DB16", None), ("FG-LB14", "WA")):
+    for boat, state in (("FG-DB16", "OR"), ("FG-LB14", "WA")):
         path, shop = fresh(folder, boat)
-        customer = state and shop.ask(f"SELECT MIN(CUSTOMER) FROM CUSTOMERS WHERE KIND IN ('FAMILY', 'GUIDE') AND STATE = '{state}'")[0][0]
+        customer = shop.ask(f"SELECT MIN(CUSTOMER) FROM CUSTOMERS WHERE KIND IN ('FAMILY', 'GUIDE') AND STATE = '{state}'")[0][0]
         before = shop.ask(bank)[0][0]
         for n, (step, _said) in enumerate(loop.demo(shop, shop.today(), boat, customer), 1):
             wrong = year_checks(path)
             check(f"{boat}: every check of the year holds after step {n}, {step}", not wrong, wrong)
-        price = co.PRICES[boat] * (1 + (co.TAX_PERCENT[state] if state else 0) / 100)
+        price = co.PRICES[boat] * (1 + (co.TAX_PERCENT[state]) / 100)
         check(f"{boat}: the bank went up by its price, with tax if there is any", abs(shop.ask(bank)[0][0] - before - price) < 0.005)
         conn = sqlite3.connect(path)
         known = {}
@@ -126,7 +126,8 @@ def on_sqlite(folder):
     refuses("an entry dated in a closed year", lambda: shop.today(dt.date(2025, 6, 2)))
     refuses("an entry on a Sunday", lambda: shop.today(dt.date(2026, 1, 4)))
     refuses("an order that does not exist", lambda: shop.collect_deposit(day, 99999))
-    refuses("an online order", lambda: shop.collect_deposit(day, 884))
+    online = shop.ask("SELECT MAX(o.SALESORDER) FROM ORDERS AS o JOIN OUTLETS AS t ON t.OUTLET = o.OUTLET WHERE t.CHANNEL = 'ONLINE'")[0][0]
+    refuses("an online order", lambda: shop.collect_deposit(day, online))
     number = on_the_way(shop)[0]
     shop.receive(day, number)
     refuses("a purchase that already arrived", lambda: shop.receive(day, number))
@@ -170,11 +171,14 @@ def on_sqlite(folder):
     shop.collect(day, key)
     refuses("a second payment", lambda: shop.collect(day, key))
 
-    # orders the year left open go on where they stand, one of them in Portland
+    # direct orders the year left open go on where they stand, one of them for a wooden boat
     path, shop = fresh(folder, "left_open")
     receive_all(shop)
-    left = [r[0] for r in shop.ask("SELECT r.SALESORDER FROM RUNS r JOIN RUN_STEPS s USING (RUN) WHERE r.SALESORDER IS NOT NULL "
+    left = [r[0] for r in shop.ask("SELECT r.SALESORDER FROM RUNS r JOIN RUN_STEPS s USING (RUN) JOIN ORDERS o USING (SALESORDER) JOIN OUTLETS t USING (OUTLET) "
+                                   "WHERE t.CHANNEL = 'DIRECT' "
                                    "AND s.REPORT IS NULL GROUP BY 1 ORDER BY 1")]
+    built = {r[0] for r in shop.ask("SELECT b.PART FROM RUNS r JOIN BOMS b USING (BOM) JOIN RUN_STEPS s USING (RUN) WHERE s.REPORT IS NULL")}
+    check("the year leaves a wooden boat open", bool(built & set(co.WOODEN)), built)
     for order in left:
         for step in [loop.Shop.work] * len(shop.steps(shop.order(order)["runs"][0][0])) + [
                 loop.Shop.deliver, loop.Shop.invoice, loop.Shop.collect]:

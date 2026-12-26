@@ -10,12 +10,12 @@ from __future__ import annotations
 from orf_company import MEDFORD, PORTLAND
 
 # Kinds of Erg a person can be trained for (ERGS.KIND)
-CUT, WELD, SEAT, COAT, FIT, TEST, CHECK = "CUT", "WELD", "SEAT", "COAT", "FIT", "TEST", "CHECK"
+CUT, WELD, SEAT, COAT, FIT, TEST, CHECK, WOOD = "CUT", "WELD", "SEAT", "COAT", "FIT", "TEST", "CHECK", "WOOD"
 
 # id: (name, job, team, plant or None for the Bend office, index of the home cost center in orf_company.COST_CENTERS,
 #      boss, first day, last day or None, {skill: day it was signed off})
 # Teams: OFFICE sits at a desk, FLOOR works in a plant. The insurance rate for injuries at work differs.
-# Support people: the six cost centers carry 60% of the plan's ten. The other four are hired with the last three boats.
+# Support people: seven in the Bend office, two warehouse leads and a shop helper, as in the plan.
 START = "2025-01-01"
 OLD = "2024-12-02"          # signed off before the year began
 PEOPLE = {
@@ -41,6 +41,13 @@ PEOPLE = {
             {FIT: "2025-03-03", COAT: "2025-03-03", SEAT: "2025-03-03"}),
     "P14": ("Emeric Sallowfield", "Seasonal boat fitter", "FLOOR", PORTLAND, 15, "P11", "2025-03-17", "2025-09-12",
             {FIT: "2025-03-17", COAT: "2025-03-17", CUT: "2025-03-17", TEST: "2025-05-01"}),
+    "P15": ("Tavish Cedarholt", "Wooden boat builder", "FLOOR", MEDFORD, 18, "P01", START, None, {WOOD: OLD, COAT: OLD, FIT: OLD, SEAT: OLD}),
+    "P16": ("Wilma Thornbeck", "Welder", "FLOOR", PORTLAND, 13, "P10", START, None, {WELD: OLD, CUT: OLD, CHECK: OLD, FIT: OLD}),
+    "P17": ("Oswin Larkmere", "Boat rigger", "FLOOR", PORTLAND, 15, "P11", START, None, {FIT: OLD, COAT: OLD, TEST: OLD, CHECK: OLD}),
+    "P18": ("Fenna Millrose", "Bookkeeper", "OFFICE", None, 1, "P02", START, None, {}),
+    "P19": ("Corwin Ashdell", "Buyer", "OFFICE", None, 3, "P04", START, None, {}),
+    "P20": ("Zelda Marchbank", "Orders and online store", "OFFICE", None, 2, "P03", START, None, {}),
+    "P21": ("Bram Hollowell", "Shop helper and driver", "FLOOR", MEDFORD, 4, "P04", START, None, {FIT: OLD, SEAT: OLD}),
 }
 
 # id: [(from day, BY the HOUR or a YEAR, rate, tax filing, Oregon allowances)]. A raise is a new row, so the old pay stays known.
@@ -53,6 +60,9 @@ PAY = {
     "P10": [(START, "HOUR", 26.75, "SINGLE", 1)], "P11": [(START, "HOUR", 25.50, "MARRIED", 2)],
     "P12": [("2025-02-17", "HOUR", 24.50, "SINGLE", 1)], "P13": [("2025-03-03", "HOUR", 21.50, "SINGLE", 1)],
     "P14": [("2025-03-17", "HOUR", 21.50, "SINGLE", 1)],
+    "P15": [(START, "HOUR", 27.00, "MARRIED", 2)], "P16": [(START, "HOUR", 25.00, "SINGLE", 1)], "P17": [(START, "HOUR", 23.50, "MARRIED", 2)],
+    "P18": [(START, "YEAR", 48_000.00, "SINGLE", 1)], "P19": [(START, "YEAR", 52_800.00, "MARRIED", 2)],
+    "P20": [(START, "YEAR", 44_400.00, "SINGLE", 1)], "P21": [(START, "HOUR", 18.50, "SINGLE", 1)],
 }
 
 DAY_HOURS = 8.0
@@ -65,6 +75,7 @@ HEALTH_A_MONTH = 550.00     # the company pays it for people who stay all year. 
 VACATION = {
     "P01": ["2025-08-04", "2025-08-11"], "P02": ["2025-10-06", "2025-10-13"], "P03": ["2025-11-10", "2025-11-17"],
     "P04": ["2025-09-08", "2025-09-15"], "P05": ["2025-10-20", "2025-10-27"], "P06": ["2025-11-24", "2025-12-01"],
+    "P18": ["2025-07-14", "2025-11-17"], "P19": ["2025-08-18", "2025-12-15"], "P20": ["2025-09-22", "2025-10-20"], "P21": ["2025-07-07", "2025-09-08"],
 }
 # The builders ask for these weeks, in this order. A week is granted when the others can cover the work that is due.
 WEEKS_ASKED = ["2025-01-06", "2025-10-20", "2025-11-17", "2025-01-13", "2025-10-06", "2025-12-15", "2025-01-27", "2025-12-08",

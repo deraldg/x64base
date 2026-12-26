@@ -4,7 +4,7 @@
     python labtalk/labs/who_holds_up_the_boats/late_boats.py
     python labtalk/labs/who_holds_up_the_boats/late_boats.py --list
     python labtalk/labs/who_holds_up_the_boats/late_boats.py --more-hulls 10
-    python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue --extra 30 --spots 2
+    python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue POR-WELD --spots 1
 
 An Erg is a place where a crew turns inputs into an output; SAP calls it a work center.
 Safe to repeat: it works in a temporary folder, deletes it afterwards, and changes no project file. The lesson is
@@ -140,26 +140,28 @@ def summary(db):
     return late, boats
 
 
-# ------------------------------------------------------------ what if welding had to wait its turn
-def welding_queue(db, spots=1, hours=8.0, extra=0):
-    """Send Portland's hulls through its welding Erg one after another, and count how long each waits for a spot.
+# ------------------------------------------------------------ what if a job had to wait for a free spot
+def queue_for(db, erg, spots=None, hours=8.0, without_sleds=False):
+    """Send the year's jobs through one Erg one after another, and count how long each waits for a spot.
 
-    The company's year gives every hull 8 workdays, however full the Erg is. This is a separate, simpler sum that does
-    not. It takes the real start days and hours of the year's hulls and `extra` more average ones, spread evenly.
-    Returns (hulls, percent of the open hours needed, longest wait in workdays, average wait in the last ten)."""
+    The company's year gives a boat its workdays however full the Erg is. This is a separate, simpler sum that does
+    not. It takes the real days on which the runs began, and their real hours in this Erg.
+    Returns (jobs, spots, percent of the open hours needed, jobs that wait more than a day, longest wait in workdays,
+    average wait in the last ten)."""
+    own = db.execute("SELECT SPOTS FROM ERGS WHERE ERG = ?", (erg,)).fetchone()
+    if not own:
+        raise SystemExit(f"STOP: there is no Erg {erg}. These are: "
+                         + ", ".join(e for (e,) in db.execute("SELECT ERG FROM ERGS ORDER BY ERG")))
+    spots = spots or own[0]
     days = generate_orf.Calendar(dt.date(2025, 1, 1), dt.date(2025, 12, 31)).days
     index = {d.isoformat(): i for i, d in enumerate(days)}
-    jobs = []
-    for start, minutes in db.execute(
-            "SELECT (SELECT MIN(DAY) FROM MOVES m WHERE m.RUN = r.RUN AND m.KIND = 'USED'), s.MINUTES FROM RUNS r "
-            "JOIN BOMS b ON b.BOM = r.BOM JOIN RUN_STEPS s ON s.RUN = r.RUN JOIN BOM_STEPS w ON w.BOM = r.BOM AND w.STEP = s.STEP "
-            "WHERE b.PART = ? AND w.ERG = 'POR-WELD' AND s.DONE_DAY IS NOT NULL", (co.SKIFF_HULL,)):
-        jobs.append((float(index[start]), minutes / 60))
-    average = sum(h for _d, h in jobs) / len(jobs)
-    jobs += [((i + 0.5) * len(days) / extra, average) for i in range(extra)]
+    jobs = [(float(index[began]), minutes / 60) for part, began, minutes in db.execute(
+        "SELECT b.PART, (SELECT MIN(DAY) FROM MOVES m WHERE m.RUN = r.RUN AND m.KIND = 'USED'), SUM(s.MINUTES) FROM RUNS r "
+        "JOIN BOMS b ON b.BOM = r.BOM JOIN RUN_STEPS s ON s.RUN = r.RUN JOIN BOM_STEPS w ON w.BOM = r.BOM AND w.STEP = s.STEP "
+        "WHERE w.ERG = ? AND s.DONE_DAY IS NOT NULL GROUP BY r.RUN, b.PART", (erg,)) if not (without_sleds and part in (co.SLED_HULL, co.SLED))]
     waits = turns(jobs, spots, hours)
     need = 100 * sum(h for _d, h in jobs) / (spots * hours * len(days))
-    return len(jobs), need, max(waits), sum(waits[-10:]) / len(waits[-10:])
+    return len(jobs), spots, need, sum(w > 1 for w in waits), max(waits), sum(waits[-10:]) / len(waits[-10:])
 
 
 def turns(jobs, spots, hours):
@@ -184,12 +186,12 @@ def show(db, listed):
     print(f"{'waited for':28}{'Medford':>9}{'Portland':>10}{'days late, added up':>21}")
     for cause in (HULL, PART, CREDIT, GOODS, OTHER):
         n = Counter(CITY[o["plant"]] for o in late if o["cause"] == cause)
-        if n or cause != OTHER:
-            print(f"{cause:28}{n['Medford']:>9}{n['Portland']:>10}"
-                  f"{sum(o['late'] for o in late if o['cause'] == cause):>21}")
+        print(f"{cause:28}{n['Medford']:>9}{n['Portland']:>10}"
+              f"{sum(o['late'] for o in late if o['cause'] == cause):>21}")
     shelf = Shelf(db)
     print("\nFewest hulls on the shelf at the end of a day:")
-    for hull, plant in ((co.DRIFT_HULL, co.MEDFORD), (co.LAKE_HULL, co.MEDFORD), (co.SKIFF_HULL, co.PORTLAND)):
+    for hull, plant in ((co.DRIFT_HULL, co.MEDFORD), (co.LAKE_HULL, co.MEDFORD), (co.SKIFF_HULL, co.PORTLAND),
+                        (co.SLED_HULL, co.PORTLAND)):
         n, day = shelf.lowest(hull, plant)
         print(f"  {CITY[plant]:9} {names[hull]:31}{n:>4.0f}  first on {day}")
     if listed:
@@ -205,22 +207,23 @@ def main() -> int:
     ap.add_argument("--more-hulls", type=int, default=0, metavar="N",
                     help="start the year with N more drift boat hulls and N more lake boat hulls in Medford")
     ap.add_argument("--seed", type=int, metavar="N", help="another year, with other customers and other chance events")
-    ap.add_argument("--queue", action="store_true", help="work out how long hulls would wait for a welding spot in Portland")
-    ap.add_argument("--extra", type=int, default=0, metavar="N", help="with --queue: N more hulls of the same size in the year")
-    ap.add_argument("--spots", type=int, default=1, metavar="N", help="with --queue: welding spots, each with its own welder")
-    ap.add_argument("--hours", type=float, default=8.0, metavar="H", help="with --queue: hours a day that each spot welds")
+    ap.add_argument("--queue", metavar="ERG", help="work out how long jobs would wait for a free spot in this Erg, such as POR-WELD")
+    ap.add_argument("--without-sleds", action="store_true", help="with --queue: leave out the jet sleds and their hulls")
+    ap.add_argument("--spots", type=int, metavar="N", help="with --queue: N spots instead of the Erg's own, each with its own worker")
+    ap.add_argument("--hours", type=float, default=8.0, metavar="H", help="with --queue: hours a day that each spot works")
     a = ap.parse_args()
-    if a.more_hulls < 0 or a.extra < 0 or a.spots < 1 or not 0 < a.hours <= 24:
-        ap.error("--more-hulls and --extra can't be negative; --spots needs 1 or more; --hours needs more than 0, up to 24")
-    if not a.queue and (a.extra or a.spots != 1 or a.hours != 8):
-        ap.error("--extra, --spots and --hours need --queue")
+    if a.more_hulls < 0 or (a.spots is not None and a.spots < 1) or not 0 < a.hours <= 24:
+        ap.error("--more-hulls can't be negative; --spots needs 1 or more; --hours needs more than 0, up to 24")
+    if not a.queue and (a.without_sleds or a.spots or a.hours != 8):
+        ap.error("--without-sleds, --spots and --hours need --queue")
     with year_database(a.more_hulls, a.seed) as db:
         if a.queue:
-            hulls, need, longest, end = welding_queue(db, a.spots, a.hours, a.extra)
-            print(f"Portland welding: {hulls} hulls, {a.spots} spot(s), {a.hours:g} hours a day")
+            jobs, spots, need, waited, longest, end = queue_for(db, a.queue, a.spots, a.hours, a.without_sleds)
+            print(f"{a.queue}: {jobs} jobs, {spots} spot(s), {a.hours:g} hours a day")
             print(f"  hours needed, of the hours open: {need:.0f}%")
+            print(f"  jobs that wait more than a day:  {waited}")
             print(f"  longest wait for a spot:         {longest:.1f} workdays")
-            print(f"  average wait, last ten hulls:    {end:.1f} workdays")
+            print(f"  average wait, last ten jobs:     {end:.1f} workdays")
         else:
             if a.more_hulls:
                 cost = sum(db.execute("SELECT COST FROM STOCK WHERE PART = ? AND PLANT = ?", (hull, co.MEDFORD)).fetchone()[0]

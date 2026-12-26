@@ -111,11 +111,12 @@ def year_data(path):
             first[r["RUN"]] = day(r["a"])
         elif r["KIND"] == "BUILT":
             built[r["RUN"]] = day(r["b"])
-    crew, minutes = defaultdict(lambda: defaultdict(list)), defaultdict(dict)
+    crew, minutes, on = defaultdict(lambda: defaultdict(list)), defaultdict(dict), defaultdict(dict)
     for r in rows("SELECT * FROM RUN_CREW ORDER BY RUN, STEP, PERSON"):
         crew[r["RUN"]][r["STEP"]].append(r["PERSON"])
-    for r in rows("SELECT RUN, STEP, MINUTES FROM RUN_STEPS WHERE DONE_DAY IS NOT NULL"):
+    for r in rows("SELECT RUN, STEP, MINUTES, DONE_DAY AS day FROM RUN_STEPS WHERE DONE_DAY IS NOT NULL"):
         minutes[r["RUN"]][r["STEP"]] = num(r["MINUTES"])
+        on[r["RUN"]][r["STEP"]] = day(r["day"])
     hull = {r["RUN"]: r["HULL"] for r in rows("SELECT * FROM HULLS")}
     runs = []
     for r in rows("SELECT * FROM RUNS ORDER BY RUN"):
@@ -124,6 +125,8 @@ def year_data(path):
         runs.append(dict(id=short(k), bom=r["BOM"], qty=num(r["QTY"]), opened=day(r["OPENED"]), planned=day(r["START_DAY"]), due=day(r["DUE_DAY"]),
                          order=order, began=first.get(k), done=built.get(k), hull=hull.get(k),
                          crew=[crew[k].get(i, []) for i in range(1, n + 1)], minutes=[minutes[k].get(i) for i in range(1, n + 1)]))
+        if len(set(on[k].values())) > 1:        # its steps were reported one by one, not all on the last day
+            runs[-1]["on"] = [on[k].get(i) for i in range(1, n + 1)]
 
     # the shelf: what each day changed, for each part in each plant
     changed, used = defaultdict(lambda: defaultdict(float)), defaultdict(lambda: defaultdict(float))
@@ -237,6 +240,12 @@ def loose(p, mat, boat):
             return "anchor"
     if boat == "BS17" and mat == "steel":
         return "fit"
+    if boat == "JS18":
+        return {"alu_rail": "frame", "alu": "bench"}.get(mat) or ("fit" if x < 1 else "floor")      # diamond plate: the tank box, the bow deck
+    if boat == "DE14":
+        return "frame" if mat == "oak" else "fit"
+    if boat == "SD20":
+        return {"oak": "frame", "teal": "fit"}.get(mat, "motor")                                    # the painted band; the fuel tank
     raise Problem(f"{boat}: no group for a piece of {mat} at x={x:.2f}; the catalog's model has changed")
 
 
@@ -303,7 +312,8 @@ def pack(model, group_of, along, around, smallest):
 def models():
     load_drawing()
     out = {}
-    whole = {"DB16": boats.drift_boat, "LB14": boats.lake_boat, "BS17": boats.bay_skiff}
+    whole = {"DB16": boats.drift_boat, "LB14": boats.lake_boat, "BS17": boats.bay_skiff,
+             "JS18": boats.jet_sled, "DE14": boats.double_ender, "SD20": boats.surf_dory}
     for name, make in whole.items():
         m = with_groups(make)
         out[name] = pack(m, lambda p, mat, name=name: loose(p, mat, name), 40, 13, 0.0)
@@ -312,7 +322,8 @@ def models():
     puller.patches = [x for x in puller.patches if x[1] not in ("rope", "orange", "rubber")]
     FT = boats.FT
     things = {"OP-SEAT-BOX": gear.box_seat(), "OP-FISH-BOX": gear.fish_box(), "OP-CRAB-PULL": puller, "TG-TRL-DB16": boats.trailer(19 * FT, 1.45),
-              "TG-TRL-LB14": boats.trailer(17 * FT, 1.40, r=.26), "TG-TRL-BS17": boats.trailer(21 * FT, 1.70, rollers=True, r=.33)}
+              "TG-TRL-LB14": boats.trailer(17 * FT, 1.40, r=.26), "TG-TRL-BS17": boats.trailer(21 * FT, 1.70, rollers=True, r=.33),
+              "TG-TRL-JS18": boats.trailer(22 * FT, 1.85, r=.33)}
     for name, m in things.items():
         out[name] = pack(m, lambda p, mat: "extra", 20, 13, 0.02)
     look = [[*(round(float(c), 3) for c in color), metal, rough] for color, metal, rough, _pattern in MATERIALS.values()]
