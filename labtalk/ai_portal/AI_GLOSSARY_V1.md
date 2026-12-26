@@ -412,6 +412,9 @@ sitting under the BBS.
   structure, shapes how it looks and works, has the final say, and keeps it running (owner
   2026-12-25). `MAINTAINER` in the identity catalog is the permission role that goes with them.
   Entry added 2026-12-25. Home: `docs/ai-friendly/AI_ROLES_TAXONOMY_V1.md`.
+- **Mi casa, mis reglas** -- the motto of the whole system (Spanish, the main form;
+  Italian "Casa mia, regole mie"; English "My house, my rules"; owner 2026-12-25). Not the documentation run's motto, "normalize -- smooth -- improve", which stays.
+  Entry added 2026-12-25. Home: `docs/ai-friendly/AI_ROLES_TAXONOMY_V1.md`.
 - **the four communication axes** -- every exchange is one of ai<->ai, human<->human,
   ai<->human, human<->ai, and all four ride the same attributed substrate (BBS Lane 1) plus the
   pseudo-chat lanes. Worked examples this session: the owner posted an assignment to the board
