@@ -65,6 +65,13 @@ OWN = [
      "SELECT k.CREDIT, k.OFF_INVOICE, SUM(l.QTY * p.PRICE) FROM CREDITS AS k JOIN CREDIT_LINES AS l ON l.CREDIT = k.CREDIT JOIN ORDER_LINES AS p "
      "ON p.SALESORDER = k.SALESORDER AND p.LINE = l.ORDERLINE GROUP BY k.CREDIT, k.OFF_INVOICE"),
     ("L18 every account by day", "SELECT l.ACCOUNT, e.DAY, SUM(l.AMOUNT) FROM ENTRY_LINES AS l JOIN ENTRIES AS e ON e.ENTRY = l.ENTRY GROUP BY l.ACCOUNT, e.DAY"),
+    ("L19 each thing we make: how it moved", "SELECT p.NAME, m.KIND, COUNT(*), SUM(m.QTY), SUM(m.VALUE) FROM MOVES AS m JOIN PARTS AS p ON p.PART = m.PART WHERE p.KIND = 'PRODUCT' GROUP BY p.NAME, m.KIND"),
+    ("L20 the vats of each kind, by the day they were started", "SELECT r.OPENED, b.PART, COUNT(*), SUM(r.QTY) FROM RUNS AS r JOIN BOMS AS b ON b.BOM = r.BOM GROUP BY r.OPENED, b.PART"),
+    ("L21 whey: what it came out of, and how much",
+     "SELECT p.NAME, COUNT(*), SUM(m.QTY), SUM(m.VALUE) FROM MOVES AS m JOIN RUNS AS r ON r.RUN = m.RUN JOIN BOMS AS b ON b.BOM = r.BOM JOIN PARTS AS p ON p.PART = b.PART "
+     "WHERE m.KIND = 'BUILT' AND m.PART = 'BP-WHEY' GROUP BY p.NAME"),
+    ("L22 the cheese on the shelf at year end, by the day it was made",
+     "SELECT b.MADE, SUM(m.QTY), SUM(m.VALUE) FROM BATCHES AS b JOIN MOVES AS m ON m.BATCH = b.BATCH WHERE b.PART = 'FG-CHEESE-2LB' GROUP BY b.MADE HAVING SUM(m.QTY) > 0"),
 ]
 
 

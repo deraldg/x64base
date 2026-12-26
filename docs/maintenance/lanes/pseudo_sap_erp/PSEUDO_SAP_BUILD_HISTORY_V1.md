@@ -1080,6 +1080,91 @@ checks, 29 of 29 office steps, 64 of 64 loop tests, pages and app up to date. St
 
 **Credit.** Claude (Anthropic): the design, the code, the tests and the text.
 
+## 38. One bad tub: the recall (2026-12-26, branch `claude/long-tom-recall`)
+
+**Asked.** Step 6 of the plan Derald approved: "Pick a tub and get the milk, the sister batches and every store, in one x64base script. Done when it matches a count made by hand." Derald also decided that the company goes on losing money for now.
+
+**Made.** `recall.dts`: three views (the tub, the milk in it, every batch made from that milk) and six questions. The tub's number is the only thing to change. In the recorded year, tub 0000000823 leads to 3 milk batches from 3 farms, 3 batches of yogurt,
+2,890 tubs at 7 stores and 1,253 still in the cold room. `RECALL.md` shows it with the steps to count it with a pencil. `GUESSES.md` lists every guess the company rests on, with room for a better number; it is made from the facts files, so it cannot fall behind them.
+
+**Decided, and why.** Claude decided these.
+
+- *One step from the milk, not every step.* The sister batches used milk that was in the tub's vat. Their other milk leads to more vats, and theirs to more; followed to the end, one tub calls back all 372 vats of the year. The milk in the tub is what is under suspicion.
+- *Views, not saved lists.* The chain is written once and read by each question, and it follows the tables as they are.
+- *The count beside it shares nothing with the script:* no SQL joins, only the rows of the tables, one at a time.
+
+**What went wrong.** An empty cell from a LEFT JOIN with no match reads `<UNMATCHED>` in x64base and is blank in SQLite. The comparison took the four of them for differences. They mean the same, and it now says so.
+
+**Tested (Linux).** The recall of 0000000823 was added up from the rows of `MOVES` by Claude, apart from both programs: 1,380 + 1,387 + 123 = 2,890 tubs, 7 stores. All 371 batches of yogurt in the year, one recall each: 2,226 of 2,226 answers the same as the count.
+With a view spoiled on purpose, 3 of the 6 answers fail. The year in x64base: 104 of 104, same rows. Stools: 0 failures. **Not run on Windows.**
+
+**Left open.** The recall starts from milk. If the culture or the tubs were bad, the way back is the same, but nobody has written it. The recall itself is not in the books: no credit for the tubs called back, no calls, no truck.
+
+**Credit.** Claude (Anthropic): the script, the count, the pages and the tests.
+
+## 39. Honey, berry and strained yogurt (2026-12-26, branch `claude/long-tom-flavors`)
+
+**Asked.** The first half of step 7 of the plan Derald approved: "Honey, berry cup and strained yogurt, then the aged cheese and the split of cost with whey."
+
+**Made.** Three more yogurts from the same milk, two suppliers, a strainer and a cup filler. The stores' standing orders use about as much milk as before, now shared among four. In the kit, `MADE_FROM` can name several goods with one main input. Each run
+then makes the one that would run out first, against a usual week's orders, among those whose other parts are here. A new check goes through the year again and works out each choice from the tables alone. `BOOKS.md` has a new table: which yogurt pays the rent.
+
+**What it shows.** The company loses $12,441 in the recorded year instead of $33,040. Plain yogurt leaves 53 cents of each sales dollar for pay and rent, the berry cup 52, honey 43, and strained nothing: it takes four times the milk, so $8.49 on the shelf only just
+pays for making it. The slow sellers are wasted most, because a vat is made whole.
+
+**Decided, and why.** Claude decided these.
+
+- *The strained tub costs $8.49 in the store,* the top of what was advertised in 2026. At the $4.66 to $5.00 of most weeks, its milk alone would cost about all that the store pays us.
+- *The honey is not organic,* because almost none sold here is, so that tub may only say "made with organic milk".
+- *Berry cups fill half a vat.* A whole vat is two weeks of orders, and a cup must leave within two weeks.
+- *The filling lead may now also check a batch.* With three more kinds, on some days nobody else was left who had not worked on it.
+
+**What went wrong.**
+
+- A run of honey yogurt stood still for a weekend for want of honey, with a tank full of milk. A creamery would make plain that day, and now ours does.
+- A vat of 360 strained tubs used 363.6 tubs and lids, and shares of a pouch of culture did not add up to one. Cents went missing on the shelf, and the check found them. The vats are now of a size where they add up.
+- The pay program remembered only the last person of each kind of work on a run. With two steps in the vat room, the first yogurt maker could check their own batch, and did in 2 of 13 years. Fixed in the kit. The boats never met it.
+- The line of figures in `ltc_checks.py` compared a whole order with each of its lines, so it counted too few short orders once an order had several lines.
+
+**Tested (Linux).** Creamery: 91 of 91 checks in each of 13 random years, 27 of 27 planted mistakes, 106 of 106 answers the same in x64base, 425 recalls with 2,550 of 2,550 answers the same. The recall of berry cup 0000000890 was added up by hand: 1,308 cups and 657 tubs
+at 5 stores. Books 20 of 20, pay slips 12 of 12. Boats: the same rows for the recorded year and seven random years; 104 of 104, 20 of 20, 12 of 12, office 29 of 29, loop 64 of 64. Stools: 0 failures. **Not run on Windows.**
+
+**Left open.** The whey, about 1,800 pounds from each strained vat, is given away and costs nothing. Nobody makes a smaller vat of a slow seller, or drops one.
+
+**Credit.** Claude (Anthropic): the design, the code, the tests and the text. Prices: USDA's Dairy Market News and Honey report, WebstaurantStore, and NPR for the milk in strained yogurt.
+
+## 40. An aged cheese, and what whey costs (2026-12-26, branch `claude/long-tom-cheese`)
+
+**Asked.** The second half of step 7: "then the aged cheese and the split of cost with whey." Derald also named the owner's family: Clara Belle and Eugene Hazelwood, "an industry in oregon", Eugene's book "Indigenous Cultures of the Pacific Northwest" and Eugene's TV show "Columbus Had It Wrong".
+
+**Made.** A wheel of 2 pounds, aged 90 days, and whey, which a farm fetches for its pigs. Four new things in the kit, each off when its fact is empty: a run can give something else beside the thing it is for (`ALSO_MAKES`, with the table `ALSO_MADE`), a batch can be too young to sell (`AGES`),
+one kind can be made only from what the others do not need (`LEFTOVER`), and customers can want something only from some day on (`STANDING_FROM`). `BOOKS.md` splits the cost of a vat between cheese and whey in three ways.
+
+**What it shows.** The company earns $8,403 in the recorded year instead of losing $12,441, and 11 of 13 random years earn something. Thrown-out yogurt fell from 2.7 to 4.7% of what was made to 0.2 to 2.3%: milk nobody needed now waits as cheese. The price of that is money on the shelf, $15,416 on December 31.
+The three ways to split the cost give a wheel that costs $12.90, $13.09 or $1.28, and always the same vat.
+
+**Decided, and why.** Claude decided these, except the names.
+
+- *Whey carries what it brings in, and the cheese the rest.* That is the usual way for a small by-product, and it cannot make the cheese look better or worse than it is. By weight, whey would carry nine tenths of the cost.
+- *Cheese is made from leftovers,* not on fixed days. A fixed day would take milk from yogurt the stores had ordered.
+- *There was no cheese on January 1.* It is new in 2025, so students see three months of cost before the first sale.
+- *The loss is gone, and was not kept on purpose.* Derald had said to go on with the loss until the pieces were together. No price or cost was changed to get here; the cheese did it.
+- *The family is made up, and every page that tells of it says so.* Web searches found no author, creamery owner, book or show with these names. A novelist called Ali Hazelwood is real, and so were Hazelwood dairies in Spokane and Portland. Only the title of the book is given, and nothing is claimed about any people.
+- *Clara Belle took the place of the made-up general manager* of the steps before.
+
+**What went wrong.**
+
+- A wheel's wrap was planned with 1% to spare, so a vat of 144 used 145.44 wraps, and the shelf was off by cents. The checks found it. Wraps are now counted one for a wheel.
+- The check that nobody gets less while there is enough on the shelf counted cheese that was too young to sell. The check was wrong, not the year.
+- The first comparison of the boats' rows said "same" for every year because the program it called was not installed, and two empty answers are equal. Done again by reading both files in Python.
+
+**Tested (Linux).** Creamery: 93 of 93 checks in each of 13 random years, 33 of 33 planted mistakes, 109 of 109 answers the same in x64base, 422 recalls with 2,532 of 2,532 answers the same, books 20 of 20, pay slips 12 of 12. Boats: the same rows for the recorded year and seven random years;
+104 of 104, 20 of 20, 12 of 12, office 29 of 29, loop 64 of 64. Stools: 0 failures. **Not run on Windows.**
+
+**Left open.** Cheese loses no weight as it ages, and the work of turning it is booked on the day it is waxed. Whey never costs anything to get rid of. The cheese's price is between two published ones, for a much younger and a much older cheese.
+
+**Credit.** Derald: the names, the book and the show. Claude (Anthropic): the design, the code, the tests and the text. Sources: agproud.com for the milk in a pound of cheddar, montavilla.coop and igourmet.com for prices, 21 CFR 133 for aging, accountingtools.com for by-products, North Dakota State University for whey as feed.
+
 ## Next
 
 All steps of the plan are in the data now. The six boats, the loop, the app and the forecast still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and

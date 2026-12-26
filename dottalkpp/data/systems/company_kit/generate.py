@@ -18,7 +18,9 @@ delivery makes an order late instead of stock going below zero.
   * what spoils (KEEPS) is kept in batches, each with a last good day. The oldest goes first, and what is past its day is thrown out
     in the morning, before anyone can use or send it;
   * some goods come on fixed days whether anyone needs them or not (PICKUPS), and a run starts as soon as there is enough for one
-    (MADE_FROM). A run can lose some of what it makes (LOSES), and a batch can wait for a test before it may be sold (TESTED);
+    (MADE_FROM). One kind can be made only from what the others leave (LEFTOVER). A run can give something else beside what it is
+    for (ALSO_MAKES), which carries its own planned cost, and the main thing carries the rest. A batch may have to age before it is
+    sold (AGES). A run can lose some of what it makes (LOSES), and a batch can wait for a test before it may be sold (TESTED);
   * a customer can want the same each week (STANDING), and a company can send what it has and drop the rest (SENDS_WHAT_IT_HAS);
   * a customer can get money off the next bill for what went bad on their own shelf (TAKES_BACK). Nothing comes back to ours;
   * labor is posted to the run, and each finished run settles its variance. A run still open at a month end is on the books as unfinished;
@@ -34,7 +36,7 @@ import datetime as dt
 import json
 import random
 import sqlite3
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from .pay import Payroll
@@ -42,7 +44,7 @@ from .tables import ddl
 from .workdays import DAY, Calendar, by_season
 from generate_s4style import FIRST, LAST, STREETS, SLOC_FG, SLOC_RAW, Ranges, Writer, d, money  # (tables.py puts the bicycle scripts on the path)
 
-GENERATOR_VERSION = "3.4"
+GENERATOR_VERSION = "3.5"
 DIRECT, ONLINE, WHOLESALE = "DIRECT", "ONLINE", "WHOLESALE"      # the channels
 TERMS = {"NT00": 0, "NT15": 15, "NT30": 30, "NT45": 45}
 
@@ -95,7 +97,7 @@ CREDITED = {"410000": ("COST", "Credits for goods gone bad at a customer")}     
 
 def price_in(co, m, channel):
     """The price of one piece in a channel: list, or the wholesale price."""
-    group = co.MADE[m][1] if m in co.MADE else co.BOUGHT[m][1]
+    group = next(what[m][1] for what in (co.MADE, co.BOUGHT, co.BYPRODUCTS) if m in what)
     return money(co.PRICES[m] * (1 - co.TRADE_DISCOUNT[group] / 100)) if channel == WHOLESALE else co.PRICES[m]
 
 
@@ -117,14 +119,18 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
     KEEPS = co.KEEPS        # what spoils -> how many days after the one it came in or was made it is still good
     if bool(KEEPS) != ("BATCHES" in tables):
         raise SystemExit("STOP: a company whose goods spoil (KEEPS) needs its tables from with_batches(), and no other company does.")
-    if odd := set(KEEPS) - set(BOUGHT) - set(MADE) or set(KEEPS) & set(PRODUCTS):
+    if odd := set(KEEPS) - set(BOUGHT) - set(MADE) - set(co.BYPRODUCTS) or set(KEEPS) & set(PRODUCTS):
         raise SystemExit(f"STOP: KEEPS can only name what we buy or make to stock. A product made for one order would be thrown out and never made again: {sorted(odd)}")
     for fact, on, there in (("TESTED", co.TESTED, "TESTS" in tables), ("STANDING", co.STANDING, "STANDING_ORDERS" in tables),
-                            ("TAKES_BACK", co.TAKES_BACK, "CREDITS" in tables)):
+                            ("TAKES_BACK", co.TAKES_BACK, "CREDITS" in tables), ("ALSO_MAKES", co.ALSO_MAKES, "ALSO_MADE" in tables)):
         if bool(on) != there:
             raise SystemExit(f"STOP: {fact} needs its tables, and they need {fact}: see tables.py.")
     if odd := set(co.TESTED) - set(KEEPS):
         raise SystemExit(f"STOP: only what is kept in batches can wait for a test: {sorted(odd)}")
+    if odd := set(co.AGES) - set(KEEPS):
+        raise SystemExit(f"STOP: only what is kept in batches can age: {sorted(odd)}")
+    if odd := {part for also in co.ALSO_MAKES.values() for part in also} ^ set(co.BYPRODUCTS):
+        raise SystemExit(f"STOP: ALSO_MAKES and BYPRODUCTS must name the same things: {sorted(odd)}")
     if odd := set(co.TAKES_BACK) - set(KEEPS):
         raise SystemExit(f"STOP: a credit names the batch, so only what is kept in batches can have one: {sorted(odd)}")
     PICKED_UP = {part for _weekday, _key, part, _qty in co.PICKUPS}
@@ -186,8 +192,11 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
     mat = {}    # material -> type, unit, standard price in cents, price unit, planned hours for one
     for m, (typ, grp, unit, _wt, text, _sup, std, per, _lot) in BOUGHT.items():
         mat[m] = dict(typ=typ, grp=grp, unit=unit, text=text, std=std, per=per)
+    for m, (typ, grp, unit, _wt, text, std, per) in co.BYPRODUCTS.items():
+        mat[m] = dict(typ=typ, grp=grp, unit=unit, text=text, std=std, per=per)
     for m, (typ, grp, text, _days, parts, steps) in MADE.items():    # parts are listed before what uses them
         cost = sum(money(q * (1 + s / 100) * mat[p]["std"] / mat[p]["per"]) for p, q, s in parts)
+        cost -= sum(q * mat[p]["std"] / mat[p]["per"] for p, q in co.ALSO_MAKES.get(m, {}).items())       # carried by what else comes out
         hours = sum(h for _w, _t, h in steps)
         mat[m] = dict(typ=typ, grp=grp, unit="EA", text=text, std=money(cost + hours * co.LABOR_RATE), per=1)
 
@@ -218,12 +227,22 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
         for m, (chance, each, _taken) in co.GEAR.items():
             add_use(m, line["plant"], key, chance * each * direct)
     # what is made as fast as its main input comes in: how much of everything a day needs, weekends counted
-    a_day = defaultdict(float)
+    a_day, made_of = defaultdict(float), defaultdict(list)      # made_of: (main input, plant) -> what is made from it
+    for (m, w), (main_input, lot) in co.MADE_FROM.items():
+        made_of[main_input, w].append((m, lot, next(q * (1 + scrap / 100) for part, q, scrap in MADE[m][4] if part == main_input)))
+    a_week = Counter()      # what the standing orders ask for in a usual week. It says how what we have is shared
+    for _weekday, usual in co.STANDING.values():
+        a_week.update(usual)
     for (m, w), (main_input, _lot) in co.MADE_FROM.items():
-        needs = {part: q * (1 + scrap / 100) for part, q, scrap in MADE[m][4]}
-        made_a_day = sum(qty for _weekday, _key, part, qty in co.PICKUPS if part == main_input) / 7 / needs[main_input]
+        needs, together = {part: q * (1 + scrap / 100) for part, q, scrap in MADE[m][4]}, made_of[main_input, w]
+        if len(together) > 1 and (odd := [x for x, *_ in together if not a_week[x]]):
+            raise SystemExit(f"STOP: goods made from the same {main_input} share it by their standing orders (STANDING), and there are none for {odd}.")
+        share = needs[main_input] * a_week[m] / sum(each * a_week[x] for x, _lot, each in together) if len(together) > 1 else 1
+        made_a_day = share * sum(qty for _weekday, _key, part, qty in co.PICKUPS if part == main_input) / 7 / needs[main_input]
         for part, q in [(m, 0.0), *needs.items()]:
             a_day[part, w] += made_a_day * q
+            use[part, w].update({})
+        for part in co.ALSO_MAKES.get(m, {}):
             use[part, w].update({})
     kept = [(m, w) for m in mat for w in PLANTS if (m, w) in use]
 
@@ -240,6 +259,8 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
                       MAKES=co.step_makes(m, i))
             for i, (part, q, scrap) in enumerate(MADE[m][4], 1):
                 W.add("BOM_LINES", BOM=b, LINE=i, PART=part, QTY=float(q), OFFCUT=float(scrap), STEP=co.takes_at(m, part) + 1)
+            for i, (part, q) in enumerate(co.ALSO_MAKES.get(m, {}).items(), 1):
+                W.add("ALSO_MADE", BOM=b, LINE=i, PART=part, QTY=float(q))
     po_price = {}
     for m in BOUGHT:
         s = supplier[BOUGHT[m][5]]
@@ -319,12 +340,14 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
             book.append(dict(erdat=day, vdatu=cal.add(day, 1 if day in cal.index else 0), buyer="web", channel=ONLINE,
                              plant=MAIN, outlet=co.WEB, goods=[(m, rnd.choice([1, 1, 2])) for m in picks]))
     standing = {name: f"S{i:05d}" for i, name in enumerate(co.STANDING, 1)}
+    starts = {m: dt.date(year, *when) for m, when in co.STANDING_FROM.items()}       # what customers want only from some day on
     for name, (weekday, usual) in co.STANDING.items():
         first = y0 + dt.timedelta(days=(weekday - y0.weekday()) % 7)
         for day in (first + dt.timedelta(days=7 * i) for i in range(55)):
             swing = co.STANDING_SEASON[day.month - 1] / 100 * 12
             picks = [(m, co.STANDING_PACK * round(q / co.STANDING_PACK * swing * rnd.uniform(1 - co.STANDING_SWING, 1 + co.STANDING_SWING))) for m, q in usual.items()]
             wanted_on = cal.on_or_after(day)
+            picks = [(m, q) for m, q in picks if wanted_on >= starts.get(m, y0)]
             if wanted_on.year >= year and cal.on_or_after(y0) < wanted_on and any(q for _m, q in picks):
                 book.append(dict(erdat=max(y0, cal.add(wanted_on, -co.STANDING_AHEAD)), vdatu=wanted_on, buyer=co.TRADE_BUYERS[name][0], who=name,
                                  channel=WHOLESALE, plant=MAIN, outlet=co.TRADE_DESK, goods=picks))
@@ -355,7 +378,7 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
     for name, (weekday, usual) in co.STANDING.items():
         W.add("STANDING_ORDERS", STANDING=standing[name], CUSTOMER=by_name[name]["kunnr"], WEEKDAY=weekday + 1, FROM_DAY=d(before))
         for i, (m, q) in enumerate(usual.items(), 1):
-            W.add("STANDING_LINES", STANDING=standing[name], LINE=i, PART=m, QTY=float(q))
+            W.add("STANDING_LINES", STANDING=standing[name], LINE=i, PART=m, QTY=float(q), FROM_DAY=d(starts.get(m, before)))
     counters = {w: customer(c[0], "COUNTER", *c[1:], before) for w, c in co.COUNTERS.items()}
     shoppers = []
     for i, o in enumerate(book):
@@ -392,6 +415,7 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
     # ================================================================== postings
     stock, on_order = defaultdict(float), defaultdict(float)
     batches = defaultdict(dict)     # (material, plant) -> {(last good day, batch): how many are left}, for what spoils
+    old_enough, now = {}, [y0]           # batch -> the first day it is old enough, for what has to age; and today
     tests = {}                      # batch -> {taken, due, fails, and its answer once it is in}
     last_line = defaultdict(int)    # move number -> its last line
     clear_updates = []
@@ -447,17 +471,19 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
             if m in co.TESTED and day > y0:     # the opening stock was tested before
                 workdays_, percent = co.TESTED[m]
                 tests[batch] = dict(taken=day, due=cal.add(day, workdays_), fails=rnd.random() < percent / 100, answer=None)
+            if m in co.AGES:
+                old_enough[batch] = day + dt.timedelta(days=co.AGES[m])
             brought = [(batch, qty)]
         for batch, q in brought:
             batches[m, w][batch] = round(batches[m, w].get(batch, 0.0) + q, 3)
         return brought
 
     def waits(batch):
-        return batch in tests and not tests[batch]["answer"]
+        return batch in tests and not tests[batch]["answer"] or batch in old_enough and old_enough[batch] > now[0]
 
     def free(m, w):
-        """How many may be used or sent: what is on the shelf, less the batches that wait for their test."""
-        return round(stock[m, w] - sum(q for batch, q in batches[m, w].items() if waits(batch)), 3) if m in co.TESTED else stock[m, w]
+        """How many may be used or sent: what is on the shelf, less the batches that wait for their test or are too young."""
+        return round(stock[m, w] - sum(q for batch, q in batches[m, w].items() if waits(batch)), 3) if m in co.TESTED or m in co.AGES else stock[m, w]
 
     def oldest(m, w, qty):
         """[(batch, how many)]: the batch whose last good day comes first goes first."""
@@ -611,6 +637,25 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
         runs.append(run)
         return run
 
+    def runs_out_first(together, w):
+        """Of what can be made from the same main input: the one with the least on the shelf and on its way, against a usual week. It must have its
+        other parts here; if none has, it is the same choice and the run waits. What is only made from leftovers (LEFTOVER) gets its turn when
+        that one still has enough. together: [(what, how many in a run, main input for one)]"""
+        wanted = Counter()
+        for r in runs:
+            if r["plant"] == w and not r["finish"]:
+                wanted.update(dict(r["parts"]))
+        here = [x for x in together if all(free(p, w) - wanted[p] >= q * (1 + s / 100) * x[1] - 0.0005 for p, q, s in MADE[x[0]][4][1:])]
+        on_its_way = Counter()
+        for r in runs:
+            if r["plant"] == w and not r["done"]:
+                on_its_way[r["mat"]] += r["qty"]
+        def weeks(x):
+            return (stock[x[0], w] + on_its_way[x[0]]) / a_week[x[0]]
+        usual = [x for x in together if x[0] not in co.LEFTOVER]
+        first = min([x for x in here if x in usual] or usual, key=weeks)
+        return next((x for x in here if x[0] in co.LEFTOVER and weeks(first) >= co.LEFTOVER[x[0]]), first)
+
     def start_run(day, run):
         w = run["plant"]
         if any(free(p, w) < q for p, q in run["parts"]):
@@ -667,11 +712,12 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
 
     def finish_run(day, run):
         m, w, qty, ref = run["mat"], run["plant"], run["good"], dict(RUN=run["aufnr"])
-        move_no, (val,) = move_goods(day, w, "BUILT", [(m, qty)], +1, RUN=run["aufnr"])
-        enter(day, "MOVE", "FIMM", 5000000001, move_no, [
-            dict(acct=inv(m), amt=val, PART=m, PLANT=w, QTY=qty, **ref),
-            dict(acct="520000", amt=-val, PART=m, PLANT=w, QTY=-qty, **ref)])
-        variance = money(run["cost"]) - val
+        out = [(m, qty), *((part, round(q * run["qty"], 3)) for part, q in co.ALSO_MAKES.get(m, {}).items())]
+        move_no, vals = move_goods(day, w, "BUILT", out, +1, RUN=run["aufnr"])
+        enter(day, "MOVE", "FIMM", 5000000001, move_no, [line for (x, q), val in zip(out, vals) for line in (
+            dict(acct=inv(x), amt=val, PART=x, PLANT=w, QTY=q, **ref),
+            dict(acct="520000", amt=-val, PART=x, PLANT=w, QTY=-q, **ref))])
+        variance = money(run["cost"]) - sum(vals)
         if abs(variance) >= 0.005:
             variance = round(variance, 2)
             enter(day, "OFFPLAN", "SA", 100000001, run["aufnr"], [
@@ -975,6 +1021,7 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
             open_orders.append(o)
         if day == y0:
             continue        # January 1: opening balances and the open order book, then the shop opens
+        now[0] = day
         throw_out(day)
         for po in purchase_orders:
             if po["day"] == day:
@@ -1002,11 +1049,14 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
         for m, w in base_day[day]:
             create_run(day, w, m, 1, day)
         ask_for_pickups(day)
-        for (m, w), (main_input, lot) in co.MADE_FROM.items():      # as many runs as there is enough for
-            needs = next(q * (1 + s / 100) * lot for p, q, s in MADE[m][4] if p == main_input)
-            planned = sum(1 for r in runs if r["mat"] == m and r["plant"] == w and not r["finish"])
-            for _ in range(int(free(main_input, w) / needs) - planned):
+        for (main_input, w), together in made_of.items():       # as many runs as there is enough for
+            left = free(main_input, w) - sum(q for r in runs if r["plant"] == w and not r["finish"] for p, q in r["parts"] if p == main_input)
+            while True:
+                m, lot, each = together[0] if len(together) == 1 else runs_out_first(together, w)
+                if left < each * lot - 0.0005:
+                    break
                 create_run(day, w, m, lot, day)
+                left -= each * lot
         for (m, w), (lot, low) in co.RUN_LOT.items():
             coming = sum(r["qty"] for r in runs if r["mat"] == m and r["plant"] == w and not r["done"])
             # wanted by runs not started yet, by orders going out in the next 15 workdays, and by the plants the truck goes to
@@ -1070,7 +1120,7 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
     for (m, w), qty in stock.items():
         made = m in MADE and w in MADE_AT[m]
         W.add("STOCK", PART=m, PLANT=w, PLACE=sloc_of(m), ON_HAND=qty, KEEP_MIN=co.RUN_LOT.get((m, w), (0, None))[1],
-              SOURCE=("ORDER" if to_order(m, w) else "BUY") if m in BOUGHT else "MAKE" if made else "TRUCK",
+              SOURCE=("ORDER" if to_order(m, w) else "BUY") if m in BOUGHT else "MAKE" if made else "WITH" if m in co.BYPRODUCTS else "TRUCK",
               MAKE_DAYS=MADE[m][3] if made else None, COST=mat[m]["std"], COST_PER=mat[m]["per"])
     W.flush()
     conn.executemany("UPDATE ENTRY_LINES SET SETTLED_BY = ? WHERE ENTRY = ? AND LINE = ?", clear_updates)

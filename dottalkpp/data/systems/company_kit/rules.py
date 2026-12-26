@@ -3,8 +3,12 @@ from __future__ import annotations
 
 
 def weight(co, m):
-    """Pounds. A bought part has its own; anything we make weighs what its parts do, without offcuts and gas."""
-    return co.BOUGHT[m][3] if m in co.BOUGHT else sum(q * weight(co, p) for p, q, _offcut in co.MADE[m][4] if p not in co.USED_UP)
+    """Pounds. A bought part has its own; anything we make weighs what its parts do, without offcuts, gas and what else came out of them."""
+    if m in co.BOUGHT:
+        return co.BOUGHT[m][3]
+    if m in co.BYPRODUCTS:
+        return co.BYPRODUCTS[m][3]
+    return sum(q * weight(co, p) for p, q, _offcut in co.MADE[m][4] if p not in co.USED_UP) - sum(q * weight(co, p) for p, q in co.ALSO_MAKES.get(m, {}).items())
 
 
 def erg_name(co, code, plant):

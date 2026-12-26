@@ -60,6 +60,7 @@ DRYING, RUN_LOT, SENT_BY_TRUCK, TRUCK_COVER = {}, {}, {}, 0
 KEEPS = {}      # nothing spoils; try_stools.py also runs a year in which some of it does
 PICKUPS, PICKUP_SWING, MADE_FROM, LOSES, TESTED = [], 0.0, {}, {}, {}       # nothing comes unasked, waits for a test or gets lost
 STANDING, STANDING_SEASON, STANDING_SWING, STANDING_AHEAD, STANDING_PACK, SENDS_WHAT_IT_HAS = {}, [], 0.0, 0, 1, False      # and no standing orders
+AGES, LEFTOVER, ALSO_MAKES, BYPRODUCTS, STANDING_FROM = {}, {}, {}, {}, {}       # nothing has to age, uses up what others leave, or comes out beside something else
 TAKES_BACK = {}     # and no credits for what went bad at a customer
 OPENING_STOCK = {(SEAT, SHOP): 40}
 LABOR_RATE = 35.00

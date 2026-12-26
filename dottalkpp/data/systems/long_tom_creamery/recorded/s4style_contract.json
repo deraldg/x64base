@@ -1,10 +1,10 @@
 {
   "source": "sqlite/s4style_erp.sqlite",
-  "source_sha256": "903888b7be0a38ac8fe9d85784082b2861b674d907f510fb55e8d79dcdae5142",
+  "source_sha256": "23f6704b64e28875e5b11c681d4ac0fd815caf5a37c7fc4ee3857da9f32568e5",
   "generator": {
     "company": "Long Tom Creamery",
     "generator": "generate_ltc.py",
-    "generator_version": "3.4",
+    "generator_version": "3.5",
     "seed": "1959",
     "sf": "1",
     "sqlite_version": "3.55.0",
@@ -37,7 +37,7 @@
         "ACCOUNT"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "7f8d70298d33f1d2c8be9cead1c7a251a395b64e5400c8550525a207e8e7ca26"
+      "feed_sha256": "104d279b7a07280d3f2226a8c62e602350d33fd8923c55e1c6dc71013d629189"
     },
     "COSTCENTERS": {
       "rows": 5,
@@ -93,7 +93,7 @@
       "feed_sha256": "8b738623afdac966193b1e49e2ef561fcaea6b3cd26f96d6cc6a5d01ebb54d58"
     },
     "PARTS": {
-      "rows": 5,
+      "rows": 16,
       "module": "MM",
       "kind": "master",
       "primary_key": [
@@ -104,10 +104,10 @@
         "PART"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "d55f6e08721faacaaf80851528a49d3ce53331a24c46ca92a9a3b932a3084bf1"
+      "feed_sha256": "2ce7573acb400e72d1849d16a0fe3f8888a76f31816f91c6dfb9770be0fc6761"
     },
     "STOCK": {
-      "rows": 5,
+      "rows": 16,
       "module": "MM",
       "kind": "master",
       "primary_key": [
@@ -141,10 +141,10 @@
         "PLANT"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "86e86461962e9635278e5f08b076322e4b3b0587e533201e332dbf2c5107bb69"
+      "feed_sha256": "caf5ea326d008a4433c0442d465aca73ad45886a72a50992a1e59eb308bd5a47"
     },
     "BATCHES": {
-      "rows": 847,
+      "rows": 997,
       "module": "MM",
       "kind": "transaction",
       "primary_key": [
@@ -166,10 +166,10 @@
         "PART"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "54a58eb5f4f4743a20237845677f893951ca7e9bbcdbafca7fe0d5fa4b9f0902"
+      "feed_sha256": "bfb806645aaf9f9abd99d5bc3cbc79698361a5673b81506043fe752f40f9a11c"
     },
     "TESTS": {
-      "rows": 370,
+      "rows": 418,
       "module": "QM",
       "kind": "transaction",
       "primary_key": [
@@ -190,10 +190,10 @@
         "BATCH"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "6fbb29f6f79470b2418d7d0d27d6549ce2e68364de500dbe7e4c488a94f8fb35"
+      "feed_sha256": "4b654954e33c48c24b35b392c9f00d91f92f2747c8f87c34a8a32d886b2ab25c"
     },
     "SUPPLIERS": {
-      "rows": 5,
+      "rows": 7,
       "module": "MM",
       "kind": "master",
       "primary_key": [
@@ -204,10 +204,10 @@
         "SUPPLIER"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "90b4f2112121dcb04a270f3d2bb280b2f92a7ccb7282a337475e17967e70ab4f"
+      "feed_sha256": "cc7bc87530822f0d11d1a19b1e096a8ae10fd94bcd4d71c0d4b766d19ee420ba"
     },
     "OFFERS": {
-      "rows": 6,
+      "rows": 12,
       "module": "MM",
       "kind": "master",
       "primary_key": [
@@ -239,10 +239,10 @@
         "PART"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "f698a068f1d7178f76d4d4e11290cce09b8d0f55eb4a30fbe4cd9772ba963277"
+      "feed_sha256": "fa60c561e35bdccf8641f4b2967aef98c6b6ef2c2f8e4ecd330a306b2c0265ce"
     },
     "PURCHASES": {
-      "rows": 490,
+      "rows": 532,
       "module": "MM",
       "kind": "transaction",
       "primary_key": [
@@ -274,10 +274,10 @@
         "PLANT"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "f336c0da43a211f664efc7b55ac9e555062ed23ac7b26251eb904726ef6870d1"
+      "feed_sha256": "5a090f26550675fb7fb336ef766ce813308bb6f1a08fdcd871c2a2a5a7f3ba75"
     },
     "PURCH_LINES": {
-      "rows": 500,
+      "rows": 558,
       "module": "MM",
       "kind": "transaction",
       "primary_key": [
@@ -309,10 +309,10 @@
         "PART"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "23b51c0e8551dbfb620faaf7097042cd94a71822fb44f7cc72c0bad5617793ce"
+      "feed_sha256": "eb7d9c7830b3a23eddeccffab6a631ed53f938d222d998a49cfd2c26d15fa9fa"
     },
     "BILLS": {
-      "rows": 476,
+      "rows": 516,
       "module": "MM",
       "kind": "transaction",
       "primary_key": [
@@ -334,10 +334,10 @@
         "SUPPLIER"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "9ebad927fcbc2b1e86431cf6394f873eb977958ceb710c2cf7a0ce412ac647ba"
+      "feed_sha256": "c8af94322db4c195aecaf854b8fd45292eeca1f463edb649c921255c52cab8ae"
     },
     "BILL_LINES": {
-      "rows": 486,
+      "rows": 541,
       "module": "MM",
       "kind": "transaction",
       "primary_key": [
@@ -371,7 +371,7 @@
         "PURCHASE"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "65246b772ef0b27baaa0447d9e9b9e468720b5b4ea86bc79ffafb003d6f52b4b"
+      "feed_sha256": "dfae041f5f6e3b6e86f964a9eaa338349010d37fc812001170d8d4904280acc9"
     },
     "CHANNELS": {
       "rows": 2,
@@ -427,7 +427,7 @@
       "feed_sha256": "28ec68715131431ee3635b73a17a2362e4ade39f85411e98263bb891a3f1cf18"
     },
     "PRICES": {
-      "rows": 2,
+      "rows": 12,
       "module": "SD",
       "kind": "master",
       "primary_key": [
@@ -459,10 +459,10 @@
         "PART"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "2666c6dc8b7a6f093802b8a5f923058a3f379b20ff1b1b08eb23b2ce7878add8"
+      "feed_sha256": "8e7ad0d412fe019c35c88a9c510d50fb397f0792b501a204b4848b34010689c1"
     },
     "CUSTOMERS": {
-      "rows": 20,
+      "rows": 21,
       "module": "SD",
       "kind": "master",
       "primary_key": [
@@ -484,10 +484,10 @@
         "STATE"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "10b0bcaa912ef42b433bfeae2ee3ff754a31e3e9bff957be38a0774a0245061e"
+      "feed_sha256": "6582e4ce5c8de197c8ec9b335f5fdca1d0af1bc8855c2b5fcc1644aa779db0d9"
     },
     "STANDING_ORDERS": {
-      "rows": 20,
+      "rows": 21,
       "module": "SD",
       "kind": "master",
       "primary_key": [
@@ -509,10 +509,10 @@
         "CUSTOMER"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "b528ca910f85b6a5c9b01b1d3611797627d13c83e9b54e9c5733a4de8fab6466"
+      "feed_sha256": "7eb72dddfb34809f32414d8c83320a2f258424020d1174faa703392d6eff2f59"
     },
     "STANDING_LINES": {
-      "rows": 20,
+      "rows": 78,
       "module": "SD",
       "kind": "master",
       "primary_key": [
@@ -544,10 +544,10 @@
         "PART"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "49826127bf3f86cad5209b50c93de303869c7caf8c28c9d6db2450e283bd4600"
+      "feed_sha256": "3daa85039870d78b0558e479c50b03777bfb7bf977e256b009b92d1985e0741b"
     },
     "ORDERS": {
-      "rows": 1046,
+      "rows": 1099,
       "module": "SD",
       "kind": "transaction",
       "primary_key": [
@@ -599,10 +599,10 @@
         "STANDING"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "ec7daf33d037e1a4a81793a2e1919955bdb516370c766368e1eee720f037a491"
+      "feed_sha256": "fa1f4a927c56573bd9d206379649e37075227ad5621ed23f1dd6813905f2ab0f"
     },
     "ORDER_LINES": {
-      "rows": 1046,
+      "rows": 3948,
       "module": "SD",
       "kind": "transaction",
       "primary_key": [
@@ -646,10 +646,10 @@
         "FOR_LINE"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "694621844e02fc8c2fa6dd3eb0ad7d18dd82140de56fd5e1b3f313ca38156aac"
+      "feed_sha256": "3dbc50b7282f19103b64e181fc6780e7b86499a4fc960281c6acce464e041f8f"
     },
     "INVOICES": {
-      "rows": 1030,
+      "rows": 1074,
       "module": "SD",
       "kind": "transaction",
       "primary_key": [
@@ -671,10 +671,10 @@
         "SALESORDER"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "90febacd809bd089d589d531d8eb39e5c27c9d3e83d3fa9d43577cc6730de90a"
+      "feed_sha256": "4021a89bd3c6f853ad9f2f62bc9ebd9e9523185fedbf5e0fa07b958fed2fc8de"
     },
     "CREDITS": {
-      "rows": 187,
+      "rows": 634,
       "module": "SD",
       "kind": "transaction",
       "primary_key": [
@@ -706,10 +706,10 @@
         "OFF_INVOICE"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "f66a2b638bf130074a212d2922712bd696828c5262cb7d7805c33b9f887b519f"
+      "feed_sha256": "957d789d8194f99c1782f2eefe9f608e132b63c1c27bf7640a29d291dd77eb32"
     },
     "CREDIT_LINES": {
-      "rows": 187,
+      "rows": 634,
       "module": "SD",
       "kind": "transaction",
       "primary_key": [
@@ -741,7 +741,7 @@
         "BATCH"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "fd08fdd3323f51dfc669bbaa0cc20aea5450aa6c4db96bac2138403204f27941"
+      "feed_sha256": "5956ffaf8ae4ef71568b2a2302af3f9ea14998e0d9d360d4588bfad5b2f75ef2"
     },
     "FORECASTS": {
       "rows": 0,
@@ -832,7 +832,7 @@
       "feed_sha256": "b2e4708c43885b64ccfebbd743326f6466065cf0089aea7355a7000ac3d02056"
     },
     "BOMS": {
-      "rows": 1,
+      "rows": 5,
       "module": "PP",
       "kind": "master",
       "primary_key": [
@@ -856,10 +856,10 @@
         "PART"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "d5cd38122846ded69d75f1a3711e1b886a282a1f2815387a2f8c042d34d70829"
+      "feed_sha256": "211c863fea72f1ebae22ad86ca0ab372720d8f7e82c2b38db2a196004c2478da"
     },
     "BOM_STEPS": {
-      "rows": 4,
+      "rows": 22,
       "module": "PP",
       "kind": "master",
       "primary_key": [
@@ -891,10 +891,10 @@
         "ERG"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "67e0b9f8b4400b37711b794995b5b6f5aa31041ac53a2ff08475444e4367c523"
+      "feed_sha256": "1cde287ff2efcdfe3a65f874be7ea869b7b659f98d593158ef9c5e12b8383b32"
     },
     "BOM_LINES": {
-      "rows": 4,
+      "rows": 21,
       "module": "PP",
       "kind": "master",
       "primary_key": [
@@ -928,10 +928,45 @@
         "PART"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "67f82fd41e21d5370c5569c3107e9746a90aa953b1b65de6cf6d636d43ce8e03"
+      "feed_sha256": "7965b89427f547117245c3d9245b5179d331976a10635830716d95f5febe5e2d"
+    },
+    "ALSO_MADE": {
+      "rows": 2,
+      "module": "PP",
+      "kind": "master",
+      "primary_key": [
+        "BOM",
+        "LINE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "BOM"
+          ],
+          "parent": "BOMS",
+          "to": [
+            "BOM"
+          ]
+        },
+        {
+          "from": [
+            "PART"
+          ],
+          "parent": "PARTS",
+          "to": [
+            "PART"
+          ]
+        }
+      ],
+      "tags": [
+        "BOM",
+        "PART"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "be31c0b6e817a8ed2b6e306e53126f0fef1f769be664c1e3c32e6c431b16e93c"
     },
     "RUNS": {
-      "rows": 372,
+      "rows": 420,
       "module": "PP",
       "kind": "transaction",
       "primary_key": [
@@ -965,10 +1000,10 @@
         "SALESORDER"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "e9cc76ce6797b3179f768313f8f560c9517cc68fc670f071d2bcc6f42afbde75"
+      "feed_sha256": "cd37412426430127550bb32497573cac91f61042960ff0a42e2175386c91bbcb"
     },
     "RUN_STEPS": {
-      "rows": 1488,
+      "rows": 1782,
       "module": "PP",
       "kind": "transaction",
       "primary_key": [
@@ -990,10 +1025,10 @@
         "RUN"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "38b4d9204b4052007ef8b5136a3c1319a5a7fc1dc5b572d6c250e5773ad37462"
+      "feed_sha256": "57c0dd0e237a6d55b7308a31b4f6593f730f590789867b3b16c0782dc2373b21"
     },
     "RUN_PARTS": {
-      "rows": 1488,
+      "rows": 1773,
       "module": "PP",
       "kind": "transaction",
       "primary_key": [
@@ -1025,10 +1060,10 @@
         "PART"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "e69800fce51904ddda8739952d70c49ff0754c4cb8cbae78d3e5ea976d225b3b"
+      "feed_sha256": "adf6b10be1e09d9191a1dfd0e7db0bd8e88e25f28e0756d6710176425add6c7f"
     },
     "MOVES": {
-      "rows": 4212,
+      "rows": 7450,
       "module": "MM",
       "kind": "transaction",
       "primary_key": [
@@ -1097,7 +1132,7 @@
         "BATCH"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "e1c2b8b17113d65167d7a0e4869becdd9fac0fc704bb31cb183d43d16e93557d"
+      "feed_sha256": "892ec1a9a27f4d4b7b77318e1ed9307dbfb61ed8fc8e9c719c5a3fa26a8e8df9"
     },
     "PEOPLE": {
       "rows": 14,
@@ -1142,10 +1177,10 @@
         "BOSS"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "b6fa850a2e278ff5c485022199133590cb1f051b1402a62f4022f36a710a4445"
+      "feed_sha256": "b43601ee087236f712530bf8bd78dddf05cd19daea7bce366fa2e4fc1fd0320c"
     },
     "SKILLS": {
-      "rows": 16,
+      "rows": 17,
       "module": "HR",
       "kind": "master",
       "primary_key": [
@@ -1167,10 +1202,10 @@
         "PERSON"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "eb2a5e1e93b768ad67b477c8721dabd62d0e05f9751db8e7b05b75fdf2fbc53c"
+      "feed_sha256": "bd3ab44ed6b0e5eef789eeb4c16e7211e947431890f0040fd5a80ec5755a87ac"
     },
     "RUN_CREW": {
-      "rows": 1480,
+      "rows": 1774,
       "module": "HR",
       "kind": "transaction",
       "primary_key": [
@@ -1204,10 +1239,10 @@
         "PERSON"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "bcf2b78aac72f0842ed9a3c26fc93ccedaecf21868134f61bc09536782dec523"
+      "feed_sha256": "756a5b9b8210a912cfcd6c2cfe60e181b61cd651d57d372425c9096f0d2b1a87"
     },
     "TIMECARDS": {
-      "rows": 3660,
+      "rows": 3668,
       "module": "HR",
       "kind": "transaction",
       "primary_key": [
@@ -1230,7 +1265,7 @@
         "PERSON"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "a26ab4769372893ed1910e63e332ba6de5445e7a279fb2be4abd2df7f34a77a5"
+      "feed_sha256": "1f548260a4b628b06ec05fe989128170e0e130c32769c85a209a85ae7343eaf7"
     },
     "PAYRATES": {
       "rows": 14,
@@ -1297,7 +1332,7 @@
       "feed_sha256": "60b0fd6608bd8a09c64a0d72e10ba5c52c301cbb78badb0d5e74fb52c29630dd"
     },
     "PAYLINES": {
-      "rows": 4888,
+      "rows": 4893,
       "module": "HR",
       "kind": "transaction",
       "primary_key": [
@@ -1330,10 +1365,10 @@
         "PERSON"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "f54e73000d4582918127f5e882392e172a75b696c1f1ff31699af2c285f992fe"
+      "feed_sha256": "71c214aa139660470620d04822bcacf953f003aabe4e2456b35e2accb5eb2499"
     },
     "EQUIPMENT": {
-      "rows": 6,
+      "rows": 10,
       "module": "FI",
       "kind": "master",
       "primary_key": [
@@ -1355,10 +1390,10 @@
         "COSTCENTER"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "752921cbde175c081e1ddc972f5ca0356c4404cc9692352190e8b37816e6582e"
+      "feed_sha256": "8b420dcee1a7fe510ac2e0ff86fab7d4cb270f160ac811fbd329a49fc03c1bf7"
     },
     "ENTRIES": {
-      "rows": 7329,
+      "rows": 8444,
       "module": "FI",
       "kind": "transaction",
       "primary_key": [
@@ -1369,10 +1404,10 @@
         "ENTRY"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "75f4d8b7097174f2251fc53c37549333d347b73e3a5a89b18b308c9f8de2193a"
+      "feed_sha256": "d7133711ca4fb5e0765b8c545813e7aad302b544814d59bf2461b9eba3c85f7d"
     },
     "ENTRY_LINES": {
-      "rows": 17549,
+      "rows": 28487,
       "module": "FI",
       "kind": "transaction",
       "primary_key": [
@@ -1485,9 +1520,9 @@
         "BILL",
         "SETTLED_BY"
       ],
-      "lmdb_mapsize_mib": 14,
-      "feed_sha256": "38123339c5aa973bd0faccc16f17f8021826966537ca28c719852d75df4d4cfb"
+      "lmdb_mapsize_mib": 21,
+      "feed_sha256": "1b9f6f0c0bea4c1260ad8b3f8865fe6f77eb3d6bd6107ef2f0a6a441dd5ad99f"
     }
   },
-  "feeds_sha256": "9ab7ab70e62afc14820ea2255ce29e23225a605ea2f3e23db3575d4d77f42e4d"
+  "feeds_sha256": "d02f1bbf0eba104c62c606c963d0bbb1b0e43f1791c18c103bcdb897963d47be"
 }

@@ -17,6 +17,15 @@ DATA = ROOT / "dottalkpp" / "data"
 DATARUN = "datarun"      # the word for datarun.ps1, which stages the newest build on Windows
 
 
+def run(engine, script, said):
+    """Run one script of ours in x64base, keep what it printed in the file said, and return its lines."""
+    how = ["pwsh", "-NoProfile", "-File", str(ROOT / "datarun.ps1"), "-CommandLines", f"DOTSCRIPT {script.relative_to(DATA).as_posix()}"] \
+        if engine == DATARUN else [engine, "--script", str(script)]
+    with said.open("wb") as out:
+        subprocess.run(how, cwd=ROOT if engine == DATARUN else DATA, stdin=subprocess.DEVNULL, check=True, stdout=out, stderr=subprocess.STDOUT)
+    return said.read_text(encoding="utf-8", errors="replace").splitlines()
+
+
 def build(engine, year, T):
     """Load a year's SQLite rows into x64base tables in the same folder. engine: a dottalkpp program, or DATARUN."""
     rel = year.relative_to(DATA).as_posix()
@@ -24,11 +33,7 @@ def build(engine, year, T):
     sys.argv = ["feeds", "--root", str(year), "--rel", rel]
     s4style_feeds.main()
     (year / "proofs").mkdir(exist_ok=True)
-    script = year / "scripts" / "build.dts"
-    run = ["pwsh", "-NoProfile", "-File", str(ROOT / "datarun.ps1"), "-CommandLines", f"DOTSCRIPT {rel}/scripts/build.dts"] \
-        if engine == DATARUN else [engine, "--script", str(script)]
-    with (year / "proofs" / "build_transcript.txt").open("wb") as said:
-        subprocess.run(run, cwd=ROOT if engine == DATARUN else DATA, stdin=subprocess.DEVNULL, check=True, stdout=said, stderr=subprocess.STDOUT)
+    run(engine, year / "scripts" / "build.dts", year / "proofs" / "build_transcript.txt")
 
 
 def every_table(T):

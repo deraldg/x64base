@@ -6,23 +6,23 @@ Not affiliated with or endorsed by SAP SE, or by any real creamery.
 
 ## What the year says
 
-- **14 people work here, and cost $892,847.** $713,584 of it is their pay. The rest is taxes and insurance the company pays on top.
-- **They took home $551,226**, 77 cents of each dollar of pay. The rest was held back for their own taxes.
-- **Extra hours: 10.** Sick days: 51.
+- **14 people work here, and cost $893,257.** $713,945 of it is their pay. The rest is taxes and insurance the company pays on top.
+- **They took home $551,496**, 77 cents of each dollar of pay. The rest was held back for their own taxes.
+- **Extra hours: 21.** Sick days: 51.
 
 ## Who works here
 
 | | Name | Job | Reports to | Trained for |
 |---|---|---|---|---|
-| P01 | Odette Marlowe | General manager | - | - |
-| P02 | Casper Lindqvist | Bookkeeper | General manager | - |
-| P03 | Renata Oakes | Milk and supplies buyer | General manager | - |
-| P04 | Tobias Fenn | Delivery lead | General manager | - |
-| P05 | Ingrid Vale | Quality manager | General manager | CHECK |
-| P06 | Marcus Tull | Lead yogurt maker | General manager | MAKE, FILL, CHECK |
+| P01 | Clara Belle Hazelwood | Owner and general manager | - | - |
+| P02 | Casper Lindqvist | Bookkeeper | Owner and general manager | - |
+| P03 | Renata Oakes | Milk and supplies buyer | Owner and general manager | - |
+| P04 | Tobias Fenn | Delivery lead | Owner and general manager | - |
+| P05 | Ingrid Vale | Quality manager | Owner and general manager | CHECK |
+| P06 | Marcus Tull | Lead yogurt maker | Owner and general manager | MAKE, FILL, CHECK |
 | P07 | Delia Rourke | Yogurt maker | Lead yogurt maker | MAKE, FILL |
 | P08 | Hollis Brandt | Yogurt maker | Lead yogurt maker | MAKE, PACK, CHECK |
-| P09 | Priya Sandoval | Filling lead | General manager | FILL, PACK |
+| P09 | Priya Sandoval | Filling lead | Owner and general manager | FILL, PACK, CHECK |
 | P10 | Jonah Whitlock | Filler | Filling lead | FILL, PACK |
 | P11 | Mavis Teller | Packer | Filling lead | FILL, PACK |
 | P12 | Anton Greaves | Packer and cleaner | Filling lead | PACK |
