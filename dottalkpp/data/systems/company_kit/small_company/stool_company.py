@@ -57,6 +57,7 @@ MADE_AT = {SEAT: [SHOP], STOOL: [SHOP]}
 USED_UP = ("RM-SANDER",)
 STOCK_ACCOUNT = {"PART": "140000", "MADEPART": "141000", "PRODUCT": "142000", "GOODS": "143000"}
 DRYING, RUN_LOT, SENT_BY_TRUCK, TRUCK_COVER = {}, {}, {}, 0
+KEEPS = {}      # nothing spoils; try_stools.py also runs a year in which some of it does
 OPENING_STOCK = {(SEAT, SHOP): 40}
 LABOR_RATE = 35.00
 

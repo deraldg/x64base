@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from . import pay_checks
+from . import batch_checks, pay_checks
 from .bom import Bom
 
 # each kind of entry, and where its paper is. Money in and out has none: its lines name the order or the bill
@@ -30,6 +30,7 @@ def questions(co):
     """[(what must hold, SQL that counts where it does not)]"""
     businesses = ", ".join(repr(kind) for kind, *_x in co.TRADE_KINDS.values())
     regular = f", {co.TRADE_KINDS[co.REGULAR_KIND][0]!r}" if co.REGULARS else ""
+    thrown = "WHEN 'THROWN' THEN m.QTY > 0 " if co.KEEPS else ""
     return [
         ("what is on the shelf = its moves added up, in number and in value",
          "SELECT COUNT(*) FROM STOCK s LEFT JOIN (SELECT PART, PLANT, SUM(QTY) Q, SUM(VALUE) V FROM MOVES GROUP BY 1, 2) m USING (PART, PLANT) "
@@ -37,6 +38,7 @@ def questions(co):
         ("a move goes the way its kind says, from or to its shelf, and names what it was for",
          "SELECT COUNT(*) FROM MOVES m JOIN STOCK s USING (PART, PLANT) WHERE m.PLACE <> s.PLACE OR m.QTY = 0 OR m.QTY * m.VALUE < 0 OR CASE m.KIND "
          "WHEN 'OPENING' THEN m.QTY < 0 WHEN 'BOUGHT' THEN m.QTY < 0 WHEN 'BUILT' THEN m.QTY < 0 WHEN 'USED' THEN m.QTY > 0 "
+         f"{thrown}"
          "WHEN 'SHIPPED' THEN m.QTY > 0 WHEN 'TRUCKED' THEN 0 ELSE 1 END OR (m.KIND = 'BOUGHT') <> (m.PURCHASE IS NOT NULL) "
          "OR (m.KIND IN ('USED', 'BUILT')) <> (m.RUN IS NOT NULL) OR (m.KIND = 'SHIPPED') <> (m.SALESORDER IS NOT NULL)"),
         ("a part's source fits: we buy it, make it here, or truck it from the plant that does",
@@ -69,9 +71,11 @@ def questions(co):
          "WHERE PAID < DUE OR JULIANDAY(PAID) - JULIANDAY(DUE) > 5 OR (PAID IS NULL AND DUE < (SELECT value || '-12-27' FROM s4style_meta WHERE key = 'year'))"),
         ("an order is sent once, whole, from its own plant, not before it came in, and never while its credit is blocked",
          "SELECT (SELECT COUNT(*) FROM MOVES m JOIN ORDERS o USING (SALESORDER) JOIN ORDER_LINES l ON l.SALESORDER = m.SALESORDER AND l.LINE = m.ORDERLINE "
-         "WHERE m.DAY < o.DAY OR m.PLANT <> o.PLANT OR m.PART <> l.PART OR m.QTY <> -l.QTY OR o.CREDIT = 'BLOCKED') "
-         "+ (SELECT COUNT(*) FROM (SELECT SALESORDER, COUNT(*) N, COUNT(DISTINCT ORDERLINE) D, COUNT(DISTINCT MOVE) M FROM MOVES "
-         "WHERE KIND = 'SHIPPED' GROUP BY 1) g WHERE N <> D OR M <> 1 OR N <> (SELECT COUNT(*) FROM ORDER_LINES l WHERE l.SALESORDER = g.SALESORDER))"),
+         "WHERE m.DAY < o.DAY OR m.PLANT <> o.PLANT OR m.PART <> l.PART OR o.CREDIT = 'BLOCKED') "
+         "+ (SELECT COUNT(*) FROM (SELECT SALESORDER, ORDERLINE LINE, SUM(QTY) Q FROM MOVES WHERE KIND = 'SHIPPED' GROUP BY 1, 2) g "
+         "JOIN ORDER_LINES l USING (SALESORDER, LINE) WHERE ABS(g.Q + l.QTY) > 0.0005) "     # a line can come from two batches
+         "+ (SELECT COUNT(*) FROM (SELECT SALESORDER, COUNT(DISTINCT ORDERLINE) D, COUNT(DISTINCT MOVE) M FROM MOVES "
+         "WHERE KIND = 'SHIPPED' GROUP BY 1) g WHERE M <> 1 OR D <> (SELECT COUNT(*) FROM ORDER_LINES l WHERE l.SALESORDER = g.SALESORDER))"),
         ("an order is invoiced once, on the day it is sent or the workday after",
          "SELECT (SELECT COUNT(*) FROM INVOICES i LEFT JOIN (SELECT SALESORDER, MAX(DAY) SENT FROM MOVES WHERE KIND = 'SHIPPED' GROUP BY 1) m USING (SALESORDER) "
          "WHERE m.SENT IS NULL OR JULIANDAY(i.DAY) - JULIANDAY(m.SENT) NOT BETWEEN 0 AND 5) + (SELECT COUNT(*) - COUNT(DISTINCT SALESORDER) FROM INVOICES)"),
@@ -217,7 +221,7 @@ def run(conn, co, people, tables, lines):
         ("the statements use each account as the kind it is", wrong_kinds(conn, lines)),
         ("what is wanted per month follows each line's season table", season_misses(conn, co)),
         ("no forecast expects fewer than are ordered already", low_guesses(conn, co)),
-        ("every text fits its field", cut_short(conn))] + pay_checks.checks(conn, people)
+        ("every text fits its field", cut_short(conn))] + (batch_checks.checks(conn, co) if co.KEEPS else []) + pay_checks.checks(conn, people)
 
 
 def report(results):
