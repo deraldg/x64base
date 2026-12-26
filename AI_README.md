@@ -649,8 +649,11 @@ A rule that lives only in the owner's patience is not a rule.
 Build (it stops if someone else holds the build conch, and compiles only what changed):
 
 ```powershell
-.\build.ps1
+.\build.ps1 -Target dottalkpp   # name the targets you need (owner rule 2026-12-25)
+.\build.ps1                     # the CLI and both servers
 ```
+
+When to name targets and when to build everything: `BUILDING.md`, "Build only what you need".
 
 ### WSL working environment (added 2026-07-31, AIF-082 / C8)
 

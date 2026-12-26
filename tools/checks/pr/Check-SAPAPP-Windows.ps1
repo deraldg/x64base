@@ -34,7 +34,7 @@ try {
     $built = @()
     foreach ($app in 'sap_app', 'cascade_app') {
         if (Get-Process $app -ErrorAction SilentlyContinue) {
-            $verdicts["$app rebuilt"] = 'NOT DONE (it is open; close it and run .\build.ps1 -All, or this script again)'
+            $verdicts["$app rebuilt"] = "NOT DONE (it is open; close it and run .\build.ps1 -Target $app, or this script again)"
         }
         else { $targets += $app; $built += $app }
     }

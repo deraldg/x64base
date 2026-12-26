@@ -99,6 +99,10 @@ and quantifies staleness instead of silently running the old copy.
 - `dottalk_bbsd.exe` -> `build\Release\dottalk_bbsd.exe`   (standalone BBS daemon, M6)
 - `x64base_sqld.exe` -> `build\Release\x64base_sqld.exe`   (SQL server)
 
+**Name your build targets (owner ruling 2026-12-25):** use `--target` whenever possible:
+`.\build.ps1 -Target dottalkpp,<your tests>`. Full builds are for releases, shared core code
+and full regression runs. Rule: `BUILDING.md`, "Build only what you need".
+
 Build all three: `.\build.ps1` (owner, 2026-12-24). It compiles only what changed, links the servers while
 they run, and restarts the SQL server when nobody is connected (the BBS daemon only from an elevated shell).
 The Workbench and the test programs are built on request: `-WithWorkbench`, `-WithTests`, `-All`. It takes the

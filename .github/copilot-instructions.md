@@ -29,6 +29,8 @@ rejected at the gate.
 - **Gates you must pass:** the pre-push gate (`tools/staging/prepush_gate.py`) runs the AIF-collision
   gate, the AIF-082 portal gates, house-style (ASCII only -- NO em-dashes or non-ASCII in added
   documentation lines; use `--` and `->`), and mandatory-tracked. Do not add build trees or binaries.
+- **Name your build targets** (`cmake --build <dir> --target <names>`) whenever possible;
+  `BUILDING.md`, "Build only what you need".
 - **Build + test (Ubuntu):** prerequisites are installed by
   `.github/workflows/copilot-setup-steps.yml`. Configure, build, and `ctest` with the project CMake
   presets exactly as the `ubuntu-core` job in `.github/workflows/ci.yml` does. Do not claim a green

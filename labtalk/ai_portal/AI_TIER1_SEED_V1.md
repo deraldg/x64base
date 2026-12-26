@@ -102,6 +102,8 @@ modified and hundreds of untracked files belonging to other sessions.
   Websites and generated output are out of scope.
   Why: the tree is cross-platform, and one stray em-dash broke a PowerShell
   script. Fix with `python tools/staging/ascii_normalize.py --apply FILE`.
+- **Name your build targets.** `--target` whenever possible, in scripts too:
+  `BUILDING.md`, "Build only what you need".
 - Cite `file:line` for source claims.
 - **Evidence tiers are load-bearing:** `planned`, `source-evidenced`,
   `runtime-proven`. Never write `runtime-proven` unless it ran, and never leave

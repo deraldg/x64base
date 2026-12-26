@@ -51,7 +51,7 @@ cmake -S $root -B $buildDir -G "Visual Studio 17 2022" -A x64 -DDOTTALK_WITH_IND
 
 # 4) Build
 Write-Host ">>> Building target dottalkpp (Release)..."
-cmake --build $buildDir --config Release -- /m
+cmake --build $buildDir --config Release --target dottalkpp -- /m
 
 # 5) Run
 if (Test-Path $exePath) {

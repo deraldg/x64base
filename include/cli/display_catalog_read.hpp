@@ -67,7 +67,8 @@ struct Catalog {
     std::vector<std::string> warnings;
 };
 
-// Read one database's display catalog (no cache: DESCRIBE reads it once).
+// Read one database's display catalog from disk. The overlays below keep the
+// result until a catalog file changes.
 Catalog load(const std::string& schemas_dir);
 
 // Overlay the stored layers onto a D1 description of A.<field1>. Returns true
