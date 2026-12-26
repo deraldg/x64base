@@ -25,7 +25,7 @@ schema:
   path: "(systems) Its folder, relative to the repository root."
   place: "(outside) claude_page | claude_skill | project_files | grimwood"
   where: "(outside) The link, folder or file. For project_files, a file or folder under the project's shared folder; a folder ends in /."
-  copy: "(outside) only = GitHub holds no copy | copy = the original is `source` | build = made from `source`, can be made again | backed_up = also on GitHub, as `source` says"
+  copy: "(outside) only = GitHub holds no copy | copy = `source` holds the same work; `state` says which one is edited | build = made from `source`, can be made again | backed_up = also on GitHub, as `source` says"
   source: "(outside, not for `only`) What it is a copy of, or is made from. A path here must exist unless `pending` is set."
   pending: "The pull request (a number) or the branch (its name) that will bring `source`. Remove it once merged; the check says when."
   checked: Date somebody last looked at the thing itself (UTC).
@@ -43,10 +43,11 @@ outside:
   - id: inventory.page.orf_company_plan
     name: "Oregon Rain Forest LLC: company draft"
     what: The company plan, which says who the company is and why it was designed that way.
-    state: draft the build follows
+    state: draft the build follows; still edited here, the repository has a dated copy
     place: claude_page
     where: https://claude.ai/artifact/TbmRRCxwEjvHDyNYD5pCXA
-    copy: only
+    copy: copy
+    source: docs/maintenance/lanes/pseudo_sap_erp/OREGON_RAIN_FOREST_COMPANY_PLAN_V1.md
     checked: 2026-12-26
 
   - id: inventory.page.orf_real_prices
@@ -113,7 +114,8 @@ outside:
     state: in use
     place: claude_skill
     where: labtalk
-    copy: only
+    copy: copy
+    source: .claude/skills/labtalk/SKILL.md
     checked: 2026-12-26
 
   - id: inventory.skill.frontdoor
@@ -122,7 +124,8 @@ outside:
     state: in use
     place: claude_skill
     where: frontdoor
-    copy: only
+    copy: copy
+    source: .claude/skills/frontdoor/SKILL.md
     checked: 2026-12-26
 
   - id: inventory.skill.tvision
@@ -131,7 +134,8 @@ outside:
     state: in use
     place: claude_skill
     where: tvision
-    copy: only
+    copy: copy
+    source: .claude/skills/tvision/SKILL.md
     checked: 2026-12-26
 
   - id: inventory.skill.x64base_family

@@ -216,6 +216,51 @@ apps:
       docs/maintenance/CONNECTED_PROJECTS_PLAYBOOK_V1.md sections 1-5, also saved
       as an account skill. Grants no execution authority.
 
+  - id: app.labtalk.labtalk_skill
+    name: LabTalk Skill
+    kind: agent_skill
+    status: active_source
+    languages: [markdown]
+    root: ../.claude/skills/labtalk
+    docs: [SKILL.md]
+    concepts:
+      - concept.contract.usage
+      - concept.evidence.review
+    notes: >-
+      How to write, review and register lessons, labs, proofs and datasets. Mode and pointers only, no counts.
+      Copied 2026-12-26 from the account skill of the same name, which is the
+      one edited. Grants no execution authority.
+
+  - id: app.labtalk.frontdoor_skill
+    name: Front Door Skill
+    kind: agent_skill
+    status: active_source
+    languages: [markdown]
+    root: ../.claude/skills/frontdoor
+    docs: [SKILL.md]
+    concepts:
+      - concept.ai_literacy.explainability
+      - concept.evidence.review
+    notes: >-
+      How an advisor answers about the project with no tree mounted. Ported from GPTbase; carries its manner, none of its facts.
+      Copied 2026-12-26 from the account skill of the same name, which is the
+      one edited. Grants no execution authority.
+
+  - id: app.labtalk.tvision_skill
+    name: Turbo Vision Skill
+    kind: agent_skill
+    status: active_source
+    languages: [markdown]
+    root: ../.claude/skills/tvision
+    docs: [SKILL.md]
+    concepts:
+      - concept.runtime.command_shell
+      - concept.evidence.review
+    notes: >-
+      How to build, change and test the Turbo Vision text screens. Not for the wx ArcticTalk Workbench.
+      Copied 2026-12-26 from the account skill of the same name, which is the
+      one edited. Grants no execution authority.
+
   # Umbrella: every supporting agent tool for AI Portal work, in one place.
   # Members are the records above; this entry adds no authority of its own.
   - id: app.labtalk.agent_skills
@@ -231,6 +276,9 @@ apps:
       - app.labtalk.selfdoc_skill
       - app.labtalk.mdo_skill
       - app.labtalk.xconnect_skill
+      - app.labtalk.labtalk_skill
+      - app.labtalk.frontdoor_skill
+      - app.labtalk.tvision_skill
       - app.labtalk.gptbase
     concepts:
       - concept.ai_friendly.assimilation
@@ -238,6 +286,7 @@ apps:
     notes: >-
       In-tree skills live under .claude/skills/, are budgeted by
       tools/staging/check_seed_budget.py and routed by portal_recall_graph.yaml.
+      The labtalk, frontdoor and tvision copies declare no budget and have no route yet.
       GPTbase is a hosted Custom GPT bundle, listed so the family is discoverable
       from one id; it is not an in-tree skill.
 

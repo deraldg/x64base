@@ -43,7 +43,7 @@ PLACES = {"claude_page": "Pages on claude.ai",
           "claude_skill": "Skills saved in the Claude account",
           "project_files": "Files in the claude.ai project",
           "grimwood": "On Grimwood"}
-COPIES = {"only": "**Not in GitHub**", "copy": "Copy of", "build": "Made from",
+COPIES = {"only": "**Not in GitHub**", "copy": "In the repository:", "build": "Made from",
           "backed_up": "Also on GitHub:"}
 
 
