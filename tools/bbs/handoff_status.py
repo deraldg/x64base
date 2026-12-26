@@ -36,6 +36,9 @@ RULES.
             next to a cue ("->", addressee, readdress, correction, corrected,
             "ACK as") moves the hand-off to the last member key in that post.
             The subject keeps the old name; TO shows the new one, ORIG_TO the old.
+  recipients  every member key after "->" counts (TO joins several with ','); a ',' or ':'
+            after the name is ignored. "-> all" / "-> any" (anyone, everyone) is a
+            broadcast: TO is "*" and a reply by anyone but the opener ACKs it.
   ACKed     some reply (KIND 1) in that thread was written by a member whose
             key matches the recipient by prefix (member.ai.codex matches
             member.ai.codex.local; member.ai.claude matches member.ai.claude.cowork).
@@ -130,6 +133,7 @@ def parse(text: str) -> dict[str, list[list[str]]]:
 
 
 def matches(member: str, addressed: str) -> bool:
+    member, addressed = member.lower(), addressed.lower()  # keys are case-insensitive (chan_ ids are mixed case)
     return member == addressed or member.startswith(addressed + ".") or addressed.startswith(member + ".")
 
 
@@ -148,19 +152,43 @@ def is_handoff(subject: str) -> bool:
             or u.startswith("HANDOFF:"))
 
 
+BROADCAST = {"all", "any", "anyone", "everyone", "everybody"}
+ANY = "*"
+
+
 def split_subject(subject: str) -> tuple[str, str]:
-    """(lane, recipient-or-empty) from a hand-off subject."""
+    """(lane, recipient-or-empty) from a hand-off subject.
+
+    The recipient is every member key after "->" (comma-joined when there are several,
+    punctuation such as a trailing ',' or ':' dropped), or ANY when the first word after
+    "->" is a broadcast word (all, any, anyone, ...), or else that first word bare."""
     head = re.sub(r"^\s*hand-?off\s*:?\s*", "", subject, flags=re.I)
-    if "->" in head:
-        lane, rest = head.split("->", 1)
-        rest = rest.strip()
-        return lane.strip(), (rest.split()[0] if rest else "")
-    return head.strip()[:60], ""
+    if "->" not in head:
+        return head.strip()[:60], ""
+    lane, rest = head.split("->", 1)
+    rest = rest.strip()
+    keys = list(dict.fromkeys(keys_in(rest)))
+    if keys:
+        return lane.strip(), ",".join(keys)
+    first = rest.split()[0].strip(",:;.").lower() if rest else ""
+    return lane.strip(), (ANY if first in BROADCAST else first)
+
+
+def matches_to(member: str, to: str) -> bool:
+    """Does member answer for recipient field `to` (one key, a comma list, or ANY)?"""
+    if not to:
+        return False
+    if to == ANY:
+        return True
+    return any(matches(member, k) for k in to.split(","))
 
 
 def relayed_for(body: str, to: str) -> bool:
     m = RELAY_RE.match(body or "")
-    return bool(m and to and m.group(1).lower() in to.lower().split("."))
+    if not (m and to):
+        return False
+    name = m.group(1).lower()
+    return to == ANY or any(name in k.lower().split(".") for k in to.split(","))
 
 
 def join_thread(posts: list[tuple]) -> list[tuple]:
@@ -196,8 +224,10 @@ def build(got, hours: float, board_key: str, now: float):
             new = [k for k in keys_in(p[4]) if not matches(k, opener_key) and k != to]
             if new:
                 to = new[-1]
-        known = bool(to) and any(matches(m, to) for m in members.values())
-        acks = [p for p in posts if p[2] == "1" and to and matches(p[1], to)]
+        known = bool(to) and (to == ANY or all(any(matches(m, k) for m in members.values())
+                                                for k in to.split(",")))
+        acks = [p for p in posts if p[2] == "1" and matches_to(p[1], to)
+                and not (to == ANY and matches(p[1], opener_key))]
         relays = [p for p in posts if p[2] == "1" and relayed_for(p[4], to)]
         try:
             age_h = (now - int(opened_at)) / 3600.0
@@ -244,7 +274,7 @@ def main(argv=None):
         return 2
     rows = build(got, a.hours, a.board, time.time())
     if a.member:
-        rows = [r for r in rows if matches(a.member, r["TO"])]
+        rows = [r for r in rows if matches_to(a.member, r["TO"])]
     out.mkdir(parents=True, exist_ok=True)
     with (out / "handoff_status_latest.csv").open("w", encoding="ascii", errors="replace", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=COLS, lineterminator="\r\n"); w.writeheader(); w.writerows(rows)
