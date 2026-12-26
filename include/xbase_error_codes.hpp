@@ -204,6 +204,11 @@ constexpr code w_order_fallback_physical() noexcept
     return make_code(severity::warning, facility::cli, 0x000A);
 }
 
+constexpr code e_sql_statement_refused() noexcept
+{
+    return make_code(severity::error, facility::cli, 0x000B);
+}
+
 // IO
 constexpr code e_io_write_failed() noexcept
 {

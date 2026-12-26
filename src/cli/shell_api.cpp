@@ -43,6 +43,8 @@
 #include "set_relations.hpp"          // relations_api::refresh_if_enabled()
 #include "cli/settings.hpp"
 #include "sqlsel/mode.hpp"
+#include "sqlsel_statement.hpp"
+#include "xbase_error_context.hpp"
 
 #include "common/path_resolver.hpp"
 #include "common/path_state.hpp"
@@ -399,6 +401,8 @@ bool shell_execute_line(xbase::DbArea& area, const std::string& rawLine)
         looks_like_expression_candidate(area, prepared)) {
         std::cout << "SQL MODE: expected a SQL command; native expression fallback "
                      "is disabled. Use SQLSEL or SET MODE NATIVE.\n";
+        xbase::error::set_last_error(xbase::error::e_unrecognized_command_form());
+        sqlsel::note_failed_line("not a SQL command: " + prepared);
         return true;
     }
 
@@ -477,17 +481,28 @@ bool shell_execute_line(xbase::DbArea& area, const std::string& rawLine)
     bool ok;
     {
         RelRefreshGuard guard(shell_is_rel_refresh_suppression_command(routed_command));
-        if (!registry().run(area, routed_command, tok)) {
+        // Any other line that records an error inside an open SQL transaction
+        // marks it. SQLSEL marks its own, because a refused SELECT or COMMIT must not.
+        const auto err_gen0 = xbase::error::error_generation();
+        const bool ran = registry().run(area, routed_command, tok);
+        if (routed_command != "SQLSEL" && xbase::error::error_generation() != err_gen0 &&
+            xbase::error::get_last_error().get_severity() == xbase::error::severity::error)
+            sqlsel::note_failed_line(macroLine);
+        if (!ran) {
             if (!sqlsel::sql_mode() && try_shell_expression_fallback(area, macroLine, true)) {
                 ok = true;
             } else if (sqlsel::sql_mode()) {
                 std::cout << "SQL MODE: expected a SQL command; native expression fallback "
                              "is disabled. Use SQLSEL or SET MODE NATIVE.\n";
+                xbase::error::set_last_error(xbase::error::e_unrecognized_command_form());
+                sqlsel::note_failed_line("not a SQL command: " + macroLine);
                 ok = true;
             } else {
                 cli::cmdout::print_message(
                     dottalk::helpdata::MessageId::UnknownCommand,
                     {{"command", cmdToken}});
+                xbase::error::set_last_error(xbase::error::e_unrecognized_command_form());
+                sqlsel::note_failed_line("unknown command: " + cmdToken);
                 ok = false;
             }
         } else {
