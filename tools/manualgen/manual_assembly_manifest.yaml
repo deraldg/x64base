@@ -807,6 +807,7 @@ parts:
     source_file: docs/manuals/developer/dev/dev-28-identity-authentication-and-rbac.md
     proof_label: source-evidenced
     status: exists
+    note: "DRAFT 2026-12-26, owner review pending. Was a stub. Owner asked for the security and libsodium document in the manual and on the site (docs/engine/security-and-libsodium)."
 
   - id: dev-29
     order: 88

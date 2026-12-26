@@ -1,0 +1,16 @@
+%% Security -- who connects, through which door, and what checks them v1
+%% class: maintained (hand-authored from src/identity, src/bbs, src/sqld, src/labtalk/lti)
+flowchart TB
+  U1["Console user"] --> D1["dottalkpp<br/>USER LOGIN"]
+  U2["AI agents, testers"] --> D2["dottalk_bbsd<br/>port 8765, loopback only"]
+  U3["JDBC, Cascade app"] --> D3["x64base_sqld<br/>port 8766, loopback only"]
+  U4["LMS students"] --> D4["LabTalk LTI tool<br/>port 5001, loopback only"]
+  U5["Access, Excel"] --> D5["ODBC driver<br/>runs in the app, no login"]
+  D1 --> I["Identity catalog: members, roles, grants<br/>Argon2id hashes and random tokens from libsodium"]
+  D2 --> I
+  D3 --> I
+  D4 --> S["Signed launch<br/>the LMS vouches for the student"]
+  I --> F[("Tables, memos, indexes and tool records on disk<br/>not encrypted: file permissions are the last defense")]
+  S --> F
+  D5 --> F
+  D1 -.->|"table commands skip the check"| F

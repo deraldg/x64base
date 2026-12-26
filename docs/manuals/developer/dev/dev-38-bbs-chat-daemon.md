@@ -271,11 +271,9 @@ On the host it runs from the `DotTalkBBSD` logon scheduled task.
 - **Warning in the source.** The header calls this "THE HIGHEST-RISK SLICE"
   (`bbs_server.cpp:25-26`) and asks for the bind address, the auth gate and
   the size caps to be reviewed before trusting it.
-- **Identity in depth** belongs in dev-28
-  (`dev-28-identity-authentication-and-rbac.md`). **That chapter is a stub**
-  that points at the website's `x64base-site/content/docs/engine/identity-security.mdx`.
-  Until it is written, this section's identity statements rest on the source
-  lines cited.
+- **Identity in depth** is in dev-28
+  (`dev-28-identity-authentication-and-rbac.md`): members, grants, libsodium and
+  the open security gaps.
 
 ## 4. The CHAT bridge
 
@@ -422,7 +420,7 @@ with C12 to C14 below.
 
 **Documentation:**
 
-- dev-28 (identity) and dev-31 (AI portal and frontal memory) are stubs.
+- dev-31 (AI portal and frontal memory) is a stub.
 - There is no user-manual page for the BBS, CHAT or NET EGRESS (the anchor
   targets one).
 
