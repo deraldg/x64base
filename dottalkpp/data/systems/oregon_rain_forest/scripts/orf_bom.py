@@ -17,8 +17,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import orf_company as co  # noqa: E402
 
-USED_UP = ("RM-WELD-GAS",)      # needed for the job, but not in the boat when it leaves
-
 
 class Bom:
     """One row of BOMS, with its lines and steps."""
@@ -49,7 +47,7 @@ class Bom:
         for part, qty, offcut, _step in self.lines:
             made = Bom.of(self.conn, part, self.plant)
             each = made.cost() if made else self.conn.execute(
-                "SELECT 1.0 * STPRS / PEINH FROM MBEW WHERE MATNR = ? AND BWKEY = ?", (part, self.plant)).fetchone()[0]
+                "SELECT 1.0 * COST / COST_PER FROM STOCK WHERE PART = ? AND PLANT = ?", (part, self.plant)).fetchone()[0]
             yield part, qty, round(qty * (1 + offcut / 100) * each, 2)
 
     def weight(self):
@@ -57,15 +55,15 @@ class Bom:
         total = 0.0
         for part, qty, _offcut, _step in self.lines:
             made = Bom.of(self.conn, part, self.plant)
-            if part not in USED_UP:
+            if part not in co.USED_UP:
                 total += qty * (made.weight() if made else self.conn.execute(
-                    "SELECT NTGEW FROM MARA WHERE MATNR = ?", (part,)).fetchone()[0])
+                    "SELECT WEIGHT FROM PARTS WHERE PART = ?", (part,)).fetchone()[0])
         return total
 
     def need(self, count, shelf=None, out=None):
         """What `count` more of this take, using the shelf first: {(part, plant): [needed, from the shelf, short, make or buy]}."""
         if shelf is None:
-            shelf = {(m, w): q for m, w, q in self.conn.execute("SELECT MATNR, WERKS, SUM(LABST) FROM MARD GROUP BY 1, 2")}
+            shelf = {(m, w): q for m, w, q in self.conn.execute("SELECT PART, PLANT, ON_HAND FROM STOCK")}
         out = {} if out is None else out
         for part, qty, offcut, _step in self.lines:
             made, key = Bom.of(self.conn, part, self.plant), (part, self.plant)
@@ -98,9 +96,9 @@ def main() -> int:
         return 2
     conn = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
     ask, part = sys.argv[2], sys.argv[3]
-    known = {m: (text, unit) for m, text, unit in conn.execute("SELECT MATNR, MAKTX, MEINS FROM MAKT JOIN MARA USING (MATNR)")}
+    known = {m: (text, unit) for m, text, unit in conn.execute("SELECT PART, NAME, UNIT FROM PARTS")}
     if part not in known:
-        print(f"No part {part}. The parts are in MARA, and in BUILD_SHEETS.md.")
+        print(f"No part {part}. The parts are in PARTS, and in BUILD_SHEETS.md.")
         return 2
     bom = Bom.of(conn, part)
     if ask == "used":

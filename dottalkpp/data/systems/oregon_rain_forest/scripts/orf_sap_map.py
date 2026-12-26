@@ -17,6 +17,22 @@ STEP4 = "printf('%04d', {} * 10)"       # our step 1, 2, 3 is SAP's operation 00
 
 # our table: (what it holds, {our column: SAP's name for it})
 NAMES = {
+    "PARTS": ("everything we buy, make or sell: SAP's material and its text", {
+        "PART": "MARA.MATNR", "NAME": "MAKT.MAKTX, one row a language", "KIND": "MARA.MTART: PART is ROH, MADEPART HALB, PRODUCT FERT, GOODS HAWA",
+        "FAMILY": "MARA.MATKL, material group", "UNIT": "MARA.MEINS", "WEIGHT": "MARA.NTGEW, typed in; ours comes from the BOM", "ADDED": "MARA.ERSDA"}),
+    "STOCK": ("one part at one plant: how many, where from and what one costs. SAP keeps this in three tables", {
+        "PART": "MARC.MATNR, MARD.MATNR and MBEW.MATNR", "PLANT": "MARC.WERKS, MARD.WERKS and MBEW.BWKEY", "PLACE": "MARD.LGORT",
+        "ON_HAND": "MARD.LABST", "KEEP_MIN": "MARC.MINBE, reorder point", "SOURCE": "MARC.BESKZ and MARC.SOBSL", "BUY_DAYS": "MARC.PLIFZ",
+        "MAKE_DAYS": "MARC.DZEIT", "COST": "MBEW.STPRS", "COST_PER": "MBEW.PEINH"}),
+    "MOVES": ("a part going on or off the shelf: SAP's material document", {
+        "MOVE": "MATDOC.MBLNR", "LINE": "MATDOC.ZEILE", "DAY": "MATDOC.BUDAT",
+        "KIND": "MATDOC.BWART: OPENING is 561, BOUGHT and BUILT 101, USED 261, SHIPPED 601, TRUCKED 301", "PART": "MATDOC.MATNR",
+        "PLANT": "MATDOC.WERKS", "PLACE": "MATDOC.LGORT", "QTY": "MATDOC.MENGE, with the direction in SHKZG",
+        "VALUE": "MATDOC.DMBTR, with the direction in SHKZG", "PURCHASE": "MATDOC.EBELN", "PURCH_LINE": "MATDOC.EBELP", "RUN": "MATDOC.AUFNR",
+        "DELIVERY": "MATDOC.VBELN_IM", "DELIV_LINE": "MATDOC.VBELP_IM", "SUPPLIER": "MATDOC.LIFNR", "CUSTOMER": "MATDOC.KUNNR"}),
+    "PLANTS": ("where we build", {"PLANT": "T001W.WERKS", "NAME": "T001W.NAME1", "CITY": "T001W.ORT01", "STATE": "T001W.REGIO"}),
+    "PLACES": ("where in a plant stock is kept: SAP's storage locations", {
+        "PLANT": "T001L.WERKS", "PLACE": "T001L.LGORT", "NAME": "T001L.LGOBE"}),
     "ERGS": ("an Erg: a place where a crew turns inputs into an output", {
         "ERG": "CRHD.ARBPL", "NAME": "CRTX.KTEXT", "PLANT": "CRHD.WERKS", "KIND": "CRHD.VERWE, work center category",
         "SPOTS": "KAKO, capacity", "HOURS": "KAKO, capacity", "SKILL": "(ours)", "TOOLS": "(ours)", "COSTCENTER": "CRCO.KOSTL"}),
@@ -65,23 +81,45 @@ NAMES = {
 }
 
 # SAP's table: how to read it from ours. What SAP stores twice is worked out here once.
+KINDS = {"PART": ("ROH", "3000"), "MADEPART": ("HALB", "7900"), "PRODUCT": ("FERT", "7920"), "GOODS": ("HAWA", "3100")}
+MOVE_KINDS = {"OPENING": "561", "BOUGHT": "101", "BUILT": "101", "USED": "261", "SHIPPED": "601", "TRUCKED": "301"}
+
+
+def case(column, pairs):
+    return f"CASE {column} " + " ".join(f"WHEN '{ours}' THEN '{sap}'" for ours, sap in pairs.items()) + " END"
+
+
 VIEWS = {
+    "T001W": "SELECT PLANT WERKS, NAME NAME1, PLANT BWKEY, '1000' BUKRS, CITY ORT01, STATE REGIO, 'US' LAND1 FROM PLANTS",
+    "T001L": "SELECT PLANT WERKS, PLACE LGORT, NAME LGOBE FROM PLACES",
+    "MARA": f"SELECT PART MATNR, {case('KIND', {k: v[0] for k, v in KINDS.items()})} MTART, FAMILY MATKL, UNIT MEINS, WEIGHT BRGEW, "
+            "WEIGHT NTGEW, 'LB' GEWEI, ADDED ERSDA, NULL LVORM FROM PARTS",
+    "MAKT": "SELECT PART MATNR, 'E' SPRAS, NAME MAKTX FROM PARTS",
+    "MARC": "SELECT PART MATNR, PLANT WERKS, CASE SOURCE WHEN 'MAKE' THEN 'E' ELSE 'F' END BESKZ, 'PD' DISMM, 0.0 EISBE, "
+            "COALESCE(BUY_DAYS, 0) PLIFZ, COALESCE(MAKE_DAYS, 0) DZEIT, CASE SOURCE WHEN 'BUY' THEN '001' END EKGRP FROM STOCK",
+    "MARD": "SELECT PART MATNR, PLANT WERKS, PLACE LGORT, ON_HAND LABST FROM STOCK",
+    "MBEW": f"SELECT s.PART MATNR, s.PLANT BWKEY, {case('p.KIND', {k: v[1] for k, v in KINDS.items()})} BKLAS, 'S' VPRSV, s.COST STPRS, "
+            "s.COST_PER PEINH, s.COST VERPR FROM STOCK s JOIN PARTS p USING (PART)",
+    "MATDOC": f"SELECT m.MOVE MBLNR, SUBSTR(m.DAY, 1, 4) MJAHR, printf('%04d', m.LINE) ZEILE, {case('m.KIND', MOVE_KINDS)} BWART, "
+              "m.PART MATNR, m.PLANT WERKS, m.PLACE LGORT, CASE WHEN m.QTY > 0 THEN 'S' ELSE 'H' END SHKZG, ABS(m.QTY) MENGE, p.UNIT MEINS, "
+              "ABS(m.VALUE) DMBTR, m.DAY BUDAT, m.PURCHASE EBELN, m.PURCH_LINE EBELP, m.RUN AUFNR, m.DELIVERY VBELN_IM, "
+              "m.DELIV_LINE VBELP_IM, m.SUPPLIER LIFNR, m.CUSTOMER KUNNR FROM MOVES m JOIN PARTS p USING (PART)",
     "CRHD": "SELECT ERG ARBPL, PLANT WERKS, KIND VERWE, NAME KTEXT, COSTCENTER KOSTL FROM ERGS",
     "STKO": "SELECT 'M' STLTY, BOM STLNR, printf('%02d', VERSION) STLAL, FROM_DAY DATUV, 1.0 BMENG, '01' STLST FROM BOMS",
     "MAST": "SELECT PART MATNR, PLANT WERKS, '1' STLAN, BOM STLNR, printf('%02d', VERSION) STLAL FROM BOMS",
-    "STPO": f"SELECT p.BOM STLNR, {STEP4.format('p.LINE')} POSNR, p.PART IDNRK, p.QTY MENGE, m.MEINS, p.OFFCUT AUSCH "
-            "FROM BOM_LINES p JOIN MARA m ON m.MATNR = p.PART",
-    "PLKO": "SELECT 'N' PLNTY, BOM PLNNR, '01' PLNAL, b.PLANT WERKS, x.MAKTX KTEXT FROM BOMS b JOIN MAKT x ON x.MATNR = b.PART",
+    "STPO": f"SELECT p.BOM STLNR, {STEP4.format('p.LINE')} POSNR, p.PART IDNRK, p.QTY MENGE, m.UNIT MEINS, p.OFFCUT AUSCH "
+            "FROM BOM_LINES p JOIN PARTS m USING (PART)",
+    "PLKO": "SELECT 'N' PLNTY, BOM PLNNR, '01' PLNAL, b.PLANT WERKS, x.NAME KTEXT FROM BOMS b JOIN PARTS x USING (PART)",
     "MAPL": "SELECT PART MATNR, PLANT WERKS, 'N' PLNTY, BOM PLNNR, '01' PLNAL FROM BOMS",
     "PLPO": f"SELECT s.BOM PLNNR, {STEP4.format('s.STEP')} VORNR, s.ERG ARBPL, b.PLANT WERKS, s.WORK LTXA1, 0.0 VGW01, "
             "s.MINUTES VGW02, 1.0 BMSCH FROM BOM_STEPS s JOIN BOMS b USING (BOM)",
     "PLMZ": f"SELECT 'N' PLNTY, BOM PLNNR, {STEP4.format('STEP')} PLNKN, BOM STLNR, {STEP4.format('LINE')} STLKN FROM BOM_LINES",
-    "AUFK": "SELECT r.RUN AUFNR, 'PP01' AUART, '10' AUTYP, '1000' BUKRS, b.PLANT WERKS, r.OPENED ERDAT, x.MAKTX KTEXT "
-            "FROM RUNS r JOIN BOMS b USING (BOM) JOIN MAKT x ON x.MATNR = b.PART",
+    "AUFK": "SELECT r.RUN AUFNR, 'PP01' AUART, '10' AUTYP, '1000' BUKRS, b.PLANT WERKS, r.OPENED ERDAT, x.NAME KTEXT "
+            "FROM RUNS r JOIN BOMS b USING (BOM) JOIN PARTS x USING (PART)",
     "AFKO": "SELECT RUN AUFNR, START_DAY GSTRP, DUE_DAY GLTRP, QTY GAMNG, BOM PLNNR, BOM STLNR, RUN RSNUM, RUN AUFPL FROM RUNS",
-    "AFPO": "SELECT r.RUN AUFNR, '0001' POSNR, b.PART MATNR, r.QTY PSMNG, COALESCE(g.Q, 0) WEMNG, g.LGORT, r.SALESORDER KDAUF, "
-            "r.ORDERLINE KDPOS FROM RUNS r JOIN BOMS b USING (BOM) LEFT JOIN (SELECT AUFNR, LGORT, SUM(MENGE) Q FROM MATDOC "
-            "WHERE BWART = '101' AND AUFNR IS NOT NULL GROUP BY 1, 2) g ON g.AUFNR = r.RUN",
+    "AFPO": "SELECT r.RUN AUFNR, '0001' POSNR, b.PART MATNR, r.QTY PSMNG, COALESCE(g.Q, 0) WEMNG, g.PLACE LGORT, r.SALESORDER KDAUF, "
+            "r.ORDERLINE KDPOS FROM RUNS r JOIN BOMS b USING (BOM) LEFT JOIN (SELECT RUN, PLACE, SUM(QTY) Q FROM MOVES "
+            "WHERE KIND = 'BUILT' GROUP BY 1, 2) g ON g.RUN = r.RUN",
     "AFVC": f"SELECT s.RUN AUFPL, printf('%08d', s.STEP) APLZL, {STEP4.format('s.STEP')} VORNR, p.ERG ARBPL, b.PLANT WERKS, "
             "p.WORK LTXA1, s.RUN AUFNR FROM RUN_STEPS s JOIN RUNS r USING (RUN) JOIN BOMS b USING (BOM) "
             "JOIN BOM_STEPS p ON p.BOM = r.BOM AND p.STEP = s.STEP",
@@ -89,9 +127,9 @@ VIEWS = {
             "s.DONE_DAY BUDAT, s.GOOD LMNGA, s.SCRAP XMNGA, 0.0 ISM01, s.MINUTES ISM02 FROM RUN_STEPS s JOIN RUNS r USING (RUN) "
             "JOIN BOMS b USING (BOM) JOIN BOM_STEPS p ON p.BOM = r.BOM AND p.STEP = s.STEP WHERE s.REPORT IS NOT NULL",
     "RESB": f"SELECT s.RUN RSNUM, {STEP4.format('s.LINE')} RSPOS, 'R' RSART, s.PART MATNR, b.PLANT WERKS, r.START_DAY BDTER, "
-            f"s.QTY BDMNG, COALESCE(g.Q, 0) ENMNG, m.MEINS, s.RUN AUFNR, {STEP4.format('s.STEP')} VORNR FROM RUN_PARTS s "
-            "JOIN RUNS r USING (RUN) JOIN BOMS b USING (BOM) JOIN MARA m ON m.MATNR = s.PART LEFT JOIN (SELECT AUFNR, MATNR, "
-            "SUM(MENGE) Q FROM MATDOC WHERE BWART = '261' GROUP BY 1, 2) g ON g.AUFNR = s.RUN AND g.MATNR = s.PART",
+            f"s.QTY BDMNG, COALESCE(g.Q, 0) ENMNG, m.UNIT MEINS, s.RUN AUFNR, {STEP4.format('s.STEP')} VORNR FROM RUN_PARTS s "
+            "JOIN RUNS r USING (RUN) JOIN BOMS b USING (BOM) JOIN PARTS m ON m.PART = s.PART LEFT JOIN (SELECT RUN, PART, "
+            "-SUM(QTY) Q FROM MOVES WHERE KIND = 'USED' GROUP BY 1, 2) g ON g.RUN = s.RUN AND g.PART = s.PART",
 }
 
 
@@ -100,7 +138,8 @@ def as_sap(conn):
     for name, sql in VIEWS.items():
         conn.execute(f"CREATE TEMP TABLE {name} AS {sql}")
     for table, columns in (("RESB", "AUFNR, MATNR"), ("AFPO", "AUFNR"), ("AFKO", "AUFNR"), ("STPO", "STLNR, IDNRK"),
-                           ("PLPO", "PLNNR"), ("AFRU", "AUFNR")):
+                           ("PLPO", "PLNNR"), ("AFRU", "AUFNR"), ("MARA", "MATNR"), ("MAKT", "MATNR"), ("MARD", "MATNR, WERKS"),
+                           ("MBEW", "MATNR, BWKEY"), ("MATDOC", "AUFNR, MATNR")):
         conn.execute(f"CREATE INDEX temp.IX_{table} ON {table} ({columns})")
 
 
@@ -109,7 +148,7 @@ def page():
              "Written by `scripts/orf_sap_map.py`. Do not edit by hand. Status: review-needed.", "",
              "Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks of SAP SE.", "",
              "Oregon Rain Forest stores its data under plain names, one area at a time. If you know SAP, or will work with it,",
-             "this page says where each thing lives there. Production has moved. People and pay, and equipment, started under our names.",
+             "this page says where each thing lives there. Production, parts and stock have moved. People and pay, and equipment, started under our names.",
              "The other tables still have SAP's names. SAP's names from PEOPLE down are from general",
              "knowledge and have not been checked against a source.", ""]
     for table, (holds, columns) in NAMES.items():
@@ -118,10 +157,11 @@ def page():
     return "\n".join(lines + [
         "`(ours)` means SAP has no single plain field for it that we know of.", "",
         "## Not stored, because it can be worked out", "", "| In SAP | Here |", "|---|---|",
-        "| RESB.ENMNG, quantity withdrawn | Sum of the run's stock movements of type 261 |",
-        "| AFPO.WEMNG, quantity received | Sum of the run's stock movements of type 101 |",
-        "| STPO.MEINS, RESB.MEINS, the unit | The part's own unit |",
-        "| AFRU.ARBPL, AFVC.ARBPL, AUFK.WERKS, AFPO.MATNR | Follow the run to its BOM |"]) + "\n"
+        "| RESB.ENMNG, quantity withdrawn | The run's moves of kind USED, added up |",
+        "| AFPO.WEMNG, quantity received | The run's moves of kind BUILT, added up |",
+        "| MATDOC.MEINS, STPO.MEINS, RESB.MEINS, the unit | The part's own unit |",
+        "| AFRU.ARBPL, AFVC.ARBPL, AUFK.WERKS, AFPO.MATNR | Follow the run to its BOM |",
+        "| MATDOC.MJAHR, the year | The year of the move's day |", "| MBEW.BKLAS, valuation class | The part's kind |"]) + "\n"
 
 
 if __name__ == "__main__":

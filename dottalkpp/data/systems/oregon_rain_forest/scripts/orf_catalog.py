@@ -46,20 +46,20 @@ def money(x):
 
 
 def name_of(m):
-    return co.MADE[m][3] if m in co.MADE else co.BOUGHT[m][4]
+    return co.MADE[m][2] if m in co.MADE else co.BOUGHT[m][4]
 
 
 def weight_of(m):
-    return co.MADE[m][2] if m in co.MADE else co.BOUGHT[m][3]
+    return round(co.weight(m), 1)
 
 
 def parts_of(m):
     """Quantities of the parts that go straight into something, and of what is in its water kit."""
     out = {}
-    for part, q, _scrap in co.MADE[m][5]:
+    for part, q, _scrap in co.MADE[m][4]:
         out[part] = q
         if co.MADE.get(part, ("", ""))[1] == "KITS":
-            out.update({p: n for p, n, _s in co.MADE[part][5]})
+            out.update({p: n for p, n, _s in co.MADE[part][4]})
     return out
 
 
@@ -176,7 +176,7 @@ def shop_steps(m):
     """The Ergs one boat passes through, hull first: (Erg, work, hours)."""
     plant = co.MADE_AT[m][0]
     hull = line_of(m)["hull"]
-    return [(co.erg_name(code, plant), text, hours) for x in (hull, m) for code, text, hours in co.MADE[x][6]]
+    return [(co.erg_name(code, plant), text, hours) for x in (hull, m) for code, text, hours in co.MADE[x][5]]
 
 
 def order(p, _book):

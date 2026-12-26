@@ -1,10 +1,10 @@
 {
   "source": "sqlite/s4style_erp.sqlite",
-  "source_sha256": "d7d904e91f638dcaa88a6a4075e2fa6f1d462ff0a1ef7ebc2b8a2dd9167d0057",
+  "source_sha256": "ac99e21f4c17a60734d747633d9fac365844630920d5a70ed156c69478b6f3d8",
   "generator": {
     "company": "Oregon Rain Forest LLC",
     "generator": "generate_orf.py",
-    "generator_version": "2.3",
+    "generator_version": "2.4",
     "seed": "1959",
     "sf": "1",
     "sqlite_version": "3.55.0",
@@ -24,56 +24,6 @@
       ],
       "lmdb_mapsize_mib": 8,
       "feed_sha256": "27f319ff2f40d6ed09ff7e79364bdb5958da8564f2042b7d2a346c8fdd6af937"
-    },
-    "T001W": {
-      "rows": 2,
-      "module": "ORG",
-      "kind": "config",
-      "primary_key": [
-        "WERKS"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "BUKRS"
-          ],
-          "parent": "T001",
-          "to": [
-            "BUKRS"
-          ]
-        }
-      ],
-      "tags": [
-        "WERKS",
-        "BUKRS"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "40f3f17ad740ea50faaab95a7cb7de51d89f8c50f50042cf92255dc2667115c2"
-    },
-    "T001L": {
-      "rows": 4,
-      "module": "ORG",
-      "kind": "config",
-      "primary_key": [
-        "WERKS",
-        "LGORT"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "WERKS"
-          ],
-          "parent": "T001W",
-          "to": [
-            "WERKS"
-          ]
-        }
-      ],
-      "tags": [
-        "WERKS"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "88fe0b5f903cbb142202287b14a8a9c01d9707483d88b8fdfdbad05ed8b77e7e"
     },
     "TVKO": {
       "rows": 1,
@@ -294,145 +244,6 @@
       "lmdb_mapsize_mib": 8,
       "feed_sha256": "44d063e2b1e4f361092c587f09dfcc09e785d1f5e6be2c56216c97d5b994873f"
     },
-    "MARA": {
-      "rows": 59,
-      "module": "MM",
-      "kind": "master",
-      "primary_key": [
-        "MATNR"
-      ],
-      "foreign_keys": [],
-      "tags": [
-        "MATNR"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "a4ca10ca90b63a4b2053de748de523fcfff11dedb787d5c51e01b875faec482d"
-    },
-    "MAKT": {
-      "rows": 59,
-      "module": "MM",
-      "kind": "master",
-      "primary_key": [
-        "MATNR",
-        "SPRAS"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "MATNR"
-          ],
-          "parent": "MARA",
-          "to": [
-            "MATNR"
-          ]
-        }
-      ],
-      "tags": [
-        "MATNR"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "a85fad42fda4c62424eca2df48c9c70c215e63a75f229c6b2d33474f37d9d58c"
-    },
-    "MARC": {
-      "rows": 77,
-      "module": "PP",
-      "kind": "master",
-      "primary_key": [
-        "MATNR",
-        "WERKS"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "MATNR"
-          ],
-          "parent": "MARA",
-          "to": [
-            "MATNR"
-          ]
-        },
-        {
-          "from": [
-            "WERKS"
-          ],
-          "parent": "T001W",
-          "to": [
-            "WERKS"
-          ]
-        }
-      ],
-      "tags": [
-        "MATNR",
-        "WERKS"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "83fce7f32e67cf3737813fcf17987715bd5cae17a2f505fab78fe8caefaac099"
-    },
-    "MARD": {
-      "rows": 77,
-      "module": "MM",
-      "kind": "master",
-      "primary_key": [
-        "MATNR",
-        "WERKS",
-        "LGORT"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "MATNR",
-            "WERKS"
-          ],
-          "parent": "MARC",
-          "to": [
-            "MATNR",
-            "WERKS"
-          ]
-        },
-        {
-          "from": [
-            "WERKS",
-            "LGORT"
-          ],
-          "parent": "T001L",
-          "to": [
-            "WERKS",
-            "LGORT"
-          ]
-        }
-      ],
-      "tags": [
-        "MATNR",
-        "WERKS"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "1743e2e7e79a00fc74a5f6b45c91f23c3dd7c654ae33201c7f1b42cc8d31803a"
-    },
-    "MBEW": {
-      "rows": 77,
-      "module": "FI",
-      "kind": "master",
-      "primary_key": [
-        "MATNR",
-        "BWKEY"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "MATNR"
-          ],
-          "parent": "MARA",
-          "to": [
-            "MATNR"
-          ]
-        }
-      ],
-      "tags": [
-        "MATNR"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "0c09f3442531889ee948a4b7de11dd8c91ed2e3c9a87f31b44eef8c6dd1214ca"
-    },
     "SKA1": {
       "rows": 39,
       "module": "FI",
@@ -540,9 +351,9 @@
           "from": [
             "MATNR"
           ],
-          "parent": "MARA",
+          "parent": "PARTS",
           "to": [
-            "MATNR"
+            "PART"
           ]
         },
         {
@@ -685,18 +496,18 @@
           "from": [
             "MATNR"
           ],
-          "parent": "MARA",
+          "parent": "PARTS",
           "to": [
-            "MATNR"
+            "PART"
           ]
         },
         {
           "from": [
             "WERKS"
           ],
-          "parent": "T001W",
+          "parent": "PLANTS",
           "to": [
-            "WERKS"
+            "PLANT"
           ]
         }
       ],
@@ -902,9 +713,9 @@
           "from": [
             "MATNR"
           ],
-          "parent": "MARA",
+          "parent": "PARTS",
           "to": [
-            "MATNR"
+            "PART"
           ]
         }
       ],
@@ -972,9 +783,9 @@
           "from": [
             "MATNR"
           ],
-          "parent": "MARA",
+          "parent": "PARTS",
           "to": [
-            "MATNR"
+            "PART"
           ]
         }
       ],
@@ -1110,37 +921,6 @@
       "lmdb_mapsize_mib": 8,
       "feed_sha256": "5843ddaf3214168b462a898e4cd5a1aa557de4805d820aa82511fcbd9c6ff758"
     },
-    "MATDOC": {
-      "rows": 6279,
-      "module": "MM",
-      "kind": "transaction",
-      "primary_key": [
-        "MBLNR",
-        "MJAHR",
-        "ZEILE"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "MATNR",
-            "WERKS",
-            "LGORT"
-          ],
-          "parent": "MARD",
-          "to": [
-            "MATNR",
-            "WERKS",
-            "LGORT"
-          ]
-        }
-      ],
-      "tags": [
-        "MBLNR",
-        "MATNR"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "44ff1598eadbbbd10b692e83e584102071ae7225003f84af9bae33fde0535a22"
-    },
     "BKPF": {
       "rows": 6973,
       "module": "FI",
@@ -1210,6 +990,96 @@
       "lmdb_mapsize_mib": 8,
       "feed_sha256": "770432c28aaa052996140f796fab21bd69a4233ef43cc2752d7e8ed29c07d7c8"
     },
+    "PLANTS": {
+      "rows": 2,
+      "module": "MM",
+      "kind": "config",
+      "primary_key": [
+        "PLANT"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "PLANT"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "c5a98e1994d2c8dcaf86166979a63bccbeeb78b8beb1a170fb05961c9de549d8"
+    },
+    "PLACES": {
+      "rows": 4,
+      "module": "MM",
+      "kind": "config",
+      "primary_key": [
+        "PLANT",
+        "PLACE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PLANT"
+          ],
+          "parent": "PLANTS",
+          "to": [
+            "PLANT"
+          ]
+        }
+      ],
+      "tags": [
+        "PLANT"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "0f790c9e7e552d7ea21525a225262774189a518736062415a3c93943ba8e3d1c"
+    },
+    "PARTS": {
+      "rows": 59,
+      "module": "MM",
+      "kind": "master",
+      "primary_key": [
+        "PART"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "PART"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "5fb8cd4cbc17a29dcb2ee34abb7826fae61d77c3a6ebed348d659a272df41243"
+    },
+    "STOCK": {
+      "rows": 77,
+      "module": "MM",
+      "kind": "master",
+      "primary_key": [
+        "PART",
+        "PLANT"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PART"
+          ],
+          "parent": "PARTS",
+          "to": [
+            "PART"
+          ]
+        },
+        {
+          "from": [
+            "PLANT",
+            "PLACE"
+          ],
+          "parent": "PLACES",
+          "to": [
+            "PLANT",
+            "PLACE"
+          ]
+        }
+      ],
+      "tags": [
+        "PART",
+        "PLANT"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "d3f10b03bd043d2437263fa9bb96baf2340a00b81a109b18e9273e8ecbf1d5ed"
+    },
     "ERGS": {
       "rows": 12,
       "module": "PP",
@@ -1222,9 +1092,9 @@
           "from": [
             "PLANT"
           ],
-          "parent": "T001W",
+          "parent": "PLANTS",
           "to": [
-            "WERKS"
+            "PLANT"
           ]
         }
       ],
@@ -1248,10 +1118,10 @@
             "PART",
             "PLANT"
           ],
-          "parent": "MARC",
+          "parent": "STOCK",
           "to": [
-            "MATNR",
-            "WERKS"
+            "PART",
+            "PLANT"
           ]
         }
       ],
@@ -1321,9 +1191,9 @@
           "from": [
             "PART"
           ],
-          "parent": "MARA",
+          "parent": "PARTS",
           "to": [
-            "MATNR"
+            "PART"
           ]
         }
       ],
@@ -1418,9 +1288,9 @@
           "from": [
             "PART"
           ],
-          "parent": "MARA",
+          "parent": "PARTS",
           "to": [
-            "MATNR"
+            "PART"
           ]
         }
       ],
@@ -1430,6 +1300,68 @@
       ],
       "lmdb_mapsize_mib": 8,
       "feed_sha256": "495ca88efd68a6306e1fd1f3bec3e0ee7bca18d66c03dbd307c3ae505da08614"
+    },
+    "MOVES": {
+      "rows": 6279,
+      "module": "MM",
+      "kind": "transaction",
+      "primary_key": [
+        "MOVE",
+        "LINE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PART",
+            "PLANT"
+          ],
+          "parent": "STOCK",
+          "to": [
+            "PART",
+            "PLANT"
+          ]
+        },
+        {
+          "from": [
+            "RUN"
+          ],
+          "parent": "RUNS",
+          "to": [
+            "RUN"
+          ]
+        },
+        {
+          "from": [
+            "PURCHASE",
+            "PURCH_LINE"
+          ],
+          "parent": "EKPO",
+          "to": [
+            "EBELN",
+            "EBELP"
+          ]
+        },
+        {
+          "from": [
+            "DELIVERY",
+            "DELIV_LINE"
+          ],
+          "parent": "LIPS",
+          "to": [
+            "VBELN",
+            "POSNR"
+          ]
+        }
+      ],
+      "tags": [
+        "MOVE",
+        "PART",
+        "RUN",
+        "PURCHASE",
+        "DELIVERY"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "7dbf35614a9b6b3febb07651b0342b77e2099d49fef14f1d975c43a66987e107"
     },
     "PEOPLE": {
       "rows": 14,
@@ -1752,9 +1684,9 @@
           "from": [
             "MATNR"
           ],
-          "parent": "MARA",
+          "parent": "PARTS",
           "to": [
-            "MATNR"
+            "PART"
           ]
         }
       ],
@@ -1791,5 +1723,5 @@
       "feed_sha256": "b096fa4c609c1ad6a4b0bc245759ea36fd44cc5d229f1b7b842bd697ea3573ac"
     }
   },
-  "feeds_sha256": "057a9c5e282b6705396cdee502b4d134383f0a5634bf41a81c39f2016f6e753d"
+  "feeds_sha256": "1baed9d4606bfc4970ac0839411817076ef4bdc77c4096420cfc463b76164b55"
 }

@@ -47,16 +47,15 @@ DOCUMENTS = {
     "received and invoiced": "SELECT ROUND(SUM(DMBTR) * 100) FROM EKBE WHERE VGABE = '2'",
 }
 # the stock accounts, each with the stock on the shelf that belongs in it
-SHELF = """SELECT CASE m.MTART WHEN 'ROH' THEN '140000' WHEN 'HALB' THEN '141000' WHEN 'FERT' THEN '142000' ELSE '143000' END,
-    CAST(SUM(ROUND(100.0 * d.LABST * b.STPRS / b.PEINH)) AS INTEGER) FROM MARD d JOIN MARA m USING (MATNR)
-    JOIN MBEW b ON b.MATNR = d.MATNR AND b.BWKEY = d.WERKS GROUP BY 1"""
+SHELF = """SELECT CASE p.KIND WHEN 'PART' THEN '140000' WHEN 'MADEPART' THEN '141000' WHEN 'PRODUCT' THEN '142000' ELSE '143000' END,
+    CAST(SUM(ROUND(100.0 * s.ON_HAND * s.COST / s.COST_PER)) AS INTEGER) FROM STOCK s JOIN PARTS p USING (PART) GROUP BY 1"""
 # runs whose labor in the journal differs from the hours reported, by more than a cent of rounding for each step
 LABOR_OFF = f"""SELECT COUNT(*) FROM (SELECT RUN, SUM(MINUTES) / 60.0 * {co.LABOR_RATE} * 100 AS want, COUNT(*) AS steps
     FROM RUN_STEPS WHERE DONE_DAY IS NOT NULL GROUP BY RUN) r LEFT JOIN (SELECT run, SUM(cents) AS got FROM entry_lines
     WHERE account = '940000' AND run IS NOT NULL GROUP BY run) e ON e.run = r.RUN WHERE ABS(COALESCE(got, 0) - want) > steps"""
-SALES_BY_GROUP = """SELECT m.MATKL, SUM(CASE WHEN e.account = '400000' THEN -e.cents ELSE 0 END),
+SALES_BY_GROUP = """SELECT p.FAMILY, SUM(CASE WHEN e.account = '400000' THEN -e.cents ELSE 0 END),
     SUM(CASE WHEN e.account = '500000' THEN e.cents ELSE 0 END)
-    FROM entry_lines e JOIN MARA m ON m.MATNR = e.part WHERE e.account IN ('400000', '500000') GROUP BY 1 ORDER BY 2 DESC"""
+    FROM entry_lines e JOIN PARTS p ON p.PART = e.part WHERE e.account IN ('400000', '500000') GROUP BY 1 ORDER BY 2 DESC"""
 GROUP_NAMES = {"BOATS": "Boats we build", "MOTORS": "Motors, resold", "TRAILERS": "Trailers, resold",
                "GEAR": "Gear, resold", "OPTIONS": "Boat options"}
 

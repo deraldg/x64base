@@ -5,9 +5,84 @@ Written by `scripts/orf_sap_map.py`. Do not edit by hand. Status: review-needed.
 Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks of SAP SE.
 
 Oregon Rain Forest stores its data under plain names, one area at a time. If you know SAP, or will work with it,
-this page says where each thing lives there. Production has moved. People and pay, and equipment, started under our names.
+this page says where each thing lives there. Production, parts and stock have moved. People and pay, and equipment, started under our names.
 The other tables still have SAP's names. SAP's names from PEOPLE down are from general
 knowledge and have not been checked against a source.
+
+## PARTS
+
+Everything we buy, make or sell: SAP's material and its text.
+
+| Our column | In SAP |
+|---|---|
+| PART | MARA.MATNR |
+| NAME | MAKT.MAKTX, one row a language |
+| KIND | MARA.MTART: PART is ROH, MADEPART HALB, PRODUCT FERT, GOODS HAWA |
+| FAMILY | MARA.MATKL, material group |
+| UNIT | MARA.MEINS |
+| WEIGHT | MARA.NTGEW, typed in; ours comes from the BOM |
+| ADDED | MARA.ERSDA |
+
+## STOCK
+
+One part at one plant: how many, where from and what one costs. SAP keeps this in three tables.
+
+| Our column | In SAP |
+|---|---|
+| PART | MARC.MATNR, MARD.MATNR and MBEW.MATNR |
+| PLANT | MARC.WERKS, MARD.WERKS and MBEW.BWKEY |
+| PLACE | MARD.LGORT |
+| ON_HAND | MARD.LABST |
+| KEEP_MIN | MARC.MINBE, reorder point |
+| SOURCE | MARC.BESKZ and MARC.SOBSL |
+| BUY_DAYS | MARC.PLIFZ |
+| MAKE_DAYS | MARC.DZEIT |
+| COST | MBEW.STPRS |
+| COST_PER | MBEW.PEINH |
+
+## MOVES
+
+A part going on or off the shelf: SAP's material document.
+
+| Our column | In SAP |
+|---|---|
+| MOVE | MATDOC.MBLNR |
+| LINE | MATDOC.ZEILE |
+| DAY | MATDOC.BUDAT |
+| KIND | MATDOC.BWART: OPENING is 561, BOUGHT and BUILT 101, USED 261, SHIPPED 601, TRUCKED 301 |
+| PART | MATDOC.MATNR |
+| PLANT | MATDOC.WERKS |
+| PLACE | MATDOC.LGORT |
+| QTY | MATDOC.MENGE, with the direction in SHKZG |
+| VALUE | MATDOC.DMBTR, with the direction in SHKZG |
+| PURCHASE | MATDOC.EBELN |
+| PURCH_LINE | MATDOC.EBELP |
+| RUN | MATDOC.AUFNR |
+| DELIVERY | MATDOC.VBELN_IM |
+| DELIV_LINE | MATDOC.VBELP_IM |
+| SUPPLIER | MATDOC.LIFNR |
+| CUSTOMER | MATDOC.KUNNR |
+
+## PLANTS
+
+Where we build.
+
+| Our column | In SAP |
+|---|---|
+| PLANT | T001W.WERKS |
+| NAME | T001W.NAME1 |
+| CITY | T001W.ORT01 |
+| STATE | T001W.REGIO |
+
+## PLACES
+
+Where in a plant stock is kept: SAP's storage locations.
+
+| Our column | In SAP |
+|---|---|
+| PLANT | T001L.WERKS |
+| PLACE | T001L.LGORT |
+| NAME | T001L.LGOBE |
 
 ## ERGS
 
@@ -223,7 +298,9 @@ The machines and vehicles the shop owns: SAP's fixed assets.
 
 | In SAP | Here |
 |---|---|
-| RESB.ENMNG, quantity withdrawn | Sum of the run's stock movements of type 261 |
-| AFPO.WEMNG, quantity received | Sum of the run's stock movements of type 101 |
-| STPO.MEINS, RESB.MEINS, the unit | The part's own unit |
+| RESB.ENMNG, quantity withdrawn | The run's moves of kind USED, added up |
+| AFPO.WEMNG, quantity received | The run's moves of kind BUILT, added up |
+| MATDOC.MEINS, STPO.MEINS, RESB.MEINS, the unit | The part's own unit |
 | AFRU.ARBPL, AFVC.ARBPL, AUFK.WERKS, AFPO.MATNR | Follow the run to its BOM |
+| MATDOC.MJAHR, the year | The year of the move's day |
+| MBEW.BKLAS, valuation class | The part's kind |
