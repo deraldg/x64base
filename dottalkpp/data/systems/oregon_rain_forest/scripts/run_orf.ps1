@@ -18,6 +18,7 @@ Step 'map to SAP' { & $py -I (Join-Path $PSScriptRoot 'orf_sap_map.py') --check 
 Step 'generate' { & $py -I (Join-Path $PSScriptRoot 'generate_orf.py') --out $out }
 Step 'sqlite checks' { & $py -I (Join-Path $PSScriptRoot 'orf_checks.py') (Join-Path $out 'sqlite\s4style_erp.sqlite') }
 Step 'people and pay' { & $py -I (Join-Path $PSScriptRoot 'orf_payslip.py') check }
+Step 'books' { & $py -I (Join-Path $PSScriptRoot 'orf_books.py') --check }
 Step 'feeds' { & $py -I (Join-Path $PSScriptRoot 'orf_feeds.py') --root $out --rel $rel }
 if ($SkipBuild) { return }
 New-Item -ItemType Directory -Force (Join-Path $out 'proofs') | Out-Null
@@ -28,3 +29,4 @@ Step 'engine build' {
 $bad = Select-String -Path $log -Pattern 'refus|error|fail' -SimpleMatch:$false | Select-Object -First 20
 if ($bad) { Write-Host 'Build transcript lines to read:'; $bad | ForEach-Object { $_.Line } }
 Step 'oracle' { & $py -I (Join-Path $PSScriptRoot 'orf_oracle.py') }
+Step 'books oracle' { & $py -I (Join-Path $PSScriptRoot 'orf_books_oracle.py') }

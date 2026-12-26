@@ -33,8 +33,8 @@ PAIRS += [
     ("B52 cash by month, by the account on the other side",
      f"SELECT o.POPER, o.RACCT, SUM(o.HSL) FROM ACDOCA AS o JOIN ACDOCA AS b ON b.BELNR = o.BELNR AND b.GJAHR = o.GJAHR "
      f"WHERE b.RACCT = '{BANK}' AND o.RACCT <> '{BANK}' GROUP BY o.POPER, o.RACCT"),
-    ("B53 parts in builds not finished on the last day",
-     "SELECT SUM(a.HSL) FROM ACDOCA AS a WHERE a.RACCT = '0000510000' AND NOT EXISTS "
+    ("B53 parts and hours in builds not finished on the last day",
+     "SELECT SUM(a.HSL) FROM ACDOCA AS a WHERE (a.RACCT = '0000510000' OR a.RACCT = '0000940000') AND a.AUFNR IS NOT NULL AND NOT EXISTS "
      "(SELECT m.BELNR FROM ACDOCA AS m WHERE m.AUFNR = a.AUFNR AND m.RACCT = '0000520000')"),
     ("B54 labor put into builds", "SELECT SUM(HSL) FROM ACDOCA WHERE RACCT = '0000940000' AND AUFNR IS NOT NULL"),
     ("B55 sales and cost by what we sell",

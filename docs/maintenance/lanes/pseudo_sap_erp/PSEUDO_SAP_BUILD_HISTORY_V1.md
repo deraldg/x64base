@@ -400,7 +400,40 @@ and 31 of 31 about the books. **Not yet run on Windows.**
 trailer and the wooden boat maker. Grok (xAI) found the seller with the $13,670 drift boat and the $15,000 wooden boat. Those supported numbers we kept.
 All the links, with what was not found: [real prices against our guesses](https://claude.ai/artifact/6dAZkEPr1bohFWwDiQC7Gh).
 
-## 16. The sales catalog (2026-12-25, branch `claude/orf-catalog`)
+## 16. The first four gaps in the books (2026-12-25, branch `claude/orf-books-first-four`)
+
+**Asked.** "we need the books". The plan for the books (`BOOKS_PLAN.md`) lists what is missing. These are the first four, which only
+correct what is already there.
+**Decided.**
+
+- *An unfinished boat is something we own.* At each month end, what went into the runs that are still open moves to a new account,
+  unfinished boats (SAP calls it work in process). It comes off when the run is done. The loop does the same.
+- *Sales tax goes to the states.* Until now it was collected all year and never sent. Now each state gets it when it wants it:
+
+| State | One return covers | Due | Why |
+| --- | --- | --- | --- |
+| Washington | A month | The 25th of the next month | [From $4,801 of tax a year](https://dor.wa.gov/file-pay-taxes/filing-frequencies-due-dates). We collected about $22,400 |
+| Idaho | A month | The 20th of the next month | [The usual rule](https://tax.idaho.gov/taxes/sales-use/stfiling/). Quarterly is for less than $750 a quarter |
+| California | A quarter | The last day of the next month | [The quarterly dates](https://cdtfa.ca.gov/taxes-and-fees/sales-use-tax-returns-filing-dates.htm). Monthly prepayments start at [about $17,000 a month](https://www.cdtfa.ca.gov/services/make-a-prepayment.htm) |
+
+  The dates are real. The tax rates are still round samples. This is not tax advice.
+- *The owners' money is in one account.* It sat in two, one of them named after a stock count.
+- *Profit from earlier years is kept apart from it.* We assumed that the owners put in $250,000. The other $323,753 they had in the company
+  on January 1 is then profit from earlier years.
+
+**What it shows.** Profit goes from $305,009 to $313,809, because $8,800 of parts in five open runs is no longer counted as used up. The
+months move more than the year: January loses $68,037 instead of $86,044, because work begun in one month and finished in the next no
+longer falls in the wrong one. The states got $37,550. Paying them changes cash and not profit: that money was never ours.
+
+**Tested (Linux).** 76 checks on 13 random years, two of them new: unfinished boats match the open runs, and each state got its tax in
+full and on time. 20 of 20 checks of the books. 66 of 66 tests of the loop, which also finishes boats that the year left open. x64base
+and SQLite agree on 49 of 49 questions about the company and 33 of 33 about the books. No stock, order, boat or
+pay slip changed: only the journal and its accounts did. **Not yet run on Windows.**
+
+**Credit.** Claude (Anthropic) in both threads: the books thread listed the gaps and named the accounts, and the design thread wrote the
+entries and checks and looked up the due dates. Derald asked for the books.
+
+## 17. The sales catalog (2026-12-25, branch `claude/orf-catalog`)
 
 **Asked.** "I want a sales catalog with images of our products", built so it can be reproduced "like our website and manual".
 

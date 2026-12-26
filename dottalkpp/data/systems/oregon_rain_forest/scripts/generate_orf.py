@@ -24,6 +24,8 @@ makes a boat late instead of stock going below zero.
     the credit limit is blocked, and goes ahead once enough of the older invoices are paid;
   * every finished boat gets its hull number, which follows it to the customer;
   * labor is posted to the run, and each finished run settles its variance;
+  * a run still open at a month end is put on the books as an unfinished boat, and taken off when it is done;
+  * sales tax is paid over to each state when that state wants it;
   * pay comes from time cards and rates, twice a month (orf_pay.py).
 
 Fictional company. Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks
@@ -48,7 +50,7 @@ from orf_schema import ORDER, T, base  # noqa: E402  (also puts the bicycle scri
 from generate_s4style import (BKLAS, FIRST, INV_ACCT, LAST, STREETS, SLOC_FG, SLOC_RAW,  # noqa: E402
                               Ranges, Writer, d, money)
 
-GENERATOR_VERSION = "2.0"
+GENERATOR_VERSION = "2.1"
 BUKRS, KTOPL, KOKRS, WAERS = "1000", "ORF1", "A000", "USD"
 VKORG, SPART, EKORG = "1000", "00", "1000"
 DIRECT, ONLINE, WHOLESALE = "10", "20", "30"     # distribution channels
@@ -62,13 +64,14 @@ GL = {  # account: (group, balance sheet?, type, text)
     "141000": ("ASST", "X", "X", "Inventory hulls and seats"),
     "142000": ("ASST", "X", "X", "Inventory boats and options"),
     "143000": ("ASST", "X", "X", "Inventory trading goods"),
+    "144000": ("ASST", "X", "X", "Unfinished boats"),
     "212000": ("LIAB", "X", "X", "Customer deposits and prepayments"),
     "211000": ("LIAB", "X", "X", "Payables domestic (reconciliation)"),
     "219000": ("LIAB", "X", "X", "GR/IR clearing"),
     "220000": ("LIAB", "X", "X", "Sales tax payable"),
     "221000": ("LIAB", "X", "X", "Payroll taxes and benefits owed"),
-    "300000": ("EQTY", "X", "X", "Retained earnings / opening balance"),
-    "399999": ("EQTY", "X", "X", "Initial stock entry offset"),
+    "300000": ("EQTY", "X", "X", "What the owners put in"),
+    "301000": ("EQTY", "X", "X", "Profit kept from earlier years"),
     "400000": ("PL", None, "P", "Revenue product sales"),
     "401000": ("PL", None, "P", "Shipping charged to customers"),
     "500000": ("PL", None, "P", "Cost of goods sold"),
@@ -76,6 +79,7 @@ GL = {  # account: (group, balance sheet?, type, text)
     "520000": ("PL", None, "P", "Production output (inventory change)"),
     "530000": ("PL", None, "P", "Purchase price variance"),
     "540000": ("PL", None, "P", "Production variance (settled runs)"),
+    "545000": ("PL", None, "P", "Change in unfinished boats"),
     "610000": ("PL", None, "P", "Rent, power, insurance"),
     "620000": ("PL", None, "P", "Pay for hours worked"),
     "621000": ("PL", None, "P", "Payroll taxes and required insurance"),
@@ -359,7 +363,7 @@ def main() -> int:
               PSTLZ=zipc, REGIO=st, LAND1="US", KTOKD="CUST", ERDAT=d(day))
         W.add("KNB1", KUNNR=k, BUKRS=BUKRS, AKONT="0000121000", ZTERM=zterm)
         sales_area(k, channel, group, zterm)
-        return dict(kunnr=k, tax=co.TAX_PERCENT[st])
+        return dict(kunnr=k, state=st, tax=co.TAX_PERCENT[st])
 
     for name, city, st, zipc in co.GUIDES:
         guides[name] = customer(name, False, city, st, zipc, before, "01")
@@ -403,6 +407,7 @@ def main() -> int:
     stock, on_order = defaultdict(float), defaultdict(float)
     clear_updates = []
     parcels = defaultdict(int)      # month -> parcels sent
+    collected = defaultdict(float)  # (state, month) -> sales tax on its invoices
 
     def fi_doc(blart, day, rng_key, start, awtyp, awkey, lines, belnr=None):
         tot = round(sum(l["amt"] for l in lines), 2)
@@ -477,14 +482,15 @@ def main() -> int:
         first += len(opening)
         lines += [dict(acct=inv(m), amt=v, MATNR=m, WERKS=w, MSL=q) for (m, q), v in zip(opening, vals)]
     fi_doc("WA", y0, "FIMM0", 4990000001, "MKPF", mblnr,
-           lines + [dict(acct="399999", amt=-money(sum(l["amt"] for l in lines)))])
+           lines + [dict(acct="301000", amt=-money(sum(l["amt"] for l in lines)))])
     # Orders already on the books come with the deposits their customers have paid.
     moved_in = [o for o in book if o["erdat"] == y0 and o["ahead"]]
     owed = money(sum(o["ahead"] for o in moved_in))
     doc = fi_doc("SA", y0, "SA0", 100000000, "BKPF", "", [
-        dict(acct="110000", amt=co.OPENING_CASH), dict(acct="300000", amt=-money(co.OPENING_CASH - owed)),
+        dict(acct="110000", amt=co.OPENING_CASH), dict(acct="300000", amt=-co.OWNERS_PUT_IN),
+        dict(acct="301000", amt=-money(co.OPENING_CASH - owed - co.OWNERS_PUT_IN)),
         *(dict(acct="212000", amt=-o["ahead"], KUNNR=o["cust"]["kunnr"], KDAUF=o["vbeln"]) for o in moved_in)])
-    for i, o in enumerate(moved_in, 3):
+    for i, o in enumerate(moved_in, 4):
         o["paid_ahead"] = (doc, f"{i:06d}", str(year))
 
     # ------------------------------------------------------------ production
@@ -512,6 +518,20 @@ def main() -> int:
         run["cost"] = sum(vals)
         return True
 
+    def unfinished_lines(run, amount):
+        ref = dict(MATNR=run["mat"], WERKS=run["plant"], AUFNR=run["aufnr"])
+        return [dict(acct="144000", amt=amount, **ref), dict(acct="545000", amt=-amount, **ref)]
+
+    def count_unfinished(day):
+        """Month end: what went into the runs that are not done is not used up. It is an unfinished boat we own."""
+        lines = []
+        for run in runs:
+            if run["finish"] and not run["done"] and not run.get("unfinished"):
+                run["unfinished"] = money(run["cost"])
+                lines += unfinished_lines(run, run["unfinished"])
+        if lines:
+            fi_doc("SA", day, "SA", 100000001, "WIP", f"{day:%Y-%m}", lines)
+
     def finish_run(day, run):
         m, w, qty, ref = run["mat"], run["plant"], run["qty"], dict(AUFNR=run["aufnr"])
         for i, (wc, _text, hours) in enumerate(MADE[m][6], 1):
@@ -532,6 +552,8 @@ def main() -> int:
             fi_doc("SA", day, "SA", 100000001, "AUAK", run["aufnr"], [
                 dict(acct="540000", amt=variance, MATNR=m, WERKS=w, **ref),
                 dict(acct="520000", amt=-variance, MATNR=m, WERKS=w, **ref)])
+        if run.get("unfinished"):       # it was on the books as an unfinished boat
+            fi_doc("SA", day, "SA", 100000001, "WIP", run["aufnr"], unfinished_lines(run, -run["unfinished"]))
         run["done"] = day
         if m in BOATS:     # twelve characters: builder, serial, month and year built, model year
             run["hull_no"] = f"{co.BUILDER_CODE}{R.take('HULLNO', 1, 5)}{'ABCDEFGHIJKL'[day.month - 1]}{day.year % 10}{day.year % 100:02d}"
@@ -709,6 +731,7 @@ def main() -> int:
             lines.append(dict(acct="401000", amt=-o["shipping"], KDAUF=o["vbeln"], KUNNR=kunnr))
         if o["tax"]:
             lines.append(dict(acct="220000", amt=-o["tax"]))
+            collected[o["cust"]["state"], day.month] += o["tax"]
         gj = str(day.year)
         belnr = fi_doc("RV", day, "RV", 0, "VBRK", vb,
                        [dict(acct="121000", amt=o["gross"], KUNNR=kunnr, KDAUF=o["vbeln"])] + lines, belnr=vb)
@@ -752,6 +775,19 @@ def main() -> int:
             lines.append(dict(acct="630000", amt=money(parcels[day.month] * co.PARCEL_COST), RCNTR=kostl[4]))
         lines.append(dict(acct="110000", amt=-money(sum(l["amt"] for l in lines))))
         fi_doc("SA", day, "SA", 100000001, "BKPF", "", lines)
+        count_unfinished(day)
+        for state, (months, due) in co.TAX_RETURNS.items():
+            if day.month % months == 0 and day.month < 12:      # what December closes is due next year
+                following = dt.date(year, day.month + 1, 1)
+                last = (following + dt.timedelta(days=31)).replace(day=1) - DAY
+                at(cal.on_or_after(min(following + dt.timedelta(days=due - 1), last)), pay_sales_tax,
+                   (state, range(day.month - months + 1, day.month + 1)))
+
+    def pay_sales_tax(day, what):
+        state, months = what
+        if amount := money(sum(collected[state, m] for m in months)):
+            fi_doc("SA", day, "SA", 100000001, "SALTX", f"{state}{year}-{months[-1]:02d}",
+                   [dict(acct="220000", amt=amount), dict(acct="110000", amt=-amount)])
 
     # ================================================================== the year, one workday at a time
     todo = defaultdict(list)    # day -> [(function, argument)] in the order they were booked
