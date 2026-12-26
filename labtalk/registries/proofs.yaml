@@ -1616,6 +1616,25 @@ proofs:
     by removing the line that sets the cost. NOT covered: Windows, the x64 tables or SQLSEL, what customers
     would do at another price (the data assumes the same demand at every price), and whether anyone learns
     from the lesson. Program, tests and runs by Claude (Anthropic, member.ai.claude).'
+- id: proof.lesson.who_holds_up_the_boats
+  label: No late Portland boat of the 2025 year waited for a hull, although Portland welding was the fullest
+    Erg
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261226_who_holds_up_the_boats_cloud.txt
+  item_id: labtalk/labs/who_holds_up_the_boats/late_boats.py
+  return_code: 0
+  related:
+  - labtalk/labs/who_holds_up_the_boats/test_late_boats.py
+  - labtalk/lessons/student/who_holds_up_the_boats_v0.md
+  notes: 'Linux cloud container, 2026-12-26 UTC, on the data of pull request 974: every late boat order
+    traced to one cause (31 orders, 15 of them waiting for a Medford hull), the year with more Medford
+    hulls, a separate sum for hulls waiting for a welding spot, 11 other years, and 6 of 6 tests. It would
+    be false if a late bay skiff had started on a day its hull was missing the evening before. Three tests
+    failed on purpose when the check for a missing part was turned around. LIMIT: the generator gives
+    a hull a fixed number of days however full an Erg is, and in 10 of the 11 other years some Portland
+    orders did wait for a hull, so this is a fact about one year. NOT covered: Windows, the x64 tables
+    or SQLSEL, the jet sled hull (the bay skiff stands in for it), and whether anyone learns from the
+    lesson. Program, tests and runs by Claude (Anthropic, member.ai.claude).'
 - id: proof.lmdb.mapsize_ladder_honoured_after_fix
   label: BUILDLMDB TINY survives an index attach -- the size ladder is honoured
   state: runtime_observed
