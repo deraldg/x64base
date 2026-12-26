@@ -42,7 +42,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import orf_company as co  # noqa: E402
 from orf_schema import T  # noqa: E402  (also puts the bicycle scripts on the path)
-from generate_orf import BUKRS, DIRECT, WAERS, Calendar  # noqa: E402
+from generate_orf import DIRECT, Calendar  # noqa: E402
 from generate_s4style import d, money  # noqa: E402
 
 # The words people read. They are the owner's to change; nothing else depends on them.
@@ -186,32 +186,26 @@ class Entry:
         self.numbers[key] += 1
         return f"{self.numbers[key]:0{width}d}"
 
-    def journal(self, kind, series, source, key, lines, number=None):
-        """One journal entry. A plus is a debit, a minus a credit, and the lines add up to zero."""
+    def enter(self, kind, series, source, lines, number=None):
+        """One entry in the books. A plus is a debit, a minus a credit, and the lines add up to zero."""
         if round(sum(line["amt"] for line in lines), 2):
             raise ValueError(f"the entry {kind} does not add up to zero: {lines}")
-        number = number or self.number("BKPF", "BELNR", series, series + 99_999_999)
-        year, month = str(self.day.year), self.day.month
-        self.add("BKPF", BUKRS=BUKRS, BELNR=number, GJAHR=year, BLART=kind, BLDAT=d(self.day), BUDAT=d(self.day),
-                 MONAT=f"{month:02d}", WAERS=WAERS, AWTYP=source, AWKEY=(key + year)[:20], USNAM="ORFLOOP")
+        number = number or self.number("ENTRIES", "ENTRY", series, series + 99_999_999)
+        self.add("ENTRIES", ENTRY=number, DAY=d(self.day), KIND=kind, SOURCE=source, MADE_BY="ORFLOOP")
         for i, line in enumerate(lines, 1):
             line = dict(line)
-            amount, account = money(line.pop("amt")), line.pop("acct")
-            self.add("ACDOCA", RLDNR="0L", RBUKRS=BUKRS, GJAHR=year, BELNR=number, DOCLN=f"{i:06d}", RACCT=account.zfill(10),
-                     DRCRK="S" if amount >= 0 else "H", HSL=amount, RHCUR=WAERS, BUDAT=d(self.day), POPER=f"{month:03d}",
-                     BLART=kind, **line)
+            self.add("ENTRY_LINES", ENTRY=number, LINE=i, AMOUNT=money(line.pop("amt")), ACCOUNT=line.pop("acct"), **line)
         return number
 
     def settle(self, by, items):
-        """Mark journal lines as settled. Lines of this same entry are changed before they are written."""
-        where = {c[0]: i for i, c in enumerate(T["ACDOCA"]["cols"])}
-        for year, number, line in items:
-            mine = [r for r in self.rows["ACDOCA"] if (r[where["GJAHR"]], r[where["BELNR"]], r[where["DOCLN"]]) == (year, number, line)]
+        """Mark lines of entries as settled. Lines of this same entry are changed before they are written."""
+        where = {c[0]: i for i, c in enumerate(T["ENTRY_LINES"]["cols"])}
+        for number, line in items:
+            mine = [r for r in self.rows["ENTRY_LINES"] if (r[where["ENTRY"]], r[where["LINE"]]) == (number, line)]
             if mine:
-                mine[0][where["AUGBL"]], mine[0][where["AUGDT"]] = by, d(self.day)
+                mine[0][where["SETTLED_BY"]] = by
             else:
-                self.change("ACDOCA", {"AUGBL": literal(by), "AUGDT": literal(d(self.day))},
-                            f"BELNR = '{number}' AND DOCLN = '{line}' AND GJAHR = '{year}' AND AUGBL IS NULL")
+                self.change("ENTRY_LINES", {"SETTLED_BY": literal(by)}, f"ENTRY = '{number}' AND LINE = {line} AND SETTLED_BY IS NULL")
 
     def move(self, kind, plant, goods, sign, number=None, first=1, **links):
         """Goods onto the shelf (+1) or off it (-1): [(part, quantity)]. Returns the document and each line's value."""
@@ -247,7 +241,7 @@ class Shop:
 
     def today(self, wanted=None):
         """The day a step is dated. Never before the last day in the books, nor in days whose hours are already paid."""
-        last = max(as_day(self.ask(f"SELECT MAX({c}) FROM {t}")[0][0]) for t, c in (("BKPF", "BUDAT"), ("ORDERS", "DAY")))
+        last = max(as_day(self.ask(f"SELECT MAX({c}) FROM {t}")[0][0]) for t, c in (("ENTRIES", "DAY"), ("ORDERS", "DAY")))
         paid = as_day(self.ask("SELECT MAX(LAST_DAY) FROM PAYRUNS")[0][0])
         first = CAL.on_or_after(max(last, paid + dt.timedelta(days=1)))
         if wanted is None:
@@ -281,8 +275,7 @@ class Shop:
                                    f"JOIN PARTS AS p ON p.PART = l.PART WHERE l.SALESORDER = '{key}'")]
         if not any(line["boat"] for line in lines):
             raise Refused(f"Order {number} has no boat in it")
-        money_in = self.ask(f"SELECT GJAHR, BELNR, DOCLN, HSL, AUGBL FROM ACDOCA WHERE KDAUF = '{key}' "
-                            f"AND RACCT = '{DEPOSITS.zfill(10)}' AND HSL < 0")
+        money_in = self.ask(f"SELECT ENTRY, LINE, AMOUNT FROM ENTRY_LINES WHERE SALESORDER = '{key}' AND ACCOUNT = '{DEPOSITS}' AND AMOUNT < 0")
         runs = self.ask(f"SELECT RUN, BOM, QTY, ORDERLINE FROM RUNS WHERE SALESORDER = '{key}'")
         sent = self.ask(f"SELECT MOVE FROM MOVES WHERE SALESORDER = '{key}'")
         billed = self.ask(f"SELECT INVOICE FROM INVOICES WHERE SALESORDER = '{key}'")
@@ -335,8 +328,8 @@ class Shop:
             raise Refused("The deposit is already in")
         amount = money(o["net"] * co.DEPOSIT_PERCENT / 100)
         e = Entry(self, day)
-        e.journal("DZ", 1400000001, "BKPF", "", [dict(acct=CASH, amt=amount),
-                                                 dict(acct=DEPOSITS, amt=-amount, KUNNR=o["customer"], KDAUF=o["key"])])
+        e.enter("RECEIVED", 1400000001, None, [dict(acct=CASH, amt=amount),
+                                                 dict(acct=DEPOSITS, amt=-amount, SALESORDER=o["key"])])
         e.said.append(f"${amount:,.2f} in the bank. We owe the customer a boat for it")
         return e.write()
 
@@ -373,26 +366,26 @@ class Shop:
 
     def receive(self, day, number):
         """A purchase arrives, whole: onto the shelf at planned cost, owed to the supplier at the price agreed."""
-        lines = sorted(self.ask("SELECT l.LINE, l.PART, h.PLANT, l.QTY, l.PRICE, l.PRICE_PER, h.SUPPLIER, h.ORDERED FROM PURCH_LINES AS l "
+        lines = sorted(self.ask("SELECT l.LINE, l.PART, h.PLANT, l.QTY, l.PRICE, l.PRICE_PER, h.ORDERED FROM PURCH_LINES AS l "
                                 f"JOIN PURCHASES AS h ON h.PURCHASE = l.PURCHASE WHERE l.PURCHASE = '{number}'"), key=lambda x: int(x[0]))
         if not lines:
             raise Refused(f"There is no purchase {number}")
-        if not lines[0][7]:
+        if not lines[0][6]:
             raise Refused("The shop asked for it, but it is not ordered yet")
         if self.ask(f"SELECT MOVE FROM MOVES WHERE PURCHASE = '{number}'"):
             raise Refused("It already arrived")
-        e, entry, plant, supplier = Entry(self, day), [], lines[0][2], lines[0][6]
+        e, entry, plant = Entry(self, day), [], lines[0][2]
         moved, values = e.move("BOUGHT", plant, [(x[1], float(x[3])) for x in lines], +1, PURCHASE=number,
                                PURCH_LINE=[int(x[0]) for x in lines])
-        for (item, part, _w, qty, price, per, _s, _o), value in zip(lines, values):
+        for (item, part, _w, qty, price, per, _o), value in zip(lines, values):
             p, qty = self.part(part, plant), float(qty)
             price = money(qty * float(price) / float(per))
-            ref = dict(MATNR=part, WERKS=plant, EBELN=number, EBELP=f"{int(item) * 10:05d}")
-            entry += [dict(acct=p["stock"], amt=value, MSL=qty, **ref), dict(acct=NOT_BILLED_YET, amt=-price, LIFNR=supplier, **ref)]
+            ref = dict(PART=part, PLANT=plant, PURCHASE=number, PURCH_LINE=int(item))
+            entry += [dict(acct=p["stock"], amt=value, QTY=qty, **ref), dict(acct=NOT_BILLED_YET, amt=-price, **ref)]
             if off := round(price - value, 2):
                 entry.append(dict(acct=OFF_PRICE, amt=off, **ref))
             e.said.append(f"{qty:g} {p['unit']} of {p['text']} on the shelf")
-        e.journal("WE", 5000000001, "MKPF", moved, entry)
+        e.enter("MOVE", 5000000001, moved, entry)
         return e.write()
 
     def open_traveler(self, day, number):
@@ -437,23 +430,23 @@ class Shop:
         if minutes <= 0:
             raise Refused("A step takes more than zero minutes")
         person, name = self.builder(day, run, plant, kind, cost_center, person)
-        e, ref = Entry(self, day), dict(AUFNR=run)
+        e, ref = Entry(self, day), dict(RUN=run)
         goods = [(p, q) for p, q, at in self.still_needed(run) if at == step]
         cost = 0.0
         if goods:
             number, values = e.move("USED", plant, goods, -1, RUN=run)
             lines = []
             for (p, q), v in zip(goods, values):
-                lines += [dict(acct=PARTS_USED, amt=v, MATNR=p, WERKS=plant, MSL=q, **ref),
-                          dict(acct=self.part(p, plant)["stock"], amt=-v, MATNR=p, WERKS=plant, MSL=-q)]
-            e.journal("WA", 5000000001, "MKPF", number, lines)
+                lines += [dict(acct=PARTS_USED, amt=v, PART=p, PLANT=plant, QTY=q, **ref),
+                          dict(acct=self.part(p, plant)["stock"], amt=-v, PART=p, PLANT=plant, QTY=-q)]
+            e.enter("MOVE", 5000000001, number, lines)
             cost += sum(values)
         report, labor = e.number("RUN_STEPS", "REPORT", 1), money(minutes / 60 * co.LABOR_RATE)
         e.change("RUN_STEPS", {"DONE_DAY": literal(d(day)), "MINUTES": literal(minutes), "GOOD": literal(qty), "SCRAP": "0.0",
                                "REPORT": literal(report)}, f"RUN = '{run}' AND STEP = {step} AND REPORT IS NULL")
         e.add("RUN_CREW", RUN=run, STEP=step, PERSON=person)
-        e.journal("CO", 200000001, "AFRU", report, [dict(acct=HOURS_USED, amt=labor, WERKS=plant, **ref),
-                                                    dict(acct=HOURS_USED, amt=-labor, WERKS=plant, RCNTR=cost_center)])
+        e.enter("HOURS", 200000001, report, [dict(acct=HOURS_USED, amt=labor, PLANT=plant, **ref),
+                                                    dict(acct=HOURS_USED, amt=-labor, PLANT=plant, COSTCENTER=cost_center)])
         cost += labor
         e.said.append(f"{erg}: {text.lower()}, by {name}, labor {minutes / 60:.3g} h. "
                       + (f"Took in ${cost - labor:,.2f} of parts" if goods else "Took in no parts") + f". Hands on: {makes[0].lower() + makes[1:]}")
@@ -483,22 +476,21 @@ class Shop:
 
     def finish(self, e, day, run, part, plant, qty, cost):
         """The last step: the boat goes on the shelf at its planned cost, the difference is booked, and it gets its hull number."""
-        ref = dict(AUFNR=run)
-        before = self.ask(f"SELECT SUM(HSL) FROM ACDOCA WHERE AUFNR = '{run}' AND RACCT IN ('{PARTS_USED.zfill(10)}', "
-                          f"'{HOURS_USED.zfill(10)}')")[0][0]
+        ref = dict(RUN=run)
+        before = self.ask(f"SELECT SUM(AMOUNT) FROM ENTRY_LINES WHERE RUN = '{run}' AND ACCOUNT IN ('{PARTS_USED}', '{HOURS_USED}')")[0][0]
         cost += float(before or 0)
         number, (value,) = e.move("BUILT", plant, [(part, qty)], +1, RUN=run)
-        e.journal("WE", 5000000001, "MKPF", number, [
-            dict(acct=self.part(part, plant)["stock"], amt=value, MATNR=part, WERKS=plant, MSL=qty, **ref),
-            dict(acct=OUTPUT, amt=-value, MATNR=part, WERKS=plant, MSL=-qty, **ref)])
+        e.enter("MOVE", 5000000001, number, [
+            dict(acct=self.part(part, plant)["stock"], amt=value, PART=part, PLANT=plant, QTY=qty, **ref),
+            dict(acct=OUTPUT, amt=-value, PART=part, PLANT=plant, QTY=-qty, **ref)])
         off = round(money(cost) - value, 2)
         if off:
-            e.journal("SA", 100000001, "AUAK", run, [dict(acct=OFF_PLAN, amt=off, MATNR=part, WERKS=plant, **ref),
-                                                     dict(acct=OUTPUT, amt=-off, MATNR=part, WERKS=plant, **ref)])
-        waiting = float(self.ask(f"SELECT SUM(HSL) FROM ACDOCA WHERE AUFNR = '{run}' AND RACCT = '{UNFINISHED.zfill(10)}'")[0][0] or 0)
+            e.enter("OFFPLAN", 100000001, run, [dict(acct=OFF_PLAN, amt=off, PART=part, PLANT=plant, **ref),
+                                                     dict(acct=OUTPUT, amt=-off, PART=part, PLANT=plant, **ref)])
+        waiting = float(self.ask(f"SELECT SUM(AMOUNT) FROM ENTRY_LINES WHERE RUN = '{run}' AND ACCOUNT = '{UNFINISHED}'")[0][0] or 0)
         if waiting:     # it was open at a month end, and stood on the books as an unfinished boat
-            e.journal("SA", 100000001, "WIP", run, [dict(acct=UNFINISHED, amt=-waiting, MATNR=part, WERKS=plant, **ref),
-                                                    dict(acct=UNFINISHED_MOVED, amt=waiting, MATNR=part, WERKS=plant, **ref)])
+            e.enter("UNFINISHED", 100000001, run, [dict(acct=UNFINISHED, amt=-waiting, PART=part, PLANT=plant, **ref),
+                                                    dict(acct=UNFINISHED_MOVED, amt=waiting, PART=part, PLANT=plant, **ref)])
         serial = int(self.ask("SELECT MAX(HULL) FROM HULLS")[0][0][3:8]) + 1
         hull = f"{co.BUILDER_CODE}{serial:05d}{'ABCDEFGHIJKL'[day.month - 1]}{day.year % 10}{day.year % 100:02d}"
         e.add("HULLS", HULL=hull, RUN=run)
@@ -516,12 +508,12 @@ class Shop:
                                ORDERLINE=[x["line"] for x in o["lines"]])
         entry = []
         for x, value in zip(o["lines"], values):
-            entry += [dict(acct=COST_OF_SALES, amt=value, MATNR=x["part"], WERKS=plant, MSL=x["qty"], KDAUF=o["key"]),
-                      dict(acct=self.part(x["part"], plant)["stock"], amt=-value, MATNR=x["part"], WERKS=plant, MSL=-x["qty"])]
+            entry += [dict(acct=COST_OF_SALES, amt=value, PART=x["part"], PLANT=plant, QTY=x["qty"], SALESORDER=o["key"]),
+                      dict(acct=self.part(x["part"], plant)["stock"], amt=-value, PART=x["part"], PLANT=plant, QTY=-x["qty"])]
             if x["boat"]:
                 hulls = [h for run, _b, _q, at in o["runs"] if at == x["line"] for h in self.hulls(run)]
                 e.said.append(f"Hull {', '.join(hulls)} is with its customer. It left on move {int(moved)}")
-        e.journal("WA", 5000000001, "MKPF", moved, entry)
+        e.enter("MOVE", 5000000001, moved, entry)
         return e.write()
 
     def hulls(self, run):
@@ -536,24 +528,24 @@ class Shop:
         rate = float(self.ask("SELECT t.PERCENT FROM CUSTOMERS AS c JOIN SALESTAX AS t ON t.STATE = c.STATE "
                               f"WHERE c.CUSTOMER = '{o['customer']}'")[0][0])
         tax = money(o["net"] * rate / 100)
-        gross, who, year = money(o["net"] + tax), dict(KUNNR=o["customer"], KDAUF=o["key"]), str(day.year)
+        gross, who = money(o["net"] + tax), dict(SALESORDER=o["key"])
         e = Entry(self, day)
         key = e.number("INVOICES", "INVOICE", 90000001)
         entry = [dict(acct=OWED_TO_US, amt=gross, **who)]
         for x in o["lines"]:
-            entry.append(dict(acct=SALES, amt=-x["net"], MATNR=x["part"], WERKS=x["plant"], MSL=-x["qty"], **who))
+            entry.append(dict(acct=SALES, amt=-x["net"], PART=x["part"], PLANT=x["plant"], QTY=-x["qty"], **who))
         if tax:
             entry.append(dict(acct=TAX_OWED, amt=-tax))
         e.add("INVOICES", INVOICE=key, SALESORDER=o["key"], DAY=d(day), TAX=tax)
-        e.journal("RV", 0, "VBRK", key, entry, number=key)
+        e.enter("INVOICE", 0, key, entry, number=key)
         aside = [(x, money(x["net"] * co.WARRANTY_PERCENT / 100)) for x in o["lines"] if x["boat"]]
-        e.journal("SA", 100000001, "WARTY", key, [
-            dict(acct=account, amt=sign * amt, MATNR=x["part"], WERKS=x["plant"], KDAUF=o["key"])
+        e.enter("WARRANTY", 100000001, key, [
+            dict(acct=account, amt=sign * amt, PART=x["part"], PLANT=x["plant"], SALESORDER=o["key"])
             for x, amt in aside for account, sign in ((WARRANTY, 1), (WARRANTY_ASIDE, -1))])
-        paid_year, paid, line, amount, _by = o["deposit"]
+        paid, line, amount = o["deposit"]
         ahead = -float(amount)
-        used = e.journal("DA", 1600000001, "BKPF", "", [dict(acct=DEPOSITS, amt=ahead, **who), dict(acct=OWED_TO_US, amt=-ahead, **who)])
-        e.settle(used, [(paid_year, paid, line), (year, used, "000001")])
+        used = e.enter("APPLIED", 1600000001, None, [dict(acct=DEPOSITS, amt=ahead, **who), dict(acct=OWED_TO_US, amt=-ahead, **who)])
+        e.settle(used, [(paid, int(line)), (used, 1)])
         e.said.append(f"Invoice {int(key)}: ${o['net']:,.2f} and ${tax:,.2f} sales tax. The ${ahead:,.2f} deposit is used up, "
                       f"so ${gross - ahead:,.2f} is left to pay")
         return e.write()
@@ -562,29 +554,29 @@ class Shop:
         o = self.order(number)
         if not o["invoice"]:
             raise Refused("There is no invoice yet")
-        due = self.ask(f"SELECT GJAHR, BELNR, DOCLN, HSL FROM ACDOCA WHERE KDAUF = '{o['key']}' AND RACCT = '{OWED_TO_US.zfill(10)}' "
-                       "AND AUGBL IS NULL")
+        due = self.ask(f"SELECT ENTRY, LINE, AMOUNT FROM ENTRY_LINES WHERE SALESORDER = '{o['key']}' AND ACCOUNT = '{OWED_TO_US}' "
+                       "AND SETTLED_BY IS NULL")
         if not due:
             raise Refused("It is already paid")
-        rest = money(sum(float(r[3]) for r in due))
+        rest = money(sum(float(r[2]) for r in due))
         e = Entry(self, day)
-        paid = e.journal("DZ", 1400000001, "BKPF", "", [dict(acct=CASH, amt=rest),
-                                                        dict(acct=OWED_TO_US, amt=-rest, KUNNR=o["customer"], KDAUF=o["key"])])
-        e.settle(paid, [r[:3] for r in due] + [(str(day.year), paid, "000002")])
+        paid = e.enter("RECEIVED", 1400000001, None, [dict(acct=CASH, amt=rest),
+                                                        dict(acct=OWED_TO_US, amt=-rest, SALESORDER=o["key"])])
+        e.settle(paid, [(r[0], int(r[1])) for r in due] + [(paid, 2)])
         e.said.append(f"${rest:,.2f} in the bank. The customer owes nothing")
         return e.write()
 
     def show(self, _day, number):
         o = self.order(number)
         said = [f"Order {int(o['key'])}, wanted by {o['wanted']}: " + ", ".join(self.part(x["part"], x["plant"])["text"] for x in o["lines"])]
-        said.append(f"  deposit: {'entry ' + o['deposit'][1] if o['deposit'] else 'not in yet'}")
+        said.append(f"  deposit: {'entry ' + o['deposit'][0] if o['deposit'] else 'not in yet'}")
         for run, bom, _q, _line in o["runs"]:
             steps = self.steps(run)
             said.append(f"  {TRAVELER} {int(run)}, recipe {bom}: " + ", ".join(f"{s[1]} {'done' if s[5] else 'to do'}" for s in steps)
                         + "".join(f". Hull {h}" for h in self.hulls(run)))
         said.append(f"  delivery: {'move ' + str(int(o['sent'])) if o['sent'] else 'not yet'}, invoice: {int(o['invoice']) if o['invoice'] else 'not yet'}")
-        owed = self.ask(f"SELECT SUM(HSL) FROM ACDOCA WHERE KDAUF = '{o['key']}' AND RACCT IN ('{OWED_TO_US.zfill(10)}', "
-                        f"'{DEPOSITS.zfill(10)}') AND AUGBL IS NULL")[0][0]
+        owed = self.ask(f"SELECT SUM(AMOUNT) FROM ENTRY_LINES WHERE SALESORDER = '{o['key']}' AND ACCOUNT IN ('{OWED_TO_US}', "
+                        f"'{DEPOSITS}') AND SETTLED_BY IS NULL")[0][0]
         owed = float(owed or 0)
         said.append(f"  the customer owes ${owed:,.2f}" if owed > 0 else f"  we owe the customer ${-owed:,.2f} of boat" if owed else "  nothing is owed")
         return said

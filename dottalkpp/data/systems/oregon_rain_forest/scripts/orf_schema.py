@@ -3,9 +3,9 @@
 They start as a copy, in memory, of the 55 tables in systems/s4style_erp/scripts/s4style_schema.py, so the bicycle
 version never changes. The owner decided (2026-12-25) that this company moves to our own plain names, one area at a
 time. Production has moved: its 13 S/4-style tables are taken out here and 7 of ours put in. So have parts and stock:
-8 taken out, 5 put in. And buying: 12 taken out, 6 put in. And customers and sales: 14 taken out, 9 put in. People and
-pay are our own from the start, 8 tables, and so is EQUIPMENT. The 8 tables that still have SAP's names are the books and
-the company itself. orf_sap_map.py says how to read SAP's tables from ours.
+8 taken out, 5 put in. And buying: 12 taken out, 6 put in. And customers and sales: 14 taken out, 9 put in. And the books:
+6 taken out, 4 put in. People and pay are our own from the start, 8 tables, and so is EQUIPMENT. Two tables still have SAP's
+names: the company itself, T001, and its sales organization, TVKO. orf_sap_map.py says how to read SAP's tables from ours.
 
 Fictional company. Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are
 trademarks of SAP SE.
@@ -28,6 +28,15 @@ def add_table(name, module, kind, desc, pk, cols, fks=()):
     T[name] = dict(name=name, module=module, kind=kind, desc=desc, pk=list(pk),
                    cols=[base.c(*col) for col in cols], fks=[(list(a), p, list(b)) for a, p, b in fks])
 
+
+# ---- the books, in our own names: what the other tables point at. The entries are at the end, because they point at the rest
+for sap_name in ("SKA1", "SKAT", "SKB1", "CSKS", "BKPF", "ACDOCA"):
+    del T[sap_name]
+add_table("ACCOUNTS", "FI", "config", "Accounts: what the books count", ["ACCOUNT"], [
+    ("ACCOUNT", "C6", "Account"), ("NAME", "C50", "Name"),
+    ("KIND", "C7", "What we OWN or OWE, the OWNERS' share, INCOME, COST, or INSIDE: hours between Ergs and runs")])
+add_table("COSTCENTERS", "FI", "master", "Cost centers: each part of the company that costs money", ["COSTCENTER"], [
+    ("COSTCENTER", "C10", "Cost center"), ("NAME", "C40", "Name"), ("LEAD", "C20", "The job that answers for it")])
 
 # ---- parts and stock, in our own names
 for sap_name in ("MARA", "MAKT", "MARC", "MARD", "MBEW", "MATDOC", "T001L", "T001W"):
@@ -113,7 +122,7 @@ add_table("ERGS", "PP", "master", "Ergs: places where a crew turns inputs into a
     ("ERG", "C12", "Erg"), ("NAME", "C40", "Name"), ("PLANT", "C4", "Plant"), ("KIND", "C8", "Kind of work"),
     ("SPOTS", "I", "Jobs it can hold at once"), ("HOURS", "N5.2", "Hours open a day"),
     ("SKILL", "C40", "Skill the crew needs"), ("TOOLS", "C40", "Main tools"), ("COSTCENTER", "C10", "Cost center")],
-    [(["PLANT"], "PLANTS", ["PLANT"])])
+    [(["PLANT"], "PLANTS", ["PLANT"]), (["COSTCENTER"], "COSTCENTERS", ["COSTCENTER"])])
 add_table("BOMS", "PP", "master", "BOMs: how one thing is made in one plant", ["BOM"], [
     ("BOM", "C8", "BOM"), ("PART", "C40", "What it makes"), ("PLANT", "C4", "Plant"),
     ("VERSION", "I", "Version, 1 for the first"), ("FROM_DAY", "D", "First day a run may use it")],
@@ -156,7 +165,7 @@ add_table("PEOPLE", "HR", "master", "People: everyone who works here", ["PERSON"
     ("PERSON", "C6", "Person"), ("NAME", "C40", "Name"), ("JOB", "C40", "Job"), ("TEAM", "C6", "OFFICE or FLOOR"),
     ("PLANT", "C4", "Plant; empty for the Bend office", True), ("COSTCENTER", "C10", "Home cost center"),
     ("BOSS", "C6", "Who they report to", True), ("FIRST_DAY", "D", "First day"),
-    ("LAST_DAY", "D", "Last day; empty for people who stay", True)], [(["BOSS"], "PEOPLE", ["PERSON"])])
+    ("LAST_DAY", "D", "Last day; empty for people who stay", True)], [(["PLANT"], "PLANTS", ["PLANT"]), (["COSTCENTER"], "COSTCENTERS", ["COSTCENTER"]), (["BOSS"], "PEOPLE", ["PERSON"])])
 add_table("SKILLS", "HR", "master", "The kinds of Erg a person is trained for", ["PERSON", "KIND"], [
     ("PERSON", "C6", "Person"), ("KIND", "C8", "Kind of work, as in ERGS"), ("SIGNED_OFF", "D", "Day they were signed off")],
     [(["PERSON"], "PEOPLE", ["PERSON"])])
@@ -174,7 +183,7 @@ add_table("PAYRULES", "HR", "config", "Taxes and insurance on pay: the rate, who
     ("RULE", "C8", "Rule"), ("NAME", "C40", "Name"), ("PAID_BY", "C8", "PERSON (held back) or COMPANY (on top)"),
     ("PER", "C8", "PAY percent, HOUR or MONTH dollars, TABLE formula"), ("RATE", "N9.4", "Rate"),
     ("CEILING", "N11.2", "Pay a year it stops at", True), ("APPLIES_TO", "C8", "Who it covers"),
-    ("ACCOUNT", "C10", "Account it goes to"), ("SOURCE", "C80", "Where the rate comes from")])
+    ("ACCOUNT", "C6", "Account it goes to"), ("SOURCE", "C80", "Where the rate comes from")], [(["ACCOUNT"], "ACCOUNTS", ["ACCOUNT"])])
 add_table("PAYRUNS", "HR", "transaction", "Pay runs: twice a month, everyone at once", ["PAYRUN"], [
     ("PAYRUN", "C8", "Pay run"), ("FIRST_DAY", "D", "First day it pays for"), ("LAST_DAY", "D", "Last day it pays for"),
     ("PAY_DAY", "D", "Day the money goes out")])
@@ -183,10 +192,24 @@ add_table("PAYLINES", "HR", "transaction", "PRIVATE: the lines of each pay slip"
     ("KIND", "C8", "A kind of time (TIMECARDS) or a rule (PAYRULES)"), ("HOURS", "N7.2", "Hours, on time lines", True),
     ("AMOUNT", "N11.2", "Dollars")], [(["PAYRUN"], "PAYRUNS", ["PAYRUN"]), (["PERSON"], "PEOPLE", ["PERSON"])])
 
-# ---- the books, in our own names. The rest of area 5 still has SAP's names.
+# ---- the books: equipment and the entries
 add_table("EQUIPMENT", "FI", "master", "The machines and vehicles the shop owns", ["ITEM"], [
     ("ITEM", "C6", "Item"), ("NAME", "C40", "What it is"), ("COSTCENTER", "C10", "Cost center that uses it"),
     ("FROM_DAY", "D", "Day it came on the books"), ("WORTH", "N11.2", "What it was worth that day"),
-    ("YEARS", "I", "Years it has left from that day")])
+    ("YEARS", "I", "Years it has left from that day")], [(["COSTCENTER"], "COSTCENTERS", ["COSTCENTER"])])
+add_table("ENTRIES", "FI", "transaction", "Entries: one event in the books", ["ENTRY"], [
+    ("ENTRY", "C10", "Entry; an invoice's entry has the invoice's number"), ("DAY", "D", "Day"),
+    ("KIND", "C10", "What happened: MOVE, HOURS, INVOICE, BILL, PAID, RECEIVED and so on"),
+    ("SOURCE", "C12", "The paper it came from, or the month or year it is for", True), ("MADE_BY", "C10", "What wrote it")])
+add_table("ENTRY_LINES", "FI", "transaction", "The lines of an entry, which add up to zero", ["ENTRY", "LINE"], [
+    ("ENTRY", "C10", "Entry"), ("LINE", "I", "Line"), ("ACCOUNT", "C6", "Account"),
+    ("AMOUNT", "N15.2", "Dollars: plus is a debit, minus a credit"), ("QTY", "N15.3", "How many, with a sign", True),
+    ("PART", "C40", "Part it is about", True), ("PLANT", "C4", "Plant it is about", True), ("COSTCENTER", "C10", "Cost center", True),
+    ("RUN", "C12", "Run", True), ("SALESORDER", "C10", "Order, and so the customer", True),
+    ("PURCHASE", "C10", "Purchase, and so the supplier", True), ("PURCH_LINE", "I", "Its line", True),
+    ("BILL", "C10", "Bill we owe or pay", True), ("SETTLED_BY", "C10", "Entry that settled it; empty while it is open", True)],
+    [(["ENTRY"], "ENTRIES", ["ENTRY"]), (["ACCOUNT"], "ACCOUNTS", ["ACCOUNT"]), (["PART"], "PARTS", ["PART"]), (["PLANT"], "PLANTS", ["PLANT"]),
+     (["COSTCENTER"], "COSTCENTERS", ["COSTCENTER"]), (["RUN"], "RUNS", ["RUN"]), (["SALESORDER"], "ORDERS", ["SALESORDER"]),
+     (["PURCHASE", "PURCH_LINE"], "PURCH_LINES", ["PURCHASE", "LINE"]), (["BILL"], "BILLS", ["BILL"]), (["SETTLED_BY"], "ENTRIES", ["ENTRY"])])
 
 ORDER = list(T)     # every table comes after those it points at

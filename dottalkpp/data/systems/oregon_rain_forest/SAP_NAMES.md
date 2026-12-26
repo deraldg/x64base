@@ -5,9 +5,9 @@ Written by `scripts/orf_sap_map.py`. Do not edit by hand. Status: review-needed.
 Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks of SAP SE.
 
 Oregon Rain Forest stores its data under plain names, one area at a time. If you know SAP, or will work with it,
-this page says where each thing lives there. Production, parts and stock, buying, and customers and sales have moved.
-People and pay, and equipment, started under our names.
-The other tables still have SAP's names. SAP's names from PEOPLE down are from general
+this page says where each thing lives there. Production, parts and stock, buying, customers and sales, and the books have moved.
+People and pay, and equipment, started under our names. Only the company itself still has SAP's names,
+in two tables of one row: T001 and TVKO. SAP's names from PEOPLE down are from general
 knowledge and have not been checked against a source.
 
 ## PARTS
@@ -360,6 +360,59 @@ The parts set aside for a run: SAP's reservations.
 | QTY | RESB.BDMNG |
 | STEP | RESB.VORNR |
 
+## ACCOUNTS
+
+What the books count: SAP's general ledger accounts, three tables.
+
+| Our column | In SAP |
+|---|---|
+| ACCOUNT | SKA1.SAKNR and SKB1.SAKNR, filled up to 10 digits |
+| NAME | SKAT.TXT50, one row a language |
+| KIND | SKA1.KTOKS, XBILK and GLACCOUNT_TYPE: OWN is ASST, OWE LIAB, OWNERS EQTY, INCOME and COST are PL, INSIDE SECC |
+
+## COSTCENTERS
+
+Each part of the company that costs money: SAP's cost centers.
+
+| Our column | In SAP |
+|---|---|
+| COSTCENTER | CSKS.KOSTL |
+| NAME | CSKS.KTEXT |
+| LEAD | CSKS.VERAK, who is responsible |
+
+## ENTRIES
+
+One event in the books: SAP's accounting document header.
+
+| Our column | In SAP |
+|---|---|
+| ENTRY | BKPF.BELNR |
+| DAY | BKPF.BUDAT and BLDAT, and again in ACDOCA.BUDAT |
+| KIND | BKPF.BLART with BKPF.AWTYP: INVOICE is RV and VBRK, BILL RE and RMRP, PAID KZ, RECEIVED DZ, HOURS CO and AFRU |
+| SOURCE | BKPF.AWKEY, with the year behind it |
+| MADE_BY | BKPF.USNAM |
+
+## ENTRY_LINES
+
+The lines of an entry: SAP's universal journal.
+
+| Our column | In SAP |
+|---|---|
+| ENTRY | ACDOCA.BELNR |
+| LINE | ACDOCA.DOCLN |
+| ACCOUNT | ACDOCA.RACCT |
+| AMOUNT | ACDOCA.HSL, with the side again in DRCRK |
+| QTY | ACDOCA.MSL |
+| PART | ACDOCA.MATNR |
+| PLANT | ACDOCA.WERKS |
+| COSTCENTER | ACDOCA.RCNTR |
+| RUN | ACDOCA.AUFNR |
+| SALESORDER | ACDOCA.KDAUF |
+| PURCHASE | ACDOCA.EBELN |
+| PURCH_LINE | ACDOCA.EBELP |
+| BILL | through the supplier and the clearing, not a field |
+| SETTLED_BY | ACDOCA.AUGBL, clearing document |
+
 ## PEOPLE
 
 Everyone who works here: SAP keeps a person in infotypes, one table for each kind of fact.
@@ -494,5 +547,11 @@ The machines and vehicles the shop owns: SAP's fixed assets.
 | VBAP.WERKS, LIPS.WERKS, the plant on each line | The order's plant |
 | VBAK.VTWEG, the channel | Follow the order to its outlet |
 | SER01, the delivery and customer of a hull number | Follow the hull to its run, and the run to its order |
+| ACDOCA.KUNNR, the customer on a line | Follow the line to its order |
+| ACDOCA.LIFNR, the supplier on a line | Follow the line to its purchase or its bill |
+| ACDOCA.GJAHR, POPER, BUDAT and BLART, repeated on every line | The entry's day and kind |
+| ACDOCA.DRCRK, debit or credit | The sign of the amount |
+| ACDOCA.AUGDT, the day a line was cleared | The day of the entry that settled it |
+| CSKS.KOSAR, making or office | Whether an Erg belongs to it |
 | MATDOC.MJAHR, the year | The year of the move's day |
 | MBEW.BKLAS, valuation class | The part's kind |

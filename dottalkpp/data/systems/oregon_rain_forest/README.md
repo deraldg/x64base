@@ -146,6 +146,26 @@ order and the customer:
 
 It also names the buyers of finished boats that have not left yet. Join `MOVES` for those that have.
 
+## The books, in our own names
+
+| Table | Holds |
+|---|---|
+| `ACCOUNTS` | Each account: its number, its name in plain words, and its kind: `OWN`, `OWE`, `OWNERS`, `INCOME`, `COST` or `INSIDE` |
+| `ENTRIES` | One event in the books: its day, its kind, and the paper it came from |
+| `ENTRY_LINES` | Its lines, which add up to zero. A line names its account and what it is about: the part, the run, the order, the purchase or the bill |
+| `COSTCENTERS` | The groups that costs are kept for, and who leads each |
+
+The kinds of entry are `OPENING`, `MOVE`, `HOURS`, `OFFPLAN`, `UNFINISHED`, `BILL`, `PAID`, `INVOICE`, `RECEIVED`, `APPLIED`, `WARRANTY`, `COSTS`,
+`LOAN`, `WEAR`, `SALESTAX`, `OURTAX`, `PAYRUN` and `PAYTAX`. Plus is a debit and minus is a credit.
+
+`SETTLED_BY` on a line names the entry that closed it. A line of 121000 (customers owe us) or 211000 (we owe suppliers) without it is still open. So this asks which
+bills are not paid yet:
+
+    SELECT s.NAME, b.BILL, b.DAY, l.AMOUNT FROM ENTRY_LINES AS l JOIN BILLS AS b ON b.BILL = l.BILL
+      JOIN SUPPLIERS AS s ON s.SUPPLIER = b.SUPPLIER WHERE l.SETTLED_BY IS NULL
+
+A part, its plant and how many stand on a move and again on the entry's lines. That is on purpose: it lets a check compare the shelf with the books.
+
 ## People and pay, in our own names
 
 | Table | Holds |
@@ -183,15 +203,15 @@ tables or to none. One person at a time: the next numbers are read before a step
 | Script | Does |
 |---|---|
 | `orf_company.py` | The facts: parts, work steps, prices, seasons, suppliers, customers |
-| `orf_schema.py` | 8 of the bicycle version's 55 tables, for the books and the company, and 36 of our own |
+| `orf_schema.py` | 2 of the bicycle version's 55 tables, for the company itself, and 40 of our own |
 | `generate_orf.py` | Runs the year and writes the SQLite file |
 | `orf_people.py` | The facts about people: jobs, skills, rates, vacations, and the 2025 tax rates with their sources |
 | `orf_pay.py` | Who did each step, the time cards, the pay slips and their journal entries |
 | `orf_payslip.py` | Shows a pay slip to someone who may see it, and who built a boat; writes `PEOPLE.md` |
-| `orf_checks.py` | 93 checks: 18 from the bicycle version (4 adapted), 63 for the boat builder and 12 for people and pay |
+| `orf_checks.py` | 99 checks: 18 from the bicycle version (4 adapted), 69 for the boat builder and 12 for people and pay |
 | `orf_loop.py`, `orf_loop_test.py` | Runs the company one step at a time, and the tests of that |
 | `orf_bom.py` | The BOM as an object: cost, weight, what to make and buy, where a part is used |
-| `orf_sap_map.py` | Reads SAP's production, parts, stock, buying and sales tables from ours, so checks written for SAP's names still run, and writes `SAP_NAMES.md` |
+| `orf_sap_map.py` | Reads SAP's production, parts, stock, buying, sales and finance tables from ours, so checks written for SAP's names still run, and writes `SAP_NAMES.md` |
 | `orf_feeds.py`, `orf_oracle.py` | Run the bicycle version's feed and SQLSEL-against-SQLite scripts on this company |
 | `orf_books.py`, `orf_books_oracle.py` | Writes the statements in `BOOKS.md` and checks them; asks x64base and SQLite for the same lines |
 | `orf_sheets.py` | Writes `BUILD_SHEETS.md`: each boat's parts, stock and build steps, from `orf_company.py` |
@@ -236,15 +256,15 @@ committed. The same seed gives the same rows: `scripts/orf_record.py` compares t
 
 ## What was run
 
-On Linux (cloud container, GCC build of the engine), 2026-12-26: 93 of 93 checks, also with twelve other
-seeds; all 44 tables loaded; 58 of 58 SQLSEL answers about the company and 42 of 42 about the books match SQLite (`recorded/`).
+On Linux (cloud container, GCC build of the engine), 2026-12-26: 99 of 99 checks, also with twelve other
+seeds; all 42 tables loaded; 61 of 61 SQLSEL answers about the company and 42 of 42 about the books match SQLite (`recorded/`).
 The tables were built with their CDX and LMDB indexes. Rows and indexes together load in about a second.
 The bicycle version's 55 table fingerprints were rebuilt and are unchanged.
 
-The loop: 67 of 67 tests, with all 44 tables the same in x64base and SQLite after two boats.
+The loop: 67 of 67 tests, with all 42 tables the same in x64base and SQLite after two boats.
 
 On Windows, Derald ran `run_orf.ps1` on the evening of 2026-12-25 (Pacific time), with equipment, the loan, the warranty and the business tax,
-but before parts, stock, buying and sales got our own names: 80 of 80 checks, 12 of 12 for pay, 20 of 20 for the books, the same rows as the recorded year, the tables
+but before parts, stock, buying, sales and the books got our own names: 80 of 80 checks, 12 of 12 for pay, 20 of 20 for the books, the same rows as the recorded year, the tables
 built in 8.7 seconds, and 49 of 49 and 42 of 42 answers the same as SQLite. The loop and the newer table names have not been run on Windows.
 
 ## Who found what

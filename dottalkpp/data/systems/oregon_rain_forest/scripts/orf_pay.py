@@ -303,12 +303,12 @@ def build(W, runs, calendar, year, seed, center_of_erg, centers, post):
                 else:
                     paid, so_far[p] = paid + amount, so_far[p] + amount
         owed[first.month] += held
-        entries.append((payday, "PAYRN", key, [dict(acct=a, amt=cents(v), RCNTR=k) for (a, k), v in sorted(costs.items())]
+        entries.append((payday, "PAYRUN", key, [dict(acct=a, amt=cents(v), COSTCENTER=k) for (a, k), v in sorted(costs.items())]
                         + [dict(acct="110000", amt=-cents(paid)), dict(acct="221000", amt=-cents(held))]))
     for month, amount in owed.items():
         day = calendar.on_or_after(dt.date(year + month // 12, month % 12 + 1, 15))
         if day <= end:
-            entries.append((day, "PAYTX", f"{year}-{month:02d}",
+            entries.append((day, "PAYTAX", f"{year}-{month:02d}",
                             [dict(acct="221000", amt=cents(amount)), dict(acct="110000", amt=-cents(amount))]))
     for day, kind, key, lines in sorted(entries, key=lambda e: (e[0], e[1])):
         post(day, kind, key, lines)

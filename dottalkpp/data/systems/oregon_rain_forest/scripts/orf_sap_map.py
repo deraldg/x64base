@@ -96,6 +96,20 @@ NAMES = {
         "GOOD": "AFRU.LMNGA", "SCRAP": "AFRU.XMNGA", "REPORT": "AFRU.RUECK"}),
     "RUN_PARTS": ("the parts set aside for a run: SAP's reservations", {
         "RUN": "RESB.AUFNR", "LINE": "RESB.RSPOS", "PART": "RESB.MATNR", "QTY": "RESB.BDMNG", "STEP": "RESB.VORNR"}),
+    "ACCOUNTS": ("what the books count: SAP's general ledger accounts, three tables", {
+        "ACCOUNT": "SKA1.SAKNR and SKB1.SAKNR, filled up to 10 digits", "NAME": "SKAT.TXT50, one row a language",
+        "KIND": "SKA1.KTOKS, XBILK and GLACCOUNT_TYPE: OWN is ASST, OWE LIAB, OWNERS EQTY, INCOME and COST are PL, INSIDE SECC"}),
+    "COSTCENTERS": ("each part of the company that costs money: SAP's cost centers", {
+        "COSTCENTER": "CSKS.KOSTL", "NAME": "CSKS.KTEXT", "LEAD": "CSKS.VERAK, who is responsible"}),
+    "ENTRIES": ("one event in the books: SAP's accounting document header", {
+        "ENTRY": "BKPF.BELNR", "DAY": "BKPF.BUDAT and BLDAT, and again in ACDOCA.BUDAT",
+        "KIND": "BKPF.BLART with BKPF.AWTYP: INVOICE is RV and VBRK, BILL RE and RMRP, PAID KZ, RECEIVED DZ, HOURS CO and AFRU",
+        "SOURCE": "BKPF.AWKEY, with the year behind it", "MADE_BY": "BKPF.USNAM"}),
+    "ENTRY_LINES": ("the lines of an entry: SAP's universal journal", {
+        "ENTRY": "ACDOCA.BELNR", "LINE": "ACDOCA.DOCLN", "ACCOUNT": "ACDOCA.RACCT", "AMOUNT": "ACDOCA.HSL, with the side again in DRCRK",
+        "QTY": "ACDOCA.MSL", "PART": "ACDOCA.MATNR", "PLANT": "ACDOCA.WERKS", "COSTCENTER": "ACDOCA.RCNTR", "RUN": "ACDOCA.AUFNR",
+        "SALESORDER": "ACDOCA.KDAUF", "PURCHASE": "ACDOCA.EBELN", "PURCH_LINE": "ACDOCA.EBELP", "BILL": "through the supplier and the clearing, not a field",
+        "SETTLED_BY": "ACDOCA.AUGBL, clearing document"}),
     # People, pay and equipment: SAP's names here are from general knowledge and have not been checked against a source.
     "PEOPLE": ("everyone who works here: SAP keeps a person in infotypes, one table for each kind of fact", {
         "PERSON": "PERNR, in every infotype", "NAME": "PA0002, personal data", "JOB": "PA0001.STELL", "TEAM": "PA0001.PERSK, employee subgroup",
@@ -130,6 +144,14 @@ CHANNEL_CODES = {"DIRECT": "10", "ONLINE": "20", "WHOLESALE": "30"}
 OUTLET_CODES = {"MEDFORD": "0100", "PORTLAND": "0110", "BEND": "0200", "SHOWS": "0300", "TRADEDESK": "0400", "WEB": "0900"}
 GROUPS = {"GUIDE": "01", "FAMILY": "02", "WEB": "03", "COUNTER": "04", "MARINA": "05", "SHOP": "06", "CAMP": "07"}
 CREDIT_CODES = {"PASSED": "A", "BLOCKED": "B", "RELEASED": "D"}
+
+
+ACCOUNT_KINDS = {"OWN": ("ASST", "X"), "OWE": ("LIAB", "X"), "OWNERS": ("EQTY", "X"), "INCOME": ("PL", "P"), "COST": ("PL", "P"), "INSIDE": ("SECC", "S")}
+# what happened: SAP's document type, and the kind of paper behind it. A MOVE is WE when goods came in and WA when not
+ENTRY_KINDS = {"OPENING": ("SA", "BKPF"), "MOVE": ("WA", "MKPF"), "HOURS": ("CO", "AFRU"), "OFFPLAN": ("SA", "AUAK"), "UNFINISHED": ("SA", "WIP"),
+               "BILL": ("RE", "RMRP"), "PAID": ("KZ", "BKPF"), "INVOICE": ("RV", "VBRK"), "RECEIVED": ("DZ", "BKPF"), "APPLIED": ("DA", "BKPF"),
+               "WARRANTY": ("SA", "WARTY"), "COSTS": ("SA", "BKPF"), "LOAN": ("SA", "LOAN"), "WEAR": ("SA", "WEAR"), "SALESTAX": ("SA", "SALTX"),
+               "OURTAX": ("SA", "CATAX"), "PAYRUN": ("PY", "PAYRN"), "PAYTAX": ("PY", "PAYTX")}
 
 
 def case(column, pairs):
@@ -256,6 +278,25 @@ VIEWS = {
             "ON r.RUN = h.RUN JOIN BOMS b USING (BOM) WHERE s.KIND = 'SER05' UNION ALL SELECT s.OBKNR, ROW_NUMBER() OVER (PARTITION BY s.OBKNR "
             "ORDER BY r.RUN), b.PART, h.HULL, 'SER01' FROM HULL_LISTS s JOIN SENT d ON d.MOVE = s.NR AND d.LINE = s.LINE JOIN RUNS r "
             "ON r.SALESORDER = d.SALESORDER AND r.ORDERLINE = d.ORDERLINE JOIN HULLS h ON h.RUN = r.RUN JOIN BOMS b USING (BOM) WHERE s.KIND = 'SER01'",
+    "SKA1": f"SELECT 'ORF1' KTOPL, '0000' || ACCOUNT SAKNR, {case('KIND', {k: v[0] for k, v in ACCOUNT_KINDS.items()})} KTOKS, "
+            f"CASE WHEN KIND IN ('OWN', 'OWE', 'OWNERS') THEN 'X' END XBILK, {case('KIND', {k: v[1] for k, v in ACCOUNT_KINDS.items()})} GLACCOUNT_TYPE FROM ACCOUNTS",
+    "SKAT": "SELECT 'E' SPRAS, 'ORF1' KTOPL, '0000' || ACCOUNT SAKNR, NAME TXT50 FROM ACCOUNTS",
+    "SKB1": "SELECT '1000' BUKRS, '0000' || ACCOUNT SAKNR, 'USD' WAERS, CASE ACCOUNT WHEN '121000' THEN 'D' WHEN '211000' THEN 'K' END MITKZ, "
+            "CASE WHEN ACCOUNT IN ('110000', '121000', '211000', '219000') THEN 'X' END XOPVW, 'X' XKRES FROM ACCOUNTS",
+    "CSKS": "SELECT 'A000' KOKRS, COSTCENTER KOSTL, '9999-12-31' DATBI, '1000' BUKRS, CASE WHEN COSTCENTER IN (SELECT COSTCENTER FROM ERGS) "
+            "THEN 'F' ELSE 'H' END KOSAR, NAME KTEXT, LEAD VERAK FROM COSTCENTERS",
+    "BKPF": f"SELECT '1000' BUKRS, ENTRY BELNR, SUBSTR(DAY, 1, 4) GJAHR, CASE WHEN KIND = 'MOVE' AND SOURCE IN (SELECT MOVE FROM MOVES WHERE KIND IN "
+            f"('BOUGHT', 'BUILT')) THEN 'WE' ELSE {case('KIND', {k: v[0] for k, v in ENTRY_KINDS.items()})} END BLART, DAY BLDAT, DAY BUDAT, "
+            f"SUBSTR(DAY, 6, 2) MONAT, 'USD' WAERS, {case('KIND', {k: v[1] for k, v in ENTRY_KINDS.items()})} AWTYP, "
+            "COALESCE(SOURCE, '') || SUBSTR(DAY, 1, 4) AWKEY, MADE_BY USNAM FROM ENTRIES",
+    # SAP's lines carry the customer and the supplier as well. Ours follow from the order, the purchase and the bill
+    "ACDOCA": f"SELECT '0L' RLDNR, '1000' RBUKRS, k.GJAHR, l.ENTRY BELNR, printf('%06d', l.LINE) DOCLN, '0000' || l.ACCOUNT RACCT, "
+              "CASE WHEN l.AMOUNT < 0 THEN 'H' ELSE 'S' END DRCRK, l.AMOUNT HSL, 'USD' RHCUR, l.QTY MSL, k.BUDAT, '0' || k.MONAT POPER, k.BLART, "
+              "l.COSTCENTER RCNTR, l.RUN AUFNR, l.PART MATNR, l.PLANT WERKS, CASE WHEN l.ACCOUNT IN ('121000', '212000', '400000', '401000') "
+              "THEN o.CUSTOMER END KUNNR, CASE l.ACCOUNT WHEN '211000' THEN b.SUPPLIER WHEN '219000' THEN p.SUPPLIER END LIFNR, l.PURCHASE EBELN, "
+              f"CASE WHEN l.PURCH_LINE IS NOT NULL THEN {ITEM.format('l.PURCH_LINE')} END EBELP, l.SALESORDER KDAUF, l.SETTLED_BY AUGBL, s.DAY AUGDT "
+              "FROM ENTRY_LINES l JOIN BKPF k ON k.BELNR = l.ENTRY LEFT JOIN ORDERS o ON o.SALESORDER = l.SALESORDER LEFT JOIN BILLS b ON b.BILL = l.BILL "
+              "LEFT JOIN PURCHASES p ON p.PURCHASE = l.PURCHASE LEFT JOIN ENTRIES s ON s.ENTRY = l.SETTLED_BY",
     "CRHD": "SELECT ERG ARBPL, PLANT WERKS, KIND VERWE, NAME KTEXT, COSTCENTER KOSTL FROM ERGS",
     "STKO": "SELECT 'M' STLTY, BOM STLNR, printf('%02d', VERSION) STLAL, FROM_DAY DATUV, 1.0 BMENG, '01' STLST FROM BOMS",
     "MAST": "SELECT PART MATNR, PLANT WERKS, '1' STLAN, BOM STLNR, printf('%02d', VERSION) STLAL FROM BOMS",
@@ -292,7 +333,8 @@ def as_sap(conn):
     for table, columns in (("RESB", "AUFNR, MATNR"), ("AFPO", "AUFNR"), ("AFKO", "AUFNR"), ("STPO", "STLNR, IDNRK"),
                            ("PLPO", "PLNNR"), ("AFRU", "AUFNR"), ("MARA", "MATNR"), ("MAKT", "MATNR"), ("MARD", "MATNR, WERKS"),
                            ("MBEW", "MATNR, BWKEY"), ("MATDOC", "AUFNR, MATNR"), ("EKPO", "EBELN, EBELP"), ("EKBE", "EBELN, EBELP"), ("RSEG", "EBELN, EBELP"),
-                           ("VBAP", "VBELN, POSNR"), ("VBAK", "VBELN"), ("LIPS", "VGBEL, VGPOS"), ("VBRP", "AUBEL"), ("VBRK", "VBELN"), ("KNA1", "KUNNR")):
+                           ("VBAP", "VBELN, POSNR"), ("VBAK", "VBELN"), ("LIPS", "VGBEL, VGPOS"), ("VBRP", "AUBEL"), ("VBRK", "VBELN"), ("KNA1", "KUNNR"),
+                           ("BKPF", "BELNR, GJAHR"), ("ACDOCA", "BELNR, GJAHR"), ("SKA1", "SAKNR")):
         conn.execute(f"CREATE INDEX temp.IX_{table} ON {table} ({columns})")
 
 
@@ -301,9 +343,9 @@ def page():
              "Written by `scripts/orf_sap_map.py`. Do not edit by hand. Status: review-needed.", "",
              "Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks of SAP SE.", "",
              "Oregon Rain Forest stores its data under plain names, one area at a time. If you know SAP, or will work with it,",
-             "this page says where each thing lives there. Production, parts and stock, buying, and customers and sales have moved.",
-             "People and pay, and equipment, started under our names.",
-             "The other tables still have SAP's names. SAP's names from PEOPLE down are from general",
+             "this page says where each thing lives there. Production, parts and stock, buying, customers and sales, and the books have moved.",
+             "People and pay, and equipment, started under our names. Only the company itself still has SAP's names,",
+             "in two tables of one row: T001 and TVKO. SAP's names from PEOPLE down are from general",
              "knowledge and have not been checked against a source.", ""]
     for table, (holds, columns) in NAMES.items():
         lines += [f"## {table}", "", holds[0].upper() + holds[1:] + ".", "", "| Our column | In SAP |", "|---|---|"]
@@ -326,6 +368,11 @@ def page():
         "| VBAP.WERKS, LIPS.WERKS, the plant on each line | The order's plant |",
         "| VBAK.VTWEG, the channel | Follow the order to its outlet |",
         "| SER01, the delivery and customer of a hull number | Follow the hull to its run, and the run to its order |",
+        "| ACDOCA.KUNNR, the customer on a line | Follow the line to its order |",
+        "| ACDOCA.LIFNR, the supplier on a line | Follow the line to its purchase or its bill |",
+        "| ACDOCA.GJAHR, POPER, BUDAT and BLART, repeated on every line | The entry's day and kind |",
+        "| ACDOCA.DRCRK, debit or credit | The sign of the amount |", "| ACDOCA.AUGDT, the day a line was cleared | The day of the entry that settled it |",
+        "| CSKS.KOSAR, making or office | Whether an Erg belongs to it |",
         "| MATDOC.MJAHR, the year | The year of the move's day |", "| MBEW.BKLAS, valuation class | The part's kind |"]) + "\n"
 
 

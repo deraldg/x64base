@@ -1,10 +1,10 @@
 {
   "source": "sqlite/s4style_erp.sqlite",
-  "source_sha256": "b4bcfb9efeb6195aa871487ff9d3640e52404b9e3314fec222468fda19a49645",
+  "source_sha256": "6ea3c014557204472f0d8af2d45af08e4aaa5314a888176aa7e65061beeaffd1",
   "generator": {
     "company": "Oregon Rain Forest LLC",
     "generator": "generate_orf.py",
-    "generator_version": "2.6",
+    "generator_version": "2.7",
     "seed": "1959",
     "sf": "1",
     "sqlite_version": "3.55.0",
@@ -50,169 +50,33 @@
       "lmdb_mapsize_mib": 8,
       "feed_sha256": "5deb5acffc95feb879e76513bc54e33298c1575e076eb5db4173d922f391f6d6"
     },
-    "SKA1": {
+    "ACCOUNTS": {
       "rows": 39,
       "module": "FI",
-      "kind": "master",
+      "kind": "config",
       "primary_key": [
-        "KTOPL",
-        "SAKNR"
+        "ACCOUNT"
       ],
       "foreign_keys": [],
       "tags": [
-        "KTOPL"
+        "ACCOUNT"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "2807caf0d79e6aca4f45c2f96a24822f9305c93693f528c072e29b5c0521f623"
+      "feed_sha256": "56daa54046e8fd244db3651feeb1df11fd4fe29507ff4eb8891523c94ac4784f"
     },
-    "SKAT": {
-      "rows": 39,
-      "module": "FI",
-      "kind": "master",
-      "primary_key": [
-        "SPRAS",
-        "KTOPL",
-        "SAKNR"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "KTOPL",
-            "SAKNR"
-          ],
-          "parent": "SKA1",
-          "to": [
-            "KTOPL",
-            "SAKNR"
-          ]
-        }
-      ],
-      "tags": [
-        "SPRAS",
-        "KTOPL"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "c66ef081d168817cd5217640cd6a57debb886b66c1562e844147f44032f1f942"
-    },
-    "SKB1": {
-      "rows": 39,
-      "module": "FI",
-      "kind": "master",
-      "primary_key": [
-        "BUKRS",
-        "SAKNR"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "BUKRS"
-          ],
-          "parent": "T001",
-          "to": [
-            "BUKRS"
-          ]
-        }
-      ],
-      "tags": [
-        "BUKRS"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "f3776c1bb9976d0bc4b9acc68c9d196e6a925ed6ec0128aefd139bb35377eb4b"
-    },
-    "CSKS": {
+    "COSTCENTERS": {
       "rows": 18,
-      "module": "CO",
+      "module": "FI",
       "kind": "master",
       "primary_key": [
-        "KOKRS",
-        "KOSTL"
+        "COSTCENTER"
       ],
-      "foreign_keys": [
-        {
-          "from": [
-            "BUKRS"
-          ],
-          "parent": "T001",
-          "to": [
-            "BUKRS"
-          ]
-        }
-      ],
+      "foreign_keys": [],
       "tags": [
-        "KOKRS",
-        "BUKRS"
+        "COSTCENTER"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "07d5ff1a11f7aa344255b46d441e8e322795d17f0a8a677e6f7fc96dd1b5a6b2"
-    },
-    "BKPF": {
-      "rows": 6973,
-      "module": "FI",
-      "kind": "transaction",
-      "primary_key": [
-        "BUKRS",
-        "BELNR",
-        "GJAHR"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "BUKRS"
-          ],
-          "parent": "T001",
-          "to": [
-            "BUKRS"
-          ]
-        }
-      ],
-      "tags": [
-        "BUKRS"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "634704147f40c0206a2e1ec0a3a5127173295a905dd6331849d36c46db821294"
-    },
-    "ACDOCA": {
-      "rows": 26065,
-      "module": "FI",
-      "kind": "transaction",
-      "primary_key": [
-        "RLDNR",
-        "RBUKRS",
-        "GJAHR",
-        "BELNR",
-        "DOCLN"
-      ],
-      "foreign_keys": [
-        {
-          "from": [
-            "RBUKRS",
-            "BELNR",
-            "GJAHR"
-          ],
-          "parent": "BKPF",
-          "to": [
-            "BUKRS",
-            "BELNR",
-            "GJAHR"
-          ]
-        },
-        {
-          "from": [
-            "RACCT"
-          ],
-          "parent": "SKA1",
-          "to": [
-            "SAKNR"
-          ]
-        }
-      ],
-      "tags": [
-        "RLDNR",
-        "RBUKRS",
-        "RACCT"
-      ],
-      "lmdb_mapsize_mib": 8,
-      "feed_sha256": "770432c28aaa052996140f796fab21bd69a4233ef43cc2752d7e8ed29c07d7c8"
+      "feed_sha256": "2ea8fd232f137ca9f42984d80fa4b2118021355aa89630fe1bd7fdfbbae73678"
     },
     "PLANTS": {
       "rows": 2,
@@ -731,11 +595,21 @@
           "to": [
             "PLANT"
           ]
+        },
+        {
+          "from": [
+            "COSTCENTER"
+          ],
+          "parent": "COSTCENTERS",
+          "to": [
+            "COSTCENTER"
+          ]
         }
       ],
       "tags": [
         "ERG",
-        "PLANT"
+        "PLANT",
+        "COSTCENTER"
       ],
       "lmdb_mapsize_mib": 8,
       "feed_sha256": "061e6391f9d018f96ee72623732647649789e635b758719ced588260743435fa"
@@ -1033,6 +907,24 @@
       "foreign_keys": [
         {
           "from": [
+            "PLANT"
+          ],
+          "parent": "PLANTS",
+          "to": [
+            "PLANT"
+          ]
+        },
+        {
+          "from": [
+            "COSTCENTER"
+          ],
+          "parent": "COSTCENTERS",
+          "to": [
+            "COSTCENTER"
+          ]
+        },
+        {
+          "from": [
             "BOSS"
           ],
           "parent": "PEOPLE",
@@ -1043,6 +935,8 @@
       ],
       "tags": [
         "PERSON",
+        "PLANT",
+        "COSTCENTER",
         "BOSS"
       ],
       "lmdb_mapsize_mib": 8,
@@ -1168,9 +1062,20 @@
       "primary_key": [
         "RULE"
       ],
-      "foreign_keys": [],
+      "foreign_keys": [
+        {
+          "from": [
+            "ACCOUNT"
+          ],
+          "parent": "ACCOUNTS",
+          "to": [
+            "ACCOUNT"
+          ]
+        }
+      ],
       "tags": [
-        "RULE"
+        "RULE",
+        "ACCOUNT"
       ],
       "lmdb_mapsize_mib": 8,
       "feed_sha256": "e336e92f58ecc70e3047306f00baffca1bb7ca3758a0b346cd64823e9b85e3b4"
@@ -1232,13 +1137,155 @@
       "primary_key": [
         "ITEM"
       ],
-      "foreign_keys": [],
+      "foreign_keys": [
+        {
+          "from": [
+            "COSTCENTER"
+          ],
+          "parent": "COSTCENTERS",
+          "to": [
+            "COSTCENTER"
+          ]
+        }
+      ],
       "tags": [
-        "ITEM"
+        "ITEM",
+        "COSTCENTER"
       ],
       "lmdb_mapsize_mib": 8,
       "feed_sha256": "b80bdd12b7bf56899bb00de3e9d53976dd8ecc4acfcfb49e8bf8a14c118b7793"
+    },
+    "ENTRIES": {
+      "rows": 6973,
+      "module": "FI",
+      "kind": "transaction",
+      "primary_key": [
+        "ENTRY"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "ENTRY"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "ab075010ed8ccab7ce93865bf07c1cc6e4524709458fb13a0aa18eb7216d2212"
+    },
+    "ENTRY_LINES": {
+      "rows": 26065,
+      "module": "FI",
+      "kind": "transaction",
+      "primary_key": [
+        "ENTRY",
+        "LINE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "ENTRY"
+          ],
+          "parent": "ENTRIES",
+          "to": [
+            "ENTRY"
+          ]
+        },
+        {
+          "from": [
+            "ACCOUNT"
+          ],
+          "parent": "ACCOUNTS",
+          "to": [
+            "ACCOUNT"
+          ]
+        },
+        {
+          "from": [
+            "PART"
+          ],
+          "parent": "PARTS",
+          "to": [
+            "PART"
+          ]
+        },
+        {
+          "from": [
+            "PLANT"
+          ],
+          "parent": "PLANTS",
+          "to": [
+            "PLANT"
+          ]
+        },
+        {
+          "from": [
+            "COSTCENTER"
+          ],
+          "parent": "COSTCENTERS",
+          "to": [
+            "COSTCENTER"
+          ]
+        },
+        {
+          "from": [
+            "RUN"
+          ],
+          "parent": "RUNS",
+          "to": [
+            "RUN"
+          ]
+        },
+        {
+          "from": [
+            "SALESORDER"
+          ],
+          "parent": "ORDERS",
+          "to": [
+            "SALESORDER"
+          ]
+        },
+        {
+          "from": [
+            "PURCHASE",
+            "PURCH_LINE"
+          ],
+          "parent": "PURCH_LINES",
+          "to": [
+            "PURCHASE",
+            "LINE"
+          ]
+        },
+        {
+          "from": [
+            "BILL"
+          ],
+          "parent": "BILLS",
+          "to": [
+            "BILL"
+          ]
+        },
+        {
+          "from": [
+            "SETTLED_BY"
+          ],
+          "parent": "ENTRIES",
+          "to": [
+            "ENTRY"
+          ]
+        }
+      ],
+      "tags": [
+        "ENTRY",
+        "ACCOUNT",
+        "PART",
+        "PLANT",
+        "COSTCENTER",
+        "RUN",
+        "SALESORDER",
+        "PURCHASE",
+        "BILL",
+        "SETTLED_BY"
+      ],
+      "lmdb_mapsize_mib": 19,
+      "feed_sha256": "503f229e5d9a0ea7a088e458eb6b5cefdfe6b480e29c453f63d96aa9db040dc8"
     }
   },
-  "feeds_sha256": "fc4f12a848284eaac6fc9327da697a69d83d3da8f833ec47f1013fc1346ca90d"
+  "feeds_sha256": "6a00e2724f3ed9bd0dfebc301ceddb35c9219ed8ad772640453181ceef9cef6e"
 }

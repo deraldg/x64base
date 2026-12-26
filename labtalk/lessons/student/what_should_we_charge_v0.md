@@ -173,15 +173,14 @@ customers would have done at another price.
 
 ## Where the numbers come from
 
-The program reads these tables after the year has run. `ACDOCA` is named after a table in the
-ERP system SAP S/4HANA, which many companies use. The others are the company's own names.
+The program reads these tables after the year has run.
 
 | On the screen | Read from |
 | --- | --- |
 | sold | `INVOICES`, each for one order, and `ORDER_LINES`, what the order was for |
-| sales | `ACDOCA`, the journal, account 400000 (revenue) |
-| cost | `ACDOCA`, account 500000 (cost of goods sold) |
-| profit | `ACDOCA`, every income and expense account together, without 660000 (Oregon's business tax) |
+| sales | `ENTRY_LINES`, the books, account 400000 (sales) |
+| cost | `ENTRY_LINES`, account 500000 (cost of what we sold) |
+| profit | `ENTRY_LINES`, every account that `ACCOUNTS` calls income or cost, added up, without 660000 (Oregon's business tax) |
 
 ## Where the comparison stops
 

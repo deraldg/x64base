@@ -140,31 +140,31 @@ Plus is a debit, brackets a credit. The column adds up to zero.
 | Account | Name in the data | Balance | Where it goes |
 |---|---|---:|---|
 | 110000 | Bank account | 709,577.99 | Cash in the bank |
-| 121000 | Receivables domestic (reconciliation) | 74,967.72 | Customers owe us |
-| 140000 | Inventory raw materials | 42,650.25 | Parts to build with |
-| 141000 | Inventory hulls and seats | 101,997.43 | Hulls, seats and kits |
-| 142000 | Inventory boats and options | 11,730.98 | Finished boats and options |
-| 143000 | Inventory trading goods | 39,860.00 | Goods to resell |
+| 121000 | Customers owe us | 74,967.72 | Customers owe us |
+| 140000 | Parts to build with | 42,650.25 | Parts to build with |
+| 141000 | Hulls, seats and kits | 101,997.43 | Hulls, seats and kits |
+| 142000 | Finished boats and options | 11,730.98 | Finished boats and options |
+| 143000 | Goods to resell | 39,860.00 | Goods to resell |
 | 144000 | Unfinished boats | 8,799.94 | Unfinished boats |
 | 160000 | Equipment | 260,000.00 | Equipment, less its wear |
 | 161000 | Equipment, worn off so far | (26,000.00) | Equipment, less its wear |
-| 211000 | Payables domestic (reconciliation) | (56,687.12) | Owed to suppliers |
-| 212000 | Customer deposits and prepayments | (54,513.90) | Customer deposits on boats not delivered |
-| 213000 | Set aside for warranty repairs | (17,090.04) | Warranty repairs we may have to do |
-| 219000 | GR/IR clearing | (16,925.80) | Received, supplier's invoice not in yet |
-| 220000 | Sales tax payable | (955.40) | Sales tax collected, not yet paid over |
+| 211000 | Owed to suppliers | (56,687.12) | Owed to suppliers |
+| 212000 | Customer deposits on boats not delivered | (54,513.90) | Customer deposits on boats not delivered |
+| 213000 | Warranty repairs we may have to do | (17,090.04) | Warranty repairs we may have to do |
+| 219000 | Received, supplier's bill not in yet | (16,925.80) | Received, supplier's invoice not in yet |
+| 220000 | Sales tax owed to the states | (955.40) | Sales tax collected, not yet paid over |
 | 221000 | Payroll taxes and benefits owed | (24,995.56) | Payroll taxes and benefits owed |
 | 222000 | Oregon business tax owed | (3,855.76) | Oregon business tax, due in April |
 | 230000 | Bank loan | (133,342.86) | Bank loan |
 | 300000 | What the owners put in | (250,000.00) | What the owners put in |
 | 301000 | Profit kept from earlier years | (433,753.02) | Profit kept from earlier years |
-| 400000 | Revenue product sales | (2,712,509.30) | Sales |
-| 401000 | Shipping charged to customers | (2,831.00) | Shipping paid by customers |
-| 500000 | Cost of goods sold | 1,685,252.97 | Cost of what we sold |
-| 510000 | Consumption of parts (production) | 1,170,296.39 | Wages already counted in the boats |
-| 520000 | Production output (inventory change) | (1,537,605.63) | Wages already counted in the boats |
-| 530000 | Purchase price variance | 862.70 | Paid above or below the planned part price |
-| 540000 | Production variance (settled runs) | 5,135.43 | Built above or below the planned cost |
+| 400000 | Sales | (2,712,509.30) | Sales |
+| 401000 | Shipping paid by customers | (2,831.00) | Shipping paid by customers |
+| 500000 | Cost of what we sold | 1,685,252.97 | Cost of what we sold |
+| 510000 | Parts used in builds | 1,170,296.39 | Wages already counted in the boats |
+| 520000 | Builds put on the shelf | (1,537,605.63) | Wages already counted in the boats |
+| 530000 | Paid above or below the planned part price | 862.70 | Paid above or below the planned part price |
+| 540000 | Built above or below the planned cost | 5,135.43 | Built above or below the planned cost |
 | 545000 | Change in unfinished boats | (8,799.94) | Wages already counted in the boats |
 | 610000 | Rent, power, insurance | 238,892.33 | Rent, power, insurance |
 | 620000 | Pay for hours worked | 648,690.57 | Pay for hours worked |
@@ -174,10 +174,10 @@ Plus is a debit, brackets a credit. The column adds up to zero.
 | 630000 | Parcel carrier | 2,607.50 | Parcel carrier |
 | 640000 | Wear on equipment | 26,000.00 | Wear on equipment |
 | 650000 | Interest on the loan | 11,398.02 | Interest on the bank loan |
-| 660000 | Oregon Corporate Activity Tax | 3,855.76 | Oregon business tax |
-| 670000 | Warranty repairs | 17,090.04 | Set aside for warranty repairs |
+| 660000 | Oregon business tax | 3,855.76 | Oregon business tax |
+| 670000 | Set aside for warranty repairs | 17,090.04 | Set aside for warranty repairs |
 | 680000 | ERP service (PSAP) | 24,000.00 | ERP service (PSAP) |
-| 940000 | Labor charged to production runs | 0.00 | Shop hours moved from Ergs to runs (always zero) |
+| 940000 | Shop hours moved from Ergs to runs | 0.00 | Shop hours moved from Ergs to runs (always zero) |
 | | **Together** | **0.00** | |
 
 Statements and wording: Claude (Anthropic). Who found the facts behind them: `BOOKS_PLAN.md`, section 5.

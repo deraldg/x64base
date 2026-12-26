@@ -119,18 +119,8 @@ The numbers follow the ones in use. SAP's words are for students, from general k
 
 ## 4. Our own names for the tables
 
-The books are area 5 in the company plan's list, so this is a proposal for later. Seven journal fields go because they
-are the same on every line or repeat another field: ledger, company, year, month, currency, debit/credit mark, document type.
-No name is longer than 10 characters, the limit for field names in a DBF file.
-
-| Our table | Holds | Our columns | SAP's tables |
-|---|---|---|---|
-| ACCOUNTS | Each account | ACCOUNT, NAME, KIND (own, owe, owners, income, cost) | SKA1, SKAT, SKB1 |
-| ENTRIES | One event in the books | ENTRY, DAY, KIND, SOURCE (the document it came from), MADE_BY | BKPF |
-| ENTRYLINES | Its lines, which add up to zero | ENTRY, LINE, ACCOUNT, AMOUNT, QTY, COSTCENTER, RUN, PART, PLANT, CUSTOMER, SUPPLIER, PO, POLINE, SALESORDER, SETTLED_BY, SETTLED_ON | ACDOCA |
-| COSTCENTER | Each cost center, and who answers for it | COSTCENTER, NAME, LEAD | CSKS |
-
-A plus is a debit and a minus is a credit, as the journal has it now. People who read the statements never see that.
+**Done.** The books moved to four tables of ours: `ACCOUNTS`, `ENTRIES`, `ENTRY_LINES` and `COSTCENTERS`. What each holds is in the README, and what changed
+from the proposal that stood here is in the build history, section 26.
 
 ## 5. Who found what
 

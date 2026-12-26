@@ -35,7 +35,7 @@ DATA_SHEET = 4              # the sheet with the heart of the data; the areas fo
 # title, what it shows, columns of tables from left to right
 AREAS = [
     ("Company, plants and cost centers", "One company, one sales organization, two plants. Each Erg and each office team has its own cost center.",
-     [["T001", "PLANTS"], ["TVKO", "PLACES", "CSKS"], ["EQUIPMENT"]]),
+     [["T001", "PLANTS"], ["TVKO", "PLACES", "COSTCENTERS"], ["EQUIPMENT"]]),
     ("Customers, prices and outlets", "Each outlet sells through one channel, and each channel has its own prices.",
      [["CUSTOMERS", "SALESTAX"], ["OUTLETS", "CHANNELS"], ["PRICES"]]),
     ("Parts, stock and hull numbers", "Everything we buy, make or sell is a part. Every change on a shelf is a move.",
@@ -47,28 +47,22 @@ AREAS = [
     ("Orders and invoices", "A customer orders, the goods leave as moves that name the order, and one invoice bills the whole order.",
      [["ORDERS"], ["ORDER_LINES", "INVOICES"]]),
     ("The books", "Every event with a dollar in it becomes one journal entry with two or more lines.",
-     [["SKB1", "SKAT"], ["SKA1"], ["ACDOCA"], ["BKPF"]]),
+     [["ACCOUNTS"], ["ENTRY_LINES"], ["ENTRIES"]]),
     ("People and pay", "Hours become pay slips. Two tables are private: only the person, the controller and the general manager see them.",
      [["PAYRUNS", "PAYLINES", "PAYRULES"], ["PEOPLE", "PAYRATES"], ["RUN_CREW", "SKILLS", "TIMECARDS"]]),
 ]
 # The heart of the data: the tables an order touches on its way, by their everyday names, and only the fields that link them.
 HEART = [["SUPPLIERS", "PURCHASES", "PURCH_LINES", "BOMS", "BOM_LINES"], ["PARTS", "STOCK", "BOM_STEPS", "ERGS"], ["MOVES", "RUNS", "RUN_STEPS", "RUN_CREW"],
-         ["CUSTOMERS", "ORDERS", "ORDER_LINES", "PEOPLE"], ["HULLS", "INVOICES"], ["BKPF", "ACDOCA", "SKA1"]]
+         ["CUSTOMERS", "ORDERS", "ORDER_LINES", "PEOPLE"], ["HULLS", "INVOICES"], ["ENTRIES", "ENTRY_LINES", "ACCOUNTS"]]
 EVERYDAY = {"SUPPLIERS": "Suppliers", "PURCHASES": "Purchases", "PURCH_LINES": "Purchase lines", "PARTS": "Parts", "STOCK": "Stock", "BOMS": "BOMs",
             "BOM_LINES": "BOM lines", "BOM_STEPS": "BOM steps", "ERGS": "Ergs", "MOVES": "Stock moves", "RUNS": "Runs",
             "RUN_STEPS": "Run steps", "RUN_CREW": "Who did it", "CUSTOMERS": "Customers", "ORDERS": "Sales orders", "ORDER_LINES": "Order lines",
             "PEOPLE": "People", "HULLS": "Hull numbers", "INVOICES": "Invoices",
-            "BKPF": "Journal entries", "ACDOCA": "Journal lines", "SKA1": "Accounts"}
+            "ENTRIES": "Book entries", "ENTRY_LINES": "Entry lines", "ACCOUNTS": "Accounts"}
 
 # Links that the data follows and the schema does not declare. Each is checked against the year; the last item limits it to some rows.
 FOLLOWED = [(t, tuple(a.split()), p, tuple(b.split()), *w) for t, a, p, b, *w in [
-    ("ERGS", "COSTCENTER", "CSKS", "KOSTL"), ("PEOPLE", "COSTCENTER", "CSKS", "KOSTL"), ("EQUIPMENT", "COSTCENTER", "CSKS", "KOSTL"),
-    ("ACDOCA", "RCNTR", "CSKS", "KOSTL"), ("PEOPLE", "PLANT", "PLANTS", "PLANT"),
-    ("ACDOCA", "WERKS", "PLANTS", "PLANT"), ("MOVES", "PLANT PLACE", "PLACES", "PLANT PLACE"),
-    ("ACDOCA", "MATNR", "PARTS", "PART"), ("ACDOCA", "KUNNR", "CUSTOMERS", "CUSTOMER"),
-    ("ACDOCA", "LIFNR", "SUPPLIERS", "SUPPLIER"), ("ACDOCA", "AUFNR", "RUNS", "RUN"), ("ACDOCA", "EBELN", "PURCHASES", "PURCHASE"),
-    ("ACDOCA", "KDAUF", "ORDERS", "SALESORDER"), ("INVOICES", "INVOICE", "BKPF", "BELNR"),
-    ("SKB1", "SAKNR", "SKA1", "SAKNR"),
+    ("MOVES", "PLANT PLACE", "PLACES", "PLANT PLACE"), ("INVOICES", "INVOICE", "ENTRIES", "ENTRY"),
     ("RUN_PARTS", "RUN STEP", "RUN_STEPS", "RUN STEP"),
 ]]
 
@@ -337,7 +331,7 @@ def trade_sheet(y):
              "USING (SALESORDER)")
     sold = y.ask("SELECT t.CHANNEL, c.KIND, COUNT(DISTINCT c.CUSTOMER), SUM(l.GOODS + o.SHIPPING) FROM " + lines
                  + " JOIN OUTLETS t USING (OUTLET) JOIN CUSTOMERS c USING (CUSTOMER) GROUP BY 1, 2 ORDER BY 1, 4 DESC")
-    whole = -y.ask("SELECT SUM(HSL) FROM ACDOCA WHERE RACCT IN ('0000400000', '0000401000')")[0][0]
+    whole = -y.ask("SELECT SUM(AMOUNT) FROM ENTRY_LINES WHERE ACCOUNT IN ('400000', '401000')")[0][0]
     if abs(sum(r[3] for r in sold) - whole) > .01:
         raise Problem("the sales by channel do not add up to the sales in the books")
     makes = {n: set() for n, *_ in bought}
@@ -495,8 +489,7 @@ def build(y):
 <li>PK marks the fields that name a row. FK marks a field that points to another table. An orange note such as "to PARTS (7)" means that table is on sheet 7.</li>
 <li>The end that splits in three is the side with many rows. A circle means there may be none, and two bars mean exactly one.</li>
 <li>{declared} links are declared in the schema, with solid lines. The other {n_links - declared} are not declared, but every row that uses one points at a real row. They have dashed lines.</li>
-<li>One link is left out: PAYRULES.ACCOUNT holds account numbers with 6 digits, and SKA1 holds the same ones with 10. They match once zeros are put in front.</li>
-<li>Tables with short codes, such as ACDOCA, still have SAP's names. They move to our own names one area at a time.</li></ul>
+<li>Two tables, T001 and TVKO, still have SAP's names. They hold the company itself, and move to our own names last.</li></ul>
 <p>Oregon Rain Forest, PSAP, and all their people, customers and suppliers are made up. Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks of SAP SE. Drawn by Claude (Anthropic) with scripts/orf_diagrams.py; the company, the Erg and the plain names are Derald's.</p></footer>
 <script>{SCRIPT}</script></body></html>
 """
