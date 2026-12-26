@@ -1,0 +1,269 @@
+Who Holds Up the Boats? runs for lesson.student.who_holds_up_the_boats
+Date 2026-12-26 (UTC). Linux cloud container, Python 3.13.18. Data: Oregon Rain Forest at f0bb6a5d592689e7df1cca88acecc691399fb0ba (pull request 974, on development at 509a365).
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --list
+Erg          spots  whole year   fullest month
+POR-WELD         1         84%     102% 2025-11
+POR-FIT          1         56%      95% 2025-06
+MED-WELD         2         69%      74% 2025-11
+MED-SEAT         1         30%      68% 2025-05
+MED-FIT          2         33%      67% 2025-04
+MED-CUT          1         48%      65% 2025-05
+
+Boat orders sent: 172. Sent after the day the customer asked for: 31.
+waited for                    Medford  Portland  days late, added up
+a hull                             15         0                   66
+a bought part                       3         5                   40
+the customer's credit               0         4                  246
+goods sold with the boat            4         0                   30
+
+Fewest hulls on the shelf at the end of a day:
+  Medford   16 ft drift boat hull, welded     0  first on 2025-05-23
+  Medford   14 ft lake boat hull, welded      0  first on 2025-06-03
+  Portland  17 ft bay skiff hull, welded      3  first on 2025-08-19
+
+ order boat      wanted      sent        days late  waited for
+    10 FG-DB16   2025-02-13  2025-02-21          6  a bought part: Foot brace, Gunwale guard, Oarlock block, Oarlock
+    12 FG-LB14   2025-02-20  2025-02-21          1  a bought part: Gunwale guard
+    30 FG-BS17-S 2025-02-24  2025-03-06          8  a bought part: Aluminum diamond plate, floor
+    44 FG-BS17-F 2025-03-05  2025-03-06          1  a bought part: Aluminum diamond plate, floor
+    31 FG-LB14   2025-03-06  2025-03-10          2  a bought part: Flotation foam set, lake boat, Fuel line and light set
+    85 FG-BS17-S 2025-04-17  2025-04-18          1  a bought part: Flotation foam set, bay skiff, Fuel, steering and wiring set
+   214 FG-BS17-S 2025-05-06  2025-08-28         82  the customer's credit
+   273 FG-DB16   2025-06-09  2025-06-10          1  a hull: 16 ft drift boat hull, welded
+   329 FG-DB16   2025-06-13  2025-06-17          2  a hull: 16 ft drift boat hull, welded
+   286 FG-DB16   2025-06-18  2025-06-20          2  a hull: 16 ft drift boat hull, welded
+   353 FG-LB14   2025-06-19  2025-06-20          1  a hull: 14 ft lake boat hull, welded
+   319 FG-LB14   2025-06-23  2025-06-26          3  a hull: 14 ft lake boat hull, welded
+   332 FG-DB16   2025-06-30  2025-07-03          3  a hull: 16 ft drift boat hull, welded
+   458 FG-BS17-S 2025-07-22  2025-09-18         42  the customer's credit
+   415 FG-LB14   2025-07-24  2025-07-29          3  a hull: 14 ft lake boat hull, welded
+   452 FG-LB14   2025-07-25  2025-08-04          6  a hull: 14 ft lake boat hull, welded
+   459 FG-DB16   2025-07-25  2025-07-29          2  goods sold with the boat: Canteen
+   470 FG-LB14   2025-07-25  2025-08-08         10  a hull: 14 ft lake boat hull, welded
+   447 FG-LB14   2025-07-30  2025-08-25         18  a hull: 14 ft lake boat hull, welded
+   482 FG-DB16   2025-07-31  2025-08-01          1  a hull: 16 ft drift boat hull, welded
+   472 FG-DB16   2025-08-07  2025-08-25         12  goods sold with the boat: First aid kit
+   500 FG-DB16   2025-08-08  2025-08-13          3  a hull: 16 ft drift boat hull, welded
+   571 FG-LB14   2025-08-20  2025-08-21          1  a hull: 14 ft lake boat hull, welded
+   573 FG-BS17-F 2025-08-26  2025-11-18         60  the customer's credit
+   593 FG-LB14   2025-08-29  2025-09-09          7  a hull: 14 ft lake boat hull, welded
+   625 FG-LB14   2025-09-08  2025-09-15          5  a hull: 14 ft lake boat hull, welded
+   663 FG-BS17-F 2025-09-16  2025-12-11         62  the customer's credit
+   659 FG-DB16   2025-09-29  2025-10-13         10  goods sold with the boat: First aid kit
+   649 FG-DB16   2025-10-03  2025-10-13          6  goods sold with the boat: First aid kit
+   677 FG-BS17-S 2025-10-08  2025-10-14          4  a bought part: Interior coating
+   762 FG-BS17-S 2025-11-18  2025-12-11         17  a bought part: Aluminum diamond plate, floor, Interior coating, Fuel, steering and wiring set
+return code 0
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --more-hulls 5
+10 more Medford hulls on the shelf on January 1. They cost 20,684.75 to make.
+
+Erg          spots  whole year   fullest month
+POR-WELD         1         83%     100% 2025-02
+POR-FIT          1         55%      92% 2025-08
+MED-WELD         2         70%      75% 2025-11
+MED-SEAT         1         31%      68% 2025-05
+MED-FIT          2         33%      67% 2025-04
+MED-CUT          1         49%      65% 2025-05
+
+Boat orders sent: 172. Sent after the day the customer asked for: 14.
+waited for                    Medford  Portland  days late, added up
+a hull                              0         0                    0
+a bought part                       3         4                   31
+the customer's credit               0         4                  224
+goods sold with the boat            3         0                   13
+
+Fewest hulls on the shelf at the end of a day:
+  Medford   16 ft drift boat hull, welded     2  first on 2025-06-03
+  Medford   14 ft lake boat hull, welded      1  first on 2025-07-15
+  Portland  17 ft bay skiff hull, welded      2  first on 2025-09-26
+return code 0
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --more-hulls 1   (first and hull lines)
+STOP: nobody at plant 1100 has 27.8 free hours for FIT in run 000001000406, 2025-10-20 to 2025-10-29. Hire, train, or build fewer boats.
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --more-hulls 2   (first and hull lines)
+4 more Medford hulls on the shelf on January 1. They cost 8,273.90 to make.
+Boat orders sent: 172. Sent after the day the customer asked for: 20.
+a hull                              2         0                    5
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --more-hulls 3   (first and hull lines)
+STOP: nobody at plant 1100 has 28.1 free hours for FIT in run 000001000422, 2025-11-20 to 2025-12-02. Hire, train, or build fewer boats.
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --more-hulls 4   (first and hull lines)
+8 more Medford hulls on the shelf on January 1. They cost 16,547.80 to make.
+Boat orders sent: 172. Sent after the day the customer asked for: 14.
+a hull                              0         0                    0
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue
+Portland welding: 44 hulls, 1 spot(s), 8 hours a day
+  hours needed, of the hours open: 86%
+  longest wait for a spot:         0.2 workdays
+  average wait, last ten hulls:    0.0 workdays
+return code 0
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue --hours 7
+Portland welding: 44 hulls, 1 spot(s), 7 hours a day
+  hours needed, of the hours open: 98%
+  longest wait for a spot:         1.7 workdays
+  average wait, last ten hulls:    0.6 workdays
+return code 0
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue --hours 6.5
+Portland welding: 44 hulls, 1 spot(s), 6.5 hours a day
+  hours needed, of the hours open: 105%
+  longest wait for a spot:         18.5 workdays
+  average wait, last ten hulls:    16.1 workdays
+return code 0
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue --extra 30
+Portland welding: 74 hulls, 1 spot(s), 8 hours a day
+  hours needed, of the hours open: 144%
+  longest wait for a spot:         114.1 workdays
+  average wait, last ten hulls:    108.0 workdays
+return code 0
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue --extra 30 --spots 2
+Portland welding: 74 hulls, 2 spot(s), 8 hours a day
+  hours needed, of the hours open: 72%
+  longest wait for a spot:         0.2 workdays
+  average wait, last ten hulls:    0.0 workdays
+return code 0
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue --extra 30 --hours 16
+Portland welding: 74 hulls, 1 spot(s), 16 hours a day
+  hours needed, of the hours open: 72%
+  longest wait for a spot:         2.0 workdays
+  average wait, last ten hulls:    0.4 workdays
+return code 0
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --seed 1   (welding and fitting in Portland, and the causes)
+POR-FIT          1         55%     113% 2025-07
+POR-WELD         1         82%      98% 2025-02
+Boat orders sent: 174. Sent after the day the customer asked for: 22.
+waited for                    Medford  Portland  days late, added up
+a hull                             14         3                   67
+a bought part                       2         0                    6
+the customer's credit               2         0                   94
+goods sold with the boat            1         0                    9
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --seed 2   (welding and fitting in Portland, and the causes)
+POR-FIT          1         50%     124% 2025-06
+POR-WELD         1         82%      99% 2025-11
+Boat orders sent: 164. Sent after the day the customer asked for: 18.
+waited for                    Medford  Portland  days late, added up
+a hull                              7         0                   17
+a bought part                       3         2                   28
+the customer's credit               1         1                  127
+goods sold with the boat            3         1                   11
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --seed 3   (welding and fitting in Portland, and the causes)
+POR-FIT          1         57%     111% 2025-06
+POR-WELD         1         84%      99% 2025-08
+Boat orders sent: 178. Sent after the day the customer asked for: 34.
+waited for                    Medford  Portland  days late, added up
+a hull                             17         8                  186
+a bought part                       2         2                   15
+the customer's credit               0         0                    0
+goods sold with the boat            3         2                   13
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --seed 4   (welding and fitting in Portland, and the causes)
+POR-FIT          1         57%     111% 2025-06
+POR-WELD         1         83%     101% 2025-02
+Boat orders sent: 172. Sent after the day the customer asked for: 46.
+waited for                    Medford  Portland  days late, added up
+a hull                             26         9                  213
+a bought part                       3         2                   39
+the customer's credit               1         0                    9
+goods sold with the boat            3         2                   44
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --seed 5   (welding and fitting in Portland, and the causes)
+POR-FIT          1         57%     143% 2025-06
+POR-WELD         1         82%      98% 2025-11
+Boat orders sent: 182. Sent after the day the customer asked for: 31.
+waited for                    Medford  Portland  days late, added up
+a hull                             17        10                  210
+a bought part                       1         1                   14
+the customer's credit               0         1                   28
+goods sold with the boat            1         0                    8
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --seed 6   (welding and fitting in Portland, and the causes)
+POR-FIT          1         57%     204% 2025-07
+POR-WELD         1         83%     104% 2025-02
+Boat orders sent: 169. Sent after the day the customer asked for: 48.
+waited for                    Medford  Portland  days late, added up
+a hull                             25         4                  168
+a bought part                       3         5                   51
+the customer's credit               1         3                   71
+goods sold with the boat            6         1                   11
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --seed 7   (welding and fitting in Portland, and the causes)
+POR-FIT          1         57%     129% 2025-07
+POR-WELD         1         83%      97% 2025-02
+Boat orders sent: 172. Sent after the day the customer asked for: 46.
+waited for                    Medford  Portland  days late, added up
+a hull                             25         9                  212
+a bought part                       3         4                   11
+the customer's credit               0         1                   34
+goods sold with the boat            3         1                   26
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --seed 8   (welding and fitting in Portland, and the causes)
+POR-FIT          1         56%     106% 2025-06
+POR-WELD         1         83%     100% 2025-02
+Boat orders sent: 172. Sent after the day the customer asked for: 30.
+waited for                    Medford  Portland  days late, added up
+a hull                             17         3                  147
+a bought part                       5         3                   28
+the customer's credit               0         1                   33
+goods sold with the boat            1         0                    5
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --seed 9   (welding and fitting in Portland, and the causes)
+POR-FIT          1         53%     107% 2025-05
+POR-WELD         1         82%      98% 2025-11
+Boat orders sent: 164. Sent after the day the customer asked for: 29.
+waited for                    Medford  Portland  days late, added up
+a hull                             18         1                  113
+a bought part                       3         2                   22
+the customer's credit               1         3                   27
+goods sold with the boat            1         0                    1
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --seed 10   (welding and fitting in Portland, and the causes)
+POR-FIT          1         57%     114% 2025-07
+POR-WELD         1         83%     101% 2025-02
+Boat orders sent: 181. Sent after the day the customer asked for: 39.
+waited for                    Medford  Portland  days late, added up
+a hull                             21         9                  231
+a bought part                       1         4                   35
+the customer's credit               0         0                    0
+goods sold with the boat            2         2                   29
+
+> python labtalk/labs/who_holds_up_the_boats/late_boats.py --seed 11   (welding and fitting in Portland, and the causes)
+POR-FIT          1         57%     111% 2025-08
+POR-WELD         1         83%     102% 2025-02
+Boat orders sent: 176. Sent after the day the customer asked for: 42.
+waited for                    Medford  Portland  days late, added up
+a hull                             21         6                  176
+a bought part                       4         5                   69
+the customer's credit               0         1                   60
+goods sold with the boat            3         2                   12
+
+> python -m unittest discover -s labtalk/labs/who_holds_up_the_boats -p "test_*.py" -v
+test_causes_agree_with_other_records (test_late_boats.LateBoats.test_causes_agree_with_other_records) ... ok
+test_every_late_order_is_there_once_with_a_cause (test_late_boats.LateBoats.test_every_late_order_is_there_once_with_a_cause) ... ok
+test_more_hulls_end_the_waiting_and_facts_are_put_back (test_late_boats.LateBoats.test_more_hulls_end_the_waiting_and_facts_are_put_back) ... ok
+test_thirty_more_hulls_need_a_second_spot (test_late_boats.LateBoats.test_thirty_more_hulls_need_a_second_spot) ... ok
+test_waiting_for_a_spot_by_hand (test_late_boats.LateBoats.test_waiting_for_a_spot_by_hand) ... ok
+test_what_the_lesson_says (test_late_boats.LateBoats.test_what_the_lesson_says) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 3.093s
+
+OK
+return code 0
+
+Made to fail on purpose: with the test for a missing part turned around (>= in place of <), the tests report:
+FAIL: test_causes_agree_with_other_records (test_late_boats.LateBoats.test_causes_agree_with_other_records)
+FAIL: test_more_hulls_end_the_waiting_and_facts_are_put_back (test_late_boats.LateBoats.test_more_hulls_end_the_waiting_and_facts_are_put_back)
+FAIL: test_what_the_lesson_says (test_late_boats.LateBoats.test_what_the_lesson_says)
+FAILED (failures=3)

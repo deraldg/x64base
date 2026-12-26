@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""Rebuild Oregon Rain Forest's year, show how full each Erg was, and trace every late boat order to what it waited for.
+
+    python labtalk/labs/who_holds_up_the_boats/late_boats.py
+    python labtalk/labs/who_holds_up_the_boats/late_boats.py --list
+    python labtalk/labs/who_holds_up_the_boats/late_boats.py --more-hulls 10
+    python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue --extra 30 --spots 2
+
+An Erg is a place where a crew turns inputs into an output; SAP calls it a work center.
+Safe to repeat: it works in a temporary folder, deletes it afterwards, and changes no project file. The lesson is
+labtalk/lessons/student/who_holds_up_the_boats_v0.md. The company is fictional.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import datetime as dt
+import io
+import sqlite3
+import sys
+import tempfile
+from collections import Counter, defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "dottalkpp/data/systems/oregon_rain_forest/scripts"))
+import orf_company as co  # noqa: E402
+import generate_orf  # noqa: E402
+
+MEDFORD_HULLS = (co.DRIFT_HULL, co.LAKE_HULL)
+CREDIT, HULL, PART, GOODS, OTHER = ("the customer's credit", "a hull", "a bought part", "goods sold with the boat",
+                                   "something else")
+CITY = {co.MEDFORD: "Medford", co.PORTLAND: "Portland"}
+
+
+@contextlib.contextmanager
+def year_database(more_hulls=0, seed=None):
+    """Build the year in a temporary folder and open its SQLite copy. more_hulls: extra on Medford's shelf on
+    January 1, of each of its two kinds."""
+    old_stock, old_argv = dict(co.OPENING_STOCK), sys.argv
+    with tempfile.TemporaryDirectory() as folder:
+        try:
+            for hull in MEDFORD_HULLS:
+                co.OPENING_STOCK[hull, co.MEDFORD] += more_hulls
+            sys.argv = ["generate_orf.py", "--out", folder] + (["--seed", str(seed)] if seed is not None else [])
+            with contextlib.redirect_stdout(io.StringIO()):
+                if generate_orf.main():
+                    raise SystemExit("The year did not build.")
+        finally:
+            co.OPENING_STOCK.clear()
+            co.OPENING_STOCK.update(old_stock)
+            sys.argv = old_argv
+        with contextlib.closing(sqlite3.connect(Path(folder, "sqlite", "s4style_erp.sqlite"))) as db:
+            yield db
+
+
+# ------------------------------------------------------------ how full
+def fullness(db):
+    """[(Erg, spots, percent full over the year, busiest month, percent full in it)], fullest month first.
+
+    Open hours are spots x hours a day x weekdays. Holidays are not taken off."""
+    worked, erg_of = defaultdict(float), {}
+    for erg, spots, hours, month, h in db.execute(
+            "SELECT e.ERG, e.SPOTS, e.HOURS, SUBSTR(s.DONE_DAY, 1, 7), SUM(s.MINUTES) / 60.0 FROM RUN_STEPS s "
+            "JOIN RUNS r ON r.RUN = s.RUN JOIN BOM_STEPS b ON b.BOM = r.BOM AND b.STEP = s.STEP "
+            "JOIN ERGS e ON e.ERG = b.ERG WHERE s.DONE_DAY IS NOT NULL GROUP BY 1, 2, 3, 4"):
+        worked[erg, month], erg_of[erg] = h, (spots, hours)
+    year = min(m for _e, m in worked)[:4]
+    weekdays = Counter()
+    day = dt.date(int(year), 1, 1)
+    while day.year == int(year):
+        weekdays[day.isoformat()[:7]] += day.weekday() < 5
+        day += dt.timedelta(days=1)
+    out = []
+    for erg, (spots, hours) in erg_of.items():
+        months = {m: h / (spots * hours * weekdays[m]) for (e, m), h in worked.items() if e == erg}
+        top = max(months, key=months.get)
+        whole = sum(h for (e, _m), h in worked.items() if e == erg) / (spots * hours * sum(weekdays.values()))
+        out.append((erg, spots, 100 * whole, top, 100 * months[top]))
+    return sorted(out, key=lambda x: -x[4])
+
+
+# ------------------------------------------------------------ what each late boat waited for
+class Shelf:
+    """What was on the shelf at the end of any day: all moves of a part up to then, added up."""
+
+    def __init__(self, db):
+        self.moves = defaultdict(list)
+        for part, plant, day, qty in db.execute("SELECT PART, PLANT, DAY, SUM(QTY) FROM MOVES GROUP BY PART, PLANT, DAY ORDER BY DAY"):
+            self.moves[part, plant].append((day, qty))
+
+    def on(self, part, plant, day):
+        return round(sum(q for d, q in self.moves[part, plant] if d <= day), 3)
+
+    def lowest(self, part, plant):
+        return min((self.on(part, plant, d), d) for d, _q in self.moves[part, plant])
+
+
+def weekdays_between(first, last):
+    """The weekdays from `first` up to, not including, `last`."""
+    a, z = dt.date.fromisoformat(first), dt.date.fromisoformat(last)
+    days = (a + dt.timedelta(days=i) for i in range((z - a).days))
+    return [d.isoformat() for d in days if d.weekday() < 5]
+
+
+def late_orders(db):
+    """One dictionary for each boat order that left after the day the customer asked for."""
+    shelf, out = Shelf(db), []
+    began = dict(db.execute("SELECT RUN, MIN(DAY) FROM MOVES WHERE KIND = 'USED' GROUP BY RUN"))
+    for order, wanted, credit, sent in db.execute(
+            "SELECT DISTINCT k.VBELN, k.VDATU, k.CMGST, l.WADAT_IST FROM VBAK k JOIN RUNS r ON r.SALESORDER = k.VBELN "
+            "JOIN LIPS i ON i.VGBEL = k.VBELN JOIN LIKP l ON l.VBELN = i.VBELN "
+            "WHERE l.WADAT_IST > k.VDATU ORDER BY k.VDATU, k.VBELN").fetchall():
+        # the boat that was finished last is the one the customer waited for
+        done, run, boat, plant, opened, start = max(db.execute(
+            "SELECT s.DONE_DAY, r.RUN, b.PART, b.PLANT, r.OPENED, r.START_DAY FROM RUNS r JOIN BOMS b ON b.BOM = r.BOM "
+            "JOIN RUN_STEPS s ON s.RUN = r.RUN WHERE r.SALESORDER = ?", (order,)).fetchall())
+        waited, missing = weekdays_between(start, began[run]), []
+        if done <= wanted:                          # built in time, so something else in the order was missing
+            days = weekdays_between(wanted, sent)
+            needs = db.execute("SELECT MATNR, SUM(KWMENG) FROM VBAP WHERE VBELN = ? GROUP BY MATNR", (order,)).fetchall()
+            missing = [p for p, q in needs if days and shelf.on(p, plant, days[-1]) < q]
+            cause = GOODS if missing else OTHER
+        elif credit == "D" and opened == start:     # released from a credit block, too late for the usual week of notice
+            cause = CREDIT
+        elif waited:
+            needs = db.execute("SELECT PART, SUM(QTY) FROM RUN_PARTS WHERE RUN = ? GROUP BY PART", (run,)).fetchall()
+            missing = [p for p, q in needs if shelf.on(p, plant, waited[-1]) < q]
+            cause = HULL if any(p in co.HULLS for p in missing) else PART if missing else OTHER
+        else:
+            cause = OTHER
+        out.append(dict(order=order, boat=boat, plant=plant, wanted=wanted, sent=sent, late=len(weekdays_between(wanted, sent)),
+                        cause=cause, missing=missing))
+    return out
+
+
+def summary(db):
+    late = late_orders(db)
+    boats = db.execute("SELECT COUNT(DISTINCT k.VBELN) FROM VBAK k JOIN RUNS r ON r.SALESORDER = k.VBELN "
+                       "JOIN LIPS i ON i.VGBEL = k.VBELN").fetchone()[0]
+    return late, boats
+
+
+# ------------------------------------------------------------ what if welding had to wait its turn
+def welding_queue(db, spots=1, hours=8.0, extra=0):
+    """Send Portland's hulls through its welding Erg one after another, and count how long each waits for a spot.
+
+    The company's year gives every hull 8 workdays, however full the Erg is. This is a separate, simpler sum that does
+    not. It takes the real start days and hours of the year's hulls and `extra` more average ones, spread evenly.
+    Returns (hulls, percent of the open hours needed, longest wait in workdays, average wait in the last ten)."""
+    days = generate_orf.Calendar(dt.date(2025, 1, 1), dt.date(2025, 12, 31)).days
+    index = {d.isoformat(): i for i, d in enumerate(days)}
+    jobs = []
+    for start, minutes in db.execute(
+            "SELECT (SELECT MIN(DAY) FROM MOVES m WHERE m.RUN = r.RUN AND m.KIND = 'USED'), s.MINUTES FROM RUNS r "
+            "JOIN BOMS b ON b.BOM = r.BOM JOIN RUN_STEPS s ON s.RUN = r.RUN JOIN BOM_STEPS w ON w.BOM = r.BOM AND w.STEP = s.STEP "
+            "WHERE b.PART = ? AND w.ERG = 'POR-WELD' AND s.DONE_DAY IS NOT NULL", (co.SKIFF_HULL,)):
+        jobs.append((float(index[start]), minutes / 60))
+    average = sum(h for _d, h in jobs) / len(jobs)
+    jobs += [((i + 0.5) * len(days) / extra, average) for i in range(extra)]
+    waits = turns(jobs, spots, hours)
+    need = 100 * sum(h for _d, h in jobs) / (spots * hours * len(days))
+    return len(jobs), need, max(waits), sum(waits[-10:]) / len(waits[-10:])
+
+
+def turns(jobs, spots, hours):
+    """First come, first served: how many workdays each (day it is ready, hours of work) waits for a free spot."""
+    free, waits = [0.0] * spots, []         # the moment each spot is free again, in workdays
+    for ready, work in sorted(jobs):
+        spot = free.index(min(free))
+        begins = max(ready, free[spot])
+        waits.append(begins - ready)
+        free[spot] = begins + work / hours
+    return waits
+
+
+# ------------------------------------------------------------ the screen
+def show(db, listed):
+    names = dict(db.execute("SELECT PART, NAME FROM PARTS"))
+    print(f"{'Erg':12}{'spots':>6}{'whole year':>12}{'fullest month':>16}")
+    for erg, spots, whole, month, top in fullness(db)[:6]:
+        print(f"{erg:12}{spots:>6}{whole:>11.0f}%{top:>8.0f}% {month}")
+    late, boats = summary(db)
+    print(f"\nBoat orders sent: {boats}. Sent after the day the customer asked for: {len(late)}.")
+    print(f"{'waited for':28}{'Medford':>9}{'Portland':>10}{'days late, added up':>21}")
+    for cause in (HULL, PART, CREDIT, GOODS, OTHER):
+        n = Counter(CITY[o["plant"]] for o in late if o["cause"] == cause)
+        if n or cause != OTHER:
+            print(f"{cause:28}{n['Medford']:>9}{n['Portland']:>10}"
+                  f"{sum(o['late'] for o in late if o['cause'] == cause):>21}")
+    shelf = Shelf(db)
+    print("\nFewest hulls on the shelf at the end of a day:")
+    for hull, plant in ((co.DRIFT_HULL, co.MEDFORD), (co.LAKE_HULL, co.MEDFORD), (co.SKIFF_HULL, co.PORTLAND)):
+        n, day = shelf.lowest(hull, plant)
+        print(f"  {CITY[plant]:9} {names[hull]:31}{n:>4.0f}  first on {day}")
+    if listed:
+        print(f"\n{'order':>6} {'boat':10}{'wanted':12}{'sent':12}{'days late':>9}  waited for")
+        for o in late:
+            print(f"{int(o['order']):>6} {o['boat']:10}{o['wanted']:12}{o['sent']:12}{o['late']:>9}  {o['cause']}"
+                  + (f": {', '.join(names[m] for m in o['missing'])}" if o["missing"] else ""))
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Who holds up the boats?")
+    ap.add_argument("--list", action="store_true", help="show every late order")
+    ap.add_argument("--more-hulls", type=int, default=0, metavar="N",
+                    help="start the year with N more drift boat hulls and N more lake boat hulls in Medford")
+    ap.add_argument("--seed", type=int, metavar="N", help="another year, with other customers and other chance events")
+    ap.add_argument("--queue", action="store_true", help="work out how long hulls would wait for a welding spot in Portland")
+    ap.add_argument("--extra", type=int, default=0, metavar="N", help="with --queue: N more hulls of the same size in the year")
+    ap.add_argument("--spots", type=int, default=1, metavar="N", help="with --queue: welding spots, each with its own welder")
+    ap.add_argument("--hours", type=float, default=8.0, metavar="H", help="with --queue: hours a day that each spot welds")
+    a = ap.parse_args()
+    if a.more_hulls < 0 or a.extra < 0 or a.spots < 1 or not 0 < a.hours <= 24:
+        ap.error("--more-hulls and --extra can't be negative; --spots needs 1 or more; --hours needs more than 0, up to 24")
+    if not a.queue and (a.extra or a.spots != 1 or a.hours != 8):
+        ap.error("--extra, --spots and --hours need --queue")
+    with year_database(a.more_hulls, a.seed) as db:
+        if a.queue:
+            hulls, need, longest, end = welding_queue(db, a.spots, a.hours, a.extra)
+            print(f"Portland welding: {hulls} hulls, {a.spots} spot(s), {a.hours:g} hours a day")
+            print(f"  hours needed, of the hours open: {need:.0f}%")
+            print(f"  longest wait for a spot:         {longest:.1f} workdays")
+            print(f"  average wait, last ten hulls:    {end:.1f} workdays")
+        else:
+            if a.more_hulls:
+                cost = sum(db.execute("SELECT COST FROM STOCK WHERE PART = ? AND PLANT = ?", (hull, co.MEDFORD)).fetchone()[0]
+                           for hull in MEDFORD_HULLS)
+                print(f"{2 * a.more_hulls} more Medford hulls on the shelf on January 1. They cost {a.more_hulls * cost:,.2f} to make.\n")
+            show(db, a.list)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
