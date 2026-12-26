@@ -7,7 +7,7 @@ pay of people (section 2) is in the data so far. **Not affiliated with or endors
 The sums below use the year with the researched prices (build history, section 15).
 
 The books balance, and every number leads back to its entries. But they are a list of what the generator
-does, and it leaves out things every real shop has. So the profit of $305,009 is not one to trust yet.
+does, and it leaves out things every real shop has. So the profit of $313,809 is not one to trust yet.
 
 ## 1. What is missing, in the order to add it
 
@@ -15,10 +15,10 @@ does, and it leaves out things every real shop has. So the profit of $305,009 is
 
 | Add | Why | Effect on 2025 |
 |---|---|---|
-| Unfinished boats | Parts in builds still open on December 31 count as used up today | Profit up $8,800 |
-| Paying over the sales tax | $38,506 was collected for Washington, Idaho and California, and never sent | Cash down, profit unchanged |
-| The owners' money as one account | It sits in two: cash brought in, and "initial stock entry offset" | None |
-| Last year's profit kept apart from what the owners put in | Owners want to see which is which | None |
+| Unfinished boats | **Done.** What is in a build at a month end is something we own, not used up | Profit up $8,800, to $313,809 |
+| Paying over the sales tax | **Done.** Each state gets it on its own due days (build history, section 16) | $37,550 paid of $38,506 collected; the rest is due in January. Profit unchanged |
+| The owners' money as one account | **Done.** It sat in two: cash brought in, and "initial stock entry offset" | None |
+| Last year's profit kept apart from what the owners put in | **Done.** Owners want to see which is which | None. $250,000 put in is an estimate; the other $323,753 is profit kept |
 
 **Second: what it costs to have a shop.** These are our estimates, with no source.
 
@@ -40,7 +40,7 @@ does, and it leaves out things every real shop has. So the profit of $305,009 is
 The tax estimate: $2,085,642 of the year's invoices went to Oregon customers, 77% of all. 35% of that share of the cost of
 goods is about $453,000. That leaves $1,633,000, so $633,000 is over the first million.
 
-**Together, the shop would earn about $231,000, not $305,000:** 305,009 + 8,800 - 26,000 - 12,000 - 24,000 - 17,100 -
+**Together, the shop would earn about $231,000, not $314,000:** 313,809 - 26,000 - 12,000 - 24,000 - 17,100 -
 3,900 = 230,809. That is about 8.5 cents of each sales dollar.
 
 **Why this is still too rosy.** With our first prices the same sum came to about $48,000. The prices went up and the year

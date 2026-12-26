@@ -53,6 +53,7 @@ LIVE = BUNDLE / "live"
 CAL = Calendar(dt.date(2024, 12, 1), dt.date(2035, 12, 31))
 CASH, OWED_TO_US, DEPOSITS, TAX_OWED, SALES = "110000", "121000", "212000", "220000", "400000"
 COST_OF_SALES, PARTS_USED, OUTPUT, OFF_PLAN, HOURS_USED = "500000", "510000", "520000", "540000", "940000"
+UNFINISHED, UNFINISHED_MOVED = "144000", "545000"
 NOT_BILLED_YET, OFF_PRICE = "219000", "530000"
 
 
@@ -497,6 +498,10 @@ class Shop:
         if off:
             e.journal("SA", 100000001, "AUAK", run, [dict(acct=OFF_PLAN, amt=off, MATNR=part, WERKS=plant, **ref),
                                                      dict(acct=OUTPUT, amt=-off, MATNR=part, WERKS=plant, **ref)])
+        waiting = float(self.ask(f"SELECT SUM(HSL) FROM ACDOCA WHERE AUFNR = '{run}' AND RACCT = '{UNFINISHED.zfill(10)}'")[0][0] or 0)
+        if waiting:     # it was open at a month end, and stood on the books as an unfinished boat
+            e.journal("SA", 100000001, "WIP", run, [dict(acct=UNFINISHED, amt=-waiting, MATNR=part, WERKS=plant, **ref),
+                                                    dict(acct=UNFINISHED_MOVED, amt=waiting, MATNR=part, WERKS=plant, **ref)])
         serial = int(self.ask("SELECT MAX(SERNR) FROM OBJK")[0][0][3:8]) + 1
         hull = f"{co.BUILDER_CODE}{serial:05d}{'ABCDEFGHIJKL'[day.month - 1]}{day.year % 10}{day.year % 100:02d}"
         tag = e.number("OBJK", "OBKNR", 1)

@@ -71,7 +71,7 @@ PROFIT = {
     "Paid days off": (["623000"], 1),
     "Payroll taxes and required insurance": (["621000"], 1),
     "Health insurance": (["622000"], 1),
-    "Wages already counted in the boats, less parts in unfinished builds": (["510000", "520000"], 1),
+    "Wages already counted in the boats": (["510000", "520000", "545000"], 1),
     "Rent, power, insurance": (["610000"], 1),
     "Parcel carrier": (["630000"], 1),
 }
@@ -82,6 +82,7 @@ OWN = {
     "Customers owe us": (["121000"], 1),
     "Parts to build with": (["140000"], 1),
     "Hulls, seats and kits": (["141000"], 1),
+    "Unfinished boats": (["144000"], 1),
     "Finished boats and options": (["142000"], 1),
     "Goods to resell": (["143000"], 1),
 }
@@ -92,13 +93,16 @@ OWE = {
     "Sales tax collected, not yet paid over": (["220000"], -1),
     "Payroll taxes and benefits owed": (["221000"], -1),
 }
-OWNERS = {"Owners' money at the start": (["300000", "399999"], -1)}
+OWNERS = {
+    "What the owners put in": (["300000"], -1),
+    "Profit kept from earlier years": (["301000"], -1),
+}
 MOVES_ONLY = {"Shop hours moved from Ergs to runs (always zero)": (["940000"], 1)}     # not in any statement
 ALL_LINES = {**PROFIT, **OWN, **OWE, **OWNERS, **MOVES_ONLY}
 # where cash came from or went, by the account on the other side of the bank line
 CASH = {"From customers, deposits and online orders": ["212000"], "From customers, invoices": ["121000"],
         "To suppliers": ["211000"], "People: pay, taxes and benefits": ["620000", "621000", "622000", "623000", "221000"], "Rent, power, insurance": ["610000"],
-        "Parcel carrier": ["630000"]}
+        "Parcel carrier": ["630000"], "Sales tax to the states": ["220000"]}
 
 
 def usd(cents, brackets=True):
@@ -142,8 +146,8 @@ class Books:
         return 2 * self.total(INCOME) - self.total(PROFIT)      # income, less every other line
 
     def unfinished(self):
-        """Parts put into runs that had not made anything yet by the last day."""
-        return self.one("SELECT SUM(cents) FROM entry_lines WHERE account = '510000' AND run NOT IN "
+        """Parts and hours put into runs that had not made anything yet by the last day."""
+        return self.one("SELECT SUM(cents) FROM entry_lines WHERE account IN ('510000', '940000') AND run NOT IN "
                         "(SELECT run FROM entry_lines WHERE account = '520000' AND run IS NOT NULL)")
 
     def labor_in_boats(self):
@@ -186,24 +190,25 @@ def checks(b):
     doc = {k: int(b.one(sql)) for k, sql in DOCUMENTS.items()}
     cash, ends = b.cash(), b.cash_at_month_ends()
     paid_suppliers = -sum(cash["To suppliers"])
-    owners = b.value("Owners' money at the start")
+    owners = b.total(OWNERS)
     return [
         ("every entry balances", b.one("SELECT COUNT(*) FROM (SELECT entry FROM entry_lines GROUP BY entry HAVING SUM(cents) <> 0)")),
         ("all accounts together add up to zero", sum(b.balance.values())),
         ("what we own = what we owe + the owners' share", b.total(OWN) - b.total(OWE) - owners - b.profit),
-        ("the opening day balances the same way", b.total(OWN, b.opening) - b.total(OWE, b.opening) - b.value("Owners' money at the start", b.opening)),
+        ("the opening day balances the same way", b.total(OWN, b.opening) - b.total(OWE, b.opening) - b.total(OWNERS, b.opening)),
         ("nothing was earned or spent on the opening day", sum(abs(b.opening[a]) for x in PROFIT for a in PROFIT[x][0])),
-        ("owners' money at the start did not move in the year", owners - b.value("Owners' money at the start", b.opening)),
+        ("the owners' money from before the year did not move in it", owners - b.total(OWNERS, b.opening)),
         ("cash by month ends at the bank account", ends[-1] - b.balance["110000"]),
         ("each month's cash lines add up to the bank's move", sum(
             abs(sum(v[m] for v in cash.values()) - (ends[m] - (ends[m - 1] if m else b.opening["110000"]))) for m in range(12))),
         ("the twelve months' profit adds up to the year's", sum(b.profit_by_month()) - b.profit),
         ("profit leads to the change in cash", sum(v for _n, v in b.bridge()) - (b.balance["110000"] - b.opening["110000"])),
-        ("wages counted in the boats = labor on runs, less parts in unfinished builds",
-         b.balance["510000"] + b.balance["520000"] + b.labor_in_boats() - b.unfinished()),
+        ("wages counted in the boats = labor on runs", b.value("Wages already counted in the boats") + b.labor_in_boats()),
+        ("unfinished boats = the parts and hours in open runs", b.value("Unfinished boats") - b.unfinished()),
         ("shop hours moved from Ergs to runs leave nothing behind", b.balance["940000"]),
         ("sales and shipping = the invoices sent", b.total(INCOME) - doc["invoiced"]),
-        ("sales tax owed = tax on the invoices", b.value("Sales tax collected, not yet paid over") - doc["sales tax charged"]),
+        ("sales tax owed = tax on the invoices, less what the states got", b.value("Sales tax collected, not yet paid over")
+         - doc["sales tax charged"] - sum(cash["Sales tax to the states"])),
         ("what customers owe = their items not settled yet", b.value("Customers owe us") - b.one(
             "SELECT SUM(cents) FROM entry_lines WHERE account = '121000' AND settled_by IS NULL")),
         ("each stock account = its stock on the shelf at planned cost", sum(
@@ -218,7 +223,7 @@ def checks(b):
 def page(b):
     wages, profit, sales = b.total(PEOPLE), b.profit, b.total(INCOME)
     start, ends, cash = b.opening["110000"], b.cash_at_month_ends(), b.cash()
-    owners = b.value("Owners' money at the start")
+    owners = b.total(OWNERS)
     added = wages + profit
     unfinished, labor = b.unfinished(), b.labor_in_boats()
     owed_out = b.value("Customer deposits on boats not delivered") + b.value("Sales tax collected, not yet paid over")
@@ -239,7 +244,7 @@ def page(b):
            f"- **To whoever runs it:** the bank grew by {dollars(ends[-1] - start)}, {(ends[-1] - start) / profit:.1f} times the profit. The rest comes from",
            "  using up stock, bills not paid yet, and sales and payroll taxes not paid over. It is not extra earnings.",
            f"- **To customers and the states:** {dollars(owed_out)} of the cash is not ours. It is deposits on boats not delivered and sales tax.",
-           "  No sales tax was paid over all year.",
+           f"  The states got {dollars(-sum(cash['Sales tax to the states']))} of sales tax in the year, each on its own due days.",
            f"- **Season:** {len(losing)} months lose money ({', '.join(losing)}). Spring has to carry them." if losing else "- **Season:** no month lost money.",
            "", "## Did we make money? (profit and loss)", "", "| Line | Amount | Accounts |", "|---|---:|---|"]
     for x in PROFIT:
@@ -248,8 +253,7 @@ def page(b):
     out += [f"| **Profit** | **{usd(profit)}** | |", "",
             "**Why wages appear twice.** All pay is on the four lines for people. The hours spent building are also part of what each boat costs,",
             f"so they would count twice when the boat is sold. {usd(labor)} of labor went into builds, and that much is taken back out.",
-            f"The same line still holds {usd(unfinished)} of parts in builds that were open on December 31. Those parts were not used up,",
-            "so the true profit is that much higher. An account for unfinished boats would fix it (`BOOKS_PLAN.md`).", "",
+            f"What went into builds that were open on December 31, {usd(unfinished)}, is not used up. It is in what we own, as unfinished boats.", "",
             "### What earns it", "", "| What we sell | Sales | Cost | Left | Of each dollar |", "|---|---:|---:|---:|---:|"]
     for group, sold, cost in b.conn.execute(SALES_BY_GROUP):
         out.append(f"| {GROUP_NAMES[group]} | {usd(sold)} | {usd(cost)} | {usd(sold - cost)} | {100 * (sold - cost) / sold:.0f} cents |")
@@ -277,7 +281,7 @@ def page(b):
         out.append(f"| {x} | " + " | ".join(map(whole, [sum(v), *v])) + " |")
     out.append("| **Cash at the end** | " + " | ".join(f"**{whole(v)}**" for v in [ends[-1], *ends]) + " |")
     out.append("| Profit, to compare | " + " | ".join(map(whole, [profit, *monthly])) + " |")
-    out += ["", "Whole dollars, so a column can be off by one or two. No sales tax, tax, loan or owner payment appears because none was made.", "",
+    out += ["", "Whole dollars, so a column can be off by one or two. No business tax, loan or owner payment appears because none was made.", "",
             "### From profit to cash", "", "| | Amount |", "|---|---:|"]
     for name, v in b.bridge():
         if name != "Profit":        # cash comes in when we own less of a thing, or owe more

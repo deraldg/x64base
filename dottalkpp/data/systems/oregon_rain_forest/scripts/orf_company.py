@@ -240,6 +240,11 @@ MORE_FIRST = ["Alma", "Curt", "Dell", "Edie", "Ford", "Gwen", "Hank", "Iris", "J
 MORE_LAST = ["Abbott", "Barlow", "Crane", "Dunn", "Ellis", "Frost", "Greer", "Holt", "Ives", "Judd", "Keene", "Lund"]
 # Sales tax by the customer's state. Oregon and Montana have none. The others are round sample rates, not tax advice.
 TAX_PERCENT = {"OR": 0.0, "WA": 9.0, "ID": 6.0, "CA": 8.0, "MT": 0.0}
+# When each state wants the tax: (months in one return, day of the next month it is due; 31 is its last day).
+# Washington: monthly from $4,801 of tax a year, by the 25th, https://dor.wa.gov/file-pay-taxes/filing-frequencies-due-dates
+# Idaho: by the 20th; quarterly is only for under $750 a quarter, https://tax.idaho.gov/taxes/sales-use/stfiling/
+# California: quarterly, https://cdtfa.ca.gov/taxes-and-fees/sales-use-tax-returns-filing-dates.htm
+TAX_RETURNS = {"WA": (1, 25), "ID": (1, 20), "CA": (3, 31)}
 
 # cost center: (text, who answers for it, plant if it is in one, share of overhead)
 COST_CENTERS = [
@@ -307,3 +312,4 @@ def step_makes(m, i):
 SHARE_SO_FAR = 0.6
 OVERHEAD = 400_000 * SHARE_SO_FAR
 OPENING_CASH = 350_000.00
+OWNERS_PUT_IN = 250_000.00      # an estimate; the rest of the owners' share on January 1 is profit kept from earlier years
