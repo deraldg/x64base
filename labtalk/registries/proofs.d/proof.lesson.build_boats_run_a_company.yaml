@@ -1,0 +1,16 @@
+id: proof.lesson.build_boats_run_a_company
+label: Every command in the boat company module does what its page says, in Python and in DotTalk++
+state: runtime_observed
+source: labtalk/proofs/runs/20261226_build_boats_run_a_company_cloud.txt
+item_id: labtalk/labs/build_boats_run_a_company/check_module.py
+return_code: 0
+related:
+- labtalk/labs/build_boats_run_a_company/test_check_module.py
+- labtalk/lessons/student/build_boats_run_a_company_v0.md
+notes: 'Linux cloud container, 2026-12-26 UTC, on the data of pull requests 974, 978 and 979: 17 commands and one DotTalk++
+  session from the page, each compared with the lines the page shows, three of them refusals on purpose, and every link followed
+  to its file or sheet. The value of all goods sent out in MOVES equals the cost of goods sold in the journal, 1,685,252.97. It would be
+  false if a printed line or its order differed. It went red when the price of one part was changed on purpose. NOT covered:
+  Windows, the PowerShell lines in the setup and stop 4, the steps a student finishes alone in stop 5 (run by hand, not by the
+  program), the answers in Expected Observations, the two linked lessons (they have their own proofs), and whether anyone
+  learns from it. Page, program and runs by Claude (Anthropic, member.ai.claude).'
