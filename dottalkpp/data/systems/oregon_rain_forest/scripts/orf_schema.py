@@ -60,7 +60,7 @@ add_table("PARTS", "MM", "master", "Parts: everything we buy, make or sell", ["P
 add_table("STOCK", "MM", "master", "Stock: one part at one plant, how many, where from and what one costs", ["PART", "PLANT"], [
     ("PART", "C40", "Part"), ("PLANT", "C4", "Plant"), ("PLACE", "C4", "Place it is kept"), ("ON_HAND", "N15.3", "How many are there"),
     ("KEEP_MIN", "N13.3", "Make a batch when fewer are free; empty when planned another way", True),
-    ("SOURCE", "C5", "BUY, MAKE, or TRUCK from the other plant"),
+    ("SOURCE", "C5", "BUY for the shelf, ORDER for one order at a time, MAKE, or TRUCK from the other plant"),
     ("MAKE_DAYS", "I", "Days in the shop", True), ("COST", "N11.2", "Standard cost"), ("COST_PER", "I", "of this many units")],
     [(["PART"], "PARTS", ["PART"]), (["PLANT", "PLACE"], "PLACES", ["PLANT", "PLACE"])])
 

@@ -25,7 +25,7 @@ NAMES = {
         "FAMILY": "MARA.MATKL, material group", "UNIT": "MARA.MEINS", "WEIGHT": "MARA.NTGEW, typed in; ours comes from the BOM", "ADDED": "MARA.ERSDA"}),
     "STOCK": ("one part at one plant: how many, where from and what one costs. SAP keeps this in three tables", {
         "PART": "MARC.MATNR, MARD.MATNR and MBEW.MATNR", "PLANT": "MARC.WERKS, MARD.WERKS and MBEW.BWKEY", "PLACE": "MARD.LGORT",
-        "ON_HAND": "MARD.LABST", "KEEP_MIN": "MARC.MINBE, reorder point", "SOURCE": "MARC.BESKZ and MARC.SOBSL",
+        "ON_HAND": "MARD.LABST", "KEEP_MIN": "MARC.MINBE, reorder point", "SOURCE": "MARC.BESKZ and MARC.SOBSL; ORDER is MARC.SBDKZ, each order on its own",
         "MAKE_DAYS": "MARC.DZEIT", "COST": "MBEW.STPRS", "COST_PER": "MBEW.PEINH"}),
     "MOVES": ("a part going on or off the shelf: SAP's material document", {
         "MOVE": "MATDOC.MBLNR", "LINE": "MATDOC.ZEILE", "DAY": "MATDOC.BUDAT",
@@ -177,7 +177,7 @@ VIEWS = {
             "WEIGHT NTGEW, 'LB' GEWEI, ADDED ERSDA, NULL LVORM FROM PARTS",
     "MAKT": "SELECT PART MATNR, 'E' SPRAS, NAME MAKTX FROM PARTS",
     "MARC": "SELECT s.PART MATNR, s.PLANT WERKS, CASE SOURCE WHEN 'MAKE' THEN 'E' ELSE 'F' END BESKZ, 'PD' DISMM, 0.0 EISBE, "
-            "COALESCE(o.DAYS, 0) PLIFZ, COALESCE(MAKE_DAYS, 0) DZEIT, CASE SOURCE WHEN 'BUY' THEN '001' END EKGRP FROM STOCK s "
+            "COALESCE(o.DAYS, 0) PLIFZ, COALESCE(MAKE_DAYS, 0) DZEIT, CASE WHEN SOURCE IN ('BUY', 'ORDER') THEN '001' END EKGRP FROM STOCK s "
             "LEFT JOIN OFFERS o ON o.PART = s.PART",
     "MARD": "SELECT PART MATNR, PLANT WERKS, PLACE LGORT, ON_HAND LABST FROM STOCK",
     "MBEW": f"SELECT s.PART MATNR, s.PLANT BWKEY, {case('p.KIND', {k: v[1] for k, v in KINDS.items()})} BKLAS, 'S' VPRSV, s.COST STPRS, "
@@ -201,7 +201,7 @@ VIEWS = {
     "LFM1": "SELECT SUPPLIER LIFNR, '1000' EKORG, 'USD' WAERS, 'NT' || PAY_DAYS ZTERM, 'X' WEBRE FROM SUPPLIERS",
     "EINA": "SELECT CAST(5300000000 + ROW_NUMBER() OVER (ORDER BY rowid) AS TEXT) INFNR, PART MATNR, SUPPLIER LIFNR FROM OFFERS",
     "EINE": "SELECT a.INFNR, '1000' EKORG, s.PLANT WERKS, o.PRICE NETPR, o.PRICE_PER PEINH, o.DAYS APLFZ FROM EINA a JOIN OFFERS o "
-            "ON o.PART = a.MATNR AND o.SUPPLIER = a.LIFNR JOIN STOCK s ON s.PART = o.PART AND s.SOURCE = 'BUY'",
+            "ON o.PART = a.MATNR AND o.SUPPLIER = a.LIFNR JOIN STOCK s ON s.PART = o.PART AND s.SOURCE IN ('BUY', 'ORDER')",
     # SAP counts a requisition from its own number range, in the order they were asked for
     "EBAN": f"SELECT printf('%010d', 10000000 + h.N) BANFN, {ITEM.format('l.LINE')} BNFPO, l.PART MATNR, h.PLANT WERKS, l.QTY MENGE, "
             f"h.ASKED BADAT, h.DUE LFDAT, CASE WHEN h.ORDERED IS NOT NULL THEN h.PURCHASE END EBELN, "

@@ -95,8 +95,10 @@ def does_not_fit(conn, year):
         cards[p][day] += h
     jobs = defaultdict(list)
     began = dict(conn.execute("SELECT RUN, MIN(DAY) FROM MOVES WHERE KIND = 'USED' GROUP BY RUN"))
+    after = {(run, day): dt.date.fromisoformat(before) + dt.timedelta(1) for run, day, before in conn.execute(
+        "SELECT a.RUN, a.DONE_DAY, MAX(b.DONE_DAY) FROM RUN_STEPS a JOIN RUN_STEPS b ON b.RUN = a.RUN AND b.DONE_DAY < a.DONE_DAY GROUP BY 1, 2")}
     for p, run, _s, done, minutes, *_x in conn.execute(f"{DID} WHERE {DONE} AND s.DONE_DAY <= '{year}-12-31'"):
-        jobs[p].append((began[run], done, minutes / 60))
+        jobs[p].append((str(after.get((run, done), began[run])), done, minutes / 60))
     bad = 0
     for p, work in jobs.items():
         for a in {w[0] for w in work}:
@@ -163,7 +165,7 @@ SQL = [
      "(SELECT 1 FROM RUN_CREW c WHERE c.RUN = s.RUN AND c.STEP = s.STEP)) + (SELECT COUNT(*) FROM ({did}) d JOIN PEOPLE p USING (PERSON) "
      "LEFT JOIN SKILLS k ON k.PERSON = d.PERSON AND k.KIND = d.KIND WHERE d.DONE_DAY IS NULL OR p.PLANT <> d.PLANT "
      "OR k.PERSON IS NULL OR k.SIGNED_OFF > d.DONE_DAY)"),
-    ("nobody checks a hull they welded or a boat they fitted",
+    ("nobody checks a boat they welded, fitted or built of wood",
      "SELECT COUNT(*) FROM ({did}) a JOIN ({did}) z ON z.RUN = a.RUN AND z.PERSON = a.PERSON WHERE a.KIND = 'CHECK' AND z.KIND IN ('WELD', 'FIT')"),
     ("one normal day of eight hours at most, and only while someone works here",
      "SELECT (SELECT COUNT(*) FROM (SELECT 1 FROM TIMECARDS WHERE KIND <> 'EXTRA' GROUP BY PERSON, DAY HAVING SUM(HOURS) <> 8)) + "

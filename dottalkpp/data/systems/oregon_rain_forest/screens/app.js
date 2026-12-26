@@ -8,10 +8,10 @@
   const many = (n, one, more = one + "s") => `${n} ${n === 1 ? one : more}`;
   const dateOf = d => new Date(D.year, 0, 1 + d), short = d => dateOf(d).toLocaleDateString("en-US", { month: "short", day: "numeric" }) + (d < 0 ? `, ${D.year - 1}` : d >= DAYS ? `, ${D.year + 1}` : "");
   const long = d => dateOf(d).toLocaleDateString("en-US", { weekday: "short", month: "long", day: "numeric" });
-  const PLANT = { 1000: "Medford", 1100: "Portland" }, UNIT = { EA: "", LB: "lb", FT: "ft", FT3: "cu ft", GLL: "gal" };
+  const PLANT = { 1000: "Medford", 1100: "Portland" }, UNIT = { EA: "", LB: "lb", FT: "ft", FT3: "cu ft", GLL: "gal", SHT: "sheets", BF: "board ft" };
   const calm = matchMedia("(prefers-reduced-motion: reduce)"), MOBILE = matchMedia("(max-width: 900px)");
   const nameOf = p => D.parts[p].name.replace(", complete", "");
-  const PICTURE = { "OP-ANCHOR": "anchor-system", "OP-SEAT-BOX": "storage-seat", "OP-OARS": "oar-set", "OP-FISH-BOX": "fish-box", "OP-CRAB-PULL": "crab-puller", "TG-MTR-09": "motor-9.9", "TG-MTR-60": "motor-60", "TG-TRL-DB16": "trailer-drift-boat", "TG-TRL-LB14": "trailer-lake-boat", "TG-TRL-BS17": "trailer-bay-skiff", "TG-VEST": "life-vest", "TG-BOTTLE": "bottle", "TG-CANTEEN": "canteen", "TG-DRY-BAG": "dry-bag", "TG-FIRST-AID": "first-aid-kit" };
+  const PICTURE = { "OP-ANCHOR": "anchor-system", "OP-SEAT-BOX": "storage-seat", "OP-OARS": "oar-set", "OP-FISH-BOX": "fish-box", "OP-CRAB-PULL": "crab-puller", "TG-MTR-09": "motor-9.9", "TG-MTR-60": "motor-60", "TG-MTR-115J": "motor-115-jet", "TG-TRL-DB16": "trailer-drift-boat", "TG-TRL-LB14": "trailer-lake-boat", "TG-TRL-BS17": "trailer-bay-skiff", "TG-TRL-JS18": "trailer-jet-sled", "TG-VEST": "life-vest", "TG-BOTTLE": "bottle", "TG-CANTEEN": "canteen", "TG-DRY-BAG": "dry-bag", "TG-FIRST-AID": "first-aid-kit" };
   const picture = p => PICTURE[p] ? (window.ORF_PICTURES ? window.ORF_PICTURES[PICTURE[p]] : `../catalog/images/${PICTURE[p]}.jpg`) : null;
 
   // -- the company, on a day ------------------------------------------------------------------------------------------
@@ -22,10 +22,13 @@
     let a = 0; const all = r.recipe.steps.reduce((s, x) => s + x.minutes, 0); r.until = r.recipe.steps.map(x => (a += x.minutes) / all); }
   const by = (day, d) => day != null && day <= d;
   // Where a run stands. The data has the first day and the last day; the steps between are spread by their planned minutes.
+  // A wooden boat is weeks in the shop, so for it the data also has the day each step was done.
   function stand(r, t) {
     if (r.began == null || t < r.began + .1) return null;
     const end = (r.done ?? r.due + 30) + .55; if (t >= end) return null;
-    const f = Math.max(0, Math.min(.9999, (t - r.began - .1) / (end - r.began - .1))), step = r.until.findIndex(u => f < u), from = step ? r.until[step - 1] : 0;
+    const f = Math.max(0, Math.min(.9999, (t - r.began - .1) / (end - r.began - .1)));
+    if (r.on && r.done != null) { const step = r.on.findIndex(x => t < x + .55), a = step ? r.on[step - 1] + .55 : r.began + .1; return { step, part: Math.min(.9999, (t - a) / (r.on[step] + .55 - a)), all: f, erg: r.recipe.steps[step].erg }; }
+    const step = r.until.findIndex(u => f < u), from = step ? r.until[step - 1] : 0;
     return { step, part: (f - from) / (r.until[step] - from), all: f, erg: r.recipe.steps[step].erg };
   }
   const sums = {}; for (const [name, list] of Object.entries(D.books.days)) { const a = new Float64Array(DAYS); let s = 0, k = 0; for (let d = 0; d < DAYS; d++) { while (k < list.length && list[k][0] <= d) s += list[k++][1]; a[d] = s / 100; } sums[name] = a; }
@@ -33,7 +36,7 @@
   const costs = BOOK.profit.filter(n => !BOOK.income.includes(n)), profitOn = d => d < 0 ? 0 : total(BOOK.income, d) - total(costs, d);
   for (const s of Object.values(D.shelf)) { s.level = new Float64Array(DAYS); let q = 0, k = 0; for (let d = 0; d < DAYS; d++) { while (k < s.moves.length && s.moves[k][0] <= d) q += s.moves[k++][1]; s.level[d] = q; } }
   const coming = (key, d) => { const [part, plant] = key.split("/"); return D.purchases.filter(p => p.plant === plant && p.ordered <= d).flatMap(p => p.lines.filter(l => l[0] === part && !by(l[2], d)).map(l => ({ qty: l[1], due: p.due, from: p.supplier, id: p.id }))).sort((a, b) => a.due - b.due); };
-  function shelfOn(key, d) { const s = D.shelf[key], from = Math.max(0, d - 27), out = s.out.reduce((a, [x, q]) => a + (x >= from && x <= d ? q : 0), 0), pace = out / Math.max(7, d - from + 1); return { have: s.level[d], pace, left: pace ? s.level[d] / pace : Infinity }; }
+  function shelfOn(key, d) { const s = D.shelf[key], from = Math.max(0, d - 27), out = s.out.reduce((a, [x, q]) => a + (x >= from && x <= d ? q : 0), 0), pace = out / Math.max(7, d - from + 1); return { have: s.level[d], pace, left: pace && s.source !== "ORDER" ? s.level[d] / pace : Infinity }; }
   const isLate = (o, d) => o.boats.length && !by(o.left, d) && o.wanted < d, isOpen = (o, d) => !by(o.left, d);
   function stageOf(o, d) {
     const n = o.boats.reduce((s, l) => s + l[1], 0), begun = o.runs.filter(r => by(r.began, d)).length, built = o.runs.filter(r => by(r.done, d)).length;
@@ -72,11 +75,17 @@
   const BIG = 1.38, LEAN = 1.02;                                     // boats are drawn a little larger than the deck, to be seen
   const cams = { floor: { to: [0, -1, 0], turn: -.09, tilt: .36, away: 150, fov: .34 }, boat: { to: [0, 0, 1.0], turn: .66, tilt: .17, away: 14.5, fov: .42 } };
   const slots = new Map(), stopOf = (plant, kind, whole) => STOPS.find(s => s.plant === plant && s.kind === kind && (!s.what || s.what === (whole ? "boat" : "hull")));
-  const LENGTH = { DB16: 4.88, LB14: 4.27, BS17: 5.18 }, KIT = r => { const o = orderOf.get(r.order); return o ? o.has : new Set(); };
+  const LENGTH = { DB16: 4.88, LB14: 4.27, BS17: 5.18, JS18: 5.49, DE14: 4.27, SD20: 6.10 }, WOODEN = new Set(["DE14", "SD20"]), RACKS = { 1000: ["DB16", "LB14"], 1100: ["BS17", "JS18"] }, KIT = r => { const o = orderOf.get(r.order); return o ? o.has : new Set(); };
+  const hasMotor = has => [...has].some(p => p.startsWith("TG-MTR"));
   function dressed(r, f) {                                           // which pieces are on, part way through fitting out
     const has = KIT(r), on = ["shell", "frame"], add = (at, ...g) => { if (f >= at) on.push(...g); };
     add(.10, "floor"); add(.28, "seat"); add(.42, "bench"); add(.54, "guard"); add(.64, "fit"); add(.72, "console");
-    if (has.has("OP-ANCHOR")) add(.8, "anchor"); if (has.has("OP-OARS")) add(.88, "oars"); if (has.has("TG-MTR-09") || has.has("TG-MTR-60")) add(.88, "motor"); return mask(...on);
+    if (has.has("OP-ANCHOR")) add(.8, "anchor"); if (has.has("OP-OARS")) add(.88, "oars"); if (hasMotor(has)) add(.88, "motor"); return mask(...on);
+  }
+  function inWood(r, s) {                                            // a wooden boat: flat boards, frames, planks around them, seats, paint, fittings
+    const look = (...on) => ({ mask: mask(...on), coat: 1 });
+    if (s.step === 0) return { ...look("shell"), flat: 1 }; if (s.step === 1) return look("frame"); if (s.step === 2) return { ...look("shell", "frame"), flat: Math.max(0, 1 - s.part * 1.5) };
+    if (s.step === 3) return look("shell", "frame", ...(s.part > .3 ? ["floor"] : []), ...(s.part > .6 ? ["bench"] : [])); if (s.step === 4) return look("shell", "frame", "floor", "bench"); return { mask: dressed(r, s.step === 5 ? .4 + s.part * .6 : 1), coat: 1 };
   }
   let live = [], glowing = false;
   function settle(id, x, y, z, turn, dt) {                           // things slide to where they belong
@@ -99,6 +108,7 @@
         const p = settle(r.id, stop.x + (c - (inRow - 1) / 2) * 4.1, stop.y - 2.2 - (big.length > cols ? 1.6 : 0) + row * 5.6 - (wet ? -1 : 0), wet ? -.20 : DECK_Z + .16, LEAN, dt), len = LENGTH[r.line] * BIG / 2;
         const item = { mesh: r.line + "-far", at: place(p.x - Math.cos(p.turn) * len, p.y - Math.sin(p.turn) * len, p.z, p.turn, BIG), hi: state.run === r.id ? 1 : 0 };
         if (r.isHull) { item.mask = mask("shell", "frame"); item.coat = 0; if (stop.kind === "CUT") { item.mask = mask("shell"); item.flat = 1; } if (stop.kind === "WELD") { item.flat = Math.max(0, 1 - f * 1.5); if (f < .67) item.mask = mask("shell"); } }
+        else if (WOODEN.has(r.line)) Object.assign(item, inWood(r, x.s));
         else { item.coat = stop.kind === "COAT" ? f : 1; item.mask = stop.kind === "COAT" ? mask("shell", "frame") : dressed(r, stop.kind === "FIT" ? f : 1); }
         items.push(item); live.push({ r, x: p.x, y: p.y, z: p.z + .8, stop });
         if (weekday) (r.crew[x.s.step] || []).filter(k => personOf.get(k).worked.has(d)).forEach((k, n) => items.push({ mesh: "worker" + (stop.plant === "1000" ? 0 : 1), at: place(p.x + 1.9 + n * .8, p.y - 1.9, stop.z + (wet ? 1.0 : .02), .4 + n, 1.2) }));
@@ -108,7 +118,7 @@
       stop.count = big.length + small.length; stop.list = list;
     }
     for (const stop of STOPS.filter(s => s.kind === "RACK")) {        // welded hulls, stacked one in another
-      const kinds = stop.plant === "1000" ? ["DB16", "LB14"] : ["BS17"]; stop.count = 0; stop.stock = [];
+      const kinds = RACKS[stop.plant]; stop.count = 0; stop.stock = [];
       for (const [k, line] of kinds.entries()) { const n = Math.round(D.shelf[`SF-${line}-HULL/${stop.plant}`].level[d]), high = 5; stop.count += n; stop.stock.push([line, n]); const piles = Math.ceil(n / high);
         for (let i = 0; i < n; i++) { const pile = i / high | 0, x = stop.x + (kinds.length > 1 ? (pile % 2 - .5) * 4.4 : (pile % 3 - 1) * 3.7), y = stop.y + (kinds.length > 1 ? (k ? 3.6 : -3.4) : -1) + (pile > 1 && kinds.length > 1 ? 1.9 : 0), L = LENGTH[line] * BIG / 2;
           items.push({ mesh: line + "-far", mask: i % high && i % high < high - 1 && i < n - 1 ? mask("shell") : mask("shell", "frame"), coat: 0, at: place(x - Math.cos(LEAN) * L, y - Math.sin(LEAN) * L, DECK_Z + .12 + i % high * .42, LEAN, BIG) }); } }
@@ -126,17 +136,25 @@
   // one boat, on its dock: b runs from 0 (flat plates) to 6 (on the water)
   const STEPS = [["Cut", .0], ["Weld", 1.7], ["Coat", 2.7], ["Fit out", 3.6], ["Add options", 4.7], ["Launch", 6]];
   const BUILD_SAY = ["Flat plates, cut to shape", "The hull is bent up and welded", "The inside is coated", "Floor, seats and fittings go in", "This customer's options go on", "Checked, and ready for the water"];
+  const WOOD_STEPS = [["Cut", .0], ["Build", 1.8], ["Paint", 2.7], ["Fittings", 3.6], ["Add options", 4.7], ["Launch", 6]];
+  const WOOD_SAY = ["Plywood panels and frames, cut to shape", "Frames stand, and the sides are bent around them", "Sanded, painted and varnished", "Metal fittings and the numbered brass plate go on", ...BUILD_SAY.slice(4)];
+  const lineOf = o => o.boats[0][0].split("-")[1], isWood = o => WOODEN.has(lineOf(o));
+  const SPOTS = {                                                    // where each option sits in each boat: along, across, up
+    DB16: { "OP-SEAT-BOX": [1.12, 0, .16] }, LB14: { "OP-SEAT-BOX": [3.05, 0, .17] }, BS17: { "OP-SEAT-BOX": [4.05, 0, .24], "OP-FISH-BOX": [2.62, .42, .2], "OP-CRAB-PULL": [2.3, .93, .80] },
+    JS18: { "OP-SEAT-BOX": [3.78, 0, .16], "OP-FISH-BOX": [2.42, .48, .15] }, DE14: {}, SD20: { "OP-FISH-BOX": [3.42, 0, .09], "OP-CRAB-PULL": [2.3, .99, .80] },
+  };
   const stepAt = b => b < .5 ? 0 : b < 2 ? 1 : b < 3 ? 2 : b < 4.2 ? 3 : b < 5.4 ? 4 : 5;
-  function buildOn(o, r, d) { if (!r || !by(r.began, d)) return 1.7; const s = stand(r, d + REST); if (!s) return 6; const kind = s.erg.split("-")[1]; return kind === "COAT" ? 2 + s.part : kind === "FIT" ? 3 + s.part * 1.9 : 5; }
+  function buildOn(o, r, d) { if (!r || !by(r.began, d)) return 1.7; const s = stand(r, d + REST); if (!s) return 6; const kind = s.erg.split("-")[1]; if (WOODEN.has(r.line)) return s.step < 4 ? [0, .6, .9, 1.65][s.step] + s.part * [.3, .2, .6, .3][s.step] : s.step === 4 ? 2 + s.part : s.step === 5 ? 3 + s.part * 1.9 : 5; return kind === "COAT" ? 2 + s.part : kind === "FIT" ? 3 + s.part * 1.9 : 5; }
   function boatItems(o, r, b) {
-    const line = r ? r.line : o.boats[0][0].split("-")[1], has = o.has, L = LENGTH[line], wet = Math.max(0, Math.min(1, (b - 5.1) / .8)), ease = wet * wet * (3 - 2 * wet), on = ["shell"], add = (at, ...g) => { if (b >= at) on.push(...g); };
-    add(1.5, "frame"); add(3.15, "floor"); add(3.35, "seat"); add(3.5, "bench"); add(3.65, "guard"); add(3.8, "fit"); add(3.95, "console"); if (has.has("OP-ANCHOR")) add(4.4, "anchor"); if (has.has("OP-OARS")) add(4.55, "oars"); if (has.has("TG-MTR-09") || has.has("TG-MTR-60")) add(4.6, "motor");
+    const line = r ? r.line : lineOf(o), wood = WOODEN.has(line), has = o.has, L = LENGTH[line], wet = Math.max(0, Math.min(1, (b - 5.1) / .8)), ease = wet * wet * (3 - 2 * wet), on = ["shell"], add = (at, ...g) => { if (b >= at) on.push(...g); };
+    if (wood) { add(.6, "frame"); add(1.7, "floor"); add(1.8, "bench"); }
+    add(1.5, "frame"); add(3.15, "floor"); add(3.35, "seat"); add(3.5, "bench"); add(3.65, "guard"); add(3.8, "fit"); add(3.95, "console"); if (has.has("OP-ANCHOR")) add(4.4, "anchor"); if (has.has("OP-OARS")) add(4.55, "oars"); if (hasMotor(has)) add(4.6, "motor");
     const y = -5.4 * ease, z = .62 + .4 * Math.sin(ease * Math.PI) - .82 * ease, x = -L / 2, items = [{ mesh: "dock" }, { mesh: "far" }, { mesh: "land", at: place(0, 16, 0) }];
     const flat = Math.max(0, Math.min(1, 1 - (b - .25) / 1.15));
     items.push({ mesh: line, mask: mask(...on), flat, coat: Math.max(0, Math.min(1, b - 2)), at: place(x, y, flat > 0 ? .44 + (z - .44) * (1 - flat) : z) });
     if (b > 1.2 && b < 5.2) items.push({ mesh: "cradle", at: place(0, 0, .42) });
-    const thing = (part, at, px, py, pz, turn) => { if (has.has(part) && b >= at) items.push({ mesh: part, at: place(x + px, y + py, z + pz, turn) }); };
-    thing("OP-SEAT-BOX", 4.35, line === "DB16" ? 1.12 : line === "LB14" ? 3.05 : 4.05, 0, line === "DB16" ? .16 : line === "LB14" ? .17 : .24, 0); thing("OP-FISH-BOX", 4.5, 2.62, .42, .2, 1.571); thing("OP-CRAB-PULL", 4.65, 2.3, .93, .80, 1.571);
+    const thing = (part, at, turn) => { const [px, py, pz] = SPOTS[line][part] || []; if (px && has.has(part) && b >= at) items.push({ mesh: part, at: place(x + px, y + py, z + pz, turn) }); };
+    thing("OP-SEAT-BOX", 4.35, 0); thing("OP-FISH-BOX", 4.5, 1.571); thing("OP-CRAB-PULL", 4.65, 1.571);
     const trailer = o.lines.find(l => l[0].startsWith("TG-TRL")); if (trailer && b >= 5.75) items.push({ mesh: trailer[0], at: place(-2.9, .3, .42, .06) });
     return items;
   }
@@ -161,7 +179,7 @@
     }
     const took = performance.now() - start; if (took > 55) { slow++; if (slow > 3 && quality > .75) quality = Math.max(.75, quality - .5); } else if (slow && took < 25) slow--;
   }
-  const NAMES = { CUT: "Cutting", WELD: "Welding", RACK: "Hulls", SEAT: "Seat shop", COAT: "Coating", FIT: "Fitting out", TEST: "Water test" }, stopName = s => NAMES[s.kind] || (s.what === "hull" ? "Leak test" : "Final check");
+  const NAMES = { CUT: "Cutting", WELD: "Welding", RACK: "Hulls", SEAT: "Seat shop", WOOD: "Wood bay", COAT: "Coating", FIT: "Fitting out", TEST: "Water test" }, stopName = s => NAMES[s.kind] || (s.what === "hull" ? "Leak test" : "Final check");
   const tags = new Map();
   if (scene) { for (const s of STOPS) { const b = document.createElement("button"); b.type = "button"; b.onclick = () => { state.erg = state.erg === s.id ? null : s.id; state.run = null; refresh(); }; $("labels").append(b); tags.set(s.id, b); }
     for (const [p, y] of [["1000", -11], ["1100", 27]]) { const e = document.createElement("div"); e.className = "plant"; $("labels").append(e); tags.set(p, e); }
@@ -200,7 +218,7 @@
       return `<section class="today">${close}<h1>${esc(nameOf(r.part))}</h1><p>${s ? `${esc(k.work)}, in ${PLANT[r.recipe.plant]}.` : by(r.done, d) ? "Finished." : "Not started."}</p>
         <dl class="facts">${o ? `<dt>For</dt><dd>${esc(o.who)}</dd><dt>Wanted</dt><dd class="${isLate(o, d) ? "hot" : ""}">${short(o.wanted)}${isLate(o, d) ? ", late" : ""}</dd>` : `<dt>For</dt><dd>The shelf</dd>`}<dt>Started</dt><dd>${short(r.began)}</dd>${s ? `<dt>Due</dt><dd>${short(r.due)}</dd><dt>Crew</dt><dd>${r.crew[s.step].map(p => esc(personOf.get(p).name)).join(", ") || "Not set"}</dd>` : ""}<dt>Run</dt><dd>${r.id}</dd></dl>${o ? `<p style="margin-top:14px"><a href="#order-${o.id}">Open the order and see the boat</a></p>` : ""}</section>`; }
     if (state.erg) { const s = STOPS.find(x => x.id === state.erg), e = D.ergs.find(x => x.plant === s.plant && x.kind === s.kind), list = D.runs.map(r => ({ r, s: stand(r, d + REST) })).filter(x => x.s && stopOf(x.r.recipe.plant, x.s.erg.split("-")[1], x.r.isBoat).id === s.id);
-      if (s.kind === "RACK") { const lines = s.plant === "1000" ? ["DB16", "LB14"] : ["BS17"]; return `<section class="today">${close}<h1>Hulls on the shelf, ${PLANT[s.plant]}</h1><p>Hulls are welded at a steady pace all year, so the busy season has a head start.</p><ul>${lines.map(l => { const n = D.shelf[`SF-${l}-HULL/${s.plant}`].level[d]; return `<li><button type="button" data-part="SF-${l}-HULL/${s.plant}"><span>${esc(nameOf(`SF-${l}-HULL`))}</span><b>${n}</b></button></li>`; }).join("")}</ul></section>`; }
+      if (s.kind === "RACK") { const lines = RACKS[s.plant]; return `<section class="today">${close}<h1>Hulls on the shelf, ${PLANT[s.plant]}</h1><p>Hulls are welded at a steady pace all year, so the busy season has a head start.</p><ul>${lines.map(l => { const n = D.shelf[`SF-${l}-HULL/${s.plant}`].level[d]; return `<li><button type="button" data-part="SF-${l}-HULL/${s.plant}"><span>${esc(nameOf(`SF-${l}-HULL`))}</span><b>${n}</b></button></li>`; }).join("")}</ul></section>`; }
       return `<section class="today">${close}<h1>${stopName(s)}, ${PLANT[s.plant]}</h1><p>${esc(e.skill)}. ${many(e.spots, "spot")}, open ${e.hours} hours a day.</p><p class="soft">${esc(e.tools)}.</p><h2>${list.length ? "Here now" : "Nothing here today"}</h2><ul>${list.map(({ r, s }) => { const o = orderOf.get(r.order); return `<li><button type="button" data-run="${r.id}"><span>${o ? esc(o.who) : "For the shelf"}</span><span class="soft">${Math.round(s.part * 100)}%</span><small>${r.qty > 1 ? r.qty + " × " : ""}${esc(nameOf(r.part))}</small></button></li>`; }).join("")}</ul></section>`; }
     const seen = D.orders.filter(o => o.boats.length && o.ordered <= d && isOpen(o, d)), late = seen.filter(o => isLate(o, d)).sort((a, b) => a.wanted - b.wanted), soon = seen.filter(o => !isLate(o, d) && o.wanted <= d + 7).sort((a, b) => a.wanted - b.wanted), gone = D.orders.filter(o => o.boats.length && o.left === d);
     const thinParts = Object.keys(D.shelf).filter(k => D.shelf[k].source === "BUY").map(k => ({ k, ...shelfOn(k, d), c: coming(k, d)[0] })).filter(x => x.pace && x.left < 6).sort((a, b) => a.left - b.left).slice(0, 4);
@@ -229,16 +247,16 @@
       ${r ? `<h2>Who built it</h2><table><thead><tr><th>Step</th><th class="n">Planned</th><th class="n">Took</th></tr></thead><tbody>${r.recipe.steps.map((k, i) => `<tr><td>${esc(k.work)}<small>${by(r.done, d) ? r.crew[i].map(p => esc(personOf.get(p).name)).join(", ") : esc(ergOf.get(k.erg).name)}</small></td><td class="n">${qty(k.minutes / 60)} h</td><td class="n">${by(r.done, d) && r.minutes[i] != null ? qty(r.minutes[i] / 60) + " h" : "Not yet"}</td></tr>`).join("")}</tbody></table>
       <h2>What goes into it</h2><table><tbody>${r.recipe.takes.map(([p, q]) => `<tr><td>${esc(nameOf(p))}</td><td class="n">${qty(q)} ${UNIT[D.parts[p].unit]}</td></tr>`).join("")}</tbody></table>` : ""}`;
     if (!boat) return `<div class="wide" style="max-width:640px">${aside}</div>`;
-    return `<div class="boat"><div class="view"><div class="what">${esc(nameOf(boat[0]))}<small id="buildsay"></small></div>${scene ? `<div class="steps"><button type="button" class="go" data-build="go">Watch it being built</button>${STEPS.map(([n, b], i) => `<button type="button" data-build="${b}" data-step="${i}">${n}</button>`).join("")}</div>` : ""}</div><aside>${o.runs.length > 1 ? `<div class="pick" style="margin-top:0">${o.runs.map((_, i) => `<button type="button" data-which="${i}" aria-pressed="${i === (state.which || 0)}">Boat ${i + 1}</button>`).join("")}</div>` : ""}${aside}</aside></div>`;
+    return `<div class="boat"><div class="view"><div class="what">${esc(nameOf(boat[0]))}<small id="buildsay"></small></div>${scene ? `<div class="steps"><button type="button" class="go" data-build="go">Watch it being built</button>${(isWood(o) ? WOOD_STEPS : STEPS).map(([n, b], i) => `<button type="button" data-build="${b}" data-step="${i}">${n}</button>`).join("")}</div>` : ""}</div><aside>${o.runs.length > 1 ? `<div class="pick" style="margin-top:0">${o.runs.map((_, i) => `<button type="button" data-which="${i}" aria-pressed="${i === (state.which || 0)}">Boat ${i + 1}</button>`).join("")}</div>` : ""}${aside}</aside></div>`;
   }
-  function tellBuild() { const k = stepAt(state.build); if ($("buildsay")) $("buildsay").textContent = BUILD_SAY[k]; for (const b of page.querySelectorAll("[data-step]")) b.setAttribute("aria-pressed", +b.dataset.step === k); }
+  function tellBuild() { const k = stepAt(state.build); if ($("buildsay")) $("buildsay").textContent = (isWood(orderOf.get(state.order)) ? WOOD_SAY : BUILD_SAY)[k]; for (const b of page.querySelectorAll("[data-step]")) b.setAttribute("aria-pressed", +b.dataset.step === k); }
   function curve(level, d, w, h, whole) { const most = Math.max(...level, 1e-9), X = i => i / (DAYS - 1) * w, Y = v => h - 2 - v / most * (h - 5), path = (a, b) => { let s = `M${X(a).toFixed(1)} ${Y(level[a]).toFixed(1)}`; for (let i = a + 1; i <= b; i++) if (level[i] !== level[i - 1]) s += `H${X(i).toFixed(1)}V${Y(level[i]).toFixed(1)}`; return s + `H${X(b).toFixed(1)}`; }; return `${whole ? `<path d="${path(0, DAYS - 1)}" fill="none" stroke="var(--line)" stroke-width="1.5"/>` : ""}<path d="${path(0, d)}V${h - 1}H0Z" fill="var(--water)" opacity=".28"/><path d="${path(0, d)}" fill="none" stroke="var(--leaf)" stroke-width="2"/><circle cx="${X(d)}" cy="${Y(level[d])}" r="3.4" fill="var(--flag)"/>`; }
   function shelfPage(d) {
     const keys = Object.keys(D.shelf).filter(k => k.endsWith(state.plant) && !k.startsWith("FG-")), kinds = [["PART", "To build with"], ["MADEPART", "Made here"], ["PRODUCT", "Options we make"], ["GOODS", "To resell"]];
     if (!keys.includes(state.part)) state.part = keys.map(k => [k, shelfOn(k, d).left]).sort((a, b) => a[1] - b[1])[0][0];
-    const worth = keys.reduce((s, k) => s + D.shelf[k].level[d] * D.shelf[k].cost, 0), low = keys.filter(k => D.shelf[k].source === "BUY" && shelfOn(k, d).left < 6).length, left = x => x.left === Infinity ? "Not used lately" : x.have <= 0 ? "None left" : x.left > 90 ? "Over 90 days" : many(Math.floor(x.left), "day");
+    const worth = keys.reduce((s, k) => s + D.shelf[k].level[d] * D.shelf[k].cost, 0), low = keys.filter(k => D.shelf[k].source === "BUY" && shelfOn(k, d).left < 6).length, left = x => D.shelf[x.k].source === "ORDER" ? "Bought for each order" : x.left === Infinity ? "Not used lately" : x.have <= 0 ? "None left" : x.left > 90 ? "Over 90 days" : many(Math.floor(x.left), "day");
     const rows = kinds.map(([kind, n]) => { const mine = keys.filter(k => D.parts[k.split("/")[0]].kind === kind).map(k => ({ k, ...shelfOn(k, d) })).sort((a, b) => a.left - b.left); return mine.length ? `<tr><th colspan="5"><h2>${n}</h2></th></tr>${mine.map(x => { const p = x.k.split("/")[0], c = coming(x.k, d)[0]; return `<tr data-part="${x.k}" aria-selected="${x.k === state.part}"><td><a href="#shelf" data-part="${x.k}">${esc(nameOf(p))}</a></td><td class="n">${qty(x.have)} ${UNIT[D.parts[p].unit]}</td><td class="hide"><svg class="spark" viewBox="0 0 130 30" aria-hidden="true">${curve(D.shelf[x.k].level, d, 130, 30)}</svg></td><td class="${x.left < 6 ? "hot" : ""}">${left(x)}</td><td class="hide">${c ? `${qty(c.qty)} on ${short(c.due)}` : ""}</td></tr>`; }).join("")}` : ""; }).join("");
-    const [p, w] = state.part.split("/"), s = D.shelf[state.part], x = shelfOn(state.part, d), c = coming(state.part, d), into = Object.values(D.recipes).filter(r => r.plant === w).flatMap(r => r.takes.filter(t => t[0] === p).map(t => [r.part, t[1]])), img = picture(p);
+    const [p, w] = state.part.split("/"), s = D.shelf[state.part], x = { k: state.part, ...shelfOn(state.part, d) }, c = coming(state.part, d), into = Object.values(D.recipes).filter(r => r.plant === w).flatMap(r => r.takes.filter(t => t[0] === p).map(t => [r.part, t[1]])), img = picture(p);
     return `<div class="wide"><h1>${low ? `${many(low, "bought part")} will run out within 6 days` : "No bought part will run out this week"}</h1><p class="lead">What ${PLANT[state.plant]} has on ${long(d)}, worth ${usd(worth)} at cost. Days left are at the pace of the last four weeks, before anything on order comes in.</p><div class="pick">${Object.entries(PLANT).map(([k, n]) => `<button type="button" data-plant="${k}" aria-pressed="${k === state.plant}">${n}</button>`).join("")}</div>
       <div class="split"><table><thead><tr><th>Part</th><th class="n">On the shelf</th><th class="hide">Since January</th><th>Lasts</th><th class="hide">Next delivery</th></tr></thead><tbody>${rows}</tbody></table>
       <aside>${img ? `<img src="${img}" alt="">` : ""}<h2>${esc(nameOf(p))}</h2><p class="soft">${p}, ${PLANT[w]}</p><svg class="chart" viewBox="0 0 400 170" preserveAspectRatio="none" aria-hidden="true">${curve(s.level, d, 400, 170, true)}</svg><small>The whole year, with ${short(d)} marked.</small>
@@ -268,7 +286,7 @@
   }
   function crewPage(d) {
     const at = new Map(); for (const r of D.runs) { const s = stand(r, d + REST); if (s) for (const p of r.crew[s.step] || []) (at.get(p) || at.set(p, []).get(p)).push([r, s]); }
-    const here = D.people.filter(p => p.first <= d && (p.last == null || p.last >= d)), working = here.filter(p => p.worked.has(d)), KIND = { CUT: "cutting", WELD: "welding", SEAT: "seats", COAT: "coating", FIT: "fitting", CHECK: "checking", TEST: "water test" };
+    const here = D.people.filter(p => p.first <= d && (p.last == null || p.last >= d)), working = here.filter(p => p.worked.has(d)), KIND = { CUT: "cutting", WELD: "welding", SEAT: "seats", WOOD: "wooden boats", COAT: "coating", FIT: "fitting", CHECK: "checking", TEST: "water test" };
     const weeks = p => { const a = Array(53).fill(0); for (const [x, h] of p.hours) if (x <= d) a[x / 7 | 0] += h; return `<svg viewBox="0 0 318 34" preserveAspectRatio="none" role="img" aria-label="Hours each week this year">${a.map((h, i) => h ? `<rect x="${i * 6}" y="${34 - h / 56 * 32}" width="4.6" height="${h / 56 * 32}" fill="var(--${h > 40.01 ? "flag" : "leaf"})"/>` : "").join("")}<line x1="0" x2="318" y1="${34 - 40 / 56 * 32}" y2="${34 - 40 / 56 * 32}" stroke="var(--line)"/></svg>`; };
     const row = p => { const h = p.worked.get(d), jobs = h ? (at.get(p.id) || []) : []; return `<div class="person"><div><h3>${esc(p.name)}</h3><small>${esc(p.job)}</small></div><div class="${h ? "" : "off"}">${h ? `${qty(h)} hours today` : p.offDays.has(d) ? "Day off" : "Not at work today"}${jobs.length ? `<br><small>${jobs.slice(0, 2).map(([r, s]) => { const o = orderOf.get(r.order); return `${esc(r.recipe.steps[s.step].work)}${o ? ` for <a href="#order-${o.id}">${esc(o.who)}</a>` : ", for the shelf"}`; }).join("<br>")}</small>` : p.skills.length ? `<br><small>Can do ${p.skills.filter(k => k[1] <= d).map(k => KIND[k[0]] || k[0].toLowerCase()).join(", ")}</small>` : ""}</div>${weeks(p)}</div>`; };
     const groups = [["Medford", here.filter(p => p.plant === "1000")], ["Portland", here.filter(p => p.plant === "1100")], ["Office", here.filter(p => !p.plant)]];

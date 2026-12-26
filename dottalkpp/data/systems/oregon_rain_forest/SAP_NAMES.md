@@ -34,7 +34,7 @@ One part at one plant: how many, where from and what one costs. SAP keeps this i
 | PLACE | MARD.LGORT |
 | ON_HAND | MARD.LABST |
 | KEEP_MIN | MARC.MINBE, reorder point |
-| SOURCE | MARC.BESKZ and MARC.SOBSL |
+| SOURCE | MARC.BESKZ and MARC.SOBSL; ORDER is MARC.SBDKZ, each order on its own |
 | MAKE_DAYS | MARC.DZEIT |
 | COST | MBEW.STPRS |
 | COST_PER | MBEW.PEINH |

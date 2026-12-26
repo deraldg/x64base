@@ -92,35 +92,50 @@ pages:
   - type: boat
     picture: jet-sled
     title: 18 ft jet sled
-    plan: {price: 24000, plant: Portland, ribbon: Coming next, note: Planned price. Not yet on sale.}
-    water: Big, shallow rivers, fresh water only
+    builds: [FG-JS18]
+    water: Shallow rivers, fresh water
     power: Jet outboard, 115 hp
     lead: No propeller below the hull, so it runs where the river is thin.
     text: >-
       A jet drive pulls water in under the boat and pushes it out behind, with nothing hanging down to hit the
       gravel. The flat bow gives you a deck to stand on. It is built for fresh water only.
-    points: [Welded aluminum hull, Side console with wheel steering, Diamond plate bow deck, Flotation foam]
-    fits: [OP-ANCHOR, OP-SEAT-BOX, OP-FISH-BOX]
-    shown: Artist's view of the planned boat, with its motor.
+    has:
+      SF-BENCH-FRT: Cushioned benches on slides
+      RM-WIRE-SLED: Side console, with fuel, steering and wiring installed
+      RM-FOAM-SLED: Flotation foam
+      SF-KIT-FRESH: Freshwater kit
+      RM-AL-DIAMOND: Diamond plate floor and bow deck
+      RM-COATING: Coated interior
+    shown: Shown with the 115 hp jet motor, sold separately.
 
   - type: boat
     picture: double-ender
     title: 14 ft river double-ender
-    plan: {price: 14000, plant: Medford, ribbon: Built to order, note: Four a year. Ask us about the next opening.}
+    builds: [FG-DE14]
+    ribbon: Built to order
+    note: Four a year, one at a time. Ask us about the next opening.
     water: Rivers
     power: Oars
     lead: Pointed at both ends, the way river boats were built in 1940.
     text: >-
       Our wood bay in Medford builds these one at a time, in about 150 hours each. Plywood sides on sawn frames, with
       polished brass fittings. A numbered brass builder's plate goes on every hull, and the number is yours.
-    points: [Plywood sides on sawn frames, Polished brass fittings, Numbered brass builder's plate, Wooden benches]
-    fits: []
+    has:
+      RM-PLY-SIDE: Plywood sides
+      RM-LUMBER: Sawn frames
+      RM-WOOD-STRIP: Wooden gunwales
+      RM-FAST-BRASS: Brass screws
+      RM-LOCK-BRASS: Polished brass oarlocks
+      RM-BRASS-PLATE: Numbered brass builder's plate
+      RM-PAINT: Paint outside, varnish inside
     shown: Shown with ash oars. The brass is our own style, not a claim about the old boats.
 
   - type: boat
     picture: surf-dory
     title: 20 ft surf dory
-    plan: {price: 19500, plant: Medford, ribbon: Built to order, note: Three a year. Ask us about the next opening.}
+    builds: [FG-SD20]
+    ribbon: Built to order
+    note: Three a year, one at a time. Ask us about the next opening.
     water: Ocean, launched from the beach
     power: Outboard, with oars aboard
     lead: Goes out through the surf and comes home onto the sand.
@@ -128,19 +143,33 @@ pages:
       Dories have worked off the beach at Pacific City since the late 1800s, and got their square stern for an
       outboard around 1960. Ours keeps the high bow and the flat bottom. The fittings are bronze, because salt water
       eats the zinc out of brass.
-    points: [Plywood sides on sawn frames, Bronze fittings, Square stern for an outboard, Numbered brass builder's plate]
-    fits: [OP-OARS, OP-FISH-BOX, OP-CRAB-PULL]
-    shown: Shown with a motor and oars, sold separately.
+    has:
+      RM-PLY-SIDE: Plywood sides
+      RM-LUMBER: Sawn frames
+      RM-WOOD-STRIP: Wooden gunwales
+      RM-FAST-BRONZE: Bronze fasteners
+      RM-LOCK-BRONZE: Bronze oarlocks
+      RM-EYE-BRONZE: Bronze bow and stern eyes
+      RM-BRASS-PLATE: Numbered brass builder's plate
+      RM-PAINT: Paint outside, varnish inside
+    shown: Shown with oars, sold separately, and a motor and fuel tank of your own.
 
   - type: items
-    title: Motors and trailers
-    text: We rig the motor and set the trailer to the hull before you pick up the boat.
+    title: Motors
+    text: Order the motor with the boat and we rig it before you pick the boat up.
     items:
       TG-MTR-09: {picture: motor-9.9, text: "Tiller steering. The right size for the lake boat."}
       TG-MTR-60: {picture: motor-60, text: "Wheel steering, rigged to the console of the bay skiff."}
+      TG-MTR-115J: {picture: motor-115-jet, text: "A pump in place of the propeller. For the jet sled, in fresh water only."}
+
+  - type: items
+    title: Trailers
+    text: Each trailer is set to its hull before you pick up the boat.
+    items:
       TG-TRL-DB16: {picture: trailer-drift-boat, text: "Galvanized, with long carpeted bunks for a curved bottom."}
       TG-TRL-LB14: {picture: trailer-lake-boat, text: "Galvanized. Light enough for a small car or truck."}
       TG-TRL-BS17: {picture: trailer-bay-skiff, text: "Galvanized, with keel rollers and bigger wheels."}
+      TG-TRL-JS18: {picture: trailer-jet-sled, text: "Galvanized, wide and long, with carpeted bunks for a flat bottom."}
 
   - type: items
     title: Options for your boat
