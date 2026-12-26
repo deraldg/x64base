@@ -30,7 +30,12 @@ schema:
   pending: "The pull request (a number) or the branch (its name) that will bring `source`. Remove it once merged; the check says when."
   checked: Date somebody last looked at the thing itself (UTC).
 
-systems: []    # none now: each sample company has a row in test_schemas.yaml or HOUSE_Apps
+systems:       # each sample company has a row in test_schemas.yaml or HOUSE_Apps instead
+  - id: inventory.system.company_kit
+    name: Company kit
+    what: The code sample companies share, with a very small stool company as its test.
+    state: used by Oregon Rain Forest; start here for a company in another industry
+    path: dottalkpp/data/systems/company_kit
 
 outside:
   # --- pages on claude.ai (private to the owner) -------------------------------
@@ -50,6 +55,15 @@ outside:
     state: used for the price changes in pull request 962
     place: claude_page
     where: https://claude.ai/artifact/6dAZkEPr1bohFWwDiQC7Gh
+    copy: only
+    checked: 2026-12-26
+
+  - id: inventory.page.next_company_recipe
+    name: "How we built Oregon Rain Forest, and the recipe for the next industry"
+    what: Which of our systems built the boat company, and fourteen steps for a company in another industry.
+    state: delivered; its first step, the shared company kit, is in the repository
+    place: claude_page
+    where: https://claude.ai/artifact/Veb3DsrQnnjZ7FX4W2fp6U
     copy: only
     checked: 2026-12-26
 
