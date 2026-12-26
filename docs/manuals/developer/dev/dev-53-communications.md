@@ -123,9 +123,13 @@ credentials and the open gaps are in DEV-28 and are not repeated here.
 
 ## 8. History and credits
 
-- The BBS is Derald Grimwood's idea and work (`CREDITS.md`). The lane's design note,
-  `docs/ai-friendly/AI_BBS_LANE_V1.md`, credits Nathaniel L. Grimwood with the chat
-  idea it grew from.
+- The BBS is Derald Grimwood's idea and work (`CREDITS.md`). By the owner's account
+  (2026-12-26), the chat idea came from SelfDoc and MDO: Derald ran two chats in one AI
+  and copied and pasted between them to build the documentation. That showed how hard
+  it was to refer work to other AI and human agents and bring them in.
+- A BBS was the answer, and it became part of the AI-friendly portal then in
+  development. After Derald learned about Llama, the idea of the system's own BBS
+  server grew from there.
 - The BBS code entered the repository on 2026-07-25 (`596f6b7d1`). The message page
   for AIs that can only read GitHub, `docs/ai-friendly/PSEUDO_CHAT_BOARD.md`,
   followed on 2026-08-03 (`409d3dbbb`).
