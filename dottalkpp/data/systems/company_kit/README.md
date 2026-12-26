@@ -136,4 +136,12 @@ After a change here run both apps' tests, `gui/uidef/orf_app_test.py` and `gui/u
 
 A company brings `catalog/catalog.yaml`, `catalog/catalog.css`, the models in `catalog/draw`, and a function for each type of page (`ltc_catalog.py`, `orf_catalog.py`).
 
+## Drawings of the company and its tables
+
+| File | What is in it |
+|---|---|
+| `company_drawing.py` | Puts the sheets on one page, checks every link between tables in the data, and prints a PDF. Also the cards, the chart of who answers to whom, and the bands of money from suppliers to customers |
+
+A company brings its own sheets, a place for every table, and its colors and letters (`ltc_diagrams.py`, `orf_diagrams.py`). A table without a place stops the script, and so does a link that no row uses, unless the company lists it as unused.
+
 Still in the boat folder: the running loop that takes one boat to its payment, the build sheets, and the questions asked of both x64base and SQLite.

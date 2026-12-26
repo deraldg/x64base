@@ -1297,6 +1297,25 @@ The text also said why yogurt runs short on a full shelf before anybody had look
 
 **Credit.** Derald: the creamery and its name. Claude (Anthropic): the words, the labels, the models, the page design and the scripts. Lettering: Caprasimo and Hanken Grotesk, SIL Open Font License.
 
+## 47. Long Tom Creamery: the drawings (2026-12-26)
+
+**Asked.** Step 8 of the plan names them.
+
+**What it is.** Fourteen sheets in `diagrams/index.html`: how the creamery is put together, who answers to whom, the money from suppliers to customers, one bad tub, the heart of the data, and nine sheets that hold all 49 tables with every field.
+
+**Decided, and why.** Claude decided these.
+
+- *One sheet the boats do not have: one bad tub.* It draws the answers of `ltc_recall.py`: one farm's milk, the four things made from it, and the 15 customers to call. Batches are what this company teaches, so they get a picture.
+- *Whey is not drawn to scale.* It is counted in pounds and everything else in tubs and cups. One scale for both would have made the pig farm the biggest customer of the day.
+- *The empty tables are drawn too.* The creamery makes no forecasts, because the milk decides how much is made. The sheet says so. The script now asks a company to list the links it has no rows for, and stops if one of them is used after all.
+- *What both sets of drawings do moved into the kit:* `company_drawing.py`. The boats' page is the same, letter for letter.
+
+**What went wrong.** In the first drawing of the bad tub, pounds of whey were added to the count of tubs, two names lay on top of each other, and a batch covered the text below it. Links that run under the lowest table crossed the key; the sheet now grows to make room.
+
+**Tested (Linux).** `ltc_diagrams.py --check` (every link between tables holds in every row that uses it) and `orf_diagrams.py --check`; the sales on the money sheet are checked against the books; every sheet looked at. **Not run on Windows.**
+
+**Credit.** Derald: the creamery, its name, the Erg and the plain table names. Claude (Anthropic): the sheets, their words and the scripts.
+
 ## Next
 
 All steps of the plan are in the data now. The six boats, the loop, the app and the forecast still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and
