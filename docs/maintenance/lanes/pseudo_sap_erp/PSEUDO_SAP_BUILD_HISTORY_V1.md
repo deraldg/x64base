@@ -20,6 +20,21 @@ are fictional. **Not affiliated with or endorsed by SAP SE.** SAP and S/4HANA ar
 What the data holds now: `dottalkpp/data/systems/oregon_rain_forest/README.md`. The app:
 `dottalkpp/data/systems/s4style_erp/app/README.md`.
 
+## Who found what
+
+Derald asked for this on 2026-12-25: "credit the ai agent that provide the information that we end up using just like you
+(should) credit your self". So it goes back to the start, and each new entry adds to it. The ideas and decisions are
+Derald's, and are quoted where they were made. An AI is named here when we used what it gave.
+
+| Who | What we used | When and where | Checked by |
+| --- | --- | --- | --- |
+| Grok (xAI) | The page with about 150 hours and $900 to $1,200 of materials for a plywood boat; the new wooden boat at $15,000; the seller's site where the $13,670 aluminum boat is listed; the book page that says Hindman's boats carried a builder's plate | 2026-12-25, BBS thread 1014, post 1269 | Claude opened each page |
+| Grok (xAI) | The $4,870 price list. It kept the drift boat at $6,400, against Claude's advice at the time | 2026-12-25, a longer answer that Derald passed on | Claude opened the list |
+| Codex (OpenAI) | A second count of the drift boat from our own numbers: 47.5 hours and $3,817.39, the same as ours. Two comparisons: a drift boat with its trailer at $11,995, and a wooden boat maker's prices. They changed no number | 2026-12-25, BBS thread 1014, post 1279 | Claude opened the two sellers' pages |
+| Claude (Anthropic) | The other sources linked in this record, and every estimate that is marked as ours. The design, the scripts, the data, the tests and the text, with Derald's directions | 2026-12-25, this record | Checks and deliberate errors, as each entry says. Derald reviews the pull requests |
+
+Guesses that Grok and Codex marked as guesses (shop hours and material costs for an aluminum boat) were not used.
+
 ## 1. The bicycle data (2026-12-09)
 
 **Asked.** A free ERP test schema with a year of business in it.
@@ -95,7 +110,7 @@ The history found, with its sources:
 
 **What we do not know.** No source found says which metal fittings the 1940s river boats carried. Brass
 was [popular on freshwater boats](https://acbs.org/the-history-and-evolution-of-metal-fasteners-in-boatbuilding/)
-in the 1700s and 1800s. Hindman's boats did carry a builder's plate. The brass is our style choice.
+in the 1700s and 1800s. Hindman's boats did carry a builder's plate; Grok found that page. The brass is our style choice.
 
 ## 6. Kept to what a small shop would do (2026-12-25)
 
@@ -128,7 +143,9 @@ data were each caught.
 ## 9. What should a boat cost? (2026-12-25)
 
 **Asked.** "you can ask other ai agents to help you research through the bbs". Grok answered on the board
-and later in more detail. Its answers were treated as leads, and each link that mattered was opened.
+and later in more detail, and found all four links below. Claude found the trailer prices on the same two makers' pages.
+The answers were treated as leads, and Claude opened each link that mattered. Codex answered last, with a second count of our own
+numbers and two more boats to compare. "Who found what" above has the details.
 
 | Thing | Our first figure | What real sources say | Now |
 | --- | --- | --- | --- |
@@ -305,6 +322,83 @@ SQLite agree on 49 of 49 questions about the company and 31 of 31 about the book
 **Credit.** Research, estimates, scripts and text: Claude, an AI model made by Anthropic (`member.ai.claude`). The $25.69 and the
 account numbers came from Claude's work in section 12. Derald asked, on the same day, that AI agents be credited for the information
 we use; `PEOPLE.md` ends with who made what, and how the official sources were read.
+
+## 14. The loop: one boat from order to payment (2026-12-25, branch `claude/oregon-rain-forest-loop`)
+
+**Asked.** Claude proposed a running loop: "take an order for a drift boat, collect the deposit, check the parts, run it
+through the Ergs, deliver it and get paid. Everything else on the list can plug into that loop." Derald answered: "how do we
+link them? pointers , routers, steps, recipies, cookbooks?" It was read as a yes with a question in it.
+**Decided.**
+
+- *The company runs now.* Until here the data was the record of a year. `orf_loop.py` does the next piece of work, and
+  stock and the books change.
+- *Links are keys, not positions.* A key is a number with an index, so it stays right when rows move. The order's number is on
+  its deposit, traveler, delivery, invoice and payment. The traveler's number is on every part, hour, builder and hull number.
+- *Recipe, cookbook, traveler.* A recipe is a BOM with its steps. The cookbook is all of them. A traveler is one recipe being
+  made for one order, named after the paper that goes through a shop with the job. Recipe and cookbook are Derald's words. Traveler is
+  Claude's proposal and Derald's to change.
+- *Parts leave the shelf at the step that takes them in.* The generated year takes them all at the start.
+- *All or nothing.* Each step writes to as many as nine tables in one engine transaction.
+- *On a copy.* The loop works in `live/`. The year 2025 stays as it was made, and nothing can be dated in it, because its hours are paid.
+- *A command first.* Our app framework can show these tables, but its screens change one table at a time and have no button for
+  a step like this. That comes with the app screens.
+
+**Went wrong.**
+
+- **The engine saves a broken transaction.** When a statement in a script fails, the engine reports it, goes on, and commits the
+  rest. `STOP_ON_ERROR` does not stop it. So the loop rehearses every step first, rolls it back, and counts the rows of each
+  statement. It writes only if every count is right. The engine itself was not changed.
+- The second boat stopped because the shop had run out of eyes for the bow. The year's purchases were still on the way and nothing
+  could bring them in. So "a purchase arrives" became a step too, and the parts check names the purchase to wait for.
+- One of the bicycle version's checks took a boat that was between two steps for a mistake. It now looks at the last planned step.
+- Steps were first dated December 31, 2025, and the people checks found builders working hours that were not on their time cards.
+  That is why the paid year is now closed.
+
+**Tested (Linux).** 66 tests. After every step for two new boats, one with sales tax, and after finishing the three boat orders the year left
+open, one of them in Portland, all 74 checks of the year hold. 27 steps out of turn are refused and change nothing. The loop's journal
+entries use the same accounts, sides and links as the year's. The same two boats were run in x64base and in SQLite, and all 63 tables
+came out the same. A deliberately wrong statement in x64base left nothing behind. **Not yet run on Windows.**
+
+**Credit.** Design, scripts, tests and text: Claude (Anthropic). The question of how to link things, and the words recipe and
+cookbook, are Derald's.
+
+## 15. Real prices (2026-12-25, branch `claude/orf-real-prices`)
+
+**Asked.** "get somebody (one of the ai's) started looking for realistic prices for what we buy and what we sell, we can continue with our
+best guesses and then fix anything that comes back we were too wild on".
+**Decided.** Another Claude thread compared our numbers with real sellers, and these were too far off. The suggested numbers are
+Claude's judgments from the sources. Derald has not commented on them one by one.
+
+| Thing | Was | Now | What real sellers ask |
+| --- | --- | --- | --- |
+| Bay skiff, fresh / salt | $14,500 / $14,850 | $17,500 / $17,850 | A bare 16 ft open hull is [$21,999](https://www.wooldridgeboats.com/models/alaskan-lt/). An 18 ft one with motor and trailer is [$38,635](https://www.coosbaymarine.com/--inventory?make=klamath+boats), about $26,000 bare |
+| Lake boat | $5,900 | $7,000 | With trailer and no motor, a 12 ft is [$7,529 and a 15 ft $11,082](https://www.coosbaymarine.com/--inventory?make=klamath+boats) |
+| 60 hp motor | $10,300, bought at $8,600 | $9,300, bought at $7,700 | [$10,380 list](https://yamahaoutboards.com/getmedia/88ab70ad-2f50-48e0-afbc-fd4a7611f8b8/PY27_Consumer_Dealer_Price_List_EFF_July_1_2026_FEB_2026_WEB.pdf); [$9,640 list and $8,869 on sale](https://www.boatspecialists.com/mercury-60hp-efi-outboard-60elhpt/) |
+| 9.9 hp motor | $3,900, bought at $3,250 | $3,400, bought at $2,800 | [$3,690 list](https://yamahaoutboards.com/getmedia/88ab70ad-2f50-48e0-afbc-fd4a7611f8b8/PY27_Consumer_Dealer_Price_List_EFF_July_1_2026_FEB_2026_WEB.pdf); [$3,385](https://onlineoutboards.com/products/2022-honda-9-9-hp-bfp10d3lht-outboard-motor) |
+| Skiff trailer | $3,800, bought at $3,050 | $3,000, bought at $2,450 | [$2,400 to $3,300](https://ezloadertrailers411.com/shop/galvanized-boat-trailers/) |
+| Anchor system | $480 | $700 | About $760 from [one maker's parts](https://www.willieboats.com/wp-content/uploads/2015/07/Drift-Boat-Pricing-2-1-23-4.pdf) |
+| 30 lb anchor, bought | $62 | $95 | [$140](https://letemrun.com/products/30-lb-lead-pyramid-drift-boat-anchor) retail |
+
+- *What we pay is still an estimate,* about 20% under real list prices. Shops do not publish it.
+- *The hull plate now has a name.* 5052 sheet costs [$3.40 to $3.68 a pound](https://www.materialpricebook.com/prices/aluminum/5052/sheet/0.125)
+  by one site's estimate, so our $3.40 fits. Alloy 5086 would be about [$6.05](https://www.materialpricebook.com/prices/aluminum/5086/sheet).
+- *Kept:* the drift boat at $6,400 and its trailer at $3,000. More real drift boats cost more than ours than less.
+- *Dealers' credit limits went up by a fifth,* so that each still covers about as many boats as before.
+
+**What it shows.** The year's profit goes from $112,045 to $305,009. **That does not mean a shop would earn it.** Our year sells the same number of boats at
+any price, and real customers would not. The books also still leave out equipment, a loan, a warranty and business tax. How many boats would we lose at
+the higher price before we were worse off? That is a question for a class.
+
+**Went wrong.** With the new prices and the old credit limits, one of seven random years stopped: nobody in Portland had time to fit a boat. More
+dealer orders had been held for credit, and that moved the work into October. Raising the limits with the prices fixed it. The test of the loop had pointed at one purchase
+by its number, and in the new year that one had already arrived. It now looks for one that has not.
+
+**Tested (Linux).** 74 checks on 13 random years. 66 of 66 tests of the loop. x64base and SQLite agree on 49 of 49 questions about the company
+and 31 of 31 about the books. **Not yet run on Windows.**
+
+**Credit.** Claude (Anthropic) found and opened the sources in this table, and made the suggested numbers. Codex (OpenAI) found the $11,995 drift boat with its
+trailer and the wooden boat maker. Grok (xAI) found the seller with the $13,670 drift boat and the $15,000 wooden boat. Those supported numbers we kept.
+All the links, with what was not found: [real prices against our guesses](https://claude.ai/artifact/6dAZkEPr1bohFWwDiQC7Gh).
 
 ## Next
 

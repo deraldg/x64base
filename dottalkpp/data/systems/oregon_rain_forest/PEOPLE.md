@@ -8,11 +8,11 @@ for 2025, simplified for teaching. **This is not tax advice.** Not affiliated wi
 ## What the year says
 
 - **14 people work here**, 11 all year and 3 for the busy season. The plan's four other office and shop people come with the last three boats.
-- **People cost $845,864.** $690,225 of it is their pay. The rest is taxes and insurance the company pays on top.
-- **Of their pay, people took home $525,692**, 76 cents of each dollar. The rest was held back for their own taxes.
-- **An hour of building really costs $38.86, not $35.** The builders spent 10,517 hours on runs. They were here for 12,399
+- **People cost $844,890.** $689,344 of it is their pay. The rest is taxes and insurance the company pays on top.
+- **Of their pay, people took home $525,110**, 76 cents of each dollar. The rest was held back for their own taxes.
+- **An hour of building really costs $38.72, not $35.** The builders spent 10,530 hours on runs. They were here for 12,377
   and had 672 paid hours off. Cleaning, waiting and learning are paid too, but no boat is charged for them.
-- **Extra hours: 319**, 256 of them in Medford. The most were in October: 97 hours, when 5 of the builders had vacation.
+- **Extra hours: 297**, 242 of them in Medford. The most were in November: 71 hours, when 3 of the builders had vacation.
 
 ## Who works here
 
@@ -51,12 +51,12 @@ vacation left nobody to weld or to check. Training people for more than one Erg 
 
 | Account | What | The year |
 |---|---|---:|
-| 620000 | Pay for hours worked | 649,571.64 |
+| 620000 | Pay for hours worked | 648,690.57 |
 | 623000 | Paid days off | 40,653.08 |
-| 621000 | Payroll taxes and required insurance | 83,039.24 |
+| 621000 | Payroll taxes and required insurance | 82,946.23 |
 | 622000 | Health insurance | 72,600.00 |
-| | **All that people cost** | **845,863.96** |
-| 221000 | Still owed on December 31 | 24,829.03 |
+| | **All that people cost** | **844,889.88** |
+| 221000 | Still owed on December 31 | 24,995.56 |
 
 **The $35.** Derald decided that $35 is the full cost of an hour, not the pay. Boats are still charged $35 for each hour, so their
 cost did not move. The builders' normal pay averages $25.00 an hour, near the $25.69 the books plan worked out.
