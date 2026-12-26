@@ -295,6 +295,15 @@ class R2Parsers(unittest.TestCase):
         fams = {r["FAMILY"] for r in rr.load_catalog()}
         self.assertEqual(fams - set(rr.ADAPTERS), set())
 
+    def test_sqld_saved_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            job = {"name": "one_row", "rows": 1, "median": 2.04, "min": 1.9, "p90": 2.1, "max": 2.2}
+            doc = {"rounds": 50, "login": 120.3, "node": "v22", "items": [job, {**job, "name": "count", "rows": 0}]}
+            (Path(d) / "timing.json").write_text(rr.json.dumps(doc), encoding="utf-8")
+            got = rr.SqldAdapter(recipe(FAMILY="sqld", SCALE="rounds=50"), sys.executable, None, Path("x")).parse_saved(Path(d))
+        self.assertEqual((got["N_PASS"], got["N_FAIL"]), (1, 1))
+        self.assertEqual(rr.ledger_items("r", [{**i, "REPEAT": 1} for i in got["items"]])[0]["ENGINE_MS"], "2.0")
+
     def test_ledger_items_shape(self):
         rows = rr.ledger_items("RUN", [{"ITEM": "Q" * 50, "VERDICT": "PASS", "ROWS": 1, "ENGINE_MS": 1.25,
                                         "ORACLE_MS": None, "PEAK_MB": None, "WHY": ""}])

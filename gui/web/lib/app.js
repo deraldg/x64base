@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: gui
 // layer: source
-// owns: what the pages ask for: the app's menu and tables, and one table's rows as text
+// owns: what the pages ask for: the app's menu, screens and tables, and the rows of one list as text
 // project: project.x64base.gui
 // lane: AIF-201
 // owner: member.derald
@@ -11,7 +11,9 @@ import { cache } from 'react';
 import { JdbcType, MetaKind } from '../../../bindings/js/src/index.js';
 import { CannotRead, read } from './connection.js';
 import { menuRows, planMenu } from './menu.js';
-import { shownText } from './shown.js';
+import { listOf, readScreens, screenRows, sheetOf } from './screens.js';
+import { nativeText, shownText } from './shown.js';
+import { literal } from './sql.js';
 
 /** How many rows a page asks for: at first, then with each "Show more". */
 export const ROW_STEPS = [200, 1000, 5000];
@@ -33,54 +35,137 @@ const tableNames = cache(async () => {
   return rows.map((r) => r[name]).sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
 });
 
-/** The app: its name, its menu and its tables. Read once for each page. */
+/** A table's name as the server spells it, or undefined. Only that spelling goes into SQL. */
+const realTable = async (asked) => (await tableNames()).find((t) => t.toLowerCase() === asked.toLowerCase());
+
+/** The designed screens (lib/screens.js), or a document with no screens when the app has no table of them. */
+const loadScreens = cache(async () => {
+  const asked = process.env.UIDEF_WEB_SCREENS ?? '';
+  const none = (error) => ({ ...readScreens([]), error });
+  if (!asked) return none('This app has no designed screens.');
+  const real = await realTable(asked);
+  if (!real) return none(`The database has no table ${asked}, so there are no designed screens.`);
+  try {
+    return readScreens(screenRows(await read((db) => db.query(`SELECT * FROM ${real}`))));
+  } catch (e) {
+    return none(`The screens in ${real} can't be used: ${e.message}`);
+  }
+});
+
+/** The app: its name, its menu, its screens and its tables. Read once for each page. */
 export const loadApp = cache(async () => {
-  const menuTable = process.env.UIDEF_WEB_MENU ?? '';
+  const menuTable = process.env.UIDEF_WEB_MENU ?? '', screenTable = process.env.UIDEF_WEB_SCREENS ?? '';
   const app = {
     title: process.env.UIDEF_WEB_TITLE || 'x64base',
     about: process.env.UIDEF_WEB_ABOUT ?? '',
-    menuTable, bar: [], problems: [], tables: [], server: '',
+    menuTable, bar: [], problems: [], screenTable, screenProblems: [], first: '', tables: [], server: '',
   };
   const found = await answer(async () => {
     const tables = await tableNames();
     const server = await read(async (db) => `${db.welcome.serverName} ${db.welcome.serverVersion}`);
-    const real = tables.find((t) => t.toLowerCase() === menuTable.toLowerCase());
-    if (!real) return { tables, server, problems: [menuTable ? `The database has no menu table ${menuTable}.` : 'UIDEF_WEB_MENU does not name a menu table.'] };
+    const doc = await loadScreens();
+    const known = {
+      tables, server, first: doc.screens[0] ? sheetOf(doc, process.env.UIDEF_WEB_FIRST || doc.screens[0].id)?.id ?? '' : '',
+      screenProblems: screenTable ? [doc.error, ...doc.problems].filter(Boolean) : [],
+    };
+    const real = await realTable(menuTable);
+    if (!real) return { ...known, problems: [menuTable ? `The database has no menu table ${menuTable}.` : 'UIDEF_WEB_MENU does not name a menu table.'] };
     try {
-      return { tables, server, ...planMenu(menuRows(await read((db) => db.query(`SELECT * FROM ${real}`))), tables) };
+      return { ...known, ...planMenu(menuRows(await read((db) => db.query(`SELECT * FROM ${real}`))), tables, doc.screens) };
     } catch (e) {
-      return { tables, server, problems: [e.message] };   // the tables still open without a menu
+      return { ...known, problems: [e.message] };   // the tables still open without a menu
     }
   });
   return { ...app, ...found };
 });
 
+/** A table's display hints, by field name in capitals: { X64_TYPE, CAPTION, FORMAT, ALIGN, HIDDEN, HELP }. */
+const hintsOf = cache(async (table) => {
+  const { columns, rows } = await read((db) => db.meta(MetaKind.Display, table));
+  const col = ['X64_TYPE', 'CAPTION', 'FORMAT', 'ALIGN', 'HIDDEN', 'HELP'].map((n) => [n, at(columns, n)]);
+  const name = at(columns, 'COLUMN_NAME'), of = at(columns, 'TABLE_NAME');
+  return new Map(rows.filter((r) => r[of] === table).map((r) => [r[name].toUpperCase(), Object.fromEntries(col.map(([n, i]) => [n, (r[i] ?? '').trim()]))]));
+});
+
 /**
- * One table's first rows, every value as the text to show:
- * { table, columns: [{ name, caption, right, help }], rows: string[][], total, limit }.
+ * The first `limit` rows of a table, every value as the text to show:
+ * { columns: [{ name, caption, right, help }], rows: string[][], total, limit, keys }.
+ * total is null when only "more than these" is known. `fields` limits the columns; a
+ * `where` is SQL; a `select` is a view's, run instead of the table, which then only
+ * describes the columns. keys has, for each name in `keep`, that field of every row as
+ * x64base holds it.
  */
-export const loadTable = cache((asked, wanted) => answer(async () => {
-  // The name goes into SQL only as the server's own list spells it.
-  const table = (await tableNames()).find((t) => t.toLowerCase() === asked.toLowerCase());
-  if (!table) return { error: `The database has no table ${asked}.` };
-  const limit = ROW_STEPS.includes(wanted) ? wanted : ROW_STEPS[0];
-  const [data, count, display] = await read((db) => Promise.all([
-    db.query(`SELECT * FROM ${table}`, { maxRows: limit }),
-    db.query(`SELECT COUNT(*) FROM ${table}`),
-    db.meta(MetaKind.Display, table),
-  ]));
-  const col = Object.fromEntries(['TABLE_NAME', 'COLUMN_NAME', 'CAPTION', 'FORMAT', 'ALIGN', 'HIDDEN', 'HELP'].map((n) => [n, at(display.columns, n)]));
-  const hints = new Map(display.rows.filter((r) => r[col.TABLE_NAME] === table).map((r) => [r[col.COLUMN_NAME].toUpperCase(), r]));
-  const shown = data.columns.flatMap((c, i) => {
-    const hint = hints.get(c.name.toUpperCase());
-    const of = (name) => (hint?.[col[name]] ?? '').trim();
-    if (of('HIDDEN') === 'YES') return [];
-    return [{ i, type: c.x64Type, date: c.jdbcType === JdbcType.DATE, format: of('FORMAT'),
-              head: { name: c.name, caption: of('CAPTION') || c.name, right: of('ALIGN').toLowerCase() === 'right', help: of('HELP') } }];
+async function readRows({ table, limit, fields = [], where = '', select = '', keep = [] }) {
+  const hints = await hintsOf(table), only = where && ` WHERE ${where}`;
+  const data = await read((db) => db.query(select || `SELECT * FROM ${table}${only}`, { maxRows: limit }));
+  const total = data.rows.length < limit ? data.rows.length
+    : select ? (data.more ? null : data.rows.length)
+    : Number((await read((db) => db.query(`SELECT COUNT(*) FROM ${table}${only}`))).rows[0][0]);
+  const wanted = fields.length ? fields.map((f) => at(data.columns, f.toUpperCase())).filter((i) => i >= 0) : data.columns.map((_, i) => i);
+  const shown = wanted.flatMap((i) => {
+    const c = data.columns[i], hint = hints.get(c.name.toUpperCase());
+    if (hint?.HIDDEN === 'YES') return [];
+    return [{ i, type: c.x64Type, date: c.jdbcType === JdbcType.DATE, format: hint?.FORMAT ?? '',
+              head: { name: c.name, caption: hint?.CAPTION || c.name, right: hint?.ALIGN.toLowerCase() === 'right', help: hint?.HELP ?? '' } }];
   });
+  const kept = keep.map((name) => [name, at(data.columns, name.toUpperCase())]).filter(([, i]) => i >= 0);
   return {
-    table, limit, total: Number(count.rows[0][0]),
+    limit, total,
     columns: shown.map((c) => c.head),
     rows: data.rows.map((row) => shown.map((c) => shownText(row[c.i], c.type, c.format, c.date))),
+    keys: Object.fromEntries(kept.map(([name, i]) => [name, data.rows.map((row) => nativeText(row[i]).trim())])),
   };
+}
+
+const rowStep = (wanted, first) => (wanted === first || ROW_STEPS.includes(wanted) ? wanted : first);
+
+/** One table's first rows, for its own page: readRows()'s answer with `table`, or { error }. */
+export const loadTable = cache((asked, wanted) => answer(async () => {
+  const table = await realTable(asked);
+  if (!table) return { error: `The database has no table ${asked}.` };
+  return { table, ...await readRows({ table, limit: rowStep(wanted, ROW_STEPS[0]) }) };
+}));
+
+/**
+ * The rows of one list on a designed screen: readRows()'s answer, or { error }. `value`
+ * is what the row selected in the list it follows has in the field they share.
+ */
+export const loadList = cache((id, value, wanted) => answer(async () => {
+  const doc = await loadScreens(), list = listOf(doc, id);
+  if (!list) return { error: doc.error || `There is no list ${id} on the designed screens.` };
+  const table = await realTable(list.table);
+  if (!table) return { error: `The database has no table ${list.table}.` };
+  const limit = rowStep(wanted, list.rows);
+  let where = '';
+  if (list.follows) {
+    if (!value) return { limit, total: 0, columns: [], rows: [], keys: {} };   // nothing is selected, or its field is blank
+    const { field } = list.follows, type = (await hintsOf(table)).get(field.toUpperCase())?.X64_TYPE;
+    const equal = type && literal(type, value);
+    if (!equal) return { error: `${table} can't be read by ${field} = ${value}.` };
+    where = `${field} = ${equal}`;
+  }
+  const keep = [...new Set(doc.relations.filter((r) => doc.tables.get(r.parent) === list.table).map((r) => r.on))];
+  return readRows({ table, limit, fields: list.fields, where, select: list.select, keep });
+}));
+
+/**
+ * A designed screen ready to draw: sheetOf()'s answer with `lists`, the first rows of
+ * every list that shows at the start, by list id, each { value, data }. { error } when
+ * there is no such screen.
+ */
+export const loadSheet = cache((asked) => answer(async () => {
+  const doc = await loadScreens(), sheet = sheetOf(doc, asked);
+  if (!sheet) return { error: doc.error || `There is no screen ${asked}.` };
+  const lists = {};
+  const fill = async (part) => {
+    if (part.kind === 'pageset') return fill(part.under.find((p) => p.id === sheet.open[part.id]));
+    if (part.kind === 'grid') {
+      const above = part.list.follows;
+      const value = above ? lists[above.list]?.data.keys?.[above.field]?.[0] ?? '' : '';   // the first row starts selected
+      lists[part.id] = { value, data: await loadList(part.id, value) };
+    }
+    for (const p of part.under) await fill(p);
+  };
+  await fill(sheet.body);
+  return { ...sheet, lists };
 }));

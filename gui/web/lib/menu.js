@@ -10,6 +10,8 @@
 // The rules of gui/uidef/uidef_menu_rules.cpp, which has the authority and explains the
 // columns: one table, two renderers. No Next.js and no React here.
 
+import { findScreen } from './screens.js';
+
 const ACTIONS = new Set([
   'file.open_table', 'file.exit', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.select_all',
   'row.edit', 'row.add', 'row.delete', 'row.commit', 'row.rollback',
@@ -17,13 +19,17 @@ const ACTIONS = new Set([
   'open.screen', 'open.table', 'help.about', 'help.menu',
 ]);
 const READ_ONLY = 'This web page shows data and does not change it.';
+const NO_SCREENS = 'The database has no table of designed screens, so this one is only in the desktop app.';
 const BROWSER = "Use the browser's own Edit menu.";
 const NOT_HERE = {
   'row.edit': READ_ONLY, 'row.add': READ_ONLY, 'row.delete': READ_ONLY, 'row.commit': READ_ONLY, 'row.rollback': READ_ONLY,
   'edit.cut': BROWSER, 'edit.paste': BROWSER, 'edit.select_all': BROWSER,
   'file.exit': 'Close the browser tab to leave.',
-  'open.screen': 'This screen is only in the desktop app so far.',
 };
+
+// Ctrl+1 to Ctrl+9 pick a browser tab, and Ctrl+N, T and W open and close them. The page
+// may not have them, so the menu does not promise them.
+const BROWSER_KEY = /^Ctrl\+[1-9NTW]$/i;
 
 /** '&File' -> { text: 'File', letter: 'F', at: 0 }; '&&' is an ampersand. */
 export function caption(raw) {
@@ -58,8 +64,9 @@ export function menuRows({ columns, rows }) {
  * { id, text, letter, at, message } and has `under` (a menu), or `separator`, or
  * `action`, `target`, `shortcut` and, when it is gray, `why`.
  * @param {string[]} tables  the tables a target may name
+ * @param {{ id: string, path: string }[]} screens  the designed screens a target may name
  */
-export function planMenu(rows, tables) {
+export function planMenu(rows, tables, screens = []) {
   const problems = [], byId = new Map(), under = new Map(), placed = new Set();
   const say = (r, what) => problems.push(`${named(r)}: ${what}`);
   for (const r of rows) {
@@ -73,14 +80,18 @@ export function planMenu(rows, tables) {
   const known = new Map(tables.map((t) => [t.toLowerCase(), t]));
   const item = (r) => {
     if (r.caption === '-') return { id: r.id, separator: true };
-    const it = { id: r.id, ...caption(r.caption), message: r.message, shortcut: r.shortcut, action: r.action, target: r.target };
+    const it = { id: r.id, ...caption(r.caption), message: r.message, shortcut: BROWSER_KEY.test(r.shortcut) ? '' : r.shortcut, action: r.action, target: r.target };
     if (!r.action) it.why = 'It has no action, and no row is under it.';
     else if (!ACTIONS.has(r.action)) it.why = `This app has no action named ${r.action}.`;
     else if (r.action === 'open.table') {
       it.target = known.get(r.target.toLowerCase());
       if (!it.target) it.why = `The database has no table ${r.target}.`;
+    } else if (r.action === 'open.screen' && screens.length) {
+      it.target = findScreen(screens, r.target)?.id;
+      if (!it.target) it.why = `There is no screen ${r.target}.`;
     }
     if (it.why) say(r, it.why);
+    else if (r.action === 'open.screen' && !screens.length) it.why = NO_SCREENS;
     else if (NOT_HERE[r.action]) it.why = NOT_HERE[r.action];   // right in the table, not possible here
     return it;
   };

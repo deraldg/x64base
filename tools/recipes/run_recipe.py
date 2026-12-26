@@ -13,7 +13,7 @@
 A RECIPE is one row of tools/recipes/recipes.csv: which data set and scale, which engine path,
 flavor and parallel setting, which oracle, how many repeats, which tier. Cooking a recipe runs
 the steps the family's bundle already owns (one adapter per family: tpch, tpcds, tpcc, tpce,
-chinook, psap, cascade; for TPC-H that is tpch_bundle.py gen and oracle, or tpch_sf_per_query.py
+chinook, psap, cascade, sqld; for TPC-H that is tpch_bundle.py gen and oracle, or tpch_sf_per_query.py
 at scale factor 1) and writes the result to two x64 tables you can read
 with SQLSEL. Plan, prior art and the owner's rulings R-a..R-l (all as proposed, 2026-12-16 PT):
 docs/maintenance/lanes/benchmark_recipes/BENCHMARK_RECIPE_BOOK_PLAN_V1.md
@@ -77,7 +77,8 @@ import run_passes as rp  # noqa: E402  (Store, widths, CSV, T stamps: shared cod
 
 TIERS = ("daily", "weekly", "milestone", "manual")
 PATHS = {"tpch": ("sqlsel", "sqlsel-per-query"), "tpcds": ("sqlsel",), "tpcc": ("engine-pipe", "odbc"),
-         "tpce": ("sqlsel",), "chinook": ("sqlsel",), "northwind": ("sqlsel",), "psap": ("sqlsel",), "cascade": ("sqlsel",)}
+         "tpce": ("sqlsel",), "chinook": ("sqlsel",), "northwind": ("sqlsel",), "psap": ("sqlsel",), "cascade": ("sqlsel",),
+         "sqld": ("js-client",)}
 ORACLES = ("duckdb", "sqlite", "none")
 EXIT = {"OK": 0, "REVIEW": 3, "FAIL": 4}
 NOISE_FLOOR_MS = 20.0      # items faster than this on both sides are never flagged (timer noise)
@@ -577,6 +578,10 @@ class Adapter:
 
     def oracle_version(self) -> str:
         return duckdb_version(self.duck) if self.r["ORACLE"] == "duckdb" and self.duck else sqlite_version()
+
+    def measured(self) -> tuple[Path, str]:
+        """The program this recipe times, and its version line."""
+        return self.engine, engine_version(self.engine)
 
     def prepare(self, log) -> None:
         if self.built():
@@ -1154,8 +1159,91 @@ class CascadeAdapter(Adapter):
                 "N_GAP": 0, "N_ERROR": 0}
 
 
+# ---------------------------------------------------------------- the SQL server, timed from a client
+class SqldAdapter(Adapter):
+    """x64base_sqld over Cascade ERP, asked by the JavaScript client (sqld_timing.mjs, read-only).
+    The server is a scratch one: sqld_test_host starts it with its own logins and a free port, so the
+    house server is not touched. An item is one job; its time is the median of 50 rounds."""
+    family = "sqld"
+    bundle_dir = DATA / "systems" / "cascade_erp"
+
+    def programs(self) -> tuple[Path, Path]:
+        """(x64base_sqld, sqld_test_host): the newest folder under build*/ that holds both."""
+        exe = ".exe" if os.name == "nt" else ""
+        given = os.environ.get("X64BASE_SQLD_DIR")
+        folders = [Path(given)] if given else [Path(p).parent for pat in ("build*/Release", "build*", "out/build/*")
+                                               for p in glob.glob(str(ROOT / pat / f"x64base_sqld{exe}"))]
+        pairs = [(d / f"x64base_sqld{exe}", d / f"sqld_test_host{exe}") for d in folders]
+        pairs = [p for p in pairs if p[0].is_file() and p[1].is_file()]
+        if not pairs:
+            raise RecipeError("no x64base_sqld with sqld_test_host beside it: build them (Windows: .\\build.ps1 "
+                              "-WithTests) or name their folder in X64BASE_SQLD_DIR")
+        return max(pairs, key=lambda p: p[0].stat().st_mtime)
+
+    def measured(self) -> tuple[Path, str]:
+        sqld = self.programs()[0]
+        r = subprocess.run([str(sqld), "--version"], capture_output=True, text=True, timeout=60)
+        return sqld, one_line(r.stdout)[:60] or "unknown"
+
+    def oracle_version(self) -> str:
+        return "none"
+
+    def plan(self, run_dir: Path) -> list[str]:
+        return [f"sqld_test_host x64base_sqld <scratch folder> cascade={self.bundle_dir / 'dbf'}",
+                f"node {HERE / 'sqld_timing.mjs'} 127.0.0.1:<port>/cascade member.ai.sqldtest <token file> "
+                f"{self.need('rounds')} --json   (x {self.r['REPEATS']})"]
+
+    def cook_once(self, work: Path, log) -> dict:
+        import tempfile
+        sqld, host = self.programs()
+        node = shutil.which("node")
+        if not node:
+            raise RecipeError("Node.js is not on PATH; the JavaScript client needs 20.9 or later")
+        work.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="sqld_recipe_", ignore_cleanup_errors=True) as tmp:
+            scratch = Path(tmp) / "server"
+            with (work / "host.log").open("w", encoding="utf-8") as out:
+                p = subprocess.Popen([str(host), str(sqld), str(scratch), f"cascade={self.bundle_dir / 'dbf'}"],
+                                     stdin=subprocess.PIPE, stdout=out, stderr=subprocess.STDOUT)
+                try:
+                    for _ in range(300):
+                        if (scratch / "port").exists() or p.poll() is not None:
+                            break
+                        time.sleep(0.1)
+                    if not (scratch / "port").exists():
+                        raise RecipeError(f"the scratch server did not start: {tail(work / 'host.log')}")
+                    r = subprocess.run([node, str(HERE / "sqld_timing.mjs"),
+                                        f"127.0.0.1:{(scratch / 'port').read_text().strip()}/cascade", "member.ai.sqldtest",
+                                        str(scratch / "token"), self.need("rounds"), "--json"],
+                                       capture_output=True, stdin=subprocess.DEVNULL, timeout=int(self.r["TIMEOUT_S"]))
+                finally:
+                    p.stdin.close()          # the host stops its server when its input ends
+                    try:
+                        p.wait(30)
+                    except subprocess.TimeoutExpired:
+                        p.kill()
+        if r.returncode != 0:
+            raise RecipeError(f"sqld_timing.mjs failed: {r.stderr.decode('utf-8', 'replace').strip()[-400:]}")
+        (work / "timing.json").write_bytes(r.stdout)
+        return self.parse_saved(work)
+
+    def parse_saved(self, work: Path) -> dict:
+        path = work / "timing.json"
+        if not path.is_file():
+            raise RecipeError(f"{work} has no timing.json")
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        items = [{"ITEM": i["name"], "VERDICT": "PASS" if i["rows"] > 0 else "FAIL", "ROWS": i["rows"],
+                  "ENGINE_MS": i["median"], "ORACLE_MS": None, "PEAK_MB": None,
+                  "WHY": f"median of {doc['rounds']}; min {i['min']:.1f}, p90 {i['p90']:.1f}, max {i['max']:.1f}"
+                         + ("" if i["rows"] > 0 else "; no rows came back")} for i in doc["items"]]
+        n_fail = sum(1 for i in items if i["VERDICT"] == "FAIL")
+        return {"items": items, "N_ITEMS": len(items), "N_PASS": len(items) - n_fail, "N_FAIL": n_fail,
+                "N_GAP": 0, "N_ERROR": 0, "METRIC": f"login {doc['login']:.0f} ms; node {doc['node']}"}
+
+
 ADAPTERS = {"tpch": TpchAdapter, "tpcds": TpcdsAdapter, "tpcc": TpccAdapter, "tpce": TpceAdapter,
-            "chinook": ChinookAdapter, "northwind": NorthwindAdapter, "psap": PsapAdapter, "cascade": CascadeAdapter}
+            "chinook": ChinookAdapter, "northwind": NorthwindAdapter, "psap": PsapAdapter, "cascade": CascadeAdapter,
+            "sqld": SqldAdapter}
 
 
 # --------------------------------------------------------------------------
@@ -1501,10 +1589,11 @@ def cook(a, recipe: dict, store: BenchStore, engine: Path, log) -> str:
     if metrics:
         notes.append(metrics[len(metrics) // 2])
     ended = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+    measured_exe, measured_ver = adapter.measured()
     row = {"RUN_ID": run_id, "RECIPE_ID": recipe["RECIPE_ID"], "RECIPE_VER": recipe["VERSION"],
            "STARTED": stamp(started), "ENDED": stamp(ended), "HOST": rp.host_name(),
            "OS": f"{platform.system()} {platform.release()}"[:20], "CORES": os.cpu_count() or 0,
-           "EXE_SHA": sha256(engine), "COMMIT": rp.git_head(ROOT), "ENGINE_VER": engine_version(engine),
+           "EXE_SHA": sha256(measured_exe), "COMMIT": rp.git_head(ROOT), "ENGINE_VER": measured_ver,
            "FLAVOR": recipe["FLAVOR"], "PARALLEL": recipe["PARALLEL"], "ORACLE": recipe["ORACLE"],
            "ORACLE_VER": adapter.oracle_version()[:30],
            "REPEATS": recipe["REPEATS"], "N_ITEMS": worst["N_ITEMS"], "N_PASS": worst["N_PASS"],

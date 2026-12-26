@@ -45,7 +45,7 @@ GitHub holds no copy of these. The backups on Grimwood were not looked at.
 
 ## Lessons
 
-27 lessons: 23 draft, 3 idea, 1 student ready pending.
+28 lessons: 24 draft, 3 idea, 1 student ready pending.
 
 | Lesson | For | State | Proofs |
 | --- | --- | --- | --- |
@@ -60,6 +60,7 @@ GitHub holds no copy of these. The backups on Grimwood were not looked at.
 | [The Worst Failure Is the One That Returns a Number](lessons/career/a_wrong_answer_that_looks_right_v0.md) | career | draft | 2 |
 | [Turning Legacy Systems into Learning Labs](lessons/career/legacy_systems_as_labs_v0.md) | career | draft | 2 |
 | [Agency: Who May Act, and Who Answers For It](lessons/student/agency_who_may_act_v0.md) | student | draft | 3 |
+| [Build Boats, Run a Company](lessons/student/build_boats_run_a_company_v0.md) | student | draft | 1 |
 | [Comments to Contracts to HELP](lessons/student/comments_to_contracts_to_help_v0.md) | student | student ready pending | 1 |
 | [Data Systems History Trail](lessons/student/data_systems_history_trail_v0.md) | student | draft | 1 |
 | [Did It Arrive?](lessons/student/did_it_arrive_v0.md) | student | draft | 1 |
@@ -90,7 +91,7 @@ GitHub holds no copy of these. The backups on Grimwood were not looked at.
 ## Other teaching material
 
 - 10 campus buildings: [campus_buildings.yaml](registries/campus_buildings.yaml)
-- 121 proofs, for the engine as well as the lessons: [proofs.d](registries/proofs.d)
+- 122 proofs, for the engine as well as the lessons: [proofs.d](registries/proofs.d)
 - 16 case studies: [docs/cases](../docs/cases)
 - Science and maths needs, field by field: [stem](stem)
 - Moodle connection and learning tool: [lms](lms), [lti](lti)
@@ -132,7 +133,7 @@ GitHub holds no copy of these. The backups on Grimwood were not looked at.
 | Pseudo-SAP app screenshots | Two pictures of the app, the sales orders and the order-to-cash report. | as of 2026-12-25 | `pseudo-sap/order-to-cash-report.png`, `pseudo-sap/sales-orders.png` | Made from `dottalkpp/data/systems/s4style_erp/app` | 2026-12-26 |
 | What Should We Charge?, reading copy | The trailer pricing lesson. | same as the repository's | `lessons/what_should_we_charge_v0.md` | Copy of `labtalk/lessons/student/what_should_we_charge_v0.md` | 2026-12-26 |
 | Who Holds Up the Boats?, reading copy | The late-boats lesson. | as of 2026-12-26; read the repository's | `lessons/who_holds_up_the_boats_v0.md` | Copy of `labtalk/lessons/student/who_holds_up_the_boats_v0.md` | 2026-12-26 |
-| Build Boats, Run a Company, reading copy | The learning module that walks a student through the boat company in ten stops. | waiting for pull request 981 | `lessons/build_boats_run_a_company_v0.md` | Copy of `labtalk/lessons/student/build_boats_run_a_company_v0.md` (arrives with pull request 981) | 2026-12-26 |
+| Build Boats, Run a Company, reading copy | The learning module that walks a student through the boat company in ten stops. | draft; one table name behind the repository's | `lessons/build_boats_run_a_company_v0.md` | Copy of `labtalk/lessons/student/build_boats_run_a_company_v0.md` | 2026-12-26 |
 | Two test runs from 2026-12-24 | Saved output of the house queue tests and the LMS outbox tests. | kept as evidence; not in the repository | `proofs/` | **Not in GitHub** | 2026-12-26 |
 | New-LanePR guard test, staged run | Saved output of a staged test for thesis T3. | kept as evidence; not in the repository | `t3-staged-tests/` | **Not in GitHub** | 2026-12-26 |
 | Half-saved transactions, working files | Two patches and a test from the fix. | finished with; the fix is in the engine | `half-saved-transactions/` | Copy of `src/tests/test_half_saved_transaction_cli.py` | 2026-12-26 |

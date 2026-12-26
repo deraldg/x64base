@@ -686,6 +686,17 @@ The drawings were redrawn, and the two lessons that read sales tables ask for th
 
 **Credit.** Claude (Anthropic) chose the names and wrote the change. The purpose, plain names of our own, is Derald's.
 
+## 25. One learning module (2026-12-26, PR 981, branch `claude/orf-learning-module`)
+
+**Asked.** Derald asked to merge the boat company into one learning module.
+
+**Built.** "Build Boats, Run a Company" (`labtalk/lessons/student/build_boats_run_a_company_v0.md`): ten stops, from the catalog to advice for the owners. The files of the
+company stay where they are and the page links to them. `check_module.py` runs every command on the page and compares what it prints with the page.
+
+**Tested (Linux).** With the sales tables of section 24: 18 commands, nothing on the page is wrong. No student has tried it, and it has not been run on Windows.
+
+**Credit.** Claude (Anthropic) wrote the page and the program. The company, the Erg and the purpose that opens the module are Derald's.
+
 ## Next
 
 The next area to move to our own names: the books. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls

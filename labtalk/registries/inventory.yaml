@@ -227,12 +227,11 @@ outside:
   - id: inventory.file.module_boats
     name: Build Boats, Run a Company, reading copy
     what: The learning module that walks a student through the boat company in ten stops.
-    state: waiting for pull request 981
+    state: draft; one table name behind the repository's
     place: project_files
     where: lessons/build_boats_run_a_company_v0.md
     copy: copy
     source: labtalk/lessons/student/build_boats_run_a_company_v0.md
-    pending: 981
     checked: 2026-12-26
 
   - id: inventory.file.queue_test_runs

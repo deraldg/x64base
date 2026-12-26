@@ -134,6 +134,9 @@ included). Nobody pushes them. Rules P1-P8:
 - **Scripts handed to the owner** are files run with `pwsh -NoProfile -File`,
   set `$env:GIT_PAGER = 'cat'`, start with `Assert-GitReady`, `throw` on any
   non-zero git exit, log to a file, and end with a verdict summary.
+- **Merge links:** routine PRs reach the owner only in batches, opened by one
+  thread. Send no single merge link unless it is urgent, and do not open or
+  replace a batch. Same doc, "Batches" (owner ruling 2026-12-25 PT).
 - **After a merge** the owner runs `.\Sync-Development.ps1`, and
   `.\PR-Queue.ps1 -Next` for the next PR.
 - **Shared tree:** commit only your own hunks; never `git commit -a`.
