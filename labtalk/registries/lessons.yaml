@@ -649,6 +649,38 @@ lessons:
   next_gate: Turn the enumerate-your-agency and watch-a-boundary-hold steps into a runnable lab with a
     scripted readback, so the student produces their own proof row. Needs a student-safe data slot and
     an issue/revoke token flow for the exercise.
+- id: lesson.student.build_boats_run_a_company
+  title: Build Boats, Run a Company
+  kind: lesson
+  lane: student
+  status: draft
+  audience:
+  - student
+  - self-learner
+  - instructor
+  path: lessons/student/build_boats_run_a_company_v0.md
+  website_path: /docs/labtalk/student-lessons
+  concepts:
+  - concept.database.table
+  - concept.database.atomicity
+  - concept.business.price_cost_margin
+  - concept.business.bottleneck_and_cause
+  proofs:
+  - proof.lesson.build_boats_run_a_company
+  related:
+  - labs/build_boats_run_a_company/check_module.py
+  - lessons/student/what_should_we_charge_v0.md
+  - lessons/student/who_holds_up_the_boats_v0.md
+  - ../dottalkpp/data/systems/oregon_rain_forest/README.md
+  - ../dottalkpp/data/systems/oregon_rain_forest/catalog/index.html
+  - ../dottalkpp/data/systems/oregon_rain_forest/diagrams/index.html
+  credit: 'The company, the Erg, the plain names, the purpose and the request for one module: Derald.
+    Page, checking program, company data, catalog, drawings and lessons: Claude (Anthropic, member.ai.claude).
+    Leads and a second count behind prices and costs: Grok (xAI) and Codex (OpenAI), listed in the build
+    history.'
+  proof_state: runtime_observed
+  next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (run on
+    Linux only, 2026-12-26 UTC).
 - id: lesson.student.cursor_versus_set
   title: Two Ways to Ask a Database a Question
   kind: lesson
