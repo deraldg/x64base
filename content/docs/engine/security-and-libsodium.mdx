@@ -1,0 +1,180 @@
+---
+title: "Security and libsodium"
+description: "What protects LabTalk, DotTalk++ and x64base today, what libsodium does in it, and which gaps are still open."
+---
+
+*As of December 26, 2026, development commit `68ce65b2d`.*
+
+The system is secured by member identity, permission checks and servers that
+listen only on your own machine. [libsodium](https://libsodium.gitbook.io/doc)
+supplies the cryptography for logins: password and token hashing and random secrets.
+
+**This is beta software.** It is safe today for one machine or a trusted private
+network. It is not ready to face the internet: the two servers speak plaintext,
+tables are not encrypted on disk, and permissions do not cover ordinary table
+commands typed at the console.
+
+This page comes from reading the source, the contracts and the build files. No
+penetration test was run, and the test suites were not rerun for it.
+
+## Who gets in, and what checks them
+
+**x64base** is the engine and its files, **DotTalk++** is the command program and
+the servers, and **LabTalk** is the teaching side, including the tool a school's
+learning system (LMS) launches.
+
+![Console users, AI agents and SQL clients all pass one identity catalog; LMS students pass a signed launch; the ODBC driver has no login; everything ends at unencrypted files on disk](/images/engine/security_doors_v1.svg)
+
+Someone holding a copy of the disk skips every check in this picture. That is why
+file permissions and disk encryption matter as much as passwords here.
+
+## Protections in place today
+
+### Identity and permissions
+
+Members are people, AI agents or services, and each has a role such as maintainer,
+teacher, student or AI partner. A denial beats an allowance, and high-risk
+permissions also need a live grant, which can expire. The full model is on
+[Identity, Authentication, and RBAC](/docs/engine/identity-security).
+
+| Protection | How it works |
+| --- | --- |
+| Login | A person uses a password. An agent uses a random token that the owner issues; issuing a new one ends the old one. |
+| First login for a new person | The owner issues a 10-character setup code that expires. The person's own password replaces it. |
+| Owner-only administration | Adding members, granting, issuing tokens and saving the catalog need a logged-in owner. |
+| Damaged catalog at startup | The store opens read-only, and login without a password is refused. |
+| `SECURITY LOGIN` | Only an old role selector for diagnostics. It proves nothing and grants nothing; use `USER LOGIN`. |
+
+### Servers and network commands
+
+| Part | Protection |
+| --- | --- |
+| BBS server, [`dottalk_bbsd`](https://github.com/deraldg/x64base/blob/68ce65b2d/src/bbs/bbs_server.cpp) | Listens on 127.0.0.1 only. Login must come first, and a failed login gets one answer whatever the cause. Requests stop at 64 KB, and idle connections drop after 120 seconds. |
+| SQL server, [`x64base_sqld`](https://github.com/deraldg/x64base/blob/68ce65b2d/src/sqld/sqld_main.cpp) | Refuses to start on any address other machines can reach. Each connection gets its own process. Five failed logins in a minute block that address for 60 seconds. |
+| SQL permissions | Reading needs `data.sql.read`. Each write needs `data.sql.write` and a database opened for writing. |
+| Shell and network commands | Off until `DOTTALK_ALLOW_HOST_COMMANDS=1`, and `DOTTALK_ALLOW_NETWORK=1` for network use. Shell, SFTP, SMTP, Moodle, Canvas and Microsoft 365 also need the `host.shell` permission. |
+| Web requests | [HTTPS certificate errors are fatal](https://github.com/deraldg/x64base/blob/68ce65b2d/src/cli/net/http_client.hpp), with no switch to ignore them. Error text masks tokens. |
+
+Remote BBS testers are meant to come in through Tailscale, which encrypts the
+connection. The server then sees them all as 127.0.0.1, so the login identifies
+them, not the address.
+
+### LabTalk and saved secrets
+
+| Part | Protection |
+| --- | --- |
+| [LTI launch](https://github.com/deraldg/x64base/blob/68ce65b2d/src/labtalk/lti/app.py) from an LMS | The signed launch is checked, and a replayed one is refused. The page buttons use one-time tickets. |
+| Student privacy | Launch records keep the LMS's opaque ID, roles and course details. Names and emails are not requested or stored. |
+| Canvas sign-in | Uses the browser with a one-time code challenge (PKCE), so a stolen code is useless elsewhere. |
+| Moodle and Canvas tokens | Encrypted for the Windows account (DPAPI). On Linux, a file only the owner can read. |
+| Microsoft 365 sign-in | Kept in an encrypted cache. A plaintext cache is refused unless the user opts in. |
+| ODBC client passwords | Kept in Windows Credential Manager. On Linux, a file only the owner can read. |
+
+## libsodium
+
+libsodium is a free, open-source cryptography library, a portable fork of NaCl
+under the ISC license. x64base uses it so that logins do not depend on homemade
+cryptography. Dr. Matthew Green
+[audited versions 1.0.12 and 1.0.13 in 2017](https://www.privateinternetaccess.com/blog/libsodium-audit-results/)
+and found no critical flaws.
+
+### What it does here
+
+| Job | libsodium function | Detail |
+| --- | --- | --- |
+| Store a password or token | `crypto_pwhash_str` | Argon2id, 64 MiB of memory and 2 passes. Only the salted hash is stored. |
+| Check a login | `crypto_pwhash_str_verify` | Reads the cost settings from the stored hash. |
+| Make a token | `randombytes_buf` | 256 random bits, written as 43 characters. |
+| Make a setup code | `randombytes_buf` | 10 characters, 50 random bits, good for 72 hours unless the owner sets another limit. |
+| Protect Canvas sign-in | `randombytes_buf` | The random PKCE code and state value. The code's SHA-256 comes from the project's own code. |
+| Identify content | `crypto_hash_sha256` | Seed files, saved workspaces and copied memos. |
+| Cancel an SQL statement | `crypto_generichash` | The server's marker file is named by a BLAKE2b hash of the cancel key, never the key. |
+
+The 64 MiB setting is above
+[OWASP's minimum](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+of 19 MiB with 2 passes. Each hash carries its own settings, so raising the cost
+later does not break existing logins. Nearly all of this goes through one file,
+[token_crypto.cpp](https://github.com/deraldg/x64base/blob/68ce65b2d/src/security/token_crypto.cpp).
+
+### What it does not do here
+
+- **It does not encrypt tables, memos, indexes or backups.**
+- **It does not provide TLS.** Outgoing HTTPS uses WinHTTP on Windows and libcurl
+  elsewhere.
+- **It is not in the ODBC driver.** The SQL function `SHA256()` uses the project's
+  [own code](https://github.com/deraldg/x64base/blob/68ce65b2d/include/security/sha256.hpp),
+  so the driver needs no extra library. A test compares that code with libsodium
+  byte for byte.
+- **It is not used by the LTI tool.** That tool uses the Python packages PyLTI1p3,
+  PyJWT and cryptography.
+
+### Version
+
+The Windows build uses 1.0.20 and ships `libsodium.dll` beside the programs. Linux
+and Android builds with system libraries use whatever version the system installs.
+The newest release is
+[1.0.23](https://github.com/jedisct1/libsodium/blob/master/ChangeLog).
+
+Version 1.0.20 has a known flaw,
+[CVE-2025-69277](https://security-tracker.debian.org/tracker/CVE-2025-69277), in
+`crypto_core_ed25519_is_valid_point`; 1.0.21 includes the fix. x64base never calls
+that function, so the flaw is not reachable through our own code. Scanners will
+still flag the file.
+
+## Known gaps
+
+The first three matter most, because they set where the system can safely run. The
+order is a judgment from reading the source.
+
+| Gap | What it means |
+| --- | --- |
+| No TLS in either server | Passwords and tokens cross the socket in plaintext. Staying on one machine, or using Tailscale, covers this today. |
+| Table commands skip permissions | `database.read` and `database.mutate` exist in the catalog, but no table command checks them. Anyone at the console can change any table the operating system lets them open. |
+| No encryption on disk | Tables, memos, indexes and the identity catalog are ordinary files. The catalog holds hashes, not passwords. |
+| `SECURITY RUNTIME` overstates | It lists path, header, atomic-write, elevated-write and secret rules as enforced. Only the shell and network rules are wired in. |
+| BBS server has no failed-login limit | A client can keep guessing. Argon2id slows each guess, and the server handles one connection at a time. |
+| SQL server limit is by address | Local clients all share 127.0.0.1, so five bad logins from one program block every local client for a minute. |
+| Old password format still accepted | A credential stored in the earlier FNV format, a weak hash, still works until it is reset. |
+| LTI private key is not encrypted | The tool's signing key is a plain file in the user's profile. |
+| Agent tokens are plain files | Each token is protected only by the Windows account's file permissions. |
+| Releases are not signed | Each zip has a SHA-256 file beside it. That catches a damaged download, not a tampered release page. |
+
+## Running it safely
+
+- Run it on one machine or over Tailscale. Do not forward ports 8765, 8766 or 5001.
+- Set the owner password on first run, at the prompt and not on the command line.
+- Leave the shell and network switches off unless a task needs them.
+- Turn on BitLocker (Windows) or LUKS (Linux) to cover a lost machine.
+- Keep backups, and do not store sensitive production data. The project's
+  [security policy](https://github.com/deraldg/x64base/blob/68ce65b2d/SECURITY.md)
+  says the same, and tells you how to report a problem privately.
+
+## What comes next
+
+These are recommendations, not commitments. The first four are small; the last two
+are projects.
+
+1. Move libsodium to 1.0.23, then rerun the login and SHA-256 tests.
+2. Correct `SECURITY RUNTIME` so it reports only what is enforced, then wire in the
+   other rules.
+3. Limit failed logins by member as well as by address, in both servers.
+4. Retire the old FNV password format.
+5. Finish the TLS and remote-access review before either server listens beyond one
+   machine.
+6. Decide what console permissions should mean on a shared classroom machine.
+
+## Sources and credits
+
+- Developer manual, chapter
+  [DEV-28](https://github.com/deraldg/x64base/blob/development/docs/manuals/developer/dev/dev-28-identity-authentication-and-rbac.md),
+  which adds the source paths and the tests.
+- [Identity and permissions contract](https://github.com/deraldg/x64base/blob/68ce65b2d/docs/maintenance/IDENTITY_RBAC_CONTRACT_V1.md),
+  [SQL server contract](https://github.com/deraldg/x64base/blob/68ce65b2d/docs/contracts/X64BASE_SQLD_SERVER_V1.md)
+  and [wire protocol](https://github.com/deraldg/x64base/blob/68ce65b2d/docs/contracts/X64BASE_XWP_V1.md)
+- [libsodium password hashing](https://doc.libsodium.org/password_hashing/default_phf)
+
+libsodium is by Frank Denis and contributors, under the
+[ISC license](https://github.com/jedisct1/libsodium/blob/master/LICENSE). The
+SHA-256 standard is NIST FIPS 180-4. The drawing is Mermaid, from
+`labtalk/diagrams/security_doors_v1.mmd`. All credits are on
+[Third-Party Credits](/docs/dev/third-party-acknowledgements).

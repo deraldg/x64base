@@ -47,6 +47,7 @@ export const docsSidebar: SidebarGroup[] = [
       { label: "Error Codes", href: "/docs/engine/error-codes" },
       { label: "Messaging & Localization", href: "/docs/engine/messaging-and-localization" },
       { label: "Identity, Authentication & RBAC", href: "/docs/engine/identity-security" },
+      { label: "Security and libsodium", href: "/docs/engine/security-and-libsodium" },
       { label: "API Reference", href: "/docs/engine/api-reference" },
       { label: "Python Integration", href: "/docs/engine/python-integration" }
     ]
