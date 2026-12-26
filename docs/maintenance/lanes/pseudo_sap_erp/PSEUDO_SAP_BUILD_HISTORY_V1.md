@@ -551,6 +551,29 @@ x64base and SQLite agree on 52 of 52 questions about the company and 42 of 42 ab
 
 **Credit.** Claude (Anthropic) chose the names and wrote the change. The purpose, plain names of our own, is Derald's.
 
+## 21. The company and its tables, drawn (2026-12-26, branch `claude/orf-diagrams`)
+
+**Asked.** Derald: "let's make this look real - entity relationship diagram, company_business structure".
+
+**Built.** `diagrams/index.html`, a set of twelve sheets: how the company is put together, who works here and for whom, who we buy from and sell to in dollars, the
+heart of the data (24 tables an order touches), and eight sheets that hold all 61 tables with every field. `orf_diagrams.py` draws it.
+
+**Decided, and why.**
+
+- *Drawn from the schema and the year, not by hand*, because tables are still being renamed. A new or renamed table stops the script until it has a place, and
+  `run_orf.ps1` stops if the sheets are out of date.
+- *One area on each sheet.* All 61 tables on one drawing could not be read. A link to a table on another sheet is a note with that sheet's number.
+- *Two kinds of line.* Solid lines are links the schema declares. Dashed ones are not declared, but the data follows them.
+- *Our own line finder* (`orf_drawing.py`), so the build needs nothing installed.
+
+**Found.** 38 links are followed in every row that uses them and are not declared, such as `PEOPLE.COSTCENTER` to `CSKS`. `PAYRULES.ACCOUNT` holds 6-digit account numbers
+where `SKA1` holds 10, so those two do not join as they are. Neither was changed.
+
+**Tested (Linux).** Every link was checked against every row of the year. The same file comes out of Python 3.11, 3.12 and 3.13. A wrong cost center and a table without a
+place each stopped the script. The invoices add up to the sales on sheet 3. **Not yet run on Windows.**
+
+**Credit.** Claude (Anthropic) drew the sheets and wrote the scripts. The company, the Erg and the plain names are Derald's.
+
 ## Next
 
 The next area to move to our own names: buying. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
