@@ -11,143 +11,33 @@
 """The app runs this when a button on an input form is pressed (gui/uidef/uidef_work.hpp says how).
 
 No rule of the company is here. Each form is a step of scripts/orf_office.py or scripts/orf_loop.py, the same ones the
-command line uses, and this only hands it what was typed. It tells them two things they could not know: where the
-app's tables are, and that a form can be tried: then the step is rehearsed and rolled back, and nothing is written.
-
-One dottalkpp program answers all the questions of a step, through a pipe, so a step takes about a second.
-UIDEF_ENGINE names that program; the launcher sets it.
+command line uses, and this only hands it what was typed. How that is asked and answered, and how a form can be tried
+without writing, is in the kit: company_kit/app_desk.py.
 """
 from __future__ import annotations
 
-import datetime as dt
 import html
-import os
 import re
-import subprocess
 import sys
-import time
-import traceback
 from collections import defaultdict
 from pathlib import Path
 
 ORF = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ORF / "scripts"))
-import orf_company as co  # noqa: E402
-from orf_loop import DATA, Engine, Refused, as_day  # noqa: E402
+from orf_loop import DATA, Refused, as_day  # noqa: E402  (also puts the kit on the path)
 from orf_office import Office  # noqa: E402
-from orf_schema import T  # noqa: E402
-
-PRIVATE = ("PAYRATES", "PAYLINES")      # not in the app
-FICTION = "Oregon Rain Forest LLC is a made-up company, for learning. This is not a real "
+from company_kit import app_desk  # noqa: E402
+from company_kit.app_desk import table, usd  # noqa: E402
 
 
-class AppEngine(Engine):
-    """The app's data copy, through one dottalkpp program that stays open for the whole step."""
+class Desk(app_desk.Desk):
+    firm, motto = "Oregon Rain Forest LLC", "Small boats for Oregon's waters. Bend, Medford and Portland"
+    fiction = "Oregon Rain Forest LLC is a made-up company, for learning. This is not a real "
+    free_text = ("NAME", "STREET", "CITY")
 
-    def __init__(self, program, dbf, lmdb, only_try):
-        self.only_try, self.wrote, self.count = only_try, False, 0
-        if not Path(program).is_file():
-            raise Refused(f"The program that writes the tables is not at {program or '(UIDEF_ENGINE is empty)'}. Start the app with its launcher.")
-        self.engine = subprocess.Popen([str(program)], cwd=DATA, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                       text=True, encoding="utf-8", errors="replace", bufsize=1)
-        lines = [f"SET PATH DBF {dbf}", f"SET PATH INDEXES {dbf}", f"SET PATH LMDB {lmdb}"]
-        for area, table in enumerate((t for t in T if t not in PRIVATE), 1):
-            lines += [f"SELECT {area}", f"USE {table}"]
-        said = self.run([*lines, "SET MODE SQL"], None)
-        if (opened := sum("Opened " in line for line in said)) != len(T) - len(PRIVATE):
-            raise RuntimeError(f"only {opened} of the company's tables could be opened:\n" + "\n".join(said[-12:]))
-
-    def run(self, lines, _tables):
-        self.count += 1
-        mark = f"=={self.count}==done=="
-        try:
-            self.engine.stdin.write("\n".join([*lines, f"ECHO {mark}"]) + "\n")
-            self.engine.stdin.flush()
-        except OSError:
-            raise RuntimeError("the program that writes the tables stopped") from None
-        out = []
-        for line in self.engine.stdout:
-            line = line.rstrip("\r\n")
-            if line.endswith(mark):
-                return out
-            out.append(line)
-        raise RuntimeError("the program that writes the tables stopped:\n" + "\n".join(out[-12:]))
-
-    def write(self, statements):
-        self._transaction(statements, "ROLLBACK")
-        if not self.only_try:
-            self._transaction(statements, "COMMIT")
-            self.wrote = True
-
-    def close(self):
-        try:
-            self.engine.stdin.close()
-            self.engine.wait(20)
-        except (OSError, subprocess.TimeoutExpired):
-            self.engine.kill()
-
-
-class OneAtATime:
-    """Two windows of the app must not take the same number: the second waits until the first step is done."""
-
-    def __init__(self, folder):
-        self.path = Path(folder) / "busy"
-
-    def __enter__(self):
-        for _ in range(100):
-            try:
-                self.path.mkdir()
-                return self
-            except FileExistsError:
-                if time.time() - self.path.stat().st_mtime > 600:       # left behind by a step that was cut off
-                    return self
-                time.sleep(0.2)
-        raise Refused("Another window of this app is busy with a step. Try again in a moment.")
-
-    def __exit__(self, *_):
-        try:
-            self.path.rmdir()
-        except OSError:
-            pass
-
-
-# ------------------------------------------------------------------ the forms
-class Desk:
-    def __init__(self, office, asked, papers):
-        self.office, self.asked, self.papers, self.pages, self.day = office, asked, papers, [], None
-
-    def __getitem__(self, name):
-        return self.asked.get(name, "")
-
-    def date(self, name):
-        try:
-            return as_day(self[name]) if self[name] else None
-        except ValueError:
-            raise Refused(f"{self[name]} is not a day. Write it as 2026-01-15") from None
-
-    def number(self, name, otherwise=None):
-        try:
-            return float(self[name]) if self[name] else otherwise
-        except ValueError:
-            raise Refused(f"{self[name]} is not a number") from None
-
-    def goods(self, n):
-        """The parts and quantities of a form with several: PART1 and QTY1, and so on."""
-        out = []
-        for i in range(1, n + 1):
-            if part := self[f"PART{i}"]:
-                qty = self.number(f"QTY{i}")
-                if qty is None:
-                    raise Refused(f"How many of {part}?")
-                if part in dict(out):
-                    raise Refused(f"{part} is on the form twice")
-                out.append((part, qty))
-        return out
-
-    def do(self, form):
-        today = lambda: self.office.today(self.date("DAY"))  # noqa: E731
+    def steps(self, today):
         order, run, shop = self["ORDER"], f"{int(self['RUN'] or 0):012d}", self.office
-        step = {
+        return {
             "NEWORDER": lambda: self.new_order(today()),
             "NEWCUSTOMER": lambda: shop.add_customer(today(), self["NAME"], self["STREET"], self["CITY"], self["STATE"], self["ZIP"], "GUIDE" if self["GUIDE"] else "FAMILY")[1],
             "DEPOSIT": lambda: shop.collect_deposit(today(), order),
@@ -166,10 +56,7 @@ class Desk:
             "PAYBILL": lambda: shop.pay_bill(today(), self["BILL"]),
             "PAPER": lambda: self.invoice_paper(f"{int(self['INVOICE'] or 0):010d}"),
             "TRAVELER": lambda: self.traveler_paper(run),
-        }.get(form)
-        if not step:
-            raise Refused(f"This app has no step {form}")
-        return step()
+        }
 
     def new_order(self, day):
         gear = [(self["GEAR"], self.number("GEAR_QTY", 1))] if self["GEAR"] else []
@@ -190,12 +77,6 @@ class Desk:
         return said
 
     # ---- the papers, as pages to print
-    def page(self, name, title, body, what):
-        path = self.papers / f"{name}.html"
-        self.papers.mkdir(parents=True, exist_ok=True)
-        path.write_text(PAGE.format(title=html.escape(title), body=body, what=FICTION + what), encoding="utf-8")
-        self.pages.append(path)
-
     def invoice_paper(self, key):
         found = self.office.ask("SELECT i.SALESORDER, i.DAY, i.TAX, o.SHIPPING, c.NAME, c.STREET, c.CITY, c.STATE, c.ZIP FROM INVOICES AS i JOIN ORDERS AS o "
                                 f"ON o.SALESORDER = i.SALESORDER JOIN CUSTOMERS AS c ON c.CUSTOMER = o.CUSTOMER WHERE i.INVOICE = '{key}'")
@@ -239,82 +120,5 @@ class Desk:
         return [f"Traveler {int(run)}: {name}, {len(done)} of {len(rows)} steps done"]
 
 
-def usd(v):
-    return f"{'-' if v < -0.004 else ''}${abs(v):,.2f}"
-
-
-def table(heads, rows, left=False):
-    cells = lambda tag, row: "".join(f"<{tag}>{html.escape(str(c))}" for c in row)  # noqa: E731
-    return f"<table class={'left' if left else 'money'}><tr>{cells('th', heads)}" + "".join(f"<tr>{cells('td', r)}" for r in rows) + "</table>"
-
-
-PAGE = """<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{title}</title>
-<style>body{{font:15px/1.5 system-ui,sans-serif;color:#17251f;max-width:52rem;margin:2.5rem auto;padding:0 1rem}}
-h1{{font-size:1.7rem;margin:0 0 1rem}} .firm{{border-bottom:3px solid #1f5c45;padding-bottom:.6rem;margin-bottom:1.5rem}} .firm b{{font-size:1.15rem}}
-.two{{display:flex;justify-content:space-between;gap:2rem}} table{{border-collapse:collapse;width:100%;margin:1rem 0}} th{{text-align:left;border-bottom:2px solid #17251f}}
-th,td{{padding:.35rem .5rem;vertical-align:top}} td{{border-bottom:1px solid #cdd8d2}} .money th:not(:first-child),.money td:not(:first-child),.ends td:last-child{{text-align:right;font-variant-numeric:tabular-nums}}
-.ends{{width:20rem;margin-left:auto}} .big{{font-weight:700}} small{{color:#4a5a53}} @media print{{body{{margin:0}}}}</style>
-<div class=firm><b>Oregon Rain Forest LLC</b><br>Small boats for Oregon's waters. Bend, Medford and Portland</div>
-<h1>{title}</h1>{body}<p><small>{what} PSAP is not affiliated with or endorsed by SAP SE.</small></html>
-"""
-
-
-def books(office):
-    """What the step put in the books, account by account."""
-    entry = getattr(office, "entry", None)
-    if not entry or not entry.rows["ENTRY_LINES"]:
-        return []
-    at = {c[0]: i for i, c in enumerate(T["ENTRY_LINES"]["cols"])}
-    total = defaultdict(float)
-    for r in entry.rows["ENTRY_LINES"]:
-        total[r[at["ACCOUNT"]]] += r[at["AMOUNT"]]
-    names = dict(office.ask("SELECT ACCOUNT, NAME FROM ACCOUNTS"))
-    lines = [f"  {names[a]:<44}{v:>14,.2f}" for a, v in sorted(total.items()) if abs(v) > 0.004]
-    return ["", "In the books:"] + lines if lines else []
-
-
-def main() -> int:
-    if len(sys.argv) != 3:
-        print(__doc__)
-        return 2
-    request, answer = map(Path, sys.argv[1:])
-    asked = dict(line.partition("=")[::2] for line in request.read_text(encoding="utf-8").splitlines() if "=" in line)
-    form, only_try, data = asked.pop("form"), asked.pop("try") == "1", None
-    lmdb = Path(asked.pop("lmdb"))
-    # a box holds a key, a name or a number: nothing the SQL below could take for its own
-    if any("'" in v for k, v in asked.items() if k not in ("NAME", "STREET", "CITY", "dbf")):
-        raise SystemExit("a key has no quote in it")
-    try:
-        with OneAtATime(request.parent):
-            data = AppEngine(os.environ.get("UIDEF_ENGINE", ""), asked.pop("dbf"), lmdb, only_try)
-            office = Office(data)
-            desk = Desk(office, asked, lmdb / "papers")
-            said = desk.do(form)
-            entry = getattr(office, "entry", None)
-            day = [f"Dated {entry.day}"] if entry else []
-            wrote = [x for x in said if x.startswith("wrote ")]
-            text = [x for x in said if not x.startswith("wrote ")] + books(office) + [""] + day
-            if only_try and entry:
-                text = ["Only tried. Nothing was written. It would do this:", ""] + text
-            elif wrote:
-                text += ["W" + x[1:] for x in wrote]
-            text += [f"OPEN {p}" for p in desk.pages]
-            first = "OK"
-    except Refused as no:
-        first, text = "NO", [f"Not done: {no}", "Nothing was written."]
-    except Exception as wrong:  # noqa: BLE001  (whatever it is, the form must say it)
-        traceback.print_exc()
-        sure = "Nothing was written." if data and not data.wrote else "Look at the lists before you do it again."
-        first, text = "WRONG", ["Something went wrong. " + sure, "", str(wrong)]
-    finally:
-        if data and hasattr(data, "engine"):
-            data.close()
-    part = answer.with_suffix(".part")
-    part.write_text("\n".join([first, *text]) + "\n", encoding="utf-8")
-    os.replace(part, answer)
-    return 0
-
-
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(app_desk.main(Desk, Office, DATA))

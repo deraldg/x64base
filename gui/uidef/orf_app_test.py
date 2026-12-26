@@ -120,7 +120,7 @@ def with_engine(program, home):
     check(not missing, f"the app's {len(TABLES)} tables are built", f"{missing}\n{run.stdout[-1500:]}" if missing else "")
 
     def ask(*sqls):
-        data = work.AppEngine(program, dbf, lmdb, True)
+        data = work.app_desk.AppEngine(T, DATA, program, dbf, lmdb, True)
         try:
             return [[[norm(v) for v in r] for r in data.ask(sql)] for sql in sqls]
         finally:

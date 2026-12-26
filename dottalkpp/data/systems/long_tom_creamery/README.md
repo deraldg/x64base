@@ -37,6 +37,7 @@ Clara Belle Hazelwood owns the creamery and runs it. Her brother is Eugene Hazel
 In the recorded year (seed 1959) it sold $2,090,069 worth and **earned $8,403**. Of 13 random years, 11 earn a little, at most $17,417, and 2 lose, at most $9,305. Before there was a cheese every one of them lost money, because milk nobody needed became yogurt that was thrown out.
 Now that milk becomes something that keeps for a year. It also ties up money: on December 31 there were 1,195 wheels aging, $15,416 spent and not earned back yet.
 
+- **[The app](app/README.md):** the screens the creamery works with. `.\house_app.run.ps1 creamery`
 - **[The books](BOOKS.md):** profit and loss, what was wasted, balance sheet, cash by month.
 - **[People and pay](PEOPLE.md):** who works here, and how an hour becomes pay.
 - **[One bad tub](RECALL.md):** the milk in it, the sister batches, and everyone to call.
@@ -72,6 +73,8 @@ To do the recall yourself in x64base, from the data root: `DOTSCRIPT systems/lon
 | `scripts/ltc_x64base.py` | The year in x64base, and the questions |
 | `scripts/recall.dts` | The recall, in x64base: three views and six questions |
 | `scripts/ltc_recall.py` | The same recall counted without x64base, compared; writes `RECALL.md` |
+| `scripts/ltc_office.py` | The daily work the app's forms do: milk in, vats, lab, truck, invoices, recall. `ltc_office_test.py` tests it |
+| `scripts/ltc_app.py` | Writes the app's files from `ltc_app_design.py` and `ltc_app_reports.py`, or checks them |
 | `scripts/ltc_guesses.py` | Writes `GUESSES.md` from the facts, or checks it |
 | `recorded/` | What git keeps of a run: rows and fingerprints of each table, and the answers |
 

@@ -69,6 +69,7 @@ File menu. Below most lists are the rows that belong to the one you picked.
 | `work/work.py` | By hand. It reads a form and calls the rules |
 | The rules | `../scripts/orf_loop.py` (one boat, order to payment) and `../scripts/orf_office.py` (customers, buying, bills, making for the shelf, the truck) |
 | The rows of 2025 | `tables/make.py`, which runs the company's generator on the first start |
+| What the creamery's app has too | `company_kit`: `office.py`, `app_maker.py`, `app_lists.py`, `app_desk.py`, `app_rows.py` |
 | The program | `gui/uidef/house_app`; how an app is a row: `dottalkpp/data/apps/README.md` |
 
 Test: `python gui/uidef/orf_app_test.py <dottalkpp program>`. It builds a fresh copy, compares all 95

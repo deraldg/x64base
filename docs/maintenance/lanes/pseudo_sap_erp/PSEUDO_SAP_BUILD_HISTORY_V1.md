@@ -1249,6 +1249,32 @@ The text also said why yogurt runs short on a full shelf before anybody had look
 
 **Credit.** Derald: the creamery, the yes to its lessons, and the purpose quoted at the top of this record, which this lesson is about. Claude (Anthropic): the lesson, the program, the tests and the text. Sources: Darby, Ziegler, Anderson and Flack, University of Vermont, 2025, on what milk costs a farm; nodpa.com for what farms are paid.
 
+## 45. Long Tom Creamery: the desktop app (2026-12-26)
+
+**Asked.** Derald: "hey do i have a nancy's gui?" It was in step 8 of the plan, after the catalog and the drawings, and it moved to the front. The app carries our creamery's own name, never the real brand's.
+
+**What it is.** `.\house_app.run.ps1 creamery`: 53 lists and reports, 17 input forms, 7 pages and the reports. `Today` lists what waits for somebody: milk to take in, a lab answer to write, a vat's next step, an order to load. The forms do the work and post it to the books. `Recall` goes from the number on a tub to every store to call.
+
+**Decided, and why.** Claude decided these.
+
+- *One set of shared parts, not a second copy.* What both apps need moved from the boat folder into the kit: `office.py` and four `app_*.py` files. The boats' app kept its file names, and every file it generates came out the same.
+- *A vat is always full.* The form refuses one when there is not enough milk, because the year's rules make only full vats.
+- *Nothing leaves before the lab answers.* An order can only take batches that passed, are old enough and are still good.
+- *What to make next is a list, not an order.* It puts what runs out first at the top, and a person decides. Cheese has no special rule here.
+
+**What went wrong.**
+
+- The buttons on `Today` first opened empty forms: a line there may be a batch, a vat, an order or a purchase, and the form did not know which. The list now carries each of them, unseen. The pictures of the running app showed this; the tests had not.
+- `What to make next` put whey on top, which nobody makes on purpose. The pictures showed that too.
+- x64base can't add days to a date inside a WHERE. It can in a list of columns, so the question does it one level down.
+- SQLite divides whole numbers into whole numbers and x64base doesn't. The comparison of the two found it.
+
+**Tested (Linux).** The creamery's app: every form, and 99 questions asked of x64base and SQLite with the same answers. The daily steps without the app: 41 of 41, with the year's checks after each. The boats, on the shared parts: loop 64 of 64, office 29 of 29, their app test, and 180 generated files unchanged. The stool company's checks. The app was started from its launcher, milk was taken in with its form, and a recall was followed. **Not run on Windows**, where lists draw more slowly.
+
+**Left open.** Wages, rent and power for 2026. The forms through the SQL server. Farms and stores do not ask by themselves.
+
+**Credit.** Derald: the question that moved it to the front, and the creamery. Claude (Anthropic): the design, the code and the tests. The program that draws it is the house app of this project; the recall follows this record's section on it.
+
 ## Next
 
 All steps of the plan are in the data now. The six boats, the loop, the app and the forecast still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and

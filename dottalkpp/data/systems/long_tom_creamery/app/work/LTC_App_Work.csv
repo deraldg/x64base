@@ -1,0 +1,68 @@
+Form_ID,Ordinal,Field,Caption,Kind,Choices,Take,Preset,Needed,Help
+MILK,0,,Take the milk in,,,,It is in the tank,,"A farm's milk goes into the tank as a batch of its own, so that any tub can be traced back to it. We owe the farm for it from now on."
+MILK,10,FARM,Farm,choice,C_FARMS,SUPPLIER,,Y,
+MILK,20,POUNDS,Pounds on the scale,number,,,,,"Leave it empty for what was asked for, or that farm's usual pickup"
+MILK,30,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+VAT,0,,Start a vat,,,,Start it,,Opens a vat sheet: a copy of the recipe for a whole vat. Nothing is taken off the shelf until its first step is done.
+VAT,10,PART,What to make,choice,C_PRODUCTS,PART,,Y,The one that runs out first is on top
+VAT,20,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+WORK,0,,Do the next step,,,,Report it done,,"Takes what the step needs, the oldest batch first, and books the hours. The last step puts the tubs in the cold room and a sample in the lab."
+WORK,10,RUN,Vat sheet,choice,C_RUNS,RUN,,Y,
+WORK,20,PERSON,Who did it,choice,C_CREW,,,,Leave it empty for whoever is signed off for that Erg
+WORK,30,MINUTES,Minutes it took,number,,,,,Leave it empty for the time in the recipe
+WORK,40,LOST,Lost on the way,number,,,,,"Tubs, cups or wheels, counted at the last step"
+WORK,50,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+LAB,0,,Write the lab answer,,,,Write it down,,"Until the lab has passed a batch, nothing of it may leave. A batch that failed is thrown out at once."
+LAB,10,BATCH,Batch,choice,C_SAMPLES,BATCH,,Y,
+LAB,20,FAILED,It failed,check,,,,,Leave it empty when the lab passed it
+LAB,30,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+THROW,0,,Throw out what is too old,,,,Throw it out,,Everything past its last good day leaves the tank and the cold room. Try it first to see what that is.
+THROW,10,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+RECALL,0,,Follow one bad tub,,,,Follow it,,"From the number on a tub back to the milk, and on to every store that has something made from that milk. Changes nothing."
+RECALL,10,BATCH,Number on the tub,choice,C_BATCHES,BATCH,,Y,
+NEWORDER,0,,New order,,,,Take the order,,"For their standing order, pick only the store. The credit check is done here: over what we agreed, the order waits."
+NEWORDER,10,CUSTOMER,Store,choice,C_STORES,CUSTOMER,,Y,
+NEWORDER,20,PART1,What,choice,C_GOODS,,,,Leave all of these empty for their standing order
+NEWORDER,30,QTY1,How many,number,,,,,
+NEWORDER,40,PART2,And,choice,C_GOODS,,,,
+NEWORDER,50,QTY2,How many,number,,,,,
+NEWORDER,60,PART3,And,choice,C_GOODS,,,,
+NEWORDER,70,QTY3,How many,number,,,,,
+NEWORDER,80,WANTED,Wanted on,date,,,,,Leave it empty for their next truck
+NEWORDER,90,THEIR_NO,Their own number,text,,,,,If they gave one
+NEWORDER,100,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+LOAD,0,,Load the truck,,,,It has left,,"Whole cases of what may leave, the oldest batch first. What is not there is dropped from the order."
+LOAD,10,ORDER,Order,choice,C_LOAD,SALESORDER,,Y,
+LOAD,20,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+INVOICE,0,,Send the invoice,,,,Send it,,"For what was sent, not for what was ordered. The invoice opens in your browser, to print."
+INVOICE,10,ORDER,Order,choice,C_INVOICE,SALESORDER,,Y,
+INVOICE,20,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+COLLECT,0,,Take the payment,,,,It is paid,,"What is left on the invoice, less credits, goes into the bank."
+COLLECT,10,ORDER,Order,choice,C_COLLECT,SALESORDER,,Y,
+COLLECT,20,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+CREDIT,0,,Credit for expired tubs,,,,Give it,,A store has four weeks to sell a tub. What expired on its shelf comes off the oldest invoice it has not paid.
+CREDIT,10,ORDER,They came with order,choice,C_OLD,SALESORDER,,Y,
+CREDIT,20,PART,What,choice,C_YOGURTS,,,Y,
+CREDIT,30,QTY,How many,number,,,,Y,
+CREDIT,40,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+BUY,0,,Order supplies,,,,Order them,,"Culture, tubs, lids, honey and berries, at the price each supplier offers. Milk comes by itself."
+BUY,10,PART1,What,choice,C_BUYABLE,PART,,Y,
+BUY,20,QTY1,How many,number,,,,Y,
+BUY,30,PART2,And,choice,C_BUYABLE,,,,
+BUY,40,QTY2,How many,number,,,,,
+BUY,50,PART3,And,choice,C_BUYABLE,,,,
+BUY,60,QTY3,How many,number,,,,,
+BUY,70,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+ARRIVED,0,,Supplies arrived,,,,They are here,,"The whole purchase goes on the shelf. We owe the supplier for it, though the bill comes later."
+ARRIVED,10,PURCHASE,Purchase,choice,C_ARRIVE,PURCHASE,,Y,
+ARRIVED,20,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+BILL,0,,The bill came,,,,Book it,,"For what arrived, at the price agreed."
+BILL,10,PURCHASE,Purchase,choice,C_BILL,PURCHASE,,Y,
+BILL,20,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+PAYBILL,0,,Pay a bill,,,,Pay it,,The money leaves the bank.
+PAYBILL,10,BILL,Bill,choice,C_PAY,BILL,,Y,
+PAYBILL,20,DAY,Day,date,,,,,Leave it empty for the next open day in the books
+PAPER,0,,Print an invoice,,,,Show it,,"Opens the invoice in your browser, to print. Changes nothing."
+PAPER,10,INVOICE,Invoice,choice,C_PAPER,INVOICE,,Y,
+SHEET,0,,Print a vat sheet,,,,Show it,,The paper that hangs on the vat. Opens in your browser. Changes nothing.
+SHEET,10,RUN,Vat sheet,choice,C_SHEETS,RUN,,Y,

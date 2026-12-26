@@ -111,4 +111,19 @@ in `small_company`: an empty list means the company does not do that.
 
 A company in another state needs that state's tax rules beside Oregon's in `taxes_2025.py`.
 
-Still in the boat folder: the running loop and the office behind the app's forms, the build sheets, and the questions asked of both x64base and SQLite.
+## A desktop app
+
+Two companies have one: the boats and the creamery. The kit has what both share.
+
+| File | What is in it |
+|---|---|
+| `office.py` | The daily steps every company has: buying, bills, money, and one entry in the books for each |
+| `app_lists.py` | The lists and reports both apps show, and the views under them |
+| `app_maker.py` | Writes an app's tables, screens, menu and forms from a company's design |
+| `app_desk.py` | What runs behind a form: read it, do the step or only try it, answer, print |
+| `app_rows.py` | Makes the year's rows when an app starts for the first time |
+
+A company brings its own office (`ltc_office.py`), lists (`ltc_app_reports.py`), pages and forms (`ltc_app_design.py`), and a short `app/work/work.py`. The creamery's are the shorter example.
+After a change here run both apps' tests, `gui/uidef/orf_app_test.py` and `gui/uidef/ltc_app_test.py`, and `orf_app.py --check` and `ltc_app.py --check`.
+
+Still in the boat folder: the running loop that takes one boat to its payment, the build sheets, and the questions asked of both x64base and SQLite.

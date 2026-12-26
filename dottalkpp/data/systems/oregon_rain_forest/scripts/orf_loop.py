@@ -37,9 +37,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from company_kit.steps import EngineCopy, Refused, Sqlite, as_day, literal  # noqa: E402
+from company_kit import office  # noqa: E402
+from company_kit.office import CASH, OWED_TO_US, Entry  # noqa: E402
+from company_kit.steps import EngineCopy, Refused, Sqlite, as_day  # noqa: E402
 from company_kit.workdays import Calendar  # noqa: E402
 import orf_company as co  # noqa: E402
+import orf_people  # noqa: E402
 from orf_schema import T  # noqa: E402  (also puts the bicycle scripts on the path)
 from generate_orf import DIRECT  # noqa: E402
 from generate_s4style import d, money  # noqa: E402
@@ -51,11 +54,8 @@ BUNDLE = Path(__file__).resolve().parents[1]
 DATA = BUNDLE.parents[1]            # dottalkpp/data, where the engine runs
 LIVE = BUNDLE / "live"
 CAL = Calendar(dt.date(2024, 12, 1), dt.date(2035, 12, 31))
-CASH, OWED_TO_US, DEPOSITS, TAX_OWED, SALES = "110000", "121000", "212000", "220000", "400000"
-COST_OF_SALES, PARTS_USED, OUTPUT, OFF_PLAN, HOURS_USED = "500000", "510000", "520000", "540000", "940000"
-UNFINISHED, UNFINISHED_MOVED = "144000", "545000"
+DEPOSITS, TAX_OWED, SALES, COST_OF_SALES = "212000", "220000", "400000", "500000"
 WARRANTY, WARRANTY_ASIDE = "670000", "213000"
-NOT_BILLED_YET, OFF_PRICE = "219000", "530000"
 
 
 class Engine(EngineCopy):
@@ -66,109 +66,10 @@ class Engine(EngineCopy):
         super().__init__(program, home, DATA)
 
 
-# ------------------------------------------------------------------ what one step writes
-class Entry:
-    """The rows one step adds and changes, written together or not at all."""
-
-    def __init__(self, shop, day):
-        self.shop, self.day, self.rows, self.changes, self.said = shop, day, defaultdict(list), [], []
-        shop.entry = self       # what the last step wrote, for whoever wants to show it
-        self.numbers = {}
-
-    def add(self, table, **row):
-        columns = T[table]["cols"]
-        if wrong := set(row) - {c[0] for c in columns}:
-            raise KeyError(f"{table} has no {wrong}")
-        if missing := [c[0] for c in columns if not c[2] and row.get(c[0]) is None]:
-            raise ValueError(f"{table} needs {missing}")
-        self.rows[table].append([row.get(c[0]) for c in columns])
-
-    def change(self, table, values, where, rows=1):
-        self.changes.append((f"UPDATE {table} SET {', '.join(f'{k} = {v}' for k, v in values.items())} WHERE {where}", rows))
-
-    def number(self, table, column, low, high=None, width=10):
-        """The next free number of a series: one after the highest in use."""
-        key = (table, column, low)
-        if key not in self.numbers:
-            top = self.shop.ask(f"SELECT MAX({column}) FROM {table} WHERE {column} >= '{low:0{width}d}'"
-                                + (f" AND {column} <= '{high:0{width}d}'" if high else ""))
-            self.numbers[key] = int(top[0][0]) if top and top[0][0] else low - 1
-        self.numbers[key] += 1
-        return f"{self.numbers[key]:0{width}d}"
-
-    def enter(self, kind, series, source, lines, number=None):
-        """One entry in the books. A plus is a debit, a minus a credit, and the lines add up to zero."""
-        if round(sum(line["amt"] for line in lines), 2):
-            raise ValueError(f"the entry {kind} does not add up to zero: {lines}")
-        number = number or self.number("ENTRIES", "ENTRY", series, series + 99_999_999)
-        self.add("ENTRIES", ENTRY=number, DAY=d(self.day), KIND=kind, SOURCE=source, MADE_BY="ORFLOOP")
-        for i, line in enumerate(lines, 1):
-            line = dict(line)
-            self.add("ENTRY_LINES", ENTRY=number, LINE=i, AMOUNT=money(line.pop("amt")), ACCOUNT=line.pop("acct"), **line)
-        return number
-
-    def settle(self, by, items):
-        """Mark lines of entries as settled. Lines of this same entry are changed before they are written."""
-        where = {c[0]: i for i, c in enumerate(T["ENTRY_LINES"]["cols"])}
-        for number, line in items:
-            mine = [r for r in self.rows["ENTRY_LINES"] if (r[where["ENTRY"]], r[where["LINE"]]) == (number, line)]
-            if mine:
-                mine[0][where["SETTLED_BY"]] = by
-            else:
-                self.change("ENTRY_LINES", {"SETTLED_BY": literal(by)}, f"ENTRY = '{number}' AND LINE = {line} AND SETTLED_BY IS NULL")
-
-    def move(self, kind, plant, goods, sign, number=None, first=1, **links):
-        """Goods onto the shelf (+1) or off it (-1): [(part, quantity)]. Returns the document and each line's value."""
-        number, values = number or self.number("MOVES", "MOVE", 4900000001, 4999999999), []
-        for i, (part, qty) in enumerate(goods):
-            p = self.shop.part(part, plant)
-            if sign < 0 and p["shelf"] < qty - 0.0005:
-                raise Refused(f"{p['text']}: {qty:g} {p['unit']} needed and {p['shelf']:g} on the shelf")
-            values.append(money(qty * p["cost"]))
-            self.add("MOVES", MOVE=number, LINE=first + i, DAY=d(self.day), KIND=kind, PART=part, PLANT=plant, PLACE=p["place"],
-                     QTY=sign * qty, VALUE=sign * values[-1], **{k: v[i] if isinstance(v, list) else v for k, v in links.items()})
-            self.change("STOCK", {"ON_HAND": f"ON_HAND {'+' if sign > 0 else '-'} {qty!r}"}, f"PART = '{part}' AND PLANT = '{plant}'")
-        return number, values
-
-    def write(self):
-        statements = []
-        for table, rows in self.rows.items():
-            columns = ", ".join(c[0] for c in T[table]["cols"])
-            for i in range(0, len(rows), 8):
-                some = rows[i:i + 8]
-                values = ", ".join("(" + ", ".join(map(literal, r)) + ")" for r in some)
-                statements.append((f"INSERT INTO {table} ({columns}) VALUES {values}", len(some)))
-        self.shop.data.write(statements + self.changes)
-        self.said.append("wrote " + ", ".join(f"{t} {len(r)}" for t, r in self.rows.items())
-                         + (f"; changed {len(self.changes)} more rows" if self.changes else ""))
-        return self.said
-
-
 # ------------------------------------------------------------------ the steps
-class Shop:
-    def __init__(self, data):
-        self.data, self.ask = data, data.ask
-
-    def today(self, wanted=None):
-        """The day a step is dated. Never before the last day in the books, nor in days whose hours are already paid."""
-        last = max(as_day(self.ask(f"SELECT MAX({c}) FROM {t}")[0][0]) for t, c in (("ENTRIES", "DAY"), ("ORDERS", "DAY")))
-        paid = as_day(self.ask("SELECT MAX(LAST_DAY) FROM PAYRUNS")[0][0])
-        first = CAL.on_or_after(max(last, paid + dt.timedelta(days=1)))
-        if wanted is None:
-            return first
-        if wanted < first:
-            raise Refused(f"The books are closed before {first}, so nothing can be dated {wanted}")
-        if CAL.on_or_after(wanted) != wanted:
-            raise Refused(f"The shop is closed on {wanted}")
-        return wanted
-
-    def part(self, m, plant):
-        (kind, unit, text), = self.ask(f"SELECT KIND, UNIT, NAME FROM PARTS WHERE PART = '{m}'")
-        shelf = self.ask(f"SELECT PLACE, ON_HAND, COST, COST_PER FROM STOCK WHERE PART = '{m}' AND PLANT = '{plant}'")
-        if not shelf:
-            raise Refused(f"{text} is not kept in plant {plant}")
-        place, on_hand, cost, per = shelf[0]
-        return dict(text=text, unit=unit, place=place, shelf=float(on_hand), cost=float(cost) / float(per), stock=co.STOCK_ACCOUNT[kind])
+class Shop(office.Office):
+    """The kit's steps (buying, bills, runs) with the ones only a boat has: an order, its deposit, delivery and invoice."""
+    co, T, cal, made_by, may_not_check, traveler = co, T, CAL, "ORFLOOP", orf_people.MAY_NOT_CHECK, TRAVELER
 
     def order(self, number):
         key = f"{int(number):010d}"
@@ -193,19 +94,6 @@ class Shop:
         return dict(key=key, customer=customer, net=net, wanted=as_day(wanted), lines=sorted(lines, key=lambda x: x["line"]),
                     deposit=money_in[0] if money_in else None, runs=[[*r[:3], int(r[3])] for r in sorted(runs)], sent=sent[0][0] if sent else None,
                     invoice=billed[0][0] if billed else None)
-
-    def steps(self, run):
-        """A traveler's steps, each with its Erg: (step, erg, work, planned minutes, makes, report, cost center, kind)."""
-        rows = self.ask("SELECT s.STEP, b.ERG, b.WORK, b.MINUTES, b.MAKES, s.REPORT, e.COSTCENTER, e.KIND FROM RUN_STEPS AS s JOIN RUNS AS r "
-                        "ON r.RUN = s.RUN JOIN BOM_STEPS AS b ON b.BOM = r.BOM AND b.STEP = s.STEP JOIN ERGS AS e ON e.ERG = b.ERG "
-                        f"WHERE s.RUN = '{run}'")
-        return sorted(([int(r[0]), r[1], r[2], float(r[3]), r[4], r[5], r[6], r[7]] for r in rows))
-
-    def still_needed(self, run):
-        """What a traveler has not taken yet: (part, quantity, step)."""
-        used = {p: -float(q) for p, q in self.ask(f"SELECT PART, SUM(QTY) FROM MOVES WHERE RUN = '{run}' AND KIND = 'USED' GROUP BY PART")}
-        rows = self.ask(f"SELECT PART, QTY, STEP FROM RUN_PARTS WHERE RUN = '{run}'")
-        return [(p, left, int(step)) for p, q, step in rows if (left := round(float(q) - used.get(p, 0.0), 3)) > 0.0005]
 
     # ---- one method for each step of the loop. Each returns what it did, in words.
     def take_order(self, day, part, customer=None, wanted=None, with_it=(), outlet=None):
@@ -301,30 +189,6 @@ class Shop:
                     + (f", but taking the ones marked TIGHT leaves another {TRAVELER} short" if tight else ""))
         return said
 
-    def receive(self, day, number):
-        """A purchase arrives, whole: onto the shelf at planned cost, owed to the supplier at the price agreed."""
-        lines = sorted(self.ask("SELECT l.LINE, l.PART, h.PLANT, l.QTY, l.PRICE, l.PRICE_PER, h.ORDERED FROM PURCH_LINES AS l "
-                                f"JOIN PURCHASES AS h ON h.PURCHASE = l.PURCHASE WHERE l.PURCHASE = '{number}'"), key=lambda x: int(x[0]))
-        if not lines:
-            raise Refused(f"There is no purchase {number}")
-        if not lines[0][6]:
-            raise Refused("The shop asked for it, but it is not ordered yet")
-        if self.ask(f"SELECT MOVE FROM MOVES WHERE PURCHASE = '{number}'"):
-            raise Refused("It already arrived")
-        e, entry, plant = Entry(self, day), [], lines[0][2]
-        moved, values = e.move("BOUGHT", plant, [(x[1], float(x[3])) for x in lines], +1, PURCHASE=number,
-                               PURCH_LINE=[int(x[0]) for x in lines])
-        for (item, part, _w, qty, price, per, _o), value in zip(lines, values):
-            p, qty = self.part(part, plant), float(qty)
-            price = money(qty * float(price) / float(per))
-            ref = dict(PART=part, PLANT=plant, PURCHASE=number, PURCH_LINE=int(item))
-            entry += [dict(acct=p["stock"], amt=value, QTY=qty, **ref), dict(acct=NOT_BILLED_YET, amt=-price, **ref)]
-            if off := round(price - value, 2):
-                entry.append(dict(acct=OFF_PRICE, amt=off, **ref))
-            e.said.append(f"{qty:g} {p['unit']} of {p['text']} on the shelf")
-        e.enter("MOVE", 5000000001, moved, entry)
-        return e.write()
-
     def open_traveler(self, day, number):
         o = self.order(number)
         if o["runs"]:
@@ -336,23 +200,6 @@ class Shop:
             for _ in range(round(line["qty"])):
                 self.start_run(e, day, line["part"], line["plant"], 1.0, SALESORDER=o["key"], ORDERLINE=line["line"])
         return e.write()
-
-    def start_run(self, e, day, part, plant, qty, **order):
-        """A traveler: the recipe's steps, still to do, and the parts it will take. order: the line it is made for."""
-        bom = [b for b in self.ask(f"SELECT BOM, VERSION, FROM_DAY FROM BOMS WHERE PART = '{part}' AND PLANT = '{plant}'") if as_day(b[2]) <= day]
-        if not bom:
-            raise Refused(f"There is no recipe for {part} in plant {plant}")
-        bom, version, _from = max(bom, key=lambda b: int(b[1]))
-        parts = self.ask(f"SELECT LINE, PART, QTY, OFFCUT, STEP FROM BOM_LINES WHERE BOM = '{bom}'")
-        steps = self.ask(f"SELECT STEP, ERG FROM BOM_STEPS WHERE BOM = '{bom}'")
-        run = e.number("RUNS", "RUN", 1000001, width=12)
-        e.add("RUNS", RUN=run, BOM=bom, QTY=float(qty), OPENED=d(day), START_DAY=d(day), DUE_DAY=d(CAL.add(day, co.MADE[part][3])), **order)
-        for n, _erg in steps:
-            e.add("RUN_STEPS", RUN=run, STEP=int(n))
-        for n, p, q, offcut, step in parts:
-            e.add("RUN_PARTS", RUN=run, LINE=int(n), PART=p, QTY=round(float(q) * (1 + float(offcut) / 100) * qty, 3), STEP=int(step))
-        e.said.append(f"{TRAVELER.capitalize()} {int(run)}, from recipe {bom} version {version}: "
-                      + " -> ".join(erg for _n, erg in sorted(steps, key=lambda s: int(s[0]))))
 
     def work(self, day, number, minutes=None, person=None):
         """The next step of the order's first unfinished traveler: parts in, hours reported, and at the last one, the boat."""
@@ -367,82 +214,6 @@ class Shop:
             raise Refused("Every step is done")
         line = next(x for x in o["lines"] if x["line"] == _line)
         return self.work_on(day, run, line["part"], line["plant"], float(qty), todo, minutes, person)
-
-    def work_on(self, day, run, part, plant, qty, todo, minutes=None, person=None):
-        """The first of a traveler's steps that are left, todo."""
-        step, erg, text, planned, makes, _report, cost_center, kind = todo[0]
-        minutes = float(planned * qty if minutes is None else minutes)
-        if minutes <= 0:
-            raise Refused("A step takes more than zero minutes")
-        person, name = self.builder(day, run, plant, kind, cost_center, person)
-        e, ref = Entry(self, day), dict(RUN=run)
-        goods = [(p, q) for p, q, at in self.still_needed(run) if at == step]
-        cost = 0.0
-        if goods:
-            number, values = e.move("USED", plant, goods, -1, RUN=run)
-            lines = []
-            for (p, q), v in zip(goods, values):
-                lines += [dict(acct=PARTS_USED, amt=v, PART=p, PLANT=plant, QTY=q, **ref),
-                          dict(acct=self.part(p, plant)["stock"], amt=-v, PART=p, PLANT=plant, QTY=-q)]
-            e.enter("MOVE", 5000000001, number, lines)
-            cost += sum(values)
-        report, labor = e.number("RUN_STEPS", "REPORT", 1), money(minutes / 60 * co.LABOR_RATE)
-        e.change("RUN_STEPS", {"DONE_DAY": literal(d(day)), "MINUTES": literal(minutes), "GOOD": literal(qty), "SCRAP": "0.0",
-                               "REPORT": literal(report)}, f"RUN = '{run}' AND STEP = {step} AND REPORT IS NULL")
-        e.add("RUN_CREW", RUN=run, STEP=step, PERSON=person)
-        e.enter("HOURS", 200000001, report, [dict(acct=HOURS_USED, amt=labor, PLANT=plant, **ref),
-                                                    dict(acct=HOURS_USED, amt=-labor, PLANT=plant, COSTCENTER=cost_center)])
-        cost += labor
-        e.said.append(f"{erg}: {text.lower()}, by {name}, labor {minutes / 60:.3g} h. "
-                      + (f"Took in ${cost - labor:,.2f} of parts" if goods else "Took in no parts") + f". Hands on: {makes[0].lower() + makes[1:]}")
-        if len(todo) == 1:
-            self.finish(e, day, run, part, plant, qty, cost)
-        return e.write()
-
-    def builder(self, day, run, plant, kind, cost_center, person=None):
-        """Who does a step: works in that plant, is trained for that kind of Erg, and never checks their own work."""
-        able = {p: (name, home) for p, name, home, at, last, signed in self.ask(
-            "SELECT p.PERSON, p.NAME, p.COSTCENTER, p.PLANT, p.LAST_DAY, k.SIGNED_OFF FROM PEOPLE AS p JOIN SKILLS AS k "
-            f"ON k.PERSON = p.PERSON WHERE k.KIND = '{kind}'")
-            if at == plant and as_day(signed) <= day and (last is None or as_day(last) >= day)}
-        if kind == "CHECK":
-            own = {p for p, k in self.ask("SELECT c.PERSON, e.KIND FROM RUN_CREW AS c JOIN RUNS AS r ON r.RUN = c.RUN JOIN BOM_STEPS AS b "
-                                          f"ON b.BOM = r.BOM AND b.STEP = c.STEP JOIN ERGS AS e ON e.ERG = b.ERG WHERE c.RUN = '{run}'")
-                   if k in ("WELD", "FIT")}
-            if person in own:
-                raise Refused("Nobody checks their own work")
-            able = {p: v for p, v in able.items() if p not in own}
-        if person and person not in able:
-            raise Refused(f"{person} does not work here, or is not trained for this step")
-        if not able:
-            raise Refused("Nobody here is trained for this step")
-        person = person or min(able, key=lambda p: (able[p][1] != cost_center, p))      # the Erg's own people first
-        return person, able[person][0]
-
-    def finish(self, e, day, run, part, plant, qty, cost):
-        """The last step: the boat goes on the shelf at its planned cost, the difference is booked, and it gets its hull number."""
-        ref = dict(RUN=run)
-        before = self.ask(f"SELECT SUM(AMOUNT) FROM ENTRY_LINES WHERE RUN = '{run}' AND ACCOUNT IN ('{PARTS_USED}', '{HOURS_USED}')")[0][0]
-        cost += float(before or 0)
-        number, (value,) = e.move("BUILT", plant, [(part, qty)], +1, RUN=run)
-        e.enter("MOVE", 5000000001, number, [
-            dict(acct=self.part(part, plant)["stock"], amt=value, PART=part, PLANT=plant, QTY=qty, **ref),
-            dict(acct=OUTPUT, amt=-value, PART=part, PLANT=plant, QTY=-qty, **ref)])
-        off = round(money(cost) - value, 2)
-        if off:
-            e.enter("OFFPLAN", 100000001, run, [dict(acct=OFF_PLAN, amt=off, PART=part, PLANT=plant, **ref),
-                                                     dict(acct=OUTPUT, amt=-off, PART=part, PLANT=plant, **ref)])
-        waiting = float(self.ask(f"SELECT SUM(AMOUNT) FROM ENTRY_LINES WHERE RUN = '{run}' AND ACCOUNT = '{UNFINISHED}'")[0][0] or 0)
-        if waiting:     # it was open at a month end, and stood on the books as an unfinished boat
-            e.enter("UNFINISHED", 100000001, run, [dict(acct=UNFINISHED, amt=-waiting, PART=part, PLANT=plant, **ref),
-                                                    dict(acct=UNFINISHED_MOVED, amt=waiting, PART=part, PLANT=plant, **ref)])
-        if part not in co.BOATS:        # a hull, a seat or a kit, made for the shelf
-            e.said.append(f"Finished: {qty:g} on the shelf. It cost ${cost:,.2f}, planned ${value:,.2f}")
-            return
-        serial = int(self.ask("SELECT MAX(HULL) FROM HULLS")[0][0][3:8]) + 1
-        hull = co.serial_number(serial, day)
-        e.add("HULLS", HULL=hull, RUN=run)
-        e.said.append(f"Finished: hull number {hull}. It cost ${cost:,.2f}, planned ${value:,.2f}")
 
     def deliver(self, day, number):
         o = self.order(number)
@@ -463,6 +234,14 @@ class Shop:
                 e.said.append(f"Hull {', '.join(hulls)} is with its customer. It left on move {int(moved)}")
         e.enter("MOVE", 5000000001, moved, entry)
         return e.write()
+
+    def what_came_out(self, e, day, run, out):
+        """A boat gets its hull number. A hull, a seat or a kit is made for the shelf."""
+        if out[0][0] not in co.BOATS:
+            return super().what_came_out(e, day, run, out)
+        hull = co.serial_number(int(self.ask("SELECT MAX(HULL) FROM HULLS")[0][0][3:8]) + 1, day)
+        e.add("HULLS", HULL=hull, RUN=run)
+        return f"hull number {hull}"
 
     def hulls(self, run):
         return [r[0] for r in self.ask(f"SELECT HULL FROM HULLS WHERE RUN = '{run}'")]
@@ -502,15 +281,7 @@ class Shop:
         o = self.order(number)
         if not o["invoice"]:
             raise Refused("There is no invoice yet")
-        due = self.ask(f"SELECT ENTRY, LINE, AMOUNT FROM ENTRY_LINES WHERE SALESORDER = '{o['key']}' AND ACCOUNT = '{OWED_TO_US}' "
-                       "AND SETTLED_BY IS NULL")
-        if not due:
-            raise Refused("It is already paid")
-        rest = money(sum(float(r[2]) for r in due))
-        e = Entry(self, day)
-        paid = e.enter("RECEIVED", 1400000001, None, [dict(acct=CASH, amt=rest),
-                                                        dict(acct=OWED_TO_US, amt=-rest, SALESORDER=o["key"])])
-        e.settle(paid, [(r[0], int(r[1])) for r in due] + [(paid, 2)])
+        e, rest = self.take_payment(day, o["key"])
         e.said.append(f"${rest:,.2f} in the bank. The customer owes nothing")
         return e.write()
 

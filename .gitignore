@@ -88,6 +88,10 @@ DartConfiguration.tcl
 /dottalkpp/data/systems/oregon_rain_forest/app/data.old-*/
 # made by app/tables/make.py from the year's generator
 /dottalkpp/data/systems/oregon_rain_forest/app/feed/
+/dottalkpp/data/systems/long_tom_creamery/app/data/
+/dottalkpp/data/systems/long_tom_creamery/app/client/
+/dottalkpp/data/systems/long_tom_creamery/app/data.old-*/
+/dottalkpp/data/systems/long_tom_creamery/app/feed/
 /dottalkpp/data/systems/s4style_erp/app/data/
 /dottalkpp/data/systems/s4style_erp/app/client/
 /dottalkpp/data/systems/s4style_erp/app/data.old-*/

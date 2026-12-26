@@ -16,7 +16,8 @@ for the student app: `systems/student_app/README.md`.
 
 One row has the boat company in it (`boats`): input forms that take an order, build a
 boat, send its invoice and take the payment, and reports. See "Input forms that do a
-step" below and `systems/oregon_rain_forest/app/README.md`.
+step" below and `systems/oregon_rain_forest/app/README.md`. Another has the yogurt creamery
+(`creamery`), made with the same shared parts: `systems/long_tom_creamery/app/README.md`.
 
 | Column | Cascade | Student app | Students (FoxPro form) |
 | --- | --- | --- | --- |

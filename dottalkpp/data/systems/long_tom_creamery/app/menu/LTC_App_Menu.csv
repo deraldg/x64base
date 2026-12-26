@@ -1,0 +1,67 @@
+Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
+1,0,10,&File,,,,
+101,1,10,&Print this list,Ctrl+P,file.print_list,,"Opens the list on screen in your browser, to print"
+102,1,20,-,,,,
+103,1,30,&Commit edits,Ctrl+S,row.commit,,Write the changes you made in this list
+104,1,40,&Roll back edits,,row.rollback,,Drop the changes you made in this list
+105,1,50,-,,,,
+106,1,60,&Open table...,Ctrl+O,file.open_table,,Open any table of the company
+107,1,70,-,,,,
+108,1,80,E&xit,Alt+F4,file.exit,,Close the app
+2,0,20,&Edit,,,,
+201,2,10,&Copy row,Ctrl+C,edit.copy,,Copy the selected row to the clipboard
+202,2,20,&Edit value...,,row.edit,,Change one value in the selected row (F2)
+3,0,30,&Make,,,,
+301,3,10,Take the milk in...,Ctrl+M,work.form,MILK,"A farm's milk goes into the tank as a batch of its own, so that any tub can be traced back to it. We owe the farm for it"
+302,3,20,Start a vat...,,work.form,VAT,Opens a vat sheet: a copy of the recipe for a whole vat. Nothing is taken off the shelf until its first step is done.
+303,3,30,Do the next step...,Ctrl+W,work.form,WORK,"Takes what the step needs, the oldest batch first, and books the hours. The last step puts the tubs in the cold room and"
+304,3,40,-,,,,
+305,3,50,Write the lab answer...,Ctrl+L,work.form,LAB,"Until the lab has passed a batch, nothing of it may leave. A batch that failed is thrown out at once."
+306,3,60,Throw out what is too old...,,work.form,THROW,Everything past its last good day leaves the tank and the cold room. Try it first to see what that is.
+307,3,70,Follow one bad tub...,,work.form,RECALL,"From the number on a tub back to the milk, and on to every store that has something made from that milk. Changes nothing"
+308,3,80,-,,,,
+309,3,90,Print a vat sheet...,,work.form,SHEET,The paper that hangs on the vat. Opens in your browser. Changes nothing.
+4,0,40,&Stores,,,,
+401,4,10,New order...,Ctrl+N,work.form,NEWORDER,"For their standing order, pick only the store. The credit check is done here: over what we agreed, the order waits."
+402,4,20,Load the truck...,,work.form,LOAD,"Whole cases of what may leave, the oldest batch first. What is not there is dropped from the order."
+403,4,30,Send the invoice...,,work.form,INVOICE,"For what was sent, not for what was ordered. The invoice opens in your browser, to print."
+404,4,40,Take the payment...,,work.form,COLLECT,"What is left on the invoice, less credits, goes into the bank."
+405,4,50,-,,,,
+406,4,60,Credit for expired tubs...,,work.form,CREDIT,A store has four weeks to sell a tub. What expired on its shelf comes off the oldest invoice it has not paid.
+407,4,70,-,,,,
+408,4,80,Print an invoice...,,work.form,PAPER,"Opens the invoice in your browser, to print. Changes nothing."
+5,0,50,&Buy,,,,
+501,5,10,Order supplies...,,work.form,BUY,"Culture, tubs, lids, honey and berries, at the price each supplier offers. Milk comes by itself."
+502,5,20,Supplies arrived...,,work.form,ARRIVED,"The whole purchase goes on the shelf. We owe the supplier for it, though the bill comes later."
+503,5,30,-,,,,
+504,5,40,The bill came...,,work.form,BILL,"For what arrived, at the price agreed."
+505,5,50,Pay a bill...,,work.form,PAYBILL,The money leaves the bank.
+6,0,60,&Go to,,,,
+601,6,10,Today,Ctrl+1,open.screen,TODAY,"Everything that waits for somebody, the oldest first. Pick a line, then press the button for it"
+602,6,20,Milk and vats,Ctrl+2,open.screen,MILKVATS,
+603,6,30,Cold room,Ctrl+3,open.screen,COLDROOM,
+604,6,40,Stores,Ctrl+4,open.screen,STORES,
+605,6,50,Buying,Ctrl+5,open.screen,BUYING,
+606,6,60,The books,Ctrl+6,open.screen,BOOKS,
+607,6,70,People,Ctrl+7,open.screen,PEOPLE,
+608,6,80,Reports,Ctrl+8,open.screen,REPORTS,
+7,0,70,&Reports,,,,
+701,7,10,Sales by product,,open.screen,RP_SALES,"Sales by product: what each brought in, and what it cost to make"
+702,7,20,Profit and loss,,open.screen,RP_PROFIT,"Profit and loss: what came in, what it cost, and what is left. What waits in a vat counts as a cost until it is finished"
+703,7,30,What we own and owe,,open.screen,RP_OWNS,What we own and what we owe
+704,7,40,Cash by month,,open.screen,RP_CASH,"Money in the bank, month by month"
+705,7,50,Milk by month,,open.screen,RP_MILK,"Milk, month by month: what came, what went into vats, what was thrown out"
+706,7,60,Farms,,open.screen,RP_FARMS,The farms: what each brought and what we owe for it
+707,7,70,Thrown out,,open.screen,RP_THROWN,"What was thrown out: too old, or failed at the lab"
+708,7,80,Lab results,,open.screen,RP_LAB,What the lab said about each product
+709,7,90,Who got too little,,open.screen,RP_SHORT,Stores that got less than they asked for
+710,7,100,Who owes us,,open.screen,RP_THEY_OWE,"Stores that owe us, the one to pay first at the top"
+711,7,110,Whom we owe,,open.screen,RP_WE_OWE,Suppliers' bills we have not paid
+712,7,120,Hours by Erg,,open.screen,RP_ERGS,Hours at each Erg: planned and reported
+8,0,80,&View,,,,
+801,8,10,&Larger text,Ctrl+=,view.text_larger,,Make the letters larger
+802,8,20,&Smaller text,Ctrl+-,view.text_smaller,,Make the letters smaller
+803,8,30,&Normal text size,Ctrl+0,view.text_normal,,Back to the computer's own size
+9,0,90,He&lp,,,,
+901,9,10,About this &menu,,help.menu,,Where this menu is kept and how to change it
+902,9,20,&About this app,,help.about,,"What this app is, and the version of the engine"
