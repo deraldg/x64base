@@ -1316,6 +1316,28 @@ The text also said why yogurt runs short on a full shelf before anybody had look
 
 **Credit.** Derald: the creamery, its name, the Erg and the plain table names. Claude (Anthropic): the sheets, their words and the scripts.
 
+## 48. Long Tom Creamery: the PSAP screens (2026-12-26)
+
+**Asked.** The last piece of step 8 of the plan.
+
+**What it is.** `screens/index.html`, opened from disk. A dial moves the whole creamery through 2025. Six screens: the creamery cut open, all batches, one batch, the stores, the money and the crew.
+
+**Decided, and why.** Claude decided these.
+
+- *The cold room is a calendar.* A batch stands where its age puts it, made at the left, last good day at the door. Each day it takes one step. This company lives or dies by what gets old, and here you can watch it.
+- *Flat, not 3D like the boats.* A boat is worth walking around. A tub is not. What matters is how many there are and how old they are, and that reads best from the side.
+- *Any batch can be recalled, on any day.* The page draws what has left by then and what can still be stopped. On April 10, when the lab says no to batch 260, 3,228 tubs and cups from the same milk are already out.
+- *Pay stays private, and a day off has no reason beside it,* as on the boats' screens.
+- *The reading of the year moved into the kit:* `screens.py`. The boats' data is the same, letter for letter. In their `models.js` only the fingerprint of the code changed.
+
+**What went wrong.** The first page wrote "-0 sent" for a batch that had not left. A stack could only be clicked on its boxes, not between them. White letters on honey yellow, and on every color in the dark, were hard to read.
+
+**Tested (Linux, Chromium).** For all 497 batches that came out of a vat, the page and `ltc_recall.py` name the same sister batches, customers and amounts. What stores owe and what is on the shelf are compared with the books each time the data is written. The Today screen was drawn for all 365 days and the others for every seventh, without an error; at 390, 768 and 1,440 pixels nothing is wider than the window. The boats' five screens were opened again. **Not run on Windows, or in another browser.**
+
+**Left open.** Supplies such as tubs and berries are not on the screens. Both companies' pages have their own code for the dial and the search.
+
+**Credit.** Derald: the creamery, its name and PSAP. Claude (Anthropic): the design, the words and the code.
+
 ## Next
 
 All steps of the plan are in the data now. The six boats, the loop, the app and the forecast still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and

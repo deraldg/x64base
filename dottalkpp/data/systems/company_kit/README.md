@@ -144,4 +144,12 @@ A company brings `catalog/catalog.yaml`, `catalog/catalog.css`, the models in `c
 
 A company brings its own sheets, a place for every table, and its colors and letters (`ltc_diagrams.py`, `orf_diagrams.py`). A table without a place stops the script, and so does a link that no row uses, unless the company lists it as unused.
 
+## Screens in a browser
+
+| File | What is in it |
+|---|---|
+| `screens.py` | Reads a year with days as numbers (shelf, purchases, books, Ergs, people without their pay), writes it as a script a page can open from disk, checks if it is out of date, and puts everything in one file to send |
+
+A company brings its own `screens/` folder: the page, its style and what it draws. The two companies' pages share an idea, a day dial that moves everything, but no code yet.
+
 Still in the boat folder: the running loop that takes one boat to its payment, the build sheets, and the questions asked of both x64base and SQLite.

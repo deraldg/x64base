@@ -13,13 +13,9 @@ because it compares a fingerprint of the catalog's drawing code and of this file
 """
 from __future__ import annotations
 
-import argparse
 import base64
-import datetime as dt
 import hashlib
 import json
-import re
-import sqlite3
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -28,6 +24,8 @@ BUNDLE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BUNDLE / "scripts"))
 sys.path.insert(0, str(BUNDLE / "catalog"))
 sys.path.insert(0, str(BUNDLE.parent))
+from company_kit import Problem, screens as kit  # noqa: E402
+from company_kit.screens import num, short  # noqa: E402
 import orf_books as books  # noqa: E402
 
 SCREENS = BUNDLE / "screens"
@@ -47,34 +45,10 @@ CREATE TEMP VIEW v_invoices AS SELECT l.SALESORDER AS id, e.DAY AS day, l.AMOUNT
 """
 
 
-class Problem(Exception):
-    pass
-
-
 # -- the year ---------------------------------------------------------------------------------------------------------
 def year_data(path):
-    if not Path(path).exists():
-        raise Problem(f"{path} was not found. Generate the year first: scripts/run_orf.ps1 -SkipBuild")
-    ledger = books.Books(path)
-    db = ledger.conn
-    db.row_factory = sqlite3.Row
-    db.executescript(VIEWS)
-    year = int(ledger.year)
-    zero = dt.date(year, 1, 1)
-
-    def day(text):
-        """Days after January 1; earlier dates are minus, no date is None."""
-        return None if not text else (dt.date.fromisoformat(text) - zero).days
-
-    def short(key):
-        return int(key.lstrip("0") or 0)
-
-    def rows(sql):
-        return [dict(r) for r in db.execute(sql)]
-
-    def num(x):
-        return int(x) if x == int(x) else round(x, 2)
-
+    y = kit.Year(books.Books(path), VIEWS)
+    day, rows = y.day, y.rows
     parts = {r["PART"]: dict(name=r["NAME"], kind=r["KIND"], family=r["FAMILY"], unit=r["UNIT"], lb=num(r["WEIGHT"])) for r in rows("SELECT * FROM PARTS")}
     customers = {r["customer"]: r for r in rows("SELECT * FROM v_customers")}
     lines, shipped, deposits, invoices = defaultdict(list), {}, {}, {}
@@ -129,57 +103,7 @@ def year_data(path):
         if len(set(on[k].values())) > 1:        # its steps were reported one by one, not all on the last day
             runs[-1]["on"] = [on[k].get(i) for i in range(1, n + 1)]
 
-    # the shelf: what each day changed, for each part in each plant
-    changed, used = defaultdict(lambda: defaultdict(float)), defaultdict(lambda: defaultdict(float))
-    for r in rows("SELECT PART, PLANT, DAY, KIND, SUM(QTY) AS q FROM MOVES GROUP BY PART, PLANT, DAY, KIND"):
-        key, d = r["PART"] + "/" + r["PLANT"], day(r["DAY"])
-        changed[key][d] += r["q"]
-        if r["q"] < 0:
-            used[key][d] -= r["q"]
-    shelf = {}
-    for r in rows("SELECT * FROM STOCK ORDER BY PLANT, PART"):
-        key = r["PART"] + "/" + r["PLANT"]
-        total = sum(changed[key].values())
-        if abs(total - r["ON_HAND"]) > 0.001:
-            raise Problem(f"{key}: the moves add up to {total}, the shelf says {r['ON_HAND']}")
-        shelf[key] = dict(source=r["SOURCE"], keep=r["KEEP_MIN"], cost=round(r["COST"] / r["COST_PER"], 4),
-                          moves=[[d, num(round(q, 3))] for d, q in sorted(changed[key].items()) if abs(q) > 1e-9],
-                          out=[[d, num(round(q, 3))] for d, q in sorted(used[key].items()) if q > 1e-9])
-
-    arrived = {(r["PURCHASE"], r["PURCH_LINE"]): day(r["d"]) for r in rows("SELECT PURCHASE, PURCH_LINE, MAX(DAY) AS d FROM MOVES WHERE KIND = 'BOUGHT' GROUP BY 1, 2")}
-    supplier = {r["SUPPLIER"]: r["NAME"] for r in rows("SELECT * FROM SUPPLIERS")}
-    bought = defaultdict(list)
-    for r in rows("SELECT * FROM PURCH_LINES ORDER BY PURCHASE, LINE"):
-        bought[r["PURCHASE"]].append([r["PART"], num(r["QTY"]), arrived.get((r["PURCHASE"], r["LINE"]))])
-    purchases = [dict(id=int(r["PURCHASE"]), supplier=supplier[r["SUPPLIER"]], plant=r["PLANT"], ordered=day(r["ORDERED"]), due=day(r["DUE"]), lines=bought[r["PURCHASE"]])
-                 for r in rows("SELECT * FROM PURCHASES ORDER BY PURCHASE")]
-
-    # the books: what each day changed, for each line of the statements, in cents
-    line_of = {a: name for name, (accounts, _s) in books.ALL_LINES.items() for a in accounts}
-    money = defaultdict(lambda: defaultdict(int))
-    for r in db.execute("SELECT day, account, SUM(cents) AS c FROM ledger GROUP BY day, account"):
-        name = line_of[r["account"]]
-        money[name][day(r["day"])] += books.ALL_LINES[name][1] * r["c"]
-    statement = {k: list(v) for k, v in dict(profit=books.PROFIT, income=books.INCOME, own=books.OWN, owe=books.OWE, owners=books.OWNERS).items()}
-    ledger_days = {name: [[d, c] for d, c in sorted(money[name].items()) if c] for group in statement.values() for name in group}
-
-    ergs = [dict(id=r["ERG"], name=r["NAME"].split(",")[0], plant=r["PLANT"], kind=r["KIND"], spots=r["SPOTS"], hours=num(r["HOURS"]), skill=r["SKILL"], tools=r["TOOLS"])
-            for r in rows("SELECT * FROM ERGS")]
-    skills = defaultdict(list)
-    for r in rows("SELECT * FROM SKILLS ORDER BY PERSON, KIND"):
-        skills[r["PERSON"]].append([r["KIND"], day(r["SIGNED_OFF"])])
-    # a day off is a day off: the screens do not say why
-    hours, off = defaultdict(lambda: defaultdict(float)), defaultdict(set)
-    for r in rows("SELECT PERSON, DAY, KIND, HOURS FROM TIMECARDS"):
-        if r["KIND"] in ("WORK", "EXTRA"):
-            hours[r["PERSON"]][day(r["DAY"])] += r["HOURS"]
-        else:
-            off[r["PERSON"]].add(day(r["DAY"]))
-    people = [dict(id=r["PERSON"], name=r["NAME"], job=r["JOB"], plant=r["PLANT"], first=day(r["FIRST_DAY"]), last=day(r["LAST_DAY"]), skills=skills[r["PERSON"]],
-                   hours=[[d, num(h)] for d, h in sorted(hours[r["PERSON"]].items())], off=sorted(off[r["PERSON"]]))
-              for r in rows("SELECT * FROM PEOPLE ORDER BY PERSON")]
-    return dict(year=year, days=(dt.date(year + 1, 1, 1) - zero).days, parts=parts, orders=orders, recipes=recipes, runs=runs, shelf=shelf,
-                purchases=purchases, books=dict(statement=statement, days=ledger_days), ergs=ergs, people=people)
+    return dict(year=y.year, days=y.days, parts=parts, orders=orders, recipes=recipes, runs=runs, shelf=y.shelf(), purchases=y.purchases(), books=y.books(), ergs=y.ergs(), people=y.people())
 
 
 # -- the models -------------------------------------------------------------------------------------------------------
@@ -333,54 +257,17 @@ def models():
 
 
 # -- files ------------------------------------------------------------------------------------------------------------
-def script(name, value, note):
-    head = f"// Generated by scripts/orf_screens.py from {note}. Do not edit. Status: review-needed.\n"
-    if name == "ORF":                                               # one record a line, so a change shows as a small change
-        body = ",\n".join(json.dumps(k) + ":" + (("[\n" if isinstance(v, list) else "{\n") + ",\n".join(
-            (json.dumps(x) + ":" if isinstance(v, dict) else "") + json.dumps(v[x] if isinstance(v, dict) else x, separators=(",", ":"), ensure_ascii=False) for x in v) +
-            ("\n]" if isinstance(v, list) else "\n}") if isinstance(v, (list, dict)) else json.dumps(v)) for k, v in value.items())
-        return f"{head}window.{name} = {{\n{body}\n}};\n"
-    return f"{head}window.{name} = {json.dumps(value, separators=(',', ':'))};\n"
+def old_models():
+    """The models are not drawn again for a check: models.js carries the fingerprint of the code that drew them."""
+    file = SCREENS / "models.js"
+    return [] if file.exists() and drawing_print() in file.read_text(encoding="utf-8")[:400] else ["models.js"]
 
 
-def single():
-    """The page with its style, scripts, fonts and pictures inside it."""
-    def data(path, kind):
-        return f"data:{kind};base64," + base64.b64encode((SCREENS / path).resolve().read_bytes()).decode()
-    page = (SCREENS / "index.html").read_text(encoding="utf-8")
-    css = re.sub(r'url\("(\.\./catalog/fonts/[^"]+)"\)', lambda m: f'url("{data(m[1], "font/woff2")}")', (SCREENS / "screens.css").read_text(encoding="utf-8"))
-    page = page.replace('<link rel="stylesheet" href="screens.css">', f"<style>\n{css}</style>")
-    pictures = {p.stem: data(p, "image/jpeg") for p in sorted((BUNDLE / "catalog" / "images").glob("*.jpg")) if p.stat().st_size < 120_000}
-    page = page.replace('<script src="data.js"></script>', f'<script>window.ORF_PICTURES = {json.dumps(pictures)};</script>\n<script src="data.js"></script>')
-    return re.sub(r'<script src="([a-z]+\.js)"></script>', lambda m: "<script>\n" + (SCREENS / m[1]).read_text(encoding="utf-8").replace("</script", "<\\/script") + "</script>", page)
-
-
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--db", default=DB)
-    ap.add_argument("--check", action="store_true")
-    ap.add_argument("--single", metavar="FILE")
-    a = ap.parse_args()
-    try:
-        made, mark = {"data.js": script("ORF", year_data(a.db), "the generated year")}, drawing_print()
-        if a.check:
-            stale = [] if (SCREENS / "data.js").exists() and (SCREENS / "data.js").read_text(encoding="utf-8") == made["data.js"] else ["data.js"]
-            if not (SCREENS / "models.js").exists() or mark not in (SCREENS / "models.js").read_text(encoding="utf-8")[:400]:
-                stale.append("models.js")
-            print("\n".join(f"screens/{n} is out of date: run orf_screens.py" for n in stale) or "screens: up to date")
-            return 1 if stale else 0
-        made["models.js"] = script("ORF_MODELS", models(), f"the catalog's models, {mark}")
-        for n, text in made.items():
-            (SCREENS / n).write_text(text, encoding="utf-8", newline="\n")
-            print(f"wrote screens/{n}, {len(text) // 1024} KB")
-        if a.single:
-            Path(a.single).write_text(single(), encoding="utf-8", newline="\n")
-            print("wrote", a.single)
-    except Problem as e:
-        print("STOP:", e)
-        return 1
-    return 0
+def pictures():
+    small = {p.stem: kit.data_url(p, "image/jpeg") for p in sorted((BUNDLE / "catalog" / "images").glob("*.jpg")) if p.stat().st_size < 120_000}
+    return f"<script>window.ORF_PICTURES = {json.dumps(small)};</script>\n"
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(kit.main(__doc__, DB, SCREENS, "orf_screens.py", lambda db: {"data.js": kit.script("ORF", year_data(db), "the generated year", "orf_screens.py")}, old_models,
+                      lambda: {"models.js": kit.script("ORF_MODELS", models(), f"the catalog's models, {drawing_print()}", "orf_screens.py", lines=False)}, pictures))
