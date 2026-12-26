@@ -167,7 +167,7 @@ void main() { vec4 a = uBack * vec4(vP, 1., 1.); vec3 d = normalize(a.xyz / a.w 
 
   // -- the shop: where each Erg is ------------------------------------------------------------------------------------
   const LAYOUT = {
-    1000: { side: -1, stops: [["CUT", 9.5], ["WELD", 12.5], ["CHECK", 8.5, "hull"], ["RACK", 11.5], ["SEAT", 7.5], ["COAT", 10], ["FIT", 21], ["CHECK", 9, "boat"]] },
+    1000: { side: -1, stops: [["CUT", 9.5], ["WELD", 12.5], ["CHECK", 8.5, "hull"], ["RACK", 11.5], ["SEAT", 7.5], ["WOOD", 10], ["COAT", 10], ["FIT", 17], ["CHECK", 9, "boat"]] },
     1100: { side: 1, stops: [["CUT", 10], ["WELD", 14], ["CHECK", 9, "hull"], ["RACK", 13], ["COAT", 11], ["FIT", 17], ["CHECK", 9, "boat"], ["TEST", 10]] },
   };
   const STOPS = [];
@@ -192,6 +192,7 @@ void main() { vec4 a = uBack * vec4(vP, 1., 1.); vec3 d = normalize(a.xyz / a.w 
       if (p.kind === "WELD") for (const yy of [y - 6.6, y + 6.6]) { for (const o of [-1, 1]) s.box(x + o * (w / 2 - .9), yy, DECK_Z, .24, .24, 4.3, STEEL); s.box(x, yy, DECK_Z + 4.3, w - 1.2, .28, .34, FLAG); }
       if (p.kind === "WELD") s.box(x - 1.5, y, DECK_Z + 4.58, .34, 13.4, .3, STEEL).box(x - 1.5, y + 1, DECK_Z + 4.0, .7, .7, .55, FLAG);
       if (p.kind === "SEAT") { s.box(x, back, DECK_Z, 5, 1.3, .95, PILE).box(x - 1.2, back, DECK_Z + .95, 1.1, .8, .3, GREEN).box(x + 1.1, back, DECK_Z + .95, .9, .8, .5, GREEN); }
+      if (p.kind === "WOOD") { for (let k = 0; k < 6; k++) s.box(x - 2.4, back - .1, DECK_Z + .1 + k * .13, 3.8, 1.3, .1, k % 2 ? HAT : PILE, .015 * (k % 3)); s.box(x + 2.2, back, DECK_Z, 1.1, 1.1, .95, STEEL).box(x + 2.2, back + .3, DECK_Z + .95, .25, .25, 1.3, GREEN).box(x + 2.0, back + .1, DECK_Z + 2.0, .8, .3, .5, GREEN); }
       if (p.kind === "COAT") { for (const o of [-1, 1]) for (const v of [-1, 1]) s.box(x + o * (w / 2 - .8), y + v * 6.4, DECK_Z, .14, .14, 3.6, STEEL); for (const v of [-1, 1]) s.box(x, y + v * 6.4, DECK_Z + 3.6, w - 1.4, .16, .16, STEEL); s.box(x, y + 6.45, DECK_Z + .02, w - 1.5, .06, 3.55, GREEN); }
       if (p.kind === "FIT") for (let k = 0; k < w / 4.6 - 1; k++) { const a = x - w / 2 + 2.6 + k * 4.6; s.box(a, back, DECK_Z, 2.2, .9, .95, k % 2 ? FLAG : GREEN).box(a, back + .3, DECK_Z + .95, 2.2, .1, .8, STEEL); }
       if (p.kind === "CHECK") s.box(x + 1.6, back, DECK_Z, 1.5, .8, 1.05, PILE).box(x - 1.4, back, DECK_Z, .1, .1, 2.3, STEEL).box(x - 1.4, back, DECK_Z + 1.7, 1.5, .08, .7, p.what === "hull" ? GREEN : FLAG);

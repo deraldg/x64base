@@ -1,23 +1,25 @@
 1:"$Sreact.fragment"
-2:I[87771,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js","/_next/static/chunks/3xuq_c5klwj32.js"],"Sidebar"]
-8:I[97367,["/_next/static/chunks/1bizqxt0j2t1t.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+2:I[87771,["/_next/static/chunks/36mt32xhcrfip.js","/_next/static/chunks/14mumt5_n0xhi.js","/_next/static/chunks/3xuq_c5klwj32.js"],"Sidebar"]
+8:I[97367,["/_next/static/chunks/36mt32xhcrfip.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
 9:"$Sreact.suspense"
-0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"className":"flex gap-8","children":[["$","$L2",null,{"groups":[{"label":"Getting Started","items":[{"label":"Overview","href":"/docs/getting-started/overview"},{"label":"Installation","href":"/docs/getting-started/installation"},{"label":"Quickstart","href":"/docs/getting-started/quickstart"},{"label":"Android (Termux)","href":"/docs/getting-started/android"},{"label":"User Manual","href":"/docs/getting-started/user-manual"},{"label":"FAQ","href":"/docs/getting-started/faq"}]},{"label":"x64base Engine","items":[{"label":"Architecture","href":"/docs/engine/architecture"},{"label":"Engine Specifications","href":"/docs/engine/specifications"},{"label":"Proven Capabilities","href":"/docs/engine/proven-capabilities"},{"label":"ACID and the Glass-Box Engine","href":"/docs/engine/acid-and-glass-box"},{"label":"Runtime Footprint","href":"/docs/engine/runtime-footprint"},{"label":"xBase Ecosystem Context","href":"/docs/engine/xbase-ecosystem-context"},{"label":"Ecosystem Feature Comparison","href":"/docs/engine/ecosystem-feature-comparison"},{"label":"x64 Capacity Math","href":"/docs/engine/x64-capacity-math"},{"label":"DBF Flavors and Index Defaults","href":"/docs/engine/dbf-flavors-and-indexes"},{"label":"DBF_64 Specification","href":"/docs/engine/dbf-64-specification"},{"label":"FPT64 Memo Format","href":"/docs/engine/fpt64-memo-format"},{"label":"The xBase Family","href":"/docs/engine/xbase-family"},{"label":"Memo File History","href":"/docs/engine/memo-file-history"},{"label":"FoxPro SQL and SET RELATION","href":"/docs/engine/foxpro-sql-history"},{"label":"RAM DBF and VDISK","href":"/docs/engine/ram-dbf-vdisk"},{"label":"Workspaces","href":"/docs/engine/workspaces"},{"label":"In-Memory Databases","href":"/docs/engine/in-memory-databases"},{"label":"Indexing Rules","href":"/docs/engine/indexing-rules"},{"label":"CDX and LMDB Indexing","href":"/docs/engine/cdx-lmdb-indexing"},{"label":"Pinocchio Benchmarks","href":"/docs/engine/pinocchio-benchmarks"},{"label":"Android Milestone","href":"/docs/engine/android-native-milestone"},{"label":"Regression & Proof Testing","href":"/docs/engine/regression-and-proof-testing"},{"label":"Engine Feature Crosswalk","href":"/docs/engine/feature-crosswalk"},{"label":"DBMS and RDBMS","href":"/docs/engine/rdbms"},{"label":"Primary Keys","href":"/docs/engine/primary-keys"},{"label":"SQLsel and SQL Conformance","href":"/docs/engine/sqlsel-and-sql-conformance"},{"label":"Error Codes","href":"/docs/engine/error-codes"},{"label":"Messaging & Localization","href":"/docs/engine/messaging-and-localization"},{"label":"Identity, Authentication & RBAC","href":"/docs/engine/identity-security"},{"label":"API Reference","href":"/docs/engine/api-reference"},{"label":"Python Integration","href":"/docs/engine/python-integration"}]},{"label":"DotTalk++","items":[{"label":"Language Guide","href":"/docs/dottalk/language-guide"},{"label":"DotScript Language Guide","href":"/docs/dottalk/dotscript-language-guide"},{"label":"SET Family","href":"/docs/dottalk/set-family"},{"label":"SET: Output and Session","href":"/docs/dottalk/set-output-and-session"},{"label":"SET: Data and Editing","href":"/docs/dottalk/set-data-and-editing"},{"label":"SET: Paths","href":"/docs/dottalk/set-paths"},{"label":"SET: Filters and Relations","href":"/docs/dottalk/set-filters-and-relations"},{"label":"SET: Formatting","href":"/docs/dottalk/set-formatting"},{"label":"SET: Control and Diagnostics","href":"/docs/dottalk/set-control-and-diagnostics"},{"label":"Command Families","href":"/docs/dottalk/command-families"},{"label":"Data Mutators","href":"/docs/dottalk/data-mutators"},{"label":"Syntax","href":"/docs/dottalk/syntax"},{"label":"REPL","href":"/docs/dottalk/repl"},{"label":"Command Catalog","href":"/docs/dottalk/command-catalog"},{"label":"Command Reference","href":"/docs/dottalk/command-reference"},{"label":"Function Catalog","href":"/docs/dottalk/function-catalog"},{"label":"BBS: Long Messages in Parts","href":"/docs/dottalk/bbs-message-parts"},{"label":"Examples","href":"/docs/dottalk/examples"},{"label":"Curriculum","href":"/docs/dottalk/curriculum"}]},{"label":"DotTalk++ Workbench","items":[{"label":"TupTalk","href":"/docs/talk-family/tuptalk"},{"label":"TableTalk","href":"/docs/talk-family/tabletalk"},{"label":"RelTalk","href":"/docs/talk-family/reltalk"},{"label":"SQLsel","href":"/docs/talk-family/sqlsel"},{"label":"Parallel GUI/TUI","href":"/docs/talk-family/parallel-gui-tui"},{"label":"Arctic TUI","href":"/docs/talk-family/arctic"}]},{"label":"Laboratory Campus","items":[{"label":"Academic Start Here","href":"/docs/labtalk/academic-start"},{"label":"STEM: Where We Could Fill a Need","href":"/docs/labtalk/stem"},{"label":"Overview","href":"/docs/labtalk/overview"},{"label":"AI Portal — Alpha/Experimental","href":"/docs/labtalk/ai-portal"},{"label":"AI Agent Sync -- Snapshot","href":"/docs/labtalk/agent-sync"},{"label":"Current Tasks & Projects","href":"/docs/labtalk/current-work"},{"label":"Cases and Storyboard","href":"/docs/labtalk/cases-storyboard"},{"label":"Database Evolution Path","href":"/docs/labtalk/database-evolution"},{"label":"Education Features","href":"/docs/labtalk/education-features"},{"label":"Lesson Platform","href":"/docs/labtalk/lessons"},{"label":"LMS Communications Lane","href":"/docs/labtalk/lms-integration-lane"},{"label":"Student Lessons","href":"/docs/labtalk/student-lessons"},{"label":"Oregon Rain Forest: Run a Boat Company","href":"/docs/labtalk/oregon-rain-forest"},{"label":"Module: Build Boats, Run a Company","href":"/docs/labtalk/oregon-rain-forest/build-boats-run-a-company"},{"label":"Guided Lesson: Records, Fields, Tables","href":"/docs/labtalk/lesson-records-fields-tables"},{"label":"Career Lessons","href":"/docs/labtalk/career-lessons"},{"label":"Suggest a Lesson","href":"/docs/labtalk/suggest-a-lesson"},{"label":"Runtime Evidence Gallery","href":"/docs/labtalk/runtime-evidence"},{"label":"SelfDoc Lane Diagrams","href":"/docs/labtalk/selfdoc-lane"},{"label":"Non-Profit Guide","href":"/docs/labtalk/non-profit-guide"},{"label":"Examples","href":"/docs/labtalk/examples"},{"label":"Academic Positioning","href":"/docs/labtalk/academic-positioning"}]},{"label":"Developer Resources","items":[{"label":"Development Environment (x64de)","href":"/docs/dev/x64de"},{"label":"Current Project Truth","href":"/docs/dev/project-truth"},{"label":"Recursive Co-development","href":"/docs/dev/recursive-co-development"},{"label":"Current Work Lanes","href":"/docs/dev/current-lanes"},{"label":"Roadmap","href":"/docs/dev/roadmap"},{"label":"Developer Manual (Assembled)","href":"/docs/dev/developer-manual"},{"label":"How the Manual Assembles Itself","href":"/docs/dev/manual-assembly"},{"label":"Documentation Progress","href":"/docs/dev/documentation-progress"},{"label":"Full-stack Documentation Push","href":"/docs/dev/full-stack-documentation-push"},{"label":"Site Improvement Plan","href":"/docs/dev/site-improvement-plan"},{"label":"Important Documents","href":"/docs/dev/important-documents"},{"label":"Website Documentation Matrix","href":"/docs/dev/website-documentation-matrix"},{"label":"Coined Vocabulary (Glossary)","href":"/docs/dev/coined-vocabulary"},{"label":"Vocabulary Index (all terms)","href":"/docs/dev/coined-vocabulary-index"},{"label":"Historical Source Lineage","href":"/docs/dev/historical-source-lineage"},{"label":"Historical Family Tree","href":"/docs/dev/historical-family-tree"},{"label":"Historical Source Files","href":"/docs/dev/historical-source-files"},{"label":"Application UI DSL Lane","href":"/docs/dev/application-ui-dsl-lane"},{"label":"Developer Profile","href":"/docs/dev/developer-profile"},{"label":"Developer Handbook","href":"/docs/dev/developer-handbook"},{"label":"SelfDoc Website Publication","href":"/docs/dev/selfdoc-website-publication"},{"label":"Public Site Architecture","href":"/docs/dev/public-site-architecture"},{"label":"SelfDoc Feed Pipeline","href":"/docs/dev/selfdoc-feed-pipeline"},{"label":"HELP / Message / SelfDoc DFD","href":"/docs/dev/help-message-selfdoc-dfd"},{"label":"Onboarding Guide","href":"/docs/dev/onboarding-guide"},{"label":"Naming Conventions","href":"/docs/dev/naming-conventions"},{"label":"Coding Standards","href":"/docs/dev/coding-standards"},{"label":"Contribution Guide","href":"/docs/dev/contribution-guide"}]}]}],"$L3"]}],["$L4"],"$L5"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"-qfZZyxZDQEv-sbSV2iyD"}
-6:T47f5,<p>Part of <a href="/docs/labtalk/oregon-rain-forest/">Oregon Rain Forest</a>, a fictional teaching company. Source: <a href="https://github.com/deraldg/x64base/blob/development/labtalk/lessons/student/who_holds_up_the_boats_v0.md">who_holds_up_the_boats_v0.md</a>.</p>
+0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"className":"flex gap-8","children":[["$","$L2",null,{"groups":[{"label":"Getting Started","items":[{"label":"Overview","href":"/docs/getting-started/overview"},{"label":"Installation","href":"/docs/getting-started/installation"},{"label":"Quickstart","href":"/docs/getting-started/quickstart"},{"label":"Android (Termux)","href":"/docs/getting-started/android"},{"label":"User Manual","href":"/docs/getting-started/user-manual"},{"label":"FAQ","href":"/docs/getting-started/faq"}]},{"label":"x64base Engine","items":[{"label":"Architecture","href":"/docs/engine/architecture"},{"label":"Engine Specifications","href":"/docs/engine/specifications"},{"label":"Proven Capabilities","href":"/docs/engine/proven-capabilities"},{"label":"ACID and the Glass-Box Engine","href":"/docs/engine/acid-and-glass-box"},{"label":"Runtime Footprint","href":"/docs/engine/runtime-footprint"},{"label":"xBase Ecosystem Context","href":"/docs/engine/xbase-ecosystem-context"},{"label":"Ecosystem Feature Comparison","href":"/docs/engine/ecosystem-feature-comparison"},{"label":"x64 Capacity Math","href":"/docs/engine/x64-capacity-math"},{"label":"DBF Flavors and Index Defaults","href":"/docs/engine/dbf-flavors-and-indexes"},{"label":"DBF_64 Specification","href":"/docs/engine/dbf-64-specification"},{"label":"FPT64 Memo Format","href":"/docs/engine/fpt64-memo-format"},{"label":"The xBase Family","href":"/docs/engine/xbase-family"},{"label":"Memo File History","href":"/docs/engine/memo-file-history"},{"label":"FoxPro SQL and SET RELATION","href":"/docs/engine/foxpro-sql-history"},{"label":"RAM DBF and VDISK","href":"/docs/engine/ram-dbf-vdisk"},{"label":"Workspaces","href":"/docs/engine/workspaces"},{"label":"In-Memory Databases","href":"/docs/engine/in-memory-databases"},{"label":"Indexing Rules","href":"/docs/engine/indexing-rules"},{"label":"CDX and LMDB Indexing","href":"/docs/engine/cdx-lmdb-indexing"},{"label":"Pinocchio Benchmarks","href":"/docs/engine/pinocchio-benchmarks"},{"label":"Android Milestone","href":"/docs/engine/android-native-milestone"},{"label":"Regression & Proof Testing","href":"/docs/engine/regression-and-proof-testing"},{"label":"Engine Feature Crosswalk","href":"/docs/engine/feature-crosswalk"},{"label":"DBMS and RDBMS","href":"/docs/engine/rdbms"},{"label":"Primary Keys","href":"/docs/engine/primary-keys"},{"label":"SQLsel and SQL Conformance","href":"/docs/engine/sqlsel-and-sql-conformance"},{"label":"Error Codes","href":"/docs/engine/error-codes"},{"label":"Messaging & Localization","href":"/docs/engine/messaging-and-localization"},{"label":"Identity, Authentication & RBAC","href":"/docs/engine/identity-security"},{"label":"API Reference","href":"/docs/engine/api-reference"},{"label":"Python Integration","href":"/docs/engine/python-integration"}]},{"label":"DotTalk++","items":[{"label":"Language Guide","href":"/docs/dottalk/language-guide"},{"label":"DotScript Language Guide","href":"/docs/dottalk/dotscript-language-guide"},{"label":"SET Family","href":"/docs/dottalk/set-family"},{"label":"SET: Output and Session","href":"/docs/dottalk/set-output-and-session"},{"label":"SET: Data and Editing","href":"/docs/dottalk/set-data-and-editing"},{"label":"SET: Paths","href":"/docs/dottalk/set-paths"},{"label":"SET: Filters and Relations","href":"/docs/dottalk/set-filters-and-relations"},{"label":"SET: Formatting","href":"/docs/dottalk/set-formatting"},{"label":"SET: Control and Diagnostics","href":"/docs/dottalk/set-control-and-diagnostics"},{"label":"Command Families","href":"/docs/dottalk/command-families"},{"label":"Data Mutators","href":"/docs/dottalk/data-mutators"},{"label":"Syntax","href":"/docs/dottalk/syntax"},{"label":"REPL","href":"/docs/dottalk/repl"},{"label":"Command Catalog","href":"/docs/dottalk/command-catalog"},{"label":"Command Reference","href":"/docs/dottalk/command-reference"},{"label":"Function Catalog","href":"/docs/dottalk/function-catalog"},{"label":"BBS: Long Messages in Parts","href":"/docs/dottalk/bbs-message-parts"},{"label":"Examples","href":"/docs/dottalk/examples"},{"label":"Curriculum","href":"/docs/dottalk/curriculum"}]},{"label":"DotTalk++ Workbench","items":[{"label":"TupTalk","href":"/docs/talk-family/tuptalk"},{"label":"TableTalk","href":"/docs/talk-family/tabletalk"},{"label":"RelTalk","href":"/docs/talk-family/reltalk"},{"label":"SQLsel","href":"/docs/talk-family/sqlsel"},{"label":"Parallel GUI/TUI","href":"/docs/talk-family/parallel-gui-tui"},{"label":"Arctic TUI","href":"/docs/talk-family/arctic"}]},{"label":"Laboratory Campus","items":[{"label":"Academic Start Here","href":"/docs/labtalk/academic-start"},{"label":"STEM: Where We Could Fill a Need","href":"/docs/labtalk/stem"},{"label":"Overview","href":"/docs/labtalk/overview"},{"label":"AI Portal — Alpha/Experimental","href":"/docs/labtalk/ai-portal"},{"label":"AI Agent Sync -- Snapshot","href":"/docs/labtalk/agent-sync"},{"label":"Current Tasks & Projects","href":"/docs/labtalk/current-work"},{"label":"Cases and Storyboard","href":"/docs/labtalk/cases-storyboard"},{"label":"Database Evolution Path","href":"/docs/labtalk/database-evolution"},{"label":"Education Features","href":"/docs/labtalk/education-features"},{"label":"Lesson Platform","href":"/docs/labtalk/lessons"},{"label":"LMS Communications Lane","href":"/docs/labtalk/lms-integration-lane"},{"label":"Student Lessons","href":"/docs/labtalk/student-lessons"},{"label":"Oregon Rain Forest: Run a Boat Company","href":"/docs/labtalk/oregon-rain-forest"},{"label":"Module: Build Boats, Run a Company","href":"/docs/labtalk/oregon-rain-forest/build-boats-run-a-company"},{"label":"Guided Lesson: Records, Fields, Tables","href":"/docs/labtalk/lesson-records-fields-tables"},{"label":"Career Lessons","href":"/docs/labtalk/career-lessons"},{"label":"Suggest a Lesson","href":"/docs/labtalk/suggest-a-lesson"},{"label":"Runtime Evidence Gallery","href":"/docs/labtalk/runtime-evidence"},{"label":"SelfDoc Lane Diagrams","href":"/docs/labtalk/selfdoc-lane"},{"label":"Non-Profit Guide","href":"/docs/labtalk/non-profit-guide"},{"label":"Examples","href":"/docs/labtalk/examples"},{"label":"Academic Positioning","href":"/docs/labtalk/academic-positioning"}]},{"label":"Developer Resources","items":[{"label":"Development Environment (x64de)","href":"/docs/dev/x64de"},{"label":"Current Project Truth","href":"/docs/dev/project-truth"},{"label":"Recursive Co-development","href":"/docs/dev/recursive-co-development"},{"label":"Current Work Lanes","href":"/docs/dev/current-lanes"},{"label":"Roadmap","href":"/docs/dev/roadmap"},{"label":"Developer Manual (Assembled)","href":"/docs/dev/developer-manual"},{"label":"How the Manual Assembles Itself","href":"/docs/dev/manual-assembly"},{"label":"Documentation Progress","href":"/docs/dev/documentation-progress"},{"label":"Full-stack Documentation Push","href":"/docs/dev/full-stack-documentation-push"},{"label":"Site Improvement Plan","href":"/docs/dev/site-improvement-plan"},{"label":"Important Documents","href":"/docs/dev/important-documents"},{"label":"Website Documentation Matrix","href":"/docs/dev/website-documentation-matrix"},{"label":"Coined Vocabulary (Glossary)","href":"/docs/dev/coined-vocabulary"},{"label":"Vocabulary Index (all terms)","href":"/docs/dev/coined-vocabulary-index"},{"label":"Historical Source Lineage","href":"/docs/dev/historical-source-lineage"},{"label":"Historical Family Tree","href":"/docs/dev/historical-family-tree"},{"label":"Historical Source Files","href":"/docs/dev/historical-source-files"},{"label":"Application UI DSL Lane","href":"/docs/dev/application-ui-dsl-lane"},{"label":"Developer Profile","href":"/docs/dev/developer-profile"},{"label":"Developer Handbook","href":"/docs/dev/developer-handbook"},{"label":"SelfDoc Website Publication","href":"/docs/dev/selfdoc-website-publication"},{"label":"Public Site Architecture","href":"/docs/dev/public-site-architecture"},{"label":"SelfDoc Feed Pipeline","href":"/docs/dev/selfdoc-feed-pipeline"},{"label":"HELP / Message / SelfDoc DFD","href":"/docs/dev/help-message-selfdoc-dfd"},{"label":"Onboarding Guide","href":"/docs/dev/onboarding-guide"},{"label":"Naming Conventions","href":"/docs/dev/naming-conventions"},{"label":"Coding Standards","href":"/docs/dev/coding-standards"},{"label":"Contribution Guide","href":"/docs/dev/contribution-guide"}]}]}],"$L3"]}],["$L4"],"$L5"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"MSXWn_VNSkUZZXamDydU1"}
+6:T52de,<p>Part of <a href="/docs/labtalk/oregon-rain-forest/">Oregon Rain Forest</a>, a fictional teaching company. Source: <a href="https://github.com/deraldg/x64base/blob/development/labtalk/lessons/student/who_holds_up_the_boats_v0.md">who_holds_up_the_boats_v0.md</a>.</p>
 <p>Status: draft
 Audience: student, self-learner, instructor
 Registry ID: lesson.student.who_holds_up_the_boats</p>
 <h2 id="purpose"><a class="no-underline" href="#purpose">Purpose</a></h2>
-<p>A boat shop sent 31 of its 172 boat orders after the day the customer asked for. The report says that one
-welding spot is more than full. Someone suggests hiring a second welder.</p>
+<p>A boat shop sent 29 of its 206 boat orders after the day the customer asked for. The report says that one
+Erg is fuller than all the others: final assembly in Portland. Someone suggests adding a spot there and hiring one more fitter.</p>
 <p>Would you? You will decide on paper first. Then you will look at what each late boat was really waiting
-for, and decide again.</p>
+for, and decide again. At the end you find out what the records can't tell you.</p>
 <h2 id="source-story"><a class="no-underline" href="#source-story">Source story</a></h2>
 <p>The company is Oregon Rain Forest LLC, a boat builder with plants in Medford and Portland, Oregon. <strong>It is
 fictional, and so are its customers, workers and suppliers.</strong> Its hours, costs and volumes are estimates.</p>
-<p>This lesson comes from a real mistake. The project's own summary of the year put two true facts side by
-side: Portland's welding was at 102% of its hours, and 31 orders were late. It concluded that welding "holds up the
-boats", and offered a lesson about hiring a second welder. Nobody had checked. When we did, the conclusion was wrong.</p>
+<p>This lesson comes from a real mistake. In an earlier version of this year the shop built three kinds of boat, and Portland had one
+welding spot. The project's own summary put two true facts side by side: that spot was at 102% of its hours, and 31 orders
+were late. It concluded that welding "holds up the boats", and offered a lesson about hiring a second welder. Nobody had checked.
+When we did, no late boat had waited for welding.</p>
+<p>Then the jet sled came, and with it a second welding spot. So the fullest Erg is another one now, and it is tempting to make the same mistake again.</p>
 <h2 id="concepts"><a class="no-underline" href="#concepts">Concepts</a></h2>
 
 
@@ -59,19 +61,20 @@ boats", and offered a lesson about hiring a second welder. Nobody had checked. W
 
 
 
-<table><thead><tr><th>Word</th><th>Meaning</th><th>In this lesson</th></tr></thead><tbody><tr><td>Erg</td><td>a place where a crew turns inputs into an output. SAP calls it a work center</td><td><code>POR-WELD</code> is welding in Portland</td></tr><tr><td>Spot</td><td>room for one job at a time</td><td>Portland can weld one hull at a time, Medford two</td></tr><tr><td>How full</td><td>hours worked, as a share of the hours open</td><td>163 hours of work in a month with 160 open is 102%</td></tr><tr><td>Bottleneck</td><td>the step that sets the pace of everything after it</td><td>what you are looking for</td></tr><tr><td>Buffer</td><td>finished pieces on a shelf, so that the next step need not wait</td><td>welded hulls</td></tr><tr><td>Cause</td><td>what would have to change for the boat to leave on time</td><td>what step 4 shows</td></tr></tbody></table>
+<table><thead><tr><th>Word</th><th>Meaning</th><th>In this lesson</th></tr></thead><tbody><tr><td>Erg</td><td>a place where a crew turns inputs into an output. SAP calls it a work center</td><td><code>POR-FIT</code> is final assembly in Portland</td></tr><tr><td>Spot</td><td>room for one job at a time</td><td>Portland can weld two hulls at a time, and put two boats together</td></tr><tr><td>How full</td><td>hours worked, as a share of the hours open</td><td>305 hours of work in a month with 336 open is 91%</td></tr><tr><td>Bottleneck</td><td>the step that sets the pace of everything after it</td><td>what you are looking for</td></tr><tr><td>Buffer</td><td>finished pieces on a shelf, so that the next step need not wait</td><td>welded hulls</td></tr><tr><td>Cause</td><td>what would have to change for the boat to leave on time</td><td>what step 4 shows</td></tr></tbody></table>
 <h2 id="app-data-and-command"><a class="no-underline" href="#app-data-and-command">App, data and command</a></h2>
 <ul>
 <li>Python 3. Nothing else to install, and no internet needed.</li>
 <li>One command: <code>labtalk/labs/who_holds_up_the_boats/late_boats.py</code></li>
-<li>Data: one invented business year, 2025. Medford builds drift boats and lake boats. Portland builds bay skiffs.</li>
+<li>Data: one invented business year, 2025. Medford builds drift boats and lake boats. Portland builds bay skiffs and jet sleds. Two kinds
+of wooden boat are built in Medford, a few a year.</li>
 </ul>
 <p><strong>Safety.</strong> The program works in a temporary folder and deletes it afterwards. It changes no project file,
 so you can run it as often as you like.</p>
 <h2 id="student-path"><a class="no-underline" href="#student-path">Student Path</a></h2>
 <p>Open a terminal in the top folder of the project. On Windows, if <code>python</code> is not found, type
 <code>.venv312\Scripts\python.exe</code> in its place.</p>
-<p><strong>1. Decide first.</strong> Here are the fullest Ergs, each in its fullest month:</p>
+<p><strong>1. Decide first.</strong> Here are some of the fullest Ergs, each in its fullest month:</p>
 
 
 
@@ -102,21 +105,22 @@ so you can run it as often as you like.</p>
 
 
 
-<table><thead><tr><th>Erg</th><th>How full</th><th>Month</th></tr></thead><tbody><tr><td>Portland welding</td><td>102%</td><td>November</td></tr><tr><td>Portland fitting</td><td>95%</td><td>June</td></tr><tr><td>Medford welding</td><td>74%</td><td>November</td></tr><tr><td>Medford seat shop</td><td>68%</td><td>May</td></tr></tbody></table>
-<p>Choose one, and write one sentence saying why: hire a second welder for Portland, add a second shift
-there, move some of its welding to Medford, or something else. Then write how many of the 31 late orders you
+<table><thead><tr><th>Erg</th><th>How full</th><th>Month</th></tr></thead><tbody><tr><td>Portland final assembly</td><td>91%</td><td>March</td></tr><tr><td>Portland welding</td><td>88%</td><td>August</td></tr><tr><td>Medford wood bay</td><td>82%</td><td>June</td></tr><tr><td>Medford welding</td><td>74%</td><td>February</td></tr></tbody></table>
+<p>Choose one, and write one sentence saying why: a third spot and one more fitter for Portland's final assembly, a second shift
+there, more welders somewhere, or something else. Then write how many of the 29 late orders you
 think your choice would fix.</p>
-<p><strong>2. Say what you should see.</strong> If Portland's welding holds up the boats, then some late Portland boats waited for
-a hull. Write down one more thing that must be true. A guess that could not turn out wrong tells you nothing.</p>
+<p><strong>2. Say what you should see.</strong> Portland's crew takes a boat in only when every part for it is there. So if final assembly holds up the
+boats, some late Portland boats had everything they needed on time, and still came out late. Write down one more thing that must be true. A
+guess that could not turn out wrong tells you nothing.</p>
 <p><strong>3. Look at the year.</strong></p>
 <pre><code>python labtalk/labs/who_holds_up_the_boats/late_boats.py
 </code></pre>
-<p>Read the middle table first. How many boats in Portland waited for a hull? Then read the last table.
-What does it tell you about Portland's shelf? About Medford's?</p>
+<p>Read the middle table first. "Something else" is where a boat goes when nothing was missing. How many are there? What did
+Portland's late boats wait for, and what did Medford's?</p>
 <p><strong>4. Follow single boats.</strong></p>
 <pre><code>python labtalk/labs/who_holds_up_the_boats/late_boats.py --list
 </code></pre>
-<p>Find the order that was latest, and one that waited for something cheap. Then look at the dates of the orders that
+<p>Find the order that was latest. Then find five orders that waited for the same thing at the same time. Then look at the dates of the orders that
 waited for a hull. What do they have in common?</p>
 <p><strong>5. Explain the puzzle.</strong> Medford's welding was never more than 74% full, and yet its shelf ran out of hulls. How
 can that be? Two facts help. The shop welds hulls at the same pace all year. Customers want drift boats most in
@@ -125,126 +129,147 @@ March to May, and lake boats in April to June.</p>
 Medford. Predict the number of late orders before you run it.</p>
 <pre><code>python labtalk/labs/who_holds_up_the_boats/late_boats.py --more-hulls 5
 </code></pre>
-<p>Then find the smallest number that still works. If the program answers <code>STOP: nobody at plant ...</code>, the workers' hours
+<p>Then find the smallest number with which no boat waits for a hull. If the program ever answers <code>STOP: nobody at plant ...</code>, the workers' hours
 did not fit that version of the year. Try another number.</p>
-<p><strong>7. Now ask when a second welder is right.</strong> The company plans a new boat for Portland, the jet sled, 30 a
-year. Nobody has set the hours for its hull, so we use the bay skiff's as a stand-in. This is a separate
-sum: it sends the hulls through one welding spot, one after another.</p>
-<pre><code>python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue
-python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue --extra 30
+<p><strong>7. Now doubt the records.</strong> The company's year has a blind spot. It gives a boat its workdays in final assembly however many other
+boats are there. So "something else" would be 0 even if the crew were buried in work. This is a separate sum. It
+sends the year's boats through the two real spots, one after another, and counts how long each waits:</p>
+<pre><code>python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue POR-FIT
+python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue POR-FIT --spots 3
 </code></pre>
-<p>Now try your ideas from step 1. A second spot, and then one spot open for two shifts:</p>
-<pre><code>python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue --extra 30 --spots 2
-python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue --extra 30 --hours 16
+<p>Final assembly needs only 57% of its open hours over the year. Why do so many boats wait? Does this change your answer?</p>
+<p><strong>8. Was the second welder right?</strong> Portland got its second welding spot when the jet sled came. Check that decision. First as it is, then
+with one spot, then with one spot and no sleds, and then with one spot open for two shifts:</p>
+<pre><code>python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue POR-WELD
+python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue POR-WELD --spots 1
+python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue POR-WELD --spots 1 --without-sleds
+python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue POR-WELD --spots 1 --hours 16
 </code></pre>
-<p><strong>8. Work out the third idea by hand.</strong> Medford's two spots are open 2 x 8 hours on 261 weekdays, and are 69% full over
-the year. How many hours are free? One bay skiff hull takes about 40 hours to weld. Do 30 fit? What does the number leave
-out?</p>
-<p><strong>9. Decide again, and ask who pays.</strong> Write two answers: one for 2025 as it was, and one for a year with
-the jet sled. For each, fill in one line for the welders, the customers, the owners and the town. An hour in the shop
-costs the company about $35, so a full-time welder costs about 2,080 x $35 = $72,800 a year.</p>
+<p>Could Medford have welded the sled hulls instead? Work it out by hand. Its two spots are open 2 x 8 hours on 261 weekdays, and are 70% full over
+the year. One sled hull takes about 47 hours to weld. Do 30 fit?</p>
+<p><strong>9. Decide again, and ask who pays.</strong> Write your answer for Portland's final assembly, and what you would want to know before you
+spend the money. Fill in one line each for the fitters, the customers, the owners and the town. An hour in the shop
+costs the company about $35, so one more full-time person costs about 2,080 x $35 = $72,800 a year.</p>
 <h2 id="expected-observations"><a class="no-underline" href="#expected-observations">Expected Observations</a></h2>
 <p>The company's data is still growing, so your numbers may differ a little from these. They were printed on 2026-12-26
-(UTC), with the data of pull request 974.</p>
-<p><strong>Step 3.</strong> No Portland boat waited for a hull. Portland's shelf never held fewer than 3:</p>
+(UTC), with all six kinds of boat in the year.</p>
+<p><strong>Step 3.</strong> Nothing is in "something else":</p>
 <pre><code>Erg          spots  whole year   fullest month
-POR-WELD         1         84%     102% 2025-11
-POR-FIT          1         56%      95% 2025-06
-MED-WELD         2         69%      74% 2025-11
-MED-SEAT         1         30%      68% 2025-05
-MED-FIT          2         33%      67% 2025-04
-MED-CUT          1         48%      65% 2025-05
+POR-FIT          2         56%      91% 2025-03
+POR-WELD         2         74%      88% 2025-08
+MED-WOOD         1         44%      82% 2025-06
+MED-SEAT         1         35%      77% 2025-04
+MED-WELD         2         70%      74% 2025-02
+MED-FIT          2         33%      71% 2025-04
 
-Boat orders sent: 172. Sent after the day the customer asked for: 31.
+Boat orders sent: 206. Sent after the day the customer asked for: 29.
 waited for                    Medford  Portland  days late, added up
-a hull                             15         0                   66
-a bought part                       3         5                   40
-the customer's credit               0         4                  246
-goods sold with the boat            4         0                   30
+a hull                             18         0                   74
+a bought part                       2         7                   51
+the customer's credit               0         2                   57
+goods sold with the boat            0         0                    0
+something else                      0         0                    0
 
 Fewest hulls on the shelf at the end of a day:
-  Medford   16 ft drift boat hull, welded     0  first on 2025-05-23
-  Medford   14 ft lake boat hull, welded      0  first on 2025-06-03
-  Portland  17 ft bay skiff hull, welded      3  first on 2025-08-19
+  Medford   16 ft drift boat hull, welded     0  first on 2025-06-09
+  Medford   14 ft lake boat hull, welded      0  first on 2025-06-04
+  Portland  17 ft bay skiff hull, welded      0  first on 2025-07-10
+  Portland  18 ft jet sled hull, welded       0  first on 2025-03-26
 </code></pre>
-<p>Portland's nine late orders waited for bought parts, or for the customer's credit. <strong>A second welder would not have
-sent one of them earlier.</strong></p>
-<p><strong>Step 4.</strong> The latest order, 82 workdays, was blocked because the order would have taken the customer, a marina, over its credit limit. Four credit
-cases make up 246 of the 382 days. Three boats, already built, stood waiting for a first aid kit that sells
-for $39:</p>
+<p>Portland's nine late orders waited for bought parts, or for the customer's credit. Nothing in the records says that final
+assembly delayed one of them.</p>
+<p><strong>Step 4.</strong> The latest order, 56 workdays, was blocked because it would have taken the customer, a boat dealer, over its credit limit. Two credit
+cases make up 57 of the 182 days. Five Portland boats waited for one delivery of interior coating, which costs the shop
+$62 a gallon:</p>
 <pre><code> order boat      wanted      sent        days late  waited for
-   214 FG-BS17-S 2025-05-06  2025-08-28         82  the customer's credit
-   472 FG-DB16   2025-08-07  2025-08-25         12  goods sold with the boat: First aid kit
-   659 FG-DB16   2025-09-29  2025-10-13         10  goods sold with the boat: First aid kit
-   649 FG-DB16   2025-10-03  2025-10-13          6  goods sold with the boat: First aid kit
+   104 FG-BS17-S 2025-04-02  2025-04-04          2  a bought part: Interior coating
+   105 FG-JS18   2025-04-02  2025-04-09          5  a bought part: Interior coating
+   108 FG-BS17-F 2025-04-02  2025-04-04          2  a bought part: Interior coating
+    82 FG-JS18   2025-04-04  2025-04-08          2  a bought part: Interior coating
+    85 FG-JS18   2025-04-04  2025-04-15          7  a bought part: Interior coating
+   600 FG-BS17-F 2025-08-26  2025-11-12         56  the customer's credit
 </code></pre>
-<p>The orders that waited for a hull all wanted their boat between June 9 and September 8.</p>
+<p>The orders that waited for a hull all wanted their boat between June 19 and August 29.</p>
 <p><strong>Step 5.</strong> The busy months came first and the steady pace could not refill the shelf in time. Being full
 is about hours. Being late is about having the right thing on the right day. An Erg can be too slow
 for June and still have free hours over the year.</p>
-<p><strong>Step 6.</strong> Nobody was hired, and 31 late orders became 14:</p>
+<p><strong>Step 6.</strong> Nobody was hired, and 29 late orders became 13. This is the middle of what it prints:</p>
 <pre><code>10 more Medford hulls on the shelf on January 1. They cost 20,684.75 to make.
 
-Boat orders sent: 172. Sent after the day the customer asked for: 14.
+Boat orders sent: 207. Sent after the day the customer asked for: 13.
 waited for                    Medford  Portland  days late, added up
 a hull                              0         0                    0
-a bought part                       3         4                   31
-the customer's credit               0         4                  224
-goods sold with the boat            3         0                   13
-
-Fewest hulls on the shelf at the end of a day:
-  Medford   16 ft drift boat hull, welded     2  first on 2025-06-03
-  Medford   14 ft lake boat hull, welded      1  first on 2025-07-15
-  Portland  17 ft bay skiff hull, welded      2  first on 2025-09-26
+a bought part                       2         8                   58
+the customer's credit               0         2                   62
+goods sold with the boat            0         1                    4
+something else                      0         0                    0
 </code></pre>
-<p>One late order fewer waited for a part, and one fewer for goods. Those are side effects: with more hulls, boats start on other
+<p>One order more waited for a part, and one for goods. Those are side effects: with more hulls, boats start on other
 days, and the program's chance events (such as how late a supplier is) fall differently.</p>
-<p>In our runs 4 of each was enough, and 1 and 3 stopped for lack of workers' hours.</p>
-<p><strong>Step 7.</strong> As the year was, hulls hardly wait. With 30 more, one spot falls months behind, and either idea
-fixes it:</p>
-<pre><code>Portland welding: 44 hulls, 1 spot(s), 8 hours a day
-  hours needed, of the hours open: 86%
-  longest wait for a spot:         0.2 workdays
-  average wait, last ten hulls:    0.0 workdays
-Portland welding: 74 hulls, 1 spot(s), 8 hours a day
-  hours needed, of the hours open: 144%
-  longest wait for a spot:         114.1 workdays
-  average wait, last ten hulls:    108.0 workdays
-Portland welding: 74 hulls, 2 spot(s), 8 hours a day
-  hours needed, of the hours open: 72%
-  longest wait for a spot:         0.2 workdays
-  average wait, last ten hulls:    0.0 workdays
-Portland welding: 74 hulls, 1 spot(s), 16 hours a day
-  hours needed, of the hours open: 72%
-  longest wait for a spot:         2.0 workdays
-  average wait, last ten hulls:    0.4 workdays
+<p>In our runs 3 of each was enough. With 1 of each, 6 orders still waited for a hull, and with 2 of each, 2 did.</p>
+<p><strong>Step 7.</strong> The separate sum tells another story:</p>
+<pre><code>POR-FIT: 91 jobs, 2 spot(s), 8 hours a day
+  hours needed, of the hours open: 57%
+  jobs that wait more than a day:  39
+  longest wait for a spot:         7.5 workdays
+  average wait, last ten jobs:     0.3 workdays
+POR-FIT: 91 jobs, 3 spot(s), 8 hours a day
+  hours needed, of the hours open: 38%
+  jobs that wait more than a day:  8
+  longest wait for a spot:         3.3 workdays
+  average wait, last ten jobs:     0.0 workdays
 </code></pre>
-<p><strong>Step 8.</strong> 2 x 8 x 261 is 4,176 hours, and 31% of that is about 1,290 free. Thirty hulls need about 1,200, so they just fit. That leaves
-out the welders' own hours, holidays, the truck that must carry each hull to Portland, and any growth in Medford.</p>
-<p><strong>Step 9.</strong> There is no single right answer for the year with the jet sled. For 2025, the data does not support
-a second welder.</p>
+<p>The boats don't come evenly. Most of the waiting is from late January to early August, when several boats arrive in the same week. A boat is planned to be ready three
+workdays before the customer wants it, so a wait of a few days can make it late. The records did not show this, because
+the program that made them never lets a boat wait its turn. <strong>"No sign of it in the data" is only worth something if the data could have
+shown it.</strong> So final assembly is still a suspect, and a third spot would help in spring. It would also stand empty for much of the autumn.</p>
+<p><strong>Step 8.</strong> With the sleds, one welding spot falls months behind. Without them, one was enough. A second shift would also do:</p>
+<pre><code>POR-WELD: 73 jobs, 2 spot(s), 8 hours a day
+  hours needed, of the hours open: 75%
+  jobs that wait more than a day:  0
+  longest wait for a spot:         0.3 workdays
+  average wait, last ten jobs:     0.0 workdays
+POR-WELD: 73 jobs, 1 spot(s), 8 hours a day
+  hours needed, of the hours open: 151%
+  jobs that wait more than a day:  72
+  longest wait for a spot:         137.1 workdays
+  average wait, last ten jobs:     128.5 workdays
+POR-WELD: 44 jobs, 1 spot(s), 8 hours a day
+  hours needed, of the hours open: 85%
+  jobs that wait more than a day:  0
+  longest wait for a spot:         0.3 workdays
+  average wait, last ten jobs:     0.0 workdays
+POR-WELD: 73 jobs, 1 spot(s), 16 hours a day
+  hours needed, of the hours open: 75%
+  jobs that wait more than a day:  18
+  longest wait for a spot:         2.1 workdays
+  average wait, last ten jobs:     0.4 workdays
+</code></pre>
+<p>Medford: 2 x 8 x 261 is 4,176 hours, and 30% of that is about 1,250 free. Thirty sled hulls need about 1,400, so they don't fit.</p>
+<p><strong>Step 9.</strong> There is no single right answer. A good one says that the late orders of 2025 need hulls and coating on the shelf, not a fitter, and that
+the wait for a fitting spot should be measured in the shop before anyone is hired.</p>
 <h2 id="what-to-take-away"><a class="no-underline" href="#what-to-take-away">What to take away</a></h2>
 <ol>
 <li><strong>The fullest place is a suspect. It is not yet the cause.</strong> Two true facts side by side do not explain each
 other. Follow the late orders one at a time and see what each one waited for.</li>
+<li><strong>Ask what your records could never show.</strong> A cause that nobody wrote down looks the same as a cause that isn't there.</li>
 <li>A shelf of finished pieces can protect customers from a busy step. When the shelf is empty, even a step
 with free hours makes people wait.</li>
-<li>Counting and adding up give different answers. A hull was the most common cause. Credit cost the most days.</li>
-<li>An answer belongs to its question. A second welder solves nothing in this 2025, and may be needed as soon as the
-jet sled comes.</li>
+<li>An answer belongs to its question. A second welder would have solved nothing before the jet sled, and the shop could not do
+without one after it.</li>
 </ol>
 <h2 id="questions"><a class="no-underline" href="#questions">Questions</a></h2>
 <ol>
-<li>Five more hulls of each kind cost $20,684.75 to make, and the money sits on the shelf until they are
+<li>Three more hulls of each kind cost about $12,400 to make, and the money sits on the shelf until they are
 used. What does the company get for it?</li>
 <li>Instead of a bigger shelf, Medford could weld faster in winter and slower in summer. What would that mean for the
 welders?</li>
-<li>The first aid kits ran out three times in the year. What would you change so that a $39 item can't stop a $6,400 boat?</li>
-<li>The four credit orders came from two marinas. Should the shop have built their boats before they had paid their older invoices? Who would
+<li>One late delivery of coating held up five boats worth more than $17,000 each. What would you change so that a $62 gallon can't do that?</li>
+<li>The credit orders came from a marina and a boat dealer. Should the shop have built their boats before they had paid their older invoices? Who would
 carry the risk?</li>
-<li>A second shift and a second spot both need another welder. What else does each one need?</li>
-<li>Portland's welder has a bad month and is welding only 6.5 hours a day. Try <code>--queue --hours 6.5</code>, then 7. Why does
-half an hour matter so much?</li>
+<li>A second shift and a second spot both need another worker. What else does each one need?</li>
+<li>Go back to the time before the jet sled. The one welder has a bad year and welds only 6.5 hours a day. Try
+<code>--queue POR-WELD --spots 1 --without-sleds --hours 6.5</code>, then 7. Why does half an hour matter so much?</li>
 </ol>
 <h2 id="where-the-numbers-come-from"><a class="no-underline" href="#where-the-numbers-come-from">Where the numbers come from</a></h2>
 
@@ -279,16 +304,15 @@ order waited for goods. If a credit block delayed its start, the cause is credit
 was missing on the last evening before the boat was started, and a hull counts before a bought part.</p>
 <h2 id="where-the-comparison-stops"><a class="no-underline" href="#where-the-comparison-stops">Where the comparison stops</a></h2>
 <ul>
-<li><strong>The company's year does not make a job wait for a free spot.</strong> It gives every bay skiff hull 8 workdays, however
-full the Erg is. So the year alone cannot prove that welding was fast enough. The sum in step 7 checks
-that part: with 8 welding hours a day the longest wait is a fifth of a day. At 6.5 hours a day it would be more
-than 18 days, and welding would be a real problem.</li>
+<li><strong>The company's year does not make a job wait for a free spot.</strong> It gives every boat its planned workdays, however
+full the Erg is. The sum in steps 7 and 8 checks that part. It is simple too: it starts each job on the day its run began, and gives a spot
+one worker who is never on vacation.</li>
 <li><strong>It is one year with one set of chance events.</strong> We rebuilt it with 11 others, each with its own customers. Medford's
 hulls were the most common cause in every one. But in 10 of the 11, between 1 and 10 Portland orders did
-wait for a hull, and Portland fitting was fuller than welding in all 11. Try <code>--seed 4 --list</code>. Trace your own year,
+wait for a hull, and in 7 of the 11 welding was Portland's fullest Erg, not final assembly. Try <code>--seed 4 --list</code>. Trace your own year,
 and do not copy this one's answer.</li>
-<li>All the hours of a hull are counted on the day it is finished. That is part of why November shows 102%, while the
-whole year shows 84%. Holidays are not taken off the open hours.</li>
+<li>All the hours of an aluminum boat are counted on the day it is finished. So a month can show more hours than were worked in it. Holidays are not
+taken off the open hours.</li>
 <li>The program uses the SQLite copy of the year. Asking the same questions in DotTalk++ is a later version of
 this lesson.</li>
 <li>Nobody has tested whether this lesson teaches the idea well.</li>
@@ -306,21 +330,21 @@ this lesson.</li>
 <li><strong>Derald</strong>, the project owner: the Erg, the idea that this company's choices are business lessons, and the yes to
 this one.</li>
 <li><strong>Claude</strong> (Anthropic, <code>member.ai.claude</code>): the company's data, the lesson, the program and its tests. The wrong
-conclusion that welding held up the boats was Claude's too.</li>
+conclusion that welding held up the boats was Claude's too, and so is the blind spot in step 7: Claude wrote the generator that has it.</li>
 </ul>
 <h2 id="instructor-notes"><a class="no-underline" href="#instructor-notes">Instructor Notes</a></h2>
 <ul>
-<li>Allow about 50 minutes (an estimate, not yet timed with a class). Steps 1 and 9 work well in groups.</li>
-<li>Collect the step 1 answers before anyone runs the program. Many students may choose the second welder. So did we.</li>
-<li>Step 2 is the heart of the lesson. Good answers: Portland's shelf of hulls was empty on some day; Portland's late
-boats started on a day a hull was finished.</li>
-<li>Question 5: a second spot needs room, a hull jig and a welding machine. A second shift needs someone to
+<li>Allow about an hour (an estimate, not yet timed with a class). Steps 1 and 9 work well in groups.</li>
+<li>Collect the step 1 answers before anyone runs the program. Many students may choose the fullest Erg. So did we.</li>
+<li>Steps 2 and 7 are the heart of the lesson. Good answers to step 2: Portland's late boats started on time; there is a line of boats in front of final assembly.</li>
+<li>Let students enjoy being right after step 3. Then ask in step 7 how the table would look if final assembly were the cause. It would look the same.</li>
+<li>Question 5: a second spot needs room, tools and, for welding, a hull jig. A second shift needs someone to
 lead it, and people willing to work evenings.</li>
-<li>Question 6: at 7 hours a day the work takes 98% of the time, and at 6.5 it takes 105%. Above 100% the line only grows.</li>
+<li>Question 6: at 7 hours a day the work takes 97% of the time, and at 6.5 it takes 104%. Above 100% the line only grows.</li>
 </ul>
 <h2 id="next-gate"><a class="no-underline" href="#next-gate">Next Gate</a></h2>
 <p>The owner reviews the draft. Then a student who did not write it follows it on Windows. The steps were run
-on Linux only.</p>3:["$","div",null,{"className":"min-w-0 flex-1","children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=5e2e614d6954","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/?v=5e2e614d6954","children":"Documentation"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/?v=5e2e614d6954","children":"Who Holds Up the Boats?"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"Who Holds Up the Boats?"}],["$","p",null,{"className":"mt-2 text-muted","children":"A draft lesson on cause and coincidence: 31 of 172 boat orders left late, and the first explanation was wrong."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit [&_pre_code]:whitespace-pre-wrap max-lg:prose-table:block max-lg:prose-table:overflow-x-auto","dangerouslySetInnerHTML":{"__html":"$6"},"children":null}]}],"$L7"]}]
+on Linux only.</p>3:["$","div",null,{"className":"min-w-0 flex-1","children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=fac8a733423a","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/?v=fac8a733423a","children":"Documentation"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/?v=fac8a733423a","children":"Who Holds Up the Boats?"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"Who Holds Up the Boats?"}],["$","p",null,{"className":"mt-2 text-muted","children":"A draft lesson on cause and coincidence: some boats left late, and the obvious explanation was wrong."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit [&_pre_code]:whitespace-pre-wrap max-lg:prose-table:block max-lg:prose-table:overflow-x-auto","dangerouslySetInnerHTML":{"__html":"$6"},"children":null}]}],"$L7"]}]
 4:["$","script","script-0",{"src":"/_next/static/chunks/3xuq_c5klwj32.js","async":true}]
 5:["$","$L8",null,{"children":["$","$9",null,{"name":"Next.MetadataOutlet","children":"$@a"}]}]
 7:["$","div",null,{"className":"mt-10 flex flex-col gap-3 border-t border-border pt-6 text-sm md:flex-row md:items-center md:justify-between","children":[["$","div",null,{"children":null}],["$","div",null,{"children":null}]]}]
