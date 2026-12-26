@@ -12,6 +12,7 @@ Current seed lessons:
 - `data_systems_history_trail_v0.md`
 - `schema_change_real_world_field_types_v0.md`
 - `sorted_array_vs_btree_v0.md`
+- `how_much_should_we_make_v0.md`
 - `lmdb_map_growth_80_20_v0.md`
 - `northwind_five_engines_v0.md`
 - `long_messages_like_tcp_v0.md`

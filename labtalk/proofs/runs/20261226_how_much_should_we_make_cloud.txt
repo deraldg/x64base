@@ -1,0 +1,114 @@
+The lesson How Much Should We Make?, every command in it, on Long Tom Creamery's year.
+Linux cloud container, Python 3.13.18, 2026-12-26 UTC, branch claude/long-tom-lessons. Run by Claude (Anthropic, member.ai.claude).
+
+$ python labtalk/labs/how_much_should_we_make/how_much.py --one
+              a store pays   parts   hours
+plain                 3.99    1.49    0.32
+honey                 4.69    2.09    0.32
+berry cup             1.40    0.48    0.12
+strained              5.94    4.08    1.20
+return code 0
+
+$ python labtalk/labs/how_much_should_we_make/how_much.py --weeks 1 --kinds
+weeks  vats of cheese  yogurt short  yogurt too old  profit before business tax
+    1              27        14,928               5                      12,860
+
+              filled   ordered      sent     short   too old
+plain        300,769   312,570   302,508    10,062         0
+honey         73,881    74,370    72,672     1,698         5
+berry cup    279,777   283,314   280,254     3,060         0
+strained      15,388    15,486    15,378       108         0
+cheese         3,841     3,324     2,646       678         0
+
+return code 0
+
+$ python labtalk/labs/how_much_should_we_make/how_much.py --weeks 0.5
+weeks  vats of cheese  yogurt short  yogurt too old  profit before business tax
+  0.5              62        86,796             168                     -90,981
+return code 0
+
+$ python labtalk/labs/how_much_should_we_make/how_much.py --weeks 3 --kinds
+weeks  vats of cheese  yogurt short  yogurt too old  profit before business tax
+    3               0         3,150          17,272                     -20,663
+
+              filled   ordered      sent     short   too old
+plain        319,841   314,310   312,036     2,274       558
+honey         82,692    74,808    74,010       798     5,638
+berry cup    299,143   284,646   284,628        18    10,169
+strained      16,849    15,588    15,528        60       907
+cheese             0     3,354         0     3,354         0
+
+return code 0
+
+$ python labtalk/labs/how_much_should_we_make/how_much.py --weeks 0.75 1 1.25 1.5 2
+weeks  vats of cheese  yogurt short  yogurt too old  profit before business tax
+ 0.75              48        57,234               9                     -45,407
+    1              27        14,928               5                      12,860
+ 1.25              13         1,776              79                      14,588
+  1.5              10         3,144           3,859                       1,844
+    2               1         3,144          10,552                     -19,406
+return code 0
+
+$ python labtalk/labs/how_much_should_we_make/how_much.py --weeks 1 1.1 1.2 1.25 1.3 1.4
+weeks  vats of cheese  yogurt short  yogurt too old  profit before business tax
+    1              27        14,928               5                      12,860
+  1.1              16         6,306             201                      24,810
+  1.2              17         5,310             238                      13,656
+ 1.25              13         1,776              79                      14,588
+  1.3              12         3,198           1,484                         542
+  1.4              11         3,144           3,828                         135
+return code 0
+
+$ python labtalk/labs/how_much_should_we_make/how_much.py --weeks 1 1.1 1.25 1.5 --seed 3
+weeks  vats of cheese  yogurt short  yogurt too old  profit before business tax
+    1              23        19,536              38                      11,107
+  1.1              19         7,614               0                      11,989
+ 1.25              16         1,500             395                      28,419
+  1.5               9         1,224           1,623                       5,565
+return code 0
+
+$ python labtalk/labs/how_much_should_we_make/how_much.py --weeks 1 1.1 1.25 1.5 --seed 4
+weeks  vats of cheese  yogurt short  yogurt too old  profit before business tax
+    1              23        10,206               0                      13,356
+  1.1              19         3,756               4                      25,082
+ 1.25              14         1,158             542                      23,179
+  1.5              11           288           1,604                      15,847
+return code 0
+
+$ python labtalk/labs/how_much_should_we_make/how_much.py --weeks 0 0.5 0.75 1 1.1 1.2 1.25 1.3 1.4 1.5 2 3
+weeks  vats of cheese  yogurt short  yogurt too old  profit before business tax
+    0              72       104,190              12                    -122,984
+  0.5              62        86,796             168                     -90,981
+ 0.75              48        57,234               9                     -45,407
+    1              27        14,928               5                      12,860
+  1.1              16         6,306             201                      24,810
+  1.2              17         5,310             238                      13,656
+ 1.25              13         1,776              79                      14,588
+  1.3              12         3,198           1,484                         542
+  1.4              11         3,144           3,828                         135
+  1.5              10         3,144           3,859                       1,844
+    2               1         3,144          10,552                     -19,406
+    3               0         3,150          17,272                     -20,663
+return code 0
+
+$ python -m unittest discover -s labtalk/labs/how_much_should_we_make -p "test_*.py"
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 7.515s
+
+OK
+return code 0
+
+Eleven other years (seed 1959 is the recorded one, above):
+profit before business tax, by weeks: 0.5 1 1.1 1.25 1.5 3
+seed 1: -100,089 14,135 -3,611 14,341 11,274 -26,392  best 1.25
+seed 2: -75,176 -1,739 21,555 29,097 8,989 -14,427  best 1.25
+seed 3: -99,160 11,107 11,989 28,419 5,565 -19,257  best 1.25
+seed 4: -69,349 13,356 25,082 23,179 15,847 -21,236  best 1.1
+seed 5: -101,227 8,637 14,504 21,704 27,204 -9,406  best 1.5
+seed 6: -91,710 13,523 20,239 20,492 14,225 -24,098  best 1.25
+seed 7: -89,242 18,282 10,972 31,031 11,650 -30,198  best 1.25
+seed 8: -71,446 -4,928 21,517 1,555 15,224 -21,970  best 1.1
+seed 9: -84,944 5,848 3,879 18,168 -11,299 -28,479  best 1.25
+seed 10: -111,936 10,027 30,225 21,139 10,538 -17,093  best 1.1
+seed 11: -86,198 12,608 9,313 18,206 15,089 -16,356  best 1.25

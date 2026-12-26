@@ -1208,6 +1208,29 @@ with the cheese the company earns $12,860 before business tax, and without it it
 
 **Credit.** Derald: the creamery and the yes to its lessons. Claude (Anthropic): the lesson, the program, the tests and the text. Sources: OpenStax, *Principles of Managerial Accounting*, chapter 10.5, and AccountingTools, both on joint costs.
 
+## 43. Long Tom Creamery: the third lesson, How Much Should We Make? (2026-12-26)
+
+**Asked.** The same step of the plan. It names this lesson.
+
+**What it is.** The creamery makes yogurt until every kind has one usual week of orders on the shelf or on its way, and then the milk becomes cheese. A student chooses another number, makes the year again, and counts what ran short, what got too old and what was earned. Then the same rule meets other years.
+
+**What it found.** The rule of one week was Claude's guess, and a poor one. Over the recorded year and 11 others, 1.25 weeks earned $20,160 on average before business tax, and one week $9,476. One week was the best of the six numbers in none of the 12.
+
+**Decided, and why.** Claude decided these.
+
+- *The company keeps the rule of one week.* A student who finds a better rule than the owner's has learned something, and every figure in the other lessons and pages stays as it is. Changing it is one number in `ltc_company.py`.
+- *Luck is part of the lesson.* In the recorded year 1.1 weeks looks best, and it is so by chance. So the lesson has a step in which the class puts many years on one board.
+- *It says that the test was not fair:* the numbers for the 11 years were picked after looking at the first one.
+
+**What went wrong.** The first count of missing tubs was twice too high, 29,070 in place of 14,928. It took in the orders for the first days of January, and 7 orders that were held back for unpaid bills. The first test did not see it, because it looked only at what was sent. A new test counts one order at a time.
+The text also said why yogurt runs short on a full shelf before anybody had looked. The real reason is that the shelf holds tubs the lab has not answered for.
+
+**Tested (Linux).** Every command in the lesson; 7 of 7 tests; 11 other years. **Not run on Windows, and no student has tried it.**
+
+**Left open.** Whether the creamery should change its rule. In the data a store that gets too little orders the same again, so too little looks cheaper than it is.
+
+**Credit.** Derald: the creamery and the yes to its lessons. Claude (Anthropic): the lesson, the program, the tests and the text, and the poor guess. Source: MIT OpenCourseWare 15.772J, on the newspaper seller.
+
 ## Next
 
 All steps of the plan are in the data now. The six boats, the loop, the app and the forecast still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and

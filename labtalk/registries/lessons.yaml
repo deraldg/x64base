@@ -793,6 +793,30 @@ lessons:
   - ../src/labtalk/lms/pipe.py
   proof_state: runtime_observed
   next_gate: A student who did not write it follows the lesson on Windows (run on Linux only, 2026-12-24).
+- id: lesson.student.how_much_should_we_make
+  title: How Much Should We Make?
+  kind: lesson
+  lane: student
+  status: draft
+  audience:
+  - student
+  - self-learner
+  - instructor
+  path: lessons/student/how_much_should_we_make_v0.md
+  website_path: /docs/labtalk/student-lessons
+  concepts:
+  - concept.business.too_much_too_little
+  proofs:
+  - proof.lesson.how_much_should_we_make
+  related:
+  - labs/how_much_should_we_make/how_much.py
+  - lessons/student/what_does_whey_cost_v0.md
+  - ../dottalkpp/data/systems/long_tom_creamery/README.md
+  credit: 'The creamery and the yes to its lessons: Derald. Company data, lesson, program, tests, and
+    the poor first guess of one week: Claude (Anthropic, member.ai.claude).'
+  proof_state: runtime_observed
+  next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (run on
+    Linux only, 2026-12-26 UTC).
 - id: lesson.student.lmdb_map_growth_80_20
   title: The 80/20 Rule and a Full Index Map
   kind: lesson
