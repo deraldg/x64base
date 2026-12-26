@@ -5,7 +5,7 @@ company starts with its own facts instead of a copy of the boats' code. Status: 
 
 | File | Does |
 |---|---|
-| `tables.py` | The 40 tables every company has. A company puts in its own words, and the tables and fields only it needs |
+| `tables.py` | The 42 tables every company has. A company puts in its own words, and the tables and fields only it needs |
 | `generate.py` | Runs a year, one workday at a time, from the facts: orders, buying, building, trucks, sales, taxes, the books |
 | `pay.py` | Who did each step, the time cards, the pay slips and their journal entries |
 | `taxes_2025.py` | The 2025 taxes on pay, federal and Oregon, and Oregon's tax on a business, with their sources. Not tax advice |
@@ -38,7 +38,7 @@ company starts with its own facts instead of a copy of the boats' code. Status: 
     $py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
     & $py12 -I .\dottalkpp\data\systems\company_kit\small_company\try_stools.py --engine datarun
 
-With `--engine` it also builds the year's 40 tables in x64base, and asks x64base and SQLite for every table's size and sums and every line of the statements. That leaves a folder
+With `--engine` it also builds the year's 42 tables in x64base, and asks x64base and SQLite for every table's size and sums and every line of the statements. That leaves a folder
 `y2025` there, which git ignores. Without `--engine` it takes about ten seconds and leaves nothing.
 
 It does not reach everything: no wholesale, online store, options, truck, goods for resale, serial numbers or building to order. For those the boats are the only proof so far.
@@ -58,8 +58,9 @@ in `small_company`: an empty list means the company does not do that.
 | Facts in `co` | Names |
 |---|---|
 | The company | `COMPANY` `HQ` `STATE` `PLANTS` `PLANT_CODES` `MAIN_PLANT` `PLACES` `COST_CENTERS` `BOOKS_CENTER` `PARCEL_CENTER` `COMPANY_FIELDS` `MADE_BY` |
-| What it sells | `LINES` `PRICES` `GEAR` `AHEAD` `START` `OPEN` `SERIALS` `serial_number()` `WARRANTY_PERCENT` |
+| What it sells | `LINES` (each line with its `season` and, for a forecast, `last_year`) `PRICES` `GEAR` `AHEAD` `START` `OPEN` `SERIALS` `serial_number()` `WARRANTY_PERCENT` |
 | Parts and building | `BOUGHT` `MADE` `MADE_AT` `USED_UP` `STOCK_ACCOUNT` `DRYING` `RUN_LOT` `OPENING_STOCK` `SENT_BY_TRUCK` `TRUCK_COVER` `LABOR_RATE` |
+| Planning ahead | `PLANNED_ON` (month and day of the year before) `PLAN_AGAIN` (the months whose first workday brings a new forecast) |
 | The Ergs | `WORK_CENTERS` `ERG_KINDS` `ERG_HOURS` `ERG_SPOTS` `ASSEMBLY` `TAKES_IN` `STEP_TAKES_IN` `STEP_MAKES` |
 | Where it sells | `CHANNELS` `OUTLETS` `COUNTER_OUTLET` `OUTLET_MIX` `TRADE_DESK` `WEB` `COUNTERS` `COUNTER_SALES` `ONLINE_ORDERS` `ONLINE_SEASON` `REPEAT_BUYERS` `SHIPPING` `PARCEL_COST` `DEPOSIT_PERCENT` |
 | Who it deals with | `SUPPLIERS` `TOWNS` `SHOPPER_TOWNS` `MORE_FIRST` `MORE_LAST` `REGULARS` `REGULAR_KIND` `REGULAR_TERMS` `REGULARS_AT_COUNTER` `TRADE_KINDS` `TRADE_BUYERS` `TRADE_DISCOUNT` `DEALER` |

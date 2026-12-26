@@ -1,7 +1,7 @@
 """Oregon Rain Forest LLC: the tables of the boat builder. They are the kit's (company_kit/tables.py), with our words for what
 we make, and one table only a boat builder needs: the hull numbers.
 
-All 41 have our own plain names. The owner decided that (2026-12-25), and they moved one area at a time from a copy of the
+All 43 have our own plain names. The owner decided that (2026-12-25), and they moved one area at a time from a copy of the
 bicycle version's 55 tables, which never changed. orf_sap_map.py says how to read SAP's tables from ours.
 
 Fictional company. Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are

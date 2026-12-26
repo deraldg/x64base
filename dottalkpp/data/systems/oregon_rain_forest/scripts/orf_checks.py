@@ -230,6 +230,21 @@ def busiest(conn):
     return ", ".join(f"{e} {100 * p:.0f}% in {m}" for e, (p, m) in sorted(load.items(), key=lambda x: -x[1][0])[:4])
 
 
+def forecast_misses(conn):
+    """How far the forecast in force was off, for each hull: boats guessed and wanted in the year, and the months' misses added up."""
+    out = []
+    for line in co.LINES.values():
+        if not line["base"]:
+            continue
+        boats = ", ".join(map(repr, line["builds"]))
+        rows = conn.execute(
+            f"SELECT l.WANTED, (SELECT COALESCE(SUM(x.QTY), 0) FROM ORDERS o JOIN ORDER_LINES x USING (SALESORDER) WHERE x.PART IN ({boats}) "
+            f"AND SUBSTR(o.WANTED, 1, 7) = SUBSTR(l.FOR_MONTH, 1, 7)) FROM FORECAST_LINES l JOIN FORECASTS f USING (FORECAST) "
+            f"WHERE l.PART = ? AND f.FIRST_DAY = {checks.IN_FORCE}", (line["base"],)).fetchall()
+        out.append(f"{line['base'][3:7]} {sum(g for g, _w in rows)} / {sum(w for _g, w in rows):.0f} / {sum(abs(g - w) for g, w in rows):.0f}")
+    return ", ".join(out)
+
+
 def bad_hull_numbers(conn):
     """Twelve characters: builder, serial without I, O or Q, month letter and year finished, model year."""
     codes = [c for c, in conn.execute("SELECT HULLCODE FROM COMPANY")]
@@ -391,6 +406,7 @@ def main() -> int:
          one("SELECT SUM(WEMNG > 0) || ' / ' || (SELECT COUNT(DISTINCT AUFNR) FROM MATDOC WHERE BWART = '261') || ' / ' "
              "|| COUNT(*) FROM AFPO")),
         ("fullest Ergs, busiest month (weekdays, holidays not taken off)", busiest(conn)),
+        ("forecast in force: boats guessed / wanted / months' misses added up", forecast_misses(conn)),
         ("revenue", one(bal.format("-", "400000"))), ("cost of goods sold", one(bal.format("", "500000"))),
         ("salaries, wages, overhead", one("SELECT ROUND(SUM(HSL), 2) FROM ACDOCA WHERE RACCT IN "
                                           "('0000610000', '0000620000', '0000621000', '0000622000', '0000623000')")),

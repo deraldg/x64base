@@ -1,63 +1,65 @@
-PASS Q01 every account and what is in it: 39 row(s); sqlite 18.0 ms; in-session engine 201 ms, sqlite 18 ms
-PASS Q02 sales by day: 239 row(s); sqlite 3.8 ms; in-session engine 46 ms, sqlite 4 ms
-PASS Q03 from order to delivery to invoice, line by line: 1 row(s); sqlite 1.8 ms; in-session engine 16 ms, sqlite 2 ms
-PASS Q04 orders by the customer's state: 5 row(s); sqlite 1.4 ms; in-session engine 10 ms, sqlite 1 ms
-PASS Q05 what customers still owe: 6 row(s); sqlite 1.8 ms; in-session engine 40 ms, sqlite 2 ms
-PASS Q06 came in, and the supplier's bill has not: 1 row(s); sqlite 7.8 ms; in-session engine 13 ms, sqlite 8 ms
-PASS Q07 stock value by kind of part: 4 row(s); sqlite 0.2 ms; in-session engine 3 ms, sqlite 0 ms
-PASS Q08 moves on and off the shelves, by kind: 6 row(s); sqlite 1.8 ms; in-session engine 7 ms, sqlite 2 ms
-PASS Q09 runs by plant: 2 row(s); sqlite 0.2 ms; in-session engine 4 ms, sqlite 0 ms
-PASS Q10 how many parts each Medford BOM has: 11 row(s); sqlite 0.1 ms; in-session engine 2 ms, sqlite 0 ms
-PASS Q11 customers who are people, not businesses: 1 row(s); sqlite 0.0 ms; in-session engine 3 ms, sqlite 0 ms
-PASS Q12 costs by cost center: 19 row(s); sqlite 3.0 ms; in-session engine 29 ms, sqlite 3 ms
+PASS Q01 every account and what is in it: 39 row(s); sqlite 15.3 ms; in-session engine 191 ms, sqlite 15 ms
+PASS Q02 sales by day: 237 row(s); sqlite 3.0 ms; in-session engine 37 ms, sqlite 3 ms
+PASS Q03 from order to delivery to invoice, line by line: 1 row(s); sqlite 1.3 ms; in-session engine 11 ms, sqlite 1 ms
+PASS Q04 orders by the customer's state: 5 row(s); sqlite 1.1 ms; in-session engine 7 ms, sqlite 1 ms
+PASS Q05 what customers still owe: 6 row(s); sqlite 1.3 ms; in-session engine 33 ms, sqlite 1 ms
+PASS Q06 came in, and the supplier's bill has not: 1 row(s); sqlite 6.3 ms; in-session engine 12 ms, sqlite 6 ms
+PASS Q07 stock value by kind of part: 4 row(s); sqlite 0.1 ms; in-session engine 2 ms, sqlite 0 ms
+PASS Q08 moves on and off the shelves, by kind: 6 row(s); sqlite 1.4 ms; in-session engine 5 ms, sqlite 1 ms
+PASS Q09 runs by plant: 2 row(s); sqlite 0.2 ms; in-session engine 3 ms, sqlite 0 ms
+PASS Q10 how many parts each Medford BOM has: 11 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
+PASS Q11 customers who are people, not businesses: 1 row(s); sqlite 0.0 ms; in-session engine 1 ms, sqlite 0 ms
+PASS Q12 costs by cost center: 19 row(s); sqlite 2.4 ms; in-session engine 22 ms, sqlite 2 ms
 PASS Q13 the first orders (a date and a number with zeros in front): 5 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
-PASS Q14 customers without an order: 1 row(s); sqlite 6.0 ms; in-session engine 4 ms, sqlite 6 ms
-PASS Q15 all the books added up: 1 row(s); sqlite 2.4 ms; in-session engine 17 ms, sqlite 2 ms
-PASS Q17 came in without a bill, asked another way: 1 row(s); sqlite 0.9 ms; in-session engine 7 ms, sqlite 1 ms
-PASS Q18 minutes reported by Erg: 13 row(s); sqlite 1.1 ms; in-session engine 10 ms, sqlite 1 ms
+PASS Q14 customers without an order: 1 row(s); sqlite 5.1 ms; in-session engine 3 ms, sqlite 5 ms
+PASS Q15 all the books added up: 1 row(s); sqlite 2.1 ms; in-session engine 15 ms, sqlite 2 ms
+PASS Q17 came in without a bill, asked another way: 1 row(s); sqlite 0.7 ms; in-session engine 7 ms, sqlite 1 ms
+PASS Q18 minutes reported by Erg: 13 row(s); sqlite 0.9 ms; in-session engine 9 ms, sqlite 1 ms
 PASS Q19 the price list: how many prices, and their sum: 3 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
-PASS Q16 invoices by customer: 382 row(s); sqlite 2.8 ms; in-session engine 7 ms, sqlite 3 ms
-PASS R01 boats built per sales order item: 213 row(s); sqlite 1.1 ms; in-session engine 7 ms, sqlite 1 ms
-PASS R02 runs for the shelf, with no customer order, by part: 10 row(s); sqlite 0.2 ms; in-session engine 4 ms, sqlite 0 ms
+PASS Q16 invoices by customer: 381 row(s); sqlite 2.4 ms; in-session engine 7 ms, sqlite 2 ms
+PASS R01 boats built per sales order item: 213 row(s); sqlite 0.9 ms; in-session engine 7 ms, sqlite 1 ms
+PASS R02 runs for the shelf, with no customer order, by part: 10 row(s); sqlite 0.4 ms; in-session engine 4 ms, sqlite 0 ms
 PASS R03 planned offcuts by part: 6 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
-PASS R04 parts used by part and unit: 55 row(s); sqlite 2.2 ms; in-session engine 31 ms, sqlite 2 ms
-PASS R05 purchases by price unit: 2 row(s); sqlite 0.2 ms; in-session engine 2 ms, sqlite 0 ms
-PASS R06 sales by family: boats, options, trailers, gear: 5 row(s); sqlite 1.5 ms; in-session engine 9 ms, sqlite 2 ms
-PASS R07 sales tax by the customer's state: 5 row(s); sqlite 1.0 ms; in-session engine 7 ms, sqlite 1 ms
-PASS R08 labor charged by cost center: 13 row(s); sqlite 2.0 ms; in-session engine 50 ms, sqlite 2 ms
-PASS R09 orders by channel and outlet: 6 row(s); sqlite 0.6 ms; in-session engine 5 ms, sqlite 1 ms
-PASS R10 deposits still owed, by sales order: 18 row(s); sqlite 1.7 ms; in-session engine 43 ms, sqlite 2 ms
-PASS R11 options sold with a boat, and the boat: 16 row(s); sqlite 0.4 ms; in-session engine 48 ms, sqlite 0 ms
-PASS R12 who has each hull number, and since when: 231 row(s); sqlite 5.2 ms; in-session engine 11 ms, sqlite 5 ms
-PASS R13 sent by truck from Medford to Portland, by day: 122 row(s); sqlite 1.4 ms; in-session engine 8 ms, sqlite 1 ms
-PASS R14 wholesale orders by buyer and credit status, beside the credit limit: 24 row(s); sqlite 0.3 ms; in-session engine 8 ms, sqlite 0 ms
+PASS R04 parts used by part and unit: 55 row(s); sqlite 2.0 ms; in-session engine 34 ms, sqlite 2 ms
+PASS R05 purchases by price unit: 2 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
+PASS R06 sales by family: boats, options, trailers, gear: 5 row(s); sqlite 1.8 ms; in-session engine 10 ms, sqlite 2 ms
+PASS R07 sales tax by the customer's state: 5 row(s); sqlite 1.1 ms; in-session engine 7 ms, sqlite 1 ms
+PASS R08 labor charged by cost center: 13 row(s); sqlite 2.1 ms; in-session engine 64 ms, sqlite 2 ms
+PASS R09 orders by channel and outlet: 6 row(s); sqlite 0.7 ms; in-session engine 5 ms, sqlite 1 ms
+PASS R10 deposits still owed, by sales order: 20 row(s); sqlite 1.8 ms; in-session engine 46 ms, sqlite 2 ms
+PASS R11 options sold with a boat, and the boat: 16 row(s); sqlite 0.5 ms; in-session engine 49 ms, sqlite 0 ms
+PASS R12 who has each hull number, and since when: 231 row(s); sqlite 5.7 ms; in-session engine 11 ms, sqlite 6 ms
+PASS R13 sent by truck from Medford to Portland, by day: 122 row(s); sqlite 1.6 ms; in-session engine 8 ms, sqlite 2 ms
+PASS R14 wholesale orders by buyer and credit status, beside the credit limit: 24 row(s); sqlite 0.4 ms; in-session engine 7 ms, sqlite 0 ms
 PASS R15 parts of the two bay skiff builds: 16 row(s); sqlite 0.2 ms; in-session engine 1 ms, sqlite 0 ms
-PASS R16 orders by plant and family: 10 row(s); sqlite 1.7 ms; in-session engine 12 ms, sqlite 2 ms
-PASS R17 what wholesale buyers owe at year end: 6 row(s); sqlite 1.7 ms; in-session engine 37 ms, sqlite 2 ms
-PASS R18 the Ergs, with who pays for them: 13 row(s); sqlite 0.3 ms; in-session engine 2 ms, sqlite 0 ms
-PASS R19 from Erg to Erg: what each one hands to the next: 36 row(s); sqlite 0.3 ms; in-session engine 2 ms, sqlite 0 ms
-PASS R20 parts each Erg takes in: 69 row(s); sqlite 2.9 ms; in-session engine 20 ms, sqlite 3 ms
-PASS R21 steps not reported yet at year end, by BOM: 8 row(s); sqlite 0.2 ms; in-session engine 8 ms, sqlite 0 ms
-PASS R22 everything that aluminum plate goes into: 4 row(s); sqlite 0.1 ms; in-session engine 2 ms, sqlite 0 ms
-PASS R23 hours each person spent on runs, by Erg: 47 row(s); sqlite 2.2 ms; in-session engine 17 ms, sqlite 2 ms
-PASS R24 time cards by person and kind of time: 80 row(s); sqlite 2.2 ms; in-session engine 5 ms, sqlite 2 ms
-PASS R25 who reports to whom: 20 row(s); sqlite 0.2 ms; in-session engine 1 ms, sqlite 0 ms
-PASS R26 who can do what: 13 row(s); sqlite 0.1 ms; in-session engine 2 ms, sqlite 0 ms
-PASS R27 the year's taxes and insurance, by rule and who pays: 16 row(s); sqlite 3.0 ms; in-session engine 38 ms, sqlite 3 ms
-PASS R28 pay before taxes, by pay run: 24 row(s); sqlite 0.6 ms; in-session engine 29 ms, sqlite 1 ms
-PASS R29 what people cost in the books, by account and pay run: 95 row(s); sqlite 2.8 ms; in-session engine 42 ms, sqlite 3 ms
+PASS R16 orders by plant and family: 10 row(s); sqlite 2.1 ms; in-session engine 14 ms, sqlite 2 ms
+PASS R17 what wholesale buyers owe at year end: 5 row(s); sqlite 1.8 ms; in-session engine 37 ms, sqlite 2 ms
+PASS R18 the Ergs, with who pays for them: 13 row(s); sqlite 0.3 ms; in-session engine 1 ms, sqlite 0 ms
+PASS R19 from Erg to Erg: what each one hands to the next: 36 row(s); sqlite 0.3 ms; in-session engine 1 ms, sqlite 0 ms
+PASS R20 parts each Erg takes in: 69 row(s); sqlite 3.2 ms; in-session engine 19 ms, sqlite 3 ms
+PASS R21 steps not reported yet at year end, by BOM: 9 row(s); sqlite 0.2 ms; in-session engine 7 ms, sqlite 0 ms
+PASS R22 everything that aluminum plate goes into: 4 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
+PASS R23 hours each person spent on runs, by Erg: 46 row(s); sqlite 2.0 ms; in-session engine 16 ms, sqlite 2 ms
+PASS R24 time cards by person and kind of time: 80 row(s); sqlite 1.6 ms; in-session engine 5 ms, sqlite 2 ms
+PASS R25 who reports to whom: 20 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
+PASS R26 who can do what: 13 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
+PASS R27 the year's taxes and insurance, by rule and who pays: 16 row(s); sqlite 2.5 ms; in-session engine 36 ms, sqlite 2 ms
+PASS R28 pay before taxes, by pay run: 24 row(s); sqlite 0.5 ms; in-session engine 31 ms, sqlite 1 ms
+PASS R29 what people cost in the books, by account and pay run: 95 row(s); sqlite 2.2 ms; in-session engine 45 ms, sqlite 2 ms
 PASS R30 raises: people with more than one rate: 1 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
-PASS R31 the shelves: each part, where it is kept, how many and at what cost: 101 row(s); sqlite 1.3 ms; in-session engine 4 ms, sqlite 1 ms
-PASS R32 a part's moves add up to what is on the shelf: 101 row(s); sqlite 3.7 ms; in-session engine 12 ms, sqlite 4 ms
-PASS R33 what we make, and what it weighs: 17 row(s); sqlite 0.2 ms; in-session engine 1 ms, sqlite 0 ms
-PASS R34 who we buy what from, for how much and how soon: 62 row(s); sqlite 0.7 ms; in-session engine 3 ms, sqlite 1 ms
+PASS R31 the shelves: each part, where it is kept, how many and at what cost: 101 row(s); sqlite 1.0 ms; in-session engine 4 ms, sqlite 1 ms
+PASS R32 a part's moves add up to what is on the shelf: 101 row(s); sqlite 3.1 ms; in-session engine 15 ms, sqlite 3 ms
+PASS R33 what we make, and what it weighs: 17 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
+PASS R34 who we buy what from, for how much and how soon: 62 row(s); sqlite 0.6 ms; in-session engine 2 ms, sqlite 1 ms
 PASS R35 what each supplier billed in the year: 7 row(s); sqlite 0.3 ms; in-session engine 3 ms, sqlite 0 ms
-PASS R36 ordered and still on the way at year end: 32 row(s); sqlite 74.9 ms; in-session engine 10 ms, sqlite 75 ms
-PASS R37 ordered and not sent yet at year end: 99 row(s); sqlite 351.9 ms; in-session engine 26 ms, sqlite 352 ms
+PASS R36 ordered and still on the way at year end: 23 row(s); sqlite 80.2 ms; in-session engine 11 ms, sqlite 80 ms
+PASS R37 ordered and not sent yet at year end: 97 row(s); sqlite 303.9 ms; in-session engine 27 ms, sqlite 304 ms
 PASS R38 the price list, by channel: 41 row(s); sqlite 0.4 ms; in-session engine 2 ms, sqlite 0 ms
 PASS R39 customers by kind and state, with their days to pay: 21 row(s); sqlite 0.3 ms; in-session engine 1 ms, sqlite 0 ms
-PASS R40 what happened in the books: entries by kind: 18 row(s); sqlite 1.7 ms; in-session engine 4 ms, sqlite 2 ms
-PASS R41 bills not paid yet at year end, by supplier: 28 row(s); sqlite 2.2 ms; in-session engine 16 ms, sqlite 2 ms
+PASS R40 what happened in the books: entries by kind: 18 row(s); sqlite 1.4 ms; in-session engine 4 ms, sqlite 1 ms
+PASS R41 bills not paid yet at year end, by supplier: 30 row(s); sqlite 1.8 ms; in-session engine 17 ms, sqlite 2 ms
 PASS R43 the company, and how its hull numbers start: 1 row(s); sqlite 0.1 ms; in-session engine 1 ms, sqlite 0 ms
-PASS R42 what settled each invoice, and when: 898 row(s); sqlite 11.7 ms; in-session engine 42 ms, sqlite 12 ms
-TOTAL 62/62 pass; engine run (open y2025 + 62 queries) 1.1 s; sqlite queries 0.5 s
+PASS R42 what settled each invoice, and when: 895 row(s); sqlite 9.9 ms; in-session engine 47 ms, sqlite 10 ms
+PASS R44 the forecasts, and what each expected and planned to weld: 16 row(s); sqlite 0.3 ms; in-session engine 2 ms, sqlite 0 ms
+PASS R45 June in the first forecast, beside the boats customers wanted in June from each hull: 4 row(s); sqlite 1.3 ms; in-session engine 5 ms, sqlite 1 ms
+TOTAL 64/64 pass; engine run (open y2025 + 64 queries) 1.1 s; sqlite queries 0.5 s

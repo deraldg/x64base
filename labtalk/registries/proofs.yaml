@@ -1619,10 +1619,11 @@ proofs:
     in MOVES equals the cost of goods sold in the journal, 1,685,252.97. It would be false if a printed
     line or its order differed. It went red when the price of one part was changed on purpose. Rerun the
     same day on the year with all six kinds of boat, where that cost is 2,529,887.91 and 18 commands pass
-    (20261226_boat_lessons_six_boats_cloud.txt). NOT covered: Windows, the PowerShell lines in the setup
-    and stop 4, the steps a student finishes alone in stop 5 (run by hand, not by the program), the answers
-    in Expected Observations, the two linked lessons (they have their own proofs), and whether anyone
-    learns from it. Page, program and runs by Claude (Anthropic, member.ai.claude).'
+    (20261226_boat_lessons_six_boats_cloud.txt), and again on the year with a forecast: 2,537,184.56 and
+    18 commands (20261226_boat_lessons_forecast_cloud.txt). NOT covered: Windows, the PowerShell lines
+    in the setup and stop 4, the steps a student finishes alone in stop 5 (run by hand, not by the program),
+    the answers in Expected Observations, the two linked lessons (they have their own proofs), and whether
+    anyone learns from it. Page, program and runs by Claude (Anthropic, member.ai.claude).'
 - id: proof.lesson.explained_is_not_correct
   label: Three true readings, each well explained; a second measurement shows two explanations false and
     one true
@@ -1651,30 +1652,34 @@ proofs:
     and 74 of 74 company checks on the year when every trailer loses money. It would be false if a trailer
     line differed from quantity times price or cost, or if the boat line moved. One test was made to fail
     by removing the line that sets the cost. Rerun the same day on the year with all six kinds of boat:
-    81 trailers instead of 78, 3 of 3 tests (20261226_boat_lessons_six_boats_cloud.txt). NOT covered:
-    Windows, the x64 tables or SQLSEL, what customers would do at another price (the data assumes the
-    same demand at every price), and whether anyone learns from the lesson. Program, tests and runs by
-    Claude (Anthropic, member.ai.claude).'
+    81 trailers instead of 78, 3 of 3 tests (20261226_boat_lessons_six_boats_cloud.txt), and again on
+    the year with a forecast (20261226_boat_lessons_forecast_cloud.txt). NOT covered: Windows, the x64
+    tables or SQLSEL, what customers would do at another price (the data assumes the same demand at every
+    price), and whether anyone learns from the lesson. Program, tests and runs by Claude (Anthropic, member.ai.claude).'
 - id: proof.lesson.who_holds_up_the_boats
-  label: No late Portland boat of the 2025 year waited for a hull, although Portland's Ergs were the fullest
+  label: Half of the late boats of the 2025 year waited for a hull the forecast had not planned, not for
+    a full Erg
   state: runtime_observed
-  source: labtalk/proofs/runs/20261226_boat_lessons_six_boats_cloud.txt
+  source: labtalk/proofs/runs/20261226_boat_lessons_forecast_cloud.txt
   item_id: labtalk/labs/who_holds_up_the_boats/late_boats.py
   return_code: 0
   related:
   - labtalk/labs/who_holds_up_the_boats/test_late_boats.py
   - labtalk/lessons/student/who_holds_up_the_boats_v0.md
-  notes: 'Linux cloud container, 2026-12-26 UTC, on the year with all six kinds of boat: every late boat
-    order traced to one cause (29 orders, 18 of them waiting for a Medford hull and none for a Portland
-    one), the year with more Medford hulls, a separate sum that sends jobs through an Erg one after another,
-    11 other years, and 6 of 6 tests. It would be false if a late Portland boat had started on a day its
-    hull was missing the evening before. Two tests failed on purpose when jobs no longer waited their
-    turn. LIMIT: the generator gives a boat a fixed number of days however full an Erg is, so the late
-    orders alone cannot clear final assembly; the separate sum says that 39 of 91 jobs would have waited
-    more than a day for a spot there. In 10 of the 11 other years some Portland orders did wait for a
-    hull, so this is a fact about one year. NOT covered: Windows, the x64 tables or SQLSEL, and whether
-    anyone learns from the lesson. The first runs, with three kinds of boat, are in 20261226_who_holds_up_the_boats_cloud.txt.
-    Program, tests and runs by Claude (Anthropic, member.ai.claude).'
+  notes: 'Linux cloud container, 2026-12-26 UTC, on the year whose hulls are welded to a forecast: every
+    late boat order traced to one cause (30 orders, 14 of them waiting for a Medford hull and one for
+    a Portland one), the forecast beside what customers wanted (51 lake boats expected, 60 wanted), the
+    year with more Medford hulls, a separate sum that sends jobs through an Erg one after another, 11
+    other years, and 7 of 7 tests. It would be false if an order said to wait for a lake boat hull had
+    started on a day when no such hull was finished. LIMIT: the generator gives a boat a fixed number
+    of days however full an Erg is, so the late orders alone cannot clear final assembly; the separate
+    sum says that 35 of 90 jobs would have waited more than a day for a spot there. In all 11 other years
+    between 2 and 13 Portland orders waited for a hull, so the single one here is a fact about one year.
+    What customers want each month is the same in every one of them, so they do not test the forecast
+    again. NOT covered: Windows, the x64 tables or SQLSEL, and whether anyone learns from the lesson.
+    Earlier runs: 20261226_boat_lessons_six_boats_cloud.txt (before the forecast, when no Portland order
+    waited for a hull) and 20261226_who_holds_up_the_boats_cloud.txt (three kinds of boat). Program, tests
+    and runs by Claude (Anthropic, member.ai.claude).'
 - id: proof.lmdb.mapsize_ladder_honoured_after_fix
   label: BUILDLMDB TINY survives an index attach -- the size ladder is honoured
   state: runtime_observed

@@ -98,6 +98,11 @@ PARTLY = {
               "LEFT JOIN Q_BILLED b ON b.PURCHASE = h.PURCHASE LEFT JOIN Q_BILLS w ON w.BILL = b.BILL",
     "Q_OWING": "SELECT b.BILL AS BILL, s.NAME AS SUPPLIER, b.SUPPLIER AS SUPPLIER_NO, b.DAY AS DAY, b.DAY + s.PAY_DAYS AS PAY_BY, w.AMOUNT AS AMOUNT, w.TO_PAY AS TO_PAY "
                "FROM BILLS b JOIN SUPPLIERS s ON s.SUPPLIER = b.SUPPLIER JOIN Q_BILLS w ON w.BILL = b.BILL",
+    # the forecast each month was worked by: the last one that covers it, for a forecast only looks ahead
+    "Q_IN_FORCE": "SELECT l.FOR_MONTH AS FOR_MONTH, MAX(f.FIRST_DAY) AS FIRST_DAY FROM FORECAST_LINES l JOIN FORECASTS f ON f.FORECAST = l.FORECAST GROUP BY l.FOR_MONTH",
+    "Q_HULLS_WANTED": "SELECT h.PART AS PART, YEAR(o.WANTED) AS YEAR, MONTH(o.WANTED) AS MONTH, SUM(x.QTY) AS QTY FROM BOM_LINES h JOIN BOMS b ON b.BOM = h.BOM "
+                      "JOIN ORDER_LINES x ON x.PART = b.PART JOIN ORDERS o ON o.SALESORDER = x.SALESORDER WHERE h.PART IN (SELECT PART FROM FORECAST_LINES) "
+                      "GROUP BY h.PART, YEAR(o.WANTED), MONTH(o.WANTED)",
     # ---- the books
     "Q_YEARS": "SELECT l.ACCOUNT AS ACCOUNT, SUM(CASE WHEN e.DAY < '" + THIS_YEAR + "' THEN l.AMOUNT ELSE 0 END) AS BEFORE, "
                "SUM(CASE WHEN e.DAY < '" + THIS_YEAR + "' THEN 0 ELSE l.AMOUNT END) AS SINCE, SUM(l.AMOUNT) AS BALANCE, COUNT(*) AS LINES "
@@ -397,6 +402,12 @@ add("R_LATE", "Boats that reached their customer after the day they were wanted,
     ORDER, ("WHAT", "C40", "Boat", "Boat"), ("NAME", "C40", "Customer", "Who ordered it"), ("DAY", DAY, "Ordered", "Day it came in"), ("WANTED", DAY, "Wanted by", "Day the customer wanted it"),
     ("SENT", DAY, "Sent on", "Empty when it is still here"), ("NEXT", "C20", "What is next", "The next thing to do for it")],
     f"SELECT {no('SALESORDER', 'SALESORDER')}, WHAT, NAME, DAY, WANTED, SENT, NEXT FROM Q_NEXT WHERE BOAT <> '' AND (SENT > WANTED OR (SENT IS NULL AND WANTED < {TODAY})) ORDER BY WANTED DESC, SALESORDER")
+add("R_GUESS", "The forecast of each month in 2025, beside what customers wanted. No forecast is made in the app for 2026 yet", [
+    ("PART", "C40", "Hull", "What we weld before the orders come"), ("FOR_MONTH", DAY, "Month", "First day of the month"), ("WANTED", WHOLE, "Boats guessed", "By the forecast in force that month"),
+    ("ASKED", WHOLE, "Boats ordered", "Wanted by customers that month"), ("OFF", WHOLE, "Guess was over by", "Minus is too few"), ("TO_MAKE", WHOLE, "Hulls to weld", "What the forecast told the welders to start")],
+    "SELECT l.PART AS PART, l.FOR_MONTH AS FOR_MONTH, l.WANTED AS WANTED, CAST(COALESCE(q.QTY, 0) AS INT) AS ASKED, CAST(l.WANTED - COALESCE(q.QTY, 0) AS INT) AS OFF, l.TO_MAKE AS TO_MAKE "
+    "FROM FORECAST_LINES l JOIN FORECASTS f ON f.FORECAST = l.FORECAST JOIN Q_IN_FORCE i ON i.FOR_MONTH = l.FOR_MONTH AND i.FIRST_DAY = f.FIRST_DAY LEFT JOIN Q_HULLS_WANTED q ON q.PART = l.PART AND q.YEAR = YEAR(l.FOR_MONTH) AND q.MONTH = MONTH(l.FOR_MONTH) "
+    "ORDER BY FOR_MONTH, PART")
 add("R_ERGS", "Hours at each Erg: planned and reported", [
     ("ERG", "C12", "Erg", "Erg"), ("NAME", "C40", "Name", "Its name"), ("STEPS", "I", "Steps done", "Steps reported there"), ("PLANNED", QTY, "Planned hours", "By the recipes"),
     ("HOURS", QTY, "Hours it took", "Reported"), ("OVER", QTY, "Over the plan", "Minus is faster than planned")],

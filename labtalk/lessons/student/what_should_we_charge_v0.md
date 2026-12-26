@@ -108,7 +108,7 @@ here.** These runs use the data as it stood on 2026-12-26 (UTC), with all six ki
                           sold         sales          cost     left over
     drift boat trailers     81    372,600.00    299,700.00     72,900.00
     drift boats             90    576,000.00    343,565.10    232,434.90
-    Whole company, profit before business tax: 411,159.81
+    Whole company, profit before business tax: 413,268.16
 
 **Step 4.** Every trailer now loses $700. The company still makes a profit, but $129,600 less than in
 step 3:
@@ -117,7 +117,7 @@ step 3:
                           sold         sales          cost     left over
     drift boat trailers     81    243,000.00    299,700.00    -56,700.00
     drift boats             90    576,000.00    343,565.10    232,434.90
-    Whole company, profit before business tax: 281,559.81
+    Whole company, profit before business tax: 283,668.16
 
 The rest of the company is paying for the trailers. Look only at the last line and you might never
 notice.
@@ -128,11 +128,11 @@ notice.
                           sold         sales          cost     left over
     drift boat trailers     81    243,000.00    194,400.00     48,600.00
     drift boats             90    576,000.00    343,565.10    232,434.90
-    Whole company, profit before business tax: 386,859.81
+    Whole company, profit before business tax: 388,968.16
 
 One boat leaves about $2,583, so a boat and a trailer sold at a $700 loss still leave about $1,883
 together. With no trailers at all, the profit is step 3's profit minus $72,900. Here that is
-$338,259.81.
+$340,368.16.
 
 **Step 6.** The best year yet, and it is nonsense:
 
@@ -140,7 +140,7 @@ $338,259.81.
                           sold         sales          cost     left over
     drift boat trailers     81    729,000.00    299,700.00    429,300.00
     drift boats             90    576,000.00    343,565.10    232,434.90
-    Whole company, profit before business tax: 767,559.81
+    Whole company, profit before business tax: 769,668.16
 
 The program sold 81 trailers at every price. The 81 comes from an assumption: nine customers in ten
 buy a trailer, whatever it costs. The data records what the company charged. It does not know what

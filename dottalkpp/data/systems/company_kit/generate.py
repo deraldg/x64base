@@ -5,10 +5,11 @@ same seed give the same rows. The order of the random draws is part of that: a d
 
 How a year goes. The year runs forward from a counted opening stock. A run starts only when its parts are on the shelf, so a late
 delivery makes an order late instead of stock going below zero.
-  * a product is made for one line of one order. Most start from a base (LINES: base), made one at a time to stock, at a steady pace;
+  * a product is made for one line of one order. Most start from a base (LINES: base), made one at a time to stock, at a steady pace
+    that a forecast sets. The first forecast is last year's sales; some months of the year it is made again from the orders so far;
     a product without a base is built from the first cut for its order, and each of its steps is done on its own day;
   * other made parts are built in batches, to stock, when the shelf runs low, and a weekly truck takes some to the other plants;
-  * parts and goods are bought once a week, against the season and the supplier's lead time;
+  * parts and goods are bought once a week, against the forecast and the supplier's lead time;
   * an order carries its options as lines under the product, and a deposit, which stays a debt to the customer until the invoice;
     no run opens before the deposit is in;
   * goods are resold as bought: with a product, over the counter, or online, where they are paid first and sent by parcel;
@@ -22,6 +23,7 @@ delivery makes an order late instead of stock going below zero.
 from __future__ import annotations
 
 import argparse
+import calendar
 import datetime as dt
 import json
 import random
@@ -34,7 +36,7 @@ from .tables import ddl
 from .workdays import DAY, Calendar, by_season
 from generate_s4style import FIRST, LAST, STREETS, SLOC_FG, SLOC_RAW, Ranges, Writer, d, money  # (tables.py puts the bicycle scripts on the path)
 
-GENERATOR_VERSION = "3.0"
+GENERATOR_VERSION = "3.1"
 DIRECT, ONLINE, WHOLESALE = "DIRECT", "ONLINE", "WHOLESALE"      # the channels
 TERMS = {"NT00": 0, "NT30": 30, "NT45": 45}
 
@@ -368,10 +370,43 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
         return co.STOCK_ACCOUNT[mat[m]["typ"]]
 
     # ------------------------------------------------------------ demand the planner expects
-    base_day = defaultdict(list)        # a steady pace for each base
-    for line in LINES.values():
-        for i in range(line["a_year"] if line["base"] else 0):
-            base_day[workdays[int((i + 0.5) * len(workdays) / line["a_year"])]].append((line["base"], line["plant"]))
+    # The shop does not know this year's orders. It has a forecast: products wanted in each month. Every base is then made at a
+    # steady pace that covers the months ahead and ends the year with as many on the shelf as it began with.
+    base_day = defaultdict(list)        # day -> the bases to start
+    guess = {key: list(line["last_year"]) for key, line in LINES.items() if line["base"]}      # the latest forecast, by month
+    first_guess = {key: list(months) for key, months in guess.items()}
+    to_make = {key: [0] * 12 for key in guess}      # bases to start in each month, by the latest forecast
+
+    def plan_ahead(made_on, first, basis):
+        """Make a forecast on this day for the months from `first` (1 to 12) on, and set the pace of the bases by it."""
+        number, ahead = R.take("FORECAST", 1, 6), range(first - 1, 12)
+        days = [x for x in workdays if x.month >= first]
+        for day in days:
+            base_day[day] = []
+        W.add("FORECASTS", FORECAST=number, MADE_ON=d(made_on), FIRST_DAY=d(dt.date(year, first, 1)), BASIS=basis)
+        for key in guess:
+            base, w, wanted_in, begun = LINES[key]["base"], LINES[key]["plant"], [0] * 12, [0] * 12
+            for o in entered:
+                if o.get("line") == key and o["vdatu"].year == year:
+                    wanted_in[o["vdatu"].month - 1] += o["made"]
+                    begun[o["vdatu"].month - 1] += sum(r["finish"] is not None for r in o.get("runs", []))
+            if first > 1:       # halfway from the first forecast to what the orders say, and never fewer than are ordered already
+                so_far = (1 + sum(wanted_in[:first - 1]) / max(1, sum(first_guess[key][:first - 1]))) / 2
+                for m in ahead:
+                    guess[key][m] = max(round(first_guess[key][m] * so_far), wanted_in[m])
+            behind = sum(wanted_in[:first - 1]) - sum(begun[:first - 1])       # wanted by now, and still without a base
+            need = sum(guess[key][m] - begun[m] for m in ahead) + behind
+            keep = co.OPENING_STOCK.get((base, w), 0)
+            there = stock[base, w] + sum(r["qty"] for r in runs if r["mat"] == base and r["plant"] == w and not r["done"]) if first > 1 else keep
+            n = max(0, int(need + keep - there))
+            to_make[key][first - 1:] = [0] * len(ahead)
+            for i in range(n):
+                day = days[int((i + 0.5) * len(days) / n)]
+                base_day[day].append((base, w))
+                to_make[key][day.month - 1] += 1
+            for m in ahead:
+                W.add("FORECAST_LINES", FORECAST=number, PART=base, PLANT=w, FOR_MONTH=d(dt.date(year, m + 1, 1)),
+                      WANTED=guess[key][m], TO_MAKE=to_make[key][m])
 
     def month_share(season, day, span):
         """The part of a year's demand that falls in the next `span` days, by a season table."""
@@ -381,8 +416,9 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
         """Units of a material plant w will use, send or sell in the next `span` days."""
         out = 0.0
         for key, (seasonal, steady) in use[m, w].items():
-            line = LINES[key]
-            out += line["a_year"] * (seasonal * month_share(line["season"], day, span) + steady * span / 365)
+            for i in range(span if key in guess else 0):        # what is not in a forecast has its parts bought for its order
+                x = day + dt.timedelta(days=i)
+                out += (seasonal * guess[key][x.month - 1] + steady * to_make[key][x.month - 1]) / calendar.monthrange(x.year, x.month)[1]
         if m in co.GEAR:
             # an average counter sale has 4/3 different goods; an online order 7/4, each 4/3 pieces
             out += co.COUNTER_SALES[w] * month_share(plant_season[w], day, span) * co.GEAR[m][2] * 4 / 3 / len(co.GEAR)
@@ -400,6 +436,10 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
     def in_lots(m, qty):
         lot = BOUGHT[m][8]
         return float(max(1, -(-qty // lot)) * lot)
+
+    runs, entered = [], []      # entered: orders as they came in; the headers are written at the end, with the last credit status
+    if guess:
+        plan_ahead(cal.on_or_after(dt.date(year - 1, *co.PLANNED_ON)), 1, "Last year's sales, month by month")
 
     # ------------------------------------------------------------ opening balances
     lines = []
@@ -440,8 +480,6 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
         o["paid_ahead"] = (doc, i)
 
     # ------------------------------------------------------------ production
-    runs = []
-
     def create_run(day, w, m, qty, start, so=None, line=None):
         """A production run. so/line: the line of the order it is made for."""
         run = dict(aufnr=R.take("AUFNR", 1000001, 12), plant=w, mat=m, qty=float(qty), start=start, created=day,
@@ -639,8 +677,6 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
             else:
                 at(cal.add(day, rnd.randint(0, 3)), pay_ahead, o)
 
-    entered = []        # orders as they came in; the headers are written at the end, with the last credit status
-
     def pay_ahead(day, o):
         """A deposit, or an online payment: money in, and a debt to the customer until the invoice."""
         dz = enter(day, "RECEIVED", "DZ", 1400000001, None, [
@@ -775,6 +811,8 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
             if "runs" not in o and (o["paid_ahead"] or o["check"] in ("PASSED", "RELEASED")) and cal.add(o["vdatu"], -opens) <= day:
                 o["runs"] = [create_run(day, o["plant"], o["items"][0][1], 1, max(day, cal.add(o["vdatu"], -start)), o["vbeln"], o["items"][0][0])
                              for _ in range(o["made"])]
+        if guess and day.month in co.PLAN_AGAIN and cal.add(day, -1).month != day.month:
+            plan_ahead(day, day.month, "First forecast, moved halfway to this year's orders")
         for m, w in base_day[day]:
             create_run(day, w, m, 1, day)
         for (m, w), (lot, low) in co.RUN_LOT.items():

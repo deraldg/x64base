@@ -933,6 +933,49 @@ of the loop with the engine, 29 of 29 of the office, the app's own test, the mod
 
 **Credit.** Claude (Anthropic).
 
+## 33. Hulls welded to a forecast (2026-12-26, branch `claude/orf-forecast`)
+
+**Asked.** Step 6 of the plan: "Seasons, forecast and hulls to stock". Its check: orders follow the season table, and no stock goes below zero. Behind it is a complaint
+we made up for the client: "Spring customers wait because we welded the wrong hulls all winter." Derald: "continue and document as we go".
+
+**What was wrong before.** The seasons were in since step 2. But the generator planned hulls and purchases from the true season table, so the shop always knew the future. No planner does.
+
+**Made.**
+
+- Two tables, `FORECASTS` and `FORECAST_LINES`: when the planner guessed, on what basis, and for each hull and month how many boats customers will want and how many hulls to start. They are in the company kit, so
+  any company that makes things ahead of orders gets them. The boats now have 43 tables.
+- The first forecast is made on November 15, 2024, and says that 2025 will sell what 2024 sold. It is made again on the first workday of April, July and October. Old forecasts stay, so anyone can see later what we thought.
+- A report in the app, "Forecast and orders", two questions asked of x64base and SQLite, three new checks, a thirteenth sheet in the drawings, and SAP's names for it all (PBIM and PBED).
+
+**Decided, and why.** Claude decided these.
+
+- *Last year's sales as the first guess.* It is what a small shop has in November. The 2024 sales are made up: 100 drift boats and 51 lake boats. In 2025 customers want 90 and 60. So the guess is wrong in the mix, not only in the total.
+- *A new forecast goes halfway* from the old guess to this year's orders so far. Three months of orders are news, but not the whole truth. It never expects fewer than are ordered already.
+- *Hulls at a steady pace.* The hulls still needed until December are spread evenly over the months, because the welders are there all year. The plan's own numbers assume that too.
+- *Buying follows the forecast.* A buyer who knew the true season would have hidden the planner's mistake.
+- *Only hulls.* Seats and kits are quick to make, and stay on a shelf rule.
+
+**What it shows.** 30 of 206 boat orders went out late. 14 of them waited for a Medford hull, 13 of those for a lake boat. Before this step 29 were late, and of the 18 that waited for a hull, half wanted a drift boat. Welding in
+Medford was never more than 79% full. In April the plan went from 12 lake boat hulls for the spring quarter to 16, but customers wanted 33 boats in it, and the shelf was empty on June 3. Profit went from $378,616 to $380,661, which means nothing:
+other chance events. The money is in the lesson, not in the total: the year has no customers who walk away.
+
+**What went wrong.**
+
+- One question used `MONTH()`, which SQLite does not have. It asks for a range of days now.
+- The app's report first looked up the forecast in force with a question inside a question that compared by "earlier than". x64base refuses that and says so. The report now works it out in a step of its own.
+- Portland's final assembly shows 104% in March. No rule is broken: all the hours of an aluminum boat are counted on the day it is finished, and five of March's boats were begun in February. The README and the lesson say so.
+- The lesson "Who Holds Up the Boats?" said the shop welds the same number of hulls all year and that no Portland boat waited for a hull. Both had become false. It now shows the forecast, with a new command, `late_boats.py --forecast`, and asks when the planner
+  could first have known. The other two lessons have new figures only.
+
+**Tested (Linux).** 104 of 104 checks for the year and for 20 other seeds, 12 of 12 for pay, 20 of 20 for the books, and 64 of 64 and 42 of 42 questions the same in x64base and SQLite. The loop: 71 of 71. The office steps: 29 of 29. The app: every list the
+same in both, and all 18 forms. The stool company: no failure, with its 42 tables built. Each new check failed when a forecast was spoiled on purpose, in five ways. The three lessons and their tests ran again:
+`labtalk/proofs/runs/20261226_boat_lessons_forecast_cloud.txt`. **Not run on Windows.**
+
+**Left open.** Customers want the same boats in the same months for every seed, so the 20 seeds do not test the forecast 20 times. Nothing plans 2026 yet, neither the app nor the loop.
+
+**Credit.** Claude (Anthropic): the design, the made-up 2024 sales, the code, the tests and the text. SAP's table names are from general knowledge and were not checked against a source.
+
 ## Next
 
-Step 6: forecast tables for hulls made to stock. Step 7, screens that do the work, is section 29. The six boats, the loop and the app still have to run on Windows.
+All steps of the plan are in the data now. The six boats, the loop, the app and the forecast still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and
+into `labtalk/registries/test_schemas.yaml`. Ideas after that: the app makes a forecast for 2026, the loop places purchases, and the app takes wholesale orders.

@@ -60,6 +60,7 @@ SECTIONS = [
         ("RP_TO_BUY", "Parts to buy or make", "R_TO_BUY", [], []),
         ("RP_COMING", "Parts on their way", "R_COMING", [], []),
         ("RP_LATE", "Late boats", "R_LATE", [], []),
+        ("RP_GUESS", "Forecast and orders", "R_GUESS", [], []),
         ("RP_ERGS", "Hours by Erg", "R_ERGS", [], [])]),
 ]
 # which field ties a list to the one above it

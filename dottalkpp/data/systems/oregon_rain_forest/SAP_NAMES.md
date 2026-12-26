@@ -330,6 +330,30 @@ What a BOM is made of, each line with the step that takes it in: SAP's bill of m
 | OFFCUT | STPO.AUSCH |
 | STEP | PLMZ, component allocation |
 
+## FORECASTS
+
+Each guess the planner made for the months ahead: SAP's planned independent requirements, the header.
+
+| Our column | In SAP |
+|---|---|
+| FORECAST | PBIM.VERSB, version |
+| MADE_ON | (ours) |
+| FIRST_DAY | (ours) |
+| BASIS | (ours) |
+
+## FORECAST_LINES
+
+Its lines, one for a hull and a month: SAP's planned independent requirements, the schedule.
+
+| Our column | In SAP |
+|---|---|
+| FORECAST | PBIM.VERSB |
+| PART | PBIM.MATNR |
+| PLANT | PBIM.WERKS |
+| FOR_MONTH | PBED.PDATU |
+| WANTED | PBED.PLNMG |
+| TO_MAKE | PLAF.GSMNG, planned orders, added up by month |
+
 ## RUNS
 
 One job in the shop: SAP's production order, three tables in one.

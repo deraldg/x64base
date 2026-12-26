@@ -3,6 +3,7 @@
 The causes are checked against other records than the ones the program reads them from.
 """
 import unittest
+from collections import Counter
 
 import late_boats as lb
 
@@ -16,6 +17,8 @@ class LateBoats(unittest.TestCase):
             cls.queue = {(erg, spots, less): lb.queue_for(db, erg, spots, 8, less)
                          for erg, spots, less in (("POR-WELD", 1, True), ("POR-WELD", 1, False), ("POR-WELD", None, False),
                                                   ("POR-FIT", None, False), ("POR-FIT", 3, False))}
+            cls.expected = lb.expected(db)
+            cls.hulls_begun = dict(db.execute("SELECT b.PART, COUNT(*) FROM RUNS r JOIN BOMS b ON b.BOM = r.BOM WHERE b.PART LIKE '%-HULL' GROUP BY b.PART"))
             # a boat order is one with a boat on it; this never looks at the runs
             cls.counted = {r[0] for r in db.execute(
                 "SELECT l.SALESORDER FROM ORDER_LINES l JOIN PARTS p ON p.PART = l.PART JOIN ORDERS o ON o.SALESORDER = l.SALESORDER "
@@ -47,13 +50,20 @@ class LateBoats(unittest.TestCase):
 
     def test_what_the_lesson_says(self):
         self.assertEqual("POR-FIT", max(self.full, key=self.full.get))
-        self.assertLess(max(self.full.values()), 100)
+        self.assertGreater(self.full["POR-FIT"], 100)        # a boat's hours all count on the day it is done, so a month can pass 100
         self.assertLess(self.full["MED-WELD"], 80)
-        self.assertEqual({lb.co.MEDFORD}, {o["plant"] for o in self.late if o["cause"] == lb.HULL})
-        self.assertGreater(len(self.orders(lb.HULL)), len(self.late) / 2)
-        # five of Portland's late orders waited for the same delivery of coating
-        coat = [o for o in self.late if o["missing"] == ["RM-COATING"]]
-        self.assertEqual((5, {lb.co.PORTLAND}), (len(coat), {o["plant"] for o in coat}))
+        waited = Counter(o["boat"] for o in self.late if o["cause"] == lb.HULL)
+        self.assertEqual({"FG-LB14": 13, "FG-DB16": 1, "FG-JS18": 1}, waited)
+        # four of Portland's late orders waited for the same delivery of floor plate
+        floor = [o for o in self.late if o["missing"] == ["RM-AL-DIAMOND"] and o["wanted"] > "2025-04"]
+        self.assertEqual((4, {lb.co.PORTLAND}), (len(floor), {o["plant"] for o in floor}))
+
+    def test_the_forecast(self):
+        year = lambda hull, i: sum(row[i] for row in self.expected[hull])  # noqa: E731
+        self.assertEqual((100, 90), (year(lb.co.DRIFT_HULL, 1), year(lb.co.DRIFT_HULL, 2)))
+        self.assertEqual((51, 60), (year(lb.co.LAKE_HULL, 1), year(lb.co.LAKE_HULL, 2)))
+        # the shop began what the forecasts said
+        self.assertEqual({hull: year(hull, 3) for hull in self.expected}, {hull: self.hulls_begun[hull] for hull in self.expected})
 
     def test_more_hulls_end_the_waiting_and_facts_are_put_back(self):
         before = dict(lb.co.OPENING_STOCK)
@@ -61,7 +71,7 @@ class LateBoats(unittest.TestCase):
             late, boats = lb.summary(db)
         self.assertAlmostEqual(self.boats, boats, delta=3)      # a boat more or less may leave before the year ends
         self.assertLess(len(late), len(self.late))
-        self.assertFalse([o for o in late if o["cause"] == lb.HULL])
+        self.assertFalse([o for o in late if o["cause"] == lb.HULL and o["plant"] == lb.co.MEDFORD])
         self.assertEqual(before, lb.co.OPENING_STOCK)
 
     def test_waiting_for_a_spot_by_hand(self):

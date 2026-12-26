@@ -3,6 +3,7 @@
 
     python labtalk/labs/who_holds_up_the_boats/late_boats.py
     python labtalk/labs/who_holds_up_the_boats/late_boats.py --list
+    python labtalk/labs/who_holds_up_the_boats/late_boats.py --forecast
     python labtalk/labs/who_holds_up_the_boats/late_boats.py --more-hulls 10
     python labtalk/labs/who_holds_up_the_boats/late_boats.py --queue POR-WELD --spots 1
 
@@ -140,6 +141,32 @@ def summary(db):
     return late, boats
 
 
+# ------------------------------------------------------------ what the shop expected
+def expected(db):
+    """{hull: [(month, boats in the first forecast, boats that customers wanted, hulls planned that month)]}, January first.
+
+    The hulls planned come from the forecast in force that month, the last one made that covers it."""
+    out = {}
+    for hull in co.HULLS:
+        first = dict(db.execute("SELECT FOR_MONTH, WANTED FROM FORECAST_LINES WHERE PART = ? AND FORECAST = (SELECT MIN(FORECAST) FROM FORECASTS)", (hull,)))
+        if not first:
+            continue
+        planned = dict(db.execute("SELECT FOR_MONTH, TO_MAKE FROM FORECAST_LINES WHERE PART = ? ORDER BY FORECAST", (hull,)))    # a later one replaces it
+        wanted = dict(db.execute(
+            "SELECT SUBSTR(o.WANTED, 1, 7) || '-01', SUM(x.QTY) FROM ORDERS o JOIN ORDER_LINES x ON x.SALESORDER = o.SALESORDER JOIN BOMS b ON b.PART = x.PART "
+            "JOIN BOM_LINES h ON h.BOM = b.BOM WHERE h.PART = ? GROUP BY 1", (hull,)))
+        out[hull] = [(m[:7], first[m], int(wanted.get(m, 0)), planned[m]) for m in sorted(first)]
+    return out
+
+
+def show_forecast(db):
+    names = dict(db.execute("SELECT PART, NAME FROM PARTS"))
+    for hull, months in expected(db).items():
+        print(f"\n{names[hull]}\n{'':28}" + "".join(f"{m[5:]:>4}" for m, *_ in months) + "  year")
+        for i, what in enumerate(("expected in November 2024", "customers wanted", "hulls to weld"), 1):
+            print(f"  {what:26}" + "".join(f"{row[i]:>4}" for row in months) + f"{sum(row[i] for row in months):>6}")
+
+
 # ------------------------------------------------------------ what if a job had to wait for a free spot
 def queue_for(db, erg, spots=None, hours=8.0, without_sleds=False):
     """Send the year's jobs through one Erg one after another, and count how long each waits for a spot.
@@ -204,6 +231,7 @@ def show(db, listed):
 def main() -> int:
     ap = argparse.ArgumentParser(description="Who holds up the boats?")
     ap.add_argument("--list", action="store_true", help="show every late order")
+    ap.add_argument("--forecast", action="store_true", help="show what the shop expected to sell, beside what customers wanted")
     ap.add_argument("--more-hulls", type=int, default=0, metavar="N",
                     help="start the year with N more drift boat hulls and N more lake boat hulls in Medford")
     ap.add_argument("--seed", type=int, metavar="N", help="another year, with other customers and other chance events")
@@ -224,6 +252,8 @@ def main() -> int:
             print(f"  jobs that wait more than a day:  {waited}")
             print(f"  longest wait for a spot:         {longest:.1f} workdays")
             print(f"  average wait, last ten jobs:     {end:.1f} workdays")
+        elif a.forecast:
+            show_forecast(db)
         else:
             if a.more_hulls:
                 cost = sum(db.execute("SELECT COST FROM STOCK WHERE PART = ? AND PLANT = ?", (hull, co.MEDFORD)).fetchone()[0]

@@ -22,6 +22,9 @@ PAPERS = " ".join(f"WHEN e.KIND = '{kind}' THEN {there}" for kind, there in {
 SHELF_LINES = ("SELECT e.SOURCE, e.DAY, l.PART, l.PLANT, ROUND(SUM(l.QTY), 3), ROUND(SUM(l.AMOUNT), 2) FROM ENTRIES e JOIN ENTRY_LINES l USING (ENTRY) "
                "WHERE e.KIND = 'MOVE' AND l.ACCOUNT IN ('140000', '141000', '142000', '143000') GROUP BY 1, 2, 3, 4")
 
+# the forecast that a line's month was worked by: the latest one that had begun
+IN_FORCE = "(SELECT MAX(g.FIRST_DAY) FROM FORECASTS g WHERE g.FIRST_DAY <= l.FOR_MONTH)"
+
 
 def questions(co):
     """[(what must hold, SQL that counts where it does not)]"""
@@ -101,6 +104,13 @@ def questions(co):
         ("one BOM for a part, plant and version, and no run opened before its first day",
          "SELECT (SELECT COUNT(*) - COUNT(DISTINCT PART || PLANT || VERSION) FROM BOMS) + (SELECT COUNT(*) FROM RUNS r "
          "JOIN BOMS b USING (BOM) WHERE r.OPENED < b.FROM_DAY)"),
+        ("each forecast plans every month from its first day to the end of the year, for everything we make ahead of orders",
+         "SELECT COUNT(*) FROM (SELECT f.FORECAST, f.FIRST_DAY, f.MADE_ON, l.PART, COUNT(l.FOR_MONTH) N, MIN(l.FOR_MONTH) A, MIN(COALESCE(l.WANTED, -1)) W, "
+         "MIN(COALESCE(l.TO_MAKE, -1)) M FROM FORECASTS f LEFT JOIN FORECAST_LINES l USING (FORECAST) GROUP BY 1, 2, 3, 4) "
+         "WHERE PART IS NULL OR A <> FIRST_DAY OR N <> 13 - SUBSTR(FIRST_DAY, 6, 2) OR MADE_ON > DATE(FIRST_DAY, '+4 days') OR W < 0 OR M < 0"),
+        ("the shop started as many each month as the forecast of that month said",
+         f"SELECT COUNT(*) FROM FORECAST_LINES l JOIN FORECASTS f USING (FORECAST) WHERE f.FIRST_DAY = {IN_FORCE} AND l.TO_MAKE <> (SELECT COUNT(*) FROM RUNS r "
+         "JOIN BOMS b USING (BOM) WHERE b.PART = l.PART AND b.PLANT = l.PLANT AND SUBSTR(r.OPENED, 1, 7) = SUBSTR(l.FOR_MONTH, 1, 7))"),
         ("every Erg does some step, at its own plant",
          "SELECT (SELECT COUNT(*) FROM ERGS WHERE ERG NOT IN (SELECT ERG FROM BOM_STEPS)) + (SELECT COUNT(*) FROM BOM_STEPS s "
          "JOIN BOMS b USING (BOM) JOIN ERGS e USING (ERG) WHERE e.PLANT <> b.PLANT)"),
@@ -174,6 +184,18 @@ def season_misses(conn, co):
     return off
 
 
+def low_guesses(conn, co):
+    """Months for which a forecast expects fewer than were ordered already on the day it was made."""
+    bad = 0
+    for line in co.LINES.values():
+        if line["base"]:
+            bad += conn.execute(
+                f"SELECT COUNT(*) FROM FORECASTS f JOIN FORECAST_LINES l USING (FORECAST) WHERE l.PART = ? AND l.WANTED < (SELECT COALESCE(SUM(x.QTY), 0) FROM ORDERS o "
+                f"JOIN ORDER_LINES x USING (SALESORDER) WHERE x.PART IN ({', '.join('?' * len(line['builds']))}) AND o.DAY <= f.MADE_ON "
+                f"AND SUBSTR(o.WANTED, 1, 7) = SUBSTR(l.FOR_MONTH, 1, 7))", [line["base"], *line["builds"]]).fetchone()[0]
+    return bad
+
+
 def cut_short(conn):
     """Texts longer than their field. The engine refuses the whole table for one of them, and SQLite does not."""
     bad = 0
@@ -194,6 +216,7 @@ def run(conn, co, people, tables, lines):
         ("what we make weighs what its parts do", loops or wrong_weights(conn, co)),
         ("the statements use each account as the kind it is", wrong_kinds(conn, lines)),
         ("what is wanted per month follows each line's season table", season_misses(conn, co)),
+        ("no forecast expects fewer than are ordered already", low_guesses(conn, co)),
         ("every text fits its field", cut_short(conn))] + pay_checks.checks(conn, people)
 
 

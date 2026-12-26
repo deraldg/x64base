@@ -45,6 +45,8 @@ AREAS = [
      [["PARTS", "HULLS"], ["STOCK"], ["MOVES"]]),
     ("Production", "A BOM says how one thing is made, step by step, from Erg to Erg. A run is one job that follows it.",
      [["RUN_PARTS", "RUN_STEPS"], ["RUNS", "BOMS"], ["BOM_LINES", "BOM_STEPS", "ERGS"]]),
+    ("Forecasts", "The planner guesses how many boats customers will want, and sets how many hulls to weld each month before their orders come.",
+     [["FORECASTS"], ["FORECAST_LINES"]]),
     ("Buying", "A supplier's offer becomes a purchase, the purchase becomes moves onto the shelf, and the supplier sends a bill.",
      [["OFFERS", "PURCH_LINES"], ["SUPPLIERS", "PURCHASES"], ["BILLS", "BILL_LINES"]]),
     ("Orders and invoices", "A customer orders, the goods leave as moves that name the order, and one invoice bills the whole order.",

@@ -49,23 +49,28 @@ def months_of(openings):
 
 # The boats we sell. season: % of the year's requested deliveries, Jan..Dec. builds: the materials a customer can
 # choose from, and how often. dealers: share of the year's boats sold wholesale. regulars: share of
-# the direct orders that come from the river guides.
+# the direct orders that come from the river guides. last_year: boats sold in each month of 2024, before our data starts: the
+# first forecast. It had more drift boats and fewer lake boats than 2025 turned out to have.
 # goods: bought and sold with the boat, share of direct boats. options: share of direct boats ordered with each.
 # base: the hull it is made from, welded to stock; None for a wooden boat, which is built to order from the first cut.
 # ahead: how many days before the wanted day a customer orders, fewest and most. start: workdays from the first day of
 # work to the wanted day. open: workdays from opening the run to starting it, so that wood can be bought for that one boat.
 LINES = {
     "DB16": dict(plant=MEDFORD, base=DRIFT_HULL, a_year=90, season=[4, 8, 14, 16, 15, 12, 8, 6, 7, 5, 3, 2],
+                 last_year=[4, 9, 16, 17, 16, 12, 8, 6, 6, 3, 2, 1],
                  builds={DRIFT: 1.0}, dealers=0.0, regulars=0.35, goods={DRIFT_TRAILER: 0.9},
                  options={ANCHOR: 0.5, OARS: 0.6, BOX_SEAT: 0.25}),
     "LB14": dict(plant=MEDFORD, base=LAKE_HULL, a_year=60, season=[1, 3, 10, 17, 21, 19, 13, 7, 3, 2, 1, 3],
+                 last_year=[1, 2, 4, 7, 10, 10, 7, 4, 2, 1, 1, 2],
                  builds={LAKE: 1.0}, dealers=0.35, regulars=0.0, goods={LAKE_MOTOR: 0.9, LAKE_TRAILER: 0.9},
                  options={BOX_SEAT: 0.3}),
     "BS17": dict(plant=PORTLAND, base=SKIFF_HULL, a_year=45, season=[3, 4, 7, 10, 13, 15, 15, 13, 9, 5, 3, 3],
+                 last_year=[2, 2, 4, 5, 7, 8, 7, 6, 3, 2, 1, 1],
                  builds={SKIFF_FRESH: 0.5, SKIFF_SALT: 0.5}, dealers=0.25, regulars=0.15,
                  goods={SKIFF_MOTOR: 0.95, SKIFF_TRAILER: 0.95},
                  options={BOX_SEAT: 0.3, FISH_BOX: 0.4, CRAB_PULLER: 0.35}),
     "JS18": dict(plant=PORTLAND, base=SLED_HULL, a_year=30, season=[5, 12, 17, 14, 9, 7, 9, 11, 8, 4, 2, 2],
+                 last_year=[1, 3, 4, 4, 3, 2, 2, 3, 2, 1, 1, 1],
                  builds={SLED: 1.0}, dealers=0.0, regulars=0.4, goods={SLED_MOTOR: 0.95, SLED_TRAILER: 0.95},
                  options={ANCHOR: 0.5, BOX_SEAT: 0.3, FISH_BOX: 0.4}, start=12),
     "DE14": dict(plant=MEDFORD, base=None, a_year=len(OPENINGS["DE14"]), season=months_of(OPENINGS["DE14"]),
@@ -75,6 +80,8 @@ LINES = {
                  ahead=(98, 154), start=36, open=25, openings=OPENINGS["SD20"]),
 }
 AHEAD, START, OPEN = (35, 63), 8, 5     # for a line that does not say
+PLANNED_ON = (11, 15)       # the day before the year when the first forecast was made
+PLAN_AGAIN = (4, 7, 10)     # the months that start with a new forecast
 BOATS = [m for line in LINES.values() for m in line["builds"]]
 HULLS = [line["base"] for line in LINES.values() if line["base"]]
 WOODEN = [m for line in LINES.values() if not line["base"] for m in line["builds"]]
