@@ -84,6 +84,11 @@ answer comes back to a one-shot listener on 127.0.0.1, and PKCE ties the code to
 The sandbox consent helper (`labtalk/canvas/sandbox/sandbox_consent.js`) drives a browser with
 **Playwright** (Apache-2.0, Microsoft, `github.com/microsoft/playwright`). Lane: AIF-198 C4.
 
+**Next.js** (MIT, Vercel and contributors, `github.com/vercel/next.js`) and **React** (MIT, Meta and
+contributors, `github.com/facebook/react`) -- the house apps' web page (`gui/web`). npm fetches them;
+no code of theirs is copied into the tree. Its menu follows the menu bar pattern of the **ARIA
+Authoring Practices Guide** (W3C). Lane: AIF-201.
+
 **DBF code pages** (DQ-0243). The byte tables follow the **Unicode Consortium** mapping files, the
 header byte list follows Microsoft's Visual FoxPro documentation, and the `.cpg` file beside a table
 is the **ESRI** shapefile convention as **GDAL** (MIT) reads it. No code was copied.

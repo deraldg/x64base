@@ -1,0 +1,88 @@
+/* @dottalk.file v1
+ * subsystem: gui
+ * layer: gui
+ * owns: how the web page looks: green-bar listing paper, and quiet around it
+ * project: project.x64base.gui
+ * lane: AIF-201
+ * owner: member.derald
+ * status: experimental
+ *
+ * The bands are the wx apps' own (band_colour() in gui/uidef/uidef_grid.cpp), light and
+ * dark. Everything else stays out of their way. Fonts are the computer's: nothing here
+ * is fetched from anywhere.
+ */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#ffffff, #18211b);
+  --band: light-dark(#d0e8d0, #243e2c);
+  --desk: light-dark(#e6ebe6, #0f1511);
+  --ink: light-dark(#14231a, #e2ece4);
+  --faint: light-dark(#4c6153, #9db3a4);
+  --line: light-dark(#a9c2ab, #3d5a46);
+  --mark: light-dark(#1d5c3a, #8fd3a6);
+  --on-mark: light-dark(#ffffff, #0f1511);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--desk); color: var(--ink);
+  font: 0.9375rem/1.45 "Segoe UI", system-ui, "Noto Sans", sans-serif;
+}
+h1, h2 { margin: 0; font-weight: 600; line-height: 1.2; text-wrap: balance; }
+h1 { font-size: 1.375rem; }
+h2 { font-size: 1.125rem; }
+p { max-width: 65ch; margin: 0.75rem 0; }
+a { color: var(--mark); }
+:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; padding: 0.25rem 1rem 0.25rem 0.5rem; background: var(--paper); border-bottom: 1px solid var(--line); }
+header > a { margin-left: auto; color: var(--ink); font-weight: 600; text-decoration: none; }
+header > a:hover { text-decoration: underline; }
+main { min-height: 0; overflow: auto; }
+footer { display: flex; justify-content: space-between; gap: 1rem; min-height: 1.9rem; padding: 0.25rem 1rem; background: var(--paper); border-top: 1px solid var(--line); color: var(--faint); font-size: 0.875rem; }
+footer > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* menu */
+.menubar, .menubar ul { margin: 0; padding: 0; list-style: none; }
+.menubar { display: flex; }
+.menubar li { position: relative; }
+.menubar button { display: flex; justify-content: space-between; gap: 2.5rem; width: 100%; padding: 0.3rem 0.75rem; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; cursor: default; }
+.menubar button:focus, .menubar button:hover, .menubar button[aria-expanded="true"] { background: var(--band); }
+.menubar button:focus-visible { outline-offset: -2px; }
+.menubar button[aria-disabled] { color: var(--faint); opacity: 0.75; }
+.menubar u { text-underline-offset: 0.15em; }
+.menubar kbd { color: var(--faint); font: inherit; }
+.menubar ul { position: absolute; z-index: 2; min-width: 13rem; padding: 0.25rem; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px rgb(10 30 18 / 0.22); }
+.menubar ul ul { top: -0.3rem; left: calc(100% - 2px); }
+.menubar ul button[aria-haspopup]::after { content: ""; align-self: center; border: 0.28rem solid transparent; border-left-color: currentColor; margin-right: -0.4rem; }
+.menubar [role="separator"] { height: 1px; margin: 0.25rem 0.5rem; background: var(--line); }
+
+/* lists of tables */
+.home, .trouble { max-width: 72rem; padding: 2rem 1.5rem; }
+.tables form { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; margin: 1.25rem 0 0.75rem; }
+.tables form span { color: var(--faint); }
+.tables input { width: 18rem; max-width: 100%; margin-left: 0.5rem; padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); color: inherit; font: inherit; }
+.tables ul { columns: 18rem; column-gap: 1.5rem; margin: 0; padding: 0; list-style: none; }
+.tables a { display: block; padding: 0.25rem 0.5rem; border-radius: 4px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.tables a:hover, .tables a:focus-visible { background: var(--band); }
+
+/* rows */
+.table { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0.6rem; height: 100%; padding: 0.9rem 1rem 1rem; }
+.paper { overflow: auto; background: var(--paper); border: 1px solid var(--line); }
+.paper table { min-width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.paper th { position: sticky; top: 0; background: var(--paper); border-bottom: 2px solid var(--line); font-weight: 600; text-align: left; white-space: nowrap; }
+.paper th, .paper td { padding: 0.28rem 0.8rem; }
+.paper td { max-width: 26rem; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.paper .right { text-align: right; }
+.paper tbody tr:nth-child(even) { background: var(--band); }
+.paper tbody tr[aria-selected="true"] { background: var(--mark); color: var(--on-mark); font-weight: 600; }
+.paper p { position: sticky; left: 0; padding: 0 0.8rem; }
+.wait { padding: 1rem 1.5rem; }
+
+/* dialogs and buttons */
+dialog { width: min(46rem, calc(100vw - 2rem)); max-height: calc(100vh - 4rem); padding: 0; background: var(--paper); color: inherit; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 40px rgb(10 30 18 / 0.35); }
+dialog::backdrop { background: rgb(10 25 16 / 0.35); }
+dialog > div { padding: 1.25rem 1.5rem; }
+dialog .tables ul { height: 50vh; overflow: auto; columns: auto; }
+dialog button, .trouble button { margin-top: 1rem; padding: 0.35rem 1rem; border: 1px solid var(--line); border-radius: 4px; background: var(--band); color: inherit; font: inherit; cursor: pointer; }

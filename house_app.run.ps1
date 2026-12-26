@@ -6,7 +6,7 @@
 # lane: AIF-120
 # owner: member.derald
 # status: candidate
-# entry: .\house_app.run.ps1 [<App_ID>] [-Check] [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]]
+# entry: .\house_app.run.ps1 [<App_ID>] [-Check] [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]] [-Web]
 # invoked_by: labtalk/registries/portal.yaml (launcher.student_app, launcher.foxpro_form, launcher.sap_app)
 #
 #   .\house_app.run.ps1             lists the apps
@@ -25,7 +25,8 @@ param(
     [switch]$NoIndexBuild,
     [string]$Exe = '',
     [string]$Server = '',
-    [string]$Member = 'member.ai.cascadeapp'
+    [string]$Member = 'member.ai.cascadeapp',
+    [switch]$Web
 )
 $ErrorActionPreference = 'Stop'
 & (Join-Path $PSScriptRoot 'dottalkpp\data\apps\Start-HouseApp.ps1') @PSBoundParameters

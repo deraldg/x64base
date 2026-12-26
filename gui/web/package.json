@@ -1,0 +1,21 @@
+{
+  "name": "x64base-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A house app in the browser: its menu, and any of its tables, read-only, through x64base_sqld",
+  "type": "module",
+  "engines": {
+    "node": ">=20.9"
+  },
+  "scripts": {
+    "build": "next build",
+    "start": "next start -H 127.0.0.1 -p 3020",
+    "dev": "next dev -H 127.0.0.1 -p 3020",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

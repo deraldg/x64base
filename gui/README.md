@@ -40,6 +40,8 @@ C++" is already not how this tree is organized.
       README.md          this file
       uidef/             the language: readers, backends, importers, gates,
                          fixtures, and the C++ the wx backend needs
+      web/               a house app in the browser: Next.js, read-only, through the
+                         SQL server (`web/README.md`)
 
 `uidef/` is deliberately FLAT. Its 33 Python modules import each other by bare
 name off a single `sys.path.insert`; foldering them into `backends/`, `import/`
