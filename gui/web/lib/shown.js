@@ -11,7 +11,8 @@
 // the text x64base itself holds, and shown_text() in uidef_grid.cpp dresses it.
 import { applyForType } from './picture.js';
 
-function nativeText(v) {
+/** The text x64base itself holds for a value from the server. */
+export function nativeText(v) {
   if (v === null) return '';
   if (typeof v === 'boolean') return v ? 'T' : 'F';
   if (typeof v === 'number') return String(Number(v.toPrecision(15)));
