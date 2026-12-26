@@ -1,0 +1,65 @@
+Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
+1,0,10,&File,,,,
+101,1,10,&Print this list,Ctrl+P,file.print_list,,"Opens the list on screen in your browser, to print"
+102,1,20,-,,,,
+103,1,30,&Commit edits,Ctrl+S,row.commit,,Write the changes you made in this list
+104,1,40,&Roll back edits,,row.rollback,,Drop the changes you made in this list
+105,1,50,-,,,,
+106,1,60,&Open table...,Ctrl+O,file.open_table,,Open any table of the company
+107,1,70,-,,,,
+108,1,80,E&xit,Alt+F4,file.exit,,Close the app
+2,0,20,&Edit,,,,
+201,2,10,&Copy row,Ctrl+C,edit.copy,,Copy the selected row to the clipboard
+202,2,20,&Edit value...,,row.edit,,Change one value in the selected row (F2)
+3,0,30,&Sell,,,,
+301,3,10,New order...,Ctrl+N,work.form,NEWORDER,Writes the order at today's prices. Nothing is promised to the shop until the deposit is in.
+302,3,20,New customer...,,work.form,NEWCUSTOMER,"Someone who buys direct. Wholesale customers need a credit check, which this app does not do."
+303,3,30,-,,,,
+304,3,40,Take the deposit...,,work.form,DEPOSIT,30 percent of the order goes into the bank. The company owes the customer a boat for it until the invoice.
+305,3,50,Deliver the boat...,,work.form,DELIVER,The boat and all that goes with it leave the shelf.
+306,3,60,Send the invoice...,,work.form,INVOICE,"Books the sale and the sales tax, and uses up the deposit. The invoice opens in your browser, to print."
+307,3,70,Take the payment...,,work.form,COLLECT,What is left on the invoice goes into the bank.
+308,3,80,-,,,,
+309,3,90,Print an invoice...,,work.form,PAPER,"Opens the invoice in your browser, to print. Changes nothing."
+4,0,40,S&hop,,,,
+401,4,10,Are the parts there...,,work.form,CHECK,"Compares what the order still needs with the shelf, less what other boats were promised. Changes nothing."
+402,4,20,Open the traveler...,,work.form,OPEN,Starts the boat: a copy of its recipe goes to the first Erg.
+403,4,30,Do the next step...,Ctrl+W,work.form,WORK,"Takes the step's parts off the shelf, and books the hours. The last step puts the boat on the shelf and gives it its hul"
+404,4,40,-,,,,
+405,4,50,Make something for the shelf...,,work.form,MAKE,"Hulls, seats, kits and options. A boat is made for an order."
+406,4,60,Send the truck to Portland...,,work.form,TRUCK,Medford makes the seats and options for both plants.
+407,4,70,-,,,,
+408,4,80,Print a traveler...,,work.form,TRAVELER,The paper that goes through the shop with the job. Opens in your browser. Changes nothing.
+5,0,50,&Buy,,,,
+501,5,10,Order parts...,,work.form,BUY,"A purchase for each supplier, at the price they offer."
+502,5,20,Order the parts that are missing...,,work.form,BUYMISSING,"A purchase for each supplier, for what is short and not on its way yet."
+503,5,30,Parts arrived...,,work.form,ARRIVED,"The whole purchase goes on the shelf. We owe the supplier for it, though the bill comes later."
+504,5,40,-,,,,
+505,5,50,The bill came...,,work.form,BILL,"For what arrived, at the price agreed."
+506,5,60,Pay a bill...,,work.form,PAYBILL,The money leaves the bank.
+6,0,60,&Go to,,,,
+601,6,10,Today,Ctrl+1,open.screen,TODAY,"Boats sold direct that are not finished and paid for, the one wanted first at the top"
+602,6,20,Selling,Ctrl+2,open.screen,SELLING,
+603,6,30,The shop,Ctrl+3,open.screen,SHOP,
+604,6,40,Parts,Ctrl+4,open.screen,PARTS,
+605,6,50,The books,Ctrl+5,open.screen,BOOKS,
+606,6,60,People,Ctrl+6,open.screen,PEOPLE,
+607,6,70,Reports,Ctrl+7,open.screen,REPORTS,
+7,0,70,&Reports,,,,
+701,7,10,Sales by boat,,open.screen,RP_BOATS,Sales by boat: what each brought in and what it cost to build
+702,7,20,Profit and loss,,open.screen,RP_PROFIT,"Profit and loss: what came in, what it cost, and what is left. The parts in a boat count as a cost until it is finished"
+703,7,30,What we own and owe,,open.screen,RP_OWNS,What we own and what we owe
+704,7,40,Cash by month,,open.screen,RP_CASH,"Money in the bank, month by month"
+705,7,50,Who owes us,,open.screen,RP_THEY_OWE,Customers who owe us
+706,7,60,Whom we owe,,open.screen,RP_WE_OWE,Suppliers' bills we have not paid
+707,7,70,Parts to buy or make,,open.screen,RP_TO_BUY,What to buy or make: what is free or coming is less than orders need and we keep
+708,7,80,Parts on their way,,open.screen,RP_COMING,Parts on their way to us
+709,7,90,Late boats,,open.screen,RP_LATE,"Boats that reached their customer after the day they were wanted, or are late now"
+710,7,100,Hours by Erg,,open.screen,RP_ERGS,Hours at each Erg: planned and reported
+8,0,80,&View,,,,
+801,8,10,&Larger text,Ctrl+=,view.text_larger,,Make the letters larger
+802,8,20,&Smaller text,Ctrl+-,view.text_smaller,,Make the letters smaller
+803,8,30,&Normal text size,Ctrl+0,view.text_normal,,Back to the computer's own size
+9,0,90,He&lp,,,,
+901,9,10,About this &menu,,help.menu,,Where this menu is kept and how to change it
+902,9,20,&About this app,,help.about,,"What this app is, and the version of the engine"

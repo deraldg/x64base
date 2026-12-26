@@ -31,6 +31,7 @@ const Column kColumns[] = {
     {"App_ID", &App::id}, {"Title", &App::title}, {"About", &App::about}, {"Program", &App::program},
     {"Folder", &App::folder}, {"Tables", &App::tables}, {"Table_List", &App::table_list},
     {"Keys", &App::keys}, {"Indexes", &App::indexes}, {"Captions", &App::captions}, {"Menu", &App::menu}, {"Screens", &App::screens},
+    {"Work", &App::work},
     {"First_Action", &App::first_action}, {"First_Target", &App::first_target},
 };
 
@@ -76,6 +77,10 @@ std::string screens_path(const App& app, const std::string& data_root) {
     return app.screens.empty() ? std::string() : data_root + "/" + app.folder + "/screens/" + app.screens + ".dbf";
 }
 
+std::string work_path(const App& app, const std::string& data_root) {
+    return app.work.empty() ? std::string() : data_root + "/" + app.folder + "/work/" + app.work + ".dbf";
+}
+
 std::vector<std::string> table_list(const App& app) {
     std::istringstream in(app.table_list);
     return {std::istream_iterator<std::string>(in), {}};
@@ -99,9 +104,12 @@ std::vector<std::string> problems(const App& app, const uidef::menu::Known& know
     for (std::string key; keys >> key;)
         if (const auto dot = key.find('.'); dot == 0 || dot == std::string::npos || dot + 1 == key.size() || key.find('.', dot + 1) != std::string::npos)
             out.push_back("Keys: \"" + key + "\" must be a table and a field, such as STUDENTS.SID.");
-    for (const auto& [name, value] : {std::pair("Menu", app.menu), std::pair("Screens", app.screens)})
+    for (const auto& [name, value] : {std::pair("Menu", app.menu), std::pair("Screens", app.screens), std::pair("Work", app.work)})
         if (value.find_first_of("/\\:.") != std::string::npos)
             out.push_back(std::string(name) + " is a table's name, without a folder or .dbf, not \"" + value + "\".");
+
+    if (!app.work.empty() && (compiled(app) || app.screens.empty()))
+        out.push_back("Work: only a house_app with a table of Screens can have work forms.");
 
     const std::string action = lower(app.first_action);
     if (action.empty() && has_screens(app)) return out;   // it starts on its form, or first page

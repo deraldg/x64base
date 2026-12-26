@@ -13,6 +13,7 @@
 // them). What can be drawn, and what is left out, is uidef_document.hpp's.
 #pragma once
 
+#include <functional>
 #include <string>
 
 class wxFrame;
@@ -25,7 +26,9 @@ namespace uidef::screen {
 // Draw the document's window and show it. Its tables are already open, in the
 // order of Document::tables, and its relations attached (the host does both).
 // Text boxes and lists can be edited where the document says so.
-wxFrame* open(const uidef::document::Document& doc, uidef::data::Provider& data);
+// press: what a button does, given its Action and Target (uidef::menu::run).
+using Press = std::function<void(const std::string& action, const std::string& target)>;
+wxFrame* open(const uidef::document::Document& doc, uidef::data::Provider& data, Press press = {});
 
 // Drop the cursors of every list; after uidef::grid::clear() and before the
 // provider shuts down.

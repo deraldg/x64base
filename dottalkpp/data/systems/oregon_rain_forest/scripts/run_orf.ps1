@@ -21,6 +21,7 @@ Step 'sqlite checks' { & $py -I (Join-Path $PSScriptRoot 'orf_checks.py') (Join-
 Step 'people and pay' { & $py -I (Join-Path $PSScriptRoot 'orf_payslip.py') check }
 Step 'books' { & $py -I (Join-Path $PSScriptRoot 'orf_books.py') --check }
 Step 'screens' { & $py -I (Join-Path $PSScriptRoot 'orf_screens.py') --check }
+Step 'app' { & $py -I (Join-Path $PSScriptRoot 'orf_app.py') --check }
 Step 'drawings' { & $py -I (Join-Path $PSScriptRoot 'orf_diagrams.py') --check }
 Step 'feeds' { & $py -I (Join-Path $PSScriptRoot 'orf_feeds.py') --root $out --rel $rel }
 if ($Record -and $SkipBuild) { throw 'STOP: -Record needs the whole run, without -SkipBuild' }

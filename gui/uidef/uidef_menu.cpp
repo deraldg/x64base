@@ -12,9 +12,12 @@
 
 #include <wx/wx.h>
 #include <wx/bookctrl.h>
+#include <wx/ffile.h>
+#include <wx/filename.h>
 #include <wx/textentry.h>
 
 #include <cctype>
+#include <cstdlib>
 #include <utility>
 
 #include "ui_text_settings.hpp"
@@ -26,6 +29,9 @@
 namespace uidef::menu {
 namespace {
 
+Actions g_actions;                     // of that menu, for run()
+std::function<void(const std::string&)> g_work;
+std::function<std::string(const std::string&)> g_no_work;
 std::vector<std::string> g_problems;   // of the menu now on screen, for help.menu
 
 wxString text(const std::string& s) {
@@ -132,6 +138,23 @@ Actions standard_actions(wxFrame* frame, uidef::data::Provider& data, const App&
     };
     Actions a;
     a["file.open_table"] = {[frame, &data](const std::string&) { uidef::form::pick(frame, data); }, {}, {}};
+    // The list on screen as a page in the browser, which can print it or keep it.
+    a["file.print_list"] = {[frame, show, app](const std::string&) {
+                                const std::string page = uidef::grid::list_page(frame, app.name, "Printed " +
+                                    std::string(wxDateTime::Now().Format("%Y-%m-%d %H:%M").utf8_str()));
+                                if (page.empty()) { show("There is no list with rows on this screen.", "Print list"); return; }
+                                const char* mine = std::getenv("UIDEF_LMDB_ROOT");
+                                wxFileName file(mine && *mine ? text(mine) : wxFileName::GetTempDir(), "list.html");
+                                file.AppendDir("papers");
+                                file.MakeAbsolute();
+                                wxFileName::Mkdir(file.GetPath(), wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
+                                wxFFile out;
+                                if (!out.Open(file.GetFullPath(), "wb") || out.Write(page.data(), page.size()) != page.size() || !out.Close()) {
+                                    show("The page could not be written to " + std::string(file.GetFullPath().utf8_str()) + ".", "Print list");
+                                    return;
+                                }
+                                wxLaunchDefaultBrowser(wxFileName::FileNameToURL(file));
+                            }, {}, {}};
     a["file.exit"] = {[frame](const std::string&) { frame->Close(); }, {}, {}};
     a["edit.cut"] = {[frame](const std::string&) { if (auto* b = box(frame)) b->Cut(); },
                      [frame] { auto* b = box(frame); return b && b->CanCut(); }, {}};
@@ -163,6 +186,8 @@ Actions standard_actions(wxFrame* frame, uidef::data::Provider& data, const App&
                            if (!uidef::form::open(frame, data, t, error)) show(error, "Open a table");
                        }, {},
                        [](const std::string& t) { return t.empty() ? std::string("its target names no table.") : std::string(); }};
+    a["work.form"] = {[](const std::string& t) { if (g_work) g_work(t); }, {},
+                      [](const std::string& t) { return g_no_work ? g_no_work(t) : std::string("this app has no work forms."); }};
     a["help.about"] = {[show, app](const std::string&) { show(app.about, "About " + text(app.name)); }, {}, {}};
     a["help.menu"] = {[show, app](const std::string&) {
                           std::string s = app.where;
@@ -171,6 +196,21 @@ Actions standard_actions(wxFrame* frame, uidef::data::Provider& data, const App&
                           show(s, "About this menu");
                       }, {}, {}};
     return a;
+}
+
+void set_work(std::function<void(const std::string&)> run, std::function<std::string(const std::string&)> refuse) {
+    g_work = std::move(run);
+    g_no_work = std::move(refuse);
+}
+
+void run(const std::string& action, const std::string& target) {
+    const auto a = g_actions.find(lower(action));
+    if (a == g_actions.end() || (a->second.ready && !a->second.ready())) return;
+    if (const std::string why = a->second.refuse ? a->second.refuse(target) : std::string(); !why.empty()) {
+        wxMessageBox(text("Not available: " + why), "Button", wxOK | wxICON_INFORMATION);
+        return;
+    }
+    a->second.run(target);
 }
 
 std::vector<std::string> install(wxFrame* frame, const std::vector<Row>& rows, const Actions& actions) {
@@ -183,6 +223,7 @@ std::vector<std::string> install(wxFrame* frame, const std::vector<Row>& rows, c
     frame->SetMenuBar(bar);
     delete old;
     g_problems = p.problems;
+    g_actions = actions;
     return g_problems;
 }
 

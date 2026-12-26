@@ -36,7 +36,7 @@ int main() {
     check(!uidef::app::find(apps, "nobody"), "an app that is not there is not found");
     if (!cascade || !students) return 1;
     const auto columns = uidef::app::columns(*students);
-    check(columns.size() == 14 && columns[0].second == "students" && columns[13].first == "First_Target",
+    check(columns.size() == 15 && columns[0].second == "students" && columns[14].first == "First_Target",
           "a launcher gets every column by name");
 
     const App* foxpro = uidef::app::find(apps, "foxpro");
@@ -46,11 +46,16 @@ int main() {
     const App* sap = uidef::app::find(apps, "sap");
     check(sap && uidef::app::has_screens(*sap) && sap->first_action == "open.screen", "the pseudo-SAP app is a row, with designed screens");
 
+    const App* boats = uidef::app::find(apps, "boats");
+    check(boats && boats->program == "house_app" && uidef::app::has_screens(*boats) && boats->work == "ORF_App_Work" && students->work.empty(),
+          "the boat company is a row, with designed screens and work forms");
+
     const uidef::menu::Known known{{"open.table", [](const std::string& t) {
         return t == "STUDENTS" ? std::string() : "there is no table \"" + t + "\".";
     }}, {"open.screen", {}}};
     check(uidef::app::problems(*students, known).empty() && uidef::app::problems(*cascade, known).empty() &&
-          sap && uidef::app::problems(*sap, known).empty() && foxpro && uidef::app::problems(*foxpro, known).empty(), "nothing is wrong with any of them");
+          sap && uidef::app::problems(*sap, known).empty() && foxpro && uidef::app::problems(*foxpro, known).empty() &&
+          boats && uidef::app::problems(*boats, known).empty(), "nothing is wrong with any of them");
     const auto said = [&](auto change) {
         App a = *students;
         change(a);

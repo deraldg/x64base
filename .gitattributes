@@ -130,3 +130,7 @@ dottalkpp/data/systems/northwind/conformance/answers/** -text
 dottalkpp/data/systems/s4style_erp/app/feed/*.psv          text eol=lf
 dottalkpp/data/systems/s4style_erp/app/tables/**           text eol=lf
 dottalkpp/data/systems/s4style_erp/app/display/**          text eol=lf
+dottalkpp/data/systems/oregon_rain_forest/app/tables/**    text eol=lf
+dottalkpp/data/systems/oregon_rain_forest/app/display/**   text eol=lf
+dottalkpp/data/systems/oregon_rain_forest/app/**/*.csv     text eol=lf
+dottalkpp/data/systems/oregon_rain_forest/app/**/*.dts     text eol=lf

@@ -157,13 +157,14 @@ int find_screen(const std::vector<Screen>& screens, const std::string& target) {
 const std::map<std::string, Takes>& actions() {
     static const std::map<std::string, Takes> all = {
         {"file.open_table", Takes::Nothing}, {"file.exit", Takes::Nothing},
+        {"file.print_list", Takes::Nothing},
         {"edit.cut", Takes::Nothing}, {"edit.copy", Takes::Nothing}, {"edit.paste", Takes::Nothing},
         {"edit.select_all", Takes::Nothing},
         {"row.edit", Takes::Nothing}, {"row.add", Takes::Nothing}, {"row.delete", Takes::Nothing},
         {"row.commit", Takes::Nothing}, {"row.rollback", Takes::Nothing},
         {"view.text_larger", Takes::Nothing}, {"view.text_smaller", Takes::Nothing},
         {"view.text_normal", Takes::Nothing},
-        {"open.screen", Takes::Screen}, {"open.table", Takes::Table},
+        {"open.screen", Takes::Screen}, {"open.table", Takes::Table}, {"work.form", Takes::Work},
         {"help.about", Takes::Nothing}, {"help.menu", Takes::Nothing},
     };
     return all;

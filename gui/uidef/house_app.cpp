@@ -17,7 +17,9 @@
 // host (wx_host.cpp) is given below.
 #include <wx/wx.h>
 
+#include <cctype>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -28,7 +30,9 @@
 #include "uidef_form.hpp"
 #include "uidef_grid.hpp"
 #include "uidef_record.hpp"
+#include "uidef_menu.hpp"
 #include "uidef_screen.hpp"
+#include "uidef_work.hpp"
 
 namespace uidef_host { void boot(); std::string start(const std::vector<std::string>& tables); const uidef::app::App* app(std::string* why); }
 extern "C" void uidef_host_frame(wxFrame* frame);
@@ -85,11 +89,30 @@ private:
         if (!why_.empty()) return false;
         why_ = uidef_host::start(g_document.tables);
         if (!why_.empty()) { finish(); return false; }
-        uidef::screen::open(g_document, uidef::data::provider());
+        work(app, root && *root ? root : ".");
+        uidef::screen::open(g_document, uidef::data::provider(), uidef::menu::run);
         std::cout << "house_app: screens read from " << path << ", " << g_document.objects.size() << " part(s)" << std::endl;
         for (const auto& p : g_document.problems) std::cout << "house_app: screen: " << p << std::endl;
         return true;
     }
+    // The app's work forms (uidef_work.hpp), for its menu and its buttons.
+    void work(const uidef::app::App& app, const std::string& root) {
+        const std::string path = uidef::app::work_path(app, root);
+        if (path.empty()) return;
+        work_.forms = uidef::work::read(path, [](const std::string& v) { return g_document.views.count(small(v)) > 0; });
+        work_.program = (std::filesystem::absolute(path).parent_path() / "work.py").string();
+        work_.select = [](const std::string& v) { return g_document.views.at(small(v)).select; };
+        if (!work_.forms.error.empty()) std::cout << "house_app: " << work_.forms.error << std::endl;
+        for (const auto& p : work_.forms.problems) std::cout << "house_app: work form: " << p << std::endl;
+        uidef::menu::set_work([this](const std::string& form) {
+            if (auto* frame = dynamic_cast<wxFrame*>(GetTopWindow())) uidef::work::open(frame, uidef::data::provider(), work_, form);
+        }, [this](const std::string& form) { return uidef::work::refuse(work_.forms, form); });
+    }
+    static std::string small(std::string s) {
+        for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return s;
+    }
+    uidef::work::Setup work_;
     std::string why_;
 
     // As a generated app's uidef_detach_source() does: cursors first, then the

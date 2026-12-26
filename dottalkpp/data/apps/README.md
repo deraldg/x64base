@@ -14,6 +14,10 @@ its menu. The launcher reads the row, so starting an app is:
 Both ways follow the same rules (`gui/uidef/uidef_rules.hpp`). What the server needs
 for the student app: `systems/student_app/README.md`.
 
+One row has the boat company in it (`boats`): input forms that take an order, build a
+boat, send its invoice and take the payment, and reports. See "Input forms that do a
+step" below and `systems/oregon_rain_forest/app/README.md`.
+
 | Column | Cascade | Student app | Students (FoxPro form) |
 | --- | --- | --- | --- |
 | `App_ID` | cascade | students | foxpro |
@@ -24,13 +28,15 @@ for the student app: `systems/student_app/README.md`.
 | `Menu` | `CASCADE_App_Menu` | `STUDENT_App_Menu` | the same |
 | `First_Action`, `First_Target` | `open.screen` SALES | `open.table` STUDENTS | empty: it starts on its form |
 
-`Title`, `About`, `Keys`, `Indexes` and `Captions` are the rest;
+`Title`, `About`, `Keys`, `Indexes`, `Captions` and `Work` are the rest;
 `gui/uidef/uidef_app.hpp` says what every column means.
 
 An app works on its own copy of the tables, in `data/` inside its `Folder`. The
 first start makes the copy, and `-Reset` moves it aside and makes a new one. If the
 app's `Folder` has a script in `tables/`, the launcher builds the tables with it
 (output in `data/tables.log`), and again when that folder changes, with the old copy moved aside; otherwise it copies the files in `Tables`.
+If there is a `make.py` beside that script, it runs first, with the house Python: it makes the
+rows the script loads, so a big set of rows need not be kept in the repository.
 
 The pseudo-SAP ERP app (`sap`) is a fourth row: program `sap_app` with designed
 screens like Cascade's, and tables built from `tables/` like the student app's. See
@@ -75,15 +81,19 @@ start the app `foxpro` again:
 | --- | --- |
 | `RECKIND` | `DOC`, `FONT` or `OBJ` |
 | `OBJID`, `PARENT`, `ORDINAL` | the part's name, the part it is in, and its place there |
-| `KIND` | `form`, `label`, `text`, `check`, `panel`, `page`, `pageset`, `grid`, `statusbar` |
+| `KIND` | `form`, `label`, `text`, `check`, `button`, `panel`, `page`, `pageset`, `grid`, `statusbar` |
 | `FLOW` | how a part lays out what is in it: `row`, `column`, or `free`, each at its place in `ORIGIN` |
 | `BINDING` | the data it shows: `table.field`, or a grid's table |
 | `FONTREF` | its `FONT` row, counted from 1; 0 is the usual font |
 | `PROPS`, `ORIGIN`, `SOURCE` | lines of `Name = value`: captions and the like; the place in pixels; on the `DOC` row, the tables and how they are related |
 
 Every column in full: `docs/manuals/developer/dev/dev-22-uidef-gui-language.md`. A part
-this cannot draw (a list box, a button's code) is left out and named by `-Check`;
+this cannot draw (a list box, a button with code of its own) is left out and named by `-Check`;
 the rest of the screen is drawn.
+
+A `button` has `Caption`, `Action` and `Target`, the same two a menu row has, so it can do what
+a menu can and nothing else. A `grid` with `Fit = .T.` makes its columns as wide as what is in them.
+A grid over a `View` can follow the list above it, by one field.
 
 To make one from a FoxPro form: `gui/uidef/import_scx.py FORM.SCX FORM`, then
 `gui/uidef/uidef_csv.py FORM.DBF FORM_Form.csv`, then a script like
@@ -97,6 +107,22 @@ the owner wants it. Cascade's rows ship too, in
 `systems/cascade_erp/app/screens/CASCADE_App_Screens`, for the web page. Both are made
 from `gui/uidef/author_cascade.py`, so change that and make the table again
 (`cascade_app_screens.dts` there says how); `-Check` says when the two differ.
+
+## Input forms that do a step
+
+Taking an order or sending an invoice changes several tables at once, by rules. `Work`
+names a table of such forms in `work/` inside the app's `Folder`: a row for each form and
+one for each box in it, with what can be chosen, what it starts with, and its help. Its
+columns: `gui/uidef/uidef_work.hpp`. A menu row or a button opens one with the action
+`work.form` and the form's name as its target.
+
+The form's button runs `work/work.py`, always that name, and shows what it answers. The
+rules are that program's, so the app and the command line follow the same ones. "Try it"
+asks what would happen, and writes nothing. The app closes its tables while the step runs
+and reads its lists again after it.
+
+These forms work on the app's own copy. They are refused with `-Server`, because the tables
+are the server's then.
 
 Limits today: an app has one table of screens, and a form shows one record of one
 table. A row can be added only to a table whose key is a number, because the engine
