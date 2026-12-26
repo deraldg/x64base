@@ -251,6 +251,10 @@ int overlay_all(const xbase::DbArea& A, std::vector<cli::fielddisp::FieldDescrip
 {
     source.clear();
     if (!A.isOpen()) { source = "none (no table open)"; return 0; }
+    // One rule lookup for the whole table, not one per column. The SQL server
+    // comes here after every SELECT that names a column; without the scope each
+    // column walked the folder chain again, about 1,000 file checks a statement.
+    const rules::SnapshotScope one_rule_set;
     for (auto& d : ds) {
         const auto c = rules::constraint_for_field(A, d.ordinal);
         if (!c || d.primary) continue;   // the file numbers a primary key itself

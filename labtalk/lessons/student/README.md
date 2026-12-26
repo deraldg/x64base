@@ -7,6 +7,7 @@ what is still under review.
 Current seed lessons:
 
 - `records_fields_tables_v0.md`
+- `build_boats_run_a_company_v0.md`: a module of ten stops through the boat company, with the two lessons about it
 - `comments_to_contracts_to_help_v0.md`
 - `data_systems_history_trail_v0.md`
 - `schema_change_real_world_field_types_v0.md`

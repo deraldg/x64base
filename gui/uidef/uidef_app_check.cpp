@@ -133,7 +133,13 @@ int main(int argc, char** argv) {
         for (const auto& s : drawn.problems) fix.push_back("Screens: " + s);
         for (const auto& t : drawn.tables)
             if (!tables.count(lower(fs::path(t).stem().string()))) fix.push_back("Screens: there is no table \"" + t + "\".");
-        screens = drawn.screens();
+        // A program with its screens compiled in: the web page draws these rows, so
+        // a menu row must open the same screen in both.
+        const auto same = [](const Screen& a, const Screen& b) { return a.id == b.id && a.path == b.path; };
+        const auto rows = drawn.screens();
+        if (drawn.error.empty() && !screens.empty() && !std::equal(rows.begin(), rows.end(), screens.begin(), screens.end(), same))
+            fix.push_back("Screens: the tabs in " + app->screens + " are not the ones compiled into " + app->program + ". Make the table again, or build the program again.");
+        if (screens.empty()) screens = rows;
     }
     Known known;
     for (const auto& [name, takes] : actions()) {

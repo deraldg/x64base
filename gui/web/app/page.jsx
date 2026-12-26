@@ -1,24 +1,17 @@
 // @dottalk.file v1
 // subsystem: gui
 // layer: gui
-// owns: the first page: every table, to open one
+// owns: where the page starts: on the app's first designed screen, or on its tables when it has none
 // project: project.x64base.gui
 // lane: AIF-201
 // owner: member.derald
 // status: experimental
-import { Trouble } from '../components/Trouble.jsx';
-import { TableList } from '../components/TableList.jsx';
+import { redirect } from 'next/navigation';
 import { loadApp } from '../lib/app.js';
+import Tables from './tables/page.jsx';
 
 export default async function Home() {
-  const app = await loadApp();
-  if (app.error) return <Trouble what="The database can't be read" why={app.error} />;
-  return (
-    <section className="home">
-      <h1>{app.title}</h1>
-      {app.about && <p>{app.about}</p>}
-      {!app.bar.length && app.problems.map((p) => <p key={p}>There is no menu. {p}</p>)}
-      <TableList tables={app.tables} />
-    </section>
-  );
+  const { first } = await loadApp();
+  if (first) redirect(`/screens/${encodeURIComponent(first)}`);
+  return <Tables />;
 }

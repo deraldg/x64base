@@ -132,6 +132,13 @@ inline std::optional<xwp::Frame> read_frame(Socket s, int first_timeout_ms, Read
     return f;
 }
 
+// Send each frame at once. An answer is several small frames, and without this the
+// second waits for the other side to acknowledge the first, 40 ms or more a statement.
+inline void no_delay(Socket s) {
+    int one = 1;
+    ::setsockopt(s, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&one), sizeof one);
+}
+
 // A loopback TCP client connection (the smoke test and future local tools).
 inline Socket connect_tcp(const std::string& host, std::uint16_t port) {
     addrinfo hints{}; hints.ai_family = AF_INET; hints.ai_socktype = SOCK_STREAM;
@@ -143,10 +150,7 @@ inline Socket connect_tcp(const std::string& host, std::uint16_t port) {
         s = kInvalid;
     }
     ::freeaddrinfo(res);
-    if (s != kInvalid) {
-        int one = 1;
-        ::setsockopt(s, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&one), sizeof one);
-    }
+    if (s != kInvalid) no_delay(s);
     return s;
 }
 
