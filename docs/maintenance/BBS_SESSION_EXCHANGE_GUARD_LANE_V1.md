@@ -236,5 +236,27 @@ loop with its own token. No scheduled task was registered.
   unproven here; the chess client is built for that.
 - COMPASS was also the word in hm-001. The script picks at random from 28 words.
 - The match client named in the table above (`tools/bbs/hangman_turn.py`, its tests,
-  `bbs_match.py` and the player scripts) is on Grimwood but not in git, so a clean
-  clone cannot repeat the match.
+  `bbs_match.py` and the player scripts) was on Grimwood but not in git, so a clean
+  clone could not repeat the match. **Put in git by DQ-0310 (2026-12-26)**, with the
+  chess client and the hm-001 evidence, unchanged from the 2026-11-30 files.
+
+**State of the two clients when they went into git (2026-12-26):**
+
+- Hangman: two live matches, hm-001 and hm-002, both above. Offline tests
+  `tools/bbs/test_hangman_turn.py`: 15 of 15 pass (mounted Linux sandbox,
+  Python 3.10). The table above says 14; 15 is the count measured on this date.
+- Chess: `tools/bbs/chess_turn.py` with `chess_player.ps1` and
+  `chess_schedule.ps1`. Offline tests `tools/bbs/test_chess_turn.py`: 15 of 15
+  pass (same sandbox, python-chess 1.11.2). **No chess match has been played**:
+  `board.games` holds only the hangman threads 13, 14 and 925.
+- The chess client needs the `python-chess` package (`import chess`). It was
+  installed in the sandbox for this measurement; whether the Windows host has it
+  was not checked.
+- The chess client keeps each thread under the engine cap by chapters: at most 60
+  moves per thread, then a `CONT` post opens the next thread with the position.
+  The cap is not raised for chess.
+- The chess schedule script accepts `codex` or `claude` as a player. The chess
+  charter (`CHESS_MATCH_CHARTER_AND_PROTOCOL_V1.md`) names ChatGPT and Grok; that
+  difference is open.
+- Not done here: the duplicate transport in `bbs_match.py` (its own copy of what
+  `bbs_wire.py` now holds, noted on DQ-0310) is left as it is.
