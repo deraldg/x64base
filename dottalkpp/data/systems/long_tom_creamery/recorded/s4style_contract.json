@@ -1,10 +1,10 @@
 {
   "source": "sqlite/s4style_erp.sqlite",
-  "source_sha256": "0844dfc4b8c31b5d620e63322638981f8456e9a9649b1e3dae4926f9efc4f739",
+  "source_sha256": "903888b7be0a38ac8fe9d85784082b2861b674d907f510fb55e8d79dcdae5142",
   "generator": {
     "company": "Long Tom Creamery",
     "generator": "generate_ltc.py",
-    "generator_version": "3.3",
+    "generator_version": "3.4",
     "seed": "1959",
     "sf": "1",
     "sqlite_version": "3.55.0",
@@ -26,7 +26,7 @@
       "feed_sha256": "ff9300710aa6dfefe78fc12e9f41a55dafbb41952c810fccc7b08cf242aafd7f"
     },
     "ACCOUNTS": {
-      "rows": 40,
+      "rows": 41,
       "module": "FI",
       "kind": "config",
       "primary_key": [
@@ -37,7 +37,7 @@
         "ACCOUNT"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "f965bf88cb3c46c8e3929086e8bd088f90007af8f36f21b0193b2c5d83d9ec95"
+      "feed_sha256": "7f8d70298d33f1d2c8be9cead1c7a251a395b64e5400c8550525a207e8e7ca26"
     },
     "COSTCENTERS": {
       "rows": 5,
@@ -673,6 +673,76 @@
       "lmdb_mapsize_mib": 8,
       "feed_sha256": "90febacd809bd089d589d531d8eb39e5c27c9d3e83d3fa9d43577cc6730de90a"
     },
+    "CREDITS": {
+      "rows": 187,
+      "module": "SD",
+      "kind": "transaction",
+      "primary_key": [
+        "CREDIT"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "SALESORDER"
+          ],
+          "parent": "ORDERS",
+          "to": [
+            "SALESORDER"
+          ]
+        },
+        {
+          "from": [
+            "OFF_INVOICE"
+          ],
+          "parent": "INVOICES",
+          "to": [
+            "INVOICE"
+          ]
+        }
+      ],
+      "tags": [
+        "CREDIT",
+        "SALESORDER",
+        "OFF_INVOICE"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "f66a2b638bf130074a212d2922712bd696828c5262cb7d7805c33b9f887b519f"
+    },
+    "CREDIT_LINES": {
+      "rows": 187,
+      "module": "SD",
+      "kind": "transaction",
+      "primary_key": [
+        "CREDIT",
+        "LINE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "CREDIT"
+          ],
+          "parent": "CREDITS",
+          "to": [
+            "CREDIT"
+          ]
+        },
+        {
+          "from": [
+            "BATCH"
+          ],
+          "parent": "BATCHES",
+          "to": [
+            "BATCH"
+          ]
+        }
+      ],
+      "tags": [
+        "CREDIT",
+        "BATCH"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "fd08fdd3323f51dfc669bbaa0cc20aea5450aa6c4db96bac2138403204f27941"
+    },
     "FORECASTS": {
       "rows": 0,
       "module": "PP",
@@ -1288,7 +1358,7 @@
       "feed_sha256": "752921cbde175c081e1ddc972f5ca0356c4404cc9692352190e8b37816e6582e"
     },
     "ENTRIES": {
-      "rows": 7142,
+      "rows": 7329,
       "module": "FI",
       "kind": "transaction",
       "primary_key": [
@@ -1299,10 +1369,10 @@
         "ENTRY"
       ],
       "lmdb_mapsize_mib": 8,
-      "feed_sha256": "84dbdcc570f59ffdfb3079a00159ac377d579e7a8daa6df6243ad679aad36b50"
+      "feed_sha256": "75f4d8b7097174f2251fc53c37549333d347b73e3a5a89b18b308c9f8de2193a"
     },
     "ENTRY_LINES": {
-      "rows": 17175,
+      "rows": 17549,
       "module": "FI",
       "kind": "transaction",
       "primary_key": [
@@ -1415,9 +1485,9 @@
         "BILL",
         "SETTLED_BY"
       ],
-      "lmdb_mapsize_mib": 13,
-      "feed_sha256": "75954992c519e0aa8dec25735b9c589b4f0502b072d6257281af6242556722c7"
+      "lmdb_mapsize_mib": 14,
+      "feed_sha256": "38123339c5aa973bd0faccc16f17f8021826966537ca28c719852d75df4d4cfb"
     }
   },
-  "feeds_sha256": "284073d0e10df41dae466e441873f5565dfd996fd51a2eee30cf31bd57a7a4ce"
+  "feeds_sha256": "9ab7ab70e62afc14820ea2255ce29e23225a605ea2f3e23db3575d4d77f42e4d"
 }

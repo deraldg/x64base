@@ -20,6 +20,7 @@ delivery makes an order late instead of stock going below zero.
   * some goods come on fixed days whether anyone needs them or not (PICKUPS), and a run starts as soon as there is enough for one
     (MADE_FROM). A run can lose some of what it makes (LOSES), and a batch can wait for a test before it may be sold (TESTED);
   * a customer can want the same each week (STANDING), and a company can send what it has and drop the rest (SENDS_WHAT_IT_HAS);
+  * a customer can get money off the next bill for what went bad on their own shelf (TAKES_BACK). Nothing comes back to ours;
   * labor is posted to the run, and each finished run settles its variance. A run still open at a month end is on the books as unfinished;
   * sales tax is paid over to each state when that state wants it, equipment wears out, a loan is paid back with interest, and part of
     each product's price is set aside for warranty repairs. The state's business tax is worked out on the last day;
@@ -41,7 +42,7 @@ from .tables import ddl
 from .workdays import DAY, Calendar, by_season
 from generate_s4style import FIRST, LAST, STREETS, SLOC_FG, SLOC_RAW, Ranges, Writer, d, money  # (tables.py puts the bicycle scripts on the path)
 
-GENERATOR_VERSION = "3.3"
+GENERATOR_VERSION = "3.4"
 DIRECT, ONLINE, WHOLESALE = "DIRECT", "ONLINE", "WHOLESALE"      # the channels
 TERMS = {"NT00": 0, "NT15": 15, "NT30": 30, "NT45": 45}
 
@@ -89,6 +90,9 @@ ACCOUNTS = {  # account: (kind, name). A company's own names for some of them: A
 THROWN_OUT = {"550000": ("COST", "Thrown out past its day")}      # only for a company whose goods spoil
 
 
+CREDITED = {"410000": ("COST", "Credits for goods gone bad at a customer")}      # only for a company that gives them (TAKES_BACK)
+
+
 def price_in(co, m, channel):
     """The price of one piece in a channel: list, or the wholesale price."""
     group = co.MADE[m][1] if m in co.MADE else co.BOUGHT[m][1]
@@ -115,11 +119,14 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
         raise SystemExit("STOP: a company whose goods spoil (KEEPS) needs its tables from with_batches(), and no other company does.")
     if odd := set(KEEPS) - set(BOUGHT) - set(MADE) or set(KEEPS) & set(PRODUCTS):
         raise SystemExit(f"STOP: KEEPS can only name what we buy or make to stock. A product made for one order would be thrown out and never made again: {sorted(odd)}")
-    for fact, on, there in (("TESTED", co.TESTED, "TESTS" in tables), ("STANDING", co.STANDING, "STANDING_ORDERS" in tables)):
+    for fact, on, there in (("TESTED", co.TESTED, "TESTS" in tables), ("STANDING", co.STANDING, "STANDING_ORDERS" in tables),
+                            ("TAKES_BACK", co.TAKES_BACK, "CREDITS" in tables)):
         if bool(on) != there:
             raise SystemExit(f"STOP: {fact} needs its tables, and they need {fact}: see tables.py.")
     if odd := set(co.TESTED) - set(KEEPS):
         raise SystemExit(f"STOP: only what is kept in batches can wait for a test: {sorted(odd)}")
+    if odd := set(co.TAKES_BACK) - set(KEEPS):
+        raise SystemExit(f"STOP: a credit names the batch, so only what is kept in batches can have one: {sorted(odd)}")
     PICKED_UP = {part for _weekday, _key, part, _qty in co.PICKUPS}
     MAIN, PLANTS = co.MAIN_PLANT, [plant for plant, *_x in co.PLANTS]
     TOWN = {plant: town for plant, _name, town, _state in co.PLANTS}
@@ -130,6 +137,7 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args(argv)
     rnd, year = random.Random(a.seed), a.year
+    back = random.Random(f"{a.seed} credits")       # draws of its own, so that credits change nothing else in the year
     y0, y1 = dt.date(year, 1, 1), dt.date(year, 12, 31)
     cal = Calendar(y0 - dt.timedelta(days=120), y1 + dt.timedelta(days=200))
     workdays = [x for x in cal.days if y0 <= x <= y1]
@@ -153,7 +161,7 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
         W.add("CHANNELS", CHANNEL=code, NAME=text, SHIPPING=co.SHIPPING if code == ONLINE else 0.0)
     for code, (text, channel) in co.OUTLETS.items():
         W.add("OUTLETS", OUTLET=code, NAME=text, CHANNEL=channel)
-    for acct, (kind, text) in {**ACCOUNTS, **(THROWN_OUT if KEEPS else {})}.items():
+    for acct, (kind, text) in {**ACCOUNTS, **(THROWN_OUT if KEEPS else {}), **(CREDITED if co.TAKES_BACK else {})}.items():
         W.add("ACCOUNTS", ACCOUNT=acct, NAME=co.ACCOUNT_NAMES.get(acct, text), KIND=kind)
     kostl = [f"{1000 + i * 10:010d}" for i in range(len(co.COST_CENTERS))]
     for k, (text, lead, _plant, _over) in zip(kostl, co.COST_CENTERS):
@@ -336,7 +344,7 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
         pay_days, limit, late = (TERMS[terms[0]], *terms[1:]) if terms else (None, None, None)
         W.add("CUSTOMERS", CUSTOMER=k, NAME=name, KIND=kind, STREET=f"{rnd.randint(10, 9999)} {rnd.choice(STREETS)}", CITY=city, STATE=st,
               ZIP=zipc, PAY_DAYS=pay_days, CREDITLIMIT=terms and float(limit), ADDED=d(day))
-        return dict(kunnr=k, state=st, tax=co.TAX_PERCENT[st], pay_days=pay_days, limit=limit, late=late, owes=0.0)
+        return dict(kunnr=k, state=st, tax=co.TAX_PERCENT[st], pay_days=pay_days, limit=limit, late=late, owes=0.0, unpaid=[])
 
     for name, city, st, zipc in co.REGULARS:
         regulars[name] = customer(name, co.TRADE_KINDS[co.REGULAR_KIND][0], city, st, zipc, before, co.REGULAR_TERMS)
@@ -819,14 +827,44 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
     def deliver(day, o):
         w = o["plant"]
         entries = [(m, float(q)) for _line, m, q in o["items"]]
-        move_no, vals = move_goods(day, w, "SHIPPED", entries, -1, SALESORDER=o["vbeln"], ORDERLINE=[line for line, _m, _q in o["items"]])
+        sent = {}
+        move_no, vals = move_goods(day, w, "SHIPPED", entries, -1, aboard=sent, SALESORDER=o["vbeln"], ORDERLINE=[line for line, _m, _q in o["items"]])
         lines = []
         for (m, qty), val in zip(entries, vals):
             lines.append(dict(acct="500000", amt=val, PART=m, PLANT=w, QTY=qty, SALESORDER=o["vbeln"]))
             lines.append(dict(acct=inv(m), amt=-val, PART=m, PLANT=w, QTY=-qty))
         enter(day, "MOVE", "FIMM", 5000000001, move_no, lines)
         parcels[day.month] += o["channel"] == ONLINE
+        if co.TAKES_BACK and o["channel"] == WHOLESALE:
+            find_old_ones(day, o, sent)
         at(cal.add(day, rnd.randint(0, 1)), bill, o)
+
+    def find_old_ones(day, o, sent):
+        """Some of what was sent will go bad on the customer's shelf. Each kind has its own days until they ask, so its own credit."""
+        for line, m, qty in o["items"]:
+            if m in co.TAKES_BACK:
+                days, percent, (low, high) = co.TAKES_BACK[m]
+                batch, q = sent[m][0]       # the oldest one they got
+                asks, share = back.random() < percent / 100, back.uniform(low, high) / 100
+                if asks:
+                    at(cal.on_or_after(day + dt.timedelta(days=days)), give_credit, dict(o=o, line=line, m=m, batch=batch[1], qty=min(q, max(1, round(share * qty)))))
+
+    def give_credit(day, c):
+        """Off the customer's oldest invoice that is not paid yet and is large enough. If there is none, the next workday."""
+        o, amount = c["o"], money(price_in(co, c["m"], c["o"]["channel"]) * c["qty"])
+        off = next((p for p in o["cust"]["unpaid"] if p["rest"] > amount), None)
+        if not off:
+            at(cal.add(day, 1), give_credit, c)
+            return
+        number = R.take("CREDITS", 1)
+        W.add("CREDITS", CREDIT=number, SALESORDER=o["vbeln"], DAY=d(day), OFF_INVOICE=off["invoice"])
+        W.add("CREDIT_LINES", CREDIT=number, LINE=1, ORDERLINE=c["line"], BATCH=c["batch"], QTY=float(c["qty"]))
+        entry = enter(day, "CREDIT", "SA", 100000001, number, [
+            dict(acct="410000", amt=amount, PART=c["m"], PLANT=o["plant"], QTY=c["qty"], SALESORDER=o["vbeln"]),
+            dict(acct="121000", amt=-amount, SALESORDER=off["order"])])
+        off["rest"] = money(off["rest"] - amount)
+        off["open_items"].append((entry, 2))
+        o["cust"]["owes"] = round(o["cust"]["owes"] - amount, 2)
 
     def send_what_there_is(day, o, ready):
         """The day they want it: full packs of what is there, and the rest is dropped. A blocked order is dropped whole."""
@@ -874,8 +912,9 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
                 return
         if o["channel"] == WHOLESALE:       # 30 or 45 days, and some pay late
             c = o["cust"]
-            at(cal.on_or_after(day + dt.timedelta(days=c["pay_days"] + rnd.randint(0, c["late"]))), customer_pays,
-               dict(order=o["vbeln"], rest=o["gross"], open_items=open_items, trade=c))
+            owed = dict(order=o["vbeln"], invoice=vb, rest=o["gross"], open_items=open_items, trade=c)
+            c["unpaid"].append(owed)
+            at(cal.on_or_after(day + dt.timedelta(days=c["pay_days"] + rnd.randint(0, c["late"]))), customer_pays, owed)
             return
         # The rest is due at delivery. Families pay at once; a regular customer can take up to two weeks.
         at(cal.add(day, rnd.randint(*{"regular": (0, 10), "family": (0, 1), "counter": (0, 0)}[o["buyer"]])), customer_pays,
@@ -890,6 +929,7 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
         clear(dz, p["open_items"] + [(dz, 2)])
         if "trade" in p:
             p["trade"]["owes"] = round(p["trade"]["owes"] - p["rest"], 2)
+            p["trade"]["unpaid"].remove(p)
 
     def month_end(day):
         lines = []

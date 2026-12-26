@@ -14,16 +14,13 @@ Fictional company; every price, wage and volume behind these numbers is an estim
 """
 from __future__ import annotations
 
-import argparse
-import datetime as dt
 import sys
-from decimal import Decimal
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import orf_company as co  # noqa: E402  (also puts the kit on the path)
-from company_kit import books  # noqa: E402
-from company_kit.books import SALES_BY_GROUP, Lines, checks, dollars, show_line, usd  # noqa: E402
+from company_kit import books, statements  # noqa: E402
+from company_kit.books import Lines, dollars, usd  # noqa: E402
 
 BUNDLE = Path(__file__).resolve().parents[1]
 OUT = BUNDLE / "BOOKS.md"
@@ -58,9 +55,8 @@ def page(b):
     added = wages + profit
     unfinished, labor = b.unfinished(), b.labor_in_builds()
     owed_out = b.value("Customer deposits on boats not delivered") + b.value("Sales tax collected, not yet paid over")
-    months = [dt.date(2000, m, 1).strftime("%b") for m in range(1, 13)]
     monthly = b.profit_by_month()
-    losing = [months[m] for m in range(12) if monthly[m] < 0]
+    losing = [statements.MONTHS[m] for m in range(12) if monthly[m] < 0]
     out = [f"# Oregon Rain Forest LLC: the books for {b.year}", "",
            "Written by `scripts/orf_books.py` from the journal; do not edit by hand. The company is fictional, and every",
            "price, wage and volume is an estimate. What is still missing from these books: `BOOKS_PLAN.md`. PSAP (PseudoSAP) is fictional too.",
@@ -78,89 +74,28 @@ def page(b):
            f"- **To customers and the states:** {dollars(owed_out)} of the cash is not ours. It is deposits on boats not delivered and sales tax.",
            f"  The states got {dollars(-sum(cash['Sales tax to the states']))} of sales tax in the year, each on its own due days.",
            f"- **Season:** {len(losing)} months lose money ({', '.join(losing)}). Spring has to carry them." if losing else "- **Season:** no month lost money.",
-           "", "## Did we make money? (profit and loss)", "", "| Line | Amount | Accounts |", "|---|---:|---|"]
-    for x in PROFIT:
-        sign = 1 if x in INCOME else -1
-        out.append(f"| {x} | {usd(sign * b.value(x))} | {', '.join(PROFIT[x][0])} |")
-    out += [f"| **Profit** | **{usd(profit)}** | |", "",
+           "", "## Did we make money? (profit and loss)", "", *statements.profit_and_loss(b), "",
             "**Why wages appear twice.** All pay is on the four lines for people. The hours spent building are also part of what each boat costs,",
             f"so they would count twice when the boat is sold. {usd(labor)} of labor went into builds, and that much is taken back out.",
             f"What went into builds that were open on December 31, {usd(unfinished)}, is not used up. It is in what we own, as unfinished boats.", "",
-            "### What earns it", "", "| What we sell | Sales | Cost | Left | Of each dollar |", "|---|---:|---:|---:|---:|"]
-    for group, sold, cost in b.conn.execute(SALES_BY_GROUP):
-        out.append(f"| {GROUP_NAMES[group]} | {usd(sold)} | {usd(cost)} | {usd(sold - cost)} | {100 * (sold - cost) / sold:.0f} cents |")
+            "### What earns it", "", *statements.what_earns_it(b, GROUP_NAMES)]
     out += ["", "The cost of a boat holds its parts and the hours to build it. Rent and office pay are not in these costs.",
-            "", "## What do we own, and whose is it? (balance sheet)", "", f"| | {b.first} | {b.year}-12-31 | Accounts |", "|---|---:|---:|---|"]
-
-    def block(title, lines, extra=()):
-        for x in lines:
-            out.append(f"| {x} | {usd(b.value(x, b.opening))} | {usd(b.value(x))} | {', '.join(ALL_LINES[x][0])} |")
-        for name, value in extra:
-            out.append(f"| {name} | {usd(0)} | {usd(value)} | |")
-        more = sum(v for _n, v in extra)
-        out.append(f"| **{title}** | **{usd(b.total(lines, b.opening))}** | **{usd(b.total(lines) + more)}** | |")
-    block("We own", OWN)
-    block("We owe", OWE)
-    block("The owners' share", OWNERS, [("Profit of the year", profit)])
+            "", "## What do we own, and whose is it? (balance sheet)", "", *statements.balance_sheet(b)]
     out += ["", "What we own equals what we owe plus the owners' share, on both days.", "",
             f"The set-aside for warranty repairs is {co.WARRANTY_PERCENT:g}% of each boat's price. It only grows, because the data has no repairs yet.",
             f"The bank loan was {dollars(b.value('Bank loan', b.opening))} at {co.LOAN_PERCENT:g}% a year. Paying it back is not a cost; only the interest is.",
             "What the equipment is worth, the loan, the ERP fee and the warranty share are our estimates, with no source.", "",
-            "## Where did the cash go? (cash by month)", "", "| | " + " | ".join(["Year", *months]) + " |", "|---|" + "---:|" * 13]
-
-    def whole(cents):
-        n = int(round(Decimal(cents) / 100))
-        return f"({-n:,})" if n < 0 else f"{n:,}"
-    out.append("| Cash at the start | " + " | ".join(map(whole, [start, start, *ends[:-1]])) + " |")
-    for x, v in cash.items():
-        out.append(f"| {x} | " + " | ".join(map(whole, [sum(v), *v])) + " |")
-    out.append("| **Cash at the end** | " + " | ".join(f"**{whole(v)}**" for v in [ends[-1], *ends]) + " |")
-    out.append("| Profit, to compare | " + " | ".join(map(whole, [profit, *monthly])) + " |")
+            "## Where did the cash go? (cash by month)", "", *statements.cash_by_month(b)]
     out += ["", "Whole dollars, so a column can be off by one or two. Oregon's business tax is not here because it is paid in April. No owner payment appears because none was made.", "",
-            "### From profit to cash", "", "| | Amount |", "|---|---:|"]
-    for name, v in b.bridge():
-        if name != "Profit":        # cash comes in when we own less of a thing, or owe more
-            name += f": {'less' if (name in OWN) == (v > 0) else 'more'} than at the start"
-        out.append(f"| {name} | {usd(v)} |")
-    out += [f"| **Cash grew by** | **{usd(ends[-1] - start)}** |", "",
+            "### From profit to cash", "", *statements.profit_to_cash(b), "",
             "## Every account (trial balance)", "", "Plus is a debit, brackets a credit. The column adds up to zero.", "",
-            "| Account | Name in the data | Balance | Where it goes |", "|---|---|---:|---|"]
-    place = {a: x for x, (accounts, _s) in ALL_LINES.items() for a in accounts}
-    for a in sorted(b.balance):
-        out.append(f"| {a} | {b.names[a]} | {usd(b.balance[a])} | {place[a]} |")
-    out += [f"| | **Together** | **{usd(sum(b.balance.values()))}** | |", "",
+            *statements.every_account(b), "",
             "Statements and wording: Claude (Anthropic). Who found the facts behind them: `BOOKS_PLAN.md`, section 5.", ""]
     return "\n".join(out)
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--db", type=Path, default=DB)
-    ap.add_argument("--check", action="store_true")
-    ap.add_argument("--line")
-    a = ap.parse_args()
-    if not a.db.exists():
-        raise SystemExit(f"STOP: no {a.db}. Run generate_orf.py first (run_orf.ps1 does).")
-    b = Books(a.db)
-    if a.line:
-        return show_line(b, a.line)
-    results = checks(b, co.LABOR_RATE)
-    bad = sum(off != 0 for _n, off in results)
-    if a.check or bad:
-        for name, off in results:
-            print(f"{'FAIL' if off else 'PASS'}  {name}  ({off})")
-        print(f"{len(results) - bad}/{len(results)} checks pass")
-    if bad:
-        return 1
-    text = page(b)
-    if a.check:
-        if a.db == DB and (not OUT.exists() or OUT.read_text(encoding="utf-8") != text):
-            print("BOOKS.md is out of date: run orf_books.py")
-            return 1
-        return 0
-    OUT.write_text(text, encoding="utf-8", newline="\n")
-    print(f"wrote {OUT.name}")
-    return 0
+    return statements.main(Books, page, OUT, DB, co.LABOR_RATE, "orf_books.py", "generate_orf.py (run_orf.ps1 does)")
 
 
 if __name__ == "__main__":

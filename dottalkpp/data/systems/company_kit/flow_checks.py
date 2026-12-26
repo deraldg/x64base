@@ -124,4 +124,26 @@ def checks(conn, co):
         out += [("a wholesale order goes out on the day it is wanted, or never",
                  one("SELECT COUNT(*) FROM MOVES m JOIN ORDERS o USING (SALESORDER) JOIN OUTLETS t USING (OUTLET) WHERE t.CHANNEL = 'WHOLESALE' AND m.DAY <> o.WANTED")),
                 ("nobody gets less than they ordered while a full pack is free on the shelf", short_for_no_reason(conn, co))]
+    if co.TAKES_BACK:
+        too_much = " ".join(f"WHEN '{m}' THEN c.QTY > MAX(1, l.SENT * {high} / 100.0 + 0.5)" for m, (_days, _percent, (_low, high)) in co.TAKES_BACK.items())
+        sent = "(SELECT SALESORDER, ORDERLINE, PART, MIN(DAY) DAY, -SUM(QTY) SENT FROM MOVES WHERE KIND = 'SHIPPED' GROUP BY 1, 2)"
+        ask = dt.date.fromisoformat
+        early = sum(ask(given) < calendar.on_or_after(ask(day) + dt.timedelta(days=co.TAKES_BACK[part][0])) for part, day, given in conn.execute(
+            f"SELECT l.PART, l.DAY, k.DAY FROM CREDITS k JOIN CREDIT_LINES c USING (CREDIT) JOIN {sent} l ON l.SALESORDER = k.SALESORDER AND l.ORDERLINE = c.ORDERLINE"))
+        out += [("a credit is for goods of a batch that order was sent, once, and for no more than a customer can lose",
+                 one(f"SELECT (SELECT COUNT(*) FROM CREDITS k LEFT JOIN CREDIT_LINES c USING (CREDIT) LEFT JOIN {sent} l ON l.SALESORDER = k.SALESORDER AND l.ORDERLINE = c.ORDERLINE "
+                     f"WHERE c.QTY IS NULL OR c.QTY <= 0 OR l.PART IS NULL OR CASE l.PART {too_much} ELSE 1 END OR c.QTY > (SELECT COALESCE(-SUM(m.QTY), 0) FROM MOVES m "
+                     "WHERE m.KIND = 'SHIPPED' AND m.SALESORDER = k.SALESORDER AND m.ORDERLINE = c.ORDERLINE AND m.BATCH = c.BATCH)) "
+                     "+ (SELECT COUNT(*) - COUNT(DISTINCT SALESORDER || '/' || ORDERLINE) FROM CREDITS JOIN CREDIT_LINES USING (CREDIT))")),
+                ("a credit is given when the goods had their days on the customer's shelf, no sooner", early),
+                ("a credit is taken off an invoice of the same customer that was sent and not paid yet",
+                 one("SELECT COUNT(*) FROM CREDITS k JOIN ORDERS o USING (SALESORDER) LEFT JOIN INVOICES i ON i.INVOICE = k.OFF_INVOICE LEFT JOIN ORDERS x ON x.SALESORDER = i.SALESORDER "
+                     "LEFT JOIN ENTRY_LINES a ON a.ENTRY = i.INVOICE AND a.ACCOUNT = '121000' LEFT JOIN ENTRIES z ON z.ENTRY = a.SETTLED_BY "
+                     "WHERE x.CUSTOMER IS NOT o.CUSTOMER OR i.DAY > k.DAY OR z.DAY < k.DAY")),
+                ("each credit is in the books at the price of its order: a cost to us, and less for the customer to pay on that invoice",
+                 one("SELECT (SELECT COUNT(*) FROM (SELECT k.CREDIT, k.DAY, i.SALESORDER, ROUND(SUM(c.QTY * l.PRICE), 2) S FROM CREDITS k JOIN CREDIT_LINES c USING (CREDIT) "
+                     "JOIN ORDER_LINES l ON l.SALESORDER = k.SALESORDER AND l.LINE = c.ORDERLINE JOIN INVOICES i ON i.INVOICE = k.OFF_INVOICE GROUP BY 1, 2, 3) x "
+                     "LEFT JOIN ENTRIES e ON e.KIND = 'CREDIT' AND e.SOURCE = x.CREDIT LEFT JOIN ENTRY_LINES a ON a.ENTRY = e.ENTRY AND a.ACCOUNT = '410000' "
+                     "LEFT JOIN ENTRY_LINES b ON b.ENTRY = e.ENTRY AND b.ACCOUNT = '121000' WHERE a.AMOUNT IS NULL OR b.AMOUNT IS NULL OR ABS(a.AMOUNT - x.S) > 0.004 "
+                     "OR ABS(b.AMOUNT + x.S) > 0.004 OR b.SALESORDER <> x.SALESORDER OR e.DAY <> x.DAY) + (SELECT COUNT(*) FROM ENTRY_LINES WHERE ACCOUNT = '410000') - (SELECT COUNT(*) FROM CREDIT_LINES)"))]
     return out

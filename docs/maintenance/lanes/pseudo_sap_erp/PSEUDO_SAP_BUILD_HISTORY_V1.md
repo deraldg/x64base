@@ -1053,6 +1053,31 @@ decimals. It passes for the boats and the stools as they are.
 
 **Credit.** Claude (Anthropic): the questions, the code, the tests and the text.
 
+## 37. The creamery's people and books (2026-12-26, branch `claude/long-tom-books`)
+
+**Asked.** Step 5 of the plan Derald approved: "Pay, statements, credits and thrown-out yogurt. Done when the books balance and waste has its own line."
+
+**Made.** Pay and the thrown-out line came with step 3. New here:
+
+- Credits (`TAKES_BACK`, tables `CREDITS` and `CREDIT_LINES`): tubs expire on a store's shelf, and the store takes their price off a bill. Four checks and seven planted mistakes.
+- `ltc_books.py` writes `BOOKS.md`: the statements, and a table of the four ways a tub is wasted, with the line of the books each one is in. `ltc_payslip.py` writes `PEOPLE.md` and shows a pay slip.
+- What the boats' two programs did for any company moved into the kit, as `statements.py` and `payslip.py`. The boats' `BOOKS.md` and `PEOPLE.md` come out the same, letter for letter.
+
+**Decided, and why.** Claude decided these.
+
+- *A credit names two orders.* The one the tubs came on, because the batch matters in a recall, and the invoice it is taken off, because by then the first one is often paid.
+- *Credits have random draws of their own,* so adding them changed no other table's sales, moves or pay.
+- *The company still loses money, now more:* $33,040 in the recorded year instead of $12,847, because of $20,193 in credits. Every one of 13 random years loses. About 1% of the tubs sent is a guess, and no source was found for it.
+
+**What went wrong.** The new kind of entry was first written into the check on papers in the wrong form, and all 187 credits failed it. The check worked, and the mistake was in it.
+
+**Tested (Linux).** Creamery: 90 of 90 checks in each of 13 random years, 26 of 26 planted mistakes, 104 of 104 answers the same in x64base (49 tables). Boats: the same rows as before for the recorded year and seven random years; 104 of 104, 20 of 20 and 12 of 12
+checks, 29 of 29 office steps, 64 of 64 loop tests, pages and app up to date. Stools: 0 failures, 78 of 78 and 80 of 80 in x64base. **Not run on Windows.**
+
+**Left open.** Money set aside at the year's end for credits still to come. Whether Oregon's business tax counts sales before or after credits: it is worked out before them here.
+
+**Credit.** Claude (Anthropic): the design, the code, the tests and the text.
+
 ## Next
 
 All steps of the plan are in the data now. The six boats, the loop, the app and the forecast still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and

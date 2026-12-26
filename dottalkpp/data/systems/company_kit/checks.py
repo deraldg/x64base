@@ -34,6 +34,7 @@ def questions(co):
     businesses = ", ".join(repr(kind) for kind, *_x in co.TRADE_KINDS.values())
     regular = f", {co.TRADE_KINDS[co.REGULAR_KIND][0]!r}" if co.REGULARS else ""
     whole = not co.SENDS_WHAT_IT_HAS
+    papers = PAPERS + (" WHEN e.KIND = 'CREDIT' THEN EXISTS (SELECT 1 FROM CREDITS c WHERE c.CREDIT = e.SOURCE AND c.DAY = e.DAY)" if co.TAKES_BACK else "")
     thrown = "WHEN 'THROWN' THEN m.QTY > 0 " if co.KEEPS else ""
     return [
         ("what is on the shelf = its moves added up, in number and in value",
@@ -97,7 +98,7 @@ def questions(co):
          "SELECT COUNT(*) FROM ORDERS o JOIN CUSTOMERS c USING (CUSTOMER) JOIN OUTLETS t USING (OUTLET) JOIN CHANNELS h USING (CHANNEL) "
          "WHERE o.SHIPPING <> h.SHIPPING OR (o.THEIR_NO IS NOT NULL AND c.KIND IN ('FAMILY', 'WEB', 'COUNTER'))"),
         ("each entry names the paper it came from, and that paper is there",
-         f"SELECT COUNT(*) FROM ENTRIES e WHERE NOT COALESCE(CASE {PAPERS} END, 0)"),
+         f"SELECT COUNT(*) FROM ENTRIES e WHERE NOT COALESCE(CASE {papers} END, 0)"),
         ("each move of parts is in the books: same day, parts, plants, numbers and values",
          f"SELECT (SELECT COUNT(*) FROM (SELECT MOVE, DAY, PART, PLANT, ROUND(SUM(QTY), 3) Q, ROUND(SUM(VALUE), 2) V FROM MOVES GROUP BY 1, 2, 3, 4 EXCEPT {SHELF_LINES})) "
          f"+ (SELECT COUNT(*) FROM ({SHELF_LINES} EXCEPT SELECT MOVE, DAY, PART, PLANT, ROUND(SUM(QTY), 3), ROUND(SUM(VALUE), 2) FROM MOVES GROUP BY 1, 2, 3, 4))"),

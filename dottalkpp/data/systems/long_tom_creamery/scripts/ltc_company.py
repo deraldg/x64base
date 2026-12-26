@@ -137,6 +137,8 @@ STANDING = {
 STANDING_SEASON = [9.0, 8.9, 8.8, 8.5, 8.2, 7.9, 7.7, 7.7, 8.4, 8.5, 8.2, 8.2]      # % of a year: less in summer, while the cows give the same. A guess
 STANDING_SWING, STANDING_AHEAD, STANDING_PACK = 0.15, 2, 6      # share up or down; workdays between the call and the truck; tubs in a case
 SENDS_WHAT_IT_HAS = True
+# "They want credit for tubs that expired on their shelf": days after the truck came, % of deliveries where a store asks, and % of the tubs: least, most. Guesses
+TAKES_BACK = {YOGURT: (28, 20.0, (2, 10))}
 
 # ---- who it buys from
 # key: (name, city, state, postal code, lead days, terms, price against plan). All three farms get the same price
