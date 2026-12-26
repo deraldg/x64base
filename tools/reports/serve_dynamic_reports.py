@@ -59,6 +59,7 @@ import regression_index  # noqa: E402  (same dir; the live regression list surfa
 import ws_proxy  # noqa: E402  (same dir; carries WebSocket upgrades to upstream)
 import onboarding_view  # noqa: E402  (gateway-only; never a static report export)
 import site_theme  # noqa: E402
+import ai_costs  # noqa: E402  (gateway-only; private readings, never a static report export)
 
 # /AI is the new name for the local report/console surface; /reports is kept as a
 # transitional alias so existing links and the site do not break during the rename.
@@ -101,6 +102,9 @@ HOP_BY_HOP_HEADERS = {
 }
 
 
+# Private like the onboarding view: served to this computer only, 404 to anyone else.
+COSTS_PATH = "/AI/costs"
+
 NAV_CSS = """
 .gateway-nav{position:sticky;top:0;z-index:9999;display:flex;flex-wrap:wrap;align-items:center;
 gap:4px 16px;padding:8px 14px;background:var(--card);border-bottom:1px solid var(--border);
@@ -132,7 +136,8 @@ def inject_nav(text: str, *, show_onboarding: bool = False) -> str:
     j = text.find(">", i)
     if j == -1:
         return text
-    link = (f'<a href="{onboarding_view.ONBOARDING_PATH}">Onboarding</a>'
+    link = (f'<a href="{COSTS_PATH}">AI costs</a>'
+            f'<a href="{onboarding_view.ONBOARDING_PATH}">Onboarding</a>'
             if show_onboarding else "")
     nav = (
         f"<style>{site_theme.PALETTE}{site_theme.TOGGLE_CSS}{NAV_CSS}</style>"
@@ -572,6 +577,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path.rstrip("/") in ("/AI/regression", "/reports/regression"):
             self._serve_regression(include_body=include_body)
             return
+        if path.rstrip("/") in (COSTS_PATH, "/reports/costs"):
+            self._serve_costs(include_body=include_body)
+            return
         if path.startswith("/AI/script/") or path.startswith("/reports/script/"):
             self._serve_script(path, include_body=include_body)
             return
@@ -742,6 +750,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         page = site_theme.page('Regression tests -- REGRESSION LIST', frag)
         self._send_html(200, inject_nav(page), include_body=include_body)
+
+    def _serve_costs(self, *, include_body: bool):
+        """The AI cost log, read from its x64 tables at request time."""
+        if not self._onboarding_is_local():
+            self.send_error(404, "Unknown local report")
+            return
+        try:
+            frag = ai_costs.render(self.server.repo_root)
+        except (OSError, ValueError, KeyError) as exc:
+            self.log_error("AI cost log unavailable: %s", exc)
+            self.send_error(503, "AI cost log unavailable")
+            return
+        page = site_theme.page("AI costs", frag)
+        self._send_html(200, inject_nav(page, show_onboarding=True), include_body=include_body)
 
     def _serve_script(self, path: str, *, include_body: bool):
         """Serve a real regression script read-only from dottalkpp/data/scripts, so the
