@@ -21,10 +21,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import orf_bom  # noqa: E402
 import orf_books  # noqa: E402
-import orf_company as co  # noqa: E402
-import orf_payslip  # noqa: E402
+import orf_company as co  # noqa: E402  (also puts the kit on the path)
+from company_kit import checks  # noqa: E402
+import orf_people  # noqa: E402
 import orf_sap_map  # noqa: E402
 import orf_schema  # noqa: E402  (also puts the bicycle scripts on the path)
 import s4style_checks  # noqa: E402
@@ -71,21 +71,6 @@ REPLACED = {
 # what customers paid ahead of the invoice, per sales order; and what is still owed to them
 AHEAD = ("(SELECT KDAUF, -SUM(CASE WHEN HSL < 0 THEN HSL ELSE 0 END) PAID, SUM(HSL) BAL, MIN(BUDAT) DAY FROM ACDOCA "
          "WHERE RACCT = '0000212000' GROUP BY KDAUF)")
-# each kind of entry, and where its paper is. Money in and out has none: its lines name the order or the bill
-PAPERS = " ".join(f"WHEN e.KIND = '{kind}' THEN {there}" for kind, there in {
-    "MOVE": "EXISTS (SELECT 1 FROM MOVES m WHERE m.MOVE = e.SOURCE)", "HOURS": "EXISTS (SELECT 1 FROM RUN_STEPS s WHERE s.REPORT = e.SOURCE AND s.DONE_DAY = e.DAY)",
-    "OFFPLAN": "EXISTS (SELECT 1 FROM RUNS r WHERE r.RUN = e.SOURCE)",
-    "UNFINISHED": "SUBSTR(e.DAY, 1, 7) = e.SOURCE OR EXISTS (SELECT 1 FROM RUNS r WHERE r.RUN = e.SOURCE)",
-    "BILL": "EXISTS (SELECT 1 FROM BILLS b WHERE b.BILL = e.SOURCE AND b.DAY = e.DAY)",
-    "INVOICE": "EXISTS (SELECT 1 FROM INVOICES i WHERE i.INVOICE = e.SOURCE AND i.INVOICE = e.ENTRY AND i.DAY = e.DAY)",
-    "WARRANTY": "EXISTS (SELECT 1 FROM INVOICES i WHERE i.INVOICE = e.SOURCE AND i.DAY = e.DAY)",
-    "PAYRUN": "EXISTS (SELECT 1 FROM PAYRUNS p WHERE p.PAYRUN = e.SOURCE AND p.PAY_DAY = e.DAY)",
-    "PAYTAX": "EXISTS (SELECT 1 FROM PAYRUNS p WHERE SUBSTR(p.PAYRUN, 1, 7) = e.SOURCE)",
-    "LOAN": "SUBSTR(e.DAY, 1, 7) = e.SOURCE", "WEAR": "SUBSTR(e.DAY, 1, 7) = e.SOURCE", "OURTAX": "SUBSTR(e.DAY, 1, 4) = e.SOURCE",
-    "SALESTAX": "EXISTS (SELECT 1 FROM SALESTAX t WHERE t.PERCENT > 0 AND e.SOURCE LIKE t.STATE || '____-__')",
-    "OPENING": "e.SOURCE IS NULL", "COSTS": "e.SOURCE IS NULL", "RECEIVED": "e.SOURCE IS NULL", "APPLIED": "e.SOURCE IS NULL", "PAID": "e.SOURCE IS NULL"}.items())
-SHELF_LINES = ("SELECT e.SOURCE, e.DAY, l.PART, l.PLANT, ROUND(SUM(l.QTY), 3), ROUND(SUM(l.AMOUNT), 2) FROM ENTRIES e JOIN ENTRY_LINES l USING (ENTRY) "
-               "WHERE e.KIND = 'MOVE' AND l.ACCOUNT IN ('140000', '141000', '142000', '143000') GROUP BY 1, 2, 3, 4")
 WOODEN = ", ".join(map(repr, co.WOODEN))
 BOAT_ORDER = "EXISTS (SELECT 1 FROM VBAP p JOIN MARA m USING (MATNR) WHERE p.VBELN = k.VBELN AND m.MATKL = 'BOATS')"
 
@@ -217,81 +202,11 @@ OWN = [
 ]
 
 
-# production, parts and stock, buying, and customers and sales, asked in our own names
+# what only a boat builder has: hull numbers and builder's plates
 MADE_HERE = [
-    ("what is on the shelf = its moves added up, in number and in value",
-     "SELECT COUNT(*) FROM STOCK s LEFT JOIN (SELECT PART, PLANT, SUM(QTY) Q, SUM(VALUE) V FROM MOVES GROUP BY 1, 2) m USING (PART, PLANT) "
-     "WHERE ABS(s.ON_HAND - COALESCE(m.Q, 0)) > 0.0005 OR ABS(1.0 * s.ON_HAND * s.COST / s.COST_PER - COALESCE(m.V, 0)) > 0.05"),
-    ("a move goes the way its kind says, from or to its shelf, and names what it was for",
-     "SELECT COUNT(*) FROM MOVES m JOIN STOCK s USING (PART, PLANT) WHERE m.PLACE <> s.PLACE OR m.QTY = 0 OR m.QTY * m.VALUE < 0 OR CASE m.KIND "
-     "WHEN 'OPENING' THEN m.QTY < 0 WHEN 'BOUGHT' THEN m.QTY < 0 WHEN 'BUILT' THEN m.QTY < 0 WHEN 'USED' THEN m.QTY > 0 "
-     "WHEN 'SHIPPED' THEN m.QTY > 0 WHEN 'TRUCKED' THEN 0 ELSE 1 END OR (m.KIND = 'BOUGHT') <> (m.PURCHASE IS NOT NULL) "
-     "OR (m.KIND IN ('USED', 'BUILT')) <> (m.RUN IS NOT NULL) OR (m.KIND = 'SHIPPED') <> (m.SALESORDER IS NOT NULL)"),
-    ("a part's source fits: we buy it, make it here, or truck it from the plant that does",
-     "SELECT COUNT(*) FROM STOCK s JOIN PARTS p USING (PART) WHERE CASE WHEN s.SOURCE IN ('BUY', 'ORDER') THEN p.KIND NOT IN ('PART', 'GOODS') "
-     "OR NOT EXISTS (SELECT 1 FROM OFFERS o WHERE o.PART = s.PART) OR s.MAKE_DAYS IS NOT NULL WHEN s.SOURCE = 'MAKE' THEN NOT EXISTS (SELECT 1 FROM BOMS b WHERE b.PART = s.PART "
-     "AND b.PLANT = s.PLANT) OR s.MAKE_DAYS IS NULL WHEN s.SOURCE = 'TRUCK' THEN NOT EXISTS (SELECT 1 FROM STOCK o WHERE o.PART = s.PART "
-     "AND o.SOURCE = 'MAKE') OR EXISTS (SELECT 1 FROM BOMS b WHERE b.PART = s.PART AND b.PLANT = s.PLANT) ELSE 1 END"),
-    ("a purchase is at the price its supplier offers, and due when that supplier needs",
-     "SELECT COUNT(*) FROM PURCH_LINES l JOIN PURCHASES h USING (PURCHASE) LEFT JOIN OFFERS o ON o.PART = l.PART AND o.SUPPLIER = h.SUPPLIER "
-     "WHERE o.PART IS NULL OR o.PRICE <> l.PRICE OR o.PRICE_PER <> l.PRICE_PER OR h.ORDERED <= h.ASKED "
-     "OR JULIANDAY(h.DUE) - JULIANDAY(h.ASKED) - 1 - o.DAYS NOT BETWEEN 0 AND 5"),
-    ("a purchase arrives once, whole, at its own plant, after it was ordered",
-     "SELECT (SELECT COUNT(*) FROM MOVES m JOIN PURCHASES h USING (PURCHASE) JOIN PURCH_LINES l ON l.PURCHASE = m.PURCHASE AND l.LINE = m.PURCH_LINE "
-     "WHERE h.ORDERED IS NULL OR m.DAY <= h.ORDERED OR m.PLANT <> h.PLANT OR m.PART <> l.PART OR m.QTY <> l.QTY) "
-     "+ (SELECT COUNT(*) FROM (SELECT PURCHASE, COUNT(*) N, COUNT(DISTINCT PURCH_LINE) D, COUNT(DISTINCT MOVE) M FROM MOVES "
-     "WHERE KIND = 'BOUGHT' GROUP BY 1) g WHERE N <> D OR M <> 1 OR N <> (SELECT COUNT(*) FROM PURCH_LINES l WHERE l.PURCHASE = g.PURCHASE))"),
-    ("what we ordered, what came and what is billed agree: supplier, number and price",
-     "SELECT (SELECT COUNT(*) FROM BILL_LINES b JOIN BILLS k USING (BILL) JOIN PURCHASES h ON h.PURCHASE = b.PURCHASE JOIN PURCH_LINES l "
-     "ON l.PURCHASE = b.PURCHASE AND l.LINE = b.PURCH_LINE LEFT JOIN MOVES m ON m.PURCHASE = b.PURCHASE AND m.PURCH_LINE = b.PURCH_LINE "
-     "WHERE k.SUPPLIER <> h.SUPPLIER OR m.MOVE IS NULL OR m.DAY >= k.DAY OR b.QTY <> m.QTY "
-     "OR ABS(b.AMOUNT - 1.0 * l.QTY * l.PRICE / l.PRICE_PER) > 0.0051) "
-     "+ (SELECT COUNT(*) - COUNT(DISTINCT PURCHASE || '/' || PURCH_LINE) FROM BILL_LINES)"),
-    ("each bill is in the books as its lines add up, with no sales tax on top",
-     "SELECT COUNT(*) FROM (SELECT b.BILL, b.SUPPLIER, b.DAY, SUM(l.AMOUNT) S FROM BILLS b LEFT JOIN BILL_LINES l USING (BILL) GROUP BY 1) x "
-     "LEFT JOIN BKPF k ON k.AWTYP = 'RMRP' AND k.AWKEY = x.BILL || SUBSTR(x.DAY, 1, 4) LEFT JOIN ACDOCA a ON a.BELNR = k.BELNR AND a.GJAHR = k.GJAHR "
-     "AND a.RACCT = '0000211000' WHERE x.S IS NULL OR a.HSL IS NULL OR ABS(a.HSL + x.S) > 0.004 OR a.LIFNR <> x.SUPPLIER"),
-    ("each bill is paid when it is due, no sooner, and none is late",
-     "SELECT COUNT(*) FROM (SELECT DATE(b.DAY, '+' || s.PAY_DAYS || ' days') DUE, (SELECT MIN(a.AUGDT) FROM BKPF k JOIN ACDOCA a USING (BELNR, GJAHR) "
-     "WHERE k.AWTYP = 'RMRP' AND k.AWKEY = b.BILL || SUBSTR(b.DAY, 1, 4) AND a.RACCT = '0000211000') PAID FROM BILLS b JOIN SUPPLIERS s USING (SUPPLIER)) "
-     "WHERE PAID < DUE OR JULIANDAY(PAID) - JULIANDAY(DUE) > 5 OR (PAID IS NULL AND DUE < (SELECT value || '-12-27' FROM s4style_meta WHERE key = 'year'))"),
-    ("an order is sent once, whole, from its own plant, not before it came in, and never while its credit is blocked",
-     "SELECT (SELECT COUNT(*) FROM MOVES m JOIN ORDERS o USING (SALESORDER) JOIN ORDER_LINES l ON l.SALESORDER = m.SALESORDER AND l.LINE = m.ORDERLINE "
-     "WHERE m.DAY < o.DAY OR m.PLANT <> o.PLANT OR m.PART <> l.PART OR m.QTY <> -l.QTY OR o.CREDIT = 'BLOCKED') "
-     "+ (SELECT COUNT(*) FROM (SELECT SALESORDER, COUNT(*) N, COUNT(DISTINCT ORDERLINE) D, COUNT(DISTINCT MOVE) M FROM MOVES "
-     "WHERE KIND = 'SHIPPED' GROUP BY 1) g WHERE N <> D OR M <> 1 OR N <> (SELECT COUNT(*) FROM ORDER_LINES l WHERE l.SALESORDER = g.SALESORDER))"),
-    ("an order is invoiced once, on the day it is sent or the workday after",
-     "SELECT (SELECT COUNT(*) FROM INVOICES i LEFT JOIN (SELECT SALESORDER, MAX(DAY) SENT FROM MOVES WHERE KIND = 'SHIPPED' GROUP BY 1) m USING (SALESORDER) "
-     "WHERE m.SENT IS NULL OR JULIANDAY(i.DAY) - JULIANDAY(m.SENT) NOT BETWEEN 0 AND 5) + (SELECT COUNT(*) - COUNT(DISTINCT SALESORDER) FROM INVOICES)"),
-    ("each invoice is in the books as its order adds up, with shipping and sales tax",
-     "SELECT COUNT(*) FROM (SELECT i.INVOICE, i.DAY, o.CUSTOMER, SUM(l.QTY * l.PRICE) + o.SHIPPING + i.TAX S FROM INVOICES i JOIN ORDERS o USING (SALESORDER) "
-     "LEFT JOIN ORDER_LINES l USING (SALESORDER) GROUP BY 1) x LEFT JOIN ACDOCA a ON a.BELNR = x.INVOICE AND a.GJAHR = SUBSTR(x.DAY, 1, 4) "
-     "AND a.RACCT = '0000121000' WHERE x.S IS NULL OR a.HSL IS NULL OR ABS(a.HSL - x.S) > 0.004 OR a.KUNNR <> x.CUSTOMER"),
-    ("a customer buys where their kind can: the web shop, the wholesale desk with terms and a limit, or direct",
-     "SELECT (SELECT COUNT(*) FROM ORDERS o JOIN CUSTOMERS c USING (CUSTOMER) JOIN OUTLETS t USING (OUTLET) WHERE CASE t.CHANNEL WHEN 'WHOLESALE' "
-     "THEN c.PAY_DAYS IS NULL WHEN 'ONLINE' THEN c.KIND <> 'WEB' ELSE c.KIND NOT IN ('FAMILY', 'COUNTER', 'GUIDE') END) "
-     "+ (SELECT COUNT(*) FROM CUSTOMERS WHERE (PAY_DAYS IS NULL) <> (CREDITLIMIT IS NULL) OR (PAY_DAYS IS NOT NULL) <> (KIND IN ('GUIDE', 'MARINA', 'SHOP', 'CAMP')))"),
-    ("an order's shipping is what its channel charges, and only businesses give an order number of their own",
-     "SELECT COUNT(*) FROM ORDERS o JOIN CUSTOMERS c USING (CUSTOMER) JOIN OUTLETS t USING (OUTLET) JOIN CHANNELS h USING (CHANNEL) "
-     "WHERE o.SHIPPING <> h.SHIPPING OR (o.THEIR_NO IS NOT NULL AND c.KIND IN ('FAMILY', 'WEB', 'COUNTER'))"),
     ("every boat run that is finished has a hull number, and no other run has one",
      "SELECT COUNT(*) FROM RUNS r JOIN BOMS b USING (BOM) JOIN PARTS p USING (PART) WHERE (SELECT COUNT(*) FROM HULLS h WHERE h.RUN = r.RUN) <> "
      "(p.FAMILY = 'BOATS' AND EXISTS (SELECT 1 FROM MOVES m WHERE m.RUN = r.RUN AND m.KIND = 'BUILT'))"),
-    ("each entry names the paper it came from, and that paper is there",
-     f"SELECT COUNT(*) FROM ENTRIES e WHERE NOT COALESCE(CASE {PAPERS} END, 0)"),
-    ("each move of parts is in the books: same day, parts, plants, numbers and values",
-     f"SELECT (SELECT COUNT(*) FROM (SELECT MOVE, DAY, PART, PLANT, ROUND(SUM(QTY), 3) Q, ROUND(SUM(VALUE), 2) V FROM MOVES GROUP BY 1, 2, 3, 4 EXCEPT {SHELF_LINES})) "
-     f"+ (SELECT COUNT(*) FROM ({SHELF_LINES} EXCEPT SELECT MOVE, DAY, PART, PLANT, ROUND(SUM(QTY), 3), ROUND(SUM(VALUE), 2) FROM MOVES GROUP BY 1, 2, 3, 4))"),
-    ("what customers owe or paid ahead names its order, what we owe suppliers its bill, and what came without a bill its purchase",
-     "SELECT COUNT(*) FROM ENTRY_LINES WHERE (ACCOUNT IN ('121000', '212000') AND SALESORDER IS NULL) OR (ACCOUNT = '211000') <> (BILL IS NOT NULL) "
-     "OR (ACCOUNT = '219000' AND PURCH_LINE IS NULL) OR (PURCHASE IS NULL) <> (PURCH_LINE IS NULL)"),
-    ("what is settled adds up to zero for its order or its bill, on the day of the last line of it",
-     "SELECT (SELECT COUNT(*) FROM (SELECT l.SETTLED_BY, l.ACCOUNT, l.SALESORDER, l.BILL, SUM(l.AMOUNT) S, MAX(e.DAY) LAST, s.DAY FROM ENTRY_LINES l JOIN ENTRIES e USING (ENTRY) "
-     "JOIN ENTRIES s ON s.ENTRY = l.SETTLED_BY GROUP BY 1, 2, 3, 4) WHERE ABS(S) > 0.004 OR LAST <> DAY) "
-     "+ (SELECT COUNT(*) FROM ENTRY_LINES WHERE SETTLED_BY IS NOT NULL AND ACCOUNT NOT IN ('121000', '211000', '212000'))"),
-    ("what is still open for an order or a bill is more than nothing",
-     "SELECT COUNT(*) FROM (SELECT ACCOUNT, SALESORDER, BILL, SUM(AMOUNT) S FROM ENTRY_LINES WHERE SETTLED_BY IS NULL AND ACCOUNT IN ('121000', '211000', '212000') "
-     "GROUP BY 1, 2, 3) WHERE CASE ACCOUNT WHEN '121000' THEN S ELSE -S END < 0.005"),
     ("there is one company, and its hull code starts every hull number",
      "SELECT ((SELECT COUNT(*) FROM COMPANY) <> 1) + COUNT(*) FROM HULLS WHERE SUBSTR(HULL, 1, 3) IS NOT (SELECT HULLCODE FROM COMPANY)"),
     ("each wooden boat takes one builder's plate, its steps are reported on different days, and no other boat takes a plate",
@@ -299,69 +214,7 @@ MADE_HERE = [
      f"<> (b.PART IN ({WOODEN}) AND EXISTS (SELECT 1 FROM MOVES m WHERE m.RUN = r.RUN)) OR (b.PART IN ({WOODEN}) "
      f"AND (SELECT COUNT(*) <> COUNT(DISTINCT s.DONE_DAY) FROM RUN_STEPS s WHERE s.RUN = r.RUN "
      "AND s.DONE_DAY <= (SELECT value || '-12-31' FROM s4style_meta WHERE key = 'year')))"),
-    ("one BOM for a part, plant and version, and no run opened before its first day",
-     "SELECT (SELECT COUNT(*) - COUNT(DISTINCT PART || PLANT || VERSION) FROM BOMS) + (SELECT COUNT(*) FROM RUNS r "
-     "JOIN BOMS b USING (BOM) WHERE r.OPENED < b.FROM_DAY)"),
-    ("every Erg does some step, at its own plant",
-     "SELECT (SELECT COUNT(*) FROM ERGS WHERE ERG NOT IN (SELECT ERG FROM BOM_STEPS)) + (SELECT COUNT(*) FROM BOM_STEPS s "
-     "JOIN BOMS b USING (BOM) JOIN ERGS e USING (ERG) WHERE e.PLANT <> b.PLANT)"),
-    ("every Erg has a spot, open hours, a skill and tools",
-     "SELECT COUNT(*) FROM ERGS WHERE SPOTS < 1 OR HOURS <= 0 OR SKILL = '' OR TOOLS = ''"),
-    ("steps count 1, 2, 3; each hands on something new, and the last one makes the part itself",
-     "SELECT COUNT(*) FROM (SELECT s.BOM, COUNT(*) N, MIN(STEP) A, MAX(STEP) Z, COUNT(DISTINCT MAKES) K FROM BOM_STEPS s "
-     "GROUP BY 1) t JOIN BOMS b USING (BOM) JOIN PARTS x USING (PART) JOIN BOM_STEPS e ON e.BOM = b.BOM "
-     "AND e.STEP = t.Z WHERE A <> 1 OR Z <> N OR K <> N OR e.MAKES <> x.NAME"),
-    ("a run has the steps and the parts of its BOM, each part at the same step",
-     "SELECT COUNT(*) FROM RUNS r WHERE EXISTS (SELECT STEP FROM BOM_STEPS b WHERE b.BOM = r.BOM EXCEPT "
-     "SELECT STEP FROM RUN_STEPS s WHERE s.RUN = r.RUN) OR EXISTS (SELECT STEP FROM RUN_STEPS s WHERE s.RUN = r.RUN EXCEPT "
-     "SELECT STEP FROM BOM_STEPS b WHERE b.BOM = r.BOM) OR EXISTS (SELECT LINE, PART, STEP FROM BOM_LINES b "
-     "WHERE b.BOM = r.BOM EXCEPT SELECT LINE, PART, STEP FROM RUN_PARTS p WHERE p.RUN = r.RUN) OR EXISTS (SELECT LINE, PART, "
-     "STEP FROM RUN_PARTS p WHERE p.RUN = r.RUN EXCEPT SELECT LINE, PART, STEP FROM BOM_LINES b WHERE b.BOM = r.BOM)"),
-    ("a step's report is all there or not there, never before the step ahead of it",
-     "SELECT (SELECT COUNT(*) FROM RUN_STEPS WHERE (DONE_DAY IS NULL) + (MINUTES IS NULL) + (GOOD IS NULL) + (SCRAP IS NULL) "
-     "+ (REPORT IS NULL) NOT IN (0, 5)) + (SELECT COUNT(*) FROM RUN_STEPS b JOIN RUN_STEPS a ON a.RUN = b.RUN "
-     "AND a.STEP = b.STEP - 1 WHERE b.REPORT IS NOT NULL AND (a.REPORT IS NULL OR a.DONE_DAY > b.DONE_DAY))"),
 ]
-
-
-def circles(conn):
-    """BOMs that need themselves, at any depth. Asking one for its cost would never end."""
-    return conn.execute("WITH RECURSIVE inside (TOP, PART) AS (SELECT b.PART, l.PART FROM BOMS b JOIN BOM_LINES l USING (BOM) UNION "
-                        "SELECT i.TOP, l.PART FROM inside i JOIN BOMS b ON b.PART = i.PART JOIN BOM_LINES l USING (BOM)) "
-                        "SELECT COUNT(*) FROM inside WHERE TOP = PART").fetchone()[0]
-
-
-def wrong_costs(conn):
-    """BOMs whose cost, worked out from the bought parts and labor up, is not the standard cost in the books."""
-    books = conn.execute("SELECT b.BOM, s.COST FROM BOMS b JOIN STOCK s USING (PART, PLANT)").fetchall()
-    return sum(abs(orf_bom.Bom(conn, bom).cost() - cost) > 0.004 for bom, cost in books)
-
-
-def wrong_weights(conn):
-    """Things we make whose weight is not that of their parts."""
-    made = conn.execute("SELECT PART, WEIGHT FROM PARTS WHERE KIND IN ('MADEPART', 'PRODUCT')").fetchall()
-    return sum(abs(orf_bom.Bom.of(conn, part).weight() - pounds) > 0.001 for part, pounds in made) + (not made)
-
-
-def orphans(conn):
-    """Rows of our own tables that point at something that is not there."""
-    bad = 0
-    for table in ("PLACES", "STOCK", "MOVES", "OFFERS", "PURCHASES", "PURCH_LINES", "BILLS", "BILL_LINES", "OUTLETS", "PRICES", "CUSTOMERS", "ORDERS",
-                  "ORDER_LINES", "INVOICES", "HULLS", "ERGS", "BOMS", "BOM_STEPS", "BOM_LINES", "RUNS", "RUN_STEPS", "RUN_PARTS", "PEOPLE", "SKILLS",
-                  "RUN_CREW", "TIMECARDS", "PAYRATES", "PAYRULES", "PAYLINES", "EQUIPMENT", "ENTRY_LINES"):
-        for cols, parent, keys in orf_schema.T[table]["fks"]:
-            on = " AND ".join(f"p.{k} = t.{c}" for c, k in zip(cols, keys))
-            bad += conn.execute(f"SELECT COUNT(*) FROM {table} t WHERE t.{cols[0]} IS NOT NULL "
-                                f"AND NOT EXISTS (SELECT 1 FROM {parent} p WHERE {on})").fetchone()[0]
-    return bad
-
-
-def wrong_kinds(conn):
-    """Accounts whose kind is not that of the statement they stand in."""
-    parts = (("INCOME", orf_books.INCOME), ("COST", set(orf_books.PROFIT) - set(orf_books.INCOME)), ("OWN", orf_books.OWN), ("OWE", orf_books.OWE),
-             ("OWNERS", orf_books.OWNERS), ("INSIDE", orf_books.MOVES_ONLY))
-    want = {a: kind for kind, lines in parts for x in lines for a in orf_books.ALL_LINES[x][0]}
-    return len(set(want.items()) ^ set(conn.execute("SELECT ACCOUNT, KIND FROM ACCOUNTS")))
 
 
 def busiest(conn):
@@ -388,19 +241,6 @@ def bad_hull_numbers(conn):
         m = form.fullmatch(number)
         bad += not m or (m[1], m[2], m[3]) != ("ABCDEFGHIJKL"[int(built[5:7]) - 1], built[3], built[2:4])
     return bad + (not rows)
-
-
-def season_misses(conn):
-    """Boats wanted per month of the year against each boat's season table, within one boat."""
-    off = 0
-    for line in co.LINES.values():
-        got = dict(conn.execute(
-            f"SELECT CAST(strftime('%m', k.VDATU) AS INTEGER), SUM(p.KWMENG) FROM VBAK k JOIN VBAP p USING (VBELN) "
-            f"WHERE p.MATNR IN ({', '.join('?' * len(line['builds']))}) AND strftime('%Y', k.VDATU) = "
-            f"(SELECT value FROM s4style_meta WHERE key = 'year') GROUP BY 1", list(line["builds"])))
-        off += sum(abs(got.get(m, 0) - line["a_year"] * pct / 100) >= 1 for m, pct in enumerate(line["season"], 1))
-        off += sum(got.values()) != line["a_year"]
-    return off
 
 
 def wholesale_orders(conn):
@@ -507,16 +347,6 @@ def bad_business_tax(conn):
     return (abs(booked.get("0000660000", 0) - tax) > 0.0051) + (abs(booked.get("0000222000", 0) + tax) > 0.0051)
 
 
-def cut_short(conn):
-    """Texts longer than their field. The engine refuses the whole table for one of them, and SQLite does not."""
-    bad = 0
-    for (table,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
-        for _i, field, kind, *_rest in conn.execute(f"PRAGMA table_info({table})").fetchall():
-            if m := re.search(r"CHAR\((\d+)\)", kind.upper()):
-                bad += conn.execute(f"SELECT COUNT(*) FROM {table} WHERE LENGTH({field}) > {m[1]}").fetchone()[0]
-    return bad
-
-
 def main() -> int:
     conn = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
     orf_sap_map.as_sap(conn)
@@ -524,25 +354,16 @@ def main() -> int:
     if missing := (set(REPLACED) | set(PLAIN)) - set(names):
         raise SystemExit(f"STOP: the bicycle checks were renamed: {missing}")
     results = [(PLAIN.get(n, n), conn.execute(REPLACED.get(n, sql)).fetchone()[0]) for n, sql in s4style_checks.CHECKS + OWN + MADE_HERE]
-    results.append(("everything that names a part, plant, run, order or person points at something that is there", orphans(conn)))
-    results.append(("no BOM needs itself", loops := circles(conn)))
-    results.append(("each BOM's cost, worked out from bought parts and labor, is its planned cost", loops or wrong_costs(conn)))
-    results.append(("what we make weighs what its parts do", loops or wrong_weights(conn)))
-    results.append(("the statements use each account as the kind it is", wrong_kinds(conn)))
+    results += checks.run(conn, co, orf_people, orf_schema.T, orf_books.LINES)
     results.append(("the map to SAP names every column of our own tables", sum(
         set(columns) != {c[0] for c in orf_schema.T[table]["cols"]} for table, (_holds, columns) in orf_sap_map.NAMES.items())))
-    results.append(("boats wanted per month follow each boat's season table", season_misses(conn)))
-    results.append(("every text fits its field", cut_short(conn)))
     results.append(("credit passed or stopped each wholesale order as its documents say", bad_credit_answers(conn)))
     results.append(("no wholesale buyer's unpaid invoices ever pass the credit limit", over_the_limit(conn)))
     results.append(("wholesale invoices are paid on their terms, none later than that buyer's habit", bad_payment_days(conn)))
     results.append(("each state got its sales tax, in full and on time", bad_tax_payments(conn)))
     results.append(("the loan: interest on what is still owed, the same payment each month", bad_loan_months(conn)))
     results.append(("Oregon's business tax, worked out again from the invoices", bad_business_tax(conn)))
-    results += orf_payslip.checks(conn)
     results.append(("hull numbers have the federal twelve-character form", bad_hull_numbers(conn)))
-    for name, n in results:
-        print(f"{'PASS' if n == 0 else 'FAIL'}  {name}  ({n})")
 
     def one(sql):
         return conn.execute(sql).fetchone()[0]
@@ -586,8 +407,7 @@ def main() -> int:
         ("bank balance at year end", one(bal.format("", "110000"))),
     ]:
         print(f"INFO  {label}: {val}")
-    bad = sum(n != 0 for _name, n in results)
-    print(f"{len(results) - bad}/{len(results)} checks pass")
+    bad = checks.report(results)
     return 1 if bad else 0
 
 

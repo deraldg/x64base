@@ -440,7 +440,7 @@ class Shop:
             e.said.append(f"Finished: {qty:g} on the shelf. It cost ${cost:,.2f}, planned ${value:,.2f}")
             return
         serial = int(self.ask("SELECT MAX(HULL) FROM HULLS")[0][0][3:8]) + 1
-        hull = f"{self.ask('SELECT HULLCODE FROM COMPANY')[0][0]}{serial:05d}{'ABCDEFGHIJKL'[day.month - 1]}{day.year % 10}{day.year % 100:02d}"
+        hull = co.serial_number(serial, day)
         e.add("HULLS", HULL=hull, RUN=run)
         e.said.append(f"Finished: hull number {hull}. It cost ${cost:,.2f}, planned ${value:,.2f}")
 

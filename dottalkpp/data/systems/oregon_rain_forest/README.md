@@ -220,10 +220,9 @@ Code that knows nothing about boats is not here. It is in `../company_kit`, for 
 | Script | Does |
 |---|---|
 | `orf_company.py` | The facts: parts, work steps, prices, seasons, suppliers, customers |
-| `orf_schema.py` | All 41 tables, in our own names. It uses the bicycle version's way to describe a table, and none of its tables |
-| `generate_orf.py` | Runs the year and writes the SQLite file |
-| `orf_people.py` | The facts about people: jobs, skills, rates, vacations, and the 2025 tax rates with their sources |
-| `orf_pay.py` | Who did each step, the time cards, the pay slips and their journal entries |
+| `orf_schema.py` | All 41 tables, in our own names: the kit's 40, with a boat builder's words, and `HULLS` |
+| `generate_orf.py` | Runs the year and writes the SQLite file. The work is in the kit's `generate.py` |
+| `orf_people.py` | The facts about people: jobs, skills, rates, vacations, and the insurance we pay for them. The 2025 taxes, with their sources, and the rules that turn hours into pay are in the kit |
 | `orf_payslip.py` | Shows a pay slip to someone who may see it, and who built a boat; writes `PEOPLE.md` |
 | `orf_checks.py` | 101 checks: 18 from the bicycle version (4 adapted), 71 for the boat builder and 12 for people and pay |
 | `orf_loop.py`, `orf_loop_test.py` | Runs the company one step at a time, and the tests of that |

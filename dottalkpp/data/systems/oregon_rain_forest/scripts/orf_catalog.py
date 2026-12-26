@@ -164,7 +164,7 @@ def items(p, _book):
 def shop_steps(m):
     """The Ergs one boat passes through, hull first: (Erg, work, hours)."""
     plant = co.MADE_AT[m][0]
-    hull = line_of(m)["hull"]
+    hull = line_of(m)["base"]
     return [(co.erg_name(code, plant), text, hours) for x in (hull, m) for code, text, hours in co.MADE[x][5]]
 
 

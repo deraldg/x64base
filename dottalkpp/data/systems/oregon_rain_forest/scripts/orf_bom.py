@@ -15,79 +15,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import orf_company as co  # noqa: E402
-
-
-class Bom:
-    """One row of BOMS, with its lines and steps."""
-
-    def __init__(self, conn, bom):
-        self.conn, self.bom = conn, bom
-        self.part, self.plant, self.version, self.from_day = conn.execute(
-            "SELECT PART, PLANT, VERSION, FROM_DAY FROM BOMS WHERE BOM = ?", (bom,)).fetchone()
-        self.lines = conn.execute("SELECT PART, QTY, OFFCUT, STEP FROM BOM_LINES WHERE BOM = ? ORDER BY LINE", (bom,)).fetchall()
-        self.steps = conn.execute("SELECT STEP, ERG, WORK, MINUTES, MAKES FROM BOM_STEPS WHERE BOM = ? ORDER BY STEP",
-                                  (bom,)).fetchall()
-
-    @classmethod
-    def of(cls, conn, part, plant=None):
-        """The newest version for a part, made in this plant if it can be. None for a part we buy."""
-        row = conn.execute("SELECT BOM FROM BOMS WHERE PART = ? ORDER BY PLANT <> COALESCE(?, PLANT), VERSION DESC LIMIT 1",
-                           (part, plant)).fetchone()
-        return cls(conn, row[0]) if row else None
-
-    def cost(self):
-        """Parts with offcuts, plus labor. Made parts are costed from their own BOMs."""
-        return round(sum(c for _part, _qty, c in self.line_costs()) + self.labor(), 2)
-
-    def labor(self):
-        return sum(step[3] for step in self.steps) / 60 * co.LABOR_RATE
-
-    def line_costs(self):
-        for part, qty, offcut, _step in self.lines:
-            made = Bom.of(self.conn, part, self.plant)
-            each = made.cost() if made else self.conn.execute(
-                "SELECT 1.0 * COST / COST_PER FROM STOCK WHERE PART = ? AND PLANT = ?", (part, self.plant)).fetchone()[0]
-            yield part, qty, round(qty * (1 + offcut / 100) * each, 2)
-
-    def weight(self):
-        """Pounds in the finished thing: offcuts and gas are left behind in the shop."""
-        total = 0.0
-        for part, qty, _offcut, _step in self.lines:
-            made = Bom.of(self.conn, part, self.plant)
-            if part not in co.USED_UP:
-                total += qty * (made.weight() if made else self.conn.execute(
-                    "SELECT WEIGHT FROM PARTS WHERE PART = ?", (part,)).fetchone()[0])
-        return total
-
-    def need(self, count, shelf=None, out=None):
-        """What `count` more of this take, using the shelf first: {(part, plant): [needed, from the shelf, short, make or buy]}."""
-        if shelf is None:
-            shelf = {(m, w): q for m, w, q in self.conn.execute("SELECT PART, PLANT, ON_HAND FROM STOCK")}
-        out = {} if out is None else out
-        for part, qty, offcut, _step in self.lines:
-            made, key = Bom.of(self.conn, part, self.plant), (part, self.plant)
-            wanted = count * qty * (1 + offcut / 100)
-            taken = min(wanted, max(shelf.get(key, 0), 0))
-            shelf[key] = shelf.get(key, 0) - taken
-            row = out.setdefault(key, [0, 0, 0, "make" if made else "buy"])
-            for i, q in enumerate((wanted, taken, wanted - taken)):
-                row[i] += q
-            if made and wanted > taken:
-                made.need(wanted - taken, shelf, out)
-        return out
-
-
-def used_in(conn, part, qty=1.0):
-    """Every BOM a part goes into, up to the boats: (level, thing made, plant, how much of the part is in one)."""
-    def climb(what, plant, q, level):
-        for bom, into, into_plant, n in conn.execute("SELECT b.BOM, b.PART, b.PLANT, l.QTY FROM BOM_LINES l JOIN BOMS b USING (BOM) "
-                                                     "WHERE l.PART = ? ORDER BY b.PART, b.PLANT", (what,)).fetchall():
-            maker = Bom.of(conn, what, into_plant)
-            if plant is None or maker.plant == plant:
-                yield level, into, into_plant, q * n
-                yield from climb(into, into_plant, q * n, level + 1)
-    return list(climb(part, None, qty, 0))
+import orf_company as co  # noqa: E402  (also puts the kit on the path)
+from company_kit.bom import Bom, used_in  # noqa: E402
 
 
 def main() -> int:
@@ -100,9 +29,9 @@ def main() -> int:
     if part not in known:
         print(f"No part {part}. The parts are in PARTS, and in BUILD_SHEETS.md.")
         return 2
-    bom = Bom.of(conn, part)
+    bom = Bom.of(conn, part, co)
     if ask == "used":
-        rows = used_in(conn, part)
+        rows = used_in(conn, part, co)
         for level, into, plant, q in rows:
             print(f"{'  ' * level}{known[into][0]} ({into}, plant {plant}): {q:g} {known[part][1]}")
         print(f"{known[part][0]}: {'in nothing we make' if not rows else 'net amounts, without offcuts'}")

@@ -881,6 +881,32 @@ company, kept as a test that the kit works for something that is not a boat.
 
 **Credit.** Claude (Anthropic) wrote the moved code in the earlier sections, and moved it.
 
+## 31. Shared code moves to a company kit, part 2 (2026-12-26, branch `claude/company-kit-2`)
+
+**Asked.** The second of the three parts Derald said yes to (section 30): code that knew about boats now reads them from the facts.
+
+**Made.** The kit has the 40 tables, the generator, pay, the 2025 taxes, the BOM, the books and the checks. In the boat folder, `generate_orf.py`, `orf_schema.py`, `orf_books.py`, `orf_bom.py`, `orf_payslip.py`
+and `orf_checks.py` keep their names and commands and hand their facts to the kit. `orf_pay.py` was never a command and is gone. What only a boat builder has stays with the boats: hull numbers, builder's
+plates, the wooden boats' openings, the words on the statements. The kit's README lists every fact a company must bring.
+
+**Decided, and why.** Claude decided these.
+
+- *The order of the random draws did not change.* That is why the year is the same row for row. A tidier generator would have made another year, and nobody could have told a mistake from a new draw.
+- *Taxes are named by state,* `oregon_tax` and `oregon_business_tax`. A company says which it uses, so another state is an addition and not a change.
+- *The statements work by account number, not by line name.* The lines can then say "Unfinished boats" here and something else at the next company.
+- *The running loop and the build sheets stay with the boats for now.* They would work for another company only after more change than a second company has asked for.
+
+**What went wrong.** A check said that nobody inspects a boat they welded, fitted or built of wood, but it only looked at welding and fitting. The rule was followed, the check did not prove it. It now reads the rule
+from the facts, wood included, and passes.
+
+**Tested (Linux).** The same rows in every table for the recorded year and 19 other random years. 101 of 101, 12 of 12 and 20 of 20 checks, and they still fail when a move, an entry, a pay line and a crew row are
+spoiled on purpose. The books, build sheets, catalog, drawings, screens, SAP names and the app's files: up to date without a new run. x64base and SQLite agree on 62 of 62 and 42 of 42 questions. 69 of 69 tests
+of the loop with the engine, 29 of 29 of the office, the app's own test, the module's 18 commands and the tests of the lessons. **Not run on Windows.**
+
+**Left open.** Part 3, the very small second company. Until it has run, "any company" is a claim and not a result.
+
+**Credit.** Claude (Anthropic) wrote the moved code in the earlier sections, and moved it.
+
 ## Next
 
 Step 6: forecast tables for hulls made to stock. Step 7, screens that do the work, is section 29. The six boats, the loop and the app still have to run on Windows.
