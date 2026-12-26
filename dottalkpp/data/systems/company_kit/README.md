@@ -5,13 +5,14 @@ company starts with its own facts instead of a copy of the boats' code. Status: 
 
 | File | Does |
 |---|---|
-| `tables.py` | The 42 tables every company has. A company puts in its own words, and the tables and fields only it needs |
+| `tables.py` | The 42 tables every company has. A company puts in its own words, and the tables and fields only it needs. `with_batches()` adds a 43rd for goods that spoil |
 | `generate.py` | Runs a year, one workday at a time, from the facts: orders, buying, building, trucks, sales, taxes, the books |
 | `pay.py` | Who did each step, the time cards, the pay slips and their journal entries |
 | `taxes_2025.py` | The 2025 taxes on pay, federal and Oregon, and Oregon's tax on a business, with their sources. Not tax advice |
 | `rules.py` | What follows from the facts: weights, which step takes a part in, loan payments, wear |
 | `bom.py` | The BOM as an object: cost, weight, what to make and buy, where a part is used |
 | `checks.py`, `pay_checks.py` | Checks on a year that hold for any company, and the ones on people and pay |
+| `batch_checks.py` | Eight checks on batches, only for a company whose goods spoil |
 | `books.py` | Profit and loss, balance sheet and cash by month, with their 20 checks |
 | `small_company/` | The smallest company the kit can run, kept as a test: see below |
 | `workdays.py` | A calendar of workdays without holidays, and a year's orders spread over its months |
@@ -29,17 +30,31 @@ company starts with its own facts instead of a copy of the boats' code. Status: 
 - A change here can change every company. Afterwards run each company's own checks. For the boats, the rows of the year must
   still be the recorded ones, and `orf_pictures.py --check` and `orf_screens.py --check` ask for a new run when `pictures/` changes.
 
+## Goods that spoil
+
+`KEEPS` says how many days a part is good: `{"RM-MILK": 7}`. It is empty for the boats, and then nothing below exists. A company that uses it takes its tables from
+`tables.with_batches(tables.for_company(...))` and its statement lines from `books.Lines(words, batches=True)`. Then
+
+- everything of that part that comes in on one line of a purchase, from one run, or in the opening count is a batch, with a number and a last good day (`BATCHES`);
+- each move of the part names its batch (`MOVES.BATCH`), with a line for each batch when it takes from more than one. That is enough to follow a batch from its supplier to every customer;
+- the batch whose last good day comes first goes first;
+- on the first workday after its last good day, what is left is thrown out (move kind `THROWN`), at planned cost, to account 550000;
+- the buyer plans to order no more than the forecast will use before it spoils, rounded up to the supplier's lot. So some is still thrown out.
+
+A finished product can't be in `KEEPS` yet: the kit makes one only for an order, so it would be thrown out and never made again. `make_year()` stops and says so.
+
 ## The test company
 
 `small_company` is Kit Test Stool Company: one plant, one product, six bought parts, three people. It is made up, and it is a test, not a sample company to learn from.
-`try_stools.py` runs five random years and every check in the kit, and compares the facts the kit reads with the list below. Run it after every change here:
+`try_stools.py` runs five random years and every check in the kit, and compares the facts the kit reads with the list below. Then it runs five more in which the glue, the oil and the seats spoil,
+and plants nine mistakes in one of them, each of which a check must find. Run it after every change here:
 
     cd D:\code\ccode
     $py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
     & $py12 -I .\dottalkpp\data\systems\company_kit\small_company\try_stools.py --engine datarun
 
-With `--engine` it also builds the year's 42 tables in x64base, and asks x64base and SQLite for every table's size and sums and every line of the statements. That leaves a folder
-`y2025` there, which git ignores. Without `--engine` it takes about ten seconds and leaves nothing.
+With `--engine` it also builds one year of each kind in x64base, 42 tables and 43, and asks x64base and SQLite for every table's size and sums and every line of the statements. That leaves the folders
+`y2025` and `batches2025` there, which git ignores. Without `--engine` it takes about twenty seconds and leaves nothing.
 
 It does not reach everything: no wholesale, online store, options, truck, goods for resale, serial numbers or building to order. For those the boats are the only proof so far.
 
@@ -59,7 +74,7 @@ in `small_company`: an empty list means the company does not do that.
 |---|---|
 | The company | `COMPANY` `HQ` `STATE` `PLANTS` `PLANT_CODES` `MAIN_PLANT` `PLACES` `COST_CENTERS` `BOOKS_CENTER` `PARCEL_CENTER` `COMPANY_FIELDS` `MADE_BY` |
 | What it sells | `LINES` (each line with its `season` and, for a forecast, `last_year`) `PRICES` `GEAR` `AHEAD` `START` `OPEN` `SERIALS` `serial_number()` `WARRANTY_PERCENT` |
-| Parts and building | `BOUGHT` `MADE` `MADE_AT` `USED_UP` `STOCK_ACCOUNT` `DRYING` `RUN_LOT` `OPENING_STOCK` `SENT_BY_TRUCK` `TRUCK_COVER` `LABOR_RATE` |
+| Parts and building | `BOUGHT` `MADE` `MADE_AT` `USED_UP` `STOCK_ACCOUNT` `DRYING` `KEEPS` `RUN_LOT` `OPENING_STOCK` `SENT_BY_TRUCK` `TRUCK_COVER` `LABOR_RATE` |
 | Planning ahead | `PLANNED_ON` (month and day of the year before) `PLAN_AGAIN` (the months whose first workday brings a new forecast) |
 | The Ergs | `WORK_CENTERS` `ERG_KINDS` `ERG_HOURS` `ERG_SPOTS` `ASSEMBLY` `TAKES_IN` `STEP_TAKES_IN` `STEP_MAKES` |
 | Where it sells | `CHANNELS` `OUTLETS` `COUNTER_OUTLET` `OUTLET_MIX` `TRADE_DESK` `WEB` `COUNTERS` `COUNTER_SALES` `ONLINE_ORDERS` `ONLINE_SEASON` `REPEAT_BUYERS` `SHIPPING` `PARCEL_COST` `DEPOSIT_PERCENT` |

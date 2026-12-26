@@ -221,7 +221,25 @@ def for_company(words, columns=(), more=()):
     for name, *col in columns:
         T[name]["cols"].append(base.c(*col))
     for after, new in more:
-        T = {k: t for name, was in T.items() for k, t in [(name, was), *[(new["name"], new)] * (name == after)]}
+        T = put_after(T, after, new)
+    return T
+
+
+def put_after(T, after, new):
+    return {k: t for name, was in T.items() for k, t in [(name, was), *[(new["name"], new)] * (name == after)]}
+
+
+def with_batches(T):
+    """The same set for a company whose goods spoil (KEEPS): a table of batches after the stock, and on each move the batch it moved.
+    How much of a batch is left, what it came from and who got it all follow from its moves, so none of that is stored twice."""
+    T = put_after(copy.deepcopy(T), "STOCK", table("BATCHES", "MM", "transaction", "Batches: what came in or was made together, and the last day it is good", ["BATCH"], [
+        ("BATCH", "C10", "Batch"), ("PART", "C40", "Part"), ("MADE", "D", "Day it was made, or came in"),
+        ("USE_BY", "D", "Last day it may be used or sent")], [(["PART"], "PARTS", ["PART"])]))
+    cols = T["MOVES"]["cols"]
+    kind = [col[0] for col in cols].index("KIND")
+    cols[kind] = (*cols[kind][:-1], "OPENING, BOUGHT, BUILT, USED, SHIPPED, TRUCKED or THROWN out")
+    cols.append(base.c("BATCH", "C10", "Batch it moved; empty for what does not spoil", True))
+    T["MOVES"]["fks"].append((["BATCH"], "BATCHES", ["BATCH"]))
     return T
 
 

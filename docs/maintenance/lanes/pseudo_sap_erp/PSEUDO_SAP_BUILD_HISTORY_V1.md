@@ -979,6 +979,39 @@ same in both, and all 18 forms. The stool company: no failure, with its 42 table
 
 **Credit.** Claude (Anthropic): the design, the made-up 2024 sales, the code, the tests and the text. SAP's table names are from general knowledge and were not checked against a source.
 
+## 34. Batches and last good days in the company kit (2026-12-26, branch `claude/company-kit-batches`)
+
+**Asked.** The next sample company is Long Tom Creamery, a made-up yogurt creamery near Eugene. Derald chose the name and said "go" to its plan. This is the first code of that plan: "Batch numbers, use-by dates
+and oldest first. Done when the boats' year is unchanged and the stool company still passes."
+
+**What was missing.** The kit kept stock as one number for a part in a plant. Milk needs more: which delivery is this, how long is it good, and who got it.
+
+**Made.** All in `dottalkpp/data/systems/company_kit`, and off until a company says what spoils (`KEEPS`):
+
+- A table `BATCHES` (batch, part, day it came in or was made, last good day), and the batch on each line of `MOVES`.
+- The oldest batch goes first. What is past its last good day is thrown out in the morning, as a cost on a line of its own in the profit and loss.
+- The buyer plans to order no more than the forecast will use in time, rounded up to the supplier's lot.
+- `batch_checks.py`: eight checks. One of them goes through all the moves again from the tables alone, to see that no batch gave more than it had, that the oldest went first, and that nothing old stayed on a shelf.
+
+**Decided, and why.** Claude decided these.
+
+- *The moves are the trace.* A batch's origin, its rest and its buyers all follow from its moves, so none is stored a second time where it could disagree. The plan said so, and it held.
+- *A move with two batches gets two lines.* So a check that counted one line for each order line now adds the lines up. For the boats it asks the same thing as before.
+- *A shelf throws out by day, not by hour,* on the first workday after the last good day.
+- *A finished product may not spoil yet.* The kit makes one only for an order; it would be thrown out and never made again, and the order would wait for ever. The kit refuses it, and the creamery's next step,
+  yogurt made for the shelf, lifts that.
+
+**What went wrong.** The x64base part of the stool test first looked for its files in a folder named after a statement line, because one name was used for two things. One of the nine planted mistakes, throwing nothing out, breaks two checks, so it stands in the list twice.
+
+**Tested (Linux).** Boats: all 43 tables the same, row for row, as before the change, for the recorded year and 19 other random years. 104 of 104, 12 of 12 and 20 of 20 checks, 71 of 71 loop tests, 29 of 29 office steps, 64 of 64 and 42 of 42 questions the same in x64base and SQLite, and
+every page and picture up to date. Stools, nothing spoiling: 66 of 66 checks in each of five random years. Stools with a glue, an oil and a seat that spoil: 74 of 74 in each of five, 621 batches and $754 thrown out in the first, and all nine planted
+mistakes found. x64base and SQLite agree on 78 of 78 questions about the plain stools (42 tables, 59,475 rows) and 80 of 80 about the ones that spoil (43 tables, 60,364 rows). The stool company has no truck, so the boats were run once in memory with six parts that spoil, for three random years: the batches rode the truck to Portland, and 74 of 74 kit checks passed. That run is not in the
+repository. **Not run on Windows.**
+
+**Left open.** Milk that comes on fixed days, spills and failed batches, batches on hold until a test is back, part deliveries, and finished products made for the shelf. They are the creamery's next step.
+
+**Credit.** Derald: the industry, the model for it and the name. Claude (Anthropic): the design, the code, the tests and the text.
+
 ## Next
 
 All steps of the plan are in the data now. The six boats, the loop, the app and the forecast still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and

@@ -15,6 +15,8 @@ delivery makes an order late instead of stock going below zero.
   * goods are resold as bought: with a product, over the counter, or online, where they are paid first and sent by parcel;
   * wholesale orders get a trade price and days to pay. An order that would take the customer over the credit limit is blocked, and goes
     ahead once enough of the older invoices are paid;
+  * what spoils (KEEPS) is kept in batches, each with a last good day. The oldest goes first, and what is past its day is thrown out
+    in the morning, before anyone can use or send it;
   * labor is posted to the run, and each finished run settles its variance. A run still open at a month end is on the books as unfinished;
   * sales tax is paid over to each state when that state wants it, equipment wears out, a loan is paid back with interest, and part of
     each product's price is set aside for warranty repairs. The state's business tax is worked out on the last day;
@@ -36,7 +38,7 @@ from .tables import ddl
 from .workdays import DAY, Calendar, by_season
 from generate_s4style import FIRST, LAST, STREETS, SLOC_FG, SLOC_RAW, Ranges, Writer, d, money  # (tables.py puts the bicycle scripts on the path)
 
-GENERATOR_VERSION = "3.1"
+GENERATOR_VERSION = "3.2"
 DIRECT, ONLINE, WHOLESALE = "DIRECT", "ONLINE", "WHOLESALE"      # the channels
 TERMS = {"NT00": 0, "NT30": 30, "NT45": 45}
 
@@ -81,6 +83,7 @@ ACCOUNTS = {  # account: (kind, name). A company's own names for some of them: A
     "680000": ("COST", "ERP service (PSAP)"),
     "940000": ("INSIDE", "Shop hours moved from Ergs to runs"),
 }
+THROWN_OUT = {"550000": ("COST", "Thrown out past its day")}      # only for a company whose goods spoil
 
 
 def price_in(co, m, channel):
@@ -97,6 +100,11 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
     BASES = [line["base"] for line in LINES.values() if line["base"]]
     TO_ORDER = [m for line in LINES.values() if not line["base"] for m in line["builds"]]       # built from the first cut for one order
     OPTIONS = list(dict.fromkeys(m for line in LINES.values() for m in line["options"]))
+    KEEPS = co.KEEPS        # what spoils -> how many days after the one it came in or was made it is still good
+    if bool(KEEPS) != ("BATCHES" in tables):
+        raise SystemExit("STOP: a company whose goods spoil (KEEPS) needs its tables from with_batches(), and no other company does.")
+    if odd := set(KEEPS) - set(BOUGHT) - set(MADE) or set(KEEPS) & set(PRODUCTS):
+        raise SystemExit(f"STOP: KEEPS can only name what we buy or make to stock. A product made for one order would be thrown out and never made again: {sorted(odd)}")
     MAIN, PLANTS = co.MAIN_PLANT, [plant for plant, *_x in co.PLANTS]
     TOWN = {plant: town for plant, _name, town, _state in co.PLANTS}
 
@@ -129,7 +137,7 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
         W.add("CHANNELS", CHANNEL=code, NAME=text, SHIPPING=co.SHIPPING if code == ONLINE else 0.0)
     for code, (text, channel) in co.OUTLETS.items():
         W.add("OUTLETS", OUTLET=code, NAME=text, CHANNEL=channel)
-    for acct, (kind, text) in ACCOUNTS.items():
+    for acct, (kind, text) in {**ACCOUNTS, **(THROWN_OUT if KEEPS else {})}.items():
         W.add("ACCOUNTS", ACCOUNT=acct, NAME=co.ACCOUNT_NAMES.get(acct, text), KIND=kind)
     kostl = [f"{1000 + i * 10:010d}" for i in range(len(co.COST_CENTERS))]
     for k, (text, lead, _plant, _over) in zip(kostl, co.COST_CENTERS):
@@ -334,6 +342,8 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
 
     # ================================================================== postings
     stock, on_order = defaultdict(float), defaultdict(float)
+    batches = defaultdict(dict)     # (material, plant) -> {(last good day, batch): how many are left}, for what spoils
+    last_line = defaultdict(int)    # move number -> its last line
     clear_updates = []
     parcels = defaultdict(int)      # month -> parcels sent
     totals = defaultdict(float)     # account -> what was posted to it
@@ -352,19 +362,63 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
             W.add("ENTRY_LINES", ENTRY=number, LINE=i, ACCOUNT=acct, AMOUNT=amt, **l)
         return number
 
-    def move_goods(day, w, kind, entries, sign, number=("MOVE", 4900000001), move_no=None, first=1, **ref):
-        """entries: [(material, quantity)] at plant w. Moves stock and returns the document and each line's value."""
+    def move_goods(day, w, kind, entries, sign, number=("MOVE", 4900000001), move_no=None, aboard=None, **ref):
+        """entries: [(material, quantity)] at plant w. Moves stock and returns the document and each entry's value. An entry of what
+        spoils gets a line for each batch. aboard: {material: [(batch, quantity)]}, what a truck carries: filled going out, read coming in."""
         move_no, vals = move_no or R.take(*number), []
         for i, (m, qty) in enumerate(entries, 1):
             stock[m, w] = round(stock[m, w] + sign * qty, 3)
             if stock[m, w] < 0:
                 raise AssertionError(f"{day}: {m} went below zero in {w}")
             vals.append(value(m, qty))
-            row = dict(MOVE=move_no, LINE=first + i - 1, DAY=d(day), KIND=kind, PART=m, PLANT=w, PLACE=sloc_of(m),
-                       QTY=sign * qty, VALUE=sign * vals[-1])
-            row.update({k: v[i - 1] if isinstance(v, list) else v for k, v in ref.items()})
-            W.add("MOVES", **row)
+            more = {k: v[i - 1] if isinstance(v, list) else v for k, v in ref.items()}
+            pieces = [(None, qty)]
+            if m in KEEPS:
+                pieces = put_away(day, m, w, qty, (aboard or {}).get(m)) if sign > 0 else take_oldest(m, w, qty)
+                if aboard is not None:
+                    aboard[m] = pieces
+            so_far = 0.0
+            for batch, part_of in pieces:       # each line's value is the step in a running total, so the lines add up to the entry's
+                before_it, so_far = value(m, so_far), round(so_far + part_of, 3)
+                last_line[move_no] += 1
+                row = dict(MOVE=move_no, LINE=last_line[move_no], DAY=d(day), KIND=kind, PART=m, PLANT=w, PLACE=sloc_of(m),
+                           QTY=sign * part_of, VALUE=sign * money(value(m, so_far) - before_it), **more)
+                if batch:
+                    row["BATCH"] = batch[1]
+                W.add("MOVES", **row)
         return move_no, vals
+
+    def put_away(day, m, w, qty, brought=None):
+        """What spoils goes on the shelf: as a new batch, or as the batches a truck brought."""
+        if not brought:
+            batch = (day + dt.timedelta(days=KEEPS[m]), R.take("BATCH", 1))
+            W.add("BATCHES", BATCH=batch[1], PART=m, MADE=d(day), USE_BY=d(batch[0]))
+            brought = [(batch, qty)]
+        for batch, q in brought:
+            batches[m, w][batch] = round(batches[m, w].get(batch, 0.0) + q, 3)
+        return brought
+
+    def take_oldest(m, w, qty):
+        """[(batch, how many)]: the batch whose last good day comes first goes first."""
+        shelf, pieces = batches[m, w], []
+        for batch in sorted(shelf):
+            if qty <= 0:
+                break
+            q = min(qty, shelf[batch])
+            pieces.append((batch, q))
+            qty, shelf[batch] = round(qty - q, 3), round(shelf[batch] - q, 3)
+            if not shelf[batch]:
+                del shelf[batch]
+        return pieces
+
+    def throw_out(day):
+        """In the morning: what was last good before today leaves the shelf, at a cost."""
+        for w in PLANTS:
+            old = [(m, round(sum(q for (use_by, _batch), q in shelf.items() if use_by < day), 3)) for (m, x), shelf in batches.items() if x == w]
+            if old := [(m, q) for m, q in old if q]:
+                move_no, vals = move_goods(day, w, "THROWN", old, -1)       # the oldest go first, so these are the ones that go
+                enter(day, "MOVE", "FIMM", 5000000001, move_no, [line for (m, q), v in zip(old, vals) for line in (
+                    dict(acct="550000", amt=v, PART=m, PLANT=w, QTY=q), dict(acct=inv(m), amt=-v, PART=m, PLANT=w, QTY=-q))])
 
     def inv(m):
         return co.STOCK_ACCOUNT[mat[m]["typ"]]
@@ -453,13 +507,12 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
             return float(co.OPENING_STOCK[m, w])
         if to_order(m, w):
             return round(in_the_shop.get((m, w), 0.0), 3)
-        return in_lots(m, expected(m, w, y0, supplier[BOUGHT[m][5]]["lead"] + 28))
-    move_no, first = None, 1
+        return in_lots(m, expected(m, w, y0, min(supplier[BOUGHT[m][5]]["lead"] + 28, KEEPS.get(m, 999))))
+    move_no = None
     for w in PLANTS:
         opening = [(m, opening_stock(m, w)) for m, x in kept if x == w and (m in BOUGHT or (m, w) in co.OPENING_STOCK)]
         opening = [(m, q) for m, q in opening if q]
-        move_no, vals = move_goods(y0, w, "OPENING", opening, +1, number=("MOVE0", 4800000001), move_no=move_no, first=first)
-        first += len(opening)
+        move_no, vals = move_goods(y0, w, "OPENING", opening, +1, number=("MOVE0", 4800000001), move_no=move_no)
         lines += [dict(acct=inv(m), amt=v, PART=m, PLANT=w, QTY=q) for (m, q), v in zip(opening, vals)]
     enter(y0, "MOVE", "FIMM0", 4990000001, move_no,
            lines + [dict(acct="301000", amt=-money(sum(l["amt"] for l in lines)))])
@@ -566,8 +619,8 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
                 if (qty := min(float(short), stock[m, MAIN])) >= 1:
                     load.append((m, float(int(qty))))
             if load:
-                move_no, vals = move_goods(day, MAIN, "TRUCKED", load, -1)
-                move_goods(day, there, "TRUCKED", load, +1, move_no=move_no, first=len(load) + 1)
+                move_no, vals = move_goods(day, MAIN, "TRUCKED", load, -1, aboard=(aboard := {}))
+                move_goods(day, there, "TRUCKED", load, +1, move_no=move_no, aboard=aboard)
                 enter(day, "MOVE", "FIMM", 5000000001, move_no, [
                     dict(acct=inv(m), amt=sign * v, PART=m, PLANT=w, QTY=sign * q)
                     for w, sign in ((MAIN, -1), (there, 1)) for (m, q), v in zip(load, vals)])
@@ -602,7 +655,8 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
                     need[BOUGHT[m][5], w].append((m, qty))
                     on_order[m, w] += qty
             elif have < max(expected(m, w, day, cover), ordered):
-                qty = in_lots(m, max(expected(m, w, day, cover + 30), ordered) - have)
+                good_for = supplier[BOUGHT[m][5]]["lead"] + KEEPS.get(m, 999)       # no more than we can use before its last good day
+                qty = in_lots(m, max(expected(m, w, day, min(cover + 30, good_for)), ordered) - have)
                 need[BOUGHT[m][5], w].append((m, qty))
                 on_order[m, w] += qty
         for (key, w), items in need.items():
@@ -790,6 +844,7 @@ def make_year(co, people, tables, made_by, argv=None) -> int:
             open_orders.append(o)
         if day == y0:
             continue        # January 1: opening balances and the open order book, then the shop opens
+        throw_out(day)
         for po in purchase_orders:
             if po["day"] == day:
                 po["ebeln"] = R.take("EBELN", 4500000001)

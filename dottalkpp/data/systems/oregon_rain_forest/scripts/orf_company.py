@@ -219,6 +219,7 @@ MADE[SLED] = ("PRODUCT", "BOATS", "18 ft jet sled, complete", 9,
 
 
 DRYING = {"Sand, paint and varnish": 3}      # workdays that go by between coats
+KEEPS = {}      # days a part is good after it came in or was made. Nothing here is kept in batches yet, paint and glue included
 
 
 def _wooden(text, parts, hours):

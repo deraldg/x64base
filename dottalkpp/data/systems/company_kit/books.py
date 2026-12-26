@@ -60,6 +60,7 @@ PROFIT = {
     "Interest on the bank loan": (["650000"], 1),
     "Business tax": (["660000"], 1),
 }
+THROWN_OUT = {"Thrown out past its day": (["550000"], 1)}     # only for a company whose goods spoil
 INCOME = ["Sales", "Shipping paid by customers"]
 PEOPLE = ["Pay for hours worked", "Paid days off", "Payroll taxes and required insurance", "Health insurance"]
 OWN = {
@@ -95,15 +96,17 @@ CASH = {"From customers, deposits and online orders": ["212000"], "From customer
 
 
 class Lines:
-    """The lines of a company's statements: the ones above, with its own words for some of them. words: {our line: its line}."""
+    """The lines of a company's statements: the ones above, with its own words for some of them. words: {our line: its line}.
+    batches: does it have goods that spoil? Then what it threw out has a line too."""
 
-    def __init__(self, words):
+    def __init__(self, words, batches=False):
         def named(lines):
             return {words.get(x, x): what for x, what in lines.items()}
-        self.PROFIT, self.OWN, self.OWE, self.OWNERS, self.MOVES_ONLY = map(named, (PROFIT, OWN, OWE, OWNERS, MOVES_ONLY))
+        profit = {**PROFIT, **THROWN_OUT} if batches else PROFIT
+        self.PROFIT, self.OWN, self.OWE, self.OWNERS, self.MOVES_ONLY = map(named, (profit, OWN, OWE, OWNERS, MOVES_ONLY))
         self.INCOME, self.PEOPLE, self.CASH = INCOME, PEOPLE, CASH
         self.ALL = {**self.PROFIT, **self.OWN, **self.OWE, **self.OWNERS, **self.MOVES_ONLY}
-        if odd := set(words) - {*PROFIT, *OWN, *OWE, *OWNERS, *MOVES_ONLY}:
+        if odd := set(words) - {*profit, *OWN, *OWE, *OWNERS, *MOVES_ONLY}:
             raise SystemExit(f"STOP: no statement has these lines: {sorted(odd)}")
 
 
