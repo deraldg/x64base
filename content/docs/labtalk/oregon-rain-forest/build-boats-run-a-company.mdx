@@ -185,11 +185,11 @@ Record 3
   NAME = 16 ft drift boat, complete
 ...
 KIND | COUNT(*) | SUM(QTY) | SUM(VALUE)
-OPENING | 89 | 25670.000 | 432303.04
-USED | 3877 | -188735.250 | -1539868.43
-SHIPPED | 2141 | -5337.000 | -2529887.91
-BUILT | 548 | 1148.000 | 2058286.99
-BOUGHT | 501 | 182338.000 | 1848511.00
+OPENING | 89 | 26193.000 | 431652.04
+USED | 3867 | -187676.750 | -1537154.33
+SHIPPED | 2143 | -5340.000 | -2537184.56
+BUILT | 543 | 1143.000 | 2037147.01
+BOUGHT | 515 | 181605.000 | 1866795.00
 TRUCKED | 122 | 0.000 | 0.00
 ...
 DAY | KIND | PART | QTY | VALUE
@@ -225,11 +225,11 @@ python -I scripts/orf_loop.py demo --sqlite y2025/my_company.sqlite
 ...
   $1,920.00 in the bank. We owe the customer a boat for it
 ...
-  Traveler 1000559, from recipe B012 version 1: MED-COAT -> MED-FIT -> MED-CHECK
+  Traveler 1000557, from recipe B012 version 1: MED-COAT -> MED-FIT -> MED-CHECK
 ...
-  Finished: hull number 0RF00234A626. It cost $3,817.39, planned $3,817.39
+  Finished: hull number 0RF00232A626. It cost $3,817.39, planned $3,817.39
 ...
-  Invoice 90000906: $6,400.00 and $512.00 sales tax. The $1,920.00 deposit is used up, so $4,992.00 is left to pay
+  Invoice 90000904: $6,400.00 and $512.00 sales tax. The $1,920.00 deposit is used up, so $4,992.00 is left to pay
 ...
     nothing is owed
 ```
@@ -265,11 +265,11 @@ python -I scripts/orf_loop.py check 927 --sqlite y2025/my_company.sqlite
 ```
 
 ```text
-SHORT Oarlock block: needs 4 EA, 2 on the shelf, 8 promised to others
-        30 more on purchase 4500000260, due 2026-01-06
+SHORT Hull number plate, blank: needs 2 EA, 0 on the shelf, 6 promised to others
+        20 more on purchase 4500000267, due 2026-01-02
 ```
 
-A part that costs $9 is missing. Open the traveler anyway and work until the shop stops:
+A part that costs $4 is missing. Open the traveler anyway and work until the shop stops:
 
 ```sh
 python -I scripts/orf_loop.py open 927 --sqlite y2025/my_company.sqlite
@@ -284,7 +284,7 @@ python -I scripts/orf_loop.py work 927 --sqlite y2025/my_company.sqlite
 ```
 
 ```text
-Not done: Oarlock block: 4 EA needed and 2 on the shelf.
+Not done: Hull number plate, blank: 2 EA needed and 0 on the shelf.
 ```
 
 **You finish it.** The commands left are `receive`, with the purchase number, then `work`, `deliver`, `invoice` and `collect`, with the order
@@ -344,7 +344,7 @@ python -c "import sqlite3; print(sqlite3.connect('y2025/sqlite/s4style_erp.sqlit
 ```
 
 ```text
-(-2529887.91,)
+(-2537184.56,)
 ```
 
 Find that number in the books. The storekeeper's records and the accountant's journal are two sets of tables. When they agree, each is evidence for the other.
@@ -358,7 +358,7 @@ Two lessons use this company to make a decision, get it wrong first, and look ag
 folder of the project for them:
 
 1. [What Should We Charge?](/docs/labtalk/oregon-rain-forest/what-should-we-charge/) You set the price of a boat trailer.
-2. [Who Holds Up the Boats?](/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/) 29 boat orders left late. You find out why.
+2. [Who Holds Up the Boats?](/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/) 30 boat orders left late. You find out why.
 
 **Write down:** for each, what you decided first, and what changed your mind.
 
@@ -379,7 +379,7 @@ Write one page to the owners.
 3. **Who pays, and who gains?** One line each for the workers, the owners, the customers, the suppliers and the town.
 4. **What would prove you wrong?**
 
-If you have no idea of your own yet, start here: the shop loses money in January, September, November and December. What could a boat company do in winter?
+If you have no idea of your own yet, start here: the shop loses money in January and from September to December. What could a boat company do in winter?
 
 ## Expected Observations
 
@@ -391,13 +391,13 @@ If you have no idea of your own yet, start here: the shop loses money in January
   you see this:
 
       Order 927, wanted by 2026-02-18: 16 ft drift boat, complete
-        deposit: entry 1400001088
-        traveler 1000560, recipe B012: MED-COAT done, MED-FIT done, MED-CHECK done. Hull 0RF00235A626
-        delivery: move 4900002312, invoice: 90000907
+        deposit: entry 1400001087
+        traveler 1000558, recipe B012: MED-COAT done, MED-FIT done, MED-CHECK done. Hull 0RF00233A626
+        delivery: move 4900002311, invoice: 90000905
         nothing is owed
 
 - **Stop 6.** The company paid $2,826.16, the slip says $2,256.00, and $1,694.63 reached the bank.
-- **Stop 7.** The number is "Cost of what we sold", 2,529,887.91, with the sign turned round.
+- **Stop 7.** The number is "Cost of what we sold", 2,537,184.56, with the sign turned round.
 
 The company is still growing, so your numbers may differ later. These were printed on 2026-12-26 (UTC). The checking program at the end of this page
 says which ones have moved.
