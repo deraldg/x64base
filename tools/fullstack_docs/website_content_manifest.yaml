@@ -15,7 +15,7 @@ candidate_feeds:
 generated_at: "2026-12-07"
 spine: simplex_duplex_direction_gates   # S-impl | S-rep | D-man | WO
 site_root: x64base-site/content
-totals: {generated: 9, derived: 64, maintained: 84, maintained_current: 9, reported: 4, static: 20, total: 190, app_routes: 17}
+totals: {generated: 9, derived: 65, maintained: 84, maintained_current: 9, reported: 4, static: 20, total: 191, app_routes: 17}
 publication_check:
   runner: tools/fullstack_docs/website_matrix_check.py
   required_gates:
@@ -218,6 +218,13 @@ classes:
         contract:
           - docs/manuals/user/bbs.md
           - tools/bbs/bbs_parts.py
+      # Added 2026-12-26: the reader's version of manual chapter DEV-53; the two name each other.
+      - path: docs/dottalk/communications
+        contract:
+          - docs/manuals/developer/dev/dev-53-communications.md
+          - labtalk/ai_portal/AI_HOSTED_BOOTSTRAP_V1.md
+          - tools/bbs/relay_outside_ai.py
+          - tools/bbs/copilot_inbox_bridge.py
       - path: docs/dottalk/set-paths
         contract:
           - src/cli/cmd_setpath.cpp
