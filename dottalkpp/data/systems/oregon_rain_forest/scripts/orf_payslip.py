@@ -228,7 +228,7 @@ def page(conn):
            "The company and **everyone in it are made up**, and every rate of pay is an estimate. The tax rates are the real ones",
            "for 2025, simplified for teaching. **This is not tax advice.** Not affiliated with or endorsed by SAP SE.", "",
            "## What the year says", "",
-           f"- **{n} people work here**, {stay} all year and {n - stay} for the busy season. The plan's four other office and shop people come with the last three boats.",
+           f"- **{n} people work here**, {stay} all year and {n - stay} for the busy season.",
            f"- **People cost ${total:,.0f}.** ${pay:,.0f} of it is their pay. The rest is taxes and insurance the company pays on top.",
            f"- **Of their pay, people took home ${pay - held:,.0f}**, {100 * (pay - held) / pay:.0f} cents of each dollar. The rest was held back for their own taxes.",
            f"- **An hour of building really costs ${shop / built:.2f}, not $35.** The builders spent {built:,.0f} hours on runs. They were here for {here:,.0f}",
@@ -240,8 +240,8 @@ def page(conn):
         when = f" ({first[5:]} to {last[5:]})" if last else ""
         out.append(f"| {p} | {name} | {job}{when} | {where} | {pp.PEOPLE[boss][1] if boss else '-'} | {', '.join(skills) or '-'} |")
     out += ["", "The table shows no pay. That is on purpose: see the privacy section.", "",
-            "**Rules the shop keeps.** A person needs a signed-off skill for each kind of Erg. Nobody checks a hull they welded or a boat",
-            "they fitted. A builder's vacation is granted when the others can cover the work. That is why several people have more than one skill.", "",
+            "**Rules the shop keeps.** A person needs a signed-off skill for each kind of Erg. Nobody checks a boat they",
+            "welded, fitted or built of wood. A builder's vacation is granted when the others can cover the work. That is why several people have more than one skill.", "",
             "**What the first try taught.** With each person trained for only one or two Ergs, the year could not be built: one week of",
             "vacation left nobody to weld or to check. Training people for more than one Erg fixed it.", "",
             "## From an hour to the books", "",

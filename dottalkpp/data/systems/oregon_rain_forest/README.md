@@ -24,7 +24,7 @@ as it is: this bundle imports its scripts and never writes to it.
 **Learn from it:** [Build Boats, Run a Company](../../../../labtalk/lessons/student/build_boats_run_a_company_v0.md), one module in ten stops. After a table is renamed or a price changes, run
 `labtalk/labs/build_boats_run_a_company/check_module.py` and correct the page.
 
-## What is here: steps 2 to 4 of the plan, three boats
+## What is here: steps 2 to 5 of the plan, all six boats
 
 One business year, 2025.
 
@@ -33,6 +33,12 @@ One business year, 2025.
 | 16 ft drift boat, for rivers | Medford | 90 | $6,400 | $3,817.39 |
 | 14 ft lake boat | Medford | 60 | $7,000 | $3,300.49 |
 | 17 ft bay skiff, freshwater or saltwater build | Portland | 45 | $17,500 / $17,850 | $8,513.04 / $8,644.04 |
+| 18 ft jet sled, for shallow rivers, fresh water only | Portland | 30 | $24,000 | $10,007.89 |
+| 14 ft river double-ender, wood, built to order | Medford | 4 | $14,000 | $7,360.00 |
+| 20 ft surf dory, wood, built to order | Medford | 3 | $19,500 | $10,162.00 |
+
+The two wooden boats carry the history of Oregon's river and surf boats: plywood over wooden frames, brass and bronze fittings, and a numbered
+brass builder's plate. One person builds them, one at a time, in a wood bay of their own.
 
 The company also resells motors, trailers and gear as bought: life vests, insulated bottles, canteens, dry
 bags, first aid kits. It sells three ways:
@@ -50,6 +56,7 @@ bags, first aid kits. It sells three ways:
 | Options | Anchor system, oar set, storage seat, fish box, crab pot puller. Each names the line of its boat on the order (`ORDER_LINES.FOR_LINE`) |
 | Online orders | Any day of the week. Paid in full first, then shipped by parcel with one shipping charge |
 | Hulls | Welded one at a time, at a steady pace, to stock |
+| Wooden boats | Built only for an order, in a fixed list of days the wood bay can have one ready, 32 workdays each. Their wood and brass are bought for that order (`STOCK.SOURCE` is `ORDER`). Each step is reported on the day it is done |
 | Seats, benches and kits | Batches of 5 or 10, to stock |
 | The truck | Medford makes the benches and storage seats for both plants. A weekly truck takes them to Portland: one move of kind `TRUCKED`, a line out and a line in |
 | The two skiff builds | The same boat with a different kit: magnesium anodes for fresh water, aluminum anodes and stainless fasteners for salt |
@@ -65,18 +72,18 @@ bags, first aid kits. It sells three ways:
 | Unfinished boats | At a month end, the parts and hours in a run that is still open are something the company owns (`144000`). They come off when the run is done |
 | Owners' money | $250,000 the owners put in, which is an estimate, and apart from it the profit kept from earlier years |
 | Oregon's business tax | $250 plus 0.57% of Oregon sales over $1 million, after a subtraction. Booked on the last day, due in April. Simplified, not tax advice |
-| Having a shop | Equipment worth $260,000 wears out over 10 years (`EQUIPMENT`). A $150,000 bank loan is paid back over 7. PSAP gets $2,000 a month. 1% of each boat's price is set aside for warranty repairs. All four are our estimates |
+| Having a shop | Equipment worth $300,000 wears out over 10 years (`EQUIPMENT`). A $150,000 bank loan is paid back over 7. PSAP gets $2,000 a month. 1% of each boat's price is set aside for warranty repairs. All four are our estimates |
 
 The year runs forward from a counted opening stock. If a part is missing, the run waits, so a late
 delivery makes a boat late instead of stock going below zero. That gives the class a planning question.
-In this year 31 of 172 boat orders go out late. Change `OPENING_STOCK` or a credit limit and see.
+In this year 29 of 206 boat orders go out late. Change `OPENING_STOCK` or a credit limit and see.
 
 The hull number follows the federal form (33 CFR 181.25): builder code, five-character serial without I, O
 or Q, month and year built, model year. The builder code here, `0RF`, starts with a zero on purpose. It is a
 placeholder, not a code assigned to any builder.
 
 **Every weight, hour, cost, price and volume is an estimate** waiting for someone who knows the boats.
-They are all in `scripts/orf_company.py`. The prices of the boats, the motors, two of the trailers and the anchor system were set after a look at
+They are all in `scripts/orf_company.py`. The prices of the boats, the motors, some of the trailers and the anchor system were set after a look at
 real sellers (build history, sections 9 and 15). What the shop pays for motors, trailers and the anchor is about 20% under real list
 prices, which is an estimate. The year sells the same number of boats at any price, so its profit does not show what a price rise would earn.
 
@@ -92,7 +99,7 @@ With it, all 41 tables have names of our own. `SAP_NAMES.md` says where each thi
 | Table | Holds |
 |---|---|
 | `PARTS` | Everything we buy, make or sell: name, kind, family, unit, weight |
-| `STOCK` | One part at one plant: how many, where it is kept, whether we buy, make or truck it, how long that takes, what one costs |
+| `STOCK` | One part at one plant: how many, where it is kept, whether we buy it (for the shelf, or for one order), make or truck it, how long that takes, what one costs |
 | `MOVES` | A part going on or off the shelf, plus or minus, and what for: `OPENING`, `BOUGHT`, `BUILT`, `USED`, `SHIPPED` or `TRUCKED` |
 | `PLANTS`, `PLACES` | Where we build, and where stock is kept there |
 
@@ -126,7 +133,7 @@ paying are `PURCH_LINES` (what we ordered), `MOVES` (what came) and `BILL_LINES`
 
 Each fact is stored once. How much of a part was used is the sum of the run's moves, and a part's unit is on
 the part. Spots, hours open, skills and tools are estimates. The year does not plan around spots: the check script
-shows how full each Erg gets, and the welding Erg in Portland runs slightly over 100% in November. That is a question for a class.
+shows how full each Erg gets. The fullest is final assembly in Portland, at 91% in March. Whether that is what makes boats late is a question for a class.
 
 Ask a BOM (after the year is generated; `DB` is `y2025/sqlite/s4style_erp.sqlite`):
 
@@ -194,10 +201,10 @@ The year is a record. `orf_loop.py` does the next piece of work on a copy of it 
 
     python -I scripts/orf_loop.py new                 make the copy
     python -I scripts/orf_loop.py demo                one drift boat, from order to payment
-    python -I scripts/orf_loop.py order FG-DB16       or step by step. It answers with the order's number, such as 885
-    python -I scripts/orf_loop.py deposit 885         then check, open, work (once for each step), deliver, invoice, collect
-    python -I scripts/orf_loop.py receive 4500000238  a purchase arrives
-    python -I scripts/orf_loop.py show 885            where it stands, and every number linked to it
+    python -I scripts/orf_loop.py order FG-DB16       or step by step. It answers with the order's number, such as 926
+    python -I scripts/orf_loop.py deposit 926         then check, open, work (once for each step), deliver, invoice, collect
+    python -I scripts/orf_loop.py receive 4500000260  a purchase arrives
+    python -I scripts/orf_loop.py show 926            where it stands, and every number linked to it
 
 A **recipe** is a BOM with its steps, the **cookbook** is all of them, and a **traveler** is one recipe being made for one order
 (`RUNS`). They are linked by keys. A step out of turn is refused with its reason, and a step that is done is written to all its
@@ -215,7 +222,7 @@ tables or to none. One person at a time: the next numbers are read before a step
 | `orf_people.py` | The facts about people: jobs, skills, rates, vacations, and the 2025 tax rates with their sources |
 | `orf_pay.py` | Who did each step, the time cards, the pay slips and their journal entries |
 | `orf_payslip.py` | Shows a pay slip to someone who may see it, and who built a boat; writes `PEOPLE.md` |
-| `orf_checks.py` | 100 checks: 18 from the bicycle version (4 adapted), 70 for the boat builder and 12 for people and pay |
+| `orf_checks.py` | 101 checks: 18 from the bicycle version (4 adapted), 71 for the boat builder and 12 for people and pay |
 | `orf_loop.py`, `orf_loop_test.py` | Runs the company one step at a time, and the tests of that |
 | `orf_bom.py` | The BOM as an object: cost, weight, what to make and buy, where a part is used |
 | `orf_sap_map.py` | Reads SAP's tables from ours, so checks written for SAP's names still run, and writes `SAP_NAMES.md` |
@@ -223,7 +230,7 @@ tables or to none. One person at a time: the next numbers are read before a step
 | `orf_books.py`, `orf_books_oracle.py` | Writes the statements in `BOOKS.md` and checks them; asks x64base and SQLite for the same lines |
 | `orf_sheets.py` | Writes `BUILD_SHEETS.md`: each boat's parts, stock and build steps, from `orf_company.py` |
 | `orf_catalog.py` | Builds the sales catalog, `catalog/index.html`, from `catalog/catalog.yaml` and `orf_company.py`; `--pdf` prints it |
-| `orf_pictures.py` | Draws the catalog's 22 pictures from the models in `catalog/draw`; needs numpy and Pillow |
+| `orf_pictures.py` | Draws the catalog's 24 pictures from the models in `catalog/draw`; needs numpy and Pillow |
 | `orf_screens.py` | Writes `screens/data.js` from the year and `screens/models.js` from the catalog's boat models. Run it after the data, a price or a boat changes; `--single FILE` makes one file to send. Table names are only in its `VIEWS`. Writing needs numpy, `--check` does not |
 | `orf_diagrams.py`, `orf_drawing.py` | Draws `diagrams/index.html` from the schema and the year, and checks each link in the data; `--pdf` prints it on 11 by 17 inch sheets. After a table is added or renamed, change its place in `AREAS`, and `FOLLOWED` if its links are there, then run it |
 | `run_orf.ps1` | All of it, in order |
@@ -247,7 +254,6 @@ model in `catalog/draw`. Only the lengths come from the products; the other size
     & $py12 -m pip install numpy pillow
     & $py12 .\dottalkpp\data\systems\oregon_rain_forest\scripts\orf_pictures.py
 
-The jet sled and the two wooden boats show planned prices, typed in `catalog.yaml`, until step 5 puts them in the data.
 Fonts: National Park and Source Serif 4, under the SIL Open Font License (`catalog/fonts`).
 
 ## Run (Windows, from the clone root)
@@ -264,16 +270,16 @@ committed. The same seed gives the same rows: `scripts/orf_record.py` compares t
 
 ## What was run
 
-On Linux (cloud container, GCC build of the engine), 2026-12-26: 100 of 100 checks, also with twelve other
+On Linux (cloud container, GCC build of the engine), 2026-12-26: 101 of 101 checks, also with twenty other
 seeds; all 41 tables loaded; 62 of 62 SQLSEL answers about the company and 42 of 42 about the books match SQLite (`recorded/`).
 The tables were built with their CDX and LMDB indexes. Rows and indexes together load in about a second.
 The bicycle version's 55 table fingerprints were rebuilt and are unchanged.
 
-The loop: 67 of 67 tests, with all 41 tables the same in x64base and SQLite after two boats.
+The loop: 69 of 69 tests, with all 41 tables the same in x64base and SQLite after two boats.
 
-On Windows, Derald ran `run_orf.ps1` on the evening of 2026-12-25 (Pacific time), with equipment, the loan, the warranty and the business tax,
-but before parts, stock, buying, sales, the books and the company got our own names: 80 of 80 checks, 12 of 12 for pay, 20 of 20 for the books, the same rows as the recorded year, the tables
-built in 8.7 seconds, and 49 of 49 and 42 of 42 answers the same as SQLite. The loop and the newer table names have not been run on Windows.
+On Windows, Derald ran `run_orf.ps1` three times. The last, on 2026-12-26, was with every table under our own names and three boats: 100 of 100 checks,
+12 of 12 for pay, 20 of 20 for the books, the same rows as the recorded year, the tables built in 9.5 seconds, and 62 of 62 and 42 of 42 answers the same as SQLite.
+The six boats and the loop have not been run on Windows.
 
 ## Who found what
 
@@ -285,8 +291,9 @@ used them. Each source and its finder: "Who found what" in the build history.
 ## Simplifications, and what comes next
 
 - The year ends with December's sales tax and California's last quarter still to pay. The loop cannot pay them yet.
-- The office and overhead carry only these three boats' share, 60% of the whole company's plan.
-- All steps of a run are reported on its last day.
+- All steps of an aluminum boat are reported on its last day. Only the wooden boats, which take weeks, report each step on its own day.
+- The wooden boats' ready days are a fixed list, and there is one builder. If that person left, there would be no wooden boats.
+- The loop cannot place a purchase yet. So a new wooden boat uses wood that was bought for another order, and `check` warns about it.
 - Every BOM is at version 1. No recipe changes during the year.
 - A boat weighs what its parts do, and the weights of the parts are estimates.
 - An Erg has no setup time, scrap or breakdowns yet.
@@ -295,7 +302,7 @@ used them. Each source and its finder: "Who found what" in the build history.
 - An order is worth the same to the credit check whenever it is due, and nobody can overrule a block.
 - Medford's truck is not costed. A transfer moves stock value from one plant to the other and nothing else.
 - Bottom coating, an option in the plan, is work on the boat itself and is left out so far.
-- The jet sled, the two wooden boats, the forecast tables and the app screens follow in steps 5 to 7.
+- The forecast tables and the screens that do the work follow in steps 6 and 7.
 - Not yet in `labtalk/registries/test_schemas.yaml`: that row measures the built DBF files, so it follows
   the owner's first Windows build and keep decision.
 

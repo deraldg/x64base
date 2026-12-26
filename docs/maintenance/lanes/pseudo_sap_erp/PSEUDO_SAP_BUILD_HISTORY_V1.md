@@ -760,7 +760,60 @@ module's 18 commands and the two lessons pass. **Not yet run on Windows.**
 
 **Credit.** Claude (Anthropic) chose the names and wrote the change. The purpose, plain names of our own, is Derald's.
 
+## 28. All six boats (2026-12-26, branch `claude/orf-three-more-boats`)
+
+**Asked.** Step 5 of the plan: the jet sled and the two wooden boats. Derald on the wooden ones, 2026-12-25: "the wood boats are our specialty items, brass
+fittings whatever makes them historically and cultruraly significant". And in general: "continue and document as we go".
+
+**Built.** An 18 ft jet sled in Portland, 30 a year, with its own hull, a 115 hp jet motor and a trailer. A 14 ft river double-ender and a 20 ft surf dory in Medford,
+4 and 3 a year, with a numbered brass builder's plate on each. A thirteenth Erg, the wood bay. A seventh supplier, for wood. Seven more people, so 21, and the whole office of 7.
+The catalog, build sheets, drawings, screens, books and lessons all follow.
+
+| | Three boats | Six boats |
+| --- | ---: | ---: |
+| Sales | $2,712,509 | $4,152,598 |
+| Profit | $231,465 | $378,616 |
+| Boat orders sent, and sent late | 172, 31 | 206, 29 |
+| People, Ergs | 14, 12 | 21, 13 |
+| Rows in 41 tables | 59,541 | 71,635 |
+
+**Decided, and why.** Claude decided these; each can be changed in `orf_company.py`.
+
+- *A wooden boat is built only for an order.* Nobody would stock a $14,000 boat of plywood and varnish. The wood bay offers seven fixed days in the year
+  when a boat can be ready, and customers take those.
+- *Its wood and brass are bought for that one order.* `STOCK.SOURCE` got a fourth word, `ORDER`. No table and no field was added.
+- *Its steps are reported one by one.* An aluminum boat still reports all its hours when it is finished. A boat that takes 32 workdays would then
+  hide a month of work, so here each step lands in the books on its own day, and the unfinished boat grows at each month end.
+- *Portland got a second spot for welding and for final assembly.* One welding spot would have needed 151% of its hours.
+- *All of the office and overhead are in now.* With three boats the company carried 60% of them.
+- *Labels in plain words.* The checks and questions still printed the old names, such as "MARD stock" and "BKPF header", on Derald's screen. Now they say what is compared.
+
+**What went wrong.**
+
+- *The year could not be built for some seeds.* Of the first 13 years tried, 3 stopped because no trained fitter was free in February and March. Two people
+  learned a second skill. Then 2 stopped because sanding and painting a wooden boat was squeezed into 4 days. Coats of paint now have days to dry.
+- *An old mistake came out.* A seasonal worker could get an extra Saturday after their last day. It was in the code since section 13, and only one of the new seeds showed it.
+- *The shelf screen said the wood "will run out".* It is bought for one boat and used up by it, which is why `ORDER` exists.
+- *The drawing of the company counted boats begun as boats built,* and its Medford column ran off the sheet. Both are fixed.
+- *A lesson had lost its answer.* "Who Holds Up the Boats?" asked about a second welder, who is now there. While rewriting it, Claude found that the lesson could never have cleared the fullest
+  Erg: the generator does not make a boat wait for a free spot, so "no late boat waited there" proves little. A separate sum says that 39 of 91 jobs in Portland's
+  final assembly would have waited more than a day. The lesson now teaches that blind spot. The generator still has it.
+
+**Tested (Linux).** 101 of 101 checks, also on 20 other random years; the new check is that each wooden boat has one builder's plate and its steps on their own days. 20 of 20 checks of
+the books. x64base and SQLite agree on 62 of 62 questions about the company and 42 of 42 about the books. 69 of 69 tests of the loop. The learning module's 18 commands, and the
+tests of the two lessons. The jet sled and the double-ender were also taken into the loop by hand on the SQLite copy. The sled stopped at a missing coating, as it should; the double-ender
+went through its first five steps. The run is in `labtalk/proofs/runs/20261226_boat_lessons_six_boats_cloud.txt`. **The six boats have not been run on Windows.**
+
+**The three-boat year on Windows.** Derald ran `run_orf.ps1` on 2026-12-26, on `development` at `d028dec027`, with sections 23 to 27 in it. Everything passed: 100 of 100 checks, 12 of 12 for pay, 20 of 20
+for the books, "same rows as the recorded year, table by table". The tables were built in 9.5 seconds, and 62 of 62 and 42 of 42 answers matched SQLite in 6.7 and 7.1 seconds. An earlier run the same day, at 04:31 UTC
+and before section 20, also passed: 80, 12 and 20 checks, 49 and 42 answers. So all our own table names now work on Windows. The loop has not been run there.
+
+**Left open.** Every hour, weight, cost and price of the three new boats is an estimate, except that the wooden river boat's hours and price, and the look at real motors and trailers, have the sources
+in sections 9 and 15. The loop cannot buy wood for a new wooden boat. One builder makes all the wooden boats, and nobody could replace them.
+
+**Credit.** The wooden boats, their fittings and their history are Derald's idea. Grok (xAI) found the page behind the 150 hours, the $15,000 comparison and the builder's plate (section 9 and
+"Who found what"). Claude (Anthropic) wrote the change, chose the made-up names, and made the other estimates. A web search found no real company called Aldervane, the wood supplier's name.
+
 ## Next
 
-Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
-made to stock. Step 7: screens that do the work through the loop; the ones for looking are in section 23. The loop and the new table names still have to run on Windows.
+Step 6: forecast tables for hulls made to stock. Step 7: screens that do the work through the loop; the ones for looking are in section 23. The six boats and the loop still have to run on Windows.

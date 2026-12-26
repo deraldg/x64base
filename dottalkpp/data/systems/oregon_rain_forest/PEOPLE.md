@@ -7,7 +7,7 @@ for 2025, simplified for teaching. **This is not tax advice.** Not affiliated wi
 
 ## What the year says
 
-- **21 people work here**, 18 all year and 3 for the busy season. The plan's four other office and shop people come with the last three boats.
+- **21 people work here**, 18 all year and 3 for the busy season.
 - **People cost $1,273,570.** $1,030,237 of it is their pay. The rest is taxes and insurance the company pays on top.
 - **Of their pay, people took home $787,993**, 76 cents of each dollar. The rest was held back for their own taxes.
 - **An hour of building really costs $42.22, not $35.** The builders spent 14,353 hours on runs. They were here for 18,194
@@ -42,8 +42,8 @@ for 2025, simplified for teaching. **This is not tax advice.** Not affiliated wi
 
 The table shows no pay. That is on purpose: see the privacy section.
 
-**Rules the shop keeps.** A person needs a signed-off skill for each kind of Erg. Nobody checks a hull they welded or a boat
-they fitted. A builder's vacation is granted when the others can cover the work. That is why several people have more than one skill.
+**Rules the shop keeps.** A person needs a signed-off skill for each kind of Erg. Nobody checks a boat they
+welded, fitted or built of wood. A builder's vacation is granted when the others can cover the work. That is why several people have more than one skill.
 
 **What the first try taught.** With each person trained for only one or two Ergs, the year could not be built: one week of
 vacation left nobody to weld or to check. Training people for more than one Erg fixed it.

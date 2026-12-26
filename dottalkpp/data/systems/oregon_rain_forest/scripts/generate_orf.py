@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate one business year of Oregon Rain Forest LLC (SQLite carrier): three boats, two plants.
+"""Generate one business year of Oregon Rain Forest LLC (SQLite carrier): six boats, two plants.
 
 Deterministic: the same --seed always gives the same rows. Python standard library only.
 
