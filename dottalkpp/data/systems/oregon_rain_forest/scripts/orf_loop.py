@@ -54,6 +54,7 @@ CAL = Calendar(dt.date(2024, 12, 1), dt.date(2035, 12, 31))
 CASH, OWED_TO_US, DEPOSITS, TAX_OWED, SALES = "110000", "121000", "212000", "220000", "400000"
 COST_OF_SALES, PARTS_USED, OUTPUT, OFF_PLAN, HOURS_USED = "500000", "510000", "520000", "540000", "940000"
 UNFINISHED, UNFINISHED_MOVED = "144000", "545000"
+WARRANTY, WARRANTY_ASIDE = "670000", "213000"
 NOT_BILLED_YET, OFF_PRICE = "219000", "530000"
 
 
@@ -567,6 +568,10 @@ class Shop:
             entry.append(dict(acct=TAX_OWED, amt=-tax))
         e.add("VBRK", VBELN=key, FKART="F2", FKDAT=d(day), KUNRG=o["customer"], NETWR=o["net"], MWSBK=tax, WAERK=WAERS, BUKRS=BUKRS, BELNR=key)
         e.journal("RV", 0, "VBRK", key, entry, number=key)
+        aside = [(x, money(x["net"] * co.WARRANTY_PERCENT / 100)) for x in o["lines"] if x["boat"]]
+        e.journal("SA", 100000001, "WARTY", key, [
+            dict(acct=account, amt=sign * amt, MATNR=x["part"], WERKS=x["plant"], KDAUF=o["key"])
+            for x, amt in aside for account, sign in ((WARRANTY, 1), (WARRANTY_ASIDE, -1))])
         paid_year, paid, line, amount, _by = o["deposit"]
         ahead = -float(amount)
         used = e.journal("DA", 1600000001, "BKPF", "", [dict(acct=DEPOSITS, amt=ahead, **who), dict(acct=OWED_TO_US, amt=-ahead, **who)])

@@ -7,7 +7,7 @@ pay of people (section 2) is in the data so far. **Not affiliated with or endors
 The sums below use the year with the researched prices (build history, section 15).
 
 The books balance, and every number leads back to its entries. But they are a list of what the generator
-does, and it leaves out things every real shop has. So the profit of $313,809 is not one to trust yet.
+does, and it leaves out things every real shop has. So the profit of $235,321 is not one to trust yet.
 
 ## 1. What is missing, in the order to add it
 
@@ -20,14 +20,14 @@ does, and it leaves out things every real shop has. So the profit of $313,809 is
 | The owners' money as one account | **Done.** It sat in two: cash brought in, and "initial stock entry offset" | None |
 | Last year's profit kept apart from what the owners put in | **Done.** Owners want to see which is which | None. $250,000 put in is an estimate; the other $323,753 is profit kept |
 
-**Second: what it costs to have a shop.** These are our estimates, with no source.
+**Second: what it costs to have a shop. All done.** These are our estimates, with no source.
 
 | Add | Estimate | A year |
 |---|---|---:|
-| Equipment (welders, plate shear and brake, forklifts, coating booth, truck) and its wear | $260,000, worn out evenly over 10 years | $26,000 |
-| A bank loan for part of it, and the interest | $150,000 at 8% | $12,000 in the first year |
-| PSAP, the ERP service. The client never pays for it today | $2,000 a month | $24,000 |
-| Repairs under warranty, set aside when a boat is sold | 1% of boat sales | $17,100 |
+| Equipment (welders, plate shear and brake, forklifts, coating booth, truck) and its wear | $260,000, worn out evenly over 10 years. **Done:** nine items in the table `EQUIPMENT` | $26,000 |
+| A bank loan for part of it, and the interest | $150,000 at 8%. **Done:** paid back over 7 years, $2,337.93 a month | $11,398 of interest, and $16,657 paid back, which is not a cost |
+| PSAP, the ERP service. | $2,000 a month. **Done** | $24,000 |
+| Repairs under warranty, set aside when a boat is sold | 1% of boat sales. **Done.** It only grows: the data has no repairs yet | $17,090 |
 
 **Third: people and taxes.** See section 2 for the wages.
 
@@ -40,8 +40,8 @@ does, and it leaves out things every real shop has. So the profit of $313,809 is
 The tax estimate: $2,085,642 of the year's invoices went to Oregon customers, 77% of all. 35% of that share of the cost of
 goods is about $453,000. That leaves $1,633,000, so $633,000 is over the first million.
 
-**Together, the shop would earn about $231,000, not $314,000:** 313,809 - 26,000 - 12,000 - 24,000 - 17,100 -
-3,900 = 230,809. That is about 8.5 cents of each sales dollar.
+**With that tax, the shop would earn about $231,000:** 235,321 - 3,900 = 231,421. That is about 8.5 cents of each sales
+dollar. Before the second table was in the books, the profit was $313,809.
 
 **Why this is still too rosy.** With our first prices the same sum came to about $48,000. The prices went up and the year
 sold exactly as many boats, because the generator does not let customers react to a price. Real customers would, so
