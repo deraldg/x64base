@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1400 (245 pages, 1155 sections).
+Rows: 1405 (245 pages, 1160 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 669 | 283 | 346 |
+| dynamic | 669 | 288 | 346 |
 
 ## Pages
 
@@ -137,7 +137,7 @@ Rows: 1400 (245 pages, 1155 sections).
 | [docs/labtalk/oregon-rain-forest/books](https://x64base.com/docs/labtalk/oregon-rain-forest/books/) | derived | dynamic | automatic | 7 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/BOOKS.md |
 | [docs/labtalk/oregon-rain-forest/build-boats-run-a-company](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/) | derived | dynamic | automatic | 23 | generator: site:scripts/sync-oregon-rain-forest.mjs; labtalk/lessons/student/build_boats_run_a_company_v0.md |
 | [docs/labtalk/oregon-rain-forest/build-sheets](https://x64base.com/docs/labtalk/oregon-rain-forest/build-sheets/) | derived | dynamic | automatic | 14 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/BUILD_SHEETS.md |
-| [docs/labtalk/oregon-rain-forest/names](https://x64base.com/docs/labtalk/oregon-rain-forest/names/) | derived | dynamic | automatic | 37 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/SAP_NAMES.md |
+| [docs/labtalk/oregon-rain-forest/names](https://x64base.com/docs/labtalk/oregon-rain-forest/names/) | derived | dynamic | automatic | 42 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/SAP_NAMES.md |
 | [docs/labtalk/oregon-rain-forest/people-and-pay](https://x64base.com/docs/labtalk/oregon-rain-forest/people-and-pay/) | derived | dynamic | automatic | 9 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/PEOPLE.md |
 | [docs/labtalk/oregon-rain-forest/what-should-we-charge](https://x64base.com/docs/labtalk/oregon-rain-forest/what-should-we-charge/) | derived | dynamic | automatic | 15 | generator: site:scripts/sync-oregon-rain-forest.mjs; labtalk/lessons/student/what_should_we_charge_v0.md |
 | [docs/labtalk/oregon-rain-forest/who-holds-up-the-boats](https://x64base.com/docs/labtalk/oregon-rain-forest/who-holds-up-the-boats/) | derived | dynamic | automatic | 14 | generator: site:scripts/sync-oregon-rain-forest.mjs; labtalk/lessons/student/who_holds_up_the_boats_v0.md |
@@ -1174,6 +1174,7 @@ inherited value is not repeated here.
 | [docs/labtalk/oregon-rain-forest/names -- PARTS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#parts) |  |  |  |  |
 | [docs/labtalk/oregon-rain-forest/names -- STOCK](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#stock) |  |  |  |  |
 | [docs/labtalk/oregon-rain-forest/names -- MOVES](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#moves) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- COMPANY](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#company) |  |  |  |  |
 | [docs/labtalk/oregon-rain-forest/names -- PLANTS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#plants) |  |  |  |  |
 | [docs/labtalk/oregon-rain-forest/names -- PLACES](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#places) |  |  |  |  |
 | [docs/labtalk/oregon-rain-forest/names -- SUPPLIERS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#suppliers) |  |  |  |  |
@@ -1198,6 +1199,10 @@ inherited value is not repeated here.
 | [docs/labtalk/oregon-rain-forest/names -- RUNS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#runs) |  |  |  |  |
 | [docs/labtalk/oregon-rain-forest/names -- RUN_STEPS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#run_steps) |  |  |  |  |
 | [docs/labtalk/oregon-rain-forest/names -- RUN_PARTS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#run_parts) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- ACCOUNTS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#accounts) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- COSTCENTERS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#costcenters) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- ENTRIES](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#entries) |  |  |  |  |
+| [docs/labtalk/oregon-rain-forest/names -- ENTRY_LINES](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#entry_lines) |  |  |  |  |
 | [docs/labtalk/oregon-rain-forest/names -- PEOPLE](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#people) |  |  |  |  |
 | [docs/labtalk/oregon-rain-forest/names -- SKILLS](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#skills) |  |  |  |  |
 | [docs/labtalk/oregon-rain-forest/names -- RUN_CREW](https://x64base.com/docs/labtalk/oregon-rain-forest/names/#run_crew) |  |  |  |  |
