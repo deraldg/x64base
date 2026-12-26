@@ -76,7 +76,6 @@ outside:
     where: https://claude.ai/artifact/BvLjouUyJMuaBrTKxBKLTA
     copy: build
     source: dottalkpp/data/systems/oregon_rain_forest/scripts/orf_screens.py
-    pending: claude/psap-screens
     checked: 2026-12-26
 
   - id: inventory.page.prior_art
@@ -173,7 +172,6 @@ outside:
     where: pseudo-sap/screens/
     copy: build
     source: dottalkpp/data/systems/oregon_rain_forest/scripts/orf_screens.py
-    pending: claude/psap-screens
     checked: 2026-12-26
 
   - id: inventory.file.orf_books

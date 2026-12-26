@@ -639,6 +639,8 @@ on it. The boats' looks, the shops and the river are drawings.
 **Tested (Linux, Chromium without a graphics card).** 336 figures on seven days of the year (profit, cash, orders, people at work, every shelf) equal direct SQL. 98 orders were opened, and every screen at
 desktop size and at 390 pixels wide, without a script error. `run_orf.ps1` now stops if the screens' data is out of date. **Not yet run on Windows.**
 
+After section 24 the screens read the new sales names. All 884 orders show the same as before, except that shipping has a line of its own; the 336 figures were compared again.
+
 **Credit.** Claude (Anthropic) designed and wrote the screens. The company, the Erg and the plain names are Derald's.
 
 ## 24. Customers and sales, in our own names (2026-12-26, branch `claude/orf-sales-names`)
