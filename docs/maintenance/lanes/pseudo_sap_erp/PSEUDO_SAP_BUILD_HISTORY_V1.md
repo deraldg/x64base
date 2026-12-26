@@ -1165,6 +1165,28 @@ The three ways to split the cost give a wheel that costs $12.90, $13.09 or $1.28
 
 **Credit.** Derald: the names, the book and the show. Claude (Anthropic): the design, the code, the tests and the text. Sources: agproud.com for the milk in a pound of cheddar, montavilla.coop and igourmet.com for prices, 21 CFR 133 for aging, accountingtools.com for by-products, North Dakota State University for whey as feed.
 
+## 41. Long Tom Creamery: the first lesson, Who Got the Bad Batch? (2026-12-26)
+
+**Asked.** Step 8 of the plan that Derald approved: pages, app and lessons. The plan names four lessons, and this is the first.
+
+**What it is.** A student gets one cup of yogurt with a number on it, and finds the milk, the sister batches and the stores, first by hand and then with a program. Then the student decides how far a recall goes. One round is 4 batches and 5,358 tubs;
+followed to the end it is all 497 batches of the year.
+
+**Decided, and why.** Claude decided these.
+
+- *By hand first.* The program shows one batch or one run at a time, so the student does the tracing. The whole recall comes after that.
+- *No right answer for where to stop.* The records can't give one, so the lesson asks for a rule and a reason.
+- *The surprise at the end was already in the data.* On April 10 the lab failed a vat of honey yogurt. It was thrown out, and the 6,704 tubs made from the same milk were sold. Nobody had planned that. The program that makes the year lets each vat pass or fail by itself, as a creamery without a rule would.
+  It was left so: the lesson asks students to write the missing rule.
+
+**What went wrong.** The program first asked for a column that isn't in `TESTS`, twice, because Claude guessed the name and did not look it up.
+
+**Tested (Linux).** Every command in the lesson; 6 of 6 tests, which compare 73 recalls with the creamery's own count and change one number to see a batch go missing; 11 other years. **Not run on Windows, and no student has tried it.**
+
+**Left open.** Whether the creamery should get the rule, so that a failed vat holds back its sisters. The program doesn't trace a bad machine. Three lessons, the drawings, the screens and the app are still to come.
+
+**Credit.** Derald: the creamery and the yes to its lessons. Claude (Anthropic): the lesson, the program, the tests and the text. Sources: 21 CFR 1.345 for the records a food company keeps, and CIDRAP News for the peanut plant of 2009.
+
 ## Next
 
 All steps of the plan are in the data now. The six boats, the loop, the app and the forecast still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and

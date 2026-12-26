@@ -8,6 +8,9 @@ Purpose: a teaching company for goods that spoil. It is the client; PSAP (Pseudo
 A small yogurt creamery in Veneta, near Eugene, named for the Long Tom River. Three farms, 14 people, one truck and 20 stores, cafes and school kitchens. It makes four yogurts from organic milk: plain, honey
 and strained in 32-ounce tubs, and a berry cup of 6 ounces. Milk the yogurt does not need becomes an aged cheese. It teaches what the boats can't: milk that comes whether or not anyone ordered, yogurt that must be sent within two weeks, and one batch that may be bad.
 
+**Learn from it:** [Who Got the Bad Batch?](../../../../labtalk/lessons/student/who_got_the_bad_batch_v0.md), a lesson on following one cup of yogurt back to its milk and forward to every store.
+After a change to the year, run its tests: `python -m unittest discover -s labtalk/labs/who_got_the_bad_batch -p "test_*.py"`. They say which figures in the lesson have moved.
+
 ## The family (made up)
 
 Clara Belle Hazelwood owns the creamery and runs it. Her brother is Eugene Hazelwood, who wrote the book "Indigenous Cultures of the Pacific Northwest" and has a TV show, "Columbus Had It Wrong". He does not work here.
