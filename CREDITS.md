@@ -39,6 +39,9 @@ contracts in the code, harvested and organized (MDO) into the manuals and the we
 documentation is built from the same tree it describes. Also gave advice and guidance on AI use
 during the LabTalk/x64base work, and is a permanent beta tester on the x64base BBS.
 
+**Nathaniel L. Grimwood's oldest son** -- used the other phone in the voice chat between two
+phones' AIs that inspired the SelfDoc / MDO concept.
+
 ---
 
 ## Software we build on
