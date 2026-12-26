@@ -28,6 +28,10 @@ Param(
   [switch]$WithWorkbench,
   [switch]$WithTests,
   [switch]$All,          # -WithWorkbench -WithTests
+  # Build ONLY these CMake targets: .\build.ps1 -Target dottalkpp,uidef_form_test
+  # (owner, 2026-12-25: use --target whenever possible). Rule: BUILDING.md, "Build only
+  # what you need".
+  [string[]]$Target = @(),
   [switch]$NoConch,      # do not check or take the build conch
   [switch]$ConchChecked  # internal: this is the build itself, run under the conch
 )
@@ -86,6 +90,17 @@ if ([string]::IsNullOrWhiteSpace($BuildDir)) {
     $BuildDir = Join-Path $RepoRoot 'build-labtalk'
   } else {
     $BuildDir = Join-Path $RepoRoot 'build'
+  }
+}
+
+# `pwsh -File build.ps1 -Target a,b` arrives as ONE string, so split on commas here.
+$Target = @($Target | ForEach-Object { "$_" -split ',' } | ForEach-Object { $_.Trim() } |
+            Where-Object { $_ } | Select-Object -Unique)
+if ($PSBoundParameters.ContainsKey('Target')) {
+  if ($Target.Count -eq 0) { throw '-Target needs at least one CMake target name.' }
+  if ($All -or $WithTests -or $WithWorkbench) {
+    throw ('-Target builds only the targets you name, so it does not go with -All, -WithTests ' +
+           'or -WithWorkbench. Add the names to -Target instead (the Workbench is arctictalk_workbench).')
   }
 }
 
@@ -268,10 +283,20 @@ if ($WithPyDotTalk -and $PythonExe) {
   )
 }
 
-Write-Host ">>> Running CMake configure..."
-cmake @configureArgs
-if ($LASTEXITCODE -ne 0) {
-  throw "CMake configure failed with exit code $LASTEXITCODE"
+# A named-target build over a configured tree skips the explicit configure. The generated
+# build reruns CMake by itself when a CMake file, the commit or a globbed source list
+# changed (CONFIGURE_DEPENDS). A switch that changes the configuration still configures.
+$ConfigSwitches = @('UseNinja','VcpkgRoot','VcpkgTriplet','PythonExe','NoIndex','NoTV','NoGui',
+                    'WithGui','WithWx','NoWorkbench','WithPyDotTalk') |
+  Where-Object { $PSBoundParameters.ContainsKey($_) }
+if ($Target -and -not $ConfigSwitches -and (Test-Path -LiteralPath $Cache)) {
+  Write-Host ">>> Configure skipped: $BuildDir is configured, and the build reruns CMake if it must."
+} else {
+  Write-Host ">>> Running CMake configure..."
+  cmake @configureArgs
+  if ($LASTEXITCODE -ne 0) {
+    throw "CMake configure failed with exit code $LASTEXITCODE"
+  }
 }
 
 # --- 3) Build ---
@@ -332,7 +357,7 @@ $WbTests = @('uidef_catalog_test','uidef_session_test','uidef_paths_test',
 if ($BuildWorkbench) { $Targets += 'arctictalk_workbench' }
 if ($WbEnabled) {
   if ($Testing -and $BuildTests) { $Targets += $WbTests }
-  if (-not $BuildWorkbench) {
+  if (-not $BuildWorkbench -and -not $Target) {
     Write-Host ">>> NOT BUILT HERE: arctictalk_workbench (the house GUI). WORKBENCH refuses a copy from"
     Write-Host ">>>   another commit; bring it up to date with: .\build.ps1 -WithWorkbench"
   }
@@ -391,7 +416,7 @@ if ($Testing -and $BuildTests) {
   Write-Host (">>> Test targets derived from configure: " + $DerivedTests.Count)
   $Targets += $DerivedTests
 }
-if ($Testing -and -not $BuildTests) {
+if ($Testing -and -not $BuildTests -and -not $Target) {
   # Tests are built on request since 2026-12-24 (owner). BUILD_TESTING stays ON, so
   # ctest still runs whatever is on disk. That is how a stale binary gets graded
   # green, so this is said on every build that leaves them out.
@@ -435,6 +460,22 @@ if ($SqldConfigured -and -not $SqldStep) {
 # so a running x64base_sqld never blocks its link.
 if ($SqldConfigured -and $Testing -and $BuildTests) { $Targets += 'sqld_test_host' }
 
+$SqldSmoke = $Testing -and $BuildTests
+
+# -Target: exactly the named targets, nothing beside them. The two servers keep their own
+# steps, because a plain link of a running server fails with LNK1104.
+if ($Target) {
+  $Targets = $Target
+  $BbsdStep = $BbsdStep -and ($Target -contains 'dottalk_bbsd')
+  if ($BbsdStep) { $Targets = @($Targets | Where-Object { $_ -ne 'dottalk_bbsd' }) }
+  $SqldSmoke = $Target -contains 'sqld_smoke'
+  $SqldStep = $SqldStep -and ($SqldSmoke -or $Target -contains 'x64base_sqld')
+  if ($SqldStep) { $Targets = @($Targets | Where-Object { $_ -notin 'x64base_sqld', 'sqld_smoke' }) }
+  Write-Host (">>> ONLY the named target(s): " + ($Target -join ', '))
+  Write-Host ">>>   Every other program and test keeps its last build. Before ctest, name the tests you run."
+}
+
+if (-not $Target) {
 Write-Host ">>> NOT BUILT HERE: memo_zoo -- the AIF-070 memo zoo stress harness."
 Write-Host ">>>   A standalone soak target, not part of the product or the suite, so it"
 Write-Host ">>>   is left out of the default build rather than paying for it every time."
@@ -443,15 +484,19 @@ Write-Host ">>>   generations, 104,044 operations, zero divergences. Replay all 
 Write-Host ">>>   .\run-memo-zoo-soak.ps1"
 Write-Host ">>>   Or build it alone:"
 Write-Host (">>>   cmake --build " + $BuildDir + " --config " + $Config + " --target memo_zoo")
-
-Write-Host (">>> Building target(s): " + ($Targets -join ', '))
-if ($UseNinja) {
-  cmake --build $BuildDir --target $Targets
-} else {
-  cmake --build $BuildDir --config $Config --target $Targets
 }
-if ($LASTEXITCODE -ne 0) {
-  throw "CMake build failed with exit code $LASTEXITCODE"
+
+if ($Targets) {   # empty when -Target names only servers, which have their own steps below
+  Write-Host (">>> Building target(s): " + ($Targets -join ', '))
+  if ($UseNinja) {
+    cmake --build $BuildDir --target $Targets
+  } else {
+    cmake --build $BuildDir --config $Config --target $Targets
+  }
+  if ($LASTEXITCODE -ne 0) {
+    $hint = if ($Target) { '. If it says a project file does not exist, that target name is wrong or is switched off in this build tree' } else { '' }
+    throw "CMake build failed with exit code $LASTEXITCODE$hint"
+  }
 }
 
 # --- 3a) The BBS server (see $BbsdStep above) ---
@@ -464,7 +509,12 @@ if ($BbsdStep) {
 # --- 3b) The SQL server (see $SqldStep above) ---
 if ($SqldStep) {
   Write-Host ">>> Building the SQL server: x64base_sqld"
-  & (Join-Path $RepoRoot 'start_sqld.ps1') rebuild -BuildDir $BuildDir -WithSmoke:($Testing -and $BuildTests)
+  & (Join-Path $RepoRoot 'start_sqld.ps1') rebuild -BuildDir $BuildDir -WithSmoke:$SqldSmoke
+}
+
+if ($Target) {
+  Write-Host "Built OK: $($Target -join ', ') ($Config, $BuildDir)"
+  return
 }
 
 # --- 4) Locate executable ---

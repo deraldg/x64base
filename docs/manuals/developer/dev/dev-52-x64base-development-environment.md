@@ -109,14 +109,14 @@ other lanes' uncommitted edits up to `%TEMP%` first, then restores them.
 
 | Step | Command | Proof |
 | --- | --- | --- |
-| 1 | `cmake --build build --target dottalkpp --config Release` | `build\src\Release\dottalkpp.exe` is newer than the last source change |
-| 2 | `.\build.ps1 -Config Release -NoTests` | `build.ps1` prints Built OK |
+| 1 | `.\build.ps1 -Config Release -Target dottalkpp` | `build.ps1` prints Built OK |
+| 2 | `.\build.ps1 -Config Release -All` | `build.ps1` prints Built OK |
 | 3 | `.\datarun.ps1 -CommandLines 'REGRESSION CURATED SUITE'` | every spec PASS |
 | 4 | `python tools/gates/run_gates.py` | All gates pass |
 
-Step 1 is the fast path (owner rule 2026-12-10: build `dottalkpp` plus the
-lane's own targets in the existing build directory, not every test exe).
-Step 2 is for configuration changes or many targets. `datarun.ps1` stages
+Step 1 is the fast path (owner rules 2026-12-10 and 2026-12-25: name `dottalkpp` plus the
+lane's own targets, not every test exe; `BUILDING.md`, "Build only what you need").
+Step 2 is for a release, shared core code or a full regression run. `datarun.ps1` stages
 the newest Release build before it runs, so step 3 tests what step 1 built.
 The gates in step 4 are described in DEV-40.
 
