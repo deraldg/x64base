@@ -1,0 +1,182 @@
+# The sales catalog's words, pages and pictures. scripts/orf_catalog.py turns this into catalog/index.html.
+#
+# Names, weights, parts, days in the shop, prices and what fits what are NOT typed here. They come from
+# scripts/orf_company.py by material number. The builder stops if a part promised under `has` is not in that boat's
+# BOM, or if something with a price has no place in the catalog.
+schema_version: 1
+id: orf.sales_catalog
+status: review-needed
+edition: "2026"
+credits:
+  - Claude (Opus 5.6) wrote the words, the models behind the pictures and the scripts.
+  - The history of the river boats and dories, and the company plan, are from the plan Derald and Claude wrote, and the sources it lists.
+  - Claude compared the prices with real sellers. Codex and Grok found some of the ones the drift boat was checked against.
+
+pages:
+  - type: cover
+    picture: cover
+    title: Small boats for Oregon's waters
+    line: Drift boats, lake boats, bay skiffs, jet sleds and wooden boats, with the gear to go with them.
+
+  - type: choose
+    title: Start with the water
+    text: >-
+      We build small boats, and each one is built for a kind of water. Find yours below. Every boat is welded, or
+      built of wood, by a small crew in Medford or Portland.
+
+  - type: boat
+    picture: drift-boat
+    title: 16 ft drift boat
+    builds: [FG-DB16]
+    water: Rivers
+    power: Oars
+    lead: Rows easy, turns on its own center, and slips over shallow bars.
+    text: >-
+      The bottom is curved from end to end, so one pull on an oar swings the boat to face the current. The rower
+      sits on laced rope in the middle and two people fish from the front bench. This kind of drift boat first
+      appeared on the McKenzie River.
+    has:
+      SF-SEAT-ROW: Rope-laced rower's seat
+      SF-BENCH-FRT: Cushioned front bench on slides
+      RM-OARLOCK: Oarlocks
+      RM-OAR-BLOCK: Oarlock blocks, so the rower can move forward or back
+      RM-FOOT-BRACE: Foot brace
+      RM-AL-DIAMOND: Diamond plate floor
+      RM-COATING: Coated interior
+      RM-GUARD: Guard along the whole rail
+    shown: Shown with oars and the anchor system, sold separately.
+
+  - type: boat
+    picture: lake-boat
+    title: 14 ft lake boat
+    builds: [FG-LB14]
+    water: Lakes and slow rivers
+    power: Outboard, 9.9 hp
+    lead: Light to tow, simple to launch, and quiet at trolling speed.
+    text: >-
+      Two cushioned benches, an open floor between them, and a tiller motor you steer by hand. Flotation foam is
+      built in. It is the smallest boat we weld and the easiest one to own.
+    has:
+      SF-BENCH-FRT: Cushioned benches on slides
+      RM-FOAM-LAKE: Flotation foam
+      RM-WIRE-LAKE: Fuel line and running lights
+      SF-KIT-FRESH: Freshwater kit
+      RM-AL-DIAMOND: Diamond plate floor
+      RM-COATING: Coated interior
+      RM-GUARD: Guard along the whole rail
+    shown: Shown with the 9.9 hp motor, sold separately.
+
+  - type: boat
+    picture: bay-skiff
+    title: 17 ft bay skiff
+    builds: [FG-BS17-F, FG-BS17-S]
+    build_names: [Freshwater, Saltwater]
+    water: Bays, estuaries and big water
+    power: Outboard, 60 hp
+    lead: Room for the crab pots, and sides high enough for the bay.
+    text: >-
+      A side console with wheel steering, wired and rigged at our Portland plant and tested on the water before you
+      see it. Choose the build for where it will live. The hull is the same. The metal that touches the water is not.
+    compare:
+      - [Anodes, {RM-ANODE-MG: "{n} magnesium"}, {RM-ANODE-AL: "{n} aluminum"}]
+      - [Fasteners, {RM-FAST-ZINC: Plated steel}, {RM-FAST-SS: Stainless steel}]
+      - [Electrical connectors, {RM-WIRE-SKIFF: Standard}, {RM-CONN-SEAL: Sealed}]
+    has:
+      SF-BENCH-FRT: Cushioned benches on slides
+      RM-WIRE-SKIFF: Fuel, steering and wiring, installed
+      RM-FOAM-SKIFF: Flotation foam
+      RM-AL-DIAMOND: Diamond plate floor
+      RM-COATING: Coated interior
+    shown: Shown with the 60 hp motor, sold separately.
+
+  - type: boat
+    picture: jet-sled
+    title: 18 ft jet sled
+    plan: {price: 24000, plant: Portland, ribbon: Coming next, note: Planned price. Not yet on sale.}
+    water: Big, shallow rivers, fresh water only
+    power: Jet outboard, 115 hp
+    lead: No propeller below the hull, so it runs where the river is thin.
+    text: >-
+      A jet drive pulls water in under the boat and pushes it out behind, with nothing hanging down to hit the
+      gravel. The flat bow gives you a deck to stand on. It is built for fresh water only.
+    points: [Welded aluminum hull, Side console with wheel steering, Diamond plate bow deck, Flotation foam]
+    fits: [OP-ANCHOR, OP-SEAT-BOX, OP-FISH-BOX]
+    shown: Artist's view of the planned boat, with its motor.
+
+  - type: boat
+    picture: double-ender
+    title: 14 ft river double-ender
+    plan: {price: 14000, plant: Medford, ribbon: Built to order, note: Four a year. Ask us about the next opening.}
+    water: Rivers
+    power: Oars
+    lead: Pointed at both ends, the way river boats were built in 1940.
+    text: >-
+      Our wood bay in Medford builds these one at a time, in about 150 hours each. Plywood sides on sawn frames, with
+      polished brass fittings. A numbered brass builder's plate goes on every hull, and the number is yours.
+    points: [Plywood sides on sawn frames, Polished brass fittings, Numbered brass builder's plate, Wooden benches]
+    fits: []
+    shown: Shown with ash oars. The brass is our own style, not a claim about the old boats.
+
+  - type: boat
+    picture: surf-dory
+    title: 20 ft surf dory
+    plan: {price: 19500, plant: Medford, ribbon: Built to order, note: Three a year. Ask us about the next opening.}
+    water: Ocean, launched from the beach
+    power: Outboard, with oars aboard
+    lead: Goes out through the surf and comes home onto the sand.
+    text: >-
+      Dories have worked off the beach at Pacific City since the late 1800s, and got their square stern for an
+      outboard around 1960. Ours keeps the high bow and the flat bottom. The fittings are bronze, because salt water
+      eats the zinc out of brass.
+    points: [Plywood sides on sawn frames, Bronze fittings, Square stern for an outboard, Numbered brass builder's plate]
+    fits: [OP-OARS, OP-FISH-BOX, OP-CRAB-PULL]
+    shown: Shown with a motor and oars, sold separately.
+
+  - type: items
+    title: Motors and trailers
+    text: We rig the motor and set the trailer to the hull before you pick up the boat.
+    items:
+      TG-MTR-09: {picture: motor-9.9, text: "Tiller steering. The right size for the lake boat."}
+      TG-MTR-60: {picture: motor-60, text: "Wheel steering, rigged to the console of the bay skiff."}
+      TG-TRL-DB16: {picture: trailer-drift-boat, text: "Galvanized, with long carpeted bunks for a curved bottom."}
+      TG-TRL-LB14: {picture: trailer-lake-boat, text: "Galvanized. Light enough for a small car or truck."}
+      TG-TRL-BS17: {picture: trailer-bay-skiff, text: "Galvanized, with keel rollers and bigger wheels."}
+
+  - type: items
+    title: Options for your boat
+    text: Order these with the boat and we fit them before it leaves the plant.
+    items:
+      OP-ANCHOR: {picture: anchor-system, text: "A 30 lb anchor on an arm over the stern, with 50 ft of line and a release the rower can reach."}
+      OP-SEAT-BOX: {picture: storage-seat, text: "A padded seat on a welded aluminum box. Keeps lunch dry."}
+      OP-OARS: {picture: oar-set, text: "Three wooden oars, because rivers take one now and then."}
+      OP-FISH-BOX: {picture: fish-box, text: "Insulated, with a drain and a lid that latches."}
+      OP-CRAB-PULL: {picture: crab-puller, text: "An electric puller on a swing arm. Your back will thank you. Crab ring not included."}
+
+  - type: items
+    title: Gear
+    text: Small things that belong in every boat. Buy them at either counter, in Bend, or in the online store.
+    items:
+      TG-VEST: {picture: life-vest, text: "One for each person aboard. Three buckles."}
+      TG-BOTTLE: {picture: bottle, text: "Keeps coffee hot through a cold morning. The lid has a loop."}
+      TG-CANTEEN: {picture: canteen, text: "Felt cover and a shoulder strap. Wet the felt and the water stays cool."}
+      TG-DRY-BAG: {picture: dry-bag, text: "Roll the top, clip the ends, and your spare clothes stay dry."}
+      TG-FIRST-AID: {picture: first-aid-kit, text: "Hard case that closes tight. Keep it where everyone can find it."}
+
+  - type: order
+    title: How a boat gets built, and how to order one
+    boat: FG-DB16
+    steps:
+      - [Choose, "Come to the Bend showroom, either plant's counter, or one of our spring shows and demo days."]
+      - [Order, "We write down the boat, the options, the motor and the trailer, and give you one price."]
+      - [Deposit, "{deposit}% down holds your place. On a drift boat with nothing added, that is {deposit_example}."]
+      - [Build, "Your boat goes from Erg to Erg. An Erg is a place in our shop where a crew does one kind of work."]
+      - [Pick up, "Pay the rest when the boat is ready. We go over it with you, and the hull number is yours."]
+    gear: "Gear from the online store ships by parcel for {shipping} an order, however much is in the box."
+    trade: "Marinas, boat dealers, fly and tackle shops, guides and camp stores can buy at trade prices. Ask the wholesale desk."
+
+  - type: prices
+    title: Price list
+    text: Prices are before sales tax. Oregon has none; other states may.
+
+  - type: back
+    title: About this catalog

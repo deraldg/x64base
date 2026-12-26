@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "orf.catalog.pictures",
+  "derived_from": "catalog/draw/*.py",
+  "generator": "scripts/orf_pictures.py",
+  "drawn_by": "Claude Opus 5.6 wrote the models and the renderer",
+  "made_with": {
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "pillow": "13.0.0"
+  },
+  "source_sha256": "78be0f159786c70f228fe877db1357bce3e9ada526faabfcb339e23bdd09755b",
+  "truth_status": "illustration; sizes other than length are estimates",
+  "review_status": "review-needed",
+  "pictures": {
+    "cover.jpg": "18b5a7cd6c4c3b55a59f435491d95a1265e2102729e2a7be07601310f2a63ef4",
+    "drift-boat.jpg": "c3243d3e588440275e6aa0265db16e09934ee92e599a474621e289ab9d6f4fe3",
+    "lake-boat.jpg": "000d60f5533f947acd4f94c0aff12405b33144996cf9c35ad8bafeadb4bba1ee",
+    "bay-skiff.jpg": "4239a665e2e1a2b45ac328acc617e24103ca612fff489f6c8dcbb70d913ea687",
+    "jet-sled.jpg": "046647c44b5f4d66af9c3615b56527715637cfb4199fdada01b747aba59217d7",
+    "double-ender.jpg": "034e23c18d5ce5b6eea5137bff933f33e0dc3520f38b4bf3bd4fcb92e60f2382",
+    "surf-dory.jpg": "28d15da1d0f4cd25e17bc02cdac87136c2d4abb8cce57a727490ee9492c666e7",
+    "motor-9.9.jpg": "e4ac375683e271c2ec2ff0bcfd7fe2ebb68018fe478a3c3617df616c463ad1b4",
+    "motor-60.jpg": "a0f0bd205f57db6fa2b673065731b0147464cb1b152af84d1c5a6ce3a0a79aa6",
+    "trailer-drift-boat.jpg": "a8c3d88992ba2b1f241834dbda98888be52fad0c6e88e1b361fc803051a722df",
+    "trailer-lake-boat.jpg": "d5915882720d8da56b261fa809f6e07aa2e2600ed2df8688b5980c22431b8fe3",
+    "trailer-bay-skiff.jpg": "3a6e785fcfdc9294f330b8bc7b0fb500eaf340f91ebac5dbe52e4fd37f76be36",
+    "anchor-system.jpg": "2259e8beeb49ee9f3b0fdd54b201b726b245193c103ee352a3cd598b6e92ae6d",
+    "storage-seat.jpg": "0ab1a4ff45f30d2d34a7b17aaeff4badbea797862a648fe703c1e59e2062786b",
+    "oar-set.jpg": "71d830f7a161622d6548aea20b57068ca3c5739aef415342a9dc6e8207dbf97d",
+    "fish-box.jpg": "e714030182fdb4f1329093408345e42830c7e27131442a2df731935d8976a018",
+    "crab-puller.jpg": "e2183249635e2160655c86e1913b7be4d9a0d32f6a5ef568fa2d9af50f57c246",
+    "life-vest.jpg": "e11ccc7c5d4c726876917fe23ffeda95be65a03c3efeefcaa9afcf17fc6fe3bb",
+    "bottle.jpg": "45102bd25348a07b971c0a7a37512768443c128bd4905f5aae24f5203bd10f44",
+    "canteen.jpg": "4e25498846605fe866804b4150d3d9d86b86f78f06cbd3dcdbd59aa0646bb311",
+    "dry-bag.jpg": "b78f1121cdd3e4ac26dbf35b4d73bbc5cd22a206099f05f88a6f2f7b2d4239de",
+    "first-aid-kit.jpg": "1a6c7556c5bde34efc785072b40a3dd31bd8b9f16fec925c2fb8c5e4bc564de7"
+  }
+}
