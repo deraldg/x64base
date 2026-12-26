@@ -1161,6 +1161,7 @@ bool Conversation::on_meta(const xwp::Meta& m) {
 int run_worker(Socket s, const Config& cfg, const WorkerOptions& opt) {
     // The identity store caches its home on first touch: set DATA first (bbsd does the same).
     dottalk::paths::set_slot(dottalk::paths::Slot::DATA, cfg.data_root);
+    net::no_delay(s);
     Conversation c(s, cfg, opt);
     try {
         return c.run();
