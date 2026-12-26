@@ -32,7 +32,7 @@ try {
     $tests = @('uidef_grid_test', 'uidef_data_local_test', 'uidef_two_client_test')
     $targets = $tests
     if (Get-Process cascade_app -ErrorAction SilentlyContinue) {
-        $verdicts['Cascade app rebuilt'] = 'NOT DONE (the app is open; close it and run .\build.ps1 -All, or this script again)'
+        $verdicts['Cascade app rebuilt'] = 'NOT DONE (the app is open; close it and run .\build.ps1 -Target cascade_app, or this script again)'
     }
     else { $targets = @('cascade_app') + $tests }
     $buildArgs = @('--build', 'build', '--config', 'Release', '--target') + $targets

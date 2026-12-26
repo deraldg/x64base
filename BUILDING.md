@@ -80,6 +80,35 @@ no DuckDB at build time; `-DDOTTALK_WITH_DUCKDB=OFF` leaves it out. The DuckDB
 library is a separate download that the command loads when it is used:
 `tools\duckdb\Get-DuckDB.ps1` (see `docs/manuals/user/duckdb.md`).
 
+## Build only what you need
+
+House rule (owner, 2026-12-25): a build names its targets with `--target`
+whenever possible, so it uses less of the computer. This holds for people, AIs
+and scripts.
+
+```powershell
+.\build.ps1 -Target dottalkpp                    # the CLI
+.\build.ps1 -Target dottalkpp,uidef_form_test    # the CLI and one test program
+.\build.ps1 -Target cascade_app                  # one app
+```
+
+`-Target` builds the named CMake targets and what they are made from, nothing
+else. It takes the build conch, skips the configure step when the tree is
+already configured, and rebuilds a running SQL or BBS server safely. On Linux:
+`./wslbuild.sh <target>`, or `cmake --build <dir> --target <names>`.
+
+- **Name every program your change reaches.** The others keep their last build.
+  A change to code that the servers also compile needs
+  `dottalkpp,x64base_sqld,dottalk_bbsd`, which is what plain `.\build.ps1` builds.
+- **Name the tests before you run them.** `ctest` runs whatever is on disk, so a
+  test you did not build is an old one, and its PASS proves nothing.
+- **A full build is still right** for a release, a change to core code that every
+  program shares, and a full regression run: `.\build.ps1 -All`. The house apps
+  (`cascade_app`, `sap_app`, `house_app`) are not in `-All`; name them. The
+  GitHub checks also build everything, because they run every test.
+- **A script** that calls `cmake --build` passes `--target`. One that must build
+  everything says why in its header (`build_help.ps1` does).
+
 ## Build it on Linux or WSL
 
 You need git, a C++ compiler, CMake >= 3.21, Ninja and Python 3, plus the tools

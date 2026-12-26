@@ -32,7 +32,7 @@ try {
     $tests = @('uidef_menu_test')
     $targets = $tests
     if (Get-Process cascade_app -ErrorAction SilentlyContinue) {
-        $verdicts['Cascade app rebuilt'] = 'NOT DONE (the app is open; close it and run .\build.ps1 -All, or this script again)'
+        $verdicts['Cascade app rebuilt'] = 'NOT DONE (the app is open; close it and run .\build.ps1 -Target cascade_app, or this script again)'
     }
     else { $targets = @('cascade_app') + $tests }
     $targets += 'house_app_check'
