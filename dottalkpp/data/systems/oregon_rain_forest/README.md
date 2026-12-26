@@ -215,6 +215,8 @@ tables or to none. One person at a time: the next numbers are read before a step
 
 ## Files
 
+Code that knows nothing about boats is not here. It is in `../company_kit`, for the next sample company to use too; its README says what each part does.
+
 | Script | Does |
 |---|---|
 | `orf_company.py` | The facts: parts, work steps, prices, seasons, suppliers, customers |
@@ -233,7 +235,7 @@ tables or to none. One person at a time: the next numbers are read before a step
 | `orf_catalog.py` | Builds the sales catalog, `catalog/index.html`, from `catalog/catalog.yaml` and `orf_company.py`; `--pdf` prints it |
 | `orf_pictures.py` | Draws the catalog's 24 pictures from the models in `catalog/draw`; needs numpy and Pillow |
 | `orf_screens.py` | Writes `screens/data.js` from the year and `screens/models.js` from the catalog's boat models. Run it after the data, a price or a boat changes; `--single FILE` makes one file to send. Table names are only in its `VIEWS`. Writing needs numpy, `--check` does not |
-| `orf_diagrams.py`, `orf_drawing.py` | Draws `diagrams/index.html` from the schema and the year, and checks each link in the data; `--pdf` prints it on 11 by 17 inch sheets. After a table is added or renamed, change its place in `AREAS`, and `FOLLOWED` if its links are there, then run it |
+| `orf_diagrams.py` | Draws `diagrams/index.html` from the schema and the year, and checks each link in the data; `--pdf` prints it on 11 by 17 inch sheets. After a table is added or renamed, change its place in `AREAS`, and `FOLLOWED` if its links are there, then run it |
 | `run_orf.ps1` | All of it, in order |
 
 ## The sales catalog

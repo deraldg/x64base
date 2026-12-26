@@ -854,6 +854,33 @@ draws the apps. The order, build step, delivery and invoice were also done by ha
 **Credit.** The question is Derald's, and so are the words Erg, recipe and cookbook. "Traveler" is Claude's word, still to be confirmed. Claude (Anthropic) wrote the forms, the reports, the
 rules and the tests.
 
+## 30. Shared code moves to a company kit, part 1 (2026-12-26, branch `claude/company-kit-1`)
+
+**Asked.** Derald asked for "your recipe for the next industry". The report's first advice was to take the shared code out of the boat folder, so that the next company is
+mostly a new facts file, new drawings and its own checks. Derald: "yes". It is done in three parts. This first part moves only code that already knew nothing about boats.
+
+**Made.** `dottalkpp/data/systems/company_kit`: the workday calendar, reading and writing a year (x64base or SQLite), comparing with the recorded rows, the table drawing with its
+line finder, the shapes and the renderer behind the catalog's pictures, and printing to PDF. Its README says what each file does. Every `orf_*.py` command works as before.
+`orf_drawing.py` was never a command, and is now `company_kit/table_drawing.py`.
+
+**Decided, and why.** Claude decided these; the folder's name too.
+
+- *The company hands in its tables, folders and words.* Nothing in the kit is copied from a company's facts when it is loaded, because two lessons change prices and stock in memory and run the year again.
+- *The kit is outside the boat folder, beside it.* So `tools/ci/changed_lane.py` has a line for it. Without that, every change to it would run the three engine builds.
+- *The pictures' and screens' fingerprints now cover the kit's renderer too,* so a change there still asks for new pictures.
+
+**What went wrong.** The learning module's checker copies the boat folder to a temporary place and runs the page's commands there. The kit was not in the copy, so 42 things on the page were
+wrong. The checker now copies the kit too. Only running it showed this: no GitHub job does.
+
+**Tested (Linux).** The same rows in every table for the recorded year and 19 other random years, before and after. All 24 catalog pictures drawn again: the same files, byte for byte. The boat models, the
+drawings, the build sheets, the catalog page and the app's files: the same. 101 of 101, 12 of 12 and 20 of 20 checks. x64base and SQLite agree on 62 of 62 and 42 of 42 questions. 69 of 69 tests of the loop with the
+engine, 29 of 29 of the office, the app's own test, the module's commands and the tests of the lessons. **Not run on Windows.**
+
+**Left open.** Part 2: the generator, pay, books, sheets, checks and loop still know Medford, Portland, hulls and Oregon's taxes, and should read them from the facts. Part 3: a very small second
+company, kept as a test that the kit works for something that is not a boat.
+
+**Credit.** Claude (Anthropic) wrote the moved code in the earlier sections, and moved it.
+
 ## Next
 
 Step 6: forecast tables for hulls made to stock. Step 7, screens that do the work, is section 29. The six boats, the loop and the app still have to run on Windows.

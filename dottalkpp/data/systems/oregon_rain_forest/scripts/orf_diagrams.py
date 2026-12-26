@@ -20,10 +20,13 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from company_kit import Problem  # noqa: E402
+from company_kit.chromium import print_pdf  # noqa: E402
+from company_kit.table_drawing import (FIR, G, INK, KINDS, PAPER, SOFT, Box, Router, esc, line, link_svg, place,  # noqa: E402
+                                       rect, text, up, wide, wrap)
 import orf_company as co  # noqa: E402
 import orf_people as pe  # noqa: E402
-from orf_drawing import (FIR, FLAG, G, INK, KINDS, LINE, PAPER, SOFT, Box, Problem, Router, esc, line, link_svg, place, rect, text,  # noqa: E402
-                         up, wide, wrap)
 from orf_schema import ORDER, T  # noqa: E402
 
 HOME = Path(__file__).resolve().parents[1]
@@ -513,8 +516,7 @@ def main():
             Path(a.single).write_text(re.sub(r'url\("([^"]+)"\)', font, page), encoding="utf-8", newline="\n")
             print("wrote", a.single)
         if a.pdf:
-            import orf_catalog
-            orf_catalog.print_pdf(a.pdf, OUT)
+            print_pdf(a.pdf, OUT)
             print("wrote", a.pdf)
     except Problem as e:
         print("STOP:", e)

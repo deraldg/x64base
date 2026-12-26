@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 
 from .boats import cushion_seat, oar, pulley, pyramid_anchor
-from .shapes import Model, round_rect, turn
+from company_kit.pictures.shapes import Model, round_rect, turn
 
 
 def ring(at, r, thick, mat, rot=None, n=28):

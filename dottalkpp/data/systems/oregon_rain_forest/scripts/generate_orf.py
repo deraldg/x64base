@@ -46,6 +46,8 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from company_kit.workdays import DAY, Calendar, by_season  # noqa: E402
 import orf_company as co  # noqa: E402
 import orf_pay  # noqa: E402
 from orf_company import BOATS, BOUGHT, HULLS, LINES, MADE, MADE_AT, MEDFORD, OPTIONS, PORTLAND  # noqa: E402
@@ -56,7 +58,6 @@ from generate_s4style import (FIRST, LAST, STREETS, SLOC_FG, SLOC_RAW,  # noqa: 
 GENERATOR_VERSION = "3.0"
 DIRECT, ONLINE, WHOLESALE = "DIRECT", "ONLINE", "WHOLESALE"      # the channels
 TERMS = {"NT00": 0, "NT30": 30, "NT45": 45}
-DAY = dt.timedelta(days=1)
 
 GL = {  # account: (kind, name)
     "110000": ("OWN", "Bank account"),
@@ -101,46 +102,10 @@ GL = {  # account: (kind, name)
 }
 
 
-def holidays(year):
-    """New Year, Independence Day, Thanksgiving (fourth Thursday of November), Christmas."""
-    nov1 = dt.date(year, 11, 1)
-    thanks = nov1 + dt.timedelta(days=(3 - nov1.weekday()) % 7 + 21)
-    return {dt.date(year, 1, 1), dt.date(year, 7, 4), thanks, dt.date(year, 12, 25)}
-
-
-class Calendar:
-    def __init__(self, first, last):
-        off = set().union(*(holidays(y) for y in range(first.year, last.year + 1)))
-        self.days = []
-        day = first
-        while day <= last:
-            if day.weekday() < 5 and day not in off:
-                self.days.append(day)
-            day += DAY
-        self.index = {day: i for i, day in enumerate(self.days)}
-
-    def on_or_after(self, day):
-        while day not in self.index:
-            day += DAY
-        return day
-
-    def add(self, day, n):
-        return self.days[max(0, self.index[self.on_or_after(day)] + n)]
-
-
 def trade_price(m, channel):
     """The price of one piece in a channel: list, or the wholesale price."""
     group = MADE[m][1] if m in MADE else BOUGHT[m][1]
     return money(co.PRICES[m] * (1 - co.TRADE_DISCOUNT[group] / 100)) if channel == WHOLESALE else co.PRICES[m]
-
-
-def by_season(n, season):
-    """n orders or boats spread over 12 months by a season table, largest remainders first."""
-    exact = [n * s / 100 for s in season]
-    out = [int(x) for x in exact]
-    for m in sorted(range(12), key=lambda m: (out[m] - exact[m], m))[:n - sum(out)]:
-        out[m] += 1
-    return out
 
 
 def main() -> int:

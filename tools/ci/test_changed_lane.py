@@ -58,6 +58,14 @@ class SafeList(unittest.TestCase):
                   "dottalkpp/data/systems/oregon_rain_forest_2/a.py", "x/" + top + "a.py"):
             self.assertFalse(cl.is_paper(p), p)
 
+    def test_company_kit(self):
+        top = "dottalkpp/data/systems/company_kit/"
+        for p in ("README.md", "workdays.py", "pictures/render.py"):
+            self.assertTrue(cl.is_paper(top + p), p)
+        for p in ("a.dbf", "a.cpp", "a.ps1", ".gitignore", "tmp/a.py", "pictures/LMDB/a.py"):
+            self.assertFalse(cl.is_paper(top + p), p)
+        self.assertFalse(cl.is_paper("dottalkpp/data/systems/company_kit_2/a.py"))
+
     def test_boat_company_files_the_package_refuses(self):
         """A folder or file type the packaging tests refuse must still get the builds."""
         path = Path(__file__).resolve().parents[1] / "packaging" / "build_product_inventory.py"

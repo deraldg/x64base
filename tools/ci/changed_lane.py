@@ -66,6 +66,10 @@ SAFE = [
     re.compile(r"dottalkpp/data/systems/oregon_rain_forest/"
                r"(?!(?:.*/)?(?i:lmdb|og|scratch|tmp|[^/]*\.cdx\.d)/)"
                r".+\.(css|html|jpg|json|md|png|ps1|py|svg|txt|woff2|yaml)"),
+    # The code sample companies share, taken out of the boat company's folder. Same reasons, same names left out.
+    re.compile(r"dottalkpp/data/systems/company_kit/"
+               r"(?!(?:.*/)?(?i:lmdb|og|scratch|tmp|[^/]*\.cdx\.d)/)"
+               r".+\.(md|py)"),
 ]
 # A name Windows cannot check out (a colon, a trailing dot, ...) must meet the Windows build.
 PLAIN_NAME = re.compile(r"[A-Za-z0-9._ /-]+")

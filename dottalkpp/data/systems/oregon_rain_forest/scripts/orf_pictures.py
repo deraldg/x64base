@@ -19,14 +19,16 @@ from pathlib import Path
 
 CATALOG = Path(__file__).resolve().parents[1] / "catalog"
 IMAGES = CATALOG / "images"
+KIT = CATALOG.parents[1] / "company_kit" / "pictures"
 RECORD = IMAGES / "pictures.provenance.json"
 
 
 def source_hash():
-    """One hash of everything in catalog/draw, the same whichever line endings the clone uses."""
+    """One hash of everything in catalog/draw and the kit's renderer, the same whichever line endings the clone uses."""
     h = hashlib.sha256()
-    for p in sorted((CATALOG / "draw").glob("*.py")):
-        h.update(p.name.encode() + b"\0" + p.read_bytes().replace(b"\r\n", b"\n") + b"\0")
+    for folder in (CATALOG / "draw", KIT):
+        for p in sorted(folder.glob("*.py")):
+            h.update(p.name.encode() + b"\0" + p.read_bytes().replace(b"\r\n", b"\n") + b"\0")
     return h.hexdigest()
 
 
@@ -45,7 +47,7 @@ def check():
     if not RECORD.exists():
         return ["no pictures yet: run orf_pictures.py"]
     record = json.loads(RECORD.read_text(encoding="utf-8"))
-    wrong = [] if record["source_sha256"] == source_hash() else ["catalog/draw changed after the pictures were drawn"]
+    wrong = [] if record["source_sha256"] == source_hash() else ["catalog/draw or company_kit/pictures changed after the pictures were drawn"]
     for name, sha in record["pictures"].items():
         p = IMAGES / name
         if not p.exists():
@@ -85,7 +87,7 @@ def main():
     # Drawing a few does not prove the rest still match their models, so only a full run records the new source.
     drawn_from = source_hash() if not a.only else json.loads(RECORD.read_text(encoding="utf-8"))["source_sha256"] if RECORD.exists() else ""
     RECORD.write_text(json.dumps({
-        "schema_version": 1, "id": "orf.catalog.pictures", "derived_from": "catalog/draw/*.py",
+        "schema_version": 1, "id": "orf.catalog.pictures", "derived_from": "catalog/draw/*.py and ../company_kit/pictures/*.py",
         "generator": "scripts/orf_pictures.py", "drawn_by": "Claude Opus 5.6 wrote the models and the renderer",
         "made_with": {"python": sys.version.split()[0], "numpy": numpy.__version__, "pillow": PIL.__version__},
         "source_sha256": drawn_from, "truth_status": "illustration; sizes other than length are estimates",
