@@ -513,7 +513,11 @@ booked on the last day and owed until April 15. We subtract only Oregon's share 
 **Tested (Linux).** 80 checks on 13 random years, one of them new. 20 of 20 checks of the books. 66 of 66 tests of the loop, on an engine that has PR 970. x64base and
 SQLite agree on 49 of 49 questions about the company and 42 of 42 about the books. **The tax and section 18 have not been run on Windows.**
 
-**Credit.** Derald ran it on Windows. Claude (Anthropic) wrote the tax entry and its check; the books thread, also Claude, found the rule.
+**What went wrong after that run.** `run_orf.ps1` wrote its reports over three files that git keeps, so Derald's next `Sync-Development.ps1` stopped. A run
+now writes only to `y2025`, which git ignores, and says whether its rows are the same as the recorded ones. The kept files moved to `recorded/`, and only
+`run_orf.ps1 -Record` changes them. The changed script has not been run on Windows yet; its Python part was tested on Linux.
+
+**Credit.** Derald ran it on Windows, and found that the run blocked the sync. Claude (Anthropic) wrote the tax entry and its check; the books thread, also Claude, found the rule.
 
 ## Next
 

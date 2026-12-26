@@ -183,14 +183,17 @@ Fonts: National Park and Source Serif 4, under the SIL Open Font License (`catal
     cd D:\code\ccode
     pwsh -NoProfile -File .\dottalkpp\data\systems\oregon_rain_forest\scripts\run_orf.ps1
 
+A run writes only to `y2025`, which git ignores, so it never gets in the way of a sync. It says whether the rows are the same as
+the recorded ones in `recorded/`. After a change to the data, add `-Record` to put this run's reports there, and commit them.
+
 Add `-SkipBuild` to stop after the feeds. The SQLite file is
 `y2025/sqlite/s4style_erp.sqlite`: the shared scripts look for that name. Generated folders are not
-committed. The same seed gives the same rows: compare `feeds_sha256` in `y2025/s4style_contract.json`.
+committed. The same seed gives the same rows: `scripts/orf_record.py` compares them table by table.
 
 ## What was run
 
 On Linux (cloud container, GCC build of the engine), 2026-12-26: 80 of 80 checks, also with twelve other
-seeds; all 64 tables loaded; 49 of 49 SQLSEL answers about the company and 42 of 42 about the books match SQLite (`y2025/proofs`).
+seeds; all 64 tables loaded; 49 of 49 SQLSEL answers about the company and 42 of 42 about the books match SQLite (`recorded/`).
 The tables were built with their CDX and LMDB indexes. Rows and indexes together load in about a second.
 The bicycle version's 55 table fingerprints were rebuilt and are unchanged.
 
