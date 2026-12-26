@@ -21,8 +21,9 @@ CREATE TEMP VIEW ledger AS
 """
 # What the other departments' documents say, to compare with the journal. In cents, except where noted.
 DOCUMENTS = {
-    "invoiced": "SELECT ROUND(SUM(S) * 100) FROM (SELECT SUM(l.QTY * l.PRICE) + o.SHIPPING S FROM INVOICES i JOIN ORDERS o USING (SALESORDER) "
-                "JOIN ORDER_LINES l USING (SALESORDER) GROUP BY i.INVOICE)",
+    "invoiced": "SELECT ROUND(SUM(S) * 100) FROM (SELECT SUM(-m.QTY * l.PRICE) + o.SHIPPING S FROM INVOICES i JOIN ORDERS o USING (SALESORDER) "
+                "JOIN MOVES m ON m.SALESORDER = i.SALESORDER AND m.KIND = 'SHIPPED' JOIN ORDER_LINES l ON l.SALESORDER = m.SALESORDER AND l.LINE = m.ORDERLINE "
+                "GROUP BY i.INVOICE)",
     "sales tax charged": "SELECT ROUND(SUM(TAX) * 100) FROM INVOICES",
     "supplier invoices": "SELECT ROUND(SUM(AMOUNT) * 100) FROM BILL_LINES",
     "received": "SELECT SUM(ROUND(100.0 * m.QTY * l.PRICE / l.PRICE_PER + 0.0001)) FROM MOVES m JOIN PURCH_LINES l "

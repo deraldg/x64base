@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from . import batch_checks, pay_checks
+from . import batch_checks, flow_checks, pay_checks
 from .bom import Bom
 
 # each kind of entry, and where its paper is. Money in and out has none: its lines name the order or the bill
@@ -22,6 +22,9 @@ PAPERS = " ".join(f"WHEN e.KIND = '{kind}' THEN {there}" for kind, there in {
 SHELF_LINES = ("SELECT e.SOURCE, e.DAY, l.PART, l.PLANT, ROUND(SUM(l.QTY), 3), ROUND(SUM(l.AMOUNT), 2) FROM ENTRIES e JOIN ENTRY_LINES l USING (ENTRY) "
                "WHERE e.KIND = 'MOVE' AND l.ACCOUNT IN ('140000', '141000', '142000', '143000') GROUP BY 1, 2, 3, 4")
 
+# what an order's lines come to as they were sent, which can be less than was ordered
+SENT = "(SELECT SALESORDER, ORDERLINE LINE, -SUM(QTY) QTY FROM MOVES WHERE KIND = 'SHIPPED' GROUP BY 1, 2)"
+
 # the forecast that a line's month was worked by: the latest one that had begun
 IN_FORCE = "(SELECT MAX(g.FIRST_DAY) FROM FORECASTS g WHERE g.FIRST_DAY <= l.FOR_MONTH)"
 
@@ -30,6 +33,7 @@ def questions(co):
     """[(what must hold, SQL that counts where it does not)]"""
     businesses = ", ".join(repr(kind) for kind, *_x in co.TRADE_KINDS.values())
     regular = f", {co.TRADE_KINDS[co.REGULAR_KIND][0]!r}" if co.REGULARS else ""
+    whole = not co.SENDS_WHAT_IT_HAS
     thrown = "WHEN 'THROWN' THEN m.QTY > 0 " if co.KEEPS else ""
     return [
         ("what is on the shelf = its moves added up, in number and in value",
@@ -69,19 +73,21 @@ def questions(co):
          "SELECT COUNT(*) FROM (SELECT DATE(b.DAY, '+' || s.PAY_DAYS || ' days') DUE, (SELECT MIN(z.DAY) FROM ENTRIES e JOIN ENTRY_LINES a USING (ENTRY) "
          "JOIN ENTRIES z ON z.ENTRY = a.SETTLED_BY WHERE e.KIND = 'BILL' AND e.SOURCE = b.BILL AND a.ACCOUNT = '211000') PAID FROM BILLS b JOIN SUPPLIERS s USING (SUPPLIER)) "
          "WHERE PAID < DUE OR JULIANDAY(PAID) - JULIANDAY(DUE) > 5 OR (PAID IS NULL AND DUE < (SELECT value || '-12-27' FROM s4style_meta WHERE key = 'year'))"),
-        ("an order is sent once, whole, from its own plant, not before it came in, and never while its credit is blocked",
+        (f"an order is sent once, {'whole' if whole else 'and never more than was ordered'}, from its own plant, not before it came in, and never while its credit is blocked",
          "SELECT (SELECT COUNT(*) FROM MOVES m JOIN ORDERS o USING (SALESORDER) JOIN ORDER_LINES l ON l.SALESORDER = m.SALESORDER AND l.LINE = m.ORDERLINE "
          "WHERE m.DAY < o.DAY OR m.PLANT <> o.PLANT OR m.PART <> l.PART OR o.CREDIT = 'BLOCKED') "
          "+ (SELECT COUNT(*) FROM (SELECT SALESORDER, ORDERLINE LINE, SUM(QTY) Q FROM MOVES WHERE KIND = 'SHIPPED' GROUP BY 1, 2) g "
-         "JOIN ORDER_LINES l USING (SALESORDER, LINE) WHERE ABS(g.Q + l.QTY) > 0.0005) "     # a line can come from two batches
+         "JOIN ORDER_LINES l USING (SALESORDER, LINE) "
+         f"WHERE {'ABS(g.Q + l.QTY) > 0.0005' if whole else '-g.Q > l.QTY + 0.0005'}) "     # a line can come from two batches
          "+ (SELECT COUNT(*) FROM (SELECT SALESORDER, COUNT(DISTINCT ORDERLINE) D, COUNT(DISTINCT MOVE) M FROM MOVES "
-         "WHERE KIND = 'SHIPPED' GROUP BY 1) g WHERE M <> 1 OR D <> (SELECT COUNT(*) FROM ORDER_LINES l WHERE l.SALESORDER = g.SALESORDER))"),
+         "WHERE KIND = 'SHIPPED' GROUP BY 1) g "
+         f"WHERE M <> 1 OR D {'<>' if whole else '>'} (SELECT COUNT(*) FROM ORDER_LINES l WHERE l.SALESORDER = g.SALESORDER))"),
         ("an order is invoiced once, on the day it is sent or the workday after",
          "SELECT (SELECT COUNT(*) FROM INVOICES i LEFT JOIN (SELECT SALESORDER, MAX(DAY) SENT FROM MOVES WHERE KIND = 'SHIPPED' GROUP BY 1) m USING (SALESORDER) "
          "WHERE m.SENT IS NULL OR JULIANDAY(i.DAY) - JULIANDAY(m.SENT) NOT BETWEEN 0 AND 5) + (SELECT COUNT(*) - COUNT(DISTINCT SALESORDER) FROM INVOICES)"),
         ("each invoice is in the books as its order adds up, with shipping and sales tax",
-         "SELECT COUNT(*) FROM (SELECT i.INVOICE, i.SALESORDER, SUM(l.QTY * l.PRICE) + o.SHIPPING + i.TAX S FROM INVOICES i JOIN ORDERS o USING (SALESORDER) "
-         "LEFT JOIN ORDER_LINES l USING (SALESORDER) GROUP BY 1) x LEFT JOIN ENTRY_LINES a ON a.ENTRY = x.INVOICE "
+         "SELECT COUNT(*) FROM (SELECT i.INVOICE, i.SALESORDER, SUM(q.QTY * l.PRICE) + o.SHIPPING + i.TAX S FROM INVOICES i JOIN ORDERS o USING (SALESORDER) "
+         f"LEFT JOIN ORDER_LINES l USING (SALESORDER) LEFT JOIN {SENT} q USING (SALESORDER, LINE) GROUP BY 1) x LEFT JOIN ENTRY_LINES a ON a.ENTRY = x.INVOICE "
          "AND a.ACCOUNT = '121000' WHERE x.S IS NULL OR a.AMOUNT IS NULL OR ABS(a.AMOUNT - x.S) > 0.004 OR a.SALESORDER IS NOT x.SALESORDER"),
         ("a customer buys where their kind can: the web shop, the wholesale desk with terms and a limit, or direct",
          "SELECT (SELECT COUNT(*) FROM ORDERS o JOIN CUSTOMERS c USING (CUSTOMER) JOIN OUTLETS t USING (OUTLET) WHERE CASE t.CHANNEL WHEN 'WHOLESALE' "
@@ -221,7 +227,7 @@ def run(conn, co, people, tables, lines):
         ("the statements use each account as the kind it is", wrong_kinds(conn, lines)),
         ("what is wanted per month follows each line's season table", season_misses(conn, co)),
         ("no forecast expects fewer than are ordered already", low_guesses(conn, co)),
-        ("every text fits its field", cut_short(conn))] + (batch_checks.checks(conn, co) if co.KEEPS else []) + pay_checks.checks(conn, people)
+        ("every text fits its field", cut_short(conn))] + (batch_checks.checks(conn, co) if co.KEEPS else []) + flow_checks.checks(conn, co) + pay_checks.checks(conn, people)
 
 
 def report(results):

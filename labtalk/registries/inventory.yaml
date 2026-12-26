@@ -37,6 +37,12 @@ systems:       # each sample company has a row in test_schemas.yaml or HOUSE_App
     state: used by Oregon Rain Forest; start here for a company in another industry
     path: dottalkpp/data/systems/company_kit
 
+  - id: inventory.system.long_tom_creamery
+    name: Long Tom Creamery
+    what: "A made-up yogurt creamery near Eugene with a year of business data: goods that spoil, milk that comes on fixed days, and batches to trace."
+    state: in progress, one product and one year; moves to test_schemas.yaml when the company is finished
+    path: dottalkpp/data/systems/long_tom_creamery
+
 outside:
   # --- pages on claude.ai (private to the owner) -------------------------------
   - id: inventory.page.orf_company_plan
@@ -47,6 +53,15 @@ outside:
     where: https://claude.ai/artifact/TbmRRCxwEjvHDyNYD5pCXA
     copy: copy
     source: docs/maintenance/lanes/pseudo_sap_erp/OREGON_RAIN_FOREST_COMPANY_PLAN_V1.md
+    checked: 2026-12-26
+
+  - id: inventory.page.ltc_company_plan
+    name: "Long Tom Creamery: company plan"
+    what: The plan for the yogurt creamery, with its prices, build steps, back story and sources.
+    state: the plan the build follows; still edited here
+    place: claude_page
+    where: https://claude.ai/artifact/ExUUFh4BVtdt2TRspw3g6k
+    copy: only
     checked: 2026-12-26
 
   - id: inventory.page.orf_real_prices

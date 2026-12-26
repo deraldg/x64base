@@ -107,7 +107,7 @@ def questions(people):
          f"(SELECT MAX(FROM_DAY) FROM PAYRATES x WHERE x.PERSON = l.PERSON AND x.FROM_DAY <= u.LAST_DAY) WHERE l.HOURS IS NOT NULL "
          f"AND r.PER = 'HOUR' AND ABS(l.AMOUNT - l.HOURS * r.RATE * CASE l.KIND WHEN 'EXTRA' THEN {people.EXTRA_PAY} ELSE 1 END) > 0.0051"),
         ("yearly pay = a twenty-fourth of the salary each time",
-         "SELECT COUNT(*) FROM (SELECT ABS(SUM(l.AMOUNT) - MAX(r.RATE) / 24) E FROM PAYLINES l JOIN PAYRATES r USING (PERSON) "
+         "SELECT COUNT(*) FROM (SELECT ABS(SUM(l.AMOUNT) - MAX(r.RATE) / 24.0) E FROM PAYLINES l JOIN PAYRATES r USING (PERSON) "
          "WHERE l.HOURS IS NOT NULL AND r.PER = 'YEAR' GROUP BY l.PERSON, l.PAYRUN) WHERE E > 0.0051"),
         ("everyone who stays all year gets two weeks of vacation, and at most five sick days",
          f"SELECT COUNT(*) FROM PEOPLE p WHERE p.LAST_DAY IS NULL AND ((SELECT COALESCE(SUM(HOURS), 0) FROM TIMECARDS t WHERE t.PERSON = p.PERSON "

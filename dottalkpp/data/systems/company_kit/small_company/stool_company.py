@@ -58,6 +58,8 @@ USED_UP = ("RM-SANDER",)
 STOCK_ACCOUNT = {"PART": "140000", "MADEPART": "141000", "PRODUCT": "142000", "GOODS": "143000"}
 DRYING, RUN_LOT, SENT_BY_TRUCK, TRUCK_COVER = {}, {}, {}, 0
 KEEPS = {}      # nothing spoils; try_stools.py also runs a year in which some of it does
+PICKUPS, PICKUP_SWING, MADE_FROM, LOSES, TESTED = [], 0.0, {}, {}, {}       # nothing comes unasked, waits for a test or gets lost
+STANDING, STANDING_SEASON, STANDING_SWING, STANDING_AHEAD, STANDING_PACK, SENDS_WHAT_IT_HAS = {}, [], 0.0, 0, 1, False      # and no standing orders
 OPENING_STOCK = {(SEAT, SHOP): 40}
 LABOR_RATE = 35.00
 

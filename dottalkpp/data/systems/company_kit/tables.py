@@ -243,6 +243,27 @@ def with_batches(T):
     return T
 
 
+def with_tests(T):
+    """After with_batches(), for a company that may not sell a batch until its test is back."""
+    return put_after(copy.deepcopy(T), "BATCHES", table("TESTS", "QM", "transaction", "Tests: a batch waits until the answer is in", ["BATCH"], [
+        ("BATCH", "C10", "Batch"), ("TAKEN", "D", "Day the sample was taken"),
+        ("ANSWERED", "D", "Day the answer came; empty while the batch waits", True), ("RESULT", "C6", "PASSED or FAILED", True)],
+        [(["BATCH"], "BATCHES", ["BATCH"])]))
+
+
+def with_standing_orders(T):
+    """For a company whose customers want the same thing each week. An order that comes from one names it."""
+    T = put_after(copy.deepcopy(T), "CUSTOMERS", table("STANDING_ORDERS", "SD", "master", "Standing orders: the same thing each week, until the customer says otherwise", ["STANDING"], [
+        ("STANDING", "C6", "Standing order"), ("CUSTOMER", "C10", "Customer"), ("WEEKDAY", "I", "Day they want it: 1 for Monday to 5 for Friday"),
+        ("FROM_DAY", "D", "First day it counts")], [(["CUSTOMER"], "CUSTOMERS", ["CUSTOMER"])]))
+    T = put_after(T, "STANDING_ORDERS", table("STANDING_LINES", "SD", "master", "What a standing order asks for in a usual week", ["STANDING", "LINE"], [
+        ("STANDING", "C6", "Standing order"), ("LINE", "I", "Line"), ("PART", "C40", "Part"), ("QTY", "N15.3", "How many")],
+        [(["STANDING"], "STANDING_ORDERS", ["STANDING"]), (["PART"], "PARTS", ["PART"])]))
+    T["ORDERS"]["cols"].append(base.c("STANDING", "C6", "Standing order it comes from", True))
+    T["ORDERS"]["fks"].append((["STANDING"], "STANDING_ORDERS", ["STANDING"]))
+    return T
+
+
 def ddl(T, name):
     """The SQL that makes one table in SQLite."""
     was, base.T = base.T, T     # the bicycle's function reads the tables from its own module
