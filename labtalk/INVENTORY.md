@@ -45,7 +45,7 @@ GitHub holds no copy of these. The backups on Grimwood were not looked at.
 
 ## Lessons
 
-26 lessons: 22 draft, 3 idea, 1 student ready pending.
+27 lessons: 23 draft, 3 idea, 1 student ready pending.
 
 | Lesson | For | State | Proofs |
 | --- | --- | --- | --- |
@@ -74,6 +74,7 @@ GitHub holds no copy of these. The backups on Grimwood were not looked at.
 | [What Goes Next?](lessons/student/what_goes_next_v0.md) | student | draft | 1 |
 | [What Should We Charge?](lessons/student/what_should_we_charge_v0.md) | student | draft | 1 |
 | [When the World Changes Your Schema](lessons/student/schema_change_real_world_field_types_v0.md) | student | draft | 0 |
+| [Who Holds Up the Boats?](lessons/student/who_holds_up_the_boats_v0.md) | student | draft | 1 |
 | [Whose Turn Is It?](lessons/student/whose_turn_is_it_v0.md) | student | draft | 1 |
 
 ## Labs
@@ -89,7 +90,7 @@ GitHub holds no copy of these. The backups on Grimwood were not looked at.
 ## Other teaching material
 
 - 10 campus buildings: [campus_buildings.yaml](registries/campus_buildings.yaml)
-- 120 proofs, for the engine as well as the lessons: [proofs.d](registries/proofs.d)
+- 121 proofs, for the engine as well as the lessons: [proofs.d](registries/proofs.d)
 - 16 case studies: [docs/cases](../docs/cases)
 - Science and maths needs, field by field: [stem](stem)
 - Moodle connection and learning tool: [lms](lms), [lti](lti)
@@ -104,7 +105,8 @@ GitHub holds no copy of these. The backups on Grimwood were not looked at.
 | --- | --- | --- | --- | --- |
 | [Oregon Rain Forest LLC: company draft](https://claude.ai/artifact/TbmRRCxwEjvHDyNYD5pCXA) | The company plan, which says who the company is and why it was designed that way. | draft the build follows | **Not in GitHub** | 2026-12-26 |
 | [Oregon Rain Forest: real prices against our guesses](https://claude.ai/artifact/6dAZkEPr1bohFWwDiQC7Gh) | Prices found at real sellers, beside the prices we had guessed. | used for the price changes in pull request 962 | **Not in GitHub** | 2026-12-26 |
-| [Oregon Rain Forest drawings](https://claude.ai/artifact/Be4PyYoWmx2X8D6uxcDyGE) | The company and all its tables, drawn. | waiting for pull request 979 | Made from `dottalkpp/data/systems/oregon_rain_forest/diagrams/index.html` (arrives with pull request 979) | 2026-12-26 |
+| [Oregon Rain Forest drawings](https://claude.ai/artifact/Be4PyYoWmx2X8D6uxcDyGE) | The company and all its tables, drawn. | current when made; rebuild after a table is added or renamed | Made from `dottalkpp/data/systems/oregon_rain_forest/diagrams/index.html` | 2026-12-26 |
+| [Oregon Rain Forest on PSAP](https://claude.ai/artifact/BvLjouUyJMuaBrTKxBKLTA) | The boat company's screens in a web page, with models of the boats. | in progress | Made from `dottalkpp/data/systems/oregon_rain_forest/scripts/orf_screens.py` (arrives with branch claude/psap-screens) | 2026-12-26 |
 | [LabTalk prior art, proofs and lessons](https://claude.ai/artifact/BRXhp8mkVjGuFoEoxzv4aJ) | What other people have found about teaching this way, and what it suggests for our lessons. | sources and ideas moved into tables; the write-up is only here | **Not in GitHub** | 2026-12-26 |
 | [Laboratory Campus: where we are, what we have, what we need](https://claude.ai/artifact/MVjXJie4d3HKzNZamsepgn) | The campus review of 2026-12-17 and its next steps. | dated review; the open steps are OI-098 | **Not in GitHub** | 2026-12-26 |
 | [Fix for half-saved transactions in x64base](https://claude.ai/artifact/T2inkGoZyE6Sg7dWBW7fgm) | The plan behind SET TXNABORT. Engine work, listed because the boat company found the fault. | done, merged as pull request 970 | **Not in GitHub** | 2026-12-26 |
@@ -123,12 +125,13 @@ GitHub holds no copy of these. The backups on Grimwood were not looked at.
 | Name | What it is | State | Where | Other copy | Looked at |
 | --- | --- | --- | --- | --- | --- |
 | Oregon Rain Forest sales catalog, PDF and one-file page | The 2026 catalog, ready to print or send. | current when made; rebuild after a price or product change | `pseudo-sap/catalog/` | Made from `dottalkpp/data/systems/oregon_rain_forest/scripts/orf_catalog.py` | 2026-12-26 |
-| Oregon Rain Forest drawings, PDF | The drawings, ready to print. | waiting for pull request 979 | `pseudo-sap/drawings/` | Made from `dottalkpp/data/systems/oregon_rain_forest/scripts/orf_diagrams.py` (arrives with pull request 979) | 2026-12-26 |
+| Oregon Rain Forest drawings, PDF | The drawings, ready to print. | current when made; rebuild after a table is added or renamed | `pseudo-sap/drawings/` | Made from `dottalkpp/data/systems/oregon_rain_forest/scripts/orf_diagrams.py` | 2026-12-26 |
+| Oregon Rain Forest on PSAP, one-file page | The same screens as one file, to open or send. | in progress | `pseudo-sap/screens/` | Made from `dottalkpp/data/systems/oregon_rain_forest/scripts/orf_screens.py` (arrives with branch claude/psap-screens) | 2026-12-26 |
 | The boat company's books, reading copies | BOOKS.md and BOOKS_PLAN.md as they were on 2026-12-25. | older than the repository; read the repository's | `pseudo-sap/books/` | Copy of `dottalkpp/data/systems/oregon_rain_forest/BOOKS.md` | 2026-12-26 |
 | The boat company's people, reading copy | PEOPLE.md as it was on 2026-12-25. | older than the repository; read the repository's | `pseudo-sap/people/` | Copy of `dottalkpp/data/systems/oregon_rain_forest/PEOPLE.md` | 2026-12-26 |
 | Pseudo-SAP app screenshots | Two pictures of the app, the sales orders and the order-to-cash report. | as of 2026-12-25 | `pseudo-sap/order-to-cash-report.png`, `pseudo-sap/sales-orders.png` | Made from `dottalkpp/data/systems/s4style_erp/app` | 2026-12-26 |
 | What Should We Charge?, reading copy | The trailer pricing lesson. | same as the repository's | `lessons/what_should_we_charge_v0.md` | Copy of `labtalk/lessons/student/what_should_we_charge_v0.md` | 2026-12-26 |
-| Who Holds Up the Boats?, reading copy | The late-boats lesson. | waiting for pull request 978 | `lessons/who_holds_up_the_boats_v0.md` | Copy of `labtalk/lessons/student/who_holds_up_the_boats_v0.md` (arrives with pull request 978) | 2026-12-26 |
+| Who Holds Up the Boats?, reading copy | The late-boats lesson. | as of 2026-12-26; read the repository's | `lessons/who_holds_up_the_boats_v0.md` | Copy of `labtalk/lessons/student/who_holds_up_the_boats_v0.md` | 2026-12-26 |
 | Build Boats, Run a Company, reading copy | The learning module that walks a student through the boat company in ten stops. | waiting for pull request 981 | `lessons/build_boats_run_a_company_v0.md` | Copy of `labtalk/lessons/student/build_boats_run_a_company_v0.md` (arrives with pull request 981) | 2026-12-26 |
 | Two test runs from 2026-12-24 | Saved output of the house queue tests and the LMS outbox tests. | kept as evidence; not in the repository | `proofs/` | **Not in GitHub** | 2026-12-26 |
 | New-LanePR guard test, staged run | Saved output of a staged test for thesis T3. | kept as evidence; not in the repository | `t3-staged-tests/` | **Not in GitHub** | 2026-12-26 |

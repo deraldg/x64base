@@ -27,7 +27,7 @@ schema:
   where: "(outside) The link, folder or file. For project_files, a file or folder under the project's shared folder; a folder ends in /."
   copy: "(outside) only = GitHub holds no copy | copy = the original is `source` | build = made from `source`, can be made again | backed_up = also on GitHub, as `source` says"
   source: "(outside, not for `only`) What it is a copy of, or is made from. A path here must exist unless `pending` is set."
-  pending: "The pull request that will bring `source`. Remove it once merged; the check says when."
+  pending: "The pull request (a number) or the branch (its name) that will bring `source`. Remove it once merged; the check says when."
   checked: Date somebody last looked at the thing itself (UTC).
 
 systems:
@@ -61,12 +61,22 @@ outside:
   - id: inventory.page.orf_drawings
     name: Oregon Rain Forest drawings
     what: The company and all its tables, drawn.
-    state: waiting for pull request 979
+    state: current when made; rebuild after a table is added or renamed
     place: claude_page
     where: https://claude.ai/artifact/Be4PyYoWmx2X8D6uxcDyGE
     copy: build
     source: dottalkpp/data/systems/oregon_rain_forest/diagrams/index.html
-    pending: 979
+    checked: 2026-12-26
+
+  - id: inventory.page.orf_screens
+    name: Oregon Rain Forest on PSAP
+    what: The boat company's screens in a web page, with models of the boats.
+    state: in progress
+    place: claude_page
+    where: https://claude.ai/artifact/BvLjouUyJMuaBrTKxBKLTA
+    copy: build
+    source: dottalkpp/data/systems/oregon_rain_forest/scripts/orf_screens.py
+    pending: claude/psap-screens
     checked: 2026-12-26
 
   - id: inventory.page.prior_art
@@ -148,12 +158,22 @@ outside:
   - id: inventory.file.orf_drawings
     name: Oregon Rain Forest drawings, PDF
     what: The drawings, ready to print.
-    state: waiting for pull request 979
+    state: current when made; rebuild after a table is added or renamed
     place: project_files
     where: pseudo-sap/drawings/
     copy: build
     source: dottalkpp/data/systems/oregon_rain_forest/scripts/orf_diagrams.py
-    pending: 979
+    checked: 2026-12-26
+
+  - id: inventory.file.orf_screens
+    name: Oregon Rain Forest on PSAP, one-file page
+    what: The same screens as one file, to open or send.
+    state: in progress
+    place: project_files
+    where: pseudo-sap/screens/
+    copy: build
+    source: dottalkpp/data/systems/oregon_rain_forest/scripts/orf_screens.py
+    pending: claude/psap-screens
     checked: 2026-12-26
 
   - id: inventory.file.orf_books
@@ -199,12 +219,11 @@ outside:
   - id: inventory.file.lesson_late_boats
     name: Who Holds Up the Boats?, reading copy
     what: The late-boats lesson.
-    state: waiting for pull request 978
+    state: as of 2026-12-26; read the repository's
     place: project_files
     where: lessons/who_holds_up_the_boats_v0.md
     copy: copy
     source: labtalk/lessons/student/who_holds_up_the_boats_v0.md
-    pending: 978
     checked: 2026-12-26
 
   - id: inventory.file.module_boats

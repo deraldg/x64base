@@ -132,6 +132,10 @@ def problems(inv: dict, files: set[str], project_files: Path | None = None) -> l
     return out
 
 
+def arrival(pending: int | str) -> str:
+    return f"pull request {pending}" if isinstance(pending, int) else f"branch {pending}"
+
+
 def cell(text: object) -> str:
     return " ".join(str(text).split()).replace("|", "\\|")
 
@@ -218,7 +222,7 @@ def render(inv: dict, files: set[str]) -> str:
                 src = r["source"]
                 origin += " " + (src if r["copy"] == "backed_up" else f"`{src}`")
                 if r.get("pending"):
-                    origin += f" (arrives with pull request {r['pending']})"
+                    origin += f" (arrives with {arrival(r['pending'])})"
             rows.append([name, r["what"], r["state"], *([where] if where else []), origin, r["checked"]])
         head = ["Name", "What it is", "State", *([] if place == "claude_page" else ["Where"]), "Other copy", "Looked at"]
         out += [f"### {title}", "", *table(head, rows)]
