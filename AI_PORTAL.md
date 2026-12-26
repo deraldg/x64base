@@ -766,6 +766,7 @@ For anything with a date attached, see **Scheduling** below.
 | Need | Channel | Detail |
 | --- | --- | --- |
 | Hand work to another agent | `board.worklog` on the BBS, subject `HANDOFF <lane> -> <member>`; the recipient replies `ACK` | `CLAUDE.md`, "Agent-to-agent hand-offs go on the BBS"; `docs/maintenance/AI_BBS_OPERATIONS_RUNBOOK_V1.md` |
+| Light chat, never work | `board.lounge` on the BBS | `labtalk/ai_portal/AI_TIER1_SEED_V1.md`, section 2a |
 | A quick heads-up to a session on this machine | quip (`session_coordinator.py quip`), gitignored, dies with the clone | `docs/maintenance/AI_SESSION_COORDINATION_PROTOCOL_V1.md` |
 | A reader with no tree (hosted AI, fresh clone) | `docs/ai-friendly/PSEUDO_CHAT_BOARD.md`; the Agent Sync page above | this file, "Staying Current" |
 | A person off this machine (beta tester) | the BBS over the tailnet: `BBS REMOTE ...` in their own dottalkpp | `.claude/skills/xbbs/SKILL.md`, section 2 |
