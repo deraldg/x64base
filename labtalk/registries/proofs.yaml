@@ -1594,13 +1594,16 @@ proofs:
   item_id: tools/registries/prior_art.py
   return_code: 0
   related:
+  - labtalk/proofs/runs/20261226_prior_art_tables_cloud.txt
   - dottalkpp/data/scripts/metadata/SYSPA_SEED_v1.dts
   - docs/datadict/PRIOR_ART_TABLES_V1.md
   - labtalk/registries/tests/test_prior_art.py
   notes: 'Linux cloud container, 2026-12-24, engine built from development 57c1863a. Three tables imported
     from their CSVs and read back equal through SQLSEL; a changed CSV made the check fail, as it should;
-    both documented joins ran. NOT covered: Windows. The proof is about the tables. It does not say that
-    the sources are well chosen or that their findings hold.'
+    both documented joins ran. Windows: the owner ran rebuild and check on Grimwood on 2026-12-24 and
+    they matched. Rebuilt on Linux 2026-12-26 with 44 sources, 18 ideas and 57 links; that size was NOT
+    run on Windows. The proof is about the tables. It does not say that the sources are well chosen or
+    that their findings hold.'
 - id: proof.lesson.build_boats_run_a_company
   label: Every command in the boat company module does what its page says, in Python and in DotTalk++
   state: runtime_observed
@@ -2000,6 +2003,21 @@ proofs:
   notes: 'Linux cloud container, Python 3.13, 2026-12-24: test_queue_core 14, test_pr_queue 23, test_dev_queue
     19, all passed. The tests use stand-in data. NOT covered: reading GitHub, rebuilding the x64 ledger
     tables with the engine, and PR batches (pr_batch.py). Not run on Windows for this row.'
+- id: proof.queue.findings_reach_an_owner
+  label: A reported problem with no queue number or no owner is flagged at the next daily check
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261226_queue_findings_check_cloud.txt
+  item_id: tools/reports/check_codex_tracker.py
+  return_code: 0
+  related:
+  - tools/reports/tests/test_check_codex_tracker.py
+  - docs/maintenance/CODEX_DAILY_TRACKER_TAKEOVER_RUNBOOK_V1.md
+  notes: 'Linux cloud container, Python 3.13, 2026-12-26: test_check_codex_tracker, 25 passed on stand-in
+    posts. It would be false if a finding with no number passed as OK. With that rule removed on purpose
+    the test went red. Real use on Windows, read from the check''s own history: on 2026-12-24 and 2026-12-25
+    it flagged one finding each day that had no number; on 2026-12-26 it had nothing to flag. NOT covered:
+    whether a flagged problem gets fixed, how those two left the list, and whether the email arrived.
+    Findings are reported by Codex (OpenAI).'
 - id: proof.queue.lease_extremes_staged
   label: 'Staged: a dead holder and a dead waiter do not block the line, and a late holder can still commit'
   state: runtime_observed
@@ -2031,6 +2049,21 @@ proofs:
     No LMS was contacted. Also observed: when the receiver accepts a message and its answer is lost, the
     retry delivers the message a second time (at-least-once delivery), so the receiver must recognize
     the correlation id. Needs Python 3.11 or newer (datetime.UTC).'
+- id: proof.queue.pr_batch_join
+  label: Ready pull requests are joined into one, and each one left out gets a reason
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261226_queue_pr_batch_cloud.txt
+  item_id: tools/git/pr_batch.py
+  return_code: 0
+  related:
+  - tools/git/test_pr_batch.py
+  - docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md
+  notes: 'Linux cloud container, Python 3.13, 2026-12-26: test_pr_batch, 22 passed, with real git in throwaway
+    repositories. It would be false if a clash or a pull request whose dependency was left out still rode.
+    With that second rule removed on purpose the test went red. Real use, counted from git: 18 batches
+    carried 61 pull requests between 2026-12-23 and 2026-12-26, and 120 other merges in that time were
+    made one at a time. NOT covered: GitHub itself, Windows, builds or minutes saved, and how often a
+    batch failed.'
 - id: proof.queue.pr_history_coverage
   label: The PR queue history judged 29 of 570 merges; 541 were never seen open
   state: runtime_observed
@@ -2058,6 +2091,22 @@ proofs:
     Limits: a pull request''s text is read as it is now; the site line and the site conch are not judged.
     Not run on Windows, and the ledger on Grimwood is not filled in until .\PR-Queue.ps1 -Mode judge is
     run there.'
+- id: proof.queue.same_second_run_ids
+  label: Three queue runs in the same second get three ids, and a departure is counted once
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261226_queue_run_ids_cloud.txt
+  item_id: tools/git/queue_core.py
+  return_code: 0
+  related:
+  - tools/git/dev_queue.py
+  - tools/git/pr_queue.py
+  - tools/git/test_dev_queue.py
+  notes: 'Linux cloud container, Python 3.13, 2026-12-26: test_dev_queue, 19 passed. It would be false
+    if two runs shared an id. With the guard removed on purpose the test went red: one id for three runs.
+    The later run moves its time on by a second, so its stamp can be a second or more ahead of the clock.
+    NOT covered: Windows, two programs running at once (the ledger takes a lock file, which this test
+    does not contest), and the original double count, whose rows were not found again. On Grimwood on
+    2026-12-26 the live log held 31 runs and no shared id, but no two of them fell in the same second.'
 - id: proof.selfdoc.comments_workflow_exists
   label: Comments to HELP workflow exists
   state: source_defined

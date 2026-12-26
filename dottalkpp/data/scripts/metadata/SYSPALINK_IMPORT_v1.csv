@@ -1,26 +1,53 @@
 IDEA_ID,REF_KIND,REF_ID,ROLE,WHY
+idea.a_report_is_not_an_assignment,proof,proof.queue.findings_reach_an_owner,shows,A finding with no number or no owner is flagged every morning
+idea.a_report_is_not_an_assignment,source,src.sadowski2018,context,A dashboard outside the usual work saw little use
+idea.a_report_is_not_an_assignment,source,src.distefano2019,contrary,"Issues from a nightly list were assigned to people, and almost none were fixed"
 idea.a_test_that_cannot_fail,proof,proof.owner_dogfood_caught_cross_slot_leak,shows,The owner's own use found what seven green phases missed
 idea.a_test_that_cannot_fail,source,src.sqlite_testing,method,A bug is not fixed until a test shows it
 idea.available_is_not_adopted,proof,proof.governance.availability_is_not_adoption,shows,The house ruling
+idea.build_it_to_learn_it,proof,proof.lesson.build_boats_run_a_company,shows,Its commands do what the page says; it does not show learning
+idea.build_it_to_learn_it,source,src.papert1991,teaching,Learning by making something others will see
+idea.build_it_to_learn_it,source,src.hmelosilver2007,teaching,Building works when support is built in
+idea.build_it_to_learn_it,source,src.alfieri2011,teaching,"Discovery with help did better, without help worse"
+idea.build_it_to_learn_it,source,src.clark2012,contrary,Beginners learn more from full guidance
 idea.commit_crash_recover,proof,proof.wal.dbf_record,shows,"Three phases: write, crash, recover"
 idea.commit_crash_recover,source,src.sqlite_testing,method,SQLite simulates crashes to test recovery
 idea.commit_crash_recover,source,src.sinha2021,teaching,Meet the lost edit before the explanation
 idea.commit_crash_recover,source,src.sentance2019,teaching,Predict before running
+idea.commit_crash_recover,source,src.alfieri2011,contrary,Meeting a problem without help did worse than being taught
 idea.did_it_arrive,proof,proof.queue.outbox_delivery,shows,"The outbox tests: receipt, retry, reclaim"
 idea.did_it_arrive,source,src.richardson_outbox,method,Names the same repeat-send case
 idea.documented_not_honoured,proof,proof.lmdb.mapsize_override_on_attach,shows,The setting was ignored: 32 MiB grew to 1 GiB
 idea.documented_not_honoured,proof,proof.lmdb.mapsize_override_replication_sysfunc,shows,The same fault on a second table
 idea.documented_not_honoured,proof,proof.lmdb.mapsize_ladder_honoured_after_fix,shows,After the fix it held at 32 MiB
 idea.documented_not_honoured,source,src.sqlite_testing,method,A fix needs a test that shows the bug
+idea.explained_is_not_correct,proof,proof.evidence.inference_dressed_as_measurement,shows,"Four right measurements, four wrong conclusions, each well explained"
+idea.explained_is_not_correct,source,src.bansal2021,context,Explanations raised acceptance of right and wrong advice alike
+idea.explained_is_not_correct,source,src.miller2018,context,"People want one or two causes, so a neat cause satisfies"
+idea.explained_is_not_correct,source,src.kulesza2013,contrary,Fuller explanations did help people understand the system
+idea.how_sure_are_you,source,src.panko2000,context,Builders guessed 10%; 86% had made an error
+idea.how_sure_are_you,source,src.panko2015,context,One person catches fewer errors than three
+idea.how_sure_are_you,source,src.ko2011,context,Wrong values are accepted more often than right ones are doubted
 idea.merge_many_at_once,source,src.bors,method,Test the merged result before the main branch moves
 idea.merge_many_at_once,source,src.github_merge_queue,method,Merge groups
 idea.merge_many_at_once,source,src.ananthanarayanan2019,context,Why changes that pass alone clash together
+idea.merge_many_at_once,proof,proof.queue.pr_batch_join,shows,"What rides, what is left out, and 61 pull requests in 18 batches"
+idea.merge_many_at_once,source,src.beheshtian2021,contrary,A batch stops paying when many changes fail: about 40% in this study
 idea.no_result_is_not_negative,proof,proof.lmdb.mapsize_override_on_attach,shows,Its method note records two broken probes
 idea.no_result_is_not_negative,source,src.pimentel2019,context,Most notebooks failed before they measured anything
+idea.one_id_two_runs,proof,proof.queue.same_second_run_ids,shows,Three runs in one second get three ids
+idea.one_id_two_runs,source,src.rfc9562,method,"Allows moving the timestamp ahead, as run_stamp does"
+idea.one_id_two_runs,source,src.helland2009,context,What a unique id buys: a repeat is recognized
+idea.one_page_doc_code_run,source,src.knuth1984,method,Literate programming: the program as an explanation
+idea.one_page_doc_code_run,source,src.tufino2024,teaching,Students took to notebooks; learning was not compared
+idea.one_page_doc_code_run,source,src.pimentel2019,contrary,Keeping them on one page is not enough: most notebooks failed to rerun
+idea.one_page_doc_code_run,proof,proof.lesson.build_boats_run_a_company,shows,A program reruns the page and compares every printed line
 idea.the_log_only_knows,proof,proof.queue.pr_history_coverage,shows,The queue ledger saw 29 of 570 merges
 idea.two_engines_one_question,proof,proof.sqlsel.select_statement_matches_sqlite,shows,SQLSEL answers match SQLite
 idea.two_engines_one_question,source,src.sqlite_testing,method,SQLite compares answers with four other engines
 idea.two_engines_one_question,source,src.taipalus2019,context,Logical errors persist most
+idea.two_engines_one_question,source,src.sorva2013,teaching,"Teach the machine behind the code on purpose: the cursor, and the set"
+idea.two_engines_one_question,source,src.guzdial2019,contrary,Knowing the machine may not at once help people write code
 idea.wait_in_line,proof,proof.queue.conch_lease,shows,The conch has a waiting line; the build key uses the same one
 idea.wait_in_line,source,src.gray1989,method,Leases
 idea.what_goes_next,proof,proof.queue.dependency_order,shows,Order and cycle tests

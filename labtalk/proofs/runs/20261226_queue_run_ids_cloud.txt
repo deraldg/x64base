@@ -1,0 +1,50 @@
+Queue run ids: two runs in the same second (stand-in data; no GitHub, no x64 engine)
+Date (UTC): 2026-12-26T14:57:53Z
+Platform: cloud container, Linux 6.18.44-fc-v5705, Python 3.13.18
+Tree: deraldg/x64base development @ 2d2c8972
+
+== python3 -B tools/git/test_dev_queue.py -v
+test_codex_gets_small_no_deadline_only (__main__.Agent.test_codex_gets_small_no_deadline_only) ... ok
+test_departures_and_in_order (__main__.LedgerRows.test_departures_and_in_order) ... ok
+test_record_twice (__main__.LedgerRows.test_record_twice) ... ok
+test_same_second_runs_get_their_own_id (__main__.LedgerRows.test_same_second_runs_get_their_own_id) ... ok
+test_good_and_bad (__main__.Lint.test_good_and_bad) ... ok
+test_cycle_blocked_after_the_rest (__main__.Order.test_cycle_blocked_after_the_rest) ... ok
+test_dependency_waits_and_goes_first (__main__.Order.test_dependency_waits_and_goes_first) ... ok
+test_done_dependency_frees_dropped_blocks (__main__.Order.test_done_dependency_frees_dropped_blocks) ... ok
+test_lane_dependency_waits_for_every_live_item_of_the_lane (__main__.Order.test_lane_dependency_waits_for_every_live_item_of_the_lane) ... ok
+test_open_item_dependency (__main__.Order.test_open_item_dependency) ... ok
+test_open_items (__main__.Order.test_open_items) ... ok
+test_pr_dependency (__main__.Order.test_pr_dependency) ... ok
+test_priority_then_age_then_id (__main__.Order.test_priority_then_age_then_id) ... ok
+test_states (__main__.Order.test_states) ... ok
+test_apply_links (__main__.PrLinks.test_apply_links) ... ok
+test_declared_items (__main__.PrLinks.test_declared_items) ... ok
+test_csv_and_open_items (__main__.Sources.test_csv_and_open_items) ... ok
+test_repo_queue_lints_clean (__main__.Sources.test_repo_queue_lints_clean) ... ok
+test_site_impact_and_unquoted_comma (__main__.Sources.test_site_impact_and_unquoted_comma) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 0.038s
+
+OK
+return code: 0
+
+== The guard removed on purpose, in a scratch copy: run_stamp accepts any id ('if rid not in taken' -> 'if True')
+== python3 -B tools/git/test_dev_queue.py
+...F...............
+======================================================================
+FAIL: test_same_second_runs_get_their_own_id (__main__.LedgerRows.test_same_second_runs_get_their_own_id)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/git/test_dev_queue.py", line 226, in test_same_second_runs_get_their_own_id
+    self.assertEqual(len({r1["RUN_ID"], r2["RUN_ID"], r3["RUN_ID"]}), 3)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 3
+
+----------------------------------------------------------------------
+Ran 19 tests in 0.031s
+
+FAILED (failures=1)
+return code: 1
+

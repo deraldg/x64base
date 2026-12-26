@@ -1,0 +1,78 @@
+The findings check: every reported problem has a number and an owner, or is flagged (stand-in posts and queue)
+Date (UTC): 2026-12-26T14:58:21Z
+Platform: cloud container, Linux 6.18.44-fc-v5705, Python 3.13.18
+Tree: deraldg/x64base development @ 2d2c8972
+
+== python3 -B tools/reports/tests/test_check_codex_tracker.py -v
+test_count_missing_or_short (__main__.Findings.test_count_missing_or_short) ... ok
+test_each_gap_is_flagged (__main__.Findings.test_each_gap_is_flagged) ... ok
+test_finding_that_says_tracker_is_not_the_summary (__main__.Findings.test_finding_that_says_tracker_is_not_the_summary) ... ok
+test_other_members_and_days_are_not_findings (__main__.Findings.test_other_members_and_days_are_not_findings) ... ok
+test_queued_and_owned_is_ok (__main__.Findings.test_queued_and_owned_is_ok) ... ok
+test_second_set_replaces_first (__main__.Findings.test_second_set_replaces_first) ... ok
+test_unreadable_queue_is_said (__main__.Findings.test_unreadable_queue_is_said) ... ok
+test_email_only_on_problem (__main__.Notify.test_email_only_on_problem) ... ok
+test_note_carries_raw_post_and_flags (__main__.Notify.test_note_carries_raw_post_and_flags) ... ok
+test_nothing (__main__.Parse.test_nothing) ... ok
+test_wire_style (__main__.Parse.test_wire_style) ... ok
+test_words_and_digits (__main__.Parse.test_words_and_digits) ... ok
+test_none (__main__.Pick.test_none) ... ok
+test_today_codex_tracker_only (__main__.Pick.test_today_codex_tracker_only) ... ok
+test_real_38_parses (__main__.Real.test_real_38_parses) ... ok
+test_real_38_picked_over_lane_notes (__main__.Real.test_real_38_picked_over_lane_notes) ... ok
+test_audit_mismatch (__main__.Run.test_audit_mismatch) ... ok
+test_ctest_drop_and_new_failures (__main__.Run.test_ctest_drop_and_new_failures) ... ok
+test_missing (__main__.Run.test_missing) ... ok
+test_missing_lists_what_it_saw (__main__.Run.test_missing_lists_what_it_saw) ... ok
+test_newer_bbs_audit_beats_weekly_row (__main__.Run.test_newer_bbs_audit_beats_weekly_row) ... ok
+test_ok_when_audit_matches (__main__.Run.test_ok_when_audit_matches) ... ok
+test_read_error (__main__.Run.test_read_error) ... ok
+test_same_day_rerun_is_not_history (__main__.Run.test_same_day_rerun_is_not_history) ... ok
+test_stale_after_three_reports (__main__.Run.test_stale_after_three_reports) ... ok
+
+----------------------------------------------------------------------
+Ran 25 tests in 0.191s
+
+OK
+return code: 0
+
+== One rule removed on purpose, in a scratch copy: a finding with no number is no longer flagged
+== python3 -B tools/reports/tests/test_check_codex_tracker.py
+.F.......................
+======================================================================
+FAIL: test_each_gap_is_flagged (__main__.Findings.test_each_gap_is_flagged)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/reports/tests/test_check_codex_tracker.py", line 208, in test_each_gap_is_flagged
+    self.assertEqual(self.kinds(r), ["UNQUEUED", "UNASSIGNED", "CLOSED_DQ", "UNKNOWN_DQ",
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                     "UNQUEUED"])
+                                     ^^^^^^^^^^^^
+AssertionError: Lists differ: ['UNASSIGNED', 'CLOSED_DQ', 'UNKNOWN_DQ'] != ['UNQUEUED', 'UNASSIGNED', 'CLOSED_DQ', 'UNKNOWN_DQ', 'UNQUEUED']
+
+First differing element 0:
+'UNASSIGNED'
+'UNQUEUED'
+
+Second list contains 2 additional elements.
+First extra element 3:
+'UNKNOWN_DQ'
+
+- ['UNASSIGNED', 'CLOSED_DQ', 'UNKNOWN_DQ']
++ ['UNQUEUED', 'UNASSIGNED', 'CLOSED_DQ', 'UNKNOWN_DQ', 'UNQUEUED']
+?  ++++++++++++                                       ++++++++++++
+
+
+----------------------------------------------------------------------
+Ran 25 tests in 0.212s
+
+FAILED (failures=1)
+return code: 1
+
+== Real use: the three daily checks since findings are posted one by one
+Read 2026-12-26 on Grimwood (Windows) from docs/reports/daily/codex_tracker_check_history.jsonl
+(not tracked in git). The finding texts are left out here.
+2026-12-24 06:30 PT  ATTENTION  5 findings: DQ-0249, DQ-0296, DQ-0297, DQ-0298 (all owned); post 1020 has no number -> UNQUEUED
+2026-12-25 06:30 PT  ATTENTION  2 findings: DQ-0296 (owned); post 1209 has no number -> UNQUEUED
+2026-12-26 06:30 PT  OK         1 finding:  DQ-0296 (owned)
+How the two flagged findings left the list was not looked into.
