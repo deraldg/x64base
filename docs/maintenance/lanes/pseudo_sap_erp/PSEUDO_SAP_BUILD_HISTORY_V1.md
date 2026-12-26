@@ -433,7 +433,31 @@ pay slip changed: only the journal and its accounts did. **Not yet run on Window
 **Credit.** Claude (Anthropic) in both threads: the books thread listed the gaps and named the accounts, and the design thread wrote the
 entries and checks and looked up the due dates. Derald asked for the books.
 
-## 17. What it costs to have a shop (2026-12-25, branch `claude/orf-books-shop-costs`)
+## 17. The sales catalog (2026-12-25, branch `claude/orf-catalog`)
+
+**Asked.** "I want a sales catalog with images of our products", built so it can be reproduced "like our website and manual".
+
+**Decided.**
+- *Same shape as the manual.* A manifest (`catalog/catalog.yaml`), a builder (`orf_catalog.py`), a page in HTML, a PDF
+  printed by Chromium, and a `--check` that says when it is out of date. The manual goes through Markdown and pandoc; a catalog page
+  is a layout, so this one is written straight to HTML.
+- *The catalog holds no facts.* Names, weights, parts, prices and what fits what are read from `orf_company.py`. A promise
+  such as "foot brace" is tied to a part number, and the build stops if that part is not in the boat's BOM.
+- *Pictures are drawn by a script.* Photos would have shown somebody else's boats, and a picture generator would not draw the same
+  boat twice. So each product is a 3D model in Python, and a small renderer gives it sun, shadow and water.
+- *The planned boats are in it.* The jet sled is marked "Coming next" and the wooden boats "Built to order", at planned prices. The sled's is $24,000,
+  from the same look at real sellers as section 15; the plan had said $18,000.
+
+**Went wrong.** The first water was so rough that it looked like stone, and the sun stood behind the boats. The water also showed
+inside the hulls, because a boat sits lower than the lake around it. The first oar set had two oars; the data says two and a spare.
+
+**Tested (Linux).** All 22 pictures were drawn twice and came out the same, byte for byte. The page was built twice, the same. No text
+runs off any of the 14 pages. Five deliberate mistakes were each caught: a changed price, a part taken out of a BOM, a priced item
+missing from the catalog, a changed model, and an edited picture. Not yet run on Windows.
+
+**Who did what.** Claude (Opus 5.6) wrote the words, the models, the renderer and the builder.
+
+## 18. What it costs to have a shop (2026-12-25, branch `claude/orf-books-shop-costs`)
 
 **Asked.** "we need the books". This is the second table of `BOOKS_PLAN.md`: costs that every real shop has and ours left out.
 **Decided.** All the numbers are estimates with no source, made by the books thread. The design thread added the list of machines and the loan's

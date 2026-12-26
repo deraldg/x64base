@@ -401,6 +401,20 @@ sitting under the BBS.
   steward of record on a lane is the deployment named, and attribution (AIF-050/075) is only
   truthful if ids do not blur across deployments. Observed trigger: a second Claude session
   read "assigned to member.ai.claude.cowork" and inferred "me."
+- **Orchestrator** -- the AI that works beside the owner across the whole project: assistant
+  (answers, drafts, does the work asked), organizer (keeps the queues, the board and the memory in
+  order) and orchestrator (splits the work, hands it out, brings it back together). Claude holds
+  the role now; ChatGPT held it before (owner 2026-12-25). It is a seat, not a permission: it adds
+  no right to approve, merge or publish. A steward drives one lane; the Orchestrator works across
+  lanes. Not the software sense (a script that runs other scripts, as in "redoc orchestrator").
+  Entry added 2026-12-25. Home: `docs/ai-friendly/AI_ROLES_TAXONOMY_V1.md`.
+- **Architect, Designer, Owner, Maintainer** -- the four roles Derald Grimwood holds: decides the
+  structure, shapes how it looks and works, has the final say, and keeps it running (owner
+  2026-12-25). `MAINTAINER` in the identity catalog is the permission role that goes with them.
+  Entry added 2026-12-25. Home: `docs/ai-friendly/AI_ROLES_TAXONOMY_V1.md`.
+- **Casa mia, regole mie** -- the motto of the whole system (Italian, the main form;
+  Spanish "Mi casa, mis reglas"; English "My house, my rules"; owner 2026-12-25). Not the documentation run's motto, "normalize -- smooth -- improve", which stays.
+  Entry added 2026-12-25. Home: `docs/ai-friendly/AI_ROLES_TAXONOMY_V1.md`.
 - **the four communication axes** -- every exchange is one of ai<->ai, human<->human,
   ai<->human, human<->ai, and all four ride the same attributed substrate (BBS Lane 1) plus the
   pseudo-chat lanes. Worked examples this session: the owner posted an assignment to the board

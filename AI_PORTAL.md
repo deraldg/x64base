@@ -610,7 +610,7 @@ drifting apart.
 
 ## Ownership and Authorship — the Record Must Tell the Truth (AIF-050)
 
-Git and habit collapse three roles into one name. This project keeps them distinct,
+Git and habit collapse several roles into one name. This project keeps them distinct,
 because conflating them hides who actually did the work:
 
 - **Owner / authority** — the maintainer (Derald Grimwood). Final say, authorization,
@@ -626,6 +626,10 @@ because conflating them hides who actually did the work:
 - **Assigned member / steward** — the member responsible for a lane's work, named on the
   lane. A steward drives the lane **under the owner's authorization**; the assignment is
   not a transfer of ownership.
+- **Orchestrator** -- the AI that assists the owner across all lanes: assistant, organizer and
+  orchestrator. Claude holds the role now; ChatGPT held it before. The owner is also the
+  project's architect, designer and maintainer. The Orchestrator role carries no authority of
+  its own. Both sets of roles: [`docs/ai-friendly/AI_ROLES_TAXONOMY_V1.md`](docs/ai-friendly/AI_ROLES_TAXONOMY_V1.md).
 
 Rule: **owner ≠ author; committer ≠ contributor.** Record who did the work as first-class
 data; record the owner's name only where it is load-bearing (authorization, ownership,

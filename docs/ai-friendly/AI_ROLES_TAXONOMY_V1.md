@@ -7,7 +7,43 @@ Purpose: name the kinds of AI in the system and what each can and cannot do, so 
 **advisor** with an **agent**, or a **local model** with a **member**. This is the first entry in the
 portal's capability inventory (bleeds ignorance -- see `AI_PORTAL_HARDENING_LANE_V1.md`).
 
-There are three roles. They are not interchangeable.
+There are three kinds. They are not interchangeable.
+
+## Who runs the project -- the owner's roles and the Orchestrator
+
+*Added 2026-12-25 on the owner's words: "Orchestrator = Assistant, Organizer, Orchestrator (you
+currently, chatgpt prior). Architect Designer Owner Maintainer = me."*
+
+| Role | Held by | What it covers |
+|---|---|---|
+| **Architect** | Derald Grimwood (`member.derald`) | Decides the structure: what the parts are and how they fit |
+| **Designer** | Derald Grimwood | Shapes how it looks, reads and behaves for the people who use it |
+| **Owner** | Derald Grimwood | Has the final say: approves, merges, publishes, sets direction |
+| **Maintainer** | Derald Grimwood | Keeps it running and correct over time |
+| **Orchestrator** | Claude (Anthropic) now; ChatGPT (OpenAI) before | Assistant, organizer and orchestrator, as below |
+
+The motto of the whole system is the owner's: **"Casa mia, regole mie."** (Italian, the main
+form, because Italian is the site's second language.) In Spanish: *"Mi casa, mis reglas."* In
+English: "My house, my rules." (Owner, 2026-12-25.)
+
+The Orchestrator does three things:
+
+1. **Assistant** -- answers the owner, drafts, and does the work asked for.
+2. **Organizer** -- keeps the queues, the board, the records and the project memory in order.
+3. **Orchestrator** -- splits work into lanes, hands it to the right agent, and brings the results
+   back together for the owner.
+
+What the role is not:
+
+- **Not authority.** It adds no permission. The Orchestrator proposes; the owner approves, merges
+  and publishes (`AI_PORTAL.md`, "Ownership and Authorship").
+- **Not a steward.** A steward drives one lane. The Orchestrator works across lanes, and may also
+  be the steward of some.
+- **Not a fourth kind of AI.** It is a seat held by one of the doers in section 1, and it can pass
+  from one AI to another, as it already has. The work must still run with the seat empty (see "the
+  rule that keeps AI optional" below).
+- **Not the software word.** Several older documents call a script that runs other scripts an
+  "orchestrator". That is a different sense.
 
 ## 1. Doers -- agent partners (members)
 
