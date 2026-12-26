@@ -1,0 +1,16 @@
+id: proof.queue.same_second_run_ids
+label: Three queue runs in the same second get three ids, and a departure is counted once
+state: runtime_observed
+source: labtalk/proofs/runs/20261226_queue_run_ids_cloud.txt
+item_id: tools/git/queue_core.py
+return_code: 0
+related:
+- tools/git/dev_queue.py
+- tools/git/pr_queue.py
+- tools/git/test_dev_queue.py
+notes: 'Linux cloud container, Python 3.13, 2026-12-26: test_dev_queue, 19 passed. It would be false if
+  two runs shared an id. With the guard removed on purpose the test went red: one id for three runs. The
+  later run moves its time on by a second, so its stamp can be a second or more ahead of the clock.
+  NOT covered: Windows, two programs running at once (the ledger takes a lock file, which this test does
+  not contest), and the original double count, whose rows were not found again. On Grimwood on 2026-12-26
+  the live log held 31 runs and no shared id, but no two of them fell in the same second.'

@@ -77,7 +77,7 @@ STATE says where the idea is, not how good the lesson is. The lesson's own state
 
 ROLE: `shows` (a house proof of the behavior), `method` (where the technique comes from), `teaching`
 (evidence about how people learn), `context` (why the problem matters) and `contrary` (it points the
-other way). `contrary` has no rows yet, which means nobody has gone looking.
+other way). An idea with no `contrary` row has not been shown to be safe: most were not searched for one.
 
 A registered lesson must already cite every proof linked here, or `lint` fails. The lesson record
 stays the authority.
@@ -91,6 +91,10 @@ Open the tables (from the data folder, after a rebuild):
     USE SYSPALINK
     SELECT 1
     USE SYSPASRC
+
+What points the other way:
+
+    SQLSEL SELECT IDEA_ID, REF_ID, WHY FROM SYSPALINK WHERE ROLE = 'contrary'
 
 What stands behind one lesson:
 
@@ -109,5 +113,7 @@ REF_ID is as wide as `SYSPROOF.PKEY`, so where the portal tables are loaded
   the research agenda asks for.
 - A house proof shows what the software did. An outside study shows what others found. Neither shows
   that a learner learned something here. No row records learner evidence, because there is none yet.
-- Four bibliography areas are still open: constructionism (one source found, not read), literate
-  programming and notebooks as teaching tools, explainable systems, and end-user programming.
+- Constructionism, literate programming and notebooks, explainable systems, and end-user programming
+  have a first set of sources since 2026-12-26. It is a start, not a survey: most of those rows are
+  `summary`, which here means Claude asked a small model questions about the text and did not read the
+  text itself. Open the paper before quoting it.

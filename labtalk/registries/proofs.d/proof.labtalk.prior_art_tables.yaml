@@ -5,10 +5,12 @@ source: labtalk/proofs/runs/20261224_prior_art_tables_cloud.txt
 item_id: tools/registries/prior_art.py
 return_code: 0
 related:
+- labtalk/proofs/runs/20261226_prior_art_tables_cloud.txt
 - dottalkpp/data/scripts/metadata/SYSPA_SEED_v1.dts
 - docs/datadict/PRIOR_ART_TABLES_V1.md
 - labtalk/registries/tests/test_prior_art.py
 notes: 'Linux cloud container, 2026-12-24, engine built from development 57c1863a. Three tables imported
   from their CSVs and read back equal through SQLSEL; a changed CSV made the check fail, as it should; both
-  documented joins ran. NOT covered: Windows. The proof is about the tables. It does not say that the
+  documented joins ran. Windows: the owner ran rebuild and check on Grimwood on 2026-12-24 and they matched.
+  Rebuilt on Linux 2026-12-26 with 44 sources, 18 ideas and 57 links; that size was NOT run on Windows. The proof is about the tables. It does not say that the
   sources are well chosen or that their findings hold.'

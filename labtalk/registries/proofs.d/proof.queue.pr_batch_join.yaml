@@ -1,0 +1,14 @@
+id: proof.queue.pr_batch_join
+label: Ready pull requests are joined into one, and each one left out gets a reason
+state: runtime_observed
+source: labtalk/proofs/runs/20261226_queue_pr_batch_cloud.txt
+item_id: tools/git/pr_batch.py
+return_code: 0
+related:
+- tools/git/test_pr_batch.py
+- docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md
+notes: 'Linux cloud container, Python 3.13, 2026-12-26: test_pr_batch, 22 passed, with real git in throwaway
+  repositories. It would be false if a clash or a pull request whose dependency was left out still rode. With
+  that second rule removed on purpose the test went red. Real use, counted from git: 18 batches carried 61
+  pull requests between 2026-12-23 and 2026-12-26, and 120 other merges in that time were made one at a time.
+  NOT covered: GitHub itself, Windows, builds or minutes saved, and how often a batch failed.'

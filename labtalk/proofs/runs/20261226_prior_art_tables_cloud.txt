@@ -1,0 +1,27 @@
+Prior-art tables after round two, built and read back
+Date (UTC): 2026-12-26T15:00:06Z
+Platform: cloud container, Linux, Python 3.13.18; engine built from development 2d2c8972 (target dottalkpp only)
+
+== prior_art.py rebuild
+prior_art: 44 sources, 18 ideas, 57 links
+prior_art: not read: src.duboulay1981
+prior_art: sources no idea uses yet: 14
+prior_art: ideas with no house proof: idea.how_sure_are_you
+prior_art: rebuild: SYSPASRC 44 rows, SYSPAIDEA 18 rows, SYSPALINK 57 rows
+return code: 0
+== prior_art.py check
+prior_art: 44 sources, 18 ideas, 57 links
+prior_art: not read: src.duboulay1981
+prior_art: sources no idea uses yet: 14
+prior_art: ideas with no house proof: idea.how_sure_are_you
+prior_art: tables match the CSVs
+return code: 0
+== what points the other way (query in PRIOR_ART_TABLES_V1.md)
+idea.a_report_is_not_an_assignment | src.distefano2019 | Issues from a nightly list were assigned to people, and almost none were fixed
+idea.build_it_to_learn_it | src.clark2012 | Beginners learn more from full guidance
+idea.commit_crash_recover | src.alfieri2011 | Meeting a problem without help did worse than being taught
+idea.explained_is_not_correct | src.kulesza2013 | Fuller explanations did help people understand the system
+idea.merge_many_at_once | src.beheshtian2021 | A batch stops paying when many changes fail: about 40% in this study
+idea.one_page_doc_code_run | src.pimentel2019 | Keeping them on one page is not enough: most notebooks failed to rerun
+idea.two_engines_one_question | src.guzdial2019 | Knowing the machine may not at once help people write code
+7 row(s) selected.

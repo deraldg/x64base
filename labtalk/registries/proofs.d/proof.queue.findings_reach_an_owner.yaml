@@ -1,0 +1,15 @@
+id: proof.queue.findings_reach_an_owner
+label: A reported problem with no queue number or no owner is flagged at the next daily check
+state: runtime_observed
+source: labtalk/proofs/runs/20261226_queue_findings_check_cloud.txt
+item_id: tools/reports/check_codex_tracker.py
+return_code: 0
+related:
+- tools/reports/tests/test_check_codex_tracker.py
+- docs/maintenance/CODEX_DAILY_TRACKER_TAKEOVER_RUNBOOK_V1.md
+notes: 'Linux cloud container, Python 3.13, 2026-12-26: test_check_codex_tracker, 25 passed on stand-in posts.
+  It would be false if a finding with no number passed as OK. With that rule removed on purpose the test went
+  red. Real use on Windows, read from the check''s own history: on 2026-12-24 and 2026-12-25 it flagged one
+  finding each day that had no number; on 2026-12-26 it had nothing to flag. NOT covered: whether a flagged
+  problem gets fixed, how those two left the list, and whether the email arrived. Findings are reported by
+  Codex (OpenAI).'
