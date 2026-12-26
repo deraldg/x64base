@@ -1012,6 +1012,47 @@ repository. **Not run on Windows.**
 
 **Credit.** Derald: the industry, the model for it and the name. Claude (Anthropic): the design, the code, the tests and the text.
 
+## 35. Long Tom Creamery: one product, one year (2026-12-26, branch `claude/long-tom-one-year`)
+
+**Asked.** Step 3 of the plan Derald approved: "Plain yogurt from milk pickup to payment, with waste, holds and part deliveries. Done when the checks pass on 13 random years and every error planted on purpose is caught."
+
+**Made.** `dottalkpp/data/systems/long_tom_creamery`: the facts, 14 people, three farms, 20 customers, and a check program. In the company kit, all off until a company asks for them: pickups on fixed weekdays (`PICKUPS`), runs started because
+there is milk (`MADE_FROM`), losses in a run (`LOSES`), batches that wait for a test (`TESTED`, table `TESTS`), standing orders (`STANDING`, tables `STANDING_ORDERS` and `STANDING_LINES`), and orders sent with what there is
+(`SENDS_WHAT_IT_HAS`). `flow_checks.py` asks whether each of them happened as it should.
+
+**Decided, and why.** Claude decided these.
+
+- *The rest of a short order is dropped, not kept waiting.* A store that got 500 tubs of 600 wants next week's yogurt next week. The invoice is for what was sent.
+- *The loss in filling is made above the planned cost,* not thrown-out yogurt. Thrown out means it was a finished tub once. So the two lines in the books answer two questions.
+- *Stores order less in summer, while the cows give the same.* The first version let sales follow the milk so closely that almost no yogurt ever grew old, which hid the company's main problem.
+- *The company does not make money yet, and it was left so.* The recorded year loses $12,847 and 12 of the 13 random years lose something. The plan had $44,000 left over at 5% thrown out, but it counted no loan interest or business
+  tax and put pay about $25,000 lower. Pay was brought down once, to near the published wages for Eugene; costs were not turned until a profit came out.
+
+**What went wrong.** The check on salaries divided a whole number by 24 and lost the cents, which no boat or stool salary had shown. The check that the oldest batch goes first complained about failed batches, which are thrown out while older ones
+are still good. A job title was longer than its field. All three were in the checks or the facts, not in the year.
+
+**Tested (Linux).** Creamery: 86 of 86 checks in each of 13 random years, 19 of 19 planted mistakes found, and the same seed gives the same rows. Boats: all tables but the generator's version line the same, row for row, for the recorded year and 19 other random years; 104 of 104, 20 of 20 and 12 of 12
+checks, 29 of 29 office steps, 64 of 64 loop tests. Stools: every check in ten random years, nine of nine planted mistakes, and 78 of 78 and 80 of 80 answers the same in x64base. **Not run on Windows. The creamery is not in x64base yet;** that is the next step.
+
+**Left open.** Credits for tubs that expire at a store, the counter, a milk price that changes, the test of each milk load, and how long raw milk may be held in Oregon.
+
+**Credit.** Derald: the industry, its model and the name. Claude (Anthropic): the research, the design, the code, the tests and the text. Published figures: named beside each price in `ltc_company.py`.
+
+## 36. Long Tom Creamery in x64base (2026-12-26, branch `claude/long-tom-x64base`)
+
+**Asked.** Step 4 of the plan Derald approved: "The same year loaded and asked the same questions. Done when every answer matches SQLite on Linux and Windows."
+
+**Made.** `ltc_x64base.py` makes the year, checks it, builds its 47 tables in x64base and asks both 99 questions: how many rows each table has and the sums of its numbers, every line of the statements, and 16 of a creamery's own, such as which batches
+failed, who got yogurt from a batch, and what each standing order came to. The stool test already had code for the first two, so that code moved to the kit as `x64base.py`, and both use it. `recorded/` keeps the answers.
+
+**What went wrong.** Two of the 99 answers did not match at first, and x64base showed a mistake of ours. A recipe is for one tub out of a vat of 1,400, so its share of a pouch of culture is 0.000714, and the field has three decimals. x64base cut it to 0.001.
+SQLite does not hold a number to its field and kept it all, so none of the 86 checks saw it. Those two fields now have six decimals for the creamery, the facts are rounded to six, and the kit's check on texts that are too long also looks for numbers with too many
+decimals. It passes for the boats and the stools as they are.
+
+**Tested (Linux).** 99 of 99 answers the same. Creamery: 86 of 86 checks in each of 13 random years, with the same results as in section 35, and 19 of 19 planted mistakes. Stools: 0 failures, 78 of 78 and 80 of 80 in x64base. Boats: 104 of 104 checks. **Not run on Windows,** so the step is half done.
+
+**Credit.** Claude (Anthropic): the questions, the code, the tests and the text.
+
 ## Next
 
 All steps of the plan are in the data now. The six boats, the loop, the app and the forecast still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and

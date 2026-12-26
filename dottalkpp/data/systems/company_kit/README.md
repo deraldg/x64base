@@ -13,7 +13,9 @@ company starts with its own facts instead of a copy of the boats' code. Status: 
 | `bom.py` | The BOM as an object: cost, weight, what to make and buy, where a part is used |
 | `checks.py`, `pay_checks.py` | Checks on a year that hold for any company, and the ones on people and pay |
 | `batch_checks.py` | Eight checks on batches, only for a company whose goods spoil |
+| `flow_checks.py` | Checks on pickups, losses, tests, standing orders and part deliveries, each only for a company that has them |
 | `books.py` | Profit and loss, balance sheet and cash by month, with their 20 checks |
+| `x64base.py` | Builds a year's tables in x64base, then asks x64base and SQLite the same questions |
 | `small_company/` | The smallest company the kit can run, kept as a test: see below |
 | `workdays.py` | A calendar of workdays without holidays, and a year's orders spread over its months |
 | `steps.py` | Asks questions of a company's year and writes steps to it, all or nothing, in x64base or in a SQLite copy |
@@ -41,7 +43,22 @@ company starts with its own facts instead of a copy of the boats' code. Status: 
 - on the first workday after its last good day, what is left is thrown out (move kind `THROWN`), at planned cost, to account 550000;
 - the buyer plans to order no more than the forecast will use before it spoils, rounded up to the supplier's lot. So some is still thrown out.
 
-A finished product can't be in `KEEPS` yet: the kit makes one only for an order, so it would be thrown out and never made again. `make_year()` stops and says so.
+A product in `LINES` can't be in `KEEPS`: the kit makes one only for an order, so it would be thrown out and never made again. `make_year()` stops and says so. One made for the shelf (`MADE_FROM`, below) can.
+
+## Goods that don't wait
+
+Each of these is off when its fact is empty, as it is for the boats and the stools. Long Tom Creamery uses all of them.
+
+| Fact | What it does |
+|---|---|
+| `PICKUPS` | Goods that come on fixed weekdays, needed or not: `(weekday, supplier, part, about how many)`, up or down by `PICKUP_SWING`. After a holiday they come the next workday. Several suppliers can bring the same part, at the same price |
+| `MADE_FROM` | `{(product, plant): (main input, lot)}`: a run of that size starts whenever there is enough of the main input. The product goes on the shelf, for no order in particular |
+| `LOSES` | `{product: (least %, most %)}` lost in a run and counted at its last step. The loss shows in the books as made above the planned cost |
+| `TESTED` | `{product: (workdays, % that fail)}`: a new batch waits for its answer (`TESTS`). A batch that fails is thrown out whole |
+| `STANDING` | `{customer: (weekday, {product: how many})}`: the same order each week, by `STANDING_SEASON`, up or down by `STANDING_SWING`, in packs of `STANDING_PACK`, called in `STANDING_AHEAD` workdays before |
+| `SENDS_WHAT_IT_HAS` | A wholesale order goes out on the day it is wanted with the full packs there are, and the rest is dropped. First come, first served |
+
+`TESTED` needs its table from `tables.with_tests()`, after `with_batches()`, and `STANDING` needs two from `with_standing_orders()`. A company that makes hundreds at a time needs more decimals for one piece's share of a run: `tables.finer()`.
 
 ## The test company
 
@@ -74,11 +91,11 @@ in `small_company`: an empty list means the company does not do that.
 |---|---|
 | The company | `COMPANY` `HQ` `STATE` `PLANTS` `PLANT_CODES` `MAIN_PLANT` `PLACES` `COST_CENTERS` `BOOKS_CENTER` `PARCEL_CENTER` `COMPANY_FIELDS` `MADE_BY` |
 | What it sells | `LINES` (each line with its `season` and, for a forecast, `last_year`) `PRICES` `GEAR` `AHEAD` `START` `OPEN` `SERIALS` `serial_number()` `WARRANTY_PERCENT` |
-| Parts and building | `BOUGHT` `MADE` `MADE_AT` `USED_UP` `STOCK_ACCOUNT` `DRYING` `KEEPS` `RUN_LOT` `OPENING_STOCK` `SENT_BY_TRUCK` `TRUCK_COVER` `LABOR_RATE` |
+| Parts and building | `BOUGHT` `MADE` `MADE_AT` `USED_UP` `STOCK_ACCOUNT` `DRYING` `KEEPS` `PICKUPS` `PICKUP_SWING` `MADE_FROM` `LOSES` `TESTED` `RUN_LOT` `OPENING_STOCK` `SENT_BY_TRUCK` `TRUCK_COVER` `LABOR_RATE` |
 | Planning ahead | `PLANNED_ON` (month and day of the year before) `PLAN_AGAIN` (the months whose first workday brings a new forecast) |
 | The Ergs | `WORK_CENTERS` `ERG_KINDS` `ERG_HOURS` `ERG_SPOTS` `ASSEMBLY` `TAKES_IN` `STEP_TAKES_IN` `STEP_MAKES` |
 | Where it sells | `CHANNELS` `OUTLETS` `COUNTER_OUTLET` `OUTLET_MIX` `TRADE_DESK` `WEB` `COUNTERS` `COUNTER_SALES` `ONLINE_ORDERS` `ONLINE_SEASON` `REPEAT_BUYERS` `SHIPPING` `PARCEL_COST` `DEPOSIT_PERCENT` |
-| Who it deals with | `SUPPLIERS` `TOWNS` `SHOPPER_TOWNS` `MORE_FIRST` `MORE_LAST` `REGULARS` `REGULAR_KIND` `REGULAR_TERMS` `REGULARS_AT_COUNTER` `TRADE_KINDS` `TRADE_BUYERS` `TRADE_DISCOUNT` `DEALER` |
+| Who it deals with | `SUPPLIERS` `TOWNS` `SHOPPER_TOWNS` `MORE_FIRST` `MORE_LAST` `REGULARS` `REGULAR_KIND` `REGULAR_TERMS` `REGULARS_AT_COUNTER` `TRADE_KINDS` `TRADE_BUYERS` `TRADE_DISCOUNT` `DEALER` `STANDING` `STANDING_SEASON` `STANDING_SWING` `STANDING_AHEAD` `STANDING_PACK` `SENDS_WHAT_IT_HAS` |
 | Money and taxes | `OPENING_CASH` `OWNERS_PUT_IN` `OVERHEAD` `EQUIPMENT` `EQUIPMENT_YEARS` `LOAN` `loan_payments()` `worn_off()` `ERP_FEE` `TAX_PERCENT` `TAX_RETURNS` `business_tax()` `ACCOUNT_NAMES` |
 | From `rules.py`, bound to the facts | `weight()` `erg_name()` `takes_at()` `step_makes()` |
 

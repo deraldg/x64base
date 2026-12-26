@@ -1,0 +1,1423 @@
+{
+  "source": "sqlite/s4style_erp.sqlite",
+  "source_sha256": "0844dfc4b8c31b5d620e63322638981f8456e9a9649b1e3dae4926f9efc4f739",
+  "generator": {
+    "company": "Long Tom Creamery",
+    "generator": "generate_ltc.py",
+    "generator_version": "3.3",
+    "seed": "1959",
+    "sf": "1",
+    "sqlite_version": "3.55.0",
+    "year": "2025"
+  },
+  "tables": {
+    "COMPANY": {
+      "rows": 1,
+      "module": "FI",
+      "kind": "config",
+      "primary_key": [
+        "NAME"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "NAME"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "ff9300710aa6dfefe78fc12e9f41a55dafbb41952c810fccc7b08cf242aafd7f"
+    },
+    "ACCOUNTS": {
+      "rows": 40,
+      "module": "FI",
+      "kind": "config",
+      "primary_key": [
+        "ACCOUNT"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "ACCOUNT"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "f965bf88cb3c46c8e3929086e8bd088f90007af8f36f21b0193b2c5d83d9ec95"
+    },
+    "COSTCENTERS": {
+      "rows": 5,
+      "module": "FI",
+      "kind": "master",
+      "primary_key": [
+        "COSTCENTER"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "COSTCENTER"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "eb141f1bc11e25b3a7d6f0ac04170e83eecadfdd33bb85ee4087e3163fd368b2"
+    },
+    "PLANTS": {
+      "rows": 1,
+      "module": "MM",
+      "kind": "config",
+      "primary_key": [
+        "PLANT"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "PLANT"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "1c4f058febfdc3eb14853554d0c6e3ef845cb76c304910e21029c29c1171d35f"
+    },
+    "PLACES": {
+      "rows": 2,
+      "module": "MM",
+      "kind": "config",
+      "primary_key": [
+        "PLANT",
+        "PLACE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PLANT"
+          ],
+          "parent": "PLANTS",
+          "to": [
+            "PLANT"
+          ]
+        }
+      ],
+      "tags": [
+        "PLANT"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "8b738623afdac966193b1e49e2ef561fcaea6b3cd26f96d6cc6a5d01ebb54d58"
+    },
+    "PARTS": {
+      "rows": 5,
+      "module": "MM",
+      "kind": "master",
+      "primary_key": [
+        "PART"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "PART"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "d55f6e08721faacaaf80851528a49d3ce53331a24c46ca92a9a3b932a3084bf1"
+    },
+    "STOCK": {
+      "rows": 5,
+      "module": "MM",
+      "kind": "master",
+      "primary_key": [
+        "PART",
+        "PLANT"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PART"
+          ],
+          "parent": "PARTS",
+          "to": [
+            "PART"
+          ]
+        },
+        {
+          "from": [
+            "PLANT",
+            "PLACE"
+          ],
+          "parent": "PLACES",
+          "to": [
+            "PLANT",
+            "PLACE"
+          ]
+        }
+      ],
+      "tags": [
+        "PART",
+        "PLANT"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "86e86461962e9635278e5f08b076322e4b3b0587e533201e332dbf2c5107bb69"
+    },
+    "BATCHES": {
+      "rows": 847,
+      "module": "MM",
+      "kind": "transaction",
+      "primary_key": [
+        "BATCH"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PART"
+          ],
+          "parent": "PARTS",
+          "to": [
+            "PART"
+          ]
+        }
+      ],
+      "tags": [
+        "BATCH",
+        "PART"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "54a58eb5f4f4743a20237845677f893951ca7e9bbcdbafca7fe0d5fa4b9f0902"
+    },
+    "TESTS": {
+      "rows": 370,
+      "module": "QM",
+      "kind": "transaction",
+      "primary_key": [
+        "BATCH"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "BATCH"
+          ],
+          "parent": "BATCHES",
+          "to": [
+            "BATCH"
+          ]
+        }
+      ],
+      "tags": [
+        "BATCH"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "6fbb29f6f79470b2418d7d0d27d6549ce2e68364de500dbe7e4c488a94f8fb35"
+    },
+    "SUPPLIERS": {
+      "rows": 5,
+      "module": "MM",
+      "kind": "master",
+      "primary_key": [
+        "SUPPLIER"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "SUPPLIER"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "90b4f2112121dcb04a270f3d2bb280b2f92a7ccb7282a337475e17967e70ab4f"
+    },
+    "OFFERS": {
+      "rows": 6,
+      "module": "MM",
+      "kind": "master",
+      "primary_key": [
+        "SUPPLIER",
+        "PART"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "SUPPLIER"
+          ],
+          "parent": "SUPPLIERS",
+          "to": [
+            "SUPPLIER"
+          ]
+        },
+        {
+          "from": [
+            "PART"
+          ],
+          "parent": "PARTS",
+          "to": [
+            "PART"
+          ]
+        }
+      ],
+      "tags": [
+        "SUPPLIER",
+        "PART"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "f698a068f1d7178f76d4d4e11290cce09b8d0f55eb4a30fbe4cd9772ba963277"
+    },
+    "PURCHASES": {
+      "rows": 490,
+      "module": "MM",
+      "kind": "transaction",
+      "primary_key": [
+        "PURCHASE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "SUPPLIER"
+          ],
+          "parent": "SUPPLIERS",
+          "to": [
+            "SUPPLIER"
+          ]
+        },
+        {
+          "from": [
+            "PLANT"
+          ],
+          "parent": "PLANTS",
+          "to": [
+            "PLANT"
+          ]
+        }
+      ],
+      "tags": [
+        "PURCHASE",
+        "SUPPLIER",
+        "PLANT"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "f336c0da43a211f664efc7b55ac9e555062ed23ac7b26251eb904726ef6870d1"
+    },
+    "PURCH_LINES": {
+      "rows": 500,
+      "module": "MM",
+      "kind": "transaction",
+      "primary_key": [
+        "PURCHASE",
+        "LINE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PURCHASE"
+          ],
+          "parent": "PURCHASES",
+          "to": [
+            "PURCHASE"
+          ]
+        },
+        {
+          "from": [
+            "PART"
+          ],
+          "parent": "PARTS",
+          "to": [
+            "PART"
+          ]
+        }
+      ],
+      "tags": [
+        "PURCHASE",
+        "PART"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "23b51c0e8551dbfb620faaf7097042cd94a71822fb44f7cc72c0bad5617793ce"
+    },
+    "BILLS": {
+      "rows": 476,
+      "module": "MM",
+      "kind": "transaction",
+      "primary_key": [
+        "BILL"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "SUPPLIER"
+          ],
+          "parent": "SUPPLIERS",
+          "to": [
+            "SUPPLIER"
+          ]
+        }
+      ],
+      "tags": [
+        "BILL",
+        "SUPPLIER"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "9ebad927fcbc2b1e86431cf6394f873eb977958ceb710c2cf7a0ce412ac647ba"
+    },
+    "BILL_LINES": {
+      "rows": 486,
+      "module": "MM",
+      "kind": "transaction",
+      "primary_key": [
+        "BILL",
+        "LINE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "BILL"
+          ],
+          "parent": "BILLS",
+          "to": [
+            "BILL"
+          ]
+        },
+        {
+          "from": [
+            "PURCHASE",
+            "PURCH_LINE"
+          ],
+          "parent": "PURCH_LINES",
+          "to": [
+            "PURCHASE",
+            "LINE"
+          ]
+        }
+      ],
+      "tags": [
+        "BILL",
+        "PURCHASE"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "65246b772ef0b27baaa0447d9e9b9e468720b5b4ea86bc79ffafb003d6f52b4b"
+    },
+    "CHANNELS": {
+      "rows": 2,
+      "module": "SD",
+      "kind": "config",
+      "primary_key": [
+        "CHANNEL"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "CHANNEL"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "ddda8d33819309e3ee5cc3d18b740d4c012a21b253a86e83dadf878dcd14dcba"
+    },
+    "OUTLETS": {
+      "rows": 2,
+      "module": "SD",
+      "kind": "config",
+      "primary_key": [
+        "OUTLET"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "CHANNEL"
+          ],
+          "parent": "CHANNELS",
+          "to": [
+            "CHANNEL"
+          ]
+        }
+      ],
+      "tags": [
+        "OUTLET",
+        "CHANNEL"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "587f4edaaa28a6188986150774165d20977df0063993c1ebc6817d1980d1c8dd"
+    },
+    "SALESTAX": {
+      "rows": 1,
+      "module": "SD",
+      "kind": "config",
+      "primary_key": [
+        "STATE"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "STATE"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "28ec68715131431ee3635b73a17a2362e4ade39f85411e98263bb891a3f1cf18"
+    },
+    "PRICES": {
+      "rows": 2,
+      "module": "SD",
+      "kind": "master",
+      "primary_key": [
+        "CHANNEL",
+        "PART"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "CHANNEL"
+          ],
+          "parent": "CHANNELS",
+          "to": [
+            "CHANNEL"
+          ]
+        },
+        {
+          "from": [
+            "PART"
+          ],
+          "parent": "PARTS",
+          "to": [
+            "PART"
+          ]
+        }
+      ],
+      "tags": [
+        "CHANNEL",
+        "PART"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "2666c6dc8b7a6f093802b8a5f923058a3f379b20ff1b1b08eb23b2ce7878add8"
+    },
+    "CUSTOMERS": {
+      "rows": 20,
+      "module": "SD",
+      "kind": "master",
+      "primary_key": [
+        "CUSTOMER"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "STATE"
+          ],
+          "parent": "SALESTAX",
+          "to": [
+            "STATE"
+          ]
+        }
+      ],
+      "tags": [
+        "CUSTOMER",
+        "STATE"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "10b0bcaa912ef42b433bfeae2ee3ff754a31e3e9bff957be38a0774a0245061e"
+    },
+    "STANDING_ORDERS": {
+      "rows": 20,
+      "module": "SD",
+      "kind": "master",
+      "primary_key": [
+        "STANDING"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "CUSTOMER"
+          ],
+          "parent": "CUSTOMERS",
+          "to": [
+            "CUSTOMER"
+          ]
+        }
+      ],
+      "tags": [
+        "STANDING",
+        "CUSTOMER"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "b528ca910f85b6a5c9b01b1d3611797627d13c83e9b54e9c5733a4de8fab6466"
+    },
+    "STANDING_LINES": {
+      "rows": 20,
+      "module": "SD",
+      "kind": "master",
+      "primary_key": [
+        "STANDING",
+        "LINE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "STANDING"
+          ],
+          "parent": "STANDING_ORDERS",
+          "to": [
+            "STANDING"
+          ]
+        },
+        {
+          "from": [
+            "PART"
+          ],
+          "parent": "PARTS",
+          "to": [
+            "PART"
+          ]
+        }
+      ],
+      "tags": [
+        "STANDING",
+        "PART"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "49826127bf3f86cad5209b50c93de303869c7caf8c28c9d6db2450e283bd4600"
+    },
+    "ORDERS": {
+      "rows": 1046,
+      "module": "SD",
+      "kind": "transaction",
+      "primary_key": [
+        "SALESORDER"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "CUSTOMER"
+          ],
+          "parent": "CUSTOMERS",
+          "to": [
+            "CUSTOMER"
+          ]
+        },
+        {
+          "from": [
+            "OUTLET"
+          ],
+          "parent": "OUTLETS",
+          "to": [
+            "OUTLET"
+          ]
+        },
+        {
+          "from": [
+            "PLANT"
+          ],
+          "parent": "PLANTS",
+          "to": [
+            "PLANT"
+          ]
+        },
+        {
+          "from": [
+            "STANDING"
+          ],
+          "parent": "STANDING_ORDERS",
+          "to": [
+            "STANDING"
+          ]
+        }
+      ],
+      "tags": [
+        "SALESORDER",
+        "CUSTOMER",
+        "OUTLET",
+        "PLANT",
+        "STANDING"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "ec7daf33d037e1a4a81793a2e1919955bdb516370c766368e1eee720f037a491"
+    },
+    "ORDER_LINES": {
+      "rows": 1046,
+      "module": "SD",
+      "kind": "transaction",
+      "primary_key": [
+        "SALESORDER",
+        "LINE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "SALESORDER"
+          ],
+          "parent": "ORDERS",
+          "to": [
+            "SALESORDER"
+          ]
+        },
+        {
+          "from": [
+            "PART"
+          ],
+          "parent": "PARTS",
+          "to": [
+            "PART"
+          ]
+        },
+        {
+          "from": [
+            "FOR_LINE",
+            "SALESORDER"
+          ],
+          "parent": "ORDER_LINES",
+          "to": [
+            "LINE",
+            "SALESORDER"
+          ]
+        }
+      ],
+      "tags": [
+        "SALESORDER",
+        "PART",
+        "FOR_LINE"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "694621844e02fc8c2fa6dd3eb0ad7d18dd82140de56fd5e1b3f313ca38156aac"
+    },
+    "INVOICES": {
+      "rows": 1030,
+      "module": "SD",
+      "kind": "transaction",
+      "primary_key": [
+        "INVOICE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "SALESORDER"
+          ],
+          "parent": "ORDERS",
+          "to": [
+            "SALESORDER"
+          ]
+        }
+      ],
+      "tags": [
+        "INVOICE",
+        "SALESORDER"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "90febacd809bd089d589d531d8eb39e5c27c9d3e83d3fa9d43577cc6730de90a"
+    },
+    "FORECASTS": {
+      "rows": 0,
+      "module": "PP",
+      "kind": "transaction",
+      "primary_key": [
+        "FORECAST"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "FORECAST"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "60262c34584e9f4e08bf03dfbd05de5cda0defa678cfcb93836e29570754917c"
+    },
+    "FORECAST_LINES": {
+      "rows": 0,
+      "module": "PP",
+      "kind": "transaction",
+      "primary_key": [
+        "FORECAST",
+        "PART",
+        "PLANT",
+        "FOR_MONTH"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "FORECAST"
+          ],
+          "parent": "FORECASTS",
+          "to": [
+            "FORECAST"
+          ]
+        },
+        {
+          "from": [
+            "PART",
+            "PLANT"
+          ],
+          "parent": "STOCK",
+          "to": [
+            "PART",
+            "PLANT"
+          ]
+        }
+      ],
+      "tags": [
+        "FORECAST",
+        "PART"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "99b2b18ff0c02f52bb8f18a4869be71342c8c4598342a589b2383ab53e0875c1"
+    },
+    "ERGS": {
+      "rows": 4,
+      "module": "PP",
+      "kind": "master",
+      "primary_key": [
+        "ERG"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PLANT"
+          ],
+          "parent": "PLANTS",
+          "to": [
+            "PLANT"
+          ]
+        },
+        {
+          "from": [
+            "COSTCENTER"
+          ],
+          "parent": "COSTCENTERS",
+          "to": [
+            "COSTCENTER"
+          ]
+        }
+      ],
+      "tags": [
+        "ERG",
+        "PLANT",
+        "COSTCENTER"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "b2e4708c43885b64ccfebbd743326f6466065cf0089aea7355a7000ac3d02056"
+    },
+    "BOMS": {
+      "rows": 1,
+      "module": "PP",
+      "kind": "master",
+      "primary_key": [
+        "BOM"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PART",
+            "PLANT"
+          ],
+          "parent": "STOCK",
+          "to": [
+            "PART",
+            "PLANT"
+          ]
+        }
+      ],
+      "tags": [
+        "BOM",
+        "PART"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "d5cd38122846ded69d75f1a3711e1b886a282a1f2815387a2f8c042d34d70829"
+    },
+    "BOM_STEPS": {
+      "rows": 4,
+      "module": "PP",
+      "kind": "master",
+      "primary_key": [
+        "BOM",
+        "STEP"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "BOM"
+          ],
+          "parent": "BOMS",
+          "to": [
+            "BOM"
+          ]
+        },
+        {
+          "from": [
+            "ERG"
+          ],
+          "parent": "ERGS",
+          "to": [
+            "ERG"
+          ]
+        }
+      ],
+      "tags": [
+        "BOM",
+        "ERG"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "67e0b9f8b4400b37711b794995b5b6f5aa31041ac53a2ff08475444e4367c523"
+    },
+    "BOM_LINES": {
+      "rows": 4,
+      "module": "PP",
+      "kind": "master",
+      "primary_key": [
+        "BOM",
+        "LINE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "BOM",
+            "STEP"
+          ],
+          "parent": "BOM_STEPS",
+          "to": [
+            "BOM",
+            "STEP"
+          ]
+        },
+        {
+          "from": [
+            "PART"
+          ],
+          "parent": "PARTS",
+          "to": [
+            "PART"
+          ]
+        }
+      ],
+      "tags": [
+        "BOM",
+        "PART"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "67f82fd41e21d5370c5569c3107e9746a90aa953b1b65de6cf6d636d43ce8e03"
+    },
+    "RUNS": {
+      "rows": 372,
+      "module": "PP",
+      "kind": "transaction",
+      "primary_key": [
+        "RUN"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "BOM"
+          ],
+          "parent": "BOMS",
+          "to": [
+            "BOM"
+          ]
+        },
+        {
+          "from": [
+            "SALESORDER",
+            "ORDERLINE"
+          ],
+          "parent": "ORDER_LINES",
+          "to": [
+            "SALESORDER",
+            "LINE"
+          ]
+        }
+      ],
+      "tags": [
+        "RUN",
+        "BOM",
+        "SALESORDER"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "e9cc76ce6797b3179f768313f8f560c9517cc68fc670f071d2bcc6f42afbde75"
+    },
+    "RUN_STEPS": {
+      "rows": 1488,
+      "module": "PP",
+      "kind": "transaction",
+      "primary_key": [
+        "RUN",
+        "STEP"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "RUN"
+          ],
+          "parent": "RUNS",
+          "to": [
+            "RUN"
+          ]
+        }
+      ],
+      "tags": [
+        "RUN"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "38b4d9204b4052007ef8b5136a3c1319a5a7fc1dc5b572d6c250e5773ad37462"
+    },
+    "RUN_PARTS": {
+      "rows": 1488,
+      "module": "PP",
+      "kind": "transaction",
+      "primary_key": [
+        "RUN",
+        "LINE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "RUN"
+          ],
+          "parent": "RUNS",
+          "to": [
+            "RUN"
+          ]
+        },
+        {
+          "from": [
+            "PART"
+          ],
+          "parent": "PARTS",
+          "to": [
+            "PART"
+          ]
+        }
+      ],
+      "tags": [
+        "RUN",
+        "PART"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "e69800fce51904ddda8739952d70c49ff0754c4cb8cbae78d3e5ea976d225b3b"
+    },
+    "MOVES": {
+      "rows": 4212,
+      "module": "MM",
+      "kind": "transaction",
+      "primary_key": [
+        "MOVE",
+        "LINE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PART",
+            "PLANT"
+          ],
+          "parent": "STOCK",
+          "to": [
+            "PART",
+            "PLANT"
+          ]
+        },
+        {
+          "from": [
+            "RUN"
+          ],
+          "parent": "RUNS",
+          "to": [
+            "RUN"
+          ]
+        },
+        {
+          "from": [
+            "PURCHASE",
+            "PURCH_LINE"
+          ],
+          "parent": "PURCH_LINES",
+          "to": [
+            "PURCHASE",
+            "LINE"
+          ]
+        },
+        {
+          "from": [
+            "SALESORDER",
+            "ORDERLINE"
+          ],
+          "parent": "ORDER_LINES",
+          "to": [
+            "SALESORDER",
+            "LINE"
+          ]
+        },
+        {
+          "from": [
+            "BATCH"
+          ],
+          "parent": "BATCHES",
+          "to": [
+            "BATCH"
+          ]
+        }
+      ],
+      "tags": [
+        "MOVE",
+        "PART",
+        "RUN",
+        "PURCHASE",
+        "SALESORDER",
+        "BATCH"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "e1c2b8b17113d65167d7a0e4869becdd9fac0fc704bb31cb183d43d16e93557d"
+    },
+    "PEOPLE": {
+      "rows": 14,
+      "module": "HR",
+      "kind": "master",
+      "primary_key": [
+        "PERSON"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PLANT"
+          ],
+          "parent": "PLANTS",
+          "to": [
+            "PLANT"
+          ]
+        },
+        {
+          "from": [
+            "COSTCENTER"
+          ],
+          "parent": "COSTCENTERS",
+          "to": [
+            "COSTCENTER"
+          ]
+        },
+        {
+          "from": [
+            "BOSS"
+          ],
+          "parent": "PEOPLE",
+          "to": [
+            "PERSON"
+          ]
+        }
+      ],
+      "tags": [
+        "PERSON",
+        "PLANT",
+        "COSTCENTER",
+        "BOSS"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "b6fa850a2e278ff5c485022199133590cb1f051b1402a62f4022f36a710a4445"
+    },
+    "SKILLS": {
+      "rows": 16,
+      "module": "HR",
+      "kind": "master",
+      "primary_key": [
+        "PERSON",
+        "KIND"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PERSON"
+          ],
+          "parent": "PEOPLE",
+          "to": [
+            "PERSON"
+          ]
+        }
+      ],
+      "tags": [
+        "PERSON"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "eb2a5e1e93b768ad67b477c8721dabd62d0e05f9751db8e7b05b75fdf2fbc53c"
+    },
+    "RUN_CREW": {
+      "rows": 1480,
+      "module": "HR",
+      "kind": "transaction",
+      "primary_key": [
+        "RUN",
+        "STEP"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "RUN",
+            "STEP"
+          ],
+          "parent": "RUN_STEPS",
+          "to": [
+            "RUN",
+            "STEP"
+          ]
+        },
+        {
+          "from": [
+            "PERSON"
+          ],
+          "parent": "PEOPLE",
+          "to": [
+            "PERSON"
+          ]
+        }
+      ],
+      "tags": [
+        "RUN",
+        "PERSON"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "bcf2b78aac72f0842ed9a3c26fc93ccedaecf21868134f61bc09536782dec523"
+    },
+    "TIMECARDS": {
+      "rows": 3660,
+      "module": "HR",
+      "kind": "transaction",
+      "primary_key": [
+        "PERSON",
+        "DAY",
+        "KIND"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PERSON"
+          ],
+          "parent": "PEOPLE",
+          "to": [
+            "PERSON"
+          ]
+        }
+      ],
+      "tags": [
+        "PERSON"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "a26ab4769372893ed1910e63e332ba6de5445e7a279fb2be4abd2df7f34a77a5"
+    },
+    "PAYRATES": {
+      "rows": 14,
+      "module": "HR",
+      "kind": "master",
+      "primary_key": [
+        "PERSON",
+        "FROM_DAY"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PERSON"
+          ],
+          "parent": "PEOPLE",
+          "to": [
+            "PERSON"
+          ]
+        }
+      ],
+      "tags": [
+        "PERSON"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "722b2f599c026f5b9a707dc5ba4abcf16d01bf776f3413e0c95daa283d87dd06"
+    },
+    "PAYRULES": {
+      "rows": 16,
+      "module": "HR",
+      "kind": "config",
+      "primary_key": [
+        "RULE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "ACCOUNT"
+          ],
+          "parent": "ACCOUNTS",
+          "to": [
+            "ACCOUNT"
+          ]
+        }
+      ],
+      "tags": [
+        "RULE",
+        "ACCOUNT"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "4a5360241b84dff2b0abceb5a92404148efa8d4a556ab02030bf0427a758927c"
+    },
+    "PAYRUNS": {
+      "rows": 24,
+      "module": "HR",
+      "kind": "transaction",
+      "primary_key": [
+        "PAYRUN"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "PAYRUN"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "60b0fd6608bd8a09c64a0d72e10ba5c52c301cbb78badb0d5e74fb52c29630dd"
+    },
+    "PAYLINES": {
+      "rows": 4888,
+      "module": "HR",
+      "kind": "transaction",
+      "primary_key": [
+        "PAYRUN",
+        "PERSON",
+        "LINE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PAYRUN"
+          ],
+          "parent": "PAYRUNS",
+          "to": [
+            "PAYRUN"
+          ]
+        },
+        {
+          "from": [
+            "PERSON"
+          ],
+          "parent": "PEOPLE",
+          "to": [
+            "PERSON"
+          ]
+        }
+      ],
+      "tags": [
+        "PAYRUN",
+        "PERSON"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "f54e73000d4582918127f5e882392e172a75b696c1f1ff31699af2c285f992fe"
+    },
+    "EQUIPMENT": {
+      "rows": 6,
+      "module": "FI",
+      "kind": "master",
+      "primary_key": [
+        "ITEM"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "COSTCENTER"
+          ],
+          "parent": "COSTCENTERS",
+          "to": [
+            "COSTCENTER"
+          ]
+        }
+      ],
+      "tags": [
+        "ITEM",
+        "COSTCENTER"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "752921cbde175c081e1ddc972f5ca0356c4404cc9692352190e8b37816e6582e"
+    },
+    "ENTRIES": {
+      "rows": 7142,
+      "module": "FI",
+      "kind": "transaction",
+      "primary_key": [
+        "ENTRY"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "ENTRY"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "84dbdcc570f59ffdfb3079a00159ac377d579e7a8daa6df6243ad679aad36b50"
+    },
+    "ENTRY_LINES": {
+      "rows": 17175,
+      "module": "FI",
+      "kind": "transaction",
+      "primary_key": [
+        "ENTRY",
+        "LINE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "ENTRY"
+          ],
+          "parent": "ENTRIES",
+          "to": [
+            "ENTRY"
+          ]
+        },
+        {
+          "from": [
+            "ACCOUNT"
+          ],
+          "parent": "ACCOUNTS",
+          "to": [
+            "ACCOUNT"
+          ]
+        },
+        {
+          "from": [
+            "PART"
+          ],
+          "parent": "PARTS",
+          "to": [
+            "PART"
+          ]
+        },
+        {
+          "from": [
+            "PLANT"
+          ],
+          "parent": "PLANTS",
+          "to": [
+            "PLANT"
+          ]
+        },
+        {
+          "from": [
+            "COSTCENTER"
+          ],
+          "parent": "COSTCENTERS",
+          "to": [
+            "COSTCENTER"
+          ]
+        },
+        {
+          "from": [
+            "RUN"
+          ],
+          "parent": "RUNS",
+          "to": [
+            "RUN"
+          ]
+        },
+        {
+          "from": [
+            "SALESORDER"
+          ],
+          "parent": "ORDERS",
+          "to": [
+            "SALESORDER"
+          ]
+        },
+        {
+          "from": [
+            "PURCHASE",
+            "PURCH_LINE"
+          ],
+          "parent": "PURCH_LINES",
+          "to": [
+            "PURCHASE",
+            "LINE"
+          ]
+        },
+        {
+          "from": [
+            "BILL"
+          ],
+          "parent": "BILLS",
+          "to": [
+            "BILL"
+          ]
+        },
+        {
+          "from": [
+            "SETTLED_BY"
+          ],
+          "parent": "ENTRIES",
+          "to": [
+            "ENTRY"
+          ]
+        }
+      ],
+      "tags": [
+        "ENTRY",
+        "ACCOUNT",
+        "PART",
+        "PLANT",
+        "COSTCENTER",
+        "RUN",
+        "SALESORDER",
+        "PURCHASE",
+        "BILL",
+        "SETTLED_BY"
+      ],
+      "lmdb_mapsize_mib": 13,
+      "feed_sha256": "75954992c519e0aa8dec25735b9c589b4f0502b072d6257281af6242556722c7"
+    }
+  },
+  "feeds_sha256": "284073d0e10df41dae466e441873f5565dfd996fd51a2eee30cf31bd57a7a4ce"
+}
