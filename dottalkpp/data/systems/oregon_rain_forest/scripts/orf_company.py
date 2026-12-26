@@ -8,9 +8,22 @@ names were invented; that is not a legal check.
 """
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from company_kit import rules  # noqa: E402
+from company_kit.taxes_2025 import oregon_business_tax  # noqa: E402
+
+HERE = sys.modules[__name__]        # the kit's rules read the facts from here when they are asked, never before
+
 COMPANY, HQ = "Oregon Rain Forest LLC", "Bend"
 MEDFORD, PORTLAND = "1000", "1100"
 PLANTS = [(MEDFORD, "Medford Boat Plant", "Medford", "OR"), (PORTLAND, "Portland Boat Plant", "Portland", "OR")]
+MAIN_PLANT = MEDFORD        # it fills online and wholesale orders of goods, and the truck leaves from here
+STATE = "OR"                # the state whose business tax we pay
+PLACES = ("Parts and hulls", "Boats, trailers")     # the two places in each plant
+MADE_BY = "ORFGEN"          # what wrote the entries in the books
 
 LABOR_RATE = 35.00          # dollars an hour, at every Erg
 
@@ -34,37 +47,37 @@ def months_of(openings):
     return [100 * sum(m == month for m, _day in openings) / len(openings) for month in range(1, 13)]
 
 
-
 # The boats we sell. season: % of the year's requested deliveries, Jan..Dec. builds: the materials a customer can
-# choose from, and how often. dealers: share of the year's boats sold wholesale. guides: share of the direct orders.
+# choose from, and how often. dealers: share of the year's boats sold wholesale. regulars: share of
+# the direct orders that come from the river guides.
 # goods: bought and sold with the boat, share of direct boats. options: share of direct boats ordered with each.
-# hull: the hull it is made from, welded to stock; None for a wooden boat, which is built to order from the first cut.
+# base: the hull it is made from, welded to stock; None for a wooden boat, which is built to order from the first cut.
 # ahead: how many days before the wanted day a customer orders, fewest and most. start: workdays from the first day of
 # work to the wanted day. open: workdays from opening the run to starting it, so that wood can be bought for that one boat.
 LINES = {
-    "DB16": dict(plant=MEDFORD, hull=DRIFT_HULL, a_year=90, season=[4, 8, 14, 16, 15, 12, 8, 6, 7, 5, 3, 2],
-                 builds={DRIFT: 1.0}, dealers=0.0, guides=0.35, goods={DRIFT_TRAILER: 0.9},
+    "DB16": dict(plant=MEDFORD, base=DRIFT_HULL, a_year=90, season=[4, 8, 14, 16, 15, 12, 8, 6, 7, 5, 3, 2],
+                 builds={DRIFT: 1.0}, dealers=0.0, regulars=0.35, goods={DRIFT_TRAILER: 0.9},
                  options={ANCHOR: 0.5, OARS: 0.6, BOX_SEAT: 0.25}),
-    "LB14": dict(plant=MEDFORD, hull=LAKE_HULL, a_year=60, season=[1, 3, 10, 17, 21, 19, 13, 7, 3, 2, 1, 3],
-                 builds={LAKE: 1.0}, dealers=0.35, guides=0.0, goods={LAKE_MOTOR: 0.9, LAKE_TRAILER: 0.9},
+    "LB14": dict(plant=MEDFORD, base=LAKE_HULL, a_year=60, season=[1, 3, 10, 17, 21, 19, 13, 7, 3, 2, 1, 3],
+                 builds={LAKE: 1.0}, dealers=0.35, regulars=0.0, goods={LAKE_MOTOR: 0.9, LAKE_TRAILER: 0.9},
                  options={BOX_SEAT: 0.3}),
-    "BS17": dict(plant=PORTLAND, hull=SKIFF_HULL, a_year=45, season=[3, 4, 7, 10, 13, 15, 15, 13, 9, 5, 3, 3],
-                 builds={SKIFF_FRESH: 0.5, SKIFF_SALT: 0.5}, dealers=0.25, guides=0.15,
+    "BS17": dict(plant=PORTLAND, base=SKIFF_HULL, a_year=45, season=[3, 4, 7, 10, 13, 15, 15, 13, 9, 5, 3, 3],
+                 builds={SKIFF_FRESH: 0.5, SKIFF_SALT: 0.5}, dealers=0.25, regulars=0.15,
                  goods={SKIFF_MOTOR: 0.95, SKIFF_TRAILER: 0.95},
                  options={BOX_SEAT: 0.3, FISH_BOX: 0.4, CRAB_PULLER: 0.35}),
-    "JS18": dict(plant=PORTLAND, hull=SLED_HULL, a_year=30, season=[5, 12, 17, 14, 9, 7, 9, 11, 8, 4, 2, 2],
-                 builds={SLED: 1.0}, dealers=0.0, guides=0.4, goods={SLED_MOTOR: 0.95, SLED_TRAILER: 0.95},
+    "JS18": dict(plant=PORTLAND, base=SLED_HULL, a_year=30, season=[5, 12, 17, 14, 9, 7, 9, 11, 8, 4, 2, 2],
+                 builds={SLED: 1.0}, dealers=0.0, regulars=0.4, goods={SLED_MOTOR: 0.95, SLED_TRAILER: 0.95},
                  options={ANCHOR: 0.5, BOX_SEAT: 0.3, FISH_BOX: 0.4}, start=12),
-    "DE14": dict(plant=MEDFORD, hull=None, a_year=len(OPENINGS["DE14"]), season=months_of(OPENINGS["DE14"]),
-                 builds={RIVER: 1.0}, dealers=0.0, guides=0.25, goods={}, options={}, ahead=(98, 154), start=36, open=25),
-    "SD20": dict(plant=MEDFORD, hull=None, a_year=len(OPENINGS["SD20"]), season=months_of(OPENINGS["SD20"]),
-                 builds={DORY: 1.0}, dealers=0.0, guides=0.0, goods={}, options={OARS: 0.7, FISH_BOX: 0.5, CRAB_PULLER: 0.5},
-                 ahead=(98, 154), start=36, open=25),
+    "DE14": dict(plant=MEDFORD, base=None, a_year=len(OPENINGS["DE14"]), season=months_of(OPENINGS["DE14"]),
+                 builds={RIVER: 1.0}, dealers=0.0, regulars=0.25, goods={}, options={}, ahead=(98, 154), start=36, open=25, openings=OPENINGS["DE14"]),
+    "SD20": dict(plant=MEDFORD, base=None, a_year=len(OPENINGS["SD20"]), season=months_of(OPENINGS["SD20"]),
+                 builds={DORY: 1.0}, dealers=0.0, regulars=0.0, goods={}, options={OARS: 0.7, FISH_BOX: 0.5, CRAB_PULLER: 0.5},
+                 ahead=(98, 154), start=36, open=25, openings=OPENINGS["SD20"]),
 }
 AHEAD, START, OPEN = (35, 63), 8, 5     # for a line that does not say
 BOATS = [m for line in LINES.values() for m in line["builds"]]
-HULLS = [line["hull"] for line in LINES.values() if line["hull"]]
-WOODEN = [m for line in LINES.values() if not line["hull"] for m in line["builds"]]
+HULLS = [line["base"] for line in LINES.values() if line["base"]]
+WOODEN = [m for line in LINES.values() if not line["base"] for m in line["builds"]]
 OPTIONS = list(dict.fromkeys(m for line in LINES.values() for m in line["options"]))
 
 # What a part is, and the account its stock is kept in: bought to build with, made for a boat, made to sell, bought to resell.
@@ -224,8 +237,7 @@ USED_UP = ("RM-WELD-GAS",)      # needed for the job, but not in the boat when i
 
 
 def weight(m):
-    """Pounds. A bought part has its own; anything we make weighs what its parts do, without offcuts and gas."""
-    return BOUGHT[m][3] if m in BOUGHT else sum(q * weight(p) for p, q, _offcut in MADE[m][4] if p not in USED_UP)
+    return rules.weight(HERE, m)
 
 
 # Where each thing is made. Medford makes the seats and benches for both plants; a truck takes them to Portland.
@@ -233,6 +245,7 @@ MADE_AT = {m: [MEDFORD] for m in MADE}
 MADE_AT.update({m: [PORTLAND] for m in (SKIFF_HULL, SKIFF_FRESH, SKIFF_SALT, SALT_KIT, SLED_HULL, SLED)})
 MADE_AT[FRESH_KIT] = [MEDFORD, PORTLAND]
 SENT_TO_PORTLAND = [BENCH, BOX_SEAT, ANCHOR]
+SENT_BY_TRUCK = {PORTLAND: SENT_TO_PORTLAND}
 TRUCK_COVER = 24            # days of Portland's needs the weekly truck keeps on its shelf
 
 # List prices. Boats, motors, the drift boat's and skiff's trailers and the anchor system were compared with real ones; the
@@ -263,6 +276,15 @@ SHIPPING, PARCEL_COST = 9.50, 8.75      # charged per online order; paid to the 
 # First three characters of a hull number: a placeholder, not a code assigned to any builder. The zero is
 # deliberate, so that it does not read as one.
 BUILDER_CODE = "0RF"
+COMPANY_FIELDS = {"HULLCODE": BUILDER_CODE}     # what only our COMPANY table has
+SERIALS = ("HULLS", "HULL")     # the table and field for the number each finished boat gets
+
+
+def serial_number(count, day):
+    """A hull number. Twelve characters: builder, serial, month and year built, model year."""
+    return f"{BUILDER_CODE}{count:05d}{'ABCDEFGHIJKL'[day.month - 1]}{day.year % 10}{day.year % 100:02d}"
+
+
 COUNTERS = {MEDFORD: ("Counter sales, Medford", "Medford", "OR", "97501"),      # one account a plant for walk-in buyers
             PORTLAND: ("Counter sales, Portland", "Portland", "OR", "97201")}
 # made in batches, to stock: {(material, plant): (batch, make more when fewer than this are free)}
@@ -302,6 +324,7 @@ TRADE_BUYERS = {
     "Duskwater Camp Store": ("camp", "Astoria", "OR", "97103", "NT30", 1_500, 3),
 }
 GUIDE_TRADE = ("NT30", 3_000, 12)
+DEALER = "marina"           # the kind that buys boats wholesale
 
 # key: (name, city, state, postal code, lead days, terms, price against standard)
 SUPPLIERS = {
@@ -317,6 +340,8 @@ GUIDES = [("Fernlap River Guides", "Grants Pass", "OR", "97526"), ("Quillrock Ou
           ("Dunmarrow Drift Trips", "Roseburg", "OR", "97470"), ("Tolvane Fishing Guides", "Maupin", "OR", "97037"),
           ("Wrenlock River Trips", "Tillamook", "OR", "97141"), ("Osterfen Outfitters", "Lewiston", "ID", "83501"),
           ("Hathmoor Guide Service", "Yakima", "WA", "98901"), ("Pellgrove Anglers", "Redding", "CA", "96001")]
+REGULARS, REGULAR_KIND, REGULAR_TERMS = GUIDES, "guide", GUIDE_TRADE      # businesses that buy direct again and again
+REGULARS_AT_COUNTER = 0.2   # share of counter sales that are theirs
 TOWNS = [("Medford", "OR", "97501", 5), ("Bend", "OR", "97701", 5), ("Portland", "OR", "97201", 5),
          ("Salem", "OR", "97301", 4), ("Corvallis", "OR", "97330", 3), ("Roseburg", "OR", "97470", 3),
          ("Grants Pass", "OR", "97526", 3), ("Hood River", "OR", "97031", 2), ("Vancouver", "WA", "98660", 2),
@@ -333,6 +358,13 @@ TAX_PERCENT = {"OR": 0.0, "WA": 9.0, "ID": 6.0, "CA": 8.0, "MT": 0.0}
 # California: quarterly, https://cdtfa.ca.gov/taxes-and-fees/sales-use-tax-returns-filing-dates.htm
 TAX_RETURNS = {"WA": (1, 25), "ID": (1, 20), "CA": (3, 31)}
 
+# The names of accounts that say what we make, or whose tax it is. The other accounts are in company_kit/generate.py.
+ACCOUNT_NAMES = {
+    "141000": "Hulls, seats and kits", "142000": "Finished boats and options", "144000": "Unfinished boats",
+    "212000": "Customer deposits on boats not delivered", "222000": "Oregon business tax owed", "545000": "Change in unfinished boats",
+    "660000": "Oregon business tax",
+}
+
 # cost center: (text, who answers for it, plant if it is in one, share of overhead)
 COST_CENTERS = [
     ("Management", "General manager", None, .08), ("Finance", "Controller", None, .04),
@@ -344,6 +376,7 @@ COST_CENTERS = [
     ("Portland cutting", "Cutting lead", PORTLAND, .05), ("Portland welding", "Welding lead", PORTLAND, .08),
     ("Portland coating", "Coating lead", PORTLAND, .02), ("Portland assembly", "Rigging lead", PORTLAND, .04),
     ("Portland water test", "Test lead", PORTLAND, .01), ("Portland inspection", "Inspector", PORTLAND, .02), ("Medford wood bay", "Wooden boat builder", MEDFORD, .04)]
+BOOKS_CENTER, PARCEL_CENTER = "Finance", "Medford warehouse"      # who carries the loan and the ERP fee, and who pays the parcel carrier
 # An Erg is what SAP calls a work center (Derald's name, 2026-12-25): a place where a crew turns inputs into an
 # output that the next Erg takes in. The Ergs themselves go to ERGS, the steps done there to BOM_STEPS, and the
 # parts each step takes in to BOM_LINES.
@@ -366,6 +399,7 @@ ERG_KINDS = {       # code: (short name, skill it needs, main tools)
 ERG_HOURS = 8.0             # hours a day an Erg is open
 ERG_SPOTS = {("WELD", MEDFORD): 2, ("ASSY", MEDFORD): 2, ("WELD", PORTLAND): 2, ("ASSY", PORTLAND): 2}        # boats or batches worked on at once; one everywhere else
 # Which Erg takes a part in. Anything not named here goes in at final assembly.
+ASSEMBLY = "ASSY"
 TAKES_IN = {
     "CUT": ["RM-AL-PLATE", "RM-AL-SHEET"],
     "WELD": ["RM-RAIL-GUN", "RM-EXT-CHINE", "RM-WELD-WIRE", "RM-WELD-GAS"],
@@ -390,23 +424,19 @@ STEP_MAKES = {
 }
 
 
+PLANT_CODES = {MEDFORD: "MED", PORTLAND: "POR"}        # how the short name of an Erg starts, such as MED-WELD
+
+
 def erg_name(code, plant):
-    """Short name of an Erg, such as MED-WELD."""
-    return f"{'MED' if plant == MEDFORD else 'POR'}-{ERG_KINDS[code][0]}"
+    return rules.erg_name(HERE, code, plant)
 
 
 def takes_at(m, part):
-    """The number of the step of `m` that takes `part` in: 0 for the first."""
-    for i, (_code, text, _hours) in enumerate(MADE[m][5]):
-        if part in STEP_TAKES_IN.get(text, ()):
-            return i
-    code = next((c for c, parts in TAKES_IN.items() if part in parts), "ASSY")
-    return [step[0] for step in MADE[m][5]].index(code)
+    return rules.takes_at(HERE, m, part)
 
 
 def step_makes(m, i):
-    """What step i of `m` hands on."""
-    return MADE[m][2] if i == len(MADE[m][5]) - 1 else STEP_MAKES[MADE[m][5][i][1]]
+    return rules.step_makes(HERE, m, i)
 
 
 OVERHEAD = 400_000          # a year, for the whole company: rent, power, insurance and the rest
@@ -414,17 +444,7 @@ OPENING_CASH = 350_000.00
 OWNERS_PUT_IN = 250_000.00      # an estimate; the rest of the owners' share on January 1 is profit kept from earlier years
 
 
-# Oregon's Corporate Activity Tax: a flat amount plus a percent of what is over the threshold, after a subtraction.
-# https://www.oregon.gov/dor/programs/businesses/Pages/corporate-activity-tax.aspx. Below $5,000 there is nothing to
-# pay during the year; it is due on April 15 of the next one. Simplified, and not tax advice.
-BUSINESS_TAX = dict(flat=250.0, percent=0.57, over=1_000_000.0, subtract_percent=35.0)
-
-
-def business_tax(oregon_sales, all_sales, cost_of_goods, labor):
-    """The tax on a year: Oregon sales, less 35% of Oregon's share of the larger of cost of goods and labor."""
-    t = BUSINESS_TAX
-    counted = oregon_sales - t["subtract_percent"] / 100 * max(cost_of_goods, labor) * oregon_sales / all_sales
-    return round(t["flat"] + t["percent"] / 100 * (counted - t["over"]), 2) if counted > t["over"] else 0.0
+business_tax = oregon_business_tax       # the state's, worked out in company_kit/taxes_2025.py
 
 # ---- what it costs to have a shop. All of it is our estimate, with no source (BOOKS_PLAN.md)
 # equipment: (what it is, cost center, what it was worth on January 1). It wears out evenly over the years below.
@@ -442,17 +462,7 @@ WARRANTY_PERCENT = 1.0      # of a boat's price, set aside when it is invoiced, 
 
 
 def loan_payments():
-    """Month by month: (interest, paid back)."""
-    rate, left, plan = LOAN_PERCENT / 1200, LOAN, []
-    payment = round(LOAN * rate / (1 - (1 + rate) ** -LOAN_MONTHS), 2)
-    for month in range(LOAN_MONTHS):
-        interest = round(left * rate, 2)
-        back = round(left if month == LOAN_MONTHS - 1 else payment - interest, 2)
-        left = round(left - back, 2)
-        plan.append((interest, back))
-    return plan
+    return rules.loan_payments(LOAN, LOAN_PERCENT, LOAN_MONTHS)
 
 
-def worn_off(worth, years, months):
-    """How much of a machine has worn off after this many months."""
-    return round(worth * min(months, years * 12) / (years * 12), 2)
+worn_off = rules.worn_off

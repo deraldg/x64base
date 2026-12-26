@@ -24,7 +24,7 @@ $verdicts = [ordered]@{}
 try {
     & (Join-Path (Get-Location) 'tools\git\Sync-Development.ps1')
     git log --oneline -1
-    if (-not (Select-String -Path 'gui\uidef\CMakeLists.txt' -Pattern 'add_executable\(foxpro_app ' -Quiet)) {
+    if (-not (Select-String -Path 'gui\uidef\CMakeLists.txt' -Pattern 'add_(executable|custom_target)\(foxpro_app ' -Quiet)) {
         throw 'The form fields are not merged into development yet (gui\uidef\CMakeLists.txt has no foxpro_app). Merge the PR on GitHub, then run this script again.'
     }
     $verdicts['Form field code present'] = 'PASS'

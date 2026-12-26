@@ -99,16 +99,17 @@ private:
     void work(const uidef::app::App& app, const std::string& root) {
         const std::string path = uidef::app::work_path(app, root);
         if (path.empty()) return;
-        work_.forms = uidef::work::read(path, [](const std::string& v) { return g_document.views.count(small(v)) > 0; });
+        work_.forms = uidef::work::read(path, [](const std::string& v) { return g_document.views.count(lower_case(v)) > 0; });
         work_.program = (std::filesystem::absolute(path).parent_path() / "work.py").string();
-        work_.select = [](const std::string& v) { return g_document.views.at(small(v)).select; };
+        work_.select = [](const std::string& v) { return g_document.views.at(lower_case(v)).select; };
         if (!work_.forms.error.empty()) std::cout << "house_app: " << work_.forms.error << std::endl;
         for (const auto& p : work_.forms.problems) std::cout << "house_app: work form: " << p << std::endl;
         uidef::menu::set_work([this](const std::string& form) {
             if (auto* frame = dynamic_cast<wxFrame*>(GetTopWindow())) uidef::work::open(frame, uidef::data::provider(), work_, form);
         }, [this](const std::string& form) { return uidef::work::refuse(work_.forms, form); });
     }
-    static std::string small(std::string s) {
+    // Not "small": rpcndr.h, which windows.h brings in, defines that name as char.
+    static std::string lower_case(std::string s) {
         for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         return s;
     }

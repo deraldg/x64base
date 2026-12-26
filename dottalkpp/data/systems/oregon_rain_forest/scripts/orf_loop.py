@@ -30,19 +30,18 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import os
-import re
 import shutil
-import sqlite3
-import subprocess
 import sys
-import tempfile
 from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from company_kit.steps import EngineCopy, Refused, Sqlite, as_day, literal  # noqa: E402
+from company_kit.workdays import Calendar  # noqa: E402
 import orf_company as co  # noqa: E402
 from orf_schema import T  # noqa: E402  (also puts the bicycle scripts on the path)
-from generate_orf import DIRECT, Calendar  # noqa: E402
+from generate_orf import DIRECT  # noqa: E402
 from generate_s4style import d, money  # noqa: E402
 
 # The words people read. They are the owner's to change; nothing else depends on them.
@@ -59,105 +58,15 @@ WARRANTY, WARRANTY_ASIDE = "670000", "213000"
 NOT_BILLED_YET, OFF_PRICE = "219000", "530000"
 
 
-class Refused(Exception):
-    """A step that must not be done now, and why. Nothing was written."""
-
-
-# ------------------------------------------------------------------ where the data is
-class Sqlite:
-    """A SQLite copy of the year. Used by the test, and by anyone without the engine."""
-
-    def __init__(self, path):
-        self.conn = sqlite3.connect(path, isolation_level=None)
-
-    def ask(self, sql):
-        return [list(row) for row in self.conn.execute(sql)]
-
-    def write(self, statements):
-        self.conn.execute("BEGIN IMMEDIATE")
-        try:
-            for sql, rows in statements:
-                if (n := self.conn.execute(sql).rowcount) != rows:
-                    raise RuntimeError(f"{n} rows instead of {rows}: {sql}")
-        except BaseException:
-            self.conn.execute("ROLLBACK")
-            raise
-        self.conn.execute("COMMIT")
-
-
-class Engine:
+class Engine(EngineCopy):
     """The working copy in live/, through the dottalkpp program."""
+    tables, how_to_copy = T, "orf_loop.py new"
 
     def __init__(self, program, home=LIVE):
-        self.program, self.home = Path(program).resolve(), Path(home).resolve()
-        if not self.program.is_file():
-            raise SystemExit(f"No program at {program}. Build dottalkpp, or name one with --engine.")
-        if not (self.home / "dbf").is_dir():
-            raise SystemExit("There is no working copy yet. Make one with: orf_loop.py new")
-
-    def run(self, lines, tables):
-        rel = self.home.relative_to(DATA).as_posix()
-        script = [f"SET PATH {slot} {rel}/{slot.lower()}" for slot in ("DBF", "INDEXES", "LMDB")]
-        for area, table in enumerate(tables, 1):
-            script += [f"SELECT {area}", f"USE {table}"]
-        script += ["SET MODE SQL", *lines]
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "step.dts"
-            path.write_text("\n".join(script) + "\n", encoding="utf-8")
-            done = subprocess.run([str(self.program), "--script", str(path)], cwd=DATA, stdin=subprocess.DEVNULL,
-                                  capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
-        return done.stdout.splitlines()
-
-    @staticmethod
-    def tables_in(sql):
-        return [t for t in dict.fromkeys(re.findall(r"\b(?:FROM|JOIN|INTO|UPDATE)\s+(\w+)", sql)) if t in T]
-
-    def ask(self, sql):
-        out = self.run(["ECHO ==ask==", sql, "ECHO ==end=="], self.tables_in(sql))
-        try:
-            start = next(i for i, line in enumerate(out) if line.endswith("==ask=="))
-            body = out[start + 1:next(i for i, line in enumerate(out) if line.endswith("==end=="))]
-            end = next(i for i, line in enumerate(body) if re.search(r"\d+ row\(s\) selected", line))
-        except StopIteration:
-            raise RuntimeError("the engine gave no answer to: " + sql + "\n" + "\n".join(out[-8:])) from None
-        body = [re.sub(r"^sql> ", "", line) for line in body[:end]]
-        rows = [line for line in body if line.strip() and not line.startswith(("SQLSEL:", "[INDEX TRACE]"))]
-        return [[None if v.strip() == ".NULL." else v.strip() for v in line.split(" | ")] for line in rows[1:]]
-
-    def write(self, statements):
-        self._transaction(statements, "ROLLBACK")       # the rehearsal
-        self._transaction(statements, "COMMIT")
-
-    def _transaction(self, statements, ending):
-        lines = ["BEGIN"]
-        for i, (sql, _rows) in enumerate(statements):
-            lines += [f"ECHO =={i}==", sql]
-        out = self.run([*lines, f"ECHO =={len(statements)}==", ending, "ECHO ==end=="],
-                       list(dict.fromkeys(t for sql, _rows in statements for t in self.tables_in(sql))))
-        text = "\n".join(out)
-        for i, (sql, rows) in enumerate(statements):
-            part = text.partition(f"=={i}==")[2].partition(f"=={i + 1}==")[0]
-            staged = re.search(r"staged (\d+) row\(s\) in the active transaction", part)
-            if not staged or int(staged[1]) != rows:
-                raise RuntimeError(("the rehearsal failed, so nothing was written" if ending == "ROLLBACK" else
-                                    "THE WRITE DID NOT GO AS REHEARSED. Look at the data before going on") +
-                                   f":\n{sql}\n{part.strip()}")
-        last = text.partition(f"=={len(statements)}==")[2]
-        if ending == "COMMIT" and "transaction committed" not in last:
-            raise RuntimeError(f"the engine did not confirm the write:\n{last.strip()}")
+        super().__init__(program, home, DATA)
 
 
 # ------------------------------------------------------------------ what one step writes
-def literal(v):
-    if v is None:
-        return "NULL"
-    return repr(v) if isinstance(v, (int, float)) else "'" + str(v).replace("'", "''") + "'"
-
-
-def as_day(text):
-    return dt.date.fromisoformat(text if "-" in text else f"{text[:4]}-{text[4:6]}-{text[6:8]}")
-
-
 class Entry:
     """The rows one step adds and changes, written together or not at all."""
 
@@ -531,7 +440,7 @@ class Shop:
             e.said.append(f"Finished: {qty:g} on the shelf. It cost ${cost:,.2f}, planned ${value:,.2f}")
             return
         serial = int(self.ask("SELECT MAX(HULL) FROM HULLS")[0][0][3:8]) + 1
-        hull = f"{self.ask('SELECT HULLCODE FROM COMPANY')[0][0]}{serial:05d}{'ABCDEFGHIJKL'[day.month - 1]}{day.year % 10}{day.year % 100:02d}"
+        hull = co.serial_number(serial, day)
         e.add("HULLS", HULL=hull, RUN=run)
         e.said.append(f"Finished: hull number {hull}. It cost ${cost:,.2f}, planned ${value:,.2f}")
 

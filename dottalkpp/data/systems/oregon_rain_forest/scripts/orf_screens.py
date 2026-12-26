@@ -27,6 +27,7 @@ from pathlib import Path
 BUNDLE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BUNDLE / "scripts"))
 sys.path.insert(0, str(BUNDLE / "catalog"))
+sys.path.insert(0, str(BUNDLE.parent))
 import orf_books as books  # noqa: E402
 
 SCREENS = BUNDLE / "screens"
@@ -192,13 +193,14 @@ def load_drawing():
     except ImportError:
         raise Problem("the models need numpy: python -m pip install numpy") from None
     from draw import boats, gear
-    from draw.render import MATERIALS
-    from draw.shapes import Model
+    from company_kit.pictures.render import MATERIALS
+    from company_kit.pictures.shapes import Model
 
 
 def drawing_print():
     """A fingerprint of everything that decides what the models look like. Line endings do not count."""
-    text = b"".join((BUNDLE / "catalog" / "draw" / f).read_bytes() for f in ("shapes.py", "boats.py", "gear.py", "render.py")) + Path(__file__).read_bytes()
+    kit, draw = BUNDLE.parent / "company_kit" / "pictures", BUNDLE / "catalog" / "draw"
+    text = b"".join(p.read_bytes() for p in (kit / "shapes.py", draw / "boats.py", draw / "gear.py", kit / "render.py", Path(__file__)))
     return hashlib.sha256(text.replace(b"\r\n", b"\n")).hexdigest()
 
 

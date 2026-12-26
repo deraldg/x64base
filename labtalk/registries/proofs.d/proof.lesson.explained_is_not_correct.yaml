@@ -1,0 +1,14 @@
+id: proof.lesson.explained_is_not_correct
+label: Three true readings, each well explained; a second measurement shows two explanations false and one true
+state: runtime_observed
+source: labtalk/proofs/runs/20261226_explained_is_not_correct_cloud.txt
+item_id: labtalk/labs/explained_is_not_correct/three_claims.py
+return_code: 0
+related:
+- labtalk/labs/explained_is_not_correct/test_three_claims.py
+- labtalk/lessons/career/explained_is_not_correct_v0.md
+notes: 'Linux cloud container, Python 3.13, 2026-12-26: 6 tests passed, and the output on the page is what the
+  program printed. It would be false if a verdict were a constant: the tests change the folder (remove the new
+  file, put dark first, drop the ignore rule) and each verdict flips. NOT covered: Windows, the question that
+  asks an AI assistant, and whether anyone learns from it. Written and run by Claude (Anthropic,
+  member.ai.claude).'

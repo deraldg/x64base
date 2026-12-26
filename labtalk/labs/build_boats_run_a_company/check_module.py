@@ -70,6 +70,7 @@ def bad_links(page: str, folder: Path) -> list[str]:
 def copy_company(data: Path) -> None:
     skip = shutil.ignore_patterns("y2025", "live", "catalog", "diagrams", "__pycache__")
     shutil.copytree(DATA / COMPANY, data / COMPANY, ignore=skip)
+    shutil.copytree(DATA / "systems/company_kit", data / "systems/company_kit", ignore=skip)
     shutil.copytree(DATA / "systems/s4style_erp/scripts", data / "systems/s4style_erp/scripts", ignore=skip)
     shutil.copytree(DATA / "schemas", data / "schemas", ignore=shutil.ignore_patterns("moodle"))
     (data / "tmp").mkdir()

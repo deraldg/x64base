@@ -1,4 +1,4 @@
-"""Draws tables as boxes and finds a clear path for the lines between them. Used by orf_diagrams.py.
+"""Draws tables as boxes and finds a clear path for the lines between them. A company says where its boxes go.
 
 Everything sits on a 10-unit grid. A line leaves the field that holds the link and arrives at the table it points to.
 Two lines never share a stretch; they may cross.
@@ -8,15 +8,13 @@ from __future__ import annotations
 import heapq
 import html
 
+from . import Problem
+
 G = 10                      # grid
 ROW, HEAD, STUB, GUTTER, LABEL = 20, 50, 3, 130, 50
 FIR, INK, SOFT, LINE, FLAG, PAPER = "#17392f", "#1d2925", "#51625b", "#b3beb9", "#b8430f", "#f6f8f7"
 KINDS = {"master": ("#17392f", "What we know: people, parts, places"), "transaction": ("#235a78", "What happened: one row for each event"),
          "config": ("#66736d", "Settings: short lists that rarely change")}
-
-
-class Problem(Exception):
-    """The layout and the tables do not agree, or a line has no way through."""
 
 
 def esc(s):

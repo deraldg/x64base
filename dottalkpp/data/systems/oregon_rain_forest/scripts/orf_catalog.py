@@ -14,16 +14,16 @@ from __future__ import annotations
 import argparse
 import base64
 import html
-import os
 import re
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from company_kit import Problem  # noqa: E402
+from company_kit.chromium import print_pdf  # noqa: E402
 import orf_company as co  # noqa: E402
 import orf_pictures  # noqa: E402
 
@@ -31,10 +31,6 @@ CATALOG = Path(__file__).resolve().parents[1] / "catalog"
 OUT = CATALOG / "index.html"
 NUMBERS = "zero one two three four five six seven eight nine ten".split()
 TOWN = {code: town for code, _name, town, _state in co.PLANTS}
-
-
-class Problem(Exception):
-    """The manifest and the company's data do not agree."""
 
 
 def esc(s):
@@ -168,7 +164,7 @@ def items(p, _book):
 def shop_steps(m):
     """The Ergs one boat passes through, hull first: (Erg, work, hours)."""
     plant = co.MADE_AT[m][0]
-    hull = line_of(m)["hull"]
+    hull = line_of(m)["base"]
     return [(co.erg_name(code, plant), text, hours) for x in (hull, m) for code, text, hours in co.MADE[x][5]]
 
 
@@ -232,29 +228,6 @@ def single(page):
     return re.sub(r'src="(images/[^"]+)"', lambda m: f'src="{data(m[1], "image/jpeg")}"', page)
 
 
-def find_chromium():
-    if os.environ.get("X64BASE_CHROMIUM"):
-        return os.environ["X64BASE_CHROMIUM"]
-    cache = Path.home() / ".cache" / "puppeteer"
-    found = [p for kind in ("chromium", "chrome") for p in cache.glob(f"{kind}/*/chrome-*/chrome*") if p.name in ("chrome", "chrome.exe")]
-    if not found:
-        raise Problem('Chromium was not found. Install it with: npx @puppeteer/browsers install chromium@latest --path "$HOME/.cache/puppeteer", or set X64BASE_CHROMIUM')
-    return str(max(found, key=lambda p: p.stat().st_mtime))
-
-
-def print_pdf(target, page=OUT):
-    target = Path(target).resolve()
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.unlink(missing_ok=True)
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
-        args = [find_chromium(), "--headless", "--disable-gpu", f"--user-data-dir={profile}", "--no-pdf-header-footer", f"--print-to-pdf={target}", page.as_uri()]
-        if hasattr(os, "geteuid") and os.geteuid() == 0:
-            args.insert(1, "--no-sandbox")
-        subprocess.run(args, check=True, timeout=180, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if not target.exists():
-        raise Problem(f"Chromium did not write {target}")
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true")
@@ -275,7 +248,7 @@ def main():
             Path(a.single).write_text(single(page), encoding="utf-8", newline="\n")
             print("wrote", a.single)
         if a.pdf:
-            print_pdf(a.pdf)
+            print_pdf(a.pdf, OUT)
             print("wrote", a.pdf)
     except Problem as e:
         print("STOP:", e)

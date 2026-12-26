@@ -854,6 +854,85 @@ draws the apps. The order, build step, delivery and invoice were also done by ha
 **Credit.** The question is Derald's, and so are the words Erg, recipe and cookbook. "Traveler" is Claude's word, still to be confirmed. Claude (Anthropic) wrote the forms, the reports, the
 rules and the tests.
 
+## 30. Shared code moves to a company kit, part 1 (2026-12-26, branch `claude/company-kit-1`)
+
+**Asked.** Derald asked for "your recipe for the next industry". The report's first advice was to take the shared code out of the boat folder, so that the next company is
+mostly a new facts file, new drawings and its own checks. Derald: "yes". It is done in three parts. This first part moves only code that already knew nothing about boats.
+
+**Made.** `dottalkpp/data/systems/company_kit`: the workday calendar, reading and writing a year (x64base or SQLite), comparing with the recorded rows, the table drawing with its
+line finder, the shapes and the renderer behind the catalog's pictures, and printing to PDF. Its README says what each file does. Every `orf_*.py` command works as before.
+`orf_drawing.py` was never a command, and is now `company_kit/table_drawing.py`.
+
+**Decided, and why.** Claude decided these; the folder's name too.
+
+- *The company hands in its tables, folders and words.* Nothing in the kit is copied from a company's facts when it is loaded, because two lessons change prices and stock in memory and run the year again.
+- *The kit is outside the boat folder, beside it.* So `tools/ci/changed_lane.py` has a line for it. Without that, every change to it would run the three engine builds.
+- *The pictures' and screens' fingerprints now cover the kit's renderer too,* so a change there still asks for new pictures.
+
+**What went wrong.** The learning module's checker copies the boat folder to a temporary place and runs the page's commands there. The kit was not in the copy, so 42 things on the page were
+wrong. The checker now copies the kit too. Only running it showed this: no GitHub job does.
+
+**Tested (Linux).** The same rows in every table for the recorded year and 19 other random years, before and after. All 24 catalog pictures drawn again: the same files, byte for byte. The boat models, the
+drawings, the build sheets, the catalog page and the app's files: the same. 101 of 101, 12 of 12 and 20 of 20 checks. x64base and SQLite agree on 62 of 62 and 42 of 42 questions. 69 of 69 tests of the loop with the
+engine, 29 of 29 of the office, the app's own test, the module's commands and the tests of the lessons. **Not run on Windows.**
+
+**Left open.** Part 2: the generator, pay, books, sheets, checks and loop still know Medford, Portland, hulls and Oregon's taxes, and should read them from the facts. Part 3: a very small second
+company, kept as a test that the kit works for something that is not a boat.
+
+**Credit.** Claude (Anthropic) wrote the moved code in the earlier sections, and moved it.
+
+## 31. Shared code moves to a company kit, part 2 (2026-12-26, branch `claude/company-kit-2`)
+
+**Asked.** The second of the three parts Derald said yes to (section 30): code that knew about boats now reads them from the facts.
+
+**Made.** The kit has the 40 tables, the generator, pay, the 2025 taxes, the BOM, the books and the checks. In the boat folder, `generate_orf.py`, `orf_schema.py`, `orf_books.py`, `orf_bom.py`, `orf_payslip.py`
+and `orf_checks.py` keep their names and commands and hand their facts to the kit. `orf_pay.py` was never a command and is gone. What only a boat builder has stays with the boats: hull numbers, builder's
+plates, the wooden boats' openings, the words on the statements. The kit's README lists every fact a company must bring.
+
+**Decided, and why.** Claude decided these.
+
+- *The order of the random draws did not change.* That is why the year is the same row for row. A tidier generator would have made another year, and nobody could have told a mistake from a new draw.
+- *Taxes are named by state,* `oregon_tax` and `oregon_business_tax`. A company says which it uses, so another state is an addition and not a change.
+- *The statements work by account number, not by line name.* The lines can then say "Unfinished boats" here and something else at the next company.
+- *The running loop and the build sheets stay with the boats for now.* They would work for another company only after more change than a second company has asked for.
+
+**What went wrong.** A check said that nobody inspects a boat they welded, fitted or built of wood, but it only looked at welding and fitting. The rule was followed, the check did not prove it. It now reads the rule
+from the facts, wood included, and passes.
+
+**Tested (Linux).** The same rows in every table for the recorded year and 19 other random years. 101 of 101, 12 of 12 and 20 of 20 checks, and they still fail when a move, an entry, a pay line and a crew row are
+spoiled on purpose. The books, build sheets, catalog, drawings, screens, SAP names and the app's files: up to date without a new run. x64base and SQLite agree on 62 of 62 and 42 of 42 questions. 69 of 69 tests
+of the loop with the engine, 29 of 29 of the office, the app's own test, the module's 18 commands and the tests of the lessons. **Not run on Windows.**
+
+**Left open.** Part 3, the very small second company. Until it has run, "any company" is a claim and not a result.
+
+**Credit.** Claude (Anthropic) wrote the moved code in the earlier sections, and moved it.
+
+## 32. Shared code moves to a company kit, part 3: a company that is not the boats (2026-12-26, branch `claude/company-kit-3`)
+
+**Asked.** The last of the three parts Derald said yes to (section 30): a very small second company, kept as a test.
+
+**Made.** `company_kit/small_company`: Kit Test Stool Company, with one plant, one product, six bought parts and three people. Its facts take 150 lines.
+`try_stools.py` runs five random years and asks every question the kit has. With `--engine` it builds the 40 tables in x64base and compares the answers.
+
+**Decided, and why.** Claude decided these.
+
+- *It is a test and says so in its name.* It is not a second sample company, so it is not in the list of sample databases, and nobody should learn stool prices from it.
+- *It does as little as it can.* No wholesale, online store, options, truck or serial numbers. That shows which facts a company can leave empty. What it leaves out is proved by the boats only.
+- *The test reads the kit's code* for the facts it asks for, and fails when the README or the stool company misses one. So the list of facts in the README can't go out of date.
+
+**What went wrong, and what it found.** Two things that part 2 had left in the kit, and that all of the boats' checks had passed:
+
+- Three questions about bills and invoices still asked SAP's tables. The boats have a map that makes those tables, so there they worked. They now ask our own tables, and still fail when a bill, an invoice or a
+  payment is spoiled on purpose.
+- More buyers than made-up names stopped the generator with a Python error. It now says which facts need more names.
+
+**Tested (Linux).** Stools: 63 of 63 checks in each of five random years, the same rows from the same seed, and x64base and SQLite agree on 76 of 76 questions. Boats, after the two changes: the same rows for 20 random years,
+101 of 101, 12 of 12 and 20 of 20 checks, 62 of 62 and 42 of 42 questions, and every page and file up to date. **Not run on Windows.**
+
+**Left open.** The running loop, the build sheets, the drawings and the app are still the boats' own. A next company will show what of them can be shared.
+
+**Credit.** Claude (Anthropic).
+
 ## Next
 
 Step 6: forecast tables for hulls made to stock. Step 7, screens that do the work, is section 29. The six boats, the loop and the app still have to run on Windows.

@@ -215,13 +215,14 @@ tables or to none. One person at a time: the next numbers are read before a step
 
 ## Files
 
+Code that knows nothing about boats is not here. It is in `../company_kit`, for the next sample company to use too; its README says what each part does.
+
 | Script | Does |
 |---|---|
 | `orf_company.py` | The facts: parts, work steps, prices, seasons, suppliers, customers |
-| `orf_schema.py` | All 41 tables, in our own names. It uses the bicycle version's way to describe a table, and none of its tables |
-| `generate_orf.py` | Runs the year and writes the SQLite file |
-| `orf_people.py` | The facts about people: jobs, skills, rates, vacations, and the 2025 tax rates with their sources |
-| `orf_pay.py` | Who did each step, the time cards, the pay slips and their journal entries |
+| `orf_schema.py` | All 41 tables, in our own names: the kit's 40, with a boat builder's words, and `HULLS` |
+| `generate_orf.py` | Runs the year and writes the SQLite file. The work is in the kit's `generate.py` |
+| `orf_people.py` | The facts about people: jobs, skills, rates, vacations, and the insurance we pay for them. The 2025 taxes, with their sources, and the rules that turn hours into pay are in the kit |
 | `orf_payslip.py` | Shows a pay slip to someone who may see it, and who built a boat; writes `PEOPLE.md` |
 | `orf_checks.py` | 101 checks: 18 from the bicycle version (4 adapted), 71 for the boat builder and 12 for people and pay |
 | `orf_loop.py`, `orf_loop_test.py` | Runs the company one step at a time, and the tests of that |
@@ -233,7 +234,7 @@ tables or to none. One person at a time: the next numbers are read before a step
 | `orf_catalog.py` | Builds the sales catalog, `catalog/index.html`, from `catalog/catalog.yaml` and `orf_company.py`; `--pdf` prints it |
 | `orf_pictures.py` | Draws the catalog's 24 pictures from the models in `catalog/draw`; needs numpy and Pillow |
 | `orf_screens.py` | Writes `screens/data.js` from the year and `screens/models.js` from the catalog's boat models. Run it after the data, a price or a boat changes; `--single FILE` makes one file to send. Table names are only in its `VIEWS`. Writing needs numpy, `--check` does not |
-| `orf_diagrams.py`, `orf_drawing.py` | Draws `diagrams/index.html` from the schema and the year, and checks each link in the data; `--pdf` prints it on 11 by 17 inch sheets. After a table is added or renamed, change its place in `AREAS`, and `FOLLOWED` if its links are there, then run it |
+| `orf_diagrams.py` | Draws `diagrams/index.html` from the schema and the year, and checks each link in the data; `--pdf` prints it on 11 by 17 inch sheets. After a table is added or renamed, change its place in `AREAS`, and `FOLLOWED` if its links are there, then run it |
 | `run_orf.ps1` | All of it, in order |
 
 ## The sales catalog

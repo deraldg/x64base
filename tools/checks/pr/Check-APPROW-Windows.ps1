@@ -5,6 +5,7 @@
 # and lists the apps through the launcher. It starts neither app. An open app is
 # left alone: it is then not rebuilt, and the summary says so. Your data is not
 # touched. The menu test opens small windows for a few seconds.
+# Runs again after house_app compiled on Windows again (batch of 2026-12-26).
 # Fallback: revert the PR. It changes no engine code and no file format.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
 # the merge and posts the verdict on board.worklog. By hand:

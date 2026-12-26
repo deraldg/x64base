@@ -1,0 +1,74 @@
+# Company kit
+
+Code that any sample company in `systems/` can use. It came out of Oregon Rain Forest LLC, the boat builder, so that the next
+company starts with its own facts instead of a copy of the boats' code. Status: review-needed.
+
+| File | Does |
+|---|---|
+| `tables.py` | The 40 tables every company has. A company puts in its own words, and the tables and fields only it needs |
+| `generate.py` | Runs a year, one workday at a time, from the facts: orders, buying, building, trucks, sales, taxes, the books |
+| `pay.py` | Who did each step, the time cards, the pay slips and their journal entries |
+| `taxes_2025.py` | The 2025 taxes on pay, federal and Oregon, and Oregon's tax on a business, with their sources. Not tax advice |
+| `rules.py` | What follows from the facts: weights, which step takes a part in, loan payments, wear |
+| `bom.py` | The BOM as an object: cost, weight, what to make and buy, where a part is used |
+| `checks.py`, `pay_checks.py` | Checks on a year that hold for any company, and the ones on people and pay |
+| `books.py` | Profit and loss, balance sheet and cash by month, with their 20 checks |
+| `small_company/` | The smallest company the kit can run, kept as a test: see below |
+| `workdays.py` | A calendar of workdays without holidays, and a year's orders spread over its months |
+| `steps.py` | Asks questions of a company's year and writes steps to it, all or nothing, in x64base or in a SQLite copy |
+| `record.py` | Compares the rows just made with the recorded ones, or records them |
+| `table_drawing.py` | Draws tables as boxes and finds a clear path for the lines between them |
+| `pictures/shapes.py`, `pictures/render.py` | Solid shapes, and a small renderer that makes a picture of them. Needs numpy and Pillow |
+| `chromium.py` | Prints a page to PDF |
+
+## Rules
+
+- Nothing in here names a product, a town, a plant, an account or a table. The company hands those in.
+- Read a company's facts when they are needed, never copy them when a file is loaded. The lessons in `labtalk/labs` change prices
+  and stock in memory and run the year again.
+- A change here can change every company. Afterwards run each company's own checks. For the boats, the rows of the year must
+  still be the recorded ones, and `orf_pictures.py --check` and `orf_screens.py --check` ask for a new run when `pictures/` changes.
+
+## The test company
+
+`small_company` is Kit Test Stool Company: one plant, one product, six bought parts, three people. It is made up, and it is a test, not a sample company to learn from.
+`try_stools.py` runs five random years and every check in the kit, and compares the facts the kit reads with the list below. Run it after every change here:
+
+    cd D:\code\ccode
+    $py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
+    & $py12 -I .\dottalkpp\data\systems\company_kit\small_company\try_stools.py --engine datarun
+
+With `--engine` it also builds the year's 40 tables in x64base, and asks x64base and SQLite for every table's size and sums and every line of the statements. That leaves a folder
+`y2025` there, which git ignores. Without `--engine` it takes about ten seconds and leaves nothing.
+
+It does not reach everything: no wholesale, online store, options, truck, goods for resale, serial numbers or building to order. For those the boats are the only proof so far.
+
+## Use
+
+A script in a company's `scripts` folder puts `systems` on the path, then imports from the kit:
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from company_kit.workdays import Calendar
+
+## What a company brings
+
+Two modules of facts. Oregon Rain Forest's are `orf_company.py` (`co` below) and `orf_people.py` (`people`), and each fact is explained there. The shortest that work are
+in `small_company`: an empty list means the company does not do that.
+
+| Facts in `co` | Names |
+|---|---|
+| The company | `COMPANY` `HQ` `STATE` `PLANTS` `PLANT_CODES` `MAIN_PLANT` `PLACES` `COST_CENTERS` `BOOKS_CENTER` `PARCEL_CENTER` `COMPANY_FIELDS` `MADE_BY` |
+| What it sells | `LINES` `PRICES` `GEAR` `AHEAD` `START` `OPEN` `SERIALS` `serial_number()` `WARRANTY_PERCENT` |
+| Parts and building | `BOUGHT` `MADE` `MADE_AT` `USED_UP` `STOCK_ACCOUNT` `DRYING` `RUN_LOT` `OPENING_STOCK` `SENT_BY_TRUCK` `TRUCK_COVER` `LABOR_RATE` |
+| The Ergs | `WORK_CENTERS` `ERG_KINDS` `ERG_HOURS` `ERG_SPOTS` `ASSEMBLY` `TAKES_IN` `STEP_TAKES_IN` `STEP_MAKES` |
+| Where it sells | `CHANNELS` `OUTLETS` `COUNTER_OUTLET` `OUTLET_MIX` `TRADE_DESK` `WEB` `COUNTERS` `COUNTER_SALES` `ONLINE_ORDERS` `ONLINE_SEASON` `REPEAT_BUYERS` `SHIPPING` `PARCEL_COST` `DEPOSIT_PERCENT` |
+| Who it deals with | `SUPPLIERS` `TOWNS` `SHOPPER_TOWNS` `MORE_FIRST` `MORE_LAST` `REGULARS` `REGULAR_KIND` `REGULAR_TERMS` `REGULARS_AT_COUNTER` `TRADE_KINDS` `TRADE_BUYERS` `TRADE_DISCOUNT` `DEALER` |
+| Money and taxes | `OPENING_CASH` `OWNERS_PUT_IN` `OVERHEAD` `EQUIPMENT` `EQUIPMENT_YEARS` `LOAN` `loan_payments()` `worn_off()` `ERP_FEE` `TAX_PERCENT` `TAX_RETURNS` `business_tax()` `ACCOUNT_NAMES` |
+| From `rules.py`, bound to the facts | `weight()` `erg_name()` `takes_at()` `step_makes()` |
+
+`people` has `PEOPLE` `PAY` `RULES` `STATE_TAX` `PLANT_GROUPS` `MAY_NOT_CHECK` `DAY_HOURS` `EXTRA_PAY` `MOST_EXTRA_WEEKDAY` `MOST_EXTRA_SATURDAY` `MOST_EXTRA_WEEK`
+`SICK_DAYS` `VACATION` `VACATION_WEEKS` `WEEKS_ASKED`.
+
+A company in another state needs that state's tax rules beside Oregon's in `taxes_2025.py`.
+
+Still in the boat folder: the running loop and the office behind the app's forms, the build sheets, and the questions asked of both x64base and SQLite.
