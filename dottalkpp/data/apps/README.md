@@ -8,7 +8,7 @@ its menu. The launcher reads the row, so starting an app is:
     .\house_app.run.ps1 students        starts one
     .\house_app.run.ps1 students -Check says what is wrong with its row and menu
     .\house_app.run.ps1 students -Server 127.0.0.1:8766/students    through the SQL server
-    .\house_app.run.ps1 students -Web   its menu and tables in the browser, read-only (`gui/web/README.md`)
+    .\house_app.run.ps1 students -Web   its menu, designed screens and tables in the browser, read-only (`gui/web/README.md`)
     dottalkpp/data/apps/start_house_app.sh students     the same on Linux (--check, --server)
 
 Both ways follow the same rules (`gui/uidef/uidef_rules.hpp`). What the server needs
@@ -20,7 +20,7 @@ for the student app: `systems/student_app/README.md`.
 | `Program` | `cascade_app`: its designed screens are compiled into it | `house_app`: every screen is made from a table's description | `house_app` |
 | `Folder` | `systems/cascade_erp/app` | `systems/student_app` | the student app's, so both show the same records |
 | `Tables` | `systems/cascade_erp/dbf` | the twelve in `Table_List`, built from `tables/` in its `Folder` | the same |
-| `Screens` | empty | empty | `STUDENTS_Form`: its screen, drawn from that table |
+| `Screens` | `CASCADE_App_Screens`: the rows its program was made from; the web page draws them | empty | `STUDENTS_Form`: its screen, drawn from that table |
 | `Menu` | `CASCADE_App_Menu` | `STUDENT_App_Menu` | the same |
 | `First_Action`, `First_Target` | `open.screen` SALES | `open.table` STUDENTS | empty: it starts on its form |
 
@@ -91,8 +91,12 @@ To make one from a FoxPro form: `gui/uidef/import_scx.py FORM.SCX FORM`, then
 on the CSV and its table are the screen. A change made in the table is lost when
 the table is built from the CSV again, so make a change you keep in the CSV.
 
-The screens of Cascade and pseudo-SAP are still compiled. `uidef_screen_test` draws
-them both ways and compares every part, so they can move when the owner wants it.
+The screens of Cascade and pseudo-SAP are still compiled in the desktop app.
+`uidef_screen_test` draws them both ways and compares every part, so they can move when
+the owner wants it. Cascade's rows ship too, in
+`systems/cascade_erp/app/screens/CASCADE_App_Screens`, for the web page. Both are made
+from `gui/uidef/author_cascade.py`, so change that and make the table again
+(`cascade_app_screens.dts` there says how); `-Check` says when the two differ.
 
 Limits today: an app has one table of screens, and a form shows one record of one
 table. A row can be added only to a table whose key is a number, because the engine

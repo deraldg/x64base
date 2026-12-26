@@ -7,6 +7,10 @@ version; the engine inside it keeps its own ("beta 1.e").
 
 ## Unreleased (version not bumped yet)
 
+- The designed screens in the browser, read-only (owner "go for it" 2026-12-25 PT).
+  `.\cascade_app.run.ps1 -Web` opens on Sales and receivables; the tabs, the lists that
+  follow the selected row and the reports are drawn from the table
+  `CASCADE_App_Screens`, which is made from the same description as this app.
 - The same rules with and without `-Server` (owner 2026-12-25: "all must sync ...
   processes and code"). Through the server a unique code is now locked once its row is
   saved, an ID that points to another table must exist there where the table asks for

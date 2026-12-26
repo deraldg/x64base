@@ -37,17 +37,18 @@ const freePort = () => new Promise((done) => {
 const get = (port, at, headers = {}) => new Promise((done, fail) => {
   http.get({ host: '127.0.0.1', port, path: at, headers }, (res) => {
     let body = '';
-    res.setEncoding('utf8').on('data', (d) => { body += d; }).on('end', () => done({ status: res.statusCode, body }));
+    res.setEncoding('utf8').on('data', (d) => { body += d; }).on('end', () => done({ status: res.statusCode, location: res.headers.location, body }));
   }).on('error', fail);
 });
 const ended = (child) => (child.exitCode === null && child.signalCode === null ? new Promise((done) => child.once('exit', done)) : null);
 
-test('the page shows the menu and every Cascade table', { skip: !(host && sqld) && 'SQLD_TEST_HOST and X64BASE_SQLD are not set' }, async (t) => {
+test('the page shows the menu, every designed screen and every Cascade table', { skip: !(host && sqld) && 'SQLD_TEST_HOST and X64BASE_SQLD are not set' }, async (t) => {
   const scratch = await mkdtemp(path.join(tmpdir(), 'x64base-web-'));
   t.after(() => rm(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const tables = path.join(scratch, 'dbf');
   await cp(path.join(cascade, 'dbf'), tables, { recursive: true });
   await cp(path.join(cascade, 'app/menu/CASCADE_App_Menu.dbf'), path.join(tables, 'CASCADE_App_Menu.dbf'));
+  for (const end of ['dbf', 'dtx']) await cp(path.join(cascade, `app/screens/CASCADE_App_Screens.${end}`), path.join(tables, `CASCADE_App_Screens.${end}`));
 
   const server = spawn(host, [sqld, path.join(scratch, 'server'), `cascade=${tables}`], { stdio: ['pipe', 'inherit', 'inherit'] });
   t.after(async () => { server.stdin.end(); await ended(server); });   // it stops its server when its input ends
@@ -57,10 +58,11 @@ test('the page shows the menu and every Cascade table', { skip: !(host && sqld) 
   const page = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', String(port)], {
     cwd: web, stdio: 'inherit',
     env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1', UIDEF_SERVER: `127.0.0.1:${at.trim()}/cascade`, UIDEF_SERVER_MEMBER: 'member.ai.sqldtest',
-           UIDEF_SERVER_TOKEN_FILE: path.join(scratch, 'server/token'), UIDEF_WEB_TITLE: 'Cascade', UIDEF_WEB_MENU: 'CASCADE_App_Menu' },
+           UIDEF_SERVER_TOKEN_FILE: path.join(scratch, 'server/token'), UIDEF_WEB_TITLE: 'Cascade', UIDEF_WEB_MENU: 'CASCADE_App_Menu',
+           UIDEF_WEB_SCREENS: 'CASCADE_App_Screens', UIDEF_WEB_FIRST: 'SALES' },
   });
   t.after(async () => { page.kill(); await ended(page); });
-  const home = await until('The web page', () => get(port, '/'));
+  const home = await until('The web page', () => get(port, '/tables'));
 
   assert.equal(home.status, 200);
   for (const name of ['File', 'Edit', 'View', 'Help']) assert.match(home.body, new RegExp(`aria-label="Menu".*<u>${name[0]}</u>${name.slice(1)}`, 's'));
@@ -68,7 +70,7 @@ test('the page shows the menu and every Cascade table', { skip: !(host && sqld) 
   assert.ok(token && !home.body.includes(token), 'the token stays out of the page');
 
   const listed = [...new Set([...home.body.matchAll(/href="\/tables\/([^"]+)"/g)].map((m) => m[1]))];
-  assert.equal(listed.length, 44);
+  assert.equal(listed.length, 45);
   for (const table of listed) {
     const { status, body } = await get(port, `/tables/${table}`);
     assert.equal(status, 200, table);
@@ -78,5 +80,31 @@ test('the page shows the menu and every Cascade table', { skip: !(host && sqld) 
   const items = (await get(port, '/tables/cascade_items')).body;
   assert.match(items, /PDU-100/);
   assert.match((await get(port, '/tables/nothere')).body, /The database has no table nothere\./);
+
+  // The page starts where the app does, and every tab of its screens draws a list.
+  assert.equal((await get(port, '/')).location, '/screens/CUSTOMERS');
+  const customers = (await get(port, '/screens/SALES')).body;
+  assert.match(customers, /CUST-ALPHA/);
+  assert.match(customers, /SO-260001/, 'the orders of the first customer are below');
+  const opened = new Set();
+  const open = async (id) => {
+    if (opened.has(id)) return;
+    opened.add(id);
+    const { status, body } = await get(port, `/screens/${id}`);
+    assert.equal(status, 200, id);
+    assert.match(body, /role="grid"/, id);
+    assert.ok(!body.includes('role="alert"') && !body.includes(token), id);
+    for (const [, next] of body.matchAll(/href="\/screens\/([^"]+)"/g)) await open(next);
+  };
+  await open('CUSTOMERS');
+  assert.equal(opened.size, 33);   // 8 screens, 16 lists and 9 reports
+  const list = async (asked) => JSON.parse((await get(port, `/lists/${asked}`)).body);
+  assert.deepEqual((await list('M1T1G1?value=3')).keys, { SO_ID: ['3'] });
+  assert.equal((await list('M1T1G1?value=99999')).total, 0);
+  assert.equal((await list('M1T1G1?value=')).total, 0);
+  assert.match((await list(`M1T1G1?value=${encodeURIComponent('3 OR 1=1')}`)).error, /can't be read by Customer_ID/);
+  assert.match((await list('NOPE')).error, /There is no list NOPE/);
+  assert.match((await get(port, '/screens/NOPE')).body, /There is no screen NOPE\./);
+  assert.equal((await get(port, '/lists/M1T1G0', { host: 'example.com' })).status, 403);
   assert.equal((await get(port, '/', { host: 'example.com' })).status, 403);
 });

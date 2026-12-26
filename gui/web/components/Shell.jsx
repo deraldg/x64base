@@ -69,6 +69,7 @@ export function Shell({ app, children }) {
     const step = SIZES.indexOf(size);
     switch (action) {
       case 'file.open_table': return setDialog('open');
+      case 'open.screen': return router.push(`/screens/${encodeURIComponent(target)}`);
       case 'open.table': return router.push(`/tables/${encodeURIComponent(target)}`);
       case 'edit.copy': return copyRow();
       case 'view.text_larger': return resize(SIZES[Math.min(step + 1, SIZES.length - 1)]);
@@ -118,6 +119,8 @@ export function Shell({ app, children }) {
         <Dialog title="About this menu" onClose={close}>
           <p>This menu is the table <Link href={`/tables/${encodeURIComponent(app.menuTable)}`} onClick={close}>{app.menuTable}</Link>, the same one the desktop app reads. Change its rows and reload this page to change the menu.</p>
           {app.problems.length > 0 && <><p>Rows to fix:</p><ul>{app.problems.map((p) => <li key={p}>{p}</li>)}</ul></>}
+          {app.screenTable && <p>The screens it goes to are the table <Link href={`/tables/${encodeURIComponent(app.screenTable)}`} onClick={close}>{app.screenTable}</Link>.</p>}
+          {app.screenProblems.length > 0 && <><p>Screens to fix:</p><ul>{app.screenProblems.map((p) => <li key={p}>{p}</li>)}</ul></>}
         </Dialog>
       )}
     </Context>

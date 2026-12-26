@@ -33,8 +33,10 @@
 //   Captions      the folder of their DESCRIBE captions (*.display.json), used
 //                 when the database has no display catalog; empty = none
 //   Menu          the menu table's name (uidef_menu_rules.hpp)
-//   Screens       house_app: the table its designed screens are in, in screens/
-//                 of its Folder (uidef_document.hpp); empty = none
+//   Screens       the table its designed screens are in, in screens/ of its Folder
+//                 (uidef_document.hpp); empty = none. For cascade_app it holds the
+//                 rows the program was made from, and the web page (gui/web) draws
+//                 them; house_app_check says when the two differ
 //   First_Action, First_Target  what it opens first, in a menu row's words:
 //                 open.screen ITEMS, or open.table STUDENTS
 #pragma once

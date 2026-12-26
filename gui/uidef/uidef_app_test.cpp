@@ -31,7 +31,7 @@ int main() {
     check(apps.error.empty(), "the shipped table of apps is read " + apps.error);
     const App* cascade = uidef::app::find(apps, "CASCADE");
     const App* students = uidef::app::find(apps, "students");
-    check(cascade && cascade->program == "cascade_app" && cascade->menu == "CASCADE_App_Menu", "Cascade is a row");
+    check(cascade && cascade->program == "cascade_app" && cascade->menu == "CASCADE_App_Menu" && cascade->screens == "CASCADE_App_Screens", "Cascade is a row");
     check(students && students->program == "house_app" && uidef::app::table_list(*students).size() == 12, "the student app is a row, with twelve tables");
     check(!uidef::app::find(apps, "nobody"), "an app that is not there is not found");
     if (!cascade || !students) return 1;
@@ -68,7 +68,6 @@ int main() {
         check(said([&](App& a) { a.tables = out; }).find("inside the data folder") != std::string::npos, std::string("a folder outside the data root: ") + out);
     check(said([](App& a) { a.menu = "../menu"; }).find("Menu is a table's name") != std::string::npos, "a menu that is a path");
     check(said([](App& a) { a.screens = "screens/A"; }).find("Screens is a table's name") != std::string::npos, "a table of screens that is a path");
-    check(said([](App& a) { a.program = "cascade_app"; a.screens = "A"; }).find("Screens must be empty") != std::string::npos, "a table of screens for a program that has its own");
     check(uidef::app::screens_path(*students, "d").empty() && foxpro && uidef::app::screens_path(*foxpro, "d") == "d/systems/student_app/screens/STUDENTS_Form.dbf", "where the table of screens is");
     check(said([](App& a) { a.keys = "STUDENTS.SID TEACHERS"; }).find("\"TEACHERS\" must be a table and a field") != std::string::npos, "a key without its field");
     check(said([](App& a) { a.title.clear(); }).find("Title is empty") != std::string::npos, "no title");
