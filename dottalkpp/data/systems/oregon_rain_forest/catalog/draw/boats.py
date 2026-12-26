@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .shapes import Model, turn
+from company_kit.pictures.shapes import Model, turn
 
 FT = 0.3048
 
@@ -213,7 +213,7 @@ def outboard(size=1.0, shaft=0.52, tiller=False, jet=False):
 
 
 def round_ring(long, wide, r):
-    from .shapes import round_rect
+    from company_kit.pictures.shapes import round_rect
     return round_rect(long, wide, r)
 
 

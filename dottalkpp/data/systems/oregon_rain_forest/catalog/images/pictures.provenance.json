@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "orf.catalog.pictures",
-  "derived_from": "catalog/draw/*.py",
+  "derived_from": "catalog/draw/*.py and ../company_kit/pictures/*.py",
   "generator": "scripts/orf_pictures.py",
   "drawn_by": "Claude Opus 5.6 wrote the models and the renderer",
   "made_with": {
@@ -9,7 +9,7 @@
     "numpy": "2.5.3",
     "pillow": "13.0.0"
   },
-  "source_sha256": "aaf7727ca2f2c17629ec0faa4b6685575f6451818d1865a0035ad6a5bea531b6",
+  "source_sha256": "5b41749474291bc49aa960da8fd18ed53969253b0d0ab42e6488efe89a27bd2e",
   "truth_status": "illustration; sizes other than length are estimates",
   "review_status": "review-needed",
   "pictures": {

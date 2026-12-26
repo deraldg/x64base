@@ -6,8 +6,8 @@ from collections import namedtuple
 import numpy as np
 
 from . import boats, gear, scenery
-from .render import Camera, Scene
-from .shapes import Model
+from company_kit.pictures.render import Camera, Scene
+from company_kit.pictures.shapes import Model
 
 FT = boats.FT
 TABLE = (0.80, 0.84, 0.82)          # the table under everything that is not on the water
