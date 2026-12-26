@@ -42,7 +42,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import orf_company as co  # noqa: E402
 from orf_schema import T  # noqa: E402  (also puts the bicycle scripts on the path)
-from generate_orf import BUKRS, DIRECT, SPART, VKORG, WAERS, Calendar  # noqa: E402
+from generate_orf import BUKRS, DIRECT, WAERS, Calendar  # noqa: E402
 from generate_s4style import d, money  # noqa: E402
 
 # The words people read. They are the owner's to change; nothing else depends on them.
@@ -247,7 +247,7 @@ class Shop:
 
     def today(self, wanted=None):
         """The day a step is dated. Never before the last day in the books, nor in days whose hours are already paid."""
-        last = max(as_day(self.ask(f"SELECT MAX({c}) FROM {t}")[0][0]) for t, c in (("BKPF", "BUDAT"), ("VBAK", "ERDAT")))
+        last = max(as_day(self.ask(f"SELECT MAX({c}) FROM {t}")[0][0]) for t, c in (("BKPF", "BUDAT"), ("ORDERS", "DAY")))
         paid = as_day(self.ask("SELECT MAX(LAST_DAY) FROM PAYRUNS")[0][0])
         first = CAL.on_or_after(max(last, paid + dt.timedelta(days=1)))
         if wanted is None:
@@ -268,24 +268,27 @@ class Shop:
 
     def order(self, number):
         key = f"{int(number):010d}"
-        head = self.ask(f"SELECT KUNNR, VTWEG, NETWR, VDATU, VKBUR FROM VBAK WHERE VBELN = '{key}'")
+        head = self.ask("SELECT o.CUSTOMER, t.CHANNEL, o.WANTED, o.PLANT, o.SHIPPING FROM ORDERS AS o JOIN OUTLETS AS t ON t.OUTLET = o.OUTLET "
+                        f"WHERE o.SALESORDER = '{key}'")
         if not head:
             raise Refused(f"There is no order {number}")
-        customer, channel, net, wanted, _office = head[0]
+        customer, channel, wanted, plant, shipping = head[0]
         if channel != DIRECT:
             raise Refused("The loop handles boats sold direct. This order came through another channel")
-        lines = [dict(line=r[0], part=r[1], plant=r[2], qty=float(r[3]), price=float(r[4]), net=float(r[5]), boat=r[6] == "BOATS")
-                 for r in self.ask("SELECT p.POSNR, p.MATNR, p.WERKS, p.KWMENG, p.NETPR, p.NETWR, m.FAMILY FROM VBAP AS p "
-                                   f"JOIN PARTS AS m ON m.PART = p.MATNR WHERE p.VBELN = '{key}'")]
+        lines = [dict(line=int(r[0]), part=r[1], plant=plant, qty=float(r[2]), price=float(r[3]), net=money(float(r[2]) * float(r[3])),
+                      boat=r[4] == "BOATS")
+                 for r in self.ask("SELECT l.LINE, l.PART, l.QTY, l.PRICE, p.FAMILY FROM ORDER_LINES AS l "
+                                   f"JOIN PARTS AS p ON p.PART = l.PART WHERE l.SALESORDER = '{key}'")]
         if not any(line["boat"] for line in lines):
             raise Refused(f"Order {number} has no boat in it")
         money_in = self.ask(f"SELECT GJAHR, BELNR, DOCLN, HSL, AUGBL FROM ACDOCA WHERE KDAUF = '{key}' "
                             f"AND RACCT = '{DEPOSITS.zfill(10)}' AND HSL < 0")
         runs = self.ask(f"SELECT RUN, BOM, QTY, ORDERLINE FROM RUNS WHERE SALESORDER = '{key}'")
-        sent = self.ask(f"SELECT VBELN FROM LIPS WHERE VGBEL = '{key}'")
-        billed = self.ask(f"SELECT VBELN FROM VBRP WHERE AUBEL = '{key}'")
-        return dict(key=key, customer=customer, net=float(net), wanted=as_day(wanted), lines=sorted(lines, key=lambda x: x["line"]),
-                    deposit=money_in[0] if money_in else None, runs=sorted(runs), delivery=sent[0][0] if sent else None,
+        sent = self.ask(f"SELECT MOVE FROM MOVES WHERE SALESORDER = '{key}'")
+        billed = self.ask(f"SELECT INVOICE FROM INVOICES WHERE SALESORDER = '{key}'")
+        net = money(sum(line["net"] for line in lines) + float(shipping))
+        return dict(key=key, customer=customer, net=net, wanted=as_day(wanted), lines=sorted(lines, key=lambda x: x["line"]),
+                    deposit=money_in[0] if money_in else None, runs=[[*r[:3], int(r[3])] for r in sorted(runs)], sent=sent[0][0] if sent else None,
                     invoice=billed[0][0] if billed else None)
 
     def steps(self, run):
@@ -310,22 +313,19 @@ class Shop:
         plant, _group, text = made[0]
         if customer:
             customer = f"{int(customer):010d}"
-            if not self.ask(f"SELECT KUNNR FROM KNVV WHERE KUNNR = '{customer}' AND VTWEG = '{DIRECT}'"):
+            if not self.ask(f"SELECT CUSTOMER FROM CUSTOMERS WHERE CUSTOMER = '{customer}' AND (KIND = 'FAMILY' OR KIND = 'GUIDE' OR KIND = 'COUNTER')"):
                 raise Refused(f"There is no direct customer {customer}")
         else:
-            customer = self.ask(f"SELECT MIN(KUNNR) FROM KNVV WHERE VTWEG = '{DIRECT}' AND KDGRP = '02'")[0][0]
+            customer = self.ask("SELECT MIN(CUSTOMER) FROM CUSTOMERS WHERE KIND = 'FAMILY'")[0][0]
         wanted = wanted or CAL.on_or_after(day + dt.timedelta(days=42))
         if wanted <= day:
             raise Refused(f"The boat cannot be wanted by {wanted}: today is {day}")
-        price = float(self.ask("SELECT p.KBETR FROM KONH AS h JOIN KONP AS p ON p.KNUMH = h.KNUMH "
-                               f"WHERE h.KSCHL = 'PR00' AND h.VAKEY = '{VKORG}{DIRECT}{part}'")[0][0])
+        price = float(self.ask(f"SELECT PRICE FROM PRICES WHERE CHANNEL = '{DIRECT}' AND PART = '{part}'")[0][0])
         e = Entry(self, day)
-        key = e.number("VBAK", "VBELN", 1)
-        e.add("VBAK", VBELN=key, AUART="OR", ERDAT=d(day), VKORG=VKORG, VTWEG=DIRECT, SPART=SPART, VKBUR=co.COUNTER_OFFICE[plant],
-              KUNNR=customer, BSTNK="BOAT ORDER", VDATU=d(wanted), NETWR=price, WAERK=WAERS)
-        e.add("VBAP", VBELN=key, POSNR="000010", MATNR=part, WERKS=plant, KWMENG=1.0, VRKME="EA", NETPR=price, NETWR=price)
-        e.add("VBEP", VBELN=key, POSNR="000010", ETENR="0001", EDATU=d(wanted), WMENG=1.0, BMENG=1.0)
-        name = self.ask(f"SELECT NAME1 FROM KNA1 WHERE KUNNR = '{customer}'")[0][0]
+        key = e.number("ORDERS", "SALESORDER", 1)
+        e.add("ORDERS", SALESORDER=key, CUSTOMER=customer, OUTLET=co.COUNTER_OUTLET[plant], PLANT=plant, DAY=d(day), WANTED=d(wanted), SHIPPING=0.0)
+        e.add("ORDER_LINES", SALESORDER=key, LINE=1, PART=part, QTY=1.0, PRICE=price)
+        name = self.ask(f"SELECT NAME FROM CUSTOMERS WHERE CUSTOMER = '{customer}'")[0][0]
         e.said.append(f"Order {int(key)}: {text} for {name}, ${price:,.2f}, wanted by {wanted}")
         return key, e.write()
 
@@ -499,70 +499,52 @@ class Shop:
         if waiting:     # it was open at a month end, and stood on the books as an unfinished boat
             e.journal("SA", 100000001, "WIP", run, [dict(acct=UNFINISHED, amt=-waiting, MATNR=part, WERKS=plant, **ref),
                                                     dict(acct=UNFINISHED_MOVED, amt=waiting, MATNR=part, WERKS=plant, **ref)])
-        serial = int(self.ask("SELECT MAX(SERNR) FROM OBJK")[0][0][3:8]) + 1
+        serial = int(self.ask("SELECT MAX(HULL) FROM HULLS")[0][0][3:8]) + 1
         hull = f"{co.BUILDER_CODE}{serial:05d}{'ABCDEFGHIJKL'[day.month - 1]}{day.year % 10}{day.year % 100:02d}"
-        tag = e.number("OBJK", "OBKNR", 1)
-        e.add("SER05", OBKNR=tag, PPAUFNR=run, PPPOSNR="0001", PPWERK=plant)
-        e.add("OBJK", OBKNR=tag, OBZAE=1, MATNR=part, SERNR=hull, TASER="SER05")
+        e.add("HULLS", HULL=hull, RUN=run)
         e.said.append(f"Finished: hull number {hull}. It cost ${cost:,.2f}, planned ${value:,.2f}")
 
     def deliver(self, day, number):
         o = self.order(number)
-        if o["delivery"]:
-            raise Refused(f"It was already delivered, on delivery {int(o['delivery'])}")
+        if o["sent"]:
+            raise Refused(f"It was already delivered, on move {int(o['sent'])}")
         waiting = [int(r[0]) for r in o["runs"] if any(s[5] is None for s in self.steps(r[0]))]
         if waiting or not o["runs"]:
             raise Refused(f"The boat is not finished: {TRAVELER} {waiting[0]} has steps left" if waiting else "The boat was never started")
         e, plant = Entry(self, day), o["lines"][0]["plant"]
-        key = e.number("LIKP", "VBELN", 80000001)
-        e.add("LIKP", VBELN=key, LFART="LF", ERDAT=d(day), VSTEL=plant, KUNNR=o["customer"], WADAT_IST=d(day))
-        moved, values = e.move("SHIPPED", plant, [(x["part"], x["qty"]) for x in o["lines"]], -1, DELIVERY=key,
-                               DELIV_LINE=[x["line"] for x in o["lines"]], CUSTOMER=o["customer"])
+        moved, values = e.move("SHIPPED", plant, [(x["part"], x["qty"]) for x in o["lines"]], -1, SALESORDER=o["key"],
+                               ORDERLINE=[x["line"] for x in o["lines"]])
         entry = []
-        for i, (x, value) in enumerate(zip(o["lines"], values), 1):
-            p = self.part(x["part"], plant)
-            e.add("LIPS", VBELN=key, POSNR=x["line"], MATNR=x["part"], WERKS=plant, LGORT=p["place"], LFIMG=x["qty"],
-                  VGBEL=o["key"], VGPOS=x["line"])
-            e.add("VBFA", VBELV=o["key"], POSNV=x["line"], VBELN=key, POSNN=x["line"], VBTYP_V="C", VBTYP_N="J", RFMNG=x["qty"], ERDAT=d(day))
-            e.add("VBFA", VBELV=key, POSNV=x["line"], VBELN=moved, POSNN=f"{i:06d}", VBTYP_V="J", VBTYP_N="R", RFMNG=x["qty"], ERDAT=d(day))
+        for x, value in zip(o["lines"], values):
             entry += [dict(acct=COST_OF_SALES, amt=value, MATNR=x["part"], WERKS=plant, MSL=x["qty"], KDAUF=o["key"]),
-                      dict(acct=p["stock"], amt=-value, MATNR=x["part"], WERKS=plant, MSL=-x["qty"])]
+                      dict(acct=self.part(x["part"], plant)["stock"], amt=-value, MATNR=x["part"], WERKS=plant, MSL=-x["qty"])]
             if x["boat"]:
                 hulls = [h for run, _b, _q, at in o["runs"] if at == x["line"] for h in self.hulls(run)]
-                tag = e.number("OBJK", "OBKNR", 1)
-                e.add("SER01", OBKNR=tag, LIEF_NR=key, POSNR=x["line"], DATUM=d(day), KUNDE=o["customer"], ANZSN=len(hulls))
-                for n, hull in enumerate(hulls, 1):
-                    e.add("OBJK", OBKNR=tag, OBZAE=n, MATNR=x["part"], SERNR=hull, TASER="SER01")
-                e.said.append(f"Hull {', '.join(hulls)} is with its customer, on delivery {int(key)}")
+                e.said.append(f"Hull {', '.join(hulls)} is with its customer. It left on move {int(moved)}")
         e.journal("WA", 5000000001, "MKPF", moved, entry)
         return e.write()
 
     def hulls(self, run):
-        return [r[0] for r in self.ask("SELECT o.SERNR FROM SER05 AS s JOIN OBJK AS o ON o.OBKNR = s.OBKNR "
-                                       f"WHERE s.PPAUFNR = '{run}'")]
+        return [r[0] for r in self.ask(f"SELECT HULL FROM HULLS WHERE RUN = '{run}'")]
 
     def invoice(self, day, number):
         o = self.order(number)
         if o["invoice"]:
             raise Refused(f"It was already invoiced: {int(o['invoice'])}")
-        if not o["delivery"]:
+        if not o["sent"]:
             raise Refused("Nothing was delivered yet")
-        state = self.ask(f"SELECT REGIO FROM KNA1 WHERE KUNNR = '{o['customer']}'")[0][0]
-        rate = float(self.ask("SELECT p.KBETR FROM KONH AS h JOIN KONP AS p ON p.KNUMH = h.KNUMH "
-                              f"WHERE h.KSCHL = 'MWST' AND h.VAKEY = 'US{state}'")[0][0])
+        rate = float(self.ask("SELECT t.PERCENT FROM CUSTOMERS AS c JOIN SALESTAX AS t ON t.STATE = c.STATE "
+                              f"WHERE c.CUSTOMER = '{o['customer']}'")[0][0])
         tax = money(o["net"] * rate / 100)
         gross, who, year = money(o["net"] + tax), dict(KUNNR=o["customer"], KDAUF=o["key"]), str(day.year)
         e = Entry(self, day)
-        key = e.number("VBRK", "VBELN", 90000001)
+        key = e.number("INVOICES", "INVOICE", 90000001)
         entry = [dict(acct=OWED_TO_US, amt=gross, **who)]
         for x in o["lines"]:
-            e.add("VBRP", VBELN=key, POSNR=x["line"], MATNR=x["part"], FKIMG=x["qty"], NETWR=x["net"], VGBEL=o["delivery"],
-                  VGPOS=x["line"], AUBEL=o["key"], AUPOS=x["line"])
-            e.add("VBFA", VBELV=o["delivery"], POSNV=x["line"], VBELN=key, POSNN=x["line"], VBTYP_V="J", VBTYP_N="M", RFMNG=x["qty"], ERDAT=d(day))
             entry.append(dict(acct=SALES, amt=-x["net"], MATNR=x["part"], WERKS=x["plant"], MSL=-x["qty"], **who))
         if tax:
             entry.append(dict(acct=TAX_OWED, amt=-tax))
-        e.add("VBRK", VBELN=key, FKART="F2", FKDAT=d(day), KUNRG=o["customer"], NETWR=o["net"], MWSBK=tax, WAERK=WAERS, BUKRS=BUKRS, BELNR=key)
+        e.add("INVOICES", INVOICE=key, SALESORDER=o["key"], DAY=d(day), TAX=tax)
         e.journal("RV", 0, "VBRK", key, entry, number=key)
         aside = [(x, money(x["net"] * co.WARRANTY_PERCENT / 100)) for x in o["lines"] if x["boat"]]
         e.journal("SA", 100000001, "WARTY", key, [
@@ -600,7 +582,7 @@ class Shop:
             steps = self.steps(run)
             said.append(f"  {TRAVELER} {int(run)}, recipe {bom}: " + ", ".join(f"{s[1]} {'done' if s[5] else 'to do'}" for s in steps)
                         + "".join(f". Hull {h}" for h in self.hulls(run)))
-        said.append(f"  delivery: {int(o['delivery']) if o['delivery'] else 'not yet'}, invoice: {int(o['invoice']) if o['invoice'] else 'not yet'}")
+        said.append(f"  delivery: {'move ' + str(int(o['sent'])) if o['sent'] else 'not yet'}, invoice: {int(o['invoice']) if o['invoice'] else 'not yet'}")
         owed = self.ask(f"SELECT SUM(HSL) FROM ACDOCA WHERE KDAUF = '{o['key']}' AND RACCT IN ('{OWED_TO_US.zfill(10)}', "
                         f"'{DEPOSITS.zfill(10)}') AND AUGBL IS NULL")[0][0]
         owed = float(owed or 0)

@@ -184,7 +184,7 @@ def order(p, _book):
     steps = "".join(f"<li><h3>{esc(a)}</h3><p>{esc(b.format(**fill))}</p></li>" for a, b in p["steps"])
     ergs = shop_steps(p["boat"])
     work = "".join(f'<tr><td>{esc(e)}</td><td>{esc(t)}</td><td class="price">{h:g}</td></tr>' for e, t, h in ergs)
-    offices = [co.OFFICES[c] for c in (co.BEND, co.MEDFORD_COUNTER, co.PORTLAND_COUNTER, co.SHOWS)]
+    offices = [co.OUTLETS[c][0] for c in (co.BEND, co.MEDFORD_COUNTER, co.PORTLAND_COUNTER, co.SHOWS)]
     return (f'<h1>{esc(p["title"])}</h1><ol>{steps}</ol>'
             f'<h2>One {esc(name_of(p["boat"]).split(",")[0])}, from plate to water</h2><table class="ergs"><tr><th>Erg</th><th>Work</th>'
             f'<th class="price">Hours</th></tr>{work}<tr><td></td><td>Hull and boat, without the seats</td><td class="price">{sum(h for *_x, h in ergs):g}</td></tr></table>'

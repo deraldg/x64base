@@ -53,10 +53,10 @@ from orf_schema import ORDER, T, base  # noqa: E402  (also puts the bicycle scri
 from generate_s4style import (FIRST, LAST, STREETS, SLOC_FG, SLOC_RAW,  # noqa: E402
                               Ranges, Writer, d, money)
 
-GENERATOR_VERSION = "2.5"
+GENERATOR_VERSION = "2.6"
 BUKRS, KTOPL, KOKRS, WAERS = "1000", "ORF1", "A000", "USD"
-VKORG, SPART = "1000", "00"
-DIRECT, ONLINE, WHOLESALE = "10", "20", "30"     # distribution channels
+VKORG = "1000"
+DIRECT, ONLINE, WHOLESALE = "DIRECT", "ONLINE", "WHOLESALE"      # the channels
 TERMS = {"NT00": 0, "NT30": 30, "NT45": 45}
 DAY = dt.timedelta(days=1)
 
@@ -175,9 +175,9 @@ def main() -> int:
         W.add("PLACES", PLANT=w, PLACE=SLOC_FG, NAME="Boats, trailers")
     W.add("TVKO", VKORG=VKORG, VTEXT="Boat sales", BUKRS=BUKRS, WAERS=WAERS)
     for code, text in co.CHANNELS.items():
-        W.add("TVTWT", SPRAS="E", VTWEG=code, VTEXT=text)
-    for code, text in co.OFFICES.items():
-        W.add("TVKBT", SPRAS="E", VKBUR=code, BEZEI=text)
+        W.add("CHANNELS", CHANNEL=code, NAME=text, SHIPPING=co.SHIPPING if code == ONLINE else 0.0)
+    for code, (text, channel) in co.OUTLETS.items():
+        W.add("OUTLETS", OUTLET=code, NAME=text, CHANNEL=channel)
     for acct, (grp, bs, typ, text) in GL.items():
         W.add("SKA1", KTOPL=KTOPL, SAKNR=acct.zfill(10), KTOKS=grp, XBILK=bs, GLACCOUNT_TYPE=typ)
         W.add("SKAT", SPRAS="E", KTOPL=KTOPL, SAKNR=acct.zfill(10), TXT50=text)
@@ -260,19 +260,12 @@ def main() -> int:
         po_price[m] = money(mat[m]["std"] * s["factor"])
         W.add("OFFERS", SUPPLIER=s["lifnr"], PART=m, PRICE=po_price[m], PRICE_PER=mat[m]["per"], DAYS=s["lead"])
 
-    def condition(kschl, table, vakey, rate, unit):
-        kn = R.take("KNUMH", 1)
-        W.add("KONH", KNUMH=kn, KSCHL=kschl, KOTABNR=table, VAKEY=vakey, DATAB=d(before), DATBI="9999-12-31")
-        W.add("KONP", KNUMH=kn, KOPOS="01", KSCHL=kschl, KBETR=rate, KONWA=unit, KPEIN=1)
     for m, price in co.PRICES.items():
-        condition("PR00", "304", f"{VKORG}{DIRECT}{m}", price, WAERS)
-        if m in co.GEAR:
-            condition("PR00", "304", f"{VKORG}{ONLINE}{m}", price, WAERS)
-        if mat[m]["grp"] in co.TRADE_DISCOUNT:
-            condition("PR00", "304", f"{VKORG}{WHOLESALE}{m}", trade_price(m, WHOLESALE), WAERS)
-    condition("HD00", "303", f"{VKORG}{ONLINE}", co.SHIPPING, WAERS)
+        channels = [DIRECT] + [ONLINE] * (m in co.GEAR) + [WHOLESALE] * (mat[m]["grp"] in co.TRADE_DISCOUNT)
+        for channel in channels:
+            W.add("PRICES", CHANNEL=channel, PART=m, PRICE=trade_price(m, channel), FROM_DAY=d(before))
     for st, pct in co.TAX_PERCENT.items():
-        condition("MWST", "078", f"US{st}", pct, "%")
+        W.add("SALESTAX", STATE=st, PERCENT=pct, FROM_DAY=d(before))
 
     # ================================================================== the order book
     # A season table gives the boats wanted in each month of this year; the first two months of next year fill
@@ -292,17 +285,17 @@ def main() -> int:
                 # a dealer order brings 2 or 3 boats, so fewer orders than boats are a dealer's
                 if rnd.random() < line["dealers"] / (2.2 - 1.2 * line["dealers"]):
                     qty = min(boats, rnd.choice([1, 2, 2, 3, 3]))
-                    o.update(buyer="marina", channel=WHOLESALE, office=co.TRADE_DESK, goods=[(build, qty)])
+                    o.update(buyer="marina", channel=WHOLESALE, outlet=co.TRADE_DESK, goods=[(build, qty)])
                 else:
                     guide = rnd.random() < line["guides"]
                     qty = min(boats, rnd.choice([1, 1, 2])) if guide else 1
                     with_boat = [(m, sum(rnd.random() < share for _ in range(qty))) for m, share in line["goods"].items()]
                     options = [(m, qty) for m, share in line["options"].items() if rnd.random() < share]
                     gear = [(m, n * qty) for m, (chance, n, _c) in co.GEAR.items() if rnd.random() < chance]
-                    offices = co.OFFICE_MIX[0 if erdat > y0 and erdat.month <= 5 else 1]
-                    office = rnd.choices(list(offices), weights=list(offices.values()))[0]
+                    outlets = co.OUTLET_MIX[0 if erdat > y0 and erdat.month <= 5 else 1]
+                    outlet = rnd.choices(list(outlets), weights=list(outlets.values()))[0]
                     o.update(buyer="guide" if guide else "family", channel=DIRECT,
-                             office=co.COUNTER_OFFICE[line["plant"]] if office == "plant" else office,
+                             outlet=co.COUNTER_OUTLET[line["plant"]] if outlet == "plant" else outlet,
                              goods=[(build, qty), *options, *with_boat, *gear])
                 boats -= qty
                 book.append(o)
@@ -317,7 +310,7 @@ def main() -> int:
                 day = rnd.choice(days)
                 picks = rnd.sample(list(co.GEAR), k=rnd.choice([1, 1, 2]))
                 book.append(dict(erdat=day, vdatu=day, buyer="guide" if rnd.random() < 0.2 else "counter", plant=w,
-                                 channel=DIRECT, office=co.COUNTER_OFFICE[w], goods=[(m, co.GEAR[m][2]) for m in picks]))
+                                 channel=DIRECT, outlet=co.COUNTER_OUTLET[w], goods=[(m, co.GEAR[m][2]) for m in picks]))
     for kind, (_group, orders, season, goods) in co.TRADE_KINDS.items():       # goods by the case
         for mth, n in enumerate(by_season(orders, season)):
             days = [x for x in workdays if x.month - 1 == mth]
@@ -326,14 +319,14 @@ def main() -> int:
                 picks = [(m, rnd.choice(sizes)) for m, (chance, sizes) in goods.items() if rnd.random() < chance]
                 picks = picks or [(m, sizes[0]) for m, (_chance, sizes) in list(goods.items())[:1]]
                 book.append(dict(erdat=day, vdatu=cal.add(day, rnd.randint(3, 10)), buyer=kind, channel=WHOLESALE,
-                                 office=co.TRADE_DESK, plant=MEDFORD, goods=picks))
+                                 outlet=co.TRADE_DESK, plant=MEDFORD, goods=picks))
     for mth, orders in enumerate(by_season(co.ONLINE_ORDERS, co.ONLINE_SEASON)):    # any day, weekends too
         days = [y0 + i * DAY for i in range(1, (workdays[-1] - y0).days + 1) if (y0 + i * DAY).month - 1 == mth]
         for _ in range(orders):
             day = rnd.choice(days)
             picks = rnd.sample(list(co.GEAR), k=rnd.choice([1, 1, 2, 3]))
             book.append(dict(erdat=day, vdatu=cal.add(day, 1 if day in cal.index else 0), buyer="web", channel=ONLINE,
-                             plant=MEDFORD, office=co.WEB, goods=[(m, rnd.choice([1, 1, 2])) for m in picks]))
+                             plant=MEDFORD, outlet=co.WEB, goods=[(m, rnd.choice([1, 1, 2])) for m in picks]))
     book = [o for o in book if o["erdat"] <= y1]
     book.sort(key=lambda o: (o["erdat"], o["vdatu"]))
 
@@ -342,37 +335,22 @@ def main() -> int:
     guides, trade = {}, defaultdict(list)
     n_cust = 0
 
-    def sales_area(k, channel, group, zterm):
-        W.add("KNVV", KUNNR=k, VKORG=VKORG, VTWEG=channel, SPART=SPART, KDGRP=group, WAERS=WAERS, ZTERM=zterm, KONDA="00")
-
-    def credit(cust, zterm, limit, late):
-        """Wholesale terms: days to pay, the credit limit, and how many days late this customer can be."""
-        W.add("UKMBP_CMS_SGM", PARTNER=cust["kunnr"], CREDIT_SGMNT=co.CREDIT_SEGMENT, CREDIT_LIMIT=float(limit))
-        cust.update(zterm=zterm, limit=limit, late=late, owes=0.0)
-        return cust
-
-    def customer(name, person, city, st, zipc, day, group, channel=DIRECT, zterm="NT00"):
+    def customer(name, kind, city, st, zipc, day, terms=None):
+        """terms, for who can buy wholesale: days to pay, the credit limit, and how many days late this customer can be."""
         nonlocal n_cust
         k = f"{10000001 + n_cust:010d}"
         n_cust += 1
-        first, last = name.split(" ", 1) if person else (None, None)
-        W.add("BUT000", PARTNER=k, BU_TYPE="1" if person else "2", NAME_ORG1=None if person else name,
-              NAME_FIRST=first, NAME_LAST=last, BU_SORT1=(last or name.split()[0]).upper()[:20], BPROLE="FLCU01",
-              CRDAT=d(day))
-        W.add("KNA1", KUNNR=k, NAME1=name, STRAS=f"{rnd.randint(10, 9999)} {rnd.choice(STREETS)}", ORT01=city,
-              PSTLZ=zipc, REGIO=st, LAND1="US", KTOKD="CUST", ERDAT=d(day))
-        W.add("KNB1", KUNNR=k, BUKRS=BUKRS, AKONT="0000121000", ZTERM=zterm)
-        sales_area(k, channel, group, zterm)
-        return dict(kunnr=k, state=st, tax=co.TAX_PERCENT[st])
+        pay_days, limit, late = (TERMS[terms[0]], *terms[1:]) if terms else (None, None, None)
+        W.add("CUSTOMERS", CUSTOMER=k, NAME=name, KIND=kind, STREET=f"{rnd.randint(10, 9999)} {rnd.choice(STREETS)}", CITY=city, STATE=st,
+              ZIP=zipc, PAY_DAYS=pay_days, CREDITLIMIT=terms and float(limit), ADDED=d(day))
+        return dict(kunnr=k, state=st, tax=co.TAX_PERCENT[st], pay_days=pay_days, limit=limit, late=late, owes=0.0)
 
     for name, city, st, zipc in co.GUIDES:
-        guides[name] = customer(name, False, city, st, zipc, before, "01")
-        sales_area(guides[name]["kunnr"], WHOLESALE, "01", co.GUIDE_TRADE[0])
-        trade["guide"].append(credit(guides[name], *co.GUIDE_TRADE))
-    for name, (kind, city, st, zipc, zterm, limit, late) in co.TRADE_BUYERS.items():
-        trade[kind].append(credit(customer(name, False, city, st, zipc, before, co.TRADE_KINDS[kind][0], WHOLESALE, zterm),
-                                  zterm, limit, late))
-    counters = {w: customer(c[0], False, *c[1:], before, "04") for w, c in co.COUNTERS.items()}
+        guides[name] = customer(name, "GUIDE", city, st, zipc, before, co.GUIDE_TRADE)
+        trade["guide"].append(guides[name])
+    for name, (kind, city, st, zipc, *terms) in co.TRADE_BUYERS.items():
+        trade[kind].append(customer(name, co.TRADE_KINDS[kind][0], city, st, zipc, before, terms))
+    counters = {w: customer(c[0], "COUNTER", *c[1:], before) for w, c in co.COUNTERS.items()}
     shoppers = []
     for i, o in enumerate(book):
         if o["channel"] == WHOLESALE:
@@ -387,12 +365,12 @@ def main() -> int:
             web = o["buyer"] == "web"
             towns = co.SHOPPER_TOWNS if web else co.TOWNS
             city, st, zipc, _w = rnd.choices(towns, weights=[t[3] for t in towns])[0]
-            o["cust"] = customer(names.pop(), True, city, st, zipc, o["erdat"], "03" if web else "02", o["channel"])
+            o["cust"] = customer(names.pop(), "WEB" if web else "FAMILY", city, st, zipc, o["erdat"])
             if web:
                 shoppers.append(o["cust"])
         o["vbeln"] = f"{1 + i:010d}"
         goods = [(m, q) for m, q in o["goods"] if q]
-        o["items"] = [(f"{n * 10:06d}", m, q) for n, (m, q) in enumerate(goods, 1)]
+        o["items"] = [(n, m, q) for n, (m, q) in enumerate(goods, 1)]
         o["shipping"] = co.SHIPPING if o["channel"] == ONLINE else 0.0
         o["net"] = money(sum(money(trade_price(m, o["channel"]) * q) for m, q in goods) + o["shipping"])
         o["tax"] = 0.0 if o["channel"] == WHOLESALE else money(o["net"] * o["cust"]["tax"] / 100)     # sold on, so untaxed
@@ -504,10 +482,10 @@ def main() -> int:
     # ------------------------------------------------------------ production
     runs = []
 
-    def create_run(day, w, m, qty, start, so=None, posnr=None):
-        """A production order. so/posnr: the sales order item a boat is built for."""
+    def create_run(day, w, m, qty, start, so=None, line=None):
+        """A production run. so/line: the line of the order a boat is built for."""
         run = dict(aufnr=R.take("AUFNR", 1000001, 12), plant=w, mat=m, qty=float(qty), start=start, created=day,
-                   finish=None, done=None, so=so, posnr=posnr, reports=[],
+                   finish=None, done=None, so=so, line=line, reports=[],
                    parts=[(p, round(q * (1 + s / 100) * qty, 3)) for p, q, s in MADE[m][4]])
         runs.append(run)
         return run
@@ -564,10 +542,8 @@ def main() -> int:
             fi_doc("SA", day, "SA", 100000001, "WIP", run["aufnr"], unfinished_lines(run, -run["unfinished"]))
         run["done"] = day
         if m in BOATS:     # twelve characters: builder, serial, month and year built, model year
-            run["hull_no"] = f"{co.BUILDER_CODE}{R.take('HULLNO', 1, 5)}{'ABCDEFGHIJKL'[day.month - 1]}{day.year % 10}{day.year % 100:02d}"
-            obknr = R.take("OBKNR", 1)
-            W.add("SER05", OBKNR=obknr, PPAUFNR=run["aufnr"], PPPOSNR="0001", PPWERK=w)
-            W.add("OBJK", OBKNR=obknr, OBZAE=1, MATNR=m, SERNR=run["hull_no"], TASER="SER05")
+            hull_no = f"{co.BUILDER_CODE}{R.take('HULLNO', 1, 5)}{'ABCDEFGHIJKL'[day.month - 1]}{day.year % 10}{day.year % 100:02d}"
+            W.add("HULLS", HULL=hull_no, RUN=run["aufnr"])
 
     def truck(day):
         """The weekly truck: benches and storage seats from Medford to Portland. One document, a line out and a line in."""
@@ -658,9 +634,9 @@ def main() -> int:
 
     # ------------------------------------------------------------ sales
     def item_values(o):
-        """Each item with its net value. The first item of an online order carries the shipping charge."""
-        for i, (posnr, m, qty) in enumerate(o["items"]):
-            yield posnr, m, float(qty), money(trade_price(m, o["channel"]) * qty + (0.0 if i else o["shipping"]))
+        """Each line of an order with what its goods cost, before tax and shipping."""
+        for line, m, qty in o["items"]:
+            yield line, m, float(qty), money(trade_price(m, o["channel"]) * qty)
 
     def credit_check(o):
         """A wholesale order passes when what the customer owes, counting orders on the way, stays within the limit."""
@@ -672,13 +648,12 @@ def main() -> int:
 
     def enter_order(day, o):
         boat_item = o["items"][0][0] if o["boats"] else None
-        for posnr, m, qty, net in item_values(o):
-            W.add("VBAP", VBELN=o["vbeln"], POSNR=posnr, MATNR=m, WERKS=o["plant"], KWMENG=qty, VRKME="EA",
-                  NETPR=trade_price(m, o["channel"]), NETWR=net, UEPOS=boat_item if m in OPTIONS else None)
-            W.add("VBEP", VBELN=o["vbeln"], POSNR=posnr, ETENR="0001", EDATU=d(o["vdatu"]), WMENG=qty, BMENG=qty)
-        o["ref"] = {"family": "BOAT ORDER", "counter": "COUNTER", "web": f"WEB-{o['vbeln'][-5:]}"}.get(
-            o["buyer"], f"PO-{rnd.randint(10000, 99999)}")
-        o["check"] = ("A" if credit_check(o) else "B") if o["channel"] == WHOLESALE else None
+        for line, m, qty, _net in item_values(o):
+            W.add("ORDER_LINES", SALESORDER=o["vbeln"], LINE=line, PART=m, QTY=qty, PRICE=trade_price(m, o["channel"]),
+                  FOR_LINE=boat_item if m in OPTIONS else None)
+        number = f"PO-{rnd.randint(10000, 99999)}"      # drawn for every order, so that the year stays the same
+        o["ref"] = None if o["buyer"] in ("family", "counter", "web") else number
+        o["check"] = ("PASSED" if credit_check(o) else "BLOCKED") if o["channel"] == WHOLESALE else None
         entered.append(o)
         if o["ahead"] and not o["paid_ahead"]:
             if o["channel"] == ONLINE:
@@ -696,41 +671,22 @@ def main() -> int:
         o["paid_ahead"] = (dz, "000002", str(day.year))
 
     def deliver(day, o):
-        dl, kunnr, w = R.take("LIKP", 80000001), o["cust"]["kunnr"], o["plant"]
-        W.add("LIKP", VBELN=dl, LFART="LF", ERDAT=d(day), VSTEL=w, KUNNR=kunnr, WADAT_IST=d(day))
-        entries = [(m, float(q)) for _p, m, q in o["items"]]
-        posnrs = [p for p, _m, _q in o["items"]]
-        move_no, vals = move_goods(day, w, "SHIPPED", entries, -1, DELIVERY=dl, DELIV_LINE=posnrs, CUSTOMER=kunnr)
+        w = o["plant"]
+        entries = [(m, float(q)) for _line, m, q in o["items"]]
+        move_no, vals = move_goods(day, w, "SHIPPED", entries, -1, SALESORDER=o["vbeln"], ORDERLINE=[line for line, _m, _q in o["items"]])
         lines = []
-        for i, (posnr, (m, qty), val) in enumerate(zip(posnrs, entries, vals), 1):
-            W.add("LIPS", VBELN=dl, POSNR=posnr, MATNR=m, WERKS=w, LGORT=sloc_of(m), LFIMG=qty,
-                  VGBEL=o["vbeln"], VGPOS=posnr)
-            W.add("VBFA", VBELV=o["vbeln"], POSNV=posnr, VBELN=dl, POSNN=posnr, VBTYP_V="C", VBTYP_N="J", RFMNG=qty,
-                  ERDAT=d(day))
-            W.add("VBFA", VBELV=dl, POSNV=posnr, VBELN=move_no, POSNN=f"{i:06d}", VBTYP_V="J", VBTYP_N="R", RFMNG=qty,
-                  ERDAT=d(day))
+        for (m, qty), val in zip(entries, vals):
             lines.append(dict(acct="500000", amt=val, MATNR=m, WERKS=w, MSL=qty, KDAUF=o["vbeln"]))
             lines.append(dict(acct=inv(m), amt=-val, MATNR=m, WERKS=w, MSL=-qty))
-            if m in BOATS:
-                obknr = R.take("OBKNR", 1)
-                W.add("SER01", OBKNR=obknr, LIEF_NR=dl, POSNR=posnr, DATUM=d(day), KUNDE=kunnr, ANZSN=len(o["runs"]))
-                for n, run in enumerate(o["runs"], 1):
-                    W.add("OBJK", OBKNR=obknr, OBZAE=n, MATNR=m, SERNR=run["hull_no"], TASER="SER01")
         fi_doc("WA", day, "FIMM", 5000000001, "MKPF", move_no, lines)
-        o["delivery"] = dl
         parcels[day.month] += o["channel"] == ONLINE
         at(cal.add(day, rnd.randint(0, 1)), bill, o)
 
     def bill(day, o):
-        vb, kunnr, dl = R.take("VBRK", 90000001), o["cust"]["kunnr"], o["delivery"]
+        vb, kunnr = R.take("INVOICES", 90000001), o["cust"]["kunnr"]
         lines = []
-        for posnr, m, qty, net in item_values(o):
-            W.add("VBRP", VBELN=vb, POSNR=posnr, MATNR=m, FKIMG=qty, NETWR=net, VGBEL=dl, VGPOS=posnr,
-                  AUBEL=o["vbeln"], AUPOS=posnr)
-            W.add("VBFA", VBELV=dl, POSNV=posnr, VBELN=vb, POSNN=posnr, VBTYP_V="J", VBTYP_N="M", RFMNG=qty,
-                  ERDAT=d(day))
-            lines.append(dict(acct="400000", amt=-money(trade_price(m, o["channel"]) * qty), MATNR=m, WERKS=o["plant"], MSL=-qty,
-                              KDAUF=o["vbeln"], KUNNR=kunnr))
+        for _line, m, qty, net in item_values(o):
+            lines.append(dict(acct="400000", amt=-net, MATNR=m, WERKS=o["plant"], MSL=-qty, KDAUF=o["vbeln"], KUNNR=kunnr))
         if o["shipping"]:
             lines.append(dict(acct="401000", amt=-o["shipping"], KDAUF=o["vbeln"], KUNNR=kunnr))
         if o["tax"]:
@@ -740,10 +696,9 @@ def main() -> int:
         gj = str(day.year)
         belnr = fi_doc("RV", day, "RV", 0, "VBRK", vb,
                        [dict(acct="121000", amt=o["gross"], KUNNR=kunnr, KDAUF=o["vbeln"])] + lines, belnr=vb)
-        W.add("VBRK", VBELN=vb, FKART="F2", FKDAT=d(day), KUNRG=kunnr, NETWR=o["net"], MWSBK=o["tax"], WAERK=WAERS,
-              BUKRS=BUKRS, BELNR=belnr)
+        W.add("INVOICES", INVOICE=vb, SALESORDER=o["vbeln"], DAY=d(day), TAX=o["tax"])
         lines = []
-        for _posnr, m, _qty, net in item_values(o):
+        for _line, m, _qty, net in item_values(o):
             if m in BOATS:
                 aside = money(net * co.WARRANTY_PERCENT / 100)
                 lines += [dict(acct="670000", amt=aside, MATNR=m, WERKS=o["plant"], KDAUF=o["vbeln"]),
@@ -763,7 +718,7 @@ def main() -> int:
                 return
         if o["channel"] == WHOLESALE:       # 30 or 45 days, and some pay late
             c = o["cust"]
-            at(cal.on_or_after(day + dt.timedelta(days=TERMS[c["zterm"]] + rnd.randint(0, c["late"]))), customer_pays,
+            at(cal.on_or_after(day + dt.timedelta(days=c["pay_days"] + rnd.randint(0, c["late"]))), customer_pays,
                dict(kunnr=kunnr, rest=o["gross"], open_items=open_items, trade=c))
             return
         # The rest is due at delivery. Families pay at once; a guide in season can take up to two weeks.
@@ -832,12 +787,12 @@ def main() -> int:
         for run in [r for r in runs if r["finish"] == day]:
             finish_run(day, run)
         for o in open_orders:       # money has come in since: does a blocked order fit now?
-            if o["check"] == "B" and credit_check(o):
-                o["check"] = "D"
+            if o["check"] == "BLOCKED" and credit_check(o):
+                o["check"] = "RELEASED"
         for o in open_orders:       # a boat run is opened two weeks before the customer wants the boat
             if not o["boats"]:
                 o["runs"] = []
-            elif "runs" not in o and (o["paid_ahead"] or o["check"] in ("A", "D")) and cal.add(o["vdatu"], -13) <= day:
+            elif "runs" not in o and (o["paid_ahead"] or o["check"] in ("PASSED", "RELEASED")) and cal.add(o["vdatu"], -13) <= day:
                 o["runs"] = [create_run(day, o["plant"], o["items"][0][1], 1, max(day, cal.add(o["vdatu"], -8)), o["vbeln"], o["items"][0][0])
                              for _ in range(o["boats"])]
         for hull, w in hull_day[day]:
@@ -859,7 +814,7 @@ def main() -> int:
                           key=lambda r: (r["start"], r["aufnr"])):
             start_run(day, run)
         for o in sorted(open_orders, key=lambda o: (o["vdatu"], o["vbeln"])):
-            ready = o["vdatu"] <= day and o["check"] != "B" and "runs" in o and all(r["done"] for r in o["runs"])
+            ready = o["vdatu"] <= day and o["check"] != "BLOCKED" and "runs" in o and all(r["done"] for r in o["runs"])
             if ready and all(stock[m, o["plant"]] >= q for _p, m, q in o["items"]):
                 deliver(day, o)
                 open_orders.remove(o)
@@ -880,9 +835,8 @@ def main() -> int:
 
     # ================================================================== documents whose rows carry their final state
     for o in entered:
-        W.add("VBAK", VBELN=o["vbeln"], AUART="OR", ERDAT=d(o["erdat"]), VKORG=VKORG, VTWEG=o["channel"], SPART=SPART,
-              VKBUR=o["office"], KUNNR=o["cust"]["kunnr"], BSTNK=o["ref"], VDATU=d(o["vdatu"]), NETWR=o["net"],
-              WAERK=WAERS, CMGST=o["check"])
+        W.add("ORDERS", SALESORDER=o["vbeln"], CUSTOMER=o["cust"]["kunnr"], OUTLET=o["outlet"], PLANT=o["plant"], DAY=d(o["erdat"]),
+              WANTED=d(o["vdatu"]), THEIR_NO=o["ref"], SHIPPING=o["shipping"], CREDIT=o["check"])
     for po in purchase_orders:
         number = po["ebeln"] or R.take("EBELN", 4500000001)     # asked for, not ordered yet: it has its number already
         W.add("PURCHASES", PURCHASE=number, SUPPLIER=po["sup"]["lifnr"], PLANT=po["plant"], ASKED=d(po["pr_day"]),
@@ -892,7 +846,7 @@ def main() -> int:
     for r in runs:
         m, w = r["mat"], r["plant"]
         W.add("RUNS", RUN=r["aufnr"], BOM=bom_of[m, w], QTY=r["qty"], OPENED=d(r["created"]), START_DAY=d(r["start"]),
-              DUE_DAY=d(cal.add(r["start"], MADE[m][3])), SALESORDER=r["so"], ORDERLINE=r["posnr"])
+              DUE_DAY=d(cal.add(r["start"], MADE[m][3])), SALESORDER=r["so"], ORDERLINE=r["line"])
         for i, (p, q) in enumerate(r["parts"], 1):
             W.add("RUN_PARTS", RUN=r["aufnr"], LINE=i, PART=p, QTY=q, STEP=co.takes_at(m, p) + 1)
         for i in range(len(MADE[m][5])):

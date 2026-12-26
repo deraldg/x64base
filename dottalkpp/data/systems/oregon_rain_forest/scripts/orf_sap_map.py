@@ -15,6 +15,7 @@ OUT = Path(__file__).resolve().parents[1] / "SAP_NAMES.md"
 
 STEP4 = "printf('%04d', {} * 10)"       # our step 1, 2, 3 is SAP's operation 0010, 0020, 0030
 ITEM = "printf('%05d', {} * 10)"        # a purchase's line 1, 2, 3 is SAP's item 00010, 00020, 00030
+SOLD = "printf('%06d', {} * 10)"        # an order's line 1, 2, 3 is SAP's item 000010, 000020, 000030
 PAID = "ROUND({} * l.PRICE / l.PRICE_PER + 0.000001, 2)"        # a quantity at the price agreed, rounded to the cent
 
 # our table: (what it holds, {our column: SAP's name for it})
@@ -31,7 +32,7 @@ NAMES = {
         "KIND": "MATDOC.BWART: OPENING is 561, BOUGHT and BUILT 101, USED 261, SHIPPED 601, TRUCKED 301", "PART": "MATDOC.MATNR",
         "PLANT": "MATDOC.WERKS", "PLACE": "MATDOC.LGORT", "QTY": "MATDOC.MENGE, with the direction in SHKZG",
         "VALUE": "MATDOC.DMBTR, with the direction in SHKZG", "PURCHASE": "MATDOC.EBELN", "PURCH_LINE": "MATDOC.EBELP", "RUN": "MATDOC.AUFNR",
-        "DELIVERY": "MATDOC.VBELN_IM", "DELIV_LINE": "MATDOC.VBELP_IM", "CUSTOMER": "MATDOC.KUNNR"}),
+        "SALESORDER": "LIPS.VGBEL, through the delivery in MATDOC.VBELN_IM", "ORDERLINE": "LIPS.VGPOS, through MATDOC.VBELP_IM"}),
     "PLANTS": ("where we build", {"PLANT": "T001W.WERKS", "NAME": "T001W.NAME1", "CITY": "T001W.ORT01", "STATE": "T001W.REGIO"}),
     "PLACES": ("where in a plant stock is kept: SAP's storage locations", {
         "PLANT": "T001L.WERKS", "PLACE": "T001L.LGORT", "NAME": "T001L.LGOBE"}),
@@ -50,6 +51,31 @@ NAMES = {
         "BILL": "RBKP.BELNR", "SUPPLIER": "RBKP.LIFNR", "DAY": "RBKP.BLDAT and RBKP.BUDAT"}),
     "BILL_LINES": ("the lines of a bill, each for a line of a purchase: SAP's invoice items", {
         "BILL": "RSEG.BELNR", "LINE": "RSEG.BUZEI", "PURCHASE": "RSEG.EBELN", "PURCH_LINE": "RSEG.EBELP", "QTY": "RSEG.MENGE", "AMOUNT": "RSEG.WRBTR"}),
+    "CHANNELS": ("the ways we sell: SAP's distribution channels", {
+        "CHANNEL": "TVTWT.VTWEG: DIRECT is 10, ONLINE 20, WHOLESALE 30", "NAME": "TVTWT.VTEXT", "SHIPPING": "KONP.KBETR, condition HD00"}),
+    "OUTLETS": ("where we sell: SAP's sales offices", {
+        "OUTLET": "TVKBT.VKBUR", "NAME": "TVKBT.BEZEI", "CHANNEL": "VBAK.VTWEG, chosen again on each order"}),
+    "SALESTAX": ("sales tax by state: SAP's condition records for tax", {
+        "STATE": "KONH.VAKEY, after the country", "PERCENT": "KONP.KBETR, condition MWST", "FROM_DAY": "KONH.DATAB"}),
+    "PRICES": ("what one piece costs in a channel: SAP's condition records for price", {
+        "CHANNEL": "KONH.VAKEY, after the sales organization", "PART": "KONH.VAKEY, at its end", "PRICE": "KONP.KBETR, condition PR00",
+        "FROM_DAY": "KONH.DATAB"}),
+    "CUSTOMERS": ("who buys from us: SAP's business partner and customer, five tables", {
+        "CUSTOMER": "KNA1.KUNNR and BUT000.PARTNER", "NAME": "KNA1.NAME1; BUT000 splits a person's into NAME_FIRST and NAME_LAST",
+        "KIND": "KNVV.KDGRP, customer group, and BUT000.BU_TYPE, person or company", "STREET": "KNA1.STRAS", "CITY": "KNA1.ORT01",
+        "STATE": "KNA1.REGIO", "ZIP": "KNA1.PSTLZ", "PAY_DAYS": "KNVV.ZTERM and KNB1.ZTERM: 30 days is NT30, at once NT00",
+        "CREDITLIMIT": "UKMBP_CMS_SGM.CREDIT_LIMIT", "ADDED": "KNA1.ERDAT and BUT000.CRDAT"}),
+    "ORDERS": ("who ordered, where, and the day they want it: SAP's sales order header", {
+        "SALESORDER": "VBAK.VBELN", "CUSTOMER": "VBAK.KUNNR", "OUTLET": "VBAK.VKBUR", "PLANT": "VBAP.WERKS, on each line", "DAY": "VBAK.ERDAT",
+        "WANTED": "VBAK.VDATU and VBEP.EDATU", "THEIR_NO": "VBAK.BSTNK", "SHIPPING": "in VBAP.NETWR of the first line; here on its own",
+        "CREDIT": "VBAK.CMGST: PASSED is A, BLOCKED B, RELEASED D"}),
+    "ORDER_LINES": ("the lines of an order: SAP's items and their schedule lines", {
+        "SALESORDER": "VBAP.VBELN", "LINE": "VBAP.POSNR", "PART": "VBAP.MATNR", "QTY": "VBAP.KWMENG and VBEP.WMENG", "PRICE": "VBAP.NETPR",
+        "FOR_LINE": "VBAP.UEPOS, higher-level item"}),
+    "INVOICES": ("what we ask a customer to pay, one for a whole order: SAP's billing document", {
+        "INVOICE": "VBRK.VBELN and VBRK.BELNR", "SALESORDER": "VBRP.AUBEL, on each line", "DAY": "VBRK.FKDAT", "TAX": "VBRK.MWSBK"}),
+    "HULLS": ("the hull number of each boat we finish: SAP's serial numbers", {
+        "HULL": "OBJK.SERNR", "RUN": "SER05.PPAUFNR, through OBJK.OBKNR"}),
     "ERGS": ("an Erg: a place where a crew turns inputs into an output", {
         "ERG": "CRHD.ARBPL", "NAME": "CRTX.KTEXT", "PLANT": "CRHD.WERKS", "KIND": "CRHD.VERWE, work center category",
         "SPOTS": "KAKO, capacity", "HOURS": "KAKO, capacity", "SKILL": "(ours)", "TOOLS": "(ours)", "COSTCENTER": "CRCO.KOSTL"}),
@@ -100,13 +126,25 @@ NAMES = {
 # SAP's table: how to read it from ours. What SAP stores twice is worked out here once.
 KINDS = {"PART": ("ROH", "3000"), "MADEPART": ("HALB", "7900"), "PRODUCT": ("FERT", "7920"), "GOODS": ("HAWA", "3100")}
 MOVE_KINDS = {"OPENING": "561", "BOUGHT": "101", "BUILT": "101", "USED": "261", "SHIPPED": "601", "TRUCKED": "301"}
+CHANNEL_CODES = {"DIRECT": "10", "ONLINE": "20", "WHOLESALE": "30"}
+OUTLET_CODES = {"MEDFORD": "0100", "PORTLAND": "0110", "BEND": "0200", "SHOWS": "0300", "TRADEDESK": "0400", "WEB": "0900"}
+GROUPS = {"GUIDE": "01", "FAMILY": "02", "WEB": "03", "COUNTER": "04", "MARINA": "05", "SHOP": "06", "CAMP": "07"}
+CREDIT_CODES = {"PASSED": "A", "BLOCKED": "B", "RELEASED": "D"}
 
 
 def case(column, pairs):
     return f"CASE {column} " + " ".join(f"WHEN '{ours}' THEN '{sap}'" for ours, sap in pairs.items()) + " END"
 
 
+PERSON = "KIND IN ('FAMILY', 'WEB')"
+DIRECT_DAYS = "CASE KIND WHEN 'GUIDE' THEN 0 ELSE COALESCE(PAY_DAYS, 0) END"
+TERMS = "'NT' || printf('%02d', {})"
+NET = "ROUND(l.QTY * l.PRICE + CASE l.LINE WHEN 1 THEN o.SHIPPING ELSE 0 END, 2)"      # SAP's first line carries the shipping
+
 VIEWS = {
+    # SAP numbers a delivery and its goods issue apart. Here both are the move, so the delivery's number is counted.
+    "SENT": "SELECT printf('%010d', 80000000 + DENSE_RANK() OVER (ORDER BY MOVE)) DELIVERY, MOVE, LINE, DAY, PART, PLANT, PLACE, "
+            "-QTY QTY, SALESORDER, ORDERLINE FROM MOVES WHERE KIND = 'SHIPPED'",
     "T001W": "SELECT PLANT WERKS, NAME NAME1, PLANT BWKEY, '1000' BUKRS, CITY ORT01, STATE REGIO, 'US' LAND1 FROM PLANTS",
     "T001L": "SELECT PLANT WERKS, PLACE LGORT, NAME LGOBE FROM PLACES",
     "MARA": f"SELECT PART MATNR, {case('KIND', {k: v[0] for k, v in KINDS.items()})} MTART, FAMILY MATKL, UNIT MEINS, WEIGHT BRGEW, "
@@ -121,10 +159,15 @@ VIEWS = {
     "MATDOC": f"SELECT m.MOVE MBLNR, SUBSTR(m.DAY, 1, 4) MJAHR, printf('%04d', m.LINE) ZEILE, {case('m.KIND', MOVE_KINDS)} BWART, "
               "m.PART MATNR, m.PLANT WERKS, m.PLACE LGORT, CASE WHEN m.QTY > 0 THEN 'S' ELSE 'H' END SHKZG, ABS(m.QTY) MENGE, p.UNIT MEINS, "
               "ABS(m.VALUE) DMBTR, m.DAY BUDAT, m.PURCHASE EBELN, "
-              f"CASE WHEN m.PURCH_LINE IS NOT NULL THEN {ITEM.format('m.PURCH_LINE')} END EBELP, m.RUN AUFNR, m.DELIVERY VBELN_IM, "
-              "m.DELIV_LINE VBELP_IM, h.SUPPLIER LIFNR, m.CUSTOMER KUNNR FROM MOVES m JOIN PARTS p USING (PART) "
-              "LEFT JOIN PURCHASES h ON h.PURCHASE = m.PURCHASE",
-    "BUT000": "SELECT * FROM main.BUT000 UNION ALL SELECT SUPPLIER, '2', NAME, NULL, NULL, UPPER(SUBSTR(NAME, 1, INSTR(NAME, ' ') - 1)), "
+              f"CASE WHEN m.PURCH_LINE IS NOT NULL THEN {ITEM.format('m.PURCH_LINE')} END EBELP, m.RUN AUFNR, s.DELIVERY VBELN_IM, "
+              f"CASE WHEN m.ORDERLINE IS NOT NULL THEN {SOLD.format('m.ORDERLINE')} END VBELP_IM, h.SUPPLIER LIFNR, o.CUSTOMER KUNNR "
+              "FROM MOVES m JOIN PARTS p USING (PART) LEFT JOIN PURCHASES h ON h.PURCHASE = m.PURCHASE "
+              "LEFT JOIN ORDERS o ON o.SALESORDER = m.SALESORDER LEFT JOIN SENT s ON s.MOVE = m.MOVE AND s.LINE = m.LINE",
+    "BUT000": f"SELECT CUSTOMER PARTNER, CASE WHEN {PERSON} THEN '1' ELSE '2' END BU_TYPE, CASE WHEN NOT {PERSON} THEN NAME END NAME_ORG1, "
+              f"CASE WHEN {PERSON} THEN SUBSTR(NAME, 1, INSTR(NAME, ' ') - 1) END NAME_FIRST, "
+              f"CASE WHEN {PERSON} THEN SUBSTR(NAME, INSTR(NAME, ' ') + 1) END NAME_LAST, "
+              f"SUBSTR(UPPER(CASE WHEN {PERSON} THEN SUBSTR(NAME, INSTR(NAME, ' ') + 1) ELSE SUBSTR(NAME, 1, INSTR(NAME, ' ') - 1) END), 1, 20) BU_SORT1, "
+              "'FLCU01' BPROLE, ADDED CRDAT FROM CUSTOMERS UNION ALL SELECT SUPPLIER, '2', NAME, NULL, NULL, UPPER(SUBSTR(NAME, 1, INSTR(NAME, ' ') - 1)), "
               "'FLVN01', ADDED FROM SUPPLIERS",
     "LFA1": "SELECT SUPPLIER LIFNR, NAME NAME1, STREET STRAS, CITY ORT01, ZIP PSTLZ, STATE REGIO, 'US' LAND1, 'SUPL' KTOKK, ADDED ERDAT "
             "FROM SUPPLIERS",
@@ -156,6 +199,63 @@ VIEWS = {
             f"printf('%06d', m.LINE) BUZEI, 'E' BEWTP, '101' BWART, m.DAY BUDAT, m.QTY MENGE, {PAID.format('m.QTY')} DMBTR, 'S' SHKZG "
             "FROM MOVES m JOIN PURCH_LINES l ON l.PURCHASE = m.PURCHASE AND l.LINE = m.PURCH_LINE WHERE m.KIND = 'BOUGHT' UNION ALL "
             "SELECT r.EBELN, r.EBELP, '2', r.GJAHR, r.BELNR, r.BUZEI, 'Q', NULL, k.BUDAT, r.MENGE, r.WRBTR, 'S' FROM RSEG r JOIN RBKP k USING (BELNR)",
+    "TVTWT": f"SELECT 'E' SPRAS, {case('CHANNEL', CHANNEL_CODES)} VTWEG, NAME VTEXT FROM CHANNELS",
+    "TVKBT": f"SELECT 'E' SPRAS, {case('OUTLET', OUTLET_CODES)} VKBUR, NAME BEZEI FROM OUTLETS",
+    "KNA1": "SELECT CUSTOMER KUNNR, NAME NAME1, STREET STRAS, CITY ORT01, ZIP PSTLZ, STATE REGIO, 'US' LAND1, 'CUST' KTOKD, ADDED ERDAT "
+            "FROM CUSTOMERS",
+    "KNB1": f"SELECT CUSTOMER KUNNR, '1000' BUKRS, '0000121000' AKONT, {TERMS.format(DIRECT_DAYS)} "
+            "ZTERM FROM CUSTOMERS",
+    # one row for each channel a customer can buy through: a guide buys direct and wholesale
+    "KNVV": f"SELECT CUSTOMER KUNNR, '1000' VKORG, CASE KIND WHEN 'WEB' THEN '20' ELSE '10' END VTWEG, '00' SPART, {case('KIND', GROUPS)} KDGRP, "
+            "'USD' WAERS, 'NT00' ZTERM, '00' KONDA FROM CUSTOMERS WHERE PAY_DAYS IS NULL OR KIND = 'GUIDE' UNION ALL "
+            f"SELECT CUSTOMER, '1000', '30', '00', {case('KIND', GROUPS)}, 'USD', {TERMS.format('PAY_DAYS')}, '00' FROM CUSTOMERS "
+            "WHERE PAY_DAYS IS NOT NULL",
+    "UKMBP_CMS_SGM": "SELECT CUSTOMER PARTNER, '1000' CREDIT_SGMNT, CREDITLIMIT CREDIT_LIMIT FROM CUSTOMERS WHERE CREDITLIMIT IS NOT NULL",
+    # SAP keeps prices, shipping and tax as one kind of thing, a condition, with its key packed into one text
+    "CONDITIONS": "SELECT printf('%010d', ROW_NUMBER() OVER (ORDER BY K, R)) KNUMH, KSCHL, KOTABNR, VAKEY, DATAB, RATE, UNIT FROM ("
+                  f"SELECT 1 K, rowid R, 'PR00' KSCHL, '304' KOTABNR, '1000' || {case('CHANNEL', CHANNEL_CODES)} || PART VAKEY, FROM_DAY DATAB, "
+                  "PRICE RATE, 'USD' UNIT FROM PRICES UNION ALL "
+                  f"SELECT 2, c.rowid, 'HD00', '303', '1000' || {case('c.CHANNEL', CHANNEL_CODES)}, "
+                  "(SELECT MIN(FROM_DAY) FROM PRICES p WHERE p.CHANNEL = c.CHANNEL), SHIPPING, 'USD' FROM CHANNELS c WHERE SHIPPING > 0 UNION ALL "
+                  "SELECT 3, rowid, 'MWST', '078', 'US' || STATE, FROM_DAY, PERCENT, '%' FROM SALESTAX)",
+    "KONH": "SELECT KNUMH, KSCHL, KOTABNR, VAKEY, DATAB, '9999-12-31' DATBI FROM CONDITIONS",
+    "KONP": "SELECT KNUMH, '01' KOPOS, KSCHL, RATE KBETR, UNIT KONWA, 1 KPEIN FROM CONDITIONS",
+    "VBAK": f"SELECT o.SALESORDER VBELN, 'OR' AUART, o.DAY ERDAT, '1000' VKORG, {case('t.CHANNEL', CHANNEL_CODES)} VTWEG, '00' SPART, "
+            f"{case('o.OUTLET', OUTLET_CODES)} VKBUR, o.CUSTOMER KUNNR, CASE c.KIND WHEN 'FAMILY' THEN 'BOAT ORDER' WHEN 'COUNTER' THEN 'COUNTER' "
+            "WHEN 'WEB' THEN 'WEB-' || SUBSTR(o.SALESORDER, -5) ELSE o.THEIR_NO END BSTNK, o.WANTED VDATU, "
+            "ROUND(SUM(l.QTY * l.PRICE) + o.SHIPPING, 2) NETWR, 'USD' WAERK, "
+            f"{case('o.CREDIT', CREDIT_CODES)} CMGST FROM ORDERS o JOIN OUTLETS t USING (OUTLET) JOIN CUSTOMERS c USING (CUSTOMER) "
+            "JOIN ORDER_LINES l USING (SALESORDER) GROUP BY o.SALESORDER",
+    "VBAP": f"SELECT l.SALESORDER VBELN, {SOLD.format('l.LINE')} POSNR, l.PART MATNR, o.PLANT WERKS, l.QTY KWMENG, p.UNIT VRKME, l.PRICE NETPR, "
+            f"{NET} NETWR, NULL ABGRU, CASE WHEN l.FOR_LINE IS NOT NULL THEN {SOLD.format('l.FOR_LINE')} END UEPOS "
+            "FROM ORDER_LINES l JOIN ORDERS o USING (SALESORDER) JOIN PARTS p USING (PART)",
+    "VBEP": f"SELECT l.SALESORDER VBELN, {SOLD.format('l.LINE')} POSNR, '0001' ETENR, o.WANTED EDATU, l.QTY WMENG, l.QTY BMENG "
+            "FROM ORDER_LINES l JOIN ORDERS o USING (SALESORDER)",
+    "LIKP": "SELECT DISTINCT s.DELIVERY VBELN, 'LF' LFART, s.DAY ERDAT, s.PLANT VSTEL, o.CUSTOMER KUNNR, s.DAY WADAT_IST "
+            "FROM SENT s JOIN ORDERS o USING (SALESORDER)",
+    "LIPS": f"SELECT DELIVERY VBELN, {SOLD.format('ORDERLINE')} POSNR, PART MATNR, PLANT WERKS, PLACE LGORT, QTY LFIMG, SALESORDER VGBEL, "
+            f"{SOLD.format('ORDERLINE')} VGPOS FROM SENT",
+    "VBRK": "SELECT i.INVOICE VBELN, 'F2' FKART, i.DAY FKDAT, k.KUNNR KUNRG, k.NETWR, i.TAX MWSBK, 'USD' WAERK, '1000' BUKRS, i.INVOICE BELNR "
+            "FROM INVOICES i JOIN VBAK k ON k.VBELN = i.SALESORDER",
+    "VBRP": "SELECT i.INVOICE VBELN, p.POSNR, p.MATNR, p.KWMENG FKIMG, p.NETWR, d.VBELN VGBEL, d.POSNR VGPOS, p.VBELN AUBEL, p.POSNR AUPOS "
+            "FROM INVOICES i JOIN VBAP p ON p.VBELN = i.SALESORDER LEFT JOIN LIPS d ON d.VGBEL = p.VBELN AND d.VGPOS = p.POSNR",
+    # the document flow: order to delivery, delivery to goods issue, delivery to invoice
+    "VBFA": f"SELECT SALESORDER VBELV, {SOLD.format('ORDERLINE')} POSNV, DELIVERY VBELN, {SOLD.format('ORDERLINE')} POSNN, 'C' VBTYP_V, "
+            "'J' VBTYP_N, QTY RFMNG, DAY ERDAT FROM SENT UNION ALL "
+            f"SELECT DELIVERY, {SOLD.format('ORDERLINE')}, MOVE, printf('%06d', LINE), 'J', 'R', QTY, DAY FROM SENT UNION ALL "
+            "SELECT r.VGBEL, r.VGPOS, r.VBELN, r.POSNR, 'J', 'M', r.FKIMG, k.FKDAT FROM VBRP r JOIN VBRK k USING (VBELN)",
+    # a hull number stands in two of SAP's lists, one for the run that built the boat and one for the delivery it left on
+    "HULL_LISTS": "SELECT printf('%010d', ROW_NUMBER() OVER (ORDER BY DAY, KIND DESC, NR, LINE)) OBKNR, * FROM (SELECT 'SER05' KIND, m.DAY, "
+                  "h.RUN NR, 0 LINE, NULL DELIVERY, NULL ORDERLINE FROM HULLS h JOIN MOVES m ON m.RUN = h.RUN AND m.KIND = 'BUILT' UNION ALL SELECT 'SER01', "
+                  "s.DAY, s.MOVE, s.LINE, s.DELIVERY, s.ORDERLINE FROM SENT s JOIN PARTS p USING (PART) WHERE p.FAMILY = 'BOATS')",
+    "SER05": "SELECT s.OBKNR, s.NR PPAUFNR, '0001' PPPOSNR, b.PLANT PPWERK FROM HULL_LISTS s JOIN RUNS r ON r.RUN = s.NR JOIN BOMS b USING (BOM) "
+             "WHERE s.KIND = 'SER05'",
+    "SER01": f"SELECT s.OBKNR, s.DELIVERY LIEF_NR, {SOLD.format('s.ORDERLINE')} POSNR, s.DAY DATUM, k.KUNNR KUNDE, CAST(d.QTY AS INTEGER) ANZSN "
+             "FROM HULL_LISTS s JOIN SENT d ON d.MOVE = s.NR AND d.LINE = s.LINE JOIN LIKP k ON k.VBELN = s.DELIVERY WHERE s.KIND = 'SER01'",
+    "OBJK": "SELECT s.OBKNR, 1 OBZAE, b.PART MATNR, h.HULL SERNR, 'SER05' TASER FROM HULL_LISTS s JOIN HULLS h ON h.RUN = s.NR JOIN RUNS r "
+            "ON r.RUN = h.RUN JOIN BOMS b USING (BOM) WHERE s.KIND = 'SER05' UNION ALL SELECT s.OBKNR, ROW_NUMBER() OVER (PARTITION BY s.OBKNR "
+            "ORDER BY r.RUN), b.PART, h.HULL, 'SER01' FROM HULL_LISTS s JOIN SENT d ON d.MOVE = s.NR AND d.LINE = s.LINE JOIN RUNS r "
+            "ON r.SALESORDER = d.SALESORDER AND r.ORDERLINE = d.ORDERLINE JOIN HULLS h ON h.RUN = r.RUN JOIN BOMS b USING (BOM) WHERE s.KIND = 'SER01'",
     "CRHD": "SELECT ERG ARBPL, PLANT WERKS, KIND VERWE, NAME KTEXT, COSTCENTER KOSTL FROM ERGS",
     "STKO": "SELECT 'M' STLTY, BOM STLNR, printf('%02d', VERSION) STLAL, FROM_DAY DATUV, 1.0 BMENG, '01' STLST FROM BOMS",
     "MAST": "SELECT PART MATNR, PLANT WERKS, '1' STLAN, BOM STLNR, printf('%02d', VERSION) STLAL FROM BOMS",
@@ -170,7 +270,7 @@ VIEWS = {
             "FROM RUNS r JOIN BOMS b USING (BOM) JOIN PARTS x USING (PART)",
     "AFKO": "SELECT RUN AUFNR, START_DAY GSTRP, DUE_DAY GLTRP, QTY GAMNG, BOM PLNNR, BOM STLNR, RUN RSNUM, RUN AUFPL FROM RUNS",
     "AFPO": "SELECT r.RUN AUFNR, '0001' POSNR, b.PART MATNR, r.QTY PSMNG, COALESCE(g.Q, 0) WEMNG, g.PLACE LGORT, r.SALESORDER KDAUF, "
-            "r.ORDERLINE KDPOS FROM RUNS r JOIN BOMS b USING (BOM) LEFT JOIN (SELECT RUN, PLACE, SUM(QTY) Q FROM MOVES "
+            f"CASE WHEN r.ORDERLINE IS NOT NULL THEN {SOLD.format('r.ORDERLINE')} END KDPOS FROM RUNS r JOIN BOMS b USING (BOM) LEFT JOIN (SELECT RUN, PLACE, SUM(QTY) Q FROM MOVES "
             "WHERE KIND = 'BUILT' GROUP BY 1, 2) g ON g.RUN = r.RUN",
     "AFVC": f"SELECT s.RUN AUFPL, printf('%08d', s.STEP) APLZL, {STEP4.format('s.STEP')} VORNR, p.ERG ARBPL, b.PLANT WERKS, "
             "p.WORK LTXA1, s.RUN AUFNR FROM RUN_STEPS s JOIN RUNS r USING (RUN) JOIN BOMS b USING (BOM) "
@@ -191,7 +291,8 @@ def as_sap(conn):
         conn.execute(f"CREATE TEMP TABLE {name} AS {sql}")
     for table, columns in (("RESB", "AUFNR, MATNR"), ("AFPO", "AUFNR"), ("AFKO", "AUFNR"), ("STPO", "STLNR, IDNRK"),
                            ("PLPO", "PLNNR"), ("AFRU", "AUFNR"), ("MARA", "MATNR"), ("MAKT", "MATNR"), ("MARD", "MATNR, WERKS"),
-                           ("MBEW", "MATNR, BWKEY"), ("MATDOC", "AUFNR, MATNR"), ("EKPO", "EBELN, EBELP"), ("EKBE", "EBELN, EBELP"), ("RSEG", "EBELN, EBELP")):
+                           ("MBEW", "MATNR, BWKEY"), ("MATDOC", "AUFNR, MATNR"), ("EKPO", "EBELN, EBELP"), ("EKBE", "EBELN, EBELP"), ("RSEG", "EBELN, EBELP"),
+                           ("VBAP", "VBELN, POSNR"), ("VBAK", "VBELN"), ("LIPS", "VGBEL, VGPOS"), ("VBRP", "AUBEL"), ("VBRK", "VBELN"), ("KNA1", "KUNNR")):
         conn.execute(f"CREATE INDEX temp.IX_{table} ON {table} ({columns})")
 
 
@@ -200,7 +301,8 @@ def page():
              "Written by `scripts/orf_sap_map.py`. Do not edit by hand. Status: review-needed.", "",
              "Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks of SAP SE.", "",
              "Oregon Rain Forest stores its data under plain names, one area at a time. If you know SAP, or will work with it,",
-             "this page says where each thing lives there. Production, parts and stock, and buying have moved. People and pay, and equipment, started under our names.",
+             "this page says where each thing lives there. Production, parts and stock, buying, and customers and sales have moved.",
+             "People and pay, and equipment, started under our names.",
              "The other tables still have SAP's names. SAP's names from PEOPLE down are from general",
              "knowledge and have not been checked against a source.", ""]
     for table, (holds, columns) in NAMES.items():
@@ -217,6 +319,13 @@ def page():
         "| EKET.WEMNG, quantity received | The purchase line's moves of kind BOUGHT, added up |",
         "| EKPO.NETWR, RBKP.RMWWR, amounts | Quantity x price; the bill's lines added up |",
         "| MATDOC.LIFNR, the supplier | Follow the move to its purchase |",
+        "| LIKP and LIPS, the delivery | The order's moves of kind SHIPPED |",
+        "| VBFA, document flow | Moves and invoices name their order |",
+        "| VBRP, the lines of an invoice | The lines of its order |",
+        "| VBAP.NETWR, VBAK.NETWR, VBRK.NETWR, amounts | Quantity x price, added up, and the order's shipping |",
+        "| VBAP.WERKS, LIPS.WERKS, the plant on each line | The order's plant |",
+        "| VBAK.VTWEG, the channel | Follow the order to its outlet |",
+        "| SER01, the delivery and customer of a hull number | Follow the hull to its run, and the run to its order |",
         "| MATDOC.MJAHR, the year | The year of the move's day |", "| MBEW.BKLAS, valuation class | The part's kind |"]) + "\n"
 
 

@@ -35,17 +35,17 @@ DATA_SHEET = 4              # the sheet with the heart of the data; the areas fo
 # title, what it shows, columns of tables from left to right
 AREAS = [
     ("Company, plants and cost centers", "One company, one sales organization, two plants. Each Erg and each office team has its own cost center.",
-     [["T001", "PLANTS"], ["TVKO", "CSKS", "PLACES"], ["TVTWT", "EQUIPMENT", "TVKBT"]]),
-    ("Customers", "A customer is a business partner. What we agreed with each one hangs off it.",
-     [["KNVV", "KNA1", "KNB1"], ["BUT000", "UKMBP_CMS_SGM"]]),
+     [["T001", "PLANTS"], ["TVKO", "PLACES", "CSKS"], ["EQUIPMENT"]]),
+    ("Customers, prices and outlets", "Each outlet sells through one channel, and each channel has its own prices.",
+     [["CUSTOMERS", "SALESTAX"], ["OUTLETS", "CHANNELS"], ["PRICES"]]),
     ("Parts, stock and hull numbers", "Everything we buy, make or sell is a part. Every change on a shelf is a move.",
-     [["PARTS", "STOCK"], ["OBJK", "MOVES"], ["SER05", "SER01"]]),
+     [["PARTS", "HULLS"], ["STOCK"], ["MOVES"]]),
     ("Production", "A BOM says how one thing is made, step by step, from Erg to Erg. A run is one job that follows it.",
      [["RUN_PARTS", "RUN_STEPS"], ["RUNS", "BOMS"], ["BOM_LINES", "BOM_STEPS", "ERGS"]]),
     ("Buying", "A supplier's offer becomes a purchase, the purchase becomes moves onto the shelf, and the supplier sends a bill.",
      [["OFFERS", "PURCH_LINES"], ["SUPPLIERS", "PURCHASES"], ["BILLS", "BILL_LINES"]]),
-    ("Sales, delivery and invoices", "One order line leads to a delivery line and then to an invoice line.",
-     [["VBAK", "VBEP", "KONH"], ["VBAP", "VBFA", "KONP"], ["LIPS", "LIKP"], ["VBRP", "VBRK"]]),
+    ("Orders and invoices", "A customer orders, the goods leave as moves that name the order, and one invoice bills the whole order.",
+     [["ORDERS"], ["ORDER_LINES", "INVOICES"]]),
     ("The books", "Every event with a dollar in it becomes one journal entry with two or more lines.",
      [["SKB1", "SKAT"], ["SKA1"], ["ACDOCA"], ["BKPF"]]),
     ("People and pay", "Hours become pay slips. Two tables are private: only the person, the controller and the general manager see them.",
@@ -53,29 +53,23 @@ AREAS = [
 ]
 # The heart of the data: the tables an order touches on its way, by their everyday names, and only the fields that link them.
 HEART = [["SUPPLIERS", "PURCHASES", "PURCH_LINES", "BOMS", "BOM_LINES"], ["PARTS", "STOCK", "BOM_STEPS", "ERGS"], ["MOVES", "RUNS", "RUN_STEPS", "RUN_CREW"],
-         ["KNA1", "VBAK", "VBAP", "PEOPLE"], ["LIKP", "LIPS", "VBRP", "VBRK"], ["BKPF", "ACDOCA", "SKA1"]]
+         ["CUSTOMERS", "ORDERS", "ORDER_LINES", "PEOPLE"], ["HULLS", "INVOICES"], ["BKPF", "ACDOCA", "SKA1"]]
 EVERYDAY = {"SUPPLIERS": "Suppliers", "PURCHASES": "Purchases", "PURCH_LINES": "Purchase lines", "PARTS": "Parts", "STOCK": "Stock", "BOMS": "BOMs",
             "BOM_LINES": "BOM lines", "BOM_STEPS": "BOM steps", "ERGS": "Ergs", "MOVES": "Stock moves", "RUNS": "Runs",
-            "RUN_STEPS": "Run steps", "RUN_CREW": "Who did it", "KNA1": "Customers", "VBAK": "Sales orders", "VBAP": "Order lines",
-            "PEOPLE": "People", "LIKP": "Deliveries", "LIPS": "Delivery lines", "VBRK": "Invoices", "VBRP": "Invoice lines",
+            "RUN_STEPS": "Run steps", "RUN_CREW": "Who did it", "CUSTOMERS": "Customers", "ORDERS": "Sales orders", "ORDER_LINES": "Order lines",
+            "PEOPLE": "People", "HULLS": "Hull numbers", "INVOICES": "Invoices",
             "BKPF": "Journal entries", "ACDOCA": "Journal lines", "SKA1": "Accounts"}
 
 # Links that the data follows and the schema does not declare. Each is checked against the year; the last item limits it to some rows.
 FOLLOWED = [(t, tuple(a.split()), p, tuple(b.split()), *w) for t, a, p, b, *w in [
     ("ERGS", "COSTCENTER", "CSKS", "KOSTL"), ("PEOPLE", "COSTCENTER", "CSKS", "KOSTL"), ("EQUIPMENT", "COSTCENTER", "CSKS", "KOSTL"),
     ("ACDOCA", "RCNTR", "CSKS", "KOSTL"), ("PEOPLE", "PLANT", "PLANTS", "PLANT"),
-    ("LIPS", "WERKS", "PLANTS", "PLANT"),
-    ("ACDOCA", "WERKS", "PLANTS", "PLANT"), ("SER05", "PPWERK", "PLANTS", "PLANT"), ("MOVES", "PLANT PLACE", "PLACES", "PLANT PLACE"),
-    ("KNVV", "VTWEG", "TVTWT", "VTWEG"), ("VBAK", "VTWEG", "TVTWT", "VTWEG"), ("VBAK", "VKBUR", "TVKBT", "VKBUR"),
-    ("LIPS", "MATNR", "PARTS", "PART"), ("VBRP", "MATNR", "PARTS", "PART"), ("ACDOCA", "MATNR", "PARTS", "PART"),
-    ("MOVES", "CUSTOMER", "KNA1", "KUNNR"), ("ACDOCA", "KUNNR", "KNA1", "KUNNR"),
+    ("ACDOCA", "WERKS", "PLANTS", "PLANT"), ("MOVES", "PLANT PLACE", "PLACES", "PLANT PLACE"),
+    ("ACDOCA", "MATNR", "PARTS", "PART"), ("ACDOCA", "KUNNR", "CUSTOMERS", "CUSTOMER"),
     ("ACDOCA", "LIFNR", "SUPPLIERS", "SUPPLIER"), ("ACDOCA", "AUFNR", "RUNS", "RUN"), ("ACDOCA", "EBELN", "PURCHASES", "PURCHASE"),
-    ("ACDOCA", "KDAUF", "VBAK", "VBELN"), ("VBRK", "BELNR", "BKPF", "BELNR"), ("VBRK", "BUKRS", "T001", "BUKRS"),
+    ("ACDOCA", "KDAUF", "ORDERS", "SALESORDER"), ("INVOICES", "INVOICE", "BKPF", "BELNR"),
     ("SKB1", "SAKNR", "SKA1", "SAKNR"),
-    ("VBAP", "VBELN UEPOS", "VBAP", "VBELN POSNR"),
-    ("RUN_PARTS", "RUN STEP", "RUN_STEPS", "RUN STEP"), ("OBJK", "OBKNR", "SER05", "OBKNR", "TASER = 'SER05'"),
-    ("OBJK", "OBKNR", "SER01", "OBKNR", "TASER = 'SER01'"), ("VBFA", "VBELV POSNV", "VBAP", "VBELN POSNR", "VBTYP_V = 'C'"),
-    ("VBFA", "VBELV POSNV", "LIPS", "VBELN POSNR", "VBTYP_V = 'J'"),
+    ("RUN_PARTS", "RUN STEP", "RUN_STEPS", "RUN STEP"),
 ]]
 
 
@@ -128,7 +122,7 @@ def count(n):
 
 def in_heart(x):
     """The declared links between the tables of HEART, and the one that takes an invoice to the books."""
-    return x[0] in EVERYDAY and x[2] in EVERYDAY and (x[4] or x[0] == "VBRK")
+    return x[0] in EVERYDAY and x[2] in EVERYDAY and (x[4] or x[0] == "INVOICES")
 
 
 def table_box(t, y, on_sheet, full):
@@ -258,11 +252,10 @@ def company_sheet(y):
     s, h = card(col[1], top, wide_col, "Boat sales", ["Three channels, six places to buy"], sub=f"Sales organization {y.ask('SELECT VKORG FROM TVKO')[0][0]}")
     o.append(s)
     foot, yy = h, top + h + 34
-    where = {"10": [co.MEDFORD_COUNTER, co.PORTLAND_COUNTER, co.BEND, co.SHOWS], "20": [co.WEB], "30": [co.TRADE_DESK]}
-    who = {"10": "Families, anglers and river guides", "20": "Anyone, gear only", "30": "Marinas, tackle shops, guides, camps"}
-    assert sorted(sum(where.values(), [])) == sorted(co.OFFICES)
+    who = {"DIRECT": "Families, anglers and river guides", "ONLINE": "Anyone, gear only", "WHOLESALE": "Marinas, tackle shops, guides, camps"}
     for code, name in co.CHANNELS.items():
-        s, h = card(col[1] + 24, yy, wide_col - 24, name, [who[code]] + (["*" + ", ".join(co.OFFICES[w] for w in where[code])] if code != "20" else []), "#235a78")
+        outlets = [n for n, channel in co.OUTLETS.values() if channel == code]
+        s, h = card(col[1] + 24, yy, wide_col - 24, name, [who[code]] + (["*" + ", ".join(outlets)] if code != "ONLINE" else []), "#235a78")
         o += [line([(col[1] + 8, top + foot), (col[1] + 8, yy + 18), (col[1] + 24, yy + 18)], FIR, 2), s]
         yy += h + 16
     for i, (plant, pname, _town, _st) in enumerate(co.PLANTS, 2):
@@ -340,18 +333,20 @@ def people_sheet(_y):
 
 def trade_sheet(y):
     bought = y.ask("SELECT s.NAME, s.CITY, s.STATE, SUM(l.AMOUNT) FROM BILL_LINES l JOIN BILLS b USING (BILL) JOIN SUPPLIERS s USING (SUPPLIER) GROUP BY s.SUPPLIER ORDER BY 4 DESC")
-    sold = y.ask("""SELECT k.VTWEG, v.KDGRP, COUNT(DISTINCT k.KUNNR), SUM(p.NETWR) FROM VBRP p JOIN VBAK k ON k.VBELN = p.AUBEL
-                    JOIN KNVV v ON v.KUNNR = k.KUNNR AND v.VTWEG = k.VTWEG GROUP BY 1, 2 ORDER BY 1, 4 DESC""")
-    whole = y.ask("SELECT SUM(NETWR) FROM VBRK")[0][0]
+    lines = ("INVOICES i JOIN ORDERS o USING (SALESORDER) JOIN (SELECT SALESORDER, SUM(QTY * PRICE) GOODS FROM ORDER_LINES GROUP BY 1) l "
+             "USING (SALESORDER)")
+    sold = y.ask("SELECT t.CHANNEL, c.KIND, COUNT(DISTINCT c.CUSTOMER), SUM(l.GOODS + o.SHIPPING) FROM " + lines
+                 + " JOIN OUTLETS t USING (OUTLET) JOIN CUSTOMERS c USING (CUSTOMER) GROUP BY 1, 2 ORDER BY 1, 4 DESC")
+    whole = -y.ask("SELECT SUM(HSL) FROM ACDOCA WHERE RACCT IN ('0000400000', '0000401000')")[0][0]
     if abs(sum(r[3] for r in sold) - whole) > .01:
-        raise Problem("the sales by channel do not add up to the invoices")
+        raise Problem("the sales by channel do not add up to the sales in the books")
     makes = {n: set() for n, *_ in bought}
     good = {"ALUMINUM": "aluminum", "WELDING": "welding supplies", "SEATING": "seat parts", "FASTENER": "fasteners", "FITTINGS": "fittings",
             "OPTIONS": "options", "GEAR": "gear", "MOTORS": "outboard motors", "TRAILERS": "trailers"}
     for _k, fam, _u, _w, _n, sup, *_ in co.BOUGHT.values():
         makes[co.SUPPLIERS[sup][0]].add(good[fam])
-    group = {"01": "river guides", "02": "families and anglers", "03": "online buyers", "04": "", "05": "marinas and boat dealers",
-             "06": "fly and tackle shops", "07": "camp and resort stores"}
+    group = {"GUIDE": "river guides", "FAMILY": "families and anglers", "WEB": "online buyers", "COUNTER": "", "MARINA": "marinas and boat dealers",
+             "SHOP": "fly and tackle shops", "CAMP": "camp and resort stores"}
     W, top, scale, o = 1840, 190, 640 / whole, []
     tb, x1, x2, x3 = sum(r[3] for r in bought), 420, 760, 1080
     x4 = 1400
@@ -385,8 +380,8 @@ def trade_sheet(y):
         slot = max(h, 105)
         at = ya + (slot - h) / 2
         o += [band(x3, yb, x4 - 24, at, h, FIR), rect(x4 - 24, at, 12, max(h, 2), FIR)]
-        parts = [f"{r[2]} {group[r[1]]}: {money(r[3])}" if r[1] != "04" else f"Walk-in buyers at the two counters: {money(r[3])}" for r in rows]
-        if code == "20":
+        parts = [f"{r[2]} {group[r[1]]}: {money(r[3])}" if r[1] != "COUNTER" else f"Walk-in buyers at the two counters: {money(r[3])}" for r in rows]
+        if code == "ONLINE":
             parts = [f"{rows[0][2]} buyers, gear only"]
         ty = at + h / 2 - 9 * (len(parts) + 1) + 8
         o += [text(x4, ty, name, 18, INK, 800), text(x4, ty + 20, f"{money(amount)}, {100 * amount / whole:.0f}% of sales", 15, INK, 600)]
@@ -501,7 +496,7 @@ def build(y):
 <li>The end that splits in three is the side with many rows. A circle means there may be none, and two bars mean exactly one.</li>
 <li>{declared} links are declared in the schema, with solid lines. The other {n_links - declared} are not declared, but every row that uses one points at a real row. They have dashed lines.</li>
 <li>One link is left out: PAYRULES.ACCOUNT holds account numbers with 6 digits, and SKA1 holds the same ones with 10. They match once zeros are put in front.</li>
-<li>Tables with short codes, such as VBAK, still have SAP's names. They move to our own names one area at a time.</li></ul>
+<li>Tables with short codes, such as ACDOCA, still have SAP's names. They move to our own names one area at a time.</li></ul>
 <p>Oregon Rain Forest, PSAP, and all their people, customers and suppliers are made up. Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks of SAP SE. Drawn by Claude (Anthropic) with scripts/orf_diagrams.py; the company, the Erg and the plain names are Derald's.</p></footer>
 <script>{SCRIPT}</script></body></html>
 """

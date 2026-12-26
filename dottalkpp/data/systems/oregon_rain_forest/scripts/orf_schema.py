@@ -3,15 +3,9 @@
 They start as a copy, in memory, of the 55 tables in systems/s4style_erp/scripts/s4style_schema.py, so the bicycle
 version never changes. The owner decided (2026-12-25) that this company moves to our own plain names, one area at a
 time. Production has moved: its 13 S/4-style tables are taken out here and 7 of ours put in. So have parts and stock:
-8 taken out, 5 put in. And buying: 12 taken out, 6 put in. People and pay are our own from the start, 8 tables, and so
-is EQUIPMENT. orf_sap_map.py says how to read SAP's tables from ours.
-
-Fields added to the tables that still have SAP's names:
-  VBAP.UEPOS          the boat an option belongs to
-  VBAK.VKBUR          where the order was taken
-  VBAK.CMGST          result of the credit check
-Tables added to those: SER01, SER05, OBJK (hull numbers), TVTWT, TVKBT (names of the channels and sales offices),
-UKMBP_CMS_SGM (a customer's credit limit).
+8 taken out, 5 put in. And buying: 12 taken out, 6 put in. And customers and sales: 14 taken out, 9 put in. People and
+pay are our own from the start, 8 tables, and so is EQUIPMENT. The 8 tables that still have SAP's names are the books and
+the company itself. orf_sap_map.py says how to read SAP's tables from ours.
 
 Fictional company. Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are
 trademarks of SAP SE.
@@ -30,33 +24,14 @@ T = copy.deepcopy(base.T)
 ORDER = list(T)
 
 
-def add_field(table, name, typ, desc, null=False, after=None):
-    cols = T[table]["cols"]
-    at = [c[0] for c in cols].index(after) + 1 if after else len(cols)
-    cols.insert(at, base.c(name, typ, desc, null))
-
-
-def describe(table, name, desc):
-    T[table]["cols"] = [(n, t, nul, desc if n == name else old) for n, t, nul, old in T[table]["cols"]]
-
-
-add_field("VBAP", "UEPOS", "C6", "Higher-level item: the boat this option belongs to", null=True)
-add_field("VBAK", "VKBUR", "C4", "Sales office where the order was taken", after="SPART")
-add_field("VBAK", "CMGST", "C1", "Credit check: A passed, B blocked, D released later; blank = no check", null=True)
-
-
 def add_table(name, module, kind, desc, pk, cols, fks=()):
     T[name] = dict(name=name, module=module, kind=kind, desc=desc, pk=list(pk),
                    cols=[base.c(*col) for col in cols], fks=[(list(a), p, list(b)) for a, p, b in fks])
 
 
 # ---- parts and stock, in our own names
-OURS_FOR = {"MARA": "PARTS", "T001W": "PLANTS"}      # the tables that keep SAP's names point at these two
 for sap_name in ("MARA", "MAKT", "MARC", "MARD", "MBEW", "MATDOC", "T001L", "T001W"):
     del T[sap_name]
-for table in T.values():
-    table["fks"] = [(cols, OURS_FOR.get(parent, parent), {"MARA": ["PART"], "T001W": ["PLANT"]}.get(parent, keys))
-                    for cols, parent, keys in table["fks"]]
 add_table("PLANTS", "MM", "config", "Plants: where we build", ["PLANT"], [
     ("PLANT", "C4", "Plant"), ("NAME", "C30", "Name"), ("CITY", "C25", "City"), ("STATE", "C3", "State")])
 add_table("PLACES", "MM", "config", "Places in a plant where stock is kept", ["PLANT", "PLACE"], [
@@ -98,6 +73,39 @@ add_table("BILL_LINES", "MM", "transaction", "The lines of a bill, each for a li
     ("QTY", "N15.3", "How many they bill"), ("AMOUNT", "N15.2", "What they ask for it")],
     [(["BILL"], "BILLS", ["BILL"]), (["PURCHASE", "PURCH_LINE"], "PURCH_LINES", ["PURCHASE", "LINE"])])
 
+# ---- customers and sales, in our own names
+for sap_name in ("BUT000", "KNA1", "KNB1", "KNVV", "KONH", "KONP", "VBAK", "VBAP", "VBEP", "VBFA", "LIKP", "LIPS", "VBRK", "VBRP"):
+    del T[sap_name]
+add_table("CHANNELS", "SD", "config", "Channels: the ways we sell", ["CHANNEL"], [
+    ("CHANNEL", "C9", "DIRECT, ONLINE or WHOLESALE"), ("NAME", "C20", "Name"), ("SHIPPING", "N11.2", "What an order pays for shipping")])
+add_table("OUTLETS", "SD", "config", "Outlets: where we sell. Each belongs to one channel", ["OUTLET"], [
+    ("OUTLET", "C9", "Outlet"), ("NAME", "C20", "Name"), ("CHANNEL", "C9", "Its channel")], [(["CHANNEL"], "CHANNELS", ["CHANNEL"])])
+add_table("SALESTAX", "SD", "config", "Sales tax by the customer's state", ["STATE"], [
+    ("STATE", "C3", "State"), ("PERCENT", "N5.2", "Percent of the sale; 0 where there is none"), ("FROM_DAY", "D", "First day it counts")])
+add_table("PRICES", "SD", "master", "Prices: what one piece costs in a channel", ["CHANNEL", "PART"], [
+    ("CHANNEL", "C9", "Channel"), ("PART", "C40", "Part"), ("PRICE", "N11.2", "Price of one"), ("FROM_DAY", "D", "First day it counts")],
+    [(["CHANNEL"], "CHANNELS", ["CHANNEL"]), (["PART"], "PARTS", ["PART"])])
+add_table("CUSTOMERS", "SD", "master", "Customers: who buys from us", ["CUSTOMER"], [
+    ("CUSTOMER", "C10", "Customer"), ("NAME", "C40", "Name"), ("KIND", "C8", "FAMILY, WEB, COUNTER, GUIDE, MARINA, SHOP or CAMP"),
+    ("STREET", "C35", "Street"), ("CITY", "C25", "City"), ("STATE", "C3", "State"), ("ZIP", "C10", "Zip code"),
+    ("PAY_DAYS", "I", "Days to pay a wholesale invoice; empty for who can't buy wholesale", True),
+    ("CREDITLIMIT", "N15.2", "The most they may owe us; empty for who can't buy wholesale", True), ("ADDED", "D", "Day they were added")],
+    [(["STATE"], "SALESTAX", ["STATE"])])
+add_table("ORDERS", "SD", "transaction", "Orders: who ordered, where, and the day they want it", ["SALESORDER"], [
+    ("SALESORDER", "C10", "Sales order"), ("CUSTOMER", "C10", "Customer"), ("OUTLET", "C9", "Where it was taken"),
+    ("PLANT", "C4", "Plant that sends it"), ("DAY", "D", "Day it came in"), ("WANTED", "D", "Day the customer wants it"),
+    ("THEIR_NO", "C20", "The customer's own order number, if they gave one", True), ("SHIPPING", "N11.2", "Shipping charged"),
+    ("CREDIT", "C8", "Wholesale credit check: PASSED, BLOCKED, or RELEASED after a block; else empty", True)],
+    [(["CUSTOMER"], "CUSTOMERS", ["CUSTOMER"]), (["OUTLET"], "OUTLETS", ["OUTLET"]), (["PLANT"], "PLANTS", ["PLANT"])])
+add_table("ORDER_LINES", "SD", "transaction", "The lines of an order", ["SALESORDER", "LINE"], [
+    ("SALESORDER", "C10", "Sales order"), ("LINE", "I", "Line"), ("PART", "C40", "Part"), ("QTY", "N15.3", "How many"),
+    ("PRICE", "N11.2", "Price agreed for one"), ("FOR_LINE", "I", "For an option: the line of the boat it goes on", True)],
+    [(["SALESORDER"], "ORDERS", ["SALESORDER"]), (["PART"], "PARTS", ["PART"]),
+     (["FOR_LINE", "SALESORDER"], "ORDER_LINES", ["LINE", "SALESORDER"])])
+add_table("INVOICES", "SD", "transaction", "Invoices: what we ask a customer to pay, one for a whole order", ["INVOICE"], [
+    ("INVOICE", "C10", "Invoice, and its number in the journal"), ("SALESORDER", "C10", "The order it bills"), ("DAY", "D", "Day it was sent"),
+    ("TAX", "N15.2", "Sales tax charged")], [(["SALESORDER"], "ORDERS", ["SALESORDER"])])
+
 # ---- production, in our own names
 for sap_name in ("CRHD", "STKO", "MAST", "STPO", "PLKO", "MAPL", "PLPO", "AUFK", "AFKO", "AFPO", "RESB", "AFVC", "AFRU"):
     del T[sap_name]
@@ -121,8 +129,10 @@ add_table("BOM_LINES", "PP", "master", "What a BOM is made of, and the step that
 add_table("RUNS", "PP", "transaction", "Runs: one job in the shop", ["RUN"], [
     ("RUN", "C12", "Run"), ("BOM", "C8", "BOM"), ("QTY", "N15.3", "How many"), ("OPENED", "D", "Day it was opened"),
     ("START_DAY", "D", "Planned start"), ("DUE_DAY", "D", "Planned finish"),
-    ("SALESORDER", "C10", "Sales order this boat is built for", True), ("ORDERLINE", "C6", "Its line", True)],
-    [(["BOM"], "BOMS", ["BOM"]), (["SALESORDER", "ORDERLINE"], "VBAP", ["VBELN", "POSNR"])])
+    ("SALESORDER", "C10", "Sales order this boat is built for", True), ("ORDERLINE", "I", "Its line", True)],
+    [(["BOM"], "BOMS", ["BOM"]), (["SALESORDER", "ORDERLINE"], "ORDER_LINES", ["SALESORDER", "LINE"])])
+add_table("HULLS", "PP", "transaction", "Hull numbers: one for each boat we finish", ["HULL"], [
+    ("HULL", "C12", "Hull number"), ("RUN", "C12", "Run that built the boat")], [(["RUN"], "RUNS", ["RUN"])])
 add_table("RUN_STEPS", "PP", "transaction", "The steps of a run; the reported columns stay empty until a step is done", ["RUN", "STEP"], [
     ("RUN", "C12", "Run"), ("STEP", "I", "Step"), ("DONE_DAY", "D", "Day it was done", True),
     ("MINUTES", "N13.3", "Labor minutes it took", True), ("GOOD", "N15.3", "Good pieces", True),
@@ -137,10 +147,9 @@ add_table("MOVES", "MM", "transaction", "Moves: a part going on or off the shelf
     ("PLACE", "C4", "Place"), ("QTY", "N15.3", "Quantity: plus onto the shelf, minus off it"),
     ("VALUE", "N15.2", "At standard cost, with the same sign"), ("PURCHASE", "C10", "Purchase it came on", True),
     ("PURCH_LINE", "I", "Its line", True), ("RUN", "C12", "Run that used it or built it", True),
-    ("DELIVERY", "C10", "Delivery it left on", True), ("DELIV_LINE", "C6", "Its line", True),
-    ("CUSTOMER", "C10", "Customer", True)],
+    ("SALESORDER", "C10", "Order it was sent for", True), ("ORDERLINE", "I", "Its line", True)],
     [(["PART", "PLANT"], "STOCK", ["PART", "PLANT"]), (["RUN"], "RUNS", ["RUN"]),
-     (["PURCHASE", "PURCH_LINE"], "PURCH_LINES", ["PURCHASE", "LINE"]), (["DELIVERY", "DELIV_LINE"], "LIPS", ["VBELN", "POSNR"])])
+     (["PURCHASE", "PURCH_LINE"], "PURCH_LINES", ["PURCHASE", "LINE"]), (["SALESORDER", "ORDERLINE"], "ORDER_LINES", ["SALESORDER", "LINE"])])
 
 # ---- people and pay, in our own names. Who may read which: PEOPLE.md
 add_table("PEOPLE", "HR", "master", "People: everyone who works here", ["PERSON"], [
@@ -180,28 +189,4 @@ add_table("EQUIPMENT", "FI", "master", "The machines and vehicles the shop owns"
     ("FROM_DAY", "D", "Day it came on the books"), ("WORTH", "N11.2", "What it was worth that day"),
     ("YEARS", "I", "Years it has left from that day")])
 
-add_table("TVTWT", "SD", "config", "Distribution channel names", ["SPRAS", "VTWEG"], [
-    ("SPRAS", "C1", "Language"), ("VTWEG", "C2", "Distribution channel"), ("VTEXT", "C20", "Name")])
-add_table("TVKBT", "SD", "config", "Sales office names", ["SPRAS", "VKBUR"], [
-    ("SPRAS", "C1", "Language"), ("VKBUR", "C4", "Sales office"), ("BEZEI", "C20", "Name")])
-add_table("SER05", "PP", "transaction", "Serial number header for a production order", ["OBKNR"], [
-    ("OBKNR", "C10", "Object list"), ("PPAUFNR", "C12", "Production order"), ("PPPOSNR", "C4", "Order item"),
-    ("PPWERK", "C4", "Plant")], [(["PPAUFNR"], "RUNS", ["RUN"])])
-add_table("SER01", "LE", "transaction", "Serial number header for a delivery item", ["OBKNR"], [
-    ("OBKNR", "C10", "Object list"), ("LIEF_NR", "C10", "Delivery"), ("POSNR", "C6", "Delivery item"),
-    ("DATUM", "D", "Date"), ("KUNDE", "C10", "Customer"), ("ANZSN", "I", "Number of serial numbers")],
-    [(["LIEF_NR", "POSNR"], "LIPS", ["VBELN", "POSNR"]), (["KUNDE"], "KNA1", ["KUNNR"])])
-add_table("OBJK", "PP", "transaction", "Object list: the serial (hull) numbers of a run or a delivery",
-          ["OBKNR", "OBZAE"], [
-    ("OBKNR", "C10", "Object list (SER05 or SER01)"), ("OBZAE", "I", "Counter"), ("MATNR", "C40", "Material"),
-    ("SERNR", "C18", "Serial number: the hull number"), ("TASER", "C5", "Header table: SER05 or SER01")],
-    [(["MATNR"], "PARTS", ["PART"])])
-add_table("UKMBP_CMS_SGM", "FI", "master", "Credit limit per customer and credit segment", ["PARTNER", "CREDIT_SGMNT"], [
-    ("PARTNER", "C10", "Business partner (the customer)"), ("CREDIT_SGMNT", "C10", "Credit segment"),
-    ("CREDIT_LIMIT", "N15.2", "Credit limit")], [(["PARTNER"], "BUT000", ["PARTNER"])])
-ORDER = list(T)     # the new tables follow their parents
-
-describe("KONH", "KSCHL", "Condition type: PR00 price, HD00 shipping, MWST sales tax")
-describe("KONH", "VAKEY", "Variable key (channel and material, channel, or country and state for tax)")
-describe("VBAP", "NETWR", "Net value (the first item of an online order carries the shipping charge)")
-describe("KONP", "KBETR", "Rate (amount, or percent for MWST)")
+ORDER = list(T)     # every table comes after those it points at

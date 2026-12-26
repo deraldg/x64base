@@ -5,7 +5,8 @@ Purpose: a teaching company for the pseudo-SAP ERP deep dive. It is the client; 
 PseudoSAP, a firm in Eugene, is its ERP service. **Both are fictional.**
 
 **Not affiliated with or endorsed by SAP SE.** SAP and S/4HANA are trademarks of SAP SE. The tables are moving
-to our own plain names, one area at a time. Production, parts and stock have moved; the rest still have S/4HANA-style names.
+to our own plain names, one area at a time. Production, parts and stock, buying, and customers and sales have moved; the books and
+the company itself still have S/4HANA-style names.
 `SAP_NAMES.md` says what each of our names is called in SAP. Every row is synthetic. Customer and
 supplier names are made up.
 
@@ -35,23 +36,23 @@ bags, first aid kits. It sells three ways:
 
 | Channel | Who buys | Price | How it is paid |
 |---|---|---|---|
-| 10 Direct | Families, anglers and river guides, at the two plant counters, a Bend showroom, boat shows and demo days | List | 30% deposit on boats, goods at once |
-| 20 Online | Anyone, gear only | List, plus shipping | In full when ordering |
-| 30 Wholesale | Marinas and dealers, fly and tackle shops, river guides, camp and resort stores | Boats 15% below list, gear 30% | In 30 or 45 days, up to a credit limit. Some pay late |
+| Direct | Families, anglers and river guides, at the two plant counters, a Bend showroom, boat shows and demo days | List | 30% deposit on boats, goods at once |
+| Online | Anyone, gear only | List, plus shipping | In full when ordering |
+| Wholesale | Marinas and dealers, fly and tackle shops, river guides, camp and resort stores | Boats 15% below list, gear 30% | In 30 or 45 days, up to a credit limit. Some pay late |
 
 | What happens | How |
 |---|---|
 | A customer orders a boat | 5 to 9 weeks ahead, for a day that follows the season table. Orders already on the books at go-live load on January 1 |
 | Deposit | 30% of a boat order, paid within days. It stays a debt to the customer (account 212000) until the invoice, and no run opens before it is in |
-| Options | Anchor system, oar set, storage seat, fish box, crab pot puller. Each is a sub-item of its boat on the order (`VBAP.UEPOS`) |
+| Options | Anchor system, oar set, storage seat, fish box, crab pot puller. Each names the line of its boat on the order (`ORDER_LINES.FOR_LINE`) |
 | Online orders | Any day of the week. Paid in full first, then shipped by parcel with one shipping charge |
 | Hulls | Welded one at a time, at a steady pace, to stock |
 | Seats, benches and kits | Batches of 5 or 10, to stock |
 | The truck | Medford makes the benches and storage seats for both plants. A weekly truck takes them to Portland: one move of kind `TRUCKED`, a line out and a line in |
 | The two skiff builds | The same boat with a different kit: magnesium anodes for fresh water, aluminum anodes and stainless fasteners for salt |
-| Credit | A wholesale order that would take the buyer over the limit is blocked. It goes ahead when enough older invoices are paid (`VBAK.CMGST`: A passed, B blocked, D released) |
+| Credit | A wholesale order that would take the buyer over the limit is blocked. It goes ahead when enough older invoices are paid (`ORDERS.CREDIT`) |
 | Boats | One run per boat, tied to its sales order item |
-| Hull numbers | Each finished boat gets one, 12 characters, and it follows the boat to its customer |
+| Hull numbers | Each finished boat gets one, 12 characters, and its run says which order the boat was built for |
 | Motors, trailers and gear | Bought and resold, never built |
 | Parts | Bought once a week against the season and the supplier's lead time |
 | Ergs | An Erg is a place where a crew turns inputs into an output, and that output is what the next Erg takes in. SAP's nearest object is the work center |
@@ -123,6 +124,25 @@ Ask a BOM (after the year is generated; `DB` is `y2025/sqlite/s4style_erp.sqlite
     python -I scripts/orf_bom.py DB need FG-DB16 10    what to make and buy for ten, after what is on the shelf
     python -I scripts/orf_bom.py DB used RM-AL-PLATE   everything a part goes into
 
+## Customers and sales, in our own names
+
+| Table | Holds |
+|---|---|
+| `CUSTOMERS` | Who buys from us, and of what kind. Wholesale buyers also have days to pay and a credit limit |
+| `CHANNELS`, `OUTLETS` | Three ways to sell, and the six places where we do. Each outlet belongs to one channel |
+| `PRICES`, `SALESTAX` | What a part costs in a channel; what a state takes |
+| `ORDERS`, `ORDER_LINES` | Who ordered what, where, for which day and at what price |
+| `INVOICES` | What we ask a customer to pay, one for a whole order |
+| `HULLS` | Each hull number and the run that built the boat |
+
+What left the shop is in `MOVES`, which names the order and its line. "Who has hull number X?" goes from `HULLS` to its run, the run's
+order and the customer:
+
+    SELECT h.HULL, c.NAME FROM HULLS AS h JOIN RUNS AS r ON r.RUN = h.RUN JOIN ORDERS AS o ON o.SALESORDER = r.SALESORDER
+      JOIN CUSTOMERS AS c ON c.CUSTOMER = o.CUSTOMER
+
+It also names the buyers of finished boats that have not left yet. Join `MOVES` for those that have.
+
 ## People and pay, in our own names
 
 | Table | Holds |
@@ -160,15 +180,15 @@ tables or to none. One person at a time: the next numbers are read before a step
 | Script | Does |
 |---|---|
 | `orf_company.py` | The facts: parts, work steps, prices, seasons, suppliers, customers |
-| `orf_schema.py` | 22 of the bicycle version's 55 tables with 3 more fields, 27 tables of our own (parts and stock, buying, production, people and pay, equipment), and 6 more |
+| `orf_schema.py` | 8 of the bicycle version's 55 tables, for the books and the company, and 36 of our own |
 | `generate_orf.py` | Runs the year and writes the SQLite file |
 | `orf_people.py` | The facts about people: jobs, skills, rates, vacations, and the 2025 tax rates with their sources |
 | `orf_pay.py` | Who did each step, the time cards, the pay slips and their journal entries |
 | `orf_payslip.py` | Shows a pay slip to someone who may see it, and who built a boat; writes `PEOPLE.md` |
-| `orf_checks.py` | 87 checks: 18 from the bicycle version (4 adapted), 57 for the boat builder and 12 for people and pay |
+| `orf_checks.py` | 93 checks: 18 from the bicycle version (4 adapted), 63 for the boat builder and 12 for people and pay |
 | `orf_loop.py`, `orf_loop_test.py` | Runs the company one step at a time, and the tests of that |
 | `orf_bom.py` | The BOM as an object: cost, weight, what to make and buy, where a part is used |
-| `orf_sap_map.py` | Reads SAP's production, parts, stock and buying tables from ours, so checks written for SAP's names still run, and writes `SAP_NAMES.md` |
+| `orf_sap_map.py` | Reads SAP's production, parts, stock, buying and sales tables from ours, so checks written for SAP's names still run, and writes `SAP_NAMES.md` |
 | `orf_feeds.py`, `orf_oracle.py` | Run the bicycle version's feed and SQLSEL-against-SQLite scripts on this company |
 | `orf_books.py`, `orf_books_oracle.py` | Writes the statements in `BOOKS.md` and checks them; asks x64base and SQLite for the same lines |
 | `orf_sheets.py` | Writes `BUILD_SHEETS.md`: each boat's parts, stock and build steps, from `orf_company.py` |
@@ -176,12 +196,6 @@ tables or to none. One person at a time: the next numbers are read before a step
 | `orf_pictures.py` | Draws the catalog's 22 pictures from the models in `catalog/draw`; needs numpy and Pillow |
 | `orf_diagrams.py`, `orf_drawing.py` | Draws `diagrams/index.html` from the schema and the year, and checks each link in the data; `--pdf` prints it on 11 by 17 inch sheets. After a table is added or renamed, change its place in `AREAS`, and `FOLLOWED` if its links are there, then run it |
 | `run_orf.ps1` | All of it, in order |
-
-Added fields: `VBAP.UEPOS` the boat an option
-belongs to, `VBAK.VKBUR` the sales office, `VBAK.CMGST` the credit status of an order.
-
-Other added tables: `SER05` (run), `SER01` (delivery) and `OBJK` (the numbers) for hull numbers; `TVTWT` and
-`TVKBT` for the names of channels and sales offices; `UKMBP_CMS_SGM` for credit limits. "Who has hull number X?" is `OBJK` -> `SER01` -> `KNA1`.
 
 ## The sales catalog
 
@@ -219,15 +233,15 @@ committed. The same seed gives the same rows: `scripts/orf_record.py` compares t
 
 ## What was run
 
-On Linux (cloud container, GCC build of the engine), 2026-12-26: 87 of 87 checks, also with twelve other
-seeds; all 55 tables loaded; 55 of 55 SQLSEL answers about the company and 42 of 42 about the books match SQLite (`recorded/`).
+On Linux (cloud container, GCC build of the engine), 2026-12-26: 93 of 93 checks, also with twelve other
+seeds; all 44 tables loaded; 58 of 58 SQLSEL answers about the company and 42 of 42 about the books match SQLite (`recorded/`).
 The tables were built with their CDX and LMDB indexes. Rows and indexes together load in about a second.
 The bicycle version's 55 table fingerprints were rebuilt and are unchanged.
 
-The loop: 67 of 67 tests, with all 55 tables the same in x64base and SQLite after two boats.
+The loop: 67 of 67 tests, with all 44 tables the same in x64base and SQLite after two boats.
 
 On Windows, Derald ran `run_orf.ps1` on the evening of 2026-12-25 (Pacific time), with equipment, the loan, the warranty and the business tax,
-but before parts, stock and buying got our own names: 80 of 80 checks, 12 of 12 for pay, 20 of 20 for the books, the same rows as the recorded year, the tables
+but before parts, stock, buying and sales got our own names: 80 of 80 checks, 12 of 12 for pay, 20 of 20 for the books, the same rows as the recorded year, the tables
 built in 8.7 seconds, and 49 of 49 and 42 of 42 answers the same as SQLite. The loop and the newer table names have not been run on Windows.
 
 ## Who found what
@@ -245,7 +259,7 @@ used them. Each source and its finder: "Who found what" in the build history.
 - Every BOM is at version 1. No recipe changes during the year.
 - A boat weighs what its parts do, and the weights of the parts are estimates.
 - An Erg has no setup time, scrap or breakdowns yet.
-- The shipping charge sits in the net value of an online order's first item, posted to its own revenue account.
+- An order leaves whole, in one go, and one invoice bills all of it. Sending an order in parts would need invoices with lines of their own.
 - Tax on a boat order is charged on the invoice, not on the deposit. Card fees and returns are left out.
 - An order is worth the same to the credit check whenever it is due, and nobody can overrule a block.
 - Medford's truck is not costed. A transfer moves stock value from one plant to the other and nothing else.

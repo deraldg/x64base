@@ -4,8 +4,8 @@
     .venv312\\Scripts\\python.exe -I dottalkpp\\data\\systems\\oregon_rain_forest\\scripts\\orf_oracle.py
 
 Runs the bicycle version's oracle (s4style_oracle.py) on this bundle: its questions, then the
-boat builder's own. Seven of its questions are about
-production, parts and stock, and buying, and are asked here in our own names. --engine <path> runs a given dottalkpp binary instead of datarun.ps1.
+boat builder's own. Fourteen of its questions are about
+production, parts and stock, buying, and customers and sales, and are asked here in our own names. --engine <path> runs a given dottalkpp binary instead of datarun.ps1.
 """
 from __future__ import annotations
 
@@ -16,24 +16,33 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "s4style_erp" / "scripts"))
 import s4style_oracle  # noqa: E402
 
-# the bicycle's questions about production, parts and stock, and buying, in our own names
+# the bicycle's questions about production, parts and stock, buying, and customers and sales, in our own names
 REPLACED = {
+    "Q03": "SELECT COUNT(*) FROM ORDER_LINES AS l JOIN MOVES AS m ON m.SALESORDER = l.SALESORDER AND m.ORDERLINE = l.LINE "
+           "JOIN INVOICES AS i ON i.SALESORDER = l.SALESORDER",
+    "Q04": "SELECT c.STATE, SUM(l.QTY * l.PRICE) FROM ORDER_LINES AS l JOIN ORDERS AS o ON o.SALESORDER = l.SALESORDER "
+           "JOIN CUSTOMERS AS c ON c.CUSTOMER = o.CUSTOMER GROUP BY c.STATE",
     "Q06": "SELECT COUNT(*) FROM PURCH_LINES AS p WHERE EXISTS (SELECT m.MOVE FROM MOVES AS m WHERE m.PURCHASE = p.PURCHASE AND m.PURCH_LINE = p.LINE) "
            "AND NOT EXISTS (SELECT b.BILL FROM BILL_LINES AS b WHERE b.PURCHASE = p.PURCHASE AND b.PURCH_LINE = p.LINE)",
     "Q07": "SELECT p.KIND, SUM(1.0 * s.ON_HAND * s.COST / s.COST_PER) FROM STOCK AS s JOIN PARTS AS p ON p.PART = s.PART GROUP BY p.KIND",
     "Q08": "SELECT KIND, COUNT(*), SUM(QTY), SUM(VALUE) FROM MOVES GROUP BY KIND",
     "Q09": "SELECT b.PLANT, COUNT(*), SUM(r.QTY) FROM RUNS AS r JOIN BOMS AS b ON b.BOM = r.BOM GROUP BY b.PLANT",
     "Q10": "SELECT b.PART, COUNT(*) FROM BOMS AS b JOIN BOM_LINES AS p ON p.BOM = b.BOM WHERE b.PLANT = '1000' GROUP BY b.PART",
+    "Q11": "SELECT COUNT(*) FROM CUSTOMERS WHERE CREDITLIMIT IS NULL",
+    "Q13": "SELECT SALESORDER, DAY, WANTED, SHIPPING FROM ORDERS WHERE SALESORDER <= '0000000005'",
+    "Q14": "SELECT COUNT(*) FROM CUSTOMERS AS c WHERE NOT EXISTS (SELECT o.SALESORDER FROM ORDERS AS o WHERE o.CUSTOMER = c.CUSTOMER)",
+    "Q16": "SELECT o.CUSTOMER, COUNT(*), SUM(o.SHIPPING), SUM(i.TAX) FROM INVOICES AS i JOIN ORDERS AS o ON o.SALESORDER = i.SALESORDER GROUP BY o.CUSTOMER",
     "Q17": "SELECT COUNT(*) FROM PURCH_LINES AS p JOIN MOVES AS g ON g.PURCHASE = p.PURCHASE AND g.PURCH_LINE = p.LINE "
            "LEFT JOIN BILL_LINES AS i ON i.PURCHASE = p.PURCHASE AND i.PURCH_LINE = p.LINE WHERE i.BILL IS NULL",
     "Q18": "SELECT b.ERG, COUNT(*), SUM(s.MINUTES) FROM RUN_STEPS AS s JOIN RUNS AS r ON r.RUN = s.RUN JOIN BOM_STEPS AS b "
            "ON b.BOM = r.BOM AND b.STEP = s.STEP WHERE s.REPORT IS NOT NULL GROUP BY b.ERG",
+    "Q19": "SELECT CHANNEL, COUNT(*), SUM(PRICE) FROM PRICES GROUP BY CHANNEL",
 }
 
 OWN = [
     ("R01 boats built per sales order item",
-     "SELECT p.VBELN, p.KWMENG, COUNT(*) FROM VBAP AS p JOIN RUNS AS r ON r.SALESORDER = p.VBELN AND r.ORDERLINE = p.POSNR "
-     "GROUP BY p.VBELN, p.KWMENG"),
+     "SELECT l.SALESORDER, l.QTY, COUNT(*) FROM ORDER_LINES AS l JOIN RUNS AS r ON r.SALESORDER = l.SALESORDER AND r.ORDERLINE = l.LINE "
+     "GROUP BY l.SALESORDER, l.QTY"),
     ("R02 runs for stock (NULL sales order) by material",
      "SELECT b.PART, COUNT(*), SUM(r.QTY) FROM RUNS AS r JOIN BOMS AS b ON b.BOM = r.BOM WHERE r.SALESORDER IS NULL GROUP BY b.PART"),
     ("R03 planned offcuts by component",
@@ -42,36 +51,38 @@ OWN = [
      "SELECT m.PART, p.UNIT, SUM(m.QTY) FROM MOVES AS m JOIN PARTS AS p ON p.PART = m.PART WHERE m.KIND = 'USED' GROUP BY m.PART, p.UNIT"),
     ("R05 purchases by price unit", "SELECT PRICE_PER, COUNT(*), SUM(1.0 * QTY * PRICE / PRICE_PER) FROM PURCH_LINES GROUP BY PRICE_PER"),
     ("R06 sales by material group: boats, options, trailers, gear",
-     "SELECT p.FAMILY, SUM(r.FKIMG), SUM(r.NETWR) FROM VBRP AS r JOIN PARTS AS p ON p.PART = r.MATNR GROUP BY p.FAMILY"),
+     "SELECT p.FAMILY, SUM(l.QTY), SUM(l.QTY * l.PRICE) FROM INVOICES AS i JOIN ORDER_LINES AS l ON l.SALESORDER = i.SALESORDER "
+     "JOIN PARTS AS p ON p.PART = l.PART GROUP BY p.FAMILY"),
     ("R07 sales tax by the customer's state",
-     "SELECT k.REGIO, COUNT(*), SUM(v.MWSBK) FROM VBRK AS v JOIN KNA1 AS k ON k.KUNNR = v.KUNRG GROUP BY k.REGIO"),
+     "SELECT c.STATE, t.PERCENT, COUNT(*), SUM(i.TAX) FROM INVOICES AS i JOIN ORDERS AS o ON o.SALESORDER = i.SALESORDER "
+     "JOIN CUSTOMERS AS c ON c.CUSTOMER = o.CUSTOMER JOIN SALESTAX AS t ON t.STATE = c.STATE GROUP BY c.STATE, t.PERCENT"),
     ("R08 labor charged by cost center",
      "SELECT RCNTR, SUM(HSL) FROM ACDOCA WHERE RACCT = '0000940000' AND RCNTR IS NOT NULL GROUP BY RCNTR"),
-    ("R09 orders by channel and sales office",
-     "SELECT k.VTWEG, t.BEZEI, COUNT(*), SUM(k.NETWR) FROM VBAK AS k JOIN TVKBT AS t ON t.VKBUR = k.VKBUR "
-     "GROUP BY k.VTWEG, t.BEZEI"),
+    ("R09 orders by channel and outlet",
+     "SELECT h.NAME, t.NAME, COUNT(*), SUM(o.SHIPPING) FROM ORDERS AS o JOIN OUTLETS AS t ON t.OUTLET = o.OUTLET "
+     "JOIN CHANNELS AS h ON h.CHANNEL = t.CHANNEL GROUP BY h.NAME, t.NAME"),
     ("R10 deposits still owed, by sales order",
      "SELECT KDAUF, SUM(HSL) FROM ACDOCA WHERE RACCT = '0000212000' AND AUGBL IS NULL GROUP BY KDAUF"),
-    ("R11 options sold under a boat (UEPOS)",
-     "SELECT o.MATNR, COUNT(*), SUM(o.NETWR) FROM VBAP AS o JOIN VBAP AS b ON b.VBELN = o.VBELN AND b.POSNR = o.UEPOS "
-     "GROUP BY o.MATNR"),
-    ("R12 hull numbers with the customer who has the boat",
-     "SELECT j.SERNR, c.NAME1, s.DATUM FROM OBJK AS j JOIN SER01 AS s ON s.OBKNR = j.OBKNR "
-     "JOIN KNA1 AS c ON c.KUNNR = s.KUNDE"),
+    ("R11 options sold with a boat, and the boat",
+     "SELECT a.PART, b.PART, COUNT(*), SUM(a.QTY * a.PRICE) FROM ORDER_LINES AS a JOIN ORDER_LINES AS b ON b.SALESORDER = a.SALESORDER "
+     "AND b.LINE = a.FOR_LINE GROUP BY a.PART, b.PART"),
+    ("R12 who has each hull number, and since when",
+     "SELECT h.HULL, c.NAME, m.DAY FROM HULLS AS h JOIN RUNS AS r ON r.RUN = h.RUN JOIN MOVES AS m ON m.SALESORDER = r.SALESORDER "
+     "AND m.ORDERLINE = r.ORDERLINE JOIN ORDERS AS o ON o.SALESORDER = r.SALESORDER JOIN CUSTOMERS AS c ON c.CUSTOMER = o.CUSTOMER"),
     ("R13 sent by truck from Medford to Portland, by day",
      "SELECT DAY, PART, PLANT, SUM(QTY), SUM(VALUE) FROM MOVES WHERE KIND = 'TRUCKED' GROUP BY DAY, PART, PLANT"),
     ("R14 wholesale orders by buyer and credit status, beside the credit limit",
-     "SELECT c.NAME1, l.CREDIT_LIMIT, k.CMGST, COUNT(*), SUM(k.NETWR) FROM VBAK AS k JOIN KNA1 AS c ON c.KUNNR = k.KUNNR "
-     "JOIN UKMBP_CMS_SGM AS l ON l.PARTNER = k.KUNNR WHERE k.VTWEG = '30' GROUP BY c.NAME1, l.CREDIT_LIMIT, k.CMGST"),
+     "SELECT c.NAME, c.CREDITLIMIT, o.CREDIT, COUNT(*) FROM ORDERS AS o JOIN CUSTOMERS AS c ON c.CUSTOMER = o.CUSTOMER "
+     "WHERE o.CREDIT IS NOT NULL GROUP BY c.NAME, c.CREDITLIMIT, o.CREDIT"),
     ("R15 parts of the two bay skiff builds",
      "SELECT p.PART, b.PART, p.QTY FROM BOM_LINES AS p JOIN BOMS AS b ON b.BOM = p.BOM "
      "WHERE b.PART = 'FG-BS17-F' OR b.PART = 'FG-BS17-S'"),
     ("R16 orders by plant and material group",
-     "SELECT p.WERKS, m.FAMILY, SUM(p.KWMENG), SUM(p.NETWR) FROM VBAP AS p JOIN PARTS AS m ON m.PART = p.MATNR "
-     "GROUP BY p.WERKS, m.FAMILY"),
+     "SELECT o.PLANT, p.FAMILY, SUM(l.QTY), SUM(l.QTY * l.PRICE) FROM ORDER_LINES AS l JOIN ORDERS AS o ON o.SALESORDER = l.SALESORDER "
+     "JOIN PARTS AS p ON p.PART = l.PART GROUP BY o.PLANT, p.FAMILY"),
     ("R17 what wholesale buyers owe at year end",
-     "SELECT a.KUNNR, SUM(a.HSL) FROM ACDOCA AS a JOIN UKMBP_CMS_SGM AS l ON l.PARTNER = a.KUNNR "
-     "WHERE a.RACCT = '0000121000' AND a.AUGBL IS NULL GROUP BY a.KUNNR"),
+     "SELECT a.KUNNR, SUM(a.HSL) FROM ACDOCA AS a JOIN CUSTOMERS AS c ON c.CUSTOMER = a.KUNNR "
+     "WHERE c.PAY_DAYS IS NOT NULL AND a.RACCT = '0000121000' AND a.AUGBL IS NULL GROUP BY a.KUNNR"),
     ("R18 the Ergs, with who pays for them",
      "SELECT e.ERG, e.KIND, e.SPOTS, e.HOURS, e.SKILL, e.TOOLS, c.KTEXT FROM ERGS AS e JOIN CSKS AS c ON c.KOSTL = e.COSTCENTER"),
     ("R19 from Erg to Erg: what each one hands to the next",
@@ -112,6 +123,13 @@ OWN = [
     ("R36 ordered and still on the way at year end",
      "SELECT h.PURCHASE, h.DUE, l.PART, l.QTY FROM PURCHASES AS h JOIN PURCH_LINES AS l ON l.PURCHASE = h.PURCHASE WHERE h.ORDERED IS NOT NULL "
      "AND NOT EXISTS (SELECT m.MOVE FROM MOVES AS m WHERE m.PURCHASE = l.PURCHASE AND m.PURCH_LINE = l.LINE)"),
+    ("R37 ordered and not sent yet at year end",
+     "SELECT o.SALESORDER, o.WANTED, o.CREDIT, l.PART, l.QTY FROM ORDERS AS o JOIN ORDER_LINES AS l ON l.SALESORDER = o.SALESORDER "
+     "WHERE NOT EXISTS (SELECT m.MOVE FROM MOVES AS m WHERE m.SALESORDER = l.SALESORDER AND m.ORDERLINE = l.LINE)"),
+    ("R38 the price list, by channel",
+     "SELECT h.NAME, p.NAME, r.PRICE, r.FROM_DAY FROM PRICES AS r JOIN CHANNELS AS h ON h.CHANNEL = r.CHANNEL JOIN PARTS AS p ON p.PART = r.PART"),
+    ("R39 customers by kind and state, with their days to pay",
+     "SELECT KIND, STATE, PAY_DAYS, COUNT(*) FROM CUSTOMERS GROUP BY KIND, STATE, PAY_DAYS"),
 ]
 
 if __name__ == "__main__":

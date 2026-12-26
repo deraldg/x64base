@@ -109,9 +109,8 @@ def late_orders(db):
     shelf, out = Shelf(db), []
     began = dict(db.execute("SELECT RUN, MIN(DAY) FROM MOVES WHERE KIND = 'USED' GROUP BY RUN"))
     for order, wanted, credit, sent in db.execute(
-            "SELECT DISTINCT k.VBELN, k.VDATU, k.CMGST, l.WADAT_IST FROM VBAK k JOIN RUNS r ON r.SALESORDER = k.VBELN "
-            "JOIN LIPS i ON i.VGBEL = k.VBELN JOIN LIKP l ON l.VBELN = i.VBELN "
-            "WHERE l.WADAT_IST > k.VDATU ORDER BY k.VDATU, k.VBELN").fetchall():
+            "SELECT DISTINCT o.SALESORDER, o.WANTED, o.CREDIT, m.DAY FROM ORDERS o JOIN RUNS r ON r.SALESORDER = o.SALESORDER "
+            "JOIN MOVES m ON m.SALESORDER = o.SALESORDER WHERE m.DAY > o.WANTED ORDER BY o.WANTED, o.SALESORDER").fetchall():
         # the boat that was finished last is the one the customer waited for
         done, run, boat, plant, opened, start = max(db.execute(
             "SELECT s.DONE_DAY, r.RUN, b.PART, b.PLANT, r.OPENED, r.START_DAY FROM RUNS r JOIN BOMS b ON b.BOM = r.BOM "
@@ -119,10 +118,10 @@ def late_orders(db):
         waited, missing = weekdays_between(start, began[run]), []
         if done <= wanted:                          # built in time, so something else in the order was missing
             days = weekdays_between(wanted, sent)
-            needs = db.execute("SELECT MATNR, SUM(KWMENG) FROM VBAP WHERE VBELN = ? GROUP BY MATNR", (order,)).fetchall()
+            needs = db.execute("SELECT PART, SUM(QTY) FROM ORDER_LINES WHERE SALESORDER = ? GROUP BY PART", (order,)).fetchall()
             missing = [p for p, q in needs if days and shelf.on(p, plant, days[-1]) < q]
             cause = GOODS if missing else OTHER
-        elif credit == "D" and opened == start:     # released from a credit block, too late for the usual week of notice
+        elif credit == "RELEASED" and opened == start:     # released from a credit block, too late for the usual week of notice
             cause = CREDIT
         elif waited:
             needs = db.execute("SELECT PART, SUM(QTY) FROM RUN_PARTS WHERE RUN = ? GROUP BY PART", (run,)).fetchall()
@@ -137,8 +136,7 @@ def late_orders(db):
 
 def summary(db):
     late = late_orders(db)
-    boats = db.execute("SELECT COUNT(DISTINCT k.VBELN) FROM VBAK k JOIN RUNS r ON r.SALESORDER = k.VBELN "
-                       "JOIN LIPS i ON i.VGBEL = k.VBELN").fetchone()[0]
+    boats = db.execute("SELECT COUNT(DISTINCT r.SALESORDER) FROM RUNS r JOIN MOVES m ON m.SALESORDER = r.SALESORDER").fetchone()[0]
     return late, boats
 
 

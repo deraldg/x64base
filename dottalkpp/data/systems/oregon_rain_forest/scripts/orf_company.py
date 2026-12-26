@@ -172,14 +172,15 @@ GEAR = {"TG-VEST": (0.6, 3, 2), "TG-BOTTLE": (0.35, 2, 2), "TG-CANTEEN": (0.2, 2
 COUNTER_SALES = {MEDFORD: 160, PORTLAND: 110}      # a year, over each plant's counter, in its boats' season
 
 DEPOSIT_PERCENT = 30        # of a boat order's net value, paid within days of ordering
-CHANNELS = {"10": "Direct sales", "20": "Online store", "30": "Wholesale"}
-MEDFORD_COUNTER, PORTLAND_COUNTER, BEND, SHOWS, TRADE_DESK, WEB = "0100", "0110", "0200", "0300", "0400", "0900"
-OFFICES = {MEDFORD_COUNTER: "Medford counter", PORTLAND_COUNTER: "Portland counter", BEND: "Bend showroom",
-           SHOWS: "Shows and demo days", TRADE_DESK: "Wholesale desk", WEB: "Online store"}
-COUNTER_OFFICE = {MEDFORD: MEDFORD_COUNTER, PORTLAND: PORTLAND_COUNTER}
+CHANNELS = {"DIRECT": "Direct sales", "ONLINE": "Online store", "WHOLESALE": "Wholesale"}
+MEDFORD_COUNTER, PORTLAND_COUNTER, BEND, SHOWS, TRADE_DESK, WEB = "MEDFORD", "PORTLAND", "BEND", "SHOWS", "TRADEDESK", "WEB"
+OUTLETS = {MEDFORD_COUNTER: ("Medford counter", "DIRECT"), PORTLAND_COUNTER: ("Portland counter", "DIRECT"),
+           BEND: ("Bend showroom", "DIRECT"), SHOWS: ("Shows and demo days", "DIRECT"),
+           TRADE_DESK: ("Wholesale desk", "WHOLESALE"), WEB: ("Online store", "ONLINE")}
+COUNTER_OUTLET = {MEDFORD: MEDFORD_COUNTER, PORTLAND: PORTLAND_COUNTER}
 # where direct boat orders are taken: in show season (January to May), and the rest of the year. "plant" is the
 # counter of the plant that builds the boat.
-OFFICE_MIX = ({SHOWS: 50, "plant": 30, BEND: 20}, {"plant": 60, BEND: 40})
+OUTLET_MIX = ({SHOWS: 50, "plant": 30, BEND: 20}, {"plant": 60, BEND: 40})
 ONLINE_ORDERS = 300         # a year: trading goods only, paid in full when ordering, sent by parcel
 ONLINE_SEASON = [4, 4, 7, 9, 11, 13, 12, 9, 6, 5, 8, 12]
 REPEAT_BUYERS = 0.25        # online orders from someone who has bought before
@@ -197,17 +198,17 @@ OPENING_STOCK = {       # bought parts and goods are worked out from their lead 
     (BENCH, PORTLAND): 10, (ANCHOR, MEDFORD): 5, (BOX_SEAT, MEDFORD): 6, (BOX_SEAT, PORTLAND): 2, (FRESH_KIT, MEDFORD): 6,
     (FRESH_KIT, PORTLAND): 4, (SALT_KIT, PORTLAND): 4}
 
-# Wholesale (channel 30): a trade price, 30 or 45 days to pay, and a credit limit.
+# Wholesale: a trade price, 30 or 45 days to pay, and a credit limit.
 TRADE_DISCOUNT = {"BOATS": 15, "GEAR": 30}      # % off list; nothing else is sold wholesale
-# kind: (customer group, orders of goods a year from all of them, season, {good: (chance an order has it, pieces)})
+# kind: (what CUSTOMERS calls it, orders of goods a year from all of them, season, {good: (chance an order has it, pieces)})
 TRADE_KINDS = {
-    "marina": ("05", 40, [4, 8, 14, 16, 16, 14, 10, 6, 4, 3, 2, 3],
+    "marina": ("MARINA", 40, [4, 8, 14, 16, 16, 14, 10, 6, 4, 3, 2, 3],
                {"TG-VEST": (0.7, (6, 12)), "TG-BOTTLE": (0.4, (12,)), "TG-DRY-BAG": (0.4, (6, 12)), "TG-FIRST-AID": (0.4, (6,))}),
-    "shop":   ("06", 40, [4, 12, 18, 14, 10, 8, 8, 10, 6, 4, 4, 2],
+    "shop":   ("SHOP", 40, [4, 12, 18, 14, 10, 8, 8, 10, 6, 4, 4, 2],
                {"TG-VEST": (0.4, (6,)), "TG-BOTTLE": (0.6, (12, 24)), "TG-DRY-BAG": (0.6, (6, 12))}),
-    "guide":  ("01", 16, [2, 10, 24, 22, 14, 10, 6, 4, 4, 2, 1, 1],
+    "guide":  ("GUIDE", 16, [2, 10, 24, 22, 14, 10, 6, 4, 4, 2, 1, 1],
                {"TG-VEST": (0.9, (6, 12)), "TG-DRY-BAG": (0.4, (6,)), "TG-FIRST-AID": (0.5, (6,))}),
-    "camp":   ("07", 34, [0, 2, 6, 10, 18, 24, 20, 12, 5, 2, 1, 0],
+    "camp":   ("CAMP", 34, [0, 2, 6, 10, 18, 24, 20, 12, 5, 2, 1, 0],
                {"TG-BOTTLE": (0.8, (12, 24)), "TG-CANTEEN": (0.7, (12, 24)), "TG-FIRST-AID": (0.3, (6,))}),
 }
 # name: (kind, city, state, postal code, terms, credit limit, most days late). The river guides who already buy
@@ -226,7 +227,6 @@ TRADE_BUYERS = {
     "Duskwater Camp Store": ("camp", "Astoria", "OR", "97103", "NT30", 1_500, 3),
 }
 GUIDE_TRADE = ("NT30", 3_000, 12)
-CREDIT_SEGMENT = "1000"
 
 # key: (name, city, state, postal code, lead days, terms, price against standard)
 SUPPLIERS = {

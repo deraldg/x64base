@@ -229,11 +229,11 @@ a second welder.
 | On the screen | Read from |
 | --- | --- |
 | how full | `RUN_STEPS` (minutes reported), `BOM_STEPS` (which Erg), `ERGS` (spots and hours open) |
-| sent late | `VBAK` (day asked for) and `LIKP` (day sent) |
+| sent late | `ORDERS` (day asked for) and `MOVES` (day sent) |
 | waited for | `RUNS` (planned start), `RUN_PARTS` (what the boat needs) and `MOVES` (what was on the shelf each evening) |
 | fewest hulls | `MOVES`, added up day by day |
 
-`VBAK` and `LIKP` are named after tables in the ERP system SAP S/4HANA. The others are the company's own names.
+These are the company's own names. `SAP_NAMES.md`, in the company's folder, says what the ERP system SAP S/4HANA calls each one.
 
 Each late order gets one cause, for the boat in it that was finished last. If that boat was ready by the day asked for, the
 order waited for goods. If a credit block delayed its start, the cause is credit. Otherwise it is whatever
