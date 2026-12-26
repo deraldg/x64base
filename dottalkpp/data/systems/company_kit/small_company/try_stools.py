@@ -69,7 +69,8 @@ def year(folder, seed, shop):
     with contextlib.redirect_stdout(io.StringIO()):     # it prints how many rows each table has
         make_year(co, people, T, Path(__file__).name, ["--out", str(folder), "--seed", str(seed)])
     conn = sqlite3.connect(folder / DB)
-    answers = checks.run(conn, co, people, T, LINES) + books.checks(books.Books(folder / DB, LINES), co.LABOR_RATE)
+    with contextlib.closing(books.Books(folder / DB, LINES)) as b:
+        answers = checks.run(conn, co, people, T, LINES) + books.checks(b, co.LABOR_RATE)
     rows = {t: conn.execute(f'SELECT * FROM "{t}"').fetchall() for t in T}
     conn.close()
     return answers, rows
@@ -128,10 +129,11 @@ def try_seeds(tmp, title, shop):
         bad += checks.report(answers)
         again = year(tmp / title / "again", seed, shop)[1]
         bad += checks.report([("the same seed makes the same rows", int(again != rows))])
-        b = books.Books(folder / DB, LINES)
-        print(f"INFO  sales {books.dollars(b.total(LINES.INCOME))}, profit {books.dollars(b.profit)}, stools sold {b.one('SELECT COUNT(*) FROM INVOICES')}")
+        with contextlib.closing(books.Books(folder / DB, LINES)) as b:      # or Windows can't delete the folder
+            print(f"INFO  sales {books.dollars(b.total(LINES.INCOME))}, profit {books.dollars(b.profit)}, stools sold {b.one('SELECT COUNT(*) FROM INVOICES')}")
+            if shop is SPOILS:
+                print(f"INFO  {len(rows['BATCHES'])} batches, thrown out {books.dollars(b.on('550000'))}")
         if shop is SPOILS:
-            print(f"INFO  {len(rows['BATCHES'])} batches, thrown out {books.dollars(b.on('550000'))}")
             bad += checks.report(missed(folder / DB))
     return bad
 
