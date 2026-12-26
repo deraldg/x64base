@@ -11,6 +11,8 @@
 // File: src/main.cpp
 // ==============================
 
+#include "sqlsel_statement.hpp"   // script_depth
+
 #include <exception>
 #include <fstream>
 #include <iostream>
@@ -212,6 +214,7 @@ static int run_with_optional_script(int argc, char** argv) {
 
             emit_startup_trace("run_with_optional_script: script open ok");
             cin_guard.redirect(std::cin, script.rdbuf());
+            sqlsel::script_depth = 1;   // nobody is watching: see sqlsel_statement.hpp
         } else {
             emit_startup_trace("run_with_optional_script: unknown option");
             std::cerr << "Error: unknown option: " << a1 << "\n";

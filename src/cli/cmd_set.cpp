@@ -58,6 +58,9 @@
 //   SET INDEXTXN
 //   SET INDEXTXN ON
 //   SET INDEXTXN OFF
+//   SET TXNABORT
+//   SET TXNABORT ON
+//   SET TXNABORT OFF
 //   SET INDEXENGINE
 //   SET INDEXENGINE TO SORTED
 //   SET INDEXENGINE TO BPTREE
@@ -100,6 +103,9 @@
 //   CDX/LMDB tags current incrementally, which SQLSEL's index-driven WHERE
 //   relies on. OFF (or DOTTALK_INDEX_TXN=0/N/F at startup) restores the legacy
 //   batch rebuild (BUILDLMDB / REBUILD / REINDEX) and SQLSEL scans instead.
+//   SET TXNABORT (default ON) has COMMIT in a script refuse and roll back a SQL
+//   transaction in which a line failed. OFF (or DOTTALK_TXN_ABORT=0 at startup)
+//   saves the lines that worked.
 //   SET INDEXENGINE (default SORTED) chooses the in-memory structure that keeps
 //   a CNX order current for the session: SORTED (permutation, binary search) or
 //   BPTREE (session B+tree, O(log n) per edit). Read when an order is attached;
@@ -1875,6 +1881,39 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         }
         xbase::locks::set_write_wait_ms(static_cast<std::uint32_t>(n));
         report();
+        return;
+    }
+
+    // SET TXNABORT ON|OFF  (owner 2026-12-25 PT, card "Refuse the save")
+    // @dottalk.subusage v1
+    // parent: SET
+    // sub: TXNABORT
+    // category: script
+    // tier: public
+    // status: supported
+    // disp-style: inline
+    // handler: cmd_SET
+    // usage-access: SET USAGE
+    // brief: In a script, whether COMMIT refuses and rolls back a SQL
+    //   transaction in which a line failed. Default ON. OFF saves the lines
+    //   that worked. The prompt and ODBC/JDBC never refuse for this reason.
+    // usage:
+    //   SET TXNABORT
+    //   SET TXNABORT ON|OFF
+    //   SET TXNABORT STATUS
+    if (opt == "TXNABORT") {
+        std::string tok;
+        const bool given = static_cast<bool>(args >> tok);
+        const std::string up = up_copy(tok);
+        bool on = S.txn_abort_on.load();
+        if (given && up != "STATUS" && up != "CHECK") {
+            if (!parse_on_off(tok, on)) {
+                cli::cmdout::print_line("Usage: SET TXNABORT ON|OFF   (default ON; in a script, COMMIT refuses after a failed line)");
+                return;
+            }
+            S.txn_abort_on.store(on);
+        }
+        cli::cmdout::print_line(std::string("SET TXNABORT: ") + (on ? "ON" : "OFF"));
         return;
     }
 

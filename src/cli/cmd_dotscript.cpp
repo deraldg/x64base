@@ -96,6 +96,7 @@
 #include "xbase.hpp"
 #include "shell_transcript.hpp"
 #include "script_reader.hpp"   // read_script_command: shared ';'-continuation reader
+#include "sqlsel_statement.hpp"
 #include "xbase_error_context.hpp"  // stop_on_error[severity] threshold + trip check
 #include "cli/dotscript_lexing.hpp" // canonical comment/line lexing (AIF-037)
 #include "shell_buffer_utils.hpp"   // dottalk::handle_buffers_if_active -- the body-buffer gate
@@ -577,7 +578,9 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
 
     ScopeExit pop_guard{[] { shell_script_pop(); }};
     ++g_dotscript_depth;
-    ScopeExit depth_guard{[] { --g_dotscript_depth; }};
+    ++sqlsel::script_depth;
+    const bool caller_transaction = sqlsel::transaction_active();
+    ScopeExit depth_guard{[] { --g_dotscript_depth; --sqlsel::script_depth; }};
 
     std::ifstream in(*resolved, std::ios::binary);
     if (!in) {
@@ -674,6 +677,8 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
                       << ": stopped (STOP_ON_ERROR "
                       << xbase::error::errorstop_level_name(xbase::error::get_errorstop())
                       << ")\n";
+            // A transaction that was open before this script is the caller's to end.
+            if (!caller_transaction) sqlsel::abandon_script_transaction();
             break;
         }
     }

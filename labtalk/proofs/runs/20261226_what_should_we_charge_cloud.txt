@@ -1,0 +1,60 @@
+What Should We Charge? runs for lesson.student.what_should_we_charge
+Date 2026-12-26 (UTC). Linux cloud container, Python 3.13.18. Data: Oregon Rain Forest on development at eb63417cb8319975581787313d5954df72fb439c.
+
+> python labtalk/labs/what_should_we_charge/trailer_price.py --price 4600 --cost 3700
+Trailer price 4,600.00, our cost 3,700.00
+                      sold         sales          cost     left over
+drift boat trailers     78    358,800.00    288,600.00     70,200.00
+drift boats             90    576,000.00    343,565.10    232,434.90
+Whole company, profit for the year: 328,408.73
+return code 0
+
+> python labtalk/labs/what_should_we_charge/trailer_price.py --price 3000 --cost 3700
+Trailer price 3,000.00, our cost 3,700.00
+                      sold         sales          cost     left over
+drift boat trailers     78    234,000.00    288,600.00    -54,600.00
+drift boats             90    576,000.00    343,565.10    232,434.90
+Whole company, profit for the year: 203,608.73
+return code 0
+
+> python labtalk/labs/what_should_we_charge/trailer_price.py --price 3000 --cost 2400
+Trailer price 3,000.00, our cost 2,400.00
+                      sold         sales          cost     left over
+drift boat trailers     78    234,000.00    187,200.00     46,800.00
+drift boats             90    576,000.00    343,565.10    232,434.90
+Whole company, profit for the year: 305,008.73
+return code 0
+
+> python labtalk/labs/what_should_we_charge/trailer_price.py --price 3700 --cost 3700
+Trailer price 3,700.00, our cost 3,700.00
+                      sold         sales          cost     left over
+drift boat trailers     78    288,600.00    288,600.00          0.00
+drift boats             90    576,000.00    343,565.10    232,434.90
+Whole company, profit for the year: 258,208.73
+return code 0
+
+> python labtalk/labs/what_should_we_charge/trailer_price.py --price 9000 --cost 3700
+Trailer price 9,000.00, our cost 3,700.00
+                      sold         sales          cost     left over
+drift boat trailers     78    702,000.00    288,600.00    413,400.00
+drift boats             90    576,000.00    343,565.10    232,434.90
+Whole company, profit for the year: 671,608.73
+return code 0
+
+> orf_checks.py on the year built with price 3000, cost 3700
+74/74 checks pass
+
+> python -m unittest discover -s labtalk/labs/what_should_we_charge -p "test_*.py"
+test_company_facts_are_put_back (test_trailer_price.TrailerPrice.test_company_facts_are_put_back) ... ok
+test_price_moves_only_the_trailer_and_the_profit (test_trailer_price.TrailerPrice.test_price_moves_only_the_trailer_and_the_profit) ... ok
+test_trailer_line_is_quantity_times_price_and_cost (test_trailer_price.TrailerPrice.test_trailer_line_is_quantity_times_price_and_cost) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 12.504s
+
+OK
+return code 0
+
+Made to fail on purpose: with the line that sets the cost removed, the tests report:
+FAIL: test_trailer_line_is_quantity_times_price_and_cost (test_trailer_price.TrailerPrice.test_trailer_line_is_quantity_times_price_and_cost)
+FAILED (failures=1)

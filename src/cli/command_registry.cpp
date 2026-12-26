@@ -16,6 +16,7 @@
 #include "cli/command_output.hpp"
 #include "help/helpdata_messages.hpp"
 #include "textio.hpp"
+#include "xbase_error_context.hpp"   // STOP_ON_ERROR sees an unknown command
 
 #include <cctype>
 #include <iostream>
@@ -206,9 +207,11 @@ bool CommandRegistry::run(DbArea& area,
             return true;
         case RunStatus::UnknownCommand:
             cli::cmdout::print_line(r.message);
+            xbase::error::set_last_error(xbase::error::e_unrecognized_command_form());
             return true;
         case RunStatus::HandlerError:
             std::cerr << r.message << "\n";
+            xbase::error::set_last_error(xbase::error::e_unknown());
             return true;
     }
     return true;

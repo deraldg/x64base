@@ -45,6 +45,24 @@ StatementResult execute_dml_statement(const std::string& statement);
 // changing command languages before COMMIT or ROLLBACK.
 bool transaction_active() noexcept;
 
+// ALL OR NOTHING IN A SCRIPT (owner 2026-12-25 PT, card "Refuse the save").
+// A refused statement undoes only itself and the transaction stays open (OW6),
+// which asks the caller to notice and ROLLBACK. A person at the prompt or a
+// driver can; a script cannot. So while script_depth is above 0 (--script or
+// DOTSCRIPT is reading lines), COMMIT refuses a transaction that had a failed
+// line and rolls it back. SET TXNABORT OFF turns that off. The prompt and the
+// ODBC/JDBC connections, which have their own contexts, are unchanged.
+inline thread_local int script_depth = 0;
+
+// Mark the open explicit transaction with its first failed line. No-op when
+// there is none.
+void note_failed_line(const std::string& why);
+
+// A script that STOP_ON_ERROR stops must not leave its transaction open. A
+// scope held by a failed autocommit is left alone (AIF-159: a refused commit
+// never discards work).
+void abandon_script_transaction();
+
 // The ONE runtime description of the statement grammar. Exported so the SQLSEL
 // usage printer shares it instead of keeping a second copy -- three authorities
 // for one command's help is how the text drifts from the code (AIF-074 caught

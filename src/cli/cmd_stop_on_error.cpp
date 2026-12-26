@@ -35,7 +35,10 @@
 //   SET ERRORSTOP TO <severity> is the compatibility form of this command.
 //   The threshold is compared against the severity carried by the canonical
 //   error code recorded through the message/emit_error path (errors derive from
-//   messaging), so only real recorded errors can trip it.
+//   messaging), so only real recorded errors can trip it. A refused SQLSEL
+//   statement and an unknown command are recorded.
+//   It stops scripts run with --script and with DOTSCRIPT, never the prompt. A
+//   script that stops rolls back the SQL transaction it opened.
 //
 // risk:
 //   reads_error_state: yes

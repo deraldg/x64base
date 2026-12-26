@@ -39,6 +39,18 @@ inline bool default_index_txn_enabled() {
     return !(c == '0' || c == 'n' || c == 'N' || c == 'f' || c == 'F');
 }
 
+// SET TXNABORT default (owner 2026-12-25 PT, card "Refuse the save"). ON: in a
+// script, COMMIT refuses a SQL transaction that had a failed line and rolls it
+// back. DOTTALK_TXN_ABORT=0 (or N/F, or OFF) seeds OFF.
+inline bool default_txn_abort_enabled() {
+    const char* v = std::getenv("DOTTALK_TXN_ABORT");
+    if (!v || !*v) return true;
+    const std::string s(v);
+    const char c = s[0];
+    if (s == "OFF" || s == "off" || s == "Off") return false;
+    return !(c == '0' || c == 'n' || c == 'N' || c == 'f' || c == 'F');
+}
+
 // SET PARALLEL default (AIF-168 PERF-2). 0 = OFF unless DOTTALK_PARALLEL env
 // seeds a worker count (CI/regression can opt in without editing scripts).
 // Runtime `SET PARALLEL` always overrides. Clamped to [0, 64].
@@ -168,6 +180,9 @@ struct Settings {
     // Transactional in-COMMIT index maintenance (SET INDEXTXN). OFF (default) keeps
     // the legacy batch behavior (BUILDLMDB / REBUILD / REINDEX); ON is opt-in.
     std::atomic<bool> index_txn_on{detail::default_index_txn_enabled()}; // SET INDEXTXN
+
+    // A failed line in a script's SQL transaction makes its COMMIT refuse.
+    std::atomic<bool> txn_abort_on{detail::default_txn_abort_enabled()}; // SET TXNABORT
 
     // Parallel read-only SQLSEL scans (SET PARALLEL, AIF-168 PERF-2). 0 = OFF
     // (default): every statement runs exactly as before. n >= 2 partitions

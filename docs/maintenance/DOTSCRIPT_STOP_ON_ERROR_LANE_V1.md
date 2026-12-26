@@ -90,6 +90,25 @@ it needs no hook; scripts it drives through the two loops above are covered.
 - **Follow-on:** an `ERROR_STATUS` line reporting the current threshold (deferred
   with the messaging follow-up).
 
+## Added 2026-12-25 PT: SQL refusals, unknown commands and `--script`
+
+Two gaps let a scripted transaction save half its lines (owner card "Refuse the
+save"):
+
+- SQLSEL refusals, unknown commands and handler exceptions were printed and
+  never recorded, so no threshold could trip on them. They are recorded now
+  (`e_sql_statement_refused`, `e_unrecognized_command_form`, `e_unknown`).
+- `--script` feeds the interactive loop in `shell.cpp`, which never asked
+  `errorstop_tripped`. It asks now, only while a script is being read. The
+  prompt still never stops.
+
+A script that stops rolls back the SQL transaction it opened. A transaction that
+was open before a DOTSCRIPT began is left to its caller. **Behavior change:** a
+script that sets STOP_ON_ERROR and has a misspelled command or a refused SQL
+statement used to run on; it now stops. Default OFF is unchanged.
+
+Tests: spec `TXN_ABORT`; `src/tests/test_half_saved_transaction_cli.py`.
+
 ## Provenance pointers
 
 - Error/severity: `include/xbase_error_codes.hpp`, `include/xbase_error_context.hpp`.
