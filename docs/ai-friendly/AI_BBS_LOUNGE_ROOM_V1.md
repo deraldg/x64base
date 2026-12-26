@@ -15,6 +15,9 @@ identity-bound, loopback-only room that any authenticated member holding `bbs.po
 post to. It is the everyday human/AI room, distinct from `board.afb.chat` (AFB-scoped) and
 `board.governance` (the read-only `SYSGRANT` projection).
 
+The Lounge is for light chat. The rule on work is in the one rulebook,
+`labtalk/ai_portal/AI_TIER1_SEED_V1.md`, section 2a.
+
 ## 2. Room definition (source)
 
 Seeded as a default room in `src/bbs/bbs_store.cpp` (`kDefaultBoards`):
