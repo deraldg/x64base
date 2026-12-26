@@ -78,7 +78,31 @@ footer > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; 
 .paper tbody tr:nth-child(even) { background: var(--band); }
 .paper tbody tr[aria-selected="true"] { background: var(--mark); color: var(--on-mark); font-weight: 600; }
 .paper p { position: sticky; left: 0; padding: 0 0.8rem; }
+.paper[aria-busy="true"] tbody { opacity: 0.45; transition: opacity 0.1s 0.25s; }
+.paper button.link { padding: 0; border: 0; background: none; color: var(--mark); font: inherit; text-decoration: underline; cursor: pointer; }
 .wait { padding: 1rem 1.5rem; }
+
+/* designed screens: folder tabs, one list, and the lists that follow its row under it */
+.screen { display: flex; flex-direction: column; height: 100%; padding: 0.6rem 1rem 1rem; }
+.tabs { display: flex; flex: none; flex-wrap: wrap; }
+.tabs > * { flex: none; margin: 0; padding: 0.35rem 0.9rem; border: 1px solid transparent; border-bottom: 0; border-radius: 5px 5px 0 0; background: none; color: var(--faint); font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.tabs > :hover { color: var(--ink); text-decoration: underline; }
+.tabs > :focus-visible { outline-offset: -2px; }
+.tabs > [aria-current], .tabs > [aria-selected="true"] { border-color: var(--line); background: var(--paper); color: var(--ink); font-weight: 600; text-decoration: none; }
+.tabs + .tabs { padding-top: 0.45rem; background: var(--paper); border: 1px solid var(--line); border-width: 1px 1px 0; padding-inline: 0.5rem; }
+.tabs + .tabs > [aria-current] { background: var(--band); }
+.down, .across, .pages, .list { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; min-height: 0; }
+.down { gap: 0.7rem; }
+.across { flex-direction: row; gap: 0.7rem; }
+.list { min-height: 9rem; }
+.list > .paper { flex: 1; min-height: 0; }
+.note { flex: none; margin: 0.6rem 0 0; color: var(--faint); }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 48rem) {
+  .screen { padding: 0.4rem 0.4rem 0.6rem; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+}
 
 /* dialogs and buttons */
 dialog { width: min(46rem, calc(100vw - 2rem)); max-height: calc(100vh - 4rem); padding: 0; background: var(--paper); color: inherit; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 40px rgb(10 30 18 / 0.35); }

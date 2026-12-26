@@ -1,0 +1,272 @@
+Build Boats, Run a Company: runs for lesson.student.build_boats_run_a_company
+Date 2026-12-26 (UTC). Linux cloud container, Python 3.13.18, dottalkpp built with GCC and LMDB from 3b9fe2e9c.
+Data: Oregon Rain Forest with pull requests 974, 978 and 979, on development at 509a36573. Lines that only say a table was opened are left out below (sed).
+
+=== check_module.py --engine dottalkpp --show
+
+> python -I scripts/generate_orf.py --out y2025
+{"seed": 1959, "rows": {"T001": 1, "TVKO": 1, "BUT000": 374, "KNA1": 368, "KNB1": 368, "KNVV": 376, "LFA1": 6, "LFB1": 6, "LFM1": 6, "SKA1": 39, "SKAT": 39, "SKB1": 39, "CSKS": 18, "EINA": 46, "EINE": 61, "KONH": 39, "KONP": 39, "VBAK": 884, "VBAP": 2024, "VBEP": 2024, "LIKP": 869, "LIPS": 1957, "VBRK": 869, "VBRP": 1957, "VBFA": 5871, "EBAN": 408, "EKKO": 239, "EKPO": 408, "EKET": 408, "RBKP": 222, "RSEG": 380, "EKBE": 764, "BKPF": 6973, "ACDOCA": 26065, "PLANTS": 2, "PLACES": 4, "PARTS": 59, "STOCK": 77, "ERGS": 12, "BOMS": 14, "BOM_STEPS": 33, "BOM_LINES": 75, "RUNS": 470, "RUN_STEPS": 1349, "RUN_PARTS": 3342, "MOVES": 6279, "PEOPLE": 14, "SKILLS": 33, "RUN_CREW": 1327, "TIMECARDS": 3303, "PAYRATES": 15, "PAYRULES": 16, "PAYRUNS": 24, "PAYLINES": 4300, "EQUIPMENT": 9, "TVTWT": 3, "TVKBT": 6, "SER05": 195, "SER01": 172, "OBJK": 388, "UKMBP_CMS_SGM": 19}, "total": 75688}
+
+> python -c "import shutil; shutil.copy('y2025/sqlite/s4style_erp.sqlite', 'y2025/my_company.sqlite')"
+
+
+> python -I scripts/orf_bom.py y2025/sqlite/s4style_erp.sqlite cost FG-DB16
+  2,407.05  1 EA 16 ft drift boat hull, welded
+    113.22  1 EA Rower's seat
+    253.12  1 EA Front bench
+    248.40  60 LB Aluminum diamond plate, floor
+     36.00  4 EA Oarlock block
+     76.00  2 EA Oarlock
+     45.00  1 EA Foot brace
+     39.60  36 FT Gunwale guard
+     62.00  1 GLL Interior coating
+     21.00  3 EA Bow and transom eye
+      8.00  2 EA Hull number plate, blank
+     18.00  1 EA Fastener set, boat
+    490.00  Labor, 14 hours: MED-COAT -> MED-FIT -> MED-CHECK
+  3,817.39  16 ft drift boat, complete, version 1, about 449 lb
+
+> python -I scripts/orf_bom.py y2025/sqlite/s4style_erp.sqlite cost SF-DB16-HULL
+  1,041.25  245 LB 5052 aluminum plate, hull
+    147.60  36 FT Gunwale rail
+    115.20  32 FT Chine and frame extrusion
+     35.00  5 LB Welding wire
+     18.00  150 FT3 Welding gas
+  1,050.00  Labor, 30 hours: MED-CUT -> MED-WELD -> MED-CHECK
+  2,407.05  16 ft drift boat hull, welded, version 1, about 305 lb
+
+> python -I scripts/orf_bom.py y2025/sqlite/s4style_erp.sqlite used RM-AL-PLATE
+17 ft bay skiff hull, welded (SF-BS17-HULL, plant 1100): 385 LB
+  17 ft bay skiff, freshwater build (FG-BS17-F, plant 1100): 385 LB
+  17 ft bay skiff, saltwater build (FG-BS17-S, plant 1100): 385 LB
+16 ft drift boat hull, welded (SF-DB16-HULL, plant 1000): 245 LB
+  16 ft drift boat, complete (FG-DB16, plant 1000): 245 LB
+14 ft lake boat hull, welded (SF-LB14-HULL, plant 1000): 170 LB
+  14 ft lake boat, complete (FG-LB14, plant 1000): 170 LB
+5052 aluminum plate, hull: net amounts, without offcuts
+
+> the DotTalk++ part
+[32mINIT: Paths
+  BIN        : /tmp/eng/build/src
+  DATA       : DATA
+  DBF        : DATA/dbf
+  INDEXES    : DATA/indexes
+  LMDB       : DATA/lmdb
+  WORKSPACES : DATA/workspaces
+  SCHEMAS    : DATA/schemas
+  PROJECTS   : DATA/projects
+  SCRIPTS    : DATA/scripts
+  TESTS      : DATA/tests
+  HELP       : DATA/help
+  LOGS       : DATA/logs
+  SYS        : DATA/sys
+  TMP        : DATA/tmp
+INIT: no .ini file found
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+DOTSCRIPT: running DATA/systems/oregon_rain_forest/y2025/scripts/open.dts
+Talk is ON
+SETPATH: DBF = DATA/systems/oregon_rain_forest/y2025/dbf
+SETPATH: INDEXES = DATA/systems/oregon_rain_forest/y2025/indexes
+SETPATH: LMDB = DATA/systems/oregon_rain_forest/y2025/lmdb
+; === S4STYLE (x64base) ===
+; === S4STYLE ready: 61 areas ===
+  File: DATA/systems/oregon_rain_forest/y2025/dbf/PARTS.dbf  Recs: 59  Recno: 1
+Found at 3.
+Record 3
+  PART = FG-DB16
+  NAME = 16 ft drift boat, complete
+  KIND = PRODUCT
+  FAMILY = BOATS
+  UNIT = EA
+  WEIGHT = 448.900
+  ADDED = 20241202
+SQLSEL: aggregation produced 6 group row(s) from 6279 source row(s).
+KIND | COUNT(*) | SUM(QTY) | SUM(VALUE)
+OPENING | 73 | 20483.000 | 281453.82
+USED | 3322 | -149918.750 | -1170296.39
+SHIPPED | 1957 | -5047.000 | -1685252.97
+BUILT | 463 | 961.000 | 1532470.20
+BOUGHT | 384 | 146523.000 | 1237864.00
+TRUCKED | 80 | 0.000 | 0.00
+6 row(s) selected.
+DAY | KIND | PART | QTY | VALUE
+20250320 | USED | RM-AL-SHEET | -144.000 | -475.20
+20250320 | USED | RM-SEAT-ROPE | -400.000 | -72.00
+20250320 | USED | RM-FAST-SEAT | -10.000 | -60.00
+20250325 | BUILT | SF-SEAT-ROW | 10.000 | 1132.20
+4 row(s) selected.
+SQLSEL: INNER JOIN read transaction -- table fence (BOMS -> BOM_STEPS).
+SQLSEL: INNER JOIN access path -- nested-loop scan (outer=33 row(s), inner=14 row(s)).
+SQLSEL: WHERE pushdown -- b: 1 of 14 row(s) kept when the inner side was read once (1 condition(s)); the full WHERE still decides every joined row.
+SQLSEL: INNER JOIN inner rows read once (1 row(s)); scan offered only the ON-key bucket (3 candidate(s) over 33 outer row(s)).
+s.WORK | s.ERG | s.MAKES
+Cut and form plate | MED-CUT | Cut hull panels
+Weld hull | MED-WELD | Welded hull, not tested
+Leak test and inspect | MED-CHECK | 16 ft drift boat hull, welded
+3 row(s) selected.
+SHUTDOWN: no shutdown.ini found
+
+> python -I scripts/orf_loop.py demo --sqlite y2025/my_company.sqlite
+order
+  Order 885: 16 ft drift boat, complete for Dara Jensen, $6,400.00, wanted by 2026-02-13
+  wrote VBAK 1, VBAP 1, VBEP 1
+deposit
+  $1,920.00 in the bank. We owe the customer a boat for it
+  wrote BKPF 1, ACDOCA 2
+check
+  ok    16 ft drift boat hull, welded: needs 1 EA, 16 on the shelf, 1 promised to others
+  ok    Rower's seat: needs 1 EA, 10 on the shelf, 1 promised to others
+  ok    Front bench: needs 1 EA, 21 on the shelf, 1 promised to others
+  ok    Aluminum diamond plate, floor: needs 69 LB, 392 on the shelf, 69 promised to others
+  ok    Oarlock block: needs 4 EA, 12 on the shelf, 4 promised to others
+  ok    Oarlock: needs 2 EA, 6 on the shelf, 2 promised to others
+  ok    Foot brace: needs 1 EA, 3 on the shelf, 1 promised to others
+  ok    Gunwale guard: needs 36 FT, 288 on the shelf, 36 promised to others
+  ok    Interior coating: needs 1 GLL, 3 on the shelf, 1 promised to others
+  TIGHT Bow and transom eye: needs 3 EA, 4 on the shelf, 3 promised to others
+          30 more on purchase 4500000237, due 2026-01-09
+  ok    Hull number plate, blank: needs 2 EA, 6 on the shelf, 2 promised to others
+  ok    Fastener set, boat: needs 1 EA, 8 on the shelf, 1 promised to others
+  Every part is there, but taking the ones marked TIGHT leaves another traveler short
+open
+  Traveler 1000471, from recipe B011 version 1: MED-COAT -> MED-FIT -> MED-CHECK
+  wrote RUNS 1, RUN_STEPS 3, RUN_PARTS 12
+work
+  MED-COAT: coat interior, by Anselm Brightmoor, labor 3 h. Took in $2,469.05 of parts. Hands on: coated hull
+  wrote MOVES 2, BKPF 2, ACDOCA 6, RUN_CREW 1; changed 3 more rows
+work
+  MED-FIT: final assembly, by Anselm Brightmoor, labor 10 h. Took in $858.34 of parts. Hands on: assembled boat
+  wrote MOVES 10, BKPF 2, ACDOCA 22, RUN_CREW 1; changed 11 more rows
+work
+  MED-CHECK: final inspection, by Greta Stonwick, labor 1 h. Took in no parts. Hands on: 16 ft drift boat, complete
+  Finished: hull number 0RF00196A626. It cost $3,817.39, planned $3,817.39
+  wrote RUN_CREW 1, BKPF 2, ACDOCA 4, MOVES 1, SER05 1, OBJK 1; changed 2 more rows
+deliver
+  Hull 0RF00196A626 is with its customer, on delivery 80000870
+  wrote LIKP 1, MOVES 1, LIPS 1, VBFA 2, SER01 1, OBJK 1, BKPF 1, ACDOCA 2; changed 1 more rows
+invoice
+  Invoice 90000870: $6,400.00 and $0.00 sales tax. The $1,920.00 deposit is used up, so $4,480.00 is left to pay
+  wrote VBRP 1, VBFA 1, VBRK 1, BKPF 3, ACDOCA 6; changed 1 more rows
+collect
+  $4,480.00 in the bank. The customer owes nothing
+  wrote BKPF 1, ACDOCA 2; changed 2 more rows
+show
+  Order 885, wanted by 2026-02-13: 16 ft drift boat, complete
+    deposit: entry 1400001019
+    traveler 1000471, recipe B011: MED-COAT done, MED-FIT done, MED-CHECK done. Hull 0RF00196A626
+    delivery: 80000870, invoice: 90000870
+    nothing is owed
+
+> python -I scripts/orf_loop.py order FG-DB16 --sqlite y2025/my_company.sqlite
+Order 886: 16 ft drift boat, complete for Dara Jensen, $6,400.00, wanted by 2026-02-18
+wrote VBAK 1, VBAP 1, VBEP 1
+
+> python -I scripts/orf_loop.py work 886 --sqlite y2025/my_company.sqlite
+Not done: There is no traveler yet.
+
+> python -I scripts/orf_loop.py deposit 886 --sqlite y2025/my_company.sqlite
+$1,920.00 in the bank. We owe the customer a boat for it
+wrote BKPF 1, ACDOCA 2
+
+> python -I scripts/orf_loop.py check 886 --sqlite y2025/my_company.sqlite
+ok    16 ft drift boat hull, welded: needs 1 EA, 15 on the shelf, 1 promised to others
+ok    Rower's seat: needs 1 EA, 9 on the shelf, 1 promised to others
+ok    Front bench: needs 1 EA, 20 on the shelf, 1 promised to others
+ok    Aluminum diamond plate, floor: needs 69 LB, 323 on the shelf, 69 promised to others
+ok    Oarlock block: needs 4 EA, 8 on the shelf, 4 promised to others
+ok    Oarlock: needs 2 EA, 4 on the shelf, 2 promised to others
+ok    Foot brace: needs 1 EA, 2 on the shelf, 1 promised to others
+ok    Gunwale guard: needs 36 FT, 252 on the shelf, 36 promised to others
+ok    Interior coating: needs 1 GLL, 2 on the shelf, 1 promised to others
+SHORT Bow and transom eye: needs 3 EA, 1 on the shelf, 3 promised to others
+        30 more on purchase 4500000237, due 2026-01-09
+ok    Hull number plate, blank: needs 2 EA, 4 on the shelf, 2 promised to others
+ok    Fastener set, boat: needs 1 EA, 7 on the shelf, 1 promised to others
+Kinds of parts missing: 1
+
+> python -I scripts/orf_loop.py open 886 --sqlite y2025/my_company.sqlite
+Traveler 1000472, from recipe B011 version 1: MED-COAT -> MED-FIT -> MED-CHECK
+wrote RUNS 1, RUN_STEPS 3, RUN_PARTS 12
+
+> python -I scripts/orf_loop.py work 886 --sqlite y2025/my_company.sqlite
+MED-COAT: coat interior, by Anselm Brightmoor, labor 3 h. Took in $2,469.05 of parts. Hands on: coated hull
+wrote MOVES 2, BKPF 2, ACDOCA 6, RUN_CREW 1; changed 3 more rows
+
+> python -I scripts/orf_loop.py work 886 --sqlite y2025/my_company.sqlite
+Not done: Bow and transom eye: 3 EA needed and 1 on the shelf.
+
+> python -I scripts/orf_payslip.py slip P09 2025-07A --as P09
+Noor Tamsett, Cutter and seat maker
+2025-07-01 to 2025-07-15, paid 2025-07-15
+
+  Extra hours, at time and a half              7.00 h      252.00
+  Holiday                                      8.00 h      192.00
+  Sick time                                    8.00 h      192.00
+  Hours worked                                72.00 h    1,728.00
+  Pay before taxes                                       2,364.00
+
+  Federal income tax                                      -249.50
+  Oregon income tax                                       -151.09
+  Social Security                                         -146.57
+  Medicare                                                 -34.28
+  Oregon statewide transit tax                              -2.36
+  Paid Leave Oregon                                        -14.18
+  Workers' Benefit Fund, half                               -0.79
+  Money to the bank                                      1,765.23
+
+  What the company pays on top:
+  Social Security, company's half                          146.57
+  Medicare, company's half                                  34.28
+  Oregon unemployment tax, new employer                     56.74
+  Workers' Benefit Fund, half                                0.79
+  Injury insurance, shop floor                              70.92
+  Health insurance                                         275.00
+  What this person costs in all                          2,948.30
+
+> python -I scripts/orf_payslip.py slip P09 2025-07A --as P07
+STOP: a pay slip is for the person it belongs to, the controller and the general manager.
+
+> python -I scripts/orf_books.py --line "Bank loan"
+entry            line    day         account  amount          run / part / order / customer / supplier
+2025-0100000000  000018  2025-01-01  230000      150,000.00  - / - / - / - / -
+2025-0100000030  000002  2025-01-31  230000      (1,337.93)  - / - / - / - / -
+2025-0100000086  000002  2025-02-28  230000      (1,346.85)  - / - / - / - / -
+2025-0100000171  000002  2025-03-31  230000      (1,355.83)  - / - / - / - / -
+2025-0100000274  000002  2025-04-30  230000      (1,364.87)  - / - / - / - / -
+2025-0100000379  000002  2025-05-30  230000      (1,373.97)  - / - / - / - / -
+2025-0100000464  000002  2025-06-30  230000      (1,383.13)  - / - / - / - / -
+2025-0100000534  000002  2025-07-31  230000      (1,392.35)  - / - / - / - / -
+2025-0100000600  000002  2025-08-29  230000      (1,401.63)  - / - / - / - / -
+2025-0100000658  000002  2025-09-30  230000      (1,410.97)  - / - / - / - / -
+2025-0100000705  000002  2025-10-31  230000      (1,420.38)  - / - / - / - / -
+2025-0100000752  000002  2025-11-28  230000      (1,429.85)  - / - / - / - / -
+2025-0100000789  000002  2025-12-31  230000      (1,439.38)  - / - / - / - / -
+Bank loan: 133,342.86
+
+> python -c "import sqlite3; print(sqlite3.connect('y2025/sqlite/s4style_erp.sqlite').execute('SELECT ROUND(SUM(VALUE), 2) FROM MOVES WHERE KIND = ?', ['SHIPPED']).fetchone())"
+(-1685252.97,)
+18 commands run, 0 thing(s) on the page are wrong
+return code 0
+
+=== The same check, without --engine, after the price of one $7 part was changed to $8 on purpose
+NOT CHECKED, no --engine: the DotTalk++ part
+WRONG python -I scripts/orf_bom.py y2025/sqlite/s4style_erp.sqlite cost FG-DB16
+    did not print:   3,817.39  16 ft drift boat, complete, version 1, about 449 lb
+WRONG python -I scripts/orf_loop.py demo --sqlite y2025/my_company.sqlite
+    did not print:   Finished: hull number 0RF00196A626. It cost $3,817.39, planned $3,817.39
+WRONG python -c "import sqlite3; print(sqlite3.connect('y2025/sqlite/s4style_erp.sqlite').execute('SELECT ROUND(SUM(VALUE), 2) FROM MOVES WHERE KIND = ?', ['SHIPPED']).fetchone())"
+    did not print: (-1685252.97,)
+17 commands run, 3 thing(s) on the page are wrong
+return code 1
+
+=== Tests
+...NOT CHECKED, no --engine: the DotTalk++ part
+.
+----------------------------------------------------------------------
+Ran 4 tests in 2.565s
+
+OK
