@@ -1042,14 +1042,16 @@ checks, 29 of 29 office steps, 64 of 64 loop tests. Stools: every check in ten r
 
 **Asked.** Step 4 of the plan Derald approved: "The same year loaded and asked the same questions. Done when every answer matches SQLite on Linux and Windows."
 
-**Made.** `ltc_x64base.py` makes the year, checks it, builds its 47 tables in x64base and asks both 99 questions: how many rows each table has and the sums of its numbers, every line of the statements, and 16 of a creamery's own, such as which batches
+**Made.** `ltc_x64base.py` makes the year, checks it, builds its 46 tables in x64base and asks both 99 questions: how many rows each table has and the sums of its numbers, every line of the statements, and 16 of a creamery's own, such as which batches
 failed, who got yogurt from a batch, and what each standing order came to. The stool test already had code for the first two, so that code moved to the kit as `x64base.py`, and both use it. `recorded/` keeps the answers.
 
 **What went wrong.** Two of the 99 answers did not match at first, and x64base showed a mistake of ours. A recipe is for one tub out of a vat of 1,400, so its share of a pouch of culture is 0.000714, and the field has three decimals. x64base cut it to 0.001.
 SQLite does not hold a number to its field and kept it all, so none of the 86 checks saw it. Those two fields now have six decimals for the creamery, the facts are rounded to six, and the kit's check on texts that are too long also looks for numbers with too many
 decimals. It passes for the boats and the stools as they are.
 
-**Tested (Linux).** 99 of 99 answers the same. Creamery: 86 of 86 checks in each of 13 random years, with the same results as in section 35, and 19 of 19 planted mistakes. Stools: 0 failures, 78 of 78 and 80 of 80 in x64base. Boats: 104 of 104 checks. **Not run on Windows,** so the step is half done.
+**Tested (Linux).** 99 of 99 answers the same. Creamery: 86 of 86 checks in each of 13 random years, with the same results as in section 35, and 19 of 19 planted mistakes. Stools: 0 failures, 78 of 78 and 80 of 80 in x64base. Boats: 104 of 104 checks. 
+**Tested (Windows).** Derald ran it on Grimwood the same day, at commit 6fe7a41975: 86 of 86 checks, 99 of 99 answers the same, and the same rows as the Linux year, table by table. Building the tables took 7.3 seconds and the questions 5.7.
+That finishes the step.
 
 **Credit.** Claude (Anthropic): the questions, the code, the tests and the text.
 
@@ -1071,7 +1073,7 @@ decimals. It passes for the boats and the stools as they are.
 
 **What went wrong.** The new kind of entry was first written into the check on papers in the wrong form, and all 187 credits failed it. The check worked, and the mistake was in it.
 
-**Tested (Linux).** Creamery: 90 of 90 checks in each of 13 random years, 26 of 26 planted mistakes, 104 of 104 answers the same in x64base (49 tables). Boats: the same rows as before for the recorded year and seven random years; 104 of 104, 20 of 20 and 12 of 12
+**Tested (Linux).** Creamery: 90 of 90 checks in each of 13 random years, 26 of 26 planted mistakes, 104 of 104 answers the same in x64base (48 tables). Boats: the same rows as before for the recorded year and seven random years; 104 of 104, 20 of 20 and 12 of 12
 checks, 29 of 29 office steps, 64 of 64 loop tests, pages and app up to date. Stools: 0 failures, 78 of 78 and 80 of 80 in x64base. **Not run on Windows.**
 
 **Left open.** Money set aside at the year's end for credits still to come. Whether Oregon's business tax counts sales before or after credits: it is worked out before them here.

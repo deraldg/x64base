@@ -39,7 +39,7 @@ The first two need Python 3.12 and nothing else; the third also needs a built `d
     & $py12 -I .\dottalkpp\data\systems\long_tom_creamery\scripts\ltc_x64base.py
 
 The first makes 13 random years in a temporary folder, runs all 90 checks on each, plants 26 mistakes to see that the checks find them, and leaves nothing. It takes a minute or two.
-The second only makes the year. The third makes it, checks it, builds its 49 tables in x64base, and asks x64base and SQLite 104 questions. Every answer must match. On Linux, add `--engine <dottalkpp>`.
+The second only makes the year. The third makes it, checks it, builds its 48 tables in x64base, and asks x64base and SQLite 104 questions. Every answer must match. On Linux, add `--engine <dottalkpp>`.
 
 | File | What is in it |
 |---|---|
