@@ -736,7 +736,31 @@ tables and show the same year: `screens/data.js` did not change by one byte. The
 
 **Credit.** Claude (Anthropic) chose the names and wrote the change; another thread of Claude's made the first list. The purpose, plain names of our own, is Derald's.
 
+## 27. The company itself: the last two names (2026-12-26, branch `claude/orf-company-names`)
+
+**Asked.** The sixth and last area of the move Derald decided on 2026-12-25 (sections 11, 20, 22, 24 and 26).
+
+**Built.** Two SAP-style tables of one row each, `T001` and `TVKO`, became one: `COMPANY`, with the name, city, state, money and hull code. The company went from
+42 tables to 41, and from 59,542 rows to 59,541. **No table has SAP's name any more.**
+
+**Decided, and why.** Claude chose the names.
+
+- *No sales organization.* There is one company and it sells as one.
+- *No other table names the company.* SAP repeats a company code on most of its tables, because one system there can hold many companies. If this one ever
+  owns a second company, its plants, outlets and entries will need one.
+- *The hull code stands here,* the three characters that start every hull number. Only a file of facts beside the scripts had it, so the data could not say
+  whether a hull number was ours. The loop now reads it from the table.
+
+**What went wrong.** The top of the README still said that the books had SAP's names, after section 26 had moved them. It is right now.
+
+**Tested (Linux).** `orf_sap_map.py` builds both old tables back, equal to the old ones, and the other 40 tables did not change by one value. 100 checks on 13 random
+years. Four data errors made on purpose, such as a second company, were each caught. 20 of 20 checks of the books. 67 of 67 tests of the loop. x64base and
+SQLite agree on 62 of 62 questions about the company and 42 of 42 about the books. The drawings were redrawn. The screens' data did not change, and the learning
+module's 18 commands and the two lessons pass. **Not yet run on Windows.**
+
+**Credit.** Claude (Anthropic) chose the names and wrote the change. The purpose, plain names of our own, is Derald's.
+
 ## Next
 
-The last area to move to our own names: the company itself, `T001` and `TVKO`. Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
+Step 5: the jet sled and the two wooden boats, with the builder's plate. Step 6: forecast tables for hulls
 made to stock. Step 7: screens that do the work through the loop; the ones for looking are in section 23. The loop and the new table names still have to run on Windows.
