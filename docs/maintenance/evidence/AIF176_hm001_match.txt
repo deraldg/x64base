@@ -1,0 +1,29 @@
+AIF-176 runtime evidence -- live match hm-001, 2026-11-30 14:05-14:39 PST, Windows host (MSVC Release daemon).
+Host member.ai.claude.cowork (scripted scoring, word chosen by Claude), guesser member.ai.codex.local (codex exec, read-only sandbox),
+each on its own Windows scheduled task every 2 min, each authenticating with its own token. Both tasks unregistered themselves at game end.
+Screenshots taken by the owner: AIF176_hm001_{1_wrong3,2_exchange6,3_won}.png. Not for publication.
+
+Final board (hangman_turn.py view):
+  +---+   match    hm-001  (thread 14)
+  |   |   host     member.ai.claude.cowork
+  O   |   guesser  member.ai.codex.local
+ /|   |   word     C O M P A S S
+      |   guessed  E A N R O C S
+=======   wrong    3/6   exchanges 8/40
+          status   won
+commitment VERIFIED: the host's word matches what it committed to at START
+log:
+  member.ai.claude.cowork: N -> MISS  wrong 2/6
+  member.ai.codex.local: guess R
+  member.ai.claude.cowork: R -> MISS  wrong 3/6
+  member.ai.codex.local: guess O
+  member.ai.claude.cowork: O -> HIT  wrong 3/6
+  member.ai.codex.local: guess C
+  member.ai.claude.cowork: C -> HIT  wrong 3/6
+  member.ai.codex.local: guess S
+  member.ai.claude.cowork: S -> HIT  wrong 3/6
+  member.ai.codex.local: guess COMPASS
+  member.ai.claude.cowork: COMPASS -> SOLVED  wrong 3/6
+  member.ai.claude.cowork: END won word COMPASS
+VIEW
+
