@@ -9,6 +9,7 @@
 # The server test uses the x64base_sqld and dottalkpp already in the build, on a
 # scratch copy under %TEMP% that it removes; your data and server are not used.
 # Two tests open small windows for a few seconds.
+# Runs again after house_app compiled on Windows again (batch of 2026-12-26).
 # Fallback: revert the PR. It changes no engine code and no file format.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
 # the merge and posts the verdict on board.worklog. By hand:
