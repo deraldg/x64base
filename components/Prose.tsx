@@ -38,9 +38,14 @@ export function Prose({ children, className, html }: PropsWithChildren<{ classNa
         "[&_pre_code]:text-fg [&_pre_code_span]:text-inherit",
         // prose-code:whitespace-normal above lets long inline code wrap, but it
         // also matched the <code> inside <pre>, so every multi-line block showed
-        // (and copied) as one run-on line. Blocks keep their line breaks and
-        // wrap when a line is too long; found 2026-12-22 on the Android page.
-        "[&_pre_code]:whitespace-pre-wrap",
+        // (and copied) as one run-on line. Blocks keep their line breaks; found
+        // 2026-12-22 on the Android page. A line that is too long scrolls inside
+        // its own block. Wrapping it broke the columns of printed tables on a
+        // tablet (the forecast lesson, 2026-12-26).
+        "[&_pre_code]:whitespace-pre",
+        // The inline chip's padding pushed a block's first line 4px to the right,
+        // out of line with the columns below it. The block has its own box.
+        "[&_pre_code]:bg-transparent [&_pre_code]:p-0",
         // On tablets and phones a table wider than the page scrolls by itself
         // instead of pushing the whole page sideways (found 2026-12-25 on the
         // Oregon Rain Forest books, at 820 px).
