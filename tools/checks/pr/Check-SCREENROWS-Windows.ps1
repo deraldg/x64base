@@ -7,6 +7,7 @@
 # web page draws, with the compiled app), and checks the four shipped rows. It
 # starts no app. An open app is left alone: it is then not rebuilt, and the
 # summary says so. Your data is not touched. The tests open windows for a while.
+# Runs again after PR 1018: on 2026-12-26 house_app did not compile (fixed in PR 1016).
 # Fallback: revert the PR. It changes no engine code and no file format.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
 # the merge and posts the verdict on board.worklog. By hand:
