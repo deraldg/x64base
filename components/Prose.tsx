@@ -41,6 +41,10 @@ export function Prose({ children, className, html }: PropsWithChildren<{ classNa
         // (and copied) as one run-on line. Blocks keep their line breaks and
         // wrap when a line is too long; found 2026-12-22 on the Android page.
         "[&_pre_code]:whitespace-pre-wrap",
+        // On tablets and phones a table wider than the page scrolls by itself
+        // instead of pushing the whole page sideways (found 2026-12-25 on the
+        // Oregon Rain Forest books, at 820 px).
+        "max-lg:prose-table:block max-lg:prose-table:overflow-x-auto",
         className
       )}
       dangerouslySetInnerHTML={html ? { __html: html } : undefined}

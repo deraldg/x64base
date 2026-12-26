@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oregon Rain Forest on PSAP</title>
+<meta name="claude:search" content="Screens for a small fictional boat builder, run on a fictional ERP service. A day dial moves the whole company through one business year: a 3D shop floor with boats going from place to place, orders, one boat being built step by step, the parts shelf, the money and the crew. Also known as an ERP dashboard or factory digital twin preview.">
+<link rel="stylesheet" href="screens.css">
+</head>
+<body>
+<header id="top">
+  <a class="brand" href="#floor">Oregon Rain Forest <small>on PSAP</small></a>
+  <nav aria-label="Screens"><a href="#floor">Shop floor</a><a href="#orders">Orders</a><a href="#shelf">Shelf</a><a href="#money">Money</a><a href="#crew">Crew</a></nav>
+  <form id="find" role="search"><label for="q">Find an order, customer, hull or part</label><input id="q" type="search" placeholder="Find an order, customer, hull or part" autocomplete="off"><ul id="found" hidden></ul></form>
+</header>
+<main id="main">
+  <div id="stage"><canvas id="scene" tabindex="0" aria-label="The shop floor in 3D. Everything in it is also in the lists."></canvas><div id="labels"></div></div>
+  <div id="page"></div>
+</main>
+<footer id="dial">
+  <button id="play" type="button" aria-label="Play the year"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg></button>
+  <div id="when"><strong id="date"></strong><span id="said"></span></div>
+  <div id="year"><svg id="river" aria-hidden="true"></svg><input id="day" type="range" min="0" max="364" step="1" aria-label="Day of the year"></div>
+</footer>
+<p id="fine">Oregon Rain Forest and PSAP, its ERP service, are fictional. Every number is an estimate. PSAP is not affiliated with or endorsed by SAP SE.</p>
+<script src="data.js"></script>
+<script src="models.js"></script>
+<script src="scene.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
