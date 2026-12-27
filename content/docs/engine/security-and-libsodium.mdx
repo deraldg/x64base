@@ -111,16 +111,17 @@ later does not break existing logins. Nearly all of this goes through one file,
 
 ### Version
 
-The Windows build uses 1.0.20 and ships `libsodium.dll` beside the programs. Linux
-and Android builds with system libraries use whatever version the system installs.
-The newest release is
-[1.0.23](https://github.com/jedisct1/libsodium/blob/master/ChangeLog).
+The source builds with
+[1.0.23](https://github.com/jedisct1/libsodium/blob/master/ChangeLog) since
+December 2026. The Windows build ships it as `libsodium.dll` beside the
+programs. Linux and Android builds with system libraries use whatever version the
+system installs. Passwords set under the older version keep working.
 
-Version 1.0.20 has a known flaw,
+Releases built before the change carry 1.0.20, which has a known flaw,
 [CVE-2025-69277](https://security-tracker.debian.org/tracker/CVE-2025-69277), in
 `crypto_core_ed25519_is_valid_point`; 1.0.21 includes the fix. x64base never calls
 that function, so the flaw is not reachable through our own code. Scanners will
-still flag the file.
+still flag the file in those releases.
 
 ## Known gaps
 
@@ -152,17 +153,16 @@ order is a judgment from reading the source.
 
 ## What comes next
 
-These are recommendations, not commitments. The first four are small; the last two
+These are recommendations, not commitments. The first three are small; the last two
 are projects.
 
-1. Move libsodium to 1.0.23, then rerun the login and SHA-256 tests.
-2. Correct `SECURITY RUNTIME` so it reports only what is enforced, then wire in the
+1. Correct `SECURITY RUNTIME` so it reports only what is enforced, then wire in the
    other rules.
-3. Limit failed logins by member in the SQL server too, as the BBS server now does.
-4. Retire the old FNV password format.
-5. Finish the TLS and remote-access review before either server listens beyond one
+2. Limit failed logins by member in the SQL server too, as the BBS server now does.
+3. Retire the old FNV password format.
+4. Finish the TLS and remote-access review before either server listens beyond one
    machine.
-6. Decide what console permissions should mean on a shared classroom machine.
+5. Decide what console permissions should mean on a shared classroom machine.
 
 ## Sources and credits
 
