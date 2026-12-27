@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "ltc.catalog.pictures",
+  "derived_from": "catalog/draw/*.py and ../company_kit/pictures/*.py",
+  "generator": "scripts/ltc_pictures.py",
+  "drawn_by": "Claude Opus 5.6 wrote the models and the renderer",
+  "made_with": {
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "pillow": "13.0.0"
+  },
+  "source_sha256": "f2bdf368a8a6a767174e3ea143ca2097bed888c942458d538770c19c75679089",
+  "truth_status": "illustration; the packages, their labels and their sizes are made up",
+  "review_status": "review-needed",
+  "pictures": {
+    "cover.jpg": "ee75e6ae7ab6323eb51b7e90550ff0f859f302e5febefae6bb6e83eceeef9b4d",
+    "plain.jpg": "247be9f94fe983460d3057d06b699cdbda47fb9e297cb87183f23b5423f8e9f2",
+    "honey.jpg": "7658c9a1568feebb0b7b8cd0d359941a38bf9fb41ee6ea140fb79fee610e5b2a",
+    "berry.jpg": "230f74eb6860c48c3eff88112c5e9c83e1ba622fd08a1e764cfdb1972d6ac9e0",
+    "strained.jpg": "f2fb0cfa0c57b96195005aae4ee0d49c9e50d3e1bff18bc081457f2baf058570",
+    "cheese.jpg": "97ff3f1dbfb3a16e887ff93f64b5af5b02f18c51d44543acabe7f7ac84c0e006"
+  }
+}

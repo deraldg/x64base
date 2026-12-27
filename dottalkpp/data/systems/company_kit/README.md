@@ -126,4 +126,30 @@ Two companies have one: the boats and the creamery. The kit has what both share.
 A company brings its own office (`ltc_office.py`), lists (`ltc_app_reports.py`), pages and forms (`ltc_app_design.py`), and a short `app/work/work.py`. The creamery's are the shorter example.
 After a change here run both apps' tests, `gui/uidef/orf_app_test.py` and `gui/uidef/ltc_app_test.py`, and `orf_app.py --check` and `ltc_app.py --check`.
 
+## A sales catalog
+
+| File | What is in it |
+|---|---|
+| `catalog.py` | Builds a catalog's page from its words and the company's facts, checks that everything with a price is in it, and writes one file to send or a PDF |
+| `picture_files.py` | Draws the pictures, and says if one is missing, changed by hand, or older than its model |
+| `pictures/` | The renderer and the simple shapes |
+
+A company brings `catalog/catalog.yaml`, `catalog/catalog.css`, the models in `catalog/draw`, and a function for each type of page (`ltc_catalog.py`, `orf_catalog.py`).
+
+## Drawings of the company and its tables
+
+| File | What is in it |
+|---|---|
+| `company_drawing.py` | Puts the sheets on one page, checks every link between tables in the data, and prints a PDF. Also the cards, the chart of who answers to whom, and the bands of money from suppliers to customers |
+
+A company brings its own sheets, a place for every table, and its colors and letters (`ltc_diagrams.py`, `orf_diagrams.py`). A table without a place stops the script, and so does a link that no row uses, unless the company lists it as unused.
+
+## Screens in a browser
+
+| File | What is in it |
+|---|---|
+| `screens.py` | Reads a year with days as numbers (shelf, purchases, books, Ergs, people without their pay), writes it as a script a page can open from disk, checks if it is out of date, and puts everything in one file to send |
+
+A company brings its own `screens/` folder: the page, its style and what it draws. The two companies' pages share an idea, a day dial that moves everything, but no code yet.
+
 Still in the boat folder: the running loop that takes one boat to its payment, the build sheets, and the questions asked of both x64base and SQLite.

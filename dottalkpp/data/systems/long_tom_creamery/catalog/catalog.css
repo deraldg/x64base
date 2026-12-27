@@ -1,0 +1,88 @@
+/* Letter pages, printed by Chromium. The grounds are the exact colors the pictures were drawn on, so a picture has no edge. */
+@font-face { font-family: "Caprasimo"; src: url("fonts/caprasimo-latin.ttf") format("truetype"); }
+@font-face { font-family: "Hanken Grotesk"; font-weight: 300 800; src: url("fonts/hanken-grotesk-latin.ttf") format("truetype"); }
+@page { size: 8.5in 11in; margin: 0; }
+:root { --plain: #bfc9e2; --honey: #eadaa7; --berry: #e2cad8; --strained: #c2d8cc; --cheese: #e2ded3; --camas: #2f3c8c; --ink: #20243c; --soft: #565c78; --rule: #cbd0de; --milk: #fbfcfb; }
+* { box-sizing: border-box; margin: 0; }
+html { background: #a9b0c6; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font: 400 11.5pt/1.5 "Hanken Grotesk", "Segoe UI", sans-serif; color: var(--ink); }
+.page { position: relative; width: 8.5in; height: 11in; margin: 24px auto; padding: .7in .75in .8in; overflow: hidden; background: var(--milk); break-after: page; break-inside: avoid; }
+@media print { .page { margin: 0; } }
+h1, h2 { font-family: "Caprasimo", "Cooper Black", serif; font-weight: 400; color: var(--tint, var(--camas)); }
+h1 { font-size: 42pt; line-height: 1; }
+h2 { font-size: 19pt; line-height: 1.15; }
+h3 { font-size: 11.5pt; font-weight: 700; line-height: 1.35; }
+.intro { max-width: 5.4in; margin-top: .14in; font-size: 13pt; line-height: 1.45; text-wrap: pretty; }
+.foot { position: absolute; left: .75in; right: .75in; bottom: .38in; display: flex; justify-content: space-between; font-size: 8.5pt; color: var(--soft); }
+.price { font-weight: 700; font-variant-numeric: tabular-nums; }
+.item-no { font-size: 8.5pt; color: var(--soft); }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 600; font-size: 9pt; color: var(--soft); }
+td, th { padding: .07in .14in .07in 0; border-bottom: 1px solid var(--rule); }
+td.price, th.price { text-align: right; white-space: nowrap; }
+ul, ol { list-style: none; padding: 0; }
+
+/* the river of the labels */
+.river { display: block; position: absolute; left: 0; width: 100%; height: .6in; }
+.river .water { fill: var(--milk); }
+.river .line { fill: none; stroke: var(--milk); stroke-width: 2.5; opacity: .65; vector-effect: non-scaling-stroke; }
+
+.cover { padding: 0; background: var(--plain); }
+.cover img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cover header { position: absolute; top: .75in; left: .75in; right: .75in; }
+.cover .name { font-weight: 700; font-size: 14pt; color: var(--camas); }
+.cover h1 { margin-top: .1in; font-size: 58pt; line-height: .98; max-width: 6.6in; text-wrap: balance; }
+.cover footer { position: absolute; left: .75in; right: .75in; bottom: .55in; display: flex; justify-content: space-between; align-items: end; gap: .5in; }
+.cover footer p { max-width: 4.7in; font-size: 12.5pt; line-height: 1.4; }
+.cover footer .num { font: 26pt/1 "Caprasimo", serif; color: var(--camas); }
+
+.shelf table { margin-top: .22in; }
+.shelf td { padding-top: .1in; padding-bottom: .1in; vertical-align: middle; }
+.shelf .pic { width: 1.95in; }
+.shelf .pic img { display: block; width: 1.8in; height: 1.23in; }
+.shelf td p { max-width: 2.3in; font-size: 10.5pt; line-height: 1.4; color: var(--soft); }
+.shelf td.price { font-size: 14pt; }
+.shelf .soft { font-weight: 400; }
+
+.product { padding-top: 0; }
+.hero { position: relative; margin: 0 -.75in; padding-top: .1in; height: 6.05in; }
+.hero img { display: block; width: 100%; }
+.hero .river { bottom: -1px; }
+.hero.plain { background: var(--plain); } .hero.honey { background: var(--honey); } .hero.berry { background: var(--berry); } .hero.strained { background: var(--strained); } .hero.cheese { background: var(--cheese); }
+.product:has(.plain) { --tint: #2f3c8c; } .product:has(.honey) { --tint: #8a5600; } .product:has(.berry) { --tint: #7a2252; } .product:has(.strained) { --tint: #1c5c4a; } .product:has(.cheese) { --tint: #2f3c8c; }
+.shelf .plain, .shelf .cheese { --tint: #2f3c8c; } .shelf .honey { --tint: #8a5600; } .shelf .berry { --tint: #7a2252; } .shelf .strained { --tint: #1c5c4a; }
+.product .top { display: flex; justify-content: space-between; align-items: start; gap: .3in; margin-top: .16in; }
+.product .lead { margin-top: .06in; font-size: 14pt; line-height: 1.35; font-weight: 600; color: var(--soft); max-width: 4.2in; text-wrap: balance; }
+.product .top .price { font: 30pt/1.1 "Caprasimo", serif; color: var(--tint); text-align: right; white-space: nowrap; }
+.product .top small { display: block; margin-top: .03in; font: 600 10pt/1.4 "Hanken Grotesk", sans-serif; color: var(--soft); }
+.product .cols { display: grid; grid-template-columns: 1fr 1fr; gap: .5in; margin-top: .2in; font-size: 11pt; }
+.product .use { margin-top: .1in; font-weight: 600; color: var(--tint); }
+.product dl { display: grid; grid-template-columns: max-content 1fr; gap: .03in .2in; margin-top: .12in; padding-top: .1in; border-top: 1px solid var(--rule); font-size: 10.5pt; }
+.product dt { color: var(--soft); }
+.product dd { font-weight: 600; }
+.product > .item-no { position: absolute; left: .75in; bottom: .6in; }
+
+.week, .number { background: var(--plain); }
+.week ol, .number ol { margin-top: .26in; }
+.week ol li, .number ol li { display: grid; grid-template-columns: 1.75in 1fr; gap: .2in; padding: .105in 0; border-top: 1px solid #98a5cb; }
+.bank { position: absolute; left: 0; right: 0; bottom: 0; height: 4.15in; padding: .3in .75in; background: var(--milk); }
+.bank .river { bottom: calc(100% - 1px); }
+.bank p { max-width: 5.6in; margin-top: .2in; }
+.bank table { margin-top: .12in; }
+.week td:first-child { width: 1.95in; font-weight: 700; }
+.number .farms { display: grid; grid-template-columns: repeat(3, 1fr); gap: .3in; margin: .16in 0; }
+.number .farms strong { display: block; font-size: 13pt; }
+
+.prices table { margin-top: .35in; }
+.prices td { padding-top: .12in; padding-bottom: .12in; }
+.prices td.item-no, .prices td.item-no + td { white-space: nowrap; }
+.prices .blank { width: .8in; border-left: 1px solid var(--rule); padding-left: .1in; padding-right: 0; line-height: 1.25; }
+.prices .lines { display: grid; grid-template-columns: 1fr 1fr; gap: .5in .5in; margin-top: .75in; }
+.prices .lines div { border-top: 1.5px solid var(--ink); padding-top: .05in; font-size: 9pt; color: var(--soft); }
+.prices .note { margin-top: .6in; max-width: 5.2in; color: var(--soft); }
+
+.back { background: var(--camas); color: #e9ecf8; }
+.back h1, .back h2 { color: #fff; }
+.back h2 { margin-top: .26in; font-size: 15pt; }
+.back p, .back li { max-width: 6in; margin-top: .06in; }
+.back .foot { color: #c3caea; }

@@ -16,8 +16,8 @@ summary: "Who may do what in x64base, DotTalk++ and LabTalk, how libsodium prote
 This chapter covers the whole security picture: members and permissions, the
 servers, LabTalk's saved secrets, libsodium, and what is still missing.
 
-It describes `development` at commit `68ce65b2d` (2026-12-26) and rests on reading
-the source, the contracts and the build files. No penetration test was run, and the
+It describes `development` at commit `68ce65b2d` (2026-12-26), plus the BBS login limit
+merged later that day (`6937b9c`), and rests on reading the source, the contracts and the build files. No penetration test was run, and the
 test suites were not rerun for it. Reader's version:
 `x64base-site/content/docs/engine/security-and-libsodium.mdx`. The member model on
 its own: `x64base-site/content/docs/engine/identity-security.mdx`.
@@ -101,7 +101,7 @@ no caller. Only the shell and network rules are wired in.
 
 | Part | Protection |
 | --- | --- |
-| BBS server (`src/bbs/bbs_server.cpp`) | Listens on 127.0.0.1 only. Login comes first, and a failed `AUTH` gets one answer whatever the cause. Requests stop at 64 KB; idle connections drop after 120 seconds. |
+| BBS server (`src/bbs/bbs_server.cpp`) | Listens on 127.0.0.1 only. Login comes first, and a failed `AUTH` gets one answer whatever the cause. Too many wrong logins in a row pause that member name for 15 minutes: 9 for a person, 3 for an AI or service (settings in DEV-38). Requests stop at 64 KB; idle connections drop after 120 seconds. |
 | SQL server (`src/sqld/sqld_main.cpp`) | Refuses to start on a non-loopback address. One process per connection. Five failed logins in a minute block that address for 60 seconds. |
 | SQL permissions | Reading needs `data.sql.read`. Each write needs `data.sql.write` and a database opened for writing (DEV-47). |
 | Shell and network commands | Off until `DOTTALK_ALLOW_HOST_COMMANDS=1`, and `DOTTALK_ALLOW_NETWORK=1` for network use. Shell, SFTP, SMTP, Moodle, Canvas and Microsoft 365 also need `host.shell`. |
@@ -173,7 +173,7 @@ reading the source.
 | Table commands skip permissions | `database.read` and `database.mutate` exist, but no table command checks them. Anyone at the console can change any table the operating system lets them open. |
 | No encryption on disk | Tables, memos, indexes and the identity catalog are ordinary files. The catalog holds hashes, not passwords. |
 | `SECURITY RUNTIME` overstates | See section 4. |
-| No failed-login limit on the BBS server | A client can keep guessing. Argon2id slows each guess, and the server handles one connection at a time. |
+| The BBS login pause can be turned on someone | The limit counts by member name, so anyone who can reach the port can pause another member's network login for 15 minutes at a time. A restart clears the counts. |
 | The SQL server's limit is by address | Local clients share 127.0.0.1, so five bad logins from one program block them all for a minute. |
 | Old password format still accepted | A credential in the earlier FNV format, a weak hash, works until it is reset. |
 | The LTI private key is not encrypted | The signing key is a plain file in the user's profile. |
@@ -191,7 +191,7 @@ None of these is started or approved.
    SHA-256 tests.
 2. Make `SECURITY RUNTIME` report only what is enforced, then wire in the other rules
    one at a time.
-3. Limit failed logins by member as well as by address, in both servers.
+3. Limit failed logins by member in the SQL server too, as the BBS server now does.
 4. Count the credentials that still use FNV, reset them, then remove the code. In the
    same change, start libsodium when the SQL server starts and take the cancel key
    from it.
@@ -211,6 +211,7 @@ lost machine.
 | `identity_catalog_gate_smoke` (ctest) | the owner gate, first-run login, degraded start, invites and the save-and-reload round trip, on a throwaway data root |
 | `REGRESSION RUN IDENTITY_PERSIST` | save and verify as the owner; UNMEASURED with no owner logged in |
 | `REGRESSION RUN IDENTITY_ACCEPT` | a throwaway agent goes DENY, ALLOW, DENY as a grant comes and goes; same owner rule |
+| `bbs_login_limit_smoke` (ctest) | the BBS login limit and its settings, against the real server over a socket (DEV-38) |
 | `sqld_smoke` (ctest) | refused logins, grants, and a log with no token in it (DEV-47) |
 
 These exist in the tree; this chapter does not claim a new run of them. The identity

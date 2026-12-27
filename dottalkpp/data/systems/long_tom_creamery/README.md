@@ -38,6 +38,9 @@ In the recorded year (seed 1959) it sold $2,090,069 worth and **earned $8,403**.
 Now that milk becomes something that keeps for a year. It also ties up money: on December 31 there were 1,195 wheels aging, $15,416 spent and not earned back yet.
 
 - **[The app](app/README.md):** the screens the creamery works with. `.\house_app.run.ps1 creamery`
+- **The catalog for stores, with a picture of everything it sells:** open `catalog/index.html`.
+- **The company in 14 drawings,** from who works here to every table and its links: open `diagrams/index.html`.
+- **The company on screen, any day of the year:** open `screens/index.html`. Milk, vats, lab and cold room, any batch and where it went, stores, money and crew. Look only; nothing is saved.
 - **[The books](BOOKS.md):** profit and loss, what was wasted, balance sheet, cash by month.
 - **[People and pay](PEOPLE.md):** who works here, and how an hour becomes pay.
 - **[One bad tub](RECALL.md):** the milk in it, the sister batches, and everyone to call.
@@ -75,10 +78,14 @@ To do the recall yourself in x64base, from the data root: `DOTSCRIPT systems/lon
 | `scripts/ltc_recall.py` | The same recall counted without x64base, compared; writes `RECALL.md` |
 | `scripts/ltc_office.py` | The daily work the app's forms do: milk in, vats, lab, truck, invoices, recall. `ltc_office_test.py` tests it |
 | `scripts/ltc_app.py` | Writes the app's files from `ltc_app_design.py` and `ltc_app_reports.py`, or checks them |
+| `scripts/ltc_catalog.py` | Builds the catalog, `catalog/index.html`, from `catalog/catalog.yaml` (words) and `ltc_company.py` (facts); `--pdf` prints it, `--check` says if it is out of date |
+| `scripts/ltc_pictures.py` | Draws the catalog's six pictures and the labels in them from the models in `catalog/draw`; needs numpy and Pillow |
+| `scripts/ltc_diagrams.py` | Draws `diagrams/index.html` from the company's facts, the tables and the year, and checks every link in the data; `--pdf` prints it on 11 by 17 inch sheets, `--check` says if it is out of date. Run it again after any change to the facts, the tables or the year |
+| `scripts/ltc_screens.py` | Writes `screens/data.js` from the year, after comparing it with the books and the shelf; `--check` says if it is out of date, `--single FILE` makes one file to send. Run it again after any change to the year |
 | `scripts/ltc_guesses.py` | Writes `GUESSES.md` from the facts, or checks it |
 | `recorded/` | What git keeps of a run: rows and fingerprints of each table, and the answers |
 
-The code that runs the year is in `../company_kit`. How and why it was built: sections 35 to 40 of `docs/maintenance/lanes/pseudo_sap_erp/PSEUDO_SAP_BUILD_HISTORY_V1.md`.
+The code that runs the year is in `../company_kit`. How and why it was built: from section 35 on in `docs/maintenance/lanes/pseudo_sap_erp/PSEUDO_SAP_BUILD_HISTORY_V1.md`.
 
 ## What is a guess, and what is left out
 
@@ -86,3 +93,14 @@ Prices of milk, honey, berries, tubs, wages, vats and the shelf, and the milk in
 in a vat, the share lost in filling, the share that fails, how many tubs expire in a store, and how long milk and yogurt keep. How long raw milk may be held in Oregon is still to be checked.
 
 Not here yet: money set aside for credits still to come, the counter at the plant, the weight a cheese loses as it ages, and the test of each milk load. All three farms get one price all year.
+
+## The catalog
+
+Prices, recipes, truck days and waiting times come from `ltc_company.py`, so **after a change there, rebuild the catalog in the same commit**. The build stops if a product page names something that is not in the recipe,
+or if something that has a price is missing.
+
+    cd D:\code\ccode
+    $py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
+    & $py12 -I .\dottalkpp\data\systems\long_tom_creamery\scripts\ltc_catalog.py --pdf .\tmp\ltc_catalog.pdf
+
+The PDF needs Chromium, found the same way as for the manual, and is not committed. The packages, their labels and their sizes are made up. Fonts: Caprasimo and Hanken Grotesk, under the SIL Open Font License (`catalog/fonts`).
