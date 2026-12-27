@@ -1,0 +1,174 @@
+The lesson Two Clerks, One Soldier, every command in it.
+Linux cloud container, Python 3.13.18, Node.js 22.24.0, cobc (GnuCOBOL) 3.1.2.0, 2026-12-27 UTC, engine and server built from the branch that repairs the lost changes of 20261227_two_clerks_cloud.txt. Run by Claude (Anthropic, member.ai.claude).
+Start-up lines and a compiler warning about _FORTIFY_SOURCE are left out; the clone's folder is shown as <project>. The typed lines are shown after the prompt.
+
+$ python deck.py new
+11 cards and a control card are in <project>/dottalkpp/data/projects/cobol/data/pay_cards.dat
+return code 0
+
+$ python deck.py rekey 3 AMOUNT 0009000
+card 3 AMOUNT: was 00090O0, now 0009000
+return code 0
+
+$ python deck.py rekey 5 NUMBER 100482
+card 5 NUMBER: was 100428, now 100482
+return code 0
+
+$ python deck.py rekey 7 DATE 830213
+card 7 DATE: was 830231, now 830213
+return code 0
+
+$ python deck.py rekey 8 AMOUNT 0007500
+card 8 AMOUNT: was 0075000, now 0007500
+return code 0
+
+$ python deck.py pull 11
+pulled the card for form 00021 line 2; 10 cards left
+return code 0
+
+In DotTalk++:
+COBOL TEST pay_cards.cob
+DOTSCRIPT <project folder>/labtalk/labs/two_clerks/pay_counter.dts
+. COBOL BUILD: <project>/dottalkpp/data/projects/cobol/src/pay_cards.cob
+COBOL BUILD: created <project>/dottalkpp/data/projects/cobol/bin/pay_cards
+PAY RUN   (SIMULATION, MADE-UP SOLDIERS)
+CARD    1  FORM 00021 LINE 1  ADDHSG ALDER  PAY    612.00  NOW    737.00
+CARD    2  FORM 00021 LINE 2  DEDBND BIRCH  PAY    684.50  NOW    659.50
+CARD    3  FORM 00021 LINE 3  ADDFOD DOUGL  PAY    749.00  NOW    839.00
+CARD    4  FORM 00021 LINE 4  DEDFAM LAURE  PAY    612.00  NOW    562.00
+CARD    5  FORM 00022 LINE 1  ADDHSG CEDAR  PAY    684.50  NOW    824.50
+CARD    6  FORM 00022 LINE 2  DEDBND SPRUC  PAY    913.00  NOW    863.00
+CARD    7  FORM 00022 LINE 3  ADDHSG HAZEL  PAY    749.00  NOW    879.00
+CARD    8  FORM 00022 LINE 4  ADDFOD JUNIP  PAY    821.00  NOW    896.00
+CARD    9  FORM 00023 LINE 1  DEDFAM ALDER  PAY    737.00  NOW    637.00
+CARD   10  FORM 00023 LINE 2  ADDTRV SPRUC  PAY    863.00  NOW  1,023.00
+
+CARDS READ         10
+CARDS ACCEPTED     10
+CARDS REJECTED      0
+LINES ON FORMS     10
+TOTAL OF FORMS         945.00
+TOTAL OF CARDS         945.00
+DIFFERENCE               0.00
+BATCH IN BALANCE: PAY IT
+HANDED ON: pay_soldiers.csv AND pay_changes.csv
+COBOL RUN: exit code 0
+. DOTSCRIPT: running <project>/labtalk/labs/two_clerks/pay_counter.dts
+SETPATH: DBF = <project>/dottalkpp/data/tmp/pay_history/counter
+SETPATH: INDEXES = <project>/dottalkpp/data/tmp/pay_history/counter
+SETPATH: LMDB = <project>/dottalkpp/data/tmp/pay_history/counter
+DDL CREATE DBF: retired <project>/dottalkpp/data/tmp/pay_history/counter/SOLDIERS.kix
+DDL CREATE DBF: OK
+  schema = <project>/labtalk/labs/two_clerks/SOLDIERS.schema.json
+  output = <project>/dottalkpp/data/tmp/pay_history/counter/SOLDIERS.dbf
+  flavor = X64
+  primary_key = ID
+  rules = 4 REQUIRED, 0 DEFAULT in <project>/dottalkpp/data/tmp/pay_history/counter/schemas
+  unique key UK_SOLDIERS = NUMBER (repeats refused on write)
+  keys = 0 written, 1 unchanged
+DDL CREATE DBF: retired <project>/dottalkpp/data/tmp/pay_history/counter/CHANGES.kix
+DDL CREATE DBF: OK
+  schema = <project>/labtalk/labs/two_clerks/CHANGES.schema.json
+  output = <project>/dottalkpp/data/tmp/pay_history/counter/CHANGES.dbf
+  flavor = X64
+  primary_key = ID
+  rules = 6 REQUIRED, 0 DEFAULT in <project>/dottalkpp/data/tmp/pay_history/counter/schemas
+  unique key UK_CHANGES = FORM, LINE (repeats refused on write)
+  keys = 0 written, 1 unchanged
+Selected area 1.
+Current area: 1
+Opened SOLDIERS (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: <project>/dottalkpp/data/projects/cobol/data/pay_soldiers.csv
+Target: SOLDIERS
+Delimiter: COMMA
+IMPORT: write path per-row (key field ID is not imported and must be minted per row)
+
+IMPORT: OK
+  Rows imported: 8
+Selected area 2.
+Current area: 2
+Opened CHANGES (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: <project>/dottalkpp/data/projects/cobol/data/pay_changes.csv
+Target: CHANGES
+Delimiter: COMMA
+IMPORT: write path per-row (key field ID is not imported and must be minted per row)
+
+IMPORT: OK
+  Rows imported: 10
+RULE DEFINE PAY_INSTRUCTION: unchanged in <project>/dottalkpp/data/tmp/pay_history/counter/schemas
+RULE DEFINE PAY_AMOUNT: unchanged in <project>/dottalkpp/data/tmp/pay_history/counter/schemas
+RULE BIND CHANGES.INSTR: unchanged in <project>/dottalkpp/data/tmp/pay_history/counter/schemas
+RULE BIND CHANGES.AMOUNT: unchanged in <project>/dottalkpp/data/tmp/pay_history/counter/schemas
+return code 0
+
+$ node counter.mjs
+The counter is open. Start a line with ann or ben, then SQL. Type quit to close.
+> ann SELECT ID, NAME, NEW_PAY FROM SOLDIERS WHERE NUMBER = '100608'
+ID | NAME | NEW_PAY
+6 | SPRUCE WALTER | 1023.00
+1 record
+> ben SELECT ID, NAME, NEW_PAY FROM SOLDIERS WHERE NUMBER = '100608'
+ID | NAME | NEW_PAY
+6 | SPRUCE WALTER | 1023.00
+1 record
+> ann INSERT INTO CHANGES (FORM, LINE, NUMBER, INSTR, STARTS, AMOUNT) VALUES ('00024', '1', '100608', 'ADDHSG', '1983-05-01', 125.00)
+INSERT: 1 record
+> ben INSERT INTO CHANGES (FORM, LINE, NUMBER, INSTR, STARTS, AMOUNT) VALUES ('00024', '2', '100608', 'DEDBND', '1983-05-01', 50.00)
+INSERT: 1 record
+> ann UPDATE SOLDIERS SET NEW_PAY = 1148.00 WHERE ID = 6
+UPDATE: 1 record
+> ben UPDATE SOLDIERS SET NEW_PAY = 973.00 WHERE ID = 6
+UPDATE: 1 record
+> ann SELECT s.NAME, s.OLD_PAY, c.FORM, c.LINE, c.INSTR, c.AMOUNT, s.NEW_PAY FROM SOLDIERS s JOIN CHANGES c ON c.NUMBER = s.NUMBER WHERE s.NAME = 'SPRUCE WALTER' ORDER BY c.FORM
+NAME | OLD_PAY | FORM | LINE | INSTR | AMOUNT | NEW_PAY
+SPRUCE WALTER | 913.00 | 00022 | 2 | DEDBND | 50.00 | 973.00
+SPRUCE WALTER | 913.00 | 00023 | 2 | ADDTRV | 160.00 | 973.00
+SPRUCE WALTER | 913.00 | 00024 | 1 | ADDHSG | 125.00 | 973.00
+SPRUCE WALTER | 913.00 | 00024 | 2 | DEDBND | 50.00 | 973.00
+4 records
+> ann UPDATE SOLDIERS SET NEW_PAY = 1098.00 WHERE ID = 6
+UPDATE: 1 record
+> ann UPDATE SOLDIERS SET NEW_PAY = 1108.00 WHERE ID = 6 AND NEW_PAY = 1098.00
+UPDATE: 1 record
+> ben UPDATE SOLDIERS SET NEW_PAY = 1108.00 WHERE ID = 6 AND NEW_PAY = 1098.00
+UPDATE: 0 records
+> ben UPDATE SOLDIERS SET NEW_PAY = NEW_PAY + 10.00 WHERE ID = 6
+UPDATE: 1 record
+> ann SELECT NEW_PAY FROM SOLDIERS WHERE ID = 6
+NEW_PAY
+1118.00
+1 record
+> quit
+The counter is closed.
+return code 0
+
+$ node race.mjs
+one program: accepted 40, refused 0, the pay grew by 40.00
+two programs: accepted 77, refused 3, the pay grew by 77.00
+return code 0
+
+$ DOTTALK_ROW_WRITE_LOCKS=0 node race.mjs
+one program: accepted 40, refused 0, the pay grew by 40.00
+two programs: accepted 14, refused 66, the pay grew by 14.00
+return code 0
+
+$ python -m unittest discover -s labtalk/labs/two_clerks -p "test_*.py" -v
+test_a_write_that_names_the_old_value_does_nothing_when_it_has_changed (test_two_clerks.TheCounter.test_a_write_that_names_the_old_value_does_nothing_when_it_has_changed) ... ok
+test_the_clerks_work_on_a_copy (test_two_clerks.TheCounter.test_the_clerks_work_on_a_copy) ... ok
+test_the_rules_of_the_tables_hold_for_both_clerks (test_two_clerks.TheCounter.test_the_rules_of_the_tables_hold_for_both_clerks) ... ok
+test_the_second_write_wipes_out_the_first (test_two_clerks.TheCounter.test_the_second_write_wipes_out_the_first) ... ok
+test_the_tables_hold_the_pay_run_and_the_numbers_are_handed_out (test_two_clerks.TheCounter.test_the_tables_hold_the_pay_run_and_the_numbers_are_handed_out) ... ok
+test_with_row_locks_every_accepted_change_counts (test_two_clerks.TheCounter.test_with_row_locks_every_accepted_change_counts) ... ok
+test_with_the_whole_table_locked_every_accepted_change_counts (test_two_clerks.TheCounter.test_with_the_whole_table_locked_every_accepted_change_counts) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 13.618s
+
+OK
+return code 0

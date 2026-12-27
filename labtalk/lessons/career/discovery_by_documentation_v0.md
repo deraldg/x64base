@@ -205,6 +205,23 @@ A design review that only interrogates the mechanism will refine a mechanism
 nobody needs. The premise is the cheaper thing to attack, and the contract is
 where the premise is usually already written.
 
+## Two later cases: writing lessons (2026-12-27)
+
+**A fault found and corrected.** The student lesson
+[Two Clerks, One Soldier](../student/two_clerks_one_soldier_v0.md) tells the reader to let the database do the sum,
+because then no change is lost. To print what the reader would see, two programs were run at once. The server accepted
+77 changes and kept 50. The engine read a record before it locked it and did not look again. No test had asked. It was
+repaired the same day: `docs/maintenance/FINDING_SQL_UPDATE_LOSES_ANOTHER_WRITERS_CHANGE_V1.md`.
+
+**A gap shown, not found, and not yet corrected.** The student lesson
+[The Rules Move In](../student/the_rules_move_in_v0.md) shows that a declared foreign key does not stop a pay change
+for a soldier who does not exist. The owner (member.derald) named it "an instance of documentation correcting the
+engine". The gap was already known and planned (`docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md`). What the lesson
+adds is a test that fails on the day the engine enforces the key, so the page cannot go on telling the old story.
+
+The two are not the same kind of evidence. Only the first supports the thesis above. The second shows something
+narrower: a lesson that runs its own claims keeps a known gap in sight.
+
 ## Where these defects come from
 
 Everything above describes SHAPES. member.derald supplied the origin, and it

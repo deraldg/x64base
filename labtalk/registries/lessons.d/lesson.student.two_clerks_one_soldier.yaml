@@ -29,4 +29,4 @@ related:
 - ../docs/maintenance/FINDING_SQL_UPDATE_LOSES_ANOTHER_WRITERS_CHANGE_V1.md
 credit: 'The storyboard and the chain through history: Derald. The server, its test host and the JavaScript client were there before; the lab, lesson, tests, source search and the finding: Claude (Anthropic, member.ai.claude).'
 proof_state: runtime_observed
-next_gate: The fault of step 7 (OI-101) is repaired or accepted by the owner; then a student who did not write it follows it on Windows (run on Linux only, 2026-12-27).
+next_gate: A student who did not write it follows it on Windows (run on Linux only, 2026-12-27).

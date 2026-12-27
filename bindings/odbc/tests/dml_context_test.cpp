@@ -49,7 +49,9 @@
 //   D15 a SELECT on a table another owner holds with a plain table lock is
 //       refused 40001 (single-table SELECT now takes a reader lease, F6)
 // D1-D15 run with DOTTALK_ROW_WRITE_LOCKS=0 (the table-level rule). RL1-RL3:
-// record-level writers, the default since R4 (DQ-0194).
+// record-level writers, the default since R4 (DQ-0194). RL4-RL6 (OI-101): a row
+// another writer commits after this statement read it, and before it locks it,
+// is read again: the values and the WHERE are worked out from what stands now.
 //
 // AIF-184 RD1: REQUIRED and DEFAULT on a new row (rules read from the table's
 // own SCHEMAS folder).
@@ -557,6 +559,53 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
         c.run("ROLLBACK");
         mark(!took && rows_on_disk(rl) == "41,31", "RL3_flock_refused_while_writer_open",
              "took " + std::string(took ? "yes" : "no") + " " + lock_err);
+
+        // RL4-RL6 (OI-101). d has read the row and waits for its lock, because
+        // another writer's commit fence is up; that writer then changes the row
+        // and lets the fence go. d's own transaction is enlisted beforehand, so
+        // the only wait is the one between its read and its lock.
+        const auto while_waiting = [&](const std::string& sql, const char* was_id, const char* now_id,
+                                       std::string& text) {
+            xbase::DbArea other_writer;
+            other_writer.open(rl.string());
+            const auto put = [&](const char* id) {
+                return other_writer.gotoRec(2) && other_writer.readCurrent() &&
+                       other_writer.set(1, id) && other_writer.writeCurrent();
+            };
+            const bool ready = put(was_id);
+            other_writer.close();
+            other_writer.open(rl.string());
+            const xbase::locks::Owner committer = xbase::locks::new_owner("committer.rl4");
+            d.open("R", rl);
+            d.run("BEGIN");
+            const auto enlist = d.run("UPDATE R SET ID = 41 WHERE ID = 41");
+            std::string err;
+            const bool fenced = xbase::locks::try_lock_table_commit_fence(other_writer, committer, &err);
+            sqlsel::StatementResult answer;
+            std::thread statement([&] { answer = d.run(sql); });
+            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            const bool wrote = ready && put(now_id);
+            other_writer.close();
+            other_writer.open(rl.string());
+            const bool let_go = xbase::locks::unlock_table(other_writer, committer, &err);
+            statement.join();
+            const auto commit = d.run("COMMIT");
+            text = text_of(enlist) + text_of(answer) + text_of(commit) + err + " fenced " + (fenced ? "yes" : "no") +
+                   " wrote " + (wrote ? "yes" : "no") + " affected " + std::to_string(answer.affected) +
+                   " R='" + rows_on_disk(rl) + "'";
+            return fenced && wrote && let_go && commit.kind == sqlsel::StatementKind::TransactionControl
+                       ? static_cast<long long>(answer.affected) : -1LL;
+        };
+        std::string text;
+        long long affected = while_waiting("UPDATE R SET ID = ID + 1 WHERE ID > 20 AND ID < 40", "31", "35", text);
+        mark(affected == 1 && rows_on_disk(rl) == "41,36", "RL4_update_uses_the_value_that_stands_now", text);
+        affected = while_waiting("UPDATE R SET ID = 99 WHERE ID = 36", "36", "50", text);
+        mark(affected == 0 && rows_on_disk(rl) == "41,50", "RL5_update_asks_where_again", text);
+        affected = while_waiting("DELETE FROM R WHERE ID = 50", "50", "60", text);
+        xbase::DbArea after;
+        after.open(rl.string());
+        const bool kept = after.gotoRec(2) && after.readCurrent() && !after.isDeleted();
+        mark(affected == 0 && kept && rows_on_disk(rl) == "41,60", "RL6_delete_asks_where_again", text);
     }
 
     // ---- LU1-LU8 (OI-101): no accepted change is lost ------------------------

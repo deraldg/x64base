@@ -95,6 +95,9 @@ SQLsel (`src/cli/sqlsel_statement.cpp`):
   to the write wait (`SET REPROCESS`); `Refused` refuses THE STATEMENT with
   HYT00 (`DiagnosticCode::RowLocked`), releases the rows that statement took,
   and in an explicit transaction says the transaction is still open (RL-1).
+  Once the rows are held they are read again, and the WHERE and the values are
+  worked out again if one changed since the first read (2026-12-27; found by
+  a LabTalk lesson: `docs/maintenance/FINDING_SQL_UPDATE_LOSES_ANOTHER_WRITERS_CHANGE_V1.md`).
 - INSERT: no row lock; the row is appended at commit (OI-043 option A).
 - Commit: the commit fence (`try_lock_table_commit_fence`, retried up to the
   write wait), then `other_journal_needs_recovery` (a crashed writer's

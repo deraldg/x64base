@@ -10,7 +10,7 @@ status: experimental
 
 # Lost updates between two writers: measurements and repair plan (V1, 2026-12-27 PT)
 
-Status: PLAN. Part 1 is done by PR 1088 (OI-101). Parts 2 and 3 are OI-102 and wait for the
+Status: PLAN. Part 1 was merged 2026-12-27 as PR 1088 (OI-101). Parts 2 and 3 are OI-102 and wait for the
 owner. This branch changes no engine code. Follows
 `FINDING_SQL_UPDATE_LOSES_ANOTHER_WRITERS_CHANGE_V1.md` (OI-101, PR 1086) and
 `RECORD_LOCKS_SCOPE_V1.md`.

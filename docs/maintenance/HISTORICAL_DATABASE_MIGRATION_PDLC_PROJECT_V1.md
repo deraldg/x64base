@@ -52,7 +52,7 @@ draft for owner review:
 | Pay run -> CODASYL sets (a soldier and a paper form both own pay changes) | runs: lesson Follow the Ring, world `PAY` of the `CODASYL` command |
 | Office computers: a travel claim on a Wang system in a local network -> dBASE | planned, owner may strike it; rests on owner memory, no source found yet |
 | Pay run -> x64 tables that keep the pay program's rules | runs: lesson The Rules Move In; foreign keys are declared but not yet enforced by the engine |
-| x64 tables -> the SQL server, two people at once | runs: lesson Two Clerks, One Soldier; it found a fault in the engine, OI-101 |
+| x64 tables -> the SQL server, two people at once | runs: lesson Two Clerks, One Soldier; it found a fault in the engine, since repaired |
 | Tables -> ERP company | planned |
 | ERP -> cloud -> AI that must show its evidence | planned; no cloud target is chosen |
 
