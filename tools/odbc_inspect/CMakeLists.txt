@@ -74,4 +74,8 @@ if(EXISTS "${ODBC_INSPECT_PWSH}")
       -Dll $<TARGET_FILE:x64base_odbc>
       -FixtureExe $<TARGET_FILE:odbc_inspect_fixture>
       -WorkDir "${CMAKE_BINARY_DIR}/ctest-work")
+  # The harness deletes its own old run folders; prove it deletes only those.
+  add_test(NAME odbc_inspection_cleanup
+    COMMAND "${ODBC_INSPECT_PWSH}" -NoProfile -ExecutionPolicy Bypass
+      -File "${CMAKE_CURRENT_SOURCE_DIR}/Test-InspectionRunCleanup.ps1")
 endif()
