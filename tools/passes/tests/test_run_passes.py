@@ -317,6 +317,19 @@ class Schedule(unittest.TestCase):
         self.assertNotIn("PASS.R", {r["PASS_ID"] for r in rp.mirror_task_runs(seen, [], cat)})
 
 
+class TaskMetricFitsTheColumn(unittest.TestCase):
+    """2026-12-26: 0x800710E0 did not fit METRIC N(12,2) and the whole import was refused."""
+
+    def test_refused_start_is_recorded_with_its_code_in_the_summary(self):
+        cat = [{"PASS_ID": "PASS.R", "TIER": "CHECK", "STATUS": "active", "RUNNER": "task:x"}]
+        seen = {"watch": [dict(watch("Reports"), PASS_ID="PASS.R")], "tasks": [task("Reports", result=0x800710E0)]}
+        row = rp.mirror_task_runs(seen, [], cat)[0]
+        self.assertEqual((row["VERDICT"], row["METRIC"]), ("FAIL", "-1.00"))
+        self.assertLessEqual(len(row["METRIC"]), 12)
+        self.assertIn("2147946720 (0x800710E0)", row["SUMMARY"])
+        self.assertEqual(rp.task_metric(3), "3.00")
+
+
 class DryRunWritesNothing(unittest.TestCase):
     """2026-12-17: the owner's first `run --due --dry-run` recorded prq./dvq. ledger rows."""
 

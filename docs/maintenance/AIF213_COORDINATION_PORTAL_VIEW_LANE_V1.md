@@ -1,6 +1,6 @@
 # AIF-213 -- The coordination layer gets a portal view (V1)
 
-Status: review-needed. Owner `member.derald`; steward
+Status: rulings accepted 2026-12-26 PT (R155); building. Owner `member.derald`; steward
 `member.ai.claude.chan_014MvuW4nTRJxA7dx3ivhXNm`.
 Lane AIF-213 (`coordination_portal_view`, project `project.ai_friendly`).
 Claim `coordination/aif/AIF-213.claim`, run `CLAUDE-20261226-AIF213`.
@@ -149,10 +149,23 @@ the same way. The fix is the same: point at the authority instead of copying it.
 | D | **The coordination view**: dev queue, PR queue, passes, unacked hand-offs, claims, reading the feeds registered in C, with its sensitivity recorded in `portal.yaml` like every other report | C |
 | E | **Join `SYSQITEM.LANE -> SYSLANE.LKEY`**, so lanes show their work items and items show their lane | D, sheet 213.1 |
 
-Q4 of AIF-208 (the PR queue moving onto `SYSQ*`) is open and touches the same
-ledger. **D and E wait for it**; A, B and C do not.
+**Corrected 2026-12-26 PT:** this section said D and E wait for Q4 of AIF-208 (the
+PR queue moving onto `SYSQ*`). Q4 was already done: PR 327 merged 2026-12-16 PT.
+The step table in `COORDINATION_DEV_QUEUE_V1.md` still said "PR open", which is
+where the wrong reading came from; it is corrected too.
+
+**213.1, built 2026-12-26 PT:** `dev_queue.lane_status` is the rule and
+`tools/tracking/seed_tracking.py` uses it when it writes `SYSLANE`. A blocked item
+makes the lane partial, every item done makes it landed, and a lane with no items
+keeps the status read from its intake row. "Closed" and "retired" have no item
+equivalent, so the row's word stands once no item is live. The live table changes
+at the next reseed (`tools/tracking/reload_tracking_tables.dts`).
 
 ## 6. Not claimed
+
+(Steps C and D, built 2026-12-26 PT: `feed.coordination.*` in `portal_feeds.yaml`, and
+`tools/reports/coordination_view.py` at http://localhost:3000/AI/coordination. Step E is
+open. The rest of this section is as first written.)
 
 No view is built. No schema is changed. The `SYSTASK`-is-superseded reading
 from the first pass is **withdrawn pending re-measurement on the live view** --

@@ -611,6 +611,19 @@ def check_temp(root: Path, now: dt.datetime) -> tuple[str, float, str, list[dict
     return grade_temp(ENGINE.engine(temp_body(lim["days"]), "pass_temp"), lim)
 
 
+def _handoffs():
+    spec = importlib.util.spec_from_file_location("handoffs_audit", HERE / "handoffs_audit.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def check_handoffs(root: Path, now: dt.datetime) -> tuple[str, float, str, list[dict]]:
+    if ENGINE is None:
+        raise OSError("PASS.HANDOFFS needs the engine; run it through 'run_passes.py run'")
+    return _handoffs().check_handoffs(root, now, ENGINE.exe)
+
+
 def _claims():
     spec = importlib.util.spec_from_file_location("claims_audit", HERE / "claims_audit.py")
     mod = importlib.util.module_from_spec(spec)
@@ -660,6 +673,7 @@ CHECKS = {
     "PASS.CLAIMS": lambda root, now: _claims().check_claims(root, now),
     "PASS.BLOAT": lambda root, now: _bloat().check_bloat(root, now),
     "PASS.TEMP": lambda root, now: check_temp(root, now),
+    "PASS.HANDOFFS": lambda root, now: check_handoffs(root, now),
 }
 
 
@@ -671,6 +685,18 @@ def task_runner(p: dict) -> str | None:
     the runner records what it saw and never runs it a second time."""
     r = p.get("RUNNER", "")
     return r[5:] if r.startswith("task:") else None
+
+
+METRIC_MAX = 999_999_999.99  # SYSPASSRUN.METRIC is N(12,2)
+
+
+def task_metric(res: int) -> str:
+    """A task exit code as METRIC, or -1.00 when it does not fit the column.
+
+    Task Scheduler reports a refused start as 0x800710E0 (2147946720). On 2026-12-26 that
+    one value made the engine refuse the whole IMPORT, so none of that day's runs were
+    recorded. SUMMARY always carries the full code."""
+    return f"{res:.2f}" if abs(res) <= METRIC_MAX else "-1.00"
 
 
 def mirror_task_runs(seen: dict, runs: list[dict], catalog: list[dict]) -> list[dict]:
@@ -697,6 +723,8 @@ def mirror_task_runs(seen: dict, runs: list[dict], catalog: list[dict]) -> list[
         codes = {int(c) for c in w.get("OK_CODES", "0").split(";") if c.strip()}
         verdict = "OK" if res == 0 else ("REVIEW" if res in codes else "FAIL")
         summary = f"recorded from Task Scheduler: {w['TASK']} exited {res}"
+        if task_metric(res) == "-1.00":
+            summary += f" (0x{res & 0xFFFFFFFF:08X})"
         if w.get("LOG_GLOB") and verdict != "FAIL":
             status, path, _ = (seen.get("log_reader") or newest_log_status)(w["LOG_GLOB"], w["LOG_REGEX"])
             if status != w.get("LOG_OK"):
@@ -704,7 +732,7 @@ def mirror_task_runs(seen: dict, runs: list[dict], catalog: list[dict]) -> list[
             summary += f"; newest log {Path(path).name if path else '(none)'} status={status}"
         out.append({"RUN_ID": run_id, "PASS_ID": pid, "STARTED": tstamp(last), "ENDED": tstamp(last),
                     "HOST": host_name(), "RUN_BY": f"task:{w['TASK']}"[:40], "VERDICT": verdict,
-                    "N_FIND": "0", "METRIC": f"{res:.2f}", "DETAIL": "", "COMMIT": "", "SUMMARY": summary})
+                    "N_FIND": "0", "METRIC": task_metric(res), "DETAIL": "", "COMMIT": "", "SUMMARY": summary})
     return out
 
 
@@ -870,10 +898,12 @@ def merge_findings(old: list[dict], pass_id: str, new: list[dict], now: dt.datet
 DELIVERED = ("bbs: posted", "email: sent", "bbs: DRY RUN", "email: DRY RUN")
 
 
-def notify(root: Path, pass_id: str, fresh_fails: list[dict], args) -> list[str]:
+def notify(root: Path, pass_id: str, fresh_fails: list[dict], args, lands: str = "") -> list[str]:
     """Send, and stamp each finding's LINK with the outcome. A FAIL nobody was told about
     stays 'notify-pending' and is sent again next run (Copilot review, PR 27)."""
-    if not fresh_fails or not (args.notify_bbs or args.notify_email):
+    # A catalog row that lands on the BBS and does not name email is not e-mailed.
+    email = args.notify_email and not ("bbs" in lands and "email" not in lands)
+    if not fresh_fails or not (args.notify_bbs or email):
         return []
     sys.path.insert(0, str(root / "tools" / "reports"))
     import report_notify as rn
@@ -882,7 +912,7 @@ def notify(root: Path, pass_id: str, fresh_fails: list[dict], args) -> list[str]
     if args.notify_bbs:
         out.append(rn.post_bbs(args.bbs_member, args.bbs_board, f"PASS FAIL {pass_id}",
                                ascii_only(one_line(head)), dry_run=args.dry_run))
-    if args.notify_email:
+    if email:
         body = (head + "\n\nSeen by tools/passes/run_passes.py on " + host_name()
                 + ". Open findings: python tools/passes/run_passes.py status")
         out.append(rn.send_email(root, "[x64base alert] " + ascii_only(f"{pass_id} FAIL")[:120],
@@ -989,6 +1019,16 @@ def self_watch(store: Store, now: dt.datetime) -> list[dict]:
     return out
 
 
+def proposed_watch(root: Path, catalog: list[dict], now: dt.datetime) -> list[dict]:
+    """The catalog watching itself (R155, 213.5): a pass proposed long ago and never built.
+    A failure here is a finding of its own, so it cannot hide what PASS.WATCH found."""
+    try:
+        return _handoffs().check_proposed(root, catalog, now.astimezone().date())
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        return [{"key": "PASS.WATCH:proposed:not-measured", "severity": "REVIEW",
+                 "text": f"age of proposed passes not measured: {e}"}]
+
+
 def cmd_run(store: Store, catalog: list[dict], args) -> int:
     global DRY_RUN, ENGINE
     DRY_RUN = bool(args.dry_run)
@@ -1030,7 +1070,7 @@ def cmd_run(store: Store, catalog: list[dict], args) -> int:
                 verdict, metric, summary = "FAIL", 0.0, f"check raised {type(e).__name__}: {e}"
                 finds = [{"key": f"{pid}:runner-error", "severity": "FAIL", "text": summary}]
             if pid == "PASS.WATCH" and complete:
-                finds += self_watch(store, started)
+                finds += self_watch(store, started) + proposed_watch(root, catalog, started)
                 verdict = worst([verdict] + [f["severity"] for f in finds])
         if pid not in CHECKS:
             complete = True
@@ -1049,7 +1089,8 @@ def cmd_run(store: Store, catalog: list[dict], args) -> int:
         print(f"passes: {pid} {verdict} -- {summary}")
         for f in finds:
             print(f"    [{f['severity']}] {f['text']}")
-        for line in notify(root, pid, [r for r in fresh if r["SEVERITY"] == "FAIL"], args):
+        for line in notify(root, pid, [r for r in fresh if r["SEVERITY"] == "FAIL"], args,
+                           by_id[pid]["LANDS"]):
             print(f"    {line}")
     if args.due or "PASS.WATCH" in ids:
         known = runs if args.due else store.read("SYSPASSRUN", SYSPASSRUN)

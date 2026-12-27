@@ -1045,6 +1045,40 @@ lessons:
     worksheet with measured curves.
   notes: Registered 2026-12-17 (campus review); the document existed with this Registry ID but had no
     row.
+- id: lesson.student.the_card_that_came_back
+  title: The Card That Came Back
+  kind: lesson
+  lane: student
+  status: draft
+  audience:
+  - student
+  - self-learner
+  - instructor
+  path: lessons/student/the_card_that_came_back_v0.md
+  website_path: /docs/labtalk/student-lessons
+  concepts:
+  - concept.data.edit_and_reject
+  - concept.data.control_total
+  - concept.storage.fixed_record
+  - concept.case.history
+  commands:
+  - COBOL
+  - DOTSCRIPT
+  - SQLSEL
+  proofs:
+  - proof.lesson.the_card_that_came_back
+  related:
+  - labs/the_card_that_came_back/deck.py
+  - labs/the_card_that_came_back/punch_a_card.html
+  - labs/the_card_that_came_back/pay_handover.dts
+  - ../dottalkpp/data/projects/cobol/src/pay_cards.cob
+  - ../docs/cases/CASE_HIST_020_JUMPS_73C_ARMY_SYSTEM.md
+  credit: 'The storyboard, the start with input forms and punch cards, the Grace Hopper connection, the
+    shape of the form and the chain through history: Derald. Lesson, programs, tests and source search:
+    Claude (Anthropic, member.ai.claude).'
+  proof_state: runtime_observed
+  next_gate: Owner checks the history, and the form against a picture or the 1981 JUMPS manual if one
+    can be had; then a student who did not write it follows it on Windows (run on Linux only, 2026-12-27).
 - id: lesson.student.three_things_called_a_set
   title: Three Things Called a Set
   kind: lesson

@@ -994,7 +994,7 @@ proofs:
 - id: proof.evidence.inference_dressed_as_measurement
   label: Four wrong conclusions in one session, each built on a CORRECT measurement; the defect is the
     inference step, not the instrument
-  state: recorded
+  state: source_defined
   related:
   - D:/dev/x64base-site/app/retro/page.tsx
   - D:/dev/x64base-site/components/Navbar.tsx
@@ -1658,6 +1658,26 @@ proofs:
     than it is. NOT covered: the lesson''s commands typed one by one on Windows, the x64 tables, and whether
     anyone learns from the lesson. Added 2026-12-26: the 7 tests also passed on Windows (Grimwood, commit
     b2c9982519, run by Derald). Program, tests and Linux runs by Claude (Anthropic, member.ai.claude).'
+- id: proof.lesson.the_card_that_came_back
+  label: A made-up pay batch goes from punched cards through COBOL into dBASE tables, and only when it
+    balances
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261227_the_card_that_came_back_cloud.txt
+  item_id: dottalkpp/data/projects/cobol/src/pay_cards.cob
+  return_code: 0
+  related:
+  - labtalk/labs/the_card_that_came_back/deck.py
+  - labtalk/labs/the_card_that_came_back/pay_handover.dts
+  - labtalk/labs/the_card_that_came_back/test_the_card.py
+  - labtalk/lessons/student/the_card_that_came_back_v0.md
+  notes: 'Linux cloud container, 2026-12-27 UTC, GnuCOBOL 3.1.2, engine built from development c94279b:
+    every command in the lesson, and 8 of 8 tests. The tests write the six rules a second time in Python
+    and give both the same 300 damaged decks; every verdict, total and handed-on file agreed. It would
+    be false if the card with 750.00 for 75.00 were rejected by a rule, if the second run balanced, or
+    if the tables did not add up to 945.00. A held batch hands on no rows. LIMIT: soldiers, instructions,
+    card layout and money are made up, and the shape of the form is the owner''s memory; this proves nothing
+    about the Army''s system. NOT covered: Windows, and whether anyone learns from the lesson. Programs,
+    tests and runs by Claude (Anthropic, member.ai.claude).'
 - id: proof.lesson.what_do_we_pay_the_farmers
   label: The creamery can pay its farms about $1.20 more for a hundred pounds of milk before its profit
     is gone
