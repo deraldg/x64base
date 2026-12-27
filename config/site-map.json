@@ -1,11 +1,11 @@
 {
   "schema": "x64base.site-map.sandbox.v1",
-  "note": "SANDBOX ONLY. The one list of where every page sits: door, shelf, order and menu label. The left column, the top menu and the door pages are all built from this file. In the real site these columns belong in the engine tree's website_content_manifest.yaml.",
+  "note": "SANDBOX ONLY. The one list of where every page sits: door, shelf, order and menu label. The left column, the top menu and the door pages are all built from this file. In the real site these columns belong in the engine tree's website_content_manifest.yaml. A page has one place; \"also\": true marks a second link to a page whose place is elsewhere.",
   "doors": [
     {
       "id": "start",
       "label": "Start",
-      "blurb": "What x64base is, how to get it, and how to run it the first time.",
+      "blurb": "What x64base is, where it runs, how to get it, and how to run it the first time.",
       "shelves": [
         {
           "id": "begin",
@@ -24,10 +24,6 @@
               "label": "Quickstart"
             },
             {
-              "href": "/docs/getting-started/android",
-              "label": "Android (Termux)"
-            },
-            {
               "href": "/docs/getting-started/user-manual",
               "label": "User manual"
             },
@@ -38,6 +34,46 @@
             {
               "href": "/downloads",
               "label": "Downloads"
+            }
+          ]
+        },
+        {
+          "id": "runs",
+          "label": "Where it runs",
+          "pages": [
+            {
+              "href": "/docs/getting-started/installation",
+              "label": "Windows x64 (released)",
+              "also": true
+            },
+            {
+              "href": "/docs/getting-started/installation#linux-or-wsl-core",
+              "label": "Linux and WSL (built from source)",
+              "also": true
+            },
+            {
+              "href": "/docs/getting-started/android",
+              "label": "Android and ARM (Termux)"
+            },
+            {
+              "href": "/docs/engine/pinocchio-benchmarks#byte-order-and-ibm-mainframes",
+              "label": "IBM Z mainframes (passing under emulation)",
+              "also": true
+            },
+            {
+              "href": "/products/suite",
+              "label": "Client and server: the SQL server and its clients",
+              "also": true
+            },
+            {
+              "href": "/products/odbc",
+              "label": "ODBC and JDBC drivers",
+              "also": true
+            },
+            {
+              "href": "/docs/engine/ecosystem-feature-comparison",
+              "label": "Platforms compared with other xBase systems",
+              "also": true
             }
           ]
         }

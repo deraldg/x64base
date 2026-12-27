@@ -21,12 +21,13 @@ import { sampleCompanies } from "@/lib/sample-companies";
  * is given a place or listed as hidden with a reason.
  */
 
-export type MapPage = { href: string; label: string; description?: string };
+/** `also`: a second link to a page whose place is on another shelf. */
+export type MapPage = { href: string; label: string; description?: string; also?: boolean };
 export type MapShelf = { id: string; label: string; pages: MapPage[]; grows?: string };
 export type MapPicture = { src: string; alt: string; kind: string };
 export type MapDoor = { id: string; label: string; blurb: string; href: string; picture?: MapPicture; shelves: MapShelf[] };
 
-type RawPage = { href: string; label?: string };
+type RawPage = { href: string; label?: string; also?: boolean };
 type RawShelf = { id: string; label: string; pages?: RawPage[]; prefix?: string; from?: string };
 
 const CONTENT = path.join(/*turbopackIgnore: true*/ process.cwd(), "content");
@@ -64,8 +65,8 @@ export function contentRoutes(): string[] {
 }
 
 function page(raw: RawPage): MapPage {
-  const fm = frontmatter(raw.href);
-  return { href: raw.href, label: raw.label ?? fm.title ?? raw.href, description: fm.description };
+  const fm = frontmatter(raw.href.split("#")[0]);
+  return { href: raw.href, label: raw.label ?? fm.title ?? raw.href, description: fm.description, ...(raw.also ? { also: true } : {}) };
 }
 
 function underPrefix(prefix: string, dropLead?: string): MapPage[] {
@@ -127,7 +128,7 @@ const norm = (href: string) => href.replace(/\/+$/, "") || "/";
 /** Where a page sits: its door and shelf, or null when it has no place. */
 export function placeOf(href: string): { door: MapDoor; shelf: MapShelf } | null {
   const want = norm(href);
-  for (const d of doors()) for (const s of d.shelves) if (s.pages.some((p) => norm(p.href) === want)) return { door: d, shelf: s };
+  for (const d of doors()) for (const s of d.shelves) if (s.pages.some((p) => !p.also && norm(p.href) === want)) return { door: d, shelf: s };
   return null;
 }
 
@@ -136,7 +137,7 @@ export function reading(): MapPage[] {
   const seen = new Set<string>();
   const out: MapPage[] = [];
   for (const d of doors()) for (const s of d.shelves) for (const p of s.pages) {
-    if (seen.has(p.href)) continue;
+    if (p.also || seen.has(p.href)) continue;
     seen.add(p.href);
     out.push(p);
   }
@@ -158,11 +159,16 @@ export function report(): MapReport {
   const routes = contentRoutes();
   const count = new Map<string, number>();
   let links = 0;
+  const also: string[] = [];
   for (const d of doors()) for (const s of d.shelves) for (const p of s.pages) {
     // A company card points at a page that has its own place (the company's
     // shelf, or Schemas for a database-only company), so cards are not places.
     if (s.grows === "the sample company registry") continue;
     links += 1;
+    if (p.also) {
+      also.push(p.href.split("#")[0]);
+      continue;
+    }
     count.set(p.href, (count.get(p.href) ?? 0) + 1);
   }
   const hiddenExact = new Map((siteMap.hidden as { href: string; why: string }[]).map((h) => [h.href, h.why]));
@@ -189,7 +195,7 @@ export function report(): MapReport {
     hidden,
     unplaced,
     twice: [...count].filter(([, n]) => n > 1).map(([h]) => h),
-    missing: [...count.keys()].filter((h) => !isRoute(h)),
+    missing: [...count.keys(), ...also].filter((h) => !isRoute(h)),
     links
   };
 }

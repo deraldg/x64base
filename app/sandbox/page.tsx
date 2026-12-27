@@ -18,7 +18,7 @@ export default function SandboxPage() {
   const r = report();
   const oldLinks = docsSidebar.reduce((n, g) => n + g.items.length, 0);
   const oldHrefs = new Set(docsSidebar.flatMap((g) => g.items.map((i) => i.href)));
-  const newHrefs = new Set(all.flatMap((d) => d.shelves.flatMap((s) => s.pages.map((p) => p.href))));
+  const newHrefs = new Set(all.flatMap((d) => d.shelves.flatMap((s) => s.pages.filter((p) => !p.also).map((p) => p.href))));
   const gained = [...newHrefs].filter((h) => !oldHrefs.has(h));
   const biggestShelf = Math.max(...all.flatMap((d) => d.shelves.map((s) => s.pages.length)));
   const mostShelves = Math.max(...all.map((d) => d.shelves.length));
@@ -120,7 +120,7 @@ export default function SandboxPage() {
                         {s.pages.map((p) => (
                           <Link key={p.href} href={p.href} className="rounded-lg px-2 py-1 text-sm text-muted hover:text-fg">
                             {p.label}
-                            {oldHrefs.has(p.href) ? null : <span className="ml-2 font-mono text-[10px] text-brand">new to the menu</span>}
+                            {p.also || oldHrefs.has(p.href) ? null : <span className="ml-2 font-mono text-[10px] text-brand">new to the menu</span>}
                           </Link>
                         ))}
                       </div>

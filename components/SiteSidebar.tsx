@@ -34,7 +34,7 @@ export function SiteSidebar({ doors }: { doors: MapDoor[] }) {
         return;
       }
       for (const s of d.shelves) {
-        if (s.pages.some((p) => norm(p.href) === pathname)) {
+        if (s.pages.some((p) => !p.also && norm(p.href) === pathname)) {
           setOpenDoor(d.id);
           setOpenShelf(`${d.id}/${s.id}`);
           // Stop at the most specific shelf: a company's own shelf, not its card.
@@ -95,7 +95,7 @@ export function SiteSidebar({ doors }: { doors: MapDoor[] }) {
                         {shelfOpen ? (
                           <div className="mb-1 flex flex-col gap-0.5">
                             {s.pages.map((p) => {
-                              const active = pathname === norm(p.href);
+                              const active = !p.also && pathname === norm(p.href);
                               return (
                                 <Link
                                   key={p.href}
