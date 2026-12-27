@@ -14,7 +14,7 @@ This page is a reviewed website derivative of the current source contracts in `s
 | `CALC <expr>` | Read-only scalar evaluation | Evaluates an `xexpr` scalar or field-aware expression and prints Bool, Number, String, Date, or `.F.` fallback output. |
 | `CALC <field> = <expr>` | Conditional data mutation | If the left side is a real field in the open current area, `CALC` delegates to `CALCWRITE`. If not, it remains expression evaluation. |
 | `CALCWRITE <field> = <expr>` | Single-field expression write | Evaluates RHS with `xexpr`, normalizes for the target field type, handles currency and x64 memo fields, then writes or buffers the field. |
-| `REPLACE <field> WITH <value>` | Single-field replace | Takes the field by name (a field number is refused), evaluates/dequotes RHS through the REPLACE expression path, validates/normalizes, handles x64 memo fields, then writes or buffers the field. |
+| `REPLACE <field> WITH <value>` | Single-field replace | Takes the field by name, or by its number as `STRUCT` shows it (`REPLACE 2 WITH 3` puts 3 into field 2), evaluates/dequotes RHS through the REPLACE expression path, validates/normalizes, handles x64 memo fields, then writes or buffers the field. |
 | `MULTIREP <field> WITH <value>, ...` | Multi-field direct write | Alias surface for `REPLACE_MULTI`; parses multiple assignments, validates all assignments before write, then applies one record lock and one physical DBF write. |
 | `REPLACE_MULTI <field> WITH <value>, ...` | Multi-field direct write | Canonical implementation behind `MULTIREP`; also used programmatically by UI surfaces such as staged browser saves. |
 
