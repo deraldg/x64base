@@ -19,6 +19,7 @@ Reads, READ-ONLY:
   docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md
 
 Writes: docs/reports/{index,AI_PORTAL_REPORT,BBS_BOARDS_REPORT,BBS_ACCESS_REPORT}.html
+        with --public also onboarding.html (tools/reports/public_onboarding.py)
 
 Safe to run while dottalk_bbsd is up: it opens the DBFs read-only and takes no lock.
 
@@ -275,7 +276,8 @@ BANDS = {
 def page(title, sub, body, sensitivity='internal'):
     if PUBLIC:
         band = ('<div class="band int" data-pagefind-ignore>Public snapshot &mdash; a read-only view generated from live '
-                'DotTalk++ state. Credentials and the authentication-surface map are deliberately excluded.</div>')
+                'DotTalk++ state. Credentials and the authentication-surface map are deliberately excluded. '
+                f'Generated {NOW}.</div>')
         foot = f'<div class="foot" data-pagefind-ignore>Generated {NOW} from live DotTalk++ state. Read-only snapshot &middot; x64base.com</div>'
     else:
         cls, msg = BANDS.get(sensitivity, BANDS['internal'])
@@ -1050,7 +1052,13 @@ _regenerate_source = {
 }[_args.source]
 
 if PUBLIC:
-    idx_body = _idx_kpi + """
+    # Reading order comes first: this address is where an AI is sent to start.
+    idx_body = """
+<div class="card"><h3 style="margin-top:0"><a href="onboarding.html">AI onboarding -- start here</a></h3>
+<div class="dim small">For an AI, or a person, new to the project: where the source of truth is, the
+startup rules in full, the current target, and what to read in which order.
+Answers: <i>how do I start, and what may I do?</i></div></div>
+""" + _idx_kpi + """
 <div class="card"><h3 style="margin-top:0"><a href="AI_PORTAL_REPORT.html">AI Portal -- Lanes, Runs and Proofs</a></h3>
 <div class="dim small">Every tracked lane with its evidence class, each recorded run with its
 owner/committer/author split, and the full proof ledger.
@@ -1060,7 +1068,7 @@ Answers: <i>what has been worked, what is actually proven, and where do I pick i
 <div class="dim small">The local bulletin-board structure, post permissions, and public traffic,
 including the agent handoff worklog. Answers: <i>what is on the board right now?</i></div></div>
 
-<div class="card"><h3 style="margin-top:0"><a href="diagrams">AI-BBS -- Process &amp; Data-Flow Diagrams</a></h3>
+<div class="card"><h3 style="margin-top:0"><a href="PROCESS_DIAGRAMS.html">AI-BBS -- Process &amp; Data-Flow Diagrams</a></h3>
 <div class="dim small">ERD + DFD + PFDs: how identity/RBAC, the boards, and the submission-to-curation
 ledger connect. Answers: <i>how does the AI-BBS actually work?</i></div></div>
 
@@ -1118,4 +1126,20 @@ emit('index.html', idx)
 # wholesale replace does not drop it. Source of truth: labtalk/diagrams/*.mmd.
 _diag = ROOT/'tools'/'reports'/'static'/'PROCESS_DIAGRAMS.html'
 if _diag.exists():
-    emit('PROCESS_DIAGRAMS.html', _diag.read_text(encoding='utf-8'))
+    _diag_html = _diag.read_text(encoding='utf-8')
+    if PUBLIC:
+        # Snapshot pages carry their date near the top (owner rule 2026-12-16). The
+        # gallery is hand-written, so the date is when it was staged, and it says so.
+        _toc = '<div class="toc">'
+        if _toc not in _diag_html:
+            sys.exit('PROCESS_DIAGRAMS.html: no place for the snapshot date')
+        _diag_html = _diag_html.replace(
+            _toc, f'<div class="sub">Published with the snapshot of {NOW}.</div>\n  {_toc}', 1)
+    emit('PROCESS_DIAGRAMS.html', _diag_html)
+
+# The public counterpart of the gateway's local /AI/onboarding page.
+if PUBLIC:
+    import public_onboarding
+    emit(public_onboarding.PAGE, page(
+        "AI onboarding", "Where an AI, or a person, starts with x64base and DotTalk++.",
+        public_onboarding.body(ROOT)))
