@@ -57,7 +57,7 @@ this way, and 92 of those also carry examples.
 
 From there it reaches four kinds of reader:
 
-![A command's description starts in its source file. CMDHELP BUILD puts it in the HELP tables, which serve the prompt and, after an owner-approved export, the manuals. The website catalog is made from the source file directly.](/images/labtalk/selfdoc_one_command_path_v1.svg)
+<a href="/images/labtalk/selfdoc_one_command_path_v1.svg"><img src="/images/labtalk/selfdoc_one_command_path_v1.svg" alt="A command's description starts in its source file. CMDHELP BUILD puts it in the HELP tables, which serve the prompt and, after an owner-approved export, the manuals. The website catalog is made from the source file directly." width="600" /></a>
 
 - **At the prompt,** `CMDHELP REPLACE` reads it from the HELP tables. They hold 138
   lines about `REPLACE`, and each line names where it came from.
@@ -84,7 +84,7 @@ Run 5 rebuilt the manual at 95 parts, with 191 command pages and 85 functions. T
 
 ## When the copies disagree
 
-![A check compares source, HELP, manual and site. If they differ it writes a report, a person decides which side is wrong, the source block or the HELP tables are corrected, and the check runs again.](/images/labtalk/selfdoc_drift_loop_v1.svg)
+<a href="/images/labtalk/selfdoc_drift_loop_v1.svg"><img src="/images/labtalk/selfdoc_drift_loop_v1.svg" alt="A check compares source, HELP, manual and site. If they differ it writes a report, a person decides which side is wrong, the source block or the HELP tables are corrected, and the check runs again." width="380" /></a>
 
 The checks only report. They never edit source, HELP or tables. Copying new HELP
 data into the set the manuals use needs the owner's written approval each time.
@@ -160,7 +160,7 @@ SelfDoc keeps the evidence. Its partner, the Master Document Organizer (MDO),
 - Developer manual, chapter
   [DEV-15](https://github.com/deraldg/x64base/blob/development/docs/manuals/developer/dev/dev-15-selfdoc-pipeline.md).
 
-The drawings are Mermaid, from `selfdoc_one_command_path_v1.mmd` and
-`selfdoc_drift_loop_v1.mmd` in `labtalk/diagrams`. An earlier planning sketch is
+Select a drawing to open it full size. The drawings are Mermaid, from
+`selfdoc_one_command_path_v1.mmd` and `selfdoc_drift_loop_v1.mmd` in `labtalk/diagrams`. An earlier planning sketch is
 still available as [Draw.io](/diagrams/selfdoc/selfdoc_contract_lane_v1.drawio) and
 [Mermaid](/diagrams/selfdoc/selfdoc_contract_lane_v1.mmd) source.
