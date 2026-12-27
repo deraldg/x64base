@@ -52,8 +52,10 @@ Your own history. The case says 1983 to 1985 and has the most to check.
    chose UNIVAC for the story, to follow the 1972 study. **Found the same day** by
    Claude (Anthropic): Army papers of May 1979 in
    <https://apps.dtic.mil/sti/pdfs/ADA110066.pdf> (read in part) say the finance
-   center used UNIVAC equipment and was installing a UNIVAC 1182. That is three
-   years before the owner's time. IBM has no source; the chat note calls it an
+   center used UNIVAC equipment and was installing a UNIVAC 1182. A GAO report of
+   December 1987 (GAO/IMTEC-88-14BR) says that system came in May 1979, was
+   upgraded four times, and ran the pay systems. So the machine of the owner's
+   years was a UNIVAC. IBM has no source; the chat note calls it an
    inference itself. The same papers tell of JACS, a test from April or May 1979
    of typing pay changes at a terminal, which bears on question 5.
    **Owner memory, 2026-12-27 (questions 2 and 5):** the first computer system the

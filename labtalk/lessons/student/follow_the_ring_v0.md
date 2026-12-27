@@ -43,9 +43,11 @@ worked with a Unisys CODASYL database at ALCOA. That is the owner's memory, and 
 which product it was.
 
 **And the Army?** The first JUMPS pay center ran on UNIVAC 494 machines in 1971 [5]. In May 1979 the
-Army's finance center still used UNIVAC, and was putting in a new one of the 1100 series [6]. That is
-the series DMS 1100 was made for. Even so, we have found no source that says JUMPS used a CODASYL
-database, so putting the pay run into one is our example, not the Army's history.
+Army's finance center put in a new one of the 1100 series [6], and in 1987 upgraded UNIVACs of that
+series still ran the pay systems [8]. That is the series DMS 1100 was made for. In 1987 large parts of
+the center's systems used a database system that only this maker had [8]. The report does not name
+it, and we have found no source that says JUMPS used a CODASYL database. So putting the pay run into
+one is our example, not the Army's history.
 
 **The programmer as navigator.** Charles Bachman built the Integrated Data Store at General Electric
 and received the Turing Award for 1973 [3]. In the award lecture, "The Programmer as Navigator",
@@ -223,6 +225,7 @@ None of these was read in full. Open the source before you quote it.
 5. J. Claud Wallace Jr., [The Development and Fielding of a Major Computer System: JUMPS-Army](https://apps.dtic.mil/sti/pdfs/AD0764799.pdf), US Army War College, 1972.
 6. Georgia Institute of Technology, [Automating the Exchange of Military Personnel Data, Appendices, Volume II](https://apps.dtic.mil/sti/pdfs/ADA110066.pdf), June 1981, Army papers of 15 and 30 May 1979.
 7. Wikipedia, [Unisys](https://en.wikipedia.org/wiki/Unisys).
+8. US General Accounting Office, [GAO/IMTEC-88-14BR](https://gao.justia.com/department-of-defense/1987/12/adp-procurement-imtec-88-14br/IMTEC-88-14BR-full-report.pdf), December 1987, appendices II and V.
 
 ## Instructor Notes
 

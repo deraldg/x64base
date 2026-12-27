@@ -34,7 +34,8 @@ up. They are not the Army's. What is real history is under "Source Story", with 
 
 **The Army's pay system.** JUMPS is the Joint Uniform Military Pay System. The Army started it
 worldwide between July and December 1971. Its first center ran on UNIVAC 494 computers and tape,
-with one pay run a month that took six days [1]. The finance center still used UNIVAC in May 1979 [9]. Much of the input was punched cards [2]. In 1978
+with one pay run a month that took six days [1]. The center got a newer UNIVAC in
+May 1979 [9], and that series still ran the pay systems in 1987 [10]. Much of the input was punched cards [2]. In 1978
 auditors counted the cards that JUMPS sent back: 1 in 100 at Fort Campbell and 3.6 in 100 at Fort
 Bragg. Putting a rejected card right took both posts six days on average [3].
 
@@ -251,6 +252,7 @@ None of these was read in full. Open the source before you quote it.
 7. [FIPS PUB 14, Hollerith Punched Card Code](https://nvlpubs.nist.gov/nistpubs/Legacy/FIPS/fipspub14.pdf), 1971.
 8. National Archives, [Social Security Numbers](https://www.archives.gov/personnel-records-center/social-security-numbers).
 9. Georgia Institute of Technology, [Automating the Exchange of Military Personnel Data, Appendices, Volume II](https://apps.dtic.mil/sti/pdfs/ADA110066.pdf), June 1981, Army papers of 14, 15 and 30 May 1979.
+10. US General Accounting Office, [GAO/IMTEC-88-14BR](https://gao.justia.com/department-of-defense/1987/12/adp-procurement-imtec-88-14br/IMTEC-88-14BR-full-report.pdf), December 1987, appendices II and V.
 
 ## Instructor Notes
 
