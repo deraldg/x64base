@@ -61,8 +61,22 @@
 //   RD_S4  a default filled at COMMIT is in the journal: a second process dies
 //          right after the C marker, and recovery writes the row with it
 //          (only in a build with X64BASE_ODBC_TEST_HOOKS, as the crash needs it)
+//
+// OI-101: a change another writer commits while a statement runs is kept. The
+// other writer commits at the one point between the statement's read of its
+// rows and its row locks (the stop check of DQ-0051, driven by its poll).
+//
+//   LU1  UPDATE ID = ID + 1 beside another: both count, or one is refused
+//   LU2  UPDATE whose WHERE no longer matches the row changes nothing
+//   LU3  DELETE whose WHERE no longer matches the row deletes nothing
+//   LU4  UPDATE of a row the other writer deleted changes nothing
+//   LU5  LU1 inside a transaction that already has a staged row
+//   LU6  LU1 when the statement escalates to the table (SET LOCKESCALATE)
+//   LU7  LU1 with DOTTALK_ROW_WRITE_LOCKS=0: the table lock, taken first
+//   LU8  a two-row UPDATE where the other writer changed one of the rows
 
 #include "sqlsel/dml_context.hpp"
+#include "sqlsel/interrupt.hpp"
 #include "sqlsel/select_context.hpp"
 #include "sqlsel/statement_result.hpp"
 #include "common/path_state.hpp"
@@ -76,11 +90,13 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <map>
 #include <memory>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -130,6 +146,21 @@ std::string rows_on_disk(const fs::path& path) {
     return out;
 }
 
+// As rows_on_disk, without the deleted rows.
+std::string live_rows(const fs::path& path) {
+    xbase::DbArea a;
+    a.open(path.string());
+    std::string out;
+    for (std::uint64_t r = 1; r <= a.recCount64(); ++r) {
+        if (!a.gotoRec64(r) || !a.readCurrent()) return "<unreadable>";
+        if (a.isDeleted()) continue;
+        std::string v = a.get(1);
+        v.erase(std::remove(v.begin(), v.end(), ' '), v.end());
+        out += (out.empty() ? "" : ",") + v;
+    }
+    return out;
+}
+
 std::string text_of(const sqlsel::StatementResult& r) {
     std::string out;
     for (const auto& d : r.diagnostics) out += std::string(d.sqlstate()) + " " + d.text + " | ";
@@ -160,6 +191,32 @@ struct Connection {
         return sqlsel::execute_dml_statement(*context, sql);
     }
 };
+
+// ---- OI-101: another writer commits while a statement runs ------------------
+// Runs `sql` on `c`; between its read of the rows and its row locks, `other`
+// runs once, on a thread of its own (a second connection). The stop check polls
+// every 64th call per thread, so the count is first brought to a multiple of 64:
+// a small table's rows are then read before the poll comes.
+sqlsel::StatementResult run_with_intruder(Connection& c, const std::string& sql,
+                                          const std::function<void()>& other, bool& ran) {
+    namespace stop = sqlsel::interrupt;
+    ran = false;
+    bool aligned = false;
+    stop::set_poll([&] { aligned = true; return false; });
+    stop::arm(0);
+    while (!aligned) (void)stop::should_stop();
+    stop::set_poll([&] {
+        stop::disarm();
+        ran = true;
+        std::thread(other).join();
+        return false;
+    });
+    stop::arm(0);
+    auto result = c.run(sql);
+    stop::disarm();
+    stop::set_poll({});
+    return result;
+}
 
 // ---- AIF-184 RD1: REQUIRED and DEFAULT on a new row ------------------------
 fs::path rd_make(const fs::path& dir) {
@@ -500,6 +557,78 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
         c.run("ROLLBACK");
         mark(!took && rows_on_disk(rl) == "41,31", "RL3_flock_refused_while_writer_open",
              "took " + std::string(took ? "yes" : "no") + " " + lock_err);
+    }
+
+    // ---- LU1-LU8 (OI-101): no accepted change is lost ------------------------
+    {
+        const fs::path dir = root / "lost";
+        std::error_code ignored;
+        fs::create_directories(dir, ignored);
+        struct Case {
+            const char* marker;
+            const char* sql;        // the statement under test, on connection c
+            const char* other;      // what connection d commits meanwhile
+            const char* accepted;   // rows on disk when both were accepted
+            const char* refused;    // rows on disk when c was refused
+            std::int64_t affected;  // c's count when accepted
+            bool transaction = false, escalate = false, table_locks = false;
+        };
+        const Case cases[] = {
+            {"LU1_update_keeps_the_other_change", "UPDATE L SET ID = ID + 1 WHERE ID < 50",
+             "UPDATE L SET ID = ID + 10 WHERE ID < 50", "21,60,70", "20,60,70", 1},
+            {"LU2_update_where_no_longer_matches", "UPDATE L SET ID = 11 WHERE ID = 10",
+             "UPDATE L SET ID = 20 WHERE ID = 10", "20,60,70", "20,60,70", 0},
+            {"LU3_delete_where_no_longer_matches", "DELETE FROM L WHERE ID = 10",
+             "UPDATE L SET ID = 20 WHERE ID = 10", "20,60,70", "20,60,70", 0},
+            {"LU4_update_of_a_deleted_row", "UPDATE L SET ID = 11 WHERE ID = 10",
+             "DELETE FROM L WHERE ID = 10", "60,70", "60,70", 0},
+            {"LU5_update_inside_a_transaction", "UPDATE L SET ID = ID + 1 WHERE ID < 50",
+             "UPDATE L SET ID = ID + 10 WHERE ID < 50", "21,60,71", "20,60,71", 1, true},
+            {"LU6_update_that_escalates", "UPDATE L SET ID = ID + 1 WHERE ID < 50",
+             "UPDATE L SET ID = ID + 10 WHERE ID < 50", "21,60,70", "20,60,70", 1, false, true},
+            {"LU7_update_under_table_locks", "UPDATE L SET ID = ID + 1 WHERE ID < 50",
+             "UPDATE L SET ID = ID + 10 WHERE ID < 50", "11,60,70", "20,60,70", 1, false, false, true},
+            {"LU8_update_of_two_rows", "UPDATE L SET ID = ID + 1 WHERE ID < 65",
+             "UPDATE L SET ID = ID + 10 WHERE ID < 50", "21,61,70", "20,60,70", 2},
+        };
+        int n = 0;
+        for (const Case& k : cases) {
+            const fs::path file = dir / ("l" + std::to_string(++n) + ".dbf");
+            set_row_locks(!k.table_locks);
+            Connection c, d;
+            const bool made = make_table(file);
+            c.open("L", file);
+            c.start();
+            c.run("INSERT INTO L (ID) VALUES (10),(60),(70)");
+            c.open("L", file);
+            d.open("L", file);
+            d.start();
+            if (k.escalate) xbase::locks::set_row_lock_escalation(1);
+            if (k.transaction) {
+                c.run("BEGIN");
+                c.run("UPDATE L SET ID = 71 WHERE ID = 70");
+            }
+            bool ran = false;
+            sqlsel::StatementResult dr;
+            auto r = run_with_intruder(c, k.sql, [&] {
+                if (k.escalate) xbase::locks::set_row_lock_escalation(0);
+                dr = d.run(k.other);
+                if (k.escalate) xbase::locks::set_row_lock_escalation(1);
+            }, ran);
+            std::string text = "c: " + text_of(r) + " d: " + text_of(dr);
+            if (k.transaction) text += " commit: " + text_of(c.run("COMMIT"));
+            if (k.escalate) xbase::locks::clear_row_lock_escalation();
+            const bool accepted = r.kind == sqlsel::StatementKind::RowCount;
+            const std::string got = live_rows(file);
+            // With table locks the other writer is the one refused.
+            const bool other_ok = (dr.kind == sqlsel::StatementKind::RowCount) != k.table_locks;
+            mark(made && ran && other_ok &&
+                     (accepted ? got == k.accepted && r.affected == k.affected : got == k.refused),
+                 k.marker,
+                 text + " accepted " + (accepted ? "yes, " + std::to_string(r.affected) : "no") +
+                     " L='" + got + "'" + (ran ? "" : " (the other writer did not run)"));
+        }
+        set_row_locks(true);
     }
 
     // ---- AIF-117: no answer is not the number 0 -----------------------------
