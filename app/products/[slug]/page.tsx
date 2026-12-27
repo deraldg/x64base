@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { CampusMap } from "@/components/CampusMap";
 import { Prose } from "@/components/Prose";
+import { SampleCompanies } from "@/components/SampleCompanies";
 import { compileMdxFromFile } from "@/lib/mdx";
 import { metadataFromFrontmatter } from "@/lib/seo";
 import { resolveMdxPath, walkMdx } from "@/lib/content";
@@ -40,7 +41,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       <h1 className="text-3xl font-semibold tracking-tight">{frontmatter.title}</h1>
       {frontmatter.description ? <p className="mt-2 text-muted">{frontmatter.description}</p> : null}
 
-      {frontmatter.hero === "campus-map" ? <CampusMap /> : null}
+      {frontmatter.hero === "campus-map" ? (
+        <>
+          <CampusMap />
+          <SampleCompanies />
+        </>
+      ) : null}
 
       <div className="mt-8">
         <Prose html={content} />
