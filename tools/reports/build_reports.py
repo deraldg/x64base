@@ -1100,6 +1100,12 @@ with handoff posts pretty-printed. Answers: <i>what is on the board right now?</
 and the connection recipe. Answers: <i>who can do what, and how do I get in?</i></div>
 <div style="margin-top:8px"><span class="pill bad">private -- never publish</span></div></div>
 
+<div class="card"><h3 style="margin-top:0"><a href="/AI/coordination">Coordination status</a></h3>
+<div class="dim small">Rulings the work is waiting for, the dev queue, open pull requests, the daily checks,
+unanswered hand-offs and lane claims, each with its own as-of time. Opens only on this computer,
+through the local gateway. Answers: <i>what is next, and what is stuck?</i></div>
+<div style="margin-top:8px"><span class="pill bad">private -- never publish</span></div></div>
+
 <div class="card"><h3 style="margin-top:0"><a href="/AI/costs">AI costs</a></h3>
 <div class="dim small">Each AI's plan, and dated readings of how much of its allowance is used, from the
 x64 tables SYSAIPLAN and SYSAICOST. Opens only on this computer, through the local gateway.

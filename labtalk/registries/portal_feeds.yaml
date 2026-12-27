@@ -377,3 +377,105 @@ feeds:
         mode: links
     freshness:
       policy: validate_on_change
+  # Coordination feeds (AIF-213, R155). There is no fragment folder for these: the tracked CSV
+  # named as reviewed_registry is the reviewed tier, changed only by pull request (213.4).
+  # "restricted" here is what portal.yaml calls "private" (213.6).
+  # The ledger rows (SYSQ*, SYSPASS*) and the BBS store are local to the main computer and
+  # gitignored, so an output names the tracked file that defines them, not a hash of the rows.
+  - feed_id: feed.coordination.dev_queue
+    subject_class: work_queue
+    status: active
+    phase: {canonical: coordination, legacy_labels: []}
+    source_authorities:
+      - {path: coordination/DEV_QUEUE.csv, role: reviewed_registry, retention: tracked}
+      - {path: coordination/OPEN_ITEMS.md, role: reviewed_registry, retention: tracked}
+    producer:
+      kind: generator
+      path: tools/git/dev_queue.py
+      retention: tracked
+    outputs:
+      - {path: dottalkpp/data/scripts/metadata/SYSQ_SEED_v1.dts, role: ledger_table_definition, retention: tracked}
+    evidence: {state: source-evidenced, platform: linux-cloud, proofs: []}
+    sensitivity: restricted
+    derived_from: []
+    consumers:
+      - {id: consumer.reports.coordination.dev_queue, path: tools/reports/coordination_view.py, retention: tracked, visibility: restricted, mode: reads}
+    freshness: {policy: run_scoped}
+
+  - feed_id: feed.coordination.pr_queue
+    subject_class: pull_request_queue
+    status: active
+    phase: {canonical: coordination, legacy_labels: []}
+    source_authorities:
+      - {uri: "https://api.github.com/repos/deraldg/x64base", role: github_pulls, retention: external}
+    producer:
+      kind: generator
+      path: tools/git/pr_queue.py
+      retention: tracked
+    outputs:
+      - {path: dottalkpp/data/scripts/metadata/SYSQ_SEED_v1.dts, role: ledger_table_definition, retention: tracked}
+    evidence: {state: source-evidenced, platform: linux-cloud, proofs: []}
+    sensitivity: restricted
+    derived_from: []
+    consumers:
+      - {id: consumer.reports.coordination.pr_queue, path: tools/reports/coordination_view.py, retention: tracked, visibility: restricted, mode: reads}
+    freshness: {policy: run_scoped}
+
+  - feed_id: feed.coordination.passes
+    subject_class: scheduled_checks
+    status: active
+    phase: {canonical: coordination, legacy_labels: []}
+    source_authorities:
+      - {path: tools/passes/passes.csv, role: reviewed_registry, retention: tracked}
+      - {path: tools/passes/watch.csv, role: reviewed_registry, retention: tracked}
+    producer:
+      kind: generator
+      path: tools/passes/run_passes.py
+      retention: tracked
+    outputs:
+      - {path: tools/passes/run_passes.py, role: ledger_table_definition, retention: tracked}
+    evidence: {state: source-evidenced, platform: linux-cloud, proofs: []}
+    sensitivity: restricted
+    derived_from: []
+    consumers:
+      - {id: consumer.reports.coordination.passes, path: tools/reports/coordination_view.py, retention: tracked, visibility: restricted, mode: reads}
+    freshness: {policy: run_scoped}
+
+  - feed_id: feed.coordination.handoffs
+    subject_class: agent_handoffs
+    status: active
+    phase: {canonical: coordination, legacy_labels: []}
+    source_authorities:
+      - {path: docs/maintenance/AI_BBS_OPERATIONS_RUNBOOK_V1.md, role: handoff_protocol, retention: tracked}
+    producer:
+      kind: generator
+      path: tools/bbs/handoff_status.py
+      retention: tracked
+    outputs:
+      - {path: tools/bbs/handoff_status.py, role: status_columns, retention: tracked}
+    evidence: {state: source-evidenced, platform: linux-cloud, proofs: []}
+    sensitivity: restricted
+    derived_from: []
+    consumers:
+      - {id: consumer.reports.coordination.handoffs, path: tools/reports/coordination_view.py, retention: tracked, visibility: restricted, mode: reads}
+    freshness: {policy: run_scoped}
+
+  - feed_id: feed.coordination.claims
+    subject_class: lane_claims
+    status: active
+    phase: {canonical: coordination, legacy_labels: []}
+    source_authorities:
+      - {path: coordination/aif, role: claim_files, retention: tracked}
+      - {path: docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md, role: reviewed_registry, retention: tracked}
+    producer:
+      kind: generator
+      path: tools/passes/claims_audit.py
+      retention: tracked
+    outputs:
+      - {path: coordination/aif, role: claim_files, retention: tracked}
+    evidence: {state: source-evidenced, platform: linux-cloud, proofs: []}
+    sensitivity: restricted
+    derived_from: []
+    consumers:
+      - {id: consumer.reports.coordination.claims, path: tools/reports/coordination_view.py, retention: tracked, visibility: restricted, mode: reads}
+    freshness: {policy: run_scoped}

@@ -59,6 +59,7 @@ import regression_index  # noqa: E402  (same dir; the live regression list surfa
 import ws_proxy  # noqa: E402  (same dir; carries WebSocket upgrades to upstream)
 import onboarding_view  # noqa: E402  (gateway-only; never a static report export)
 import site_theme  # noqa: E402
+import coordination_view  # noqa: E402  (gateway-only; private, never a static report export)
 import ai_costs  # noqa: E402  (gateway-only; private readings, never a static report export)
 
 # /AI is the new name for the local report/console surface; /reports is kept as a
@@ -104,6 +105,7 @@ HOP_BY_HOP_HEADERS = {
 
 # Private like the onboarding view: served to this computer only, 404 to anyone else.
 COSTS_PATH = "/AI/costs"
+COORDINATION_PATH = "/AI/coordination"
 
 NAV_CSS = """
 .gateway-nav{position:sticky;top:0;z-index:9999;display:flex;flex-wrap:wrap;align-items:center;
@@ -136,7 +138,8 @@ def inject_nav(text: str, *, show_onboarding: bool = False) -> str:
     j = text.find(">", i)
     if j == -1:
         return text
-    link = (f'<a href="{COSTS_PATH}">AI costs</a>'
+    link = (f'<a href="{COORDINATION_PATH}">Coordination</a>'
+            f'<a href="{COSTS_PATH}">AI costs</a>'
             f'<a href="{onboarding_view.ONBOARDING_PATH}">Onboarding</a>'
             if show_onboarding else "")
     nav = (
@@ -580,6 +583,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path.rstrip("/") in (COSTS_PATH, "/reports/costs"):
             self._serve_costs(include_body=include_body)
             return
+        if path.rstrip("/") in (COORDINATION_PATH, "/reports/coordination"):
+            self._serve_coordination(include_body=include_body)
+            return
         if path.startswith("/AI/script/") or path.startswith("/reports/script/"):
             self._serve_script(path, include_body=include_body)
             return
@@ -763,6 +769,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_error(503, "AI cost log unavailable")
             return
         page = site_theme.page("AI costs", frag)
+        self._send_html(200, inject_nav(page, show_onboarding=True), include_body=include_body)
+
+    def _serve_coordination(self, *, include_body: bool):
+        """The work queues, checks, hand-offs and claims, read from their own files at request time."""
+        if not self._onboarding_is_local():
+            self.send_error(404, "Unknown local report")
+            return
+        page = site_theme.page("Coordination", coordination_view.render(self.server.repo_root))
         self._send_html(200, inject_nav(page, show_onboarding=True), include_body=include_body)
 
     def _serve_script(self, path: str, *, include_body: bool):

@@ -307,6 +307,18 @@ sections:
           Daily 06:30 local via the DotTalkDailyReports scheduled task
           (tools/reports/run_daily_reports.py). Dated snapshots and the history file land
           in docs/reports/daily/ (gitignored). Live view: http://localhost:3000/AI/open-items
+      - id: report.coordination
+        label: Coordination status -- queues, checks, hand-offs, claims
+        kind: gateway_page
+        path: ../tools/reports/coordination_view.py
+        status: live
+        sensitivity: private           # DO NOT PUBLISH -- owner decisions in progress and agent
+                                       # hand-offs (R155). The feed registry says "restricted" for
+                                       # the same thing until its steward picks one word.
+        source: the feed.coordination.* records in registries/portal_feeds.yaml
+        schedule: >-
+          Read at request time, never written to docs/reports.
+          Live view: http://localhost:3000/AI/coordination
       - id: report.contract_inventory
         label: Command Contract Inventory -- weekly
         kind: html
