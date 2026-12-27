@@ -99,6 +99,7 @@ CMD_FIELDMGR,FIELDMGR,command,public,cmd_FIELDMGR,T
 CMD_FIELDS,FIELDS,command,public,cmd_FIELDS,T
 CMD_FIND,FIND,command,public,cmd_FIND,T
 CMD_FIRST,FIRST,command,public,cmd_FIRST,T
+CMD_FKEY,FKEY,command,public,cmd_FKEY,T
 CMD_FORMULA,FORMULA,command,public,edu_FORMULA,T
 CMD_FOXHELP,FOXHELP,command,public,cmd_FOXHELP,T
 CMD_FOXPRO,FOXPRO,command,public,cmd_FOXPRO,T
