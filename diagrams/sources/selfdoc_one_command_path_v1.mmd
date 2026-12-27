@@ -1,0 +1,22 @@
+%% SelfDoc today -- how one command's description travels from its source file to every reader v1
+%% class: maintained (hand-authored from src/cli/cmdhelp.cpp, src/cli/command_helpchk.cpp, tools/selfdoc/audit_contracts.py, tools/fullstack_docs/run_fullstack_docs.py, tools/fullstack_docs/command_catalog_sync.py)
+flowchart TB
+  S["Source file, for example cmd_zip.cpp<br/>code plus a usage comment block"]
+  A{{"audit_contracts.py<br/>does every file have its block?"}}
+  B["CMDHELP BUILD<br/>reads the source folders"]
+  H[("HELP tables<br/>topics, sections, lines")]
+  C{{"CMDHELPCHK<br/>are the HELP tables<br/>complete and consistent?"}}
+  P["CMDHELP at the prompt"]
+  X["Harvest export<br/>a reviewed copy of the HELP and catalog tables"]
+  O{"Owner approves the copy"}
+  M["Developer and user manuals"]
+  W["Website command catalog"]
+  S --> A
+  S --> B
+  B --> H
+  H --> C
+  H --> P
+  H --> X
+  X --> O
+  O --> M
+  S -->|"command_catalog_sync.py"| W

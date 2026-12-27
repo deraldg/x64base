@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "diagram_id": "selfdoc-drift-loop-v1",
+  "path": "public/images/labtalk/selfdoc_drift_loop_v1.svg",
+  "derived_from": [
+    "diagrams/sources/selfdoc_drift_loop_v1.mmd"
+  ],
+  "upstream_authority": "ccode:labtalk/diagrams/selfdoc_drift_loop_v1.mmd",
+  "generator": "@mermaid-js/mermaid-cli@11.16.0",
+  "generator_config": "diagrams/mermaid-config.json",
+  "source_sha256": "21f061ca3a087d4fd149261f9227af0f5b95e995070c9b2b5974545e939d1988",
+  "output_sha256": "6066c799919ca14b7a1ed903d099e038f051e6e700f08850e7582b8350010a2e",
+  "truth_status": "source-derived",
+  "review_status": "review-needed"
+}
