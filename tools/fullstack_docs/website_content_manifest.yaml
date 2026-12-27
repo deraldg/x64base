@@ -92,6 +92,7 @@ staged_reports:
     links: "every AIF-NNN links to its GitHub home (lane doc, else claim, else intake row) plus a PR search; tools/reports/tests/test_build_reports_aif_links.py"
   - {path: AI/BBS_BOARDS_REPORT.html, class: generated, update_by: manual, review_every_days: 14, generator: tools/reports/build_reports.py --public, stager: tools/reports/stage_public.py --write, source: "dottalkpp/data/metadata/bbs", stale_trigger: "new board post"}
   - {path: AI/PROCESS_DIAGRAMS.html, class: generated, update_by: manual, review_every_days: 14, generator: tools/reports/build_reports.py --public, stager: tools/reports/stage_public.py --write, source: "tools/reports/build_reports.py", stale_trigger: "a change to tools/reports/build_reports.py"}
+  - {path: AI/onboarding.html, class: generated, update_by: manual, review_every_days: 14, generator: tools/reports/build_reports.py --public, stager: tools/reports/stage_public.py --write, source: "tools/reports/public_onboarding.py; labtalk/ai_portal/{AI_TIER1_SEED_V1,AI_AGENT_LAWS_SEED_V1}.md; labtalk/ai_portal/generate_hosted_bootstrap.py; docs/agents/CURRENT_TARGET.md", stale_trigger: "a change to the Tier 1 seed, the Agent Laws, the current target or the bootstrap manifest"}
   - {path: AI/index.html, class: generated, update_by: manual, review_every_days: 14, generator: tools/reports/build_reports.py --public, stager: tools/reports/stage_public.py --write, source: "the reports above", stale_trigger: "any refresh of the reports above"}
 classes:
   generated:
