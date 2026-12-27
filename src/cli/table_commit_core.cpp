@@ -18,6 +18,7 @@
 //
 // The contract of COMMIT itself is at the top of cmd_commit.cpp.
 
+#include "cli/foreign_keys.hpp"
 #include "cli/key_index.hpp"
 #include <algorithm>
 #include <iostream>
@@ -926,8 +927,9 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
 
     // THE NEW-ROW CHECKS, IN ORDER (agreed with the composite keys plan). They
     // run with the insert lock held and before pending_before is taken, so a
-    // retry carries the filled defaults. check_keys() (keys plan K3), then the
-    // foreign key check (FK2), belong directly after complete_new_rows().
+    // retry carries the filled defaults. The key check follows below. The
+    // foreign keys (FK2) are asked by commit_foreign_keys(), once every member
+    // of the transaction is prepared: a parent and its child may both be in it.
     if (has_insert) {
         std::uint64_t key = 0;
         bool staging_failed = false;
@@ -970,7 +972,8 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
         std::vector<dottalk::keys::KeyChange> key_changes;
         dottalk::keys::KeyRefusal refusal;
         std::string key_err;
-        if (!dottalk::keys::check_writes(A, writes, key_changes, refusal, key_err)) {
+        if (!dottalk::keys::check_writes(A, writes, key_changes, refusal, key_err,
+                                         /*with_foreign_keys=*/false)) {
             dottalk::table::set_dirty(area0, true);
             ctx.rule_refusal = key_err.empty() ? refusal.message() : ("the key check could not run: " + key_err);
             commit_out() << "COMMIT: refused -- " << ctx.rule_refusal << "; the buffer is kept.\n";
@@ -1553,6 +1556,51 @@ struct CommitJournalBorrow {
     }
 };
 
+// AIF-184 FK2: the foreign keys of everything this transaction is about to
+// write, asked after every member is prepared (locks held, new rows complete,
+// BEFORE triggers done) and before any marker or journal decision. The members
+// are looked at together, so a parent and its first child commit in one
+// transaction, and so do the deletes of both. `holds` keeps the parent tables
+// locked until the rows are applied. A table with no foreign key costs one
+// look at its database's catalog.
+static dottalk::fkeys::Verdict commit_foreign_keys(std::vector<AreaCommitContext*>& members,
+                                                   dottalk::fkeys::HoldsPtr& holds,
+                                                   std::string& why)
+{
+    std::vector<dottalk::fkeys::TableChange> group;
+    for (const AreaCommitContext* ctx : members) {
+        if (!dottalk::fkeys::governs(*ctx->A)) continue;
+        dottalk::fkeys::TableChange t;
+        t.A = ctx->A;
+        const auto& tb = dottalk::table::get_tb_const(ctx->area0);
+        for (auto it = tb.changes.begin(); it != tb.changes.end();
+             it = tb.changes.upper_bound(it->first)) {
+            const Agg agg = aggregate_for_recno(tb, it->first);
+            dottalk::fkeys::RowChange r;
+            r.insert = (agg.flags & dottalk::table::CHANGE_INSERT) != 0;
+            r.deleted = (agg.flags & dottalk::table::CHANGE_DELETE) != 0;
+            r.recno = r.insert ? 0 : it->first;
+            r.row.from_current = !r.insert;
+            for (const auto& [f1, v] : agg.field_values) {
+                const auto n = agg.field_null.find(f1);
+                if (n != agg.field_null.end() && n->second) r.row.nulls.insert(f1);
+                else r.row.values[f1] = v;
+            }
+            t.rows.push_back(std::move(r));
+        }
+        group.push_back(std::move(t));
+    }
+    if (group.empty()) return dottalk::fkeys::Verdict::Ok;
+    const auto v = dottalk::fkeys::check(group, holds, why);
+    if (v == dottalk::fkeys::Verdict::Ok) return v;
+    for (AreaCommitContext* ctx : members) {
+        dottalk::table::set_dirty(ctx->area0, true);
+        ctx->rule_refusal = why;
+    }
+    commit_out() << "COMMIT: refused -- " << why << "; the buffer is kept.\n";
+    return v;
+}
+
 static CommitResult commit_one_area(xbase::DbArea& A,
                                     int area0,
                                     bool talk,
@@ -1577,7 +1625,10 @@ static CommitResult commit_one_area(xbase::DbArea& A,
             [](const auto& e) {
                 return (e.second.dirty_flags & dottalk::table::CHANGE_INSERT) != 0;
             });
+        // A table with an enforced foreign key applies as one chunk: the lock
+        // is given up between chunks, and the check's answer goes with it.
         if (rows_setting > 0 && !has_insert && !dottalk::table::journal_is_prepared(area0) &&
+            !dottalk::fkeys::governs(A) &&
             tb.record_count() > static_cast<std::size_t>(rows_setting)) {
             // C-j: A CHUNKED COMMIT ALWAYS JOURNALS. A checkpoint with no
             // journal recovers nothing, and plain TABLE ON writes none.
@@ -1594,6 +1645,14 @@ static CommitResult commit_one_area(xbase::DbArea& A,
 
     const CommitResult prep = commit_prepare_area(ctx);
     if (!ctx.prepared) return prep;
+
+    dottalk::fkeys::HoldsPtr fkey_holds;
+    {
+        std::vector<AreaCommitContext*> self{&ctx};
+        std::string why;
+        const auto v = commit_foreign_keys(self, fkey_holds, why);
+        if (v != dottalk::fkeys::Verdict::Ok) return {CommitStatus::RefusedByRule, 0, 0};
+    }
 
     // Write-ahead: durably fsync the redo log + COMMIT marker BEFORE applying the
     // buffered changes to the DBF. If the durable sync fails, abort the commit and
@@ -1683,6 +1742,20 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
 
     out.members = static_cast<int>(live.size());
     if (live.empty()) { out.committed = true; return out; }   // nothing to do
+
+    dottalk::fkeys::HoldsPtr fkey_holds;   // released once every member is applied
+    {
+        std::vector<AreaCommitContext*> all;
+        for (const std::size_t i : live) all.push_back(&ctxs[i]);
+        std::string why;
+        const auto v = commit_foreign_keys(all, fkey_holds, why);
+        if (v != dottalk::fkeys::Verdict::Ok) {
+            out.error = "group aborted in pass 1 -- a member refused before any durable write (" + why + ")";
+            out.contention = v == dottalk::fkeys::Verdict::Busy;
+            out.rule_refused = !out.contention;
+            return out;
+        }
+    }
 
     // ---- ONE MEMBER: ONE-PHASE COMMIT (owner ruling 2026-12-15) -----------
     //

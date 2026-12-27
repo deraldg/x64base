@@ -16,10 +16,12 @@ commands:
 - DDL
 - RULE
 - SQLSEL
+- FKEY
 - REPLACE
 - COBOL
 - DOTSCRIPT
 proofs:
+- proof.lesson.the_rules_move_in_foreign_keys
 - proof.lesson.the_rules_move_in
 related:
 - labs/the_rules_move_in/pay_rules.dts
@@ -32,4 +34,4 @@ related:
 - ../docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md
 credit: 'The storyboard and the chain through history: Derald. The rules, keys and SQL were there before; the lab, lesson, tests and source search: Claude (Anthropic, member.ai.claude).'
 proof_state: runtime_observed
-next_gate: A student who did not write it follows it on Windows (run on Linux only, 2026-12-27). Rewrite step 7 when foreign keys are enforced (AIF-184, FK2).
+next_gate: A student who did not write it follows it on Windows (run on Linux only, 2026-12-27).

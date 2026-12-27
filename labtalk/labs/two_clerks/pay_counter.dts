@@ -12,6 +12,10 @@ SETPATH DBF &_DATA/tmp/pay_history/counter
 SETPATH INDEXES &_DATA/tmp/pay_history/counter
 SETPATH LMDB &_DATA/tmp/pay_history/counter
 
+* CHANGES names soldiers, so it must go before SOLDIERS can be made new.
+CLOSE ALL
+ERASE CHANGES CONFIRM
+
 DDL CREATE DBF X64 &_DATA/tmp/pay_history/counter/SOLDIERS.dbf FROM &_DATA/../../labtalk/labs/two_clerks/SOLDIERS.schema.json OVERWRITE WITH RULES
 DDL CREATE DBF X64 &_DATA/tmp/pay_history/counter/CHANGES.dbf FROM &_DATA/../../labtalk/labs/two_clerks/CHANGES.schema.json OVERWRITE WITH RULES
 SELECT 1

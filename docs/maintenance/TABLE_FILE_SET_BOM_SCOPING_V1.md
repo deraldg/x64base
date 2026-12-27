@@ -111,13 +111,14 @@ runtime probe. "Root" is the path slot it resolves under.
 | 26 | Relations | `.relations/relations.json` entries naming the table | cwd | row-member | `relations_boot.cpp` |
 | 27 | RAM CDX stale mark | `<stem>.cdx.stale` | INDEXES (RAM disk only) | index state | Added 2026-12-17 PT, ruling D2 A (AIF-202). One byte, written by the first edit after a build of a native CDX on the RAM disk, read on open, removed by REINDEX CDX; `src/xindex/cdx_native_backend.cpp`. Listed in `table_companions.hpp`. |
 | 28 | Key indexes | `<stem>.kix/<KEY_NAME>/` (one LMDB env per key, plus `stamp.txt`) | LMDB root | index state (derived) | Added 2026-12-23 PT, DQ-0149 K2 (owner card "Key index of its own"). One per multi-field PRIMARY key (`PK_<TABLE>`) and per UNIQUE key in SYSKEY; built and rebuilt by `VALIDATE UNIQUE KEY` when the stamp is stale; `src/cli/key_index.cpp`. Listed in `table_companions.hpp`, so ERASE removes it. |
+| 29 | Foreign keys | rows in `SYSFKEY` + `SYSFKEYFLD` naming the table as child or parent | per-database catalog | row-member | Added 2026-12-27, DQ-0279 FK2 (`src/cli/fkey_catalog.cpp`). ERASE drops the rows where the table is the child, and is refused while a live child names it. |
 
 Not members (checked and excluded): `.erz` ersatz profiles, `.dtschema(s)`
 postures (they reference tables, row 24), `X64MemoStore`'s `.lob`/`.meta`
 (dead code per AIF-079: `make_x64_memo_store` has no caller).
 
 **Two shapes, not one.** Rows 1-20 are FILES addressed by name from the
-table's path. Rows 21-26 are ROWS (or text lines) in some other store that
+table's path. Rows 21-26 and 29 are ROWS (or text lines) in some other store that
 NAME the table. A design that only lists files will have the same blind spot
 the rules ruling just created.
 

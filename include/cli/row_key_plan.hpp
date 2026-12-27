@@ -38,6 +38,11 @@ std::vector<std::string> minted_field_names(xbase::DbArea& A);
 // formats, or a table whose counter is not in use yet.
 void identity_written(xbase::DbArea& A, int field1, long long value);
 
+// The number the next row's one-field PRIMARY key would get, read and not
+// taken: the counter does not move. For a check that runs before COMMIT
+// appends (a child staged with its new parent, AIF-184 FK2).
+long long identity_peek(xbase::DbArea& A, int field1);
+
 // Before PACK or ZAP removes rows: raise the counter past every number the
 // table holds, deleted rows included, and put it in use. The rewrite copies
 // the header block, so the numbers of removed rows are never handed out again.

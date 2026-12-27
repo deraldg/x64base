@@ -84,6 +84,7 @@
 #include "cli/command_output.hpp"
 #include "cli/command_registry.hpp"
 #include "cli/table_state.hpp"
+#include "cli/foreign_keys.hpp"
 #include "cli/scan_selector.hpp"
 #include "cli/expr/normalize_where.hpp"
 #include "xindex/index_manager.hpp"
@@ -212,6 +213,17 @@ static void warn_recall_index_may_require_rebuild(const xbase::DbArea& area)
 #endif
 }
 
+// AIF-184 FK2: a recalled row's references must still name live rows. All the
+// rows are asked at once, before the first flag is cleared.
+static bool foreign_keys_allow(xbase::DbArea& area, const std::vector<std::uint64_t>& recnos,
+                               dottalk::fkeys::HoldsPtr& holds)
+{
+    std::string why;
+    if (dottalk::fkeys::check_recall(area, recnos, holds, why) == dottalk::fkeys::Verdict::Ok) return true;
+    cli::cmdout::print_line("RECALL: refused -- " + why + ".");
+    return false;
+}
+
 static bool recall_current_with_lock(xbase::DbArea& area)
 {
     const std::uint64_t rn = area.recno64();
@@ -261,6 +273,8 @@ static int32_t recall_targets(xbase::DbArea& area,
                               const std::vector<uint64_t>& recnos)
 {
     int32_t cnt = 0;
+    dottalk::fkeys::HoldsPtr holds;
+    if (!foreign_keys_allow(area, recnos, holds)) return 0;
 
 #if DOTTALK_HAS_XINDEX
     // Batch the per-row index re-inserts into one LMDB transaction (chunked)
@@ -371,9 +385,11 @@ void cmd_RECALL(xbase::DbArea& area, std::istringstream& iss)
                 dottalk::helpdata::MessageId::RecallCountText, {{"count", "0"}});
             return;
         }
+        dottalk::fkeys::HoldsPtr holds;
+        const bool done = foreign_keys_allow(area, {area.recno64()}, holds) && recall_current_with_lock(area);
         cli::cmdout::print_message(
             dottalk::helpdata::MessageId::RecallCountText,
-            {{"count", std::to_string(recall_current_with_lock(area) ? 1 : 0)}});
+            {{"count", std::to_string(done ? 1 : 0)}});
         return;
     }
     iss.clear();

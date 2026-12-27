@@ -19,7 +19,7 @@ import deck  # noqa: E402
 DATA = ROOT / "dottalkpp/data"
 STAGED = [ROOT / "dottalkpp/bin/dottalkpp.exe", ROOT / "dottalkpp/bin/dottalkpp"]
 ENGINE = os.environ.get("DOTTALKPP") or next((str(p) for p in STAGED if p.exists()), None)
-GOOD = dict(FORM="00024", LINE="1", NUMBER="100417", INSTR="ADDHSG", STARTS="1983-03-01", AMOUNT="10.00")
+GOOD = dict(FORM="00023", LINE="3", NUMBER="100417", INSTR="ADDHSG", STARTS="1983-03-01", AMOUNT="10.00")
 
 
 def insert(**card):
@@ -88,7 +88,7 @@ class TheDoor(unittest.TestCase):
         cases = {"INSTR must be one of": dict(INSTR="ADDHAT"), "STARTS: invalid date": dict(STARTS="1983-02-31"), "AMOUNT: invalid numeric": dict(AMOUNT="00090.O0"),
                  "AMOUNT must be 0.01 or greater": dict(AMOUNT="-10.00"), "would repeat unique key UK_CHANGES (FORM, LINE)": dict()}
         cases |= {f"{field}: a value is required": {field: None} for field in GOOD}
-        good, *answers = self.talk(insert(**GOOD), *(insert(**(GOOD | dict(LINE="2") | change if change else GOOD)) for change in cases.values()))
+        good, *answers = self.talk(insert(**GOOD), *(insert(**(GOOD | dict(LINE="4") | change if change else GOOD)) for change in cases.values()))
         self.assertIn("INSERT affected 1 row", good)
         for (message, _), answer in zip(cases.items(), answers):
             with self.subTest(message):
@@ -100,11 +100,25 @@ class TheDoor(unittest.TestCase):
         self.assertIn("10.00", amount)
         self.assertIn("ADDHSG", instruction)
 
-    def test_known_gap_a_declared_relation_does_not_stop_an_unknown_soldier(self):
-        # When this fails the engine has begun to enforce foreign keys (AIF-184, FK2): rewrite steps 6 and 7 of the lesson.
-        landed, orphans = self.talk(insert(**(GOOD | dict(NUMBER="999999"))), "SQLSEL SELECT d.FORM, d.LINE, d.NUMBER FROM DOOR d LEFT JOIN SOLDIERS s ON s.NUMBER = d.NUMBER WHERE s.NUMBER IS NULL")
-        self.assertIn("INSERT affected 1 row", landed)
-        self.assertEqual(self.rows(orphans), [["00024", "1", "999999"]])
+    def test_a_soldier_or_a_form_nobody_knows_is_refused(self):
+        for change, message in ((dict(NUMBER="999999"), "23000: NUMBER = 999999 names no record of SOLDIERS"), (dict(FORM="00024"), "23000: FORM = 00024 names no record of FORMS")):
+            with self.subTest(message):
+                answer, inside = self.talk(insert(**(GOOD | change)), "SQLSEL SELECT FORM, LINE, NUMBER FROM DOOR")
+                self.assertIn("INSERT refused", answer)
+                self.assertIn(message, answer)
+                self.assertEqual(self.rows(inside), [])
+
+    def test_a_soldier_with_a_pay_change_cannot_be_taken_out(self):
+        refused, there = self.talk("SQLSEL DELETE FROM SOLDIERS WHERE NUMBER = '100608'", "SQLSEL SELECT NUMBER, NAME FROM SOLDIERS WHERE NUMBER = '100608'")
+        self.assertIn("DELETE refused", refused)
+        self.assertIn("23000: SOLDIERS NUMBER = 100608 is still used by", refused)
+        self.assertIn("SPRUCE WALTER", there)
+
+    def test_the_script_can_be_run_again(self):
+        # SOLDIERS cannot be made new while CHANGES still names its soldiers, so the script takes CHANGES out first.
+        again = "".join(self.talk(*self.script("pay_rules.dts"), "SQLSEL SELECT FORM, LINE, NUMBER FROM CHANGES"))
+        self.assertNotIn("REFUSED", again)
+        self.assertEqual(len(self.rows(again)), 10)
 
 
 if __name__ == "__main__":

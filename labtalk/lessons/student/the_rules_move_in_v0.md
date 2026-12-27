@@ -11,7 +11,7 @@ long as every card goes past that program. Now the pay run lives in tables, and 
 them: another program, a web page, a person at the prompt. Who turns the bad cards away now?
 
 In this lesson the checks move out of the program and into the tables. Then you feed the tables the
-first deck again, with all its mistakes. Some rules move well. One is declared, and does nothing.
+first deck again, with all its mistakes. Some rules move well. One needs a second table to keep it.
 And one is lost on the way, without anybody noticing.
 
 **This is a simulation.** The soldiers, the forms and the money are made up.
@@ -127,15 +127,21 @@ SQLSEL UPDATE DOOR SET NUMBER = '100482' WHERE FORM = '00022' AND LINE = '1'
 ```
 
 **7. Test a promise.** Open `CHANGES.schema.json` in the folder `labtalk/labs/the_rules_move_in` and
-find the relation from CHANGES to SOLDIERS. It says `HARD`. Now pay a soldier who does not exist:
+find the relation from CHANGES to SOLDIERS. It says `HARD`. DOOR was made from the same file. Does the
+table keep that promise? First pay a soldier who does not exist, and then look for changes without a
+soldier:
 
 ```text
 SQLSEL INSERT INTO DOOR (FORM, LINE, NUMBER, INSTR, STARTS, AMOUNT) VALUES ('00023', '3', '999999', 'ADDHSG', '1983-03-01', 125.00)
 SQLSEL SELECT d.FORM, d.LINE, d.NUMBER, d.AMOUNT FROM DOOR d LEFT JOIN SOLDIERS s ON s.NUMBER = d.NUMBER WHERE s.NUMBER IS NULL
-SQLSEL DELETE FROM DOOR WHERE NUMBER = '999999'
 ```
 
-The second line looks for changes without a soldier. The third takes the made-up one out again.
+A tie has two ends. Take out Spruce Walter, who has pay changes, and ask which ties there are:
+
+```text
+SQLSEL DELETE FROM SOLDIERS WHERE NUMBER = '100608'
+FKEY LIST
+```
 
 **8. Try another way in.** SQL is one way to write. Here is an older one:
 
@@ -164,7 +170,14 @@ SQLSEL: INSERT refused -- STARTS: invalid date for field.
 - **Step 6.** One line comes out: form 00022 line 1. The COBOL table has soldier 100482, Cedar Ruth.
   DOOR has 100428, Birch Tomas. The 140.00 would have gone to the wrong soldier, and all the totals
   would still be right.
-- **Step 7.** The insert is accepted. The second line finds it: soldier 999999.
+- **Step 7.** Both are refused, and no change is without a soldier:
+
+```text
+23000: NUMBER = 999999 names no record of SOLDIERS
+23000: SOLDIERS NUMBER = 100608 is still used by 2 record(s) of CHANGES
+```
+
+  `FKEY LIST` shows four ties, all `ENFORCED`: CHANGES and DOOR each name a form and a soldier.
 - **Step 8.** Refused, and the amount is still 125.00.
 
 ## How it works
@@ -172,7 +185,7 @@ SQLSEL: INSERT refused -- STARTS: invalid date for field.
 | Reason | Where it lives now | Does the table keep it? |
 | --- | --- | --- |
 | R1 | a list of five instructions | yes |
-| R2 | a declared relation to SOLDIERS | not yet: declared, but not enforced |
+| R2 | a foreign key to SOLDIERS | yes, but only that the soldier exists, not that it is the right one |
 | R3 | nowhere | no: lost |
 | R4 | the type of `STARTS` | yes |
 | R5 | the type of `AMOUNT` | yes, and a smallest value was added |
@@ -186,10 +199,14 @@ check went with it, and nothing gave an error.
 The remedy is not to store the name again. Check it at the moment the card comes in, as the COBOL
 program did, or show the clerk the name that belongs to the number before saving.
 
-**Why step 7 matters.** The relation in the schema file looks like a rule. DotTalk++ stores and shows
-relations, but on the day this lesson was written it did not refuse a value that breaks one. That
-work is planned. Until then you ask the question yourself, as in the second line of step 7. In any
-database, try the rule before you trust it.
+**Why step 7 matters.** A foreign key is a rule about two tables, so it can be broken from both ends:
+by a change that names nobody, and by taking out a soldier who still has changes. The table must look
+at the other one each time.
+
+When this lesson was first written, on 27 December 2026, the engine accepted the soldier who does not
+exist. The relation was in the schema file and it looked like a rule, but nothing kept it. The lesson
+said so, and the check was built the same day. Tables made before that day have no such check until
+`FKEY ADD` and `FKEY ENFORCE` give them one. In any database, try the rule before you trust it.
 
 **What tables add.** The checks no longer depend on which program is used. Step 8 comes in by another
 way and meets the same rule.
@@ -200,7 +217,7 @@ way and meets the same rule.
 | --- | --- | --- |
 | checks in the COBOL program | types, lists, limits and keys of the table | the rule belongs to the data, whatever program writes |
 | the field names of dBASE | the same names | nothing |
-| the owner of a set, in the network | the soldier's number, the same value in two tables | the tie is a value again, and must be guarded |
+| the owner of a set, in the network | the soldier's number, the same value in two tables | the tie is a value again, and a foreign key guards it |
 | the name on the card | only in SOLDIERS | stored once, but the double check is gone |
 
 Next stop: the SQL server, where many people use the same tables at the same time, in
@@ -224,12 +241,14 @@ is this soldier paid this much?" must get the same answer there.
 - We feed the tables by hand with SQL. In a real move, a program would have read the cards.
 - The smallest amount, 0.01, is new. The COBOL program had no such rule: a card with an amount of zero
   passed it.
-- Many databases do refuse the insert of step 7. This one does not yet.
+- Many databases can also take the changes out together with their soldier (`CASCADE`). This one does
+  not do that yet: it refuses.
 - Nobody here knows how the Army's own systems divided their rules between program and database.
 
 ## Proof Links
 
-- `proof.lesson.the_rules_move_in`: every command above, and tests that break each rule once
+- `proof.lesson.the_rules_move_in_foreign_keys`: every command above, and tests that break each rule once
+- `proof.lesson.the_rules_move_in`: the first run, when step 7 still let the unknown soldier in
 
 ## Sources
 
@@ -249,5 +268,4 @@ None of these was read in full. Open the source before you quote it.
 ## Next Gate
 
 A student who did not write the lesson follows it on Windows. All steps were run on Linux on
-2026-12-27. When the engine begins to enforce foreign keys, a test of this lab fails on purpose, and
-step 7 must be rewritten.
+2026-12-27.

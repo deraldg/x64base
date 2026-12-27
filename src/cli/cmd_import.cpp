@@ -95,6 +95,7 @@
 #include "cli/import_rounding.hpp"
 #include "cli/import_index.hpp"
 #include "cli/key_index.hpp"
+#include "cli/foreign_keys.hpp"
 #include "cli/table_state.hpp"
 #include "workarea_util.hpp"
 #include "cli/command_output.hpp"
@@ -296,6 +297,12 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
                 if (fi > 0) key_fields.insert(fi);
             }
     }
+    // AIF-184 FK2: the reference fields too, for the same one check.
+    for (const auto& f : dottalk::fkeys::referencing_fields(a)) {
+        const int fi = predicates::field_index_ci(a, f);
+        if (fi > 0) key_fields.insert(fi);
+    }
+    std::vector<dottalk::keys::KeyChange> import_checks;   // held until the rows are in
     std::vector<dottalk::keys::RowWrite> key_rows;
     std::uint64_t key_next = a.recCount64();
 
@@ -306,7 +313,7 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
         ++data_rows;
         if (!gate_row(cols, data_rows, "Nothing was imported.")) return;
         if (!complete_row(cols, data_rows, "Nothing was imported.")) return;
-        // PER-ROW CHECKS GO HERE (foreign keys, triggers): the row is complete,
+        // PER-ROW CHECKS GO HERE (triggers): the row is complete,
         // the table fence is held, and nothing has been written.
         if (!key_fields.empty()) {
             dottalk::keys::RowWrite w;
@@ -321,10 +328,9 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
         }
     }
     if (!key_rows.empty()) {
-        std::vector<dottalk::keys::KeyChange> unused;
         dottalk::keys::KeyRefusal refusal;
         std::string kerr;
-        if (!dottalk::keys::check_writes(a, key_rows, unused, refusal, kerr)) {
+        if (!dottalk::keys::check_writes(a, key_rows, import_checks, refusal, kerr)) {
             std::string line = "IMPORT: refused -- " +
                 (kerr.empty() ? refusal.message() : ("the key check could not run: " + kerr));
             if (kerr.empty() && refusal.other_recno > a.recCount64())

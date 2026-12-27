@@ -10,6 +10,7 @@
 // key_index.cpp -- see include/cli/key_index.hpp for the contract.
 
 #include "cli/key_index.hpp"
+#include "cli/foreign_keys.hpp"
 #include "cli/field_store_validation.hpp"
 #include "cli/rule_catalog.hpp"
 #include "cli/unique_registry.hpp"
@@ -631,7 +632,9 @@ void mark_minted(xbase::DbArea& A, RowValues& row)
     }
 }
 
-bool check_writes(xbase::DbArea& A, const std::vector<RowWrite>& writes,
+namespace {
+
+bool check_repeats(xbase::DbArea& A, const std::vector<RowWrite>& writes,
                   std::vector<KeyChange>& changes, KeyRefusal& refusal, std::string& err)
 {
     changes.clear();
@@ -745,13 +748,55 @@ bool check_writes(xbase::DbArea& A, const std::vector<RowWrite>& writes,
     return true;
 }
 
+} // namespace
+
+bool has_write_checks(xbase::DbArea& A)
+{
+    return (key_check_enabled() && !write_keys(A).empty()) || dottalk::fkeys::governs(A);
+}
+
+bool check_writes(xbase::DbArea& A, const std::vector<RowWrite>& writes,
+                  std::vector<KeyChange>& changes, KeyRefusal& refusal, std::string& err,
+                  bool with_foreign_keys)
+{
+    if (!check_repeats(A, writes, changes, refusal, err)) return false;
+    if (!with_foreign_keys || writes.empty() || !dottalk::fkeys::governs(A)) return true;
+    dottalk::fkeys::TableChange t;
+    t.A = &A;
+    for (const auto& w : writes) {
+        dottalk::fkeys::RowChange r;
+        r.recno = w.recno;
+        r.row = w.row;
+        r.insert = w.recno == 0;
+        t.rows.push_back(std::move(r));
+    }
+    dottalk::fkeys::HoldsPtr holds;
+    std::string why;
+    if (dottalk::fkeys::check({t}, holds, why) != dottalk::fkeys::Verdict::Ok) {
+        changes.clear();
+        refusal = KeyRefusal{};
+        refusal.reason = why;
+        return false;
+    }
+    if (holds) {
+        KeyChange c;
+        c.foreign_key_locks = std::move(holds);
+        changes.push_back(std::move(c));
+    }
+    return true;
+}
+
 void index_after_write(xbase::DbArea& A, const std::vector<KeyChange>& changes)
 {
 #if KEYIDX_LMDB
     // Group by key: apply the moves, then one stamp.
     std::map<std::string, std::vector<const KeyChange*>> by;
     std::map<std::string, KeyDef> defs;
-    for (const auto& c : changes) { by[c.key.name].push_back(&c); defs[c.key.name] = c.key; }
+    for (const auto& c : changes) {
+        if (c.key.name.empty()) continue;   // the foreign key locks
+        by[c.key.name].push_back(&c);
+        defs[c.key.name] = c.key;
+    }
     for (auto& [name, list] : by) {
         const KeyDef& k = defs[name];
         const fs::path dir = index_dir(A, k);
@@ -779,7 +824,11 @@ void index_after_write(xbase::DbArea& A, const std::vector<KeyChange>& changes)
     // The in-memory copy follows the write the same way the index does.
     std::map<std::string, std::vector<const KeyChange*>> by;
     std::map<std::string, KeyDef> defs;
-    for (const auto& c : changes) { by[c.key.name].push_back(&c); defs[c.key.name] = c.key; }
+    for (const auto& c : changes) {
+        if (c.key.name.empty()) continue;   // the foreign key locks
+        by[c.key.name].push_back(&c);
+        defs[c.key.name] = c.key;
+    }
     std::lock_guard<std::mutex> lock(scan_cache_mutex());
     for (auto& [name, list] : by) {
         const KeyDef& k = defs[name];

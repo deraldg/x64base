@@ -16,6 +16,7 @@
 
 #include "cli/row_key_plan.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <cstdint>
@@ -381,6 +382,25 @@ std::vector<std::string> minted_field_names(xbase::DbArea& A)
     } catch (...) {}
     out.push_back("SID");
     return out;
+}
+
+long long identity_peek(xbase::DbArea& A, int field1)
+{
+    std::uint64_t stored = 0;
+    bool live = false;
+    if (!is_identity_field(A, field1) || !A.readAutoQNext64(stored, live) || !live ||
+        stored > static_cast<std::uint64_t>(std::numeric_limits<long long>::max()))
+        return compute_next_numeric(A, field1);
+    // The same floor identity_next takes from the last row; there is no new
+    // blank row yet, so the last row is a real one.
+    long long next = static_cast<long long>(stored);
+    const std::uint64_t save = A.recno64();
+    const std::uint64_t n = A.recCount64();
+    if (n >= 1 && A.gotoRec64(n) && A.readCurrent()) {
+        try { next = std::max(next, std::stoll(A.get(field1)) + 1); } catch (...) {}
+    }
+    if (save > 0) { A.gotoRec64(save); A.readCurrent(); }
+    return next;
 }
 
 void identity_secure(xbase::DbArea& A)

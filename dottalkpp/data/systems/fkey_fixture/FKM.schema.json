@@ -34,5 +34,14 @@
       ],
       "unique": true
     }
+  ],
+  "keys": [
+    {
+      "name": "UK_FKM",
+      "fields": [
+        "A",
+        "B"
+      ]
+    }
   ]
 }

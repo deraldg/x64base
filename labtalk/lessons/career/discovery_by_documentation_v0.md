@@ -213,14 +213,16 @@ because then no change is lost. To print what the reader would see, two programs
 77 changes and kept 50. The engine read a record before it locked it and did not look again. No test had asked. It was
 repaired the same day: `docs/maintenance/FINDING_SQL_UPDATE_LOSES_ANOTHER_WRITERS_CHANGE_V1.md`.
 
-**A gap shown, not found, and not yet corrected.** The student lesson
-[The Rules Move In](../student/the_rules_move_in_v0.md) shows that a declared foreign key does not stop a pay change
+**A gap shown, not found, and then corrected.** The student lesson
+[The Rules Move In](../student/the_rules_move_in_v0.md) showed that a declared foreign key did not stop a pay change
 for a soldier who does not exist. The owner (member.derald) named it "an instance of documentation correcting the
 engine". The gap was already known and planned (`docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md`). What the lesson
-adds is a test that fails on the day the engine enforces the key, so the page cannot go on telling the old story.
+added was a test that fails on the day the engine enforces the key, so the page cannot go on telling the old story.
+The owner had the checks built the same day. The test failed, as it was meant to, and the page was rewritten. Running the
+lesson again also showed that its script could no longer be run twice: it replaced SOLDIERS while CHANGES still named them.
 
 The two are not the same kind of evidence. Only the first supports the thesis above. The second shows something
-narrower: a lesson that runs its own claims keeps a known gap in sight.
+narrower: a lesson that runs its own claims keeps a known gap in sight, and says when it is closed.
 
 ## Where these defects come from
 

@@ -1715,10 +1715,30 @@ proofs:
     rows come from the paper forms in deck.py. Each rule is broken once and must refuse with its own message,
     and REPLACE meets the same rules as SQL. Checked red: without the rule on the amount two tests fail,
     and without the unique key two tests fail. It would be false if a table let in a card with a letter
-    in the amount, February 31 or a repeated form line. KNOWN GAP, tested as it is: a HARD relation in
-    the schema does not stop an unknown soldier (AIF-184, FK2 not built). When that test fails, rewrite
-    step 7. NOT covered: Windows, the SQL server, two people writing at once, and whether anyone learns
-    from the lesson. Lab, tests and runs by Claude (Anthropic, member.ai.claude).'
+    in the amount, February 31 or a repeated form line. Superseded the same day by proof.lesson.the_rules_move_in_foreign_keys,
+    when the engine began to enforce foreign keys; kept as the record of the gap. KNOWN GAP, tested as
+    it is: a HARD relation in the schema does not stop an unknown soldier (AIF-184, FK2 not built). When
+    that test fails, rewrite step 7. NOT covered: Windows, the SQL server, two people writing at once,
+    and whether anyone learns from the lesson. Lab, tests and runs by Claude (Anthropic, member.ai.claude).'
+- id: proof.lesson.the_rules_move_in_foreign_keys
+  label: x64 tables keep five of the pay program's six checks, the soldier's number among them; the name
+    check is lost
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261227_the_rules_move_in_foreign_keys_cloud.txt
+  item_id: labtalk/labs/the_rules_move_in/pay_rules.dts
+  return_code: 0
+  related:
+  - labtalk/labs/the_rules_move_in/first_deck.dts
+  - labtalk/labs/the_rules_move_in/test_the_rules.py
+  - labtalk/lessons/student/the_rules_move_in_v0.md
+  - docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md
+  notes: 'Linux cloud container, 2026-12-27 UTC, GnuCOBOL 3.1.2, engine built from branch claude/foreign-key-checks
+    (DQ-0279, FK2): every command in the lesson, and 7 of 7 tests. A pay change for a soldier or a form
+    nobody knows is refused, and so is taking out a soldier who has pay changes. The engine''s own message
+    names the field, the value and the table. Checked red: with DOTTALK_FKEY_CHECK=0 the two tests about
+    foreign keys fail. It would be false if a pay change without a soldier got in, or if a soldier with
+    pay changes went out. NOT covered: Windows, CASCADE and SET NULL (not built), and whether anyone learns
+    from the lesson. Engine work, lab, tests and runs by Claude (Anthropic, member.ai.claude).'
 - id: proof.lesson.two_clerks_one_soldier
   label: Two connections to the SQL server lose a change typed by hand, two remedies stop it, and at full
     speed every accepted change is kept

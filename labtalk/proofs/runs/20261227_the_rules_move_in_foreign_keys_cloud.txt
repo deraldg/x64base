@@ -1,0 +1,262 @@
+The lesson The Rules Move In, every command in it, with foreign keys enforced.
+Linux cloud container, Python 3.13.18, cobc (GnuCOBOL) 3.1.2.0, 2026-12-27 UTC, engine built from branch claude/foreign-key-checks (DQ-0279, phase FK2). Run by Claude (Anthropic, member.ai.claude).
+Start-up lines are left out; the clone's folder is shown as <project>.
+
+$ python deck.py new
+11 cards and a control card are in <project>/dottalkpp/data/projects/cobol/data/pay_cards.dat
+return code 0
+
+$ python deck.py rekey 3 AMOUNT 0009000
+card 3 AMOUNT: was 00090O0, now 0009000
+return code 0
+
+$ python deck.py rekey 5 NUMBER 100482
+card 5 NUMBER: was 100428, now 100482
+return code 0
+
+$ python deck.py rekey 7 DATE 830213
+card 7 DATE: was 830231, now 830213
+return code 0
+
+$ python deck.py rekey 8 AMOUNT 0007500
+card 8 AMOUNT: was 0075000, now 0007500
+return code 0
+
+$ python deck.py pull 11
+pulled the card for form 00021 line 2; 10 cards left
+return code 0
+
+@@COBOL TEST pay_cards.cob
+. COBOL BUILD: <project>/dottalkpp/data/projects/cobol/src/pay_cards.cob
+COBOL BUILD: created <project>/dottalkpp/data/projects/cobol/bin/pay_cards
+PAY RUN   (SIMULATION, MADE-UP SOLDIERS)
+CARD    1  FORM 00021 LINE 1  ADDHSG ALDER  PAY    612.00  NOW    737.00 
+CARD    2  FORM 00021 LINE 2  DEDBND BIRCH  PAY    684.50  NOW    659.50 
+CARD    3  FORM 00021 LINE 3  ADDFOD DOUGL  PAY    749.00  NOW    839.00 
+CARD    4  FORM 00021 LINE 4  DEDFAM LAURE  PAY    612.00  NOW    562.00 
+CARD    5  FORM 00022 LINE 1  ADDHSG CEDAR  PAY    684.50  NOW    824.50 
+CARD    6  FORM 00022 LINE 2  DEDBND SPRUC  PAY    913.00  NOW    863.00 
+CARD    7  FORM 00022 LINE 3  ADDHSG HAZEL  PAY    749.00  NOW    879.00 
+CARD    8  FORM 00022 LINE 4  ADDFOD JUNIP  PAY    821.00  NOW    896.00 
+CARD    9  FORM 00023 LINE 1  DEDFAM ALDER  PAY    737.00  NOW    637.00 
+CARD   10  FORM 00023 LINE 2  ADDTRV SPRUC  PAY    863.00  NOW  1,023.00 
+ 
+CARDS READ         10
+CARDS ACCEPTED     10
+CARDS REJECTED      0
+LINES ON FORMS     10
+TOTAL OF FORMS         945.00 
+TOTAL OF CARDS         945.00 
+DIFFERENCE               0.00 
+BATCH IN BALANCE: PAY IT
+HANDED ON: pay_soldiers.csv AND pay_changes.csv
+COBOL RUN: exit code 0
+@@DOTSCRIPT <project>/labtalk/labs/the_rules_move_in/pay_rules.dts
+. DOTSCRIPT: running <project>/labtalk/labs/the_rules_move_in/pay_rules.dts
+SETPATH: DBF = <project>/dottalkpp/data/tmp/pay_history/office
+SETPATH: INDEXES = <project>/dottalkpp/data/tmp/pay_history/office
+SETPATH: LMDB = <project>/dottalkpp/data/tmp/pay_history/office
+Closed.
+ERASE: Table not found: DOOR.dbf
+ERASE: Table not found: CHANGES.dbf
+IMPORTSQL command invoked
+Mode: FILE
+File: <project>/dottalkpp/data/projects/cobol/data/pay_soldiers.csv
+Target: SOLDIERS
+Delimiter: COMMA
+IMPORT: write path bulk
+
+IMPORT: OK
+  Rows imported: 8
+DDL CREATE DBF: OK
+  schema = <project>/labtalk/labs/the_rules_move_in/SOLDIERS.schema.json
+  output = <project>/dottalkpp/data/tmp/pay_history/office/SOLDIERS.dbf
+  flavor = X64
+  seeded_rows = 8
+  source_bytes = 295
+  source_sha256 = c4e64689a9985023352f52a069f45fb1f0edb5a92340dfb285074ee09bff7fd2
+  rules = 4 REQUIRED, 0 DEFAULT in <project>/dottalkpp/data/tmp/pay_history/office/schemas
+  unique key UK_SOLDIERS = NUMBER (repeats refused on write)
+  keys = 1 written, 0 unchanged
+IMPORTSQL command invoked
+Mode: FILE
+File: <project>/dottalkpp/data/projects/cobol/data/pay_forms.csv
+Target: FORMS
+Delimiter: COMMA
+IMPORT: write path bulk
+
+IMPORT: OK
+  Rows imported: 3
+DDL CREATE DBF: OK
+  schema = <project>/labtalk/labs/the_rules_move_in/FORMS.schema.json
+  output = <project>/dottalkpp/data/tmp/pay_history/office/FORMS.dbf
+  flavor = X64
+  seeded_rows = 3
+  source_bytes = 62
+  source_sha256 = 40c8e520a50e29e5c1069301736c56594121c7115b56a2840454ce156d767dcf
+  rules = 3 REQUIRED, 0 DEFAULT in <project>/dottalkpp/data/tmp/pay_history/office/schemas
+  unique key UK_FORMS = FORM (repeats refused on write)
+  keys = 1 written, 0 unchanged
+IMPORTSQL command invoked
+Mode: FILE
+File: <project>/dottalkpp/data/projects/cobol/data/pay_changes.csv
+Target: CHANGES
+Delimiter: COMMA
+IMPORT: write path bulk
+
+IMPORT: OK
+  Rows imported: 10
+DDL CREATE DBF: OK
+  schema = <project>/labtalk/labs/the_rules_move_in/CHANGES.schema.json
+  output = <project>/dottalkpp/data/tmp/pay_history/office/CHANGES.dbf
+  flavor = X64
+  seeded_rows = 10
+  source_bytes = 412
+  source_sha256 = 310aa19f28026d180244e3654e07c42eb5654991952af08fbadae6dfd5af2e79
+  rules = 6 REQUIRED, 0 DEFAULT in <project>/dottalkpp/data/tmp/pay_history/office/schemas
+  unique key UK_CHANGES = FORM, LINE (repeats refused on write)
+  keys = 1 written, 0 unchanged
+  foreign key CHANGES_SOLDIERS: NUMBER -> SOLDIERS (checked on every write)
+  foreign key CHANGES_FORMS: FORM -> FORMS (checked on every write)
+DDL CREATE DBF: OK
+  schema = <project>/labtalk/labs/the_rules_move_in/CHANGES.schema.json
+  output = <project>/dottalkpp/data/tmp/pay_history/office/DOOR.dbf
+  flavor = X64
+  rules = 6 REQUIRED, 0 DEFAULT in <project>/dottalkpp/data/tmp/pay_history/office/schemas
+  unique key UK_CHANGES = FORM, LINE (repeats refused on write)
+  keys = 1 written, 0 unchanged
+  foreign key CHANGES_SOLDIERS: NUMBER -> SOLDIERS (checked on every write)
+  foreign key CHANGES_FORMS: FORM -> FORMS (checked on every write)
+Selected area 1.
+Current area: 1
+Opened SOLDIERS (v64) : Record count 8
+Valid Index/Indices   : CDX, CNX
+Selected area 2.
+Current area: 2
+Opened FORMS (v64) : Record count 3
+Valid Index/Indices   : CDX, CNX
+Selected area 3.
+Current area: 3
+Opened CHANGES (v64) : Record count 10
+Valid Index/Indices   : CDX, CNX
+Selected area 4.
+Current area: 4
+Opened DOOR (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+RULE DEFINE PAY_INSTRUCTION: written in <project>/dottalkpp/data/tmp/pay_history/office/schemas
+RULE DEFINE PAY_AMOUNT: written in <project>/dottalkpp/data/tmp/pay_history/office/schemas
+RULE BIND CHANGES.INSTR: written in <project>/dottalkpp/data/tmp/pay_history/office/schemas
+RULE BIND CHANGES.AMOUNT: written in <project>/dottalkpp/data/tmp/pay_history/office/schemas
+RULE BIND DOOR.INSTR: written in <project>/dottalkpp/data/tmp/pay_history/office/schemas
+RULE BIND DOOR.AMOUNT: written in <project>/dottalkpp/data/tmp/pay_history/office/schemas
+; WHY IS THIS SOLDIER PAID THIS MUCH?
+SQLSEL: INNER JOIN read transaction -- table fence (CHANGES -> SOLDIERS).
+SQLSEL: INNER JOIN access path -- nested-loop scan (outer=8 row(s), inner=10 row(s)).
+SQLSEL: WHERE pushdown -- s: 1 of 8 row(s) kept before the inner side was read (1 condition(s)); the full WHERE still decides every joined row.
+SQLSEL: INNER JOIN inner rows read once (10 row(s)); scan offered only the ON-key bucket (2 candidate(s) over 1 outer row(s)).
+s.NAME | s.OLD_PAY | c.FORM | c.LINE | c.INSTR | c.STARTS | c.AMOUNT | s.NEW_PAY
+SPRUCE WALTER | 913.00 | 00022 | 2 | DEDBND | 19830401 | 50.00 | 1023.00
+SPRUCE WALTER | 913.00 | 00023 | 2 | ADDTRV | 19830315 | 160.00 | 1023.00
+2 row(s) selected.
+@@RULE STATUS
+. RULE STATUS for DOOR
+Database: <project>/dottalkpp/data/tmp/pay_history/office/schemas  [CATALOG]
+Inherits: <project>/dottalkpp/data/schemas
+
+Field         Rule              Source                Constraint
+--------------------------------------------------------------------------------
+FORM          (none)            CATALOG (overridden)  REQUIRED
+LINE          (none)            CATALOG (overridden)  REQUIRED
+NUMBER        (none)            CATALOG (overridden)  REQUIRED
+INSTR         PAY_INSTRUCTION   CATALOG (overridden)  REQUIRED; ENUM ADDHSG,ADDFOD,ADDTRV,DEDFAM,DEDBND
+STARTS        (none)            CATALOG (overridden)  REQUIRED
+AMOUNT        PAY_AMOUNT        CATALOG (overridden)  REQUIRED; MIN 0.01
+@@DOTSCRIPT <project>/labtalk/labs/the_rules_move_in/first_deck.dts
+. DOTSCRIPT: running <project>/labtalk/labs/the_rules_move_in/first_deck.dts
+; CARD 1, ALDER
+SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+; CARD 2, BIRCH
+SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+; CARD 3, DOUGL
+ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- AMOUNT: invalid numeric for field.
+SQLSEL: INSERT refused -- AMOUNT: invalid numeric for field.
+; CARD 4, LAURE
+SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+; CARD 5, CEDAR
+SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+; CARD 6, SPRUC
+SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+; CARD 7, HAZEL
+ROLLBACK: discarded 0 change(s).
+SQLSEL: transaction rolled back -- STARTS: invalid date for field.
+SQLSEL: INSERT refused -- STARTS: invalid date for field.
+; CARD 8, JUNIP
+SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+; CARD 9, ALDER
+SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+; CARD 10, SPRUC
+SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+; CARD 11, BIRCH
+COMMIT: refused -- 23000: the write would repeat unique key UK_CHANGES (FORM, LINE) = 00021, 2, already held by record 2; nothing was written; the buffer is kept.
+ROLLBACK: discarded 1 change(s).
+SQLSEL: INSERT refused -- group aborted in pass 1 -- a member refused before any durable write (23000: the write would repeat unique key UK_CHANGES (FORM, LINE) = 00021, 2, already held by record 2; nothing was written); the statement was rolled back.
+@@SQLSEL SELECT f.FORM, f.LINES, f.TOTAL, COUNT(*) AS CARDS, SUM(d.AMOUNT) AS ADDED FROM FORMS f JOIN DOOR d ON d.FORM = f.FORM GROUP BY f.FORM, f.LINES, f.TOTAL ORDER BY f.FORM
+. SQLSEL: INNER JOIN read transaction -- table fence (DOOR -> FORMS).
+SQLSEL: INNER JOIN access path -- nested-loop scan (outer=3 row(s), inner=8 row(s)).
+SQLSEL: INNER JOIN inner rows read once (8 row(s)); scan offered only the ON-key bucket (8 candidate(s) over 3 outer row(s)).
+SQLSEL: aggregate ORDER BY f.FORM ASC -- materialized sort over 3 group(s).
+SQLSEL: aggregation produced 3 group row(s) from 8 source row(s).
+f.FORM | f.LINES | f.TOTAL | CARDS | ADDED
+00021 | 4 | 290.00 | 3 | 200.00
+00022 | 4 | 395.00 | 3 | 940.00
+00023 | 2 | 260.00 | 2 | 260.00
+3 row(s) selected.
+@@SQLSEL INSERT INTO DOOR (FORM, LINE, NUMBER, INSTR, STARTS, AMOUNT) VALUES ('00021', '3', '100533', 'ADDFOD', '1983-03-01', 90.00)
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+@@SQLSEL INSERT INTO DOOR (FORM, LINE, NUMBER, INSTR, STARTS, AMOUNT) VALUES ('00022', '3', '100672', 'ADDHSG', '1983-02-13', 130.00)
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+@@SQLSEL UPDATE DOOR SET AMOUNT = 75.00 WHERE FORM = '00022' AND LINE = '4'
+. SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL.
+@@SQLSEL SELECT c.FORM, c.LINE, c.NUMBER, d.NUMBER, c.AMOUNT, d.AMOUNT FROM CHANGES c JOIN DOOR d ON d.FORM = c.FORM AND d.LINE = c.LINE WHERE c.NUMBER <> d.NUMBER OR c.AMOUNT <> d.AMOUNT
+. SQLSEL: INNER JOIN read transaction -- table fence (CHANGES -> DOOR).
+SQLSEL: INNER JOIN access path -- nested-loop scan (outer=10 row(s), inner=10 row(s)).
+SQLSEL: INNER JOIN inner rows read once (10 row(s)); scan offered only the ON-key bucket (36 candidate(s) over 10 outer row(s)).
+c.FORM | c.LINE | c.NUMBER | d.NUMBER | c.AMOUNT | d.AMOUNT
+00022 | 1 | 100482 | 100428 | 140.00 | 140.00
+1 row(s) selected.
+@@SQLSEL UPDATE DOOR SET NUMBER = '100482' WHERE FORM = '00022' AND LINE = '1'
+. SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL.
+@@SQLSEL INSERT INTO DOOR (FORM, LINE, NUMBER, INSTR, STARTS, AMOUNT) VALUES ('00023', '3', '999999', 'ADDHSG', '1983-03-01', 125.00)
+. COMMIT: refused -- 23000: NUMBER = 999999 names no record of SOLDIERS (a new record of DOOR, foreign key CHANGES_SOLDIERS); nothing was written; the buffer is kept.
+ROLLBACK: discarded 1 change(s).
+SQLSEL: INSERT refused -- group aborted in pass 1 -- a member refused before any durable write (23000: NUMBER = 999999 names no record of SOLDIERS (a new record of DOOR, foreign key CHANGES_SOLDIERS); nothing was written); the statement was rolled back.
+@@SQLSEL SELECT d.FORM, d.LINE, d.NUMBER, d.AMOUNT FROM DOOR d LEFT JOIN SOLDIERS s ON s.NUMBER = d.NUMBER WHERE s.NUMBER IS NULL
+. SQLSEL: LEFT JOIN read transaction -- table fence (DOOR -> SOLDIERS).
+SQLSEL: LEFT JOIN access path -- nested-loop scan (outer=10 row(s), inner=8 row(s)).
+SQLSEL: LEFT JOIN inner rows read once (8 row(s)); scan offered only the ON-key bucket (10 candidate(s) over 10 outer row(s)).
+SQLSEL: LEFT JOIN left-extended 0 row(s) with <UNMATCHED> right-side cells.
+d.FORM | d.LINE | d.NUMBER | d.AMOUNT
+0 row(s) selected.
+@@SQLSEL DELETE FROM SOLDIERS WHERE NUMBER = '100608'
+. COMMIT: refused -- 23000: SOLDIERS NUMBER = 100608 is still used by 2 record(s) of CHANGES (the first is record 6, foreign key CHANGES_SOLDIERS); nothing was written; the buffer is kept.
+ROLLBACK: discarded 1 change(s).
+SQLSEL: DELETE refused -- group aborted in pass 1 -- a member refused before any durable write (23000: SOLDIERS NUMBER = 100608 is still used by 2 record(s) of CHANGES (the first is record 6, foreign key CHANGES_SOLDIERS); nothing was written); the statement was rolled back.
+@@FKEY LIST
+. FKEY: 4 foreign key(s) in <project>/dottalkpp/data/tmp/pay_history/office/schemas
+  CHANGES_SOLDIERS  CHANGES (NUMBER) -> SOLDIERS unique key UK_SOLDIERS  ENFORCED
+  CHANGES_FORMS  CHANGES (FORM) -> FORMS unique key UK_FORMS  ENFORCED
+  CHANGES_SOLDIERS  DOOR (NUMBER) -> SOLDIERS unique key UK_SOLDIERS  ENFORCED
+  CHANGES_FORMS  DOOR (FORM) -> FORMS unique key UK_FORMS  ENFORCED
+@@SELECT 4
+. Selected area 4.
+Current area: 4
+  File: <project>/dottalkpp/data/tmp/pay_history/office/DOOR.dbf  Recs: 10  Recno: 1
+@@GO TOP
+. Recno: 1
+@@REPLACE AMOUNT WITH -5
+. REPLACE: AMOUNT: AMOUNT must be 0.01 or greater.
+@@? AMOUNT
+. 125.00
+
+return code 0

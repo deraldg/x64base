@@ -54,9 +54,11 @@ marked `"enforce": "HARD"`; the app reads them from the `.ddl.json` beside each 
 | TEACHERS, COURSES, MAJORS | | department |
 | ROOMS | | building |
 
-This is the app's check. The engine does not check HARD relations yet
-(`docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md`, FK2), so a command can still
-write an ID that does not exist, and a row that others point to can still be deleted.
+This is the app's check. Since 2026-12-27 the engine checks a HARD relation too, for
+every way in (`docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md`, section 8), but only when
+the parent table and its key were there when the child was made. This app's script makes
+its tables in alphabetical order, so 7 of its 15 HARD relations are kept by the engine.
+`FKEY LIST` shows which; `tables.log` names the others with the commands that add them.
 
 ## Through the SQL server
 

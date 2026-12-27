@@ -13,5 +13,6 @@ notes: 'Linux cloud container, 2026-12-27 UTC, GnuCOBOL 3.1.2, engine built from
   message, and REPLACE meets the same rules as SQL.
   Checked red: without the rule on the amount two tests fail, and without the unique key two tests fail.
   It would be false if a table let in a card with a letter in the amount, February 31 or a repeated form line.
+  Superseded the same day by proof.lesson.the_rules_move_in_foreign_keys, when the engine began to enforce foreign keys; kept as the record of the gap.
   KNOWN GAP, tested as it is: a HARD relation in the schema does not stop an unknown soldier (AIF-184, FK2 not built). When that test fails, rewrite step 7.
   NOT covered: Windows, the SQL server, two people writing at once, and whether anyone learns from the lesson. Lab, tests and runs by Claude (Anthropic, member.ai.claude).'

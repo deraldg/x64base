@@ -95,6 +95,7 @@
 #include "cli/command_output.hpp"
 #include "cli/command_registry.hpp"
 #include "cli/table_state.hpp"
+#include "cli/foreign_keys.hpp"
 #include "cli/scan_selector.hpp"
 #include "cli/expr/normalize_where.hpp"
 #include "cli/nav_move.hpp"
@@ -187,6 +188,18 @@ static void refresh_after_delete_best_effort(xbase::DbArea& area)
     }
 }
 
+// AIF-184 FK2: the rows may not leave while a row of another table names them.
+// All of them are asked at once, so a refusal comes before the first is
+// flagged. `holds` keeps the table locked until the caller has flagged them.
+static bool foreign_keys_allow(xbase::DbArea& area, const std::vector<std::uint64_t>& recnos,
+                               dottalk::fkeys::HoldsPtr& holds)
+{
+    std::string why;
+    if (dottalk::fkeys::check_delete(area, recnos, holds, why) == dottalk::fkeys::Verdict::Ok) return true;
+    cli::cmdout::print_line("DELETE: refused -- " + why + ".");
+    return false;
+}
+
 static bool delete_current_with_lock(xbase::DbArea& area)
 {
     const std::uint64_t rn = area.recno64();
@@ -264,6 +277,8 @@ static bool delete_current_buffered_or_through(xbase::DbArea& area) {
         }
         return buffer_delete_recno(area0, area.recno64());
     }
+    dottalk::fkeys::HoldsPtr holds;
+    if (!foreign_keys_allow(area, {area.recno64()}, holds)) return false;
     return delete_current_with_lock(area);
 }
 
@@ -286,6 +301,9 @@ static int32_t delete_targets_by_recno(xbase::DbArea& area,
             return cnt;
         }
     }
+
+    dottalk::fkeys::HoldsPtr holds;
+    if (!foreign_keys_allow(area, targets, holds)) return 0;
 
     // D1: DELETE writes no index keys, so there is no index batch to open.
     for (uint64_t rn : targets) {

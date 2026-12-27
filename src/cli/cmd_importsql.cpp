@@ -2695,8 +2695,10 @@ namespace
         // stored rows or another imported row; one repeat refuses the whole
         // import before any row is written. A key field the append mints (not
         // imported) is not checked.
-        if (!plan.empty() && dottalk::keys::key_check_enabled() &&
-            !dottalk::keys::write_keys(area).empty())
+        // AIF-184 FK2: and every reference must name a stored parent row. The
+        // parent stays locked until the rows are in (import_checks).
+        std::vector<dottalk::keys::KeyChange> import_checks;
+        if (!plan.empty() && dottalk::keys::has_write_checks(area))
         {
             std::vector<dottalk::keys::RowWrite> kw;
             kw.reserve(plan.size());
@@ -2720,10 +2722,9 @@ namespace
                 dottalk::keys::mark_minted(area, w.row);
                 kw.push_back(std::move(w));
             }
-            std::vector<dottalk::keys::KeyChange> unused;
             dottalk::keys::KeyRefusal refusal;
             std::string kerr;
-            if (!dottalk::keys::check_writes(area, kw, unused, refusal, kerr))
+            if (!dottalk::keys::check_writes(area, kw, import_checks, refusal, kerr))
             {
                 std::cout << "IMPORT: REFUSED\n";
                 std::cout << "  " << (kerr.empty() ? refusal.message() : ("the key check could not run: " + kerr));

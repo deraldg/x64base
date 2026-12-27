@@ -25,6 +25,10 @@
 //   K9 a counter ahead of the rows (as after PACK) is obeyed: no number comes back
 //   K10 a table whose counter is in use can be read and updated
 //   K11 an INSERT of two rows moves the counter past both
+// Foreign keys (DQ-0279 FK2, 2026-12-27): schemas/SYSFKEY + SYSFKEYFLD, by hand too:
+//   K12 an INSERT whose reference names no parent record is refused, one that does lands
+//   K13 a DELETE of a parent that still has a child is refused, of one without lands
+//   K14 a second connection's new parent can be named at once
 // With --bench N it also times INSERTs into an N-row table (first and later).
 #include "session/session.hpp"
 #include "sqlsel/dml_context.hpp"
@@ -102,6 +106,30 @@ static fs::path own_fixture(const fs::path& root) {
     for (int i = 1; i <= 3; ++i) put_row(a, {{1, std::to_string(i)}, {2, "row"}});
     a.close();
     return dir;
+}
+// fk/dbf: HEAD (ID PRIMARY, NAME) 1..2, ITEM (HEAD_ID, TXT) one row for HEAD 1.
+static fs::path fkey_fixture(const fs::path& root) {
+    const fs::path dbf = root / "fk" / "dbf", sch = root / "fk" / "schemas";
+    fs::create_directories(dbf); fs::create_directories(sch);
+    make(dbf / "HEAD.dbf", "HEAD", {{"ID", 'N', 10, 0}, {"NAME", 'C', 10, 0}});
+    make(dbf / "ITEM.dbf", "ITEM", {{"HEAD_ID", 'N', 10, 0}, {"TXT", 'C', 10, 0}});
+    { xbase::DbArea a; a.open((dbf / "HEAD.dbf").string());
+      std::string err; require(a.setFieldPrimaryDurable(1, true, &err), "primary: " + err);
+      put_row(a, {{1, "1"}, {2, "one"}}); put_row(a, {{1, "2"}, {2, "two"}}); a.close(); }
+    { xbase::DbArea a; a.open((dbf / "ITEM.dbf").string()); put_row(a, {{1, "1"}, {2, "child"}}); a.close(); }
+    make(sch / "SYSFKEY.dbf", "SYSFKEY", {{"FKEY_ID", 'N', 10, 0}, {"TABLE_NAME", 'C', 64, 0}, {"TABLE_DIR", 'C', 128, 0},
+        {"FKEY_NAME", 'C', 64, 0}, {"PARENT_NAME", 'C', 64, 0}, {"PARENT_KEY", 'C', 32, 0}, {"ON_DELETE", 'C', 8, 0},
+        {"ON_UPDATE", 'C', 8, 0}, {"ENFORCE", 'C', 4, 0}, {"ORIGIN", 'C', 254, 0}, {"ACTIVE", 'C', 1, 0},
+        {"VER_AT", 'C', 20, 0}, {"BY_MEMBER", 'C', 48, 0}});
+    make(sch / "SYSFKEYFLD.dbf", "SYSFKEYFLD", {{"FKFLD_ID", 'N', 10, 0}, {"TABLE_NAME", 'C', 64, 0}, {"TABLE_DIR", 'C', 128, 0},
+        {"FKEY_NAME", 'C', 64, 0}, {"KEY_SEQ", 'N', 2, 0}, {"FIELD_NAME", 'C', 32, 0}, {"ACTIVE", 'C', 1, 0},
+        {"VER_AT", 'C', 20, 0}, {"BY_MEMBER", 'C', 48, 0}});
+    { xbase::DbArea k; k.open((sch / "SYSFKEY.dbf").string());
+      put_row(k, {{1, "1"}, {2, "ITEM"}, {3, "../dbf"}, {4, "FK_ITEM_HEAD"}, {5, "HEAD"}, {6, "PRIMARY"}, {7, "NONE"},
+                  {8, "NONE"}, {9, "HARD"}, {10, "keys_test"}, {11, "T"}}); k.close(); }
+    { xbase::DbArea f; f.open((sch / "SYSFKEYFLD.dbf").string());
+      put_row(f, {{1, "1"}, {2, "ITEM"}, {3, "../dbf"}, {4, "FK_ITEM_HEAD"}, {5, "1"}, {6, "HEAD_ID"}, {7, "T"}}); f.close(); }
+    return dbf;
 }
 static std::uint64_t counter_of(const fs::path& dbf) {   // 0 = not in use
     xbase::DbArea a; a.open(dbf.string());
@@ -185,7 +213,22 @@ int main(int argc, char** argv) {
             auto k11 = o.execute_dml("INSERT INTO OWN (NAME) VALUES ('two'), ('more')");
             require(!k11.has_error() && k11.affected == 2 && last_id(own) == "12" && counter_of(own) == 13 && rows_of(own) == 7,
                     "K11 key " + last_id(own) + ", counter " + std::to_string(counter_of(own)) + ": " + all_text(k11));
-            std::cout << "odbc_keys: PASS -- K1..K11\n";
+
+            const fs::path fk = fkey_fixture(root);
+            x64odbc::Session p(fk, true), q(fk, true);
+            auto k12 = p.execute_dml("INSERT INTO ITEM (HEAD_ID, TXT) VALUES (99, 'orphan')");
+            require(refused_23000(k12) && rows_of(fk / "ITEM.dbf") == 1, "K12 orphan not refused: " + all_text(k12));
+            k12 = p.execute_dml("INSERT INTO ITEM (HEAD_ID, TXT) VALUES (1, 'second')");
+            require(!k12.has_error() && k12.affected == 1, "K12 a named parent: " + all_text(k12));
+            auto k13 = p.execute_dml("DELETE FROM HEAD WHERE ID = 1");
+            require(refused_23000(k13), "K13 a parent with children not refused: " + all_text(k13));
+            k13 = p.execute_dml("DELETE FROM HEAD WHERE ID = 2");
+            require(!k13.has_error() && k13.affected == 1, "K13 a parent without children: " + all_text(k13));
+            auto k14 = q.execute_dml("INSERT INTO HEAD (NAME) VALUES ('three')");
+            require(!k14.has_error(), "K14 new parent: " + all_text(k14));
+            k14 = p.execute_dml("INSERT INTO ITEM (HEAD_ID, TXT) VALUES (3, 'third')");
+            require(!k14.has_error() && k14.affected == 1, "K14 the new parent was missed: " + all_text(k14));
+            std::cout << "odbc_keys: PASS -- K1..K14\n";
         }
     } catch (const std::exception& e) {
         std::cerr << "odbc_keys: FAIL -- " << e.what() << "\n";
