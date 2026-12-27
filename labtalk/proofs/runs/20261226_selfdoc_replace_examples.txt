@@ -1,0 +1,139 @@
+Proof run: the seven examples in the usage block of src/cli/cmd_replace.cpp
+For: x64base.com /docs/labtalk/selfdoc-lane
+Run: 2026-12-27 05:10 UTC (2026-12-26 21:10 Pacific), Ubuntu 24.04 cloud container, not Windows
+Build: development 1f7842717, preset core, DOTTALK_INDEX_MODE=LMDB, system libraries; data was a copy
+Return code: 0 (a refused REPLACE does not change it, so read the text)
+Result: 6 of 7 worked. REPLACE 3 WITH TODAY answered 'REPLACE: field not found.'
+  Checked further: REPLACE 1 WITH 7, REPLACE 2 WITH "Smith" and REPLACE 3 WITH DATE() are refused the
+  same way, and REPLACE SEEN WITH TODAY works. So the field number is refused, not TODAY.
+  Source: cmd_replace.cpp calls resolve_field_index_std (include/xbase_field_getters.hpp), which matches names only.
+Would have shown it false: any of the other six leaving the value it started with.
+Not covered: Windows, TABLE ON, VFP tables. See REPLACE_SCOPE for the scoped form.
+
+===== SCRIPT =====
+* SelfDoc page proof: the seven examples in the usage block of cmd_replace.cpp
+* Status: MUTATING_SANDBOX (makes and erases its own table, SDOCREPL)
+* Purpose: run each REPLACE example as written and read the result back.
+* For the website page /docs/labtalk/selfdoc-lane. People are fictional.
+SET ECHO ON
+SET TALK ON
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+CLOSE ALL
+ERASE SDOCREPL CONFIRM
+CREATE X64 SDOCREPL (ID N(4,0), LNAME C(12), SEEN D, MAJOR C(6), GPA N(4,2), SMALL N(3,0), VNAME C(8) NULL, STAMP T, NOTES M)
+APPEND
+REPLACE ID WITH 1
+REPLACE LNAME WITH "Jones"
+REPLACE MAJOR WITH "MATH"
+REPLACE GPA WITH 3.1
+REPLACE SMALL WITH 5
+REPLACE VNAME WITH "x"
+APPEND
+REPLACE ID WITH 2
+REPLACE LNAME WITH "Brown"
+REPLACE MAJOR WITH "CSCI"
+REPLACE GPA WITH 2.5
+REPLACE SMALL WITH 9
+APPEND
+REPLACE ID WITH 3
+REPLACE LNAME WITH "Green"
+REPLACE MAJOR WITH "MATH"
+REPLACE GPA WITH 2
+REPLACE SMALL WITH 50
+GO TOP
+LIST ALL ID, LNAME, MAJOR, GPA, SMALL
+ECHO ===== THE SEVEN EXAMPLES =====
+GO 1
+REPLACE LNAME WITH "Smith"
+REPLACE 3 WITH TODAY
+REPLACE NOTES WITH "updated memo text"
+REPLACE VNAME WITH NULL
+REPLACE STAMP WITH "20240115120000.250"
+REPLACE ALL GPA WITH 4 FOR MAJOR = "MATH"
+REPLACE SMALL WITH SMALL + 1 WHILE ID < 3
+ECHO ===== READ BACK =====
+GO 1
+DISPLAY
+? "seen_is_today:" + (SEEN = DATE())
+? NOTES
+GO TOP
+LIST ALL ID, LNAME, MAJOR, GPA, SMALL
+CLOSE ALL
+ERASE SDOCREPL CONFIRM
+ECHO ===== HELP =====
+CMDHELP REPLACE
+REPLACE USAGE
+
+===== OUTPUT, from the first command to the end of the table work =====
+. Talk is ON
+. SETPATH: DBF = /tmp/run/dottalkpp/data/dbf/sandbox
+. SETPATH: INDEXES = /tmp/run/dottalkpp/data/indexes/sandbox
+. SETPATH: LMDB = /tmp/run/dottalkpp/data/lmdb/sandbox
+. Closed.
+. ERASE: Table not found: SDOCREPL.dbf
+. Created /tmp/run/dottalkpp/data/dbf/sandbox/SDOCREPL.dbf [X64] (+ memo)
+Opened /tmp/run/dottalkpp/data/dbf/sandbox/SDOCREPL.dbf with 0 records.
+. Appended blank record 1
+. REPLACE: Replaced field #1 at rec 1.
+. REPLACE: Replaced field #2 at rec 1.
+. REPLACE: Replaced field #4 at rec 1.
+. REPLACE: Replaced field #5 at rec 1.
+. REPLACE: Replaced field #6 at rec 1.
+. REPLACE: Replaced field #7 at rec 1.
+. Appended blank record 2
+. REPLACE: Replaced field #1 at rec 2.
+. REPLACE: Replaced field #2 at rec 2.
+. REPLACE: Replaced field #4 at rec 2.
+. REPLACE: Replaced field #5 at rec 2.
+. REPLACE: Replaced field #6 at rec 2.
+. Appended blank record 3
+. REPLACE: Replaced field #1 at rec 3.
+. REPLACE: Replaced field #2 at rec 3.
+. REPLACE: Replaced field #4 at rec 3.
+. REPLACE: Replaced field #5 at rec 3.
+. REPLACE: Replaced field #6 at rec 3.
+. Recno: 1
+.       ID   LNAME        MAJOR  GPA  SMALL 
+     1 1    Jones        MATH   3.10 5     
+     2 2    Brown        CSCI   2.50 9     
+     3 3    Green        MATH   2.00 50    
+3 record(s) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+. ===== THE SEVEN EXAMPLES =====
+. Recno: 1
+. REPLACE: Replaced field #2 at rec 1.
+. REPLACE: field not found.
+. REPLACE: Replaced field #9 at rec 1.
+. REPLACE: field 7 set to NULL
+. REPLACE: Replaced field #8 at rec 1.
+. REPLACE: 2 replaced
+. REPLACE: 2 replaced
+. ===== READ BACK =====
+. Recno: 1
+. Record 1
+  ID = 1
+  LNAME = Smith
+  SEEN = 
+  MAJOR = MATH
+  GPA = 4.00
+  SMALL = 6
+  VNAME = .NULL.
+  STAMP = 20240115120000.250
+  NOTES = updated memo text
+. seen_is_today:.F.
+. updated memo text
+. Recno: 1
+.       ID   LNAME        MAJOR  GPA  SMALL 
+     1 1    Smith        MATH   4.00 6     
+     2 2    Brown        CSCI   2.50 10    
+     3 3    Green        MATH   4.00 50    
+3 record(s) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+. Closed.
+. ERASE: deleting 2 file(s) for table: SDOCREPL
+  Deleted: SDOCREPL.dbf
+  Deleted: SDOCREPL.dtx
+ERASE complete. Deleted: 2, Failed: 0
+. ===== HELP =====
