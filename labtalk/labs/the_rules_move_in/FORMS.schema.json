@@ -1,0 +1,17 @@
+{
+  "version": "1.0",
+  "name": "FORMS",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "description": "One paper form, with the total its clerk wrote down.",
+  "fields": [
+    {"name": "FORM", "type": "C", "length": 5, "required": true},
+    {"name": "LINES", "type": "N", "length": 2, "decimals": 0, "required": true},
+    {"name": "TOTAL", "type": "N", "length": 9, "decimals": 2, "required": true}
+  ],
+  "keys": [
+    {"name": "UK_FORMS", "fields": ["FORM"]}
+  ]
+}

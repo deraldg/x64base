@@ -1,0 +1,35 @@
+id: lesson.student.the_rules_move_in
+title: The Rules Move In
+kind: lesson
+lane: student
+status: draft
+audience:
+- student
+- self-learner
+- instructor
+path: lessons/student/the_rules_move_in_v0.md
+website_path: /docs/labtalk/student-lessons
+concepts:
+- concept.database.record
+- concept.case.history
+commands:
+- DDL
+- RULE
+- SQLSEL
+- REPLACE
+- COBOL
+- DOTSCRIPT
+proofs:
+- proof.lesson.the_rules_move_in
+related:
+- labs/the_rules_move_in/pay_rules.dts
+- labs/the_rules_move_in/first_deck.dts
+- labs/the_rules_move_in/CHANGES.schema.json
+- labs/the_rules_move_in/test_the_rules.py
+- labs/the_card_that_came_back/deck.py
+- lessons/student/the_card_that_came_back_v0.md
+- lessons/student/follow_the_ring_v0.md
+- ../docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md
+credit: 'The storyboard and the chain through history: Derald. The rules, keys and SQL were there before; the lab, lesson, tests and source search: Claude (Anthropic, member.ai.claude).'
+proof_state: runtime_observed
+next_gate: A student who did not write it follows it on Windows (run on Linux only, 2026-12-27). Rewrite step 7 when foreign keys are enforced (AIF-184, FK2).

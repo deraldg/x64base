@@ -1,0 +1,17 @@
+id: proof.lesson.the_rules_move_in
+label: x64 tables keep four of the pay program's six checks; one is declared but not enforced, and one is lost
+state: runtime_observed
+source: labtalk/proofs/runs/20261227_the_rules_move_in_cloud.txt
+item_id: labtalk/labs/the_rules_move_in/pay_rules.dts
+return_code: 0
+related:
+- labtalk/labs/the_rules_move_in/first_deck.dts
+- labtalk/labs/the_rules_move_in/test_the_rules.py
+- labtalk/lessons/student/the_rules_move_in_v0.md
+notes: 'Linux cloud container, 2026-12-27 UTC, GnuCOBOL 3.1.2, engine built from the branch of PR 1081: every command in the lesson, and 5 of 5 tests. Of the 11 cards of the first deck the table refuses
+  3, 7 and 11, and lets in card 5 (another soldier''s number) and card 8 (ten times too much). Expected rows come from the paper forms in deck.py. Each rule is broken once and must refuse with its own
+  message, and REPLACE meets the same rules as SQL.
+  Checked red: without the rule on the amount two tests fail, and without the unique key two tests fail.
+  It would be false if a table let in a card with a letter in the amount, February 31 or a repeated form line.
+  KNOWN GAP, tested as it is: a HARD relation in the schema does not stop an unknown soldier (AIF-184, FK2 not built). When that test fails, rewrite step 7.
+  NOT covered: Windows, the SQL server, two people writing at once, and whether anyone learns from the lesson. Lab, tests and runs by Claude (Anthropic, member.ai.claude).'

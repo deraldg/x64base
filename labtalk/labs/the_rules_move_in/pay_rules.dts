@@ -1,0 +1,36 @@
+* pay_rules.dts -- the lesson The Rules Move In.
+* The balanced pay run of The Card That Came Back moves into x64 tables,
+* and four of the checks of the COBOL program move in with it.
+* Run it from DotTalk++, after BATCH IN BALANCE: PAY IT:
+*     DOTSCRIPT <the full path of this file>
+* The tables are made new each time in dottalkpp/data/tmp/pay_history/office,
+* a folder that deck.py new makes and git ignores. Nothing else is written.
+* DOOR starts empty. It has the same fields and the same rules as CHANGES.
+
+SETPATH DBF &_DATA/tmp/pay_history/office
+SETPATH INDEXES &_DATA/tmp/pay_history/office
+SETPATH LMDB &_DATA/tmp/pay_history/office
+
+DDL CREATE DBF X64 &_DATA/tmp/pay_history/office/SOLDIERS.dbf FROM &_DATA/../../labtalk/labs/the_rules_move_in/SOLDIERS.schema.json OVERWRITE WITH RULES SEED CSV &_DATA/projects/cobol/data/pay_soldiers.csv
+DDL CREATE DBF X64 &_DATA/tmp/pay_history/office/FORMS.dbf FROM &_DATA/../../labtalk/labs/the_rules_move_in/FORMS.schema.json OVERWRITE WITH RULES SEED CSV &_DATA/projects/cobol/data/pay_forms.csv
+DDL CREATE DBF X64 &_DATA/tmp/pay_history/office/CHANGES.dbf FROM &_DATA/../../labtalk/labs/the_rules_move_in/CHANGES.schema.json OVERWRITE WITH RULES SEED CSV &_DATA/projects/cobol/data/pay_changes.csv
+DDL CREATE DBF X64 &_DATA/tmp/pay_history/office/DOOR.dbf FROM &_DATA/../../labtalk/labs/the_rules_move_in/CHANGES.schema.json OVERWRITE WITH RULES
+
+SELECT 1
+USE SOLDIERS
+SELECT 2
+USE FORMS
+SELECT 3
+USE CHANGES
+SELECT 4
+USE DOOR
+
+RULE DEFINE PAY_INSTRUCTION ENUM ADDHSG,ADDFOD,ADDTRV,DEDFAM,DEDBND
+RULE DEFINE PAY_AMOUNT MIN 0.01
+RULE BIND CHANGES.INSTR TO PAY_INSTRUCTION REQUIRED ON
+RULE BIND CHANGES.AMOUNT TO PAY_AMOUNT REQUIRED ON
+RULE BIND DOOR.INSTR TO PAY_INSTRUCTION REQUIRED ON
+RULE BIND DOOR.AMOUNT TO PAY_AMOUNT REQUIRED ON
+
+ECHO WHY IS THIS SOLDIER PAID THIS MUCH?
+SQLSEL SELECT s.NAME, s.OLD_PAY, c.FORM, c.LINE, c.INSTR, c.STARTS, c.AMOUNT, s.NEW_PAY FROM SOLDIERS s JOIN CHANGES c ON c.NUMBER = s.NUMBER WHERE s.NAME = 'SPRUCE WALTER' ORDER BY c.LINE
