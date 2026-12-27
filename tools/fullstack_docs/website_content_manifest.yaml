@@ -15,7 +15,7 @@ candidate_feeds:
 generated_at: "2026-12-07"
 spine: simplex_duplex_direction_gates   # S-impl | S-rep | D-man | WO
 site_root: x64base-site/content
-totals: {generated: 9, derived: 65, maintained: 84, maintained_current: 9, reported: 4, static: 20, total: 191, app_routes: 17}
+totals: {generated: 9, derived: 73, maintained: 85, maintained_current: 9, reported: 4, static: 20, total: 200, app_routes: 17}
 publication_check:
   runner: tools/fullstack_docs/website_matrix_check.py
   required_gates:
@@ -259,6 +259,15 @@ classes:
       - {path: docs/labtalk/oregon-rain-forest/people-and-pay, generator: "site:scripts/sync-oregon-rain-forest.mjs", source: "dottalkpp/data/systems/oregon_rain_forest/PEOPLE.md"}
       - {path: docs/labtalk/oregon-rain-forest/books, generator: "site:scripts/sync-oregon-rain-forest.mjs", source: "dottalkpp/data/systems/oregon_rain_forest/BOOKS.md"}
       - {path: docs/labtalk/oregon-rain-forest/names, generator: "site:scripts/sync-oregon-rain-forest.mjs", source: "dottalkpp/data/systems/oregon_rain_forest/SAP_NAMES.md"}
+      # Long Tom Creamery teaching company (2026-12-27), the same way. The hub is maintained.
+      - {path: docs/labtalk/long-tom-creamery/who-got-the-bad-batch, generator: "site:scripts/sync-long-tom-creamery.mjs", source: "labtalk/lessons/student/who_got_the_bad_batch_v0.md"}
+      - {path: docs/labtalk/long-tom-creamery/what-does-whey-cost, generator: "site:scripts/sync-long-tom-creamery.mjs", source: "labtalk/lessons/student/what_does_whey_cost_v0.md"}
+      - {path: docs/labtalk/long-tom-creamery/how-much-should-we-make, generator: "site:scripts/sync-long-tom-creamery.mjs", source: "labtalk/lessons/student/how_much_should_we_make_v0.md"}
+      - {path: docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers, generator: "site:scripts/sync-long-tom-creamery.mjs", source: "labtalk/lessons/student/what_do_we_pay_the_farmers_v0.md"}
+      - {path: docs/labtalk/long-tom-creamery/one-bad-tub, generator: "site:scripts/sync-long-tom-creamery.mjs", source: "dottalkpp/data/systems/long_tom_creamery/RECALL.md"}
+      - {path: docs/labtalk/long-tom-creamery/people-and-pay, generator: "site:scripts/sync-long-tom-creamery.mjs", source: "dottalkpp/data/systems/long_tom_creamery/PEOPLE.md"}
+      - {path: docs/labtalk/long-tom-creamery/books, generator: "site:scripts/sync-long-tom-creamery.mjs", source: "dottalkpp/data/systems/long_tom_creamery/BOOKS.md"}
+      - {path: docs/labtalk/long-tom-creamery/guesses, generator: "site:scripts/sync-long-tom-creamery.mjs", source: "dottalkpp/data/systems/long_tom_creamery/GUESSES.md"}
   maintained:
     direction: S-impl
     rule: "hand-authored; review-gate when the tracked subject changes; excluded from auto-regen"
@@ -328,6 +337,7 @@ classes:
       - docs/labtalk/lms-connectors
       - docs/labtalk/lms-integration-lane
       - docs/labtalk/non-profit-guide
+      - {path: docs/labtalk/long-tom-creamery, source: "dottalkpp/data/systems/long_tom_creamery/README.md"}
       - {path: docs/labtalk/oregon-rain-forest, source: "dottalkpp/data/systems/oregon_rain_forest/README.md"}
       - docs/labtalk/overview
       - docs/labtalk/sdlc
