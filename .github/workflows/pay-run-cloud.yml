@@ -51,9 +51,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y gnucobol3 ninja-build pkg-config liblmdb-dev libsodium-dev nlohmann-json3-dev libsqlite3-dev
+      # EDUCATIONAL, because LEAN, what the preset builds, has no CODASYL command.
       - name: Build DotTalk++ and the SQL server
         run: |
-          cmake --preset core -DDOTTALK_INDEX_MODE=LMDB -DDOTTALK_BUILD_BBSD=OFF -DDOTTALK_SKIP_PACKAGE_INVENTORY=ON
+          cmake --preset core -DDOTTALK_PRODUCT=EDUCATIONAL -DDOTTALK_INDEX_MODE=LMDB -DDOTTALK_BUILD_BBSD=OFF -DDOTTALK_SKIP_PACKAGE_INVENTORY=ON
           cmake --build build/core --target dottalkpp x64base_sqld sqld_test_host --parallel
           echo "DOTTALKPP=$PWD/build/core/src/dottalkpp" >> "$GITHUB_ENV"
           echo "SQLD_TEST_HOST=$PWD/build/core/sqld_test_host" >> "$GITHUB_ENV"
@@ -73,5 +74,6 @@ jobs:
         run: |
           for lab in the_card_that_came_back follow_the_ring the_rules_move_in two_clerks every_dollar_twice a_machine_you_never_see; do
             echo "== $lab"
-            python3 -m unittest discover -s "labtalk/labs/$lab" -p "test_*.py"
+            python3 -m unittest discover -s "labtalk/labs/$lab" -p "test_*.py" || failed="$failed $lab"
           done
+          test -z "$failed" || { echo "FAILED:$failed"; exit 1; }
