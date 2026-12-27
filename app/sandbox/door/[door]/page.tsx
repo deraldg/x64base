@@ -29,6 +29,11 @@ export default async function DoorPage({ params }: { params: Promise<{ door: str
         <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: d.label, href: d.href }]} />
         <h1 className="text-3xl font-semibold tracking-tight">{d.label}</h1>
         <p className="mt-2 text-muted">{d.blurb}</p>
+        {d.mission ? (
+          <p className="mt-3 border-l-2 border-brand pl-3 text-sm italic text-fg">
+            In the site&apos;s own words: {d.mission}
+          </p>
+        ) : null}
         <p className="mt-1 text-xs text-muted">
           {d.shelves.length} {d.shelves.length === 1 ? "shelf" : "shelves"}, {pages} links. Built from the page list.
         </p>

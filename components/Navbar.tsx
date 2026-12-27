@@ -8,7 +8,7 @@ import { Menu, X, ChevronDown } from "lucide-react";
 import { localOnlyNav } from "@/config/nav";
 import siteMap from "@/config/site-map.json";
 
-// SANDBOX: the top menu is the six doors of config/site-map.json plus Search.
+// SANDBOX: the top menu is the doors of config/site-map.json plus Search.
 // The old lists in config/nav.ts are kept, unused here, for the comparison page.
 const primaryNav = [
   ...siteMap.doors.map((d) => ({ label: d.label, href: `/sandbox/door/${d.id}` })),

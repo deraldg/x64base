@@ -25,7 +25,7 @@ import { sampleCompanies } from "@/lib/sample-companies";
 export type MapPage = { href: string; label: string; description?: string; also?: boolean };
 export type MapShelf = { id: string; label: string; pages: MapPage[]; grows?: string };
 export type MapPicture = { src: string; alt: string; kind: string };
-export type MapDoor = { id: string; label: string; blurb: string; href: string; picture?: MapPicture; shelves: MapShelf[] };
+export type MapDoor = { id: string; label: string; blurb: string; mission?: string; href: string; picture?: MapPicture; shelves: MapShelf[] };
 
 type RawPage = { href: string; label?: string; also?: boolean };
 type RawShelf = { id: string; label: string; pages?: RawPage[]; prefix?: string; from?: string };
@@ -108,10 +108,11 @@ let cached: MapDoor[] | null = null;
 
 export function doors(): MapDoor[] {
   if (cached) return cached;
-  cached = (siteMap.doors as { id: string; label: string; blurb: string; picture?: MapPicture; shelves: RawShelf[] }[]).map((d) => ({
+  cached = (siteMap.doors as { id: string; label: string; blurb: string; mission?: string; picture?: MapPicture; shelves: RawShelf[] }[]).map((d) => ({
     id: d.id,
     label: d.label,
     blurb: d.blurb,
+    mission: d.mission,
     picture: d.picture,
     href: `/sandbox/door/${d.id}`,
     shelves: d.shelves.flatMap(expand)
@@ -183,7 +184,7 @@ export function report(): MapReport {
   }
   const isRoute = (href: string) => {
     if (routes.includes(href)) return true;
-    const rel = href.replace(/^\//, "");
+    const rel = href.replace(/^\//, "").split("#")[0];
     return (
       fs.existsSync(path.join(/*turbopackIgnore: true*/ process.cwd(), "app", rel, "page.tsx")) ||
       fs.existsSync(path.join(/*turbopackIgnore: true*/ process.cwd(), "public", rel))
