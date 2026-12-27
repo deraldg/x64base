@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "name": "SOLDIERS",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "description": "One soldier, one record.",
+  "fields": [
+    {"name": "NUMBER", "type": "C", "length": 6, "required": true},
+    {"name": "NAME", "type": "C", "length": 20, "required": true},
+    {"name": "OLD_PAY", "type": "N", "length": 9, "decimals": 2, "required": true},
+    {"name": "NEW_PAY", "type": "N", "length": 9, "decimals": 2, "required": true}
+  ],
+  "keys": [
+    {"name": "UK_SOLDIERS", "fields": ["NUMBER"]}
+  ]
+}

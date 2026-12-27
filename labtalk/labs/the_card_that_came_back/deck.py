@@ -138,7 +138,7 @@ def main(args):
             write(data, MASTER, [n + name.ljust(20) + pay for n, name, pay in SOLDIERS])
             write(data, CARDS, new_deck())
             write(data, "pay_forms.csv", form_totals())
-            (COBOL.parents[1] / "tmp/pay_history").mkdir(parents=True, exist_ok=True)  # pay_handover.dts makes its tables here
+            (COBOL.parents[1] / "tmp/pay_history/office/schemas").mkdir(parents=True, exist_ok=True)  # the hand-over scripts make their tables here
             print(f"{len(new_deck()) - 1} cards and a control card are in {data / CARDS}")
         case ["forms"]:
             for at, (form, line, instruction, number, name, date, amount) in enumerate(FORMS):

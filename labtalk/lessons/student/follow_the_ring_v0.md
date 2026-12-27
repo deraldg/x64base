@@ -179,7 +179,8 @@ kept that idea and call it a link table.
 
 Next stop: tables that carry their own field names, asked with SQL. The script
 `pay_handover.dts` of the first lesson does that with the same pay run, and steps 6 and 7 gave you a
-taste. The question "Why is this soldier paid this much?" must get the same answer there.
+taste. After that, [The Rules Move In](the_rules_move_in_v0.md) moves the checks of the pay program into
+the tables. The question "Why is this soldier paid this much?" must get the same answer at every stop.
 
 ## Questions
 
