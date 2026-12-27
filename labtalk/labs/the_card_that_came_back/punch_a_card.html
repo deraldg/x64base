@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Punch a card</title>
+<style>
+  :root { --ink: #23303a; --form: #eef4ea; --line: #7d9a78; --card: #f3e3bd; --edge: #b89b5e; --hole: #2b2620; --bad: #a12b1f; --ok: #2c6b3a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #dfe4e2; color: var(--ink); font: 16px/1.5 Georgia, serif; }
+  main { max-width: 1120px; margin: auto; }
+  h1 { margin: 0; font-size: 30px; }
+  p { max-width: 70ch; }
+  .form { background: var(--form); border: 2px solid var(--line); padding: 16px 20px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .form h2 { grid-column: 1 / -1; margin: 0; font-size: 18px; letter-spacing: .04em; }
+  label { display: block; min-width: 0; font-size: 13px; border-top: 1px solid var(--line); padding-top: 4px; }
+  label.wide { grid-column: span 2; }
+  input, select { width: 100%; padding: 6px; font: 18px "Courier New", monospace; background: #fff; color: var(--ink); border: 1px solid var(--line); text-transform: uppercase; }
+  :is(input, select, button):focus-visible { outline: 3px solid #2a6fb0; outline-offset: 1px; }
+  .actions { margin: 16px 0; display: flex; flex-wrap: wrap; gap: 10px; }
+  button { font: 16px Georgia, serif; padding: 8px 14px; border: 1px solid var(--ink); background: #fff; color: var(--ink); cursor: pointer; }
+  .scroll { overflow-x: auto; }
+  svg { display: block; width: 100%; min-width: 860px; }
+  svg text { font-family: "Courier New", monospace; }
+  table { border-collapse: collapse; margin-top: 16px; background: #fff; }
+  th, td { border: 1px solid #b9c2c0; padding: 4px 10px; text-align: left; }
+  td.code { font-family: "Courier New", monospace; white-space: pre; }
+  #verdict { font-weight: bold; min-height: 1.5em; }
+  #verdict.bad { color: var(--bad); }
+  #verdict.ok { color: var(--ok); }
+  @media (max-width: 760px) { .form { grid-template-columns: 1fr 1fr; } }
+  @media print { body { background: #fff; padding: 0; } .actions { display: none; } svg { min-width: 0; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Punch a card</h1>
+<p>Fill in the form. Each box goes to its own columns on the card. The form, the soldiers and the card layout are made up for this lesson. They are not the Army's.</p>
+
+<form class="form" id="form" autocomplete="off">
+  <h2>PAY CHANGE (practice form)</h2>
+  <label>Form number<input id="FORM" maxlength="6" value="000208"></label>
+  <label>Soldier number<input id="NUMBER" maxlength="6" value="100719"></label>
+  <label class="wide">Name, last name first<input id="NAME" maxlength="20" value="JUNIPER CARL"></label>
+  <label class="wide">Pay item<select id="ITEM"><option value="HA">HA housing, added</option><option value="FA" selected>FA food, added</option><option value="AL">AL allotment, taken out</option><option value="SB">SB savings bond, taken out</option></select></label>
+  <label>Start date, YYMMDD<input id="DATE" maxlength="6" value="830301"></label>
+  <label class="wide">Amount in cents, 7 digits<input id="AMOUNT" maxlength="7" value="0007500"></label>
+</form>
+
+<div class="actions">
+  <button type="button" id="slip">Slip the amount one column left</button>
+  <button type="button" id="ooh">Type letter O for the last zero</button>
+  <button type="button" id="again">Start again</button>
+  <button type="button" onclick="print()">Print</button>
+</div>
+
+<div class="scroll" id="card"></div>
+<p id="verdict" role="status"></p>
+<table><thead><tr><th>Field</th><th>Columns</th><th>What the machine reads</th></tr></thead><tbody id="fields"></tbody></table>
+</main>
+<script>
+// The same layout and code as deck.py; test_the_card.py compares the two.
+const FIELDS = [["TYPE", 1, 2], ["NUMBER", 3, 8], ["NAME", 9, 28], ["ITEM", 29, 30], ["DATE", 31, 36], ["AMOUNT", 37, 43], ["FORM", 75, 80]];
+const ROWS = ["12", "11", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
+function holes(ch) {
+  if (ch === " ") return [];
+  if (ch >= "0" && ch <= "9") return [ch];
+  if (ch >= "A" && ch <= "I") return ["12", String(ch.charCodeAt(0) - 64)];
+  if (ch >= "J" && ch <= "R") return ["11", String(ch.charCodeAt(0) - 73)];
+  if (ch >= "S" && ch <= "Z") return ["0", String(ch.charCodeAt(0) - 81)];
+  return null;
+}
+
+function punch(values) {
+  const card = Array(80).fill(" ");
+  for (const [field, first, last] of FIELDS) {
+    const text = (values[field] || "").toUpperCase().padEnd(last - first + 1).slice(0, last - first + 1);
+    for (let i = 0; i < text.length; i++) card[first - 1 + i] = text[i];
+  }
+  return card.join("");
+}
+
+// What the edit rules can see on one card alone. The pay program also has the master file.
+function edit(card) {
+  const get = name => { const [, a, b] = FIELDS.find(f => f[0] === name); return card.slice(a - 1, b); };
+  const wrong = [...card].find(ch => holes(ch) === null);
+  if (wrong) return `The keypunch in this lesson has no key for "${wrong}".`;
+  const date = get("DATE"), year = +date.slice(0, 2), month = +date.slice(2, 4), day = +date.slice(4);
+  const days = [31, month === 2 && year > 0 && year % 4 === 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (!/^\d{6}$/.test(date) || month < 1 || month > 12 || day < 1 || day > days[month - 1]) return "REJECT  R5 NO SUCH DATE";
+  if (!/^\d{7}$/.test(get("AMOUNT"))) return "REJECT  R6 AMOUNT IS NOT A NUMBER";
+  return "";
+}
+
+if (typeof document !== "undefined") {
+  const at = id => document.getElementById(id);
+  const inputs = ["FORM", "NUMBER", "NAME", "ITEM", "DATE", "AMOUNT"];
+  const W = 13, LEFT = 24, TOP = 40, H = 27;
+
+  const draw = () => {
+    const values = { TYPE: "P1" };
+    for (const id of inputs) values[id] = at(id).value;
+    const card = punch(values);
+    let s = `<path d="M34 2H1078V362H2V34Z" fill="var(--card)" stroke="var(--edge)" stroke-width="2"/>`;
+    for (const [name, a, b] of FIELDS) {
+      const x = LEFT + (a - 1) * W, w = (b - a + 1) * W;
+      s += `<rect x="${x}" y="${TOP - 12}" width="${w}" height="${12 * H + 6}" fill="#fff" opacity=".35"/>`;
+    }
+    [...card].forEach((ch, i) => {
+      const x = LEFT + i * W, punched = holes(ch) || [];
+      if (ch !== " ") {
+        const shown = ch === "&" ? "&amp;" : ch === "<" ? "&lt;" : ch;
+        s += `<text x="${x + W / 2}" y="22" text-anchor="middle" font-size="15" font-weight="bold" fill="var(--ink)">${shown}</text>`;
+      }
+      ROWS.forEach((row, r) => {
+        const y = TOP + r * H;
+        if (punched.includes(row)) s += `<rect class="hole" x="${x + 3}" y="${y - 9}" width="7" height="19" fill="var(--hole)"/>`;
+        else if (r > 1) s += `<text x="${x + W / 2}" y="${y + 4}" text-anchor="middle" font-size="11" fill="var(--edge)">${row}</text>`;
+      });
+    });
+    const heard = card.trimEnd().replace(/ +/g, " ").replace(/[&<>"]/g, "");
+    at("card").innerHTML = `<svg viewBox="0 0 1080 364" role="img" aria-label="Punched card: ${heard}">${s}</svg>`;
+    const problem = edit(card), amount = card.slice(36, 43);
+    at("verdict").textContent = problem || `This card passes the date and amount rules. The machine reads ${(+amount / 100).toFixed(2)}. Is that what the clerk meant?`;
+    at("verdict").className = problem ? "bad" : "ok";
+    at("fields").replaceChildren(...FIELDS.map(([name, a, b]) => {
+      const row = document.createElement("tr");
+      [name, `${a}-${b}`, card.slice(a - 1, b)].forEach((text, i) => { const cell = document.createElement("td"); cell.textContent = text; if (i === 2) cell.className = "code"; row.append(cell); });
+      return row;
+    }));
+  };
+  at("form").addEventListener("input", draw);
+  at("form").addEventListener("submit", e => e.preventDefault());
+  at("slip").addEventListener("click", () => { at("AMOUNT").value = (at("AMOUNT").value + "0").slice(-7); draw(); });
+  at("ooh").addEventListener("click", () => { at("AMOUNT").value = at("AMOUNT").value.replace(/0([^0]*)$/, "O$1"); draw(); });
+  at("again").addEventListener("click", () => { at("form").reset(); draw(); });
+  draw();
+}
+</script>
+</body>
+</html>

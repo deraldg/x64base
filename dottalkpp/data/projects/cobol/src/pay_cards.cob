@@ -1,0 +1,272 @@
+*> pay_cards.cob -- the overnight pay run for the lesson The Card That Came Back.
+*>
+*> A SIMULATION. The card layout, the soldiers and the money are made up. This
+*> is not the Army's program, and no source says which language that was in.
+*>
+*> Free format (COBOL BUILD calls cobc -x -free). Run it with
+*>     COBOL TEST pay_cards.cob
+*> after `deck.py new` has written the two files below. COBOL RUN starts a
+*> program in projects/cobol/bin, so ../data is projects/cobol/data.
+*>
+*> A batch in balance is handed on to the next database as two CSV files,
+*> which pay_handover.dts loads. A held batch hands on the headings and no
+*> rows, so that an older good run can never be taken for this one.
+IDENTIFICATION DIVISION.
+PROGRAM-ID. PAY-CARDS.
+
+ENVIRONMENT DIVISION.
+INPUT-OUTPUT SECTION.
+FILE-CONTROL.
+    SELECT MASTER-FILE ASSIGN TO "../data/pay_master.dat"
+        ORGANIZATION IS LINE SEQUENTIAL.
+    SELECT CARD-FILE ASSIGN TO "../data/pay_cards.dat"
+        ORGANIZATION IS LINE SEQUENTIAL.
+    SELECT SOLDIERS-OUT ASSIGN TO "../data/pay_soldiers.csv"
+        ORGANIZATION IS LINE SEQUENTIAL.
+    SELECT CHANGES-OUT ASSIGN TO "../data/pay_changes.csv"
+        ORGANIZATION IS LINE SEQUENTIAL.
+
+DATA DIVISION.
+FILE SECTION.
+FD  MASTER-FILE.
+01  MASTER-REC.
+    05 MASTER-NUMBER    PIC X(6).
+    05 MASTER-NAME      PIC X(20).
+    05 MASTER-PAY       PIC 9(5)V99.
+
+FD  CARD-FILE.
+01  PAY-CARD.                          *> 80 columns, like the card
+    05 CARD-TYPE        PIC X(2).      *>  1-2   P1 = pay change, CT = control
+    05 CARD-NUMBER      PIC X(6).      *>  3-8   soldier number
+    05 CARD-NAME        PIC X(20).     *>  9-28
+    05 CARD-ITEM        PIC X(2).      *> 29-30  HA FA AL SB
+    05 CARD-DATE.                      *> 31-36  YYMMDD
+       10 CARD-YY       PIC 99.
+       10 CARD-MM       PIC 99.
+       10 CARD-DD       PIC 99.
+    05 CARD-AMOUNT      PIC 9(5)V99.   *> 37-43  no decimal point is punched
+    05 FILLER           PIC X(31).     *> 44-74  blank
+    05 CARD-FORM        PIC X(6).      *> 75-80  number of the paper form
+01  CONTROL-CARD.
+    05 FILLER           PIC X(2).
+    05 CONTROL-COUNT    PIC 9(4).
+    05 CONTROL-TOTAL    PIC 9(7)V99.
+    05 FILLER           PIC X(65).
+
+FD  SOLDIERS-OUT.
+01  SOLDIER-LINE        PIC X(80).
+FD  CHANGES-OUT.
+01  CHANGE-LINE         PIC X(80).
+
+WORKING-STORAGE SECTION.
+01  SOLDIERS.
+    05 SOLDIER OCCURS 50 TIMES INDEXED BY S.
+       10 S-NUMBER      PIC X(6).
+       10 S-NAME        PIC X(20).
+       10 S-OLD-PAY     PIC S9(5)V99.
+       10 S-PAY         PIC S9(5)V99.
+01  PAID-CARDS.
+    05 PAID-CARD OCCURS 200 TIMES INDEXED BY F.
+       10 PAID-FORM     PIC X(6).
+       10 PAID-NUMBER   PIC X(6).
+       10 PAID-ITEM     PIC X(2).
+       10 PAID-DATE     PIC X(6).
+       10 PAID-AMOUNT   PIC 9(5)V99.
+01  SOLDIER-COUNT       PIC 9(4) VALUE 0.
+01  CARDS-READ          PIC 9(4) VALUE 0.
+01  CARDS-PAID          PIC 9(4) VALUE 0.
+01  CARDS-REJECTED      PIC 9(4) VALUE 0.
+01  EXPECTED-COUNT      PIC 9(4) VALUE 0.
+01  EXPECTED-TOTAL      PIC 9(7)V99 VALUE 0.
+01  PUNCHED-TOTAL       PIC 9(7)V99 VALUE 0.
+01  DIFFERENCE          PIC S9(7)V99 VALUE 0.
+01  END-OF-MASTER       PIC X VALUE "N".
+01  END-OF-CARDS        PIC X VALUE "N".
+01  CONTROL-SEEN        PIC X VALUE "N".
+01  IN-BALANCE          PIC X VALUE "N".
+01  REASON              PIC X(34).
+01  LAST-DAY            PIC 99.
+01  MONTH-DAYS          PIC X(24) VALUE "312831303130313130313031".
+01  FILLER REDEFINES MONTH-DAYS.
+    05 DAYS-IN          PIC 99 OCCURS 12 TIMES.
+01  SHOW-OLD            PIC ZZ,ZZ9.99-.
+01  SHOW-NEW            PIC ZZ,ZZ9.99-.
+01  SHOW-MONEY          PIC Z,ZZZ,ZZ9.99-.
+01  SHOW-COUNT          PIC ZZZ9.
+01  CSV-OLD             PIC -(5)9.99.
+01  CSV-NEW             PIC -(5)9.99.
+
+PROCEDURE DIVISION.
+MAIN-RUN.
+    DISPLAY "PAY RUN   (SIMULATION, MADE-UP SOLDIERS)"
+    PERFORM LOAD-MASTER
+    OPEN INPUT CARD-FILE
+    PERFORM UNTIL END-OF-CARDS = "Y"
+        READ CARD-FILE
+            AT END MOVE "Y" TO END-OF-CARDS
+            NOT AT END PERFORM ONE-CARD
+        END-READ
+    END-PERFORM
+    CLOSE CARD-FILE
+    PERFORM BALANCE-THE-BATCH
+    PERFORM HAND-IT-ON
+    STOP RUN.
+
+LOAD-MASTER.
+    OPEN INPUT MASTER-FILE
+    PERFORM UNTIL END-OF-MASTER = "Y"
+        READ MASTER-FILE
+            AT END MOVE "Y" TO END-OF-MASTER
+            NOT AT END
+                ADD 1 TO SOLDIER-COUNT
+                MOVE MASTER-NUMBER TO S-NUMBER(SOLDIER-COUNT)
+                MOVE MASTER-NAME   TO S-NAME(SOLDIER-COUNT)
+                MOVE MASTER-PAY    TO S-PAY(SOLDIER-COUNT)
+                                      S-OLD-PAY(SOLDIER-COUNT)
+        END-READ
+    END-PERFORM
+    CLOSE MASTER-FILE.
+
+ONE-CARD.
+    IF CARD-TYPE = "CT"
+        MOVE "Y"           TO CONTROL-SEEN
+        MOVE CONTROL-COUNT TO EXPECTED-COUNT
+        MOVE CONTROL-TOTAL TO EXPECTED-TOTAL
+    ELSE
+        ADD 1 TO CARDS-READ
+        IF CARD-AMOUNT IS NUMERIC
+            ADD CARD-AMOUNT TO PUNCHED-TOTAL
+        END-IF
+        MOVE SPACES TO REASON
+        PERFORM EDIT-THE-CARD
+        MOVE CARDS-READ TO SHOW-COUNT
+        IF REASON = SPACES
+            PERFORM PAY-THE-CARD
+        ELSE
+            ADD 1 TO CARDS-REJECTED
+            DISPLAY "CARD " SHOW-COUNT "  FORM " CARD-FORM "  "
+                    CARD-NAME " REJECT  " REASON
+        END-IF
+    END-IF.
+
+*> The first rule that fails is the reason that goes back with the card.
+EDIT-THE-CARD.
+    SET S TO 1
+    SEARCH SOLDIER
+        AT END MOVE "R2 NUMBER NOT ON THE MASTER FILE" TO REASON
+        WHEN S-NUMBER(S) = CARD-NUMBER CONTINUE
+    END-SEARCH
+    IF REASON = SPACES AND S-NAME(S) NOT = CARD-NAME
+        MOVE "R3 NAME DOES NOT MATCH THE NUMBER" TO REASON
+    END-IF
+    IF CARD-TYPE NOT = "P1"
+        MOVE "R1 UNKNOWN CARD TYPE" TO REASON
+    END-IF
+    IF REASON = SPACES AND CARD-ITEM NOT = "HA" AND "FA" AND "AL" AND "SB"
+        MOVE "R4 UNKNOWN PAY ITEM" TO REASON
+    END-IF
+    IF REASON = SPACES
+        PERFORM CHECK-THE-DATE
+    END-IF
+    IF REASON = SPACES AND CARD-AMOUNT IS NOT NUMERIC
+        MOVE "R6 AMOUNT IS NOT A NUMBER" TO REASON
+    END-IF
+    IF REASON = SPACES
+        SET F TO 1
+        PERFORM UNTIL F > CARDS-PAID
+            IF PAID-FORM(F) = CARD-FORM
+                MOVE "R7 THIS FORM IS ALREADY PAID" TO REASON
+            END-IF
+            SET F UP BY 1
+        END-PERFORM
+    END-IF.
+
+CHECK-THE-DATE.
+    MOVE "R5 NO SUCH DATE" TO REASON
+    IF CARD-DATE IS NUMERIC AND CARD-MM > 0 AND CARD-MM < 13
+        MOVE DAYS-IN(CARD-MM) TO LAST-DAY
+        *> The card has two digits for the year. This program takes 19YY, and
+        *> 1900 was not a leap year.
+        IF CARD-MM = 2 AND CARD-YY > 0 AND FUNCTION MOD(CARD-YY 4) = 0
+            MOVE 29 TO LAST-DAY
+        END-IF
+        IF CARD-DD > 0 AND CARD-DD NOT > LAST-DAY
+            MOVE SPACES TO REASON
+        END-IF
+    END-IF.
+
+PAY-THE-CARD.
+    ADD 1 TO CARDS-PAID
+    MOVE CARD-FORM   TO PAID-FORM(CARDS-PAID)
+    MOVE CARD-NUMBER TO PAID-NUMBER(CARDS-PAID)
+    MOVE CARD-ITEM   TO PAID-ITEM(CARDS-PAID)
+    MOVE CARD-DATE   TO PAID-DATE(CARDS-PAID)
+    MOVE CARD-AMOUNT TO PAID-AMOUNT(CARDS-PAID)
+    MOVE S-PAY(S) TO SHOW-OLD
+    IF CARD-ITEM = "HA" OR "FA"
+        ADD CARD-AMOUNT TO S-PAY(S)
+    ELSE
+        SUBTRACT CARD-AMOUNT FROM S-PAY(S)
+    END-IF
+    MOVE S-PAY(S) TO SHOW-NEW
+    DISPLAY "CARD " SHOW-COUNT "  FORM " CARD-FORM "  " CARD-NAME
+            " " CARD-ITEM "  PAY " SHOW-OLD " NOW " SHOW-NEW.
+
+BALANCE-THE-BATCH.
+    MOVE CARDS-READ TO SHOW-COUNT
+    DISPLAY " "
+    DISPLAY "CARDS READ       " SHOW-COUNT
+    MOVE CARDS-PAID TO SHOW-COUNT
+    DISPLAY "CARDS ACCEPTED   " SHOW-COUNT
+    MOVE CARDS-REJECTED TO SHOW-COUNT
+    DISPLAY "CARDS REJECTED   " SHOW-COUNT
+    MOVE EXPECTED-COUNT TO SHOW-COUNT
+    DISPLAY "FORMS IN BATCH   " SHOW-COUNT
+    MOVE EXPECTED-TOTAL TO SHOW-MONEY
+    DISPLAY "TOTAL OF FORMS   " SHOW-MONEY
+    MOVE PUNCHED-TOTAL TO SHOW-MONEY
+    DISPLAY "TOTAL OF CARDS   " SHOW-MONEY
+    SUBTRACT EXPECTED-TOTAL FROM PUNCHED-TOTAL GIVING DIFFERENCE
+    MOVE DIFFERENCE TO SHOW-MONEY
+    DISPLAY "DIFFERENCE       " SHOW-MONEY
+    EVALUATE TRUE
+        WHEN CONTROL-SEEN = "N"
+            DISPLAY "HOLD THE BATCH: NO CONTROL CARD"
+        WHEN CARDS-REJECTED > 0
+            DISPLAY "HOLD THE BATCH: CORRECT THE REJECTS AND RUN AGAIN"
+        WHEN CARDS-READ NOT = EXPECTED-COUNT OR DIFFERENCE NOT = 0
+            DISPLAY "HOLD THE BATCH: CARDS AND FORMS DO NOT AGREE"
+        WHEN OTHER
+            MOVE "Y" TO IN-BALANCE
+            DISPLAY "BATCH IN BALANCE: PAY IT"
+    END-EVALUATE.
+
+*> The card had room for two digits of the year. The next database wants
+*> four, so the century this program assumed is written down here.
+HAND-IT-ON.
+    OPEN OUTPUT SOLDIERS-OUT CHANGES-OUT
+    MOVE "NUMBER,NAME,OLD_PAY,NEW_PAY" TO SOLDIER-LINE
+    WRITE SOLDIER-LINE
+    MOVE "FORM,NUMBER,ITEM,STARTS,AMOUNT" TO CHANGE-LINE
+    WRITE CHANGE-LINE
+    IF IN-BALANCE = "Y"
+        PERFORM VARYING S FROM 1 BY 1 UNTIL S > SOLDIER-COUNT
+            MOVE S-OLD-PAY(S) TO CSV-OLD
+            MOVE S-PAY(S)     TO CSV-NEW
+            MOVE SPACES TO SOLDIER-LINE
+            STRING S-NUMBER(S) "," FUNCTION TRIM(S-NAME(S)) ","
+                   FUNCTION TRIM(CSV-OLD) "," FUNCTION TRIM(CSV-NEW)
+                DELIMITED BY SIZE INTO SOLDIER-LINE
+            WRITE SOLDIER-LINE
+        END-PERFORM
+        PERFORM VARYING F FROM 1 BY 1 UNTIL F > CARDS-PAID
+            MOVE PAID-AMOUNT(F) TO CSV-NEW
+            MOVE SPACES TO CHANGE-LINE
+            STRING PAID-FORM(F) "," PAID-NUMBER(F) "," PAID-ITEM(F)
+                   ",19" PAID-DATE(F) "," FUNCTION TRIM(CSV-NEW)
+                DELIMITED BY SIZE INTO CHANGE-LINE
+            WRITE CHANGE-LINE
+        END-PERFORM
+        DISPLAY "HANDED ON: pay_soldiers.csv AND pay_changes.csv"
+    END-IF
+    CLOSE SOLDIERS-OUT CHANGES-OUT.

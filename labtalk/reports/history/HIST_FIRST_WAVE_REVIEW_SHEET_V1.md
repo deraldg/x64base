@@ -85,6 +85,11 @@ Mostly public history, so outside sources can cover it. Three points are yours.
 - **HIST-020:** JUMPS's full name and its 1971 rollout. The chat notes cite a
   1972 Army War College case study, but that study has not been read or
   attached. Someone must find it.
+  **Found 2026-12-27** by Claude (Anthropic): J. Claud Wallace Jr., 8 March 1972,
+  <https://apps.dtic.mil/sti/pdfs/AD0764799.pdf>, read in part. It gives the
+  rollout as July to December 1971 and the first center's computers as UNIVAC
+  494s, with tape. It names no IBM machine and no COBOL, so the guess in
+  question 9 has no support for 1971. The years 1983 to 1985 are still open.
 - **HIST-030:** what a CODASYL set is, and the owner/member rule. Textbooks and
   the CODASYL reports cover this.
 - **HIST-040:** release dates and product history for dBASE, Clipper, FoxPro,

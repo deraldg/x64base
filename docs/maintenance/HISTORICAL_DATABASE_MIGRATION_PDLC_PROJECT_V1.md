@@ -24,6 +24,36 @@ This is an educational migration project, not a claim that x64base implements
 every historical storage engine or that the JUMPS/CODASYL cases reproduce the
 original production systems.
 
+## Through history: the storyboard as one chain
+
+Owner direction, 2026-12-27 (UTC), on the seven boards of the systems storyboard:
+
+> we are going to integrate each historical database with the next in evolution,
+> whereby all of the examples in this study share information with each other
+> "THROUGH HISTORY".
+
+> All the way to the cloud
+
+So a board is not finished when its example runs. It must take in the data of
+the board before it and hand its own on. The working rules below are Claude's
+draft for owner review:
+
+1. **Hand over in the form of the time.** Cards, a fixed-length file, a table, SQL.
+2. **Only a balanced batch crosses.** Count and total are checked on both sides.
+3. **Keep one key all the way.** Every record can be followed back to its paper form.
+4. **Say what changed.** Each hop lists what it gained, lost or had to assume.
+5. **Ask the same question at every stop.** "Why is this soldier paid this much?"
+   must get the same answer from the card deck and from the cloud.
+
+| Hop | State |
+|---|---|
+| Paper form -> punch card -> COBOL pay run | runs: lesson The Card That Came Back |
+| COBOL pay run -> dBASE tables, asked with SQL | runs: `pay_handover.dts` in the same lab |
+| Pay run -> CODASYL sets (a soldier owns pay changes) | planned: the `CODASYL` command knows only its built-in worlds |
+| dBASE -> x64 tables and the SQL server | planned |
+| Tables -> ERP company | planned |
+| ERP -> cloud -> AI that must show its evidence | planned; no cloud target is chosen |
+
 ## Scope
 
 ### In scope

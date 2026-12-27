@@ -160,3 +160,10 @@ concepts:
   - id: concept.business.fair_price
     label: A Fair Price, and Who Pays It
     edref: MODEL
+  # Taught on a made-up Army pay run. See lessons/student/the_card_that_came_back_v0.md
+  - id: concept.data.edit_and_reject
+    label: Batch, Edit and Reject
+    edref: MODEL
+  - id: concept.data.control_total
+    label: Control Total
+    edref: MODEL

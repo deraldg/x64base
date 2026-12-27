@@ -1,0 +1,241 @@
+The lesson The Card That Came Back, every command in it.
+Linux cloud container, Python 3.13.18, cobc (GnuCOBOL) 3.1.2.0, 2026-12-27 UTC, engine built from development c94279b, branch claude/jumps-cards-lab. Run by Claude (Anthropic, member.ai.claude).
+Start-up lines and a compiler warning about _FORTIFY_SOURCE are left out; the clone's folder is shown as <project>.
+
+$ python deck.py new
+11 cards and a control card are in <project>/dottalkpp/data/projects/cobol/data/pay_cards.dat
+return code 0
+
+$ python deck.py forms
+FORM    NUMBER  NAME                  ITEM  DATE        AMOUNT
+000201  100417  ALDER JUNE            HA    830301    125.00
+000202  100428  BIRCH TOMAS           SB    830301     25.00
+000203  100533  DOUGLAS AMOS          FA    830301     90.00
+000204  100561  ELM VIOLA             AL    830315     50.00
+000205  100482  CEDAR RUTH            HA    830301    140.00
+000206  100608  FIR WALTER            SB    830401     50.00
+000207  100672  HAZEL IONE            HA    830213    130.00
+000208  100719  JUNIPER CARL          FA    830301     75.00
+000209  100417  ALDER JUNE            AL    830401    100.00
+000210  100608  FIR WALTER            HA    830315    160.00
+10 forms, total 945.00
+return code 0
+
+. COBOL TEST pay_cards.cob
+. COBOL BUILD: <project>/dottalkpp/data/projects/cobol/src/pay_cards.cob
+COBOL BUILD: created <project>/dottalkpp/data/projects/cobol/bin/pay_cards
+PAY RUN   (SIMULATION, MADE-UP SOLDIERS)
+CARD    1  FORM 000201  ALDER JUNE           HA  PAY    612.00  NOW    737.00
+CARD    2  FORM 000202  BIRCH TOMAS          SB  PAY    684.50  NOW    659.50
+CARD    3  FORM 000203  DOUGLAS AMOS         REJECT  R6 AMOUNT IS NOT A NUMBER
+CARD    4  FORM 000204  ELM VIOLA            AL  PAY    612.00  NOW    562.00
+CARD    5  FORM 000205  CEDAR RUTH           REJECT  R3 NAME DOES NOT MATCH THE NUMBER
+CARD    6  FORM 000206  FIR WALTER           SB  PAY    913.00  NOW    863.00
+CARD    7  FORM 000207  HAZEL IONE           REJECT  R5 NO SUCH DATE
+CARD    8  FORM 000208  JUNIPER CARL         FA  PAY    821.00  NOW  1,571.00
+CARD    9  FORM 000209  ALDER JUNE           AL  PAY    737.00  NOW    637.00
+CARD   10  FORM 000210  FIR WALTER           HA  PAY    863.00  NOW  1,023.00
+CARD   11  FORM 000202  BIRCH TOMAS          REJECT  R7 THIS FORM IS ALREADY PAID
+
+CARDS READ         11
+CARDS ACCEPTED      7
+CARDS REJECTED      4
+FORMS IN BATCH     10
+TOTAL OF FORMS         945.00
+TOTAL OF CARDS       1,555.00
+DIFFERENCE             610.00
+HOLD THE BATCH: CORRECT THE REJECTS AND RUN AGAIN
+COBOL RUN: exit code 0
+return code 0
+
+$ python deck.py show 3
+      P1100533DOUGLAS AMOS        FA83030100090O0                               000203
+  12  ........#..#.#..#...........##..................................................
+  11  #........#..#....##......................#......................................
+   0  ...##.....#...#....#............#.#.###.#.#...............................###.#.
+   1  .##..........#..#............#.....#............................................
+   2  ..............#....#.........................................................#..
+   3  ......##....#..................#.#.............................................#
+   4  ........#.#......#..............................................................
+   5  .....#..........................................................................
+   6  .........#........#.........#............#......................................
+   7  #..........#....................................................................
+   8  ..............................#.................................................
+   9  .......................................#........................................
+               1         2         3         4         5         6         7         8
+      12345678901234567890123456789012345678901234567890123456789012345678901234567890
+  TYPE    columns  1-2   P1
+  NUMBER  columns  3-8   100533
+  NAME    columns  9-28  DOUGLAS AMOS
+  ITEM    columns 29-30  FA
+  DATE    columns 31-36  830301
+  AMOUNT  columns 37-43  00090O0
+  FORM    columns 75-80  000203
+return code 0
+
+$ python deck.py rekey 3 AMOUNT 0009000
+card 3 AMOUNT: was 00090O0, now 0009000
+return code 0
+
+$ python deck.py rekey 5 NUMBER 100482
+card 5 NUMBER: was 100428, now 100482
+return code 0
+
+$ python deck.py rekey 7 DATE 830213
+card 7 DATE: was 830231, now 830213
+return code 0
+
+$ python deck.py pull 11
+pulled the card for form 000202; 10 cards left
+return code 0
+
+. COBOL TEST pay_cards.cob
+. COBOL BUILD: <project>/dottalkpp/data/projects/cobol/src/pay_cards.cob
+COBOL BUILD: created <project>/dottalkpp/data/projects/cobol/bin/pay_cards
+PAY RUN   (SIMULATION, MADE-UP SOLDIERS)
+CARD    1  FORM 000201  ALDER JUNE           HA  PAY    612.00  NOW    737.00
+CARD    2  FORM 000202  BIRCH TOMAS          SB  PAY    684.50  NOW    659.50
+CARD    3  FORM 000203  DOUGLAS AMOS         FA  PAY    749.00  NOW    839.00
+CARD    4  FORM 000204  ELM VIOLA            AL  PAY    612.00  NOW    562.00
+CARD    5  FORM 000205  CEDAR RUTH           HA  PAY    684.50  NOW    824.50
+CARD    6  FORM 000206  FIR WALTER           SB  PAY    913.00  NOW    863.00
+CARD    7  FORM 000207  HAZEL IONE           HA  PAY    749.00  NOW    879.00
+CARD    8  FORM 000208  JUNIPER CARL         FA  PAY    821.00  NOW  1,571.00
+CARD    9  FORM 000209  ALDER JUNE           AL  PAY    737.00  NOW    637.00
+CARD   10  FORM 000210  FIR WALTER           HA  PAY    863.00  NOW  1,023.00
+
+CARDS READ         10
+CARDS ACCEPTED     10
+CARDS REJECTED      0
+FORMS IN BATCH     10
+TOTAL OF FORMS         945.00
+TOTAL OF CARDS       1,620.00
+DIFFERENCE             675.00
+HOLD THE BATCH: CARDS AND FORMS DO NOT AGREE
+COBOL RUN: exit code 0
+return code 0
+
+. DOTSCRIPT <project>/labtalk/labs/the_card_that_came_back/pay_handover.dts
+. DOTSCRIPT: running <project>/labtalk/labs/the_card_that_came_back/pay_handover.dts
+SETPATH: DBF = <project>/dottalkpp/data/tmp/pay_history
+Selected area 1.
+Current area: 1
+Created <project>/dottalkpp/data/tmp/pay_history/SOLDIERS.dbf [MSDOS/DBASE]
+Opened <project>/dottalkpp/data/tmp/pay_history/SOLDIERS.dbf with 0 records.
+Imported 0 records from <project>/dottalkpp/data/projects/cobol/data/pay_soldiers.csv
+Selected area 2.
+Current area: 2
+Created <project>/dottalkpp/data/tmp/pay_history/CHANGES.dbf [MSDOS/DBASE]
+Opened <project>/dottalkpp/data/tmp/pay_history/CHANGES.dbf with 0 records.
+Imported 0 records from <project>/dottalkpp/data/projects/cobol/data/pay_changes.csv
+; H1 TEN CARDS AND THE TOTAL OF THE FORMS
+SQLSEL: aggregation produced 1 group row(s) from 0 source row(s).
+CARDS | TOTAL
+0 | .NULL.
+1 row(s) selected.
+; H2 WHY IS THIS SOLDIER PAID THIS MUCH?
+SQLSEL: INNER JOIN read transaction -- table fence (CHANGES -> SOLDIERS).
+SQLSEL: INNER JOIN access path -- nested-loop scan (outer=0 row(s), inner=0 row(s)).
+SQLSEL: WHERE pushdown -- s: 0 of 0 row(s) kept before the inner side was read (1 condition(s)); the full WHERE still decides every joined row.
+s.NAME | s.OLD_PAY | c.FORM | c.ITEM | c.STARTS | c.AMOUNT | s.NEW_PAY
+0 row(s) selected.
+; H3 PAY BEFORE AND AFTER, ALL SOLDIERS
+SQLSEL: aggregation produced 1 group row(s) from 0 source row(s).
+BEFORE | AFTER
+.NULL. | .NULL.
+1 row(s) selected.
+; H4 ADDED AND TAKEN OUT, BY PAY ITEM
+SQLSEL: aggregate ORDER BY ITEM ASC -- materialized sort over 0 group(s).
+SQLSEL: aggregation produced 0 group row(s) from 0 source row(s).
+ITEM | TOTAL
+0 row(s) selected.
+return code 0
+
+$ python deck.py rekey 8 AMOUNT 0007500
+card 8 AMOUNT: was 0075000, now 0007500
+return code 0
+
+. COBOL TEST pay_cards.cob
+. COBOL BUILD: <project>/dottalkpp/data/projects/cobol/src/pay_cards.cob
+COBOL BUILD: created <project>/dottalkpp/data/projects/cobol/bin/pay_cards
+PAY RUN   (SIMULATION, MADE-UP SOLDIERS)
+CARD    1  FORM 000201  ALDER JUNE           HA  PAY    612.00  NOW    737.00
+CARD    2  FORM 000202  BIRCH TOMAS          SB  PAY    684.50  NOW    659.50
+CARD    3  FORM 000203  DOUGLAS AMOS         FA  PAY    749.00  NOW    839.00
+CARD    4  FORM 000204  ELM VIOLA            AL  PAY    612.00  NOW    562.00
+CARD    5  FORM 000205  CEDAR RUTH           HA  PAY    684.50  NOW    824.50
+CARD    6  FORM 000206  FIR WALTER           SB  PAY    913.00  NOW    863.00
+CARD    7  FORM 000207  HAZEL IONE           HA  PAY    749.00  NOW    879.00
+CARD    8  FORM 000208  JUNIPER CARL         FA  PAY    821.00  NOW    896.00
+CARD    9  FORM 000209  ALDER JUNE           AL  PAY    737.00  NOW    637.00
+CARD   10  FORM 000210  FIR WALTER           HA  PAY    863.00  NOW  1,023.00
+
+CARDS READ         10
+CARDS ACCEPTED     10
+CARDS REJECTED      0
+FORMS IN BATCH     10
+TOTAL OF FORMS         945.00
+TOTAL OF CARDS         945.00
+DIFFERENCE               0.00
+BATCH IN BALANCE: PAY IT
+HANDED ON: pay_soldiers.csv AND pay_changes.csv
+COBOL RUN: exit code 0
+return code 0
+
+. DOTSCRIPT <project>/labtalk/labs/the_card_that_came_back/pay_handover.dts
+. DOTSCRIPT: running <project>/labtalk/labs/the_card_that_came_back/pay_handover.dts
+SETPATH: DBF = <project>/dottalkpp/data/tmp/pay_history
+Selected area 1.
+Current area: 1
+Created <project>/dottalkpp/data/tmp/pay_history/SOLDIERS.dbf [MSDOS/DBASE]
+Opened <project>/dottalkpp/data/tmp/pay_history/SOLDIERS.dbf with 0 records.
+Imported 8 records from <project>/dottalkpp/data/projects/cobol/data/pay_soldiers.csv
+Selected area 2.
+Current area: 2
+Created <project>/dottalkpp/data/tmp/pay_history/CHANGES.dbf [MSDOS/DBASE]
+Opened <project>/dottalkpp/data/tmp/pay_history/CHANGES.dbf with 0 records.
+Imported 10 records from <project>/dottalkpp/data/projects/cobol/data/pay_changes.csv
+; H1 TEN CARDS AND THE TOTAL OF THE FORMS
+SQLSEL: aggregation produced 1 group row(s) from 10 source row(s).
+CARDS | TOTAL
+10 | 945.00
+1 row(s) selected.
+; H2 WHY IS THIS SOLDIER PAID THIS MUCH?
+SQLSEL: INNER JOIN read transaction -- table fence (CHANGES -> SOLDIERS).
+SQLSEL: INNER JOIN access path -- nested-loop scan (outer=8 row(s), inner=10 row(s)).
+SQLSEL: WHERE pushdown -- s: 1 of 8 row(s) kept before the inner side was read (1 condition(s)); the full WHERE still decides every joined row.
+SQLSEL: INNER JOIN inner rows read once (10 row(s)); scan offered only the ON-key bucket (2 candidate(s) over 1 outer row(s)).
+s.NAME | s.OLD_PAY | c.FORM | c.ITEM | c.STARTS | c.AMOUNT | s.NEW_PAY
+FIR WALTER | 913.00 | 000206 | SB | 19830401 | 50.00 | 1023.00
+FIR WALTER | 913.00 | 000210 | HA | 19830315 | 160.00 | 1023.00
+2 row(s) selected.
+; H3 PAY BEFORE AND AFTER, ALL SOLDIERS
+SQLSEL: aggregation produced 1 group row(s) from 8 source row(s).
+BEFORE | AFTER
+5825.00 | 6320.00
+1 row(s) selected.
+; H4 ADDED AND TAKEN OUT, BY PAY ITEM
+SQLSEL: aggregate ORDER BY ITEM ASC -- materialized sort over 4 group(s).
+SQLSEL: aggregation produced 4 group row(s) from 10 source row(s).
+ITEM | TOTAL
+AL | 150.00
+FA | 165.00
+HA | 555.00
+SB | 75.00
+4 row(s) selected.
+return code 0
+
+$ python -m unittest discover -s labtalk/labs/the_card_that_came_back -p "test_*.py" -v
+test_a_value_that_does_not_fit_is_refused (test_the_card.TheDeck.test_a_value_that_does_not_fit_is_refused) ... ok
+test_one_wrong_card_passes_every_rule (test_the_card.TheDeck.test_one_wrong_card_passes_every_rule) ... ok
+test_the_card_code (test_the_card.TheDeck.test_the_card_code) ... ok
+test_the_layout_is_one_80_column_card (test_the_card.TheDeck.test_the_layout_is_one_80_column_card) ... ok
+test_the_page_punches_the_same_card (test_the_card.ThePage.test_the_page_punches_the_same_card) ... ok
+test_300_damaged_decks (test_the_card.ThePayProgram.test_300_damaged_decks) ... ok
+test_a_deck_without_a_control_card_is_held (test_the_card.ThePayProgram.test_a_deck_without_a_control_card_is_held) ... ok
+test_the_lesson_from_rejects_to_balance (test_the_card.ThePayProgram.test_the_lesson_from_rejects_to_balance) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.761s
+
+OK
