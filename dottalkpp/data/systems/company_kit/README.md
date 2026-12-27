@@ -149,7 +149,8 @@ A company brings its own sheets, a place for every table, and its colors and let
 | File | What is in it |
 |---|---|
 | `screens.py` | Reads a year from its x64base tables, with SQLite as the referee, days as numbers (shelf, purchases, books, Ergs, people without their pay), writes it as a script a page can open from disk, checks if it is out of date, and puts everything in one file to send |
+| `live.py` | The same screens as a page for this computer's browser, read again from the app's x64base tables whenever a step was written. It only reads, and it never shows half a step |
 
-A company brings its own `screens/` folder: the page, its style and what it draws. The two companies' pages share an idea, a day dial that moves everything, but no code yet.
+A company brings its own `screens/` folder: the page, its style and what it draws. The two companies' pages share an idea, a day dial that moves everything, but no code yet. Only the creamery has a live page: its dial goes on past the year. The boats' page still ends on December 31.
 
 Still in the boat folder: the running loop that takes one boat to its payment, the build sheets, and the questions asked of both x64base and SQLite.

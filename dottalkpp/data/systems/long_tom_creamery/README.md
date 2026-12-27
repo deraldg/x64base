@@ -41,6 +41,7 @@ Now that milk becomes something that keeps for a year. It also ties up money: on
 - **The catalog for stores, with a picture of everything it sells:** open `catalog/index.html`.
 - **The company in 14 drawings,** from who works here to every table and its links: open `diagrams/index.html`.
 - **The company on screen, any day of the year:** open `screens/index.html`. Milk, vats, lab and cold room, any batch and where it went, stores, money and crew. Look only; nothing is saved. It shows a saved copy of the x64base tables, not a live link.
+- **The same screens, live, with the work done in the app:** start the app once, then run `scripts/ltc_live.py` (below). The page opens in your browser and follows the app into 2026.
 - **[The books](BOOKS.md):** profit and loss, what was wasted, balance sheet, cash by month.
 - **[People and pay](PEOPLE.md):** who works here, and how an hour becomes pay.
 - **[One bad tub](RECALL.md):** the milk in it, the sister batches, and everyone to call.
@@ -82,8 +83,16 @@ To do the recall yourself in x64base, from the data root: `DOTSCRIPT systems/lon
 | `scripts/ltc_pictures.py` | Draws the catalog's six pictures and the labels in them from the models in `catalog/draw`; needs numpy and Pillow |
 | `scripts/ltc_diagrams.py` | Draws `diagrams/index.html` from the company's facts, the tables and the year, and checks every link in the data; `--pdf` prints it on 11 by 17 inch sheets, `--check` says if it is out of date. Run it again after any change to the facts, the tables or the year |
 | `scripts/ltc_screens.py` | Writes `screens/data.js` from the year's x64base tables (run `ltc_x64base.py` first), after asking SQLite the same questions and comparing it with the books and the shelf; `--check` says if it is out of date, `--single FILE` makes one file to send. Run it again after any change to the year |
+| `scripts/ltc_live.py` | Serves the same screens to this computer's browser, at http://127.0.0.1:3040, read from the app's x64base tables each time a step is written. It writes nothing. Ctrl+C stops it |
+| `scripts/ltc_live_test.py` | Builds the app's tables in a temporary folder, does steps to them and to a SQLite copy of the year, and compares the page's data after each one. Saves what it said in `tmp/` |
 | `scripts/ltc_guesses.py` | Writes `GUESSES.md` from the facts, or checks it |
 | `recorded/` | What git keeps of a run: rows and fingerprints of each table, and the answers |
+
+The live screens, on Windows:
+
+    cd D:\code\ccode
+    $py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
+    & $py12 -I .\dottalkpp\data\systems\long_tom_creamery\scripts\ltc_live.py
 
 The code that runs the year is in `../company_kit`. How and why it was built: from section 35 on in `docs/maintenance/lanes/pseudo_sap_erp/PSEUDO_SAP_BUILD_HISTORY_V1.md`.
 

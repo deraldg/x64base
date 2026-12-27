@@ -102,8 +102,10 @@ class Referee:
         self.names = {name for (name,) in self.db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
 
     def rows(self, sql):
-        self.used.update(self.names & set(re.findall(r"\b(?:FROM|JOIN)\s+(\w+)", sql)))
-        return [dict(r) for r in self.db.execute(sql)]
+        rows = [dict(r) for r in self.db.execute(sql)]
+        if rows:        # a table that gave nothing is not one the page was read from
+            self.used.update(self.names & set(re.findall(r"\b(?:FROM|JOIN)\s+(\w+)", sql)))
+        return rows
 
 
 class Year:
@@ -114,6 +116,11 @@ class Year:
         self.year = int(self.rows("SELECT MIN(DAY) AS FIRST_DAY FROM ENTRIES")[0]["FIRST_DAY"][:4])
         self.zero = dt.date(self.year, 1, 1)
         self.days = (dt.date(self.year + 1, 1, 1) - self.zero).days
+
+    def go_on(self, *dated):
+        """An app's tables go on after the year: the days then end with the last one that something is dated. dated: (table, column)."""
+        last = [self.day(self.rows(f"SELECT MAX({column}) AS LAST_DAY FROM {table}")[0]["LAST_DAY"]) for table, column in dated]
+        self.days = max(self.days, *(d + 1 for d in last if d is not None))
 
     def day(self, text):
         """Days after January 1; earlier dates are minus, no date is None."""
@@ -178,6 +185,13 @@ class Year:
                 hours[r["PERSON"]][self.day(r["DAY"])] += r["HOURS"]
             else:
                 off[r["PERSON"]].add(self.day(r["DAY"]))
+        # an app books the hours of a step on its run, and has no time cards
+        crew, steps = defaultdict(list), self.rows(f"SELECT RUN, STEP, DONE_DAY, MINUTES FROM RUN_STEPS WHERE DONE_DAY > '{self.year}-12-31'")
+        for r in self.rows("SELECT RUN, STEP, PERSON FROM RUN_CREW") if steps else ():
+            crew[r["RUN"], r["STEP"]].append(r["PERSON"])
+        for r in steps:
+            for person in (who := crew[r["RUN"], r["STEP"]]):
+                hours[person][self.day(r["DONE_DAY"])] += r["MINUTES"] / 60 / len(who)
         return [dict(id=r["PERSON"], name=r["NAME"], job=r["JOB"], plant=r["PLANT"], first=self.day(r["FIRST_DAY"]), last=self.day(r["LAST_DAY"]), skills=skills[r["PERSON"]],
                      hours=[[d, num(h)] for d, h in sorted(hours[r["PERSON"]].items())], off=sorted(off[r["PERSON"]]))
                 for r in self.rows("SELECT * FROM PEOPLE ORDER BY PERSON")]
