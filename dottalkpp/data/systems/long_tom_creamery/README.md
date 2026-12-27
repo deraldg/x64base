@@ -40,7 +40,7 @@ Now that milk becomes something that keeps for a year. It also ties up money: on
 - **[The app](app/README.md):** the screens the creamery works with. `.\house_app.run.ps1 creamery`
 - **The catalog for stores, with a picture of everything it sells:** open `catalog/index.html`.
 - **The company in 14 drawings,** from who works here to every table and its links: open `diagrams/index.html`.
-- **The company on screen, any day of the year:** open `screens/index.html`. Milk, vats, lab and cold room, any batch and where it went, stores, money and crew. Look only; nothing is saved.
+- **The company on screen, any day of the year:** open `screens/index.html`. Milk, vats, lab and cold room, any batch and where it went, stores, money and crew. Look only; nothing is saved. It shows a saved copy of the x64base tables, not a live link.
 - **[The books](BOOKS.md):** profit and loss, what was wasted, balance sheet, cash by month.
 - **[People and pay](PEOPLE.md):** who works here, and how an hour becomes pay.
 - **[One bad tub](RECALL.md):** the milk in it, the sister batches, and everyone to call.
@@ -81,7 +81,7 @@ To do the recall yourself in x64base, from the data root: `DOTSCRIPT systems/lon
 | `scripts/ltc_catalog.py` | Builds the catalog, `catalog/index.html`, from `catalog/catalog.yaml` (words) and `ltc_company.py` (facts); `--pdf` prints it, `--check` says if it is out of date |
 | `scripts/ltc_pictures.py` | Draws the catalog's six pictures and the labels in them from the models in `catalog/draw`; needs numpy and Pillow |
 | `scripts/ltc_diagrams.py` | Draws `diagrams/index.html` from the company's facts, the tables and the year, and checks every link in the data; `--pdf` prints it on 11 by 17 inch sheets, `--check` says if it is out of date. Run it again after any change to the facts, the tables or the year |
-| `scripts/ltc_screens.py` | Writes `screens/data.js` from the year, after comparing it with the books and the shelf; `--check` says if it is out of date, `--single FILE` makes one file to send. Run it again after any change to the year |
+| `scripts/ltc_screens.py` | Writes `screens/data.js` from the year's x64base tables (run `ltc_x64base.py` first), after asking SQLite the same questions and comparing it with the books and the shelf; `--check` says if it is out of date, `--single FILE` makes one file to send. Run it again after any change to the year |
 | `scripts/ltc_guesses.py` | Writes `GUESSES.md` from the facts, or checks it |
 | `recorded/` | What git keeps of a run: rows and fingerprints of each table, and the answers |
 

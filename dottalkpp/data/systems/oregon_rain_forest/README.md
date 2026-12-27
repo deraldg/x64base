@@ -14,7 +14,7 @@ is in Bend, and the plants are in Medford and Portland. The bicycle company in `
 as it is: this bundle imports its scripts and never writes to it.
 
 **The sales catalog, with a picture of everything it sells:** open `catalog/index.html`.
-**The company on screen, any day of the year:** open `screens/index.html`. The shop floor in 3D, orders, shelf, money and crew. Look only; nothing is saved.
+**The company on screen, any day of the year:** open `screens/index.html`. The shop floor in 3D, orders, shelf, money and crew. Look only; nothing is saved. It shows a saved copy of the x64base tables, not a live link.
 **The app the company works with:** `.\house_app.run.ps1 boats`. Take an order, build the boat, send the invoice, get paid, and read the reports. `app/README.md` says how.
 **The company and all its tables, drawn:** open `diagrams/index.html`. Thirteen sheets: structure, people, trade, and entity relationship diagrams.
 **Each boat's parts, stock and build steps:** `BUILD_SHEETS.md`.
@@ -241,7 +241,7 @@ Code that knows nothing about boats is not here. It is in `../company_kit`, for 
 | `orf_sheets.py` | Writes `BUILD_SHEETS.md`: each boat's parts, stock and build steps, from `orf_company.py` |
 | `orf_catalog.py` | Builds the sales catalog, `catalog/index.html`, from `catalog/catalog.yaml` and `orf_company.py`; `--pdf` prints it |
 | `orf_pictures.py` | Draws the catalog's 24 pictures from the models in `catalog/draw`; needs numpy and Pillow |
-| `orf_screens.py` | Writes `screens/data.js` from the year and `screens/models.js` from the catalog's boat models. Run it after the data, a price or a boat changes; `--single FILE` makes one file to send. Table names are only in its `VIEWS`. Writing needs numpy, `--check` does not |
+| `orf_screens.py` | Writes `screens/data.js` from the year's x64base tables, with SQLite asked the same questions as a check, and `screens/models.js` from the catalog's boat models. Run it after the data, a price or a boat changes, once `run_orf.ps1` has built the tables; `--single FILE` makes one file to send. Writing needs numpy, `--check` does not |
 | `orf_diagrams.py` | Draws `diagrams/index.html` from the schema and the year, and checks each link in the data; `--pdf` prints it on 11 by 17 inch sheets. After a table is added or renamed, change its place in `AREAS`, and `FOLLOWED` if its links are there, then run it |
 | `run_orf.ps1` | All of it, in order |
 
@@ -287,9 +287,10 @@ The bicycle version's 55 table fingerprints were rebuilt and are unchanged.
 
 The loop: 69 of 69 tests, with all 43 tables the same in x64base and SQLite after two boats.
 
-On Windows, Derald ran `run_orf.ps1` three times. The last, on 2026-12-26, was with every table under our own names and three boats: 100 of 100 checks,
+On Windows, Derald ran `run_orf.ps1` four times. The third, on 2026-12-26, was with every table under our own names and three boats: 100 of 100 checks,
 12 of 12 for pay, 20 of 20 for the books, the same rows as the recorded year, the tables built in 9.5 seconds, and 62 of 62 and 42 of 42 answers the same as SQLite.
-The six boats and the loop have not been run on Windows.
+The fourth, the same day at commit 8b06c4aea5, had the six boats and the forecast: 104 of 104, 12 of 12 and 20 of 20 checks, 64 of 64 and 42 of 42 questions, and the same rows as recorded.
+The loop and the app's test have not been reported from Windows.
 
 ## Who found what
 

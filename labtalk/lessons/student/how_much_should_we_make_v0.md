@@ -203,4 +203,4 @@ The rule itself is one number, `LEFTOVER`, in the company's file `dottalkpp/data
 
 ## Next Gate
 
-The owner reviews the draft. Then a student who did not write it follows it on Windows. The steps were run on Linux only.
+The owner reviews the draft. Then a student who did not write it follows it on Windows. The steps were run on Linux only; the lab's tests passed on Windows too.

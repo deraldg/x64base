@@ -235,4 +235,4 @@ answer as a page.
 
 ## Next Gate
 
-The owner reviews the draft. Then a student who did not write it follows it on Windows. The steps were run on Linux only.
+The owner reviews the draft. Then a student who did not write it follows it on Windows. The steps were run on Linux only; the lab's tests passed on Windows too.

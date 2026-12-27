@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Oregon Rain Forest's screens: writes the data and the boat models that screens/index.html shows.
 
-    python -I orf_screens.py                  write screens/data.js and screens/models.js from the generated year
+    python -I orf_screens.py                  write screens/data.js from the year's x64base tables, and screens/models.js
     python -I orf_screens.py --check          say if either is out of date
     python -I orf_screens.py --single FILE    also write everything as one HTML file, to send to someone
-    add --db <path>/s4style_erp.sqlite to read another year
+    add --engine <dottalkpp> to name the program that reads the tables; without it, the one datarun.ps1 put in dottalkpp/bin
+    add --year <folder> to read another year; its folder must be under dottalkpp/data
 
-It only reads the company's tables. The table names live in VIEWS and nowhere else, so when a table is renamed,
-change its view. Nobody's pay is exported: PAYRATES and PAYLINES are never read.
+It reads the company's x64base tables, so build them first (run_orf.ps1). SQLite is asked the same questions, and must give the same
+answers. The page gets a saved copy of the year, not a live link.
+Nobody's pay is exported: PAYRATES and PAYLINES are never read.
 The models are the catalog's own (catalog/draw), thinned out for a browser. Making them needs numpy; --check does not,
 because it compares a fingerprint of the catalog's drawing code and of this file.
 """
@@ -26,53 +28,44 @@ sys.path.insert(0, str(BUNDLE / "catalog"))
 sys.path.insert(0, str(BUNDLE.parent))
 from company_kit import Problem, screens as kit  # noqa: E402
 from company_kit.screens import num, short  # noqa: E402
-import orf_books as books  # noqa: E402
+from orf_books import LINES  # noqa: E402
+from orf_schema import T  # noqa: E402
 
-SCREENS = BUNDLE / "screens"
-DB = BUNDLE / "y2025" / "sqlite" / "s4style_erp.sqlite"
-
-VIEWS = """
-CREATE TEMP VIEW v_order_lines AS SELECT l.SALESORDER AS id, l.LINE AS line, l.PART AS part, o.PLANT AS plant, l.QTY AS qty, l.QTY * l.PRICE AS net
-    FROM ORDER_LINES l JOIN ORDERS o ON o.SALESORDER = l.SALESORDER;
-CREATE TEMP VIEW v_orders AS SELECT o.SALESORDER AS id, o.DAY AS ordered, u.CHANNEL AS channel, u.NAME AS office, o.CUSTOMER AS customer, o.WANTED AS wanted,
-    o.SHIPPING + (SELECT SUM(QTY * PRICE) FROM ORDER_LINES l WHERE l.SALESORDER = o.SALESORDER) AS net, o.SHIPPING AS shipping, o.CREDIT AS credit FROM ORDERS o JOIN OUTLETS u ON u.OUTLET = o.OUTLET;
-CREATE TEMP VIEW v_customers AS SELECT CUSTOMER AS customer, NAME AS name, CITY AS town, STATE AS state, CREDITLIMIT AS most FROM CUSTOMERS;
-CREATE TEMP VIEW v_shipped AS SELECT DISTINCT SALESORDER AS id, DAY AS day FROM MOVES WHERE KIND = 'SHIPPED';
-CREATE TEMP VIEW v_deposits AS SELECT l.SALESORDER AS id, e.DAY AS day, -l.AMOUNT AS amount FROM ENTRY_LINES l JOIN ENTRIES e ON e.ENTRY = l.ENTRY
-    WHERE l.ACCOUNT = '212000' AND e.KIND IN ('RECEIVED', 'OPENING');
-CREATE TEMP VIEW v_invoices AS SELECT l.SALESORDER AS id, e.DAY AS day, l.AMOUNT AS amount, s.DAY AS paid FROM ENTRY_LINES l JOIN ENTRIES e ON e.ENTRY = l.ENTRY
-    LEFT JOIN ENTRIES s ON s.ENTRY = l.SETTLED_BY WHERE l.ACCOUNT = '121000' AND e.KIND = 'INVOICE';
-"""
+SCREENS, YEAR = BUNDLE / "screens", BUNDLE / "y2025"
 
 
 # -- the year ---------------------------------------------------------------------------------------------------------
-def year_data(path):
-    y = kit.Year(books.Books(path), VIEWS)
+def year_data(source):
+    y = kit.Year(source, LINES)
     day, rows = y.day, y.rows
-    parts = {r["PART"]: dict(name=r["NAME"], kind=r["KIND"], family=r["FAMILY"], unit=r["UNIT"], lb=num(r["WEIGHT"])) for r in rows("SELECT * FROM PARTS")}
-    customers = {r["customer"]: r for r in rows("SELECT * FROM v_customers")}
+    parts = {r["PART"]: dict(name=r["NAME"], kind=r["KIND"], family=r["FAMILY"], unit=r["UNIT"], lb=num(r["WEIGHT"])) for r in rows("SELECT * FROM PARTS ORDER BY PART")}
+    customers = {r["CUSTOMER"]: r for r in rows("SELECT * FROM CUSTOMERS")}
+    plants = {r["SALESORDER"]: r["PLANT"] for r in rows("SELECT SALESORDER, PLANT FROM ORDERS")}
     lines, shipped, deposits, invoices = defaultdict(list), {}, {}, {}
-    for r in rows("SELECT * FROM v_order_lines ORDER BY id, line"):
-        lines[r["id"]].append([r["part"], num(r["qty"]), num(r["net"]), r["plant"]])
-    for r in rows("SELECT * FROM v_shipped"):
-        if r["id"] in shipped:
-            raise Problem(f"order {r['id']} left on more than one day; the screens show one")
-        shipped[r["id"]] = day(r["day"])
-    for r in rows("SELECT * FROM v_deposits"):
-        d = deposits.setdefault(r["id"], [day(r["day"]), 0])
-        d[1] = num(d[1] + r["amount"])
-    for r in rows("SELECT * FROM v_invoices"):
-        if r["id"] in invoices:
-            raise Problem(f"order {r['id']} has more than one invoice; the screens show one")
-        invoices[r["id"]] = [day(r["day"]), num(r["amount"]), day(r["paid"])]
+    for r in rows("SELECT * FROM ORDER_LINES ORDER BY SALESORDER, LINE"):
+        lines[r["SALESORDER"]].append([r["PART"], num(r["QTY"]), num(r["QTY"] * r["PRICE"]), plants[r["SALESORDER"]]])
+    for r in rows("SELECT DISTINCT SALESORDER, DAY FROM MOVES WHERE KIND = 'SHIPPED'"):
+        if r["SALESORDER"] in shipped:
+            raise Problem(f"order {r['SALESORDER']} left on more than one day; the screens show one")
+        shipped[r["SALESORDER"]] = day(r["DAY"])
+    for r in rows("SELECT l.SALESORDER, e.DAY, l.AMOUNT FROM ENTRY_LINES AS l JOIN ENTRIES AS e ON e.ENTRY = l.ENTRY "
+                  "WHERE l.ACCOUNT = '212000' AND (e.KIND = 'RECEIVED' OR e.KIND = 'OPENING') ORDER BY l.ENTRY, l.LINE"):
+        d = deposits.setdefault(r["SALESORDER"], [day(r["DAY"]), 0])
+        d[1] = num(d[1] - r["AMOUNT"])
+    booked = {r["ENTRY"]: day(r["DAY"]) for r in rows("SELECT ENTRY, DAY FROM ENTRIES")}
+    for r in rows("SELECT l.SALESORDER, e.DAY, l.AMOUNT, l.SETTLED_BY FROM ENTRY_LINES AS l JOIN ENTRIES AS e ON e.ENTRY = l.ENTRY WHERE l.ACCOUNT = '121000' AND e.KIND = 'INVOICE'"):
+        if r["SALESORDER"] in invoices:
+            raise Problem(f"order {r['SALESORDER']} has more than one invoice; the screens show one")
+        invoices[r["SALESORDER"]] = [day(r["DAY"]), num(r["AMOUNT"]), booked.get(r["SETTLED_BY"])]
     orders = []
-    for r in rows("SELECT * FROM v_orders ORDER BY id"):
-        c = customers[r["customer"]]
-        orders.append(dict(id=short(r["id"]), who=c["name"], town=f"{c['town']}, {c['state']}", ordered=day(r["ordered"]), office=r["office"],
-                           channel=r["channel"], wanted=day(r["wanted"]), net=num(r["net"]), shipping=num(r["shipping"]), credit=r["credit"], limit=None if c["most"] is None else num(c["most"]),
-                           lines=lines[r["id"]], left=shipped.get(r["id"]), deposit=deposits.get(r["id"]), invoice=invoices.get(r["id"])))
+    outlets = {r["OUTLET"]: r for r in rows("SELECT * FROM OUTLETS")}
+    for r in rows("SELECT * FROM ORDERS ORDER BY SALESORDER"):
+        c, u, k = customers[r["CUSTOMER"]], outlets[r["OUTLET"]], r["SALESORDER"]
+        orders.append(dict(id=short(k), who=c["NAME"], town=f"{c['CITY']}, {c['STATE']}", ordered=day(r["DAY"]), office=u["NAME"],
+                           channel=u["CHANNEL"], wanted=day(r["WANTED"]), net=num(r["SHIPPING"] + sum(x[2] for x in lines[k])), shipping=num(r["SHIPPING"]), credit=r["CREDIT"],
+                           limit=None if c["CREDITLIMIT"] is None else num(c["CREDITLIMIT"]), lines=lines[k], left=shipped.get(k), deposit=deposits.get(k), invoice=invoices.get(k)))
 
-    boms = {r["BOM"]: r for r in rows("SELECT * FROM BOMS")}
+    boms = {r["BOM"]: r for r in rows("SELECT * FROM BOMS ORDER BY BOM")}
     steps, takes = defaultdict(list), defaultdict(list)
     for r in rows("SELECT * FROM BOM_STEPS ORDER BY BOM, STEP"):
         steps[r["BOM"]].append(dict(erg=r["ERG"], work=r["WORK"], minutes=num(r["MINUTES"]), makes=r["MAKES"]))
@@ -81,17 +74,17 @@ def year_data(path):
     recipes = {b: dict(part=r["PART"], plant=r["PLANT"], steps=steps[b], takes=takes[b]) for b, r in boms.items()}
 
     first, built = {}, {}
-    for r in rows("SELECT RUN, KIND, MIN(DAY) AS a, MAX(DAY) AS b FROM MOVES WHERE RUN IS NOT NULL GROUP BY RUN, KIND"):
+    for r in rows("SELECT RUN, KIND, MIN(DAY) AS FIRST_DAY, MAX(DAY) AS LAST_DAY FROM MOVES WHERE RUN IS NOT NULL GROUP BY RUN, KIND"):
         if r["KIND"] == "USED":
-            first[r["RUN"]] = day(r["a"])
+            first[r["RUN"]] = day(r["FIRST_DAY"])
         elif r["KIND"] == "BUILT":
-            built[r["RUN"]] = day(r["b"])
+            built[r["RUN"]] = day(r["LAST_DAY"])
     crew, minutes, on = defaultdict(lambda: defaultdict(list)), defaultdict(dict), defaultdict(dict)
     for r in rows("SELECT * FROM RUN_CREW ORDER BY RUN, STEP, PERSON"):
         crew[r["RUN"]][r["STEP"]].append(r["PERSON"])
-    for r in rows("SELECT RUN, STEP, MINUTES, DONE_DAY AS day FROM RUN_STEPS WHERE DONE_DAY IS NOT NULL"):
+    for r in rows("SELECT RUN, STEP, MINUTES, DONE_DAY FROM RUN_STEPS WHERE DONE_DAY IS NOT NULL"):
         minutes[r["RUN"]][r["STEP"]] = num(r["MINUTES"])
-        on[r["RUN"]][r["STEP"]] = day(r["day"])
+        on[r["RUN"]][r["STEP"]] = day(r["DONE_DAY"])
     hull = {r["RUN"]: r["HULL"] for r in rows("SELECT * FROM HULLS")}
     runs = []
     for r in rows("SELECT * FROM RUNS ORDER BY RUN"):
@@ -103,7 +96,7 @@ def year_data(path):
         if len(set(on[k].values())) > 1:        # its steps were reported one by one, not all on the last day
             runs[-1]["on"] = [on[k].get(i) for i in range(1, n + 1)]
 
-    return dict(year=y.year, days=y.days, parts=parts, orders=orders, recipes=recipes, runs=runs, shelf=y.shelf(), purchases=y.purchases(), books=y.books(), ergs=y.ergs(), people=y.people())
+    return dict(year=y.year, days=y.days, parts=parts, orders=orders, recipes=recipes, runs=runs, shelf=y.shelf(), purchases=y.purchases(), books=y.books(), ergs=y.ergs(), people=y.people(), read=y.read())
 
 
 # -- the models -------------------------------------------------------------------------------------------------------
@@ -269,5 +262,5 @@ def pictures():
 
 
 if __name__ == "__main__":
-    sys.exit(kit.main(__doc__, DB, SCREENS, "orf_screens.py", lambda db: {"data.js": kit.script("ORF", year_data(db), "the generated year", "orf_screens.py")}, old_models,
+    sys.exit(kit.main(__doc__, YEAR, T, SCREENS, "orf_screens.py", lambda source: {"data.js": kit.script("ORF", year_data(source), "the x64base tables in y2025/dbf", "orf_screens.py")}, old_models,
                       lambda: {"models.js": kit.script("ORF_MODELS", models(), f"the catalog's models, {drawing_print()}", "orf_screens.py", lines=False)}, pictures))

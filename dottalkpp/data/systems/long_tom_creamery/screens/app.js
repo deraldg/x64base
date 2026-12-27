@@ -197,5 +197,6 @@
   found.addEventListener("click", e => { if (e.target.closest("a")) { found.hidden = true; q.value = ""; q.blur(); } });
   document.addEventListener("pointerdown", e => { if (!$("find").contains(e.target)) found.hidden = true; }); addEventListener("keydown", e => { if (e.key === "Escape") found.hidden = true; });
   new ResizeObserver(drawDial).observe($("curve")); window.PSAP = { state, setDay, profitOn, owes, kept, family, trace, D };       // for the checks
+  $("read").textContent = `Read from ${D.read} of the company's x64base tables when this page was made. It is a saved copy: work done in the app does not show here.`;
   route();
 }

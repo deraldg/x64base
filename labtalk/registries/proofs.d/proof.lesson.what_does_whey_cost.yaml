@@ -10,5 +10,6 @@ related:
 notes: 'Linux cloud container, 2026-12-26 UTC: every command in the lesson, 6 of 6 tests, and 11 other years. The tests compare the split with the creamery''s own
   books (ltc_books.py) and the profit with its statements. The claim that the cheese is worth making would be false if the year without it earned as much; it lost $20,663
   where the recorded one earned $12,860 before business tax, and the cheese was better in all 11 other years too. LIMIT: in the year without cheese nobody sells the milk elsewhere or
-  buys less of it, so the difference is the most the cheese is worth. The price of whey is a guess. NOT covered: Windows, the x64 tables, and whether anyone learns
-  from the lesson. Program, tests and runs by Claude (Anthropic, member.ai.claude).'
+  buys less of it, so the difference is the most the cheese is worth. The price of whey is a guess. NOT covered: the lesson''s commands typed one by one on Windows, the x64 tables, and whether anyone learns
+  from the lesson. Added 2026-12-26: the 6 tests
+  also passed on Windows (Grimwood, commit b2c9982519, run by Derald). Program, tests and Linux runs by Claude (Anthropic, member.ai.claude).'

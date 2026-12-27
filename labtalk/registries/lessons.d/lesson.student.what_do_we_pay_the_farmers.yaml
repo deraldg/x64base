@@ -20,4 +20,4 @@ related:
 - ../dottalkpp/data/systems/long_tom_creamery/README.md
 credit: 'The creamery and the yes to its lessons: Derald. Company data, lesson, program and tests: Claude (Anthropic, member.ai.claude). What milk costs a farm: Darby, Ziegler, Anderson and Flack, University of Vermont, 2025.'
 proof_state: runtime_observed
-next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (run on Linux only, 2026-12-26 UTC).
+next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (its steps were run on Linux only; its tests passed on Windows too, 2026-12-26).

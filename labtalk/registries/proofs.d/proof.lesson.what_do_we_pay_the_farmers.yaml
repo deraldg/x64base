@@ -10,4 +10,5 @@ related:
 notes: 'Linux cloud container, 2026-12-26 UTC: every command in the lesson, 6 of 6 tests, and 11 other years. The tests compare what the farms get with their bills, and the profit with the company''s
   own statements. It would be false if the profit at $43 were gone or as big as at $42: it falls from $12,860 to $2,209 before business tax. True for the recorded year; in 2 of the 11 others there was a loss already at $42.
   LIMIT: what a farm spends ($31.60 in cash for a hundred pounds) is from 31 grass-fed organic farms in the Northeast in a dry year, not from Oregon. Shoppers buy the same at any price here, so a dearer tub looks better than it is.
-  NOT covered: Windows, the x64 tables, and whether anyone learns from the lesson. Program, tests and runs by Claude (Anthropic, member.ai.claude).'
+  NOT covered: the lesson''s commands typed one by one on Windows, the x64 tables, and whether anyone learns from the lesson. Added 2026-12-26: the 6 tests
+  also passed on Windows (Grimwood, commit b2c9982519, run by Derald). Program, tests and Linux runs by Claude (Anthropic, member.ai.claude).'
