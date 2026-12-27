@@ -43,6 +43,11 @@ Your own history. The case says 1983 to 1985 and has the most to check.
    duplicate form, with a DD number on it. The number is not known yet. DD Form
    114, Military Pay Order, is a candidate only: its 2007 edition is a table
    (identifier, name, reason, dates), not rows of character boxes.
+   **Also owner memory, 2026-12-27 (question 2, in part):** the office worked out
+   both pay and travel reimbursements and coded the cards. A key of the first four
+   letters of the last name and the last four of the first is remembered, perhaps only for
+   microfiche; the cards probably used the Social Security number. The Army
+   changed to it on 1 July 1969, but no card layout has been seen.
 10. Do you have any paper from that time (a manual, a blank form, a training
     certificate) we could cite?
 

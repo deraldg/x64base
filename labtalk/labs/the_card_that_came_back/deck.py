@@ -23,7 +23,7 @@ ROWS = ["12", "11", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
 
 # field, first column, last column (columns count from 1, as on the card)
 FIELDS = [("INSTR", 1, 6), ("NUMBER", 7, 12), ("NAME", 13, 17), ("DATE", 18, 23), ("AMOUNT", 24, 30), ("FORM", 75, 79), ("LINE", 80, 80)]
-INSTRUCTIONS = {"ADDHSG": "add housing money", "ADDFOD": "add food money", "DEDFAM": "take out money sent to the family", "DEDBND": "take out a savings bond"}
+INSTRUCTIONS = {"ADDHSG": "add housing money", "ADDFOD": "add food money", "ADDTRV": "pay back travel costs", "DEDFAM": "take out money sent to the family", "DEDBND": "take out a savings bond"}
 
 SOLDIERS = [("100417", "ALDER JUNE", "0061200"), ("100428", "BIRCH TOMAS", "0068450"), ("100482", "CEDAR RUTH", "0068450"), ("100533", "DOUGLAS AMOS", "0074900"),
             ("100561", "LAUREL VIOLA", "0061200"), ("100608", "SPRUCE WALTER", "0091300"), ("100672", "HAZEL IONE", "0074900"), ("100719", "JUNIPER CARL", "0082100")]
@@ -33,7 +33,7 @@ FORMS = [("00021", "1", "ADDHSG", "100417", "ALDER", "830301", "0012500"), ("000
          ("00021", "3", "ADDFOD", "100533", "DOUGL", "830301", "0009000"), ("00021", "4", "DEDFAM", "100561", "LAURE", "830315", "0005000"),
          ("00022", "1", "ADDHSG", "100482", "CEDAR", "830301", "0014000"), ("00022", "2", "DEDBND", "100608", "SPRUC", "830401", "0005000"),
          ("00022", "3", "ADDHSG", "100672", "HAZEL", "830213", "0013000"), ("00022", "4", "ADDFOD", "100719", "JUNIP", "830301", "0007500"),
-         ("00023", "1", "DEDFAM", "100417", "ALDER", "830401", "0010000"), ("00023", "2", "ADDHSG", "100608", "SPRUC", "830315", "0016000")]
+         ("00023", "1", "DEDFAM", "100417", "ALDER", "830401", "0010000"), ("00023", "2", "ADDTRV", "100608", "SPRUC", "830315", "0016000")]
 
 # form and line, field, what was punched instead
 MISTAKES = [("000213", "AMOUNT", "00090O0"), ("000221", "NUMBER", "100428"), ("000223", "DATE", "830231"), ("000224", "AMOUNT", "0075000")]

@@ -68,12 +68,12 @@
 <div class="scroll" id="card"></div>
 <p id="verdict" role="status"></p>
 <table><thead><tr><th>Field</th><th>Columns</th><th>What the machine reads</th></tr></thead><tbody id="fields"></tbody></table>
-<p>The form does not say what the table above says, so the clerk has to know it. The instructions in this lesson: ADDHSG adds housing money, ADDFOD adds food money, DEDFAM takes out money sent to the family, DEDBND takes out a savings bond.</p>
+<p>The form does not say what the table above says, so the clerk has to know it. The instructions in this lesson: ADDHSG adds housing money, ADDFOD adds food money, ADDTRV pays back travel costs, DEDFAM takes out money sent to the family, DEDBND takes out a savings bond.</p>
 </main>
 <script>
 // The same layout and code as deck.py; test_the_card.py compares the two.
 const FIELDS = [["INSTR", 1, 6], ["NUMBER", 7, 12], ["NAME", 13, 17], ["DATE", 18, 23], ["AMOUNT", 24, 30], ["FORM", 75, 79], ["LINE", 80, 80]];
-const INSTRUCTIONS = ["ADDHSG", "ADDFOD", "DEDFAM", "DEDBND"];
+const INSTRUCTIONS = ["ADDHSG", "ADDFOD", "ADDTRV", "DEDFAM", "DEDBND"];
 const ROWS = ["12", "11", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 const BOXES = 30;  // the boxes of a line are columns 1 to 30 of its card
 const SAMPLE = ["ADDHSG100482CEDAR8303010014000", "DEDBND100608SPRUC8304010005000", "ADDHSG100672HAZEL8302130013000", "ADDFOD100719JUNIP8303010007500"];

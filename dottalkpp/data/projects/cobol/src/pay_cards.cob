@@ -38,7 +38,7 @@ FD  MASTER-FILE.
 FD  CARD-FILE.
 01  PAY-CARD.                          *> 80 columns, like the card
     05 CARD-INSTRUCTION PIC X(6).      *>  1-6   what to do; the rest is what to do it with
-       88 ADDS-TO-PAY         VALUES "ADDHSG" "ADDFOD".
+       88 ADDS-TO-PAY         VALUES "ADDHSG" "ADDFOD" "ADDTRV".
        88 TAKES-FROM-PAY      VALUES "DEDFAM" "DEDBND".
        88 IS-CONTROL-CARD     VALUE  "CONTRL".
     05 CARD-NUMBER      PIC X(6).      *>  7-12  soldier number

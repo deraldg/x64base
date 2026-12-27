@@ -42,7 +42,15 @@ Bragg. Putting a rejected card right took both posts six days on average [3].
 in an Army finance office in the 1980s: about 5 by 7 inches, in duplicate, about four rows of
 character boxes with no gaps and no headings, the first six or so darker, probably the instruction,
 with its arguments after it.
-The real one carried a DD number. We have not found a picture of it yet.
+The real one carried a DD number. We have not found a picture of it yet. The office worked out each
+soldier's pay and travel money and coded the card to match. A 1978 Army report on JUMPS speaks of
+"transaction mnemonics" [3], short codes that say what to do, which fits this memory.
+
+**Who is this?** The armed forces gave up their own service numbers for Social Security numbers. The
+Army changed on July 1, 1969 [8]. So the real cards probably carried a Social Security number, but
+we have not seen one. Our soldiers have made-up six-digit numbers instead, because no real person's
+number belongs in a lesson. The owner also remembers a key made of the first four letters of the
+last name and the last four of the first name, perhaps for looking people up on microfiche.
 
 **Grace Hopper.** Hopper joined the Navy Reserve in December 1943 and learned to program on the
 Mark I at Harvard [4]. At the company that built UNIVAC, Hopper's team had FLOW-MATIC running in
@@ -160,7 +168,9 @@ HOLD THE BATCH: CARDS AND FORMS DO NOT AGREE
 - **Step 8.** Both totals are 945.00, and the program hands on two files.
 - **Step 9.** The tables give the same ten changes and the same 945.00. Spruce Walter's pay went from
   913.00 to 1023.00. Two lines explain it: form 00022 line 2 (50.00 out) and form 00023 line 2
-  (160.00 in). For all soldiers, 5825.00 became 6320.00.
+  (160.00 of travel costs paid back). For all soldiers, 5825.00 became 6320.00. The simulation
+  adds everything into one figure. In life, housing money comes every month and a trip is paid
+  back once.
 
 ## How it works
 
@@ -201,7 +211,10 @@ A batch that is held hands on no rows. An error that crosses is harder to find a
    the part of the control total?
 6. Hopper wanted programs that people in business could read. Open `pay_cards.cob` and read
    `EDIT-THE-CARD` aloud. What can someone who never programmed understand, and what not?
-7. Type `HELP REPLACE` in DotTalk++. Which part of that command is the instruction, and which are
+7. Make a key for each soldier from the first four letters of the last name and the last four of
+   the first name, such as `CEDARUTH`. Invent two soldiers who get the same key. When is such a key good enough, and
+   when must a number do the work?
+8. Type `HELP REPLACE` in DotTalk++. Which part of that command is the instruction, and which are
    the arguments? What does DotTalk++ use where the form had only a place in the row?
 
 ## Where the comparison stops
@@ -224,11 +237,12 @@ None of these was read in full. Open the source before you quote it.
 
 1. J. Claud Wallace Jr., [The Development and Fielding of a Major Computer System: JUMPS-Army](https://apps.dtic.mil/sti/pdfs/AD0764799.pdf), US Army War College, 1972.
 2. Raymond S. Allred Jr., [An Army Bank: Five Steps Beyond JUMPS-Army](https://apps.dtic.mil/sti/pdfs/AD0747842.pdf), 1972.
-3. [COPPER final report](https://apps.dtic.mil/sti/pdfs/ADA055049.pdf), May 1978, annex III of appendix A.
+3. [COPPER final report](https://apps.dtic.mil/sti/pdfs/ADA055049.pdf), May 1978, annex III of appendix A, and page B-2 for the mnemonics.
 4. Naval History and Heritage Command, [Grace Hopper](https://www.history.navy.mil/browse-by-topic/people/namesakes/grace-hopper.html).
 5. Yale University, [Biography of Grace Murray Hopper](https://president.yale.edu/biography-grace-murray-hopper).
 6. Naval History and Heritage Command, [Hopper, Grace Murray](https://history.navy.mil/research/library/research-guides/modern-biographical-files-ndl/modern-bios-h/hopper-grace-murray-text.html).
 7. [FIPS PUB 14, Hollerith Punched Card Code](https://nvlpubs.nist.gov/nistpubs/Legacy/FIPS/fipspub14.pdf), 1971.
+8. National Archives, [Social Security Numbers](https://www.archives.gov/personnel-records-center/social-security-numbers).
 
 ## Instructor Notes
 
