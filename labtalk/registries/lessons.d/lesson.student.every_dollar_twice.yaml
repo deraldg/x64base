@@ -1,0 +1,30 @@
+id: lesson.student.every_dollar_twice
+title: Every Dollar Twice
+kind: lesson
+lane: student
+status: draft
+audience:
+- student
+- self-learner
+- instructor
+path: lessons/student/every_dollar_twice_v0.md
+website_path: /docs/labtalk/student-lessons
+concepts:
+- concept.database.record
+- concept.case.history
+commands:
+- SQLSEL
+- DDL
+- COBOL
+- DOTSCRIPT
+proofs:
+- proof.lesson.every_dollar_twice
+related:
+- labs/every_dollar_twice/post.py
+- labs/every_dollar_twice/pay_books.dts
+- labs/every_dollar_twice/test_every_dollar_twice.py
+- lessons/student/two_clerks_one_soldier_v0.md
+- ../dottalkpp/data/systems/oregon_rain_forest/BOOKS.md
+credit: 'The storyboard and the chain through history: Derald. The boat company and its books were there before; the lab, lesson, tests and source search: Claude (Anthropic, member.ai.claude).'
+proof_state: runtime_observed
+next_gate: A student who did not write it follows it on Windows (run on Linux only, 2026-12-27).

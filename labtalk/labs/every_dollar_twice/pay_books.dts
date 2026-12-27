@@ -1,0 +1,37 @@
+* pay_books.dts -- the lesson Every Dollar Twice.
+* The balanced pay run becomes entries in the books, as a company keeps them.
+* Run it from DotTalk++, after BATCH IN BALANCE: PAY IT and python post.py:
+*     DOTSCRIPT <the full path of this file>
+* ACCOUNTS and ENTRIES are made from the table definitions of the boat company,
+* Oregon Rain Forest. ENTRY_LINES starts with the same four fields as theirs.
+* They are made new each time in dottalkpp/data/tmp/pay_history/books, a folder
+* that post.py makes and git ignores. Nothing else is written.
+
+SETPATH DBF &_DATA/tmp/pay_history/books
+SETPATH INDEXES &_DATA/tmp/pay_history/books
+SETPATH LMDB &_DATA/tmp/pay_history/books
+
+* The lines name entries, accounts and soldiers, so they go first and come last.
+CLOSE ALL
+ERASE ENTRY_LINES CONFIRM
+ERASE POSTING CONFIRM
+
+DDL CREATE DBF X64 &_DATA/tmp/pay_history/books/ACCOUNTS.dbf FROM &_DATA/systems/oregon_rain_forest/app/tables/ACCOUNTS.schema.json OVERWRITE WITH RULES SEED CSV &_DATA/../../labtalk/labs/every_dollar_twice/accounts.csv
+DDL CREATE DBF X64 &_DATA/tmp/pay_history/books/ENTRIES.dbf FROM &_DATA/systems/oregon_rain_forest/app/tables/ENTRIES.schema.json OVERWRITE WITH RULES SEED CSV &_DATA/tmp/pay_history/books/entries.csv
+DDL CREATE DBF X64 &_DATA/tmp/pay_history/books/SOLDIERS.dbf FROM &_DATA/../../labtalk/labs/the_rules_move_in/SOLDIERS.schema.json OVERWRITE WITH RULES SEED CSV &_DATA/tmp/pay_history/books/soldiers.csv
+DDL CREATE DBF X64 &_DATA/tmp/pay_history/books/POSTING.dbf FROM &_DATA/../../labtalk/labs/every_dollar_twice/POSTING.schema.json OVERWRITE WITH RULES SEED CSV &_DATA/../../labtalk/labs/every_dollar_twice/posting.csv
+DDL CREATE DBF X64 &_DATA/tmp/pay_history/books/ENTRY_LINES.dbf FROM &_DATA/../../labtalk/labs/every_dollar_twice/ENTRY_LINES.schema.json OVERWRITE WITH RULES SEED CSV &_DATA/tmp/pay_history/books/entry_lines.csv
+
+SELECT 1
+USE ACCOUNTS
+SELECT 2
+USE ENTRIES
+SELECT 3
+USE SOLDIERS
+SELECT 4
+USE POSTING
+SELECT 5
+USE ENTRY_LINES
+
+ECHO DO THE BOOKS BALANCE?
+SQLSEL SELECT COUNT(*) AS LINES, SUM(AMOUNT) AS TOTAL FROM ENTRY_LINES

@@ -1,0 +1,288 @@
+Every Dollar Twice: every command of the lesson, run on 2026-12-27 UTC in a Linux cloud container.
+Engine built from the branch of PR 1092. <project> stands for the project folder.
+The balanced batch was already there from the first lesson, so post.py runs first here; the pay run is shown after it.
+Start-up lines are left out. Run by Claude (Anthropic, member.ai.claude).
+
+$ python post.py
+11 entries with 36 lines, for 8 soldiers and 3 paper forms
+plus 6770.00, minus 6770.00
+return code 0
+
+$ COBOL TEST pay_cards.cob
+. COBOL BUILD: <project>/dottalkpp/data/projects/cobol/src/pay_cards.cob
+COBOL BUILD: created <project>/dottalkpp/data/projects/cobol/bin/pay_cards
+PAY RUN   (SIMULATION, MADE-UP SOLDIERS)
+CARD    1  FORM 00021 LINE 1  ADDHSG ALDER  PAY    612.00  NOW    737.00
+CARD    2  FORM 00021 LINE 2  DEDBND BIRCH  PAY    684.50  NOW    659.50
+CARD    3  FORM 00021 LINE 3  ADDFOD DOUGL  PAY    749.00  NOW    839.00
+CARD    4  FORM 00021 LINE 4  DEDFAM LAURE  PAY    612.00  NOW    562.00
+CARD    5  FORM 00022 LINE 1  ADDHSG CEDAR  PAY    684.50  NOW    824.50
+CARD    6  FORM 00022 LINE 2  DEDBND SPRUC  PAY    913.00  NOW    863.00
+CARD    7  FORM 00022 LINE 3  ADDHSG HAZEL  PAY    749.00  NOW    879.00
+CARD    8  FORM 00022 LINE 4  ADDFOD JUNIP  PAY    821.00  NOW    896.00
+CARD    9  FORM 00023 LINE 1  DEDFAM ALDER  PAY    737.00  NOW    637.00
+CARD   10  FORM 00023 LINE 2  ADDTRV SPRUC  PAY    863.00  NOW  1,023.00
+
+CARDS READ         10
+CARDS ACCEPTED     10
+CARDS REJECTED      0
+LINES ON FORMS     10
+TOTAL OF FORMS         945.00
+TOTAL OF CARDS         945.00
+DIFFERENCE               0.00
+BATCH IN BALANCE: PAY IT
+HANDED ON: pay_soldiers.csv AND pay_changes.csv
+COBOL RUN: exit code 0
+. $ DOTSCRIPT <project>/labtalk/labs/every_dollar_twice/pay_books.dts
+. DOTSCRIPT: running <project>/labtalk/labs/every_dollar_twice/pay_books.dts
+SETPATH: DBF = <project>/dottalkpp/data/tmp/pay_history/books
+SETPATH: INDEXES = <project>/dottalkpp/data/tmp/pay_history/books
+SETPATH: LMDB = <project>/dottalkpp/data/tmp/pay_history/books
+Closed.
+ERASE: 3 foreign key(s) of ENTRY_LINES dropped with it.
+ERASE: deleting 2 file(s) for table: ENTRY_LINES
+  Deleted: ENTRY_LINES.dbf
+  Deleted: ENTRY_LINES.kix  (5 entries)
+ERASE complete. Deleted: 2, Failed: 0
+ERASE: 2 foreign key(s) of POSTING dropped with it.
+ERASE: deleting 2 file(s) for table: POSTING
+  Deleted: POSTING.dbf
+  Deleted: POSTING.kix  (5 entries)
+ERASE complete. Deleted: 2, Failed: 0
+DDL CREATE DBF: retired <project>/dottalkpp/data/tmp/pay_history/books/ACCOUNTS.kix
+IMPORTSQL command invoked
+Mode: FILE
+File: <project>/labtalk/labs/every_dollar_twice/accounts.csv
+Target: ACCOUNTS
+Delimiter: COMMA
+IMPORT: write path bulk
+
+IMPORT: OK
+  Rows imported: 7
+DDL CREATE DBF: OK
+  schema = <project>/dottalkpp/data/systems/oregon_rain_forest/app/tables/ACCOUNTS.schema.json
+  output = <project>/dottalkpp/data/tmp/pay_history/books/ACCOUNTS.dbf
+  flavor = X64
+  seeded_rows = 7
+  source_bytes = 233
+  source_sha256 = 16e207096813fa338bcc4627e88ce7b3449866f5377a4cc0182eae6dfc06883c
+  rules = 3 REQUIRED, 0 DEFAULT in <project>/dottalkpp/data/tmp/pay_history/books/schemas
+  unique key UK_ACCOUNTS = ACCOUNT (repeats refused on write)
+  keys = 0 written, 1 unchanged
+DDL CREATE DBF: retired <project>/dottalkpp/data/tmp/pay_history/books/ENTRIES.kix
+IMPORTSQL command invoked
+Mode: FILE
+File: <project>/dottalkpp/data/tmp/pay_history/books/entries.csv
+Target: ENTRIES
+Delimiter: COMMA
+IMPORT: write path bulk
+
+IMPORT: OK
+  Rows imported: 11
+DDL CREATE DBF: OK
+  schema = <project>/dottalkpp/data/systems/oregon_rain_forest/app/tables/ENTRIES.schema.json
+  output = <project>/dottalkpp/data/tmp/pay_history/books/ENTRIES.dbf
+  flavor = X64
+  seeded_rows = 11
+  source_bytes = 496
+  source_sha256 = 38223f77c2e06e7a55609516c5264772fc8b487bc0d6ce4a3dcefab95e5d9d1d
+  rules = 4 REQUIRED, 0 DEFAULT in <project>/dottalkpp/data/tmp/pay_history/books/schemas
+  unique key UK_ENTRIES = ENTRY (repeats refused on write)
+  keys = 0 written, 1 unchanged
+DDL CREATE DBF: retired <project>/dottalkpp/data/tmp/pay_history/books/SOLDIERS.kix
+IMPORTSQL command invoked
+Mode: FILE
+File: <project>/dottalkpp/data/tmp/pay_history/books/soldiers.csv
+Target: SOLDIERS
+Delimiter: COMMA
+IMPORT: write path bulk
+
+IMPORT: OK
+  Rows imported: 8
+DDL CREATE DBF: OK
+  schema = <project>/labtalk/labs/the_rules_move_in/SOLDIERS.schema.json
+  output = <project>/dottalkpp/data/tmp/pay_history/books/SOLDIERS.dbf
+  flavor = X64
+  seeded_rows = 8
+  source_bytes = 295
+  source_sha256 = c4e64689a9985023352f52a069f45fb1f0edb5a92340dfb285074ee09bff7fd2
+  rules = 4 REQUIRED, 0 DEFAULT in <project>/dottalkpp/data/tmp/pay_history/books/schemas
+  unique key UK_SOLDIERS = NUMBER (repeats refused on write)
+  keys = 0 written, 1 unchanged
+IMPORTSQL command invoked
+Mode: FILE
+File: <project>/labtalk/labs/every_dollar_twice/posting.csv
+Target: POSTING
+Delimiter: COMMA
+IMPORT: write path bulk
+
+IMPORT: OK
+  Rows imported: 5
+DDL CREATE DBF: OK
+  schema = <project>/labtalk/labs/every_dollar_twice/POSTING.schema.json
+  output = <project>/dottalkpp/data/tmp/pay_history/books/POSTING.dbf
+  flavor = X64
+  seeded_rows = 5
+  source_bytes = 122
+  source_sha256 = 0f97979b78bd2c9e073aabc8e01b5c14b05ac58f5c42b5865f45a5690aa378d5
+  rules = 3 REQUIRED, 0 DEFAULT in <project>/dottalkpp/data/tmp/pay_history/books/schemas
+  unique key UK_POSTING = INSTR (repeats refused on write)
+  keys = 0 written, 1 unchanged
+  foreign key POSTING_PLUS: PLUS -> ACCOUNTS (checked on every write)
+  foreign key POSTING_MINUS: MINUS -> ACCOUNTS (checked on every write)
+IMPORTSQL command invoked
+Mode: FILE
+File: <project>/dottalkpp/data/tmp/pay_history/books/entry_lines.csv
+Target: ENTRY_LINES
+Delimiter: COMMA
+IMPORT: write path bulk
+
+IMPORT: OK
+  Rows imported: 36
+DDL CREATE DBF: OK
+  schema = <project>/labtalk/labs/every_dollar_twice/ENTRY_LINES.schema.json
+  output = <project>/dottalkpp/data/tmp/pay_history/books/ENTRY_LINES.dbf
+  flavor = X64
+  seeded_rows = 36
+  source_bytes = 1164
+  source_sha256 = dc5f1bc56255250dc1c2aab0cece9e34495a6945957d33e90cfadcccb482a2da
+  rules = 5 REQUIRED, 0 DEFAULT in <project>/dottalkpp/data/tmp/pay_history/books/schemas
+  unique key UK_ENTRY_LINES = ENTRY, LINE (repeats refused on write)
+  keys = 0 written, 1 unchanged
+  foreign key ENTRY_LINES_ENTRIES: ENTRY -> ENTRIES (checked on every write)
+  foreign key ENTRY_LINES_ACCOUNTS: ACCOUNT -> ACCOUNTS (checked on every write)
+  foreign key ENTRY_LINES_SOLDIERS: NUMBER -> SOLDIERS (checked on every write)
+Selected area 1.
+Current area: 1
+Opened ACCOUNTS (v64) : Record count 7
+Valid Index/Indices   : CDX, CNX
+Selected area 2.
+Current area: 2
+Opened ENTRIES (v64) : Record count 11
+Valid Index/Indices   : CDX, CNX
+Selected area 3.
+Current area: 3
+Opened SOLDIERS (v64) : Record count 8
+Valid Index/Indices   : CDX, CNX
+Selected area 4.
+Current area: 4
+Opened POSTING (v64) : Record count 5
+Valid Index/Indices   : CDX, CNX
+Selected area 5.
+Current area: 5
+Opened ENTRY_LINES (v64) : Record count 36
+Valid Index/Indices   : CDX, CNX
+; DO THE BOOKS BALANCE?
+SQLSEL: aggregation produced 1 group row(s) from 36 source row(s).
+LINES | TOTAL
+36 | 0.00
+1 row(s) selected.
+. $ SQLSEL SELECT l.ENTRY, a.NAME, l.AMOUNT FROM ENTRY_LINES l JOIN ACCOUNTS a ON a.ACCOUNT = l.ACCOUNT WHERE l.ENTRY = '00022-1' ORDER BY l.LINE
+. SQLSEL: INNER JOIN read transaction -- table fence (ACCOUNTS -> ENTRY_LINES).
+SQLSEL: INNER JOIN access path -- nested-loop scan (outer=36 row(s), inner=7 row(s)).
+SQLSEL: WHERE pushdown -- l: 2 of 36 row(s) kept before the inner side was read (1 condition(s)); the full WHERE still decides every joined row.
+SQLSEL: INNER JOIN inner rows read once (7 row(s)); scan offered only the ON-key bucket (2 candidate(s) over 2 outer row(s)).
+l.ENTRY | a.NAME | l.AMOUNT
+00022-1 | Housing money | 140.00
+00022-1 | Owed to soldiers | -140.00
+2 row(s) selected.
+. $ SQLSEL SELECT INSTR, PLUS, MINUS FROM POSTING ORDER BY INSTR
+. INSTR | PLUS | MINUS
+ADDFOD | 625000 | 225000
+ADDHSG | 624000 | 225000
+ADDTRV | 628000 | 225000
+DEDBND | 225000 | 227000
+DEDFAM | 225000 | 226000
+5 row(s) selected.
+SQLSEL: ORDER BY INSTR ASC -- materialized sort over 5 matching row(s).
+. $ SQLSEL SELECT l.ENTRY, e.DAY, e.SOURCE, a.NAME, l.AMOUNT FROM ENTRY_LINES l JOIN ENTRIES e ON e.ENTRY = l.ENTRY JOIN ACCOUNTS a ON a.ACCOUNT = l.ACCOUNT WHERE l.NUMBER = '100608' ORDER BY e.DAY, l.LINE
+. SQLSEL: multi-join read transaction -- table fence (ACCOUNTS -> ENTRIES -> ENTRY_LINES).
+SQLSEL: WHERE pushdown -- l: 6 of 36 row(s) kept before the joins (1 condition(s)); the full WHERE still decides every joined row.
+SQLSEL: join order planned by estimated stage size -- e, l, a (FROM order l, e, a); rows are returned in FROM order.
+SQLSEL: INNER JOIN stage 1 access path -- nested-loop scan over hash buckets on e.ENTRY = l.ENTRY (outer=11 row(s), inner=6 row(s), candidates=6, output=6).
+SQLSEL: INNER JOIN stage 2 access path -- nested-loop scan over hash buckets on l.ACCOUNT = a.ACCOUNT (outer=6 row(s), inner=7 row(s), candidates=6, output=6).
+SQLSEL: ORDER BY 2 result column(s) -- materialized sort over 6 row(s).
+SQLSEL: expression projection evaluated 6 typed TupleRow source row(s).
+l.ENTRY | e.DAY | e.SOURCE | a.NAME | l.AMOUNT
+OPENING | 19830201 | PAY MASTER | Pay before the changes | 913.00
+OPENING | 19830201 | PAY MASTER | Owed to soldiers | -913.00
+00023-2 | 19830315 | ADDTRV | Travel paid back | 160.00
+00023-2 | 19830315 | ADDTRV | Owed to soldiers | -160.00
+00022-2 | 19830401 | DEDBND | Owed to soldiers | 50.00
+00022-2 | 19830401 | DEDBND | Owed for savings bonds | -50.00
+6 row(s) selected.
+. $ SQLSEL SELECT a.ACCOUNT, a.NAME, SUM(l.AMOUNT) AS TOTAL FROM ACCOUNTS a JOIN ENTRY_LINES l ON l.ACCOUNT = a.ACCOUNT GROUP BY a.ACCOUNT, a.NAME ORDER BY a.ACCOUNT
+. SQLSEL: INNER JOIN read transaction -- table fence (ACCOUNTS -> ENTRY_LINES).
+SQLSEL: INNER JOIN access path -- nested-loop scan (outer=7 row(s), inner=36 row(s)).
+SQLSEL: INNER JOIN inner rows read once (36 row(s)); scan offered only the ON-key bucket (36 candidate(s) over 7 outer row(s)).
+SQLSEL: aggregate ORDER BY a.ACCOUNT ASC -- materialized sort over 7 group(s).
+SQLSEL: aggregation produced 7 group row(s) from 36 source row(s).
+a.ACCOUNT | a.NAME | TOTAL
+225000 | Owed to soldiers | -6320.00
+226000 | Owed to families of soldiers | -150.00
+227000 | Owed for savings bonds | -75.00
+620000 | Pay before the changes | 5825.00
+624000 | Housing money | 395.00
+625000 | Food money | 165.00
+628000 | Travel paid back | 160.00
+7 row(s) selected.
+. $ SQLSEL INSERT INTO ENTRIES (ENTRY, DAY, KIND, SOURCE, MADE_BY) VALUES ('00024-1', '1983-05-01', 'PAYCHANGE', 'ADDHSG', 'ANN')
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. $ SQLSEL INSERT INTO ENTRY_LINES (ENTRY, LINE, ACCOUNT, AMOUNT, NUMBER) VALUES ('00024-1', 1, '624000', 125.00, '100608')
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. $ SQLSEL SELECT ENTRY, SUM(AMOUNT) AS OFF_BY FROM ENTRY_LINES GROUP BY ENTRY HAVING SUM(AMOUNT) <> 0
+. SQLSEL: aggregation produced 1 group row(s) from 37 source row(s).
+ENTRY | OFF_BY
+00024-1 | 125.00
+1 row(s) selected.
+. $ SQLSEL INSERT INTO ENTRY_LINES (ENTRY, LINE, ACCOUNT, AMOUNT, NUMBER) VALUES ('00024-1', 2, '225000', -125.00, '100608')
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. $ SQLSEL SELECT ENTRY, SUM(AMOUNT) AS OFF_BY FROM ENTRY_LINES GROUP BY ENTRY HAVING SUM(AMOUNT) <> 0
+. SQLSEL: aggregation produced 0 group row(s) from 38 source row(s).
+ENTRY | OFF_BY
+0 row(s) selected.
+. $ SQLSEL INSERT INTO ENTRIES (ENTRY, DAY, KIND, SOURCE, MADE_BY) VALUES ('00024-2', '1983-05-01', 'PAYCHANGE', 'DEDBND', 'BEN')
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. $ SQLSEL INSERT INTO ENTRY_LINES (ENTRY, LINE, ACCOUNT, AMOUNT, NUMBER) VALUES ('00024-2', 1, '225000', 50.00, '100672'), ('00024-2', 2, '227000', -50.00, '100672')
+. SQLSEL: INSERT affected 2 row(s); committed through table buffer + WAL.
+. $ SQLSEL SELECT ENTRY, SUM(AMOUNT) AS OFF_BY FROM ENTRY_LINES GROUP BY ENTRY HAVING SUM(AMOUNT) <> 0
+. SQLSEL: aggregation produced 0 group row(s) from 40 source row(s).
+ENTRY | OFF_BY
+0 row(s) selected.
+. $ SQLSEL SELECT SUM(AMOUNT) AS OWED FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '225000'
+. SQLSEL: aggregation produced 1 group row(s) from 4 source row(s).
+OWED
+-1148.00
+1 row(s) selected.
+. $ SET MODE SQL
+. MODE: SQL (session only; prompt and aliases updated).
+sql> $ SQLSEL BEGIN TRANSACTION
+sql> SQLSEL: transaction begun; the first DML statement will take its table fence.
+sql> $ SQLSEL INSERT INTO ENTRIES (ENTRY, DAY, KIND, SOURCE, MADE_BY) VALUES ('00024-2U', '1983-05-02', 'REVERSAL', '00024-2', 'BEN'), ('00024-2A', '1983-05-02', 'PAYCHANGE', 'DEDBND', 'BEN')
+sql> SQLSEL: INSERT staged 2 row(s) in the active transaction.
+sql> $ SQLSEL INSERT INTO ENTRY_LINES (ENTRY, LINE, ACCOUNT, AMOUNT, NUMBER) VALUES ('00024-2U', 1, '225000', -50.00, '100672'), ('00024-2U', 2, '227000', 50.00, '100672')
+sql> SQLSEL: INSERT staged 2 row(s) in the active transaction.
+sql> $ SQLSEL INSERT INTO ENTRY_LINES (ENTRY, LINE, ACCOUNT, AMOUNT, NUMBER) VALUES ('00024-2A', 1, '225000', 50.00, '100608'), ('00024-2A', 2, '227000', -50.00, '100608')
+sql> SQLSEL: INSERT staged 2 row(s) in the active transaction.
+sql> $ SQLSEL COMMIT
+sql> SQLSEL: 2 tables committed as ONE decision (group commit).
+SQLSEL: transaction committed.
+sql> $ SET MODE NATIVE
+sql> MODE: NATIVE (session only; prompt and aliases updated).
+. $ SQLSEL SELECT NUMBER, SUM(AMOUNT) AS OWED FROM ENTRY_LINES WHERE ACCOUNT = '225000' GROUP BY NUMBER HAVING NUMBER = '100608' OR NUMBER = '100672' ORDER BY NUMBER
+. SQLSEL: aggregate ORDER BY NUMBER ASC -- materialized sort over 2 group(s).
+SQLSEL: aggregation produced 2 group row(s) from 22 source row(s).
+NUMBER | OWED
+100608 | -1098.00
+100672 | -879.00
+2 row(s) selected.
+. $ SQLSEL DELETE FROM ENTRIES WHERE ENTRY = '00024-2'
+. COMMIT: refused -- 23000: ENTRIES ENTRY = 00024-2 is still used by 2 record(s) of ENTRY_LINES (the first is record 39, foreign key ENTRY_LINES_ENTRIES); nothing was written; the buffer is kept.
+ROLLBACK: discarded 1 change(s).
+SQLSEL: DELETE refused -- group aborted in pass 1 -- a member refused before any durable write (23000: ENTRIES ENTRY = 00024-2 is still used by 2 record(s) of ENTRY_LINES (the first is record 39, foreign key ENTRY_LINES_ENTRIES); nothing was written); the statement was rolled back.
+. $ SQLSEL DELETE FROM ACCOUNTS WHERE ACCOUNT = '227000'
+. COMMIT: refused -- 23000: ACCOUNTS ACCOUNT = 227000 is still used by 1 record(s) of POSTING (the first is record 5, foreign key POSTING_MINUS); nothing was written; the buffer is kept.
+ROLLBACK: discarded 1 change(s).
+SQLSEL: DELETE refused -- group aborted in pass 1 -- a member refused before any durable write (23000: ACCOUNTS ACCOUNT = 227000 is still used by 1 record(s) of POSTING (the first is record 5, foreign key POSTING_MINUS); nothing was written); the statement was rolled back.
+
+return code 0
