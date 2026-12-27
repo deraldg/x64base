@@ -14,7 +14,7 @@
 Tier 0 answers "where are we" without prose. It is GENERATED, never authored,
 and the persisted snapshot can be checked against the current inputs.
 
-Sections: tree state, declared target, handoff routing, staleness warnings,
+Sections: tree state, handoff routing, staleness warnings,
 claimed lanes, and -- added AIF-096 -- "Sessions, lineage, asides": live
 check-ins (heartbeat older than STALE_MIN is marked reapable, so an abandoned
 straggler is never shown plainly 'live'), plus each run's aside chain (its
@@ -309,30 +309,6 @@ def untracked_closeouts(root: Path, head: str) -> list[str]:
     return sorted(names, key=by_date, reverse=True)
 
 
-def declared_target(root: Path) -> tuple[str, str]:
-    """Return (heading, updated) from CURRENT_TARGET.md's first live section."""
-    path = root / "docs" / "agents" / "CURRENT_TARGET.md"
-    if not path.is_file():
-        return ("unknown -- CURRENT_TARGET.md not found", "unknown")
-    text = path.read_text(encoding="utf-8", errors="replace")
-    updated = "unknown"
-    # The file's header is an INDENTED key block (`    updated_utc : ...`), and
-    # this used to match only an unindented `Updated_utc:` -- so from the day the
-    # header took its current form, Tier 0 printed "updated : unknown" for a file
-    # that carries its stamp on line 4. Measured 2026-09-23. Accept both forms.
-    stamp = re.search(r"^\s*updated_utc\s*:\s*(.+?)\.?\s*$", text,
-                      flags=re.MULTILINE | re.IGNORECASE)
-    if stamp:
-        updated = stamp.group(1)
-    else:
-        stamp = re.search(r"^\s*updated\s*:\s*(.+?)\.?\s*$", text,
-                          flags=re.MULTILINE | re.IGNORECASE)
-        if stamp:
-            updated = stamp.group(1) + " (bare date -- see 6.5e)"
-    heading = re.search(r"^##\s+(.+?)\s*$", text, flags=re.MULTILINE)
-    return (heading.group(1) if heading else "unknown", updated)
-
-
 STALE_MIN = 240  # heartbeat older than this (minutes) is reapable, per the coordinator
 
 
@@ -439,8 +415,6 @@ def render(root: Path) -> str:
             closeout_uncommitted = True
             closeout_behind = "not committed"
 
-    target, target_updated = declared_target(root)
-
     lines: list[str] = []
     add = lines.append
     add("# Tier 0 -- generated state projection")
@@ -458,11 +432,6 @@ def render(root: Path) -> str:
     add(f"    HEAD          : {head}  ({head_date})")
     add(f"    upstream      : {upstream}")
     add(f"    unpushed      : {ahead} commit(s) ahead of upstream")
-    add("")
-    add("## Declared target")
-    add("")
-    add(f"    updated       : {target_updated}")
-    add(f"    section       : {target}")
     add("")
     add("## Handoff")
     add("")
@@ -483,7 +452,7 @@ def render(root: Path) -> str:
     # P1): "commits behind HEAD : ?" and "updated : unknown" beside "none".
     unmeasured = []
     for label, value in (("branch", branch), ("HEAD", head), ("upstream", upstream),
-                         ("unpushed count", ahead), ("declared target stamp", target_updated),
+                         ("unpushed count", ahead),
                          ("newest-closeout distance", closeout_behind)):
         if value in ("?", "unknown") or value.startswith("unknown"):
             unmeasured.append(label)
@@ -517,10 +486,6 @@ def render(root: Path) -> str:
         )
     if ahead not in ("?", "0"):
         warnings.append(f"{ahead} commit(s) are unpushed and invisible to a clone.")
-    if "bare date" in target_updated:
-        warnings.append(
-            "CURRENT_TARGET.md carries a bare date, not a UTC timestamp (6.5e)."
-        )
 
     add("## Staleness warnings")
     add("")

@@ -34,7 +34,7 @@ Documentation cannot fix a coordination problem; an allocator and a presence sur
 2. **Before opening a *new* lane, claim its number atomically** — never hand-pick from the intake:
    `session_coordinator.py claim-aif --member <m> --run <run> --lane "<name>"` → prints the number
    you own. (Use `--number N` only to formalize a number you already, verifiably, hold.)
-3. **Before editing a contested shared doc** (the intake queue, dashboard, `CURRENT_TARGET.md`,
+3. **Before editing a contested shared doc** (the intake queue, dashboard,
    `AI_PORTAL.md`), take the lock: `session_coordinator.py lock <path> --run <run>`. If it is held,
    coordinate or wait; do not edit under someone else's lock.
 4. **Edit, then release**: `session_coordinator.py unlock <path> --run <run>`.

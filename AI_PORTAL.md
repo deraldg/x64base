@@ -930,7 +930,7 @@ document that describes that state:
 
 | If this changed | Update |
 | --- | --- |
-| The current objective | `docs/agents/CURRENT_TARGET.md` |
+| The project's direction (owner's words only) | `AI_README.md`, "Where this project is going" |
 | Branch, remote, or authority pointers | `AI_README.md` |
 | Lane status or work log | `docs/ai-friendly/AI_FRIENDLY_DASHBOARD_V1.md` |
 | A candidate's review status | `docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md` |

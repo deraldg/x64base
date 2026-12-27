@@ -29,19 +29,9 @@ if str(LABTALK_ROOT) not in sys.path:
 
 from ai_portal import generate_tier0_state as t0
 
-TARGET_INDENTED = (
-    "# Current Target\n\n"
-    "    status      : active\n"
-    "    updated_utc : 2026-07-31T18:50:00Z\n\n"
-    "## NEXT TARGET -- a heading\n"
-)
-
-
-def make_tree(root: Path, target: str = TARGET_INDENTED,
+def make_tree(root: Path,
               closeouts: tuple[str, ...] = ("SESSION_CLOSEOUT_A_2026-09-23.md",)) -> None:
-    (root / "docs" / "agents").mkdir(parents=True)
     (root / "docs" / "maintenance").mkdir(parents=True)
-    (root / "docs" / "agents" / "CURRENT_TARGET.md").write_text(target, encoding="utf-8")
     for name in closeouts:
         (root / "docs" / "maintenance" / name).write_text("x\n", encoding="utf-8")
 
@@ -187,9 +177,9 @@ class Tier0Tests(unittest.TestCase):
             with mock.patch.object(t0, "git", fake_git(answers)):
                 return t0.render(root)
 
-    def test_indented_updated_utc_is_read(self) -> None:
-        body = self.render(HEALTHY)
-        self.assertIn("updated       : 2026-07-31T18:50:00Z", body)
+    def test_no_single_target_is_declared(self) -> None:
+        # CURRENT_TARGET.md was retired 2026-12-27: several efforts run at once.
+        self.assertNotIn("Declared target", self.render(HEALTHY))
 
     def test_healthy_inputs_can_still_say_none(self) -> None:
         # The fix must not make "none" unreachable -- a gate that always warns
@@ -201,10 +191,6 @@ class Tier0Tests(unittest.TestCase):
         self.assertNotIn("- none", w)
         self.assertIn("Could not measure", w)
         self.assertIn("INCOMPLETE", w)
-
-    def test_unreadable_target_stamp_warns(self) -> None:
-        w = warnings_of(self.render(HEALTHY, target="# Current Target\n\n## X\n"))
-        self.assertIn("declared target stamp", w)
 
     def test_uncommitted_newest_closeout_warns(self) -> None:
         answers = dict(HEALTHY)

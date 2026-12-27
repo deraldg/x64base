@@ -45,7 +45,6 @@ MANIFEST = [
     ("3", "labtalk/ai_portal/TIER0_STATE.md", True),
     ("4", "AI_PORTAL.md", True),
     ("0b", "labtalk/ai_portal/AI_AGENT_LAWS_SEED_V1.md", True),
-    ("t", "docs/agents/CURRENT_TARGET.md", True),
     ("a", "labtalk/ai_portal/DEVELOPMENT_FLOW_AUTHORITY_SEEDS_V1.md", False),
     ("s", "labtalk/ai_portal/SDLC_FAST_START_SEED_V1.md", False),
     ("c", "labtalk/ai_portal/SCOPE_CALIBRATION_SEED_V1.md", False),
