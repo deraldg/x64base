@@ -31,6 +31,7 @@
 // the same write -- so every outcome here is returned, never rendered.
 
 #include "xbase_cli.hpp"
+#include "xbase_locks.hpp"
 
 #include <cctype>
 #include <cstdint>
@@ -112,6 +113,20 @@ bool key_gate(DbArea& area, int field1, const std::string* value, bool make_null
 
 } // namespace
 
+bool lockForDirectWrite(DbArea& area, xbase::locks::RecordWriteLock& lock, std::string* err)
+{
+    const std::uint64_t recno = area.recno64();
+    if (recno == 0 || area.isReadOnly()) return true;
+    std::string why;
+    if (!lock.acquire(area, recno, &why)) {
+        if (err) *err = why.empty() ? "record is locked" : "record is locked (" + why + ")";
+        return false;
+    }
+    if (area.refreshLockedRecord()) return true;
+    if (err) *err = "write failed";
+    return false;
+}
+
 bool gateFieldWrites(const DbArea& area,
                      const std::vector<std::pair<int, std::string>>& writes,
                      std::string* err,
@@ -192,6 +207,8 @@ bool replaceFieldStored(DbArea& area, int field1, const std::string& stored_valu
     // TABLE OFF -- the engine mutation funnel owns the record lock, the
     // physical write, and the CDX/LMDB replace-snapshot update.
     // DQ-0149 K3: first, the write may not repeat a key.
+    xbase::locks::RecordWriteLock rec_lock;
+    if (!lockForDirectWrite(area, rec_lock, err)) return false;
     std::vector<dottalk::keys::KeyChange> key_changes;
     if (!key_gate(area, field1, &stored_value, false, key_changes, err)) return false;
 
@@ -296,6 +313,8 @@ bool replaceFieldNull(DbArea& area, int field1, bool make_null, std::string* err
     }
 
     // DQ-0149 K3: a NULL leaves the row out of a key; NOT NULL makes it blank.
+    xbase::locks::RecordWriteLock rec_lock;
+    if (!lockForDirectWrite(area, rec_lock, err)) return false;
     std::vector<dottalk::keys::KeyChange> key_changes;
     if (!key_gate(area, field1, nullptr, make_null, key_changes, err)) return false;
 

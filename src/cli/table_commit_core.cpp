@@ -479,6 +479,9 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
             {{"rn", std::to_string(rn)}, {"detail", lock_err}});
         return false;   // never acquired; the guard releases nothing
     }
+    // OI-102: this row was read before its lock. Under the table lock nobody
+    // else could have written it since.
+    if (!table_lock_held && !appended_now && !A.readCurrent()) return false;
 
 #if DOTTALK_HAS_XINDEX
     // Pre-image key snapshot (all field-backed tags) BEFORE mutating field bytes.
@@ -1165,7 +1168,8 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
     }
     if (maintain_index) {
         std::string berr;
-        if (!im->beginBulkWrite(&berr)) {
+        // OI-102: first take over what other programs saved to the index.
+        if (!im->refreshIndex(&berr) || !im->beginBulkWrite(&berr)) {
             dottalk::table::set_dirty(area0, true);
             commit_msg(
                 "COMMIT", dottalk::helpdata::MessageId::CommitIndexFinalizeFailedText);
@@ -1268,6 +1272,9 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
             table_lock_held = xbase::locks::table_lock_holder(A, &holder) &&
                               holder.owner_id == xbase::locks::current_owner().id;
         }
+#if DOTTALK_HAS_XINDEX
+        if (maintain_index) (void)im->refreshIndex();   // OI-102: others had a turn
+#endif
     }
 
     if (applied_fail != 0) {

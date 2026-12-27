@@ -16,6 +16,7 @@
 
 #pragma once
 #include <functional>
+#include <string_view>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -367,6 +368,23 @@ public:
     // numeric fast path) -- get()/_fd are NOT refreshed until the next full
     // readCurrent().
     bool readCurrentRaw();
+
+    // The current record as it was last read, raw. For comparing two reads.
+    std::string_view recordBytes() const noexcept { return {_recbuf.data(), _recbuf.size()}; }
+
+    // OI-102: call with the record's write lock held, before writing it. The
+    // buffer was filled when the cursor arrived, so another program may have
+    // changed the record since; writeCurrent() writes the WHOLE record and would
+    // put the old bytes back. Reads it again. Fields the caller has already
+    // set() are kept, everything else becomes what the file holds now. When the
+    // file still holds the bytes read before, nothing is touched. False when
+    // there is no such record or it cannot be read.
+    bool refreshLockedRecord();
+
+    // OI-102: takes a LARGER record count from the header, for rows another
+    // program appended since this area read it. Never shrinks, never moves the
+    // cursor. True when the count grew.
+    bool adoptGrownRecordCount();
 
     // Decode a single field (1-based) directly from the current record buffer,
     // using the exact same codec + x64-memo object-id handling as the full

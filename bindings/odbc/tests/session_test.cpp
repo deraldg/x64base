@@ -8,6 +8,9 @@
 // status: experimental
 // @dottalk.contract X64BASE_ODBC_SPIKE_CONTRACT_V1
 #include "session/session.hpp"
+#include "cnx/cnx.hpp"
+#include "xindex/attach.hpp"
+#include "xindex/index_manager.hpp"
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
 #include "xbase_locks.hpp"
@@ -53,6 +56,45 @@ void check_row(const Row& r, std::int64_t id, std::uint64_t record) {
     auto text = std::get<std::string>(r.cells[1]);
     while (!text.empty() && text.back() == ' ') text.pop_back();
     require(text == "row" + std::to_string(id), "Cross-session text contamination");
+}
+// OI-101: two connections write one table with a CNX index while their
+// transactions overlap. Every row must be in the index afterwards. The first
+// connection reads the index before the second commits, and saves it whole.
+void index_kept_by_two_writers(const fs::path& dir) {
+    fixture(dir, 10);   // rows 10, 11, 12
+    fs::create_directory(dir / "sys");
+    const fs::path cnx = dir / "rows.cnx";
+    const auto header = [&cnx](bool create, std::uint64_t& entries, bool& dirty) {
+        cnxfile::CNXHandle* h = nullptr;
+        require(cnxfile::open(cnx.string(), h) && h, "CNX open failed");
+        if (create) require(cnxfile::add_tag(h, "ID") && cnxfile::set_dirty(h, true), "CNX tag failed");
+        std::vector<cnxfile::TagInfo> tags;
+        cnxfile::CNXHeader hdr{};
+        const bool read = cnxfile::read_tagdir(h, tags) && cnxfile::read_header(h, hdr);
+        cnxfile::close(h);
+        require(read && tags.size() == 1, "CNX read failed");
+        entries = tags[0].stats_rec;
+        dirty = (hdr.flags & cnxfile::CNX_HDRF_DIRTY) != 0;
+    };
+    std::uint64_t entries = 0;
+    bool dirty = false;
+    header(true, entries, dirty);
+    {
+        xbase::DbArea area;   // the open builds the index: it is marked dirty
+        area.open((dir / "rows.dbf").string());
+        require(xindex::ensure_manager(area).openCnx(cnx.string(), {}), "CNX build failed");
+        xindex::detach_manager(area);
+    }
+    header(false, entries, dirty);
+    require(entries == 3 && !dirty, "CNX fixture is not complete");
+    Session first(dir, true), second(dir, true);
+    first.set_manual_commit(true);
+    require(first.execute_dml("UPDATE rows SET ID = 9 WHERE ID = 10").affected == 1, "First UPDATE failed");
+    require(second.execute_dml("INSERT INTO rows (ID, LABEL) VALUES (13, 'row13')").affected == 1, "INSERT failed");
+    require(!first.end_transaction(true).has_error(), "First COMMIT failed");
+    header(false, entries, dirty);
+    // Complete, or marked for the rebuild every opener does first.
+    require(entries == 4 || dirty, "Another writer's row is missing from the CNX index, which says it is clean");
 }
 int main() {
     static_assert(sizeof(void*) == 8);
@@ -186,6 +228,7 @@ int main() {
         }
         require(before_a == bytes(root / "a/rows.dbf") && before_b == bytes(root / "b/rows.dbf"),
             "Read adapter changed fixture bytes");
+        index_kept_by_two_writers(root / "two_writers");
         fs::remove_all(root); // exclusive fixture directory created above only
         std::cout << "PASS: native x64 sessions; OS read-only open; write/append/delete/replace/metadata/raw-stream refusal; reader close preserves writer lock; writable reopen; typed rows; cursor ownership; invalid input; EOF; unchanged DBF bytes\n";
         return 0;

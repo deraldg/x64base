@@ -18,6 +18,7 @@
 #include <utility>
 #include <vector>
 #include "xbase.hpp"
+#include "xbase_locks.hpp"
 
 // THE NATIVE FIELD-WRITE FUNNEL.
 //
@@ -79,6 +80,14 @@ bool replaceFieldStored(DbArea& area, int field1, const std::string& stored_valu
 // and has no way to say NULL, so buffering one would commit a blank that reads
 // back as not-null -- a wrong answer wearing a success message.
 bool replaceFieldNull(DbArea& area, int field1, bool make_null = true, std::string* err = nullptr);
+
+// OI-102: the first step of a direct (TABLE OFF) write whose value depends on
+// the record. Locks the current record and reads it again, so what follows is
+// worked out from what the file holds now, not from a copy another program has
+// since changed. Hold `lock` until the write is done; the write finds it and
+// keeps it. Does nothing for a read-only table or without a current record: the
+// write refuses those itself. False with `err` when the record is locked.
+bool lockForDirectWrite(DbArea& area, xbase::locks::RecordWriteLock& lock, std::string* err);
 
 // THE GATE ON ITS OWN, AND IT EXISTS BECAUSE REPLACE_MULTI MUST NOT CALL
 // replaceFieldStored() ONCE PER FIELD.
