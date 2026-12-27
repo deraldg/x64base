@@ -21,6 +21,7 @@ A statement is scoped to itself: it names its own table, ignores session filter
 and cursor state, restores every cursor it touches, and reads committed table
 truth -- except that inside an explicit SQL transaction a `SELECT` sees the
 transaction's own staged rows. The table must already be open.
+[Statement scoping](#statement-scoping) gives the reasons.
 
 What ships today:
 
@@ -358,30 +359,20 @@ followed. SQLsel is relational: a condition is stated and a set is returned.
 RelTalk is the older model, inherited through the xBase line; SQLsel is the newer
 one. Neither replaces the other.
 
+| | RelTalk | SQLsel |
+|---|---|---|
+| Model | Navigational | Relational |
+| Setup | `REL ADD` declares links in advance | Nothing declared |
+| Question | "where do I go from here?" | "which rows satisfy this?" |
+| Result | One row per leaf combination along a declared path | A set matching a condition |
+
+Both read the same tables through the same indexes.
+
 See [SQLsel and SQL Conformance](/docs/engine/sqlsel-and-sql-conformance) for the
 verification detail and the conformance map, [RelTalk docs](/docs/talk-family/reltalk),
 and the canonical public repo [deraldg/x64base](https://github.com/deraldg/x64base).
 
-## What it does
-
-SQLsel names the SQL-facing query workflows in DotTalk++ / x64base.
-
-Its subject is set-oriented retrieval rather than cursor navigation. It covers:
-
-- a `SELECT` statement over one or more open work areas
-- `WHERE` filtering, `ORDER BY` with direction, `LIMIT`, `DISTINCT`
-- `INNER`, `LEFT`, `RIGHT`, `FULL` and `CROSS` joins
-- aggregates -- `COUNT`, `SUM`, `AVG`, `MIN`, `MAX` -- with `GROUP BY` and `HAVING`
-- set operations: `UNION`, `UNION ALL`, `INTERSECT`, `EXCEPT`
-- subqueries: scalar, `[NOT] IN (<select>)` and `[NOT] EXISTS (<select>)`
-- expression projection, so `TRIM(LNAME)` is a column
-- standard SQL `NULL` logic: `IS [NOT] NULL`, `COALESCE`, `CASE`, three-valued
-  `WHERE`, and `ORDER BY ... NULLS FIRST | NULLS LAST`
-- typed date arithmetic: `date - date` in days, `date + n`, `DATEADD`, `DATEDIFF`
-- DML -- `INSERT`, `UPDATE`, `DELETE` -- and explicit transactions under SQL mode
-  that may span several tables
-- the same core behind the [ODBC driver](/products/odbc)
-- statement scoping: no session state read, no cursor left moved
+## Examples at the prompt
 
 `SELECT` is optional. `SQLSEL` is itself the verb, and `SQLSEL SELECT ...` also
 parses -- not to be confused with xBase `SELECT <area>`, which switches the
@@ -441,24 +432,6 @@ distinction is worth stating rather than blurring: `SQLSEL_ADVANCED_JOIN`, `SQLS
 `SET MODE SQL` router. Those features ship and have oracle-compared specs; those
 specs are not yet in the suite that runs every time.
 
-## What a join does that a reader should know in advance
-
-- **Nothing is declared.** No `REL` or `SET RELATION` state is read. A join names
-  its own tables and its own `ON` columns.
-- **Both tables must already be open.** SQLsel reads open work areas and does not
-  open files. `INNER`, `LEFT` and `CROSS` may chain across three or more.
-- **Produced absence is not a blank.** An unmatched outer row renders
-  `<UNMATCHED>`; a genuine empty cell in the DBF stays empty. The two are
-  different facts and the output says which one it is.
-- **`WHERE` runs after outer extension**, so a comparison against a produced-absent
-  cell is UNKNOWN and `WHERE` keeps only TRUE -- which is what makes
-  `WHERE <right column> IS absent` behave the way SQL readers expect.
-- **The access path is reported**, not guessed at: a join prints whether it took a
-  CDX seek on the inner table with its probe and candidate counts, or a
-  nested-loop scan with both row counts.
-- **A join takes a non-blocking two-table read fence.** Lock contention refuses
-  the statement before either table is read, rather than half-reading it.
-
 ## Gaps, stated
 
 Corrected 2026-09-09: this list opened with "the bare `SELECT ...` alias is
@@ -487,18 +460,3 @@ routes `SELECT` (and six other verbs) to `SQLSEL`, proven against SQLite by the
 - **It reads committed table truth.** Under `TABLE BUFFER ON` an uncommitted edit
   is not visible to a statement -- see Statement scoping above, where that is
   argued as a ruling rather than a limitation.
-
-## SQLsel and RelTalk
-
-Two related surfaces, one older and one newer, neither replacing the other.
-
-| | RelTalk | SQLsel |
-|---|---|---|
-| Model | Navigational | Relational |
-| Setup | `REL ADD` declares links in advance | Nothing declared |
-| Question | "where do I go from here?" | "which rows satisfy this?" |
-| Result | One row per leaf combination along a declared path | A set matching a condition |
-
-Both read the same tables through the same indexes. See
-[RelTalk](/docs/talk-family/reltalk) and
-[SQLsel and SQL Conformance](/docs/engine/sqlsel-and-sql-conformance).
