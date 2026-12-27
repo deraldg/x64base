@@ -336,6 +336,7 @@ Triggers only; DEV-39 covers what the release workflow builds and uploads.
 | `build-windows.yml` | push to `main` or `dottalkpp-core`; pull request to `main` | MSVC build |
 | `release.yml` | push of a `v*` tag | the release zip and draft release (DEV-39) |
 | `copilot-setup-steps.yml` | manual (and GitHub, before a Copilot agent session) | environment setup only |
+| `pay-run-cloud.yml` | push to `pay-run/**`; pull request to `development` that changes the pay run labs; manual | the pay run of the history lessons, and the tests of those labs |
 
 **No workflow triggers on `development`**, so the only check a development
 push gets is whatever hooks the author's clone has (OI-061). Each workflow's

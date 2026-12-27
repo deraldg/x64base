@@ -251,7 +251,8 @@ Two people adding lines do not wipe each other out.
 | the day the change starts | the day of the entry | assumed: a real office has both days, and they differ |
 | the old pay | one opening entry on 1 February 1983 | assumed: the day is made up |
 
-Next stop: the cloud, where the books are no longer on your own computer.
+Next stop: [A Machine You Never See](a_machine_you_never_see_v0.md), where the books are no longer on your
+own computer.
 
 ## Questions
 

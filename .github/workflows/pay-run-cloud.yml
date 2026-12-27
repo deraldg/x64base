@@ -1,0 +1,79 @@
+# @dottalk.file v1
+# subsystem: ci
+# layer: lesson
+# owns: the pay run of the LabTalk history lessons on one of GitHub's machines, and the tests of those lessons
+# project: project.labtalk.historical_database_migration
+# lane: AIF-191
+# owner: member.derald
+# status: candidate
+# entry: push to a branch named pay-run/<anything>, a pull request that changes these labs, or workflow_dispatch
+# invoked_by: GitHub Actions
+# WHAT A GREEN CHECK HERE MEANS, AND WHAT IT DOES NOT: the cards in
+# labtalk/labs/a_machine_you_never_see/cards.txt went through the pay program, the
+# posting program and the books on a machine that started empty, and the lab tests
+# passed there. It runs none of the house gates (see the banner in ci.yml), and it
+# is not a required check. Lesson: labtalk/lessons/student/a_machine_you_never_see_v0.md.
+
+name: Pay run in the cloud
+
+on:
+  push:
+    branches: ["pay-run/**"]
+  pull_request:
+    branches: [development]
+    paths:
+      - ".github/workflows/pay-run-cloud.yml"
+      - "dottalkpp/data/projects/cobol/src/pay_cards.cob"
+      - "labtalk/labs/a_machine_you_never_see/**"
+      - "labtalk/labs/every_dollar_twice/**"
+      - "labtalk/labs/follow_the_ring/**"
+      - "labtalk/labs/the_card_that_came_back/**"
+      - "labtalk/labs/the_rules_move_in/**"
+      - "labtalk/labs/two_clerks/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pay-run-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pay-run:
+    name: Pay run
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Get the project
+        uses: actions/checkout@v4
+      - name: Install the COBOL compiler and the build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gnucobol3 ninja-build pkg-config liblmdb-dev libsodium-dev nlohmann-json3-dev libsqlite3-dev
+      # EDUCATIONAL, because LEAN, what the preset builds, has no CODASYL command.
+      - name: Build DotTalk++ and the SQL server
+        run: |
+          cmake --preset core -DDOTTALK_PRODUCT=EDUCATIONAL -DDOTTALK_INDEX_MODE=LMDB -DDOTTALK_BUILD_BBSD=OFF -DDOTTALK_SKIP_PACKAGE_INVENTORY=ON
+          cmake --build build/core --target dottalkpp x64base_sqld sqld_test_host --parallel
+          echo "DOTTALKPP=$PWD/build/core/src/dottalkpp" >> "$GITHUB_ENV"
+          echo "SQLD_TEST_HOST=$PWD/build/core/sqld_test_host" >> "$GITHUB_ENV"
+      - name: Run the pay run
+        run: python3 labtalk/labs/a_machine_you_never_see/run_job.py
+      - name: Hand the papers back
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pay-run-papers
+          path: |
+            dottalkpp/data/tmp/pay_history/cloud/*.txt
+            dottalkpp/data/tmp/pay_history/cloud/data/*.csv
+            dottalkpp/data/tmp/pay_history/cloud/books/*.csv
+          retention-days: 14
+      - name: Run the tests of the lessons
+        run: |
+          for lab in the_card_that_came_back follow_the_ring the_rules_move_in two_clerks every_dollar_twice a_machine_you_never_see; do
+            echo "== $lab"
+            python3 -m unittest discover -s "labtalk/labs/$lab" -p "test_*.py" || failed="$failed $lab"
+          done
+          test -z "$failed" || { echo "FAILED:$failed"; exit 1; }

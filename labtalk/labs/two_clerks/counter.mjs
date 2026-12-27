@@ -87,14 +87,18 @@ async function main() {
     const clerks = { ann: await counter.clerk(), ben: await counter.clerk() };
     console.log('The counter is open. Start a line with ann or ben, then SQL. Type quit to close.');
     const lines = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: '> ' });
-    lines.prompt();
+    // when lines come from a file, reading ends before the last answer, and newer Node.js refuses prompt() then
+    let open = true;
+    lines.once('close', () => { open = false; });
+    const prompt = () => { if (open) lines.prompt(); else process.stdout.write('> '); };
+    prompt();
     for await (const line of lines) {
       const [, name, sql] = line.match(/^\s*(\w*)\s*(.*?)\s*;?\s*$/);
       if (name.toLowerCase() === 'quit') break;
       const clerk = clerks[name.toLowerCase()];
       if (clerk && sql) console.log(await ask(clerk, sql));
       else if (name || sql) console.log('Start the line with ann or ben, then a statement: ann SELECT * FROM SOLDIERS');
-      lines.prompt();
+      prompt();
     }
     lines.close();
   } finally {
