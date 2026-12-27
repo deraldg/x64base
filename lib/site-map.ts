@@ -23,7 +23,8 @@ import { sampleCompanies } from "@/lib/sample-companies";
 
 export type MapPage = { href: string; label: string; description?: string };
 export type MapShelf = { id: string; label: string; pages: MapPage[]; grows?: string };
-export type MapDoor = { id: string; label: string; blurb: string; href: string; shelves: MapShelf[] };
+export type MapPicture = { src: string; alt: string; kind: string };
+export type MapDoor = { id: string; label: string; blurb: string; href: string; picture?: MapPicture; shelves: MapShelf[] };
 
 type RawPage = { href: string; label?: string };
 type RawShelf = { id: string; label: string; pages?: RawPage[]; prefix?: string; from?: string };
@@ -106,10 +107,11 @@ let cached: MapDoor[] | null = null;
 
 export function doors(): MapDoor[] {
   if (cached) return cached;
-  cached = (siteMap.doors as { id: string; label: string; blurb: string; shelves: RawShelf[] }[]).map((d) => ({
+  cached = (siteMap.doors as { id: string; label: string; blurb: string; picture?: MapPicture; shelves: RawShelf[] }[]).map((d) => ({
     id: d.id,
     label: d.label,
     blurb: d.blurb,
+    picture: d.picture,
     href: `/sandbox/door/${d.id}`,
     shelves: d.shelves.flatMap(expand)
   }));

@@ -3,6 +3,7 @@ import Link from "@/components/StaticLink";
 import { docsSidebar } from "@/config/sidebars";
 import { primaryNav as oldPrimary, moreNav as oldMore } from "@/config/nav";
 import { doors, report } from "@/lib/site-map";
+import { allDiagrams, COLUMN, MIN_LABEL } from "@/lib/diagram-frame";
 
 // SANDBOX. The old left column and the new one, side by side, with the counts
 // taken from the two lists themselves when this page is built.
@@ -21,6 +22,10 @@ export default function SandboxPage() {
   const gained = [...newHrefs].filter((h) => !oldHrefs.has(h));
   const biggestShelf = Math.max(...all.flatMap((d) => d.shelves.map((s) => s.pages.length)));
   const mostShelves = Math.max(...all.map((d) => d.shelves.length));
+
+  const diagrams = allDiagrams();
+  const small = diagrams.filter((d) => d.shownAt < MIN_LABEL);
+  const scrolls = diagrams.filter((d) => d.minWidth > COLUMN);
 
   const rows: [string, string, string][] = [
     ["Links a reader sees in the left column on one page", `${oldLinks}, all of them`, `${all.length} doors, then at most ${mostShelves} shelves and ${biggestShelf} links of the open shelf`],
@@ -58,6 +63,23 @@ export default function SandboxPage() {
           </tbody>
         </table>
       </div>
+
+      <section className="mt-8 rounded-2xl border border-border bg-card/40 p-5">
+        <h2 className="text-lg font-semibold tracking-tight">Also in the sandbox</h2>
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted">
+          <li>
+            <Link href="/sandbox/cover" className="font-semibold text-brand hover:underline">A shorter cover page</Link>: the
+            six doors with a picture each, the sample companies, the storyboard and what is new. The real cover page is
+            unchanged at <Link href="/" className="text-brand hover:underline">Home</Link>.
+          </li>
+          <li>
+            One size rule for diagrams, on every documentation and product page: label text is never under {MIN_LABEL} px.
+            Of {diagrams.length} diagram files, {small.length} were being shrunk below that; {scrolls.length} of them now
+            scroll sideways in their own frame, and the rest fit. Try{" "}
+            <Link href="/docs/dev/help-message-selfdoc-dfd" className="text-brand hover:underline">the SelfDoc data-flow page</Link>.
+          </li>
+        </ul>
+      </section>
 
       <div className="mt-8 grid gap-6 md:grid-cols-2">
         <section>
@@ -110,6 +132,38 @@ export default function SandboxPage() {
           </div>
         </section>
       </div>
+
+      <section className="mt-8">
+        <h2 className="text-lg font-semibold tracking-tight">Diagrams that were shrunk below {MIN_LABEL} px ({small.length})</h2>
+        <div className="mt-3 overflow-x-auto rounded-2xl border border-border">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-card/60 text-xs uppercase tracking-wider text-muted">
+              <tr>
+                <th className="px-4 py-2">Diagram</th>
+                <th className="px-4 py-2 text-right">Drawn width</th>
+                <th className="px-4 py-2 text-right">Label text today</th>
+                <th className="px-4 py-2 text-right">Label text in the sandbox</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {small.map((d) => (
+                <tr key={d.src}>
+                  <td className="px-4 py-2">
+                    <a href={d.src} className="font-mono text-xs text-fg hover:text-brand">{d.src.split("/").pop()}</a>
+                  </td>
+                  <td className="px-4 py-2 text-right text-muted">{Math.round(d.width)} px</td>
+                  <td className="px-4 py-2 text-right text-muted">{d.shownAt.toFixed(1)} px</td>
+                  <td className="px-4 py-2 text-right">{Math.max(d.shownAt, (d.label * d.minWidth) / d.width).toFixed(1)} px</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-xs text-muted">
+          Measured from each file when this page was built, for a {COLUMN} px text column. The lasting fix for the widest
+          ones is to redraw them upright, as was done for the schemas drawings.
+        </p>
+      </section>
 
       <section className="mt-8">
         <h2 className="text-lg font-semibold tracking-tight">Pages kept out of the menu, and why ({r.hidden.length})</h2>

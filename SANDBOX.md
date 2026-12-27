@@ -30,3 +30,12 @@ No page text and no page address is changed. `config/sidebars.ts` and
 
 To add a page to the menu, add one line to `config/site-map.json`. Pages under
 a sample company's folder or `docs/labtalk/stem` place themselves.
+
+## Cover page, pictures and diagrams
+
+| File | What it is |
+| --- | --- |
+| `app/sandbox/cover/page.tsx` | A shorter cover page built only from lists: the six doors with a picture each, the sample companies, the storyboard panels and the "new" cards. The real cover (`app/page.tsx`) is unchanged. |
+| `config/site-map.json` (`picture`) | Each door's picture, with its alt text and kind. The start of one picture list. |
+| `lib/diagram-frame.ts` | The one size rule for diagrams: label text never under 11 px; wider than the column, the diagram scrolls in its own white frame. Measured from each SVG at build. Applied on documentation and product pages. |
+| `app/globals.css` (`.diagram-frame`) | The frame. |

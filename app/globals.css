@@ -141,3 +141,22 @@ html.dark body {
 #search .pagefind-ui__message {
   color: rgb(var(--muted));
 }
+
+/* SANDBOX: the one frame every diagram sits in (lib/diagram-frame.ts sets the
+   width that keeps its labels readable). White in both themes: the drawings'
+   lines are dark. Wider than the column, it scrolls here, not the page. */
+.prose .diagram-frame {
+  display: block;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  padding: 0.75rem;
+  border: 1px solid rgb(var(--border));
+  border-radius: 0.75rem;
+  background: #fff;
+}
+.prose .diagram-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 auto;
+}

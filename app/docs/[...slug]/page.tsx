@@ -9,6 +9,7 @@ import { metadataFromFrontmatter } from "@/lib/seo";
 import { resolveMdxPath, walkMdx } from "@/lib/content";
 import { renderSectionMatrixMarkers } from "@/lib/section-matrix";
 import { renderLedgerMarkers } from "@/lib/ledger-view";
+import { frameDiagrams } from "@/lib/diagram-frame";
 
 export async function generateStaticParams() {
   // SANDBOX: the page list must match the pages before anything is built.
@@ -37,7 +38,7 @@ export default async function DocsPage({ params }: { params: Promise<{ slug: str
   // derived artifact; see lib/section-matrix.ts. Any other page is untouched.
   // Ledger views ({{LEDGER:<view>}}) render rows of the accomplishments ledger;
   // see lib/ledger-view.ts (roadmap and Pinocchio, owner ruling 2026-12-11).
-  const content = renderLedgerMarkers(renderSectionMatrixMarkers(compiled.content));
+  const content = frameDiagrams(renderLedgerMarkers(renderSectionMatrixMarkers(compiled.content)));
 
   const href = `/docs/${slug.join("/")}`;
   // SANDBOX: place, previous and next all come from config/site-map.json.

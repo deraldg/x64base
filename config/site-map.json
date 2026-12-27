@@ -41,7 +41,12 @@
             }
           ]
         }
-      ]
+      ],
+      "picture": {
+        "src": "/images/evidence/dottalk-cli-startup-bibletalk-evidence-20260703.jpg",
+        "alt": "The DotTalk++ prompt just after it starts",
+        "kind": "screenshot"
+      }
     },
     {
       "id": "engine",
@@ -208,7 +213,12 @@
             }
           ]
         }
-      ]
+      ],
+      "picture": {
+        "src": "/x64base-hero-engine.png",
+        "alt": "An engine drawn from record grids, index nodes and memo blocks",
+        "kind": "illustration"
+      }
     },
     {
       "id": "dottalk",
@@ -355,7 +365,12 @@
             }
           ]
         }
-      ]
+      ],
+      "picture": {
+        "src": "/images/evidence/arctictalk-workbench-live-session-evidence-20261222.png",
+        "alt": "The ArcticTalk Workbench in a live session",
+        "kind": "screenshot"
+      }
     },
     {
       "id": "labtalk",
@@ -502,7 +517,12 @@
           "label": "STEM fields",
           "prefix": "/docs/labtalk/stem"
         }
-      ]
+      ],
+      "picture": {
+        "src": "/images/brand/x64base-campus-social-card.png",
+        "alt": "The Laboratory Campus beside the glass-box engine",
+        "kind": "illustration"
+      }
     },
     {
       "id": "reference",
@@ -547,7 +567,12 @@
             }
           ]
         }
-      ]
+      ],
+      "picture": {
+        "src": "/images/dottalk/command_reference_harvest_v1.svg",
+        "alt": "How the command reference is gathered from the engine",
+        "kind": "diagram"
+      }
     },
     {
       "id": "project",
@@ -796,7 +821,12 @@
             }
           ]
         }
-      ]
+      ],
+      "picture": {
+        "src": "/images/sdlc/maturity_model_v1.svg",
+        "alt": "The maturity steps a piece of work climbs",
+        "kind": "diagram"
+      }
     }
   ],
   "hidden": [

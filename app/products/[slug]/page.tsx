@@ -6,6 +6,7 @@ import { SampleCompanies } from "@/components/SampleCompanies";
 import { compileMdxFromFile } from "@/lib/mdx";
 import { metadataFromFrontmatter } from "@/lib/seo";
 import { resolveMdxPath, walkMdx } from "@/lib/content";
+import { frameDiagrams } from "@/lib/diagram-frame";
 
 export async function generateStaticParams() {
   const all = walkMdx("products");
@@ -49,7 +50,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       ) : null}
 
       <div className="mt-8">
-        <Prose html={content} />
+        <Prose html={frameDiagrams(content)} />
       </div>
     </div>
   );
