@@ -1374,7 +1374,9 @@ Then Derald opened the year's 49 tables in DotTalk++ and asked where the whey we
 And whole numbers came as 4 from one and 4.0 from the other. Our questions had left both open.
 
 **Tested (Linux, Chromium).** The data is the same as before, value for value, but for the order of the Ergs, whole numbers written 756 instead of 756.0, and the new count of tables. The creamery: 27,553 rows of answers from 23 tables. The boats: 37,205 from 23.
-One number changed on purpose in a copy of the SQLite file stops the program and is named. All ten screens open at 1,440 and 390 pixels without errors. **Not run on Windows.**
+One number changed on purpose in a copy of the SQLite file stops the program and is named. All ten screens open at 1,440 and 390 pixels without errors.
+
+**On Windows.** Derald ran both `--check` commands on Grimwood the same day, at `62f9af1136`, on the tables the earlier runs had built: 27,553 rows of answers for the creamery and 37,205 for the boats, the same counts as on Linux, SQLite says the same, and the screens are up to date. The changed pages have not been reported as opened there.
 
 **Left open.** The page is still a saved copy. Showing the work done in the app needs a dial that runs into 2026; a page that asks the tables while you look needs a small web server. Neither is started.
 The referee gets the same questions, so a question that is wrong is wrong on both sides; the older checks against the books and the shelf are still made.
