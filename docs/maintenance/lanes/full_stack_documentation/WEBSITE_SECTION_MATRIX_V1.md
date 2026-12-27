@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1439 (248 pages, 1191 sections).
+Rows: 1442 (248 pages, 1194 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 670 | 299 | 368 |
+| dynamic | 673 | 299 | 368 |
 
 ## Pages
 
@@ -147,7 +147,7 @@ Rows: 1439 (248 pages, 1191 sections).
 | [docs/labtalk/overview](https://x64base.com/docs/labtalk/overview/) | maintained | dynamic | manual | 9 | labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md |
 | [docs/labtalk/runtime-evidence](https://x64base.com/docs/labtalk/runtime-evidence/) | reported | dynamic | automatic | 11 | screenshot/transcript evidence gallery |
 | [docs/labtalk/sdlc](https://x64base.com/docs/labtalk/sdlc/) | maintained | dynamic | manual | 5 | docs/planning/SDLC_PDLC_PLANNING_ADOPTION_v0.md; labtalk/LABTALK_SDLC_FRAMEWORK_v0.md; labtalk/diagrams/LABTALK_SDLC_DIAGRAMS_v0.md |
-| [docs/labtalk/selfdoc-lane](https://x64base.com/docs/labtalk/selfdoc-lane/) | maintained | dynamic | manual | 4 | labtalk/diagrams |
+| [docs/labtalk/selfdoc-lane](https://x64base.com/docs/labtalk/selfdoc-lane/) | maintained | dynamic | manual | 7 | labtalk/diagrams |
 | [docs/labtalk/stem/artificial-intelligence](https://x64base.com/docs/labtalk/stem/artificial-intelligence/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
 | [docs/labtalk/stem/computer-data-science](https://x64base.com/docs/labtalk/stem/computer-data-science/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
 | [docs/labtalk/stem/computer-engineering](https://x64base.com/docs/labtalk/stem/computer-engineering/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
@@ -1315,10 +1315,13 @@ inherited value is not repeated here.
 | [docs/labtalk/sdlc -- Promotion Path](https://x64base.com/docs/labtalk/sdlc/#promotion-path) |  |  |  |  |
 | [docs/labtalk/sdlc -- Case Studies](https://x64base.com/docs/labtalk/sdlc/#case-studies) |  |  |  |  |
 | [docs/labtalk/sdlc -- Planning Software](https://x64base.com/docs/labtalk/sdlc/#planning-software) |  |  |  |  |
-| [docs/labtalk/selfdoc-lane -- Diagram Artifacts](https://x64base.com/docs/labtalk/selfdoc-lane/#diagram-artifacts) |  |  |  |  |
-| [docs/labtalk/selfdoc-lane -- Current Flow](https://x64base.com/docs/labtalk/selfdoc-lane/#current-flow) |  |  |  |  |
-| [docs/labtalk/selfdoc-lane -- Evidence Rules](https://x64base.com/docs/labtalk/selfdoc-lane/#evidence-rules) |  |  |  |  |
-| [docs/labtalk/selfdoc-lane -- Local Source](https://x64base.com/docs/labtalk/selfdoc-lane/#local-source) |  |  |  |  |
+| [docs/labtalk/selfdoc-lane -- Follow one command](https://x64base.com/docs/labtalk/selfdoc-lane/#follow-one-command) |  |  |  |  |
+| [docs/labtalk/selfdoc-lane -- What exists today](https://x64base.com/docs/labtalk/selfdoc-lane/#what-exists-today) |  |  |  |  |
+| [docs/labtalk/selfdoc-lane -- When the copies disagree](https://x64base.com/docs/labtalk/selfdoc-lane/#when-the-copies-disagree) |  |  |  |  |
+| [docs/labtalk/selfdoc-lane -- Known gaps](https://x64base.com/docs/labtalk/selfdoc-lane/#known-gaps) |  |  |  |  |
+| [docs/labtalk/selfdoc-lane -- Try it](https://x64base.com/docs/labtalk/selfdoc-lane/#try-it) |  |  |  |  |
+| [docs/labtalk/selfdoc-lane -- How it started](https://x64base.com/docs/labtalk/selfdoc-lane/#how-it-started) |  |  |  |  |
+| [docs/labtalk/selfdoc-lane -- More detail](https://x64base.com/docs/labtalk/selfdoc-lane/#more-detail) |  |  |  |  |
 | [docs/labtalk/stem -- What STEM means here](https://x64base.com/docs/labtalk/stem/#what-stem-means-here) |  |  |  |  |
 | [docs/labtalk/stem -- The fields](https://x64base.com/docs/labtalk/stem/#the-fields) |  |  |  |  |
 | [docs/labtalk/stem -- How each field page is organized](https://x64base.com/docs/labtalk/stem/#how-each-field-page-is-organized) |  |  |  |  |
