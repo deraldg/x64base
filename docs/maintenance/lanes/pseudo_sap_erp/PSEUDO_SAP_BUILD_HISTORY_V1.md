@@ -1338,7 +1338,26 @@ The text also said why yogurt runs short on a full shelf before anybody had look
 
 **Credit.** Derald: the creamery, its name and PSAP. Claude (Anthropic): the design, the words and the code.
 
+## 49. Long Tom Creamery on Windows (2026-12-26)
+
+**Asked.** Each step should run on Windows the day it is merged. Derald ran everything after step 4 in one go, in two parts, on Grimwood.
+
+**First part, at commit b2c9982519.** The year: 93 of 93 checks, 109 of 109 answers the same in x64base and SQLite, and the same rows as the recorded Linux year, table by table. The tables were built in 8.7 seconds.
+The recall of every batch: 2,532 of 2,532 answers the same, in 422 recalls. The tests of the four lessons: 6, 6, 7 and 6, all passed.
+
+**Second part, at commit 7da084001f, with everything merged.** The app's files, the catalog, the drawings and the screens are up to date with the year made there. The app's own test: 0 failures, with all 99 questions the same in x64base and SQLite
+and all 17 forms used. The app started on a copy of its own, with its 47 indexes built. Derald opened the catalog, the drawings and the screens, and called the screens an "impressive working animation".
+Then Derald opened the year's 49 tables in DotTalk++ and asked where the whey went: 165,528 pounds made, 162,954 sent, 774 thrown out. The rest, 1,800 pounds, is still there at year end.
+
+**What we learned.** Derald asked if the animation reads live x64base tables. It does not: `screens/data.js` is written from the year's SQLite file, the same rows the x64base tables are loaded from. The page should have said so. Whether to write it from x64base is the owner's choice.
+
+**Not covered.** The lessons' commands typed one by one on Windows, the random years and planted mistakes (`ltc_checks.py`), and the boats' own checks after the kit changes of sections 45 to 48.
+
+**The boats, a run from earlier the same day that was not written down.** Derald ran `run_orf.ps1` at commit 8b06c4aea5, with the six boats and the forecast: 104 of 104, 12 of 12 and 20 of 20 checks, 64 of 64 and 42 of 42 questions, and the same rows as recorded.
+
+**Credit.** Derald: the Windows runs and the question about the data. Claude (Anthropic): the scripts and this record.
+
 ## Next
 
-All steps of the plan are in the data now. The six boats, the loop, the app and the forecast still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and
+All steps of the plan are in the data now. The boats' loop and app still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and
 into `labtalk/registries/test_schemas.yaml`. Ideas after that: the app makes a forecast for 2026, the loop places purchases, and the app takes wholesale orders.

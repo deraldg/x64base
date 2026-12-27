@@ -10,5 +10,6 @@ related:
 notes: 'Linux cloud container, 2026-12-26 UTC: every command in the lesson, 7 of 7 tests, and six rules on 11 other years. The tests check what ran short one order at a time, what was
   sent against the bills, and the profit against the company''s own statements. The label would be false if one week had earned as much on average: it earned $9,476 before business tax,
   and 1.25 weeks $20,160. LIMIT: the numbers to try were picked after looking at the recorded year, so a fair test needs years nobody has looked at. Stores order the same however often they
-  get too little, so the data makes too little look cheaper than it is. NOT covered: Windows, the x64 tables, and whether anyone learns from the lesson.
-  Program, tests and runs by Claude (Anthropic, member.ai.claude).'
+  get too little, so the data makes too little look cheaper than it is. NOT covered: the lesson''s commands typed one by one on Windows, the x64 tables, and whether anyone learns from the lesson.
+  Added 2026-12-26: the 7 tests
+  also passed on Windows (Grimwood, commit b2c9982519, run by Derald). Program, tests and Linux runs by Claude (Anthropic, member.ai.claude).'

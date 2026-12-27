@@ -815,8 +815,8 @@ lessons:
   credit: 'The creamery and the yes to its lessons: Derald. Company data, lesson, program, tests, and
     the poor first guess of one week: Claude (Anthropic, member.ai.claude).'
   proof_state: runtime_observed
-  next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (run on
-    Linux only, 2026-12-26 UTC).
+  next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (its steps
+    were run on Linux only; its tests passed on Windows too, 2026-12-26).
 - id: lesson.student.lmdb_map_growth_80_20
   title: The 80/20 Rule and a Full Index Map
   kind: lesson
@@ -1100,8 +1100,8 @@ lessons:
     (Anthropic, member.ai.claude). What milk costs a farm: Darby, Ziegler, Anderson and Flack, University
     of Vermont, 2025.'
   proof_state: runtime_observed
-  next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (run on
-    Linux only, 2026-12-26 UTC).
+  next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (its steps
+    were run on Linux only; its tests passed on Windows too, 2026-12-26).
 - id: lesson.student.what_does_whey_cost
   title: What Does Whey Cost?
   kind: lesson
@@ -1125,8 +1125,8 @@ lessons:
   credit: 'The creamery and the yes to its lessons: Derald. Company data, lesson, program and tests: Claude
     (Anthropic, member.ai.claude).'
   proof_state: runtime_observed
-  next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (run on
-    Linux only, 2026-12-26 UTC).
+  next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (its steps
+    were run on Linux only; its tests passed on Windows too, 2026-12-26).
 - id: lesson.student.what_goes_next
   title: What Goes Next?
   kind: lesson
@@ -1191,8 +1191,8 @@ lessons:
   credit: 'The creamery and the yes to its lessons: Derald. Company data, lesson, program and tests: Claude
     (Anthropic, member.ai.claude).'
   proof_state: runtime_observed
-  next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (run on
-    Linux only, 2026-12-26 UTC).
+  next_gate: Owner reviews the draft; then a student who did not write it follows it on Windows (its steps
+    were run on Linux only; its tests passed on Windows too, 2026-12-26).
 - id: lesson.student.who_holds_up_the_boats
   title: Who Holds Up the Boats?
   kind: lesson

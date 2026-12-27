@@ -1655,8 +1655,9 @@ proofs:
     as much on average: it earned $9,476 before business tax, and 1.25 weeks $20,160. LIMIT: the numbers
     to try were picked after looking at the recorded year, so a fair test needs years nobody has looked
     at. Stores order the same however often they get too little, so the data makes too little look cheaper
-    than it is. NOT covered: Windows, the x64 tables, and whether anyone learns from the lesson. Program,
-    tests and runs by Claude (Anthropic, member.ai.claude).'
+    than it is. NOT covered: the lesson''s commands typed one by one on Windows, the x64 tables, and whether
+    anyone learns from the lesson. Added 2026-12-26: the 7 tests also passed on Windows (Grimwood, commit
+    b2c9982519, run by Derald). Program, tests and Linux runs by Claude (Anthropic, member.ai.claude).'
 - id: proof.lesson.what_do_we_pay_the_farmers
   label: The creamery can pay its farms about $1.20 more for a hundred pounds of milk before its profit
     is gone
@@ -1673,8 +1674,10 @@ proofs:
     to $2,209 before business tax. True for the recorded year; in 2 of the 11 others there was a loss
     already at $42. LIMIT: what a farm spends ($31.60 in cash for a hundred pounds) is from 31 grass-fed
     organic farms in the Northeast in a dry year, not from Oregon. Shoppers buy the same at any price
-    here, so a dearer tub looks better than it is. NOT covered: Windows, the x64 tables, and whether anyone
-    learns from the lesson. Program, tests and runs by Claude (Anthropic, member.ai.claude).'
+    here, so a dearer tub looks better than it is. NOT covered: the lesson''s commands typed one by one
+    on Windows, the x64 tables, and whether anyone learns from the lesson. Added 2026-12-26: the 6 tests
+    also passed on Windows (Grimwood, commit b2c9982519, run by Derald). Program, tests and Linux runs
+    by Claude (Anthropic, member.ai.claude).'
 - id: proof.lesson.what_does_whey_cost
   label: Four ways to split one vat's cost make a wheel cost from $1.28 to $13.09, and the vat earns $1,771.20
     each time
@@ -1691,8 +1694,9 @@ proofs:
     as much; it lost $20,663 where the recorded one earned $12,860 before business tax, and the cheese
     was better in all 11 other years too. LIMIT: in the year without cheese nobody sells the milk elsewhere
     or buys less of it, so the difference is the most the cheese is worth. The price of whey is a guess.
-    NOT covered: Windows, the x64 tables, and whether anyone learns from the lesson. Program, tests and
-    runs by Claude (Anthropic, member.ai.claude).'
+    NOT covered: the lesson''s commands typed one by one on Windows, the x64 tables, and whether anyone
+    learns from the lesson. Added 2026-12-26: the 6 tests also passed on Windows (Grimwood, commit b2c9982519,
+    run by Derald). Program, tests and Linux runs by Claude (Anthropic, member.ai.claude).'
 - id: proof.lesson.what_should_we_charge
   label: A trailer price and cost change only the trailer line and the profit in the rebuilt year
   state: runtime_observed
@@ -1726,8 +1730,10 @@ proofs:
     made were not on the list; a test that changes one milk number makes exactly that happen, and a batch
     drops off the list. LIMIT: a vat fails by chance in this data, whatever went into it, so nothing here
     shows that bad milk was the cause. Both counts read the same MOVES rows, so a mistake in the rows
-    themselves would not show. NOT covered: Windows, the x64 tables (the company''s ltc_recall.py checks
-    those), and whether anyone learns from the lesson. Program, tests and runs by Claude (Anthropic, member.ai.claude).'
+    themselves would not show. NOT covered: the lesson''s commands typed one by one on Windows, the x64
+    tables (the company''s ltc_recall.py checks those), and whether anyone learns from the lesson. Added
+    2026-12-26: the 6 tests also passed on Windows (Grimwood, commit b2c9982519, run by Derald). Program,
+    tests and Linux runs by Claude (Anthropic, member.ai.claude).'
 - id: proof.lesson.who_holds_up_the_boats
   label: Half of the late boats of the 2025 year waited for a hull the forecast had not planned, not for
     a full Erg
