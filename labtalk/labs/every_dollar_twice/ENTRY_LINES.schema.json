@@ -1,0 +1,24 @@
+{
+  "version": "1.0",
+  "name": "ENTRY_LINES",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "description": "One line of an entry: an amount on one account, for one soldier. The first four fields are those of the boat company.",
+  "fields": [
+    {"name": "ENTRY", "type": "C", "length": 10, "required": true},
+    {"name": "LINE", "type": "I", "required": true},
+    {"name": "ACCOUNT", "type": "C", "length": 6, "required": true},
+    {"name": "AMOUNT", "type": "N", "length": 17, "decimals": 2, "required": true},
+    {"name": "NUMBER", "type": "C", "length": 6, "required": true}
+  ],
+  "keys": [
+    {"name": "UK_ENTRY_LINES", "fields": ["ENTRY", "LINE"]}
+  ],
+  "relations": [
+    {"name": "ENTRY_LINES_ENTRIES", "parent_table": "ENTRIES", "child_table": "ENTRY_LINES", "cardinality": "1:N", "enforce": "HARD", "on": [{"parent": "ENTRY", "child": "ENTRY"}]},
+    {"name": "ENTRY_LINES_ACCOUNTS", "parent_table": "ACCOUNTS", "child_table": "ENTRY_LINES", "cardinality": "1:N", "enforce": "HARD", "on": [{"parent": "ACCOUNT", "child": "ACCOUNT"}]},
+    {"name": "ENTRY_LINES_SOLDIERS", "parent_table": "SOLDIERS", "child_table": "ENTRY_LINES", "cardinality": "1:N", "enforce": "HARD", "on": [{"parent": "NUMBER", "child": "NUMBER"}]}
+  ]
+}

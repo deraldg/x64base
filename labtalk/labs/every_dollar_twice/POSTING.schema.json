@@ -1,0 +1,21 @@
+{
+  "version": "1.0",
+  "name": "POSTING",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "description": "For each instruction of a pay change, the account that gets the plus and the account that gets the minus.",
+  "fields": [
+    {"name": "INSTR", "type": "C", "length": 6, "required": true},
+    {"name": "PLUS", "type": "C", "length": 6, "required": true},
+    {"name": "MINUS", "type": "C", "length": 6, "required": true}
+  ],
+  "keys": [
+    {"name": "UK_POSTING", "fields": ["INSTR"]}
+  ],
+  "relations": [
+    {"name": "POSTING_PLUS", "parent_table": "ACCOUNTS", "child_table": "POSTING", "cardinality": "1:N", "enforce": "HARD", "on": [{"parent": "ACCOUNT", "child": "PLUS"}]},
+    {"name": "POSTING_MINUS", "parent_table": "ACCOUNTS", "child_table": "POSTING", "cardinality": "1:N", "enforce": "HARD", "on": [{"parent": "ACCOUNT", "child": "MINUS"}]}
+  ]
+}

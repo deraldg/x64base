@@ -204,7 +204,7 @@ with the pay, and the fault stayed hidden. A test can make the same mistake as t
 | form and line as the name of a record | `ID`, given out by the engine | the server can tell which record you mean |
 | the lines of the paper forms | the same lines | they are how the lost money was found |
 
-Next stop: a company, where pay stands beside orders, stock and books.
+Next stop: [Every Dollar Twice](every_dollar_twice_v0.md), where the pay goes into the books of a company.
 
 ## Questions
 

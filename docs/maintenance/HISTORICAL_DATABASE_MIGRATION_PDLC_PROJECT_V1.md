@@ -51,9 +51,9 @@ draft for owner review:
 | COBOL pay run -> dBASE tables, asked with SQL | runs: `pay_handover.dts` in the same lab |
 | Pay run -> CODASYL sets (a soldier and a paper form both own pay changes) | runs: lesson Follow the Ring, world `PAY` of the `CODASYL` command |
 | Office computers: a travel claim on a Wang system in a local network -> dBASE | planned, owner may strike it; rests on owner memory, no source found yet |
-| Pay run -> x64 tables that keep the pay program's rules | runs: lesson The Rules Move In; foreign keys are declared but not yet enforced by the engine |
+| Pay run -> x64 tables that keep the pay program's rules | runs: lesson The Rules Move In; since foreign keys are checked, a change for an unknown soldier is refused too |
 | x64 tables -> the SQL server, two people at once | runs: lesson Two Clerks, One Soldier; it found a fault in the engine, since repaired |
-| Tables -> ERP company | planned |
+| Pay run -> the books of an ERP company, every amount written twice | runs: lesson Every Dollar Twice, on the boat company's own table definitions |
 | ERP -> cloud -> AI that must show its evidence | planned; no cloud target is chosen |
 
 ## Scope

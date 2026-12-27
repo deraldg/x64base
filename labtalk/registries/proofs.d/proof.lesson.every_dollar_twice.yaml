@@ -1,0 +1,14 @@
+id: proof.lesson.every_dollar_twice
+label: The pay run becomes balanced entries in the books, half an entry is found by its sum, and an entry for the wrong soldier is not
+state: runtime_observed
+source: labtalk/proofs/runs/20261227_every_dollar_twice_cloud.txt
+item_id: labtalk/labs/every_dollar_twice/pay_books.dts
+return_code: 0
+related:
+- labtalk/labs/every_dollar_twice/post.py
+- labtalk/labs/every_dollar_twice/test_every_dollar_twice.py
+- labtalk/lessons/student/every_dollar_twice_v0.md
+notes: 'Linux cloud container, 2026-12-27 UTC, engine built from the foreign key branch (PR 1092): every command in the lesson, and 6 of 6 tests.
+  The tests read the commands from the lesson page and work out the expected totals from the paper forms, not from the books.
+  They go red when a posting rule names the wrong cost account, and when the foreign key check is switched off.
+  NOT covered: Windows, two people posting at the same time, the SQL server, and whether anyone learns from the lesson. Lab, tests and run by Claude (Anthropic, member.ai.claude).'

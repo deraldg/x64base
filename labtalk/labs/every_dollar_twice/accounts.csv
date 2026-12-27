@@ -1,0 +1,8 @@
+ACCOUNT,NAME,KIND
+225000,Owed to soldiers,OWE
+226000,Owed to families of soldiers,OWE
+227000,Owed for savings bonds,OWE
+620000,Pay before the changes,COST
+624000,Housing money,COST
+625000,Food money,COST
+628000,Travel paid back,COST
