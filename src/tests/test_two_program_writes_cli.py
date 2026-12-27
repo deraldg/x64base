@@ -8,7 +8,7 @@
 # owner: member.derald
 # status: candidate
 # entry: python src/tests/test_two_program_writes_cli.py <dottalkpp program>
-# invoked_by: manual
+# invoked_by: ctest dottalkpp_two_program_writes_test
 """Two DotTalk++ programs write the same table, and nothing either one was told it wrote is lost.
 
 Both programs stand on record 1. The second one changes it, and then the first one writes without moving: its copy of
@@ -16,6 +16,7 @@ the record is old. Each case then reads the table back in a third program. The C
 
     python3 src/tests/test_two_program_writes_cli.py <dottalkpp program>
 
+--rows-only leaves the CNX cases out, for a build without indexes; -v prints what the programs said in a failed case.
 Exit 0: every case held. Exit 1: at least one change was lost. Everything is written to a temporary folder.
 """
 import re
@@ -69,7 +70,13 @@ ROWS = [
     ("REPLACE after LOCK", ["REPLACE A WITH A + 1"], ["LOCK", "REPLACE A WITH A + 1", "UNLOCK"], [(12, 100), *UNTOUCHED[1:]]),
     ("buffered REPLACE of another field", ["REPLACE A WITH 11"], ["TABLE ON", "REPLACE B WITH 101", "COMMIT"],
      [(11, 101), *UNTOUCHED[1:]]),
-    ("a deleted record stays deleted", ["REPLACE A WITH 11", "DELETE"], ["REPLACE B WITH 101"], [(11, 101), *UNTOUCHED[1:]]),
+    ("a record that is only deleted stays deleted", ["DELETE"], ["REPLACE B WITH 101"], [(10, 101), *UNTOUCHED[1:]]),
+    ("the same, buffered", ["DELETE"], ["TABLE ON", "REPLACE B WITH 101", "COMMIT"], [(10, 101), *UNTOUCHED[1:]]),
+    ("the same, MULTIREP", ["DELETE"], ["MULTIREP B WITH B + 1"], [(10, 101), *UNTOUCHED[1:]]),
+    ("DELETE keeps the other change", ["REPLACE A WITH 11"], ["DELETE"], [(11, 100), *UNTOUCHED[1:]]),
+    ("RECALL keeps the other change", ["REPLACE A WITH 11"], ["DELETE", "RECALL"], [(11, 100), *UNTOUCHED[1:]]),
+    ("buffered DELETE keeps the other change", ["REPLACE A WITH 11"], ["TABLE ON", "DELETE", "COMMIT"], [(11, 100), *UNTOUCHED[1:]]),
+    ("a changed and deleted record stays deleted", ["REPLACE A WITH 11", "DELETE"], ["REPLACE B WITH 101"], [(11, 101), *UNTOUCHED[1:]]),
 ]
 
 # name, whether each program buffers and commits
@@ -94,13 +101,18 @@ def row_case(engine, second, first, want):
         fixture(engine, folder)
         one, two = Program(engine, folder), Program(engine, folder)
         said = two.say(*second) + one.say(*first)
-        one.quit(), two.quit()
+        one.quit()
+        two.quit()
         three = Program(engine, folder)
         got = rows(three)
-        if "DELETE" in second and "GONE" not in three.say("GO 1", 'IF DELETED()', '? "GONE"', "ENDIF"):
+        if "DELETE" in second and "GONE" not in three.say("GO 1", "IF DELETED()", '? "GONE"', "ENDIF"):
             got.append("record 1 came back")
         three.quit()
     return got == want, f"{got}", said
+
+
+def write(buffered, lines):
+    return ["TABLE ON", *lines, "COMMIT"] if buffered else lines
 
 
 def index_case(engine, buffered_one, buffered_two):
@@ -110,11 +122,11 @@ def index_case(engine, buffered_one, buffered_two):
         one, two = (Program(engine, folder) for _ in range(2))
         for p in (one, two):
             p.said = p.say("SET CNX", "SET ORDER TO TAG A", "SET INDEXTXN ON")
-        buffered = lambda on, lines: ["TABLE ON", *lines, "COMMIT"] if on else lines
-        said = one.said + one.say(*buffered(buffered_one, ["GO 1", "REPLACE A WITH 40"]))
-        said += two.say(*buffered(buffered_two, ["GO 2", "REPLACE A WITH 50"]))
-        said += one.say(*buffered(buffered_one, ["GO 1", "REPLACE A WITH 45"]))
-        two.quit(), one.quit()
+        said = one.said + one.say(*write(buffered_one, ["GO 1", "REPLACE A WITH 40"]))
+        said += two.say(*write(buffered_two, ["GO 2", "REPLACE A WITH 50"]))
+        said += one.say(*write(buffered_one, ["GO 1", "REPLACE A WITH 45"]))
+        two.quit()
+        one.quit()
         three = Program(engine, folder)
         found = three.say("SET CNX", "SET ORDER TO TAG A", "GO TOP", "? A", "SKIP", "? A", "SKIP", "? A")
         three.quit()
@@ -124,7 +136,9 @@ def index_case(engine, buffered_one, buffered_two):
 
 def main():
     engine = str(Path(sys.argv[1]).resolve())
-    cases = [(name, row_case, args) for name, *args in ROWS] + [("CNX: " + name, index_case, args) for name, *args in INDEX]
+    cases = [(name, row_case, args) for name, *args in ROWS]
+    if "--rows-only" not in sys.argv:
+        cases += [("CNX: " + name, index_case, args) for name, *args in INDEX]
     failed = 0
     for name, case, args in cases:
         ok, got, said = case(engine, *args)

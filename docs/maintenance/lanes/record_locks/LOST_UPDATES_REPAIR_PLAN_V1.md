@@ -10,8 +10,8 @@ status: experimental
 
 # Lost updates between two writers: measurements and repair plan (V1, 2026-12-27 PT)
 
-Status: PLAN. Part 1 was merged 2026-12-27 as PR 1088 (OI-101). Parts 2 and 3 are OI-102 and wait for the
-owner. This branch changes no engine code. Follows
+Status: REPAIRED on Linux, Windows check owed. Part 1 was merged 2026-12-27 as PR 1088 (OI-101). Parts 2
+and 3 (OI-102) follow the owner's choice "Repair both", 2026-12-27 10:52 AM PT; "As built" below says how. Follows
 `FINDING_SQL_UPDATE_LOSES_ANOTHER_WRITERS_CHANGE_V1.md` (OI-101, PR 1086) and
 `RECORD_LOCKS_SCOPE_V1.md`.
 
@@ -79,20 +79,50 @@ processes on record 1: Y does `REPLACE A WITH A + 1`, X then does
    out from the old record (`A + 1`) also has to be worked out again, so REPLACE takes its
    lock before it evaluates.
 
+## As built (parts 2 and 3)
+
+- **CNX** (`src/xindex/cnx_backend.cpp`). `<container>.lock` lets one program at a time save, with the same
+  stale-owner rules as a table lock. A commit first loads the container again if another program saved it
+  (`IndexManager::refreshIndex`). A save that still finds a state it did not load takes that program's order
+  for the tags it did not touch, and sorts its own tags again from the table, where both programs' rows are.
+  A container marked dirty while nobody holds the lock is one whose writer died, and is rebuilt as before.
+- **REPLACE, MULTIREP, CALCWRITE**. Each takes the record lock first, reads the record again
+  (`DbArea::refreshLockedRecord`, through `xbase::cli::lockForDirectWrite`), and only then works out the value.
+  A scoped REPLACE checks its FOR, WHILE and filter again on a row that changed since it was chosen; one that
+  no longer qualifies is left alone and not counted. `DbArea::replaceField*` does the same read, so its other
+  callers are covered too.
+- **COMMIT** (`table_commit_core.cpp`) read a row before locking it, the same fault; it now reads after.
+- `DELETE` and `RECALL` already locked before they read. LMDB indexes are shared and were never affected.
+
+## Still open
+
+- Under TABLE ON, `REPLACE A WITH A + 1` works the value out when it is staged and holds no lock, so another
+  program's change to the SAME field before COMMIT is overwritten. Other fields are kept.
+- Editors that `set()` a field and call `writeCurrent()` themselves (`app_simple_browser.cpp` and others)
+  were not changed.
+- A program that only reads through a CNX order sees another program's saves when it writes or reopens.
+- A program built before this repair can still lose changes, also beside a repaired one.
+
 ## Cost
 
-| Step | Measured | When |
-| --- | --- | --- |
-| Second read, 20-column row | 12 microseconds a row | every changed row |
-| UPDATE of 10,000 rows | 1,980 ms now, about 120 ms more (6%) | |
-| UPDATE of one row | 236 ms now (10,000-row table), 0.01 ms more | |
-| CNX load, 10,000 rows, 1 tag | 2 ms | only if another writer committed meanwhile |
+Cloud Linux, unoptimized build, before -> after, medians of five; differences under about 10% are noise.
 
-One Windows row lock costs about 5.4 ms (R5), so the second read should not be noticeable
-there; to be measured on Grimwood.
+| Step | Before | After |
+| --- | --- | --- |
+| 200 single `REPLACE`, no index | 77 ms | 85 ms (0.04 ms each) |
+| `REPLACE ALL` over 5,003 rows, no index | 1,200 ms | 1,280 ms (7%) |
+| The same with a CNX | 1,441 ms | 1,514 ms (5%) |
+| Buffered `REPLACE` and COMMIT of one row, CNX of 5,003 rows | 4.8 ms | 4.9 ms |
+| SQL UPDATE of 10,000 rows (part 1, PR 1088) | 1,980 ms | 2,190 ms (10%) |
+
+When another program did save the CNX in between, the save also sorts its own tags again from the table; that
+grows with the table and was not timed on a large one. Windows is not measured.
 
 ## Proof
 
-LU1 to LU8 and `index_kept_by_two_writers` turn green, the multi-process race gives
-accepted = kept, a two-process REPLACE test, the two-app test in both lock modes, the curated
-suite, and a Windows check on scratch tables only. Then a new ODBC driver release.
+- `src/tests/test_two_program_writes_cli.py` (ctest `dottalkpp_two_program_writes_test`): two programs, 17 cases.
+  With the repair all hold; the engine before it fails 10 of them.
+- Four programs, 40 `REPLACE A WITH A + 1` each on one row: 160 accepted and 160 kept (before: 101 kept).
+- Four programs, 20 writes each through one CNX, buffered and direct: the order is right (before: wrong both times).
+- LU1 to LU8 and `index_kept_by_two_writers` pass in both ODBC flavors; `sqld_smoke` 320 of 320.
+- Owed: the Windows check on scratch tables, then a new ODBC driver release (0.3.9 to 0.3.14 carry the faults).

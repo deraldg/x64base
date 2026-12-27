@@ -710,6 +710,18 @@ if (BUILD_TESTING AND TARGET dottalkpp)
             "-DSCRIPTS=${CMAKE_SOURCE_DIR}/dottalkpp/data/scripts"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cnx_dev43_regressions_test.cmake")
   endif()
+  # OI-102: two programs write one record, or one CNX index, and both changes stay.
+  find_package(Python3 COMPONENTS Interpreter)
+  if (Python3_Interpreter_FOUND)
+    set(_two_program_args "$<TARGET_FILE:dottalkpp>")
+    if (DOTTALK_INDEX_MODE STREQUAL "NONE")
+      list(APPEND _two_program_args --rows-only)
+    endif()
+    add_test(NAME dottalkpp_two_program_writes_test
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_two_program_writes_cli.py"
+              ${_two_program_args})
+    set_tests_properties(dottalkpp_two_program_writes_test PROPERTIES TIMEOUT 180)
+  endif()
   # AIF-192: TALK with no model server fails cleanly, refuses cloud models,
   # and leaves SET TALK alone. Needs no AI on the build host.
   add_test(NAME dottalkpp_talk_mode_test
