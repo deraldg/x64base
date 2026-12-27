@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1438 (247 pages, 1191 sections).
+Rows: 1439 (248 pages, 1191 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 669 | 299 | 368 |
+| dynamic | 670 | 299 | 368 |
 
 ## Pages
 
@@ -266,6 +266,7 @@ Rows: 1438 (247 pages, 1191 sections).
 | [AI/AI_PORTAL_REPORT.html](https://x64base.com/AI/AI_PORTAL_REPORT.html) | generated | dynamic | manual | 0 | generator: tools/reports/build_reports.py --public; docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md; labtalk/registries/{ai_runs,proofs}.yaml; dottalkpp/data/metadata/bbs |
 | [AI/BBS_BOARDS_REPORT.html](https://x64base.com/AI/BBS_BOARDS_REPORT.html) | generated | dynamic | manual | 0 | generator: tools/reports/build_reports.py --public; dottalkpp/data/metadata/bbs |
 | [AI/PROCESS_DIAGRAMS.html](https://x64base.com/AI/PROCESS_DIAGRAMS.html) | generated | dynamic | manual | 0 | generator: tools/reports/build_reports.py --public; tools/reports/build_reports.py |
+| [AI/onboarding.html](https://x64base.com/AI/onboarding.html) | generated | dynamic | manual | 0 | generator: tools/reports/build_reports.py --public; tools/reports/public_onboarding.py; labtalk/ai_portal/{AI_TIER1_SEED_V1,AI_AGENT_LAWS_SEED_V1}.md; labtalk/ai_portal/generate_hosted_bootstrap.py; docs/agents/CURRENT_TARGET.md |
 | [AI/index.html](https://x64base.com/AI/index.html) | generated | dynamic | manual | 0 | generator: tools/reports/build_reports.py --public; the reports above |
 
 ## Sections
