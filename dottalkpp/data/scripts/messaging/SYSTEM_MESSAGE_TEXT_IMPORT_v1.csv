@@ -907,12 +907,11 @@ Notes:
 388,CALCWRITE_WROTE_FIELD_VALUE_TEXT,CalcWriteWroteFieldValueText,en-US,0000000388|en-US,CALCWRITE_WROTE_FIELD_VALUE_TEXT|en-US,wrote {field} = {value},d9f6edd3f24b70205e93bda0adfa2fd521de4165b78b1f4833ab0c5f43477921,ACTIVE,src/help/helpdata_messages.cpp
 389,REPLACE_USAGE_TEXT,ReplaceUsageText,en-US,0000000389|en-US,REPLACE_USAGE_TEXT|en-US,"Usage:
   REPLACE USAGE
-  REPLACE <field_index> WITH <value>
   REPLACE <field_name>  WITH <value>
   REPLACE [ALL|REST|NEXT <n>|RECORD <n>] <field> WITH <value> [FOR <cond>] [WHILE <cond>]
 Examples:
   REPLACE LNAME WITH ""Smith""
-  REPLACE 3 WITH TODAY
+  REPLACE SEEN WITH TODAY
   REPLACE ALL GPA WITH 4 FOR MAJOR = ""MATH""
 Notes:
   - Without a scope, FOR or WHILE, REPLACE writes the current record.
@@ -920,7 +919,7 @@ Notes:
   - RHS values are evaluated before validation/storage.
   - X64 memo text is converted to stored memo object-id text.
   - TABLE ON buffers field changes and marks fields stale/dirty.
-  - TABLE OFF writes immediately through DbArea storage.",4f085333ec285d084190b9cc5fe0397a33fcdca2107ed98147e39cdba86c6647,ACTIVE,src/help/helpdata_messages.cpp
+  - TABLE OFF writes immediately through DbArea storage.",64768d32ee5dc2c3c65e3334607b4fce66857cfa17c4bb15cbaaccd0e877c1eb,ACTIVE,src/help/helpdata_messages.cpp
 390,REPLACE_NO_FILE_OPEN_TEXT,ReplaceNoFileOpenText,en-US,0000000390|en-US,REPLACE_NO_FILE_OPEN_TEXT|en-US,no file open.,1695eeadfe0f2382a70e4d8f2799187e29845c4707c90328d8f61d373aaf37fb,ACTIVE,src/help/helpdata_messages.cpp
 391,REPLACE_FIELD_NOT_FOUND_TEXT,ReplaceFieldNotFoundText,en-US,0000000391|en-US,REPLACE_FIELD_NOT_FOUND_TEXT|en-US,field not found.,9391f416bd7cbb56578638e6996d5825092ddec606bde236d7553db5b42a10ae,ACTIVE,src/help/helpdata_messages.cpp
 392,REPLACE_NO_CURRENT_RECORD_TEXT,ReplaceNoCurrentRecordText,en-US,0000000392|en-US,REPLACE_NO_CURRENT_RECORD_TEXT|en-US,no current record.,48cd000ef04197f297f7b3d35fec0717efad57734c5149135e2ca6d49fecb991,ACTIVE,src/help/helpdata_messages.cpp
