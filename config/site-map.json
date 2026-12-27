@@ -327,6 +327,10 @@
           "label": "Client and server",
           "pages": [
             {
+              "href": "/docs/engine/client-and-server",
+              "label": "Client and server: three ways in"
+            },
+            {
               "href": "/downloads/current/developer-manual-latest.html#dev-47-x64base_sqld-and-the-xwp-wire-protocol",
               "label": "SQL server (x64base_sqld) and its wire protocol",
               "also": true
@@ -396,6 +400,10 @@
           "id": "runs",
           "label": "Where it runs",
           "pages": [
+            {
+              "href": "/docs/getting-started/where-it-runs",
+              "label": "Where x64base runs"
+            },
             {
               "href": "/docs/getting-started/installation",
               "label": "Windows x64 (the released build)",
@@ -658,6 +666,10 @@
           "id": "method",
           "label": "Co-development",
           "pages": [
+            {
+              "href": "/docs/dev/the-bridge",
+              "label": "Building up, building down, and the bridge"
+            },
             {
               "href": "/docs/dev/recursive-co-development",
               "label": "Recursive co-development"
