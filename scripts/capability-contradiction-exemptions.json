@@ -7,7 +7,7 @@
       "reason": "Generated page. Its body is the engine's own spec summaries quoted verbatim, and those summaries are written in the negative on purpose -- 'no other default spec executes CROSS JOIN' is a promotion argument, not a claim the engine lacks CROSS JOIN. Sweeping a generated quotation of the authority against the authority is circular."
     },
     {
-      "file": "content/docs/talk-family/sqlsel.mdx",
+      "file": "content/products/sqlsel.mdx",
       "capability": "store.null",
       "reason": "TRUE negative, and load-bearing. SQLsel DML refuses to store a NULL rather than coercing a blank -- see the SQLSEL_DML spec, which pins the fail-closed NULL control. Stored NULL exists on VFP-flavor tables; writing one THROUGH SQLsel DML does not, and the page must stay able to say so."
     },

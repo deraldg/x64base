@@ -143,7 +143,7 @@ DotTalk++ Workbench is the project's older window, opened with `APPGUI` or `GUI`
 
 Every interface runs over the same engine. The goal is parallel visibility: a table, workspace, relation, command, or proof should be inspectable from more than one surface without changing the underlying runtime truth.
 
-See: [Parallel GUI/TUI](/products/parallel-gui-tui), [Parallel GUI/TUI Docs](/docs/talk-family/parallel-gui-tui)
+See: [Parallel GUI/TUI](/products/parallel-gui-tui), [Parallel GUI/TUI Docs](/products/parallel-gui-tui)
 
 ### What is Arctic?
 
@@ -211,7 +211,7 @@ See: [Workspaces](/docs/engine/workspaces), [Current Work Lanes](/docs/dev/curre
   joining lives: `REL JOIN` walks a parent and its children along edges you
   established with `REL ADD`, emitting one tuple per combination, which is a
   different output from the positioned projection above. SQL-syntax joining lives
-  in [SQLsel](/docs/talk-family/sqlsel) instead, declares nothing in advance, and
+  in [SQLsel](/products/sqlsel) instead, declares nothing in advance, and
   reads no relation state at all -- two join surfaces answering two different
   questions.
 
@@ -251,7 +251,7 @@ standard SQL `NULL` logic (corrected 2026-12-06; this answer called it absent).
 Subqueries over a joined outer scope ship too, since 2026-12-11 (corrected 2026-12-13; this answer called them absent). Between 2026-12-11 and 12-13 SQLsel also gained derived tables and `WITH`, `EXISTS` and `IN` run as semi- and anti-joins, index-driven `WHERE` and window functions, and it answers the TPC-H, TPC-DS, TPC-C and TPC-E-derived query sets correctly against an oracle (reviewed 2026-12-13; this answer had not caught up). Since 2026-12-18 SQLsel also reads native BLOB columns, accepts the ISO `CURRENT_DATE`, `CURRENT_TIME`, `CURRENT_TIMESTAMP`, `LOCALTIME` and `LOCALTIMESTAMP` words, and keeps a date-time moved by `INTERVAL` a date-time; its `WHERE` can skip blocks using a fresh column copy. Native `FOR` and `SET FILTER` follow the same `NULL` rule: a condition that comes out `NULL` skips the record (2026-12-19). A command's page may also show a catalog status
 broader than its own contract claims (see below).
 
-See: [SQLsel](/docs/talk-family/sqlsel),
+See: [SQLsel](/products/sqlsel),
 [SQL conformance](/docs/engine/sqlsel-and-sql-conformance)
 
 ### What browsing and listing tools exist?
@@ -445,7 +445,7 @@ The documented interface surfaces include:
 
 Each surface should point back to runtime evidence when possible.
 
-See: [Parallel GUI/TUI](/docs/talk-family/parallel-gui-tui), [Runtime Evidence Gallery](/docs/labtalk/runtime-evidence), [ODBC driver](/products/odbc)
+See: [Parallel GUI/TUI](/products/parallel-gui-tui), [Runtime Evidence Gallery](/docs/labtalk/runtime-evidence), [ODBC driver](/products/odbc)
 
 ### Is there a client/server mode?
 

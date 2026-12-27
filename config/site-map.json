@@ -962,15 +962,15 @@
     },
     {
       "href": "/products/tuptalk",
-      "why": "Same subject as /docs/talk-family/tuptalk; merges in the merge stage."
+      "why": "Merged into /docs/talk-family/tuptalk (sandbox merge stage); kept as a forwarding page."
     },
     {
       "href": "/products/tabletalk",
-      "why": "Same subject as /docs/talk-family/tabletalk; merges in the merge stage."
+      "why": "Merged into /docs/talk-family/tabletalk (sandbox merge stage); kept as a forwarding page."
     },
     {
       "href": "/products/reltalk",
-      "why": "Same subject as /docs/talk-family/reltalk; merges in the merge stage."
+      "why": "Merged into /docs/talk-family/reltalk (sandbox merge stage); kept as a forwarding page."
     },
     {
       "href": "/products/arctictalk",
@@ -990,11 +990,11 @@
     },
     {
       "href": "/docs/talk-family/parallel-gui-tui",
-      "why": "Same subject as /products/parallel-gui-tui; merges in the merge stage."
+      "why": "Merged into /products/parallel-gui-tui (sandbox merge stage); kept as a forwarding page."
     },
     {
       "href": "/docs/talk-family/sqlsel",
-      "why": "Same subject as /products/sqlsel; merges in the merge stage."
+      "why": "Merged into /products/sqlsel (sandbox merge stage); kept as a forwarding page."
     }
   ],
   "hidden_prefixes": [
