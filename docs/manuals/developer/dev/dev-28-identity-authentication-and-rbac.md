@@ -154,13 +154,16 @@ Each hash carries its own settings, so raising the cost later breaks no existing
 
 ### 7.3 Version
 
-The Windows build uses 1.0.20, set by the vcpkg baseline in `vcpkg.json`, and ships
-`libsodium.dll` beside the programs. Linux and Android builds with system libraries use
-whatever version the system installs. The newest release on 2026-12-26 is 1.0.23.
+The source builds with 1.0.23 since December 2026, set by an override in `vcpkg.json` and
+`vcpkg-wsl.json`. The Windows build ships it as `libsodium.dll` beside the programs.
+Linux and Android builds with system libraries use whatever version the system installs.
+The vcpkg checkout must be from 2026-12-22 or later to know 1.0.23.
 
-Version 1.0.20 has a known flaw, CVE-2025-69277, in
-`crypto_core_ed25519_is_valid_point`; 1.0.21 includes the fix. x64base never calls that
-function, so our own code cannot reach the flaw. Scanners still flag the file.
+Releases built before the change carry 1.0.20, which has a known flaw, CVE-2025-69277,
+in `crypto_core_ed25519_is_valid_point`; 1.0.21 includes the fix. x64base never calls
+that function, so our own code cannot reach the flaw. Scanners still flag the file in
+those releases. Password hashes made with 1.0.20 verify under 1.0.23, so no password
+has to be reset.
 
 ## 8. Known gaps
 
@@ -185,18 +188,17 @@ Two smaller points in the SQL server: a cancel request calls libsodium before
 
 ## 9. Recommended next steps
 
-None of these is started or approved.
+None of these is started or approved. The former first step, libsodium 1.0.23, is done
+(section 7.3).
 
-1. Move libsodium to 1.0.23 in both vcpkg files, rebuild, and rerun the login and
-   SHA-256 tests.
-2. Make `SECURITY RUNTIME` report only what is enforced, then wire in the other rules
+1. Make `SECURITY RUNTIME` report only what is enforced, then wire in the other rules
    one at a time.
-3. Limit failed logins by member in the SQL server too, as the BBS server now does.
-4. Count the credentials that still use FNV, reset them, then remove the code. In the
+2. Limit failed logins by member in the SQL server too, as the BBS server now does.
+3. Count the credentials that still use FNV, reset them, then remove the code. In the
    same change, start libsodium when the SQL server starts and take the cancel key
    from it.
-5. Finish the TLS and remote-access review before either server listens beyond loopback.
-6. Decide what console permissions should mean. Checking `database.mutate` on table
+4. Finish the TLS and remote-access review before either server listens beyond loopback.
+5. Decide what console permissions should mean. Checking `database.mutate` on table
    commands would help a shared classroom machine, but it changes how every script runs.
 
 Until then: run on one machine or over Tailscale, do not forward ports 8765, 8766 or

@@ -53,12 +53,13 @@ went stale while the tree moved on.
 ## 2. "What is the current state" -- pull, do not recall
 
 Perishable state is stale by default. Before answering anything about status,
-recent changes, the target, or what is open:
+recent changes, or what is open:
 
 - read or regenerate `labtalk/ai_portal/TIER0_STATE.md`, and check its HEAD
   against the real HEAD;
 - read the newest `docs/maintenance/SESSION_CLOSEOUT_*.md`;
-- read `docs/agents/CURRENT_TARGET.md`;
+- read `coordination/DEV_QUEUE.csv` for queued and running work (there is no
+  single current target; that page was retired 2026-12-27);
 - for one lane, its row in `docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md`.
 
 Then name the commit or closeout the answer reflects. Never answer current state

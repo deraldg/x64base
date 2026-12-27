@@ -23,7 +23,7 @@ depth-on-demand, not a mandatory queue:
 
 1. `AI_README.md` -- the one front door: the ordered start table and repository roles.
 2. `AI_PORTAL.md` -- the AI-partner summary: authority model, doctrine, safety gates.
-3. `docs/agents/CURRENT_TARGET.md` -- the active objective right now.
+3. `labtalk/ai_portal/TIER0_STATE.md` -- the generated state: the claimed lanes and any staleness warnings.
 4. Newest `docs/maintenance/SESSION_CLOSEOUT_*.md` -- the fastest true "what just happened."
 
 Raw-URL pattern (substitute branch + path):

@@ -70,7 +70,7 @@ When sources disagree, prefer the strongest applicable authority:
 Read in this order unless the user gives a narrower target:
 
 1. `docs/agents/AI_BABY_BOOTSTRAP_CARD.md`
-2. `docs/agents/CURRENT_TARGET.md`
+2. `AI_README.md`
 3. `DOTTALKPP_DOTSCRIPT_AND_DEV_HANDOFF_V1.md`
 4. `docs/ai-friendly/AI_FRIENDLY_DASHBOARD_V1.md`
 5. `docs/contracts/README.md`
@@ -198,7 +198,7 @@ If asked for a second opinion:
 If prior AI context is gone:
 
 1. Read the current user request.
-2. Read `docs/agents/CURRENT_TARGET.md`.
+2. Read `AI_README.md` and follow its start order.
 3. Read this book and the bootstrap card.
 4. Check local git status for the relevant paths.
 5. Search the repo with `rg` for exact command/file/lane names.

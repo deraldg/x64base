@@ -120,7 +120,9 @@ sudo apt-get install -y git build-essential cmake ninja-build python3 \
 ```
 
 You also need a full (not shallow) clone of vcpkg, bootstrapped: `vcpkg.json`
-pins a specific vcpkg commit, which has to be in that clone's history.
+pins a specific vcpkg commit, which has to be in that clone's history. It also
+asks for libsodium 1.0.23, which vcpkg added on 2026-12-22, so an older clone
+must be updated first (`git -C "$VCPKG_ROOT" pull`; the same on Windows).
 
 **First build in a fresh clone.** Configure once by hand, from the repository
 root, then run the wrapper:

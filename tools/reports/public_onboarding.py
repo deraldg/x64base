@@ -19,7 +19,8 @@ with no checkout. It adds no rules of its own:
   (labtalk/ai_portal/generate_hosted_bootstrap.py);
 * the two rule files are printed in full from the tree, because some AIs can
   open only the address they were given and cannot follow links;
-* state that goes stale (Tier 0, the current target) is linked, not copied.
+* state that goes stale (Tier 0) is linked, not copied;
+* the project's direction is read from AI_README.md, in the owner's words.
 
 build_reports.py wraps the body in its page() and emit(), so the public path
 redaction and stage_public.py's leak guard cover it like every other page.
@@ -40,7 +41,6 @@ import generate_hosted_bootstrap as bootstrap  # noqa: E402
 from onboarding_view import LAWS, SEED, checkout_head  # noqa: E402
 
 PAGE = "onboarding.html"
-TARGET = "docs/agents/CURRENT_TARGET.md"
 STATE = "labtalk/ai_portal/TIER0_STATE.md"
 FRONT_DOOR = "AI_README.md"
 FULL_TEXT = ((SEED, "tier-1-seed", "Tier 1 seed: the startup rules"),
@@ -52,7 +52,6 @@ WHY = {
     STATE: "generated state; compare its HEAD with the branch tip",
     "AI_PORTAL.md": "how projects, lanes and promotion work",
     LAWS: "binding on AIs and people alike; printed below",
-    TARGET: "what the owner has declared the priority to be",
     "docs/maintenance/OUTSIDE_AI_DELIVERY_PACKAGE_TEMPLATE_V1.md":
         "how to hand back a proposed change",
 }
@@ -81,14 +80,14 @@ def reading_order() -> list[tuple[str, bool]]:
             + [row for row in rest if row[1]] + [row for row in rest if not row[1]])
 
 
-def current_target(root: Path) -> tuple[str, str]:
-    """(declared heading, updated date) as the file states them."""
-    text = (root / TARGET).read_text(encoding="utf-8-sig")
-    updated = re.search(r"^\s*updated_utc\s*:\s*(\d{4}-\d{2}-\d{2})", text, re.MULTILINE)
-    heading = re.search(r"^## (.+)$", text, re.MULTILINE)
-    if not updated or not heading:
-        raise ValueError(f"{TARGET}: no updated_utc or no target heading")
-    return heading.group(1).strip(), updated.group(1)
+def direction(root: Path) -> tuple[str, str]:
+    """(the owner's words, date) from "Where this project is going" in AI_README.md."""
+    text = (root / FRONT_DOOR).read_text(encoding="utf-8-sig")
+    found = re.search(r'^\*\*Where this project is going\*\*[^"]*?\((\d{4}-\d{2}-\d{2})\):\s*"([^"]+)"',
+                      text, re.MULTILINE)
+    if not found:
+        raise ValueError(f"{FRONT_DOOR}: no dated quote under 'Where this project is going'")
+    return " ".join(found.group(2).split()), found.group(1)
 
 
 def _order_items(rows: list[tuple[str, bool]]) -> str:
@@ -105,7 +104,7 @@ def body(root: Path) -> str:
     rows = reading_order()
     required = [row for row in rows if row[1]]
     optional = [row for row in rows if not row[1]]
-    heading, updated = current_target(root)
+    words, said_on = direction(root)
     head = checkout_head(root)
     commit = f"commit <code>{escape(head[1][:10])}</code>" if head else "an unrecorded commit"
     tip = f"https://github.com/{bootstrap.REPO}/commits/{bootstrap.BRANCH}"
@@ -137,9 +136,10 @@ permission to change anything.</b> If you could not open a file, say so; never g
 below are copies, and where the newest copy differs, the newest copy wins. Folder paths on the
 owner's computer are shown as placeholders such as <code>&lt;repo&gt;</code>.</div>
 
-<h2 id="target">Current target</h2>
-<p>As declared on {updated}: <b>{escape(heading)}</b>. Read the file for what it means today:<br>
-{link(raw_url(TARGET))}</p>
+<h2 id="direction">Where this project is going</h2>
+<p>In the owner's words ({said_on}): <b>&quot;{escape(words)}&quot;</b></p>
+<p>That is a direction, not an assignment. Several efforts run at once, so there is no single
+current target. Work on what the owner asked you to do; if nobody asked you, ask the owner.</p>
 <p>Work in progress: {link(raw_url(STATE))}<br>Newest commits: {link(tip)}</p>
 
 <h2 id="order">Reading order</h2>

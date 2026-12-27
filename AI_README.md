@@ -28,7 +28,6 @@ The rest of the start order (step numbers match the table in "THIS FILE IS THE O
 
 ```
 0b https://raw.githubusercontent.com/deraldg/x64base/development/labtalk/ai_portal/AI_AGENT_LAWS_SEED_V1.md
-2  https://raw.githubusercontent.com/deraldg/x64base/development/docs/agents/CURRENT_TARGET.md
 3  https://raw.githubusercontent.com/deraldg/x64base/development/labtalk/ai_portal/DEVELOPMENT_FLOW_AUTHORITY_SEEDS_V1.md
 5  https://raw.githubusercontent.com/deraldg/x64base/development/labtalk/ai_portal/SDLC_FAST_START_SEED_V1.md
 6  https://raw.githubusercontent.com/deraldg/x64base/development/labtalk/ai_portal/SCOPE_CALIBRATION_SEED_V1.md
@@ -93,15 +92,21 @@ depth-on-demand, not a queue.
 
 Start here, in this order, and stop when you have enough for the task:
 
+**Where this project is going**, in the owner's words (2026-12-24): "we are
+building from the ground-up and the top-down until we bridge, in a co-development
+sdlc that includes dev-doc-tst". That is a direction, not an assignment. Several
+efforts run at once, so there is no single current target: work on what the owner
+asked you to do, or on the lane you were assigned. With neither, ask.
+
 Invariants first, then state: read Tier 1 and the Agent Laws before the resume.
+There is no step 2: it was `CURRENT_TARGET.md`, retired 2026-12-27.
 
 | Step | Read | Why |
 | --- | --- | --- |
 | 0 | **[Tier 1 seed](labtalk/ai_portal/AI_TIER1_SEED_V1.md) -- read first** | Repository roles, authorization, Git safety, house conventions, and the readiness self-check. |
 | 0b | **[Agent Laws](labtalk/ai_portal/AI_AGENT_LAWS_SEED_V1.md) -- read second** | Rules for people and agents. These rules govern how to act on the state below. |
-| 1 | **[Tier 0 state](labtalk/ai_portal/TIER0_STATE.md) and the assigned lane's handoff** | Verify state against the checkout. For a named lane, run `python labtalk/ai_portal/generate_tier0_state.py --lane AIF-NNN`. Without a lane assignment, continue with the owner target and task scope. |
+| 1 | **[Tier 0 state](labtalk/ai_portal/TIER0_STATE.md) and the assigned lane's handoff** | Verify state against the checkout. For a named lane, run `python labtalk/ai_portal/generate_tier0_state.py --lane AIF-NNN`. Without a lane assignment, continue with the owner's request and task scope. |
 | 1b | If the BBS daemon is up: AUTH and `BBS READ board.worklog LAST 20` for your lane's live handoff; post one back on finishing (AIF-057, see `AI_BBS_OPERATIONS_RUNBOOK_V1.md` sec 11). | The live, identity-bound pickup/dropoff. Optional and simplex -- the closeout is authority; the board is the fast handoff. Skip if the daemon is down. |
-| 2 | `docs/agents/CURRENT_TARGET.md` | The active objective. |
 | 2a | If the task creates, interprets, or publishes Portal projects, AIF lanes, R rulings, runs, tasks, proofs, reports, feeds, or schemas: `docs/maintenance/AI_PORTAL_PROFESSIONAL_SYSTEM_MODEL_V1.md`, then `labtalk/ai_portal/README.md`. | The normalized identifier and data-flow model. It prevents a fresh or resumed chat from treating every number as a ticket, confusing a run with an AI report, or treating a website projection as authority. |
 | 3 | `labtalk/ai_portal/DEVELOPMENT_FLOW_AUTHORITY_SEEDS_V1.md` | Where the authoritative tree is; what you may and may not do. |
 | 4 | If you can **write** to the repo: `labtalk/ai_portal/LOCAL_ACCESS_AGENT_CHECKLIST_V1.md` | The failure modes specific to an agent that acts, not just proposes. |
