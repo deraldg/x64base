@@ -1,3 +1,5 @@
+import { sampleCompanyMenu } from "@/lib/sample-companies";
+
 export type SidebarGroup = {
   label: string;
   items: { label: string; href: string }[];
@@ -103,7 +105,8 @@ export const docsSidebar: SidebarGroup[] = [
       { label: "Lesson Platform", href: "/docs/labtalk/lessons" },
       { label: "LMS Communications Lane", href: "/docs/labtalk/lms-integration-lane" },
       { label: "Student Lessons", href: "/docs/labtalk/student-lessons" },
-      { label: "Oregon Rain Forest: Run a Boat Company", href: "/docs/labtalk/oregon-rain-forest" },
+      // One entry per sample company, from the engine tree (lib/sample-companies.ts).
+      ...sampleCompanyMenu,
       { label: "Module: Build Boats, Run a Company", href: "/docs/labtalk/oregon-rain-forest/build-boats-run-a-company" },
       { label: "Guided Lesson: Records, Fields, Tables", href: "/docs/labtalk/lesson-records-fields-tables" },
       { label: "Career Lessons", href: "/docs/labtalk/career-lessons" },
