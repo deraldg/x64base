@@ -994,7 +994,7 @@ proofs:
 - id: proof.evidence.inference_dressed_as_measurement
   label: Four wrong conclusions in one session, each built on a CORRECT measurement; the defect is the
     inference step, not the instrument
-  state: recorded
+  state: source_defined
   related:
   - D:/dev/x64base-site/app/retro/page.tsx
   - D:/dev/x64base-site/components/Navbar.tsx
