@@ -6,19 +6,24 @@ downstream projection, not the source of truth.
 
 ## AI agents and coworkers: start here (permission-free)
 
-If you are an AI coworker assigned to this project, this file is your first
-pointer -- reachable with no mount and no permissions, so read it before
-requesting access.
+You can read everything you need without an account. Start with either of these:
 
-- The authoritative source of truth is the development tree, not this website.
-- The one onboarding front door is `AI_README.md` at the root of that dev tree.
-  It routes you at step 0 to the ~8 KB Tier 1 seed that makes you safe to act
-  (where you are, what you may do, git safety, and a five-question stopping rule).
-- Treat website prose -- including this file's descriptions -- as orientation,
-  never as technical truth. Verify against source.
+- The onboarding page, with the startup rules printed in full:
+  https://x64base.com/AI/onboarding.html
+- The short guide for an AI that can only open links:
+  https://raw.githubusercontent.com/deraldg/x64base/development/labtalk/ai_portal/AI_HOSTED_BOOTSTRAP_V1.md
 
-If you have local access to the development tree: open `AI_README.md` first.
-If you do not: this site is orientation only; request access, then start there.
+The front door for every kind of AI is `AI_README.md`:
+https://raw.githubusercontent.com/deraldg/x64base/development/AI_README.md
+
+- The source of truth is the `development` branch of deraldg/x64base on GitHub,
+  not this website and not the `main` branch, which lags behind.
+- Treat website prose, including this file, as orientation, never as technical
+  truth. Verify against source.
+- You may read, review and propose. Nothing here gives you permission to change
+  anything.
+
+If you have local access to the development tree, open `AI_README.md` there first.
 
 ## Public documentation
 - /docs       documentation (engine, DotTalk++, DotScript, LabTalk)
