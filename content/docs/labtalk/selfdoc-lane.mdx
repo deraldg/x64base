@@ -1,46 +1,131 @@
 ---
-title: SelfDoc Lane Diagrams
-description: Draw.io and Mermaid artifacts for the DotTalk++ SelfDoc and contract lane flow.
+title: "SelfDoc Lane"
+description: "How DotTalk++ documents itself: each command is described in its own source file, and tools carry that description to HELP, the manuals and this site, then check that they still agree."
 ---
 
-The SelfDoc lane records how DotTalk++ turns working knowledge into durable,
-proof-backed documentation. It connects chat decisions, source usage blocks,
-`@dottalk.contract` annotations, HELP/CMDHELP evidence, and metadata import
-candidates to contract registration, proof promotion, generated reports, and
-LabTalk publication.
+*As of December 26, 2026, development commit `b2c9982`.*
 
-## Diagram Artifacts
+SelfDoc is how DotTalk++ documents itself. Each command is described in a
+comment block at the top of its own source file. Tools copy that description into
+the built-in HELP, the manuals and this website, and other tools report when the
+copies stop matching.
 
-- [Open the Draw.io source](/diagrams/selfdoc/selfdoc_contract_lane_v1.drawio)
-- [Open the Mermaid source](/diagrams/selfdoc/selfdoc_contract_lane_v1.mmd)
+One rule holds it together: if a page and the program disagree, the page is wrong
+until someone corrects it.
 
-## Current Flow
+## Follow one command
 
-```text
-Intake -> Register -> Prove -> Drift Check
-SelfDoc -> metacollect -> metadata_collection_v0 -> reports
-Reports -> Draw.io / Mermaid -> LabTalk -> x64base.com
-```
-
-## Evidence Rules
-
-The lane keeps two guardrails visible:
-
-- report-only SelfDoc pipelines must not mutate DBFs, rebuild HELP, change
-  CMDHELPCHK, repair source, or promote live metadata without review;
-- documentation must not claim runtime proof unless a test, command, or
-  reproducible report proves it.
-
-## Local Source
-
-The local LabTalk shelf keeps the editable artifacts under:
+This is part of the block at the top of `cmd_zip.cpp`, the source file of the `ZIP`
+command:
 
 ```text
-labtalk/diagrams
+// @dottalk.usage v1
+// owner: DOT|ZIP
+// command: ZIP
+// status: supported
+// mutates: filesystem
+// summary:
+//   List, create, or extract ZIP archives through the configured ZIP backend.
+//
+// usage:
+//   ZIP LIST <archive.zip>
+//   ZIP CREATE <archive.zip> <path>
+//   ZIP EXTRACT <archive.zip> [target_dir]
 ```
 
-The DotTalk++ generated documentation shelf mirrors them under:
+From there it reaches four kinds of reader:
+
+![A command's description starts in its source file. CMDHELP BUILD puts it in the HELP tables, which serve the prompt and, after an owner-approved export, the manuals. The website catalog is made from the source file directly.](/images/labtalk/selfdoc_one_command_path_v1.svg)
+
+- **At the prompt,** `CMDHELP ZIP` reads it from the HELP tables. They hold 64
+  lines about `ZIP`, and each line names where it came from.
+- **On this site,** the [command catalog](/docs/dottalk/command-catalog) shows the
+  same summary sentence.
+- **In the manuals,** `ZIP` has its own reference page, one of 191.
+- **For programs,** HELP is stored in ordinary DBF tables, so you can open and query
+  it like any other data.
+
+## What exists today
+
+| Piece | What it holds or does | Measured |
+| --- | --- | --- |
+| Source blocks | The description of each file and command | 1,486 of 1,487 C++ files have a file block; every command file has a usage block |
+| HELP tables | Topics and text built from those blocks and the command lists | 694 topics, 21,521 lines, last built December 23 |
+| Catalog tables | Commands, functions and arguments, one row each | 260 commands, 89 functions, 249 arguments |
+| `metacollect` | Reads the source and suggests catalog rows; it changes nothing itself | Part of every full documentation run |
+| Full documentation run | 17 stages, from checking the source blocks to checking this site | Run 5 finished December 22 |
+| Weekly audit | Lists code changes whose description was not updated | Mondays, 7:00 AM Pacific |
+
+Run 5 rebuilt the manual at 95 parts, with 191 command pages and 85 functions. The
+[progress page](/docs/dev/documentation-progress) has the full record.
+
+## When the copies disagree
+
+![A check compares source, HELP, manual and site. If they differ it writes a report, a person decides which side is wrong, the source block or the HELP tables are corrected, and the check runs again.](/images/labtalk/selfdoc_drift_loop_v1.svg)
+
+The checks only report. They never edit source, HELP or tables. Copying new HELP
+data into the set the manuals use needs the owner's written approval each time.
+
+A description can match everywhere and still be wrong about what the program does.
+Only running the command settles that, which is the job of the
+[regression tests](/docs/engine/regression-and-proof-testing).
+
+## Known gaps
+
+Except for the last, these were found by running the checks for this page:
+
+- **HELP is slightly behind the code.** Five sections differ from the source, among
+  them `SET` and `STOP_ON_ERROR`. The next HELP rebuild clears them.
+- **One command is missing from the main command list.** `TRANSACTION` has its
+  source block and `CMDHELP TRANSACTION` works, but its line in that list is missing.
+- **One file has no block.** It is `sqlsel_quoted_names.hpp`, a recent addition.
+- **Two of SelfDoc's five internal checks fail.** The register of documentation tools
+  has not kept up with changes to those tools, and the `MAINT` command's help text
+  differs between its sources.
+- **`CMDHELPCHK ARTIFACTS` fails on Linux.** It looks for a lower-case file name, and the
+  file is stored in capitals. Plain `CMDHELPCHK` works there.
+- **No check compares the manual with the running program.** A command for that,
+  `MANUALCHK`, is planned and not built.
+
+## Try it
+
+At the DotTalk++ prompt:
 
 ```text
-dottalkpp/docs/generated/diagrams
+CMDHELP ZIP
+CMDHELPCHK ARTIFACTS
+CMDHELPCHK
 ```
+
+The first shows the stored description. The second counts what the HELP tables hold and
+looks for blank or orphaned rows. The third lists the commands and functions the program
+knows and checks that list for faults. The two checks change nothing.
+
+The lesson path [Self-Documenting Systems](/docs/labtalk/student-lessons) teaches
+with `CMDHELP` and `CMDHELPCHK`. Its lab last passed on December 22, and the lesson is waiting for
+the owner's review.
+
+## How it started
+
+SelfDoc was inspired by two phones whose AIs held a voice chat with each other. The
+[Communications page](/docs/dottalk/communications#how-the-bbs-started) tells that
+story and credits the people in it.
+
+SelfDoc keeps the evidence. Its partner, the Master Document Organizer (MDO),
+[assembles the manuals](/docs/dev/manual-assembly) from it.
+
+## More detail
+
+- [SelfDoc Feed Pipeline](/docs/dev/selfdoc-feed-pipeline): each lane, its output and
+  its gate.
+- [HELP, Message, and SelfDoc diagrams](/docs/dev/help-message-selfdoc-dfd): the full
+  data-flow drawings.
+- [SelfDoc Website Publication](/docs/dev/selfdoc-website-publication): how reviewed
+  text reaches this site.
+- Developer manual, chapter
+  [DEV-15](https://github.com/deraldg/x64base/blob/development/docs/manuals/developer/dev/dev-15-selfdoc-pipeline.md).
+
+The drawings are Mermaid, from `selfdoc_one_command_path_v1.mmd` and
+`selfdoc_drift_loop_v1.mmd` in `labtalk/diagrams`. An earlier planning sketch is
+still available as [Draw.io](/diagrams/selfdoc/selfdoc_contract_lane_v1.drawio) and
+[Mermaid](/diagrams/selfdoc/selfdoc_contract_lane_v1.mmd) source.

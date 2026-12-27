@@ -1,0 +1,18 @@
+%% SelfDoc today -- a check reports, a person decides, the source is corrected v1
+%% class: maintained (hand-authored from tools/fullstack_docs/contract_inventory.py drift, tools/reports/build_contract_change_audit.py, selfdoc/pipeline_manifest.yaml guards)
+flowchart TB
+  E["Someone changes the code"]
+  K{{"Check compares source,<br/>HELP, manual and site"}}
+  R["Report lists<br/>each difference"]
+  D{"A person decides<br/>which side is wrong"}
+  F["Correct the source block"]
+  G["Rebuild the HELP tables"]
+  Z["Nothing to do"]
+  E --> K
+  K -->|"same"| Z
+  K -->|"different"| R
+  R --> D
+  D -->|"the description"| F
+  D -->|"the saved copy"| G
+  F --> G
+  G --> K

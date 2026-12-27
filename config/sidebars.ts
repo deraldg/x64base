@@ -109,7 +109,7 @@ export const docsSidebar: SidebarGroup[] = [
       { label: "Career Lessons", href: "/docs/labtalk/career-lessons" },
       { label: "Suggest a Lesson", href: "/docs/labtalk/suggest-a-lesson" },
       { label: "Runtime Evidence Gallery", href: "/docs/labtalk/runtime-evidence" },
-      { label: "SelfDoc Lane Diagrams", href: "/docs/labtalk/selfdoc-lane" },
+      { label: "SelfDoc Lane", href: "/docs/labtalk/selfdoc-lane" },
       { label: "Non-Profit Guide", href: "/docs/labtalk/non-profit-guide" },
       { label: "Examples", href: "/docs/labtalk/examples" },
       { label: "Academic Positioning", href: "/docs/labtalk/academic-positioning" }

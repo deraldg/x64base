@@ -203,6 +203,22 @@
       "upstream_authority": "ccode:labtalk/diagrams/communications_map_v1.mmd",
       "truth_status": "source-derived",
       "review_status": "review-needed"
+    },
+    {
+      "id": "selfdoc-one-command-path-v1",
+      "source": "diagrams/sources/selfdoc_one_command_path_v1.mmd",
+      "output": "public/images/labtalk/selfdoc_one_command_path_v1.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/selfdoc_one_command_path_v1.mmd",
+      "truth_status": "source-derived",
+      "review_status": "review-needed"
+    },
+    {
+      "id": "selfdoc-drift-loop-v1",
+      "source": "diagrams/sources/selfdoc_drift_loop_v1.mmd",
+      "output": "public/images/labtalk/selfdoc_drift_loop_v1.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/selfdoc_drift_loop_v1.mmd",
+      "truth_status": "source-derived",
+      "review_status": "review-needed"
     }
   ]
 }
