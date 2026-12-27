@@ -1,0 +1,298 @@
+1:"$Sreact.fragment"
+2:I[62474,["/_next/static/chunks/0t8bsvd_k58za.js","/_next/static/chunks/14mumt5_n0xhi.js"],"ThemeToggle"]
+3:I[62319,["/_next/static/chunks/0t8bsvd_k58za.js","/_next/static/chunks/14mumt5_n0xhi.js"],"Navbar"]
+4:I[39756,["/_next/static/chunks/0t8bsvd_k58za.js","/_next/static/chunks/14mumt5_n0xhi.js"],"default"]
+5:I[37457,["/_next/static/chunks/0t8bsvd_k58za.js","/_next/static/chunks/14mumt5_n0xhi.js"],"default"]
+11:I[68027,["/_next/static/chunks/0t8bsvd_k58za.js","/_next/static/chunks/14mumt5_n0xhi.js"],"default",1]
+:HL["/_next/static/chunks/0ub-j9utqurpg.css","style"]
+:HL["/_next/static/media/70bc3e132a0a741e-s.p.3t6q91iet4nsy.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/_next/static/media/83afe278b6a6bb3c-s.p.27fa3ydrbgk29.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+0:{"P":null,"c":["","docs","labtalk","long-tom-creamery","how-much-should-we-make",""],"q":"","i":false,"f":[[["",{"children":["docs",{"children":[["slug","labtalk/long-tom-creamery/how-much-should-we-make","c",null],{"children":["__PAGE__",{}]}]}]},"$undefined","$undefined",16],[["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/0ub-j9utqurpg.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/_next/static/chunks/0t8bsvd_k58za.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/14mumt5_n0xhi.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"en","suppressHydrationWarning":true,"className":"inter_5901b7c6-module__ec5Qua__variable jetbrains_mono_eaae45be-module__q-fJ7q__variable","children":["$","body",null,{"className":"min-h-screen","children":[["$","script",null,{"dangerouslySetInnerHTML":{"__html":"(function(){try{var t=localStorage.getItem('theme')||'light';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();"}}],null,["$","div",null,{"className":"flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-b border-border bg-card/40 px-4 py-1.5 text-center text-xs text-muted","children":[["$","$L2",null,{}],["$","span",null,{"className":"font-mono text-brand","children":["WEBSITE ",["$","span",null,{"className":"uppercase","children":"beta"}]," ","1.a"]}]," · ",["$","span",null,{"className":"font-mono","children":["engine ","beta 1.e"]}]," · ",["$","span",null,{"className":"text-fg","children":"AI-assisted, source-reviewed documentation"}]," · ","Full-stack docs reconciled ","2026-12-19",null]}],["$","$L3",null,{}],["$","main",null,{"className":"mx-auto w-full max-w-6xl px-4 py-10","data-pagefind-body":true,"children":["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","div",null,{"className":"space-y-6","children":[["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"Page not found"}],["$","p",null,{"className":"text-muted","children":"The page you requested does not exist (or hasn’t been published yet)."}],["$","a",null,{"className":"inline-flex rounded-2xl border border-border bg-bg/30 px-4 py-2 text-sm font-semibold hover:bg-bg/40","href":"/?v=faed743e72da","children":"Back to home"}]]}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}],["$","footer",null,{"className":"border-t border-border bg-bg/40","children":["$","div",null,{"className":"mx-auto w-full max-w-6xl px-4 py-10","children":[["$","div",null,{"className":"flex flex-col gap-6 md:flex-row md:items-start md:justify-between","children":[["$","div",null,{"className":"max-w-xl","children":[["$","div",null,{"className":"font-semibold","children":"x64base"}],["$","p",null,{"className":"mt-2 text-sm text-muted","children":"A modern 64-bit research evolution of the xBase lineage. Born in 1993. Reimagined for 2026."}],["$","div",null,{"className":"mt-4 flex flex-wrap gap-4 text-xs","children":[["$","a",null,{"href":"https://github.com/deraldg/x64base","target":"_blank","rel":"noreferrer","className":"text-muted hover:text-fg","children":"GitHub: x64base"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dev/selfdoc-website-publication/?v=faed743e72da","children":"SelfDoc → Website"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/downloads/?v=faed743e72da","children":"Downloads"}]]}],["$","div",null,{"className":"mt-4","children":[["$","div",null,{"className":"text-xs font-semibold uppercase tracking-wide text-muted","children":"Credits & Contributors"}],["$","div",null,{"className":"mt-2 flex flex-wrap gap-4 text-xs","children":[["$","a",null,{"className":"text-muted hover:text-fg","href":"/about/contributors/?v=faed743e72da","children":"Contributors"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dev/third-party-acknowledgements/?v=faed743e72da","children":"Third-party credits"}]]}]]}]]}],["$","div",null,{"className":"grid grid-cols-2 gap-3 text-sm","children":[["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/?v=faed743e72da","children":"Documentation"}],"$L6","$L7","$L8","$L9","$La"]}]]}],"$Lb"]}]}]]}]}]]}],{"children":["$Lc",{"children":["$Ld",{"children":["$Le",{},null,false,null]},null,false,"$@f"]},null,false,"$@f"]},null,false,null],"$L10",false]],"m":"$undefined","G":["$11",["$L12"]],"S":true,"h":null,"s":"$undefined","l":"$undefined","p":"$undefined","d":"$undefined","b":"mgVGu3pc513XveXZ1P47b"}
+13:I[1922,["/_next/static/chunks/0t8bsvd_k58za.js","/_next/static/chunks/14mumt5_n0xhi.js"],"ReleaseStamp"]
+14:I[6463,["/_next/static/chunks/0t8bsvd_k58za.js","/_next/static/chunks/14mumt5_n0xhi.js"],"VisitorCount"]
+16:I[97367,["/_next/static/chunks/0t8bsvd_k58za.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+17:"$Sreact.suspense"
+1a:I[97367,["/_next/static/chunks/0t8bsvd_k58za.js","/_next/static/chunks/14mumt5_n0xhi.js"],"ViewportBoundary"]
+1c:I[97367,["/_next/static/chunks/0t8bsvd_k58za.js","/_next/static/chunks/14mumt5_n0xhi.js"],"MetadataBoundary"]
+6:["$","a",null,{"className":"text-muted hover:text-fg","href":"/products/?v=faed743e72da","children":"Products"}]
+7:["$","a",null,{"className":"text-muted hover:text-fg","href":"/downloads/?v=faed743e72da","children":"Downloads"}]
+8:["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dev/coined-vocabulary-index/?v=faed743e72da","children":"Glossary"}]
+9:["$","a",null,{"className":"text-muted hover:text-fg","href":"/news/?v=faed743e72da","children":"News"}]
+a:["$","a",null,{"className":"text-muted hover:text-fg","href":"/contact/?v=faed743e72da","children":"Contact"}]
+b:["$","div",null,{"className":"mt-8 flex flex-col gap-3 border-t border-border pt-6 text-xs text-muted md:flex-row md:items-center md:justify-between","children":[["$","span",null,{"children":["© 1993–2026 Derald R Grimwood Jr. Dual-licensed: GPLv3, or a ",["$","a",null,{"href":"/licensing","className":"hover:text-fg hover:underline","children":"commercial license"}],". ",["$","a",null,{"href":"/about/legal","className":"hover:text-fg hover:underline","children":"Legal, warranty & trademarks"}],"."]}],["$","span",null,{"className":"flex flex-wrap items-center gap-x-3 gap-y-1","children":[["$","span",null,{"className":"font-mono","children":"DBF_64 • FPT64 • Indexing • Education-first"}],["$","$L13",null,{}],["$","$L14",null,{}]]}]]}]
+c:["$","$1","c",{"children":[null,["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}]
+d:["$","$1","c",{"children":[null,["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}]
+e:["$","$1","c",{"children":["$L15",[["$","script","script-0",{"src":"/_next/static/chunks/3xuq_c5klwj32.js","async":true,"nonce":"$undefined"}]],["$","$L16",null,{"children":["$","$17",null,{"name":"Next.MetadataOutlet","children":"$@18"}]}]]}]
+19:[]
+f:"$W19"
+10:["$","$1","h",{"children":[null,["$","$L1a",null,{"children":"$L1b"}],["$","div",null,{"hidden":true,"children":["$","$L1c",null,{"children":["$","$17",null,{"name":"Next.Metadata","children":"$L1d"}]}]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}]
+12:["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/0ub-j9utqurpg.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]
+1e:I[87771,["/_next/static/chunks/0t8bsvd_k58za.js","/_next/static/chunks/14mumt5_n0xhi.js","/_next/static/chunks/3xuq_c5klwj32.js"],"Sidebar"]
+15:["$","div",null,{"className":"flex gap-8","children":[["$","$L1e",null,{"groups":[{"label":"Getting Started","items":[{"label":"Overview","href":"/docs/getting-started/overview"},{"label":"Installation","href":"/docs/getting-started/installation"},{"label":"Quickstart","href":"/docs/getting-started/quickstart"},{"label":"Android (Termux)","href":"/docs/getting-started/android"},{"label":"User Manual","href":"/docs/getting-started/user-manual"},{"label":"FAQ","href":"/docs/getting-started/faq"}]},{"label":"x64base Engine","items":[{"label":"Architecture","href":"/docs/engine/architecture"},{"label":"Engine Specifications","href":"/docs/engine/specifications"},{"label":"Proven Capabilities","href":"/docs/engine/proven-capabilities"},{"label":"ACID and the Glass-Box Engine","href":"/docs/engine/acid-and-glass-box"},{"label":"Runtime Footprint","href":"/docs/engine/runtime-footprint"},{"label":"xBase Ecosystem Context","href":"/docs/engine/xbase-ecosystem-context"},{"label":"Ecosystem Feature Comparison","href":"/docs/engine/ecosystem-feature-comparison"},{"label":"x64 Capacity Math","href":"/docs/engine/x64-capacity-math"},{"label":"DBF Flavors and Index Defaults","href":"/docs/engine/dbf-flavors-and-indexes"},{"label":"DBF_64 Specification","href":"/docs/engine/dbf-64-specification"},{"label":"FPT64 Memo Format","href":"/docs/engine/fpt64-memo-format"},{"label":"The xBase Family","href":"/docs/engine/xbase-family"},{"label":"Memo File History","href":"/docs/engine/memo-file-history"},{"label":"FoxPro SQL and SET RELATION","href":"/docs/engine/foxpro-sql-history"},{"label":"RAM DBF and VDISK","href":"/docs/engine/ram-dbf-vdisk"},{"label":"Workspaces","href":"/docs/engine/workspaces"},{"label":"In-Memory Databases","href":"/docs/engine/in-memory-databases"},{"label":"Indexing Rules","href":"/docs/engine/indexing-rules"},{"label":"CDX and LMDB Indexing","href":"/docs/engine/cdx-lmdb-indexing"},{"label":"Pinocchio Benchmarks","href":"/docs/engine/pinocchio-benchmarks"},{"label":"Android Milestone","href":"/docs/engine/android-native-milestone"},{"label":"Regression & Proof Testing","href":"/docs/engine/regression-and-proof-testing"},{"label":"Engine Feature Crosswalk","href":"/docs/engine/feature-crosswalk"},{"label":"DBMS and RDBMS","href":"/docs/engine/rdbms"},{"label":"Primary Keys","href":"/docs/engine/primary-keys"},{"label":"SQLsel and SQL Conformance","href":"/docs/engine/sqlsel-and-sql-conformance"},{"label":"Error Codes","href":"/docs/engine/error-codes"},{"label":"Messaging & Localization","href":"/docs/engine/messaging-and-localization"},{"label":"Identity, Authentication & RBAC","href":"/docs/engine/identity-security"},{"label":"Security and libsodium","href":"/docs/engine/security-and-libsodium"},{"label":"API Reference","href":"/docs/engine/api-reference"},{"label":"Python Integration","href":"/docs/engine/python-integration"}]},{"label":"DotTalk++","items":[{"label":"Language Guide","href":"/docs/dottalk/language-guide"},{"label":"DotScript Language Guide","href":"/docs/dottalk/dotscript-language-guide"},{"label":"SET Family","href":"/docs/dottalk/set-family"},{"label":"SET: Output and Session","href":"/docs/dottalk/set-output-and-session"},{"label":"SET: Data and Editing","href":"/docs/dottalk/set-data-and-editing"},{"label":"SET: Paths","href":"/docs/dottalk/set-paths"},{"label":"SET: Filters and Relations","href":"/docs/dottalk/set-filters-and-relations"},{"label":"SET: Formatting","href":"/docs/dottalk/set-formatting"},{"label":"SET: Control and Diagnostics","href":"/docs/dottalk/set-control-and-diagnostics"},{"label":"Command Families","href":"/docs/dottalk/command-families"},{"label":"Data Mutators","href":"/docs/dottalk/data-mutators"},{"label":"Syntax","href":"/docs/dottalk/syntax"},{"label":"REPL","href":"/docs/dottalk/repl"},{"label":"Command Catalog","href":"/docs/dottalk/command-catalog"},{"label":"Command Reference","href":"/docs/dottalk/command-reference"},{"label":"Function Catalog","href":"/docs/dottalk/function-catalog"},{"label":"Communications","href":"/docs/dottalk/communications"},{"label":"BBS: Long Messages in Parts","href":"/docs/dottalk/bbs-message-parts"},{"label":"Examples","href":"/docs/dottalk/examples"},{"label":"Curriculum","href":"/docs/dottalk/curriculum"}]},{"label":"DotTalk++ Workbench","items":[{"label":"TupTalk","href":"/docs/talk-family/tuptalk"},{"label":"TableTalk","href":"/docs/talk-family/tabletalk"},{"label":"RelTalk","href":"/docs/talk-family/reltalk"},{"label":"SQLsel","href":"/docs/talk-family/sqlsel"},{"label":"Parallel GUI/TUI","href":"/docs/talk-family/parallel-gui-tui"},{"label":"Arctic TUI","href":"/docs/talk-family/arctic"}]},{"label":"Laboratory Campus","items":[{"label":"Academic Start Here","href":"/docs/labtalk/academic-start"},{"label":"STEM: Where We Could Fill a Need","href":"/docs/labtalk/stem"},{"label":"Overview","href":"/docs/labtalk/overview"},{"label":"AI Portal — Alpha/Experimental","href":"/docs/labtalk/ai-portal"},{"label":"AI Agent Sync -- Snapshot","href":"/docs/labtalk/agent-sync"},{"label":"Current Tasks & Projects","href":"/docs/labtalk/current-work"},{"label":"Cases and Storyboard","href":"/docs/labtalk/cases-storyboard"},{"label":"Database Evolution Path","href":"/docs/labtalk/database-evolution"},{"label":"Education Features","href":"/docs/labtalk/education-features"},{"label":"Lesson Platform","href":"/docs/labtalk/lessons"},{"label":"LMS Communications Lane","href":"/docs/labtalk/lms-integration-lane"},{"label":"Student Lessons","href":"/docs/labtalk/student-lessons"},{"label":"Oregon Rain Forest: Run a Boat Company","href":"/docs/labtalk/oregon-rain-forest"},{"label":"Long Tom Creamery: Run a Yogurt Company","href":"/docs/labtalk/long-tom-creamery"},{"label":"Module: Build Boats, Run a Company","href":"/docs/labtalk/oregon-rain-forest/build-boats-run-a-company"},{"label":"Guided Lesson: Records, Fields, Tables","href":"/docs/labtalk/lesson-records-fields-tables"},{"label":"Career Lessons","href":"/docs/labtalk/career-lessons"},{"label":"Suggest a Lesson","href":"/docs/labtalk/suggest-a-lesson"},{"label":"Runtime Evidence Gallery","href":"/docs/labtalk/runtime-evidence"},{"label":"SelfDoc Lane","href":"/docs/labtalk/selfdoc-lane"},{"label":"Non-Profit Guide","href":"/docs/labtalk/non-profit-guide"},{"label":"Examples","href":"/docs/labtalk/examples"},{"label":"Academic Positioning","href":"/docs/labtalk/academic-positioning"}]},{"label":"Developer Resources","items":[{"label":"Development Environment (x64de)","href":"/docs/dev/x64de"},{"label":"Current Project Truth","href":"/docs/dev/project-truth"},{"label":"Recursive Co-development","href":"/docs/dev/recursive-co-development"},{"label":"Current Work Lanes","href":"/docs/dev/current-lanes"},{"label":"Roadmap","href":"/docs/dev/roadmap"},{"label":"Developer Manual (Assembled)","href":"/docs/dev/developer-manual"},{"label":"How the Manual Assembles Itself","href":"/docs/dev/manual-assembly"},{"label":"Documentation Progress","href":"/docs/dev/documentation-progress"},{"label":"Full-stack Documentation Push","href":"/docs/dev/full-stack-documentation-push"},{"label":"Site Improvement Plan","href":"/docs/dev/site-improvement-plan"},{"label":"Important Documents","href":"/docs/dev/important-documents"},{"label":"Website Documentation Matrix","href":"/docs/dev/website-documentation-matrix"},{"label":"Coined Vocabulary (Glossary)","href":"/docs/dev/coined-vocabulary"},{"label":"Vocabulary Index (all terms)","href":"/docs/dev/coined-vocabulary-index"},{"label":"Historical Source Lineage","href":"/docs/dev/historical-source-lineage"},{"label":"Historical Family Tree","href":"/docs/dev/historical-family-tree"},{"label":"Historical Source Files","href":"/docs/dev/historical-source-files"},{"label":"Application UI DSL Lane","href":"/docs/dev/application-ui-dsl-lane"},{"label":"Developer Profile","href":"/docs/dev/developer-profile"},{"label":"Developer Handbook","href":"/docs/dev/developer-handbook"},{"label":"SelfDoc Website Publication","href":"/docs/dev/selfdoc-website-publication"},{"label":"Public Site Architecture","href":"/docs/dev/public-site-architecture"},{"label":"SelfDoc Feed Pipeline","href":"/docs/dev/selfdoc-feed-pipeline"},{"label":"HELP / Message / SelfDoc DFD","href":"/docs/dev/help-message-selfdoc-dfd"},{"label":"Onboarding Guide","href":"/docs/dev/onboarding-guide"},{"label":"Naming Conventions","href":"/docs/dev/naming-conventions"},{"label":"Coding Standards","href":"/docs/dev/coding-standards"},{"label":"Contribution Guide","href":"/docs/dev/contribution-guide"}]}]}],"$L1f"]}]
+20:T3e2a,<p>Part of <a href="/docs/labtalk/long-tom-creamery/">Long Tom Creamery</a>, a fictional teaching company. Source: <a href="https://github.com/deraldg/x64base/blob/development/labtalk/lessons/student/how_much_should_we_make_v0.md">how_much_should_we_make_v0.md</a>.</p>
+<p>Status: draft
+Audience: student, self-learner, instructor
+Registry ID: lesson.student.how_much_should_we_make</p>
+<h2 id="purpose"><a class="no-underline" href="#purpose">Purpose</a></h2>
+<p>Yogurt can't wait. If the creamery makes too little, a store gets half of what it ordered. If it makes too much, the yogurt gets too old and is thrown out. Milk comes three times a week, whatever anybody ordered.</p>
+<p>You will choose the rule that decides. Then you will find out that the rule the creamery uses is not the best one, and that finding the best one is harder than it looks.</p>
+<h2 id="source-story"><a class="no-underline" href="#source-story">Source story</a></h2>
+<p>The company is Long Tom Creamery, near Eugene, Oregon. <strong>It is fictional, and so are its owners, workers, farms and customers.</strong> Its costs, prices and volumes are estimates.</p>
+<p>Its rule was a guess, and Claude made it: "when every kind of yogurt has one usual week of orders on the shelf or on its way, the next milk becomes cheese". Nobody had tried another number before this lesson was written.</p>
+<p>The question itself is famous. It is often told about someone who sells newspapers, who must buy them in the morning before knowing how many people will want one
+(<a href="https://ocw.mit.edu/courses/15-772j-d-lab-supply-chains-fall-2014/6952be57b43aa185119c6f114908bcc5_MIT15_772JF14_Newsboy.pdf">MIT OpenCourseWare 15.772J</a>).</p>
+<h2 id="concepts"><a class="no-underline" href="#concepts">Concepts</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Word</th><th>Meaning</th><th>In this lesson</th></tr></thead><tbody><tr><td>Usual week</td><td>what the stores order in a normal week</td><td>about 6,000 tubs of plain</td></tr><tr><td>Cover</td><td>how many usual weeks are on the shelf or on their way</td><td>your number</td></tr><tr><td>Short</td><td>ordered and not sent</td><td>the store has an empty place</td></tr><tr><td>Too old</td><td>still here two weeks after it was made</td><td>thrown out</td></tr><tr><td>Trade-off</td><td>less of one bad thing means more of another</td><td>short against too old</td></tr><tr><td>Luck</td><td>what would be different if the same year came again</td><td>what step 7 shows</td></tr></tbody></table>
+<h2 id="app-data-and-command"><a class="no-underline" href="#app-data-and-command">App, data and command</a></h2>
+<ul>
+<li>Python 3. Nothing else to install, and no internet needed.</li>
+<li>One command: <code>labtalk/labs/how_much_should_we_make/how_much.py</code></li>
+<li>Data: one invented business year, 2025, made again with your rule.</li>
+</ul>
+<p><strong>Safety.</strong> The program works in a temporary folder and deletes it afterwards. It changes no project file, so you can run it as often as you like.</p>
+<h2 id="student-path"><a class="no-underline" href="#student-path">Student Path</a></h2>
+<p>Open a terminal in the top folder of the project. On Windows, if <code>python</code> is not found, type <code>.venv312\Scripts\python.exe</code> in its place.</p>
+<p><strong>1. What is worse?</strong> See what one tub brings in and costs:</p>
+<pre><code>python labtalk/labs/how_much_should_we_make/how_much.py --one
+</code></pre>
+<p>Take plain. The workers are paid either way, so leave the hours out. How much does the creamery lose when a store wants a tub and there is none? How much when a tub is made and nobody
+buys it? Which mistake is dearer?</p>
+<p><strong>2. Choose a rule.</strong> Write down how many weeks of cover you would keep, and why. Remember that a tub must leave within two weeks, and that it spends the first two workdays waiting for the lab.</p>
+<p><strong>3. See the creamery's rule at work.</strong></p>
+<pre><code>python labtalk/labs/how_much_should_we_make/how_much.py --weeks 1 --kinds
+</code></pre>
+<p>Work out what share of the plain yogurt that stores ordered they didn't get. Is that good? What would a store do?</p>
+<p><strong>4. Go to the ends.</strong> Predict both before you run them:</p>
+<pre><code>python labtalk/labs/how_much_should_we_make/how_much.py --weeks 0.5
+python labtalk/labs/how_much_should_we_make/how_much.py --weeks 3 --kinds
+</code></pre>
+<p>With three weeks of cover, yogurt runs short and gets too old in the same year. How can both be true?</p>
+<p><strong>5. Try your own,</strong> and some numbers around it. Several at once make several years:</p>
+<pre><code>python labtalk/labs/how_much_should_we_make/how_much.py --weeks 0.75 1 1.25 1.5 2
+</code></pre>
+<p>Draw the profit against the weeks. Where would you look for the top?</p>
+<p><strong>6. Look closer.</strong></p>
+<pre><code>python labtalk/labs/how_much_should_we_make/how_much.py --weeks 1 1.1 1.2 1.25 1.3 1.4
+</code></pre>
+<p>Does the line go up and then down? Would you tell the owner "1.1 weeks is best"?</p>
+<p><strong>7. Live the year again.</strong> The same creamery and the same stores, but other luck: other milk, other losses, other vats that fail.</p>
+<pre><code>python labtalk/labs/how_much_should_we_make/how_much.py --weeks 1 1.1 1.25 1.5 --seed 3
+python labtalk/labs/how_much_should_we_make/how_much.py --weeks 1 1.1 1.25 1.5 --seed 4
+</code></pre>
+<p>Try two seeds of your own. Which rule would you choose now, if you don't know which year is coming?</p>
+<p><strong>8. Decide, and say who feels it.</strong> Write your rule in one sentence. Then one line each for the stores, the farmers, the workers and the owners: is it better for them or worse than the rule of one week?</p>
+<h2 id="expected-observations"><a class="no-underline" href="#expected-observations">Expected Observations</a></h2>
+<p>The company's data is still growing, so your numbers may differ a little from these. They were printed on 2026-12-26 (UTC).</p>
+<p><strong>Step 1.</strong> A plain tub that is missing loses $3.99 less the parts we didn't use, $1.49: about $2.50. A plain tub that gets old loses its parts, $1.49, and perhaps less, because the milk had to
+be paid anyway. So it is better to make a little too much than a little too little. For a tub of strained it is the other way around: $1.86 against $4.08.</p>
+<pre><code>              a store pays   parts   hours
+plain                 3.99    1.49    0.32
+honey                 4.69    2.09    0.32
+berry cup             1.40    0.48    0.12
+strained              5.94    4.08    1.20
+</code></pre>
+<p><strong>Step 3.</strong> About one tub of plain in thirty was missing:</p>
+<pre><code>              filled   ordered      sent     short   too old
+plain        300,769   312,570   302,508    10,062         0
+honey         73,881    74,370    72,672     1,698         5
+berry cup    279,777   283,314   280,254     3,060         0
+strained      15,388    15,486    15,378       108         0
+cheese         3,841     3,324     2,646       678         0
+</code></pre>
+<p>Almost nothing got too old. That sounds like a success. It is a sign that the rule is too careful.</p>
+<p><strong>Steps 4 to 6.</strong></p>
+<pre><code>weeks  vats of cheese  yogurt short  yogurt too old  profit before business tax
+    0              72       104,190              12                    -122,984
+  0.5              62        86,796             168                     -90,981
+ 0.75              48        57,234               9                     -45,407
+    1              27        14,928               5                      12,860
+  1.1              16         6,306             201                      24,810
+  1.2              17         5,310             238                      13,656
+ 1.25              13         1,776              79                      14,588
+  1.3              12         3,198           1,484                         542
+  1.4              11         3,144           3,828                         135
+  1.5              10         3,144           3,859                       1,844
+    2               1         3,144          10,552                     -19,406
+    3               0         3,150          17,272                     -20,663
+</code></pre>
+<p>Too little costs far more than too much here. With three weeks of cover both go wrong. On May 9 the stores wanted 780 tubs of plain and got none. There were 2,736 on the shelf, but the lab
+had not answered for them yet, and over the year 10,169 berry cups got too old. A vat makes one kind, it can't be changed afterwards, and it comes when there is milk, not when somebody asks.</p>
+<p>From 1 to 1.5 the profit jumps up and down. A small change in the rule moves one vat by a day, and everything after it is different. The 1.1 is a lucky number of this year, not a law.</p>
+<p><strong>Step 7.</strong> We made the recorded year and 11 others with each rule:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th align="right">Weeks</th><th align="right">Profit on average</th><th align="right">Worst year</th><th align="right">Best year</th><th align="right">Best of the six, in how many years</th></tr></thead><tbody><tr><td align="right">0.5</td><td align="right">-$89,288</td><td align="right">-$111,936</td><td align="right">-$69,349</td><td align="right">0</td></tr><tr><td align="right">1</td><td align="right">$9,476</td><td align="right">-$4,928</td><td align="right">$18,282</td><td align="right">0</td></tr><tr><td align="right">1.1</td><td align="right">$15,873</td><td align="right">-$3,611</td><td align="right">$30,225</td><td align="right">4</td></tr><tr><td align="right">1.25</td><td align="right">$20,160</td><td align="right">$1,555</td><td align="right">$31,031</td><td align="right">7</td></tr><tr><td align="right">1.5</td><td align="right">$10,512</td><td align="right">-$11,299</td><td align="right">$27,204</td><td align="right">1</td></tr><tr><td align="right">3</td><td align="right">-$20,798</td><td align="right">-$30,198</td><td align="right">-$9,406</td><td align="right">0</td></tr></tbody></table>
+<p>The creamery's rule of one week was never the best of these. At 1.25 it earned about twice as much on average, and no year lost money.</p>
+<p><strong>Step 8.</strong> There is no single right answer. A good one names a number between 1.1 and 1.5, says that one year can't show the best, and sees that a store with an empty shelf may not order again.</p>
+<h2 id="what-to-take-away"><a class="no-underline" href="#what-to-take-away">What to take away</a></h2>
+<ol>
+<li><strong>No waste can mean too little was made.</strong> Count what you didn't sell because you didn't have it. It is in no pile, so nobody sees it.</li>
+<li>When you can't know, ask which mistake is dearer, and lean away from that one.</li>
+<li><strong>One good year proves little.</strong> Try a rule on many years before you believe in it.</li>
+<li>A guess that nobody has tested stays in place for a long time, because the reports look fine.</li>
+</ol>
+<h2 id="questions"><a class="no-underline" href="#questions">Questions</a></h2>
+<ol>
+<li>Thrown-out tubs stand in the books as a cost. Where do the 14,928 missing tubs and cups stand?</li>
+<li>The creamery could fill smaller vats. What would get better, and what would cost more?</li>
+<li>Should honey and plain have the same number of weeks? Use step 1 and the table of step 4.</li>
+<li>The stores call in their orders two workdays before the truck comes. What would change if they called a week before? What could the creamery offer them for it?</li>
+<li>Who gets hurt by a rule that throws away 17,272 tubs? Could they go somewhere better than the bin, and until which day?</li>
+<li>In the data a store that gets too little orders the same again next week. What would really happen? Does that make your rule higher or lower?</li>
+</ol>
+<h2 id="where-the-numbers-come-from"><a class="no-underline" href="#where-the-numbers-come-from">Where the numbers come from</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>On the screen</th><th>Read from</th></tr></thead><tbody><tr><td>filled, sent, too old</td><td><code>MOVES</code> (BUILT, SHIPPED and THROWN), and <code>TESTS</code> to leave out the vats that failed</td></tr><tr><td>ordered, short</td><td><code>ORDER_LINES</code> and <code>ORDERS</code>, less what was sent</td></tr><tr><td>what a tub brings in and costs</td><td>the price list, <code>BOM_LINES</code>, <code>BOM_STEPS</code> and <code>STOCK</code></td></tr><tr><td>profit</td><td><code>ENTRY_LINES</code> and <code>ACCOUNTS</code></td></tr></tbody></table>
+<p>The rule itself is one number, <code>LEFTOVER</code>, in the company's file <code>dottalkpp/data/systems/long_tom_creamery/scripts/ltc_company.py</code>. The books show the profit after business tax, $8,403.</p>
+<h2 id="where-the-comparison-stops"><a class="no-underline" href="#where-the-comparison-stops">Where the comparison stops</a></h2>
+<ul>
+<li><strong>We knew the end when we chose the numbers to try.</strong> We looked at the recorded year first, and then picked rules near its best ones for the other 11. A fair test would try the winner on years that nobody has looked at yet. You can: use a seed above 11.</li>
+<li>The stores order about the same every week of every one of these years. Real customers go away on vacation, and come back with friends.</li>
+<li>A store that gets too little never complains and never leaves. So the data makes "too little" look cheaper than it is.</li>
+<li>The rule only decides between yogurt and cheese. Which yogurt comes first is another rule: the one that would run out soonest.</li>
+<li>"Short" leaves out 7 orders that were held back because the store had not paid. It also leaves out orders for January. Our first count forgot both, and said that twice as many were missing.</li>
+<li>Nobody has tested whether this lesson teaches the idea well.</li>
+</ul>
+<h2 id="proof-links"><a class="no-underline" href="#proof-links">Proof Links</a></h2>
+<ul>
+<li><code>proof.lesson.how_much_should_we_make</code>: the runs of the program, its tests, and the 11 other years</li>
+<li><code>labtalk/labs/how_much_should_we_make/how_much.py</code></li>
+<li><code>dottalkpp/data/systems/long_tom_creamery/README.md</code>: the company, and what is simplified</li>
+<li>The lesson before this one: <code>labtalk/lessons/student/what_does_whey_cost_v0.md</code></li>
+</ul>
+<h2 id="credits"><a class="no-underline" href="#credits">Credits</a></h2>
+<ul>
+<li><strong>Derald</strong>, the project owner: the creamery, and the yes to its lessons.</li>
+<li><strong>Claude</strong> (Anthropic, <code>member.ai.claude</code>): the company's data, the lesson, the program and its tests. The rule of one week, which turned out to be a poor guess, was Claude's too.</li>
+<li>The newspaper seller is from the course material of MIT's D-Lab: Supply Chains, 2014. Claude found it, and read it through a tool that sums up a page.</li>
+</ul>
+<h2 id="instructor-notes"><a class="no-underline" href="#instructor-notes">Instructor Notes</a></h2>
+<ul>
+<li>Allow about 60 minutes (an estimate, not yet timed with a class). One year takes about two seconds to make.</li>
+<li>Collect the numbers of step 2 first. In step 7 let each group take its own seeds, and put all results on one board. The class then has the average that no group has alone.</li>
+<li>Step 6 is where students want to stop with "1.1". Let them, and then do step 7.</li>
+<li>Question 1: nowhere. The books show what happened, and a sale that didn't happen leaves no entry. <code>ORDER_LINES</code> has it.</li>
+</ul>
+<h2 id="next-gate"><a class="no-underline" href="#next-gate">Next Gate</a></h2>
+<p>The owner reviews the draft. Then a student who did not write it follows it on Windows. The steps were run on Linux only; the lab's tests passed on Windows too.</p>1f:["$","div",null,{"className":"min-w-0 flex-1","children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=faed743e72da","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/?v=faed743e72da","children":"Documentation"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs/labtalk/long-tom-creamery/how-much-should-we-make",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/labtalk/long-tom-creamery/how-much-should-we-make/?v=faed743e72da","children":"How Much Should We Make?"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"How Much Should We Make?"}],["$","p",null,{"className":"mt-2 text-muted","children":"A draft lesson on making too much, making too little, and luck."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit [&_pre_code]:whitespace-pre [&_pre_code]:bg-transparent [&_pre_code]:p-0 max-lg:prose-table:block max-lg:prose-table:overflow-x-auto","dangerouslySetInnerHTML":{"__html":"$20"},"children":null}]}],"$L21"]}]
+21:["$","div",null,{"className":"mt-10 flex flex-col gap-3 border-t border-border pt-6 text-sm md:flex-row md:items-center md:justify-between","children":[["$","div",null,{"children":null}],["$","div",null,{"children":null}]]}]
+1b:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]
+22:I[27201,["/_next/static/chunks/0t8bsvd_k58za.js","/_next/static/chunks/14mumt5_n0xhi.js"],"IconMark"]
+18:null
+1d:[["$","title","0",{"children":"How Much Should We Make? — x64base"}],["$","meta","1",{"name":"description","content":"A draft lesson on making too much, making too little, and luck."}],["$","link","2",{"rel":"canonical","href":"https://x64base.com/docs/labtalk/long-tom-creamery/how-much-should-we-make/"}],["$","meta","3",{"property":"og:title","content":"How Much Should We Make?"}],["$","meta","4",{"property":"og:description","content":"A draft lesson on making too much, making too little, and luck."}],["$","meta","5",{"property":"og:url","content":"https://x64base.com/docs/labtalk/long-tom-creamery/how-much-should-we-make/"}],["$","meta","6",{"property":"og:image","content":"https://x64base.com/og.svg"}],["$","meta","7",{"property":"og:image:width","content":"1200"}],["$","meta","8",{"property":"og:image:height","content":"630"}],["$","meta","9",{"property":"og:image:alt","content":"x64base"}],["$","meta","10",{"name":"twitter:card","content":"summary_large_image"}],["$","meta","11",{"name":"twitter:title","content":"How Much Should We Make?"}],["$","meta","12",{"name":"twitter:description","content":"A draft lesson on making too much, making too little, and luck."}],["$","meta","13",{"name":"twitter:image","content":"https://x64base.com/og.svg"}],["$","link","14",{"rel":"shortcut icon","href":"/images/brand/x64base-smiling-database-site-icon.jpg"}],["$","link","15",{"rel":"icon","href":"/images/brand/x64base-smiling-database-site-icon.jpg","type":"image/jpeg"}],["$","link","16",{"rel":"apple-touch-icon","href":"/images/brand/x64base-smiling-database-site-icon.jpg"}],["$","$L22","17",{}]]
