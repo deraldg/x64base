@@ -19,6 +19,7 @@ Current seed lessons:
 - `agency_who_may_act_v0.md`
 - `did_it_arrive_v0.md`
 - `the_card_that_came_back_v0.md`: forms, punch cards and a pay run, the first link of the storyboard's chain through history
+- `follow_the_ring_v0.md`: the same pay run as a CODASYL network, the second link
 - `three_things_called_a_set_v0.md`
 - `what_do_we_pay_the_farmers_v0.md`
 - `what_does_whey_cost_v0.md`

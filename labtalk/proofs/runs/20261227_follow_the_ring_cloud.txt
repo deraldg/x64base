@@ -1,0 +1,177 @@
+The lesson Follow the Ring, every command in it.
+Linux cloud container, Python 3.13.18, cobc (GnuCOBOL) 3.1.2.0, 2026-12-27 UTC, engine built from branch claude/codasyl-pay-link (development e7c968f plus this change). Run by Claude (Anthropic, member.ai.claude).
+Start-up lines and a compiler warning about _FORTIFY_SOURCE are left out; the clone's folder is shown as <project>.
+
+$ python deck.py new
+11 cards and a control card are in <project>/dottalkpp/data/projects/cobol/data/pay_cards.dat
+return code 0
+
+$ python deck.py rekey 3 AMOUNT 0009000
+card 3 AMOUNT: was 00090O0, now 0009000
+return code 0
+
+$ python deck.py rekey 5 NUMBER 100482
+card 5 NUMBER: was 100428, now 100482
+return code 0
+
+$ python deck.py rekey 7 DATE 830213
+card 7 DATE: was 830231, now 830213
+return code 0
+
+$ python deck.py rekey 8 AMOUNT 0007500
+card 8 AMOUNT: was 0075000, now 0007500
+return code 0
+
+$ python deck.py pull 11
+pulled the card for form 00021 line 2; 10 cards left
+return code 0
+
+. COBOL TEST pay_cards.cob
+. COBOL BUILD: <project>/dottalkpp/data/projects/cobol/src/pay_cards.cob
+COBOL BUILD: created <project>/dottalkpp/data/projects/cobol/bin/pay_cards
+PAY RUN   (SIMULATION, MADE-UP SOLDIERS)
+CARD    1  FORM 00021 LINE 1  ADDHSG ALDER  PAY    612.00  NOW    737.00
+CARD    2  FORM 00021 LINE 2  DEDBND BIRCH  PAY    684.50  NOW    659.50
+CARD    3  FORM 00021 LINE 3  ADDFOD DOUGL  PAY    749.00  NOW    839.00
+CARD    4  FORM 00021 LINE 4  DEDFAM LAURE  PAY    612.00  NOW    562.00
+CARD    5  FORM 00022 LINE 1  ADDHSG CEDAR  PAY    684.50  NOW    824.50
+CARD    6  FORM 00022 LINE 2  DEDBND SPRUC  PAY    913.00  NOW    863.00
+CARD    7  FORM 00022 LINE 3  ADDHSG HAZEL  PAY    749.00  NOW    879.00
+CARD    8  FORM 00022 LINE 4  ADDFOD JUNIP  PAY    821.00  NOW    896.00
+CARD    9  FORM 00023 LINE 1  DEDFAM ALDER  PAY    737.00  NOW    637.00
+CARD   10  FORM 00023 LINE 2  ADDTRV SPRUC  PAY    863.00  NOW  1,023.00
+
+CARDS READ         10
+CARDS ACCEPTED     10
+CARDS REJECTED      0
+LINES ON FORMS     10
+TOTAL OF FORMS         945.00
+TOTAL OF CARDS         945.00
+DIFFERENCE               0.00
+BATCH IN BALANCE: PAY IT
+HANDED ON: pay_soldiers.csv AND pay_changes.csv
+COBOL RUN: exit code 0
+
+. DOTSCRIPT <project>/labtalk/labs/follow_the_ring/pay_sets.dts
+. DOTSCRIPT: running <project>/labtalk/labs/follow_the_ring/pay_sets.dts
+SETPATH: DBF = <project>/dottalkpp/data/tmp/pay_history
+Selected area 1.
+Current area: 1
+Created <project>/dottalkpp/data/tmp/pay_history/SOLDIERS.dbf [MSDOS/DBASE]
+Opened <project>/dottalkpp/data/tmp/pay_history/SOLDIERS.dbf with 0 records.
+Imported 8 records from <project>/dottalkpp/data/projects/cobol/data/pay_soldiers.csv
+Selected area 2.
+Current area: 2
+Created <project>/dottalkpp/data/tmp/pay_history/CHANGES.dbf [MSDOS/DBASE]
+Opened <project>/dottalkpp/data/tmp/pay_history/CHANGES.dbf with 0 records.
+Imported 10 records from <project>/dottalkpp/data/projects/cobol/data/pay_changes.csv
+Selected area 3.
+Current area: 3
+Created <project>/dottalkpp/data/tmp/pay_history/FORMS.dbf [MSDOS/DBASE]
+Opened <project>/dottalkpp/data/tmp/pay_history/FORMS.dbf with 0 records.
+Imported 3 records from <project>/dottalkpp/data/projects/cobol/data/pay_forms.csv
+CODASYL LOAD: world PAY loaded (2 set(s)).
+Note: this installs the teaching set map only.
+      Open the workspace/tables separately if not already open.
+CODASYL SETS (PAY)
+  SOLDIER_CHANGES  OWNER=SOLDIERS  MEMBER=CHANGES  KEY=NUMBER=NUMBER
+  FORM_CHANGES  OWNER=FORMS  MEMBER=CHANGES  KEY=FORM=FORM
+
+. CODASYL FIND OWNER SOLDIER_CHANGES 100608
+. CODASYL FIND OWNER: set=SOLDIER_CHANGES owner=SOLDIERS recno=6 key=100608
+
+. CODASYL WALK
+. SET: SOLDIER_CHANGES
+  OWNER : SOLDIERS recno 6  key=100608
+  RING
+    1 -> CHANGES recno 6  FORM=00022  LINE=2  INSTR=DEDBND  STARTS=19830401  AMOUNT=50.00
+    2 -> CHANGES recno 10  FORM=00023  LINE=2  INSTR=ADDTRV  STARTS=19830315  AMOUNT=160.00
+    -> (back to first)
+
+. CODASYL GET FIRST
+. CODASYL GET: set=SOLDIER_CHANGES owner=SOLDIERS#6 member=CHANGES recno=6 position=1 of 2
+
+. CODASYL GET NEXT
+. CODASYL GET: set=SOLDIER_CHANGES owner=SOLDIERS#6 member=CHANGES recno=10 position=2 of 2
+
+. CODASYL GET NEXT
+. CODASYL GET: set=SOLDIER_CHANGES owner=SOLDIERS#6 member=CHANGES recno=6 position=1 of 2
+
+. CODASYL FIND OWNER FORM_CHANGES 00023
+. CODASYL FIND OWNER: set=FORM_CHANGES owner=FORMS recno=3 key=00023
+
+. CODASYL WALK
+. SET: FORM_CHANGES
+  OWNER : FORMS recno 3  key=00023
+  RING
+    1 -> CHANGES recno 9  LINE=1  NUMBER=100417  INSTR=DEDFAM  STARTS=19830401  AMOUNT=100.00
+    2 -> CHANGES recno 10  LINE=2  NUMBER=100608  INSTR=ADDTRV  STARTS=19830315  AMOUNT=160.00
+    -> (back to first)
+
+. CODASYL FIND OWNER SOLDIER_CHANGES 100417
+. CODASYL FIND OWNER: set=SOLDIER_CHANGES owner=SOLDIERS recno=1 key=100417
+
+. CODASYL WALK
+. SET: SOLDIER_CHANGES
+  OWNER : SOLDIERS recno 1  key=100417
+  RING
+    1 -> CHANGES recno 1  FORM=00021  LINE=1  INSTR=ADDHSG  STARTS=19830301  AMOUNT=125.00
+    2 -> CHANGES recno 9  FORM=00023  LINE=1  INSTR=DEDFAM  STARTS=19830401  AMOUNT=100.00
+    -> (back to first)
+
+. CODASYL FIND OWNER SOLDIER_CHANGES 999999
+. CODASYL FIND OWNER: no owner found for value '999999'.
+
+. CODASYL WALK
+. SET: SOLDIER_CHANGES
+  OWNER : SOLDIERS recno 1  key=100417
+  RING
+    1 -> CHANGES recno 1  FORM=00021  LINE=1  INSTR=ADDHSG  STARTS=19830301  AMOUNT=125.00
+    2 -> CHANGES recno 9  FORM=00023  LINE=1  INSTR=DEDFAM  STARTS=19830401  AMOUNT=100.00
+    -> (back to first)
+
+. SQLSEL SELECT SUM(AMOUNT) AS HOUSING FROM CHANGES WHERE INSTR = 'ADDHSG'
+. SQLSEL: aggregation produced 1 group row(s) from 3 source row(s).
+HOUSING
+395.00
+1 row(s) selected.
+
+. SQLSEL SELECT f.FORM, f.LINES, f.TOTAL, COUNT(*) AS CARDS, SUM(c.AMOUNT) AS ADDED FROM FORMS f JOIN CHANGES c ON c.FORM = f.FORM GROUP BY f.FORM, f.LINES, f.TOTAL ORDER BY f.FORM
+. SQLSEL: INNER JOIN read transaction -- table fence (CHANGES -> FORMS).
+SQLSEL: INNER JOIN access path -- nested-loop scan (outer=3 row(s), inner=10 row(s)).
+SQLSEL: INNER JOIN inner rows read once (10 row(s)); scan offered only the ON-key bucket (10 candidate(s) over 3 outer row(s)).
+SQLSEL: aggregate ORDER BY f.FORM ASC -- materialized sort over 3 group(s).
+SQLSEL: aggregation produced 3 group row(s) from 10 source row(s).
+f.FORM | f.LINES | f.TOTAL | CARDS | ADDED
+00021 | 4 | 290.00 | 4 | 290.00
+00022 | 4 | 395.00 | 4 | 395.00
+00023 | 2 | 260.00 | 2 | 260.00
+3 row(s) selected.
+
+. CODASYL LOAD MCC
+. CODASYL LOAD: world MCC loaded (7 set(s)).
+Note: this installs the teaching set map only.
+      Open the workspace/tables separately if not already open.
+
+. CODASYL SETS
+. CODASYL SETS (MCC)
+  MAJOR_STUDENTS  OWNER=MAJORS  MEMBER=STUDENTS  KEY=MAJOR=MAJOR
+  STUD_ENROLL  OWNER=STUDENTS  MEMBER=ENROLL  KEY=SID=SID
+  CLASS_ENROLL  OWNER=CLASSES  MEMBER=ENROLL  KEY=CLS_ID=CLS_ID
+  CLASS_TASSIGN  OWNER=CLASSES  MEMBER=TASSIGN  KEY=CLS_ID=CLS_ID
+  TEACH_TASSIGN  OWNER=TEACHERS  MEMBER=TASSIGN  KEY=TID=TID
+  DEPT_COURSE  OWNER=DEPT  MEMBER=COURSES  KEY=DEPT_ID=DEPT_ID
+  BUILDING_ROOM  OWNER=BUILDING  MEMBER=ROOMS  KEY=BLDG=BLDG
+return code 0
+
+$ python -m unittest discover -s labtalk/labs/follow_the_ring -p "test_*.py" -v
+test_a_failed_find_leaves_the_old_owner_current (test_the_ring.ThePayWorld.test_a_failed_find_leaves_the_old_owner_current) ... ok
+test_every_ring_holds_its_changes_and_no_others (test_the_ring.ThePayWorld.test_every_ring_holds_its_changes_and_no_others) ... ok
+test_the_ring_comes_back_to_its_first_member (test_the_ring.ThePayWorld.test_the_ring_comes_back_to_its_first_member) ... ok
+test_an_owner_is_one_record_in_every_college_set (test_the_ring.TheSets.test_an_owner_is_one_record_in_every_college_set) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.126s
+
+OK
+return code 0

@@ -1,0 +1,22 @@
+* pay_sets.dts -- the lesson Follow the Ring.
+* The balanced pay run of The Card That Came Back becomes a CODASYL world
+* of two sets: a soldier owns pay changes, and a paper form owns them too.
+* Run it from DotTalk++, after BATCH IN BALANCE: PAY IT:
+*     DOTSCRIPT <the full path of this file>
+* The tables are made new each time in dottalkpp/data/tmp/pay_history,
+* a folder that deck.py new makes and git ignores. Nothing else is written.
+
+SETPATH DBF &_DATA/tmp/pay_history
+
+SELECT 1
+CREATE DBASE SOLDIERS (NUMBER C(6), NAME C(20), OLD_PAY N(9,2), NEW_PAY N(9,2))
+IMPORT &_DATA/projects/cobol/data/pay_soldiers.csv
+SELECT 2
+CREATE DBASE CHANGES (FORM C(5), LINE C(1), NUMBER C(6), INSTR C(6), STARTS D, AMOUNT N(9,2))
+IMPORT &_DATA/projects/cobol/data/pay_changes.csv
+SELECT 3
+CREATE DBASE FORMS (FORM C(5), LINES N(2,0), TOTAL N(9,2))
+IMPORT &_DATA/projects/cobol/data/pay_forms.csv
+
+CODASYL LOAD PAY
+CODASYL SETS

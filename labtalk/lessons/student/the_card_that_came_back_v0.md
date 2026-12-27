@@ -195,6 +195,9 @@ building, from paper to the cloud. Each stop takes the last one's data and hands
 | the layout, in the program | the field names, in the table itself | the next program needs no copy of the layout |
 | form and line, columns 75 to 80 | `FORM`, `LINE` | nothing: they are the thread back to the paper |
 
+The network database came between the two: the lesson [Follow the Ring](follow_the_ring_v0.md) puts
+this same pay run into one.
+
 A batch that is held hands on no rows. An error that crosses is harder to find at every later stop.
 
 ## Questions

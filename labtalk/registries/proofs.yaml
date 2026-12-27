@@ -1639,6 +1639,26 @@ proofs:
     (remove the new file, put dark first, drop the ignore rule) and each verdict flips. NOT covered: Windows,
     the question that asks an AI assistant, and whether anyone learns from it. Written and run by Claude
     (Anthropic, member.ai.claude).'
+- id: proof.lesson.follow_the_ring
+  label: The balanced pay run becomes two CODASYL sets, and every ring holds the lines of the paper forms
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261227_follow_the_ring_cloud.txt
+  item_id: src/cli/cmd_codasyl.cpp
+  return_code: 0
+  related:
+  - labtalk/labs/follow_the_ring/pay_sets.dts
+  - labtalk/labs/follow_the_ring/test_the_ring.py
+  - labtalk/lessons/student/follow_the_ring_v0.md
+  notes: 'Linux cloud container, 2026-12-27 UTC, GnuCOBOL 3.1.2, engine built from this branch: every
+    command in the lesson, and 4 of 4 tests. The tests compare all 8 soldier rings and all 3 form rings
+    with the paper forms, and check in the college tables, read without DotTalk++, that the owner of a
+    set is one record. Against the command as it was, the same tests failed for exactly the four college
+    sets that had owner and member swapped (ENROLL_CLASS, TASSIGN_TEACH, COURSE_DEPT, ROOM_BUILDING).
+    It would be false if a ring missed a line, held one of another soldier, or did not return to its first
+    member. LIMIT: the command simulates sets over tables; no pointers are stored. CLASSES repeats its
+    key in the frozen college tables (known), so its two sets are checked against that count only. NOT
+    covered: Windows, the FACTORY world, which has no tables, and whether anyone learns from the lesson.
+    Programs, tests and runs by Claude (Anthropic, member.ai.claude).'
 - id: proof.lesson.how_much_should_we_make
   label: Keeping 1.25 usual weeks of yogurt earned about twice as much as the creamery's rule of one week,
     on average over 12 years

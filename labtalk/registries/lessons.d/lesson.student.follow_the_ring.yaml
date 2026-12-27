@@ -1,0 +1,33 @@
+id: lesson.student.follow_the_ring
+title: Follow the Ring
+kind: lesson
+lane: student
+status: draft
+audience:
+- student
+- self-learner
+- instructor
+path: lessons/student/follow_the_ring_v0.md
+website_path: /docs/labtalk/student-lessons
+concepts:
+- concept.database.network
+- concept.database.record
+- concept.case.history
+commands:
+- CODASYL
+- COBOL
+- DOTSCRIPT
+- SQLSEL
+proofs:
+- proof.lesson.follow_the_ring
+related:
+- labs/follow_the_ring/pay_sets.dts
+- labs/follow_the_ring/test_the_ring.py
+- labs/the_card_that_came_back/deck.py
+- lessons/student/the_card_that_came_back_v0.md
+- lessons/student/three_things_called_a_set_v0.md
+- ../src/cli/cmd_codasyl.cpp
+- ../docs/cases/CASE_HIST_030_UNISYS_CODASYL_ALCOA.md
+credit: 'The storyboard and the chain through history: Derald. The CODASYL command was there before; the pay world, lesson, tests and source search: Claude (Anthropic, member.ai.claude).'
+proof_state: runtime_observed
+next_gate: Owner checks the history; then a student who did not write it follows it on Windows (run on Linux only, 2026-12-27).

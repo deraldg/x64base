@@ -73,6 +73,14 @@ def new_deck():
     return [control_card(), *cards.values(), cards[FED_TWICE]]
 
 
+def form_totals():
+    """What the clerk added up on each paper form, before anyone touched the keypunch. The lesson Follow the Ring uses it."""
+    amounts = {}
+    for f in FORMS:
+        amounts.setdefault(f[0], []).append(int(f[6]))
+    return ["FORM,LINES,TOTAL"] + [f"{form},{len(a)},{sum(a) / 100:.2f}" for form, a in amounts.items()]
+
+
 def holes(ch):
     """The rows punched for one character: a digit is one hole, a letter is a zone hole and a digit hole."""
     if ch == " ":
@@ -129,6 +137,7 @@ def main(args):
         case ["new"]:
             write(data, MASTER, [n + name.ljust(20) + pay for n, name, pay in SOLDIERS])
             write(data, CARDS, new_deck())
+            write(data, "pay_forms.csv", form_totals())
             (COBOL.parents[1] / "tmp/pay_history").mkdir(parents=True, exist_ok=True)  # pay_handover.dts makes its tables here
             print(f"{len(new_deck()) - 1} cards and a control card are in {data / CARDS}")
         case ["forms"]:
