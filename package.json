@@ -39,6 +39,7 @@
     "build:sites": "node scripts/build-sites-artifact.mjs",
     "publish:github-pages": "node scripts/publish-github-pages.mjs",
     "build:publish": "npm run build && node scripts/strip-local-only-output.mjs && node scripts/build-sites-dist.mjs",
+    "check:anchors": "node scripts/check-shared-anchors.mjs",
     "check:opacity": "node scripts/check-opacity-scale.mjs",
     "check:retirement": "node scripts/check-retirement-polarity.mjs",
     "check:retirement:selftest": "node scripts/check-retirement-polarity.mjs --selftest",

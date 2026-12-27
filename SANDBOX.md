@@ -39,3 +39,18 @@ a sample company's folder or `docs/labtalk/stem` place themselves.
 | `config/site-map.json` (`picture`) | Each door's picture, with its alt text and kind. The start of one picture list. |
 | `lib/diagram-frame.ts` | The one size rule for diagrams: label text never under 11 px; wider than the column, the diagram scrolls in its own white frame. Measured from each SVG at build. Applied on documentation and product pages. |
 | `app/globals.css` (`.diagram-frame`) | The frame. |
+
+## Rebuilt from the mission (third pass)
+
+The first doors were sorted by topic and counts. These follow what the site
+says it is for (`content/about/mission-vision.mdx`, `products/suite.mdx`,
+`docs/engine/pinocchio-benchmarks.mdx`, the storyboard): Start, Engine,
+DotTalk++, Suite, Proof, Campus, How it is built, Reference. Each door page
+quotes the site. The cover (`/sandbox/cover`) leads with the public identity,
+the three journeys, the storyboard, the suite and what has been measured.
+
+`npm run check:anchors` (after a build) checks every link to a heading on
+another site page or in the developer manual; with
+`--anchor-map <engine tree>/docs/manuals/anchors/manual_generation_anchor_map_v1.csv`
+it also checks every site page the manual cites. Both must stay at zero broken
+through every move or merge.
