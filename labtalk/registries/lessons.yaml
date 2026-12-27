@@ -1215,8 +1215,7 @@ lessons:
     client were there before; the lab, lesson, tests, source search and the finding: Claude (Anthropic,
     member.ai.claude).'
   proof_state: runtime_observed
-  next_gate: The fault of step 7 (OI-101) is repaired or accepted by the owner; then a student who did
-    not write it follows it on Windows (run on Linux only, 2026-12-27).
+  next_gate: A student who did not write it follows it on Windows (run on Linux only, 2026-12-27).
 - id: lesson.student.what_do_we_pay_the_farmers
   title: What Do We Pay the Farmers?
   kind: lesson

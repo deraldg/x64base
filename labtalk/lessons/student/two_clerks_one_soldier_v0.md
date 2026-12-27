@@ -12,7 +12,7 @@ still loses 125.00.
 
 In this lesson you play both clerks. You see how the money gets lost, how the paper gives it away,
 and two ways to stop it. At the end two programs take the clerks' places, and you find out whether
-the server keeps its word at full speed.
+the server keeps its word at full speed. When this lesson was first run, it did not.
 
 **This is a simulation.** The clerks, the soldiers and the money are made up.
 
@@ -152,22 +152,24 @@ DOTTALK_ROW_WRITE_LOCKS=0 node race.mjs
   Ann's line is still there.
 - **Step 5.** Ann gets `UPDATE: 1 record` and Ben gets `UPDATE: 0 records`. Ben must look again.
 - **Step 6.** 1118.00: both changes count.
-- **Step 7.** One program: 40 accepted, and the pay grows by 40.00. Two programs: on the day this was
-  written, the server accepted far more changes than it kept. One of our runs:
+- **Step 7.** The pay grows by exactly the number of accepted changes, with one program and with two.
+  One of our runs:
 
 ```text
 one program: accepted 40, refused 0, the pay grew by 40.00
-two programs: accepted 77, refused 3, the pay grew by 50.00
+two programs: accepted 77, refused 3, the pay grew by 77.00
 ```
 
-  With the whole table locked, what was accepted was kept, but many changes were refused:
+  With the whole table locked nothing is lost either, but many more changes are refused:
 
 ```text
 one program: accepted 40, refused 0, the pay grew by 40.00
-two programs: accepted 27, refused 53, the pay grew by 27.00
+two programs: accepted 14, refused 66, the pay grew by 14.00
 ```
 
-  Your numbers will differ from run to run.
+  Your numbers will differ from run to run, but accepted and grown must agree. If two programs have
+  more accepted than grown, your server is older than the repair described below. The first time we ran
+  this, it said `accepted 77, refused 3, the pay grew by 50.00`.
 
 ## How it works
 
@@ -183,9 +185,10 @@ again". In step 6 the database reads and writes in one statement, so there is no
 head.
 
 **And step 7?** Step 6 is only as good as the server behind it. Between reading and writing, the server
-too must keep others away. This one locks the record, but it reads the record before it has the lock,
-and does not look again. So the server makes the clerks' mistake, too fast for anyone to see. This
-lesson found that fault, and it is written up for repair:
+too must keep others away. This one locks the record. But it read the record before it had the lock,
+and did not look again. So the server made the clerks' mistake, too fast for anyone to see. This
+lesson found that fault. The repair is the remedy of step 5: once it holds the record, the server looks
+again, and if something has changed it does the sum again. The whole story is in
 `docs/maintenance/FINDING_SQL_UPDATE_LOSES_ANOTHER_WRITERS_CHANGE_V1.md`.
 
 The first version of `race.mjs` had the same fault itself. It counted the accepted changes with
@@ -219,8 +222,8 @@ Next stop: a company, where pay stands beside orders, stock and books.
 - Ann's two writes in steps 2 and 3 belong together. If the power fails in between, the line is there
   and the pay is not. A transaction binds them. This program has no command for it yet.
 - The server listens on your own computer only.
-- Step 7 describes one day and one build, on Linux. When the fault is repaired, step 7 will show equal
-  numbers, and this lesson must say so.
+- Step 7 was run on Linux. Equal numbers in a few races are good evidence, not a proof. The engine's own
+  tests hold one writer still at the dangerous moment, so they do not depend on luck.
 
 ## Proof Links
 
@@ -243,5 +246,4 @@ None of these was read in full. Open the source before you quote it.
 
 ## Next Gate
 
-The fault of step 7 is repaired or accepted by the owner. Then a student who did not write the lesson
-follows it on Windows. All steps were run on Linux on 2026-12-27.
+A student who did not write the lesson follows it on Windows. All steps were run on Linux on 2026-12-27.

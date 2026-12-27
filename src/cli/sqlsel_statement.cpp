@@ -14559,6 +14559,57 @@ bool materialize_dml_source(const TableRef& table,
     return ok;
 }
 
+// OI-101: with row locks an UPDATE or DELETE reads its rows BEFORE it holds
+// them, so another connection can commit in between, and the statement would
+// write values worked out from a row that is gone. Called once lock_dml_rows
+// holds the rows: reads the same records again and folds in this transaction's
+// staged rows. True when anything differs; `rows` then holds what stands now,
+// without the records deleted meanwhile, and the caller decides WHERE and the
+// values again. A record that matches only since then is not looked for: the
+// statement did not lock it. Under a table lock the first read still stands.
+bool reread_locked_rows(const TableRef& table, std::vector<dottalk::TupleRow>& rows) {
+    const SqlEnlistment* enlisted = enlistment_for(table.area);
+    if (!enlisted || !enlisted->shared || rows.empty()) return false;
+    const auto recno_of = [](const dottalk::TupleRow& row) {
+        return row.fragments.empty() ? std::uint64_t{0} : row.fragments.front().recno;
+    };
+    const auto columns = join_source_columns(table);
+    auto execution = dml_execution();
+    const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount());
+    std::unordered_set<std::uint64_t> wanted;
+    std::vector<dottalk::TupleRow> now;
+    now.reserve(rows.size());
+    {
+        SourceRowReader reader(execution, *table.area);
+        for (const auto& before : rows) {
+            const std::uint64_t recno = recno_of(before);
+            wanted.insert(recno);
+            if (recno < 1 || recno > count) continue;   // a staged insert: the overlay adds it
+            std::vector<std::string> values;
+            std::vector<bool> nulls;
+            if (!reader.read_at(recno, values, &nulls) || table.area->isDeleted()) continue;
+            dottalk::TupleRow row;
+            row.columns = columns;
+            row.values = std::move(values);
+            row.cell_kinds = kinds_from_nulls(nulls, row.values.size());
+            row.fragments = before.fragments;
+            now.push_back(std::move(row));
+        }
+    }
+    overlay_staged_rows(execution, table, columns, now);
+    now.erase(std::remove_if(now.begin(), now.end(),
+                             [&](const dottalk::TupleRow& row) { return wanted.count(recno_of(row)) == 0; }),
+              now.end());
+    const bool same = now.size() == rows.size() &&
+        std::equal(now.begin(), now.end(), rows.begin(),
+                   [&](const dottalk::TupleRow& a, const dottalk::TupleRow& b) {
+                       return recno_of(a) == recno_of(b) && a.values == b.values && a.cell_kinds == b.cell_kinds;
+                   });
+    if (same) return false;
+    rows = std::move(now);
+    return true;
+}
+
 std::vector<std::uint64_t> staged_recnos(const xbase::DbArea* area) {
     std::vector<std::uint64_t> out;
     const SqlEnlistment* enlisted = area ? enlistment_for(area) : nullptr;
@@ -14977,41 +15028,44 @@ bool execute_update_statement(const std::string& statement) {
     }
     dottalk::exprglue::TupleViewContext dml_view_ctx;   // PERF-1a
     std::vector<PendingDmlRow> changes;
-    for (const auto& row : rows) {
-        const std::uint64_t row_recno = row.fragments.empty() ? 0 : row.fragments.front().recno;
-        const auto verdict = filter.decided.count(row_recno) != 0
-            ? PredicateVerdict{PredicateState::True, {}}
-            : evaluate_tuple_predicate(predicate.program.get(), row, dml_view_ctx);
-        if (verdict.state == PredicateState::Error) {
-            error = verdict.error;
-            error_code = DiagnosticCode::Evaluation;
-            break;
-        }
-        if (verdict.state != PredicateState::True) continue;
-        PendingDmlRow change;
-        change.recno = row.fragments.empty() ? 0 : row.fragments.front().recno;
-        change.flags = dottalk::table::CHANGE_UPDATE;
-        for (const auto& plan : plans) {
-            std::string value;
-            bool is_null = false;
-            if (!evaluate_store_expression(
-                    plan.expression, row, *table.area, plan.field1, value, is_null,
-                    error, &error_code)) break;
-            if (is_null) {
-                // AIF-184 RD2: a NULL is asked as an empty value, the question
-                // REPLACE <field> WITH NULL asks, so REQUIRED refuses it.
-                if (!dottalk::constraints::validate_field_constraint_for_store(
-                        *table.area, plan.field1, std::string(), error)) {
-                    error_code = DiagnosticCode::ConstraintViolation;
-                    break;
-                }
-                change.nulls.insert(plan.field1);
+    const auto plan_changes = [&] {
+        for (const auto& row : rows) {
+            const std::uint64_t row_recno = row.fragments.empty() ? 0 : row.fragments.front().recno;
+            const auto verdict = filter.decided.count(row_recno) != 0
+                ? PredicateVerdict{PredicateState::True, {}}
+                : evaluate_tuple_predicate(predicate.program.get(), row, dml_view_ctx);
+            if (verdict.state == PredicateState::Error) {
+                error = verdict.error;
+                error_code = DiagnosticCode::Evaluation;
+                break;
             }
-            change.fields.push_back({plan.field1, std::move(value)});
+            if (verdict.state != PredicateState::True) continue;
+            PendingDmlRow change;
+            change.recno = row.fragments.empty() ? 0 : row.fragments.front().recno;
+            change.flags = dottalk::table::CHANGE_UPDATE;
+            for (const auto& plan : plans) {
+                std::string value;
+                bool is_null = false;
+                if (!evaluate_store_expression(
+                        plan.expression, row, *table.area, plan.field1, value, is_null,
+                        error, &error_code)) break;
+                if (is_null) {
+                    // AIF-184 RD2: a NULL is asked as an empty value, the question
+                    // REPLACE <field> WITH NULL asks, so REQUIRED refuses it.
+                    if (!dottalk::constraints::validate_field_constraint_for_store(
+                            *table.area, plan.field1, std::string(), error)) {
+                        error_code = DiagnosticCode::ConstraintViolation;
+                        break;
+                    }
+                    change.nulls.insert(plan.field1);
+                }
+                change.fields.push_back({plan.field1, std::move(value)});
+            }
+            if (!error.empty()) break;
+            changes.push_back(std::move(change));
         }
-        if (!error.empty()) break;
-        changes.push_back(std::move(change));
-    }
+    };
+    plan_changes();
     if (refuse_if_stopped("UPDATE", implicit_scope)) return true;   // DQ-0051
     if (!error.empty()) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
@@ -15021,6 +15075,17 @@ bool execute_update_statement(const std::string& statement) {
     if (!lock_dml_rows(*table.area, changes, error)) {   // DQ-0161, RL-1
         refuse_locked_statement("UPDATE", implicit_scope, error);
         return true;
+    }
+    if (reread_locked_rows(table, rows)) {   // OI-101
+        changes.clear();
+        filter.decided.clear();
+        plan_changes();
+        if (refuse_if_stopped("UPDATE", implicit_scope)) return true;
+        if (!error.empty()) {
+            if (implicit_scope) rollback_sql_transaction(error.c_str());
+            dml_error(error_code) << "SQLSEL: UPDATE refused -- " << error << ".\n";
+            return true;
+        }
     }
     // WM-10: memo texts become objects only now, after every value passed.
     if (!append_memo_objects(*table.area, changes, error, error_code)) {
@@ -15085,20 +15150,23 @@ bool execute_delete_statement(const std::string& statement) {
     }
     dottalk::exprglue::TupleViewContext dml_view_ctx;   // PERF-1a
     std::vector<PendingDmlRow> changes;
-    for (const auto& row : rows) {
-        const std::uint64_t row_recno = row.fragments.empty() ? 0 : row.fragments.front().recno;
-        const auto verdict = filter.decided.count(row_recno) != 0
-            ? PredicateVerdict{PredicateState::True, {}}
-            : evaluate_tuple_predicate(predicate.program.get(), row, dml_view_ctx);
-        if (verdict.state == PredicateState::Error) {
-            error = verdict.error;
-            error_code = DiagnosticCode::Evaluation;
-            break;
+    const auto plan_changes = [&] {
+        for (const auto& row : rows) {
+            const std::uint64_t row_recno = row.fragments.empty() ? 0 : row.fragments.front().recno;
+            const auto verdict = filter.decided.count(row_recno) != 0
+                ? PredicateVerdict{PredicateState::True, {}}
+                : evaluate_tuple_predicate(predicate.program.get(), row, dml_view_ctx);
+            if (verdict.state == PredicateState::Error) {
+                error = verdict.error;
+                error_code = DiagnosticCode::Evaluation;
+                break;
+            }
+            if (verdict.state != PredicateState::True) continue;
+            changes.push_back({row.fragments.empty() ? 0 : row.fragments.front().recno,
+                               dottalk::table::CHANGE_DELETE, {}});
         }
-        if (verdict.state != PredicateState::True) continue;
-        changes.push_back({row.fragments.empty() ? 0 : row.fragments.front().recno,
-                           dottalk::table::CHANGE_DELETE, {}});
-    }
+    };
+    plan_changes();
     if (refuse_if_stopped("DELETE", implicit_scope)) return true;   // DQ-0051
     if (!error.empty()) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
@@ -15108,6 +15176,17 @@ bool execute_delete_statement(const std::string& statement) {
     if (!lock_dml_rows(*table.area, changes, error)) {   // DQ-0161, RL-1
         refuse_locked_statement("DELETE", implicit_scope, error);
         return true;
+    }
+    if (reread_locked_rows(table, rows)) {   // OI-101
+        changes.clear();
+        filter.decided.clear();
+        plan_changes();
+        if (refuse_if_stopped("DELETE", implicit_scope)) return true;
+        if (!error.empty()) {
+            if (implicit_scope) rollback_sql_transaction(error.c_str());
+            dml_error(error_code) << "SQLSEL: DELETE refused -- " << error << ".\n";
+            return true;
+        }
     }
     bool undone = false;
     if (!stage_dml_rows(*table.area, changes, error, undone)) {
