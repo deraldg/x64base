@@ -39,6 +39,11 @@ Try some that are refused: a vat of plain before the day's milk is in, or five t
 The other forms are New order, Take payment, Expired tubs, Order supplies, Bill came, Pay a bill, Print invoice
 and Print vat sheet: 17 in all, in the menus Make, Stores and Buy.
 
+## See it on screen
+
+While you work, `../scripts/ltc_live.py` shows the creamery in your browser: the cold room, every batch, the stores, the
+money and the crew. A step you do here is on the page a few seconds later. The page only looks.
+
 ## Lists and reports
 
 | Page | What is there |

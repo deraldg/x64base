@@ -1383,6 +1383,32 @@ The referee gets the same questions, so a question that is wrong is wrong on bot
 
 **Credit.** Derald: the question, and the rule. Claude (Anthropic): the code.
 
+## 51. The creamery's screens go live, and on into 2026 (2026-12-27)
+
+**Asked.** Section 50 left two things open: screens that show the work done in the app, and a page that asks the tables while you look. Derald: "extras accepted".
+
+**What changed.** `ltc_live.py` starts a page on this computer, http://127.0.0.1:3040, with the same five screens. It reads the app's own copy of the tables. A step done in the app is on the page a few seconds later, and the page stays on the screen and the day you were looking at.
+The day dial goes on past December 31, 2025, to the last day that has work. The saved page of 2025 shows what it showed before.
+
+**Decided, and why.** Claude decided these.
+
+- *One thing for both.* The app's tables already hold 2025 and the work after it, so a page that reads them live also shows 2026.
+- *A small server in plain Python, and not the house app's web page.* `gui/web` needs Node.js and the SQL server, and draws lists and forms from tables. This page draws the company. The part any company can use is in the kit, `live.py`.
+- *It asks again only when a table file changed,* and then all of the page's questions in about 3 seconds. An answer is thrown away if a table changed while it was read, so nobody sees half a step.
+- *It can only look.* No address changes anything, only this computer can open it, and pay is refused by name.
+- *No referee while it runs.* The app's copy has no SQLite file. The test does that job: it does the same steps to the app's tables and to a SQLite copy of the year, and compares the page's data after each.
+- *What the app does not book is said on the page.* It has no pay, rent or power, so the profit of 2026 looks far too good. It has no time cards either, so the crew's hours are those on vat sheets.
+
+**What went wrong.** The first version hid yogurt past its last good day, which in 2025 is thrown out by itself. In the app somebody has to press the button, so the Today screen now says which batches must go.
+The names of the shelves in the cold room stood behind the stacks and were hard to read, in 2025 too. They now stand in front.
+
+**Tested (Linux, Chromium).** `ltc_live_test.py`: 23 of 23. Before any work, the live page has the same data as the saved one. After each of seven pieces of work, from the lab's answer to what is thrown out on January 20, x64base and SQLite give the same.
+855 views of the saved page (seven screens, every third day) are as before but for the shelf names. In the browser, the page took a new pickup of milk by itself and kept its screen and its day, and said so when the server stopped. The boats' `--check` is up to date. **Not run on Windows.**
+
+**Left open.** The boats' page still ends on December 31. The live page follows one app on one computer.
+
+**Credit.** Derald: the go for both. Claude (Anthropic): the idea, the code and the test.
+
 ## Next
 
 All steps of the plan are in the data now. The boats' loop and app still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and

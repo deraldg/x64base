@@ -33,6 +33,7 @@ KINDS = {"OPENING": "start", "BOUGHT": "in", "BUILT": "in", "USED": "used", "SHI
 
 def year_data(source):
     y = kit.Year(source, LINES)
+    y.go_on(("ENTRIES", "DAY"), ("ORDERS", "DAY"), ("TESTS", "ANSWERED"))
     day, rows = y.day, y.rows
     marks = ", ".join(f"'{p}'" for p in TRACED)
     bill_of = {r["BATCH"]: r["NAME"] for r in rows("SELECT m.BATCH, s.NAME FROM MOVES AS m JOIN PURCHASES AS p ON p.PURCHASE = m.PURCHASE JOIN SUPPLIERS AS s ON s.SUPPLIER = p.SUPPLIER WHERE m.KIND = 'BOUGHT' AND m.BATCH IS NOT NULL")}
