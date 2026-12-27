@@ -687,6 +687,18 @@ def task_runner(p: dict) -> str | None:
     return r[5:] if r.startswith("task:") else None
 
 
+METRIC_MAX = 999_999_999.99  # SYSPASSRUN.METRIC is N(12,2)
+
+
+def task_metric(res: int) -> str:
+    """A task exit code as METRIC, or -1.00 when it does not fit the column.
+
+    Task Scheduler reports a refused start as 0x800710E0 (2147946720). On 2026-12-26 that
+    one value made the engine refuse the whole IMPORT, so none of that day's runs were
+    recorded. SUMMARY always carries the full code."""
+    return f"{res:.2f}" if abs(res) <= METRIC_MAX else "-1.00"
+
+
 def mirror_task_runs(seen: dict, runs: list[dict], catalog: list[dict]) -> list[dict]:
     """One SYSPASSRUN row per watched job run not yet recorded, from what PASS.WATCH queried.
 
@@ -711,6 +723,8 @@ def mirror_task_runs(seen: dict, runs: list[dict], catalog: list[dict]) -> list[
         codes = {int(c) for c in w.get("OK_CODES", "0").split(";") if c.strip()}
         verdict = "OK" if res == 0 else ("REVIEW" if res in codes else "FAIL")
         summary = f"recorded from Task Scheduler: {w['TASK']} exited {res}"
+        if task_metric(res) == "-1.00":
+            summary += f" (0x{res & 0xFFFFFFFF:08X})"
         if w.get("LOG_GLOB") and verdict != "FAIL":
             status, path, _ = (seen.get("log_reader") or newest_log_status)(w["LOG_GLOB"], w["LOG_REGEX"])
             if status != w.get("LOG_OK"):
@@ -718,7 +732,7 @@ def mirror_task_runs(seen: dict, runs: list[dict], catalog: list[dict]) -> list[
             summary += f"; newest log {Path(path).name if path else '(none)'} status={status}"
         out.append({"RUN_ID": run_id, "PASS_ID": pid, "STARTED": tstamp(last), "ENDED": tstamp(last),
                     "HOST": host_name(), "RUN_BY": f"task:{w['TASK']}"[:40], "VERDICT": verdict,
-                    "N_FIND": "0", "METRIC": f"{res:.2f}", "DETAIL": "", "COMMIT": "", "SUMMARY": summary})
+                    "N_FIND": "0", "METRIC": task_metric(res), "DETAIL": "", "COMMIT": "", "SUMMARY": summary})
     return out
 
 
