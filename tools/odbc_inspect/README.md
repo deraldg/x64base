@@ -135,6 +135,8 @@ Probe groups added 2026-12-07: `fetchscroll.*` (SQLFetchScroll NEXT as DBeaver r
 | `OdbcProbe.cs` | raw ODBC 3 client over odbc32.dll (compiled at run time by Add-Type) |
 | `probes.psd1` | the probe matrix |
 | `fixture_gen.cpp` | writes the fixture tables through the engine (`odbc_inspect_fixture`) |
+| `Remove-OldInspectionRuns.ps1` | removes old run folders; called at the start of every run |
+| `Test-InspectionRunCleanup.ps1` | checks that cleanup on throwaway folders (ctest `odbc_inspection_cleanup`) |
 | `CMakeLists.txt` | separate build project and the `odbc_inspection_matrix` ctest |
 | `reports/` | dated reports; commit the ones that mark an ODBC-0xx step |
 | `Test-ExcelPowerQuery.ps1` | drives a hidden Excel through COM over the INSTALLED driver: a Power Query query, refresh, saved workbook (not part of the gate) |
@@ -145,5 +147,9 @@ Probe groups added 2026-12-07: `fetchscroll.*` (SQLFetchScroll NEXT as DBeaver r
 
 `build-odbc-inspect/inspection-work/run-<stamp>/` (fixtures, raw JSON, logs)
 and `build-odbc-inspect/ctest-work/`. Both are under the gitignored build
-directory; delete it to reclaim space. The volatile registry key is removed on
+directory. An lmdb run (`build-odbc-inspect-lmdb`) is about 1 GB, so each run
+first removes older ones: it keeps the newest two, itself included, and every
+run named under `docs/manuals` (owner ruling 2026-12-26 PT). `-KeepRuns 5` keeps
+more. Only runs with an `auto-cleanup.txt` file are removed: delete that file to
+keep a run. Runs made before this rule have none and stay until someone deletes them. The volatile registry key is removed on
 exit and cannot outlive the logon session.

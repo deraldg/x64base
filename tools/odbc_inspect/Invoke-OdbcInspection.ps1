@@ -49,7 +49,10 @@ param(
   # 2026-12-07: the Cascade ERP bundle whose dbf/*.dbf are copied into the run
   # (data\cascade) for the cascade.* probes, and whose SQLite carrier is their
   # row-count oracle. Missing bundle or python = those probes SKIP.
-  [string]$CascadeDir = ''
+  [string]$CascadeDir = '',
+  # How many run folders to keep, this one included; a run the manuals cite is
+  # kept as well (Remove-OldInspectionRuns.ps1).
+  [ValidateRange(1, 1000)][int]$KeepRuns = 2
 )
 $ErrorActionPreference = 'Stop'
 # AIF-203: Windows test that also works in Windows PowerShell 5.1 (no $IsWindows there).
@@ -100,6 +103,12 @@ function ShortHash([string]$p) { (Get-FileHash $p -Algorithm SHA256).Hash.Substr
 Say "ODBC inspection $stamp  label='$Label'"
 Say "  repo     $root"
 Say "  build    $BuildDir  (flavor $Flavor)"
+
+# ---- old runs --------------------------------------------------------------
+# First, so the space is free before this run needs it, and so a run that stops
+# early still cleans up. A problem here is a warning, never a failed gate.
+Set-Content -LiteralPath (Join-Path $run 'auto-cleanup.txt') -Value 'A later ODBC inspection removes this run folder. Delete this file to keep it.'
+& (Join-Path $here 'Remove-OldInspectionRuns.ps1') -WorkDir $WorkDir -Root $root -Keep $KeepRuns | ForEach-Object { Say "  $_" }
 
 # ---- build -----------------------------------------------------------------
 $build = @{ Ran = $false; Ok = $true; Seconds = 0 }
