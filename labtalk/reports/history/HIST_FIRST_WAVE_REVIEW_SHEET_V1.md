@@ -56,6 +56,10 @@ Your own history. The case says 1983 to 1985 and has the most to check.
    years before the owner's time. IBM has no source; the chat note calls it an
    inference itself. The same papers tell of JACS, a test from April or May 1979
    of typing pay changes at a terminal, which bears on question 5.
+   **Owner memory, 2026-12-27 (questions 2 and 5):** the first computer system the
+   owner saw was the travel reimbursement system, on Wang machines in a LAN.
+   Terminal entry of pay changes came later, "around 1986 I think". So travel and
+   pay may have been separate systems, and not one batch as the case says.
    **Question 1:** the owner says "I was in 1982"; the case says 1983 to 1985.
 10. Do you have any paper from that time (a manual, a blank form, a training
     certificate) we could cite?

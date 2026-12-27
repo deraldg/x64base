@@ -224,7 +224,9 @@ A batch that is held hands on no rows. An error that crosses is harder to find a
 
 - The real system had far more rules and codes than six, and a soldier's record was much longer.
 - In 1979 the Army began to test JACS, which let finance offices type pay changes at a terminal and
-  check them before sending [9]. An office in 1983 may have had cards, terminals or both.
+  check them before sending [9]. The owner remembers the terminals
+  arriving in the field around 1986, and before them a separate travel system on Wang computers in a
+  local network. Both are memories, and the dates are uncertain.
 - Your second run takes a second. For a finance office in 1978 a reject took days.
 - The machine code of the holes is the common one for capital letters and digits [7]. The layout
   of the columns is ours.
