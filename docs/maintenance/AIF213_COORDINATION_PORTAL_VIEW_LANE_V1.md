@@ -163,6 +163,10 @@ at the next reseed (`tools/tracking/reload_tracking_tables.dts`).
 
 ## 6. Not claimed
 
+(Steps C and D, built 2026-12-26 PT: `feed.coordination.*` in `portal_feeds.yaml`, and
+`tools/reports/coordination_view.py` at http://localhost:3000/AI/coordination. Step E is
+open. The rest of this section is as first written.)
+
 No view is built. No schema is changed. The `SYSTASK`-is-superseded reading
 from the first pass is **withdrawn pending re-measurement on the live view** --
 it was read off the 2026-12-19 artifact, and `/AI/`'s maintenance console still

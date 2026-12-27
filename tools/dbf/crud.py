@@ -438,7 +438,10 @@ def _read_dbf_pure(
     path: Path,
     include_deleted: bool = False,
     include_metadata: bool = False,
+    raw_fields: tuple = (),
 ) -> tuple:
+    """(field names, rows). Values are stripped text; fields named in `raw_fields` stay bytes,
+    for binary slots such as a DateTime or a memo id."""
     import struct
     b = Path(path).read_bytes()
     _nrec, hlen, rlen = struct.unpack_from("<IHH", b, 4)
@@ -465,7 +468,8 @@ def _read_dbf_pure(
         deleted = rec[0:1] == b"*"
         if not include_deleted and deleted:
             continue  # deleted tombstone
-        row = {n: rec[d:d + ln].decode("cp437", "replace").strip() for (n, d, ln) in fields}
+        row = {n: rec[d:d + ln] if n in raw_fields else rec[d:d + ln].decode("cp437", "replace").strip()
+               for (n, d, ln) in fields}
         if include_metadata:
             row["_deleted"] = deleted
             row["_recno"] = i + 1
