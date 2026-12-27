@@ -108,6 +108,19 @@ html.dark body {
   height: auto;
   margin: 0.25rem 0 1rem 1.5rem;
 }
+/* SelfDoc drawings: the same kind of frame the /schemas drawings have. The
+   background stays white in the dark theme because the arrows are dark grey. */
+.prose img[src^="/images/labtalk/selfdoc_"] {
+  display: block;
+  box-sizing: content-box;
+  max-width: calc(100% - 2rem - 2px);
+  height: auto;
+  margin: 1.5rem auto;
+  padding: 1rem;
+  background: rgb(255 255 255);
+  border: 1px solid rgb(var(--border));
+  border-radius: 0.5rem;
+}
 @media (max-width: 640px) {
   .prose img[title="Arctic fox mascot"] {
     float: none;
