@@ -808,7 +808,7 @@ else:
 portal_map="""<div class="note"><b>The portal front door, in order</b>
 <ol style="margin:7px 0 0">
 <li><code>AI_README.md</code> -- the one canonical entry point: Tier 1 seed first,
-then the newest closeout, optional <code>board.worklog</code> handoff, and current target.</li>
+then the newest closeout, optional <code>board.worklog</code> handoff, and the task you were given.</li>
 <li><code>docs/maintenance/AI_PORTAL_PROFESSIONAL_SYSTEM_MODEL_V1.md</code> --
 projects, AIF lanes, R rulings, PDLC/SDLC, runs, tasks, proofs, reports, schemas,
 feeds, and the publication boundary.</li>
@@ -1056,7 +1056,7 @@ if PUBLIC:
     idx_body = """
 <div class="card"><h3 style="margin-top:0"><a href="onboarding.html">AI onboarding -- start here</a></h3>
 <div class="dim small">For an AI, or a person, new to the project: where the source of truth is, the
-startup rules in full, the current target, and what to read in which order.
+startup rules in full, where the project is going, and what to read in which order.
 Answers: <i>how do I start, and what may I do?</i></div></div>
 """ + _idx_kpi + """
 <div class="card"><h3 style="margin-top:0"><a href="AI_PORTAL_REPORT.html">AI Portal -- Lanes, Runs and Proofs</a></h3>

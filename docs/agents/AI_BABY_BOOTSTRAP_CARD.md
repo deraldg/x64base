@@ -78,7 +78,7 @@ When mutation is authorized, keep the scope narrow and capture proof or closeout
 
 Read in this order:
 
-1. `docs/agents/CURRENT_TARGET.md`
+1. `AI_README.md`
 2. `DOTTALKPP_DOTSCRIPT_AND_DEV_HANDOFF_V1.md`
 3. `DOTTALKPP_MANUAL_ANCHOR_MAP_V1.md`
 4. `docs/contracts/README.md`
@@ -139,12 +139,7 @@ Avoid filler. Prefer practical forward progress.
 
 ## Current Priority Source
 
-The active target belongs in:
-
-```text
-docs/agents/CURRENT_TARGET.md
-```
-
-If that file is stale, say so and ask Derald for the current target before
-making project-changing edits.
+There is no single project-wide target. Your priority is what Derald asked you to
+do, or the lane you were assigned. With neither, ask Derald before making
+project-changing edits.
 

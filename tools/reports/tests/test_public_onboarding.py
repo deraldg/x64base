@@ -55,10 +55,13 @@ class PublicOnboardingTests(unittest.TestCase):
         sources = [(REPO / p).read_bytes().decode("utf-8-sig") for p in (page.SEED, page.LAWS)]
         self.assertEqual(printed, sources)
 
-    def test_target_is_the_one_the_file_declares(self):
-        heading, updated = page.current_target(REPO)
-        self.assertIn(html.escape(heading), self.body)
-        self.assertIn(updated, self.body)
+    def test_direction_is_the_one_the_front_door_states(self):
+        words, said_on = page.direction(REPO)
+        self.assertIn(html.escape(words), self.body)
+        self.assertIn(said_on, self.body)
+
+    def test_the_retired_target_page_is_not_offered(self):
+        self.assertNotIn("CURRENT_TARGET.md</code></a>", self.body)
 
     def test_published_text_passes_both_guards(self):
         for pattern, why in stage_public.LEAK_PATTERNS:

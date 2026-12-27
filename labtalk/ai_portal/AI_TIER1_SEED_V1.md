@@ -169,7 +169,7 @@ owns it.
 
 | You need | Go to | Health |
 | --- | --- | --- |
-| Current target | `docs/agents/CURRENT_TARGET.md` | hand-maintained; **has drifted twice**; check against HEAD |
+| What to work on | the owner's current request, or your assigned lane | no single target: several efforts run at once |
 | Open lanes and state | intake queue; `coordination/aif/*.claim` | ledger atomic; queue rows long |
 | What the assigned lane last did | Tier 0 generator `--lane AIF-NNN` | check artifact and run-record visibility |
 | Who is working now | `session_coordinator.py status` | **stale entries common** |
@@ -195,7 +195,7 @@ loads by trigger; step 0b of the front door is mandatory either way.
 
 1. Which tree are you in, on which branch, which tree may push to `main`, and
    which of the four unrelated histories does `main` belong to?
-2. What is the current declared target, and is it fresher or staler than HEAD?
+2. Who asked for your task, and what else is in flight that it could collide with?
 3. Name three things that are report-only unless the current task names them.
 4. What must you do before changing source, and what must you do after changing
    lane state?

@@ -44,7 +44,7 @@ name the branch/commit it used.
 
 ## 4. Test prompts (Preview)
 - "Using the GitHub action, list the 5 newest commits on `development`."
-- "Fetch `docs/agents/CURRENT_TARGET.md` from `development` and summarize the active objective."
+- "Fetch `labtalk/ai_portal/TIER0_STATE.md` from `development` and summarize what is in flight."
 - "What are the head SHAs of `main` and `development` right now?"
 - "List open pull requests against `main`." (only if PRs=read granted)
 

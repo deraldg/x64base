@@ -27,7 +27,7 @@ entire tree. Begin by reading these files in order:
 
 1. `docs/ai-friendly/AI_ASSIMILATION_BOOK_V1.md`
 2. `docs/agents/AI_BABY_BOOTSTRAP_CARD.md`
-3. `docs/agents/CURRENT_TARGET.md`
+3. `AI_README.md`
 4. `DOTTALKPP_DOTSCRIPT_AND_DEV_HANDOFF_V1.md`
 5. `docs/ai-friendly/AI_FRIENDLY_DASHBOARD_V1.md`
 6. `docs/contracts/README.md`
