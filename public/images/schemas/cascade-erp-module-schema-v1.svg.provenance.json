@@ -8,8 +8,8 @@
   "upstream_authority": "ccode:labtalk/diagrams/cascade_erp_module_schema_v1.mmd",
   "generator": "@mermaid-js/mermaid-cli@11.16.0",
   "generator_config": "diagrams/mermaid-config.json",
-  "source_sha256": "638a4ffec369e4427052dbbaa4f0c6bd2180d0475b5faeb8ed11607ab570eb86",
-  "output_sha256": "eb32e1ed534a799d046c38a94847a7468042e73033d3d90697db134babe5f921",
+  "source_sha256": "6ef4d3d08cde4c077bcd7fd4f3c1fbb234ad81cc16d07c74e193f56d1e9b2abd",
+  "output_sha256": "e381ed680210390b627c241e17b56ddeeaf3c129899caeeee86af54791fbde04",
   "truth_status": "source-derived",
   "review_status": "review-needed"
 }

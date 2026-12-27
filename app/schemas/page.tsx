@@ -171,13 +171,14 @@ export default function SchemasPage() {
             avoids turning a {relations}-edge schema into an unreadable wall of lines.
           </p>
         </div>
-        <a href="/images/schemas/cascade-erp-module-schema-v1.svg" className="block overflow-auto rounded-lg border border-border bg-card/30 p-3">
+        {/* The drawings sit on white in both themes: their arrows are dark grey. */}
+        <a href="/images/schemas/cascade-erp-module-schema-v1.svg" className="block overflow-auto rounded-lg border border-border bg-white p-3">
           <Image
             src="/images/schemas/cascade-erp-module-schema-v1.svg"
             alt="Cascade ERP tables grouped into finance, sales, procurement, inventory, manufacturing, quality, and people modules"
-            width={1800}
-            height={1100}
-            className="min-h-[520px] w-full min-w-[900px] object-contain"
+            width={1532}
+            height={1679}
+            className="mx-auto h-auto w-full min-w-[900px]"
           />
         </a>
       </section>
@@ -195,13 +196,13 @@ export default function SchemasPage() {
             view SQL.
           </p>
         </div>
-        <a href="/images/schemas/cascade-dual-carrier-schema-v1.svg" className="block overflow-auto rounded-lg border border-border bg-card/30 p-3">
+        <a href="/images/schemas/cascade-dual-carrier-schema-v1.svg" className="block overflow-auto rounded-lg border border-border bg-white p-3">
           <Image
             src="/images/schemas/cascade-dual-carrier-schema-v1.svg"
             alt="Read-only SQLite schema inspection flowing through the dual-carrier contract into x64base DBF projections and sidecars"
-            width={1600}
-            height={900}
-            className="min-h-[420px] w-full min-w-[760px] object-contain"
+            width={1005}
+            height={1345}
+            className="mx-auto h-auto w-full min-w-[640px] max-w-[720px]"
           />
         </a>
       </section>
@@ -341,13 +342,13 @@ export default function SchemasPage() {
         </div>
         {/* Restored under the catalog cards (owner 2026-12-19, DDECOLOGY-029:
           * "Put it back on /schemas"); markup as it stood before e9f8816d3. */}
-        <a href="/images/schemas/database-ecology-schema-catalog-v1.svg" className="block overflow-auto rounded-lg border border-border bg-card/30 p-3">
+        <a href="/images/schemas/database-ecology-schema-catalog-v1.svg" className="block overflow-auto rounded-lg border border-border bg-white p-3">
           <Image
             src="/images/schemas/database-ecology-schema-catalog-v1.svg"
             alt="Database schema catalog showing MCC, HELP, metadata, identity, AI-BBS, AI Portal, DataDict, documentation, locale, application, and fixture families"
-            width={1800}
-            height={1150}
-            className="min-h-[520px] w-full min-w-[900px] object-contain"
+            width={1416}
+            height={1402}
+            className="mx-auto h-auto w-full min-w-[900px]"
           />
         </a>
         <div className="rounded-lg border border-border bg-bg/30 p-5 text-sm leading-6 text-muted">

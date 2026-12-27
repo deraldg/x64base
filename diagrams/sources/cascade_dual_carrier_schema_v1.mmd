@@ -1,4 +1,8 @@
-flowchart LR
+---
+config:
+  layout: elk
+---
+flowchart TB
   SQLITE["SQLite 3 authority<br/>34 tables - 9 views - 330 rows"]
   RO["Read-only schema inspection<br/>tables - columns - indexes - foreign keys - view SQL"]
   CONTRACT["dual_schema_contract.json<br/>58 FK field edges<br/>types - defaults - constraints - relations"]
