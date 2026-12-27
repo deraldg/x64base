@@ -148,7 +148,7 @@ A company brings its own sheets, a place for every table, and its colors and let
 
 | File | What is in it |
 |---|---|
-| `screens.py` | Reads a year with days as numbers (shelf, purchases, books, Ergs, people without their pay), writes it as a script a page can open from disk, checks if it is out of date, and puts everything in one file to send |
+| `screens.py` | Reads a year from its x64base tables, with SQLite as the referee, days as numbers (shelf, purchases, books, Ergs, people without their pay), writes it as a script a page can open from disk, checks if it is out of date, and puts everything in one file to send |
 
 A company brings its own `screens/` folder: the page, its style and what it draws. The two companies' pages share an idea, a day dial that moves everything, but no code yet.
 

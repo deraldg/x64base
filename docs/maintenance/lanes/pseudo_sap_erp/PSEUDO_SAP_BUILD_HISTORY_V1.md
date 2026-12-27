@@ -1357,6 +1357,30 @@ Then Derald opened the year's 49 tables in DotTalk++ and asked where the whey we
 
 **Credit.** Derald: the Windows runs and the question about the data. Claude (Anthropic): the scripts and this record.
 
+## 50. The screens of both companies read x64base (2026-12-26)
+
+**Asked.** Derald asked where the live x64base tables behind the animation were. There were none: the screens were written from the year's SQLite file. The answer was "we dogfood our own system".
+
+**What changed.** `ltc_screens.py` and `orf_screens.py` now ask the company's x64base tables, in `y2025/dbf`, through the `dottalkpp` program. Each page says so, and says that it shows a saved copy, not a live link.
+
+**Decided, and why.** Claude decided these.
+
+- *x64base answers every question itself.* The house rule (`AIF112_OWNER_RULING_D1_D3_AND_DOGFOOD_DEFINITION_V1.md`, section 3.1) asks whose table is underneath. Copying the rows into SQLite and asking there would have missed the point.
+- *SQLite stays, as the referee.* It gets the same questions each time, and nothing is written unless every line of the page's data is the same. If one number differs, the program stops and shows both.
+- *One way of asking for both companies.* The boats' views in SQLite are gone. Plain questions replace them, and Python joins the rest.
+- *Pay is refused by name.* The program will not send a question about `PAYRATES` or `PAYLINES`.
+
+**What went wrong.** The first comparison failed for two reasons, and neither database was wrong. Three questions had no `ORDER BY`: SQLite answered in the order the rows were written, x64base in the order of the index.
+And whole numbers came as 4 from one and 4.0 from the other. Our questions had left both open.
+
+**Tested (Linux, Chromium).** The data is the same as before, value for value, but for the order of the Ergs, whole numbers written 756 instead of 756.0, and the new count of tables. The creamery: 27,553 rows of answers from 23 tables. The boats: 37,205 from 23.
+One number changed on purpose in a copy of the SQLite file stops the program and is named. All ten screens open at 1,440 and 390 pixels without errors. **Not run on Windows.**
+
+**Left open.** The page is still a saved copy. Showing the work done in the app needs a dial that runs into 2026; a page that asks the tables while you look needs a small web server. Neither is started.
+The referee gets the same questions, so a question that is wrong is wrong on both sides; the older checks against the books and the shelf are still made.
+
+**Credit.** Derald: the question, and the rule. Claude (Anthropic): the code.
+
 ## Next
 
 All steps of the plan are in the data now. The boats' loop and app still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and

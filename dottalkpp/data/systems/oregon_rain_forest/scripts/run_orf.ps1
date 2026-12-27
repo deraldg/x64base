@@ -20,7 +20,6 @@ Step 'generate' { & $py -I (Join-Path $PSScriptRoot 'generate_orf.py') --out $ou
 Step 'sqlite checks' { & $py -I (Join-Path $PSScriptRoot 'orf_checks.py') (Join-Path $out 'sqlite\s4style_erp.sqlite') }
 Step 'people and pay' { & $py -I (Join-Path $PSScriptRoot 'orf_payslip.py') check }
 Step 'books' { & $py -I (Join-Path $PSScriptRoot 'orf_books.py') --check }
-Step 'screens' { & $py -I (Join-Path $PSScriptRoot 'orf_screens.py') --check }
 Step 'app' { & $py -I (Join-Path $PSScriptRoot 'orf_app.py') --check }
 Step 'drawings' { & $py -I (Join-Path $PSScriptRoot 'orf_diagrams.py') --check }
 Step 'feeds' { & $py -I (Join-Path $PSScriptRoot 'orf_feeds.py') --root $out --rel $rel }
@@ -36,4 +35,5 @@ $bad = Select-String -Path $log -Pattern 'refus|error|fail' -SimpleMatch:$false 
 if ($bad) { Write-Host 'Build transcript lines to read:'; $bad | ForEach-Object { $_.Line } }
 Step 'oracle' { & $py -I (Join-Path $PSScriptRoot 'orf_oracle.py') }
 Step 'books oracle' { & $py -I (Join-Path $PSScriptRoot 'orf_books_oracle.py') }
+Step 'screens' { & $py -I (Join-Path $PSScriptRoot 'orf_screens.py') --check }   # reads the x64base tables just built
 if ($Record) { Step 'record' { & $py -I (Join-Path $PSScriptRoot 'orf_record.py') save } }
