@@ -161,6 +161,19 @@ jobs:
           }
       - name: Initialize current MSVC environment
         uses: ilammy/msvc-dev-cmd@v1
+      # The runner image brings its own vcpkg checkout, often weeks old, and an
+      # override in vcpkg.json can only name a version that checkout knows
+      # (libsodium 1.0.23 entered vcpkg on 2026-12-22). Update it first (2026-12-26).
+      - name: Update the runner's vcpkg
+        shell: pwsh
+        run: |
+          $v = $env:VCPKG_INSTALLATION_ROOT
+          git -c safe.directory=* -C $v fetch --quiet origin master
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg fetch failed in $v" }
+          git -c safe.directory=* -C $v checkout --quiet --force FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg checkout failed in $v" }
+          if ($IsWindows) { & "$v\bootstrap-vcpkg.bat" -disableMetrics } else { & "$v/bootstrap-vcpkg.sh" -disableMetrics }
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg bootstrap failed in $v" }
       - name: Configure
         run: cmake --preset core-vcpkg
       - name: Save vcpkg cache
@@ -238,6 +251,19 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build autoconf autoconf-archive automake libtool
+      # The runner image brings its own vcpkg checkout, often weeks old, and an
+      # override in vcpkg.json can only name a version that checkout knows
+      # (libsodium 1.0.23 entered vcpkg on 2026-12-22). Update it first (2026-12-26).
+      - name: Update the runner's vcpkg
+        shell: pwsh
+        run: |
+          $v = $env:VCPKG_INSTALLATION_ROOT
+          git -c safe.directory=* -C $v fetch --quiet origin master
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg fetch failed in $v" }
+          git -c safe.directory=* -C $v checkout --quiet --force FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg checkout failed in $v" }
+          if ($IsWindows) { & "$v\bootstrap-vcpkg.bat" -disableMetrics } else { & "$v/bootstrap-vcpkg.sh" -disableMetrics }
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg bootstrap failed in $v" }
       - name: Configure
         run: cmake --preset core-vcpkg
       - name: Save vcpkg cache
