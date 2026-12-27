@@ -203,7 +203,8 @@ way and meets the same rule.
 | the owner of a set, in the network | the soldier's number, the same value in two tables | the tie is a value again, and must be guarded |
 | the name on the card | only in SOLDIERS | stored once, but the double check is gone |
 
-Next stop: the SQL server, where many people use the same tables at the same time. The question "Why
+Next stop: the SQL server, where many people use the same tables at the same time, in
+[Two Clerks, One Soldier](two_clerks_one_soldier_v0.md). The question "Why
 is this soldier paid this much?" must get the same answer there.
 
 ## Questions

@@ -21,6 +21,7 @@ Current seed lessons:
 - `the_card_that_came_back_v0.md`: forms, punch cards and a pay run, the first link of the storyboard's chain through history
 - `follow_the_ring_v0.md`: the same pay run as a CODASYL network, the second link
 - `the_rules_move_in_v0.md`: the pay program's checks move into x64 tables, and one gets lost on the way
+- `two_clerks_one_soldier_v0.md`: two people change the same pay on the SQL server, and one change disappears
 - `three_things_called_a_set_v0.md`
 - `what_do_we_pay_the_farmers_v0.md`
 - `what_does_whey_cost_v0.md`
