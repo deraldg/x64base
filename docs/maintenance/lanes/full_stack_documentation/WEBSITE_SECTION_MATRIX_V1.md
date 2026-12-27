@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1442 (248 pages, 1194 sections).
+Rows: 1534 (257 pages, 1277 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 673 | 299 | 368 |
+| dynamic | 678 | 387 | 367 |
 
 ## Pages
 
@@ -135,6 +135,15 @@ Rows: 1442 (248 pages, 1194 sections).
 | [docs/labtalk/lessons](https://x64base.com/docs/labtalk/lessons/) | maintained | dynamic | manual | 5 | labtalk/lessons |
 | [docs/labtalk/lms-connectors](https://x64base.com/docs/labtalk/lms-connectors/) | maintained | dynamic | manual | 7 | docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; src/cli/cmd_moodle.cpp; src/cli/cmd_canvas.cpp; src/cli/cmd_m365.cpp; src/labtalk/lti |
 | [docs/labtalk/lms-integration-lane](https://x64base.com/docs/labtalk/lms-integration-lane/) | maintained | dynamic | manual | 9 | docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; labtalk/lms/README.md; labtalk/lms/contracts/lms_message_v1.schema.json; labtalk/lms/queue/outbox; labtalk/portal/labtalk_portal.py; labtalk/proofs/runs/20260710_180641_lms_pipe_status.txt; labtalk/registries/lms.yaml; src/labtalk/lms/cli.py; src/labtalk/lms/pipe.py |
+| [docs/labtalk/long-tom-creamery/books](https://x64base.com/docs/labtalk/long-tom-creamery/books/) | derived | dynamic | automatic | 9 | generator: site:scripts/sync-long-tom-creamery.mjs; dottalkpp/data/systems/long_tom_creamery/BOOKS.md |
+| [docs/labtalk/long-tom-creamery/guesses](https://x64base.com/docs/labtalk/long-tom-creamery/guesses/) | derived | dynamic | automatic | 7 | generator: site:scripts/sync-long-tom-creamery.mjs; dottalkpp/data/systems/long_tom_creamery/GUESSES.md |
+| [docs/labtalk/long-tom-creamery/how-much-should-we-make](https://x64base.com/docs/labtalk/long-tom-creamery/how-much-should-we-make/) | derived | dynamic | automatic | 14 | generator: site:scripts/sync-long-tom-creamery.mjs; labtalk/lessons/student/how_much_should_we_make_v0.md |
+| [docs/labtalk/long-tom-creamery/one-bad-tub](https://x64base.com/docs/labtalk/long-tom-creamery/one-bad-tub/) | derived | dynamic | automatic | 4 | generator: site:scripts/sync-long-tom-creamery.mjs; dottalkpp/data/systems/long_tom_creamery/RECALL.md |
+| [docs/labtalk/long-tom-creamery/people-and-pay](https://x64base.com/docs/labtalk/long-tom-creamery/people-and-pay/) | derived | dynamic | automatic | 4 | generator: site:scripts/sync-long-tom-creamery.mjs; dottalkpp/data/systems/long_tom_creamery/PEOPLE.md |
+| [docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers](https://x64base.com/docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers/) | derived | dynamic | automatic | 14 | generator: site:scripts/sync-long-tom-creamery.mjs; labtalk/lessons/student/what_do_we_pay_the_farmers_v0.md |
+| [docs/labtalk/long-tom-creamery/what-does-whey-cost](https://x64base.com/docs/labtalk/long-tom-creamery/what-does-whey-cost/) | derived | dynamic | automatic | 14 | generator: site:scripts/sync-long-tom-creamery.mjs; labtalk/lessons/student/what_does_whey_cost_v0.md |
+| [docs/labtalk/long-tom-creamery/who-got-the-bad-batch](https://x64base.com/docs/labtalk/long-tom-creamery/who-got-the-bad-batch/) | derived | dynamic | automatic | 14 | generator: site:scripts/sync-long-tom-creamery.mjs; labtalk/lessons/student/who_got_the_bad_batch_v0.md |
+| [docs/labtalk/long-tom-creamery](https://x64base.com/docs/labtalk/long-tom-creamery/) | maintained | dynamic | manual | 4 | dottalkpp/data/systems/long_tom_creamery/README.md |
 | [docs/labtalk/non-profit-guide](https://x64base.com/docs/labtalk/non-profit-guide/) | maintained | dynamic | manual | 4 | labtalk/LABTALK_X64BASE_PRESENTATION_PLAN_v0.md |
 | [docs/labtalk/oregon-rain-forest/books](https://x64base.com/docs/labtalk/oregon-rain-forest/books/) | derived | dynamic | automatic | 7 | generator: site:scripts/sync-oregon-rain-forest.mjs; dottalkpp/data/systems/oregon_rain_forest/BOOKS.md |
 | [docs/labtalk/oregon-rain-forest/build-boats-run-a-company](https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/) | derived | dynamic | automatic | 23 | generator: site:scripts/sync-oregon-rain-forest.mjs; labtalk/lessons/student/build_boats_run_a_company_v0.md |
@@ -196,7 +205,7 @@ Rows: 1442 (248 pages, 1194 sections).
 | [products/arctictalk](https://x64base.com/products/arctictalk/) | derived | dynamic | ai | 1 | docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md |
 | [products/dotscript](https://x64base.com/products/dotscript/) | derived | dynamic | ai | 4 | docs/manuals/developer/dev/dev-06-dotscript.md |
 | [products/dottalk](https://x64base.com/products/dottalk/) | derived | dynamic | ai | 5 | src/cli/shell_commands.cpp; docs/manuals/user/core-commands.md |
-| [products/labtalk](https://x64base.com/products/labtalk/) | derived | dynamic | ai | 14 | labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md |
+| [products/labtalk](https://x64base.com/products/labtalk/) | derived | dynamic | ai | 13 | labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md |
 | [products/memotalk](https://x64base.com/products/memotalk/) | derived | dynamic | ai | 6 | src/memo; include/dottalk/minidb.hpp; src/memo/memo_zoo.cpp |
 | [products/odbc](https://x64base.com/products/odbc/) | derived | dynamic | ai | 10 | contract: bindings/odbc/CMakeLists.txt, bindings/odbc/RELEASE_NOTES.md, docs/manuals/user/odbc.md |
 | [products/parallel-gui-tui](https://x64base.com/products/parallel-gui-tui/) | derived | dynamic | ai | 7 | docs/gui/GUI_TUI_STATUS_AND_BRANCH_STRATEGY_V1.md; docs/gui/WORKBENCH_STORY_V1.md; gui/uidef/WORKBENCH.md; src/cli/cmd_workbench.cpp; src/cli/app_gui.cpp |
@@ -1146,6 +1155,90 @@ inherited value is not repeated here.
 | [docs/labtalk/lms-integration-lane -- Filed Source Documents](https://x64base.com/docs/labtalk/lms-integration-lane/#filed-source-documents) |  |  |  |  |
 | [docs/labtalk/lms-integration-lane -- Moodle Credit and References](https://x64base.com/docs/labtalk/lms-integration-lane/#moodle-credit-and-references) |  |  |  |  |
 | [docs/labtalk/lms-integration-lane -- Gates Before Live Delivery](https://x64base.com/docs/labtalk/lms-integration-lane/#gates-before-live-delivery) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/books -- What the books say](https://x64base.com/docs/labtalk/long-tom-creamery/books/#what-the-books-say) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/books -- Did we make money? (profit and loss)](https://x64base.com/docs/labtalk/long-tom-creamery/books/#did-we-make-money-profit-and-loss) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/books -- What was wasted?](https://x64base.com/docs/labtalk/long-tom-creamery/books/#what-was-wasted) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/books -- What pays the rent?](https://x64base.com/docs/labtalk/long-tom-creamery/books/#what-pays-the-rent) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/books -- What does whey cost?](https://x64base.com/docs/labtalk/long-tom-creamery/books/#what-does-whey-cost) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/books -- What do we own, and whose is it? (balance sheet)](https://x64base.com/docs/labtalk/long-tom-creamery/books/#what-do-we-own-and-whose-is-it-balance-sheet) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/books -- Where did the cash go? (cash by month)](https://x64base.com/docs/labtalk/long-tom-creamery/books/#where-did-the-cash-go-cash-by-month) |  |  |  |  |
+| &nbsp;&nbsp;[docs/labtalk/long-tom-creamery/books -- From profit to cash](https://x64base.com/docs/labtalk/long-tom-creamery/books/#from-profit-to-cash) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/books -- Every account (trial balance)](https://x64base.com/docs/labtalk/long-tom-creamery/books/#every-account-trial-balance) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/guesses -- Milk](https://x64base.com/docs/labtalk/long-tom-creamery/guesses/#milk) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/guesses -- Making it](https://x64base.com/docs/labtalk/long-tom-creamery/guesses/#making-it) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/guesses -- What is wasted](https://x64base.com/docs/labtalk/long-tom-creamery/guesses/#what-is-wasted) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/guesses -- Selling it](https://x64base.com/docs/labtalk/long-tom-creamery/guesses/#selling-it) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/guesses -- Money](https://x64base.com/docs/labtalk/long-tom-creamery/guesses/#money) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/guesses -- Not guesses, but worth a look](https://x64base.com/docs/labtalk/long-tom-creamery/guesses/#not-guesses-but-worth-a-look) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/guesses -- Questions we could not answer](https://x64base.com/docs/labtalk/long-tom-creamery/guesses/#questions-we-could-not-answer) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/how-much-should-we-make -- Purpose](https://x64base.com/docs/labtalk/long-tom-creamery/how-much-should-we-make/#purpose) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/how-much-should-we-make -- Source story](https://x64base.com/docs/labtalk/long-tom-creamery/how-much-should-we-make/#source-story) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/how-much-should-we-make -- Concepts](https://x64base.com/docs/labtalk/long-tom-creamery/how-much-should-we-make/#concepts) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/how-much-should-we-make -- App, data and command](https://x64base.com/docs/labtalk/long-tom-creamery/how-much-should-we-make/#app-data-and-command) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/how-much-should-we-make -- Student Path](https://x64base.com/docs/labtalk/long-tom-creamery/how-much-should-we-make/#student-path) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/how-much-should-we-make -- Expected Observations](https://x64base.com/docs/labtalk/long-tom-creamery/how-much-should-we-make/#expected-observations) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/how-much-should-we-make -- What to take away](https://x64base.com/docs/labtalk/long-tom-creamery/how-much-should-we-make/#what-to-take-away) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/how-much-should-we-make -- Questions](https://x64base.com/docs/labtalk/long-tom-creamery/how-much-should-we-make/#questions) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/how-much-should-we-make -- Where the numbers come from](https://x64base.com/docs/labtalk/long-tom-creamery/how-much-should-we-make/#where-the-numbers-come-from) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/how-much-should-we-make -- Where the comparison stops](https://x64base.com/docs/labtalk/long-tom-creamery/how-much-should-we-make/#where-the-comparison-stops) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/how-much-should-we-make -- Proof Links](https://x64base.com/docs/labtalk/long-tom-creamery/how-much-should-we-make/#proof-links) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/how-much-should-we-make -- Credits](https://x64base.com/docs/labtalk/long-tom-creamery/how-much-should-we-make/#credits) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/how-much-should-we-make -- Instructor Notes](https://x64base.com/docs/labtalk/long-tom-creamery/how-much-should-we-make/#instructor-notes) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/how-much-should-we-make -- Next Gate](https://x64base.com/docs/labtalk/long-tom-creamery/how-much-should-we-make/#next-gate) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/one-bad-tub -- Back to the milk](https://x64base.com/docs/labtalk/long-tom-creamery/one-bad-tub/#back-to-the-milk) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/one-bad-tub -- Forward to the sister batches](https://x64base.com/docs/labtalk/long-tom-creamery/one-bad-tub/#forward-to-the-sister-batches) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/one-bad-tub -- Everyone to call](https://x64base.com/docs/labtalk/long-tom-creamery/one-bad-tub/#everyone-to-call) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/one-bad-tub -- Count it yourself](https://x64base.com/docs/labtalk/long-tom-creamery/one-bad-tub/#count-it-yourself) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/people-and-pay -- What the year says](https://x64base.com/docs/labtalk/long-tom-creamery/people-and-pay/#what-the-year-says) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/people-and-pay -- Who works here](https://x64base.com/docs/labtalk/long-tom-creamery/people-and-pay/#who-works-here) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/people-and-pay -- From an hour to the books](https://x64base.com/docs/labtalk/long-tom-creamery/people-and-pay/#from-an-hour-to-the-books) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/people-and-pay -- A pay slip](https://x64base.com/docs/labtalk/long-tom-creamery/people-and-pay/#a-pay-slip) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers -- Purpose](https://x64base.com/docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers/#purpose) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers -- Source story](https://x64base.com/docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers/#source-story) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers -- Concepts](https://x64base.com/docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers/#concepts) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers -- App, data and command](https://x64base.com/docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers/#app-data-and-command) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers -- Student Path](https://x64base.com/docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers/#student-path) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers -- Expected Observations](https://x64base.com/docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers/#expected-observations) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers -- What to take away](https://x64base.com/docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers/#what-to-take-away) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers -- Questions](https://x64base.com/docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers/#questions) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers -- Where the numbers come from](https://x64base.com/docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers/#where-the-numbers-come-from) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers -- Where the comparison stops](https://x64base.com/docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers/#where-the-comparison-stops) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers -- Proof Links](https://x64base.com/docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers/#proof-links) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers -- Credits](https://x64base.com/docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers/#credits) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers -- Instructor Notes](https://x64base.com/docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers/#instructor-notes) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers -- Next Gate](https://x64base.com/docs/labtalk/long-tom-creamery/what-do-we-pay-the-farmers/#next-gate) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-does-whey-cost -- Purpose](https://x64base.com/docs/labtalk/long-tom-creamery/what-does-whey-cost/#purpose) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-does-whey-cost -- Source story](https://x64base.com/docs/labtalk/long-tom-creamery/what-does-whey-cost/#source-story) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-does-whey-cost -- Concepts](https://x64base.com/docs/labtalk/long-tom-creamery/what-does-whey-cost/#concepts) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-does-whey-cost -- App, data and command](https://x64base.com/docs/labtalk/long-tom-creamery/what-does-whey-cost/#app-data-and-command) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-does-whey-cost -- Student Path](https://x64base.com/docs/labtalk/long-tom-creamery/what-does-whey-cost/#student-path) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-does-whey-cost -- Expected Observations](https://x64base.com/docs/labtalk/long-tom-creamery/what-does-whey-cost/#expected-observations) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-does-whey-cost -- What to take away](https://x64base.com/docs/labtalk/long-tom-creamery/what-does-whey-cost/#what-to-take-away) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-does-whey-cost -- Questions](https://x64base.com/docs/labtalk/long-tom-creamery/what-does-whey-cost/#questions) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-does-whey-cost -- Where the numbers come from](https://x64base.com/docs/labtalk/long-tom-creamery/what-does-whey-cost/#where-the-numbers-come-from) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-does-whey-cost -- Where the comparison stops](https://x64base.com/docs/labtalk/long-tom-creamery/what-does-whey-cost/#where-the-comparison-stops) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-does-whey-cost -- Proof Links](https://x64base.com/docs/labtalk/long-tom-creamery/what-does-whey-cost/#proof-links) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-does-whey-cost -- Credits](https://x64base.com/docs/labtalk/long-tom-creamery/what-does-whey-cost/#credits) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-does-whey-cost -- Instructor Notes](https://x64base.com/docs/labtalk/long-tom-creamery/what-does-whey-cost/#instructor-notes) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/what-does-whey-cost -- Next Gate](https://x64base.com/docs/labtalk/long-tom-creamery/what-does-whey-cost/#next-gate) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/who-got-the-bad-batch -- Purpose](https://x64base.com/docs/labtalk/long-tom-creamery/who-got-the-bad-batch/#purpose) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/who-got-the-bad-batch -- Source story](https://x64base.com/docs/labtalk/long-tom-creamery/who-got-the-bad-batch/#source-story) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/who-got-the-bad-batch -- Concepts](https://x64base.com/docs/labtalk/long-tom-creamery/who-got-the-bad-batch/#concepts) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/who-got-the-bad-batch -- App, data and command](https://x64base.com/docs/labtalk/long-tom-creamery/who-got-the-bad-batch/#app-data-and-command) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/who-got-the-bad-batch -- Student Path](https://x64base.com/docs/labtalk/long-tom-creamery/who-got-the-bad-batch/#student-path) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/who-got-the-bad-batch -- Expected Observations](https://x64base.com/docs/labtalk/long-tom-creamery/who-got-the-bad-batch/#expected-observations) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/who-got-the-bad-batch -- What to take away](https://x64base.com/docs/labtalk/long-tom-creamery/who-got-the-bad-batch/#what-to-take-away) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/who-got-the-bad-batch -- Questions](https://x64base.com/docs/labtalk/long-tom-creamery/who-got-the-bad-batch/#questions) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/who-got-the-bad-batch -- Where the numbers come from](https://x64base.com/docs/labtalk/long-tom-creamery/who-got-the-bad-batch/#where-the-numbers-come-from) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/who-got-the-bad-batch -- Where the comparison stops](https://x64base.com/docs/labtalk/long-tom-creamery/who-got-the-bad-batch/#where-the-comparison-stops) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/who-got-the-bad-batch -- Proof Links](https://x64base.com/docs/labtalk/long-tom-creamery/who-got-the-bad-batch/#proof-links) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/who-got-the-bad-batch -- Credits](https://x64base.com/docs/labtalk/long-tom-creamery/who-got-the-bad-batch/#credits) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/who-got-the-bad-batch -- Instructor Notes](https://x64base.com/docs/labtalk/long-tom-creamery/who-got-the-bad-batch/#instructor-notes) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery/who-got-the-bad-batch -- Next Gate](https://x64base.com/docs/labtalk/long-tom-creamery/who-got-the-bad-batch/#next-gate) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery -- Look around](https://x64base.com/docs/labtalk/long-tom-creamery/#look-around) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery -- Learn from it](https://x64base.com/docs/labtalk/long-tom-creamery/#learn-from-it) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery -- Read the company's own pages](https://x64base.com/docs/labtalk/long-tom-creamery/#read-the-companys-own-pages) |  |  |  |  |
+| [docs/labtalk/long-tom-creamery -- Who made it](https://x64base.com/docs/labtalk/long-tom-creamery/#who-made-it) |  |  |  |  |
 | [docs/labtalk/non-profit-guide -- Suggested Onboarding](https://x64base.com/docs/labtalk/non-profit-guide/#suggested-onboarding) |  |  |  |  |
 | [docs/labtalk/non-profit-guide -- Best Practices](https://x64base.com/docs/labtalk/non-profit-guide/#best-practices) |  |  |  |  |
 | [docs/labtalk/non-profit-guide -- Campus Roles](https://x64base.com/docs/labtalk/non-profit-guide/#campus-roles) |  |  |  |  |
@@ -1402,7 +1495,6 @@ inherited value is not repeated here.
 | &nbsp;&nbsp;[products/labtalk -- The campus in the identity store](https://x64base.com/products/labtalk/#the-campus-in-the-identity-store) |  |  |  |  |
 | [products/labtalk -- Where the campus is going](https://x64base.com/products/labtalk/#where-the-campus-is-going) |  |  |  |  |
 | [products/labtalk -- Academic Start Here](https://x64base.com/products/labtalk/#academic-start-here) |  |  |  |  |
-| [products/labtalk -- Oregon Rain Forest](https://x64base.com/products/labtalk/#oregon-rain-forest) |  |  |  |  |
 | [products/labtalk -- Cases and Storyboard](https://x64base.com/products/labtalk/#cases-and-storyboard) |  |  |  |  |
 | [products/labtalk -- What It Is](https://x64base.com/products/labtalk/#what-it-is) |  |  |  |  |
 | [products/labtalk -- AI Portal -- Alpha/Experimental](https://x64base.com/products/labtalk/#ai-portal--alphaexperimental) |  |  |  |  |

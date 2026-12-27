@@ -1,0 +1,79 @@
+{
+  "schema": "labtalk.sample_companies.v1",
+  "about": "The sample companies and other big projects that get a card on x64base.com/products/labtalk, in this order. Edit this file by hand. To add one: draw labtalk/registries/sample_companies/<id>.svg (320 by 180), add a row, run tests/test_sample_companies.py, then run scripts/derive-sample-companies-authority.mjs in the site tree. A name starting with / is a page on the site. `menu` puts the page in the LabTalk side menu; leave it out if the page is there already. Put no counts here: they change with the data.",
+  "cards": [
+    {
+      "id": "cascade-erp",
+      "name": "Cascade ERP",
+      "makes": "Precision machine parts",
+      "hook": "One factory and everything it writes down. Follow an order through parts, stock and work to the ledger.",
+      "home": "dottalkpp/data/systems/cascade_erp",
+      "href": "/schemas",
+      "open": "See the database",
+      "links": [
+        {
+          "label": "Every table",
+          "href": "/schemas/schema-cascade-erp"
+        },
+        {
+          "label": "The desktop app",
+          "href": "/downloads/current/developer-manual-latest.html#dev-48-the-cascade-erp-sample-app"
+        }
+      ]
+    },
+    {
+      "id": "oregon-rain-forest",
+      "name": "Oregon Rain Forest",
+      "makes": "Small boats for Oregon's rivers",
+      "hook": "Walk the shop floor in 3D and watch a year of boats being built. Some left late. Find out why.",
+      "home": "dottalkpp/data/systems/oregon_rain_forest",
+      "href": "/docs/labtalk/oregon-rain-forest",
+      "open": "Visit the boat shop",
+      "menu": "Oregon Rain Forest: Run a Boat Company",
+      "links": [
+        {
+          "label": "Shop floor in 3D",
+          "href": "/labtalk/oregon-rain-forest/screens/index.html"
+        },
+        {
+          "label": "Catalog",
+          "href": "/labtalk/oregon-rain-forest/catalog/index.html"
+        },
+        {
+          "label": "Drawings",
+          "href": "/labtalk/oregon-rain-forest/diagrams/index.html"
+        }
+      ]
+    },
+    {
+      "id": "long-tom-creamery",
+      "name": "Long Tom Creamery",
+      "makes": "Yogurt and an aged cheese",
+      "hook": "Milk comes whether or not anyone ordered. One batch may be bad. Trace it to every store it reached.",
+      "home": "dottalkpp/data/systems/long_tom_creamery",
+      "href": "/docs/labtalk/long-tom-creamery",
+      "open": "Visit the creamery",
+      "menu": "Long Tom Creamery: Run a Yogurt Company",
+      "links": [
+        {
+          "label": "A day in the cold room",
+          "href": "/labtalk/long-tom-creamery/screens/index.html"
+        },
+        {
+          "label": "Catalog",
+          "href": "/labtalk/long-tom-creamery/catalog/index.html"
+        },
+        {
+          "label": "Drawings",
+          "href": "/labtalk/long-tom-creamery/diagrams/index.html"
+        }
+      ]
+    }
+  ],
+  "without_card": [
+    {
+      "home": "dottalkpp/data/systems/s4style_erp",
+      "why": "The bicycle version of the pseudo-SAP company. The owner keeps it for the records; Oregon Rain Forest took its place."
+    }
+  ]
+}

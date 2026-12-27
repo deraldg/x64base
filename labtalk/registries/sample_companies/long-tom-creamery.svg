@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">
+<!-- Card picture for long-tom-creamery: a milk can, a yogurt tub and a wheel of cheese. Drawn by Claude (Anthropic), 2026-12-27. -->
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#fdf6e6"/>
+<stop offset="1" stop-color="#f3e2bd"/>
+</linearGradient>
+</defs>
+<rect width="320" height="180" fill="url(#sky)"/>
+<path d="M0 146 H320 V180 H0Z" fill="#d9bd8a"/>
+<path d="M44 66 q0 -12 10 -18 V34 H94 V48 q10 6 10 18 V148 H44Z" fill="#b7c5d6"/>
+<path d="M48 24 H100 V36 H48Z" fill="#8497ae"/>
+<path d="M44 78 H104 V88 H44Z" fill="#8497ae"/>
+<path d="M54 94 V140" stroke="#e8eff6" stroke-width="6" stroke-linecap="round"/>
+<path d="M122 56 H202 L193 152 H131Z" fill="#ffffff"/>
+<path d="M125 84 H199.4 L195.6 126 H128.6Z" fill="#3f4fae"/>
+<circle cx="153" cy="106" r="9" fill="#fff"/>
+<circle cx="171" cy="106" r="9" fill="#d9dffb"/>
+<rect x="116" y="44" width="92" height="14" rx="5" fill="#2e3c8c"/>
+<path d="M216 120 V138 C216 147 236 154 260 154 S304 147 304 138 V120Z" fill="#d98a2b"/>
+<ellipse cx="260" cy="120" rx="44" ry="15" fill="#f0b04f"/>
+<path d="M260 120 L300 113 C306 122 296 131 280 133Z" fill="#fff3d2"/>
+</svg>
