@@ -7,9 +7,8 @@
 // owner: member.derald
 // status: supported
 
-// src/cli/cmd_replace.cpp -- REPLACE by field INDEX or NAME
+// src/cli/cmd_replace.cpp -- REPLACE by field NAME
 // Usage:
-//   REPLACE <field_index> WITH <value>
 //   REPLACE <field_name>  WITH <value>
 //
 // Contract (current iteration):
@@ -33,21 +32,20 @@
 // mutates: table-data table-buffer memo stale-state index
 // usage-access: REPLACE USAGE
 // summary:
-//   Replace one field in the current record by field name or field index,
+//   Replace one field in the current record by field name,
 //   preserving RHS expression evaluation, type validation, memo conversion,
 //   and table-buffer semantics.
 //
 // usage:
 //   REPLACE USAGE
-//   REPLACE <field_index> WITH <value>
 //   REPLACE <field_name> WITH <value>
-//   REPLACE <field_index|field_name> WITH NULL
-//   REPLACE <field_index|field_name> WITH .NULL.
+//   REPLACE <field_name> WITH NULL
+//   REPLACE <field_name> WITH .NULL.
 //   REPLACE [ALL|REST|NEXT <n>|RECORD <n>] <field> WITH <value> [FOR <cond>] [WHILE <cond>]
 //
 // examples:
 //   REPLACE LNAME WITH "Smith"
-//   REPLACE 3 WITH TODAY
+//   REPLACE SEEN WITH TODAY
 //   REPLACE NOTES WITH "updated memo text"
 //   REPLACE VNAME WITH NULL
 //   REPLACE STAMP WITH "20240115120000.250"
@@ -66,7 +64,8 @@
 //   Before 2026-12-21 an unquoted FOR or WHILE was refused (2026-12-15 PT; it
 //   used to be read as part of the WITH value). Spec WRITE_FOR_REFUSE.
 //   REPLACE requires an open table and a current record.
-//   REPLACE resolves fields by standard field index/name rules.
+//   REPLACE takes the field by name, in any letter case. A field number is refused
+//   with "field not found." and nothing is written (owner ruling 2026-12-26).
 //   RHS values pass through the expression/RHS evaluator and legacy string/date function handling.
 //   X64 memo text is converted into stored object-id text before DBF storage.
 //   Field values are validated and normalized before storage.

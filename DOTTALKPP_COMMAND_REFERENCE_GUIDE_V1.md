@@ -6628,7 +6628,7 @@ Usage access: `REPLACE USAGE`
 
 Purpose:
 
-Replace one field in the current record by field name or field index,
+Replace one field in the current record by field name,
   preserving RHS expression evaluation, type validation, memo conversion,
   and table-buffer semantics.
 
@@ -6636,7 +6636,6 @@ Usage:
 
 ```text
 REPLACE USAGE
-  REPLACE <field_index> WITH <value>
   REPLACE <field_name> WITH <value>
 ```
 
@@ -6644,7 +6643,7 @@ Examples:
 
 ```text
 REPLACE LNAME WITH "Smith"
-  REPLACE 3 WITH TODAY
+  REPLACE SEEN WITH TODAY
   REPLACE NOTES WITH "updated memo text"
 ```
 
@@ -6652,7 +6651,8 @@ Notes:
 
 ```text
 REPLACE requires an open table and a current record.
-  REPLACE resolves fields by standard field index/name rules.
+  REPLACE takes the field by name, in any letter case. A field number is refused
+  with "field not found." and nothing is written (owner ruling 2026-12-26).
   RHS values pass through the expression/RHS evaluator and legacy string/date function handling.
   X64 memo text is converted into stored object-id text before DBF storage.
   Field values are validated and normalized before storage.
@@ -6676,8 +6676,7 @@ REPLACE_MULTI
 Source comments:
 
 ```text
-REPLACE <field_index> WITH <value>
-  REPLACE <field_name>  WITH <value>
+REPLACE <field_name>  WITH <value>
 Contract (current iteration):
 - TABLE ON: writes are buffered into the table buffer change list.
   No OS record locking occurs here; COMMIT owns locking.
