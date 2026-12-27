@@ -92,11 +92,12 @@ data into the set the manuals use needs the owner's written approval each time.
 A description can match everywhere and still be wrong about what the program does.
 `REPLACE` showed it. Its block, HELP and the manual all offered `REPLACE 3 WITH TODAY`, meaning
 "change field number 3". All seven examples were run for this page on December 26. Six
-worked, and that one answered `REPLACE: field not found.`, because the command looks
-fields up by name only. Every copy agreed, and every copy was wrong. The owner decided the
-description was at fault, so the source block now says `REPLACE SEEN WITH TODAY`.
+worked, and that one answered `REPLACE: field not found.`, because the command looked
+fields up by name only. Every copy agreed, and the program did something else. The owner
+decided the description was right, so the command was changed on December 27 to take a
+field by its number.
 
-Only running the command settles that, which is the job of the
+Only running the command shows such a gap, which is the job of the
 [regression tests](/docs/engine/regression-and-proof-testing).
 
 ## Known gaps
@@ -105,8 +106,8 @@ Except for the last, these were found by running the checks for this page:
 
 - **HELP is slightly behind the code.** Five sections differ from the source, among
   them `SET` and `STOP_ON_ERROR`. The next HELP rebuild clears them.
-- **HELP and the manual still offer `REPLACE` a field number.** The source block is corrected;
-  the copies follow at the next HELP rebuild and manual build. Use the field name.
+- **HELP says `REPLACE` takes names only.** It was rebuilt on December 27, just before the
+  command was changed to take a field number too. The next HELP rebuild corrects it.
 - **The manual's `REPLACE` page is behind.** It was made from a September copy of HELP. It
   lacks the form that changes many records at once, added December 21, and three of the
   seven examples. The source block, HELP and `CMDHELP` have them.
