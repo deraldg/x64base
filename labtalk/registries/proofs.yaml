@@ -1719,6 +1719,28 @@ proofs:
     the schema does not stop an unknown soldier (AIF-184, FK2 not built). When that test fails, rewrite
     step 7. NOT covered: Windows, the SQL server, two people writing at once, and whether anyone learns
     from the lesson. Lab, tests and runs by Claude (Anthropic, member.ai.claude).'
+- id: proof.lesson.two_clerks_one_soldier
+  label: Two connections to the SQL server lose a change typed by hand, two remedies stop it, and at full
+    speed the server loses changes itself
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261227_two_clerks_cloud.txt
+  item_id: labtalk/labs/two_clerks/counter.mjs
+  return_code: 0
+  related:
+  - labtalk/labs/two_clerks/race.mjs
+  - labtalk/labs/two_clerks/test_two_clerks.py
+  - labtalk/lessons/student/two_clerks_one_soldier_v0.md
+  - docs/maintenance/FINDING_SQL_UPDATE_LOSES_ANOTHER_WRITERS_CHANGE_V1.md
+  notes: 'Linux cloud container, 2026-12-27 UTC, Node.js 22.24.0, engine and server built from development
+    at the merge of PR 1082: every command in the lesson, and 7 of 7 tests. They check the pay and the
+    numbers handed out against the paper forms, the lost change, the check of the old value, the rules
+    of the tables for both clerks, and that the clerks work on a copy. KNOWN FAULT, tested as it is: with
+    row locks, the default, two programs that add to one record at the same time have more changes accepted
+    than kept (77 accepted, 50 kept in the saved run). With DOTTALK_ROW_WRITE_LOCKS=0 accepted and kept
+    are equal. When the engine is repaired that test fails on purpose, and step 7 must be rewritten. A
+    first version of the race miscounted by the same kind of mistake and hid the fault. NOT covered: Windows,
+    transactions, ODBC, the house server, and whether anyone learns from the lesson. Lab, tests and runs
+    by Claude (Anthropic, member.ai.claude).'
 - id: proof.lesson.what_do_we_pay_the_farmers
   label: The creamery can pay its farms about $1.20 more for a hundred pounds of milk before its profit
     is gone

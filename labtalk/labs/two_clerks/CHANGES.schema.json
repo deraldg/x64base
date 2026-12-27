@@ -1,0 +1,26 @@
+{
+  "version": "1.0",
+  "name": "CHANGES",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "description": "One line of a form: one pay change for one soldier.",
+  "fields": [
+    {"name": "FORM", "type": "C", "length": 5, "required": true},
+    {"name": "LINE", "type": "C", "length": 1, "required": true},
+    {"name": "NUMBER", "type": "C", "length": 6, "required": true},
+    {"name": "INSTR", "type": "C", "length": 6, "required": true},
+    {"name": "STARTS", "type": "D", "required": true},
+    {"name": "AMOUNT", "type": "N", "length": 9, "decimals": 2, "required": true},
+    {"name": "ID", "type": "N", "length": 6, "decimals": 0}
+  ],
+  "primary_key": ["ID"],
+  "keys": [
+    {"name": "UK_CHANGES", "fields": ["FORM", "LINE"]}
+  ],
+  "relations": [
+    {"name": "CHANGES_SOLDIERS", "parent_table": "SOLDIERS", "child_table": "CHANGES", "cardinality": "1:N", "enforce": "HARD",
+     "on": [{"parent": "NUMBER", "child": "NUMBER"}]}
+  ]
+}

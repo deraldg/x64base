@@ -1182,6 +1182,41 @@ lessons:
     performed. Promote to `draft` when a student can actually place one workspace in two groups and observe
     the difference; marking it runnable now would be the documented-not-honoured defect the campus records
     elsewhere.'
+- id: lesson.student.two_clerks_one_soldier
+  title: Two Clerks, One Soldier
+  kind: lesson
+  lane: student
+  status: draft
+  audience:
+  - student
+  - self-learner
+  - instructor
+  path: lessons/student/two_clerks_one_soldier_v0.md
+  website_path: /docs/labtalk/student-lessons
+  concepts:
+  - concept.database.record
+  - concept.case.history
+  commands:
+  - SQLSEL
+  - DDL
+  - COBOL
+  - DOTSCRIPT
+  proofs:
+  - proof.lesson.two_clerks_one_soldier
+  related:
+  - labs/two_clerks/pay_counter.dts
+  - labs/two_clerks/counter.mjs
+  - labs/two_clerks/race.mjs
+  - labs/two_clerks/test_two_clerks.py
+  - lessons/student/the_rules_move_in_v0.md
+  - ../docs/contracts/X64BASE_SQLD_SERVER_V1.md
+  - ../docs/maintenance/FINDING_SQL_UPDATE_LOSES_ANOTHER_WRITERS_CHANGE_V1.md
+  credit: 'The storyboard and the chain through history: Derald. The server, its test host and the JavaScript
+    client were there before; the lab, lesson, tests, source search and the finding: Claude (Anthropic,
+    member.ai.claude).'
+  proof_state: runtime_observed
+  next_gate: The fault of step 7 (OI-101) is repaired or accepted by the owner; then a student who did
+    not write it follows it on Windows (run on Linux only, 2026-12-27).
 - id: lesson.student.what_do_we_pay_the_farmers
   title: What Do We Pay the Farmers?
   kind: lesson
