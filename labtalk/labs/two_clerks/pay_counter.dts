@@ -1,0 +1,26 @@
+* pay_counter.dts -- the lesson Two Clerks, One Soldier.
+* The balanced pay run of The Card That Came Back, ready for the SQL server.
+* Run it from DotTalk++, after BATCH IN BALANCE: PAY IT:
+*     DOTSCRIPT <the full path of this file>
+* The tables are those of The Rules Move In with one field more, ID. It is the
+* primary key: the engine hands out its numbers, and the server needs it to
+* know which record a clerk means.
+* They are made new each time in dottalkpp/data/tmp/pay_history/counter,
+* a folder that deck.py new makes and git ignores. Nothing else is written.
+
+SETPATH DBF &_DATA/tmp/pay_history/counter
+SETPATH INDEXES &_DATA/tmp/pay_history/counter
+SETPATH LMDB &_DATA/tmp/pay_history/counter
+
+DDL CREATE DBF X64 &_DATA/tmp/pay_history/counter/SOLDIERS.dbf FROM &_DATA/../../labtalk/labs/two_clerks/SOLDIERS.schema.json OVERWRITE WITH RULES
+DDL CREATE DBF X64 &_DATA/tmp/pay_history/counter/CHANGES.dbf FROM &_DATA/../../labtalk/labs/two_clerks/CHANGES.schema.json OVERWRITE WITH RULES
+SELECT 1
+USE SOLDIERS
+IMPORTSQL FILE &_DATA/projects/cobol/data/pay_soldiers.csv TO SOLDIERS DELIM COMMA
+SELECT 2
+USE CHANGES
+IMPORTSQL FILE &_DATA/projects/cobol/data/pay_changes.csv TO CHANGES DELIM COMMA
+RULE DEFINE PAY_INSTRUCTION ENUM ADDHSG,ADDFOD,ADDTRV,DEDFAM,DEDBND
+RULE DEFINE PAY_AMOUNT MIN 0.01
+RULE BIND CHANGES.INSTR TO PAY_INSTRUCTION REQUIRED ON
+RULE BIND CHANGES.AMOUNT TO PAY_AMOUNT REQUIRED ON

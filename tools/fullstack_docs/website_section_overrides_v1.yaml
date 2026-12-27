@@ -154,7 +154,7 @@ pages:
   docs/labtalk/sdlc:
     source_of_record: "docs/planning/SDLC_PDLC_PLANNING_ADOPTION_v0.md; labtalk/LABTALK_SDLC_FRAMEWORK_v0.md; labtalk/diagrams/LABTALK_SDLC_DIAGRAMS_v0.md"   # paths the page cites (3)
   docs/labtalk/selfdoc-lane:
-    source_of_record: "labtalk/diagrams"   # lane/source owning the subject
+    source_of_record: "labtalk/diagrams/selfdoc_one_command_path_v1.mmd; labtalk/diagrams/selfdoc_drift_loop_v1.mmd; src/cli/cmd_replace.cpp"   # the drawings and the example command the page follows (REPLACE since 2026-12-27)
   docs/labtalk/student-lessons:
     source_of_record: "labtalk/lessons/student"   # lane/source owning the subject
   docs/labtalk/suggest-a-lesson:
