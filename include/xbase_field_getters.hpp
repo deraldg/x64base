@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cctype>
 #include <cstdint>
 #include <functional>
@@ -222,6 +223,34 @@ inline int resolve_field_index_std(const xbase::DbArea& db, const std::string& n
 
 inline int resolve_field_index_std(xbase::DbArea& db, const std::string& nameIn) {
     return resolve_field_index_std(static_cast<const xbase::DbArea&>(db), nameIn);
+}
+
+// True when the text is only digits: a field given by position.
+inline bool is_field_number(const std::string& text) {
+    return !text.empty() && std::all_of(text.begin(), text.end(), [](unsigned char c) {
+        return std::isdigit(c) != 0;
+    });
+}
+
+// Field position (1..N, as STRUCT numbers them) -> 0-based index, or -1.
+// REPLACE and MULTIREP use this AFTER the name lookup, so a field whose name is
+// a number keeps that meaning. Do not fold it into resolve_field_index_std:
+// index tags and SET UNIQUE must name a field.
+inline int field_index_from_number(const xbase::DbArea& db, const std::string& text) {
+    if (!is_field_number(text)) return -1;
+    const std::size_t count = db.fields().size();
+    std::size_t n = 0;
+    for (const char c : text) {
+        n = n * 10 + static_cast<std::size_t>(c - '0');
+        if (n > count) return -1;   // also keeps a long digit string from overflowing
+    }
+    return n == 0 ? -1 : static_cast<int>(n) - 1;
+}
+
+// The refusal for a field number the table does not have.
+inline std::string no_such_field_number(const xbase::DbArea& db, const std::string& text) {
+    return "there is no field number " + text + "; this table has " +
+           std::to_string(db.fields().size()) + " field(s). Nothing was written.";
 }
 
 inline char getFieldType(xbase::DbArea& db, const std::string& name) {

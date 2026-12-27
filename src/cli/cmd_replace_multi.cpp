@@ -67,6 +67,9 @@
 // notes:
 //   MULTIREP requires an open table and a current record.
 //   MULTIREP validates all assignments before applying the physical write.
+//   MULTIREP takes each field by name, in any letter case, or by its number as
+//   STRUCT shows it, with the same rule as REPLACE: a field whose name is a number
+//   is found by name first, and a number the table does not have refuses the line.
 //   RHS values are evaluated/dequoted before validation and storage.
 //   Memo fields are written through the memo backend before storing the memo token.
 //   With TABLE ON, MULTIREP stages its assignments in the table buffer, takes no
@@ -112,7 +115,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
-#include <limits>
 #include <iomanip>
 #include <locale>
 #include <sstream>
@@ -126,6 +128,7 @@
 
 #include "cli/command_output.hpp"
 #include "cli/table_state.hpp"
+#include "xbase_field_getters.hpp"
 #include "xbase_cli.hpp"   // AIF-156: the shared constraint gate
 #include "workarea_util.hpp"          // AIF-151: cli::slot_of_area
 #include "cli/cli_currency.hpp"
@@ -172,23 +175,6 @@ static std::string trim_copy(std::string s) {
     return s;
 }
 
-static bool try_parse_int(const std::string& s, int& out) {
-    if (s.empty()) return false;
-    size_t i = 0;
-    if (s[0] == '+' || s[0] == '-') i = 1;
-    for (; i < s.size(); ++i) {
-        if (!std::isdigit((unsigned char)s[i])) return false;
-    }
-    try {
-        long long v = std::stoll(s);
-        if (v < std::numeric_limits<int>::min() || v > std::numeric_limits<int>::max()) return false;
-        out = (int)v;
-        return true;
-    } catch (...) {
-        return false;
-    }
-}
-
 static bool is_ident_start(char c) {
     return std::isalpha(static_cast<unsigned char>(c)) || c == '_' || c == '$';
 }
@@ -207,6 +193,20 @@ static int resolve_field_index_by_name_ci(xbase::DbArea& A, const std::string& n
         }
     } catch (...) {}
     return 0;
+}
+
+// The field by name, or by its position when the text is a number that no field
+// is named: the same rule as REPLACE. 1-based; 0 when there is no such field.
+static int resolve_multirep_field(xbase::DbArea& A, const std::string& name) {
+    const int by_name = resolve_field_index_by_name_ci(A, name);
+    return by_name > 0 ? by_name : xfg::field_index_from_number(A, name) + 1;
+}
+
+static std::string unknown_field_text(const xbase::DbArea& A, const std::string& name) {
+    if (xfg::is_field_number(name)) return xfg::no_such_field_number(A, name);
+    return cli::cmdout::message_text(
+        dottalk::helpdata::MessageId::ReplaceMultiUnknownFieldText,
+        {{"field", name}});
 }
 
 static bool values_equal_for_stale_check(const std::string& before, const std::string& after) {
@@ -356,8 +356,7 @@ static bool parse_assignments(std::istringstream& iss,
 
         trim_inplace(fieldTok);
 
-        int dummy = 0;
-        if (!try_parse_int(fieldTok, dummy)) {
+        if (!xfg::is_field_number(fieldTok)) {
             if (fieldTok.empty() || !is_ident_start(fieldTok[0])) {
                 err = cli::cmdout::message_text(
                     dottalk::helpdata::MessageId::ReplaceMultiInvalidFieldTokenText,
@@ -374,12 +373,8 @@ static bool parse_assignments(std::istringstream& iss,
             }
         }
 
-        int fld = 0;
-        if (!try_parse_int(fieldTok, fld)) fld = resolve_field_index_by_name_ci(A, fieldTok);
-        if (fld <= 0) {
-            err = cli::cmdout::message_text(
-                dottalk::helpdata::MessageId::ReplaceMultiUnknownFieldText,
-                {{"field", fieldTok}});
+        if (resolve_multirep_field(A, fieldTok) <= 0) {
+            err = unknown_field_text(A, fieldTok);
             return false;
         }
 
@@ -615,16 +610,9 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
     resolved.reserve(updates.size());
 
     for (const auto& u : updates) {
-        int fld = 0;
-        if (!try_parse_int(u.name, fld)) {
-            fld = resolve_field_index_by_name_ci(A, u.name);
-        }
+        const int fld = resolve_multirep_field(A, u.name);
         if (fld <= 0) {
-            if (error) {
-                *error = cli::cmdout::message_text(
-                    dottalk::helpdata::MessageId::ReplaceMultiUnknownFieldText,
-                    {{"field", u.name}});
-            }
+            if (error) *error = unknown_field_text(A, u.name);
             return false;
         }
 

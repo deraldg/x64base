@@ -18,6 +18,9 @@
 * silently, recalls nothing silently, and writes the clause into the field).
 * WFR-W2/W4/W6 are the counterweight: working FORs and a value that merely
 * CONTAINS the word FOR inside quotes still work.
+*
+* WFR-W8/W9 (2026-12-27): REPLACE and MULTIREP take a field by its number, and
+* refuse a number the table does not have the same way.
 * ============================================================================
 
 SET ECHO OFF
@@ -88,6 +91,51 @@ FORMULA "WFR-W7-BEGIN"
 REPLACE TOPICKEY WITH "Z" WHILE NOSUCHFN(TXT) > 0
 FORMULA "WFR-W7-END"
 ? "WFR_M3_replace_while_wrote_nothing:" + (TRIM(TOPICKEY) = "DOT|PACK")
+
+* W8: a field may be given by its number, as STRUCT shows it (owner,
+* 2026-12-27: "replace field 2 with 3"). A number the table does not have is
+* refused. WFRFIX has 2 fields; TXT is field 2.
+GO 2
+FORMULA "WFR-W8-BEGIN"
+REPLACE 3 WITH "BY NUMBER"
+REPLACE 0 WITH "BY NUMBER"
+REPLACE ALL 3 WITH "BY NUMBER"
+MULTIREP 3 WITH "BY NUMBER"
+FORMULA "WFR-W8-END"
+? "WFR_M4_missing_field_number_wrote_nothing:" + (TRIM(TOPICKEY) = "DOT|LIST" .AND. TRIM(TXT) = "LIST is Implemented")
+
+* W9: one missing number refuses the whole MULTIREP, the named assignment in
+* front of it included.
+FORMULA "WFR-W9-BEGIN"
+MULTIREP TOPICKEY WITH "HALF", 99999999999999999999 WITH "BY NUMBER"
+FORMULA "WFR-W9-END"
+? "WFR_M5_mixed_line_wrote_nothing:" + (TRIM(TOPICKEY) = "DOT|LIST")
+
+* Counterweight: a number the table has writes that field, and only that one.
+REPLACE 2 WITH "by number"
+? "WFR_M6_replace_by_number:" + (TRIM(TOPICKEY) = "DOT|LIST" .AND. TRIM(TXT) = "by number")
+MULTIREP 1 WITH "DOT|NEW", txt WITH "by name"
+? "WFR_M7_multirep_by_number:" + (TRIM(TOPICKEY) = "DOT|NEW" .AND. TRIM(TXT) = "by name")
+REPLACE ALL 1 WITH "ALLROWS"
+GO 3
+? "WFR_M8_scoped_replace_by_number:" + (TRIM(TOPICKEY) = "ALLROWS" .AND. TRIM(TXT) = "second pack line")
+
+* A field whose NAME is a number is found by name first: here the field named
+* 1 is the second field.
+CLOSE ALL
+ERASE TABLE WFRNUM CONFIRM
+CREATE X64 WFRNUM (AA C(10), 1 C(10), BB C(10))
+APPEND
+REPLACE 1 WITH "named"
+REPLACE 3 WITH "third"
+? "WFR_M9_number_name_wins_replace:" + (EMPTY(AA) .AND. TRIM(BB) = "third")
+MULTIREP 1 WITH "again"
+? "WFR_M10_number_name_wins_multirep:" + EMPTY(AA)
+FORMULA "WFR-W10-BEGIN"
+DISPLAY
+FORMULA "WFR-W10-END"
+CLOSE ALL
+ERASE TABLE WFRNUM CONFIRM
 
 CLOSE ALL
 ERASE TABLE WFRFIX CONFIRM

@@ -7,8 +7,9 @@
 // owner: member.derald
 // status: supported
 
-// src/cli/cmd_replace.cpp -- REPLACE by field NAME
+// src/cli/cmd_replace.cpp -- REPLACE by field INDEX or NAME
 // Usage:
+//   REPLACE <field_index> WITH <value>
 //   REPLACE <field_name>  WITH <value>
 //
 // Contract (current iteration):
@@ -32,20 +33,21 @@
 // mutates: table-data table-buffer memo stale-state index
 // usage-access: REPLACE USAGE
 // summary:
-//   Replace one field in the current record by field name,
+//   Replace one field in the current record by field name or field index,
 //   preserving RHS expression evaluation, type validation, memo conversion,
 //   and table-buffer semantics.
 //
 // usage:
 //   REPLACE USAGE
+//   REPLACE <field_index> WITH <value>
 //   REPLACE <field_name> WITH <value>
-//   REPLACE <field_name> WITH NULL
-//   REPLACE <field_name> WITH .NULL.
+//   REPLACE <field_index|field_name> WITH NULL
+//   REPLACE <field_index|field_name> WITH .NULL.
 //   REPLACE [ALL|REST|NEXT <n>|RECORD <n>] <field> WITH <value> [FOR <cond>] [WHILE <cond>]
 //
 // examples:
 //   REPLACE LNAME WITH "Smith"
-//   REPLACE SEEN WITH TODAY
+//   REPLACE 3 WITH TODAY
 //   REPLACE NOTES WITH "updated memo text"
 //   REPLACE VNAME WITH NULL
 //   REPLACE STAMP WITH "20240115120000.250"
@@ -64,8 +66,10 @@
 //   Before 2026-12-21 an unquoted FOR or WHILE was refused (2026-12-15 PT; it
 //   used to be read as part of the WITH value). Spec WRITE_FOR_REFUSE.
 //   REPLACE requires an open table and a current record.
-//   REPLACE takes the field by name, in any letter case. A field number is refused
-//   with "field not found." and nothing is written (owner ruling 2026-12-26).
+//   REPLACE takes the field by name, in any letter case, or by its number as STRUCT
+//   shows it (REPLACE 2 WITH 3 puts 3 into field 2). A field whose name is a number
+//   is found by name first. A number the table does not have is refused and nothing
+//   is written (owner, 2026-12-27).
 //   RHS values pass through the expression/RHS evaluator and legacy string/date function handling.
 //   X64 memo text is converted into stored object-id text before DBF storage.
 //   Field values are validated and normalized before storage.
@@ -697,15 +701,27 @@ static bool eval_row_condition(xbase::DbArea& A, const std::string& expr,
     return true;
 }
 
+// The field by name, or by its position when the text is a number that no field
+// is named (owner, 2026-12-27: "replace field 2 with 3"). Prints the refusal.
+static int resolve_replace_field(const xbase::DbArea& A, const std::string& field_name)
+{
+    int idx0 = xfg::resolve_field_index_std(A, field_name);
+    if (idx0 < 0) idx0 = xfg::field_index_from_number(A, field_name);
+    if (idx0 >= 0) return idx0;
+    if (xfg::is_field_number(field_name)) {
+        cli::cmdout::print_line("REPLACE: " + xfg::no_such_field_number(A, field_name));
+    } else {
+        cli::cmdout::print_prefixed_message(
+            "REPLACE", dottalk::helpdata::MessageId::ReplaceFieldNotFoundText);
+    }
+    return -1;
+}
+
 static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
                            const std::string& value_raw, const ReplaceScope& sc)
 {
-    const int fldIndex0 = xfg::resolve_field_index_std(A, field_name);
-    if (fldIndex0 < 0) {
-        cli::cmdout::print_prefixed_message(
-            "REPLACE", dottalk::helpdata::MessageId::ReplaceFieldNotFoundText);
-        return;
-    }
+    const int fldIndex0 = resolve_replace_field(A, field_name);
+    if (fldIndex0 < 0) return;
     const int field1 = fldIndex0 + 1;
     const auto& fd = A.fields()[static_cast<std::size_t>(fldIndex0)];
 
@@ -983,12 +999,8 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
         }
     }
 
-    const int fldIndex0 = xfg::resolve_field_index_std(A, field_name);
-    if (fldIndex0 < 0) {
-        cli::cmdout::print_prefixed_message(
-            "REPLACE", dottalk::helpdata::MessageId::ReplaceFieldNotFoundText);
-        return;
-    }
+    const int fldIndex0 = resolve_replace_field(A, field_name);
+    if (fldIndex0 < 0) return;
 
     const int field1 = fldIndex0 + 1;
     const std::uint64_t rn = A.recno64();
