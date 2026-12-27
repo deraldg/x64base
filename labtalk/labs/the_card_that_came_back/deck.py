@@ -134,9 +134,9 @@ def main(args):
         case ["forms"]:
             for at, (form, line, instruction, number, name, date, amount) in enumerate(FORMS):
                 if line == "1":
-                    print(("" if at == 0 else "\n") + f"FORM {form}\n  LINE  INSTR   NUMBER  NAME   DATE    AMOUNT")
-                print(f"     {line}  {instruction}  {number}  {name:<5}  {date}  {amount}")
-            print()
+                    print(("" if at == 0 else "\n") + f"FORM {form}")
+                print(f"  {line}  {instruction}{number}{name:<5}{date}{amount}")
+            print("\nNot printed on the form: boxes " + ", ".join(f"{first}-{last} {field}" for field, first, last in FIELDS[:5]))
             for instruction, meaning in INSTRUCTIONS.items():
                 print(f"{instruction}  {meaning}")
             print(f"{len(FORMS)} lines, total {sum(int(f[6]) for f in FORMS) / 100:.2f}")

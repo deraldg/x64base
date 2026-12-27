@@ -40,7 +40,8 @@ Bragg. Putting a rejected card right took both posts six days on average [3].
 
 **The form.** The shape of our form comes from the memory of the owner of this project, who worked
 in an Army finance office in the 1980s: about 5 by 7 inches, in duplicate, about four rows of
-character boxes, the first six or so darker, probably the instruction, with its arguments after it.
+character boxes with no gaps and no headings, the first six or so darker, probably the instruction,
+with its arguments after it.
 The real one carried a DD number. We have not found a picture of it yet.
 
 **Grace Hopper.** Hopper joined the Navy Reserve in December 1943 and learned to program on the
@@ -77,7 +78,8 @@ python deck.py new
 python deck.py forms
 ```
 
-The second command shows the three forms as the clerk wrote them. Keep them in view.
+The second command shows the three forms as the clerk wrote them, and which boxes hold what. The
+form itself does not say it. Keep both in view.
 
 ## Student Path
 
@@ -200,7 +202,7 @@ A batch that is held hands on no rows. An error that crosses is harder to find a
 6. Hopper wanted programs that people in business could read. Open `pay_cards.cob` and read
    `EDIT-THE-CARD` aloud. What can someone who never programmed understand, and what not?
 7. Type `HELP REPLACE` in DotTalk++. Which part of that command is the instruction, and which are
-   the arguments? What does DotTalk++ use where the form had boxes?
+   the arguments? What does DotTalk++ use where the form had only a place in the row?
 
 ## Where the comparison stops
 

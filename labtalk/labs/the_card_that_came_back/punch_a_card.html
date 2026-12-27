@@ -16,16 +16,18 @@
   .form { width: 784px; height: 548px; padding: 20px 24px; background: var(--paper); border: 1px solid var(--rule); box-shadow: 9px 9px 0 -1px var(--copy), 9px 9px 0 0 var(--rule); display: flex; flex-direction: column; }
   .top { display: flex; justify-content: space-between; align-items: end; border-bottom: 2px solid var(--rule); padding-bottom: 8px; }
   .top h2 { margin: 0; font-size: 18px; letter-spacing: .06em; }
-  .top label { font-size: 13px; }
-  .heads, .line { display: grid; grid-template-columns: 24px 138px 134px 112px 134px 156px; column-gap: 6px; }
-  .heads { margin-top: 14px; font-size: 12px; line-height: 1.25; align-items: end; }
-  .line { padding: 17px 0; align-items: center; }
+  .top div { font-size: 13px; }
+  .line { padding: 14px 0; display: grid; grid-template-columns: 14px 720px; }
   .line.now { background: #dbe7f3; }
-  .n { text-align: center; }
-  /* one box for each character: a cell is 22px wide */
-  .boxes { height: 36px; padding: 0 0 0 5px; border: 1px solid var(--rule); border-radius: 0; color: var(--ink); text-transform: uppercase; font: 20px/34px "Courier New", monospace; letter-spacing: calc(22px - 1ch);
-    background: repeating-linear-gradient(90deg, transparent 0 21px, var(--rule) 21px 22px) #fff; background-origin: border-box; }
-  .boxes.instr { font-weight: bold; border: 3px solid var(--ink); padding-left: 4px; background-origin: padding-box; }
+  .n { font-size: 11px; align-self: center; }
+  /* one box for each character: the input lies over the boxes and shows only its caret */
+  .strip { position: relative; display: inline-flex; vertical-align: bottom; }
+  .strip span { width: 24px; height: 38px; border: 1px solid var(--rule); border-right-width: 0; background: #fff; text-align: center; font: 20px/36px "Courier New", monospace; }
+  .strip span:last-of-type { border-right-width: 1px; }
+  .strip span.instr { font-weight: bold; border: 2px solid var(--ink); border-right-width: 0; line-height: 34px; }
+  .strip span.instr.end { border-right-width: 2px; }
+  .strip input { position: absolute; inset: 0; width: 100%; padding: 0 0 0 6px; border: 0; border-radius: 0; background: none; color: transparent; caret-color: #c22; font: 20px "Courier New", monospace; letter-spacing: calc(24px - 1ch); overflow: hidden; }
+  .strip input::selection { background: rgb(42 111 176 / .3); color: transparent; }
   .foot { margin-top: auto; display: flex; gap: 24px; font-size: 12px; }
   .foot span { flex: 1; border-top: 1px solid var(--rule); padding-top: 3px; }
   :is(input, button):focus-visible { outline: 3px solid #2a6fb0; outline-offset: 1px; }
@@ -45,12 +47,11 @@
 <body>
 <main>
 <h1>Punch a card</h1>
-<p class="note">Each line of the form is one instruction, then what it needs. Each line becomes one card. The shape of the form follows the memory of someone who filled in Army pay forms in the 1980s: about 5 by 7 inches, in duplicate, four rows of character boxes, the instruction first and darker. The instructions, the soldiers and the columns are made up.</p>
+<p class="note">Each line of the form is one instruction, then what it needs. Each line becomes one card. The shape of the form follows the memory of someone who filled in Army pay forms in the 1980s: about 5 by 7 inches, in duplicate, four rows of boxes with no gaps and no headings, the instruction first and darker. Without headings, the clerk has to know what each box is for. The instructions, the soldiers and the columns are made up.</p>
 
 <div class="scroll">
 <form class="form" id="form" autocomplete="off">
-  <div class="top"><h2>PAY CHANGE (practice form)</h2><label>Form number <input id="FORM" class="boxes" style="width:112px" maxlength="5"></label></div>
-  <div class="heads" aria-hidden="true"><span></span><b>INSTRUCTION</b><span>Soldier number</span><span>Last name, first 5</span><span>Start date YYMMDD</span><span>Amount in cents</span></div>
+  <div class="top"><h2>PAY CHANGE (practice form)</h2><div>Form <span id="number"></span></div></div>
   <div id="lines"></div>
   <div class="foot"><span>Clerk</span><span>Checked by</span><span>Original: keypunch. Yellow copy: office file.</span></div>
 </form>
@@ -67,14 +68,15 @@
 <div class="scroll" id="card"></div>
 <p id="verdict" role="status"></p>
 <table><thead><tr><th>Field</th><th>Columns</th><th>What the machine reads</th></tr></thead><tbody id="fields"></tbody></table>
-<p>The instructions in this lesson: ADDHSG adds housing money, ADDFOD adds food money, DEDFAM takes out money sent to the family, DEDBND takes out a savings bond.</p>
+<p>The form does not say what the table above says, so the clerk has to know it. The instructions in this lesson: ADDHSG adds housing money, ADDFOD adds food money, DEDFAM takes out money sent to the family, DEDBND takes out a savings bond.</p>
 </main>
 <script>
 // The same layout and code as deck.py; test_the_card.py compares the two.
 const FIELDS = [["INSTR", 1, 6], ["NUMBER", 7, 12], ["NAME", 13, 17], ["DATE", 18, 23], ["AMOUNT", 24, 30], ["FORM", 75, 79], ["LINE", 80, 80]];
 const INSTRUCTIONS = ["ADDHSG", "ADDFOD", "DEDFAM", "DEDBND"];
 const ROWS = ["12", "11", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
-const SAMPLE = [["ADDHSG", "100482", "CEDAR", "830301", "0014000"], ["DEDBND", "100608", "SPRUC", "830401", "0005000"], ["ADDHSG", "100672", "HAZEL", "830213", "0013000"], ["ADDFOD", "100719", "JUNIP", "830301", "0007500"]];
+const BOXES = 30;  // the boxes of a line are columns 1 to 30 of its card
+const SAMPLE = ["ADDHSG100482CEDAR8303010014000", "DEDBND100608SPRUC8304010005000", "ADDHSG100672HAZEL8302130013000", "ADDFOD100719JUNIP8303010007500"];
 
 function holes(ch) {
   if (ch === " ") return [];
@@ -109,36 +111,44 @@ function edit(card) {
 
 if (typeof document !== "undefined") {
   const at = id => document.getElementById(id);
-  const PARTS = [["INSTR", "instruction"], ["NUMBER", "soldier number"], ["NAME", "last name, first five letters"], ["DATE", "start date"], ["AMOUNT", "amount in cents"]];
   const W = 13, LEFT = 24, TOP = 40, H = 27;
   let now = 3;
 
+  const strip = (count, words) => {
+    const holder = document.createElement("div"), box = document.createElement("input");
+    holder.className = "strip";
+    for (let i = 0; i < count; i++) {
+      const cell = document.createElement("span");
+      if (count === BOXES && i < 6) cell.className = i === 5 ? "instr end" : "instr";
+      cell.setAttribute("aria-hidden", "true");
+      holder.append(cell);
+    }
+    box.maxLength = count;
+    box.setAttribute("aria-label", words);
+    holder.append(box);
+    return { holder, box, show: () => { [...holder.querySelectorAll("span")].forEach((cell, i) => { cell.textContent = (box.value[i] || "").toUpperCase(); }); box.scrollLeft = 0; } };
+  };
+  const number = strip(5, "Form number");
+  at("number").append(number.holder);
   const lines = SAMPLE.map((_, i) => {
-    const line = document.createElement("div");
+    const line = document.createElement("div"), n = document.createElement("span"), boxes = strip(BOXES, `Line ${i + 1}, ${BOXES} boxes: instruction, soldier number, name, date, amount`);
     line.className = "line";
-    const n = document.createElement("span");
     n.className = "n";
     n.textContent = i + 1;
-    const inputs = PARTS.map(([field, words]) => {
-      const [, a, b] = FIELDS.find(f => f[0] === field), box = document.createElement("input");
-      box.className = field === "INSTR" ? "boxes instr" : "boxes";
-      box.maxLength = b - a + 1;
-      box.style.width = (b - a + 1) * 22 + (field === "INSTR" ? 6 : 2) + "px";
-      box.setAttribute("aria-label", `Line ${i + 1}, ${words}`);
-      box.addEventListener("focus", () => { now = i; draw(); });
-      return box;
-    });
-    line.append(n, ...inputs);
+    line.append(n, boxes.holder);
     at("lines").append(line);
-    return { line, inputs };
+    boxes.box.addEventListener("focus", () => { now = i; draw(); });
+    return { line, ...boxes };
   });
-  const amount = () => lines[now].inputs[4];
-  const fill = rows => { lines.forEach(({ inputs }, i) => inputs.forEach((box, j) => { box.value = rows ? rows[i][j] : ""; })); at("FORM").value = rows ? "00022" : ""; };
+  const change = how => { const box = lines[now].box, text = box.value.padEnd(BOXES); box.value = text.slice(0, 23) + how(text.slice(23)); draw(); };
+  const fill = rows => { lines.forEach(({ box }, i) => { box.value = rows ? rows[i] : ""; }); number.box.value = rows ? "00022" : ""; };
 
   const draw = () => {
-    const values = { FORM: at("FORM").value, LINE: String(now + 1) };
-    PARTS.forEach(([field], j) => { values[field] = lines[now].inputs[j].value; });
-    lines.forEach(({ line }, i) => line.classList.toggle("now", i === now));
+    number.show();
+    lines.forEach(({ line, show }, i) => { line.classList.toggle("now", i === now); show(); });
+    const written = lines[now].box.value.padEnd(BOXES);
+    const values = { FORM: number.box.value, LINE: String(now + 1) };
+    for (const [name, a, b] of FIELDS) if (b <= BOXES) values[name] = written.slice(a - 1, b);
     const card = punch(values);
     let s = `<path d="M34 2H1078V362H2V34Z" fill="var(--card)" stroke="var(--edge)" stroke-width="2"/>`;
     for (const [name, a, b] of FIELDS) {
@@ -168,16 +178,14 @@ if (typeof document !== "undefined") {
       return row;
     }));
   };
-  // a full box row moves on to the next one, like the skip on a keypunch
-  const order = lines.flatMap(l => l.inputs);
   at("form").addEventListener("input", e => {
-    const box = e.target, next = order[order.indexOf(box) + 1];
-    if (order.includes(box) && next && box.value.length === box.maxLength && box.selectionStart === box.maxLength && e.inputType === "insertText") next.focus();
+    const at = lines.findIndex(l => l.box === e.target), next = lines[at + 1];
+    if (next && e.inputType === "insertText" && e.target.value.length === BOXES && e.target.selectionStart === BOXES) next.box.focus();
     draw();
   });
   at("form").addEventListener("submit", e => e.preventDefault());
-  at("slip").addEventListener("click", () => { amount().value = (amount().value + "0").slice(-7); draw(); });
-  at("ooh").addEventListener("click", () => { amount().value = amount().value.replace(/0([^0]*)$/, "O$1"); draw(); });
+  at("slip").addEventListener("click", () => change(amount => (amount + "0").slice(-7)));
+  at("ooh").addEventListener("click", () => change(amount => amount.replace(/0([^0]*)$/, "O$1")));
   at("again").addEventListener("click", () => { fill(SAMPLE); draw(); });
   at("blank").addEventListener("click", () => { fill(null); now = 0; draw(); });
   fill(SAMPLE);

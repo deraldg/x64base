@@ -38,7 +38,8 @@ Your own history. The case says 1983 to 1985 and has the most to check.
    hand? If not, we keep both marked as a guess or leave them out.
    **Owner memory, 2026-12-27, on the input form (questions 3 to 5):** row based,
    with character boxes, about four lines. The first six or so boxes were bold or
-   similar, probably the instruction, and the arguments followed. About 5 x 7, a
+   similar, probably the instruction, and the arguments followed. The boxes ran on
+   without gaps and had no headings. About 5 x 7, a
    duplicate form, with a DD number on it. The number is not known yet. DD Form
    114, Military Pay Order, is a candidate only: its 2007 edition is a table
    (identifier, name, reason, dates), not rows of character boxes.
