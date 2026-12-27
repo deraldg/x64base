@@ -5,7 +5,20 @@ import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
 import { Menu, X, ChevronDown } from "lucide-react";
-import { topNav, primaryNav, moreNav, localOnlyNav } from "@/config/nav";
+import { localOnlyNav } from "@/config/nav";
+import siteMap from "@/config/site-map.json";
+
+// SANDBOX: the top menu is the six doors of config/site-map.json plus Search.
+// The old lists in config/nav.ts are kept, unused here, for the comparison page.
+const primaryNav = [
+  ...siteMap.doors.map((d) => ({ label: d.label, href: `/sandbox/door/${d.id}` })),
+  { label: "Search", href: "/search" }
+];
+const moreNav = [
+  { label: "Home", href: "/" },
+  { label: "Old and new menus", href: "/sandbox" }
+];
+const topNav = [...primaryNav, ...moreNav];
 
 // Unset only in local preview; the publish sets it to the source commit.
 const IS_LOCAL_PREVIEW = !process.env.NEXT_PUBLIC_SITE_VERSION;

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "@/components/StaticLink";
-import { Sidebar } from "@/components/Sidebar";
+import { SiteSidebar } from "@/components/SiteSidebar";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { Prose } from "@/components/Prose";
-import { docsSidebar, flattenSidebar } from "@/config/sidebars";
+import { assertSiteMap, doors, placeOf, reading } from "@/lib/site-map";
 import { compileMdxFromFile } from "@/lib/mdx";
 import { metadataFromFrontmatter } from "@/lib/seo";
 import { resolveMdxPath, walkMdx } from "@/lib/content";
@@ -11,6 +11,8 @@ import { renderSectionMatrixMarkers } from "@/lib/section-matrix";
 import { renderLedgerMarkers } from "@/lib/ledger-view";
 
 export async function generateStaticParams() {
+  // SANDBOX: the page list must match the pages before anything is built.
+  assertSiteMap();
   const all = walkMdx("docs");
   return all.map((r) => ({ slug: r.slug }));
 }
@@ -38,20 +40,24 @@ export default async function DocsPage({ params }: { params: Promise<{ slug: str
   const content = renderLedgerMarkers(renderSectionMatrixMarkers(compiled.content));
 
   const href = `/docs/${slug.join("/")}`;
-  const flat = flattenSidebar(docsSidebar);
+  // SANDBOX: place, previous and next all come from config/site-map.json.
+  const flat = reading();
+  const place = placeOf(href);
   const idx = flat.findIndex((i) => i.href === href);
   const prev = idx > 0 ? flat[idx - 1] : null;
   const next = idx >= 0 && idx < flat.length - 1 ? flat[idx + 1] : null;
 
   return (
     <div className="flex gap-8">
-      <Sidebar groups={docsSidebar} />
+      <SiteSidebar doors={doors()} />
 
       <div className="min-w-0 flex-1">
         <Breadcrumbs
           items={[
             { label: "Home", href: "/" },
-            { label: "Documentation", href: "/docs" },
+            ...(place
+              ? [{ label: place.door.label, href: place.door.href }, { label: place.shelf.label, href: `${place.door.href}#${place.shelf.id}` }]
+              : [{ label: "Documentation", href: "/docs" }]),
             { label: frontmatter.title ?? slug[slug.length - 1], href }
           ]}
         />

@@ -1,0 +1,858 @@
+{
+  "schema": "x64base.site-map.sandbox.v1",
+  "note": "SANDBOX ONLY. The one list of where every page sits: door, shelf, order and menu label. The left column, the top menu and the door pages are all built from this file. In the real site these columns belong in the engine tree's website_content_manifest.yaml.",
+  "doors": [
+    {
+      "id": "start",
+      "label": "Start",
+      "blurb": "What x64base is, how to get it, and how to run it the first time.",
+      "shelves": [
+        {
+          "id": "begin",
+          "label": "Begin here",
+          "pages": [
+            {
+              "href": "/docs/getting-started/overview",
+              "label": "Overview"
+            },
+            {
+              "href": "/docs/getting-started/installation",
+              "label": "Install"
+            },
+            {
+              "href": "/docs/getting-started/quickstart",
+              "label": "Quickstart"
+            },
+            {
+              "href": "/docs/getting-started/android",
+              "label": "Android (Termux)"
+            },
+            {
+              "href": "/docs/getting-started/user-manual",
+              "label": "User manual"
+            },
+            {
+              "href": "/docs/getting-started/faq",
+              "label": "FAQ"
+            },
+            {
+              "href": "/downloads",
+              "label": "Downloads"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "engine",
+      "label": "Engine",
+      "blurb": "The x64base engine: what it is, how it stores and finds data, and what has been proven.",
+      "shelves": [
+        {
+          "id": "what",
+          "label": "What it is",
+          "pages": [
+            {
+              "href": "/products/x64base-engine",
+              "label": "x64base Engine"
+            },
+            {
+              "href": "/docs/engine/architecture",
+              "label": "Architecture"
+            },
+            {
+              "href": "/docs/engine/specifications",
+              "label": "Specifications"
+            },
+            {
+              "href": "/docs/engine/proven-capabilities",
+              "label": "Proven capabilities"
+            },
+            {
+              "href": "/docs/engine/runtime-footprint",
+              "label": "Runtime footprint"
+            }
+          ]
+        },
+        {
+          "id": "database",
+          "label": "Database",
+          "pages": [
+            {
+              "href": "/docs/engine/rdbms",
+              "label": "DBMS and RDBMS"
+            },
+            {
+              "href": "/docs/engine/acid-and-glass-box",
+              "label": "ACID and the glass box"
+            },
+            {
+              "href": "/docs/engine/primary-keys",
+              "label": "Primary keys"
+            },
+            {
+              "href": "/docs/engine/workspaces",
+              "label": "Workspaces"
+            },
+            {
+              "href": "/docs/engine/in-memory-databases",
+              "label": "In-memory databases"
+            },
+            {
+              "href": "/docs/engine/ram-dbf-vdisk",
+              "label": "RAM DBF and VDISK"
+            }
+          ]
+        },
+        {
+          "id": "files",
+          "label": "Files and indexes",
+          "pages": [
+            {
+              "href": "/docs/engine/dbf-flavors-and-indexes",
+              "label": "DBF flavors and index defaults"
+            },
+            {
+              "href": "/docs/engine/dbf-64-specification",
+              "label": "DBF_64 specification"
+            },
+            {
+              "href": "/docs/engine/fpt64-memo-format",
+              "label": "FPT64 memo format"
+            },
+            {
+              "href": "/docs/engine/indexing-rules",
+              "label": "Indexing rules"
+            },
+            {
+              "href": "/docs/engine/cdx-lmdb-indexing",
+              "label": "CDX and LMDB indexing"
+            },
+            {
+              "href": "/docs/engine/x64-capacity-math",
+              "label": "x64 capacity math"
+            }
+          ]
+        },
+        {
+          "id": "sql",
+          "label": "SQL and access",
+          "pages": [
+            {
+              "href": "/docs/engine/sqlsel-and-sql-conformance",
+              "label": "SQLsel and SQL conformance"
+            },
+            {
+              "href": "/products/odbc",
+              "label": "ODBC and JDBC drivers"
+            },
+            {
+              "href": "/docs/engine/api-reference",
+              "label": "API reference"
+            },
+            {
+              "href": "/docs/engine/python-integration",
+              "label": "Python"
+            }
+          ]
+        },
+        {
+          "id": "security",
+          "label": "Security and messages",
+          "pages": [
+            {
+              "href": "/docs/engine/identity-security",
+              "label": "Identity, sign-in and roles"
+            },
+            {
+              "href": "/docs/engine/security-and-libsodium",
+              "label": "Security and libsodium"
+            },
+            {
+              "href": "/docs/engine/messaging-and-localization",
+              "label": "Messages and languages"
+            }
+          ]
+        },
+        {
+          "id": "proof",
+          "label": "Proof and benchmarks",
+          "pages": [
+            {
+              "href": "/docs/engine/regression-and-proof-testing",
+              "label": "Regression and proof testing"
+            },
+            {
+              "href": "/docs/engine/pinocchio-benchmarks",
+              "label": "Pinocchio benchmarks"
+            },
+            {
+              "href": "/challenge",
+              "label": "The challenge"
+            },
+            {
+              "href": "/docs/engine/feature-crosswalk",
+              "label": "Feature crosswalk"
+            },
+            {
+              "href": "/docs/engine/ecosystem-feature-comparison",
+              "label": "Ecosystem feature comparison"
+            },
+            {
+              "href": "/docs/engine/xbase-ecosystem-context",
+              "label": "xBase ecosystem context"
+            },
+            {
+              "href": "/docs/engine/android-native-milestone",
+              "label": "Android milestone"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dottalk",
+      "label": "DotTalk++",
+      "blurb": "The command language, its commands, and the windows and screens you use it through.",
+      "shelves": [
+        {
+          "id": "language",
+          "label": "Language",
+          "pages": [
+            {
+              "href": "/products/dottalk",
+              "label": "DotTalk++"
+            },
+            {
+              "href": "/docs/dottalk/language-guide",
+              "label": "Language guide"
+            },
+            {
+              "href": "/docs/dottalk/syntax",
+              "label": "Syntax"
+            },
+            {
+              "href": "/docs/dottalk/repl",
+              "label": "REPL"
+            },
+            {
+              "href": "/products/dotscript",
+              "label": "DotScript"
+            },
+            {
+              "href": "/docs/dottalk/dotscript-language-guide",
+              "label": "DotScript language guide"
+            },
+            {
+              "href": "/docs/dottalk/examples",
+              "label": "Examples"
+            },
+            {
+              "href": "/docs/dottalk/sdlc",
+              "label": "How DotTalk++ is built"
+            }
+          ]
+        },
+        {
+          "id": "commands",
+          "label": "Commands",
+          "pages": [
+            {
+              "href": "/docs/dottalk/command-families",
+              "label": "Command families"
+            },
+            {
+              "href": "/docs/dottalk/data-mutators",
+              "label": "Data mutators"
+            },
+            {
+              "href": "/docs/dottalk/communications",
+              "label": "Communications"
+            },
+            {
+              "href": "/docs/dottalk/bbs-message-parts",
+              "label": "BBS: long messages in parts"
+            }
+          ]
+        },
+        {
+          "id": "set",
+          "label": "SET family",
+          "pages": [
+            {
+              "href": "/docs/dottalk/set-family",
+              "label": "SET family"
+            },
+            {
+              "href": "/docs/dottalk/set-output-and-session",
+              "label": "Output and session"
+            },
+            {
+              "href": "/docs/dottalk/set-data-and-editing",
+              "label": "Data and editing"
+            },
+            {
+              "href": "/docs/dottalk/set-paths",
+              "label": "Paths"
+            },
+            {
+              "href": "/docs/dottalk/set-filters-and-relations",
+              "label": "Filters and relations"
+            },
+            {
+              "href": "/docs/dottalk/set-formatting",
+              "label": "Formatting"
+            },
+            {
+              "href": "/docs/dottalk/set-control-and-diagnostics",
+              "label": "Control and diagnostics"
+            }
+          ]
+        },
+        {
+          "id": "interfaces",
+          "label": "Interfaces",
+          "pages": [
+            {
+              "href": "/products/suite",
+              "label": "The x64base suite"
+            },
+            {
+              "href": "/docs/talk-family/tuptalk",
+              "label": "TupTalk"
+            },
+            {
+              "href": "/docs/talk-family/tabletalk",
+              "label": "TableTalk"
+            },
+            {
+              "href": "/docs/talk-family/reltalk",
+              "label": "RelTalk"
+            },
+            {
+              "href": "/products/sqlsel",
+              "label": "SQLsel"
+            },
+            {
+              "href": "/docs/talk-family/arctic",
+              "label": "ArcticTalk"
+            },
+            {
+              "href": "/products/parallel-gui-tui",
+              "label": "Parallel GUI/TUI"
+            },
+            {
+              "href": "/products/memotalk",
+              "label": "MemoTalk"
+            },
+            {
+              "href": "/products/talk",
+              "label": "Talk"
+            },
+            {
+              "href": "/docs/dev/application-ui-dsl-lane",
+              "label": "Application UI DSL"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "labtalk",
+      "label": "LabTalk",
+      "blurb": "The Laboratory Campus: lessons, sample companies, history and the classroom systems around them.",
+      "shelves": [
+        {
+          "id": "start",
+          "label": "Start here",
+          "pages": [
+            {
+              "href": "/products/labtalk",
+              "label": "Laboratory Campus"
+            },
+            {
+              "href": "/docs/labtalk/overview",
+              "label": "Overview"
+            },
+            {
+              "href": "/docs/labtalk/academic-start",
+              "label": "Academic start here"
+            },
+            {
+              "href": "/docs/labtalk/academic-positioning",
+              "label": "Academic positioning"
+            },
+            {
+              "href": "/docs/labtalk/non-profit-guide",
+              "label": "Non-profit guide"
+            },
+            {
+              "href": "/docs/labtalk/education-features",
+              "label": "Education features"
+            }
+          ]
+        },
+        {
+          "id": "lessons",
+          "label": "Lessons",
+          "pages": [
+            {
+              "href": "/docs/labtalk/lessons",
+              "label": "Lesson platform"
+            },
+            {
+              "href": "/docs/labtalk/student-lessons",
+              "label": "Student lessons"
+            },
+            {
+              "href": "/docs/labtalk/career-lessons",
+              "label": "Career lessons"
+            },
+            {
+              "href": "/docs/labtalk/lesson-records-fields-tables",
+              "label": "Guided lesson: records, fields, tables"
+            },
+            {
+              "href": "/docs/labtalk/examples",
+              "label": "Examples"
+            },
+            {
+              "href": "/docs/dottalk/curriculum",
+              "label": "DotTalk++ curriculum"
+            },
+            {
+              "href": "/docs/labtalk/suggest-a-lesson",
+              "label": "Suggest a lesson"
+            }
+          ]
+        },
+        {
+          "id": "companies",
+          "label": "Sample companies",
+          "from": "sample-companies"
+        },
+        {
+          "id": "history",
+          "label": "History lab",
+          "pages": [
+            {
+              "href": "/docs/labtalk/cases-storyboard",
+              "label": "Cases and storyboard"
+            },
+            {
+              "href": "/docs/labtalk/database-evolution",
+              "label": "Database evolution path"
+            },
+            {
+              "href": "/docs/engine/xbase-family",
+              "label": "The xBase family"
+            },
+            {
+              "href": "/docs/engine/memo-file-history",
+              "label": "Memo file history"
+            },
+            {
+              "href": "/docs/engine/foxpro-sql-history",
+              "label": "FoxPro SQL and SET RELATION"
+            }
+          ]
+        },
+        {
+          "id": "labs",
+          "label": "Labs and evidence",
+          "pages": [
+            {
+              "href": "/docs/labtalk/runtime-evidence",
+              "label": "Runtime evidence gallery"
+            },
+            {
+              "href": "/docs/labtalk/selfdoc-lane",
+              "label": "SelfDoc lab"
+            }
+          ]
+        },
+        {
+          "id": "classroom",
+          "label": "Classroom systems",
+          "pages": [
+            {
+              "href": "/docs/labtalk/lms-connectors",
+              "label": "LMS connectors"
+            },
+            {
+              "href": "/docs/labtalk/lms-integration-lane",
+              "label": "LMS communications"
+            },
+            {
+              "href": "/lms-proposal",
+              "label": "LMS proposal (received)"
+            },
+            {
+              "href": "/lms-architecture",
+              "label": "LMS assessment"
+            },
+            {
+              "href": "/docs/labtalk/sdlc",
+              "label": "How the campus is built"
+            }
+          ]
+        },
+        {
+          "id": "stem",
+          "label": "STEM fields",
+          "prefix": "/docs/labtalk/stem"
+        }
+      ]
+    },
+    {
+      "id": "reference",
+      "label": "Reference",
+      "blurb": "Lists made from the engine and its registries. Look things up here.",
+      "shelves": [
+        {
+          "id": "lists",
+          "label": "Lookup lists",
+          "pages": [
+            {
+              "href": "/docs/dottalk/command-catalog",
+              "label": "Command catalog"
+            },
+            {
+              "href": "/docs/dottalk/command-reference",
+              "label": "Command reference"
+            },
+            {
+              "href": "/docs/dottalk/function-catalog",
+              "label": "Function catalog"
+            },
+            {
+              "href": "/docs/engine/error-codes",
+              "label": "Error codes"
+            },
+            {
+              "href": "/schemas",
+              "label": "Schemas"
+            },
+            {
+              "href": "/docs/dev/coined-vocabulary-index",
+              "label": "Glossary: all terms"
+            },
+            {
+              "href": "/docs/dev/coined-vocabulary",
+              "label": "Glossary: why we coin words"
+            },
+            {
+              "href": "/eco/index.html",
+              "label": "ECO map"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "project",
+      "label": "Project",
+      "blurb": "Where the project stands, how it is built and documented, who builds it, and its news.",
+      "shelves": [
+        {
+          "id": "status",
+          "label": "Where things stand",
+          "pages": [
+            {
+              "href": "/docs/dev/project-truth",
+              "label": "Current project truth"
+            },
+            {
+              "href": "/docs/dev/current-lanes",
+              "label": "Current work lanes"
+            },
+            {
+              "href": "/docs/labtalk/current-work",
+              "label": "Current tasks and projects"
+            },
+            {
+              "href": "/docs/dev/documentation-progress",
+              "label": "Documentation progress"
+            },
+            {
+              "href": "/docs/dev/roadmap",
+              "label": "Roadmap"
+            },
+            {
+              "href": "/docs/dev/site-improvement-plan",
+              "label": "Site improvement plan"
+            }
+          ]
+        },
+        {
+          "id": "build",
+          "label": "How we build",
+          "pages": [
+            {
+              "href": "/docs/dev/recursive-co-development",
+              "label": "Recursive co-development"
+            },
+            {
+              "href": "/docs/dev/x64de",
+              "label": "Development environment (x64de)"
+            },
+            {
+              "href": "/docs/dev/coding-standards",
+              "label": "Coding standards"
+            },
+            {
+              "href": "/docs/dev/naming-conventions",
+              "label": "Naming conventions"
+            },
+            {
+              "href": "/docs/dev/contribution-guide",
+              "label": "Contribution guide"
+            },
+            {
+              "href": "/docs/dev/onboarding-guide",
+              "label": "Onboarding guide"
+            },
+            {
+              "href": "/docs/dev/developer-handbook",
+              "label": "Developer handbook"
+            },
+            {
+              "href": "/docs/dev/developer-profile",
+              "label": "Developer profile"
+            }
+          ]
+        },
+        {
+          "id": "docs",
+          "label": "Documentation system",
+          "pages": [
+            {
+              "href": "/docs/dev/website-documentation-matrix",
+              "label": "Website documentation matrix"
+            },
+            {
+              "href": "/docs/dev/selfdoc-website-publication",
+              "label": "SelfDoc"
+            },
+            {
+              "href": "/docs/dev/selfdoc-feed-pipeline",
+              "label": "SelfDoc feed pipeline"
+            },
+            {
+              "href": "/docs/dev/help-message-selfdoc-dfd",
+              "label": "HELP, message and SelfDoc diagrams"
+            },
+            {
+              "href": "/docs/dev/developer-manual",
+              "label": "Developer manual"
+            },
+            {
+              "href": "/docs/dev/manual-assembly",
+              "label": "How the manual assembles itself"
+            },
+            {
+              "href": "/docs/dev/full-stack-documentation-push",
+              "label": "Full-stack documentation push"
+            },
+            {
+              "href": "/docs/dev/public-site-architecture",
+              "label": "Site architecture"
+            },
+            {
+              "href": "/docs/dev/important-documents",
+              "label": "Important documents"
+            }
+          ]
+        },
+        {
+          "id": "ai",
+          "label": "Working with AI",
+          "pages": [
+            {
+              "href": "/docs/labtalk/ai-portal",
+              "label": "AI portal"
+            },
+            {
+              "href": "/docs/labtalk/ai-portal-schemas",
+              "label": "AI portal schemas"
+            },
+            {
+              "href": "/docs/labtalk/agent-sync",
+              "label": "AI agent sync"
+            },
+            {
+              "href": "/AI/index.html",
+              "label": "AI views"
+            },
+            {
+              "href": "/memory/overview",
+              "label": "Frontal memory"
+            },
+            {
+              "href": "/memory/team-model",
+              "label": "Team model"
+            },
+            {
+              "href": "/memory/roadmap",
+              "label": "Memory roadmap"
+            }
+          ]
+        },
+        {
+          "id": "about",
+          "label": "About and history",
+          "pages": [
+            {
+              "href": "/about",
+              "label": "About"
+            },
+            {
+              "href": "/about/mission-vision",
+              "label": "Mission and vision"
+            },
+            {
+              "href": "/about/origin-story",
+              "label": "Origin story"
+            },
+            {
+              "href": "/about/timeline",
+              "label": "Timeline"
+            },
+            {
+              "href": "/about/ai-assisted-history",
+              "label": "Earliest AI-assisted work"
+            },
+            {
+              "href": "/about/contributors",
+              "label": "Contributors"
+            },
+            {
+              "href": "/docs/dev/historical-source-lineage",
+              "label": "Historical source lineage"
+            },
+            {
+              "href": "/docs/dev/historical-family-tree",
+              "label": "Historical family tree"
+            },
+            {
+              "href": "/docs/dev/historical-source-files",
+              "label": "Historical source files"
+            },
+            {
+              "href": "/docs/dev/third-party-acknowledgements",
+              "label": "Third-party credits"
+            },
+            {
+              "href": "/about/legal",
+              "label": "Legal"
+            },
+            {
+              "href": "/licensing",
+              "label": "Licensing"
+            }
+          ]
+        },
+        {
+          "id": "brand",
+          "label": "Brand",
+          "pages": [
+            {
+              "href": "/brand",
+              "label": "Brand"
+            },
+            {
+              "href": "/about/brand-story",
+              "label": "Brand story"
+            },
+            {
+              "href": "/brand/visual-identity",
+              "label": "Visual identity"
+            },
+            {
+              "href": "/brand/logo-concepts",
+              "label": "Logo concepts"
+            },
+            {
+              "href": "/brand/usage-guide",
+              "label": "Usage guide"
+            },
+            {
+              "href": "/brand/trademarks",
+              "label": "Project names"
+            }
+          ]
+        },
+        {
+          "id": "news",
+          "label": "News and contact",
+          "pages": [
+            {
+              "href": "/news",
+              "label": "News"
+            },
+            {
+              "href": "/contact",
+              "label": "Contact"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "hidden": [
+    {
+      "href": "/docs/dev/experimental",
+      "why": "Moved notice; folds into Project in the merge stage."
+    },
+    {
+      "href": "/products/tuptalk",
+      "why": "Same subject as /docs/talk-family/tuptalk; merges in the merge stage."
+    },
+    {
+      "href": "/products/tabletalk",
+      "why": "Same subject as /docs/talk-family/tabletalk; merges in the merge stage."
+    },
+    {
+      "href": "/products/reltalk",
+      "why": "Same subject as /docs/talk-family/reltalk; merges in the merge stage."
+    },
+    {
+      "href": "/docs/talk-family/sqlsel",
+      "why": "Same subject as /products/sqlsel; merges in the merge stage."
+    },
+    {
+      "href": "/products/arctictalk",
+      "why": "Same subject as /docs/talk-family/arctic; merges in the merge stage."
+    },
+    {
+      "href": "/docs/talk-family/arctictalk",
+      "why": "Alias of /docs/talk-family/arctic; becomes a forwarding page."
+    },
+    {
+      "href": "/products/turbotalk",
+      "why": "Legacy alias; becomes a forwarding page."
+    },
+    {
+      "href": "/docs/talk-family/turbotalk",
+      "why": "Legacy alias; becomes a forwarding page."
+    },
+    {
+      "href": "/docs/talk-family/parallel-gui-tui",
+      "why": "Same subject as /products/parallel-gui-tui; merges in the merge stage."
+    }
+  ],
+  "hidden_prefixes": [
+    {
+      "prefix": "/news/",
+      "why": "News items are reached from the News page, newest first."
+    },
+    {
+      "prefix": "/lab/",
+      "why": "Local-only pages; never published."
+    },
+    {
+      "prefix": "/portal/",
+      "why": "Local-only pages; never published."
+    }
+  ]
+}
