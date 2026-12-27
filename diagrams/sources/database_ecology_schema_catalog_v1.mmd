@@ -1,3 +1,10 @@
+---
+config:
+  layout: elk
+  flowchart:
+    nodeSpacing: 20
+    rankSpacing: 30
+---
 flowchart TB
   ROOT["DotTalk++ / LabTalk database schema catalog"]
 
@@ -8,6 +15,7 @@ flowchart TB
     MCCOG["MCC original<br/>12 reference tables"]
     BIBLE["Bible x64<br/>13 SQLite tables"]
     PIN["Pinocchio<br/>2 benchmark tables"]
+    BIBLE ~~~ PIN
   end
 
   subgraph OPS["Runtime and governance"]
@@ -30,6 +38,7 @@ flowchart TB
     PYCRUD["PyCRUD demo<br/>4 SQLite tables"]
     MEMO["Memo / dialect fixtures<br/>14 tables"]
     SANDBOX["Sandbox / probes<br/>50 generated tables"]
+    PYCRUD ~~~ MEMO ~~~ SANDBOX
   end
 
   ROOT --> EDU

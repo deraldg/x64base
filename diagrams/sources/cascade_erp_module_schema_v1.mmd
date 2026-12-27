@@ -1,4 +1,11 @@
-flowchart LR
+---
+config:
+  layout: elk
+  flowchart:
+    nodeSpacing: 18
+    rankSpacing: 30
+---
+flowchart TB
   subgraph FIN["Finance - 6 tables"]
     GL["GL_Accounts<br/>GL_Journal"]
     AP["AP_Invoices<br/>AP_Payments"]

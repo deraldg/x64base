@@ -8,8 +8,8 @@
   "upstream_authority": "ccode:labtalk/diagrams/cascade_dual_carrier_schema_v1.mmd",
   "generator": "@mermaid-js/mermaid-cli@11.16.0",
   "generator_config": "diagrams/mermaid-config.json",
-  "source_sha256": "652b2228029fe2d6db2a313a9c61dc8f35cc33f2dafd89727f8d794b7e18e190",
-  "output_sha256": "a6441ab8ca386857052b8f0cfdb44f98229699a198a3031121f40c2d528d4b82",
+  "source_sha256": "a82109b2c40febea214ddff3fee932e09e45658e3bf9a661d41fba0ffb1ab6c0",
+  "output_sha256": "e4f0bdd0d14c7e0ca02c31f1ae0aef4b4fe5eec533f40ef971538634cfd87b58",
   "truth_status": "source-derived",
   "review_status": "review-needed"
 }
