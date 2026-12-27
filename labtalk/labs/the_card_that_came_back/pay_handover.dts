@@ -1,0 +1,27 @@
+* pay_handover.dts -- the lesson The Card That Came Back, the hand-over.
+* The balanced pay run leaves COBOL and becomes two dBASE tables.
+* Run it from DotTalk++:
+*     DOTSCRIPT <the full path of this file>
+* The tables are made new each time in dottalkpp/data/tmp/pay_history,
+* a folder that deck.py new makes and git ignores. Nothing else is written.
+
+SETPATH DBF &_DATA/tmp/pay_history
+
+SELECT 1
+CREATE DBASE SOLDIERS (NUMBER C(6), NAME C(20), OLD_PAY N(9,2), NEW_PAY N(9,2))
+IMPORT &_DATA/projects/cobol/data/pay_soldiers.csv
+SELECT 2
+CREATE DBASE CHANGES (FORM C(5), LINE C(1), NUMBER C(6), INSTR C(6), STARTS D, AMOUNT N(9,2))
+IMPORT &_DATA/projects/cobol/data/pay_changes.csv
+
+ECHO H1 TEN CARDS AND THE TOTAL OF THE FORMS
+SQLSEL SELECT COUNT(*) AS CARDS, SUM(AMOUNT) AS TOTAL FROM CHANGES
+
+ECHO H2 WHY IS THIS SOLDIER PAID THIS MUCH?
+SQLSEL SELECT s.NAME, s.OLD_PAY, c.FORM, c.LINE, c.INSTR, c.STARTS, c.AMOUNT, s.NEW_PAY FROM SOLDIERS s JOIN CHANGES c ON c.NUMBER = s.NUMBER WHERE s.NAME = 'SPRUCE WALTER' ORDER BY c.LINE
+
+ECHO H3 PAY BEFORE AND AFTER, ALL SOLDIERS
+SQLSEL SELECT SUM(OLD_PAY) AS BEFORE, SUM(NEW_PAY) AS AFTER FROM SOLDIERS
+
+ECHO H4 ADDED AND TAKEN OUT, BY INSTRUCTION
+SQLSEL SELECT INSTR, SUM(AMOUNT) AS TOTAL FROM CHANGES GROUP BY INSTR ORDER BY INSTR

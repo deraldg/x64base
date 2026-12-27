@@ -36,6 +36,18 @@ Your own history. The case says 1983 to 1985 and has the most to check.
 8. Did rejects come back for you to fix and run again, as the case says?
 9. The chat notes guess at IBM mainframes and COBOL. Do you know either first
    hand? If not, we keep both marked as a guess or leave them out.
+   **Owner memory, 2026-12-27, on the input form (questions 3 to 5):** row based,
+   with character boxes, about four lines. The first six or so boxes were bold or
+   similar, probably the instruction, and the arguments followed. The boxes ran on
+   without gaps and had no headings. About 5 x 7, a
+   duplicate form, with a DD number on it. The number is not known yet. DD Form
+   114, Military Pay Order, is a candidate only: its 2007 edition is a table
+   (identifier, name, reason, dates), not rows of character boxes.
+   **Also owner memory, 2026-12-27 (question 2, in part):** the office worked out
+   both pay and travel reimbursements and coded the cards. A key of the first four
+   letters of the last name and the last four of the first is remembered, perhaps only for
+   microfiche; the cards probably used the Social Security number. The Army
+   changed to it on 1 July 1969, but no card layout has been seen.
 10. Do you have any paper from that time (a manual, a blank form, a training
     certificate) we could cite?
 
@@ -85,6 +97,11 @@ Mostly public history, so outside sources can cover it. Three points are yours.
 - **HIST-020:** JUMPS's full name and its 1971 rollout. The chat notes cite a
   1972 Army War College case study, but that study has not been read or
   attached. Someone must find it.
+  **Found 2026-12-27** by Claude (Anthropic): J. Claud Wallace Jr., 8 March 1972,
+  <https://apps.dtic.mil/sti/pdfs/AD0764799.pdf>, read in part. It gives the
+  rollout as July to December 1971 and the first center's computers as UNIVAC
+  494s, with tape. It names no IBM machine and no COBOL, so the guess in
+  question 9 has no support for 1971. The years 1983 to 1985 are still open.
 - **HIST-030:** what a CODASYL set is, and the owner/member rule. Textbooks and
   the CODASYL reports cover this.
 - **HIST-040:** release dates and product history for dBASE, Clipper, FoxPro,
