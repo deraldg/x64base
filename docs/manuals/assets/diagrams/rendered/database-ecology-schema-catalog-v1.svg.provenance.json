@@ -8,8 +8,8 @@
   "upstream_authority": "ccode:labtalk/diagrams/database_ecology_schema_catalog_v1.mmd",
   "generator": "@mermaid-js/mermaid-cli@11.16.0",
   "generator_config": "diagrams/mermaid-config.json",
-  "source_sha256": "3515f8b8591758d67e1d61de88776a279f3457f5d926b097275453918bf3e20c",
-  "output_sha256": "b491efaa459d35eaf06321198bf2e559434be0311d4d21c49978d555a516238a",
+  "source_sha256": "b9e47d2dbfa32006addf44b69c4d94ce3f90e69fbfa0cfbb2682ad0f0ec601f9",
+  "output_sha256": "0ed00e26c7ac4e2235d029aa57cc9d452f2d36a0e4d718cf39459ff0aa647084",
   "truth_status": "source-observed",
   "review_status": "review-needed"
 }
