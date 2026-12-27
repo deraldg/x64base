@@ -152,6 +152,13 @@ the same way. The fix is the same: point at the authority instead of copying it.
 Q4 of AIF-208 (the PR queue moving onto `SYSQ*`) is open and touches the same
 ledger. **D and E wait for it**; A, B and C do not.
 
+**213.1, built 2026-12-26 PT:** `dev_queue.lane_status` is the rule and
+`tools/tracking/seed_tracking.py` uses it when it writes `SYSLANE`. A blocked item
+makes the lane partial, every item done makes it landed, and a lane with no items
+keeps the status read from its intake row. "Closed" and "retired" have no item
+equivalent, so the row's word stands once no item is live. The live table changes
+at the next reseed (`tools/tracking/reload_tracking_tables.dts`).
+
 ## 6. Not claimed
 
 No view is built. No schema is changed. The `SYSTASK`-is-superseded reading

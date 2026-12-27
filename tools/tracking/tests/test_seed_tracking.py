@@ -66,6 +66,19 @@ class SeedTrackingTests(unittest.TestCase):
         for rl in self.runlane:
             self.assertIn(rl["RUNKEY"], run_keys, f"SYSRUNLANE references unknown run {rl['RUNKEY']}")
 
+    def test_lane_status_comes_from_the_dev_queue(self):
+        """R155, 213.1: a lane with items shows what they say; one without keeps its row's word."""
+        mod = _load_seeder()
+        dq = mod._dev_queue()
+        text = {r["LKEY"]: r["STATUS"] for r in mod.extract_lanes(REPO)}
+        want = dq.lane_statuses(dq.read_items(REPO / dq.CSV_REL), dq.read_open_items(REPO / dq.OPEN_ITEMS_REL),
+                                mod.dt.date.today(), text)
+        got = {r["LKEY"]: int(r["STATUS"]) for r in self.lanes}
+        self.assertEqual(got, want)
+        with_items = {i.lane for i in dq.read_items(REPO / dq.CSV_REL)}
+        self.assertTrue(any(got[k] != text[k] for k in got if k in with_items), "the derivation changed nothing")
+        self.assertTrue(all(got[k] == text[k] for k in got if k not in with_items))
+
     def test_proof_keys_unique(self):
         keys = [r["PKEY"] for r in self.proofs]
         self.assertEqual(len(keys), len(set(keys)), "duplicate PKEY")
