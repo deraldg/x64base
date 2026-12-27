@@ -406,6 +406,50 @@ def order_queue(items: list[Item], open_items: list[Item], today: dt.date,
     return placed, gone
 
 
+# SYSLANE.STATUS codes (include/portal/tracking_schema.hpp)
+LANE_PROPOSED, LANE_ACTIVE, LANE_PARTIAL, LANE_LANDED, LANE_CLOSED, LANE_RETIRED = range(6)
+
+
+def lane_status(live: list[str], gone: list[str], authored: int) -> int:
+    """A lane's SYSLANE.STATUS worked out from its items (owner ruling R155, 213.1).
+
+    live: the STATE of each live item (order_queue); gone: the STATUS of the rest.
+    authored: the status read from the lane's intake row. It stands for a lane with no
+    items, and for "closed" and "retired" once no item is live: items have no such word.
+
+      any item BLOCKED                      -> partial
+      every item done                       -> landed (or closed / retired as authored)
+      only PARKED items left                -> partial if something was done, else proposed
+      work left, something done or DOING    -> active
+      work left, nothing started            -> proposed
+    """
+    done = "done" in gone
+    if not live:
+        if not done or authored in (LANE_CLOSED, LANE_RETIRED):
+            return authored
+        return LANE_LANDED
+    if "BLOCKED" in live:
+        return LANE_PARTIAL
+    if all(s == "PARKED" for s in live):
+        return LANE_PARTIAL if done else LANE_PROPOSED
+    return LANE_ACTIVE if done or "DOING" in live else LANE_PROPOSED
+
+
+def lane_statuses(items: list[Item], open_items: list[Item], today: dt.date,
+                  authored: dict[str, int]) -> dict[str, int]:
+    """LKEY -> status for every lane in `authored`. Offline: a dependency on a PR counts
+    as waiting, never as blocked, so the answer is the same on every machine."""
+    placed, gone = order_queue(items, open_items, today)
+    live_by: dict[str, list[str]] = {}
+    gone_by: dict[str, list[str]] = {}
+    for i in placed:
+        if not i.is_open_item:
+            live_by.setdefault(i.lane, []).append(i.state)
+    for i in gone:
+        gone_by.setdefault(i.lane, []).append(i.status)
+    return {k: lane_status(live_by.get(k, []), gone_by.get(k, []), v) for k, v in authored.items()}
+
+
 def agent_ok(i: Item, agent: str | None) -> bool:
     if not agent:
         return True

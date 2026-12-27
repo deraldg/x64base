@@ -29,7 +29,9 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
+import importlib.util
 import re
+import sys
 from pathlib import Path
 
 import yaml
@@ -91,8 +93,31 @@ def _epoch(datestr: str) -> int:
         return 0
 
 
+def _dev_queue():
+    path = REPO / "tools" / "git" / "dev_queue.py"
+    spec = importlib.util.spec_from_file_location("dev_queue", path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("dev_queue", mod)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def derive_lane_status(root: Path, rows: list[dict]) -> list[dict]:
+    """Replace the status guessed from a lane's intake text with the one its dev-queue
+    items give (R155, 213.1; the rule is dev_queue.lane_status). A lane with no items
+    keeps the text's."""
+    dq = _dev_queue()
+    items = dq.read_items(root / dq.CSV_REL)
+    got = dq.lane_statuses(items, dq.read_open_items(root / dq.OPEN_ITEMS_REL), dt.date.today(),
+                           {r["LKEY"]: r["STATUS"] for r in rows})
+    for r in rows:
+        r["STATUS"] = got[r["LKEY"]]
+    return rows
+
+
 def _lane_status(text: str) -> int:
-    """Coarse first-pass status code (schema STATUS ladder). Refinement pending."""
+    """Status guessed from the intake row's text; stands only for a lane with no
+    dev-queue items (derive_lane_status)."""
     t = (text or "").lower()
     if "retired" in t:
         return 5
@@ -202,7 +227,7 @@ def _write_csv(path: Path, rows: list[dict], columns: list[str]) -> None:
 
 
 def seed(root: Path, out: Path) -> dict:
-    lanes = _assign_ids(extract_lanes(root))
+    lanes = _assign_ids(derive_lane_status(root, extract_lanes(root)))
     runs, runlane = extract_runs(root)
     runs = _assign_ids(runs)
     proofs = _assign_ids(extract_proofs(root))

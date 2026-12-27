@@ -95,6 +95,31 @@ class Order(unittest.TestCase):
         self.assertEqual(dict(got), {"OI-001": "READY", "OI-002": "WAIT", "OI-003": "BLOCKED"})
 
 
+class LaneStatus(unittest.TestCase):
+    """R155, 213.1: a lane's status is worked out from its items."""
+
+    def test_rule(self):
+        for live, gone, authored, want in (
+                ([], [], 2, 2),                                 # no items: the intake row's word
+                ([], ["done", "dropped"], 1, 3), ([], ["dropped"], 1, 1),
+                ([], ["done"], 4, 4), ([], ["done"], 5, 5),     # closed / retired stand once nothing is live
+                (["READY"], ["done"], 4, 1),                    # but not over live work
+                (["BLOCKED", "DOING"], ["done"], 1, 2),
+                (["PARKED"], ["done"], 1, 2), (["PARKED"], [], 1, 0),
+                (["PARKED", "READY"], ["done"], 1, 1),
+                (["DOING"], [], 0, 1), (["READY", "WAIT"], [], 1, 0)):
+            self.assertEqual(dq.lane_status(live, gone, authored), want, (live, gone, authored))
+
+    def test_through_the_queue(self):
+        def it(n, lane, status, ruling=""):
+            return dq.Item(item=f"DQ-{n:04d}", title="t", lane=lane, status=status, needs_ruling=ruling)
+        items = [it(1, "AIF-001", "done"), it(2, "AIF-002", "open", "which?"), it(3, "AIF-003", "doing"),
+                 it(4, "", "open"), it(5, "AIF-004", "done"), it(6, "AIF-004", "open")]
+        items[5].depends = ["#12"]                              # offline: waits, is not blocked
+        got = dq.lane_statuses(items, [], dt.date(2026, 12, 26), {f"AIF-00{n}": 0 for n in range(1, 6)})
+        self.assertEqual(got, {"AIF-001": 3, "AIF-002": 2, "AIF-003": 1, "AIF-004": 1, "AIF-005": 0})
+
+
 class Agent(unittest.TestCase):
     def test_codex_gets_small_no_deadline_only(self):
         placed, _ = dq.order_queue([it(1, size="M"), it(2, size="S", deadline="2026-12-20"),

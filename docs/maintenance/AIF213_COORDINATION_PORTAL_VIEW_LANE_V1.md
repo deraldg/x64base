@@ -154,6 +154,13 @@ PR queue moving onto `SYSQ*`). Q4 was already done: PR 327 merged 2026-12-16 PT.
 The step table in `COORDINATION_DEV_QUEUE_V1.md` still said "PR open", which is
 where the wrong reading came from; it is corrected too.
 
+**213.1, built 2026-12-26 PT:** `dev_queue.lane_status` is the rule and
+`tools/tracking/seed_tracking.py` uses it when it writes `SYSLANE`. A blocked item
+makes the lane partial, every item done makes it landed, and a lane with no items
+keeps the status read from its intake row. "Closed" and "retired" have no item
+equivalent, so the row's word stands once no item is live. The live table changes
+at the next reseed (`tools/tracking/reload_tracking_tables.dts`).
+
 ## 6. Not claimed
 
 No view is built. No schema is changed. The `SYSTASK`-is-superseded reading
