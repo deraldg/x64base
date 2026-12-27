@@ -34,8 +34,18 @@ Story", with its sources.
 **The same people as COBOL.** CODASYL was formed in 1959, and one of its committees wrote the first
 COBOL [2]. That is the work Grace Hopper took part in, in the lesson The Card That Came Back. Later
 a CODASYL group, the Data Base Task Group, worked out how a COBOL program could use a database. Its
-reports came out in October 1969 and April 1971 [2]. The Army's JUMPS pay system went live in the
-second half of 1971. We have found no source that says JUMPS used a CODASYL database.
+reports came out in October 1969 and April 1971 [2].
+
+**UNIVAC and Unisys.** UNIVAC built its own database from those reports: DMS 1100, for its 1100
+series computers. COBOL programs used it, with commands such as FIND and GET [4]. UNIVAC's maker
+Sperry merged with Burroughs in 1986, and the company became Unisys [7]. The owner of this project
+worked with a Unisys CODASYL database at ALCOA. That is the owner's memory, and we do not know yet
+which product it was.
+
+**And the Army?** The first JUMPS pay center ran on UNIVAC 494 machines in 1971 [5]. In May 1979 the
+Army's finance center still used UNIVAC, and was putting in a new one of the 1100 series [6]. That is
+the series DMS 1100 was made for. Even so, we have found no source that says JUMPS used a CODASYL
+database, so putting the pay run into one is our example, not the Army's history.
 
 **The programmer as navigator.** Charles Bachman built the Integrated Data Store at General Electric
 and received the Turing Award for 1973 [3]. In the award lecture, "The Programmer as Navigator",
@@ -133,8 +143,8 @@ SQLSEL SELECT f.FORM, f.LINES, f.TOTAL, COUNT(*) AS CARDS, SUM(c.AMOUNT) AS ADDE
     -> (back to first)
 ```
 
-- **Step 3.** Positions 1 of 2, 2 of 2, and then 1 of 2 again. A ring has no end, so a program must
-  notice by itself that it has been all the way around.
+- **Step 3.** Positions 1 of 2, 2 of 2, and then 1 of 2 again. Here the ring starts over without a
+  word, so you must notice by yourself that you have been all the way around.
 - **Step 4.** Line 1 of the form is soldier 100417, Alder June, with 100.00 out for the family. That
   soldier's ring also has 125.00 of housing money from form 00021.
 - **Step 5.** The find fails and says so. The walk then shows Alder June's changes, because Alder
@@ -186,10 +196,13 @@ taste. The question "Why is this soldier paid this much?" must get the same answ
 
 - There are no real pointers here. The command looks through the member table for matching keys each
   time. In a CODASYL database the ties were kept in the database itself.
-- Bachman's program could step from a member straight to its owner [1]. This command cannot, so in
-  step 4 you read the form number and asked for it.
+- Bachman's program could step from a member straight to its owner [1], and so could a DMS 1100
+  program [4]. This command cannot, so in step 4 you read the form number and asked for it. The words
+  `FIND OWNER` mean something else here: look up an owner by its number.
 - A real program did this in COBOL and could also store, change and remove records. This command only
   reads.
+- At the end of a set, DMS 1100 gave the program a status code that said so [4]. This command just
+  starts over.
 - A real database had a written schema. Here the map is built into the command: the world named PAY.
 
 ## Proof Links
@@ -206,7 +219,10 @@ None of these was read in full. Open the source before you quote it.
 2. National Bureau of Standards, [CODASYL Data Description Language, Handbook 113](https://nvlpubs.nist.gov/nistpubs/Legacy/hb/nbshandbook113.pdf), January 1974.
 3. IEEE Computer Society, [Charles Bachman](https://history.computer.org/pioneers/bachman.html).
 
-The date of JUMPS is from source 1 of The Card That Came Back.
+4. UNIVAC, [DMS 1100 Data Manipulation Language, Programmer Reference, UP-7992](https://fourmilab.ch/documents/univac/manuals/pdf/Software/UP-7992_DMS_1100_DML_Programmer_Ref_1973.pdf), 1973.
+5. J. Claud Wallace Jr., [The Development and Fielding of a Major Computer System: JUMPS-Army](https://apps.dtic.mil/sti/pdfs/AD0764799.pdf), US Army War College, 1972.
+6. Georgia Institute of Technology, [Automating the Exchange of Military Personnel Data, Appendices, Volume II](https://apps.dtic.mil/sti/pdfs/ADA110066.pdf), June 1981, Army papers of 15 and 30 May 1979.
+7. Wikipedia, [Unisys](https://en.wikipedia.org/wiki/Unisys).
 
 ## Instructor Notes
 
@@ -218,5 +234,5 @@ The date of JUMPS is from source 1 of The Card That Came Back.
 
 ## Next Gate
 
-The owner checks the history against the ALCOA years, if they fit. Then a student who did not write the
+The owner checks the history, and names the Unisys product if it comes back to mind. Then a student who did not write the
 lesson follows it on Windows. All steps were run on Linux on 2026-12-27.

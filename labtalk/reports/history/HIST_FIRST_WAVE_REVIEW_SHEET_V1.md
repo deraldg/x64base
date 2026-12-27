@@ -48,6 +48,15 @@ Your own history. The case says 1983 to 1985 and has the most to check.
    letters of the last name and the last four of the first is remembered, perhaps only for
    microfiche; the cards probably used the Social Security number. The Army
    changed to it on 1 July 1969, but no card layout has been seen.
+   **Decided 2026-12-27 (question 9):** the owner recalled an IBM mainframe, then
+   chose UNIVAC for the story, to follow the 1972 study. **Found the same day** by
+   Claude (Anthropic): Army papers of May 1979 in
+   <https://apps.dtic.mil/sti/pdfs/ADA110066.pdf> (read in part) say the finance
+   center used UNIVAC equipment and was installing a UNIVAC 1182. That is three
+   years before the owner's time. IBM has no source; the chat note calls it an
+   inference itself. The same papers tell of JACS, a test from April or May 1979
+   of typing pay changes at a terminal, which bears on question 5.
+   **Question 1:** the owner says "I was in 1982"; the case says 1983 to 1985.
 10. Do you have any paper from that time (a manual, a blank form, a training
     certificate) we could cite?
 
@@ -64,6 +73,14 @@ Your own history. The case gives only "1970s-1980s".
 15. Did you write COBOL that walked sets yourself, or work with programs that did?
 16. Were "set" and "ring" the words people used there, or words from later reading?
 17. Do you have a manual or course notes from that time we could cite?
+
+**Answered 2026-12-27 (question 13):** ALCOA used a Unisys CODASYL database
+(owner memory). **Already in the tree:** the developer profile says payroll systems
+and Unisys mainframe work (question 12), so the customers and orders of the
+picture are the picture's own; and `labtalk/philosophy/THESES_REGISTRY_V1.md` dates
+an ALCOA idea to 1990 (question 11). Together with the 1986 merger that puts the
+work later than the case's "1970s-1980s", which fits the database model and not
+the job. Still open: the product (question 14), questions 15 to 17.
 
 ## HIST-040: xBase as a Major Platform
 

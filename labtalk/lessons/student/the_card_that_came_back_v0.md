@@ -34,7 +34,7 @@ up. They are not the Army's. What is real history is under "Source Story", with 
 
 **The Army's pay system.** JUMPS is the Joint Uniform Military Pay System. The Army started it
 worldwide between July and December 1971. Its first center ran on UNIVAC 494 computers and tape,
-with one pay run a month that took six days [1]. Much of the input was punched cards [2]. In 1978
+with one pay run a month that took six days [1]. The finance center still used UNIVAC in May 1979 [9]. Much of the input was punched cards [2]. In 1978
 auditors counted the cards that JUMPS sent back: 1 in 100 at Fort Campbell and 3.6 in 100 at Fort
 Bragg. Putting a rejected card right took both posts six days on average [3].
 
@@ -223,6 +223,8 @@ A batch that is held hands on no rows. An error that crosses is harder to find a
 ## Where the comparison stops
 
 - The real system had far more rules and codes than six, and a soldier's record was much longer.
+- In 1979 the Army began to test JACS, which let finance offices type pay changes at a terminal and
+  check them before sending [9]. An office in 1983 may have had cards, terminals or both.
 - Your second run takes a second. For a finance office in 1978 a reject took days.
 - The machine code of the holes is the common one for capital letters and digits [7]. The layout
   of the columns is ours.
@@ -246,6 +248,7 @@ None of these was read in full. Open the source before you quote it.
 6. Naval History and Heritage Command, [Hopper, Grace Murray](https://history.navy.mil/research/library/research-guides/modern-biographical-files-ndl/modern-bios-h/hopper-grace-murray-text.html).
 7. [FIPS PUB 14, Hollerith Punched Card Code](https://nvlpubs.nist.gov/nistpubs/Legacy/FIPS/fipspub14.pdf), 1971.
 8. National Archives, [Social Security Numbers](https://www.archives.gov/personnel-records-center/social-security-numbers).
+9. Georgia Institute of Technology, [Automating the Exchange of Military Personnel Data, Appendices, Volume II](https://apps.dtic.mil/sti/pdfs/ADA110066.pdf), June 1981, Army papers of 14, 15 and 30 May 1979.
 
 ## Instructor Notes
 
