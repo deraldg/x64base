@@ -4039,7 +4039,7 @@ const std::vector<MessageDef>& all_messages()
             "COMMAND:MULTIREP",
             "USAGE",
             "INFO",
-            "Usage:\n  MULTIREP USAGE\n  MULTIREP <field> WITH <value>[, <field> WITH <value>]...\nExamples:\n  MULTIREP LNAME WITH \"Smith\", FNAME WITH \"John\"\n  MULTIREP DOB WITH 20000101, ACTIVE WITH .T.\nNotes:\n  - MULTIREP requires an open table and a current record.\n  - All assignments are validated before the physical write.\n  - MULTIREP uses one record lock and one DBF write.\n  - Memo fields are written through the memo backend.\n  - Direct index maintenance uses before/after snapshots.\n  - Changed fields are marked STALE only if index maintenance fails."
+            "Usage:\n  MULTIREP USAGE\n  MULTIREP <field> WITH <value>[, <field> WITH <value>]...\nExamples:\n  MULTIREP LNAME WITH \"Smith\", FNAME WITH \"John\"\n  MULTIREP DOB WITH 20000101, ACTIVE WITH .T.\nNotes:\n  - MULTIREP requires an open table and a current record.\n  - All assignments are validated before the physical write.\n  - <field> is a field name; a field number is refused.\n  - MULTIREP uses one record lock and one DBF write.\n  - Memo fields are written through the memo backend.\n  - Direct index maintenance uses before/after snapshots.\n  - Changed fields are marked STALE only if index maintenance fails."
         },
         {
             MessageId::ReplaceMultiExpectedFieldAfterFieldText,
@@ -11731,7 +11731,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::ScxUnknownSubText, "fr", "sous-commande inconnue : {sub}" },
         { MessageId::ScxUnknownSubText, "de", "unbekannter Unterbefehl: {sub}" },
         { MessageId::ScxUnknownSubText, "it", "sottocomando sconosciuto: {sub}" },
-        { MessageId::ReplaceMultiUsageText, "en-US", "Usage:\n  MULTIREP USAGE\n  MULTIREP <field> WITH <value>[, <field> WITH <value>]...\nExamples:\n  MULTIREP LNAME WITH \"Smith\", FNAME WITH \"John\"\n  MULTIREP DOB WITH 20000101, ACTIVE WITH .T.\nNotes:\n  - MULTIREP requires an open table and a current record.\n  - All assignments are validated before the physical write.\n  - MULTIREP uses one record lock and one DBF write.\n  - Memo fields are written through the memo backend.\n  - Direct index maintenance uses before/after snapshots.\n  - Changed fields are marked STALE only if index maintenance fails." },
+        { MessageId::ReplaceMultiUsageText, "en-US", "Usage:\n  MULTIREP USAGE\n  MULTIREP <field> WITH <value>[, <field> WITH <value>]...\nExamples:\n  MULTIREP LNAME WITH \"Smith\", FNAME WITH \"John\"\n  MULTIREP DOB WITH 20000101, ACTIVE WITH .T.\nNotes:\n  - MULTIREP requires an open table and a current record.\n  - All assignments are validated before the physical write.\n  - <field> is a field name; a field number is refused.\n  - MULTIREP uses one record lock and one DBF write.\n  - Memo fields are written through the memo backend.\n  - Direct index maintenance uses before/after snapshots.\n  - Changed fields are marked STALE only if index maintenance fails." },
         { MessageId::ReplaceMultiExpectedFieldAfterFieldText, "en-US", "expected field after FIELD." },
         { MessageId::ReplaceMultiExpectedWithAfterFieldText, "en-US", "expected WITH after field." },
         { MessageId::ReplaceMultiEmptyValueText, "en-US", "empty value." },

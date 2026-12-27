@@ -67,6 +67,9 @@
 // notes:
 //   MULTIREP requires an open table and a current record.
 //   MULTIREP validates all assignments before applying the physical write.
+//   MULTIREP takes each field by name, in any letter case. A field number is refused
+//   with "invalid field token" and nothing is written, not even the other
+//   assignments on the line (owner ruling 2026-12-27).
 //   RHS values are evaluated/dequoted before validation and storage.
 //   Memo fields are written through the memo backend before storing the memo token.
 //   With TABLE ON, MULTIREP stages its assignments in the table buffer, takes no
@@ -112,7 +115,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
-#include <limits>
 #include <iomanip>
 #include <locale>
 #include <sstream>
@@ -170,23 +172,6 @@ static void trim_inplace(std::string& s) {
 static std::string trim_copy(std::string s) {
     trim_inplace(s);
     return s;
-}
-
-static bool try_parse_int(const std::string& s, int& out) {
-    if (s.empty()) return false;
-    size_t i = 0;
-    if (s[0] == '+' || s[0] == '-') i = 1;
-    for (; i < s.size(); ++i) {
-        if (!std::isdigit((unsigned char)s[i])) return false;
-    }
-    try {
-        long long v = std::stoll(s);
-        if (v < std::numeric_limits<int>::min() || v > std::numeric_limits<int>::max()) return false;
-        out = (int)v;
-        return true;
-    } catch (...) {
-        return false;
-    }
 }
 
 static bool is_ident_start(char c) {
@@ -356,26 +341,18 @@ static bool parse_assignments(std::istringstream& iss,
 
         trim_inplace(fieldTok);
 
-        int dummy = 0;
-        if (!try_parse_int(fieldTok, dummy)) {
-            if (fieldTok.empty() || !is_ident_start(fieldTok[0])) {
-                err = cli::cmdout::message_text(
-                    dottalk::helpdata::MessageId::ReplaceMultiInvalidFieldTokenText,
-                    {{"field", fieldTok}});
-                return false;
-            }
-            for (char c : fieldTok) {
-                if (!is_ident_char(c)) {
-                    err = cli::cmdout::message_text(
-                        dottalk::helpdata::MessageId::ReplaceMultiInvalidFieldTokenText,
-                        {{"field", fieldTok}});
-                    return false;
-                }
-            }
+        // Fields are taken by NAME only, like REPLACE (owner ruling 2026-12-27).
+        // A field number is not an identifier, so it is refused here, before
+        // any assignment is evaluated or written.
+        if (fieldTok.empty() || !is_ident_start(fieldTok[0]) ||
+            !std::all_of(fieldTok.begin(), fieldTok.end(), is_ident_char)) {
+            err = cli::cmdout::message_text(
+                dottalk::helpdata::MessageId::ReplaceMultiInvalidFieldTokenText,
+                {{"field", fieldTok}});
+            return false;
         }
 
-        int fld = 0;
-        if (!try_parse_int(fieldTok, fld)) fld = resolve_field_index_by_name_ci(A, fieldTok);
+        const int fld = resolve_field_index_by_name_ci(A, fieldTok);
         if (fld <= 0) {
             err = cli::cmdout::message_text(
                 dottalk::helpdata::MessageId::ReplaceMultiUnknownFieldText,
@@ -596,10 +573,7 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
     resolved.reserve(updates.size());
 
     for (const auto& u : updates) {
-        int fld = 0;
-        if (!try_parse_int(u.name, fld)) {
-            fld = resolve_field_index_by_name_ci(A, u.name);
-        }
+        const int fld = resolve_field_index_by_name_ci(A, u.name);
         if (fld <= 0) {
             if (error) {
                 *error = cli::cmdout::message_text(

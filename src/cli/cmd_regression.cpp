@@ -2690,7 +2690,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "WRITE_FOR_REFUSE",
         "write_for_refuse_regression.dts",
-        "DELETE, RECALL AND REPLACE REFUSE A FOR THEY CANNOT USE, BEFORE ANY ROW CHANGES (owner ruling 2026-12-15 PT: 'pros win -- we don't have a legacy to protect'). After COUNT_EVAL_REFUSE the writing commands still had the hole: DELETE FOR and RECALL FOR read every row whose predicate could not be evaluated as a non-match and printed '0 deleted' / '0 recalled'; and REPLACE, which has no FOR or WHILE clause, took the whole tail as the value, so REPLACE TOPICKEY WITH \"X\" FOR <pred> STORED the text of the clause in the field. DELETE FOR and RECALL FOR now read SelectionResult::eval_error_rows after selection and before any write, and refuse with the first message; REPLACE refuses a FOR or WHILE word that stands outside quotes and parentheses. WriteForRefuseV1 grades six exact blocks and three true markers: W1/W3/W5 are the discriminators (each refusal followed by a reading that proves nothing changed: COUNT DELETED stays 0, then 1; the field keeps DOT|PACK), W2/W4 the counterweight (a working function FOR still deletes and recalls), M2 the quoted word FOR is still a value, W7/M3 WHILE refuses. Negative control, cloud Linux 2026-12-15 on the pre-change build: W1 '0 deleted', W3 '0 recalled', M1 and M3 .F. (the clause text was written). COPY has no FOR clause and already refuses one. Disposable SANDBOX WFRFIX erased at both ends; mints no catalog row. Explicit-run until soaked. 2026-12-21 (DQ-0216, scoped REPLACE): REPLACE now HAS FOR and WHILE, so W5 and W7 grade the evaluation refusal (unknown function in FOR / WHILE) instead of a blanket refusal; M1 and M3 still prove nothing was written. The scoped form itself is graded by REPLACE_SCOPE.",
+        "DELETE, RECALL AND REPLACE REFUSE A FOR THEY CANNOT USE, BEFORE ANY ROW CHANGES (owner ruling 2026-12-15 PT: 'pros win -- we don't have a legacy to protect'). After COUNT_EVAL_REFUSE the writing commands still had the hole: DELETE FOR and RECALL FOR read every row whose predicate could not be evaluated as a non-match and printed '0 deleted' / '0 recalled'; and REPLACE, which has no FOR or WHILE clause, took the whole tail as the value, so REPLACE TOPICKEY WITH \"X\" FOR <pred> STORED the text of the clause in the field. DELETE FOR and RECALL FOR now read SelectionResult::eval_error_rows after selection and before any write, and refuse with the first message; REPLACE refuses a FOR or WHILE word that stands outside quotes and parentheses. WriteForRefuseV1 grades six exact blocks and three true markers: W1/W3/W5 are the discriminators (each refusal followed by a reading that proves nothing changed: COUNT DELETED stays 0, then 1; the field keeps DOT|PACK), W2/W4 the counterweight (a working function FOR still deletes and recalls), M2 the quoted word FOR is still a value, W7/M3 WHILE refuses. Negative control, cloud Linux 2026-12-15 on the pre-change build: W1 '0 deleted', W3 '0 recalled', M1 and M3 .F. (the clause text was written). COPY has no FOR clause and already refuses one. Disposable SANDBOX WFRFIX erased at both ends; mints no catalog row. Explicit-run until soaked. 2026-12-21 (DQ-0216, scoped REPLACE): REPLACE now HAS FOR and WHILE, so W5 and W7 grade the evaluation refusal (unknown function in FOR / WHILE) instead of a blanket refusal; M1 and M3 still prove nothing was written. The scoped form itself is graded by REPLACE_SCOPE. 2026-12-27 (owner ruling: MULTIREP takes field names only, like REPLACE): W8, W9 and M4 to M6 grade that a field number is refused, that one number on a MULTIREP line stops the whole line, and that names still write. Negative control: MULTIREP 2 WITH wrote field 2 before the change.",
         false,
         false,
         RegressionValidator::WriteForRefuseV1,
@@ -11846,6 +11846,13 @@ bool validate_vfp_blob_read(const RegressionSpec&, const std::string& transcript
     return true;
 }
 
+// Defined below, next to its first user.
+template <std::size_t N>
+bool require_lines_in_transcript_block(const std::string& transcript,
+                                       const char* label,
+                                       const char* marker,
+                                       const std::array<const char*, N>& required);
+
 // WRITE_FOR_REFUSE (2026-12-15 PT): DELETE/RECALL/REPLACE refuse a FOR they
 // cannot use, before any row changes.
 bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& transcript)
@@ -11863,25 +11870,37 @@ bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& tr
         "REPLACE FOR error: unknown function 'NOSUCHFN' (3 row(s) could not be evaluated) - refusing; nothing was written."}};
     static constexpr std::array<const char*, 1> w7{{
         "REPLACE WHILE error: unknown function 'NOSUCHFN' (at record 1) - refusing; nothing was written."}};
+    // Owner rulings 2026-12-26 / 2026-12-27: a field is taken by name only.
+    // MULTIREP prints its usage under the refusal, so W8 and W9 look for the
+    // refusal line instead of pinning the whole block.
+    static constexpr std::array<const char*, 2> w8{{
+        "REPLACE: field not found.", "invalid field token '2'."}};
+    static constexpr std::array<const char*, 1> w9{{"invalid field token '2'."}};
     if (!require_exact_transcript_block(transcript, L, "WFR-W1", w1) ||
         !require_exact_transcript_block(transcript, L, "WFR-W2", w2) ||
         !require_exact_transcript_block(transcript, L, "WFR-W3", w3) ||
         !require_exact_transcript_block(transcript, L, "WFR-W4", w4) ||
         !require_exact_transcript_block(transcript, L, "WFR-W5", w5) ||
-        !require_exact_transcript_block(transcript, L, "WFR-W7", w7)) {
+        !require_exact_transcript_block(transcript, L, "WFR-W7", w7) ||
+        !require_lines_in_transcript_block(transcript, L, "WFR-W8", w8) ||
+        !require_lines_in_transcript_block(transcript, L, "WFR-W9", w9)) {
         return false;
     }
-    static constexpr std::array<const char*, 3> kMarkers = {{
+    static constexpr std::array<const char*, 6> kMarkers = {{
         "WFR_M1_replace_for_wrote_nothing",
         "WFR_M2_quoted_for_is_a_value",
-        "WFR_M3_replace_while_wrote_nothing"
+        "WFR_M3_replace_while_wrote_nothing",
+        "WFR_M4_field_number_wrote_nothing",
+        "WFR_M5_mixed_line_wrote_nothing",
+        "WFR_M6_names_still_write"
     }};
     if (!validate_true_marker_contract(transcript, spec.name, "WFR_", kMarkers)) {
         return false;
     }
     std::cout << "WRITE_FOR_REFUSE: PASS -- DELETE FOR and RECALL FOR refuse an unevaluable\n"
                  "  predicate and change nothing, working FORs still write, REPLACE refuses an\n"
-                 "  unevaluable FOR and WHILE without writing, and a quoted FOR is still a value.\n";
+                 "  unevaluable FOR and WHILE without writing, a quoted FOR is still a value, and\n"
+                 "  REPLACE and MULTIREP refuse a field number without writing.\n";
     return true;
 }
 

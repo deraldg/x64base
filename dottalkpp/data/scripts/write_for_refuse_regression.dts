@@ -18,6 +18,9 @@
 * silently, recalls nothing silently, and writes the clause into the field).
 * WFR-W2/W4/W6 are the counterweight: working FORs and a value that merely
 * CONTAINS the word FOR inside quotes still work.
+*
+* WFR-W8/W9 (2026-12-27): a field NUMBER is refused the same way. MULTIREP
+* used to write by number while REPLACE refused it.
 * ============================================================================
 
 SET ECHO OFF
@@ -88,6 +91,26 @@ FORMULA "WFR-W7-BEGIN"
 REPLACE TOPICKEY WITH "Z" WHILE NOSUCHFN(TXT) > 0
 FORMULA "WFR-W7-END"
 ? "WFR_M3_replace_while_wrote_nothing:" + (TRIM(TOPICKEY) = "DOT|PACK")
+
+* W8: REPLACE and MULTIREP take a field by name only (owner rulings 2026-12-26
+* and 2026-12-27). A field number is refused; TXT is field 2.
+GO 2
+FORMULA "WFR-W8-BEGIN"
+REPLACE 2 WITH "BY NUMBER"
+MULTIREP 2 WITH "BY NUMBER"
+FORMULA "WFR-W8-END"
+? "WFR_M4_field_number_wrote_nothing:" + (TRIM(TXT) = "LIST is Implemented")
+
+* W9: one field number on the line refuses the whole MULTIREP, the named
+* assignment in front of it included.
+FORMULA "WFR-W9-BEGIN"
+MULTIREP TOPICKEY WITH "HALF", 2 WITH "BY NUMBER"
+FORMULA "WFR-W9-END"
+? "WFR_M5_mixed_line_wrote_nothing:" + (TRIM(TOPICKEY) = "DOT|LIST" .AND. TRIM(TXT) = "LIST is Implemented")
+
+* Counterweight: names still write, in any letter case.
+MULTIREP topickey WITH "DOT|NEW", TXT WITH "by name"
+? "WFR_M6_names_still_write:" + (TRIM(TOPICKEY) = "DOT|NEW" .AND. TRIM(TXT) = "by name")
 
 CLOSE ALL
 ERASE TABLE WFRFIX CONFIRM
