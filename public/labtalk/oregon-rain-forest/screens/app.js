@@ -342,6 +342,7 @@
   $("scene").addEventListener("webglcontextlost", e => { e.preventDefault(); }); $("scene").addEventListener("webglcontextrestored", () => location.reload());
   document.fonts?.ready.then(() => { for (const b of tags.values()) b.dataset.text = ""; dirty = true; });
   window.PSAP = { state, setDay, profitOn, today, cams };              // for the checks
+  $("read").textContent = `Read from ${D.read} of the company's x64base tables when this page was made. It is a saved copy: work done in the app does not show here.`;
   window.claude?.hot?.snapshot(() => ({ t: state.t }));
   const start = d => { if (d?.t) state.t = d.t; route(); requestAnimationFrame(frame); };
   window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
