@@ -486,6 +486,18 @@ void cmd_CALCWRITE(xbase::DbArea& area, std::istringstream& in) {
         return;
     }
 
+    // OI-102: as REPLACE does -- lock, read again, then work out the value.
+    xbase::locks::RecordWriteLock rec_lock;
+    if (!dottalk::table::is_enabled(area0)) {
+        std::string lock_err;
+        if (!xbase::cli::lockForDirectWrite(area, rec_lock, &lock_err)) {
+            cli::cmdout::print_prefixed_message(
+                "CALCWRITE", dottalk::helpdata::MessageId::CalcWriteDetailText,
+                {{"detail", lock_err + "."}});
+            return;
+        }
+    }
+
     const auto& f = area.fields()[(size_t)(field1 - 1)];
     const char ftype = (char)std::toupper((unsigned char)f.type);
     const int  flen  = (int)f.length;

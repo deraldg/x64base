@@ -10,6 +10,8 @@
 #include "cnx/cnx_backend.hpp"
 
 #include "xbase.hpp"
+#include "xbase_locks.hpp"
+#include "xbase/ramfs.hpp"
 #include "xbase_field_getters.hpp"   // AIF-157: the ONE field resolver
 #include "cnx/cnx.hpp"
 #include "xindex/null_key.hpp"   // AIF-169 P4: NULL sorts first
@@ -18,13 +20,16 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstdint>
 #include <ctime>
+#include <filesystem>
 #include <iostream>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -295,27 +300,145 @@ CnxTag* CnxBackend::activeTag_() noexcept
     return doc_.activeTag();
 }
 
-// Was the container left mid-save? CNX_HDRF_DIRTY is raised before the first
-// append and cleared by write_tagdir at the commit point, so finding it set at
-// open means some process died between the two.
+// ---- Several programs, one container (OI-102) -------------------------------
 //
-// AIF-079: this flag has existed since the format was defined, was written only
-// by PACK and ZAP, was cleared unconditionally by write_tagdir, and was read by
-// NOBODY. A recovery marker that nothing inspects is not a safety net, it is
-// decoration -- and M2 makes it load-bearing, so it had to stop being either
-// unset or unread. Only call this on a container already proven openable:
-// cnxfile::open CREATES a missing file, so probing a nonexistent path would
-// leave a stray empty container behind.
-static bool container_is_dirty_(const std::string& path)
+// A CNX is loaded whole and saved whole, so two programs that maintain the same
+// one must not save over each other. Three rules:
+//   1. Only one program writes the container at a time (ContainerLock_).
+//   2. Every save changes the container's state (state_of_): blocks are only
+//      appended, so a tag written again always gets a new root offset.
+//   3. A save that finds a state it did not load does not trust the order it
+//      holds. It works the tags it owes out again from the table, which every
+//      program has written its rows to first.
+
+// The lock file is <container>.lock, by the same rules as a table's: stale ones
+// of dead programs are taken over. An owner of its own per hold, so two
+// connections of one program exclude each other too.
+class ContainerLock_ {
+public:
+    explicit ContainerLock_(const std::string& container)
+    {
+        if (xbase::ramfs::is_virtual(container)) { held_ = true; return; }
+        path_ = container + ".lock";
+        const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        for (int step = 2;; step = std::min(step * 2, 50)) {
+            auto failure = xbase::locks::PathLockFailure::None;
+            if (xbase::locks::try_lock_path(path_, owner_, &error_, &failure)) {
+                held_ = locked_ = true;
+                error_.clear();
+                return;
+            }
+            if (failure == xbase::locks::PathLockFailure::Io ||
+                std::chrono::steady_clock::now() >= until) return;
+            std::this_thread::sleep_for(std::chrono::milliseconds(step));
+        }
+    }
+    ~ContainerLock_()
+    {
+        try { if (locked_) (void)xbase::locks::unlock_path(path_, owner_, nullptr); } catch (...) {}
+    }
+    ContainerLock_(const ContainerLock_&) = delete;
+    ContainerLock_& operator=(const ContainerLock_&) = delete;
+    bool held() const noexcept { return held_; }
+    const std::string& error() const noexcept { return error_; }
+
+private:
+    std::string path_;
+    std::string error_;
+    xbase::locks::Owner owner_ = xbase::locks::new_owner(xbase::locks::current_owner().member);
+    bool held_{false};
+    bool locked_{false};
+};
+
+static std::string state_of_(cnxfile::CNXHandle* h, bool& dirty)
 {
-    cnxfile::CNXHandle* h = nullptr;
-    if (!cnxfile::open(path, h) || !h) return false;
-
     cnxfile::CNXHeader hdr{};
-    const bool ok = cnxfile::read_header(h, hdr);
-    cnxfile::close(h);
+    std::vector<cnxfile::TagInfo> tags;
+    if (!cnxfile::read_header(h, hdr) || !cnxfile::read_tagdir(h, tags)) return {};
+    dirty = (hdr.flags & cnxfile::CNX_HDRF_DIRTY) != 0;
+    std::string out = std::to_string(hdr.tagdir_offset);
+    for (const auto& t : tags) {
+        out += '|' + t.name + ':' + std::to_string(t.root_page_off) + ':' +
+               std::to_string(t.stats_rec) + ':' + std::to_string(t.updated_ts);
+    }
+    return out;
+}
 
-    return ok && (hdr.flags & cnxfile::CNX_HDRF_DIRTY) != 0;
+// Empty when it cannot be read. Never creates the file (cnxfile::open would).
+static std::string state_on_disk_(const std::string& path, bool& dirty)
+{
+    std::error_code ec;
+    if (!xbase::ramfs::is_virtual(path) && !std::filesystem::exists(path, ec)) return {};
+    cnxfile::CNXHandle* h = nullptr;
+    if (!cnxfile::open(path, h) || !h) return {};
+    std::string out = state_of_(h, dirty);
+    cnxfile::close(h);
+    return out;
+}
+
+// Loads the document as ONE save left it. Another program may save while the
+// tags are read, so the state is read before and after and must agree; a
+// container marked dirty is one being saved now, or one whose writer died. The
+// lock tells those apart: it is free only when nobody is saving.
+bool CnxBackend::load_document_(std::string* err)
+{
+    const std::string path = cnx_path_.string();
+    for (int attempt = 0; attempt < 5; ++attempt) {
+        bool dirty_before = false, dirty_after = false;
+        const std::string before = state_on_disk_(path, dirty_before);
+        if (!doc_.open(cnx_path_, area_, err)) return false;
+        const std::string after = state_on_disk_(path, dirty_after);
+        if (!dirty_before && !dirty_after && before == after) {
+            loaded_state_ = after;
+            return true;
+        }
+        if (dirty_before || dirty_after) break;
+    }
+
+    const ContainerLock_ lock(path);
+    if (!lock.held()) {
+        if (err) *err = "the index is being saved by another program (" + lock.error() + ")";
+        return false;
+    }
+    if (!doc_.open(cnx_path_, area_, err)) return false;
+    bool dirty = false;
+    loaded_state_ = state_on_disk_(path, dirty);
+    // Recovery, after the document is known to load: an interrupted save left
+    // the directory pointing at the PREVIOUS blocks, which are intact, so this
+    // is not repairing corruption -- it is discarding an ordering we cannot
+    // prove. The rebuild reloads doc_ and clears the flag on its way through.
+    if (dirty) {
+        std::cout << "[CNX DIRTY] container was not cleanly saved; rebuilding: "
+                  << path << "\n";
+        try {
+            rebuild_locked_();
+        } catch (const std::exception& ex) {
+            std::cout << "[CNX DIRTY] rebuild failed: " << ex.what() << "\n";
+            if (err) *err = ex.what();
+            return false;
+        }
+    }
+    return true;
+}
+
+// Before this program maintains the index: take over what others saved. With
+// edits of its own still owed it keeps its order, and save() settles both.
+bool CnxBackend::refresh(std::string* err)
+{
+    if (cnx_path_.empty() || doc_.empty() || stale_ || !dirty_tags_.empty()) return true;
+    bool dirty = false;
+    if (state_on_disk_(cnx_path_.string(), dirty) == loaded_state_ && !dirty) return true;
+
+    // Rows another program appended: the new order names them, and an area
+    // that does not count them cannot read them to compare keys.
+    (void)area_.adoptGrownRecordCount();
+    drop_trees_();
+    if (!load_document_(err)) {
+        stale_ = true;
+        return false;
+    }
+    if (!active_tag_upper_.empty()) (void)doc_.selectTagByName(active_tag_upper_);
+    return true;
 }
 
 bool CnxBackend::open(const std::string& path)
@@ -337,23 +460,8 @@ bool CnxBackend::open(const std::string& path)
     cnx_path_ = path;
 
     std::string err;
-    if (!doc_.open(cnx_path_, area_, &err)) {
+    if (!load_document_(&err)) {
         return false;
-    }
-
-    // Recovery, after the document is known to load: an interrupted save left
-    // the directory pointing at the PREVIOUS blocks, which are intact, so this
-    // is not repairing corruption -- it is discarding an ordering we cannot
-    // prove. rebuild() reloads doc_ and clears the flag on its way through.
-    if (container_is_dirty_(cnx_path_.string())) {
-        std::cout << "[CNX DIRTY] container was not cleanly saved; rebuilding: "
-                  << cnx_path_.string() << "\n";
-        try {
-            rebuild();
-        } catch (const std::exception& ex) {
-            std::cout << "[CNX DIRTY] rebuild failed: " << ex.what() << "\n";
-            return false;
-        }
     }
 
     if (!active_tag_upper_.empty()) {
@@ -381,8 +489,7 @@ void CnxBackend::close()
     if (!dirty_tags_.empty()) {
         std::string err;
         if (!save(&err)) {
-            std::cout << "[CNX SAVE FAILED] " << err
-                      << " (container left dirty; next open will rebuild)\n";
+            std::cout << "[CNX SAVE FAILED] " << err << "\n";
         }
     }
 
@@ -391,6 +498,7 @@ void CnxBackend::close()
     cnx_path_.clear();
     active_tag_upper_.clear();
     dirty_tags_.clear();
+    loaded_state_.clear();
     stale_ = false;
 }
 
@@ -439,6 +547,17 @@ void CnxBackend::rebuild()
     if (cnx_path_.empty()) {
         throw std::runtime_error("CNX rebuild: no container path");
     }
+    const ContainerLock_ lock(cnx_path_.string());
+    if (!lock.held()) {
+        throw std::runtime_error("CNX rebuild: the index is being saved by another program (" +
+                                 lock.error() + ")");
+    }
+    rebuild_locked_();
+}
+
+void CnxBackend::rebuild_locked_()
+{
+    (void)area_.adoptGrownRecordCount();   // OI-102: index every row the file holds
 
     cnxfile::CNXHandle* h = nullptr;
     if (!cnxfile::open(cnx_path_.string(), h) || !h) {
@@ -527,6 +646,8 @@ void CnxBackend::rebuild()
         // Not clearing this would make the next save() re-append blocks
         // identical to the ones rebuild() has already committed.
         dirty_tags_.clear();
+        bool dirty = false;
+        loaded_state_ = state_on_disk_(cnx_path_.string(), dirty);
 
         stale_ = false;
         std::cout << "[CNX REBUILD COMPLETE]\n";
@@ -763,6 +884,22 @@ bool CnxBackend::save(std::string* err)
 
     if (cnx_path_.empty()) return fail("CNX save: no container path");
 
+    // OI-102: one program at a time, and never over an order this document was
+    // not loaded from. The rules are above ContainerLock_.
+    const ContainerLock_ lock(cnx_path_.string());
+    if (!lock.held()) {
+        return fail("CNX save: another program is saving the index (" + lock.error() +
+                    "); run REBUILD");
+    }
+    {
+        bool dirty = false;
+        const std::string now = state_on_disk_(cnx_path_.string(), dirty);
+        if ((dirty || now != loaded_state_) && !merge_foreign_save_(dirty, err)) {
+            stale_ = true;
+            return false;
+        }
+    }
+
     cnxfile::CNXHandle* h = nullptr;
     if (!cnxfile::open(cnx_path_.string(), h) || !h) {
         return fail("CNX save: unable to open container: " + cnx_path_.string());
@@ -843,8 +980,42 @@ bool CnxBackend::save(std::string* err)
         return fail("CNX save: unknown failure");
     }
 
+    bool dirty = false;
+    loaded_state_ = state_of_(h, dirty);
     cnxfile::close(h);
     dirty_tags_.clear();
+    return true;
+}
+
+// The container holds another program's save. Take its order for every tag this
+// program did not touch, and work the touched ones out from the table, where
+// both programs' rows are. The caller holds the container lock. `all_tags` when
+// the container was marked dirty: then none of its orders is vouched for.
+bool CnxBackend::merge_foreign_save_(bool all_tags, std::string* err)
+{
+    (void)area_.adoptGrownRecordCount();
+    drop_trees_();
+    if (!doc_.open(cnx_path_, area_, err)) return false;
+    if (!active_tag_upper_.empty()) (void)doc_.selectTagByName(active_tag_upper_);
+
+    const std::uint64_t saved_recno = area_.recno64();
+    const bool was_eof = area_.eof();
+    for (auto& tag : doc_.tags()) {
+        const std::string name = upper_copy_ascii_(tag.tagName());
+        if (!all_tags && dirty_tags_.count(name) == 0) continue;
+        const auto recnos = collect_sorted_recnos_for_tag_(area_, name);
+        if (recnos.empty() && area_.recCount64() > 0) {   // names no field: leave it
+            dirty_tags_.erase(name);
+            continue;
+        }
+        std::vector<InxEntry> entries;
+        entries.reserve(recnos.size());
+        for (const std::uint32_t r : recnos) entries.push_back(InxEntry{std::string{}, r});
+        tag.payload() = InxPayload::fromEntries1Inx(name, entries);
+        dirty_tags_.insert(name);
+    }
+    if (was_eof) (void)area_.gotoEof();
+    else if (saved_recno > 0) (void)area_.gotoRec64(saved_recno);
     return true;
 }
 

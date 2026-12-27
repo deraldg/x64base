@@ -176,6 +176,13 @@ struct IIndexBackend {
     // On false, *err (when non-null) carries a reportable reason. The caller
     // should treat the index as needing a rebuild.
     virtual bool save(std::string* err = nullptr) { (void)err; return true; }
+
+    // OTHER WRITERS (OI-102). A backend that holds the index in memory calls
+    // this moment "before I maintain it": take over what another program saved
+    // since it was loaded. The default is success with nothing to do, right for
+    // a backend whose store is shared by every program (CDX/LMDB). False means
+    // the index could not be read again; it is then stale.
+    virtual bool refresh(std::string* err = nullptr) { (void)err; return true; }
 };
 
 } // namespace xindex

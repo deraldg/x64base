@@ -72,6 +72,7 @@ public:
     // which is why it is the mechanism rather than temp-plus-rename: it needs
     // no rename primitive, and ramfs has none (it has no truncate either).
     bool save(std::string* err = nullptr) override;
+    bool refresh(std::string* err = nullptr) override;
 
     // Classic CNX stores record numbers in 4 bytes -- 32-bit ceiling (RECNO64).
     std::uint64_t maxRecordNumber() const override { return UINT32_MAX; }
@@ -223,6 +224,13 @@ private:
     // container. Empty means save() has nothing to do and returns success
     // without opening the file at all.
     std::set<std::string> dirty_tags_{};
+
+    // OI-102: the container as this document was loaded from it or last saved
+    // to it. A different one on disk means another program saved since.
+    std::string loaded_state_{};
+    bool load_document_(std::string* err);
+    bool merge_foreign_save_(bool all_tags, std::string* err);
+    void rebuild_locked_();
 
     bool engine_bptree_{false};
     int  engine_pin_{-1};        // B-j: -1 none, 0 SORTED, 1 BPTREE

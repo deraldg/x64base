@@ -113,6 +113,11 @@ public:
     // maintainsIncrementally() (which returns false) is intended: there, the
     // caller must be told to do the work itself; here, there is genuinely
     // nothing to persist, and reporting a failure would be a false alarm.
+    // OI-102: take over what another program saved. Call before maintaining.
+    bool refreshIndex(std::string* err = nullptr) {
+        return backend_ ? backend_->refresh(err) : true;
+    }
+
     bool saveIndex(std::string* err = nullptr) {
         return backend_ ? backend_->save(err) : true;
     }

@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: tests
+# layer: test
+# owns: the CLI end-to-end of two programs writing one record or one CNX index (OI-102)
+# project: project.x64base.runtime
+# lane: record_locks
+# owner: member.derald
+# status: candidate
+# entry: python src/tests/test_two_program_writes_cli.py <dottalkpp program>
+# invoked_by: manual
+"""Two DotTalk++ programs write the same table, and nothing either one was told it wrote is lost.
+
+Both programs stand on record 1. The second one changes it, and then the first one writes without moving: its copy of
+the record is old. Each case then reads the table back in a third program. The CNX cases do the same to an index.
+
+    python3 src/tests/test_two_program_writes_cli.py <dottalkpp program>
+
+Exit 0: every case held. Exit 1: at least one change was lost. Everything is written to a temporary folder.
+"""
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+DATA = Path(__file__).resolve().parents[2] / "dottalkpp" / "data"
+
+
+class Program:
+    """One running DotTalk++, fed line by line."""
+
+    def __init__(self, engine, folder, table="LU"):
+        self.process = subprocess.Popen([engine], cwd=DATA, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+        self.count = 0
+        slots = [f"SET PATH {slot} {Path(folder).as_posix()}/{sub}"
+                 for slot, sub in (("DBF", "dbf"), ("INDEXES", "indexes"), ("LMDB", "lmdb"))]
+        self.say(*slots, "SELECT 1", *([f"USE {table}", "GO 1"] if table else []))
+
+    def say(self, *lines):
+        """Sends the lines and returns all they printed."""
+        self.count += 1
+        mark = f"MARK{self.count}"
+        self.process.stdin.write("\n".join([*lines, f'? "{mark}" + "END"', ""]))
+        self.process.stdin.flush()
+        out = []
+        for line in self.process.stdout:
+            if mark + "END" in line:
+                return "".join(out)
+            out.append(line)
+        raise RuntimeError("the program ended early:\n" + "".join(out))
+
+    def quit(self):
+        self.process.communicate("QUIT\n", timeout=60)
+
+
+FIXTURE = ["CREATE X64 LU (A N(6), B N(6), C C(8))"] + [
+    line for a in (10, 20, 30) for line in ("APPEND", f"REPLACE A WITH {a}", f"REPLACE B WITH {a}0", f'REPLACE C WITH "r{a}"')]
+UNTOUCHED = [(10, 100), (20, 200), (30, 300)]
+
+# name, what the second program does, what the first program then does, the three rows (A, B) that must be on disk
+ROWS = [
+    ("REPLACE another field", ["REPLACE A WITH 11"], ["REPLACE B WITH 101"], [(11, 101), *UNTOUCHED[1:]]),
+    ("REPLACE from the old value", ["REPLACE A WITH A + 1"], ["REPLACE A WITH A + 1"], [(12, 100), *UNTOUCHED[1:]]),
+    ("CALCWRITE from the old value", ["REPLACE A WITH A + 1"], ["CALCWRITE A = A + 1"], [(12, 100), *UNTOUCHED[1:]]),
+    ("MULTIREP from the old value", ["REPLACE A WITH A + 1"], ["MULTIREP B WITH B + 1, A WITH A + 1"], [(12, 101), *UNTOUCHED[1:]]),
+    ("REPLACE ALL", ["REPLACE A WITH A + 1"], ["REPLACE ALL A WITH A + 1"], [(12, 100), (21, 200), (31, 300)]),
+    ("REPLACE after LOCK", ["REPLACE A WITH A + 1"], ["LOCK", "REPLACE A WITH A + 1", "UNLOCK"], [(12, 100), *UNTOUCHED[1:]]),
+    ("buffered REPLACE of another field", ["REPLACE A WITH 11"], ["TABLE ON", "REPLACE B WITH 101", "COMMIT"],
+     [(11, 101), *UNTOUCHED[1:]]),
+    ("a deleted record stays deleted", ["REPLACE A WITH 11", "DELETE"], ["REPLACE B WITH 101"], [(11, 101), *UNTOUCHED[1:]]),
+]
+
+# name, whether each program buffers and commits
+INDEX = [("both commit", True, True), ("both write directly", False, False), ("one of each", True, False)]
+
+
+def fixture(engine, folder, *more):
+    for sub in ("dbf", "indexes", "lmdb"):
+        (Path(folder) / sub).mkdir()
+    p = Program(engine, folder, table=None)
+    p.say(*FIXTURE, *more)
+    p.quit()
+
+
+def rows(program):
+    out = program.say("SET DELETED OFF", *(line for n in (1, 2, 3) for line in (f"GO {n}", '? "ROW " + STR(A,6) + " " + STR(B,6)')))
+    return [(int(a), int(b)) for a, b in re.findall(r"ROW +(\d+) +(\d+)", out)]
+
+
+def row_case(engine, second, first, want):
+    with tempfile.TemporaryDirectory() as folder:
+        fixture(engine, folder)
+        one, two = Program(engine, folder), Program(engine, folder)
+        said = two.say(*second) + one.say(*first)
+        one.quit(), two.quit()
+        three = Program(engine, folder)
+        got = rows(three)
+        if "DELETE" in second and "GONE" not in three.say("GO 1", 'IF DELETED()', '? "GONE"', "ENDIF"):
+            got.append("record 1 came back")
+        three.quit()
+    return got == want, f"{got}", said
+
+
+def index_case(engine, buffered_one, buffered_two):
+    """Each program moves one key; a third one must find both, and all three rows in order."""
+    with tempfile.TemporaryDirectory() as folder:
+        fixture(engine, folder, "USE LU", "CNX CREATE", "CNX ADDTAG A", "SET CNX", "SET ORDER TO TAG A", "REBUILD")
+        one, two = (Program(engine, folder) for _ in range(2))
+        for p in (one, two):
+            p.said = p.say("SET CNX", "SET ORDER TO TAG A", "SET INDEXTXN ON")
+        buffered = lambda on, lines: ["TABLE ON", *lines, "COMMIT"] if on else lines
+        said = one.said + one.say(*buffered(buffered_one, ["GO 1", "REPLACE A WITH 40"]))
+        said += two.say(*buffered(buffered_two, ["GO 2", "REPLACE A WITH 50"]))
+        said += one.say(*buffered(buffered_one, ["GO 1", "REPLACE A WITH 45"]))
+        two.quit(), one.quit()
+        three = Program(engine, folder)
+        found = three.say("SET CNX", "SET ORDER TO TAG A", "GO TOP", "? A", "SKIP", "? A", "SKIP", "? A")
+        three.quit()
+        got = [int(n) for n in re.findall(r"^(?:\. )*(\d+)\s*$", found, re.M)]
+    return got == [30, 45, 50], f"in order {got}", said + found
+
+
+def main():
+    engine = str(Path(sys.argv[1]).resolve())
+    cases = [(name, row_case, args) for name, *args in ROWS] + [("CNX: " + name, index_case, args) for name, *args in INDEX]
+    failed = 0
+    for name, case, args in cases:
+        ok, got, said = case(engine, *args)
+        failed += not ok
+        print(f"{'ok  ' if ok else 'FAIL'} {name}: {got}")
+        if not ok and "-v" in sys.argv:
+            print(said)
+    print(f"{len(cases) - failed} of {len(cases)} cases held")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

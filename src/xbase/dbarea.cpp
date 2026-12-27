@@ -364,9 +364,13 @@ bool DbArea::replaceFieldEnveloped_(int field1,
     index_hooks::Snapshot before_snap;
 
     try {
-        before_snap = index_hooks::capture(*this);
-
-        ok = stage() && writeCurrent();
+        // OI-102: the record may have changed between the read and the lock.
+        // Before the snapshot, so the index loses the key that is there now.
+        ok = refreshLockedRecord();
+        if (ok) {
+            before_snap = index_hooks::capture(*this);
+            ok = stage() && writeCurrent();
+        }
     }
     catch (...) {
         ok = false;

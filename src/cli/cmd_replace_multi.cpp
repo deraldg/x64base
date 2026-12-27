@@ -592,6 +592,25 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
         return false;
     }
 
+    const int area0 = cli::slot_of_area(&A);
+    const bool buffered = area0 >= 0 && dottalk::table::is_enabled(area0);
+
+    // DQ-0075 (owner 2026-12-17 PT): keeps a record lock the caller already
+    // holds, and makes no record lock file under the caller's table lock.
+    // OI-102: taken before the values are worked out, and the record is read
+    // again under it, so they come from what the file holds now. TABLE ON
+    // stages without a lock.
+    std::string lock_err;
+    xbase::locks::RecordWriteLock rec_lock;
+    if (!buffered && (!rec_lock.acquire(A, rn, &lock_err) || !A.refreshLockedRecord())) {
+        if (error) {
+            *error = cli::cmdout::message_text(
+                dottalk::helpdata::MessageId::ReplaceMultiRecordLockedText,
+                {{"detail", lock_err.empty() ? std::string("the record could not be read") : lock_err}});
+        }
+        return false;
+    }
+
     std::vector<Resolved> resolved;
     resolved.reserve(updates.size());
 
@@ -626,7 +645,7 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
     }
 
     // ---------------------------------------------------------------------
-    // AIF-151 -- BUFFERED PATH. Taken before the record lock ON PURPOSE.
+    // AIF-151 -- BUFFERED PATH. No record lock ON PURPOSE.
     //
     // COMMIT's own contract says "TABLE ON buffers changes; no OS locking should
     // occur during REPLACE/DELETE" -- the edit stages, it does not reach the DBF.
@@ -644,8 +663,7 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
     // where AIF-087's BEFORE phase asks once per record with the whole
     // changed-field set -- which is exactly why M2a made the fire unit the
     // physical write rather than the field.
-    const int area0 = cli::slot_of_area(&A);
-    if (area0 >= 0 && dottalk::table::is_enabled(area0)) {
+    if (buffered) {
         std::string buf_error;
         if (!dottalk::table::may_stage_current(A, area0, &buf_error)) {
             if (error) *error = buf_error;
@@ -707,19 +725,6 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
         return true;
     }
     // ---------------------------------------------------------------------
-
-    // DQ-0075 (owner 2026-12-17 PT): keeps a record lock the caller already
-    // holds, and makes no record lock file under the caller's table lock.
-    std::string lock_err;
-    xbase::locks::RecordWriteLock rec_lock;
-    if (!rec_lock.acquire(A, rn, &lock_err)) {
-        if (error) {
-            *error = cli::cmdout::message_text(
-                dottalk::helpdata::MessageId::ReplaceMultiRecordLockedText,
-                {{"detail", lock_err}});
-        }
-        return false;
-    }
 
     // Canonical direct-write index mutation seam:
     // capture all currently active tag keys before the multi-field record edit,

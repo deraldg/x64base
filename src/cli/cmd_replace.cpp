@@ -770,11 +770,38 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
     }
 
     // ---- Phase 1b: WHILE / FOR per row, then the value per row. ----
-    std::vector<std::pair<std::uint64_t, std::optional<std::string>>> plan;   // no value = NULL
+    struct PlannedRow {
+        std::uint64_t recno = 0;
+        std::optional<std::string> stored;   // no value = NULL
+        std::size_t read = 0;                // fingerprint of the record it was worked out from
+    };
+    const auto fingerprint = [&A] { return std::hash<std::string_view>{}(A.recordBytes()); };
+    // The value for the CURRENT record, checked. False with `why` when refused.
+    const auto plan_value = [&](PlannedRow& row, std::string& why) {
+        std::optional<std::string> user_value;
+        try {
+            if (!null_value) user_value = evaluate_replace_value(A, value_raw);
+        } catch (const dottalk::expr::ArithmeticRefusal& ex) {
+            why = ex.what();
+            return false;
+        }
+        row.stored.reset();
+        if (!user_value) return true;
+        std::string normalized, stored;
+        if (!cli_currency::validate_and_normalize_currency_pair_field(A, field1, *user_value, normalized, why) ||
+            !dottalk::cli::memo_field_store::build_x64_memo_stored_value(A, field1, normalized, stored, why) ||
+            !dottalk::fieldstore::validate_and_normalize(A, field1, stored, why)) return false;
+        row.stored = std::move(stored);
+        return true;
+    };
+    std::vector<PlannedRow> plan;
     bool any_null = false;
     plan.reserve(rows.size());
     for (std::uint64_t rn : rows) {
         if (!A.gotoRec64(rn)) { scoped_refuse("record " + std::to_string(rn) + " could not be read"); return; }
+        PlannedRow row;
+        row.recno = rn;
+        row.read = fingerprint();
         try {
             if (sc.has_while) {
                 bool go = false; std::string err;
@@ -799,35 +826,19 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
             return;
         }
 
-        std::optional<std::string> user_value;
-        try {
-            if (!null_value) user_value = evaluate_replace_value(A, value_raw);
-        } catch (const dottalk::expr::ArithmeticRefusal& ex) {
-            scoped_refuse("record " + std::to_string(rn) + ": " + ex.what());
+        std::string why;
+        if (!plan_value(row, why)) {
+            scoped_refuse("record " + std::to_string(rn) + ": " + why);
             return;
         }
-        if (!user_value) { plan.emplace_back(rn, std::nullopt); any_null = true; continue; }
-        std::string normalized, err;
-        if (!cli_currency::validate_and_normalize_currency_pair_field(A, field1, *user_value, normalized, err)) {
-            scoped_refuse("record " + std::to_string(rn) + ": " + err);
-            return;
-        }
-        std::string stored;
-        if (!dottalk::cli::memo_field_store::build_x64_memo_stored_value(A, field1, normalized, stored, err)) {
-            scoped_refuse("record " + std::to_string(rn) + ": " + err);
-            return;
-        }
-        if (!dottalk::fieldstore::validate_and_normalize(A, field1, stored, err)) {
-            scoped_refuse("record " + std::to_string(rn) + ": " + err);
-            return;
-        }
-        plan.emplace_back(rn, std::move(stored));
+        if (!row.stored) any_null = true;
+        plan.push_back(std::move(row));
     }
 
     // ---- Phase 1c: whole-command gates. ----
     if (!plan.empty()) {
         std::string gate_err;
-        if (!xbase::cli::gateFieldWrites(A, {{field1, plan.front().second.value_or("")}}, &gate_err)) {
+        if (!xbase::cli::gateFieldWrites(A, {{field1, plan.front().stored.value_or("")}}, &gate_err)) {
             scoped_refuse(fd.name + ": " + gate_err);
             return;
         }
@@ -855,15 +866,46 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
     }
 
     // ---- Phase 2: write. ----
+    //
+    // OI-102: phase 1 held no lock, so another program may have changed a row
+    // since. A direct write locks the row and reads it again; when it differs,
+    // the conditions and the value are worked out again, and a row that no
+    // longer qualifies is left alone and not counted.
+    const auto still_qualifies = [&](PlannedRow& row, bool& take, std::string& err) {
+        take = true;
+        const std::size_t now = fingerprint();
+        if (now == row.read) return true;
+        cli::scan::SelectionSpec here{};   // SET FILTER and SET DELETED
+        here.scan_mode = cli::scan::ScanMode::Current;
+        const auto sel = cli::scan::collect_selected_recnos(A, here);
+        if (sel.eval_error_rows > 0) { err = sel.eval_error; return false; }
+        take = !sel.recnos.empty();
+        if (take && sc.has_while && !eval_row_condition(A, sc.while_expr, take, err)) return false;
+        if (take && sc.has_for && !eval_row_condition(A, sc.for_expr, take, err)) return false;
+        if (!take) return true;
+        if (!plan_value(row, err)) return false;
+        if (!row.stored && !A.fieldIsNullable(field1)) {
+            err = "the value is NULL and the field does not allow NULL";
+            return false;
+        }
+        return true;
+    };
     std::size_t written = 0;
     std::string warn;
-    for (const auto& [rn, stored] : plan) {
+    for (auto& row : plan) {
+        const std::uint64_t rn = row.recno;
         std::string err;
         bool ok = false;
         try {
+            xbase::locks::RecordWriteLock rec_lock;
+            bool take = true;
             ok = A.gotoRec64(rn) &&
-                 (stored ? xbase::cli::replaceFieldStored(A, field1, *stored, &err)
-                         : xbase::cli::replaceFieldNull(A, field1, true, &err));
+                 (buffered || (xbase::cli::lockForDirectWrite(A, rec_lock, &err) &&
+                               still_qualifies(row, take, err)));
+            if (ok && !take) continue;
+            ok = ok &&
+                 (row.stored ? xbase::cli::replaceFieldStored(A, field1, *row.stored, &err)
+                             : xbase::cli::replaceFieldNull(A, field1, true, &err));
         } catch (const std::exception& e) {
             ok = false; err = e.what();
         }
@@ -962,6 +1004,20 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
             "REPLACE",
             dottalk::helpdata::MessageId::ReplaceCannotDetermineCurrentAreaText);
         return;
+    }
+
+    // OI-102: a direct write takes its record lock before the value is worked
+    // out, and works it out from the record as it stands then. REPLACE A WITH
+    // A + 1 from a copy read earlier wipes out what another program wrote since.
+    xbase::locks::RecordWriteLock rec_lock;
+    if (!dottalk::table::is_enabled(area0)) {
+        std::string lock_err;
+        if (!xbase::cli::lockForDirectWrite(A, rec_lock, &lock_err)) {
+            cli::cmdout::print_prefixed_message(
+                "REPLACE", dottalk::helpdata::MessageId::ReplaceDetailText,
+                {{"detail", lock_err + "."}});
+            return;
+        }
     }
 
     // ---- REPLACE <field> WITH NULL --------------------------------------

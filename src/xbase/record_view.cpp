@@ -133,6 +133,44 @@ bool DbArea::readCurrentRaw()
     return true;
 }
 
+bool DbArea::refreshLockedRecord()
+{
+    if (_crn64 == 0 || _on_new_row || _crn64 > _rec_count64) return false;
+
+    const std::vector<char> before = _recbuf;
+    const char before_del = _del;
+    if (!readCurrentRaw()) {
+        io().clear();
+        _recbuf = before;
+        _del = before_del;
+        return false;
+    }
+    if (_recbuf == before) {
+        _del = before_del;   // unchanged on disk: a flag the caller staged stays
+        return true;
+    }
+
+    // What the caller staged is whatever differs from the bytes it had read.
+    const std::vector<char> now = _recbuf;
+    const std::vector<std::string> fd = _fd;
+    const std::vector<char> fd_null = _fd_null;
+    _recbuf = before;
+    if (!loadFieldsFromBuffer()) return false;
+    const std::vector<std::string> was = _fd;
+    const std::vector<char> was_null = _fd_null;
+
+    _recbuf = now;
+    if (!loadFieldsFromBuffer()) return false;
+    if (fd.size() == _fd.size() && fd_null.size() == _fd_null.size()) {
+        for (std::size_t i = 1; i < fd.size(); ++i) {
+            if (fd[i] == was[i] && fd_null[i] == was_null[i]) continue;
+            _fd[i] = fd[i];
+            _fd_null[i] = fd_null[i];
+        }
+    }
+    return true;
+}
+
 std::size_t DbArea::fieldByteOffset_(int idx1) const
 {
     if (idx1 < 1 || idx1 > static_cast<int>(_fields.size()))

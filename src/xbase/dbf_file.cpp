@@ -636,6 +636,32 @@ void DbArea::patchRecordCount_() {
 
 }
 
+bool DbArea::adoptGrownRecordCount() {
+    if (!isOpen()) return false;
+    const bool x64 = _dbf_version_byte == DBF_VERSION_64;
+    const std::streamoff at = x64
+        ? static_cast<std::streamoff>(sizeof(VfpHeader)) +
+              static_cast<std::streamoff>(offsetof(LargeHeaderExtension, record_count))
+        : static_cast<std::streamoff>(offsetof(HeaderRec, num_of_recs));
+    unsigned char b[8] = {};
+    io().clear();
+    io().seekg(at, std::ios::beg);
+    io().read(reinterpret_cast<char*>(b), x64 ? 8 : 4);
+    if (!io()) { io().clear(); return false; }
+    std::uint64_t count = 0;
+    if (x64) {
+        count = le::load_u64(b);
+    } else {
+        const std::int32_t n = le::load_i32(b);
+        count = n > 0 ? static_cast<std::uint64_t>(n) : 0;
+    }
+    if (count <= _rec_count64) return false;
+    _rec_count64 = count;
+    _hdr.num_of_recs = static_cast<std::int32_t>(std::min<std::uint64_t>(
+        count, static_cast<std::uint64_t>(std::numeric_limits<int32_t>::max())));
+    return true;
+}
+
 // ---- Write generation (columnar C1a, CS-d; owner approved 2026-12-18 PT) ----
 //
 // LargeHeaderExtension::write_generation is how a column copy (.xcol) built at
