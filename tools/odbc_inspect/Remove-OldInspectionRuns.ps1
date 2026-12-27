@@ -1,7 +1,7 @@
 # @dottalk.file v1
 # subsystem: bindings
 # layer: helper
-# owns: retention of the ODBC inspection run folders (newest runs plus the runs the manuals cite)
+# owns: retention of the ODBC inspection run folders (newest runs plus the cited runs)
 # project: project.x64base.odbc
 # lane: AIF-177
 # owner: member.derald
@@ -21,8 +21,10 @@
       (auto-cleanup.txt). Older runs have none, so they are never touched, and
       deleting the marker keeps a run for good;
     - it is not one of the newest -Keep runs;
-    - no file under docs/manuals names it. If git cannot answer that, nothing
-      is removed;
+    - no file under docs/manuals names it, and no COMMITTED file under
+      tools/odbc_inspect/reports or labtalk/proofs does. Every plain run writes
+      an uncommitted report that names itself, so those must not count. If git
+      cannot answer, nothing is removed;
     - it is not itself a link or junction.
 
   The rule follows Remove-OldRuns in tools/backup_tools/grimwood_backup.ps1:
@@ -45,8 +47,11 @@ try {
 
   # Asked fresh each time, so a run cited tomorrow is safe tomorrow. git grep
   # exits 0 with matches, 1 with none, and anything else means it failed.
-  $cited = @(& git -C $Root grep --untracked -I -h -o -E 'run-[0-9]{8}-[0-9]{6}' -- docs/manuals 2>&1 | ForEach-Object { "$_" })
-  if ($LASTEXITCODE -gt 1) { "WARN: old runs kept, git could not search docs/manuals: $cited"; return }
+  $pattern = 'run-[0-9]{8}-[0-9]{6}'
+  $cited = @(& git -C $Root grep --untracked -I -h -o -E $pattern -- docs/manuals 2>&1 | ForEach-Object { "$_" })
+  if ($LASTEXITCODE -gt 1) { "WARN: old runs kept, git could not search the manuals: $cited"; return }
+  $cited += @(& git -C $Root grep -I -h -o -E $pattern -- tools/odbc_inspect/reports labtalk/proofs 2>&1 | ForEach-Object { "$_" })
+  if ($LASTEXITCODE -gt 1) { "WARN: old runs kept, git could not search the committed reports: $cited"; return }
 } catch { "WARN: old runs kept: $($_.Exception.Message)"; return }
 
 foreach ($r in $old) {

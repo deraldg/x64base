@@ -50,8 +50,8 @@ param(
   # (data\cascade) for the cascade.* probes, and whose SQLite carrier is their
   # row-count oracle. Missing bundle or python = those probes SKIP.
   [string]$CascadeDir = '',
-  # How many run folders to keep, this one included; a run the manuals cite is
-  # kept as well (Remove-OldInspectionRuns.ps1).
+  # How many run folders to keep, this one included; a run cited by a manual,
+  # a committed report or a proof is kept as well (Remove-OldInspectionRuns.ps1).
   [ValidateRange(1, 1000)][int]$KeepRuns = 2
 )
 $ErrorActionPreference = 'Stop'

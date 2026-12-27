@@ -149,7 +149,9 @@ Probe groups added 2026-12-07: `fetchscroll.*` (SQLFetchScroll NEXT as DBeaver r
 and `build-odbc-inspect/ctest-work/`. Both are under the gitignored build
 directory. An lmdb run (`build-odbc-inspect-lmdb`) is about 1 GB, so each run
 first removes older ones: it keeps the newest two, itself included, and every
-run named under `docs/manuals` (owner ruling 2026-12-26 PT). `-KeepRuns 5` keeps
-more. Only runs with an `auto-cleanup.txt` file are removed: delete that file to
+run named under `docs/manuals` (owner ruling 2026-12-26 PT). Runs named in a
+committed file under `reports/` or `labtalk/proofs` are kept too, so evidence
+stays checkable; an uncommitted report does not count, because every plain run
+writes one. `-KeepRuns 5` keeps more. Only runs with an `auto-cleanup.txt` file are removed: delete that file to
 keep a run. Runs made before this rule have none and stay until someone deletes them. The volatile registry key is removed on
 exit and cannot outlive the logon session.

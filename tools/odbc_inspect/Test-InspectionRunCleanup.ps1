@@ -24,22 +24,28 @@ function New-Run([string]$name, [bool]$marked = $true) {
 function Left { (@(Get-ChildItem $work -Directory | Sort-Object Name | ForEach-Object Name) -join ' ') }
 try {
   $work = Join-Path $t 'inspection-work'; $repo = Join-Path $t 'repo'
-  New-Item -ItemType Directory -Force $work, (Join-Path $repo 'docs/manuals') | Out-Null
+  New-Item -ItemType Directory -Force $work, (Join-Path $repo 'docs/manuals'), (Join-Path $repo 'tools/odbc_inspect/reports'), (Join-Path $repo 'labtalk/proofs/runs') | Out-Null
   & git -C $repo init -q
   Set-Content (Join-Path $repo 'docs/manuals/a.md') 'work dir D:\x\inspection-work\run-20260102-000000\data'
+  Set-Content (Join-Path $repo 'tools/odbc_inspect/reports/kept.json') '"inspection-work\\run-20260102-010000\\data"'
+  Set-Content (Join-Path $repo 'labtalk/proofs/runs/inspection.txt') 'work dir D:\x\run-20260102-020000'
+  & git -C $repo -c core.autocrlf=false add tools labtalk
+  Set-Content (Join-Path $repo 'tools/odbc_inspect/reports/new.md') 'run-20260103-000000'   # not tracked: every run writes one
   New-Run 'run-20260101-000000' $false     # made before the marker existed
   New-Run 'run-20260102-000000'            # cited by a manual
-  New-Run 'run-20260103-000000'
+  New-Run 'run-20260102-010000'            # cited by a tracked report
+  New-Run 'run-20260102-020000'            # cited by a tracked proof
+  New-Run 'run-20260103-000000'            # named only by an untracked report
   New-Run 'run-20260104-000000'
   New-Run 'run-20260105-000000'
   New-Run 'run-20260106-000000'
   New-Run 'notes'                          # not a run name
 
   $o = @(& $tool -WorkDir $work -Root (Join-Path $t 'missing') -Keep 2)
-  Check 'git cannot answer: nothing removed, one warning' (@(Get-ChildItem $work).Count -eq 7 -and $o.Count -eq 1 -and $o[0] -like 'WARN*')
+  Check 'git cannot answer: nothing removed, one warning' (@(Get-ChildItem $work).Count -eq 9 -and $o.Count -eq 1 -and $o[0] -like 'WARN*')
 
   $o = @(& $tool -WorkDir $work -Root $repo -Keep 2)
-  Check 'keeps newest two, cited, unmarked and other folders' ((Left) -eq 'notes run-20260101-000000 run-20260102-000000 run-20260105-000000 run-20260106-000000')
+  Check 'keeps newest two, cited, unmarked and other folders' ((Left) -eq 'notes run-20260101-000000 run-20260102-000000 run-20260102-010000 run-20260102-020000 run-20260105-000000 run-20260106-000000')
   Check 'names the two it removed' (($o -join '|') -eq 'removed old run run-20260104-000000|removed old run run-20260103-000000')
   Check 'second pass has nothing to do' (@(& $tool -WorkDir $work -Root $repo -Keep 2).Count -eq 0)
 
