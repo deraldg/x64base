@@ -156,7 +156,7 @@ Rows: 1534 (257 pages, 1277 sections).
 | [docs/labtalk/overview](https://x64base.com/docs/labtalk/overview/) | maintained | dynamic | manual | 9 | labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md |
 | [docs/labtalk/runtime-evidence](https://x64base.com/docs/labtalk/runtime-evidence/) | reported | dynamic | automatic | 11 | screenshot/transcript evidence gallery |
 | [docs/labtalk/sdlc](https://x64base.com/docs/labtalk/sdlc/) | maintained | dynamic | manual | 5 | docs/planning/SDLC_PDLC_PLANNING_ADOPTION_v0.md; labtalk/LABTALK_SDLC_FRAMEWORK_v0.md; labtalk/diagrams/LABTALK_SDLC_DIAGRAMS_v0.md |
-| [docs/labtalk/selfdoc-lane](https://x64base.com/docs/labtalk/selfdoc-lane/) | maintained | dynamic | manual | 7 | labtalk/diagrams |
+| [docs/labtalk/selfdoc-lane](https://x64base.com/docs/labtalk/selfdoc-lane/) | maintained | dynamic | manual | 7 | labtalk/diagrams/selfdoc_one_command_path_v1.mmd; labtalk/diagrams/selfdoc_drift_loop_v1.mmd; src/cli/cmd_replace.cpp |
 | [docs/labtalk/stem/artificial-intelligence](https://x64base.com/docs/labtalk/stem/artificial-intelligence/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
 | [docs/labtalk/stem/computer-data-science](https://x64base.com/docs/labtalk/stem/computer-data-science/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
 | [docs/labtalk/stem/computer-engineering](https://x64base.com/docs/labtalk/stem/computer-engineering/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
@@ -275,7 +275,7 @@ Rows: 1534 (257 pages, 1277 sections).
 | [AI/AI_PORTAL_REPORT.html](https://x64base.com/AI/AI_PORTAL_REPORT.html) | generated | dynamic | manual | 0 | generator: tools/reports/build_reports.py --public; docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md; labtalk/registries/{ai_runs,proofs}.yaml; dottalkpp/data/metadata/bbs |
 | [AI/BBS_BOARDS_REPORT.html](https://x64base.com/AI/BBS_BOARDS_REPORT.html) | generated | dynamic | manual | 0 | generator: tools/reports/build_reports.py --public; dottalkpp/data/metadata/bbs |
 | [AI/PROCESS_DIAGRAMS.html](https://x64base.com/AI/PROCESS_DIAGRAMS.html) | generated | dynamic | manual | 0 | generator: tools/reports/build_reports.py --public; tools/reports/build_reports.py |
-| [AI/onboarding.html](https://x64base.com/AI/onboarding.html) | generated | dynamic | manual | 0 | generator: tools/reports/build_reports.py --public; tools/reports/public_onboarding.py; labtalk/ai_portal/{AI_TIER1_SEED_V1,AI_AGENT_LAWS_SEED_V1}.md; labtalk/ai_portal/generate_hosted_bootstrap.py; docs/agents/CURRENT_TARGET.md |
+| [AI/onboarding.html](https://x64base.com/AI/onboarding.html) | generated | dynamic | manual | 0 | generator: tools/reports/build_reports.py --public; tools/reports/public_onboarding.py; labtalk/ai_portal/{AI_TIER1_SEED_V1,AI_AGENT_LAWS_SEED_V1}.md; labtalk/ai_portal/generate_hosted_bootstrap.py; AI_README.md |
 | [AI/index.html](https://x64base.com/AI/index.html) | generated | dynamic | manual | 0 | generator: tools/reports/build_reports.py --public; the reports above |
 
 ## Sections
