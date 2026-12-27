@@ -43,6 +43,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -141,6 +142,10 @@ struct KeyChange {
     std::uint64_t recno = 0;
     std::optional<std::vector<std::uint8_t>> before;
     std::optional<std::vector<std::uint8_t>> after;
+    // AIF-184 FK2: set on one entry with no key name. The locks the foreign
+    // key check took on parent tables; they go when the caller drops `changes`,
+    // so a caller keeps `changes` until its write is done.
+    std::shared_ptr<void> foreign_key_locks;
 };
 
 struct KeyRefusal {
@@ -165,8 +170,17 @@ struct RowWrite {
 // `refusal` when one would repeat, or with `err` when the check could not run
 // (the caller refuses the write then too: a check that cannot run is not a
 // pass).
+//
+// Then the foreign keys of the same rows (AIF-184 FK2, cli/foreign_keys.hpp),
+// so every caller has both. COMMIT passes with_foreign_keys = false: there the
+// foreign keys are asked once for the whole transaction.
 bool check_writes(xbase::DbArea& A, const std::vector<RowWrite>& writes,
-                  std::vector<KeyChange>& changes, KeyRefusal& refusal, std::string& err);
+                  std::vector<KeyChange>& changes, KeyRefusal& refusal, std::string& err,
+                  bool with_foreign_keys = true);
+// Whether check_writes has anything to ask about this table: a key or an
+// enforced foreign key. A caller that builds its rows only for the check asks
+// this first.
+bool has_write_checks(xbase::DbArea& A);
 
 // After the write landed: move each changed row's key in its index and stamp
 // the index as current again. A new row's record number is set by the caller

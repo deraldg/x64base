@@ -80,6 +80,7 @@ void cmd_CATALOGCANARY(xbase::DbArea& area, std::istringstream&);
 //   METADATA RECORDS
 void cmd_FIELDS(DbArea&, std::istringstream&);
 void cmd_RULE(DbArea&, std::istringstream&);
+void cmd_FKEY(DbArea&, std::istringstream&);
 
 
 //   METADATA FUNCTIONS

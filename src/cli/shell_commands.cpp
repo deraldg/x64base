@@ -258,6 +258,7 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
     // commands should handle their own state updates internally.
     registry().add("FIELDS",       [](DbArea& A, std::istringstream& S){ cmd_FIELDS(A,S);    });
     registry().add("FIELDMGR",     [](DbArea& A, std::istringstream& S){ cmd_FIELDMGR(A,S);  });
+    registry().add("FKEY",         [](DbArea& A, std::istringstream& S){ cmd_FKEY(A,S);      });
     registry().add("RULE",         [](DbArea& A, std::istringstream& S){ cmd_RULE(A,S);      });
     registry().add("VALIDATE",     [](DbArea& A, std::istringstream& S){ cmd_VALIDATE(A,S);  });
 

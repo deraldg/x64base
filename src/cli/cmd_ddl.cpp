@@ -142,6 +142,8 @@
 #include "cli/table_companions.hpp"
 #include "cli/display_catalog.hpp"
 #include "cli/key_catalog.hpp"
+#include "cli/display_catalog_read.hpp"
+#include "cli/foreign_keys.hpp"
 #include "cli/key_index.hpp"
 #include "cli/append_support.hpp"
 #include "cli/ddl_rules.hpp"
@@ -1380,6 +1382,10 @@ static int ddl_validate_schema_v1(const fs::path& schema, const fs::path& valida
 static int ddl_apply_display(const fs::path& dbf, const fs::path& schema, const char* who);
 static int ddl_apply_keys(const fs::path& dbf, const fs::path& schema, const char* who);
 static std::string ddl_seed_key_repeat(const fs::path& dbf, const fs::path& schema);
+static std::string ddl_foreign_keys(const fs::path& dbf, const fs::path& schema, const json& relations,
+                                    std::vector<dottalk::fkeys::FKeyDef>& out, std::vector<std::string>& notes);
+static int ddl_store_foreign_keys(const fs::path& dbf, const std::vector<dottalk::fkeys::FKeyDef>& keys,
+                                  const std::vector<std::string>& notes);
 
 static int ddl_create_dbf_real(
     const fs::path&    out_dbf,
@@ -1451,6 +1457,16 @@ static int ddl_create_dbf_real(
                 return 1;
             }
             pk_fields1.push_back(f1);
+        }
+    }
+
+    // AIF-184 FK2: a table other rows still refer to is not replaced.
+    if (overwrite) {
+        dottalk::fkeys::HoldsPtr holds;
+        std::string why;
+        if (dottalk::fkeys::check_table_removed(out_dbf, holds, why) != dottalk::fkeys::Verdict::Ok) {
+            std::cout << "DDL CREATE DBF: REFUSED -- " << why << ".\n";
+            return 1;
         }
     }
 
@@ -1690,6 +1706,17 @@ static int ddl_create_dbf_real(
         return 1;
     }
 
+    // AIF-184 FK2: and so is a seed whose rows name no parent row.
+    std::vector<dottalk::fkeys::FKeyDef> foreign_keys;
+    std::vector<std::string> foreign_key_notes;
+    if (const std::string why = ddl_foreign_keys(out_dbf, schema, declared_relations, foreign_keys, foreign_key_notes);
+        !why.empty()) {
+        const std::error_code ec = remove_new_table();
+        std::cout << "DDL CREATE DBF: REFUSED -- " << why << "; the new table was removed"
+                  << (ec ? " (remove failed: " + ec.message() + ")" : std::string()) << ".\n";
+        return 1;
+    }
+
     // AIF-206: the seed source's identity (SHA-256 and byte count), hashed in
     // 1 MiB blocks after the load. Reported on the OK lines and, with EMIT
     // SIDECARS, in <T>.load.json source{}. A hash failure does not undo a load
@@ -1891,7 +1918,12 @@ static int ddl_create_dbf_real(
     std::cout << ok.str();
     const int drc = ddl_apply_display(out_dbf, schema, "DDL CREATE DBF");
     if (drc != 0) return drc;
-    return ddl_apply_keys(out_dbf, schema, "DDL CREATE DBF");
+    const int krc = ddl_apply_keys(out_dbf, schema, "DDL CREATE DBF");
+    if (krc != 0) {   // a foreign key may refer to a key that was not stored
+        if (!foreign_keys.empty()) std::cout << "  foreign keys NOT stored, so not enforced: " << foreign_keys.size() << "\n";
+        return krc;
+    }
+    return ddl_store_foreign_keys(out_dbf, foreign_keys, foreign_key_notes);
 }
 
 
@@ -2028,22 +2060,31 @@ static std::string ddl_seed_key_repeat(const fs::path& dbf, const fs::path& sche
     return why;
 }
 
+// The schema file's "keys" block. Throws when the file cannot be parsed.
+static std::vector<dottalk::keys::KeyDef> schema_unique_keys(const fs::path& schema)
+{
+    std::vector<dottalk::keys::KeyDef> keys;
+    std::ifstream sf(schema);
+    const json j = json::parse(sf, nullptr, true, true);
+    if (!j.contains("keys") || !j["keys"].is_array()) return keys;
+    for (const auto& o : j["keys"]) {
+        dottalk::keys::KeyDef k;
+        if (o.is_object() && o.contains("name") && o["name"].is_string()) k.name = up(o["name"].get<std::string>());
+        if (o.is_object() && o.contains("fields") && o["fields"].is_array()) {
+            for (const auto& f : o["fields"]) if (f.is_string()) k.fields.push_back(up(f.get<std::string>()));
+        }
+        k.origin = "DDL " + s8(schema.filename());
+        keys.push_back(std::move(k));
+    }
+    return keys;
+}
+
 static int ddl_apply_keys(const fs::path& dbf, const fs::path& schema, const char* who)
 {
     std::vector<dottalk::keys::KeyDef> keys;
     try {
-        std::ifstream sf(schema);
-        const json j = json::parse(sf, nullptr, true, true);
-        if (!j.contains("keys") || !j["keys"].is_array() || j["keys"].empty()) return 0;
-        for (const auto& o : j["keys"]) {
-            dottalk::keys::KeyDef k;
-            if (o.is_object() && o.contains("name") && o["name"].is_string()) k.name = up(o["name"].get<std::string>());
-            if (o.is_object() && o.contains("fields") && o["fields"].is_array()) {
-                for (const auto& f : o["fields"]) if (f.is_string()) k.fields.push_back(up(f.get<std::string>()));
-            }
-            k.origin = "DDL " + s8(schema.filename());
-            keys.push_back(std::move(k));
-        }
+        keys = schema_unique_keys(schema);
+        if (keys.empty()) return 0;
     } catch (const std::exception& ex) {
         std::cout << who << ": keys NOT stored: schema parse failed: " << ex.what() << "\n";
         return 1;
@@ -2067,6 +2108,113 @@ static int ddl_apply_keys(const fs::path& dbf, const fs::path& schema, const cha
                   << " (repeats refused on write)\n";
     }
     std::cout << "  keys = " << written << " written, " << unchanged << " unchanged\n";
+    return 0;
+}
+
+// Foreign keys (AIF-184 FK2): each relation declared HARD with this table as
+// the child. `out` gets what is to be stored. The seeded rows are checked here,
+// before anything is recorded: rows that name no parent row refuse the CREATE,
+// and the text returned says which. A relation that cannot be checked yet (its
+// parent does not exist, or the parent fields are not a key) is not stored, and
+// `notes` says so and what turns it on; the CREATE goes on, so tables may be
+// made in any order.
+static std::string ddl_foreign_keys(const fs::path& dbf, const fs::path& schema, const json& relations,
+                                    std::vector<dottalk::fkeys::FKeyDef>& out, std::vector<std::string>& notes)
+{
+    const auto text = [](const json& o, const char* k) {
+        return o.is_object() && o.contains(k) && o[k].is_string() ? up(o[k].get<std::string>()) : std::string();
+    };
+    std::vector<json> hard;
+    for (const auto& r : relations) if (text(r, "enforce") == "HARD") hard.push_back(r);
+    if (hard.empty()) return {};
+    std::string schema_name;
+    std::vector<dottalk::keys::KeyDef> own_keys;   // not stored yet; a self reference may name one
+    try {
+        std::ifstream sf(schema);
+        schema_name = text(json::parse(sf, nullptr, true, true), "name");
+        own_keys = schema_unique_keys(schema);
+    } catch (...) {}
+
+    xbase::DbArea a;
+    try { a.open(s8(dbf)); } catch (...) {}
+    if (!a.isOpen()) return "the new table could not be opened to check its foreign keys";
+    const std::string table = up(dbf.stem().string());
+    const std::string dir = dottalk::display::own_schemas_dir(a);
+    for (const auto& r : hard) {
+        const std::string child = text(r, "child_table");
+        if (child != table && child != schema_name) continue;   // another table's, told from this side
+        dottalk::fkeys::FKeyDef k;
+        k.table = table;
+        k.name = text(r, "name");
+        k.parent = text(r, "parent_table");
+        if (k.parent == schema_name) k.parent = table;          // a self reference
+        k.origin = "DDL " + s8(schema.filename());
+        if (r.contains("cascade")) {
+            if (const auto v = text(r["cascade"], "delete"); !v.empty()) k.on_delete = v;
+            if (const auto v = text(r["cascade"], "update"); !v.empty()) k.on_update = v;
+        }
+        std::vector<std::string> parent_fields;
+        for (const auto& p : r["on"]) { k.fields.push_back(text(p, "child")); parent_fields.push_back(text(p, "parent")); }
+        std::string why;
+        if (dir.empty()) {
+            notes.push_back("foreign key " + k.name + " is NOT enforced: this table has no database "
+                            "(no schemas folder) to keep it in");
+            continue;
+        }
+        k.dir = dottalk::fkeys::relative_dir(dir, dbf.parent_path().string());
+        if (!dottalk::fkeys::bind_parent(a, k, parent_fields, why, own_keys)) {
+            notes.push_back("foreign key " + k.name + " is NOT enforced: " + why +
+                            ". Once that is put right: FKEY ADD " + k.name + " ON " + k.table + " (" +
+                            dottalk::fkeys::join_fields(k.fields) + ") REFERENCES " + k.parent + " (" +
+                            dottalk::fkeys::join_fields(parent_fields) + "), then FKEY ENFORCE " + k.name);
+            continue;
+        }
+        k.hard = true;
+        dottalk::fkeys::Orphans o;
+        if (!dottalk::fkeys::find_orphans(a, k, o, why))
+            return "foreign key " + k.name + " could not be checked: " + why;
+        if (o.count) {
+            std::string m = "23000: " + std::to_string(o.count) + " seeded row(s) name no " + k.parent +
+                            " record (foreign key " + k.name + ", " + dottalk::fkeys::join_fields(k.fields) + "): ";
+            for (std::size_t i = 0; i < o.first.size(); ++i)
+                m += (i ? ", " : "") + std::string("record ") + std::to_string(o.first[i].first) + " = " + o.first[i].second;
+            return m;
+        }
+        out.push_back(std::move(k));
+    }
+    return {};
+}
+
+// Record what ddl_foreign_keys accepted. Foreign keys an earlier table of this
+// name declared go first, so the new table has its own and no others.
+static int ddl_store_foreign_keys(const fs::path& dbf, const std::vector<dottalk::fkeys::FKeyDef>& keys,
+                                  const std::vector<std::string>& notes)
+{
+    const auto chain = dottalk::constraints::rules::schemas_chain_for_dir(dbf.parent_path().string());
+    std::string err;
+    if (!chain.empty()) {
+        std::vector<dottalk::fkeys::FKeyDef> now;
+        bool ok = dottalk::fkeys::load_database(chain.front(), now, err);
+        const std::string table = up(dbf.stem().string());
+        const std::string dir = dottalk::fkeys::relative_dir(chain.front(), dbf.parent_path().string());
+        for (const auto& k : now) {
+            if (!ok || k.table != table || k.dir != dir) continue;
+            if (std::any_of(keys.begin(), keys.end(), [&](const auto& n) { return n.name == k.name; })) continue;
+            ok = dottalk::fkeys::drop_fkey(chain.front(), k, err);
+        }
+        for (const auto& k : keys) {
+            bool changed = false;
+            ok = ok && dottalk::fkeys::put_fkey(chain.front(), k, changed, err);
+        }
+        if (!ok) {
+            std::cout << "DDL CREATE DBF: foreign keys NOT stored: " << err << "\n";
+            return 1;
+        }
+    }
+    for (const auto& k : keys)
+        std::cout << "  foreign key " << k.name << ": " << dottalk::fkeys::join_fields(k.fields) << " -> " << k.parent
+                  << " (checked on every write)\n";
+    for (const auto& n : notes) std::cout << "  " << n << "\n";
     return 0;
 }
 

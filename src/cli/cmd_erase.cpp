@@ -96,6 +96,8 @@
 #include "cli/command_output.hpp"
 #include "cli/command_registry.hpp"
 #include "cli/path_resolver.hpp"
+#include "cli/foreign_keys.hpp"
+#include "cli/rule_catalog.hpp"
 #include "cli/table_companions.hpp"
 #include "common/path_state.hpp"
 #include "textio.hpp"
@@ -332,6 +334,29 @@ void cmd_ERASE(xbase::DbArea& /*area*/, std::istringstream& iss) {
         for (const auto& f : existing) cli::cmdout::print_line("  " + s8(f.filename()));
         cli::cmdout::print_message(dottalk::helpdata::MessageId::EraseReRunConfirmText);
         return;
+    }
+
+    // AIF-184 FK2: not while a row of another table names one of these. The
+    // foreign keys this table declares go with it, so a later table of the
+    // same name does not inherit them.
+    {
+        dottalk::fkeys::HoldsPtr holds;
+        std::string why;
+        if (dottalk::fkeys::check_table_removed(dbf_path, holds, why) != dottalk::fkeys::Verdict::Ok) {
+            cli::cmdout::print_line("ERASE: refused -- " + why + ".");
+            return;
+        }
+        const auto chain = dottalk::constraints::rules::schemas_chain_for_dir(dbf_path.parent_path().string());
+        int dropped = 0;
+        if (!chain.empty() &&
+            !dottalk::fkeys::drop_table_fkeys(chain.front(), dbf_path.parent_path().string(),
+                                              textio::up(s8(dbf_path.stem())), dropped, why)) {
+            cli::cmdout::print_line("ERASE: refused -- " + why + ". Nothing was deleted.");
+            return;
+        }
+        if (dropped)
+            cli::cmdout::print_line("ERASE: " + std::to_string(dropped) + " foreign key(s) of " +
+                                    s8(dbf_path.stem()) + " dropped with it.");
     }
 
     int deleted = 0;

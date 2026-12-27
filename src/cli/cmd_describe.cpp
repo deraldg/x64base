@@ -125,6 +125,7 @@
 #include "cli/display_catalog.hpp"
 #include "cli/field_display.hpp"
 #include "cli/field_fit.hpp"
+#include "cli/foreign_keys.hpp"
 #include "cli/key_catalog.hpp"
 #include "cli/workspace_views.hpp"
 #include "workareas.hpp"
@@ -398,6 +399,19 @@ void print_text(const xbase::DbArea& a, const std::vector<cli::fielddisp::FieldD
     for (const auto& k : dottalk::keys::keys_for_area(a)) {
         cli::cmdout::print_line("  unique key " + k.name + ": " + dottalk::keys::join_fields(k) +
                                 " (repeats refused on write)");
+    }
+    // AIF-184 FK2: the foreign keys it declares, and those that point at it.
+    {
+        std::vector<dottalk::fkeys::FKeyDef> out, in;
+        std::string err;
+        if (!dottalk::fkeys::keys_for_area(a, out, in, err)) cli::cmdout::print_line("  foreign keys: " + err);
+        for (const auto& k : out)
+            cli::cmdout::print_line("  foreign key " + k.name + ": " + dottalk::fkeys::join_fields(k.fields) + " -> " +
+                                    k.parent + (k.hard ? " (checked on every write)" : " (declared, not checked)"));
+        for (const auto& k : in)
+            if (k.table != k.parent)
+                cli::cmdout::print_line("  referenced by " + k.table + " (" + dottalk::fkeys::join_fields(k.fields) +
+                                        "), foreign key " + k.name + (k.hard ? "" : " (declared, not checked)"));
     }
     cli::cmdout::print_line("  stored display properties: " + stored_source);
     if (fitr) print_fit_text(*fitr);

@@ -286,6 +286,7 @@ inline const std::vector<Item>& catalog() {
         {"ERROR_TEST", "ERROR_TEST [<args...>]", "Compatibility/direct-handler spelling for ERROR TEST.", true},
         {"REBUILD", "REBUILD [USAGE|ALL|<target>]", "Rebuild table/index/help-related derived state where supported by the current target context.", true},
         {"ROLLBACK", "ROLLBACK [USAGE|HELP|?]", "Discard staged TABLE/buffered changes without committing them; operational behavior depends on the current buffering state.", true},
+        {"FKEY", "FKEY [USAGE|LIST|ADD <name> ON <table> (<field>) REFERENCES <parent> (<field>)|ENFORCE <name>|RELAX <name>|DROP <name>|VALIDATE [<name>]]", "List, declare, enforce and check foreign keys: a field that must name a record of another table.", true},
         {"RULE", "RULE [USAGE|<args...>]", "Inspect or manage validation-rule metadata and rule-oriented helper workflows.", true},
         {"SECHO", "SECHO [USAGE|<text...>]", "Scripted/student echo helper for emitting text from teaching, demo, or test scripts.", true},
         {"SET UNIQUE", "SET UNIQUE [ON|OFF] | SET UNIQUE FIELD <field> ON|OFF", "View or control uniqueness policy for the current SET command context or a specific field.", true},

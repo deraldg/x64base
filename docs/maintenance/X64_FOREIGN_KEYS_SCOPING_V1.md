@@ -1,6 +1,7 @@
 # Foreign keys checked on every write -- plan for evaluation V1
 
-Status: **approved 2026-12-23 PT** (section 7); FK0 built. Plan: no engine code yet. Owner `member.derald`;
+Status: **approved 2026-12-23 PT** (section 7). FK0 and FK2 built, FK1 in part (section 8). Sections 0 to 4 are
+the plan as approved and say what was true then. Owner `member.derald`;
 author Claude (project thread "Find what x64base lacks versus popular databases"),
 2026-12-23 PT. Read from `development` 6cc34d1; the engine was not run.
 Lane: AIF-184 (its section 6 names foreign keys as out of scope). Ticket: asked for in this
@@ -205,3 +206,68 @@ learn.microsoft.com/previous-versions/ak7e2c9f(v=vs.90) (VFP, Enforcing Business
   key is named by its KEY_NAME in SYSKEY. The check follows `check_keys()` at each commit point.
 - The in-tree schema validator accepts `"delete": "SET NULL"` although the schema file does not
   list it. FK1 adds the word and checks the list.
+
+## 8. FK2 as built (2026-12-27)
+
+Owner, 2026-12-27: "build foreing key checks". That is the OK for FK2, and for the part of FK1 it needs. FK3
+(CASCADE, SET NULL) still needs its own OK. Built by Claude (Anthropic, project thread "Map the storyboard super
+project"); the lesson The Rules Move In raised it again by showing an unknown soldier getting in.
+
+**What is refused, with 23000, before anything is written**
+
+| Side | Writes |
+|---|---|
+| child: the value names no live parent record | SQLSEL INSERT and UPDATE, legacy INSERT and UPDATE, REPLACE, MULTIREP, RECALL, IMPORT, IMPORTSQL, DDL CREATE with a seed, COMMIT; the same through the SQL server and ODBC |
+| parent: a live child still names the record | DELETE (SQL and native), SQLERASE, the simple browser's DEL, a change of a referenced UNIQUE key, ZAP, ERASE, DDL CREATE OVERWRITE |
+
+A blank or NULL reference is allowed (FK-e). A parent and its first child can commit together, and so can the delete of
+both. A relation declared with CASCADE or SET NULL refuses the delete and says the action is not built. When the check
+itself cannot be made, the write is refused: "could not check" never passes as "is fine".
+
+**Where it is**
+
+| File | What |
+|---|---|
+| `include/cli/foreign_keys.hpp`, `src/cli/foreign_keys.cpp` | the check and the catalog reader; in the SQL core, so the server and the ODBC driver have it |
+| `src/cli/fkey_catalog.cpp` | writes `SYSFKEY` and `SYSFKEYFLD`; every change adds a row, a drop too |
+| `src/cli/cmd_fkey.cpp` | `FKEY LIST, ADD, ENFORCE, RELAX, DROP, VALIDATE` |
+| `src/cli/table_commit_core.cpp` `commit_foreign_keys` | the call at COMMIT, for one table and for a group |
+| `src/cli/cmd_ddl.cpp` `ddl_foreign_keys` | DDL CREATE records and enforces a HARD relation |
+
+**Where it differs from the plan**
+
+- **The lock (FK-h).** Only the parent table is fenced, on both sides of the check. A child's writer and a parent's
+  deleter meet there, so the child table needs no second lock. It is held from before the look until the rows are in.
+- **The look-up.** A parent's PRIMARY key is found by record number or by halving, and only a "found" is believed;
+  otherwise the parent is read once per statement. Children are found by reading the child table once per statement. No
+  index is used, because a tag that some writer did not keep up could answer "no children" when there are some.
+- **FK-i.** For that reason ENFORCE does not name an index to build. It says how many records a delete now reads.
+- **`TABLE_DIR`** is a column the plan did not have: the tables' folder, seen from the `schemas` folder. Two folders of one
+  database may hold tables of the same name.
+- **DDL CREATE in any order.** A HARD relation whose parent is not there yet, or whose parent fields are not a key, is not
+  recorded. The CREATE goes on and prints the `FKEY ADD` and `FKEY ENFORCE` lines that turn it on later.
+- **When (FK-f).** Inside an explicit SQL transaction the check runs at COMMIT for all of it, as the key check does, and
+  not after each statement as well. OPEN: the plan's first of the two checks.
+
+**What was measured** (cloud Linux, one machine, not a benchmark)
+
+- `REGRESSION RUN FOREIGN_KEYS`: 18 guards, 26 of 27 arms green. The red one is CASCADE (FK3). With
+  `DOTTALK_FKEY_CHECK=0`, the off switch, 2 arms stay green.
+- `tools/checks/fkey_two_sessions.py --rounds 400`: two processes start on each parent together, one adding a child and one
+  deleting it, 400 times in SQL and 400 times in native commands. No orphan. With the check off, 100 of 100 are orphans.
+- 100,000 parents and 100,000 children: an INSERT of a child costs no more than before (2 ms). A DELETE of one parent went
+  from 120 to 388 ms, the time to read the children once. A statement that deletes many parents reads them once too.
+- The four app companies (`student_app`, `s4style_erp`, `long_tom_creamery`, `oregon_rain_forest`) were built with the check
+  on: the same rows as with it off, 172 foreign keys enforced, no orphans. Their app tests pass.
+
+**Still open**
+
+- FK3: CASCADE and SET NULL (arm T12), and a word for SET NULL in the schema file.
+- FK1's reports: ODBC `SQLForeignKeys` and the server's META still answer from the sidecars, not from SYSFKEY.
+- FK-k: COPY and SORT carry no foreign key at all, and do not say so. COPY over an existing parent file is not checked.
+- FK-b: a saved mini database carries its rules, but neither its UNIQUE keys nor its foreign keys.
+- FK4: Cascade ERP, Chinook and Northwind turned HARD.
+- A `student_app` copy enforces 7 of its 15 HARD relations: its tables are made in alphabetical order, so some parents
+  come after their children, and STUDENTS and TEACHERS get their key from the launcher later.
+- Raw writes through pydottalk are not checked (FK-m); `FKEY VALIDATE` finds what they left.
+- Not run on Windows yet.

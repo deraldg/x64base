@@ -77,6 +77,7 @@
 #include "textio.hpp"
 #include "cli/command_output.hpp"
 #include "cli/order_state.hpp"
+#include "cli/foreign_keys.hpp"
 #include "cli/row_key_plan.hpp"   // identity_secure: the key counter outlives ZAP
 
 #if __has_include("cli/cmd_setpath.hpp")
@@ -307,6 +308,17 @@ void cmd_ZAP(xbase::DbArea& A, std::istringstream& in) {
             cli::cmdout::print_prefixed_message(
                 "ZAP", dottalk::helpdata::MessageId::TableExclusiveRefusedText,
                 {{"detail", lock_err}});
+            return;
+        }
+    }
+
+    // AIF-184 FK2: not while a row of another table names one of these.
+    {
+        dottalk::fkeys::HoldsPtr holds;   // `exclusive` above is the lasting lock
+        std::string why;
+        if (dottalk::fkeys::check_table_removed(fs::path(A.filename()), holds, why) !=
+            dottalk::fkeys::Verdict::Ok) {
+            cli::cmdout::print_line("ZAP: refused -- " + why + ".");
             return;
         }
     }

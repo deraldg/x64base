@@ -11,6 +11,11 @@ SETPATH DBF &_DATA/tmp/pay_history/office
 SETPATH INDEXES &_DATA/tmp/pay_history/office
 SETPATH LMDB &_DATA/tmp/pay_history/office
 
+* CHANGES and DOOR name soldiers and forms, so they must go before those can be made new.
+CLOSE ALL
+ERASE DOOR CONFIRM
+ERASE CHANGES CONFIRM
+
 DDL CREATE DBF X64 &_DATA/tmp/pay_history/office/SOLDIERS.dbf FROM &_DATA/../../labtalk/labs/the_rules_move_in/SOLDIERS.schema.json OVERWRITE WITH RULES SEED CSV &_DATA/projects/cobol/data/pay_soldiers.csv
 DDL CREATE DBF X64 &_DATA/tmp/pay_history/office/FORMS.dbf FROM &_DATA/../../labtalk/labs/the_rules_move_in/FORMS.schema.json OVERWRITE WITH RULES SEED CSV &_DATA/projects/cobol/data/pay_forms.csv
 DDL CREATE DBF X64 &_DATA/tmp/pay_history/office/CHANGES.dbf FROM &_DATA/../../labtalk/labs/the_rules_move_in/CHANGES.schema.json OVERWRITE WITH RULES SEED CSV &_DATA/projects/cobol/data/pay_changes.csv

@@ -43,6 +43,7 @@
 //   RECALL
 //   ZAP
 //
+#include "cli/foreign_keys.hpp"
 #include "xbase.hpp"
 #include "xbase_field_getters.hpp"
 #include "textio.hpp"
@@ -243,15 +244,29 @@ void cmd_SQL_ERASE(xbase::DbArea& A, std::istringstream& iss){
 
     if(wherePart.empty()){ std::cout<<"ERASE requires WHERE\n"; return; }
 
+    // The rows are found first and deleted after (AIF-184 FK2): the foreign
+    // keys are asked about all of them at once, so a refusal deletes none.
     long long touched=0, scanned=0;
+    std::vector<std::uint64_t> hits;
     if(A.top() && A.readCurrent()){
         do{
             ++scanned;
             if(A.isDeleted()) continue;
             if(!sqlmini::where_match(A, wherePart)) continue;
-            A.deleteCurrent();
-            ++touched;
+            hits.push_back(A.recno64());
         }while(A.skip(+1) && A.readCurrent());
+    }
+    dottalk::fkeys::HoldsPtr holds;
+    std::string why;
+    if(dottalk::fkeys::check_delete(A, hits, holds, why) != dottalk::fkeys::Verdict::Ok){
+        std::cout<<"ERASE: refused -- "<<why<<".\n";
+        return;
+    }
+    for(const auto r: hits){
+        if(!A.gotoRec64(r) || !A.readCurrent() || !A.deleteCurrent()){
+            std::cout<<"ERASE: could not delete rec "<<r<<"\n"; break;
+        }
+        ++touched;
     }
     std::cout<<touched<<" row(s) erased (scanned "<<scanned<<")\n";
 }

@@ -107,6 +107,12 @@ class TheCounter(unittest.TestCase):
             with self.subTest(reason):
                 self.assertRegex(answer, "^REFUSED 23000: .*" + re.escape(reason))
 
+    def test_a_soldier_nobody_knows_and_a_soldier_with_changes_are_both_safe(self):
+        unknown, taken_out, there = self.counter("ann " + CHANGE.format(1, "999999", "ADDHSG", "125.00"), "ben DELETE FROM SOLDIERS WHERE ID = 6", "ann " + LOOK)
+        self.assertRegex(unknown, "^REFUSED 23000: .*NUMBER = 999999 names no record of SOLDIERS")
+        self.assertRegex(taken_out, "^REFUSED 23000: .*SOLDIERS NUMBER = 100608 is still used by 2 record")
+        self.assertEqual(self.money(there), "1023.00")
+
     def test_the_clerks_work_on_a_copy(self):
         self.counter("ann DELETE FROM CHANGES WHERE ID = 1")
         self.assertEqual(self.files(), self.before)

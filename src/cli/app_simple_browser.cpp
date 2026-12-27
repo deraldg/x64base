@@ -125,6 +125,7 @@
 #include "xindex/order_display.hpp"   // namespace orderdisplay { std::string summarize(const xbase::DbArea&) }
 #include "index_summary.hpp"
 #endif
+#include "cli/foreign_keys.hpp"
 #include "cli/text_show.hpp"   // DQ-0243
 #include "value_normalize.hpp"        // normalize_for_compare (pre-save validation)
 
@@ -1080,6 +1081,13 @@ void app_SIMPLE_BROWSER(xbase::DbArea& area, std::istringstream& in)
         if (CMD == "DEL") {
             if (dirty()) { std::cout << "*DIRTY* ? SAVE or CANCEL first.\n"; continue; }
 
+            dottalk::fkeys::HoldsPtr holds;   // AIF-184 FK2
+            std::string fk_why;
+            if (dottalk::fkeys::check_delete(area, {area.recno64()}, holds, fk_why) !=
+                dottalk::fkeys::Verdict::Ok) {
+                std::cout << "Delete refused: " << fk_why << ".\n";
+                continue;
+            }
             if (area.deleteCurrent()) {
                 std::cout << "Deleted.\n";
                 rebuild_and_resync_order();

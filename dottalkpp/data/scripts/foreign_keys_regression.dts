@@ -3,10 +3,10 @@
 ; (AIF-184, 2026-12-23 PT, plan phase FK0; owner card "Approve both, start
 ;  tests"; plan docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md, FK-a..FK-m)
 ;
-; WHY THIS EXISTS. A relation can be declared HARD in a schema file and no
-; code acts on it: an orphan gets in by every route, and a parent can be
+; WHY THIS EXISTS. When it was written a relation could be declared HARD and no
+; code acted on it: an orphan got in by every route, and a parent could be
 ; deleted, zapped, overwritten or erased under its children. Written FIRST and
-; test-only: FK1 to FK3 turn arms green one by one. Changes no engine code.
+; test-only. Since FK2 (2026-12-27) every arm but T12 (CASCADE, FK3) is green.
 ;
 ; SHAPE (the KEYS idiom). Part A guards read .T. on every build: each proves a
 ; verb really writes, so "refused" is not read from a verb that did nothing.
@@ -25,11 +25,14 @@
 ;     read from FKEY-LIST: FKEY LIST names FK_FKC_FKP (FK1). T21, T22: parent
 ;     and child open in two workspaces of one session, asked from each side; G15
 ;     is their guard. A foreign key belongs to the tables, not to a workspace.
+;   Added with FK2: T23 a change of a referenced UNIQUE key, T24 SQLERASE of a
+;     parent, T25 IMPORT whole file, T26 MULTIREP, T27 a key ENFORCEd by the verb;
+;     G16 a parent and its children deleted in one transaction, G17 a key that is
+;     only declared takes an orphan, G18 a RELAXed one does again.
 ;
 ; NOT CLAIMED here: two sessions at once (tools/checks/fkey_two_sessions.py);
-; SET NULL (no word for it in the schema yet; FK3 adds its arm); ODBC
-; SQLForeignKeys and the server; COPY and SORT; a changed parent UNIQUE key;
-; BROWSE; crash replay.
+; SET NULL (no word for it in the schema yet; FK3 adds its arm); ODBC (its own
+; odbc_keys test) and the server; COPY and SORT; BROWSE; crash replay.
 ;
 ; IMPORTSQL maps CSV columns by POSITION, not by header name, so FKI keeps its
 ; reference first and its key last.
@@ -43,6 +46,8 @@ WORKSPACE CLOSE ALL
 SET PATH DBF systems/fkey_fixture/schemas
 ERASE SYSFKEY CONFIRM
 ERASE SYSFKEYFLD CONFIRM
+ERASE SYSKEY CONFIRM
+ERASE SYSKEYFLD CONFIRM
 SET PATH DBF systems/fkey_fixture/dbf
 SET PATH INDEXES systems/fkey_fixture/dbf
 SET PATH LMDB systems/fkey_fixture/dbf
@@ -216,6 +221,61 @@ GO BOTTOM
 ? "FKY_T15_orphan_refused_with_parent_not_open:" + (ALLTRIM(TXT) <> "CLOSEDP")
 CLOSE
 
+; FK2 (2026-12-27): the other ways a parent or a child changes, and the
+; verb that turns a foreign key on and off.
+SELECT 1
+USE FKM
+SELECT 6
+USE FKN
+SELECT 1
+GO 2
+REPLACE B WITH 9
+? "FKY_T23_change_of_a_referenced_unique_key_refused:" + (B = 2)
+SQLERASE FROM FKM WHERE A = 2
+GO 2
+? "FKY_T24_sqlerase_of_referenced_parent_refused:" + (.NOT. DELETED())
+SET MODE SQL
+SQLSEL BEGIN TRANSACTION
+SQLSEL DELETE FROM FKN WHERE A = 2
+SQLSEL DELETE FROM FKM WHERE A = 2
+SQLSEL COMMIT
+SET MODE NATIVE
+GO 2
+? "FKY_G16_parent_and_children_deleted_in_one_transaction:" + DELETED()
+SELECT 6
+CLOSE
+SELECT 1
+CLOSE
+SELECT 7
+USE FKI
+IMPORT systems/fkey_fixture/FKIORPH.csv
+GO BOTTOM
+? "FKY_T25_import_orphan_refused_whole_file:" + (ALLTRIM(TXT) = "IMPOK")
+GO TOP
+MULTIREP TXT WITH "MR", P_ID WITH 94
+? "FKY_T26_multirep_to_orphan_refused:" + (P_ID <> 94 .AND. ALLTRIM(TXT) <> "MR")
+CLOSE
+SELECT 3
+USE FKS
+FKEY ADD FK_FKS_FKP ON FKS (P_ID) REFERENCES FKP (ID)
+FORMULA "FKEY-ENF-BEGIN"
+FKEY ENFORCE FK_FKS_FKP
+FKEY VALIDATE FK_FKS_FKP
+FORMULA "FKEY-ENF-END"
+SQLSEL INSERT INTO FKS (P_ID,TXT) VALUES (93,'STILL')
+GO BOTTOM
+? "FKY_G17_declared_only_takes_an_orphan:" + (ALLTRIM(TXT) = "STILL")
+SQLSEL DELETE FROM FKS WHERE P_ID > 90
+FKEY ENFORCE FK_FKS_FKP
+SQLSEL INSERT INTO FKS (P_ID,TXT) VALUES (93,'ENFD')
+GO BOTTOM
+? "FKY_T27_enforced_by_the_verb_refuses_an_orphan:" + (ALLTRIM(TXT) <> "ENFD")
+FKEY RELAX FK_FKS_FKP
+SQLSEL INSERT INTO FKS (P_ID,TXT) VALUES (93,'RELXD')
+GO BOTTOM
+? "FKY_G18_relaxed_takes_an_orphan_again:" + (ALLTRIM(TXT) = "RELXD")
+CLOSE
+
 WORKSPACE NEW FKYWSP
 USE FKP
 WORKSPACE NEW FKYWSC
@@ -256,6 +316,8 @@ WORKSPACE CLOSE ALL
 SET PATH DBF systems/fkey_fixture/schemas
 ERASE SYSFKEY CONFIRM
 ERASE SYSFKEYFLD CONFIRM
+ERASE SYSKEY CONFIRM
+ERASE SYSKEYFLD CONFIRM
 SET PATH DBF systems/fkey_fixture/dbf
 SET PATH INDEXES systems/fkey_fixture/dbf
 SET PATH LMDB systems/fkey_fixture/dbf
