@@ -2,15 +2,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>DotTalk++ AI Portal -- Lanes, Runs and Proofs</title>
 <style>
 :root{--bg:#f6f9fc;--panel:#ffffff;--line:#d0ddeb;--tx:#0a1320;--dim:#374960;
---acc:#0b8491;--ok:#15803d;--warn:#ba5c14;--bad:#b93030;
---tdline:#e2eaf2;--pillbg:#eef3f8;--notebg:#eef5f8;
+--acc:#0a7d8a;--ok:#15803d;--warn:#b45913;--bad:#b93030;
+--tdline:#e2eaf2;--pillbg:#f6f9fc;--notebg:#ffffff;
 --pok:#9fd3b8;--pwarn:#e0bb8a;--pbad:#e0a5a5;--pacc:#a9d6e2;
 --privbg:#fdecec;--privline:#e8a9a9;--privtx:#8c1d1d;
 --intbg:#eaf2f8;--intline:#b9d4e6;--inttx:#14506e;
 --mono:ui-monospace,"Cascadia Code",Consolas,monospace}
-html.dark{--bg:#0f1419;--panel:#171e26;--line:#26323f;--tx:#dfe7ef;--dim:#8ba0b4;
---acc:#5cc8ff;--ok:#4ec9a0;--warn:#e8b84b;--bad:#e86a6a;
---tdline:#1e2731;--pillbg:#1d262f;--notebg:#141c24;
+html.dark{--bg:#050c14;--panel:#0c1624;--line:#1e2e48;--tx:#e9f0ff;--dim:#96aac8;
+--acc:#60c8d4;--ok:#4ade80;--warn:#ff9540;--bad:#f87171;
+--tdline:#17243a;--pillbg:#050c14;--notebg:#0c1624;
 --pok:#2c5c4c;--pwarn:#5c4c22;--pbad:#5c2c2c;--pacc:#28516b;
 --privbg:#3a1d1d;--privline:#6b2f2f;--privtx:#ffb3b3;
 --intbg:#1d2a33;--intline:#2e4a5c;--inttx:#9fd0ea}
@@ -53,13 +53,13 @@ letter-spacing:.3px}
 .band.int{background:var(--intbg);border:1px solid var(--intline);color:var(--inttx)}
 kbd{font-family:var(--mono);background:var(--pillbg);border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-size:12px}
 </style><script>(function(){try{var t=localStorage.getItem('theme')||'light';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();</script></head><body><div class="wrap" data-pagefind-body>
-<div class="band int" data-pagefind-ignore>Public snapshot &mdash; a read-only view generated from live DotTalk++ state. Credentials and the authentication-surface map are deliberately excluded.</div>
+<div class="band int" data-pagefind-ignore>Public snapshot &mdash; a read-only view generated from live DotTalk++ state. Credentials and the authentication-surface map are deliberately excluded. Generated 2026-12-27 00:35 UTC.</div>
 <div class="small" style="margin-bottom:10px"><a href="/">&larr; x64base main site</a></div>
 <h1>DotTalk++ AI Portal -- Lanes, Runs and Proofs</h1><div class="sub">Who worked what, what is proven, and where to pick the thread back up.</div>
 <div class="grid">
 <div class="kpi"><div class="n">28</div><div class="l">Tracked lanes</div></div>
 <div class="kpi"><div class="n">51</div><div class="l">Recorded runs</div></div>
-<div class="kpi"><div class="n">59</div><div class="l">Runtime-observed proofs</div></div>
+<div class="kpi"><div class="n">80</div><div class="l">Runtime-observed proofs</div></div>
 <div class="kpi"><div class="n">41</div><div class="l">Source-defined proofs</div></div>
 </div><div class="note"><b>The portal front door, in order</b>
 <ol style="margin:7px 0 0">
@@ -166,7 +166,7 @@ is a private website workbench; public <code>/docs/labtalk/ai-portal</code> and
 <td class="small">Owner ODBC Agile PDLC request, then begin; 2026-12-01</td>
 <td><span class="pill ">active discovery; review-needed</span></td>
 <td class="small"><code>CODEX-20261207-AIF177-MW0-CLOSEOUT</code></td></tr></table><details style="margin-top:10px"><summary style="cursor:pointer">
-<b>Closed / documented-only lanes (175)</b> -- every AIF in the intake
+<b>Closed / documented-only lanes (179)</b> -- every AIF in the intake
 queue with no current run, linked to its record. Click to expand.</summary>
 <table style="margin-top:8px"><tr><th>Lane</th><th>What it is</th><th>Record</th></tr>
 <tr><td><a href="https://github.com/deraldg/x64base/blob/development/docs/agents/AI_BABY_BOOTSTRAP_CARD.md" title="AIF-001 on GitHub"><code>AIF-001</code></a> <a class="small dim" href="https://github.com/deraldg/x64base/pulls?q=is%3Apr+%22AIF-001%22" title="pull requests for AIF-001">PRs</a></td>
@@ -175,7 +175,7 @@ queue with no current run, linked to its record. Click to expand.</summary>
 <td class="small">Contract lifecycle chat-to-contract rule</td>
 <td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/contracts/CONTRACT_LIFECYCLE_V1.md">docs/contracts/CONTRACT_LIFECYCLE_V1.md</a></td></tr><tr><td><a href="https://github.com/deraldg/x64base/blob/development/docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md#:~:text=AIF-003,-LabTalk%20SelfDoc" title="AIF-003 on GitHub"><code>AIF-003</code></a> <a class="small dim" href="https://github.com/deraldg/x64base/pulls?q=is%3Apr+%22AIF-003%22" title="pull requests for AIF-003">PRs</a></td>
 <td class="small">LabTalk SelfDoc first lab</td>
-<td class="small"><span class="pill warn">not on GitHub yet</span> <code>/code/ccode/labtalk/labs/self_documenting_systems/LAB_SELFDOC_COMMENTS_TO_CONTRACTS_v0.md</code></td></tr><tr><td><a href="https://github.com/deraldg/x64base/blob/development/docs/ai-friendly/AI_FRIENDLY_LANE_MANIFEST_V1.md" title="AIF-004 on GitHub"><code>AIF-004</code></a> <a class="small dim" href="https://github.com/deraldg/x64base/pulls?q=is%3Apr+%22AIF-004%22" title="pull requests for AIF-004">PRs</a></td>
+<td class="small"><span class="pill warn">doc missing</span> <code>/code/ccode/labtalk/labs/self_documenting_systems/LAB_SELFDOC_COMMENTS_TO_CONTRACTS_v0.md</code></td></tr><tr><td><a href="https://github.com/deraldg/x64base/blob/development/docs/ai-friendly/AI_FRIENDLY_LANE_MANIFEST_V1.md" title="AIF-004 on GitHub"><code>AIF-004</code></a> <a class="small dim" href="https://github.com/deraldg/x64base/pulls?q=is%3Apr+%22AIF-004%22" title="pull requests for AIF-004">PRs</a></td>
 <td class="small">AI Friendly lane proposal</td>
 <td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/ai-friendly/AI_FRIENDLY_LANE_MANIFEST_V1.md">docs/ai-friendly/AI_FRIENDLY_LANE_MANIFEST_V1.md</a></td></tr><tr><td><a href="https://github.com/deraldg/x64base/blob/development/docs/ai-friendly/AI_ASSIMILATION_PORTAL_V1.md" title="AIF-005 on GitHub"><code>AIF-005</code></a> <a class="small dim" href="https://github.com/deraldg/x64base/pulls?q=is%3Apr+%22AIF-005%22" title="pull requests for AIF-005">PRs</a></td>
 <td class="small">New-AI assimilation portal/book</td>
@@ -519,7 +519,15 @@ queue with no current run, linked to its record. Click to expand.</summary>
 <td class="small">Owner 2026-12-16 PT: &quot;we should also use the methodolgy for other queues too like a features queue, dev queue etc&quot; and &quot;all in x64base&quot; (parked as OI-095); picked next (&quot;dev queue&quot;); rulings card &quot;Approve all, start Q0&quot; (4:56 PM PT)</td>
 <td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/COORDINATION_DEV_QUEUE_V1.md">docs/maintenance/COORDINATION_DEV_QUEUE_V1.md</a></td></tr><tr><td><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/lanes/columnar_storage/X64BASE_COLUMNAR_STORAGE_WHITE_PAPER_V1.md" title="AIF-209 on GitHub"><code>AIF-209</code></a> <a class="small dim" href="https://github.com/deraldg/x64base/pulls?q=is%3Apr+%22AIF-209%22" title="pull requests for AIF-209">PRs</a></td>
 <td class="small">Owner 2026-12-18 PT: &quot;columns, hmmm I read that the new sap database is columnular&quot;, &quot;yes&quot; to scoping, &quot;write it up as a superior proposal, a white paper or simiar, pro&#x27;s and cons etc.&quot;; rulings card &quot;Accept all, start C0&quot;</td>
-<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/lanes/columnar_storage/X64BASE_COLUMNAR_STORAGE_WHITE_PAPER_V1.md">docs/maintenance/lanes/columnar_storage/X64BASE_COLUMNAR_STORAGE_WHITE_PAPER_V1.md</a></td></tr></table></details><div class="note w"><b>How to return to the last agent on a lane</b><br>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/lanes/columnar_storage/X64BASE_COLUMNAR_STORAGE_WHITE_PAPER_V1.md">docs/maintenance/lanes/columnar_storage/X64BASE_COLUMNAR_STORAGE_WHITE_PAPER_V1.md</a></td></tr><tr><td><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/PLANNING_TOOLS_DECISION_SCOPING_V1.md" title="AIF-210 on GitHub"><code>AIF-210</code></a> <a class="small dim" href="https://github.com/deraldg/x64base/pulls?q=is%3Apr+%22AIF-210%22" title="pull requests for AIF-210">PRs</a></td>
+<td class="small">Owner 2026-12-19 PT, project chat: &quot;this title &#x27;Planning Software&#x27; links to these points elaborated, added to the website matrix and given an aif number for a decision, do we continue and refine what we have so far, or integrate, offer integration, etc.&quot;; decision card option D &quot;mix: one-way views&quot;; &quot;planning takes 210&quot;</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/PLANNING_TOOLS_DECISION_SCOPING_V1.md">docs/maintenance/PLANNING_TOOLS_DECISION_SCOPING_V1.md</a></td></tr><tr><td><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/lanes/snowflake/SNOWFLAKE_INTEGRATION_PLAN_V1.md" title="AIF-211 on GitHub"><code>AIF-211</code></a> <a class="small dim" href="https://github.com/deraldg/x64base/pulls?q=is%3Apr+%22AIF-211%22" title="pull requests for AIF-211">PRs</a></td>
+<td class="small">Owner 2026-12-19 PT pasted Grok&#x27;s &quot;x64base + Snowflake: 4-phase SDLC plan&quot; (pull/cache, push/sync, sqld in SPCS, federated live); card &quot;Approve all as recommended&quot; on rulings SF-a..SF-i; &quot;let GROK run with this one&quot;, &quot;grok can&#x27;t do it by itself&quot;; &quot;push&quot; 2026-12-21 PT</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/lanes/snowflake/SNOWFLAKE_INTEGRATION_PLAN_V1.md">docs/maintenance/lanes/snowflake/SNOWFLAKE_INTEGRATION_PLAN_V1.md</a></td></tr><tr><td><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/lanes/dbase2_cpm/DBASE2_CPM_COMPATIBILITY_SCOPING_V1.md" title="AIF-212 on GitHub"><code>AIF-212</code></a> <a class="small dim" href="https://github.com/deraldg/x64base/pulls?q=is%3Apr+%22AIF-212%22" title="pull requests for AIF-212">PRs</a></td>
+<td class="small">Owner 2026-12-22 PT: &quot;new aif number&quot;, with a pasted outline (dBASE II in the RunCPM emulator, files read by DotTalk++); &quot;it would add a lot of depth to our history&quot;; &quot;8 bits to ARM&quot;; &quot;we can show all of the branches like xbase++ and harbour etc&quot;</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/lanes/dbase2_cpm/DBASE2_CPM_COMPATIBILITY_SCOPING_V1.md">docs/maintenance/lanes/dbase2_cpm/DBASE2_CPM_COMPATIBILITY_SCOPING_V1.md</a></td></tr><tr><td><a href="https://github.com/deraldg/x64base/blob/development/include/portal/tracking_schema.hpp" title="AIF-213 on GitHub"><code>AIF-213</code></a> <a class="small dim" href="https://github.com/deraldg/x64base/pulls?q=is%3Apr+%22AIF-213%22" title="pull requests for AIF-213">PRs</a></td>
+<td class="small">Owner 2026-12-26: &quot;organize and standardize and normalize using our own x64base system, match what you can&quot;, then &quot;proofs: fold it in&quot; and &quot;both&quot;</td>
+<td class="small"><span class="pill warn">not on GitHub yet</span> <code>docs/maintenance/AIF213_COORDINATION_PORTAL_VIEW_LANE_V1.md</code></td></tr></table></details><div class="note w"><b>How to return to the last agent on a lane</b><br>
 <code>current_by_lane[LANE]</code> -&gt; <code>runs[run_id]</code> -&gt; <code>chat_handle</code>.
 Every run here is <code>MAINTAINER_ATTESTED</code>: the platform stamps the session id
 <i>not_exposed</i>, so the <b>closeout is the recovery path</b>, not the chat link.
@@ -1378,10 +1386,43 @@ FOUR INSTANCES, one s...</td></tr><tr><td><code>proof.evidence.layer_versioned</
 <td class="small dim"></td></tr><tr><td><code>proof.lab.database_literacy_starter.first_run</code><br>
 <span class="small">Database Literacy Starter first portal/runtime transcript</span></td>
 <td><span class="pill ok">runtime_observed</span></td>
-<td class="small dim">Proves LabTalk portal registry item can run a DotTalk++ DTS script and capture EDREF output.</td></tr><tr><td><code>proof.lab.selfdoc.comments_to_contracts.first_run</code><br>
+<td class="small dim">Proves LabTalk portal registry item can run a DotTalk++ DTS script and capture EDREF output.</td></tr><tr><td><code>proof.lab.database_literacy_starter.house_run</code><br>
+<span class="small">Database Literacy Starter on the house college tables, with HELP and CMDHELP readback</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Windows, CLI build f8d4c8bf, 2026-12-22. Reads STUDENTS and TEACHERS of dataset.house.mcc. The portal item checks six fixed answers and fails the run if one is missing. No table or index data changed; LMDB updated its lock.mdb rea...</td></tr><tr><td><code>proof.lab.interface.workbench_starter.first_run</code><br>
+<span class="small">Interface Workbench Starter exercise, workbench grid against LIST at the prompt</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Windows, workbench and CLI both build f8d4c8bf, 2026-12-22. A script typed the exercise commands into the workbench; the grid and LIST gave the same five records in MAJOR order. No learner has done the exercise yet.</td></tr><tr><td><code>proof.lab.selfdoc.comments_to_contracts.first_run</code><br>
 <span class="small">SelfDoc comments-to-contracts first CMDHELP/CMDHELPCHK run</span></td>
 <td><span class="pill ">validated</span></td>
-<td class="small dim">Captures CMDHELP/CMDHELPCHK runtime output plus read-only comments/contracts crosswalk for CMDHELP and CMDHELPCHK.</td></tr><tr><td><code>proof.lmdb.mapsize_ladder_honoured_after_fix</code><br>
+<td class="small dim">Captures CMDHELP/CMDHELPCHK runtime output plus read-only comments/contracts crosswalk for CMDHELP and CMDHELPCHK.</td></tr><tr><td><code>proof.labtalk.prior_art_tables</code><br>
+<span class="small">The prior-art list is kept in x64base tables that read back equal to their source</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Linux cloud container, 2026-12-24, engine built from development 57c1863a. Three tables imported from their CSVs and read back equal through SQLSEL; a changed CSV made the check fail, as it should; both documented joins ran. Windo...</td></tr><tr><td><code>proof.lesson.build_boats_run_a_company</code><br>
+<span class="small">Every command in the boat company module does what its page says, in Python and in DotTalk++</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Linux cloud container, 2026-12-26 UTC, on the data of pull requests 974, 978 and 979: 17 commands and one DotTalk++ session from the page, each compared with the lines the page shows, three of them refusals on purpose, and every l...</td></tr><tr><td><code>proof.lesson.explained_is_not_correct</code><br>
+<span class="small">Three true readings, each well explained; a second measurement shows two explanations false and one true</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Linux cloud container, Python 3.13, 2026-12-26: 6 tests passed, and the output on the page is what the program printed. It would be false if a verdict were a constant: the tests change the folder (remove the new file, put dark fir...</td></tr><tr><td><code>proof.lesson.how_much_should_we_make</code><br>
+<span class="small">Keeping 1.25 usual weeks of yogurt earned about twice as much as the creamery&#x27;s rule of one week, on average over 12 years</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Linux cloud container, 2026-12-26 UTC: every command in the lesson, 7 of 7 tests, and six rules on 11 other years. The tests check what ran short one order at a time, what was sent against the bills, and the profit against the com...</td></tr><tr><td><code>proof.lesson.what_do_we_pay_the_farmers</code><br>
+<span class="small">The creamery can pay its farms about $1.20 more for a hundred pounds of milk before its profit is gone</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Linux cloud container, 2026-12-26 UTC: every command in the lesson, 6 of 6 tests, and 11 other years. The tests compare what the farms get with their bills, and the profit with the company&#x27;s own statements. It would be false if th...</td></tr><tr><td><code>proof.lesson.what_does_whey_cost</code><br>
+<span class="small">Four ways to split one vat&#x27;s cost make a wheel cost from $1.28 to $13.09, and the vat earns $1,771.20 each time</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Linux cloud container, 2026-12-26 UTC: every command in the lesson, 6 of 6 tests, and 11 other years. The tests compare the split with the creamery&#x27;s own books (ltc_books.py) and the profit with its statements. The claim that the ...</td></tr><tr><td><code>proof.lesson.what_should_we_charge</code><br>
+<span class="small">A trailer price and cost change only the trailer line and the profit in the rebuilt year</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Linux cloud container, Python 3.13, 2026-12-26 UTC: five price and cost pairs, 3 of 3 tests, and 74 of 74 company checks on the year when every trailer loses money. It would be false if a trailer line differed from quantity times ...</td></tr><tr><td><code>proof.lesson.who_got_the_bad_batch</code><br>
+<span class="small">One cup of yogurt leads back to its milk and forward to 4 batches, 14 stores and a pig farm</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Linux cloud container, 2026-12-26 UTC: every command in the lesson, 6 of 6 tests, and 11 other years. The tests compare 73 recalls with the creamery&#x27;s own count (ltc_recall.py), which reads the rows one at a time and shares no que...</td></tr><tr><td><code>proof.lesson.who_holds_up_the_boats</code><br>
+<span class="small">Half of the late boats of the 2025 year waited for a hull the forecast had not planned, not for a full Erg</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Linux cloud container, 2026-12-26 UTC, on the year whose hulls are welded to a forecast: every late boat order traced to one cause (30 orders, 14 of them waiting for a Medford hull and one for a Portland one), the forecast beside ...</td></tr><tr><td><code>proof.lmdb.mapsize_ladder_honoured_after_fix</code><br>
 <span class="small">BUILDLMDB TINY survives an index attach -- the size ladder is honoured</span></td>
 <td><span class="pill ok">runtime_observed</span></td>
 <td class="small dim"><a href="https://github.com/deraldg/x64base/blob/development/src/cli/cmd_buildlmdb.cpp" title="AIF-065 on GitHub">AIF-065</a> FIX VERIFIED. mdb_env_set_mapsize(env_, 0) replaces the hardcoded 1 GiB at cdx_backend.cpp and lmdb_backend.cpp, so the attach path ADOPTS the persisted mapsize instead of asserting one. SYSARGS rebuilt with BUILDLMDB CLEA...</td></tr><tr><td><code>proof.lmdb.mapsize_override_on_attach</code><br>
@@ -1421,7 +1462,37 @@ FOUR INSTANCES, one s...</td></tr><tr><td><code>proof.evidence.layer_versioned</
 AUDIT SCOPE INCLUDED THREE SITE PAGES, cited here until 2026-08-02: content/docs/labtal...</td></tr><tr><td><code>proof.product.manualgen.board_preserved</code><br>
 <span class="small">Manualgen product board and map preservation</span></td>
 <td><span class="pill ">validated</span></td>
-<td class="small dim">Preserves the first Manualgen product board and records initial hardening evidence using repo-local vcpkg Python 3.12.9.</td></tr><tr><td><code>proof.selfdoc.comments_workflow_exists</code><br>
+<td class="small dim">Preserves the first Manualgen product board and records initial hardening evidence using repo-local vcpkg Python 3.12.9.</td></tr><tr><td><code>proof.queue.abandoned_lease_recovered</code><br>
+<span class="small">A conch lease nobody gave back ended by itself, and the next program got its turn</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Real event on Grimwood (Windows), 2026-12-15 UTC, SYSCONLOG rows 428 to 435: lease 135 was last renewed at 07:57:34 and never given back; at 08:49:53 another program asked, 135 was marked expired and 136 was granted in the same se...</td></tr><tr><td><code>proof.queue.conch_lease</code><br>
+<span class="small">The conch lease grants one holder, queues the rest, and frees itself on expiry</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Linux cloud container, g++ 13.3, 2026-12-24: conch_lease_smoke 53/53 on a throwaway store with a fake clock. The target as declared did not link on Linux (xindex::manager_if_attached undefined), so the same objects were linked by ...</td></tr><tr><td><code>proof.queue.dependency_order</code><br>
+<span class="small">House queues put each item after what it depends on, and report a cycle</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Linux cloud container, Python 3.13, 2026-12-24: test_queue_core 14, test_pr_queue 23, test_dev_queue 19, all passed. The tests use stand-in data. NOT covered: reading GitHub, rebuilding the x64 ledger tables with the engine, and P...</td></tr><tr><td><code>proof.queue.findings_reach_an_owner</code><br>
+<span class="small">A reported problem with no queue number or no owner is flagged at the next daily check</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Linux cloud container, Python 3.13, 2026-12-26: test_check_codex_tracker, 25 passed on stand-in posts. It would be false if a finding with no number passed as OK. With that rule removed on purpose the test went red. Real use on Wi...</td></tr><tr><td><code>proof.queue.lease_extremes_staged</code><br>
+<span class="small">Staged: a dead holder and a dead waiter do not block the line, and a late holder can still commit</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">STAGED on a throwaway store in a Linux cloud container, 2026-12-25, with the real conch server, separate processes, real git and the default 900 s lease. (A) Holder and head waiter killed: the waiter was skipped, the lease ran out...</td></tr><tr><td><code>proof.queue.outbox_delivery</code><br>
+<span class="small">The LMS outbox keeps a message until a receipt or a recorded refusal</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Linux cloud container, Python 3.13, 2026-12-24: test_lms_pipe 12 passed, with a stand-in transport. No LMS was contacted. Also observed: when the receiver accepts a message and its answer is lost, the retry delivers the message a ...</td></tr><tr><td><code>proof.queue.pr_batch_join</code><br>
+<span class="small">Ready pull requests are joined into one, and each one left out gets a reason</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Linux cloud container, Python 3.13, 2026-12-26: test_pr_batch, 22 passed, with real git in throwaway repositories. It would be false if a clash or a pull request whose dependency was left out still rode. With that second rule remo...</td></tr><tr><td><code>proof.queue.pr_history_coverage</code><br>
+<span class="small">The PR queue history judged 29 of 570 merges; 541 were never seen open</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Read-only count of the machine-local ledger on Grimwood, 2026-12-24: 14 recorded runs, 570 merged pull requests, IN_ORDER yes 16, no 13, ? 541. The CSVs are gitignored, so a clone cannot repeat the count; their checksums are in th...</td></tr><tr><td><code>proof.queue.pr_history_judged</code><br>
+<span class="small">The PR queue judges every merge as of its own moment: 570 of 570</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Linux cloud container, 2026-12-24, on a copy of the Grimwood ledger: 559 merges in order, 11 not (10 for checks, 1 for a dependency), 0 not judged. The rows were imported into the x64 table SYSQDONE and read back equal through SQL...</td></tr><tr><td><code>proof.queue.same_second_run_ids</code><br>
+<span class="small">Three queue runs in the same second get three ids, and a departure is counted once</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Linux cloud container, Python 3.13, 2026-12-26: test_dev_queue, 19 passed. It would be false if two runs shared an id. With the guard removed on purpose the test went red: one id for three runs. The later run moves its time on by ...</td></tr><tr><td><code>proof.selfdoc.comments_workflow_exists</code><br>
 <span class="small">Comments to HELP workflow exists</span></td>
 <td><span class="pill acc">source_defined</span></td>
 <td class="small dim"></td></tr><tr><td><code>proof.site.invalid_opacity_renders_nothing</code><br>
@@ -1495,5 +1566,5 @@ The hero caption &quot;DotTalk++ CLI + DBF runtime + metadata validation&quot; r
 <span class="small">Explicit SQLsel contexts, structured diagnostics and native shared readers</span></td>
 <td><span class="pill acc">source_defined</span></td>
 <td class="small dim">ODBC-007 is a local uncommitted candidate; evidence is not yet clone-visible. Runtime observed on MSVC Windows x64 DEVELOPMENT/LMDB: SQLSEL 18/18, SQLCONTEXT same-name roots, nested/reentrant queries, NULL kinds, diagnostics, curs...</td></tr></table>
-<div class="foot" data-pagefind-ignore>Generated 2026-12-19 14:09 UTC from live DotTalk++ state. Read-only snapshot &middot; x64base.com</div>
+<div class="foot" data-pagefind-ignore>Generated 2026-12-27 00:35 UTC from live DotTalk++ state. Read-only snapshot &middot; x64base.com</div>
 </div></body></html>
