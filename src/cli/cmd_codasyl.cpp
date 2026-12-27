@@ -70,7 +70,7 @@
 //   CODASYL with no arguments shows usage.
 //   This is a teaching adapter and does not create physical CODASYL storage.
 //   It uses already-open work areas and named set definitions.
-//   LOAD installs a predefined set map for a named lesson world.
+//   LOAD installs a predefined set map for a named lesson world: MCC, FACTORY or PAY.
 //   FIND OWNER captures the current owner and builds a member snapshot.
 //   GET FIRST and GET NEXT move through the simulated member ring.
 //   WALK prints a simulated owner/member ring and preserves the member-area cursor best-effort.
@@ -198,6 +198,7 @@ struct CodasylSetDef {
     std::string owner_field;
     std::string member_field;
     std::string note;
+    std::vector<std::string> show{}; // member fields that WALK prints; empty means the first field and the key
 };
 
 struct CodasylState {
@@ -223,13 +224,22 @@ static CodasylState g_codasyl;
 
 static std::vector<CodasylSetDef> make_world_mcc() {
     return {
+        // One owner, many members. A record that is a member of two sets (ENROLL, TASSIGN) joins their owners many to many.
         {"MAJOR_STUDENTS", "MAJORS",   "STUDENTS", "MAJOR",   "MAJOR",  "Major owner to student members"},
         {"STUD_ENROLL",    "STUDENTS", "ENROLL",   "SID",     "SID",    "Student owner to enrollment members"},
-        {"ENROLL_CLASS",   "ENROLL",   "CLASSES",  "CLS_ID",  "CLS_ID", "Enrollment owner to class members"},
+        {"CLASS_ENROLL",   "CLASSES",  "ENROLL",   "CLS_ID",  "CLS_ID", "Class owner to enrollment members"},
         {"CLASS_TASSIGN",  "CLASSES",  "TASSIGN",  "CLS_ID",  "CLS_ID", "Class owner to teaching assignment members"},
-        {"TASSIGN_TEACH",  "TASSIGN",  "TEACHERS", "TID",     "TID",    "Teaching assignment owner to teacher members"},
-        {"COURSE_DEPT",    "COURSES",  "DEPT",     "DEPT_ID", "DEPT_ID","Course owner to department members"},
-        {"ROOM_BUILDING",  "ROOMS",    "BUILDING", "BLDG",    "BLDG",   "Room owner to building members"}
+        {"TEACH_TASSIGN",  "TEACHERS", "TASSIGN",  "TID",     "TID",    "Teacher owner to teaching assignment members"},
+        {"DEPT_COURSE",    "DEPT",     "COURSES",  "DEPT_ID", "DEPT_ID","Department owner to course members"},
+        {"BUILDING_ROOM",  "BUILDING", "ROOMS",    "BLDG",    "BLDG",   "Building owner to room members"}
+    };
+}
+
+static std::vector<CodasylSetDef> make_world_pay() {
+    // The balanced batch of the lesson The Card That Came Back; labtalk/labs/follow_the_ring/pay_sets.dts loads its tables.
+    return {
+        {"SOLDIER_CHANGES", "SOLDIERS", "CHANGES", "NUMBER", "NUMBER", "Soldier owner to pay change members", {"FORM", "LINE", "INSTR", "STARTS", "AMOUNT"}},
+        {"FORM_CHANGES",    "FORMS",    "CHANGES", "FORM",   "FORM",   "Paper form owner to pay change members", {"LINE", "NUMBER", "INSTR", "STARTS", "AMOUNT"}}
     };
 }
 
@@ -248,6 +258,7 @@ static std::vector<CodasylSetDef> sets_for_world(const std::string& world) {
     const std::string w = up_copy(world);
     if (w == "MCC" || w == "COLLEGE") return make_world_mcc();
     if (w == "FACTORY" || w == "MFG" || w == "MANUFACTURING") return make_world_factory();
+    if (w == "PAY") return make_world_pay();
     return {};
 }
 
@@ -733,6 +744,14 @@ static void codasyl_walk(const std::string& arg) {
 
         try {
             if (member->gotoRec(static_cast<int32_t>(rn)) && member->readCurrent()) {
+                for (const auto& name : def->show) {
+                    const int f1 = field_index_by_name(*member, name);
+                    if (f1 >= 1) std::cout << "  " << name << "=" << trim_copy(member->get(f1));
+                }
+                if (!def->show.empty()) {
+                    std::cout << "\n";
+                    continue;
+                }
                 if (member_show_f1 >= 1 && member_show_f1 <= member->fieldCount()) {
                     std::cout << "  first_field=" << member->get(member_show_f1);
                 }

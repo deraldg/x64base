@@ -29,7 +29,7 @@ Start with DA Form 3685 and DD Form 1351-2 as schemas. Then walk the integrated 
 
 ## MODEL
 
-The model is a batch system with typed records, fixed-field forms, validation rules, rate/date computation, delayed output, and human correction loops. This should be framed as a precursor to ETL, business-rule engines, validation pipelines, and batch-oriented enterprise processing. Hardware/language claims that are not independently confirmed must remain marked as reconstruction or inference.
+The model is a batch system with typed records, fixed-field forms, validation rules, rate/date computation, delayed output, and human correction loops. This should be framed as a precursor to ETL, business-rule engines, validation pipelines, and batch-oriented enterprise processing. The story is told with UNIVAC machines (owner decision, 2026-12-27), because the 1972 Army War College study names UNIVAC 494s at the first pay center. The source note "JUMPS in 1983 ran on IBM mainframes" labels its own IBM claim an inference, and Army papers of May 1979 (DTIC ADA110066) say the finance center was installing a new UNIVAC. GAO/IMTEC-88-14BR (December 1987) says that Sperry/UNIVAC system was installed in May 1979, upgraded four times, and ran the pay systems on an 1100/84. That covers 1982 to 1985. Hardware/language claims that are not independently confirmed must remain marked as reconstruction or inference.
 
 ## TAKEAWAY
 

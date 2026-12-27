@@ -19,6 +19,8 @@ media_assets: [MEDIA_CASE_CODASYL_ALCOA_V1]
 
 This case explains the network database model through the remembered Unisys / CODASYL vocabulary of sets and rings, then connects that older navigational mindset to DotTalk++ REL and REL ENUM.
 
+The owner confirms (2026-12-27) that ALCOA used a Unisys CODASYL database. Which product it was is not known yet. The lesson Follow the Ring teaches the model on a made-up pay run, which is not ALCOA's data.
+
 ## PROBLEM
 
 Before SQL-style declarative querying became dominant, many systems required programmers to know the path through data. Relationships were not merely logical; they could also be access paths that had to be traversed procedurally.
