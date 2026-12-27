@@ -1,7 +1,8 @@
 # FINDING: an SQL UPDATE can wipe out another writer's change and report success
 
-Status: open, not repaired. Found 2026-12-27 by Claude (Anthropic) while building the LabTalk lesson Two Clerks,
-One Soldier. Owner `member.derald`. Registered as OI-101. This document changes no engine code.
+Status: repaired 2026-12-27 on the owner's decision; see "The repair" below. Not yet run on Windows. Found
+2026-12-27 by Claude (Anthropic) while building the LabTalk lesson Two Clerks, One Soldier. Owner
+`member.derald`. It was OI-101. The sections up to "The repair" describe the engine before it.
 
 ## What happens
 
@@ -39,18 +40,29 @@ This is a reading, not a proof. The runs that kept fewer than half of the change
 one gap, for example a row served from memory after another process has written it. `execute_delete_statement` has
 the same order of steps; it was not tested. ODBC uses the same function; it was not tested either.
 
-## What a repair could look like
+## The repair
 
-After the locks are held, read the locked rows again. If one differs from what was used, work out the WHERE and
-the values again. Whether that belongs in the statement or in the lock is for the engine lane to decide. The
-proof is the race above: with two connections, accepted and grown must be equal, with row locks on.
+`reread_locked_rows` in `src/cli/sqlsel_statement.cpp`. Once an UPDATE or DELETE holds its row locks, it reads the
+same records again and folds in its own transaction's staged rows. If anything differs, it decides the WHERE and
+the values again. A record that no longer matches, or was deleted meanwhile, is left alone and not counted. With a
+table lock nothing is read twice, because there the lock comes first.
 
-## Until then
+A record that only began to match in between is not looked for; the statement did not lock it. An older program
+that writes the same tables beside a repaired one can still lose changes: every writer needs the repair, or
+`DOTTALK_ROW_WRITE_LOCKS=0`.
 
-`DOTTALK_ROW_WRITE_LOCKS=0` in the environment of the server or program restores the table lock. More statements are
-then refused and must be sent again. It has to be set for every program that writes the same tables.
+| Run after the repair, row locks on, Linux | Accepted | Grew |
+| --- | --- | --- |
+| two connections, `NEW_PAY + 1.00`, 40 each, five runs | 79, 78, 79, 79, 78 | 79, 78, 79, 79, 78 |
+| two connections, old value named, 60 each, three runs | 90, 98, 104 | 90, 98, 104 |
+
+Tests RL4, RL5 and RL6 in `bindings/odbc/tests/dml_context_test.cpp` hold a statement still between its read and its
+lock while another writer changes the row: an UPDATE that adds, an UPDATE whose WHERE stops being true, and a
+DELETE whose WHERE stops being true. All three fail with the second read switched off. The lab's race test now
+demands equal numbers.
 
 ## Not covered
 
-Windows, the ODBC driver, the desktop apps, DELETE, and explicit transactions. People typing by hand are far
-apart in time, so they will hardly ever meet this. Programs will.
+Windows, and the desktop apps on a real screen (the two-client test of their server layer passed, 94 of 94 with
+row locks). The tests above use the ODBC driver's own statement path and
+explicit transactions; two ODBC client programs racing were not run.

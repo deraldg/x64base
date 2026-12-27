@@ -92,12 +92,12 @@ class TheCounter(unittest.TestCase):
         self.assertGreater(two[0], 0)
         self.assertEqual(two[1], two[0])
 
-    def test_known_fault_with_row_locks_two_programs_lose_accepted_changes(self):
-        # docs/maintenance/FINDING_SQL_UPDATE_LOSES_ANOTHER_WRITERS_CHANGE_V1.md. When the last line fails, the engine
-        # has been repaired: make it assertEqual, and change step 7 of the lesson and what it says about the fault.
+    def test_with_row_locks_every_accepted_change_counts(self):
+        # Failed before the repair in docs/maintenance/FINDING_SQL_UPDATE_LOSES_ANOTHER_WRITERS_CHANGE_V1.md.
         one, two = self.race("1")
         self.assertEqual(one, (40, 40))
-        self.assertLess(two[1], two[0])
+        self.assertGreater(two[0], 0)
+        self.assertEqual(two[1], two[0])
 
     def test_the_rules_of_the_tables_hold_for_both_clerks(self):
         first, again, unknown, negative = self.counter("ann " + CHANGE.format(1, "100608", "ADDHSG", "125.00"), "ben " + CHANGE.format(1, "100608", "ADDHSG", "125.00"),
