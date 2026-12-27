@@ -7,40 +7,52 @@ $ python deck.py new
 return code 0
 
 $ python deck.py forms
-FORM    NUMBER  NAME                  ITEM  DATE        AMOUNT
-000201  100417  ALDER JUNE            HA    830301    125.00
-000202  100428  BIRCH TOMAS           SB    830301     25.00
-000203  100533  DOUGLAS AMOS          FA    830301     90.00
-000204  100561  ELM VIOLA             AL    830315     50.00
-000205  100482  CEDAR RUTH            HA    830301    140.00
-000206  100608  FIR WALTER            SB    830401     50.00
-000207  100672  HAZEL IONE            HA    830213    130.00
-000208  100719  JUNIPER CARL          FA    830301     75.00
-000209  100417  ALDER JUNE            AL    830401    100.00
-000210  100608  FIR WALTER            HA    830315    160.00
-10 forms, total 945.00
+FORM 00021
+  LINE  INSTR   NUMBER  NAME   DATE    AMOUNT
+     1  ADDHSG  100417  ALDER  830301  0012500
+     2  DEDBND  100428  BIRCH  830301  0002500
+     3  ADDFOD  100533  DOUGL  830301  0009000
+     4  DEDFAM  100561  LAURE  830315  0005000
+
+FORM 00022
+  LINE  INSTR   NUMBER  NAME   DATE    AMOUNT
+     1  ADDHSG  100482  CEDAR  830301  0014000
+     2  DEDBND  100608  SPRUC  830401  0005000
+     3  ADDHSG  100672  HAZEL  830213  0013000
+     4  ADDFOD  100719  JUNIP  830301  0007500
+
+FORM 00023
+  LINE  INSTR   NUMBER  NAME   DATE    AMOUNT
+     1  DEDFAM  100417  ALDER  830401  0010000
+     2  ADDHSG  100608  SPRUC  830315  0016000
+
+ADDHSG  add housing money
+ADDFOD  add food money
+DEDFAM  take out money sent to the family
+DEDBND  take out a savings bond
+10 lines, total 945.00
 return code 0
 
 . COBOL TEST pay_cards.cob
 . COBOL BUILD: <project>/dottalkpp/data/projects/cobol/src/pay_cards.cob
 COBOL BUILD: created <project>/dottalkpp/data/projects/cobol/bin/pay_cards
 PAY RUN   (SIMULATION, MADE-UP SOLDIERS)
-CARD    1  FORM 000201  ALDER JUNE           HA  PAY    612.00  NOW    737.00
-CARD    2  FORM 000202  BIRCH TOMAS          SB  PAY    684.50  NOW    659.50
-CARD    3  FORM 000203  DOUGLAS AMOS         REJECT  R6 AMOUNT IS NOT A NUMBER
-CARD    4  FORM 000204  ELM VIOLA            AL  PAY    612.00  NOW    562.00
-CARD    5  FORM 000205  CEDAR RUTH           REJECT  R3 NAME DOES NOT MATCH THE NUMBER
-CARD    6  FORM 000206  FIR WALTER           SB  PAY    913.00  NOW    863.00
-CARD    7  FORM 000207  HAZEL IONE           REJECT  R5 NO SUCH DATE
-CARD    8  FORM 000208  JUNIPER CARL         FA  PAY    821.00  NOW  1,571.00
-CARD    9  FORM 000209  ALDER JUNE           AL  PAY    737.00  NOW    637.00
-CARD   10  FORM 000210  FIR WALTER           HA  PAY    863.00  NOW  1,023.00
-CARD   11  FORM 000202  BIRCH TOMAS          REJECT  R7 THIS FORM IS ALREADY PAID
+CARD    1  FORM 00021 LINE 1  ADDHSG ALDER  PAY    612.00  NOW    737.00
+CARD    2  FORM 00021 LINE 2  DEDBND BIRCH  PAY    684.50  NOW    659.50
+CARD    3  FORM 00021 LINE 3  ADDFOD DOUGL  REJECT  R5 AMOUNT IS NOT A NUMBER
+CARD    4  FORM 00021 LINE 4  DEDFAM LAURE  PAY    612.00  NOW    562.00
+CARD    5  FORM 00022 LINE 1  ADDHSG CEDAR  REJECT  R3 NAME DOES NOT MATCH THE NUMBER
+CARD    6  FORM 00022 LINE 2  DEDBND SPRUC  PAY    913.00  NOW    863.00
+CARD    7  FORM 00022 LINE 3  ADDHSG HAZEL  REJECT  R4 NO SUCH DATE
+CARD    8  FORM 00022 LINE 4  ADDFOD JUNIP  PAY    821.00  NOW  1,571.00
+CARD    9  FORM 00023 LINE 1  DEDFAM ALDER  PAY    737.00  NOW    637.00
+CARD   10  FORM 00023 LINE 2  ADDHSG SPRUC  PAY    863.00  NOW  1,023.00
+CARD   11  FORM 00021 LINE 2  DEDBND BIRCH  REJECT  R6 THIS LINE IS ALREADY PAID
 
 CARDS READ         11
 CARDS ACCEPTED      7
 CARDS REJECTED      4
-FORMS IN BATCH     10
+LINES ON FORMS     10
 TOTAL OF FORMS         945.00
 TOTAL OF CARDS       1,555.00
 DIFFERENCE             610.00
@@ -49,28 +61,28 @@ COBOL RUN: exit code 0
 return code 0
 
 $ python deck.py show 3
-      P1100533DOUGLAS AMOS        FA83030100090O0                               000203
-  12  ........#..#.#..#...........##..................................................
-  11  #........#..#....##......................#......................................
-   0  ...##.....#...#....#............#.#.###.#.#...............................###.#.
-   1  .##..........#..#............#.....#............................................
-   2  ..............#....#.........................................................#..
-   3  ......##....#..................#.#.............................................#
-   4  ........#.#......#..............................................................
-   5  .....#..........................................................................
-   6  .........#........#.........#............#......................................
-   7  #..........#....................................................................
-   8  ..............................#.................................................
-   9  .......................................#........................................
+      ADDFOD100533DOUGL83030100090O0                                            000213
+  12  ####.#......#..#................................................................
+  11  ....#........#..#...........#...................................................
+   0  .......##.....#....#.#.###.#.#............................................###...
+   1  #.....#...............#.......................................................#.
+   2  .............................................................................#..
+   3  ..........##....#.#.#..........................................................#
+   4  .##..#......#.#.................................................................
+   5  .........#......................................................................
+   6  ...##........#..............#...................................................
+   7  ...............#................................................................
+   8  .................#..............................................................
+   9  ..........................#.....................................................
                1         2         3         4         5         6         7         8
       12345678901234567890123456789012345678901234567890123456789012345678901234567890
-  TYPE    columns  1-2   P1
-  NUMBER  columns  3-8   100533
-  NAME    columns  9-28  DOUGLAS AMOS
-  ITEM    columns 29-30  FA
-  DATE    columns 31-36  830301
-  AMOUNT  columns 37-43  00090O0
-  FORM    columns 75-80  000203
+  INSTR   columns  1-6   ADDFOD
+  NUMBER  columns  7-12  100533
+  NAME    columns 13-17  DOUGL
+  DATE    columns 18-23  830301
+  AMOUNT  columns 24-30  00090O0
+  FORM    columns 75-79  00021
+  LINE    columns 80-80  3
 return code 0
 
 $ python deck.py rekey 3 AMOUNT 0009000
@@ -86,28 +98,28 @@ card 7 DATE: was 830231, now 830213
 return code 0
 
 $ python deck.py pull 11
-pulled the card for form 000202; 10 cards left
+pulled the card for form 00021 line 2; 10 cards left
 return code 0
 
 . COBOL TEST pay_cards.cob
 . COBOL BUILD: <project>/dottalkpp/data/projects/cobol/src/pay_cards.cob
 COBOL BUILD: created <project>/dottalkpp/data/projects/cobol/bin/pay_cards
 PAY RUN   (SIMULATION, MADE-UP SOLDIERS)
-CARD    1  FORM 000201  ALDER JUNE           HA  PAY    612.00  NOW    737.00
-CARD    2  FORM 000202  BIRCH TOMAS          SB  PAY    684.50  NOW    659.50
-CARD    3  FORM 000203  DOUGLAS AMOS         FA  PAY    749.00  NOW    839.00
-CARD    4  FORM 000204  ELM VIOLA            AL  PAY    612.00  NOW    562.00
-CARD    5  FORM 000205  CEDAR RUTH           HA  PAY    684.50  NOW    824.50
-CARD    6  FORM 000206  FIR WALTER           SB  PAY    913.00  NOW    863.00
-CARD    7  FORM 000207  HAZEL IONE           HA  PAY    749.00  NOW    879.00
-CARD    8  FORM 000208  JUNIPER CARL         FA  PAY    821.00  NOW  1,571.00
-CARD    9  FORM 000209  ALDER JUNE           AL  PAY    737.00  NOW    637.00
-CARD   10  FORM 000210  FIR WALTER           HA  PAY    863.00  NOW  1,023.00
+CARD    1  FORM 00021 LINE 1  ADDHSG ALDER  PAY    612.00  NOW    737.00
+CARD    2  FORM 00021 LINE 2  DEDBND BIRCH  PAY    684.50  NOW    659.50
+CARD    3  FORM 00021 LINE 3  ADDFOD DOUGL  PAY    749.00  NOW    839.00
+CARD    4  FORM 00021 LINE 4  DEDFAM LAURE  PAY    612.00  NOW    562.00
+CARD    5  FORM 00022 LINE 1  ADDHSG CEDAR  PAY    684.50  NOW    824.50
+CARD    6  FORM 00022 LINE 2  DEDBND SPRUC  PAY    913.00  NOW    863.00
+CARD    7  FORM 00022 LINE 3  ADDHSG HAZEL  PAY    749.00  NOW    879.00
+CARD    8  FORM 00022 LINE 4  ADDFOD JUNIP  PAY    821.00  NOW  1,571.00
+CARD    9  FORM 00023 LINE 1  DEDFAM ALDER  PAY    737.00  NOW    637.00
+CARD   10  FORM 00023 LINE 2  ADDHSG SPRUC  PAY    863.00  NOW  1,023.00
 
 CARDS READ         10
 CARDS ACCEPTED     10
 CARDS REJECTED      0
-FORMS IN BATCH     10
+LINES ON FORMS     10
 TOTAL OF FORMS         945.00
 TOTAL OF CARDS       1,620.00
 DIFFERENCE             675.00
@@ -137,17 +149,17 @@ CARDS | TOTAL
 SQLSEL: INNER JOIN read transaction -- table fence (CHANGES -> SOLDIERS).
 SQLSEL: INNER JOIN access path -- nested-loop scan (outer=0 row(s), inner=0 row(s)).
 SQLSEL: WHERE pushdown -- s: 0 of 0 row(s) kept before the inner side was read (1 condition(s)); the full WHERE still decides every joined row.
-s.NAME | s.OLD_PAY | c.FORM | c.ITEM | c.STARTS | c.AMOUNT | s.NEW_PAY
+s.NAME | s.OLD_PAY | c.FORM | c.LINE | c.INSTR | c.STARTS | c.AMOUNT | s.NEW_PAY
 0 row(s) selected.
 ; H3 PAY BEFORE AND AFTER, ALL SOLDIERS
 SQLSEL: aggregation produced 1 group row(s) from 0 source row(s).
 BEFORE | AFTER
 .NULL. | .NULL.
 1 row(s) selected.
-; H4 ADDED AND TAKEN OUT, BY PAY ITEM
-SQLSEL: aggregate ORDER BY ITEM ASC -- materialized sort over 0 group(s).
+; H4 ADDED AND TAKEN OUT, BY INSTRUCTION
+SQLSEL: aggregate ORDER BY INSTR ASC -- materialized sort over 0 group(s).
 SQLSEL: aggregation produced 0 group row(s) from 0 source row(s).
-ITEM | TOTAL
+INSTR | TOTAL
 0 row(s) selected.
 return code 0
 
@@ -159,21 +171,21 @@ return code 0
 . COBOL BUILD: <project>/dottalkpp/data/projects/cobol/src/pay_cards.cob
 COBOL BUILD: created <project>/dottalkpp/data/projects/cobol/bin/pay_cards
 PAY RUN   (SIMULATION, MADE-UP SOLDIERS)
-CARD    1  FORM 000201  ALDER JUNE           HA  PAY    612.00  NOW    737.00
-CARD    2  FORM 000202  BIRCH TOMAS          SB  PAY    684.50  NOW    659.50
-CARD    3  FORM 000203  DOUGLAS AMOS         FA  PAY    749.00  NOW    839.00
-CARD    4  FORM 000204  ELM VIOLA            AL  PAY    612.00  NOW    562.00
-CARD    5  FORM 000205  CEDAR RUTH           HA  PAY    684.50  NOW    824.50
-CARD    6  FORM 000206  FIR WALTER           SB  PAY    913.00  NOW    863.00
-CARD    7  FORM 000207  HAZEL IONE           HA  PAY    749.00  NOW    879.00
-CARD    8  FORM 000208  JUNIPER CARL         FA  PAY    821.00  NOW    896.00
-CARD    9  FORM 000209  ALDER JUNE           AL  PAY    737.00  NOW    637.00
-CARD   10  FORM 000210  FIR WALTER           HA  PAY    863.00  NOW  1,023.00
+CARD    1  FORM 00021 LINE 1  ADDHSG ALDER  PAY    612.00  NOW    737.00
+CARD    2  FORM 00021 LINE 2  DEDBND BIRCH  PAY    684.50  NOW    659.50
+CARD    3  FORM 00021 LINE 3  ADDFOD DOUGL  PAY    749.00  NOW    839.00
+CARD    4  FORM 00021 LINE 4  DEDFAM LAURE  PAY    612.00  NOW    562.00
+CARD    5  FORM 00022 LINE 1  ADDHSG CEDAR  PAY    684.50  NOW    824.50
+CARD    6  FORM 00022 LINE 2  DEDBND SPRUC  PAY    913.00  NOW    863.00
+CARD    7  FORM 00022 LINE 3  ADDHSG HAZEL  PAY    749.00  NOW    879.00
+CARD    8  FORM 00022 LINE 4  ADDFOD JUNIP  PAY    821.00  NOW    896.00
+CARD    9  FORM 00023 LINE 1  DEDFAM ALDER  PAY    737.00  NOW    637.00
+CARD   10  FORM 00023 LINE 2  ADDHSG SPRUC  PAY    863.00  NOW  1,023.00
 
 CARDS READ         10
 CARDS ACCEPTED     10
 CARDS REJECTED      0
-FORMS IN BATCH     10
+LINES ON FORMS     10
 TOTAL OF FORMS         945.00
 TOTAL OF CARDS         945.00
 DIFFERENCE               0.00
@@ -205,23 +217,23 @@ SQLSEL: INNER JOIN read transaction -- table fence (CHANGES -> SOLDIERS).
 SQLSEL: INNER JOIN access path -- nested-loop scan (outer=8 row(s), inner=10 row(s)).
 SQLSEL: WHERE pushdown -- s: 1 of 8 row(s) kept before the inner side was read (1 condition(s)); the full WHERE still decides every joined row.
 SQLSEL: INNER JOIN inner rows read once (10 row(s)); scan offered only the ON-key bucket (2 candidate(s) over 1 outer row(s)).
-s.NAME | s.OLD_PAY | c.FORM | c.ITEM | c.STARTS | c.AMOUNT | s.NEW_PAY
-FIR WALTER | 913.00 | 000206 | SB | 19830401 | 50.00 | 1023.00
-FIR WALTER | 913.00 | 000210 | HA | 19830315 | 160.00 | 1023.00
+s.NAME | s.OLD_PAY | c.FORM | c.LINE | c.INSTR | c.STARTS | c.AMOUNT | s.NEW_PAY
+SPRUCE WALTER | 913.00 | 00022 | 2 | DEDBND | 19830401 | 50.00 | 1023.00
+SPRUCE WALTER | 913.00 | 00023 | 2 | ADDHSG | 19830315 | 160.00 | 1023.00
 2 row(s) selected.
 ; H3 PAY BEFORE AND AFTER, ALL SOLDIERS
 SQLSEL: aggregation produced 1 group row(s) from 8 source row(s).
 BEFORE | AFTER
 5825.00 | 6320.00
 1 row(s) selected.
-; H4 ADDED AND TAKEN OUT, BY PAY ITEM
-SQLSEL: aggregate ORDER BY ITEM ASC -- materialized sort over 4 group(s).
+; H4 ADDED AND TAKEN OUT, BY INSTRUCTION
+SQLSEL: aggregate ORDER BY INSTR ASC -- materialized sort over 4 group(s).
 SQLSEL: aggregation produced 4 group row(s) from 10 source row(s).
-ITEM | TOTAL
-AL | 150.00
-FA | 165.00
-HA | 555.00
-SB | 75.00
+INSTR | TOTAL
+ADDFOD | 165.00
+ADDHSG | 555.00
+DEDBND | 75.00
+DEDFAM | 150.00
 4 row(s) selected.
 return code 0
 
@@ -236,6 +248,6 @@ test_a_deck_without_a_control_card_is_held (test_the_card.ThePayProgram.test_a_d
 test_the_lesson_from_rejects_to_balance (test_the_card.ThePayProgram.test_the_lesson_from_rejects_to_balance) ... ok
 
 ----------------------------------------------------------------------
-Ran 8 tests in 1.761s
+Ran 8 tests in 1.859s
 
 OK

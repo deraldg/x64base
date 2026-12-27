@@ -1,4 +1,6 @@
-"""The card deck for the lesson The Card That Came Back. A simulation: made-up soldiers, forms, card layout and money.
+"""The card deck for the lesson The Card That Came Back. A simulation: made-up soldiers, instructions, card layout and money.
+
+A form has four lines. Each line is one instruction with its arguments, and becomes one card.
 
   python deck.py new                       write a fresh deck with the punch operator's mistakes in it
   python deck.py forms                     the paper forms, as the clerk wrote them
@@ -20,21 +22,22 @@ CARDS, MASTER = "pay_cards.dat", "pay_master.dat"
 ROWS = ["12", "11", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
 
 # field, first column, last column (columns count from 1, as on the card)
-FIELDS = [("TYPE", 1, 2), ("NUMBER", 3, 8), ("NAME", 9, 28), ("ITEM", 29, 30), ("DATE", 31, 36), ("AMOUNT", 37, 43), ("FORM", 75, 80)]
+FIELDS = [("INSTR", 1, 6), ("NUMBER", 7, 12), ("NAME", 13, 17), ("DATE", 18, 23), ("AMOUNT", 24, 30), ("FORM", 75, 79), ("LINE", 80, 80)]
+INSTRUCTIONS = {"ADDHSG": "add housing money", "ADDFOD": "add food money", "DEDFAM": "take out money sent to the family", "DEDBND": "take out a savings bond"}
 
 SOLDIERS = [("100417", "ALDER JUNE", "0061200"), ("100428", "BIRCH TOMAS", "0068450"), ("100482", "CEDAR RUTH", "0068450"), ("100533", "DOUGLAS AMOS", "0074900"),
-            ("100561", "ELM VIOLA", "0061200"), ("100608", "FIR WALTER", "0091300"), ("100672", "HAZEL IONE", "0074900"), ("100719", "JUNIPER CARL", "0082100")]
+            ("100561", "LAUREL VIOLA", "0061200"), ("100608", "SPRUCE WALTER", "0091300"), ("100672", "HAZEL IONE", "0074900"), ("100719", "JUNIPER CARL", "0082100")]
 
-# form, number, name, item, date, amount: what the clerk wrote
-FORMS = [("000201", "100417", "ALDER JUNE", "HA", "830301", "0012500"), ("000202", "100428", "BIRCH TOMAS", "SB", "830301", "0002500"),
-         ("000203", "100533", "DOUGLAS AMOS", "FA", "830301", "0009000"), ("000204", "100561", "ELM VIOLA", "AL", "830315", "0005000"),
-         ("000205", "100482", "CEDAR RUTH", "HA", "830301", "0014000"), ("000206", "100608", "FIR WALTER", "SB", "830401", "0005000"),
-         ("000207", "100672", "HAZEL IONE", "HA", "830213", "0013000"), ("000208", "100719", "JUNIPER CARL", "FA", "830301", "0007500"),
-         ("000209", "100417", "ALDER JUNE", "AL", "830401", "0010000"), ("000210", "100608", "FIR WALTER", "HA", "830315", "0016000")]
+# form, line, instruction, number, name, date, amount: what the clerk wrote
+FORMS = [("00021", "1", "ADDHSG", "100417", "ALDER", "830301", "0012500"), ("00021", "2", "DEDBND", "100428", "BIRCH", "830301", "0002500"),
+         ("00021", "3", "ADDFOD", "100533", "DOUGL", "830301", "0009000"), ("00021", "4", "DEDFAM", "100561", "LAURE", "830315", "0005000"),
+         ("00022", "1", "ADDHSG", "100482", "CEDAR", "830301", "0014000"), ("00022", "2", "DEDBND", "100608", "SPRUC", "830401", "0005000"),
+         ("00022", "3", "ADDHSG", "100672", "HAZEL", "830213", "0013000"), ("00022", "4", "ADDFOD", "100719", "JUNIP", "830301", "0007500"),
+         ("00023", "1", "DEDFAM", "100417", "ALDER", "830401", "0010000"), ("00023", "2", "ADDHSG", "100608", "SPRUC", "830315", "0016000")]
 
-# form, field, what was punched instead
-MISTAKES = [("000203", "AMOUNT", "00090O0"), ("000205", "NUMBER", "100428"), ("000207", "DATE", "830231"), ("000208", "AMOUNT", "0075000")]
-FED_TWICE = "000202"
+# form and line, field, what was punched instead
+MISTAKES = [("000213", "AMOUNT", "00090O0"), ("000221", "NUMBER", "100428"), ("000223", "DATE", "830231"), ("000224", "AMOUNT", "0075000")]
+FED_TWICE = "000212"
 
 
 def put(card, field, value):
@@ -52,21 +55,21 @@ def get(card, field):
     return card[first - 1:last]
 
 
-def punch(form, number, name, item, date, amount):
+def punch(form, line, instruction, number, name, date, amount):
     card = " " * 80
-    for field, value in zip(("TYPE", "FORM", "NUMBER", "NAME", "ITEM", "DATE", "AMOUNT"), ("P1", form, number, name, item, date, amount)):
+    for field, value in zip(("FORM", "LINE", "INSTR", "NUMBER", "NAME", "DATE", "AMOUNT"), (form, line, instruction, number, name, date, amount)):
         card = put(card, field, value)
     return card
 
 
 def control_card():
-    return f"CT{len(FORMS):04}{sum(int(f[5]) for f in FORMS):09}".ljust(80)
+    return f"CONTRL{len(FORMS):04}{sum(int(f[6]) for f in FORMS):09}".ljust(80)
 
 
 def new_deck():
-    cards = {f[0]: punch(*f) for f in FORMS}
-    for form, field, value in MISTAKES:
-        cards[form] = put(cards[form], field, value)
+    cards = {f[0] + f[1]: punch(*f) for f in FORMS}
+    for form_line, field, value in MISTAKES:
+        cards[form_line] = put(cards[form_line], field, value)
     return [control_card(), *cards.values(), cards[FED_TWICE]]
 
 
@@ -129,10 +132,14 @@ def main(args):
             (COBOL.parents[1] / "tmp/pay_history").mkdir(parents=True, exist_ok=True)  # pay_handover.dts makes its tables here
             print(f"{len(new_deck()) - 1} cards and a control card are in {data / CARDS}")
         case ["forms"]:
-            print("FORM    NUMBER  NAME                  ITEM  DATE        AMOUNT")
-            for form, number, name, item, date, amount in FORMS:
-                print(f"{form}  {number}  {name:<20}  {item:<4}  {date}  {int(amount) / 100:>8.2f}")
-            print(f"{len(FORMS)} forms, total {sum(int(f[5]) for f in FORMS) / 100:.2f}")
+            for at, (form, line, instruction, number, name, date, amount) in enumerate(FORMS):
+                if line == "1":
+                    print(("" if at == 0 else "\n") + f"FORM {form}\n  LINE  INSTR   NUMBER  NAME   DATE    AMOUNT")
+                print(f"     {line}  {instruction}  {number}  {name:<5}  {date}  {amount}")
+            print()
+            for instruction, meaning in INSTRUCTIONS.items():
+                print(f"{instruction}  {meaning}")
+            print(f"{len(FORMS)} lines, total {sum(int(f[6]) for f in FORMS) / 100:.2f}")
         case ["show", position]:
             deck = read(data)
             card = deck[pick(deck, position)]
@@ -152,7 +159,7 @@ def main(args):
             deck = read(data)
             card = deck.pop(pick(deck, position))
             write(data, CARDS, deck)
-            print(f"pulled the card for form {get(card, 'FORM')}; {len(deck) - 1} cards left")
+            print(f"pulled the card for form {get(card, 'FORM')} line {get(card, 'LINE')}; {len(deck) - 1} cards left")
         case ["run"]:
             return run()
         case _:

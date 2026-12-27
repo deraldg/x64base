@@ -9,8 +9,8 @@ related:
 - labtalk/labs/the_card_that_came_back/pay_handover.dts
 - labtalk/labs/the_card_that_came_back/test_the_card.py
 - labtalk/lessons/student/the_card_that_came_back_v0.md
-notes: 'Linux cloud container, 2026-12-27 UTC, GnuCOBOL 3.1.2, engine built from development c94279b: every command in the lesson, and 8 of 8 tests. The tests write the seven rules a second
+notes: 'Linux cloud container, 2026-12-27 UTC, GnuCOBOL 3.1.2, engine built from development c94279b: every command in the lesson, and 8 of 8 tests. The tests write the six rules a second
   time in Python and give both the same 300 damaged decks; every verdict, total and handed-on file agreed. It would be false if the card with 750.00 for 75.00 were rejected by a rule, if the second
   run balanced, or if the tables did not add up to 945.00. A held batch hands on no rows.
-  LIMIT: soldiers, forms, card layout and money are made up; this proves nothing about the Army''s system.
+  LIMIT: soldiers, instructions, card layout and money are made up, and the shape of the form is the owner''s memory; this proves nothing about the Army''s system.
   NOT covered: Windows, and whether anyone learns from the lesson. Programs, tests and runs by Claude (Anthropic, member.ai.claude).'

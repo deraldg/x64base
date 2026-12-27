@@ -24,18 +24,19 @@ def judge(cards):
     names = {n: name for n, name, _ in deck.SOLDIERS}
     paid, verdicts, total = set(), [], 0
     for card in cards:
-        number, name, item, date, amount, form = (deck.get(card, f) for f in ("NUMBER", "NAME", "ITEM", "DATE", "AMOUNT", "FORM"))
+        instruction, number, name, date, amount = (deck.get(card, f) for f in ("INSTR", "NUMBER", "NAME", "DATE", "AMOUNT"))
+        form = card[74:]
         total += int(amount) if amount.isdigit() else 0
         try:
             good_date = date.isdigit() and date != "000229" and bool(datetime.date(1900 + int(date[:2]), int(date[2:4]), int(date[4:])))
         except ValueError:
             good_date = False
-        verdict = ("R1" if deck.get(card, "TYPE") != "P1" else "R2" if number not in names else "R3" if names[number] != name.rstrip()
-                   else "R4" if item not in ("HA", "FA", "AL", "SB") else "R5" if not good_date else "R6" if not amount.isdigit() else "R7" if form in paid else "PAY")
+        verdict = ("R1" if instruction not in deck.INSTRUCTIONS else "R2" if number not in names else "R3" if names[number][:5] != name
+                   else "R4" if not good_date else "R5" if not amount.isdigit() else "R6" if form in paid else "PAY")
         if verdict == "PAY":
             paid.add(form)
         verdicts.append(verdict)
-    off = total - sum(int(f[5]) for f in deck.FORMS)
+    off = total - sum(int(f[6]) for f in deck.FORMS)
     end = ("CORRECT THE REJECTS" if set(verdicts) - {"PAY"} else "DO NOT AGREE" if off or len(cards) != len(deck.FORMS) else "PAY IT")
     return verdicts, off, end
 
@@ -60,7 +61,7 @@ class TheDeck(unittest.TestCase):
     def test_one_wrong_card_passes_every_rule(self):
         cards = deck.new_deck()[1:]
         verdicts, _, _ = judge(cards)
-        self.assertEqual(verdicts, ["PAY", "PAY", "R6", "PAY", "R3", "PAY", "R5", "PAY", "PAY", "PAY", "R7"])
+        self.assertEqual(verdicts, ["PAY", "PAY", "R5", "PAY", "R3", "PAY", "R4", "PAY", "PAY", "PAY", "R6"])
         self.assertEqual(deck.get(cards[7], "AMOUNT"), "0075000")  # the form says 75.00
 
 
@@ -101,9 +102,9 @@ class ThePayProgram(unittest.TestCase):
         pay = {n: int(old) for n, _, old in deck.SOLDIERS}
         changes = []
         for card in cards:
-            number, item, date, amount, form = (deck.get(card, f) for f in ("NUMBER", "ITEM", "DATE", "AMOUNT", "FORM"))
-            pay[number] += int(amount) * (1 if item in ("HA", "FA") else -1)
-            changes.append([form, number, item, "19" + date, f"{int(amount) / 100:.2f}"])
+            form, line, instruction, number, date, amount = (deck.get(card, f) for f in ("FORM", "LINE", "INSTR", "NUMBER", "DATE", "AMOUNT"))
+            pay[number] += int(amount) * (1 if instruction.startswith("ADD") else -1)
+            changes.append([form, line, number, instruction, "19" + date, f"{int(amount) / 100:.2f}"])
         return [[n, name, f"{int(old) / 100:.2f}", f"{pay[n] / 100:.2f}"] for n, name, old in deck.SOLDIERS], changes
 
     def test_the_lesson_from_rejects_to_balance(self):
@@ -133,7 +134,7 @@ class ThePayProgram(unittest.TestCase):
                 cards.append(cards[dice.randint(1, 10)])
             self.agree(cards)
             seen.update(judge(cards[1:])[0])
-        self.assertEqual(seen, {"PAY", "R1", "R2", "R3", "R4", "R5", "R6", "R7"})
+        self.assertEqual(seen, {"PAY", "R1", "R2", "R3", "R4", "R5", "R6"})
 
     def test_a_deck_without_a_control_card_is_held(self):
         _, _, out = self.run_deck(deck.new_deck()[1:])
@@ -144,11 +145,11 @@ class ThePayProgram(unittest.TestCase):
 class ThePage(unittest.TestCase):
     def test_the_page_punches_the_same_card(self):
         script = re.search(r"<script>(.*)</script>", (HERE / "punch_a_card.html").read_text(encoding="utf-8"), re.S)[1]
-        forms = [dict(zip(("FORM", "NUMBER", "NAME", "ITEM", "DATE", "AMOUNT"), f), TYPE="P1") for f in deck.FORMS]
+        forms = [dict(zip(("FORM", "LINE", "INSTR", "NUMBER", "NAME", "DATE", "AMOUNT"), f)) for f in deck.FORMS]
         letters = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         dates = [f"{y:02}{m:02}{d:02}" for y in (0, 83, 84) for m in range(14) for d in (0, 1, 28, 29, 30, 31, 32)]
         ask = (f"\nconst out = {{cards: {json.dumps(forms)}.map(punch), holes: [...{json.dumps(letters)}].map(holes),"
-               f" dates: {json.dumps(dates)}.map(DATE => edit(punch({{DATE, AMOUNT: '0000100'}})) === '')}}; console.log(JSON.stringify(out));")
+               f" dates: {json.dumps(dates)}.map(DATE => edit(punch({{INSTR: 'ADDHSG', DATE, AMOUNT: '0000100'}})) === '')}}; console.log(JSON.stringify(out));")
         out = json.loads(subprocess.run(["node", "-"], input=script + ask, capture_output=True, text=True, check=True).stdout)
         self.assertEqual(out["cards"], [deck.punch(*f) for f in deck.FORMS])
         self.assertEqual(out["holes"], [deck.holes(c) for c in letters])

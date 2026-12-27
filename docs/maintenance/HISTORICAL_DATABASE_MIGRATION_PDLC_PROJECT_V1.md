@@ -40,7 +40,7 @@ draft for owner review:
 
 1. **Hand over in the form of the time.** Cards, a fixed-length file, a table, SQL.
 2. **Only a balanced batch crosses.** Count and total are checked on both sides.
-3. **Keep one key all the way.** Every record can be followed back to its paper form.
+3. **Keep one key all the way.** Every record can be followed back to its line on the paper form.
 4. **Say what changed.** Each hop lists what it gained, lost or had to assume.
 5. **Ask the same question at every stop.** "Why is this soldier paid this much?"
    must get the same answer from the card deck and from the cloud.

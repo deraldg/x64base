@@ -1073,11 +1073,12 @@ lessons:
   - labs/the_card_that_came_back/pay_handover.dts
   - ../dottalkpp/data/projects/cobol/src/pay_cards.cob
   - ../docs/cases/CASE_HIST_020_JUMPS_73C_ARMY_SYSTEM.md
-  credit: 'The storyboard, the start with input forms and punch cards, the Grace Hopper connection and
-    the chain through history: Derald. Lesson, programs, tests and source search: Claude (Anthropic, member.ai.claude).'
+  credit: 'The storyboard, the start with input forms and punch cards, the Grace Hopper connection, the
+    shape of the form and the chain through history: Derald. Lesson, programs, tests and source search:
+    Claude (Anthropic, member.ai.claude).'
   proof_state: runtime_observed
-  next_gate: Owner checks the history (and the 1981 JUMPS manual, if it can be had); then a student who
-    did not write it follows it on Windows (run on Linux only, 2026-12-27).
+  next_gate: Owner checks the history, and the form against a picture or the 1981 JUMPS manual if one
+    can be had; then a student who did not write it follows it on Windows (run on Linux only, 2026-12-27).
 - id: lesson.student.three_things_called_a_set
   title: Three Things Called a Set
   kind: lesson

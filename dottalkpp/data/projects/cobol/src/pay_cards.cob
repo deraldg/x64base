@@ -1,7 +1,8 @@
 *> pay_cards.cob -- the overnight pay run for the lesson The Card That Came Back.
 *>
-*> A SIMULATION. The card layout, the soldiers and the money are made up. This
-*> is not the Army's program, and no source says which language that was in.
+*> A SIMULATION. The instructions, the card layout, the soldiers and the money
+*> are made up. This is not the Army's program, and no source says which
+*> language that was in.
 *>
 *> Free format (COBOL BUILD calls cobc -x -free). Run it with
 *>     COBOL TEST pay_cards.cob
@@ -36,22 +37,24 @@ FD  MASTER-FILE.
 
 FD  CARD-FILE.
 01  PAY-CARD.                          *> 80 columns, like the card
-    05 CARD-TYPE        PIC X(2).      *>  1-2   P1 = pay change, CT = control
-    05 CARD-NUMBER      PIC X(6).      *>  3-8   soldier number
-    05 CARD-NAME        PIC X(20).     *>  9-28
-    05 CARD-ITEM        PIC X(2).      *> 29-30  HA FA AL SB
-    05 CARD-DATE.                      *> 31-36  YYMMDD
+    05 CARD-INSTRUCTION PIC X(6).      *>  1-6   what to do; the rest is what to do it with
+       88 ADDS-TO-PAY         VALUES "ADDHSG" "ADDFOD".
+       88 TAKES-FROM-PAY      VALUES "DEDFAM" "DEDBND".
+       88 IS-CONTROL-CARD     VALUE  "CONTRL".
+    05 CARD-NUMBER      PIC X(6).      *>  7-12  soldier number
+    05 CARD-NAME        PIC X(5).      *> 13-17  first five letters of the last name
+    05 CARD-DATE.                      *> 18-23  YYMMDD
        10 CARD-YY       PIC 99.
        10 CARD-MM       PIC 99.
        10 CARD-DD       PIC 99.
-    05 CARD-AMOUNT      PIC 9(5)V99.   *> 37-43  no decimal point is punched
-    05 FILLER           PIC X(31).     *> 44-74  blank
-    05 CARD-FORM        PIC X(6).      *> 75-80  number of the paper form
+    05 CARD-AMOUNT      PIC 9(5)V99.   *> 24-30  no decimal point is punched
+    05 FILLER           PIC X(44).     *> 31-74  blank
+    05 CARD-FORM-LINE   PIC X(6).      *> 75-79  number of the paper form, 80 its line
 01  CONTROL-CARD.
-    05 FILLER           PIC X(2).
+    05 FILLER           PIC X(6).
     05 CONTROL-COUNT    PIC 9(4).
     05 CONTROL-TOTAL    PIC 9(7)V99.
-    05 FILLER           PIC X(65).
+    05 FILLER           PIC X(61).
 
 FD  SOLDIERS-OUT.
 01  SOLDIER-LINE        PIC X(80).
@@ -62,14 +65,16 @@ WORKING-STORAGE SECTION.
 01  SOLDIERS.
     05 SOLDIER OCCURS 50 TIMES INDEXED BY S.
        10 S-NUMBER      PIC X(6).
-       10 S-NAME        PIC X(20).
+       10 S-NAME.
+          15 S-LAST-NAME-5 PIC X(5).
+          15 FILLER        PIC X(15).
        10 S-OLD-PAY     PIC S9(5)V99.
        10 S-PAY         PIC S9(5)V99.
 01  PAID-CARDS.
     05 PAID-CARD OCCURS 200 TIMES INDEXED BY F.
-       10 PAID-FORM     PIC X(6).
+       10 PAID-FORM-LINE PIC X(6).
        10 PAID-NUMBER   PIC X(6).
-       10 PAID-ITEM     PIC X(2).
+       10 PAID-INSTRUCTION PIC X(6).
        10 PAID-DATE     PIC X(6).
        10 PAID-AMOUNT   PIC 9(5)V99.
 01  SOLDIER-COUNT       PIC 9(4) VALUE 0.
@@ -128,7 +133,7 @@ LOAD-MASTER.
     CLOSE MASTER-FILE.
 
 ONE-CARD.
-    IF CARD-TYPE = "CT"
+    IF IS-CONTROL-CARD
         MOVE "Y"           TO CONTROL-SEEN
         MOVE CONTROL-COUNT TO EXPECTED-COUNT
         MOVE CONTROL-TOTAL TO EXPECTED-TOTAL
@@ -144,45 +149,45 @@ ONE-CARD.
             PERFORM PAY-THE-CARD
         ELSE
             ADD 1 TO CARDS-REJECTED
-            DISPLAY "CARD " SHOW-COUNT "  FORM " CARD-FORM "  "
-                    CARD-NAME " REJECT  " REASON
+            DISPLAY "CARD " SHOW-COUNT "  FORM " CARD-FORM-LINE(1:5)
+                    " LINE " CARD-FORM-LINE(6:1) "  " CARD-INSTRUCTION
+                    " " CARD-NAME "  REJECT  " REASON
         END-IF
     END-IF.
 
 *> The first rule that fails is the reason that goes back with the card.
 EDIT-THE-CARD.
-    SET S TO 1
-    SEARCH SOLDIER
-        AT END MOVE "R2 NUMBER NOT ON THE MASTER FILE" TO REASON
-        WHEN S-NUMBER(S) = CARD-NUMBER CONTINUE
-    END-SEARCH
-    IF REASON = SPACES AND S-NAME(S) NOT = CARD-NAME
+    IF NOT ADDS-TO-PAY AND NOT TAKES-FROM-PAY
+        MOVE "R1 UNKNOWN INSTRUCTION" TO REASON
+    END-IF
+    IF REASON = SPACES
+        SET S TO 1
+        SEARCH SOLDIER
+            AT END MOVE "R2 NUMBER NOT ON THE MASTER FILE" TO REASON
+            WHEN S-NUMBER(S) = CARD-NUMBER CONTINUE
+        END-SEARCH
+    END-IF
+    IF REASON = SPACES AND S-LAST-NAME-5(S) NOT = CARD-NAME
         MOVE "R3 NAME DOES NOT MATCH THE NUMBER" TO REASON
-    END-IF
-    IF CARD-TYPE NOT = "P1"
-        MOVE "R1 UNKNOWN CARD TYPE" TO REASON
-    END-IF
-    IF REASON = SPACES AND CARD-ITEM NOT = "HA" AND "FA" AND "AL" AND "SB"
-        MOVE "R4 UNKNOWN PAY ITEM" TO REASON
     END-IF
     IF REASON = SPACES
         PERFORM CHECK-THE-DATE
     END-IF
     IF REASON = SPACES AND CARD-AMOUNT IS NOT NUMERIC
-        MOVE "R6 AMOUNT IS NOT A NUMBER" TO REASON
+        MOVE "R5 AMOUNT IS NOT A NUMBER" TO REASON
     END-IF
     IF REASON = SPACES
         SET F TO 1
         PERFORM UNTIL F > CARDS-PAID
-            IF PAID-FORM(F) = CARD-FORM
-                MOVE "R7 THIS FORM IS ALREADY PAID" TO REASON
+            IF PAID-FORM-LINE(F) = CARD-FORM-LINE
+                MOVE "R6 THIS LINE IS ALREADY PAID" TO REASON
             END-IF
             SET F UP BY 1
         END-PERFORM
     END-IF.
 
 CHECK-THE-DATE.
-    MOVE "R5 NO SUCH DATE" TO REASON
+    MOVE "R4 NO SUCH DATE" TO REASON
     IF CARD-DATE IS NUMERIC AND CARD-MM > 0 AND CARD-MM < 13
         MOVE DAYS-IN(CARD-MM) TO LAST-DAY
         *> The card has two digits for the year. This program takes 19YY, and
@@ -197,20 +202,21 @@ CHECK-THE-DATE.
 
 PAY-THE-CARD.
     ADD 1 TO CARDS-PAID
-    MOVE CARD-FORM   TO PAID-FORM(CARDS-PAID)
+    MOVE CARD-FORM-LINE TO PAID-FORM-LINE(CARDS-PAID)
     MOVE CARD-NUMBER TO PAID-NUMBER(CARDS-PAID)
-    MOVE CARD-ITEM   TO PAID-ITEM(CARDS-PAID)
+    MOVE CARD-INSTRUCTION TO PAID-INSTRUCTION(CARDS-PAID)
     MOVE CARD-DATE   TO PAID-DATE(CARDS-PAID)
     MOVE CARD-AMOUNT TO PAID-AMOUNT(CARDS-PAID)
     MOVE S-PAY(S) TO SHOW-OLD
-    IF CARD-ITEM = "HA" OR "FA"
+    IF ADDS-TO-PAY
         ADD CARD-AMOUNT TO S-PAY(S)
     ELSE
         SUBTRACT CARD-AMOUNT FROM S-PAY(S)
     END-IF
     MOVE S-PAY(S) TO SHOW-NEW
-    DISPLAY "CARD " SHOW-COUNT "  FORM " CARD-FORM "  " CARD-NAME
-            " " CARD-ITEM "  PAY " SHOW-OLD " NOW " SHOW-NEW.
+    DISPLAY "CARD " SHOW-COUNT "  FORM " CARD-FORM-LINE(1:5)
+            " LINE " CARD-FORM-LINE(6:1) "  " CARD-INSTRUCTION
+            " " CARD-NAME "  PAY " SHOW-OLD " NOW " SHOW-NEW.
 
 BALANCE-THE-BATCH.
     MOVE CARDS-READ TO SHOW-COUNT
@@ -221,7 +227,7 @@ BALANCE-THE-BATCH.
     MOVE CARDS-REJECTED TO SHOW-COUNT
     DISPLAY "CARDS REJECTED   " SHOW-COUNT
     MOVE EXPECTED-COUNT TO SHOW-COUNT
-    DISPLAY "FORMS IN BATCH   " SHOW-COUNT
+    DISPLAY "LINES ON FORMS   " SHOW-COUNT
     MOVE EXPECTED-TOTAL TO SHOW-MONEY
     DISPLAY "TOTAL OF FORMS   " SHOW-MONEY
     MOVE PUNCHED-TOTAL TO SHOW-MONEY
@@ -247,7 +253,7 @@ HAND-IT-ON.
     OPEN OUTPUT SOLDIERS-OUT CHANGES-OUT
     MOVE "NUMBER,NAME,OLD_PAY,NEW_PAY" TO SOLDIER-LINE
     WRITE SOLDIER-LINE
-    MOVE "FORM,NUMBER,ITEM,STARTS,AMOUNT" TO CHANGE-LINE
+    MOVE "FORM,LINE,NUMBER,INSTR,STARTS,AMOUNT" TO CHANGE-LINE
     WRITE CHANGE-LINE
     IF IN-BALANCE = "Y"
         PERFORM VARYING S FROM 1 BY 1 UNTIL S > SOLDIER-COUNT
@@ -262,7 +268,8 @@ HAND-IT-ON.
         PERFORM VARYING F FROM 1 BY 1 UNTIL F > CARDS-PAID
             MOVE PAID-AMOUNT(F) TO CSV-NEW
             MOVE SPACES TO CHANGE-LINE
-            STRING PAID-FORM(F) "," PAID-NUMBER(F) "," PAID-ITEM(F)
+            STRING PAID-FORM-LINE(F)(1:5) "," PAID-FORM-LINE(F)(6:1) ","
+                   PAID-NUMBER(F) "," PAID-INSTRUCTION(F)
                    ",19" PAID-DATE(F) "," FUNCTION TRIM(CSV-NEW)
                 DELIMITED BY SIZE INTO CHANGE-LINE
             WRITE CHANGE-LINE

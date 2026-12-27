@@ -6,26 +6,28 @@ Registry ID: lesson.student.the_card_that_came_back
 
 ## Purpose
 
-It is 1983. A soldier's housing money changed, so a clerk fills in a paper form. Somebody punches
-the form into a card. The card goes into a batch with other cards, and the big computer reads the
-batch. If one hole is wrong, the card comes back, and the soldier waits.
+It is 1983. A soldier's housing money changed, so a clerk fills in one line of a paper form. Each
+line is one instruction, one letter to a box. Somebody punches the line into a card. The card goes
+into a batch with other cards, and the big computer reads the batch. If one hole is wrong, the card
+comes back, and the soldier waits.
 
-In this lesson you are the finance office. You get ten paper forms and a deck of cards with
-mistakes in it. You run the pay program, fix what comes back, and run it again. When the batch is
+In this lesson you are the finance office. You get three paper forms with ten lines on them, and a
+deck of cards with mistakes in it. You run the pay program, fix what comes back, and run it again. When the batch is
 right, you hand it on to the next kind of database.
 
-**This is a simulation.** The soldiers, the forms, the card layout and the money are made up. They
-are not the Army's. What is real history is under "Source Story", with its sources.
+**This is a simulation.** The soldiers, the instructions, the card layout and the money are made
+up. They are not the Army's. What is real history is under "Source Story", with its sources.
 
 ## Concepts
 
 | Word | Meaning | In this lesson |
 | --- | --- | --- |
-| Field | a place for one fact | columns 37 to 43 hold the amount, and nothing else says so |
+| Instruction and arguments | what to do, then what to do it with | `ADDHSG`, then soldier, date and amount |
+| Field | a place for one fact | columns 24 to 30 hold the amount, and nothing else says so |
 | Fixed-length record | every record has the same length and layout | one card, 80 columns |
-| Batch | many records handled together, later | the ten forms of one day |
+| Batch | many records handled together, later | the ten lines of one day |
 | Edit | a check that a value could be right | there is no February 31 |
-| Reject | a record sent back with a reason | `R5 NO SUCH DATE` |
+| Reject | a record sent back with a reason | `R4 NO SUCH DATE` |
 | Control total | a sum made before punching, compared after | the forms add up to 945.00 |
 
 ## Source Story
@@ -35,6 +37,11 @@ worldwide between July and December 1971. Its first center ran on UNIVAC 494 com
 with one pay run a month that took six days [1]. Much of the input was punched cards [2]. In 1978
 auditors counted the cards that JUMPS sent back: 1 in 100 at Fort Campbell and 3.6 in 100 at Fort
 Bragg. Putting a rejected card right took both posts six days on average [3].
+
+**The form.** The shape of our form comes from the memory of the owner of this project, who worked
+in an Army finance office in the 1980s: about 5 by 7 inches, in duplicate, about four rows of
+character boxes, the first six or so darker, probably the instruction, with its arguments after it.
+The real one carried a DD number. We have not found a picture of it yet.
 
 **Grace Hopper.** Hopper joined the Navy Reserve in December 1943 and learned to program on the
 Mark I at Harvard [4]. At the company that built UNIVAC, Hopper's team had FLOW-MATIC running in
@@ -47,6 +54,8 @@ was finishing its move to a pay system on UNIVAC machines.
 no source that says Hopper worked on JUMPS, or which language the Army's pay programs were
 written in. The pay program in this lesson is in COBOL because we chose it. What ties the two
 together is the problem: a pay clerk and a computer must mean the same thing by the same words.
+A line on the form is already a small program, one instruction with its arguments. Hopper's idea
+was to let such instructions be words.
 
 ## Apps, dataset and commands
 
@@ -54,7 +63,7 @@ together is the problem: a pay clerk and a computer must mean the same thing by 
 - `labtalk/labs/the_card_that_came_back/deck.py`: Python 3.10 or newer, nothing to install
 - `dottalkpp/data/projects/cobol/src/pay_cards.cob`: the pay program, in COBOL
 - DotTalk++ with `COBOL TEST`, `DOTSCRIPT` and `SQLSEL`; GnuCOBOL (`cobc`)
-- Dataset: eight made-up soldiers and ten made-up forms, inside `deck.py`
+- Dataset: eight made-up soldiers and ten made-up form lines, inside `deck.py`
 
 Nothing you do here can harm the project. `deck.py new` always gives you a fresh deck.
 
@@ -68,12 +77,12 @@ python deck.py new
 python deck.py forms
 ```
 
-The second command shows the ten forms as the clerk wrote them. Keep them in view.
+The second command shows the three forms as the clerk wrote them. Keep them in view.
 
 ## Student Path
 
-**1. Punch a card.** Open `punch_a_card.html`. Type your own name and an amount. How many holes
-does a letter take? A digit? Then press "Slip the amount one column left". What does the machine
+**1. Punch a card.** Open `punch_a_card.html`. Click on a line, or empty the form and
+write your own. How many holes does a letter take? A digit? Then press "Slip the amount one column left". What does the machine
 read now?
 
 **2. Predict first.** The deck was punched by somebody in a hurry. Before you run it, write down
@@ -95,7 +104,7 @@ python deck.py show 3
 
 Find the wrong column. Which two holes are where one should be?
 
-**5. Fix the rejects.** For each one, find its form by number and compare. These commands punch a
+**5. Fix the rejects.** For each one, find its form and line and compare. These commands punch a
 card again and take a card out:
 
 ```text
@@ -128,13 +137,13 @@ It puts the soldiers and their pay changes in two dBASE tables and asks four que
 - **Step 3.** Eleven cards read, seven accepted, four rejected:
 
 ```text
-CARD    3  FORM 000203  DOUGLAS AMOS         REJECT  R6 AMOUNT IS NOT A NUMBER
-CARD    5  FORM 000205  CEDAR RUTH           REJECT  R3 NAME DOES NOT MATCH THE NUMBER
-CARD    7  FORM 000207  HAZEL IONE           REJECT  R5 NO SUCH DATE
-CARD   11  FORM 000202  BIRCH TOMAS          REJECT  R7 THIS FORM IS ALREADY PAID
+CARD    3  FORM 00021 LINE 3  ADDFOD DOUGL  REJECT  R5 AMOUNT IS NOT A NUMBER
+CARD    5  FORM 00022 LINE 1  ADDHSG CEDAR  REJECT  R3 NAME DOES NOT MATCH THE NUMBER
+CARD    7  FORM 00022 LINE 3  ADDHSG HAZEL  REJECT  R4 NO SUCH DATE
+CARD   11  FORM 00021 LINE 2  DEDBND BIRCH  REJECT  R6 THIS LINE IS ALREADY PAID
 ```
 
-- **Step 4.** Column 42 holds the letter O (rows 11 and 6) and not a zero (row 0).
+- **Step 4.** Column 29 holds the letter O (rows 11 and 6) and not a zero (row 0).
 - **Step 6.** Ten cards read, ten accepted, and still this:
 
 ```text
@@ -144,12 +153,12 @@ DIFFERENCE             675.00
 HOLD THE BATCH: CARDS AND FORMS DO NOT AGREE
 ```
 
-- **Step 7.** 675.00 divided by 9 is 75.00. That is form 000208, Juniper Carl's food money. The
-  card says 750.00.
+- **Step 7.** 675.00 divided by 9 is 75.00. That is form 00022, line 4, Juniper Carl's food
+  money. The card says 750.00.
 - **Step 8.** Both totals are 945.00, and the program hands on two files.
-- **Step 9.** The tables give the same ten changes and the same 945.00. Fir Walter's pay went from
-  913.00 to 1023.00, and the two forms that explain it are 000206 (50.00 out) and 000210 (160.00
-  in). For all soldiers, 5825.00 became 6320.00.
+- **Step 9.** The tables give the same ten changes and the same 945.00. Spruce Walter's pay went from
+  913.00 to 1023.00. Two lines explain it: form 00022 line 2 (50.00 out) and form 00023 line 2
+  (160.00 in). For all soldiers, 5825.00 became 6320.00.
 
 ## How it works
 
@@ -169,10 +178,10 @@ building, from paper to the cloud. Each stop takes the last one's data and hands
 
 | From the cards | In the dBASE tables | What changed on the way |
 | --- | --- | --- |
-| columns 37 to 43, `0007500` | `AMOUNT`, 75.00 | the decimal point is now in the data |
-| columns 31 to 36, `830301` | `STARTS`, March 1, 1983 | two digits of the year became four |
+| columns 24 to 30, `0007500` | `AMOUNT`, 75.00 | the decimal point is now in the data |
+| columns 18 to 23, `830301` | `STARTS`, March 1, 1983 | two digits of the year became four |
 | the layout, in the program | the field names, in the table itself | the next program needs no copy of the layout |
-| form number, columns 75 to 80 | `FORM` | nothing: it is the thread back to the paper |
+| form and line, columns 75 to 80 | `FORM`, `LINE` | nothing: they are the thread back to the paper |
 
 A batch that is held hands on no rows. An error that crosses is harder to find at every later stop.
 
@@ -184,21 +193,23 @@ A batch that is held hands on no rows. An error that crosses is harder to find a
    soldier who joins in 2001? Whose mistake is it?
 3. If two cards were wrong, by 675.00 too much and 675.00 too little, what would the program say?
    Invent a check that would notice.
-4. A web form today can refuse February 31 while you type. Which of the seven reasons could it
+4. A web form today can refuse February 31 while you type. Which of the six reasons could it
    catch, and which mistake would it still let through?
 5. An AI program reads a photo of a paper form and types in the amount for you. What could play
    the part of the control total?
 6. Hopper wanted programs that people in business could read. Open `pay_cards.cob` and read
    `EDIT-THE-CARD` aloud. What can someone who never programmed understand, and what not?
+7. Type `HELP REPLACE` in DotTalk++. Which part of that command is the instruction, and which are
+   the arguments? What does DotTalk++ use where the form had boxes?
 
 ## Where the comparison stops
 
-- The real system had far more rules and codes than seven, and a soldier's record was much longer.
+- The real system had far more rules and codes than six, and a soldier's record was much longer.
 - Your second run takes a second. For a finance office in 1978 a reject took days.
 - The machine code of the holes is the common one for capital letters and digits [7]. The layout
   of the columns is ours.
-- We don't know yet how the cards, forms and screens looked in a finance office of the 1980s. The
-  owner of this project worked in one, and the history case still waits for that review.
+- The shape of the form is a memory, not a copy. The instructions on it are ours, and so are the
+  columns of the card. A picture of the real form would settle them.
 
 ## Proof Links
 
@@ -228,5 +239,5 @@ None of these was read in full. Open the source before you quote it.
 
 ## Next Gate
 
-The owner checks the history against memory and the 1981 manual, if it can be had. Then a student
+The owner checks the history, and the form against a picture or the 1981 manual, if one can be had. Then a student
 who did not write the lesson follows it on Windows. All steps were run on Linux on 2026-12-27.
