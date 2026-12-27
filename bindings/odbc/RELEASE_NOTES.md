@@ -2,6 +2,29 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## 0.3.15 -- two programs that write at once keep both changes
+
+Windows and Linux together, one version number and the same features. The
+Linux requirements are those of 0.3.8 (below). No index needs a rebuild when you
+come from 0.3.9 or later; from 0.3.8 or earlier, read the 0.3.9 notes first.
+
+- **Fixed: `UPDATE` and `DELETE` could undo another program's change** (OI-101).
+  From 0.3.9 to 0.3.14, a statement read its rows, locked them, and wrote what it
+  had read. A change saved by another program in between was lost, and both
+  programs were told that they had succeeded. The driver now reads each row again
+  once it holds the lock, checks the `WHERE` again and works out the new value
+  again. A row that no longer matches is left alone and is not counted.
+- **Fixed: a CNX index could lose another program's entries** (OI-102). When two
+  transactions overlapped, the second `COMMIT` saved its own copy of the whole
+  index. The row stayed in the table, but `SEEK` in DotTalk++ did not find it. Two
+  programs now take turns, and each keeps the other's entries. LMDB indexes
+  (`.cdx`) did not have this fault.
+- **Update every program that writes to a shared table.** An older one can still
+  undo a change, also one made by this version.
+- **An index damaged by an earlier version stays damaged until it is rebuilt.**
+  If two programs wrote to a table with a CNX index, open the table in DotTalk++
+  and run `REBUILD` once.
+
 ## 0.3.14 -- a removed row's number does not come back
 
 Windows and Linux together, one version number and the same features. The
