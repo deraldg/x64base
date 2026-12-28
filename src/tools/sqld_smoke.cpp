@@ -1201,17 +1201,17 @@ int main(int argc, char** argv) {
                 };
                 const auto said = [](const auto& a) { return a.error ? a.error->state + " " + a.error->message : std::string("no error"); };
                 double secs = 0;
-                Client quick, small, other;
+                Client quick, writer, other;
                 check(quick.hello(port, "smoke") && quick.auth("member.ai.sqldquick", tok_quick), "a member with its own time limit connects");
                 auto t = run(quick, slow, secs);
                 check(has_state(t.error, "57014") && secs >= 0.8 && secs < 1.9,
                       "its statement stops after 1 s, not the server's 2 (" + std::to_string(secs) + " s, " + said(t) + ")");
                 quick.bye();
 
-                check(small.hello(port, "rw", {{"read_only", "0"}}) && small.auth("member.ai.sqldsmall", tok_small), "a member with a memory limit connects");
-                auto w = small.query("UPDATE cust SET NAME = 'Gone' WHERE ID = 1");
+                check(writer.hello(port, "rw", {{"read_only", "0"}}) && writer.auth("member.ai.sqldsmall", tok_small), "a member with a memory limit connects");
+                auto w = writer.query("UPDATE cust SET NAME = 'Gone' WHERE ID = 1");
                 check(w.ready && has_state(w.error, "25006"), "a login with a memory limit may only read (" + said(w) + ")");
-                small.bye();
+                writer.bye();
                 Client mem;
                 check(mem.hello(port, "smoke") && mem.auth("member.ai.sqldsmall", tok_small), "it connects to read");
                 check(mem.query("SELECT ID FROM cust").rows.size() == 3, "a small query works under the limit");
