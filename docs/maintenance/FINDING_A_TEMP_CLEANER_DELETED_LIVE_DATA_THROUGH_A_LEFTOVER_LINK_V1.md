@@ -1,7 +1,7 @@
 # FINDING: a temp cleaner deleted live data through a link our own test left behind
 
-Status: open. The links are removed and every deleted file is accounted for; the BBS restore and the prevention
-steps are not finished. Found 2026-12-28 by Claude (Anthropic) during a Windows check of PR 1110. Written 2026-12-28 by
+Status: open. The links are removed and every deleted file is accounted for, and the BBS store of 12-25 is back.
+Putting later BBS posts back and the prevention steps are not finished. Found 2026-12-28 by Claude (Anthropic) during a Windows check of PR 1110. Written 2026-12-28 by
 another Claude thread from the project's records; this thread did not read the machine itself. Owner
 `member.derald`. Times are Pacific.
 
@@ -36,6 +36,7 @@ has a published fault of this kind (see reason 2 below).
 | 12-28, 1:35 AM | A Windows check for PR 1110 starts and meets the missing files | that check |
 | 12-28, 2:10 AM | The cause is reported to the owner; work on the shared tree stops | thread record |
 | 12-28, 11:07 AM | The owner approves the repair. The links are removed first, without touching what they lead to | decision card |
+| 12-28, 11:40 AM | The owner runs the BBS restore script; the 12-25 store is back | the script's output, PASS |
 
 The instruction Claude gave for the second folder:
 
@@ -67,12 +68,14 @@ A warning like that moves the work to the reader. Claude should have removed the
 | --- | --- |
 | put back from git | 2,929 |
 | put back from the backups of 12-25, 12-26 and 12-27 | 6,269 |
-| BBS files, waiting for the owner to run the last restore step | 4,442 |
+| BBS files, replaced by the store from the 12-25 backup | 4,442 |
 | made again by programs since the loss, left as they are | 34 |
 | in no nightly backup of any date | 10,106 |
 | **deleted in all** | **23,780** |
 
-Counted by the restore thread, 12-28, 11:40 AM. The log also has 4 repeated lines and 291 lines for test files in the
+Counted by the restore thread, 12-28, before the BBS step. The owner ran that step at 11:40 AM. Its output: 1383 posts
+in the store, the server accepted a test login, no "missing table" in the server log, PASS. The 18 posts made since the
+loss were copied aside first. The log also has 4 repeated lines and 291 lines for test files in the
 two TEMP folders themselves.
 
 **The real loss is small.** Of the 10,106, that thread names six files that cannot be had again: one pass log, three
@@ -84,6 +87,7 @@ Also gone is what was written between the last good copy and the loss:
 
 - BBS: the Dec 25 backup has posts 1 to 1383. The text of 1384 to 1429 survives in a mail log, and most of 1430 and
   1433 in other notes. The end of 1430, all of 1431 and 1432, and anything after 1433 up to the loss have not been found.
+  None of the posts from 1384 on is back in the store yet.
 - Six history logs of the daily checks, contract audits and dev queue: the older rows end between 12-21 and 12-26.
 - Any other file restored from the 12-25 or 12-26 backup lacks its later changes.
 
@@ -131,7 +135,7 @@ nightly backup. `PASS.BACKUP.RESTORE`, a monthly practice restore, is in `tools/
 
 - which version of the cleaner ran, and whether the published fault applies to it
 - what interrupted the 12-26 backup
-- the BBS restore and its check
+- putting the BBS posts after 1383 back, as far as their text survives
 
 ## Sources
 
