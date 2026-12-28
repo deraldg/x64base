@@ -92,7 +92,8 @@ def tests(program, folder):
     def same(name):
         """What the page got, against the referee."""
         new, version = watch.look(), watch.version
-        want = data_of(ltc_live.read(kit.Referee(sqlite)))
+        with contextlib.closing(kit.Referee(sqlite)) as referee:
+            want = data_of(ltc_live.read(referee))
         got = data_of(watch.text)
         check(f"{name}: the page has it, and SQLite says the same", new and got == want, watch.wrong or (first_difference(got, want) if new else f"nothing new after version {version}"))
         return got
@@ -100,12 +101,9 @@ def tests(program, folder):
     def both(do):
         """One step, done to the app's tables and to the SQLite copy. Both must say the same."""
         out = []
-        engine = AppEngine(T, kit.DATA, program, home / "dbf", home, only_try=False)
-        try:
-            for source in (engine, Sqlite(sqlite)):
+        with contextlib.closing(AppEngine(T, kit.DATA, program, home / "dbf", home, only_try=False)) as engine, contextlib.closing(Sqlite(sqlite)) as copy:
+            for source in (engine, copy):
                 out.append(do(ltc_office.Dairy(source)))
-        finally:
-            engine.close()
         if out[0] != out[1]:
             raise AssertionError(f"x64base and SQLite did not do the same: {out}")
         return out[0]

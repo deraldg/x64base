@@ -9,6 +9,7 @@ It needs the generated year (run_orf.ps1). It works on copies and removes them.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import shutil
 import sqlite3
@@ -25,6 +26,7 @@ from orf_schema import T  # noqa: E402
 YEAR = loop.BUNDLE / "y2025"
 HERE = Path(__file__).resolve().parent
 results = []
+opened = []
 
 
 def check(name, good, detail=""):
@@ -32,10 +34,22 @@ def check(name, good, detail=""):
     print(f"{'PASS' if good else 'FAIL'}  {name}" + (f"  {detail}" if detail and not good else ""))
 
 
+@contextlib.contextmanager
+def scratch():
+    """A folder for the copies. They are closed before it goes: Windows does not delete a file that is still open."""
+    with tempfile.TemporaryDirectory() as folder:
+        try:
+            yield folder
+        finally:
+            while opened:
+                opened.pop().close()
+
+
 def fresh(folder, name):
     path = Path(folder) / f"{name}.sqlite"
     shutil.copy(YEAR / "sqlite" / "s4style_erp.sqlite", path)
-    return path, loop.Shop(loop.Sqlite(path))
+    opened.append(loop.Sqlite(path))
+    return path, loop.Shop(opened[-1])
 
 
 def on_the_way(shop, part=None):
@@ -106,6 +120,7 @@ def on_sqlite(folder):
             mine = {(a, s): has for a, s, has in lines}
             if not any(set(mine) <= set(k) and all(mine[x] == k[x] for x in mine) for k in known.get(tuple(kind), [])):
                 odd.append((kind, number, mine))
+        conn.close()
         check(f"{boat}: its entries use the accounts, sides and links of the year's entries", not odd, odd[:2])
 
     # a step out of turn is refused and changes nothing
@@ -244,7 +259,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--engine")
     a = ap.parse_args()
-    with tempfile.TemporaryDirectory() as folder:
+    with scratch() as folder:
         on_sqlite(folder)
         if a.engine:
             in_engine(folder, a.engine)

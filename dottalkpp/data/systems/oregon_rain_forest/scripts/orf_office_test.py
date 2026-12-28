@@ -9,20 +9,19 @@ itself; gui/uidef/orf_app_test.py runs the same steps through the engine.
 from __future__ import annotations
 
 import sys
-import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import orf_company as co  # noqa: E402
 import orf_loop as loop  # noqa: E402
-from orf_loop_test import check, fresh, picture, receive_all, results, shapes, year_checks  # noqa: E402
+from orf_loop_test import check, fresh, picture, receive_all, results, scratch, shapes, year_checks  # noqa: E402
 from orf_office import Office  # noqa: E402
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory() as folder:
-        path, _shop = fresh(folder, "office")
-        shop = Office(loop.Sqlite(path))
+    with scratch() as folder:
+        path, shop = fresh(folder, "office")
+        shop = Office(shop.data)
 
         def good(name, wrong=None):
             # the year pays each bill on its last day; here the user may pay sooner
@@ -104,7 +103,6 @@ def main() -> int:
         odd = [(kind, number) for (number, *kind), lines in shapes(shop.data.conn, "ORFLOOP").items()
                if not any(all((a, s) in k and has == k[a, s] for a, s, has in lines) for k in known.get(tuple(kind), []))]
         check("its entries use the accounts, sides and links of the year's entries", not odd, odd[:3])
-        shop.data.conn.close()
     print(f"{sum(results)}/{len(results)} tests pass")
     return 0 if all(results) else 1
 

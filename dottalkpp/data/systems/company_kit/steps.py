@@ -37,6 +37,10 @@ class Sqlite:
             raise
         self.conn.execute("COMMIT")
 
+    def close(self):
+        """Windows does not delete a file that is still open."""
+        self.conn.close()
+
 
 class EngineCopy:
     """A copy of the year in x64base tables, through the dottalkpp program. home holds its dbf, indexes and lmdb folders and is
