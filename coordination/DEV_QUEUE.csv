@@ -319,3 +319,4 @@ DQ-0345,Windows checks: build the SQL server while the live one runs; web page t
 DQ-0346,"Coordination feeds: register dev queue, PR queue, passes, hand-offs and claims in portal_feeds.yaml (AIF-213 step C)",feature,AIF-213,P2,S,,done,claude,,,2026-12-26,PR 1068,Built in PR 1072,
 DQ-0347,"Coordination status page: one private portal view of the queues, passes, hand-offs and claims (AIF-213 step D)",feature,AIF-213,P2,M,,done,claude,,,2026-12-26,PR 1068,Built in PR 1072,
 DQ-0348,Release ODBC driver 0.3.15: two programs that write at once keep both changes,fix,AIF-177,P1,S,,doing,claude,,,2026-12-27,bindings/odbc/RELEASE_NOTES.md,The owner chose Do all three on 2026-12-27 PT; published after the Windows tests pass,
+DQ-0349,TABLE ON record locks: time the third commit of PR 1110 on Grimwood,test,AIF-162,P2,S,,open,,,,2026-12-28,PR 1110,,
