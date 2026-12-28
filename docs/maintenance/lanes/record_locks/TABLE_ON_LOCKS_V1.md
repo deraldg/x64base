@@ -71,18 +71,24 @@ Cloud Linux, a table of 1,000 records, medians of nine, development 2d7c539074 a
 | TABLE ON, `REPLACE ALL` | 55.1 ms | 46.5 ms |
 | That COMMIT | 14.0 ms | 12.8 ms |
 
-Grimwood (Windows), the same steps, medians of five, at 271284d23, before the table lock was answered from memory:
+Grimwood (Windows), the same steps, medians of three, 2026-12-28 PT. "271284d23" is this change before the table lock
+was answered from memory; "Now" is development d73e52efa4.
 
-| Step | Before | At 271284d23 |
-| --- | --- | --- |
-| TABLE ON, 90 single `REPLACE` (90 record locks) | 89.8 ms | 225.8 ms |
-| Their COMMIT | 8.7 ms | 55.8 ms |
-| TABLE ON, 1,000 single `REPLACE` | 1,021 ms | 1,590 ms |
-| TABLE ON, `REPLACE ALL` | 805 ms | 1,214 ms |
-| One buffered `REPLACE` and COMMIT | 6.4 ms | 8.3 ms |
+| Step | Before | 271284d23 | Now |
+| --- | --- | --- | --- |
+| TABLE OFF, 1,000 single `REPLACE` | 7,742 ms | 7,772 ms | 8,134 ms |
+| TABLE OFF, `REPLACE ALL` | 7,486 ms | 6,842 ms | 6,924 ms |
+| TABLE ON, 90 single `REPLACE` (90 record locks) | 100 ms | 274 ms | 256 ms |
+| Their COMMIT | 9.2 ms | 79.7 ms | 60.6 ms |
+| TABLE ON, 1,000 single `REPLACE` (table lock from 100) | 1,179 ms | 1,793 ms | 1,373 ms |
+| Its COMMIT | 41.9 ms | 42.6 ms | 45.4 ms |
+| TABLE ON, `REPLACE ALL` | 949 ms | 1,311 ms | 959 ms |
+| That COMMIT | 30.5 ms | 41.9 ms | 46.5 ms |
+| One buffered `REPLACE` and COMMIT | 6.9 ms | 10.4 ms | 7.7 ms |
 
-A record lock is a small file: about 2 ms for each on Windows. TABLE OFF did not get slower there. The last two
-long rows also paid for reading the table lock file at every record, which is gone since; they are to be timed again.
+A record lock is a small file: about 1.7 ms for each on Windows, and as much as 0.6 ms more at COMMIT. So the dearest
+case is just under 100 single changes, where the table lock takes over. Three runs, not five, because another build was
+running; differences under about 10% are noise. The two-program test passes there, 33 of 33.
 
 ## Proof
 

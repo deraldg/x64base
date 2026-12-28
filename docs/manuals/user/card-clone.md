@@ -28,8 +28,9 @@ its own data root and its own identity catalog.
   clone has none until you install them.
 - **The identity catalog is local.** Since commit b8703c305 (2026-11-30) the
   tables under `dottalkpp\data\metadata\identity` are gitignored, because
-  `SYSUSER.dbf` holds password and token hashes. A card clone builds its own
-  catalog on first run, with no passwords set.
+  `SYSUSER.dbf` holds password and token hashes. A card clone creates its own
+  catalog with `BBS INIT`, with no passwords set. Nothing else creates one: a
+  lost catalog must be restored from a backup, not replaced without a word.
 
 ## Expected layout
 
@@ -100,10 +101,12 @@ own working directory.
    cd (git rev-parse --show-toplevel); .\datarun.ps1
    ```
 
-7. **Secure the owner account on this clone.** The catalog the card just
-   built has no password. At the dottalkpp prompt, not in a shell argument:
+7. **Create the member list and secure the owner account on this clone.**
+   `BBS INIT` creates a member list with no passwords, and the BBS tables. At
+   the dottalkpp prompt, not in a shell argument:
 
    ```
+   BBS INIT
    USER PASSWD member.derald <secret>
    USER LOGIN member.derald <secret>
    ```

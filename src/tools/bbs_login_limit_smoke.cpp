@@ -119,7 +119,14 @@ bool has(const std::string& s, const char* part) { return s.find(part) != std::s
 void over_the_socket(const fs::path& root) {
     dottalk::paths::set_slot(dottalk::paths::Slot::DATA, root / "data");
     const std::string owner = "member.derald", ai = "member.ai.claude.cowork";
-    (void)identity_store();
+    // The server refuses to start until the store is created on purpose.
+    std::string why;
+    check(!serve(0, "none", why) && has(why, "REFUSED TO START") && has(why, "BBS tables") && has(why, "member list"),
+          "L6 serve() on an empty data root: " + why);
+    std::vector<std::string> made;
+    check(init_store(made, why) && made.size() == 2, "L6 init_store: " + why);
+    made.clear();
+    check(init_store(made, why) && made.empty(), "L6 a second init_store changed something: " + why);
     check(login(owner, "", LoginChannel::Console).ok, "L6 owner bootstrap login failed");
     check(set_password(owner, "owner-pass").ok, "L6 owner password not set");
     for (const char* m : {"member.p1", "member.p2", "member.p3"})
