@@ -123,6 +123,9 @@ as every house app starts (`dottalkpp/data/apps/README.md`). From that script:
    from the copy's current rows with `BUILDLMDB YES QUIET` through
    `datarun.ps1`, so edits made in the app are kept. `-NoIndexBuild` skips this.
    The log goes to `app/data/index_build.log`.
+   The environment counts as there only when its folder holds a `data.mdb`; an
+   emptied folder is built again. A table that started with rows and has none
+   now is named in a warning, and nothing in the copy is changed.
 3. The app starts with its working directory in the copy and these variables:
    `UIDEF_DATA_ROOT` (the house data root, so INIT runs `dottalkpp.ini` and
    `init.ini` the way the shell does), `UIDEF_DBF_ROOT` (the copy's `dbf/`) and
