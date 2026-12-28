@@ -122,6 +122,7 @@ Read these before building anything new here.
 | Nights 2026-12-14 to 12-27 | 10 clean, 2 with errors, 2 cut off | run logs on D: |
 | Newest whole run before the loss, 2026-12-25 | all 8 archives match their SHA-256; 1,383 BBS posts | D: copy only. E: and Dropbox were not checked |
 | Size of one nightly run | 3.6 GB, about 1.9 GB of it files outside git | same run |
+| First run of the repaired job, 2026-12-28 2:25 PM | whole; all 8 archives match their SHA-256 on D:, on E: and in the local Dropbox folder. 46 minutes, 6 of them the link check. `data.zip` was done after 13 | reported by the thread that owns the nightly job |
 | New data a night | about 24 MB | whole files compared across the runs of 12-19 to 12-25 |
 | Restore script tests | 11 of 11 | Linux, with a Linux build of the engine |
 | Engine count against table header | 250 of 250 tables agree | the tables tracked in git, Linux |
@@ -140,7 +141,10 @@ Read these before building anything new here.
 
 - **LMDB indexes and build output.** Left out on purpose. `BUILDLMDB` and a build make them.
 - **Secrets**: the BBS tokens, the mail and LMS sign-ins and the backup password. They
-  belong in the owner's password manager. BBS tokens can be issued again.
+  belong in the owner's password manager. BBS tokens can be issued again. **Exception, found
+  2026-12-28:** the two LabTalk LTI secrets (`lti\tool_private.pem`, `lti\flask_secret`) are
+  still copied by both programs. The nightly zip is not encrypted. Leaving them out is a
+  question to the owner.
 - **Windows' own settings**: scheduled tasks, ODBC data source names, installed programs. The
   runbook lists what to set up again.
 - **Loose files directly in `D:\code`**, such as `register-bbsd-startup.ps1` and
