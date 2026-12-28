@@ -109,6 +109,23 @@
       }
     },
     {
+      "id": "schema.long_tom_creamery",
+      "name": "Long Tom Creamery (fictional yogurt creamery)",
+      "purpose": "teaching -- a year at a made-up maker of yogurt and cheese, with milk that comes on fixed days, goods that spoil, batches to trace and books; checked against SQLite",
+      "licence": "part of this repository (GPL-3.0); the company, its people and every row are made up",
+      "credit": "A fictional company, run on PSAP (PseudoSAP), a fictional ERP service. Not affiliated with or endorsed by SAP SE. SAP is a trademark of SAP SE.",
+      "lives": "dottalkpp/data/systems/long_tom_creamery (the year 2025 is generated and built by scripts/ltc_x64base.py)",
+      "measured": {
+        "tables": 49,
+        "rows": 70029,
+        "rows_note": "DBF header counts, deleted records included"
+      },
+      "measured_from": {
+        "dbf_dir": "systems/long_tom_creamery/y2025/dbf",
+        "ddl_dir": "systems/long_tom_creamery/y2025/schemas"
+      }
+    },
+    {
       "id": "schema.tpch_derived",
       "name": "TPC-H-derived",
       "purpose": "benchmark -- analytic queries",

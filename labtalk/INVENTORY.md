@@ -8,7 +8,7 @@ Everything stays where it is. This page says what there is and where to find it.
 
 GitHub holds no copy of these. The backups on Grimwood were not looked at.
 
-- **Pages on claude.ai:** Oregon Rain Forest: real prices against our guesses; LabTalk prior art, proofs and lessons; Laboratory Campus: where we are, what we have, what we need; Fix for half-saved transactions in x64base
+- **Pages on claude.ai:** Long Tom Creamery: company plan; Oregon Rain Forest: real prices against our guesses; How we built Oregon Rain Forest, and the recipe for the next industry; LabTalk prior art, proofs and lessons; Laboratory Campus: where we are, what we have, what we need; Fix for half-saved transactions in x64base
 - **Files in the claude.ai project:** Two test runs from 2026-12-24; New-LanePR guard test, staged run
 - **On Grimwood:** BibleTalk database; LabTalk systems storyboard deck; DB_Converter; DotTalk web UI, SelfDoc page; GPTbase instructions; Documentation build cycle guides, student and developer
 
@@ -20,16 +20,20 @@ GitHub holds no copy of these. The backups on Grimwood were not looked at.
 | My Community College | A small student database: people, courses and enrollments. This app is rows in tables; it has no program of its own. | `.\house_app.run.ps1 students` |
 | Students (FoxPro form) | The FoxPro form STUDENTS.SCX, as rows in a table, drawn when the app starts. It shows the student app's own copy of the records. | `.\house_app.run.ps1 foxpro` |
 | Pseudo-SAP ERP | An S/4-style teaching ERP: made-up data in SAP's table names. Not affiliated with or endorsed by SAP SE. | `.\house_app.run.ps1 sap` |
+| Oregon Rain Forest | A made-up Oregon boat company, for learning: orders, the shop, parts and the books. PSAP is not affiliated with or endorsed by SAP SE. | `.\house_app.run.ps1 boats` |
+| Long Tom Creamery | A made-up Oregon creamery, for learning: milk, vats, the lab, batches, stores and the books. PSAP is not affiliated with or endorsed by SAP SE. | `.\house_app.run.ps1 creamery` |
 
 ## Sample companies and databases
 
 | Name | What it is for | Size | State or kind |
 | --- | --- | --- | --- |
-| [Oregon Rain Forest LLC](../dottalkpp/data/systems/oregon_rain_forest) | A made-up Oregon boat builder with a year of business data, books, payroll, build sheets and a sales catalog. |  | in use, still growing |
+| [Company kit](../dottalkpp/data/systems/company_kit) | The code sample companies share, with a very small stool company as its test. |  | used by Oregon Rain Forest; start here for a company in another industry |
 | Cascade Precision Manufacturing ERP | ERP demo and teaching; SQLite is the authority, x64base the mirror | 34 tables, 330 rows | sample |
 | Chinook | oracle -- the x64base conversion is checked against the original SQLite database | 11 tables, 15,607 rows | sample |
 | Northwind | teaching and conformance -- the same 27 questions asked of every SQL engine, answers compared |  | sample |
 | pseudo-SAP (S/4-style ERP) | benchmark and oracle -- a synthetic S/4-style ERP checked against SQLite | 55 tables, 43,384 rows | testing |
+| Oregon Rain Forest LLC (fictional boat company) | teaching -- a year of orders, production, stock, people, pay and books at a made-up maker of small boats; checked against SQLite | 43 tables, 71,659 rows | sample |
+| Long Tom Creamery (fictional yogurt creamery) | teaching -- a year at a made-up maker of yogurt and cheese, with milk that comes on fixed days, goods that spoil, batches to trace and books; checked against SQLite | 49 tables, 70,029 rows | sample |
 | TPC-H-derived | benchmark -- analytic queries | 8 tables, 86,805 rows | testing |
 | TPC-DS-derived | benchmark -- decision-support queries | 24 tables, 278,020 rows | testing |
 | TPC-C-derived | benchmark -- OLTP transactions, replayed against SQLite as the oracle | 9 tables, 599,170 rows | testing |
@@ -44,7 +48,7 @@ GitHub holds no copy of these. The backups on Grimwood were not looked at.
 
 ## Lessons
 
-28 lessons: 24 draft, 3 idea, 1 student ready pending.
+40 lessons: 36 draft, 3 idea, 1 student ready pending.
 
 | Lesson | For | State | Proofs |
 | --- | --- | --- | --- |
@@ -53,27 +57,39 @@ GitHub holds no copy of these. The backups on Grimwood were not looked at.
 | [A Script That Has Never Been Run Is Not Evidence](lessons/career/a_script_never_run_is_not_evidence_v0.md) | career | draft | 4 |
 | [Discovery by Documentation](lessons/career/discovery_by_documentation_v0.md) | career | draft | 0 |
 | [Entities and the Bridge: Build Up Solid, Build Down Empirical](lessons/career/entities_and_the_bridge_v0.md) | career | draft | 0 |
+| [Explained Is Not Correct](lessons/career/explained_is_not_correct_v0.md) | career | draft | 2 |
 | [Proof-First Development Lessons](lessons/career/proof_first_development_v0.md) | career | draft | 4 |
 | [Search Before You Build, and Trust the Enforcer Over the Spec](lessons/career/the_tree_already_has_it_v0.md) | career | draft | 2 |
 | [The Log Only Knows What It Saw](lessons/career/the_log_only_knows_what_it_saw_v0.md) | career | draft | 2 |
 | [The Worst Failure Is the One That Returns a Number](lessons/career/a_wrong_answer_that_looks_right_v0.md) | career | draft | 2 |
 | [Turning Legacy Systems into Learning Labs](lessons/career/legacy_systems_as_labs_v0.md) | career | draft | 2 |
+| [A Machine You Never See](lessons/student/a_machine_you_never_see_v0.md) | student | draft | 1 |
 | [Agency: Who May Act, and Who Answers For It](lessons/student/agency_who_may_act_v0.md) | student | draft | 3 |
+| [An Answer With a Receipt](lessons/student/an_answer_with_a_receipt_v0.md) | student | draft | 1 |
 | [Build Boats, Run a Company](lessons/student/build_boats_run_a_company_v0.md) | student | draft | 1 |
 | [Comments to Contracts to HELP](lessons/student/comments_to_contracts_to_help_v0.md) | student | student ready pending | 1 |
 | [Data Systems History Trail](lessons/student/data_systems_history_trail_v0.md) | student | draft | 1 |
 | [Did It Arrive?](lessons/student/did_it_arrive_v0.md) | student | draft | 1 |
+| [Every Dollar Twice](lessons/student/every_dollar_twice_v0.md) | student | draft | 1 |
+| [Follow the Ring](lessons/student/follow_the_ring_v0.md) | student | draft | 1 |
+| [How Much Should We Make?](lessons/student/how_much_should_we_make_v0.md) | student | draft | 1 |
 | [Long Messages, Like TCP](lessons/student/long_messages_like_tcp_v0.md) | student | draft | 0 |
 | [Records, Fields, and Tables](lessons/student/records_fields_tables_v0.md) | student | draft | 2 |
 | [Same Data, Same Question, Different Answer](lessons/student/northwind_five_engines_v0.md) | student | draft | 0 |
 | [Sorted Array vs B+Tree: Measuring an Index](lessons/student/sorted_array_vs_btree_v0.md) | student | draft | 0 |
 | [The 80/20 Rule and a Full Index Map](lessons/student/lmdb_map_growth_80_20_v0.md) | student | draft | 0 |
+| [The Card That Came Back](lessons/student/the_card_that_came_back_v0.md) | student | draft | 1 |
 | The Properties of Valid Data | student | idea | 0 |
+| [The Rules Move In](lessons/student/the_rules_move_in_v0.md) | student | draft | 2 |
 | [Three Things Called a Set](lessons/student/three_things_called_a_set_v0.md) | student | idea | 0 |
+| [Two Clerks, One Soldier](lessons/student/two_clerks_one_soldier_v0.md) | student | draft | 1 |
 | Two Ways to Ask a Database a Question | student | idea | 2 |
+| [What Do We Pay the Farmers?](lessons/student/what_do_we_pay_the_farmers_v0.md) | student | draft | 1 |
+| [What Does Whey Cost?](lessons/student/what_does_whey_cost_v0.md) | student | draft | 1 |
 | [What Goes Next?](lessons/student/what_goes_next_v0.md) | student | draft | 1 |
 | [What Should We Charge?](lessons/student/what_should_we_charge_v0.md) | student | draft | 1 |
 | [When the World Changes Your Schema](lessons/student/schema_change_real_world_field_types_v0.md) | student | draft | 0 |
+| [Who Got the Bad Batch?](lessons/student/who_got_the_bad_batch_v0.md) | student | draft | 1 |
 | [Who Holds Up the Boats?](lessons/student/who_holds_up_the_boats_v0.md) | student | draft | 1 |
 | [Whose Turn Is It?](lessons/student/whose_turn_is_it_v0.md) | student | draft | 1 |
 
@@ -90,7 +106,7 @@ GitHub holds no copy of these. The backups on Grimwood were not looked at.
 ## Other teaching material
 
 - 10 campus buildings: [campus_buildings.yaml](registries/campus_buildings.yaml)
-- 122 proofs, for the engine as well as the lessons: [proofs.d](registries/proofs.d)
+- 138 proofs, for the engine as well as the lessons: [proofs.d](registries/proofs.d)
 - 16 case studies: [docs/cases](../docs/cases)
 - Science and maths needs, field by field: [stem](stem)
 - Moodle connection and learning tool: [lms](lms), [lti](lti)
@@ -104,7 +120,9 @@ GitHub holds no copy of these. The backups on Grimwood were not looked at.
 | Name | What it is | State | Other copy | Looked at |
 | --- | --- | --- | --- | --- |
 | [Oregon Rain Forest LLC: company draft](https://claude.ai/artifact/TbmRRCxwEjvHDyNYD5pCXA) | The company plan, which says who the company is and why it was designed that way. | draft the build follows; still edited here, the repository has a dated copy | In the repository: `docs/maintenance/lanes/pseudo_sap_erp/OREGON_RAIN_FOREST_COMPANY_PLAN_V1.md` | 2026-12-26 |
+| [Long Tom Creamery: company plan](https://claude.ai/artifact/ExUUFh4BVtdt2TRspw3g6k) | The plan for the yogurt creamery, with its prices, build steps, back story and sources. | the plan the build follows; still edited here | **Not in GitHub** | 2026-12-26 |
 | [Oregon Rain Forest: real prices against our guesses](https://claude.ai/artifact/6dAZkEPr1bohFWwDiQC7Gh) | Prices found at real sellers, beside the prices we had guessed. | used for the price changes in pull request 962 | **Not in GitHub** | 2026-12-26 |
+| [How we built Oregon Rain Forest, and the recipe for the next industry](https://claude.ai/artifact/Veb3DsrQnnjZ7FX4W2fp6U) | Which of our systems built the boat company, and fourteen steps for a company in another industry. | delivered; its first step, the shared company kit, is in the repository | **Not in GitHub** | 2026-12-26 |
 | [Oregon Rain Forest drawings](https://claude.ai/artifact/Be4PyYoWmx2X8D6uxcDyGE) | The company and all its tables, drawn. | current when made; rebuild after a table is added or renamed | Made from `dottalkpp/data/systems/oregon_rain_forest/diagrams/index.html` | 2026-12-26 |
 | [Oregon Rain Forest on PSAP](https://claude.ai/artifact/BvLjouUyJMuaBrTKxBKLTA) | The boat company's screens in a web page, with models of the boats. | in progress | Made from `dottalkpp/data/systems/oregon_rain_forest/scripts/orf_screens.py` | 2026-12-26 |
 | [LabTalk prior art, proofs and lessons](https://claude.ai/artifact/BRXhp8mkVjGuFoEoxzv4aJ) | What other people have found about teaching this way, and what it suggests for our lessons. | sources and ideas moved into tables; the write-up is only here | **Not in GitHub** | 2026-12-26 |
