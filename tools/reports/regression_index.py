@@ -316,6 +316,28 @@ def write_mdx(root: Path, sha: str, target: Path) -> str:
     return action
 
 
+_PIN = re.compile(re.escape(GH) + r"/[0-9a-zA-Z_.-]+/")
+
+
+def check_mdx(root: Path, target: Path) -> list[str]:
+    """What the page's generated block has wrong, [] when it is current.
+
+    The commit the links are pinned to is ignored: it moves on every commit, and
+    a pinned link keeps working. Only the list itself is compared.
+    """
+    text = target.read_text(encoding="utf-8") if target.is_file() else ""
+    if MDX_BEGIN not in text or MDX_END not in text:
+        return [f"no generated block in {target}"]
+    have = text[text.index(MDX_BEGIN) + len(MDX_BEGIN):text.index(MDX_END)]
+    want = render_markdown(root, "PIN")
+    have_l = _PIN.sub(f"{GH}/PIN/", have).strip().splitlines()
+    want_l = want.strip().splitlines()
+    if have_l == want_l:
+        return []
+    return [f"{len(set(want_l) - set(have_l))} line(s) missing or changed, "
+            f"{len(set(have_l) - set(want_l))} line(s) no longer in the engine tree"]
+
+
 def _default_sha(root: Path) -> str:
     got = _git_lines(root, "--no-optional-locks", "rev-parse", "HEAD")
     return got[0] if got else "development"
@@ -329,9 +351,15 @@ def main(argv=None) -> int:
     ap.add_argument("--html", action="store_true")
     ap.add_argument("--write-mdx", metavar="PATH", default=None,
                     help="regenerate the marked block inside an MDX page (auto-generate)")
+    ap.add_argument("--check-mdx", metavar="PATH", default=None,
+                    help="change nothing; exit 1 when the page's generated block is behind")
     a = ap.parse_args(argv)
     root = Path(a.root).resolve()
     sha = a.sha or _default_sha(root)
+    if a.check_mdx:
+        wrong = check_mdx(root, Path(a.check_mdx))
+        print("regression_index: " + (f"BEHIND -- {'; '.join(wrong)}" if wrong else "current"))
+        return 1 if wrong else 0
     if a.write_mdx:
         action = write_mdx(root, sha, Path(a.write_mdx))
         print(f"regression_index: {action} in {a.write_mdx}  (pinned {sha[:9]})")

@@ -474,17 +474,19 @@ def st_specs(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
                                              "fixture_dirs_created": made}
 
 
+SITE_PAGES_TOOL = "tools/fullstack_docs/site_generated_pages.py"
+
+
 def st_glossary(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     """The glossary pass (PASS.GLOSSARY.CHECK), between the manual and the website.
 
     Two checks:
       1. glossary_audit.py in report mode (exit 0 OK / 3 REVIEW pass; 4 FAIL stops).
-      2. With --site-root: glossary_sync.py check of the site worktree's generated
-         Vocabulary Index (content/docs/dev/coined-vocabulary-index.mdx) against this
-         engine tree. A drifted index FAILS the stage. Added 2026-12-13 after run 2
-         found the site index generated from an older glossary, with none of the
-         run's new terms on it, and nothing had said so. Fix a FAIL with
-         `glossary_sync.py emit --source-root . --out <that page>`, then re-run.
+      2. With --site-root: the site worktree's generated Vocabulary Index
+         (content/docs/dev/coined-vocabulary-index.mdx) is compared with this engine
+         tree and rewritten when it has drifted, then checked again. Added 2026-12-13
+         as a check only, after run 2 found an index from an older glossary; since
+         2026-12-28 the run rewrites it instead of stopping to ask for the command.
     Without --site-root the second check is skipped and recorded as not run.
     """
     rc = run([ctx.py, "tools/passes/glossary_audit.py", "--root", "."], ctx.wt, log,
@@ -501,6 +503,12 @@ def st_glossary(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
         page = Path(ctx.site_root) / "content" / "docs" / "dev" / "coined-vocabulary-index.mdx"
         rc_s = run([ctx.py, "tools/fullstack_docs/glossary_sync.py", "check", "--source-root", ".",
                     "--page", str(page)], ctx.wt, log, d / "glossary_site_check.txt")
+        if rc_s != 0:
+            run([ctx.py, SITE_PAGES_TOOL, "write", "--site-root", str(ctx.site_root),
+                 "--only", "vocabulary-index"], ctx.wt, log, d / "glossary_site_write.txt")
+            rc_s = run([ctx.py, "tools/fullstack_docs/glossary_sync.py", "check", "--source-root",
+                        ".", "--page", str(page)], ctx.wt, log, d / "glossary_site_check.txt")
+            log.append("  site index rewritten: commit it in the site worktree")
         txt = (d / "glossary_site_check.txt").read_text(encoding="utf-8", errors="replace")
         site_check = next((h.strip() for h in txt.splitlines() if "glossary-index:" in h),
                           f"exit {rc_s}")
@@ -983,7 +991,12 @@ CATALOG_PAGES = [("check", "emit", "command-catalog.mdx"),
 
 
 def st_catalogs(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
-    """Sync the site worktree's derived catalog pages to this engine tree, then re-check."""
+    """Sync the site worktree's derived pages to this engine tree, then re-check.
+
+    The two catalogs and their figure first, then every other page and data file an
+    engine-tree generator owns (site_generated_pages.py: the regression list, the
+    capability file, the Vocabulary Index, the STEM pages, the xBase family page).
+    """
     if not ctx.site_root:
         log.append("  --site-root not given (a worktree of x64base-site)")
         return "NOT_RECORDED", {"todo": "pass --site-root <site worktree>"}
@@ -1018,9 +1031,17 @@ def st_catalogs(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
         fig["site_sync_exit"] = run(["node", "scripts/check-image-sources.mjs", "--sync"],
                                     Path(ctx.site_root), log, d / "site_image_sync.txt",
                                     env={"X64BASE_CCODE_ROOT": str(ctx.wt)})
-    if fig["redrawn"] or any(v["synced"] for v in res.values()):
+    rc_g = run([ctx.py, SITE_PAGES_TOOL, "write", "--site-root", str(ctx.site_root)],
+               ctx.wt, log, d / "generated_pages.txt")
+    gen = d / "generated_pages.txt"
+    gen_out = gen.read_text(encoding="utf-8", errors="replace") if gen.is_file() else ""
+    gen_state = {i: st for st, i in re.findall(r"^(CURRENT|REWRITTEN|FAILED)\s+(\S+)", gen_out, re.M)}
+    log.extend(f"  {st} {i}" for i, st in gen_state.items() if st != "CURRENT")
+    ok = ok and rc_g == 0
+    if (fig["redrawn"] or any(v["synced"] for v in res.values())
+            or "REWRITTEN" in gen_state.values()):
         log.append("  site pages rewritten: commit them in the site worktree")
-    return ("PASS" if ok else "FAIL"), {"pages": res, "command_figure": fig}
+    return ("PASS" if ok else "FAIL"), {"pages": res, "command_figure": fig, "generated": gen_state}
 
 
 DDICT_POINTER = "labtalk/registries/current_ddict_feed.json"
@@ -1072,7 +1093,12 @@ def matrix_failures(text: str) -> list[str]:
 
 
 def st_matrix(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
-    """Last stage: the site's fail-closed publication gate, against this engine tree."""
+    """Last stage: the site's fail-closed publication gate, against this engine tree.
+
+    Also writes stale_sections.txt, the matrix sections whose declared sources this
+    run's range touched. That report existed and nothing ran it (AIF-214); it is a
+    reading list for a person, so its exit never decides the stage.
+    """
     if not ctx.site_root:
         log.append("  --site-root not given (a worktree of x64base-site)")
         return "NOT_RECORDED", {"todo": "pass --site-root <site worktree>"}
@@ -1080,6 +1106,9 @@ def st_matrix(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
         return "FAIL", {"why": "could not stage the runtime into dottalkpp/bin (build it first)"}
     rc = run([ctx.py, "tools/fullstack_docs/website_matrix_check.py", "--root", ".",
               "--site-root", str(ctx.site_root)], ctx.wt, log, d / "matrix.txt")
+    run([ctx.py, "tools/fullstack_docs/build_website_section_matrix.py", "--stale-report",
+         "--range", f"{ctx.base}..HEAD", "--engine-root", ".", "--site-root", str(ctx.site_root)],
+        ctx.wt, log, d / "stale_sections.txt")
     fails = matrix_failures((d / "matrix.txt").read_text(encoding="utf-8", errors="replace"))
     log.extend(f"  FAIL {f}" for f in fails)
     return ("PASS" if rc == 0 and not fails else "FAIL"), {"exit": rc, "failed": fails}
