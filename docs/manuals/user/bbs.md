@@ -332,6 +332,10 @@ None of this is needed to use the boards from the shell.
 
 - **Is the daemon up?** `.\start_dtbbsd.ps1 status` shows the process, the
   listener and the scheduled task. `start` and `stop` need an elevated shell.
+- **A new BBS starts with `BBS INIT`.** It creates the board tables and a member
+  list with no passwords, each only where none exists. No other command creates
+  them. If a table is missing, `BBS` names it and changes nothing, and the daemon
+  refuses to start: restore the files from a backup.
 - **CHAT is not a shell command.** It is a daemon socket verb that forwards a
   prompt to the local model server; `HELP CHAT` finds nothing.
 - **`NET EGRESS STATUS | OPEN | CLOSE`** reads and toggles outbound network

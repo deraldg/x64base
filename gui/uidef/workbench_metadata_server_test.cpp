@@ -104,7 +104,8 @@ int main(int argc, char** argv) {
     // admits one AI member with data.sql.read and gives it a token.
     using namespace dottalk::identity;
     dottalk::paths::set_slot(dottalk::paths::Slot::DATA, root / "data");
-    (void)identity_store();
+    std::string init_err;
+    check(init_identity_store(init_err), "create the scratch member list: " + init_err);
     std::string token;
     check(login("member.derald", "", LoginChannel::Console).ok, "owner first-run login");
     check(admit_member("member.ai.wbmeta", MemberKind::AI, RoleId{5}).ok, "admit member.ai.wbmeta");

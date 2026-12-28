@@ -103,10 +103,8 @@ struct RowR {
 
 bool create_table(const std::string& dir, const Table& t, std::string& err) {
     const std::string path = join(dir, t.name);
-    std::error_code ec;
-    fs::remove(path, ec);
-    fs::remove(fs::path(path).replace_extension(".dbt"), ec);
-    fs::remove(fs::path(path).replace_extension(".fpt"), ec);
+    // Never remove: ensure_bbs_tables calls this only when no file of the store exists.
+    if (fs::exists(path)) { err = "bbs: refusing to overwrite " + path; return false; }
     std::vector<xbase::dbf_create::FieldSpec> fields = t.fields;
     std::vector<std::string> names; names.reserve(fields.size());
     for (const auto& f : fields) names.push_back(f.name);
@@ -192,7 +190,7 @@ void seed_board(xbase::DbArea& a, std::string& err, std::uint64_t id, const char
 }
 
 // The default rooms every BBS starts with. This list is the single source of truth; append to
-// it to add a standing room. ensure_bbs_tables() seeds these on a fresh store AND tops up any
+// it to add a standing room. top_up_boards() seeds these on a fresh store AND tops up any
 // that are missing on an existing store, so a newly-added room (e.g. board.lounge) reaches
 // already-populated installs without a destructive re-seed. KIND: 0=governance projection,
 // 1=chat, 2=notice. POSTPERM: permission required to post ("" = system/read-only).
@@ -235,17 +233,39 @@ std::string board_postperm(const std::string& dir, const std::string& board_key)
     return perm;
 }
 
-bool ensure_bbs_tables(const std::string& dir, std::string& err) {
-    std::error_code ec;
-    fs::create_directories(dir, ec);
-    if (ec) { err = "bbs: cannot create dir " + dir + ": " + ec.message(); return false; }
-
-    // Create the tables only on a fresh store; otherwise leave existing data untouched.
-    if (!fs::exists(join(dir, "SYSBOARD"))) {
-        for (const auto& t : schema::all_tables())
-            if (!create_table(dir, t, err)) return false;
+StoreState bbs_store_state(const std::string& dir, std::string& detail) {
+    detail.clear();
+    std::string missing;
+    std::size_t have = 0, total = 0;
+    for (const auto& t : schema::all_tables()) {
+        ++total;
+        std::error_code ec;
+        if (fs::exists(join(dir, t.name), ec)) ++have;
+        else missing += (missing.empty() ? "" : ", ") + std::string(t.name);
     }
+    if (have == total) return StoreState::Ready;
 
+    // A sidecar (memo, index) that outlived its table is a survivor too. Locks are not data.
+    std::string left;
+    std::error_code ec;
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        if (it->path().extension() == ".lock") continue;
+        for (const auto& t : schema::all_tables())
+            if (it->path().stem().string() == t.name) left += (left.empty() ? "" : ", ") + it->path().filename().string();
+    }
+    if (left.empty()) {
+        detail = "no BBS tables in " + dir;
+        return StoreState::Absent;
+    }
+    detail = "missing in " + dir + ": " + missing + " (still there: " + left + ")";
+    return StoreState::Partial;
+}
+
+namespace {
+
+// Seed or top up the default rooms of a store whose three tables exist.
+bool top_up_boards(const std::string& dir, std::string& err) {
+    err.clear();                                // the verdict below is err.empty()
     // Seed (fresh) or top-up (existing) the default rooms. Idempotent by BKEY: existing boards
     // keep their ids and are never duplicated; a newly-added default is appended with the next
     // free id. This is what lets board.lounge appear on an already-seeded install with no
@@ -268,9 +288,38 @@ bool ensure_bbs_tables(const std::string& dir, std::string& err) {
     return err.empty();
 }
 
+// Every read and write passes here. It never creates a table.
+bool require_store(const std::string& dir, std::string& err) {
+    std::string detail;
+    switch (bbs_store_state(dir, detail)) {
+        case StoreState::Ready:   return top_up_boards(dir, err);
+        case StoreState::Absent:  err = "bbs: " + detail + ". If there were posts, restore them from a backup; "
+                                        "for a new BBS run BBS INIT"; return false;
+        case StoreState::Partial: err = "bbs: " + detail + ". Restore the missing tables from a backup; "
+                                        "nothing was created or changed"; return false;
+    }
+    return false;
+}
+
+} // namespace
+
+bool ensure_bbs_tables(const std::string& dir, std::string& err) {
+    std::string detail;
+    const StoreState state = bbs_store_state(dir, detail);
+    if (state == StoreState::Partial) return require_store(dir, err);
+    if (state == StoreState::Absent) {
+        std::error_code ec;
+        fs::create_directories(dir, ec);
+        if (ec) { err = "bbs: cannot create dir " + dir + ": " + ec.message(); return false; }
+        for (const auto& t : schema::all_tables())
+            if (!create_table(dir, t, err)) return false;
+    }
+    return top_up_boards(dir, err);
+}
+
 bool list_boards(const std::string& dir, std::vector<Board>& out, std::string& err) {
     out.clear();
-    if (!ensure_bbs_tables(dir, err)) return false;
+    if (!require_store(dir, err)) return false;
     xbase::DbArea a;
     if (!open_table(dir, "SYSBOARD", a, err)) return false;
     std::uint64_t n = a.recCount64();
@@ -286,7 +335,7 @@ bool read_board(const std::string& dir, const std::string& board_key,
                 std::optional<std::uint64_t> thread_id, std::uint64_t last_n,
                 std::vector<Thread>& threads, std::vector<Post>& posts, std::string& err) {
     threads.clear(); posts.clear();
-    if (!ensure_bbs_tables(dir, err)) return false;
+    if (!require_store(dir, err)) return false;
     const std::uint64_t bid = board_id_for(dir, board_key, err);
     if (bid == 0) { err = "bbs: no such board " + board_key; return false; }
 
@@ -324,7 +373,7 @@ bool post_new(const std::string& dir, const std::string& board_key, const std::s
               const std::string& body, std::uint64_t author_id, int author_kind,
               std::uint64_t& new_post_id, std::string& err) {
     if (!fits(body, subject, err)) return false;
-    if (!ensure_bbs_tables(dir, err)) return false;
+    if (!require_store(dir, err)) return false;
     if (board_key == "board.governance") { err = "bbs: board.governance is a read-only projection; use USER REQUEST"; return false; }
     const std::uint64_t bid = board_id_for(dir, board_key, err);
     if (bid == 0) { err = "bbs: no such board " + board_key; return false; }
@@ -359,7 +408,7 @@ bool post_new(const std::string& dir, const std::string& board_key, const std::s
 bool reply_to(const std::string& dir, std::uint64_t post_id, const std::string& body,
               std::uint64_t author_id, int author_kind, std::uint64_t& new_post_id, std::string& err) {
     if (!fits(body, std::string(), err)) return false;
-    if (!ensure_bbs_tables(dir, err)) return false;
+    if (!require_store(dir, err)) return false;
     // Resolve the parent post's board + thread.
     std::uint64_t bid = 0, tid = 0;
     { xbase::DbArea a; if (!open_table(dir, "SYSPOST", a, err)) return false;
@@ -433,7 +482,7 @@ bool reply_to(const std::string& dir, std::uint64_t post_id, const std::string& 
 }
 
 bool close_thread(const std::string& dir, std::uint64_t thread_id, std::string& err) {
-    if (!ensure_bbs_tables(dir, err)) return false;
+    if (!require_store(dir, err)) return false;
     xbase::DbArea a; if (!open_table(dir, "SYSTHREAD", a, err)) return false;
     bool done = false;
     { TableLock lk(a, err);

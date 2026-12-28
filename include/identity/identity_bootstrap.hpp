@@ -26,7 +26,7 @@ namespace dottalk::identity {
 
 // How the process-wide store was populated at boot.
 enum class StoreOrigin {
-    Seed,          // tables absent -> seeded from catalog and persisted to DBF (writable)
+    Seed,          // tables absent -> starter list in memory only; init_identity_store() saves it
     Dbf,           // tables present and loaded from DBF (authoritative, writable)
     DegradedSeed,  // tables present but unreadable -> read-only seed, DBF left untouched
 };
@@ -50,7 +50,17 @@ const char* store_origin_name(StoreOrigin o);
 InMemoryIdentityStore& mutable_identity_store();
 bool identity_store_writable();
 
-// Persist the active store to its DBF home. Returns false + err when read-only or on I/O error.
+// The EXPLICIT creator of a new catalog (BBS INIT, dottalk_bbsd --init-store, tests): saves the
+// starter list to its DBF home. Refuses when any identity table is already there. Booting no
+// longer does this: after the wipe of 2026-12-27 it replaced the lost members without a word.
+bool init_identity_store(std::string& err);
+
+// True when the saved catalog in dir is whole and loads; else the reason goes to detail and
+// absent says whether no identity table is there at all.
+bool identity_catalog_ready(const std::string& dir, bool& absent, std::string& detail);
+
+// Persist the active store to its DBF home. Returns false + err when read-only, when the store
+// is a starter list nobody created with init_identity_store(), or on I/O error.
 bool persist_identity_store(std::string& err);
 
 // Re-read the catalog from its DBF home into the process store (AIF-191, 2026-12-11).

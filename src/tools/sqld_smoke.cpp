@@ -370,7 +370,8 @@ int main(int argc, char** argv) {
     // as students (no data.sql.read), grants one of them data.sql.read.
     using namespace dottalk::identity;
     dottalk::paths::set_slot(dottalk::paths::Slot::DATA, root / "data");
-    (void)identity_store();
+    std::string init_err;
+    check(init_identity_store(init_err), "create the scratch member list: " + init_err);
     std::string tok_ok, tok_no, tok_rd, tok_quick, tok_small;
     {
         check(login("member.derald", "", LoginChannel::Console).ok, "owner first-run login");
