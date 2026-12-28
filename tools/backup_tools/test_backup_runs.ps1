@@ -75,7 +75,7 @@ try {
     $tree = New-Item -ItemType Directory -Path (Join-Path $work 'tree')
     $deep = New-Item -ItemType Directory -Path (Join-Path $tree 'a')
     $kind = if ($IsWindows) { 'Junction' } else { 'SymbolicLink' }
-    New-Item -ItemType $kind -Path (Join-Path $deep 'data') -Target $live.FullName | Out-Null
+    New-Item -ItemType $kind -Path (Join-Path $deep 'data') -Target $live.FullName | Out-Null  # live-link-ok: both ends are in this test's folder
     Check 'the link is found' (@(Get-LinksUnder $tree).Count) 1
     Remove-LinksUnder $tree
     Check 'the link is gone' (Test-Path -LiteralPath (Join-Path $deep 'data')) 'False'
