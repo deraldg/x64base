@@ -153,7 +153,8 @@ private:
     void make_catalog(bool write) {
         using namespace dottalk::identity;
         dottalk::paths::set_slot(dottalk::paths::Slot::DATA, root_ / "data");
-        (void)identity_store();
+        std::string init_err;
+        if (!init_identity_store(init_err)) throw std::runtime_error("scratch member list: " + init_err);
         if (!login("member.derald", "", LoginChannel::Console).ok) throw std::runtime_error("scratch owner login");
         const auto member = [&](const char* key, const char* file, bool writes) {
             std::string token;

@@ -32,8 +32,16 @@ std::string default_bbs_dir();
 // (e.g. board.guestbook -> bbs.guest) is honored rather than a single global bbs.post.
 std::string board_postperm(const std::string& dir, const std::string& board_key);
 
-// Create the three tables if absent and seed default boards
-// (board.governance, board.afb.chat, board.notice) on first creation. Idempotent.
+// What is on disk. Partial = some of the three tables' files exist and some tables do not:
+// something was lost, and what is left must not be touched.
+enum class StoreState { Ready, Absent, Partial };
+StoreState bbs_store_state(const std::string& dir, std::string& detail);
+
+// The EXPLICIT creator (BBS INIT, dottalk_bbsd --init-store, tests): creates the three tables
+// when none of their files exist and seeds the default boards. Idempotent on a whole store.
+// Refuses a partial one. Every other function here refuses an absent or partial store: after
+// the wipe of 2026-12-27 a read quietly made an empty store that looked healthy, and it would
+// have deleted the surviving posts if only SYSBOARD had been lost.
 bool ensure_bbs_tables(const std::string& dir, std::string& err);
 
 // Reads.
