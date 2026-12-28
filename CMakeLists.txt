@@ -838,6 +838,7 @@ elseif (DOTTALK_BUILD_SQLD AND NOT TARGET x64base_sqld)
     file(GLOB _sqld_identity CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/identity/*.cpp" "${CMAKE_SOURCE_DIR}/src/security/*.cpp")
     set(_sqld_server
         "${CMAKE_SOURCE_DIR}/src/sqld/sqld_config.cpp"
+        "${CMAKE_SOURCE_DIR}/src/sqld/sqld_memory.cpp"
         "${CMAKE_SOURCE_DIR}/src/sqld/sqld_text.cpp"
         "${CMAKE_SOURCE_DIR}/src/sqld/sqld_values.cpp"
         "${CMAKE_SOURCE_DIR}/src/sqld/sqld_worker.cpp"
@@ -868,6 +869,7 @@ elseif (DOTTALK_BUILD_SQLD AND NOT TARGET x64base_sqld)
     # J1 acceptance 1 (contract section 9): starts the server on a scratch config and
     # talks XWP to it. Unit checks of the value mapping ride along.
     add_executable(sqld_smoke "${CMAKE_SOURCE_DIR}/src/tools/sqld_smoke.cpp"
+        "${CMAKE_SOURCE_DIR}/src/sqld/sqld_config.cpp"
         "${CMAKE_SOURCE_DIR}/src/sqld/sqld_text.cpp"
         "${CMAKE_SOURCE_DIR}/src/sqld/sqld_values.cpp" ${_sqld_identity}
         "${CMAKE_SOURCE_DIR}/src/common/path_state.cpp"

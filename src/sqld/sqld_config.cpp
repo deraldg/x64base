@@ -64,7 +64,8 @@ bool load_config(const fs::path& path, Config& out, std::string& error) {
     }
     if (!j.is_object()) { error = "config must be a JSON object"; return false; }
 
-    static const std::set<std::string> known = {"listen", "limits", "databases", "access", "log", "data_root"};
+    static const std::set<std::string> known = {"listen", "limits", "databases", "access", "log", "data_root",
+                                                "member_limits"};
     for (auto it = j.begin(); it != j.end(); ++it)
         if (!known.count(it.key())) { error = "unknown config key '" + it.key() + "'"; return false; }
 
@@ -90,6 +91,28 @@ bool load_config(const fs::path& path, Config& out, std::string& error) {
         if (!read_int(l, "statement_timeout_s", 1, 86400, out.statement_timeout_s, error, "limits")) return false;
         if (!read_int(l, "idle_timeout_s", 1, 86400, out.idle_timeout_s, error, "limits")) return false;
         if (!read_int(l, "max_batch_rows", 1, 5000, out.max_batch_rows, error, "limits")) return false;
+    }
+    if (j.contains("member_limits")) {
+        const auto& m = j.at("member_limits");
+        if (!m.is_object()) { error = "member_limits must be an object: { \"member.key\": { ... } }"; return false; }
+        for (auto it = m.begin(); it != m.end(); ++it) {
+            const std::string where = "member_limits." + it.key();
+            if (it.key().rfind("member.", 0) != 0) { error = where + ": a member key starts with \"member.\""; return false; }
+            if (!it.value().is_object() || it.value().empty()) {
+                error = where + " must be an object with statement_timeout_s, memory_mb or both";
+                return false;
+            }
+            for (auto k = it.value().begin(); k != it.value().end(); ++k)
+                if (k.key() != "statement_timeout_s" && k.key() != "memory_mb") {
+                    error = where + ": unknown key '" + k.key() + "' (statement_timeout_s, memory_mb)";
+                    return false;
+                }
+            MemberLimits lim;
+            // Never above the server's own: a member's limit can only be lower.
+            if (!read_int(it.value(), "statement_timeout_s", 1, out.statement_timeout_s, lim.statement_timeout_s, error, where)) return false;
+            if (!read_int(it.value(), "memory_mb", 128, 1048576, lim.memory_mb, error, where)) return false;
+            out.member_limits[it.key()] = lim;
+        }
     }
     if (!j.contains("databases") || !j.at("databases").is_object() || j.at("databases").empty()) {
         error = "databases must name at least one database: { \"key\": \"folder holding its tables\" }";
