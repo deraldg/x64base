@@ -201,6 +201,8 @@ projects:
       - docs/maintenance/lanes/columnar_storage/X64BASE_COLUMNAR_STORAGE_WHITE_PAPER_V1.md
       - docs/maintenance/lanes/dbase2_cpm/DBASE2_CPM_COMPATIBILITY_SCOPING_V1.md
       - docs/maintenance/INDEX_CONTRACT_SUITE_PLAN_V1.md
+      - docs/maintenance/BACKUP_DESIGN_RECORD_V1.md
+      - docs/maintenance/BACKUP_AND_RESTORE_RUNBOOK_V1.md
     related_aif_legacy_memo_files: >-
       AIF-180 (claimed 2026-12-04, lane legacy_memo_files_vfp_dbase): VFP and
       dBASE memo files -- .fpt reader, .dbt slot, writer, PACK/ZAP, code pages.
@@ -217,6 +219,12 @@ projects:
       Rulings P-a..P-j given 2026-12-10, all as recommended; P1 built
       (tools/passes/run_passes.py, PASS.WATCH, PASS.OPENITEMS). Concept:
       docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md.
+    related_aif_backup: >-
+      AIF-190 (GitHub fallback 2026-12-10; backup redesign approved by the owner
+      2026-12-28): nightly backup, hourly restic copies, unplugged weekly copy,
+      monthly restore test, watcher on GitHub. Tools tools/backup_tools/. Decisions
+      and gaps: docs/maintenance/BACKUP_DESIGN_RECORD_V1.md. How to restore:
+      docs/maintenance/BACKUP_AND_RESTORE_RUNBOOK_V1.md. Code: DEV-54.
     related_aif_set_formatting: >-
       AIF-182 (claimed 2026-12-07, plan only): SET DATE, CENTURY, DECIMALS,
       FIXED, MEMOWIDTH, MEMOERROR (plus SET MARK TO). Rulings 1-9 adopted

@@ -1170,9 +1170,24 @@ parts:
     status: exists
     note: "DRAFT 2026-12-26, owner review pending. Owner asked for a place for communications in the manual and on the site (docs/dottalk/communications). Spine command reference moved from order 112 to 113 to keep orders unique."
 
+  - id: dev-54
+    order: 113
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-54 Backup and Restore"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-54-backup-and-restore.md
+    source_file: docs/manuals/developer/dev/dev-54-backup-and-restore.md
+    proof_label: source-evidenced
+    status: exists
+    note: "DRAFT 2026-12-28, owner review pending. Owner approved the backup design and asked for thorough documentation. Spine command reference moved from order 113 to 114 to keep orders unique."
+
   # ===================== SPINE (generated reference) =====================
   - id: spine-command-reference
-    order: 113
+    order: 114
     kind: spine
     class: generated
     direction: S-impl

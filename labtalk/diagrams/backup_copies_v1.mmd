@@ -1,0 +1,18 @@
+%% Backup -- where each copy goes, how often, and who notices when one is missing v1
+%% class: maintained (hand-authored from tools/backup_tools and the watcher in the private backup repository)
+flowchart TB
+  L["Live files on Grimwood<br/>code, runtime data, BBS, app state"]
+  N["Nightly backup, 9 PM<br/>bundles and zips, with checksums"]
+  V["Versioned copy, every hour<br/>restic, encrypted, only what changed"]
+  L --> N
+  L --> V
+  N --> ND[("D:, E: and Dropbox<br/>7 daily and 4 weekly runs")]
+  N --> G[("Private GitHub repository<br/>code only")]
+  V --> VD[("D: store<br/>hourly to monthly copies")]
+  VD -->|"1:30 AM"| VC[("E: and Dropbox stores")]
+  VD -->|"weekly, then unplugged"| F[("Thumb drive")]
+  ND -->|"monthly"| T["Restore test<br/>our engine reads the tables"]
+  N -.->|"time only"| W["Daily check on GitHub"]
+  V -.->|"time only"| W
+  T -.->|"time only"| W
+  W -->|"a time is too old"| O["Email to the owner"]

@@ -143,6 +143,9 @@ The owner, 2026-12-28: "we need to stop it from happening again". That is separa
 the BBS risk, and two gaps that are still there. No check looks for links under Windows TEMP, and `data.zip` comes
 late in the nightly backup. `PASS.BACKUP.RESTORE`, a monthly practice restore, is in `tools/passes/passes.csv` but was never built.
 
+Later on 2026-12-28 both were taken up: the protections in PRs 1120 to 1123, and a new backup design with a monthly
+practice restore (`BACKUP_DESIGN_RECORD_V1.md`).
+
 ## Still open
 
 - whether the published fault is the one in version 6.52.0.56
