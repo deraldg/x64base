@@ -41,7 +41,7 @@ Use `SMARTLIST` / `SL`, `SMARTBROWSER` / `SM` / `SMART`, and `SIMPLEBROWSER` / `
 | `CALC` | Read-only when evaluating an expression; mutating only when assignment targets a real field and delegates to `CALCWRITE`. |
 | `CALCWRITE` | Expression-backed single-field mutation; honors TABLE buffering when enabled and direct write/index maintenance when disabled. |
 | `REPLACE` | Single-field mutation; honors TABLE buffering when enabled and direct write/index maintenance when disabled. |
-| `MULTIREP` / `REPLACE_MULTI` | Multi-field direct-write path; validates all assignments, uses one record lock and one physical write, and does not currently participate in TABLE buffer dirty state. |
+| `MULTIREP` | Multi-field mutation; validates all assignments first. Honors TABLE buffering when enabled; otherwise uses one record lock and one physical write. |
 
 See [Data Mutators](/docs/dottalk/data-mutators) for buffered/unbuffered behavior, stale/dirty state, memo mutation, scalar evaluation, and index-maintenance boundaries.
 
