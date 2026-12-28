@@ -14,11 +14,14 @@
 // root as dottalkpp (identity catalog + board tables), so a token issued in the shell via
 // `USER TOKEN <member>` authenticates here.
 //
-// Usage: dottalk_bbsd [--data <dir>] [--port <n>] [--model <name>] [--operator <member.key>]
+// Usage: dottalk_bbsd [--data <dir>] [--port <n>] [--model <name>] [--operator <member.key>] [--init-store]
 //   --data      DATA root (default: <cwd>/dottalkpp/data). MUST match the CLI's data root.
 //   --port      listen port (default 8765)
 //   --model     Ollama model for CHAT (default qwen3:8b)
 //   --operator  operator/owner identity for save-restore + SHUTDOWN (default member.derald)
+//   --init-store  create the BBS tables and the member list where there are none, then exit.
+//               Without it the daemon refuses to start when either is missing (exit 3): a lost
+//               store must be restored, not replaced by an empty one (2026-12-27).
 
 #include "bbs/bbs_server.hpp"
 #include "identity/identity_admin.hpp"
@@ -28,6 +31,7 @@
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -36,6 +40,7 @@ int main(int argc, char** argv) {
     std::uint16_t port  = 8765;
     std::string   model = "qwen3:8b";
     std::string   op    = "member.derald";
+    bool          init  = false;
 
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -44,8 +49,9 @@ int main(int argc, char** argv) {
         else if (a == "--port")     { try { int p = std::stoi(next("8765")); if (p > 0 && p < 65536) port = static_cast<std::uint16_t>(p); } catch (...) {} }
         else if (a == "--model")    model = next("qwen3:8b");
         else if (a == "--operator") op = next("member.derald");
+        else if (a == "--init-store") init = true;
         else if (a == "--help" || a == "-h") {
-            std::cerr << "usage: dottalk_bbsd [--data <dir>] [--port <n>] [--model <name>] [--operator <member.key>]\n";
+            std::cerr << "usage: dottalk_bbsd [--data <dir>] [--port <n>] [--model <name>] [--operator <member.key>] [--init-store]\n";
             return 0;
         }
     }
@@ -63,6 +69,23 @@ int main(int argc, char** argv) {
     dottalk::paths::set_slot(dottalk::paths::Slot::DATA, data_root);
     std::cerr << "dottalk_bbsd: data root = "
               << dottalk::paths::get_slot(dottalk::paths::Slot::DATA).string() << "\n";
+
+    if (init) {
+        std::vector<std::string> made;
+        std::string ierr;
+        if (!dottalk::bbs::init_store(made, ierr)) { std::cerr << "dottalk_bbsd: --init-store refused: " << ierr << "\n"; return 3; }
+        for (const auto& m : made) std::cerr << "dottalk_bbsd: created " << m << "\n";
+        if (made.empty()) std::cerr << "dottalk_bbsd: the store is already there; nothing was changed\n";
+        return 0;
+    }
+    {
+        std::string why;
+        if (!dottalk::bbs::store_ready(why)) {
+            std::cerr << "dottalk_bbsd: REFUSED TO START: " << why << ". Restore the files from a backup. "
+                         "Only for a new BBS: --init-store\n";
+            return 3;
+        }
+    }
 
     // 2) operator identity (owner) so serve() can save/restore it and honor SHUTDOWN.
     dottalk::identity::set_acting_member(op);

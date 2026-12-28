@@ -1445,6 +1445,22 @@ The tests of the measuring tool, the inventory and the sample companies pass. **
 
 **Credit.** Derald: the question, and the decision for the boats. Claude (Anthropic): the entry and the measuring, on the method of section 52.
 
+## 54. An app must not start on rows that are gone (2026-12-28)
+
+**What went wrong.** `ltc_live_test.py` failed on Windows on 2026-12-28: "the app's 47 tables are built" passed, and then the first question found no entries at all.
+The rows an app starts with are files in `app/feed`, which git ignores. A clean-up the day before had deleted them, but not the note beside them, `digest.txt`. The note said the year was already made, so nothing was made and every table was built empty. The test looked only for the files of the tables, not for rows.
+
+**What changed.**
+
+- `company_kit/app_rows.py` reads each file and compares it with the recorded year. Gone, changed or not meant to be there: the rows are made again. The note is no longer used. This covers both companies' apps.
+- `ltc_live_test.py` counts the rows of every table against the recorded year. If any are missing, it names the tables and stops.
+
+**Tested (Linux).** With the files gone and the note still there, the old code failed the same way as on Windows, and the new test names the empty tables. With the new code the rows come back, byte for byte. The same after deleting one file and changing another. `ltc_live_test.py`: 24 of 24. `ltc_app_test.py` and `orf_app_test.py`, with the engine: 0 failures. **Not run on Windows.**
+
+**The lesson.** A note that says work was done is not the work. Check the thing itself; here that takes less than a tenth of a second.
+
+**Credit.** The x64base project (Claude, Anthropic): the cause, and both fixes proposed. Claude (Anthropic): confirmed it, wrote the fixes, and chose to check every file instead of only that there are files. Derald: the Windows run that showed it.
+
 ## Next
 
 All steps of the plan are in the data now. The boats' six-boat year with its forecast passed on Windows on 2026-12-26, at commit 8b06c4aea5: 104 of 104, 12 of 12 and

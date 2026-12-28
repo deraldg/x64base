@@ -53,6 +53,7 @@
 #include "bbs/login_limit.hpp"            // AIF-179: failed-login limit
 #include "identity/identity_admin.hpp"
 #include "identity/identity_bootstrap.hpp"     // find_member_by_key, identity_store
+#include "identity/identity_dbf_store.hpp"     // default_identity_dir
 #include "selfdoc/event_record.hpp"            // M5: runtime->doc intake
 
 #include <nlohmann/json.hpp>
@@ -487,7 +488,41 @@ bool handle_conn(socket_t s, const std::string& model, const std::string& operat
 
 } // namespace
 
+bool store_ready(std::string& err) {
+    std::string detail;
+    bool absent = false;
+    err.clear();
+    const auto note = [&](const std::string& what) { err += (err.empty() ? "" : "; ") + what; };
+    if (bbs_store_state(default_bbs_dir(), detail) != StoreState::Ready) note(detail);
+    if (!dottalk::identity::identity_catalog_ready(dottalk::identity::default_identity_dir(), absent, detail)) note(detail);
+    return err.empty();
+}
+
+bool init_store(std::vector<std::string>& made, std::string& err) {
+    std::string detail;
+    bool absent = false;
+    // Look at both before writing either, so half a loss is never topped up with new tables.
+    const StoreState boards = bbs_store_state(default_bbs_dir(), detail);
+    if (boards == StoreState::Partial) { err = detail + ". Restore from a backup; nothing was changed"; return false; }
+    const bool members = dottalk::identity::identity_catalog_ready(dottalk::identity::default_identity_dir(), absent, detail);
+    if (!members && !absent) { err = detail + ". Restore from a backup; nothing was changed"; return false; }
+    if (!members) {
+        if (!dottalk::identity::init_identity_store(err)) return false;
+        made.push_back("a starter member list with no passwords in " + dottalk::identity::default_identity_dir());
+    }
+    if (boards == StoreState::Absent) {
+        if (!ensure_bbs_tables(default_bbs_dir(), err)) return false;
+        made.push_back("empty BBS tables in " + default_bbs_dir());
+    }
+    return true;
+}
+
 bool serve(std::uint16_t port, const std::string& model, std::string& err) {
+    if (!store_ready(err)) {
+        err = "REFUSED TO START: " + err + ". Restore the files from a backup. "
+              "Only for a new BBS: BBS INIT, or dottalk_bbsd --init-store";
+        return false;
+    }
     NetInit net;
 #if defined(_WIN32)
     if (!net.ok) { err = "WSAStartup failed"; return false; }

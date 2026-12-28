@@ -19,8 +19,18 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace dottalk::bbs {
+
+// True when the three BBS tables and the member list are on disk and the list loads. Else false,
+// and why names what is missing. serve() refuses to start without it.
+bool store_ready(std::string& why);
+
+// The explicit creation of a new store: BBS INIT and dottalk_bbsd --init-store. Creates the BBS
+// tables and the starter member list, each only where none of its files exist; made says what.
+// Refuses, and changes nothing, when either is there in part.
+bool init_store(std::vector<std::string>& made, std::string& err);
 
 // Blocking, single-threaded server. Binds 127.0.0.1:<port>, serves authenticated connections,
 // bridges CHAT to the local Ollama at 127.0.0.1:11434 using <model>. Returns when a shutdown is
