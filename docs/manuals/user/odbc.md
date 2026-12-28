@@ -401,6 +401,11 @@ finishes it the next time the table is opened.
   that table are refused `40001`. Details and measurements: the SQLsel user
   manual, section 9a. `DOTTALK_ROW_WRITE_LOCKS=0` restores the older rule: the
   second writer is refused `40001` while the first holds the table.
+- **Use 0.3.15 or later when two programs write to one table.** From 0.3.9 to
+  0.3.14, an UPDATE or DELETE could undo a change that another program saved at
+  the same moment, and a CNX index could lose the other program's entries. Both
+  programs were told that they had succeeded. Update every program that writes to
+  the table; if it has a CNX index, run `REBUILD` on it once in DotTalk++.
 - A reader can read a table that a writer is still staging (it sees the
   committed rows only). Once the writer starts its commit, a reader is
   refused `40001` for that moment rather than shown half a commit.
