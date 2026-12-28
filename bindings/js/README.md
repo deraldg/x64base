@@ -17,7 +17,10 @@ web page in `gui/web` is its first user (AIF-201, DQ-0318).
   text. The connection stays usable. After a lost connection, `connected` is false.
 - `N(n,0)` is a BigInt, other `N` and `F` are exact text, a date is `'2026-12-25'`, a
   date with time is a `Date`, binary is a `Buffer`, and NULL is `null`.
-- Reads only so far: no transactions and no CANCEL call. The frames for both are encoded.
+- `query(sql, { signal })` takes an AbortSignal. Aborting it stops the running statement:
+  the query rejects with `ServerError` 57014 and the connection stays usable. A stop can
+  take a moment, because the server looks for it between steps of its work.
+- Reads only so far: no transactions. Their frames are encoded.
 - The server has no encryption, so use it on this computer only. Read the token from its
   file and never put it on a command line.
 

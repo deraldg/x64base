@@ -16,7 +16,7 @@ const count = (n) => n.toLocaleString('en-US');
 /**
  * `data` is what lib/app.js reads. `total` null means there are more rows than these.
  * With several lists on a page, only the `current` one speaks in the status bar and to
- * the menu's Copy row. Children go under the last row.
+ * the menu's Copy row. A null in a row shows as NULL. Children go under the last row.
  */
 export function Rows({ id = 'rows', label, data, selected, onSelect, current = true, busy = false, empty, children }) {
   const { columns, rows, total, limit } = data;
@@ -46,12 +46,12 @@ export function Rows({ id = 'rows', label, data, selected, onSelect, current = t
          aria-activedescendant={selected < 0 || !rows.length ? undefined : `${id}-${selected}`} onKeyDown={onKeyDown}>
       <table role="presentation">
         <thead role="rowgroup">
-          <tr role="row">{columns.map((c) => <th key={c.name} role="columnheader" className={c.right ? 'right' : undefined} title={c.help || undefined}>{c.caption}</th>)}</tr>
+          <tr role="row">{columns.map((c, i) => <th key={i} role="columnheader" className={c.right ? 'right' : undefined} title={c.help || undefined}>{c.caption}</th>)}</tr>
         </thead>
         <tbody role="rowgroup" ref={body}>
           {rows.map((row, r) => (
             <tr key={r} id={`${id}-${r}`} role="row" aria-selected={r === selected} onClick={() => onSelect(r)}>
-              {row.map((text, c) => <td key={c} role="gridcell" className={columns[c].right ? 'right' : undefined} title={text.length > 48 ? text : undefined}>{text}</td>)}
+              {row.map((text, c) => <td key={c} role="gridcell" className={columns[c].right ? 'right' : undefined} title={text?.length > 48 ? text : undefined}>{text ?? <span className="null">NULL</span>}</td>)}
             </tr>
           ))}
         </tbody>

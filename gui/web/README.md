@@ -1,8 +1,8 @@
 # A house app in the browser
 
 A Next.js page that draws an app's menu from its menu table and its designed screens from
-their table, and opens any table of its database, read-only (AIF-201, DQ-0318; owner
-2026-12-25 PT). It is a second renderer of
+their table, opens any table of its database, and runs a query you type, all read-only (AIF-201, DQ-0318; owner
+2026-12-25 PT; the SQL page AIF-215, owner 2026-12-28 PT). It is a second renderer of
 the rows the desktop apps read, beside the wx one in `gui/uidef`. It is not part of
 x64base.com.
 
@@ -28,7 +28,7 @@ browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
 - The login is the Next.js server's. The token stays in that process.
 - It listens on 127.0.0.1 and refuses a request that names another host. There is no
   login for the reader: whoever can use this computer can read what the member can read.
-- One connection serves all readers, asked for as read-only, closed after five quiet
+- One connection serves all readers, and a second one the SQL page. Both are asked for as read-only, closed after five quiet
   minutes and made again when needed.
 - Captions, formats, alignment and hidden fields come from the database's display
   catalog, as in the desktop app. `lib/picture.js` is a port of `include/cli/picture.hpp`,
@@ -44,12 +44,46 @@ browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
   the app's first screen, and `/tables` lists the tables.
 - A page reads 200 rows, then 1,000, then 5,000, the most the desktop grid reads too.
 
+## The SQL page
+
+`/sql`, linked beside the app's name. Type a `SELECT`, press Run or Ctrl+Enter; Stop ends
+a query that is running. The list beside the box shows every table and, under its `+`, the
+fields; a click puts the name in the box.
+
+- 200 rows, then 1,000 and 5,000 on request. Each step runs the query again.
+- Columns carry field names, because a query has to use them. NULL shows as a gray
+  `NULL`, and so does a blank date, number or logical.
+- What the database refuses is shown in its own words, with the query kept.
+- The page has its own connection, so a slow query does not hold up the screens. Two
+  browser tabs take turns on it.
+- A query is sent by POST, from this page only: another web site's is refused. The text is
+  in no address and no log. The browser remembers the last one, on this computer.
+- Nothing here inspects the query. The connection is read-only, the login holds
+  `data.sql.read` only, and `member_limits` in the SQL server's `sqld.json` says how much
+  time and memory one query may use (contract S, 9l).
+
+It needs a login of its own, once. The owner, in the CLI:
+
+    USER LOGIN member.derald
+    USER ADD member.ai.sqlpage AI
+    USER GRANT data.sql.read TO member.ai.sqlpage HOURS 0
+    USER TOKEN member.ai.sqlpage
+    USER SAVE
+
+Then in `dottalkpp/data/sqld.json`, beside `"limits"`, and restart the SQL server:
+
+    "member_limits": { "member.ai.sqlpage": { "statement_timeout_s": 10, "memory_mb": 1024 } },
+
+The launcher finds the token file by itself. By hand, set `UIDEF_WEB_SQL_MEMBER` and
+`UIDEF_WEB_SQL_TOKEN_FILE` as well. Without them there is no SQL link, and `/sql` says why.
+
 ## Not here yet
 
 Editing, forms that show one record in boxes (the FoxPro form), a list with a Filter of
-its own, and more than 5,000 rows.
+its own, and more than 5,000 rows. On the SQL page: saved queries, charts, export, `WITH`,
+and a comment before `SELECT` (the server refuses the last two).
 
 Tests: `node --test`. With `SQLD_TEST_HOST` and `X64BASE_SQLD` naming those two built
-programs, it also starts a server and the built page and reads every Cascade screen
-and table.
+programs, it also starts a server and the built page reads every Cascade screen
+and table, and runs, refuses, stops and limits queries on the SQL page.
 On Windows: `tools/checks/pr/Check-WEBPAGE-Windows.ps1`.

@@ -21,9 +21,17 @@ const from = (section, ...picks) => {
 const LOGIN = [from(1, 0), from(1, 1, 2)];              // WELCOME; AUTH_OK, READY
 const FIRST = from(2, 0, 1, 2, 3), SECOND = from(2, 4, 5, 6, 7, 8);
 const READY = from(1, 2);
+const text = (s) => { const b = Buffer.from(s), n = Buffer.alloc(4); n.writeUInt32BE(b.length); return Buffer.concat([n, b]); };
+/** An ERROR frame about statement 1, then READY. */
+function refusal(state, message) {
+  const body = Buffer.concat([Buffer.of(0, 0, 0, 1), Buffer.from(state), Buffer.alloc(4), text(message), text('')]);
+  const size = Buffer.alloc(4);
+  size.writeUInt32BE(body.length + 4);
+  return Buffer.concat([Buffer.from('e'), size, body, READY]);
+}
 
 /** Answers the nth message with the nth reply, then, with `hangUp`, closes. Keeps what it was sent. */
-async function scripted(t, replies, { hangUp = false } = {}) {
+async function scripted(t, replies, { hangUp = false, onCancel } = {}) {
   const got = [], sockets = [];
   const server = net.createServer((socket) => {
     let held = Buffer.alloc(0), preamble = false, next = 0;
@@ -34,8 +42,10 @@ async function scripted(t, replies, { hangUp = false } = {}) {
       if (!preamble && held.length >= 8) { preamble = true; held = held.subarray(8); }
       while (preamble && held.length >= 5 && held.length >= 1 + held.readUInt32BE(1)) {
         const size = 1 + held.readUInt32BE(1);
-        got.push(Buffer.from(held.subarray(0, size)));
+        const message = Buffer.from(held.subarray(0, size));
         held = held.subarray(size);
+        if (onCancel && message[0] === 'K'.charCodeAt(0)) { socket.end(); onCancel(message, sockets[0]); continue; }
+        got.push(message);
         if (next < replies.length) socket.write(replies[next++]);
         if (next === replies.length && hangUp) socket.end();
       }
@@ -103,4 +113,32 @@ test('a server that goes away or falls silent ends the wait', async (t) => {
 test('something that is not an XWP server is refused', async (t) => {
   const { to } = await scripted(t, [Buffer.from('HTTP/1.1 400 Bad Request\r\n\r\n')]);
   await assert.rejects(connect(to), ProtocolError);
+});
+
+test('aborting stops the statement, asks again until it is heard, and leaves the connection usable', async (t) => {
+  const keys = [];
+  const { to } = await scripted(t, [...LOGIN, Buffer.alloc(0), FIRST, SECOND], {
+    onCancel: (message, session) => { keys.push(message); if (keys.length === 2) session.write(refusal('57014', 'canceling statement due to user request')); },   // the first came too early
+  });
+  const db = await connect(to);
+  const stop = new AbortController();
+  const slow = db.query('SELECT slow', { signal: stop.signal }), next = db.query('SELECT * FROM T_DEMO');
+  setTimeout(() => stop.abort(), 20);
+  await assert.rejects(slow, (e) => e instanceof ServerError && e.state === '57014');
+  assert.deepEqual(keys, Array(2).fill(encode.cancel(db.welcome.sessionId, db.welcome.cancelKey)));
+  assert.equal((await next).rows.length, 3);
+  assert.ok(db.connected);
+  await db.close();
+});
+
+test('an abort before its turn sends nothing, and one between batches closes the statement', async (t) => {
+  // This server hears the CANCEL only once the first batch is on its way.
+  const { to, got } = await scripted(t, [...LOGIN, Buffer.alloc(0), READY], { onCancel: (_, session) => session.write(FIRST) });
+  const db = await connect(to);
+  await assert.rejects(db.query('SELECT 1', { signal: AbortSignal.abort() }), (e) => e.state === '57014');
+  assert.equal(got.length, 2);
+  await assert.rejects(db.query('SELECT * FROM T_DEMO', { signal: AbortSignal.timeout(20) }), (e) => e.state === '57014');
+  assert.deepEqual(got.slice(2), [encode.query(1, 'SELECT * FROM T_DEMO'), encode.close(1)]);
+  assert.ok(db.connected);
+  await db.close();
 });

@@ -6,7 +6,7 @@
 // lane: AIF-196
 // owner: member.derald
 // status: experimental
-// invoked_by: tools/jdbc/compare/jdbc_compare.py (REGRESSION RUN JDBC_COMPARE); the JDBC driver's write tests
+// invoked_by: tools/jdbc/compare/jdbc_compare.py (REGRESSION RUN JDBC_COMPARE); the JDBC driver's write tests; gui/web/test/live.test.js
 //
 //   sqld_test_host [--write] <x64base_sqld> <scratch folder> <name>=<table folder> [...]
 //   sqld_test_host --self-test <x64base_sqld>
@@ -19,6 +19,7 @@
 //
 //   token          member.ai.sqldtest: data.sql.read, and data.sql.write with --write
 //   token.reader   member.ai.sqldreader, with --write only: data.sql.read, so a write is 42501
+//   token.limited  member.ai.sqldlimited: data.sql.read, held by member_limits to 2 seconds and 512 MB
 //
 // Without --write the folders are served as they are, read-only. With --write the
 // server never sees them: each is copied to <scratch folder>/db/<name>/dbf and the copy
@@ -56,6 +57,7 @@ namespace fs = std::filesystem;
 namespace {
 constexpr const char* kMember = "member.ai.sqldtest";
 constexpr const char* kReader = "member.ai.sqldreader";
+constexpr const char* kLimited = "member.ai.sqldlimited";
 
 std::string js(const fs::path& p) { return "\"" + fs::absolute(p).generic_string() + "\""; }
 
@@ -98,7 +100,8 @@ public:
         {
             std::ofstream out(config);
             out << "{\n  \"listen\": { \"host\": \"127.0.0.1\", \"port\": " << port << " },\n"
-                << "  \"limits\": { \"max_connections\": 8, \"idle_timeout_s\": 600, \"statement_timeout_s\": 120 },\n  \"databases\": {";
+                << "  \"limits\": { \"max_connections\": 8, \"idle_timeout_s\": 600, \"statement_timeout_s\": 120 },\n"
+                << "  \"member_limits\": { \"" << kLimited << "\": { \"statement_timeout_s\": 2, \"memory_mb\": 512 } },\n  \"databases\": {";
             const char* comma = " ";
             for (const auto& [name, folder] : served) {
                 out << comma << "\"" << name << "\": { \"path\": " << js(folder);
@@ -168,6 +171,7 @@ private:
         };
         member(kMember, "token", write);
         if (write) member(kReader, "token.reader", false);
+        member(kLimited, "token.limited", false);
         logout();
     }
 };

@@ -37,7 +37,7 @@ ODBC tag in passing.
 | --- | --- | --- |
 | Export | `tools/backup_tools/github_export.py` | Every PR of `deraldg/x64base` and `deraldg/dottalkpp` with issue comments, reviews and review comments; every release with notes, `assets.json` (sha256 per file) and the files; `shipped.json`. PR detail is re-fetched only when `updated_at` changes; release files download once into the cache. |
 | BBS index | `tools/backup_tools/shipped_bbs_index.py` | One thread per merged PR or published release on `board.notice`, subject `SHIPPED <repo> PR <n>: <title>` or `SHIPPED <repo> REL <tag>: <name>`. The subject prefix is the key: it reads `SYSTHREAD.dbf` and never posts an item twice. After posting it re-reads the store and fails unless every item landed. |
-| Nightly wiring | `tools/backup_tools/grimwood_backup.ps1`, step 3b | Runs the export into `github.zip`, writes the feed copy, then posts new SHIPPED threads. It runs before `data.zip`, so the night's posts are inside that night's `data.zip`. `-SkipGitHub`, `-SkipShippedBbs`, `-Python` switches. |
+| Nightly wiring | `tools/backup_tools/grimwood_backup.ps1`, step 4b | Runs the export into `github.zip`, writes the feed copy, then posts new SHIPPED threads. `data.zip` is made first since 2026-12-28, so the night's posts are inside the next night's `data.zip`. `-SkipGitHub`, `-SkipShippedBbs`, `-Python` switches. |
 | Feed | `labtalk/registries/portal_feeds.yaml`, `feed.github.shipped` | Output `docs/reports/daily/shipped/shipped_latest.json` and `.md` (gitignored, regenerated nightly). |
 
 Cache: `<LocalRoot>\github_cache` (default `D:\backups\grimwood\github_cache`).

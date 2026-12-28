@@ -62,6 +62,7 @@ section 6.1, sub-ruling S-f as amended). Keys:
 | --- | --- |
 | `listen` | `host` and `port`; default `127.0.0.1` and `8766` |
 | `limits` | `max_connections` (16), `statement_timeout_s` (300), `idle_timeout_s` (1800), `max_batch_rows` (5000) |
+| `member_limits` | member key -> `statement_timeout_s`, `memory_mb` or both, lower than the server's; a member with `memory_mb` may only read (contract S, 9l) |
 | `databases` | key -> folder that holds the tables; or an object with `path`, `access`, `lmdb` |
 | `access` | `read_only` (default) or `read_write`; a database object may override it |
 | `data_root` | required: the DATA folder whose `metadata/identity` catalog members log in against |

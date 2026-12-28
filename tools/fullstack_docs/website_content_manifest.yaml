@@ -25,6 +25,7 @@ publication_check:
     - {id: function_catalog, mode: hard, proves: "website function catalog matches current source"}
     - {id: error_codes, mode: hard, proves: "website error-code rows match current source"}
     - {id: locales, mode: hard, proves: "website locale table matches current source"}
+    - {id: generated_pages, mode: hard, proves: "the regression list, capability file, Vocabulary Index, STEM pages and xBase family page are what their generators write from current source"}
     - {id: section_inventory, mode: hard, proves: "every published page and H2/H3 section classified static|dynamic x manual|automatic|ai, anchors live, section matrix current"}
 # Maintainer-only previews: on disk, never published, never classified.
 # Owner ruling 2026-12-04 (OI-040). The site clone also excludes them.
@@ -125,6 +126,28 @@ staged_downloads:
     source: "src/cli/shell_commands.cpp; @dottalk.usage; docs/manuals/assets/diagrams/templates/command_reference_harvest_v1.svg.in"
     stale_trigger: "a command is registered or removed, or a usage contract is added"
     shown_on: "docs/dottalk/command-catalog; docs/dottalk/command-families; manual Figure DEV-05.1 (DIAG-CMDAUTH-004)"
+# Outputs an engine-tree generator writes INSIDE a hand-written page or into the
+# site's data folder, so no page class below describes them. Added 2026-12-28
+# (AIF-214): each generator existed and nothing ran it. The list of generators is
+# GENERATORS in tools/fullstack_docs/site_generated_pages.py; a test holds the
+# two together. Paths are from the site root. Never edit these by hand.
+generated_parts:
+  - path: content/docs/engine/regression-and-proof-testing.mdx
+    part: "the block between the regression_index.py markers"
+    update_by: fullstack
+    run_stage: "run_fullstack_docs.py catalogs"
+    generator: tools/reports/regression_index.py --write-mdx
+    check: {id: generated_pages, mode: hard, command: "tools/fullstack_docs/site_generated_pages.py check --only regression-list"}
+    source: src/cli/cmd_regression.cpp
+    stale_trigger: "a regression spec is added, removed or redescribed (a new commit alone is not drift)"
+  - path: scripts/engine-capabilities-v1.json
+    part: "whole file"
+    update_by: fullstack
+    run_stage: "run_fullstack_docs.py catalogs"
+    generator: tools/reports/engine_capabilities.py --out
+    check: {id: generated_pages, mode: hard, command: "tools/fullstack_docs/site_generated_pages.py check --only capabilities"}
+    source: src/cli/cmd_regression.cpp
+    stale_trigger: "a regression spec is added, removed or redescribed"
 classes:
   generated:
     direction: S-impl
@@ -331,6 +354,8 @@ classes:
       - docs/engine/dbf-flavors-and-indexes
       - docs/engine/indexing-rules
       - docs/engine/pinocchio-benchmarks   # moved from reported 2026-12-11 (Derald: scorecard is maintained; re-checked every full-stack push via site freshness contract pinocchio-scorecard-review)
+      # The prose is maintained; the spec list inside it is a generated block,
+      # declared under generated_parts (2026-12-28).
       - docs/engine/regression-and-proof-testing
       - docs/engine/runtime-footprint
       - docs/engine/xbase-ecosystem-context

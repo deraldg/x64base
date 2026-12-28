@@ -285,14 +285,14 @@ picks a subset; the order is fixed.
 | 4 | specs | creates the fixture slots first (below), then one `./datarun.ps1 -CommandLines 'REGRESSION RUN <SPEC>'` per spec (`--specs`, default the index and DTSCHEMA set of 14) | staged Release exe, spec scripts | `<SPEC>.txt` per spec | every spec reports `PASS` |
 | 5 | mdo | `tools/manualgen/assemble_manual.py --out-dir <stage>/assembled` | manifest, chapters, harvest | assembled manual and its report | assembler exit 0 (a dry assembly; the build stage renders) |
 | 6 | build | twice, internal and `--public`: `assemble_manual.py --out-dir <out>`; `pwsh -File tools/manualgen/render_manual_formats.ps1 -AssembledDir <out>` (pandoc HTML, figure print check, Chromium PDF); then `tools/manualgen/check_manual_drift.py --manual <internal md>` | `--build-out` OUTSIDE any repo (refused inside the worktree); optional `--site-manifest` | `<build-out>/{internal,public}_<sha>/` with md, html, pdf, `assembly_report_v1.json`, `figure_check_v1.json`; result.json carries counts, PDF pages and sha256 per artifact, and the deltas against the site | both builds exit 0 and the drift gate passes |
-| 7 | glossary | `tools/passes/glossary_audit.py --root .` (and `--json`) -- report mode; `--push --site` is the Phase 7b form. With `--site-root`, also `glossary_sync.py check` of the site worktree's `content/docs/dev/coined-vocabulary-index.mdx` (added 2026-12-13: run 2's site index had drifted and nothing said so) | both glossaries; the site index | `glossary_audit.{txt,json}`, `glossary_site_check.txt` | exit 0 (OK) or 3 (REVIEW); exit 4 stops; a drifted site index stops (re-emit with `glossary_sync.py emit`) |
+| 7 | glossary | `tools/passes/glossary_audit.py --root .` (and `--json`) -- report mode; `--push --site` is the Phase 7b form. With `--site-root`, also `glossary_sync.py check` of the site worktree's `content/docs/dev/coined-vocabulary-index.mdx` (added 2026-12-13: run 2's site index had drifted and nothing said so) | both glossaries; the site index | `glossary_audit.{txt,json}`, `glossary_site_check.txt` | exit 0 (OK) or 3 (REVIEW); exit 4 stops; since 2026-12-28 a drifted site index is re-emitted and checked again, and stops only if it still differs |
 | 8 | site | `tools/fullstack_docs/website_trace_check.py --site-root <site worktree>`; `tools/fullstack_docs/ecoschema_map.py --out <site worktree>/public/eco/index.html`; EVERY `node scripts/derive-*-authority.mjs --engine <wt>` (run 3; run 2 ran eco and section-matrix only); the DRIFT GATE: `ecoschema_map.py --check`, `node scripts/derive-eco-authority.mjs --check`, `tools/staging/check_site_artifacts.py` with `X64BASE_SITE_TREE=<site worktree>`; `npm run build` | `--site-root`: a git WORKTREE of x64base-site, never the shared checkout | `website_trace.{txt,json}`, `ecoschema_map.txt`, `derive_<name>.txt` per authority, `eco_page_check.txt`, `derive_eco_check.txt`, `site_artifacts_check.txt`, `site_build.txt` | every derive exits 0, the drift gate finds no fact that differs from the engine (a stale provenance stamp alone is advisory), and the build exits 0; UNMATCHED entries are listed, not failed. check:freshness inside the build then names every sentence that must restate a re-derived number |
 | 9 | demo | copies the Cascade bundle (seven areas' LMDB envs only), help, BBS and identity to `--demo-out`, lays it out as `bin/` + `data/` (the engine takes its data root from the nearest `data/` above the EXE), runs the reviewer card as one script, checks each expected line; ODBC part read only via `sqlcmd` | `--demo-source` (the data root the card ran on) | `demo_out.txt`, `odbc_out.txt` | every expected line found; growing counts (members, threads) checked as at least the card's |
 | 1b | metacollect | (run 4) when the cache lacks `DOTTALK_BUILD_METACOLLECT=ON`, `cmake --preset pro-md -DDOTTALK_BUILD_METACOLLECT=ON`; `cmake --build build --target metacollect --config Release`; `tools/coordination/program_freshness_check.py --root .` | sources of the dt_meta TUs | `configure.txt`, `build_metacollect.txt`, `program_freshness.txt` | the freshness tool prints `PASS metacollect` |
 | 3b | promote | (run 4) E5 on the canonical harvest; if behind, the engine's own export `dottalkpp/data/scripts/metadata/HELP_META_HARVEST_EXPORT_v1.ps1` (writes the v1 manifest; `export_help_meta_harvest.py` writes v0 and the planner refuses v1-over-v0), `build_help_meta_harvest_promotion_plan.py --candidate <that export run> --canonical docs/manuals/developer/manualgen/harvested`, then `apply_help_meta_harvest_promotion.py apply --authorization-envelope <--promote-authorization>`; E5 again | the stage-3 harvest | `e5_before.txt`, `plan/`, `apply_record.json`, `e5_after.txt` | E5 N/N. With no envelope the stage stops `AWAITING_OWNER` and names the plan |
-| 7b | catalogs | (run 4) `command_catalog_sync.py check` / `fn-check` on the site worktree's two catalog pages; on drift `emit` / `fn-emit`, then check again | engine tree, site worktree | `*_check_before.txt`, `*_emit.txt`, `*_check_after.txt` | both checks exit 0; commit the rewritten pages in the site worktree |
+| 7b | catalogs | (run 4) `command_catalog_sync.py check` / `fn-check` on the site worktree's two catalog pages; on drift `emit` / `fn-emit`, then check again | engine tree, site worktree | `*_check_before.txt`, `*_emit.txt`, `*_check_after.txt`, `generated_pages.txt` | both checks exit 0, and `site_generated_pages.py write` (2026-12-28) leaves every other generated page current; commit the rewritten pages in the site worktree |
 | 7c | ddict | (run 4) `cmake --build build --target ddict_export`; `tools/datadict/catalog/ddict_feed.py build ... --out docs/maintenance/reviews/ddict-feed-<run-id>`, then `check`; rewrites `labtalk/registries/current_ddict_feed.json` | `dottalkpp/data/datadict` | `ddict_build.txt`, `ddict_check.txt` | `docpush_preflight.check_ddict_feed` reads READY |
-| 10 | matrix | (run 4, last) `tools/fullstack_docs/website_matrix_check.py --root . --site-root <site worktree>` | engine tree, site worktree | `matrix.txt` | exit 0; any hard FAIL label fails the run |
+| 10 | matrix | (run 4, last) `tools/fullstack_docs/website_matrix_check.py --root . --site-root <site worktree>` | engine tree, site worktree | `matrix.txt`, `stale_sections.txt` (2026-12-28: `build_website_section_matrix.py --stale-report` over `--base..HEAD`, a reading list, never a fail) | exit 0; any hard FAIL label fails the run |
 
 Run 4 also: every cmake (stages 1, 1b, 7c) first waits up to `--wait-builds-seconds`
 (600) while an MSBuild/cl/link/lib/cmake/ninja process runs on the host, and retries
@@ -308,6 +308,15 @@ The `build` stage first redraws the manual's command-reference figure
 calculated from source, and `catalogs` does the same for the site's copy. Both
 are declared under `staged_downloads:` in `website_content_manifest.yaml`.
 /AI/ (`tools/reports/stage_public.py`) stays a manual step before stage 8.
+
+Also 2026-12-28 (AIF-214): `catalogs` now runs the generators nothing used to
+run, through `tools/fullstack_docs/site_generated_pages.py write --site-root
+<site worktree>`: the regression list, the engine capability file, the
+Vocabulary Index, the STEM pages and the xBase family page. The matrix has the
+matching hard gate `generated_pages`. When the xBase family source changed, also
+run `npm run generate:diagrams` in the site worktree. Tested on copies of the
+site; no full-stack run has used it yet.
+
 Publishing is never a stage.
 
 ### What this run improved
@@ -1826,7 +1835,8 @@ glossary the index tool cannot fully parse, or a public index that has drifted.
 REVIEW findings do not stop it; carry them to the run's closeout, or fix them in
 the glossary now.
 
-When the glossary is settled, re-emit the index, then re-check:
+When the glossary is settled, re-emit the index, then re-check (a full-stack run
+does this itself since 2026-12-28; by hand it is):
 
     & $py12 .\tools\fullstack_docs\glossary_sync.py emit --source-root . `
         --out (Join-Path $site 'content\docs\dev\coined-vocabulary-index.mdx')
@@ -1854,9 +1864,12 @@ section 16.
 Manual and website are CONSUMERS. Reuse the 9-gate
 `DOCUMENTATION_TO_X64BASE_COM_ASCENT_V1.md`. The website step is now a LINK.
 
-    $py12 tools\reports\regression_index.py `
-        --write-mdx D:\dev\x64base-site\content\docs\engine\regression-and-proof-testing.mdx `
-        --sha (git rev-parse HEAD)
+The regression list and the other generated pages are written by the `catalogs`
+stage. Outside a run, one command does them all (2026-12-28):
+
+    cd D:\code\ccode
+    $py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
+    & $py12 .\tools\fullstack_docs\site_generated_pages.py write --site-root D:\dev\x64base-site
 
 ---
 

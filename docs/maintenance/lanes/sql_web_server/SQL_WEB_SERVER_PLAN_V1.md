@@ -1,6 +1,8 @@
 # SQL over the web -- plan, V1
 
-- Status: PLAN, review-needed. Nothing is built. Choices W-a..W-d wait for the owner.
+- Status: step 1 approved by the owner 2026-12-28 PT with W-a..W-d as recommended, and
+  built (`gui/web/README.md`, "The SQL page"). Steps 2 and 3 have no go. The text below is
+  the plan as approved.
 - Lane: AIF-215 (`sql_web_server`, `project.x64base.gui`). Written 2026-12-28 PT by
   `member.ai.claude.chan_014MvuW4nTRJxA7dx3ivhXNm`, against development `2d7c5390f`.
 - Owner, project chat 2026-12-28 PT: "how can we set up a sql webserver?", then

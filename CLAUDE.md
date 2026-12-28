@@ -237,6 +237,20 @@ a worked example: `docs/ai-friendly/AI_SESSION_CLOSEOUT_CONTRACT_V1.md`.
 `Deleted: 1, Failed: 0` while leaving the TBJ1 journal beside the table it had
 just removed -- nobody was looking for it.
 
+## Never link to live data (after the loss of 2026-12-27)
+
+**Never make a junction or symbolic link from a scratch folder to live data**, not
+even for one test, and never ask another agent to. Live data is this clone, above all
+`dottalkpp\data`, and also `D:\dev`, `C:\x64base`, `D:\backups` and the BBS folders.
+On 2026-12-27 a cleaner emptied `%TEMP%`, went through a link a test had left there,
+and deleted 23,780 live files.
+
+- A test that needs a data folder gets its own, empty or copied:
+  `tools/checks/scratch_data.py make --name <task> [--with dbf]`. It sits beside the
+  clone, not in `%TEMP%`. Remove it with `scratch_data.py remove <folder>`.
+- `tools/staging/check_scratch_links.py` refuses new script lines that make a link;
+  `PASS.LIVELINKS` looks every day for links made by hand.
+
 ## Clean up after yourself (owner ruling 2026-12-17 PT; adds to the housekeeping rules)
 
 Owner: "housekeeping would imply cleaning up after yourself", and "it doesn't

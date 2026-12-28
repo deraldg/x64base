@@ -891,6 +891,16 @@ def main() -> int:
                   "change introduces are checked.", file=sys.stderr)
             exit_code = 2
 
+        # LINKS TO LIVE DATA -- hard, ADDED LINES ONLY. A cleaner followed a link a
+        # test had left in %TEMP% and deleted 23,780 live files (2026-12-27).
+        rc = _run_portal_check(
+            "tools/staging/check_scratch_links.py",
+            ["--range", args.range_spec] if args.range_spec else [], (0, 2))
+        if rc == 2:
+            print("\n  BLOCKED -- a script would make a link (lines above). "
+                  "CLAUDE.md, \"Never link to live data\".", file=sys.stderr)
+            exit_code = 2
+
         # 2b. VERSION COHERENCE -- hard. The product version is declared by
         # `project(DotTalkpp VERSION x)` and was ALSO hand-typed in five other
         # places, one of which had already drifted ("0.6-dev" against the

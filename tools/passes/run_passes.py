@@ -393,6 +393,14 @@ def newest_log_status(pattern: str, regex: str) -> tuple[str | None, str | None,
     return (m.group(1) if m else None), logs[-1], errs
 
 
+def still_writing(path: str, now: dt.datetime, minutes: int = 45) -> bool:
+    """A log touched this recently belongs to a run that is still going."""
+    try:
+        return now.timestamp() - os.path.getmtime(path) < minutes * 60
+    except OSError:
+        return False
+
+
 WATCH_SEEN: dict = {}       # what the last PASS.WATCH queried; mirror_task_runs() records it
 
 
@@ -443,8 +451,13 @@ def check_watch(now: dt.datetime, tasks: list[dict] | None = None, watch: list[d
             bad = True
         if w.get("LOG_GLOB"):
             status, path, errs = log_reader(w["LOG_GLOB"], w["LOG_REGEX"])
-            if status is None:
-                add("log", "REVIEW", f"no log with a status line matches {w['LOG_GLOB']}")
+            if status is None and path and still_writing(path, now):
+                pass                             # tonight's run, or its catch-up, is at work
+            elif status is None and path:        # started and never reached its last line
+                add("log", miss_sev, f"newest log {Path(path).name} has no status line: that run was cut off")
+                bad = True
+            elif status is None:
+                add("log", "REVIEW", f"no log matches {w['LOG_GLOB']}")
                 bad = True
             elif status != w["LOG_OK"]:
                 detail = "; ".join(errs[-2:]) if errs else ""
@@ -631,6 +644,13 @@ def _claims():
     return mod
 
 
+def _live_links():
+    spec = importlib.util.spec_from_file_location("live_links", HERE / "live_links.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _bloat():
     spec = importlib.util.spec_from_file_location("bloat_audit", HERE / "bloat_audit.py")
     mod = importlib.util.module_from_spec(spec)
@@ -673,6 +693,7 @@ CHECKS = {
     "PASS.CLAIMS": lambda root, now: _claims().check_claims(root, now),
     "PASS.BLOAT": lambda root, now: _bloat().check_bloat(root, now),
     "PASS.TEMP": lambda root, now: check_temp(root, now),
+    "PASS.LIVELINKS": lambda root, now: _live_links().check(root),
     "PASS.HANDOFFS": lambda root, now: check_handoffs(root, now),
 }
 
@@ -915,7 +936,7 @@ def notify(root: Path, pass_id: str, fresh_fails: list[dict], args, lands: str =
     if email:
         body = (head + "\n\nSeen by tools/passes/run_passes.py on " + host_name()
                 + ". Open findings: python tools/passes/run_passes.py status")
-        out.append(rn.send_email(root, "[x64base alert] " + ascii_only(f"{pass_id} FAIL")[:120],
+        out.append(rn.send_email(root, "[x64base alert] " + ascii_only(one_line(f"{pass_id} FAIL: {fresh_fails[0]['TEXT']}"))[:120],
                                  ascii_only(body), dry_run=args.dry_run))
     ok = any(line.startswith(DELIVERED) for line in out)
     for f in fresh_fails:

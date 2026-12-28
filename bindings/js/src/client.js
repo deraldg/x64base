@@ -11,6 +11,7 @@
 // The JavaScript twin of include/xwp/xwp_client.hpp: one request at a time, each read up
 // to its READY. Calls made while one is running wait their turn, so callers may share a
 // client. It asks for a read-only connection; there is no call for transactions yet.
+// A running query is stopped through its AbortSignal.
 //
 //   const db = await connect({ host: '127.0.0.1', port: 8766, database: 'cascade',
 //                              member: 'member.ai.cascadeapp', token });
@@ -20,6 +21,9 @@ import net from 'node:net';
 import { FrameSplitter, JdbcType, LONG, MAJOR, ProtocolError, ServerError, decode, decodeText, encode } from './frames.js';
 
 const VERSION = '0.1.0';
+const CANCEL_AGAIN_MS = 500;
+
+const stopped = () => new ServerError({ state: '57014', message: 'canceling statement due to user request', detail: '' });
 
 /**
  * Connects and logs in. Rejects with ServerError (state 28000: login refused, 3D000: no
@@ -45,13 +49,14 @@ export class Client {
   /** AUTH_OK: member, display. */
   account = null;
 
-  #socket; #timeoutMs; #splitter = new FrameSplitter();
+  #address; #socket; #timeoutMs; #splitter = new FrameSplitter();
   #frames = []; #waiting = null; #failure = null;
   #turn = Promise.resolve();
   #nextStmt = 1;
 
   constructor(host, port, timeoutMs) {
     this.#timeoutMs = timeoutMs;
+    this.#address = { host, port };
     this.#socket = net.connect({ host, port, noDelay: true });
     this.#socket.on('data', (piece) => {
       try { this.#frames.push(...this.#splitter.push(piece)); } catch (e) { this._drop(e); }
@@ -65,14 +70,19 @@ export class Client {
 
   /**
    * One SELECT. With maxRows, at most that many rows are read and `more` says whether
-   * the server had others.
+   * the server had others. Aborting `signal` stops it: the query rejects with
+   * ServerError 57014 and the connection stays usable.
    * @returns {Promise<{columns: object[], rows: any[][], notices: object[], more: boolean, affected: bigint, commandTag: string}>}
    */
-  query(sql, { maxRows = 0 } = {}) {
-    return this.#inTurn(async () => {
+  query(sql, { maxRows = 0, signal } = {}) {
+    return this.#inTurn(() => this.#stoppable(signal, async () => {
       const id = this.#nextStmt++;
       const result = await this.#ask(encode.query(id, sql, Math.min(maxRows, 5000)));
       while (result.more && (!maxRows || result.rows.length < maxRows)) {
+        if (signal?.aborted) {
+          await this.#ask(encode.close(id));
+          throw stopped();
+        }
         const next = await this.#ask(encode.fetch(id, maxRows && Math.min(maxRows - result.rows.length, 5000)), result.columns);
         for (const row of next.rows) result.rows.push(row);
         result.notices.push(...next.notices);
@@ -80,7 +90,7 @@ export class Client {
       }
       if (result.more) await this.#ask(encode.close(id));
       return result;
-    });
+    }));
   }
 
   /** A catalog question (MetaKind). The answer is shaped like a query's. */
@@ -129,6 +139,43 @@ export class Client {
     this.#failure = why;
     if (!this.#socket.writableEnded) this.#socket.destroy();
     this.#wake();
+  }
+
+  // Runs `work`; when `signal` aborts, asks the server to stop the statement. The server
+  // drops a CANCEL that comes before the statement has begun, so it is asked again until
+  // the answer is here. The turn ends only after the last CANCEL is over, so it can't stop
+  // the next caller's statement.
+  async #stoppable(signal, work) {
+    if (signal?.aborted) throw stopped();
+    if (!signal) return work();
+    let running = true, asking = null, wake = null;
+    const ask = async () => {
+      while (running) {
+        await this.#cancel();
+        if (running) await new Promise((r) => { wake = r; setTimeout(r, CANCEL_AGAIN_MS); });
+      }
+    };
+    const onAbort = () => { asking = ask(); };
+    signal.addEventListener('abort', onAbort, { once: true });
+    try { return await work(); } finally {
+      running = false;
+      signal.removeEventListener('abort', onAbort);
+      wake?.();
+      await asking;
+    }
+  }
+
+  // CANCEL (section 7.9): on a connection of its own, which the server closes without a
+  // reply. When it can't be sent the statement simply runs on, to the server's time limit.
+  #cancel() {
+    return new Promise((done) => {
+      const s = net.connect(this.#address);
+      s.setTimeout(5000, () => s.destroy());
+      s.on('error', () => {});
+      s.on('close', done);
+      s.resume();
+      s.write(Buffer.concat([encode.preamble(), encode.cancel(this.welcome.sessionId, this.welcome.cancelKey)]));
+    });
   }
 
   #inTurn(work) {

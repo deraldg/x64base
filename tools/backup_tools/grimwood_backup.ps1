@@ -56,8 +56,20 @@
     git -C <repo> fetch <bundle> refs/snapshots/ccode/<stamp>:refs/restore/wip
     git -C <repo> restore --source refs/restore/wip -- <path>
 
-  RETENTION per destination: newest 7 runs, plus the newest run of each of the
-  4 most recent ISO weeks before those. Only folders named yyyyMMdd-HHmmss
+  ORDER. data.zip and appstate.zip are made first: they are the only copy of the
+  runtime data, and git history also lives on GitHub. The SHIPPED posts of a night
+  are therefore in the next night's data.zip.
+
+  A CUT-OFF RUN (battery, restart, closed window) leaves no MANIFEST.json, so it is
+  never counted as a backup. The hourly task from register_backup_tasks.ps1 calls
+  this script with -CatchUp, which emails the owner and runs the night again, and
+  ends at once when the night is already whole. A run that ends with errors, and a
+  data.zip much smaller than the last one, are emailed too
+  (tools\notify\alert_owner.py). After a much smaller data.zip nothing is pruned
+  until a run is started with -AcceptSmallerData.
+
+  RETENTION per destination: newest 7 WHOLE runs, plus the newest whole run of each
+  of the 4 most recent ISO weeks before those (backup_runs.psm1). Only folders named yyyyMMdd-HHmmss
   inside a grimwood root are ever pruned. Snapshot refs older than 35 days are
   deleted (refs only; git gc reclaims objects later).
 #>
@@ -79,11 +91,36 @@ param(
     [switch]$SkipGitHub,
     [switch]$SkipShippedBbs,
     [string]$Python = 'python',
-    [string]$BbsMember = 'member.ai.claude.cowork'
+    [string]$BbsMember = 'member.ai.claude.cowork',
+    [switch]$CatchUp,
+    [switch]$AcceptSmallerData,
+    [switch]$NoAlert
 )
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+Import-Module (Join-Path $PSScriptRoot 'backup_runs.psm1') -Force
+
+function Send-Alert([string]$Subject, [string]$Body) {
+    if ($NoAlert) { return 'alert: off (-NoAlert)' }
+    try { return (& $Python (Join-Path $PSScriptRoot '..\notify\alert_owner.py') --subject $Subject --body $Body 2>&1) -join ' ' }
+    catch { return "alert: NOT SENT -- $($_.Exception.Message)" }
+}
+
+# One backup at a time. Windows drops the mutex when its process dies, so a cut-off
+# run leaves nothing behind to clear.
+$mutex = [System.Threading.Mutex]::new($false, 'Global\x64base-grimwood-backup')
+try { $gotIt = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $gotIt = $true }
+if (-not $gotIt) {
+    Write-Host 'another backup is running; nothing done'
+    if ($CatchUp) { exit 0 } else { exit 1 }
+}
+$catchUpNote = ''
+if ($CatchUp) {
+    $due = Test-CatchUpDue (Get-BackupRuns $LocalRoot) (Get-Date)
+    if (-not $due.Due) { Write-Host "catch-up: $($due.Why)"; exit 0 }
+    $catchUpNote = "catch-up: $($due.Why); cut-off runs since then: $($due.Tries)"
+}
 
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $runDir = Join-Path $LocalRoot $stamp
@@ -93,6 +130,7 @@ $logPath = Join-Path $logDir "run_$stamp.log"
 $errors = [System.Collections.Generic.List[string]]::new()
 $warnings = [System.Collections.Generic.List[string]]::new()
 $repoReport = [System.Collections.Generic.List[object]]::new()
+$dataSuspect = ''
 
 function Write-Log([string]$Message) {
     $line = '{0} {1}' -f (Get-Date -Format 'HH:mm:ss'), $Message
@@ -117,7 +155,7 @@ function Invoke-Git([string]$Repo, [string[]]$GitArgs) {
 }
 
 function Invoke-Robocopy([string]$Source, [string]$Dest, [string[]]$Extra) {
-    $null = & robocopy $Source $Dest /E /R:1 /W:1 /NP /NFL /NDL /NJH /NJS @Extra
+    $null = & robocopy $Source $Dest /E /R:1 /W:1 /NP /NFL /NDL /NJH /NJS /XJ @Extra
     if ($LASTEXITCODE -ge 8) { throw "robocopy $Source -> $Dest exited $LASTEXITCODE" }
 }
 
@@ -127,14 +165,17 @@ function Invoke-Robocopy([string]$Source, [string]$Dest, [string[]]$Extra) {
 # long-path safe), then the empty shell goes. Fix 2026-12-14: the staging
 # trees of two failed runs (25-38k files, paths up to 504 characters) could not
 # be pruned from Dropbox or the card, and every later run failed its prune.
+# Links go first, as links: a purge that walks through one empties the folder it
+# points at (dottalkpp\data was lost that way to a cleaner, 2026-12-27).
 function Remove-Tree([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) { return }
+    Remove-LinksUnder $Path
     Get-ChildItem -LiteralPath $Path -Recurse -Force -File -ErrorAction SilentlyContinue |
         Where-Object { $_.IsReadOnly } | ForEach-Object { $_.IsReadOnly = $false }
     $empty = Join-Path ([System.IO.Path]::GetTempPath()) ("x64empty-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $empty | Out-Null
     try {
-        $null = & robocopy $empty $Path /MIR /R:1 /W:1 /NP /NFL /NDL /NJH /NJS
+        $null = & robocopy $empty $Path /MIR /XJ /R:1 /W:1 /NP /NFL /NDL /NJH /NJS
         if ($LASTEXITCODE -ge 8) { throw "robocopy purge of $Path exited $LASTEXITCODE" }
         Remove-Item -LiteralPath $Path -Recurse -Force
     }
@@ -142,12 +183,61 @@ function Remove-Tree([string]$Path) {
 }
 
 function New-ZipFromDirectory([string]$Dir, [string]$ZipPath) {
-    if (Test-Path -LiteralPath $ZipPath) { Remove-Item -LiteralPath $ZipPath -Force }
-    [System.IO.Compression.ZipFile]::CreateFromDirectory($Dir, $ZipPath,
+    # Written under another name and renamed when whole, so a .zip that exists is finished.
+    $part = "$ZipPath.part"
+    Remove-Item -LiteralPath $ZipPath, $part -Force -ErrorAction SilentlyContinue
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($Dir, $part,
         [System.IO.Compression.CompressionLevel]::Optimal, $false)
+    Move-Item -LiteralPath $part -Destination $ZipPath
 }
 
-# --- 1. WIP snapshots and saved stashes ------------------------------------
+if ($catchUpNote) {
+    Write-Log $catchUpNote
+    Write-Log (Send-Alert 'Nightly backup did not finish; running it again now' "$catchUpNote. Log: $logPath")
+}
+
+# --- 0. Links that lead a cleaner to live data ------------------------------
+# A warning, not an error: the backup is most needed on the night this is true.
+try {
+    $links = @(& $Python (Join-Path $PSScriptRoot '..\passes\live_links.py') 2>&1 | ForEach-Object { "$_" })
+    $rc = $LASTEXITCODE
+    $links | ForEach-Object { Write-Log $_ }
+    if ($rc -ne 0) {
+        $warnings.Add("live link check exited $rc") | Out-Null
+        $subject = if ($rc -eq 4) { 'A scratch folder links to live data' } else { 'The live link check could not run' }
+        Write-Log (Send-Alert $subject ($links -join "`n"))
+    }
+}
+catch { Write-Log "WARN: live link check not run: $($_.Exception.Message)"; $warnings.Add('live link check not run') | Out-Null }
+
+# --- 1. Runtime data and app state (first: see ORDER above) ----------------
+Invoke-Step 'data.zip (dottalkpp\data without rebuildable LMDB)' {
+    $stage = Join-Path $runDir '_data'
+    try {
+        Invoke-Robocopy 'D:\code\ccode\dottalkpp\data' $stage @('/XD', 'lmdb', 'tmp', 'lms', 'D:\code\ccode\dottalkpp\data\m365', '*.cdx.d', '*_backups', '*.bak-*', '/XF', '*.lock')
+        New-ZipFromDirectory $stage (Join-Path $runDir 'data.zip')
+    }
+    finally { Remove-Tree $stage }
+    if (-not $AcceptSmallerData) {
+        $script:dataSuspect = Test-DataShrink (Get-BackupRuns $LocalRoot) $stamp (Get-Item -LiteralPath (Join-Path $runDir 'data.zip')).Length
+        if ($script:dataSuspect) { throw "$script:dataSuspect. Old backups are kept; nothing is pruned" }
+    }
+}
+
+Invoke-Step 'appstate.zip (ODBC catalog, BBS logs and state; no secrets)' {
+    $stage = Join-Path $runDir '_appstate'
+    New-Item -ItemType Directory -Force -Path $stage | Out-Null
+    try {
+        if (Test-Path 'C:\ProgramData\x64base') { Invoke-Robocopy 'C:\ProgramData\x64base' (Join-Path $stage 'ProgramData-x64base') @() }
+        if (Test-Path 'D:\code\_bbsd_logs') { Invoke-Robocopy 'D:\code\_bbsd_logs' (Join-Path $stage 'bbsd_logs') @('/XF', 'smtp_cred.xml') }
+        $la = Join-Path $env:LOCALAPPDATA 'x64base'
+        if (Test-Path $la) { Invoke-Robocopy $la (Join-Path $stage 'LocalAppData-x64base') @('/XD', 'tokens', 'moodle', 'canvas', (Join-Path $la 'm365'), '/XF', 'secret.json', '*.token') }
+        New-ZipFromDirectory $stage (Join-Path $runDir 'appstate.zip')
+    }
+    finally { Remove-Tree $stage }
+}
+
+# --- 2. WIP snapshots and saved stashes ------------------------------------
 # Worktrees to snapshot. A worktree shares its repository's object store, so
 # ccode_codex's snapshot lands in the ccode bundle.
 $worktrees = @(
@@ -233,7 +323,7 @@ Invoke-Step 'prune old snapshot refs' {
     }
 }
 
-# --- 2. Git bundles --------------------------------------------------------
+# --- 3. Git bundles --------------------------------------------------------
 foreach ($b in $bundles) {
     Invoke-Step "bundle $($b.Name)" {
         $file = Join-Path $runDir "git-$($b.Name).bundle"
@@ -243,7 +333,7 @@ foreach ($b in $bundles) {
     }
 }
 
-# --- 3. Essential drop (working tree and non-regenerable artifacts) ------------------------
+# --- 4. Essential drop (working tree and non-regenerable artifacts) ------------------------
 if (-not $SkipEssential) {
     Invoke-Step 'essential drop of ccode' {
         $script = Join-Path $PSScriptRoot 'backup_essential_drop.ps1'
@@ -266,12 +356,12 @@ if (-not $SkipEssential) {
     }
 }
 
-# --- 3b. GitHub-only material and the shipped index (AIF-190) -------------
+# --- 4b. GitHub-only material and the shipped index (AIF-190) -------------
 # A bundle keeps code history, not what lives only on GitHub: PR bodies with
 # their gate tables, comments, reviews, release pages and release files. The
 # export goes into github.zip; release files and PR detail are cached under
-# github_cache so a nightly run fetches only what is new. Runs BEFORE data.zip
-# so tonight's SHIPPED posts on the BBS are inside tonight's data.zip.
+# github_cache so a nightly run fetches only what is new. Tonight's SHIPPED
+# posts on the BBS are inside tomorrow's data.zip.
 if (-not $SkipGitHub) {
     Invoke-Step 'github.zip (PRs, reviews, releases and their files)' {
         $stage = Join-Path $runDir '_github'
@@ -297,29 +387,6 @@ if (-not $SkipGitHub) {
     }
 }
 
-# --- 4. Runtime data and app state -----------------------------------------
-Invoke-Step 'data.zip (dottalkpp\data without rebuildable LMDB)' {
-    $stage = Join-Path $runDir '_data'
-    try {
-        Invoke-Robocopy 'D:\code\ccode\dottalkpp\data' $stage @('/XD', 'lmdb', 'tmp', 'lms', 'D:\code\ccode\dottalkpp\data\m365', '*.cdx.d', '*_backups', '*.bak-*', '/XF', '*.lock')
-        New-ZipFromDirectory $stage (Join-Path $runDir 'data.zip')
-    }
-    finally { Remove-Tree $stage }
-}
-
-Invoke-Step 'appstate.zip (ODBC catalog, BBS logs and state; no secrets)' {
-    $stage = Join-Path $runDir '_appstate'
-    New-Item -ItemType Directory -Force -Path $stage | Out-Null
-    try {
-        if (Test-Path 'C:\ProgramData\x64base') { Invoke-Robocopy 'C:\ProgramData\x64base' (Join-Path $stage 'ProgramData-x64base') @() }
-        if (Test-Path 'D:\code\_bbsd_logs') { Invoke-Robocopy 'D:\code\_bbsd_logs' (Join-Path $stage 'bbsd_logs') @('/XF', 'smtp_cred.xml') }
-        $la = Join-Path $env:LOCALAPPDATA 'x64base'
-        if (Test-Path $la) { Invoke-Robocopy $la (Join-Path $stage 'LocalAppData-x64base') @('/XD', 'tokens', 'moodle', 'canvas', (Join-Path $la 'm365'), '/XF', 'secret.json', '*.token') }
-        New-ZipFromDirectory $stage (Join-Path $runDir 'appstate.zip')
-    }
-    finally { Remove-Tree $stage }
-}
-
 # --- 5. Manifest -----------------------------------------------------------
 $artifacts = Get-ChildItem -LiteralPath $runDir -File | ForEach-Object {
     [pscustomobject]@{ name = $_.Name; bytes = $_.Length; sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
@@ -327,27 +394,18 @@ $artifacts = Get-ChildItem -LiteralPath $runDir -File | ForEach-Object {
 $manifest = [pscustomobject]@{
     stamp = $stamp; host = $env:COMPUTERNAME; status = $(if ($errors.Count) { 'PARTIAL' } else { 'OK' })
     artifacts = $artifacts; repos = $repoReport; errors = $errors
+    data_suspect = $dataSuspect
 }
 $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $runDir 'MANIFEST.json') -Encoding UTF8
 Write-Log ("run folder {0}: {1:N1} MB in {2} artifacts" -f $runDir, (($artifacts | Measure-Object bytes -Sum).Sum / 1MB), $artifacts.Count)
 
 # --- 6. Copy off-disk and prune --------------------------------------------
 function Remove-OldRuns([string]$Root) {
-    $runs = @(Get-ChildItem -LiteralPath $Root -Directory -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -match '^\d{8}-\d{6}$' } | Sort-Object Name -Descending)
-    $keep = [System.Collections.Generic.HashSet[string]]::new()
-    $runs | Select-Object -First $KeepDaily | ForEach-Object { [void]$keep.Add($_.Name) }
-    $older = $runs | Select-Object -Skip $KeepDaily
-    $weeks = $older | Group-Object {
-        $d = [datetime]::ParseExact($_.Name.Substring(0, 8), 'yyyyMMdd', $null)
-        '{0}-{1:D2}' -f [System.Globalization.ISOWeek]::GetYear($d), [System.Globalization.ISOWeek]::GetWeekOfYear($d)
-    } | Sort-Object Name -Descending | Select-Object -First $KeepWeekly
-    foreach ($w in $weeks) { [void]$keep.Add(($w.Group | Sort-Object Name -Descending | Select-Object -First 1).Name) }
+    if ($dataSuspect) { Write-Log "  nothing pruned under $Root`: $dataSuspect"; return }
     # One stuck folder (Dropbox holding a handle, a tree exFAT will not let
     # go of) is a WARN for that folder, not a failed step: the rest are still
     # pruned and the night's copy still counts. Fix 2026-12-14.
-    foreach ($r in $runs) {
-        if ($keep.Contains($r.Name)) { continue }
+    foreach ($r in (Select-PrunableRuns (Get-BackupRuns $Root) $KeepDaily $KeepWeekly (Get-Date))) {
         try { Remove-Tree $r.FullName; Write-Log "  pruned $($r.FullName)" }
         catch {
             $w = "prune of $($r.FullName) left in place: $($_.Exception.Message)"
@@ -440,5 +498,9 @@ Invoke-Step 'prune local runs' { Remove-OldRuns $LocalRoot }
 
 $final = if ($errors.Count) { 'PARTIAL' } else { 'OK' }
 Write-Log "DONE status=$final errors=$($errors.Count) warnings=$($warnings.Count) (MANIFEST.json status covers steps before the copies)"
-if ($errors.Count) { exit 1 }
+if ($errors.Count) {
+    $subject = if ($dataSuspect) { 'Backup: the data folder is much smaller than last time' } else { 'Nightly backup finished with errors' }
+    Write-Log (Send-Alert $subject (($errors -join "`n") + "`nLog: $logPath"))
+    exit 1
+}
 exit 0

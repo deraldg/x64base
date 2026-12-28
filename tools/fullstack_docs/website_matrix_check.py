@@ -114,6 +114,22 @@ def commands(root: Path, site_root: Path) -> list[tuple[str, list[str]]]:
             [python, str(tools / "accomplishments.py"), "export", "--check"],
         ),
         (
+            # Every other output an engine-tree generator owns: the regression
+            # list, the capability file, the Vocabulary Index, the STEM pages and
+            # the xBase family page. Their generators existed and nothing ran
+            # them (AIF-214, 2026-12-28); the full-stack run now rewrites them.
+            "generated_pages",
+            [
+                python,
+                str(tools / "site_generated_pages.py"),
+                "check",
+                "--root",
+                str(root),
+                "--site-root",
+                str(site_root),
+            ],
+        ),
+        (
             "section_inventory",
             [
                 python,
