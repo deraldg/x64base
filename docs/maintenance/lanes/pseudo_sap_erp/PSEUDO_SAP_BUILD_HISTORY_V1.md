@@ -1426,6 +1426,21 @@ The measured facts are in `test_schemas_v1.json` and `schema_catalog_v1.json`: 4
 
 **Credit.** Derald: the decision. Claude (Anthropic): the entry and the measuring.
 
+## 53. Long Tom Creamery is listed too (2026-12-28)
+
+**Asked.** Right after choosing to list the boats, Derald asked: "and the creamery?" Read as: list it on the schemas page too.
+
+**What changed.** A row, `schema.long_tom_creamery`, in `labtalk/registries/test_schemas.yaml`, made the way section 52 made the boats' row: the measuring tool's own functions, run on this one row.
+49 tables, 70,029 rows, 280 fields, 103 indexes and 76 links between tables. It says that the company and PSAP are made up, and links to the company's page, its list of guesses and one lesson.
+The creamery's row in `inventory.yaml` is gone, because another registry lists the company now, and `labtalk/INVENTORY.md` was written again. It had not been since 2026-12-26, so it also gained the lessons and apps made after that.
+
+**Decided, and why.** Claude decided this: the guesses are linked from the entry, so a visitor who knows the trade sees at once what we made up.
+
+**Tested (Linux).** The year was made again: the same rows as the recorded one, and 109 of 109 answers the same from x64base and SQLite. The engine described all 49 tables, and the separate DBF reader found no difference.
+The tests of the measuring tool, the inventory and the sample companies pass. **The measuring was not run on Windows.** The website shows the entry after its next refresh and publish.
+
+**Credit.** Derald: the question, and the decision for the boats. Claude (Anthropic): the entry and the measuring, on the method of section 52.
+
 ## Next
 
 All steps of the plan are in the data now. The boats' six-boat year with its forecast passed on Windows on 2026-12-26, at commit 8b06c4aea5: 104 of 104, 12 of 12 and
