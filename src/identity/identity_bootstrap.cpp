@@ -14,6 +14,7 @@
 
 #include "identity/identity_bootstrap.hpp"
 #include "identity/identity_dbf_store.hpp"
+#include "identity/identity_schema.hpp"
 
 #include <algorithm>
 #include <ctime>
@@ -340,12 +341,25 @@ InMemoryIdentityStore boot_identity_store(const std::string& dir,
         return build_seed();
     }
 
-    // Absent -> seed and persist so the next boot is DBF-authoritative.
-    InMemoryIdentityStore seed = build_seed();
-    std::string werr;
-    save_identity_tables(seed, dir, werr);          // best-effort; a write failure still boots seeded
+    // Absent -> the starter list, in memory only. Nothing is written: a lost catalog must stay
+    // visible as lost. init_identity_store() creates a new one on request.
     origin = StoreOrigin::Seed;
-    return seed;
+    return build_seed();
+}
+
+bool identity_catalog_ready(const std::string& dir, bool& absent, std::string& detail) {
+    namespace fs = std::filesystem;
+    absent = true;
+    for (const auto& t : schema::all_tables()) {
+        std::error_code ec;
+        if (fs::exists(fs::path(dir) / (std::string(t.name) + ".dbf"), ec)) absent = false;
+    }
+    if (absent) { detail = "no member list in " + dir; return false; }
+    InMemoryIdentityStore loaded;
+    std::string err;
+    if (load_identity_tables(dir, loaded, err)) return true;
+    detail = "the member list in " + dir + " cannot be used (" + err + ")";
+    return false;
 }
 
 namespace {
@@ -372,15 +386,36 @@ bool        identity_store_writable()           { return !booted().read_only; }
 
 const char* store_origin_name(StoreOrigin o) {
     switch (o) {
-        case StoreOrigin::Seed:         return "SEED (persisted)";
+        case StoreOrigin::Seed:         return "STARTER LIST (not saved; BBS INIT creates it)";
         case StoreOrigin::Dbf:          return "DBF (authoritative)";
         case StoreOrigin::DegradedSeed: return "DEGRADED (read-only seed)";
     }
     return "UNKNOWN";
 }
 
+bool init_identity_store(std::string& err) {
+    BootedStore& b = booted();
+    const std::string dir = default_identity_dir();
+    bool absent = false;
+    std::string detail;
+    if (identity_catalog_ready(dir, absent, detail)) { err = "there is already a member list in " + dir; return false; }
+    if (!absent) { err = detail + ". Restore it from a backup; nothing was changed"; return false; }
+    if (b.origin != StoreOrigin::Seed) { err = detail + ", but this program loaded one when it started. Restore it from a backup"; return false; }
+    // A fresh starter list: b.store may hold a change that persist_identity_store refused.
+    InMemoryIdentityStore seed = build_seed();
+    if (!save_identity_tables(seed, dir, err)) return false;
+    b.store = std::move(seed);
+    b.origin = StoreOrigin::Dbf;
+    return true;
+}
+
 bool persist_identity_store(std::string& err) {
     if (booted().read_only) { err = "identity store is read-only (degraded startup)"; return false; }
+    if (booted().origin == StoreOrigin::Seed) {
+        err = "there was no member list in " + default_identity_dir() + " when this program started. "
+              "If there should be one, restore it from a backup; for a new installation run BBS INIT";
+        return false;
+    }
     return save_identity_tables(booted().store, default_identity_dir(), err);
 }
 

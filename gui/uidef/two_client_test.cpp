@@ -227,7 +227,8 @@ bool make_copy(const fs::path& source, const fs::path& cli, Scratch& s, const st
 bool start(Scratch& s, const std::string& exe, sqldtest::Server& server) {
     using namespace dottalk::identity;
     dottalk::paths::set_slot(dottalk::paths::Slot::DATA, s.root / "data");
-    (void)identity_store();
+    std::string init_err;
+    check(init_identity_store(init_err), "create the scratch member list: " + init_err);
     std::string ta, tb;
     check(login("member.derald", "", LoginChannel::Console).ok, "owner first-run login");
     for (const char* m : {"member.ai.wbclienta", "member.ai.wbclientb"}) {

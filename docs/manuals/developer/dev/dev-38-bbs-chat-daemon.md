@@ -200,11 +200,15 @@ the Python clients split and label it, and join the parts when reading
 | `--port` | 8765 |
 | `--model` | `qwen3:8b` |
 | `--operator` | `member.derald` |
+| `--init-store` | off; creates the BBS tables and the member list where there are none, then exits |
 
 `main` then:
-1. Sets the DATA slot before any identity access (`:63`).
-2. Sets the operator identity (`:68`).
-3. Calls `serve` (`:75`).
+1. Sets the DATA slot before any identity access.
+2. Refuses to start (exit 3) when a BBS table or the member list is missing or
+   cannot be read, and names what is missing in the log. Since the wipe of
+   2026-12-27 only `--init-store` or `BBS INIT` creates a store.
+3. Sets the operator identity.
+4. Calls `serve`, which makes the same check for `BBS SERVE`.
 
 It is built as the `dottalk_bbsd` target, guarded by the CMake option
 `DOTTALK_BUILD_BBSD` (default ON). `build.ps1` builds it since 2026-12-24; to build it alone, do it

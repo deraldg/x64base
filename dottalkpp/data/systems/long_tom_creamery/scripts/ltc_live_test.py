@@ -60,6 +60,12 @@ def build(program, home):
     subprocess.run([str(program), "--script", str(script)], cwd=kit.DATA, stdin=subprocess.DEVNULL, capture_output=True, timeout=600)
     missing = [t for t in tables if not (dbf / f"{t}.dbf").is_file()]
     check(f"the app's {len(tables)} tables are built", not missing, missing)
+    recorded = json.loads((BUNDLE / "recorded/s4style_contract.json").read_text(encoding="utf-8"))["tables"]
+    # bytes 4 to 7 of a DBF file: how many rows it has
+    rows = {t: int.from_bytes((dbf / f"{t}.dbf").read_bytes()[4:8], "little") for t in tables if t not in missing}
+    short = [f"{t} has {n} rows, not {recorded[t]['rows']}" for t, n in rows.items() if n != recorded[t]["rows"]]
+    check("and have the rows of the recorded year", not missing and not short, short)
+    return not missing and not short
 
 
 def data_of(text):
@@ -79,7 +85,9 @@ def tests(program, folder):
     with contextlib.redirect_stdout(io.StringIO()):
         generate_ltc.main(["--out", str(folder / "year")])
     sqlite, home = folder / "year/sqlite/s4style_erp.sqlite", folder / "app"
-    build(program, home)
+    if not build(program, home):
+        tell("The other checks need those rows, so the test stops here.")
+        return
     prints = lambda: {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (home / "dbf").glob("*.dbf")}  # noqa: E731
     before = prints()
     watch = live.Watch(program, home, T, ltc_live.read)

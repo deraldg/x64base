@@ -175,6 +175,9 @@ function Start-Daemon {
     $up = Show-DaemonState
     if (-not $up) {
         Write-Host "start_dtbbsd: the task started but no dottalk_bbsd process is running. See D:\code\_bbsd_logs\bbsd.log" -ForegroundColor Red
+        # The daemon says why it will not serve a lost store; show that line here.
+        Get-Content -LiteralPath 'D:\code\_bbsd_logs\bbsd.log' -Tail 5 -ErrorAction SilentlyContinue |
+            Where-Object { $_ -match 'REFUSED TO START' } | Select-Object -Last 1 | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
         return 2
     }
     if ((Get-DaemonListener).Count -eq 0) {

@@ -85,11 +85,27 @@ int main() {
     check(!bootstrap_login_permitted(false, LoginChannel::Socket),  "G1 socket + healthy store must refuse bootstrap");
     check(!bootstrap_login_permitted(true, LoginChannel::Socket),   "G1 socket + degraded store must refuse bootstrap");
 
-    // Boot the process store on the throwaway root: absent -> Seed, persisted.
+    // Boot the process store on the throwaway root: absent -> starter list, nothing written.
     (void)identity_store();
     check(identity_store_origin() == StoreOrigin::Seed, "boot on an empty DATA root did not seed");
     const fs::path sysuser = fs::path(default_identity_dir()) / "SYSUSER.dbf";
-    check(fs::exists(sysuser, ec), "seed was not persisted to " + sysuser.string());
+    check(!fs::exists(sysuser, ec), "G0 booting without a catalog wrote " + sysuser.string());
+    {   // G0: a change cannot turn the starter list into the catalog; only init does, and once.
+        check(login(owner, "", LoginChannel::Console).ok, "G0 owner first-run login failed");
+        const AdminResult early = save_catalog();
+        check(!early.ok && early.message.find("BBS INIT") != std::string::npos, "G0 save without init: " + early.message);
+        check(!fs::exists(sysuser, ec), "G0 a refused save wrote the catalog");
+        logout();
+        const fs::path left = fs::path(default_identity_dir()) / "SYSROLE.dbf";
+        fs::create_directories(left.parent_path(), ec);
+        { std::ofstream out(left, std::ios::binary); out << "left over"; }
+        std::string err;
+        check(!init_identity_store(err) && slurp(left) == "left over", "G0 init over a partial catalog was accepted");
+        fs::remove(left, ec);
+        check(init_identity_store(err), "G0 init on an empty root failed: " + err);
+        check(fs::exists(sysuser, ec), "G0 init did not write " + sysuser.string());
+        check(!init_identity_store(err), "G0 a second init was accepted");
+    }
     check(is_owner_member(owner), owner + " is not owner-class in the seed");
 
     // G2: unauthenticated SAVE is refused and writes nothing.
@@ -199,8 +215,9 @@ int main() {
         const fs::path dir = root / "roundtrip";
         StoreOrigin origin{}; bool ro = true;
         const InMemoryIdentityStore seeded = boot_identity_store(dir.string(), origin, ro);
-        check(origin == StoreOrigin::Seed && !ro, "G5 fresh dir did not boot as a writable seed");
+        check(origin == StoreOrigin::Seed && !ro, "G5 fresh dir did not boot as a starter list");
         InMemoryIdentityStore back; std::string err;
+        check(save_identity_tables(seeded, dir.string(), err), "G5 save failed: " + err);
         check(load_identity_tables(dir.string(), back, err), "G5 reload failed: " + err);
         check(counts_equal(seeded, back), "G5 reloaded row counts differ from the seed");
     }

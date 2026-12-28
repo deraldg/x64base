@@ -27,6 +27,8 @@
 //   9. A service, an external and an unattributed post (author 0, kind 0) are not people:
 //      they count, and the unattributed one does not restart the count.
 //  10. One thread's person does not restart another thread's count.
+//  11. Reading or posting never creates a store; only ensure_bbs_tables (BBS INIT) does.
+//  12. With SYSBOARD lost, every call refuses and the surviving posts stay byte-identical.
 // Prints exactly one verdict line. Exit 0 = PASS, 1 = FAIL.
 
 #include "bbs/bbs_store.hpp"
@@ -34,7 +36,9 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -71,8 +75,18 @@ int main() {
     const std::string dir = root.string();
     std::string err;
 
-    check(ensure_bbs_tables(dir, err), "ensure_bbs_tables: " + err);
+    // 11. An absent store is reported, not created.
     std::vector<Board> boards;
+    std::string detail; std::uint64_t none = 0;
+    check(bbs_store_state(dir, detail) == StoreState::Absent, "an empty folder is not Absent");
+    check(!list_boards(dir, boards, err) && err.find("BBS INIT") != std::string::npos, "list_boards on no store: " + err);
+    err.clear();
+    check(!post_new(dir, "board.games", "s", "b", 1, 0, none, err), "post_new on no store was accepted");
+    check(fs::is_empty(root, ec), "a refused call wrote into the store folder");
+
+    err.clear();
+    check(ensure_bbs_tables(dir, err), "ensure_bbs_tables: " + err);
+    check(bbs_store_state(dir, detail) == StoreState::Ready, "a new store is not Ready: " + detail);
     check(list_boards(dir, boards, err), "list_boards: " + err);
     bool has_games = false;
     for (const auto& b : boards) if (b.bkey == "board.games") has_games = true;
@@ -160,6 +174,21 @@ int main() {
     open_thread("busy", 1, 0, g1);
     check(say(f1, 8, 1) && say(g1, 1, 0) && say(f1, 7, 1) && say(g1, 1, 0) && say(f1, 8, 1), "interleaved replies: " + err);
     check(is_closed(tf), "a person in another thread restarted this thread's count");
+
+    // 12. Half a loss: SYSBOARD goes, the posts must survive every call.
+    const auto slurp = [](const fs::path& f) {
+        std::ifstream in(f, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in), {});
+    };
+    const std::string posts_before = slurp(root / "SYSPOST.dbf");
+    fs::remove(root / "SYSBOARD.dbf", ec);
+    check(bbs_store_state(dir, detail) == StoreState::Partial, "a store without SYSBOARD is not Partial");
+    err.clear();
+    check(!list_boards(dir, boards, err) && err.find("SYSBOARD") != std::string::npos, "list_boards on a partial store: " + err);
+    err.clear();
+    check(!ensure_bbs_tables(dir, err), "ensure_bbs_tables accepted a partial store");
+    check(!fs::exists(root / "SYSBOARD.dbf", ec), "a refused call created SYSBOARD");
+    check(!posts_before.empty() && slurp(root / "SYSPOST.dbf") == posts_before, "the surviving posts were changed");
 
     fs::remove_all(root, ec);
     if (g_fail == 0) { std::cout << "BBS-EXCHANGE-GUARD: PASS (cap=4, 10 groups, 0 failures)\n"; return 0; }
