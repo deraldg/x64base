@@ -328,7 +328,7 @@ add_test(NAME dottalkpp_dtschema_header_test COMMAND dottalkpp_dtschema_header_t
 # 12-table and 13-table transcripts pass; short or disagreeing counts fail.
 # Header-only: no library, no I/O.
 add_executable(dottalkpp_workspace_persistence_grader_test
-  ${CMAKE_CURRENT_SOURCE_DIR}/test_workspace_persistence_grader.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/test_workspace_writeback_counts.cpp
 )
 target_include_directories(dottalkpp_workspace_persistence_grader_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
 target_compile_features(dottalkpp_workspace_persistence_grader_test PRIVATE cxx_std_17)
