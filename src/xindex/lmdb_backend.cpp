@@ -152,6 +152,12 @@ void LmdbBackend::close() {
     opened_ = false;
 }
 
+std::uint64_t LmdbBackend::entries() const {
+    MDB_stat st{};
+    if (!env_ || mdb_env_stat(env_, &st) != MDB_SUCCESS) return 0;
+    return static_cast<std::uint64_t>(st.ms_entries);
+}
+
 void LmdbBackend::setFingerprint(std::uint32_t fp) {
     fingerprint_ = fp;
     stale_ = true;

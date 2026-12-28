@@ -27,7 +27,8 @@
 //
 // Where: <LMDB root>/<table stem>.kix/<KEY_NAME>/ (an LMDB env, DUPSORT,
 // value = record number), plus stamp.txt holding the table fingerprint it was
-// built from. Listed with the table's files (table_companions.hpp), so ERASE
+// built from and how many entries it holds; the stamp counts only while data.mdb
+// is there and holds that many. Listed with the table's files (table_companions.hpp), so ERASE
 // takes it with the table.
 //
 // K2 builds and reads. K3 (below) refuses a write that would repeat a key and
