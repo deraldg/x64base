@@ -137,7 +137,7 @@ export default function CoverPage() {
         </p>
         <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
           {panels.map((src, i) => (
-            <Enlarge key={src} src={src} alt={`Storyboard panel ${i + 1}`} width={960} height={540} className="overflow-hidden rounded-xl border border-border" />
+            <Enlarge key={src} src={src} alt={i === 0 ? "Storyboard title panel" : `Storyboard panel ${i} of 7`} width={960} height={540} className="overflow-hidden rounded-xl border border-border" />
           ))}
         </div>
       </section>

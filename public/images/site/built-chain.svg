@@ -1,35 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="312" viewBox="0 0 800 312" role="img" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="14">
   <title>Runtime proves, source defines, HELP explains, metadata organizes, SelfDoc preserves, MDO curates, reviewed publication teaches</title>
   <rect width="800" height="312" fill="#ffffff"/>
-  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1,1 L9,5 L1,9 Z" fill="#53626e"/></marker></defs>
+  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1,1 L9,5 L1,9 Z" fill="#53626e"/></marker><marker id="r" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1,1 L9,5 L1,9 Z" fill="#a8473c"/></marker></defs>
   <text x="16" y="32" font-size="17" font-weight="700" fill="#172334">One chain of evidence, built together</text>
-  <rect x="16" y="58" width="169.5" height="74" rx="8" fill="#e8f4ef" stroke="#26705a" stroke-width="1.5"/>
-  <text x="100.75" y="89" text-anchor="middle" font-size="17" font-weight="700" fill="#172334">Runtime</text>
-  <text x="100.75" y="112" text-anchor="middle" font-size="14" fill="#26705a">proves</text>
-  <path d="M188.5 95 H211.5" stroke="#53626e" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
-  <rect x="215.5" y="58" width="169.5" height="74" rx="8" fill="#eef3fb" stroke="#416c9e" stroke-width="1.5"/>
-  <text x="300.25" y="89" text-anchor="middle" font-size="17" font-weight="700" fill="#172334">Source</text>
-  <text x="300.25" y="112" text-anchor="middle" font-size="14" fill="#416c9e">defines</text>
-  <path d="M388 95 H411" stroke="#53626e" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
-  <rect x="415" y="58" width="169.5" height="74" rx="8" fill="#fff4dc" stroke="#a46a12" stroke-width="1.5"/>
-  <text x="499.75" y="89" text-anchor="middle" font-size="17" font-weight="700" fill="#172334">HELP</text>
-  <text x="499.75" y="112" text-anchor="middle" font-size="14" fill="#a46a12">explains</text>
-  <path d="M587.5 95 H610.5" stroke="#53626e" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
-  <rect x="614.5" y="58" width="169.5" height="74" rx="8" fill="#f3eef8" stroke="#765694" stroke-width="1.5"/>
-  <text x="699.25" y="89" text-anchor="middle" font-size="17" font-weight="700" fill="#172334">Metadata</text>
-  <text x="699.25" y="112" text-anchor="middle" font-size="14" fill="#765694">organizes</text>
-  <rect x="16" y="176" width="169.5" height="74" rx="8" fill="#fdecea" stroke="#a8473c" stroke-width="1.5"/>
-  <text x="100.75" y="207" text-anchor="middle" font-size="17" font-weight="700" fill="#172334">SelfDoc</text>
-  <text x="100.75" y="230" text-anchor="middle" font-size="14" fill="#a8473c">preserves</text>
-  <path d="M188.5 213 H211.5" stroke="#53626e" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
-  <rect x="215.5" y="176" width="169.5" height="74" rx="8" fill="#e6f4f6" stroke="#1f7a86" stroke-width="1.5"/>
-  <text x="300.25" y="207" text-anchor="middle" font-size="17" font-weight="700" fill="#172334">MDO</text>
-  <text x="300.25" y="230" text-anchor="middle" font-size="14" fill="#1f7a86">curates</text>
-  <path d="M388 213 H411" stroke="#53626e" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
-  <rect x="415" y="176" width="169.5" height="74" rx="8" fill="#eef1e4" stroke="#5d7228" stroke-width="1.5"/>
-  <text x="499.75" y="207" text-anchor="middle" font-size="14" font-weight="700" fill="#172334">Reviewed publication</text>
-  <text x="499.75" y="230" text-anchor="middle" font-size="14" fill="#5d7228">teaches</text>
-  <path d="M699.25 135 V154 H100.75 V172" stroke="#53626e" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
-  <path d="M587.5 213 H778 V276 H6 V95 H12" stroke="#a8473c" stroke-width="1.8" stroke-dasharray="6 5" fill="none" marker-end="url(#a)"/>
+  <rect x="34" y="58" width="162" height="74" rx="8" fill="#e8f4ef" stroke="#26705a" stroke-width="1.5"/>
+  <text x="115" y="89" text-anchor="middle" font-size="17" font-weight="700" fill="#172334">Runtime</text>
+  <text x="115" y="112" text-anchor="middle" font-size="14" fill="#26705a">proves</text>
+  <path d="M199 95 H220" stroke="#53626e" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
+  <rect x="224" y="58" width="162" height="74" rx="8" fill="#eef3fb" stroke="#416c9e" stroke-width="1.5"/>
+  <text x="305" y="89" text-anchor="middle" font-size="17" font-weight="700" fill="#172334">Source</text>
+  <text x="305" y="112" text-anchor="middle" font-size="14" fill="#416c9e">defines</text>
+  <path d="M389 95 H410" stroke="#53626e" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
+  <rect x="414" y="58" width="162" height="74" rx="8" fill="#fff4dc" stroke="#a46a12" stroke-width="1.5"/>
+  <text x="495" y="89" text-anchor="middle" font-size="17" font-weight="700" fill="#172334">HELP</text>
+  <text x="495" y="112" text-anchor="middle" font-size="14" fill="#a46a12">explains</text>
+  <path d="M579 95 H600" stroke="#53626e" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
+  <rect x="604" y="58" width="162" height="74" rx="8" fill="#f3eef8" stroke="#765694" stroke-width="1.5"/>
+  <text x="685" y="89" text-anchor="middle" font-size="17" font-weight="700" fill="#172334">Metadata</text>
+  <text x="685" y="112" text-anchor="middle" font-size="14" fill="#765694">organizes</text>
+  <rect x="34" y="176" width="162" height="74" rx="8" fill="#fdecea" stroke="#a8473c" stroke-width="1.5"/>
+  <text x="115" y="207" text-anchor="middle" font-size="17" font-weight="700" fill="#172334">SelfDoc</text>
+  <text x="115" y="230" text-anchor="middle" font-size="14" fill="#a8473c">preserves</text>
+  <path d="M199 213 H220" stroke="#53626e" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
+  <rect x="224" y="176" width="162" height="74" rx="8" fill="#e6f4f6" stroke="#1f7a86" stroke-width="1.5"/>
+  <text x="305" y="207" text-anchor="middle" font-size="17" font-weight="700" fill="#172334">MDO</text>
+  <text x="305" y="230" text-anchor="middle" font-size="14" fill="#1f7a86">curates</text>
+  <path d="M389 213 H410" stroke="#53626e" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
+  <rect x="414" y="176" width="162" height="74" rx="8" fill="#eef1e4" stroke="#5d7228" stroke-width="1.5"/>
+  <text x="495" y="207" text-anchor="middle" font-size="14" font-weight="700" fill="#172334">Reviewed publication</text>
+  <text x="495" y="230" text-anchor="middle" font-size="14" fill="#5d7228">teaches</text>
+  <path d="M685 135 V154 H115 V172" stroke="#53626e" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
+  <path d="M579 213 H786 V276 H12 V95 H30" stroke="#a8473c" stroke-width="1.8" stroke-dasharray="6 5" fill="none" marker-end="url(#r)"/>
   <text x="400" y="298" text-anchor="middle" font-size="14" fill="#a8473c">What review finds starts the next pass</text>
 </svg>

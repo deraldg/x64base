@@ -59,9 +59,11 @@ export function Enlarge({
         className="m-auto max-h-[94vh] max-w-[96vw] cursor-zoom-out overflow-auto rounded-xl border border-border bg-black p-0 backdrop:bg-black/80"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt={alt} width={width} height={height} className="block h-auto max-h-[94vh] w-auto max-w-[96vw]" />
-        <form method="dialog" className="absolute right-2 top-2">
-          <button className="rounded-md bg-black/70 px-3 py-1.5 text-sm font-medium text-white hover:bg-black">Close</button>
+        <img src={src} alt={alt} width={width} height={height} className="block h-auto max-h-[86vh] w-auto max-w-[96vw]" />
+        {/* Under the picture, so it never covers part of it. */}
+        <form method="dialog" className="flex items-center justify-between gap-4 px-3 py-2 text-sm text-white/80">
+          <span>{alt}</span>
+          <button className="rounded-md bg-white/10 px-3 py-1 font-medium text-white hover:bg-white/20">Close</button>
         </form>
       </dialog>
     </>

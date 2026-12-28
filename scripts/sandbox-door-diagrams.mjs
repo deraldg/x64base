@@ -67,12 +67,12 @@ const save = (name, text) => {
     ["Runtime", "proves"], ["Source", "defines"], ["HELP", "explains"], ["Metadata", "organizes"],
     ["SelfDoc", "preserves"], ["MDO", "curates"], ["Reviewed publication", "teaches"],
   ];
-  const W = 800, pad = 16, gap = 30, perRow = 4, bw = (W - 2 * pad - (perRow - 1) * gap) / perRow, bh = 74;
+  const W = 800, pad = 34, gap = 28, perRow = 4, bw = (W - 2 * pad - (perRow - 1) * gap) / perRow, bh = 74;
   const rowY = [58, 58 + bh + 44];
   const H = rowY[1] + bh + 62;
   let body =
-    `  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1,1 L9,5 L1,9 Z" fill="${MUTED}"/></marker></defs>\n` +
-    `  <text x="${pad}" y="32" font-size="17" font-weight="700" fill="${INK}">One chain of evidence, built together</text>\n`;
+    `  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1,1 L9,5 L1,9 Z" fill="${MUTED}"/></marker><marker id="r" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1,1 L9,5 L1,9 Z" fill="#a8473c"/></marker></defs>\n` +
+    `  <text x="16" y="32" font-size="17" font-weight="700" fill="${INK}">One chain of evidence, built together</text>\n`;
   const pos = links.map((_, i) => {
     const r = i < perRow ? 0 : 1, c = r === 0 ? i : i - perRow;
     return { x: pad + c * (bw + gap), y: rowY[r] };
@@ -95,7 +95,7 @@ const save = (name, text) => {
   // what is learned goes back to the start
   const last = pos[links.length - 1], first = pos[0];
   const backY = rowY[1] + bh + 26;
-  body += `  <path d="M${last.x + bw + 3} ${last.y + bh / 2} H${W - pad - 6} V${backY} H${6} V${first.y + bh / 2} H${first.x - 4}" stroke="#a8473c" stroke-width="1.8" stroke-dasharray="6 5" fill="none" marker-end="url(#a)"/>\n`;
+  body += `  <path d="M${last.x + bw + 3} ${last.y + bh / 2} H${W - 14} V${backY} H${12} V${first.y + bh / 2} H${first.x - 4}" stroke="#a8473c" stroke-width="1.8" stroke-dasharray="6 5" fill="none" marker-end="url(#r)"/>\n`;
   body += `  <text x="${W / 2}" y="${backY + 22}" text-anchor="middle" font-size="14" fill="#a8473c">What review finds starts the next pass</text>\n`;
   save("built-chain.svg", svg(W, H, "Runtime proves, source defines, HELP explains, metadata organizes, SelfDoc preserves, MDO curates, reviewed publication teaches", body));
 }
