@@ -104,6 +104,9 @@ struct LockHolder {
 };
 
 bool table_lock_holder (const DbArea& a, LockHolder* out);
+// Does this work area hold the table lock? Answered from memory, so it can be
+// asked for every record of a big job.
+bool holds_table_lock  (const DbArea& a);
 bool record_lock_holder(const DbArea& a, std::uint64_t recno, LockHolder* out);
 
 // Independent session identity, retaining this process's liveness metadata.

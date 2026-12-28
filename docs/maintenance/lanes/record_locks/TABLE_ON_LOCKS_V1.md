@@ -62,18 +62,27 @@ Cloud Linux, a table of 1,000 records, medians of nine, development 2d7c539074 a
 
 | Step | Before | After |
 | --- | --- | --- |
-| TABLE OFF, 1,000 single `REPLACE` | 495.8 ms | 499.3 ms |
-| TABLE OFF, `REPLACE ALL` | 248.4 ms | 249.5 ms |
-| TABLE ON, 90 single `REPLACE` (90 record locks) | 23.2 ms | 28.7 ms |
-| Their COMMIT | 2.0 ms | 3.6 ms |
-| TABLE ON, 1,000 single `REPLACE` (table lock from 100) | 254.6 ms | 287.0 ms |
-| Its COMMIT | 14.4 ms | 16.6 ms |
-| TABLE ON, `REPLACE ALL` | 55.3 ms | 70.4 ms |
-| That COMMIT | 13.9 ms | 16.2 ms |
+| TABLE OFF, 1,000 single `REPLACE` | 485.5 ms | 490.3 ms |
+| TABLE OFF, `REPLACE ALL` | 239.5 ms | 245.5 ms |
+| TABLE ON, 90 single `REPLACE` (90 record locks) | 23.2 ms | 27.1 ms |
+| Their COMMIT | 1.9 ms | 3.4 ms |
+| TABLE ON, 1,000 single `REPLACE` (table lock from 100) | 255.1 ms | 241.0 ms |
+| Its COMMIT | 14.3 ms | 13.1 ms |
+| TABLE ON, `REPLACE ALL` | 55.1 ms | 46.5 ms |
+| That COMMIT | 14.0 ms | 12.8 ms |
 
-A record lock is a small file. SQL measured about 5.4 ms for one on Windows (`RECORD_LOCKS_SCOPE_V1.md`, R5), so
-99 single changes could cost about half a second there before the table lock takes over. That is an estimate for
-TABLE ON; Windows is to be measured before the merge.
+Grimwood (Windows), the same steps, medians of five, at 271284d23, before the table lock was answered from memory:
+
+| Step | Before | At 271284d23 |
+| --- | --- | --- |
+| TABLE ON, 90 single `REPLACE` (90 record locks) | 89.8 ms | 225.8 ms |
+| Their COMMIT | 8.7 ms | 55.8 ms |
+| TABLE ON, 1,000 single `REPLACE` | 1,021 ms | 1,590 ms |
+| TABLE ON, `REPLACE ALL` | 805 ms | 1,214 ms |
+| One buffered `REPLACE` and COMMIT | 6.4 ms | 8.3 ms |
+
+A record lock is a small file: about 2 ms for each on Windows. TABLE OFF did not get slower there. The last two
+long rows also paid for reading the table lock file at every record, which is gone since; they are to be timed again.
 
 ## Proof
 

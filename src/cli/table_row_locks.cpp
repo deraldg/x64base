@@ -40,6 +40,7 @@ bool is_new_row(const xbase::DbArea& area, int area0, std::uint64_t recno) {
 // Where does the table lock stand? Held by the user's LOCK TABLE it already
 // refuses every other writer, so records need no lock files of their own.
 bool table_lock_covers(xbase::DbArea& area, RowLocks& s) {
+    if (s.table != RowLocks::Table::None && xbase::locks::holds_table_lock(area)) return true;
     xbase::locks::LockHolder h;
     const bool mine = xbase::locks::table_lock_holder(area, &h) &&
                       h.owner_id == xbase::locks::current_owner().id;

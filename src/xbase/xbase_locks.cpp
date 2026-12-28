@@ -1036,8 +1036,18 @@ bool unlock_table(DbArea& a, const Owner& me, std::string* err) {
     }
     const std::string lp = table_lock_path(a);
     const bool ok = remove_if_owned(lp, me, err);
-    if (ok) book()[&a].table = false;
+    if (ok) {
+        // One file for every work area of this program on this table.
+        for (auto& [area, held] : book())
+            if (held.table && area->filename() == a.filename()) held.table = false;
+    }
     return ok;
+}
+
+bool holds_table_lock(const DbArea& a) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    const auto it = book().find(&a);
+    return it != book().end() && it->second.table;
 }
 
 // ---------------- Public API: the write-intent ladder (WM-6) ------------------
