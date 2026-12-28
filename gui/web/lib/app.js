@@ -9,7 +9,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { JdbcType, MetaKind } from '../../../bindings/js/src/index.js';
-import { CannotRead, read } from './connection.js';
+import { CannotRead, hasSqlLogin, read } from './connection.js';
 import { menuRows, planMenu } from './menu.js';
 import { listOf, readScreens, screenRows, sheetOf } from './screens.js';
 import { nativeText, shownText } from './shown.js';
@@ -21,7 +21,7 @@ export const ROW_STEPS = [200, 1000, 5000];
 const at = (columns, name) => columns.findIndex((c) => c.name.toUpperCase() === name);
 
 /** Runs `work`; a reason a person can act on comes back as { error }. */
-async function answer(work) {
+export async function answer(work) {
   try { return await work(); } catch (e) {
     if (e instanceof CannotRead) return { error: e.message };
     throw e;
@@ -36,7 +36,7 @@ const tableNames = cache(async () => {
 });
 
 /** A table's name as the server spells it, or undefined. Only that spelling goes into SQL. */
-const realTable = async (asked) => (await tableNames()).find((t) => t.toLowerCase() === asked.toLowerCase());
+export const realTable = async (asked) => (await tableNames()).find((t) => t.toLowerCase() === asked.toLowerCase());
 
 /** The designed screens (lib/screens.js), or a document with no screens when the app has no table of them. */
 const loadScreens = cache(async () => {
@@ -58,7 +58,7 @@ export const loadApp = cache(async () => {
   const app = {
     title: process.env.UIDEF_WEB_TITLE || 'x64base',
     about: process.env.UIDEF_WEB_ABOUT ?? '',
-    menuTable, bar: [], problems: [], screenTable, screenProblems: [], first: '', tables: [], server: '',
+    menuTable, bar: [], problems: [], screenTable, screenProblems: [], first: '', tables: [], server: '', sql: hasSqlLogin(),
   };
   const found = await answer(async () => {
     const tables = await tableNames();
