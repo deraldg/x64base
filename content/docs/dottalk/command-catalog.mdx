@@ -16,7 +16,7 @@ Diagram attachment: `DIAG-CMDAUTH-004`
 Canonical source:
 `docs/manuals/assets/diagrams/command_reference_harvest_v1.svg`
 
-Source extraction snapshot: `256` registered command keys and `256` parsed usage contract blocks.
+Source extraction snapshot: `261` registered command keys and `261` parsed usage contract blocks.
 
 ## Source-Derived Commands
 
@@ -59,7 +59,7 @@ Source extraction snapshot: `256` registered command keys and `256` parsed usage
 | `CANVAS` | network | experimental | Read your own Canvas LMS courses, modules, assignments, grades and calendar through the Canvas REST API and land them as x64 tables. Read-only: every call is a GET. | `src\cli\cmd_canvas.cpp` |
 | `CASE` | education-reference | supported | List and show educational case-study catalog entries. | `src\edu\edu_case.cpp` |
 | `CDX` | index | supported | Manage CDX index container metadata: create containers, inspect header/tag directories, add tags, and drop tags. | `src\cli\cmd_cdx.cpp` |
-| `CHRISTMAS` | education-demo | supported | Print the retro colored ASCII Christmas tree demo. | `src\edu\edu_christmas.cpp` |
+| `CHRISTMAS` | education-demo | supported | Print the retro colored ASCII Christmas tree demo. | `src\edu\cmd_holidays.cpp` |
 | `CLEAR` | ui | supported | Clear the terminal screen using the platform console command or ANSI escape sequence without touching the database engine. | `src\cli\cmd_clear.cpp` |
 | `CLOSE` | workspace | supported | Close the current work area, honoring dirty table-buffer prompts, clearing memo/order/table slot state, and clearing affected relation state. | `src\cli\cmd_close.cpp` |
 | `CMDARGCHK` | help-diagnostic | supported-stub | Print guidance for validating command argument metadata and CMDKEY relations. | `src\cli\command_argchk.cpp` |
@@ -69,6 +69,7 @@ Source extraction snapshot: `256` registered command keys and `256` parsed usage
 | `CNX` | index | supported | Manage CNX index container metadata: create containers, inspect header/tag directories, add/drop tags, and walk/trace RUN1 tag structures. | `src\cli\cmd_cnx.cpp` |
 | `COBOL` | education-toolchain | supported | Export STUDENTS data for COBOL exercises and build/run/test COBOL programs. | `src\edu\edu_cobol.cpp` |
 | `CODASYL` | education | supported | Provide a thin CODASYL teaching veneer over already-open DotTalk++ work areas, simulating owner/member set traversal without a second storage engine. | `src\cli\cmd_codasyl.cpp` |
+| `CODEPAGE` | diagnostics | experimental | Show which code page the current table's text is read in, or set or remove an override for a table whose header names the wrong one. | `src\cli\cmd_codepage.cpp` |
 | `COLOR` | ui | supported | Report or set the console color theme and tree-color behavior. | `src\cli\cmd_color.cpp` |
 | `COMMANDSHELP` | help | supported | Build or report the current HELP DATA catalogs and their legacy compatibility views. | `src\cli\cmdhelp.cpp` |
 | `COMMIT` | data | supported | Apply buffered TABLE changes to the current area or all open buffered areas, locking records at commit time and reporting persistence-stage failures. | `src\cli\cmd_commit.cpp` |
@@ -93,6 +94,7 @@ Source extraction snapshot: `256` registered command keys and `256` parsed usage
 | `DOTSCRIPT` | script | supported | Run a DotTalk++ script file, resolving bare names through SCRIPTS, supporting @file notation, TRACE mode, and one-level subscript nesting. | `src\cli\cmd_dotscript.cpp` |
 | `DRAWIO` | integration | supported | Launch diagrams.net, or list/open draw.io files from configured diagram paths. | `src\cli\cmd_drawio.cpp` |
 | `DROPCOL` | index | supported | Remove the column copy &lt;table&gt;.xcol of the current table. | `src\cli\cmd_xcol.cpp` |
+| `DUCKDB` | sql | experimental | Optional DuckDB command: open a DuckDB database or an in-memory one, look at its tables, run queries (also over CSV, Parquet and JSON files), and run statements. Needs the DuckDB library, a separate download. | `src\cli\cmd_duckdb.cpp` |
 | `DUMP` | report | supported | Dump every record from the current work area in legacy pipe-delimited form. | `src\cli\cmd_dump.cpp` |
 | `ECHO` | output | supported | Print or comment-echo text through the output router depending on SET ECHO state. | `src\cli\cmd_echo.cpp` |
 | `EDIT` | utility-editor | supported | Launch the configured external editor for a file path. | `src\edu\edu_edit.cpp` |
@@ -124,6 +126,7 @@ Source extraction snapshot: `256` registered command keys and `256` parsed usage
 | `FIELDS` | report | supported | Report the field list for the current work area with aligned field number, name, type, length, and decimal columns. | `src\cli\cmd_fields.cpp` |
 | `FIND` | navigation | supported | Find text in the current table, delegating to SEEK when the active order can satisfy the request and otherwise scanning the selected field. | `src\cli\cmd_find.cpp` |
 | `FIRST` | navigation | supported | Move the current work-area cursor to the first visible/logical record. | `src\cli\cmd_first.cpp` |
+| `FKEY` | validation | supported | List, declare, enforce and check foreign keys: a field of one table that must name a record of another (SYSFKEY, SYSFKEYFLD). | `src\cli\cmd_fkey.cpp` |
 | `FORMULA` | education-expression | supported | Evaluate a scalar expression through xexpr and print the formatted value. | `src\edu\edu_formula.cpp` |
 | `FOXHELP` | help | supported | List or search the static FoxPro-style command catalog. | `src\cli\cmd_foxhelp.cpp` |
 | `FOXPRO` | turbo-vision-ui | supported-conditional | Launch the FoxPro-style Turbo Vision workbench when TV support is available. | `src\tv\cmd_foxpro.cpp` |
@@ -136,9 +139,10 @@ Source extraction snapshot: `256` registered command keys and `256` parsed usage
 | `GPS` | report | supported | Report current work-area position, including area slot, table label, physical record number, computed logical row, and the workspace that OWNS the area beside the session's CURRENT workspace. | `src\cli\cmd_gps.cpp` |
 | `GROUPCOMMIT` | data | supported | Commit every buffered area as ONE atomic decision, so a crash leaves either ALL members applied or NONE. COMMIT ALL's atomic twin. | `src\cli\cmd_commit.cpp` |
 | `GUI` | gui | experimental | Launch the windowed Workbench GUI -- `dottalk_wb`, built with wxWidgets -- as a separate process, or report by name why it cannot be launched. | `src\cli\app_gui.cpp` |
-| `HANUKKAH` | education-demo | supported | Print the retro colored ASCII Hanukkah menorah demo. | `src\edu\edu_hanukkah.cpp` |
+| `HANUKKAH` | education-demo | supported | Print the retro colored ASCII Hanukkah menorah with its nine lit candles. | `src\edu\cmd_holidays.cpp` |
 | `HELP` | help | supported | Route user help requests across DotTalk command, function, FoxPro, PowerShell, SQL, beta, predicate, and educational help surfaces. | `src\cli\cmd_help.cpp` |
 | `HIER` | dev-hierarchy | dev-tool | Developer hierarchy service command for creating, moving, validating, and listing nested hierarchy nodes in the current DbArea. | `src\dewey\cmd_hier.cpp` |
+| `HOLIDAYS` | education-demo | supported | List the retro colored ASCII holiday screens, or show one or all of them. | `src\edu\cmd_holidays.cpp` |
 | `IDX` | education | supported | Memory-only educational index lab for teaching sorting and index concepts without writing persistent INX/CNX/CDX files. | `src\cli\cmd_idx.cpp` |
 | `IF` | script | supported | Start an IF/ELSE/ENDIF conditional block using the shell's shared boolean expression evaluator and control-flow stack. | `src\cli\cmd_if.cpp` |
 | `IMAGE` | shell | supported | Inspect image file metadata or open a supported image file in the operating system viewer. | `src\cli\cmd_image_display.cpp` |
@@ -266,6 +270,7 @@ Source extraction snapshot: `256` registered command keys and `256` parsed usage
 | `VAR` | scripting | supported | Evaluate an expression and store it as a scoped DotScript memory variable, referenced later as $name. | `src\cli\cmd_var.cpp` |
 | `VDISK` | storage | supported | Manage the in-process RAM virtual disk used by in-memory X64 DBF tables, native CDX-V64 indexes, and related transient storage (AIF-043). | `src\cli\cmd_vdisk.cpp` |
 | `VERSION` | report | supported | Report the DotTalk++ version label and build date/time. | `src\cli\cmd_version.cpp` |
+| `VIEW` | workspace | experimental | Save a SELECT under a name in the current workspace, and read it with SQLSEL like a table. A view holds no rows: it runs each time it is read, over the tables open in the workspace. | `src\cli\cmd_view.cpp` |
 | `WA` | diagnostics | supported | Print the WorkAreaManager/engine bridge report and pointer identity checks. | `src\cli\cmd_wamreport.cpp` |
 | `WEB` | network | supported | Open, fetch, or inspect web URLs using the default handler or WinHTTP. | `src\cli\cmd_web.cpp` |
 | `WHERE` | filter | supported | Show, set, debug, or clear the WHERE predicate state bound into SET FILTER. | `src\cli\cmd_where.cpp` |
