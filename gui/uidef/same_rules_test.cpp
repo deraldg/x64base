@@ -257,9 +257,8 @@ bool start_server(const fs::path& root, const fs::path& tables, const std::strin
     using namespace dottalk::identity;
     fs::create_directories(root / "house");
     dottalk::paths::set_slot(dottalk::paths::Slot::DATA, root / "house");
-    (void)identity_store();
-    std::string token;
-    if (!login("member.derald", "", LoginChannel::Console).ok || !admit_member(kMember, MemberKind::AI, RoleId{5}).ok ||
+    std::string token, init_err;
+    if (!init_identity_store(init_err) || !login("member.derald", "", LoginChannel::Console).ok || !admit_member(kMember, MemberKind::AI, RoleId{5}).ok ||
         !grant_permission_to(kMember, "data.sql.read", 24).ok || !grant_permission_to(kMember, "data.sql.write", 24).ok ||
         !issue_token(kMember, token).ok) {
         std::cout << "FAIL the test member\n";

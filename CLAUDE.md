@@ -124,6 +124,9 @@ Detail: `AI_README.md`, "WSL working environment".
 - Runs headless via the **`DotTalkBBSD`** scheduled task (boot trigger, runs as SYSTEM); binds `127.0.0.1:8765` (loopback only).
 - Shares the SAME data root as the CLI: `dottalkpp\data` (launched with `--data D:\code\ccode\dottalkpp\data`).
 - Log: `D:\code\_bbsd_logs\bbsd.log`. Register/start scripts in `D:\code\` (`register-bbsd-startup.ps1`).
+- **It refuses to start when a BBS table or the member list is missing** (exit 3; the log line starts
+  `REFUSED TO START` and names the files). Restore them from a backup. `--init-store` and `BBS INIT` are
+  only for a new BBS: on a lost store they would hide the loss.
 - **Rebuild it with `.\start_dtbbsd.ps1 rebuild`** (2026-12-13). It links WHILE THE DAEMON RUNS: on
   LNK1104 it renames the running exe aside (Windows allows renaming a running image, not
   overwriting it) and relinks, so the only downtime is the restart. Elevated, it restarts too;

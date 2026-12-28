@@ -44,6 +44,7 @@
 //   BBS POST  <board.key> SUBJECT <subject> BODY <text>
 //   BBS REPLY <post.id> BODY <text>
 //   BBS CLOSE <thread.id>
+//   BBS INIT
 //   BBS REMOTE SETUP <host>[:port] <member.key>
 //   BBS REMOTE LOGIN <host>[:port] <member.key>
 //   BBS REMOTE STATUS | LOGOUT | BOARDS
@@ -67,6 +68,9 @@
 //   store does not know prints member#<id>, author zero keeps [unattributed history] and the
 //   engine's guard post keeps [system]. READ ... THREAD <id> lists only that thread's title,
 //   and its header reads "showing 1 of <n> threads" (n = every thread on the board).
+//   INIT creates the BBS tables and the starter member list, each only where none of its files
+//   exist. No other verb creates them: when a table is missing, BBS says so and changes nothing,
+//   and the server refuses to start, so a lost store is not replaced by an empty one.
 //   REMOTE (AIF-191) does not touch the local store: it speaks the dottalk_bbsd line protocol
 //   to another host (in practice over Tailscale), one connection per command. SETUP redeems a
 //   USER INVITE setup code there and sets the member's own password (8+ characters, no
@@ -75,7 +79,7 @@
 //
 // risk:
 //   mutates_table_data: no
-//   mutates_bbs_metadata: BBS POST/REPLY/CLOSE (and REMOTE POST/REPLY on the remote host)
+//   mutates_bbs_metadata: BBS POST/REPLY/CLOSE/INIT (and REMOTE POST/REPLY on the remote host)
 //   mutates_session_auth: BBS REMOTE LOGIN/SETUP hold a remote login in memory; SETUP sets the
 //                         member's password on the remote host
 //
@@ -136,6 +140,7 @@ void bbs_usage() {
     print_line("  BBS POST  <board.key> SUBJECT <subject> BODY <text>");
     print_line("  BBS REPLY <post.id> BODY <text>");
     print_line("  BBS CLOSE <thread.id>");
+    print_line("  BBS INIT        (a new BBS: creates the tables and member list, never replaces any)");
     print_line("  BBS REMOTE ...   (a BBS on another machine; BBS REMOTE alone for its verbs)");
 }
 
@@ -215,6 +220,13 @@ void do_close(std::istringstream& iss) {
     std::string err;
     if (!dottalk::bbs::close_thread(dottalk::bbs::default_bbs_dir(), tid, err)) { print_info("BBS", err); return; }
     print_info("BBS", "closed thread " + std::to_string(tid));
+}
+
+void do_init() {
+    std::vector<std::string> made; std::string err;
+    if (!dottalk::bbs::init_store(made, err)) { print_info("BBS", "INIT refused: " + err); return; }
+    for (const auto& m : made) print_info("BBS", "created " + m);
+    if (made.empty()) print_info("BBS", "the store is already there; nothing was changed");
 }
 
 // ---- BBS REMOTE (AIF-191, 2026-12-11): talk to a dottalk_bbsd on another host ----------------
@@ -391,6 +403,7 @@ void cmd_BBS(xbase::DbArea&, std::istringstream& iss) {
     if (u == "POST")   { do_post(iss);  return; }
     if (u == "REPLY")  { do_reply(iss); return; }
     if (u == "CLOSE")  { do_close(iss); return; }
+    if (u == "INIT")   { do_init();     return; }
     if (u == "SERVE")  { do_serve(iss); return; }
     if (u == "REMOTE") { do_remote(iss); return; }
     bbs_usage();
