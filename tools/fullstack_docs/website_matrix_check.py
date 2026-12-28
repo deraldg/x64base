@@ -43,6 +43,22 @@ def commands(root: Path, site_root: Path) -> list[tuple[str, list[str]]]:
             ],
         ),
         (
+            # The figure on the command catalog page and in the manual (DEV-05.1)
+            # draws two counts. They are calculated from source, never typed
+            # (owner 2026-12-28): the site's copy must be the template drawn with
+            # this tree's counts.
+            "command_diagram",
+            [
+                python,
+                str(tools / "command_catalog_sync.py"),
+                "diagram-check",
+                "--source-root",
+                str(root),
+                "--diagram",
+                str(site_root / "public" / "images" / "dottalk" / "command_reference_harvest_v1.svg"),
+            ],
+        ),
+        (
             "function_catalog",
             [
                 python,
@@ -120,8 +136,22 @@ def advisories(root: Path, site_root: Path) -> list[tuple[str, list[str]]]:
     staged_reports (owner 2026-12-10): the /AI/ portal report is a generated
     page staged into site public/AI by stage_public.py; it is behind when an
     intake-queue AIF row is missing from it or an AIF number on it is not a link.
+
+    staged_manual (owner 2026-12-28: "updated with each fullstack"): the served
+    developer manual under public/downloads/current is staged by the full-stack
+    run's site stage. Between runs it falls behind; exit 3 says by how much.
     """
     return [
+        (
+            "staged_manual",
+            [
+                sys.executable,
+                str(root / "tools" / "fullstack_docs" / "stage_assembled_manual_to_site.py"),
+                "--site-root",
+                str(site_root),
+                "--check",
+            ],
+        ),
         (
             "staged_reports",
             [

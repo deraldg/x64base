@@ -31,6 +31,14 @@ Usage:
       --catalog D:/dev/x64base-site/content/docs/dottalk/command-catalog.mdx
   python command_catalog_sync.py emit  --source-root D:/code/ccode --out <path> \
       --diagram-out <command_reference_harvest_v1.svg>
+  python command_catalog_sync.py diagram-check --source-root D:/code/ccode \
+      --diagram <command_reference_harvest_v1.svg>
+  python command_catalog_sync.py diagram-emit --source-root D:/code/ccode \
+      --diagram-out <command_reference_harvest_v1.svg> [--diagram-provenance-out <json>]
+
+The figure's two counts are calculated, never typed (owner 2026-12-28: "it's
+calculatable"): diagram-check fails when the figure does not draw the counts
+this source tree gives, and diagram-emit redraws it from the template.
 """
 from __future__ import annotations
 
@@ -364,6 +372,9 @@ def check(source_root: Path, catalog: Path, syscmd: Path | None = None) -> int:
     return 0 if status == "PASS" else 2
 
 
+DIAGRAM_TEMPLATE = "docs/manuals/assets/diagrams/templates/command_reference_harvest_v1.svg.in"
+
+
 def render_command_diagram(
     source_root: Path,
     diagram_out: Path,
@@ -372,15 +383,8 @@ def render_command_diagram(
     provenance_out: Path | None = None,
     public_path: str | None = None,
 ) -> None:
-    template = (
-        source_root
-        / "docs/manuals/assets/diagrams/templates/command_reference_harvest_v1.svg.in"
-    )
-    text = template.read_text(encoding="utf-8")
-    text = text.replace("{{REGISTERED}}", str(registered))
-    text = text.replace("{{PARSED}}", str(parsed))
-    if "{{" in text or "}}" in text:
-        raise ValueError(f"unresolved diagram template marker in {template}")
+    template = source_root / DIAGRAM_TEMPLATE
+    text = _diagram_text(source_root, registered, parsed)
     diagram_out.parent.mkdir(parents=True, exist_ok=True)
     diagram_out.write_text(text, encoding="utf-8", newline="\n")
     if provenance_out is not None:
@@ -410,13 +414,8 @@ def render_command_diagram(
         )
 
 
-def emit(
-    source_root: Path,
-    out: Path,
-    diagram_out: Path | None = None,
-    diagram_provenance_out: Path | None = None,
-    diagram_public_path: str | None = None,
-) -> int:
+def catalog_rows(source_root: Path) -> tuple[list[str], list[str], int]:
+    """(registry keys, catalog table rows, rows with a usage contract), from source."""
     keys = registry_keys(source_root)
     blocks = usage_blocks(source_root)
     # Ladder arms (subusage) fill gaps but never override a direct usage block.
@@ -452,6 +451,54 @@ def emit(
             rows.append(
                 f"| `{key}` | registered | registered | {FALLBACK_TEXT} | `{FALLBACK_SOURCE}` |"
             )
+    return keys, rows, parsed
+
+
+def _diagram_text(source_root: Path, registered: int, parsed: int) -> str:
+    template = source_root / DIAGRAM_TEMPLATE
+    text = template.read_text(encoding="utf-8")
+    text = text.replace("{{REGISTERED}}", str(registered)).replace("{{PARSED}}", str(parsed))
+    if "{{" in text or "}}" in text:
+        raise ValueError(f"unresolved diagram template marker in {template}")
+    return text
+
+
+def diagram_check(source_root: Path, diagram: Path) -> int:
+    """Fail (2) unless the figure is the template drawn with this source tree's counts."""
+    keys, _rows, parsed = catalog_rows(source_root)
+    if not diagram.is_file():
+        print(f"command_diagram check=FAIL missing {diagram}")
+        return 2
+    want = _diagram_text(source_root, len(keys), parsed).replace("\r\n", "\n")
+    have = diagram.read_text(encoding="utf-8").replace("\r\n", "\n")
+    status = "PASS" if have == want else "FAIL"
+    print(f"command_diagram check={status} source_keys={len(keys)} source_parsed={parsed} ({diagram})")
+    if status == "FAIL":
+        print("  - the figure is not the template drawn with these counts; redraw it: "
+              "command_catalog_sync.py diagram-emit --source-root <ccode> --diagram-out <this file>")
+    return 0 if status == "PASS" else 2
+
+
+def diagram_emit(
+    source_root: Path,
+    diagram_out: Path,
+    provenance_out: Path | None = None,
+    public_path: str | None = None,
+) -> int:
+    keys, _rows, parsed = catalog_rows(source_root)
+    render_command_diagram(source_root, diagram_out, len(keys), parsed, provenance_out, public_path)
+    print(f"command_catalog diagram -> {diagram_out} keys={len(keys)} parsed={parsed}")
+    return 0
+
+
+def emit(
+    source_root: Path,
+    out: Path,
+    diagram_out: Path | None = None,
+    diagram_provenance_out: Path | None = None,
+    diagram_public_path: str | None = None,
+) -> int:
+    keys, rows, parsed = catalog_rows(source_root)
     header = _HEADER.format(keys=len(keys), parsed=parsed)
     table = "| Command | Category | Status | Summary | Source |\n| --- | --- | --- | --- | --- |\n" + "\n".join(rows) + "\n"
     out.write_text(header + table, encoding="utf-8")
@@ -850,6 +897,14 @@ def main() -> int:
         default=None,
         help="public-safe path recorded in the diagram provenance sidecar",
     )
+    dc = sub.add_parser("diagram-check", help="fail when the command-reference figure's counts are not the source's")
+    dc.add_argument("--source-root", type=Path, required=True)
+    dc.add_argument("--diagram", type=Path, required=True)
+    de = sub.add_parser("diagram-emit", help="redraw the command-reference figure from the template and source counts")
+    de.add_argument("--source-root", type=Path, required=True)
+    de.add_argument("--diagram-out", type=Path, required=True)
+    de.add_argument("--diagram-provenance-out", type=Path, default=None)
+    de.add_argument("--diagram-public-path", default=None)
     fc = sub.add_parser("fn-check", help="validate the website function catalog against source")
     fc.add_argument("--source-root", type=Path, required=True)
     fc.add_argument("--catalog", type=Path, required=True,
@@ -872,6 +927,15 @@ def main() -> int:
     if args.mode == "check":
         syscmd = args.syscmd.resolve() if args.syscmd else None
         return check(args.source_root.resolve(), args.catalog.resolve(), syscmd)
+    if args.mode == "diagram-check":
+        return diagram_check(args.source_root.resolve(), args.diagram.resolve())
+    if args.mode == "diagram-emit":
+        return diagram_emit(
+            args.source_root.resolve(),
+            args.diagram_out.resolve(),
+            args.diagram_provenance_out.resolve() if args.diagram_provenance_out else None,
+            args.diagram_public_path,
+        )
     if args.mode == "fn-check":
         sysfunc = args.sysfunc.resolve() if args.sysfunc else None
         return fn_check(args.source_root.resolve(), args.catalog.resolve(), sysfunc)

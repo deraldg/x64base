@@ -105,5 +105,24 @@ FunctionDoc{
             self.assertEqual(0, MODULE.fn_check(root, out))
 
 
+class CommandDiagramTests(unittest.TestCase):
+    """The figure's counts are calculated from source, never typed (owner 2026-12-28)."""
+
+    def test_tree_figure_draws_the_current_counts(self) -> None:
+        figure = REPO_ROOT / "docs/manuals/assets/diagrams/command_reference_harvest_v1.svg"
+        self.assertEqual(0, MODULE.diagram_check(REPO_ROOT, figure))
+
+    def test_stale_figure_fails_and_emit_repairs_it(self) -> None:
+        keys, _rows, parsed = MODULE.catalog_rows(REPO_ROOT)
+        with tempfile.TemporaryDirectory() as tmp:
+            figure = Path(tmp) / "figure.svg"
+            self.assertEqual(2, MODULE.diagram_check(REPO_ROOT, figure))
+            MODULE.render_command_diagram(REPO_ROOT, figure, len(keys) - 1, parsed)
+            self.assertEqual(2, MODULE.diagram_check(REPO_ROOT, figure))
+            self.assertEqual(0, MODULE.diagram_emit(REPO_ROOT, figure, Path(tmp) / "p.json"))
+            self.assertEqual(0, MODULE.diagram_check(REPO_ROOT, figure))
+            self.assertIn(f">{len(keys)}<", figure.read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()

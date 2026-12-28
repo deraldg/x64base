@@ -24,6 +24,7 @@ CLASSES = {
 REQUIRED_PUBLICATION_GATES = {
     "content_inventory",
     "fullstack_publication_entry",
+    "command_diagram",
     "function_catalog",
     "error_codes",
     "locales",
