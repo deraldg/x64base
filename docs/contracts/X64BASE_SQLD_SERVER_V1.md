@@ -203,6 +203,15 @@ leave the copy's own indexes stale. A copy that carries its own environments nam
 here. The folder must exist (startup error otherwise). The worker logs the folder it
 used on `auth_ok` (`lmdb="..." lmdb_from=config|derived`) for a read-write session.
 
+One member's connections may be given lower limits than the server's (AIF-215, 9l):
+
+    "member_limits": {
+      "member.ai.sqlpage": { "statement_timeout_s": 10, "memory_mb": 1024 }
+    }
+
+`statement_timeout_s` is 1 to the server's own value; `memory_mb` is 128 to 1048576. Either
+may be left out. A member not named here is served as before.
+
 Database paths are resolved and canonicalized at start; a database whose folder does not
 exist is a startup error, not a runtime surprise. Client requests name a database key;
 unknown keys get `3D000` (invalid catalog name).
@@ -510,6 +519,31 @@ rules over its own copy and over the server, so the server says what they are.
 | The apps' client | Locks a saved row's unique codes (kind 8), refuses an ID its HARD relation's parent does not have (kind 7, one `SELECT` for each changed value), marks required boxes and shows defaults (kind 6). It edits only on 1.5 or later. The rules and their words are `gui/uidef/uidef_rules.hpp`, shared with the in-process provider, which now also commits every open window together. |
 | What it is not | When this was built the server enforced no HARD relation. Since 2026-12-27 (DQ-0279 FK2) it does, for each relation recorded in the database's SYSFKEY: an unknown ID, or a delete of a record others name, is 23000, from any client. Kind 7 still reports relations from the sidecars, enforced or not. |
 | Test | `uidef_same_rules_test`: the same questions to both providers over two copies of the student tables, the answers compared word for word. `sqld_smoke` checks the shapes and the refusals below 1.5. |
+
+### 9l. Limits for one login (2026-12-28 PT, AIF-215)
+
+Owner: "begin aif-215 -- aprroved". A row limit does not protect the computer, because a
+SELECT is worked out in full before its first row is sent.
+
+| Item | As built |
+| --- | --- |
+| Setting | `member_limits` in `sqld.json` (6.1). A mistake in it is a start-up error. It is read by each new worker, so it applies from a member's next login. The key is compared with the member that logged in, exactly. |
+| Time | The statement timeout of 9h, with the member's own seconds. |
+| Memory | Held by the operating system for the worker's process, which serves only that connection: `RLIMIT_DATA` on Linux, a job object's process memory limit on Windows (`src/sqld/sqld_memory.cpp`). It counts the whole worker, not only the query. If the system refuses the limit, the connection is refused with `08006` and the log says why (`limit_fail`). |
+| The answer | `53200` "This query needs more than the 1024 MB of memory this login may use. Add a WHERE or a join condition.", then READY. The worker opens a new session first, so nothing half-done is kept. |
+| No short answers | The first failed allocation raises a flag that stays up until the statement ends, and sets the engine's stop flag. A SELECT that met one always answers `53200`, even where the engine's own code caught the failure and went on. |
+| Reads only | A connection with a memory limit cannot write (`25006`), so running out of memory can never happen inside a commit. |
+| Log | `auth_ok` carries `timeout_s=` and `memory_mb=` when they are the member's own; `statement_stopped reason=memory`. |
+
+Measured in the cloud (Linux, g++ 13): `sqld_smoke` 344 checks. Eleven query shapes over a
+Cascade copy (joins of 3 to 5 tables, DISTINCT, GROUP BY, ORDER BY, UNION, IN, SUM) with
+128 MB and with 1,024 MB: each gave its answer or `53200` within a second, no worker died,
+and every table read after it was correct.
+
+NOT CLAIMED: catalog questions (META) run under the memory limit but not the time limit,
+as before. Memory the engine takes outside C++ `new` (LMDB) fails with its own error.
+A failure where no error can be passed on ends the worker; other connections go on.
+Not run on Grimwood.
 
 ---
 

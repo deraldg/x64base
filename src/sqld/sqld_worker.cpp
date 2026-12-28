@@ -13,6 +13,7 @@
 // whole life (S-a, process per connection), so the session, the identity principal and
 // every engine global are this connection's alone.
 #include "sqld_worker.hpp"
+#include "sqld_memory.hpp"
 #include "sqld_text.hpp"
 #include "sqld_values.hpp"
 #include "sqld_version.hpp"
@@ -37,6 +38,7 @@
 #include <fstream>
 #include <map>
 #include <memory>
+#include <new>
 #include <optional>
 #include <sstream>
 
@@ -276,6 +278,10 @@ private:
         return kExitProtocol;
     }
 
+    // A SELECT that needed more than member_limits.memory_mb (9l): 53200 in words, and a
+    // fresh session, since the old one may hold what a failed step left behind.
+    bool out_of_memory(std::uint32_t stmt);
+    void open_session();
     int handshake();
     int serve();
     std::string table_text(const std::string& sql, const std::string& verb) const;
@@ -306,6 +312,8 @@ private:
     bool blank_as_null_ = false;
     std::uint16_t minor_ = 0;   // the negotiated minor version (WELCOME)
     bool want_write_ = false;   // HELLO read_only=0 (XWP 1.2)
+    int timeout_s_ = 0;         // this connection's statement time limit
+    int memory_mb_ = 0;         // this connection's memory limit; 0 = none (9l)
     bool db_writable_ = false;  // the database's access is read_write in sqld.json
     std::uint32_t fetch_size_ = 500;
     std::unique_ptr<x64odbc::Session> session_;
@@ -439,14 +447,22 @@ int Conversation::handshake() {
     if (!d.allowed()) return fail_auth("no data.sql.read: " + d.reason);
     member_ = auth.member;
 
+    timeout_s_ = cfg_.statement_timeout_s;
+    if (const auto lim = cfg_.member_limits.find(member_); lim != cfg_.member_limits.end()) {
+        if (lim->second.statement_timeout_s) timeout_s_ = lim->second.statement_timeout_s;
+        if (lim->second.memory_mb) {
+            std::string why;
+            if (!memory::limit_process(lim->second.memory_mb, why)) {
+                // Never serve without a limit the owner asked for.
+                log("limit_fail", "reason=\"" + why + "\"");
+                return refuse("08006", "the connection could not be started", "", kExitError);
+            }
+            memory_mb_ = lim->second.memory_mb;
+        }
+    }
+
     try {
-        // Writable only when both the client and the database ask for it; the
-        // data.sql.write grant is checked per statement (contract S, section 5).
-        session_ = std::make_unique<x64odbc::Session>(db_path_, want_write_ && db_writable_);
-        // sqld.json "lmdb": where this database's index envs are. Without it the
-        // session derives <data root>/lmdb, which for a copy below another data
-        // root is that root's envs (measured on Grimwood 2026-12-17).
-        if (const auto l = cfg_.db_lmdb.find(db_key_); l != cfg_.db_lmdb.end()) session_->set_lmdb_root(l->second);
+        open_session();
     } catch (const std::exception& e) {
         log("open_fail", std::string("reason=\"") + e.what() + "\"");
         return refuse("08006", "database could not be opened", e.what(), kExitError);
@@ -464,10 +480,41 @@ int Conversation::handshake() {
             ok_detail += " lmdb=\"" + session_->lmdb_root().string() + "\"" +
                          (cfg_.db_lmdb.count(db_key_) ? " lmdb_from=config" : " lmdb_from=derived");
     }
+    if (timeout_s_ != cfg_.statement_timeout_s)
+        ok_detail += std::string(ok_detail.empty() ? "" : " ") + "timeout_s=" + std::to_string(timeout_s_);
+    if (memory_mb_) ok_detail += std::string(ok_detail.empty() ? "" : " ") + "memory_mb=" + std::to_string(memory_mb_);
     log("auth_ok", ok_detail);
     xwp::AuthOk ok; ok.member = member_; ok.display = display;
     if (!net::send_message(s_, ok) || !ready()) return kExitError;
     return kExitOk;
+}
+
+void Conversation::open_session() {
+    // Writable only when both the client and the database ask for it; the
+    // data.sql.write grant is checked per statement (contract S, section 5). A
+    // connection with a memory limit never writes (9l).
+    session_ = std::make_unique<x64odbc::Session>(db_path_, want_write_ && db_writable_ && !memory_mb_);
+    // sqld.json "lmdb": where this database's index envs are. Without it the
+    // session derives <data root>/lmdb, which for a copy below another data
+    // root is that root's envs (measured on Grimwood 2026-12-17).
+    if (const auto l = cfg_.db_lmdb.find(db_key_); l != cfg_.db_lmdb.end()) session_->set_lmdb_root(l->second);
+}
+
+bool Conversation::out_of_memory(std::uint32_t stmt) {
+    st_ = Statement{};
+    session_.reset();
+    memory::release();
+    memory::reset();
+    log("statement_stopped", "reason=memory");
+    try {
+        open_session();
+    } catch (const std::exception& e) {
+        log("open_fail", std::string("reason=\"") + e.what() + "\"");
+        send_error(stmt, "08006", "database could not be opened");
+        return false;
+    }
+    return send_error(stmt, "53200", "This query needs more than the " + std::to_string(memory_mb_) +
+                                         " MB of memory this login may use. Add a WHERE or a join condition.") && ready();
 }
 
 int Conversation::serve() {
@@ -489,11 +536,23 @@ int Conversation::serve() {
         try { f = net::read_frame(s_, 1000, st); }
         catch (const xwp::ProtocolError& e) { return protocol_violation(e.what()); }
         if (!f) return kExitOk;   // peer closed (BYE is not required, 7.10)
+        if (memory_mb_) memory::reset();   // what the last frame met is not this one's
+        std::uint32_t stmt = 0;   // the statement a failed allocation is reported on
         try {
             bool ok = true;
             switch (f->type) {
-                case xwp::Query::type: ok = on_query(xwp::Query::decode(f->payload)); break;
-                case xwp::Fetch::type: ok = on_fetch(xwp::Fetch::decode(f->payload)); break;
+                case xwp::Query::type: {
+                    const auto q = xwp::Query::decode(f->payload);
+                    stmt = q.stmt_id;
+                    ok = on_query(q);
+                    break;
+                }
+                case xwp::Fetch::type: {
+                    const auto fetch = xwp::Fetch::decode(f->payload);
+                    stmt = fetch.stmt_id;
+                    ok = on_fetch(fetch);
+                    break;
+                }
                 case xwp::Close::type: {
                     const auto c = xwp::Close::decode(f->payload);
                     if (st_.open && st_.id == c.stmt_id) st_ = Statement{};
@@ -517,6 +576,10 @@ int Conversation::serve() {
             if (!ok) return kExitError;
         } catch (const xwp::ProtocolError& e) {
             return protocol_violation(std::string("frame '") + f->type + "': " + e.what());
+        } catch (const std::bad_alloc&) {
+            // Every frame is built whole before it is sent, so the client is between frames.
+            if (!memory_mb_) throw;
+            if (!out_of_memory(stmt)) return kExitError;
         }
     }
 }
@@ -535,7 +598,7 @@ bool Conversation::on_query(const xwp::Query& q) {
     st_ = Statement{};
     // DQ-0051: statement_timeout_s and CANCEL stop this statement at the engine's
     // next check point (57014); the flag is disarmed on every return.
-    const StatementArm arm(watch_, cfg_.statement_timeout_s);
+    const StatementArm arm(watch_, timeout_s_);
     const std::string verb = leading_verb(q.sql);
     const auto t0 = std::chrono::steady_clock::now();
     auto done_log = [&](const std::string& outcome) {
@@ -557,15 +620,25 @@ bool Conversation::on_query(const xwp::Query& q) {
         return send_error(q.stmt_id, "0A000", "Transaction control is not accepted as SQL text; use TXN (XWP 1.2)") && ready();
     }
     sqlsel::SelectResult r;
+    // Asked before any other outcome, and also after a success: see memory::ran_out.
+    const auto no_memory = [&] {
+        if (!memory_mb_ || !memory::ran_out()) return false;
+        r = {};
+        done_log("sqlstate=53200");
+        return true;
+    };
     try {
         r = session_->execute_select(table_text(q.sql, verb));
     } catch (const x64odbc::Error& e) {
+        if (no_memory()) return out_of_memory(q.stmt_id);
         done_log(std::string("sqlstate=") + session_sqlstate(e.code));
         return send_error(q.stmt_id, session_sqlstate(e.code), e.what()) && ready();
     } catch (const std::exception& e) {
+        if (no_memory()) return out_of_memory(q.stmt_id);
         done_log("sqlstate=HY000");
         return send_error(q.stmt_id, "HY000", e.what()) && ready();
     }
+    if (no_memory()) return out_of_memory(q.stmt_id);
     for (const auto& d : r.diagnostics) {
         if (d.severity != sqlsel::DiagnosticSeverity::Warning) continue;
         xwp::Notice n; n.stmt_id = q.stmt_id; n.state = d.sqlstate(); n.message = d.text;
@@ -636,6 +709,8 @@ bool Conversation::on_dml(const xwp::Query& q, const std::string& verb,
         return refuse_stmt("25006", "The connection is read-only; connect with read_only=0 to write");
     if (!db_writable_)
         return refuse_stmt("25006", "Database '" + db_key_ + "' is served read-only (sqld.json access)");
+    if (memory_mb_)
+        return refuse_stmt("25006", "This login has a memory limit (sqld.json member_limits) and may only read");
     {
         using namespace dottalk::identity;
         identity_refresh_clock();
@@ -832,6 +907,7 @@ bool Conversation::stream(std::uint32_t count) {
     };
     std::uint32_t sent = 0;
     while (sent < batch && st_.next < st_.limit) {
+        if (memory_mb_ && memory::ran_out()) return out_of_memory(st_.id);
         if (sqlsel::interrupt::should_stop()) {   // DQ-0051: armed only inside on_query
             if (!flush()) return false;
             const auto why = sqlsel::interrupt::stopped();
