@@ -25,6 +25,7 @@ on:
       - ".github/workflows/pay-run-cloud.yml"
       - "dottalkpp/data/projects/cobol/src/pay_cards.cob"
       - "labtalk/labs/a_machine_you_never_see/**"
+      - "labtalk/labs/an_answer_with_a_receipt/**"
       - "labtalk/labs/every_dollar_twice/**"
       - "labtalk/labs/follow_the_ring/**"
       - "labtalk/labs/the_card_that_came_back/**"
@@ -72,7 +73,7 @@ jobs:
           retention-days: 14
       - name: Run the tests of the lessons
         run: |
-          for lab in the_card_that_came_back follow_the_ring the_rules_move_in two_clerks every_dollar_twice a_machine_you_never_see; do
+          for lab in the_card_that_came_back follow_the_ring the_rules_move_in two_clerks every_dollar_twice a_machine_you_never_see an_answer_with_a_receipt; do
             echo "== $lab"
             python3 -m unittest discover -s "labtalk/labs/$lab" -p "test_*.py" || failed="$failed $lab"
           done

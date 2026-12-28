@@ -60,21 +60,42 @@ def pay_the_cards(cards):
     return data
 
 
+def find_engine():
+    engine = os.environ.get("DOTTALKPP") or next((str(p) for p in STAGED if p.exists()), None)
+    if not engine:
+        raise ValueError("DotTalk++ not found: set DOTTALKPP to the program")
+    return engine
+
+
+def talk(engine, lines):
+    """Give DotTalk++ these lines. Back comes what it said after each ECHO QUESTION n BEGINS."""
+    run = said(engine, cwd=ROOT / "dottalkpp/data", input="\n".join([*lines, "QUIT", ""]))
+    if run.returncode:
+        raise ValueError("DotTalk++ stopped:\n" + run.stdout[-2000:] + run.stderr[-500:])
+    return re.split(r"QUESTION \d+ BEGINS", run.stdout)[1:]
+
+
+def rows(answer):
+    """The line of names and the records of an answer, or nothing when the question was not answered."""
+    if "row(s) selected" not in answer:
+        return []
+    # what stands after the count is the program closing down, with a folder name of this computer in it
+    lines = [line.removeprefix(". ").strip() for line in answer.split("row(s) selected")[0].splitlines()[:-1] if "SQLSEL:" not in line]
+    return [line for line in lines if line not in ("", ".")]
+
+
 def ask_the_books(engine):
     """Make the tables with the script of Every Dollar Twice, in this job's folder, and ask the questions."""
     script = (HERE.parent / "every_dollar_twice/pay_books.dts").read_text(encoding="ascii").replace("&_DATA/tmp/pay_history/books", (OUT / "books").as_posix())
     lines = [line for line in script.splitlines() if line and not line.startswith("*")]
     for at, (_, question) in enumerate(QUESTIONS):
         lines += [f"ECHO QUESTION {at} BEGINS", f"SQLSEL {question}"]
-    run = said(engine, cwd=ROOT / "dottalkpp/data", input="\n".join([*lines, "QUIT", ""]))
-    answers = re.split(r"QUESTION \d BEGINS", run.stdout)[1:]
-    if run.returncode or len(answers) != len(QUESTIONS) or any("row(s) selected" not in a for a in answers):
-        raise ValueError("DotTalk++ did not answer every question:\n" + run.stdout[-2000:] + run.stderr[-500:])
     paper = []
-    for (title, _), answer in zip(QUESTIONS, answers):
-        # what stands after the count is the program closing down, with a folder name of this computer in it
-        rows = [line.removeprefix(". ").strip() for line in answer.split("row(s) selected")[0].splitlines()[:-1] if "SQLSEL:" not in line]
-        paper += [title, *("  " + row for row in rows if row not in ("", ".")), ""]
+    for (title, _), answer in zip(QUESTIONS, talk(engine, lines)):
+        found = rows(answer)
+        if not found:
+            raise ValueError(f"DotTalk++ did not answer: {title}")
+        paper += [title, *("  " + row for row in found), ""]
     return paper
 
 
@@ -93,9 +114,7 @@ def where(started):
 
 def main(cards):
     started = datetime.now(timezone.utc)
-    engine = os.environ.get("DOTTALKPP") or next((str(p) for p in STAGED if p.exists()), None)
-    if not engine:
-        raise ValueError("DotTalk++ not found: set DOTTALKPP to the program")
+    engine = find_engine()
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir(parents=True)
     deck.write(OUT, "machine.txt", where(started))  # so that a job that stops half way still says where

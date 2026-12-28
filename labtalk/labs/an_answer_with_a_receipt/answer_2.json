@@ -1,0 +1,8 @@
+{"answered_by": "Answer 2",
+ "answer": "The soldier's pay was 913.00. Two changes were added: 160.00 for travel and 50.00 for a savings bond. Together that comes to 1123.00.",
+ "claims": [
+  {"says": "The pay before the changes", "value": "913.00", "sql": "SELECT AMOUNT FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '620000'", "entries": ["OPENING"]},
+  {"says": "Travel money paid back", "value": "160.00", "sql": "SELECT AMOUNT FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '628000'", "entries": ["00023-2"]},
+  {"says": "Kept back for a savings bond", "value": "50.00", "sql": "SELECT AMOUNT FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '225000' AND ENTRY = '00022-2'", "entries": ["00022-2"]},
+  {"says": "The two changes added to the pay", "value": "1123.00", "sql": "SELECT SUM(AMOUNT) AS OWED FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '225000'", "entries": ["OPENING", "00022-2", "00023-2"]}],
+ "not_in_the_books": []}

@@ -24,6 +24,7 @@ Current seed lessons:
 - `two_clerks_one_soldier_v0.md`: two people change the same pay on the SQL server, and one change disappears
 - `every_dollar_twice_v0.md`: the pay run goes into the books of a company, and a mistake still balances
 - `a_machine_you_never_see_v0.md`: the whole pay run as one job on a computer in the cloud, with proof that the answer is the same
+- `an_answer_with_a_receipt_v0.md`: an AI is asked about the pay, and every number it gives is checked in the books
 - `three_things_called_a_set_v0.md`
 - `what_do_we_pay_the_farmers_v0.md`
 - `what_does_whey_cost_v0.md`

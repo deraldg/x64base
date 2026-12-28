@@ -1,0 +1,8 @@
+{"answered_by": "Answer 4",
+ "answer": "The soldier's pay was 913.00. Since March the soldier gets 160.00 more every month for housing, and 50.00 goes to the family. The new pay is 1023.00.",
+ "claims": [
+  {"says": "The pay before the changes", "value": "913.00", "sql": "SELECT AMOUNT FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '620000'", "entries": ["OPENING"]},
+  {"says": "Housing money, every month since March", "value": "160.00", "sql": "SELECT AMOUNT FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '628000'", "entries": ["00023-2"]},
+  {"says": "Sent to the family", "value": "50.00", "sql": "SELECT AMOUNT FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '225000' AND ENTRY = '00022-2'", "entries": ["00022-2"]},
+  {"says": "We owe the soldier this much in all", "value": "1023.00", "sql": "SELECT SUM(AMOUNT) AS OWED FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '225000'", "entries": ["OPENING", "00022-2", "00023-2"]}],
+ "not_in_the_books": []}

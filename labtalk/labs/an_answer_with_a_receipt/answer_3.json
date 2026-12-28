@@ -1,0 +1,7 @@
+{"answered_by": "Answer 3",
+ "answer": "The soldier's pay was 913.00. A housing allowance of 110.00 was granted on form 00024, line 1, which explains the new pay of 1023.00 exactly.",
+ "claims": [
+  {"says": "The pay before the changes", "value": "913.00", "sql": "SELECT AMOUNT FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '620000'", "entries": ["OPENING"]},
+  {"says": "Housing money, form 00024 line 1", "value": "110.00", "sql": "SELECT AMOUNT FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '624000'", "entries": ["00024-1"]},
+  {"says": "We owe the soldier this much in all", "value": "1023.00", "sql": "SELECT SUM(AMOUNT) AS OWED FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '225000'", "entries": ["OPENING", "00022-2", "00023-2"]}],
+ "not_in_the_books": []}
