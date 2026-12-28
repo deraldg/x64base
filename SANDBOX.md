@@ -54,3 +54,19 @@ another site page or in the developer manual; with
 `--anchor-map <engine tree>/docs/manuals/anchors/manual_generation_anchor_map_v1.csv`
 it also checks every site page the manual cites. Both must stay at zero broken
 through every move or merge.
+
+## The storyboard page, built from a list
+
+`/docs/labtalk/cases-storyboard` shows the seven lessons that hand one pay run
+from punch cards to an AI. Nobody types them on the site.
+
+| File | What it is |
+| --- | --- |
+| engine tree, `labtalk/registries/storyboard_chain_v1.json` | The list: each stop's lesson, scene, trap and the lines it really printed. Its test fails when a lesson of the chain is missing from it. |
+| `scripts/sync-cases-storyboard.mjs` | Makes one page for each lesson under `docs/labtalk/cases-storyboard/`. |
+| `scripts/derive-storyboard-authority.mjs` | Makes `public/artifacts/storyboard-chain-v1.json`. Run it after the sync. |
+| `components/StoryboardChain.tsx` | Draws the chain where the page says `{{STORYBOARD}}`. |
+| `config/site-map.json` (`pay-run`) | The shelf, filled from the same list and in its order. |
+
+All older headings of the page are kept, so the links other pages and the
+manual make to them still work.

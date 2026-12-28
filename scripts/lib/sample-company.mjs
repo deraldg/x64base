@@ -24,6 +24,7 @@ const GITHUB = "https://github.com/deraldg/x64base/blob/development";
 
 export const LESSONS = "labtalk/lessons/student";
 
+// A page's `intro` is for a set of lessons that is not a company (sync-cases-storyboard.mjs).
 export function syncSampleCompany({ slug, name, home, bundle: BUNDLE, pages: PAGES }) {
   const TOOL = `sync-${slug}`;
   const args = process.argv.slice(2);
@@ -57,7 +58,7 @@ export function syncSampleCompany({ slug, name, home, bundle: BUNDLE, pages: PAG
     }).join("\n");
   }
 
-  function page({ src, title, description }) {
+  function page({ src, title, description, intro }) {
     const raw = fs.readFileSync(path.join(engine, src), "utf8").replace(/\r\n/g, "\n");
     if (!raw.startsWith("# ")) {
       console.error(`${TOOL}: ${src} does not start with a title`);
@@ -71,7 +72,7 @@ export function syncSampleCompany({ slug, name, home, bundle: BUNDLE, pages: PAG
       `description: ${JSON.stringify(description)}`,
       "---",
       "",
-      `Part of [${name}](${ROUTE}/), a fictional teaching company. Source: [${path.posix.basename(src)}](${GITHUB}/${src}).`,
+      `${intro ?? `Part of [${name}](${ROUTE}/), a fictional teaching company.`} Source: [${path.posix.basename(src)}](${GITHUB}/${src}).`,
       "",
       body,
       ""

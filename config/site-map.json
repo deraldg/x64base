@@ -574,6 +574,11 @@
           ]
         },
         {
+          "id": "pay-run",
+          "label": "One pay run, through history",
+          "from": "storyboard-chain"
+        },
+        {
           "id": "lessons",
           "label": "Lessons",
           "pages": [
