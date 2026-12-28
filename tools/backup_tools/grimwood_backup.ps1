@@ -196,6 +196,20 @@ if ($catchUpNote) {
     Write-Log (Send-Alert 'Nightly backup did not finish; running it again now' "$catchUpNote. Log: $logPath")
 }
 
+# --- 0. Links that lead a cleaner to live data ------------------------------
+# A warning, not an error: the backup is most needed on the night this is true.
+try {
+    $links = @(& $Python (Join-Path $PSScriptRoot '..\passes\live_links.py') 2>&1 | ForEach-Object { "$_" })
+    $rc = $LASTEXITCODE
+    $links | ForEach-Object { Write-Log $_ }
+    if ($rc -ne 0) {
+        $warnings.Add("live link check exited $rc") | Out-Null
+        $subject = if ($rc -eq 4) { 'A scratch folder links to live data' } else { 'The live link check could not run' }
+        Write-Log (Send-Alert $subject ($links -join "`n"))
+    }
+}
+catch { Write-Log "WARN: live link check not run: $($_.Exception.Message)"; $warnings.Add('live link check not run') | Out-Null }
+
 # --- 1. Runtime data and app state (first: see ORDER above) ----------------
 Invoke-Step 'data.zip (dottalkpp\data without rebuildable LMDB)' {
     $stage = Join-Path $runDir '_data'
