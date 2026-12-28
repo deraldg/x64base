@@ -156,7 +156,7 @@ campus_buildings:
       - labtalk/LABTALK_EDUCATION_MAP_v0.md
       - labtalk/lti/README.md
     best_proof_state: idea
-    next_gate: Owner approval of ACADEMIC_START_HERE_V0.md, then an in-tree source for the research agenda it lists as missing.
+    next_gate: Update the site page from ACADEMIC_START_HERE_V0.md in the site dev copy for owner review, then an in-tree source for the research agenda.
 
   # Buildings that run services but are not on the website picture.
   - id: building.lms
