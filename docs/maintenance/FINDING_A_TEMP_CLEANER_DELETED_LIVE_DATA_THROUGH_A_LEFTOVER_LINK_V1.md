@@ -1,8 +1,8 @@
 # FINDING: a temp cleaner deleted live data through a link our own test left behind
 
-Status: open. The links are removed and every deleted file is accounted for, and the BBS store of 12-25 is back.
-Putting later BBS posts back and the prevention steps are not finished. Found 2026-12-28 by Claude (Anthropic) during a Windows check of PR 1110. Written 2026-12-28 by
-another Claude thread from the project's records; this thread did not read the machine itself. Owner
+Status: open. The links are removed and every deleted file is accounted for, and the BBS is back.
+The last checks and the prevention steps are not finished. Found 2026-12-28 by Claude (Anthropic) during a Windows
+check of PR 1110. Written 2026-12-28 by another Claude thread from the project's records; this thread did not read the machine itself. Owner
 `member.derald`. Times are Pacific.
 
 ## Who caused it, and what they did
@@ -79,16 +79,18 @@ loss were copied aside first. The log also has 4 repeated lines and 291 lines fo
 two TEMP folders themselves.
 
 **The real loss is small.** Of the 10,106, that thread names six files that cannot be had again: one pass log, three
-benchmark logs and two test logs. Of the rest, 36 (a data dictionary safety copy) came back from git history. The others
+benchmark logs and two test logs. The results of the 12-26 benchmark and TPC-C runs survived; only their detailed
+logs are gone. Of the rest, 36 (a data dictionary safety copy) came back from git history. The others
 are temporary files, index folders, old test output, and data that the Oregon Rain Forest, Long Tom Creamery and
 company kit programs can make again. The owner has confirmed that no records had been typed into those desktop apps.
 
-Also gone is what was written between the last good copy and the loss:
+What was written between the last good copy and the loss, as of 12-28, noon:
 
-- BBS: the Dec 25 backup has posts 1 to 1383. The text of 1384 to 1429 survives in a mail log, and most of 1430 and
-  1433 in other notes. The end of 1430, all of 1431 and 1432, and anything after 1433 up to the loss have not been found.
-  None of the posts from 1384 on is back in the store yet.
-- Six history logs of the daily checks, contract audits and dev queue: the older rows end between 12-21 and 12-26.
+- BBS: the 12-25 backup has posts 1 to 1383. Posts 1384 to 1430 and 1433 were recovered from logs and notes and are
+  back under their old numbers, with times right to the minute. The 18 posts from after the loss are now 1511 to 1528.
+  Lost: 1431 and 1432, two automatic warnings (`PASS.WATCH` and `PASS.HANDOFFS`), and any posts after 1433.
+- Six history logs of the daily checks, contract audits and dev queue had started again from empty. They are joined
+  with their older rows from the backups and checked. Rows written after those backups and before the loss are gone.
 - Any other file restored from the 12-25 or 12-26 backup lacks its later changes.
 
 ## Why it could happen
@@ -138,15 +140,15 @@ but deleting through it deletes the real thing.
 
 The owner, 2026-12-28: "we need to stop it from happening again". That is separate work, in the project thread
 "Protect live data from cleanup tools"; nothing is built yet. What this finding hands to it: the six reasons above,
-the BBS risk,
-and two gaps that are still there. No check looks for links under Windows TEMP, and `data.zip` comes late in the
-nightly backup. `PASS.BACKUP.RESTORE`, a monthly practice restore, is in `tools/passes/passes.csv` but was never built.
+the BBS risk, and two gaps that are still there. No check looks for links under Windows TEMP, and `data.zip` comes
+late in the nightly backup. `PASS.BACKUP.RESTORE`, a monthly practice restore, is in `tools/passes/passes.csv` but was never built.
 
 ## Still open
 
 - whether the published fault is the one in version 6.52.0.56
 - what interrupted the 12-26 backup
-- putting the BBS posts after 1383 back, as far as their text survives
+- the check of the 287 rebuilt indexes of the tables in use
+- making the Oregon Rain Forest, Long Tom Creamery and company kit files again
 
 ## Sources
 
