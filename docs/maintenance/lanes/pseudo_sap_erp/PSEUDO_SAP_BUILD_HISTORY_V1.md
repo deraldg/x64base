@@ -1411,5 +1411,6 @@ The names of the shelves in the cold room stood behind the stacks and were hard 
 
 ## Next
 
-All steps of the plan are in the data now. The boats' loop and app still have to run on Windows. Then the owner decides whether the company is finished; after that it goes on the website's schemas page and
+All steps of the plan are in the data now. The boats' six-boat year with its forecast passed on Windows on 2026-12-26, at commit 8b06c4aea5: 104 of 104, 12 of 12 and
+20 of 20 checks, 64 of 64 and 42 of 42 questions. On 2026-12-28 (UTC) Derald wrote of both companies: "if you mean long tom and oregon rain forest all works". The loop's and the app's tests have no recorded result from Windows. Next the owner decides whether the company is finished; after that it goes on the website's schemas page and
 into `labtalk/registries/test_schemas.yaml`. Ideas after that: the app makes a forecast for 2026, the loop places purchases, and the app takes wholesale orders.

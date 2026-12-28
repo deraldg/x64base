@@ -290,7 +290,7 @@ The loop: 69 of 69 tests, with all 43 tables the same in x64base and SQLite afte
 On Windows, Derald ran `run_orf.ps1` four times. The third, on 2026-12-26, was with every table under our own names and three boats: 100 of 100 checks,
 12 of 12 for pay, 20 of 20 for the books, the same rows as the recorded year, the tables built in 9.5 seconds, and 62 of 62 and 42 of 42 answers the same as SQLite.
 The fourth, the same day at commit 8b06c4aea5, had the six boats and the forecast: 104 of 104, 12 of 12 and 20 of 20 checks, 64 of 64 and 42 of 42 questions, and the same rows as recorded.
-The loop and the app's test have not been reported from Windows.
+On 2026-12-28 (UTC), asked about trying the app, Derald wrote that "all works". What was run was not listed, so the loop's tests and the app's test have no recorded result from Windows.
 
 ## Who found what
 
