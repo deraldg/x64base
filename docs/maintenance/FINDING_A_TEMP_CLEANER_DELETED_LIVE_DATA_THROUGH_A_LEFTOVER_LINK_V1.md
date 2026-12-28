@@ -1,7 +1,7 @@
 # FINDING: a temp cleaner deleted live data through a link our own test left behind
 
-Status: open. The links are removed and most files are back; the final count, the BBS and the prevention steps
-are not finished. Found 2026-12-28 by Claude (Anthropic) during a Windows check of PR 1110. Written 2026-12-28 by
+Status: open. The links are removed and every deleted file is accounted for; the BBS restore and the prevention
+steps are not finished. Found 2026-12-28 by Claude (Anthropic) during a Windows check of PR 1110. Written 2026-12-28 by
 another Claude thread from the project's records; this thread did not read the machine itself. Owner
 `member.derald`. Times are Pacific.
 
@@ -12,8 +12,8 @@ folder in Windows TEMP and put a junction (a folder link) named `data` in it, le
 `D:\code\ccode\dottalkpp\data`. It left the folder and the link there when the test was done.
 
 **Glary Utilities did the deleting.** On 2026-12-27, from 11:54:40 to 11:58:27 PM, this PC cleaner cleaned TEMP. It
-went through the link and deleted the live files behind it. Its own log has 23,780 "Deleted" lines with paths
-through that link.
+went through the link and deleted 23,780 live files behind it, all listed in its own log. Four BBS lock tables that
+were made again meanwhile were then deleted a second time, through a second link from the same day's tests.
 
 **The owner ran the cleaner, and that was a normal thing to do.** Files in TEMP are supposed to be disposable. The
 owner, 2026-12-28: "I ran glary, it was recently updated. I had no idea our work wasn't protected from it." Claude's
@@ -24,12 +24,13 @@ has a published fault of this kind (see reason 2 below).
 
 | When | What | Evidence |
 | --- | --- | --- |
-| 12-15, 1:22 PM | Claude times PR 258 in `%TEMP%\stmtfloor-20261215-132206`; it ends up holding a junction to the live data | that thread's report |
-| 12-15, 1:54 PM | Claude times the lock prototype in `%TEMP%\lockproto-20261215-135403`, with a second junction | its instructions, quoted below |
+| 12-15, 1:22 PM | Claude times PR 258 in `%TEMP%\stmtfloor-20261215-132206`; a junction to the live data is made in it at 1:22:23 PM | that thread's report; the link's creation time |
+| 12-15, 1:54 PM | Claude times the lock prototype in `%TEMP%\lockproto-20261215-135403`, with a second junction made at 2:00:32 PM | its instructions, quoted below; the link's creation time |
 | 12-15, 2:30 PM | The thread closes. Both folders stay | its last message |
 | 12-17 | New house rule: an agent removes its own scratch, after checking it for links. Nobody applied it to the folders already there | `CLAUDE.md`, "Clean up after yourself" |
 | 12-25, 9 PM | Newest complete nightly backup | machine check |
-| 12-26 and 12-27, 9 PM | Both nightly backups stop early, without `data.zip` | machine check |
+| 12-26, 9:13 PM | The nightly backup is interrupted, cause unknown, before `data.zip` | backup log |
+| 12-27, 9:18 PM | Grimwood powers off during the nightly backup, before `data.zip` | Windows event log |
 | 12-27, 11:54 PM | The owner runs Glary Utilities; it deletes through the `lockproto` link | the owner; Glary's log |
 | 12-28, about 12:21 AM | The BBS, finding no store, starts a new empty one | post numbers start again at 1 |
 | 12-28, 1:35 AM | A Windows check for PR 1110 starts and meets the missing files | that check |
@@ -64,23 +65,27 @@ A warning like that moves the work to the reader. Claude should have removed the
 
 | | Files |
 | --- | --- |
-| "Deleted" lines in Glary's log | 23,780 |
 | put back from git | 2,929 |
 | put back from the backups of 12-25, 12-26 and 12-27 | 6,269 |
+| BBS files, waiting for the owner to run the last restore step | 4,442 |
+| made again by programs since the loss, left as they are | 34 |
 | in no nightly backup of any date | 10,106 |
-| not yet accounted for | 4,476 |
+| **deleted in all** | **23,780** |
 
-Counts as of 12-28, 11:37 AM. **The last row is open:** it is only the difference between the others, and every line
-of the log is being matched.
+Counted by the restore thread, 12-28, 11:40 AM. The log also has 4 repeated lines and 291 lines for test files in the
+two TEMP folders themselves.
 
-- Older one-off copies hold 1,787 of the 10,106. Of those, 36 are being put back; the rest is old test output, old
-  help copies and index files that no longer match their tables.
-- About 8,500 of the 10,106 are temporary files, index folders and old `.bak` folders. Many can be made again.
-- The other 1,600 are mostly in `oregon_rain_forest`, `long_tom_creamery` and `company_kit`. Their sources are in git,
-  and much of the rest looks like generator output. Rows typed by hand could not be made again.
-- The BBS goes back to 12-25 (posts 1 to 1383). The text of 1384 to 1429 survives in a mail log, and most of 1430
-  and 1433 in other notes. The end of 1430, all of 1431 and 1432, and anything after 1433 up to the loss have not been found.
-- Files restored from the 12-25 and 12-26 backups lack later changes.
+**The real loss is small.** Of the 10,106, that thread names six files that cannot be had again: one pass log, three
+benchmark logs and two test logs. Of the rest, 36 (a data dictionary safety copy) came back from git history. The others
+are temporary files, index folders, old test output, and data that the Oregon Rain Forest, Long Tom Creamery and
+company kit programs can make again. The owner has confirmed that no records had been typed into those desktop apps.
+
+Also gone is what was written between the last good copy and the loss:
+
+- BBS: the Dec 25 backup has posts 1 to 1383. The text of 1384 to 1429 survives in a mail log, and most of 1430 and
+  1433 in other notes. The end of 1430, all of 1431 and 1432, and anything after 1433 up to the loss have not been found.
+- Six history logs of the daily checks, contract audits and dev queue: the older rows end between 12-21 and 12-26.
+- Any other file restored from the 12-25 or 12-26 backup lacks its later changes.
 
 ## Why it could happen
 
@@ -97,7 +102,7 @@ of the log is being matched.
 5. **The backup was already failing.** `grimwood_backup.ps1` makes `data.zip` after the git bundles, the
    essential copy and the GitHub export. On both nights the run stopped before that step. This did not cause the
    loss, but it made it larger: a complete run three hours earlier would have held the BBS and its member tables.
-   Why the runs stopped is still being checked.
+   On 12-27 the computer powered off during the run. On 12-26 the GitHub export was interrupted; by what is not known.
 
 Reasons 1 to 3 are a reading of the records. Reasons 4 and 5 can be read in the source.
 
@@ -124,10 +129,8 @@ nightly backup. `PASS.BACKUP.RESTORE`, a monthly practice restore, is in `tools/
 
 ## Still open
 
-- the final account of the 23,780 lines
-- confirmation that nothing was deleted through the `stmtfloor` link (none has been reported so far)
 - which version of the cleaner ran, and whether the published fault applies to it
-- why the 12-26 and 12-27 backups stopped; the records disagree about the 12-26 step
+- what interrupted the 12-26 backup
 - the BBS restore and its check
 
 ## Sources
