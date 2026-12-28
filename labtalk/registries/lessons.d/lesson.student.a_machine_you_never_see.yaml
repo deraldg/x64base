@@ -1,0 +1,27 @@
+id: lesson.student.a_machine_you_never_see
+title: A Machine You Never See
+kind: lesson
+lane: student
+status: draft
+audience:
+- student
+- self-learner
+- instructor
+path: lessons/student/a_machine_you_never_see_v0.md
+website_path: /docs/labtalk/student-lessons
+concepts:
+- concept.case.history
+commands:
+- SQLSEL
+- DDL
+proofs:
+- proof.lesson.a_machine_you_never_see
+related:
+- labs/a_machine_you_never_see/run_job.py
+- labs/a_machine_you_never_see/cards.txt
+- labs/a_machine_you_never_see/test_run_job.py
+- lessons/student/every_dollar_twice_v0.md
+- ../.github/workflows/pay-run-cloud.yml
+credit: 'The storyboard and the chain through history, all the way to the cloud: Derald. The job, workflow, lesson, tests and source search: Claude (Anthropic, member.ai.claude).'
+proof_state: runtime_observed
+next_gate: A student who did not write it sends the job from a fork of their own (tried from the project itself only, 2026-12-27).

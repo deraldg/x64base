@@ -1,0 +1,15 @@
+id: proof.lesson.a_machine_you_never_see
+label: The same cards give the same answer, byte for byte, at home and on one of GitHub's machines, and a bad batch stops the job
+state: runtime_observed
+source: labtalk/proofs/runs/20261227_a_machine_you_never_see_cloud.txt
+item_id: labtalk/labs/a_machine_you_never_see/run_job.py
+return_code: 0
+related:
+- .github/workflows/pay-run-cloud.yml
+- labtalk/labs/a_machine_you_never_see/test_run_job.py
+- labtalk/lessons/student/a_machine_you_never_see_v0.md
+notes: 'Home: Linux cloud container, GnuCOBOL 3.1.2, 2026-12-27 UTC. Cloud: GitHub runner, Ubuntu 26, GnuCOBOL 3.2.0, runs 52182590931 and 52183731926, started by a push to pay-run/first-try.
+  Both answers have the SHA-256 that the lesson names, and a test compares the lesson with a fresh run.
+  The same runs were the first of the older history labs on a GitHub machine. They found a build without the CODASYL command, and a counter.mjs that fails on newer Node.js; both are put right.
+  Equal hashes show equal answers, not right ones: the same programs ran in both places. The right totals are checked against the paper forms in proof.lesson.every_dollar_twice.
+  NOT covered: Windows, a push from a fork, a cloud database that stays on, and whether anyone learns from the lesson. Job, workflow, tests and runs by Claude (Anthropic, member.ai.claude).'

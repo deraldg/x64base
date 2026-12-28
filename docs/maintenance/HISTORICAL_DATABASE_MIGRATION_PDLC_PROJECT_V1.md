@@ -54,7 +54,8 @@ draft for owner review:
 | Pay run -> x64 tables that keep the pay program's rules | runs: lesson The Rules Move In; since foreign keys are checked, a change for an unknown soldier is refused too |
 | x64 tables -> the SQL server, two people at once | runs: lesson Two Clerks, One Soldier; it found a fault in the engine, since repaired |
 | Pay run -> the books of an ERP company, every amount written twice | runs: lesson Every Dollar Twice, on the boat company's own table definitions |
-| ERP -> cloud -> AI that must show its evidence | planned; no cloud target is chosen |
+| The whole pay run -> a machine in the cloud | runs: lesson A Machine You Never See, a job on GitHub's machines; an always-on cloud database is not chosen |
+| Cloud -> AI that must show its evidence | planned |
 
 ## Scope
 
