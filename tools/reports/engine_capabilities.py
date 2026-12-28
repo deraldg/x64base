@@ -231,11 +231,21 @@ def main(argv=None) -> int:
     ap.add_argument("--root", type=Path, default=Path("."))
     ap.add_argument("--out", type=Path, default=None,
                     help="write the JSON here (usually the site's scripts/ dir)")
+    ap.add_argument("--check", type=Path, default=None, metavar="FILE",
+                    help="change nothing; exit 1 when FILE is not what this tree generates")
     ap.add_argument("--print", action="store_true", dest="do_print")
     args = ap.parse_args(argv)
 
     doc = build(args.root.resolve())
     text = json.dumps(doc, indent=2) + "\n"
+
+    if args.check:
+        have = args.check.read_text(encoding="utf-8") if args.check.is_file() else ""
+        same = have == text
+        print("engine_capabilities: " + ("current" if same else
+              f"BEHIND -- {args.check} differs; this tree has "
+              f"{doc['spec_totals']['registered']} specs"))
+        return 0 if same else 1
 
     if args.out:
         args.out.write_text(text, encoding="utf-8")

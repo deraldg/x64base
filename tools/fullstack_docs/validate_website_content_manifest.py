@@ -28,6 +28,7 @@ REQUIRED_PUBLICATION_GATES = {
     "function_catalog",
     "error_codes",
     "locales",
+    "generated_pages",
     "section_inventory",
 }
 
