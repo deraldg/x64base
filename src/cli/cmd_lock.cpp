@@ -37,6 +37,8 @@
 //   LOCK ALL and LOCK TABLE lock the entire table.
 //   LOCK STATUS reports table and current-record lock state.
 //   LOCK WHO <n> reports the owner of record n when a lock is recorded.
+//   TABLE ON locks each changed record by itself; LOCK is not needed for that.
+//   A LOCK the user takes stays after COMMIT and ROLLBACK, until UNLOCK.
 //   LOCK mutates lock state but does not mutate table data.
 //
 // risk:
@@ -60,6 +62,8 @@
 #include "help/helpdata_messages.hpp"
 #include "xbase.hpp"
 #include "xbase_locks.hpp"
+#include "cli/table_row_locks.hpp"
+#include "workarea_util.hpp"
 #include "textio.hpp"
 
 static std::string read_rest(std::istringstream& iss) {
@@ -199,6 +203,11 @@ void cmd_LOCK(xbase::DbArea& a, std::istringstream& iss) {
     if (rest == "ALL" || rest == "TABLE") {
         std::string err;
         if (xbase::locks::try_lock_table(a, me, &err)) {
+            if (!dottalk::table::note_user_table_lock(cli::slot_of_area(&a))) {
+                cli::cmdout::print_line("LOCK: the table is already locked by the waiting changes, "
+                                        "until COMMIT or ROLLBACK.");
+                return;
+            }
             cli::cmdout::print_message(dottalk::helpdata::MessageId::LockTableLockedText);
         } else {
             cli::cmdout::print_message(

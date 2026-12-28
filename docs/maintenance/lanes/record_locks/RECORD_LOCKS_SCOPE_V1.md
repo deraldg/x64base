@@ -341,7 +341,8 @@ yes" (a SET command for N) and "document it".
 - **E5 INSERT.** New rows lock nothing until commit; unique keys are checked
   under the fence and a duplicate is refused at commit (23000), rolling back
   that transaction.
-- **E6 CLI TABLE ON buffering.** Unchanged: it takes no lock until COMMIT,
+- **E6 CLI TABLE ON buffering.** (Superseded 2026-12-28 PT by `TABLE_ON_LOCKS_V1.md`: a buffered
+  change now locks its record.) Unchanged: it takes no lock until COMMIT,
   and its COMMIT already takes record locks, so it is now refused on rows a
   server app holds instead of on the whole table. Its last-writer-wins on rows
   nobody holds (section 5.4) stays parked.

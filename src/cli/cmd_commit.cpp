@@ -12,8 +12,9 @@
 // COMMIT [ALL] [MANUAL|INTERACTIVE|AUTO]
 //
 // Contract:
-// - TABLE ON buffers changes; no OS locking should occur during REPLACE/DELETE.
-// - COMMIT applies buffered changes with locking at commit time.
+// - TABLE ON buffers changes; REPLACE/DELETE lock each record as they stage it
+//   (AIF-162). COMMIT applies the changes under those locks, then releases them.
+// - COMMIT refuses, and keeps the buffer, when a record changed anyway.
 // - COMMIT is not an atomic transaction across DBF, memo, and index storage.
 //   It reports staged failure precisely and retains retry information.
 // - COMMIT ALL commits all open areas with buffered changes.
@@ -38,7 +39,7 @@
 // usage-access: COMMIT USAGE
 // summary:
 //   Apply buffered TABLE changes to the current area or all open buffered areas,
-//   locking records at commit time and reporting persistence-stage failures.
+//   releasing the record locks they held and reporting persistence-stage failures.
 // notes:
 //   A BUFFERED INSERT IS ASSIGNED ITS RECORD NUMBER HERE, NOT WHEN IT WAS
 //   STAGED (owner ruling 2026-09-19, OI-043). The number a staged insert
@@ -69,7 +70,10 @@
 // notes:
 //   COMMIT with no arguments applies buffered changes for the current area.
 //   COMMIT ALL applies buffered changes for all open buffered areas.
-//   TABLE ON buffers changes; COMMIT applies them with record locking.
+//   TABLE ON buffers changes; COMMIT applies them under the record locks
+//   taken when they were made, then releases those. The user's own LOCK stays.
+//   COMMIT refuses, writes nothing and keeps the buffer when a record was
+//   changed since by something that ignored its lock. ROLLBACK, then redo it.
 //   MANUAL, INTERACTIVE, and AUTO are accepted for compatibility.
 //   COMMIT does not rebuild CDX or LMDB containers.
 //   Legacy INX/IDX and CNX rebuild behavior remains only for legacy index families.
@@ -99,7 +103,7 @@
 // risk:
 //   writes_dbf_records: yes when buffered changes exist
 //   writes_memo: when buffered memo changes exist
-//   record_locking: yes at commit time
+//   record_locking: yes; from the buffered change until COMMIT or ROLLBACK
 //   clears_table_buffer_changes: on successful commit
 //   writes_write_ahead_journal: yes under PERSISTENT (durable redo log + COMMIT
 //     marker before apply, and a durable sync of the table before the log is
@@ -238,6 +242,9 @@ std::string describe(const Outcome& outcome)
         case Verdict::RefusedByRule:
             return "a new row leaves a REQUIRED field without a value; nothing was "
                    "applied and the changes are still buffered";
+        case Verdict::RefusedByConflict:
+            return "a record was changed by another program after it was changed "
+                   "here; nothing was applied and the changes are still buffered";
         case Verdict::AreaUnknown:
             return "the work area holding the buffered changes could not be "
                    "determined; nothing was attempted";

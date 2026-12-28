@@ -155,6 +155,7 @@ set(UIDEF_CLI_SOURCES
   src/cli/predicate_chain.cpp      src/cli/predicate_eval.cpp
   src/cli/relations_status.cpp     src/cli/set_relations.cpp
   src/cli/table_state.cpp          src/cli/tuple_builder.cpp
+  src/cli/table_row_locks.cpp
   src/cli/workarea_util.cpp        src/cli/workareas_engine_bridge.cpp
   src/cli/expr/api.cpp             src/cli/expr/eval.cpp
   src/cli/expr/fn_custom.cpp       src/cli/expr/fn_date.cpp

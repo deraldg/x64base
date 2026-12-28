@@ -3329,7 +3329,7 @@ const std::vector<MessageDef>& all_messages()
             "COMMAND:REPLACE",
             "USAGE",
             "INFO",
-            "Usage:\n  REPLACE USAGE\n  REPLACE <field_index> WITH <value>\n  REPLACE <field_name>  WITH <value>\n  REPLACE [ALL|REST|NEXT <n>|RECORD <n>] <field> WITH <value> [FOR <cond>] [WHILE <cond>]\nExamples:\n  REPLACE LNAME WITH \"Smith\"\n  REPLACE 3 WITH TODAY\n  REPLACE ALL GPA WITH 4 FOR MAJOR = \"MATH\"\nNotes:\n  - Without a scope, FOR or WHILE, REPLACE writes the current record.\n  - FOR alone means ALL; WHILE means REST. Every row is checked before any is written.\n  - RHS values are evaluated before validation/storage.\n  - X64 memo text is converted to stored memo object-id text.\n  - TABLE ON buffers field changes and marks fields stale/dirty.\n  - TABLE OFF writes immediately through DbArea storage."
+            "Usage:\n  REPLACE USAGE\n  REPLACE <field_index> WITH <value>\n  REPLACE <field_name>  WITH <value>\n  REPLACE [ALL|REST|NEXT <n>|RECORD <n>] <field> WITH <value> [FOR <cond>] [WHILE <cond>]\nExamples:\n  REPLACE LNAME WITH \"Smith\"\n  REPLACE 3 WITH TODAY\n  REPLACE ALL GPA WITH 4 FOR MAJOR = \"MATH\"\nNotes:\n  - Without a scope, FOR or WHILE, REPLACE writes the current record.\n  - FOR alone means ALL; WHILE means REST. Every row is checked before any is written.\n  - RHS values are evaluated before validation/storage.\n  - X64 memo text is converted to stored memo object-id text.\n  - TABLE ON buffers field changes and locks each changed record until COMMIT or ROLLBACK.\n  - TABLE OFF writes immediately through DbArea storage."
         },
         {
             MessageId::ReplaceNoFileOpenText,
@@ -3910,7 +3910,7 @@ const std::vector<MessageDef>& all_messages()
         { MessageId::CopiedTableText, "COPIED_TABLE_TEXT", "COMMAND:COPY", "STATUS", "INFO", "Copied table to {dst} [{flavor}]{vector}" },
         { MessageId::CopyToFailedText, "COPY_TO_FAILED_TEXT", "COMMAND:COPY", "ERROR", "ERROR", "COPY TO failed: {detail}" },
         { MessageId::CopiedDbfText, "COPIED_DBF_TEXT", "COMMAND:COPY", "STATUS", "INFO", "Copied DBF to {dst}" },
-        { MessageId::CommitUsageText, "COMMIT_USAGE_TEXT", "COMMAND:COMMIT", "USAGE", "INFO", "Usage:\n  COMMIT USAGE\n  COMMIT\n  COMMIT ALL\n  COMMIT MANUAL\n  COMMIT INTERACTIVE\n  COMMIT AUTO\n  COMMIT ALL MANUAL\n  COMMIT ALL INTERACTIVE\n  COMMIT ALL AUTO\nNotes:\n  - COMMIT applies buffered TABLE changes with locking at commit time.\n  - COMMIT ALL applies all open buffered areas.\n  - CDX/LMDB rebuilds are intentionally not performed by COMMIT." },
+        { MessageId::CommitUsageText, "COMMIT_USAGE_TEXT", "COMMAND:COMMIT", "USAGE", "INFO", "Usage:\n  COMMIT USAGE\n  COMMIT\n  COMMIT ALL\n  COMMIT MANUAL\n  COMMIT INTERACTIVE\n  COMMIT AUTO\n  COMMIT ALL MANUAL\n  COMMIT ALL INTERACTIVE\n  COMMIT ALL AUTO\nNotes:\n  - COMMIT applies buffered TABLE changes and releases the record locks they held.\n  - COMMIT is refused, and the buffer kept, if a record was changed anyway.\n  - COMMIT ALL applies all open buffered areas.\n  - CDX/LMDB rebuilds are intentionally not performed by COMMIT." },
         { MessageId::CommitRecLockedText, "COMMIT_REC_LOCKED_TEXT", "COMMAND:COMMIT", "ERROR", "ERROR", "rec {rn} locked ({detail})" },
         { MessageId::CommitNoActiveOrderText, "COMMIT_NO_ACTIVE_ORDER_TEXT", "COMMAND:COMMIT", "STATUS", "INFO", "no active order; index rebuild skipped." },
         { MessageId::CommitCdxSkippedText, "COMMIT_CDX_SKIPPED_TEXT", "COMMAND:COMMIT", "STATUS", "INFO", "CDX/LMDB rebuild skipped{tag}; runtime mutation hooks own index updates." },
@@ -9484,7 +9484,7 @@ const std::vector<MessageDef>& all_messages()
             "COMMAND:UNLOCK",
             "USAGE",
             "INFO",
-            "Usage:\n  UNLOCK USAGE\n  UNLOCK\n  UNLOCK <recno>\n  UNLOCK ALL\n  UNLOCK TABLE\nExamples:\n  UNLOCK\n  UNLOCK 10\n  UNLOCK ALL\n  UNLOCK TABLE\nNotes:\n  - UNLOCK USAGE does not require an open table.\n  - UNLOCK with no arguments unlocks the current record."
+            "Usage:\n  UNLOCK USAGE\n  UNLOCK\n  UNLOCK <recno>\n  UNLOCK ALL\n  UNLOCK TABLE\nExamples:\n  UNLOCK\n  UNLOCK 10\n  UNLOCK ALL\n  UNLOCK TABLE\nNotes:\n  - UNLOCK USAGE does not require an open table.\n  - UNLOCK with no arguments releases every lock held on this table.\n  - A lock that protects a change waiting under TABLE ON stays until COMMIT or ROLLBACK."
         },
         {
             MessageId::UnlockNoTableOpenText,
@@ -10451,7 +10451,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::CalcWriteBufferedFieldValueText, "en-US", "buffered {field} = {value} at rec {recno}." },
         { MessageId::CalcWriteBufferedFieldText, "en-US", "buffered {field}." },
         { MessageId::CalcWriteWroteFieldValueText, "en-US", "wrote {field} = {value}" },
-        { MessageId::ReplaceUsageText,      "en-US", "Usage:\n  REPLACE USAGE\n  REPLACE <field_index> WITH <value>\n  REPLACE <field_name>  WITH <value>\n  REPLACE [ALL|REST|NEXT <n>|RECORD <n>] <field> WITH <value> [FOR <cond>] [WHILE <cond>]\nExamples:\n  REPLACE LNAME WITH \"Smith\"\n  REPLACE 3 WITH TODAY\n  REPLACE ALL GPA WITH 4 FOR MAJOR = \"MATH\"\nNotes:\n  - Without a scope, FOR or WHILE, REPLACE writes the current record.\n  - FOR alone means ALL; WHILE means REST. Every row is checked before any is written.\n  - RHS values are evaluated before validation/storage.\n  - X64 memo text is converted to stored memo object-id text.\n  - TABLE ON buffers field changes and marks fields stale/dirty.\n  - TABLE OFF writes immediately through DbArea storage." },
+        { MessageId::ReplaceUsageText,      "en-US", "Usage:\n  REPLACE USAGE\n  REPLACE <field_index> WITH <value>\n  REPLACE <field_name>  WITH <value>\n  REPLACE [ALL|REST|NEXT <n>|RECORD <n>] <field> WITH <value> [FOR <cond>] [WHILE <cond>]\nExamples:\n  REPLACE LNAME WITH \"Smith\"\n  REPLACE 3 WITH TODAY\n  REPLACE ALL GPA WITH 4 FOR MAJOR = \"MATH\"\nNotes:\n  - Without a scope, FOR or WHILE, REPLACE writes the current record.\n  - FOR alone means ALL; WHILE means REST. Every row is checked before any is written.\n  - RHS values are evaluated before validation/storage.\n  - X64 memo text is converted to stored memo object-id text.\n  - TABLE ON buffers field changes and locks each changed record until COMMIT or ROLLBACK.\n  - TABLE OFF writes immediately through DbArea storage." },
         { MessageId::ReplaceNoFileOpenText, "en-US", "no file open." },
         { MessageId::ReplaceFieldNotFoundText, "en-US", "field not found." },
         { MessageId::ReplaceNoCurrentRecordText, "en-US", "no current record." },
@@ -11124,7 +11124,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::CopyToFailedText, "de", "COPY TO fehlgeschlagen: {detail}" },
         { MessageId::CopyToFailedText, "it", "COPY TO non riuscito: {detail}" },
         { MessageId::CopiedDbfText, "en-US", "Copied DBF to {dst}" },
-        { MessageId::CommitUsageText, "en-US", "Usage:\n  COMMIT USAGE\n  COMMIT\n  COMMIT ALL\n  COMMIT MANUAL\n  COMMIT INTERACTIVE\n  COMMIT AUTO\n  COMMIT ALL MANUAL\n  COMMIT ALL INTERACTIVE\n  COMMIT ALL AUTO\nNotes:\n  - COMMIT applies buffered TABLE changes with locking at commit time.\n  - COMMIT ALL applies all open buffered areas.\n  - CDX/LMDB rebuilds are intentionally not performed by COMMIT." },
+        { MessageId::CommitUsageText, "en-US", "Usage:\n  COMMIT USAGE\n  COMMIT\n  COMMIT ALL\n  COMMIT MANUAL\n  COMMIT INTERACTIVE\n  COMMIT AUTO\n  COMMIT ALL MANUAL\n  COMMIT ALL INTERACTIVE\n  COMMIT ALL AUTO\nNotes:\n  - COMMIT applies buffered TABLE changes and releases the record locks they held.\n  - COMMIT is refused, and the buffer kept, if a record was changed anyway.\n  - COMMIT ALL applies all open buffered areas.\n  - CDX/LMDB rebuilds are intentionally not performed by COMMIT." },
         { MessageId::CommitUsageText, "es", "Uso:\n  COMMIT USAGE\n  COMMIT\n  COMMIT ALL\n  COMMIT MANUAL\n  COMMIT INTERACTIVE\n  COMMIT AUTO\n  COMMIT ALL MANUAL\n  COMMIT ALL INTERACTIVE\n  COMMIT ALL AUTO\nNotas:\n  - COMMIT aplica los cambios TABLE en búfer con bloqueo en el momento de la confirmación.\n  - COMMIT ALL aplica todas las áreas en búfer abiertas.\n  - Las reconstrucciones CDX/LMDB no las realiza COMMIT intencionadamente." },
         { MessageId::CommitUsageText, "fr", "Utilisation :\n  COMMIT USAGE\n  COMMIT\n  COMMIT ALL\n  COMMIT MANUAL\n  COMMIT INTERACTIVE\n  COMMIT AUTO\n  COMMIT ALL MANUAL\n  COMMIT ALL INTERACTIVE\n  COMMIT ALL AUTO\nRemarques :\n  - COMMIT applique les modifications TABLE en mémoire tampon avec verrouillage au moment de la validation.\n  - COMMIT ALL applique toutes les zones en mémoire tampon ouvertes.\n  - Les reconstructions CDX/LMDB ne sont volontairement pas effectuées par COMMIT." },
         { MessageId::CommitUsageText, "de", "Verwendung:\n  COMMIT USAGE\n  COMMIT\n  COMMIT ALL\n  COMMIT MANUAL\n  COMMIT INTERACTIVE\n  COMMIT AUTO\n  COMMIT ALL MANUAL\n  COMMIT ALL INTERACTIVE\n  COMMIT ALL AUTO\nHinweise:\n  - COMMIT wendet gepufferte TABLE-Änderungen mit Sperrung zum Commit-Zeitpunkt an.\n  - COMMIT ALL wendet alle geöffneten gepufferten Bereiche an.\n  - CDX/LMDB-Neuaufbauten werden von COMMIT bewusst nicht durchgeführt." },
@@ -13014,7 +13014,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         ,{ MessageId::SelectCurrentAreaText, "en-US", "Current area: {slot}" }
         ,{ MessageId::SelectCurrentAreaFileSummaryText, "en-US", "  File: {path}  Recs: {recs}  Recno: {recno}" }
         ,{ MessageId::QuitUsageText, "en-US", "Usage:\n  QUIT\n  EXIT\nNotes:\n  Requests normal DotTalk++ shutdown." }
-        ,{ MessageId::UnlockUsageText, "en-US", "Usage:\n  UNLOCK USAGE\n  UNLOCK\n  UNLOCK <recno>\n  UNLOCK ALL\n  UNLOCK TABLE\nExamples:\n  UNLOCK\n  UNLOCK 10\n  UNLOCK ALL\n  UNLOCK TABLE\nNotes:\n  - UNLOCK USAGE does not require an open table.\n  - UNLOCK with no arguments unlocks the current record." }
+        ,{ MessageId::UnlockUsageText, "en-US", "Usage:\n  UNLOCK USAGE\n  UNLOCK\n  UNLOCK <recno>\n  UNLOCK ALL\n  UNLOCK TABLE\nExamples:\n  UNLOCK\n  UNLOCK 10\n  UNLOCK ALL\n  UNLOCK TABLE\nNotes:\n  - UNLOCK USAGE does not require an open table.\n  - UNLOCK with no arguments releases every lock held on this table.\n  - A lock that protects a change waiting under TABLE ON stays until COMMIT or ROLLBACK." }
         ,{ MessageId::UnlockNoTableOpenText, "en-US", "UNLOCK: no table open." }
         ,{ MessageId::UnlockNoCurrentRecordText, "en-US", "UNLOCK: no current record." }
         ,{ MessageId::UnlockRecordUnlockedText, "en-US", "UNLOCK: record {recno} unlocked." }

@@ -1935,8 +1935,8 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     // disp-style: inline
     // handler: cmd_SET
     // usage-access: SET USAGE
-    // brief: How many row locks one SQLSEL transaction may take on a table
-    //   before it locks the whole table instead (lock escalation). Default
+    // brief: How many row locks one SQLSEL transaction, or the changes that
+    //   wait under TABLE ON, may take on a table before it locks the whole table instead (lock escalation). Default
     //   100; 0 or OFF never escalates; DEFAULT goes back to env
     //   DOTTALK_ROW_LOCK_ESCALATE, else 100. Other writers wait for that
     //   table until the transaction commits or rolls back.

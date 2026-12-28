@@ -46,6 +46,7 @@ set(X64BASE_SQLSEL_CORE_SOURCES
   src/cli/table_rollback_core.cpp
   src/cli/table_core_output.cpp
   src/cli/table_state.cpp
+  src/cli/table_row_locks.cpp
   src/cli/group_log.cpp
   src/help/helpdata_messages.cpp
   # WM-3e-3: the DML path itself, and the field constraints it checks.

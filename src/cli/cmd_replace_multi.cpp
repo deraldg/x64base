@@ -23,8 +23,9 @@
 //                          std::string* error)
 //
 // Rule (AIF-151, 2026-09-04 -- MULTIREP now honours TABLE ON):
-//   - TABLE ON  => stages into the table buffer, takes NO OS lock, marks DIRTY
-//     and marks each assigned field STALE. Applied by COMMIT, discardable by
+//   - TABLE ON  => stages into the table buffer, marks DIRTY and marks each
+//     assigned field STALE. The record stays locked until COMMIT or ROLLBACK
+//     (AIF-162). Applied by COMMIT, discardable by
 //     ROLLBACK, and journaled under RamJournal.
 //   - TABLE OFF => unchanged: one record lock, one physical write, immediate
 //     index maintenance through IndexManager simple-field tag logic, and
@@ -72,8 +73,8 @@
 //   is found by name first, and a number the table does not have refuses the line.
 //   RHS values are evaluated/dequoted before validation and storage.
 //   Memo fields are written through the memo backend before storing the memo token.
-//   With TABLE ON, MULTIREP stages its assignments in the table buffer, takes no
-//   record lock, marks the buffer DIRTY and marks each assigned field STALE.
+//   With TABLE ON, MULTIREP stages its assignments in the table buffer, keeps
+//   the record locked until COMMIT or ROLLBACK, marks the buffer DIRTY and marks each assigned field STALE.
 //   COMMIT applies them as one physical write; ROLLBACK discards them.
 //   With TABLE OFF, MULTIREP writes directly to the DBF with one record lock and
 //   one physical write, captures before/after index snapshots and applies direct
@@ -87,7 +88,7 @@
 // risk:
 //   writes_dbf_record: yes
 //   writes_memo: when replacing memo fields
-//   one_record_lock: TABLE OFF only; no OS lock is taken when buffering
+//   one_record_lock: yes; until COMMIT or ROLLBACK when TABLE ON
 //   one_physical_write: yes (buffered assignments are folded by COMMIT)
 //   marks_dirty: yes when TABLE ON; no when TABLE OFF
 //   buffered_when_table_on: yes (AIF-151)
@@ -128,6 +129,7 @@
 
 #include "cli/command_output.hpp"
 #include "cli/table_state.hpp"
+#include "cli/table_row_locks.hpp"
 #include "xbase_field_getters.hpp"
 #include "xbase_cli.hpp"   // AIF-156: the shared constraint gate
 #include "workarea_util.hpp"          // AIF-151: cli::slot_of_area
@@ -594,10 +596,14 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
     // holds, and makes no record lock file under the caller's table lock.
     // OI-102: taken before the values are worked out, and the record is read
     // again under it, so they come from what the file holds now. TABLE ON
-    // stages without a lock.
+    // does the same and keeps the lock until COMMIT or ROLLBACK (AIF-162).
     std::string lock_err;
     xbase::locks::RecordWriteLock rec_lock;
-    if (!buffered && (!rec_lock.acquire(A, rn, &lock_err) || !A.refreshLockedRecord())) {
+    dottalk::table::RowChange change(A, area0);
+    const bool locked = buffered
+        ? dottalk::table::may_stage_current(A, area0, &lock_err) && change.lock(&lock_err)
+        : rec_lock.acquire(A, rn, &lock_err) && A.refreshLockedRecord();
+    if (!locked) {
         if (error) {
             *error = cli::cmdout::message_text(
                 dottalk::helpdata::MessageId::ReplaceMultiRecordLockedText,
@@ -633,10 +639,7 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
     }
 
     // ---------------------------------------------------------------------
-    // AIF-151 -- BUFFERED PATH. No record lock ON PURPOSE.
-    //
-    // COMMIT's own contract says "TABLE ON buffers changes; no OS locking should
-    // occur during REPLACE/DELETE" -- the edit stages, it does not reach the DBF.
+    // AIF-151 -- BUFFERED PATH: the edit stages, it does not reach the DBF.
     // MULTIREP used to ignore TABLE ON entirely and lock-and-write regardless,
     // so a MULTIREP inside a buffered session was durable before COMMIT ran and
     // ROLLBACK did not undo it.
@@ -653,11 +656,6 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
     // physical write rather than the field.
     if (buffered) {
         std::string buf_error;
-        if (!dottalk::table::may_stage_current(A, area0, &buf_error)) {
-            if (error) *error = buf_error;
-            return false;
-        }
-
         if (!multirep_validate_and_normalize(A, resolved, buf_error)) {
             if (error) *error = buf_error;
             return false;

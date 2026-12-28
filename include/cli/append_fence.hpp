@@ -61,21 +61,44 @@ struct TableFence {
     bool  ready           = true;
     std::string error;
 
-    explicit TableFence(xbase::DbArea& value, bool required = true) : area(&value) {
+    bool  pending_here    = false;
+
+    // beside_waiting_rows (2026-12-28 PT): the caller writes no row another
+    // program has waiting for its COMMIT (it appends, or it holds every row it
+    // writes). When the plain lock is refused, the commit fence is tried: it
+    // looks past other programs' waiting rows and shuts readers out the same way.
+    explicit TableFence(xbase::DbArea& value, bool required = true,
+                        bool beside_waiting_rows = false) : area(&value) {
         if (!required) return;
         xbase::locks::LockHolder holder;
         const bool borrowed = xbase::locks::table_lock_holder(value, &holder) &&
                               holder.owner_id == xbase::locks::current_owner().id;
+        const auto& me = xbase::locks::current_owner();
         if (!xbase::locks::try_lock_table(value, &error)) {
-            ready = false;
-            return;
+            if (borrowed || !beside_waiting_rows) { ready = false; return; }
+            if (!xbase::locks::try_lock_table_commit_fence(value, me, &error)) { ready = false; return; }
+            if (!xbase::locks::try_mark_commit_pending(value, me, &error)) {
+                std::string ignored;
+                (void)xbase::locks::unlock_table(value, me, &ignored);
+                ready = false;
+                return;
+            }
+            error.clear();
+        } else if (borrowed && holder.intent && !holder.pending) {
+            // A table lock kept for waiting changes admits readers. Shut them
+            // out while the table is written.
+            if (!xbase::locks::try_mark_commit_pending(value, me, &error)) { ready = false; return; }
+            pending_here = true;
         }
         acquired_here = !borrowed;
     }
 
     ~TableFence() {
-        if (!acquired_here || !area) return;
+        if (!area) return;
         std::string ignored;
+        if (pending_here)
+            (void)xbase::locks::clear_commit_pending(*area, xbase::locks::current_owner(), &ignored);
+        if (!acquired_here) return;
         (void)xbase::locks::unlock_table(
             *area, xbase::locks::current_owner(), &ignored);
     }
@@ -110,7 +133,7 @@ inline std::uint64_t append_fenced(xbase::DbArea& A, std::string* err = nullptr,
         if (err) *err = "no open table";
         return 0;
     }
-    TableFence fence(A, /*required=*/!caller_holds_fence);
+    TableFence fence(A, /*required=*/!caller_holds_fence, /*beside_waiting_rows=*/true);
     if (!fence.ready) {
         if (err) *err = fence.error.empty() ? std::string("table locked") : fence.error;
         return 0;

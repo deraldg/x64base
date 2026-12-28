@@ -84,6 +84,7 @@
 #include "cli/command_output.hpp"
 #include "cli/command_registry.hpp"
 #include "cli/table_state.hpp"
+#include "cli/table_row_locks.hpp"
 #include "cli/foreign_keys.hpp"
 #include "cli/scan_selector.hpp"
 #include "cli/expr/normalize_where.hpp"
@@ -264,6 +265,7 @@ static bool recall_current_with_lock(xbase::DbArea& area)
     if (ok) {
         const int area0 = cli::slot_of_area(&area);
         mark_all_fields_stale_best_effort(area, area0);
+        dottalk::table::note_row_written(area, area0);
     }
 
     return ok;

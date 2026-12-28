@@ -692,8 +692,14 @@ static bool owner_provably_dead(const LockMeta& meta) {
     return meta.pid_valid && written_here(meta) && !is_pid_alive(meta.pid);
 }
 
+// Who holds it, for the refusal a person reads: the program on this host, with
+// the member it recorded, or the host a lock came from.
 static std::string held_elsewhere_note(const LockMeta& meta) {
-    if (written_here(meta)) return std::string();
+    if (written_here(meta)) {
+        if (!meta.pid_valid) return std::string();
+        return " (held by " + (meta.has_member ? meta.member + ", " : std::string()) +
+               "process " + std::to_string(meta.pid) + ")";
+    }
     const auto colon = meta.owner.find(':');
     const std::string host = !meta.host.empty() ? meta.host
                            : colon == std::string::npos ? std::string("unknown") : meta.owner.substr(0, colon);
@@ -1252,12 +1258,34 @@ bool unlock_record_staged(DbArea& a, std::uint64_t recno, const Owner& me, std::
     std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     if (recno == 0) { if (err) *err = "bad recno"; return false; }
     if (xbase::ramfs::is_virtual(a.filename())) return true;
-    const bool ok = remove_if_owned(record_lock_path(a, recno), me, err);
-    if (ok) {
-        auto it = book().find(&a);
-        if (it != book().end()) it->second.staged.erase(recno);
+    // One file serves both: a record the user also took with LOCK stays locked.
+    auto it = book().find(&a);
+    if (it != book().end() && it->second.recs.count(recno) && it->second.staged.count(recno)) {
+        it->second.staged.erase(recno);
+        return true;
     }
+    const bool ok = remove_if_owned(record_lock_path(a, recno), me, err);
+    if (ok && it != book().end()) it->second.staged.erase(recno);
     return ok;
+}
+
+static bool refusal_is_busy(const std::string& why);
+
+bool wait_lock_record_staged(DbArea& a, std::uint64_t recno, const Owner& me, std::string* err) {
+    const auto deadline = std::chrono::steady_clock::now() +
+                          std::chrono::milliseconds(write_wait_ms());
+    for (int step = 5;; step = std::min(step * 2, 50)) {
+        std::string why;
+        const StageLockResult r = try_lock_record_staged(a, recno, me, &why);
+        if (r == StageLockResult::Locked) return true;
+        const auto now = std::chrono::steady_clock::now();
+        if ((r != StageLockResult::Busy && !refusal_is_busy(why)) || now >= deadline) {
+            if (err) *err = why;
+            return false;
+        }
+        std::this_thread::sleep_for(std::min<std::chrono::steady_clock::duration>(
+            std::chrono::milliseconds(step), deadline - now));
+    }
 }
 
 std::size_t release_staged_records(DbArea& a, const Owner& me) {
@@ -1381,10 +1409,25 @@ bool unlock_record(DbArea& a, std::uint64_t recno, const Owner& me, std::string*
         return false;
     }
 
+    // The other half of unlock_record_staged: a waiting change still needs it,
+    // here or in another work area of this program on the same table.
+    for (const auto& [area, held] : book()) {
+        const auto f = held.staged.find(recno);
+        if (f == held.staged.end() || f->second != me || area->filename() != a.filename()) continue;
+        book()[&a].recs.erase(recno);
+        return true;
+    }
+
     const std::string rp = record_lock_path(a, recno);
     const bool ok = remove_if_owned(rp, me, err);
     if (ok) book()[&a].recs.erase(recno);
     return ok;
+}
+
+bool holds_record_lock(const DbArea& a, std::uint64_t recno) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    const auto it = book().find(&a);
+    return it != book().end() && it->second.recs.count(recno) != 0;
 }
 
 // -------- who holds it (AIF-144 stage 1) -------------------------------------
@@ -1538,7 +1581,7 @@ bool force_unlock_record(DbArea& a, std::uint64_t recno, std::string* err) {
 
 // ---------------- Cleanup -----------------------------------------------------
 
-UserLockRelease release_user_locks(DbArea& a) {
+UserLockRelease release_user_locks(DbArea& a, bool keep_table) {
     std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     const Owner& me = current_owner();
     UserLockRelease out;
@@ -1550,11 +1593,12 @@ UserLockRelease release_user_locks(DbArea& a) {
     const std::unordered_set<std::uint64_t> held = it->second.recs;
     for (const auto r : held) {
         std::string ignored;
-        if (unlock_record(a, r, me, &ignored)) ++out.records;
+        const bool needed = holds_record_staged(a, r, me);
+        if (unlock_record(a, r, me, &ignored)) ++(needed ? out.kept_records : out.records);
     }
 
     it = book().find(&a);
-    if (it != book().end() && it->second.table) {
+    if (it != book().end() && it->second.table && !keep_table) {
         LockHolder h;
         if (table_lock_holder(a, &h) && h.intent) {
             out.kept_intent = true;

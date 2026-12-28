@@ -41,6 +41,8 @@
 //   reader lease, and the table lock of an open SQLSEL/ODBC write transaction
 //   (its COMMIT or ROLLBACK releases it).
 //   UNLOCK <recno> releases one record lock; UNLOCK TABLE only the table lock.
+//   A lock that protects a change waiting under TABLE ON stays until COMMIT or
+//   ROLLBACK, and UNLOCK says so.
 //
 // risk:
 //   requires_open_table: yes except usage
@@ -62,6 +64,12 @@
 #include "xbase.hpp"
 #include "xbase_locks.hpp"
 #include "textio.hpp"
+#include "cli/table_row_locks.hpp"
+#include "workarea_util.hpp"
+
+// Changes made under LOCK TABLE have no record locks of their own (AIF-162).
+static constexpr const char* kTableStays =
+    " The table lock stays until COMMIT or ROLLBACK: changes are waiting under it.";
 
 static std::string read_rest(std::istringstream& iss) {
     std::string s; std::getline(iss >> std::ws, s); return textio::trim(s);
@@ -104,18 +112,26 @@ void cmd_UNLOCK(xbase::DbArea& a, std::istringstream& iss) {
     std::string rest = up(read_rest(iss));
     if (rest.empty() || rest == "ALL") {
         // VFP UNLOCK: every lock this session holds in this area.
-        const auto r = xbase::locks::release_user_locks(a);
+        const bool keep = dottalk::table::keep_table_lock_for_changes(cli::slot_of_area(&a));
+        const auto r = xbase::locks::release_user_locks(a, keep);
         std::string msg = "UNLOCK: released " + std::to_string(r.records) + " record lock(s)";
         if (r.table) msg += " and the table lock";
         msg += ".";
         if (r.kept_intent) {
             msg += " The table lock of the open SQL write transaction stays until COMMIT or ROLLBACK.";
         }
+        if (r.kept_records)
+            msg += " " + std::to_string(r.kept_records) + " record(s) with waiting changes stay locked until COMMIT or ROLLBACK.";
+        if (keep) msg += kTableStays;
         cli::cmdout::print_line(msg);
         return;
     }
 
     if (rest == "TABLE") {
+        if (dottalk::table::keep_table_lock_for_changes(cli::slot_of_area(&a))) {
+            cli::cmdout::print_line(std::string("UNLOCK:") + kTableStays);
+            return;
+        }
         xbase::locks::unlock_table(a);
         cli::cmdout::print_message(dottalk::helpdata::MessageId::UnlockTableUnlockedText);
         return;
@@ -125,6 +141,11 @@ void cmd_UNLOCK(xbase::DbArea& a, std::istringstream& iss) {
     try {
         std::uint64_t n = std::stoull(rest);
         xbase::locks::unlock_record(a, n);
+        if (xbase::locks::holds_record_staged(a, n, xbase::locks::current_owner())) {
+            cli::cmdout::print_line("UNLOCK: record " + std::to_string(n) +
+                " has a waiting change and stays locked until COMMIT or ROLLBACK.");
+            return;
+        }
         cli::cmdout::print_message(
             dottalk::helpdata::MessageId::UnlockRecordUnlockedText,
             {{"recno", std::to_string(n)}});

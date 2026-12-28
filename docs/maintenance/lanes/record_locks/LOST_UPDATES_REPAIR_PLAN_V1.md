@@ -96,8 +96,7 @@ processes on record 1: Y does `REPLACE A WITH A + 1`, X then does
 
 ## Still open
 
-- Under TABLE ON, `REPLACE A WITH A + 1` works the value out when it is staged and holds no lock, so another
-  program's change to the SAME field before COMMIT is overwritten. Other fields are kept.
+- TABLE ON (a buffered change held no lock until COMMIT) is repaired 2026-12-28 PT: `TABLE_ON_LOCKS_V1.md`.
 - Editors that `set()` a field and call `writeCurrent()` themselves (`app_simple_browser.cpp` and others)
   were not changed.
 - A program that only reads through a CNX order sees another program's saves when it writes or reopens.

@@ -8,6 +8,7 @@
 // status: supported
 
 #include "cli/table_state.hpp"
+#include "cli/table_row_locks.hpp"
 
 #include <algorithm>   // std::max, for next_insert_key
 #include <array>
@@ -200,6 +201,7 @@ void set_enabled(int area0, bool enabled) {
     s.enabled = enabled;
     if (enabled) {
         s.tb.clear();
+        settle_row_locks(area0);
     }
 }
 
@@ -263,6 +265,7 @@ void clear_dirty_all() {
     for (int i = 0; i < xbase::MAX_AREA; ++i) {
         state_store()[i].dirty = false;
         state_store()[i].tb.clear();
+        settle_row_locks(i);
     }
 }
 
@@ -1876,6 +1879,8 @@ void set_history_enabled(int area0, bool value) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Table Buffer Access
 // ─────────────────────────────────────────────────────────────────────────────
+
+RowLocks& row_locks(int area0) { return state_store()[area0].row_locks; }
 
 TableBuffer& get_tb(int area0) {
     if (!in_range(area0)) throw std::out_of_range("Invalid area index");

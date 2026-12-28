@@ -47,8 +47,10 @@ ai_report_audit:
     intake    : docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md
     owner     : member.derald
     steward   : member.ai.claude.cowork
-    status    : CHARTERED. NOTHING IS BUILT. BLOCKED ON AIF-113 -- see section 5,
-                which is the section to read if only one is read.
+    status    : BUILT for TABLE ON, 2026-12-28 PT (owner "do it"). As built:
+                docs/maintenance/lanes/record_locks/TABLE_ON_LOCKS_V1.md.
+                AIF-113 no longer blocks it: a closing area releases its locks.
+                The text below is the charter as it was written.
     opened    : 2026-09-11
     baseline  : 1c0669ead
 
