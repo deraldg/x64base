@@ -36,6 +36,7 @@ The owner asked: "design a better backup system for us".
 | 2026-12-28 | The unplugged copy is a thumb drive. No cloud storage is bought | owner |
 | 2026-12-28 | restic may be installed on Grimwood | owner |
 | 2026-12-28 | "The old job keeps running until the new copies prove themselves" | card text the owner approved |
+| 2026-12-28 | The two LTI secret files are left out of both kinds of copy | owner |
 | 2026-12-28 | "approved design, document thoroughly" | owner |
 
 **Not approved, so do not do it:** stopping the nightly zips, buying cloud storage, and
@@ -49,8 +50,8 @@ restore tests.
 | --- | --- | --- |
 | Nightly backup | `tools/backup_tools/grimwood_backup.ps1`, `backup_runs.psm1`, `register_backup_tasks.ps1` | running since 2026-12-08; repaired 2026-12-28 (PR 1120) |
 | Watcher outside the machine | `watch.py` in the private repository `x64base-backup`; `backup_heartbeat.py` here | watching since 2026-12-28 |
-| Restore script and monthly test | `restore_backup.py`, pass `PASS.BACKUP.RESTORE` | PR 1126 |
-| Versioned copies, and the thumb drive | `versioned_backup.py`, `versioned_excludes.txt`, `register_versioned_tasks.ps1` | PR 1127; not yet set up on the machine |
+| Restore script and monthly test | `restore_backup.py`, pass `PASS.BACKUP.RESTORE` | merged 2026-12-28 (PR 1126) |
+| Versioned copies, and the thumb drive | `versioned_backup.py`, `versioned_excludes.txt`, `register_versioned_tasks.ps1` | merged 2026-12-28 (PR 1127); not yet set up on the machine |
 
 ## The yardstick: 3-2-1-1-0
 
@@ -141,10 +142,9 @@ Read these before building anything new here.
 
 - **LMDB indexes and build output.** Left out on purpose. `BUILDLMDB` and a build make them.
 - **Secrets**: the BBS tokens, the mail and LMS sign-ins and the backup password. They
-  belong in the owner's password manager. BBS tokens can be issued again. **Exception, found
-  2026-12-28:** the two LabTalk LTI secrets (`lti\tool_private.pem`, `lti\flask_secret`) are
-  still copied by both programs. The nightly zip is not encrypted. Leaving them out is a
-  question to the owner.
+  belong in the owner's password manager. BBS tokens can be issued again. The two LabTalk LTI
+  secrets (`lti\tool_private.pem`, `lti\flask_secret`) were still copied until 2026-12-28.
+  The owner chose to leave them out (PR 1137). Zips made before that still hold them.
 - **Windows' own settings**: scheduled tasks, ODBC data source names, installed programs. The
   runbook lists what to set up again.
 - **Loose files directly in `D:\code`**, such as `register-bbsd-startup.ps1` and
