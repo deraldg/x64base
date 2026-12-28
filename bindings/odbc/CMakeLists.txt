@@ -112,6 +112,18 @@ target_link_libraries(sqlsel_native PUBLIC xbase memo xindex)
 # LMDB directly in the lmdb flavor, so the core needs LMDB's header too.
 if(X64BASE_ODBC_FLAVOR STREQUAL "lmdb")
   find_package(unofficial-lmdb CONFIG REQUIRED)
+  # LMDB 1.0 cannot open the indexes DotTalk++ makes with 0.9 (vcpkg.json pins it).
+  include(CheckCXXSourceCompiles)
+  set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)   # the header is enough, link nothing
+  set(CMAKE_REQUIRED_LIBRARIES unofficial::lmdb::lmdb)
+  check_cxx_source_compiles("#include <lmdb.h>
+    static_assert(MDB_VERSION_MAJOR == 0 && MDB_VERSION_MINOR == 9);
+    int probe() { return 0; }" X64BASE_ODBC_LMDB_IS_0_9)
+  unset(CMAKE_REQUIRED_LIBRARIES)
+  unset(CMAKE_TRY_COMPILE_TARGET_TYPE)
+  if(NOT X64BASE_ODBC_LMDB_IS_0_9)
+    message(FATAL_ERROR "The lmdb flavor needs LMDB 0.9, the version DotTalk++ makes its indexes with.")
+  endif()
   target_link_libraries(sqlsel_native PRIVATE unofficial::lmdb::lmdb)
 endif()
 # AIF-203 L1: the shared session library (cmake/X64baseSession.cmake), the one
