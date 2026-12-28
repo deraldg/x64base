@@ -1009,6 +1009,15 @@ def st_catalogs(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     fig = _refresh_command_figure(ctx, Path(ctx.site_root) / COMMAND_FIGURE_SITE, log,
                                   d / "command_figure_check.txt")
     ok = ok and fig["check_exit"] == 0
+    if fig["redrawn"]:
+        # The site records a checksum for every copy of an engine figure
+        # (diagrams/image-sources.json); its own sync re-records it, or the site
+        # build's image-source check fails on the redrawn file. Its exit is logged,
+        # not gated: it also reports Mermaid sources that differ, which the site
+        # build judges in the site stage.
+        fig["site_sync_exit"] = run(["node", "scripts/check-image-sources.mjs", "--sync"],
+                                    Path(ctx.site_root), log, d / "site_image_sync.txt",
+                                    env={"X64BASE_CCODE_ROOT": str(ctx.wt)})
     if fig["redrawn"] or any(v["synced"] for v in res.values()):
         log.append("  site pages rewritten: commit them in the site worktree")
     return ("PASS" if ok else "FAIL"), {"pages": res, "command_figure": fig}
