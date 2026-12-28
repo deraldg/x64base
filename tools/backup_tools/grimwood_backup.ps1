@@ -496,6 +496,14 @@ if (-not $SkipCard) {
 
 Invoke-Step 'prune local runs' { Remove-OldRuns $LocalRoot }
 
+# --- 7. Tell the watcher outside this machine ------------------------------
+# A machine that is off cannot say so. A daily check in the private off-site repository
+# emails the owner when this has not come for 26 hours. Sent for a whole run only.
+if ((Test-RunComplete $runDir) -and -not $dataSuspect) {
+    try { (& $Python (Join-Path $PSScriptRoot 'backup_heartbeat.py') whole_run_utc 2>&1) | ForEach-Object { Write-Log "$_" } }
+    catch { Write-Log "WARN: heartbeat not sent: $($_.Exception.Message)" }
+}
+
 $final = if ($errors.Count) { 'PARTIAL' } else { 'OK' }
 Write-Log "DONE status=$final errors=$($errors.Count) warnings=$($warnings.Count) (MANIFEST.json status covers steps before the copies)"
 if ($errors.Count) {

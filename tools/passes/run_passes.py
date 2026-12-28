@@ -651,6 +651,13 @@ def _live_links():
     return mod
 
 
+def _restore():
+    spec = importlib.util.spec_from_file_location("restore_backup", ROOT / "tools" / "backup_tools" / "restore_backup.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _bloat():
     spec = importlib.util.spec_from_file_location("bloat_audit", HERE / "bloat_audit.py")
     mod = importlib.util.module_from_spec(spec)
@@ -694,6 +701,7 @@ CHECKS = {
     "PASS.BLOAT": lambda root, now: _bloat().check_bloat(root, now),
     "PASS.TEMP": lambda root, now: check_temp(root, now),
     "PASS.LIVELINKS": lambda root, now: _live_links().check(root),
+    "PASS.BACKUP.RESTORE": lambda root, now: _restore().check(exe=ENGINE and ENGINE.exe),
     "PASS.HANDOFFS": lambda root, now: check_handoffs(root, now),
 }
 
