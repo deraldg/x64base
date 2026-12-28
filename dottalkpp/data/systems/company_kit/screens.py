@@ -107,6 +107,9 @@ class Referee:
             self.used.update(self.names & set(re.findall(r"\b(?:FROM|JOIN)\s+(\w+)", sql)))
         return rows
 
+    def close(self):
+        self.db.close()
+
 
 class Year:
     """One company's year. source: X64base, or the Referee. lines: the lines of the company's statements."""

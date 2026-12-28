@@ -170,6 +170,7 @@ def main() -> int:
         conn.close()
         check(f"the recall finds the same batches, stores and tubs as a plain count, for {len(tubs)} tubs", not wrong, wrong)
         refuses("a recall from a batch of milk", lambda: shop.recall(one("SELECT MIN(BATCH) FROM MOVES WHERE KIND = 'BOUGHT'")))
+        shop.data.close()  # Windows does not delete a file that is still open
     print(f"{sum(results)}/{len(results)} tests pass")
     return 0 if all(results) else 1
 

@@ -1403,7 +1403,11 @@ The day dial goes on past December 31, 2025, to the last day that has work. The 
 The names of the shelves in the cold room stood behind the stacks and were hard to read, in 2025 too. They now stand in front.
 
 **Tested (Linux, Chromium).** `ltc_live_test.py`: 23 of 23. Before any work, the live page has the same data as the saved one. After each of seven pieces of work, from the lab's answer to what is thrown out on January 20, x64base and SQLite give the same.
-855 views of the saved page (seven screens, every third day) are as before but for the shelf names. In the browser, the page took a new pickup of milk by itself and kept its screen and its day, and said so when the server stopped. The boats' `--check` is up to date. **Not run on Windows.**
+855 views of the saved page (seven screens, every third day) are as before but for the shelf names. In the browser, the page took a new pickup of milk by itself and kept its screen and its day, and said so when the server stopped. The boats' `--check` is up to date.
+
+**On Windows.** Derald ran `ltc_live_test.py` twice on 2026-12-27, at 7d7afd9100 and, after the foreign key checks (PR 1092), at 00a8e28e2b. Each time all 23 comparisons passed, and then the test itself stopped with an error: it could not delete its temporary folder. So the results say 23 of 24.
+The test had left SQLite files open. Linux deletes an open file and Windows does not, so the Linux run had shown nothing. The same fault was in `ltc_office_test.py`, `orf_office_test.py` and `orf_loop_test.py`, and all four now close their files first. On Linux they pass (23, 41, 29 and 71 checks), with no file open when the folder goes.
+Not yet seen on Windows: these four tests after the fix, and a step done in the real app showing up on the page.
 
 **Left open.** The boats' page still ends on December 31. The live page follows one app on one computer.
 
