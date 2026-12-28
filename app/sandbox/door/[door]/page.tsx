@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Link from "@/components/StaticLink";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { SiteSidebar } from "@/components/SiteSidebar";
+import { Diagram } from "@/components/Diagram";
 import { door, doors } from "@/lib/site-map";
 
 // SANDBOX. One page per door, built from config/site-map.json: its shelves and
@@ -35,10 +36,16 @@ export default async function DoorPage({ params }: { params: Promise<{ door: str
           </p>
         ) : null}
         {d.picture ? (
-          <a href={d.picture.src} className="mt-5 block overflow-hidden rounded-2xl border border-border bg-white p-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={d.picture.src} alt={d.picture.alt} loading="lazy" className="mx-auto block max-h-80 w-auto max-w-full" />
-          </a>
+          <div className="mt-5">
+            {d.picture.kind === "diagram" ? (
+              <Diagram src={d.picture.src} alt={d.picture.alt} />
+            ) : (
+              <a href={d.picture.src} className="block overflow-hidden rounded-2xl border border-border bg-white p-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={d.picture.src} alt={d.picture.alt} loading="lazy" className="mx-auto block max-h-80 w-auto max-w-full" />
+              </a>
+            )}
+          </div>
         ) : null}
         <p className="mt-3 text-xs text-muted">
           {d.shelves.length} {d.shelves.length === 1 ? "shelf" : "shelves"}, {pages} links. Built from the page list.

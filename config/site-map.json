@@ -412,12 +412,14 @@
             {
               "href": "/docs/getting-started/installation",
               "label": "Windows x64 (the released build)",
-              "also": true
+              "also": true,
+              "description": "The beta download or a source build. The only proven install route."
             },
             {
               "href": "/docs/getting-started/installation#linux-or-wsl-core",
               "label": "Linux and WSL (built from source)",
-              "also": true
+              "also": true,
+              "description": "The build profiles for Linux and WSL. No install route is proven there yet."
             },
             {
               "href": "/docs/getting-started/android",
@@ -430,7 +432,8 @@
             {
               "href": "/docs/engine/pinocchio-benchmarks#byte-order-and-ibm-mainframes",
               "label": "IBM Z mainframes (passing under emulation)",
-              "also": true
+              "also": true,
+              "description": "A big-endian build passed 61 of 62 tests in an emulated machine. Not yet run on real hardware."
             }
           ]
         }
