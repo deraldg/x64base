@@ -40,6 +40,7 @@ publication_check:
     - {id: function_catalog, mode: hard}
     - {id: error_codes, mode: hard}
     - {id: locales, mode: hard}
+    - {id: generated_pages, mode: hard}
     - {id: section_inventory, mode: hard}
 """,
                 encoding="utf-8",
@@ -91,6 +92,7 @@ publication_check:
     - {id: function_catalog, mode: hard}
     - {id: error_codes, mode: hard}
     - {id: locales, mode: hard}
+    - {id: generated_pages, mode: hard}
     - {id: section_inventory, mode: hard}
 """
             manifest = root / "manifest.yaml"
@@ -135,6 +137,7 @@ totals: {generated: 0, derived: 0, maintained: 2, maintained_current: 0, reporte
     - {id: function_catalog, mode: hard}
     - {id: error_codes, mode: hard}
     - {id: locales, mode: hard}
+    - {id: generated_pages, mode: hard}
     - {id: section_inventory, mode: hard}
 """
         classes = """classes:

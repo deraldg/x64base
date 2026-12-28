@@ -53,7 +53,8 @@
 # which defaults to 127.0.0.1:8766/<App_ID> here, and only this computer can open it
 # (http://127.0.0.1:3020). Needs Node.js 20.9 or later, and no built app program. The
 # first start installs and builds the page. The window stays with the page: Ctrl+C
-# stops it.
+# stops it. Its SQL box, /sql, logs in as member.ai.sqlpage when that member has a
+# token file (AIF-215; gui\web\README.md, "The SQL page").
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
@@ -229,11 +230,17 @@ function Start-Web {
         $env:UIDEF_WEB_MENU  = $row.Menu
         $env:UIDEF_WEB_SCREENS = $row.Screens
         $env:UIDEF_WEB_FIRST = if ($row.First_Action -eq 'open.screen') { $row.First_Target } else { '' }
+        # The SQL page has its own login on the same database (AIF-215). No token file, no SQL page.
+        $sqlToken = Join-Path $env:LOCALAPPDATA 'x64base\bbs\tokens\member.ai.sqlpage.token'
+        $hasSql = Test-Path -LiteralPath $sqlToken
+        $env:UIDEF_WEB_SQL_MEMBER     = if ($hasSql) { 'member.ai.sqlpage' } else { '' }
+        $env:UIDEF_WEB_SQL_TOKEN_FILE = if ($hasSql) { $sqlToken } else { '' }
         $running = Start-Process -FilePath $node.Source -ArgumentList "`"$next`"", 'start', '-H', '127.0.0.1', '-p', $port -NoNewWindow -PassThru
         try {
             for ($i = 0; $i -lt 100 -and -not $running.HasExited -and -not (Test-Port); ++$i) { Start-Sleep -Milliseconds 200 }
             if ($running.HasExited) { throw 'The page did not start; the reason is above.' }
             Write-Host "$($row.Title): $url (server $Server as $Member, read-only). Ctrl+C stops the page."
+            Write-Host $(if ($hasSql) { "SQL box: $url/sql (as member.ai.sqlpage)" } else { 'SQL box: no login yet; see "The SQL page" in gui\web\README.md' })
             if ($IsWindows) { Start-Process $url }
             $running.WaitForExit()
         } finally {

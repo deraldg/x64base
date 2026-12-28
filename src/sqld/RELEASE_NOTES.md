@@ -11,6 +11,10 @@ is 1.1 ("alpha 1.b"); at beta only the word changes.
 
 ## Unreleased (version not bumped yet)
 
+- Limits for one login (AIF-215, 2026-12-28 PT, contract 9l): `member_limits` in
+  `sqld.json` gives a member a shorter statement timeout, a memory limit, or both. A
+  query past the memory limit answers `53200` and the connection stays. A login with a
+  memory limit may only read. Members not listed are served as before.
 - XWP 1.5 (AIF-120, 2026-12-25 PT): the server says which keys are unique (META kind 8)
   and which fields a new row must fill, with their defaults (META kind 6), so the house
   apps follow the same rules through the server as without it. Older clients get the

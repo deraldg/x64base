@@ -38,6 +38,7 @@ a { color: var(--mark); }
 
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; padding: 0.25rem 1rem 0.25rem 0.5rem; background: var(--paper); border-bottom: 1px solid var(--line); }
 header > a { margin-left: auto; color: var(--ink); font-weight: 600; text-decoration: none; }
+header > a + a { margin-left: 0; font-weight: 400; }
 header > a:hover { text-decoration: underline; }
 main { min-height: 0; overflow: auto; }
 footer { display: flex; justify-content: space-between; gap: 1rem; min-height: 1.9rem; padding: 0.25rem 1rem; background: var(--paper); border-top: 1px solid var(--line); color: var(--faint); font-size: 0.875rem; }
@@ -81,6 +82,36 @@ footer > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; 
 .paper[aria-busy="true"] tbody { opacity: 0.45; transition: opacity 0.1s 0.25s; }
 .paper button.link { padding: 0; border: 0; background: none; color: var(--mark); font: inherit; text-decoration: underline; cursor: pointer; }
 .wait { padding: 1rem 1.5rem; }
+
+/* SQL: the tables beside the box, the rows under both */
+.sql { display: grid; grid-template: auto auto minmax(0, 1fr) / 19rem minmax(0, 1fr); gap: 0.6rem 1rem; height: 100%; padding: 0.9rem 1rem 1rem; }
+.sql h1 { grid-column: 1 / -1; }
+.sql aside { grid-row: 2 / -1; min-height: 0; overflow: auto; background: var(--paper); border: 1px solid var(--line); padding: 0.3rem 0.4rem; }
+.sql aside ul { margin: 0; padding: 0; list-style: none; }
+.sql aside ul ul { margin: 0 0 0.4rem 1.6rem; }
+.sql aside p { margin: 0.2rem 0 0.4rem 1.6rem; color: var(--faint); }
+.sql aside span { color: var(--faint); font-size: 0.8125rem; }
+.sql aside button { padding: 0.15rem 0.3rem; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.sql aside button:hover { background: var(--band); }
+.sql aside li { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); align-items: start; }
+.sql aside li > ul, .sql aside li > p { grid-column: 1 / -1; }
+.sql aside li li { display: flex; align-items: baseline; gap: 0.5rem; }
+.sql .fold::before { content: "+"; display: block; width: 0.9rem; text-align: center; color: var(--faint); }
+.sql .fold[aria-expanded="true"]::before { content: "\2212"; }
+.sql textarea { display: block; width: 100%; min-height: 5rem; resize: vertical; padding: 0.5rem 0.6rem; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); color: inherit; font: 0.9375rem/1.45 Consolas, ui-monospace, monospace; }
+.sql form p { display: flex; align-items: baseline; gap: 0.6rem; max-width: none; margin: 0.5rem 0 0; }
+.sql form button { padding: 0.3rem 1.1rem; border: 1px solid var(--line); border-radius: 4px; background: var(--band); color: inherit; font: inherit; cursor: pointer; }
+.sql form button[type="submit"]:enabled { background: var(--mark); border-color: var(--mark); color: var(--on-mark); }
+.sql form button:disabled { opacity: 0.5; cursor: default; }
+.sql form span { color: var(--faint); font-variant-numeric: tabular-nums; }
+.sql .refusal { padding: 0.5rem 0.7rem; border-left: 3px solid light-dark(#a33a1f, #f0a08a); background: var(--paper); white-space: pre-wrap; }
+.null { color: var(--faint); font-style: italic; }
+[aria-selected="true"] .null { color: inherit; }
+
+@media (max-width: 48rem) {
+  .sql { grid-template: auto auto 8rem minmax(12rem, 1fr) / minmax(0, 1fr); overflow: auto; }
+  .sql aside { grid-row: 3; }
+}
 
 /* designed screens: folder tabs, one list, and the lists that follow its row under it */
 .screen { display: flex; flex-direction: column; height: 100%; padding: 0.6rem 1rem 1rem; }
