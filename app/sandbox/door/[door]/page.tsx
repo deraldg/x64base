@@ -40,9 +40,12 @@ export default async function DoorPage({ params }: { params: Promise<{ door: str
             {d.picture.kind === "diagram" ? (
               <Diagram src={d.picture.src} alt={d.picture.alt} />
             ) : (
-              <a href={d.picture.src} className="block overflow-hidden rounded-2xl border border-border bg-white p-2">
+              // An illustration fills the column edge to edge; a screenshot is shown
+              // whole, uncropped. No white frame: that is for diagrams, whose lines
+              // need a white ground in the dark theme.
+              <a href={d.picture.src} className="block overflow-hidden rounded-2xl border border-border bg-card">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={d.picture.src} alt={d.picture.alt} loading="lazy" className="mx-auto block max-h-80 w-auto max-w-full" />
+                <img src={d.picture.src} alt={d.picture.alt} loading="lazy" className={d.picture.kind === "illustration" ? "block max-h-96 w-full object-cover" : "mx-auto block max-h-96 w-auto max-w-full"} />
               </a>
             )}
           </div>
