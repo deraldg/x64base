@@ -100,3 +100,15 @@ history.
 `public/artifacts/lessons-v1.json`. After a lesson is added or changed in the engine tree:
 `npm run derive:lessons -- --engine <engine tree>`. A lesson that has a page here links to
 it; any other links to its text on GitHub.
+
+## Door pictures and enlarging
+
+- A door's illustration fills the column edge to edge; a screenshot is shown whole; a diagram keeps
+  its white frame and is fitted to the column, never scrolled or cut off.
+- `node scripts/sandbox-door-diagrams.mjs` draws the Start door's map of the eight doors (from
+  `config/site-map.json`) and the chain on "How it is built". Re-run it after the doors change.
+- `components/Enlarge.tsx` shows a picture large over the page when it is clicked (the storyboard
+  panels on the cover). Use it where the reader needs to read the picture and the card already
+  has a link of its own.
+- `node scripts/check-door-quotes.mjs` (part of `npm run build`) fails when a door's "in the site's
+  own words" sentence is not on a content page word for word.

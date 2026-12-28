@@ -60,15 +60,15 @@
         }
       ],
       "picture": {
-        "src": "/images/story/x64base-glass-engine.png",
-        "alt": "The glass engine: a cutaway showing work areas, indexes, commit and rollback",
-        "kind": "illustration"
+        "src": "/images/site/doors-map.svg",
+        "alt": "The eight doors of the site and what each one answers",
+        "kind": "diagram"
       }
     },
     {
       "id": "engine",
       "label": "Engine",
-      "mission": "x64base is the stateful data substrate: tables, records, fields, memos, indexes, relations and work areas.",
+      "mission": "x64base is the stateful data substrate for tables, records, fields, memos, indexes, relations, work areas, validation, and storage lifecycles.",
       "blurb": "How the engine stores, finds and protects data, with every layer open to inspection.",
       "shelves": [
         {
@@ -195,7 +195,7 @@
     {
       "id": "dottalk",
       "label": "DotTalk++",
-      "mission": "DotTalk++ is the executable campus language: commands, scripts, observation, repeatable labs and proof readback.",
+      "mission": "DotTalk++ is the executable campus language for commands, scripts, observation, repeatable labs, and proof readback.",
       "blurb": "The command language that runs the engine and shows what it did.",
       "shelves": [
         {
@@ -447,7 +447,7 @@
     {
       "id": "proof",
       "label": "Proof",
-      "mission": "Students, developers, educators and AI collaborators share governed evidence instead of separate simplified stories.",
+      "mission": "Students, developers, educators, and AI collaborators share governed evidence instead of receiving separate simplified stories.",
       "blurb": "What has been shown to work, how it was shown, and where it falls short. Red results are kept.",
       "shelves": [
         {
@@ -511,7 +511,7 @@
     {
       "id": "campus",
       "label": "Campus",
-      "mission": "The Laboratory Campus turns live project work into labs, lessons, cases, datasets, tools and learning paths.",
+      "mission": "The Laboratory Campus is the configurable learning environment that turns live project work into labs, lessons, cases, datasets, tools, and learning paths.",
       "blurb": "Learn data systems by using, inspecting and helping to build a real one.",
       "shelves": [
         {
@@ -675,7 +675,7 @@
     {
       "id": "build",
       "label": "How it is built",
-      "mission": "Co-development is curriculum: the database, its development process and its curriculum are made from the same inspectable materials.",
+      "mission": "The long-term goal is not merely a database product with training attached. It is a place where the database, its development process, and its curriculum are made from the same inspectable materials.",
       "blurb": "Engine, language and documentation built together, with people and AI working from the same evidence.",
       "shelves": [
         {
@@ -847,8 +847,8 @@
         }
       ],
       "picture": {
-        "src": "/images/sdlc/selfdoc-feed-pipeline-map-v2.svg",
-        "alt": "How source, HELP and metadata feed the documentation",
+        "src": "/images/site/built-chain.svg",
+        "alt": "The chain of evidence: runtime proves, source defines, HELP explains, metadata organizes, SelfDoc preserves, MDO curates, reviewed publication teaches",
         "kind": "diagram"
       }
     },

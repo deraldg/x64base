@@ -311,6 +311,14 @@
       "sha256": "f063416b646c3617e80daad42f9508fb2d8b5176432b8489868afd30f266226b"
     },
     {
+      "path": "public/images/site/built-chain.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/site/doors-map.svg",
+      "class": "site-svg"
+    },
+    {
       "path": "public/images/story/x64base-glass-engine.png",
       "class": "illustration"
     },

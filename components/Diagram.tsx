@@ -7,12 +7,13 @@ import { measure } from "@/lib/diagram-frame";
  * A tall drawing is not blown up to the full page width: it is shown close to
  * the smallest size at which its labels still read.
  */
-export function Diagram({ src, alt, breakout = false }: { src: string; alt: string; breakout?: boolean }) {
+export function Diagram({ src, alt, breakout = false, fit = false }: { src: string; alt: string; breakout?: boolean; fit?: boolean }) {
   const d = measure(src);
   const tall = d ? d.height > d.width * 1.4 : false;
-  const min = d ? Math.min(d.minWidth, d.width) : undefined;
+  // fit: a door picture is shown whole in the column, never scrolled or cut off.
+  const min = fit ? undefined : d ? Math.min(d.minWidth, d.width) : undefined;
   // Shown close to the smallest size at which the labels still read, never blown up.
-  const max = d ? Math.ceil(Math.min(d.width, d.minWidth * 1.08)) : undefined;
+  const max = d ? Math.ceil(fit ? d.width : Math.min(d.width, d.minWidth * 1.08)) : undefined;
   // A drawing too wide for the page column may use the whole window instead.
   const wide = breakout && !!d && (min ?? 0) > 1100;
   const frame = wide

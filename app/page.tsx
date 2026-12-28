@@ -1,3 +1,4 @@
+import { Enlarge } from "@/components/Enlarge";
 import type { Metadata } from "next";
 import Link from "@/components/StaticLink";
 import { ArrowRight } from "lucide-react";
@@ -136,10 +137,7 @@ export default function CoverPage() {
         </p>
         <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
           {panels.map((src, i) => (
-            <Link key={src} href="/docs/labtalk/cases-storyboard" className="block overflow-hidden rounded-xl border border-border">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt={`Storyboard panel ${i + 1}`} width={960} height={540} loading="lazy" className="h-auto w-full" />
-            </Link>
+            <Enlarge key={src} src={src} alt={`Storyboard panel ${i + 1}`} width={960} height={540} className="overflow-hidden rounded-xl border border-border" />
           ))}
         </div>
       </section>
