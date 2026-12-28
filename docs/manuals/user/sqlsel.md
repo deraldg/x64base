@@ -823,6 +823,39 @@ Evidence: spec `LOCK_ESCALATE`; `uidef_two_client_test --row-locks` S10a/S10b
 (two writers); `tools/checks/pr/Check-LOCKESC-Windows.ps1` (the Windows sweep);
 lane doc `docs/maintenance/lanes/record_locks/RECORD_LOCKS_SCOPE_V1.md`, R5.
 
+### 9b. The same locks for REPLACE under TABLE ON (added 2026-12-28 PT)
+
+`TABLE ON` lets changes wait in memory until `COMMIT`. Each changed record is
+locked when it is changed and stays locked until `COMMIT` or `ROLLBACK`, so
+two programs cannot work out a value from the same old one:
+
+| Program 1 | Program 2 |
+|---|---|
+| `TABLE ON` | |
+| `REPLACE A WITH A + 1` (10 becomes 11) | |
+| | `REPLACE A WITH A + 1`: "record is locked (lock exists (held by process 4647))" |
+| `COMMIT` (11 is saved) | |
+| | `REPLACE A WITH A + 1` (12) |
+
+- `REPLACE`, `MULTIREP`, `CALCWRITE` and `DELETE` do this by themselves. The
+  second program waits as long as `SET REPROCESS` says (one second unless
+  changed), then is refused and told who holds the lock.
+- `REPLACE ALL` and other many-record forms lock all their records first. If
+  one is held, nothing is changed. Past `SET LOCKESCALATE` records they take
+  the table lock instead, as in 9a.
+- A repeated calculation counts on: `REPLACE A WITH A + 1` twice before
+  `COMMIT` adds 2. `? A` and `LIST` show the saved value until `COMMIT`.
+- `UNLOCK` keeps a lock that protects a waiting change, and says so. A `LOCK`
+  you took yourself stays after `COMMIT` until you `UNLOCK`.
+- If something that ignores locks changed the record anyway, `COMMIT` is
+  refused, writes nothing and keeps your changes. `ROLLBACK`, then redo them.
+- When a program crashes, its locks are cleared by the next program on the
+  same computer that needs them. A lock from another computer is never
+  cleared by itself.
+
+Evidence: `src/tests/test_two_program_writes_cli.py`; lane doc
+`docs/maintenance/lanes/record_locks/TABLE_ON_LOCKS_V1.md`.
+
 ## 10. Blanks, NULL, and memo fields
 
 A field declared `NULL` at `CREATE` (x64 tables since AIF-169 P1, VFP-flavor

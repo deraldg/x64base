@@ -95,6 +95,7 @@
 #include "cli/expr/exact_number.hpp"
 #include "cli/settings.hpp"
 #include "cli/table_state.hpp"
+#include "cli/table_row_locks.hpp"
 #include "cli/cli_currency.hpp"
 #include "cli/field_store_validation.hpp"   // WM-3e-2: the shared type gate
 #include "cli/command_output.hpp"
@@ -487,10 +488,15 @@ void cmd_CALCWRITE(xbase::DbArea& area, std::istringstream& in) {
     }
 
     // OI-102: as REPLACE does -- lock, read again, then work out the value.
+    // Under TABLE ON the lock is kept until COMMIT or ROLLBACK (AIF-162).
     xbase::locks::RecordWriteLock rec_lock;
-    if (!dottalk::table::is_enabled(area0)) {
+    dottalk::table::RowChange change(area, area0);
+    {
         std::string lock_err;
-        if (!xbase::cli::lockForDirectWrite(area, rec_lock, &lock_err)) {
+        const bool locked = dottalk::table::is_enabled(area0)
+            ? dottalk::table::may_stage_current(area, area0, &lock_err) && change.lock(&lock_err)
+            : xbase::cli::lockForDirectWrite(area, rec_lock, &lock_err);
+        if (!locked) {
             cli::cmdout::print_prefixed_message(
                 "CALCWRITE", dottalk::helpdata::MessageId::CalcWriteDetailText,
                 {{"detail", lock_err + "."}});
@@ -506,7 +512,10 @@ void cmd_CALCWRITE(xbase::DbArea& area, std::istringstream& in) {
     xexpr::EvalContext ctx;
     ctx.area = &area;
 
-    const xexpr::Value ev = xexpr::evaluate_expression(rhs, ctx);
+    const xexpr::Value ev = [&] {
+        const dottalk::table::WaitingValuesShown shown(area, area0);
+        return xexpr::evaluate_expression(rhs, ctx);
+    }();
     if (ev.is_null()) {   // AIF-117: as REPLACE stores it
         std::string null_err;
         const bool stored = xbase::cli::replaceFieldNull(area, field1, true, &null_err);

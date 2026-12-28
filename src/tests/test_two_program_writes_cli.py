@@ -2,7 +2,7 @@
 # @dottalk.file v1
 # subsystem: tests
 # layer: test
-# owns: the CLI end-to-end of two programs writing one record or one CNX index (OI-102)
+# owns: the CLI end-to-end of two programs writing one record or one CNX index, and the locks behind TABLE ON (OI-102, AIF-162)
 # project: project.x64base.runtime
 # lane: record_locks
 # owner: member.derald
@@ -13,6 +13,7 @@
 
 Both programs stand on record 1. The second one changes it, and then the first one writes without moving: its copy of
 the record is old. Each case then reads the table back in a third program. The CNX cases do the same to an index.
+The TABLE ON cases go step by step: a change that waits for COMMIT holds its record, so nobody else changes it.
 
     python3 src/tests/test_two_program_writes_cli.py <dottalkpp program>
 
@@ -20,6 +21,7 @@ the record is old. Each case then reads the table back in a third program. The C
 Exit 0: every case held. Exit 1: at least one change was lost. Everything is written to a temporary folder.
 """
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -134,9 +136,91 @@ def index_case(engine, buffered_one, buffered_two):
     return got == [30, 45, 50], f"in order {got}", said + found
 
 
+BUFFERED = "TABLE ON"
+ADD = "REPLACE A WITH A + 1"
+HELD = r"record is locked \(lock exists \(held by .*process \d+\)\)"
+REFUSED = "COMMIT: refused -- record 1 was changed"
+
+# name, the steps (who, what they type, what must be printed or None), the three rows (A, B) that must be on disk.
+# Who is 1 or 2; "raw" writes A of record 1 past every lock, "kill" ends program 1 the hard way.
+LOCKS = [
+    ("the second program is refused until COMMIT",
+     [(1, [BUFFERED, ADD], "buffered"), (2, [ADD], HELD), (1, ["COMMIT"], "complete"), (2, [ADD], "Replaced")], [(12, 100), *UNTOUCHED[1:]]),
+    ("and with both buffering",
+     [(1, [BUFFERED, ADD], None), (2, [BUFFERED, ADD], HELD), (1, ["COMMIT"], None), (2, [ADD, "COMMIT"], "complete")], [(12, 100), *UNTOUCHED[1:]]),
+    ("ROLLBACK lets the record go",
+     [(1, [BUFFERED, ADD, "ROLLBACK"], None), (2, [ADD], "Replaced")], [(11, 100), *UNTOUCHED[1:]]),
+    ("DELETE, CALCWRITE and MULTIREP hold it too",
+     [(1, [BUFFERED, "DELETE", "GO 2", "CALCWRITE A = A + 1", "GO 3", "MULTIREP A WITH A + 1"], None),
+      (2, [ADD], HELD), (2, ["GO 2", ADD], HELD), (2, ["GO 3", ADD], HELD), (1, ["ROLLBACK"], None)], UNTOUCHED),
+    ("other records stay free", [(1, [BUFFERED, ADD], None), (2, ["GO 2", ADD], "Replaced"), (1, ["COMMIT"], None)],
+     [(11, 100), (21, 200), UNTOUCHED[2]]),
+    ("UNLOCK keeps a record that waits", [(1, [BUFFERED, ADD, "UNLOCK"], None), (2, [ADD], HELD), (1, ["COMMIT"], None)],
+     [(11, 100), *UNTOUCHED[1:]]),
+    ("COMMIT keeps the user's own LOCK",
+     [(1, ["LOCK", BUFFERED, ADD, "COMMIT"], None), (2, [ADD], HELD), (1, ["UNLOCK"], None), (2, [ADD], "Replaced")], [(12, 100), *UNTOUCHED[1:]]),
+    ("many records take the table lock",
+     [(1, ["SET LOCKESCALATE TO 2", BUFFERED, "REPLACE ALL A WITH A + 1"], "3 replaced"), (2, [ADD], "table is locked|table lock"),
+      (1, ["COMMIT"], "complete"), (2, [ADD], "Replaced")], [(12, 100), (21, 200), (31, 300)]),
+    ("beside another program's change they lock record by record",
+     [(2, [BUFFERED, "GO 3", ADD], None), (1, ["SET LOCKESCALATE TO 1", BUFFERED, ADD, "GO 2", ADD], None), (1, ["COMMIT"], "complete"),
+      (2, ["COMMIT"], "complete")], [(11, 100), (21, 200), (31, 300)]),
+    ("REPLACE ALL changes nothing when one record is held",
+     [(2, [BUFFERED, "GO 2", ADD], None), (1, [BUFFERED, "REPLACE ALL A WITH A + 1", "COMMIT"], "locked"), (2, ["COMMIT"], None)],
+     [UNTOUCHED[0], (21, 200), UNTOUCHED[2]]),
+    ("APPEND works beside a waiting change",
+     [(1, [BUFFERED, ADD], None), (2, ["APPEND", "REPLACE A WITH 40"], "Appended"), (1, ["COMMIT"], "complete")], [(11, 100), *UNTOUCHED[1:]]),
+    ("COMMIT refuses a record that changed anyway",
+     [(1, [BUFFERED, ADD], None), ("raw", 55, None), (1, ["COMMIT"], REFUSED), (1, ["ROLLBACK", ADD, "COMMIT"], "complete")],
+     [(56, 100), *UNTOUCHED[1:]]),
+    ("a program that dies lets go", [(1, [BUFFERED, ADD], None), ("kill", None, None), (2, [ADD], "Replaced")], [(11, 100), *UNTOUCHED[1:]]),
+    ("also of the table",
+     [(1, ["SET LOCKESCALATE TO 2", BUFFERED, "REPLACE ALL A WITH A + 1"], None), ("kill", None, None), (2, [ADD], "Replaced")],
+     [(11, 100), *UNTOUCHED[1:]]),
+    ("calculations before COMMIT count on",
+     [(1, [BUFFERED, ADD, ADD, "CALCWRITE A = A + 1", "MULTIREP A WITH A + 1", "REPLACE ALL A WITH A + 1", "COMMIT"], None)],
+     [(15, 100), (21, 200), (31, 300)]),
+    ("and with the history kept", [(1, [BUFFERED, "TABLE BUFFER HISTORY ON", ADD, ADD, "COMMIT"], None)], [(12, 100), *UNTOUCHED[1:]]),
+]
+
+
+def write_raw(folder, value):
+    """Puts A of record 1 on disk the way a program that knows no locks would."""
+    with open(Path(folder) / "dbf" / "LU.dbf", "r+b") as f:
+        f.seek(8)
+        header, = struct.unpack("<H", f.read(2))
+        f.seek(header + 1)
+        f.write(b"%6d" % value)
+
+
+def lock_case(engine, steps, want):
+    with tempfile.TemporaryDirectory() as folder:
+        fixture(engine, folder)
+        programs = {1: Program(engine, folder), 2: Program(engine, folder)}
+        said, missing = "", []
+        for who, what, expected in steps:
+            if who == "raw":
+                write_raw(folder, what)
+            elif who == "kill":
+                programs[1].process.kill()
+                programs.pop(1).process.communicate()
+            else:
+                out = programs[who].say(*what)
+                said += out
+                if expected and not re.search(expected, out):
+                    missing.append(f"program {who} did not say '{expected}'")
+        for p in programs.values():
+            p.quit()
+        three = Program(engine, folder)
+        got = rows(three)
+        three.quit()
+    return got == want and not missing, "; ".join([f"{got}", *missing]), said
+
+
 def main():
     engine = str(Path(sys.argv[1]).resolve())
     cases = [(name, row_case, args) for name, *args in ROWS]
+    cases += [("TABLE ON: " + name, lock_case, args) for name, *args in LOCKS]
     if "--rows-only" not in sys.argv:
         cases += [("CNX: " + name, index_case, args) for name, *args in INDEX]
     failed = 0

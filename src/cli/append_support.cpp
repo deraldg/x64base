@@ -30,6 +30,7 @@
 #include "cli/key_index.hpp"
 #include "cli/row_key_plan.hpp"   // WM-11: the key planners, shared with COMMIT
 #include "cli/bulk_rows.hpp"
+#include "cli/append_fence.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -38,6 +39,7 @@
 #include <cstdlib>
 #include <iomanip>
 #include <limits>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -369,13 +371,14 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
     std::vector<dottalk::keys::KeyChange> append_checks;
     if (!keys_allow_blank_rows(A, fills, count, append_checks)) return false;
 
-    std::string err;
-    if (!xbase::locks::try_lock_table(A, &err))
+    std::optional<cli::fence::TableFence> fence;
+    fence.emplace(A, /*required=*/true, /*beside_waiting_rows=*/true);
+    if (!fence->ready)
     {
         cli::cmdout::print_prefixed_message(
             "APPEND",
             dottalk::helpdata::MessageId::AppendTableLocked,
-            {{"detail", err}});
+            {{"detail", fence->error}});
         return false;
     }
 
@@ -502,7 +505,7 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
         }
     }
 
-    xbase::locks::unlock_table(A);
+    fence.reset();   // a lock the caller took with LOCK TABLE stays
 
     if (!ok)
     {
@@ -566,19 +569,20 @@ bool dottalk_append_blank_raw(xbase::DbArea& A, std::uint32_t& rn)
     std::vector<dottalk::keys::KeyChange> append_checks;
     if (!keys_allow_blank_rows(A, fills, 1, append_checks)) return false;
 
-    std::string err;
-    if (!xbase::locks::try_lock_table(A, &err))
+    std::optional<cli::fence::TableFence> fence;
+    fence.emplace(A, /*required=*/true, /*beside_waiting_rows=*/true);
+    if (!fence->ready)
     {
         cli::cmdout::print_prefixed_message(
             "APPEND",
             dottalk::helpdata::MessageId::AppendTableLocked,
-            {{"detail", err}});
+            {{"detail", fence->error}});
         return false;
     }
 
     const bool ok = append_raw_locked(A, rn, fills);
 
-    xbase::locks::unlock_table(A);
+    fence.reset();   // a lock the caller took with LOCK TABLE stays
 
     if (!ok)
     {
@@ -606,13 +610,14 @@ bool dottalk_append_many_raw(xbase::DbArea& A, std::size_t count)
     std::vector<dottalk::keys::KeyChange> append_checks;
     if (!keys_allow_blank_rows(A, fills, count, append_checks)) return false;
 
-    std::string err;
-    if (!xbase::locks::try_lock_table(A, &err))
+    std::optional<cli::fence::TableFence> fence;
+    fence.emplace(A, /*required=*/true, /*beside_waiting_rows=*/true);
+    if (!fence->ready)
     {
         cli::cmdout::print_prefixed_message(
             "APPEND",
             dottalk::helpdata::MessageId::AppendTableLocked,
-            {{"detail", err}});
+            {{"detail", fence->error}});
         return false;
     }
 
@@ -629,7 +634,7 @@ bool dottalk_append_many_raw(xbase::DbArea& A, std::size_t count)
         }
     }
 
-    xbase::locks::unlock_table(A);
+    fence.reset();   // a lock the caller took with LOCK TABLE stays
 
     if (!ok)
     {
@@ -662,13 +667,14 @@ bool dottalk_append_blank_core(xbase::DbArea& A, std::istringstream&)
     std::vector<dottalk::keys::KeyChange> append_checks;
     if (!keys_allow_blank_rows(A, fills, 1, append_checks)) return false;
 
-    std::string err;
-    if (!xbase::locks::try_lock_table(A, &err))
+    std::optional<cli::fence::TableFence> fence;
+    fence.emplace(A, /*required=*/true, /*beside_waiting_rows=*/true);
+    if (!fence->ready)
     {
         cli::cmdout::print_prefixed_message(
             "APPEND",
             dottalk::helpdata::MessageId::AppendTableLocked,
-            {{"detail", err}});
+            {{"detail", fence->error}});
         return false;
     }
 
@@ -688,7 +694,7 @@ bool dottalk_append_blank_core(xbase::DbArea& A, std::istringstream&)
         ok = false;
     }
 
-    xbase::locks::unlock_table(A);
+    fence.reset();   // a lock the caller took with LOCK TABLE stays
 
     if (!ok)
     {

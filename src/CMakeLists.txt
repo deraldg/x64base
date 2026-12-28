@@ -774,6 +774,7 @@ if (BUILD_TESTING AND TARGET xbase)
   add_executable(dottalkpp_table_state_store_test
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_table_state_store.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/table_state.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/table_row_locks.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/common/path_state.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/group_log.cpp
     # AIF-177 WM-11: journal replay mints a SQL-inserted row's keys

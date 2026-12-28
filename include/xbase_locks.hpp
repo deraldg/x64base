@@ -104,6 +104,9 @@ struct LockHolder {
 };
 
 bool table_lock_holder (const DbArea& a, LockHolder* out);
+// Does this work area hold the table lock? Answered from memory, so it can be
+// asked for every record of a big job.
+bool holds_table_lock  (const DbArea& a);
 bool record_lock_holder(const DbArea& a, std::uint64_t recno, LockHolder* out);
 
 // Independent session identity, retaining this process's liveness metadata.
@@ -206,6 +209,10 @@ StageLockResult try_lock_record_staged(DbArea& a, std::uint64_t recno, const Own
 bool holds_record_staged(const DbArea& a, std::uint64_t recno, const Owner& owner);
 bool unlock_record_staged(DbArea& a, std::uint64_t recno, const Owner& owner,
                           std::string* err = nullptr);
+// try_lock_record_staged, retried while the record or table is held, for up to
+// write_wait_ms(). `err` says who holds it.
+bool wait_lock_record_staged(DbArea& a, std::uint64_t recno, const Owner& owner,
+                             std::string* err = nullptr);
 std::size_t release_staged_records(DbArea& a, const Owner& owner);
 enum class FenceFailure { None, Busy, Access };
 bool try_lock_table_commit_fence(DbArea& a, const Owner& owner, std::string* err = nullptr,
@@ -218,12 +225,19 @@ void unlock_table   (DbArea& a);                 // best-effort: ignores failure
 bool is_table_locked(const DbArea& a);           // no owner info
 
 // -------- Record locks -------------------------------------------------------
+// ONE FILE, TWO REASONS (TABLE ON row locks, 2026-12-28 PT). The same process may
+// hold a record both because the user typed LOCK and because a change to it is
+// waiting (try_lock_record_staged). Letting go of one reason keeps the file while
+// the other stands: unlock_record leaves a staged record locked, and
+// unlock_record_staged leaves the user's LOCK.
 // Record numbers are 64-bit (RECNO64 lane). Widening conversions from the
 // classic 32-bit callers are implicit and lossless.
 // New owner-aware API:
 bool try_lock_record(DbArea& a, std::uint64_t recno, const Owner& owner, std::string* err = nullptr);
 bool unlock_record  (DbArea& a, std::uint64_t recno, const Owner& owner, std::string* err = nullptr);
 bool is_record_locked(const DbArea& a, std::uint64_t recno, std::string* owner_out); // owner string if locked
+// Did this process take a plain record lock (LOCK, or a write in progress) here?
+bool holds_record_lock(const DbArea& a, std::uint64_t recno);
 
 // Back-compat shims:
 bool try_lock_record(DbArea& a, std::uint64_t recno, std::string* err = nullptr);
@@ -251,8 +265,10 @@ struct UserLockRelease {
     std::size_t records{0};     // record locks released
     bool        table{false};   // the plain table lock was released
     bool        kept_intent{false}; // a write-intent table lock was left in place
+    std::size_t kept_records{0};    // still locked: a waiting change needs them
 };
-UserLockRelease release_user_locks(DbArea& a);
+// keep_table: leave the table lock (changes waiting for COMMIT stand on it).
+UserLockRelease release_user_locks(DbArea& a, bool keep_table = false);
 
 // -------- One record write (DQ-0075, owner ruling 2026-12-17 PT) --------------
 // The lock a single-record write (REPLACE, DELETE, RECALL) takes around its

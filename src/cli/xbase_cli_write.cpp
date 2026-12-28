@@ -44,6 +44,7 @@
 #include "cli/key_index.hpp"
 #include "xbase_field_getters.hpp"
 #include "cli/table_state.hpp"
+#include "cli/table_row_locks.hpp"
 #include "workarea_util.hpp"
 
 namespace xbase::cli {
@@ -156,7 +157,8 @@ bool replaceFieldStored(DbArea& area, int field1, const std::string& stored_valu
 
     const int area0 = resolve_current_index(area);
 
-    // TABLE ON -- stage into the buffer. No lock, no physical write.
+    // TABLE ON -- stage into the buffer, no physical write. The record is
+    // locked until COMMIT or ROLLBACK (cli/table_row_locks.hpp).
     if (area0 >= 0 && dottalk::table::is_enabled(area0)) {
         std::uint64_t recno = 0;
         try { recno = area.recno64(); } catch (...) { recno = 0; }
@@ -165,6 +167,8 @@ bool replaceFieldStored(DbArea& area, int field1, const std::string& stored_valu
             return false;
         }
         if (!dottalk::table::may_stage_current(area, area0, err)) return false;
+        dottalk::table::RowChange change(area, area0);
+        if (!change.lock(err)) return false;
 
         auto& tb = dottalk::table::get_tb(area0);
 
@@ -280,6 +284,8 @@ bool replaceFieldNull(DbArea& area, int field1, bool make_null, std::string* err
             return false;
         }
         if (!dottalk::table::may_stage_current(area, area0, err)) return false;
+        dottalk::table::RowChange change(area, area0);
+        if (!change.lock(err)) return false;
         const int fldIndex0 = field1 - 1;
         const int word = fldIndex0 / 64;
         if (word < 0 || word >= dottalk::table::kWords) {

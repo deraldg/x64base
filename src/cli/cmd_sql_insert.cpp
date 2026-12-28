@@ -64,8 +64,7 @@
 //   requires_open_table: yes except usage
 //   requires_table_lock: TABLE OFF only -- REFUSES while another process holds
 //     the table. Under TABLE ON no lock is taken here and the refusal moves to
-//     COMMIT, which matches COMMIT's own contract: "TABLE ON buffers changes;
-//     no OS locking should occur".
+//     COMMIT: a new row that waits has no record to lock yet.
 //   mutates_table_data: yes
 //   appends_records: yes
 //
@@ -206,10 +205,8 @@ static bool insert_usage_contract(std::string tok)
 // SQLSEL and a probe in SQL mode measures the wrong door entirely.
 //
 // NO FENCE ON THE BUFFERED PATH, AND THAT IS THE RULING RATHER THAN AN
-// OVERSIGHT. Owner, 2026-09-20. COMMIT's own contract says "TABLE ON buffers
-// changes; no OS locking should occur", and MULTIREP's buffered branch is
-// taken BEFORE its record lock for exactly that reason: a staged row touches
-// no file, so there is nothing for a table fence to protect. The fence fires
+// OVERSIGHT. Owner, 2026-09-20. A new row that waits has no
+// record yet, so there is nothing to lock (a changed one is locked, AIF-162). The fence fires
 // at COMMIT, where cmd_commit.cpp already takes a transaction-long table lock
 // gated on has_insert. THE VISIBLE CONSEQUENCE, stated because it changes what
 // shipped on 2026-09-19: with TABLE ON, a foreign lock no longer refuses this

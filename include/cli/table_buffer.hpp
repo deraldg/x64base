@@ -56,6 +56,7 @@ enum class Verdict {
     FinalizeFailure,      // records applied, a finalize step failed, buffer restored
     RefusedByTrigger,     // a BEFORE trigger vetoed; nothing applied, nothing journaled
     RefusedByRule,        // a new row leaves a REQUIRED field without a value; nothing applied
+    RefusedByConflict,    // a record was changed by somebody else since it was changed here; nothing applied
     AreaUnknown           // the work area could not be resolved; nothing attempted
 };
 

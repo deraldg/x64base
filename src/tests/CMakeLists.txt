@@ -682,6 +682,7 @@ if(TARGET xbase)
   add_executable(dottalkpp_journal_version_gate_test
     ${CMAKE_CURRENT_SOURCE_DIR}/test_journal_version_gate.cpp
     ${CMAKE_SOURCE_DIR}/src/cli/table_state.cpp
+    ${CMAKE_SOURCE_DIR}/src/cli/table_row_locks.cpp
     # AIF-160: table_state.cpp now asks dottalk::paths::get_slot(SYS) whether a
     # table is engine state, and the test sets that slot. path_state.cpp is
     # self-contained (its own header plus std), so it drags nothing else in --
@@ -732,6 +733,7 @@ if(TARGET xbase)
     ${CMAKE_CURRENT_SOURCE_DIR}/test_group_log.cpp
     ${CMAKE_SOURCE_DIR}/src/cli/group_log.cpp
     ${CMAKE_SOURCE_DIR}/src/cli/table_state.cpp
+    ${CMAKE_SOURCE_DIR}/src/cli/table_row_locks.cpp
     ${CMAKE_SOURCE_DIR}/src/common/path_state.cpp
     # AIF-177, WM-11: table_state.cpp mints keys on replay (row_key_plan.cpp).
     ${CMAKE_SOURCE_DIR}/src/cli/row_key_plan.cpp

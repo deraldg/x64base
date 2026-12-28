@@ -95,6 +95,7 @@
 #include "cli/command_output.hpp"
 #include "cli/command_registry.hpp"
 #include "cli/table_state.hpp"
+#include "cli/table_row_locks.hpp"
 #include "cli/foreign_keys.hpp"
 #include "cli/scan_selector.hpp"
 #include "cli/expr/normalize_where.hpp"
@@ -275,6 +276,11 @@ static bool delete_current_buffered_or_through(xbase::DbArea& area) {
             cli::cmdout::print_line("DELETE: " + why + ".");
             return false;
         }
+        dottalk::table::RowChange change(area, area0);
+        if (!change.lock(&why)) {
+            cli::cmdout::print_line("DELETE: " + why + ".");
+            return false;
+        }
         return buffer_delete_recno(area0, area.recno64());
     }
     dottalk::fkeys::HoldsPtr holds;
@@ -291,6 +297,13 @@ static int32_t delete_targets_by_recno(xbase::DbArea& area,
     {
         const int area0 = cli::slot_of_area(&area);
         if (area0 >= 0 && dottalk::table::is_enabled(area0)) {
+            std::uint64_t refused = 0;   // every record, or none (AIF-162)
+            std::string why;
+            if (!dottalk::table::lock_rows_for_change(area, area0, targets, refused, &why)) {
+                cli::cmdout::print_line("DELETE: refused -- record " + std::to_string(refused) +
+                                        ": " + why + "; nothing was deleted.");
+                return 0;
+            }
             for (uint64_t rn : targets) {
                 if (!area.gotoRec64(rn)) continue;
                 if (!dottalk::table::may_stage_current(area, area0, nullptr)) continue;
@@ -298,6 +311,7 @@ static int32_t delete_targets_by_recno(xbase::DbArea& area,
                 if (dottalk::table::get_tb(area0).record_count() >=
                     dottalk::table::TableBuffer::kMaxChanges) break;   // full: said once
             }
+            for (uint64_t rn : targets) dottalk::table::release_row_if_unchanged(area0, rn);
             return cnt;
         }
     }

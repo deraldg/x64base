@@ -8,6 +8,7 @@
 // status: supported
 
 #include "cli/table_state.hpp"
+#include "cli/table_row_locks.hpp"
 
 #include <algorithm>   // std::max, for next_insert_key
 #include <array>
@@ -200,6 +201,7 @@ void set_enabled(int area0, bool enabled) {
     s.enabled = enabled;
     if (enabled) {
         s.tb.clear();
+        settle_row_locks(area0);
     }
 }
 
@@ -263,6 +265,7 @@ void clear_dirty_all() {
     for (int i = 0; i < xbase::MAX_AREA; ++i) {
         state_store()[i].dirty = false;
         state_store()[i].tb.clear();
+        settle_row_locks(i);
     }
 }
 
@@ -1877,6 +1880,8 @@ void set_history_enabled(int area0, bool value) {
 // Table Buffer Access
 // ─────────────────────────────────────────────────────────────────────────────
 
+RowLocks& row_locks(int area0) { return state_store()[area0].row_locks; }
+
 TableBuffer& get_tb(int area0) {
     if (!in_range(area0)) throw std::out_of_range("Invalid area index");
     return state_store()[area0].tb;
@@ -1978,6 +1983,25 @@ bool may_stage_current(const xbase::DbArea& area, int area0, std::string* err) {
             : std::string("no current record");
     }
     return false;
+}
+
+struct WaitingValuesShown::Saved {
+    xbase::DbArea&             area;
+    xbase::DbArea::RecordImage image;
+};
+
+WaitingValuesShown::WaitingValuesShown(xbase::DbArea& area, int area0) {
+    ChangeEntry row;
+    if (!is_enabled(area0) || area.onNewRow() ||
+        !get_tb_const(area0).fold_record(area.recno64(), row)) return;
+    saved_ = std::make_unique<Saved>(Saved{area, area.recordImage()});
+    for (const auto& [field1, value] : row.new_values)
+        (void)apply_staged_field(area, field1, value, row.is_null(field1));
+    area.stagedToBytes();
+}
+
+WaitingValuesShown::~WaitingValuesShown() {
+    if (saved_) saved_->area.restoreRecordImage(std::move(saved_->image));
 }
 
 void note_new_row_field(xbase::DbArea& area, int field1, const std::string& stored,

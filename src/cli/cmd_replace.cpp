@@ -14,7 +14,8 @@
 //
 // Contract (current iteration):
 // - TABLE ON: writes are buffered into the table buffer change list.
-//   No OS record locking occurs here; COMMIT owns locking.
+//   The record is locked first and stays locked until COMMIT or ROLLBACK, so
+//   another program's change to it is refused (AIF-162).
 // - TABLE OFF: REPLACE locks + writes immediately.
 // - CLI remains responsible for:
 //     * parsing
@@ -92,6 +93,12 @@
 //   When TABLE buffering is ON, REPLACE records a buffered field change and marks the field stale/dirty.
 //   When TABLE buffering is OFF, REPLACE writes immediately through DbArea storage.
 //   COMMIT owns durable application of buffered table changes.
+//   With TABLE ON, REPLACE locks each record before it reads it and keeps the
+//   lock until COMMIT or ROLLBACK. A record another program holds is refused
+//   after the SET REPROCESS wait, and the refusal names the holder. A scoped
+//   REPLACE locks all its records first: if one is held, nothing is replaced.
+//   Past SET LOCKESCALATE records it takes one table lock instead.
+//   A repeated REPLACE A WITH A + 1 counts on from the value that waits.
 //   REPLACE is a table-data mutation command; do not classify it as read-only.
 //
 // risk:
@@ -103,7 +110,7 @@
 //   marks_stale_field: yes
 //   requires_current_record: yes
 //   requires_open_table: yes
-//   record_locking: immediate-write path relies on DbArea/write backend locking behavior
+//   record_locking: yes; for one write when TABLE is OFF, until COMMIT or ROLLBACK when TABLE is ON
 //
 // related:
 //   REPLACE_MULTI
@@ -145,6 +152,7 @@
 #include "textio.hpp"
 #include "cli/settings.hpp"
 #include "cli/table_state.hpp"
+#include "cli/table_row_locks.hpp"
 #include "cli/field_store_validation.hpp"
 #include "cli/cli_currency.hpp"
 #include "cli/command_output.hpp"
@@ -483,6 +491,7 @@ static std::optional<std::string> evaluate_replace_value(xbase::DbArea& A, const
 {
     if (const auto digits = dottalk::expr::long_number_literal(value_raw); !digits.empty())
         return std::string(digits);
+    const dottalk::table::WaitingValuesShown shown(A, cli::slot_of_area(&A));
     std::string user_value = value_raw;
     std::string err;
     const dottalk::expr::EvalValue ev =
@@ -906,6 +915,17 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
         }
         return true;
     };
+    if (buffered) {   // every record, or none (AIF-162)
+        std::vector<std::uint64_t> recnos;
+        recnos.reserve(plan.size());
+        for (const auto& row : plan) recnos.push_back(row.recno);
+        std::uint64_t refused = 0;
+        std::string lock_err;
+        if (!dottalk::table::lock_rows_for_change(A, area0, recnos, refused, &lock_err)) {
+            scoped_refuse("record " + std::to_string(refused) + ": " + lock_err);
+            return;
+        }
+    }
     std::size_t written = 0;
     std::string warn;
     for (auto& row : plan) {
@@ -916,9 +936,12 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
             xbase::locks::RecordWriteLock rec_lock;
             bool take = true;
             ok = A.gotoRec64(rn) &&
-                 (buffered || (xbase::cli::lockForDirectWrite(A, rec_lock, &err) &&
-                               still_qualifies(row, take, err)));
-            if (ok && !take) continue;
+                 (buffered || xbase::cli::lockForDirectWrite(A, rec_lock, &err)) &&
+                 still_qualifies(row, take, err);
+            if (ok && !take) {
+                if (buffered) dottalk::table::release_row_if_unchanged(area0, rn);
+                continue;
+            }
             ok = ok &&
                  (row.stored ? xbase::cli::replaceFieldStored(A, field1, *row.stored, &err)
                              : xbase::cli::replaceFieldNull(A, field1, true, &err));
@@ -926,6 +949,8 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
             ok = false; err = e.what();
         }
         if (!ok) {
+            if (buffered)
+                for (const auto& r : plan) dottalk::table::release_row_if_unchanged(area0, r.recno);
             cli::cmdout::print_line("REPLACE: stopped at record " + std::to_string(rn) + ": " +
                 (err.empty() ? std::string("write failed") : err) + "; " +
                 std::to_string(written) + " record(s) were already " +
@@ -1021,10 +1046,15 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
     // OI-102: a direct write takes its record lock before the value is worked
     // out, and works it out from the record as it stands then. REPLACE A WITH
     // A + 1 from a copy read earlier wipes out what another program wrote since.
+    // Under TABLE ON the lock is kept until COMMIT or ROLLBACK (AIF-162).
     xbase::locks::RecordWriteLock rec_lock;
-    if (!dottalk::table::is_enabled(area0)) {
+    dottalk::table::RowChange change(A, area0);
+    {
         std::string lock_err;
-        if (!xbase::cli::lockForDirectWrite(A, rec_lock, &lock_err)) {
+        const bool locked = dottalk::table::is_enabled(area0)
+            ? dottalk::table::may_stage_current(A, area0, &lock_err) && change.lock(&lock_err)
+            : xbase::cli::lockForDirectWrite(A, rec_lock, &lock_err);
+        if (!locked) {
             cli::cmdout::print_prefixed_message(
                 "REPLACE", dottalk::helpdata::MessageId::ReplaceDetailText,
                 {{"detail", lock_err + "."}});

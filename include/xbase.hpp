@@ -381,6 +381,18 @@ public:
     // there is no such record or it cannot be read.
     bool refreshLockedRecord();
 
+    // The current record as read and as staged, to put back after showing
+    // something else in its place. stagedToBytes() brings recordBytes() and the
+    // *FromBuffer readers in line with set() and setFieldNull(), in memory only.
+    struct RecordImage {
+        std::vector<char>        bytes;
+        std::vector<std::string> values;
+        std::vector<char>        nulls;
+    };
+    RecordImage recordImage() const { return {_recbuf, _fd, _fd_null}; }
+    void        restoreRecordImage(RecordImage&& image);
+    void        stagedToBytes() { storeFieldsToBuffer(); }
+
     // OI-102: takes a LARGER record count from the header, for rows another
     // program appended since this area read it. Never shrinks, never moves the
     // cursor. True when the count grew.

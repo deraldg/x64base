@@ -22,7 +22,7 @@
 #include "xbase.hpp"  // for xbase::MAX_AREA
 #include <memory>     // WM-3d: TableStateStorePtr
 
-namespace xbase { namespace locks { struct Owner; } }
+namespace xbase { class DbArea; namespace locks { struct Owner; } }
 
 namespace dottalk::table {
 
@@ -210,6 +210,22 @@ struct BufferJournalInfo {
     std::string           lock_path    {};
 };
 
+// The locks behind this slot's waiting changes (cli/table_row_locks.hpp owns
+// every rule; this is only where they are kept).
+struct RowLocks {
+    // Who the table lock belongs to, when changes stand on one: nobody (each
+    // record has its own lock), the user's LOCK TABLE, or the changes
+    // themselves (SET LOCKESCALATE, or LOCK TABLE followed by UNLOCK).
+    enum class Table { None, User, Changes };
+
+    xbase::DbArea* area {nullptr};
+    std::string    path {};
+    Table          table {Table::None};
+    std::map<std::uint64_t, std::size_t> rows;   // record -> its contents when locked
+    std::size_t    ask_again_at {0};             // rows at which to ask for the table again
+    bool           compare {true};               // check contents at COMMIT
+};
+
 struct AreaState {
     bool        enabled    {false};
     bool        dirty      {false};
@@ -220,6 +236,7 @@ struct AreaState {
     std::uint64_t stale_bits[kWords]{};
 
     TableBuffer tb{};
+    RowLocks    row_locks{};
     int         tx_depth{0};
 };
 
@@ -478,6 +495,7 @@ void set_history_enabled(int area0, bool value);
 // Table buffer access
 TableBuffer&       get_tb(int area0);
 const TableBuffer& get_tb_const(int area0);
+RowLocks&          row_locks(int area0);   // area0 must be in range
 
 // THE BUFFER KEY FOR A STAGED INSERT -- ONE PRODUCER, NOT TWO (OI-043, 2026-09-20).
 //
@@ -519,6 +537,21 @@ bool goto_new_row(xbase::DbArea& area, int area0, std::uint64_t key);
 // record whose number a waiting new row also uses: staging there would change
 // the wrong row.
 bool may_stage_current(const xbase::DbArea& area, int area0, std::string* err);
+// While one of these stands, the current record shows this program's own waiting
+// changes to it, so a second REPLACE A WITH A + 1 before COMMIT counts on from
+// the first, as SQL UPDATE does in a transaction. Reading only: destroy it
+// before anything is written.
+class WaitingValuesShown {
+public:
+    WaitingValuesShown(xbase::DbArea& area, int area0);
+    ~WaitingValuesShown();
+    WaitingValuesShown(const WaitingValuesShown&) = delete;
+    WaitingValuesShown& operator=(const WaitingValuesShown&) = delete;
+
+private:
+    struct Saved;
+    std::unique_ptr<Saved> saved_;
+};
 // After staging a change for the current record: a new row shows it at once.
 void note_new_row_field(xbase::DbArea& area, int field1, const std::string& stored,
                         bool make_null = false);

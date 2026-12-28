@@ -17,6 +17,7 @@
 
 #include "xbase.hpp"
 #include "cli/table_state.hpp"
+#include "cli/table_row_locks.hpp"
 #include "cli/table_buffer.hpp"
 #include "cli/table_core_output.hpp"
 
@@ -45,6 +46,8 @@ void discard_slot(int area0, std::size_t& total_changes, int& areas_touched) {
         tb.clear();
         touched = true;
     }
+
+    dottalk::table::settle_row_locks(area0);   // nothing waits: let the records go
 
     // If TABLE is enabled, clear state flags (even if buffer was empty).
     // Contract: rollback means clean/fresh.

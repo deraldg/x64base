@@ -21,6 +21,9 @@
 #include "cli/foreign_keys.hpp"
 #include "cli/key_index.hpp"
 #include <algorithm>
+#include <chrono>
+#include <thread>
+#include <utility>
 #include <iostream>
 #include <map>
 #include <sstream>
@@ -44,6 +47,7 @@
 
 #include "cli/table_core_output.hpp" // WM-3e-2b: catalogue lines without the shell
 #include "cli/table_state.hpp"
+#include "cli/table_row_locks.hpp"
 #include "cli/new_row.hpp"       // AIF-184 RD1: DEFAULT and REQUIRED on a new row
 #include "cli/row_key_plan.hpp"  // WM-11: the keys a new row is given
 #include "cli/table_buffer.hpp"   // AIF-159: the verdict type this file fills in
@@ -143,6 +147,7 @@ enum class CommitStatus {
     FinalizeFailure,
     RefusedByTrigger,   // AIF-087 M2b: a BEFORE trigger vetoed; nothing journaled
     RefusedByRule,      // AIF-184 RD1: a new row leaves a REQUIRED field empty
+    RefusedByConflict,  // AIF-162: a record is no longer what it was when it was locked
 };
 
 struct CommitResult {
@@ -306,6 +311,7 @@ struct RecordLockGuard {
     xbase::DbArea* area  = nullptr;
     std::uint64_t  recno = 0;
     bool           held  = false;
+    bool           users = false;   // the user's own LOCK: stays until UNLOCK
 
     // COVERED BY THE TABLE LOCK (owner choice 2026-12-15, "Yes, skip them").
     // When this process already holds the table lock, no other owner can take
@@ -323,6 +329,7 @@ struct RecordLockGuard {
         : area(&value), recno(rn)
     {
         if (table_lock_held) { covered = true; return; }
+        users = xbase::locks::holds_record_lock(value, rn);
         held = xbase::locks::try_lock_record(value, rn, err);
     }
 
@@ -333,7 +340,7 @@ struct RecordLockGuard {
     {
         if (!held) return;
         held = false;
-        xbase::locks::unlock_record(*area, recno);
+        if (!users) xbase::locks::unlock_record(*area, recno);
     }
 
     bool ok() const noexcept { return held || covered; }
@@ -805,11 +812,38 @@ struct AreaCommitContext {
 // The phase-1 fence choice, shared by prepare and by each chunk boundary:
 // an update-only commit of 2+ rows tries the table lock and falls back to
 // per-row record locks when another session holds anything (DQ-0073).
+//
+// Beside other programs' waiting rows (AIF-162) it is taken only when every row
+// written here is locked here; then none of theirs can be among them.
+//
+// When this program already holds the table for its changes (a big job, or LOCK
+// TABLE), there is no falling back: readers may be in it, and record locks of
+// one's own would not be asked for.
+static bool holds_table_admitting_readers(const xbase::DbArea& A)
+{
+    xbase::locks::LockHolder h;
+    return xbase::locks::table_lock_holder(A, &h) && h.intent && !h.pending &&
+           h.owner_id == xbase::locks::current_owner().id;
+}
+
+static void take_table_fence(AreaCommitContext& ctx, bool wait)
+{
+    const bool beside = dottalk::table::waiting_rows_are_locked(ctx.area0);
+    const auto deadline = std::chrono::steady_clock::now() +
+        std::chrono::milliseconds(wait ? xbase::locks::write_wait_ms() : 0);
+    for (;;) {
+        ctx.insert_lock.reset();
+        ctx.insert_lock.emplace(*ctx.A, true, beside);
+        if (ctx.insert_lock->ready || std::chrono::steady_clock::now() >= deadline) return;
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+}
+
 static void take_update_fence(AreaCommitContext& ctx)
 {
-    ctx.insert_lock.reset();
-    ctx.insert_lock.emplace(*ctx.A, true);
-    if (!ctx.insert_lock->ready) {
+    const bool only_the_table = holds_table_admitting_readers(*ctx.A);
+    take_table_fence(ctx, only_the_table);
+    if (!ctx.insert_lock->ready && !only_the_table) {
         ctx.insert_lock.reset();
         ctx.insert_lock.emplace(*ctx.A, false);   // fall back: per-row locks
     }
@@ -893,7 +927,8 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
     // Constructed IN THE CONTEXT, not as a local: for a group these must stay
     // held across the decision. emplace builds in place, so neither guard needs
     // to be movable.
-    ctx.insert_lock.emplace(A, has_insert);
+    if (has_insert) take_table_fence(ctx, /*wait=*/true);
+    else ctx.insert_lock.emplace(A, false);
 
     // UPDATE-ONLY COMMITS TRY THE SAME FENCE (owner choice 2026-12-17 PT,
     // "Table lock, else per-row", DQ-0073). Without a table lock every row of
@@ -912,18 +947,33 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
         std::size_t rows = 0;
         for (auto it = tb.changes.begin(); it != tb.changes.end() && rows < 2;
              it = tb.changes.upper_bound(it->first)) ++rows;
-        if (rows >= 2) take_update_fence(ctx);
+        if (rows >= 2 || holds_table_admitting_readers(A)) take_update_fence(ctx);
     }
 
     if (!ctx.insert_lock->ready) {
-        commit_out() << "COMMIT: insert table lock refused";
+        commit_out() << "COMMIT: refused -- the table could not be locked";
         if (!ctx.insert_lock->error.empty())
             commit_out() << " (" << ctx.insert_lock->error << ")";
-        commit_out() << ".\n";
+        commit_out() << "; nothing was written and the buffer is kept.\n";
         return {CommitStatus::PartialRecordFailure, 0, 1};
     }
 
     ctx.restore.emplace(A);
+
+    // THE CHECK AT COMMIT (AIF-162, owner 2026-12-28 PT). The records have been
+    // locked since they were changed here. A program that does not ask for the
+    // lock can still have written one, and this commit would wipe that out.
+    {
+        std::uint64_t changed = 0;
+        if (!dottalk::table::waiting_rows_unchanged(A, area0, changed)) {
+            dottalk::table::set_dirty(area0, true);
+            commit_out() << "COMMIT: refused -- record " << changed
+                         << " was changed by something else after it was changed here; nothing"
+                            " was written and the buffer is kept. ROLLBACK, then make the"
+                            " change again.\n";
+            return {CommitStatus::RefusedByConflict, 0, 0};
+        }
+    }
 
     // THE NEW-ROW CHECKS, IN ORDER (agreed with the composite keys plan). They
     // run with the insert lock held and before pending_before is taken, so a
@@ -1601,6 +1651,20 @@ static dottalk::fkeys::Verdict commit_foreign_keys(std::vector<AreaCommitContext
     return v;
 }
 
+// When a commit ends, however it ends, the records whose changes have left the
+// buffer are let go; the ones still waiting stay locked (AIF-162).
+struct RowLockSettle {
+    explicit RowLockSettle(std::vector<int> value) : slots(std::move(value)) {}
+    ~RowLockSettle() {
+        for (const int slot : slots) {
+            try { dottalk::table::settle_row_locks(slot); } catch (...) {}
+        }
+    }
+    RowLockSettle(const RowLockSettle&) = delete;
+    RowLockSettle& operator=(const RowLockSettle&) = delete;
+    std::vector<int> slots;
+};
+
 static CommitResult commit_one_area(xbase::DbArea& A,
                                     int area0,
                                     bool talk,
@@ -1703,6 +1767,9 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
     const bool interactive_rebuild = options.interactive_rebuild;
     const CommitSinkScope sink(options.out);
     GroupCommitResult out;
+    std::vector<int> slots;
+    for (const auto& m : members) slots.push_back(m.area0);
+    const RowLockSettle settle(std::move(slots));   // after the table fences are gone
 
     // ---- PASS 1: locks, snapshots, and EVERY before-trigger ---------------
     std::vector<AreaCommitContext> ctxs(members.size());
@@ -1790,6 +1857,8 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
 
         out.committed = true;
         const CommitResult r = commit_apply_area(ctxs[i]);
+        if (r.status == CommitStatus::FinalizeFailure && r.applied_ok > 0)
+            dottalk::table::forget_row_contents(ctxs[i].area0);
         out.applied_ok  += r.applied_ok;
         out.applied_bad += r.applied_fail;
         if (r.status != CommitStatus::Complete) {
@@ -1902,6 +1971,8 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
     out.committed = true;
     for (const std::size_t i : live) {
         const CommitResult r = commit_apply_area(ctxs[i]);
+        if (r.status == CommitStatus::FinalizeFailure && r.applied_ok > 0)
+            dottalk::table::forget_row_contents(ctxs[i].area0);
         out.applied_ok  += r.applied_ok;
         out.applied_bad += r.applied_fail;
         if (r.status != CommitStatus::Complete && out.error.empty()) {
@@ -1922,8 +1993,11 @@ namespace cli { namespace commit {
 Outcome commit_one(xbase::DbArea& A, int area0, const CommitOptions& options)
 {
     const CommitSinkScope sink(options.out);
+    const RowLockSettle settle({area0});
     const CommitResult result = commit_one_area(
         A, area0, options.talk, options.interactive_rebuild, options.index_txn);
+    if (result.status == CommitStatus::FinalizeFailure && result.applied_ok > 0)
+        dottalk::table::forget_row_contents(area0);
 
     Outcome out;
     out.applied_ok   = result.applied_ok;
@@ -1935,6 +2009,7 @@ Outcome commit_one(xbase::DbArea& A, int area0, const CommitOptions& options)
         case CommitStatus::FinalizeFailure:      out.verdict = Verdict::FinalizeFailure;      break;
         case CommitStatus::RefusedByTrigger:     out.verdict = Verdict::RefusedByTrigger;     break;
         case CommitStatus::RefusedByRule:        out.verdict = Verdict::RefusedByRule;        break;
+        case CommitStatus::RefusedByConflict:    out.verdict = Verdict::RefusedByConflict;    break;
     }
     return out;
 }
