@@ -13,9 +13,10 @@ import live_links as ll  # noqa: E402
 
 def link(path: Path, target: Path) -> None:
     if os.name == "nt":
-        subprocess.run(["cmd", "/c", "mklink", "/J", str(path), str(target)], check=True, capture_output=True)
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(path), str(target)],  # live-link-ok: a made-up tree
+                       check=True, capture_output=True)
     else:
-        path.symlink_to(target, target_is_directory=True)
+        path.symlink_to(target, target_is_directory=True)  # live-link-ok: a made-up tree
 
 
 def unlink(path: Path) -> None:

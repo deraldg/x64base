@@ -3,7 +3,7 @@
     status      : seed (lane AIF-082; ruling state lives in the lane doc)
     owner       : member.derald   steward: member.ai.claude.cowork
     created_utc : 2026-07-31T13:25:00Z
-    updated_utc : 2026-12-26T17:30:00Z
+    updated_utc : 2026-12-28T20:00:00Z
     budget      : 16384 B hard ceiling (raised from 8192, 2026-09-04; see "Maintenance contract")
 
 The smallest set that makes you **safe to act**. Engine knowledge loads per
@@ -55,6 +55,10 @@ Binding rule: `docs/contracts/REPOSITORY_ROLE_AND_PROMOTION_CONTRACT_V1.md`.
   you were assigned (branch-and-PR workflow, owner ruling 2026-12-10:
   `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md`). Lanes land by pull
   request into `development`; the owner merges.
+- **Never link a scratch folder to live data** (junction or symbolic link), not even
+  for one test: a cleaner followed one on 2026-12-27 and deleted 23,780 live files.
+  Use a copy: `tools/checks/scratch_data.py`. Rule: `CLAUDE.md`, `AGENTS.md`,
+  "Never link to live data".
 - Preserve dirty and untracked work. A messy tree is normal and is **not** a
   release-risk signal. Do not clean, reset, or broadly stage.
 
