@@ -231,7 +231,13 @@ LOCATE FOR WS_ID = $pid2
 ; to do with what it names. It now carries the OTHER HALF -- the same
 ; both-halves discipline SDVIS is built on, because "hidden under ON" means
 ; nothing without "visible under OFF" beside it.
-? "PG_T3_locate_no_longer_reaches_a_purged_row_under_deleted_on:" + (ALLTRIM(WS_NAME) = "WSPRG2")
+;
+; REPOINTED AGAIN 2026-12-28. The arm used to ask whether the cursor was still
+; on WSPRG2. Since 2026-12-09 a LOCATE that finds nothing parks at end of file
+; (spec EOF_SEMANTICS), so that read .F. while LOCATE was right. It now asks
+; LOCATE itself. PG_G5 above left FOUND() true, so a LOCATE that never ran
+; still reads .F. here.
+? "PG_T3_locate_no_longer_reaches_a_purged_row_under_deleted_on:" + (.NOT. FOUND())
 CLOSE
 
 SET DELETED OFF

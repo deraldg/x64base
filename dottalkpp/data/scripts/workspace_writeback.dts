@@ -34,7 +34,7 @@
 *          VALUE is the by-value form of "all 200 made the trip")
 *   WB_T3  the memo sidecar made the trip (NOTES readable, null-virgin)
 *   WB_T4  a second table proves it was not a one-table accident
-*   WB_T5  ABORT arm: one table open, 13-table posture -> refuses
+*   WB_T5  ABORT arm: one table open, whole-workspace posture -> refuses
 *   WB_T6  the aborted target does not exist afterward (nothing means nothing)
 *   WB_G1  fixture guard: the sentinel was actually planted
 *   WB_T7  COLLISION arm: writeback into an existing target without CONFIRM
@@ -90,6 +90,9 @@
 * refuse on collision while the reads below happily consume the PREVIOUS
 * run's files -- a stale false green, the worst kind.
 * Requires the mcc_minidb_memo catalog row (written by mcc_add_notes_memo).
+* The row in git holds 13 tables: the 12 MCC tables and TEST64, a probe table
+* that is not in git. A row saved from the tracked tables holds 12. Both pass:
+* the grader reads the count from the manifest line.
 *
 * Run: DO workspace_writeback | regression: REGRESSION RUN WORKSPACE_WRITEBACK
 * ============================================================================
@@ -194,7 +197,7 @@ GO TOP
 ? "WB_T11_mirror_usable_after_rebuild:" + (ALLTRIM(LNAME) = "Anderson")
 CLOSE
 
-* --- the abort arm: one table open against a 13-table posture ---------------
+* --- the abort arm: one table open against the whole posture ----------------
 WORKSPACE CLOSE
 DO x64
 USE STUDENTS NOINDEX
