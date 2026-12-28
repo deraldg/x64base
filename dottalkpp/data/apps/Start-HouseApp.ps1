@@ -403,6 +403,20 @@ if (-not $madeCopy) {
     }
 }
 
+# The index of a unique key lies in <table>.kix, and the engine trusts the stamp.txt beside
+# it, also when the index is gone: a repeated key would then be accepted (measured on Linux,
+# 2026-12-28). The stamp says how many rows the index was made of. A file of 8 KB or less
+# holds no key at all: the engine makes one when it opens a folder that lost its own.
+# Without the stamp the engine builds the index again.
+$lost = foreach ($stamped in Get-ChildItem -Path (Join-Path $dataDir '*.kix/*/stamp.txt') -File) {
+    $index = Get-Item -LiteralPath (Join-Path $stamped.DirectoryName 'data.mdb') -ErrorAction SilentlyContinue
+    if ($index -and $index.Length -gt 8KB) { continue }
+    if ((Get-Content -LiteralPath $stamped.FullName -Raw) -notmatch '\srows=[1-9]') { continue }   # made of no rows
+    Move-Item -LiteralPath $stamped.FullName -Destination ($stamped.FullName + '.old') -Force
+    $stamped.Directory.Name
+}
+if ($lost) { Write-Host "Key indexes that were lost, which the engine builds again when it next needs them: $($lost -join ' ')" }
+
 # The row's primary keys, stamped on the copy once.
 $keyLog = Join-Path $dataDir 'keys.log'
 if ($row.Keys -and -not (Test-Path -LiteralPath $keyLog)) {
