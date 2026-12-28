@@ -1,0 +1,38 @@
+# Left out of the hourly copies (restic --iexclude-file: * within one folder, ** across folders).
+# Everything not named here is copied. Name a thing here only if a build or an index
+# command makes it again, or if it is a secret.
+
+# Made again by a build
+build
+build-*
+CMakeFiles
+vcpkg_installed
+node_modules
+.venv
+.venv312
+.vs
+__pycache__
+.mypy_cache
+.pytest_cache
+.next
+*.obj
+*.pdb
+*.ilk
+*.ipch
+
+# Made again by BUILDLMDB, or gone when the program ends
+**/dottalkpp/data/**/lmdb
+*.cdx.d
+*.lock
+
+# Secrets: they are kept in the password manager, not in a backup
+**/x64base/bbs/tokens
+**/x64base/moodle
+**/x64base/canvas
+**/x64base/m365
+**/dottalkpp/data/m365
+smtp_cred.xml
+secret.json
+gmail_app_password.txt
+*.token
+.env
