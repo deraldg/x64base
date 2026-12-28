@@ -76,3 +76,10 @@ manual make to them still work.
 `npm run sandbox` clears the preview's saved cache (`.next`) and starts it on port 3010.
 Use it after every `git pull`: a cache left from an older commit makes the preview answer
 404 for pages that exist (seen 2026-12-28).
+
+## The manual's age
+
+`npm run check:manual-age` (also part of `npm run build`) says how many days old the served
+developer manual is and whether the command count drawn in the Command Reference Harvest
+figure matches the command catalog. It reports and does not fail: both are regenerated in
+the engine tree. `--strict` makes it fail.
