@@ -299,11 +299,16 @@ Run 4 also: every cmake (stages 1, 1b, 7c) first waits up to `--wait-builds-seco
 LNK1104 at most twice; `--vcpkg-installed <dir>` reuses another tree's vcpkg ports
 when configuring a fresh worktree.
 
-Staging the downloads (`tools/fullstack_docs/stage_assembled_manual_to_site.py
---site-root <site worktree>`, which reads the gitignored
-`docs/manuals/developer/manualgen/generated/assembled/`) and /AI/
-(`tools/reports/stage_public.py`) stay manual steps before stage 8. Publishing is
-never a stage.
+Changed 2026-12-28 (owner: the served manual is "updated with each fullstack";
+of its counted figure: "it's calculatable"). The `site` stage now stages the
+downloads itself: `stage_assembled_manual_to_site.py --site-root <site worktree>
+--assembled-dir <build-out>\public_<sha>`, and fails when that build is missing.
+The `build` stage first redraws the manual's command-reference figure
+(`command_catalog_sync.py diagram-emit`) when its two counts are not the ones
+calculated from source, and `catalogs` does the same for the site's copy. Both
+are declared under `staged_downloads:` in `website_content_manifest.yaml`.
+/AI/ (`tools/reports/stage_public.py`) stays a manual step before stage 8.
+Publishing is never a stage.
 
 ### What this run improved
 
@@ -392,10 +397,10 @@ MSVC Release, `.venv312`. Engine worktree `D:\code\_fullstack_run3` on
         --branch claude/fullstack-run-3 --python $py12 --run-id run3demo --stages demo `
         --demo-source D:\code\ccode\dottalkpp\data --demo-out D:\code\_fullstack_run3_out\demo
 
-Between `build` and `site`, by hand: copy the PUBLIC build
-(`<build-out>\public_<sha>\*`) into the gitignored
-`docs/manuals/developer/manualgen/generated/assembled/`, then
-`stage_assembled_manual_to_site.py --site-root <site worktree>`.
+Between `build` and `site`, nothing by hand since 2026-12-28: the `site` stage
+stages the PUBLIC build (`<build-out>\public_<sha>`) into the site worktree.
+(Before that date it was copied by hand into the gitignored
+`docs/manuals/developer/manualgen/generated/assembled/` and staged from there.)
 
 ### Results
 

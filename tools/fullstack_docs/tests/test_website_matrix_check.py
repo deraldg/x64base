@@ -25,7 +25,9 @@ class WebsiteMatrixCheckTests(unittest.TestCase):
         failed = MODULE.run_matrix_check(Path("C:/ccode"), Path("D:/site"), passing)
         self.assertEqual([], failed)
         joined = [" ".join(command) for command in seen]
-        self.assertEqual(10, len(joined))
+        self.assertEqual(12, len(joined))
+        self.assertTrue(any("diagram-check" in command for command in joined))
+        self.assertTrue(any("stage_assembled_manual_to_site.py" in command and "--check" in command for command in joined))
         self.assertTrue(any("accomplishments.py check" in command for command in joined))
         self.assertTrue(any("accomplishments.py export --check" in command for command in joined))
         self.assertTrue(any("stage_public.py" in command and "--check" in command for command in joined))

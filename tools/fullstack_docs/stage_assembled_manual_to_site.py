@@ -15,6 +15,13 @@ manifest and the site label it as such.
 
 Usage:
     python3 tools/fullstack_docs/stage_assembled_manual_to_site.py --site-root <path-to-x64base-site>
+        [--assembled-dir <a build's output folder>]   (the full-stack run stages its own public build)
+    python3 tools/fullstack_docs/stage_assembled_manual_to_site.py --site-root <site> --check
+
+--check (owner 2026-12-28: the served manual is "updated with each fullstack")
+writes nothing. It reads the site's DEVELOPER_MANUAL_LATEST.json and counts what
+changed under MANUAL_INPUTS between the commit the manual was built at and HEAD.
+Exit 0 = current, 3 = behind (an advisory in website_matrix_check), 2 = unreadable.
 
 Target Python 3.12. Writes only under <site-root>/public/downloads/current/.
 """
@@ -38,6 +45,44 @@ STABLE = {
     "developer_manual_v1.pdf": "developer-manual-latest.pdf",
     "developer_manual_v1.html": "developer-manual-latest.html",
 }
+
+
+# What the assembler reads: the hand-written parts and figures, the assembler
+# itself, and the command registry and usage contracts it harvests.
+MANUAL_INPUTS = ["docs/manuals", "tools/manualgen", "src/cli"]
+
+
+def check(site_root):
+    mpath = os.path.join(site_root, "public", "downloads", "current", "DEVELOPER_MANUAL_LATEST.json")
+    try:
+        cur = json.load(open(mpath, encoding="utf-8"))
+        built = datetime.strptime(cur["generated_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        commit = cur["source_commit"]
+    except Exception as exc:
+        print("staged manual: UNREADABLE %s (%s)" % (mpath, exc))
+        return 2
+    days = (datetime.now(timezone.utc) - built).days
+    try:
+        changed = subprocess.check_output(
+            ["git", "-C", ROOT, "diff", "--name-only", commit, "HEAD", "--"] + MANUAL_INPUTS,
+            stderr=subprocess.DEVNULL,
+        ).decode().split()
+    except Exception:
+        print("staged manual: BEHIND -- built %s at %s, a commit this tree does not have"
+              % (cur.get("generated_on"), commit))
+        return 3
+    if not changed:
+        print("staged manual: CURRENT -- built %s at %s (%d day(s) ago); no manual input changed since"
+              % (cur.get("generated_on"), commit, days))
+        return 0
+    print("staged manual: BEHIND -- built %s at %s (%d day(s) ago); %d manual input file(s) changed since"
+          % (cur.get("generated_on"), commit, days, len(changed)))
+    for name in changed[:8]:
+        print("  " + name)
+    if len(changed) > 8:
+        print("  ... and %d more" % (len(changed) - 8))
+    print("  the full-stack run's site stage restages it (run_fullstack_docs.py, stages build + site)")
+    return 3
 
 
 def sha256(path):
@@ -68,18 +113,26 @@ def main():
         return 2
     ap = argparse.ArgumentParser()
     ap.add_argument("--site-root", required=True, help="path to the x64base-site checkout")
+    ap.add_argument("--assembled-dir", default=ASSEMBLED,
+                    help="folder holding the assembled .md/.html/.pdf and assembly_report_v1.json "
+                         "(default: the in-tree generated/assembled)")
+    ap.add_argument("--check", action="store_true",
+                    help="write nothing; say whether the staged manual is behind this tree (exit 3)")
     args = ap.parse_args()
+    if args.check:
+        return check(args.site_root)
+    assembled = os.path.abspath(args.assembled_dir)
 
     dest_dir = os.path.join(args.site_root, "public", "downloads", "current")
     if not os.path.isdir(dest_dir):
         print("ERROR: not a site downloads dir: %s" % dest_dir, file=sys.stderr)
         return 2
 
-    report_path = os.path.join(ASSEMBLED, "assembly_report_v1.json")
+    report_path = os.path.join(assembled, "assembly_report_v1.json")
     report = json.load(open(report_path, encoding="utf-8")) if os.path.exists(report_path) else {}
 
     source_paths = {
-        src_name: os.path.join(ASSEMBLED, src_name) for src_name in STABLE
+        src_name: os.path.join(assembled, src_name) for src_name in STABLE
     }
     missing = [name for name, path in source_paths.items() if not os.path.isfile(path)]
     if missing:
@@ -116,7 +169,7 @@ def main():
 
     staged = []
     for src_name, pub_name in STABLE.items():
-        src = os.path.join(ASSEMBLED, src_name)
+        src = os.path.join(assembled, src_name)
         dst = os.path.join(dest_dir, pub_name)
         shutil.copyfile(src, dst)
         staged.append(
@@ -134,7 +187,7 @@ def main():
         "status": "assembled-candidate",
         "proof_label": "generated-reviewed",
         "note": (
-            "Latest manifest-driven ASSEMBLED build of the developer manual, "
+            "Latest manifest-driven assembled build of the developer manual, "
             "regenerated from source by tools/manualgen/assemble_manual.py. This is "
             "a candidate build; the gated 'accepted' manual "
             "(developer_manual_publication_v1.md) remains the reviewed baseline."

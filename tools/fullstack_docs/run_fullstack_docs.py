@@ -3,7 +3,8 @@
 
 Every stage wraps the exact command lines recorded in a run's
 stage_commands.md. Nothing here commits, pushes or edits tracked files except
-what the wrapped tool itself writes (CMDHELP rewrites dottalkpp/data/help).
+what the wrapped tool itself writes (CMDHELP rewrites dottalkpp/data/help; the
+build stage redraws the command-reference figure when its counts are off).
 
   run_fullstack_docs.py --worktree D:\\code\\_wt --base <sha> [--stages a,b] [--run-id ID]
 
@@ -520,6 +521,28 @@ def _sha256(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest().upper()
 
 
+COMMAND_FIGURE = "docs/manuals/assets/diagrams/command_reference_harvest_v1.svg"
+COMMAND_FIGURE_SITE = "public/images/dottalk/command_reference_harvest_v1.svg"
+
+
+def _refresh_command_figure(ctx: Ctx, figure: Path, log: list[str], out: Path) -> dict:
+    """Check one copy of the command-reference figure against source; redraw it when off."""
+    tool = "tools/fullstack_docs/command_catalog_sync.py"
+    rc = run([ctx.py, tool, "diagram-check", "--source-root", ".", "--diagram", str(figure)],
+             ctx.wt, log, out)
+    redrawn = False
+    if rc != 0:
+        run([ctx.py, tool, "diagram-emit", "--source-root", ".", "--diagram-out", str(figure),
+             "--diagram-provenance-out", str(figure) + ".provenance.json",
+             "--diagram-public-path", COMMAND_FIGURE_SITE],
+            ctx.wt, log, out.with_name(out.stem + "_emit.txt"))
+        rc = run([ctx.py, tool, "diagram-check", "--source-root", ".", "--diagram", str(figure)],
+                 ctx.wt, log, out.with_name(out.stem + "_after.txt"))
+        redrawn = True
+        log.append(f"  figure redrawn from source counts: {figure} (tracked: commit it)")
+    return {"redrawn": redrawn, "check_exit": rc}
+
+
 def st_build(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     """Assemble and render the full developer manual, internal and --public, OUTSIDE the repo.
 
@@ -534,7 +557,12 @@ def st_build(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     if _inside(root, ctx.wt):
         log.append(f"  refused: build output {root} is inside the worktree")
         return "FAIL", {"refused": "build-out inside worktree"}
-    builds, ok = {}, True
+    # The manual's Figure DEV-05.1 draws two counts calculated from source (owner
+    # 2026-12-28: "it's calculatable"; it read 239 while the registry held 261).
+    # Redraw it BEFORE assembling, so the manual never carries a typed number.
+    # It is a tracked file: commit it with the run's other tracked changes.
+    figure = _refresh_command_figure(ctx, ctx.wt / COMMAND_FIGURE, log, root / "command_figure.txt")
+    builds, ok = {}, figure["check_exit"] == 0
     for kind in ("internal", "public"):
         out = root / f"{kind}_{head}"
         out.mkdir(parents=True, exist_ok=True)
@@ -566,7 +594,7 @@ def st_build(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
                 "--report", str(root / f"internal_{head}" / "drift_report.json")],
                ctx.wt, log, root / f"internal_{head}" / "drift.log")
     ok = ok and rc_d == 0
-    detail = {"builds": builds, "drift_exit": rc_d}
+    detail = {"builds": builds, "drift_exit": rc_d, "command_figure": figure}
     if ctx.site_manifest and ok:
         sm = Path(ctx.site_manifest)
         cur = json.loads(sm.read_text(encoding="utf-8"))
@@ -709,8 +737,12 @@ def st_site(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     re-derived (scripts/derive-eco-authority.mjs; added 2026-12-14 so every pass
     refreshes /eco/ -- the page is the site's only copy and check:freshness fails on a
     stale one), the section-matrix re-derive against this engine tree, and `npm run build`.
-    Staging the downloads (stage_assembled_manual_to_site.py) and /AI/ (stage_public.py)
-    are run by hand before this stage; publishing is never part of it. The stage does
+    The served developer manual IS staged here (owner 2026-12-28: "updated with each
+    fullstack"; it had sat at a six-day-old build while the tree moved on): the build
+    stage's public build for this HEAD is copied into the site worktree's
+    public/downloads/current by stage_assembled_manual_to_site.py, before the site
+    build, and the stage fails when that build is missing. /AI/ (stage_public.py) is
+    still staged by hand; publishing is never part of this stage. The stage does
     run `stage_public.py --check` as an ADVISORY (owner 2026-12-16 PT, DQ-0043): the
     /AI/ snapshot is refreshed by hand from time to time, and the run's log and record
     name it BEHIND or OVERDUE (older than review_every_days) without failing the stage.
@@ -719,6 +751,17 @@ def st_site(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
         log.append("  --site-root not given (a worktree of x64base-site)")
         return "NOT_RECORDED", {"todo": "pass --site-root <site worktree>"}
     site = Path(ctx.site_root)
+    head = _git(ctx, "rev-parse", "--short", "HEAD").strip()
+    build_root = Path(ctx.build_out) if ctx.build_out else ctx.wt.parent / "_fullstack_run_out"
+    public_build = build_root / f"public_{head}"
+    if (public_build / "assembly_report_v1.json").is_file():
+        rc_sm = run([ctx.py, "tools/fullstack_docs/stage_assembled_manual_to_site.py",
+                     "--site-root", str(site), "--assembled-dir", str(public_build)],
+                    ctx.wt, log, d / "stage_manual.txt")
+    else:
+        rc_sm = 1
+        log.append(f"  no public manual build for {head} at {public_build}: run the build stage "
+                   "first (same --build-out)")
     rc_t = run([ctx.py, "tools/fullstack_docs/website_trace_check.py", "--site-root", str(site),
                 "--json", str(d / "website_trace.json")], ctx.wt, log, d / "website_trace.txt")
     trace = json.loads((d / "website_trace.json").read_text(encoding="utf-8")) if rc_t == 0 else {}
@@ -774,8 +817,8 @@ def st_site(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     for u in unmatched:
         log.append(f"  UNMATCHED {u}")
     ok = (rc_t == 0 and rc_e == 0 and rc_ea == 0 and rc_m == 0 and rc_b == 0
-          and drift_ok and rc_hc == 0)
-    return ("PASS" if ok else "FAIL"), {"trace_exit": rc_t, "trace_counts": trace.get("counts"),
+          and drift_ok and rc_hc == 0 and rc_sm == 0)
+    return ("PASS" if ok else "FAIL"), {"stage_manual_exit": rc_sm, "trace_exit": rc_t, "trace_counts": trace.get("counts"),
                                         "unmatched": unmatched, "eco_exit": rc_e,
                                         "eco_derive_exit": rc_ea, "derive_exit": rc_m,
                                         "derive_exits": derive_exits,
@@ -961,9 +1004,14 @@ def st_catalogs(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
             synced = True
         res[page] = {"synced": synced, "check_exit": rc}
         ok = ok and rc == 0
-    if any(v["synced"] for v in res.values()):
+    # The command catalog page shows the same figure as the manual; its counts
+    # travel with the page (2026-12-28: the page said 256 beside a figure drawn 239).
+    fig = _refresh_command_figure(ctx, Path(ctx.site_root) / COMMAND_FIGURE_SITE, log,
+                                  d / "command_figure_check.txt")
+    ok = ok and fig["check_exit"] == 0
+    if fig["redrawn"] or any(v["synced"] for v in res.values()):
         log.append("  site pages rewritten: commit them in the site worktree")
-    return ("PASS" if ok else "FAIL"), {"pages": res}
+    return ("PASS" if ok else "FAIL"), {"pages": res, "command_figure": fig}
 
 
 DDICT_POINTER = "labtalk/registries/current_ddict_feed.json"

@@ -36,6 +36,7 @@ publication_check:
   required_gates:
     - {id: content_inventory, mode: hard}
     - {id: fullstack_publication_entry, mode: hard}
+    - {id: command_diagram, mode: hard}
     - {id: function_catalog, mode: hard}
     - {id: error_codes, mode: hard}
     - {id: locales, mode: hard}
@@ -86,6 +87,7 @@ publication_check:
   required_gates:
     - {id: content_inventory, mode: hard}
     - {id: fullstack_publication_entry, mode: hard}
+    - {id: command_diagram, mode: hard}
     - {id: function_catalog, mode: hard}
     - {id: error_codes, mode: hard}
     - {id: locales, mode: hard}
@@ -129,6 +131,7 @@ totals: {generated: 0, derived: 0, maintained: 2, maintained_current: 0, reporte
   required_gates:
     - {id: content_inventory, mode: hard}
     - {id: fullstack_publication_entry, mode: hard}
+    - {id: command_diagram, mode: hard}
     - {id: function_catalog, mode: hard}
     - {id: error_codes, mode: hard}
     - {id: locales, mode: hard}

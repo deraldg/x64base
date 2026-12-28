@@ -21,6 +21,7 @@ publication_check:
   required_gates:
     - {id: content_inventory, mode: hard, proves: "all website MDX routes classified exactly once"}
     - {id: fullstack_publication_entry, mode: hard, proves: "source coverage, command catalog, engine-to-HELP build/store order, HELP join, and producer freshness"}
+    - {id: command_diagram, mode: hard, proves: "the command-reference figure (catalog page and manual Figure DEV-05.1) is the template drawn with the counts calculated from current source"}
     - {id: function_catalog, mode: hard, proves: "website function catalog matches current source"}
     - {id: error_codes, mode: hard, proves: "website error-code rows match current source"}
     - {id: locales, mode: hard, proves: "website locale table matches current source"}
@@ -94,6 +95,36 @@ staged_reports:
   - {path: AI/PROCESS_DIAGRAMS.html, class: generated, update_by: manual, review_every_days: 14, generator: tools/reports/build_reports.py --public, stager: tools/reports/stage_public.py --write, source: "tools/reports/build_reports.py", stale_trigger: "a change to tools/reports/build_reports.py"}
   - {path: AI/onboarding.html, class: generated, update_by: manual, review_every_days: 14, generator: tools/reports/build_reports.py --public, stager: tools/reports/stage_public.py --write, source: "tools/reports/public_onboarding.py; labtalk/ai_portal/{AI_TIER1_SEED_V1,AI_AGENT_LAWS_SEED_V1}.md; labtalk/ai_portal/generate_hosted_bootstrap.py; AI_README.md", stale_trigger: "a change to the Tier 1 seed, the Agent Laws, the project direction in AI_README.md or the bootstrap manifest"}
   - {path: AI/index.html, class: generated, update_by: manual, review_every_days: 14, generator: tools/reports/build_reports.py --public, stager: tools/reports/stage_public.py --write, source: "the reports above", stale_trigger: "any refresh of the reports above"}
+# Generated FILES staged into the site's public/ tree and refreshed by the
+# full-stack run itself. Added 2026-12-28 on owner request ("adjust the website
+# matrix for this page to be updated with each fullstack"; of the figure's counts:
+# "it's calculatable"): the served manual was a 2026-12-22 build and its Figure
+# DEV-05.1 drew 239 commands while the registry held 261, with nothing to say so.
+# `update_by: fullstack` = written by the named run stage on every run, never by
+# hand. `check` is what website_matrix_check runs: hard = fails the matrix,
+# advisory = reports (exit 3 = behind) between runs.
+staged_downloads:
+  - path: downloads/current/developer-manual-latest.html
+    class: generated
+    update_by: fullstack
+    run_stage: "run_fullstack_docs.py build (assemble + render, public) then site (stage)"
+    generator: tools/manualgen/assemble_manual.py --public; tools/manualgen/render_manual_formats.ps1
+    stager: tools/fullstack_docs/stage_assembled_manual_to_site.py --assembled-dir <build-out>/public_<sha>
+    check: {id: staged_manual, mode: advisory, command: "tools/fullstack_docs/stage_assembled_manual_to_site.py --check"}
+    travels_with: [downloads/current/developer-manual-latest.md, downloads/current/developer-manual-latest.pdf, downloads/current/DEVELOPER_MANUAL_LATEST.json]
+    source: "docs/manuals; tools/manualgen; src/cli (command registry and @dottalk.usage contracts)"
+    stale_trigger: "any change under the sources since the source_commit in DEVELOPER_MANUAL_LATEST.json"
+    anchors: "site pages link to #dev-NN-... anchors in this file; docs/manuals/anchors/manual_generation_anchor_map_v1.csv cites site pages"
+  - path: images/dottalk/command_reference_harvest_v1.svg
+    class: generated
+    update_by: fullstack
+    run_stage: "run_fullstack_docs.py build (the manual's copy, before assembly) and catalogs (the site's copy)"
+    generator: tools/fullstack_docs/command_catalog_sync.py diagram-emit
+    check: {id: command_diagram, mode: hard, command: "tools/fullstack_docs/command_catalog_sync.py diagram-check"}
+    travels_with: [images/dottalk/command_reference_harvest_v1.svg.provenance.json]
+    source: "src/cli/shell_commands.cpp; @dottalk.usage; docs/manuals/assets/diagrams/templates/command_reference_harvest_v1.svg.in"
+    stale_trigger: "a command is registered or removed, or a usage contract is added"
+    shown_on: "docs/dottalk/command-catalog; docs/dottalk/command-families; manual Figure DEV-05.1 (DIAG-CMDAUTH-004)"
 classes:
   generated:
     direction: S-impl
