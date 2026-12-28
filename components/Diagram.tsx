@@ -12,8 +12,14 @@ export function Diagram({ src, alt }: { src: string; alt: string }) {
   const tall = d ? d.height > d.width * 1.4 : false;
   const min = d ? Math.min(d.minWidth, d.width) : undefined;
   const max = d ? Math.ceil(tall ? Math.min(d.width, d.minWidth * 1.08) : d.width) : undefined;
+  // A drawing too wide for the page column may use the whole window instead.
+  const wide = !!d && (min ?? 0) > 1100;
+  const frame = wide
+    ? { width: `min(${(max ?? 0) + 26}px, calc(100vw - 3rem))`, marginLeft: "50%", transform: "translateX(-50%)" }
+    : undefined;
   return (
     <a
+      style={frame}
       href={src}
       title="Open the diagram by itself, full size"
       className="block overflow-x-auto rounded-lg border border-border bg-white p-3"

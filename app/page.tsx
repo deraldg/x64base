@@ -20,8 +20,9 @@ import { doors } from "@/lib/site-map";
 // The real cover page (app/page.tsx) is unchanged.
 
 export const metadata: Metadata = {
-  title: "Sandbox: cover page",
-  description: "The cover page rebuilt from the site's mission."
+  title: { absolute: "x64base: a glass-box database engine for building and teaching data systems" },
+  description:
+    "x64base is building a glass-but-real Laboratory Campus: a database engine that works as a product and stays open enough to teach from."
 };
 
 const journeys = [
