@@ -32,9 +32,10 @@
     data.zip            dottalkpp\data minus rebuildable LMDB index folders
                         (*.cdx.d, lmdb\), tmp and the old *_backups folders.
     appstate.zip        C:\ProgramData\x64base (ODBC catalog), D:\code\_bbsd_logs
-                        and %LOCALAPPDATA%\x64base. BBS tokens, match secrets and
-                        smtp_cred.xml are LEFT OUT on purpose: tokens can be
-                        reissued, and the DPAPI credential only opens on this PC.
+                        and %LOCALAPPDATA%\x64base. BBS tokens, match secrets,
+                        the LTI tool's key and secret, and smtp_cred.xml are LEFT
+                        OUT on purpose: tokens and keys can be made again, and
+                        the DPAPI credential only opens on this PC.
     MANIFEST.json       sizes, sha256, repo heads, errors.
 
   OFF-SITE GIT. The refs of every bundle (branches, tags, stashes, WIP
@@ -231,7 +232,7 @@ Invoke-Step 'appstate.zip (ODBC catalog, BBS logs and state; no secrets)' {
         if (Test-Path 'C:\ProgramData\x64base') { Invoke-Robocopy 'C:\ProgramData\x64base' (Join-Path $stage 'ProgramData-x64base') @() }
         if (Test-Path 'D:\code\_bbsd_logs') { Invoke-Robocopy 'D:\code\_bbsd_logs' (Join-Path $stage 'bbsd_logs') @('/XF', 'smtp_cred.xml') }
         $la = Join-Path $env:LOCALAPPDATA 'x64base'
-        if (Test-Path $la) { Invoke-Robocopy $la (Join-Path $stage 'LocalAppData-x64base') @('/XD', 'tokens', 'moodle', 'canvas', (Join-Path $la 'm365'), '/XF', 'secret.json', '*.token') }
+        if (Test-Path $la) { Invoke-Robocopy $la (Join-Path $stage 'LocalAppData-x64base') @('/XD', 'tokens', 'moodle', 'canvas', (Join-Path $la 'm365'), '/XF', 'secret.json', '*.token', 'tool_private.pem', 'flask_secret') }
         New-ZipFromDirectory $stage (Join-Path $runDir 'appstate.zip')
     }
     finally { Remove-Tree $stage }
