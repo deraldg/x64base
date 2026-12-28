@@ -177,6 +177,10 @@ LOCKS = [
     ("also of the table",
      [(1, ["SET LOCKESCALATE TO 2", BUFFERED, "REPLACE ALL A WITH A + 1"], None), ("kill", None, None), (2, [ADD], "Replaced")],
      [(11, 100), *UNTOUCHED[1:]]),
+    ("calculations before COMMIT count on",
+     [(1, [BUFFERED, ADD, ADD, "CALCWRITE A = A + 1", "MULTIREP A WITH A + 1", "REPLACE ALL A WITH A + 1", "COMMIT"], None)],
+     [(15, 100), (21, 200), (31, 300)]),
+    ("and with the history kept", [(1, [BUFFERED, "TABLE BUFFER HISTORY ON", ADD, ADD, "COMMIT"], None)], [(12, 100), *UNTOUCHED[1:]]),
 ]
 
 

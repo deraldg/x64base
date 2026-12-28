@@ -512,7 +512,10 @@ void cmd_CALCWRITE(xbase::DbArea& area, std::istringstream& in) {
     xexpr::EvalContext ctx;
     ctx.area = &area;
 
-    const xexpr::Value ev = xexpr::evaluate_expression(rhs, ctx);
+    const xexpr::Value ev = [&] {
+        const dottalk::table::WaitingValuesShown shown(area, area0);
+        return xexpr::evaluate_expression(rhs, ctx);
+    }();
     if (ev.is_null()) {   // AIF-117: as REPLACE stores it
         std::string null_err;
         const bool stored = xbase::cli::replaceFieldNull(area, field1, true, &null_err);

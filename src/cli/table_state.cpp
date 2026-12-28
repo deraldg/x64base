@@ -1985,6 +1985,25 @@ bool may_stage_current(const xbase::DbArea& area, int area0, std::string* err) {
     return false;
 }
 
+struct WaitingValuesShown::Saved {
+    xbase::DbArea&             area;
+    xbase::DbArea::RecordImage image;
+};
+
+WaitingValuesShown::WaitingValuesShown(xbase::DbArea& area, int area0) {
+    ChangeEntry row;
+    if (!is_enabled(area0) || area.onNewRow() ||
+        !get_tb_const(area0).fold_record(area.recno64(), row)) return;
+    saved_ = std::make_unique<Saved>(Saved{area, area.recordImage()});
+    for (const auto& [field1, value] : row.new_values)
+        (void)apply_staged_field(area, field1, value, row.is_null(field1));
+    area.stagedToBytes();
+}
+
+WaitingValuesShown::~WaitingValuesShown() {
+    if (saved_) saved_->area.restoreRecordImage(std::move(saved_->image));
+}
+
 void note_new_row_field(xbase::DbArea& area, int field1, const std::string& stored,
                         bool make_null) {
     if (area.onNewRow()) (void)area.setNewRowField(field1, stored, make_null);

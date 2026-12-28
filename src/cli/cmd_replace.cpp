@@ -98,6 +98,7 @@
 //   after the SET REPROCESS wait, and the refusal names the holder. A scoped
 //   REPLACE locks all its records first: if one is held, nothing is replaced.
 //   Past SET LOCKESCALATE records it takes one table lock instead.
+//   A repeated REPLACE A WITH A + 1 counts on from the value that waits.
 //   REPLACE is a table-data mutation command; do not classify it as read-only.
 //
 // risk:
@@ -490,6 +491,7 @@ static std::optional<std::string> evaluate_replace_value(xbase::DbArea& A, const
 {
     if (const auto digits = dottalk::expr::long_number_literal(value_raw); !digits.empty())
         return std::string(digits);
+    const dottalk::table::WaitingValuesShown shown(A, cli::slot_of_area(&A));
     std::string user_value = value_raw;
     std::string err;
     const dottalk::expr::EvalValue ev =

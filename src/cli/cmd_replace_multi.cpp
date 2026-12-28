@@ -625,6 +625,7 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
         Resolved r;
         r.field1 = fld;
         try {
+            const dottalk::table::WaitingValuesShown shown(A, area0);
             const std::optional<std::string> value = rhs_to_user_value(A, u.value);
             r.isNull = !value;
             r.value = value.value_or("");

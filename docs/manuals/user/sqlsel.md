@@ -843,6 +843,8 @@ two programs cannot work out a value from the same old one:
 - `REPLACE ALL` and other many-record forms lock all their records first. If
   one is held, nothing is changed. Past `SET LOCKESCALATE` records they take
   the table lock instead, as in 9a.
+- A repeated calculation counts on: `REPLACE A WITH A + 1` twice before
+  `COMMIT` adds 2. `? A` and `LIST` show the saved value until `COMMIT`.
 - `UNLOCK` keeps a lock that protects a waiting change, and says so. A `LOCK`
   you took yourself stays after `COMMIT` until you `UNLOCK`.
 - If something that ignores locks changed the record anyway, `COMMIT` is

@@ -133,6 +133,13 @@ bool DbArea::readCurrentRaw()
     return true;
 }
 
+void DbArea::restoreRecordImage(RecordImage&& image)
+{
+    _recbuf = std::move(image.bytes);
+    _fd = std::move(image.values);
+    _fd_null = std::move(image.nulls);
+}
+
 bool DbArea::refreshLockedRecord()
 {
     if (_crn64 == 0 || _on_new_row || _crn64 > _rec_count64) return false;

@@ -25,6 +25,8 @@ record. Program 2 does the same and is told the record is locked. He approved fi
 4. A table lock for big jobs.
 5. A check at COMMIT.
 
+He also chose "Fix it too" for repeated calculations before COMMIT.
+
 Before this, a buffered `REPLACE` took no lock and COMMIT overwrote what others had saved: two programs that each
 added 1 to 10 left 11. Locking by hand (`LOCK`, `LOCK TABLE`) already gave 12.
 
@@ -40,6 +42,7 @@ added 1 to 10 left 11. Locking by hand (`LOCK`, `LOCK TABLE`) already gave 12.
 | Check at COMMIT | The record's bytes are compared with those at the first change. A difference refuses the whole COMMIT; nothing is written, the buffer is kept. |
 | Crash | A lock whose program is gone on the same machine is cleared by the next one that needs it (this existed). Another machine's lock is never cleared by itself. |
 | `APPEND` | Works beside another program's waiting change, with the same commit fence as SQL INSERT. It also no longer drops the user's own `LOCK TABLE`. |
+| Repeated calculation | While a value is worked out, the record shows the values that wait. `? A` and `LIST` still show the saved ones. |
 
 A waiting new row (`APPEND`, `INSERT` under TABLE ON) locks nothing: it has no record until COMMIT.
 
@@ -74,5 +77,5 @@ TABLE ON; Windows is to be measured before the merge.
 
 ## Proof
 
-`src/tests/test_two_program_writes_cli.py` (ctest `dottalkpp_two_program_writes_test`): 31 cases, 14 of them for
-TABLE ON. All hold; the program before this change fails 8.
+`src/tests/test_two_program_writes_cli.py` (ctest `dottalkpp_two_program_writes_test`): 33 cases, 16 of them for
+TABLE ON. All hold; the program before this change fails 10.

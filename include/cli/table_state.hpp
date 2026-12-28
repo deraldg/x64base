@@ -537,6 +537,21 @@ bool goto_new_row(xbase::DbArea& area, int area0, std::uint64_t key);
 // record whose number a waiting new row also uses: staging there would change
 // the wrong row.
 bool may_stage_current(const xbase::DbArea& area, int area0, std::string* err);
+// While one of these stands, the current record shows this program's own waiting
+// changes to it, so a second REPLACE A WITH A + 1 before COMMIT counts on from
+// the first, as SQL UPDATE does in a transaction. Reading only: destroy it
+// before anything is written.
+class WaitingValuesShown {
+public:
+    WaitingValuesShown(xbase::DbArea& area, int area0);
+    ~WaitingValuesShown();
+    WaitingValuesShown(const WaitingValuesShown&) = delete;
+    WaitingValuesShown& operator=(const WaitingValuesShown&) = delete;
+
+private:
+    struct Saved;
+    std::unique_ptr<Saved> saved_;
+};
 // After staging a change for the current record: a new row shows it at once.
 void note_new_row_field(xbase::DbArea& area, int field1, const std::string& stored,
                         bool make_null = false);
