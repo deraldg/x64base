@@ -109,8 +109,8 @@
       "target": "app/downloads/page.tsx",
       "mustContain": [
         "Latest staged assembled-manual snapshot",
-        "<strong> {generated_on}</strong>: {counts.parts} parts (chapters), ",
-    "PDF pages, {counts.command_pages_bound} command pages, and {total_lines:comma} lines.",
+        "fact(\"manual.date\")",
+    "fact(\"manual.command_pages\")",
         "A stable address is not an automatic freshness claim."
       ]
     },

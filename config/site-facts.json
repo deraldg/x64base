@@ -1,0 +1,28 @@
+{
+  "schema": "x64base.site-facts.v1",
+  "note": "One home per fact. A page writes {{FACT:<id>}} (or {{FACT:<id>:comma}}) and the build puts the value in. No value is typed here: each fact names a file on this site that a tool wrote, and where in it the value is. Kinds: json (from + path), text (from + match, the first group is the value), pdfPages (from). npm run facts prints every value.",
+  "facts": {
+    "specs.registered": { "from": "scripts/engine-capabilities-v1.json", "path": "spec_totals.registered", "means": "regression specs registered in the engine" },
+    "specs.default": { "from": "scripts/engine-capabilities-v1.json", "path": "spec_totals.default_suite", "means": "specs in the default suite" },
+    "commands.registered": { "from": "content/docs/dottalk/command-catalog.mdx", "match": "Source extraction snapshot: `(\\d+)` registered command keys", "means": "registered DotTalk++ command keys" },
+    "functions.core": { "from": "content/docs/dottalk/function-catalog.mdx", "match": "Source extraction snapshot: `(\\d+)` core documented", "means": "core expression functions" },
+    "functions.examples": { "from": "content/docs/dottalk/function-catalog.mdx", "match": "plus `(\\d+)` self-registering", "means": "student example functions" },
+    "terms.coined": { "from": "content/docs/dev/coined-vocabulary-index.mdx", "match": "Source extraction snapshot: (\\d+) coined terms", "means": "coined terms in the glossary" },
+    "lessons.student": { "from": "public/artifacts/lessons-v1.json", "path": "totals.student", "means": "student lessons in the registry" },
+    "lessons.career": { "from": "public/artifacts/lessons-v1.json", "path": "totals.career", "means": "career lessons in the registry" },
+    "manual.date": { "from": "public/downloads/current/DEVELOPER_MANUAL_LATEST.json", "path": "generated_on", "means": "date the served developer manual was built" },
+    "manual.commit": { "from": "public/downloads/current/DEVELOPER_MANUAL_LATEST.json", "path": "source_commit", "means": "engine commit the served manual was built from" },
+    "manual.parts": { "from": "public/downloads/current/DEVELOPER_MANUAL_LATEST.json", "path": "counts.parts", "means": "parts (chapters) in the served manual" },
+    "manual.command_pages": { "from": "public/downloads/current/DEVELOPER_MANUAL_LATEST.json", "path": "counts.command_pages_bound", "means": "command pages in the served manual" },
+    "manual.functions": { "from": "public/downloads/current/DEVELOPER_MANUAL_LATEST.json", "path": "counts.functions_harvested", "means": "functions in the served manual" },
+    "manual.diagrams": { "from": "public/downloads/current/DEVELOPER_MANUAL_LATEST.json", "path": "counts.diagrams_bound", "means": "diagrams in the served manual" },
+    "manual.figures": { "from": "public/downloads/current/DEVELOPER_MANUAL_LATEST.json", "path": "counts.figures_placed", "means": "figures those diagrams make" },
+    "manual.headings": { "from": "public/downloads/current/DEVELOPER_MANUAL_LATEST.json", "path": "counts.headings", "means": "headings in the served manual" },
+    "manual.lines": { "from": "public/downloads/current/DEVELOPER_MANUAL_LATEST.json", "path": "total_lines", "means": "lines in the served manual's Markdown" },
+    "manual.pdf_pages": { "from": "public/downloads/current/developer-manual-latest.pdf", "kind": "pdfPages", "means": "pages in the served manual's PDF" },
+    "pk.commit": { "from": "public/artifacts/primary-key-policy-v1.json", "path": "engine.commit_short", "means": "engine commit the primary key page was measured at" },
+    "pk.commit_date": { "from": "public/artifacts/primary-key-policy-v1.json", "path": "engine.commit_date", "means": "date of that commit" },
+    "sqlsel.commit": { "from": "public/artifacts/sqlsel-conformance-v1.json", "path": "engine.commit_short", "means": "engine commit the SQLsel page was measured at" },
+    "sqlsel.commit_date": { "from": "public/artifacts/sqlsel-conformance-v1.json", "path": "engine.commit_date", "means": "date of that commit" }
+  }
+}

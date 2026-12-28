@@ -83,3 +83,20 @@ Use it after every `git pull`: a cache left from an older commit makes the previ
 developer manual is and whether the command count drawn in the Command Reference Harvest
 figure matches the command catalog. It reports and does not fail: both are regenerated in
 the engine tree. `--strict` makes it fail.
+
+## Facts: one home per number
+
+A page writes `{{FACT:specs.registered}}` and the build puts the measured value in, so the
+number cannot go stale on one page and not on another. `config/site-facts.json` says where
+each value is: always a file a tool wrote. `npm run facts` prints them all. A misspelled
+marker, or a fact with no value, stops the build. In a `.tsx` page, call
+`fact("manual.parts")` from `scripts/lib/site-facts.mjs`. The freshness check reads pages
+with the markers filled in. Numbers that describe a dated run stay typed, because they are
+history.
+
+## Lesson lists, from the registry
+
+`{{LESSONS:student}}` and `{{LESSONS:career}}` draw the lists from
+`public/artifacts/lessons-v1.json`. After a lesson is added or changed in the engine tree:
+`npm run derive:lessons -- --engine <engine tree>`. A lesson that has a page here links to
+it; any other links to its text on GitHub.

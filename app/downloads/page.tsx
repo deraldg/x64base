@@ -2,6 +2,7 @@ import Link from "@/components/StaticLink";
 import { Archive, BookOpen, Download, FileText, Github, PackageCheck, ScrollText } from "lucide-react";
 import { Card } from "@/components/Card";
 import type { Metadata } from "next";
+import { fact } from "@/scripts/lib/site-facts.mjs";
 
 export const metadata: Metadata = {
   title: "Download DotTalk++ — Source, Beta Builds, and Manuals",
@@ -227,10 +228,10 @@ export default function DownloadsPage() {
         <h2 className="text-lg font-semibold tracking-tight">Latest staged assembled-manual snapshot</h2>
         <p className="mt-2 text-sm leading-6 text-muted">
           These permanent links resolve to the assembled manual generated on
-          <strong> 2026-12-22</strong>: 95 parts (chapters), 998 PDF pages, 191 command pages, and 41,925 lines.
-          It was built from source commit <code>828c540ef</code>, harvests 85
-          functions from source, places 35 diagrams as 44 figures in the chapters they explain (each
-          captioned with its editable source), and renders to a PDF of 998 pages (HTML 4.6 MB,
+          <strong> {fact("manual.date")}</strong>: {fact("manual.parts")} parts (chapters), {fact("manual.pdf_pages")} PDF pages, {fact("manual.command_pages")} command pages, and {fact("manual.lines", "comma")} lines.
+          It was built from source commit <code>{fact("manual.commit")}</code>, harvests {fact("manual.functions")}
+          functions from source, places {fact("manual.diagrams")} diagrams as {fact("manual.figures")} figures in the chapters they explain (each
+          captioned with its editable source), and renders to a PDF of {fact("manual.pdf_pages")} pages (HTML 4.6 MB,
           PDF 29.6 MB, Markdown 1.6 MB). Its back-matter glossary is built from the same two sources
           as the website's Vocabulary Index (161 terms). The 2026-12-07 build bound 183 command pages because
           eight accepted pages (BUILDVECTORS, DEFCMD, DEFFN, STOP_ON_ERROR, UNDEFCMD, UNDEFFN,

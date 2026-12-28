@@ -15,7 +15,7 @@ repository root, `python tools/fullstack_docs/command_catalog_sync.py fn-emit
 --source-root . --out <this-file>` rewrites it, and the same tool's `fn-check
 --source-root . --catalog <this-file>` reports drift without writing.
 
-Source extraction snapshot: `85` core documented expression functions,
+Source extraction snapshot: `87` core documented expression functions,
 plus `2` self-registering student function examples (listed below).
 
 ## Source-Derived Functions
@@ -50,6 +50,8 @@ plus `2` self-registering student function examples (listed below).
 | `LENGTH` |  | Numeric | 1 | Return the length of a value in bytes (the SQL name; same as LEN). |
 | `OCTET_LENGTH` |  | Numeric | 1 | Return the length of a value in bytes (SQL OCTET_LENGTH; same as LEN). |
 | `SHA256` |  | Conversion | 1 | Return the SHA-256 of a value's bytes as 64 lowercase hex digits. |
+| `AGENT` |  | Misc | 1-2 | Run a read-only agent object and return the path of what it wrote. |
+| `AGENTMSG` |  | Misc | 0 | The verdict and sentence of the last AGENT() call in this session. |
 | `FILETOBLOB` |  | Construction | 1 | Return a file's bytes, exactly, as a BLOB value. |
 | `BLOBTOFILE` |  | Construction | 2-3 | Write a value's bytes to a file, exactly, and return the byte count. |
 | `FILE` |  | Logical | 1 | Return whether a file or directory exists at the given path. |
@@ -61,8 +63,8 @@ plus `2` self-registering student function examples (listed below).
 | `DATE` |  | Date | 0-1 | Return the current system date, local by default or in a named zone. |
 | `UDATE` |  | Date | 0 | Return the current UTC date. Zero-argument alias for DATE("UTC"). |
 | `UTIME` |  | Date | 0 | Return the current UTC time. Zero-argument alias for TIME("UTC"). |
-| `UNOW` |  | Date | 0 | Return the current UTC date and time. Zero-argument alias for NOW("UTC"). |
-| `UDATETIME` |  | Date | 0 | Return the current UTC date and time. Alias of UNOW(). |
+| `UNOW` |  | Date | 0-1 | Return the current UTC date and time. Zero-argument alias for NOW("UTC"). |
+| `UDATETIME` |  | Date | 0-1 | Return the current UTC date and time. Alias of UNOW(). |
 | `TODAY` |  | Date | 0-1 | Return the current system date, local by default or in a named zone. |
 | `NOW` |  | Date | 0-1 | Return the current date/time value, local by default or in a named zone. |
 | `DATETIME` |  | Date | 0-1 | Return the current date/time value, local by default or in a named zone. |

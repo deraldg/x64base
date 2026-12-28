@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { fillFacts } from "./lib/site-facts.mjs";
 import { sweep, report, selfTest } from "./check-capability-contradictions.mjs";
 
 const root = process.cwd();
@@ -90,7 +91,8 @@ const loaded = config.contracts.flatMap((contract) => {
   return [{
     contract,
     authority: readJson(authorityPath),
-    targetText: fs.readFileSync(targetPath, "utf8")
+    // Read the page as a visitor does, with its {{FACT:...}} markers filled in.
+    targetText: fillFacts(fs.readFileSync(targetPath, "utf8"), contract.target)
   }];
 });
 

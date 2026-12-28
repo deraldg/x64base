@@ -8,11 +8,11 @@ from source by the [manifest-driven assembler](/docs/dev/manual-assembly). The
 links are stable addresses, but stable does not mean automatically current: a
 new build replaces them only after its own acceptance gate.
 
-> **Staged snapshot:** generated 2026-12-22; 95 parts (chapters), 998 PDF pages, 191 command pages,
-> and 41,925 lines. Built from source commit `828c540ef` (full-stack run 5: engine `ad970bbe8`
+> **Staged snapshot:** generated {{FACT:manual.date}}; {{FACT:manual.parts}} parts (chapters), {{FACT:manual.pdf_pages}} PDF pages, {{FACT:manual.command_pages}} command pages,
+> and {{FACT:manual.lines:comma}} lines. It harvests {{FACT:manual.functions}} functions. Built from source commit `{{FACT:manual.commit}}` (full-stack run 5: engine `ad970bbe8`
 > plus the manual's own run notes); it replaces the 2026-12-17 build (source `4b416fef0`, 93
 > parts, 898 pages) and adds two parts: DEV-52 (the x64base development environment, x64de)
-> and a user chapter on reading courses from Moodle and Canvas. It harvests 85 functions, up from 80.
+> and a user chapter on reading courses from Moodle and Canvas.
 > Its back-matter glossary is built from the same two sources as the website's
 > [Vocabulary Index](/docs/dev/coined-vocabulary-index) and lists 161 terms.
 > The 2026-12-17 build had added DEV-46 to DEV-51; the 2026-12-14 build had added DEV-44 (the LabTalk campus and house schema) and DEV-45 (the
@@ -39,13 +39,13 @@ diagrams:
 | Front matter | Title, provenance & attestation, preface, table of contents |
 | User manual | Install, getting started, core commands, indexes and orders, troubleshooting, SQLsel, ODBC, workspaces and MiniDBs, performance, pydottalk, the BBS, card-clone setup |
 | Developer chapters | DEV-00 to DEV-43: evidence rules, build and source layout, architecture, the command system, the table engine and formats, indexing, memos, expressions, HELP and SelfDoc, primary keys, identity, the ODBC driver, the BBS daemon, promotion and gates, pydottalk and SQLsel internals |
-| Spine | Command reference (191 pages), function reference (80 functions harvested from source), SET family, error/message catalog |
+| Spine | Command reference ({{FACT:manual.command_pages}} pages), function reference ({{FACT:manual.functions}} functions harvested from source), SET family, error/message catalog |
 | Topic chapters | Tables & the data model, command dispatch, expressions, indexing, messages, HELP/metadata alignment, runtime evidence, VDISK and RAM DBF, identity and RBAC, runtime configuration, the data dictionary recipe book |
-| Figures | 35 promoted diagrams placed as 44 figures in their chapters (co-anchored with the website, each captioned with its editable source) |
+| Figures | {{FACT:manual.diagrams}} promoted diagrams placed as {{FACT:manual.figures}} figures in their chapters (co-anchored with the website, each captioned with its editable source) |
 | Back matter | AI Portal appendix, glossary, index, and a colophon that records how the manual assembled itself |
 
-The staged 2026-12-22 assembly contains 95 parts (chapters), 998 PDF pages, 191
-command pages, 41,925 lines, 3,184 headings and 44 figures. Its HTML, Markdown, and
+The staged {{FACT:manual.date}} assembly contains {{FACT:manual.parts}} parts (chapters), {{FACT:manual.pdf_pages}} PDF pages, {{FACT:manual.command_pages}}
+command pages, {{FACT:manual.lines:comma}} lines, {{FACT:manual.headings:comma}} headings and {{FACT:manual.figures}} figures. Its HTML, Markdown, and
 PDF are bound together by the build manifest; the website staging gate rejects a
 missing or stale companion format. In the website copy, machine-specific paths in
 command examples are replaced with placeholders such as `<repo>`; the repository
