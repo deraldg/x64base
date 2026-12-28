@@ -59,7 +59,7 @@ From there it reaches four kinds of reader:
 
 <a href="/images/labtalk/selfdoc_one_command_path_v1.svg"><img src="/images/labtalk/selfdoc_one_command_path_v1.svg" alt="A command's description starts in its source file. CMDHELP BUILD puts it in the HELP tables, which serve the prompt and, after an owner-approved export, the manuals. The website catalog is made from the source file directly." width="600" /></a>
 
-- **At the prompt,** `CMDHELP REPLACE` reads it from the HELP tables. They hold 138
+- **At the prompt,** `CMDHELP REPLACE` reads it from the HELP tables. They hold 141
   lines about `REPLACE`, and each line names where it came from.
 - **On this site,** the [command catalog](/docs/dottalk/command-catalog) shows the
   same summary sentence.
@@ -73,7 +73,7 @@ From there it reaches four kinds of reader:
 | Piece | What it holds or does | Measured |
 | --- | --- | --- |
 | Source blocks | The description of each file and command | 1,486 of 1,487 C++ files have a file block; every command file has a usage block |
-| HELP tables | Topics and text built from those blocks and the command lists | 694 topics, 21,521 lines, last built December 23 |
+| HELP tables | Topics and text built from those blocks and the command lists | 695 topics, 21,612 lines, last built December 27 |
 | Catalog tables | Commands, functions and arguments, one row each | 260 commands, 89 functions, 249 arguments |
 | `metacollect` | Reads the source and suggests catalog rows; it changes nothing itself | Part of every full documentation run |
 | Full documentation run | 17 stages, from checking the source blocks to checking this site | Run 5 finished December 22 |
@@ -104,10 +104,6 @@ Only running the command shows such a gap, which is the job of the
 
 Except for the last, these were found by running the checks for this page:
 
-- **HELP is slightly behind the code.** Five sections differ from the source, among
-  them `SET` and `STOP_ON_ERROR`. The next HELP rebuild clears them.
-- **HELP says `REPLACE` takes names only.** It was rebuilt on December 27, just before the
-  command was changed to take a field number too. The next HELP rebuild corrects it.
 - **The manual's `REPLACE` page is behind.** It was made from a September copy of HELP. It
   lacks the form that changes many records at once, added December 21, and three of the
   seven examples. The source block, HELP and `CMDHELP` have them.
