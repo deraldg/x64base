@@ -1409,8 +1409,25 @@ The names of the shelves in the cold room stood behind the stacks and were hard 
 
 **Credit.** Derald: the go for both. Claude (Anthropic): the idea, the code and the test.
 
+## 52. Oregon Rain Forest is listed for the schemas page (2026-12-28)
+
+**Asked.** On 2026-12-26 Derald chose to wait with the website's schemas page until the company was finished. On 2026-12-28 (UTC), after the Windows runs, a card asked again. Derald chose "List it now".
+
+**What changed.** A row, `schema.oregon_rain_forest`, in `labtalk/registries/test_schemas.yaml`. It calls the company and PSAP fictional, carries the line about SAP SE, and links to the company's pages and its lesson.
+The measured facts are in `test_schemas_v1.json` and `schema_catalog_v1.json`: 43 tables, 71,659 rows, 251 fields, 89 indexes and 64 links between tables. The website makes its card and its table pages from those two files.
+
+**Decided, and why.** Claude decided these.
+
+- *Only this company was measured.* The measuring tool reads every benchmark database, and a cloud computer has none of them. Its own functions were run on this one row and the result put in place; nothing else in the two files changed. The next full run on Windows measures it again with the others.
+- *The names of the pay tables are shown, not their rows.* The schemas page shows tables and fields. No row of `PAYRATES` or `PAYLINES` leaves the company's folder.
+- *No download.* The year is made again in seconds by `scripts/run_orf.ps1`.
+
+**Tested (Linux).** The year was made again and has the same rows as the recorded one. 104 of 104 checks. The engine described all 43 tables, and the separate DBF reader found no difference. 15 of 15 tests of the measuring tool. **The measuring was not run on Windows.**
+
+**Credit.** Derald: the decision. Claude (Anthropic): the entry and the measuring.
+
 ## Next
 
 All steps of the plan are in the data now. The boats' six-boat year with its forecast passed on Windows on 2026-12-26, at commit 8b06c4aea5: 104 of 104, 12 of 12 and
-20 of 20 checks, 64 of 64 and 42 of 42 questions. On 2026-12-28 (UTC) Derald wrote of both companies: "if you mean long tom and oregon rain forest all works". The loop's and the app's tests have no recorded result from Windows. Next the owner decides whether the company is finished; after that it goes on the website's schemas page and
-into `labtalk/registries/test_schemas.yaml`. Ideas after that: the app makes a forecast for 2026, the loop places purchases, and the app takes wholesale orders.
+20 of 20 checks, 64 of 64 and 42 of 42 questions. On 2026-12-28 (UTC) Derald wrote of both companies: "if you mean long tom and oregon rain forest all works". The loop's and the app's tests have no recorded result from Windows. The company
+is listed for the website's schemas page (section 52). Ideas after that: the app makes a forecast for 2026, the loop places purchases, and the app takes wholesale orders.
