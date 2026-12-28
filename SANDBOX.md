@@ -35,7 +35,7 @@ a sample company's folder or `docs/labtalk/stem` place themselves.
 
 | File | What it is |
 | --- | --- |
-| `app/sandbox/cover/page.tsx` | A shorter cover page built only from lists: the six doors with a picture each, the sample companies, the storyboard panels and the "new" cards. The real cover (`app/page.tsx`) is unchanged. |
+| `app/page.tsx` | The new cover, built from the mission and from lists. The old cover is kept at `app/sandbox/old-home/page.tsx` (`/sandbox/old-home`), and `/sandbox/cover` shows the new one too. |
 | `config/site-map.json` (`picture`) | Each door's picture, with its alt text and kind. The start of one picture list. |
 | `lib/diagram-frame.ts` | The one size rule for diagrams: label text never under 11 px; wider than the column, the diagram scrolls in its own white frame. Measured from each SVG at build. Applied on documentation and product pages. |
 | `app/globals.css` (`.diagram-frame`) | The frame. |
@@ -70,3 +70,9 @@ from punch cards to an AI. Nobody types them on the site.
 
 All older headings of the page are kept, so the links other pages and the
 manual make to them still work.
+
+## Starting the preview
+
+`npm run sandbox` clears the preview's saved cache (`.next`) and starts it on port 3010.
+Use it after every `git pull`: a cache left from an older commit makes the preview answer
+404 for pages that exist (seen 2026-12-28).

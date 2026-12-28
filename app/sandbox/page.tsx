@@ -68,7 +68,7 @@ export default function SandboxPage() {
         <h2 className="text-lg font-semibold tracking-tight">Also in the sandbox</h2>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted">
           <li>
-            <Link href="/sandbox/cover" className="font-semibold text-brand hover:underline">A shorter cover page</Link>: the
+            <Link href="/" className="font-semibold text-brand hover:underline">The new cover page</Link> (the <Link href="/sandbox/old-home" className="font-semibold text-brand hover:underline">old one</Link> is kept beside it): the
             six doors with a picture each, the sample companies, the storyboard and what is new. The real cover page is
             unchanged at <Link href="/" className="text-brand hover:underline">Home</Link>.
           </li>

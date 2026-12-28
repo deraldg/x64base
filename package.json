@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
+    "sandbox": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\" && next dev -p 3010",
     "generate:diagrams": "node scripts/generate-diagrams.mjs",
     "check:diagrams": "node scripts/check-diagrams.mjs",
     "check:image-sources": "node scripts/check-image-sources.mjs",

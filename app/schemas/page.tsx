@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "@/components/StaticLink";
+import { Diagram } from "@/components/Diagram";
 import { ArrowRight, Database, GitBranch, Layers3 } from "lucide-react";
 import {
   CATEGORY_BLURB,
@@ -171,15 +171,7 @@ export default function SchemasPage() {
             avoids turning a {relations}-edge schema into an unreadable wall of lines.
           </p>
         </div>
-        <a href="/images/schemas/cascade-erp-module-schema-v1.svg" className="block overflow-auto rounded-lg border border-border bg-card/30 p-3">
-          <Image
-            src="/images/schemas/cascade-erp-module-schema-v1.svg"
-            alt="Cascade ERP tables grouped into finance, sales, procurement, inventory, manufacturing, quality, and people modules"
-            width={1800}
-            height={1100}
-            className="min-h-[520px] w-full min-w-[900px] object-contain"
-          />
-        </a>
+        <Diagram src="/images/schemas/cascade-erp-module-schema-v1.svg" alt="Cascade ERP tables grouped into finance, sales, procurement, inventory, manufacturing, quality, and people modules" />
       </section>
 
       <section className="space-y-5">
@@ -195,15 +187,7 @@ export default function SchemasPage() {
             view SQL.
           </p>
         </div>
-        <a href="/images/schemas/cascade-dual-carrier-schema-v1.svg" className="block overflow-auto rounded-lg border border-border bg-card/30 p-3">
-          <Image
-            src="/images/schemas/cascade-dual-carrier-schema-v1.svg"
-            alt="Read-only SQLite schema inspection flowing through the dual-carrier contract into x64base DBF projections and sidecars"
-            width={1600}
-            height={900}
-            className="min-h-[420px] w-full min-w-[760px] object-contain"
-          />
-        </a>
+        <Diagram src="/images/schemas/cascade-dual-carrier-schema-v1.svg" alt="Read-only SQLite schema inspection flowing through the dual-carrier contract into x64base DBF projections and sidecars" />
       </section>
 
       <section>
@@ -341,15 +325,7 @@ export default function SchemasPage() {
         </div>
         {/* Restored under the catalog cards (owner 2026-12-19, DDECOLOGY-029:
           * "Put it back on /schemas"); markup as it stood before e9f8816d3. */}
-        <a href="/images/schemas/database-ecology-schema-catalog-v1.svg" className="block overflow-auto rounded-lg border border-border bg-card/30 p-3">
-          <Image
-            src="/images/schemas/database-ecology-schema-catalog-v1.svg"
-            alt="Database schema catalog showing MCC, HELP, metadata, identity, AI-BBS, AI Portal, DataDict, documentation, locale, application, and fixture families"
-            width={1800}
-            height={1150}
-            className="min-h-[520px] w-full min-w-[900px] object-contain"
-          />
-        </a>
+        <Diagram src="/images/schemas/database-ecology-schema-catalog-v1.svg" alt="Database schema catalog showing MCC, HELP, metadata, identity, AI-BBS, AI Portal, DataDict, documentation, locale, application, and fixture families" />
         <div className="rounded-lg border border-border bg-bg/30 p-5 text-sm leading-6 text-muted">
           <strong className="text-fg">What is not here:</strong> the identity and access-control
           tables (members, roles, grants, tokens) are never published. LMDB environments, CDX and
