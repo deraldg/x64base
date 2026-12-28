@@ -300,12 +300,31 @@ function Get-StartRows {
     return $rows
 }
 
-# An index is built when its folder holds the index. The folder alone says nothing: a
-# clean-up on 2026-12-27 emptied such folders and left them there.
-function Test-Index([string]$Folder) {
-    $file = Get-Item -LiteralPath (Join-Path $Folder 'data.mdb') -ErrorAction SilentlyContinue
-    return ($null -ne $file) -and ($file.Length -gt 0)
+# How many entries an LMDB index file holds. -1: there is no such file, or it is no index.
+# Neither the folder nor the size tells: a clean-up on 2026-12-27 emptied such folders and
+# left them there, and the engine makes a new, blank file when it opens one (8 KB on Linux,
+# 1 MB on Windows). So it is read from the file. LMDB keeps two copies of its header, one at
+# the start and one a page later, and the one with the higher transaction number counts.
+function Get-IndexEntries([string]$Folder) {
+    $path = Join-Path $Folder 'data.mdb'
+    if (-not (Test-Path -LiteralPath $path)) { return -1 }
+    $file = [IO.File]::Open($path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+    try {
+        $entries, $newest, $at = -1, -1, 0
+        foreach ($copy in 1, 2) {
+            $head = [byte[]]::new(152)
+            $null = $file.Seek($at, [IO.SeekOrigin]::Begin)
+            if ($file.Read($head, 0, 152) -lt 152 -or [BitConverter]::ToUInt32($head, 16) -ne 3203383518) { break }   # 0xBEEFC0DE
+            $transaction = [BitConverter]::ToInt64($head, 144)
+            if ($transaction -gt $newest) { $newest, $entries = $transaction, [BitConverter]::ToInt64($head, 120) }
+            if ($copy -eq 1) { $at = [BitConverter]::ToUInt32($head, 40) }   # the page size
+        }
+        return $entries
+    } finally { $file.Dispose() }
 }
+
+# A table's index is built when its file holds at least one tag.
+function Test-Index([string]$Folder) { return (Get-IndexEntries $Folder) -gt 0 }
 
 # An app with its own table definitions (tables\*.dts in its folder) builds its
 # tables from them; the others copy theirs. tables.stamp in the copy says which
@@ -405,12 +424,10 @@ if (-not $madeCopy) {
 
 # The index of a unique key lies in <table>.kix, and the engine trusts the stamp.txt beside
 # it, also when the index is gone: a repeated key would then be accepted (measured on Linux,
-# 2026-12-28). The stamp says how many rows the index was made of. A file of 8 KB or less
-# holds no key at all: the engine makes one when it opens a folder that lost its own.
-# Without the stamp the engine builds the index again.
+# 2026-12-28). The stamp says how many rows the index was made of. Without the stamp the
+# engine builds the index again.
 $lost = foreach ($stamped in Get-ChildItem -Path (Join-Path $dataDir '*.kix/*/stamp.txt') -File) {
-    $index = Get-Item -LiteralPath (Join-Path $stamped.DirectoryName 'data.mdb') -ErrorAction SilentlyContinue
-    if ($index -and $index.Length -gt 8KB) { continue }
+    if ((Get-IndexEntries $stamped.DirectoryName) -gt 0) { continue }
     if ((Get-Content -LiteralPath $stamped.FullName -Raw) -notmatch '\srows=[1-9]') { continue }   # made of no rows
     Move-Item -LiteralPath $stamped.FullName -Destination ($stamped.FullName + '.old') -Force
     $stamped.Directory.Name
