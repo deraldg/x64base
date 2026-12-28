@@ -219,6 +219,78 @@
       "upstream_authority": "ccode:labtalk/diagrams/selfdoc_drift_loop_v1.mmd",
       "truth_status": "source-derived",
       "review_status": "review-needed"
+    },
+    {
+      "id": "sandbox-cascade-modules-overview",
+      "source": "diagrams/sandbox/cascade_modules_overview.mmd",
+      "output": "public/images/schemas/modules/cascade-modules-overview.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/cascade_erp_module_schema_v1.mmd",
+      "truth_status": "source-derived",
+      "review_status": "review-needed",
+      "origin": "SANDBOX. Derived by scripts/sandbox-module-diagrams.mjs from diagrams/sources/cascade_erp_module_schema_v1.mmd; not hand-edited."
+    },
+    {
+      "id": "sandbox-cascade-module-finance",
+      "source": "diagrams/sandbox/cascade_module_finance.mmd",
+      "output": "public/images/schemas/modules/cascade-module-finance.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/cascade_erp_module_schema_v1.mmd",
+      "truth_status": "source-derived",
+      "review_status": "review-needed",
+      "origin": "SANDBOX. Derived by scripts/sandbox-module-diagrams.mjs from diagrams/sources/cascade_erp_module_schema_v1.mmd; not hand-edited."
+    },
+    {
+      "id": "sandbox-cascade-module-sales",
+      "source": "diagrams/sandbox/cascade_module_sales.mmd",
+      "output": "public/images/schemas/modules/cascade-module-sales.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/cascade_erp_module_schema_v1.mmd",
+      "truth_status": "source-derived",
+      "review_status": "review-needed",
+      "origin": "SANDBOX. Derived by scripts/sandbox-module-diagrams.mjs from diagrams/sources/cascade_erp_module_schema_v1.mmd; not hand-edited."
+    },
+    {
+      "id": "sandbox-cascade-module-procurement",
+      "source": "diagrams/sandbox/cascade_module_procurement.mmd",
+      "output": "public/images/schemas/modules/cascade-module-procurement.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/cascade_erp_module_schema_v1.mmd",
+      "truth_status": "source-derived",
+      "review_status": "review-needed",
+      "origin": "SANDBOX. Derived by scripts/sandbox-module-diagrams.mjs from diagrams/sources/cascade_erp_module_schema_v1.mmd; not hand-edited."
+    },
+    {
+      "id": "sandbox-cascade-module-inventory",
+      "source": "diagrams/sandbox/cascade_module_inventory.mmd",
+      "output": "public/images/schemas/modules/cascade-module-inventory.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/cascade_erp_module_schema_v1.mmd",
+      "truth_status": "source-derived",
+      "review_status": "review-needed",
+      "origin": "SANDBOX. Derived by scripts/sandbox-module-diagrams.mjs from diagrams/sources/cascade_erp_module_schema_v1.mmd; not hand-edited."
+    },
+    {
+      "id": "sandbox-cascade-module-manufacturing",
+      "source": "diagrams/sandbox/cascade_module_manufacturing.mmd",
+      "output": "public/images/schemas/modules/cascade-module-manufacturing.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/cascade_erp_module_schema_v1.mmd",
+      "truth_status": "source-derived",
+      "review_status": "review-needed",
+      "origin": "SANDBOX. Derived by scripts/sandbox-module-diagrams.mjs from diagrams/sources/cascade_erp_module_schema_v1.mmd; not hand-edited."
+    },
+    {
+      "id": "sandbox-cascade-module-quality",
+      "source": "diagrams/sandbox/cascade_module_quality.mmd",
+      "output": "public/images/schemas/modules/cascade-module-quality.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/cascade_erp_module_schema_v1.mmd",
+      "truth_status": "source-derived",
+      "review_status": "review-needed",
+      "origin": "SANDBOX. Derived by scripts/sandbox-module-diagrams.mjs from diagrams/sources/cascade_erp_module_schema_v1.mmd; not hand-edited."
+    },
+    {
+      "id": "sandbox-cascade-module-people",
+      "source": "diagrams/sandbox/cascade_module_people.mmd",
+      "output": "public/images/schemas/modules/cascade-module-people.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/cascade_erp_module_schema_v1.mmd",
+      "truth_status": "source-derived",
+      "review_status": "review-needed",
+      "origin": "SANDBOX. Derived by scripts/sandbox-module-diagrams.mjs from diagrams/sources/cascade_erp_module_schema_v1.mmd; not hand-edited."
     }
   ]
 }

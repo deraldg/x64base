@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "diagram_id": "sandbox-cascade-module-quality",
+  "path": "public/images/schemas/modules/cascade-module-quality.svg",
+  "derived_from": [
+    "diagrams/sandbox/cascade_module_quality.mmd"
+  ],
+  "upstream_authority": "ccode:labtalk/diagrams/cascade_erp_module_schema_v1.mmd",
+  "generator": "@mermaid-js/mermaid-cli@11.16.0",
+  "generator_config": "diagrams/mermaid-config.json",
+  "source_sha256": "703b97199a46c5273e3ac4ff9c39f0c179dae689f4537323339d118f800db51c",
+  "output_sha256": "9f7095880d0b248be5ae2dd43b1a4c8a0c5fd752fc7cc36b7216c685dac04ad7",
+  "truth_status": "source-derived",
+  "review_status": "review-needed"
+}

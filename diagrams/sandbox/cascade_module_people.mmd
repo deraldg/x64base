@@ -1,0 +1,23 @@
+flowchart LR
+  subgraph PEOPLE["People - 4 tables"]
+    ORG["Departments<br/>Employees"]
+    LABOR["Payroll_Runs<br/>Time_Cards"]
+  end
+  XPROC["<b>Procurement</b><br/>Purchase_Orders, PO_Lines<br/>Receiving"]
+  XQUAL["<b>Quality</b><br/>Quality_Results"]
+  XSALES["<b>Sales</b><br/>Shipments, Shipment_Lines<br/>Sales_Orders, SO_Lines"]
+  XINV["<b>Inventory</b><br/>Inventory_Movements, Warehouses"]
+  XMFG["<b>Manufacturing</b><br/>Work_Orders, WO_Operations<br/>WO_Materials"]
+  ORG --> LABOR
+  ORG --> XPROC
+  ORG --> XQUAL
+  ORG --> XSALES
+  ORG --> XINV
+  ORG --> XMFG
+  classDef table fill:#101d2e,stroke:#1e2e48,color:#e9f0ff;
+  classDef hub fill:#0d2a35,stroke:#60c8d4,color:#e9f0ff,stroke-width:2px;
+  classDef other fill:#ffffff,stroke:#52616c,color:#172334,stroke-dasharray:4 3;
+  classDef module fill:#fff4dc,stroke:#52616c,color:#172334;
+  class LABOR table;
+  class ORG hub;
+  class XPROC,XQUAL,XSALES,XINV,XMFG other;

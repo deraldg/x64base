@@ -1,0 +1,16 @@
+flowchart LR
+  subgraph FIN["Finance - 6 tables"]
+    GL["GL_Accounts<br/>GL_Journal"]
+    AP["AP_Invoices<br/>AP_Payments"]
+    AR["AR_Invoices<br/>AR_Payments"]
+  end
+  XSALES["<b>Sales</b><br/>Sales_Orders, SO_Lines"]
+  XPROC["<b>Procurement</b><br/>Vendors, Vendor_Items<br/>Purchase_Orders, PO_Lines"]
+  XSALES --> AR
+  XPROC --> AP
+  classDef table fill:#101d2e,stroke:#1e2e48,color:#e9f0ff;
+  classDef hub fill:#0d2a35,stroke:#60c8d4,color:#e9f0ff,stroke-width:2px;
+  classDef other fill:#ffffff,stroke:#52616c,color:#172334,stroke-dasharray:4 3;
+  classDef module fill:#fff4dc,stroke:#52616c,color:#172334;
+  class GL,AP,AR table;
+  class XSALES,XPROC other;

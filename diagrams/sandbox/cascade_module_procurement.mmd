@@ -1,0 +1,23 @@
+flowchart LR
+  subgraph PROC["Procurement - 5 tables"]
+    VEND["Vendors<br/>Vendor_Items"]
+    PO["Purchase_Orders<br/>PO_Lines"]
+    RECV["Receiving"]
+  end
+  XFIN["<b>Finance</b><br/>AP_Invoices, AP_Payments"]
+  XINV["<b>Inventory</b><br/>Items, Warehouses"]
+  XPEOPLE["<b>People</b><br/>Departments, Employees"]
+  VEND --> PO
+  VEND --> XFIN
+  PO --> XFIN
+  PO --> RECV
+  XINV --> PO
+  XINV --> RECV
+  XPEOPLE --> PO
+  XPEOPLE --> RECV
+  classDef table fill:#101d2e,stroke:#1e2e48,color:#e9f0ff;
+  classDef hub fill:#0d2a35,stroke:#60c8d4,color:#e9f0ff,stroke-width:2px;
+  classDef other fill:#ffffff,stroke:#52616c,color:#172334,stroke-dasharray:4 3;
+  classDef module fill:#fff4dc,stroke:#52616c,color:#172334;
+  class VEND,PO,RECV table;
+  class XFIN,XINV,XPEOPLE other;

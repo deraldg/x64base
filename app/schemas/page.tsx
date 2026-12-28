@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/components/StaticLink";
 import { Diagram } from "@/components/Diagram";
+import moduleDiagrams from "@/config/cascade-module-diagrams.json";
 import { ArrowRight, Database, GitBranch, Layers3 } from "lucide-react";
 import {
   CATEGORY_BLURB,
@@ -171,7 +172,37 @@ export default function SchemasPage() {
             avoids turning a {relations}-edge schema into an unreadable wall of lines.
           </p>
         </div>
-        <Diagram breakout src="/images/schemas/cascade-erp-module-schema-v1.svg" alt="Cascade ERP tables grouped into finance, sales, procurement, inventory, manufacturing, quality, and people modules" />
+        <div className="mx-auto max-w-3xl">
+          <Diagram
+            src={moduleDiagrams.overview}
+            alt={`The ${moduleDiagrams.modules.length} modules of the Cascade ERP schema and which module links to which: ${moduleDiagrams.modules
+              .map((m) => `${m.name} (${m.tables} tables)`)
+              .join(", ")}`}
+          />
+          <p className="mt-2 text-sm text-muted">
+            The modules, and which links to which. Each module has its own drawing below. All of them on{" "}
+            <a href="/images/schemas/cascade-erp-module-schema-v1.svg" className="font-medium text-brand hover:underline">
+              one large drawing
+            </a>
+            .
+          </p>
+        </div>
+        <div className="mx-auto max-w-4xl space-y-8">
+          {moduleDiagrams.modules.map((m) => (
+            <figure key={m.id} id={`module-${m.id}`} className="scroll-mt-24">
+              <figcaption className="mb-2">
+                <span className="text-lg font-semibold tracking-tight">{m.name}</span>{" "}
+                <span className="text-sm text-muted">
+                  {m.tables} tables{m.linksTo.length ? `, linked to ${m.linksTo.join(", ")}` : ""}
+                </span>
+              </figcaption>
+              <Diagram
+                src={m.src}
+                alt={`${m.name} module: its ${m.tables} tables${m.linksTo.length ? ` and their links to ${m.linksTo.join(", ")}` : ""}`}
+              />
+            </figure>
+          ))}
+        </div>
       </section>
 
       <section className="space-y-5">
