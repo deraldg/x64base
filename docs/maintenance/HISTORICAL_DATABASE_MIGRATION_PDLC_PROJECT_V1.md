@@ -97,7 +97,7 @@ draft for owner review:
 | JUMPS case | `plugged_stubbed` / review candidate | Historical reconstruction; fact review required |
 | COBOL historical case | `plugged_stubbed` / source review required | Historical foundation and fixed-record context |
 | CODASYL/ALCOA case | `plugged_stubbed` / source review required | Network database context |
-| Website section | `planned` | Public catalog and learner-facing migration path |
+| Website section | `planned` | Public catalog and learner-facing migration path. The chain's stops for it: `labtalk/registries/storyboard_chain_v1.json` |
 
 ## PDLC six-step project cycle
 
