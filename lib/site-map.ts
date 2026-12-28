@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import siteMap from "@/config/site-map.json";
 import { sampleCompanies } from "@/lib/sample-companies";
+import { storyboardChain } from "@/lib/storyboard-chain";
 
 /**
  * SANDBOX (branch sandbox/site-streamline). The one list of where every page
@@ -100,6 +101,14 @@ function expand(shelf: RawShelf): MapShelf[] {
         pages: underPrefix(c.href, c.name)
       }));
     return [first, ...own];
+  }
+  if (shelf.from === "storyboard-chain") {
+    return [{
+      id: shelf.id,
+      label: shelf.label,
+      grows: "the storyboard chain registry",
+      pages: storyboardChain.stops.map((s) => ({ href: s.href, label: s.title, description: s.scene }))
+    }];
   }
   return [{ id: shelf.id, label: shelf.label, pages: (shelf.pages ?? []).map(page) }];
 }

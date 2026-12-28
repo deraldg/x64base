@@ -10,6 +10,8 @@ import { resolveMdxPath, walkMdx } from "@/lib/content";
 import { renderSectionMatrixMarkers } from "@/lib/section-matrix";
 import { renderLedgerMarkers } from "@/lib/ledger-view";
 import { frameDiagrams } from "@/lib/diagram-frame";
+import { StoryboardChain } from "@/components/StoryboardChain";
+import { STORYBOARD_MARKER } from "@/lib/storyboard-chain";
 
 export async function generateStaticParams() {
   // SANDBOX: the page list must match the pages before anything is built.
@@ -38,7 +40,9 @@ export default async function DocsPage({ params }: { params: Promise<{ slug: str
   // derived artifact; see lib/section-matrix.ts. Any other page is untouched.
   // Ledger views ({{LEDGER:<view>}}) render rows of the accomplishments ledger;
   // see lib/ledger-view.ts (roadmap and Pinocchio, owner ruling 2026-12-11).
-  const content = frameDiagrams(renderLedgerMarkers(renderSectionMatrixMarkers(compiled.content)));
+  const rendered = frameDiagrams(renderLedgerMarkers(renderSectionMatrixMarkers(compiled.content)));
+  // {{STORYBOARD}} on its own line is where the chain of lessons is drawn.
+  const [content, afterChain] = rendered.split(STORYBOARD_MARKER);
 
   const href = `/docs/${slug.join("/")}`;
   // SANDBOX: place, previous and next all come from config/site-map.json.
@@ -68,6 +72,12 @@ export default async function DocsPage({ params }: { params: Promise<{ slug: str
 
         <div className="mt-8">
           <Prose html={content} />
+          {afterChain !== undefined ? (
+            <>
+              <StoryboardChain />
+              <Prose html={afterChain} />
+            </>
+          ) : null}
         </div>
 
         <div className="mt-10 flex flex-col gap-3 border-t border-border pt-6 text-sm md:flex-row md:items-center md:justify-between">
