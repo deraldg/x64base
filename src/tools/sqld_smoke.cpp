@@ -29,6 +29,7 @@
 #include "cdx/cdx.hpp"                  // XWP 1.4: a CDX tag directory for META kind 4
 #include "xbase/formats/cdx.gen.hpp"
 #include "xwp/xwp_net.hpp"
+#include "sqld_config.hpp"
 #include "sqld_text.hpp"
 #include "sqld_values.hpp"
 #include "dottalk/version.hpp"   // the server's version label, same rule as the engine's
@@ -370,7 +371,7 @@ int main(int argc, char** argv) {
     using namespace dottalk::identity;
     dottalk::paths::set_slot(dottalk::paths::Slot::DATA, root / "data");
     (void)identity_store();
-    std::string tok_ok, tok_no, tok_rd;
+    std::string tok_ok, tok_no, tok_rd, tok_quick, tok_small;
     {
         check(login("member.derald", "", LoginChannel::Console).ok, "owner first-run login");
         check(admit_member("member.ai.sqldsmoke", MemberKind::AI, RoleId{5}).ok, "admit member.ai.sqldsmoke");
@@ -384,6 +385,12 @@ int main(int argc, char** argv) {
         check(gw.ok, "grant data.sql.write: " + gw.message);
         check(issue_token("member.ai.sqldreader", tok_rd).ok && !tok_rd.empty(), "token for sqldreader");
         check(grant_permission_to("member.ai.sqldreader", "data.sql.read", 24).ok, "grant sqldreader data.sql.read only");
+        // AIF-215: two members with their own limits in sqld.json (member_limits).
+        for (auto& [key, tok] : {std::pair<const char*, std::string&>{"member.ai.sqldquick", tok_quick}, {"member.ai.sqldsmall", tok_small}}) {
+            check(admit_member(key, MemberKind::AI, RoleId{5}).ok && issue_token(key, tok).ok &&
+                      grant_permission_to(key, "data.sql.read", 24).ok && grant_permission_to(key, "data.sql.write", 24).ok,
+                  std::string("admit ") + key);
+        }
         logout();
     }
 
@@ -514,6 +521,8 @@ int main(int argc, char** argv) {
             out << "{\n  // scratch config written by sqld_smoke\n"
                 << "  \"listen\": { \"host\": \"127.0.0.1\", \"port\": " << port << " },\n"
                 << "  \"limits\": { \"max_connections\": 4, \"idle_timeout_s\": 60, \"statement_timeout_s\": 2 },\n"
+                << "  \"member_limits\": { \"member.ai.sqldquick\": { \"statement_timeout_s\": 1 },\n"
+                << "                     \"member.ai.sqldsmall\": { \"memory_mb\": 128 } },\n"
                 << "  \"databases\": { \"smoke\": " << js(db) << ",\n"
                 << "                 \"rw\": { \"path\": " << js(dbrw) << ", \"access\": \"read_write\", \"lmdb\": " << js(root / "lmdbrw") << " } },\n"
                 << "  \"access\": \"read_only\",\n"
@@ -1179,6 +1188,67 @@ int main(int argc, char** argv) {
                       "a wrong-key CANCEL does not stop the statement (it times out instead)");
                 c.bye();
             }
+            {
+                // AIF-215 (contract 9l): member_limits. sqldquick has 1 second where the
+                // server allows 2; sqldsmall has 128 MB.
+                const std::string slow = "SELECT COUNT(*) FROM big A, big B, big C WHERE A.ID + B.ID + C.ID < 0";
+                const std::string wide = "SELECT A.ID, B.ID, C.ID FROM big A, big B, big C";
+                const auto run = [&](Client& c, const std::string& sql, double& secs) {
+                    const auto t0 = std::chrono::steady_clock::now();
+                    auto a = c.query(sql);
+                    secs = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count() / 1000.0;
+                    return a;
+                };
+                const auto said = [](const auto& a) { return a.error ? a.error->state + " " + a.error->message : std::string("no error"); };
+                double secs = 0;
+                Client quick, writer, other;
+                check(quick.hello(port, "smoke") && quick.auth("member.ai.sqldquick", tok_quick), "a member with its own time limit connects");
+                auto t = run(quick, slow, secs);
+                check(has_state(t.error, "57014") && secs >= 0.8 && secs < 1.9,
+                      "its statement stops after 1 s, not the server's 2 (" + std::to_string(secs) + " s, " + said(t) + ")");
+                quick.bye();
+
+                check(writer.hello(port, "rw", {{"read_only", "0"}}) && writer.auth("member.ai.sqldsmall", tok_small), "a member with a memory limit connects");
+                auto w = writer.query("UPDATE cust SET NAME = 'Gone' WHERE ID = 1");
+                check(w.ready && has_state(w.error, "25006"), "a login with a memory limit may only read (" + said(w) + ")");
+                writer.bye();
+                Client mem;
+                check(mem.hello(port, "smoke") && mem.auth("member.ai.sqldsmall", tok_small), "it connects to read");
+                check(mem.query("SELECT ID FROM cust").rows.size() == 3, "a small query works under the limit");
+                for (int i = 0; i < 2; ++i) {
+                    auto m = run(mem, wide, secs);
+                    check(m.ready && has_state(m.error, "53200") && m.error->message.find("128 MB") != std::string::npos,
+                          "a query past 128 MB -> 53200 in words (" + std::to_string(secs) + " s, " + said(m) + ")");
+                    auto after = mem.query("SELECT ID, NAME FROM cust");
+                    check(!after.error && after.rows.size() == 3 && after.rows[1][1].text == "Zo\xC3\xAB",
+                          "the same connection answers the next query (" + said(after) + ")");
+                }
+                mem.bye();
+
+                check(other.hello(port, "smoke") && other.auth("member.ai.sqldsmoke", tok_ok), "an unlisted member connects");
+                auto u = run(other, slow, secs);
+                check(has_state(u.error, "57014") && secs >= 1.5, "an unlisted member keeps the server's 2 s (" + std::to_string(secs) + " s)");
+                auto big = other.query("SELECT A.ID, B.ID FROM big A, big B WHERE A.ID <= 300");
+                check(!has_state(big.error, "53200"), "and has no memory limit (" + said(big) + ")");
+                other.bye();
+            }
+            {
+                // What sqld.json may say in member_limits: a mistake stops the server at start.
+                const auto refused = [&](const std::string& limits, const std::string& expect) {
+                    const fs::path p = root / "limits.json";
+                    { std::ofstream(p) << "{ \"limits\": { \"statement_timeout_s\": 60 }, \"member_limits\": " << limits << " }"; }
+                    sqld::Config c;
+                    std::string e;
+                    check(!sqld::load_config(p, c, e) && e.find(expect) != std::string::npos, "member_limits " + limits + " -> " + e);
+                };
+                refused("[]", "must be an object");
+                refused("{ \"sqlpage\": { \"memory_mb\": 512 } }", "starts with");
+                refused("{ \"member.a\": {} }", "must be an object with");
+                refused("{ \"member.a\": { \"memory\": 512 } }", "unknown key 'memory'");
+                refused("{ \"member.a\": { \"memory_mb\": 16 } }", "must be 128..");
+                refused("{ \"member.a\": { \"statement_timeout_s\": 61 } }", "must be 1..60");
+                refused("{ \"member.a\": { \"statement_timeout_s\": 60, \"memory_mb\": 1024 } }", "databases must name");   // the limits are fine
+            }
             std::this_thread::sleep_for(300ms);   // let the last workers write their exit lines
             server.stop();
 
@@ -1200,6 +1270,8 @@ int main(int argc, char** argv) {
             check(text.find("cancel_request delivered=yes") != std::string::npos &&
                       text.find("cancel_request delivered=no") != std::string::npos,
                   "log: one CANCEL delivered, the wrong-key one not");
+            check(text.find("timeout_s=1") != std::string::npos && text.find("memory_mb=128") != std::string::npos, "log: a login's own limits");
+            check(text.find("statement_stopped reason=memory") != std::string::npos, "log: a statement stopped for memory");
             check(text.find("sqlstate=57014") != std::string::npos, "log: a statement ended 57014");
 #ifdef X64BASE_SQLD_VERSION
             check(text.find("event=listen version=" X64BASE_SQLD_VERSION " maturity=" X64BASE_SQLD_MATURITY " ") != std::string::npos,

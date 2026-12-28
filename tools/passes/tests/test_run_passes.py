@@ -111,6 +111,22 @@ class Watch(unittest.TestCase):
         self.assertIn("status=PARTIAL", f[0]["text"])
         self.assertIn("off-site", f[0]["text"])
 
+    def test_a_run_cut_off_in_the_middle_fails(self):
+        """2026-12-26/27: the backup's log ended without its DONE line."""
+        row = watch("B", log_glob="x", log_regex="r", log_ok="OK")
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "run_1.log"
+            log.write_text("== bundle x64base-site\n", encoding="utf-8")
+            old = (NOW - dt.timedelta(hours=10)).timestamp()
+            os.utime(log, (old, old))
+            v, _, _, f = self.run_watch([task("B")], [row], (None, str(log), []))
+            self.assertEqual(v, "FAIL")
+            self.assertIn("cut off", f[0]["text"])
+            fresh = (NOW - dt.timedelta(minutes=5)).timestamp()
+            os.utime(log, (fresh, fresh))
+            v, _, _, _ = self.run_watch([task("B")], [row], (None, str(log), []))
+            self.assertEqual(v, "OK")
+
     def test_log_status_reader(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "run_1.log"

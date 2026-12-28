@@ -61,7 +61,7 @@ export function Shell({ app, children }) {
   const copyRow = async () => {
     if (!row.current) return setHint('Click a row first, then copy it.');
     try {
-      await navigator.clipboard.writeText(row.current.map((text) => text.trim()).join('\t'));
+      await navigator.clipboard.writeText(row.current.map((text) => (text ?? '').trim()).join('\t'));
       setHint('The row is on the clipboard.');
     } catch { setHint('The browser did not allow copying.'); }
   };
@@ -88,7 +88,7 @@ export function Shell({ app, children }) {
       const item = keys.get(keyOf(e).toUpperCase());
       if (!item || document.querySelector('dialog[open]')) return;
       // Copy means the marked text when there is some, or when typing.
-      if (item.action === 'edit.copy' && (String(getSelection()) || e.target.matches('input') || !row.current)) return;
+      if (item.action === 'edit.copy' && (String(getSelection()) || e.target.matches('input, textarea') || !row.current)) return;
       e.preventDefault();
       latest.current(item);
     };
@@ -101,6 +101,7 @@ export function Shell({ app, children }) {
       <header>
         {app.bar.length > 0 && <MenuBar bar={app.bar} run={run} setHint={setHint} />}
         <Link href="/">{app.title}</Link>
+        {app.sql && <Link href="/sql" prefetch={false}>SQL</Link>}
       </header>
       <main>{children}</main>
       <footer>
