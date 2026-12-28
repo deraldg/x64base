@@ -160,3 +160,11 @@ html.dark body {
   height: auto;
   margin: 0 auto;
 }
+
+/* SANDBOX: a table wider than the text column scrolls inside itself, so the
+   page never scrolls sideways (seen on 9 pages, 2026-12-28). */
+.prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
