@@ -7,6 +7,11 @@
       "name": "Finance",
       "tables": 6,
       "src": "/images/schemas/modules/cascade-module-finance.svg",
+      "fedBy": [
+        "Sales",
+        "Procurement"
+      ],
+      "feeds": [],
       "linksTo": [
         "Sales",
         "Procurement"
@@ -17,11 +22,19 @@
       "name": "Sales",
       "tables": 6,
       "src": "/images/schemas/modules/cascade-module-sales.svg",
-      "linksTo": [
-        "Finance",
-        "Manufacturing",
+      "fedBy": [
         "Inventory",
         "People"
+      ],
+      "feeds": [
+        "Finance",
+        "Manufacturing"
+      ],
+      "linksTo": [
+        "Inventory",
+        "People",
+        "Finance",
+        "Manufacturing"
       ]
     },
     {
@@ -29,10 +42,17 @@
       "name": "Procurement",
       "tables": 5,
       "src": "/images/schemas/modules/cascade-module-procurement.svg",
-      "linksTo": [
-        "Finance",
+      "fedBy": [
         "Inventory",
         "People"
+      ],
+      "feeds": [
+        "Finance"
+      ],
+      "linksTo": [
+        "Inventory",
+        "People",
+        "Finance"
       ]
     },
     {
@@ -40,12 +60,21 @@
       "name": "Inventory",
       "tables": 4,
       "src": "/images/schemas/modules/cascade-module-inventory.svg",
-      "linksTo": [
+      "fedBy": [
+        "People"
+      ],
+      "feeds": [
         "Sales",
         "Procurement",
         "Manufacturing",
-        "Quality",
-        "People"
+        "Quality"
+      ],
+      "linksTo": [
+        "People",
+        "Sales",
+        "Procurement",
+        "Manufacturing",
+        "Quality"
       ]
     },
     {
@@ -53,6 +82,12 @@
       "name": "Manufacturing",
       "tables": 7,
       "src": "/images/schemas/modules/cascade-module-manufacturing.svg",
+      "fedBy": [
+        "Sales",
+        "Inventory",
+        "People"
+      ],
+      "feeds": [],
       "linksTo": [
         "Sales",
         "Inventory",
@@ -64,6 +99,11 @@
       "name": "Quality",
       "tables": 2,
       "src": "/images/schemas/modules/cascade-module-quality.svg",
+      "fedBy": [
+        "Inventory",
+        "People"
+      ],
+      "feeds": [],
       "linksTo": [
         "Inventory",
         "People"
@@ -74,6 +114,14 @@
       "name": "People",
       "tables": 4,
       "src": "/images/schemas/modules/cascade-module-people.svg",
+      "fedBy": [],
+      "feeds": [
+        "Procurement",
+        "Quality",
+        "Sales",
+        "Inventory",
+        "Manufacturing"
+      ],
       "linksTo": [
         "Procurement",
         "Quality",

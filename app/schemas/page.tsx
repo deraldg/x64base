@@ -180,7 +180,7 @@ export default function SchemasPage() {
               .join(", ")}`}
           />
           <p className="mt-2 text-sm text-muted">
-            The modules, and which links to which. Each module has its own drawing below. All of them on{" "}
+            The modules, and which links to which. Each module has its own drawing below: what feeds it is on the left, what it feeds is on the right. All of them on{" "}
             <a href="/images/schemas/cascade-erp-module-schema-v1.svg" className="font-medium text-brand hover:underline">
               one large drawing
             </a>
@@ -193,7 +193,8 @@ export default function SchemasPage() {
               <figcaption className="mb-2">
                 <span className="text-lg font-semibold tracking-tight">{m.name}</span>{" "}
                 <span className="text-sm text-muted">
-                  {m.tables} tables{m.linksTo.length ? `, linked to ${m.linksTo.join(", ")}` : ""}
+                  {m.tables} tables. {m.fedBy.length ? `Fed by ${m.fedBy.join(", ")}. ` : ""}
+                  {m.feeds.length ? `Feeds ${m.feeds.join(", ")}.` : ""}
                 </span>
               </figcaption>
               <Diagram
