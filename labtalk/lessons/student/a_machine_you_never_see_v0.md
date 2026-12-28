@@ -177,7 +177,8 @@ rule has to be in the job.
 | the cards in your folder | the cards in a public project | everybody can read them |
 | the question "why 1023.00?" | the same question | nothing: the answer is the same, letter by letter |
 
-Next stop: an AI is asked the question, and has to show its evidence.
+Next stop: [An Answer With a Receipt](an_answer_with_a_receipt_v0.md), where an AI is asked the question and
+has to show its evidence.
 
 ## Questions
 

@@ -704,6 +704,34 @@ lessons:
   next_gate: Turn the enumerate-your-agency and watch-a-boundary-hold steps into a runnable lab with a
     scripted readback, so the student produces their own proof row. Needs a student-safe data slot and
     an issue/revoke token flow for the exercise.
+- id: lesson.student.an_answer_with_a_receipt
+  title: An Answer With a Receipt
+  kind: lesson
+  lane: student
+  status: draft
+  audience:
+  - student
+  - self-learner
+  - instructor
+  path: lessons/student/an_answer_with_a_receipt_v0.md
+  website_path: /docs/labtalk/student-lessons
+  concepts:
+  - concept.case.history
+  commands:
+  - SQLSEL
+  proofs:
+  - proof.lesson.an_answer_with_a_receipt
+  related:
+  - labs/an_answer_with_a_receipt/check_answer.py
+  - labs/an_answer_with_a_receipt/test_check_answer.py
+  - labs/a_machine_you_never_see/run_job.py
+  - lessons/student/a_machine_you_never_see_v0.md
+  - lessons/career/explained_is_not_correct_v0.md
+  credit: 'The storyboard and the chain through history: Derald. The check, the sample answers, lesson,
+    tests and source search: Claude (Anthropic, member.ai.claude).'
+  proof_state: runtime_observed
+  next_gate: A student who did not write it does step 7 with an AI of their own, and the answer is kept,
+    right or wrong.
 - id: lesson.student.build_boats_run_a_company
   title: Build Boats, Run a Company
   kind: lesson

@@ -55,7 +55,7 @@ draft for owner review:
 | x64 tables -> the SQL server, two people at once | runs: lesson Two Clerks, One Soldier; it found a fault in the engine, since repaired |
 | Pay run -> the books of an ERP company, every amount written twice | runs: lesson Every Dollar Twice, on the boat company's own table definitions |
 | The whole pay run -> a machine in the cloud | runs: lesson A Machine You Never See, a job on GitHub's machines; an always-on cloud database is not chosen |
-| Cloud -> AI that must show its evidence | planned |
+| The books -> an AI that must show its evidence | runs: lesson An Answer With a Receipt; the check runs, the four sample answers are written by hand |
 
 ## Scope
 

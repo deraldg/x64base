@@ -1,0 +1,12 @@
+id: proof.lesson.an_answer_with_a_receipt
+label: A wrong sum and a made-up form are caught in the books, and an answer with the right numbers under wrong names is not
+state: runtime_observed
+source: labtalk/proofs/runs/20261228_an_answer_with_a_receipt_cloud.txt
+item_id: labtalk/labs/an_answer_with_a_receipt/check_answer.py
+return_code: 0
+related:
+- labtalk/labs/an_answer_with_a_receipt/test_check_answer.py
+- labtalk/lessons/student/an_answer_with_a_receipt_v0.md
+notes: 'Linux cloud container, 2026-12-28 UTC: the question sheet, the four sample answers, and 5 of 5 tests. The tests also check that anything but one plain SELECT is refused before it runs,
+  that an amount without a claim is found, that only one soldier is shown to the AI, and that the books are not changed. Answers 2 and 3 end with return code 1, as they should.
+  NOT covered: any answer that an AI gave to this question sheet. The four samples were written by hand. Also not covered: Windows, and whether anyone learns from the lesson. Check, samples, tests and run by Claude (Anthropic, member.ai.claude).'

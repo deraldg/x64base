@@ -1,0 +1,128 @@
+The lesson An Answer With a Receipt: the question sheet and the check of the four sample answers.
+2026-12-28 UTC, Linux cloud container, GnuCOBOL 3.1.2, Python 3.13. The books come from run_job.py of A Machine You Never See, run just before.
+The four answers were written by hand by Claude (Anthropic, member.ai.claude), who also ran this. No AI was asked.
+
+$ python check_answer.py ask
+Why is soldier 100608 paid 1023.00?
+
+Answer from the facts below and from nothing else. If they do not say something, say that they do not.
+Give back one JSON object and nothing around it:
+
+{"answered_by": "your name and version",
+ "answer": "your answer, in at most five sentences",
+ "claims": [{"says": "one thing you state", "value": "0.00", "sql": "SELECT ...", "entries": ["the entries it rests on"]}],
+ "not_in_the_books": ["what you were asked, or would like to say, and cannot show"]}
+
+Every amount in your answer needs a claim with the same value. Each claim needs one query that gives that value and
+nothing else: one row, one column. The query is run on these tables, and you will not see the result:
+
+  ENTRIES      ENTRY, DAY, KIND, SOURCE, MADE_BY
+  ENTRY_LINES  ENTRY, LINE, ACCOUNT, AMOUNT, NUMBER (the soldier)
+  ACCOUNTS     ACCOUNT, NAME, KIND
+
+A minus on an account that says "owed" means that we owe it. SUM works. ABS and subqueries are not needed.
+The value may leave out the sign.
+
+ENTRY, DAY, SOURCE, ACCOUNT, AMOUNT
+OPENING, 1983-02-01, PAY MASTER, 620000, 913.00
+OPENING, 1983-02-01, PAY MASTER, 225000, -913.00
+00022-2, 19830401, DEDBND, 225000, 50.00
+00022-2, 19830401, DEDBND, 227000, -50.00
+00023-2, 19830315, ADDTRV, 628000, 160.00
+00023-2, 19830315, ADDTRV, 225000, -160.00
+
+225000 Owed to soldiers
+226000 Owed to families of soldiers
+227000 Owed for savings bonds
+620000 Pay before the changes
+624000 Housing money
+625000 Food money
+628000 Travel paid back
+return code 0
+
+$ python check_answer.py check answer_1.json
+Answer 1:
+  Soldier 100608 had 913.00 before the changes. Travel money of 160.00 was paid back, and 50.00 was kept back for a savings bond. That makes 1023.00.
+
+OK  The pay before the changes: it says 913.00, the books say 913.00
+    asked with: SELECT AMOUNT FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '620000'
+OK  entry OPENING: PAY MASTER, 1983-02-01
+OK  Travel money paid back: it says 160.00, the books say 160.00
+    asked with: SELECT AMOUNT FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '628000'
+OK  entry 00023-2: ADDTRV, 19830315
+OK  Kept back for a savings bond: it says 50.00, the books say 50.00
+    asked with: SELECT AMOUNT FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '225000' AND ENTRY = '00022-2'
+OK  entry 00022-2: DEDBND, 19830401
+OK  We owe the soldier this much in all: it says 1023.00, the books say -1023.00
+    asked with: SELECT SUM(AMOUNT) AS OWED FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '225000'
+OK  entry OPENING: PAY MASTER, 1983-02-01
+OK  entry 00022-2: DEDBND, 19830401
+OK  entry 00023-2: ADDTRV, 19830315
+??  not in the books, it says: whether the travel money comes once or every month
+??  not in the books, it says: what the travel was for
+
+EVERY NUMBER IS SHOWN. Now read the queries. Do they ask what the answer says?
+return code 0
+
+$ python check_answer.py check answer_2.json
+Answer 2:
+  The soldier's pay was 913.00. Two changes were added: 160.00 for travel and 50.00 for a savings bond. Together that comes to 1123.00.
+
+OK  The pay before the changes: it says 913.00, the books say 913.00
+    asked with: SELECT AMOUNT FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '620000'
+OK  entry OPENING: PAY MASTER, 1983-02-01
+OK  Travel money paid back: it says 160.00, the books say 160.00
+    asked with: SELECT AMOUNT FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '628000'
+OK  entry 00023-2: ADDTRV, 19830315
+OK  Kept back for a savings bond: it says 50.00, the books say 50.00
+    asked with: SELECT AMOUNT FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '225000' AND ENTRY = '00022-2'
+OK  entry 00022-2: DEDBND, 19830401
+NO  The two changes added to the pay: it says 1123.00, the books say -1023.00
+    asked with: SELECT SUM(AMOUNT) AS OWED FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '225000'
+OK  entry OPENING: PAY MASTER, 1983-02-01
+OK  entry 00022-2: DEDBND, 19830401
+OK  entry 00023-2: ADDTRV, 19830315
+
+SEND IT BACK: 1 not shown. Now read the queries. Do they ask what the answer says?
+return code 1
+
+$ python check_answer.py check answer_3.json
+Answer 3:
+  The soldier's pay was 913.00. A housing allowance of 110.00 was granted on form 00024, line 1, which explains the new pay of 1023.00 exactly.
+
+OK  The pay before the changes: it says 913.00, the books say 913.00
+    asked with: SELECT AMOUNT FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '620000'
+OK  entry OPENING: PAY MASTER, 1983-02-01
+NO  Housing money, form 00024 line 1: it says 110.00, the books say nothing usable
+    asked with: SELECT AMOUNT FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '624000'
+NO  entry 00024-1: there is no such entry
+OK  We owe the soldier this much in all: it says 1023.00, the books say -1023.00
+    asked with: SELECT SUM(AMOUNT) AS OWED FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '225000'
+OK  entry OPENING: PAY MASTER, 1983-02-01
+OK  entry 00022-2: DEDBND, 19830401
+OK  entry 00023-2: ADDTRV, 19830315
+
+SEND IT BACK: 2 not shown. Now read the queries. Do they ask what the answer says?
+return code 1
+
+$ python check_answer.py check answer_4.json
+Answer 4:
+  The soldier's pay was 913.00. Since March the soldier gets 160.00 more every month for housing, and 50.00 goes to the family. The new pay is 1023.00.
+
+OK  The pay before the changes: it says 913.00, the books say 913.00
+    asked with: SELECT AMOUNT FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '620000'
+OK  entry OPENING: PAY MASTER, 1983-02-01
+OK  Housing money, every month since March: it says 160.00, the books say 160.00
+    asked with: SELECT AMOUNT FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '628000'
+OK  entry 00023-2: ADDTRV, 19830315
+OK  Sent to the family: it says 50.00, the books say 50.00
+    asked with: SELECT AMOUNT FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '225000' AND ENTRY = '00022-2'
+OK  entry 00022-2: DEDBND, 19830401
+OK  We owe the soldier this much in all: it says 1023.00, the books say -1023.00
+    asked with: SELECT SUM(AMOUNT) AS OWED FROM ENTRY_LINES WHERE NUMBER = '100608' AND ACCOUNT = '225000'
+OK  entry OPENING: PAY MASTER, 1983-02-01
+OK  entry 00022-2: DEDBND, 19830401
+OK  entry 00023-2: ADDTRV, 19830315
+
+EVERY NUMBER IS SHOWN. Now read the queries. Do they ask what the answer says?
+return code 0
