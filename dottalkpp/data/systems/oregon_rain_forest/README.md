@@ -290,7 +290,7 @@ The loop: 69 of 69 tests, with all 43 tables the same in x64base and SQLite afte
 On Windows, Derald ran `run_orf.ps1` four times. The third, on 2026-12-26, was with every table under our own names and three boats: 100 of 100 checks,
 12 of 12 for pay, 20 of 20 for the books, the same rows as the recorded year, the tables built in 9.5 seconds, and 62 of 62 and 42 of 42 answers the same as SQLite.
 The fourth, the same day at commit 8b06c4aea5, had the six boats and the forecast: 104 of 104, 12 of 12 and 20 of 20 checks, 64 of 64 and 42 of 42 questions, and the same rows as recorded.
-The loop and the app's test have not been reported from Windows.
+On 2026-12-28 (UTC), asked about trying the app, Derald wrote that "all works". What was run was not listed, so the loop's tests and the app's test have no recorded result from Windows.
 
 ## Who found what
 
@@ -316,7 +316,7 @@ used them. Each source and its finder: "Who found what" in the build history.
 - Nothing plans 2026 yet: the last forecast ends in December 2025, and the app and the loop cannot make a new one.
 - Only hulls are forecast. Seats, benches and kits are made when the shelf runs low, and parts are bought to match.
 - The forecast knows last year and this year's orders. It knows nothing of the weather, the price of gas or a rival's sale.
-- Not yet in `labtalk/registries/test_schemas.yaml`: that row measures the built DBF files, so it follows
-  the owner's first Windows build and keep decision.
+- Listed for the website's schemas page since 2026-12-28 (`schema.oregon_rain_forest` in `labtalk/registries/test_schemas.yaml`).
+  Its counts were measured from the tables built on Linux. After a data or table change, measure again.
 
 License: part of x64base, GPL-3.0 (root `LICENSE`).

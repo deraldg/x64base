@@ -129,6 +129,22 @@ schemas:
       exclude: ["sf0_01/lmdb/**"]
       regenerate: "pwsh -NoProfile -File dottalkpp\\data\\systems\\s4style_erp\\scripts\\run_s4style.ps1 (or BUILDLMDB in the unzipped bundle to rebuild only the LMDB indexes)"
 
+  - id: schema.oregon_rain_forest
+    name: Oregon Rain Forest LLC (fictional boat company)
+    purpose: teaching -- a year of orders, production, stock, people, pay and books at a made-up maker of small boats; checked against SQLite
+    licence: part of this repository (GPL-3.0); the company, its people and every row are made up
+    credit: "A fictional company, run on PSAP (PseudoSAP), a fictional ERP service. Not affiliated with or endorsed by SAP SE. SAP is a trademark of SAP SE."
+    lives: dottalkpp/data/systems/oregon_rain_forest (the year 2025 is generated and built by scripts/run_orf.ps1)
+    category: sample
+    engines: ["x64 + CDX + LMDB", "SQLite twin"]
+    links:
+      - {href: "/docs/labtalk/oregon-rain-forest", title: "Oregon Rain Forest"}
+      - {href: "/docs/labtalk/oregon-rain-forest/names", title: "What each table is for"}
+      - {href: "/docs/labtalk/oregon-rain-forest/build-boats-run-a-company", title: "Lesson: build boats, run a company"}
+    measure:
+      dbf_dir: systems/oregon_rain_forest/y2025/dbf
+      ddl_dir: systems/oregon_rain_forest/y2025/schemas
+
   - id: schema.tpch_derived
     name: TPC-H-derived
     purpose: benchmark -- analytic queries

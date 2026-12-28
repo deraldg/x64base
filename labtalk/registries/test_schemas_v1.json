@@ -92,6 +92,23 @@
       }
     },
     {
+      "id": "schema.oregon_rain_forest",
+      "name": "Oregon Rain Forest LLC (fictional boat company)",
+      "purpose": "teaching -- a year of orders, production, stock, people, pay and books at a made-up maker of small boats; checked against SQLite",
+      "licence": "part of this repository (GPL-3.0); the company, its people and every row are made up",
+      "credit": "A fictional company, run on PSAP (PseudoSAP), a fictional ERP service. Not affiliated with or endorsed by SAP SE. SAP is a trademark of SAP SE.",
+      "lives": "dottalkpp/data/systems/oregon_rain_forest (the year 2025 is generated and built by scripts/run_orf.ps1)",
+      "measured": {
+        "tables": 43,
+        "rows": 71659,
+        "rows_note": "DBF header counts, deleted records included"
+      },
+      "measured_from": {
+        "dbf_dir": "systems/oregon_rain_forest/y2025/dbf",
+        "ddl_dir": "systems/oregon_rain_forest/y2025/schemas"
+      }
+    },
+    {
       "id": "schema.tpch_derived",
       "name": "TPC-H-derived",
       "purpose": "benchmark -- analytic queries",
