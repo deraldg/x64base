@@ -17,8 +17,8 @@ through that link.
 
 **The owner ran the cleaner, and that was a normal thing to do.** Files in TEMP are supposed to be disposable. The
 owner, 2026-12-28: "I ran glary, it was recently updated. I had no idea our work wasn't protected from it." Claude's
-reports had mentioned the links, but not this danger (see "Was the owner told?"). Whether the recent update changed
-how the program treats links is not known.
+reports had mentioned the links, but not this danger (see "Was the owner told?"). The program
+has a published fault of this kind (see reason 2 below).
 
 ## What happened, in order
 
@@ -67,12 +67,14 @@ A warning like that moves the work to the reader. Claude should have removed the
 | "Deleted" lines in Glary's log | 23,780 |
 | put back from git | 2,929 |
 | put back from the backups of 12-25, 12-26 and 12-27 | 6,269 |
-| in none of those three backups | 10,106 |
+| in no nightly backup of any date | 10,106 |
 | not yet accounted for | 4,476 |
 
-Counts as of 12-28, 11:35 AM. **The last two rows are open:** older backups are being searched, and every line of the
-log is being matched. The last row is only the difference between the others.
+Counts as of 12-28, 11:37 AM. **The last row is open:** it is only the difference between the others, and every line
+of the log is being matched.
 
+- Older one-off copies hold 1,787 of the 10,106. Of those, 36 are being put back; the rest is old test output, old
+  help copies and index files that no longer match their tables.
 - About 8,500 of the 10,106 are temporary files, index folders and old `.bak` folders. Many can be made again.
 - The other 1,600 are mostly in `oregon_rain_forest`, `long_tom_creamery` and `company_kit`. Their sources are in git,
   and much of the rest looks like generator output. Rows typed by hand could not be made again.
@@ -84,8 +86,11 @@ log is being matched. The last row is only the difference between the others.
 
 1. **The link was not needed.** A copied program looks for its data in `..\data`. Earlier the same day, the same
    thread ran another timing test with a new, empty `data` folder in its scratch folder. That would have worked here.
-2. **TEMP is a place other programs empty.** A link there gives each of them a way into the live data. Whether a
-   cleaner follows links is up to the cleaner.
+2. **TEMP is a place other programs empty, and this one has a published fault with links.** ZDI-26-402
+   (CVE-2026-15684, made public in July 2026) says that a junction can make the "Disk Clean" part of Glary Utilities
+   delete files elsewhere. It was reported to the maker in May 2025; the advisory names no fix. The CVE record lists
+   version 6.24.0.28 as affected and says nothing about others. The version on Grimwood is still being checked, so
+   that this fault was at work here is likely, not proven. A well-made cleaner removes the link and leaves its target.
 3. **Keeping test data also kept the link.** The rule protects test tables. The link was not test data.
 4. **No check looks there.** `PASS.TEMP` reads only the temp folder inside `dottalkpp\data`, not Windows TEMP. The
    housekeeping steps look for links only when an agent is about to delete.
@@ -119,8 +124,13 @@ nightly backup. `PASS.BACKUP.RESTORE`, a monthly practice restore, is in `tools/
 
 ## Still open
 
-- the final account of the 23,780 lines, and what the older backups add
+- the final account of the 23,780 lines
 - confirmation that nothing was deleted through the `stmtfloor` link (none has been reported so far)
-- whether the cleaner's recent update changed how it treats links
+- which version of the cleaner ran, and whether the published fault applies to it
 - why the 12-26 and 12-27 backups stopped; the records disagree about the 12-26 step
 - the BBS restore and its check
+
+## Sources
+
+- https://zerodayinitiative.com/advisories/ZDI-26-402 (found by Sharkkcode and Zeze, TeamT5)
+- https://cveawg.mitre.org/api/cve/CVE-2026-15684
