@@ -30,7 +30,7 @@ has a published fault of this kind (see reason 2 below).
 | 12-17 | New house rule: an agent removes its own scratch, after checking it for links. Nobody applied it to the folders already there | `CLAUDE.md`, "Clean up after yourself" |
 | 12-25, 9 PM | Newest complete nightly backup | machine check |
 | 12-26, 9:13 PM | The nightly backup is interrupted, cause unknown, before `data.zip` | backup log |
-| 12-27, 9:18 PM | Grimwood powers off during the nightly backup, before `data.zip` | Windows event log |
+| 12-27, 9:18 PM | Grimwood's battery runs out during the nightly backup, before `data.zip` | Windows event log |
 | 12-27, 11:54 PM | The owner runs Glary Utilities; it deletes through the `lockproto` link | the owner; Glary's log |
 | 12-28, about 12:21 AM | The BBS, finding no store, starts a new empty one | post numbers start again at 1 |
 | 12-28, 1:35 AM | A Windows check for PR 1110 starts and meets the missing files | that check |
@@ -98,17 +98,27 @@ Also gone is what was written between the last good copy and the loss:
 2. **TEMP is a place other programs empty, and this one has a published fault with links.** ZDI-26-402
    (CVE-2026-15684, made public in July 2026) says that a junction can make the "Disk Clean" part of Glary Utilities
    delete files elsewhere. It was reported to the maker in May 2025; the advisory names no fix. The CVE record lists
-   version 6.24.0.28 as affected and says nothing about others. The version on Grimwood is still being checked, so
-   that this fault was at work here is likely, not proven. A well-made cleaner removes the link and leaves its target.
+   version 6.24.0.28 as affected and gives no status for others. Grimwood has the newer 6.52.0.56. Its log proves that
+   this version went through the link too; that it is the same fault is likely, not proven. A well-made cleaner removes the link and leaves its target.
 3. **Keeping test data also kept the link.** The rule protects test tables. The link was not test data.
 4. **No check looks there.** `PASS.TEMP` reads only the temp folder inside `dottalkpp\data`, not Windows TEMP. The
    housekeeping steps look for links only when an agent is about to delete.
 5. **The backup was already failing.** `grimwood_backup.ps1` makes `data.zip` after the git bundles, the
    essential copy and the GitHub export. On both nights the run stopped before that step. This did not cause the
    loss, but it made it larger: a complete run three hours earlier would have held the BBS and its member tables.
-   On 12-27 the computer powered off during the run. On 12-26 the GitHub export was interrupted; by what is not known.
+   On 12-27 the battery ran out: on battery from 7:34 PM, critical at 9:18:00, off at 9:18:18. On 12-26 the GitHub
+   export ended with 0xC000013A (Ctrl+C or a closed console window) and the run went no further. What sent that is not
+   known; the event log shows no shutdown, sleep or crash then.
+6. **Links to live data were a habit.** Session records on Grimwood show at least nine such hand-typed commands
+   from 12-08 to 12-17. The check found no working link to live data left in the folders it could read; it could not
+   read `C:\Windows\Temp` and 18 folders in the user's TEMP.
 
-Reasons 1 to 3 are a reading of the records. Reasons 4 and 5 can be read in the source.
+Reasons 1 to 3 are a reading of the records. Reason 4 and the order of steps in reason 5 can be read in the source. The
+version, the backup stops and reason 6 come from a read-only check of Grimwood on 12-28.
+
+**A related risk in the source.** When only `SYSBOARD.dbf` is missing, `ensure_bbs_tables` in `src/bbs/bbs_store.cpp`
+makes every BBS table new, and `create_table` first removes the file that is there. A partly damaged store would
+lose its surviving posts. Whether this removed anything on 12-28 is not known.
 
 Ruled out by the machine check: worktree removals, `Sync-Development.ps1`, and PR 1110's own check, which began
 after the loss.
@@ -127,13 +137,14 @@ but deleting through it deletes the real thing.
 ## Prevention
 
 The owner, 2026-12-28: "we need to stop it from happening again". That is separate work, in the project thread
-"Protect live data from cleanup tools"; nothing is built yet. What this finding hands to it: the five reasons above,
+"Protect live data from cleanup tools"; nothing is built yet. What this finding hands to it: the six reasons above,
+the BBS risk,
 and two gaps that are still there. No check looks for links under Windows TEMP, and `data.zip` comes late in the
 nightly backup. `PASS.BACKUP.RESTORE`, a monthly practice restore, is in `tools/passes/passes.csv` but was never built.
 
 ## Still open
 
-- which version of the cleaner ran, and whether the published fault applies to it
+- whether the published fault is the one in version 6.52.0.56
 - what interrupted the 12-26 backup
 - putting the BBS posts after 1383 back, as far as their text survives
 
