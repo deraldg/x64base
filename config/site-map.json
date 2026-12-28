@@ -53,7 +53,8 @@
             },
             {
               "href": "/downloads",
-              "label": "Downloads"
+              "label": "Downloads",
+              "description": "The beta download, the manuals and the ODBC driver."
             }
           ]
         }
@@ -333,17 +334,20 @@
             {
               "href": "/downloads/current/developer-manual-latest.html#dev-47-x64base_sqld-and-the-xwp-wire-protocol",
               "label": "SQL server (x64base_sqld) and its wire protocol",
-              "also": true
+              "also": true,
+              "description": "Developer manual chapter 47: how the server runs and what crosses the wire."
             },
             {
               "href": "/downloads/current/developer-manual-latest.html#dev-48-the-cascade-erp-sample-app",
               "label": "Cascade ERP sample app, direct or as a client",
-              "also": true
+              "also": true,
+              "description": "Developer manual chapter 48: a small business application over a sample company database."
             },
             {
               "href": "/downloads/current/developer-manual-latest.html#dev-38-bbs-chat-and-the-bbsd-daemon",
               "label": "BBS server and the conch",
-              "also": true
+              "also": true,
+              "description": "Developer manual chapter 38: message boards, and the lock that lets one job at a time change a shared source tree."
             }
           ]
         },
@@ -366,7 +370,8 @@
             {
               "href": "/downloads/current/developer-manual-latest.html#dev-49-the-odbc-command-reading-other-databases",
               "label": "ODBC command: reading other databases",
-              "also": true
+              "also": true,
+              "description": "Developer manual chapter 49: reading SQLite, Access and SQL Server tables into x64base."
             }
           ]
         },
@@ -470,7 +475,8 @@
             },
             {
               "href": "/challenge",
-              "label": "The challenge"
+              "label": "The challenge",
+              "description": "A hundred open test ideas for the memo store, with rules, a submission protocol and a scoring table."
             },
             {
               "href": "/docs/engine/ecosystem-feature-comparison",
@@ -641,11 +647,13 @@
             },
             {
               "href": "/lms-proposal",
-              "label": "LMS proposal (received)"
+              "label": "LMS proposal (received)",
+              "description": "An outside proposal received on 2026-08-09, preserved unchanged. Not project authority."
             },
             {
               "href": "/lms-architecture",
-              "label": "LMS assessment"
+              "label": "LMS assessment",
+              "description": "A report-only assessment of the LMS architecture."
             }
           ]
         },
@@ -753,7 +761,8 @@
             },
             {
               "href": "/AI/index.html",
-              "label": "AI views"
+              "label": "AI views",
+              "description": "The pages written for AI collaborators: entry order, rules and current tasks."
             },
             {
               "href": "/about/ai-assisted-history",
@@ -868,7 +877,8 @@
             },
             {
               "href": "/schemas",
-              "label": "Schemas"
+              "label": "Schemas",
+              "description": "A public catalog of the sample company, campus, HELP, metadata and teaching database schemas."
             },
             {
               "href": "/docs/dev/coined-vocabulary-index",
@@ -880,7 +890,8 @@
             },
             {
               "href": "/eco/index.html",
-              "label": "ECO map"
+              "label": "ECO map",
+              "description": "A map of the whole project: its parts and how they connect."
             }
           ]
         },
@@ -890,7 +901,8 @@
           "pages": [
             {
               "href": "/about",
-              "label": "About"
+              "label": "About",
+              "description": "The history, purpose, evidence model and research architecture behind x64base and DotTalk++."
             },
             {
               "href": "/about/timeline",
@@ -910,15 +922,18 @@
             },
             {
               "href": "/licensing",
-              "label": "Licensing"
+              "label": "Licensing",
+              "description": "Free and open source under GPLv3, with a separate commercial license for closed use."
             },
             {
               "href": "/news",
-              "label": "News"
+              "label": "News",
+              "description": "Milestones and working announcements, written from proofs."
             },
             {
               "href": "/contact",
-              "label": "Contact"
+              "label": "Contact",
+              "description": "Technical review, academic use, licensing, security or collaboration."
             }
           ]
         },
@@ -928,7 +943,8 @@
           "pages": [
             {
               "href": "/brand",
-              "label": "Brand"
+              "label": "Brand",
+              "description": "Notes on naming, visual consistency and attribution."
             },
             {
               "href": "/about/brand-story",

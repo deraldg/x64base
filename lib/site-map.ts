@@ -28,7 +28,7 @@ export type MapShelf = { id: string; label: string; pages: MapPage[]; grows?: st
 export type MapPicture = { src: string; alt: string; kind: string };
 export type MapDoor = { id: string; label: string; blurb: string; mission?: string; href: string; picture?: MapPicture; shelves: MapShelf[] };
 
-type RawPage = { href: string; label?: string; also?: boolean };
+type RawPage = { href: string; label?: string; description?: string; also?: boolean };
 type RawShelf = { id: string; label: string; pages?: RawPage[]; prefix?: string; from?: string };
 
 const CONTENT = path.join(/*turbopackIgnore: true*/ process.cwd(), "content");
@@ -67,7 +67,7 @@ export function contentRoutes(): string[] {
 
 function page(raw: RawPage): MapPage {
   const fm = frontmatter(raw.href.split("#")[0]);
-  return { href: raw.href, label: raw.label ?? fm.title ?? raw.href, description: fm.description, ...(raw.also ? { also: true } : {}) };
+  return { href: raw.href, label: raw.label ?? fm.title ?? raw.href, description: raw.description ?? fm.description, ...(raw.also ? { also: true } : {}) };
 }
 
 function underPrefix(prefix: string, dropLead?: string): MapPage[] {

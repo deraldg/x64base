@@ -34,7 +34,13 @@ export default async function DoorPage({ params }: { params: Promise<{ door: str
             In the site&apos;s own words: {d.mission}
           </p>
         ) : null}
-        <p className="mt-1 text-xs text-muted">
+        {d.picture ? (
+          <a href={d.picture.src} className="mt-5 block overflow-hidden rounded-2xl border border-border bg-white p-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={d.picture.src} alt={d.picture.alt} loading="lazy" className="mx-auto block max-h-80 w-auto max-w-full" />
+          </a>
+        ) : null}
+        <p className="mt-3 text-xs text-muted">
           {d.shelves.length} {d.shelves.length === 1 ? "shelf" : "shelves"}, {pages} links. Built from the page list.
         </p>
 

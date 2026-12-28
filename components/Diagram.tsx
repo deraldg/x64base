@@ -11,7 +11,8 @@ export function Diagram({ src, alt }: { src: string; alt: string }) {
   const d = measure(src);
   const tall = d ? d.height > d.width * 1.4 : false;
   const min = d ? Math.min(d.minWidth, d.width) : undefined;
-  const max = d ? Math.ceil(tall ? Math.min(d.width, d.minWidth * 1.08) : d.width) : undefined;
+  // Shown close to the smallest size at which the labels still read, never blown up.
+  const max = d ? Math.ceil(Math.min(d.width, d.minWidth * 1.08)) : undefined;
   // A drawing too wide for the page column may use the whole window instead.
   const wide = !!d && (min ?? 0) > 1100;
   const frame = wide
