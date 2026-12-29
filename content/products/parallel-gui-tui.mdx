@@ -22,7 +22,9 @@ buffered edits, relations and command results, because they run the same engine.
 
 The ArcticTalk Workbench has been the project's main GUI since 2026-12-15. It
 has the engine built in and runs commands with the same code as the dot prompt,
-so a command typed in the window does what it does at the prompt.
+so a command typed in the window does what it does at the prompt. Since
+2026-12-23 it has an Agents menu that draws charts of a table, and a TupTalk tab
+whose forms are built from the engine's own description of the command.
 
 [![The ArcticTalk Workbench on its Live session page: a workspace tree on the left, a command box holding BROWSE, and the STUDENTS table in MAJOR order with 200 records, record 14 marked Current and its fields listed beside the grid](/images/evidence/arctictalk-workbench-live-session-evidence-20261222.png)](/images/evidence/arctictalk-workbench-live-session-evidence-20261222.png)
 
@@ -196,7 +198,7 @@ Not all of these are the same kind of thing, and the difference matters:
   the CLI drives, reaching the runtime through the command bridge. Frozen as
   alpha since 2026-12-15, and screenshot-evidenced
   [above](#the-older-dottalk-workbench-frozen). (Corrected 2026-12-17: this line
-  called it the real one after the house GUI had moved.) Checked against development commit `4b416fef0` (2026-12-17).
+  called it the real one after the house GUI had moved.) Checked against development commit `aa3ce4cad` (2026-12-29); the check before that was 2026-12-17.
 - **Arctic TUI** -- a terminal-interface example (see below).
 - **DotTalk++ CLI** -- startup, relation tree, workspace load, tuple-grid output.
 - **Template and demonstration frontends** -- generated or hand-built examples in
