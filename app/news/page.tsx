@@ -29,6 +29,12 @@ export default function NewsPage() {
 
       <WorkingLog limit={12} />
 
+      <p className="text-sm">
+        <Link href="/news/announcements#full-log" className="text-muted hover:text-fg hover:underline">
+          Full log: every entry, newest first →
+        </Link>
+      </p>
+
       {/*
         Long-form write-ups, demoted on purpose (owner 2026-12-10): this block used to
         be "Latest announcements", eight cards whose newest was months older than the
