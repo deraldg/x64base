@@ -24,7 +24,7 @@
 && Tracked: the two .dbf files (as SYSCMD.dbf is). Not tracked: .cdx, .cdx.meta and
 && the LMDB .cdx.d directories; this script rebuilds them.
 &&
-&& EXPECTED AFTER RUN: SYSBUILDOPT 70 records, SYSBUILDMX 39 records.
+&& EXPECTED AFTER RUN: SYSBUILDOPT 70 records, SYSBUILDMX 41 records.
 &&
 && Run:  ./datarun.ps1 -CommandLines 'DOTSCRIPT <abs path to this file>'
 
