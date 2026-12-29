@@ -135,13 +135,47 @@ std::string stamp_line(const KeyDef& k, const xbase::DbArea& A)
     return "key=" + k.name + " parts=" + parts + " " + fingerprint(A);
 }
 
-[[maybe_unused]] bool stamp_matches(const fs::path& dir, const KeyDef& k, const xbase::DbArea& A)
+#if KEYIDX_LMDB
+// How many entries the index file holds. False when there is no file, or an
+// empty one: opening it to write would make a new, empty index in its place.
+bool stored_entries(const fs::path& dir, std::uint64_t& n)
+{
+    if (file_size_or_zero(dir / "data.mdb") == 0) return false;
+    MDB_env* env = nullptr;
+    if (mdb_env_create(&env) != MDB_SUCCESS || !env) return false;
+    MDB_stat st{};
+    const bool ok = mdb_env_open(env, dir.string().c_str(), MDB_RDONLY | MDB_NOTLS, 0664) == MDB_SUCCESS &&
+                    mdb_env_stat(env, &st) == MDB_SUCCESS;
+    mdb_env_close(env);
+    n = static_cast<std::uint64_t>(st.ms_entries);
+    return ok;
+}
+
+bool write_stamp(const fs::path& dir, const KeyDef& k, const xbase::DbArea& A, std::uint64_t entries)
+{
+    std::ofstream st(dir / "stamp.txt", std::ios::trunc);
+    st << stamp_line(k, A) << "\nentries=" << entries << "\n";
+    st.close();
+    return static_cast<bool>(st);
+}
+
+// The stamp speaks for the index only while the index is there and holds what
+// the stamp says. A cleaner that took data.mdb and left stamp.txt made every
+// key look free (2026-12-27). A stamp from before the second line counts when
+// the index holds every row of the table; otherwise it is built once more.
+bool stamp_matches(const fs::path& dir, const KeyDef& k, const xbase::DbArea& A)
 {
     std::ifstream in(dir / "stamp.txt");
-    std::string line;
+    std::string line, second;
     if (!in || !std::getline(in, line)) return false;
-    return trim(line) == stamp_line(k, A);
+    if (trim(line) != stamp_line(k, A)) return false;
+    std::getline(in, second);
+    second = trim(second);
+    if (second.empty()) second = "entries=" + std::to_string(A.recCount64());
+    std::uint64_t held = 0;
+    return stored_entries(dir, held) && second == "entries=" + std::to_string(held);
 }
+#endif
 
 void group_duplicates(std::map<std::vector<std::uint8_t>, std::vector<std::uint64_t>>& seen,
                       const std::map<std::vector<std::uint8_t>, std::string>& text,
@@ -349,11 +383,7 @@ bool build_index(xbase::DbArea& A, const KeyDef& k, KeyReport& rep, std::string&
     }
     if (keep) { A.gotoRec64(keep); A.readCurrent(); }
     group_duplicates(seen, text, rep);
-    {
-        std::ofstream st(dir / "stamp.txt", std::ios::trunc);
-        st << stamp_line(k, A) << "\n";
-        if (!st) { err = "cannot write " + (dir / "stamp.txt").string(); return false; }
-    }
+    if (!write_stamp(dir, k, A, rep.rows)) { err = "cannot write " + (dir / "stamp.txt").string(); return false; }
     rep.source = "key index";
     rep.rebuilt = true;
     return true;
@@ -802,6 +832,7 @@ void index_after_write(xbase::DbArea& A, const std::vector<KeyChange>& changes)
         const fs::path dir = index_dir(A, k);
         std::error_code ec;
         bool ok = true;
+        std::uint64_t held = 0;
         try {
             xindex::LmdbBackend be;
             if (!be.open(dir.string())) ok = false;
@@ -811,14 +842,12 @@ void index_after_write(xbase::DbArea& A, const std::vector<KeyChange>& changes)
                 if (c->before) be.erase(*c->before, c->recno);
                 if (c->after) be.upsert(*c->after, c->recno);
             }
+            held = be.entries();
             be.close();
         } catch (...) {
             ok = false;
         }
-        if (!ok) { fs::remove(dir / "stamp.txt", ec); continue; }
-        std::ofstream st(dir / "stamp.txt", std::ios::trunc);
-        st << stamp_line(k, A) << "\n";
-        if (!st) { st.close(); fs::remove(dir / "stamp.txt", ec); }
+        if (!ok || !write_stamp(dir, k, A, held)) fs::remove(dir / "stamp.txt", ec);
     }
 #else
     // The in-memory copy follows the write the same way the index does.
