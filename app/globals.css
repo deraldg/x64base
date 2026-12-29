@@ -246,3 +246,16 @@ aside.overflow-y-auto::-webkit-scrollbar-thumb { background: rgb(var(--border));
    pictures shrink to fit, and a long unbroken link or path wraps. */
 .prose img { max-width: 100%; height: auto; }
 .prose a, .prose code { overflow-wrap: anywhere; }
+
+/* SANDBOX: a note set off from the text (a blockquote) reads as plain text with a bar beside
+   it. The typography default set whole paragraphs in bold italic with quotation marks, which
+   was hard to read at the length the matrix page uses. Words the author marked bold stay bold. */
+.prose blockquote {
+  font-style: normal;
+  font-weight: 400;
+  color: rgb(var(--muted));
+  border-left-color: rgb(var(--teal) / 0.5);
+}
+.prose blockquote p:first-of-type::before,
+.prose blockquote p:last-of-type::after { content: none; }
+.prose blockquote strong { color: rgb(var(--fg)); }
