@@ -1,9 +1,24 @@
 # DotScript 1.0 Release Program V1
 
-Status: planning stage only, under peer review (review-needed). No engine
-source is written for any lane here until the owner says to build. The program
-home and the first three lane claims were approved by the owner on 2026-12-29
-PT; the phases, targets, gates and engine changes below are proposals.
+Status: approved by the owner 2026-12-29 PT: "plan is approved, continue".
+The owner then said "build" the same day. The program home and the first
+three lane claims were approved earlier that day. The plan was merged as v1.5
+in PR #1179.
+
+- **What approval covers.** Approving the plan did not by itself approve
+  engine items E1-E14 or start building. The 9 open questions below are
+  still open.
+- **"build" scope.** The owner's later word "build" (2026-12-29) lifts the
+  hold on engine source. Asked which engine items it covers, the owner
+  ruled the same day, about 1:59 PM PT: "a but scope in and allow room for
+  all in v2". So "build" covers only the engine items inside the AIF-218
+  and AIF-219 milestones: E3, E7 and E8 (AIF-218) and E4a (AIF-219, expose
+  existing error state). Code starts after M1, in the build plan's order
+  (M0, then the M1 spec, then M2). E4b (wider error recording) and every
+  other item of E1-E14 are not built in 1.0. They are scoped in as planned
+  v2 items, and the 1.0 design (interfaces, syntax, keywords, error codes,
+  frame and scope model) must leave room for them so v2 needs no rework
+  (see v2 room, under Engine changes and the build scope).
 Owner: `member.derald`. Planned by `member.ai.grok.xai`.
 Project: `project.x64base.dotscript`. Lifecycle: SDLC.
 Lanes claimed: AIF-217, AIF-218, AIF-219 (run `AIFGEN-20261229-dotscript10`).
@@ -75,18 +90,22 @@ program reopens none of it.
 - **AIF-109** stays the product-gap umbrella that feeds these lanes. Where
   this document and the build plan or the rulings disagree, the build plan and
   the rulings win.
-- **Stage.** All three lanes are at the planning stage only, under peer
-  review. No engine source is written until the owner says to build.
+- **Stage.** The owner said "build" on 2026-12-29 (see the status above).
+  AIF-218 has recorded its M0 findings and drafted the M1 spec in
+  `docs/maintenance/DOTSCRIPT_FUNCTIONS_SPEC_V1.md` (owner-approved
+  pending peer review; the owner ruled its FQ1-FQ7 as recommended and
+  accepted its two spec-decided items on 2026-12-29). Code for AIF-218
+  starts at M2, after M1.
 
 ## Lanes
 
 ### Chartered lanes
 
-| AIF | Claim slug | Registry lane | Scope | Phase | Engine items (not approved) |
+| AIF | Claim slug | Registry lane | Scope | Phase | Engine items and build scope |
 | --- | --- | --- | --- | --- | --- |
-| AIF-217 | `dotscript-1-0-spec` | `language_spec` (new) | The DotScript 1.0 language specification and conformance suite | 1 | E1 |
-| AIF-218 | `dotscript-functions-procedures` | `functions_procedures` | Points at AIF-109. Functions and procedures under D1-D4: call frames, parameters, LOCAL, RETURN (AIF-109 build plan M0-M4, M6, and its own M7 docs) | 3 | E3, E7, E8 |
-| AIF-219 | `dotscript-error-handling` | `error_handling` | Points at AIF-109. Error handling under D5: error state a script can read, keeping STOP_ON_ERROR (AIF-109 build plan M5, after AIF-218 completes M3, and its own M7 docs). Structured ON ERROR / TRY stays deferred per D5 | 3 | E4a; E4b (outside M5) |
+| AIF-217 | `dotscript-1-0-spec` | `language_spec` (new) | The DotScript 1.0 language specification and conformance suite | 1 | E1 (planned v2, room reserved in 1.0) |
+| AIF-218 | `dotscript-functions-procedures` | `functions_procedures` | Points at AIF-109. Functions and procedures under D1-D4: call frames, parameters, LOCAL, RETURN (AIF-109 build plan M0-M4, M6, and its own M7 docs) | 3 | E3, E7, E8 (approved for build after M1) |
+| AIF-219 | `dotscript-error-handling` | `error_handling` | Points at AIF-109. Error handling under D5: error state a script can read, keeping STOP_ON_ERROR (AIF-109 build plan M5, after AIF-218 completes M3, and its own M7 docs). Structured ON ERROR / TRY stays deferred per D5 | 3 | E4a (approved for build after M1); E4b (outside M5; planned v2, room reserved in 1.0) |
 
 Claims: `coordination/aif/AIF-217.claim`, `coordination/aif/AIF-218.claim`,
 `coordination/aif/AIF-219.claim`.
@@ -97,7 +116,9 @@ Claims: `coordination/aif/AIF-217.claim`, `coordination/aif/AIF-218.claim`,
   probe pattern is shown insufficient. Chartering AIF-219 does not lift that.
 - E4 was split on 2026-12-29. E4a is the M5 probe over the existing error
   state, which is all that D5 and M5 cover. E4b, wider error recording, is
-  outside D5 and M5 and needs its own decision by the owner. It is listed
+  outside D5 and M5 and needs its own decision by the owner. Under the
+  owner's scope ruling of 2026-12-29 it is a planned v2 item, with room
+  reserved in 1.0. It is listed
   under AIF-219 as a proposal; the owner may place it in AIF-036 instead,
   whose lane doc records the 2026-12-25 widening
   (`docs/maintenance/DOTSCRIPT_STOP_ON_ERROR_LANE_V1.md`).
@@ -117,14 +138,14 @@ grouping is a proposal.
 
 | Piece | Phase | Engine items |
 | --- | --- | --- |
-| Catalog unification | 2 | E2 |
-| Execution path, exit codes and script arguments | 3 | E5, E6 |
-| Control flow | 4 | E9 |
-| Standard library and core functions (array functions may stay in AIF-038) | 4 | E10 |
-| Modules and packaging | 4 | E11 |
-| Restricted execution profile | 4 | E12 |
-| Developer tooling | 5 | E13 |
-| Documentation and 1.0 release | 6 | E14 |
+| Catalog unification | 2 | E2 (planned v2, room reserved in 1.0) |
+| Execution path, exit codes and script arguments | 3 | E5, E6 (planned v2, room reserved in 1.0) |
+| Control flow | 4 | E9 (planned v2, room reserved in 1.0) |
+| Standard library and core functions (array functions may stay in AIF-038) | 4 | E10 (planned v2, room reserved in 1.0) |
+| Modules and packaging | 4 | E11 (planned v2, room reserved in 1.0) |
+| Restricted execution profile | 4 | E12 (planned v2, room reserved in 1.0) |
+| Developer tooling | 5 | E13 (planned v2, room reserved in 1.0) |
+| Documentation and 1.0 release | 6 | E14 (planned v2, room reserved in 1.0) |
 
 ## Scope calibration
 
@@ -173,7 +194,7 @@ Behavior claims are source-evidenced: the engine was not built or run for this s
 - `labtalk/registries/projects.yaml` registers `project.x64base.dotscript` (active_beta). Before this program it had nine lanes, including functions_procedures and error_handling.
 - AIF-109 (`coordination/aif/AIF-109.claim`, lane dotscript-product-gaps) was the umbrella and stays the product-gap list. Related lanes: AIF-036 stop on error, AIF-037 lexing and AIF-038 arrays (the project's `notes`), and AIF-155 runtime DEF family.
 - Rulings in `DOTSCRIPT_BUILD_PLAN_V1.md` sec. 2: D1 parameters on the signature, `FUNCTION NAME($A, $B)`; D2 explicit `LOCAL`, visible to callees; D3 bodies inline in the `.dts`; D4 recursion cap 1000; D5 expose error state to expressions, keep `STOP_ON_ERROR`, defer TRY/CATCH. C1-C6 cover reference passing, reserved `{|`, keyword collisions, record loops, limits and message ids, and one source of truth.
-- The build plan's milestones M0-M8 have not started in the tree: neither the planned `DOTSCRIPT_FUNCTIONS_SPEC_V1.md` nor `dotscript_functions_regression.dts` exists.
+- When this was surveyed, the build plan's milestones M0-M8 had not started in the tree. AIF-218 has since drafted `docs/maintenance/DOTSCRIPT_FUNCTIONS_SPEC_V1.md` (M0 and M1). `dotscript_functions_regression.dts` does not exist yet.
 - The 2026-12-07 design brief (draft, not sent to Codex) asks for a complete `DOTSCRIPT_LANGUAGE_SPEC_V1.md` before code. The paradigm RFC above it records 1 of 6 replies.
 
 ### Top 5 gaps
@@ -284,7 +305,7 @@ Some counts had already moved when this change was based on development `e75d127
 
 ## Phased plan
 
-Engine items (E1-E14, with E4 split into E4a and E4b) are listed only under Engine changes for owner approval. Lane assignments per phase are proposed.
+Engine items (E1-E14, with E4 split into E4a and E4b) are listed only under Engine changes and the build scope. Lane assignments per phase are proposed.
 
 - Compatibility: existing scripts keep running by default. A breaking change needs an owner ruling, a migration note and a checker.
 - Deprecation: announce in the contract and catalog, warn in the linter, keep for an agreed number of releases, then remove only in a major version.
@@ -325,7 +346,7 @@ Outside the engine:
 - Conformance suite for current behavior: one or more graded cases per spec rule, mapped in a traceability table.
 - Compatibility, deprecation and versioning policy; error-model chapter.
 
-- Engine: E1 to register and grade conformance specs in `kRegressionSpecs`.
+- Engine: E1 to register and grade conformance specs in `kRegressionSpecs` (planned v2, room reserved in 1.0).
 - Entry: Phase 0 exit.
 - Exit: Spec meets the brief's 10 acceptance criteria and the owner accepts it.
 - Gate: 100% of current-behavior rules have a graded case; 0 unresolved keyword collisions.
@@ -343,7 +364,7 @@ Outside the engine:
 - Examples for supported commands; decide whether the uncatalogued callable names, as listed at the proof SHA, join SYSFUNC.
 - Ratchet FN_COVERAGE and status drift from warn to fail.
 
-- Engine: E2 for contract edits in source and any new catalog columns.
+- Engine: E2 for contract edits in source and any new catalog columns (planned v2, room reserved in 1.0).
 - Entry: Phase 0 exit.
 - Exit: Catalog targets met.
 - Gate: 100% of non-alias commands contracted; 100% of supported commands with an example, a manual page or a recorded disposition, and a regression; 0 status disagreements; 0 uncatalogued callable builtins without a disposition.
@@ -360,8 +381,8 @@ Outside the engine:
 - Regression scripts and transcripts for each slice.
 - Each AIF-218 and AIF-219 slice carries its own M7 docs (guide, HELP, message ids, site), closed out in the build plan's M7 pass (proposed; see Relation to AIF-109).
 
-- Engine: E3 functions and frames, E4a error probe over existing state, E4b wider error recording (separate owner decision), E5 exit codes and arguments, E6 one execution path (depends on open question 8), E7 deeper nesting, E8 DEFFN/DEFCMD promotion.
-- Entry: The AIF-109 build plan order (M0, then the M1 functions spec, before M2); per-item owner approval; the owner's word to build.
+- Engine: E3 functions and frames, E4a error probe over existing state, E7 deeper nesting, E8 DEFFN/DEFCMD promotion (E3, E7, E8 and E4a approved for build after M1); E4b wider error recording, E5 exit codes and arguments, E6 one execution path (depends on open question 8) (planned v2, room reserved in 1.0).
+- Entry: The AIF-109 build plan order (M0, then the M1 functions spec, before M2); the owner's scope ruling of 2026-12-29 (E3, E7, E8 and E4a approved for build after M1).
 - Order: AIF-219 (M5) waits on AIF-218 reaching M3. M5 is parallel-safe only after M3 (build plan sec. 4 M5 and sec. 5), so the M5 build starts once AIF-218 has passed the M3 exit gate; it may then interleave with M4 and M6. Planning notes for M5 need not wait. The M1 functions spec settles the legacy DEFCMD/DEFFN syntax before M6 (E8) is built.
 - Exit: Each approved slice proven and registered.
 - Gate: DOTSCRIPT_FUNC (F_T1-F_T10) and DOTSCRIPT_ERRPROBE green; baseline suite green on the same build, with ERRORSTOP and SCAN_PARITY graded; the same conformance cases pass under `--script` and DOTSCRIPT, each graded against the expected effects for its entry point; both legacy DEF_FAMILY proofs still pass.
@@ -377,7 +398,7 @@ Outside the engine:
 - Standard-library modules written in DotScript, each with tests.
 - Library layout and packaging convention using `@dottalk.file` banners.
 
-- Engine: E9 control flow (depends on open questions 8 and 9), E10 array and core functions, E11 modules and imports, E12 restricted execution profile.
+- Engine: E9 control flow (depends on open questions 8 and 9), E10 array and core functions, E11 modules and imports, E12 restricted execution profile (planned v2, room reserved in 1.0).
 - Entry: Phase 3 functions and errors proven.
 - Exit: A sample application runs on the new surface.
 - Gate: Each new construct has a graded spec; 0 unclassified corpus scripts; no unapproved breakage.
@@ -395,7 +416,7 @@ Outside the engine:
 - Editor syntax highlighting generated from the catalog, then a basic LSP for completion, hover and diagnostics.
 - Benchmark recipes for dispatch, loops, calls and expressions in the AIF-207 recipe book.
 
-- Engine: E13 debugger hooks and structured trace.
+- Engine: E13 debugger hooks and structured trace (planned v2, room reserved in 1.0).
 - Entry: Linter and highlighting can start after Phase 1; debugger after Phase 3.
 - Exit: Tools run on Windows and Linux.
 - Gate: Linter clean on new scripts; formatter idempotent on 100% of the corpus; benchmarks registered with an in-run baseline.
@@ -413,7 +434,7 @@ Outside the engine:
 - The M7 docs for functions and the error probe come from AIF-218 and AIF-219 (see Relation to AIF-109); this phase builds on them.
 - Release through the existing promotion path; closeout per the definition of done.
 
-- Engine: E14 language version marker, if chosen.
+- Engine: E14 language version marker, if chosen (planned v2, room reserved in 1.0).
 - Entry: Phases 1-5 exit, or an owner-approved subset.
 - Exit: Owner approves the release.
 - Gate: Full conformance suite green twice on one build per platform; runtime_observed proofs committed; 100% of documented examples executed; live readback after publishing.
@@ -428,7 +449,7 @@ Added in v1.5 from the Codex peer review (board.worklog #1877-#1883). These are 
 Build plan G3 and input I8 require DOTSCRIPT_EXPR, DOTSCRIPT_PARITY, LEXING, SCAN_PARITY and ERRORSTOP to be green on the same build as every new proof. The first three have a validator. ERRORSTOP (`src/cli/cmd_regression.cpp:970`) and SCAN_PARITY (`:1002`) name none, so they take the default `RegressionValidator::None` (`:454`).
 
 - **Ungraded is never green.** A run with no verdict does not count toward any baseline or gate. The engine already treats it that way: `RegressionOutcome::NotGraded` "is NOT a pass" (`cmd_regression.cpp:20218`), and neither is Unmeasured.
-- **Interim transcript checks.** Until a validator exists (E1, not approved), each of the two specs is graded from its transcript. A check passes only when every condition holds. The transcript carries the build stamp (G1), and runs stay maintainer-executed (G4).
+- **Interim transcript checks.** Until a validator exists (E1, planned v2, room reserved in 1.0), each of the two specs is graded from its transcript. A check passes only when every condition holds. The transcript carries the build stamp (G1), and runs stay maintainer-executed (G4).
 - These checks give the I8 baseline a verdict. They do not replace promotion into `kRegressionSpecs` under G2, and they do not decide open question 5.
 
 | Spec | How to run | Required in the transcript | Forbidden in the transcript |
@@ -474,27 +495,56 @@ The command collision set, the script corpus and any catalog count used by a che
 4. Start the specification (AIF-217) with the as-built grammar: Write D0 and D1 of the brief, plus the keyword collision check against the set generated at the proof SHA.
 5. Propose the catalog status vocabulary and a report-only linter: Both are outside the engine and give early, measurable value.
 
-## Engine changes for owner approval
+## Engine changes and the build scope
 
-None of these may start without the owner's (member.derald) approval. Chartering the program or a lane does not approve any of them.
+Chartering the program or a lane approves no engine change. The owner's
+scope ruling of 2026-12-29, "a but scope in and allow room for all in v2",
+sets the build scope in the last column (see the status above).
 
-| ID | Change | Rationale | Risk | Non-engine alternative |
-| --- | --- | --- | --- | --- |
-| E1 | Register and grade conformance specs | Puts the suite under REGRESSION and grades ERRORSTOP and SCAN_PARITY. | Low. Touches the large `cmd_regression.cpp`. | External Python runner with golden transcripts. |
-| E2 | Normalize contract status and examples in source | One vocabulary and fuller docs. | Low to medium. Status drives publication (`metacollect.cpp:681`). | Mapping table in the harvester. |
-| E3 | Functions, frames, LOCAL, RETURN | Implements D1-D4. Needs a typed call path. | High. Core executor and evaluator change. | External preprocessor that expands calls; no recursion. |
-| E4a | Error probe functions over the existing error state (last error and generation counter) | Implements D5 and build plan M5, which only expose existing state. | Low to medium. Read-only over existing state; fn specs and SYSFUNC must reconcile in the same slice (M5). | Post-run transcript scanning. |
-| E4b | Wider error recording: record failures that are not recorded today. Needs a separate decision by the owner (member.derald) | Not covered by D5 or M5. The probe and STOP_ON_ERROR see only recorded errors. | Medium. It can stop scripts that run today when STOP_ON_ERROR is set; the 2026-12-25 widening in the AIF-036 lane doc did so. | Leave recording as it is and document which failures are recorded. |
-| E5 | Nonzero exit code on a stopped script; script arguments | Lets schedulers and CI trust a run. | Medium. Callers may rely on exit 0, among them the GUI bridges (open question 7). Audit callers first. | Wrapper that scans output; pass values through environment or files. |
-| E6 | One execution path for all script readers | Removes differences between `--script`, DOTSCRIPT, TEST and init. Depends on open question 8 (brief Q3). | High. Shared reader behavior. | Document the differences and lint for them. |
-| E7 | Lift the nesting limits | Allows real composition (M4). | Medium. Runaway recursion without a cap. | External bundler that inlines subscripts. |
-| E8 | Real bodies for DEFFN and DEFCMD, preferably opt-in | Makes the student surface teachable (M6, OI-030). | Medium. Permission gate question. Applying it to the legacy syntax would turn printed text into executed commands and break DEF_FAMILY. M1 settles the legacy syntax before M6 (see Baseline and proof rules). | Leave as is and document the limit. |
-| E9 | General loop, multi-way branch, early exit, FOR EACH | Completes control flow. Depends on open questions 9 (brief Q4) and 8 (brief Q3). | Medium. Keyword collisions; C3 and C4 apply. | None practical beyond nested IF. |
-| E10 | Array functions and agreed core functions | Finishes AIF-038 M1b-3 and fills library gaps. | Low to medium. Catalog and evaluator parity. | Write helpers in DotScript once E3 exists. |
-| E11 | Module import with load-once | Reusable libraries. | Medium. Path and shadowing rules. | External bundler. |
-| E12 | Restricted execution profile for scripts | Safer running of others' scripts. | Medium. Easy to leave holes. | OS-level sandbox and disposable data copies. |
-| E13 | Debugger hooks: step, breakpoint, inspect | Interactive debugging. | Medium. Hooks in the hot path. | Richer offline analysis of TRACE output. |
-| E14 | Language version marker and deprecation warnings | Enforces the compatibility policy. | Low to medium. | Linter-only checks against a header comment. |
+| ID | Change | Rationale | Risk | Non-engine alternative | Build scope |
+| --- | --- | --- | --- | --- | --- |
+| E1 | Register and grade conformance specs | Puts the suite under REGRESSION and grades ERRORSTOP and SCAN_PARITY. | Low. Touches the large `cmd_regression.cpp`. | External Python runner with golden transcripts. | planned v2, room reserved in 1.0 |
+| E2 | Normalize contract status and examples in source | One vocabulary and fuller docs. | Low to medium. Status drives publication (`metacollect.cpp:681`). | Mapping table in the harvester. | planned v2, room reserved in 1.0 |
+| E3 | Functions, frames, LOCAL, RETURN | Implements D1-D4. Needs a typed call path. | High. Core executor and evaluator change. | External preprocessor that expands calls; no recursion. | approved for build after M1 |
+| E4a | Error probe functions over the existing error state (last error and generation counter) | Implements D5 and build plan M5, which only expose existing state. | Low to medium. Read-only over existing state; fn specs and SYSFUNC must reconcile in the same slice (M5). | Post-run transcript scanning. | approved for build after M1 |
+| E4b | Wider error recording: record failures that are not recorded today. Needs a separate decision by the owner (member.derald) | Not covered by D5 or M5. The probe and STOP_ON_ERROR see only recorded errors. | Medium. It can stop scripts that run today when STOP_ON_ERROR is set; the 2026-12-25 widening in the AIF-036 lane doc did so. | Leave recording as it is and document which failures are recorded. | planned v2, room reserved in 1.0 |
+| E5 | Nonzero exit code on a stopped script; script arguments | Lets schedulers and CI trust a run. | Medium. Callers may rely on exit 0, among them the GUI bridges (open question 7). Audit callers first. | Wrapper that scans output; pass values through environment or files. | planned v2, room reserved in 1.0 |
+| E6 | One execution path for all script readers | Removes differences between `--script`, DOTSCRIPT, TEST and init. Depends on open question 8 (brief Q3). | High. Shared reader behavior. | Document the differences and lint for them. | planned v2, room reserved in 1.0 |
+| E7 | Lift the nesting limits | Allows real composition (M4). | Medium. Runaway recursion without a cap. | External bundler that inlines subscripts. | approved for build after M1 |
+| E8 | Real bodies for DEFFN and DEFCMD, preferably opt-in | Makes the student surface teachable (M6, OI-030). | Medium. Permission gate question. Applying it to the legacy syntax would turn printed text into executed commands and break DEF_FAMILY. M1 settles the legacy syntax before M6 (see Baseline and proof rules). | Leave as is and document the limit. | approved for build after M1 |
+| E9 | General loop, multi-way branch, early exit, FOR EACH | Completes control flow. Depends on open questions 9 (brief Q4) and 8 (brief Q3). | Medium. Keyword collisions; C3 and C4 apply. | None practical beyond nested IF. | planned v2, room reserved in 1.0 |
+| E10 | Array functions and agreed core functions | Finishes AIF-038 M1b-3 and fills library gaps. | Low to medium. Catalog and evaluator parity. | Write helpers in DotScript once E3 exists. | planned v2, room reserved in 1.0 |
+| E11 | Module import with load-once | Reusable libraries. | Medium. Path and shadowing rules. | External bundler. | planned v2, room reserved in 1.0 |
+| E12 | Restricted execution profile for scripts | Safer running of others' scripts. | Medium. Easy to leave holes. | OS-level sandbox and disposable data copies. | planned v2, room reserved in 1.0 |
+| E13 | Debugger hooks: step, breakpoint, inspect | Interactive debugging. | Medium. Hooks in the hot path. | Richer offline analysis of TRACE output. | planned v2, room reserved in 1.0 |
+| E14 | Language version marker and deprecation warnings | Enforces the compatibility policy. | Low to medium. | Linter-only checks against a header comment. | planned v2, room reserved in 1.0 |
+
+### v2 room
+
+Added in v1.7 from the owner's scope ruling of 2026-12-29 PT, "a but scope
+in and allow room for all in v2". E4b and every other item of E1-E14 outside
+E3, E7, E8 and E4a are planned v2 items. They are not built in 1.0. The 1.0
+design must leave room for each, so v2 needs no rework. Each reservation
+below follows what the item is in the table above. None of them designs the
+v2 item or decides an open question.
+
+| Planned v2 item | What 1.0 must keep open |
+| --- | --- |
+| E1 Register and grade conformance specs | Conformance cases keep stable ids and verdicts that can later be registered in `kRegressionSpecs`. The interim transcript checks stay interim and add no second grading vocabulary. Open question 5 stays open |
+| E2 Normalize contract status and examples in source | Contracts and catalog rows written in 1.0, including the M7 docs of AIF-218 and AIF-219, use the existing status axes and add no parallel status vocabulary, so one normalization can cover them later |
+| E4b Wider error recording | E4a only reads the existing error state. 1.0 does not define "recorded error" as exactly today's set, does not widen recording, and keeps every new error id (`FUNC_*` and the probe's) in the existing message catalog, so recording more failures later changes no probe, id or STOP_ON_ERROR contract |
+| E5 Nonzero exit code on a stopped script; script arguments | 1.0 gives exit codes no new meaning and adds no script-argument syntax. Nothing in 1.0 may rely on a stopped `--script` run exiting 0. Open question 7 stays open |
+| E6 One execution path for all script readers | Function capture and calls behave the same in every reader that captures bodies, and a reader that cannot capture refuses the definition (functions spec F37), so unifying the readers later changes no function semantics. Open question 8 stays open |
+| E9 General loop, multi-way branch, early exit, FOR EACH | No break, continue, case or FOR EACH keyword is introduced, and EXIT, LOOP, DO, CASE and CONTINUE keep their meanings (C3). The frame model keeps a loop able to run inside a function body: loops in bodies are refused only until M4 (FQ7, ruled), and early exit from a body stays possible through RETURN. Open question 9 stays open |
+| E10 Array functions and agreed core functions | A user function cannot redefine a built-in (`FUNC_REDEFINE_BUILTIN`), and user names stay out of the command namespace (F10), so later built-in functions and commands can be added without clashing with 1.0 scripts |
+| E11 Module import with load-once | No import or module keyword is used. The one user-function namespace (F39) and session lifetime with replacement (F29, ruled) are stated so that a later load-once rule can be added on top. `PROCEDURE` and `ENDPROC` stay unused |
+| E12 Restricted execution profile for scripts | Body lines and calls run through the existing dispatcher and evaluator path, and 1.0 adds no way to run a command that skips the command checks, so a later profile can restrict functions without a new execution path |
+| E13 Debugger hooks: step, breakpoint, inspect | Each frame keeps the function, its locals and parameters, its return value and its call site (F32), and definitions keep their source file and line (F36), so step, breakpoint and inspect can use them later |
+| E14 Language version marker and deprecation warnings | 1.0 uses no version-marker syntax and makes no breaking change to existing scripts, so a later marker has nothing to undo. The legacy DEF forms keep today's behavior (FQ1, ruled) |
+
+The functions spec records the reservations that touch functions in its
+"Room for v2" section, including the `PROCEDURE`/`ENDPROC` twin, which is
+not an E item.
 
 ## Risks
 
@@ -512,8 +562,8 @@ The question of where this work lives was settled on 2026-12-29 (see Program hom
 The question of whether the function and error work may start before the
 paradigm ruling and the full spec was dropped on 2026-12-29: the AIF-109 build
 plan and its 2026-08-12 rulings already set that order (M0, then the M1
-functions spec, then code), and the only remaining gate is the owner's word to
-build, stated above. Questions that D1-D5 settle are not open.
+functions spec, then code), and the owner has since said "build" (see the
+status above). Questions that D1-D5 settle are not open.
 
 Every question below is the owner's to decide. "Brief" means
 `docs/maintenance/lanes/dotscript_language/DOTSCRIPT_LANGUAGE_DESIGN_BRIEF_V1.md`,
@@ -542,3 +592,5 @@ and 9 were appended so that 1-7 keep the numbers used in review.
 | 2026-12-29 | v1.3 | Coordinator ruling (board.worklog #1830/#1836/#1838), confirmed by the owner: AIF-218 and AIF-219 point at AIF-109 and follow its build plan (M0-M8) and 2026-08-12 rulings; added Relation to AIF-109; the M1 functions spec stays separate under AIF-218; dropped the open question on starting before the paradigm ruling (the build plan settles it) and narrowed the external-runner question to AIF-217; planning stage only, under peer review, no engine source until the owner says to build. |
 | 2026-12-29 | v1.4 | Coordinator peer review (board.worklog #1845/#1852): E4 split into E4a (probe over existing error state, D5/M5) and E4b (wider error recording, separate owner decision); each AIF-218 and AIF-219 slice carries its own M7 docs (proposed); AIF-219's M5 waits on AIF-218 completing M3; brief Q3 and Q4 added as open questions 8 and 9; brief sec. 6 recommendations cited on questions 2 and 3; peer views recorded on questions 5 and 7. No owner decision is made here. |
 | 2026-12-29 | v1.5 | Codex peer review (board.worklog #1877-#1883): added Baseline and proof rules, with interim transcript checks for ERRORSTOP and SCAN_PARITY and ungraded never green; M1 settles legacy DEF syntax before M6, opt-in bodies preferred and both legacy DEF_FAMILY proofs kept (E8 risk); effects graded per entry point with data readback; Codex peer view on question 7; fixed counts in the plan replaced by counts generated at the proof SHA, and the moved counts noted. No owner decision is made here. |
+| 2026-12-29 | v1.6 | Status changed from review-needed to approved by the owner 2026-12-29 ("plan is approved, continue"). Plan approval does not approve engine items E1-E14, each of which still needs its own owner approval, and does not start building. The owner then said "build" 2026-12-29; code starts after M1 per build plan order; which engine items (E1-E14) that covers is being confirmed with the owner. AIF-218 M0 findings and M1 draft recorded in `docs/maintenance/DOTSCRIPT_FUNCTIONS_SPEC_V1.md`. |
+| 2026-12-29 | v1.7 | Owner scope ruling, 2026-12-29 about 1:59 PM PT: "a but scope in and allow room for all in v2". "build" covers E3, E7 and E8 (AIF-218) and E4a (AIF-219), approved for build after M1; E4b and every other item of E1-E14 are planned v2, room reserved in 1.0. Added the v2 room subsection. Owner rulings on the M1 functions spec, 2026-12-29 about 2:01 PM PT, answering "a" (all recommended): FQ1-FQ7 ruled as recommended and both spec-decided items accepted; the spec is owner-approved pending peer review. The 9 program open questions stay open. |

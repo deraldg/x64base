@@ -392,3 +392,29 @@ sitting and do not block this lane.
 
 *Prior art wins again: the sharpest constraint on a feature nobody has
 started was written six days earlier, in a document about something else.*
+
+---
+
+## Addendum 2026-12-29 -- M0 re-measurement under AIF-218
+
+Added by member.ai.grok.xai because M0 of
+`docs/maintenance/DOTSCRIPT_BUILD_PLAN_V1.md` asks that this note be
+corrected when a measurement differs. Read from source at development
+`b5e3914b87`; nothing was run. The text above is left as written on
+2026-08-12, and the rulings in section 6 are unchanged. Full findings:
+`docs/maintenance/DOTSCRIPT_FUNCTIONS_SPEC_V1.md` sec. 13.
+
+The four measurements M0 names all hold. These details have moved or need
+qualifying:
+
+| Section | As written | At b5e3914b87 |
+| --- | --- | --- |
+| 1b | Bare `CASE` is collision-free | `CASE` is the education case-study command (`src/cli/shell_commands.cpp:637`). `CONTINUE` is also taken (`:385`) |
+| 1 | One guard, `g_dotscript_depth >= 2` | Still there (`src/cli/cmd_dotscript.cpp:533`). A second guard and a self-call refusal are at `src/cli/shell_api.cpp:334-342` |
+| 2 | DEFFN refuses to shadow a builtin | Only names in the three static tables and host functions (`src/cli/expr/fn_custom.cpp:114-134`). Cursor and NULL functions are not covered (`src/cli/expr/function_signature.cpp:298`) |
+| 2 | DEFFN resolves in `?` / CALC / WHERE | Also in FOR predicates (`src/cli/expr/eval.cpp:310`). Arguments and results are strings (`include/cli/expr/fn_custom.hpp:34`) |
+| 5c | Buffer-and-replay "implemented five times over" | Four times: SCAN, LOOP, WHILE, UNTIL. IF is a suppression stack (`src/cli/shell_control_utils.hpp:25`) |
+| 5c | The begin command switches the shell into buffering | Capture is done by each reader (`src/cli/cmd_dotscript.cpp:612-647`). DOTSCRIPT gained it on 2026-09-01. The loop executor itself does not capture (`src/cli/shell.cpp:433-436`) |
+| 5c | LOOP "hard default max iterations: 1000" | 10000, in `kDefaultMaxLoopIterations` (`src/cli/cmd_loop.cpp:143`). When this note was written the header said 1000 and the code said 100000000 (`:22-25`). D4's cap of 1000 is a ruling and stands |
+| 5c | WHILE and UNTIL are 263 lines each | 288 lines each |
+| 5c | The shared ceiling | Only SCAN has an explicit guard (`src/cli/cmd_scan.cpp:537`). LOOP, WHILE and UNTIL have one shared buffer each and no guard (`src/cli/cmd_loop.cpp:333`) |
