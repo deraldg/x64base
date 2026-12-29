@@ -43,6 +43,8 @@ try {
     Check 'Jan 2: Dec 25 is kept, cut-off runs take no place' (Names $gone) '20261218 20261219 20261221 20261222 20261223 20261226'
     $gone = Select-PrunableRuns $runs 7 4 ([datetime]'2027-01-06T21:30:00')
     Check 'cut-off runs go once they are a week old' (Names $gone) '20261218 20261219 20261221 20261222 20261223 20261226 20261227'
+    $gone = Select-PrunableRuns $runs 3 0 ([datetime]'2027-01-02T21:30:00')
+    Check 'the E: card keeps the newest three whole runs' (Names ($runs | Where-Object { $gone.Name -notcontains $_.Name })) '20261231 20270101 20270102'
     $only = @($runs | Where-Object { -not $_.Complete })
     Check 'cut-off runs stay when there is no whole run' (Names (Select-PrunableRuns $only 7 4 ([datetime]'2027-03-01'))) ''
 
