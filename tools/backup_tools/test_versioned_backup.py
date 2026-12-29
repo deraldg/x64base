@@ -47,6 +47,8 @@ class Versioned(unittest.TestCase):
             cls.put(f"many/T{i}.dbf", str(i))
         cls.put("lmdb/data.mdb", "made again")
         cls.put("m365/token.json", "secret")
+        cls.put("x64base/lti/tool_private.pem", "secret")
+        cls.put("x64base/lti/flask_secret", "secret")
         cls.put("tmp/run.log", "log")
         cls.c = {"store": str(cls.b / "store"), "copies": [str(cls.b / "copy1"), str(cls.b / "copy2")],
                  "offline": str(cls.b / "stick"), "folders": [str(cls.b / "live")], "watched": [str(cls.data)],
@@ -94,7 +96,7 @@ class Versioned(unittest.TestCase):
         listing = vb.restic(self.c["store"], "ls", "latest").stdout
         self.assertIn("many/T0.dbf", listing)
         self.assertIn("tmp/run.log", listing)
-        for never in ("token.json", "data.mdb"):
+        for never in ("token.json", "tool_private.pem", "flask_secret", "data.mdb"):
             self.assertNotIn(never, listing)
 
     def test_never_over_live_files(self):
