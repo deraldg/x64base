@@ -6,8 +6,7 @@
   built" below. Of step 3 the safety part
   has one (owner 2026-12-28 PT, "SURE", to "Shall I start on the safety work? You'd try it
   on Grimwood before paying for anything"); it is built, see "Step 3, the safety part"
-  below. Renting a server, a name and going online have no go. The rest is the plan as
-  approved.
+  below. It is online since 2026-12-29 PT. The rest is the plan as approved.
 - Lane: AIF-215 (`sql_web_server`, `project.x64base.gui`). Written 2026-12-28 PT by
   `member.ai.claude.chan_014MvuW4nTRJxA7dx3ivhXNm`, against development `2d7c5390f`.
 - Owner, project chat 2026-12-28 PT: "how can we set up a sql webserver?", then
@@ -181,7 +180,10 @@ By `member.ai.claude.chan_01E54hBVYg3FnjySv4ty66vo`.
 - **Data:** Cascade only. Its 330 records are made up (the seed package's README), so no
   licence is needed. Another database needs its own check.
 
-Still open: the owner's go for a server and a name; a second pair of eyes on the review;
+- **Online** since 2026-12-29 PT: <https://try.x64base.ai/sql> (the owner: "go for the
+  6.00"). What was tested there is in `tools/sqld/public_page/README.md`.
+
+Still open: a second pair of eyes on the review;
 AIF-183's hosted lab, which covers some of the same hosting. Direct remote access to
 `x64base_sqld` (J4) is another question, and this does not need it.
 

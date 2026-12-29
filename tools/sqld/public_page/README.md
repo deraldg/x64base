@@ -1,7 +1,8 @@
 # A public SQL page on its own small server
 
-Status: experimental, AIF-215 step 3, the safety part (owner's go 2026-12-28 PT). Nothing
-is rented, bought or online. This folder is what would be put on a server.
+Status: experimental, AIF-215 step 3. Online since 2026-12-29 PT at
+<https://try.x64base.ai/sql>, on a rented server with 1 GB of memory (DigitalOcean, $6 a
+month; the owner's go the same day). This folder is what is on it.
 
     browser --HTTPS--> Caddy --> the page (gui/web) --> bindings/js --> x64base_sqld --> Cascade's tables
                        :443      127.0.0.1:3020                         127.0.0.1:8766
@@ -34,8 +35,9 @@ One address can be a whole class or office. Sixty a minute is then shared.
 
 ## Set up
 
-1. A computer with Ubuntu 24.04 that does nothing else, 1 GB of memory, ports 22, 80 and
-   443 open and no others. A name that points at it.
+1. A computer with Ubuntu 24.04 that does nothing else and has 1 GB of memory. A name that
+   points at it (an A record with its address), added first: Caddy needs it to get the
+   certificate.
 2. On Ubuntu 24.04 (WSL is fine), in the clone, make the bundle:
 
        cmake --build <build folder> --target x64base_sqld sqld_new_login
@@ -48,7 +50,15 @@ One address can be a whole class or office. Sixty a minute is then shared.
        sudo ./setup.sh try.example.org
 
 `setup.sh` makes a new list of members with one login that may only read. It never needs
-Grimwood's list or tokens: don't copy them.
+Grimwood's list or tokens: don't copy them. It also turns the firewall on: only SSH, 80
+and 443 stay open.
+
+Then bring Ubuntu up to date, which `setup.sh` leaves to you because it needs a restart:
+
+       sudo apt-get -y upgrade --with-new-pkgs && sudo reboot
+
+`--with-new-pkgs` is for the kernel, which is held back without it. After that Ubuntu
+installs its security updates by itself, but a new kernel still waits for a restart.
 
 - **Update:** a new bundle and `setup.sh` again. The login stays; the last programs are kept
   in `/opt/x64base.old`.
@@ -74,6 +84,19 @@ the page through Caddy with a certificate Caddy made for itself. A count, a refu
 DELETE, a query past its memory and one past its time each gave the right answer, and the
 next query worked. Neither service's user could change a table or read the other's files.
 
-Not tested: a real server, a public certificate, a flood of traffic, more than a few
-visitors at once. Nobody from outside has tried to break in. The owner decides whether,
-where and when it goes online.
+2026-12-29 PT, on the real server, from outside over HTTPS with its public certificate:
+DELETE, UPDATE, INSERT, DROP and CREATE refused; table names with a path refused; a query
+past its time stopped after 5 seconds and one past its memory at once, and the next one
+worked; of 5 slow queries at once from one address 2 ran and 3 were told to wait; of 90
+quick ones 64 ran before it said to slow down; a query without the page's own origin, or
+from another site, refused; `/api/sql` not there. In one run of 80 queries 6 failed with no
+answer or a 502, while Ubuntu's updates were restarting the services on the server; the 85
+sent afterwards were all answered.
+
+A visitor is counted by address. One whose provider changes the address from request to
+request (a cloud service does) gets round the limits for one visitor, not the ones for
+everybody.
+
+Not tested: a flood of traffic, more than a few visitors at once. Nobody from outside has
+tried to break in. On that server `apt-get update` and the firewall were typed by hand;
+`setup.sh` has done both only since then.

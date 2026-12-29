@@ -22,7 +22,10 @@ cd "$(dirname "$0")"
 [[ ! -d /etc/caddy || ! -s /etc/caddy/Caddyfile || -d /etc/x64base ]] || { echo "This computer already serves a web site with Caddy. Use one that does nothing else." >&2; exit 1; }
 mkdir -p /etc/x64base
 
-DEBIAN_FRONTEND=noninteractive apt-get install -y -q caddy liblmdb0 libsodium23 logrotate unattended-upgrades
+# A new server has no package lists yet, and may be installing its own updates: wait for it.
+apt=(env DEBIAN_FRONTEND=noninteractive apt-get -q -o DPkg::Lock::Timeout=300)
+"${apt[@]}" update
+"${apt[@]}" install -y caddy liblmdb0 libsodium23 logrotate ufw unattended-upgrades
 
 # Two users that nobody can log in as. The page cannot read the SQL server's files, and
 # neither can change a program, a table or its own settings.
@@ -64,4 +67,10 @@ systemctl daemon-reload
 systemctl enable x64base-sqld x64base-page caddy
 systemctl restart x64base-sqld x64base-page
 systemctl reload-or-restart caddy
+
+# Only SSH and the web page can be reached from outside. SSH first, on the port it really
+# uses, so that turning the firewall on cannot lock its owner out.
+ssh_ports="$(sshd -T 2>/dev/null | awk '$1 == "port" { print $2 }')"
+for p in ${ssh_ports:-22} 80 443; do ufw allow "$p/tcp"; done
+ufw --force enable
 echo "Set up from commit $(cat COMMIT). Open https://$name/sql once the name points at this computer."
