@@ -1,8 +1,9 @@
 # DotScript 1.0 Release Program V1
 
-Status: review-needed. The program home and the first three lane claims were
-approved by the owner on 2026-12-29 PT; the phases, targets, gates and engine
-changes below are proposals.
+Status: planning stage only, under peer review (review-needed). No engine
+source is written for any lane here until the owner says to build. The program
+home and the first three lane claims were approved by the owner on 2026-12-29
+PT; the phases, targets, gates and engine changes below are proposals.
 Owner: `member.derald`. Planned by `member.ai.grok.xai`.
 Project: `project.x64base.dotscript`. Lifecycle: SDLC.
 Lanes claimed: AIF-217, AIF-218, AIF-219 (run `AIFGEN-20261229-dotscript10`).
@@ -29,7 +30,8 @@ Written 2026-12-29 PT, against development `7ed0aedab`; the survey was made at
   it. Numbers come only from `AIFgen.ps1` /
   `tools/coordination/session_coordinator.py claim-aif`.
 - **AIF-109.** AIF-109 (dotscript-product-gaps) stays the product-gap list
-  that feeds those lanes. It is not the home of the program.
+  that feeds those lanes. It is not the home of the program. How AIF-217,
+  AIF-218 and AIF-219 relate to it is set out under Relation to AIF-109.
 - **R133.** R133 (`docs/ai-friendly/R_RULING_REGISTER_V1.md`) grandfathers a
   subset of an existing lane into that lane's number. These lanes are opened
   by the owner's explicit ruling of 2026-12-29 that each piece has its own AIF
@@ -41,6 +43,32 @@ Written 2026-12-29 PT, against development `7ed0aedab`; the survey was made at
   `docs/maintenance/DOTSCRIPT_BUILD_PLAN_V1.md` sec. 2 stand. Where this document and a
   cited authority disagree, the cited authority wins.
 
+## Relation to AIF-109
+
+AIF-109 already covers functions and procedures and error handling. It has a
+build plan, `docs/maintenance/DOTSCRIPT_BUILD_PLAN_V1.md` (milestones M0-M8),
+and the owner rulings of 2026-08-12 (D1-D5 in its sec. 2; resolved in
+`docs/maintenance/DOTSCRIPT_FUNCTION_SURFACE_PRIOR_ART_V1.md` sec. 6). This
+program reopens none of it.
+
+- **AIF-218** points at AIF-109. It is the numbered home of the
+  `functions_procedures` lane opened under AIF-109 on 2026-08-12, and it
+  follows the AIF-109 build plan as written: M0 (re-measure and charter), M1
+  (the separate normative `DOTSCRIPT_FUNCTIONS_SPEC_V1.md`), M2-M4 and M6,
+  under rulings D1-D4 and constraints C1-C6.
+- **AIF-219** points at AIF-109. It is the numbered home of the
+  `error_handling` lane opened under AIF-109 on 2026-08-12, and it follows the
+  build plan's M5 (error probe) under ruling D5. TRY/CATCH stays deferred per
+  D5 and the M8 ledger.
+- **AIF-217** is the one new piece: the DotScript 1.0 language specification
+  and conformance suite. It cites the M1 functions spec written under AIF-218
+  and the D1-D5 rulings; it does not replace or reword them.
+- **AIF-109** stays the product-gap umbrella that feeds these lanes. Where
+  this document and the build plan or the rulings disagree, the build plan and
+  the rulings win.
+- **Stage.** All three lanes are at the planning stage only, under peer
+  review. No engine source is written until the owner says to build.
+
 ## Lanes
 
 ### Chartered lanes
@@ -48,8 +76,8 @@ Written 2026-12-29 PT, against development `7ed0aedab`; the survey was made at
 | AIF | Claim slug | Registry lane | Scope | Phase | Engine items (not approved) |
 | --- | --- | --- | --- | --- | --- |
 | AIF-217 | `dotscript-1-0-spec` | `language_spec` (new) | The DotScript 1.0 language specification and conformance suite | 1 | E1 |
-| AIF-218 | `dotscript-functions-procedures` | `functions_procedures` | Functions and procedures under D1-D4: call frames, parameters, LOCAL, RETURN (build plan M1-M4, M6) | 3 | E3, E7, E8 |
-| AIF-219 | `dotscript-error-handling` | `error_handling` | Error handling under D5: error state a script can read, keeping STOP_ON_ERROR (build plan M5). Structured ON ERROR / TRY stays in scope but deferred | 3 | E4 |
+| AIF-218 | `dotscript-functions-procedures` | `functions_procedures` | Points at AIF-109. Functions and procedures under D1-D4: call frames, parameters, LOCAL, RETURN (AIF-109 build plan M0-M4, M6) | 3 | E3, E7, E8 |
+| AIF-219 | `dotscript-error-handling` | `error_handling` | Points at AIF-109. Error handling under D5: error state a script can read, keeping STOP_ON_ERROR (AIF-109 build plan M5). Structured ON ERROR / TRY stays deferred per D5 | 3 | E4 |
 
 Claims: `coordination/aif/AIF-217.claim`, `coordination/aif/AIF-218.claim`,
 `coordination/aif/AIF-219.claim`.
@@ -58,8 +86,9 @@ Claims: `coordination/aif/AIF-217.claim`, `coordination/aif/AIF-218.claim`,
   under the AIF-109 umbrella. AIF-218 and AIF-219 are now their numbered homes.
 - D5 defers TRY/CATCH. The build plan's M8 ledger allows it only if the M5
   probe pattern is shown insufficient. Chartering AIF-219 does not lift that.
-- The function spec (build plan M1) is folded into the language spec, so
-  AIF-217 and AIF-218 share that boundary.
+- The functions spec (build plan M1, `DOTSCRIPT_FUNCTIONS_SPEC_V1.md`) is
+  written under AIF-218 as the build plan says. AIF-217's language spec cites
+  it rather than absorbing it.
 - The design brief (`docs/maintenance/lanes/dotscript_language/DOTSCRIPT_LANGUAGE_DESIGN_BRIEF_V1.md`)
   expected a claim when the owner chartered the design. AIF-217 is that claim.
   The brief itself is still a draft, and who designs and who builds is open
@@ -250,7 +279,9 @@ Goal: Settle direction and fix the record before any design or code.
 Outside the engine:
 
 - Record the 1.0 release program in `labtalk/registries/projects.yaml` and charter the first per-piece AIF lanes (AIF-217, AIF-218, AIF-219). Done in the change that adds this document, subject to owner review.
-- Owner answers on the paradigm RFC and design brief Q1-Q6.
+- Owner answers on the paradigm RFC and design brief Q1-Q6. These bear on
+  AIF-217. AIF-218 and AIF-219 follow the AIF-109 build plan and rulings and
+  do not wait on them.
 - Correct the stale status text in the AIF-109 row, OI-030, the readiness seed, AI_README and lane headers.
 - Ground-truth report (brief D0, build plan M0) with runtime transcripts and a build stamp.
 - Classify the 781-script corpus and record a baseline run of the DotScript regressions.
@@ -259,7 +290,7 @@ Outside the engine:
 - Entry: Owner accepts this plan.
 - Exit: Decisions recorded; every drift row in this report closed or assigned.
 - Gate: 0 open contradictions between the intake row and the rulings; baseline transcripts committed.
-- Risk: Waiting on the paradigm decision stalls everything. Record cleanup and baseline work can proceed meanwhile.
+- Risk: Waiting on the paradigm decision stalls AIF-217. Record cleanup, baseline work and the build plan's M0 and M1 can proceed meanwhile.
 
 ### Phase 1: Specification and conformance (C2)
 
@@ -268,7 +299,7 @@ Goal: One authority for what DotScript means.
 
 Outside the engine:
 
-- `DOTSCRIPT_LANGUAGE_SPEC_V1.md` through the brief's D1-D13, folding in the M1 function spec.
+- `DOTSCRIPT_LANGUAGE_SPEC_V1.md` through the brief's D1-D13, citing the M1 functions spec written under AIF-218.
 - EBNF for lexical structure, statements and expressions; reserved-word list checked against the 267 registered names.
 - Conformance suite for current behavior: one or more graded cases per spec rule, mapped in a traceability table.
 - Compatibility, deprecation and versioning policy; error-model chapter.
@@ -308,7 +339,7 @@ Outside the engine:
 - Regression scripts and transcripts for each slice.
 
 - Engine: E3 functions and frames, E4 error probe and recording, E5 exit codes and arguments, E6 one execution path, E7 deeper nesting, E8 DEFFN/DEFCMD promotion.
-- Entry: Accepted core spec; per-item owner approval.
+- Entry: The AIF-109 build plan order (M0, then the M1 functions spec, before M2); per-item owner approval; the owner's word to build.
 - Exit: Each approved slice proven and registered.
 - Gate: DOTSCRIPT_FUNC (F_T1-F_T10) and DOTSCRIPT_ERRPROBE green; baseline suite green on the same build; the same conformance cases pass under `--script` and DOTSCRIPT.
 - Risk: Regressions in the shared executor; side effects from functions called inside WHERE or SQLSEL.
@@ -366,7 +397,7 @@ Outside the engine:
 
 ## First 5 moves
 
-1. Charter the 1.0 program and its first lanes: Record the program on project.x64base.dotscript by PR with AIF-217, AIF-218 and AIF-219 (this change), then answer the paradigm RFC and brief Q1-Q6.
+1. Charter the 1.0 program and its first lanes: Record the program on project.x64base.dotscript by PR with AIF-217, AIF-218 and AIF-219 (this change), with AIF-218 and AIF-219 pointing at AIF-109's build plan and rulings, then answer the paradigm RFC and brief Q1-Q6 for AIF-217.
 2. Correct the stale record: Update the AIF-109 status, OI-030, the readiness seed, AI_README:699 and the lane headers.
 3. Record a runtime baseline: Run the DotScript regressions on a stamped build and confirm the doubtful guide examples and the TEST reader.
 4. Start the specification (AIF-217) with the as-built grammar: Write D0 and D1 of the brief, plus the keyword collision check.
@@ -404,15 +435,19 @@ None of these may start without the owner's (member.derald) approval. Chartering
 ## Open questions for the owner
 
 The question of where this work lives was settled on 2026-12-29 (see Program home).
+The question of whether the function and error work may start before the
+paradigm ruling and the full spec was dropped on 2026-12-29: the AIF-109 build
+plan and its 2026-08-12 rulings already set that order (M0, then the M1
+functions spec, then code), and the only remaining gate is the owner's word to
+build, stated above. Questions that D1-D5 settle are not open.
 
-1. May the already-ruled function and error work (D1-D5) start before the paradigm ruling and the full spec?
-2. Who designs and who builds (brief Q5, Q6)?
-3. Is 1.0 limited to a database application language, with general-purpose features only designed?
-4. Must every existing script keep running unchanged?
-5. Which product profile carries DotScript 1.0, and does it get its own version number?
-6. May conformance tests be graded by an external runner instead of `kRegressionSpecs`?
-7. Are an LSP and an interactive debugger wanted, given the x64de ruling against a RAD IDE for now?
-8. Should a stopped `--script` run return a nonzero exit code?
+1. Who designs and who builds (brief Q5, Q6)? For AIF-218 and AIF-219, builds and runs stay maintainer-executed (build plan G4).
+2. Is 1.0 limited to a database application language, with general-purpose features only designed?
+3. Must every existing script keep running unchanged?
+4. Which product profile carries DotScript 1.0, and does it get its own version number?
+5. May the AIF-217 conformance tests be graded by an external runner instead of `kRegressionSpecs`? (AIF-218 and AIF-219 proofs are promoted into `kRegressionSpecs` per build plan G2.)
+6. Are an LSP and an interactive debugger wanted, given the x64de ruling against a RAD IDE for now?
+7. Should a stopped `--script` run return a nonzero exit code?
 
 ## Change log
 
@@ -421,3 +456,4 @@ The question of where this work lives was settled on 2026-12-29 (see Program hom
 | 2026-12-29 | v1 | First proposal by member.ai.grok.xai from development 8f58db0d5. Review-needed. |
 | 2026-12-29 | v1.1 | Derald ruled the home: DotScript 1.0 release program of project.x64base.dotscript, with each piece as its own AIF lane. Lane-home question removed; Phase 0 and first moves updated. |
 | 2026-12-29 | v1.2 | Recorded in the repository as the DotScript 1.0 release program; AIF-217, AIF-218 and AIF-219 claimed. Review-needed. |
+| 2026-12-29 | v1.3 | Coordinator ruling (board.worklog #1830/#1836/#1838), confirmed by the owner: AIF-218 and AIF-219 point at AIF-109 and follow its build plan (M0-M8) and 2026-08-12 rulings; added Relation to AIF-109; the M1 functions spec stays separate under AIF-218; dropped the open question on starting before the paradigm ruling (the build plan settles it) and narrowed the external-runner question to AIF-217; planning stage only, under peer review, no engine source until the owner says to build. |
