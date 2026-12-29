@@ -13,6 +13,7 @@ SYSRAGCHUNK,local_ai,AIF-187,dottalkpp/data/scripts/metadata/SYSRAGCHUNK_LOAD_v1
 SYSCHATLNK,ai_assignment,AI agent assignment link,dottalkpp/data/scripts/ddl/syschatlnk_x64_regression.dts,docs/contracts/AI_AGENT_ASSIGNMENT_LINK_CONTRACT_V1.md,chat to assignment link,
 SYSUSER,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,credentials are Argon2id hashes in CRED; folder gitignored (owner 2026-11-30),
 SYSMEMBER,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,,
+SYSPREF,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/IDENTITY_RBAC_CONTRACT_V1.md,Saved member preferences; made on first use,
 SYSORG,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/PARTNER_AMICUS_STANDING_LANE_V1.md,,
 SYSROLE,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,,
 SYSPERM,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,,

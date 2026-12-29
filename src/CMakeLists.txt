@@ -294,6 +294,7 @@ if (NOT DOTTALK_COMPONENT_EXTERNAL)
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_defcmd.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_deffn.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_user.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cli/user_prefs.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_example.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_image_display.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_sftp.cpp"
