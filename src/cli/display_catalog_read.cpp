@@ -203,7 +203,8 @@ std::string stamp_of(const fs::path& dir)
         if (ec) { out += "-|"; continue; }
         const auto when = fs::last_write_time(p, ec);
         if (ec) return std::string();
-        out += std::to_string(size) + ":" + std::to_string(when.time_since_epoch().count()) + "|";
+        // The cast: on macOS this count is a 128-bit integer, which to_string does not take.
+        out += std::to_string(size) + ":" + std::to_string(static_cast<long long>(when.time_since_epoch().count())) + "|";
     }
     return out;
 }

@@ -26,6 +26,10 @@
 #  ifdef __GLIBC__
 #    include <malloc.h>
 #  endif
+#  ifdef __APPLE__
+#    include <cstdlib>
+#    include <malloc/malloc.h>
+#  endif
 #endif
 
 namespace sqld::memory {
@@ -40,6 +44,12 @@ void out_of_memory_handler() {
     sqlsel::interrupt::cancel();
     throw std::bad_alloc();
 }
+
+#ifdef __APPLE__
+// macOS accepts RLIMIT_DATA and does not hold a process to it, so this program counts
+// what operator new hands out (below). 0: no limit.
+std::atomic<long long> g_in_use{0}, g_limit{0};
+#endif
 
 }  // namespace
 
@@ -71,12 +81,15 @@ bool limit_process(int mb, std::string& error) {
         error = std::string("setrlimit(RLIMIT_DATA) failed: ") + std::strerror(errno);
         return false;
     }
+#elif defined(__APPLE__)
+    (void)error;
+    g_limit.store(static_cast<long long>(mb) * 1024 * 1024, std::memory_order_relaxed);
 #else
     (void)mb;
     error = "memory_mb is not supported on this system";
     return false;
 #endif
-#if defined(_WIN32) || defined(__linux__)
+#if defined(_WIN32) || defined(__linux__) || defined(__APPLE__)
     std::set_new_handler(out_of_memory_handler);
     return true;
 #endif
@@ -92,3 +105,28 @@ void release() {
 }
 
 }  // namespace sqld::memory
+
+#ifdef __APPLE__
+// Replaces operator new and delete for the whole program; the array, nothrow and sized
+// forms come here too. Memory from malloc (LMDB, SQLite) and over-aligned memory is not counted.
+void* operator new(std::size_t size) {
+    using namespace sqld::memory;
+    for (;;) {
+        const long long limit = g_limit.load(std::memory_order_relaxed);
+        if (limit == 0 || g_in_use.load(std::memory_order_relaxed) + static_cast<long long>(size) <= limit) {
+            if (void* p = std::malloc(size ? size : 1)) {
+                g_in_use.fetch_add(static_cast<long long>(::malloc_size(p)), std::memory_order_relaxed);
+                return p;
+            }
+        }
+        const std::new_handler handler = std::get_new_handler();
+        if (!handler) throw std::bad_alloc();
+        handler();
+    }
+}
+void operator delete(void* p) noexcept {
+    if (!p) return;
+    sqld::memory::g_in_use.fetch_sub(static_cast<long long>(::malloc_size(p)), std::memory_order_relaxed);
+    std::free(p);
+}
+#endif

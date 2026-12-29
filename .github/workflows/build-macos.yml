@@ -35,7 +35,8 @@ jobs:
       VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/../vcpkg-bincache,readwrite
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: cache
         with:
           path: |
             ${{ github.workspace }}/../vcpkg-downloads
@@ -61,6 +62,14 @@ jobs:
         run: sw_vers; uname -m; clang++ --version; cmake --version
       - name: Configure
         run: cmake --preset macos-core
+      # Here and not at the end, so a build that fails later keeps it.
+      - uses: actions/cache/save@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ${{ github.workspace }}/../vcpkg-downloads
+            ${{ github.workspace }}/../vcpkg-bincache
+          key: vcpkg2-macos-${{ hashFiles('vcpkg.json') }}
       # Every file that fails, not only the first.
       - name: Build
         run: cmake --build --preset macos-core --parallel -- -k 0
