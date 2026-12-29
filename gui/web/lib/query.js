@@ -38,7 +38,11 @@ export const runQuery = (sql, wanted, signal) => answer(async () => {
       total: more ? null : rows.length, limit, ms: Math.round(performance.now() - start),
     };
   } catch (e) {
-    if (e instanceof ServerError) return { error: PLAINLY[e.state] ?? e.message.trim(), state: e.state };
+    if (e instanceof ServerError) {
+      const unknown = e.state === '42S02' && /'([^']+)'/.exec(e.message);   // "SQLSEL: table 'X' is not open."
+      if (unknown) return { error: `The database has no table ${unknown[1]}. Click a name in the list to put it in the query.`, state: e.state };
+      return { error: PLAINLY[e.state] ?? e.message.trim(), state: e.state };
+    }
     if (!db.connected) return { error: 'The SQL server ended the connection during this query. Run it again, or a smaller one.' };
     throw e;
   }
