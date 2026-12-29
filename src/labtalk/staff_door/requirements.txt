@@ -1,0 +1,5 @@
+# AIF-216 staff door. All MIT/BSD/Apache (free, open source); the same versions as src/labtalk/lti.
+Flask==3.1.3
+requests==2.34.2
+PyJWT==2.15.1
+cryptography==51.0.1
