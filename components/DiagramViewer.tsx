@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /**
  * SANDBOX. One viewer for every diagram on the site. A diagram is shown whole
@@ -15,6 +15,14 @@ export function DiagramViewer() {
   const pane = useRef<HTMLDivElement>(null);
   const [pic, setPic] = useState<{ src: string; alt: string; natural: number } | null>(null);
   const [width, setWidth] = useState(0);
+  const [opened, setOpened] = useState(0);
+
+  // After each open, once this drawing is laid out at its own size: start at the top,
+  // in the middle, which is where these drawings begin.
+  useLayoutEffect(() => {
+    const p = pane.current;
+    if (p && opened) p.scrollTo((p.scrollWidth - p.clientWidth) / 2, 0);
+  }, [opened]);
 
   const fitWidth = () => (pane.current ? pane.current.clientWidth - 32 : 1200);
 
@@ -30,14 +38,8 @@ export function DiagramViewer() {
       setPic({ src: frame.dataset.diagram || img.currentSrc || img.src, alt: img.alt, natural });
       dialog.current?.showModal();
       // Open at the size the drawing was made for, or the window's width if that is wider.
-      requestAnimationFrame(() => {
-        setWidth(Math.max(natural, Math.min(fitWidth(), natural * 1.5)));
-        // Start at the top, in the middle: that is where these drawings begin.
-        requestAnimationFrame(() => {
-          const p = pane.current;
-          if (p) p.scrollTo((p.scrollWidth - p.clientWidth) / 2, 0);
-        });
-      });
+      setWidth(Math.max(natural, Math.min(fitWidth(), natural * 1.5)));
+      setOpened((n) => n + 1);
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);

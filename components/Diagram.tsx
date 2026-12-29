@@ -38,6 +38,11 @@ export function Diagram({ src, alt, breakout = false, fit = false }: { src: stri
         className="mx-auto block h-auto w-full"
         style={{ minWidth: min, maxWidth: max }}
       />
+      {fit ? (
+        <span className="diagram-hint">
+          {d && d.minWidth > 832 ? "Overview. Click to open it large and read it." : "Click to open large."}
+        </span>
+      ) : null}
     </a>
   );
 }
