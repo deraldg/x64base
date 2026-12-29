@@ -60,14 +60,14 @@ function TableCard({ t, anchor = tableAnchor }: { t: CatalogTable; anchor?: (nam
           {t.name}
           {t.kind === "view" ? <span className="ml-2 text-xs font-normal text-orange">view</span> : null}
         </h3>
-        <span className="whitespace-nowrap rounded-full border border-border px-2 py-1 font-mono text-xs text-brand">
+        <span className="sm:whitespace-nowrap rounded-full border border-border px-2 py-1 font-mono text-xs text-brand">
           {t.fields.length} fields
           {typeof t.rows === "number" ? `, ${fmt(t.rows)} rows` : ""}
         </span>
       </div>
       {t.about ? <p className="mt-2 text-sm leading-6 text-muted">{t.about}</p> : null}
       {t.note ? <p className="mt-2 text-sm leading-6 text-muted"><em>{t.note}</em></p> : null}
-      <dl className="mt-3 grid gap-x-4 gap-y-1 font-mono text-[11px] text-muted sm:grid-cols-[auto_1fr]">
+      <dl className="mt-3 grid gap-x-4 gap-y-1 font-mono text-xs text-muted sm:grid-cols-[auto_1fr]">
         {t.primary_key?.length ? (<><dt className="text-fg">primary key</dt><dd>{t.primary_key.join(", ")}</dd></>) : null}
         {t.unique_fields?.length ? (<><dt className="text-fg">unique (rule)</dt><dd>{t.unique_fields.join(", ")}</dd></>) : null}
         {t.where ? (<><dt className="text-fg">lives</dt><dd>{t.where}</dd></>) : null}
@@ -104,7 +104,7 @@ function TableCard({ t, anchor = tableAnchor }: { t: CatalogTable; anchor?: (nam
       )}
       {t.indexes.length ? (
         <div className="mt-4">
-          <h4 className="font-mono text-[11px] uppercase tracking-[0.16em] text-brand">indexes</h4>
+          <h4 className="font-mono text-xs uppercase tracking-[0.16em] text-brand">indexes</h4>
           <ul className="mt-1 space-y-1 font-mono text-xs text-muted">
             {t.indexes.map((i) => (
               <li key={i.name}>
@@ -116,7 +116,7 @@ function TableCard({ t, anchor = tableAnchor }: { t: CatalogTable; anchor?: (nam
       ) : null}
       {t.relations.length ? (
         <div className="mt-4">
-          <h4 className="font-mono text-[11px] uppercase tracking-[0.16em] text-brand">relations</h4>
+          <h4 className="font-mono text-xs uppercase tracking-[0.16em] text-brand">relations</h4>
           <ul className="mt-1 space-y-1 font-mono text-xs text-muted">
             {t.relations.map((r, k) => (
               <li key={k}>
@@ -165,11 +165,11 @@ export default async function SchemaFamilyPage({ params }: { params: Promise<{ f
         {f.engines.length ? (
           <div className="mt-4 flex flex-wrap gap-2">
             {f.engines.map((e) => (
-              <span key={e} className="rounded-full border border-border px-2 py-1 font-mono text-[11px] text-brand">{e}</span>
+              <span key={e} className="rounded-full border border-border px-2 py-1 font-mono text-xs text-brand">{e}</span>
             ))}
           </div>
         ) : null}
-        {f.lives ? <p className="mt-4 font-mono text-[11px] text-muted">lives: {f.lives}</p> : null}
+        {f.lives ? <p className="mt-4 font-mono text-xs text-muted">lives: {f.lives}</p> : null}
         {f.licence ? <p className="mt-2 text-sm leading-6 text-muted"><strong className="text-fg">Licence:</strong> {f.licence}</p> : null}
         {f.credit ? <p className="mt-2 text-sm leading-6 text-muted">{f.credit}</p> : null}
         {f.links.length ? (
@@ -232,11 +232,11 @@ export default async function SchemaFamilyPage({ params }: { params: Promise<{ f
               <p className="font-mono text-xs uppercase tracking-[0.24em] text-brand">x64 copy</p>
               <h2 className="mt-2 text-2xl font-semibold tracking-tight">{c.name}</h2>
               <p className="mt-3 leading-7 text-muted">{c.purpose}</p>
-              {c.lives ? <p className="mt-3 font-mono text-[11px] text-muted">lives: {c.lives}</p> : null}
+              {c.lives ? <p className="mt-3 font-mono text-xs text-muted">lives: {c.lives}</p> : null}
               {c.engines.length ? (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {c.engines.map((e) => (
-                    <span key={e} className="rounded-full border border-border px-2 py-1 font-mono text-[11px] text-brand">{e}</span>
+                    <span key={e} className="rounded-full border border-border px-2 py-1 font-mono text-xs text-brand">{e}</span>
                   ))}
                 </div>
               ) : null}

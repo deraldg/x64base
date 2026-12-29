@@ -332,7 +332,7 @@ export async function draw(name, file, perRow = 4, opt = {}, write = true) {
     const free = spots.find((t) => !hit(t));
     const tx = free ?? spots[0];
     // Nowhere clear: the title keeps a patch of the group's colour, so the words stay whole and the line passes behind.
-    if (free === undefined) titles += `<rect x="${tx - 3}" y="${gb.y + 8}" width="${tw + 6}" height="${th + 2}" fill="#f6f8fa"/>`;
+    if (free === undefined) titles += `<rect x="${tx - 3}" y="${gb.y + 8}" width="${Math.min(textW(gb.lines, 7.4) + 6, gb.w - 12)}" height="${th + 2}" fill="#f6f8fa"/>`;
     gb.lines.forEach((t, i) => { titles += `<text class="g" x="${tx}" y="${gb.y + 18 + i * LH}" dominant-baseline="central">${esc(t)}</text>`; });
   }
   let boxes = "";

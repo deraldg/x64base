@@ -245,7 +245,7 @@ aside.overflow-y-auto::-webkit-scrollbar-thumb { background: rgb(var(--border));
 /* SANDBOX: nothing in a page's text may push the page wider than the window:
    pictures shrink to fit, and a long unbroken link or path wraps. */
 .prose img { max-width: 100%; height: auto; }
-.prose a, .prose code { overflow-wrap: anywhere; }
+.prose a, .prose code { overflow-wrap: break-word; }
 
 /* SANDBOX: a note set off from the text (a blockquote) reads as plain text with a bar beside
    it. The typography default set whole paragraphs in bold italic with quotation marks, which
@@ -272,3 +272,8 @@ aside.overflow-y-auto::-webkit-scrollbar-thumb { background: rgb(var(--border));
   color: rgb(var(--teal));
 }
 .prose details.fold[open] > summary { margin-bottom: 0.75rem; }
+
+.prose details.fold { overflow-x: auto; }
+.prose details.fold > summary .when-open,
+.prose details.fold[open] > summary .when-closed { display: none; }
+.prose details.fold[open] > summary .when-open { display: inline; }

@@ -94,14 +94,14 @@ function FamilyCard({ f }: { f: CatalogFamily }) {
     >
       <div className="flex items-start justify-between gap-3">
         <h4 className="font-semibold text-fg">{f.name}</h4>
-        <span className="whitespace-nowrap rounded-full border border-border px-2 py-1 font-mono text-xs text-brand">
+        <span className="sm:whitespace-nowrap rounded-full border border-border px-2 py-1 font-mono text-xs text-brand">
           {tables} tables{f.measured.views ? ` + ${f.measured.views} views` : ""}
           {typeof f.measured.rows === "number" ? `, ${fmt(f.measured.rows)} rows` : ""}
         </span>
       </div>
       <p className="mt-3 text-sm leading-6 text-muted">{f.purpose}</p>
       {f.engines.length ? (
-        <p className="mt-3 font-mono text-[11px] text-muted">{f.engines.join(" / ")}</p>
+        <p className="mt-3 font-mono text-xs text-muted">{f.engines.join(" / ")}</p>
       ) : null}
       <span className="mt-auto inline-flex items-center gap-1 pt-3 text-xs font-semibold text-brand group-hover:underline">
         Tables, fields, indexes and relations <ArrowRight size={12} aria-hidden="true" />
@@ -300,7 +300,7 @@ export default function SchemasPage() {
           </dl>
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="bg-card/60 font-mono text-[11px] uppercase tracking-[0.12em] text-muted">
+              <thead className="bg-card/60 font-mono text-xs uppercase tracking-[0.12em] text-muted">
                 <tr>
                   <th className="px-3 py-2">Database or catalog</th>
                   <th className="px-3 py-2">Tables</th>
