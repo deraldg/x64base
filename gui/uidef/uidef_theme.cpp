@@ -58,4 +58,11 @@ Theme read(const std::string& path, const std::string& id) {
     return out;
 }
 
+std::vector<std::pair<std::string, std::string>> all(const std::string& path) {
+    std::vector<std::pair<std::string, std::string>> out;
+    for (const auto& r : uidef::rows::read(path, "table of themes", {"theme_id", "title"}).rows)
+        if (!r.at("theme_id").empty()) out.emplace_back(r.at("theme_id"), r.at("title").empty() ? r.at("theme_id") : r.at("title"));
+    return out;
+}
+
 } // namespace uidef::theme

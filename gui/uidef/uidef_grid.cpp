@@ -512,6 +512,13 @@ void paint_row(wxListCtrl* grid, long row) {
     });
 }
 
+void repaint(wxListCtrl* grid) {
+    for (long row = 0; row < grid->GetItemCount(); ++row) {
+        const bool band = g_look.stripe > 0 && row / g_look.stripe % 2;
+        grid->SetItemBackgroundColour(row, band ? band_colour() : grid->GetBackgroundColour());
+    }
+}
+
 bool visible(wxWindow* w) {
     for (; w; w = w->GetParent()) {
         if (!w->IsShown()) return false;

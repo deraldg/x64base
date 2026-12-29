@@ -83,15 +83,10 @@ Settings from(const nlohmann::json& j) {
 
 // Rewrite the whole file: keys this app does not know are kept. Temp file, then
 // replace, so a reader never sees half a file. A failure leaves the old file.
-void save(const Settings& s) {
+void write_object(nlohmann::json j) {
     const fs::path p = file_path();
     if (p.empty()) return;
-    nlohmann::json j = read_object();
     j["version"] = 1;
-    if (s.size > 0) j["font_size"] = s.size;
-    else j.erase("font_size");
-    j["font_family"] = s.family;
-    j["fixed_family"] = s.fixed;
     std::error_code ec;
     fs::create_directories(p.parent_path(), ec);
     const fs::path tmp = p.string() + ".tmp";
@@ -103,6 +98,15 @@ void save(const Settings& s) {
     }
     fs::rename(tmp, p, ec);
     if (ec) fs::remove(tmp, ec);
+}
+
+void save(const Settings& s) {
+    nlohmann::json j = read_object();
+    if (s.size > 0) j["font_size"] = s.size;
+    else j.erase("font_size");
+    j["font_family"] = s.family;
+    j["fixed_family"] = s.fixed;
+    write_object(std::move(j));
 }
 
 Settings g_now;
@@ -295,6 +299,31 @@ void fit_list(wxListBox* list) {
     if (list->GetMinSize().x == w) return;
     list->SetMinSize(wxSize(w, bb.min.y));
     if (wxWindow* top = wxGetTopLevelParent(list)) top->Layout();
+}
+
+Look read_look() {
+    const nlohmann::json j = read_object();
+    const auto text = [&](const char* key) {
+        const auto it = j.find(key);
+        return it != j.end() && it->is_string() ? it->get<std::string>() : std::string();
+    };
+    Look out{text("theme"), text("light"), false};
+    if (out.light != "light" && out.light != "dark") out.light.clear();
+    if (const auto it = j.find("grid_lines"); it != j.end() && it->is_boolean()) out.lines = it->get<bool>();
+    return out;
+}
+
+void keep_look(const Look& look) {
+    nlohmann::json j = read_object();
+    const auto put = [&](const char* key, const std::string& value) {
+        if (value.empty()) j.erase(key);
+        else j[key] = value;
+    };
+    put("theme", look.theme);
+    put("light", look.light);
+    if (look.lines) j["grid_lines"] = true;
+    else j.erase("grid_lines");
+    write_object(std::move(j));
 }
 
 void step(wxFrame* frame, int by) { change(frame, by); }

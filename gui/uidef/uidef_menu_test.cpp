@@ -13,9 +13,12 @@
 #include "uidef_menu.hpp"
 #include "uidef_data.hpp"
 #include "uidef_grid.hpp"
+#include "uidef_look.hpp"
+#include "ui_text_settings.hpp"
 #include "xbase.hpp"
 
 #include <wx/wx.h>
+#include <wx/listctrl.h>
 #include <wx/accel.h>
 #include <wx/modalhook.h>
 #include <wx/notebook.h>
@@ -23,6 +26,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <vector>
@@ -274,6 +279,68 @@ int main(int argc, char** argv) {
         boxes.Unregister();
         frame->Destroy();
         wxTheApp->ProcessPendingEvents();
+    }
+    {
+        // View, Colors (uidef_look.hpp): what a person picks shows at once, in
+        // every window, and is there the next time an app starts.
+        auto* frame = new wxFrame(nullptr, wxID_ANY, "Look");
+        auto* bar = new wxMenuBar;
+        bar->Append(new wxMenu, "&View");
+        frame->SetMenuBar(bar);
+        auto* list = new wxListCtrl(frame, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxLC_SINGLE_SEL);
+        list->AppendColumn("Name");
+        auto* other = new wxFrame(nullptr, wxID_ANY, "Other");
+        auto* box = new wxTextCtrl(other, wxID_ANY);
+        auto* shut = new wxTextCtrl(other, wxID_ANY);
+        const wxColour plain = box->GetBackgroundColour();
+        uidef_text::step(frame, +1);   // a text size, which the choices below must keep
+        std::ifstream before(tmp / "x64base" / "ui" / "text_size.json");
+        const std::string size((std::istreambuf_iterator<char>(before)), {});
+        before.close();
+        uidef::look::start(HOUSE_THEMES_DBF, "GREENBAR");
+        for (int i = 0; i < 6; ++i) { list->InsertItem(i, "row"); uidef::grid::paint_row(list, i); }
+        shut->SetBackgroundColour(uidef::grid::locked_colour());
+        uidef::look::menu(frame);
+        frame->Layout();
+        wxMenu* colors = nullptr;
+        for (auto* item : bar->GetMenu(0)->GetMenuItems()) if (item->GetSubMenu()) colors = item->GetSubMenu();
+        check(colors && colors->FindItem("Green-bar paper (this app's own)") != wxNOT_FOUND && colors->FindItem("FoxPro") != wxNOT_FOUND,
+              "View, Colors lists the themes and says which is the app's own");
+        const auto pick = [&](const char* label) {
+            const int id = colors ? colors->FindItem(label) : wxNOT_FOUND;
+            if (id == wxNOT_FOUND) { check(false, std::string("there is no item ") + label); return; }
+            wxCommandEvent e(wxEVT_MENU, id);
+            e.SetEventObject(frame);
+            frame->GetEventHandler()->ProcessEvent(e);
+        };
+        pick("Light");
+        check(list->GetItemBackgroundColour(3) == wxColour("#e2f6e9") && box->GetBackgroundColour() == wxColour("#ffffff"), "light green-bar paper");
+        pick("FoxPro");
+        pick("Dark");
+        check(list->GetBackgroundColour() == wxColour("#0000aa") && list->GetItemBackgroundColour(1) == wxColour("#1414be") &&
+              list->GetItemBackgroundColour(3) == wxColour("#1414be") && list->GetItemBackgroundColour(4) == wxColour("#0000aa"),
+              "another theme colors the rows of an open list again");
+        check(box->GetBackgroundColour() == wxColour("#0000aa") && shut->GetBackgroundColour() == uidef::grid::locked_colour(),
+              "and the other window, where a box that cannot be typed in still says so");
+        check(!(list->GetWindowStyleFlag() & wxLC_HRULES), "no grid lines at first");
+        pick("Grid lines");
+        check((list->GetWindowStyleFlag() & wxLC_HRULES) && (list->GetWindowStyleFlag() & wxLC_VRULES), "grid lines on");
+        const auto kept = uidef_text::read_look();
+        check(kept.theme == "FOXPRO" && kept.light == "dark" && kept.lines, "the choices are kept");
+        std::ifstream after(tmp / "x64base" / "ui" / "text_size.json");
+        const std::string now((std::istreambuf_iterator<char>(after)), {});
+        const auto at = size.find("\"font_size\"");
+        check(at != std::string::npos && now.find(size.substr(at, 15)) != std::string::npos, "with the text size beside them");
+        uidef::look::start(HOUSE_THEMES_DBF, "GREENBAR");   // the next app
+        check(uidef::grid::paper_colour() == wxColour("#0000aa"), "and the next app starts with them");
+        pick("Grid lines");
+        pick("No theme");
+        check(box->GetBackgroundColour() == plain && shut->GetBackgroundColour() == uidef::grid::locked_colour() &&
+              !(list->GetWindowStyleFlag() & wxLC_HRULES), "no theme: the computer's own colors again");
+        pick("Green-bar paper (this app's own)");
+        check(uidef_text::read_look().theme.empty(), "the app's own theme is no choice of another");
+        frame->Destroy();
+        other->Destroy();
     }
     wxEntryCleanup();
     std::error_code ec;

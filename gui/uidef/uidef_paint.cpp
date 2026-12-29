@@ -25,6 +25,11 @@ namespace {
 struct Colors { wxColour paper, ground, text, button, button_text; };
 Colors g_now;
 bool g_on = false;
+bool g_painted = false;   // some window has a theme's colors: with none they must go again
+bool g_lines = false;
+// The two colors by which a control says what it is, as they were before the
+// last use(): the open windows still have them.
+wxColour g_was_locked, g_was_soft;
 
 bool high_contrast() {
 #ifdef _WIN32
@@ -59,35 +64,65 @@ void add_button(wxWindow* w) {
     w->Bind(wxEVT_DESTROY, [w](wxWindowDestroyEvent& e) { e.Skip(); if (e.GetEventObject() == w) g_buttons.erase(w); });
 }
 
+void lines(wxListCtrl* list) {
+    const long flags = wxLC_HRULES | wxLC_VRULES, now = list->GetWindowStyleFlag();
+    if (((now & flags) == flags) != g_lines) list->SetWindowStyleFlag(g_lines ? now | flags : now & ~flags);
+}
+
+bool locked(const wxWindow* w) {
+    const wxColour c = w->GetBackgroundColour();
+    return c == uidef::grid::locked_colour() || (g_was_locked.IsOk() && c == g_was_locked);
+}
+bool soft(const wxWindow* w) {
+    const wxColour c = w->GetForegroundColour();
+    return c == uidef::grid::soft_colour() || (g_was_soft.IsOk() && c == g_was_soft);
+}
+
+// The system's own colors again.
+void plain_one(wxWindow* w) {
+    const bool entry = dynamic_cast<wxTextEntry*>(w) != nullptr, quiet = dynamic_cast<wxStaticText*>(w) && soft(w);
+    const bool shut = entry && locked(w);
+    both(w, shut ? uidef::grid::locked_colour() : wxNullColour, quiet ? uidef::grid::soft_colour() : wxNullColour);
+}
+
 void paint_one(wxWindow* w) {
     if (dynamic_cast<wxListCtrl*>(w) || dynamic_cast<wxTreeCtrl*>(w) || dynamic_cast<wxListBox*>(w)) {
         both(w, g_now.paper, g_now.text);
     } else if (dynamic_cast<wxTextEntry*>(w) || dynamic_cast<wxChoice*>(w)) {
         // A box that cannot be typed in has its own ground (uidef_record.cpp).
-        both(w, w->GetBackgroundColour() == uidef::grid::locked_colour() ? uidef::grid::locked_colour() : g_now.paper, g_now.text);
+        both(w, locked(w) ? uidef::grid::locked_colour() : g_now.paper, g_now.text);
     } else if (dynamic_cast<wxButton*>(w)) {
         add_button(w);
     } else if (dynamic_cast<wxStaticText*>(w)) {
         // The quieter words, such as a box's help, say so themselves.
-        if (w->GetForegroundColour() != uidef::grid::soft_colour()) w->SetForegroundColour(g_now.text);
+        w->SetForegroundColour(soft(w) ? uidef::grid::soft_colour() : g_now.text);
+        w->SetBackgroundColour(g_now.ground);
     } else {
         both(w, g_now.ground, g_now.text);
     }
 }
 
 void paint_tree(wxWindow* w) {
-    paint_one(w);
-    if (dynamic_cast<wxListCtrl*>(w)) return;   // its own inner windows
+    if (g_on) paint_one(w);
+    else if (g_painted) plain_one(w);
+    if (auto* list = dynamic_cast<wxListCtrl*>(w)) {   // its inner windows are its own
+        lines(list);
+        if (g_on || g_painted) uidef::grid::repaint(list);
+        return;
+    }
     for (wxWindow* c : w->GetChildren())
         if (!c->IsTopLevel()) paint_tree(c);
 }
 
 } // namespace
 
-void use(const uidef::theme::Theme& theme) {
+void use(const uidef::theme::Theme& theme, const std::string& ends, bool lines) {
+    g_was_locked = uidef::grid::locked_colour();
+    g_was_soft = uidef::grid::soft_colour();
+    g_lines = lines;
     g_on = !theme.id.empty() && !high_contrast();
     if (!g_on) { uidef::grid::set_look({}); return; }
-    const char* const end = uidef::grid::dark_desktop() ? "_Dark" : "_Light";
+    const char* const end = ends == "dark" || (ends != "light" && uidef::grid::dark_desktop()) ? "_Dark" : "_Light";
     const auto color = [&](const char* part) { return wxColour(wxString::FromUTF8(theme.colors.at(std::string(part) + end).c_str())); };
     g_now = {color("Paper"), color("Background"), color("Text"), color("Button"), color("Button_Text")};
     // A box that cannot be typed in: the ground of the window with a little of
@@ -105,10 +140,19 @@ void use(const uidef::theme::Theme& theme) {
     uidef::grid::set_look(look);
 }
 
+bool on() { return g_on; }
+
 void apply(wxWindow* top) {
-    if (!g_on || !top) return;
+    if (!top) return;
+    if (g_on) g_painted = true;
     paint_tree(top);
     top->Refresh();
+}
+
+void apply_all() {
+    for (wxWindow* top : wxTopLevelWindows) apply(top);
+    g_painted = g_on;
+    g_was_locked = g_was_soft = wxColour();
 }
 
 } // namespace uidef::paint

@@ -187,3 +187,12 @@ test('a theme that is wrong is said, and only colors reach the page', () => {
   assert.match(problems.join(' '), /Paper_Light must be a color.*Stripe_Rows must be 0, 1, 2 or 3, not "7"/);
   assert.match(readTheme({ columns, rows }, 'PLAID').problems[0], /There is no theme PLAID\. The themes are: GREENBAR, FOXPRO, DBASE, CLIPPER\./);
 });
+
+test('a reader picks a theme, and the app\'s own is used when there is no such one', () => {
+  const columns = [{ name: 'Theme_ID' }, { name: 'Title' }], rows = [['GREENBAR', 'Green-bar paper'], ['FOXPRO', 'FoxPro']];
+  assert.equal(readTheme({ columns, rows }, 'GREENBAR', 'foxpro').id, 'FOXPRO');
+  assert.equal(readTheme({ columns, rows }, 'GREENBAR', 'PLAID').id, 'GREENBAR');
+  const { own, all } = readTheme({ columns, rows }, 'greenbar', 'FOXPRO');
+  assert.deepEqual([own, all], ['GREENBAR', [{ id: 'GREENBAR', title: 'Green-bar paper' }, { id: 'FOXPRO', title: 'FoxPro' }]]);
+  assert.equal(readTheme({ columns, rows }, 'PLAID', '').all.length, 2, 'a wrong name still leaves the choice');
+});

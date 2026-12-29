@@ -73,8 +73,8 @@
 #endif
 #ifdef UIDEF_MENU_TABLE
 #include <wx/msgdlg.h>
+#include "uidef_look.hpp"
 #include "uidef_paint.hpp"
-#include "uidef_theme.hpp"
 #include "uidef_app.hpp"                // the whole app as one row
 #include "uidef_menu.hpp"               // the menu bar read from a table
 #endif
@@ -260,22 +260,19 @@ const uidef::app::App* app(std::string* why) {
 #endif
 
 #ifdef UIDEF_MENU_TABLE
-// The app's colors: the row of HOUSE_Themes that its own row names. The
-// launcher says which copy of the table (UIDEF_THEMES); else the one beside the
+// The app's colors: the row of HOUSE_Themes that its own row names, or the one
+// the person picked (uidef_look.hpp). The launcher says which copy of the table (UIDEF_THEMES); else the one beside the
 // table of apps. A theme that cannot be used leaves the system's colors.
 static void use_theme() {
     static bool done = false;
     if (done) return;
     done = true;
     const auto* row = uidef_host::app(nullptr);
-    if (!row || row->theme.empty()) return;
+    if (!row) return;
     const char* named = std::getenv("UIDEF_THEMES");
     const std::string path = named && *named ? std::string(named)
         : (std::filesystem::path(std::getenv("UIDEF_APPS")).parent_path() / "HOUSE_Themes.dbf").string();
-    const auto theme = uidef::theme::read(path, row->theme);
-    for (const auto& p : theme.problems) std::cout << "uidef_host: " << p << std::endl;
-    std::cout << "uidef_host: " << (theme.id.empty() ? "the system's colors" : "theme " + theme.id + " from " + path) << std::endl;
-    uidef::paint::use(theme);
+    uidef::look::start(path, row->theme);
 }
 #endif
 
@@ -342,6 +339,7 @@ static bool menu_from_table(wxFrame* frame) {
     app.where += server && *server
         ? "Change a row with DotTalk++, then start the app again."
         : "To change it: File, Open table, " + stem + ". Change a row, Commit edits, then start the app again.";
+    app.where += "\n\nThe program adds View, Colors by itself.";
     if (row) app.where += "\n\nThe app itself is a row too: " + row->id + " in\n" + std::getenv("UIDEF_APPS");
     const auto actions = uidef::menu::standard_actions(frame, uidef::data::provider(), app);
     const auto problems = uidef::menu::install(frame, table.rows, actions);
@@ -377,6 +375,7 @@ extern "C" void uidef_host_frame_ready(wxFrame* frame) {
     else if (frame) uidef::form::install_menu(frame, uidef::data::provider());
 #endif
 #ifdef UIDEF_MENU_TABLE
+    uidef::look::menu(frame);
     uidef::paint::apply(frame);
 #endif
     (void)menus;

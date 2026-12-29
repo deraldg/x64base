@@ -101,6 +101,8 @@ wxColour locked_colour();
 wxColour paper_colour();
 wxColour soft_colour();
 void paint_row(wxListCtrl* grid, long row);
+// Every row again, after the colors changed while the list was open.
+void repaint(wxListCtrl* grid);
 
 // Read every remembered grid that is now on screen. from_tab: a tab change,
 // where an edit grid re-reads itself (edit_wire).

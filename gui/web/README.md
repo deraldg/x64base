@@ -48,6 +48,8 @@ browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
 - **Grid lines**, at the top, draws lines around every row and column of every list. Off at
   first; the browser remembers it, as it does the text size.
 - **System default**, **Light** or **Dark**, beside it. System default follows the computer.
+- The list of themes, beside that: any theme of the table, for this browser. It is a cookie,
+  `x64base-web.theme`, because the server draws the page with the colors.
 - The colors are a theme: the row of `HOUSE_Themes` that the app's row names in `Theme`
   (`dottalkpp/data/apps/README.md`, "Themes"). Help, About this menu names it, and any color
   to fix. With no such table the page has the colors in `app/page.css`.

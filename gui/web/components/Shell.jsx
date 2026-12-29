@@ -12,6 +12,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { MenuBar } from './MenuBar.jsx';
 import { TableList } from './TableList.jsx';
+import { THEME_COOKIE } from '../lib/theme.js';
 
 const SIZES = [80, 90, 100, 110, 125, 150, 175, 200];   // percent
 const SIZE_KEY = 'x64base-web.text-size';
@@ -67,6 +68,11 @@ export function Shell({ app, children }) {
   const resize = (to) => { setSize(to); localStorage.setItem(SIZE_KEY, to); };
   const flipGrid = () => { setGrid(!grid); localStorage.setItem(GRID_KEY, grid ? 'off' : 'on'); };
   const pickLight = (to) => { setLight(to); document.documentElement.dataset.light = to; localStorage.setItem(LIGHT_KEY, to); };
+  // The app's own theme is no choice at all, so it goes on following the app's row.
+  const pickTheme = (to) => {
+    document.cookie = `${THEME_COOKIE}=${to === app.theme.own ? '' : encodeURIComponent(to)}; path=/; max-age=${to === app.theme.own ? 0 : 31536000}; samesite=lax`;
+    router.refresh();
+  };
   const copyRow = async () => {
     if (!row.current) return setHint('Click a row first, then copy it.');
     try {
@@ -110,6 +116,12 @@ export function Shell({ app, children }) {
       <header>
         {app.bar.length > 0 && <MenuBar bar={app.bar} run={run} setHint={setHint} />}
         <Link href="/">{app.title}</Link>
+        {app.theme.all.length > 1 && (
+          <select aria-label="Theme" title="The colors of this page, in this browser" value={app.theme.id} onChange={(e) => pickTheme(e.target.value)}>
+            {!app.theme.id && <option value="">Theme</option>}
+            {app.theme.all.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+          </select>
+        )}
         <select aria-label="Light or dark" title="Light or dark; System default follows this computer" value={light} onChange={(e) => pickLight(e.target.value)}>
           <option value="">System default</option>
           <option value="light">Light</option>

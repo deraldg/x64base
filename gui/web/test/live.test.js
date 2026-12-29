@@ -71,6 +71,8 @@ test('the page shows the menu, every designed screen and every Cascade table, an
   assert.ok(limited && !box.includes(limited) && !box.includes(token), 'neither token is in the page');
   assert.match(home.body, /href="\/sql"/);
   assert.match(home.body, /<html[^>]* style="--paper-light:#ffffff;[^"]*--on-mark-dark:#[0-9a-f]{6}"[^>]* data-stripe="3"/, 'the colors are the theme\'s');
+  assert.match((await get(port, '/tables', { cookie: 'x64base-web.theme=FOXPRO' })).body, /<html[^>]* data-stripe="1"/, 'or those of the theme the reader picked');
+  assert.match((await get(port, '/tables', { cookie: 'x64base-web.theme=%3Cb%3E' })).body, /<html[^>]* data-stripe="3"/);
 
   const found = await ask(port, "SELECT Item_ID, SKU FROM CASCADE_Items WHERE SKU = 'PDU-100'");
   assert.deepEqual(found.columns.map((c) => [c.name, c.right]), [['Item_ID', true], ['SKU', false]]);

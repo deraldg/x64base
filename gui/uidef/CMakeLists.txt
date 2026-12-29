@@ -330,7 +330,7 @@ if(UIDEF_BUILD_WORKBENCH)
     uidef_record.cpp       # step 4: typing in a form's boxes
     uidef_menu.cpp uidef_menu_rules.cpp    # GUI app harness step 1: the menu bar read from a table
     uidef_app.cpp uidef_rows.cpp          # step 3: the whole app as one row
-    uidef_theme.cpp uidef_paint.cpp)       # its colors: a row of HOUSE_Themes
+    uidef_theme.cpp uidef_paint.cpp uidef_look.cpp)       # its colors: a row of HOUSE_Themes
   target_compile_definitions(cascade_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1 UIDEF_DEFAULT_FORM=1 UIDEF_MENU_TABLE=1)
   # The app's own version (owner 2026-12-17: "we version it starting alpha", and
   # "yes" to the app having its own). Set here and nowhere else; rendered by
@@ -405,7 +405,7 @@ if(UIDEF_BUILD_WORKBENCH)
     DEPENDS "${_sap_doc}" uidef_screens.py manifest.py
     COMMENT "UIDEF: listing the pseudo-SAP sample app's screens")
   add_executable(sap_app WIN32 "${_sap_cpp}" wx_host.cpp uidef_grid.cpp uidef_data_local.cpp uidef_data_server.cpp
-    ui_text_settings.cpp uidef_form.cpp uidef_record.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_app.cpp uidef_rows.cpp uidef_theme.cpp uidef_paint.cpp)
+    ui_text_settings.cpp uidef_form.cpp uidef_record.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_app.cpp uidef_rows.cpp uidef_theme.cpp uidef_paint.cpp uidef_look.cpp)
   target_compile_definitions(sap_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1 UIDEF_DEFAULT_FORM=1 UIDEF_MENU_TABLE=1)
   target_include_directories(sap_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${DOTTALK_ROOT}/src/gui/wx/res")
   target_link_libraries(sap_app PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
@@ -424,7 +424,7 @@ if(UIDEF_BUILD_WORKBENCH)
   # app is a row of dottalkpp/data/apps/HOUSE_Apps. Its designed screens, if it
   # has any, are read from their table when it starts (step 5).
   add_executable(house_app WIN32 house_app.cpp uidef_work.cpp uidef_work_rules.cpp uidef_screen.cpp uidef_document.cpp wx_host.cpp uidef_grid.cpp uidef_data_local.cpp uidef_data_server.cpp
-    ui_text_settings.cpp uidef_form.cpp uidef_record.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_app.cpp uidef_rows.cpp uidef_theme.cpp uidef_paint.cpp)
+    ui_text_settings.cpp uidef_form.cpp uidef_record.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_app.cpp uidef_rows.cpp uidef_theme.cpp uidef_paint.cpp uidef_look.cpp)
   target_compile_definitions(house_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1 UIDEF_DEFAULT_FORM=1 UIDEF_MENU_TABLE=1 UIDEF_WORK_WINDOW=1)
   target_include_directories(house_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${DOTTALK_ROOT}/src/gui/wx/res")
   target_link_libraries(house_app PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
@@ -493,10 +493,11 @@ if(UIDEF_BUILD_WORKBENCH)
 
   # The menu bar from a table (GUI app harness steps 1 and 2): the shipped Cascade menu
   # table read and built, then a changed row, wrong rows and a missing table.
-  add_executable(uidef_menu_test uidef_menu_test.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_rows.cpp "${_casc_screens}" uidef_form.cpp uidef_record.cpp uidef_grid.cpp ui_text_settings.cpp)
+  add_executable(uidef_menu_test uidef_menu_test.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_rows.cpp "${_casc_screens}" uidef_form.cpp uidef_record.cpp uidef_grid.cpp ui_text_settings.cpp uidef_theme.cpp uidef_paint.cpp uidef_look.cpp)
   target_include_directories(uidef_menu_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(uidef_menu_test PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
   target_compile_definitions(uidef_menu_test PRIVATE
+    HOUSE_THEMES_DBF="${DOTTALK_ROOT}/dottalkpp/data/apps/HOUSE_Themes.dbf"
     CASCADE_MENU_DBF="${DOTTALK_ROOT}/dottalkpp/data/systems/cascade_erp/app/menu/CASCADE_App_Menu.dbf")
 
   # The in-process grid cursor reads past a short page: FOR matches beyond the

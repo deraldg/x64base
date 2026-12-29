@@ -12,6 +12,7 @@
 # x64base_sqld.exe of the last full build. It builds that server too.
 # And again the same day: the scratch login's memory limit is 128 MB, not 512, because
 # Grimwood reached its 2-second limit first and the check failed.
+# And after the list of themes on the page (2026-12-29).
 # And after the public rules (AIF-215 step 3): the page's tests start a second, public one,
 # and need the SQL server's 3-second backstop. Neither is proven on Windows until this passes.
 # And after AIF-215 step 2: the tests ask /api/sql, the address for programs, too.
