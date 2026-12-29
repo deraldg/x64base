@@ -359,7 +359,18 @@ static bool read_lock_meta(const std::string& path, LockMeta& meta,
         *failure = PathLockFailure::Io;
         return false;
     }
-    if (failure && meta.owner.empty()) *failure = PathLockFailure::Contended;
+    if (failure && meta.owner.empty()) {
+        // AIF-181: libc++ (macOS) opens a directory and reports the failed read
+        // as end of file, never bad(). A path that is there and is not a
+        // regular file is unreadable, not contended, whatever the library says.
+        std::error_code ec;
+        const fs::file_status st = fs::status(path, ec);
+        if (!ec && fs::exists(st) && !fs::is_regular_file(st)) {
+            *failure = PathLockFailure::Io;
+            return false;
+        }
+        *failure = PathLockFailure::Contended;
+    }
     return !meta.owner.empty();
 }
 

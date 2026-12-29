@@ -63,6 +63,7 @@
       "inherits": "core-vcpkg",
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" },
       "cacheVariables": {
+        "DOTTALK_PROFILE": "DEV",
         "DOTTALK_INDEX_MODE": "LMDB"
       }
     },

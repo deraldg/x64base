@@ -18,9 +18,12 @@
 
 #include <atomic>
 #include <cctype>
+#include <cstddef>
+#include <cstdint>
 #include <ctime>
 #include <filesystem>
 #include <iomanip>
+#include <locale>
 #include <sstream>
 #include <string>
 #include <system_error>
@@ -51,6 +54,10 @@ constexpr int F_HOST       = 5;   // C(48) split out of the key for READING only
 // that answer is a column retirement would have to skip.
 constexpr int M_GRP_KEY    = 1;   // C(64) the group, matched whole
 constexpr int M_MEMBER     = 2;   // C(180) the member table path, as opened
+
+// The width of GRP_KEY in both tables. A key wider than this would be cut on
+// the way in and would then never match itself, so nothing may mint or store one.
+constexpr std::size_t kGroupKeyWidth = 64;
 
 std::string trim(std::string s) {
     const auto sp = [](char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; };
@@ -136,7 +143,7 @@ bool ensure_catalog(const fs::path& path, std::string* err) {
         xbase::dbf_create::FieldSpec s; s.name = n; s.type = 'N'; s.len = len; s.dec = 0;
         f.push_back(s);
     };
-    C("GRP_KEY", 64);
+    C("GRP_KEY", kGroupKeyWidth);
     C("DECIDED_AT", 19);
     N("MEMBERS", 4);
     C("AUTHOR", 48);
@@ -150,7 +157,7 @@ bool ensure_members(const fs::path& path, std::string* err) {
         xbase::dbf_create::FieldSpec s; s.name = n; s.type = 'C'; s.len = len; s.dec = 0;
         f.push_back(s);
     };
-    C("GRP_KEY", 64);
+    C("GRP_KEY", kGroupKeyWidth);
     // 180 matches DBF_ROOT in the workspaces catalog. A member is named by the
     // path it was OPENED as, because that is the string a `.tbj` sidecar sits
     // beside and therefore the only spelling retirement can check.
@@ -187,12 +194,39 @@ std::string catalog_path() {
 std::string mint_group_key() {
     static std::atomic<unsigned long long> counter{0};
     const unsigned long long n = counter.fetch_add(1) + 1;
-    return xbase::locks::current_owner().id + "#" + std::to_string(n);
+    const std::string& owner = xbase::locks::current_owner().id;
+    const std::string seq = "#" + std::to_string(n);
+    if (owner.size() + seq.size() <= kGroupKeyWidth) return owner + seq;
+
+    // A LONG HOST NAME (AIF-181, measured 2026-12-29 on a GitHub Mac and
+    // repeated on Linux with a 64-byte host name). The owner token starts with
+    // the host name, so the column cut the pid, the time and the counter off
+    // the end: the decision was written, and no lookup ever found it, so a
+    // crashed group that HAD committed would have been discarded. Keep the
+    // tail, which is what makes the key unique, and shorten the host to its
+    // first bytes plus a hash of the whole name. Keys that fit are unchanged.
+    const auto colon = owner.find(':');
+    const std::string host = host_of(owner);
+    const std::string tail =
+        (colon == std::string::npos ? std::string() : owner.substr(colon)) + seq;
+    std::uint32_t h = 2166136261u;   // FNV-1a
+    for (const unsigned char c : host) { h ^= c; h *= 16777619u; }
+    std::ostringstream hex;
+    hex.imbue(std::locale::classic());
+    hex << '~' << std::hex << std::setw(8) << std::setfill('0') << h;
+    const std::string mark = hex.str() + tail;
+    // A tail that leaves no room is returned whole; decide_committed refuses it.
+    if (mark.size() > kGroupKeyWidth) return mark;
+    return host.substr(0, kGroupKeyWidth - mark.size()) + mark;
 }
 
 bool decide_committed(const std::string& key, int members, std::string* err) {
     if (trim(key).empty()) {
         if (err) *err = "an empty group key cannot be decided";
+        return false;
+    }
+    if (key.size() > kGroupKeyWidth) {
+        if (err) *err = "the group key is wider than its column and would not be found again";
         return false;
     }
 
@@ -331,6 +365,10 @@ bool record_members(const std::string& key,
                     std::string* err) {
     if (trim(key).empty()) {
         if (err) *err = "an empty group key has no members to record";
+        return false;
+    }
+    if (key.size() > kGroupKeyWidth) {
+        if (err) *err = "the group key is wider than its column and would not be found again";
         return false;
     }
     if (member_paths.empty()) return true;   // nothing to say; not an error

@@ -73,5 +73,11 @@ jobs:
       # Every file that fails, not only the first.
       - name: Build
         run: cmake --build --preset macos-core --parallel -- -k 0
+      # The demo tests replay the staged program, and the ERP demo reads through
+      # LMDB indexes that are per machine. /bin/bash is the 3.2 every Mac has.
+      - name: Stage the program and build the Cascade sample's indexes
+        run: |
+          echo '' | /bin/bash ./datarun.sh --script systems/cascade_erp/scripts/cascade_erp_build_indexes.dts | tail -20
+          test -d dottalkpp/data/systems/cascade_erp/lmdb/CASCADE_Customers.cdx.d
       - name: Test
         run: ctest --preset macos-core --timeout 300
