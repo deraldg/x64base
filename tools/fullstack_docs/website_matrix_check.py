@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -231,7 +232,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True, help="ccode authority root")
     parser.add_argument("--site-root", type=Path, required=True, help="website source root")
+    parser.add_argument(
+        "--harvest", type=Path, default=None,
+        help="the promoted harvest folder, when it is not inside --root (a run "
+             "worktree has none: the folder is gitignored). The checks this one "
+             "runs read it from X64BASE_HARVEST_DIR",
+    )
     args = parser.parse_args()
+    if args.harvest:
+        os.environ["X64BASE_HARVEST_DIR"] = str(args.harvest.resolve())
     failed = run_matrix_check(args.root.resolve(), args.site_root.resolve())
     if failed:
         print("website-matrix-check: FAIL -- " + ", ".join(failed))
