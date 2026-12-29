@@ -120,7 +120,7 @@ What each one's own header says. Retired scripts, and those already shown above,
 
 A script lasts when a check, a scheduled task, a rule book or several other files name it
 ([the rule](../tools/selfdoc/durable_scripts.py)). Its header says what it does and who runs it.
-**Behind:** 350 of 646 have no header yet.
+**Behind:** 354 of 651 have no header yet.
 
 | Folder | Scripts | With a header |
 | --- | --- | --- |
@@ -175,14 +175,14 @@ A script lasts when a check, a scheduled task, a rule book or several other file
 | `tools/x64de` | 1 | 1 |
 | `tools/xbase_family` | 1 | 1 |
 | main folder | 37 | 37 |
-| everywhere else | 274 | 107 |
+| everywhere else | 279 | 108 |
 
 ## Manuals
 
 - Student manual: [cover page](../docs/manuals/student/README.md), no chapters yet
 - Command reference: [command_reference](../docs/manuals/command_reference)
 
-### User manual, 18 chapters
+### User manual, 19 chapters
 
 | Chapter | State |
 | --- | --- |
@@ -196,6 +196,7 @@ A script lasts when a check, a scheduled task, a rule book or several other file
 | [Installing DotTalk++](../docs/manuals/user/install.md) | development runtime verified |
 | [Reading and Writing x64base Tables over JDBC](../docs/manuals/user/jdbc.md) | development runtime verified |
 | [Reading your courses from Moodle and Canvas (MOODLE, CANVAS)](../docs/manuals/user/lms-connectors.md) | development runtime verified |
+| [Reading your Microsoft calendar, mail and files (M365)](../docs/manuals/user/m365.md) | development runtime verified |
 | [ODBC Capability Matrix](../docs/manuals/user/odbc-capability-matrix.md) | generated |
 | [Writing to x64base Tables over ODBC](../docs/manuals/user/odbc.md) | development runtime verified |
 | [Performance: Where the Time Goes and How to Buy It Back](../docs/manuals/user/performance.md) | development runtime verified |
@@ -409,7 +410,7 @@ AI helpers also start from 11 seeds, listed in [ai_portal.yaml](registries/ai_po
 ## Other teaching material
 
 - 10 campus buildings: [campus_buildings.yaml](registries/campus_buildings.yaml)
-- 138 proofs, for the engine as well as the lessons: [proofs.d](registries/proofs.d)
+- 140 proofs, for the engine as well as the lessons: [proofs.d](registries/proofs.d)
 - 16 case studies: [docs/cases](../docs/cases)
 - Science and maths needs, field by field: [stem](stem)
 - Moodle connection and learning tool: [lms](lms), [lti](lti)
@@ -512,7 +513,7 @@ From [projects.yaml](registries/projects.yaml).
 | Long Tom Creamery sales catalog, PDF and one-file page | The catalog, ready to print or send, and its cover. | current when made; rebuild after a price or product change | `long-tom-catalog/` | Made from `dottalkpp/data/systems/long_tom_creamery/scripts/ltc_catalog.py` | 2026-12-29 |
 | Long Tom Creamery drawings, PDF and one-file page | The company and its tables, drawn. | current when made; rebuild after a table is added or renamed | `long-tom-drawings/` | Made from `dottalkpp/data/systems/long_tom_creamery/scripts/ltc_diagrams.py` | 2026-12-29 |
 | Long Tom Creamery on PSAP, one-file page | The creamery's screens as one file, with three pictures of them. | as of 2026-12-27 | `long-tom-screens/` | Made from `dottalkpp/data/systems/long_tom_creamery/scripts/ltc_screens.py` | 2026-12-29 |
-| Staff door screenshot | The practice sign-in opening one pay slip and refusing another. | as of 2026-12-29 | `entra/` | Made from `src/labtalk/staff_door` (arrives with pull request 1146) | 2026-12-29 |
+| Staff door screenshot | The practice sign-in opening one pay slip and refusing another. | as of 2026-12-29 | `entra/` | Made from `src/labtalk/staff_door` | 2026-12-29 |
 | Three history lessons, reading copies | Follow the Ring, The Rules Move In, and Two Clerks, One Soldier. | as of 2026-12-27; read the repository's | `storyboard/follow_the_ring_v0.md`, `storyboard/the_rules_move_in_v0.md`, `storyboard/two_clerks_one_soldier_v0.md` | In the repository: `labtalk/lessons/student` | 2026-12-29 |
 | Punch a card, reading copy | The page where a student punches an 80-column card. | same as the repository's | `storyboard/punch_a_card.html` | In the repository: `labtalk/labs/the_card_that_came_back/punch_a_card.html` | 2026-12-29 |
 | COBOL and CODASYL test runs from 2026-12-27 | Saved output of the history commands, with the script for the CODASYL one. | kept as evidence; not in the repository | `storyboard/cobol_run_2026-12-27.txt`, `storyboard/codasyl_run.dts`, `storyboard/codasyl_run_2026-12-27.txt` | **Not in GitHub** | 2026-12-29 |
