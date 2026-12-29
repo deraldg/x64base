@@ -80,7 +80,15 @@ def parse(md: str):
         # one line: first sentence, bounded
         gloss = re.split(r"(?<=[a-z0-9)\"'])\.\s+", gloss)[0].strip().rstrip(".")
         if len(gloss) > 220:
-            gloss = gloss[:217].rsplit(" ", 1)[0] + "..."
+            gloss = gloss[:217].rsplit(" ", 1)[0]
+            # The cut can land inside **bold**, *italic* or `code`, which would
+            # leave an opening mark with no close and print it as text. Drop an
+            # unclosed mark together with the words after it.
+            for pattern in (r"\*\*", r"`", r"(?<!\*)\*(?!\*)"):
+                marks = [m.start() for m in re.finditer(pattern, gloss)]
+                if len(marks) % 2:
+                    gloss = gloss[: marks[-1]].rstrip()
+            gloss = gloss.rstrip(" ,;:(") + "..."
         out.append((section, m.group("term").strip(), gloss, home))
     return out
 
