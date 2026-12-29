@@ -79,6 +79,7 @@ $PSNativeCommandUseErrorActionPreference = $false   # the checker answers with i
 $dataRoot = Split-Path -Parent $PSScriptRoot                # dottalkpp\data
 $repo     = (Resolve-Path (Join-Path $dataRoot '..\..')).Path
 $apps     = Join-Path $PSScriptRoot 'HOUSE_Apps.dbf'
+$themesShipped = Join-Path $PSScriptRoot 'HOUSE_Themes.dbf'
 
 # The newest build of a program, or $null. It looks where a build puts its
 # programs (build*, up to two folders down, and Release and the like below that);
@@ -129,6 +130,7 @@ $dataDir     = Join-Path $appDir 'data'
 $dbfDir      = Join-Path $dataDir 'dbf'
 $menuShipped = Join-Path (Join-Path $appDir 'menu') ($row.Menu + '.dbf')
 $menuCopy    = Join-Path $dbfDir ($row.Menu + '.dbf')
+$themesCopy  = Join-Path $dbfDir 'HOUSE_Themes.dbf'
 $listed      = @($row.Table_List -split '\s+' | Where-Object { $_ })
 
 # True when the app takes this file's table: every table, or the ones listed.
@@ -145,15 +147,24 @@ function Test-App([switch]$Quiet) {
     return $rc
 }
 
-# A data copy without the menu table (made before the menu was one) gets it, and for
-# the web page the table of designed screens too. The server on this computer reads
-# that copy, so the page finds both there. A table the copy has is left as it is.
+# A data copy without the menu table (made before the menu was one) or the table of
+# themes gets it, and for the web page the table of designed screens too. The server on this computer
+# reads that copy, so the page finds them there. A table the copy has is left as it is.
 function Add-AppTables {
     if ((Test-Path -LiteralPath $dbfDir) -and -not (Test-Path -LiteralPath $menuCopy)) {
         Copy-Item -LiteralPath $menuShipped -Destination $menuCopy
         Write-Host "Added the menu table to the app's data copy: $menuCopy"
     }
-    if (-not $Web -or -not $row.Screens -or -not (Test-Path -LiteralPath $dbfDir)) { return }
+    if (-not (Test-Path -LiteralPath $dbfDir)) { return }
+    # The house's themes: the row's Theme names one, and the app takes its colors from it.
+    $themes = $themesCopy
+    if (-not (Test-Path -LiteralPath $themes)) {
+        Copy-Item -LiteralPath $themesShipped -Destination $themes
+        Write-Host "Added the table of themes to the app's data copy: $themes"
+    } elseif ((Get-FileHash -LiteralPath $themes).Hash -ne (Get-FileHash -LiteralPath $themesShipped).Hash) {
+        Write-Host "The themes in the app's data copy are not the ones that ship; the app uses the copy: $themes"
+    }
+    if (-not $Web -or -not $row.Screens) { return }
     $shipped = Join-Path (Join-Path $appDir 'screens') ($row.Screens + '.dbf')
     $copy    = Join-Path $dbfDir ($row.Screens + '.dbf')
     if (-not (Test-Path -LiteralPath $copy)) {
@@ -236,6 +247,9 @@ function Start-Web {
         $env:UIDEF_WEB_ABOUT = $row.About
         $env:UIDEF_WEB_MENU  = $row.Menu
         $env:UIDEF_WEB_SCREENS = $row.Screens
+        $env:UIDEF_WEB_THEMES = 'HOUSE_Themes'
+        # A checker built before the column Theme does not say it: then the house's usual one.
+        $env:UIDEF_WEB_THEME = if ($row.ContainsKey('Theme')) { $row.Theme } else { 'GREENBAR' }
         $env:UIDEF_WEB_FIRST = if ($row.First_Action -eq 'open.screen') { $row.First_Target } else { '' }
         # The SQL page has its own login on the same database (AIF-215). No token file, no SQL page.
         $sqlToken = Join-Path $env:LOCALAPPDATA 'x64base\bbs\tokens\member.ai.sqlpage.token'
@@ -270,6 +284,7 @@ function Start-Client {
     $env:UIDEF_SERVER_TOKEN_FILE = $tokenFile
     if ($Web) { Start-Web; return }
     $env:UIDEF_MENU = if (Test-Path -LiteralPath $menuCopy) { $menuCopy } else { $menuShipped }
+    $env:UIDEF_THEMES = if (Test-Path -LiteralPath $themesCopy) { $themesCopy } else { $themesShipped }
     $null = Test-App -Quiet
     Start-App (Join-Path $appDir 'client') "Client mode: server $Server as $Member (no local tables opened)"
 }
@@ -504,6 +519,7 @@ Remove-Item Env:UIDEF_SERVER, Env:UIDEF_SERVER_MEMBER, Env:UIDEF_SERVER_TOKEN_FI
 $env:UIDEF_DBF_ROOT  = $dbfDir
 $env:UIDEF_LMDB_ROOT = $dataDir
 $env:UIDEF_MENU      = $menuCopy
+$env:UIDEF_THEMES    = $themesCopy
 if ($row.Work) {   # an app with input forms: what runs work\work.py, and what writes its tables
     $env:UIDEF_PYTHON = Get-HousePython
     $env:UIDEF_ENGINE = Join-Path $repo 'dottalkpp\bin\dottalkpp.exe'

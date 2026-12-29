@@ -11,6 +11,7 @@
 // Draws nothing. The checker's two CTest runs check each shipped app's folders
 // and menu; this checks what is said about a row that is wrong.
 #include "uidef_app.hpp"
+#include "uidef_theme.hpp"
 
 #include <cstdio>
 #include <string>
@@ -36,7 +37,7 @@ int main() {
     check(!uidef::app::find(apps, "nobody"), "an app that is not there is not found");
     if (!cascade || !students) return 1;
     const auto columns = uidef::app::columns(*students);
-    check(columns.size() == 15 && columns[0].second == "students" && columns[14].first == "First_Target",
+    check(columns.size() == 16 && columns[0].second == "students" && columns[15].first == "Theme",
           "a launcher gets every column by name");
 
     const App* foxpro = uidef::app::find(apps, "foxpro");
@@ -76,6 +77,23 @@ int main() {
     check(uidef::app::screens_path(*students, "d").empty() && foxpro && uidef::app::screens_path(*foxpro, "d") == "d/systems/student_app/screens/STUDENTS_Form.dbf", "where the table of screens is");
     check(said([](App& a) { a.keys = "STUDENTS.SID TEACHERS"; }).find("\"TEACHERS\" must be a table and a field") != std::string::npos, "a key without its field");
     check(said([](App& a) { a.title.clear(); }).find("Title is empty") != std::string::npos, "no title");
+
+    const std::string themes = std::string(HOUSE_APPS_DBF).replace(std::string(HOUSE_APPS_DBF).rfind("HOUSE_Apps"), 10, "HOUSE_Themes");
+    for (const App& a : apps.all) check(!a.theme.empty() && uidef::app::theme_problem(a, themes).empty(), a.id + " names a theme that is there");
+    for (const char* id : {"GREENBAR", "FOXPRO", "DBASE", "CLIPPER"}) {
+        const auto t = uidef::theme::read(themes, id);
+        check(t.id == id && t.colors.size() == 26 && t.problems.empty(), std::string(id) + " is a whole theme for the desktop apps");
+    }
+    check(uidef::theme::read(themes, "greenbar").stripe == 3, "a theme says how wide its stripes are");
+    const auto none = uidef::theme::read(themes, "PLAID");
+    check(none.id.empty() && none.problems.size() == 1, "a theme that is not there gives no colors, and says so");
+    check(uidef::theme::read(themes, "").problems.empty(), "no theme named: the system's colors, and nothing to say");
+    App plaid = *students;
+    plaid.theme = "PLAID";
+    check(uidef::app::theme_problem(plaid, themes).find("no theme \"PLAID\". The themes are: GREENBAR") != std::string::npos, "a theme that is not there");
+    check(uidef::app::theme_problem(plaid, "NOPE.dbf").find("There is no table of themes") != std::string::npos, "no table of themes");
+    plaid.theme.clear();
+    check(uidef::app::theme_problem(plaid, "NOPE.dbf").empty(), "an app may name no theme");
 
     check(uidef::app::read("NOPE.dbf").error.find("There is no table of apps") == 0, "a missing table is said");
     std::printf("%s\n", g_fail ? "uidef_app_test: FAIL" : "uidef_app_test: PASS");

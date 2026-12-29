@@ -46,6 +46,7 @@ DATA="$APP/data"
 DBF="$DATA/dbf"
 SHIPPED="$APP/menu/${row[Menu]}.dbf"
 MENU="$DBF/${row[Menu]}.dbf"
+THEMES="$DBF/HOUSE_Themes.dbf"
 EXE="$BUILD/uidef/${row[Program]}"
 
 check() {
@@ -63,10 +64,11 @@ start_client() {
     echo "USER ADD $MEMBER AI ; USER GRANT data.sql.read TO $MEMBER ; USER GRANT data.sql.write TO $MEMBER ; USER TOKEN $MEMBER ; USER SAVE"
     exit 1; }
   [[ -f "$menu" ]] || menu="$SHIPPED"
+  [[ -f "$THEMES" ]] || THEMES="$HERE/HOUSE_Themes.dbf"
   mkdir -p "$logs"; cd "$APP/client"
   echo "Client mode: server $SERVER as $MEMBER (no local tables opened)"
   unset UIDEF_DBF_ROOT UIDEF_LMDB_ROOT
-  UIDEF_DATA_ROOT="$ROOT" UIDEF_MENU="$menu" UIDEF_APPS="$APPS" UIDEF_APP="${row[App_ID]}" \
+  UIDEF_DATA_ROOT="$ROOT" UIDEF_MENU="$menu" UIDEF_THEMES="$THEMES" UIDEF_APPS="$APPS" UIDEF_APP="${row[App_ID]}" \
     UIDEF_SERVER="$SERVER" UIDEF_SERVER_MEMBER="$MEMBER" UIDEF_SERVER_TOKEN_FILE="$token" \
     exec "$EXE" > "$logs/${row[Program]}-$(date +%Y%m%d-%H%M%S).log" 2>&1
 }
@@ -128,8 +130,9 @@ if [[ -n "${row[Keys]}" && ! -f "$DATA/keys.log" ]]; then
   (cd "$DATA" && "$CLI" --script "$DATA/keys.dts" > "$DATA/keys.log" 2>&1) || true
 fi
 
-# The app's menu is a table; a copy without it gets the shipped one.
+# The app's menu and its colors are tables; a copy without them gets the shipped ones.
 [[ -f "$MENU" ]] || cp "$SHIPPED" "$MENU"
+[[ -f "$THEMES" ]] || cp "$HERE/HOUSE_Themes.dbf" "$THEMES"
 said="$(check)" || echo "$said"
 
 # Every run: copy in a missing CDX, then build an LMDB env from the copy's
@@ -159,5 +162,5 @@ cd "$DATA"
 unset UIDEF_SERVER UIDEF_SERVER_MEMBER UIDEF_SERVER_TOKEN_FILE
 # For an app with input forms (Work): what runs work/work.py, and what writes its tables.
 export UIDEF_PYTHON="${UIDEF_PYTHON:-python3}" UIDEF_ENGINE="$CLI"
-UIDEF_DATA_ROOT="$ROOT" UIDEF_DBF_ROOT="$DBF" UIDEF_LMDB_ROOT="$DATA" UIDEF_MENU="$MENU" \
+UIDEF_DATA_ROOT="$ROOT" UIDEF_DBF_ROOT="$DBF" UIDEF_LMDB_ROOT="$DATA" UIDEF_MENU="$MENU" UIDEF_THEMES="$THEMES" \
   UIDEF_APPS="$APPS" UIDEF_APP="${row[App_ID]}" exec "$EXE" > "$DATA/logs/${row[Program]}-$(date +%Y%m%d-%H%M%S).log" 2>&1
