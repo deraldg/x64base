@@ -40,7 +40,7 @@ export function Diagram({ src, alt, breakout = false, fit = false }: { src: stri
       />
       {fit ? (
         <span className="diagram-hint">
-          {d && d.shownAt < 11 ? "Overview. Click to open it large and read it." : "Click to open large."}
+          {d && d.shownAt < 11 ? "Small here. Click to open it large and read it." : "Click to open large."}
         </span>
       ) : null}
     </a>

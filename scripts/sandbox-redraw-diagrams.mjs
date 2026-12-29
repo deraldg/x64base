@@ -186,7 +186,7 @@ export async function draw(name, file, perRow = 4, opt = {}, write = true) {
     ...[...g.groups.values()].filter((x) => x.parent === parent).map((x) => ({
       id: x.id,
       // The title is drawn by us in the top padding, wrapped so that a narrow group still shows all of it.
-      layoutOptions: { "elk.padding": `[top=${16 + LH * wrap(x.label, 28).length},left=14,bottom=14,right=14]` },
+      layoutOptions: { "elk.padding": `[top=${28 + LH * wrap(x.label, 28).length},left=14,bottom=14,right=14]` },
       children: kids(x.id),
     })),
     ...[...g.nodes.values()].filter((n) => (n.group ?? null) === parent).map(elkNode),
@@ -257,6 +257,7 @@ export async function draw(name, file, perRow = 4, opt = {}, write = true) {
 
   // ELK gives positions relative to the parent; an edge is relative to the group that holds it.
   let body = "", titles = "";
+  const groupBoxes = [], segs = [];
   const abs = new Map();
   const place = (node, ox, oy) => {
     for (const c of node.children ?? []) {
@@ -265,7 +266,7 @@ export async function draw(name, file, perRow = 4, opt = {}, write = true) {
       if (g.groups.has(c.id)) {
         body += `<rect x="${x}" y="${y}" width="${c.width}" height="${c.height}" rx="8" fill="#f6f8fa" stroke="#9aa7b2" stroke-dasharray="6 4"/>`;
         const title = g.groups.get(c.id).label;
-        wrap(g.groups.get(c.id).label, 28).forEach((t, i) => { titles += `<text class="g" x="${x + 12}" y="${y + 18 + i * LH}" dominant-baseline="central">${esc(t)}</text>`; });
+        groupBoxes.push({ x, y, w: c.width, lines: wrap(g.groups.get(c.id).label, 28) });
         place(c, x, y);
       }
     }
@@ -295,6 +296,12 @@ export async function draw(name, file, perRow = 4, opt = {}, write = true) {
     const src = g.edges[Number(e.id.slice(1))];
     for (const s of e.sections ?? []) {
       const pts = [s.startPoint, ...(s.bendPoints ?? []), s.endPoint].map((p) => [p.x + ox, p.y + oy]);
+      // Right angles only: a point a hair off its neighbour is pulled into line with it.
+      for (let i = 1; i < pts.length; i++) {
+        if (Math.abs(pts[i][0] - pts[i - 1][0]) < 4) pts[i][0] = pts[i - 1][0];
+        else if (Math.abs(pts[i][1] - pts[i - 1][1]) < 4) pts[i][1] = pts[i - 1][1];
+        segs.push([pts[i - 1], pts[i]]);
+      }
       // rounded corners
       let d = `M${pts[0][0]} ${pts[0][1]}`;
       for (let i = 1; i < pts.length - 1; i++) {
@@ -313,6 +320,19 @@ export async function draw(name, file, perRow = 4, opt = {}, write = true) {
       src.lines.forEach((t, i) => { labels += `<text class="e" x="${x + l.width / 2}" y="${y + 2 + LHE / 2 + i * LHE}" text-anchor="middle" dominant-baseline="central">${esc(t)}</text>`; });
     }
   }
+  // A group's title sits where no line crosses it: left, then right, then centre.
+  for (const gb of groupBoxes) {
+    const tw = textW(gb.lines, CW + 0.6), th = gb.lines.length * LH;
+    const hit = (tx) => segs.some(([a, b]) => Math.min(a[0], b[0]) <= tx + tw + 4 && Math.max(a[0], b[0]) >= tx - 4 && Math.min(a[1], b[1]) <= gb.y + 10 + th && Math.max(a[1], b[1]) >= gb.y + 6);
+    const spots = [];
+    for (let t = gb.x + 12; t <= gb.x + gb.w - tw - 8; t += 6) spots.push(t);
+    if (!spots.length) spots.push(gb.x + 12);
+    const free = spots.find((t) => !hit(t));
+    const tx = free ?? spots[0];
+    // Nowhere clear: the title keeps a patch of the group's colour, so the words stay whole and the line passes behind.
+    if (free === undefined) titles += `<rect x="${tx - 3}" y="${gb.y + 8}" width="${tw + 6}" height="${th + 2}" fill="#f6f8fa"/>`;
+    gb.lines.forEach((t, i) => { titles += `<text class="g" x="${tx}" y="${gb.y + 18 + i * LH}" dominant-baseline="central">${esc(t)}</text>`; });
+  }
   let boxes = "";
   const walk = (node) => {
     for (const c of node.children ?? []) {
@@ -323,7 +343,7 @@ export async function draw(name, file, perRow = 4, opt = {}, write = true) {
       else if (n.shape === "store") boxes += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${k.fill}" stroke="${k.stroke}"/><path d="M${x + 6} ${y}V${y + h}M${x + w - 6} ${y}V${y + h}" stroke="${k.stroke}"/>`;
       else boxes += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${n.shape === "round" ? h / 2 > 16 ? 16 : h / 2 : 4}" fill="${k.fill}" stroke="${k.stroke}"${k.dash ? ` stroke-dasharray="${k.dash}"` : ""}${n.shape === "part" ? ' stroke-width="1.6"' : ""}/>`;
       const y0 = y + h / 2 - ((n.lines.length - 1) * LH) / 2;
-      n.lines.forEach((t, i) => { boxes += `<text${n.shape === "part" && i === 0 ? ' font-weight="600"' : ""} x="${x + w / 2}" y="${y0 + i * LH}" text-anchor="middle" dominant-baseline="central">${esc(t)}</text>`; });
+      n.lines.forEach((t, i) => { boxes += `<text${n.shape === "part" && i < n.lines.length - 1 ? ' font-weight="600"' : ""} x="${x + w / 2}" y="${y0 + i * LH}" text-anchor="middle" dominant-baseline="central">${esc(t)}</text>`; });
     }
   };
   walk(out);
@@ -332,7 +352,7 @@ export async function draw(name, file, perRow = 4, opt = {}, write = true) {
     `<svg xmlns="http://www.w3.org/2000/svg" class="site-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img">` +
     `<style>text{font-family:"Segoe UI",Inter,Arial,sans-serif;font-size:${F}px;fill:#172334}.e{font-size:${FE}px;fill:#33424f}.g{font-size:${F}px;font-weight:600;fill:#52616c}.l{fill:none;stroke:#52616c;stroke-width:1.3}.dot{stroke-dasharray:5 4}</style>` +
     `<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#52616c"/></marker></defs>` +
-    `<rect width="${W}" height="${H}" fill="#ffffff"/>` + body + titles + lines + boxes + labels + `</svg>\n`;
+    `<rect width="${W}" height="${H}" fill="#ffffff"/>` + body + lines + titles + boxes + labels + `</svg>\n`;
   const rel = `public/images/redrawn/${name}.svg`;
   if (!write) return { rel, W, H };
   mkdirSync(join(root, "public/images/redrawn"), { recursive: true });

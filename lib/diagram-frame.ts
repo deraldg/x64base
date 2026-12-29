@@ -69,7 +69,7 @@ export function frameDiagrams(html: string): string {
     return (
       `<span class="diagram-frame" data-diagram="${src}" data-diagram-width="${Math.ceil(d.width)}" title="Open large to read, drag and zoom">` +
       `<img${pre}src="${src}"${post} style="max-width:${Math.ceil(Math.min(d.width, (MAX_HEIGHT * d.width) / d.height))}px">` +
-      `<span class="diagram-hint">${small ? "Overview. Click to open it large and read it." : "Click to open large."}</span>` +
+      `<span class="diagram-hint">${small ? "Small here. Click to open it large and read it." : "Click to open large."}</span>` +
       `</span>`
     );
   });
