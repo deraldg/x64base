@@ -159,7 +159,7 @@ export default function CoverPage() {
             ))}
           </ul>
         </div>
-        <a href="/images/engine/x64base-suite-map-v1.svg" className="block self-start overflow-hidden rounded-2xl border border-border bg-white p-3">
+        <a href="/images/engine/x64base-suite-map-v1.svg" data-diagram="/images/engine/x64base-suite-map-v1.svg" title="Open large to read, drag and zoom" className="block self-start overflow-hidden rounded-2xl border border-border bg-white p-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/images/engine/x64base-suite-map-v1.svg"

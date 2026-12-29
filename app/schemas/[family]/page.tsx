@@ -54,7 +54,7 @@ function anchorIn(tables: CatalogTable[], prefix: string) {
 
 function TableCard({ t, anchor = tableAnchor }: { t: CatalogTable; anchor?: (name: string) => string }) {
   return (
-    <article id={anchor(t.name)} className="scroll-mt-24 rounded-lg border border-border bg-card/50 p-5">
+    <article id={anchor(t.name)} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-card/50 p-5 [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h3 className="font-mono text-lg font-semibold text-fg">
           {t.name}

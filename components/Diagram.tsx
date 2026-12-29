@@ -23,7 +23,9 @@ export function Diagram({ src, alt, breakout = false, fit = false }: { src: stri
     <a
       style={frame}
       href={src}
-      title="Open the diagram by itself, full size"
+      title="Open large to read, drag and zoom"
+      data-diagram={src}
+      data-diagram-width={d ? Math.ceil(d.width) : undefined}
       className="block overflow-x-auto rounded-lg border border-border bg-white p-3"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}

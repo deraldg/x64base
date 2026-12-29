@@ -95,7 +95,7 @@ html.dark body {
 .prose img[title="Glass Engine origin figure"] {
   display: block;
   width: auto;
-  max-width: 480px;
+  max-width: min(480px, 100%);
   height: auto;
   margin: 1.5rem auto 0.75rem;
   border: 1px solid var(--border);
@@ -147,7 +147,7 @@ html.dark body {
    lines are dark. Wider than the column, it scrolls here, not the page. */
 .prose .diagram-frame {
   display: block;
-  overflow-x: auto;
+  cursor: zoom-in;
   margin: 1.5rem 0;
   padding: 0.75rem;
   border: 1px solid rgb(var(--border));
@@ -168,3 +168,72 @@ html.dark body {
   max-width: 100%;
   overflow-x: auto;
 }
+
+/* SANDBOX: the note under a diagram, and the large viewer a click opens
+   (components/DiagramViewer.tsx). */
+.diagram-hint {
+  display: block;
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: center;
+  color: #53626e;
+}
+[data-diagram] { cursor: zoom-in; }
+dialog.diagram-viewer {
+  width: 96vw;
+  height: 94vh;
+  max-width: 96vw;
+  max-height: 94vh;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgb(var(--border));
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #172334;
+}
+dialog.diagram-viewer[open] { display: flex; flex-direction: column; }
+dialog.diagram-viewer::backdrop { background: rgba(0, 0, 0, 0.8); }
+.diagram-viewer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid #d5dde3;
+  background: #f4f7f8;
+  font-size: 0.875rem;
+}
+.diagram-viewer-title { flex: 1 1 12rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.diagram-viewer-bar button,
+.diagram-viewer-bar a {
+  padding: 0.25rem 0.7rem;
+  border: 1px solid #b9c5cd;
+  border-radius: 0.4rem;
+  background: #fff;
+  color: #172334;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+.diagram-viewer-bar button:hover,
+.diagram-viewer-bar a:hover { background: #e8eef2; }
+.diagram-viewer-pane { flex: 1 1 auto; overflow: auto; padding: 1rem; cursor: grab; touch-action: none; }
+.diagram-viewer-pane:active { cursor: grabbing; }
+.diagram-viewer-pane img { display: block; height: auto; margin: 0 auto; user-select: none; }
+
+/* SANDBOX: the left menu's own scrollbar follows the theme instead of showing
+   the browser's bright default on the dark theme. */
+aside.overflow-y-auto {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--border)) transparent;
+}
+aside.overflow-y-auto::-webkit-scrollbar { width: 8px; }
+aside.overflow-y-auto::-webkit-scrollbar-track { background: transparent; }
+aside.overflow-y-auto::-webkit-scrollbar-thumb { background: rgb(var(--border)); border-radius: 4px; }
+
+/* SANDBOX: nothing in a page's text may push the page wider than the window:
+   pictures shrink to fit, and a long unbroken link or path wraps. */
+.prose img { max-width: 100%; height: auto; }
+.prose a, .prose code { overflow-wrap: anywhere; }

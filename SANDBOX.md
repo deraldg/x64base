@@ -112,3 +112,11 @@ it; any other links to its text on GitHub.
   has a link of its own.
 - `node scripts/check-door-quotes.mjs` (part of `npm run build`) fails when a door's "in the site's
   own words" sentence is not on a content page word for word.
+
+## Diagrams: whole in the page, large in the viewer
+
+Every diagram is shown whole in the text column, never cut off or scrolled inside a frame. A click
+opens `components/DiagramViewer.tsx` (mounted once in `app/layout.tsx`), where it can be dragged,
+zoomed and read. A diagram whose labels are under 11 px in the column says "Overview" under it.
+Thirty of 63 diagram files are in that state; the lasting fix for those is a redraw, as was done
+for the schema modules.

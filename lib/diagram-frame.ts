@@ -6,9 +6,12 @@ import path from "node:path";
  * compiled HTML so that no page needs its own sizes.
  *
  * The rule (the same one the schemas and SelfDoc fixes used by hand):
- *   - a diagram's label text is never drawn under MIN_LABEL px;
- *   - if that makes it wider than the text column, it scrolls sideways inside
- *     its own frame, and the page does not;
+ *   - a diagram is always shown whole in the text column: never cut off, never
+ *     scrolled sideways inside a frame (Derald's screenshot, 2026-12-28, of a
+ *     data-flow diagram drawn huge and sliced at the frame's edge);
+ *   - when that makes its labels smaller than MIN_LABEL px, the frame says so
+ *     and a click opens the large viewer (components/DiagramViewer.tsx), where
+ *     it can be read, dragged and zoomed;
  *   - it sits on white in both themes, because the drawings' lines are dark;
  *   - a click opens the drawing by itself, full size.
  *
@@ -59,10 +62,11 @@ export function frameDiagrams(html: string): string {
   return html.replace(/<img\b([^>]*?)\bsrc="(\/(?:images|diagrams)\/[^"]+\.svg)"([^>]*)>/g, (all, pre, src, post) => {
     const d = measure(src);
     if (!d) return all;
-    const scroll = d.minWidth > COLUMN;
+    const small = d.shownAt < MIN_LABEL;
     return (
-      `<span class="diagram-frame"${scroll ? ' tabindex="0" role="group" aria-label="Diagram, scrolls sideways"' : ""}>` +
-      `<img${pre}src="${src}"${post} style="min-width:${Math.min(d.minWidth, d.width)}px;max-width:${Math.ceil(d.width)}px">` +
+      `<span class="diagram-frame" data-diagram="${src}" data-diagram-width="${Math.ceil(d.width)}" title="Open large to read, drag and zoom">` +
+      `<img${pre}src="${src}"${post} style="max-width:${Math.ceil(d.width)}px">` +
+      `<span class="diagram-hint">${small ? "Overview. Click to open it large and read it." : "Click to open large."}</span>` +
       `</span>`
     );
   });
