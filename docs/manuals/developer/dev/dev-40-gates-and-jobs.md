@@ -297,6 +297,10 @@ Read with `Get-ScheduledTask`, `Get-ScheduledTaskInfo` and
 | DotTalkBBSMail | -- | -- | -- | -- | `D:\code\register-bbs-mailcheck.ps1`, outside the repo | **not registered on this host** |
 | DotTalkpp Essential Backup | -- | -- | -- | -- | `tools/register_backup_schedule.ps1` (tracked) | **not registered** |
 
+The backup tasks came after this table was measured: `x64base Grimwood Backup`, its hourly
+catch-up, and the two for the versioned copies. DEV-54 covers them. The last row above is an
+older job; do not register it beside them.
+
 The two report tasks run only while the user is logged on, so a weekend with
 the machine at the lock screen still runs them, but a logged-off machine does
 not.
