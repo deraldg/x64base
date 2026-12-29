@@ -145,10 +145,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* SANDBOX banner: this branch is never published (the publish script
             refuses every branch but the site branch). */}
         <div className="border-b border-border bg-brand/10 px-4 py-1.5 text-center text-xs font-semibold text-fg">
-          SANDBOX, not x64base.com. Trying a new site structure.{" "}
-          <a href="/sandbox/" className="text-brand underline underline-offset-4">
-            See old and new side by side
-          </a>
+          SANDBOX, not x64base.com. Trying a new site structure.
         </div>
         <Navbar />
         <main className="mx-auto w-full max-w-6xl px-4 py-10" data-pagefind-body>{children}</main>

@@ -9,14 +9,13 @@ import { localOnlyNav } from "@/config/nav";
 import siteMap from "@/config/site-map.json";
 
 // SANDBOX: the top menu is the doors of config/site-map.json plus Search.
-// The old lists in config/nav.ts are kept, unused here, for the comparison page.
+// The old lists in config/nav.ts are kept, unused here.
 const primaryNav = [
   ...siteMap.doors.map((d) => ({ label: d.label, href: `/sandbox/door/${d.id}` })),
   { label: "Search", href: "/search" }
 ];
 const moreNav = [
-  { label: "Home", href: "/" },
-  { label: "Old and new menus", href: "/sandbox" }
+  { label: "Home", href: "/" }
 ];
 const topNav = [...primaryNav, ...moreNav];
 

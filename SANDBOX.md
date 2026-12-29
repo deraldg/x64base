@@ -10,7 +10,7 @@ Run it beside the real preview, on its own port:
     npm ci
     npx next dev -p 3010
 
-Then open http://localhost:3010/sandbox/ for the old and new menus side by side.
+Then open http://localhost:3010/ for the new cover and menus.
 
 ## Stage 1: menus built from one list
 
@@ -21,7 +21,6 @@ Then open http://localhost:3010/sandbox/ for the old and new menus side by side.
 | `components/SiteSidebar.tsx` | The left column: six doors, only the current door and shelf open. |
 | `components/Navbar.tsx` | Top menu: the six doors plus Search. |
 | `app/sandbox/door/[door]/page.tsx` | One landing page per door, built from the list. |
-| `app/sandbox/page.tsx` | Old and new menus side by side, with counts. |
 | `app/docs/[...slug]/page.tsx` | Uses the new left column; breadcrumbs and previous/next follow the list. |
 | `app/layout.tsx` | The sandbox banner. |
 
@@ -35,7 +34,7 @@ a sample company's folder or `docs/labtalk/stem` place themselves.
 
 | File | What it is |
 | --- | --- |
-| `app/page.tsx` | The new cover, built from the mission and from lists. The old cover is kept at `app/sandbox/old-home/page.tsx` (`/sandbox/old-home`), and `/sandbox/cover` shows the new one too. |
+| `app/page.tsx` | The new cover, built from the mission and from lists. The old cover and the old-and-new comparison page were removed on 2026-12-29 at the owner's request; the old site is the site branch itself. |
 | `config/site-map.json` (`picture`) | Each door's picture, with its alt text and kind. The start of one picture list. |
 | `lib/diagram-frame.ts` | The one size rule for diagrams: label text never under 11 px; wider than the column, the diagram scrolls in its own white frame. Measured from each SVG at build. Applied on documentation and product pages. |
 | `app/globals.css` (`.diagram-frame`) | The frame. |
