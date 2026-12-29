@@ -1,9 +1,9 @@
 ---
 title: "SET: Output and Session"
-description: "SET CONSOLE, PRINT, DEVICE, ALTERNATE, TALK, ECHO, PAGING, WRAP and TIMER: where DotTalk++ output goes and how it is presented."
+description: "SET CONSOLE, PRINT, DEVICE, ALTERNATE, TALK, VERBOSE, ECHO, PAGING, WRAP and TIMER: where DotTalk++ output goes and how it is presented."
 ---
 
-Part of the [SET Family](/docs/dottalk/set-family). Checked against engine commit `4de1bf41c` (2026-12-07). The forms on this page are copied from the `@dottalk.usage` and `@dottalk.subusage` blocks in `src/cli/cmd_set.cpp`.
+Part of the [SET Family](/docs/dottalk/set-family). Checked against engine commit `8f58db0d5` (2026-12-29). The forms on this page are copied from the `@dottalk.usage` and `@dottalk.subusage` blocks in `src/cli/cmd_set.cpp`.
 
 These settings change session output behavior only. None of them touches table
 data.
@@ -20,13 +20,11 @@ data.
 | `SET ALTERNATE TO <file>` | Name a secondary transcript file. |
 | `SET ALTERNATE ON\|OFF` | Echo session output to that transcript, or stop. |
 | `SET TALK ON\|OFF` | Show or suppress per-command progress chatter. |
+| `SET VERBOSE` / `SET VERBOSE ON\|OFF` / `SET VERBOSE STATUS\|CHECK` | Print notes that a command records but normally keeps quiet. Today that is one note: `SQLSEL` saying that a value was rounded (code `01S07`). Default OFF. The bare form reports the state. |
 | `SET ECHO ON\|OFF` | Echo each input line before executing it; mainly for scripts. |
 | `SET PAGING ON\|OFF` | Page long output at the console. |
 | `SET WRAP ON\|OFF` | Wrap output lines at the console width instead of truncating them. |
 | `SET TIMER ON\|OFF` | Report elapsed time per command. It runs through the same executor in scripts as interactively, so script timings match interactive ones. |
-
-The `CONSOLE` and `OFF` synonyms for `SET DEVICE` work but are not shown in
-the runtime `SET USAGE` text.
 
 `REGRESSION ... LOG` capture is independent of `SET ALTERNATE`; see
 [Regression & Proof Testing](/docs/engine/regression-and-proof-testing).

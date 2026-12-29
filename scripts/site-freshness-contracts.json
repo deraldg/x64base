@@ -89,8 +89,7 @@
       "authority": "public/artifacts/documentation-progress-v1.json",
       "target": "content/docs/labtalk/current-work.mdx",
       "mustContain": [
-        "Freshness disposition: `{current_vertical.current_work_feed_state}`",
-        "through {as_of_date}."
+        "QUEUE:doing", "QUEUE:open", "QUEUE:parked", "QUEUE:projects", "QUEUE:flush"
       ]
     },
     {

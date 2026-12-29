@@ -1,3 +1,4 @@
+import { pageChanged } from "@/lib/page-dates";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -113,7 +114,7 @@ function renderSectionMatrix(m: Matrix): string {
   // Page table.
   out.push(
     "<table><thead><tr><th>Page</th><th>Class</th><th>Kind</th><th>Update by</th>" +
-      '<th style="text-align:right">Sections</th><th>Source of record</th></tr></thead><tbody>'
+      '<th style="text-align:right">Sections</th><th>Last change</th><th>Source of record</th></tr></thead><tbody>'
   );
   for (const p of pages) {
     const route = v(p, "route");
@@ -122,6 +123,7 @@ function renderSectionMatrix(m: Matrix): string {
         `<td>${esc(v(p, "legacy_class"))}</td><td>${esc(v(p, "content_kind"))}</td>` +
         `<td>${esc(v(p, "update_by"))}</td>` +
         `<td style="text-align:right">${(sectionsOf.get(route) ?? []).length}</td>` +
+        `<td class="whitespace-nowrap">${pageChanged(route)}</td>` +
         `<td>${esc(v(p, "source_of_record"))}</td></tr>`
     );
   }
@@ -129,7 +131,10 @@ function renderSectionMatrix(m: Matrix): string {
 
   // Per-page section lists.
   out.push(
-    "<p>Each page below opens to its sections. A section shows a kind or update value only " +
+    "<p>Last change is the day the page's own file last changed, read from the site's history " +
+      "when it is built. It does not mean that anyone checked the page that day. A page made " +
+      "from a template and a data file has no date.</p>" +
+      "<p>Each page below opens to its sections. A section shows a kind or update value only " +
       "where it differs from its page; otherwise it inherits the page's.</p>"
   );
   for (const p of pages) {

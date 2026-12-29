@@ -1,0 +1,13 @@
+{
+  "note": "Which SET page explains which option. scripts/derive-set-authority.mjs reads the options and their forms from the engine source; only this grouping is ours. An option in no group is listed under 'control' and named by the build check until a page explains it.",
+  "groups": {
+    "output": ["CONSOLE", "PRINT", "DEVICE", "ALTERNATE", "TALK", "VERBOSE", "ECHO", "PAGING", "WRAP", "TIMER"],
+    "data": ["TABLE", "DELETED", "CASE", "NEAR", "UNIQUE", "REPROCESS", "LOCKESCALATE", "COMMIT", "BLOBMAX"],
+    "paths": ["PATH"],
+    "index": ["INDEX", "ORDER", "CNX", "CDX", "LMDB"],
+    "relations": ["FILTER", "RELATION", "RELATIONS"],
+    "locale": ["LANGUAGE", "MESSAGE"],
+    "formatting": ["EDITOR"],
+    "control": ["MODE", "ERRORSTOP", "TXNABORT", "RECURSION", "INDEXTXN", "INDEXENGINE", "OPTIMIZE", "PARALLEL", "COLUMNAR", "MEMORY", "POLLING", "DEVDIAG"]
+  }
+}

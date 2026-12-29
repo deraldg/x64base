@@ -101,6 +101,21 @@ history.
 `npm run derive:lessons -- --engine <engine tree>`. A lesson that has a page here links to
 it; any other links to its text on GitHub.
 
+## SET options and the development queue, from the source
+
+`{{SET:<group>}}` draws the forms of a group of SET options (`config/set-groups.json`)
+from the engine's own usage blocks. Derive with
+`npm run derive:set -- --engine <tree>`. The words about an option are written by
+hand, and the build names any option that no page explains.
+
+`{{QUEUE:doing|open|parked|projects|flush}}` draws the Current Tasks page from
+`coordination/DEV_QUEUE.csv` and the project registry
+(`npm run derive:dev-queue -- --engine <tree>`). Titles about our own machines are
+counted and not named.
+
+The matrix page's "Last change" column comes from this repository's history when
+the site is built (`lib/page-dates.ts`).
+
 ## Door pictures and enlarging
 
 - A door's illustration fills the column edge to edge; a screenshot is shown whole; a diagram keeps

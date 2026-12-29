@@ -31,11 +31,13 @@ rules that keep ordering deterministic and rebuilds stable.
 - `REINDEX` is the canonical rebuild dispatcher (INX, CNX, CDX/LMDB, and student
   index families), choosing a default family by table flavor.
 - `BUILDLMDB` builds or rebuilds the LMDB backing store for a CDX container.
-- By default (`SET INDEXTXN OFF`), an indexed table needs a `REINDEX` after a
-  buffered `COMMIT` or crash recovery: `COMMIT` does not maintain the CDX/LMDB
-  index. With `SET INDEXTXN ON`, `COMMIT` maintains the active CDX/LMDB index
-  itself. See [SET control and diagnostics](/docs/dottalk/set-control-and-diagnostics).
-  (Corrected 2026-12-28: this line gave only the default.)
+- By default (`SET INDEXTXN ON`, since 2026-12-11), `COMMIT` maintains the
+  active CDX/LMDB index itself. With `SET INDEXTXN OFF` it does not, and an
+  indexed table needs a `REINDEX` after a buffered `COMMIT`. After a crash, `USE`
+  replays the committed rows without an index attached: it marks a CNX for this
+  table to be rebuilt, and a CDX/LMDB index needs a `REINDEX`. See
+  [SET control and diagnostics](/docs/dottalk/set-control-and-diagnostics).
+  (Corrected 2026-12-29: this line still gave OFF as the default.)
 
 ## See also
 
