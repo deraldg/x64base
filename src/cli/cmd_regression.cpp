@@ -389,6 +389,7 @@ enum class RegressionValidator {
     LockEscalateV1,       // 2026-12-21 SQLSEL row-lock escalation + SET LOCKESCALATE (DQ-0225)
     KeysPolicyV1,         // 2026-12-22 what a key must make true on every write (DQ-0149 K0)
     RequiredDefaultV1,    // 2026-12-23 what REQUIRED and DEFAULT must make true on a new row (AIF-184 RD0)
+    DotscriptArrayAssignV1, // 2026-12-29 DotScript indexed assignment (AIF-038)
     SilentZeroV1,         // 2026-12-24 division by zero, MOD by zero and CAST of text refuse (AIF-117)
     ForeignKeysV1,        // 2026-12-23 what a foreign key must make true on every write (AIF-184 FK0)
     TriggersV1,           // 2026-12-23 what a trigger must make true on every write (AIF-087 T0)
@@ -2892,6 +2893,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         true,
         RegressionValidator::WorkspaceViewsSaveV1,
         true    // VIEW and SQLSEL print through cli::cmdout
+    },
+    {
+        "DOTSCRIPT_ARRAY_ASSIGN",
+        "dotscript_array_assign_regression.dts",
+        "DOTSCRIPT INDEXED ASSIGNMENT (AIF-038, 2026-12-29 PT; arrays spec sec. 8, 9, 11, 13, 29). VAR name[i] = expr replaces one element of an existing array. DotscriptArrayAssignV1 grades 24 markers and 12 message blocks. A_T1 one element replaced, neighbours kept, any type; A_T2 computed, whole-decimal and function indexes; A_T3 nested [i][j] and [i,j]; A_T4 a write is seen through every holder of the shared array, rebinding is separate; A_T5 inside LOOP and IF; A_T6 ARRAY_EXPECTED, ARRAY_INDEX_RANGE (no growth), ARRAY_INDEX_TYPE, ARRAY_INTERMEDIATE_TYPE and ARRAY_CYCLE (direct and indirect) refuse and change nothing. NOT CLAIMED: --script and STOP_ON_ERROR, which src/tests/test_array_assign_cli.py runs; array parameters of functions (F_T6 of AIF-218); array functions and the comma form on reads. Fixture-free; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DotscriptArrayAssignV1,
+        true    // ARRAY_* messages print through cli::cmdout
     },
     {
         "CASCADE_VIEWS",
@@ -19431,6 +19441,77 @@ bool validate_rel_save_load(const std::string& transcript)
 }
 
 
+// DOTSCRIPT_ARRAY_ASSIGN (2026-12-29 PT, AIF-038). Every marker once, in order
+// and true; each refusal inside its own block.
+bool validate_dotscript_array_assign(const RegressionSpec& spec, const std::string& transcript)
+{
+    const char* L = "DOTSCRIPT_ARRAY_ASSIGN";
+    static constexpr std::array<std::array<const char*, 2>, 12> kBlocks = {{
+        {{"DSA-E1", "$dsa_s is not an array."}},
+        {{"DSA-E2", "Array index 3 is outside the valid range 1..2."}},
+        {{"DSA-E3", "Array index 0 is outside the valid range 1..2."}},
+        {{"DSA-E4", "Array index -1 is outside the valid range 1..2."}},
+        {{"DSA-E5", "Array index 1.5 is not an exact integer."}},
+        {{"DSA-E6", "Array index \"2\" is not an exact integer."}},
+        {{"DSA-E7", "Array index .T. is not an exact integer."}},
+        {{"DSA-E8", "Element 1 of $dsa_e is not an array and cannot be indexed."}},
+        {{"DSA-E9", "Cannot store this array in $dsa_e: the array would contain itself."}},
+        {{"DSA-E10", "Cannot store this array in $dsa_e: the array would contain itself."}},
+        {{"DSA-E11", "Cannot store this array in $dsa_w: the array would contain itself."}},
+        {{"DSA-E12", "VAR error: division by zero"}}
+    }};
+    for (const auto& want : kBlocks) {
+        const std::string id = want[0];
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, id + "-BEGIN", id + "-END", lines, error)) {
+            std::cout << L << ": FAIL -- " << id << ": " << error << "\n";
+            return false;
+        }
+        bool seen = false;
+        for (const std::string& line : lines) {
+            if (line.find(want[1]) != std::string::npos) { seen = true; break; }
+        }
+        if (!seen) {
+            std::cout << L << ": FAIL -- " << id << " did not print: " << want[1] << "\n";
+            return false;
+        }
+    }
+    if (transcript.find("DSA-REGRESSION-DONE") == std::string::npos) {
+        std::cout << L << ": FAIL -- the script did not reach its end.\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 24> kMarkers = {{
+        "A_T1_element_replaced",
+        "A_T1_neighbours_kept",
+        "A_T1_reads_own_old_value",
+        "A_T1_other_type",
+        "A_T1_logical",
+        "A_T2_computed_index",
+        "A_T2_whole_decimal_index",
+        "A_T2_case_and_spacing",
+        "A_T2_numeric_function_index",
+        "A_T2_comma_inside_call",
+        "A_T3_chained",
+        "A_T3_comma_form",
+        "A_T3_other_row_kept",
+        "A_T3_array_stored",
+        "A_T4_alias_write_seen",
+        "A_T4_original_write_seen",
+        "A_T4_stored_by_reference",
+        "A_T4_rebinding_is_separate",
+        "A_T5_in_loop",
+        "A_T5_in_if",
+        "A_T6_no_growth",
+        "A_T6_elements_unchanged",
+        "A_T6_scalar_unchanged",
+        "A_T6_works_after"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "A_T", kMarkers)) return false;
+    std::cout << L << ": PASS -- 24 markers and 12 message blocks.\n";
+    return true;
+}
+
 bool validate_dotscript_out(const std::string& transcript)
 {
     static constexpr std::array<const char*, 2> kRun = {{
@@ -19474,6 +19555,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
     switch (spec.validator) {
         case RegressionValidator::None:
             return true;
+        case RegressionValidator::DotscriptArrayAssignV1:
+            return validate_dotscript_array_assign(spec, transcript);
         case RegressionValidator::IdentityPersistV1:
             return validate_identity_persist(transcript);
         case RegressionValidator::IdentityAcceptV1:
