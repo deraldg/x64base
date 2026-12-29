@@ -29,7 +29,7 @@ Two roles in one file:
                  With FAKE_M365_DENY_SCOPES=Mail.Read (comma list) it exits 3
                  (consent needed) for a request naming one of those scopes.
   status|login|logout
-                 Exit 0 without network.
+                 Exit 0 without network; login says which sign-in it was asked for.
 
 Use:
   python fake_graph.py serve 8765 &
@@ -223,7 +223,11 @@ def main(argv):
             return 3
         print(f"{int(time.time()) + 3600} {TOKEN}")
         return 0
-    if cmd in ("status", "login", "logout"):
+    if cmd == "login":
+        how = "a typed code" if "--device-code" in argv else "the browser"
+        print(f"fake: sign-in with {how}, for {argv[argv.index('--scopes') + 1]}", file=sys.stderr)
+        return 0
+    if cmd in ("status", "logout"):
         return 0
     return 1
 

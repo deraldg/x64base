@@ -1,0 +1,35 @@
+* user_m365_v1.dts -- proof for docs/manuals/user/m365.md (AIF-216, 2026-12-28 PT).
+*
+* Run it from a session where the owner is ALREADY logged in (a script cannot
+* answer the password prompt), in a throwaway data folder
+* (python tools/checks/scratch_data.py make --name m365 --with schemas), with:
+*   DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+*   DOTTALK_M365_HELPER=<clone>/dottalkpp/tools/m365/fake_graph.py
+*   DOTTALK_M365_GRAPH_BASE=http://127.0.0.1:18765/v1.0
+* and the pretend Microsoft Graph running:
+*   python dottalkpp/tools/m365/fake_graph.py serve 18765
+* No Microsoft account, no real data.
+
+SET TALK OFF
+ECHO ===== USER M365 V1 START =====
+M365 STATUS
+M365 AUTH FOR CAL MAIL FILES
+M365 AUTH DEVICE FOR CAL
+M365 ME
+M365 LIST CAL
+M365 LIST MAIL TOP 2
+M365 LIST FILES
+M365 LIST FILES PATH Documents/School Work
+M365 LIST CAL INTO
+M365 LIST MAIL INTO MYMAIL
+USE m365/M365CAL
+SQLSEL SUBJECT, LOCATION FROM M365CAL WHERE CANCELLED = .F.
+USE m365/MYMAIL
+SQLSEL FROMADDR, SUBJECT FROM MYMAIL WHERE ISREAD = .F.
+USE
+M365 AUTH FOR SEND
+M365 SEND FROM note.txt SUBJECT Test from DotTalk++
+M365 LIST FILES PATH ../secrets
+M365 LIST FILES PATH Locked
+M365 LOGOUT
+ECHO ===== USER M365 V1 END =====

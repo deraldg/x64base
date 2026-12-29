@@ -235,7 +235,7 @@ token slices are taught here; the OAuth2 sign-in slice (C4) is not.
 Read your Microsoft 365 or personal Microsoft account through Microsoft Graph,
 and send a plain-text mail from it. An optional connector.
 
-    M365 AUTH [FOR <CAL|MAIL|FILES|SEND> ...] [TENANT <common|organizations|consumers|tenant-id>]
+    M365 AUTH [DEVICE] [FOR <CAL|MAIL|FILES|SEND> ...] [TENANT <common|organizations|consumers|tenant-id>]
     M365 ME
     M365 LIST CAL [DAYS <n>] [INTO [<table>]]
     M365 LIST MAIL [TOP <n>] [INTO [<table>]]
@@ -243,9 +243,12 @@ and send a plain-text mail from it. An optional connector.
     M365 SEND FROM <body-file> [TO <address>] SUBJECT <text to end of line>
     M365 LOGOUT
 
-- AUTH is the device-code sign-in: it prints an address and a code (valid 15
-  minutes); you sign in in any browser. Each verb asks only for its own
-  permission: `AUTH FOR CAL` (Calendars.Read), `MAIL` (Mail.Read), `FILES`
+- AUTH opens the browser of this machine and waits up to 5 minutes; the answer
+  comes back to `http://localhost` only (authorization code with PKCE, AIF-216).
+  AUTH DEVICE prints an address and a code instead (valid 15 minutes), for a
+  machine without a browser. It was the only way until 2026-12-28; Microsoft
+  advises organizations to block it, because a stranger can talk somebody into
+  typing a code. Each verb asks only for its own permission: `AUTH FOR CAL` (Calendars.Read), `MAIL` (Mail.Read), `FILES`
   (Files.Read), `SEND` (Mail.Send, the only write permission).
 - LIST MAIL shows headers only; bodies are never fetched. LIST CAL shows now
   through DAYS (default 7, 1 to 31) in local time.
@@ -265,7 +268,9 @@ S3 (LIST MAIL, LIST FILES) and S4 (SEND) [R, Grimwood,
 `labtalk/proofs/runs/20261212_m365_s1_windows.txt` and
 `20261213_m365_s2|s3|s4_windows.txt`]. INTO (S5) is proven only against the
 fake Graph server on Linux [R, Linux cloud, `20261213_m365_s5_cloud.txt`]; it
-has no Windows proof yet.
+has no Windows proof yet. The browser sign-in is proven on Linux with
+Microsoft's library against a pretend sign-in server; it has not run against
+Microsoft yet. User page: `docs/manuals/user/m365.md`.
 
 ### 4.4 The LTI 1.3 tool (AIF-194)
 

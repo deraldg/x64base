@@ -1,0 +1,23 @@
+id: proof.x64base.m365
+label: M365 command, signing in to Microsoft and reading one's own data
+state: runtime_observed
+source: docs/manuals/user/m365.md
+related:
+- docs/manuals/user/proofs/user_m365_v1.dts
+- docs/manuals/user/proofs/user_m365_v1.console.txt
+- docs/manuals/user/proofs/user_m365_v1_netoff_RED.console.txt
+- dottalkpp/tools/m365/test_m365_token.py
+- dottalkpp/tools/m365/fake_graph.py
+- labtalk/proofs/runs/20261212_m365_s1_windows.txt
+- labtalk/proofs/runs/20261213_m365_s2_windows.txt
+- labtalk/proofs/runs/20261213_m365_s3_windows.txt
+- labtalk/proofs/runs/20261213_m365_s4_windows.txt
+- labtalk/proofs/runs/20261213_m365_s5_cloud.txt
+- docs/maintenance/X64BASE_M365_GRAPH_COMMAND_SCOPING_V1.md
+notes: >-
+  Live against Microsoft on Windows, 2026-12-12 and 13 PT, by the owner: typed-code sign-in, ME, LIST CAL, LIST
+  MAIL, LIST FILES and SEND. On Linux against a pretend Graph server, 2026-12-28 PT: every verb of the user page,
+  INTO with the rows read back by SQLSEL, two refusals, and the refusal with the network switch off. The browser
+  sign-in ran with the real MSAL against a pretend sign-in server on loopback. It would be shown false by a sign-in
+  accepted from an answer with a foreign state, or by a network verb that runs with the switch off. NOT covered: the
+  browser sign-in against Microsoft, INTO on Windows, a school or work account, and anything about learning.

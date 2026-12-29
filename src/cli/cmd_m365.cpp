@@ -25,7 +25,7 @@
 // usage:
 //   M365 USAGE
 //   M365 STATUS
-//   M365 AUTH [FOR <CAL|MAIL|FILES|SEND> ...] [TENANT <common|organizations|consumers|tenant-id>]
+//   M365 AUTH [DEVICE] [FOR <CAL|MAIL|FILES|SEND> ...] [TENANT <common|organizations|consumers|tenant-id>]
 //   M365 LOGOUT
 //   M365 ME
 //   M365 LIST CAL [DAYS <n>] [INTO [<table>]]
@@ -38,6 +38,7 @@
 //   M365 AUTH
 //   M365 ME
 //   M365 AUTH FOR CAL
+//   M365 AUTH DEVICE FOR CAL
 //   M365 LIST CAL DAYS 14
 //   M365 AUTH FOR MAIL FILES
 //   M365 LIST MAIL TOP 20
@@ -51,7 +52,9 @@
 // notes:
 //   M365 with no arguments shows usage.
 //   USAGE and STATUS make no network request, need no permission, and never print a token.
-//   AUTH uses the device-code sign-in: it prints a web address and a code; open the address in any browser, enter the code and sign in. The code lasts 15 minutes.
+//   AUTH opens your own browser at Microsoft's sign-in page and waits up to 5 minutes. The answer comes back to this machine only (http://localhost).
+//   AUTH DEVICE is for a machine without a browser: it prints a web address and a code; open the address in any browser, enter the code and sign in. The code lasts 15 minutes. Never enter a code that somebody else sent you: it signs them in as you. Many organizations block this kind of sign-in.
+//   A registration of your own needs the address http://localhost under Mobile and desktop applications for AUTH, and Allow public client flows = Yes for AUTH DEVICE.
 //   ME needs the permission User.Read, which AUTH asks for.
 //   LIST CAL needs Calendars.Read; grant it once with M365 AUTH FOR CAL. Each verb asks only for its own permission.
 //   LIST MAIL needs Mail.Read (M365 AUTH FOR MAIL); LIST FILES needs Files.Read (M365 AUTH FOR FILES). FOR takes several words: M365 AUTH FOR CAL MAIL FILES.
@@ -88,7 +91,7 @@
 // AIF-199, slices S1-S5. Design and approved rulings M-a..M-l:
 // docs/maintenance/X64BASE_M365_GRAPH_COMMAND_SCOPING_V1.md.
 //
-// SPLIT OF WORK (ruling M-c). OAuth -- device code, refresh, the encrypted
+// SPLIT OF WORK (ruling M-c). OAuth -- sign-in, refresh, the encrypted
 // cache -- is done by Microsoft's MSAL in a Python helper, the same shape as
 // SMTP over smtp_probe.py. This file never sees a refresh token. It asks the
 // helper for a short-lived access token over a pipe, keeps it in memory, and
@@ -194,7 +197,7 @@ void usage()
         << "Usage:\n"
         << "  M365 USAGE\n"
         << "  M365 STATUS\n"
-        << "  M365 AUTH [FOR <CAL|MAIL|FILES|SEND> ...] [TENANT <common|organizations|consumers|tenant-id>]\n"
+        << "  M365 AUTH [DEVICE] [FOR <CAL|MAIL|FILES|SEND> ...] [TENANT <common|organizations|consumers|tenant-id>]\n"
         << "  M365 LOGOUT\n"
         << "  M365 ME\n"
         << "  M365 LIST CAL [DAYS <n>] [INTO [<table>]]\n"
@@ -215,7 +218,9 @@ void usage()
         << "  M365 SEND FROM note.txt SUBJECT Test from DotTalk++\n"
         << "Notes:\n"
         << "  - USAGE and STATUS make no network request and never print a token.\n"
-        << "  - AUTH prints a web address and a code; sign in there with your Microsoft account.\n"
+        << "  - AUTH opens your browser at Microsoft's sign-in page and waits up to 5 minutes.\n"
+        << "  - AUTH DEVICE prints a web address and a code instead, for a machine without a\n"
+        << "    browser. Never enter a code that somebody else sent you.\n"
         << "  - School accounts may need an administrator to approve the app first; a personal\n"
         << "    Microsoft account works too.\n"
         << "  - Network verbs need DOTTALK_ALLOW_HOST_COMMANDS=1, DOTTALK_ALLOW_NETWORK=1 and\n"
@@ -419,11 +424,11 @@ std::string explain_helper_exit(int rc)
     case kNoAccount:      return "not signed in -- run M365 AUTH";
     case kInteraction:    return "sign-in needed -- run M365 AUTH";
     case kAdminConsent:   return "your organization requires an administrator to approve this app; ask your IT admin, or sign in with a personal Microsoft account";
-    case kDeclined:       return "sign-in was declined or the code expired -- run M365 AUTH again";
+    case kDeclined:       return "sign-in was declined, not finished in time, or the code expired -- run M365 AUTH again";
     case kNotConfigured:  return "no client ID configured -- see tools/m365/m365_app.json or set DOTTALK_M365_CLIENT_ID";
     case kNoMsal:         return "Python package msal is missing -- pip install msal msal-extensions (into the Python that M365 uses; DOTTALK_M365_PYTHON)";
     case kNoSecureStore:  return "no secure token store on this platform (see the message above); nothing was read or written";
-    case kAppSetup:       return "the app registration is not finished (Allow public client flows is off); see the message above";
+    case kAppSetup:       return "the app registration is not finished; see the message above";
     case -1:              return "the helper could not run";
     default:              return "the helper failed (exit " + std::to_string(rc) + "); see the message above";
     }
@@ -659,7 +664,9 @@ void do_auth(std::istringstream& S)
 {
     std::string tenant, tok;
     std::string scopes = kScopeMe;
+    bool device = false;
     while (S >> tok) {
+        if (upper(tok) == "DEVICE") { device = true; continue; }
         if (upper(tok) == "FOR") {
             // FOR takes one or more area words; the first other word ends the list.
             int taken = 0;
@@ -673,7 +680,7 @@ void do_auth(std::istringstream& S)
                 ++taken;
                 mark = S.tellg();
             }
-            if (taken == 0) { say("AUTH: FOR expects CAL, MAIL or FILES"); return; }
+            if (taken == 0) { say("AUTH: FOR expects CAL, MAIL, FILES or SEND"); return; }
             continue;
         }
         if (upper(tok) == "TENANT") {
@@ -691,6 +698,7 @@ void do_auth(std::istringstream& S)
     if (!network_ok("AUTH")) return;
     wipe_all_tokens();
     std::vector<std::string> args = {"login", "--scopes", scopes};
+    if (device) args.push_back("--device-code");
     if (!tenant.empty()) { args.push_back("--tenant"); args.push_back(tenant); }
     std::string err;
     const int rc = run_helper(args, err);

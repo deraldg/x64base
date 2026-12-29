@@ -462,3 +462,26 @@ connectors, one row in the website matrix (tag: manual), CMDHELPCHK picks up the
   Character fields are cut at the field length on a UTF-8 character boundary.
 - Proof: `labtalk/proofs/runs/20261213_m365_s5_cloud.txt` (Linux, fake Graph). Live check on
   Grimwood: counts only, the tables stay on the owner's disk.
+
+## 15. Browser sign-in as built (AIF-216, 2026-12-28 PT)
+
+- `M365 AUTH` now signs in through this machine's browser: authorization code with PKCE, by
+  MSAL's `acquire_token_interactive`. `M365 AUTH DEVICE` keeps the device code of slice S1, for a
+  machine without a browser. This replaces "AUTH uses the device-code sign-in" in sections 5 and 10.
+- Why: a device code signs in whoever asked for it, so an attacker can send one to a victim.
+  Microsoft advises organizations to block that flow
+  (https://learn.microsoft.com/entra/identity/conditional-access/policy-block-authentication-flows,
+  read 2026-12-28 PT). The browser's answer can come back only to this machine.
+- `prompt=select_account`: the browser asks which account, so it never signs in the wrong one unasked.
+- The registration needs one more address: Authentication > Mobile and desktop applications >
+  `http://localhost`. MSAL picks a free port; Entra ignores the port for localhost. "Allow public
+  client flows" is needed only for DEVICE. No secret.
+- **Without that address** Microsoft shows AADSTS50011 on its own page and never sends the browser
+  back, so the helper would wait five minutes for nothing. It says so before it opens the browser and
+  names AUTH DEVICE. If the error does come back (50011 or 500113) it is exit 9, with the fix.
+- Not finished in five minutes, or cancelled: exit 5.
+- Proof: `test_m365_token.py`, which runs the real MSAL against a pretend sign-in server on
+  loopback (PKCE, a foreign answer, cancel), and `docs/manuals/user/proofs/user_m365_v1.console.txt`
+  (Linux). Owed: one Windows run against Microsoft, after the owner adds the address.
+- Who: the owner asked for an Entra showcase on 2026-12-28 PT and accepted its plan. Claude
+  found the problem while planning it, and built this.

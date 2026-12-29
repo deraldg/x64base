@@ -13,6 +13,11 @@ This project follows a lightweight form of Keep a Changelog.
 
 ### Added
 
+- `M365 AUTH` signs in through your browser. The typed code is now
+  `M365 AUTH DEVICE`, for a machine without a browser; Microsoft advises
+  organizations to block that kind of sign-in. A registration of your own needs
+  the address `http://localhost` under Mobile and desktop applications. New user
+  manual page: `docs/manuals/user/m365.md`. (AIF-216.)
 - Required and default values. A new row gets the DEFAULT of each field it leaves
   out, and is refused when a REQUIRED field has no value, on every way in: APPEND,
   INSERT, imports, SQLSEL and ODBC. Declare them with `RULE BIND ... DEFAULT v

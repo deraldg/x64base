@@ -17,7 +17,9 @@ Design and rulings: docs/maintenance/X64BASE_M365_GRAPH_COMMAND_SCOPING_V1.md.
 Sub-commands (the C++ side relies on these exit codes):
 
     status                       stdout: "account=<name>" when signed in
-    login   --scopes "<s>"       device-code sign-in; instructions on stderr
+    login   --scopes "<s>" [--device-code]
+                                 sign in through the browser on this machine, or
+                                 with a typed code; instructions on stderr
     acquire --scopes "<s>" [--force-refresh]
                                  stdout: "<expires_on_epoch> <access_token>"
     logout                       remove every account from the cache
@@ -28,11 +30,12 @@ Exit codes:
     2 no account in the cache (status, acquire)
     3 interaction needed (run M365 AUTH)
     4 the organization requires an administrator to approve the app
-    5 sign-in declined, or the code expired
+    5 sign-in declined, not finished in time, or the code expired
     6 no client ID configured
     7 Python package msal or msal-extensions missing
     8 no secure token store on this platform (plaintext refused)
-    9 the app registration is incomplete (public client flows are off)
+    9 the app registration is incomplete (public client flows are off, or it has
+      no http://localhost address for the browser sign-in)
 
 Rules this file keeps:
   - Never prints, logs or writes a refresh token outside the encrypted cache.
@@ -66,7 +69,14 @@ EXIT_APP_SETUP = 9
 
 # AADSTS70002: the client is not marked as a public ("mobile") client, so
 # device-code sign-in is refused. Fix: Authentication > Allow public client flows = Yes.
-APP_SETUP_CODES = {70002}
+PUBLIC_CLIENT_OFF = 70002
+# AADSTS50011 / AADSTS500113: the app has no matching redirect address. Microsoft
+# usually shows these on its own page and never sends the browser back, so the
+# hint is printed before the browser opens as well.
+NO_REDIRECT_CODES = {50011, 500113}
+APP_SETUP_CODES = {PUBLIC_CLIENT_OFF} | NO_REDIRECT_CODES
+
+BROWSER_WAIT_S = 300
 
 # AADSTS codes that mean "a tenant policy blocks user consent for this app".
 ADMIN_CONSENT_CODES = {90094, 90095, 650056}
@@ -200,13 +210,17 @@ def report_failure(result: dict, what: str, interactive: bool = False) -> int:
     code = classify_failure(result, interactive)
     codes = result.get("error_codes") or []
     tag = f" (AADSTS{codes[0]})" if codes else ""
-    if code == EXIT_APP_SETUP:
+    if code == EXIT_APP_SETUP and set(codes) & NO_REDIRECT_CODES:
+        say(f"{what}: the app registration has no address for the browser sign-in yet{tag}; in the Entra "
+            "admin center open the app, Authentication, Mobile and desktop applications, add http://localhost, "
+            "and Save. Until then: M365 AUTH DEVICE")
+    elif code == EXIT_APP_SETUP:
         say(f"{what}: the app registration does not allow device-code sign-in yet{tag}; in the Entra "
             "admin center open the app, Authentication, set 'Allow public client flows' to Yes, and Save")
     elif code == EXIT_ADMIN_CONSENT:
         say(f"{what}: your organization requires an administrator to approve this app{tag}")
     elif code == EXIT_DECLINED:
-        say(f"{what}: sign-in was declined or the code expired")
+        say(f"{what}: sign-in was declined, not finished in time, or the code expired")
     elif code == EXIT_INTERACTION:
         say(f"{what}: sign-in needed{tag}")
     else:
@@ -260,6 +274,50 @@ def poll_device_flow(app, flow: dict, sleep=time.sleep, now=time.time) -> dict:
             sleep(POLL_BACKOFF_S * attempt)
 
 
+def show_address(address: str) -> None:
+    """Called by MSAL when it could not open a browser by itself."""
+    say("no browser opened. Open this address in a browser ON THIS MACHINE (it answers to localhost); "
+        "from another machine use M365 AUTH DEVICE instead:")
+    print(address, file=sys.stderr, flush=True)
+
+
+def browser_login(app, scopes: list[str], wait: int = BROWSER_WAIT_S) -> dict:
+    """Authorization code flow with PKCE, through this machine's own browser.
+
+    MSAL opens the browser, listens on a free port of 127.0.0.1 for the answer,
+    and checks the one-time state and the PKCE code itself. Preferred over the
+    device code because the sign-in can only come back to this machine; a device
+    code works for whoever talked the user into typing it, which is why Microsoft
+    advises organizations to block that flow.
+    """
+    say(f"opening your browser to sign in; waiting up to {wait} seconds")
+    say("if Microsoft's page says AADSTS50011, the app registration has no http://localhost address yet: "
+        "press Ctrl+C and use M365 AUTH DEVICE")
+    try:
+        return app.acquire_token_interactive(
+            scopes=scopes,
+            prompt="select_account",  # never pick up the browser's current account unasked
+            timeout=wait,
+            auth_uri_callback=show_address,
+            success_template="Signed in. You can close this tab and go back to DotTalk++.",
+        )
+    except Exception as exc:
+        # MSAL raises BrowserInteractionTimeoutError, which it does not export at the top level.
+        if type(exc).__name__ != "BrowserInteractionTimeoutError":
+            raise
+        return {"error": "expired_token"}
+
+
+def device_login(app, scopes: list[str]) -> dict:
+    flow = app.initiate_device_flow(scopes=scopes)
+    if "user_code" not in flow:
+        return flow
+    # The message names the web address and the code; it is meant for the user.
+    print(flow["message"], file=sys.stderr, flush=True)
+    say("type this code only because you just asked for it here; never type one that somebody sent you")
+    return poll_device_flow(app, flow)
+
+
 def cmd_login(args) -> int:
     cfg = load_config()
     if args.tenant and not valid_tenant(args.tenant):
@@ -267,12 +325,7 @@ def cmd_login(args) -> int:
         return EXIT_ERROR
     app = build_app(cfg, args.tenant)
     scopes = split_scopes(args.scopes)
-    flow = app.initiate_device_flow(scopes=scopes)
-    if "user_code" not in flow:
-        return report_failure(flow, "sign-in could not start", interactive=True)
-    # The message names the web address and the code; it is meant for the user.
-    print(flow["message"], file=sys.stderr, flush=True)
-    result = poll_device_flow(app, flow)
+    result = device_login(app, scopes) if args.device_code else browser_login(app, scopes)
     if "access_token" not in result:
         return report_failure(result, "sign-in", interactive=True)
     name = (result.get("id_token_claims") or {}).get("preferred_username", "")
@@ -318,6 +371,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("login")
     p.add_argument("--scopes", default="User.Read")
     p.add_argument("--tenant", default=None)
+    p.add_argument("--device-code", action="store_true")
     p = sub.add_parser("acquire")
     p.add_argument("--scopes", default="User.Read")
     p.add_argument("--force-refresh", action="store_true")
