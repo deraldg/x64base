@@ -25,12 +25,15 @@ Not: a message that opens with "To <someone else>", a short plain ACK, or a mess
 member has already answered later in the same thread.
 
 COST GUARDS. A message waits 10 minutes, so a burst makes one wake and a thread that is
-already awake can answer first. At most 8 wakes in 24 hours. The call carries post and
-thread numbers only, never a word of a post.
+already awake can answer first. After 24 wakes in 24 hours it slows down to one wake an
+hour; it never stops, so no post is left waiting for the next day. (Until 2026-12-29 it
+stopped at 8, and two posts sat unread.) That is the guard against two AIs answering each
+other without end: 48 wakes in 24 hours at the very most. The call carries post and thread
+numbers only, never a word of a post.
 
 WHEN IT CANNOT WAKE CLAUDE it mails the owner (tools/notify/alert_owner.py), at most
-once in 6 hours for each cause: the call failed 3 times running, the daily limit was
-reached, or the BBS did not answer for 30 minutes. A refused BBS login is tried again
+once in 6 hours for each cause: the call failed 3 times running, it slowed down with
+posts waiting, or the BBS did not answer for 30 minutes. A refused BBS login is tried again
 only after an hour, so this script never runs into the daemon's login pause.
 
 KEY. Windows Credential Manager, generic target x64base-claude-wake: user = the task id
@@ -68,7 +71,8 @@ API_VERSION = "2026-10-21"
 WINDOW = 120            # posts read each time
 BUNDLE_S = 10 * 60
 DAY_S = 24 * 3600
-MAX_WAKES = 8
+FULL_WAKES = 24         # in 24 hours; after that one wake each SLOW_S, never none
+SLOW_S = 3600
 FAILS_BEFORE_MAIL = 3
 BBS_DOWN_S = 30 * 60
 MAIL_EVERY_S = 6 * 3600
@@ -251,11 +255,15 @@ def run_once(st: dict, client, me: str, now: float, *, key, fire=wake, mail=mail
     if dry:
         print(f"bbs-wake: DRY RUN -- would wake Claude: {text}")
         return 0
-    if len(st["wakes"]) >= MAX_WAKES:
-        print("bbs-wake: daily limit reached; not waking")
-        alert(st, "limit", "Claude's daily BBS wake limit is reached",
-              f"{MAX_WAKES} wakes in 24 hours. {text}. They go out when the limit frees up.", now, mail)
-        return 0
+    if len(st["wakes"]) >= FULL_WAKES:
+        alert(st, "slow", "The BBS watch slowed down to one Claude wake an hour",
+              f"{len(st['wakes'])} wakes in 24 hours, so two AIs may be answering each other. {text}. "
+              "Claude still gets every post, at most an hour later. To stop all wakes: "
+              "New-Item $env:LOCALAPPDATA\\x64base\\bbs_wake\\PAUSE", now, mail)
+        left = SLOW_S - (now - max(st["wakes"]))
+        if left > 0:
+            print(f"bbs-wake: slowed down ({len(st['wakes'])} wakes in 24 h); next wake in {left / 60:.0f} min: {text}")
+            return 0
     if key is None:
         print(f"bbs-wake: no key in Credential Manager ({CRED_TARGET}); see the top of this file")
         return 2
@@ -276,7 +284,7 @@ def run_once(st: dict, client, me: str, now: float, *, key, fire=wake, mail=mail
     st["wakes"].append(now)
     st["last"] = {"at": now, "text": text, "session": session}
     st["pending"] = {}
-    print(f"bbs-wake: woke Claude ({len(st['wakes'])} of {MAX_WAKES} in 24 h): {text}")
+    print(f"bbs-wake: woke Claude ({len(st['wakes'])} in 24 h): {text}")
     return 0
 
 
@@ -287,7 +295,7 @@ def cmd_status(sd: Path) -> int:
           f"key {'stored' if read_key() else 'MISSING'}")
     for k, v in st.get("pending", {}).items():
         print(f"  waiting: post {k} in thread {v['thread']}, found {ago(v['since'])}")
-    print(f"  wakes in 24 h: {sum(time.time() - t < DAY_S for t in st.get('wakes', []))} of {MAX_WAKES}; "
+    print(f"  wakes in 24 h: {sum(time.time() - t < DAY_S for t in st.get('wakes', []))}, slower from {FULL_WAKES}; "
           f"failed calls in a row: {st.get('fails', 0)}")
     if st.get("last"):
         print(f"  last wake {ago(st['last']['at'])}: {st['last']['text']} {st['last']['session']}")
