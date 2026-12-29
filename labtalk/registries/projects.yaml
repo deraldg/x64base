@@ -657,14 +657,17 @@ projects:
     root: D:/code/ccode
     owner_repo: deraldg/x64base
     upstream_authority: project.x64base.runtime
-    lanes: [expression_runtime, arrays, tuples, codeblocks, maps, errorstop, lexing, functions_procedures, error_handling]
+    owning_lifecycle: dottalkpp_sdlc
+    related_aifs: [AIF-109, AIF-036, AIF-037, AIF-038, AIF-217, AIF-218, AIF-219]
+    lanes: [expression_runtime, arrays, tuples, codeblocks, maps, errorstop, lexing, functions_procedures, error_handling, language_spec]
     docs:
       - docs/maintenance/DOTSCRIPT_ARRAYS_SPEC_V1.md
       - docs/maintenance/DOTSCRIPT_ARRAYS_LANE_V1.md
       - docs/maintenance/DOTSCRIPT_STOP_ON_ERROR_LANE_V1.md
       - docs/maintenance/DOTSCRIPT_FUNCTION_SURFACE_PRIOR_ART_V1.md
       - docs/maintenance/DOTSCRIPT_BUILD_PLAN_V1.md
-    notes: The DotScript command/expression language surface, promoted from the project.x64base.runtime 'dotscript' lane per AIF-040. Owns the arrays lane (AIF-038, arrays RUNTIME-LIVE 2026-08; spec normative) and the incoming tuple field-type extension lane; stop_on_error (AIF-036) and the comment lexer (AIF-037) are proven surfaces here. 2026-08-12 (owner directive, DotScript-as-product pass) -- two lanes added for the externally-evaluated critical gaps, both under AIF-109 (the product-gap umbrella) -- functions_procedures (call frames, parameters, LOCAL, RETURN; removes the 1-subscript nesting limit; promotes DEFFN/DEFCMD from text macros on seams they already own; semantics pre-ruled by ARRAYS_SPEC s19) and error_handling (structured ON ERROR / TRY, extending the s29 message-id contract; distinct from errorstop's threshold). Prior-art findings and the five pending owner rulings are in DOTSCRIPT_FUNCTION_SURFACE_PRIOR_ART_V1.md. Runtime truth still originates in project.x64base.runtime.
+      - docs/maintenance/DOTSCRIPT_1_0_RELEASE_PROGRAM_V1.md
+    notes: The DotScript command/expression language surface, promoted from the project.x64base.runtime 'dotscript' lane per AIF-040. Owns the arrays lane (AIF-038, arrays RUNTIME-LIVE 2026-08; spec normative) and the incoming tuple field-type extension lane; stop_on_error (AIF-036) and the comment lexer (AIF-037) are proven surfaces here. 2026-08-12 (owner directive, DotScript-as-product pass) -- two lanes added for the externally-evaluated critical gaps, both under AIF-109 (the product-gap umbrella) -- functions_procedures (call frames, parameters, LOCAL, RETURN; removes the 1-subscript nesting limit; promotes DEFFN/DEFCMD from text macros on seams they already own; semantics pre-ruled by ARRAYS_SPEC s19) and error_handling (structured ON ERROR / TRY, extending the s29 message-id contract; distinct from errorstop's threshold). Prior-art findings and the five pending owner rulings are in DOTSCRIPT_FUNCTION_SURFACE_PRIOR_ART_V1.md. Runtime truth still originates in project.x64base.runtime. 2026-12-29 (owner ruling) -- the push to a professional-level DotScript runs as the DotScript 1.0 release program of this project, governed as SDLC (owning_lifecycle above). It is not a single AIF lane; each piece of work gets its own AIF lane when chartered. First lanes, claimed 2026-12-29 by member.ai.grok.xai are AIF-217 (dotscript-1-0-spec, registry lane language_spec) language specification and conformance suite; AIF-218 (dotscript-functions-procedures) now the numbered home of functions_procedures; AIF-219 (dotscript-error-handling) now the numbered home of error_handling. AIF-109 remains the product-gap list that feeds these lanes. The five rulings named above were resolved 2026-08-12 (D1-D5 in DOTSCRIPT_BUILD_PLAN_V1.md sec. 2) and stand. The program doc is DOTSCRIPT_1_0_RELEASE_PROGRAM_V1.md (review-needed); no engine change is approved by chartering.
 
   - id: project.labtalk.pdlc
     name: PDLC - Programming Development Life Cycle (Student/Working Model)
