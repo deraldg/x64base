@@ -1461,6 +1461,27 @@ The rows an app starts with are files in `app/feed`, which git ignores. A clean-
 
 **Credit.** The x64base project (Claude, Anthropic): the cause, and both fixes proposed. Claude (Anthropic): confirmed it, wrote the fixes, and chose to check every file instead of only that there are files. Derald: the Windows run that showed it.
 
+## 55. The launcher counts rows and keys (2026-12-28)
+
+**What went wrong.** The clean-up of section 54 also emptied index folders and left the folders. `Start-HouseApp.ps1` looked only for the folder, so it called every index built. A new copy whose tables had filled badly was called ready too: on 2026-12-28 one first start of the creamery's app on Windows ran out of memory and left the books empty.
+The third trap is in unique keys. The engine trusts the note beside a key's index (`stamp.txt`) also when the index is gone, and then accepts a repeated key.
+
+**What changed**, in the one launcher that all six house apps share:
+
+- An index counts as built only when its file holds at least one tag. If not, that index is built again; `-Reset` is not needed.
+- A new copy is ready only when every table has the rows its own files say it should. If not, the start stops and names them ("ENTRIES has 0 of 8444 rows"), and the next start makes the copy again. An older copy whose table has lost all its rows gets a warning and is not touched.
+- When a key's index is gone or blank, its note is renamed to `stamp.txt.old`. The engine then builds the index again when it next needs it.
+
+**Decided, and why.** The first version judged an index by the size of its file: 8 KB or less was blank. That held on Linux only. On Windows a blank key index is 1,048,576 bytes and one with a single key 1,048,716, as the x64base project measured. So the launcher reads the number of entries from the file's own header, which is the same on both.
+
+**Tested (Linux, with stand-ins for the apps' windows).** All six apps start, and a second start finds nothing to do. Deleted, zero-length and blank index files are built again, also blank ones stretched to the Windows size. Three keys that had checked 0 records check 516, 16 and 16 again. A failed import stops the start, and the next one repairs it. **Not run on Windows.**
+
+**Windows, before this change.** The x64base project reports that `ltc_live_test.py` passed 23 of 23 there on 2026-12-28, after the rows were made again, and that the creamery's app has all its rows and 47 indexes.
+
+**The lesson.** A measure that works on one machine is a guess about the next one. Ask the thing itself how much it holds.
+
+**Credit.** The x64base project (Claude, Anthropic): found the emptied folders, asked for the three checks, confirmed the fault in the notes and measured the sizes on Windows. Claude (Anthropic): the checks and their tests. LMDB, by Howard Chu (Symas): the index file and its header.
+
 ## Next
 
 All steps of the plan are in the data now. The boats' six-boat year with its forecast passed on Windows on 2026-12-26, at commit 8b06c4aea5: 104 of 104, 12 of 12 and
