@@ -2,46 +2,46 @@
   "schema": "x64base.developer-manual-latest.v1",
   "status": "assembled-candidate",
   "proof_label": "generated-reviewed",
-  "note": "Latest manifest-driven ASSEMBLED build of the developer manual, regenerated from source by tools/manualgen/assemble_manual.py. This is a candidate build; the gated 'accepted' manual (developer_manual_publication_v1.md) remains the reviewed baseline.",
-  "generated_on": "2026-12-22",
-  "generated_utc": "2026-12-22T18:40:26Z",
-  "source_commit": "828c540ef",
+  "note": "Latest manifest-driven assembled build of the developer manual, regenerated from source by tools/manualgen/assemble_manual.py. This is a candidate build; the gated 'accepted' manual (developer_manual_publication_v1.md) remains the reviewed baseline.",
+  "generated_on": "2026-12-29",
+  "generated_utc": "2026-12-29T15:09:17Z",
+  "source_commit": "4e6cd5fe35",
   "source_commit_role": "repository-head-context-only",
   "source_state": "assembled-candidate-from-local-worktree",
-  "source_assembly_sha256": "D57F5A64CED2D616627CB03B72C27B4F289FC212893ACF694C3DF554AF7AA0A3",
-  "source_assembly_report_sha256": "11BF6C28626B7835E523EC4D609D017B3049C723A36B4908B859E3C3F4CC3F5C",
+  "source_assembly_sha256": "441EA82A733D03854C55CDAF557288823970B43931E8E7DC44C84F54CA4BC806",
+  "source_assembly_report_sha256": "2961BA0CEF85B53CF6AFEEEE3805174C5813712ADCD5652DDF9609770A502E7E",
   "format_freshness": "PASS_ALL_FORMATS_AT_OR_AFTER_MARKDOWN",
   "counts": {
-    "parts": 95,
+    "parts": 97,
     "greenfield_generated": 7,
     "command_pages_bound": 191,
-    "functions_harvested": 85,
-    "diagrams_bound": 35,
-    "figures_placed": 44,
+    "functions_harvested": 87,
+    "diagrams_bound": 39,
+    "figures_placed": 50,
     "figures_refused": 0,
-    "headings": 3184
+    "headings": 3250
   },
-  "total_lines": 41925,
+  "total_lines": 47480,
   "drift_gate": "tools/manualgen/check_manual_drift.py",
   "assembler": "manual-assembler/0.1.0 (MANUAL-ASSEMBLY M3)",
   "artifacts": [
     {
       "file": "developer-manual-latest.md",
       "route": "/downloads/current/developer-manual-latest.md",
-      "bytes": 1622750,
-      "sha256": "D57F5A64CED2D616627CB03B72C27B4F289FC212893ACF694C3DF554AF7AA0A3"
+      "bytes": 1913455,
+      "sha256": "441EA82A733D03854C55CDAF557288823970B43931E8E7DC44C84F54CA4BC806"
     },
     {
       "file": "developer-manual-latest.pdf",
       "route": "/downloads/current/developer-manual-latest.pdf",
-      "bytes": 29619900,
-      "sha256": "CA621D10B428110F80470DE59DE4E6922DDBB4AF34A14B4947F818B69E40BFD0"
+      "bytes": 33991073,
+      "sha256": "C9B803AAD3D2DBB8305B3D22415DDE5D3C555262D3AEB8C3A99A484BFD4F1BA4"
     },
     {
       "file": "developer-manual-latest.html",
       "route": "/downloads/current/developer-manual-latest.html",
-      "bytes": 4561006,
-      "sha256": "6EF660EDB2236DC062DD4BC540E83A3D2484EF000A46F2423367F631E2C99301"
+      "bytes": 5122494,
+      "sha256": "A0C1B8A3333D5571105899C2B3177ECBD3A59CB71354DBB284DDDD96D30E20EC"
     }
   ]
 }
