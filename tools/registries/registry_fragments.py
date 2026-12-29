@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: registries
+# layer: tool
+# owns: one-file-per-record registry fragments, so concurrent sessions do not collide
+# project: project.x64base.runtime
+# lane: AIF-064
+# owner: member.derald
+# status: candidate
+# entry: python tools/registries/registry_fragments.py check
+# invoked_by: labtalk/ai_portal/generate_tier0_state.py, manual
 """
 Registry fragments -- one file per record, so concurrent sessions stop colliding.
 

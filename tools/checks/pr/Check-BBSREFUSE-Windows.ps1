@@ -26,7 +26,7 @@ try {
     }
     $tests = 'bbs_exchange_guard_smoke', 'identity_catalog_gate_smoke', 'conch_lease_smoke', 'bbs_login_limit_smoke', 'dottalkpp_bbs_read_view_test'
     $buildArgs = @('--build', 'build', '--config', 'Release', '--target') + $tests
-    . (Join-Path $PSScriptRoot 'CheckWait.ps1')
+    . $(if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'CheckWait.ps1'))) { Join-Path $PSScriptRoot 'CheckWait.ps1' } else { 'D:\code\ccode\tools\checks\pr\CheckWait.ps1' })
     Invoke-CheckBuild -BuildArgs $buildArgs -RunLog $runLog -Verdicts $verdicts
 
     $PSNativeCommandUseErrorActionPreference = $false
@@ -46,7 +46,7 @@ finally {
     Write-Host ''
     Write-Host '==== BBS refuses a lost store: check summary ===='
     foreach ($k in $verdicts.Keys) { Write-Host ('{0,-40} {1}' -f $k, $verdicts[$k]) }
-    Write-Host 'Not live until the BBS server is rebuilt (elevated): .\start_dtbbsd.ps1 rebuild'
+    Write-Host 'A code change is live only after the BBS server is rebuilt (elevated): .\start_dtbbsd.ps1 rebuild'
     Write-Host "Full log: $transcript"
     Write-Host "Build + run log: $runLog"
     Stop-Transcript | Out-Null

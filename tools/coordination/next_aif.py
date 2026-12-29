@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: coordination
+# layer: tool
+# owns: reports the next free AIF number from the intake queue and the claim files
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/coordination/next_aif.py
+# invoked_by: manual
 """Report the next free AIF number.
 
 WHY THIS EXISTS AND WHY IT IS NOT A ONE-LINER: an AIF number can be taken in

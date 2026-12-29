@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: gui
+# layer: build
+# owns: builds and launches the generated native Workbench in its own build folder
+# project: project.x64base.runtime
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: python gui/uidef/build_workbench.py [--launch] [--install-deps]
+# invoked_by: manual
 """Build/launch the generated native Workbench, without staging over APPGUI.
 
 Windows: uses the installed VS 2022 toolchain and an isolated dependency tree.

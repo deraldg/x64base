@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: dbf
+# layer: registry
+# owns: per-table schema and write policy for the SYS* tables that the DBF CRUD tool edits
+# project: project.x64base.runtime
+# lane: AIF-086
+# owner: member.derald
+# status: candidate
+# entry: imported, never run
+# invoked_by: tools/dbf/crud.py, tools/dbf/maint_server.py
 """Per-table policy registry for the DBF CRUD (AIF-086, posture A).
 
 One entry per SYS* table across the three catalogs the project dogfoods:

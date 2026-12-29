@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: reports
+# layer: tool
+# owns: serves the local AI reports, rebuilt in the background, and proxies the website
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/reports/serve_dynamic_reports.py [--upstream http://127.0.0.1:3002]
+# invoked_by: start-ai.ps1, manual
 """Serve local AI operational reports dynamically and proxy the website.
 
 A background thread runs the existing read-only report builder into a fresh

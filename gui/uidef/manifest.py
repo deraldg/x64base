@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: gui
+# layer: tool
+# owns: lists what a UIDEF document requires and whether a target can meet it
+# project: project.x64base.runtime
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: python gui/uidef/manifest.py <UIDEF.DBF> [--minimal] [--html] [--text] [--both] [--all]
+# invoked_by: gui/uidef/uidef_wx.py, gui/uidef/uidef_screens.py, manual
 """What a UIDEF document REQUIRES, and whether a given target can meet it.
 
 AIF-120. R22's open item, stated there as:

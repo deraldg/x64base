@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: memory
+# layer: generator
+# owns: turns a confirmed memory manifest into a DotTalk++ script of BBS POST commands
+# project: project.x64base.runtime
+# lane: AIF-075
+# owner: member.derald
+# status: candidate
+# entry: python tools/memory/promote.py render --manifest <manifest.json>
+# invoked_by: manual
 """promote.py -- Lane 1 write adapter, engine-independent half (Frontal_Mem M2).
 
 Turns an owner-confirmed triage manifest (from `consolidate.py confirm`) into normalized,

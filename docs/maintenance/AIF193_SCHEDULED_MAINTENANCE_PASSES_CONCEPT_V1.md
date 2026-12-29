@@ -708,7 +708,7 @@ What this phase does:
 
 Active service passes: `PASS.MSG.SERVICE` (first slot 2026-12-21), `PASS.GLOSSARY.SERVICE`
 (monthly), `PASS.CONTRACT.SERVICE`, `PASS.SCHEMA.SERVICE`, `PASS.MEMORY`, `PASS.CODE.SURVEY`
-(quarterly). Not yet: `PASS.BACKUP.RESTORE` needs a script on Grimwood and the owner, and
+(quarterly). Not yet (then; `PASS.BACKUP.RESTORE` was built 2026-12-28, see DEV-54): `PASS.BACKUP.RESTORE` needs a script on Grimwood and the owner, and
 `PASS.REGRESSION` runs the curated suite over the live work data, which needs its own
 scratch-data design first. Both stay `proposed`, with the eight CHECKs that have no script,
 for P4 (one pass per PR).

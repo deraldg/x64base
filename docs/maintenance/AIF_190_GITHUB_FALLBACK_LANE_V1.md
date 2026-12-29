@@ -87,6 +87,9 @@ tool that reads a store DBF by hand: use the descriptor displacement.
 
 ## Restore
 
+Everything else in a backup: `BACKUP_AND_RESTORE_RUNBOOK_V1.md`. The wider backup design,
+approved 2026-12-28: `BACKUP_DESIGN_RECORD_V1.md`.
+
 Unzip `github.zip` from any backup copy (D:, Dropbox, E:). `shipped.json` lists
 what shipped; `<owner>__<repo>/pulls/<n>.json` has the full PR;
 `<owner>__<repo>/releases/<tag>/assets/` has the release files, checked against

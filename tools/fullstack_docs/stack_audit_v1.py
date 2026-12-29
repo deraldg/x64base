@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: fullstack_docs
+# layer: gate
+# owns: read-only audit of the lower documentation stack: CSV, tables, banners and command surfaces
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/fullstack_docs/stack_audit_v1.py [--out-dir <dir>] [--json]
+# invoked_by: tools/fullstack_docs/export_syscmd_mirror.ps1, tools/fullstack_docs/reload_src_comments.ps1, manual
 """
 stack_audit_v1.py -- one deterministic, read-only audit of the lower documentation stack.
 

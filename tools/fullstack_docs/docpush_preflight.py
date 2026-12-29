@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: fullstack_docs
+# layer: gate
+# owns: one-command preflight checks before a full-stack doc push
+# project: project.x64base.runtime
+# lane: AIF-088
+# owner: member.derald
+# status: candidate
+# entry: python tools/fullstack_docs/docpush_preflight.py --root .
+# invoked_by: tools/fullstack_docs/run_fullstack_docs.py, tools/fullstack_docs/website_matrix_check.py
 """docpush_preflight.py -- one-shot Phase 0/0.5 gate before a full-stack doc push.
 
 The last few doc-push iterations learned to run the cheap, deterministic checks

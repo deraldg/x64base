@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: datadict
+# layer: tool
+# owns: DD-037 report: combines the status and closure packets into one final status
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/datadict/baseline/baseline_status_closure.py --dd034 <dir> --out-dir <dir> --baseline-id <id>
+# invoked_by: tools/datadict/dd-status.ps1
 """DD-037 report-only status command closure integration.
 
 Consumes a DD-034 daily status packet and optional DD-036 baseline acceptance

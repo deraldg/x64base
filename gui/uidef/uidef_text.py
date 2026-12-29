@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: gui
+# layer: tool
+# owns: renders a UIDEF table on a character grid
+# project: project.x64base.runtime
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: python gui/uidef/uidef_text.py <UIDEF.DBF>
+# invoked_by: gui/uidef/manifest.py, manual
 """A THIRD backend: a character-cell target. AIF-120, R35.
 
 R34 showed the format crossing from Tk's pixels to a browser's flowed boxes. Both

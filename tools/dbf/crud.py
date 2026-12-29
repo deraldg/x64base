@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: dbf
+# layer: tool
+# owns: single-writer create, read, update and delete over the SYS* tables through pydottalk
+# project: project.x64base.runtime
+# lane: AIF-086
+# owner: member.derald
+# status: candidate
+# entry: python tools/dbf/crud.py list
+# invoked_by: tools/dbf/maint_server.py, tools/reports/build_reports.py, manual
 """DBF CRUD over pydottalk -- posture A (pydottalk-direct, scoped safe).
 
 AIF-086. A small, self-contained "mini shell" (ArcticTalk-style REPL) plus one-shot

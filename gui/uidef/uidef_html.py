@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: gui
+# layer: generator
+# owns: generates HTML from a UIDEF table
+# project: project.x64base.runtime
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: python gui/uidef/uidef_html.py <UIDEF.DBF> [out.html]
+# invoked_by: gui/uidef/manifest.py, manual
 """A SECOND BACKEND: generate HTML from a UIDEF table. AIF-120.
 
 Gate 11 (R28) tested whether a second AUTHOR could build a consumer from the

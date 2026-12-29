@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: datadict
+# layer: tool
+# owns: DD-034 report: daily Data Dictionary baseline status
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/datadict/baseline/baseline_status.py --repo-root . --baseline <dir> --out-dir <dir>
+# invoked_by: tools/datadict/dd-status.ps1
 """DD-034 v1.1 report-only daily Data Dictionary baseline status command.
 
 Runs DD-028 against an accepted baseline and, only when DD-028 reports real

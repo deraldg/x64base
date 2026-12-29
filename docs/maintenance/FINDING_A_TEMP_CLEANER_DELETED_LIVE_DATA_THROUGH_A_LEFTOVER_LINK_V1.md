@@ -156,6 +156,9 @@ The owner, 2026-12-28: "we need to stop it from happening again". That is separa
 
 `PASS.BACKUP.RESTORE`, a monthly practice restore, is still only proposed in `tools/passes/passes.csv`.
 
+Later on 2026-12-28 both were taken up: the protections in PRs 1120 to 1123, and a new backup design with a monthly
+practice restore (`BACKUP_DESIGN_RECORD_V1.md`).
+
 ## Still open
 
 - whether the published fault is the one in version 6.52.0.56

@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: reports
+# layer: tool
+# owns: lists the regression tests by parsing kRegressionSpecs in cmd_regression.cpp
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/reports/regression_index.py --md
+# invoked_by: tools/fullstack_docs/run_fullstack_docs.py, tools/reports/serve_dynamic_reports.py, manual
 """Regression index -- wired FROM the engine's own curated registry.
 
 The authoritative list of regression tests is the `kRegressionSpecs` table in

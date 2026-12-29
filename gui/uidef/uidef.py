@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: gui
+# layer: tool
+# owns: the UIDEF v1 design table: its schema and writer, as a DBF with a memo sidecar
+# project: project.x64base.runtime
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: imported, never run
+# invoked_by: gui/uidef/CMakeLists.txt, the gui/uidef author_*.py scripts and import_scx.py
 """UIDEF v1 -- the AIF-120 design table, as a real DBF with a memo sidecar.
 
 Contract: docs/maintenance/AIF120_DESIGN_TABLE_CONTRACT_V1.md

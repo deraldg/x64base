@@ -37,6 +37,12 @@ try {
     $n = if (Test-Path -LiteralPath $dbf) { [BitConverter]::ToUInt32([IO.File]::ReadAllBytes($dbf), 4) } else { 0 }
     $verdicts['BBS posts restored from the newest backup'] = if ($rc -eq 0 -and $n -gt 0) { "PASS ($n posts)" } else { "FAIL (exit $rc, $n posts)" }
 
+    # A whole folder, typed the Windows way. The check of 2026-12-28 failed on both forms.
+    & $py12 tools\backup_tools\restore_backup.py get 'D:\code\ccode\dottalkpp\data\metadata\bbs' --to "$to\folder"
+    $rc = $LASTEXITCODE
+    $n = @(Get-ChildItem -LiteralPath "$to\folder" -Recurse -File -ErrorAction SilentlyContinue).Count
+    $verdicts['BBS folder restored, Windows path'] = if ($rc -eq 0 -and $n -gt 1) { "PASS ($n files)" } else { "FAIL (exit $rc, $n files)" }
+
     & $py12 tools\backup_tools\restore_backup.py get dottalkpp/data/metadata/bbs --to D:\code\ccode\dottalkpp\data\restore_check
     $verdicts['Refuses to write into the live data'] = if ($LASTEXITCODE -eq 2 -and -not (Test-Path 'dottalkpp\data\restore_check')) { 'PASS' } else { "FAIL (exit $LASTEXITCODE)" }
 }

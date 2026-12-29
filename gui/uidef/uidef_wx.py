@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: gui
+# layer: generator
+# owns: generates wx C++ from a UIDEF table
+# project: project.x64base.runtime
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: python gui/uidef/uidef_wx.py <UIDEF.DBF> [out.cpp] [--dispatch] [--stream] [--edit]
+# invoked_by: gui/uidef/CMakeLists.txt, manual
 """A FOURTH backend: generate wx C++ from a UIDEF table. AIF-120, R40.
 
 The three backends so far are Python and interpreted. `src/gui/wx/` in this tree is
