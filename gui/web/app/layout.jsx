@@ -21,9 +21,10 @@ export async function generateMetadata() {
 const LIGHT = `{ const kept = localStorage.getItem('x64base-web.light'); if (kept === 'light' || kept === 'dark') document.documentElement.dataset.light = kept; }`;
 
 export default async function Layout({ children }) {
+  const app = await loadApp();
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body><script dangerouslySetInnerHTML={{ __html: LIGHT }} /><Shell app={await loadApp()}>{children}</Shell></body>
+    <html lang="en" style={app.theme.colors} data-stripe={app.theme.stripe} suppressHydrationWarning>
+      <body><script dangerouslySetInnerHTML={{ __html: LIGHT }} /><Shell app={app}>{children}</Shell></body>
     </html>
   );
 }

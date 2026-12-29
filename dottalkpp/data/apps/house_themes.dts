@@ -1,0 +1,6 @@
+* Builds HOUSE_Themes.dbf, the house's color themes, one row each, from the two files
+* beside it: the schema and the rows.
+* Run from the data root after changing either one:
+*   DOTSCRIPT apps/house_themes.dts
+* What the columns mean: README.md, "Themes".
+DDL CREATE DBF X64 ../apps/HOUSE_Themes.dbf FROM ../apps/HOUSE_Themes.schema.json OVERWRITE SEED CSV ../apps/HOUSE_Themes.csv

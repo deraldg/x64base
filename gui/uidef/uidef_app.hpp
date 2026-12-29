@@ -42,6 +42,9 @@
 //                 For house_app with Screens only
 //   First_Action, First_Target  what it opens first, in a menu row's words:
 //                 open.screen ITEMS, or open.table STUDENTS
+//   Theme         its colors: a row of HOUSE_Themes, the table beside this one, by its
+//                 Theme_ID; empty = the program's own. The web page reads them; the
+//                 desktop programs have colors of their own still
 #pragma once
 
 #include <string>
@@ -53,7 +56,7 @@ namespace uidef::app {
 
 struct App {
     std::string id, title, about, program, folder, tables, table_list, keys, indexes, captions, menu,
-        screens, work, first_action, first_target;
+        screens, work, first_action, first_target, theme;
 };
 
 struct Apps {
@@ -72,6 +75,9 @@ std::vector<std::pair<std::string, std::string>> columns(const App& app);
 bool has_screens(const App& app);
 // Where the table of its designed screens is; empty when Screens is.
 std::string screens_path(const App& app, const std::string& data_root);
+
+// What is wrong with Theme, by the table of themes at path; empty = nothing.
+std::string theme_problem(const App& app, const std::string& path);
 
 // Where the table of its work forms is; empty when Work is.
 std::string work_path(const App& app, const std::string& data_root);

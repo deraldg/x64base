@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: gui
 // layer: test
-// owns: the page's rules, without a server: pictures, values and the menu
+// owns: the page's rules, without a server: pictures, values, the menu and the themes
 // project: project.x64base.gui
 // lane: AIF-201
 // owner: member.derald
@@ -14,6 +14,7 @@ import { applyForType } from '../lib/picture.js';
 import { findScreen, listOf, readScreens, screenRows, sheetOf } from '../lib/screens.js';
 import { shownText } from '../lib/shown.js';
 import { asWord, literal } from '../lib/sql.js';
+import { readTheme } from '../lib/theme.js';
 
 const file = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').split(/\r?\n/).filter(Boolean);
 
@@ -155,4 +156,34 @@ test('captions', () => {
   assert.deepEqual(caption('E&xit'), { text: 'Exit', letter: 'X', at: 1 });
   assert.deepEqual(caption('R&&D'), { text: 'R&D', letter: '', at: -1 });
   assert.equal(caption('End&').text, 'End');
+});
+
+test('every theme that ships is complete, and its words can be read on its colors', () => {
+  const shipped = csv('../../../apps/HOUSE_Themes.csv');
+  const light = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+  };
+  const on = { ink: ['paper', 'head', 'bar', 'band', 'desk'], faint: ['paper', 'bar', 'band', 'desk'], 'on-pick': ['pick'], mark: ['paper', 'head'], 'on-mark': ['mark'] };
+  assert.deepEqual(shipped.rows.map((r) => r[0]), ['GREENBAR', 'FOXPRO', 'DBASE', 'CLIPPER']);
+  for (const [id] of shipped.rows) {
+    const { colors, problems } = readTheme(shipped, id.toLowerCase());
+    assert.deepEqual(problems, []);
+    assert.equal(Object.keys(colors).length, 26);
+    for (const end of ['light', 'dark']) for (const [words, grounds] of Object.entries(on)) for (const ground of grounds) {
+      const [a, b] = [light(colors[`--${words}-${end}`]), light(colors[`--${ground}-${end}`])];
+      assert.ok(Math.max(a, b) / Math.min(a, b) >= 4.5, `${id} ${end}: ${words} on ${ground}`);   // WCAG 2 AA
+    }
+  }
+});
+
+test('a theme that is wrong is said, and only colors reach the page', () => {
+  const { columns, rows } = csv('../../../apps/HOUSE_Themes.csv'), at = (name) => columns.findIndex((c) => c.name === name);
+  const row = [...rows[0]];
+  row[at('Paper_Light')] = 'red;}body{display:none'; row[at('Stripe_Rows')] = '7';
+  const { colors, stripe, problems } = readTheme({ columns, rows: [row] }, 'GREENBAR');
+  assert.ok(!('--paper-light' in colors) && colors['--paper-dark'] === '#18211b');
+  assert.equal(stripe, 3);
+  assert.match(problems.join(' '), /Paper_Light must be a color.*Stripe_Rows must be 0, 1, 2 or 3, not "7"/);
+  assert.match(readTheme({ columns, rows }, 'PLAID').problems[0], /There is no theme PLAID\. The themes are: GREENBAR, FOXPRO, DBASE, CLIPPER\./);
 });

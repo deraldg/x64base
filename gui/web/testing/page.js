@@ -91,6 +91,8 @@ export async function startPage(t, more = () => ({})) {
   await cp(path.join(cascade, 'app/menu/CASCADE_App_Menu.dbf'), path.join(tables, 'CASCADE_App_Menu.dbf'));
   for (const end of ['dbf', 'dtx']) await cp(path.join(cascade, `app/screens/CASCADE_App_Screens.${end}`), path.join(tables, `CASCADE_App_Screens.${end}`));
 
+  await cp(path.join(cascade, '../../apps/HOUSE_Themes.dbf'), path.join(tables, 'HOUSE_Themes.dbf'));
+
   const server = spawn(host, [sqld, path.join(scratch, 'server'), `cascade=${tables}`], { stdio: ['pipe', 'inherit', 'inherit'] });
   const stopServer = async () => { server.stdin.end(); await ended(server); };
   later(stopServer);   // it stops its server when its input ends
@@ -102,6 +104,7 @@ export async function startPage(t, more = () => ({})) {
     env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1', UIDEF_SERVER: `127.0.0.1:${at.trim()}/cascade`, UIDEF_SERVER_MEMBER: 'member.ai.sqldtest',
            UIDEF_SERVER_TOKEN_FILE: path.join(scratch, 'server/token'), UIDEF_WEB_TITLE: 'Cascade', UIDEF_WEB_MENU: 'CASCADE_App_Menu',
            UIDEF_WEB_SCREENS: 'CASCADE_App_Screens', UIDEF_WEB_FIRST: 'SALES',
+           UIDEF_WEB_THEMES: 'HOUSE_Themes', UIDEF_WEB_THEME: 'GREENBAR',
            UIDEF_WEB_SQL_MEMBER: 'member.ai.sqldlimited', UIDEF_WEB_SQL_TOKEN_FILE: path.join(scratch, 'server/token.limited'), ...more(port) },
   });
   later(async () => { page.kill(); await ended(page); });

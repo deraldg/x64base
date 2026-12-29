@@ -19,6 +19,7 @@ On Linux, or by hand:
     UIDEF_SERVER=127.0.0.1:8766/cascade UIDEF_SERVER_MEMBER=member.ai.cascadeapp \
     UIDEF_SERVER_TOKEN_FILE=<that member's token file> \
     UIDEF_WEB_TITLE="Cascade Precision Mfg" UIDEF_WEB_MENU=CASCADE_App_Menu \
+    UIDEF_WEB_THEMES=HOUSE_Themes UIDEF_WEB_THEME=GREENBAR \
     UIDEF_WEB_SCREENS=CASCADE_App_Screens UIDEF_WEB_FIRST=SALES npm start
 
 ## How it works
@@ -47,8 +48,9 @@ browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
 - **Grid lines**, at the top, draws lines around every row and column of every list. Off at
   first; the browser remembers it, as it does the text size.
 - **System default**, **Light** or **Dark**, beside it. System default follows the computer.
-- The colors are one theme at the top of `app/page.css`: `--color` sets the hue of the whole
-  page, and the names under it are its parts (stripes, header, selected row, buttons).
+- The colors are a theme: the row of `HOUSE_Themes` that the app's row names in `Theme`
+  (`dottalkpp/data/apps/README.md`, "Themes"). Help, About this menu names it, and any color
+  to fix. With no such table the page has the colors in `app/page.css`.
 
 ## The SQL page
 

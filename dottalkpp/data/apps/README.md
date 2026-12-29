@@ -29,6 +29,7 @@ step" below and `systems/oregon_rain_forest/app/README.md`. Another has the yogu
 | `Screens` | `CASCADE_App_Screens`: the rows its program was made from; the web page draws them | empty | `STUDENTS_Form`: its screen, drawn from that table |
 | `Menu` | `CASCADE_App_Menu` | `STUDENT_App_Menu` | the same |
 | `First_Action`, `First_Target` | `open.screen` SALES | `open.table` STUDENTS | empty: it starts on its form |
+| `Theme` | `GREENBAR`: its colors on the web page, see "Themes" | the same | the same |
 
 `Title`, `About`, `Keys`, `Indexes`, `Captions` and `Work` are the rest;
 `gui/uidef/uidef_app.hpp` says what every column means.
@@ -109,6 +110,43 @@ the owner wants it. Cascade's rows ship too, in
 `systems/cascade_erp/app/screens/CASCADE_App_Screens`, for the web page. Both are made
 from `gui/uidef/author_cascade.py`, so change that and make the table again
 (`cascade_app_screens.dts` there says how); `-Check` says when the two differ.
+
+## Themes
+
+`HOUSE_Themes` is a table with one row for each color theme (owner "go" 2026-12-29 PT). An
+app's row names one in `Theme`, the way a part of a screen names a font by its `FONT` row, so
+a theme is written once and any app can use it. Four ship:
+
+| `Theme_ID` | It looks like |
+| --- | --- |
+| `GREENBAR` | old green-bar printer paper: pale bands three rows wide, a highlighted row |
+| `FOXPRO` | FoxPro for DOS: blue and gray; dark is the blue screen |
+| `DBASE` | dBASE IV: cyan and blue |
+| `CLIPPER` | a one-color amber screen |
+
+The last three names come from `src/palette/foxtalk_palette.cpp`, which had names and no
+colors. The colors are ours, in the manner of those programs; none is copied from them.
+
+| Column | What it says |
+| --- | --- |
+| `Theme_ID`, `Title`, `About` | its name in an app's row, its name for people, and a line about it |
+| `Stripe_Rows` | how many rows wide a stripe in a list is: 1, 2 or 3; 0 for no stripes |
+| `Paper`, `Header`, `Background` | what is under a list, the strip with the menu, and everything around |
+| `Stripe`, `Selected`, `Grid_Line` | in a list: the stripes, the selected row, the lines when they are on |
+| `Tab`, `Border`, `Button` | the open tab, the edges of things, and buttons and links |
+| `Text`, `Soft_Text`, `Selected_Text`, `Button_Text` | the words, the quieter words, and the words on those two |
+
+Every color is two columns, `_Light` and `_Dark`, each `#` and six digits, such as `#1d5c3a`.
+Which of the two shows is the reader's choice, not the theme's.
+
+The web page reads its colors here. The desktop apps have colors of their own still.
+
+To give an app another theme, change `Theme` in `HOUSE_Apps.csv`, build that table again
+(`DOTSCRIPT apps/house_apps.dts` from the data root) and start the page again. To add or change
+a theme, do the same with `HOUSE_Themes.csv` and `apps/house_themes.dts`. An app's data copy
+keeps the themes it has, like its menu: to try a color, change the copy with `REPLACE` and
+reload the page; to get the shipped ones, delete `HOUSE_Themes.dbf` from the copy's `dbf`
+folder and start the page. `-Check` says when an app names a theme that is not there.
 
 ## Input forms that do a step
 
