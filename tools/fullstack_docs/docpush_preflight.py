@@ -112,6 +112,7 @@ Owner: member.derald . lane: AIF-088 . status: candidate
 import argparse
 import re
 import subprocess
+import os
 import sys
 from pathlib import Path
 
@@ -157,12 +158,20 @@ def main(argv=None):
                     help="site command-catalog.mdx (omit to skip the catalog check)")
     ap.add_argument("--site-root", default=None,
                     help="website source root; step 9 FAILS without it")
+    ap.add_argument("--harvest", default=None,
+                    help="the promoted harvest folder, when it is not inside --root "
+                         "(a run worktree has none: the folder is gitignored). "
+                         "Default: $X64BASE_HARVEST_DIR, else <root>/" + CANONICAL_HARVEST_REL)
     ap.add_argument("--no-git", action="store_true",
                     help="pass through to step 4: skip the worktree-binding check")
     a = ap.parse_args(argv)
     root = Path(a.root).resolve()
     py = sys.executable
     fails = []
+    # One place decides where the promoted harvest is; the tools this one runs
+    # (step 9's derive_documentation_progress.py) read the same variable.
+    if a.harvest:
+        os.environ["X64BASE_HARVEST_DIR"] = str(Path(a.harvest).resolve())
 
     print("== docpush preflight ==")
 
@@ -276,12 +285,12 @@ def main(argv=None):
     # workspace the manual candidate chain reads by default. An export that was
     # taken and never promoted leaves this FAILING, which is the correct and
     # useful answer.
-    harvest = root / CANONICAL_HARVEST_REL
+    harvest = (Path(os.environ["X64BASE_HARVEST_DIR"]) if os.environ.get("X64BASE_HARVEST_DIR")
+               else root / CANONICAL_HARVEST_REL)
     if not harvest.is_dir():
-        print("  7. harvest freshness: canonical workspace missing (%s)"
-              % CANONICAL_HARVEST_REL)
-        fails.append("harvest freshness: canonical workspace not found at "
-                     + CANONICAL_HARVEST_REL)
+        print("  7. harvest freshness: canonical workspace missing (%s)" % harvest)
+        fails.append("harvest freshness: canonical workspace not found at %s "
+                     "(pass --harvest when the promoted copy is in another clone)" % harvest)
     else:
         tool = root / "tools/fullstack_docs/check_help_meta_harvest_freshness.py"
         rc, out = _run([py, str(tool), "--repo-root", str(root),
