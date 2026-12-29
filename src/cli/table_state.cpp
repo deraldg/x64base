@@ -12,6 +12,7 @@
 
 #include <algorithm>   // std::max, for next_insert_key
 #include <array>
+#include <atomic>
 #include <cctype>
 #include <cstring>
 #include <stdexcept>
@@ -920,6 +921,8 @@ static bool journal_open_impl(int area0, const std::string& table_name,
         return false;
     }
     j.change_count = 0;
+    static std::atomic<std::uint64_t> opened{0};
+    j.log_id = ++opened;
     j.header_version = kJournalVersionWritten;
     // A FRESH LOG IS A FRESH TRANSACTION. Both bits belong to the log this
     // call just truncated, not to the area, so leaving either set would carry a
@@ -1008,6 +1011,7 @@ JournalMark journal_mark(int area0) {
     mark.journaling = true;
     mark.offset = at;
     mark.change_count = j.change_count;
+    mark.log_id = j.log_id;
     return mark;
 }
 
@@ -1016,7 +1020,8 @@ bool journal_truncate_to(int area0, const JournalMark& mark) {
     if (!mark.journaling) return true;
     if (!is_persistent_enabled(area0)) return false;
     auto& j = state_store()[area0].journal;
-    if (!j.fp || j.prepared || j.decided) return false;
+    if (!j.fp || j.prepared || j.decided || j.commit_marked) return false;
+    if (j.log_id != mark.log_id) return false;   // the offset is in another log
     if (std::fflush(j.fp) != 0) return false;
 #ifdef _WIN32
     if (_chsize_s(_fileno(j.fp), mark.offset) != 0) return false;
@@ -1873,7 +1878,9 @@ bool is_history_enabled(int area0) {
 
 void set_history_enabled(int area0, bool value) {
     if (!in_range(area0)) return;
-    state_store()[area0].tb.history_enabled = value;
+    auto& tb = state_store()[area0].tb;
+    tb.history_enabled = value;
+    tb.history_for_savepoints = false;   // asked for: it no longer ends with the savepoints
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2093,39 +2100,23 @@ std::uint64_t TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
             return 1;   // non-history entries always carry priority 1
         }
 
-        // If legacy state has multiple entries, pick newest and fold others into it.
-        auto newest = range.first;
-        for (auto it = std::next(range.first); it != range.second; ++it) {
-            if (it->second.priority > newest->second.priority) newest = it;
+        // Several entries wait here when history was just turned off: merge them
+        // oldest to newest first, and only then put this write on top. (Until
+        // 2026-12-29 the older values were merged over the new one, and won.)
+        auto only = range.first;
+        if (std::next(range.first) != range.second) {
+            ChangeEntry merged;
+            (void)fold_record(recno, merged);
+            only->second = std::move(merged);
+            changes.erase(std::next(only), range.second);
         }
 
-        newest->second.dirty_flags |= flags;
-
+        only->second.dirty_flags |= flags;
         if (source_field_bits) {
-            for (int i = 0; i < kWords; ++i) {
-                newest->second.field_bits[i] |= source_field_bits[i];
-            }
+            for (int i = 0; i < kWords; ++i) only->second.field_bits[i] |= source_field_bits[i];
         }
-
-        if (field1 > 0) {
-            stage_field(newest->second, field1, new_value, make_null);
-        }
-
-        for (auto it = range.first; it != range.second; ) {
-            if (it == newest) { ++it; continue; }
-
-            newest->second.dirty_flags |= it->second.dirty_flags;
-            for (int i = 0; i < kWords; ++i) {
-                newest->second.field_bits[i] |= it->second.field_bits[i];
-            }
-            for (const auto& kv : it->second.new_values) {
-                stage_field(newest->second, kv.first, kv.second, it->second.is_null(kv.first));
-            }
-
-            it = changes.erase(it);
-        }
-
-        newest->second.priority = 1;
+        if (field1 > 0) stage_field(only->second, field1, new_value, make_null);
+        only->second.priority = 1;
         return 1;
     }
 

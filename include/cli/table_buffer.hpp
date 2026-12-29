@@ -22,6 +22,7 @@ namespace xbase { class DbArea; }
 void cmd_TABLE_BUFFER(xbase::DbArea& A, std::istringstream& in);
 void cmd_COMMIT(xbase::DbArea& A, std::istringstream& in);
 void cmd_ROLLBACK(xbase::DbArea& A, std::istringstream& in);
+void cmd_SAVEPOINT(xbase::DbArea& A, std::istringstream& in);
 
 // AIF-160. COMMIT ALL's atomic twin, and a SEPARATE VERB by decision 6.4:
 // COMMIT and COMMIT ALL keep their exact behaviour. The contrast is the point --

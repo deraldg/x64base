@@ -339,8 +339,13 @@ static int apply_one(int area0, const std::string& verb, bool value) {
             changed = 1;
         }
     } else if (verb == "history") {
-        const bool old = is_history_enabled(area0);
-        if (old != value) {
+        const auto& tb = get_tb_const(area0);
+        if (!value && !tb.savepoints.empty()) {
+            std::cout << "TABLE BUFFER: refused for area " << area0
+                      << " -- a savepoint needs the history; COMMIT or ROLLBACK first.\n";
+            return 0;
+        }
+        if (tb.history_enabled != value || tb.history_for_savepoints) {
             set_history_enabled(area0, value);
             changed = 1;
         }
@@ -429,6 +434,8 @@ static void table_buffer_status(int area0) {
     std::cout << "  changes: " << tb.changes.size() << "\n";
     std::cout << "  unique recnos: " << unique_recnos_in_tb(tb) << "\n";
     std::cout << "  next_seq: " << tb.next_priority << "\n";
+    for (const auto& s : tb.savepoints)
+        std::cout << "  savepoint: " << s.name << " (before seq " << s.mark << ")\n";
 }
 
 static void table_buffer_dump(int area0) {

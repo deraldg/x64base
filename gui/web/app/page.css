@@ -104,7 +104,7 @@ footer > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; 
 .sql form button[type="submit"]:enabled { background: var(--mark); border-color: var(--mark); color: var(--on-mark); }
 .sql form button:disabled { opacity: 0.5; cursor: default; }
 .sql form span { color: var(--faint); font-variant-numeric: tabular-nums; }
-.sql .refusal { padding: 0.5rem 0.7rem; border-left: 3px solid light-dark(#a33a1f, #f0a08a); background: var(--paper); white-space: pre-wrap; }
+.sql .refusal { padding: 0.5rem 0.7rem; border-left: 3px solid light-dark(#a33a1f, #f0a08a); background: var(--paper); white-space: pre-wrap; overflow-wrap: anywhere; }
 .null { color: var(--faint); font-style: italic; }
 [aria-selected="true"] .null { color: inherit; }
 

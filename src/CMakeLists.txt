@@ -721,6 +721,11 @@ if (BUILD_TESTING AND TARGET dottalkpp)
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_two_program_writes_cli.py"
               ${_two_program_args})
     set_tests_properties(dottalkpp_two_program_writes_test PROPERTIES TIMEOUT 180)
+    # SAVEPOINT and ROLLBACK TO over changes that wait for COMMIT.
+    add_test(NAME dottalkpp_savepoint_test
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_savepoint_cli.py"
+              "$<TARGET_FILE:dottalkpp>")
+    set_tests_properties(dottalkpp_savepoint_test PROPERTIES TIMEOUT 180)
     # A unique key whose data.mdb was lost while its stamp.txt stayed still refuses repeats.
     if (NOT DOTTALK_INDEX_MODE STREQUAL "NONE" AND NOT DOTTALK_INDEX_MODE STREQUAL "LEGACY")
       add_test(NAME dottalkpp_lost_key_index_test

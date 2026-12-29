@@ -915,6 +915,7 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
     auto& tb = dottalk::table::get_tb(area0);
 
     if (tb.empty()) {
+        tb.clear();   // savepoints end here too
         if (talk) commit_msg(
             "COMMIT", dottalk::helpdata::MessageId::CommitNoChangesText);
         return {};
@@ -1199,6 +1200,10 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
 
     auto& tb = dottalk::table::get_tb(area0);
     const auto& pending_before = ctx.pending_before;
+
+    // The commit is decided: whatever stays buffered from here on is there to be
+    // finished, not taken back, so ROLLBACK TO has nothing left to return to.
+    tb.savepoints.clear();
 
     // SET INDEXTXN gate: maintain the index in-COMMIT only when the flag is ON
     // and the live backend can actually maintain itself. Default OFF reproduces

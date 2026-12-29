@@ -856,6 +856,38 @@ two programs cannot work out a value from the same old one:
 Evidence: `src/tests/test_two_program_writes_cli.py`; lane doc
 `docs/maintenance/lanes/record_locks/TABLE_ON_LOCKS_V1.md`.
 
+### 9c. SAVEPOINT and ROLLBACK TO under TABLE ON (added 2026-12-29)
+
+A savepoint is a named point in the changes that wait for `COMMIT`.
+`ROLLBACK TO` goes back to it and leaves the older changes waiting:
+
+| Command | A that waits |
+|---|---|
+| `TABLE ON` | |
+| `REPLACE A WITH 11` | 11 |
+| `SAVEPOINT first` | 11 |
+| `REPLACE A WITH 12` | 12 |
+| `SAVEPOINT second` | 12 |
+| `REPLACE A WITH 13` | 13 |
+| `ROLLBACK TO second` | 12 |
+| `ROLLBACK TO first` | 11 |
+| `COMMIT` | 11 is saved |
+
+- Each table (work area) has its own savepoints. `SAVEPOINT` alone lists
+  them, and `TABLE BUFFER DUMP` shows every version that waits.
+- `ROLLBACK TO` keeps the savepoint, so you can go back to it again. Later
+  savepoints are forgotten. A name used again moves to the new point.
+- `REPLACE`, `MULTIREP`, `CALCWRITE`, `DELETE` and `APPEND` are undone. A
+  record with no change left is unlocked for other programs.
+- `COMMIT`, `ROLLBACK` and closing the table end the savepoints. A refused
+  `COMMIT` keeps them.
+- A savepoint needs every version of a value, so the first one turns
+  `TABLE BUFFER HISTORY` on until `COMMIT` or `ROLLBACK`.
+- These are native commands. In SQL mode `SAVEPOINT` is refused, and ODBC and
+  JDBC refuse it too: a SQL transaction has no savepoints yet.
+
+Evidence: `src/tests/test_savepoint_cli.py`.
+
 ## 10. Blanks, NULL, and memo fields
 
 A field declared `NULL` at `CREATE` (x64 tables since AIF-169 P1, VFP-flavor
