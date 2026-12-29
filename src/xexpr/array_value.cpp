@@ -14,6 +14,7 @@
 #include "xexpr/array_value.hpp"
 
 #include <atomic>
+#include <cmath>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -232,6 +233,53 @@ bool would_create_cycle(const ArrayRef& container, const Value& candidate) noexc
     // reach container (or is container).
     std::unordered_set<const ArrayValue*> visited;
     return reaches(ca->get(), container.get(), visited);
+}
+
+// ---- indexed assignment -----------------------------------------------------
+
+bool checked_script_index(const ArrayRef& a, const Value& index,
+                          std::int64_t& one_based, ArrayError& err) noexcept
+{
+    const double* d = std::get_if<double>(&index);
+    if (!d || !std::isfinite(*d) || std::floor(*d) != *d) { err = ArrayError::IndexType; return false; }
+    if (!a) { err = ArrayError::NotArray; return false; }
+    // Past 2^53 no array reaches, and the cast below stays defined.
+    if (*d > 9007199254740992.0 || *d < -9007199254740992.0) { err = ArrayError::IndexRange; return false; }
+    const std::int64_t i = static_cast<std::int64_t>(*d);
+    std::size_t off = 0;
+    if (!checked_offset(*a, i, off, err)) return false;
+    one_based = i;
+    return true;
+}
+
+bool ElementLValue::read(Value& out, ArrayError& err) const { return get(owner_, index_, out, err); }
+bool ElementLValue::write(Value v, ArrayError& err) { return set(owner_, index_, std::move(v), err); }
+
+bool resolve_element(const Value& root, const std::vector<Value>& indexes,
+                     ElementLValue& out, ResolveFailure& failure)
+{
+    failure = ResolveFailure{};
+    const ArrayRef* top = as_array(root);
+    if (!top || !*top) { failure.err = ArrayError::NotArray; return false; }
+    if (indexes.empty()) { failure.err = ArrayError::IndexType; return false; }
+    ArrayRef at = *top;
+    for (std::size_t k = 0; k < indexes.size(); ++k) {
+        std::int64_t i = 0;
+        failure.level = k;
+        failure.length = length(at);
+        if (!checked_script_index(at, indexes[k], i, failure.err)) return false;
+        if (k + 1 == indexes.size()) {
+            out.owner_ = std::move(at);
+            out.index_ = i;
+            return true;
+        }
+        Value next;
+        if (!get(at, i, next, failure.err)) return false;
+        const ArrayRef* child = as_array(next);
+        if (!child || !*child) { failure.err = ArrayError::Intermediate; return false; }
+        at = *child;
+    }
+    return false;
 }
 
 } // namespace dottalk::array

@@ -1400,7 +1400,13 @@ enum class MessageId {
     // them now"): USE NOINDEX keeps the table's index current; a table whose
     // index could not be opened says writes will not update it. APPENDED.
     IndexUpkeepOpenText,
-    IndexUpkeepFailedText
+    IndexUpkeepFailedText,
+    // 2026-12-29, AIF-038: indexed assignment (arrays spec sec. 9, 29). APPENDED.
+    ArrayExpected,
+    ArrayIndexType,
+    ArrayIndexRange,
+    ArrayIntermediateType,
+    ArrayCycle
 };
 
 struct MessageDef {
