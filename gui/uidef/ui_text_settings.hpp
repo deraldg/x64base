@@ -63,7 +63,8 @@ void fit_list(wxListBox* list);
 // theme  a Theme_ID; empty = the one the app names; "none" = the system's colors
 // light  "light" or "dark"; empty = what the system has
 // lines  lines around every row and column of a list
-struct Look { std::string theme, light; bool lines = false; };
+// selector  "left", "right", "both" or "none": the row selector of every list; empty = as its screen says
+struct Look { std::string theme, light; bool lines = false; std::string selector; };
 Look read_look();
 void keep_look(const Look& look);
 

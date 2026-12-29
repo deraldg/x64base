@@ -32,7 +32,7 @@ a font family or size.
 
 ### The look (added 2026-12-29 PT, AIF-215)
 
-The desktop house apps (`house_app`, `cascade_app`, `sap_app`) keep three more
+The desktop house apps (`house_app`, `cascade_app`, `sap_app`) keep four more
 choices here, made in **View, Colors**. A missing key is the usual look.
 
 | Key | Meaning |
@@ -40,6 +40,7 @@ choices here, made in **View, Colors**. A missing key is the usual look.
 | `theme` | A `Theme_ID` of `HOUSE_Themes`; missing = the theme the app's own row names; `none` = the system's colors. An app whose table has no such theme uses its own. |
 | `light` | `light` or `dark`; missing = what the system has. |
 | `grid_lines` | `true` = lines around every row and column of a list. |
+| `row_selector` | `left`, `right`, `both` or `none`: where every list has its row selector; missing = where its screen says (`RowSelector` of the grid), and on the left when it says nothing and a theme is in use. |
 
 The other apps ignore them and keep them. The web page serves browsers, on any
 computer, so it keeps its own choices in the browser.

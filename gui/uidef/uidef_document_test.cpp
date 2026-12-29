@@ -87,6 +87,7 @@ int main() {
     wrong("a list of nothing", object("G2", "P2", 1, "grid"), "names no table");
     wrong("a list that is edited but not whole", object("G2", "P2", 1, "grid", "visits.DAY", "ReadOnly = .F."), "must show its table whole");
     wrong("a limit that is no number", object("G2", "P2", 1, "grid", "visits.*", "RowLimit = many"), "RowLimit many");
+    wrong("a row selector in the middle", object("G2", "P2", 1, "grid", "visits.*", "RowSelector = middle"), "RowSelector middle");
     wrong("a view that is not there", object("G2", "P2", 1, "grid", "visits.*", "View = v_None"), "no View v_None");
     wrong("a layout that cannot be drawn", object("T", "P1", 3, "panel", "", "", "grid"), "FLOW grid");
     wrong("a box of a second table", object("DAY", "P1", 3, "text", "visits.day"), "DAY shows no data");

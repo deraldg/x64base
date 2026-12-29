@@ -18,6 +18,7 @@
 
 #include "ui_text_settings.hpp"
 #include "uidef_paint.hpp"
+#include "uidef_paper.hpp"
 #include "uidef_theme.hpp"
 
 namespace uidef::look {
@@ -48,6 +49,7 @@ void use() {
     for (const auto& p : theme.problems) std::cout << "uidef_look: " << p << std::endl;
     std::cout << "uidef_look: " << (theme.id.empty() ? "the system's colors" : "theme " + theme.id + " from " + g_path) << std::endl;
     uidef::paint::use(theme, g_look.light, g_look.lines);
+    uidef::paper::use(g_look.selector, uidef::paint::on() ? "left" : kNone);
 }
 
 } // namespace
@@ -65,10 +67,11 @@ void menu(wxFrame* frame) {
     if (!bar) return;
     auto* colors = new wxMenu;
     // One item of a group: checked says whether it is the one in use now.
+    wxMenu* into = colors;
     const auto add = [&](wxItemKind kind, const wxString& label, const wxString& help,
                          std::function<bool()> checked, std::function<void()> pick, bool themed = false) {
         const int id = wxWindow::NewControlId();
-        colors->Append(id, label, help, kind);
+        into->Append(id, label, help, kind);
         frame->Bind(wxEVT_MENU, [pick](wxCommandEvent&) {
             // Another app may have written the file since this one read it.
             g_look = uidef_text::read_look();
@@ -93,6 +96,11 @@ void menu(wxFrame* frame) {
             [value = std::string(value)] { return g_look.light == value; }, [value = std::string(value)] { g_look.light = value; }, true);
     colors->AppendSeparator();
     add(wxITEM_CHECK, "Grid lines", "Lines around every row and column of a list", [] { return g_look.lines; }, [] { g_look.lines = !g_look.lines; });
+    into = new wxMenu;
+    for (const auto& [value, label] : {std::pair<const char*, const char*>{"", "As the screen says"}, {"none", "None"}, {"left", "Left"}, {"right", "Right"}, {"both", "Both"}})
+        add(wxITEM_RADIO, label, "One hole for each row; click it to select the row",
+            [value = std::string(value)] { return g_look.selector == value; }, [value = std::string(value)] { g_look.selector = value; });
+    colors->AppendSubMenu(into, "Row selector", "The holes beside a list, one for each row");
 
     const int at = bar->FindMenu("View");
     wxMenu* view = at != wxNOT_FOUND ? bar->GetMenu(static_cast<size_t>(at)) : new wxMenu;

@@ -13,11 +13,13 @@
 #include <wx/listctrl.h>
 #include <wx/treectrl.h>
 #include <set>
+#include <vector>
 #ifdef _WIN32
 #include <windows.h>
 #endif
 
 #include "uidef_grid.hpp"
+#include "uidef_paper.hpp"
 
 namespace uidef::paint {
 namespace {
@@ -27,6 +29,7 @@ Colors g_now;
 bool g_on = false;
 bool g_painted = false;   // some window has a theme's colors: with none they must go again
 bool g_lines = false;
+std::vector<wxListCtrl*> g_lists;   // the ones apply() came by
 // The two colors by which a control says what it is, as they were before the
 // last use(): the open windows still have them.
 wxColour g_was_locked, g_was_soft;
@@ -107,6 +110,7 @@ void paint_tree(wxWindow* w) {
     else if (g_painted) plain_one(w);
     if (auto* list = dynamic_cast<wxListCtrl*>(w)) {   // its inner windows are its own
         lines(list);
+        g_lists.push_back(list);
         if (g_on || g_painted) uidef::grid::repaint(list);
         return;
     }
@@ -136,6 +140,7 @@ void use(const uidef::theme::Theme& theme, const std::string& ends, bool lines) 
     look.paper = g_now.paper;
     look.band = color("Stripe");
     look.soft = color("Soft_Text");
+    look.ground = g_now.ground;
     look.locked = wxColour(mix(g.Red(), t.Red()), mix(g.Green(), t.Green()), mix(g.Blue(), t.Blue()));
     uidef::grid::set_look(look);
 }
@@ -145,7 +150,10 @@ bool on() { return g_on; }
 void apply(wxWindow* top) {
     if (!top) return;
     if (g_on) g_painted = true;
+    g_lists.clear();
     paint_tree(top);
+    // Afterwards: a row selector is a new window beside its list.
+    for (wxListCtrl* list : g_lists) uidef::paper::apply(list);
     top->Refresh();
 }
 

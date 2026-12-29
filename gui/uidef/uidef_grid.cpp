@@ -12,6 +12,7 @@
 // the reasons for it are unchanged, and the comments that carried those
 // reasons came along.
 #include "uidef_grid.hpp"
+#include "uidef_paper.hpp"
 #include "uidef_date_text.hpp"
 
 #include <wx/wx.h>
@@ -497,8 +498,11 @@ wxColour locked_colour() { return g_look.on ? g_look.locked : dark_desktop() ? w
 
 wxColour paper_colour() { return g_look.on ? g_look.paper : wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW); }
 wxColour soft_colour() { return g_look.on ? g_look.soft : wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT); }
+wxColour ground_colour() { return g_look.on ? g_look.ground : wxSystemSettings::GetColour(wxSYS_COLOUR_BTNFACE); }
+int stripe() { return g_look.stripe; }
 
 void paint_row(wxListCtrl* grid, long row) {
+    uidef::paper::watch(grid);
     if (g_look.stripe > 0 && row / g_look.stripe % 2) grid->SetItemBackgroundColour(row, band_colour());
     if (!grid->HasFlag(wxLC_SINGLE_SEL) || g_marked.count(grid)) return;
     g_marked[grid];
@@ -584,6 +588,7 @@ constexpr int kFitMost = 48;     // cells; a longer text is cut, and Copy row ha
 void fit_columns(wxListCtrl* grid) { g_fit[grid] = {}; }
 
 void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
+    uidef::paper::watch(grid);   // also a list that has no rows
     g_data[grid] = &data;
     View& view = g_view[grid];
     view.stream = &s;

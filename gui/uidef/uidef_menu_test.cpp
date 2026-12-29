@@ -14,6 +14,8 @@
 #include "uidef_data.hpp"
 #include "uidef_grid.hpp"
 #include "uidef_look.hpp"
+#include "uidef_paint.hpp"
+#include "uidef_paper.hpp"
 #include "ui_text_settings.hpp"
 #include "xbase.hpp"
 
@@ -289,6 +291,17 @@ int main(int argc, char** argv) {
         frame->SetMenuBar(bar);
         auto* list = new wxListCtrl(frame, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxLC_SINGLE_SEL);
         list->AppendColumn("Name");
+        auto* around = new wxBoxSizer(wxVERTICAL);
+        around->Add(list, 1, wxEXPAND);
+        frame->SetSizer(around);
+        // The row selector: the windows beside the list, from left to right.
+        const auto strips = [&] {
+            std::string seen;
+            for (wxWindow* w : frame->GetChildren())
+                if (w != list && w->IsShown() && w->GetContainingSizer() && w->GetContainingSizer() != around)
+                    seen += w->GetPosition().x < list->GetPosition().x ? 'L' : 'R';
+            return seen;
+        };
         auto* other = new wxFrame(nullptr, wxID_ANY, "Other");
         auto* box = new wxTextCtrl(other, wxID_ANY);
         auto* shut = new wxTextCtrl(other, wxID_ANY);
@@ -313,6 +326,26 @@ int main(int argc, char** argv) {
             e.SetEventObject(frame);
             frame->GetEventHandler()->ProcessEvent(e);
         };
+        uidef::paint::apply(frame);
+        check(strips() == "L", "a theme has the row selector at the left: " + strips());
+        uidef::paper::row_selector(list, "right");
+        uidef::paint::apply(frame);
+        check(strips() == "R", "but the screen can say where: " + strips());
+        for (wxWindow* w : frame->GetChildren())
+            if (w != list && w->IsShown() && w->GetContainingSizer() && w->GetContainingSizer() != around) {
+                wxRect at;
+                list->GetItemRect(2, at);
+                wxMouseEvent click(wxEVT_LEFT_DOWN);
+                click.SetY(w->ScreenToClient(list->ClientToScreen(wxPoint(0, at.y + at.height / 2))).y);
+                w->GetEventHandler()->ProcessEvent(click);
+            }
+        check(list->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED) == 2, "a click on a hole selects its row");
+        pick("Both");
+        check(strips() == "LR" && uidef_text::read_look().selector == "both", "and what a person picks goes before that: " + strips());
+        pick("None");
+        check(strips().empty(), "none");
+        pick("As the screen says");
+        check(strips() == "R" && uidef_text::read_look().selector.empty(), "back to what the screen says");
         pick("Light");
         check(list->GetItemBackgroundColour(3) == wxColour("#e2f6e9") && box->GetBackgroundColour() == wxColour("#ffffff"), "light green-bar paper");
         pick("FoxPro");

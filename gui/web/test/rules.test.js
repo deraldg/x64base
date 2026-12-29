@@ -85,7 +85,14 @@ test("Cascade's own screens are all drawn", () => {
   const lists = [...doc.parts.values()].filter((p) => p.kind === 'grid').map((p) => listOf(doc, p.id));
   assert.equal(lists.filter((l) => l.follows).length, 36);
   for (const l of lists) assert.equal(l.follows?.list, l.id.endsWith('G0') ? undefined : l.id.replace(/G\d+$/, 'G0'), l.id);
-  assert.deepEqual(listOf(doc, 'M1T1G1'), { id: 'M1T1G1', caption: 'Sales orders', table: 'CASCADE_Sales_Orders', fields: [], select: '', rows: 50, follows: { list: 'M1T1G0', field: 'Customer_ID' } });
+  assert.deepEqual(listOf(doc, 'M1T1G1'), { id: 'M1T1G1', caption: 'Sales orders', table: 'CASCADE_Sales_Orders', fields: [], select: '', rows: 50, follows: { list: 'M1T1G0', field: 'Customer_ID' }, selector: '' });
+  // A grid says where its row selector is; a wrong word leaves it out, with the reason.
+const said = (where) => {
+    const { columns, rows } = csv('screens/CASCADE_App_Screens.csv'), at = columns.findIndex((c) => c.name.toUpperCase() === 'PROPS');
+    return readScreens(screenRows({ columns, rows: rows.map((r) => (r.includes('M1T1G1') ? r.with(at, `${r[at]}\nRowSelector = ${where}`) : r)) }));
+  };
+  assert.equal(listOf(said('Right'), 'M1T1G1').selector, 'right');
+  assert.match(said('middle').problems.join(), /M1T1G1 is left out: RowSelector middle is not left, right, both or none/);
 });
 
 test('a screen opens on the tab that was asked for', () => {

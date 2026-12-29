@@ -145,6 +145,7 @@ PROPS_KNOWN = {
     'FONT': {'name', 'size', 'metrics', 'bold', 'italic'},
     'OBJ':  {'caption', 'columns', 'columnwidths', 'fill', 'filter', 'mask',
              'minpane', 'order', 'readonly', 'rowlimit', 'shows', 'weight',
+             'rowselector',   # on a grid: ROW_SELECTORS (wx and web; contract 4c)
              'view',   # on a grid: the SOURCE View whose rows it shows (wx; contract 10d)
              'modal', 'dialogresult', 'container', 'separator', 'mnemonic', 'key', 'message',
              # combo Style 0/2 (uidef.combo_style): wx wxCB_READONLY, Tk state readonly,
@@ -190,6 +191,8 @@ STREAM_ORDERS = {'physical', 'ordered'}
 # vocabulary change should not invalidate documents that were correct when
 # written. Accepted, mapped to `ordered`, and reported -- not silently equated.
 DEPRECATED_ORDERS = {'inx': 'ordered', 'cnx': 'ordered'}
+# Where a grid's row selector is. The strip is drawn by the target, in the theme's colors.
+ROW_SELECTORS = {'left', 'right', 'both', 'none'}
 ROWLIMIT_MAX = 200                           # app_smart_browser.cpp clamps 1..200
 
 
@@ -792,6 +795,10 @@ def check(m, p):
                 out.append(('REFUSE', 'grid %s Order=%s' % (oid, o),
                             'not an order the stream can be set to -- contract 4c '
                             'closes it to %s' % ', '.join(sorted(STREAM_ORDERS))))
+            sel = str(pr.get('rowselector', '')).strip().lower()
+            if sel and sel not in ROW_SELECTORS:
+                out.append(('REFUSE', 'grid %s RowSelector=%s' % (oid, sel),
+                            'not one of %s -- contract 4c' % ', '.join(sorted(ROW_SELECTORS))))
             rl = str(pr.get('rowlimit', '')).strip()
             if rl:
                 try:

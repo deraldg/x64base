@@ -47,11 +47,11 @@ a { color: var(--mark); }
 :focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
 
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.75rem; padding: 0.25rem 1rem 0.25rem 0.5rem; background: var(--head); border-bottom: 1px solid var(--line); }
-header > a { margin-left: auto; color: var(--ink); font-weight: 600; text-decoration: none; }
-header > a:hover { text-decoration: underline; }
-header > .go, header > button, header > select { margin: 0.15rem 0; padding: 0.25rem 0.9rem; border: 1px solid var(--mark); border-radius: 4px; }
+header > a { margin-left: auto; font-weight: 600; text-decoration: none; }
+header > .go { margin-left: 0; }
+header > :is(a, button, select) { margin: 0.15rem 0; padding: 0.25rem 0.9rem; border: 1px solid var(--mark); border-radius: 4px; }
 header > .go { background: var(--mark); color: var(--on-mark); }
-header > button, header > select { background: var(--paper); color: var(--mark); font: inherit; font-weight: 600; cursor: pointer; }
+header > :is(a:not(.go), button, select) { background: var(--paper); color: var(--mark); font: inherit; font-weight: 600; cursor: pointer; }
 header > select { padding-inline: 0.5rem; }
 header > button[aria-pressed="true"] { background: var(--band); box-shadow: inset 0 0 0 1px var(--mark); }
 main { min-height: 0; overflow: auto; }
@@ -84,19 +84,44 @@ footer > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; 
 
 /* rows */
 .table { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0.6rem; height: 100%; padding: 0.9rem 1rem 1rem; }
-.paper { overflow: auto; background: var(--paper); border: 1px solid var(--line); }
+.paper { --left: none; --right: none; --high: calc(1lh + 0.56rem); overflow: auto; background: var(--paper); border: 1px solid var(--line); }
 .paper table { min-width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
 .paper th { position: sticky; top: 0; background: var(--paper); border-bottom: 2px solid var(--line); font-weight: 600; text-align: left; white-space: nowrap; }
 .paper th, .paper td { padding: 0.28rem 0.8rem; }
 .paper td { max-width: 26rem; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .paper .right { text-align: right; }
-:root[data-stripe="1"] .paper tbody tr:nth-child(2n),
-:root[data-stripe="2"] .paper tbody tr:is(:nth-child(4n + 3), :nth-child(4n + 4)),
-:root[data-stripe="3"] .paper tbody tr:is(:nth-child(6n + 4), :nth-child(6n + 5), :nth-child(6n + 6)) { background: var(--bar); }
+:root[data-stripe="1"] .paper tbody tr[role="row"]:nth-child(2n),
+:root[data-stripe="2"] .paper tbody tr[role="row"]:is(:nth-child(4n + 3), :nth-child(4n + 4)),
+:root[data-stripe="3"] .paper tbody tr[role="row"]:is(:nth-child(6n + 4), :nth-child(6n + 5), :nth-child(6n + 6)) { background: var(--bar); }
 :root[data-stripe] .paper tbody tr[aria-selected="true"] { background: var(--pick); color: var(--on-pick); font-weight: 600; }
 :root[data-grid] .paper :is(th, td) { border-right: 1px solid var(--rule); }
-:root[data-grid] .paper td { border-bottom: 1px solid var(--rule); }
-.paper p { position: sticky; left: 0; padding: 0 0.8rem; }
+:root[data-grid] .paper [role="row"] td { border-bottom: 1px solid var(--rule); }
+/* below the last row the stripes and the lines go on: one tall row, painted as many */
+.paper tbody tr { background-color: var(--paper); }
+.paper .rest td { padding: 0; }
+.paper .rest { --bars: linear-gradient(transparent, transparent); --lines: linear-gradient(transparent, transparent); background-image: var(--lines), var(--bars); background-size: 100% var(--high), 100% calc(var(--high) * 2 * var(--stripe)); background-position: 0 0, 0 calc(var(--high) * -1 * var(--rows)); }
+:root { --stripe: 1; }
+:root[data-stripe="2"] { --stripe: 2; }
+:root[data-stripe="3"] { --stripe: 3; }
+:root[data-stripe]:not([data-stripe="0"]) .paper .rest { --bars: linear-gradient(transparent 50%, var(--bar) 50%); }
+:root[data-grid] .paper .rest { --lines: linear-gradient(transparent calc(100% - 1px), var(--rule) calc(100% - 1px)); }
+.paper .say td { max-width: none; white-space: normal; border-right: 0; }
+.paper .say p { position: sticky; left: 2.5rem; width: fit-content; margin: 0.3rem 0; }
+
+/* the row selector: a hole for each row, at the edge of the paper. A click there is a click on
+   the row. Which sides: the person's choice, else what the screen says. */
+:root:is([data-selector="left"], [data-selector="both"]) .paper,
+:root:not([data-selector]) .paper:is([data-selector="left"], [data-selector="both"]) { --left: table-cell; }
+:root:is([data-selector="right"], [data-selector="both"]) .paper,
+:root:not([data-selector]) .paper:is([data-selector="right"], [data-selector="both"]) { --right: table-cell; }
+.paper tr { --hole: radial-gradient(circle at center, var(--punch, var(--desk)) 0 0.4rem, var(--faint) 0.42rem 0.45rem, transparent 0.48rem); }
+.paper tr::before, .paper tr::after { content: ""; position: sticky; z-index: 1; width: 1.6rem; min-width: 1.6rem; background-color: inherit; }
+.paper tr::before { display: var(--left); left: 0; border-right: 1px dotted var(--faint); }
+.paper tr::after { display: var(--right); right: 0; border-left: 1px dotted var(--faint); }
+.paper thead tr::before, .paper thead tr::after { top: 0; z-index: 2; background: var(--paper); border-bottom: 2px solid var(--line); }
+.paper tbody tr[role="row"]:is(:hover, [aria-selected="true"]) { --punch: var(--mark); }
+.paper tbody tr[role="row"]::before, .paper tbody tr[role="row"]::after { background-image: var(--hole); cursor: pointer; }
+.paper .rest::before, .paper .rest::after { background-color: var(--paper); background-image: var(--hole), var(--bars); background-size: 100% var(--high), 100% calc(var(--high) * 2 * var(--stripe)); background-position: 0 0, 0 calc(var(--high) * -1 * var(--rows)); }
 .paper[aria-busy="true"] tbody { opacity: 0.45; transition: opacity 0.1s 0.25s; }
 .paper button.link { padding: 0; border: 0; background: none; color: var(--mark); font: inherit; text-decoration: underline; cursor: pointer; }
 .wait { padding: 1rem 1.5rem; }

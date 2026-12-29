@@ -6,6 +6,7 @@
 # table, and removes the copy. The house SQL
 # server, its data and port 3020 are not touched, and the page is not left running.
 # Needs Node.js 20.9 or later on PATH. npm downloads Next.js and React.
+# Runs again after the lists got stripes to the bottom and a row selector (AIF-215, 2026-12-29).
 # Runs again after PR 1018: on 2026-12-26 the live test deleted its scratch copy before it
 # stopped the server that held a file in it, and waited for hours.
 # Runs again after AIF-215 (2026-12-28): the page types SQL now, and the check used the
