@@ -46,7 +46,12 @@ LMDB maps is not counted (contract `X64BASE_SQLD_SERVER_V1.md`, 9l).
 
 ## What has been verified
 
-@@RESULT@@
+On GitHub's runner (macOS 26.7.3, Apple silicon, Apple clang 21), 2026-12-29,
+run 52469967500: the whole tree builds, and 92 of 92 tests pass. Among them are
+the SQL server's own test (`sqld_smoke`, memory limit included) and the two
+narrated demos, replayed line for line against the Windows transcript.
+`datarun.sh` built the Cascade sample's indexes there with the bash 3.2 that
+comes with macOS.
 
 Not run: a Mac outside GitHub, an Intel Mac, the ODBC driver, the BBS daemon as a
 service, the web page on top of the SQL server, and signing or packaging a
@@ -60,6 +65,9 @@ download for other people's Macs.
   computer's name. With a name of about 40 letters (30 in the SQL server) the end of the key
   was cut off, so after a crash a finished save would have been thrown away. It
   was wrong on Linux too; Windows names are too short to reach it. Fixed for all.
+- **A closed table still counted as open.** The Mac's C++ library turns an empty
+  file name into the current folder, so `WORKSPACE CLOSE` found tables that were
+  already closed. Only a Mac did this.
 - A folder standing where a lock file belongs was reported as "someone else has
   it" instead of as a disk error.
 
