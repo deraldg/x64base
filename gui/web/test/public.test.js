@@ -99,12 +99,21 @@ test('the built page as a public one', { timeout: 120_000, skip: startPage.skip 
 
   const all = await Promise.all(Array.from({ length: 70 }, () => query('', '4.4.4.4')));
   assert.ok(all.every((a) => a.status === 400), 'an empty query costs nothing');
-  let refused = 0;
-  for (let i = 0; i < 70; ++i) refused += (await query('SELECT COUNT(*) FROM CASCADE_Items', '4.4.4.4')).status === 429;
-  assert.ok(refused >= 5 && refused <= 10, `60 a minute: ${refused} of 70 refused`);
-  let pages = 0;
-  for (let i = 0; i < 620; ++i) pages += (await get(port, '/sql/run', at('5.5.5.5'))).status === 429;
-  assert.ok(pages > 0 && pages <= 20, `600 a minute: ${pages} of 620 refused`);
+  // Asked until one is refused: a slow computer earns more while it asks, so the count alone proves nothing.
+  const allowed = async (pace, together, status) => {
+    const start = performance.now();
+    for (let sent = 0; sent < 10 * pace; sent += together) {
+      const wave = await Promise.all(Array.from({ length: together }, status));
+      const no = wave.filter((s) => s === 429).length;
+      if (!no) continue;
+      const yes = sent + together - no, earned = ((performance.now() - start) / 60_000) * pace;
+      assert.ok(yes >= pace && yes <= pace + earned + 1, `${pace} a minute: ${yes} answered, ${earned.toFixed(1)} earned meanwhile`);
+      return;
+    }
+    assert.fail(`${pace} a minute: nothing was refused`);
+  };
+  await allowed(60, 1, async () => (await query('SELECT COUNT(*) FROM CASCADE_Items', '4.4.4.4')).status);
+  await allowed(600, 20, async () => (await get(port, '/sql/run', at('5.5.5.5'))).status);
   assert.equal((await get(port, '/tables', at('6.6.6.6'))).status, 200);
 
   await stopServer();
