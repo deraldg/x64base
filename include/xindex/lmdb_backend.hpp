@@ -56,6 +56,9 @@ public:
     void upsert(const Key& key, RecNo rec) override;
     void erase (const Key& key, RecNo rec) override;
 
+    // How many entries the index holds now; 0 when it is not open.
+    std::uint64_t entries() const;
+
     std::unique_ptr<Cursor> seek(const Key& key) const override;
     std::unique_ptr<Cursor> scan(const Key& low, const Key& high) const override;
 

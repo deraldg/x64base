@@ -8,6 +8,8 @@
 # Needs Node.js 20.9 or later on PATH. npm downloads Next.js and React.
 # Runs again after PR 1018: on 2026-12-26 the live test deleted its scratch copy before it
 # stopped the server that held a file in it, and waited for hours.
+# Runs again after AIF-215 (2026-12-28): the page types SQL now, and the check used the
+# x64base_sqld.exe of the last full build. It builds that server too.
 # Fallback: revert the PR. It changes no engine code and no file format.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
 # the merge and posts the verdict on board.worklog. By hand:
@@ -32,8 +34,8 @@ try {
     $verdicts['Web page present'] = 'PASS'
     . $(if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'CheckWait.ps1'))) { Join-Path $PSScriptRoot 'CheckWait.ps1' } else { 'D:\code\ccode\tools\checks\pr\CheckWait.ps1' })
 
-    Write-Host 'Building the scratch-server helper (output in the runs log)...'
-    Invoke-CheckBuild -BuildArgs @('--build', 'build', '--config', 'Release', '--target', 'sqld_test_host') -RunLog $runLog -Verdicts $verdicts
+    Write-Host 'Building the SQL server and the scratch-server helper (output in the runs log)...'
+    Invoke-CheckBuild -BuildArgs @('--build', 'build', '--config', 'Release', '--target', 'sqld_test_host', 'x64base_sqld') -RunLog $runLog -Verdicts $verdicts
     $env:SQLD_TEST_HOST = Join-Path (Get-Location) 'build\Release\sqld_test_host.exe'
     $env:X64BASE_SQLD   = Join-Path (Get-Location) 'build\Release\x64base_sqld.exe'
     foreach ($exe in $env:SQLD_TEST_HOST, $env:X64BASE_SQLD) { if (-not (Test-Path $exe)) { throw "$exe is missing. Run .\build.ps1, then this script again." } }

@@ -266,6 +266,66 @@ function Start-Client {
     Start-App (Join-Path $appDir 'client') "Client mode: server $Server as $Member (no local tables opened)"
 }
 
+# How many rows a DBF file holds, from its header; deleted rows count. -1: no such file.
+function Get-RowCount([string]$Dbf) {
+    if (-not (Test-Path -LiteralPath $Dbf)) { return -1 }
+    # The app may have the table open for writing.
+    $file = [IO.File]::Open($Dbf, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+    try {
+        $head = [byte[]]::new(8)
+        if ($file.Read($head, 0, 8) -lt 8) { return 0 }
+        return [BitConverter]::ToUInt32($head, 4)
+    } finally { $file.Dispose() }
+}
+
+# The rows each table starts with: the lines of the file it is filled from, less the
+# heading, or the rows of the table it is a copy of. -1: that file is gone.
+function Get-StartRows {
+    $rows = [ordered]@{}
+    if ($buildTables) {
+        foreach ($line in Get-Content -LiteralPath $buildTables.FullName) {
+            if ($line -notmatch '^\s*IMPORTSQL\s+FILE\s+(\S+)\s+TO\s+(\w+)') { continue }
+            $table = $Matches[2]
+            $feed = Join-Data $Matches[1]
+            if (-not (Test-Path -LiteralPath $feed)) { $rows[$table] = -1; continue }
+            $lines = 0
+            foreach ($text in [IO.File]::ReadLines($feed)) { if ($text) { ++$lines } }
+            $rows[$table] = [Math]::Max(0, $lines - 1)
+        }
+    } elseif (Test-Path -LiteralPath $tablesDir) {
+        foreach ($t in Get-ChildItem -LiteralPath $tablesDir -Filter '*.dbf' -File | Where-Object { Test-Listed $_ }) {
+            $rows[$t.BaseName] = Get-RowCount $t.FullName
+        }
+    }
+    return $rows
+}
+
+# How many entries an LMDB index file holds. -1: there is no such file, or it is no index.
+# Neither the folder nor the size tells: a clean-up on 2026-12-27 emptied such folders and
+# left them there, and the engine makes a new, blank file when it opens one (8 KB on Linux,
+# 1 MB on Windows). So it is read from the file. LMDB keeps two copies of its header, one at
+# the start and one a page later, and the one with the higher transaction number counts.
+function Get-IndexEntries([string]$Folder) {
+    $path = Join-Path $Folder 'data.mdb'
+    if (-not (Test-Path -LiteralPath $path)) { return -1 }
+    $file = [IO.File]::Open($path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+    try {
+        $entries, $newest, $at = -1, -1, 0
+        foreach ($copy in 1, 2) {
+            $head = [byte[]]::new(152)
+            $null = $file.Seek($at, [IO.SeekOrigin]::Begin)
+            if ($file.Read($head, 0, 152) -lt 152 -or [BitConverter]::ToUInt32($head, 16) -ne 3203383518) { break }   # 0xBEEFC0DE
+            $transaction = [BitConverter]::ToInt64($head, 144)
+            if ($transaction -gt $newest) { $newest, $entries = $transaction, [BitConverter]::ToInt64($head, 120) }
+            if ($copy -eq 1) { $at = [BitConverter]::ToUInt32($head, 40) }   # the page size
+        }
+        return $entries
+    } finally { $file.Dispose() }
+}
+
+# A table's index is built when its file holds at least one tag.
+function Test-Index([string]$Folder) { return (Get-IndexEntries $Folder) -gt 0 }
+
 # An app with its own table definitions (tables\*.dts in its folder) builds its
 # tables from them; the others copy theirs. tables.stamp in the copy says which
 # definitions made it: a copy made from others, or from none, is moved aside once.
@@ -283,7 +343,10 @@ $stamp = if ($buildTables) { (Get-ChildItem -LiteralPath (Join-Path $appDir 'tab
 $madeFrom = if (Test-Path -LiteralPath $stampFile) { (Get-Content -LiteralPath $stampFile -Raw).Trim() } else { '' }
 $oldTables = $stamp -ne $madeFrom
 if (($Reset -or $oldTables) -and (Test-Path -LiteralPath $dataDir)) {
-    if (-not $Reset) { Write-Host "This app's tables have new definitions, so it gets a new copy." }
+    if (-not $Reset) {
+        $why = if ($madeFrom) { "This app's tables have new definitions" } else { "This app's copy was not finished, or is from before its tables had definitions" }
+        Write-Host "$why, so it gets a new copy."
+    }
     $aside = Join-Path $appDir ('data.old-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
     try { Move-Item -LiteralPath $dataDir -Destination $aside }
     catch { throw "The old copy $dataDir could not be moved aside, something has it open. Close the app and stop the SQL server (start_sqld.ps1 stop), then start this again. $($_.Exception.Message)" }
@@ -312,6 +375,15 @@ if (-not (Test-Path -LiteralPath $dbfDir)) {
         foreach ($t in $made) {
             if (-not (Test-Path -LiteralPath (Join-Path $dbfDir "$t.dbf"))) { Write-Warning "$t was not built. See $tablesLog" }
         }
+        # A table can be built and its rows refused, or cut off when memory runs out. No
+        # stamp is written then, so the next start moves this copy aside and builds again.
+        $start = Get-StartRows
+        $short = foreach ($t in $start.Keys) {
+            $has = Get-RowCount (Join-Path $dbfDir "$t.dbf")
+            if ($start[$t] -lt 0) { "the file with the rows of $t is gone" }
+            elseif ($has -ne $start[$t]) { '{0} has {1} of {2} rows' -f $t, [Math]::Max(0, $has), $start[$t] }
+        }
+        if ($short) { throw "The app's tables are not complete: $($short -join '; '). The reason is in $tablesLog. Start the app again to build them again." }
         Set-Content -LiteralPath $stampFile -Value $stamp
     } else {
         Get-ChildItem -LiteralPath $tablesDir -File | Where-Object { Test-Listed $_ } | Copy-Item -Destination $dbfDir
@@ -340,6 +412,28 @@ if (-not (Test-Path -LiteralPath $dbfDir)) {
     }
 }
 
+# A copy made earlier can have lost tables or rows since. Nothing is repaired here: the
+# copy may hold work that is nowhere else, so what to do with it is the user's choice.
+if (-not $madeCopy) {
+    $start = Get-StartRows
+    $empty = @($start.Keys | Where-Object { $start[$_] -gt 0 -and (Get-RowCount (Join-Path $dbfDir "$_.dbf")) -le 0 })
+    if ($empty) {
+        Write-Warning ("{0} table(s) that started with rows have none now: {1}. -Reset makes a new copy and moves this one aside; work done in the app stays in the old one." -f $empty.Count, ($empty -join ' '))
+    }
+}
+
+# The index of a unique key lies in <table>.kix, and the engine trusts the stamp.txt beside
+# it, also when the index is gone: a repeated key would then be accepted (measured on Linux,
+# 2026-12-28). The stamp says how many rows the index was made of. Without the stamp the
+# engine builds the index again.
+$lost = foreach ($stamped in Get-ChildItem -Path (Join-Path $dataDir '*.kix/*/stamp.txt') -File) {
+    if ((Get-IndexEntries $stamped.DirectoryName) -gt 0) { continue }
+    if ((Get-Content -LiteralPath $stamped.FullName -Raw) -notmatch '\srows=[1-9]') { continue }   # made of no rows
+    Move-Item -LiteralPath $stamped.FullName -Destination ($stamped.FullName + '.old') -Force
+    $stamped.Directory.Name
+}
+if ($lost) { Write-Host "Key indexes that were lost, which the engine builds again when it next needs them: $($lost -join ' ')" }
+
 # The row's primary keys, stamped on the copy once.
 $keyLog = Join-Path $dataDir 'keys.log'
 if ($row.Keys -and -not (Test-Path -LiteralPath $keyLog)) {
@@ -353,7 +447,7 @@ if ($row.Keys -and -not (Test-Path -LiteralPath $keyLog)) {
 
 Add-AppTables
 
-# Every run: a table with a CDX in the copy but no LMDB env gets one, built from
+# Every run: a table with a CDX in the copy but no LMDB index gets one, built from
 # the copy's CURRENT rows (BUILDLMDB reads the table, so edits are kept). A CDX
 # is copied in only where the copy has none.
 if ($row.Indexes -and -not $NoIndexBuild) {
@@ -364,7 +458,7 @@ if ($row.Indexes -and -not $NoIndexBuild) {
         }
     }
     $tables = Get-ChildItem -LiteralPath $dbfDir -Filter '*.cdx' |
-        Where-Object { -not (Test-Path -LiteralPath (Join-Path $dataDir ($_.Name + '.d'))) } |
+        Where-Object { -not (Test-Index (Join-Path $dataDir ($_.Name + '.d'))) } |
         ForEach-Object { $_.BaseName }
     if ($tables) {
         $lines = @(
@@ -378,7 +472,7 @@ if ($row.Indexes -and -not $NoIndexBuild) {
         & (Join-Path $repo 'datarun.ps1') -CommandLines $lines *> $buildLog
         Write-Host "Index build log: $buildLog"
         $total = @(Get-ChildItem -LiteralPath $dbfDir -Filter '*.cdx').Count
-        $built = @(Get-ChildItem -LiteralPath $dataDir -Directory -Filter '*.cdx.d').Count
+        $built = @(Get-ChildItem -LiteralPath $dataDir -Directory -Filter '*.cdx.d' | Where-Object { Test-Index $_.FullName }).Count
         Write-Host ("LMDB envs in the copy: {0} of {1}" -f $built, $total)
         if ($built -lt $total) {
             Write-Warning "Some indexes were not built; the app will name them when it opens those tables."

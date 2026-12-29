@@ -32,6 +32,8 @@ __pycache__
 **/x64base/m365
 **/dottalkpp/data/m365
 smtp_cred.xml
+**/x64base/lti/tool_private.pem
+**/x64base/lti/flask_secret
 secret.json
 gmail_app_password.txt
 *.token

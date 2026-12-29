@@ -304,7 +304,10 @@ postgresql.org/about/featurematrix/detail/392/ (UNIQUE NULLS NOT DISTINCT).
     (xindex::LmdbBackend, duplicate keys sorted, value = record number) plus `stamp.txt`
     (key name, parts, table rows, bytes and time). SET ORDER, SEEK, the CDX/CNX order
     builders and REINDEX are untouched (curriculum), so REINDEX does not rebuild a key
-    index; the check rebuilds it whenever the stamp no longer matches the table.
+    index; the check rebuilds it whenever the stamp no longer matches the table. Since
+    2026-12-28 the stamp also names the number of entries, and counts only while `data.mdb`
+    is there and holds that many: a cleaning tool had taken `data.mdb` and left the stamp,
+    and every key looked free. Test: `src/tests/test_lost_key_index_cli.py`.
   - Key bytes: each part at its fixed length, end to end. C/V parts are the raw padded
     text, case kept (an exact compare, unlike the upper-cased CDX tags); other types use
     `xindex::lmdbkey::base_key`. A row with a NULL part is left out (NULLS DISTINCT, the
