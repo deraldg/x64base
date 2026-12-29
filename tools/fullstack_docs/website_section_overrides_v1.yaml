@@ -73,6 +73,8 @@ pages:
   docs/dev/site-improvement-plan:
     source_of_record: "docs/maintenance/lanes/full_stack_documentation/WEBSITE_SECTION_MATRIX_V1.md"   # owner accepted 2026-12-07, may revise
     stale_trigger: "a change to docs/maintenance/lanes/full_stack_documentation/WEBSITE_SECTION_MATRIX_V1.md"
+  docs/dev/the-bridge:
+    source_of_record: "labtalk/philosophy/THESES_REGISTRY_V1.md; labtalk/philosophy/CO_PLANNING_THESIS_LEDGER_V1.md"   # AIF-214 sandbox page; proposed 2026-12-28, needs Derald
   docs/dev/third-party-acknowledgements:
     source_of_record: "vcpkg.json; docs/ai-friendly/GNUCOBOL_ACKNOWLEDGEMENT_AND_TOOLCHAIN_V1.md"   # lane/source owning the subject
   docs/dev/x64de:
@@ -102,6 +104,8 @@ pages:
     stale_trigger: "OI-079 rule (scorecard ruling 2026-12-11). EVERY FULL-STACK PUSH: re-read every scorecard row and section against its source run, then move the page line \"Current push: <date>\" (site freshness contract pinocchio-scorecard-review fails the build until it matches as_of_date). BETWEEN PUSHES: (1) a new comparison run against a mature system (TPC-derived vs DuckDB/SQLite, an oracle schema, an ODBC client, a new platform or byte order) or a closed gap updates its scorecard row and section the same day, dated; correctness is pass/fail; a slower or larger result gets a FOOTNOTE on that result (not a section, not the title) answering why slower, can it be fixed (note its OI/AIF ticket), can it be improved, why the other system is better. (2) A milestone goes into the accomplishments ledger (SYSACCOMP_IMPORT_v1.csv, view maturity or pinocchio), never a hand-typed row. History sections are append-only. Derald reviews in dev and says go before publish."
   docs/engine/proven-capabilities:
     source_of_record: "src/memo/memo_ref.cpp; src/memo/memo_smoke.cpp; src/memo/memo_zoo.cpp"   # paths the page cites (3)
+  docs/engine/client-and-server:
+    source_of_record: "docs/maintenance/lanes/sql_web_server; bindings/odbc; bindings/jdbc; bindings/js; bindings/pydottalk"   # AIF-214 sandbox page; proposed 2026-12-28, needs Derald
   docs/engine/python-integration:
     source_of_record: "bindings/pydottalk"   # lane/source owning the subject
   docs/engine/ram-dbf-vdisk:
@@ -115,6 +119,8 @@ pages:
     stale_trigger: "a change to docs/manuals/developer/dev/dev-34-xbase-ecosystem-context-and-feature-comparison.md"
   docs/getting-started/installation:
     source_of_record: "docs/manuals/user/install.md"   # paths the page cites (1)
+  docs/getting-started/where-it-runs:
+    source_of_record: "docs/maintenance/X64BASE_BUILD_MATRIX_V1.md; docs/manuals/user/install.md; docs/manuals/user/talk-on-android.md"   # AIF-214 sandbox page; proposed 2026-12-28, needs Derald
   docs/getting-started/overview:
     source_of_record: "docs/manuals/user/getting-started.md"   # lane/source owning the subject
   docs/getting-started/quickstart:
