@@ -137,7 +137,7 @@ test('the page shows the menu, every designed screen and every Cascade table, an
   assert.equal((await get(port, '/lists/M1T1G0', { host: 'example.com' })).status, 403);
   assert.equal((await get(port, '/', { host: 'example.com' })).status, 403);
 
-  // The SQL page. Its login is held to 2 seconds and 512 MB.
+  // The SQL page. Its login is held to 2 seconds and 128 MB.
   const limited = (await readFile(path.join(scratch, 'server/token.limited'), 'utf8')).trim();
   const box = (await get(port, '/sql')).body;
   assert.match(box, /<textarea/);
@@ -177,7 +177,7 @@ test('the page shows the menu, every designed screen and every Cascade table, an
   await works('after the time limit');
   const big = await ask(port, `SELECT * FROM ${levels(6)}`);
   assert.equal(big.state, '53200', big.error);
-  assert.match(big.error, /512 MB/);
+  assert.match(big.error, /128 MB/);
   await works('after the memory limit');
   const stop = new AbortController(), began = performance.now();
   const stopped = assert.rejects(ask(port, slow, { signal: stop.signal }), { name: 'AbortError' });

@@ -10,6 +10,8 @@
 # stopped the server that held a file in it, and waited for hours.
 # Runs again after AIF-215 (2026-12-28): the page types SQL now, and the check used the
 # x64base_sqld.exe of the last full build. It builds that server too.
+# And again the same day: the scratch login's memory limit is 128 MB, not 512, because
+# Grimwood reached its 2-second limit first and the check failed.
 # Fallback: revert the PR. It changes no engine code and no file format.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
 # the merge and posts the verdict on board.worklog. By hand:
