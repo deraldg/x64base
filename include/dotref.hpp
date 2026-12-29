@@ -306,6 +306,8 @@ inline const std::vector<Item>& catalog() {
         {"TABLEMETA", "TABLEMETA [USAGE|<args...>]", "Inspect table metadata, structural facts, and table-oriented metadata helper output.", true},
         {"TUPEXPORT", "TUPEXPORT [USAGE|<args...>]", "Export tuple/projection output through the tuple export helper surface.", true},
         {"VAR", "VAR USAGE | VAR <name> = <expr>", "Evaluate an expression and store it as a scoped DotScript memory variable, referenced later as $name (e.g. VAR n = 40 + 2 then ? $n). Distinct from SET VAR (&macro) variables.", true},
+        {"FUNCTION LIST", "FUNCTION LIST", "List the DotScript functions defined in this session: name, arity, body lines, origin and where each was defined.", true},
+        {"FUNCTION INFO", "FUNCTION INFO <name>", "Show one DotScript function with its signature and the number of its calls now active.", true},
         {"EXAMPLE", "EXAMPLE [USAGE|<name>|LIST]", "Show or run small DotTalk++ example/demo material for teaching and verification workflows.", true},
         {"FOXSTANDARD", "FOXSTANDARD [USAGE|HELP|<topic>]", "Display FoxPro/xBase standard-reference or compatibility teaching material.", true},
         {"HIER", "HIER [USAGE|<args...>]", "Inspect or demonstrate hierarchy-oriented data, relation, or teaching views.", true},

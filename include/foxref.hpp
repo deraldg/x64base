@@ -616,6 +616,26 @@ inline const std::vector<Item>& catalog() {
             ENDIF USAGE reports syntax without changing command-flow state.
             Runtime usage/help/? behavior is supported.)fox", true},
 
+        // AIF-218: DotScript functions. See docs/maintenance/DOTSCRIPT_FUNCTIONS_SPEC_V1.md.
+        {"FUNCTION", "FUNCTION <name>([$p1[, $p2 ...]])",
+        R"fox(Define a DotScript function. Origin: xBase.
+
+        Syntax:
+            FUNCTION <name>([$p1[, $p2 ...]])
+                <commands>
+            ENDFUNC
+
+        Notes:
+            Parameters are only on the FUNCTION line, and a call gives exactly that many.
+            Definitions last for the session. At most 1000 calls may be active.
+            AND and OR evaluate both sides, so guard a recursive call with an IF statement.)fox", true},
+
+        {"ENDFUNC", "ENDFUNC", "End a FUNCTION definition. Origin: xBase. Required after every body.", true},
+
+        {"LOCAL", "LOCAL $name[, $name ...]", "Declare variables local to the running function. Origin: xBase. They are visible to the functions it calls, as with xBase PRIVATE.", true},
+
+        {"RETURN", "RETURN [<expr>]", "End the running function and return a value, or NIL. Origin: xBase. Allowed only inside a function.", true},
+
         {"SET VAR",  "SET VAR <name> TO <value> | SET VAR <name>",
                  "Set or show a macro variable (used by &name expansion in scripts).", true},
 
