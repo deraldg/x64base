@@ -7,29 +7,28 @@
  * owner: member.derald
  * status: experimental
  *
- * The colors are one theme: --color sets the hue, and the names under it are the parts of
- * the page, each in light and dark. Nothing below the theme names a color of its own,
- * apart from shadows and the red of a refusal. The green is the wx apps' own
- * (band_colour() in gui/uidef/uidef_grid.cpp); the bands are paler and three rows
- * wide, as on the printer paper. Fonts are the computer's: nothing
- * here is fetched from anywhere.
+ * The colors are one theme: a row of HOUSE_Themes (dottalkpp/data/apps/README.md,
+ * "Themes"), read by lib/theme.js, which gives each name below its -light and -dark. The
+ * colors written here are what is drawn without that table: green-bar paper, all made from
+ * --color. Nothing below the theme names a color of its own, apart from shadows and the
+ * red of a refusal. Fonts are the computer's: nothing here is fetched from anywhere.
  */
 :root {
   color-scheme: light dark;   /* the computer's choice, unless one is picked: below */
   --color: #1d5c3a;
-  --paper: light-dark(#ffffff, oklch(from var(--color) 0.237 calc(c * 0.2) h));
-  --bar: light-dark(oklch(from var(--color) 0.955 calc(c * 0.32) h), oklch(from var(--color) 0.29 calc(c * 0.4) h));   /* the bands in a list, three rows each */
-  --band: light-dark(oklch(from var(--color) 0.92 calc(c * 0.42) h), oklch(from var(--color) 0.337 calc(c * 0.53) h));         /* the open tab, and what the pointer is on */
-  --head: var(--paper);        /* the strip with the menu */
-  --pick: light-dark(#ffec9e, #5c4f12);   /* the selected row: a highlighter on the paper */
-  --on-pick: var(--ink);
-  --desk: light-dark(oklch(from var(--color) 0.935 calc(c * 0.1) h), oklch(from var(--color) 0.188 calc(c * 0.14) h));
-  --ink: light-dark(oklch(from var(--color) 0.239 calc(c * 0.31) h), oklch(from var(--color) 0.933 calc(c * 0.18) h));
-  --faint: light-dark(oklch(from var(--color) 0.471 calc(c * 0.4) h), oklch(from var(--color) 0.746 calc(c * 0.38) h));
-  --line: light-dark(oklch(from var(--color) 0.789 calc(c * 0.49) h), oklch(from var(--color) 0.438 calc(c * 0.56) h));
-  --rule: light-dark(oklch(from var(--color) 0.662 calc(c * 0.58) h), oklch(from var(--color) 0.568 calc(c * 0.6) h));   /* grid lines */
-  --mark: light-dark(oklch(from var(--color) 0.425 c h), oklch(from var(--color) 0.809 calc(c * 1.1) h));   /* buttons, links, focus */
-  --on-mark: light-dark(#ffffff, oklch(from var(--color) 0.188 calc(c * 0.14) h));
+  --paper: light-dark(var(--paper-light, #ffffff), var(--paper-dark, oklch(from var(--color) 0.237 calc(c * 0.2) h)));
+  --bar: light-dark(var(--bar-light, oklch(from var(--color) 0.955 calc(c * 0.32) h)), var(--bar-dark, oklch(from var(--color) 0.29 calc(c * 0.4) h)));   /* the stripes in a list */
+  --band: light-dark(var(--band-light, oklch(from var(--color) 0.92 calc(c * 0.42) h)), var(--band-dark, oklch(from var(--color) 0.337 calc(c * 0.53) h)));   /* the open tab, and what the pointer is on */
+  --head: light-dark(var(--head-light, #ffffff), var(--head-dark, oklch(from var(--color) 0.237 calc(c * 0.2) h)));   /* the strip with the menu */
+  --pick: light-dark(var(--pick-light, #ffec9e), var(--pick-dark, #5c4f12));   /* the selected row */
+  --on-pick: light-dark(var(--on-pick-light, var(--ink)), var(--on-pick-dark, var(--ink)));
+  --desk: light-dark(var(--desk-light, oklch(from var(--color) 0.935 calc(c * 0.1) h)), var(--desk-dark, oklch(from var(--color) 0.188 calc(c * 0.14) h)));
+  --ink: light-dark(var(--ink-light, oklch(from var(--color) 0.239 calc(c * 0.31) h)), var(--ink-dark, oklch(from var(--color) 0.933 calc(c * 0.18) h)));
+  --faint: light-dark(var(--faint-light, oklch(from var(--color) 0.471 calc(c * 0.4) h)), var(--faint-dark, oklch(from var(--color) 0.746 calc(c * 0.38) h)));
+  --line: light-dark(var(--line-light, oklch(from var(--color) 0.789 calc(c * 0.49) h)), var(--line-dark, oklch(from var(--color) 0.438 calc(c * 0.56) h)));
+  --rule: light-dark(var(--rule-light, oklch(from var(--color) 0.662 calc(c * 0.58) h)), var(--rule-dark, oklch(from var(--color) 0.568 calc(c * 0.6) h)));   /* grid lines */
+  --mark: light-dark(var(--mark-light, oklch(from var(--color) 0.425 c h)), var(--mark-dark, oklch(from var(--color) 0.809 calc(c * 1.1) h)));   /* buttons, links, focus */
+  --on-mark: light-dark(var(--on-mark-light, #ffffff), var(--on-mark-dark, oklch(from var(--color) 0.188 calc(c * 0.14) h)));
 }
 :root[data-light="light"] { color-scheme: light; }   /* rules, not a style on the page: the build */
 :root[data-light="dark"] { color-scheme: dark; }     /* rewrites light-dark() and only sees these */
@@ -91,8 +90,10 @@ footer > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; 
 .paper th, .paper td { padding: 0.28rem 0.8rem; }
 .paper td { max-width: 26rem; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .paper .right { text-align: right; }
-.paper tbody tr:is(:nth-child(6n + 4), :nth-child(6n + 5), :nth-child(6n + 6)) { background: var(--bar); }
-.paper tbody tr[aria-selected="true"] { background: var(--pick); color: var(--on-pick); font-weight: 600; }
+:root[data-stripe="1"] .paper tbody tr:nth-child(2n),
+:root[data-stripe="2"] .paper tbody tr:is(:nth-child(4n + 3), :nth-child(4n + 4)),
+:root[data-stripe="3"] .paper tbody tr:is(:nth-child(6n + 4), :nth-child(6n + 5), :nth-child(6n + 6)) { background: var(--bar); }
+:root[data-stripe] .paper tbody tr[aria-selected="true"] { background: var(--pick); color: var(--on-pick); font-weight: 600; }
 :root[data-grid] .paper :is(th, td) { border-right: 1px solid var(--rule); }
 :root[data-grid] .paper td { border-bottom: 1px solid var(--rule); }
 .paper p { position: sticky; left: 0; padding: 0 0.8rem; }

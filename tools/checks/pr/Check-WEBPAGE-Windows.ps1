@@ -16,6 +16,7 @@
 # and need the SQL server's 3-second backstop. Neither is proven on Windows until this passes.
 # And after AIF-215 step 2: the tests ask /api/sql, the address for programs, too.
 # And once more: the test of 600 requests a minute counted on a faster computer.
+# And after AIF-215's color themes: the page reads its colors from the table HOUSE_Themes.
 # Fallback: revert the PR. It changes no engine code and no file format.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
 # the merge and posts the verdict on board.worklog. By hand:

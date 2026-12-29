@@ -15,6 +15,7 @@ import { LIMITS, PUBLIC } from './public.js';
 import { listOf, readScreens, screenRows, sheetOf } from './screens.js';
 import { nativeText, shownText } from './shown.js';
 import { literal } from './sql.js';
+import { plainTheme, readTheme } from './theme.js';
 
 /** How many rows a page asks for: at first, then with each "Show more". */
 export const ROW_STEPS = LIMITS.rowSteps;
@@ -56,20 +57,30 @@ const loadScreens = cache(async () => {
   }
 });
 
-/** The app: its name, its menu, its screens and its tables. Read once for each page. */
+/** The theme the app's row names (lib/theme.js), or the page's own colors when it names none. */
+const loadTheme = async () => {
+  const asked = process.env.UIDEF_WEB_THEME ?? '', table = process.env.UIDEF_WEB_THEMES ?? '';
+  if (!asked || !table) return plainTheme();
+  const real = await realTable(table);
+  if (!real) return plainTheme(`The database has no table ${table}, so the page uses its own colors.`);
+  return readTheme(await read((db) => db.query(`SELECT * FROM ${real}`)), asked);
+};
+
+/** The app: its name, its menu, its screens, its theme and its tables. Read once for each page. */
 export const loadApp = cache(async () => {
   const menuTable = process.env.UIDEF_WEB_MENU ?? '', screenTable = process.env.UIDEF_WEB_SCREENS ?? '';
   const app = {
     title: process.env.UIDEF_WEB_TITLE || 'x64base',
     about: process.env.UIDEF_WEB_ABOUT ?? '',
     menuTable, bar: [], problems: [], screenTable, screenProblems: [], first: '', tables: [], server: '', sql: hasSqlLogin(), public: !!PUBLIC,
+    themeTable: process.env.UIDEF_WEB_THEMES ?? '', theme: plainTheme(),
   };
   const found = await answer(async () => {
     const tables = await tableNames();
     const server = await read(async (db) => `${db.welcome.serverName} ${db.welcome.serverVersion}`);
     const doc = await loadScreens();
     const known = {
-      tables, server, first: doc.screens[0] ? sheetOf(doc, process.env.UIDEF_WEB_FIRST || doc.screens[0].id)?.id ?? '' : '',
+      tables, server, theme: await loadTheme(), first: doc.screens[0] ? sheetOf(doc, process.env.UIDEF_WEB_FIRST || doc.screens[0].id)?.id ?? '' : '',
       screenProblems: screenTable ? [doc.error, ...doc.problems].filter(Boolean) : [],
     };
     const real = await realTable(menuTable);
