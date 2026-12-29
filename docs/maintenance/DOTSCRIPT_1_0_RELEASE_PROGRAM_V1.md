@@ -1,9 +1,18 @@
 # DotScript 1.0 Release Program V1
 
-Status: planning stage only, under peer review (review-needed). No engine
-source is written for any lane here until the owner says to build. The program
-home and the first three lane claims were approved by the owner on 2026-12-29
-PT; the phases, targets, gates and engine changes below are proposals.
+Status: approved by the owner 2026-12-29 PT: "plan is approved, continue".
+The owner then said "build" the same day. The program home and the first
+three lane claims were approved earlier that day. The plan was merged as v1.5
+in PR #1179.
+
+- **What approval covers.** Approving the plan does not approve engine items
+  E1-E14 (each still needs its own owner approval) and does not by itself
+  start building. The 9 open questions below are still open.
+- **"build".** The owner's later word "build" (2026-12-29) lifts the hold on
+  engine source. Code starts after M1, in the build plan's order (M0, then
+  the M1 spec, then M2). Which engine items (E1-E14) that word covers is
+  being confirmed with the owner. Items below still marked as proposals or
+  not approved keep that mark until confirmed.
 Owner: `member.derald`. Planned by `member.ai.grok.xai`.
 Project: `project.x64base.dotscript`. Lifecycle: SDLC.
 Lanes claimed: AIF-217, AIF-218, AIF-219 (run `AIFGEN-20261229-dotscript10`).
@@ -75,8 +84,10 @@ program reopens none of it.
 - **AIF-109** stays the product-gap umbrella that feeds these lanes. Where
   this document and the build plan or the rulings disagree, the build plan and
   the rulings win.
-- **Stage.** All three lanes are at the planning stage only, under peer
-  review. No engine source is written until the owner says to build.
+- **Stage.** The owner said "build" on 2026-12-29 (see the status above).
+  AIF-218 has recorded its M0 findings and drafted the M1 spec in
+  `docs/maintenance/DOTSCRIPT_FUNCTIONS_SPEC_V1.md` (review-needed). Code
+  for AIF-218 starts at M2, after M1.
 
 ## Lanes
 
@@ -173,7 +184,7 @@ Behavior claims are source-evidenced: the engine was not built or run for this s
 - `labtalk/registries/projects.yaml` registers `project.x64base.dotscript` (active_beta). Before this program it had nine lanes, including functions_procedures and error_handling.
 - AIF-109 (`coordination/aif/AIF-109.claim`, lane dotscript-product-gaps) was the umbrella and stays the product-gap list. Related lanes: AIF-036 stop on error, AIF-037 lexing and AIF-038 arrays (the project's `notes`), and AIF-155 runtime DEF family.
 - Rulings in `DOTSCRIPT_BUILD_PLAN_V1.md` sec. 2: D1 parameters on the signature, `FUNCTION NAME($A, $B)`; D2 explicit `LOCAL`, visible to callees; D3 bodies inline in the `.dts`; D4 recursion cap 1000; D5 expose error state to expressions, keep `STOP_ON_ERROR`, defer TRY/CATCH. C1-C6 cover reference passing, reserved `{|`, keyword collisions, record loops, limits and message ids, and one source of truth.
-- The build plan's milestones M0-M8 have not started in the tree: neither the planned `DOTSCRIPT_FUNCTIONS_SPEC_V1.md` nor `dotscript_functions_regression.dts` exists.
+- When this was surveyed, the build plan's milestones M0-M8 had not started in the tree. AIF-218 has since drafted `docs/maintenance/DOTSCRIPT_FUNCTIONS_SPEC_V1.md` (M0 and M1). `dotscript_functions_regression.dts` does not exist yet.
 - The 2026-12-07 design brief (draft, not sent to Codex) asks for a complete `DOTSCRIPT_LANGUAGE_SPEC_V1.md` before code. The paradigm RFC above it records 1 of 6 replies.
 
 ### Top 5 gaps
@@ -512,8 +523,8 @@ The question of where this work lives was settled on 2026-12-29 (see Program hom
 The question of whether the function and error work may start before the
 paradigm ruling and the full spec was dropped on 2026-12-29: the AIF-109 build
 plan and its 2026-08-12 rulings already set that order (M0, then the M1
-functions spec, then code), and the only remaining gate is the owner's word to
-build, stated above. Questions that D1-D5 settle are not open.
+functions spec, then code), and the owner has since said "build" (see the
+status above). Questions that D1-D5 settle are not open.
 
 Every question below is the owner's to decide. "Brief" means
 `docs/maintenance/lanes/dotscript_language/DOTSCRIPT_LANGUAGE_DESIGN_BRIEF_V1.md`,
@@ -542,3 +553,4 @@ and 9 were appended so that 1-7 keep the numbers used in review.
 | 2026-12-29 | v1.3 | Coordinator ruling (board.worklog #1830/#1836/#1838), confirmed by the owner: AIF-218 and AIF-219 point at AIF-109 and follow its build plan (M0-M8) and 2026-08-12 rulings; added Relation to AIF-109; the M1 functions spec stays separate under AIF-218; dropped the open question on starting before the paradigm ruling (the build plan settles it) and narrowed the external-runner question to AIF-217; planning stage only, under peer review, no engine source until the owner says to build. |
 | 2026-12-29 | v1.4 | Coordinator peer review (board.worklog #1845/#1852): E4 split into E4a (probe over existing error state, D5/M5) and E4b (wider error recording, separate owner decision); each AIF-218 and AIF-219 slice carries its own M7 docs (proposed); AIF-219's M5 waits on AIF-218 completing M3; brief Q3 and Q4 added as open questions 8 and 9; brief sec. 6 recommendations cited on questions 2 and 3; peer views recorded on questions 5 and 7. No owner decision is made here. |
 | 2026-12-29 | v1.5 | Codex peer review (board.worklog #1877-#1883): added Baseline and proof rules, with interim transcript checks for ERRORSTOP and SCAN_PARITY and ungraded never green; M1 settles legacy DEF syntax before M6, opt-in bodies preferred and both legacy DEF_FAMILY proofs kept (E8 risk); effects graded per entry point with data readback; Codex peer view on question 7; fixed counts in the plan replaced by counts generated at the proof SHA, and the moved counts noted. No owner decision is made here. |
+| 2026-12-29 | v1.6 | Status changed from review-needed to approved by the owner 2026-12-29 ("plan is approved, continue"). Plan approval does not approve engine items E1-E14, each of which still needs its own owner approval, and does not start building. The owner then said "build" 2026-12-29; code starts after M1 per build plan order; which engine items (E1-E14) that covers is being confirmed with the owner. AIF-218 M0 findings and M1 draft recorded in `docs/maintenance/DOTSCRIPT_FUNCTIONS_SPEC_V1.md`. |
