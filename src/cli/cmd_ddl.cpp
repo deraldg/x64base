@@ -83,6 +83,16 @@
 //   the schema, a nullable field or a composite key is refused before anything
 //   is written. VALIDATE checks the same. Keys identify rows for XWP clients
 //   (docs/contracts/X64BASE_XWP_V1.md 7.7a) and ODBC SQLPrimaryKeys.
+//   A relation in the schema's "relations" list with "enforce": "HARD" and this
+//   table as its child becomes a foreign key (AIF-184 FK2): CREATE DBF checks
+//   the seeded rows, stores the key in the table's database and prints
+//   "foreign key <name>: <fields> -> <parent> (checked on every write)". A
+//   seeded row that names no parent record refuses the CREATE with 23000 and
+//   the new table is removed. When the parent table does not exist yet, its
+//   fields are not a key, or the table has no database, the CREATE goes on and
+//   says the key is NOT enforced and which FKEY ADD and FKEY ENFORCE turn it
+//   on, so tables may be made in any order. OVERWRITE is refused while rows of
+//   another table still refer to the table.
 //   SEED CSV reports source_bytes and source_sha256 of the CSV on its OK
 //   lines, and <T>.load.json source{} carries them as "bytes" and "sha256"
 //   (AIF-206). SEED CSV attaches the memo store as USE does, and the CREATE
