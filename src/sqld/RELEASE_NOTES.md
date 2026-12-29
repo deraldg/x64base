@@ -11,6 +11,10 @@ is 1.1 ("alpha 1.b"); at beta only the word changes.
 
 ## Unreleased (version not bumped yet)
 
+- Builds and runs on a Mac (AIF-181, 2026-12-29), memory limits included:
+  `docs/getting-started/MACOS_QUICKSTART.md`.
+- A computer with a very long name (about 40 letters) could lose a finished save of
+  several tables if it crashed at that moment. Fixed (AIF-181).
 - Safer for statements from strangers (AIF-215, 2026-12-28 PT, contract 9m). A login with a
   memory limit has a backstop for time too: a statement still running 3 seconds after its
   limit ends its connection. Work inside one row used to ignore the limit. More than 250

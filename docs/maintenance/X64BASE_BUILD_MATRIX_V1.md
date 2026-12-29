@@ -24,7 +24,7 @@ This document explains the design and the decisions; the rows live in the tables
 | Table | One row per | Key columns |
 |---|---|---|
 | SYSBUILDOPT (70 rows) | build switch, cache variable, compile macro, build vector, source probe, platform macro | OPT_ID, KIND, SCOPE, DEFLT, CHOICES, SET_BY, EFFECT, SRC_USES, STATE, COVERED, NOTE |
-| SYSBUILDMX (41 rows in the CSV since 2026-12-28; the tracked .dbf holds the first 39 until the seed is run again) | build combination | MX_ID, OS, COMPILER, ARCH, CONFIG, PRESET, INDEX_MODE, PRODUCT, PROFILE, TV, GUI, WX, PYDT, ODBC, TIER, RUNS_ON, STATE, EVIDENCE |
+| SYSBUILDMX (42 rows in the CSV since 2026-12-29; the tracked .dbf holds the first 39 until the seed is run again) | build combination | MX_ID, OS, COMPILER, ARCH, CONFIG, PRESET, INDEX_MODE, PRODUCT, PROFILE, TV, GUI, WX, PYDT, ODBC, TIER, RUNS_ON, STATE, EVIDENCE |
 
 STATE values. SYSBUILDOPT: `live` (a real choice that reaches code), `derived` (computed from
 another switch), `forced` (a user `-D` is overwritten), `inert` (defined but nothing reads it),
@@ -87,7 +87,8 @@ two header defaults (`DOTTALK_ENABLE_VT_OUTPUT`=0, `DOTTALK_FOXPRO_PALETTE`=1).
 **Front doors.** `build.ps1` (-Config, -UseNinja, -NoIndex, -NoTV, -NoGui/-WithGui, -WithWx,
 -WithPyDotTalk, -NoTests), `CMakePresets.json` (14 configure presets), `wslbuild.sh`
 (wsl-lean), `tools/staging/dual_build_check.ps1` (Windows + WSL, Derald's last gate before
-push), and three workflows: `ci.yml`, `build-windows.yml`, `release.yml`.
+push), and three workflows: `ci.yml`, `build-windows.yml`, `release.yml`
+(a fourth since 2026-12-29, `build-macos.yml`).
 
 ## 4. What is actually built today
 
@@ -96,6 +97,7 @@ push), and three workflows: `ci.yml`, `build-windows.yml`, `release.yml`.
 | CI_WIN_CORE | ci.yml, push and PR to main | NONE / LEAN / PROD, Ninja | run status not checked from here |
 | CI_LINUX_CORE | ci.yml | NONE / LEAN / PROD, GCC | run status not checked |
 | CI_WIN_MSVC | build-windows.yml | LMDB / DEVELOPMENT / DEV, TV | inline -D flags, not a preset |
+| CI_MACOS_CORE | build-macos.yml | LMDB / LEAN / DEV | preset `macos-core`; reports only |
 | REL_WIN_PROMD | release.yml on tag | LMDB / DEVELOPMENT / DEV, TV, sqlite | the shipped beta |
 | LOCAL_WIN_DEV | Grimwood `build` | LMDB / DEVELOPMENT / DEV, TV, GUI | CMakeCache 2026-12-04 |
 | LOCAL_WSL_LEAN | wslbuild.sh via dual_build_check | LMDB / DEVELOPMENT / DEV | manual last gate |
@@ -142,7 +144,8 @@ Each finding is measured from the files unless marked **predicted**.
 8. **Dead probe branches.** The `HAVE_*` = 0 branches cannot compile in-tree because the
    probed headers always exist. That is dead code in 7 command files.
 9. **Platforms and configs never built.** No Debug build anywhere automated. No x86 (ODBC-X86
-   open; the ODBC CMake refuses x86). No macOS, yet 16 `__APPLE__` branches. No sanitizers,
+   open; the ODBC CMake refuses x86). No macOS, yet 16 `__APPLE__` branches (built since
+   2026-12-29: `CI_MACOS_CORE`). No sanitizers,
    and `MEMORYCHECK_COMMAND` is deliberately empty. wx GUI and pydottalk have no automated
    build.
 10. **Eleven presets have no runner** (windows-core, windows-lean-table, windows-lean-lmdb,
@@ -195,7 +198,8 @@ Following the house rule from generate_syscmd.py (derive, do not type):
 2. Retire the four inert switches and the two forced options (finding 3, 4), or keep them as
    compatibility shims with a deprecation message.
 3. LEGACY index mode: test it (add to P2) or remove it and make NONE or LMDB the default.
-4. macOS: claim it (add a P4 job) or remove the `__APPLE__` branches.
+4. macOS: claim it (add a P4 job) or remove the `__APPLE__` branches. CLAIMED, 2026-12-28 PT
+   (owner "yes" to a first Mac build): `build-macos.yml`, reporting only.
 5. Release profile: should 1.2 final ship PROD with diagnostics off?
 6. Fix finding 1 (build.ps1 should pass INDEX_MODE and PRODUCT explicitly). Finding 2 is
    already fixed in bad7001b0.

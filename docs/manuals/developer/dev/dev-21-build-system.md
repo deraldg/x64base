@@ -132,13 +132,15 @@ or combination is current. Re-run the drift script before citing a row.
 
 ### Root: `CMakePresets.json`
 
-Fourteen visible configure presets (twelve on a Windows host: `cmake
---list-presets` hides the two whose host condition is Linux). Measured columns:
+The visible configure presets (`cmake --list-presets` hides the ones whose host
+condition is another system). Measured columns; `termux-core` and `s390x-cross`
+are in `CMakePresets.json` and not in this table yet:
 
 | preset | generator | index | pydottalk | TV |
 | --- | --- | --- | --- | --- |
 | `core` | Ninja | NONE (base) | -- | -- |
 | `core-vcpkg` | Ninja | NONE (base) | -- | -- |
+| `macos-core` | Ninja (inherits `core-vcpkg`) | LMDB | -- | -- |
 | `windows-core` | VS 17 2022 | NONE (base) | -- | -- |
 | `windows-lean-table` | VS 17 2022 | NONE | **ON** | -- |
 | `windows-lean-lmdb` | VS 17 2022 | LMDB | -- | -- |
@@ -156,8 +158,8 @@ Three things to know about this table:
 
 1. **`pro-md` is the house default and has `BUILD_PYDOTTALK=OFF`.** The default
    build does not produce the Python module.
-2. **Only `wsl-lean` (and `wsl-gui-core`, which inherits it) carries a host
-   condition.** The five `windows-*` presets have none, so on Linux `cmake --list-presets` offers them with a Visual Studio
+2. **Of these, only `wsl-lean` (with `wsl-gui-core`, which inherits it) and
+   `macos-core` carry a host condition.** The five `windows-*` presets have none, so on Linux `cmake --list-presets` offers them with a Visual Studio
    generator that cannot work there.
 3. **No preset builds pydottalk on Linux.** Both `wsl` and `wsl-lean` set
    `BUILD_PYDOTTALK=OFF`, and the two presets that turn it ON are MSVC.
@@ -238,6 +240,10 @@ Measured 2026-08-17.
 | `pydottalk` lean | green, `pydottalk.cp312-win_amd64.pyd`, ctest 2/2 | green, `pydottalk.cpython-310-x86_64-linux-gnu.so`, 665336 B, imports, reports 0.4.0 |
 | `pydottalk` via root build | green (`windows-lean-table`, `pro-md-labtalk`) | **FAILS at link** -- no PIC anywhere in the root tree (OI-006) |
 | LMDB index mode | green via vcpkg | compiles and links; proven only against a hand-built lmdb, NOT the house vcpkg route |
+
+macOS (Apple silicon), added 2026-12-29: `dottalkpp` and `x64base_sqld` with LMDB
+build and test on GitHub's runner, `.github/workflows/build-macos.yml`. Not run on
+any other Mac. See `docs/getting-started/MACOS_QUICKSTART.md`.
 
 **The ABI tag is the practical trap.** `cp312-win_amd64` imports only under
 Python 3.12; the Linux build emitted `cpython-310`. The module is not pinned to

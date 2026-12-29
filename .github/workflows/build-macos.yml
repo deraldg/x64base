@@ -6,7 +6,7 @@
 # lane: AIF-181
 # owner: member.derald
 # status: experimental
-# entry: push to a claude/macos-* branch, or workflow_dispatch
+# entry: push to development or a claude/macos-* branch, or workflow_dispatch
 # invoked_by: GitHub Actions
 # The first Mac build (owner "yes", 2026-12-28 PT). It reports only: no ruleset
 # requires it, so a red result here never holds a merge.
@@ -15,7 +15,17 @@ name: macOS build
 
 on:
   push:
-    branches: ["claude/macos-*"]
+    branches: [development, "claude/macos-*"]
+    paths:
+      - "src/**"
+      - "include/**"
+      - "third_party/**"
+      - "cmake/**"
+      - "CMakeLists.txt"
+      - "CMakePresets.json"
+      - "vcpkg.json"
+      - "datarun.sh"
+      - ".github/workflows/build-macos.yml"
   workflow_dispatch:
 
 permissions:
