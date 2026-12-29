@@ -334,6 +334,7 @@ Triggers only; DEV-39 covers what the release workflow builds and uploads.
 | --- | --- | --- |
 | `ci.yml` | push and pull request to `main`; manual | `tools/ci/source_policy.py`, then `core-vcpkg` build and ctest on Windows and Ubuntu |
 | `build-windows.yml` | push to `main` or `dottalkpp-core`; pull request to `main` | MSVC build |
+| `build-macos.yml` | push to `development` that touches code; push to `claude/macos-*`; by hand | macOS build and ctest; reports only, no ruleset requires it |
 | `release.yml` | push of a `v*` tag | the release zip and draft release (DEV-39) |
 | `copilot-setup-steps.yml` | manual (and GitHub, before a Copilot agent session) | environment setup only |
 | `pay-run-cloud.yml` | push to `pay-run/**`; pull request to `development` that changes the pay run labs; manual | the pay run of the history lessons, and the tests of those labs |

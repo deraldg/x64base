@@ -25,6 +25,7 @@ COMMAND_LINES=()
 APP_ARGS=()
 COMMANDS_FILE=""
 TEMP_SCRIPT=""
+TEMP_DIR=""
 
 usage() {
     cat <<'EOF'
@@ -55,6 +56,7 @@ fail() {
 cleanup() {
     if [[ -n "${TEMP_SCRIPT}" && -f "${TEMP_SCRIPT}" ]]; then
         rm -f -- "${TEMP_SCRIPT}"
+        rmdir -- "${TEMP_DIR}" 2>/dev/null || true
     fi
 }
 trap cleanup EXIT
@@ -115,21 +117,26 @@ SEARCH_ROOTS=()
 # Order here carries no precedence: the mtime comparison below decides.
 # build/termux-core is the native Android (Termux) preset and build/core the
 # system-dependency Linux preset; both land under build/<preset>.
+# build/macos-core is the Mac preset (AIF-181).
 for candidate_root in "${ROOT}/build-wsl-lean" "${APP_ROOT}/bin-wsl-lean" \
                       "${ROOT}/build-wsl"      "${APP_ROOT}/bin-wsl" \
-                      "${ROOT}/build/termux-core" "${ROOT}/build/core"; do
+                      "${ROOT}/build/termux-core" "${ROOT}/build/core" \
+                      "${ROOT}/build/macos-core"; do
     if [[ -d "${candidate_root}" ]]; then
         SEARCH_ROOTS+=("${candidate_root}")
     fi
 done
 
 [[ ${#SEARCH_ROOTS[@]} -gt 0 ]] ||
-    fail "no Linux build roots found; expected build-wsl-lean, build-wsl,
-dottalkpp/bin-wsl-lean, dottalkpp/bin-wsl, build/termux-core or build/core.
-Build one with ./wslbuild.sh (or, on Android/Termux, cmake --preset termux-core)"
+    fail "no build roots found; expected build-wsl-lean, build-wsl,
+dottalkpp/bin-wsl-lean, dottalkpp/bin-wsl, build/termux-core, build/core
+or build/macos-core.
+Build one with ./wslbuild.sh (or, on Android/Termux, cmake --preset termux-core,
+or, on a Mac, cmake --preset macos-core)"
 
 while IFS= read -r -d '' candidate; do
-    candidate_mtime="$(stat -c '%Y' "${candidate}")"
+    # GNU stat, then the BSD form a Mac has.
+    candidate_mtime="$(stat -c '%Y' "${candidate}" 2>/dev/null || stat -f '%m' "${candidate}")"
     if (( candidate_mtime > NEWEST_MTIME )); then
         NEWEST_BUILD="${candidate}"
         NEWEST_MTIME="${candidate_mtime}"
@@ -150,21 +157,24 @@ export DOTTALK_APPEND_TRACE=0
 export DOTTALK_INDEX_TRACE=0
 
 if [[ ${#COMMAND_LINES[@]} -gt 0 ]]; then
-    TEMP_SCRIPT="$(mktemp "${TMPDIR:-/tmp}/dottalk-codex.XXXXXX.dts")"
+    # A directory, because a Mac's mktemp only fills in Xs at the end of a name.
+    TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/dottalk-codex.XXXXXX")"
+    TEMP_SCRIPT="${TEMP_DIR}/run.dts"
     printf '%s\n' "${COMMAND_LINES[@]}" > "${TEMP_SCRIPT}"
 fi
 
+# ${A[@]+...}: bash 3.2, which a Mac has, calls an empty array unset.
 echo "Running from:       ${RUNTIME_DATA}"
 if [[ -n "${TEMP_SCRIPT}" ]]; then
     echo "Executing:          ${RUNTIME_EXE} --script <temporary.dts>"
     (
         cd "${RUNTIME_DATA}"
-        "${RUNTIME_EXE}" --script "${TEMP_SCRIPT}" "${APP_ARGS[@]}"
+        "${RUNTIME_EXE}" --script "${TEMP_SCRIPT}" ${APP_ARGS[@]+"${APP_ARGS[@]}"}
     )
 else
     echo "Executing:          ${RUNTIME_EXE}"
     (
         cd "${RUNTIME_DATA}"
-        "${RUNTIME_EXE}" "${APP_ARGS[@]}"
+        "${RUNTIME_EXE}" ${APP_ARGS[@]+"${APP_ARGS[@]}"}
     )
 fi

@@ -40,6 +40,9 @@
 #  include <sys/types.h>
 #  include <sys/wait.h>
 #  include <unistd.h>
+#  ifdef __APPLE__
+#    include <mach-o/dyld.h>
+#  endif
 #endif
 
 namespace {
@@ -333,10 +336,15 @@ void on_worker_stop(int) { g_worker_stop = true; }
 
 std::string self_exe() {
     char buf[4096];
+#ifdef __APPLE__
+    std::uint32_t size = sizeof buf;
+    return ::_NSGetExecutablePath(buf, &size) == 0 ? buf : std::string{};
+#else
     const ssize_t n = ::readlink("/proc/self/exe", buf, sizeof buf - 1);
     if (n <= 0) return {};
     buf[n] = 0;
     return buf;
+#endif
 }
 
 struct Child { std::string peer; std::uint32_t session; };

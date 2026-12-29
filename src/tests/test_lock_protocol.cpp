@@ -986,6 +986,10 @@ int main(int argc, char** argv) {
         fs::remove(table_lock,ec);
         ok &= require(before==read_text(dbf), "reader protocol never modifies DBF bytes");
         r2.close();writer.close();
+        // AIF-181: what CLOSE does next. An empty name must stay empty; libc++
+        // makes absolute("") the current folder, and the area then read as open.
+        writer.setFilename("");
+        ok &= require(writer.filename().empty(), "a closed area kept a file name");
         std::cout << "shared_readers: " << (ok ? "PASS" : "FAIL") << "\n";
     }
 

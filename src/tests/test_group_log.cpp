@@ -41,6 +41,7 @@
 #include "cli/group_log.hpp"
 #include "cli/table_state.hpp"
 #include "common/path_state.hpp"
+#include "xbase_locks.hpp"
 
 #include <filesystem>
 #include <iostream>
@@ -71,7 +72,7 @@ int g_checks   = 0;
 //
 // Adding a marker means editing this number. That cost is paid in the file
 // being edited, and forgetting it fails loudly rather than quietly.
-constexpr int kDeclaredMarkers = 27;
+constexpr int kDeclaredMarkers = 32;
 
 void check(bool condition, const std::string& marker, const std::string& detail) {
     ++g_checks;
@@ -170,6 +171,41 @@ int main() {
         check(!dottalk::group::is_committed(""),
               "GRP_T4_an_empty_key_is_never_committed",
               "an empty key read as committed");
+    }
+
+    // ---- L: a host name too long for the key column (AIF-181) ---------------
+    // The owner token starts with the host name. On a machine with a long one
+    // the column cut off the part that makes the key unique, and a committed
+    // group read as never decided. Two hosts that differ only at the end must
+    // also stay apart.
+    {
+        const std::string longhost(60, 'h');
+        const xbase::locks::Owner a{longhost + "a:4242:1782000000000", ""};
+        const xbase::locks::Owner b{longhost + "b:4242:1782000000000", ""};
+        const xbase::locks::Owner* prior = xbase::locks::set_acting_owner(&a);
+        const std::string ka = dottalk::group::mint_group_key();
+        (void)xbase::locks::set_acting_owner(&b);
+        const std::string kb = dottalk::group::mint_group_key();
+        (void)xbase::locks::set_acting_owner(prior);
+
+        check(ka.size() <= 64 && kb.size() <= 64, "GRP_L1_a_long_host_key_fits",
+              "minted '" + ka + "' and '" + kb + "'");
+        check(ka.substr(0, ka.find(':')) != kb.substr(0, kb.find(':')),
+              "GRP_L2_two_long_hosts_stay_apart",
+              "two host names shortened to one: '" + ka + "' and '" + kb + "'");
+        std::string err;
+        check(dottalk::group::decide_committed(ka, 1, &err) &&
+              dottalk::group::is_committed(ka) && !dottalk::group::is_committed(kb),
+              "GRP_L3_a_long_host_decision_reads_back", "lost or confused: " + err);
+
+        const long long before = dottalk::group::decision_count();
+        const std::string wide(65, 'k');
+        check(!dottalk::group::decide_committed(wide, 1, &err) && !err.empty(),
+              "GRP_L4_a_key_wider_than_its_column_is_refused",
+              "a key that cannot be found again was accepted");
+        check(!dottalk::group::record_members(wide, {"X"}, &err) &&
+              dottalk::group::decision_count() == before,
+              "GRP_L5_the_refusals_wrote_nothing", "a refused key left a row");
     }
 
     // ---- M: the members table, which is what lets a row ever be retired ----

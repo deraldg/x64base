@@ -17,7 +17,8 @@
 namespace sqld::memory {
 
 // Holds this process to `mb` megabytes, by the operating system: RLIMIT_DATA on Linux,
-// a job object's process memory limit on Windows. It cannot be raised again from here.
+// a job object's process memory limit on Windows. macOS has neither, so there operator
+// new counts what it hands out. It cannot be raised again from here.
 // False with a sentence in `error` when the system has no such limit or refuses it; the
 // caller must then not serve the connection.
 bool limit_process(int mb, std::string& error);

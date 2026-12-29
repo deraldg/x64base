@@ -1,0 +1,93 @@
+# @dottalk.file v1
+# subsystem: ci
+# layer: build
+# owns: the macOS build and ctest of the shell and the SQL server
+# project: project.x64base.runtime
+# lane: AIF-181
+# owner: member.derald
+# status: experimental
+# entry: push to development or a claude/macos-* branch, or workflow_dispatch
+# invoked_by: GitHub Actions
+# The first Mac build (owner "yes", 2026-12-28 PT). It reports only: no ruleset
+# requires it, so a red result here never holds a merge.
+
+name: macOS build
+
+on:
+  push:
+    branches: [development, "claude/macos-*"]
+    paths:
+      - "src/**"
+      - "include/**"
+      - "third_party/**"
+      - "cmake/**"
+      - "CMakeLists.txt"
+      - "CMakePresets.json"
+      - "vcpkg.json"
+      - "datarun.sh"
+      - ".github/workflows/build-macos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos-core:
+    name: macOS / clang core
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      VCPKG_DOWNLOADS: ${{ github.workspace }}/../vcpkg-downloads
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/../vcpkg-bincache,readwrite
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: |
+            ${{ github.workspace }}/../vcpkg-downloads
+            ${{ github.workspace }}/../vcpkg-bincache
+          key: vcpkg2-macos-${{ hashFiles('vcpkg.json') }}
+      # The same file and SHA512 as in ci.yml, which says why.
+      - name: Tools, and the LMDB source from the GitHub mirror
+        run: |
+          mkdir -p "$VCPKG_DOWNLOADS" "$VCPKG_DOWNLOADS/../vcpkg-bincache"
+          brew install --quiet ninja autoconf autoconf-archive automake libtool pkgconf
+          f="$VCPKG_DOWNLOADS/openldap-openldap-LMDB_0.9.33.tar.gz"
+          [ -f "$f" ] || curl -sSfL --retry 4 -o "$f" https://github.com/openldap/openldap/archive/refs/tags/LMDB_0.9.33.tar.gz
+          echo "57404b35adb5136fcdf60552c2dd2626b9753868f2707d3279725e08145cee3be0d311189b2c6ef6879f25cf09962e6b423c70c8a2e09ef1b368948e873d92b5  $f" | shasum -a 512 -c - || rm -f "$f"
+      - name: vcpkg
+        run: |
+          v="${VCPKG_INSTALLATION_ROOT:-$RUNNER_TEMP/vcpkg}"
+          [ -d "$v/.git" ] || git clone --quiet https://github.com/microsoft/vcpkg "$v"
+          git -c safe.directory='*' -C "$v" fetch --quiet origin master
+          git -c safe.directory='*' -C "$v" checkout --quiet --force FETCH_HEAD
+          "$v/bootstrap-vcpkg.sh" -disableMetrics
+          echo "VCPKG_INSTALLATION_ROOT=$v" >> "$GITHUB_ENV"
+      - name: What this Mac is
+        run: sw_vers; uname -m; clang++ --version; cmake --version
+      - name: Configure
+        run: cmake --preset macos-core
+      # Here and not at the end, so a build that fails later keeps it.
+      - uses: actions/cache/save@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ${{ github.workspace }}/../vcpkg-downloads
+            ${{ github.workspace }}/../vcpkg-bincache
+          key: vcpkg2-macos-${{ hashFiles('vcpkg.json') }}
+      # Every file that fails, not only the first.
+      - name: Build
+        run: cmake --build --preset macos-core --parallel -- -k 0
+      # The demo tests replay the staged program, and the ERP demo reads through
+      # LMDB indexes that are per machine. /bin/bash is the 3.2 every Mac has.
+      - name: Stage the program and build the Cascade sample's indexes
+        run: |
+          echo '' | /bin/bash ./datarun.sh --script systems/cascade_erp/scripts/cascade_erp_build_indexes.dts | tail -20
+          test -d dottalkpp/data/systems/cascade_erp/lmdb/CASCADE_Customers.cdx.d
+      - name: Test
+        run: ctest --preset macos-core --timeout 300

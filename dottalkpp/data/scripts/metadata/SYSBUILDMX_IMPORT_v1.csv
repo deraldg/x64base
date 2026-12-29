@@ -19,6 +19,7 @@ PRESET_WSL_OLD,Linux,GCC Ninja,x64,Release,wsl,LMDB,DEVELOPMENT,DEV,F,F,F,F,F,no
 PRESET_WSL_GUI_CORE,Linux,GCC Ninja,x64,Release,wsl-gui-core,LMDB,DEVELOPMENT,DEV,F,T,F,F,F,none,no runner,unrun,
 PRESET_CORE,any,Ninja,x64,Release,core,NONE,LEAN,PROD,F,F,F,F,F,none,no runner,unrun,System deps variant of core-vcpkg
 PRESET_TERMUX_CORE,Android (Termux),Clang Ninja,aarch64,Release,termux-core,LMDB,LEAN,PROD,F,F,F,F,F,none,built by hand on a phone; not in CI,unrun,Row added 2026-12-28. No runner. Hand-built and run on a phone since 2026-12-19: ANDROID_TERMUX_QUICKSTART.md
+CI_MACOS_CORE,macOS,Apple clang Ninja,aarch64,Release,macos-core,LMDB,LEAN,DEV,F,F,F,F,F,push,GitHub build-macos.yml development,running,.github/workflows/build-macos.yml. Reports only. First built 2026-12-29: MACOS_QUICKSTART.md
 LOCAL_WSL_S390X_QEMU,Linux,GCC cross Ninja,s390x,Release,s390x-cross,LMDB,DEVELOPMENT,DEV,F,F,F,F,F,none,built by hand in Grimwood WSL + qemu-user; not in CI,unrun,Row added 2026-12-28. No runner. Hand run 2026-12-12: ctest 55 of 60 under qemu-user (X64BASE_MAINFRAME_PORT_SCOPING_V1.md 7.1)
 GAP_DEBUG,Windows,MSVC VS2022,x64,Debug,(none),LMDB,DEVELOPMENT,DEV,T,T,F,F,T,none,never automated,dead,No Debug build in any CI or gate
 GAP_LEGACY_INDEX,any,any,x64,Release,(none),LEGACY,any,any,F,F,F,F,F,none,only a bare cmake -S . -B build,dead,LEGACY is the CMake default yet no preset or CI selects it
