@@ -43,9 +43,9 @@ void discard_slot(int area0, std::size_t& total_changes, int& areas_touched) {
         // append/mark ROLLBACK or delete the uncommitted journal here.
         (void)dottalk::table::journal_note_rollback(area0);
 
-        tb.clear();
         touched = true;
     }
+    tb.clear();   // also when it is empty: ROLLBACK ends the savepoints
 
     dottalk::table::settle_row_locks(area0);   // nothing waits: let the records go
 

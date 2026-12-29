@@ -278,7 +278,9 @@ buffer, right now it's last edit wins". Asked to scope it beside OW6.
 | C. B plus a user-visible UNDO / savepoint command in the CLI | `SAVEPOINT name` / `ROLLBACK TO name` over B | Teaching value; SQL-standard verbs | New grammar and help surface; not needed by ODBC (the driver has no savepoint API in scope) |
 
 **Recommendation: B. RULED by the owner 2026-12-04 PT ("yes").** C stays a later lane if the owner wants it for
-TableTalk. Indexes do not need any of this: COMMIT moves each tag entry from
+TableTalk. **C BUILT 2026-12-29 (owner: "do it")** for native `TABLE ON`
+changes at the prompt: `src/cli/table_savepoint.cpp`, manual `sqlsel.md` 9c. SQL
+transactions, ODBC and JDBC still have no savepoints (OW11 unchanged). Indexes do not need any of this: COMMIT moves each tag entry from
 the old key (still in the DBF record) to the final key (the fold), so OW7 is
 unaffected by the choice.
 
@@ -368,6 +370,8 @@ paragraph is left standing because it was the ruling until then.
   buffering between any two writers, not new with ODBC. [I] It is recorded here
   because ODBC makes it more likely. The fix is WAL S5 or a commit-time
   version check; parked.
+  **Superseded 2026-12-28 PT:** a `TABLE ON` change now locks its record until COMMIT,
+  and COMMIT refuses a record that changed anyway (`lanes/record_locks/TABLE_ON_LOCKS_V1.md`).
 - An ODBC enlistment is refused (`40001`) while a CLI session holds the table or
   record locks, or while its journal is live (R2).
 

@@ -18,21 +18,27 @@
 // mutates: buffer-state dirty-stale-flags journal
 // usage-access: ROLLBACK USAGE
 // summary:
-//   Discard buffered/uncommitted table changes for the current area or all areas.
+//   Discard buffered/uncommitted table changes for the current area or all areas,
+//   or only those made after a savepoint.
 //
 // usage:
 //   ROLLBACK USAGE
 //   ROLLBACK
 //   ROLLBACK ALL
+//   ROLLBACK TO [SAVEPOINT] <name>
 //
 // examples:
 //   ROLLBACK
 //   ROLLBACK ALL
+//   ROLLBACK TO first
 //
 // notes:
 //   ROLLBACK USAGE returns before modifying buffer state.
 //   ROLLBACK without arguments clears buffered state for the current area.
 //   ROLLBACK ALL clears buffered state across all areas.
+//   ROLLBACK TO <name> undoes what was changed in the current area after
+//   SAVEPOINT <name>. Older changes keep waiting for COMMIT, the savepoint stays,
+//   and later savepoints are forgotten.
 //   ROLLBACK best-effort notes a ROLLBACK marker in the durable journal for the area.
 //
 // risk:
@@ -42,6 +48,7 @@
 //
 // related:
 //   COMMIT
+//   SAVEPOINT
 //   TABLE BUFFER
 //
 
@@ -51,7 +58,9 @@
 #include <string>
 
 #include "xbase.hpp"
+#include "cli/table_savepoint.hpp"
 #include "cli/table_state.hpp"
+#include "xbase_error_context.hpp"
 #include "cli/command_output.hpp"
 
 #include "workarea_util.hpp"
@@ -104,6 +113,32 @@ static void print_rollback_usage_contract()
 {
     cli::cmdout::print_message(dottalk::helpdata::MessageId::RollbackUsageText);
 }
+
+// ROLLBACK TO [SAVEPOINT] <name>. `in` stands after TO.
+static void rollback_to(xbase::DbArea& A, std::istringstream& in)
+{
+    std::string name, extra;
+    in >> name;
+    if (up_copy(name) == "SAVEPOINT") { name.clear(); in >> name; }
+    in >> extra;
+
+    const int area0 = cli::slot_of_area(&A);
+    dottalk::table::SavepointUndo undo;
+    std::string err;
+    if (!dottalk::table::savepoint_name(name) || !extra.empty())
+        err = "give the name of one savepoint, as in ROLLBACK TO first";
+    else if (area0 < 0)
+        err = "the current work area could not be determined";
+    else if (dottalk::table::rollback_to_savepoint(A, area0, name, undo, err)) {
+        cli::cmdout::print_line("ROLLBACK TO " + name + ": " + std::to_string(undo.writes_undone) +
+                                " write(s) undone, " + std::to_string(undo.records_waiting) +
+                                " record(s) still waiting for COMMIT.");
+        return;
+    }
+    cli::cmdout::print_line("ROLLBACK TO: " + err + ". Nothing was undone.");
+    xbase::error::set_last_error(xbase::error::e_invalid_argument());   // STOP_ON_ERROR sees it
+}
+
 void cmd_ROLLBACK(xbase::DbArea& A, std::istringstream& in) {
     // ROLLBACK_USAGE_CONTRACT_BRANCH
     {
@@ -151,6 +186,10 @@ void cmd_ROLLBACK(xbase::DbArea& A, std::istringstream& in) {
     std::string tok;
     if (in >> tok) {
         const std::string up = up_copy(tok);
+        if (up == "TO") {
+            rollback_to(A, in);
+            return;
+        }
         if (up == "ALL") {
             auto* eng = shell_engine();
             if (!eng) {

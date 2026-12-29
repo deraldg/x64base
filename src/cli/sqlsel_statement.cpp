@@ -13610,6 +13610,7 @@ bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
     m.shared = shared;
     m.escalate_at = shared ? xbase::locks::row_lock_escalation() : 0;   // SET LOCKESCALATE (R5)
     m.prior_buffer_enabled = dottalk::table::is_enabled(area0);
+    dottalk::table::get_tb(area0).clear();   // empty (checked above), but savepoints may stand on it
     m.prior_history_enabled = dottalk::table::is_history_enabled(area0);
     m.prior_persistence = dottalk::table::persistence_mode(area0);
     state.members.push_back(m);

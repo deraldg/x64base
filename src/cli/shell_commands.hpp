@@ -257,6 +257,7 @@ void cmd_SQL_ERASE(DbArea&, std::istringstream&);
 void cmd_TABLE_BUFFER(DbArea&, std::istringstream&);
 void cmd_COMMIT(DbArea&, std::istringstream&);
 void cmd_ROLLBACK(DbArea&, std::istringstream&);
+void cmd_SAVEPOINT(DbArea&, std::istringstream&);
 void cmd_GROUPCOMMIT(DbArea&, std::istringstream&);   // AIF-160
 
 // SYSTEM
