@@ -407,7 +407,6 @@ outside:
     where: entra/
     copy: build
     source: src/labtalk/staff_door
-    pending: 1146
     checked: 2026-12-29
 
   - id: inventory.file.storyboard_lessons
