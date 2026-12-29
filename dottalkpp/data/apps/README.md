@@ -29,7 +29,7 @@ step" below and `systems/oregon_rain_forest/app/README.md`. Another has the yogu
 | `Screens` | `CASCADE_App_Screens`: the rows its program was made from; the web page draws them | empty | `STUDENTS_Form`: its screen, drawn from that table |
 | `Menu` | `CASCADE_App_Menu` | `STUDENT_App_Menu` | the same |
 | `First_Action`, `First_Target` | `open.screen` SALES | `open.table` STUDENTS | empty: it starts on its form |
-| `Theme` | `GREENBAR`: its colors on the web page, see "Themes" | the same | the same |
+| `Theme` | `GREENBAR`: its colors, see "Themes" | the same | the same |
 
 `Title`, `About`, `Keys`, `Indexes`, `Captions` and `Work` are the rest;
 `gui/uidef/uidef_app.hpp` says what every column means.
@@ -139,14 +139,19 @@ colors. The colors are ours, in the manner of those programs; none is copied fro
 Every color is two columns, `_Light` and `_Dark`, each `#` and six digits, such as `#1d5c3a`.
 Which of the two shows is the reader's choice, not the theme's.
 
-The web page reads its colors here. The desktop apps have colors of their own still.
+The web page and the desktop apps `house_app`, `cascade_app` and `sap_app` read their colors
+here. In a desktop app, light or dark follows the desktop, and the system still draws the title
+bar, the menu bar, the headings of a list, the tabs and the selected row (which is also bold), so
+`Header`, `Tab`, `Selected`, `Border` and `Grid_Line` show on the web page only. A desktop app
+uses a theme only when every color in it is right; else it keeps the system's colors and its log
+says why. It uses none when Windows is set to high contrast. The Workbench has no theme.
 
 To give an app another theme, change `Theme` in `HOUSE_Apps.csv`, build that table again
-(`DOTSCRIPT apps/house_apps.dts` from the data root) and start the page again. To add or change
+(`DOTSCRIPT apps/house_apps.dts` from the data root) and start the app or the page again. To add or change
 a theme, do the same with `HOUSE_Themes.csv` and `apps/house_themes.dts`. An app's data copy
 keeps the themes it has, like its menu: to try a color, change the copy with `REPLACE` and
-reload the page; to get the shipped ones, delete `HOUSE_Themes.dbf` from the copy's `dbf`
-folder and start the page. `-Check` says when an app names a theme that is not there.
+reload the page or start the app again; to get the shipped ones, delete `HOUSE_Themes.dbf` from the copy's `dbf`
+folder and start the app or the page. `-Check` says when an app names a theme that is not there.
 
 ## Input forms that do a step
 

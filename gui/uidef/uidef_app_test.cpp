@@ -11,6 +11,7 @@
 // Draws nothing. The checker's two CTest runs check each shipped app's folders
 // and menu; this checks what is said about a row that is wrong.
 #include "uidef_app.hpp"
+#include "uidef_theme.hpp"
 
 #include <cstdio>
 #include <string>
@@ -79,6 +80,14 @@ int main() {
 
     const std::string themes = std::string(HOUSE_APPS_DBF).replace(std::string(HOUSE_APPS_DBF).rfind("HOUSE_Apps"), 10, "HOUSE_Themes");
     for (const App& a : apps.all) check(!a.theme.empty() && uidef::app::theme_problem(a, themes).empty(), a.id + " names a theme that is there");
+    for (const char* id : {"GREENBAR", "FOXPRO", "DBASE", "CLIPPER"}) {
+        const auto t = uidef::theme::read(themes, id);
+        check(t.id == id && t.colors.size() == 26 && t.problems.empty(), std::string(id) + " is a whole theme for the desktop apps");
+    }
+    check(uidef::theme::read(themes, "greenbar").stripe == 3, "a theme says how wide its stripes are");
+    const auto none = uidef::theme::read(themes, "PLAID");
+    check(none.id.empty() && none.problems.size() == 1, "a theme that is not there gives no colors, and says so");
+    check(uidef::theme::read(themes, "").problems.empty(), "no theme named: the system's colors, and nothing to say");
     App plaid = *students;
     plaid.theme = "PLAID";
     check(uidef::app::theme_problem(plaid, themes).find("no theme \"PLAID\". The themes are: GREENBAR") != std::string::npos, "a theme that is not there");

@@ -7,6 +7,7 @@
 # touched. The menu test opens small windows for a few seconds.
 # Runs again after house_app compiled on Windows again (batch of 2026-12-26).
 # And after the column Theme (AIF-215, 2026-12-29): the launchers need the new house_app_check.
+# The desktop apps read their colors from HOUSE_Themes too (2026-12-29): sap_app and uidef_grid_test are built as well.
 # Fallback: revert the PR. It changes no engine code and no file format.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
 # the merge and posts the verdict on board.worklog. By hand:
@@ -31,10 +32,10 @@ try {
     $verdicts['App row code present'] = 'PASS'
 
     Write-Host 'Building the apps and their tests (output in the runs log)...'
-    $tests = @('uidef_app_test', 'uidef_menu_test')
+    $tests = @('uidef_app_test', 'uidef_menu_test', 'uidef_grid_test')
     $targets = @('house_app_check') + $tests   # the launchers need the checker, also when an app is open
     $built = @()
-    foreach ($app in 'cascade_app', 'house_app') {
+    foreach ($app in 'cascade_app', 'house_app', 'sap_app') {
         if (Get-Process $app -ErrorAction SilentlyContinue) {
             $verdicts["$app rebuilt"] = "NOT DONE (it is open; close it and run .\build.ps1 -Target $app, or this script again)"
         }
