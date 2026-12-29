@@ -1,0 +1,44 @@
+Staff door tests, Windows run 2 (AIF-216)
+Date (PT): 2026-12-28 18:50:16
+Commit: 865dd4eaff2769270a2cb78ef15ca439192448a2
+Windows: Microsoft Windows 11 Pro 10.0.26300
+Python: Python 3.12.10
+Command: python labtalk\staff_door\tests\test_staff_door.py -v
+Whole command took: 8.2 s
+
+test_each_check_is_needed (__main__.Notes.test_each_check_is_needed) ... ok
+test_good_note (__main__.Notes.test_good_note) ... ok
+test_name_and_email_do_not_decide (__main__.Notes.test_name_and_email_do_not_decide) ... ok
+test_not_yet_valid_and_right_issuer_wrong_tenant (__main__.Notes.test_not_yet_valid_and_right_issuer_wrong_tenant) ... ok
+test_signature_is_needed (__main__.Notes.test_signature_is_needed) ... ok
+test_unsigned_and_swapped_algorithms (__main__.Notes.test_unsigned_and_swapped_algorithms) ... ok
+test_any_microsoft_account_is_refused (__main__.RealDoor.test_any_microsoft_account_is_refused) ... ok
+test_does_not_believe_the_practice_service (__main__.RealDoor.test_does_not_believe_the_practice_service) ... ok
+test_no_practice_banner_and_not_set_up (__main__.RealDoor.test_no_practice_banner_and_not_set_up) ... ok
+test_set_up_asks_for_the_ids (__main__.RealDoor.test_set_up_asks_for_the_ids) ... ok
+test_settings_live_outside_the_repository (__main__.RealDoor.test_settings_live_outside_the_repository) ... ok
+test_what_is_sent_to_microsoft (__main__.RealDoor.test_what_is_sent_to_microsoft) ... ok
+test_answer_for_somebody_else_is_refused (__main__.Walk.test_answer_for_somebody_else_is_refused)
+An attacker's finished sign-in, put into the victim's browser. ... ok
+test_bad_notes_open_nothing (__main__.Walk.test_bad_notes_open_nothing) ... ok
+test_code_needs_its_other_half (__main__.Walk.test_code_needs_its_other_half) ... ok
+test_cookie_cannot_be_rewritten (__main__.Walk.test_cookie_cannot_be_rewritten) ... ok
+test_headers_and_unknown_people (__main__.Walk.test_headers_and_unknown_people) ... ok
+test_leaver_and_stranger (__main__.Walk.test_leaver_and_stranger) ... ok
+test_not_signed_in (__main__.Walk.test_not_signed_in) ... ok
+test_only_one_door_at_a_time (__main__.Walk.test_only_one_door_at_a_time) ... ok
+test_only_this_machine (__main__.Walk.test_only_this_machine) ... ok
+test_same_answers_as_todays_viewer (__main__.Walk.test_same_answers_as_todays_viewer) ... ok
+test_session_ends_with_the_note (__main__.Walk.test_session_ends_with_the_note) ... ok
+test_sign_out (__main__.Walk.test_sign_out) ... ok
+test_typing_another_name_does_nothing (__main__.Walk.test_typing_another_name_does_nothing) ... ok
+
+----------------------------------------------------------------------
+Ran 25 tests in 6.965s
+
+OK
+
+Exit code: 0
+
+Note: run 1, the same evening on commit 31fd56e41, also passed 25 of 25 but took 255 seconds: Windows tried IPv6 first
+for each call to "localhost". Commit 865dd4eaf calls the practice service by number, and the tests take 7 seconds.

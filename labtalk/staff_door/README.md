@@ -1,6 +1,6 @@
 # The staff door: a real sign-in in front of the boat company's pay slips (AIF-216)
 
-Status: **candidate**, practice mode built and tested on Linux on 2026-12-28 PT. The real door, with Microsoft Entra, is
+Status: **candidate**, practice mode built and tested on Linux and Windows on 2026-12-28 PT. The real door, with Microsoft Entra, is
 written but has never talked to Microsoft. Local only.
 
 Oregon Rain Forest LLC, our made-up boat builder, already has a rule about pay: you see your own slip, and the controller
@@ -88,9 +88,10 @@ These IDs are kept in `%LOCALAPPDATA%\x64base\staff_door\door.json`, outside the
 python labtalk/staff_door/tests/test_staff_door.py -v
 ```
 
-They take about five seconds and need no network. Every check is also switched off once, to see that the bad note then gets
+They take under ten seconds and need no network. Every check is also switched off once, to see that the bad note then gets
 in: that proves the check does the work. The same three people get the same three answers here and in today's viewer.
-Last run: `labtalk/proofs/runs/20261228_staff_door_practice_cloud.txt`.
+Last runs: `20261228_staff_door_practice_cloud.txt` and
+`20261228_staff_door_practice_windows.txt` in `labtalk/proofs/runs/`.
 
 ## Where things are
 
