@@ -1614,7 +1614,7 @@ proofs:
   - src/labtalk/staff_door/note.py
   - src/labtalk/staff_door/app.py
   - dottalkpp/data/systems/company_kit/payslip.py
-  notes: 'Linux cloud container, Python 3.13, 2026-12-28 PT, 24 tests, exit 0. Both web servers ran on
+  notes: 'Linux cloud container, Python 3.13, 2026-12-28 PT, 25 tests, exit 0. Both web servers ran on
     loopback. A changed name, a foreign signature, a note for another app, from another directory, out
     of date or from another sign-in is refused, and each of those checks was switched off once to see
     the note get in. The same three people get the same answers as in orf_payslip.py. It would be shown

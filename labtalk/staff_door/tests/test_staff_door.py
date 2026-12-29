@@ -297,6 +297,23 @@ class RealDoor(unittest.TestCase):
             env.pop("X64BASE_STAFF_DOOR_HOME", None)
             self.assertNotIn(REPO, settings.home().parents)
 
+    def test_set_up_asks_for_the_ids(self):
+        ids = [f"{n * 8}-{n * 4}-4{n * 3}-8{n * 3}-{n * 12}" for n in "4567"]
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict("os.environ", {"X64BASE_STAFF_DOOR_HOME": d}), mock.patch("builtins.print"):
+            typed = [TENANT, "common", CLIENT, ids[0], ids[0], ids[1], ids[2], ids[3]]     # a typing mistake and a repeat
+            with mock.patch("builtins.input", side_effect=typed):
+                cli.main(["set-up"])
+            want = {"tenant": TENANT, "client": CLIENT, "badges": dict(zip(ids, ("P09", "P07", "P02", "P14")))}
+            self.assertEqual(settings.load(), want)
+            with mock.patch("builtins.input", return_value=""):                            # Enter keeps everything
+                cli.main(["set-up"])
+            self.assertEqual(settings.load(), want)
+            with mock.patch("builtins.input", side_effect=[PERSON, KeyboardInterrupt]), self.assertRaises(KeyboardInterrupt):
+                cli.main(["set-up"])
+            self.assertEqual(settings.load(), want)                 # stopped half way: nothing changed
+            with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+                cli.main(["set-up", "--tenant", TENANT])
+
 
 if __name__ == "__main__":
     unittest.main()

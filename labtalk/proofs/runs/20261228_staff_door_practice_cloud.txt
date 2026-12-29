@@ -10,6 +10,7 @@ test_unsigned_and_swapped_algorithms (__main__.Notes.test_unsigned_and_swapped_a
 test_any_microsoft_account_is_refused (__main__.RealDoor.test_any_microsoft_account_is_refused) ... ok
 test_does_not_believe_the_practice_service (__main__.RealDoor.test_does_not_believe_the_practice_service) ... ok
 test_no_practice_banner_and_not_set_up (__main__.RealDoor.test_no_practice_banner_and_not_set_up) ... ok
+test_set_up_asks_for_the_ids (__main__.RealDoor.test_set_up_asks_for_the_ids) ... ok
 test_settings_live_outside_the_repository (__main__.RealDoor.test_settings_live_outside_the_repository) ... ok
 test_what_is_sent_to_microsoft (__main__.RealDoor.test_what_is_sent_to_microsoft) ... ok
 test_answer_for_somebody_else_is_refused (__main__.Walk.test_answer_for_somebody_else_is_refused)
@@ -28,7 +29,7 @@ test_sign_out (__main__.Walk.test_sign_out) ... ok
 test_typing_another_name_does_nothing (__main__.Walk.test_typing_another_name_does_nothing) ... ok
 
 ----------------------------------------------------------------------
-Ran 24 tests in 3.463s
+Ran 25 tests in 3.629s
 
 OK
 exit 0

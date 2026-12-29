@@ -61,10 +61,12 @@ Not run yet. It needs an app registration of its own, "Oregon Rain Forest (sampl
 address `http://localhost:5002/answer` under Mobile and desktop applications. No secret is needed. Then:
 
 ```text
-cli.py set-up --tenant <directory id> --client <application id>
-cli.py badge P09 <object id of the made-up worker>
+cli.py set-up
 cli.py open
 ```
+
+`set-up` asks for the directory's ID, the app's ID and the object IDs of the four made-up workers (P09, P07, P02 and P14),
+one by one. To give one more person a badge: `cli.py badge P05 <object id>`.
 
 These IDs are kept in `%LOCALAPPDATA%\x64base\staff_door\door.json`, outside the repository. Keep them out of screenshots.
 

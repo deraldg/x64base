@@ -1,6 +1,7 @@
 """Command line for the boat company's staff door (AIF-216).
 
   python src/labtalk/staff_door/cli.py practice            made-up people, no account needed
+  python src/labtalk/staff_door/cli.py set-up             asks for the IDs, one by one
   python src/labtalk/staff_door/cli.py set-up --tenant <directory id> --client <application id>
   python src/labtalk/staff_door/cli.py badge P09 <object id>
   python src/labtalk/staff_door/cli.py status
@@ -25,6 +26,7 @@ else:  # direct execution: python src/labtalk/staff_door/cli.py
 
 HOST = "127.0.0.1"          # not an option on purpose
 DOOR_PORT, PRACTICE_PORT = 5002, 5003
+SHOWCASE = (("P09", "Noor Tamsett"), ("P07", "Greta Stonwick"), ("P02", "Tobias Dunlark"), ("P14", "Emeric Sallowfield"))
 
 
 def port_is_free(port: int) -> bool:
@@ -38,6 +40,36 @@ def need_free(*ports: int) -> None:
     for port in ports:
         if not port_is_free(port):
             raise SystemExit(f"STOP: something already answers on port {port}. Only one door, practice or real, can be open at a time.")
+
+
+def ask_id(question: str, again: str = "") -> str:
+    """One ID from the keyboard. Enter alone keeps `again`; a typing mistake is asked again."""
+    while True:
+        text = input(f"{question}{' (Enter keeps the saved one)' if again else ''}: ").strip()
+        if not text and again:
+            return again
+        try:
+            return settings.an_id(text, "that")
+        except SystemExit as stop:
+            print(str(stop).removeprefix("STOP: "))
+
+
+def ask_all(cfg: dict) -> dict:
+    """Ask for the directory, the app and the four made-up workers. Nothing is saved before the last answer."""
+    print("Your answers are kept on this machine, outside the repository. The IDs are in entra.microsoft.com.\n"
+          "Your app's Overview page shows the first two; each user's page shows an Object ID.")
+    tenant = ask_id("Directory (tenant) ID", cfg.get("tenant", ""))
+    client = ask_id("Application (client) ID", cfg.get("client", "") if cfg.get("tenant") == tenant else "")
+    saved = {p: o for o, p in cfg.get("badges", {}).items()} if cfg.get("tenant") == tenant else {}
+    badges: dict[str, str] = {}
+    for person, name in SHOWCASE:
+        oid = ask_id(f"Object ID of {name}", saved.get(person, ""))
+        while oid in badges or oid in (tenant, client):
+            print("that ID was already used for something else")
+            oid = ask_id(f"Object ID of {name}")
+        badges[oid] = person
+    others = {o: p for p, o in saved.items() if p not in badges.values() and o not in badges}
+    return {"tenant": tenant, "client": client, "badges": {**others, **badges}}
 
 
 def serve(app, port: int) -> None:
@@ -71,15 +103,20 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("open")
     sub.add_parser("status")
     s = sub.add_parser("set-up")
-    s.add_argument("--tenant", required=True)
-    s.add_argument("--client", required=True)
+    s.add_argument("--tenant")
+    s.add_argument("--client")
     b = sub.add_parser("badge")
     b.add_argument("person")
     b.add_argument("object_id")
     a = ap.parse_args(argv)
     cfg = settings.load()
 
+    if a.what == "set-up" and not (a.tenant or a.client):
+        print(f"saved in {settings.save(ask_all(cfg))}")
+        return 0
     if a.what == "set-up":
+        if not (a.tenant and a.client):
+            ap.error("set-up needs both --tenant and --client, or neither")
         tenant = settings.an_id(a.tenant, "--tenant")
         kept = cfg.get("badges", {}) if cfg.get("tenant") == tenant else {}      # a badge is good in one directory
         print(f"saved in {settings.save({'tenant': tenant, 'client': settings.an_id(a.client, '--client'), 'badges': kept})}")
