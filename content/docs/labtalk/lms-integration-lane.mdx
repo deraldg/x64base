@@ -11,8 +11,10 @@ implementation can create and inspect local integration messages, and it
 **Since 2026-12-13:** reading *from* an LMS is a separate, built path. The
 engine's `MOODLE` and `CANVAS` commands read your own courses, assignments and
 grades into x64 tables, `M365` reads Microsoft 365, and an LTI 1.3 tool runs
-inside a Moodle course. All of them are read-only by design and proven against
-local sandboxes. See [LMS Connectors](/docs/labtalk/lms-connectors). The outbox
+inside a Moodle course. `MOODLE` and `CANVAS` only read, and are proven against
+local sandboxes. Two things can send: `M365` sends a plain-text mail from your
+own account, and the LTI tool sends back a completion score that a learner asked
+for. `M365` was run live on the owner's own account. See [LMS Connectors](/docs/labtalk/lms-connectors). The outbox
 below is unchanged by them: it still sends nothing.
 
 ## Current Status
