@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -34,6 +35,13 @@ class GuardedHelpRefreshTests(unittest.TestCase):
             encoding="ascii",
         )
         return help_root, exe, script
+
+    @staticmethod
+    def mark_store_newer_than_runtime(store_file: Path, exe: Path) -> None:
+        # Two writes in quick succession can share one mtime on coarse
+        # filesystems; set an explicit later time so the store is newer.
+        newer_ns = exe.stat().st_mtime_ns + 2_000_000_000
+        os.utime(store_file, ns=(newer_ns, newer_ns))
 
     def prepare(self, root: Path) -> tuple[Path, Path]:
         _, _, script = self.make_repo(root)
@@ -197,6 +205,10 @@ class GuardedHelpRefreshTests(unittest.TestCase):
 
             def runner(_repo: Path, _script: Path, _exe: Path) -> subprocess.CompletedProcess[str]:
                 (help_root / "HELP_TOPIC.dbf").write_bytes(b"after-topic")
+                self.mark_store_newer_than_runtime(
+                    help_root / "HELP_TOPIC.dbf",
+                    root / "build" / "src" / "Release" / "dottalkpp.exe",
+                )
                 return subprocess.CompletedProcess([], 0, transcript)
 
             execution_path = root / "exec.json"
@@ -229,6 +241,10 @@ class GuardedHelpRefreshTests(unittest.TestCase):
 
             def runner(_repo: Path, _script: Path, _exe: Path) -> subprocess.CompletedProcess[str]:
                 (help_root / "HELP_TOPIC.dbf").write_bytes(b"after-topic")
+                self.mark_store_newer_than_runtime(
+                    help_root / "HELP_TOPIC.dbf",
+                    root / "build" / "src" / "Release" / "dottalkpp.exe",
+                )
                 return subprocess.CompletedProcess([], 0, transcript)
 
             result = MODULE.apply_plan(
