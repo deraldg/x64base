@@ -60,6 +60,30 @@ class Inventory(unittest.TestCase):
         self.assertNotIn("from_the_chat", text)
         self.assertIn("inventory.file.orf_catalog: pseudo-sap/catalog/ is gone", text)
 
+    def test_a_gap_goes_once_its_list_has_it(self) -> None:
+        self.assertNotIn("gap ", self.found())
+        self.inv["gaps"].append({"name": "Trust", "doc": "docs/contracts/PYTHON_BINDING_TRUST_CONTRACT_V1.md"})
+        self.assertIn("lists it now; remove the gap", self.found())
+
+    def test_a_contract_nobody_registered(self) -> None:
+        self.files.add("docs/contracts/BRAND_NEW_V1.md")
+        rows, loose = inventory.contracts(self.files)
+        self.assertIn("docs/contracts/BRAND_NEW_V1.md", loose)
+        self.assertNotIn("docs/contracts/PYTHON_BINDING_TRUST_CONTRACT_V1.md", loose)
+        self.assertGreater(len(rows), 30)
+
+    def test_a_build_preset_the_matrix_does_not_name(self) -> None:
+        real = inventory.text
+        presets = '{"configurePresets": [{"name": "pro-md"}, {"name": "brand-new"}, {"name": "base", "hidden": true}]}'
+        inventory.text = lambda rel: presets if rel == "CMakePresets.json" else real(rel)
+        try:
+            self.assertEqual(inventory.builds()[1], ["brand-new"])
+        finally:
+            inventory.text = real
+
+    def test_a_header_field_over_two_lines(self) -> None:
+        self.assertIn("runs one step on request", inventory.header("x64de.ps1")["owns"])
+
     def test_every_page_link_opens_a_tracked_file(self) -> None:
         import re
         page = inventory.render(self.inv, self.files)
