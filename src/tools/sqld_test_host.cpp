@@ -19,7 +19,7 @@
 //
 //   token          member.ai.sqldtest: data.sql.read, and data.sql.write with --write
 //   token.reader   member.ai.sqldreader, with --write only: data.sql.read, so a write is 42501
-//   token.limited  member.ai.sqldlimited: data.sql.read, held by member_limits to 2 seconds and 512 MB
+//   token.limited  member.ai.sqldlimited: data.sql.read, held by member_limits to 2 seconds and 128 MB
 //
 // Without --write the folders are served as they are, read-only. With --write the
 // server never sees them: each is copied to <scratch folder>/db/<name>/dbf and the copy
@@ -101,7 +101,7 @@ public:
             std::ofstream out(config);
             out << "{\n  \"listen\": { \"host\": \"127.0.0.1\", \"port\": " << port << " },\n"
                 << "  \"limits\": { \"max_connections\": 8, \"idle_timeout_s\": 600, \"statement_timeout_s\": 120 },\n"
-                << "  \"member_limits\": { \"" << kLimited << "\": { \"statement_timeout_s\": 2, \"memory_mb\": 512 } },\n  \"databases\": {";
+                << "  \"member_limits\": { \"" << kLimited << "\": { \"statement_timeout_s\": 2, \"memory_mb\": 128 } },\n  \"databases\": {";
             const char* comma = " ";
             for (const auto& [name, folder] : served) {
                 out << comma << "\"" << name << "\": { \"path\": " << js(folder);
