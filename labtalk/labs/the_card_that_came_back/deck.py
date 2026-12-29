@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: labtalk
+# layer: tool
+# owns: the punched-card deck simulation for the lesson The Card That Came Back
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/labs/the_card_that_came_back/deck.py new
+# invoked_by: labtalk/labs/a_machine_you_never_see/run_job.py, manual
 """The card deck for the lesson The Card That Came Back. A simulation: made-up soldiers, instructions, card layout and money.
 
 A form has four lines. Each line is one instruction with its arguments, and becomes one card.

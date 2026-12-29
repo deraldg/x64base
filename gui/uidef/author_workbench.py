@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: gui
+# layer: generator
+# owns: writes the Workbench UIDEF table: its layout, menus and controls
+# project: project.x64base.runtime
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: python gui/uidef/author_workbench.py [WORKBENCH]
+# invoked_by: gui/uidef/CMakeLists.txt
 """Author the Workbench. Layout is data; host supplies actions.
 
 The catalog is an invocation input, not a UIDEF SOURCE work area. These unbound

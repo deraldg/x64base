@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: datadict
+# layer: tool
+# owns: DD-024 scan: fingerprints source and evidence files into a redocumentation run manifest
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/datadict/orchestrate/redoc_orchestrator.py --repo-root . --out-dir <dir>
+# invoked_by: tools/datadict/baseline/baseline_check.py, manual
 """
 DD-024 DotTalk++ / x64base data-dictionary redocumentation orchestrator.
 

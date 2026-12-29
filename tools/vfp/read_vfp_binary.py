@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: vfp
+# layer: tool
+# owns: reads the DBF-shaped VFP files: DBF, SCX, VCX, FRX, MNX, LBX
+# project: project.x64base.runtime
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: python tools/vfp/read_vfp_binary.py <file> [struct|rows|form|menu]
+# invoked_by: manual
 """Read the DBF-shaped VFP binaries: .DBF .SCX .VCX .FRX .MNX .LBX.
 
 Owner: member.derald. Author: member.ai.claude.cowork. Lane: AIF-120. 2026-08-18.

@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: datadict
+# layer: tool
+# owns: DD-029 report: sorts generated-package and maintenance artifacts into disposition buckets
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/datadict/disposition/artifact_disposition.py --review <dir or csv> --out-dir <dir>
+# invoked_by: manual
 """
 DD-029 report-only generated-package / maintenance-artifact disposition tool.
 

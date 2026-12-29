@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: reports
+# layer: tool
+# owns: rebuilds the reports in public mode and stages them to the website
+# project: project.x64base.runtime
+# lane: AIF-084
+# owner: member.derald
+# status: candidate
+# entry: python tools/reports/stage_public.py [--check | --write]
+# invoked_by: tools/fullstack_docs/website_matrix_check.py, manual
 """
 stage_public.py -- regenerate the reports in PUBLIC mode and stage them to the website.
 

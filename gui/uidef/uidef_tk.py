@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: gui
+# layer: tool
+# owns: builds a Tk window from a UIDEF table and nothing else
+# project: project.x64base.runtime
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: python gui/uidef/uidef_tk.py <UIDEF.DBF> [--dump] [--shot <out.png>]
+# invoked_by: gui/uidef/manifest.py, manual
 """Gate 11 spike -- build a Tk window from a UIDEF table and NOTHING else.
 
 AIF-120. Owner: member.derald. Author: member.ai.claude.cowork. 2026-08-19.

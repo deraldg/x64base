@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: checks
+# layer: tool
+# owns: shared waits, data-folder lock and build retries that the PR check scripts dot-source
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: dot-sourced, never run (. (Join-Path $PSScriptRoot 'CheckWait.ps1'))
+# invoked_by: the tools/checks/pr/Check-*-Windows.ps1 scripts
 # CheckWait.ps1 -- shared waits for the Windows check scripts (tools/checks/pr).
 #
 # Dot-source it near the top of a check script:

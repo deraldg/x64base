@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: datadict
+# layer: tool
+# owns: DD-038 report: inspects the current baseline pointer and its manifest
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/datadict/baseline/baseline_pointer.py --repo-root . --out-dir <dir>
+# invoked_by: manual
 """
 DD-038 report-only current baseline pointer inspector.
 

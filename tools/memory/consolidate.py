@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: memory
+# layer: tool
+# owns: scores session memories and proposes which to keep; the owner confirms, and nothing is stored
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/memory/consolidate.py propose --in <working set.json>
+# invoked_by: manual
 """consolidate.py -- Frontal_Mem triage / consolidation value function (Lane 2 M2 core).
 
 The thesis's "heart of it" as running code. Given a session's working-set of candidate

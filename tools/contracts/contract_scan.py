@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: contracts
+# layer: tool
+# owns: read-only inventory scan of the contract lane
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/contracts/contract_scan.py --summary
+# invoked_by: labtalk/labs/self_documenting_systems/run_selfdoc_first_lab.ps1, manual
 """Read-only contract lane inventory scanner."""
 
 from __future__ import annotations

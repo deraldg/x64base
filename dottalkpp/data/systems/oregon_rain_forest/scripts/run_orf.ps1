@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: systems
+# layer: launcher
+# owns: generates, checks and builds the Oregon Rain Forest year, then compares SQLSEL with SQLite
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: pwsh -NoProfile -File dottalkpp\data\systems\oregon_rain_forest\scripts\run_orf.ps1 [-SkipBuild] [-Record]
+# invoked_by: manual
 param([switch]$SkipBuild, [switch]$Record)
 # Oregon Rain Forest LLC: generate the year, check it, build the x64 tables, compare SQLSEL with SQLite.
 # Writes only to y2025, which git ignores. -Record also copies the reports to recorded/, for a commit.

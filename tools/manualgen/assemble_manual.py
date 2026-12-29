@@ -1,5 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# @dottalk.file v1
+# subsystem: manualgen
+# layer: generator
+# owns: assembles the developer manual from the assembly manifest
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/manualgen/assemble_manual.py [--out-dir <dir>] [--strict-ddict] [--public]
+# invoked_by: tools/fullstack_docs/run_fullstack_docs.py, manual
 """
 Manifest-driven manual assembler -- MANUAL-ASSEMBLY lane, M3.
 

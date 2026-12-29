@@ -1,5 +1,15 @@
 
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: manualgen
+# layer: tool
+# owns: manualgen entry point: manual build dry run and the read-only MAN catalog commands
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/manualgen/manualgen.py manual catalog status
+# invoked_by: manual
 """DotTalk++ / x64base manualgen entry point.
 
 MDO-226: build/rebuild dry-run command.

@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: cascade_erp
+# layer: generator
+# owns: generates the Cascade ERP display captions for tables and views from the measured sidecars
+# project: project.x64base.runtime
+# lane: AIF-201
+# owner: member.derald
+# status: candidate
+# entry: python tools/cascade_erp/generate_display.py
+# invoked_by: manual
 """Generate Cascade ERP's display properties (AIF-201 DESCRIBE, owner 2026-12-16).
 
 Owner ruling 2026-12-16 (thread "Rough out a Cascade ERP sample app"): the sample

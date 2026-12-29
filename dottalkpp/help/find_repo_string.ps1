@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: help
+# layer: tool
+# owns: searches a repository for an exact text string
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: .\dottalkpp\help\find_repo_string.ps1 -Root . -Pattern '<text>'
+# invoked_by: manual
+
 <# 
 .SYNOPSIS
   Search a repo for an exact text string (UTF-8/ANSI safe).

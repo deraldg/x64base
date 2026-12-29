@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: fullstack_docs
+# layer: generator
+# owns: generates the SYSCMD CSV and seed script from the @dottalk.usage contracts
+# project: project.x64base.runtime
+# lane: AIF-067
+# owner: member.derald
+# status: candidate
+# entry: python tools/fullstack_docs/generate_syscmd.py --check
+# invoked_by: tools/checks/pr/Check-CMDCATALOG-Windows.ps1, manual
 """
 AIF-067 -- generate SYSCMD from @dottalk.usage contracts.
 
