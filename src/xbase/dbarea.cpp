@@ -202,6 +202,10 @@ void DbArea::close() {
 
 // Legacy helper retained; should update canonical filename
 void DbArea::setFilename(std::string path) {
+    // An empty name says "nothing is open here". libc++ (macOS) makes
+    // absolute("") the current folder, so a closed area kept a name, and WORKSPACE
+    // CLOSE read it as open (AIF-181).
+    if (path.empty()) { _clear_paths_and_names_(); return; }
     fs::path p(path);
     std::error_code ec;
     if (!p.is_absolute()) p = fs::absolute(p, ec);
