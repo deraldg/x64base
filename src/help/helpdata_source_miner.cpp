@@ -6,6 +6,7 @@
 // lane: 
 // owner: member.derald
 // status: supported
+// audit: keyword-drift-exempt -- quoted literals here (STATE_REPORT, RISK, MUTATES...) are @dottalk.usage field names the miner parses, not command options
 
 // ============================================================================
 // File: src/help/helpdata_source_miner.cpp

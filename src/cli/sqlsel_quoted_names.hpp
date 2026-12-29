@@ -1,3 +1,12 @@
+// @dottalk.file v1
+// subsystem: cli
+// layer: helper
+// owns: SQLSEL double-quoted word rule: column when the tables have one, else text or refused (AIF-117)
+// project: project.x64base.runtime
+// lane: AIF-117
+// owner: member.derald
+// status: supported
+
 // ============================================================================
 // File: src/cli/sqlsel_quoted_names.hpp
 // Purpose: a double-quoted word on its own in a SQLSEL statement is a column
