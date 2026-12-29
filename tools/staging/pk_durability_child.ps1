@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: staging
+# layer: harness
+# owns: two-run durability measurement launched from inside a running dottalkpp, for REGRESSION PKDURABLE
+# project: project.x64base.runtime
+# lane: AIF-156
+# owner: member.derald
+# status: candidate
+# entry: powershell -NoProfile -ExecutionPolicy Bypass -File tools\staging\pk_durability_child.ps1
+# invoked_by: dottalkpp/data/scripts/pk_durability_regression.dts
 # tools/staging/pk_durability_child.ps1
 #
 # AIF-156 -- the two-run durability measurement, launched FROM INSIDE a running

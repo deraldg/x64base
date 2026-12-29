@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: datadict
+# layer: tool
+# owns: DD-045 promotes the sandbox Data Dictionary catalog to the active path; WRITES, needs --execute-promotion
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/datadict/catalog/active_catalog_promotion_execute.py --repo-root . --out-dir <dir>
+# invoked_by: manual
 """
 DD-045 Active Catalog Promotion Execution.
 

@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: gui
+# layer: test
+# owns: Workbench M1 target-refusal and menu-hierarchy checks
+# project: project.x64base.runtime
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: python -B gui/uidef/workbench_m1_test.py
+# invoked_by: gui/uidef/CMakeLists.txt, gui/uidef/verify_workbench.py
 """M1 target refusal and menu hierarchy checks; compiled lifetime proof is --m1-smoke."""
 import tempfile
 from pathlib import Path

@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: gui
+# layer: tool
+# owns: imports a VFP .SCX form into a UIDEF v1 table
+# project: project.x64base.runtime
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: python gui/uidef/import_scx.py <form.scx> <output stem>
+# invoked_by: gui/uidef/CMakeLists.txt, manual
 """Import a VFP .SCX into a UIDEF v1 table. AIF-120.
 
 Per contract section 5b, imports land as FLOW=free with an ORIGIN group: real

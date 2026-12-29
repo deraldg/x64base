@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: labtalk
+# layer: tool
+# owns: makes the feed for, builds and checks the LabTalk house schema
+# project: project.x64base.runtime
+# lane: AIF-200
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/house_schema/scripts/house_bundle.py feed --verify
+# invoked_by: manual
 """LabTalk house schema (AIF-200): a forked, DDL-first copy of My Community College (MCC).
 
 Subcommands

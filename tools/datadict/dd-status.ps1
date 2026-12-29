@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: datadict
+# layer: launcher
+# owns: DD-038 daily Data Dictionary status wrapper, report-only by default
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: .\tools\datadict\dd-status.ps1
+# invoked_by: manual
 # DD-038 daily Data Dictionary status wrapper
 # Report-only wrapper. It does not accept baselines or mutate protected systems.
 

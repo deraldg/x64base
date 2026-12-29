@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: datadict
+# layer: tool
+# owns: DD-028 report: compares the tree with an accepted Data Dictionary baseline
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/datadict/baseline/baseline_check.py --repo-root . --baseline <dir> --out-dir <dir>
+# invoked_by: tools/datadict/baseline/baseline_status.py, manual
 """
 DD-028 DotTalk++ / x64base Data Dictionary baseline compare command.
 

@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: selfdoc
+# layer: gate
+# owns: audits file, usage and dotref contract coverage, with an optional script report
+# project: project.x64base.runtime
+# lane: AIF-181
+# owner: member.derald
+# status: candidate
+# entry: python tools/selfdoc/audit_contracts.py [--strict] [--scripts]
+# invoked_by: tools/fullstack_docs/docpush_preflight.py, tools/fullstack_docs/run_fullstack_docs.py, manual
 """Step 1 of the fullstack push: is the source still the source of truth?
 
 Owner: member.derald. Author: member.ai.claude.cowork. 2026-08-22.

@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: fullstack_docs
+# layer: gate
+# owns: runs the fail-closed website matrix checks before publication
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/fullstack_docs/website_matrix_check.py --root <ccode root> --site-root <site root>
+# invoked_by: tools/fullstack_docs/run_fullstack_docs.py
 """Run the fail-closed website matrix checks before publication ascent."""
 
 from __future__ import annotations

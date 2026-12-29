@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: gui
+# layer: test
+# owns: verifies the native Workbench against a catalog without changing the catalog
+# project: project.x64base.runtime
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: python -B gui/uidef/verify_workbench.py [--catalog <dbf>] [--capture <file>]
+# invoked_by: manual
 """Verify the native Workbench against a catalog without modifying that catalog.
 
 --capture opens the native window briefly and saves its client view. Without it,

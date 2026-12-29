@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: fullstack_docs
+# layer: tool
+# owns: checks the website command catalog against the command registry and usage contracts, and regenerates it
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/fullstack_docs/command_catalog_sync.py check --source-root <root> --catalog <command-catalog.mdx>
+# invoked_by: tools/fullstack_docs/docpush_preflight.py, tools/fullstack_docs/run_fullstack_docs.py
 """command_catalog_sync.py — keep the website command catalog honest to source.
 
 The website page `content/docs/dottalk/command-catalog.mdx` is a *derivative* of

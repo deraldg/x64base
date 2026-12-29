@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: datadict
+# layer: tool
+# owns: DD-036 report: classifies the differences that appear right after a baseline acceptance
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/datadict/baseline/baseline_acceptance_artifact_closure.py --dd034 <dir> --out-dir <dir> --baseline-id <id>
+# invoked_by: tools/datadict/dd-status.ps1
 """DD-036 report-only baseline acceptance proof artifact closure.
 
 Classifies DD-028/DD-034 diff rows that appear immediately after a baseline

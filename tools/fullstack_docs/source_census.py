@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: fullstack_docs
+# layer: gate
+# owns: source census and coverage gate for the @dottalk.file contract
+# project: project.x64base.runtime
+# lane: AIF-050
+# owner: member.derald
+# status: candidate
+# entry: python tools/fullstack_docs/source_census.py --strict
+# invoked_by: tools/gates/run_gates.py, tools/reports/dev_status.py, tools/fullstack_docs/stack_audit_v1.py
 """
 Source census + coverage gate for the universal @dottalk.file contract (AIF-050 M2/M3).
 

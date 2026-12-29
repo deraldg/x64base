@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: notify
+# layer: tool
+# owns: SMTP probe and sender; credentials come from the environment and are never stored
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python tools/notify/smtp_probe.py --probe
+# invoked_by: src/cli/cmd_smtp.cpp, manual
 # smtp_probe.py -- cross-platform SMTP probe and sender (Python 3 stdlib only,
 # per the AIF-085 tooling rule; replaces a PowerShell/.NET probe that violated
 # it and could not show the conversation).
