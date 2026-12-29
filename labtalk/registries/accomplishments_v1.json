@@ -58,6 +58,12 @@
       "views": [],
       "anchors": [
         {
+          "kind": "commit",
+          "repo": "ccode",
+          "ref": "319e3eb3a",
+          "shown": true
+        },
+        {
           "kind": "proof",
           "repo": "ccode",
           "ref": "proof.lesson.explained_is_not_correct",
