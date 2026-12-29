@@ -24,7 +24,7 @@ This document explains the design and the decisions; the rows live in the tables
 | Table | One row per | Key columns |
 |---|---|---|
 | SYSBUILDOPT (70 rows) | build switch, cache variable, compile macro, build vector, source probe, platform macro | OPT_ID, KIND, SCOPE, DEFLT, CHOICES, SET_BY, EFFECT, SRC_USES, STATE, COVERED, NOTE |
-| SYSBUILDMX (39 rows) | build combination | MX_ID, OS, COMPILER, ARCH, CONFIG, PRESET, INDEX_MODE, PRODUCT, PROFILE, TV, GUI, WX, PYDT, ODBC, TIER, RUNS_ON, STATE, EVIDENCE |
+| SYSBUILDMX (41 rows in the CSV since 2026-12-28; the tracked .dbf holds the first 39 until the seed is run again) | build combination | MX_ID, OS, COMPILER, ARCH, CONFIG, PRESET, INDEX_MODE, PRODUCT, PROFILE, TV, GUI, WX, PYDT, ODBC, TIER, RUNS_ON, STATE, EVIDENCE |
 
 STATE values. SYSBUILDOPT: `live` (a real choice that reaches code), `derived` (computed from
 another switch), `forced` (a user `-D` is overwritten), `inert` (defined but nothing reads it),

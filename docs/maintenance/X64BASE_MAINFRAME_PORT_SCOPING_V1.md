@@ -425,6 +425,11 @@ registries `SYSBUILDMX`/`SYSBUILDOPT` seeded from
 yet**: rows go in when M2 makes one real (ruling M-k), because a `proposed`
 row nobody builds is the rot finding 10 of that document warns about.
 
+Update 2026-12-28 PT: M2 built `s390x-cross` (section 7.1), so the
+`LOCAL_WSL_S390X_QEMU` row is now in the CSV with the preset's real settings
+(LMDB / DEVELOPMENT, state `unrun`: built by hand, no runner). The two CI rows
+below are still not added.
+
 | MX_ID | OS | COMPILER | ARCH | PRESET | INDEX_MODE / PRODUCT | TIER | RUNS_ON | STATE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | LOCAL_WSL_S390X_QEMU | Linux | GCC 13 cross (`s390x-linux-gnu`) | s390x | `s390x-cross` (new) | NONE / LEAN, then LMDB / DEVELOPMENT | local | Grimwood WSL + qemu-user | proposed |
