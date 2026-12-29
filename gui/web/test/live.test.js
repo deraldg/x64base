@@ -162,6 +162,7 @@ test('the page shows the menu, every designed screen and every Cascade table, an
   assert.equal((await ask(port, "UPDATE CASCADE_Items SET SKU = 'x'")).state, '25006');
   assert.equal((await ask(port, 'DROP TABLE CASCADE_Items')).rows, undefined);
   assert.ok((await ask(port, 'SELECT Nothing FROM CASCADE_Items')).error);
+  assert.match((await ask(port, 'SELECT SKU FROM ITEMS')).error, /^The database has no table ITEMS\./);
   assert.equal((await ask(port, '  ')).status, 400);
   assert.equal((await ask(port, 'x'.repeat(100_001))).status, 413);
   for (const headers of [{ origin: 'http://example.com' }, { origin: 'null' }, { origin: '' }, { host: 'example.com', origin: 'http://example.com' }]) {
