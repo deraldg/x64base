@@ -116,7 +116,7 @@ server then sees them all as 127.0.0.1, so the login identifies them, not the ad
 | Part | Protection |
 | --- | --- |
 | LTI launch (`src/labtalk/lti/app.py`) | The signed launch is checked and a replayed one is refused. Page buttons use one-time tickets. |
-| Staff door (`src/labtalk/staff_door`, AIF-216) | Checks the signature, app, directory, time and one-time value of an ID token, and finds the person by permanent ID. Practice mode is tested on Linux; it has not run with Microsoft Entra yet. |
+| Staff door (`src/labtalk/staff_door`, AIF-216) | Checks the signature, app, directory, time and one-time value of an ID token, and finds the person by permanent ID. Practice mode is tested on Linux and Windows; it has not run with Microsoft Entra yet. |
 | Student privacy | Launch records keep the LMS's opaque ID, roles and course details. Names and emails are not requested or stored. |
 | Canvas sign-in | In the browser with a one-time code challenge (PKCE), so a stolen code is useless elsewhere. |
 | Moodle and Canvas tokens | Encrypted for the Windows account (DPAPI). On Linux, a file only the owner can read. |
