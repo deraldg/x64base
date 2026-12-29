@@ -44,6 +44,11 @@ browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
 - `/screens/<id>` opens a screen by its fixed id, such as `/screens/CU_SO`. `/` opens
   the app's first screen, and `/tables` lists the tables.
 - A page reads 200 rows, then 1,000, then 5,000, the most the desktop grid reads too.
+- **Grid lines**, at the top, draws lines around every row and column of every list. Off at
+  first; the browser remembers it, as it does the text size.
+- **System default**, **Light** or **Dark**, beside it. System default follows the computer.
+- The colors are one theme at the top of `app/page.css`: `--color` sets the hue of the whole
+  page, and the names under it are its parts (stripes, header, selected row, buttons).
 
 ## The SQL page
 
