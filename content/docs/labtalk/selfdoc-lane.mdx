@@ -3,7 +3,7 @@ title: "SelfDoc Lane"
 description: "How DotTalk++ documents itself: each command is described in its own source file, and tools carry that description to HELP, the manuals and this site, then check that they still agree."
 ---
 
-*As of December 26, 2026, development commit `b2c9982`.*
+*As of December 26, 2026, development commit `b2c9982`. The `REPLACE` examples were run on Linux at `1f78427`.*
 
 SelfDoc is how DotTalk++ documents itself. Each command is described in a
 comment block at the top of its own source file. Tools copy that description into
@@ -15,33 +15,56 @@ until someone corrects it.
 
 ## Follow one command
 
-This is part of the block at the top of `cmd_zip.cpp`, the source file of the `ZIP`
-command:
+`REPLACE` changes the value of a field in a table. This is part of the block at the
+top of `cmd_replace.cpp`, its source file:
 
 ```text
 // @dottalk.usage v1
-// owner: DOT|ZIP
-// command: ZIP
+// owner: DOT|REPLACE
+// command: REPLACE
 // status: supported
-// mutates: filesystem
+// mutates: table-data table-buffer memo stale-state index
 // summary:
-//   List, create, or extract ZIP archives through the configured ZIP backend.
+//   Replace one field in the current record by field name,
+//   preserving RHS expression evaluation, type validation, memo conversion,
+//   and table-buffer semantics.
 //
 // usage:
-//   ZIP LIST <archive.zip>
-//   ZIP CREATE <archive.zip> <path>
-//   ZIP EXTRACT <archive.zip> [target_dir]
+//   REPLACE <field_name> WITH <value>
+//   REPLACE [ALL|REST|NEXT <n>|RECORD <n>] <field> WITH <value> [FOR <cond>] [WHILE <cond>]
+//
+// examples:
+//   REPLACE LNAME WITH "Smith"
+//   REPLACE ALL GPA WITH 4 FOR MAJOR = "MATH"
+//   REPLACE SMALL WITH SMALL + 1 WHILE ID < 3
 ```
+
+The usage lines say what you may type, and the examples show it filled in. On a
+three-row practice table, standing on row 1, those three examples did this:
+
+| ID | LNAME | MAJOR | GPA | SMALL |
+| --- | --- | --- | --- | --- |
+| 1 | Jones → **Smith** | MATH | 3.10 → **4.00** | 5 → **6** |
+| 2 | Brown | CSCI | 2.50 | 9 → **10** |
+| 3 | Green | MATH | 2.00 → **4.00** | 50 |
+
+The first changed one row, the second changed every MATH row, and the third stopped at
+the first row where `ID < 3` was false. The full block has five usage lines, seven
+examples and the rules behind them.
+
+`REPLACE` is not special. In the HELP tables, 242 topics carry usage lines written
+this way, and 92 of those also carry examples.
 
 From there it reaches four kinds of reader:
 
-![A command's description starts in its source file. CMDHELP BUILD puts it in the HELP tables, which serve the prompt and, after an owner-approved export, the manuals. The website catalog is made from the source file directly.](/images/labtalk/selfdoc_one_command_path_v1.svg)
+<a href="/images/labtalk/selfdoc_one_command_path_v1.svg"><img src="/images/labtalk/selfdoc_one_command_path_v1.svg" alt="A command's description starts in its source file. CMDHELP BUILD puts it in the HELP tables, which serve the prompt and, after an owner-approved export, the manuals. The website catalog is made from the source file directly." width="600" /></a>
 
-- **At the prompt,** `CMDHELP ZIP` reads it from the HELP tables. They hold 64
-  lines about `ZIP`, and each line names where it came from.
+- **At the prompt,** `CMDHELP REPLACE` reads it from the HELP tables. They hold 141
+  lines about `REPLACE`, and each line names where it came from.
 - **On this site,** the [command catalog](/docs/dottalk/command-catalog) shows the
   same summary sentence.
-- **In the manuals,** `ZIP` has its own reference page, one of 191.
+- **In the manuals,** `REPLACE` has its own reference page, one of 191. That page is a
+  step behind today; see [Known gaps](#known-gaps).
 - **For programs,** HELP is stored in ordinary DBF tables, so you can open and query
   it like any other data.
 
@@ -50,7 +73,7 @@ From there it reaches four kinds of reader:
 | Piece | What it holds or does | Measured |
 | --- | --- | --- |
 | Source blocks | The description of each file and command | 1,486 of 1,487 C++ files have a file block; every command file has a usage block |
-| HELP tables | Topics and text built from those blocks and the command lists | 694 topics, 21,521 lines, last built December 23 |
+| HELP tables | Topics and text built from those blocks and the command lists | 695 topics, 21,612 lines, last built December 27 |
 | Catalog tables | Commands, functions and arguments, one row each | 260 commands, 89 functions, 249 arguments |
 | `metacollect` | Reads the source and suggests catalog rows; it changes nothing itself | Part of every full documentation run |
 | Full documentation run | 17 stages, from checking the source blocks to checking this site | Run 5 finished December 22 |
@@ -61,21 +84,29 @@ Run 5 rebuilt the manual at 95 parts, with 191 command pages and 85 functions. T
 
 ## When the copies disagree
 
-![A check compares source, HELP, manual and site. If they differ it writes a report, a person decides which side is wrong, the source block or the HELP tables are corrected, and the check runs again.](/images/labtalk/selfdoc_drift_loop_v1.svg)
+<a href="/images/labtalk/selfdoc_drift_loop_v1.svg"><img src="/images/labtalk/selfdoc_drift_loop_v1.svg" alt="A check compares source, HELP, manual and site. If they differ it writes a report, a person decides which side is wrong, the source block or the HELP tables are corrected, and the check runs again." width="380" /></a>
 
 The checks only report. They never edit source, HELP or tables. Copying new HELP
 data into the set the manuals use needs the owner's written approval each time.
 
 A description can match everywhere and still be wrong about what the program does.
-Only running the command settles that, which is the job of the
+`REPLACE` showed it. Its block, HELP and the manual all offered `REPLACE 3 WITH TODAY`, meaning
+"change field number 3". All seven examples were run for this page on December 26. Six
+worked, and that one answered `REPLACE: field not found.`, because the command looked
+fields up by name only. Every copy agreed, and the program did something else. The owner
+decided the description was right, so the command was changed on December 27 to take a
+field by its number.
+
+Only running the command shows such a gap, which is the job of the
 [regression tests](/docs/engine/regression-and-proof-testing).
 
 ## Known gaps
 
 Except for the last, these were found by running the checks for this page:
 
-- **HELP is slightly behind the code.** Five sections differ from the source, among
-  them `SET` and `STOP_ON_ERROR`. The next HELP rebuild clears them.
+- **The manual's `REPLACE` page is behind.** It was made from a September copy of HELP. It
+  lacks the form that changes many records at once, added December 21, and three of the
+  seven examples. The source block, HELP and `CMDHELP` have them.
 - **One command is missing from the main command list.** `TRANSACTION` has its
   source block and `CMDHELP TRANSACTION` works, but its line in that list is missing.
 - **One file has no block.** It is `sqlsel_quoted_names.hpp`, a recent addition.
@@ -92,13 +123,15 @@ Except for the last, these were found by running the checks for this page:
 At the DotTalk++ prompt:
 
 ```text
-CMDHELP ZIP
+CMDHELP REPLACE
+REPLACE USAGE
 CMDHELPCHK ARTIFACTS
 CMDHELPCHK
 ```
 
-The first shows the stored description. The second counts what the HELP tables hold and
-looks for blank or orphaned rows. The third lists the commands and functions the program
+The first shows the stored description. The second is the command's own short reminder,
+and changes nothing. The third counts what the HELP tables hold and
+looks for blank or orphaned rows. The fourth lists the commands and functions the program
 knows and checks that list for faults. The two checks change nothing.
 
 The lesson path [Self-Documenting Systems](/docs/labtalk/student-lessons) teaches
@@ -125,7 +158,7 @@ SelfDoc keeps the evidence. Its partner, the Master Document Organizer (MDO),
 - Developer manual, chapter
   [DEV-15](https://github.com/deraldg/x64base/blob/development/docs/manuals/developer/dev/dev-15-selfdoc-pipeline.md).
 
-The drawings are Mermaid, from `selfdoc_one_command_path_v1.mmd` and
-`selfdoc_drift_loop_v1.mmd` in `labtalk/diagrams`. An earlier planning sketch is
+Select a drawing to open it full size. The drawings are Mermaid, from
+`selfdoc_one_command_path_v1.mmd` and `selfdoc_drift_loop_v1.mmd` in `labtalk/diagrams`. An earlier planning sketch is
 still available as [Draw.io](/diagrams/selfdoc/selfdoc_contract_lane_v1.drawio) and
 [Mermaid](/diagrams/selfdoc/selfdoc_contract_lane_v1.mmd) source.

@@ -49,6 +49,8 @@ const SHAPES = [
 const clean = (t) => t.replace(/<br\s*\/?>|\\n/gi, "\n").replace(/&quot;|#quot;/g, '"').replace(/&amp;/g, "&").replace(/<\/?[a-z][^>]*>/gi, "").trim();
 
 export function parse(text) {
+  // A Mermaid file may open with a YAML block (--- config: ... ---). It is settings, not boxes.
+  text = text.replace(/^\uFEFF?\s*---\r?\n[\s\S]*?\r?\n---\r?\n/, "");
   const nodes = new Map(); // id -> {id,label,shape,group,cls}
   const edges = [];
   const groups = new Map(); // id -> {id,label,parent}

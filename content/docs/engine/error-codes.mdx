@@ -75,7 +75,7 @@ table. `ok()` is the success sentinel; `w_*` are warnings.
 | `cli/0x0008` | `e_order_unavailable` | error | Ordered backend unavailable. |
 | `cli/0x0009` | `w_for_clause_ignored` | warning | FOR clause ignored. |
 | `cli/0x000A` | `w_order_fallback_physical` | warning | Falling back to physical order. |
-| `cli/0x000B` | `e_sql_statement_refused` | error | SQL statement refused. (The source has no message text for this code yet; it is set by `src/cli/sqlsel_statement.cpp` when SQLsel refuses a statement. Row added 2026-12-28.) |
+| `cli/0x000B` | `e_sql_statement_refused` | error | No message text yet: `ERROR_STATUS` shows "Unknown or unmapped xBase_64 error code". |
 | `io/0x0001` | `e_io_write_failed` | error | I/O write failed. |
 
 ## How errors surface

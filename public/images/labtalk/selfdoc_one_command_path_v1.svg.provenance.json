@@ -8,8 +8,8 @@
   "upstream_authority": "ccode:labtalk/diagrams/selfdoc_one_command_path_v1.mmd",
   "generator": "@mermaid-js/mermaid-cli@11.16.0",
   "generator_config": "diagrams/mermaid-config.json",
-  "source_sha256": "673f1c1dcc60369352a1427412360d4564b902e5a810585e23ff36b2852a72f4",
-  "output_sha256": "b7f3fee7b27777143abdb2234af8d5bdf85b59f43fdf0980f4f710bca913867f",
+  "source_sha256": "d933ac735b104ec7638d17649020df92cfbe148a9faff5adaca4ed2fe4d94f37",
+  "output_sha256": "06193a952b2bd13395a0bd4bb3d2ad3e955c31450455b1f81bfa350673a52c8a",
   "truth_status": "source-derived",
   "review_status": "review-needed"
 }
