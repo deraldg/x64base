@@ -160,7 +160,7 @@ Behavior claims are source-evidenced: the engine was not built or run for this s
 | Survey HEAD | `8f58db0d558d35a09c3d338880b8a4feb0e6c98e` (PR #1160, 2026-12-29 5:35 AM PT) |
 | Onboarding | 2026-12-29T13:54:58Z (5:54 AM PT); seed_commit `b31f35ee45058c046469a1bcbf492b7f28f5de10` |
 | Survey scope | production, C0 read-only investigation, documentation_only; product and index profile not_applicable |
-| Line numbers | `file:line` citations were measured at the survey HEAD |
+| Line numbers | `file:line` citations were measured at the survey HEAD. Citations added in v1.5 (Baseline and proof rules, open question 7) were checked at development `79650f1718` and match the survey HEAD |
 | Language record | `docs/maintenance/DOTSCRIPT_BUILD_PLAN_V1.md`, `docs/maintenance/DOTSCRIPT_FUNCTION_SURFACE_PRIOR_ART_V1.md`, `docs/maintenance/DOTSCRIPT_ARRAYS_SPEC_V1.md`, `docs/maintenance/DOTSCRIPT_ARRAYS_LANE_V1.md`, `docs/maintenance/DOTSCRIPT_STOP_ON_ERROR_LANE_V1.md`, `docs/maintenance/lanes/dotscript_language/DOTSCRIPT_LANGUAGE_DESIGN_BRIEF_V1.md`, `docs/maintenance/lanes/dotscript_language/DOTSCRIPT_PARADIGM_RFC_V1.md` |
 | Catalogs | `dottalkpp/data/metadata/SYSCMD.dbf`, `SYSFUNC.dbf`, `dottalkpp/data/help/HELP_TOPIC.dbf`, `src/cli/expr/function_catalog.cpp` |
 | Manuals | `docs/manuals/developer/`; https://x64base.com/downloads/current/developer-manual-latest.html (candidate build at 828c540ef, 2026-12-22 10:38 AM PT); https://x64base.com/docs/dottalk/dotscript-language-guide/ |
@@ -221,7 +221,7 @@ Bare `cmd_*.cpp` and other shell file names are under `src/cli/`.
 | Design brief | P10 (`:55`) lists DEFCMD_BODY_OK as a regression; it is a marker inside DEF_FAMILY (`cmd_regression.cpp:4245`). The path rule at `:88` predates the 2026-12-09 change. |
 | Manual DOTSCRIPT page | Omits `DOTSCRIPT WHICH` and keeps the old path and OUT wording (`command_reference_v1/commands/dotscript.md:48,58`). The tracked HELP store already has WHICH. |
 | Manual DEV-06 | 543 bytes, last verified 2026-05-24. Shows `. mcc` (`dev-06-dotscript.md:21`); AI_README says a leading period is rejected. |
-| Manual DEV-05, DEV-11 | Call SYSCMD and SYSFUNC future metadata (`dev-05-command-system.md:151`, `dev-11-expression-engine.md:19`). Both are populated. DEV-05 cites 473 HELP topics; there are 695. |
+| Manual DEV-05, DEV-11 | Call SYSCMD and SYSFUNC future metadata (`dev-05-command-system.md:151`, `dev-11-expression-engine.md:19`). Both are populated. DEV-05 cites 473 HELP topics; there were 695 at the survey HEAD and 696 at `e75d127c79`. |
 | Public guide | Omits `VAR`/`$name` and arrays. Its LOOP example increments with plain `SET VAR`, which stores text (`shell_var_utils.cpp:207`; `SET VAR!` evaluates). Its WHILE and UNTIL examples add SKIP inside loops that already advance. Both are read from source, not run. |
 
 ## Maturity scorecard
@@ -248,6 +248,10 @@ Scale: 0 absent, 1 planned or minimal, 2 partial, 3 working, 4 professional. Sco
 | Documentation | 1 | Stale DEV-06 and guide | 4: generated reference, proven examples |
 
 ## Catalog metrics
+
+These counts are a snapshot taken at the survey HEAD `8f58db0d5`. No gate or check in this program uses a fixed count from this table; each one uses counts generated at the proof SHA (see Baseline and proof rules).
+
+Some counts had already moved when this change was based on development `e75d127c79`, and they are the same at `79650f1718`: SAVEPOINT was added (`src/cli/shell_commands.cpp:194`, commit `942846d1f2`), registered command names went from 267 to 268, SYSCMD from 261 to 262 rows and HELP_TOPIC from 695 to 696 rows. The other rows were not recomputed.
 
 | Measure | Count | How computed |
 | --- | --- | --- |
@@ -287,6 +291,8 @@ Engine items (E1-E14, with E4 split into E4a and E4b) are listed only under Engi
 - Versioning: decide whether DotScript follows the engine version or has its own. `CMakeLists.txt` stays the single engine authority.
 - Each phase follows intake, design/RFC, spike, implementation with a proof gate, then docs and closeout. Behavior is claimed only after a runtime_observed proof and a registered regression. Entering the default suite needs two PASS runs on one build (`tools/staging/prepush_gate.py:1185`).
 
+- Every baseline, proof and gate below follows Baseline and proof rules, after Phase 6.
+
 ### Phase 0: Foundations and decisions (C0-C1)
 
 Goal: Settle direction and fix the record before any design or code.
@@ -299,12 +305,12 @@ Outside the engine:
   do not wait on them.
 - Correct the stale status text in the AIF-109 row, OI-030, the readiness seed, AI_README and lane headers.
 - Ground-truth report (brief D0, build plan M0) with runtime transcripts and a build stamp.
-- Classify the 781-script corpus and record a baseline run of the DotScript regressions.
+- Classify the script corpus as listed at the proof SHA and record a baseline run of the DotScript regressions, graded under Baseline and proof rules.
 
 - Engine: None.
 - Entry: Owner accepts this plan.
 - Exit: Decisions recorded; every drift row in this report closed or assigned.
-- Gate: 0 open contradictions between the intake row and the rulings; baseline transcripts committed.
+- Gate: 0 open contradictions between the intake row and the rulings; baseline transcripts committed, each with a graded verdict.
 - Risk: Waiting on the paradigm decision stalls AIF-217. Record cleanup, baseline work and the build plan's M0 and M1 can proceed meanwhile.
 
 ### Phase 1: Specification and conformance (C2)
@@ -315,7 +321,7 @@ Goal: One authority for what DotScript means.
 Outside the engine:
 
 - `DOTSCRIPT_LANGUAGE_SPEC_V1.md` through the brief's D1-D13, citing the M1 functions spec written under AIF-218.
-- EBNF for lexical structure, statements and expressions; reserved-word list checked against the 267 registered names.
+- EBNF for lexical structure, statements and expressions; reserved-word list checked against the command collision set generated at the proof SHA.
 - Conformance suite for current behavior: one or more graded cases per spec rule, mapped in a traceability table.
 - Compatibility, deprecation and versioning policy; error-model chapter.
 
@@ -334,7 +340,7 @@ Outside the engine:
 
 - Closed status vocabulary, reusing the lifecycle, completeness and audience axes already proposed in check_contract_status_drift.py.
 - One generated catalog export for tools, built from the existing harvesters.
-- Examples for supported commands; decide whether the 6 uncatalogued callable names join SYSFUNC.
+- Examples for supported commands; decide whether the uncatalogued callable names, as listed at the proof SHA, join SYSFUNC.
 - Ratchet FN_COVERAGE and status drift from warn to fail.
 
 - Engine: E2 for contract edits in source and any new catalog columns.
@@ -356,10 +362,10 @@ Outside the engine:
 
 - Engine: E3 functions and frames, E4a error probe over existing state, E4b wider error recording (separate owner decision), E5 exit codes and arguments, E6 one execution path (depends on open question 8), E7 deeper nesting, E8 DEFFN/DEFCMD promotion.
 - Entry: The AIF-109 build plan order (M0, then the M1 functions spec, before M2); per-item owner approval; the owner's word to build.
-- Order: AIF-219 (M5) waits on AIF-218 reaching M3. M5 is parallel-safe only after M3 (build plan sec. 4 M5 and sec. 5), so the M5 build starts once AIF-218 has passed the M3 exit gate; it may then interleave with M4 and M6. Planning notes for M5 need not wait.
+- Order: AIF-219 (M5) waits on AIF-218 reaching M3. M5 is parallel-safe only after M3 (build plan sec. 4 M5 and sec. 5), so the M5 build starts once AIF-218 has passed the M3 exit gate; it may then interleave with M4 and M6. Planning notes for M5 need not wait. The M1 functions spec settles the legacy DEFCMD/DEFFN syntax before M6 (E8) is built.
 - Exit: Each approved slice proven and registered.
-- Gate: DOTSCRIPT_FUNC (F_T1-F_T10) and DOTSCRIPT_ERRPROBE green; baseline suite green on the same build; the same conformance cases pass under `--script` and DOTSCRIPT.
-- Risk: Regressions in the shared executor; side effects from functions called inside WHERE or SQLSEL.
+- Gate: DOTSCRIPT_FUNC (F_T1-F_T10) and DOTSCRIPT_ERRPROBE green; baseline suite green on the same build, with ERRORSTOP and SCAN_PARITY graded; the same conformance cases pass under `--script` and DOTSCRIPT, each graded against the expected effects for its entry point; both legacy DEF_FAMILY proofs still pass.
+- Risk: Regressions in the shared executor; side effects from functions called inside WHERE or SQLSEL; E8 changing what legacy DEFCMD/DEFFN bodies do.
 
 ### Phase 4: Complete the language (C2-C3)
 
@@ -413,12 +419,59 @@ Outside the engine:
 - Gate: Full conformance suite green twice on one build per platform; runtime_observed proofs committed; 100% of documented examples executed; live readback after publishing.
 - Risk: Publishing ahead of proof. Claims follow the evidence tiers.
 
+## Baseline and proof rules
+
+Added in v1.5 from the Codex peer review (board.worklog #1877-#1883). These are proposals. They add detail to the build plan's house rules and reopen none of them. Behavior below is read from source and was not run.
+
+### Graded baseline
+
+Build plan G3 and input I8 require DOTSCRIPT_EXPR, DOTSCRIPT_PARITY, LEXING, SCAN_PARITY and ERRORSTOP to be green on the same build as every new proof. The first three have a validator. ERRORSTOP (`src/cli/cmd_regression.cpp:970`) and SCAN_PARITY (`:1002`) name none, so they take the default `RegressionValidator::None` (`:454`).
+
+- **Ungraded is never green.** A run with no verdict does not count toward any baseline or gate. The engine already treats it that way: `RegressionOutcome::NotGraded` "is NOT a pass" (`cmd_regression.cpp:20218`), and neither is Unmeasured.
+- **Interim transcript checks.** Until a validator exists (E1, not approved), each of the two specs is graded from its transcript. A check passes only when every condition holds. The transcript carries the build stamp (G1), and runs stay maintainer-executed (G4).
+- These checks give the I8 baseline a verdict. They do not replace promotion into `kRegressionSpecs` under G2, and they do not decide open question 5.
+
+| Spec | How to run | Required in the transcript | Forbidden in the transcript |
+| --- | --- | --- | --- |
+| ERRORSTOP (`dottalkpp/data/scripts/errorstop/stop_on_error_regression.dts`) | In a fresh process. The run stops with STOP_ON_ERROR still on | `PASS-1-OFF-CONTINUED-PAST-ERROR`, followed by the expected stop `stopped (STOP_ON_ERROR ERROR)` (`cmd_dotscript.cpp:677`, `shell.cpp:739`) | `FAIL-2-SHOULD-NOT-PRINT-AFTER-ABORT` and `FAIL-3-END-SHOULD-NOT-PRINT` |
+| SCAN_PARITY (`dottalkpp/data/scripts/dotscript/scan_memvar_parity_regression.dts`) | Explicit run; it writes a throwaway table in the sandbox | `SCAN_locate_predicate_memvar:PASS` | `SCAN_locate_predicate_memvar:FAIL-EXPECTED-UNTIL-CONVERGENCE` |
+
+Markers are matched in emitted output, not in echoed or traced source lines. Exit code 0 proves nothing here, because a stopped run also exits 0 today.
+
+### Legacy DEF syntax before M6 (E8)
+
+Today `DEFCMD PINGCMD = DEFCMD_BODY_OK` prints its body (`src/cli/cmd_defcmd.cpp:37`) and `DEFFN GREETFN = hello` returns stored text (`src/cli/cmd_deffn.cpp:36`). M6 makes DEFCMD bodies executed command sequences and DEFFN bodies evaluated expressions. Applied to that legacy syntax, E8 would turn printed text into executed commands, and the DEF_FAMILY validator (`src/cli/cmd_regression.cpp:4238-4276`) would fail.
+
+- The M1 functions spec settles what the legacy syntax does, well before M6. Build plan M1 item 4 already asks "what remains of the text-macro behavior, if anything", and M6 follows that section.
+- Preferred: real bodies are opt-in through a distinct form, and the legacy `NAME = text` form keeps today's behavior.
+- Both legacy proofs in DEF_FAMILY are kept unchanged: the DEFCMD arm (PINGCMD, `:4243-4252`) and the DEFFN arm (GREETFN, `:4253-4262`). New behavior gets new proof arms, as M6 provides.
+- M6's wording does not mention an opt-in, so this choice is shown to the owner with the M1 spec (G6). Dropping the legacy behavior would be a breaking change and needs an owner ruling.
+
+### Effects graded per entry point
+
+The two entry points do not treat a transaction alike when a script stops:
+
+| Entry point | On a STOP_ON_ERROR stop | Source |
+| --- | --- | --- |
+| `--script` (shell loop) | Abandons the open transaction | `src/cli/shell.cpp:742` |
+| DOTSCRIPT or DO (`cmd_DOTSCRIPT`, also used by REGRESSION) | Keeps a transaction the caller opened before the script started. Abandons one the script opened itself | `src/cli/cmd_dotscript.cpp:582`, `:680-681` |
+
+`abandon_script_transaction` rolls back an active explicit SQL transaction (`src/cli/sqlsel_statement.cpp:15681`). A kept transaction is still subject to SET TXNABORT. If the caller is itself a `--script` run, the same error also trips the outer check (`shell.cpp:733-742`), which then abandons it. Keeping it is therefore observable when the caller is the interactive prompt.
+
+- A case that changes data or transaction state is run through both entry points, and each result is graded against the expected effects for that entry point. "The same cases pass under `--script` and DOTSCRIPT" means that. It does not assume identical effects.
+- Effects are proven by reading the data back, not from messages alone. The model is `src/tests/test_half_saved_transaction_cli.py`, which runs each case under `--script` and under DOTSCRIPT and reads both tables back in a new process.
+- That test opens every transaction inside the script under test. A new case is needed in which the caller opens the transaction, the DOTSCRIPT stops, and the caller then ends the transaction before the readback, with the caller's own entry point recorded.
+
+### Counts generated at the proof SHA
+
+The command collision set, the script corpus and any catalog count used by a check or gate are generated at the proof SHA and recorded with it. The fixed counts in Catalog metrics describe the survey only. They moved within a day (see Catalog metrics).
+
 ## First 5 moves
 
 1. Charter the 1.0 program and its first lanes: Record the program on project.x64base.dotscript by PR with AIF-217, AIF-218 and AIF-219 (this change), with AIF-218 and AIF-219 pointing at AIF-109's build plan and rulings, then answer the paradigm RFC and brief Q1-Q6 for AIF-217.
 2. Correct the stale record: Update the AIF-109 status, OI-030, the readiness seed, AI_README:699 and the lane headers.
-3. Record a runtime baseline: Run the DotScript regressions on a stamped build and confirm the doubtful guide examples and the TEST reader.
-4. Start the specification (AIF-217) with the as-built grammar: Write D0 and D1 of the brief, plus the keyword collision check.
+3. Record a runtime baseline: Run the DotScript regressions on a stamped build, grading ERRORSTOP and SCAN_PARITY with the interim transcript checks, and confirm the doubtful guide examples and the TEST reader.
+4. Start the specification (AIF-217) with the as-built grammar: Write D0 and D1 of the brief, plus the keyword collision check against the set generated at the proof SHA.
 5. Propose the catalog status vocabulary and a report-only linter: Both are outside the engine and give early, measurable value.
 
 ## Engine changes for owner approval
@@ -432,10 +485,10 @@ None of these may start without the owner's (member.derald) approval. Chartering
 | E3 | Functions, frames, LOCAL, RETURN | Implements D1-D4. Needs a typed call path. | High. Core executor and evaluator change. | External preprocessor that expands calls; no recursion. |
 | E4a | Error probe functions over the existing error state (last error and generation counter) | Implements D5 and build plan M5, which only expose existing state. | Low to medium. Read-only over existing state; fn specs and SYSFUNC must reconcile in the same slice (M5). | Post-run transcript scanning. |
 | E4b | Wider error recording: record failures that are not recorded today. Needs a separate decision by the owner (member.derald) | Not covered by D5 or M5. The probe and STOP_ON_ERROR see only recorded errors. | Medium. It can stop scripts that run today when STOP_ON_ERROR is set; the 2026-12-25 widening in the AIF-036 lane doc did so. | Leave recording as it is and document which failures are recorded. |
-| E5 | Nonzero exit code on a stopped script; script arguments | Lets schedulers and CI trust a run. | Medium. Callers may rely on exit 0. | Wrapper that scans output; pass values through environment or files. |
+| E5 | Nonzero exit code on a stopped script; script arguments | Lets schedulers and CI trust a run. | Medium. Callers may rely on exit 0, among them the GUI bridges (open question 7). Audit callers first. | Wrapper that scans output; pass values through environment or files. |
 | E6 | One execution path for all script readers | Removes differences between `--script`, DOTSCRIPT, TEST and init. Depends on open question 8 (brief Q3). | High. Shared reader behavior. | Document the differences and lint for them. |
 | E7 | Lift the nesting limits | Allows real composition (M4). | Medium. Runaway recursion without a cap. | External bundler that inlines subscripts. |
-| E8 | Real bodies for DEFFN and DEFCMD | Makes the student surface teachable (M6, OI-030). | Medium. Permission gate question. | Leave as is and document the limit. |
+| E8 | Real bodies for DEFFN and DEFCMD, preferably opt-in | Makes the student surface teachable (M6, OI-030). | Medium. Permission gate question. Applying it to the legacy syntax would turn printed text into executed commands and break DEF_FAMILY. M1 settles the legacy syntax before M6 (see Baseline and proof rules). | Leave as is and document the limit. |
 | E9 | General loop, multi-way branch, early exit, FOR EACH | Completes control flow. Depends on open questions 9 (brief Q4) and 8 (brief Q3). | Medium. Keyword collisions; C3 and C4 apply. | None practical beyond nested IF. |
 | E10 | Array functions and agreed core functions | Finishes AIF-038 M1b-3 and fills library gaps. | Low to medium. Catalog and evaluator parity. | Write helpers in DotScript once E3 exists. |
 | E11 | Module import with load-once | Reusable libraries. | Medium. Path and shadowing rules. | External bundler. |
@@ -446,7 +499,9 @@ None of these may start without the owner's (member.derald) approval. Chartering
 ## Risks
 
 - Rebuilding what exists: reuse the AIF-109 gap list, the build plan, normcheck and the recipe book.
-- Silent behavior change for 781 tracked scripts, plus any untracked local ones.
+- Silent behavior change for the tracked script corpus (781 at the survey HEAD), plus any untracked local ones.
+- An ungraded regression read as green. Ungraded is never green (see Baseline and proof rules).
+- E8 changing legacy DEFCMD/DEFFN behavior. M1 settles that syntax first, opt-in bodies are preferred, and both legacy DEF_FAMILY proofs are kept.
 - Two variable systems and several expression evaluators make parity work larger than it looks.
 - Regression validators live in C++, so every graded case is an engine edit unless an outside runner is accepted.
 - Findings here were not run; the baseline in Phase 0 may correct some.
@@ -463,7 +518,8 @@ build, stated above. Questions that D1-D5 settle are not open.
 Every question below is the owner's to decide. "Brief" means
 `docs/maintenance/lanes/dotscript_language/DOTSCRIPT_LANGUAGE_DESIGN_BRIEF_V1.md`,
 a draft whose sec. 6 recommendations are Claude's. Peer views come from the
-coordinator's review (board.worklog #1845). Neither is a decision. Questions 8
+coordinator's review (board.worklog #1845) and the Codex review (board.worklog
+#1877-#1883). None of these is a decision. Questions 8
 and 9 were appended so that 1-7 keep the numbers used in review.
 
 1. Who designs and who builds (brief Q5, Q6)? For AIF-218 and AIF-219, builds and runs stay maintainer-executed (build plan G4).
@@ -472,7 +528,7 @@ and 9 were appended so that 1-7 keep the numbers used in review.
 4. Which product profile carries DotScript 1.0, and does it get its own version number?
 5. May the AIF-217 conformance tests be graded by an external runner instead of `kRegressionSpecs`? (AIF-218 and AIF-219 proofs are promoted into `kRegressionSpecs` per build plan G2.) Peer view (coordinator review #1845, not a decision): yes, for spec cases only.
 6. Are an LSP and an interactive debugger wanted, given the x64de ruling against a RAD IDE for now?
-7. Should a stopped `--script` run return a nonzero exit code? Peer view (coordinator review #1845, not a decision): yes, with a dev-queue row and a check of callers that rely on exit 0.
+7. Should a stopped `--script` run return a nonzero exit code? Peer view (coordinator review #1845, not a decision): yes, with a dev-queue row and a check of callers that rely on exit 0. Peer view (Codex review #1877-#1883, not a decision): yes, after a caller audit. Both GUI bridges treat exit 0 as success (`tools/gui_preview/gui_cli_bridge.py:146`, `src/gui/core/gui_cli_bridge.cpp:315`), and their callers skip mirroring state on failure (`src/gui/core/session.cpp:2764`, `tools/gui_preview/dottalk_gui_async.py:562`). Test a run that does OPEN and then stops, to check for stale GUI state.
 8. May the designer propose replacing the line-at-a-time executor with a parse-then-run interpreter (brief sec. 6, Q3)? E6 depends on this, because the answer decides what the one execution path is; E9 depends on it too, because control flow interacts with the executor (brief sec. 2 items 5 and 9). The brief recommends yes, priced, as an open decision.
 9. Who names break, continue and the multi-way branch (brief sec. 6, Q4): does the owner rule the names, or does the designer propose and the owner pick? E9 depends on this. EXIT, LOOP and DO are taken (C3), and the M8 ledger calls break/continue naming an owner call. The brief recommends that the designer proposes.
 
@@ -485,3 +541,4 @@ and 9 were appended so that 1-7 keep the numbers used in review.
 | 2026-12-29 | v1.2 | Recorded in the repository as the DotScript 1.0 release program; AIF-217, AIF-218 and AIF-219 claimed. Review-needed. |
 | 2026-12-29 | v1.3 | Coordinator ruling (board.worklog #1830/#1836/#1838), confirmed by the owner: AIF-218 and AIF-219 point at AIF-109 and follow its build plan (M0-M8) and 2026-08-12 rulings; added Relation to AIF-109; the M1 functions spec stays separate under AIF-218; dropped the open question on starting before the paradigm ruling (the build plan settles it) and narrowed the external-runner question to AIF-217; planning stage only, under peer review, no engine source until the owner says to build. |
 | 2026-12-29 | v1.4 | Coordinator peer review (board.worklog #1845/#1852): E4 split into E4a (probe over existing error state, D5/M5) and E4b (wider error recording, separate owner decision); each AIF-218 and AIF-219 slice carries its own M7 docs (proposed); AIF-219's M5 waits on AIF-218 completing M3; brief Q3 and Q4 added as open questions 8 and 9; brief sec. 6 recommendations cited on questions 2 and 3; peer views recorded on questions 5 and 7. No owner decision is made here. |
+| 2026-12-29 | v1.5 | Codex peer review (board.worklog #1877-#1883): added Baseline and proof rules, with interim transcript checks for ERRORSTOP and SCAN_PARITY and ungraded never green; M1 settles legacy DEF syntax before M6, opt-in bodies preferred and both legacy DEF_FAMILY proofs kept (E8 risk); effects graded per entry point with data readback; Codex peer view on question 7; fixed counts in the plan replaced by counts generated at the proof SHA, and the moved counts noted. No owner decision is made here. |
