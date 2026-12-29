@@ -371,6 +371,118 @@
       "class": "ccode-copy",
       "upstream": "ccode:docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg",
       "sha256": "78297c4ca5aa1d2bbba3c019e75be9ab940a5886f68af99a4b35d11e96dcb8fc"
+    },
+    {
+      "path": "public/images/redrawn/help-message-selfdoc-level1-dfd-overview.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/help-message-selfdoc-level1-dfd-part-messages-and-help.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/help-message-selfdoc-level1-dfd-part-metadata-and-validation.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/help-message-selfdoc-level1-dfd-part-provenance-proof-curation.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/help-message-selfdoc-level1-dfd-part-manuals-and-publication.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/help-message-selfdoc-level1-dfd-part-reader-feedback.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/help-message-selfdoc-level2-runtime-dfd-overview.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/help-message-selfdoc-level2-runtime-dfd-part-messages.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/help-message-selfdoc-level2-runtime-dfd-part-help.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/help-message-selfdoc-level2-promotion-dfd-overview.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/help-message-selfdoc-level2-promotion-dfd-part-collect-and-prove.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/help-message-selfdoc-level2-promotion-dfd-part-review-and-publish.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/ai-portal-dfd-overview.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/ai-portal-dfd-part-sources.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/ai-portal-dfd-part-registers.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/ai-portal-dfd-part-feed.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/x64base-dottalkpp-campus-relationship-map-overview.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/x64base-dottalkpp-campus-relationship-map-part-runtime-authority.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/x64base-dottalkpp-campus-relationship-map-part-evidence-and-self-documentation.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/x64base-dottalkpp-campus-relationship-map-part-laboratory-campus-labtalk-consumer-layer.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/x64base-dottalkpp-public-sites-connection-overview.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/x64base-dottalkpp-public-sites-connection-part-x64base-com-publication-lane.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/x64base-dottalkpp-public-sites-connection-part-dottalkpp-com-publication-lane.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/database-ecology-schema-catalog-overview.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/database-ecology-schema-catalog-part-education-and-reference.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/database-ecology-schema-catalog-part-runtime-and-governance.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/database-ecology-schema-catalog-part-documentation-and-language.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/database-ecology-schema-catalog-part-applications-and-fixtures.svg",
+      "class": "site-svg"
     }
   ]
 }

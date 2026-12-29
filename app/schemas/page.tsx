@@ -1,3 +1,4 @@
+import redrawnParts from "@/diagrams/redrawn-parts.json";
 import type { Metadata } from "next";
 import Link from "@/components/StaticLink";
 import { Diagram } from "@/components/Diagram";
@@ -109,6 +110,8 @@ function FamilyCard({ f }: { f: CatalogFamily }) {
   );
 }
 
+
+const catalogParts = redrawnParts["database-ecology-schema-catalog"];
 
 export default function SchemasPage() {
   const catalog = loadSchemaCatalog();
@@ -357,7 +360,16 @@ export default function SchemasPage() {
         </div>
         {/* Restored under the catalog cards (owner 2026-12-19, DDECOLOGY-029:
           * "Put it back on /schemas"); markup as it stood before e9f8816d3. */}
-        <Diagram fit src="/images/redrawn/database-ecology-schema-catalog.svg" alt="Database schema catalog showing MCC, HELP, metadata, identity, AI-BBS, AI Portal, DataDict, documentation, locale, application, and fixture families" />
+        {catalogParts.map((part, i) => (
+          <div key={part.src} className="space-y-2">
+            {i > 0 ? <p className="text-sm font-semibold text-fg">{part.title}</p> : null}
+            <Diagram fit src={part.src} alt={i === 0 ? "Overview of the parts. Database schema catalog showing MCC, HELP, metadata, identity, AI-BBS, AI Portal, DataDict, documentation, locale, application, and fixture families" : part.title} />
+          </div>
+        ))}
+        <p className="text-sm text-muted">
+          A box with a dashed outline belongs to another part.{" "}
+          <a className="text-accent underline" href="/images/redrawn/database-ecology-schema-catalog.svg">The whole drawing in one picture</a>.
+        </p>
         <div className="rounded-lg border border-border bg-bg/30 p-5 text-sm leading-6 text-muted">
           <strong className="text-fg">What is not here:</strong> the identity and access-control
           tables (members, roles, grants, tokens) are never published. LMDB environments, CDX and

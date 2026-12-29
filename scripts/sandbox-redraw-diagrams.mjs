@@ -32,7 +32,7 @@ export const REDRAW = {
   "dottalkpp-com-site-architecture": ["dottalkpp_com_site_architecture_v1.mmd", 3],
   "dottalk-runtime-promotion-path": ["dottalk_runtime_promotion_path_v2.mmd", 3],
   "security-doors": ["security_doors_v1.mmd", 3, { dir: "RIGHT", layering: "NETWORK_SIMPLEX" }],
-  "bbs-message-parts-path": ["bbs_message_parts_path_v1.mmd", 3],
+  "bbs-message-parts-path": ["bbs_message_parts_path_v1.mmd", 3, { elk: { "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES", "elk.layered.crossingMinimization.forceNodeModelOrder": "true" } }],
 };
 
 // ---- read the Mermaid flowchart ---------------------------------------------
@@ -168,10 +168,12 @@ const LOOK = {
   round: { fill: "#eef2fb", stroke: "#4a5f8a" },
   store: { fill: "#fff4dc", stroke: "#8a6a1f" },
   gate: { fill: "#fde8e4", stroke: "#b4472f" },
+  other: { fill: "#ffffff", stroke: "#7b8894", dash: "5 4" },
+  part: { fill: "#e3ecfa", stroke: "#3d5a99" },
 };
 
 export async function draw(name, file, perRow = 4, opt = {}, write = true) {
-  const g = parse(readFileSync(join(root, "diagrams/sources", file), "utf8"));
+  const g = opt.graph ?? parse(readFileSync(join(root, "diagrams/sources", file), "utf8"));
   if (g.unread.length) console.warn(`${name}: ${g.unread.length} line(s) not read:\n  ${g.unread.join("\n  ")}`);
   const wrapAt = opt.wrapAt ?? 22;
   const elkNode = (n) => {
@@ -183,8 +185,8 @@ export async function draw(name, file, perRow = 4, opt = {}, write = true) {
   const kids = (parent) => [
     ...[...g.groups.values()].filter((x) => x.parent === parent).map((x) => ({
       id: x.id,
-      // The title is drawn by us in the top padding; the group is kept at least as wide as its title.
-      layoutOptions: { "elk.padding": "[top=34,left=14,bottom=14,right=14]", "elk.nodeSize.constraints": "MINIMUM_SIZE", "elk.nodeSize.minimum": `(${textW([x.label], CW + 0.6) + 28},40)` },
+      // The title is drawn by us in the top padding, wrapped so that a narrow group still shows all of it.
+      layoutOptions: { "elk.padding": `[top=${16 + LH * wrap(x.label, 28).length},left=14,bottom=14,right=14]` },
       children: kids(x.id),
     })),
     ...[...g.nodes.values()].filter((n) => (n.group ?? null) === parent).map(elkNode),
@@ -263,8 +265,7 @@ export async function draw(name, file, perRow = 4, opt = {}, write = true) {
       if (g.groups.has(c.id)) {
         body += `<rect x="${x}" y="${y}" width="${c.width}" height="${c.height}" rx="8" fill="#f6f8fa" stroke="#9aa7b2" stroke-dasharray="6 4"/>`;
         const title = g.groups.get(c.id).label;
-        // Drawn last, on a patch of the group's own colour, so a line entering the group passes behind the title.
-        if (title) titles += `<rect x="${x + 8}" y="${y + 8}" width="${textW([title], CW + 0.6) + 10}" height="24" fill="#f6f8fa"/><text class="g" x="${x + 12}" y="${y + 20}" dominant-baseline="central">${esc(title)}</text>`;
+        wrap(g.groups.get(c.id).label, 28).forEach((t, i) => { titles += `<text class="g" x="${x + 12}" y="${y + 18 + i * LH}" dominant-baseline="central">${esc(t)}</text>`; });
         place(c, x, y);
       }
     }
@@ -320,9 +321,9 @@ export async function draw(name, file, perRow = 4, opt = {}, write = true) {
       const { x, y } = abs.get(c.id), w = c.width, h = c.height, k = LOOK[n.shape] ?? LOOK.box;
       if (n.shape === "gate") boxes += `<path d="M${x + 12} ${y}H${x + w - 12}L${x + w} ${y + h / 2}L${x + w - 12} ${y + h}H${x + 12}L${x} ${y + h / 2}Z" fill="${k.fill}" stroke="${k.stroke}" stroke-width="1.5"/>`;
       else if (n.shape === "store") boxes += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${k.fill}" stroke="${k.stroke}"/><path d="M${x + 6} ${y}V${y + h}M${x + w - 6} ${y}V${y + h}" stroke="${k.stroke}"/>`;
-      else boxes += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${n.shape === "round" ? h / 2 > 16 ? 16 : h / 2 : 4}" fill="${k.fill}" stroke="${k.stroke}"/>`;
+      else boxes += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${n.shape === "round" ? h / 2 > 16 ? 16 : h / 2 : 4}" fill="${k.fill}" stroke="${k.stroke}"${k.dash ? ` stroke-dasharray="${k.dash}"` : ""}${n.shape === "part" ? ' stroke-width="1.6"' : ""}/>`;
       const y0 = y + h / 2 - ((n.lines.length - 1) * LH) / 2;
-      n.lines.forEach((t, i) => { boxes += `<text x="${x + w / 2}" y="${y0 + i * LH}" text-anchor="middle" dominant-baseline="central">${esc(t)}</text>`; });
+      n.lines.forEach((t, i) => { boxes += `<text${n.shape === "part" && i === 0 ? ' font-weight="600"' : ""} x="${x + w / 2}" y="${y0 + i * LH}" text-anchor="middle" dominant-baseline="central">${esc(t)}</text>`; });
     }
   };
   walk(out);
@@ -331,7 +332,7 @@ export async function draw(name, file, perRow = 4, opt = {}, write = true) {
     `<svg xmlns="http://www.w3.org/2000/svg" class="site-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img">` +
     `<style>text{font-family:"Segoe UI",Inter,Arial,sans-serif;font-size:${F}px;fill:#172334}.e{font-size:${FE}px;fill:#33424f}.g{font-size:${F}px;font-weight:600;fill:#52616c}.l{fill:none;stroke:#52616c;stroke-width:1.3}.dot{stroke-dasharray:5 4}</style>` +
     `<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#52616c"/></marker></defs>` +
-    `<rect width="${W}" height="${H}" fill="#ffffff"/>` + body + lines + boxes + titles + labels + `</svg>\n`;
+    `<rect width="${W}" height="${H}" fill="#ffffff"/>` + body + titles + lines + boxes + labels + `</svg>\n`;
   const rel = `public/images/redrawn/${name}.svg`;
   if (!write) return { rel, W, H };
   mkdirSync(join(root, "public/images/redrawn"), { recursive: true });
@@ -340,13 +341,127 @@ export async function draw(name, file, perRow = 4, opt = {}, write = true) {
   return { rel, W, H };
 }
 
+// ---- an overview plus one drawing per part -----------------------------------
+// A drawing with too many boxes and lines to read at page width is shown as an
+// overview (one box per part, one line wherever any line runs between two
+// parts) and one drawing per part. In a part, a box that belongs to another
+// part is drawn with a dashed outline. Nothing is added: every box, line and
+// label comes from the source. Only the part titles are written here.
+//
+// name: [source file, parts]; parts is "groups" (the source's own subgraphs)
+// or a list of [slug, title, [box ids]].
+export const SPLIT = {
+  "help-message-selfdoc-level1-dfd": ["help_message_selfdoc_level1_dfd_v1.mmd", [
+    ["messages-and-help", "P1 to P3: define behavior, build messages, assemble HELP", ["developer", "user", "p1", "p2", "p3", "d1", "d2", "d3", "d4", "g1"]],
+    ["metadata-and-validation", "P4 and P5: collect metadata, validate identity and drift", ["reviewer", "p4", "p5", "d5", "d6", "g2", "g3"]],
+    ["provenance-proof-curation", "P6 to P8: preserve provenance, capture proof, curate", ["assistant", "p6", "p7", "p8", "d7", "d8", "d9"]],
+    ["manuals-and-publication", "P9 and P10: package manuals, promote and publish", ["p9", "p10", "d10", "d11", "d12", "g4", "g5"]],
+    ["reader-feedback", "P11: reader feedback", ["reader", "p11", "d13"]],
+  ]],
+  "help-message-selfdoc-level2-runtime-dfd": ["help_message_selfdoc_level2_runtime_dfd_v1.mmd", [
+    ["messages", "P2: messages, from source to the runtime user", ["maintainer", "translator", "p21", "p22", "p23", "p24", "p25", "p26", "p27", "d21", "d22", "d23", "d24", "d25", "d26", "resetGate"]],
+    ["help", "P3: HELP DATA, routing and the identity check", ["runtimeUser", "p31", "p32", "p33", "p34", "p35", "d31", "d32", "d33", "d34", "validationGate"]],
+  ]],
+  "help-message-selfdoc-level2-promotion-dfd": ["help_message_selfdoc_level2_promotion_dfd_v1.mmd", [
+    ["collect-and-prove", "P4.1 to P4.5: collect, classify, preserve, prove, crosswalk", ["developer", "ai", "p41", "p42", "p43", "p44", "p45", "d41", "d42", "d43", "d44", "d45", "nonmutation", "evidenceGate"]],
+    ["review-and-publish", "P4.6 to P4.10: review, manualgen, promote, publish, feedback", ["reviewer", "educator", "reader", "p46", "p47", "p48", "p49", "p50", "d46", "d47", "d48", "d49", "d50", "reviewGate", "publicGate", "reverseGate"]],
+  ]],
+  "ai-portal-dfd": ["ai_portal_dfd_v1.mmd", [
+    ["sources", "Sources: contracts, HELP, metadata and the manual", ["SRC", "HELP", "META", "MAN"]],
+    ["registers", "Registers into the Portal tables", ["EXT", "AIF", "RR", "RUN", "TASK", "PROOF", "ID", "BBS", "IDMODEL", "TRACK"]],
+    ["feed", "Feed, status and what readers see", ["FEED", "STATUS", "LOCAL", "SITE", "PUBLIC"]],
+  ]],
+  "x64base-dottalkpp-campus-relationship-map": ["x64base_dottalkpp_campus_relationship_map_v1.mmd", "groups"],
+  "x64base-dottalkpp-public-sites-connection": ["x64base_dottalkpp_public_sites_connection_v1.mmd", "groups"],
+  "database-ecology-schema-catalog": ["database_ecology_schema_catalog_v1.mmd", "groups"],
+};
+const slugOf = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+export async function drawSplit(name, file, parts) {
+  const g = parse(readFileSync(join(root, "diagrams/sources", file), "utf8"));
+  if (parts === "groups") {
+    parts = [...g.groups.values()].filter((x) => !x.parent).map((x) => [slugOf(x.label), x.label, [...g.nodes.values()].filter((n) => n.group === x.id).map((n) => n.id)]);
+  }
+  const partOf = new Map();
+  for (const [slug, , ids] of parts) for (const id of ids) {
+    if (!g.nodes.has(id)) throw new Error(`${name}: part ${slug} names a box that is not in the source: ${id}`);
+    if (partOf.has(id)) throw new Error(`${name}: ${id} is in two parts`);
+    partOf.set(id, slug);
+  }
+  // an edge that ends at a group ends at that group's part
+  const groupPart = new Map();
+  for (const [slug, title] of parts) for (const x of g.groups.values()) if (x.label === title) groupPart.set(x.id, slug);
+  const where = (id) => partOf.get(id) ?? groupPart.get(id) ?? null;
+  const out = [];
+
+  // The overview.
+  const on = new Map();
+  // In the order the source declares its boxes: a part takes the place of its first box.
+  const byslug = new Map(parts.map((x) => [x[0], x]));
+  for (const n of g.nodes.values()) {
+    const slug = partOf.get(n.id);
+    if (!slug) on.set(n.id, { ...n, group: null });
+    else if (!on.has(`part:${slug}`)) on.set(`part:${slug}`, { id: `part:${slug}`, label: `${byslug.get(slug)[1]}\n${byslug.get(slug)[2].length} boxes`, shape: "part", group: null });
+  }
+  const seen = new Set(), oe = [];
+  for (const e of g.edges) {
+    const a = where(e.from) ? `part:${where(e.from)}` : e.from, b = where(e.to) ? `part:${where(e.to)}` : e.to;
+    if (a === b || !on.has(a) || !on.has(b)) continue;
+    const loose = !where(e.from) || !where(e.to);
+    const key = `${a}>${b}>${loose ? e.label : ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    oe.push({ from: a, to: b, label: loose ? e.label : "", dotted: loose && e.dotted });
+  }
+  // The overview keeps the order the source declares, so the first part is at the top.
+  out.push({ title: "Overview", ...(await draw(`${name}-overview`, file, 3, { graph: { nodes: on, edges: oe, groups: new Map(), unread: [] }, wrapAt: 26, elk: { "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES", "elk.layered.cycleBreaking.strategy": "MODEL_ORDER", "elk.layered.layering.strategy": "NETWORK_SIMPLEX" } })) });
+
+  // One drawing per part.
+  for (const [slug, title, ids] of parts) {
+    const inside = new Set(ids);
+    const pn = new Map(), pe = [];
+    for (const id of ids) pn.set(id, { ...g.nodes.get(id), group: null });
+    for (const e of g.edges) {
+      const a = inside.has(e.from), b = inside.has(e.to);
+      if (!a && !b) continue;
+      for (const id of [e.from, e.to]) {
+        if (pn.has(id)) continue;
+        if (g.nodes.has(id)) pn.set(id, { ...g.nodes.get(id), shape: "other", group: null });
+        else if (g.groups.has(id)) pn.set(id, { id, label: g.groups.get(id).label, shape: "other", group: null });
+      }
+      if (pn.has(e.from) && pn.has(e.to)) pe.push({ ...e });
+    }
+    // Try a few layouts and keep the one that best fits the page (916 px keeps the
+    // smallest label at 11 px in the column; 1,400 px is the tallest a page shows).
+    const graph = () => ({ nodes: new Map([...pn].map(([k, v]) => [k, { ...v }])), edges: pe.map((e) => ({ ...e })), groups: new Map(), unread: [] });
+    let best = null;
+    for (const wrapAt of [22, 18, 15]) for (const layering of ["COFFMAN_GRAHAM", "NETWORK_SIMPLEX", "LONGEST_PATH"]) for (const dir of ["DOWN", "RIGHT"]) {
+      const opt = { wrapAt, edgeWrap: wrapAt < 20 ? 15 : 20, layering, dir, maxW: 916 };
+      const r = await draw(`${name}-part-${slug}`, file, 3, { ...opt, graph: graph() }, false);
+      const score = Math.max(r.W / 916, r.H / 1400, 1) * 1000 + (r.W * r.H) / 1e5 + (22 - wrapAt) * 3;
+      if (!best || score < best.score) best = { score, opt };
+    }
+    out.push({ title, ...(await draw(`${name}-part-${slug}`, file, 3, { ...best.opt, graph: graph() })) });
+  }
+  return out;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const only = process.argv[2];
   const written = [];
+  const index = {};
   for (const [name, [file, perRow, opt]] of Object.entries(REDRAW)) {
     if (only && only !== name) continue;
     written.push((await draw(name, file, perRow, opt)).rel);
   }
+  for (const [name, [file, parts]] of Object.entries(SPLIT)) {
+    if (only && only !== name) continue;
+    const set = await drawSplit(name, file, parts);
+    for (const r of set) written.push(r.rel);
+    index[name] = set.map((r) => ({ title: r.title, src: r.rel.replace(/^public/, ""), width: r.W, height: r.H }));
+  }
+  // The list of overviews and parts, for pages that show them.
+  if (!only) writeFileSync(join(root, "diagrams/redrawn-parts.json"), JSON.stringify(index, null, 2) + "\n");
   const regPath = join(root, "diagrams/image-sources.json");
   try {
     const reg = JSON.parse(readFileSync(regPath, "utf8"));

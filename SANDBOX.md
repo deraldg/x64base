@@ -129,3 +129,11 @@ in the viewer. `node scripts/sandbox-redraw-diagrams.mjs` redraws ten Mermaid dr
 `.mmd` sources into `public/images/redrawn/` (upright, 14 px labels, lines routed around boxes). The
 Mermaid originals stay in place and their provenance is unchanged; the pages point at the redrawn
 files. Four dense drawings were tried and left as Mermaid (named in the script).
+
+### Overview plus parts
+
+Six drawings have too many boxes and lines to read at page width however they are laid out. The same
+program (`SPLIT` in `scripts/sandbox-redraw-diagrams.mjs`) draws each as an overview and one drawing
+per part, from the same source; a box that belongs to another part has a dashed outline. Only the
+part titles are written by hand. `diagrams/redrawn-parts.json` lists the files. The whole drawing
+stays behind a link on each page.
