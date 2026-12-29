@@ -94,7 +94,7 @@ function FamilyCard({ f }: { f: CatalogFamily }) {
     >
       <div className="flex items-start justify-between gap-3">
         <h4 className="font-semibold text-fg">{f.name}</h4>
-        <span className="whitespace-nowrap rounded-full border border-border px-2 py-1 font-mono text-[10px] text-brand">
+        <span className="whitespace-nowrap rounded-full border border-border px-2 py-1 font-mono text-xs text-brand">
           {tables} tables{f.measured.views ? ` + ${f.measured.views} views` : ""}
           {typeof f.measured.rows === "number" ? `, ${fmt(f.measured.rows)} rows` : ""}
         </span>

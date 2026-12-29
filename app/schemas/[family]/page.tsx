@@ -60,7 +60,7 @@ function TableCard({ t, anchor = tableAnchor }: { t: CatalogTable; anchor?: (nam
           {t.name}
           {t.kind === "view" ? <span className="ml-2 text-xs font-normal text-orange">view</span> : null}
         </h3>
-        <span className="whitespace-nowrap rounded-full border border-border px-2 py-1 font-mono text-[10px] text-brand">
+        <span className="whitespace-nowrap rounded-full border border-border px-2 py-1 font-mono text-xs text-brand">
           {t.fields.length} fields
           {typeof t.rows === "number" ? `, ${fmt(t.rows)} rows` : ""}
         </span>

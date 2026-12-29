@@ -483,6 +483,10 @@
     {
       "path": "public/images/redrawn/database-ecology-schema-catalog-part-applications-and-fixtures.svg",
       "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/ai-portal-pfd.svg",
+      "class": "site-svg"
     }
   ]
 }

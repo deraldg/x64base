@@ -31,6 +31,8 @@ export const REDRAW = {
   "x64base-com-site-architecture": ["x64base_com_site_architecture_v1.mmd", 3],
   "dottalkpp-com-site-architecture": ["dottalkpp_com_site_architecture_v1.mmd", 3],
   "dottalk-runtime-promotion-path": ["dottalk_runtime_promotion_path_v2.mmd", 3],
+  // One long chain: wrapped into columns so it is not one screen wide and five tall.
+  "ai-portal-pfd": ["ai_portal_pfd_v1.mmd", 3, { folds: 0, layering: "LONGEST_PATH", elk: { "elk.layered.wrapping.strategy": "MULTI_EDGE", "elk.aspectRatio": "0.5", "elk.layered.wrapping.additionalEdgeSpacing": "12" } }],
   "security-doors": ["security_doors_v1.mmd", 3, { dir: "RIGHT", layering: "NETWORK_SIMPLEX" }],
   "bbs-message-parts-path": ["bbs_message_parts_path_v1.mmd", 3, { elk: { "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES", "elk.layered.crossingMinimization.forceNodeModelOrder": "true" } }],
 };

@@ -89,7 +89,7 @@ export function SiteSidebar({ doors }: { doors: MapDoor[] }) {
                             )}
                           >
                             <span>{s.label}</span>
-                            <span className="font-mono text-[10px] font-normal text-muted">{s.pages.length}</span>
+                            <span className="font-mono text-xs font-normal text-muted">{s.pages.length}</span>
                           </button>
                         ) : null}
                         {shelfOpen ? (
