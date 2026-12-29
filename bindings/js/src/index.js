@@ -6,5 +6,5 @@
 // lane: AIF-201
 // owner: member.derald
 // status: experimental
-export { connect, Client } from './client.js';
+export { connect, Client, TooLarge } from './client.js';
 export { JdbcType, MetaKind, ProtocolError, ServerError } from './frames.js';

@@ -78,6 +78,59 @@ Then in `dottalkpp/data/sqld.json`, beside `"limits"`, and restart the SQL serve
 The launcher finds the token file by itself. By hand, set `UIDEF_WEB_SQL_MEMBER` and
 `UIDEF_WEB_SQL_TOKEN_FILE` as well. Without them there is no SQL link, and `/sql` says why.
 
+## SQL for programs
+
+`POST /api/sql` takes a `SELECT` from a program on this computer and answers in JSON. The
+program sends its own member and token as Basic authentication, so it reads what that
+member may read, within that member's `member_limits`. It is read-only for everybody.
+
+    # PowerShell
+    $member = 'member.ai.sqlpage'
+    $token = (Get-Content "$env:LOCALAPPDATA\x64base\bbs\tokens\$member.token" -TotalCount 1).Trim()
+    $login = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("${member}:$token"))
+    $body = @{ sql = 'SELECT Item_ID, SKU FROM CASCADE_Items'; maxRows = 5 } | ConvertTo-Json
+    $answer = Invoke-RestMethod http://127.0.0.1:3020/api/sql -Method Post -ContentType application/json -Headers @{ Authorization = "Basic $login" } -Body $body
+    $answer.rows | ForEach-Object { $_ -join '  ' }
+
+    # Python
+    import base64, json, urllib.request
+    from decimal import Decimal
+    login = base64.b64encode(f'{member}:{token}'.encode()).decode()
+    request = urllib.request.Request('http://127.0.0.1:3020/api/sql',
+        json.dumps({'sql': 'SELECT Item_ID, SKU FROM CASCADE_Items', 'maxRows': 5}).encode(),
+        {'Content-Type': 'application/json', 'Authorization': 'Basic ' + login})
+    with urllib.request.urlopen(request) as response:
+        answer = json.load(response, parse_float=Decimal)
+
+The answer: `{"columns": [{"name", "type", "length", "decimals"}], "rows": [[...]], "more": false, "ms": 3}`.
+
+| Send | |
+| --- | --- |
+| `sql` | one `SELECT` |
+| `maxRows` | 1 to 10,000; 1,000 when left out. An answer is at most 32 MB |
+| `numbers` | `"number"` (default) or `"text"` |
+
+- **Values.** NULL, and a blank date, number or logical, is `null`. A date is
+  `"2026-12-29"`, a date with time is UTC, binary is base64. A number has all its digits.
+  JavaScript, and any program that reads JSON numbers as floating point, loses digits past
+  about 15: ask for `"numbers": "text"` there, which writes BIGINT and DECIMAL as strings.
+- **A long list, in parts.** When `more` is true, ask again for the keys after the last one:
+  `SELECT ... WHERE Item_ID > 1000 ORDER BY Item_ID`.
+- **Refusals** are `{"error", "state"}`; go by the HTTP status and the SQLSTATE, not the text.
+  400 is the question (`42S02` no such table, `25006` a write, `57014` too long, `53200` or
+  `54000` too big), 401 the login, 429 or 503 try again, after `Retry-After` when it is there.
+- **How often.** Each question logs in by itself, so a revoked token counts at once. That
+  is about 0.1 s a question (Linux): ask for many rows, not many times. One member runs two
+  at once, all programs together four.
+- **Wrong tokens.** After three refused logins in a minute, new ones wait. The SQL server
+  would otherwise turn away this whole computer, and the page and the desktop app with it.
+- A web page can't use it: a request a browser sends for a web site is refused. A public
+  page (below) does not have the address.
+
+Give each program a member of its own, as for the SQL page above, **and an entry in
+`member_limits`**. Without one it has the server's own limits: 300 seconds, and no limit
+on memory.
+
 ## For strangers
 
 `UIDEF_WEB_PUBLIC=https://<name>` gives the page one public address. It still listens on
@@ -99,7 +152,7 @@ Editing, forms that show one record in boxes (the FoxPro form), a list with a Fi
 its own, and more than 5,000 rows. On the SQL page: saved queries, charts, export, `WITH`,
 and a comment before `SELECT` (the server refuses the last two).
 
-Tests: `node --test`; what they share is in `testing/`. With `SQLD_TEST_HOST` and `X64BASE_SQLD` naming those two built
+Tests: `node --test` (`api.test.js` is SQL for programs); what they share is in `testing/`. With `SQLD_TEST_HOST` and `X64BASE_SQLD` naming those two built
 programs, it also starts a server and the built page reads every Cascade screen
 and table, and runs, refuses, stops and limits queries on the SQL page.
 On Windows: `tools/checks/pr/Check-WEBPAGE-Windows.ps1`.

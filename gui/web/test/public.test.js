@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LIMITS, PUBLIC, Pace, Room, readPublic, visitorOf } from '../lib/public.js';
-import { ask, get, startPage, until } from '../testing/page.js';
+import { ask, get, program, startPage, until } from '../testing/page.js';
 
 test('without an address nothing is limited', () => {
   assert.equal(PUBLIC, null);
@@ -77,6 +77,8 @@ test('the built page as a public one', { timeout: 120_000, skip: startPage.skip 
   for (const origin of ['http://try.example.org', 'https://example.org', `http://127.0.0.1:${port}`]) assert.equal((await query('SELECT 1', '1.1.1.1', { origin })).status, 403, origin);
   assert.equal((await query('x'.repeat(4001), '1.1.1.1')).status, 413);
   assert.equal((await query('SELECT 1', '1.1.1.1', { 'content-length': null, 'transfer-encoding': 'chunked' })).status, 413, 'a body of unknown length');
+
+  assert.equal((await program(port, 'member.ai.x:y', { sql: 'SELECT 1' }, { headers: at('1.1.1.1') })).status, 404, 'no address for programs');
 
   // 5,000 rows is not a step here, and what goes wrong names no file, port or login.
   const levels = (n) => Array.from({ length: n }, (_, i) => `CASCADE_Stock_Levels t${i}`).join(', ');

@@ -15,6 +15,8 @@
 // can hold it to its own limits (sqld.json member_limits):
 //   UIDEF_WEB_SQL_MEMBER      who logs in; give it data.sql.read only
 //   UIDEF_WEB_SQL_TOKEN_FILE  the file holding that member's token
+// A program that asks /api/sql (lib/api.js) sends its own login, and gets a connection of
+// its own from openAs().
 // A token stays in this process: it is read here, sent to the SQL server, and is
 // in no answer, log line or error this module makes.
 //
@@ -41,19 +43,28 @@ export const hasSqlLogin = () => LOGIN.sql.every((name) => process.env[name]);
 /** A sentence for the person at the browser. Everything else is a defect and is thrown as it is. */
 export class CannotRead extends Error {}
 
-async function open(who) {
+/** Where the SQL server is and which database: { host, port, database }. */
+function server() {
   const [, host, port, database] = /^([^:/]+):(\d+)\/(.+)$/.exec(process.env.UIDEF_SERVER ?? '') ?? [];
   if (!database) throw new CannotRead('UIDEF_SERVER must be set to host:port/database, for example 127.0.0.1:8766/cascade.');
+  return { host, port: Number(port), database };
+}
+
+/** A read-only connection for this member. The server's refusal or the socket's error is thrown as it is. */
+export const openAs = (member, token, name, more = {}) => connect({
+  ...server(), member, token, clientName: 'x64base-web',
+  options: { read_only: '1', blank_as_null: '1', application_name: name }, ...more,
+});
+
+async function open(who) {
+  const { host, port, database } = server();
   const [member, file] = LOGIN[who].map((name) => process.env[name]);
   if (!member || !file) throw new CannotRead(`${LOGIN[who].join(' and ')} must both be set.`);
   let token;
   try { token = (await readFile(file, 'utf8')).split('\n', 1)[0].trim(); } catch { token = ''; }
   if (!token) throw new CannotRead(`The token file for ${member} is missing or empty: ${file}`);
   try {
-    return await connect({
-      host, port: Number(port), database, member, token, clientName: 'x64base-web',
-      options: { read_only: '1', blank_as_null: '1', application_name: who === 'sql' ? 'x64base-web-sql' : 'x64base-web' },
-    });
+    return await openAs(member, token, who === 'sql' ? 'x64base-web-sql' : 'x64base-web');
   } catch (e) {
     if (e.code === 'ECONNREFUSED') throw new CannotRead(`The SQL server is not running at ${host}:${port}. Start it with start_sqld.ps1, then reload this page.`);
     if (e instanceof ServerError) throw new CannotRead(`The SQL server at ${host}:${port} refused ${member} for the database ${database}: ${e.message}`);

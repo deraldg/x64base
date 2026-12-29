@@ -23,6 +23,12 @@ import { FrameSplitter, JdbcType, LONG, MAJOR, ProtocolError, ServerError, decod
 const VERSION = '0.1.0';
 const CANCEL_AGAIN_MS = 500;
 
+/** An answer longer than the caller's maxBytes. */
+export class TooLarge extends Error {
+  constructor(most) { super(`The answer is longer than ${most} bytes`); this.name = 'TooLarge'; }
+}
+const take = (room, bytes) => { if (room && (room.left -= bytes) < 0) throw new TooLarge(room.most); };
+
 const stopped = () => new ServerError({ state: '57014', message: 'canceling statement due to user request', detail: '' });
 
 /**
@@ -71,19 +77,20 @@ export class Client {
   /**
    * One SELECT. With maxRows, at most that many rows are read and `more` says whether
    * the server had others. Aborting `signal` stops it: the query rejects with
-   * ServerError 57014 and the connection stays usable.
+   * ServerError 57014 and the connection stays usable. With maxBytes, a longer answer
+   * rejects with TooLarge and ends the connection.
    * @returns {Promise<{columns: object[], rows: any[][], notices: object[], more: boolean, affected: bigint, commandTag: string}>}
    */
-  query(sql, { maxRows = 0, signal } = {}) {
+  query(sql, { maxRows = 0, maxBytes = Infinity, signal } = {}) {
     return this.#inTurn(() => this.#stoppable(signal, async () => {
-      const id = this.#nextStmt++;
-      const result = await this.#ask(encode.query(id, sql, Math.min(maxRows, 5000)));
+      const id = this.#nextStmt++, room = { most: maxBytes, left: maxBytes };
+      const result = await this.#ask(encode.query(id, sql, Math.min(maxRows, 5000)), null, room);
       while (result.more && (!maxRows || result.rows.length < maxRows)) {
         if (signal?.aborted) {
           await this.#ask(encode.close(id));
           throw stopped();
         }
-        const next = await this.#ask(encode.fetch(id, maxRows && Math.min(maxRows - result.rows.length, 5000)), result.columns);
+        const next = await this.#ask(encode.fetch(id, maxRows && Math.min(maxRows - result.rows.length, 5000)), result.columns, room);
         for (const row of next.rows) result.rows.push(row);
         result.notices.push(...next.notices);
         result.more = next.more;
@@ -221,8 +228,8 @@ export class Client {
   }
 
   // Sends one request and gathers its answer up to READY (section 6). `columns` are
-  // those of the statement a FETCH continues.
-  async #ask(request, columns = null) {
+  // those of the statement a FETCH continues, `room` the bytes its rows may still take.
+  async #ask(request, columns = null, room = null) {
     this.#send(request);
     const result = { columns: columns ?? [], rows: [], notices: [], more: false, affected: 0n, commandTag: '' };
     let error = null;
@@ -232,8 +239,9 @@ export class Client {
       switch (f.type) {
         case 'd': columns = result.columns = m.columns; break;
         case 'r':
+          take(room, f.payload.length);
           for (const row of m.rows) result.rows.push(row);
-          if (m.rows.length) await this.#longValues(m.rows.at(-1), columns);
+          if (m.rows.length) await this.#longValues(m.rows.at(-1), columns, room);
           break;
         case 'n': result.notices.push(m); break;
         case 'c': result.more = m.more; result.affected = m.rowsSent; result.commandTag = m.commandTag; break;
@@ -250,13 +258,14 @@ export class Client {
     }
   }
 
-  async #longValues(row, columns) {
+  async #longValues(row, columns, room) {
     for (let i = 0; i < row.length; ++i) {
       if (row[i] !== LONG) continue;
       const pieces = [];
       for (;;) {
         const chunk = await this.#expect('l');
         if (chunk.column !== i) throw new ProtocolError(`The server sent a piece of column ${chunk.column} where column ${i} belongs`);
+        take(room, chunk.data.length);
         pieces.push(chunk.data);
         if (chunk.last) break;
       }
