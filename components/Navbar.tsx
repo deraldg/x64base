@@ -53,7 +53,7 @@ export function Navbar() {
   const moreHasActive = more.some((i) => i.active);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-bg/60 backdrop-blur">
+    <header className="sticky top-0 z-50 border-b border-border bg-bg/95 backdrop-blur">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3">
         <Link href="/" className="flex items-center gap-2">
           <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-card/70">

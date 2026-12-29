@@ -239,6 +239,46 @@
       "sha256": "8ef926d97544d20eb1a2ca39133c00f80c9c0be127545a5d6201a5f78491118f"
     },
     {
+      "path": "public/images/redrawn/bbs-message-parts-path.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/cascade-dual-carrier-schema.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/database-ecology-schema-catalog.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/dottalk-runtime-promotion-path.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/dottalkpp-com-site-architecture.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/help-message-selfdoc-level1-dfd.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/help-message-selfdoc-level2-runtime-dfd.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/security-doors.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/selfdoc-full-stack-docpush-dfd.svg",
+      "class": "site-svg"
+    },
+    {
+      "path": "public/images/redrawn/x64base-com-site-architecture.svg",
+      "class": "site-svg"
+    },
+    {
       "path": "public/images/schemas/modules/cascade-module-finance.svg",
       "class": "site-svg"
     },

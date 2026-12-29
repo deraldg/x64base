@@ -120,3 +120,12 @@ opens `components/DiagramViewer.tsx` (mounted once in `app/layout.tsx`), where i
 zoomed and read. A diagram whose labels are under 11 px in the column says "Overview" under it.
 Thirty of 63 diagram files are in that state; the lasting fix for those is a redraw, as was done
 for the schema modules.
+
+## Redrawn diagrams
+
+Derald, 2026-12-28: "modest but readable if possible , and expandable". A diagram is shown no wider
+than the column and no taller than 1,400 px, readable at that size where it can be, and always opens
+in the viewer. `node scripts/sandbox-redraw-diagrams.mjs` redraws ten Mermaid drawings from their own
+`.mmd` sources into `public/images/redrawn/` (upright, 14 px labels, lines routed around boxes). The
+Mermaid originals stay in place and their provenance is unchanged; the pages point at the redrawn
+files. Four dense drawings were tried and left as Mermaid (named in the script).

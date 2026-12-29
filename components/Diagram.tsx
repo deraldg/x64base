@@ -1,4 +1,4 @@
-import { measure } from "@/lib/diagram-frame";
+import { MAX_HEIGHT, measure } from "@/lib/diagram-frame";
 
 /**
  * SANDBOX. A diagram on a page that is not written in MDX (the schema pages).
@@ -13,7 +13,7 @@ export function Diagram({ src, alt, breakout = false, fit = false }: { src: stri
   // fit: a door picture is shown whole in the column, never scrolled or cut off.
   const min = fit ? undefined : d ? Math.min(d.minWidth, d.width) : undefined;
   // Shown close to the smallest size at which the labels still read, never blown up.
-  const max = d ? Math.ceil(fit ? d.width : Math.min(d.width, d.minWidth * 1.08)) : undefined;
+  const max = d ? Math.ceil(Math.min(fit ? d.width : Math.min(d.width, d.minWidth * 1.08), (MAX_HEIGHT * d.width) / d.height)) : undefined;
   // A drawing too wide for the page column may use the whole window instead.
   const wide = breakout && !!d && (min ?? 0) > 1100;
   const frame = wide
@@ -40,7 +40,7 @@ export function Diagram({ src, alt, breakout = false, fit = false }: { src: stri
       />
       {fit ? (
         <span className="diagram-hint">
-          {d && d.minWidth > 832 ? "Overview. Click to open it large and read it." : "Click to open large."}
+          {d && d.shownAt < 11 ? "Overview. Click to open it large and read it." : "Click to open large."}
         </span>
       ) : null}
     </a>

@@ -23,6 +23,8 @@ import path from "node:path";
 export const MIN_LABEL = 11;
 /** Widest a picture can be in the documentation text column, in px. */
 export const COLUMN = 832;
+/** A diagram is never shown taller than this in a page; the viewer shows it full size. */
+export const MAX_HEIGHT = 1400;
 
 export type DiagramSize = { src: string; width: number; height: number; label: number; shownAt: number; minWidth: number };
 
@@ -48,7 +50,8 @@ export function measure(src: string): DiagramSize | null {
       }
       const repeated = [...counts].filter(([, c]) => c >= 2).map(([n]) => n);
       const label = repeated.length ? Math.min(...repeated) : 16;
-      const fit = Math.min(COLUMN, width);
+      // Modest in the page: no wider than the column and no taller than MAX_HEIGHT.
+      const fit = Math.min(COLUMN, width, (MAX_HEIGHT * width) / height);
       const minWidth = Math.min(width, Math.ceil((width * MIN_LABEL) / label));
       out = { src, width, height, label, shownAt: (label * fit) / width, minWidth };
     }
@@ -65,7 +68,7 @@ export function frameDiagrams(html: string): string {
     const small = d.shownAt < MIN_LABEL;
     return (
       `<span class="diagram-frame" data-diagram="${src}" data-diagram-width="${Math.ceil(d.width)}" title="Open large to read, drag and zoom">` +
-      `<img${pre}src="${src}"${post} style="max-width:${Math.ceil(d.width)}px">` +
+      `<img${pre}src="${src}"${post} style="max-width:${Math.ceil(Math.min(d.width, (MAX_HEIGHT * d.width) / d.height))}px">` +
       `<span class="diagram-hint">${small ? "Overview. Click to open it large and read it." : "Click to open large."}</span>` +
       `</span>`
     );

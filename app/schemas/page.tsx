@@ -219,7 +219,7 @@ export default function SchemasPage() {
             view SQL.
           </p>
         </div>
-        <Diagram fit src="/images/schemas/cascade-dual-carrier-schema-v1.svg" alt="Read-only SQLite schema inspection flowing through the dual-carrier contract into x64base DBF projections and sidecars" />
+        <Diagram fit src="/images/redrawn/cascade-dual-carrier-schema.svg" alt="Read-only SQLite schema inspection flowing through the dual-carrier contract into x64base DBF projections and sidecars" />
       </section>
 
       <section>
@@ -357,7 +357,7 @@ export default function SchemasPage() {
         </div>
         {/* Restored under the catalog cards (owner 2026-12-19, DDECOLOGY-029:
           * "Put it back on /schemas"); markup as it stood before e9f8816d3. */}
-        <Diagram fit src="/images/schemas/database-ecology-schema-catalog-v1.svg" alt="Database schema catalog showing MCC, HELP, metadata, identity, AI-BBS, AI Portal, DataDict, documentation, locale, application, and fixture families" />
+        <Diagram fit src="/images/redrawn/database-ecology-schema-catalog.svg" alt="Database schema catalog showing MCC, HELP, metadata, identity, AI-BBS, AI Portal, DataDict, documentation, locale, application, and fixture families" />
         <div className="rounded-lg border border-border bg-bg/30 p-5 text-sm leading-6 text-muted">
           <strong className="text-fg">What is not here:</strong> the identity and access-control
           tables (members, roles, grants, tokens) are never published. LMDB environments, CDX and
