@@ -57,6 +57,16 @@
       }
     },
     {
+      "name": "macos-core",
+      "displayName": "macOS core with LMDB (Apple clang, vcpkg)",
+      "description": "The DotTalk++ shell and the SQL server on a Mac. core-vcpkg plus the LMDB index: vcpkg keeps LMDB on the pinned 0.9.33, which Homebrew does not. No TV/GUI/WX/Python.",
+      "inherits": "core-vcpkg",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" },
+      "cacheVariables": {
+        "DOTTALK_INDEX_MODE": "LMDB"
+      }
+    },
+    {
       "name": "windows-core",
       "displayName": "Windows lean table-only (MSVC + vcpkg)",
       "inherits": "core-base",
@@ -271,6 +281,7 @@
     { "name": "core", "configurePreset": "core" },
     { "name": "core-vcpkg", "configurePreset": "core-vcpkg" },
     { "name": "termux-core", "configurePreset": "termux-core" },
+    { "name": "macos-core", "configurePreset": "macos-core" },
     { "name": "windows-core", "configurePreset": "windows-core", "configuration": "Release" },
     { "name": "windows-lean-table", "configurePreset": "windows-lean-table", "configuration": "Release" },
     { "name": "windows-lean-lmdb", "configurePreset": "windows-lean-lmdb", "configuration": "Release" },
@@ -289,6 +300,7 @@
     { "name": "core", "configurePreset": "core", "output": { "outputOnFailure": true } },
     { "name": "core-vcpkg", "configurePreset": "core-vcpkg", "output": { "outputOnFailure": true } },
     { "name": "termux-core", "configurePreset": "termux-core", "output": { "outputOnFailure": true } },
+    { "name": "macos-core", "configurePreset": "macos-core", "output": { "outputOnFailure": true } },
     { "name": "windows-core", "configurePreset": "windows-core", "configuration": "Release", "output": { "outputOnFailure": true } },
     { "name": "windows-lean-table", "configurePreset": "windows-lean-table", "configuration": "Release", "output": { "outputOnFailure": true } },
     { "name": "windows-lean-lmdb", "configurePreset": "windows-lean-lmdb", "configuration": "Release", "output": { "outputOnFailure": true } },
