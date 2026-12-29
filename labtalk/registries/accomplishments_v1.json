@@ -10,8 +10,10 @@
       "state": "runtime_observed",
       "title": "x64base / DotTalk++ builds and runs on a Mac",
       "summary": "The DotTalk++ command line and the x64base SQL server now build on macOS with Apple's own compiler, and all 92 tests pass on a Mac hosted by GitHub (Apple silicon). Claude did the port in one evening, after the owner said there had never been a Mac build. The Mac also showed two faults. On a computer with a very long name, a crash could lose a finished save to several tables; Linux had the same fault, and it is fixed on both. The other, closed tables still counted as open, happened only on the Mac. Nobody has run it on a Mac outside GitHub yet, and there is no download.",
-      "note": "No view yet: whether the news page shows it is the owner's call. Run on a GitHub-hosted Mac only. Claude did the port; GitHub ran the builds.",
-      "views": [],
+      "note": "Run on a GitHub-hosted Mac only. Claude did the port; GitHub ran the builds.",
+      "views": [
+        "log"
+      ],
       "anchors": [
         {
           "kind": "commit",
