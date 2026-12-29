@@ -1,0 +1,286 @@
+* dotscript_functions_regression.dts -- DotScript functions, frames, LOCAL and RETURN.
+* AIF-218 (pointing at AIF-109), build plan M3 "Prove and promote", 2026-12-29 PT.
+* Spec DOTSCRIPT_FUNC; explicit run until soaked. Graded by DotscriptFuncV1 in
+* src/cli/cmd_regression.cpp: every F_T marker once, in order and .T., and each
+* catalogued refusal inside its own DSF-...-BEGIN / DSF-...-END block.
+* Rules proved: docs/maintenance/DOTSCRIPT_FUNCTIONS_SPEC_V1.md (F numbers below).
+*
+* F_T6 (array parameter shared with the caller, rebinding stays local) is BLOCKED
+* on AIF-038 indexed assignment (owner ruling FQ4) and is not in this script.
+* F_T16 (same script under --script and DOTSCRIPT) cannot be shown from inside one
+* run; src/tests/test_dotscript_functions_cli.py runs this file both ways.
+*
+* Names carry a DSF prefix because definitions and globals last for the session.
+* The table DSFREGR is a throwaway in the SANDBOX, erased at both ends. No case
+* changes data through a function or opens a transaction.
+* Run: REGRESSION RUN DOTSCRIPT_FUNC
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+CLOSE ALL
+ERASE TABLE DSFREGR CONFIRM
+CREATE X64 DSFREGR (ID N(4), DSFQTY N(6))
+APPEND
+REPLACE ID WITH "1"
+REPLACE DSFQTY WITH "10"
+APPEND
+REPLACE ID WITH "2"
+REPLACE DSFQTY WITH "20"
+APPEND
+REPLACE ID WITH "3"
+REPLACE DSFQTY WITH "30"
+GO TOP
+? "F_T0_fixture_written:" + ((ID = 1) AND (DSFQTY = 10))
+
+* ---- definitions ----
+FUNCTION DSF_DOUBLE($A)
+    RETURN $A * 2
+ENDFUNC
+
+FUNCTION DSF_PAIR($A, $B)
+    VAR dsf_ran = $dsf_ran + 1
+    RETURN $A * 10 + $B
+ENDFUNC
+
+FUNCTION DSF_SHADOW()
+    LOCAL $dsf_x
+    VAR dsf_x = 2
+    RETURN $dsf_x
+ENDFUNC
+
+FUNCTION DSF_READ()
+    RETURN $dsf_y
+ENDFUNC
+
+FUNCTION DSF_HOP()
+    RETURN DSF_READ()
+ENDFUNC
+
+FUNCTION DSF_INNER()
+    LOCAL $dsf_y
+    VAR dsf_y = 30
+    RETURN DSF_READ()
+ENDFUNC
+
+FUNCTION DSF_OUTER()
+    LOCAL $dsf_y
+    VAR dsf_y = 20
+    VAR dsf_seen = DSF_READ()
+    VAR dsf_seen2 = DSF_HOP()
+    VAR dsf_inner = DSF_INNER()
+    RETURN $dsf_y
+ENDFUNC
+
+FUNCTION DSF_FACT($N)
+    IF $N <= 1
+        RETURN 1
+    ENDIF
+    RETURN $N * DSF_FACT($N - 1)
+ENDFUNC
+
+FUNCTION DSF_EDGE($N)
+    VAR dsf_deepest = $N
+    RETURN DSF_EDGE($N + 1)
+ENDFUNC
+
+FUNCTION DSF_DEEP($N)
+    IF $N >= 999
+        RETURN DSF_EDGE($N + 1)
+    ENDIF
+    RETURN DSF_DEEP($N + 1)
+ENDFUNC
+
+FUNCTION DSF_ADD($Q)
+    VAR dsf_total = $dsf_total + $Q
+ENDFUNC
+
+FUNCTION DSF_FIELD()
+    RETURN DSFQTY
+ENDFUNC
+
+FUNCTION DSF_VAR()
+    RETURN $dsfqty
+ENDFUNC
+
+FUNCTION DSF_MAKE()
+    VAR dsf_made = 12
+ENDFUNC
+
+FUNCTION DSF_EARLY()
+    IF .T.
+        IF .T.
+            RETURN 2
+        ENDIF
+    ENDIF
+    RETURN 0
+ENDFUNC
+
+FUNCTION DSF_TICK()
+    VAR dsf_ticks = $dsf_ticks + 1
+    RETURN 1
+ENDFUNC
+
+FUNCTION DSF_ARR()
+    RETURN {10, 20, 30}
+ENDFUNC
+
+* ---- F_T1 define, call, use the result in an expression ----
+? "F_T1_result_in_expression:" + (DSF_DOUBLE(20) + 2 = 42)
+VAR dsf_r = DSF_DOUBLE(DSF_DOUBLE(3)) - 1
+? "F_T1_nested_result_stored:" + ($dsf_r = 11)
+
+* ---- F_T2 parameters bind by position ----
+VAR dsf_ran = 0
+? "F_T2_first_then_second:" + (DSF_PAIR(1, 2) = 12)
+? "F_T2_swapped_arguments:" + (DSF_PAIR(2, 1) = 21)
+? "F_T2_body_ran_twice:" + ($dsf_ran = 2)
+
+* ---- F_T3 arity mismatch: FUNC_PARAM_COUNT, body not run, no substitute value ----
+VAR dsf_ran = 0
+VAR dsf_keep = 5
+FORMULA "DSF-T3A-BEGIN"
+? DSF_PAIR(1)
+FORMULA "DSF-T3A-END"
+FORMULA "DSF-T3B-BEGIN"
+VAR dsf_keep = DSF_PAIR(1, 2, 3)
+FORMULA "DSF-T3B-END"
+FORMULA "DSF-T3C-BEGIN"
+CALC DSF_PAIR()
+FORMULA "DSF-T3C-END"
+? "F_T3_body_not_run:" + ($dsf_ran = 0)
+? "F_T3_no_value_stored:" + ($dsf_keep = 5)
+
+* ---- F_T4 LOCAL shadows a global; the global is intact afterwards ----
+VAR dsf_x = 1
+? "F_T4_local_wins_inside:" + (DSF_SHADOW() = 2)
+? "F_T4_outer_intact_after:" + ($dsf_x = 1)
+
+* ---- F_T5 Pascal nesting (D2): callees see the caller's local; inner shadow wins ----
+VAR dsf_y = 10
+VAR dsf_seen = 0
+VAR dsf_seen2 = 0
+VAR dsf_inner = 0
+? "F_T5_outer_local_kept:" + (DSF_OUTER() = 20)
+? "F_T5_callee_reads_caller_local:" + ($dsf_seen = 20)
+? "F_T5_seen_two_calls_down:" + ($dsf_seen2 = 20)
+? "F_T5_inner_shadow_wins:" + ($dsf_inner = 30)
+? "F_T5_global_intact_after:" + ($dsf_y = 10)
+
+* ---- F_T6 BLOCKED on AIF-038 indexed assignment (FQ4). Not proved here. ----
+
+* ---- F_T7 recursion ----
+? "F_T7_factorial_5:" + (DSF_FACT(5) = 120)
+? "F_T7_factorial_10:" + (DSF_FACT(10) = 3628800)
+
+* ---- F_T8 the 1000th frame runs, the 1001st is FUNC_DEPTH, the session is healthy ----
+VAR dsf_deepest = 0
+FORMULA "DSF-T8A-BEGIN"
+DSF_DEEP(1)
+FORMULA "DSF-T8A-END"
+? "F_T8_stopped_at_frame_1000:" + ($dsf_deepest = 1000)
+FORMULA "DSF-T8B-BEGIN"
+FUNCTION INFO DSF_EDGE
+FORMULA "DSF-T8B-END"
+? "F_T8_calls_work_after:" + (DSF_FACT(5) = 120)
+? "F_T8_locals_work_after:" + (DSF_OUTER() = 20)
+
+* ---- F_T9 a built-in cannot be redefined ----
+FORMULA "DSF-T9A-BEGIN"
+FUNCTION UPPER($A)
+    RETURN "shadowed"
+ENDFUNC
+FORMULA "DSF-T9A-END"
+FORMULA "DSF-T9B-BEGIN"
+FUNCTION RECNO()
+    RETURN 99
+ENDFUNC
+FORMULA "DSF-T9B-END"
+GO TOP
+? "F_T9_builtin_upper_kept:" + (UPPER("kept") = "KEPT")
+? "F_T9_builtin_recno_kept:" + (RECNO() = 1)
+
+* ---- F_T10 calls inside SCAN and LOOP bodies ----
+VAR dsf_total = 0
+VAR dsf_last = 0
+SCAN
+    DSF_ADD(DSFQTY)
+    VAR dsf_last = DSF_DOUBLE(DSFQTY)
+ENDSCAN
+? "F_T10_scan_call_statement:" + ($dsf_total = 60)
+? "F_T10_scan_call_result:" + ($dsf_last = 60)
+VAR dsf_total = 0
+LOOP 4
+    DSF_ADD(3)
+    VAR dsf_last = DSF_DOUBLE($dsf_total)
+ENDLOOP
+? "F_T10_loop_call_statement:" + ($dsf_total = 12)
+? "F_T10_loop_call_result:" + ($dsf_last = 24)
+
+* ---- F_T11 a variable and a field of one name stay apart (F20) ----
+GO TOP
+VAR dsfqty = 500
+? "F_T11_bare_name_is_field:" + (DSF_FIELD() = 10)
+? "F_T11_sigil_name_is_variable:" + (DSF_VAR() = 500)
+
+* ---- F_T12 an undeclared assignment creates a global (F21) ----
+* No command releases a variable, so only the first run in a session proves
+* creation. The reset at the end keeps a rerun from passing on a stale value.
+DSF_MAKE()
+? "F_T12_new_global_visible:" + ($dsf_made = 12)
+VAR dsf_made = 0
+
+* ---- F_T13 RETURN in nested IFs leaves the caller's IFs alone (F26) ----
+VAR dsf_r = 0
+IF .T.
+    IF .F.
+        VAR dsf_r = 9000
+    ELSE
+        VAR dsf_r = DSF_EARLY()
+        VAR dsf_r = $dsf_r + 10
+    ENDIF
+    VAR dsf_r = $dsf_r + 100
+ELSE
+    VAR dsf_r = 7000
+ENDIF
+VAR dsf_r = $dsf_r + 1000
+? "F_T13_caller_ifs_intact:" + ($dsf_r = 1112)
+
+* ---- F_T14 a call runs once, also when the expression then fails (F40) ----
+VAR dsf_ticks = 0
+VAR dsf_r = DSF_TICK() + 1
+? "F_T14_once_on_success:" + (($dsf_ticks = 1) AND ($dsf_r = 2))
+VAR dsf_ticks = 0
+FORMULA "DSF-T14-BEGIN"
+? DSF_TICK() / 0
+VAR dsf_r = DSF_TICK() / 0
+IF DSF_TICK() / 0 = 1
+    VAR dsf_ticks = 100
+ENDIF
+FORMULA "DSF-T14-END"
+? "F_T14_once_each_on_failure:" + ($dsf_ticks = 3)
+
+* ---- F_T15 a returned array is an array (F13) ----
+VAR dsf_arr = DSF_ARR()
+? "F_T15_direct_subscript:" + (DSF_ARR()[2] = 20)
+? "F_T15_stored_subscript:" + ($dsf_arr[3] = 30)
+
+* ---- F_T17 defining inside a loop body is refused (sec. 9) ----
+VAR dsf_total = 0
+FORMULA "DSF-T17A-BEGIN"
+LOOP 1
+    FUNCTION DSF_INLOOP()
+        VAR dsf_total = 99
+    ENDFUNC
+ENDLOOP
+FORMULA "DSF-T17A-END"
+? "F_T17_body_not_run:" + ($dsf_total = 0)
+FORMULA "DSF-T17B-BEGIN"
+FUNCTION INFO DSF_INLOOP
+FORMULA "DSF-T17B-END"
+
+CLOSE ALL
+ERASE TABLE DSFREGR CONFIRM
+FORMULA "DSF-REGRESSION-DONE"
