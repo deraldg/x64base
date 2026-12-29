@@ -77,10 +77,11 @@ def serve(app, port: int) -> None:
     make_server(HOST, port, app, threaded=True).serve_forever()
 
 
-def practice_door(slips, door_port: int = DOOR_PORT, practice_port: int = PRACTICE_PORT):
+def practice_door(slips, door_port: int = DOOR_PORT, practice_port: int = PRACTICE_PORT, name: str = "localhost"):
     from labtalk.staff_door import app, practice
-    base = f"http://localhost:{door_port}"
-    pretend = practice.Service(f"http://localhost:{practice_port}")
+    base = f"http://{name}:{door_port}"
+    # By number: Windows tries IPv6 first for "localhost", about 2 seconds for each call the door makes.
+    pretend = practice.Service(f"http://{HOST}:{practice_port}")
     door = app.create_app(app.SignInService(pretend.door(), practice=True), practice.BADGES, slips, base)
     return door, practice.create_practice(pretend, base + "/answer"), pretend
 

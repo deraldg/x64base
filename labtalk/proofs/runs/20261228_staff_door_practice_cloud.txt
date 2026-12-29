@@ -29,7 +29,7 @@ test_sign_out (__main__.Walk.test_sign_out) ... ok
 test_typing_another_name_does_nothing (__main__.Walk.test_typing_another_name_does_nothing) ... ok
 
 ----------------------------------------------------------------------
-Ran 25 tests in 3.629s
+Ran 25 tests in 3.484s
 
 OK
 exit 0

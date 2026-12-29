@@ -126,9 +126,9 @@ class Walk(unittest.TestCase):
         a, b = start(hold), start(hold)
         cls.servers = (a, b)
         cls.slips = Slips(DB)
-        door, pretend, cls.service = cli.practice_door(cls.slips, a.port, b.port)
+        door, pretend, cls.service = cli.practice_door(cls.slips, a.port, b.port, name=cli.HOST)   # by number, see practice_door
         cls.apps.update({str(a.port): door, str(b.port): pretend})
-        cls.base, cls.port = f"http://localhost:{a.port}", a.port
+        cls.base, cls.port = f"http://{cli.HOST}:{a.port}", a.port
 
     @classmethod
     def tearDownClass(cls):
