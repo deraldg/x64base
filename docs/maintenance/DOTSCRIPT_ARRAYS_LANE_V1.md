@@ -159,6 +159,10 @@ before M1.
   (rhs_eval.hpp/.cpp) that returns the array-lane `Value`; `cmd_VAR` now uses it and
   stores the real `ArrayRef`. Brace-reservation for `{|...|}` / `{^...}` still holds (they
   fail cleanly rather than misparsing).
+- **Indexed assignment** (spec sec. 9). [ ] **Built in source 2026-12-29, waiting for
+  the maintainer's run.** Owner: "a: build indexed assignment in 1.0 under AIF-038 as its own PR".
+  `VAR a[i] = expr`, nested and comma forms, and the five `ARRAY_*` errors it
+  needs. See the implementation note in spec sec. 9. The rest of M1b-3 is open.
 - **M1b-3 -- Array functions + errors** (build-required). Register `ALEN`/`AADD`/
   `ASIZE`/`ACLONE`/`ASAME`/`ISARRAY`/`VALTYPE`/`NIL` on that layer; array errors via
   `emit_error` + message-catalog severity (AIF-036). Everything routes through the M1a

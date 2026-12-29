@@ -499,6 +499,10 @@ choices OK)". Each question is kept below with the ruling.
   indexed assignment (s9) or AADD before M3; (b) M3 proves the rebinding
   half in a script and the sharing half in a unit test, and adds the script
   half later. Recommended: (a), limited to indexed assignment.
+  Progress 2026-12-29: the owner ruled "a: build indexed assignment in 1.0 under AIF-038 as its own PR".
+  AIF-038 built `VAR name[i] = expr` in source on
+  `grok/aif-038-indexed-assignment` (s9 implementation note). F_T6 can use
+  it once that branch and the functions code are together.
 - **FQ5. Reach of FUNC_UNDEFINED.** Ruled as recommended: `FUNC_UNDEFINED` only where a user function is asked for by name (F56). Recommended: F56. The alternative, using
   it for every unknown function, changes existing output and would record
   errors that are only printed today.
