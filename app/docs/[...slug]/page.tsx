@@ -13,6 +13,7 @@ import { renderLessonMarkers } from "@/lib/lessons-view";
 import { frameDiagrams } from "@/lib/diagram-frame";
 import { StoryboardChain } from "@/components/StoryboardChain";
 import { STORYBOARD_MARKER } from "@/lib/storyboard-chain";
+import { foldLong } from "@/lib/fold-long";
 
 export async function generateStaticParams() {
   // SANDBOX: the page list must match the pages before anything is built.
@@ -43,9 +44,11 @@ export default async function DocsPage({ params }: { params: Promise<{ slug: str
   // see lib/ledger-view.ts (roadmap and Pinocchio, owner ruling 2026-12-11).
   // SANDBOX: a generator's region marker ({/* name:begin ... */}) is a note for tools, not for
   // readers. The pages are compiled as Markdown, so without this it showed as text.
-  const rendered = frameDiagrams(
+  const unfolded = frameDiagrams(
     renderLessonMarkers(renderLedgerMarkers(renderSectionMatrixMarkers(compiled.content)))
   ).replace(/<p>\{\/\*[\s\S]*?\*\/\}<\/p>\n?/g, "");
+  // SANDBOX: the matrix page's long tables and dated records are folded; see lib/fold-long.ts.
+  const rendered = slug.join("/") === "dev/website-documentation-matrix" ? foldLong(unfolded) : unfolded;
   // {{LESSONS:student|career}} is the lesson registry; see lib/lessons-view.ts.
   // {{STORYBOARD}} on its own line is where the chain of lessons is drawn.
   const [content, afterChain] = rendered.split(STORYBOARD_MARKER);

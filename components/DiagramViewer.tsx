@@ -45,6 +45,23 @@ export function DiagramViewer() {
     return () => document.removeEventListener("click", onClick);
   }, []);
 
+  // A link to a heading or row inside a folded part of a page opens the fold first.
+  useEffect(() => {
+    const reveal = () => {
+      const id = decodeURIComponent(location.hash.slice(1));
+      const target = id ? document.getElementById(id) : null;
+      if (!target) return;
+      let opened = false;
+      for (let el = target.parentElement; el; el = el.parentElement) {
+        if (el instanceof HTMLDetailsElement && !el.open) { el.open = true; opened = true; }
+      }
+      if (opened) target.scrollIntoView();
+    };
+    reveal();
+    window.addEventListener("hashchange", reveal);
+    return () => window.removeEventListener("hashchange", reveal);
+  }, []);
+
   // Drag to move around a large drawing.
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const zoom = (factor: number) => setWidth((w) => Math.round(Math.min(Math.max(w * factor, 320), (pic?.natural ?? 1200) * 4)));

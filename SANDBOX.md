@@ -137,3 +137,10 @@ program (`SPLIT` in `scripts/sandbox-redraw-diagrams.mjs`) draws each as an over
 per part, from the same source; a box that belongs to another part has a dashed outline. Only the
 part titles are written by hand. `diagrams/redrawn-parts.json` lists the files. The whole drawing
 stays behind a link on each page.
+
+## The matrix page is folded
+
+`lib/fold-long.ts` folds the website matrix page's dated records and its tables of more than 20
+rows (116,000 px tall before, 16,000 after). Headings and anchors are unchanged; a link into a
+folded part opens it (`components/DiagramViewer.tsx`). A generator's `{/* ...:begin */}` marker is
+removed from every compiled page, since the pages are compiled as Markdown and it showed as text.

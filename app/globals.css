@@ -259,3 +259,16 @@ aside.overflow-y-auto::-webkit-scrollbar-thumb { background: rgb(var(--border));
 .prose blockquote p:first-of-type::before,
 .prose blockquote p:last-of-type::after { content: none; }
 .prose blockquote strong { color: rgb(var(--fg)); }
+
+/* SANDBOX: a folded long table or dated record (lib/fold-long.ts). */
+.prose details.fold { margin: 1rem 0; }
+.prose details.fold > summary {
+  cursor: pointer;
+  display: inline-block;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid rgb(var(--border));
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  color: rgb(var(--teal));
+}
+.prose details.fold[open] > summary { margin-bottom: 0.75rem; }
