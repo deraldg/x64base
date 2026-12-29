@@ -19,30 +19,54 @@ For where x64base, DotTalk++ and LabTalk could fill a need in STEM, see [STEM: W
 | Laboratory Campus / LabTalk | Alpha | The learning and collaboration program combines implemented material with reviewed drafts and planned work. |
 | AI Portal | Alpha/Experimental | A guarded context and orientation lane, not autonomous memory or an independent authority. |
 
-## A 30-Minute Evaluation Path
-
-1. Read the [Academic Positioning and Research Agenda](/docs/labtalk/academic-positioning)
-   to understand the candidate research contribution and its claim boundary.
-2. Review the guided exemplar,
-   [Records, Fields, and Tables](/docs/labtalk/lesson-records-fields-tables),
-   to see how a concept, command surface, dataset, observation, and proof record
-   become a lesson.
-3. Inspect the [Runtime Evidence Gallery](/docs/labtalk/runtime-evidence) to
-   distinguish implemented system behavior from educational hypotheses.
-4. Review the [evidence and research safeguards](/docs/labtalk/academic-positioning#evidence-and-research-safeguards)
-   before proposing classroom evaluation or human-subjects research.
-5. Use [Suggest a Lesson](/docs/labtalk/suggest-a-lesson) to offer curriculum
-   review, a dataset, a lesson idea, or a research question.
-
 ## Central Academic Question
 
 The Laboratory Campus asks whether students can learn database systems more
 deeply when commands, data, runtime state, documentation, provenance, and proof
-remain inspectable in one environment.
+remain inspectable in one environment. This is a research direction. Nobody has
+measured learning gains, and the project claims none.
 
-The current site presents that proposition as a research direction. It does not
-claim measured learning gains, established novelty, a completed curriculum, or
-formal institutional adoption.
+Here is the idea in one example. List a table in stored order, then list it
+through an index. The rows appear in a different order, but each keeps its
+record number. The student can see that the index changed the path and moved
+nothing.
+
+## An Evaluation Path
+
+1. **Review the guided lesson,
+   [Records, Fields, and Tables](/docs/labtalk/lesson-records-fields-tables).**
+   Judge whether a student with no database background could follow it. It uses a
+   made-up college of 200 students and only reads data.
+2. **Compare it with a
+   [recorded run](https://github.com/deraldg/x64base/blob/development/labtalk/proofs/runs/20261222_085535_runtime_database_literacy_starter.txt).**
+   The full lab ran from start to finish on Windows on December 22, 2026. The
+   transcript shows what each command printed.
+3. **See one question get different answers.** The same 27 questions were put to
+   [five database systems](https://github.com/deraldg/x64base/blob/development/dottalkpp/data/systems/northwind/README.md).
+   The systems agree on 19. Each difference on the other eight is listed with its
+   reason, such as letter case, dates, or rounding. This checks answers, not
+   speed, and x64base has three differences of its own.
+4. **See a lesson open from a course site.** A LabTalk activity can
+   [open from Moodle](/images/evidence/labtalk-lti-launch-in-moodle-evidence-20261213.png)
+   and [report that a student finished it](https://github.com/deraldg/x64base/blob/development/labtalk/proofs/runs/20261213_132507_lti_l3_ags_grades_cloud.txt).
+   This has run only on test Moodle sites with made-up accounts. It is not a
+   hosted service. The score means finished or not finished. It does not measure
+   learning.
+5. **Read the [research agenda and safeguards](/docs/labtalk/academic-positioning).**
+   Do this before proposing a classroom evaluation or any research with people.
+
+The transcript, the five-database files and the Moodle tool are on the
+development branch, not in the public release.
+
+## What We Would Ask You
+
+1. Is the lesson clear to a student with no database background?
+2. Where would it fit, if anywhere, in a course you know?
+3. What would have to change before you would let a class use it?
+
+The project is seeking critique, not endorsement by implication. The lessons and
+labs are drafts, no instructor has reviewed them, and AI assistants wrote much of
+the recent code. Reply through [Suggest a Lesson](/docs/labtalk/suggest-a-lesson).
 
 ## What Can Be Evaluated Now
 
@@ -60,7 +84,8 @@ formal institutional adoption.
 - instructor review of lesson sequencing and assessment;
 - accessibility and prerequisite review;
 - controlled classroom or usability studies;
-- appropriate consent and institutional review for human-subjects research;
+- appropriate consent and institutional review for human-subjects research (not
+  started);
 - publication of limitations, failed hypotheses, and negative results.
 
 ## Collaboration Paths
