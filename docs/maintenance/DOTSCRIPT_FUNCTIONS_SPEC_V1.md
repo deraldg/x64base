@@ -1,14 +1,16 @@
 # DotScript Functions Spec V1 -- functions, frames, LOCAL and RETURN
 
-    status      : review-needed. Draft normative design (build plan M1). Planning
-                  only: this document changes no engine source and claims no
-                  runtime behavior. Every feature it defines is PLANNED.
+    status      : owner-approved pending peer review. Normative design (build
+                  plan M1). The owner ruled FQ1-FQ7 as recommended and accepted
+                  the two spec-decided items on 2026-12-29 (sec. 11, sec. 12).
+                  This document changes no engine source and claims no runtime
+                  behavior. Every feature it defines is PLANNED.
     lane        : AIF-218 (dotscript-functions-procedures), pointing at AIF-109
     project     : project.x64base.dotscript, DotScript 1.0 release program
     owner       : member.derald
     author      : member.ai.grok.xai
     date        : 2026-12-29 PT
-    version     : v0.1 (draft for review)
+    version     : v0.2 (owner-approved pending peer review)
     measured at : development b5e3914b87a1b6ae0a0a3964ededb3b9d311f6ee
 
 ## 0. Authority and how to read this
@@ -36,13 +38,17 @@ Short names used below:
 - Each rule is numbered and tagged: **[inherited: source]** for a rule taken
   from an authority, **[new]** for a rule this spec adds, **[open: FQn]** for
   a point the rulings leave open. An open point shows a recommendation only.
-  It is an owner question under G6 (sec. 12), not a decision.
+  It is an owner question under G6 (sec. 12), not a decision. On 2026-12-29
+  the owner ruled FQ1-FQ7 as recommended, so those tags now read
+  **[ruled: FQn]**.
 - The authority chain is the arrays spec's: "Runtime proves. Source defines.
   HELP explains."
 - The owner's word "build" of 2026-12-29 is recorded in the program doc. Code
-  starts at M2, after this M1 spec passes its exit gate. Which engine items
-  (E3, E7, E8 for this lane) that word covers is being confirmed with the
-  owner.
+  starts at M2, after this M1 spec passes its exit gate. The owner's scope
+  ruling of the same day, "a but scope in and allow room for all in v2",
+  approves E3, E7 and E8 for this lane, and E4a for AIF-219, for build after
+  M1. E4b and the other engine items are planned v2, with room reserved in
+  1.0 (see Room for v2, after sec. 10).
 - AIF-217's language spec cites this document and does not reword it.
 
 ## 1. Rulings carried verbatim
@@ -221,7 +227,7 @@ whitespace. Other whitespace between tokens is optional.
 - **F28 [new]** A definition takes effect when its `ENDFUNC` line runs. A
   call before that point fails. Recursion and mutual recursion work once
   both definitions have run.
-- **F29 [open: FQ6]** Recommended: definitions last for the session and are
+- **F29 [ruled: FQ6]** Ruled as recommended: definitions last for the session and are
   never written to disk, like DEFFN's. Defining the same name again replaces
   it, so a script can be run twice. A call already running finishes on the
   body it started with.
@@ -285,8 +291,9 @@ whitespace. Other whitespace between tokens is optional.
 
 ## 6. DEFFN and DEFCMD (M1 item 4, for M6)
 
-This section is the proposal the program doc requires before M6 (E8). It is
-**[open: FQ1]**.
+This section is the proposal the program doc requires before M6 (E8). It was
+**[open: FQ1]**; on 2026-12-29 the owner ruled FQ1 as recommended, so this
+section is the ruled design.
 
 Today `DEFCMD PINGCMD = DEFCMD_BODY_OK` prints its body and
 `DEFFN GREETFN = hello` returns stored text. Running or evaluating those
@@ -327,7 +334,9 @@ DEFCMD <NAME>([$p1[, ...]]) = <command line>
   `src/cli/cmd_regression.cpp:4243-4252`) and the DEFFN arm (GREETFN,
   `:4253-4262`). The opt-in forms get new proof arms, and the usage
   contracts change in the same commit (M6).
-- **F52 [open: FQ2]** Whether the dev-tools permission gate applies.
+- **F52 [ruled: FQ2]** `FUNCTION` is ordinary language and is not behind
+  the dev-tools permission gate. Opt-in DEFFN and DEFCMD stay behind it
+  until the owner rules on the student-audience conflict.
 
 ## 7. Error contract (M1 item 5)
 
@@ -359,7 +368,7 @@ DEFCMD <NAME>([$p1[, ...]]) = <command line>
   the call fails. It does not yield a substitute value; CALC's quiet `.F.`
   (`src/cli/cmd_calc.cpp:266-268`) MUST NOT hide it. With STOP_ON_ERROR OFF
   the script goes on at the next line, as it does after other errors.
-- **F56 [open: FQ5]** Recommended: `FUNC_UNDEFINED` is raised where a user
+- **F56 [ruled: FQ5]** Ruled as recommended: `FUNC_UNDEFINED` is raised where a user
   function is asked for by name (`FUNCTION INFO`). An unknown `name(` in an
   expression keeps today's message, which DEF_FAMILY checks
   (`src/cli/cmd_regression.cpp:4262`).
@@ -385,7 +394,7 @@ On the s17 pattern. Read-only.
 | Defining inside SCAN, LOOP, WHILE, UNTIL | Refused in v1 (`FUNC_DEFINE_CONTEXT`) | inherited: M1 item 7 |
 | Defining inside IF or inside another function | Refused in v1. Definitions are top-level only | new |
 | IF inside a body | Allowed, with its own IF levels (F26, F43) | new |
-| SCAN, LOOP, WHILE, UNTIL inside a body | Refused until M4 (`FUNC_BLOCK_IN_BODY`) | open: FQ7 |
+| SCAN, LOOP, WHILE, UNTIL inside a body | Refused until M4 (`FUNC_BLOCK_IN_BODY`) | ruled: FQ7 |
 | WHILE, UNTIL record advance | Unchanged. Frames sit below that policy | inherited: C4 |
 | `DO <script>` | A function call does not use subscript depth. A `DO` inside a body is an ordinary subscript and the existing limit stands until M4 | inherited: M1 item 7 |
 | A subscript run from a body | Sees the caller's locals, per D2, and its assignments follow F21 | new |
@@ -395,8 +404,8 @@ On the s17 pattern. Read-only.
 | Interactive prompt | STOP_ON_ERROR does not stop the prompt (`src/cli/cmd_stop_on_error.cpp:40`). A `FUNC_*` error ends only that call | new |
 | QUIT, EXIT in a body | Keep their meaning | inherited: C3 |
 | `?`, CALC, VAR, IF, RETURN, call statements | Calls allowed | new |
-| FOR, WHILE and UNTIL conditions, SET FILTER, REPLACE | Recommended: refused in v1 (`FUNC_CALL_CONTEXT`) | open: FQ3 |
-| SQLSEL, index keys, stored rules and triggers | Recommended: refused in v1 (`FUNC_CALL_CONTEXT`) | open: FQ3 |
+| FOR, WHILE and UNTIL conditions, SET FILTER, REPLACE | Refused in v1 (`FUNC_CALL_CONTEXT`) | ruled: FQ3 |
+| SQLSEL, index keys, stored rules and triggers | Refused in v1 (`FUNC_CALL_CONTEXT`) | ruled: FQ3 |
 | SQL mode | Call statements follow the existing SQL-mode refusal (`src/cli/shell_api.cpp:400`) | new |
 
 M4 records in this table which guards it lifts and which it keeps.
@@ -420,16 +429,40 @@ rest is deferred:
 | `PROCEDURE`/`ENDPROC`, modules, imports | Left free for later (sec. 11; E11) |
 | Array functions | AIF-038 M1b-3 |
 
+## Room for v2
+
+Added in v0.2 from the owner's scope ruling of 2026-12-29 PT, "a but scope
+in and allow room for all in v2". For 1.0, "build" covers E3, E7 and E8 of
+this lane and E4a of AIF-219. E4b and the other engine items are planned v2,
+and the 1.0 design must leave room for them so v2 needs no rework. The
+reservations below are the ones that touch functions. The program doc's v2
+room subsection lists every planned v2 item. Nothing here adds syntax or
+changes a ruling.
+
+| Later item | What the 1.0 functions design keeps open |
+| --- | --- |
+| `PROCEDURE`/`ENDPROC` twin | v1 has `FUNCTION` only (F4, accepted). `PROCEDURE` and `ENDPROC` stay unused and unregistered, and a call statement `NAME(args)` (F9) does not take a form a twin would need, so a twin can be added without changing `FUNCTION` |
+| Loops in bodies (M4, inside 1.0) | Loops in bodies are refused only until M4 (FQ7, ruled). The refusal is a temporary guard, `FUNC_BLOCK_IN_BODY`, not a grammar rule, and the frame keeps the IF depth at entry (F32), so M4 can enable them without changing the grammar |
+| Later control flow: general loop, multi-way branch, early exit, FOR EACH (E9) | No break, continue, case or FOR EACH keyword is introduced, and EXIT, LOOP, DO, CASE and CONTINUE keep their meanings (F3). RETURN stays the way to leave a body early, so later loop forms can be added inside bodies |
+| User calls in FOR/SQLSEL and other evaluators | Refused in v1 (FQ3, ruled) with `FUNC_CALL_CONTEXT`, a context check and not a grammar limit. The call syntax `name(args)` is the same everywhere, and the typed call path evaluates a call once (F40), so allowing these contexts later needs no new syntax |
+| Wider error recording (E4b) | The new `FUNC_*` conditions are recorded through the existing error path (F54) and do not widen recording for existing failures. The ids live in the existing message catalog, and the error state a script reads is AIF-219's E4a probe, so recording more failures later changes no id or probe |
+| Default, optional and named arguments | Arity is exact in v1 (F15). The signature is a parenthesized list on the `FUNCTION` line (D1), which can take optional or named forms later without a new definition form |
+| Modules and imports (E11) | No import or module keyword is used. There is one user-function namespace (F39), and definitions last for the session (F29, ruled), so a later load-once rule can sit on top |
+| Debugger hooks (E13) | Each frame keeps the function, locals, parameters, return value and call site (F32), and each definition keeps its source file and line (F36) |
+
 ## 11. Spec-decided items shown to the owner
 
-The M1 exit gate asks that the owner has seen these two.
+The M1 exit gate asks that the owner has seen these two. On 2026-12-29,
+about 2:01 PM PT, the owner accepted both, answering "a" (all recommended,
+design choices OK).
 
 1. **No PROCEDURE twin (F4).** One keyword covers both uses: a function that
    returns nothing is called as a statement (F9). A twin would add two
    keywords and a second call convention, and the classic `DO proc` call
    collides with C3. The cost is that a reader cannot tell from the header
    whether a result is meant. `PROCEDURE` and `ENDPROC` stay unused, so a
-   twin can be added later.
+   twin can be added later. Accepted: FUNCTION only in v1, with room for the
+   PROCEDURE twin reserved for v2 (see Room for v2).
 2. **Resolution order (F20).** The build plan sketched "locals -> enclosing
    frames -> globals -> fields?". The first three hold for `$name`. Fields
    are not a fourth step, because the sigil already separates them. This
@@ -437,40 +470,42 @@ The M1 exit gate asks that the owner has seen these two.
    cover `$name` in predicates, but neither tests a variable and a field of
    the same name, so sec. 14 adds that case.
 
-## 12. Owner questions (G6)
+## 12. Owner rulings (G6)
 
-Each recommendation is a proposal. Nothing here is decided.
+These were the owner questions under G6. On 2026-12-29, about 2:01 PM PT,
+the owner answered "a", picking "All recommended (yes to 1-7, design
+choices OK)". Each question is kept below with the ruling.
 
-- **FQ1. Legacy DEF syntax and who builds M6.** Options: (a) opt-in
+- **FQ1. Legacy DEF syntax and who builds M6.** Ruled as recommended: (a), opt-in `DEFFN`/`DEFCMD` `NAME($A) = ...` forms, legacy forms unchanged, and both legacy DEF_FAMILY proofs kept; AIF-218 builds M6 and AIF-155 records that. Options: (a) opt-in
   signature forms, legacy unchanged (sec. 6); (b) convert the legacy forms,
   which breaks DEF_FAMILY and needs a breaking-change ruling; (c) drop M6
   and point users to `FUNCTION`. Recommended: (a). The four DEF source files
   carry `lane: runtime-def-family`, and AIF-155 names the same formula body
   as its milestone (`docs/ai-friendly/AI_RUNTIME_DEF_FAMILY_STUDENT_FUNCTIONS_CHARTER_V1.md`
   sec. 4). Recommended: AIF-218 builds it at M6 and AIF-155 records that.
-- **FQ2. Permission gate.** DEFFN and DEFCMD call the dormant dev-tools gate
+- **FQ2. Permission gate.** Ruled as recommended: `FUNCTION` is not behind the dev-tools gate; opt-in DEFFN and DEFCMD stay behind it until the owner rules on that conflict. DEFFN and DEFCMD call the dormant dev-tools gate
   (`src/cli/cmd_deffn.cpp:96`, `src/cli/cmd_defcmd.cpp:106`), an open
   conflict with the student audience (AIF-155 charter sec. 6). Recommended:
   `FUNCTION` is ordinary language and is not behind that gate; opt-in DEFFN
   and DEFCMD stay behind it until the owner rules on that conflict.
-- **FQ3. Where a user function may be called.** The other evaluators pass
+- **FQ3. Where a user function may be called.** Ruled as recommended: v1 allows user calls only in the statement contexts in sec. 9. The other evaluators pass
   strings, may evaluate more than once, and SQLSEL shares one of them
   (`src/cli/sqlsel_statement.cpp:3471`, `src/cli/expr/eval.cpp:310`).
   Recommended: v1 allows the statement contexts in sec. 9 only. Calls inside
   a SCAN or LOOP body still work, which is what F_T10 asks. FOR clauses can
   follow once side effects and call counts there are specified.
-- **FQ4. F_T6 needs array mutation.** No script command or function can
+- **FQ4. F_T6 needs array mutation.** Ruled as recommended: (a), AIF-038 delivers indexed assignment before M3. No script command or function can
   change an array element today (sec. 13.2). Options: (a) AIF-038 delivers
   indexed assignment (s9) or AADD before M3; (b) M3 proves the rebinding
   half in a script and the sharing half in a unit test, and adds the script
   half later. Recommended: (a), limited to indexed assignment.
-- **FQ5. Reach of FUNC_UNDEFINED.** Recommended: F56. The alternative, using
+- **FQ5. Reach of FUNC_UNDEFINED.** Ruled as recommended: `FUNC_UNDEFINED` only where a user function is asked for by name (F56). Recommended: F56. The alternative, using
   it for every unknown function, changes existing output and would record
   errors that are only printed today.
-- **FQ6. Lifetime and redefinition.** Recommended: session lifetime with
+- **FQ6. Lifetime and redefinition.** Ruled as recommended: session lifetime, and defining the same name again replaces it (F29). Recommended: session lifetime with
   replacement (F29). The alternative is lifetime tied to the defining
   script, which is tidier but stops a subscript from supplying functions.
-- **FQ7. Loops inside bodies before M4.** The loop executor has no capture
+- **FQ7. Loops inside bodies before M4.** Ruled as recommended: refused in M2 and M3, enabled in M4. The loop executor has no capture
   gate and LOOP iterates its shared buffer in place (sec. 13.2).
   Recommended: refuse them in M2 and M3 and enable them in M4. The
   alternative moves that work into M2.
@@ -672,10 +707,11 @@ Expected once built: 105, 120, then the two functions listed.
 | Cites I1 sections at inherited rules | Met in the rule tags |
 | Contains the M0 findings | Sec. 13 |
 | Provenance section follows s3 | Sec. 2 |
-| Owner has seen the two spec-decided items | Open: sec. 11 awaits the owner |
+| Owner has seen the two spec-decided items | Met: the owner accepted both on 2026-12-29 (sec. 11), and ruled FQ1-FQ7 as recommended (sec. 12) |
 
 ## Change log
 
 | Date | Version | Change |
 | --- | --- | --- |
 | 2026-12-29 | v0.1 | First draft by member.ai.grok.xai: M0 findings at b5e3914b87 and the M1 spec. Review-needed. |
+| 2026-12-29 | v0.2 | Owner scope ruling, "a but scope in and allow room for all in v2": E3, E7 and E8 approved for build after M1; added Room for v2. Owner answered "a" on FQ1-FQ7 (all recommended) and accepted both spec-decided items; sec. 12 is now Owner rulings. Status: owner-approved pending peer review. |
