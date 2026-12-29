@@ -38,8 +38,8 @@ a { color: var(--mark); }
 
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; padding: 0.25rem 1rem 0.25rem 0.5rem; background: var(--paper); border-bottom: 1px solid var(--line); }
 header > a { margin-left: auto; color: var(--ink); font-weight: 600; text-decoration: none; }
-header > a + a { margin-left: 0; font-weight: 400; }
 header > a:hover { text-decoration: underline; }
+header > .go { margin: 0.15rem 0; padding: 0.25rem 0.9rem; border-radius: 4px; background: var(--mark); color: var(--on-mark); }
 main { min-height: 0; overflow: auto; }
 footer { display: flex; justify-content: space-between; gap: 1rem; min-height: 1.9rem; padding: 0.25rem 1rem; background: var(--paper); border-top: 1px solid var(--line); color: var(--faint); font-size: 0.875rem; }
 footer > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }

@@ -8,7 +8,7 @@
 // status: experimental
 'use client';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { MenuBar } from './MenuBar.jsx';
 import { TableList } from './TableList.jsx';
@@ -41,7 +41,7 @@ function Dialog({ title, onClose, children }) {
 }
 
 export function Shell({ app, children }) {
-  const router = useRouter();
+  const router = useRouter(), onSql = usePathname() === '/sql';
   const [hint, setHint] = useState('');
   const [place, setPlace] = useState('');
   const [dialog, setDialog] = useState('');   // 'open', 'about' or 'menu'
@@ -101,7 +101,7 @@ export function Shell({ app, children }) {
       <header>
         {app.bar.length > 0 && <MenuBar bar={app.bar} run={run} setHint={setHint} />}
         <Link href="/">{app.title}</Link>
-        {app.sql && <Link href="/sql" prefetch={false}>SQL</Link>}
+        {app.sql && <Link className="go" href={onSql ? '/' : '/sql'} prefetch={false}>{onSql ? 'Back to the app' : 'Write a SQL query'}</Link>}
       </header>
       <main>{children}</main>
       <footer>

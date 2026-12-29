@@ -47,7 +47,7 @@ browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
 
 ## The SQL page
 
-`/sql`, linked beside the app's name. Type a `SELECT`, press Run or Ctrl+Enter; Stop ends
+`/sql`, behind the **Write a SQL query** button beside the app's name. Type a `SELECT`, press Run or Ctrl+Enter; Stop ends
 a query that is running. The list beside the box shows every table and, under its `+`, the
 fields; a click puts the name in the box, at the cursor. In an empty box a table starts a
 `SELECT`. Clear empties the box; Ctrl+Z takes back a click or a Clear.
@@ -77,7 +77,7 @@ Then in `dottalkpp/data/sqld.json`, beside `"limits"`, and restart the SQL serve
     "member_limits": { "member.ai.sqlpage": { "statement_timeout_s": 10, "memory_mb": 1024 } },
 
 The launcher finds the token file by itself. By hand, set `UIDEF_WEB_SQL_MEMBER` and
-`UIDEF_WEB_SQL_TOKEN_FILE` as well. Without them there is no SQL link, and `/sql` says why.
+`UIDEF_WEB_SQL_TOKEN_FILE` as well. Without them there is no such button, and `/sql` says why.
 
 ## SQL for programs
 
