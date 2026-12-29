@@ -155,8 +155,7 @@ Python line.
   macOS lane is proven.
 - Other presets (`windows-lean-*`, educational, development) are not
   certified from a cold clone (RELEASE_NOTES.md).
-- The tracked files `dottalkpp\bin\dottalkpp.ps1`, `.bat` and `.sh` are
-  empty. Use `datarun.ps1` (source) or `start.ps1` (release).
+- Start the program with `datarun.ps1` (source) or `start.ps1` (release).
 
 ## Next
 
