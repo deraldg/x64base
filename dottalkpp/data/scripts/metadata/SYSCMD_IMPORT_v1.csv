@@ -178,6 +178,7 @@ CMD_REPLACE,REPLACE,command,public,cmd_REPLACE,T
 CMD_RETRO,RETRO,command,public,cmd_RETRO,T
 CMD_ROLLBACK,ROLLBACK,command,public,cmd_ROLLBACK,T
 CMD_RULE,RULE,command,public,cmd_RULE,T
+CMD_SAVEPOINT,SAVEPOINT,command,public,cmd_SAVEPOINT,T
 CMD_SCAN,SCAN,syntax-command,public,cmd_SCAN,T
 CMD_SCAN_BUFFER,SCAN_BUFFER,command,public,cmd_SCAN_BUFFER,T
 CMD_SCHEMAS,SCHEMAS,command,public,cmd_SCHEMAS,T

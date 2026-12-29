@@ -64,7 +64,7 @@ namespace {
 
 int g_checks = 0;
 int g_failed = 0;
-constexpr int kDeclaredMarkers = 24;
+constexpr int kDeclaredMarkers = 27;
 
 void check(bool ok, const std::string& marker, const std::string& detail) {
     ++g_checks;
@@ -355,8 +355,31 @@ int main() {
               "size at mark " + std::to_string(size_at_mark) + ", after cut " +
                   std::to_string(size_after_cut) + ", after write " +
                   std::to_string(size_after_write));
+
+        // H6: a mark belongs to the log it was taken in, not to a later one.
+        tbl::set_enabled(0, true);
+        const bool again = tbl::journal_note_buffer_on(0, dbf2.string()) && write(1, "F");
+        check(again && jm.valid && !tbl::journal_truncate_to(0, jm),
+              "SVPT_H6_mark_of_an_older_log_is_refused", "a cut used an offset from a closed log");
+        const tbl::JournalMark decided = tbl::journal_mark(0);
+        const bool marked = tbl::journal_begin_commit(0);
+        check(marked && !tbl::journal_truncate_to(0, decided),
+              "SVPT_H7_a_decided_log_is_not_cut", "the COMMIT marker could be cut away");
+        (void)tbl::journal_note_rollback(0);
     }
     sp.reset();
+
+    // ---- H8: history turned off while versions wait ---------------------------
+    {
+        tbl::TableBuffer tb;
+        tb.history_enabled = true;
+        (void)tb.add_change(1, tbl::CHANGE_UPDATE, nullptr, 1, "10");
+        (void)tb.add_change(1, tbl::CHANGE_UPDATE, nullptr, 1, "11");
+        tb.history_enabled = false;
+        (void)tb.add_change(1, tbl::CHANGE_UPDATE, nullptr, 1, "12");
+        const std::string got = tb.changes.size() == 1 ? tb.changes.begin()->second.new_values[1] : "<several>";
+        check(got == "12", "SVPT_H8_the_newest_write_wins_after_history_off", "kept '" + got + "'");
+    }
 
     tbl::reset_all();
     fs::remove_all(root, ec);

@@ -62,6 +62,23 @@ struct ChangeEntry {
     bool is_null(int field1) const { return null_fields.count(field1) != 0; }
 };
 
+// Where the redo log of an area ended at one moment (see journal_mark below).
+struct JournalMark {
+    bool          valid {false};
+    bool          journaling {false};
+    long long     offset {0};
+    std::uint64_t change_count {0};
+    std::uint64_t log_id {0};       // which log the offset is in
+};
+
+// A named point in one area's waiting changes (SAVEPOINT; the rules are in
+// cli/table_savepoint.hpp).
+struct Savepoint {
+    std::string   name {};          // upper case
+    std::uint64_t mark {0};         // the first write sequence after it
+    JournalMark   journal {};
+};
+
 // Per-area change buffer
 class TableBuffer {
 public:
@@ -79,11 +96,20 @@ public:
     std::multimap<std::uint64_t, ChangeEntry> changes;
     std::uint64_t                   next_priority = 0;   // next write sequence; never wraps (WM-4a)
 
+    // SAVEPOINT, oldest first. A savepoint needs every write kept apart, so the
+    // first one turns history on; history_for_savepoints remembers to turn it
+    // off again when the buffer empties.
+    std::vector<Savepoint>          savepoints;
+    bool                            history_for_savepoints = false;
+
     bool empty() const { return changes.empty(); }
 
     void clear() {
         changes.clear();
         next_priority = 0;
+        savepoints.clear();
+        if (history_for_savepoints) history_enabled = false;
+        history_for_savepoints = false;
     }
 
     // Returns the priority assigned to the resulting entry: in history mode the
@@ -132,6 +158,7 @@ struct BufferJournalInfo {
     bool                  open {false};
     std::FILE*            fp {nullptr};       // append-only .tbj handle while open
     std::uint64_t         change_count {0};   // redo records since the log opened
+    std::uint64_t         log_id {0};         // a new number each time a log is opened
     // The version the header on disk declares right now. A log is promoted in
     // place by what it comes to contain (P -> TBJ2, a NULL token -> TBJ3) and
     // is never demoted, so each promotion writes max(current, wanted).
@@ -332,13 +359,10 @@ bool journal_note_change(int area0, const ChangeEntry& entry);
 // A mark on an area that is not journaling is valid and its truncation is a
 // no-op. A mark is INVALID when the log is refused or its handle is not open:
 // there is then no length to return to, and the caller must treat the
-// statement's failure as the transaction's. Truncation refuses a prepared log.
-struct JournalMark {
-    bool          valid {false};
-    bool          journaling {false};
-    long long     offset {0};
-    std::uint64_t change_count {0};
-};
+// statement's failure as the transaction's. Truncation refuses a prepared or
+// decided log, and a log opened since the mark was taken (log_id): the offset
+// belongs to a file that is gone. JournalMark is defined above TableBuffer,
+// whose savepoints hold one.
 JournalMark journal_mark(int area0);
 bool journal_truncate_to(int area0, const JournalMark& mark);
 // Write-ahead: append the COMMIT marker and durably fsync the redo log BEFORE the
