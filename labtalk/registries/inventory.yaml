@@ -6,6 +6,7 @@
 # already exist, so a lesson, a lab, a dataset or a sample database is NOT listed
 # here. This file holds only what has no other home:
 #
+#   gaps      a protocol or rule that its own list does not name yet
 #   systems   a sample company or app in the repository with no row in
 #             test_schemas.yaml or HOUSE_Apps
 #   outside   a thing kept outside the repository: a page or a skill on claude.ai, a file in
@@ -25,10 +26,20 @@ schema:
   path: "(systems) Its folder, relative to the repository root."
   place: "(outside) claude_page | claude_skill | project_files | grimwood"
   where: "(outside) The link, folder or file. For project_files, a file or folder under the project's shared folder; a folder ends in /."
-  copy: "(outside) only = GitHub holds no copy | copy = `source` holds the same work; `state` says which one is edited | build = made from `source`, can be made again | backed_up = also on GitHub, as `source` says"
+  copy: "(outside) only = GitHub holds no copy | copy = `source` holds the same work; `state` says which one is edited | build = made from `source`, can be made again | picture = a screenshot of `source`, which is not a path here | backed_up = also on GitHub, as `source` says"
   source: "(outside, not for `only`) What it is a copy of, or is made from. A path here must exist unless `pending` is set."
   pending: "The pull request (a number) or the branch (its name) that will bring `source`. Remove it once merged; the check says when."
+  doc: "(gaps) The document that states the protocol. The check says when the list has it and the row can go."
   checked: Date somebody last looked at the thing itself (UTC).
+
+gaps:          # protocols and rules that docs/contracts/CONTRACT_REGISTRY_V1.md does not list yet.
+               # Contracts kept in docs/contracts are found by the tool, so only the others are typed here.
+  - {name: The BBS, doc: docs/maintenance/AI_BBS_OPERATIONS_RUNBOOK_V1.md}
+  - {name: "The conch, which says who may land work now", doc: docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md}
+  - {name: How AI sessions share the tree, doc: docs/maintenance/AI_SESSION_COORDINATION_PROTOCOL_V1.md}
+  - {name: How work lands by pull request, doc: docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md}
+  - {name: "The LTI 1.3 learning tool", doc: docs/maintenance/X64BASE_LTI13_TOOL_SCOPING_V1.md}
+  - {name: The laws for AI helpers and people, doc: labtalk/ai_portal/AI_AGENT_LAWS_SEED_V1.md}
 
 systems:       # each sample company has a row in test_schemas.yaml or HOUSE_Apps instead
   - id: inventory.system.company_kit
@@ -122,6 +133,42 @@ outside:
     where: https://claude.ai/artifact/T2inkGoZyE6Sg7dWBW7fgm
     copy: only
     checked: 2026-12-26
+
+  - id: inventory.page.entra_plan
+    name: "Showing off Microsoft Entra: the plan"
+    what: The plan for a real sign-in in front of the boat company's pay slips.
+    state: being built (AIF-216)
+    place: claude_page
+    where: https://claude.ai/artifact/4P6uuMs36quosNhRh2PW17
+    copy: only
+    checked: 2026-12-29
+
+  - id: inventory.page.site_calculate
+    name: What else x64base.com could calculate
+    what: Which hand-kept lists and counts on the website a tool could make.
+    state: first steps built; the rest is open
+    place: claude_page
+    where: https://claude.ai/artifact/MXcRWVVMVmeXt9sETPcTXu
+    copy: only
+    checked: 2026-12-29
+
+  - id: inventory.page.site_streamline
+    name: Plan to streamline x64base.com
+    what: One home for each subject, and menus built from one list.
+    state: being tried on the website sandbox
+    place: claude_page
+    where: https://claude.ai/artifact/8rkFsCWQX7cyByut2zY1SH
+    copy: only
+    checked: 2026-12-29
+
+  - id: inventory.page.storyboard_plan
+    name: "Storyboard super project: map and plan"
+    what: What we have on the history of data systems, and the order to teach it in.
+    state: the plan the history lessons follow
+    place: claude_page
+    where: https://claude.ai/artifact/McXn5hCTxtqVgFigaMDxYU
+    copy: only
+    checked: 2026-12-29
 
   # --- skills saved in the owner's Claude account --------------------------------
   - id: inventory.skill.labtalk
@@ -292,6 +339,145 @@ outside:
     copy: build
     source: tools/reports/onboarding_view.py
     checked: 2026-12-26
+
+  - id: inventory.file.orf_app_screens
+    name: Oregon Rain Forest app screenshots
+    what: Six pictures of the boat company's app, from the day's work to an invoice.
+    state: as of 2026-12-26
+    place: project_files
+    where: pseudo-sap/app/
+    copy: build
+    source: dottalkpp/data/systems/oregon_rain_forest/app
+    checked: 2026-12-29
+
+  - id: inventory.file.measure_one_schema
+    name: One-company measuring script
+    what: A small script that measures one company for the schemas page, without measuring them all.
+    state: a working tool, written for one cloud folder; not in the repository
+    place: project_files
+    where: pseudo-sap/tools/
+    copy: only
+    checked: 2026-12-29
+
+  - id: inventory.file.ltc_app_screens
+    name: Long Tom Creamery app screenshots
+    what: Four pictures of the creamery's app, the recall page among them.
+    state: as of 2026-12-26
+    place: project_files
+    where: long-tom-app/
+    copy: build
+    source: dottalkpp/data/systems/long_tom_creamery/app
+    checked: 2026-12-29
+
+  - id: inventory.file.ltc_catalog
+    name: Long Tom Creamery sales catalog, PDF and one-file page
+    what: The catalog, ready to print or send, and its cover.
+    state: current when made; rebuild after a price or product change
+    place: project_files
+    where: long-tom-catalog/
+    copy: build
+    source: dottalkpp/data/systems/long_tom_creamery/scripts/ltc_catalog.py
+    checked: 2026-12-29
+
+  - id: inventory.file.ltc_drawings
+    name: Long Tom Creamery drawings, PDF and one-file page
+    what: The company and its tables, drawn.
+    state: current when made; rebuild after a table is added or renamed
+    place: project_files
+    where: long-tom-drawings/
+    copy: build
+    source: dottalkpp/data/systems/long_tom_creamery/scripts/ltc_diagrams.py
+    checked: 2026-12-29
+
+  - id: inventory.file.ltc_screens
+    name: Long Tom Creamery on PSAP, one-file page
+    what: The creamery's screens as one file, with three pictures of them.
+    state: as of 2026-12-27
+    place: project_files
+    where: long-tom-screens/
+    copy: build
+    source: dottalkpp/data/systems/long_tom_creamery/scripts/ltc_screens.py
+    checked: 2026-12-29
+
+  - id: inventory.file.staff_door_screen
+    name: Staff door screenshot
+    what: The practice sign-in opening one pay slip and refusing another.
+    state: as of 2026-12-29
+    place: project_files
+    where: entra/
+    copy: build
+    source: src/labtalk/staff_door
+    pending: 1146
+    checked: 2026-12-29
+
+  - id: inventory.file.storyboard_lessons
+    name: Three history lessons, reading copies
+    what: Follow the Ring, The Rules Move In, and Two Clerks, One Soldier.
+    state: as of 2026-12-27; read the repository's
+    place: project_files
+    where: [storyboard/follow_the_ring_v0.md, storyboard/the_rules_move_in_v0.md, storyboard/two_clerks_one_soldier_v0.md]
+    copy: copy
+    source: labtalk/lessons/student
+    checked: 2026-12-29
+
+  - id: inventory.file.punch_a_card
+    name: Punch a card, reading copy
+    what: The page where a student punches an 80-column card.
+    state: same as the repository's
+    place: project_files
+    where: storyboard/punch_a_card.html
+    copy: copy
+    source: labtalk/labs/the_card_that_came_back/punch_a_card.html
+    checked: 2026-12-29
+
+  - id: inventory.file.history_runs
+    name: COBOL and CODASYL test runs from 2026-12-27
+    what: Saved output of the history commands, with the script for the CODASYL one.
+    state: kept as evidence; not in the repository
+    place: project_files
+    where: [storyboard/cobol_run_2026-12-27.txt, storyboard/codasyl_run.dts, storyboard/codasyl_run_2026-12-27.txt]
+    copy: only
+    checked: 2026-12-29
+
+  - id: inventory.file.storyboard_screens
+    name: Storyboard page screenshots
+    what: Three pictures of the storyboard page and a lesson page.
+    state: as of 2026-12-28
+    place: project_files
+    where: storyboard/page/
+    copy: picture
+    source: the website sandbox, branch sandbox/site-streamline
+    checked: 2026-12-29
+
+  - id: inventory.file.sandbox_screens
+    name: Website sandbox screenshots
+    what: Thirty pictures of the new menus, doors and diagrams, light and dark.
+    state: as of 2026-12-27 to 2026-12-29
+    place: project_files
+    where: site-sandbox/
+    copy: picture
+    source: the website sandbox, branch sandbox/site-streamline
+    checked: 2026-12-29
+
+  - id: inventory.file.site_screens
+    name: Website page screenshots
+    what: Four pictures of the company cards, the schemas page and the SelfDoc page.
+    state: as of 2026-12-27
+    place: project_files
+    where: [sample-company-cards/, schemas-page/, selfdoc-page/]
+    copy: picture
+    source: x64base.com pages, before they were published
+    checked: 2026-12-29
+
+  - id: inventory.file.public_ai_screens
+    name: Public AI page screenshots
+    what: Two pictures of the AI pages anyone may see.
+    state: as of 2026-12-27
+    place: project_files
+    where: public-ai-page/
+    copy: build
+    source: tools/reports/public_onboarding.py
+    checked: 2026-12-29
 
   # --- on Grimwood, outside this repository -------------------------------------
   - id: inventory.site.x64base

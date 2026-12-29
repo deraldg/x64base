@@ -207,7 +207,7 @@ sections:
 
   - id: portal.inventory
     label: Inventory
-    description: What we have built besides the engine, in one page, with the things GitHub does not hold.
+    description: The one catalog of what we have built (versions, apps, tools, manuals, protocols, teaching), with the things GitHub does not hold.
     items:
       - id: doc.inventory
         label: What we have built
