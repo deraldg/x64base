@@ -13,7 +13,7 @@ import { caption, menuRows, planMenu } from '../lib/menu.js';
 import { applyForType } from '../lib/picture.js';
 import { findScreen, listOf, readScreens, screenRows, sheetOf } from '../lib/screens.js';
 import { shownText } from '../lib/shown.js';
-import { literal } from '../lib/sql.js';
+import { asWord, literal } from '../lib/sql.js';
 
 const file = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').split(/\r?\n/).filter(Boolean);
 
@@ -128,6 +128,14 @@ test('a value becomes a literal, or is refused', () => {
   assert.equal(literal('N', '1 OR 1=1'), undefined);
   assert.equal(literal('C', String.raw`O'Brien\ `), String.raw`('O''Brien\\ ')`);
   assert.equal(literal('M', 'x'), undefined);
+});
+
+test('a clicked name stays a word of its own', () => {
+  assert.equal(asWord('', 'Items', ''), 'Items');
+  assert.equal(asWord('ORDER BY c.Customer_Name', 'Items', ''), ' Items');
+  assert.equal(asWord('SELECT ', 'SKU', 'FROM Items'), 'SKU ');
+  assert.equal(asWord('SELECT SKU,', 'Price', ' FROM Items'), ' Price');
+  for (const before of ['c.', 'COUNT(']) assert.equal(asWord(before, 'SKU', ')'), 'SKU');
 });
 
 test('a row that is wrong is named, and the rest of the menu works', () => {

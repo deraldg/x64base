@@ -49,7 +49,8 @@ browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
 
 `/sql`, linked beside the app's name. Type a `SELECT`, press Run or Ctrl+Enter; Stop ends
 a query that is running. The list beside the box shows every table and, under its `+`, the
-fields; a click puts the name in the box.
+fields; a click puts the name in the box, at the cursor. In an empty box a table starts a
+`SELECT`. Clear empties the box; Ctrl+Z takes back a click or a Clear.
 
 - 200 rows, then 1,000 and 5,000 on request. Each step runs the query again.
 - Columns carry field names, because a query has to use them. NULL shows as a gray

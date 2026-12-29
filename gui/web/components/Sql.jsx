@@ -8,6 +8,7 @@
 // status: experimental
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { asWord } from '../lib/sql.js';
 import { Rows } from './Rows.jsx';
 
 const KEPT = 'x64base-web.sql';   // the last query, in this browser only
@@ -62,12 +63,18 @@ export function Sql({ tables, steps, isPublic }) {
     setShown({ ...answer, sql });
     setRunning(null);
   };
-  const put = (name, table = false) => {
+  // As if typed in place of what is selected, so Ctrl+Z takes it back; setRangeText would empty that memory.
+  const type = (words) => {
     const area = box.current;
     area.focus();
-    area.setRangeText(table && !area.value.trim() ? `SELECT * FROM ${name}` : name, area.selectionStart, area.selectionEnd, 'end');
+    if (!document.execCommand(words ? 'insertText' : 'delete', false, words)) area.setRangeText(words, area.selectionStart, area.selectionEnd, 'end');
     setText(area.value);
   };
+  const put = (name, table = false) => {
+    const { value, selectionStart, selectionEnd } = box.current;
+    type(table && !value.trim() ? `SELECT * FROM ${name}` : asWord(value.slice(0, selectionStart), name, value.slice(selectionEnd)));
+  };
+  const clear = () => { box.current.select(); type(''); };
   const onKeyDown = (e) => {
     if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return;
     e.preventDefault();
@@ -91,6 +98,7 @@ export function Sql({ tables, steps, isPublic }) {
         <p>
           <button type="submit" disabled={!!running || !text.trim()} title="Ctrl+Enter">Run</button>
           <button type="button" disabled={!running} onClick={() => running.abort()}>Stop</button>
+          <button type="button" disabled={!!running || !text} onClick={clear} title="Ctrl+Z brings it back">Clear</button>
           <span role="status">{says}</span>
         </p>
         {!running && shown?.error && <p className="refusal" role="alert">{shown.error}</p>}
