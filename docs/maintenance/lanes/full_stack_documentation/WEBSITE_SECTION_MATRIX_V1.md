@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1534 (257 pages, 1277 sections).
+Rows: 1674 (269 pages, 1405 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 678 | 387 | 367 |
+| dynamic | 702 | 495 | 375 |
 
 ## Pages
 
@@ -58,6 +58,7 @@ Rows: 1534 (257 pages, 1277 sections).
 | [docs/dev/selfdoc-feed-pipeline](https://x64base.com/docs/dev/selfdoc-feed-pipeline/) | maintained | dynamic | manual | 10 | docs/manuals/developer/generated/x64base_engine_feature_crosswalk_manual_section_v1.md; labtalk/reports/selfdoc/x64base_engine_feature_crosswalk_v1.csv; labtalk/reports/selfdoc/x64base_engine_feature_crosswalk_v1.md |
 | [docs/dev/selfdoc-website-publication](https://x64base.com/docs/dev/selfdoc-website-publication/) | maintained | dynamic | manual | 11 | docs/contracts/WEBSITE_SELFDOC_PUBLICATION_CONTRACT_V1.md |
 | [docs/dev/site-improvement-plan](https://x64base.com/docs/dev/site-improvement-plan/) | maintained | dynamic | manual | 9 | docs/maintenance/lanes/full_stack_documentation/WEBSITE_SECTION_MATRIX_V1.md |
+| [docs/dev/the-bridge](https://x64base.com/docs/dev/the-bridge/) | maintained | dynamic | manual | 5 | labtalk/philosophy/THESES_REGISTRY_V1.md; labtalk/philosophy/CO_PLANNING_THESIS_LEDGER_V1.md |
 | [docs/dev/third-party-acknowledgements](https://x64base.com/docs/dev/third-party-acknowledgements/) | maintained | dynamic | manual | 12 | vcpkg.json; docs/ai-friendly/GNUCOBOL_ACKNOWLEDGEMENT_AND_TOOLCHAIN_V1.md |
 | [docs/dev/website-documentation-matrix](https://x64base.com/docs/dev/website-documentation-matrix/) | maintained_current | dynamic | manual | 22 | site:public/artifacts/documentation-progress-v1.json; site:public/artifacts/website-section-matrix-v1.json |
 | [docs/dev/x64de](https://x64base.com/docs/dev/x64de/) | maintained | dynamic | manual | 9 | docs/manuals/developer/dev/dev-52-x64base-development-environment.md; coordination/X64DE_PROCESSES.csv; x64de.ps1; tools/x64de/check_x64de.py |
@@ -87,6 +88,7 @@ Rows: 1534 (257 pages, 1277 sections).
 | [docs/engine/api-reference](https://x64base.com/docs/engine/api-reference/) | derived | dynamic | ai | 9 | runtime/GUI/codec API surface |
 | [docs/engine/architecture](https://x64base.com/docs/engine/architecture/) | derived | dynamic | ai | 12 | engine layer source |
 | [docs/engine/cdx-lmdb-indexing](https://x64base.com/docs/engine/cdx-lmdb-indexing/) | derived | dynamic | ai | 11 | index backend source |
+| [docs/engine/client-and-server](https://x64base.com/docs/engine/client-and-server/) | maintained | dynamic | manual | 7 | docs/maintenance/lanes/sql_web_server; bindings/odbc; bindings/jdbc; bindings/js; bindings/pydottalk |
 | [docs/engine/dbf-64-specification](https://x64base.com/docs/engine/dbf-64-specification/) | derived | dynamic | ai | 7 | `xbase_64.hpp` / DBF_64 header layout + field-codec |
 | [docs/engine/dbf-flavors-and-indexes](https://x64base.com/docs/engine/dbf-flavors-and-indexes/) | maintained | dynamic | manual | 5 | docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md; include/xbase.hpp; include/xbase_64.hpp; include/xbase_vfp.hpp; src/cli/memo_display.cpp; src/xbase/fpt_reader.cpp |
 | [docs/engine/ecosystem-feature-comparison](https://x64base.com/docs/engine/ecosystem-feature-comparison/) | derived | dynamic | ai | 17 | crosswalk + ecosystem research |
@@ -120,13 +122,21 @@ Rows: 1534 (257 pages, 1277 sections).
 | [docs/getting-started/overview](https://x64base.com/docs/getting-started/overview/) | maintained | dynamic | manual | 3 | docs/manuals/user/getting-started.md |
 | [docs/getting-started/quickstart](https://x64base.com/docs/getting-started/quickstart/) | maintained | dynamic | manual | 9 | docs/manuals/user/getting-started.md; docs/manuals/user/install.md |
 | [docs/getting-started/user-manual](https://x64base.com/docs/getting-started/user-manual/) | derived | dynamic | ai | 2 | contract: docs/manuals/user |
+| [docs/getting-started/where-it-runs](https://x64base.com/docs/getting-started/where-it-runs/) | maintained | dynamic | manual | 6 | docs/maintenance/X64BASE_BUILD_MATRIX_V1.md; docs/manuals/user/install.md; docs/manuals/user/talk-on-android.md |
 | [docs/labtalk/academic-positioning](https://x64base.com/docs/labtalk/academic-positioning/) | maintained | dynamic | manual | 15 | docs/maintenance/SESSION_CLOSEOUT_WEBSITE_ACADEMIC_CREDIBILITY_2026-08-03.md |
 | [docs/labtalk/academic-start](https://x64base.com/docs/labtalk/academic-start/) | maintained | dynamic | manual | 6 | docs/maintenance/SESSION_CLOSEOUT_WEBSITE_ACADEMIC_CREDIBILITY_2026-08-03.md |
 | [docs/labtalk/agent-sync](https://x64base.com/docs/labtalk/agent-sync/) | maintained_current | dynamic | manual | 10 | site:public/artifacts/documentation-progress-v1.json |
 | [docs/labtalk/ai-portal-schemas](https://x64base.com/docs/labtalk/ai-portal-schemas/) | maintained | dynamic | manual | 6 | site:public/artifacts/documentation-progress-v1.json |
 | [docs/labtalk/ai-portal](https://x64base.com/docs/labtalk/ai-portal/) | maintained | dynamic | manual | 19 | site:public/artifacts/documentation-progress-v1.json |
 | [docs/labtalk/career-lessons](https://x64base.com/docs/labtalk/career-lessons/) | maintained | dynamic | manual | 5 | labtalk/lessons/career |
-| [docs/labtalk/cases-storyboard](https://x64base.com/docs/labtalk/cases-storyboard/) | maintained | dynamic | manual | 7 | LABTALK_SOURCE_TO_CASE_INVENTORY_V1.md; LABTALK_CASE_REVIEW_V2.md |
+| [docs/labtalk/cases-storyboard/a-machine-you-never-see](https://x64base.com/docs/labtalk/cases-storyboard/a-machine-you-never-see/) | derived | dynamic | automatic | 14 | generator: site:scripts/sync-cases-storyboard.mjs; labtalk/lessons/student/a_machine_you_never_see_v0.md |
+| [docs/labtalk/cases-storyboard/an-answer-with-a-receipt](https://x64base.com/docs/labtalk/cases-storyboard/an-answer-with-a-receipt/) | derived | dynamic | automatic | 14 | generator: site:scripts/sync-cases-storyboard.mjs; labtalk/lessons/student/an_answer_with_a_receipt_v0.md |
+| [docs/labtalk/cases-storyboard/every-dollar-twice](https://x64base.com/docs/labtalk/cases-storyboard/every-dollar-twice/) | derived | dynamic | automatic | 14 | generator: site:scripts/sync-cases-storyboard.mjs; labtalk/lessons/student/every_dollar_twice_v0.md |
+| [docs/labtalk/cases-storyboard/follow-the-ring](https://x64base.com/docs/labtalk/cases-storyboard/follow-the-ring/) | derived | dynamic | automatic | 14 | generator: site:scripts/sync-cases-storyboard.mjs; labtalk/lessons/student/follow_the_ring_v0.md |
+| [docs/labtalk/cases-storyboard/the-card-that-came-back](https://x64base.com/docs/labtalk/cases-storyboard/the-card-that-came-back/) | derived | dynamic | automatic | 15 | generator: site:scripts/sync-cases-storyboard.mjs; labtalk/lessons/student/the_card_that_came_back_v0.md |
+| [docs/labtalk/cases-storyboard/the-rules-move-in](https://x64base.com/docs/labtalk/cases-storyboard/the-rules-move-in/) | derived | dynamic | automatic | 14 | generator: site:scripts/sync-cases-storyboard.mjs; labtalk/lessons/student/the_rules_move_in_v0.md |
+| [docs/labtalk/cases-storyboard/two-clerks-one-soldier](https://x64base.com/docs/labtalk/cases-storyboard/two-clerks-one-soldier/) | derived | dynamic | automatic | 14 | generator: site:scripts/sync-cases-storyboard.mjs; labtalk/lessons/student/two_clerks_one_soldier_v0.md |
+| [docs/labtalk/cases-storyboard](https://x64base.com/docs/labtalk/cases-storyboard/) | maintained | dynamic | manual | 8 | LABTALK_SOURCE_TO_CASE_INVENTORY_V1.md; LABTALK_CASE_REVIEW_V2.md |
 | [docs/labtalk/current-work](https://x64base.com/docs/labtalk/current-work/) | maintained_current | dynamic | manual | 7 | generator: tools/fullstack_docs/build_current_work_feed.py; labtalk/registries/projects.yaml + labtalk/registries/ai_portal_tasks.yaml; site:public/artifacts/documentation-progress-v1.json |
 | [docs/labtalk/database-evolution](https://x64base.com/docs/labtalk/database-evolution/) | maintained | dynamic | manual | 7 | labtalk/diagrams/laboratory_campus_evolution_spine_v3.mmd; labtalk/LABTALK_X64BASE_PRESENTATION_PLAN_v0.md |
 | [docs/labtalk/education-features](https://x64base.com/docs/labtalk/education-features/) | maintained | dynamic | manual | 7 | docs/contracts/WEBSITE_SELFDOC_PUBLICATION_CONTRACT_V1.md; src/cli/cmd_idx.cpp; src/cli/cmd_reindex.cpp; src/cli/cmd_scx.cpp; src/cli/cmd_sort.cpp; src/cli/pre_poll.cpp; src/cli/shell_commands.cpp; src/edu/edu_ascii_table.cpp; src/edu/edu_six.cpp; src/edu/edu_snx.cpp; src/ext/cmd/cmd_student_hello.cpp; src/ext/fn/fn_student_text_autoreg.cpp |
@@ -174,10 +184,10 @@ Rows: 1534 (257 pages, 1277 sections).
 | [docs/talk-family/arctic](https://x64base.com/docs/talk-family/arctic/) | maintained | dynamic | manual | 1 | docs/maintenance/ARCTICTALK_RETRO_TUI_WORKBENCH_LANE_V1.md; docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md |
 | [docs/talk-family/arctictalk](https://x64base.com/docs/talk-family/arctictalk/) | maintained | dynamic | manual | 1 | docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md |
 | [docs/talk-family/parallel-gui-tui](https://x64base.com/docs/talk-family/parallel-gui-tui/) | maintained | dynamic | manual | 4 | docs/gui/GUI_TUI_STATUS_AND_BRANCH_STRATEGY_V1.md; docs/gui/WORKBENCH_STORY_V1.md |
-| [docs/talk-family/reltalk](https://x64base.com/docs/talk-family/reltalk/) | maintained | dynamic | manual | 2 | docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg |
-| [docs/talk-family/sqlsel](https://x64base.com/docs/talk-family/sqlsel/) | maintained | dynamic | manual | 6 | contract: src/cli/cmd_sql.cpp; site:public/artifacts/sqlsel-conformance-v1.json |
+| [docs/talk-family/reltalk](https://x64base.com/docs/talk-family/reltalk/) | maintained | dynamic | manual | 3 | docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg |
+| [docs/talk-family/sqlsel](https://x64base.com/docs/talk-family/sqlsel/) | maintained | dynamic | manual | 6 | contract: src/cli/cmd_sql.cpp |
 | [docs/talk-family/tabletalk](https://x64base.com/docs/talk-family/tabletalk/) | maintained | dynamic | manual | 1 | src/cli/table_buffer.cpp; src/cli/table_commit_core.cpp; src/cli/cmd_commit.cpp; src/cli/cmd_rollback.cpp |
-| [docs/talk-family/tuptalk](https://x64base.com/docs/talk-family/tuptalk/) | maintained | dynamic | manual | 1 | src/cli/cmd_tuptalk.cpp; src/cli/cmd_tuple.cpp; src/cli/cmd_tupexport.cpp; src/cli/cmd_tupvalidate.cpp |
+| [docs/talk-family/tuptalk](https://x64base.com/docs/talk-family/tuptalk/) | maintained | dynamic | manual | 2 | src/cli/cmd_tuptalk.cpp; src/cli/cmd_tuple.cpp; src/cli/cmd_tupexport.cpp; src/cli/cmd_tupvalidate.cpp |
 | [docs/talk-family/turbotalk](https://x64base.com/docs/talk-family/turbotalk/) | maintained | dynamic | manual | 1 | docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md |
 | [memory/overview](https://x64base.com/memory/overview/) | maintained | dynamic | manual | 8 | tools/memory/consolidate.py |
 | [memory/roadmap](https://x64base.com/memory/roadmap/) | maintained | dynamic | manual | 4 | tools/memory/consolidate.py |
@@ -208,9 +218,9 @@ Rows: 1534 (257 pages, 1277 sections).
 | [products/labtalk](https://x64base.com/products/labtalk/) | derived | dynamic | ai | 13 | labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md |
 | [products/memotalk](https://x64base.com/products/memotalk/) | derived | dynamic | ai | 6 | src/memo; include/dottalk/minidb.hpp; src/memo/memo_zoo.cpp |
 | [products/odbc](https://x64base.com/products/odbc/) | derived | dynamic | ai | 10 | contract: bindings/odbc/CMakeLists.txt, bindings/odbc/RELEASE_NOTES.md, docs/manuals/user/odbc.md |
-| [products/parallel-gui-tui](https://x64base.com/products/parallel-gui-tui/) | derived | dynamic | ai | 7 | docs/gui/GUI_TUI_STATUS_AND_BRANCH_STRATEGY_V1.md; docs/gui/WORKBENCH_STORY_V1.md; gui/uidef/WORKBENCH.md; src/cli/cmd_workbench.cpp; src/cli/app_gui.cpp |
+| [products/parallel-gui-tui](https://x64base.com/products/parallel-gui-tui/) | derived | dynamic | ai | 11 | docs/gui/GUI_TUI_STATUS_AND_BRANCH_STRATEGY_V1.md; docs/gui/WORKBENCH_STORY_V1.md; gui/uidef/WORKBENCH.md; src/cli/cmd_workbench.cpp; src/cli/app_gui.cpp |
 | [products/reltalk](https://x64base.com/products/reltalk/) | derived | dynamic | ai | 2 | src/cli/join_engine.cpp |
-| [products/sqlsel](https://x64base.com/products/sqlsel/) | derived | dynamic | ai | 10 | SQLSEL statement contract + `docs/maintenance/SQLSEL_PDLC_LANE_V1.md` (R19 names the product, R20 publishes it); site:public/artifacts/sqlsel-conformance-v1.json |
+| [products/sqlsel](https://x64base.com/products/sqlsel/) | derived | dynamic | ai | 14 | SQLSEL statement contract + `docs/maintenance/SQLSEL_PDLC_LANE_V1.md` (R19 names the product, R20 publishes it); site:public/artifacts/sqlsel-conformance-v1.json |
 | [products/suite](https://x64base.com/products/suite/) | derived | dynamic | ai | 11 | contract: labtalk/diagrams/x64base_suite_map_v1.mmd, src/sqld/RELEASE_NOTES.md, bindings/odbc/RELEASE_NOTES.md, dottalkpp/data/systems/cascade_erp/app/RELEASE_NOTES.md, docs/maintenance/lanes/snowflake/SNOWFLAKE_TRIAL_RUNBOOK_V1.md, RELEASE_NOTES.md |
 | [products/tabletalk](https://x64base.com/products/tabletalk/) | derived | dynamic | ai | 1 | src/cli/table_buffer.cpp; src/cli/table_commit_core.cpp; src/cli/cmd_commit.cpp; src/cli/cmd_rollback.cpp |
 | [products/talk](https://x64base.com/products/talk/) | derived | dynamic | ai | 6 | contract: src/cli/cmd_talk.cpp, docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md |
@@ -237,6 +247,8 @@ Rows: 1534 (257 pages, 1277 sections).
 | [schemas/schema-cascade-erp](https://x64base.com/schemas/schema-cascade-erp/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
 | [schemas/schema-chinook](https://x64base.com/schemas/schema-chinook/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
 | [schemas/schema-s4style-erp](https://x64base.com/schemas/schema-s4style-erp/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
+| [schemas/schema-oregon-rain-forest](https://x64base.com/schemas/schema-oregon-rain-forest/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
+| [schemas/schema-long-tom-creamery](https://x64base.com/schemas/schema-long-tom-creamery/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
 | [schemas/schema-tpch-derived](https://x64base.com/schemas/schema-tpch-derived/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
 | [schemas/schema-tpcds-derived](https://x64base.com/schemas/schema-tpcds-derived/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
 | [schemas/schema-tpcc-derived](https://x64base.com/schemas/schema-tpcc-derived/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
@@ -523,6 +535,11 @@ inherited value is not repeated here.
 | &nbsp;&nbsp;[docs/dev/site-improvement-plan -- 5. Roadmap cleanup](https://x64base.com/docs/dev/site-improvement-plan/#5-roadmap-cleanup) |  |  |  |  |
 | &nbsp;&nbsp;[docs/dev/site-improvement-plan -- 6. Citation and prior-work layer](https://x64base.com/docs/dev/site-improvement-plan/#6-citation-and-prior-work-layer) |  |  |  |  |
 | [docs/dev/site-improvement-plan -- Operating rule](https://x64base.com/docs/dev/site-improvement-plan/#operating-rule) |  |  |  |  |
+| [docs/dev/the-bridge -- The thesis](https://x64base.com/docs/dev/the-bridge/#the-thesis) |  |  |  |  |
+| [docs/dev/the-bridge -- The two directions](https://x64base.com/docs/dev/the-bridge/#the-two-directions) |  |  |  |  |
+| [docs/dev/the-bridge -- Declaring is the first act of building](https://x64base.com/docs/dev/the-bridge/#declaring-is-the-first-act-of-building) |  |  |  |  |
+| [docs/dev/the-bridge -- Three house theses](https://x64base.com/docs/dev/the-bridge/#three-house-theses) |  |  |  |  |
+| [docs/dev/the-bridge -- Where it shows on this site](https://x64base.com/docs/dev/the-bridge/#where-it-shows-on-this-site) |  |  |  |  |
 | [docs/dev/third-party-acknowledgements -- Runtime and Engine Libraries](https://x64base.com/docs/dev/third-party-acknowledgements/#runtime-and-engine-libraries) |  |  |  | `4b416fef0` 2026-12-17 |
 | [docs/dev/third-party-acknowledgements -- Benchmarks, Datasets, and Test Oracles](https://x64base.com/docs/dev/third-party-acknowledgements/#benchmarks-datasets-and-test-oracles) |  |  |  | `4b416fef0` 2026-12-17 |
 | [docs/dev/third-party-acknowledgements -- Cross-Platform Test Tools](https://x64base.com/docs/dev/third-party-acknowledgements/#cross-platform-test-tools) |  |  |  | `4b416fef0` 2026-12-17 |
@@ -717,6 +734,13 @@ inherited value is not repeated here.
 | [docs/engine/cdx-lmdb-indexing -- Command Surface](https://x64base.com/docs/engine/cdx-lmdb-indexing/#command-surface) |  |  |  |  |
 | [docs/engine/cdx-lmdb-indexing -- Why This Fits LabTalk](https://x64base.com/docs/engine/cdx-lmdb-indexing/#why-this-fits-labtalk) |  |  |  |  |
 | [docs/engine/cdx-lmdb-indexing -- Third-Party Credit](https://x64base.com/docs/engine/cdx-lmdb-indexing/#third-party-credit) |  |  |  |  |
+| [docs/engine/client-and-server -- Three ways in](https://x64base.com/docs/engine/client-and-server/#three-ways-in) |  |  |  |  |
+| [docs/engine/client-and-server -- The SQL server](https://x64base.com/docs/engine/client-and-server/#the-sql-server) |  |  |  |  |
+| &nbsp;&nbsp;[docs/engine/client-and-server -- How ready it is](https://x64base.com/docs/engine/client-and-server/#how-ready-it-is) |  |  |  |  |
+| [docs/engine/client-and-server -- The clients](https://x64base.com/docs/engine/client-and-server/#the-clients) |  |  |  |  |
+| [docs/engine/client-and-server -- The other server](https://x64base.com/docs/engine/client-and-server/#the-other-server) |  |  |  |  |
+| [docs/engine/client-and-server -- What has not been done yet](https://x64base.com/docs/engine/client-and-server/#what-has-not-been-done-yet) |  |  |  |  |
+| [docs/engine/client-and-server -- Where to go deeper](https://x64base.com/docs/engine/client-and-server/#where-to-go-deeper) |  |  |  |  |
 | [docs/engine/dbf-64-specification -- Current explanatory diagrams](https://x64base.com/docs/engine/dbf-64-specification/#current-explanatory-diagrams) |  |  |  |  |
 | [docs/engine/dbf-64-specification -- Version byte](https://x64base.com/docs/engine/dbf-64-specification/#version-byte) |  |  |  |  |
 | [docs/engine/dbf-64-specification -- Table header](https://x64base.com/docs/engine/dbf-64-specification/#table-header) |  |  |  |  |
@@ -827,12 +851,12 @@ inherited value is not repeated here.
 | [docs/engine/pinocchio-benchmarks -- Machine identity](https://x64base.com/docs/engine/pinocchio-benchmarks/#machine-identity) |  |  |  |  |
 | [docs/engine/pinocchio-benchmarks -- Publication boundary](https://x64base.com/docs/engine/pinocchio-benchmarks/#publication-boundary) |  |  |  |  |
 | [docs/engine/pinocchio-benchmarks -- Next benchmark gate](https://x64base.com/docs/engine/pinocchio-benchmarks/#next-benchmark-gate) |  |  |  |  |
-| [docs/engine/primary-keys -- The three behaviours](https://x64base.com/docs/engine/primary-keys/#the-three-behaviours) |  |  |  | `55fd7073b` 2026-12-19 |
-| [docs/engine/primary-keys -- It is schema, not session state](https://x64base.com/docs/engine/primary-keys/#it-is-schema-not-session-state) |  |  | primary-key-policy | `55fd7073b` 2026-12-19 |
-| [docs/engine/primary-keys -- How each claim is proved](https://x64base.com/docs/engine/primary-keys/#how-each-claim-is-proved) |  |  | primary-key-policy | `55fd7073b` 2026-12-19 |
-| &nbsp;&nbsp;[docs/engine/primary-keys -- Why two arms are expected red](https://x64base.com/docs/engine/primary-keys/#why-two-arms-are-expected-red) |  |  |  | `55fd7073b` 2026-12-19 |
-| [docs/engine/primary-keys -- Where enforcement stops](https://x64base.com/docs/engine/primary-keys/#where-enforcement-stops) |  |  | primary-key-policy | `55fd7073b` 2026-12-19 |
-| [docs/engine/primary-keys -- How this page is kept honest](https://x64base.com/docs/engine/primary-keys/#how-this-page-is-kept-honest) |  |  | primary-key-policy | `55fd7073b` 2026-12-19 |
+| [docs/engine/primary-keys -- The three behaviours](https://x64base.com/docs/engine/primary-keys/#the-three-behaviours) |  |  |  |  |
+| [docs/engine/primary-keys -- It is schema, not session state](https://x64base.com/docs/engine/primary-keys/#it-is-schema-not-session-state) |  |  | primary-key-policy |  |
+| [docs/engine/primary-keys -- How each claim is proved](https://x64base.com/docs/engine/primary-keys/#how-each-claim-is-proved) |  |  | primary-key-policy |  |
+| &nbsp;&nbsp;[docs/engine/primary-keys -- Why two arms are expected red](https://x64base.com/docs/engine/primary-keys/#why-two-arms-are-expected-red) |  |  |  |  |
+| [docs/engine/primary-keys -- Where enforcement stops](https://x64base.com/docs/engine/primary-keys/#where-enforcement-stops) |  |  | primary-key-policy |  |
+| [docs/engine/primary-keys -- How this page is kept honest](https://x64base.com/docs/engine/primary-keys/#how-this-page-is-kept-honest) |  |  |  |  |
 | [docs/engine/proven-capabilities -- One engine, three DBF flavors](https://x64base.com/docs/engine/proven-capabilities/#one-engine-three-dbf-flavors) |  |  |  |  |
 | [docs/engine/proven-capabilities -- An index family, not an index](https://x64base.com/docs/engine/proven-capabilities/#an-index-family-not-an-index) |  |  |  |  |
 | [docs/engine/proven-capabilities -- Whole tables -- and their indexes -- in RAM](https://x64base.com/docs/engine/proven-capabilities/#whole-tables----and-their-indexes----in-ram) |  |  |  |  |
@@ -894,29 +918,29 @@ inherited value is not repeated here.
 | [docs/engine/specifications -- Workspaces](https://x64base.com/docs/engine/specifications/#workspaces) |  |  |  |  |
 | [docs/engine/specifications -- Verification surface](https://x64base.com/docs/engine/specifications/#verification-surface) |  |  |  |  |
 | [docs/engine/specifications -- Command and documentation surface](https://x64base.com/docs/engine/specifications/#command-and-documentation-surface) |  |  |  |  |
-| [docs/engine/sqlsel-and-sql-conformance -- What SQLsel is](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#what-sqlsel-is) |  |  | sqlsel-conformance | `d8c750b01` 2026-12-24 |
-| [docs/engine/sqlsel-and-sql-conformance -- How it is verified](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#how-it-is-verified) |  |  |  | `d8c750b01` 2026-12-24 |
-| [docs/engine/sqlsel-and-sql-conformance -- How much of the SQL standard it covers](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#how-much-of-the-sql-standard-it-covers) |  |  |  | `d8c750b01` 2026-12-24 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Core features covered in full](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#core-features-covered-in-full) |  |  |  | `d8c750b01` 2026-12-24 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Core features covered in part](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#core-features-covered-in-part) |  |  |  | `d8c750b01` 2026-12-24 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Core features not covered](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#core-features-not-covered) |  |  |  | `d8c750b01` 2026-12-24 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Beyond Core](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#beyond-core) |  |  |  | `d8c750b01` 2026-12-24 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- How this was measured](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#how-this-was-measured) |  |  |  | `d8c750b01` 2026-12-24 |
-| [docs/engine/sqlsel-and-sql-conformance -- What it does and does not do](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#what-it-does-and-does-not-do) |  |  | sqlsel-conformance | `d8c750b01` 2026-12-24 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Not supported](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#not-supported) |  |  |  | `d8c750b01` 2026-12-24 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- NULL, blank and absence](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#null-blank-and-absence) |  |  |  | `d8c750b01` 2026-12-24 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Memo writes](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#memo-writes) |  |  |  | `d8c750b01` 2026-12-24 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- What a SELECT sees inside a transaction (WM-5)](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#what-a-select-sees-inside-a-transaction-wm-5) |  |  |  | `d8c750b01` 2026-12-24 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Index use](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#index-use) |  |  |  | `d8c750b01` 2026-12-24 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- The same core under ODBC](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#the-same-core-under-odbc) |  |  |  | `d8c750b01` 2026-12-24 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Verification counts](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#verification-counts) |  |  | sqlsel-conformance | `d8c750b01` 2026-12-24 |
-| [docs/engine/sqlsel-and-sql-conformance -- The hard switch: SET MODE SQL](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#the-hard-switch-set-mode-sql) |  |  | sqlsel-conformance | `d8c750b01` 2026-12-24 |
-| [docs/engine/sqlsel-and-sql-conformance -- The SQL command family](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#the-sql-command-family) |  |  | sqlsel-conformance | `d8c750b01` 2026-12-24 |
-| [docs/engine/sqlsel-and-sql-conformance -- RelTalk and SQLsel: two ways to reach connected data](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#reltalk-and-sqlsel-two-ways-to-reach-connected-data) |  |  |  | `d8c750b01` 2026-12-24 |
-| [docs/engine/sqlsel-and-sql-conformance -- SQL conformance map](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#sql-conformance-map) |  |  | sqlsel-conformance | `d8c750b01` 2026-12-24 |
-| [docs/engine/sqlsel-and-sql-conformance -- Checking these claims](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#checking-these-claims) |  |  |  | `d8c750b01` 2026-12-24 |
-| [docs/engine/sqlsel-and-sql-conformance -- How this page is kept honest](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#how-this-page-is-kept-honest) |  |  | sqlsel-conformance | `d8c750b01` 2026-12-24 |
-| [docs/engine/sqlsel-and-sql-conformance -- Page history](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#page-history) |  |  |  | `d8c750b01` 2026-12-24 |
+| [docs/engine/sqlsel-and-sql-conformance -- What SQLsel is](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#what-sqlsel-is) |  |  | sqlsel-conformance |  |
+| [docs/engine/sqlsel-and-sql-conformance -- How it is verified](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#how-it-is-verified) |  |  |  |  |
+| [docs/engine/sqlsel-and-sql-conformance -- How much of the SQL standard it covers](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#how-much-of-the-sql-standard-it-covers) |  |  |  |  |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Core features covered in full](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#core-features-covered-in-full) |  |  |  |  |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Core features covered in part](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#core-features-covered-in-part) |  |  |  |  |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Core features not covered](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#core-features-not-covered) |  |  |  |  |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Beyond Core](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#beyond-core) |  |  |  |  |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- How this was measured](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#how-this-was-measured) |  |  |  |  |
+| [docs/engine/sqlsel-and-sql-conformance -- What it does and does not do](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#what-it-does-and-does-not-do) |  |  | sqlsel-conformance |  |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Not supported](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#not-supported) |  |  |  |  |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- NULL, blank and absence](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#null-blank-and-absence) |  |  |  |  |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Memo writes](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#memo-writes) |  |  |  |  |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- What a SELECT sees inside a transaction (WM-5)](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#what-a-select-sees-inside-a-transaction-wm-5) |  |  |  |  |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Index use](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#index-use) |  |  |  |  |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- The same core under ODBC](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#the-same-core-under-odbc) |  |  |  |  |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Verification counts](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#verification-counts) |  |  | sqlsel-conformance |  |
+| [docs/engine/sqlsel-and-sql-conformance -- The hard switch: SET MODE SQL](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#the-hard-switch-set-mode-sql) |  |  | sqlsel-conformance |  |
+| [docs/engine/sqlsel-and-sql-conformance -- The SQL command family](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#the-sql-command-family) |  |  | sqlsel-conformance |  |
+| [docs/engine/sqlsel-and-sql-conformance -- RelTalk and SQLsel: two ways to reach connected data](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#reltalk-and-sqlsel-two-ways-to-reach-connected-data) |  |  |  |  |
+| [docs/engine/sqlsel-and-sql-conformance -- SQL conformance map](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#sql-conformance-map) |  |  | sqlsel-conformance |  |
+| [docs/engine/sqlsel-and-sql-conformance -- Checking these claims](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#checking-these-claims) |  |  |  |  |
+| [docs/engine/sqlsel-and-sql-conformance -- How this page is kept honest](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#how-this-page-is-kept-honest) |  |  |  |  |
+| [docs/engine/sqlsel-and-sql-conformance -- Page history](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#page-history) |  |  |  |  |
 | [docs/engine/workspaces -- The command surface](https://x64base.com/docs/engine/workspaces/#the-command-surface) |  |  |  |  |
 | &nbsp;&nbsp;[docs/engine/workspaces -- Version 3, and why version 2 stays](https://x64base.com/docs/engine/workspaces/#version-3-and-why-version-2-stays) |  |  |  |  |
 | &nbsp;&nbsp;[docs/engine/workspaces -- The catalog](https://x64base.com/docs/engine/workspaces/#the-catalog) |  |  |  |  |
@@ -1032,6 +1056,12 @@ inherited value is not repeated here.
 | [docs/getting-started/quickstart -- Next](https://x64base.com/docs/getting-started/quickstart/#next) |  |  |  | `58262b734` 2026-12-24 |
 | [docs/getting-started/user-manual -- Start here](https://x64base.com/docs/getting-started/user-manual/#start-here) |  |  |  | `4de1bf41c` 2026-12-07 |
 | [docs/getting-started/user-manual -- Chapters](https://x64base.com/docs/getting-started/user-manual/#chapters) |  |  |  | `4de1bf41c` 2026-12-07 |
+| [docs/getting-started/where-it-runs -- In one table](https://x64base.com/docs/getting-started/where-it-runs/#in-one-table) |  |  |  |  |
+| [docs/getting-started/where-it-runs -- Windows](https://x64base.com/docs/getting-started/where-it-runs/#windows) |  |  |  |  |
+| [docs/getting-started/where-it-runs -- Linux and WSL](https://x64base.com/docs/getting-started/where-it-runs/#linux-and-wsl) |  |  |  |  |
+| [docs/getting-started/where-it-runs -- Android](https://x64base.com/docs/getting-started/where-it-runs/#android) |  |  |  |  |
+| [docs/getting-started/where-it-runs -- IBM Z mainframes](https://x64base.com/docs/getting-started/where-it-runs/#ibm-z-mainframes) |  |  |  |  |
+| [docs/getting-started/where-it-runs -- Across machines](https://x64base.com/docs/getting-started/where-it-runs/#across-machines) |  |  |  |  |
 | [docs/labtalk/academic-positioning -- Status and Claim Boundary](https://x64base.com/docs/labtalk/academic-positioning/#status-and-claim-boundary) |  |  |  |  |
 | [docs/labtalk/academic-positioning -- Executive Assessment](https://x64base.com/docs/labtalk/academic-positioning/#executive-assessment) |  |  |  |  |
 | [docs/labtalk/academic-positioning -- Academic Crosswalk](https://x64base.com/docs/labtalk/academic-positioning/#academic-crosswalk) |  |  |  |  |
@@ -1093,6 +1123,106 @@ inherited value is not repeated here.
 | [docs/labtalk/career-lessons -- Career Lesson Shape](https://x64base.com/docs/labtalk/career-lessons/#career-lesson-shape) |  |  |  |  |
 | [docs/labtalk/career-lessons -- Example Reading](https://x64base.com/docs/labtalk/career-lessons/#example-reading) |  |  |  |  |
 | [docs/labtalk/career-lessons -- Suggest a Career Lesson](https://x64base.com/docs/labtalk/career-lessons/#suggest-a-career-lesson) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/a-machine-you-never-see -- Purpose](https://x64base.com/docs/labtalk/cases-storyboard/a-machine-you-never-see/#purpose) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/a-machine-you-never-see -- Concepts](https://x64base.com/docs/labtalk/cases-storyboard/a-machine-you-never-see/#concepts) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/a-machine-you-never-see -- Source Story](https://x64base.com/docs/labtalk/cases-storyboard/a-machine-you-never-see/#source-story) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/a-machine-you-never-see -- Data / Command Setup](https://x64base.com/docs/labtalk/cases-storyboard/a-machine-you-never-see/#data--command-setup) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/a-machine-you-never-see -- Student Path](https://x64base.com/docs/labtalk/cases-storyboard/a-machine-you-never-see/#student-path) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/a-machine-you-never-see -- Expected Observations](https://x64base.com/docs/labtalk/cases-storyboard/a-machine-you-never-see/#expected-observations) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/a-machine-you-never-see -- How it works](https://x64base.com/docs/labtalk/cases-storyboard/a-machine-you-never-see/#how-it-works) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/a-machine-you-never-see -- Through History](https://x64base.com/docs/labtalk/cases-storyboard/a-machine-you-never-see/#through-history) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/a-machine-you-never-see -- Questions](https://x64base.com/docs/labtalk/cases-storyboard/a-machine-you-never-see/#questions) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/a-machine-you-never-see -- Where the comparison stops](https://x64base.com/docs/labtalk/cases-storyboard/a-machine-you-never-see/#where-the-comparison-stops) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/a-machine-you-never-see -- Proof Links](https://x64base.com/docs/labtalk/cases-storyboard/a-machine-you-never-see/#proof-links) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/a-machine-you-never-see -- Sources](https://x64base.com/docs/labtalk/cases-storyboard/a-machine-you-never-see/#sources) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/a-machine-you-never-see -- Instructor Notes](https://x64base.com/docs/labtalk/cases-storyboard/a-machine-you-never-see/#instructor-notes) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/a-machine-you-never-see -- Next Gate](https://x64base.com/docs/labtalk/cases-storyboard/a-machine-you-never-see/#next-gate) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/an-answer-with-a-receipt -- Purpose](https://x64base.com/docs/labtalk/cases-storyboard/an-answer-with-a-receipt/#purpose) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/an-answer-with-a-receipt -- Concepts](https://x64base.com/docs/labtalk/cases-storyboard/an-answer-with-a-receipt/#concepts) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/an-answer-with-a-receipt -- Source Story](https://x64base.com/docs/labtalk/cases-storyboard/an-answer-with-a-receipt/#source-story) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/an-answer-with-a-receipt -- Data / Command Setup](https://x64base.com/docs/labtalk/cases-storyboard/an-answer-with-a-receipt/#data--command-setup) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/an-answer-with-a-receipt -- Student Path](https://x64base.com/docs/labtalk/cases-storyboard/an-answer-with-a-receipt/#student-path) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/an-answer-with-a-receipt -- Expected Observations](https://x64base.com/docs/labtalk/cases-storyboard/an-answer-with-a-receipt/#expected-observations) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/an-answer-with-a-receipt -- How it works](https://x64base.com/docs/labtalk/cases-storyboard/an-answer-with-a-receipt/#how-it-works) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/an-answer-with-a-receipt -- Through History](https://x64base.com/docs/labtalk/cases-storyboard/an-answer-with-a-receipt/#through-history) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/an-answer-with-a-receipt -- Questions](https://x64base.com/docs/labtalk/cases-storyboard/an-answer-with-a-receipt/#questions) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/an-answer-with-a-receipt -- Where the comparison stops](https://x64base.com/docs/labtalk/cases-storyboard/an-answer-with-a-receipt/#where-the-comparison-stops) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/an-answer-with-a-receipt -- Proof Links](https://x64base.com/docs/labtalk/cases-storyboard/an-answer-with-a-receipt/#proof-links) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/an-answer-with-a-receipt -- Sources](https://x64base.com/docs/labtalk/cases-storyboard/an-answer-with-a-receipt/#sources) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/an-answer-with-a-receipt -- Instructor Notes](https://x64base.com/docs/labtalk/cases-storyboard/an-answer-with-a-receipt/#instructor-notes) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/an-answer-with-a-receipt -- Next Gate](https://x64base.com/docs/labtalk/cases-storyboard/an-answer-with-a-receipt/#next-gate) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/every-dollar-twice -- Purpose](https://x64base.com/docs/labtalk/cases-storyboard/every-dollar-twice/#purpose) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/every-dollar-twice -- Concepts](https://x64base.com/docs/labtalk/cases-storyboard/every-dollar-twice/#concepts) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/every-dollar-twice -- Source Story](https://x64base.com/docs/labtalk/cases-storyboard/every-dollar-twice/#source-story) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/every-dollar-twice -- Data / Command Setup](https://x64base.com/docs/labtalk/cases-storyboard/every-dollar-twice/#data--command-setup) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/every-dollar-twice -- Student Path](https://x64base.com/docs/labtalk/cases-storyboard/every-dollar-twice/#student-path) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/every-dollar-twice -- Expected Observations](https://x64base.com/docs/labtalk/cases-storyboard/every-dollar-twice/#expected-observations) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/every-dollar-twice -- How it works](https://x64base.com/docs/labtalk/cases-storyboard/every-dollar-twice/#how-it-works) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/every-dollar-twice -- Through History](https://x64base.com/docs/labtalk/cases-storyboard/every-dollar-twice/#through-history) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/every-dollar-twice -- Questions](https://x64base.com/docs/labtalk/cases-storyboard/every-dollar-twice/#questions) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/every-dollar-twice -- Where the comparison stops](https://x64base.com/docs/labtalk/cases-storyboard/every-dollar-twice/#where-the-comparison-stops) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/every-dollar-twice -- Proof Links](https://x64base.com/docs/labtalk/cases-storyboard/every-dollar-twice/#proof-links) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/every-dollar-twice -- Sources](https://x64base.com/docs/labtalk/cases-storyboard/every-dollar-twice/#sources) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/every-dollar-twice -- Instructor Notes](https://x64base.com/docs/labtalk/cases-storyboard/every-dollar-twice/#instructor-notes) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/every-dollar-twice -- Next Gate](https://x64base.com/docs/labtalk/cases-storyboard/every-dollar-twice/#next-gate) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/follow-the-ring -- Purpose](https://x64base.com/docs/labtalk/cases-storyboard/follow-the-ring/#purpose) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/follow-the-ring -- Concepts](https://x64base.com/docs/labtalk/cases-storyboard/follow-the-ring/#concepts) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/follow-the-ring -- Source Story](https://x64base.com/docs/labtalk/cases-storyboard/follow-the-ring/#source-story) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/follow-the-ring -- Data / Command Setup](https://x64base.com/docs/labtalk/cases-storyboard/follow-the-ring/#data--command-setup) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/follow-the-ring -- Student Path](https://x64base.com/docs/labtalk/cases-storyboard/follow-the-ring/#student-path) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/follow-the-ring -- Expected Observations](https://x64base.com/docs/labtalk/cases-storyboard/follow-the-ring/#expected-observations) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/follow-the-ring -- How it works](https://x64base.com/docs/labtalk/cases-storyboard/follow-the-ring/#how-it-works) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/follow-the-ring -- Through History](https://x64base.com/docs/labtalk/cases-storyboard/follow-the-ring/#through-history) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/follow-the-ring -- Questions](https://x64base.com/docs/labtalk/cases-storyboard/follow-the-ring/#questions) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/follow-the-ring -- Where the comparison stops](https://x64base.com/docs/labtalk/cases-storyboard/follow-the-ring/#where-the-comparison-stops) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/follow-the-ring -- Proof Links](https://x64base.com/docs/labtalk/cases-storyboard/follow-the-ring/#proof-links) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/follow-the-ring -- Sources](https://x64base.com/docs/labtalk/cases-storyboard/follow-the-ring/#sources) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/follow-the-ring -- Instructor Notes](https://x64base.com/docs/labtalk/cases-storyboard/follow-the-ring/#instructor-notes) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/follow-the-ring -- Next Gate](https://x64base.com/docs/labtalk/cases-storyboard/follow-the-ring/#next-gate) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-card-that-came-back -- Purpose](https://x64base.com/docs/labtalk/cases-storyboard/the-card-that-came-back/#purpose) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-card-that-came-back -- Concepts](https://x64base.com/docs/labtalk/cases-storyboard/the-card-that-came-back/#concepts) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-card-that-came-back -- Source Story](https://x64base.com/docs/labtalk/cases-storyboard/the-card-that-came-back/#source-story) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-card-that-came-back -- Apps, dataset and commands](https://x64base.com/docs/labtalk/cases-storyboard/the-card-that-came-back/#apps-dataset-and-commands) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-card-that-came-back -- Setup](https://x64base.com/docs/labtalk/cases-storyboard/the-card-that-came-back/#setup) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-card-that-came-back -- Student Path](https://x64base.com/docs/labtalk/cases-storyboard/the-card-that-came-back/#student-path) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-card-that-came-back -- Expected Observations](https://x64base.com/docs/labtalk/cases-storyboard/the-card-that-came-back/#expected-observations) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-card-that-came-back -- How it works](https://x64base.com/docs/labtalk/cases-storyboard/the-card-that-came-back/#how-it-works) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-card-that-came-back -- Through History](https://x64base.com/docs/labtalk/cases-storyboard/the-card-that-came-back/#through-history) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-card-that-came-back -- Questions](https://x64base.com/docs/labtalk/cases-storyboard/the-card-that-came-back/#questions) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-card-that-came-back -- Where the comparison stops](https://x64base.com/docs/labtalk/cases-storyboard/the-card-that-came-back/#where-the-comparison-stops) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-card-that-came-back -- Proof Links](https://x64base.com/docs/labtalk/cases-storyboard/the-card-that-came-back/#proof-links) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-card-that-came-back -- Sources](https://x64base.com/docs/labtalk/cases-storyboard/the-card-that-came-back/#sources) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-card-that-came-back -- Instructor Notes](https://x64base.com/docs/labtalk/cases-storyboard/the-card-that-came-back/#instructor-notes) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-card-that-came-back -- Next Gate](https://x64base.com/docs/labtalk/cases-storyboard/the-card-that-came-back/#next-gate) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-rules-move-in -- Purpose](https://x64base.com/docs/labtalk/cases-storyboard/the-rules-move-in/#purpose) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-rules-move-in -- Concepts](https://x64base.com/docs/labtalk/cases-storyboard/the-rules-move-in/#concepts) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-rules-move-in -- Source Story](https://x64base.com/docs/labtalk/cases-storyboard/the-rules-move-in/#source-story) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-rules-move-in -- Data / Command Setup](https://x64base.com/docs/labtalk/cases-storyboard/the-rules-move-in/#data--command-setup) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-rules-move-in -- Student Path](https://x64base.com/docs/labtalk/cases-storyboard/the-rules-move-in/#student-path) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-rules-move-in -- Expected Observations](https://x64base.com/docs/labtalk/cases-storyboard/the-rules-move-in/#expected-observations) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-rules-move-in -- How it works](https://x64base.com/docs/labtalk/cases-storyboard/the-rules-move-in/#how-it-works) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-rules-move-in -- Through History](https://x64base.com/docs/labtalk/cases-storyboard/the-rules-move-in/#through-history) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-rules-move-in -- Questions](https://x64base.com/docs/labtalk/cases-storyboard/the-rules-move-in/#questions) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-rules-move-in -- Where the comparison stops](https://x64base.com/docs/labtalk/cases-storyboard/the-rules-move-in/#where-the-comparison-stops) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-rules-move-in -- Proof Links](https://x64base.com/docs/labtalk/cases-storyboard/the-rules-move-in/#proof-links) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-rules-move-in -- Sources](https://x64base.com/docs/labtalk/cases-storyboard/the-rules-move-in/#sources) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-rules-move-in -- Instructor Notes](https://x64base.com/docs/labtalk/cases-storyboard/the-rules-move-in/#instructor-notes) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/the-rules-move-in -- Next Gate](https://x64base.com/docs/labtalk/cases-storyboard/the-rules-move-in/#next-gate) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/two-clerks-one-soldier -- Purpose](https://x64base.com/docs/labtalk/cases-storyboard/two-clerks-one-soldier/#purpose) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/two-clerks-one-soldier -- Concepts](https://x64base.com/docs/labtalk/cases-storyboard/two-clerks-one-soldier/#concepts) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/two-clerks-one-soldier -- Source Story](https://x64base.com/docs/labtalk/cases-storyboard/two-clerks-one-soldier/#source-story) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/two-clerks-one-soldier -- Data / Command Setup](https://x64base.com/docs/labtalk/cases-storyboard/two-clerks-one-soldier/#data--command-setup) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/two-clerks-one-soldier -- Student Path](https://x64base.com/docs/labtalk/cases-storyboard/two-clerks-one-soldier/#student-path) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/two-clerks-one-soldier -- Expected Observations](https://x64base.com/docs/labtalk/cases-storyboard/two-clerks-one-soldier/#expected-observations) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/two-clerks-one-soldier -- How it works](https://x64base.com/docs/labtalk/cases-storyboard/two-clerks-one-soldier/#how-it-works) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/two-clerks-one-soldier -- Through History](https://x64base.com/docs/labtalk/cases-storyboard/two-clerks-one-soldier/#through-history) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/two-clerks-one-soldier -- Questions](https://x64base.com/docs/labtalk/cases-storyboard/two-clerks-one-soldier/#questions) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/two-clerks-one-soldier -- Where the comparison stops](https://x64base.com/docs/labtalk/cases-storyboard/two-clerks-one-soldier/#where-the-comparison-stops) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/two-clerks-one-soldier -- Proof Links](https://x64base.com/docs/labtalk/cases-storyboard/two-clerks-one-soldier/#proof-links) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/two-clerks-one-soldier -- Sources](https://x64base.com/docs/labtalk/cases-storyboard/two-clerks-one-soldier/#sources) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/two-clerks-one-soldier -- Instructor Notes](https://x64base.com/docs/labtalk/cases-storyboard/two-clerks-one-soldier/#instructor-notes) |  |  |  |  |
+| [docs/labtalk/cases-storyboard/two-clerks-one-soldier -- Next Gate](https://x64base.com/docs/labtalk/cases-storyboard/two-clerks-one-soldier/#next-gate) |  |  |  |  |
+| [docs/labtalk/cases-storyboard -- One Pay Run, Through History](https://x64base.com/docs/labtalk/cases-storyboard/#one-pay-run-through-history) |  |  |  |  |
 | [docs/labtalk/cases-storyboard -- Source Deck](https://x64base.com/docs/labtalk/cases-storyboard/#source-deck) |  |  |  |  |
 | [docs/labtalk/cases-storyboard -- Storyboard Panels](https://x64base.com/docs/labtalk/cases-storyboard/#storyboard-panels) |  |  |  |  |
 | [docs/labtalk/cases-storyboard -- What It Covers](https://x64base.com/docs/labtalk/cases-storyboard/#what-it-covers) |  |  |  |  |
@@ -1431,20 +1561,22 @@ inherited value is not repeated here.
 | [docs/labtalk/suggest-a-lesson -- Related Pages](https://x64base.com/docs/labtalk/suggest-a-lesson/#related-pages) |  |  |  |  |
 | [docs/talk-family/arctic -- What it does](https://x64base.com/docs/talk-family/arctic/#what-it-does) |  |  |  |  |
 | [docs/talk-family/arctictalk -- Legacy route](https://x64base.com/docs/talk-family/arctictalk/#legacy-route) |  |  |  |  |
-| [docs/talk-family/parallel-gui-tui -- What it does](https://x64base.com/docs/talk-family/parallel-gui-tui/#what-it-does) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/talk-family/parallel-gui-tui -- Current Surfaces](https://x64base.com/docs/talk-family/parallel-gui-tui/#current-surfaces) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/talk-family/parallel-gui-tui -- The Workbench, in the frames](https://x64base.com/docs/talk-family/parallel-gui-tui/#the-workbench-in-the-frames) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/talk-family/parallel-gui-tui -- Boundaries](https://x64base.com/docs/talk-family/parallel-gui-tui/#boundaries) |  |  |  | `4b416fef0` 2026-12-17 |
+| [docs/talk-family/parallel-gui-tui -- What it does](https://x64base.com/docs/talk-family/parallel-gui-tui/#what-it-does) |  |  |  |  |
+| [docs/talk-family/parallel-gui-tui -- Current Surfaces](https://x64base.com/docs/talk-family/parallel-gui-tui/#current-surfaces) |  |  |  |  |
+| [docs/talk-family/parallel-gui-tui -- The Workbench, in the frames](https://x64base.com/docs/talk-family/parallel-gui-tui/#the-workbench-in-the-frames) |  |  |  |  |
+| [docs/talk-family/parallel-gui-tui -- Boundaries](https://x64base.com/docs/talk-family/parallel-gui-tui/#boundaries) |  |  |  |  |
 | [docs/talk-family/reltalk -- What it does](https://x64base.com/docs/talk-family/reltalk/#what-it-does) |  |  |  |  |
+| [docs/talk-family/reltalk -- The join](https://x64base.com/docs/talk-family/reltalk/#the-join) |  |  |  |  |
 | [docs/talk-family/reltalk -- Canonical diagram](https://x64base.com/docs/talk-family/reltalk/#canonical-diagram) |  |  |  |  |
 | [docs/talk-family/sqlsel -- What it does](https://x64base.com/docs/talk-family/sqlsel/#what-it-does) |  |  |  |  |
 | [docs/talk-family/sqlsel -- Statement scoping](https://x64base.com/docs/talk-family/sqlsel/#statement-scoping) |  |  |  |  |
-| [docs/talk-family/sqlsel -- Verification](https://x64base.com/docs/talk-family/sqlsel/#verification) |  |  | sqlsel-talk-family-counts |  |
+| [docs/talk-family/sqlsel -- Verification](https://x64base.com/docs/talk-family/sqlsel/#verification) |  |  |  |  |
 | [docs/talk-family/sqlsel -- What a join does that a reader should know in advance](https://x64base.com/docs/talk-family/sqlsel/#what-a-join-does-that-a-reader-should-know-in-advance) |  |  |  |  |
 | [docs/talk-family/sqlsel -- Gaps, stated](https://x64base.com/docs/talk-family/sqlsel/#gaps-stated) |  |  |  |  |
 | [docs/talk-family/sqlsel -- SQLsel and RelTalk](https://x64base.com/docs/talk-family/sqlsel/#sqlsel-and-reltalk) |  |  |  |  |
 | [docs/talk-family/tabletalk -- What it does](https://x64base.com/docs/talk-family/tabletalk/#what-it-does) |  |  |  |  |
 | [docs/talk-family/tuptalk -- What it does](https://x64base.com/docs/talk-family/tuptalk/#what-it-does) |  |  |  |  |
+| [docs/talk-family/tuptalk -- Typical tasks](https://x64base.com/docs/talk-family/tuptalk/#typical-tasks) |  |  |  |  |
 | [docs/talk-family/turbotalk -- Legacy alias](https://x64base.com/docs/talk-family/turbotalk/#legacy-alias) |  |  |  |  |
 | [memory/overview -- The problem: the amnesiac collaborator](https://x64base.com/memory/overview/#the-problem-the-amnesiac-collaborator) |  |  |  |  |
 | [memory/overview -- The memory is human-side](https://x64base.com/memory/overview/#the-memory-is-human-side) |  |  |  |  |
@@ -1516,13 +1648,17 @@ inherited value is not repeated here.
 | [products/odbc -- Not in it yet](https://x64base.com/products/odbc/#not-in-it-yet) |  |  |  |  |
 | [products/odbc -- JDBC, the Java driver](https://x64base.com/products/odbc/#jdbc-the-java-driver) |  |  |  |  |
 | [products/odbc -- Where the current state lives](https://x64base.com/products/odbc/#where-the-current-state-lives) |  |  |  |  |
-| [products/parallel-gui-tui -- Overview](https://x64base.com/products/parallel-gui-tui/#overview) |  |  |  |  |
-| [products/parallel-gui-tui -- ArcticTalk Workbench, the main window](https://x64base.com/products/parallel-gui-tui/#arctictalk-workbench-the-main-window) |  |  |  |  |
-| [products/parallel-gui-tui -- The older DotTalk++ Workbench (frozen)](https://x64base.com/products/parallel-gui-tui/#the-older-dottalk-workbench-frozen) |  |  |  |  |
-| &nbsp;&nbsp;[products/parallel-gui-tui -- A database out of a memo field, opened in the GUI](https://x64base.com/products/parallel-gui-tui/#a-database-out-of-a-memo-field-opened-in-the-gui) |  |  |  |  |
-| &nbsp;&nbsp;[products/parallel-gui-tui -- The memo browser refuses, and says why](https://x64base.com/products/parallel-gui-tui/#the-memo-browser-refuses-and-says-why) |  |  |  |  |
-| &nbsp;&nbsp;[products/parallel-gui-tui -- Inspect, rebuild, then open](https://x64base.com/products/parallel-gui-tui/#inspect-rebuild-then-open) |  |  |  |  |
-| &nbsp;&nbsp;[products/parallel-gui-tui -- Two known problems in the older window](https://x64base.com/products/parallel-gui-tui/#two-known-problems-in-the-older-window) |  |  |  |  |
+| [products/parallel-gui-tui -- Overview](https://x64base.com/products/parallel-gui-tui/#overview) |  |  |  | `4b416fef0` 2026-12-17 |
+| [products/parallel-gui-tui -- ArcticTalk Workbench, the main window](https://x64base.com/products/parallel-gui-tui/#arctictalk-workbench-the-main-window) |  |  |  | `4b416fef0` 2026-12-17 |
+| [products/parallel-gui-tui -- The older DotTalk++ Workbench (frozen)](https://x64base.com/products/parallel-gui-tui/#the-older-dottalk-workbench-frozen) |  |  |  | `4b416fef0` 2026-12-17 |
+| &nbsp;&nbsp;[products/parallel-gui-tui -- A database out of a memo field, opened in the GUI](https://x64base.com/products/parallel-gui-tui/#a-database-out-of-a-memo-field-opened-in-the-gui) |  |  |  | `4b416fef0` 2026-12-17 |
+| &nbsp;&nbsp;[products/parallel-gui-tui -- The memo browser refuses, and says why](https://x64base.com/products/parallel-gui-tui/#the-memo-browser-refuses-and-says-why) |  |  |  | `4b416fef0` 2026-12-17 |
+| &nbsp;&nbsp;[products/parallel-gui-tui -- Inspect, rebuild, then open](https://x64base.com/products/parallel-gui-tui/#inspect-rebuild-then-open) |  |  |  | `4b416fef0` 2026-12-17 |
+| &nbsp;&nbsp;[products/parallel-gui-tui -- Two known problems in the older window](https://x64base.com/products/parallel-gui-tui/#two-known-problems-in-the-older-window) |  |  |  | `4b416fef0` 2026-12-17 |
+| [products/parallel-gui-tui -- Why the lane exists](https://x64base.com/products/parallel-gui-tui/#why-the-lane-exists) |  |  |  | `4b416fef0` 2026-12-17 |
+| [products/parallel-gui-tui -- Current Surfaces](https://x64base.com/products/parallel-gui-tui/#current-surfaces) |  |  |  | `4b416fef0` 2026-12-17 |
+| [products/parallel-gui-tui -- The Workbench, in the frames](https://x64base.com/products/parallel-gui-tui/#the-workbench-in-the-frames) |  |  |  | `4b416fef0` 2026-12-17 |
+| [products/parallel-gui-tui -- Boundaries](https://x64base.com/products/parallel-gui-tui/#boundaries) |  |  |  | `4b416fef0` 2026-12-17 |
 | [products/reltalk -- Overview](https://x64base.com/products/reltalk/#overview) |  |  |  |  |
 | [products/reltalk -- The join](https://x64base.com/products/reltalk/#the-join) |  |  |  |  |
 | [products/sqlsel -- Overview](https://x64base.com/products/sqlsel/#overview) |  |  |  |  |
@@ -1535,6 +1671,10 @@ inherited value is not repeated here.
 | [products/sqlsel -- Names resolve inside the current workspace](https://x64base.com/products/sqlsel/#names-resolve-inside-the-current-workspace) |  |  |  |  |
 | [products/sqlsel -- Deliberate boundaries](https://x64base.com/products/sqlsel/#deliberate-boundaries) |  |  |  |  |
 | [products/sqlsel -- Relationship to RelTalk](https://x64base.com/products/sqlsel/#relationship-to-reltalk) |  |  |  |  |
+| [products/sqlsel -- Examples at the prompt](https://x64base.com/products/sqlsel/#examples-at-the-prompt) |  |  |  |  |
+| [products/sqlsel -- Statement scoping](https://x64base.com/products/sqlsel/#statement-scoping) |  |  |  |  |
+| [products/sqlsel -- Verification](https://x64base.com/products/sqlsel/#verification) |  |  | sqlsel-talk-family-counts |  |
+| [products/sqlsel -- Gaps, stated](https://x64base.com/products/sqlsel/#gaps-stated) |  |  |  |  |
 | [products/suite -- One engine, many ways in](https://x64base.com/products/suite/#one-engine-many-ways-in) |  |  |  |  |
 | [products/suite -- How the pieces connect](https://x64base.com/products/suite/#how-the-pieces-connect) |  |  |  |  |
 | [products/suite -- Engine](https://x64base.com/products/suite/#engine) |  |  |  |  |
