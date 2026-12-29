@@ -177,9 +177,16 @@ html.dark body { background-repeat: no-repeat; }
 }
 .prose .diagram-frame img {
   display: block;
+  box-sizing: border-box;
   width: 100%;
+  max-width: 100%;
   height: auto;
   margin: 0 auto;
+  /* The frame is the card: an image rule of the site's own (the SelfDoc
+     drawings) must not add a second card inside it and push it past the edge. */
+  padding: 0;
+  border: 0;
+  border-radius: 0;
 }
 
 /* SANDBOX: a table wider than the text column scrolls inside itself, so the
