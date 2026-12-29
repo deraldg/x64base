@@ -20,6 +20,8 @@ web page in `gui/web` is its first user (AIF-201, DQ-0318).
 - `query(sql, { signal })` takes an AbortSignal. Aborting it stops the running statement:
   the query rejects with `ServerError` 57014 and the connection stays usable. A stop can
   take a moment, because the server looks for it between steps of its work.
+- `query(sql, { maxBytes })` gives up on an answer whose rows take more: it rejects with
+  `TooLarge` and the connection is closed.
 - Reads only so far: no transactions. Their frames are encoded.
 - The server has no encryption, so use it on this computer only. Read the token from its
   file and never put it on a command line.

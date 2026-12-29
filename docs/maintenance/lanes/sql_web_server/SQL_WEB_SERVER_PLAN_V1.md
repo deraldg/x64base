@@ -1,7 +1,9 @@
 # SQL over the web -- plan, V1
 
 - Status: step 1 approved by the owner 2026-12-28 PT with W-a..W-d as recommended, and
-  built (`gui/web/README.md`, "The SQL page"). Step 2 has no go. Of step 3 the safety part
+  built (`gui/web/README.md`, "The SQL page"). Step 2 has the owner's go
+  (2026-12-29 PT, "build sql page fpr te web next step") and is built, see "Step 2, as
+  built" below. Of step 3 the safety part
   has one (owner 2026-12-28 PT, "SURE", to "Shall I start on the safety work? You'd try it
   on Grimwood before paying for anything"); it is built, see "Step 3, the safety part"
   below. Renting a server, a name and going online have no go. The rest is the plan as
@@ -145,6 +147,21 @@ program sends its own member's token, and the web server logs in as that member,
 permissions and `member_limits` already apply. To settle then: how large numbers, dates
 and binary values are written in JSON, how a long answer is read in parts, how often a
 program may ask, and whether writes are ever offered. It stays on this computer.
+
+### Step 2, as built (2026-12-29 PT)
+
+`POST /api/sql`; how to use it: `gui/web/README.md`, "SQL for programs". What was left open above:
+
+| Question | Settled | Why |
+| --- | --- | --- |
+| Large numbers | JSON numbers with every digit; `"numbers": "text"` writes them as strings | exact in Python and most others; strings are there for JavaScript, which keeps about 15 digits. [Snowflake](https://docs.snowflake.com/en/developer-guide/sql-api/handling-responses) writes every value as a string |
+| Dates, binary | `"2026-12-29"`, UTC times, base64 | |
+| Shape | columns once, then rows as lists | two columns of a join can have one name |
+| Long answers | up to 10,000 rows and 32 MB, `more`, and the next part by key | nothing is kept between questions. [Datasette](https://docs.datasette.io/en/stable/json_api.html) also stops at a row count and says so |
+| How often | two at once for a member, four in all | the SQL server has 16 connections for everybody |
+| Login | the program's own, Basic authentication, one connection a question | a revoked token counts at once; about 0.1 s a question on Linux |
+| Writes | not offered | the owner's choice to make |
+| Database | the one the page was started for | as W-a |
 
 **Step 3, public.** Not before a security review: the SQL server is held to its own
 computer until then (rulings J-f and J-h, `docs/contracts/X64BASE_SQLD_SERVER_V1.md`). It

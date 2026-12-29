@@ -48,6 +48,16 @@ export const ask = (port, sql, { rows = 200, headers = {}, signal } = {}) => new
     res.setEncoding('utf8').on('data', (d) => { text += d; }).on('end', () => done({ status: res.statusCode, ...(res.headers['content-type']?.includes('json') && JSON.parse(text)) })).on('error', fail);
   }).on('error', fail).end(body);
 });
+/** SQL as a program sends it to /api/sql: { status, headers, text, ...answer }. A header given as null is not sent. */
+export const program = (port, login, asked, { headers = {}, signal } = {}) => new Promise((done, fail) => {
+  const body = typeof asked === 'string' ? asked : JSON.stringify(asked);
+  const sent = { authorization: login && `Basic ${Buffer.from(login).toString('base64')}`, 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), ...headers };
+  for (const [name, value] of Object.entries(sent)) if (!value) delete sent[name];
+  http.request({ host: '127.0.0.1', port, path: '/api/sql', method: 'POST', signal, headers: sent }, (res) => {
+    let text = '';
+    res.setEncoding('utf8').on('data', (d) => { text += d; }).on('end', () => done({ status: res.statusCode, headers: res.headers, text, ...(res.headers['content-type']?.includes('json') && JSON.parse(text)) })).on('error', fail);
+  }).on('error', fail).end(body);
+});
 /** Waits for a program to end, and stops it if it is still there after 20 seconds. */
 async function ended(child) {
   if (child.exitCode !== null || child.signalCode !== null) return;

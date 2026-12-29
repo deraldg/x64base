@@ -14,6 +14,7 @@
 # Grimwood reached its 2-second limit first and the check failed.
 # And after the public rules (AIF-215 step 3): the page's tests start a second, public one,
 # and need the SQL server's 3-second backstop. Neither is proven on Windows until this passes.
+# And after AIF-215 step 2: the tests ask /api/sql, the address for programs, too.
 # Fallback: revert the PR. It changes no engine code and no file format.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
 # the merge and posts the verdict on board.worklog. By hand:

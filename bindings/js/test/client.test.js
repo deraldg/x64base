@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import { test } from 'node:test';
-import { MetaKind, ProtocolError, ServerError, connect } from '../src/index.js';
+import { MetaKind, ProtocolError, ServerError, TooLarge, connect } from '../src/index.js';
 import { encode } from '../src/frames.js';
 import { goldenFrames } from './golden.js';
 
@@ -141,4 +141,11 @@ test('an abort before its turn sends nothing, and one between batches closes the
   assert.deepEqual(got.slice(2), [encode.query(1, 'SELECT * FROM T_DEMO'), encode.close(1)]);
   assert.ok(db.connected);
   await db.close();
+});
+
+test('an answer past maxBytes is given up, and the connection with it', async (t) => {
+  const { to } = await scripted(t, [...LOGIN, FIRST, SECOND]);
+  const db = await connect(to);
+  await assert.rejects(db.query('SELECT * FROM T_DEMO', { maxBytes: 10 }), TooLarge);
+  assert.equal(db.connected, false);
 });
