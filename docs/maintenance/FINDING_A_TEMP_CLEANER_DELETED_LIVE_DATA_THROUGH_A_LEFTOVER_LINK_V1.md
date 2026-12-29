@@ -1,9 +1,9 @@
 # FINDING: a temp cleaner deleted live data through a link our own test left behind
 
-Status: open. The links are removed and every deleted file is accounted for, and the BBS is back.
-The last checks and the prevention steps are not finished. Found 2026-12-28 by Claude (Anthropic) during a Windows
-check of PR 1110. Written 2026-12-28 by another Claude thread from the project's records; this thread did not read the machine itself. Owner
-`member.derald`. Times are Pacific.
+Status: open. The links are removed and every deleted file is accounted for, and what could be put back is back. One
+prevention step is not merged yet, and two questions stay open. Found 2026-12-28 by Claude (Anthropic) during a
+Windows check of PR 1110. Written 2026-12-28 by another Claude thread from the project's records; this thread did not
+read the machine itself. Owner `member.derald`. Times are Pacific.
 
 ## Who caused it, and what they did
 
@@ -82,7 +82,9 @@ two TEMP folders themselves.
 benchmark logs and two test logs. The results of the 12-26 benchmark and TPC-C runs survived; only their detailed
 logs are gone. Of the rest, 36 (a data dictionary safety copy) came back from git history. The others
 are temporary files, index folders, old test output, and data that the Oregon Rain Forest, Long Tom Creamery and
-company kit programs can make again. The owner has confirmed that no records had been typed into those desktop apps.
+company kit programs could make again, and have. In all, 8,011 of the 10,106 were left out on purpose: 6,566 temporary
+files, 759 in old app copies, 436 index files no longer needed, 222 `.bak` copies, and 28 caches, logs and run records.
+All 287 indexes of the tables in use are rebuilt and can be searched. The owner has confirmed that no records had been typed into those desktop apps.
 
 What was written between the last good copy and the loss, as of 12-28, noon:
 
@@ -92,6 +94,11 @@ What was written between the last good copy and the loss, as of 12-28, noon:
 - Six history logs of the daily checks, contract audits and dev queue had started again from empty. They are joined
   with their older rows from the backups and checked. Rows written after those backups and before the loss are gone.
 - Any other file restored from the 12-25 or 12-26 backup lacks its later changes.
+
+**A second trap, found while repairing.** In three places a small marker said that work was done while the files
+themselves were gone, so the program skipped the work: `digest.txt` for the desktop apps' row files (fix in PR 1128),
+an empty index folder that the app launcher took for a finished index, and `stamp.txt` beside a lost unique-key
+index in the engine. The last one was with the owner for a decision on 12-28. No repeated keys were found in 175,064 rows.
 
 ## Why it could happen
 
@@ -103,9 +110,9 @@ What was written between the last good copy and the loss, as of 12-28, noon:
    version 6.24.0.28 as affected and gives no status for others. Grimwood has the newer 6.52.0.56. Its log proves that
    this version went through the link too; that it is the same fault is likely, not proven. A well-made cleaner removes the link and leaves its target.
 3. **Keeping test data also kept the link.** The rule protects test tables. The link was not test data.
-4. **No check looks there.** `PASS.TEMP` reads only the temp folder inside `dottalkpp\data`, not Windows TEMP. The
-   housekeeping steps look for links only when an agent is about to delete.
-5. **The backup was already failing.** `grimwood_backup.ps1` makes `data.zip` after the git bundles, the
+4. **No check looked there.** `PASS.TEMP` reads only the temp folder inside `dottalkpp\data`, not Windows TEMP. The
+   housekeeping steps looked for links only when an agent was about to delete.
+5. **The backup was already failing.** `grimwood_backup.ps1` then made `data.zip` after the git bundles, the
    essential copy and the GitHub export. On both nights the run stopped before that step. This did not cause the
    loss, but it made it larger: a complete run three hours earlier would have held the BBS and its member tables.
    On 12-27 the battery ran out: on battery from 7:34 PM, critical at 9:18:00, off at 9:18:18. On 12-26 the GitHub
@@ -115,7 +122,7 @@ What was written between the last good copy and the loss, as of 12-28, noon:
    from 12-08 to 12-17. The check found no working link to live data left in the folders it could read; it could not
    read `C:\Windows\Temp` and 18 folders in the user's TEMP.
 
-Reasons 1 to 3 are a reading of the records. Reason 4 and the order of steps in reason 5 can be read in the source. The
+Reasons 1 to 3 are a reading of the records. Reason 4 and the order of steps in reason 5 (before PR 1120) can be read in the source. The
 version, the backup stops and reason 6 come from a read-only check of Grimwood on 12-28.
 
 **A related risk in the source.** When only `SYSBOARD.dbf` is missing, `ensure_bbs_tables` in `src/bbs/bbs_store.cpp`
@@ -131,24 +138,28 @@ after the loss.
 but deleting through it deletes the real thing.
 
 - Give a test its own data: an empty folder, or a copy of the few tables it needs.
-- If a link truly cannot be avoided, keep it out of TEMP and `tmp`, and let the script that makes it remove it, also
-  when the test fails. Remove the link only (`cmd /c rmdir <link>`, never `/s`), before anything else.
+- Never link a scratch folder to live data. If such a link is found, remove the link only (`cmd /c rmdir <link>`,
+  never `/s`), before anything else.
 - "Remember to remove it" in a report is not a safeguard.
 - A backup counts only if it finished. Two short nights in a row are an incident, even while nothing is missing.
+- A marker is not the thing it marks. Check that the files are there.
 
 ## Prevention
 
 The owner, 2026-12-28: "we need to stop it from happening again". That is separate work, in the project thread
-"Protect live data from cleanup tools"; nothing is built yet. What this finding hands to it: the six reasons above,
-the BBS risk, and two gaps that are still there. No check looks for links under Windows TEMP, and `data.zip` comes
-late in the nightly backup. `PASS.BACKUP.RESTORE`, a monthly practice restore, is in `tools/passes/passes.csv` but was never built.
+"Protect live data from cleanup tools". As of 12-28, 3:20 PM:
+
+- merged: the backup saves the data first and catches up a night that was cut off (PR 1120)
+- merged: `PASS.LIVELINKS`, a daily look for links from scratch folders to live data (PR 1121)
+- merged: the rule against such links, a tool that copies data for tests, and a gate check (PR 1122)
+- not merged: the BBS refuses to start on a lost store instead of making a new one (PR 1123)
+
+`PASS.BACKUP.RESTORE`, a monthly practice restore, is still only proposed in `tools/passes/passes.csv`.
 
 ## Still open
 
 - whether the published fault is the one in version 6.52.0.56
 - what interrupted the 12-26 backup
-- the check of the 287 rebuilt indexes of the tables in use
-- making the Oregon Rain Forest, Long Tom Creamery and company kit files again
 
 ## Sources
 
