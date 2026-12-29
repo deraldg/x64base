@@ -203,7 +203,7 @@ leave the copy's own indexes stale. A copy that carries its own environments nam
 here. The folder must exist (startup error otherwise). The worker logs the folder it
 used on `auth_ok` (`lmdb="..." lmdb_from=config|derived`) for a read-write session.
 
-One member's connections may be given lower limits than the server's (AIF-215, 9l):
+One member's connections may be given lower limits than the server's (AIF-215, 9l and 9m):
 
     "member_limits": {
       "member.ai.sqlpage": { "statement_timeout_s": 10, "memory_mb": 1024 }
@@ -544,6 +544,33 @@ NOT CLAIMED: catalog questions (META) run under the memory limit but not the tim
 as before. Memory the engine takes outside C++ `new` (LMDB) fails with its own error.
 A failure where no error can be passed on ends the worker; other connections go on.
 Not run on Grimwood.
+
+### 9m. Statements from strangers (2026-12-28 PT, AIF-215 step 3)
+
+The owner asked for the safety work before any public page ("SURE"). The review looked at
+what somebody can do who may type any SELECT as a login that only reads. The server stays
+on this computer (J-f, J-h): a public page is another program in front of it
+(`tools/sqld/public_page`).
+
+| Found | Now |
+| --- | --- |
+| **A query could ignore the time limit.** The engine looks at the clock between rows (9h). Work inside one row, such as hashing 20 MB in each of 400 columns, ran past a 2-second limit for more than a minute, and went on after the client had gone. | The column list has its own check point for each row. For what is left, a login with `memory_mb` has a backstop: a statement still running 3 seconds after its limit ends its worker, with `event=hard_stop` in the log and exit code 57. The client sees the connection close, and the next connection is served. Such a login may only read, so no write is cut short. Other logins work as before. |
+| **Very deep nesting ended the worker**, on a full stack (20,000 `ABS(`, on Linux). Other connections went on. | More than 250 levels of brackets, `CASE`, or `NOT` and signs in a row is refused with `54001`, for every login. |
+| **The member list was opened for writing**, so the server's user had to be able to change its own logins. A list it could not write was not used. | It is opened to read. Only `USER SAVE` in the CLI writes it. |
+
+Held already, and now in `sqld_smoke`: `FILE`, `FILETOBLOB` and `BLOBTOFILE`, which read
+and write files in the CLI, are not functions here. Tried by hand and refused: a path or
+an identity table as the table name, two statements in one, and every statement that
+writes. The owner's login without a password works only at a console, never here (4).
+
+Reading a table makes a lock file beside it, so the server's user needs to make files in
+the folder, though not to change the tables.
+
+Measured in the cloud (Linux, g++ 13): `sqld_smoke` 361 checks.
+
+NOT CLAIMED: not run on Windows. The review read and probed the SELECT path; it was not a
+fuzzing run, and no outside expert has looked. Passwords in the member list have a simple
+salted hash (`set_password`), good enough on this computer only.
 
 ---
 

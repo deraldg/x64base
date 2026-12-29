@@ -6628,6 +6628,7 @@ bool project_query_expressions(const std::string& select_list,
         [](const Plan& plan) { return !plan.direct; });
     dottalk::exprglue::TupleViewContext projection_view_ctx;
     for (const auto& source_row : source.rows) {
+        if (sqlsel::interrupt::should_stop()) break;   // DQ-0051 check point
         dottalk::TupleRow projected;
         projected.columns = result.columns;
         projected.fragments = source_row.fragments;

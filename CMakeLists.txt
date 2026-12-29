@@ -906,6 +906,15 @@ elseif (DOTTALK_BUILD_SQLD AND NOT TARGET x64base_sqld)
     if (BUILD_TESTING)
         add_test(NAME sqld_test_host COMMAND sqld_test_host --self-test "$<TARGET_FILE:x64base_sqld>")
     endif()
+
+    # AIF-215: the login of a SQL server on a computer of its own (tools/sqld/public_page).
+    add_executable(sqld_new_login EXCLUDE_FROM_ALL "${CMAKE_SOURCE_DIR}/src/tools/sqld_new_login.cpp" ${_sqld_identity}
+        "${CMAKE_SOURCE_DIR}/src/common/path_state.cpp"
+        "${CMAKE_SOURCE_DIR}/src/common/path_resolver.cpp")
+    target_include_directories(sqld_new_login PRIVATE "${CMAKE_SOURCE_DIR}/include")
+    target_compile_features(sqld_new_login PRIVATE cxx_std_20)
+    target_link_libraries(sqld_new_login PRIVATE xbase memo xindex dottalk_inx_payload
+        nlohmann_json::nlohmann_json unofficial-sodium::sodium)
 endif()
 
 # AIF-196 J1 step 2: the XWP v1 wire codec (include/xwp/xwp.hpp, header only) against the

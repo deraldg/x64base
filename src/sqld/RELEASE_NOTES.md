@@ -11,6 +11,13 @@ is 1.1 ("alpha 1.b"); at beta only the word changes.
 
 ## Unreleased (version not bumped yet)
 
+- Safer for statements from strangers (AIF-215, 2026-12-28 PT, contract 9m). A login with a
+  memory limit has a backstop for time too: a statement still running 3 seconds after its
+  limit ends its connection. Work inside one row used to ignore the limit. More than 250
+  nested brackets, `CASE` or `NOT` answer `54001`; many thousands used to end the
+  connection. The member list is opened to read, so the server's user need not own it.
+- `sqld_new_login` makes a new member list with one login that may only read, for a server
+  on a computer of its own (`tools/sqld/public_page`).
 - Limits for one login (AIF-215, 2026-12-28 PT, contract 9l): `member_limits` in
   `sqld.json` gives a member a shorter statement timeout, a memory limit, or both. A
   query past the memory limit answers `53200` and the connection stays. A login with a
