@@ -49,6 +49,7 @@
 #include "xbase.hpp"
 #include "textio.hpp"
 #include "cli/expr/fn_custom.hpp"
+#include "cli/command_output.hpp"
 #include "cli/ai_devtools_policy.hpp"   // dormant AI dev-tools permission gate
 
 #include <iostream>
@@ -143,6 +144,14 @@ void cmd_DEFFN(xbase::DbArea&, std::istringstream& iss)
     if (dottalk::expr::is_builtin_fn(key)) {
         std::cout << "DEFFN: '" << key
                   << "' is a builtin function; cannot redefine.\n";
+        return;
+    }
+
+    // AIF-218 F50: a name held by a FUNCTION cannot be taken by DEFFN.
+    if (const auto held = dottalk::expr::find_user_fn(key)) {
+        cli::cmdout::emit_error(dottalk::helpdata::MessageId::FuncNameConflict,
+                                xbase::error::e_invalid_argument(),
+                                {{"name", key}, {"origin", held->origin}});
         return;
     }
 

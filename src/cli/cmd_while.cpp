@@ -64,6 +64,7 @@
 //
 
 #include <iostream>
+#include "cli/dotscript_functions.hpp"   // AIF-218
 #include <sstream>
 #include <string>
 #include <vector>
@@ -254,6 +255,7 @@ void cmd_ENDWHILE(xbase::DbArea& A, std::istringstream& S)
         if (!body.empty()) {
             auto* exec = loop_get_executor();
             if (exec) {
+                dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::Block);
                 for (const auto& line : body) {
                     (*exec)(A, line);
 

@@ -8,6 +8,7 @@
 // status: supported
 
 #include "cli/init_script_runner.hpp"
+#include "cli/dotscript_functions.hpp"   // AIF-218
 #include "cli/script_reader.hpp"
 
 #include <filesystem>
@@ -90,8 +91,10 @@ void run_script_file(xbase::DbArea& current, const fs::path& file_path) {
     std::string line;
     std::size_t line_no = 0;
 
+    dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::NoCapture, file_path.string());
     while (read_script_command(in, line)) {
         ++line_no;
+        functions.at_line(line_no);
 
         if (line_no == 1) {
             strip_utf8_bom(line);

@@ -601,6 +601,9 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
 
     registry().add("DOTSCRIPT",    [](DbArea& A, std::istringstream& S){ cmd_DOTSCRIPT(A,S);   });
     registry().add("VAR",          [](DbArea& A, std::istringstream& S){ cmd_VAR(A,S);         });
+    // AIF-218: DotScript functions. Ordinary language, not behind the dev-tools gate (FQ2).
+    registry().add("FUNCTION",     [](DbArea& A, std::istringstream& S){ cmd_FUNCTION(A,S);    });
+    registry().add("ENDFUNC",      [](DbArea& A, std::istringstream& S){ cmd_ENDFUNC(A,S);     });
 #if DOTTALK_COMPONENT_EXTERNAL
     registry().add("ZIP",          [](DbArea& A, std::istringstream& S){ cmd_ZIP(A,S);         });
 #endif

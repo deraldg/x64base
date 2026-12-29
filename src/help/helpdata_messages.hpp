@@ -1400,7 +1400,26 @@ enum class MessageId {
     // them now"): USE NOINDEX keeps the table's index current; a table whose
     // index could not be opened says writes will not update it. APPENDED.
     IndexUpkeepOpenText,
-    IndexUpkeepFailedText
+    IndexUpkeepFailedText,
+    // 2026-12-29, AIF-218 M2: DotScript functions (functions spec sec. 7, 8). APPENDED.
+    FuncDepth,
+    FuncParamCount,
+    FuncUndefined,
+    FuncRedefineBuiltin,
+    LocalOutsideFrame,
+    FuncSyntax,
+    FuncNameConflict,
+    FuncDefineContext,
+    FuncCallContext,
+    FuncBlockInBody,
+    LocalRedeclared,
+    ReturnOutsideFrame,
+    FuncSite,
+    FuncListHeader,
+    FuncListEmpty,
+    FuncListRow,
+    FuncInfoSignature,
+    FuncUsage
 };
 
 struct MessageDef {

@@ -94,7 +94,8 @@
 #include "shell_eval_utils.hpp"
 #include "shell_api_extras.hpp"
 #include "shell_api.hpp"
-#include "cli/script_reader.hpp"
+#include "cli/dotscript_functions.hpp"   // AIF-218
+#include "script_reader.hpp"
 
 // NEW: date utilities
 #include "expr/date/date_utils.hpp"
@@ -448,6 +449,7 @@ static void execute_shell_only_block_lines(xbase::DbArea& area,
                                            std::size_t start,
                                            std::size_t end_exclusive)
 {
+    dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::NoCapture);
     for (std::size_t i = start; i < end_exclusive; ++i) {
         const std::string tok = first_token(lines[i]);
 
@@ -593,14 +595,19 @@ int run_shell()
 //  static const auto shell_timer_base = timer_clock::now();
 
     std::string line;
+    dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::Capture, dottalk::dotscript::shell_script_file());
+    std::size_t script_lines = 0;
+    int consumed = 0;
     while (true) {
-        if (block_state().active || loop_capture_state().active) std::cout << ".. ";
+        if (block_state().active || loop_capture_state().active || functions.capturing()) std::cout << ".. ";
         else if (sqlsel::session_mode() == sqlsel::SessionMode::Sql) std::cout << "sql> ";
         else if (sqlsel::session_mode() == sqlsel::SessionMode::Other) std::cout << "other> ";
         else std::cout << prompt_char << " ";
         dt_cli_outbuf::flush_prompt();
 
-        if (!read_script_command(std::cin, line)) break;
+        if (!read_script_command(std::cin, line, consumed)) break;
+        functions.at_line(script_lines + 1);
+        script_lines += static_cast<std::size_t>(consumed > 0 ? consumed : 1);
         if (begins_with_comment(line)) continue;
 
         std::string trimmed = textio::trim(line);
@@ -609,6 +616,8 @@ int run_shell()
         // ------------------------------------------------------------
         // BLOCK CAPTURE MODE (DO/ENDDO only)
         // ------------------------------------------------------------
+        if (functions.take(trimmed)) continue;   // AIF-218: body of a FUNCTION
+
         if (block_state().active) {
             const std::string tok = first_token(trimmed);
 
@@ -770,6 +779,8 @@ int run_shell()
             }
         }
     }
+
+    functions.finish();
 
     {
         emit_exit_trace("before cmd_SHUTDOWN");

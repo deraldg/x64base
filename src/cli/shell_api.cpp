@@ -45,6 +45,7 @@
 #include "sqlsel/mode.hpp"
 #include "sqlsel_statement.hpp"
 #include "xbase_error_context.hpp"
+#include "cli/dotscript_functions.hpp"   // AIF-218
 
 #include "common/path_resolver.hpp"
 #include "common/path_state.hpp"
@@ -385,6 +386,9 @@ bool shell_execute_line(xbase::DbArea& area, const std::string& rawLine)
 
     std::string trimmed = trim(rawLine);
     if (trimmed.empty()) return true;
+
+    dottalk::dotscript::DispatchScope function_scope(trimmed);
+    if (function_scope.skip()) return true;
 
     std::string prepared = cli::preprocess_for_dispatch(expand_shortcut_lead(trimmed));
 

@@ -85,6 +85,7 @@
 //
 
 #include <filesystem>
+#include "cli/dotscript_functions.hpp"   // AIF-218
 #include <fstream>
 #include <iostream>
 #include <optional>
@@ -592,6 +593,7 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
     std::string line;
     size_t lineno = 0;      // physical lines consumed so far
     int consumed = 0;
+    dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::Capture, resolved->string());
 
     // Read logical commands: read_script_command joins ';'-continued lines the
     // same way the interactive shell does, so multi-line CREATE (and any other
@@ -600,6 +602,7 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
     while (read_script_command(in, line, consumed)) {
         const size_t cmd_start = lineno + 1;
         lineno += static_cast<size_t>(consumed > 0 ? consumed : 1);
+        functions.at_line(cmd_start);
 
         const std::string trimmed = trim_copy(line);
         if (looks_like_comment_or_blank(trimmed)) continue;
@@ -643,6 +646,8 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
         { std::istringstream tok(trimmed); tok >> cmdToken; }
         const std::string U = dottalk::lexicon::normalize_token(cmdToken);
 
+        if (functions.take(trimmed)) continue;   // AIF-218: body of a FUNCTION
+
         if (xbase::XBaseEngine* eng = shell_engine()) {
             if (dottalk::handle_buffers_if_active(*eng, U, trimmed, trimmed)) {
                 // Buffered, not executed. STOP_ON_ERROR is deliberately NOT
@@ -682,4 +687,5 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
             break;
         }
     }
+    functions.finish();
 }
