@@ -6,7 +6,7 @@ flowchart TB
   V["Versioned copy, every hour<br/>restic, encrypted, only what changed"]
   L --> N
   L --> V
-  N --> ND[("D:, E: and Dropbox<br/>7 daily and 4 weekly runs")]
+  N --> ND[("D: and Dropbox: 7 daily, 4 weekly<br/>E: the newest 3")]
   N --> G[("Private GitHub repository<br/>code only")]
   V --> VD[("D: store<br/>hourly to monthly copies")]
   VD -->|"1:30 AM"| VC[("E: and Dropbox stores")]

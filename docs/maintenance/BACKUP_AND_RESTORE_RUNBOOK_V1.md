@@ -270,6 +270,7 @@ The last one reads a twentieth of every store it can reach, so it takes a while.
 
 | Copy | Kept |
 | --- | --- |
-| nightly backups | the newest 7 whole ones, then one a week for 4 weeks |
+| nightly backups on D: and in Dropbox | the newest 7 whole ones, then one a week for 4 weeks |
+| nightly backups on E: | the newest 3 whole ones, because the card is smaller |
 | unsaved-code snapshots | 35 days |
 | versioned copies | 24 hourly, 14 daily, 8 weekly, 12 monthly |

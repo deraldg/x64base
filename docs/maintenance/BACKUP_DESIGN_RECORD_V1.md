@@ -38,6 +38,7 @@ The owner asked: "design a better backup system for us".
 | 2026-12-28 | "The old job keeps running until the new copies prove themselves" | card text the owner approved |
 | 2026-12-28 | The two LTI secret files are left out of both kinds of copy | owner |
 | 2026-12-28 | "approved design, document thoroughly" | owner |
+| 2026-12-28 | The E: card keeps the 3 newest nightly runs. D: and Dropbox still keep 7 daily and 4 weekly | owner |
 
 **Not approved, so do not do it:** stopping the nightly zips, buying cloud storage, and
 `BACKUP` / `RESTORE` commands in the engine. Each needs its own question to the owner. The
@@ -127,13 +128,15 @@ Read these before building anything new here.
 | New data a night | about 24 MB | whole files compared across the runs of 12-19 to 12-25 |
 | Restore script tests | 11 of 11 | Linux, with a Linux build of the engine |
 | Engine count against table header | 250 of 250 tables agree | the tables tracked in git, Linux |
-| Versioned backup tests | 11 of 11 | Linux, restic 0.20.0, made-up folders |
+| Versioned backup tests | 11 of 11 | Linux and Windows (Grimwood), restic 0.20.0, made-up folders |
+| First restic copy of the eight project folders | reads 31.9 GB, stores 6.4 GB, about 7 minutes | dry run on Grimwood, 2026-12-28; nothing was written |
+| Room on E: | 10.9 GB free. With 11 nightly runs kept, the card would be full on 2027-01-04 | the real pruning rule on the real run list, with pretend new nights of 3.6 GB |
 
 ## Not proven yet
 
-- Nothing in PR 1126 or 1127 had run on Windows when this was written. That includes the
-  frozen view of the disk, the password store, and the scheduled tasks.
-- The size and the time of the first restic copy are not known, nor whether an hourly run
+- On Windows, only the tests of the versioned copies and dry runs have run. The frozen view
+  of the disk, the password store and the scheduled tasks have not.
+- The real first restic copy has not been made, and nobody knows yet whether an hourly run
   slows work down.
 - The free space on the thumb drive was not checked. It holds 57.6 GB in all.
 - GitHub can start a daily check late, so its email can come some hours after the limit.

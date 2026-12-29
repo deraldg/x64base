@@ -8,8 +8,8 @@
   "upstream_authority": "ccode:labtalk/diagrams/backup_copies_v1.mmd",
   "generator": "@mermaid-js/mermaid-cli@11.16.0",
   "generator_config": "x64base-site:diagrams/mermaid-config.json",
-  "source_sha256": "2413269cebd29befaf46eb4cea2d25a92eeccca16d472d41656146b251dba87d",
-  "output_sha256": "10493bd406c3f4f7123cfa5d158b8c0d57ab87bd78d53fcda5710cf9801e7c22",
+  "source_sha256": "cb789d3c496a5a9478199d7953add1e0e1f92a5dcae644a021e6702ae0110e4b",
+  "output_sha256": "087f5d572cb207e0086e05b9cc64232f2a8ce9bde31eee46044d2ad4a02957ae",
   "truth_status": "source-derived",
   "review_status": "review-needed"
 }
