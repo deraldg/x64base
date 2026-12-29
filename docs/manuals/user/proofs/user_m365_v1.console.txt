@@ -1,0 +1,84 @@
+Linux cloud container, 2026-12-28 PT. DEVELOPMENT build of development 6ff6858d + AIF-216. Pretend Graph server, made-up data.
+Paths shortened to <repo>, <bin>, <data> and <m365 state>; colors removed. Green run.
+INIT: Paths
+  BIN        : <bin>
+  DATA       : <data>
+  DBF        : <data>/dbf
+  INDEXES    : <data>/indexes
+  LMDB       : <data>/lmdb
+  WORKSPACES : <data>/workspaces
+  SCHEMAS    : <data>/schemas
+  PROJECTS   : <data>/projects
+  SCRIPTS    : <data>/scripts
+  TESTS      : <data>/tests
+  HELP       : <data>/help
+  LOGS       : <data>/logs
+  SYS        : <data>/sys
+  TMP        : <data>/tmp
+INIT: no .ini file found in <bin>
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. DOTSCRIPT: running <repo>/docs/manuals/user/proofs/user_m365_v1.dts
+Talk is OFF
+; ===== USER M365 V1 START =====
+M365 STATUS
+  helper      : <repo>/dottalkpp/tools/m365/fake_graph.py
+  python      : python3  (DOTTALK_M365_PYTHON)
+  client id   : 1d547f4e-f063-4165-a0e2-4ddb06fa406b  (public identifier)
+  config      : <repo>/dottalkpp/tools/m365/m365_app.json
+  tenant      : common
+  sign-in     : no cache at <m365 state>/msal_cache.bin
+  token       : none in memory
+  graph base  : http://127.0.0.1:18765/v1.0  (test override; loopback only)
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+fake: sign-in with the browser, for User.Read Calendars.Read Mail.Read Files.Read
+M365 AUTH: signed in. Try M365 ME.
+fake: sign-in with a typed code, for User.Read Calendars.Read
+M365 AUTH: signed in. Try M365 ME.
+M365 ME
+  name        : Test Student
+  sign-in     : student@example.edu
+  mail        : student@example.edu
+M365 LIST CAL: 3 event(s) in the next 7 day(s), local time
+  Mon 12-14  09:00-10:00  Office hours  (Room 101)
+  Tue 12-15  all day      Semester break  [free]
+  Wed 12-16  15:30-17:00  Late review second line  (Online)  [tentative]  [cancelled]
+M365 LIST MAIL: 2 newest Inbox message(s), local time (* = unread)
+  * Sun 12-13 08:05  Prof. Example             Lab 7 feedback  [attachment]
+    Sat 12-12 14:40  noreply@example.org       (no subject)
+M365 LIST FILES: 4 item(s) in OneDrive /, local time
+  2026-10-05 01:00       <DIR>  Archive  (0 items)
+  2026-12-01 04:00       <DIR>  Documents  (4 items)
+  2026-11-19 19:15    700.0 MB  big video.mp4
+  2026-12-10 10:00       812 B  notes.txt
+M365 LIST FILES: 1 item(s) in OneDrive /Documents/School Work, local time
+  2026-12-11 21:30     23.0 KB  Essay draft.docx
+M365 LIST CAL: 3 row(s) for the next 7 day(s) -> M365CAL (<data>/m365/M365CAL.dbf)
+M365 LIST MAIL: 3 row(s) (newest Inbox headers) -> MYMAIL (<data>/m365/MYMAIL.dbf)
+Opened M365CAL (v64) : Record count 3
+Valid Index/Indices   : CDX, CNX
+SUBJECT | LOCATION
+Office hours | Room 101
+Semester break |
+2 row(s) selected.
+Opened MYMAIL (v64) : Record count 3
+Valid Index/Indices   : CDX, CNX
+FROMADDR | SUBJECT
+prof@example.edu | Lab 7 feedback
+1 row(s) selected.
+Closed.
+fake: sign-in with the browser, for User.Read Mail.Send
+M365 AUTH: signed in. Try M365 ME.
+M365 SEND: accepted by Microsoft (HTTP 202): 'Test from DotTalk++' to student@example.edu, 32 bytes; a copy is in Sent Items
+M365 LIST FILES: '..' and '.' are not allowed in PATH
+M365 LIST FILES: Graph 403 accessDenied -- fake: access denied (no permission, no mailbox or licence, or an organization policy)
+M365 LOGOUT: signed out on this machine. To remove the app's access completely, visit
+  https://myapps.microsoft.com (work or school) or https://account.live.com/consent/Manage (personal).
+; ===== USER M365 V1 END =====
+. SHUTDOWN: no shutdown.ini found in <bin>

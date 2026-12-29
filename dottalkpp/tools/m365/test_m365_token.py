@@ -36,6 +36,14 @@ class Classify(unittest.TestCase):
     def test_public_client_off(self):
         self.assertEqual(t.classify_failure({"error": "invalid_client", "error_codes": [70002]}), t.EXIT_APP_SETUP)
 
+    def test_no_redirect_address(self):
+        r = {"error": "invalid_request", "error_codes": [50011]}
+        self.assertEqual(t.classify_failure(r, interactive=True), t.EXIT_APP_SETUP)
+        with redirect_stderr(io.StringIO()) as err:
+            t.report_failure(r, "sign-in", interactive=True)
+        self.assertIn("add http://localhost", err.getvalue())
+        self.assertNotIn("public client flows", err.getvalue())
+
     def test_admin_consent(self):
         for code in (90094, 90095):
             self.assertEqual(t.classify_failure({"error": "invalid_grant", "error_codes": [code]}), t.EXIT_ADMIN_CONSENT)
@@ -131,6 +139,158 @@ class Acquire(unittest.TestCase):
                 mock.patch.object(t, "load_config", return_value={"client_id": "x", "tenant": "common"}), \
                 redirect_stderr(io.StringIO()):
             self.assertEqual(t.cmd_acquire(mock.Mock(scopes="User.Read", force_refresh=False)), t.EXIT_NO_ACCOUNT)
+
+
+class Login(unittest.TestCase):
+    """Which sign-in runs, and what it says. MSAL is a mock."""
+
+    def run_login(self, app, *argv):
+        with mock.patch.object(t, "build_app", return_value=app), \
+                mock.patch.object(t, "load_config", return_value={"client_id": "x", "tenant": "common"}), \
+                redirect_stderr(io.StringIO()) as err:
+            rc = t.main(["login", *argv])
+        return rc, err.getvalue()
+
+    def test_browser_is_the_default(self):
+        app = mock.Mock()
+        app.acquire_token_interactive.return_value = {
+            "access_token": "TOKEN-VALUE", "id_token_claims": {"preferred_username": "someone@example.com"}}
+        rc, err = self.run_login(app, "--scopes", "User.Read Calendars.Read")
+        self.assertEqual(rc, t.EXIT_OK)
+        app.initiate_device_flow.assert_not_called()
+        kw = app.acquire_token_interactive.call_args.kwargs
+        self.assertEqual(kw["scopes"], ["User.Read", "Calendars.Read"])
+        self.assertEqual(kw["prompt"], "select_account")
+        self.assertEqual(kw["timeout"], t.BROWSER_WAIT_S)
+        self.assertIn("signed in as someone@example.com", err)
+        self.assertNotIn("TOKEN-VALUE", err)
+
+    def test_device_code_only_when_asked(self):
+        app = mock.Mock()
+        app.initiate_device_flow.return_value = {"user_code": "ABC", "message": "open the page and type ABC"}
+        app.acquire_token_by_device_flow.return_value = {"access_token": "t"}
+        rc, err = self.run_login(app, "--device-code")
+        self.assertEqual(rc, t.EXIT_OK)
+        app.acquire_token_interactive.assert_not_called()
+        self.assertIn("type ABC", err)
+        self.assertIn("never type one that somebody sent you", err)
+
+    def test_device_flow_that_cannot_start_is_reported(self):
+        app = mock.Mock()
+        app.initiate_device_flow.return_value = {"error": "invalid_client", "error_codes": [70002]}
+        rc, err = self.run_login(app, "--device-code")
+        self.assertEqual(rc, t.EXIT_APP_SETUP)
+        self.assertIn("Allow public client flows", err)
+
+    def test_cancel_and_timeout_are_declined(self):
+        class BrowserInteractionTimeoutError(RuntimeError):  # same name as MSAL's
+            pass
+        app = mock.Mock()
+        app.acquire_token_interactive.return_value = {"error": "access_denied"}
+        self.assertEqual(self.run_login(app)[0], t.EXIT_DECLINED)
+        app.acquire_token_interactive.side_effect = BrowserInteractionTimeoutError("x")
+        self.assertEqual(self.run_login(app)[0], t.EXIT_DECLINED)
+
+    def test_other_errors_are_not_hidden(self):
+        app = mock.Mock()
+        app.acquire_token_interactive.side_effect = ValueError("port")
+        rc, err = self.run_login(app)
+        self.assertEqual(rc, t.EXIT_ERROR)
+        self.assertIn("ValueError", err)
+
+    def test_address_is_shown_when_no_browser_opens(self):
+        with redirect_stderr(io.StringIO()) as err:
+            t.show_address("https://login.example/authorize?x=1")
+        self.assertIn("https://login.example/authorize?x=1", err.getvalue())
+        self.assertIn("ON THIS MACHINE", err.getvalue())
+
+
+@unittest.skipUnless(HAVE_MSAL_EXT, "msal not installed (pip install msal msal-extensions)")
+class BrowserRoundTrip(unittest.TestCase):
+    """The real MSAL against a pretend Microsoft on loopback.
+
+    A thread plays the browser: it follows the address MSAL would open and posts
+    the answer back to the port MSAL listens on. This fails if a new MSAL changes
+    the arguments browser_login relies on.
+    """
+
+    def start(self):
+        import base64
+        import hashlib
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from urllib.parse import parse_qs
+        seen = {}
+
+        class Fake(BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                pass
+
+            def reply(self, obj):
+                body = json.dumps(obj).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_POST(self):
+                form = parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode())
+                seen["token"] = {k: v[0] for k, v in form.items()}
+                digest = hashlib.sha256(form["code_verifier"][0].encode()).digest()
+                seen["pkce"] = base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+                self.reply({"access_token": "AT", "token_type": "Bearer", "expires_in": 3600, "scope": "User.Read"})
+
+        srv = HTTPServer(("127.0.0.1", 0), Fake)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        return f"http://127.0.0.1:{srv.server_port}", seen
+
+    def sign_in(self, answer):
+        import threading
+        import urllib.request
+        from urllib.parse import parse_qs, urlencode, urlparse
+        from msal.oauth2cli.oauth2 import Client
+        base, seen = self.start()
+        client = Client({"authorization_endpoint": base + "/authorize", "token_endpoint": base + "/token"}, "client-1")
+        app = mock.Mock()
+        app.acquire_token_interactive = lambda scopes, prompt, **kw: client.obtain_token_by_browser(
+            redirect_uri="http://localhost:0", scope=scopes, auth_params={"prompt": prompt}, **kw)
+
+        def browser(address, browser_name=None):
+            q = {k: v[0] for k, v in parse_qs(urlparse(address).query).items()}
+            seen["asked"] = q
+            data = urlencode(answer(q)).encode()
+            local = q["redirect_uri"].replace("localhost", "127.0.0.1")
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+            def post():
+                try:
+                    opener.open(local, data, timeout=5).read()
+                except OSError:
+                    pass
+            threading.Thread(target=post, daemon=True).start()
+            return True
+        with mock.patch("msal.oauth2cli.authcode._browse", browser), redirect_stderr(io.StringIO()):
+            return t.browser_login(app, ["User.Read"], wait=4), seen
+
+    def test_signed_in_with_pkce_on_localhost(self):
+        result, seen = self.sign_in(lambda q: {"code": "C1", "state": q["state"]})
+        self.assertEqual(result["access_token"], "AT")
+        self.assertTrue(seen["asked"]["redirect_uri"].startswith("http://localhost:"))
+        self.assertEqual(seen["asked"]["prompt"], "select_account")
+        self.assertEqual(seen["asked"]["code_challenge_method"], "S256")
+        self.assertEqual(seen["asked"]["code_challenge"], seen["pkce"])
+
+    def test_answer_from_another_sign_in_is_not_used(self):
+        result, seen = self.sign_in(lambda q: {"code": "C1", "state": "not-ours"})
+        self.assertNotIn("access_token", result)
+        self.assertNotIn("token", seen)
+
+    def test_cancel_in_the_browser(self):
+        result, _ = self.sign_in(lambda q: {"error": "access_denied", "state": q["state"]})
+        self.assertEqual(t.classify_failure(result, interactive=True), t.EXIT_DECLINED)
 
 
 class DeviceFlowPoll(unittest.TestCase):

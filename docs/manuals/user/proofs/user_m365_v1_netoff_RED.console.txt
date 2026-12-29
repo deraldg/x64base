@@ -1,0 +1,39 @@
+Linux cloud container, 2026-12-28 PT. DEVELOPMENT build of development 6ff6858d + AIF-216. Pretend Graph server, made-up data.
+Paths shortened to <repo>, <bin>, <data> and <m365 state>; colors removed. DOTTALK_ALLOW_NETWORK not set: the network verbs must refuse.
+INIT: Paths
+  BIN        : <bin>
+  DATA       : <data>
+  DBF        : <data>/dbf
+  INDEXES    : <data>/indexes
+  LMDB       : <data>/lmdb
+  WORKSPACES : <data>/workspaces
+  SCHEMAS    : <data>/schemas
+  PROJECTS   : <data>/projects
+  SCRIPTS    : <data>/scripts
+  TESTS      : <data>/tests
+  HELP       : <data>/help
+  LOGS       : <data>/logs
+  SYS        : <data>/sys
+  TMP        : <data>/tmp
+INIT: no .ini file found in <bin>
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. M365 STATUS
+  helper      : <repo>/dottalkpp/tools/m365/fake_graph.py
+  python      : python3  (DOTTALK_M365_PYTHON)
+  client id   : 1d547f4e-f063-4165-a0e2-4ddb06fa406b  (public identifier)
+  config      : <repo>/dottalkpp/tools/m365/m365_app.json
+  tenant      : common
+  sign-in     : no cache at <m365 state>/msal_cache.bin
+  token       : none in memory
+  graph base  : http://127.0.0.1:18765/v1.0  (test override; loopback only)
+  network     : off (DOTTALK_ALLOW_HOST_COMMANDS and DOTTALK_ALLOW_NETWORK)
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+. M365 AUTH: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+. M365 LIST CAL: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+. SHUTDOWN: no shutdown.ini found in <bin>
