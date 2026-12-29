@@ -171,8 +171,9 @@ def get(run: Path, what: str, to: Path) -> int:
     rel = PurePosixPath(raw.strip("/"))
     if ":" in raw or ".." in rel.parts:
         raise RestoreError(f"give the path as it is inside the clone, for example {DATA}/metadata/bbs, not {what}")
-    if live_links.within(str(rel).lower(), str(DATA)):
-        archive, inner, prefix = "data.zip", rel.relative_to(DATA) if rel != DATA else PurePosixPath("."), DATA
+    deep = len(DATA.parts)      # not live_links.within: that compares paths of this machine, and these always have "/"
+    if tuple(p.lower() for p in rel.parts[:deep]) == DATA.parts:
+        archive, inner, prefix = "data.zip", PurePosixPath(*rel.parts[deep:]), DATA
     else:
         archive, inner, prefix = "essential.zip", rel, PurePosixPath(".")
     with zipfile.ZipFile(verified(run, archive)) as z:
