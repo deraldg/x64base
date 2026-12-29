@@ -43,8 +43,8 @@
 //   First_Action, First_Target  what it opens first, in a menu row's words:
 //                 open.screen ITEMS, or open.table STUDENTS
 //   Theme         its colors: a row of HOUSE_Themes, the table beside this one, by its
-//                 Theme_ID; empty = the program's own. The web page reads them; the
-//                 desktop programs have colors of their own still
+//                 Theme_ID; empty = the program's own. The web page and the
+//                 desktop programs read them (gui/web/lib/theme.js, uidef_paint.hpp)
 #pragma once
 
 #include <string>

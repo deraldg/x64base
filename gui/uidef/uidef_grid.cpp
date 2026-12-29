@@ -460,12 +460,14 @@ void copy_row(wxWindow* top) {
 
 void set_host(const Host& host) { g_host = host; }
 
-namespace {
-
 bool dark_desktop() {
     const wxColour c = wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOX);
     return c.Red() * 299 + c.Green() * 587 + c.Blue() * 114 < 128000;
 }
+
+namespace {
+
+Look g_look;
 
 // Which row of each painted grid is bold now, and in which font.
 struct Marked { long row = -1; wxFont font; };
@@ -489,11 +491,15 @@ void mark_selected(wxListCtrl* grid, Marked& m) {
 
 } // namespace
 
-wxColour band_colour() { return dark_desktop() ? wxColour(36, 62, 44) : wxColour(208, 232, 208); }
-wxColour locked_colour() { return dark_desktop() ? wxColour(84, 84, 84) : wxColour(208, 208, 208); }
+void set_look(const Look& look) { g_look = look; }
+wxColour band_colour() { return g_look.on ? g_look.band : dark_desktop() ? wxColour(36, 62, 44) : wxColour(208, 232, 208); }
+wxColour locked_colour() { return g_look.on ? g_look.locked : dark_desktop() ? wxColour(84, 84, 84) : wxColour(208, 208, 208); }
+
+wxColour paper_colour() { return g_look.on ? g_look.paper : wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW); }
+wxColour soft_colour() { return g_look.on ? g_look.soft : wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT); }
 
 void paint_row(wxListCtrl* grid, long row) {
-    if (row % 2) grid->SetItemBackgroundColour(row, band_colour());
+    if (g_look.stripe > 0 && row / g_look.stripe % 2) grid->SetItemBackgroundColour(row, band_colour());
     if (!grid->HasFlag(wxLC_SINGLE_SEL) || g_marked.count(grid)) return;
     g_marked[grid];
     grid->Bind(wxEVT_IDLE, [grid](wxIdleEvent& e) {
