@@ -4,13 +4,15 @@
                   plan M1). The owner ruled FQ1-FQ7 as recommended and accepted
                   the two spec-decided items on 2026-12-29 (sec. 11, sec. 12).
                   M2 (core frames) is built in source and waits for the
-                  maintainer's run (sec. 17). M3 and later are PLANNED.
+                  maintainer's run (sec. 17). M3 (prove and promote) is in
+                  source with F_T6 blocked on AIF-038 (sec. 18). M4 and later
+                  are PLANNED.
     lane        : AIF-218 (dotscript-functions-procedures), pointing at AIF-109
     project     : project.x64base.dotscript, DotScript 1.0 release program
     owner       : member.derald
     author      : member.ai.grok.xai
     date        : 2026-12-29 PT
-    version     : v0.3 (owner-approved pending peer review; M2 progress added)
+    version     : v0.4 (owner-approved pending peer review; M2 and M3 progress added)
     measured at : development b5e3914b87a1b6ae0a0a3964ededb3b9d311f6ee
 
 ## 0. Authority and how to read this
@@ -749,6 +751,34 @@ runs the hand script there (G1, G4). No rule above is changed.
   and DEFCMD are unchanged, except that DEFFN refuses a name a FUNCTION
   holds (F50).
 
+## 18. M3 progress
+
+Added in v0.4. The proof for build plan M3 is written on branch
+`grok/aif-218-m3-prove-and-promote`, stacked on the M2 branch at `1bc1bdc051`.
+The M3 exit gate is not met: F_T6 is missing and the maintainer has not run
+it (G1, G4). No rule above is changed and no engine behavior is added.
+
+- **Proof.** `dottalkpp/data/scripts/dotscript_functions_regression.dts` is
+  promoted as spec `DOTSCRIPT_FUNC` in `kRegressionSpecs`, explicit run
+  until soaked. The compiler sizes that table, so G2's count needs no edit
+  (sec. 13.6). Its validator `DotscriptFuncV1` requires 35 markers, each
+  once, in order and true, and 10 blocks that hold the expected messages.
+- **Cases.** F_T1 to F_T5, F_T7 to F_T15 and F_T17. F_T16 is the same script
+  run under `--script` and DOTSCRIPT by
+  `src/tests/test_dotscript_functions_cli.py`. No case changes data through
+  a function or opens a transaction; the one table is a throwaway fixture
+  that the cases only read.
+- **F_T6 is blocked on AIF-038.** FQ4 rules that AIF-038 delivers indexed
+  assignment before M3. development `1a629fb27` has no script-level array
+  mutation, so neither half of F_T6 is in the script and a green
+  DOTSCRIPT_FUNC does not prove C1 or F11. The doctrine text of the spec
+  entry and the validator's PASS line say so. F_T6 is added when AIF-038
+  delivers.
+- **F_T12.** No command releases a variable, so only the first run in a
+  session proves that the global was created.
+- **Not in M3.** E7 (M4), E8 (M6), E4a (M5) and every v2 item. ERRORSTOP and
+  SCAN_PARITY keep their interim checks (E1), and DEF_FAMILY is unchanged.
+
 ## Change log
 
 | Date | Version | Change |
@@ -756,3 +786,4 @@ runs the hand script there (G1, G4). No rule above is changed.
 | 2026-12-29 | v0.1 | First draft by member.ai.grok.xai: M0 findings at b5e3914b87 and the M1 spec. Review-needed. |
 | 2026-12-29 | v0.2 | Owner scope ruling, "a but scope in and allow room for all in v2": E3, E7 and E8 approved for build after M1; added Room for v2. Owner answered "a" on FQ1-FQ7 (all recommended) and accepted both spec-decided items; sec. 12 is now Owner rulings. Status: owner-approved pending peer review. |
 | 2026-12-29 | v0.3 | M2 core frames built in source, waiting for the maintainer's run. Added sec. 17. No rule changed. |
+| 2026-12-29 | v0.4 | M3 proof script promoted as DOTSCRIPT_FUNC, waiting for the maintainer's run; F_T6 blocked on AIF-038. Added sec. 18. No rule changed. |
