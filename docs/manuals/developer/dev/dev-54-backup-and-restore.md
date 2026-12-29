@@ -190,8 +190,8 @@ copy that has already saved the project once.
 
 ## 9. Limits today
 
-The versioned copies were not yet set up on the development machine when this was written, and
-only their tests and dry runs had run on Windows. What no copy covers, and what is not proven,
+The versioned copies had been made once, by hand, when this was written, and their scheduled
+tasks had not been registered. What no copy covers, and what is not proven,
 is listed in the design record, which is the place to correct when that changes.
 
 ## 10. Credits
