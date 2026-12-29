@@ -1604,6 +1604,22 @@ proofs:
     they matched. Rebuilt on Linux 2026-12-26 with 44 sources, 18 ideas and 57 links; that size was NOT
     run on Windows. The proof is about the tables. It does not say that the sources are well chosen or
     that their findings hold.'
+- id: proof.labtalk.staff_door.practice
+  label: Staff door, a sign-in in front of the boat company's pay slips (practice mode)
+  state: runtime_observed
+  source: labtalk/staff_door/README.md
+  related:
+  - labtalk/staff_door/tests/test_staff_door.py
+  - labtalk/proofs/runs/20261228_staff_door_practice_cloud.txt
+  - src/labtalk/staff_door/note.py
+  - src/labtalk/staff_door/app.py
+  - dottalkpp/data/systems/company_kit/payslip.py
+  notes: 'Linux cloud container, Python 3.13, 2026-12-28 PT, 24 tests, exit 0. Both web servers ran on
+    loopback. A changed name, a foreign signature, a note for another app, from another directory, out
+    of date or from another sign-in is refused, and each of those checks was switched off once to see
+    the note get in. The same three people get the same answers as in orf_payslip.py. It would be shown
+    false by any bad note that opens a slip. NOT covered: Microsoft Entra itself, Windows, and anything
+    about learning.'
 - id: proof.lesson.a_machine_you_never_see
   label: The same cards give the same answer, byte for byte, at home and on one of GitHub's machines,
     and a bad batch stops the job

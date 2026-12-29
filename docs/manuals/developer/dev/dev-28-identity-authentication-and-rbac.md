@@ -69,9 +69,10 @@ That folder is not tracked in git. `USER STORE` says how it opened:
 | AI agents, testers | `dottalk_bbsd`, port 8765, loopback only | the catalog |
 | JDBC driver, Cascade app | `x64base_sqld`, port 8766, loopback only | the catalog |
 | LMS students | the LabTalk LTI tool, port 5001, loopback only | the LMS's signed launch |
+| Workers of the made-up boat company | the staff door (`labtalk/staff_door/README.md`), port 5002, loopback only | a signed note from the sign-in service, then the company's own `PEOPLE` table |
 | Access, Excel | the ODBC driver, inside the application | nothing; it has no login |
 
-All five end at ordinary files. Someone holding a copy of the disk skips every check
+All six end at ordinary files. Someone holding a copy of the disk skips every check
 above, so file permissions and disk encryption matter as much as passwords.
 
 ## 3. Logging in
@@ -115,6 +116,7 @@ server then sees them all as 127.0.0.1, so the login identifies them, not the ad
 | Part | Protection |
 | --- | --- |
 | LTI launch (`src/labtalk/lti/app.py`) | The signed launch is checked and a replayed one is refused. Page buttons use one-time tickets. |
+| Staff door (`src/labtalk/staff_door`, AIF-216) | Checks the signature, app, directory, time and one-time value of an ID token, and finds the person by permanent ID. Practice mode is tested on Linux; it has not run with Microsoft Entra yet. |
 | Student privacy | Launch records keep the LMS's opaque ID, roles and course details. Names and emails are not requested or stored. |
 | Canvas sign-in | In the browser with a one-time code challenge (PKCE), so a stolen code is useless elsewhere. |
 | Moodle and Canvas tokens | Encrypted for the Windows account (DPAPI). On Linux, a file only the owner can read. |
