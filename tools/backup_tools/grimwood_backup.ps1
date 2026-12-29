@@ -69,7 +69,8 @@
   until a run is started with -AcceptSmallerData.
 
   RETENTION per destination: newest 7 WHOLE runs, plus the newest whole run of each
-  of the 4 most recent ISO weeks before those (backup_runs.psm1). Only folders named yyyyMMdd-HHmmss
+  of the 4 most recent ISO weeks before those (backup_runs.psm1). The E: card is
+  smaller and keeps the newest 3 only (-CardKeepDaily, -CardKeepWeekly). Only folders named yyyyMMdd-HHmmss
   inside a grimwood root are ever pruned. Snapshot refs older than 35 days are
   deleted (refs only; git gc reclaims objects later).
 #>
@@ -82,6 +83,8 @@ param(
     [string]$DropboxSubfolder = 'x64base-backups',
     [int]$KeepDaily = 7,
     [int]$KeepWeekly = 4,
+    [int]$CardKeepDaily = 3,
+    [int]$CardKeepWeekly = 0,
     [int]$SnapshotRefDays = 35,
     [switch]$SkipEssential,
     [switch]$SkipDropbox,
@@ -400,12 +403,12 @@ $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $runDi
 Write-Log ("run folder {0}: {1:N1} MB in {2} artifacts" -f $runDir, (($artifacts | Measure-Object bytes -Sum).Sum / 1MB), $artifacts.Count)
 
 # --- 6. Copy off-disk and prune --------------------------------------------
-function Remove-OldRuns([string]$Root) {
+function Remove-OldRuns([string]$Root, [int]$Daily = $KeepDaily, [int]$Weekly = $KeepWeekly) {
     if ($dataSuspect) { Write-Log "  nothing pruned under $Root`: $dataSuspect"; return }
     # One stuck folder (Dropbox holding a handle, a tree exFAT will not let
     # go of) is a WARN for that folder, not a failed step: the rest are still
     # pruned and the night's copy still counts. Fix 2026-12-14.
-    foreach ($r in (Select-PrunableRuns (Get-BackupRuns $Root) $KeepDaily $KeepWeekly (Get-Date))) {
+    foreach ($r in (Select-PrunableRuns (Get-BackupRuns $Root) $Daily $Weekly (Get-Date))) {
         try { Remove-Tree $r.FullName; Write-Log "  pruned $($r.FullName)" }
         catch {
             $w = "prune of $($r.FullName) left in place: $($_.Exception.Message)"
@@ -487,7 +490,7 @@ if (-not $SkipCard) {
         Invoke-Step 'copy to card' {
             Invoke-Robocopy $runDir (Join-Path $CardRoot $stamp) @()
             Write-Log "  -> $CardRoot\$stamp"
-            Remove-OldRuns $CardRoot
+            Remove-OldRuns $CardRoot $CardKeepDaily $CardKeepWeekly
         }
     } else {
         Write-Log "== card $CardLabel not mounted; skipped"

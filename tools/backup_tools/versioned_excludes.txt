@@ -25,6 +25,9 @@ __pycache__
 *.cdx.d
 *.lock
 
+# Only dead links from an old sandbox, no files; each would be reported as unreadable every hour
+**/ccode/tmp/vroot
+
 # Secrets: they are kept in the password manager, not in a backup
 **/x64base/bbs/tokens
 **/x64base/moodle
