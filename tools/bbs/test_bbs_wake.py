@@ -135,14 +135,24 @@ class Wake(unittest.TestCase):
         self.settle()
         self.assertEqual(len(self.fired), 1)
 
-    def test_daily_limit_then_mail_then_later_wake(self):
-        for _ in range(w.MAX_WAKES + 2):
+    def test_busy_day_slows_down_but_never_leaves_a_post(self):
+        for _ in range(w.FULL_WAKES):
             self.b.add(self.ours, CODEX, "more?")
             self.settle()
-        self.assertEqual(len(self.fired), w.MAX_WAKES)
-        self.assertEqual(len(self.mails), 1)
-        self.step(24 * 60)
-        self.assertEqual(len(self.fired), w.MAX_WAKES + 1)
+        self.assertEqual((len(self.fired), self.mails), (w.FULL_WAKES, []))
+        p = self.b.add(self.ours, CODEX, "one more?")
+        self.settle()
+        self.assertEqual((len(self.fired), len(self.mails)), (w.FULL_WAKES, 1))
+        self.step(50)                                       # an hour after the last wake
+        self.assertEqual(len(self.fired), w.FULL_WAKES + 1)
+        self.assertIn(f"post {p} ", self.fired[-1])
+
+    def test_two_ais_answering_each_other_stay_bounded(self):
+        for _ in range(24 * 60 // 13):                      # a new post every 13 minutes for a day
+            self.b.add(self.ours, CODEX, "and now?")
+            self.settle()
+        self.assertGreater(len(self.fired), w.FULL_WAKES)
+        self.assertLessEqual(len(self.fired), w.FULL_WAKES + 24)
 
     def test_failed_call_retries_and_mails_once(self):
         self.fail = urllib.error.HTTPError("u", 401, "no", None, None)
