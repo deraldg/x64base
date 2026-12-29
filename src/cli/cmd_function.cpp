@@ -97,3 +97,38 @@ void cmd_FUNCTION(xbase::DbArea&, std::istringstream& in) {
 void cmd_ENDFUNC(xbase::DbArea&, std::istringstream& in) {
     dottalk::dotscript::command_endfunc(rest_of(in));
 }
+
+// @dottalk.usage v1
+// owner: DOT|LOCAL
+// command: LOCAL
+// category: script
+// status: experimental
+// noargs: error
+// effect: control-flow
+// mutates: session-variables
+// usage-access: LOCAL USAGE
+// summary:
+//   Declare variables local to the running function.
+//
+// usage:
+//   LOCAL $name[, $name ...]
+//
+// examples:
+//   LOCAL $TAX, $TOTAL
+//
+// notes:
+//   Origin: xBase. Allowed only inside a function. A new local is NIL.
+//   A local is visible to the functions this one calls, and hides an outer variable of the same name.
+//
+// risk:
+//   mutates_table_data: no
+//
+// related:
+//   FUNCTION
+//   RETURN
+//   VAR
+//
+
+void cmd_LOCAL(xbase::DbArea&, std::istringstream& in) {
+    dottalk::dotscript::command_local(rest_of(in));
+}

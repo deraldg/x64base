@@ -728,4 +728,22 @@ bool handle_routed_line(xbase::DbArea& area, const std::string& command, const s
     return refused_up_front(command, after_first_word(line));
 }
 
+// F19.
+void command_local(const std::string& raw) {
+    const std::string args = cliutil::strip_inline_comments(raw);
+    const std::string w = upper(args);
+    if (w == "USAGE" || w == "HELP" || w == "?") { cli::cmdout::print_message(MessageId::FuncUsage); return; }
+    if (stack().empty()) { fail(MessageId::LocalOutsideFrame, {}, here_text()); return; }
+    if (args.empty()) return syntax("LOCAL needs at least one $name", here_text());
+    std::vector<std::string> names;
+    std::string why;
+    if (!parse_params(args, names, why)) return syntax(why, here_text());
+    for (const std::string& n : names) {
+        if (session_vars().in_current_scope(n)) {
+            fail(MessageId::LocalRedeclared, {{"name", "$" + n}}, here_text());
+            return;
+        }
+    }
+    for (const std::string& n : names) stack().declare_local(n);
+}
 } // namespace dottalk::dotscript

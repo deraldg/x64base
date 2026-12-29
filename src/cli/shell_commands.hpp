@@ -378,6 +378,7 @@ void cmd_UNTIL_BUFFER(xbase::DbArea&, std::istringstream&);
 void cmd_VAR(DbArea&, std::istringstream&);
 void cmd_FUNCTION(DbArea&, std::istringstream&);
 void cmd_ENDFUNC(DbArea&, std::istringstream&);
+void cmd_LOCAL(DbArea&, std::istringstream&);
 void cmd_QUIT(DbArea&, std::istringstream&);
 void cmd_EXIT(DbArea&, std::istringstream&);
 
