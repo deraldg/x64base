@@ -2,18 +2,20 @@
 # @dottalk.file v1
 # subsystem: tests
 # layer: test
-# owns: the CLI check of DotScript functions (M2 core frames), under --script and DOTSCRIPT
+# owns: the CLI check of DotScript functions (M2 core frames, M3 proof script), under --script and DOTSCRIPT
 # project: project.x64base.runtime
 # lane: AIF-218
 # owner: member.derald
 # status: candidate
 # entry: python src/tests/test_dotscript_functions_cli.py <dottalkpp program>
 # invoked_by: ctest dottalkpp_functions_test
-"""Grades the M2 hand script and the refusals of the functions spec.
+"""Grades the M2 hand script, the M3 proof script and the refusals of the functions spec.
 
 Each case runs twice, once under --script and once through DOTSCRIPT, in a
 temporary folder. A case holds only when every expected text is printed and
-no forbidden text is. This is not the DOTSCRIPT_FUNC regression (M3).
+no forbidden text is. The M3 case is F_T16 of the functions spec: the script of
+REGRESSION RUN DOTSCRIPT_FUNC, run both ways with its table in the temporary
+folder. The verdict of the spec itself stays with its validator.
 
     python3 src/tests/test_dotscript_functions_cli.py <dottalkpp program>
 
@@ -28,6 +30,23 @@ from pathlib import Path
 HAND = Path(__file__).resolve().parents[2] / "dottalkpp" / "data" / "scripts" / "dotscript" / "functions_m2_hand_check.dts"
 MARKERS = ["return_value", "local_shadow", "recursion", "depth_1000", "runs_once", "caller_local",
            "array_result", "new_global", "in_loop", "redefine"]
+
+PROOF = HAND.parents[1] / "dotscript_functions_regression.dts"
+PROOF_MARKERS = 35
+PROOF_MESSAGES = [
+    "DSF_PAIR takes 2 argument(s) but got 1.",
+    "DSF_PAIR takes 2 argument(s) but got 3.",
+    "CALC: DSF_PAIR takes 2 argument(s) but got 0.",
+    "Call to DSF_EDGE exceeds the maximum call depth of 1000.",
+    "signature=DSF_EDGE($N)  active=0",
+    "UPPER is a built-in function and cannot be redefined.",
+    "RECNO is a built-in function and cannot be redefined.",
+    "FORMULA error: division by zero",
+    "VAR error: division by zero",
+    "IF error: division by zero",
+    "A function cannot be defined inside a SCAN, LOOP, WHILE or UNTIL body.",
+    "No function named DSF_INLOOP is defined.",
+]
 
 ONE = ["FUNCTION ONE1($A)", "RETURN $A", "ENDFUNC"]
 AFTER = '? "AFTER" + "-OK"'
@@ -84,17 +103,34 @@ def run(engine, folder, lines, nested):
     return done.returncode, done.stdout
 
 
+def proof_case(folder):
+    """The M3 proof script, its sandbox slots moved into the temporary folder."""
+    lines = []
+    for line in PROOF.read_text(encoding="utf-8").splitlines():
+        slot = re.fullmatch(r"SET PATH (\w+) (\w+)/sandbox", line)
+        if slot:
+            (Path(folder) / slot[2]).mkdir(exist_ok=True)
+            line = f"SET PATH {slot[1]} {Path(folder).as_posix()}/{slot[2]}"
+        lines.append(line)
+    return ("M3 proof script", lines, [*PROOF_MESSAGES, "DSF-REGRESSION-DONE"], [])
+
+
 def main():
     engine = str(Path(sys.argv[1]).resolve())
     failed = 0
     with tempfile.TemporaryDirectory() as folder:
+        cases = [*CASES, proof_case(folder)]
         for nested in (False, True):
-            for name, lines, want, forbid in CASES:
+            for name, lines, want, forbid in cases:
                 code, said = run(engine, folder, lines, nested)
                 problems = [f"missing '{w}'" for w in want if w not in said]
                 problems += [f"printed '{f}'" for f in forbid if f in said]
                 if name == "hand script" and len(re.findall(r"M2_\w+:PASS", said)) != len(MARKERS):
                     problems.append("wrong number of markers")
+                if name == "M3 proof script":
+                    got = re.findall(r"F_T\w+:(\.[TF]\.)", said)
+                    if got != [".T."] * PROOF_MARKERS:
+                        problems.append(f"{got.count('.T.')} of {PROOF_MARKERS} markers true")
                 if code != 0:
                     problems.append(f"exit {code}")
                 failed += bool(problems)
@@ -102,7 +138,7 @@ def main():
                       + (": " + "; ".join(problems) if problems else ""))
                 if problems and "-v" in sys.argv:
                     print(said)
-    total = 2 * len(CASES)
+    total = 2 * (len(CASES) + 1)
     print(f"{total - failed} of {total} cases held")
     return 1 if failed else 0
 
