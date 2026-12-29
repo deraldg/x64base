@@ -59,7 +59,7 @@ void VarStore::assign(const std::string& name, Value v) {
     if (f >= 0) {
         frames_[static_cast<std::size_t>(f)][key] = std::move(v);   // update nearest binding
     } else {
-        frames_.back()[key] = std::move(v);                          // implicit: current frame
+        frames_.front()[key] = std::move(v);                         // implicit: global frame (AIF-218 F21)
     }
 }
 
@@ -73,6 +73,10 @@ bool VarStore::get(const std::string& name, Value& out) const {
 
 bool VarStore::exists(const std::string& name) const {
     return find_frame(normalize_var_name(name)) >= 0;
+}
+
+bool VarStore::in_current_scope(const std::string& name) const {
+    return frames_.back().count(normalize_var_name(name)) != 0;
 }
 
 bool VarStore::release(const std::string& name) {
