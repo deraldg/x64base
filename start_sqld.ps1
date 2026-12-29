@@ -134,6 +134,22 @@ function Get-Listener([string]$configPath) {
                        $_.CommandLine.IndexOf($configPath, [StringComparison]::OrdinalIgnoreCase) -ge 0 }
 }
 
+# A normal window reads no command line of a program started as administrator, so
+# Get-Listener can't tell whose such a server is. On 2026-12-29 the owner was told "not
+# running" by stop and "port in use by another process" by start, about his own server.
+function Get-HiddenPids {
+    if (Test-Elevated) { return @() }
+    $all = @(Get-CimInstance Win32_Process -Filter "Name = 'x64base_sqld.exe'" | Where-Object { -not $_.CommandLine })
+    # Listeners only: a worker's parent is one of them.
+    @($all | Where-Object { $_.ParentProcessId -notin $all.ProcessId } | ForEach-Object { [int]$_.ProcessId })
+}
+
+function Get-HiddenHelp([int[]]$pids) {
+    "An x64base_sqld is running (pid $($pids -join ', ')) that this window can't control: it was started as administrator, or by another account.`n" +
+    "  1. In a PowerShell opened with Run as administrator:  cd $root; .\start_sqld.ps1 stop`n" +
+    '  2. Here:  .\start_sqld.ps1 start'
+}
+
 function Get-Workers([int]$listenerPid) {
     @(Get-CimInstance Win32_Process -Filter "Name = 'x64base_sqld.exe' AND ParentProcessId = $listenerPid")
 }
@@ -172,6 +188,8 @@ function Start-Sqld {
         return
     }
     if (Test-PortListening $cfg.Port) {
+        $hidden = @(Get-HiddenPids)
+        if ($hidden.Count) { throw "Port $($cfg.Port) is in use. $(Get-HiddenHelp $hidden)" }
         throw "Port $($cfg.Port) is already in use by another process; change listen.port in $($cfg.Path)."
     }
     $exePath = Get-SqldExe
@@ -207,6 +225,7 @@ function Start-Sqld {
     Write-Host "x64base_sqld started: pid $newPid, 127.0.0.1:$($cfg.Port), config $($cfg.Path)"
     Write-Host "  exe $exePath"
     if ($cfg.Log) { Write-Host "  log $($cfg.Log)" }
+    if (Test-Elevated) { Write-Host '  started as administrator: only an administrator window can stop or restart it. A normal window is enough to run it.' -ForegroundColor Yellow }
     Write-Host "  keeps running when this window closes; ends when you sign out or restart Windows"
     Write-Host "  (to have Windows start it at boot: .\start_sqld.ps1 register -Account <user>)"
 }
@@ -214,7 +233,12 @@ function Start-Sqld {
 function Stop-Sqld {
     $cfg = Read-SqldConfig $Config
     $listeners = @(Get-Listener $cfg.Path)
-    if ($listeners.Count -eq 0) { Write-Host "x64base_sqld is not running for $($cfg.Path)."; return }
+    if ($listeners.Count -eq 0) {
+        $hidden = @(Get-HiddenPids)
+        if ($hidden.Count) { throw (Get-HiddenHelp $hidden) }
+        Write-Host "x64base_sqld is not running for $($cfg.Path)."
+        return
+    }
     foreach ($l in $listeners) {
         $lpid = [int]$l.ProcessId
         $asked = $false
@@ -309,6 +333,11 @@ function Update-Sqld {
     $exePath = Get-SqldExe
     $listeners = @(Get-Listener $cfg.Path)
     if ($listeners.Count -eq 0) {
+        $hidden = @(Get-HiddenPids)
+        if ($hidden.Count) {
+            Write-Host "SQL server: probably STILL THE OLD BUILD. $(Get-HiddenHelp $hidden)" -ForegroundColor Yellow
+            return
+        }
         Remove-OldCopies $exePath
         Write-Host 'SQL server: not running; the next start uses the new build.'
         return
@@ -355,7 +384,12 @@ function Show-Status {
     $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
     if ($task) { Write-Host "Task   : $taskName ($($task.State), runs as $($task.Principal.UserId))" } else { Write-Host "Task   : $taskName not registered" }
     $listeners = @(Get-Listener $cfg.Path)
-    if ($listeners.Count -eq 0) { Write-Host "Server : not running"; Show-LogTail $cfg 3; return }
+    if ($listeners.Count -eq 0) {
+        $hidden = @(Get-HiddenPids)
+        Write-Host "Server : $(if ($hidden.Count) { Get-HiddenHelp $hidden } else { 'not running' })"
+        Show-LogTail $cfg 3
+        return
+    }
     foreach ($l in $listeners) {
         $p = Get-Process -Id $l.ProcessId -ErrorAction SilentlyContinue
         $workers = Get-Workers ([int]$l.ProcessId)
