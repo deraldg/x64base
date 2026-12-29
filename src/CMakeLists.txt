@@ -721,6 +721,11 @@ if (BUILD_TESTING AND TARGET dottalkpp)
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_two_program_writes_cli.py"
               ${_two_program_args})
     set_tests_properties(dottalkpp_two_program_writes_test PROPERTIES TIMEOUT 180)
+    # AIF-038: indexed assignment through --script and DOTSCRIPT.
+    add_test(NAME dottalkpp_array_assign_cli_test
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_array_assign_cli.py"
+              "$<TARGET_FILE:dottalkpp>")
+    set_tests_properties(dottalkpp_array_assign_cli_test PROPERTIES TIMEOUT 180)
     # SAVEPOINT and ROLLBACK TO over changes that wait for COMMIT.
     add_test(NAME dottalkpp_savepoint_test
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_savepoint_cli.py"
@@ -814,6 +819,14 @@ if (BUILD_TESTING)
   target_compile_features(dottalkpp_http_client_test PRIVATE cxx_std_17)
   x64base_link_http_client(dottalkpp_http_client_test)
   add_test(NAME dottalkpp_http_client_test COMMAND dottalkpp_http_client_test)
+  # AIF-038: indexed assignment in the array core.
+  add_executable(dottalkpp_array_assign_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_array_assign.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xexpr/var_store.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xexpr/array_value.cpp)
+  target_include_directories(dottalkpp_array_assign_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_array_assign_test PRIVATE cxx_std_17)
+  add_test(NAME dottalkpp_array_assign_test COMMAND dottalkpp_array_assign_test)
   # Columnar CG-1 (DQ-0245, ruling CG-c): the column copy's computed values
   # round exactly as the row path's std::to_string / std::stod round trip.
   add_executable(dottalkpp_text_round_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_text_round.cpp)
