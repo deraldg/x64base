@@ -92,6 +92,20 @@ export default function CoverPage() {
             More than a product, but not less than one.{" "}
             <Link href="/about/mission-vision" className="font-semibold text-brand hover:underline">Mission and vision</Link>
           </p>
+          <p className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <a
+              href="https://try.x64base.ai/sql"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-lg border border-brand px-4 py-2 font-semibold text-brand transition hover:bg-brand/10"
+            >
+              Try it live <ArrowRight size={16} aria-hidden="true" />
+            </a>
+            <span className="text-sm text-muted">
+              Run SQL on a sample company in your browser.{" "}
+              <Link href="/docs/engine/client-and-server#try-it-live" className="font-semibold text-brand hover:underline">How it works</Link>
+            </span>
+          </p>
         </div>
         <a href="/images/story/x64base-glass-engine.png">
           {/* eslint-disable-next-line @next/next/no-img-element */}

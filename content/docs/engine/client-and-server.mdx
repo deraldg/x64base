@@ -8,8 +8,9 @@ description: "How programs reach x64base tables: directly, through a driver, or 
 > [ODBC and JDBC Drivers](/products/odbc) (as of 2026-12-25) and developer
 > manual chapter
 > [DEV-47](/downloads/current/developer-manual-latest.html#dev-47-x64base_sqld-and-the-xwp-wire-protocol)
-> (last verified 2026-12-19). Nothing was re-run for this page. If this page and
-> those disagree, they win.
+> (last verified 2026-12-19). Nothing was re-run for those parts. If this page and
+> those disagree, they win. "Try it live" is the exception: its page was tested
+> from outside on 2026-12-29.
 
 ## Three ways in
 
@@ -55,11 +56,35 @@ download.
 encrypted yet, so the server refuses to start if it is set to listen on any
 other address. No client has used it from another machine.
 
+## Try it live
+
+**[Open the live SQL page](https://try.x64base.ai/sql)** and run your own queries
+in the browser. There is nothing to install and no sign-in. The tables belong to
+Cascade Precision Mfg, a made-up company.
+
+This one shows what each customer has ordered:
+
+```sql
+SELECT c.Customer_Name, COUNT(*) AS Orders, SUM(o.Total_Amount) AS Total
+FROM CASCADE_Customers c
+JOIN CASCADE_Sales_Orders o ON o.Customer_ID = c.Customer_ID
+GROUP BY c.Customer_Name
+ORDER BY Total DESC
+```
+
+Then try `DELETE FROM CASCADE_Customers`. The server refuses it, because the
+page's login may only read. A query that runs longer than 5 seconds is stopped.
+
+The page and the SQL server run together on one small rented computer. Your
+browser talks to the page over HTTPS, and only the page talks to the SQL server,
+so the server still accepts connections from its own machine only.
+
 ## The clients
 
 | Client | What it does | How ready |
 | --- | --- | --- |
 | Cascade app in client mode | A small business application that opens no tables itself and reads and edits them through the server | Alpha 1.a, on Windows and Linux, on the same machine as the server |
+| [SQL page](https://try.x64base.ai/sql) | Runs a visitor's `SELECT` in the browser and shows the rows | Experimental and read-only. Online since 2026-12-29 |
 | [JDBC driver](/products/odbc#jdbc-the-java-driver) | Lets Java programs query the server | Experimental and read-only. Built from source; no download yet |
 
 ## The other server
