@@ -33,6 +33,7 @@ inline constexpr int kExitOk = 0;
 inline constexpr int kExitAuthFailed = 28;   // counted by the listener's rate limit
 inline constexpr int kExitProtocol = 8;
 inline constexpr int kExitError = 1;
+inline constexpr int kExitHardStop = 57;      // a statement ran on past its time limit (9m)
 
 // Serves one connection to its end. The caller owns `s` and closes it after.
 int run_worker(net::Socket s, const Config& cfg, const WorkerOptions& opt);

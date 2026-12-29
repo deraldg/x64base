@@ -1,0 +1,29 @@
+# @dottalk.file v1
+# subsystem: sqld
+# layer: config
+# owns: the only door of the public SQL page: HTTPS, passed on to the page on this computer
+# project: project.x64base.gui
+# lane: AIF-215
+# owner: member.derald
+# status: experimental
+#
+# Caddy gets the certificate and renews it by itself. It writes the visitor's address
+# last in X-Forwarded-For, which is what gui/web/lib/public.js counts by.
+{
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 10s
+			idle 1m
+		}
+		max_header_size 16KB
+	}
+}
+try.example.org {
+	encode gzip
+	header Strict-Transport-Security max-age=31536000
+	request_body {
+		max_size 16KB
+	}
+	reverse_proxy 127.0.0.1:3020
+}

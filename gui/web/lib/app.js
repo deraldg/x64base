@@ -11,20 +11,24 @@ import { cache } from 'react';
 import { JdbcType, MetaKind } from '../../../bindings/js/src/index.js';
 import { CannotRead, hasSqlLogin, read } from './connection.js';
 import { menuRows, planMenu } from './menu.js';
+import { LIMITS, PUBLIC } from './public.js';
 import { listOf, readScreens, screenRows, sheetOf } from './screens.js';
 import { nativeText, shownText } from './shown.js';
 import { literal } from './sql.js';
 
 /** How many rows a page asks for: at first, then with each "Show more". */
-export const ROW_STEPS = [200, 1000, 5000];
+export const ROW_STEPS = LIMITS.rowSteps;
 
 const at = (columns, name) => columns.findIndex((c) => c.name.toUpperCase() === name);
 
-/** Runs `work`; a reason a person can act on comes back as { error }. */
+/** Runs `work`; a reason a person can act on comes back as { error }. A stranger can't, and
+ *  the reason names files and logins, so a public page keeps it for its own log. */
 export async function answer(work) {
   try { return await work(); } catch (e) {
-    if (e instanceof CannotRead) return { error: e.message };
-    throw e;
+    if (!(e instanceof CannotRead)) throw e;
+    if (!PUBLIC) return { error: e.message };
+    console.error(e.message);
+    return { error: 'The database is not answering right now. Try again in a minute.' };
   }
 }
 
@@ -58,7 +62,7 @@ export const loadApp = cache(async () => {
   const app = {
     title: process.env.UIDEF_WEB_TITLE || 'x64base',
     about: process.env.UIDEF_WEB_ABOUT ?? '',
-    menuTable, bar: [], problems: [], screenTable, screenProblems: [], first: '', tables: [], server: '', sql: hasSqlLogin(),
+    menuTable, bar: [], problems: [], screenTable, screenProblems: [], first: '', tables: [], server: '', sql: hasSqlLogin(), public: !!PUBLIC,
   };
   const found = await answer(async () => {
     const tables = await tableNames();

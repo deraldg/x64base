@@ -372,7 +372,7 @@ int main(int argc, char** argv) {
     dottalk::paths::set_slot(dottalk::paths::Slot::DATA, root / "data");
     std::string init_err;
     check(init_identity_store(init_err), "create the scratch member list: " + init_err);
-    std::string tok_ok, tok_no, tok_rd, tok_quick, tok_small;
+    std::string tok_ok, tok_no, tok_rd, tok_quick, tok_small, tok_heavy;
     {
         check(login("member.derald", "", LoginChannel::Console).ok, "owner first-run login");
         check(admit_member("member.ai.sqldsmoke", MemberKind::AI, RoleId{5}).ok, "admit member.ai.sqldsmoke");
@@ -386,8 +386,8 @@ int main(int argc, char** argv) {
         check(gw.ok, "grant data.sql.write: " + gw.message);
         check(issue_token("member.ai.sqldreader", tok_rd).ok && !tok_rd.empty(), "token for sqldreader");
         check(grant_permission_to("member.ai.sqldreader", "data.sql.read", 24).ok, "grant sqldreader data.sql.read only");
-        // AIF-215: two members with their own limits in sqld.json (member_limits).
-        for (auto& [key, tok] : {std::pair<const char*, std::string&>{"member.ai.sqldquick", tok_quick}, {"member.ai.sqldsmall", tok_small}}) {
+        // AIF-215: three members with their own limits in sqld.json (member_limits).
+        for (auto& [key, tok] : {std::pair<const char*, std::string&>{"member.ai.sqldquick", tok_quick}, {"member.ai.sqldsmall", tok_small}, {"member.ai.sqldheavy", tok_heavy}}) {
             check(admit_member(key, MemberKind::AI, RoleId{5}).ok && issue_token(key, tok).ok &&
                       grant_permission_to(key, "data.sql.read", 24).ok && grant_permission_to(key, "data.sql.write", 24).ok,
                   std::string("admit ") + key);
@@ -523,7 +523,8 @@ int main(int argc, char** argv) {
                 << "  \"listen\": { \"host\": \"127.0.0.1\", \"port\": " << port << " },\n"
                 << "  \"limits\": { \"max_connections\": 4, \"idle_timeout_s\": 60, \"statement_timeout_s\": 2 },\n"
                 << "  \"member_limits\": { \"member.ai.sqldquick\": { \"statement_timeout_s\": 1 },\n"
-                << "                     \"member.ai.sqldsmall\": { \"memory_mb\": 128 } },\n"
+                << "                     \"member.ai.sqldsmall\": { \"memory_mb\": 128 },\n"
+                << "                     \"member.ai.sqldheavy\": { \"statement_timeout_s\": 1, \"memory_mb\": 128 } },\n"
                 << "  \"databases\": { \"smoke\": " << js(db) << ",\n"
                 << "                 \"rw\": { \"path\": " << js(dbrw) << ", \"access\": \"read_write\", \"lmdb\": " << js(root / "lmdbrw") << " } },\n"
                 << "  \"access\": \"read_only\",\n"
@@ -1250,6 +1251,48 @@ int main(int argc, char** argv) {
                 refused("{ \"member.a\": { \"statement_timeout_s\": 61 } }", "must be 1..60");
                 refused("{ \"member.a\": { \"statement_timeout_s\": 60, \"memory_mb\": 1024 } }", "databases must name");   // the limits are fine
             }
+            {
+                // Contract 9m: what a stranger's SELECT may not do. FILETOBLOB and BLOBTOFILE
+                // are functions of the CLI; the SQL server must never have them.
+                Client c;
+                check(c.hello(port, "smoke") && c.auth("member.ai.sqldsmall", tok_small), "a limited login connects");
+                const fs::path aim = root / "written_by_select.txt";
+                const std::string in = log.generic_string(), out = aim.generic_string();
+                for (const std::string& call : {"FILE('" + in + "')", "FILETOBLOB('" + in + "')", "BLOBTOFILE('x', '" + out + "')"}) {
+                    const auto a = c.query("SELECT " + call + " AS A FROM cust");
+                    check(a.ready && a.error && a.error->message.find("unknown function") != std::string::npos, call.substr(0, call.find('(')) + " is not a function here");
+                }
+                check(!fs::exists(aim), "and no file was written");
+
+                const auto times = [](const std::string& what, int n) { std::string s; for (int i = 0; i < n; ++i) s += what; return s; };
+                for (const auto& [name, sql] : std::vector<std::pair<std::string, std::string>>{
+                         {"brackets", "SELECT ID FROM cust WHERE " + times("(", 40000) + "1=1" + times(")", 40000)},
+                         {"calls", "SELECT " + times("ABS(", 20000) + "1" + times(")", 20000) + " AS A FROM cust"},
+                         {"NOT", "SELECT ID FROM cust WHERE " + times("NOT ", 20000) + "1=1"},
+                         {"signs", "SELECT " + times("- ", 20000) + "1 AS A FROM cust"},
+                         {"CASE", "SELECT " + times("CASE WHEN 1=1 THEN ", 20000) + "1" + times(" ELSE 0 END", 20000) + " AS A FROM cust"}}) {
+                    const auto a = c.query(sql);
+                    check(a.ready && has_state(a.error, "54001"), "20,000 or more nested " + name + " -> 54001 (" + (a.error ? a.error->state : std::string("no error")) + ")");
+                }
+                const auto fine = c.query("SELECT ID FROM cust WHERE " + times("(", 200) + "1=1" + times(")", 200) + " AND NAME <> '" + times("(", 300) + "'");
+                check(!fine.error && fine.rows.size() == 3, "200 brackets run, and those inside quotes do not count");
+                c.bye();
+
+                // One row's work can outlast the time limit: the engine looks at the clock
+                // between rows. sqldheavy has 1 second and 128 MB.
+                Client h;
+                check(h.hello(port, "smoke") && h.auth("member.ai.sqldheavy", tok_heavy), "a login with both limits connects");
+                std::string heavy = "SELECT ";
+                for (int i = 0; i < 400; ++i) heavy += (i ? ", " : "") + std::string("LEN(SHA256(REPLICATE('x', 20000000))) AS A") + std::to_string(i);
+                const auto t0 = std::chrono::steady_clock::now();
+                const auto a = h.query(heavy + " FROM cust");
+                const auto secs = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count() / 1000.0;
+                check(!a.ready && secs >= 3.5 && secs < 8, "work inside one row past the limit ends the connection (" + std::to_string(secs) + " s)");
+                Client again;
+                check(again.hello(port, "smoke") && again.auth("member.ai.sqldheavy", tok_heavy) && again.query("SELECT ID FROM cust").rows.size() == 3,
+                      "and the server serves the next connection");
+                again.bye();
+            }
             std::this_thread::sleep_for(300ms);   // let the last workers write their exit lines
             server.stop();
 
@@ -1271,6 +1314,7 @@ int main(int argc, char** argv) {
             check(text.find("cancel_request delivered=yes") != std::string::npos &&
                       text.find("cancel_request delivered=no") != std::string::npos,
                   "log: one CANCEL delivered, the wrong-key one not");
+            check(text.find("event=hard_stop limit_s=1") != std::string::npos, "log: hard_stop line");
             check(text.find("timeout_s=1") != std::string::npos && text.find("memory_mb=128") != std::string::npos, "log: a login's own limits");
             check(text.find("statement_stopped reason=memory") != std::string::npos, "log: a statement stopped for memory");
             check(text.find("sqlstate=57014") != std::string::npos, "log: a statement ended 57014");

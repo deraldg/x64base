@@ -33,14 +33,18 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <fstream>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <new>
 #include <optional>
 #include <sstream>
+#include <thread>
 
 #ifdef _WIN32
 #  include <process.h>
@@ -214,6 +218,9 @@ struct CancelWatch {
     }
     ~CancelWatch() {
         sqlsel::interrupt::set_poll(nullptr);
+        remove();
+    }
+    void remove() const {
         std::error_code ec;
         fs::remove(live, ec);
         fs::remove(cancel, ec);
@@ -221,14 +228,91 @@ struct CancelWatch {
     // A cancel sent while no statement runs is dropped (as in PostgreSQL).
     void before_statement() const { std::error_code ec; fs::remove(cancel, ec); }
 };
+// The time limit's backstop (contract 9m). The engine looks at the clock between rows, so
+// one row's work can run past the limit for as long as it likes. This thread ends the
+// process when a statement is still running kPast after its limit. Only a login with a
+// memory limit has one: it may only read, so no write is ever cut short.
+class HardStop {
+public:
+    static constexpr std::chrono::seconds kPast{3};
+    explicit HardStop(std::function<void()> last_words)
+        : last_words_(std::move(last_words)), thread_([this] { watch(); }) {}
+    ~HardStop() {
+        { std::lock_guard<std::mutex> g(m_); quit_ = true; }
+        cv_.notify_one();
+        thread_.join();
+    }
+    void arm(int timeout_s) { set(Clock::now() + std::chrono::seconds(timeout_s) + kPast); }
+    void disarm() { set(Clock::time_point::max()); }
+
+private:
+    using Clock = std::chrono::steady_clock;
+    void set(Clock::time_point at) {
+        { std::lock_guard<std::mutex> g(m_); at_ = at; }
+        cv_.notify_one();
+    }
+    void watch() {
+        std::unique_lock<std::mutex> g(m_);
+        while (!quit_) {
+            if (at_ == Clock::time_point::max()) { cv_.wait(g); continue; }
+            if (Clock::now() < at_) { cv_.wait_until(g, at_); continue; }
+            try { last_words_(); } catch (...) {}
+            std::_Exit(kExitHardStop);   // no destructors: the other thread is still in the engine
+        }
+    }
+    std::function<void()> last_words_;
+    std::mutex m_;
+    std::condition_variable cv_;
+    Clock::time_point at_ = Clock::time_point::max();
+    bool quit_ = false;
+    std::thread thread_;   // last: it reads the members above
+};
 // Arms the stop flag for one statement and disarms it on every return path.
 struct StatementArm {
-    StatementArm(const CancelWatch* w, int timeout_s) {
+    StatementArm(const CancelWatch* w, HardStop* hard, int timeout_s) : hard_(timeout_s > 0 ? hard : nullptr) {
         if (w) w->before_statement();
         sqlsel::interrupt::arm(static_cast<std::int64_t>(timeout_s) * 1000);
+        if (hard_) hard_->arm(timeout_s);
     }
-    ~StatementArm() { sqlsel::interrupt::disarm(); }
+    ~StatementArm() {
+        if (hard_) hard_->disarm();
+        sqlsel::interrupt::disarm();
+    }
+    HardStop* hard_;
 };
+// How deep a statement nests: open brackets, CASEs and a run of NOT or signs, outside
+// quotes. The parser calls itself once or more for each, and too many end the process on
+// a full stack (measured 2026-12-28 PT: 20,000 ABS( on Linux). A deep statement is
+// refused before the parser sees it.
+constexpr int kDeepest = 250;
+int nesting(const std::string& sql) {
+    int open = 0, cases = 0, run = 0, deepest = 0;
+    for (std::size_t i = 0; i < sql.size();) {
+        const char c = sql[i];
+        if (c == '\'' || c == '"') {
+            const auto end = sql.find(c, i + 1);
+            i = end == std::string::npos ? sql.size() : end + 1;
+            run = 0;
+            continue;
+        }
+        if (std::isalpha(static_cast<unsigned char>(c)) || c == '_') {
+            std::string word;
+            for (; i < sql.size() && (std::isalnum(static_cast<unsigned char>(sql[i])) || sql[i] == '_'); ++i)
+                word += static_cast<char>(std::toupper(static_cast<unsigned char>(sql[i])));
+            if (word == "CASE") ++cases;
+            else if (word == "END" && cases > 0) --cases;
+            run = word == "NOT" ? run + 1 : 0;
+        } else {
+            ++i;
+            if (c == '(') ++open;
+            else if (c == ')') { if (open > 0) --open; }
+            if (c == '-' || c == '+' || c == '!') ++run;
+            else if (!std::isspace(static_cast<unsigned char>(c)) && c != '(') run = 0;
+        }
+        deepest = std::max(deepest, open + cases + run);
+    }
+    return deepest;
+}
 }  // namespace
 
 class Conversation {
@@ -318,6 +402,7 @@ private:
     std::uint32_t fetch_size_ = 500;
     std::unique_ptr<x64odbc::Session> session_;
     const CancelWatch* watch_ = nullptr;   // DQ-0051: this session's cancel marker
+    std::unique_ptr<HardStop> hard_stop_;  // 9m: with a memory limit only
     Statement st_;
     std::uint64_t statements_ = 0;
 };
@@ -328,7 +413,13 @@ int Conversation::run() {
     if (!session_) return kExitOk;   // a CANCEL connection ends in the handshake
     CancelWatch watch(cfg_, opt_);
     watch_ = &watch;
+    if (memory_mb_)
+        hard_stop_ = std::make_unique<HardStop>([this, &watch] {
+            watch.remove();
+            log("hard_stop", "limit_s=" + std::to_string(timeout_s_));
+        });
     const int r = serve();
+    hard_stop_.reset();
     watch_ = nullptr;
     log("disconnect", "statements=" + std::to_string(statements_));
     return r;
@@ -598,7 +689,7 @@ bool Conversation::on_query(const xwp::Query& q) {
     st_ = Statement{};
     // DQ-0051: statement_timeout_s and CANCEL stop this statement at the engine's
     // next check point (57014); the flag is disarmed on every return.
-    const StatementArm arm(watch_, timeout_s_);
+    const StatementArm arm(watch_, hard_stop_.get(), timeout_s_);
     const std::string verb = leading_verb(q.sql);
     const auto t0 = std::chrono::steady_clock::now();
     auto done_log = [&](const std::string& outcome) {
@@ -607,6 +698,11 @@ bool Conversation::on_query(const xwp::Query& q) {
         if (opt_.log_sql) d += " sql=\"" + q.sql + "\"";
         log("statement", d);
     };
+    if (nesting(q.sql) > kDeepest) {
+        done_log("sqlstate=54001");
+        return send_error(q.stmt_id, "54001", "This statement nests deeper than " + std::to_string(kDeepest) +
+                                                  " levels of brackets, CASE or NOT. Write it with fewer.") && ready();
+    }
     if (dml_verb(verb) && minor_ >= 2) return on_dml(q, verb, done_log);
     if (write_verb(verb)) {
         const bool ddl = !dml_verb(verb);

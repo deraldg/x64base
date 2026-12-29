@@ -10,5 +10,5 @@
 import { Trouble } from '../components/Trouble.jsx';
 
 export default function Failed() {
-  return <Trouble what="This page failed" why="The reason is in the window the web page was started from." />;
+  return <Trouble what="This page failed" why="Try again. If it keeps failing, the reason is in the web page's own log." />;
 }

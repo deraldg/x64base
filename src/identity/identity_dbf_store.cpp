@@ -110,10 +110,11 @@ bool create_table(const std::string& dir, const schema::Table& t, std::string& e
     return xbase::dbf_create::create_dbf(path, fields, xbase::dbf_create::Flavor::X64, err);
 }
 
-// Open a just-created table for appends.
-bool open_table(const std::string& dir, const char* name, xbase::DbArea& a, std::string& err) {
+// Open a just-created table for appends, or any of them to read.
+bool open_table(const std::string& dir, const char* name, xbase::DbArea& a, std::string& err,
+                xbase::DbArea::OpenMode mode = xbase::DbArea::OpenMode::ReadWrite) {
     try {
-        a.open(join(dir, name));
+        a.open(join(dir, name), mode);
         return true;
     } catch (const std::exception& e) {
         err = std::string("identity: cannot open ") + name + ": " + e.what();
@@ -323,8 +324,9 @@ bool load_identity_tables(const std::string& dir,
     auto scan = [&](const char* name, auto&& per_row) -> bool {
         // An additive table that is not on disk loads as empty, not as a failure.
         if (schema::is_additive_table(name) && !fs::exists(join(dir, name))) return true;
+        // Read-only: x64base_sqld may run as a user that cannot write this folder (AIF-215).
         xbase::DbArea a;
-        if (!open_table(dir, name, a, err)) return false;
+        if (!open_table(dir, name, a, err, xbase::DbArea::OpenMode::ReadOnly)) return false;
         const std::uint64_t n = a.recCount64();
         for (std::uint64_t i = 1; i <= n; ++i) {
             if (!a.gotoRec64(i)) continue;

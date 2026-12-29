@@ -12,7 +12,7 @@
 import 'server-only';
 import { JdbcType, MetaKind, ServerError } from '../../../bindings/js/src/index.js';
 import { ROW_STEPS, answer, realTable } from './app.js';
-import { read, sqlConnection } from './connection.js';
+import { onSql, read } from './connection.js';
 import { nativeText } from './shown.js';
 
 const NUMBERS = new Set([JdbcType.BIGINT, JdbcType.INTEGER, JdbcType.DECIMAL, JdbcType.DOUBLE]);
@@ -27,9 +27,9 @@ const PLAINLY = {
  * is null when there are more rows; or { error, state }. Columns carry field names, not
  * captions, because a query has to use them.
  */
-export const runQuery = (sql, wanted, signal) => answer(async () => {
+export const runQuery = (sql, wanted, signal) => answer(() => onSql(async (db) => {
   const limit = ROW_STEPS.includes(wanted) ? wanted : ROW_STEPS[0];
-  const db = await sqlConnection(), start = performance.now();
+  const start = performance.now();
   try {
     const { columns, rows, more } = await db.query(sql, { maxRows: limit, signal });
     return {
@@ -43,10 +43,10 @@ export const runQuery = (sql, wanted, signal) => answer(async () => {
       if (unknown) return { error: `The database has no table ${unknown[1]}. Click a name in the list to put it in the query.`, state: e.state };
       return { error: PLAINLY[e.state] ?? e.message.trim(), state: e.state };
     }
-    if (!db.connected) return { error: 'The SQL server ended the connection during this query. Run it again, or a smaller one.' };
+    if (!db.connected) return { error: 'The SQL server ended the connection during this query. It may have needed too much time. Try a smaller one.' };
     throw e;
   }
-});
+}));
 
 /** The fields of a table: { fields: [{ name, type }] }, type as 'N(8,2)'; or { error }. */
 export const fieldsOf = (asked) => answer(async () => {

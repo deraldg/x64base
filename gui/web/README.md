@@ -26,8 +26,9 @@ On Linux, or by hand:
 browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
 
 - The login is the Next.js server's. The token stays in that process.
-- It listens on 127.0.0.1 and refuses a request that names another host. There is no
-  login for the reader: whoever can use this computer can read what the member can read.
+- It listens on 127.0.0.1 and refuses a request that names another host, unless it has a
+  public address ("For strangers" below). There is no login for the reader: whoever can
+  use this computer can read what the member can read.
 - One connection serves all readers, and a second one the SQL page. Both are asked for as read-only, closed after five quiet
   minutes and made again when needed.
 - Captions, formats, alignment and hidden fields come from the database's display
@@ -77,13 +78,28 @@ Then in `dottalkpp/data/sqld.json`, beside `"limits"`, and restart the SQL serve
 The launcher finds the token file by itself. By hand, set `UIDEF_WEB_SQL_MEMBER` and
 `UIDEF_WEB_SQL_TOKEN_FILE` as well. Without them there is no SQL link, and `/sql` says why.
 
+## For strangers
+
+`UIDEF_WEB_PUBLIC=https://<name>` gives the page one public address. It still listens on
+127.0.0.1: a web server on the same computer holds the certificate and passes requests on
+(`tools/sqld/public_page`, which also says what a visitor can and can't do). Then:
+
+- only that name is answered, and a query is taken only from that address;
+- each visitor has a pace and at most two queries at once (`lib/public.js` has the numbers);
+- a query is at most 4,000 bytes and shows at most 1,000 rows;
+- three connections share the visitors' queries;
+- when something is wrong with the server, a visitor reads "The database is not answering
+  right now", and the reason is in the page's log.
+
+To try it here: `.\cascade_app.run.ps1 -AsPublic`, http://127.0.0.1:3021. Nothing is online.
+
 ## Not here yet
 
 Editing, forms that show one record in boxes (the FoxPro form), a list with a Filter of
 its own, and more than 5,000 rows. On the SQL page: saved queries, charts, export, `WITH`,
 and a comment before `SELECT` (the server refuses the last two).
 
-Tests: `node --test`. With `SQLD_TEST_HOST` and `X64BASE_SQLD` naming those two built
+Tests: `node --test`; what they share is in `testing/`. With `SQLD_TEST_HOST` and `X64BASE_SQLD` naming those two built
 programs, it also starts a server and the built page reads every Cascade screen
 and table, and runs, refuses, stops and limits queries on the SQL page.
 On Windows: `tools/checks/pr/Check-WEBPAGE-Windows.ps1`.

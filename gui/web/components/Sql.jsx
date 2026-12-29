@@ -12,12 +12,13 @@ import { Rows } from './Rows.jsx';
 
 const KEPT = 'x64base-web.sql';   // the last query, in this browser only
 
-async function send(sql, rows, signal) {
+async function send(sql, rows, signal, isPublic) {
   try {
     const res = await fetch('/sql/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sql, rows }), signal });
     return await res.json();
   } catch (e) {
     if (signal.aborted) return { stopped: true };
+    if (isPublic) return { error: 'The page got no answer. Check your connection, then run it again.' };
     return { error: `The web page's own server did not answer (${e.message}). See the window it was started from.` };
   }
 }
@@ -42,7 +43,7 @@ function Table({ name, put }) {
   );
 }
 
-export function Sql({ tables, steps }) {
+export function Sql({ tables, steps, isPublic }) {
   const [text, setText] = useState('');
   const [shown, setShown] = useState(null);     // the last answer, with the `sql` it is for
   const [running, setRunning] = useState(null); // an AbortController while a query runs
@@ -56,7 +57,7 @@ export function Sql({ tables, steps }) {
     const stop = new AbortController();
     setRunning(stop);
     localStorage.setItem(KEPT, text);
-    const answer = await send(sql, rows, stop.signal);
+    const answer = await send(sql, rows, stop.signal, isPublic);
     setSelected(-1);
     setShown({ ...answer, sql });
     setRunning(null);

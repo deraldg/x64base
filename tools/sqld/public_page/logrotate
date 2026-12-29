@@ -1,0 +1,12 @@
+# The SQL server's log: a line for each query, without its text. setup.sh puts this in
+# /etc/logrotate.d/x64base-sqld. Kept: four weeks, or less when it grows fast.
+/var/log/x64base-sqld/sqld.log /var/log/x64base-sqld/sqld.log.engine {
+	su x64sqld x64sqld
+	weekly
+	maxsize 20M
+	rotate 4
+	compress
+	copytruncate
+	missingok
+	notifempty
+}
