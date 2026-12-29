@@ -62,8 +62,22 @@ public:
     DispatchScope& operator=(const DispatchScope&) = delete;
     bool skip() const noexcept { return skip_; }
 private:
+    void enter_dispatch(const std::string& line);
+    void leave_dispatch();
+    bool entered_ = false;
     bool skip_ = false;
+    bool saved_allowed_ = false;
+    void* saved_journal_ = nullptr;
+    std::string saved_command_;
 };
+
+// Called by the dispatcher after macro expansion, before the registry.
+// True: the line was handled here -- a call statement NAME(args) (F9), or a
+// refusal of a user call in a context v1 does not allow (FQ3).
+bool handle_routed_line(xbase::DbArea& area, const std::string& command, const std::string& line);
+
+// FQ3: true (and reported) when a loop condition calls a user function.
+bool refuse_condition(const std::string& condition, const std::string& context);
 
 // ---- command entry points ----------------------------------------------------
 void command_function(const std::string& args);

@@ -33,6 +33,7 @@
 
 #include "xbase.hpp"
 #include "cli/expr/rhs_eval.hpp"   // dottalk::expr::eval_rhs_avalue + dottalk::array::Value
+#include "cli/expr/fn_custom.hpp"   // AIF-218
 
 namespace dottalk::dotscript {
 
@@ -91,6 +92,13 @@ inline bool avalue_truthy(const dottalk::array::Value& v)
 // a graceful fall-through if the house evaluator cannot handle a given DotScript predicate).
 inline bool try_eval_dotscript_predicate(xbase::DbArea& A, const std::string& expr, bool& out)
 {
+    // AIF-218 FQ3: a user call in a FOR, filter or loop condition is refused
+    // here, so no other path reads it as something else.
+    if (const std::string call = dottalk::expr::user_call_in(expr); !call.empty()) {
+        dottalk::expr::refuse_user_call(call, "a condition here");
+        out = false;
+        return true;
+    }
     if (!looks_like_dotscript_predicate(expr)) return false;
     dottalk::array::Value v;
     std::string err;

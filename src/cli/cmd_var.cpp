@@ -58,6 +58,7 @@
 #include "dotscript_var_name.hpp"
 #include "cli/expr/rhs_eval.hpp"     // eval_rhs -> dottalk::expr::EvalValue
 #include "cli/expr/value_eval.hpp"   // EvalValue definition
+#include "cli/expr/fn_custom.hpp"   // AIF-218
 #include "xexpr/var_store.hpp"       // dottalk::dotscript::session_vars() (AIF-038)
 #include <algorithm>
 #include <cctype>
@@ -136,7 +137,9 @@ void cmd_VAR(xbase::DbArea& current, std::istringstream& iss) {
     // bare form, so `VAR x = ...` and a later `$x` reference agree.
     std::string err;
     dottalk::array::Value value;   // defaults to NIL
+    dottalk::expr::UserCallScope user_calls(true);   // AIF-218 sec. 9
     if (!dottalk::expr::eval_rhs_avalue(&current, expr, value, &err)) {
+        if (dottalk::expr::user_call_suspended()) return;   // the executor resumes this line
         std::cout << "VAR error: " << (err.empty() ? "evaluation failed" : err) << "\n";
         return;
     }

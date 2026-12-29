@@ -488,7 +488,8 @@ bool shell_execute_line(xbase::DbArea& area, const std::string& rawLine)
         // Any other line that records an error inside an open SQL transaction
         // marks it. SQLSEL marks its own, because a refused SELECT or COMMIT must not.
         const auto err_gen0 = xbase::error::error_generation();
-        const bool ran = registry().run(area, routed_command, tok);
+        const bool ran = dottalk::dotscript::handle_routed_line(area, routed_command, macroLine) ||   // AIF-218
+                         registry().run(area, routed_command, tok);
         if (routed_command != "SQLSEL" && xbase::error::error_generation() != err_gen0 &&
             xbase::error::get_last_error().get_severity() == xbase::error::severity::error)
             sqlsel::note_failed_line(macroLine);

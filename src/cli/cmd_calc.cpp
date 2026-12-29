@@ -71,6 +71,7 @@
 //
 
 #include "cli/cmd_calc.hpp"
+#include "cli/expr/fn_custom.hpp"   // AIF-218
 
 #include <cctype>
 #include <cmath>
@@ -239,7 +240,9 @@ void cmd_CALC(xbase::DbArea& area, std::istringstream& args) {
     xexpr::EvalContext ctx;
     ctx.area = area.isOpen() ? &area : nullptr;
 
+    dottalk::expr::UserCallScope user_calls(true);   // AIF-218 sec. 9; the CALCWRITE form above stays refused
     const xexpr::Value ev = xexpr::evaluate_expression(expr, ctx);
+    if (dottalk::expr::user_call_suspended()) return;   // the executor resumes this line
 
     switch (ev.kind()) {
         case xexpr::ValueKind::Bool:

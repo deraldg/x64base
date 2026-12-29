@@ -314,6 +314,8 @@ std::string FunctionCall::evalString(const RecordView& rv) const {
     }
     return custom->eval(argv);
   }
+  if (any_user_fn() && find_user_fn(fn))   // AIF-218 FQ3
+    throw std::runtime_error(refuse_user_call(fn, "this expression"));
 #endif
   throw std::runtime_error("unknown function '" + name + "'");
 }

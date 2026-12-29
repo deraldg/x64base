@@ -249,7 +249,8 @@ void cmd_ENDWHILE(xbase::DbArea& A, std::istringstream& S)
     const std::uint64_t gen0 = xbase::error::error_generation();
     bool stopped_on_error = false;
 
-    while (g_eval(A, st.cond)) {
+    while (!dottalk::dotscript::refuse_condition(st.cond, "a WHILE condition") &&   // AIF-218 FQ3
+           g_eval(A, st.cond)) {
         ++iters;
 
         if (!body.empty()) {

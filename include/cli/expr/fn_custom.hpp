@@ -118,6 +118,7 @@ private:
     bool saved_;
 };
 bool user_calls_allowed() noexcept;
+void set_user_calls_allowed(bool allowed) noexcept;
 std::string refuse_user_call(const std::string& name, const std::string& context);
 
 // F35, F40: lets the executor run a nested call on its own stack. While a

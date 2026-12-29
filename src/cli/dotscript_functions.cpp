@@ -86,6 +86,8 @@ std::string site_text(const SourceSite& s) {
     return s.line ? file + ":" + std::to_string(s.line) : file;
 }
 
+std::string g_reported;   // last text fail() printed
+
 // F53, F54: catalogued text, recorded at error severity.
 std::string fail(MessageId id, const Vars& vars, const std::string& site,
                  xbase::error::code code = xbase::error::e_invalid_argument()) {
@@ -93,6 +95,7 @@ std::string fail(MessageId id, const Vars& vars, const std::string& site,
     if (!site.empty()) text = cli::cmdout::message_text(MessageId::FuncSite, {{"message", text}, {"site", site}});
     cli::cmdout::print_line(text);
     xbase::error::set_last_error(code);
+    g_reported = text;
     return text;
 }
 
@@ -116,6 +119,7 @@ struct FunctionReader::State {
     bool open = false;        // capturing (Capture) or skipping (others)
     bool closing = false;     // ENDFUNC handed to the dispatcher
     bool discard = false;     // refused definition in a capture reader: skip its body
+    std::size_t frame_depth = 0;
     std::string signature;
     SourceSite opened_at;
     std::vector<BodyLine> body;
@@ -142,8 +146,10 @@ SourceSite here() {
     return r.empty() ? SourceSite{} : r.back()->site;
 }
 
+SourceSite current_site();
+
 std::string here_text() {
-    const SourceSite s = here();
+    const SourceSite s = current_site();
     return s.file.empty() ? std::string() : site_text(s);
 }
 
@@ -163,6 +169,7 @@ FunctionReader::FunctionReader(ReaderKind kind, std::string file) : state_(new S
     if (kind == ReaderKind::Block) state_->site = here();
     else state_->site.file = std::move(file);
     state_->dispatch_depth = g_dispatch_depth;
+    state_->frame_depth = stack().depth();
     readers().push_back(state_);
 }
 
@@ -199,6 +206,7 @@ void FunctionReader::finish() {
 
 DispatchScope::DispatchScope(const std::string& line) {
     ++g_dispatch_depth;
+    if (dottalk::expr::any_user_fn()) enter_dispatch(line);
     FunctionReader::State* r = current_reader();
     if (r && r->open && r->kind != ReaderKind::Capture) {
         if (first_word(line) == "ENDFUNC") close_reader_capture(*r);
@@ -211,6 +219,7 @@ DispatchScope::~DispatchScope() {
     FunctionReader::State* r = current_reader();
     if (r && r->closing) close_reader_capture(*r);
     --g_dispatch_depth;
+    if (entered_) leave_dispatch();
 }
 
 // ---- definitions ---------------------------------------------------------------
@@ -368,7 +377,262 @@ void info_function(const std::string& name) {
         {{"signature", sig}, {"active", std::to_string(stack().active_count(d->name))}});
 }
 
-void install_hooks() {}
+// ---- execution -------------------------------------------------------------------
+
+using Journal = dottalk::expr::UserCallJournal;
+
+// The statement a frame is running, while it waits for a nested call.
+struct Waiting {
+    std::unique_ptr<Journal> journal;
+    xbase::DbArea* area = nullptr;
+    std::uint64_t gen = 0;
+};
+std::vector<Waiting>& waiting() { static std::vector<Waiting> w; return w; }
+
+Journal* g_handoff = nullptr;       // journal for the dispatch the driver makes next
+bool g_stopped = false;             // STOP_ON_ERROR tripped inside this chain of calls
+xbase::error::code g_stop_code = xbase::error::ok();
+std::string g_command;              // command being dispatched
+std::string g_refused;              // last refusal in this dispatch
+
+SourceSite current_site() {
+    if (!stack().empty()) {
+        const Frame& f = stack().top();
+        // A subscript run from the body has its own reader.
+        auto& r = readers();
+        if (r.empty() || r.back()->frame_depth < stack().depth()) {
+            const auto& body = f.function->body;
+            const std::size_t i = f.pc ? f.pc - 1 : 0;
+            return {f.function->defined_at.file, i < body.size() ? body[i].line : f.function->defined_at.line};
+        }
+    }
+    return here();
+}
+
+std::string site_or_empty(const SourceSite& s) { return s.file.empty() ? std::string() : site_text(s); }
+
+bool stop_tripped(std::uint64_t gen) {
+    if (g_stopped) return true;
+    if (sqlsel::script_depth > 0 && xbase::error::errorstop_tripped(gen)) {
+        g_stopped = true;
+        g_stop_code = xbase::error::get_last_error();
+    }
+    return g_stopped;
+}
+
+xbase::DbArea* current_area(xbase::DbArea* fallback) {
+    if (auto* eng = shell_engine()) {
+        try { return &eng->area(eng->currentArea()); } catch (...) {}
+    }
+    return fallback;
+}
+
+// Opens a frame, or reports why not.
+bool enter_frame(const dottalk::expr::UserFnEntry& entry, std::vector<Value> args, std::string& error) {
+    FunctionRef def = def_of(entry);
+    const SourceSite site = current_site();
+    const std::size_t argc = args.size();
+    const EnterStatus st = stack().enter(def, std::move(args), site, dottalk::g_if_stack.size());
+    if (st == EnterStatus::ParamCount) {
+        error = fail(MessageId::FuncParamCount, {{"name", def->name}, {"expected", std::to_string(def->params.size())},
+                                                 {"actual", std::to_string(argc)}}, site_or_empty(site));
+        return false;
+    }
+    if (st == EnterStatus::Depth) {
+        error = fail(MessageId::FuncDepth, {{"name", def->name}, {"limit", std::to_string(kDotScriptMaxCallDepth)}},
+                     site_or_empty(site));
+        return false;
+    }
+    waiting().emplace_back();
+    return true;
+}
+
+// F43: every exit closes the frame and the IF levels it opened.
+Frame leave_frame() {
+    waiting().pop_back();
+    Frame f = stack().leave();
+    if (dottalk::g_if_stack.size() > f.if_depth) dottalk::g_if_stack.resize(f.if_depth);
+    return f;
+}
+
+struct JournalScope {
+    Journal* saved;
+    explicit JournalScope(Journal* j) : saved(dottalk::expr::armed_user_call_journal()) { dottalk::expr::arm_user_call_journal(j); }
+    ~JournalScope() { dottalk::expr::arm_user_call_journal(saved); }
+};
+
+// F9: the whole line is one call of a defined user function.
+bool is_call_statement(const std::string& line) {
+    if (!dottalk::expr::any_user_fn()) return false;
+    const std::string t = cliutil::strip_inline_comments(line);
+    if (t.empty() || !ident_start(t[0]) || t.back() != ')') return false;
+    std::size_t i = 1;
+    while (i < t.size() && ident_char(t[i])) ++i;
+    std::size_t k = i;
+    while (k < t.size() && std::isspace(static_cast<unsigned char>(t[k]))) ++k;
+    if (k >= t.size() || t[k] != '(' || !dottalk::expr::find_user_fn(t.substr(0, i))) return false;
+    int depth = 0;
+    char q = 0;
+    for (; k < t.size(); ++k) {
+        const char c = t[k];
+        if (q) { if (c == q) q = 0; continue; }
+        if (c == '"' || c == '\'') { q = c; continue; }
+        if (c == '(') ++depth;
+        else if (c == ')' && --depth == 0) return k + 1 == t.size();
+    }
+    return false;
+}
+
+// Statements that evaluate one expression once and do nothing before it.
+bool resumable(const std::string& line) {
+    if (dottalk::expr::user_call_in(line).empty()) return false;
+    const std::string w = command_of(line);
+    if (w == "FORMULA" || w == "CALC" || w == "VAR" || w == "IF") return true;
+    return is_call_statement(line);
+}
+
+void deliver(Journal& j, bool ok, Value v, std::string error) {
+    j.delivered = true;
+    j.ok = ok;
+    j.result = std::move(v);
+    j.error = std::move(error);
+    j.pending.reset();
+}
+
+// F35: runs frames above 'base' on the explicit stack. A nested call made by a
+// resumable statement pushes a frame here instead of recursing in C++.
+bool drive(std::size_t base, xbase::DbArea* fallback, Value& result, std::string& error) {
+    struct Unwind {
+        std::size_t base;
+        ~Unwind() { while (stack().depth() > base) leave_frame(); }
+    } unwind{base};
+    JournalScope no_outer(nullptr);
+    dottalk::expr::UserCallScope deny(false);
+
+    for (;;) {
+        Frame& f = stack().top();
+        Waiting& w = waiting().back();
+        const FunctionRef def = f.function;
+        if (f.returned || f.failed || (!w.journal && f.pc >= def->body.size())) {
+            Frame done = leave_frame();
+            if (stack().depth() == base) {
+                result = std::move(done.result);
+                error = std::move(done.failure);
+                return !done.failed;
+            }
+            deliver(*waiting().back().journal, !done.failed, std::move(done.result), std::move(done.failure));
+            continue;
+        }
+
+        if (!w.journal) {
+            const std::string& line = def->body[f.pc++].text;
+            w.area = current_area(fallback);
+            w.gen = xbase::error::error_generation();
+            if (!w.area) {
+                f.failed = true;
+                f.failure = def->name;
+                continue;
+            }
+            if (resumable(line)) w.journal = std::make_unique<Journal>();
+        }
+        const std::string& line = def->body[f.pc - 1].text;
+        Journal* j = w.journal.get();
+        const std::uint64_t gen = w.gen;
+        g_handoff = j;
+        shell_execute_line(*w.area, line);
+        g_handoff = nullptr;
+
+        if (stop_tripped(gen)) {
+            error = "stopped";
+            return false;
+        }
+        if (j && j->suspended) {
+            j->suspended = false;
+            auto callee = j->pending;
+            std::vector<Value> args = std::move(j->args);
+            j->args.clear();
+            std::string why;
+            const std::uint64_t before = xbase::error::error_generation();
+            if (!enter_frame(*callee, std::move(args), why)) {
+                if (stop_tripped(before)) { error = why; return false; }
+                deliver(*j, false, Value{}, std::move(why));
+            }
+            continue;
+        }
+        waiting().back().journal.reset();
+    }
+}
+
+bool run_call(const dottalk::expr::UserFnEntry& entry, std::vector<Value> args, xbase::DbArea* area,
+              Value& result, std::string& error) {
+    if (g_stopped) { error = "stopped"; return false; }
+    const std::size_t base = stack().depth();
+    const std::uint64_t gen = xbase::error::error_generation();
+    bool ok = false;
+    if (enter_frame(entry, std::move(args), error)) ok = drive(base, area, result, error);
+    else stop_tripped(gen);
+    if (g_stopped) {
+        xbase::error::set_last_error(g_stop_code);   // the entry point's own stop handling runs next
+        error = std::string("stopped (STOP_ON_ERROR ") + xbase::error::errorstop_level_name(xbase::error::get_errorstop()) + ")";
+        return false;
+    }
+    return ok;
+}
+
+std::string refuse(const std::string& name, const std::string& context) {
+    std::string where = context;
+    if (!g_command.empty() && (context == "this expression" || context == "a condition here")) {
+        if (g_command == "ENDSCAN") where = "a FOR clause";
+        else if (g_command == "CALC") where = "CALCWRITE";   // the only refused form of CALC
+        else where = g_command;
+    }
+    const std::string site = site_or_empty(current_site());
+    if (g_refused == name) {   // once per dispatch, however many rows ask
+        std::string text = cli::cmdout::message_text(MessageId::FuncCallContext, {{"name", name}, {"context", where}});
+        return site.empty() ? text : cli::cmdout::message_text(MessageId::FuncSite, {{"message", text}, {"site", site}});
+    }
+    g_refused = name;
+    return fail(MessageId::FuncCallContext, {{"name", name}, {"context", where}}, site, xbase::error::e_not_implemented());
+}
+
+void install_hooks() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    dottalk::expr::set_user_fn_hooks({run_call, refuse});
+}
+
+// The text after a top-level FOR, outside quotes.
+std::string for_clause(const std::string& args) {
+    char q = 0;
+    for (std::size_t i = 0; i + 3 < args.size(); ++i) {
+        const char c = args[i];
+        if (q) { if (c == q) q = 0; continue; }
+        if (c == '"' || c == '\'') { q = c; continue; }
+        if ((i == 0 || std::isspace(static_cast<unsigned char>(args[i - 1]))) &&
+            std::isspace(static_cast<unsigned char>(args[i + 3])) && upper(args.substr(i, 3)) == "FOR")
+            return args.substr(i + 3);
+    }
+    return {};
+}
+
+// FQ3: contexts refused before the command starts, so nothing is half done.
+// WHILE, UNTIL and SCAN are refused by their condition evaluators instead,
+// because the reader must still capture their bodies.
+bool refused_up_front(const std::string& cmd, const std::string& args) {
+    static const std::unordered_set<std::string> kWhole = {
+        "REPLACE", "MULTIREP", "CALCWRITE", "SETFILTER", "INDEX", "RULE", "SQLSEL", "SQL", "INSERT", "UPDATE", "WHERE"};
+    static const std::unordered_set<std::string> kFor = {
+        "COUNT", "LIST", "DISPLAY", "LOCATE", "DELETE", "RECALL", "COPY", "SORT", "SUM", "AVG", "AVERAGE",
+        "MIN", "MAX", "SMARTLIST", "EXPORT", "BROWSE", "APPEND"};
+    std::string call, where = cmd;
+    if (kWhole.count(cmd)) call = dottalk::expr::user_call_in(args);
+    else if (cmd == "SET" && first_word(args) == "FILTER") { call = dottalk::expr::user_call_in(args); where = "SET FILTER"; }
+    else if (kFor.count(cmd)) { call = dottalk::expr::user_call_in(for_clause(args)); where = "a FOR clause"; }
+    if (call.empty()) return false;
+    refuse(call, where);
+    return true;
+}
 
 } // namespace
 
@@ -417,6 +681,51 @@ void command_endfunc(const std::string& raw) {
         return syntax("unexpected text after ENDFUNC", here_text());
     }
     file_definition(*r);
+}
+
+void DispatchScope::enter_dispatch(const std::string& line) {
+    entered_ = true;
+    saved_allowed_ = dottalk::expr::user_calls_allowed();
+    saved_journal_ = dottalk::expr::armed_user_call_journal();
+    saved_command_ = std::move(g_command);
+    g_command = command_of(line);
+    g_refused.clear();
+    if (g_dispatch_depth == 1) g_stopped = false;
+    dottalk::expr::arm_user_call_journal(g_handoff);
+    g_handoff = nullptr;
+    dottalk::expr::set_user_calls_allowed(false);
+}
+
+void DispatchScope::leave_dispatch() {
+    dottalk::expr::set_user_calls_allowed(saved_allowed_);
+    dottalk::expr::arm_user_call_journal(static_cast<Journal*>(saved_journal_));
+    g_command = std::move(saved_command_);
+    g_refused.clear();
+    if (g_dispatch_depth == 0) g_stopped = false;
+}
+
+bool refuse_condition(const std::string& condition, const std::string& context) {
+    const std::string call = dottalk::expr::user_call_in(condition);
+    if (call.empty()) return false;
+    refuse(call, context);
+    return true;
+}
+
+bool handle_routed_line(xbase::DbArea& area, const std::string& command, const std::string& line) {
+    if (!dottalk::expr::any_user_fn() || line.find('(') == std::string::npos) return false;
+    if (sqlsel::sql_mode()) return false;
+    g_command = command;
+    if (is_call_statement(line)) {
+        dottalk::expr::UserCallScope allow(true);
+        Value v;
+        std::string err;
+        g_reported.clear();
+        if (!dottalk::expr::eval_rhs_avalue(&area, cliutil::strip_inline_comments(line), v, &err) &&
+            !dottalk::expr::user_call_suspended() && !g_stopped && err != g_reported)
+            cli::cmdout::print_line(err);
+        return true;
+    }
+    return refused_up_front(command, after_first_word(line));
 }
 
 } // namespace dottalk::dotscript

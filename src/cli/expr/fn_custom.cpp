@@ -223,6 +223,7 @@ const UserFnHooks& user_fn_hooks() noexcept { return hooks(); }
 UserCallScope::UserCallScope(bool allowed) : saved_(g_user_allowed) { g_user_allowed = allowed; }
 UserCallScope::~UserCallScope() { g_user_allowed = saved_; }
 bool user_calls_allowed() noexcept { return g_user_allowed; }
+void set_user_calls_allowed(bool allowed) noexcept { g_user_allowed = allowed; }
 
 std::string refuse_user_call(const std::string& name, const std::string& context)
 {

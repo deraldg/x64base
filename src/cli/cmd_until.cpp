@@ -248,6 +248,7 @@ void cmd_ENDUNTIL(xbase::DbArea& A, std::istringstream& S)
     bool stopped_on_error = false;
 
     while (true) {
+        if (dottalk::dotscript::refuse_condition(st.cond, "an UNTIL condition")) break;   // AIF-218 FQ3
         if (g_eval(A, st.cond)) break;  // stop when condition becomes true
 
         ++iters;
