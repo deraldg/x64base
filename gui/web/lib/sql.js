@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: gui
 // layer: source
-// owns: a value from a row as a literal in a SELECT
+// owns: a value from a row as a literal in a SELECT, and a clicked name as a word of its own
 // project: project.x64base.gui
 // lane: AIF-201
 // owner: member.derald
@@ -17,3 +17,6 @@ export function literal(type, text) {
   if (type === 'C' || type === 'V') return text.includes('\0') ? undefined : `('${text.replaceAll('\\', '\\\\').replaceAll("'", "''")}')`;
   return undefined;
 }
+
+/** `name` with the spaces it needs to stay a word of its own between `before` and `after`. */
+export const asWord = (before, name, after) => `${/[^\s.(]$/.test(before) ? ' ' : ''}${name}${/^[\w'"]/.test(after) ? ' ' : ''}`;
