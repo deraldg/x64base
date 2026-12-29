@@ -84,7 +84,7 @@ Reads your Microsoft 365 or personal Microsoft account through Microsoft Graph,
 and can send one plain-text mail from it. It is an optional connector.
 
 ```text
-M365 AUTH [FOR <CAL|MAIL|FILES|SEND> ...]
+M365 AUTH [DEVICE] [FOR <CAL|MAIL|FILES|SEND> ...]
 M365 ME
 M365 LIST CAL [DAYS <n>] [INTO [<table>]]
 M365 LIST MAIL [TOP <n>] [INTO [<table>]]
@@ -93,8 +93,10 @@ M365 SEND FROM <body-file> [TO <address>] SUBJECT <text>
 M365 LOGOUT
 ```
 
-Sign-in uses Microsoft's device-code flow. Each verb asks only for its own
-permission, and `SEND` is the only write permission. `LIST MAIL` reads headers
+`AUTH` signs in through your browser, on this machine. `AUTH DEVICE` uses
+Microsoft's typed code instead, for a machine without a browser. The browser
+sign-in is tested with a pretend Microsoft server and has not run against
+Microsoft itself yet. Each verb asks only for its own permission, and `SEND` is the only write permission. `LIST MAIL` reads headers
 only; mail bodies are never fetched. `INTO` is proven only against a fake Graph
 server so far, and has no Windows proof yet. ODBC remains the path for Excel,
 Access and DBeaver; M365 is for the Microsoft 365 data itself.
