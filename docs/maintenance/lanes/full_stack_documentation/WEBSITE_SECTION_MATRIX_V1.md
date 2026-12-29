@@ -347,19 +347,19 @@ inherited value is not repeated here.
 | [brand/visual-identity -- Color palette (concept)](https://x64base.com/brand/visual-identity/#color-palette-concept) |  |  |  |  |
 | [brand/visual-identity -- Typography](https://x64base.com/brand/visual-identity/#typography) |  |  |  |  |
 | [brand/visual-identity -- Iconography](https://x64base.com/brand/visual-identity/#iconography) |  |  |  |  |
-| [docs/dev/application-ui-dsl-lane -- What the lane is for](https://x64base.com/docs/dev/application-ui-dsl-lane/#what-the-lane-is-for) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/dev/application-ui-dsl-lane -- The vocabulary sketch that came first](https://x64base.com/docs/dev/application-ui-dsl-lane/#the-vocabulary-sketch-that-came-first) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/dev/application-ui-dsl-lane -- Why the interface is a database table](https://x64base.com/docs/dev/application-ui-dsl-lane/#why-the-interface-is-a-database-table) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/dev/application-ui-dsl-lane -- The design table](https://x64base.com/docs/dev/application-ui-dsl-lane/#the-design-table) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/dev/application-ui-dsl-lane -- What exists now](https://x64base.com/docs/dev/application-ui-dsl-lane/#what-exists-now) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/dev/application-ui-dsl-lane -- Import and authoring](https://x64base.com/docs/dev/application-ui-dsl-lane/#import-and-authoring) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/dev/application-ui-dsl-lane -- Validation before rendering](https://x64base.com/docs/dev/application-ui-dsl-lane/#validation-before-rendering) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/dev/application-ui-dsl-lane -- Four backend views](https://x64base.com/docs/dev/application-ui-dsl-lane/#four-backend-views) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/dev/application-ui-dsl-lane -- Engine integration](https://x64base.com/docs/dev/application-ui-dsl-lane/#engine-integration) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/dev/application-ui-dsl-lane -- Relationship to Workbench](https://x64base.com/docs/dev/application-ui-dsl-lane/#relationship-to-workbench) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/dev/application-ui-dsl-lane -- Evidence state](https://x64base.com/docs/dev/application-ui-dsl-lane/#evidence-state) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/dev/application-ui-dsl-lane -- Known Alpha boundaries](https://x64base.com/docs/dev/application-ui-dsl-lane/#known-alpha-boundaries) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/dev/application-ui-dsl-lane -- Proof and publication gates](https://x64base.com/docs/dev/application-ui-dsl-lane/#proof-and-publication-gates) |  |  |  | `4b416fef0` 2026-12-17 |
+| [docs/dev/application-ui-dsl-lane -- What the lane is for](https://x64base.com/docs/dev/application-ui-dsl-lane/#what-the-lane-is-for) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/dev/application-ui-dsl-lane -- The vocabulary sketch that came first](https://x64base.com/docs/dev/application-ui-dsl-lane/#the-vocabulary-sketch-that-came-first) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/dev/application-ui-dsl-lane -- Why the interface is a database table](https://x64base.com/docs/dev/application-ui-dsl-lane/#why-the-interface-is-a-database-table) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/dev/application-ui-dsl-lane -- The design table](https://x64base.com/docs/dev/application-ui-dsl-lane/#the-design-table) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/dev/application-ui-dsl-lane -- What exists now](https://x64base.com/docs/dev/application-ui-dsl-lane/#what-exists-now) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/dev/application-ui-dsl-lane -- Import and authoring](https://x64base.com/docs/dev/application-ui-dsl-lane/#import-and-authoring) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/dev/application-ui-dsl-lane -- Validation before rendering](https://x64base.com/docs/dev/application-ui-dsl-lane/#validation-before-rendering) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/dev/application-ui-dsl-lane -- Four backend views](https://x64base.com/docs/dev/application-ui-dsl-lane/#four-backend-views) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/dev/application-ui-dsl-lane -- Engine integration](https://x64base.com/docs/dev/application-ui-dsl-lane/#engine-integration) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/dev/application-ui-dsl-lane -- Relationship to Workbench](https://x64base.com/docs/dev/application-ui-dsl-lane/#relationship-to-workbench) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/dev/application-ui-dsl-lane -- Evidence state](https://x64base.com/docs/dev/application-ui-dsl-lane/#evidence-state) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/dev/application-ui-dsl-lane -- Known Alpha boundaries](https://x64base.com/docs/dev/application-ui-dsl-lane/#known-alpha-boundaries) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/dev/application-ui-dsl-lane -- Proof and publication gates](https://x64base.com/docs/dev/application-ui-dsl-lane/#proof-and-publication-gates) |  |  |  | `aa3ce4cad` 2026-12-29 |
 | [docs/dev/coding-standards -- Code](https://x64base.com/docs/dev/coding-standards/#code) |  |  |  |  |
 | [docs/dev/coding-standards -- Command Header Contracts](https://x64base.com/docs/dev/coding-standards/#command-header-contracts) |  |  |  |  |
 | &nbsp;&nbsp;[docs/dev/coding-standards -- Required Contract Questions](https://x64base.com/docs/dev/coding-standards/#required-contract-questions) |  |  |  |  |
@@ -540,18 +540,18 @@ inherited value is not repeated here.
 | [docs/dev/the-bridge -- Declaring is the first act of building](https://x64base.com/docs/dev/the-bridge/#declaring-is-the-first-act-of-building) |  |  |  |  |
 | [docs/dev/the-bridge -- Three house theses](https://x64base.com/docs/dev/the-bridge/#three-house-theses) |  |  |  |  |
 | [docs/dev/the-bridge -- Where it shows on this site](https://x64base.com/docs/dev/the-bridge/#where-it-shows-on-this-site) |  |  |  |  |
-| [docs/dev/third-party-acknowledgements -- Runtime and Engine Libraries](https://x64base.com/docs/dev/third-party-acknowledgements/#runtime-and-engine-libraries) |  |  |  | `4b416fef0` 2026-12-17 |
+| [docs/dev/third-party-acknowledgements -- Runtime and Engine Libraries](https://x64base.com/docs/dev/third-party-acknowledgements/#runtime-and-engine-libraries) |  |  |  | `aa3ce4cad` 2026-12-29 |
 | [docs/dev/third-party-acknowledgements -- Benchmarks, Datasets, and Test Oracles](https://x64base.com/docs/dev/third-party-acknowledgements/#benchmarks-datasets-and-test-oracles) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/dev/third-party-acknowledgements -- Cross-Platform Test Tools](https://x64base.com/docs/dev/third-party-acknowledgements/#cross-platform-test-tools) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/dev/third-party-acknowledgements -- ODBC Clients We Test With](https://x64base.com/docs/dev/third-party-acknowledgements/#odbc-clients-we-test-with) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/dev/third-party-acknowledgements -- Education and Integration Candidates](https://x64base.com/docs/dev/third-party-acknowledgements/#education-and-integration-candidates) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/dev/third-party-acknowledgements -- Test and Benchmark Data](https://x64base.com/docs/dev/third-party-acknowledgements/#test-and-benchmark-data) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/dev/third-party-acknowledgements -- Techniques We Borrow](https://x64base.com/docs/dev/third-party-acknowledgements/#techniques-we-borrow) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/dev/third-party-acknowledgements -- Contributor Credits](https://x64base.com/docs/dev/third-party-acknowledgements/#contributor-credits) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/dev/third-party-acknowledgements -- AI Systems](https://x64base.com/docs/dev/third-party-acknowledgements/#ai-systems) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/dev/third-party-acknowledgements -- Website and Documentation Tooling](https://x64base.com/docs/dev/third-party-acknowledgements/#website-and-documentation-tooling) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/dev/third-party-acknowledgements -- The visitor count is not ours](https://x64base.com/docs/dev/third-party-acknowledgements/#the-visitor-count-is-not-ours) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/dev/third-party-acknowledgements -- LMDB Credit in the CDX System](https://x64base.com/docs/dev/third-party-acknowledgements/#lmdb-credit-in-the-cdx-system) |  |  |  | `4b416fef0` 2026-12-17 |
+| [docs/dev/third-party-acknowledgements -- Cross-Platform Test Tools](https://x64base.com/docs/dev/third-party-acknowledgements/#cross-platform-test-tools) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/dev/third-party-acknowledgements -- ODBC Clients We Test With](https://x64base.com/docs/dev/third-party-acknowledgements/#odbc-clients-we-test-with) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/dev/third-party-acknowledgements -- Education and Integration Candidates](https://x64base.com/docs/dev/third-party-acknowledgements/#education-and-integration-candidates) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/dev/third-party-acknowledgements -- Test and Benchmark Data](https://x64base.com/docs/dev/third-party-acknowledgements/#test-and-benchmark-data) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/dev/third-party-acknowledgements -- Techniques We Borrow](https://x64base.com/docs/dev/third-party-acknowledgements/#techniques-we-borrow) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/dev/third-party-acknowledgements -- Contributor Credits](https://x64base.com/docs/dev/third-party-acknowledgements/#contributor-credits) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/dev/third-party-acknowledgements -- AI Systems](https://x64base.com/docs/dev/third-party-acknowledgements/#ai-systems) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/dev/third-party-acknowledgements -- Website and Documentation Tooling](https://x64base.com/docs/dev/third-party-acknowledgements/#website-and-documentation-tooling) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/dev/third-party-acknowledgements -- The visitor count is not ours](https://x64base.com/docs/dev/third-party-acknowledgements/#the-visitor-count-is-not-ours) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/dev/third-party-acknowledgements -- LMDB Credit in the CDX System](https://x64base.com/docs/dev/third-party-acknowledgements/#lmdb-credit-in-the-cdx-system) |  |  |  | `aa3ce4cad` 2026-12-29 |
 | [docs/dev/website-documentation-matrix -- Proof Rules](https://x64base.com/docs/dev/website-documentation-matrix/#proof-rules) |  |  |  |  |
 | [docs/dev/website-documentation-matrix -- Maintenance Classes](https://x64base.com/docs/dev/website-documentation-matrix/#maintenance-classes) |  |  |  |  |
 | [docs/dev/website-documentation-matrix -- Direction Gates](https://x64base.com/docs/dev/website-documentation-matrix/#direction-gates) |  |  |  |  |
@@ -664,26 +664,26 @@ inherited value is not repeated here.
 | [docs/dottalk/sdlc -- Evidence Ladder](https://x64base.com/docs/dottalk/sdlc/#evidence-ladder) |  |  |  |  |
 | [docs/dottalk/sdlc -- Feature Status Language](https://x64base.com/docs/dottalk/sdlc/#feature-status-language) |  |  |  |  |
 | [docs/dottalk/sdlc -- PDLC Boundary](https://x64base.com/docs/dottalk/sdlc/#pdlc-boundary) |  |  |  |  |
-| [docs/dottalk/set-data-and-editing -- Implemented](https://x64base.com/docs/dottalk/set-data-and-editing/#implemented) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/dottalk/set-data-and-editing -- Not implemented: twelve VFP settings](https://x64base.com/docs/dottalk/set-data-and-editing/#not-implemented-twelve-vfp-settings) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/dottalk/set-family -- How the dispatcher behaves](https://x64base.com/docs/dottalk/set-family/#how-the-dispatcher-behaves) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/dottalk/set-family -- Output and session](https://x64base.com/docs/dottalk/set-family/#output-and-session) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/dottalk/set-family -- Data and editing](https://x64base.com/docs/dottalk/set-family/#data-and-editing) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/dottalk/set-family -- Paths](https://x64base.com/docs/dottalk/set-family/#paths) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/dottalk/set-family -- Index and order](https://x64base.com/docs/dottalk/set-family/#index-and-order) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/dottalk/set-family -- Filters and relations](https://x64base.com/docs/dottalk/set-family/#filters-and-relations) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/dottalk/set-family -- Locale and messages](https://x64base.com/docs/dottalk/set-family/#locale-and-messages) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/dottalk/set-family -- Formatting](https://x64base.com/docs/dottalk/set-family/#formatting) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/dottalk/set-family -- Control and diagnostics](https://x64base.com/docs/dottalk/set-family/#control-and-diagnostics) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/dottalk/set-family -- Corrections in this revision (2026-12-07)](https://x64base.com/docs/dottalk/set-family/#corrections-in-this-revision-2026-12-07) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/dottalk/set-filters-and-relations -- SET FILTER](https://x64base.com/docs/dottalk/set-filters-and-relations/#set-filter) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/dottalk/set-filters-and-relations -- SET RELATION (singular)](https://x64base.com/docs/dottalk/set-filters-and-relations/#set-relation-singular) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/dottalk/set-filters-and-relations -- SET RELATIONS (plural) is a different command](https://x64base.com/docs/dottalk/set-filters-and-relations/#set-relations-plural-is-a-different-command) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/dottalk/set-formatting -- SET EDITOR](https://x64base.com/docs/dottalk/set-formatting/#set-editor) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/dottalk/set-formatting -- DATE, CENTURY, DECIMALS, FIXED, MEMOWIDTH, MEMOERROR: planned](https://x64base.com/docs/dottalk/set-formatting/#date-century-decimals-fixed-memowidth-memoerror-planned) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/dottalk/set-paths -- Forms](https://x64base.com/docs/dottalk/set-paths/#forms) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/dottalk/set-paths -- Slots](https://x64base.com/docs/dottalk/set-paths/#slots) |  |  |  | `4de1bf41c` 2026-12-07 |
-| [docs/dottalk/set-paths -- Rules](https://x64base.com/docs/dottalk/set-paths/#rules) |  |  |  | `4de1bf41c` 2026-12-07 |
+| [docs/dottalk/set-data-and-editing -- Implemented](https://x64base.com/docs/dottalk/set-data-and-editing/#implemented) |  |  |  | `8f58db0d5` 2026-12-29 |
+| [docs/dottalk/set-data-and-editing -- Not implemented: twelve VFP settings](https://x64base.com/docs/dottalk/set-data-and-editing/#not-implemented-twelve-vfp-settings) |  |  |  | `8f58db0d5` 2026-12-29 |
+| [docs/dottalk/set-family -- How the dispatcher behaves](https://x64base.com/docs/dottalk/set-family/#how-the-dispatcher-behaves) |  |  |  |  |
+| [docs/dottalk/set-family -- Output and session](https://x64base.com/docs/dottalk/set-family/#output-and-session) |  |  |  |  |
+| [docs/dottalk/set-family -- Data and editing](https://x64base.com/docs/dottalk/set-family/#data-and-editing) |  |  |  |  |
+| [docs/dottalk/set-family -- Paths](https://x64base.com/docs/dottalk/set-family/#paths) |  |  |  |  |
+| [docs/dottalk/set-family -- Index and order](https://x64base.com/docs/dottalk/set-family/#index-and-order) |  |  |  |  |
+| [docs/dottalk/set-family -- Filters and relations](https://x64base.com/docs/dottalk/set-family/#filters-and-relations) |  |  |  |  |
+| [docs/dottalk/set-family -- Locale and messages](https://x64base.com/docs/dottalk/set-family/#locale-and-messages) |  |  |  |  |
+| [docs/dottalk/set-family -- Formatting](https://x64base.com/docs/dottalk/set-family/#formatting) |  |  |  |  |
+| [docs/dottalk/set-family -- Control and diagnostics](https://x64base.com/docs/dottalk/set-family/#control-and-diagnostics) |  |  |  |  |
+| [docs/dottalk/set-family -- Corrections in this revision (2026-12-07)](https://x64base.com/docs/dottalk/set-family/#corrections-in-this-revision-2026-12-07) |  |  |  |  |
+| [docs/dottalk/set-filters-and-relations -- SET FILTER](https://x64base.com/docs/dottalk/set-filters-and-relations/#set-filter) |  |  |  | `8f58db0d5` 2026-12-29 |
+| [docs/dottalk/set-filters-and-relations -- SET RELATION (singular)](https://x64base.com/docs/dottalk/set-filters-and-relations/#set-relation-singular) |  |  |  | `8f58db0d5` 2026-12-29 |
+| [docs/dottalk/set-filters-and-relations -- SET RELATIONS (plural) is a different command](https://x64base.com/docs/dottalk/set-filters-and-relations/#set-relations-plural-is-a-different-command) |  |  |  | `8f58db0d5` 2026-12-29 |
+| [docs/dottalk/set-formatting -- SET EDITOR](https://x64base.com/docs/dottalk/set-formatting/#set-editor) |  |  |  | `8f58db0d5` 2026-12-29 |
+| [docs/dottalk/set-formatting -- DATE, CENTURY, DECIMALS, FIXED, MEMOWIDTH, MEMOERROR: planned](https://x64base.com/docs/dottalk/set-formatting/#date-century-decimals-fixed-memowidth-memoerror-planned) |  |  |  | `8f58db0d5` 2026-12-29 |
+| [docs/dottalk/set-paths -- Forms](https://x64base.com/docs/dottalk/set-paths/#forms) |  |  |  | `8f58db0d5` 2026-12-29 |
+| [docs/dottalk/set-paths -- Slots](https://x64base.com/docs/dottalk/set-paths/#slots) |  |  |  | `8f58db0d5` 2026-12-29 |
+| [docs/dottalk/set-paths -- Rules](https://x64base.com/docs/dottalk/set-paths/#rules) |  |  |  | `8f58db0d5` 2026-12-29 |
 | [docs/dottalk/syntax -- Atoms](https://x64base.com/docs/dottalk/syntax/#atoms) |  |  |  |  |
 | [docs/dottalk/syntax -- Statements](https://x64base.com/docs/dottalk/syntax/#statements) |  |  |  |  |
 | [docs/dottalk/syntax -- Script control forms](https://x64base.com/docs/dottalk/syntax/#script-control-forms) |  |  |  |  |
@@ -979,58 +979,58 @@ inherited value is not repeated here.
 | [docs/getting-started/android -- 6. The Workbench GUI](https://x64base.com/docs/getting-started/android/#6-the-workbench-gui) |  |  |  |  |
 | [docs/getting-started/android -- 7. Home-screen icons](https://x64base.com/docs/getting-started/android/#7-home-screen-icons) |  |  |  |  |
 | [docs/getting-started/android -- 8. Common problems](https://x64base.com/docs/getting-started/android/#8-common-problems) |  |  |  |  |
-| [docs/getting-started/faq -- Products](https://x64base.com/docs/getting-started/faq/#products) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- Is this a clone of classic xBase?](https://x64base.com/docs/getting-started/faq/#is-this-a-clone-of-classic-xbase) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What is x64base?](https://x64base.com/docs/getting-started/faq/#what-is-x64base) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What is DotTalk++?](https://x64base.com/docs/getting-started/faq/#what-is-dottalk) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What is DotScript?](https://x64base.com/docs/getting-started/faq/#what-is-dotscript) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What is DotTalk++ Workbench?](https://x64base.com/docs/getting-started/faq/#what-is-dottalk-workbench) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What is Arctic?](https://x64base.com/docs/getting-started/faq/#what-is-arctic) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What is the Laboratory Campus?](https://x64base.com/docs/getting-started/faq/#what-is-the-laboratory-campus) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/getting-started/faq -- Tools And Commands](https://x64base.com/docs/getting-started/faq/#tools-and-commands) |  |  | faq-reconciliation-check | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What are workspaces and areas?](https://x64base.com/docs/getting-started/faq/#what-are-workspaces-and-areas) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What is MINIDB -- is it only metadata about another database?](https://x64base.com/docs/getting-started/faq/#what-is-minidb----is-it-only-metadata-about-another-database) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- Do MINIDBs have "minispaces," or can workspaces be nested?](https://x64base.com/docs/getting-started/faq/#do-minidbs-have-minispaces-or-can-workspaces-be-nested) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What are TupTalk, TableTalk, and RelTalk?](https://x64base.com/docs/getting-started/faq/#what-are-tuptalk-tabletalk-and-reltalk) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- Does DotTalk++ support SQL, and which command is the real one?](https://x64base.com/docs/getting-started/faq/#does-dottalk-support-sql-and-which-command-is-the-real-one) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What browsing and listing tools exist?](https://x64base.com/docs/getting-started/faq/#what-browsing-and-listing-tools-exist) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What commands mutate data?](https://x64base.com/docs/getting-started/faq/#what-commands-mutate-data) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- Does DotTalk++ support external tools?](https://x64base.com/docs/getting-started/faq/#does-dottalk-support-external-tools) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- Can I read tables from other databases?](https://x64base.com/docs/getting-started/faq/#can-i-read-tables-from-other-databases) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What is DESCRIBE?](https://x64base.com/docs/getting-started/faq/#what-is-describe) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- Are there education commands?](https://x64base.com/docs/getting-started/faq/#are-there-education-commands) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/getting-started/faq -- Lanes](https://x64base.com/docs/getting-started/faq/#lanes) |  |  | faq-reconciliation-check | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What is a lane?](https://x64base.com/docs/getting-started/faq/#what-is-a-lane) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What is the SelfDoc lane?](https://x64base.com/docs/getting-started/faq/#what-is-the-selfdoc-lane) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What is the Master Document Organizer?](https://x64base.com/docs/getting-started/faq/#what-is-the-master-document-organizer) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What is the application UI DSL lane?](https://x64base.com/docs/getting-started/faq/#what-is-the-application-ui-dsl-lane) |  |  | faq-reconciliation-check | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What is the historical source lineage lane?](https://x64base.com/docs/getting-started/faq/#what-is-the-historical-source-lineage-lane) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/getting-started/faq -- Formats And Engine](https://x64base.com/docs/getting-started/faq/#formats-and-engine) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What table formats are used?](https://x64base.com/docs/getting-started/faq/#what-table-formats-are-used) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What memo formats are used?](https://x64base.com/docs/getting-started/faq/#what-memo-formats-are-used) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What indexing work exists?](https://x64base.com/docs/getting-started/faq/#what-indexing-work-exists) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- Does x64base support CSV import and export?](https://x64base.com/docs/getting-started/faq/#does-x64base-support-csv-import-and-export) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- Does x64base support DDL?](https://x64base.com/docs/getting-started/faq/#does-x64base-support-ddl) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- How long can a table name be?](https://x64base.com/docs/getting-started/faq/#how-long-can-a-table-name-be) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What about record locking, triggers, buffering, and cursor control?](https://x64base.com/docs/getting-started/faq/#what-about-record-locking-triggers-buffering-and-cursor-control) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What about language, locale, currency, and international support?](https://x64base.com/docs/getting-started/faq/#what-about-language-locale-currency-and-international-support) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/getting-started/faq -- Interfaces](https://x64base.com/docs/getting-started/faq/#interfaces) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What interfaces exist today?](https://x64base.com/docs/getting-started/faq/#what-interfaces-exist-today) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- Is there a client/server mode?](https://x64base.com/docs/getting-started/faq/#is-there-a-clientserver-mode) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- Is there a sample application built on the engine?](https://x64base.com/docs/getting-started/faq/#is-there-a-sample-application-built-on-the-engine) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- Can users build their own GUI screens in DotTalk++ today?](https://x64base.com/docs/getting-started/faq/#can-users-build-their-own-gui-screens-in-dottalk-today) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- Is the website itself an x64base product?](https://x64base.com/docs/getting-started/faq/#is-the-website-itself-an-x64base-product) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/getting-started/faq -- Local Preview And Contributor Surfaces](https://x64base.com/docs/getting-started/faq/#local-preview-and-contributor-surfaces) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- How is the work coordinated between the owner and the AI agents?](https://x64base.com/docs/getting-started/faq/#how-is-the-work-coordinated-between-the-owner-and-the-ai-agents) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What is the difference between ports 3000 and 3002 locally?](https://x64base.com/docs/getting-started/faq/#what-is-the-difference-between-ports-3000-and-3002-locally) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What is /lab, and is it published?](https://x64base.com/docs/getting-started/faq/#what-is-lab-and-is-it-published) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- Why can /lab still show a route-parameter error after its source is fixed?](https://x64base.com/docs/getting-started/faq/#why-can-lab-still-show-a-route-parameter-error-after-its-source-is-fixed) |  |  |  | `4b416fef0` 2026-12-17 |
-| [docs/getting-started/faq -- Status And Proof](https://x64base.com/docs/getting-started/faq/#status-and-proof) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What does runtime-proven mean?](https://x64base.com/docs/getting-started/faq/#what-does-runtime-proven-mean) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What does supported mean on a command reference page?](https://x64base.com/docs/getting-started/faq/#what-does-supported-mean-on-a-command-reference-page) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What is active beta versus alpha?](https://x64base.com/docs/getting-started/faq/#what-is-active-beta-versus-alpha) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- Why so much emphasis on education?](https://x64base.com/docs/getting-started/faq/#why-so-much-emphasis-on-education) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[docs/getting-started/faq -- How should new features be documented?](https://x64base.com/docs/getting-started/faq/#how-should-new-features-be-documented) |  |  |  | `4b416fef0` 2026-12-17 |
+| [docs/getting-started/faq -- Products](https://x64base.com/docs/getting-started/faq/#products) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- Is this a clone of classic xBase?](https://x64base.com/docs/getting-started/faq/#is-this-a-clone-of-classic-xbase) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What is x64base?](https://x64base.com/docs/getting-started/faq/#what-is-x64base) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What is DotTalk++?](https://x64base.com/docs/getting-started/faq/#what-is-dottalk) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What is DotScript?](https://x64base.com/docs/getting-started/faq/#what-is-dotscript) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What is DotTalk++ Workbench?](https://x64base.com/docs/getting-started/faq/#what-is-dottalk-workbench) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What is Arctic?](https://x64base.com/docs/getting-started/faq/#what-is-arctic) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What is the Laboratory Campus?](https://x64base.com/docs/getting-started/faq/#what-is-the-laboratory-campus) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/getting-started/faq -- Tools And Commands](https://x64base.com/docs/getting-started/faq/#tools-and-commands) |  |  | faq-reconciliation-check | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What are workspaces and areas?](https://x64base.com/docs/getting-started/faq/#what-are-workspaces-and-areas) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What is MINIDB -- is it only metadata about another database?](https://x64base.com/docs/getting-started/faq/#what-is-minidb----is-it-only-metadata-about-another-database) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- Do MINIDBs have "minispaces," or can workspaces be nested?](https://x64base.com/docs/getting-started/faq/#do-minidbs-have-minispaces-or-can-workspaces-be-nested) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What are TupTalk, TableTalk, and RelTalk?](https://x64base.com/docs/getting-started/faq/#what-are-tuptalk-tabletalk-and-reltalk) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- Does DotTalk++ support SQL, and which command is the real one?](https://x64base.com/docs/getting-started/faq/#does-dottalk-support-sql-and-which-command-is-the-real-one) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What browsing and listing tools exist?](https://x64base.com/docs/getting-started/faq/#what-browsing-and-listing-tools-exist) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What commands mutate data?](https://x64base.com/docs/getting-started/faq/#what-commands-mutate-data) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- Does DotTalk++ support external tools?](https://x64base.com/docs/getting-started/faq/#does-dottalk-support-external-tools) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- Can I read tables from other databases?](https://x64base.com/docs/getting-started/faq/#can-i-read-tables-from-other-databases) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What is DESCRIBE?](https://x64base.com/docs/getting-started/faq/#what-is-describe) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- Are there education commands?](https://x64base.com/docs/getting-started/faq/#are-there-education-commands) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/getting-started/faq -- Lanes](https://x64base.com/docs/getting-started/faq/#lanes) |  |  | faq-reconciliation-check | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What is a lane?](https://x64base.com/docs/getting-started/faq/#what-is-a-lane) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What is the SelfDoc lane?](https://x64base.com/docs/getting-started/faq/#what-is-the-selfdoc-lane) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What is the Master Document Organizer?](https://x64base.com/docs/getting-started/faq/#what-is-the-master-document-organizer) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What is the application UI DSL lane?](https://x64base.com/docs/getting-started/faq/#what-is-the-application-ui-dsl-lane) |  |  | faq-reconciliation-check | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What is the historical source lineage lane?](https://x64base.com/docs/getting-started/faq/#what-is-the-historical-source-lineage-lane) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/getting-started/faq -- Formats And Engine](https://x64base.com/docs/getting-started/faq/#formats-and-engine) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What table formats are used?](https://x64base.com/docs/getting-started/faq/#what-table-formats-are-used) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What memo formats are used?](https://x64base.com/docs/getting-started/faq/#what-memo-formats-are-used) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What indexing work exists?](https://x64base.com/docs/getting-started/faq/#what-indexing-work-exists) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- Does x64base support CSV import and export?](https://x64base.com/docs/getting-started/faq/#does-x64base-support-csv-import-and-export) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- Does x64base support DDL?](https://x64base.com/docs/getting-started/faq/#does-x64base-support-ddl) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- How long can a table name be?](https://x64base.com/docs/getting-started/faq/#how-long-can-a-table-name-be) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What about record locking, triggers, buffering, and cursor control?](https://x64base.com/docs/getting-started/faq/#what-about-record-locking-triggers-buffering-and-cursor-control) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What about language, locale, currency, and international support?](https://x64base.com/docs/getting-started/faq/#what-about-language-locale-currency-and-international-support) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/getting-started/faq -- Interfaces](https://x64base.com/docs/getting-started/faq/#interfaces) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What interfaces exist today?](https://x64base.com/docs/getting-started/faq/#what-interfaces-exist-today) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- Is there a client/server mode?](https://x64base.com/docs/getting-started/faq/#is-there-a-clientserver-mode) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- Is there a sample application built on the engine?](https://x64base.com/docs/getting-started/faq/#is-there-a-sample-application-built-on-the-engine) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- Can users build their own GUI screens in DotTalk++ today?](https://x64base.com/docs/getting-started/faq/#can-users-build-their-own-gui-screens-in-dottalk-today) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- Is the website itself an x64base product?](https://x64base.com/docs/getting-started/faq/#is-the-website-itself-an-x64base-product) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/getting-started/faq -- Local Preview And Contributor Surfaces](https://x64base.com/docs/getting-started/faq/#local-preview-and-contributor-surfaces) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- How is the work coordinated between the owner and the AI agents?](https://x64base.com/docs/getting-started/faq/#how-is-the-work-coordinated-between-the-owner-and-the-ai-agents) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What is the difference between ports 3000 and 3002 locally?](https://x64base.com/docs/getting-started/faq/#what-is-the-difference-between-ports-3000-and-3002-locally) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What is /lab, and is it published?](https://x64base.com/docs/getting-started/faq/#what-is-lab-and-is-it-published) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- Why can /lab still show a route-parameter error after its source is fixed?](https://x64base.com/docs/getting-started/faq/#why-can-lab-still-show-a-route-parameter-error-after-its-source-is-fixed) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/getting-started/faq -- Status And Proof](https://x64base.com/docs/getting-started/faq/#status-and-proof) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What does runtime-proven mean?](https://x64base.com/docs/getting-started/faq/#what-does-runtime-proven-mean) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What does supported mean on a command reference page?](https://x64base.com/docs/getting-started/faq/#what-does-supported-mean-on-a-command-reference-page) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What is active beta versus alpha?](https://x64base.com/docs/getting-started/faq/#what-is-active-beta-versus-alpha) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- Why so much emphasis on education?](https://x64base.com/docs/getting-started/faq/#why-so-much-emphasis-on-education) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[docs/getting-started/faq -- How should new features be documented?](https://x64base.com/docs/getting-started/faq/#how-should-new-features-be-documented) |  |  |  | `aa3ce4cad` 2026-12-29 |
 | [docs/getting-started/installation -- Route A: release zip (no build)](https://x64base.com/docs/getting-started/installation/#route-a-release-zip-no-build) |  |  | installation-engine-release | `58262b734` 2026-12-24 |
 | [docs/getting-started/installation -- Route B: build from source](https://x64base.com/docs/getting-started/installation/#route-b-build-from-source) |  |  |  | `58262b734` 2026-12-24 |
 | &nbsp;&nbsp;[docs/getting-started/installation -- Requirements](https://x64base.com/docs/getting-started/installation/#requirements) |  |  |  | `58262b734` 2026-12-24 |
@@ -1231,11 +1231,11 @@ inherited value is not repeated here.
 | [docs/labtalk/cases-storyboard -- Where To Go Next](https://x64base.com/docs/labtalk/cases-storyboard/#where-to-go-next) |  |  |  |  |
 | [docs/labtalk/cases-storyboard -- Current Status](https://x64base.com/docs/labtalk/cases-storyboard/#current-status) |  |  |  |  |
 | [docs/labtalk/current-work -- What this page is](https://x64base.com/docs/labtalk/current-work/#what-this-page-is) |  |  |  |  |
-| [docs/labtalk/current-work -- Documentation flush at a glance](https://x64base.com/docs/labtalk/current-work/#documentation-flush-at-a-glance) |  |  |  |  |
+| [docs/labtalk/current-work -- Documentation flush at a glance](https://x64base.com/docs/labtalk/current-work/#documentation-flush-at-a-glance) |  |  | current-work-freshness-disclosure |  |
 | [docs/labtalk/current-work -- Manualgen command-reference lane](https://x64base.com/docs/labtalk/current-work/#manualgen-command-reference-lane) |  |  |  |  |
-| [docs/labtalk/current-work -- Current tickets and tasks](https://x64base.com/docs/labtalk/current-work/#current-tickets-and-tasks) |  |  |  |  |
+| [docs/labtalk/current-work -- Current tickets and tasks](https://x64base.com/docs/labtalk/current-work/#current-tickets-and-tasks) |  |  | current-work-freshness-disclosure |  |
 | [docs/labtalk/current-work -- Pseudo-Chat return inbox](https://x64base.com/docs/labtalk/current-work/#pseudo-chat-return-inbox) |  |  |  |  |
-| [docs/labtalk/current-work -- Registered projects](https://x64base.com/docs/labtalk/current-work/#registered-projects) |  |  |  |  |
+| [docs/labtalk/current-work -- Registered projects](https://x64base.com/docs/labtalk/current-work/#registered-projects) |  |  | current-work-freshness-disclosure |  |
 | [docs/labtalk/current-work -- Maintenance contract](https://x64base.com/docs/labtalk/current-work/#maintenance-contract) |  |  |  |  |
 | [docs/labtalk/database-evolution -- Teaching Premise](https://x64base.com/docs/labtalk/database-evolution/#teaching-premise) |  |  |  |  |
 | [docs/labtalk/database-evolution -- Evolution Spine](https://x64base.com/docs/labtalk/database-evolution/#evolution-spine) |  |  |  |  |
@@ -1561,10 +1561,10 @@ inherited value is not repeated here.
 | [docs/labtalk/suggest-a-lesson -- Related Pages](https://x64base.com/docs/labtalk/suggest-a-lesson/#related-pages) |  |  |  |  |
 | [docs/talk-family/arctic -- What it does](https://x64base.com/docs/talk-family/arctic/#what-it-does) |  |  |  |  |
 | [docs/talk-family/arctictalk -- Legacy route](https://x64base.com/docs/talk-family/arctictalk/#legacy-route) |  |  |  |  |
-| [docs/talk-family/parallel-gui-tui -- What it does](https://x64base.com/docs/talk-family/parallel-gui-tui/#what-it-does) |  |  |  |  |
-| [docs/talk-family/parallel-gui-tui -- Current Surfaces](https://x64base.com/docs/talk-family/parallel-gui-tui/#current-surfaces) |  |  |  |  |
-| [docs/talk-family/parallel-gui-tui -- The Workbench, in the frames](https://x64base.com/docs/talk-family/parallel-gui-tui/#the-workbench-in-the-frames) |  |  |  |  |
-| [docs/talk-family/parallel-gui-tui -- Boundaries](https://x64base.com/docs/talk-family/parallel-gui-tui/#boundaries) |  |  |  |  |
+| [docs/talk-family/parallel-gui-tui -- What it does](https://x64base.com/docs/talk-family/parallel-gui-tui/#what-it-does) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/talk-family/parallel-gui-tui -- Current Surfaces](https://x64base.com/docs/talk-family/parallel-gui-tui/#current-surfaces) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/talk-family/parallel-gui-tui -- The Workbench, in the frames](https://x64base.com/docs/talk-family/parallel-gui-tui/#the-workbench-in-the-frames) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [docs/talk-family/parallel-gui-tui -- Boundaries](https://x64base.com/docs/talk-family/parallel-gui-tui/#boundaries) |  |  |  | `aa3ce4cad` 2026-12-29 |
 | [docs/talk-family/reltalk -- What it does](https://x64base.com/docs/talk-family/reltalk/#what-it-does) |  |  |  |  |
 | [docs/talk-family/reltalk -- The join](https://x64base.com/docs/talk-family/reltalk/#the-join) |  |  |  |  |
 | [docs/talk-family/reltalk -- Canonical diagram](https://x64base.com/docs/talk-family/reltalk/#canonical-diagram) |  |  |  |  |
@@ -1648,17 +1648,17 @@ inherited value is not repeated here.
 | [products/odbc -- Not in it yet](https://x64base.com/products/odbc/#not-in-it-yet) |  |  |  |  |
 | [products/odbc -- JDBC, the Java driver](https://x64base.com/products/odbc/#jdbc-the-java-driver) |  |  |  |  |
 | [products/odbc -- Where the current state lives](https://x64base.com/products/odbc/#where-the-current-state-lives) |  |  |  |  |
-| [products/parallel-gui-tui -- Overview](https://x64base.com/products/parallel-gui-tui/#overview) |  |  |  | `4b416fef0` 2026-12-17 |
-| [products/parallel-gui-tui -- ArcticTalk Workbench, the main window](https://x64base.com/products/parallel-gui-tui/#arctictalk-workbench-the-main-window) |  |  |  | `4b416fef0` 2026-12-17 |
-| [products/parallel-gui-tui -- The older DotTalk++ Workbench (frozen)](https://x64base.com/products/parallel-gui-tui/#the-older-dottalk-workbench-frozen) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[products/parallel-gui-tui -- A database out of a memo field, opened in the GUI](https://x64base.com/products/parallel-gui-tui/#a-database-out-of-a-memo-field-opened-in-the-gui) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[products/parallel-gui-tui -- The memo browser refuses, and says why](https://x64base.com/products/parallel-gui-tui/#the-memo-browser-refuses-and-says-why) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[products/parallel-gui-tui -- Inspect, rebuild, then open](https://x64base.com/products/parallel-gui-tui/#inspect-rebuild-then-open) |  |  |  | `4b416fef0` 2026-12-17 |
-| &nbsp;&nbsp;[products/parallel-gui-tui -- Two known problems in the older window](https://x64base.com/products/parallel-gui-tui/#two-known-problems-in-the-older-window) |  |  |  | `4b416fef0` 2026-12-17 |
-| [products/parallel-gui-tui -- Why the lane exists](https://x64base.com/products/parallel-gui-tui/#why-the-lane-exists) |  |  |  | `4b416fef0` 2026-12-17 |
-| [products/parallel-gui-tui -- Current Surfaces](https://x64base.com/products/parallel-gui-tui/#current-surfaces) |  |  |  | `4b416fef0` 2026-12-17 |
-| [products/parallel-gui-tui -- The Workbench, in the frames](https://x64base.com/products/parallel-gui-tui/#the-workbench-in-the-frames) |  |  |  | `4b416fef0` 2026-12-17 |
-| [products/parallel-gui-tui -- Boundaries](https://x64base.com/products/parallel-gui-tui/#boundaries) |  |  |  | `4b416fef0` 2026-12-17 |
+| [products/parallel-gui-tui -- Overview](https://x64base.com/products/parallel-gui-tui/#overview) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [products/parallel-gui-tui -- ArcticTalk Workbench, the main window](https://x64base.com/products/parallel-gui-tui/#arctictalk-workbench-the-main-window) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [products/parallel-gui-tui -- The older DotTalk++ Workbench (frozen)](https://x64base.com/products/parallel-gui-tui/#the-older-dottalk-workbench-frozen) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[products/parallel-gui-tui -- A database out of a memo field, opened in the GUI](https://x64base.com/products/parallel-gui-tui/#a-database-out-of-a-memo-field-opened-in-the-gui) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[products/parallel-gui-tui -- The memo browser refuses, and says why](https://x64base.com/products/parallel-gui-tui/#the-memo-browser-refuses-and-says-why) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[products/parallel-gui-tui -- Inspect, rebuild, then open](https://x64base.com/products/parallel-gui-tui/#inspect-rebuild-then-open) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| &nbsp;&nbsp;[products/parallel-gui-tui -- Two known problems in the older window](https://x64base.com/products/parallel-gui-tui/#two-known-problems-in-the-older-window) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [products/parallel-gui-tui -- Why the lane exists](https://x64base.com/products/parallel-gui-tui/#why-the-lane-exists) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [products/parallel-gui-tui -- Current Surfaces](https://x64base.com/products/parallel-gui-tui/#current-surfaces) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [products/parallel-gui-tui -- The Workbench, in the frames](https://x64base.com/products/parallel-gui-tui/#the-workbench-in-the-frames) |  |  |  | `aa3ce4cad` 2026-12-29 |
+| [products/parallel-gui-tui -- Boundaries](https://x64base.com/products/parallel-gui-tui/#boundaries) |  |  |  | `aa3ce4cad` 2026-12-29 |
 | [products/reltalk -- Overview](https://x64base.com/products/reltalk/#overview) |  |  |  |  |
 | [products/reltalk -- The join](https://x64base.com/products/reltalk/#the-join) |  |  |  |  |
 | [products/sqlsel -- Overview](https://x64base.com/products/sqlsel/#overview) |  |  |  |  |
