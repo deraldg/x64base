@@ -7,21 +7,32 @@
  * owner: member.derald
  * status: experimental
  *
- * The bands are the wx apps' own (band_colour() in gui/uidef/uidef_grid.cpp), light and
- * dark. Everything else stays out of their way. Fonts are the computer's: nothing here
- * is fetched from anywhere.
+ * The colors are one theme: --color sets the hue, and the names under it are the parts of
+ * the page, each in light and dark. Nothing below the theme names a color of its own,
+ * apart from shadows and the red of a refusal. The green is the wx apps' own
+ * (band_colour() in gui/uidef/uidef_grid.cpp); the bands are paler and three rows
+ * wide, as on the printer paper. Fonts are the computer's: nothing
+ * here is fetched from anywhere.
  */
 :root {
-  color-scheme: light dark;
-  --paper: light-dark(#ffffff, #18211b);
-  --band: light-dark(#d0e8d0, #243e2c);
-  --desk: light-dark(#e6ebe6, #0f1511);
-  --ink: light-dark(#14231a, #e2ece4);
-  --faint: light-dark(#4c6153, #9db3a4);
-  --line: light-dark(#a9c2ab, #3d5a46);
-  --mark: light-dark(#1d5c3a, #8fd3a6);
-  --on-mark: light-dark(#ffffff, #0f1511);
+  color-scheme: light dark;   /* the computer's choice, unless one is picked: below */
+  --color: #1d5c3a;
+  --paper: light-dark(#ffffff, oklch(from var(--color) 0.237 calc(c * 0.2) h));
+  --bar: light-dark(oklch(from var(--color) 0.955 calc(c * 0.32) h), oklch(from var(--color) 0.29 calc(c * 0.4) h));   /* the bands in a list, three rows each */
+  --band: light-dark(oklch(from var(--color) 0.92 calc(c * 0.42) h), oklch(from var(--color) 0.337 calc(c * 0.53) h));         /* the open tab, and what the pointer is on */
+  --head: var(--paper);        /* the strip with the menu */
+  --pick: light-dark(#ffec9e, #5c4f12);   /* the selected row: a highlighter on the paper */
+  --on-pick: var(--ink);
+  --desk: light-dark(oklch(from var(--color) 0.935 calc(c * 0.1) h), oklch(from var(--color) 0.188 calc(c * 0.14) h));
+  --ink: light-dark(oklch(from var(--color) 0.239 calc(c * 0.31) h), oklch(from var(--color) 0.933 calc(c * 0.18) h));
+  --faint: light-dark(oklch(from var(--color) 0.471 calc(c * 0.4) h), oklch(from var(--color) 0.746 calc(c * 0.38) h));
+  --line: light-dark(oklch(from var(--color) 0.789 calc(c * 0.49) h), oklch(from var(--color) 0.438 calc(c * 0.56) h));
+  --rule: light-dark(oklch(from var(--color) 0.662 calc(c * 0.58) h), oklch(from var(--color) 0.568 calc(c * 0.6) h));   /* grid lines */
+  --mark: light-dark(oklch(from var(--color) 0.425 c h), oklch(from var(--color) 0.809 calc(c * 1.1) h));   /* buttons, links, focus */
+  --on-mark: light-dark(#ffffff, oklch(from var(--color) 0.188 calc(c * 0.14) h));
 }
+:root[data-light="light"] { color-scheme: light; }   /* rules, not a style on the page: the build */
+:root[data-light="dark"] { color-scheme: dark; }     /* rewrites light-dark() and only sees these */
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
@@ -36,10 +47,14 @@ p { max-width: 65ch; margin: 0.75rem 0; }
 a { color: var(--mark); }
 :focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
 
-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; padding: 0.25rem 1rem 0.25rem 0.5rem; background: var(--paper); border-bottom: 1px solid var(--line); }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.75rem; padding: 0.25rem 1rem 0.25rem 0.5rem; background: var(--head); border-bottom: 1px solid var(--line); }
 header > a { margin-left: auto; color: var(--ink); font-weight: 600; text-decoration: none; }
-header > a + a { margin-left: 0; font-weight: 400; }
 header > a:hover { text-decoration: underline; }
+header > .go, header > button, header > select { margin: 0.15rem 0; padding: 0.25rem 0.9rem; border: 1px solid var(--mark); border-radius: 4px; }
+header > .go { background: var(--mark); color: var(--on-mark); }
+header > button, header > select { background: var(--paper); color: var(--mark); font: inherit; font-weight: 600; cursor: pointer; }
+header > select { padding-inline: 0.5rem; }
+header > button[aria-pressed="true"] { background: var(--band); box-shadow: inset 0 0 0 1px var(--mark); }
 main { min-height: 0; overflow: auto; }
 footer { display: flex; justify-content: space-between; gap: 1rem; min-height: 1.9rem; padding: 0.25rem 1rem; background: var(--paper); border-top: 1px solid var(--line); color: var(--faint); font-size: 0.875rem; }
 footer > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -76,8 +91,10 @@ footer > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; 
 .paper th, .paper td { padding: 0.28rem 0.8rem; }
 .paper td { max-width: 26rem; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .paper .right { text-align: right; }
-.paper tbody tr:nth-child(even) { background: var(--band); }
-.paper tbody tr[aria-selected="true"] { background: var(--mark); color: var(--on-mark); font-weight: 600; }
+.paper tbody tr:is(:nth-child(6n + 4), :nth-child(6n + 5), :nth-child(6n + 6)) { background: var(--bar); }
+.paper tbody tr[aria-selected="true"] { background: var(--pick); color: var(--on-pick); font-weight: 600; }
+:root[data-grid] .paper :is(th, td) { border-right: 1px solid var(--rule); }
+:root[data-grid] .paper td { border-bottom: 1px solid var(--rule); }
 .paper p { position: sticky; left: 0; padding: 0 0.8rem; }
 .paper[aria-busy="true"] tbody { opacity: 0.45; transition: opacity 0.1s 0.25s; }
 .paper button.link { padding: 0; border: 0; background: none; color: var(--mark); font: inherit; text-decoration: underline; cursor: pointer; }

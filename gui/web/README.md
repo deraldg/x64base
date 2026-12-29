@@ -44,10 +44,15 @@ browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
 - `/screens/<id>` opens a screen by its fixed id, such as `/screens/CU_SO`. `/` opens
   the app's first screen, and `/tables` lists the tables.
 - A page reads 200 rows, then 1,000, then 5,000, the most the desktop grid reads too.
+- **Grid lines**, at the top, draws lines around every row and column of every list. Off at
+  first; the browser remembers it, as it does the text size.
+- **System default**, **Light** or **Dark**, beside it. System default follows the computer.
+- The colors are one theme at the top of `app/page.css`: `--color` sets the hue of the whole
+  page, and the names under it are its parts (stripes, header, selected row, buttons).
 
 ## The SQL page
 
-`/sql`, linked beside the app's name. Type a `SELECT`, press Run or Ctrl+Enter; Stop ends
+`/sql`, behind the **Write a SQL query** button beside the app's name. Type a `SELECT`, press Run or Ctrl+Enter; Stop ends
 a query that is running. The list beside the box shows every table and, under its `+`, the
 fields; a click puts the name in the box, at the cursor. In an empty box a table starts a
 `SELECT`. Clear empties the box; Ctrl+Z takes back a click or a Clear.
@@ -77,7 +82,7 @@ Then in `dottalkpp/data/sqld.json`, beside `"limits"`, and restart the SQL serve
     "member_limits": { "member.ai.sqlpage": { "statement_timeout_s": 10, "memory_mb": 1024 } },
 
 The launcher finds the token file by itself. By hand, set `UIDEF_WEB_SQL_MEMBER` and
-`UIDEF_WEB_SQL_TOKEN_FILE` as well. Without them there is no SQL link, and `/sql` says why.
+`UIDEF_WEB_SQL_TOKEN_FILE` as well. Without them there is no such button, and `/sql` says why.
 
 ## SQL for programs
 

@@ -1,20 +1,22 @@
 // @dottalk.file v1
 // subsystem: gui
 // layer: gui
-// owns: what every page shares: the menu's commands, the dialogs, the text size and the status bar
+// owns: what every page shares: the menu's commands, the dialogs, the text size, the grid lines, light or dark and the status bar
 // project: project.x64base.gui
 // lane: AIF-201
 // owner: member.derald
 // status: experimental
 'use client';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { MenuBar } from './MenuBar.jsx';
 import { TableList } from './TableList.jsx';
 
 const SIZES = [80, 90, 100, 110, 125, 150, 175, 200];   // percent
 const SIZE_KEY = 'x64base-web.text-size';
+const LIGHT_KEY = 'x64base-web.light';   // 'light' or 'dark'; anything else is the computer's choice
+const GRID_KEY = 'x64base-web.grid-lines';
 // Keys the browser has its own good use for. They still do what the menu says.
 const BROWSER_KEYS = new Set(['view.text_larger', 'view.text_smaller', 'view.text_normal']);
 
@@ -41,11 +43,13 @@ function Dialog({ title, onClose, children }) {
 }
 
 export function Shell({ app, children }) {
-  const router = useRouter();
+  const router = useRouter(), onSql = usePathname() === '/sql';
   const [hint, setHint] = useState('');
   const [place, setPlace] = useState('');
   const [dialog, setDialog] = useState('');   // 'open', 'about' or 'menu'
   const [size, setSize] = useState(100);
+  const [grid, setGrid] = useState(false);
+  const [light, setLight] = useState('');
   const row = useRef(null);
   const setRow = useCallback((cells) => { row.current = cells; }, []);
   const shell = useMemo(() => ({ setRow, setPlace }), [setRow]);
@@ -54,10 +58,15 @@ export function Shell({ app, children }) {
   useEffect(() => {
     const kept = Number(localStorage.getItem(SIZE_KEY));
     if (SIZES.includes(kept)) setSize(kept);
+    setLight(document.documentElement.dataset.light ?? '');   // layout.jsx set it before the page was drawn
+    setGrid(localStorage.getItem(GRID_KEY) === 'on');
   }, []);
   useEffect(() => { document.documentElement.style.fontSize = `${size}%`; }, [size]);
+  useEffect(() => { document.documentElement.toggleAttribute('data-grid', grid); }, [grid]);
 
   const resize = (to) => { setSize(to); localStorage.setItem(SIZE_KEY, to); };
+  const flipGrid = () => { setGrid(!grid); localStorage.setItem(GRID_KEY, grid ? 'off' : 'on'); };
+  const pickLight = (to) => { setLight(to); document.documentElement.dataset.light = to; localStorage.setItem(LIGHT_KEY, to); };
   const copyRow = async () => {
     if (!row.current) return setHint('Click a row first, then copy it.');
     try {
@@ -101,7 +110,13 @@ export function Shell({ app, children }) {
       <header>
         {app.bar.length > 0 && <MenuBar bar={app.bar} run={run} setHint={setHint} />}
         <Link href="/">{app.title}</Link>
-        {app.sql && <Link href="/sql" prefetch={false}>SQL</Link>}
+        <select aria-label="Light or dark" title="Light or dark; System default follows this computer" value={light} onChange={(e) => pickLight(e.target.value)}>
+          <option value="">System default</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+        <button type="button" aria-pressed={grid} title="Lines around every row and column, on or off" onClick={flipGrid}>Grid lines</button>
+        {app.sql && <Link className="go" href={onSql ? '/' : '/sql'} prefetch={false}>{onSql ? 'Back to the app' : 'Write a SQL query'}</Link>}
       </header>
       <main>{children}</main>
       <footer>
