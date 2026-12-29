@@ -197,7 +197,7 @@ export default async function SchemaFamilyPage({ params }: { params: Promise<{ f
         <ul className="mt-3 flex flex-wrap gap-2 font-mono text-xs">
           {f.tables.map((t) => (
             <li key={t.name}>
-              <a href={`#${tableAnchor(t.name)}`} className="rounded-md border border-border px-2 py-1 text-muted hover:text-fg">
+              <a href={`#${tableAnchor(t.name)}`} className="inline-block rounded-md border border-border px-2 py-1 text-muted hover:text-fg">
                 {t.name}
               </a>
             </li>
