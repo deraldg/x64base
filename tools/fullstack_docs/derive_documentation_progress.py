@@ -70,6 +70,7 @@ import hashlib
 import json
 import re
 import subprocess
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -115,7 +116,8 @@ class DeriveError(RuntimeError):
 
 
 def read_harvest(root: Path) -> dict:
-    path = root / MANIFEST_REL
+    override = os.environ.get("X64BASE_HARVEST_DIR")
+    path = Path(override) / MANIFEST_REL.name if override else root / MANIFEST_REL
     if not path.exists():
         raise DeriveError(
             f"harvest export manifest not found: {path}\n"
@@ -643,6 +645,11 @@ def main() -> int:
         help="pages indexed, from the pagefind output of this run. "
              "REQUIRED to write; optional with --check, which has no build.",
     )
+    parser.add_argument(
+        "--harvest", type=Path, default=None,
+        help="the promoted harvest folder, when it is not inside --root (a run "
+             "worktree has none). Default: $X64BASE_HARVEST_DIR, else the folder in --root",
+    )
     parser.add_argument("--check", action="store_true", help="diff only; write nothing")
     parser.add_argument(
         "--labels-only",
@@ -651,6 +658,8 @@ def main() -> int:
              "as_of_date are left alone, so no build or harvest is needed",
     )
     args = parser.parse_args()
+    if args.harvest:
+        os.environ["X64BASE_HARVEST_DIR"] = str(args.harvest.resolve())
 
     if args.labels_only and (args.static_pages is not None or args.indexed_pages is not None):
         print("documentation-progress: FAIL -- --labels-only changes no counts; "
