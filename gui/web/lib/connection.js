@@ -18,17 +18,18 @@
 // A token stays in this process: it is read here, sent to the SQL server, and is
 // in no answer, log line or error this module makes.
 //
-// One connection for every reader, and one for the SQL page, where a slow query would
+// One connection for every reader, and one for the SQL page (three when it is public), where a slow query would
 // hold up the screens: the SQL server gives each connection a process and allows 16.
 // Requests take turns on it. It is dropped after five quiet minutes and made again when
 // somebody asks.
 import 'server-only';
 import { readFile } from 'node:fs/promises';
 import { ServerError, connect } from '../../../bindings/js/src/index.js';
+import { LIMITS } from './public.js';
 
 const QUIET_MS = 5 * 60 * 1000;
 // On globalThis, because `next dev` loads this module again after every edit.
-const kept = (globalThis.x64baseWeb ??= { app: { opening: null, quiet: null }, sql: { opening: null, quiet: null } });
+const kept = (globalThis.x64baseWeb ??= { app: { opening: null, quiet: null }, sql: Array.from({ length: LIMITS.sqlConnections }, () => ({ opening: null, quiet: null, using: 0 })) });
 const LOGIN = {
   app: ['UIDEF_SERVER_MEMBER', 'UIDEF_SERVER_TOKEN_FILE'],
   sql: ['UIDEF_WEB_SQL_MEMBER', 'UIDEF_WEB_SQL_TOKEN_FILE'],
@@ -60,8 +61,7 @@ async function open(who) {
   }
 }
 
-async function connection(who) {
-  const held = kept[who];
+async function connection(who, held) {
   clearTimeout(held.quiet);
   held.quiet = setTimeout(() => { held.opening?.then((c) => c.close(), () => {}); held.opening = null; }, QUIET_MS);
   held.quiet.unref();
@@ -74,20 +74,25 @@ async function connection(who) {
     throw e;
   }
   if (held.opening === mine) held.opening = open(who);
-  return connection(who);
+  return connection(who, held);
 }
 
 /** Runs `ask(client)`. Everything asked is a read, so a connection lost on the way is made again once. */
 export async function read(ask) {
-  const client = await connection('app');
+  const client = await connection('app', kept.app);
   try {
     return await ask(client);
   } catch (e) {
     if (e instanceof ServerError && !e.closesConnection) throw new CannotRead(`The SQL server answered: ${e.message}`);
     if (client.connected) throw e;
   }
-  return ask(await connection('app'));
+  return ask(await connection('app', kept.app));
 }
 
-/** The SQL page's connection. A query lost on the way is not sent again: it may be why. */
-export const sqlConnection = () => connection('sql');
+/** Runs `ask(client)` on the SQL page's least busy connection. A query lost on the way is
+ *  not sent again: it may be why. */
+export async function onSql(ask) {
+  const held = kept.sql.reduce((a, b) => (b.using < a.using ? b : a));
+  ++held.using;
+  try { return await ask(await connection('sql', held)); } finally { --held.using; }
+}

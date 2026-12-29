@@ -6,7 +6,7 @@
 # lane: AIF-120
 # owner: member.derald
 # status: candidate
-# entry: .\house_app.run.ps1 [<App_ID>] [-Check] [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]] [-Web]
+# entry: .\house_app.run.ps1 [<App_ID>] [-Check] [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]] [-Web | -AsPublic]
 # invoked_by: house_app.run.ps1 at the repo root; Start-CascadeApp.ps1 (the row named cascade)
 #
 # One row of HOUSE_Apps.dbf, beside this file, names the app, its database, its
@@ -55,6 +55,10 @@
 # first start installs and builds the page. The window stays with the page: Ctrl+C
 # stops it. Its SQL box, /sql, logs in as member.ai.sqlpage when that member has a
 # token file (AIF-215; gui\web\README.md, "The SQL page").
+#
+# -AsPublic is the same page with the rules it would have on the internet: shorter
+# queries, fewer rows, so many queries a minute. It is still only for this computer, at
+# http://127.0.0.1:3021, so it can run beside -Web and the two be compared.
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
@@ -65,9 +69,11 @@ param(
     [string]$Exe = '',
     [string]$Server = '',
     [string]$Member = 'member.ai.cascadeapp',
-    [switch]$Web
+    [switch]$Web,
+    [switch]$AsPublic
 )
 $ErrorActionPreference = 'Stop'
+if ($AsPublic) { $Web = $true }
 $PSNativeCommandUseErrorActionPreference = $false   # the checker answers with its exit code
 
 $dataRoot = Split-Path -Parent $PSScriptRoot                # dottalkpp\data
@@ -191,7 +197,7 @@ function Start-App([string]$RunDir, [string]$Where) {
 # The page in gui\web, as a server on this computer until Ctrl+C.
 function Start-Web {
     if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'Start the web page from PowerShell 7 (pwsh).' }
-    $port = 3020
+    $port = if ($AsPublic) { 3021 } else { 3020 }
     $url  = "http://127.0.0.1:$port"
     $page = Join-Path $repo 'gui' 'web'
     $next = Join-Path $page 'node_modules' 'next' 'dist' 'bin' 'next'
@@ -225,6 +231,7 @@ function Start-Web {
             & $node.Source $next build
             if ($LASTEXITCODE -ne 0) { throw 'The page was not built; the reason is above.' }
         }
+        $env:UIDEF_WEB_PUBLIC = if ($AsPublic) { $url } else { '' }
         $env:UIDEF_WEB_TITLE = $row.Title
         $env:UIDEF_WEB_ABOUT = $row.About
         $env:UIDEF_WEB_MENU  = $row.Menu
@@ -241,7 +248,8 @@ function Start-Web {
             if ($running.HasExited) { throw 'The page did not start; the reason is above.' }
             Write-Host "$($row.Title): $url (server $Server as $Member, read-only). Ctrl+C stops the page."
             Write-Host $(if ($hasSql) { "SQL box: $url/sql (as member.ai.sqlpage)" } else { 'SQL box: no login yet; see "The SQL page" in gui\web\README.md' })
-            if ($IsWindows) { Start-Process $url }
+            if ($AsPublic) { Write-Host 'This is a trial of the public rules; nobody else can open it.' }
+            if ($IsWindows) { Start-Process $(if ($AsPublic -and $hasSql) { "$url/sql" } else { $url }) }
             $running.WaitForExit()
         } finally {
             if (-not $running.HasExited) { $running.Kill($true) }

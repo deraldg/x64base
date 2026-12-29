@@ -1,0 +1,54 @@
+# @dottalk.file v1
+# subsystem: sqld
+# layer: config
+# owns: the SQL server behind the public page, as a service with a user of its own
+# project: project.x64base.gui
+# lane: AIF-215
+# owner: member.derald
+# status: experimental
+[Unit]
+Description=x64base SQL server for the public page
+After=network.target
+
+[Service]
+User=x64sqld
+Group=x64sqld
+ExecStart=/opt/x64base/bin/x64base_sqld --config /etc/x64base/sqld.json
+WorkingDirectory=/var/lib/x64base-sqld
+KillMode=mixed
+TimeoutStopSec=20
+Restart=always
+RestartSec=2
+LogsDirectory=x64base-sqld
+ReadWritePaths=/var/lib/x64base-sqld/tmp /var/lib/x64base-sqld/tables
+# The backstop behind sqld.json's limits: the page and Caddy keep a fifth of the processor.
+MemoryMax=600M
+CPUQuota=80%
+TasksMax=64
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+# It talks to this computer only: a hole in it is no way out to the internet.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target

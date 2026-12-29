@@ -13,6 +13,7 @@ const repo = path.resolve(import.meta.dirname, '../..');   // the XWP client is 
 export default {
   turbopack: { root: repo },
   outputFileTracingRoot: repo,
+  output: process.env.UIDEF_WEB_STANDALONE ? 'standalone' : undefined,   // tools/sqld/public_page/bundle.sh: a copy that needs no npm
   poweredByHeader: false,
   devIndicators: false,
   headers: async () => [{
