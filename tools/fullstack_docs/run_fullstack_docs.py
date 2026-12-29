@@ -373,6 +373,26 @@ def st_harvest(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     return ("PASS" if rc == 0 and n >= 14 else "FAIL"), {"export_exit": rc, "tables": n}
 
 
+def _joined_sections(contracts, kind: dict) -> dict:
+    """{topic key: {store kind: lines}} with every block of a file joined in file order.
+
+    One file may hold several usage blocks for the same command (cmd_dotscript.cpp,
+    cmd_lmdb.cpp), and two section names may map to one store kind (USAGE and
+    SYNTAX). The store keeps them as one run of lines per topic and kind, so the
+    comparison has to join them the same way. Run 6c (2026-12-29) compared each
+    block alone against the joined store text and failed DOTSCRIPT twice, though
+    the store was right.
+    """
+    out: dict = {}
+    for c in contracts:
+        if not c.key:
+            continue
+        secs = out.setdefault(c.key, {})
+        for sec, lines in c.sections.items():
+            secs.setdefault(kind.get(sec, sec), []).extend(lines)
+    return out
+
+
 def st_verify(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     """Every usage contract changed since --base is in the harvest with matching text.
 
@@ -399,18 +419,19 @@ def st_verify(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     changed = _git(ctx, "diff", "--name-only", "--diff-filter=AM", ctx.base, "HEAD").splitlines()
     rows, bad, keys = [], [], set()
     for p in sorted(x for x in changed if re.match(r"src/cli/cmd_.*\.cpp$", x)):
-        old = {c.key: c for c in ci.contracts_in_text(p, _git(ctx, "show", f"{ctx.base}:{p}"))}
-        for c in ci.contracts_in_text(p, (ctx.wt / p).read_text(encoding="utf-8", errors="replace")):
-            if not c.key or (c.key in old and old[c.key].sections == c.sections):
+        old = _joined_sections(ci.contracts_in_text(p, _git(ctx, "show", f"{ctx.base}:{p}")), kind)
+        new = _joined_sections(
+            ci.contracts_in_text(p, (ctx.wt / p).read_text(encoding="utf-8", errors="replace")), kind)
+        for key, secs in new.items():
+            if old.get(key) == secs:
                 continue
-            keys.add(c.key)
-            for sec, src_lines in c.sections.items():
-                k = kind.get(sec, sec)
-                har = "".join(t for _, t in sorted(by.get((c.key, k), [])))
+            keys.add(key)
+            for k, src_lines in secs.items():
+                har = "".join(t for _, t in sorted(by.get((key, k), [])))
                 ok = squash("".join(src_lines)) == squash(har)
-                rows.append((c.key, k, p, "yes" if ok else "no"))
+                rows.append((key, k, p, "yes" if ok else "no"))
                 if not ok:
-                    bad.append(f"{c.key} [{k}]")
+                    bad.append(f"{key} [{k}]")
     with open(d / "verify.tsv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f, delimiter="\t")
         w.writerow(["topic", "kind", "source", "text_matches"])
