@@ -65,6 +65,27 @@ No contract may claim a stronger evidence class than the available proof.
 | Index Key Is A Field, Not An Expression | Usage/data | **Runtime-proven** | xindex, cdx, cnx, cli | `src/cli/cmd_index.cpp` usage contract; `INDEX USAGE` runtime readback 2026-07-14 |
 | Index Lane Split (CNX x32 / CDX x64) | Data/index/safety | **Runtime-proven** | xindex, cdx, cnx, xbase | `src/cli/cmd_reindex.cpp`; `USE USAGE`, `CNX USAGE`, `CDX USAGE`, `BUILDLMDB USAGE` runtime readback 2026-07-14 |
 | Python Binding Trust Contract | Bindings/trust boundary/data safety | Source-defined + runtime-proven (locking measured in `dbarea.cpp:253`; authorization measured absent in the binding) | bindings, xbase, identity, contract lane | `docs/contracts/PYTHON_BINDING_TRUST_CONTRACT_V1.md`; `bindings/pydottalk/src/module.cpp` |
+| XWP Wire Protocol (version 1.5) | Binding/wire protocol | File status: APPROVED 2026-12-17 by the owner | AIF-196, SQL server, JDBC | `docs/contracts/X64BASE_XWP_V1.md`; `docs/contracts/X64BASE_XWP_V1_VECTORS.txt`; `tools/jdbc/xwp_vectors.py` |
+| SQL Server Design Contract (`x64base_sqld`) | Runtime/server/safety | File status: sub-rulings S-a..S-g APPROVED 2026-12-12; its "as built" sections (9a on) record the code | AIF-196, SQL server | `docs/contracts/X64BASE_SQLD_SERVER_V1.md` |
+| UI Text Settings Contract | UI/settings | File status: active (owner "go" 2026-12-18 PT) | `project.x64base.gui` | `docs/contracts/X64BASE_UI_TEXT_SETTINGS_V1.md`; `gui/shared/ui_text_settings.py`; `gui/uidef/ui_text_settings.hpp` |
+| Portal Feed Contract | Metadata/publication | File status: accepted for implementation under AIF-132 | AIF-132, AI Portal | `docs/contracts/DOTTALK_PORTAL_FEED_CONTRACT_V1.md`; `labtalk/registries/portal_feeds.yaml` |
+| Diagram Provenance Contract | Publication/provenance | No status stated in the file | selfdoc, diagrams | `docs/contracts/DIAGRAM_PROVENANCE_CONTRACT_V1.md`; `tools/diagram/diagram_provenance.py` |
+| Trespass and Delegated Authorization Contract | Governance/authorization | File status: candidate; design-intended; no runtime enforcement claimed | AIF-086, `project.ai_systems.integration` | `docs/contracts/TRESPASS_AND_DELEGATED_AUTHORIZATION_CONTRACT_V1.md` |
+
+## Rules kept elsewhere
+
+Added 2026-12-28 PT. These rules bind work here too, but they are kept in other
+documents. This table only points at them; where a pointer and its document
+disagree, the document wins.
+
+| Rules | Where they are kept |
+| --- | --- |
+| BBS: hand-offs, ACK, posting | `docs/maintenance/AI_BBS_OPERATIONS_RUNBOOK_V1.md`, section 11 |
+| The conch: one landing at a time | `AI_PORTAL.md`, "The Conch"; rulings C-a..C-o in `docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md` |
+| Concurrent sessions sharing one working tree | `docs/maintenance/AI_SESSION_COORDINATION_PROTOCOL_V1.md` |
+| Landing by pull request | `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md` |
+| LTI 1.3 tool: rulings L-a..L-n | `docs/maintenance/X64BASE_LTI13_TOOL_SCOPING_V1.md` |
+| The AI laws | `labtalk/ai_portal/AI_AGENT_LAWS_SEED_V1.md` |
 
 ## Usage Contract Lane
 
