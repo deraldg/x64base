@@ -281,3 +281,4 @@ acc.20261225.a-jdbc-driver-for-java,commit,ccode,135f2d273,T,merge of PR #926 (t
 acc.20261226.an-ai-suggested-lesson-accepted,proof,ccode,proof.lesson.explained_is_not_correct,F,the exercise and its tests
 acc.20261226.oregon-rain-forest-all-six-boats,commit,ccode,1cf4f526,T,merge of PR #1001 (all six boats)
 acc.20261226.oregon-rain-forest-all-six-boats,proof,ccode,proof.lesson.build_boats_run_a_company,F,the learning module checked against the data
+acc.20261229.dottalkpp-builds-and-runs-on-a-mac,commit,ccode,086bd6880,T,merge of PR #1159 (first macOS build)
