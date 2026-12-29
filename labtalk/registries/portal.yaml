@@ -654,6 +654,23 @@ sections:
         kind: powershell_launcher
         path: ../Dev-Queue.ps1
         status: interactive
+      - id: launcher.pr_batch
+        label: PR batch - show what a batch would hold (changes nothing)
+        kind: powershell_launcher
+        path: ../PR-Batch.ps1
+        status: interactive
+      - id: launcher.pr_batch_open
+        label: PR batch - open the batch pull request (never merges)
+        kind: powershell_launcher
+        path: ../PR-Batch.ps1
+        arguments: [-Open]
+        status: interactive
+      - id: launcher.publish_site_dry
+        label: Publish x64base.com - dry run (checks only, publishes nothing)
+        kind: powershell_launcher
+        path: ../Publish-Site.ps1
+        arguments: [-DryRun]
+        status: interactive
       - id: launcher.x64de
         label: x64de front door (house processes and their steps)
         kind: powershell_launcher
