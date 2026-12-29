@@ -21,6 +21,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import backup_heartbeat as hb  # noqa: E402
@@ -89,6 +90,14 @@ class Restore(unittest.TestCase):
         got = sorted(p.name for p in to.rglob("*") if p.is_file())
         self.assertEqual(got, ["SYSPOST.dbf", "SYSPOST.dbt"])
         self.assertEqual((to / "dottalkpp/data/metadata/bbs/SYSPOST.dbf").read_bytes(), dbf(5))
+
+    def test_the_data_folder_is_known_with_the_separator_of_windows(self):
+        # The path inside a backup always has "/", whatever the machine uses (2026-12-28).
+        for sep in "/", "\\":
+            with self.subTest(sep=sep), mock.patch.object(rb.live_links.os, "sep", sep):
+                to = self.base / f"sep{ord(sep)}"
+                self.assertEqual(rb.get(self.run, "DotTalkpp/Data/metadata/bbs/SYSPOST.dbf", to), 2)
+                self.assertTrue((to / "dottalkpp/data/metadata/bbs/SYSPOST.dbf").is_file())
 
     def test_a_folder_and_a_file_outside_the_data(self):
         self.assertEqual(rb.get(self.run, "dottalkpp/data/metadata", self.base / "a"), 5)
