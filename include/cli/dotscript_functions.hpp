@@ -84,4 +84,5 @@ void command_function(const std::string& args);
 void command_endfunc(const std::string& args);
 
 void command_local(const std::string& args);
+void command_return(xbase::DbArea& area, const std::string& args);
 } // namespace dottalk::dotscript

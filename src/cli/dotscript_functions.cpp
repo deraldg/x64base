@@ -206,7 +206,11 @@ void FunctionReader::finish() {
 
 DispatchScope::DispatchScope(const std::string& line) {
     ++g_dispatch_depth;
-    if (dottalk::expr::any_user_fn()) enter_dispatch(line);
+    if (dottalk::expr::any_user_fn()) {
+        enter_dispatch(line);
+        // A RETURN in a subscript ends the frame that ran it: nothing after it runs.
+        if (!stack().empty() && (stack().top().returned || stack().top().failed)) { skip_ = true; return; }
+    }
     FunctionReader::State* r = current_reader();
     if (r && r->open && r->kind != ReaderKind::Capture) {
         if (first_word(line) == "ENDFUNC") close_reader_capture(*r);
@@ -487,7 +491,7 @@ bool is_call_statement(const std::string& line) {
 bool resumable(const std::string& line) {
     if (dottalk::expr::user_call_in(line).empty()) return false;
     const std::string w = command_of(line);
-    if (w == "FORMULA" || w == "CALC" || w == "VAR" || w == "IF") return true;
+    if (w == "FORMULA" || w == "CALC" || w == "VAR" || w == "IF" || w == "RETURN") return true;
     return is_call_statement(line);
 }
 
@@ -745,5 +749,30 @@ void command_local(const std::string& raw) {
         }
     }
     for (const std::string& n : names) stack().declare_local(n);
+}
+// F24-F27.
+void command_return(xbase::DbArea& area, const std::string& raw) {
+    const std::string expr = cliutil::strip_inline_comments(raw);
+    if (stack().empty()) {
+        if (upper(expr) == "USAGE") { cli::cmdout::print_message(MessageId::FuncUsage); return; }
+        fail(MessageId::ReturnOutsideFrame, {}, here_text());
+        return;
+    }
+    if (expr.empty()) { stack().set_return(Value{}); return; }
+    Value v;
+    std::string err;
+    bool ok;
+    {
+        dottalk::expr::UserCallScope allow(true);
+        ok = dottalk::expr::eval_rhs_avalue(&area, expr, v, &err);
+        if (dottalk::expr::user_call_suspended()) return;   // the executor resumes this line
+    }
+    if (ok) { stack().set_return(std::move(v)); return; }
+    // No value to return: the call fails (F55). An ordinary evaluation failure
+    // is not recorded, as for VAR (F54).
+    if (err.empty()) err = "evaluation failed";
+    Frame& f = stack().top();
+    f.failed = true;
+    f.failure = err;
 }
 } // namespace dottalk::dotscript

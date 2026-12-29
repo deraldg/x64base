@@ -605,6 +605,7 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
     registry().add("FUNCTION",     [](DbArea& A, std::istringstream& S){ cmd_FUNCTION(A,S);    });
     registry().add("ENDFUNC",      [](DbArea& A, std::istringstream& S){ cmd_ENDFUNC(A,S);     });
     registry().add("LOCAL",       [](DbArea& A, std::istringstream& S){ cmd_LOCAL(A,S); });
+    registry().add("RETURN",      [](DbArea& A, std::istringstream& S){ cmd_RETURN(A,S); });
 #if DOTTALK_COMPONENT_EXTERNAL
     registry().add("ZIP",          [](DbArea& A, std::istringstream& S){ cmd_ZIP(A,S);         });
 #endif

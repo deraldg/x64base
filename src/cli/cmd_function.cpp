@@ -132,3 +132,38 @@ void cmd_ENDFUNC(xbase::DbArea&, std::istringstream& in) {
 void cmd_LOCAL(xbase::DbArea&, std::istringstream& in) {
     dottalk::dotscript::command_local(rest_of(in));
 }
+
+// @dottalk.usage v1
+// owner: DOT|RETURN
+// command: RETURN
+// category: script
+// status: experimental
+// noargs: execute
+// effect: control-flow
+// mutates: none
+// usage-access: RETURN USAGE
+// summary:
+//   End the running function and give its caller a value.
+//
+// usage:
+//   RETURN [<expression>]
+//
+// examples:
+//   RETURN $N * 2
+//
+// notes:
+//   Origin: xBase. Allowed only inside a function; it never ends the script.
+//   RETURN with no expression returns NIL. An array is returned as the same array.
+//
+// risk:
+//   mutates_table_data: no
+//
+// related:
+//   FUNCTION
+//   ENDFUNC
+//   LOCAL
+//
+
+void cmd_RETURN(xbase::DbArea& area, std::istringstream& in) {
+    dottalk::dotscript::command_return(area, rest_of(in));
+}
