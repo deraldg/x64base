@@ -10,13 +10,13 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-
-const href = (table) => `/tables/${encodeURIComponent(table)}`;
+import { useShell } from './Shell.jsx';
 
 /** `onOpen` runs when a table is chosen. Enter in the box opens the first one listed. */
 export function TableList({ tables, onOpen }) {
   const [sought, setSought] = useState('');
-  const router = useRouter();
+  const { base } = useShell(), router = useRouter();
+  const href = (table) => `${base}/tables/${encodeURIComponent(table)}`;
   const words = sought.toLowerCase().split(/\s+/).filter(Boolean);
   const found = tables.filter((t) => words.every((w) => t.toLowerCase().includes(w)));
   const openFirst = (e) => {

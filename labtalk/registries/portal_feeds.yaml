@@ -211,15 +211,17 @@ feeds:
       - path: labtalk/registries/projects.yaml
         role: project_registry
         retention: tracked
-      - path: labtalk/registries/ai_portal_tasks.yaml
+      - path: coordination/DEV_QUEUE.csv
         role: task_registry
         retention: tracked
+    # The site stage of the full-stack run calls the site's own
+    # scripts/derive-dev-queue-authority.mjs; build_current_work_feed.py is retired.
     producer:
-      kind: generator
-      path: tools/fullstack_docs/build_current_work_feed.py
+      kind: governed_pipeline
+      path: tools/fullstack_docs/run_fullstack_docs.py
       retention: tracked
     outputs:
-      - uri: file:///D:/dev/x64base-site/public/artifacts/current-work-v1.json
+      - uri: file:///D:/dev/x64base-site/public/artifacts/dev-queue-v1.json
         role: website_json_projection
         retention: external
       - uri: file:///D:/dev/x64base-site/content/docs/labtalk/current-work.mdx

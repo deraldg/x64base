@@ -1,0 +1,5 @@
+* The IF on line 4 is never closed, with STOP_ON_ERROR on.
+STOP_ON_ERROR ERROR
+FORMULA "UB-STOP-REACHED"
+IF 1 = 1
+    FORMULA "UB-STOP-BODY"

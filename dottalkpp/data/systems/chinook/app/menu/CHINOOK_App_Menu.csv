@@ -1,0 +1,39 @@
+Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
+1,0,10,&File,,,,
+2,0,20,&Edit,,,,
+3,0,30,&View,,,,
+4,0,50,&Help,,,,
+11,1,10,&Open table...,Ctrl+O,file.open_table,,Open any table in the database
+12,1,20,-,,,,
+13,1,30,&Commit edits,Ctrl+S,row.commit,,Write the changes you made in this list
+14,1,40,&Roll back edits,,row.rollback,,Drop the changes you made in this list
+15,1,50,-,,,,
+16,1,60,E&xit,Alt+F4,file.exit,,Close the app
+21,2,10,&Copy row,Ctrl+C,edit.copy,,Copy the selected row to the clipboard
+22,2,20,-,,,,
+23,2,30,&Edit value...,,row.edit,,Change one value in the selected row (F2)
+24,2,40,&Add row...,Ctrl+N,row.add,,Add a row to this list
+25,2,50,&Delete row...,,row.delete,,Delete the selected row (Delete)
+33,3,30,&Larger text,Ctrl+=,view.text_larger,,Make the letters larger
+34,3,40,&Smaller text,Ctrl+-,view.text_smaller,,Make the letters smaller
+35,3,50,&Normal text size,Ctrl+0,view.text_normal,,Back to the computer's own size
+41,4,10,About this &menu,,help.menu,,Where this menu is kept and how to change it
+42,4,20,&About this app,,help.about,,What this app is and the version of the engine
+5,0,40,&Store,,,,
+51,5,10,&Music,Ctrl+1,open.screen,MUSIC,"Artists, their albums and the tracks"
+52,5,20,&Customers,Ctrl+2,open.screen,CUSTOMERS,"Customers, their invoices and what was on them"
+53,5,30,&Playlists,Ctrl+3,open.screen,PLAYLISTS,Playlists and what is on them
+54,5,40,&Employees,Ctrl+4,open.screen,STAFF,Who works here
+55,5,50,-,,,,
+56,5,60,&All tables,,,,
+61,56,10,&Albums,,open.table,Album,The whole table
+62,56,20,A&rtists,,open.table,Artist,The whole table
+63,56,30,&Customers,,open.table,Customer,The whole table
+64,56,40,&Employees,,open.table,Employee,The whole table
+65,56,50,&Genres,,open.table,Genre,The whole table
+66,56,60,&Invoices,,open.table,Invoice,The whole table
+67,56,70,Invoice &lines,,open.table,InvoiceLine,The whole table
+68,56,80,Me&dia types,,open.table,MediaType,The whole table
+69,56,90,&Playlists,,open.table,Playlist,The whole table
+70,56,100,Playlist trac&ks,,open.table,PlaylistTrack,The whole table
+71,56,110,&Tracks,,open.table,Track,The whole table

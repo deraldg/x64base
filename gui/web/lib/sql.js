@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: gui
 // layer: source
-// owns: a value from a row as a literal in a SELECT, and a clicked name as a word of its own
+// owns: the SELECT of a list, a value from a row as a literal in it, and a clicked name as a word of its own
 // project: project.x64base.gui
 // lane: AIF-201
 // owner: member.derald
@@ -18,5 +18,18 @@ export function literal(type, text) {
   return undefined;
 }
 
+/** The rows of a table, or of a view's SELECT, whose fields pass `where`. The server knows
+ *  no views, so a view that follows another list is put in the FROM; its own order stays. */
+export function rowsOf(table, view, where) {
+  if (view && !where) return view;
+  return `SELECT * FROM ${view ? `(${view}) v` : table}${where && ` WHERE ${where}`}`;
+}
+
 /** `name` with the spaces it needs to stay a word of its own between `before` and `after`. */
 export const asWord = (before, name, after) => `${/[^\s.(]$/.test(before) ? ' ' : ''}${name}${/^[\w'"]/.test(after) ? ' ' : ''}`;
+
+/** The query a link brings along, as in /sql#ask=SELECT%201, or ''. What follows the # stays in the browser. */
+export function askedBy(hash) {
+  if (!hash.startsWith('#ask=')) return '';
+  try { return decodeURIComponent(hash.slice(5)); } catch { return ''; }
+}

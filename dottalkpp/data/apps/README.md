@@ -10,7 +10,7 @@ its menu. The launcher reads the row, so starting an app is:
     .\house_app.run.ps1 students -Server 127.0.0.1:8766/students    through the SQL server
     .\house_app.run.ps1 students -Web   its menu, designed screens and tables in the browser, read-only (`gui/web/README.md`)
     .\house_app.run.ps1 students -AsPublic   the same with the rules for strangers, still on this computer only
-    dottalkpp/data/apps/start_house_app.sh students     the same on Linux (--check, --server)
+    dottalkpp/data/apps/start_house_app.sh students     the same on Linux (--check, --copy, --server)
 
 Both ways follow the same rules (`gui/uidef/uidef_rules.hpp`). What the server needs
 for the student app: `systems/student_app/README.md`.
@@ -18,7 +18,9 @@ for the student app: `systems/student_app/README.md`.
 One row has the boat company in it (`boats`): input forms that take an order, build a
 boat, send its invoice and take the payment, and reports. See "Input forms that do a
 step" below and `systems/oregon_rain_forest/app/README.md`. Another has the yogurt creamery
-(`creamery`), made with the same shared parts: `systems/long_tom_creamery/app/README.md`.
+(`creamery`), made with the same shared parts: `systems/long_tom_creamery/app/README.md`. `chinook` is the
+Chinook sample store by Luis Rocha (MIT): designed screens over the tables of
+`systems/chinook`, with nothing else of its own.
 
 | Column | Cascade | Student app | Students (FoxPro form) |
 | --- | --- | --- | --- |
@@ -29,6 +31,7 @@ step" below and `systems/oregon_rain_forest/app/README.md`. Another has the yogu
 | `Screens` | `CASCADE_App_Screens`: the rows its program was made from; the web page draws them | empty | `STUDENTS_Form`: its screen, drawn from that table |
 | `Menu` | `CASCADE_App_Menu` | `STUDENT_App_Menu` | the same |
 | `First_Action`, `First_Target` | `open.screen` SALES | `open.table` STUDENTS | empty: it starts on its form |
+| `Theme` | `GREENBAR`: its colors, see "Themes" | the same | the same |
 
 `Title`, `About`, `Keys`, `Indexes`, `Captions` and `Work` are the rest;
 `gui/uidef/uidef_app.hpp` says what every column means.
@@ -109,6 +112,57 @@ the owner wants it. Cascade's rows ship too, in
 `systems/cascade_erp/app/screens/CASCADE_App_Screens`, for the web page. Both are made
 from `gui/uidef/author_cascade.py`, so change that and make the table again
 (`cascade_app_screens.dts` there says how); `-Check` says when the two differ.
+Pseudo-SAP's are `systems/s4style_erp/app/screens/SAP_App_Screens`, from
+`gui/uidef/author_sap.py`, in the same way.
+
+## Themes
+
+`HOUSE_Themes` is a table with one row for each color theme (owner "go" 2026-12-29 PT). An
+app's row names one in `Theme`, the way a part of a screen names a font by its `FONT` row, so
+a theme is written once and any app can use it. Four ship:
+
+| `Theme_ID` | It looks like |
+| --- | --- |
+| `GREENBAR` | old green-bar printer paper: pale bands three rows wide, a highlighted row |
+| `FOXPRO` | FoxPro for DOS: blue and gray; dark is the blue screen |
+| `DBASE` | dBASE IV: cyan and blue |
+| `CLIPPER` | a one-color amber screen |
+
+The last three names come from `src/palette/foxtalk_palette.cpp`, which had names and no
+colors. The colors are ours, in the manner of those programs; none is copied from them.
+
+| Column | What it says |
+| --- | --- |
+| `Theme_ID`, `Title`, `About` | its name in an app's row, its name for people, and a line about it |
+| `Stripe_Rows` | how many rows wide a stripe in a list is: 1, 2 or 3; 0 for no stripes |
+| `Paper`, `Header`, `Background` | what is under a list, the strip with the menu, and everything around |
+| `Stripe`, `Selected`, `Grid_Line` | in a list: the stripes, the selected row, the lines when they are on |
+| `Tab`, `Border`, `Button` | the open tab, the edges of things, and buttons and links |
+| `Text`, `Soft_Text`, `Selected_Text`, `Button_Text` | the words, the quieter words, and the words on those two |
+
+Every color is two columns, `_Light` and `_Dark`, each `#` and six digits, such as `#1d5c3a`.
+Which of the two shows is the reader's choice, not the theme's.
+
+The web page and the desktop apps `house_app`, `cascade_app` and `sap_app` read their colors
+here. In a desktop app, light or dark follows the desktop, and the system still draws the title
+bar, the menu bar, the headings of a list, the tabs and the selected row (which is also bold), so
+`Header`, `Tab`, `Selected`, `Border` and `Grid_Line` show on the web page only. A desktop app
+uses a theme only when every color in it is right; else it keeps the system's colors and its log
+says why. It uses none when Windows is set to high contrast. The Workbench has no theme.
+
+A person can pick another look. In a desktop app **View, Colors** has the themes, "No theme",
+System default, Light, Dark, Grid lines, and Row selector (the holes beside a list, one for each row: left,
+right, both or none; without a choice, as the grid's `RowSelector` says, else left); the choice holds for every house app that person
+starts, and is kept with their text size (`docs/contracts/X64BASE_UI_TEXT_SETTINGS_V1.md`). The
+program adds that menu itself, so it is in no menu table. On the web page the same choices are at
+the top, and the browser keeps them.
+
+To give an app another theme for everybody, change `Theme` in `HOUSE_Apps.csv`, build that table again
+(`DOTSCRIPT apps/house_apps.dts` from the data root) and start the app or the page again. To add or change
+a theme, do the same with `HOUSE_Themes.csv` and `apps/house_themes.dts`. An app's data copy
+keeps the themes it has, like its menu: to try a color, change the copy with `REPLACE` and
+reload the page or start the app again; to get the shipped ones, delete `HOUSE_Themes.dbf` from the copy's `dbf`
+folder and start the app or the page. `-Check` says when an app names a theme that is not there.
 
 ## Input forms that do a step
 

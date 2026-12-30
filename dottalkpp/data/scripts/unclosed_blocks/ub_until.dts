@@ -1,0 +1,4 @@
+* The UNTIL on line 3 is never closed.
+VAR ub_n = $ub_n + 1
+UNTIL ID > 2
+    VAR ub_n = $ub_n + 10

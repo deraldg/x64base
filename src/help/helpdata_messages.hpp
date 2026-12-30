@@ -1425,7 +1425,10 @@ enum class MessageId {
     ArrayIndexType,
     ArrayIndexRange,
     ArrayIntermediateType,
-    ArrayCycle
+    ArrayCycle,
+    // 2026-12-29, AIF-219 E15: a block left open at the end of a script. APPENDED.
+    ScriptUnclosedBlockWarning,
+    ScriptUnclosedBlockError
 };
 
 struct MessageDef {

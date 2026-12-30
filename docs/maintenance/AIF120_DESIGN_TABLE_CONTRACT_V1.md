@@ -160,7 +160,7 @@ first kinds in this vocabulary with a **runtime** provenance rather than a corpu
 
 | `KIND` | the region it names | `BINDING` | `PROPS` it honours |
 | --- | --- | --- | --- |
-| `grid` | the tabular projection -- `TUPLE GRID` | a **tuple spec** (10b): `alias.*`, `alias.field,...`, or `*` | `RowLimit`, `Order`, `Filter`, `ReadOnly`, `ColumnWidths` -- section 4c; `View` -- section 10d |
+| `grid` | the tabular projection -- `TUPLE GRID` | a **tuple spec** (10b): `alias.*`, `alias.field,...`, or `*` | `RowLimit`, `Order`, `Filter`, `ReadOnly`, `ColumnWidths`, `RowSelector` -- section 4c; `View` -- section 10d |
 | `tree` | the hierarchy and its join conditions -- `RELATION TREE` | a **bare alias**: the root | `Order` |
 | `detail` | one record as `label : value` -- `CURRENT ROOT RECORD` | a **tuple spec**, usually `alias.*` | `ReadOnly` |
 | `summary` | per-child counts over the closure -- `DESCENDANT SUMMARY` | a **bare alias**: the root | (none) |
@@ -240,6 +240,7 @@ So the `PROPS` in 4b are not decoration. Each names a method:
 | `PROPS` | the engine | rule |
 | --- | --- | --- |
 | `RowLimit` | `next_page(max_rows)` | a positive integer. The house's own browser clamps to **1..200**; a reader may clamp lower and must say so |
+| `RowSelector` | the target's own drawing, no engine call | `left`, `right`, `both` or `none` (owner 2026-12-29 PT: "the row selector is an uid object"). A strip at that side of the grid with one mark for each row; a click there selects the row. A property and not a KIND: it has no data, no place and no life without its grid, as Visual FoxPro's `RecordMark`. The theme colors it. Missing = the target's own choice; a person's choice wins over it. Honored by the wx and web targets; the others draw none |
 | `Order` | `set_order_physical()` / `set_order_cnx()` | **R73**: a closed set of TWO, `physical` and `ordered`. `inx` and `cnx` are accepted as deprecated spellings of `ordered` and reported; anything else is refused |
 | `Filter` | `set_filter_for(expr)` | BETA-6.2: a `FOR` filter evaluates **on tuple values only**, never on a work area's fields behind the tuple |
 | `ColumnWidths` | -- | design evidence, ordinal-aligned with the spec. Advisory under R16, exactly as `ORIGIN_WIDTH` is |

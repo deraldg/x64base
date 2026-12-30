@@ -1,0 +1,6 @@
+* The IFs on lines 2 and 5 are never closed; the one on line 3 is.
+IF 1 = 1
+IF 1 = 1
+ENDIF
+IF 1 = 2
+    VAR ub_n = $ub_n + 100

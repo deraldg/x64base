@@ -1,0 +1,6 @@
+* Builds CHINOOK_App_Menu.dbf, the menu the Chinook app ships with, from the
+* two files beside it: the schema and the rows. Run from the data root:
+*   DOTSCRIPT systems/chinook/app/menu/chinook_app_menu.dts
+* The app reads its own copy (data/dbf), so start it once with -Reset, or copy
+* the table there, to see a rebuilt menu.
+DDL CREATE DBF X64 ../systems/chinook/app/menu/CHINOOK_App_Menu.dbf FROM ../systems/chinook/app/menu/CHINOOK_App_Menu.schema.json OVERWRITE SEED CSV ../systems/chinook/app/menu/CHINOOK_App_Menu.csv

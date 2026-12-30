@@ -1,0 +1,10 @@
+* Builds SAP_App_Screens.dbf and its .dtx, the pseudo-SAP app's designed screens
+* as rows, from the CSV beside it. The web page draws them (AIF-215).
+* Run from the data root after changing the CSV:
+*   DOTSCRIPT systems/s4style_erp/app/screens/sap_app_screens.dts
+* The desktop app's screens are compiled from the same document, so change
+* gui/uidef/author_sap.py and make the CSV again (from the repo root):
+*   python gui/uidef/author_sap.py SAPAPP
+*   python gui/uidef/uidef_csv.py SAPAPP.DBF dottalkpp/data/systems/s4style_erp/app/screens/SAP_App_Screens.csv
+* What a row means: dottalkpp/data/apps/README.md, "Designed screens".
+DDL CREATE DBF X64 ../systems/s4style_erp/app/screens/SAP_App_Screens.dbf FROM ../apps/UIDEF_Screen.schema.json OVERWRITE SEED CSV ../systems/s4style_erp/app/screens/SAP_App_Screens.csv

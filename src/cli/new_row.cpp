@@ -121,6 +121,7 @@ Rules Rules::load(xbase::DbArea& area)
     const int n = static_cast<int>(area.fields().size());
     for (int field1 = 1; field1 <= n; ++field1) {
         const auto c = dottalk::constraints::rules::constraint_for_field(area, field1);
+        if (area.isAutoIncField(field1)) continue;   // numbered by the file; no REQUIRED, no DEFAULT
         if (!c || (!c->required && !c->default_value)) continue;
         if (!numbered_known) {
             for (const auto& f : unique_reg::list_unique_fields(area)) numbered.insert(up_trim(f));
