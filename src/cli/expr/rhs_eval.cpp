@@ -28,6 +28,8 @@
 #include <cstdlib>
 #include <iomanip>
 #include <locale>
+#include <map>
+#include <memory>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -634,9 +636,17 @@ static bool round_exactly(const std::vector<ScalarValue>& args, ScalarValue& out
     return true;
 }
 
+// AIF-218 F35, F40: finished operands of one statement, by token position.
+struct JournalOperands {
+    std::string expr;
+    std::map<std::size_t, std::pair<std::size_t, ScalarValue>> done;
+};
+
 class ValueParser {
 public:
     ValueParser(xbase::DbArea* A, const std::vector<Tok>& t) : area_(A), toks_(t) {}
+    std::string user_error;      // AIF-218: why a user call gave no value
+    void use_journal(dottalk::expr::UserCallJournal* j, JournalOperands* o) { journal_ = j; operands_ = o; }
     bool parse_expr(ScalarValue& out) { return parse_or(out); }
     bool at_end() const { return peek().kind == Tok::End; }
     bool zero_divisor = false;   // stopped at x / 0 (AIF-117)
@@ -644,6 +654,43 @@ private:
     xbase::DbArea* area_;
     const std::vector<Tok>& toks_;
     std::size_t pos_ = 0;
+    dottalk::expr::UserCallJournal* journal_ = nullptr;
+    JournalOperands* operands_ = nullptr;
+
+    // AIF-218 F39: the typed call, beside the DEFFN seam.
+    bool call_user(std::shared_ptr<const dottalk::expr::UserFnEntry> entry, std::size_t at,
+                   const std::vector<ScalarValue>& values, ScalarValue& out) {
+        std::vector<dottalk::array::Value> args;
+        args.reserve(values.size());
+        for (const auto& v : values) args.push_back(sv_to_avalue(v));
+        dottalk::array::Value result;
+        std::string error;
+        bool ok = false;
+        if (journal_) {
+            if (!journal_->delivered || journal_->at != at) {
+                journal_->suspended = true;
+                journal_->at = at;
+                journal_->pending = std::move(entry);
+                journal_->args = std::move(args);
+                user_error = "waiting for a call";
+                return false;
+            }
+            journal_->delivered = false;
+            ok = journal_->ok;
+            result = std::move(journal_->result);
+            error = std::move(journal_->error);
+        } else {
+            const auto& hooks = dottalk::expr::user_fn_hooks();
+            if (!hooks.call) return false;
+            std::string saved = std::move(g_fn_refusal);
+            g_fn_refusal.clear();
+            ok = hooks.call(*entry, std::move(args), area_, result, error);
+            g_fn_refusal = std::move(saved);
+        }
+        if (!ok) { user_error = error.empty() ? std::string("function evaluation failed") : error; return false; }
+        out = avalue_to_sv(result);
+        return true;
+    }
     const Tok& peek() const { return toks_[pos_]; }
     bool accept(Tok::Kind k) { if (peek().kind == k) { ++pos_; return true; } return false; }
     bool expect(Tok::Kind k) { return accept(k); }
@@ -841,8 +888,19 @@ private:
     // and `{…}[n]`. Out-of-range / non-integer / non-array subscripts fail the parse
     // (surfaced as an evaluation error); AIF-036 message-catalog routing is M1b-3.
     bool parse_postfix(ScalarValue& out) {
+        const std::size_t at = pos_;
+        const bool started_ident = peek().kind == Tok::Ident;
+        if (operands_) {
+            if (auto it = operands_->done.find(at); it != operands_->done.end()) {
+                pos_ = it->second.first;
+                out = it->second.second;
+                return true;
+            }
+        }
         if (!parse_primary(out)) return false;
+        bool had_subscript = false;
         while (accept(Tok::LBrack)) {
+            had_subscript = true;
             ScalarValue idx;
             if (!parse_expr(idx)) return false;
             if (!expect(Tok::RBrack)) return false;
@@ -854,10 +912,17 @@ private:
             if (!dottalk::array::get(out.arr, static_cast<std::int64_t>(d), elem, e)) return false;
             out = avalue_to_sv(elem);
         }
+        if (operands_ && (started_ident || had_subscript)) {
+            operands_->done[at] = {pos_, out};
+        }
         return true;
     }
 
     bool parse_primary(ScalarValue& out) {
+        return parse_primary_once(out);
+    }
+
+    bool parse_primary_once(ScalarValue& out) {
         const Tok& t = peek();
 
         if (t.kind == Tok::String) {
@@ -909,6 +974,7 @@ private:
 
         if (t.kind == Tok::Ident) {
             std::string ident=t.text;
+            const std::size_t call_at = pos_;
             ++pos_;
 
             if (accept(Tok::LParen)) {
@@ -964,6 +1030,11 @@ private:
 
                 const std::string fn = up(ident);
                 std::string result;
+
+                // AIF-218: a user function's name is never a built-in's (F30).
+                if (dottalk::expr::any_user_fn()) {
+                    if (auto user = dottalk::expr::find_user_fn(fn)) return call_user(std::move(user), call_at, values, out);
+                }
 
                 if (fn == "ROUND" && round_exactly(values, out)) return true;
 
@@ -1120,6 +1191,43 @@ static bool eval_scalar_expr(xbase::DbArea* A, const std::string& exprText, dott
     return true;
 }
 
+// AIF-218 F40: an expression that calls a user function is evaluated here,
+// once, and is never retried on another evaluator.
+static bool eval_user_expr(xbase::DbArea* A, const std::string& expr, const std::string& first_call,
+                           ScalarValue& out, std::string& err) {
+    using namespace dottalk::expr;
+    if (!user_calls_allowed()) {
+        err = refuse_user_call(first_call, "this expression");
+        return false;
+    }
+    bool stopped_early = false;
+    auto toks = lex_value_expr(expr, &stopped_early);
+    if (stopped_early) { err = "unrecognized character in expression"; return false; }
+    ValueParser p((A && A->isOpen()) ? A : nullptr, toks);
+    if (UserCallJournal* j = armed_user_call_journal()) {
+        if (!j->operands) {
+            auto o = std::make_shared<JournalOperands>();
+            o->expr = expr;
+            j->operands = o;
+        }
+        auto* o = static_cast<JournalOperands*>(j->operands.get());
+        if (o->expr == expr) p.use_journal(j, o);
+    }
+    try {
+        if (p.parse_expr(out) && p.at_end()) return true;
+    } catch (const ArithmeticRefusal& ex) {
+        err = ex.what();
+        return false;
+    }
+    if (!p.user_error.empty()) err = p.user_error;
+    else if (p.zero_divisor) err = DivideByZero().what();
+    else {
+        err = looks_like_function_call(expr) ? "function evaluation failed" : "scalar evaluation failed";
+        if (!g_fn_refusal.empty()) err += ": " + g_fn_refusal;
+    }
+    return false;
+}
+
 } // namespace
 
 namespace dottalk::expr {
@@ -1140,6 +1248,19 @@ static EvalValue eval_rhs_or_throw(xbase::DbArea* areaOrNull,
         ev.kind = EvalValue::K_String;
         ev.text = strip_outer_quotes(expr);
         return ev;
+    }
+
+    if (any_user_fn()) {
+        if (const std::string call = user_call_in(expr); !call.empty()) {
+            ScalarValue v;
+            std::string err;
+            if (eval_user_expr(areaOrNull, expr, call, v, err)) return scalar_to_eval(v);
+            if (errOut) *errOut = err;
+            EvalValue ev;
+            ev.refused = true;   // F55: no substitute value
+            ev.text = err;
+            return ev;
+        }
     }
 
     const bool function_syntax = looks_like_function_call(expr);
@@ -1217,6 +1338,19 @@ bool eval_rhs_avalue(xbase::DbArea* areaOrNull,
     if (is_single_quoted_literal(expr)) {
         out = dottalk::array::Value{strip_outer_quotes(expr)};
         return true;
+    }
+    if (any_user_fn()) {
+        if (const std::string call = user_call_in(expr); !call.empty()) {
+            g_fn_refusal.clear();
+            ScalarValue v;
+            std::string err;
+            if (!eval_user_expr(areaOrNull, expr, call, v, err)) {
+                if (errOut) *errOut = err;
+                return false;
+            }
+            out = sv_to_avalue(v);
+            return true;
+        }
     }
     // Field-aware only when the area is actually open (mirrors eval_rhs).
     xbase::DbArea* area = (areaOrNull && areaOrNull->isOpen()) ? areaOrNull : nullptr;

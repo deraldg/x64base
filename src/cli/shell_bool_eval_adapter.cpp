@@ -143,6 +143,11 @@ bool shell_eval_bool_expr(xbase::DbArea& area,
     // injected AST evaluator and the WHERE engine. Field-only / `$`-containment predicates
     // never match the bridge, so their behavior is unchanged; a DotScript predicate the
     // house evaluator cannot handle falls through to the normal path -- no regression.
+    if (const std::string call = dottalk::expr::user_call_in(expr); !call.empty()) {   // AIF-218 FQ3
+        const std::string why = dottalk::expr::refuse_user_call(call, "a WHILE or UNTIL condition");
+        if (err) *err = why;
+        return false;
+    }
     if (dottalk::dotscript::try_eval_dotscript_predicate(area, expr, *result)) {
         if (err) err->clear();
         return true;

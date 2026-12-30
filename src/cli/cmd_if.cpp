@@ -63,6 +63,8 @@
 #include "cli/cli_comment.hpp"
 #include "shell.hpp"
 #include "shell_control_utils.hpp"
+#include "cli/expr/fn_custom.hpp"   // AIF-218
+#include "cli/expr/dotscript_predicate_bridge.hpp"
 
 #include <iostream>
 #include <sstream>
@@ -138,7 +140,17 @@ void cmd_IF(xbase::DbArea& area, std::istringstream& in)
 
     bool cond = false;
     std::string err;
-    const bool ok = shell_eval_bool_expr(area, expr, &cond, &err);
+    bool ok = false;
+    if (!dottalk::expr::user_call_in(expr).empty()) {
+        // AIF-218 F40, F41: the typed path, once, with or without a $name.
+        dottalk::expr::UserCallScope user_calls(true);
+        dottalk::array::Value v;
+        ok = dottalk::expr::eval_rhs_avalue(&area, expr, v, &err);
+        if (dottalk::expr::user_call_suspended()) return;   // the executor resumes this line
+        if (ok) cond = dottalk::dotscript::avalue_truthy(v);
+    } else {
+        ok = shell_eval_bool_expr(area, expr, &cond, &err);
+    }
     if (!ok) {
         std::cout << "IF error: "
                   << (err.empty() ? "invalid boolean expression" : err) << "\n";

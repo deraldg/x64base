@@ -113,6 +113,7 @@
 //
 
 #include "loop_state.hpp"
+#include "cli/dotscript_functions.hpp"   // AIF-218
 #include "cmd_loop.hpp"
 
 #include <algorithm>
@@ -426,6 +427,7 @@ void cmd_ENDLOOP(xbase::DbArea& A, std::istringstream& S)
 
     if (g_loop_exec) {
         for (; iters_executed < iters_requested && !stopped_on_error; ++iters_executed) {
+            dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::Block);
             for (const std::string& raw : st.lines) {
                 std::string t = trim_ascii(raw);
                 if (t.empty()) continue;

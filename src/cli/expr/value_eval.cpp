@@ -1193,6 +1193,13 @@ static bool condition_verdict(const Expr* prog, const RecordView& rv, bool& out,
 }
 
 bool eval_bool(xbase::DbArea& A, const std::string& exprText, bool& out, std::string* errOut, bool* refused) {
+    if (const std::string call = user_call_in(exprText); !call.empty()) {   // AIF-218 FQ3
+        const std::string why = refuse_user_call(call, "a condition here");
+        out = false;
+        if (errOut) *errOut = why;
+        if (refused) *refused = true;
+        return false;
+    }
     // R5 (2026-12-19 PT): the text preprocessing below expands calls such as
     // EMPTY(S) with the row's values, where a stored NULL reads as its blank.
     // A row that holds a NULL is decided from the text as written when the

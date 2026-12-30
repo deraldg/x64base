@@ -63,6 +63,7 @@
 //
 
 #include <iostream>
+#include "cli/dotscript_functions.hpp"   // AIF-218
 #include <sstream>
 #include <string>
 #include <vector>
@@ -249,6 +250,7 @@ void cmd_ENDUNTIL(xbase::DbArea& A, std::istringstream& S)
     bool stopped_on_error = false;
 
     while (true) {
+        if (dottalk::dotscript::refuse_condition(st.cond, "an UNTIL condition")) break;   // AIF-218 FQ3
         if (g_eval(A, st.cond)) break;  // stop when condition becomes true
 
         ++iters;
@@ -256,6 +258,7 @@ void cmd_ENDUNTIL(xbase::DbArea& A, std::istringstream& S)
         if (!body.empty()) {
             auto* exec = loop_get_executor();
             if (exec) {
+                dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::Block);
                 for (const auto& line : body) {
                     (*exec)(A, line);
 

@@ -3,14 +3,14 @@
     status      : owner-approved pending peer review. Normative design (build
                   plan M1). The owner ruled FQ1-FQ7 as recommended and accepted
                   the two spec-decided items on 2026-12-29 (sec. 11, sec. 12).
-                  This document changes no engine source and claims no runtime
-                  behavior. Every feature it defines is PLANNED.
+                  M2 (core frames) is built in source and waits for the
+                  maintainer's run (sec. 17). M3 and later are PLANNED.
     lane        : AIF-218 (dotscript-functions-procedures), pointing at AIF-109
     project     : project.x64base.dotscript, DotScript 1.0 release program
     owner       : member.derald
     author      : member.ai.grok.xai
     date        : 2026-12-29 PT
-    version     : v0.2 (owner-approved pending peer review)
+    version     : v0.3 (owner-approved pending peer review; M2 progress added)
     measured at : development b5e3914b87a1b6ae0a0a3964ededb3b9d311f6ee
 
 ## 0. Authority and how to read this
@@ -717,9 +717,50 @@ Expected once built: 105, 120, then the two functions listed.
 | Provenance section follows s3 | Sec. 2 |
 | Owner has seen the two spec-decided items | Met: the owner accepted both on 2026-12-29 (sec. 11), and ruled FQ1-FQ7 as recommended (sec. 12) |
 
+## 17. M2 progress
+
+Added in v0.3. The source for build plan M2 (E3) is written on branch
+`grok/aif-218-m2-core-frames`, from development `1a629fb27`. The M2 exit
+gate is not met until the maintainer builds it on the primary toolchain and
+runs the hand script there (G1, G4). No rule above is changed.
+
+- **Where.** Frames: `include/cli/dotscript_frames.hpp`,
+  `src/cli/dotscript_frames.cpp`. Capture and execution:
+  `src/cli/dotscript_functions.cpp`. Commands: `src/cli/cmd_function.cpp`.
+  Typed registry entries: `include/cli/expr/fn_custom.hpp`.
+- **F21.** `assign` in `src/xexpr/var_store.cpp` now creates an unbound name
+  in the global frame.
+- **F35.** Calls run on an explicit stack. When a `?`, CALC, VAR, IF, RETURN
+  or call statement in a body reaches a user call, the evaluator stops, the
+  executor runs the callee, and the statement resumes with the result.
+  Operands already evaluated are kept, so each runs once (F14, F40). A call
+  made from a subscript that a body runs still nests on the C++ stack; the
+  subscript limit bounds that until M4, which must revisit it.
+- **F40.** An expression that holds a user call is evaluated only on the
+  typed path. Syntax that only the fallback evaluator reads, such as a
+  qualified field name, therefore fails there.
+- **F55.** A RETURN whose expression fails ends the call without a value. An
+  ordinary evaluation failure is passed to the caller and is not recorded,
+  as for VAR (F54).
+- **RETURN in a subscript** run from a body ends the frame that ran it, and
+  the rest of that subscript is skipped. The spec did not cover this case;
+  it is shown for review.
+- **Sec. 9.** User calls are refused by default. Only the allowed statements
+  open them. WHILE and UNTIL refuse a user call in their condition before
+  the body runs.
+- **Proof.** `dottalkpp/data/scripts/dotscript/functions_m2_hand_check.dts`
+  is the hand script. `src/tests/test_dotscript_functions_cli.py` grades it
+  and the refusals under `--script` and DOTSCRIPT, and
+  `src/tests/test_dotscript_frames.cpp` checks the call stack. No regression
+  spec is promoted (M3).
+- **Not in M2.** E7 (M4), E8 (M6), E4a (M5) and every v2 item. Legacy DEFFN
+  and DEFCMD are unchanged, except that DEFFN refuses a name a FUNCTION
+  holds (F50).
+
 ## Change log
 
 | Date | Version | Change |
 | --- | --- | --- |
 | 2026-12-29 | v0.1 | First draft by member.ai.grok.xai: M0 findings at b5e3914b87 and the M1 spec. Review-needed. |
 | 2026-12-29 | v0.2 | Owner scope ruling, "a but scope in and allow room for all in v2": E3, E7 and E8 approved for build after M1; added Room for v2. Owner answered "a" on FQ1-FQ7 (all recommended) and accepted both spec-decided items; sec. 12 is now Owner rulings. Status: owner-approved pending peer review. |
+| 2026-12-29 | v0.3 | M2 core frames built in source, waiting for the maintainer's run. Added sec. 17. No rule changed. |

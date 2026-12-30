@@ -732,6 +732,11 @@ if (BUILD_TESTING AND TARGET dottalkpp)
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_savepoint_cli.py"
               "$<TARGET_FILE:dottalkpp>")
     set_tests_properties(dottalkpp_savepoint_test PROPERTIES TIMEOUT 180)
+    # AIF-218 M2: DotScript functions through --script and DOTSCRIPT.
+    add_test(NAME dottalkpp_functions_test
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dotscript_functions_cli.py"
+              "$<TARGET_FILE:dottalkpp>")
+    set_tests_properties(dottalkpp_functions_test PROPERTIES TIMEOUT 180)
     # AUTOINC plan, step A2: a VFP field the table numbers, checked in the file's bytes.
     add_test(NAME dottalkpp_vfp_autoinc_test
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_vfp_autoinc_cli.py"
@@ -844,6 +849,14 @@ if (BUILD_TESTING)
   target_include_directories(dottalkpp_text_round_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
   target_compile_features(dottalkpp_text_round_test PRIVATE cxx_std_17)
   add_test(NAME dottalkpp_text_round_test COMMAND dottalkpp_text_round_test)
+  # AIF-218 M2: the DotScript call stack on its own.
+  add_executable(dottalkpp_frames_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dotscript_frames.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/dotscript_frames.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xexpr/var_store.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xexpr/array_value.cpp)
+  target_include_directories(dottalkpp_frames_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  add_test(NAME dottalkpp_frames_test COMMAND dottalkpp_frames_test)
   # AIF-201 D4 (DQ-0012): every expression function declares its argument and
   # result types, and each builtin's answers fit what it declares.
   add_executable(dottalkpp_function_signature_test

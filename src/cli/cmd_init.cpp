@@ -51,6 +51,7 @@
 //
 
 #include <exception>
+#include "cli/dotscript_functions.hpp"   // AIF-218
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -261,8 +262,10 @@ static void run_init_script(xbase::DbArea& current, const fs::path& ini_path, co
     std::string line;
     std::size_t line_no = 0;
 
+    dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::NoCapture, ini_path.string());
     while (read_script_command(in, line)) {
         ++line_no;
+        functions.at_line(line_no);
 
         if (line.empty()) {
             continue;

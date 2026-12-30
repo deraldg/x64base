@@ -101,6 +101,8 @@ struct Walker {
 #ifndef SQLSEL_CORE_ONLY   // the core build has no DEFFN registry (as in eval.cpp)
         if (!sig && find_custom_fn(name))
             throw Refused("function " + name + "() was made with DEFFN, which declares no result type");
+        if (!sig && any_user_fn() && find_user_fn(name))   // AIF-218 FQ3
+            throw Refused(refuse_user_call(name, "this expression"));
 #endif
         if (!function_is_callable(name))
             throw Refused(sig ? "function " + name + "() is documented but no expression can run it yet"

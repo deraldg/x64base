@@ -64,6 +64,7 @@
 //
 
 #include <iostream>
+#include "cli/dotscript_functions.hpp"   // AIF-218
 #include <sstream>
 #include <string>
 #include <vector>
@@ -250,12 +251,14 @@ void cmd_ENDWHILE(xbase::DbArea& A, std::istringstream& S)
     const std::uint64_t gen0 = xbase::error::error_generation();
     bool stopped_on_error = false;
 
-    while (g_eval(A, st.cond)) {
+    while (!dottalk::dotscript::refuse_condition(st.cond, "a WHILE condition") &&   // AIF-218 FQ3
+           g_eval(A, st.cond)) {
         ++iters;
 
         if (!body.empty()) {
             auto* exec = loop_get_executor();
             if (exec) {
+                dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::Block);
                 for (const auto& line : body) {
                     (*exec)(A, line);
 

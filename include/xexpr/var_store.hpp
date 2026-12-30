@@ -24,8 +24,9 @@
 //   * Scope is a stack of frames. Frame 0 is the PUBLIC/global frame and always
 //     exists; entering a routine pushes a frame, leaving pops it (frame 0 is never
 //     popped). PUBLIC variables live in frame 0 regardless of where declared; LOCAL
-//     and implicit variables live in the current (top) frame. Lookup searches from
-//     the innermost frame outward, so a LOCAL shadows a PUBLIC of the same name.
+//     variables live in the current (top) frame. Lookup searches from the innermost
+//     frame outward, so a LOCAL shadows a PUBLIC of the same name. An assignment to
+//     a name bound nowhere creates a PUBLIC variable (AIF-218, functions spec F21).
 //
 // PRIVATE dynamic-scope hiding and STATIC persistence are deliberately deferred; the
 // model above is the honest, provable first cut (PLANNED → PARTIAL only on proof).
@@ -65,12 +66,16 @@ public:
     void declare(const std::string& name, VarScope scope, Value initial);
 
     // Implicit assignment (STORE / `=`): update the nearest existing binding, or
-    // create the variable in the current (top) frame if it does not exist.
+    // create the variable in the global frame (frame 0) if it does not exist.
+    // A local exists only by explicit declaration (AIF-218, F18 and F21).
     void assign(const std::string& name, Value v);
 
     // Lookup the nearest binding. Returns false if the name is not bound.
     bool get(const std::string& name, Value& out) const;
     bool exists(const std::string& name) const;
+
+    // True if the current (top) frame itself holds `name` (AIF-218, F19).
+    bool in_current_scope(const std::string& name) const;
 
     // Remove the nearest binding of `name`. Returns true if something was removed.
     bool release(const std::string& name);

@@ -82,6 +82,7 @@
 //
 
 #include "cmd_scan.hpp"
+#include "cli/dotscript_functions.hpp"   // AIF-218
 
 #include "cli/scan_selector.hpp"   // DQ-0208: the shared row test
 #include <algorithm>
@@ -402,6 +403,7 @@ static bool exec_lines(DbArea& A,
                        const std::vector<std::string>& lines,
                        std::uint64_t gen_before) {
     auto* exec = loop_get_executor();
+    dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::Block);
 
     for (const auto& raw : lines) {
         const std::string trimmed = textio::trim(raw);
