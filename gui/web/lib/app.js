@@ -14,7 +14,7 @@ import { APPS, APP_HEADER } from './apps.js';
 import { CannotRead, hasSqlLogin, read as readFrom } from './connection.js';
 import { KEPT } from './kept.js';
 import { menuRows, planMenu } from './menu.js';
-import { LIMITS, PUBLIC } from './public.js';
+import { HOME, LIMITS, PUBLIC } from './public.js';
 import { listOf, readScreens, screenRows, sheetOf } from './screens.js';
 import { nativeText, shownText } from './shown.js';
 import { literal, rowsOf } from './sql.js';
@@ -89,7 +89,7 @@ export const loadApp = cache(async () => {
   const app = {
     title: mine.title, about: mine.about, base: mine.base, show: mine.show, firstTable: '',
     apps: APPS.length > 1 ? APPS.map((a) => ({ title: a.title, base: a.base, show: a.show })) : [],
-    menuTable, bar: [], problems: [], screenTable, screenProblems: [], first: '', tables: [], server: '', sql: hasSqlLogin(), public: !!PUBLIC,
+    menuTable, bar: [], problems: [], screenTable, screenProblems: [], first: '', tables: [], server: '', sql: hasSqlLogin(), public: !!PUBLIC, home: HOME,
     themeTable: mine.themes, theme: plainTheme(),
   };
   const found = await answer(async () => {

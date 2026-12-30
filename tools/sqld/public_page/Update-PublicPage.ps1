@@ -6,7 +6,7 @@
 # lane: AIF-215
 # owner: member.derald
 # status: experimental
-# entry: pwsh -NoProfile -File Update-PublicPage.ps1 [-Bundle <x64base-public-page-*.tar.gz>] [-Name try.x64base.ai] [-Key <ssh key>] [-Check]
+# entry: pwsh -NoProfile -File Update-PublicPage.ps1 [-Bundle <x64base-public-page-*.tar.gz>] [-Name try.x64base.ai] [-HomeName x64base.ai] [-Key <ssh key>] [-Check]
 # invoked_by: manual, by whoever holds the server's key
 #
 # It copies the bundle bundle.sh made to the server and runs the setup.sh inside it. The
@@ -16,12 +16,25 @@
 param(
     [string]$Bundle = '',
     [string]$Name = 'try.x64base.ai',
+    [string]$HomeName = 'x64base.ai',   # '' for none
     [string]$Key = (Join-Path $HOME '.ssh' 'x64base_server'),
     [switch]$Check
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false   # exit codes are looked at below
 if ($Name -notmatch '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$') { throw "-Name must be the page's name, such as try.x64base.ai" }
+if ($HomeName -and $HomeName -notmatch '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$') { throw "-HomeName must be the home page's name, such as x64base.ai" }
+
+# The home page goes on only when its names lead to the page's own server: before that, no
+# certificate can be made, and the page would link to somebody else's.
+function Get-Address([string]$Of) { try { @([System.Net.Dns]::GetHostAddresses($Of) | ForEach-Object { $_.ToString() } | Sort-Object) -join ' ' } catch { '' } }
+$withHome = $false
+if ($HomeName) {
+    $here = Get-Address $Name
+    $away = @($HomeName, "www.$HomeName" | Where-Object { -not $here -or (Get-Address $_) -ne $here })
+    $withHome = $away.Count -eq 0
+    if (-not $withHome) { Write-Host "No home page this time: $($away -join ' and ') must point at $here first. Everything else goes on." }
+}
 
 # What a visitor gets. $true when the page, a query through it and the companies' screens work.
 function Test-Page {
@@ -40,7 +53,13 @@ function Test-Page {
             Write-Host ("The screens of {0}: {1}" -f $company, $(if ($there) { 'yes' } else { "no ($($show.StatusCode))" }))
             $shows = $shows -and $there
         }
-        return $look -and $shows -and [bool]$asked.rows
+        $front = $true
+        if ($withHome) {
+            $first = Invoke-WebRequest "https://$HomeName/" -TimeoutSec 20 -SkipHttpErrorCheck
+            $front = $first.StatusCode -eq 200 -and $first.Content -match "href=`"$origin/sql`""
+            Write-Host ("The home page, https://{0}: {1}" -f $HomeName, $(if ($front) { 'yes' } else { "no ($($first.StatusCode))" }))
+        }
+        return $front -and $look -and $shows -and [bool]$asked.rows
     } catch { Write-Host "The page does not answer yet: $($_.Exception.Message)"; return $false }
 }
 if ($Check) { if (Test-Page) { exit 0 } else { exit 1 } }
@@ -61,12 +80,12 @@ Write-Host "Server: $Name"
 if ($LASTEXITCODE -ne 0) { throw 'The server did not let this computer in. Nothing was changed.' }
 & scp -i $Key $Bundle "root@${Name}:$dir/page.tar.gz"
 if ($LASTEXITCODE -ne 0) { throw 'The bundle was not copied. The page was not changed.' }
-& ssh -i $Key "root@$Name" "cd $dir && echo '$sum  page.tar.gz' | sha256sum -c && tar xzf page.tar.gz && cd x64base-public-page && ./setup.sh $Name"
+& ssh -i $Key "root@$Name" "cd $dir && echo '$sum  page.tar.gz' | sha256sum -c && tar xzf page.tar.gz && cd x64base-public-page && ./setup.sh $Name$(if ($withHome) { " $HomeName" })"
 if ($LASTEXITCODE -ne 0) { throw 'setup.sh stopped; the reason is above. The programs from before are on the server in /opt/x64base.old.' }
 & ssh -i $Key "root@$Name" "rm -rf $dir"
 
 for ($try = 1; $try -le 10; ++$try) {
-    if (Test-Page) { Write-Host "DONE. Open https://$Name"; exit 0 }
+    if (Test-Page) { Write-Host "DONE. Open https://$(if ($withHome) { $HomeName } else { $Name })"; exit 0 }
     Start-Sleep -Seconds 3
 }
 Write-Host 'The new version is installed, but the page did not pass the look above. Send this text to Claude.'

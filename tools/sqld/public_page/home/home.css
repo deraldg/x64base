@@ -1,0 +1,80 @@
+/* @dottalk.file v1
+ * subsystem: sqld
+ * layer: gui
+ * owns: how the home page looks: wide pictures of two companies, and a sheet of green-bar paper
+ * project: project.x64base.gui
+ * lane: AIF-215
+ * owner: member.derald
+ * status: experimental
+ *
+ * home.mjs puts the colors in front of this: --paper, --stripe and the others are the
+ * columns of one row of HOUSE_Themes. Nothing here names a color of its own.
+ */
+@font-face { font-family: "National Park"; src: url(national-park-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "National Park"; src: url(national-park-latin-600-normal.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "National Park"; src: url(national-park-latin-800-normal.woff2) format("woff2"); font-weight: 800; font-display: swap; }
+:root { color-scheme: light dark; --edge: max(1.25rem, calc((100vw - 72rem) / 2)); }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--text); font: 1.125rem/1.55 "National Park", system-ui, sans-serif; }
+h1, h2, h3 { margin: 0; font-weight: 800; line-height: 1.1; text-wrap: balance; }
+h1 { font-size: clamp(2.4rem, 6vw, 4rem); letter-spacing: -0.015em; }
+h2 { font-size: clamp(1.7rem, 3.6vw, 2.5rem); }
+h3 { font-size: 1.5rem; }
+p { max-width: 62ch; margin: 0.8rem 0 0; }
+a { color: var(--button); text-underline-offset: 0.18em; }
+:focus-visible { outline: 3px solid var(--button); outline-offset: 3px; }
+img { display: block; width: 100%; height: auto; }
+
+header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 2rem; padding: 1rem var(--edge); }
+header strong { font-weight: 800; font-size: 1.25rem; }
+nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+nav a { padding: 0.15rem 0; text-decoration: none; font-weight: 600; }
+nav a:hover { text-decoration: underline; }
+section { padding: 0 var(--edge); margin-top: 5rem; scroll-margin-top: 1.5rem; }
+#hello { margin-top: clamp(1rem, 3vw, 2rem); }
+#hello p { font-size: 1.3rem; line-height: 1.45; }
+#hello .alpha { font-size: 1.125rem; color: var(--soft-text); }
+#hello .go { font-size: 1.125rem; }
+#watch { margin-top: 3rem; }
+
+article { margin: 1.5rem calc(-1 * var(--edge)) 0; }   /* the pictures go from edge to edge */
+article > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 0 3rem; padding: 1.25rem var(--edge) 0; }
+article > div > p { margin: 0; }
+.go { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.75rem; max-width: none; margin-top: 1rem !important; }
+.button { padding: 0.55rem 1.2rem; border-radius: 6px; background: var(--button); color: var(--button-text); font-weight: 600; text-decoration: none; }
+.button:hover { text-decoration: underline; }
+.picture { display: block; overflow: hidden; background: var(--background); }
+.picture img { height: clamp(15rem, 34vw, 34rem); object-fit: cover; object-position: 30% 60%; }
+.creamery .picture { background: var(--creamery); }
+.creamery .picture img { max-width: 100rem; margin: 0 auto; height: auto; min-height: 15rem; object-position: 62% 100%; }
+.creamery { margin-top: 3.5rem; }
+
+/* green-bar paper: a stripe for every other row, and the holes the printer pulled it by */
+.paper { position: relative; margin-top: 1.75rem; padding: 0 2.5rem; border: 1px solid var(--border); background: var(--paper); }
+.paper::before, .paper::after { content: ""; position: absolute; top: 0; bottom: 0; width: 2.5rem; background: radial-gradient(circle at center, var(--background) 0 0.42rem, var(--border) 0.44rem 0.5rem, transparent 0.53rem) center top / 2.5rem 2rem repeat-y; }
+.paper::before { left: 0; border-right: 1px dotted var(--border); }
+.paper::after { right: 0; border-left: 1px dotted var(--border); }
+.paper ul { margin: 0; padding: 0; list-style: none; }
+.paper li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto; gap: 0.5rem 2rem; align-items: center; padding: 1.1rem 1.25rem; }
+.paper li:nth-child(odd) { background: var(--stripe); }
+.paper h3 { font-size: 1.25rem; }
+.paper p { margin: 0.25rem 0 0; font-size: 1rem; line-height: 1.45; }
+.paper h3 + p { color: var(--soft-text); }
+.paper pre { margin: 0; overflow-x: auto; font: 0.85rem/1.5 Consolas, ui-monospace, Menlo, monospace; }
+.links { display: flex; gap: 1.25rem; font-weight: 600; white-space: nowrap; }
+.paper .links { margin: 0; font-size: 1.05rem; }
+
+footer { margin-top: 5rem; padding: 2rem var(--edge) 3rem; background: var(--background); font-size: 1rem; }
+footer p { max-width: 75ch; }
+footer p:first-child { margin-top: 0; }
+
+@media (max-width: 52rem) {
+  section { margin-top: 3.5rem; }
+  #watch { margin-top: 2.5rem; }
+  article > div { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+  .paper { padding: 0 1.6rem; margin-inline: -0.75rem; }
+  .paper::before, .paper::after { width: 1.6rem; background-size: 1.6rem 1.8rem; }
+  .paper li { grid-template-columns: minmax(0, 1fr); padding: 1rem 0.9rem; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

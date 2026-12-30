@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "public_page.home.pictures",
+  "what": "Pictures of the two companies' moving screens, for the home page",
+  "taken": "2026-12-30",
+  "taken_from": [
+    "https://try.x64base.ai/show/boats/screens/",
+    "https://try.x64base.ai/show/creamery/screens/"
+  ],
+  "how": "Chromium at 1280 x 800, scale 1.25, on the day each company's screens open with; the panel of orders of the boats is hidden; then cropped",
+  "drawn_by": "Claude (the screens and their models)",
+  "creamery_paper": "#eef1f8",
+  "review_status": "review-needed",
+  "pictures": {
+    "boats.jpg": "71b6007ddce4f17c71e4cc43acafb5ec3a017f2bce3f90970d7bd271bd7b0b4d",
+    "creamery.png": "ca51938c8c609302ee0e01bbc1103f8b74bd809696f29b829f4ee87821229ced"
+  }
+}

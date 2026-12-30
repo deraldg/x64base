@@ -7,14 +7,16 @@
 # lane: AIF-215
 # owner: member.derald
 # status: experimental
-# entry: sudo ./setup.sh <the page's name, such as try.example.org>
+# entry: sudo ./setup.sh <the page's name, such as try.example.org> [<the home page's name, such as example.org>]
 # invoked_by: manual, on the server, in the folder bundle.sh's file unpacks to
 #
 # Only for a computer that does nothing else, with Ubuntu 24.04. Run it again with a
 # newer bundle to update: the login stays, the programs, page and tables are replaced.
 set -euo pipefail
 name="${1:-}"
+home="${2:-}"   # its www. name comes with it; both must point at this computer
 [[ "$name" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]] || { echo "usage: sudo ./setup.sh try.example.org   (small letters, no https://)" >&2; exit 2; }
+[[ -z "$home" || ( "$home" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ && "$home" != "$name" ) ]] || { echo "The home page needs a name of its own, such as example.org: not $home" >&2; exit 2; }
 [[ $EUID -eq 0 ]] || { echo "Run it as root: sudo ./setup.sh $name" >&2; exit 1; }
 cd "$(dirname "$0")"
 . /etc/os-release
@@ -34,9 +36,10 @@ for u in x64sqld x64page; do id "$u" >/dev/null 2>&1 || useradd --system --no-cr
 systemctl stop x64base-warm x64base-page x64base-sqld 2>/dev/null || true
 rm -rf /opt/x64base.new
 mkdir -p /opt/x64base.new
-cp -r bin page show COMMIT /opt/x64base.new/
+cp -r bin page show home COMMIT /opt/x64base.new/
+sed -i "s/try\.example\.org/$name/g" /opt/x64base.new/home/index.html
 chown -R root:root /opt/x64base.new
-chmod -R u=rwX,go=rX /opt/x64base.new   # Caddy reads show/ itself
+chmod -R u=rwX,go=rX /opt/x64base.new   # Caddy reads show/ and home/ itself
 rm -rf /opt/x64base.old
 [[ ! -d /opt/x64base ]] || mv /opt/x64base /opt/x64base.old
 mv /opt/x64base.new /opt/x64base
@@ -61,8 +64,9 @@ chmod 640 /etc/x64base-page/token
 
 install -m 640 -g x64sqld sqld.json /etc/x64base/sqld.json
 install -m 640 -g x64page apps.json /etc/x64base-page/apps.json
-printf 'UIDEF_WEB_PUBLIC=https://%s\n' "$name" > /etc/x64base-page/env
+{ echo "UIDEF_WEB_PUBLIC=https://$name"; [[ -z "$home" ]] || echo "UIDEF_WEB_HOME=https://$home"; } > /etc/x64base-page/env
 sed "s/try\.example\.org/$name/" Caddyfile > /etc/caddy/Caddyfile
+[[ -z "$home" ]] || sed "s/example\.org/$home/" Caddyfile.home >> /etc/caddy/Caddyfile
 install -m 644 x64base-sqld.service x64base-page.service x64base-warm.service /etc/systemd/system/
 install -m 644 logrotate /etc/logrotate.d/x64base-sqld
 systemctl daemon-reload
@@ -77,3 +81,4 @@ ssh_ports="$(sshd -T 2>/dev/null | awk '$1 == "port" { print $2 }' || true)"   #
 for p in ${ssh_ports:-22} 80 443; do ufw allow "$p/tcp"; done
 ufw --force enable
 echo "Set up from commit $(cat COMMIT). Open https://$name/sql once the name points at this computer."
+[[ -z "$home" ]] || echo "The home page is https://$home"

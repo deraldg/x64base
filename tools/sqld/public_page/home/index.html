@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>x64base.ai: working databases, open to visitors</title>
+<meta name="description" content="Watch a made-up company through a year, open the tables behind it, and ask them questions in SQL. Free to look around; nothing to install.">
+<link rel="preload" href="national-park-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="home.css">
+</head>
+<body>
+<header>
+  <strong>x64base.ai</strong>
+  <nav aria-label="On this page"><a href="#watch">Watch</a><a href="#ask">Ask</a><a href="#databases">Databases</a><a href="#learn">Learn</a></nav>
+</header>
+<main>
+  <section id="hello">
+    <h1>Look inside a working database</h1>
+    <p>This site keeps {{count}} databases open to visitors. Watch a small company run on one of them, open its tables, and ask them your own questions. There is nothing to install, and you can't break anything: visitors only read.</p>
+    <p class="go"><a class="button" href="https://try.example.org/show/boats/screens/">Watch a boat shop run</a> <a href="#ask">Ask a question in SQL</a></p>
+    <p class="alpha"><b>This is an alpha.</b> The server is small and new. It can be slow or away for a while, and pages will change.</p>
+  </section>
+
+  <section id="watch" aria-labelledby="watch-title">
+    <h2 id="watch-title">Watch what a database does for a small company</h2>
+    <p>Press play, or drag the dial, and a whole year goes by. Every order, batch and boat you see is a row in that company's tables. The screens play a saved copy of the year; the tables themselves are one click away.</p>
+    <article class="boats">
+      <a class="picture" href="https://try.example.org/show/boats/screens/"><img src="boats.jpg" width="1600" height="550" alt="Two boat shops on a river below a forest. Labels count the boats at each step: 2 being welded, 8 bare hulls, 6 being fitted out."></a>
+      <div>
+        <h3>Oregon Rain Forest builds boats</h3>
+        <p>Two shops, in Portland and Medford. Follow a boat from cut metal to the water test.</p>
+        <p class="go"><a class="button" href="https://try.example.org/show/boats/screens/">Watch the boat shop</a> <a href="https://try.example.org/boats">Its database</a> <a href="https://x64base.com/docs/labtalk/oregon-rain-forest/build-boats-run-a-company/">The lesson: Build Boats, Run a Company</a></p>
+      </div>
+    </article>
+    <article class="creamery">
+      <a class="picture" href="https://try.example.org/show/creamery/screens/"><img src="creamery.png" width="1600" height="513" loading="lazy" alt="A creamery drawn from the side: the milk tank, three vats, the lab, and a cold room where stacks of yogurt move one day closer to the door. A truck waits outside."></a>
+      <div>
+        <h3>Long Tom Creamery makes yogurt</h3>
+        <p>Every batch gets a day older each day. See which ones reach the truck in time.</p>
+        <p class="go"><a class="button" href="https://try.example.org/show/creamery/screens/">Watch the creamery</a> <a href="https://try.example.org/creamery">Its database</a> <a href="https://x64base.com/docs/labtalk/long-tom-creamery/who-got-the-bad-batch/">The lesson: Who Got the Bad Batch?</a></p>
+      </div>
+    </article>
+  </section>
+
+  <section id="ask" aria-labelledby="ask-title">
+    <h2 id="ask-title">Ask a database a question</h2>
+    <p>These three are already written in SQL, the language databases answer to. Open one, press Run, then change a word and run it again.</p>
+    <div class="paper"><ul>
+{{questions}}
+    </ul></div>
+    <p>Or start with an empty page and <a href="https://try.example.org/sql">write a SQL query</a>.</p>
+  </section>
+
+  <section id="databases" aria-labelledby="databases-title">
+    <h2 id="databases-title">Open a database</h2>
+    <p>Each one has its own menu, screens and reports. The people and companies are made up, or come from a published sample.</p>
+    <div class="paper"><ul>
+{{databases}}
+    </ul></div>
+  </section>
+
+  <section id="learn" aria-labelledby="learn-title">
+    <h2 id="learn-title">New to databases?</h2>
+    <p>Start with <a href="https://x64base.com/docs/labtalk/lesson-records-fields-tables/">Records, Fields, and Tables</a>, the first lesson. Then see <a href="https://x64base.com/docs/labtalk/student-lessons/">all the student lessons</a>, or <a href="https://x64base.com/docs/labtalk/cases-storyboard/">the story of how data systems came to be</a>. The lessons are drafts too.</p>
+    <p>To have a database of your own, <a href="https://x64base.com/docs/getting-started/quickstart/">install the program on your computer</a>. It is free and its source is open.</p>
+  </section>
+
+  <section id="next" aria-labelledby="next-title">
+    <h2 id="next-title">Where this site is going</h2>
+    <p>It went online on December 29, 2026 with one database. We add a company or a sample when it is ready for visitors to open, and we fix what visitors run into. The longer view is in our <a href="https://x64base.com/about/mission-vision/">mission</a>.</p>
+  </section>
+</main>
+<footer>
+  <p>The databases run on x64base, an open-source database engine. Its documents, downloads and news are at <a href="https://x64base.com/">x64base.com</a>, and <a href="https://github.com/deraldg/x64base">the source is on GitHub</a>.</p>
+  <p>Chinook Music Store is a sample by <a href="https://github.com/lerocha/chinook-database">Luis Rocha</a>, MIT license. Pseudo-SAP and PSAP are not affiliated with or endorsed by SAP SE. The boats, the shops and the creamery were drawn by Claude. The pictures of them on this page are from {{pictured}}. The typeface is National Park, <a href="national-park-LICENSE.txt">under the Open Font License</a>.</p>
+  <p>This page sets no cookies and counts no visitors.</p>
+</footer>
+</body>
+</html>
