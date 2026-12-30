@@ -492,6 +492,8 @@ zz_*
 # Compiled runtime -- the repo ships the scaffold to BUILD the exe, not the exe
 /dottalkpp/bin/dottalkpp.exe
 **/*.exe
+# One person's own console settings, run last by INIT (src/cli/cmd_init.cpp).
+/dottalkpp/bin/init_local.ini
 # The house GUI staged by the build (cmake/StageWorkbench.cmake): its stamp, and
 # the Linux executable, which has no .exe for **/*.exe to catch.
 /dottalkpp/bin/*.stamp
