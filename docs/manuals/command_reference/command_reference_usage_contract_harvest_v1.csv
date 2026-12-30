@@ -5813,6 +5813,8 @@ SQLERASE,src/cli/cmd_sql_erase.cpp,DOT|SQLERASE,sql,supported,delete-records,tab
   SQLERASE FROM <table> WHERE <expr>","SQLERASE FROM STUDENTS WHERE SID = 1001
   SQLERASE FROM STUDENTS WHERE GPA < 1.0","SQLERASE USAGE prints usage before open-table checks.
   WHERE is required to reduce accidental destructive operations.
+  FROM must name the open table (any letter case, .dbf optional); a path or
+  another name is refused before any row changes.
   A field in WHERE that the table does not have is refused before any row changes.
   SQLERASE mutates table data by marking matching records deleted.",,"ERASE
   RECALL
@@ -5821,6 +5823,8 @@ SQLERASE,x64base/src/cli/cmd_sql_erase.cpp,DOT|SQLERASE,sql,supported,delete-rec
   SQLERASE FROM <table> WHERE <expr>","SQLERASE FROM STUDENTS WHERE SID = 1001
   SQLERASE FROM STUDENTS WHERE GPA < 1.0","SQLERASE USAGE prints usage before open-table checks.
   WHERE is required to reduce accidental destructive operations.
+  FROM must name the open table (any letter case, .dbf optional); a path or
+  another name is refused before any row changes.
   A field in WHERE that the table does not have is refused before any row changes.
   SQLERASE mutates table data by marking matching records deleted.",,"ERASE
   RECALL

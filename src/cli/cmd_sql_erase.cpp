@@ -30,6 +30,8 @@
 // notes:
 //   SQLERASE USAGE prints usage before open-table checks.
 //   WHERE is required to reduce accidental destructive operations.
+//   FROM must name the open table (any letter case, .dbf optional); a path or
+//   another name is refused before any row changes.
 //   A field in WHERE that the table does not have is refused before any row changes.
 //   SQLERASE mutates table data by marking matching records deleted.
 //
@@ -252,6 +254,16 @@ void cmd_SQL_ERASE(xbase::DbArea& A, std::istringstream& iss){
     }
 
     if(wherePart.empty()){ std::cout<<"ERASE requires WHERE\n"; return; }
+
+    // FROM must be the open table's file name (check by Codex). The whole operand
+    // is compared: cutting a path to its last part could match another table.
+    const std::string path = A.filename();
+    const std::string file = path.substr(path.find_last_of("/\\") + 1);   // npos + 1 is 0
+    const std::string open = up(file), target = up(table);
+    const bool dbf = open.size() > 4 && open.compare(open.size() - 4, 4, ".DBF") == 0;
+    if(target != open && !(dbf && target == open.substr(0, open.size() - 4))){
+        std::cout<<"ERASE: refused -- FROM names "<<table<<" but the open table is "<<file<<"; nothing was deleted.\n"; return;
+    }
 
     if(const std::string bad = sqlmini::unknown_field(A, wherePart); !bad.empty()){
         std::cout<<"ERASE: refused -- unknown field "<<bad<<" in WHERE; nothing was deleted.\n"; return;

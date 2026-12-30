@@ -24,7 +24,8 @@
 *
 * WFR-W11/W12 (2026-12-29): UPDATE and SQLERASE refuse a WHERE that names a
 * field the table does not have. It was read as empty text, so WHERE GPX < 1
-* matched every row. WFR-W13 is the counterweight.
+* matched every row. WFR-W13 is the counterweight. WFR-W14: SQLERASE refuses a
+* FROM that does not name the open table; it used to delete from the open one.
 * ============================================================================
 
 SET ECHO OFF
@@ -172,6 +173,18 @@ COUNT FOR TXT = "X"
 SQLERASE FROM WFRSQL WHERE Id > 1 AND txt = 'THREE'
 COUNT DELETED
 FORMULA "WFR-W13-END"
+
+* W14: FROM must name the open table; any other name, a path included, deletes
+* nothing (row 3 is still the only deleted one).
+FORMULA "WFR-W14-BEGIN"
+SQLERASE FROM WFRFIX WHERE ID = 1
+SQLERASE FROM NOSUCHTABLE WHERE ID = 1
+SQLERASE FROM WFRSQ WHERE ID = 1
+SQLERASE FROM x/WFRSQL WHERE ID = 1
+COUNT DELETED
+SQLERASE FROM wfrsql.dbf WHERE ID = 1
+COUNT DELETED
+FORMULA "WFR-W14-END"
 
 CLOSE ALL
 ERASE TABLE WFRSQL CONFIRM

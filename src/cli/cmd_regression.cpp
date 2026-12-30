@@ -11905,6 +11905,13 @@ bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& tr
         "0"}};
     static constexpr std::array<const char*, 4> w13{{
         "1 row(s) updated (scanned 3)", "1", "1 row(s) erased (scanned 3)", "1"}};
+    // SQLERASE refuses a FROM that is not the open table (owner, 2026-12-29).
+    static constexpr std::array<const char*, 7> w14{{
+        "ERASE: refused -- FROM names WFRFIX but the open table is WFRSQL.dbf; nothing was deleted.",
+        "ERASE: refused -- FROM names NOSUCHTABLE but the open table is WFRSQL.dbf; nothing was deleted.",
+        "ERASE: refused -- FROM names WFRSQ but the open table is WFRSQL.dbf; nothing was deleted.",
+        "ERASE: refused -- FROM names x/WFRSQL but the open table is WFRSQL.dbf; nothing was deleted.",
+        "1", "1 row(s) erased (scanned 3)", "2"}};
     if (!require_exact_transcript_block(transcript, L, "WFR-W1", w1) ||
         !require_exact_transcript_block(transcript, L, "WFR-W2", w2) ||
         !require_exact_transcript_block(transcript, L, "WFR-W3", w3) ||
@@ -11916,7 +11923,8 @@ bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& tr
         !require_lines_in_transcript_block(transcript, L, "WFR-W10", w10) ||
         !require_exact_transcript_block(transcript, L, "WFR-W11", w11) ||
         !require_exact_transcript_block(transcript, L, "WFR-W12", w12) ||
-        !require_exact_transcript_block(transcript, L, "WFR-W13", w13)) {
+        !require_exact_transcript_block(transcript, L, "WFR-W13", w13) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W14", w14)) {
         return false;
     }
     static constexpr std::array<const char*, 10> kMarkers = {{
@@ -11938,7 +11946,8 @@ bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& tr
                  "  predicate and change nothing, working FORs still write, REPLACE refuses an\n"
                  "  unevaluable FOR and WHILE without writing, a quoted FOR is still a value, and\n"
                  "  REPLACE and MULTIREP take a field by its number and refuse a missing one.\n"
-                 "  UPDATE and SQLERASE refuse an unknown field in WHERE and change nothing.\n";
+                 "  UPDATE and SQLERASE refuse an unknown field in WHERE and change nothing.\n"
+                 "  SQLERASE refuses a FROM that is not the open table.\n";
     return true;
 }
 
