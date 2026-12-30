@@ -1,0 +1,4 @@
+* The WHILE on line 3 is never closed.
+VAR ub_n = $ub_n + 1
+WHILE ID < 3
+    VAR ub_n = $ub_n + 10
