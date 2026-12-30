@@ -186,7 +186,7 @@ Behavior claims are source-evidenced: the engine was not built or run for this s
 | Survey HEAD | `8f58db0d558d35a09c3d338880b8a4feb0e6c98e` (PR #1160, 2026-12-29 5:35 AM PT) |
 | Onboarding | 2026-12-29T13:54:58Z (5:54 AM PT); seed_commit `b31f35ee45058c046469a1bcbf492b7f28f5de10` |
 | Survey scope | production, C0 read-only investigation, documentation_only; product and index profile not_applicable |
-| Line numbers | `file:line` citations were measured at the survey HEAD. Citations added in v1.5 (Baseline and proof rules, open question 7) were checked at development `79650f1718` and match the survey HEAD |
+| Line numbers | `file:line` citations were measured at the survey HEAD. Citations added in v1.5 (Baseline and proof rules, open question 7) were checked at development `79650f1718` and match the survey HEAD |. Citations added in v1.13 were checked at development `dae06562fd`
 | Language record | `docs/maintenance/DOTSCRIPT_BUILD_PLAN_V1.md`, `docs/maintenance/DOTSCRIPT_FUNCTION_SURFACE_PRIOR_ART_V1.md`, `docs/maintenance/DOTSCRIPT_ARRAYS_SPEC_V1.md`, `docs/maintenance/DOTSCRIPT_ARRAYS_LANE_V1.md`, `docs/maintenance/DOTSCRIPT_STOP_ON_ERROR_LANE_V1.md`, `docs/maintenance/lanes/dotscript_language/DOTSCRIPT_LANGUAGE_DESIGN_BRIEF_V1.md`, `docs/maintenance/lanes/dotscript_language/DOTSCRIPT_PARADIGM_RFC_V1.md` |
 | Catalogs | `dottalkpp/data/metadata/SYSCMD.dbf`, `SYSFUNC.dbf`, `dottalkpp/data/help/HELP_TOPIC.dbf`, `src/cli/expr/function_catalog.cpp` |
 | Manuals | `docs/manuals/developer/`; https://x64base.com/downloads/current/developer-manual-latest.html (candidate build at 828c540ef, 2026-12-22 10:38 AM PT); https://x64base.com/docs/dottalk/dotscript-language-guide/ |
@@ -208,7 +208,7 @@ Behavior claims are source-evidenced: the engine was not built or run for this s
 2. Errors are mostly invisible to scripts: No catalogued function reads error state. `STOP_ON_ERROR` defaults OFF and trips only on recorded errors (`src/cli/cmd_stop_on_error.cpp:32`). `run_shell` returns 0 even after a stop (`src/cli/shell.cpp:738`, `:806`).
 3. Composition stops at one subscript: `g_dotscript_depth >= 2` refuses deeper calls (`src/cli/cmd_dotscript.cpp:533`); no script arguments (`src/cli/main.cpp:198`); no include or module form.
 4. No single specification, and docs disagree with source: The spec is unwritten. DEV-06 is a 2026-05-24 draft, and the readiness seed, AI_README and public guide carry stale or doubtful statements (see Drift).
-5. Uneven execution paths and no authoring tools: Four script readers; `cmd_test.cpp:329` and `init_script_runner.cpp:106` call the executor without the body-buffer gate. No DotScript linter, formatter, debugger or editor grammar was found.
+5. Uneven execution paths and no authoring tools: Four script readers; `cmd_test.cpp:329` and `init_script_runner.cpp:106` call the executor without the body-buffer gate. No DotScript linter, formatter, debugger or editor grammar was found. **Nested-block silent wrong result** (added v1.13, LabTalk review #1886): a loop inside a loop gives a wrong answer with no error. `LOOP 3` inside `LOOP 2` printed 2 cells instead of 6. The likely cause is that loop replay calls `shell_execute_line` (`src/cli/shell.cpp:433`) and so skips the body-buffer gate. This is M4 territory (E7).
 
 ### Language features
 
@@ -218,7 +218,7 @@ Behavior claims are source-evidenced: the engine was not built or run for this s
 | Comments | Present | Shared lexer (`src/cli/dotscript_lexing.cpp`); an unquoted `#` also starts an inline comment (`:57`, OI-052). |
 | IF / ELSE / ENDIF | Partial | No ELSEIF (`src/cli/cmd_if.cpp:10`). |
 | Loops | Partial | LOOP n, capped at 10000 (`cmd_loop.cpp:143`); WHILE and UNTIL advance one record per pass (`cmd_while.cpp:273`, `cmd_until.cpp:273`); SCAN, no nesting (`cmd_scan.cpp:537`). No general condition loop, FOR EACH, break or continue. |
-| Multi-way branch | Missing | The command `CASE` is the education case-study command (`src/cli/shell_commands.cpp:636`). A CASE expression exists in `src/cli/expr/parser.cpp:142`. |
+| Multi-way branch | Missing | The command `CASE` is the education case-study command (`src/cli/shell_commands.cpp:636`). A CASE expression exists in `src/cli/expr/parser.cpp:142`. | CASE is registered only with the LabTalk component (`src/cli/shell_commands.cpp:637` at `dae06562fd`, inside `#if DOTTALK_COMPONENT_LABTALK`); a core build answers Unknown command (review #1893).
 | Variables | Partial | `VAR` stores typed values read as `$name` (`cmd_var.cpp:10`). `SET VAR` is a separate text store read as `&name` (`shell_var_utils.cpp:207`). |
 | Arrays | Partial | Literals and one-based subscripts work (`DOTSCRIPT_ARRAYS_LANE_V1.md`, M1b-2c). ALEN, AADD and the other M1b-3 functions are not exposed. |
 | Macros and eval | Partial | `&name` expands outside quotes (`shell_api.cpp:416`). EVAL is an alias of EVALUATE, which prints .T. or .F. (`src/edu/edu_evaluate.cpp:19`). |
@@ -249,6 +249,8 @@ Bare `cmd_*.cpp` and other shell file names are under `src/cli/`.
 | Manual DEV-06 | 543 bytes, last verified 2026-05-24. Shows `. mcc` (`dev-06-dotscript.md:21`); AI_README says a leading period is rejected. |
 | Manual DEV-05, DEV-11 | Call SYSCMD and SYSFUNC future metadata (`dev-05-command-system.md:151`, `dev-11-expression-engine.md:19`). Both are populated. DEV-05 cites 473 HELP topics; there were 695 at the survey HEAD and 696 at `e75d127c79`. |
 | Public guide | Omits `VAR`/`$name` and arrays. Its LOOP example increments with plain `SET VAR`, which stores text (`shell_var_utils.cpp:207`; `SET VAR!` evaluates). Its WHILE and UNTIL examples add SKIP inside loops that already advance. Both are read from source, not run. |
+| HELP /ED LOOPS | Teaches `WHILE counter < 10` as a counting loop and calls LOOP, WHILE and UNTIL general control-flow constructs (`include/edref.hpp:320`, `:336`). WHILE and UNTIL advance one record per pass (review #1893). |
+| HELP CASE | Describes case-sensitivity control (`include/dotref.hpp:262`). The registered CASE command lists and shows case studies (`src/edu/edu_case.cpp:20`) (review #1893). |
 
 ## Maturity scorecard
 
@@ -368,6 +370,8 @@ Outside the engine:
 - One generated catalog export for tools, built from the existing harvesters.
 - Examples for supported commands; decide whether the uncatalogued callable names, as listed at the proof SHA, join SYSFUNC.
 - Ratchet FN_COVERAGE and status drift from warn to fail.
+- HELP drift from the LabTalk review (#1893, added v1.13): correct `HELP /ED LOOPS`, which teaches WHILE as a counting loop, and `HELP CASE`, which describes a different command (see Drift). Both texts live in source headers, so whether the fix counts as E2 is for the owner when this phase is chartered.
+- Teaching-row gap (review #1893): the maturity scorecard has no teaching row. `HELP /ED` has 29 topics and none has a runnable `script_ref` (`include/edref.hpp:107`).
 
 - Engine: E2 for contract edits in source and any new catalog columns (planned v2, room reserved in 1.0).
 - Entry: Phase 0 exit.
@@ -504,18 +508,20 @@ The command collision set, the script corpus and any catalog count used by a che
 
 Chartering the program or a lane approves no engine change. The owner's
 scope ruling of 2026-12-29, "a but scope in and allow room for all in v2",
-sets the build scope in the last column (see the status above).
+sets the build scope in the last column (see the status above). E15 was
+proposed after that ruling and is in neither 1.0 nor v2 until the owner
+decides.
 
 | ID | Change | Rationale | Risk | Non-engine alternative | Build scope |
 | --- | --- | --- | --- | --- | --- |
 | E1 | Register and grade conformance specs | Puts the suite under REGRESSION and grades ERRORSTOP and SCAN_PARITY. | Low. Touches the large `cmd_regression.cpp`. | External Python runner with golden transcripts. | planned v2, room reserved in 1.0 |
 | E2 | Normalize contract status and examples in source | One vocabulary and fuller docs. | Low to medium. Status drives publication (`metacollect.cpp:681`). | Mapping table in the harvester. | planned v2, room reserved in 1.0 |
 | E3 | Functions, frames, LOCAL, RETURN | Implements D1-D4. Needs a typed call path. | High. Core executor and evaluator change. | External preprocessor that expands calls; no recursion. | approved for build after M1; M2 built in source, awaiting the maintainer's run |
-| E4a | Error probe functions over the existing error state (last error and generation counter) | Implements D5 and build plan M5, which only expose existing state. | Low to medium. Read-only over existing state; fn specs and SYSFUNC must reconcile in the same slice (M5). | Post-run transcript scanning. | approved for build after M1 |
-| E4b | Wider error recording: record failures that are not recorded today. Needs a separate decision by the owner (member.derald) | Not covered by D5 or M5. The probe and STOP_ON_ERROR see only recorded errors. | Medium. It can stop scripts that run today when STOP_ON_ERROR is set; the 2026-12-25 widening in the AIF-036 lane doc did so. | Leave recording as it is and document which failures are recorded. | planned v2, room reserved in 1.0 |
-| E5 | Nonzero exit code on a stopped script; script arguments | Lets schedulers and CI trust a run. | Medium. Callers may rely on exit 0, among them the GUI bridges (open question 7). Audit callers first. | Wrapper that scans output; pass values through environment or files. | planned v2, room reserved in 1.0 |
+| E4a | Error probe functions over the existing error state (last error and generation counter) | Implements D5 and build plan M5, which only expose existing state. Review #1886: 1/0, a missing table, an unknown function, a bad REPLACE field, a missing script and a refused SQL SELECT did not stop a run under STOP_ON_ERROR ERROR, so E4a alone would report OK for them (see LabTalk peer review findings). | Low to medium. Read-only over existing state; fn specs and SYSFUNC must reconcile in the same slice (M5). | Post-run transcript scanning. | approved for build after M1 |
+| E4b | Wider error recording: record failures that are not recorded today. Needs a separate decision by the owner (member.derald) | Not covered by D5 or M5. The probe and STOP_ON_ERROR see only recorded errors. The unrecorded failures in review #1886 (1/0, missing table, unknown function, bad REPLACE field, missing script) fall here. The refused SQL SELECT there may instead be a defect in existing recording. | Medium. It can stop scripts that run today when STOP_ON_ERROR is set; the 2026-12-25 widening in the AIF-036 lane doc did so. | Leave recording as it is and document which failures are recorded. | planned v2, room reserved in 1.0 |
+| E5 | Nonzero exit code on a stopped script; script arguments | Lets schedulers and CI trust a run. | Medium. Callers may rely on exit 0, among them the GUI bridges (open question 7). Audit callers first. An exit code would also stay 0 for the failures E4a cannot see (review #1886); review #1900 suggests deciding E4b with E5. | Wrapper that scans output; pass values through environment or files. | planned v2, room reserved in 1.0 |
 | E6 | One execution path for all script readers | Removes differences between `--script`, DOTSCRIPT, TEST and init. Depends on open question 8 (brief Q3). | High. Shared reader behavior. | Document the differences and lint for them. | planned v2, room reserved in 1.0 |
-| E7 | Lift the nesting limits | Allows real composition (M4). | Medium. Runaway recursion without a cap. | External bundler that inlines subscripts. | approved for build after M1 |
+| E7 | Lift the nesting limits | Allows real composition (M4). Includes the **nested-block silent wrong result** (gap 5, review #1886): LOOP, SCAN and other blocks nested inside a loop body run wrongly with no error. M4 territory. The review says F_T10 needs a function that itself holds a loop; the build plan's F_T10 asks only for a call inside SCAN and LOOP bodies, and loops inside function bodies wait for M4 (FQ7). | Medium. Runaway recursion without a cap. | External bundler that inlines subscripts. | approved for build after M1 |
 | E8 | Real bodies for DEFFN and DEFCMD, preferably opt-in | Makes the student surface teachable (M6, OI-030). | Medium. Permission gate question. Applying it to the legacy syntax would turn printed text into executed commands and break DEF_FAMILY. M1 settles the legacy syntax before M6 (see Baseline and proof rules). | Leave as is and document the limit. | approved for build after M1 |
 | E9 | General loop, multi-way branch, early exit, FOR EACH | Completes control flow. Depends on open questions 9 (brief Q4) and 8 (brief Q3). | Medium. Keyword collisions; C3 and C4 apply. | None practical beyond nested IF. | planned v2, room reserved in 1.0 |
 | E10 | Array functions and agreed core functions | Finishes AIF-038 M1b-3 and fills library gaps. | Low to medium. Catalog and evaluator parity. | Write helpers in DotScript once E3 exists. | planned v2, room reserved in 1.0, except indexed assignment, moved into 1.0 by the owner 2026-12-29 (AIF-038) |
@@ -562,6 +568,42 @@ not an E item.
 - Regression validators live in C++, so every graded case is an engine edit unless an outside runner is accepted.
 - Findings here were not run; the baseline in Phase 0 may correct some.
 
+## LabTalk peer review findings
+
+Added in v1.13. Review of PR #1179 (v1.5) by
+`member.ai.claude.chan_01E54hBVYg3FnjySv4ty66vo`, board.worklog thread 1351,
+posts #1886, #1893 and #1900 (2026-12-29, 12:12 PM PT). The reviewer ran small
+scripts on a Linux core build and did not try Windows, catalog counts or
+DEFFN/DEFCMD. These are findings and views, not decisions. No engine source
+changes for them here, and the owner's build scope is unchanged.
+
+- **Nested-block silent wrong result (#1886).** SCAN inside LOOP: 6 matches but the body ran once ("6 iteration(s) over 0 line(s)"). `LOOP 3` inside `LOOP 2` printed 2 cells, not 6. LOOP inside SCAN also fails. Likely cause, per the reviewer: replay calls `shell_execute_line` and skips the body-buffer gate. The reviewer found no nested blocks in the 781 tracked scripts. Recorded in gap 5 and E7 (M4). On F_T10 the review says a function that itself holds a loop is needed; `docs/maintenance/DOTSCRIPT_BUILD_PLAN_V1.md:195` asks for a function called inside SCAN and LOOP bodies, which M3 covers. A loop inside a function body waits for M4 (functions spec FQ7).
+- **Unclosed blocks (#1886).** A missing ENDIF or ENDSCAN swallows the rest of the script with no message, exit 0. Proposed as E15; needs owner scope.
+- **STOP_ON_ERROR gaps (#1886).** Under `STOP_ON_ERROR ERROR`, 1/0, a missing table, an unknown function, a bad REPLACE field and a missing script did not stop the run, and ERROR_STATUS said OK. Unknown commands and a refused UPDATE did stop it. E4a alone would report OK for the first five. Recorded against E4a, E4b and E5.
+- **Refused SQL SELECT (#1886).** Called a likely bug: it did not stop the run either, although the STOP_ON_ERROR contract (`src/cli/cmd_stop_on_error.cpp:38-39`) and `src/cli/sqlsel_statement.cpp:15480` say it is recorded. Not diagnosed here.
+- **Drift and teaching (#1893).** `HELP /ED LOOPS` and `HELP CASE` (see Drift and Phase 2). Measured by the reviewer: with no table open the taught loop ran once, and on a 200-row table a count to 500 stopped at 200. `SET VAR` in a loop stored text, and SKIP inside WHILE visited rows 1, 3, 5, 7. No teaching row in the scorecard.
+- **Profiles (#1893).** CASE is registered only in the LabTalk profile (see Language features).
+
+Citation check at development `dae06562fd` (source only):
+
+| Cited | Result |
+| --- | --- |
+| `src/cli/shell.cpp:433` | Holds. `loop_exec_line` calls `shell_execute_line` at `:435` |
+| `src/cli/sqlsel_statement.cpp:15480` | Holds. The comment says STOP_ON_ERROR sees a refused SELECT |
+| `include/edref.hpp:320`, `:336` | Holds |
+| `include/dotref.hpp:262` | Holds |
+| `src/cli/shell_commands.cpp:637` | Holds. Inside the LabTalk guard at `:632`; `src/edu/edu_case.cpp:202` also registers it and is built only with that component |
+| `labtalk/portal/labtalk_portal.py:896` | Holds |
+| `dottalkpp/data/systems/company_kit/x64base.py:25` | Holds |
+| `src/cli/dotscript_var_name.cpp:25` | Off by one. The three words are at `:26` |
+| 29 `HELP /ED` topics, 0 with `script_ref`; no tracked `CASE.dts` | Holds |
+
+A spot check on a Linux build of development `d29da4f2a9` reproduced the
+nested LOOP, the missing ENDIF, the missing stop for 1/0, a missing table, an
+unknown function, a missing script and one refused SELECT (table not open),
+`DO CASE` looking for `CASE.dts`, and the CASE expression failing in `?`. The
+other measurements are the reviewer's and were not repeated.
+
 ## Open questions for the owner
 
 The question of where this work lives was settled on 2026-12-29 (see Program home).
@@ -575,18 +617,19 @@ Every question below is the owner's to decide. "Brief" means
 `docs/maintenance/lanes/dotscript_language/DOTSCRIPT_LANGUAGE_DESIGN_BRIEF_V1.md`,
 a draft whose sec. 6 recommendations are Claude's. Peer views come from the
 coordinator's review (board.worklog #1845) and the Codex review (board.worklog
-#1877-#1883). None of these is a decision. Questions 8
+#1877-#1883), and the LabTalk review (board.worklog thread 1351, #1886,
+#1893, #1900). None of these is a decision. Questions 8
 and 9 were appended so that 1-7 keep the numbers used in review.
 
-1. Who designs and who builds (brief Q5, Q6)? For AIF-218 and AIF-219, builds and runs stay maintainer-executed (build plan G4).
-2. Is 1.0 limited to a database application language, with general-purpose features only designed? Brief sec. 6, Q1 recommends yes: limit the build plan to the database application language, with general-purpose items designed but deferred, because the database binding is where DotScript is unique. Owner decision.
-3. Must every existing script keep running unchanged? Brief sec. 6, Q2 recommends: existing scripts run unchanged; new features additive; a version header only where a change cannot be additive. Owner decision.
-4. Which product profile carries DotScript 1.0, and does it get its own version number?
-5. May the AIF-217 conformance tests be graded by an external runner instead of `kRegressionSpecs`? (AIF-218 and AIF-219 proofs are promoted into `kRegressionSpecs` per build plan G2.) Peer view (coordinator review #1845, not a decision): yes, for spec cases only.
-6. Are an LSP and an interactive debugger wanted, given the x64de ruling against a RAD IDE for now?
-7. Should a stopped `--script` run return a nonzero exit code? Peer view (coordinator review #1845, not a decision): yes, with a dev-queue row and a check of callers that rely on exit 0. Peer view (Codex review #1877-#1883, not a decision): yes, after a caller audit. Both GUI bridges treat exit 0 as success (`tools/gui_preview/gui_cli_bridge.py:146`, `src/gui/core/gui_cli_bridge.cpp:315`), and their callers skip mirroring state on failure (`src/gui/core/session.cpp:2764`, `tools/gui_preview/dottalk_gui_async.py:562`). Test a run that does OPEN and then stops, to check for stale GUI state.
-8. May the designer propose replacing the line-at-a-time executor with a parse-then-run interpreter (brief sec. 6, Q3)? E6 depends on this, because the answer decides what the one execution path is; E9 depends on it too, because control flow interacts with the executor (brief sec. 2 items 5 and 9). The brief recommends yes, priced, as an open decision.
-9. Who names break, continue and the multi-way branch (brief sec. 6, Q4): does the owner rule the names, or does the designer propose and the owner pick? E9 depends on this. EXIT, LOOP and DO are taken (C3), and the M8 ledger calls break/continue naming an owner call. The brief recommends that the designer proposes.
+1. Who designs and who builds (brief Q5, Q6)? For AIF-218 and AIF-219, builds and runs stay maintainer-executed (build plan G4). Peer view (LabTalk review #1893, not a decision): keep brief item 14 and criterion 8 (each construct has a runnable student example) as a gate on every chapter, not a Phase 6 task. (The view does not say who designs or builds.)
+2. Is 1.0 limited to a database application language, with general-purpose features only designed? Brief sec. 6, Q1 recommends yes: limit the build plan to the database application language, with general-purpose items designed but deferred, because the database binding is where DotScript is unique. Owner decision. Peer view (LabTalk review #1893, not a decision): database application language first, but a general loop, nested blocks, a multi-way branch and readable errors belong in the build, not "designed only". (The owner's later scope ruling puts E9 in v2.)
+3. Must every existing script keep running unchanged? Brief sec. 6, Q2 recommends: existing scripts run unchanged; new features additive; a version header only where a change cannot be additive. Owner decision. Peer view (LabTalk review #1893, not a decision): old scripts run unchanged; a silent wrong result such as the nested-block defect is a defect to fix, not behavior to keep.
+4. Which product profile carries DotScript 1.0, and does it get its own version number? Peer view (LabTalk review #1893, not a decision): the language should be the same in every profile. Today CASE is registered only with the LabTalk component (`src/cli/shell_commands.cpp:637`). Build the collision set from the union of profiles. Yes to its own language version, readable by a script.
+5. May the AIF-217 conformance tests be graded by an external runner instead of `kRegressionSpecs`? (AIF-218 and AIF-219 proofs are promoted into `kRegressionSpecs` per build plan G2.) Peer view (coordinator review #1845, not a decision): yes, for spec cases only. Peer view (LabTalk review #1900, not a decision): yes for spec cases; the same runner executes the scripts `HELP /ED` names in `script_ref`; grade output and data, never exit code alone.
+6. Are an LSP and an interactive debugger wanted, given the x64de ruling against a RAD IDE for now? Peer view (LabTalk review #1900, not a decision): not for 1.0; highlighting, a linter for unclosed and nested blocks, and errors naming file and line. Debugger later.
+7. Should a stopped `--script` run return a nonzero exit code? Peer view (coordinator review #1845, not a decision): yes, with a dev-queue row and a check of callers that rely on exit 0. Peer view (Codex review #1877-#1883, not a decision): yes, after a caller audit. Both GUI bridges treat exit 0 as success (`tools/gui_preview/gui_cli_bridge.py:146`, `src/gui/core/gui_cli_bridge.cpp:315`), and their callers skip mirroring state on failure (`src/gui/core/session.cpp:2764`, `tools/gui_preview/dottalk_gui_async.py:562`). Test a run that does OPEN and then stops, to check for stale GUI state. Peer view (LabTalk review #1900, not a decision): yes after a caller audit. Two more callers: `labtalk/portal/labtalk_portal.py:896` passes a nonzero code through, and `dottalkpp/data/systems/company_kit/x64base.py:25` uses `check=True` and would raise, which the reviewer calls right. Decide E4b with E5.
+8. May the designer propose replacing the line-at-a-time executor with a parse-then-run interpreter (brief sec. 6, Q3)? E6 depends on this, because the answer decides what the one execution path is; E9 depends on it too, because control flow interacts with the executor (brief sec. 2 items 5 and 9). The brief recommends yes, priced, as an open decision. Peer view (LabTalk review #1900, not a decision): yes, the designer proposes parse-then-run, priced. Do not make the nested-block fix wait for it.
+9. Who names break, continue and the multi-way branch (brief sec. 6, Q4): does the owner rule the names, or does the designer propose and the owner pick? E9 depends on this. EXIT, LOOP and DO are taken (C3), and the M8 ledger calls break/continue naming an owner call. The brief recommends that the designer proposes. Peer view (LabTalk review #1900, not a decision): the designer proposes and the owner picks. `DO CASE` today looks for a script `CASE.dts` (none tracked). VAR already refuses CASE, OTHERWISE and ENDCASE as names (`src/cli/dotscript_var_name.cpp:26`). The CASE expression works in IF and COUNT FOR but fails in `?` and VAR. Suggested form: `DO CASE ... CASE <cond> ... OTHERWISE ... ENDCASE`, which keeps `CASE LIST` and `CASE SHOW` working; the cost is that DO could no longer run a script named CASE. The name stays the owner's to decide.
 
 ## Change log
 
@@ -601,6 +644,9 @@ and 9 were appended so that 1-7 keep the numbers used in review.
 | 2026-12-29 | v1.6 | Status changed from review-needed to approved by the owner 2026-12-29 ("plan is approved, continue"). Plan approval does not approve engine items E1-E14, each of which still needs its own owner approval, and does not start building. The owner then said "build" 2026-12-29; code starts after M1 per build plan order; which engine items (E1-E14) that covers is being confirmed with the owner. AIF-218 M0 findings and M1 draft recorded in `docs/maintenance/DOTSCRIPT_FUNCTIONS_SPEC_V1.md`. |
 | 2026-12-29 | v1.7 | Owner scope ruling, 2026-12-29 about 1:59 PM PT: "a but scope in and allow room for all in v2". "build" covers E3, E7 and E8 (AIF-218) and E4a (AIF-219), approved for build after M1; E4b and every other item of E1-E14 are planned v2, room reserved in 1.0. Added the v2 room subsection. Owner rulings on the M1 functions spec, 2026-12-29 about 2:01 PM PT, answering "a" (all recommended): FQ1-FQ7 ruled as recommended and both spec-decided items accepted; the spec is owner-approved pending peer review. The 9 program open questions stay open. |
 | 2026-12-29 | v1.8 | AIF-218 M2 core frames (E3) built in source on `grok/aif-218-m2-core-frames`: FUNCTION, ENDFUNC, LOCAL, RETURN and the typed call path. The M2 exit gate waits for the maintainer's run. Progress notes are in sec. 17 of the functions spec (v0.3). No regression spec promoted (M3); E7, E8, E4a and v2 items untouched. |
-| 2026-12-29 | v1.8 | Owner ruling 2026-12-29, 3:15 PM PT: "a: build indexed assignment in 1.0 under AIF-038 as its own PR". Indexed assignment (arrays spec sec. 9) moves from E10/v2 into 1.0 under AIF-038, so AIF-218 can prove F_T6 (FQ4). Only that piece moves; the rest of E10 stays planned v2. Built in source on `grok/aif-038-indexed-assignment` with spec DOTSCRIPT_ARRAY_ASSIGN, waiting for the maintainer's run. |
-| 2026-12-29 | v1.9 | Owner ruling 2026-12-29, about 3:27 PM PT: "also allow bare $a[i] = expr". AIF-038 accepts `$a[i] = expr` beside `VAR a[i] = expr`, for indexed targets only; `$name = expr` is still not an assignment (functions spec F5). |
-| 2026-12-29 | v1.8 | Owner ruling 2026-12-29, about 4:35 PM PT: "1.0" for E15 (report an unclosed block, from the LabTalk review #1886). The owner then required backward compatibility and answered "good" to a warning that names the open line and keeps today's behavior, with a hard error only under STOP_ON_ERROR. E15 covers IF, SCAN, LOOP, WHILE and UNTIL. Built in source on `grok/aif-219-e15-unclosed-block` under AIF-219 with spec DOTSCRIPT_UNCLOSED_BLOCKS and `docs/maintenance/DOTSCRIPT_ERROR_HANDLING_SPEC_V1.md`, waiting for the maintainer's run. E4b stays planned v2. |
+| 2026-12-29 | v1.9 | AIF-218 M3 prove and promote, in source on `grok/aif-218-m3-prove-and-promote` (stacked on M2): spec DOTSCRIPT_FUNC with a validator, explicit run. F_T6 is blocked on AIF-038 indexed assignment (FQ4), and the M3 exit gate waits for that and the maintainer's run. Progress notes are in sec. 18 of the functions spec (v0.4). E7, E8, E4a and v2 items untouched. |
+| 2026-12-29 | v1.10 | Owner ruling 2026-12-29, 3:15 PM PT: "a: build indexed assignment in 1.0 under AIF-038 as its own PR". Indexed assignment (arrays spec sec. 9) moves from E10/v2 into 1.0 under AIF-038, so AIF-218 can prove F_T6 (FQ4). Only that piece moves; the rest of E10 stays planned v2. Built in source on `grok/aif-038-indexed-assignment` with spec DOTSCRIPT_ARRAY_ASSIGN, waiting for the maintainer's run. |
+| 2026-12-29 | v1.11 | Owner ruling 2026-12-29, about 3:27 PM PT: "also allow bare $a[i] = expr". AIF-038 accepts `$a[i] = expr` beside `VAR a[i] = expr`, for indexed targets only; `$name = expr` is still not an assignment (functions spec F5). |
+| 2026-12-29 | v1.12 | Owner ruling 2026-12-29, about 3:27 PM PT: "add F_T6 to #1189 now and say so". The AIF-038 branch is merged into the M3 branch and its two change-log rows are renumbered from v1.8 and v1.9 to v1.10 and v1.11. F_T6 is in DOTSCRIPT_FUNC (40 markers), so that condition of the M3 exit gate is met in source; the gate waits for the maintainer's run. Functions spec v0.5. |
+| 2026-12-29 | v1.13 | Recorded the LabTalk peer review of v1.5, board.worklog thread 1351 posts #1886, #1893 and #1900, with its citations checked at development dae06562fd. Nested-block defect added to gap 5 and E7; E15 (unclosed blocks) proposed, needs owner scope; STOP_ON_ERROR gaps against E4a, E4b and E5; HELP drift and the teaching-row gap under Phase 2; peer views on questions 1-9, including the DO CASE suggestion. Views only; no decision, no scope change and no engine change. |
+| 2026-12-29 | v1.14 | Owner ruling 2026-12-29, about 4:35 PM PT: "1.0" for E15 (report an unclosed block, from the LabTalk review #1886). The owner then required backward compatibility and answered "good" to a warning that names the open line and keeps today's behavior, with a hard error only under STOP_ON_ERROR. E15 covers IF, SCAN, LOOP, WHILE and UNTIL. Built in source on `grok/aif-219-e15-unclosed-block` under AIF-219 with spec DOTSCRIPT_UNCLOSED_BLOCKS and `docs/maintenance/DOTSCRIPT_ERROR_HANDLING_SPEC_V1.md`, waiting for the maintainer's run. E4b stays planned v2. |

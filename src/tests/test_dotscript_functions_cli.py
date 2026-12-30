@@ -2,18 +2,20 @@
 # @dottalk.file v1
 # subsystem: tests
 # layer: test
-# owns: the CLI check of DotScript functions (M2 core frames), under --script and DOTSCRIPT
+# owns: the CLI check of DotScript functions (M2 core frames, M3 proof script), under --script and DOTSCRIPT
 # project: project.x64base.runtime
 # lane: AIF-218
 # owner: member.derald
 # status: candidate
 # entry: python src/tests/test_dotscript_functions_cli.py <dottalkpp program>
 # invoked_by: ctest dottalkpp_functions_test
-"""Grades the M2 hand script and the refusals of the functions spec.
+"""Grades the M2 hand script, the M3 proof script and the refusals of the functions spec.
 
 Each case runs twice, once under --script and once through DOTSCRIPT, in a
 temporary folder. A case holds only when every expected text is printed and
-no forbidden text is. This is not the DOTSCRIPT_FUNC regression (M3).
+no forbidden text is. The M3 case is F_T16 of the functions spec: the script of
+REGRESSION RUN DOTSCRIPT_FUNC, run both ways with its table in the temporary
+folder. The verdict of the spec itself stays with its validator.
 
     python3 src/tests/test_dotscript_functions_cli.py <dottalkpp program>
 
@@ -28,6 +30,25 @@ from pathlib import Path
 HAND = Path(__file__).resolve().parents[2] / "dottalkpp" / "data" / "scripts" / "dotscript" / "functions_m2_hand_check.dts"
 MARKERS = ["return_value", "local_shadow", "recursion", "depth_1000", "runs_once", "caller_local",
            "array_result", "new_global", "in_loop", "redefine"]
+
+PROOF = HAND.parents[1] / "dotscript_functions_regression.dts"
+PROOF_MARKERS = 44
+PROOF_MESSAGES = [
+    "DSF_PAIR takes 2 argument(s) but got 1.",
+    "DSF_PAIR takes 2 argument(s) but got 3.",
+    "CALC: DSF_PAIR takes 2 argument(s) but got 0.",
+    "Call to DSF_EDGE exceeds the maximum call depth of 1000.",
+    "signature=DSF_EDGE($N)  active=0",
+    "UPPER is a built-in function and cannot be redefined.",
+    "RECNO is a built-in function and cannot be redefined.",
+    "FORMULA error: division by zero",
+    "VAR error: division by zero",
+    "IF error: division by zero",
+    "A function cannot be defined inside a SCAN, LOOP, WHILE or UNTIL body.",
+    "No function named DSF_INLOOP is defined.",
+    "SUM is a reserved SQL aggregate name",
+    "COUNT is a reserved SQL aggregate name",
+]
 
 ONE = ["FUNCTION ONE1($A)", "RETURN $A", "ENDFUNC"]
 AFTER = '? "AFTER" + "-OK"'
@@ -68,6 +89,9 @@ CASES = [
     ("stop unwinds", ["FUNCTION STOP1()", "LOCAL $X, $Y", "LOCAL $X", NEVER, "ENDFUNC",
                       "FUNCTION STOP2()", "STOP1()", NEVER, "ENDFUNC", "STOP_ON_ERROR ERROR", "STOP2()", NEVER],
      ["already declared in this function", "stopped (STOP_ON_ERROR ERROR)"], ["NEVER-RUN"]),
+    ("bare indexed assignment in a frame",
+     ["FUNCTION PUT1($VALS)", "LOCAL $own", "VAR own = {0}", "$own[1] = 4", "$vals[1] = $own[1]", "ENDFUNC",
+      "VAR own = {1}", "VAR vals = {2}", "PUT1($vals)", '? "R=" + $vals[1] + $own[1]'], ["R=41"], ["Unknown command"]),
     ("macro expands once", ["SET VAR m = 100", "VAR cnt = 0",
                             "FUNCTION BUMP($x)", "VAR cnt = $cnt + 1", "SET VAR m = 200", "RETURN $x", "ENDFUNC",
                             "FUNCTION OUTER()", "RETURN BUMP(1) + &m", "ENDFUNC",
@@ -84,6 +108,14 @@ CASES = [
                                  "FUNCTION LIST", AFTER],
      ["SUM is a reserved SQL aggregate name", "COUNT is a reserved SQL aggregate name",
       "AVG is a reserved SQL aggregate name", "No user functions defined.", "AFTER-OK"], []),
+    ("postfix subscript journaled",
+     ["VAR a = {10}",
+      "FUNCTION F($x)", "VAR a[1] = $a[1] + 1", "RETURN $x", "ENDFUNC",
+      "FUNCTION G()", "RETURN $a[1] + F(100) + $a[1]", "ENDFUNC",
+      '? "TOP=" + ($a[1] + F(100) + $a[1])',
+      "VAR a = {10}",
+      '? "FN=" + G()'],
+     ["TOP=121", "FN=121"], ["TOP=122", "FN=122"]),
     # Review #2150: a RETURN from inside an IF closes those IF levels in leave_frame(),
     # so the E15 list of open IFs must be trimmed too. No false report, and no stop.
     ("return inside IF, E15", ["FUNCTION SIGN2($n)", "IF $n < 0", "RETURN -1", "ENDIF", "RETURN 1", "ENDFUNC", "? SIGN2(-5)", AFTER],
@@ -114,17 +146,34 @@ def run(engine, folder, lines, nested):
     return done.returncode, done.stdout
 
 
+def proof_case(folder):
+    """The M3 proof script, its sandbox slots moved into the temporary folder."""
+    lines = []
+    for line in PROOF.read_text(encoding="utf-8").splitlines():
+        slot = re.fullmatch(r"SET PATH (\w+) (\w+)/sandbox", line)
+        if slot:
+            (Path(folder) / slot[2]).mkdir(exist_ok=True)
+            line = f"SET PATH {slot[1]} {Path(folder).as_posix()}/{slot[2]}"
+        lines.append(line)
+    return ("M3 proof script", lines, [*PROOF_MESSAGES, "DSF-REGRESSION-DONE"], [])
+
+
 def main():
     engine = str(Path(sys.argv[1]).resolve())
     failed = 0
     with tempfile.TemporaryDirectory() as folder:
+        cases = [*CASES, proof_case(folder)]
         for nested in (False, True):
-            for name, lines, want, forbid in CASES:
+            for name, lines, want, forbid in cases:
                 code, said = run(engine, folder, lines, nested)
                 problems = [f"missing '{w}'" for w in want if w not in said]
                 problems += [f"printed '{f}'" for f in forbid if f in said]
                 if name == "hand script" and len(re.findall(r"M2_\w+:PASS", said)) != len(MARKERS):
                     problems.append("wrong number of markers")
+                if name == "M3 proof script":
+                    got = re.findall(r"F_T\w+:(\.[TF]\.)", said)
+                    if got != [".T."] * PROOF_MARKERS:
+                        problems.append(f"{got.count('.T.')} of {PROOF_MARKERS} markers true")
                 if code != 0:
                     problems.append(f"exit {code}")
                 failed += bool(problems)
@@ -132,7 +181,7 @@ def main():
                       + (": " + "; ".join(problems) if problems else ""))
                 if problems and "-v" in sys.argv:
                     print(said)
-    total = 2 * len(CASES)
+    total = 2 * (len(CASES) + 1)
     print(f"{total - failed} of {total} cases held")
     return 1 if failed else 0
 

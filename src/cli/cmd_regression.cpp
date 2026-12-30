@@ -400,7 +400,8 @@ enum class RegressionValidator {
     DescribeViewV1,       // 2026-12-22 DESCRIBE a view, step 4 (DQ-0263)
     WorkspaceViewsV1,     // 2026-12-22 VIEW: saved SELECTs of a workspace, read by SQLSEL (DQ-0263)
     WorkspaceViewsSaveV1, // 2026-12-22 views in the workspace file, memo and minidb (DQ-0263 step 2)
-    CascadeViewsV1        // 2026-12-22 Cascade ERP views live against stored rows (DQ-0263 step 3)
+    CascadeViewsV1,       // 2026-12-22 Cascade ERP views live against stored rows (DQ-0263 step 3)
+    DotscriptFuncV1       // 2026-12-29 DotScript functions, frames, LOCAL, RETURN (AIF-218 M3)
 };
 
 struct RegressionSpec {
@@ -2932,6 +2933,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         true,
         RegressionValidator::DescribeViewV1,
         true    // DESCRIBE prints through cli::cmdout
+    },
+    {
+        "DOTSCRIPT_FUNC",
+        "dotscript_functions_regression.dts",
+        "DOTSCRIPT FUNCTIONS, FRAMES, LOCAL AND RETURN (AIF-218, pointing at AIF-109; build plan M3, 2026-12-29 PT). A FUNCTION is defined inline with its parameters on the signature line (D1, D3); a LOCAL is declared and is visible to callees, and an inner declaration shadows it (D2); the call depth stops at 1000 (D4). DotscriptFuncV1 grades 44 markers and 11 message blocks. F_T1 a result used in an expression; F_T2 positional binding; F_T3 FUNC_PARAM_COUNT, body not run, no value stored; F_T4 LOCAL shadows a global; F_T5 callees read the caller's local and an inner shadow wins; F_T6 an array parameter is shared with the caller and rebinding it stays local (C1, F11; uses AIF-038 indexed assignment); F_T7 factorial recursion; F_T8 frame 1000 runs, frame 1001 is FUNC_DEPTH, the session is healthy after; F_T9 FUNC_REDEFINE_BUILTIN; F_T10 calls inside SCAN and LOOP bodies; F_T11-F_T15 and F_T17 from functions spec sec. 14. NOT CLAIMED: --script (F_T16), which src/tests/test_dotscript_functions_cli.py runs beside DOTSCRIPT; loops inside bodies (M4); that a refusal is recorded for STOP_ON_ERROR. Disposable SANDBOX DSFREGR erased at the end; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DotscriptFuncV1,
+        true    // FUNC_* messages print through cli::cmdout
     }
 };
 
@@ -19713,6 +19723,96 @@ bool validate_dotscript_out(const std::string& transcript)
     return true;
 }
 
+// DOTSCRIPT_FUNC (2026-12-29 PT, AIF-218, build plan M3). Every marker once, in
+// order and true; each refusal inside its own block.
+bool validate_dotscript_func(const RegressionSpec& spec, const std::string& transcript)
+{
+    const char* L = "DOTSCRIPT_FUNC";
+    const auto block_has = [&](const std::string& id, std::initializer_list<const char*> wanted) {
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, id + "-BEGIN", id + "-END", lines, error)) {
+            std::cout << L << ": FAIL -- " << id << ": " << error << "\n";
+            return false;
+        }
+        for (const char* text : wanted) {
+            bool seen = false;
+            for (const std::string& line : lines) {
+                if (line.find(text) != std::string::npos) { seen = true; break; }
+            }
+            if (!seen) {
+                std::cout << L << ": FAIL -- " << id << " did not print: " << text << "\n";
+                return false;
+            }
+        }
+        return true;
+    };
+    if (!block_has("DSF-T3A", {"DSF_PAIR takes 2 argument(s) but got 1."})) return false;
+    if (!block_has("DSF-T3B", {"DSF_PAIR takes 2 argument(s) but got 3."})) return false;
+    if (!block_has("DSF-T3C", {"CALC: DSF_PAIR takes 2 argument(s) but got 0."})) return false;
+    if (!block_has("DSF-T8A", {"Call to DSF_EDGE exceeds the maximum call depth of 1000."})) return false;
+    if (!block_has("DSF-T8B", {"signature=DSF_EDGE($N)  active=0"})) return false;
+    if (!block_has("DSF-T9A", {"UPPER is a built-in function and cannot be redefined."})) return false;
+    if (!block_has("DSF-T9B", {"RECNO is a built-in function and cannot be redefined."})) return false;
+    if (!block_has("DSF-T14", {"FORMULA error: division by zero", "VAR error: division by zero", "IF error: division by zero"})) return false;
+    if (!block_has("DSF-T17A", {"A function cannot be defined inside a SCAN, LOOP, WHILE or UNTIL body."})) return false;
+    if (!block_has("DSF-T17B", {"No function named DSF_INLOOP is defined."})) return false;
+    if (!block_has("DSF-T18", {"SUM is a reserved SQL aggregate name", "COUNT is a reserved SQL aggregate name"})) return false;
+    if (transcript.find("DSF-REGRESSION-DONE") == std::string::npos) {
+        std::cout << L << ": FAIL -- the script did not reach its end.\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 44> kMarkers = {{
+        "F_T0_fixture_written",
+        "F_T1_result_in_expression",
+        "F_T1_nested_result_stored",
+        "F_T2_first_then_second",
+        "F_T2_swapped_arguments",
+        "F_T2_body_ran_twice",
+        "F_T3_body_not_run",
+        "F_T3_no_value_stored",
+        "F_T4_local_wins_inside",
+        "F_T4_outer_intact_after",
+        "F_T5_outer_local_kept",
+        "F_T5_callee_reads_caller_local",
+        "F_T5_seen_two_calls_down",
+        "F_T5_inner_shadow_wins",
+        "F_T5_global_intact_after",
+        "F_T6_callee_sees_write",
+        "F_T6_caller_sees_write",
+        "F_T6_callee_rebinds",
+        "F_T6_caller_not_rebound",
+        "F_T6_shared_two_calls_down",
+        "F_T7_factorial_5",
+        "F_T7_factorial_10",
+        "F_T8_stopped_at_frame_1000",
+        "F_T8_calls_work_after",
+        "F_T8_locals_work_after",
+        "F_T9_builtin_upper_kept",
+        "F_T9_builtin_recno_kept",
+        "F_T10_scan_call_statement",
+        "F_T10_scan_call_result",
+        "F_T10_loop_call_statement",
+        "F_T10_loop_call_result",
+        "F_T11_bare_name_is_field",
+        "F_T11_sigil_name_is_variable",
+        "F_T12_new_global_visible",
+        "F_T13_caller_ifs_intact",
+        "F_T14_once_on_success",
+        "F_T14_once_each_on_failure",
+        "F_T15_direct_subscript",
+        "F_T15_stored_subscript",
+        "F_T17_body_not_run",
+        "F_T18_macro_expands_once",
+        "F_T18_postfix_order_top_and_fn",
+        "F_T18_macro_recursion_explicit_stack",
+        "F_T18_sql_aggregates_reserved"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "F_T", kMarkers)) return false;
+    std::cout << L << ": PASS -- 44 markers and 11 message blocks.\n";
+    return true;
+}
+
 bool validate_regression_transcript(const RegressionSpec& spec,
                                     const std::string& transcript)
 {
@@ -19952,6 +20052,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_optimize_report(transcript);
         case RegressionValidator::SortRowRulesV1:
             return validate_sort_row_rules(transcript);
+        case RegressionValidator::DotscriptFuncV1:
+            return validate_dotscript_func(spec, transcript);
         case RegressionValidator::CascadeViewsV1:
             return validate_cascade_views(transcript);
         case RegressionValidator::WorkspaceViewsSaveV1:
