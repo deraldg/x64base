@@ -13,7 +13,7 @@ import { caption, menuRows, planMenu } from '../lib/menu.js';
 import { applyForType } from '../lib/picture.js';
 import { findScreen, listOf, readScreens, screenRows, sheetOf } from '../lib/screens.js';
 import { shownText } from '../lib/shown.js';
-import { asWord, literal } from '../lib/sql.js';
+import { asWord, literal, rowsOf } from '../lib/sql.js';
 import { readTheme } from '../lib/theme.js';
 
 const file = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').split(/\r?\n/).filter(Boolean);
@@ -129,6 +129,13 @@ test('a screen row that is wrong is named, and the rest is drawn', () => {
   assert.deepEqual(doc.screens, [{ id: 'P', path: 'One' }]);
   assert.match(readScreens([]).error, /no window/);
   assert.match(readScreens([{ ...row('DOC', '', ''), reckind: 'DOC', source: 'View = v AS SELECT * FROM w\nView = w AS SELECT * FROM v' }]).error, /reads itself/);
+});
+
+test('a list that follows another reads only its rows, also when it is a view', () => {
+  assert.equal(rowsOf('A', '', ''), 'SELECT * FROM A');
+  assert.equal(rowsOf('A', '', 'ID = (1)'), 'SELECT * FROM A WHERE ID = (1)');
+  assert.equal(rowsOf('A', 'SELECT ID FROM B', ''), 'SELECT ID FROM B');
+  assert.equal(rowsOf('A', 'SELECT ID FROM B ORDER BY ID', 'ID = (1)'), 'SELECT * FROM (SELECT ID FROM B ORDER BY ID) v WHERE ID = (1)');
 });
 
 test('a value becomes a literal, or is refused', () => {

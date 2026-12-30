@@ -43,6 +43,12 @@ backstop of contract S, 9m is not in it.
 | Send much | 4,000 bytes for a query; 600 requests a minute |
 | Get in anywhere else | each program has a user of its own, and systemd is told to keep both off the internet (that one rule is not tested) |
 
+A report that takes a second or more there is asked once: `UIDEF_WEB_KEEP=1` lets the page
+keep the answer of a slow query while it runs, which is right only because nobody writes to
+these tables. `x64base-warm` opens every screen once after a start or an update, one at a
+time, so the first visitor does not wait either. What it found is in
+`journalctl -u x64base-warm`.
+
 One address can be a whole class or office. Sixty a minute is then shared.
 
 ## Set up
@@ -93,6 +99,7 @@ installs its security updates by itself, but a new kernel still waits for a rest
 | `setup.sh` | sets up or updates the server |
 | `Update-PublicPage.ps1` | the update, from Windows |
 | `x64base-sqld.service`, `x64base-page.service` | the two programs as services, locked down |
+| `x64base-warm.service`, `warm.mjs` | opens every screen once after a start |
 | `sqld.json`, `Caddyfile`, `logrotate` | the settings of the SQL server, the HTTPS door and the log |
 
 ## Tested, and not
@@ -135,6 +142,14 @@ With the creamery and the boat company as the fifth and sixth, the same day: the
 screens and reports answered, the slowest in 1.3 s. Twenty-four too large queries at once: 8
 stopped by the memory limit, 16 told to try again, the longest 5 s; the server used 446 MB
 at the most and the page 144 MB.
+
+The real server is about three times slower than that container. Checked there the same
+evening: "What we own and what we owe" took 3 seconds, and opened for three readers at once in
+both companies it passed the 5 seconds and said that the database was not answering. Hence the
+kept answers. With the SQL server slowed down to the same pace in the container, those eight
+readers waited 5 seconds at most before the answers were kept, and 0.1 s after. The same check found
+one list of the boat company over its memory and, in both companies, lists that did not
+follow the row selected above them; both are fixed.
 
 Not tested: a flood of traffic, more than a few visitors at once. Nobody from outside has
 tried to break in. On that server `apt-get update` and the firewall were typed by hand;

@@ -39,6 +39,7 @@ trap 'rm -rf "$work"' EXIT
 to="$work/x64base-public-page"
 mkdir -p "$to"/{bin,tables}
 install -m 755 "$programs/x64base_sqld" "$programs/sqld_new_login" "$node" "$to/bin/"
+install -m 644 "$here/warm.mjs" "$to/bin/"
 strip "$to/bin/x64base_sqld" "$to/bin/sqld_new_login"
 
 web="$repo/gui/web"
@@ -68,7 +69,7 @@ done
 "$node" -e 'console.log(JSON.stringify(process.argv.slice(1).map((r) => Object.fromEntries(r.trim().split("\n").map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]))), null, 1))' "${rows[@]}" > "$to/apps.json"
 for app in "${APPS[@]}"; do grep -q "/tables/$app/dbf\"" "$here/sqld.json" || { echo "sqld.json has no database for $app" >&2; exit 1; }; done
 cp "$repo/dottalkpp/data/systems/chinook/LICENSE.md" "$to/tables/chinook/"
-cp "$here"/{setup.sh,Caddyfile,README.md,x64base-sqld.service,x64base-page.service,sqld.json,logrotate} "$to/"
+cp "$here"/{setup.sh,Caddyfile,README.md,x64base-sqld.service,x64base-page.service,x64base-warm.service,sqld.json,logrotate} "$to/"
 git -C "$repo" rev-parse HEAD > "$to/COMMIT"
 tar -C "$work" --owner=0 --group=0 -czf "$out" x64base-public-page
 echo "$out  $(du -h "$out" | cut -f1), $(find "$to/tables" -name '*.dbf' | wc -l) tables for ${APPS[*]}, commit $(cut -c1-9 "$to/COMMIT")"

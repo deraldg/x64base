@@ -31,7 +31,7 @@ apt=(env DEBIAN_FRONTEND=noninteractive apt-get -q -o DPkg::Lock::Timeout=300)
 # neither can change a program, a table or its own settings.
 for u in x64sqld x64page; do id "$u" >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin "$u"; done
 
-systemctl stop x64base-page x64base-sqld 2>/dev/null || true
+systemctl stop x64base-warm x64base-page x64base-sqld 2>/dev/null || true
 rm -rf /opt/x64base.new
 mkdir -p /opt/x64base.new
 cp -r bin page COMMIT /opt/x64base.new/
@@ -63,12 +63,13 @@ install -m 640 -g x64sqld sqld.json /etc/x64base/sqld.json
 install -m 640 -g x64page apps.json /etc/x64base-page/apps.json
 printf 'UIDEF_WEB_PUBLIC=https://%s\n' "$name" > /etc/x64base-page/env
 sed "s/try\.example\.org/$name/" Caddyfile > /etc/caddy/Caddyfile
-install -m 644 x64base-sqld.service x64base-page.service /etc/systemd/system/
+install -m 644 x64base-sqld.service x64base-page.service x64base-warm.service /etc/systemd/system/
 install -m 644 logrotate /etc/logrotate.d/x64base-sqld
 systemctl daemon-reload
-systemctl enable x64base-sqld x64base-page caddy
+systemctl enable x64base-sqld x64base-page x64base-warm caddy
 systemctl restart x64base-sqld x64base-page
 systemctl reload-or-restart caddy
+systemctl restart --no-block x64base-warm   # opens every screen once, about two minutes, while the page already answers
 
 # Only SSH and the web page can be reached from outside. SSH first, on the port it really
 # uses, so that turning the firewall on cannot lock its owner out.

@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: gui
 // layer: source
-// owns: a value from a row as a literal in a SELECT, and a clicked name as a word of its own
+// owns: the SELECT of a list, a value from a row as a literal in it, and a clicked name as a word of its own
 // project: project.x64base.gui
 // lane: AIF-201
 // owner: member.derald
@@ -16,6 +16,13 @@ export function literal(type, text) {
   if ('NFIBY'.includes(type)) return /^-?\d+(\.\d+)?$/.test(text) ? `(${text})` : undefined;
   if (type === 'C' || type === 'V') return text.includes('\0') ? undefined : `('${text.replaceAll('\\', '\\\\').replaceAll("'", "''")}')`;
   return undefined;
+}
+
+/** The rows of a table, or of a view's SELECT, whose fields pass `where`. The server knows
+ *  no views, so a view that follows another list is put in the FROM; its own order stays. */
+export function rowsOf(table, view, where) {
+  if (view && !where) return view;
+  return `SELECT * FROM ${view ? `(${view}) v` : table}${where && ` WHERE ${where}`}`;
 }
 
 /** `name` with the spaces it needs to stay a word of its own between `before` and `after`. */

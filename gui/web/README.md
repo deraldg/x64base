@@ -49,7 +49,8 @@ browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
 - `lib/screens.js` reads a table of designed screens (`dottalkpp/data/apps/README.md`,
   "Designed screens") by the rules of `gui/uidef/uidef_document.cpp`: tabs, lists,
   labels, and which list follows which row. A list that follows is read again when
-  another row is selected. A report with a View runs its SELECT each time. A part this
+  another row is selected. A report with a View runs its SELECT each time, unless
+  `UIDEF_WEB_KEEP=1` says that nobody writes to the tables (`lib/kept.js`). A part this
   page cannot draw is left out and named in Help, About this menu.
 - `/screens/<id>` opens a screen by its fixed id, such as `/screens/CU_SO`. `/` opens
   the app's first screen, and `/tables` lists the tables.

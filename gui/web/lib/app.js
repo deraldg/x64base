@@ -12,11 +12,12 @@ import { cache } from 'react';
 import { JdbcType, MetaKind } from '../../../bindings/js/src/index.js';
 import { APPS, APP_HEADER } from './apps.js';
 import { CannotRead, hasSqlLogin, read as readFrom } from './connection.js';
+import { KEPT } from './kept.js';
 import { menuRows, planMenu } from './menu.js';
 import { LIMITS, PUBLIC } from './public.js';
 import { listOf, readScreens, screenRows, sheetOf } from './screens.js';
 import { nativeText, shownText } from './shown.js';
-import { literal } from './sql.js';
+import { literal, rowsOf } from './sql.js';
 import { THEME_COOKIE, plainTheme, readTheme } from './theme.js';
 
 /** How many rows a page asks for: at first, then with each "Show more". */
@@ -30,6 +31,11 @@ export const thisApp = cache(async () => {
 });
 /** Runs `ask(client)` on that app's database. */
 export const read = async (ask) => readFrom((await thisApp()).database, ask);
+/** One of the app's own SELECTs, kept when the tables do not change (lib/kept.js). */
+const select = async (sql, maxRows = 0) => {
+  const { database } = await thisApp(), run = () => readFrom(database, (db) => db.query(sql, { maxRows }));
+  return KEPT ? KEPT.ask(JSON.stringify([database, maxRows, sql]), run) : run();
+};
 
 const at = (columns, name) => columns.findIndex((c) => c.name.toUpperCase() === name);
 
@@ -62,7 +68,7 @@ const loadScreens = cache(async () => {
   const real = await realTable(asked);
   if (!real) return none(`The database has no table ${asked}, so there are no designed screens.`);
   try {
-    return readScreens(screenRows(await read((db) => db.query(`SELECT * FROM ${real}`))));
+    return readScreens(screenRows(await select(`SELECT * FROM ${real}`)));
   } catch (e) {
     return none(`The screens in ${real} can't be used: ${e.message}`);
   }
@@ -74,7 +80,7 @@ const loadTheme = async () => {
   if (!asked || !table) return plainTheme();
   const real = await realTable(table);
   if (!real) return plainTheme(`The database has no table ${table}, so the page uses its own colors.`);
-  return readTheme(await read((db) => db.query(`SELECT * FROM ${real}`)), asked, (await cookies()).get(THEME_COOKIE)?.value);
+  return readTheme(await select(`SELECT * FROM ${real}`), asked, (await cookies()).get(THEME_COOKIE)?.value);
 };
 
 /** The app: its name, its menu, its screens, its theme and its tables. Read once for each page. */
@@ -98,7 +104,7 @@ export const loadApp = cache(async () => {
     const real = await realTable(menuTable);
     if (!real) return { ...known, problems: [menuTable ? `The database has no menu table ${menuTable}.` : 'This app names no menu table.'] };
     try {
-      return { ...known, ...planMenu(menuRows(await read((db) => db.query(`SELECT * FROM ${real}`))), tables, doc.screens) };
+      return { ...known, ...planMenu(menuRows(await select(`SELECT * FROM ${real}`)), tables, doc.screens) };
     } catch (e) {
       return { ...known, problems: [e.message] };   // the tables still open without a menu
     }
@@ -118,16 +124,16 @@ const hintsOf = cache(async (table) => {
  * The first `limit` rows of a table, every value as the text to show:
  * { columns: [{ name, caption, right, help }], rows: string[][], total, limit, keys }.
  * total is null when only "more than these" is known. `fields` limits the columns; a
- * `where` is SQL; a `select` is a view's, run instead of the table, which then only
- * describes the columns. keys has, for each name in `keep`, that field of every row as
+ * `where` is SQL; a `view` is a view's SELECT, run instead of the table, which then only
+ * describes the columns; `where` then picks among its rows. keys has, for each name in `keep`, that field of every row as
  * x64base holds it.
  */
-async function readRows({ table, limit, fields = [], where = '', select = '', keep = [] }) {
-  const hints = await hintsOf(table), only = where && ` WHERE ${where}`;
-  const data = await read((db) => db.query(select || `SELECT * FROM ${table}${only}`, { maxRows: limit }));
+async function readRows({ table, limit, fields = [], where = '', view = '', keep = [] }) {
+  const hints = await hintsOf(table);
+  const data = await select(rowsOf(table, view, where), limit);
   const total = data.rows.length < limit ? data.rows.length
-    : select ? (data.more ? null : data.rows.length)
-    : Number((await read((db) => db.query(`SELECT COUNT(*) FROM ${table}${only}`))).rows[0][0]);
+    : view ? (data.more ? null : data.rows.length)
+    : Number((await select(`SELECT COUNT(*) FROM ${table}${where && ` WHERE ${where}`}`)).rows[0][0]);
   const wanted = fields.length ? fields.map((f) => at(data.columns, f.toUpperCase())).filter((i) => i >= 0) : data.columns.map((_, i) => i);
   const shown = wanted.flatMap((i) => {
     const c = data.columns[i], hint = hints.get(c.name.toUpperCase());
@@ -172,7 +178,7 @@ export const loadList = cache((id, value, wanted) => answer(async () => {
     where = `${field} = ${equal}`;
   }
   const keep = [...new Set(doc.relations.filter((r) => doc.tables.get(r.parent) === list.table).map((r) => r.on))];
-  return readRows({ table, limit, fields: list.fields, where, select: list.select, keep });
+  return readRows({ table, limit, fields: list.fields, where, view: list.select, keep });
 }));
 
 /**
