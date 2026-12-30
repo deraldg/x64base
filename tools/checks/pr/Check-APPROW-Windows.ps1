@@ -10,6 +10,9 @@
 # And after the column Theme (AIF-215, 2026-12-29): the launchers need the new house_app_check.
 # The desktop apps read their colors from HOUSE_Themes too (2026-12-29): sap_app and uidef_grid_test are built as well.
 # And after View, Colors (2026-12-29): uidef_menu_test covers it, with a settings file of its own.
+# Runs again after PRs 1192 to 1199 (2026-12-29): the menu test that failed on Windows is fixed,
+# Chinook is an app, the pseudo-SAP app's screens are rows, and both companies' tables of
+# screens are made again. It checks every app's row now, and those apps' lists.
 # Fallback: revert the PR. It changes no engine code and no file format.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
 # the merge and posts the verdict on board.worklog. By hand:
@@ -34,7 +37,7 @@ try {
     $verdicts['App row code present'] = 'PASS'
 
     Write-Host 'Building the apps and their tests (output in the runs log)...'
-    $tests = @('uidef_app_test', 'uidef_menu_test', 'uidef_grid_test')
+    $tests = @('uidef_app_test', 'uidef_menu_test', 'uidef_grid_test', 'uidef_screen_test_sap')
     $targets = @('house_app_check') + $tests   # the launchers need the checker, also when an app is open
     $built = @()
     foreach ($app in 'cascade_app', 'house_app', 'sap_app') {
@@ -61,10 +64,11 @@ try {
         $verdicts[$t] = if ($rc -eq 0) { 'PASS' } elseif ($rc -eq 77) { 'SKIPPED (no display)' } else { "FAIL (exit $rc; $($bad | Select-Object -First 1))" }
     }
 
+    $apps = 'cascade', 'sap', 'students', 'foxpro', 'boats', 'creamery', 'chinook'
     $check = Get-ChildItem -Path 'build' -Recurse -File -Filter 'house_app_check.exe' | Where-Object { $_.FullName -like '*\Release\*' } | Select-Object -First 1
     if (-not $check) { $verdicts['House app checker'] = 'FAIL (house_app_check.exe is missing)' }
     else {
-        foreach ($app in 'cascade', 'students') {
+        foreach ($app in $apps) {
             $said = @(& $check.FullName 'dottalkpp\data\apps\HOUSE_Apps.dbf' $app --data 'dottalkpp\data' 2>&1 | ForEach-Object { "$_" })
             $rc = $LASTEXITCODE
             $said | Out-File -Append -FilePath $runLog
@@ -72,7 +76,17 @@ try {
         }
         $said = @(& pwsh -NoProfile -File .\house_app.run.ps1 2>&1 | ForEach-Object { "$_" })
         $said | Out-File -Append -FilePath $runLog
-        $verdicts['The launcher lists both apps'] = if (($said -match 'cascade ') -and ($said -match 'students ')) { 'PASS' } else { "FAIL ($($said | Select-Object -First 1))" }
+        $gone = @($apps | Where-Object { -not ($said -match "\b$_ ") })
+        $verdicts['The launcher lists every app'] = if (-not $gone) { 'PASS' } else { "FAIL (not $($gone -join ', '); $($said | Select-Object -First 1))" }
+    }
+    # The generated files of these three apps are up to date, and their reports add up in SQLite.
+    $py12 = Join-Path (Get-Location) '.venv312\Scripts\python.exe'
+    foreach ($t in 's4style_app_test', 'orf_app_test', 'ltc_app_test') {
+        "==== $t" | Out-File -Append -FilePath $runLog
+        $said = @(& $py12 -B ".\gui\uidef\$t.py" 2>&1 | ForEach-Object { "$_" })
+        $rc = $LASTEXITCODE
+        $said | Out-File -Append -FilePath $runLog
+        $verdicts[$t] = if ($rc -eq 0) { 'PASS' } else { "FAIL (exit $rc; $($said | Where-Object { $_ -match 'FAIL|Error' } | Select-Object -First 1))" }
     }
     $PSNativeCommandUseErrorActionPreference = $true
 }
