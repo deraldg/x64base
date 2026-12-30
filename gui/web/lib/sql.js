@@ -27,3 +27,9 @@ export function rowsOf(table, view, where) {
 
 /** `name` with the spaces it needs to stay a word of its own between `before` and `after`. */
 export const asWord = (before, name, after) => `${/[^\s.(]$/.test(before) ? ' ' : ''}${name}${/^[\w'"]/.test(after) ? ' ' : ''}`;
+
+/** The query a link brings along, as in /sql#ask=SELECT%201, or ''. What follows the # stays in the browser. */
+export function askedBy(hash) {
+  if (!hash.startsWith('#ask=')) return '';
+  try { return decodeURIComponent(hash.slice(5)); } catch { return ''; }
+}
