@@ -35,7 +35,7 @@ inline constexpr std::size_t kDotScriptMaxCallDepth = dottalk::build::dotscript_
 // included. Same discipline as the call cap, and a separate count: a function
 // call uses no script depth. Subscripts still nest on the C++ stack, so this
 // cap is far below the call cap. The value is provisional, for the owner.
-inline constexpr std::size_t kDotScriptMaxScriptDepth = 16;
+inline constexpr std::size_t kDotScriptMaxScriptDepth = dottalk::build::dotscript_max_script_depth;
 
 // Where a line came from. An empty file means the prompt.
 struct SourceSite {
