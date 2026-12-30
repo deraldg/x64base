@@ -38,7 +38,8 @@
 //
 // notes:
 //   CREATE with no usable table/field specification shows usage and does not create a file.
-//   AUTOINC as a type makes an integer field that a VFP table numbers on every new row
+//   AUTOINC as a type makes an integer field that a table numbers on every new row: I in a
+//   VFP table, N(10,0) in a dBASE or FoxPro 2.6 table
 //   (one per table; SET AUTOINC sets its next number and step). An x64 table numbers its
 //   primary key instead: SET UNIQUE FIELD <name> PRIMARY.
 //   Relative table names resolve through the configured DBF path slot.
@@ -74,6 +75,7 @@
 #include "xbase/dbf_create.hpp"
 #include "xbase/field_codec.hpp"
 #include "xbase/field_name_policy.hpp"
+#include "cli/rule_catalog.hpp"
 #include "cli/command_output.hpp"
 #include "datatype_index.hpp"
 #include "memo/memo_auto.hpp"
@@ -274,11 +276,9 @@ static bool parse_one(const std::string& part,
     // the format's own mark.
     if (up_copy(typeAndParams) == "AUTOINC") {
         std::string extra;
-        if (flavor != Flavor::VFP) {
-            err = flavor == Flavor::X64
-                ? "CREATE: an x64 table numbers its primary key, so " + fname +
-                      " is an ordinary field and then: SET UNIQUE FIELD " + fname + " PRIMARY. Nothing was created."
-                : "CREATE: AUTOINC is built for VFP tables only so far. Nothing was created.";
+        if (flavor == Flavor::X64) {
+            err = "CREATE: an x64 table numbers its primary key, so " + fname +
+                      " is an ordinary field and then: SET UNIQUE FIELD " + fname + " PRIMARY. Nothing was created.";
             return false;
         }
         if (ps >> extra) {
@@ -286,7 +286,7 @@ static bool parse_one(const std::string& part,
                   "'; NEXT and STEP go in SET AUTOINC FIELD. Nothing was created.";
             return false;
         }
-        typeAndParams = "I";
+        typeAndParams = flavor == Flavor::VFP ? "I" : "N(10,0)";   // classic has no integer type
         fs.autoinc = true;
     }
     const char T = (char)std::toupper((unsigned char)typeAndParams[0]);
@@ -719,15 +719,15 @@ void cmd_CREATE(xbase::DbArea& area, std::istringstream& args)
         }
     }
 
+    const std::filesystem::path outp =
+        resolve_dbf_slot_path(std::filesystem::path(xbase::dbNameWithExt(table)));
+    const std::string path = s8(outp);
+
     if (area.isOpen())
     {
         orderstate::clearOrder(area);
         area.close();
     }
-
-    const std::filesystem::path outp =
-        resolve_dbf_slot_path(std::filesystem::path(xbase::dbNameWithExt(table)));
-    const std::string path = s8(outp);
 
     if (!xbase::dbf_create::create_dbf(path, fields, flavor, err))
     {
@@ -757,7 +757,7 @@ void cmd_CREATE(xbase::DbArea& area, std::istringstream& args)
     for (std::size_t i = 0; i < fields.size(); ++i) {
         std::string why;
         if (fields[i].autoinc && !area.setAutoIncDurable(static_cast<int>(i) + 1, 1, 1, &why))
-            cli::cmdout::print_line("CREATE: " + fields[i].name + " was created as a plain integer field; AUTOINC failed: " + why);
+            cli::cmdout::print_line("CREATE: " + fields[i].name + " was created as a plain number field; AUTOINC failed: " + why);
     }
 
     const bool hasMemo = std::any_of(

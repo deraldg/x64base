@@ -31,6 +31,7 @@ related:
 - labs/the_card_that_came_back/deck.py
 - lessons/student/the_card_that_came_back_v0.md
 - lessons/student/follow_the_ring_v0.md
+- lessons/student/score_against_codd_v0.md
 - ../docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md
 credit: 'The storyboard and the chain through history: Derald. The rules, keys and SQL were there before; the lab, lesson, tests and source search: Claude (Anthropic, member.ai.claude).'
 proof_state: runtime_observed

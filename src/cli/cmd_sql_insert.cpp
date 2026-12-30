@@ -266,6 +266,7 @@ static bool insert_one_row(xbase::DbArea& A,
     std::string fence_err;
     // Held until the row has its number too; the same terms append_fenced() asks for.
     const cli::fence::TableFence row_fence(A, /*required=*/true, /*beside_waiting_rows=*/true);
+    if (row_fence.ready && !dottalk::rowkeys::counter_ready(A, err)) return false;
     if (!row_fence.ready || !cli::fence::append_fenced(A, &fence_err, /*caller_holds_fence=*/true)) {
         if (!row_fence.ready) fence_err = row_fence.error;
         err = "table locked (" + (fence_err.empty() ? std::string("lock exists") : fence_err) + ")";

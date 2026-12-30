@@ -783,13 +783,36 @@ bool check_repeats(xbase::DbArea& A, const std::vector<RowWrite>& writes,
 
 bool has_write_checks(xbase::DbArea& A)
 {
-    return (key_check_enabled() && !write_keys(A).empty()) || dottalk::fkeys::governs(A);
+    return (key_check_enabled() && !write_keys(A).empty()) || dottalk::fkeys::governs(A) ||
+           dottalk::rowkeys::has_counter(A);
 }
 
 bool check_writes(xbase::DbArea& A, const std::vector<RowWrite>& writes,
                   std::vector<KeyChange>& changes, KeyRefusal& refusal, std::string& err,
                   bool with_foreign_keys)
 {
+    // The numbers the table gives these new rows must fit in their field.
+    const bool adds = std::any_of(writes.begin(), writes.end(), [](const RowWrite& w) { return w.recno == 0; });
+    if (adds) A.refreshAutoInc();   // a classic table's field may have been declared since this open
+    if (adds && dottalk::rowkeys::has_counter(A)) {
+        for (int f1 = 1; f1 <= static_cast<int>(A.fields().size()); ++f1) {
+            std::uint64_t rows = 0;
+            for (const auto& w : writes) {
+                if (w.recno != 0) continue;
+                const auto v = w.row.values.find(f1);
+                if (v == w.row.values.end() || v->second.find_first_not_of(' ') == std::string::npos) ++rows;
+            }
+            std::string why;
+            const std::uint64_t keep = A.recno64();
+            const bool fit = dottalk::rowkeys::numbers_fit(A, f1, rows, why);
+            if (!fit) {
+                restore_cursor(A, keep);
+                refusal = KeyRefusal{};
+                refusal.reason = why;
+                return false;
+            }
+        }
+    }
     if (!check_repeats(A, writes, changes, refusal, err)) return false;
     if (!with_foreign_keys || writes.empty() || !dottalk::fkeys::governs(A)) return true;
     dottalk::fkeys::TableChange t;

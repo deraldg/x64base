@@ -263,6 +263,7 @@ None of these was read in full. Open the source before you quote it.
 - Allow about 45 minutes after The Card That Came Back (an estimate, not yet timed with a class).
 - Step 5 is a trap, and it is the heart of the lesson. Let students vote on paying the batch before
   they go on.
+- After it, [Score the Database Against Codd](score_against_codd_v0.md) tests DotTalk++ against all of Codd's rules.
 - Pairs well with Explained Is Not Correct: every rule kept, every total right, and still wrong.
 
 ## Next Gate

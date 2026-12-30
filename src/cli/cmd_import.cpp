@@ -229,6 +229,10 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
         cli::cmdout::print_line("IMPORT: table locked (" + import_fence.error + ").");
         return;
     }
+    if (std::string why; !dottalk::rowkeys::counter_ready(a, why)) {
+        cli::cmdout::print_line("IMPORT: refused -- " + why + ".");
+        return;
+    }
 
     // OI-077: one field-rule snapshot for the whole import (rule_catalog.hpp).
     dottalk::constraints::rules::SnapshotScope rule_snapshot;

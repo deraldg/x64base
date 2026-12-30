@@ -345,13 +345,24 @@ public:
     // AUTOINC plan, VFP step (2026-12-30): a VFP integer field that carries
     // the native autoincrement mark (flags 0x0C). The descriptor holds the
     // NEXT number and the STEP; vfp_autoinc.cpp has the measured rules. Always
-    // false for x64 (its one-field PRIMARY key numbers rows) and classic.
+    // false for x64 (its one-field PRIMARY key numbers rows). A classic table
+    // keeps the same in spare bytes of the field's descriptor (vfp_autoinc.cpp).
     bool isAutoIncField(int field1) const noexcept;
     bool hasAutoIncField() const noexcept;
+    int  classic_autoinc_() const noexcept;
+    // Look a classic table's field up again: another program may have declared
+    // it since this open. The paths that number a row call this first.
+    void refreshAutoInc() const noexcept { _classic_autoinc = -1; }
     // Read from disk now, so a number another process drew is seen.
     bool readAutoInc(int field1, long long& next, int& step);
     // Call it under the append lock or commit fence the minting path holds.
     bool storeAutoIncNext(int field1, long long next);
+    // The highest number an AUTOINC field holds in rows 1..upto, deleted ones
+    // included; the lowest long long when there is none. Another program can add
+    // rows without drawing from the counter, in any order, so its rows have to be
+    // read. Each row is read once per open: only rows added since the last call
+    // are read again. Does not move the record pointer or the record buffer.
+    long long highestAutoInc(int field1, std::uint64_t upto);
     // Declare / undeclare. The caller holds the table exclusively and has
     // checked `next` against the numbers in the table.
     bool setAutoIncDurable(int field1, long long next, int step, std::string* err = nullptr);
@@ -778,6 +789,9 @@ public:
         _fields.clear();
         _rawFields.clear();
         _extras.clear();
+        _classic_autoinc = -1;
+        _classic_autoinc_known = 0;
+        _autoinc_seen = AutoIncSeen{};
         _null_flags = NullFlagsColumn{};
         // LOCKSTEP WITH _fields, and the reason this line exists. _null_layout
         // is assigned in ONE place (partitionTrailingSystemField(), below) and
@@ -995,6 +1009,15 @@ private:
     // AIF-091 M1. Parallel to _fields by index; see fieldExtras().
     std::vector<VfpFieldExtras> _extras;
     NullFlagsColumn             _null_flags;
+    // A classic table's AUTOINC field, from the mark in its field descriptor:
+    // -1 not looked up yet, 0 none, else 1-based.
+    mutable int                 _classic_autoinc {-1};
+    // The last answer that was read. A descriptor that cannot be read now does not
+    // make the field an ordinary one: a row would then be added without a number.
+    mutable int                 _classic_autoinc_known {0};
+    // What highestAutoInc() has read since the open.
+    struct AutoIncSeen { int field1 = 0; std::uint64_t rows = 0; long long highest = 0; };
+    AutoIncSeen                 _autoinc_seen;
     // Built by partitionTrailingSystemField(); parallel to _fields, 0-based.
     vfp::NullBitLayout          _null_layout;
     bool                        _system_field_not_last {false};

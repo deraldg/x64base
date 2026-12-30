@@ -390,6 +390,17 @@ struct CommitKeyCounter {
     bool off = false;
     std::uint64_t expect_count = 0;
     std::vector<std::pair<int, long long>> next;   // field1 -> next key
+    std::map<int, long long> step;                 // field1 -> its STEP, read once
+    std::map<int, long long> written;              // field1 -> highest this commit wrote
+
+    // Move the stored counters past them. Once per lock held, not once per row:
+    // each store is a flushed write to the header. A
+    // crash before this repeats no number, because the next draw also looks at
+    // the rows added since (identity_next).
+    void store(xbase::DbArea& A) {
+        for (const auto& [f1, n] : written) dottalk::rowkeys::identity_written(A, f1, n);
+        written.clear();
+    }
 };
 
 static bool table_has_after_trigger(xbase::DbArea& A) noexcept {
@@ -526,6 +537,7 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
                     long long n = 0;
                     if (!parse_whole_number(minted, n)) { kc->off = true; break; }
                     kc->next.emplace_back(f1, n);
+                    kc->step[f1] = dottalk::rowkeys::identity_step(A, f1);
                 }
             }
         }
@@ -601,10 +613,11 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
             long long n = 0;
             if (w->second.find_first_not_of(' ') == std::string::npos) continue;
             if (!parse_whole_number(w->second, n)) { kc->off = true; break; }
-            if (n >= nx) nx = n + dottalk::rowkeys::identity_step(A, f1);
-            // AUTOINC plan, x64 step: a counted-forward key moves the x64
-            // header counter too (one in-place write; nothing for other fields).
-            dottalk::rowkeys::identity_written(A, f1, n);
+            if (n >= nx) nx = n + kc->step[f1];
+            // AUTOINC plan: a counted-forward key moves the stored counter too,
+            // in CommitKeyCounter::store().
+            auto [at, fresh] = kc->written.emplace(f1, n);
+            if (!fresh && n > at->second) at->second = n;
         }
     }
 
@@ -959,6 +972,12 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
         return {CommitStatus::PartialRecordFailure, 0, 1};
     }
 
+    if (std::string why; has_insert && !dottalk::rowkeys::counter_ready(A, why)) {
+        dottalk::table::set_dirty(area0, true);
+        commit_out() << "COMMIT: refused -- " << why << "; the buffer is kept.\n";
+        return {CommitStatus::PartialRecordFailure, 0, 1};
+    }
+
     ctx.restore.emplace(A);
 
     // THE CHECK AT COMMIT (AIF-162, owner 2026-12-28 PT). The records have been
@@ -1292,6 +1311,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
                               (ctx.chunk_bytes != 0 && chunk_b >= ctx.chunk_bytes);
         if (!boundary || it == tb.changes.end()) continue;
 
+        key_counter.store(A);   // before the lock is given back below
         std::string why;
         test_crash_point("chunk-before-checkpoint");
         if (!commit_chunk_checkpoint(ctx, maintain_index, recno, why)) {
@@ -1334,6 +1354,8 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
         if (maintain_index) (void)im->refreshIndex();   // OI-102: others had a turn
 #endif
     }
+
+    key_counter.store(A);
 
     if (applied_fail != 0) {
 #if DOTTALK_HAS_XINDEX

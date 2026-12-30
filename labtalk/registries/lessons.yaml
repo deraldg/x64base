@@ -1150,7 +1150,9 @@ lessons:
   credit: 'The question how to teach and illustrate Codd''s principles with our own system: Derald. The
     lab, lesson, tests and source search: Claude (Anthropic).'
   proof_state: runtime_observed
-  next_gate: A student who did not write it follows it on Windows, with step 8 (run on Linux only, 2026-12-30).
+  next_gate: 'A student who did not write it follows it on Windows, with step 8 (run on Linux only, 2026-12-30).
+    Also compare the rules with Codd''s own text, which the lesson does not cite yet: The Twelve Rules,
+    1986, CODDRULE.TXT at discmaster.textfiles.com.'
 - id: lesson.student.selfdoc_comments_to_help
   title: Comments to Contracts to HELP
   kind: lesson
@@ -1276,6 +1278,7 @@ lessons:
   - labs/the_card_that_came_back/deck.py
   - lessons/student/the_card_that_came_back_v0.md
   - lessons/student/follow_the_ring_v0.md
+  - lessons/student/score_against_codd_v0.md
   - ../docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md
   credit: 'The storyboard and the chain through history: Derald. The rules, keys and SQL were there before;
     the lab, lesson, tests and source search: Claude (Anthropic, member.ai.claude).'
