@@ -34,9 +34,9 @@ for u in x64sqld x64page; do id "$u" >/dev/null 2>&1 || useradd --system --no-cr
 systemctl stop x64base-warm x64base-page x64base-sqld 2>/dev/null || true
 rm -rf /opt/x64base.new
 mkdir -p /opt/x64base.new
-cp -r bin page COMMIT /opt/x64base.new/
+cp -r bin page show COMMIT /opt/x64base.new/
 chown -R root:root /opt/x64base.new
-chmod -R u=rwX,go=rX /opt/x64base.new
+chmod -R u=rwX,go=rX /opt/x64base.new   # Caddy reads show/ itself
 rm -rf /opt/x64base.old
 [[ ! -d /opt/x64base ]] || mv /opt/x64base /opt/x64base.old
 mv /opt/x64base.new /opt/x64base
@@ -73,7 +73,7 @@ systemctl restart --no-block x64base-warm   # opens every screen once, about two
 
 # Only SSH and the web page can be reached from outside. SSH first, on the port it really
 # uses, so that turning the firewall on cannot lock its owner out.
-ssh_ports="$(sshd -T 2>/dev/null | awk '$1 == "port" { print $2 }')"
+ssh_ports="$(sshd -T 2>/dev/null | awk '$1 == "port" { print $2 }' || true)"   # a computer without SSH has no sshd
 for p in ${ssh_ports:-22} 80 443; do ufw allow "$p/tcp"; done
 ufw --force enable
 echo "Set up from commit $(cat COMMIT). Open https://$name/sql once the name points at this computer."

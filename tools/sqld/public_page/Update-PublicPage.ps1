@@ -23,7 +23,7 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false   # exit codes are looked at below
 if ($Name -notmatch '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$') { throw "-Name must be the page's name, such as try.x64base.ai" }
 
-# What a visitor gets. $true when the page and a query through it work.
+# What a visitor gets. $true when the page, a query through it and the companies' screens work.
 function Test-Page {
     $origin = "https://$Name"
     try {
@@ -33,7 +33,14 @@ function Test-Page {
         $count = Invoke-WebRequest "$origin/sql/run" -Method Post -Body $body -ContentType 'application/json' -Headers @{ Origin = $origin } -TimeoutSec 20
         $asked = $count.Content | ConvertFrom-Json
         Write-Host ("Page: {0}, today's look: {1}. A query: {2}" -f $page.StatusCode, $(if ($look) { 'yes' } else { 'no' }), $(if ($asked.rows) { "$($asked.rows[0][0]) items" } else { $asked.error }))
-        return $look -and [bool]$asked.rows
+        $shows = $true
+        foreach ($company in 'creamery', 'boats') {   # the moving screens, which Caddy sends itself
+            $show = Invoke-WebRequest "$origin/show/$company/screens/" -TimeoutSec 20 -SkipHttpErrorCheck
+            $there = $show.StatusCode -eq 200 -and $show.Content -match "href=`"/$company`""
+            Write-Host ("The screens of {0}: {1}" -f $company, $(if ($there) { 'yes' } else { "no ($($show.StatusCode))" }))
+            $shows = $shows -and $there
+        }
+        return $look -and $shows -and [bool]$asked.rows
     } catch { Write-Host "The page does not answer yet: $($_.Exception.Message)"; return $false }
 }
 if ($Check) { if (Test-Page) { exit 0 } else { exit 1 } }

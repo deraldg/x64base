@@ -44,6 +44,17 @@ test('a failure is told to everyone who waits, and not kept', async () => {
   assert.equal(runs(), 1);
 });
 
+test('queries run one at a time, also after a failure, and the wait does not count as slow', async () => {
+  const { kept, query, runs } = start();
+  let inside = 0, most = 0;
+  const one = (run) => async () => { most = Math.max(most, ++inside); try { return await run(); } finally { --inside; } };
+  const fail = async () => { await null; throw new Error('too long'); };
+  await Promise.allSettled([kept.ask('a', one(query(3000))), kept.ask('b', one(fail)), kept.ask('c', one(query(10))), kept.ask('d', one(query(3000)))]);
+  assert.equal(most, 1);
+  await kept.ask('c', query(10));
+  assert.equal(runs(), 4, 'c was quick, so it is asked again');
+});
+
 test('when it is full, the answer unused longest goes', async () => {
   const { kept, query, runs } = start({ mostCells: 22 });   // two answers of ten rows
   await kept.ask('a', query(3000, 10));

@@ -15,7 +15,7 @@ import { ask, get, startPage, until } from '../testing/page.js';
 
 const LIST = [
   { App_ID: 'cascade', Title: 'Cascade', Menu: 'CASCADE_App_Menu', Screens: 'CASCADE_App_Screens', First_Action: 'open.screen', First_Target: 'SALES', Theme: 'GREENBAR' },
-  { App_ID: 'chinook', Title: 'Chinook', About: 'Data by Luis Rocha', First_Action: 'open.table', First_Target: 'Artist' },
+  { App_ID: 'chinook', Title: 'Chinook', About: 'Data by Luis Rocha', First_Action: 'open.table', First_Target: 'Artist', Show: '/show/chinook/screens/' },
 ];
 
 test('one app when no list is named', () => {
@@ -36,7 +36,7 @@ test('which app an address is in', () => {
 });
 
 test('a list that cannot be used is refused', () => {
-  for (const wrong of ['', '{}', '[]', '[{}]', '[null]', '[{"App_ID":"sql"}]', '[{"App_ID":"A/b"}]', '[{"App_ID":"a"},{"App_ID":"a"}]']) assert.throws(() => readApps(wrong), /UIDEF_WEB_APPS/, wrong);
+  for (const wrong of ['', '{}', '[]', '[{}]', '[null]', '[{"App_ID":"sql"}]', '[{"App_ID":"show"}]', '[{"App_ID":"A/b"}]', '[{"App_ID":"a"},{"App_ID":"a"}]']) assert.throws(() => readApps(wrong), /UIDEF_WEB_APPS/, wrong);
 });
 
 test('taking the app off an address leaves the page\'s own alone', () => {
@@ -59,6 +59,10 @@ test('the built page with two apps', { timeout: 120_000, skip: startPage.skip },
   assert.match(artists.body, /Aerosmith/);
   assert.match(artists.body, /Data by Luis Rocha/);
   assert.match(artists.body, /href="\/chinook\/sql"/);
+  assert.match(artists.body, /<a href="\/show\/chinook\/screens\/"/);
+  const front = (await get(port, '/screens/CUSTOMERS')).body;
+  assert.doesNotMatch(front, /<a href="\/show\//);
+  assert.match(front, /<option value="\/show\/chinook\/screens\/"/);
   assert.doesNotMatch(artists.body, /Alpha Robotics/);
   assert.match((await get(port, '/chinook/tables')).body, /href="\/chinook\/tables\/Track"/);
 
