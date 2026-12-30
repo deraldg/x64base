@@ -23,6 +23,7 @@ GitHub holds no copy of these. The backups on Grimwood were not looked at.
 | Pseudo-SAP ERP | An S/4-style teaching ERP: made-up data in SAP's table names. Not affiliated with or endorsed by SAP SE. | `.\house_app.run.ps1 sap` |
 | Oregon Rain Forest | A made-up Oregon boat company, for learning: orders, the shop, parts and the books. PSAP is not affiliated with or endorsed by SAP SE. | `.\house_app.run.ps1 boats` |
 | Long Tom Creamery | A made-up Oregon creamery, for learning: milk, vats, the lab, batches, stores and the books. PSAP is not affiliated with or endorsed by SAP SE. | `.\house_app.run.ps1 creamery` |
+| Chinook Music Store | A sample music store: artists, tracks, customers and invoices. Data (c) 2008-2024 Luis Rocha, MIT license, github.com/lerocha/chinook-database | `.\house_app.run.ps1 chinook` |
 
 ## Versions of DotTalk++
 
@@ -67,12 +68,10 @@ From the [build matrix](../dottalkpp/data/scripts/metadata/SYSBUILDMX_IMPORT_v1.
 
 | Edition | Builds in use | Defined, but nothing runs them |
 | --- | --- | --- |
-| Lean | core-vcpkg, bindings/odbc, tools/odbc_inspect | windows-core, windows-lean-table, windows-lean-lmdb, index-vcpkg, core |
+| Lean | core-vcpkg, bindings/odbc, tools/odbc_inspect, macos-core | windows-core, windows-lean-table, windows-lean-lmdb, index-vcpkg, core, termux-core |
 | Professional | none | none |
 | Educational | none | windows-educational-lmdb |
-| Development | (inline -D), pro-md +sqlite-tool, build.ps1 (pro-md-like), wsl-lean | windows-development-lmdb, pro-md-labtalk, ansi-mt, wsl, wsl-gui-core |
-
-**Behind:** the matrix does not name these build presets: `termux-core`, `s390x-cross`.
+| Development | (inline -D), pro-md +sqlite-tool, build.ps1 (pro-md-like), wsl-lean | windows-development-lmdb, pro-md-labtalk, ansi-mt, wsl, wsl-gui-core, s390x-cross |
 
 ## Tools
 
@@ -120,42 +119,42 @@ What each one's own header says. Retired scripts, and those already shown above,
 
 A script lasts when a check, a scheduled task, a rule book or several other files name it
 ([the rule](../tools/selfdoc/durable_scripts.py)). Its header says what it does and who runs it.
-**Behind:** 354 of 651 have no header yet.
+**Behind:** 305 of 661 have no header yet.
 
 | Folder | Scripts | With a header |
 | --- | --- | --- |
 | `tools` | 6 | 2 |
 | `tools/ai_plugins` | 1 | 1 |
 | `tools/analysis` | 1 | 0 |
-| `tools/backup_tools` | 5 | 5 |
+| `tools/backup_tools` | 8 | 8 |
 | `tools/bbs` | 17 | 10 |
 | `tools/bench` | 1 | 1 |
-| `tools/cascade_erp` | 6 | 0 |
-| `tools/checks` | 10 | 5 |
+| `tools/cascade_erp` | 6 | 1 |
+| `tools/checks` | 10 | 6 |
 | `tools/ci` | 2 | 2 |
 | `tools/comments` | 3 | 0 |
 | `tools/common` | 1 | 0 |
-| `tools/contracts` | 1 | 0 |
-| `tools/coordination` | 14 | 8 |
+| `tools/contracts` | 1 | 1 |
+| `tools/coordination` | 14 | 9 |
 | `tools/database_ecology` | 2 | 0 |
-| `tools/datadict` | 18 | 4 |
-| `tools/dbf` | 8 | 0 |
+| `tools/datadict` | 18 | 13 |
+| `tools/dbf` | 8 | 2 |
 | `tools/demos` | 1 | 1 |
 | `tools/diagram` | 2 | 0 |
 | `tools/duckdb` | 1 | 1 |
 | `tools/formats` | 1 | 0 |
-| `tools/fullstack_docs` | 72 | 18 |
+| `tools/fullstack_docs` | 72 | 25 |
 | `tools/gates` | 2 | 2 |
 | `tools/git` | 14 | 13 |
 | `tools/gui` | 1 | 0 |
-| `tools/gui_preview` | 5 | 0 |
+| `tools/gui_preview` | 6 | 0 |
 | `tools/help` | 1 | 0 |
 | `tools/jdbc` | 2 | 1 |
 | `tools/lanes` | 1 | 0 |
-| `tools/manualgen` | 16 | 2 |
+| `tools/manualgen` | 16 | 4 |
 | `tools/memo` | 1 | 0 |
-| `tools/memory` | 2 | 0 |
-| `tools/notify` | 2 | 1 |
+| `tools/memory` | 2 | 2 |
+| `tools/notify` | 2 | 2 |
 | `tools/odbc` | 3 | 2 |
 | `tools/odbc_inspect` | 11 | 11 |
 | `tools/ollama` | 2 | 2 |
@@ -164,18 +163,19 @@ A script lasts when a check, a scheduled task, a rule book or several other file
 | `tools/proofs` | 1 | 0 |
 | `tools/ps` | 1 | 0 |
 | `tools/recipes` | 3 | 2 |
-| `tools/registries` | 5 | 3 |
+| `tools/registries` | 5 | 4 |
 | `tools/regression` | 1 | 0 |
-| `tools/reports` | 24 | 13 |
+| `tools/reports` | 24 | 16 |
 | `tools/search` | 1 | 0 |
-| `tools/selfdoc` | 9 | 3 |
-| `tools/staging` | 35 | 26 |
+| `tools/selfdoc` | 9 | 4 |
+| `tools/sqld` | 1 | 1 |
+| `tools/staging` | 35 | 27 |
 | `tools/tracking` | 1 | 0 |
-| `tools/vfp` | 2 | 0 |
+| `tools/vfp` | 2 | 1 |
 | `tools/x64de` | 1 | 1 |
 | `tools/xbase_family` | 1 | 1 |
 | main folder | 37 | 37 |
-| everywhere else | 279 | 108 |
+| everywhere else | 284 | 129 |
 
 ## Manuals
 
@@ -206,7 +206,7 @@ A script lasts when a check, a scheduled task, a rule book or several other file
 | [Troubleshooting and known issues](../docs/manuals/user/troubleshooting.md) | development runtime verified |
 | [Workspaces and MiniDBs](../docs/manuals/user/workspaces-and-minidbs.md) | draft |
 
-### Developer manual, 54 chapters
+### Developer manual, 55 chapters
 
 A "stub external authority" chapter is short and points to the document that rules.
 
@@ -266,6 +266,7 @@ A "stub external authority" chapter is short and points to the document that rul
 | [DEV-51 DESCRIBE and Self-Describing Objects](../docs/manuals/developer/dev/dev-51-describe.md) | draft |
 | [DEV-52 The x64base Development Environment (x64de)](../docs/manuals/developer/dev/dev-52-x64base-development-environment.md) | draft |
 | [DEV-53 Communications](../docs/manuals/developer/dev/dev-53-communications.md) | draft |
+| [DEV-54 Backup and Restore](../docs/manuals/developer/dev/dev-54-backup-and-restore.md) | draft |
 
 ## Protocols and rules
 
@@ -309,15 +310,15 @@ From the [contract registry](../docs/contracts/CONTRACT_REGISTRY_V1.md).
 | [Index Key Is A Field, Not An Expression](../src/cli/cmd_index.cpp) | Runtime-proven |
 | [Index Lane Split (CNX x32 / CDX x64)](../src/cli/cmd_reindex.cpp) | Runtime-proven |
 | [Python Binding Trust Contract](../docs/contracts/PYTHON_BINDING_TRUST_CONTRACT_V1.md) | Source-defined + runtime-proven (locking measured in `dbarea.cpp:253`; authorization measured absent in the binding) |
+| [XWP Wire Protocol (version 1.5)](../docs/contracts/X64BASE_XWP_V1.md) | File status: APPROVED 2026-12-17 by the owner |
+| [SQL Server Design Contract (`x64base_sqld`)](../docs/contracts/X64BASE_SQLD_SERVER_V1.md) | File status: sub-rulings S-a..S-g APPROVED 2026-12-12; its "as built" sections (9a on) record the code |
+| [UI Text Settings Contract](../docs/contracts/X64BASE_UI_TEXT_SETTINGS_V1.md) | File status: active (owner "go" 2026-12-18 PT) |
+| [Portal Feed Contract](../docs/contracts/DOTTALK_PORTAL_FEED_CONTRACT_V1.md) | File status: accepted for implementation under AIF-132 |
+| [Diagram Provenance Contract](../docs/contracts/DIAGRAM_PROVENANCE_CONTRACT_V1.md) | No status stated in the file |
+| [Trespass and Delegated Authorization Contract](../docs/contracts/TRESPASS_AND_DELEGATED_AUTHORIZATION_CONTRACT_V1.md) | File status: candidate; design-intended; no runtime enforcement claimed |
 
 **Behind:** these exist too, and the registry does not list them:
 
-- [Diagram Provenance Contract v1](../docs/contracts/DIAGRAM_PROVENANCE_CONTRACT_V1.md)
-- [DotTalk++ Portal Feed Contract V1](../docs/contracts/DOTTALK_PORTAL_FEED_CONTRACT_V1.md)
-- [Trespass and Delegated Authorization Contract v1](../docs/contracts/TRESPASS_AND_DELEGATED_AUTHORIZATION_CONTRACT_V1.md)
-- [x64base SQL Server (`x64base_sqld`) -- Design Contract V1 (ruling J-c)](../docs/contracts/X64BASE_SQLD_SERVER_V1.md)
-- [x64base UI text settings contract v1](../docs/contracts/X64BASE_UI_TEXT_SETTINGS_V1.md)
-- [XWP v1 -- the x64base Wire Protocol, version 1.5](../docs/contracts/X64BASE_XWP_V1.md)
 - [The BBS](../docs/maintenance/AI_BBS_OPERATIONS_RUNBOOK_V1.md)
 - [The conch, which says who may land work now](../docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md)
 - [How AI sessions share the tree](../docs/maintenance/AI_SESSION_COORDINATION_PROTOCOL_V1.md)
@@ -352,7 +353,7 @@ AI helpers also start from 11 seeds, listed in [ai_portal.yaml](registries/ai_po
 
 ## Lessons
 
-40 lessons: 36 draft, 3 idea, 1 student ready pending.
+41 lessons: 37 draft, 3 idea, 1 student ready pending.
 
 | Lesson | For | State | Proofs |
 | --- | --- | --- | --- |
@@ -380,6 +381,7 @@ AI helpers also start from 11 seeds, listed in [ai_portal.yaml](registries/ai_po
 | [Long Messages, Like TCP](lessons/student/long_messages_like_tcp_v0.md) | student | draft | 0 |
 | [Records, Fields, and Tables](lessons/student/records_fields_tables_v0.md) | student | draft | 2 |
 | [Same Data, Same Question, Different Answer](lessons/student/northwind_five_engines_v0.md) | student | draft | 0 |
+| [Score the Database Against Codd](lessons/student/score_against_codd_v0.md) | student | draft | 1 |
 | [Sorted Array vs B+Tree: Measuring an Index](lessons/student/sorted_array_vs_btree_v0.md) | student | draft | 0 |
 | [The 80/20 Rule and a Full Index Map](lessons/student/lmdb_map_growth_80_20_v0.md) | student | draft | 0 |
 | [The Card That Came Back](lessons/student/the_card_that_came_back_v0.md) | student | draft | 1 |
@@ -410,7 +412,7 @@ AI helpers also start from 11 seeds, listed in [ai_portal.yaml](registries/ai_po
 ## Other teaching material
 
 - 10 campus buildings: [campus_buildings.yaml](registries/campus_buildings.yaml)
-- 140 proofs, for the engine as well as the lessons: [proofs.d](registries/proofs.d)
+- 141 proofs, for the engine as well as the lessons: [proofs.d](registries/proofs.d)
 - 16 case studies: [docs/cases](../docs/cases)
 - Science and maths needs, field by field: [stem](stem)
 - Moodle connection and learning tool: [lms](lms), [lti](lti)
