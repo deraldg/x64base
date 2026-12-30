@@ -90,6 +90,22 @@ CASES = [
     ("bare indexed assignment in a frame",
      ["FUNCTION PUT1($VALS)", "LOCAL $own", "VAR own = {0}", "$own[1] = 4", "$vals[1] = $own[1]", "ENDFUNC",
       "VAR own = {1}", "VAR vals = {2}", "PUT1($vals)", '? "R=" + $vals[1] + $own[1]'], ["R=41"], ["Unknown command"]),
+    ("macro expands once", ["SET VAR m = 100", "VAR cnt = 0",
+                            "FUNCTION BUMP($x)", "VAR cnt = $cnt + 1", "SET VAR m = 200", "RETURN $x", "ENDFUNC",
+                            "FUNCTION OUTER()", "RETURN BUMP(1) + &m", "ENDFUNC",
+                            '? "OUT=" + OUTER()', '? "CNT=" + $cnt'],
+     ["OUT=101", "CNT=1"], ["OUT=201", "CNT=2"]),
+    ("macro recursion explicit stack", ["SET VAR callm = REC($n - 1)",
+                                        "FUNCTION REC($n)", "IF $n < 1", "RETURN 0", "ENDIF",
+                                        "VAR r = &callm", "RETURN $r", "ENDFUNC",
+                                        '? "R200=" + REC(200)', '? REC(1001)'],
+     ["R200=0", "Call to REC exceeds the maximum call depth of 1000."], []),
+    ("sql aggregates reserved", ["FUNCTION SUM($x)", "RETURN $x", "ENDFUNC",
+                                 "FUNCTION COUNT($x)", "RETURN $x", "ENDFUNC",
+                                 "FUNCTION AVG($x)", "RETURN $x", "ENDFUNC",
+                                 "FUNCTION LIST", AFTER],
+     ["SUM is a reserved SQL aggregate name", "COUNT is a reserved SQL aggregate name",
+      "AVG is a reserved SQL aggregate name", "No user functions defined.", "AFTER-OK"], []),
 ]
 
 

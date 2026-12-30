@@ -267,6 +267,14 @@ bool any_builtin(const std::string& n) {
     return n == "CAST" || n == "EXTRACT";   // answered by the parser (src/cli/expr/parser.cpp)
 }
 
+// SQLSEL aggregate names (src/cli/sqlsel_quoted_names.hpp) stay reserved so a
+// user function cannot shadow SUM(, COUNT(, etc. in SQLSEL for the session.
+bool sql_aggregate_name(const std::string& n) {
+    static const std::unordered_set<std::string> kAgg = {
+        "COUNT", "SUM", "AVG", "MIN", "MAX", "STDDEV", "STDDEV_SAMP", "VAR_SAMP", "VARIANCE"};
+    return kAgg.count(n) != 0;
+}
+
 // The loop commands refused inside a body until M4 (FQ7).
 bool is_block_command(const std::string& w) {
     static const std::unordered_set<std::string> kBlocks = {
@@ -317,6 +325,9 @@ void file_definition(FunctionReader::State& r) {
     if (any_builtin(def->name)) {
         fail(MessageId::FuncRedefineBuiltin, {{"name", def->name}}, site);
         return;
+    }
+    if (sql_aggregate_name(def->name)) {
+        return syntax(def->name + " is a reserved SQL aggregate name", site);
     }
     if (dottalk::expr::find_custom_fn(def->name)) {
         fail(MessageId::FuncNameConflict, {{"name", def->name}, {"origin", "DEFFN"}}, site);
@@ -388,6 +399,8 @@ using Journal = dottalk::expr::UserCallJournal;
 // The statement a frame is running, while it waits for a nested call.
 struct Waiting {
     std::unique_ptr<Journal> journal;
+    std::string line;
+    bool expanded = false;
     xbase::DbArea* area = nullptr;
     std::uint64_t gen = 0;
 };
@@ -529,7 +542,7 @@ bool drive(std::size_t base, xbase::DbArea* fallback, Value& result, std::string
         }
 
         if (!w.journal) {
-            const std::string& line = def->body[f.pc++].text;
+            const std::string& raw = def->body[f.pc++].text;
             w.area = current_area(fallback);
             w.gen = xbase::error::error_generation();
             if (!w.area) {
@@ -537,13 +550,14 @@ bool drive(std::size_t base, xbase::DbArea* fallback, Value& result, std::string
                 f.failure = def->name;
                 continue;
             }
-            if (resumable(line)) w.journal = std::make_unique<Journal>();
+            w.expanded = shell_preexpand_line(raw, w.line);
+            if (resumable(w.line)) w.journal = std::make_unique<Journal>();
         }
-        const std::string& line = def->body[f.pc - 1].text;
         Journal* j = w.journal.get();
         const std::uint64_t gen = w.gen;
         g_handoff = j;
-        shell_execute_line(*w.area, line);
+        if (w.expanded) shell_execute_expanded_line(*w.area, w.line);
+        else shell_execute_line(*w.area, w.line);
         g_handoff = nullptr;
 
         if (stop_tripped(gen)) {
