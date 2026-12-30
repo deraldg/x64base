@@ -104,7 +104,7 @@ QUESTIONS = {
                "FROM BILLS b JOIN SUPPLIERS s ON s.SUPPLIER = b.SUPPLIER JOIN Q_BILLS w ON w.BILL = b.BILL",
     "Q_YEARS": "SELECT l.ACCOUNT AS ACCOUNT, SUM(CASE WHEN e.DAY < '" + THIS_YEAR + "' THEN l.AMOUNT ELSE 0 END) AS BEFORE, "
                "SUM(CASE WHEN e.DAY < '" + THIS_YEAR + "' THEN 0 ELSE l.AMOUNT END) AS SINCE, SUM(l.AMOUNT) AS BALANCE, COUNT(*) AS LINES "
-               "FROM ENTRY_LINES l JOIN ENTRIES e ON e.ENTRY = l.ENTRY GROUP BY l.ACCOUNT",
+               "FROM (SELECT ENTRY, ACCOUNT, AMOUNT FROM ENTRY_LINES) l JOIN (SELECT ENTRY, DAY FROM ENTRIES) e ON e.ENTRY = l.ENTRY GROUP BY l.ACCOUNT",   # only these columns: Q_OWNS reads this five times
 }
 
 # ------------------------------------------------------------------ columns: (name, type, caption, help)
