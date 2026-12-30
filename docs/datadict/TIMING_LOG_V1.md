@@ -31,7 +31,7 @@ table lands in `dottalkpp/data/metadata/reports/`, which git ignores; the CSV is
 | WHAT | C | 80 | what was timed |
 | BEFORE_MS | N | 12,2 | milliseconds before the change |
 | AFTER_MS | N | 12,2 | milliseconds after it; blank until measured, and NOTE says when |
-| MACHINE | C | 12 | `grimwood` (Windows) or `cloud-linux` |
+| MACHINE | C | 12 | `grimwood` (Windows), `cloud-linux`, or `github` (the machines that run the pull request checks) |
 | CHANGE | C | 120 | what we did, in one line |
 | PR | C | 16 | the pull request, or several |
 | NOTE | C | 80 | a caveat |
