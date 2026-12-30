@@ -39,6 +39,7 @@ any copy that is shipped.
 | `scripts/chinook_open.dts` | opens all 11 tables with CDX orders and 6 REL relations |
 | `scripts/chinook_oracle.py` | 14 SQLSEL vs SQLite pairs; report in `proofs/oracle_report.txt` |
 | `dbf/ indexes/` | the x64 tables and CDX containers (committed) |
+| `app/` | the house app over these tables: its menu, designed screens and captions (`house_app.run.ps1 chinook`; `../../apps/README.md`) |
 | `lmdb/` | the CDX tags' LMDB envs: NOT committed, made by the build |
 | `../../workspaces/chinook.dtschema` | WORKSPACE SAVE chinook V3 (tables + relations); local only, not committed |
 

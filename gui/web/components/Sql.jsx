@@ -10,12 +10,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { asWord } from '../lib/sql.js';
 import { Rows } from './Rows.jsx';
+import { useShell } from './Shell.jsx';
 
-const KEPT = 'x64base-web.sql';   // the last query, in this browser only
+const KEPT = 'x64base-web.sql';   // and the app's address: its last query, in this browser only
 
-async function send(sql, rows, signal, isPublic) {
+async function send(base, sql, rows, signal, isPublic) {
   try {
-    const res = await fetch('/sql/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sql, rows }), signal });
+    const res = await fetch(`${base}/sql/run`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sql, rows }), signal });
     return await res.json();
   } catch (e) {
     if (signal.aborted) return { stopped: true };
@@ -26,12 +27,13 @@ async function send(sql, rows, signal, isPublic) {
 
 /** One table: its name goes into the box, and the arrow shows its fields. */
 function Table({ name, put }) {
+  const { base } = useShell();
   const [open, setOpen] = useState(false);
   const [found, setFound] = useState(null);
   const toggle = async () => {
     setOpen(!open);
     if (open || found?.fields) return;
-    try { setFound(await (await fetch(`/sql/fields/${encodeURIComponent(name)}`)).json()); } catch { setFound({ error: 'The fields could not be read.' }); }
+    try { setFound(await (await fetch(`${base}/sql/fields/${encodeURIComponent(name)}`)).json()); } catch { setFound({ error: 'The fields could not be read.' }); }
   };
   return (
     <li>
@@ -45,20 +47,21 @@ function Table({ name, put }) {
 }
 
 export function Sql({ tables, steps, isPublic }) {
+  const { base } = useShell(), key = KEPT + base;
   const [text, setText] = useState('');
   const [shown, setShown] = useState(null);     // the last answer, with the `sql` it is for
   const [running, setRunning] = useState(null); // an AbortController while a query runs
   const [selected, setSelected] = useState(-1);
   const box = useRef(null);
 
-  useEffect(() => { setText(localStorage.getItem(KEPT) ?? ''); }, []);
+  useEffect(() => { setText(localStorage.getItem(key) ?? ''); }, [key]);
 
   const run = async (sql, rows) => {
     if (running || !sql.trim()) return;
     const stop = new AbortController();
     setRunning(stop);
-    localStorage.setItem(KEPT, text);
-    const answer = await send(sql, rows, stop.signal, isPublic);
+    localStorage.setItem(key, text);
+    const answer = await send(base, sql, rows, stop.signal, isPublic);
     setSelected(-1);
     setShown({ ...answer, sql });
     setRunning(null);

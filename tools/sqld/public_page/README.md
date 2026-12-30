@@ -4,10 +4,19 @@ Status: experimental, AIF-215 step 3. Online since 2026-12-29 PT at
 <https://try.x64base.ai/sql>, on a rented server with 1 GB of memory (DigitalOcean, $6 a
 month; the owner's go the same day). This folder is what is on it.
 
-    browser --HTTPS--> Caddy --> the page (gui/web) --> bindings/js --> x64base_sqld --> Cascade's tables
+    browser --HTTPS--> Caddy --> the page (gui/web) --> bindings/js --> x64base_sqld --> the tables
                        :443      127.0.0.1:3020                         127.0.0.1:8766
 
-Only Caddy can be reached from outside. The data is Cascade's 330 made-up records.
+Only Caddy can be reached from outside. The databases, each an app of `HOUSE_Apps`:
+
+| Address | App | The data |
+| --- | --- | --- |
+| `/` | Cascade Precision Mfg | 330 made-up records |
+| `/chinook` | Chinook Music Store | a sample by Luis Rocha, MIT; the credit is at the foot of its pages, the license beside its tables |
+| `/students` | My Community College | made-up people and courses (`labtalk/house_schema`) |
+
+`APPS` in `bundle.sh` and `databases` in `sqld.json` name them. Add only data that may be
+public. The one login may read them all.
 
 ## Try the public rules first, on Grimwood
 
@@ -22,7 +31,7 @@ backstop of contract S, 9m is not in it.
 
 | | |
 | --- | --- |
-| Read Cascade's tables | yes, 200 or 1,000 rows at a time |
+| Read these apps' tables | yes, 200 or 1,000 rows at a time |
 | Change anything | no: the connection, the login and the tables' files are all read-only |
 | Reach another file | no: a table is a name in one folder, and no function here opens a file |
 | Run a long query | it is stopped after 5 seconds, or ended with its connection after 8 |
@@ -40,8 +49,12 @@ One address can be a whole class or office. Sixty a minute is then shared.
    certificate.
 2. On Ubuntu 24.04 (WSL is fine), in the clone, make the bundle:
 
-       cmake --build <build folder> --target x64base_sqld sqld_new_login
+       cmake --build <build folder> --target x64base_sqld sqld_new_login dottalkpp house_app_check
        tools/sqld/public_page/bundle.sh <build folder> /tmp/page.tar.gz
+
+   The build folder is configured with `-DDOTTALK_BUILD_UIDEF_WORKBENCH=ON
+   -DDOTTALK_INDEX_MODE=LMDB`. `bundle.sh` makes each app's tables with the engine, from
+   what git holds, so commit first.
 
 3. Copy it to the server, and there:
 
@@ -103,6 +116,13 @@ everybody.
 2026-12-29 PT, a bundle with the themes, its programs started by hand in a cloud container:
 each of Cascade's six live reports has the same rows as the same view in the SQLite
 original. `Update-PublicPage.ps1` ran there against stand-ins for `ssh` and `scp` only.
+
+With three databases, on Linux, 2026-12-29 PT: `setup.sh` with the bundle of one database,
+then with the new one (stand-ins for apt, systemd and the firewall), kept the login; both
+programs then ran as their own users from the installed folders, and each database answered.
+Twelve too large queries at once, four on each database: 8 stopped by the memory limit, 4
+told to try again, the longest 5 s; the server used 264 MB at the most, the page 89 MB, and
+all three answered at once afterwards.
 
 Not tested: a flood of traffic, more than a few visitors at once. Nobody from outside has
 tried to break in. On that server `apt-get update` and the firewall were typed by hand;

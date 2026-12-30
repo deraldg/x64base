@@ -177,8 +177,10 @@ By `member.ai.claude.chan_01E54hBVYg3FnjySv4ty66vo`.
   (`gui/web/README.md`, "For strangers").
 - **The small server:** `tools/sqld/public_page`, with its own member list and login.
 - **Trying it:** `.\cascade_app.run.ps1 -AsPublic` on Grimwood.
-- **Data:** Cascade only. Its 330 records are made up (the seed package's README), so no
-  licence is needed. Another database needs its own check.
+- **Data:** Cascade first. Its 330 records are made up (the seed package's README), so no
+  licence is needed. Another database needs its own check. Chinook (MIT, Luis Rocha,
+  credited on its pages) and the student app (made-up people) are ready for the page since
+  2026-12-29 PT; they go online with the owner's say.
 
 - **Online** since 2026-12-29 PT: <https://try.x64base.ai/sql> (the owner: "go for the
   6.00"). What was tested there is in `tools/sqld/public_page/README.md`.

@@ -23,7 +23,8 @@ const GRID_KEY = 'x64base-web.grid-lines';
 const BROWSER_KEYS = new Set(['view.text_larger', 'view.text_smaller', 'view.text_normal']);
 
 const Context = createContext(null);
-/** { setRow(cells | null), setPlace(text) }: a page tells the frame what is selected. */
+/** { base, setRow(cells | null), setPlace(text) }: where the app's addresses start
+ *  (lib/apps.js), and how a page tells the frame what is selected. */
 export const useShell = () => useContext(Context);
 
 const items = (list) => list.flatMap((i) => (i.under ? items(i.under) : i));
@@ -45,7 +46,8 @@ function Dialog({ title, onClose, children }) {
 }
 
 export function Shell({ app, children }) {
-  const router = useRouter(), onSql = usePathname() === '/sql';
+  const { base } = app, router = useRouter(), path = usePathname();
+  const onSql = path === '/sql' || path === `${base}/sql`;   // the server draws the page at the first, the browser is at the second
   const [hint, setHint] = useState('');
   const [place, setPlace] = useState('');
   const [dialog, setDialog] = useState('');   // 'open', 'about' or 'menu'
@@ -55,7 +57,7 @@ export function Shell({ app, children }) {
   const [selector, setSelector] = useState('');
   const row = useRef(null);
   const setRow = useCallback((cells) => { row.current = cells; }, []);
-  const shell = useMemo(() => ({ setRow, setPlace }), [setRow]);
+  const shell = useMemo(() => ({ base, setRow, setPlace }), [base, setRow]);
   const close = useCallback(() => setDialog(''), []);
 
   useEffect(() => {
@@ -92,8 +94,8 @@ export function Shell({ app, children }) {
     const step = SIZES.indexOf(size);
     switch (action) {
       case 'file.open_table': return setDialog('open');
-      case 'open.screen': return router.push(`/screens/${encodeURIComponent(target)}`);
-      case 'open.table': return router.push(`/tables/${encodeURIComponent(target)}`);
+      case 'open.screen': return router.push(`${base}/screens/${encodeURIComponent(target)}`);
+      case 'open.table': return router.push(`${base}/tables/${encodeURIComponent(target)}`);
       case 'edit.copy': return copyRow();
       case 'view.text_larger': return resize(SIZES[Math.min(step + 1, SIZES.length - 1)]);
       case 'view.text_smaller': return resize(SIZES[Math.max(step - 1, 0)]);
@@ -123,7 +125,13 @@ export function Shell({ app, children }) {
     <Context value={shell}>
       <header>
         {app.bar.length > 0 && <MenuBar bar={app.bar} run={run} setHint={setHint} />}
-        <Link href="/">{app.title}</Link>
+        <Link href={base || '/'}>{app.title}</Link>
+        {app.apps.length > 0 && (
+          <select aria-label="Other databases" title="Another database, with its own app" value="" onChange={(e) => location.assign(app.apps[e.target.value].base || '/')}>
+            <option value="" hidden>Other databases</option>
+            {app.apps.map((a, i) => a.base !== base && <option key={a.base} value={i}>{a.title}</option>)}
+          </select>
+        )}
         {app.theme.all.length > 1 && (
           <select aria-label="Theme" title="The colors of this page, in this browser" value={app.theme.id} onChange={(e) => pickTheme(e.target.value)}>
             {!app.theme.id && <option value="">Theme</option>}
@@ -143,11 +151,11 @@ export function Shell({ app, children }) {
           <option value="none">Holes: none</option>
         </select>
         <button type="button" aria-pressed={grid} title="Lines around every row and column, on or off" onClick={flipGrid}>Grid lines</button>
-        {app.sql && <Link className="go" href={onSql ? '/' : '/sql'} prefetch={false}>{onSql ? 'Back to the app' : 'Write a SQL query'}</Link>}
+        {app.sql && <Link className="go" href={onSql ? base || '/' : `${base}/sql`} prefetch={false}>{onSql ? 'Back to the app' : 'Write a SQL query'}</Link>}
       </header>
       <main>{children}</main>
       <footer>
-        <span role="status">{hint}</span>
+        <span role="status">{hint || app.about}</span>
         <span>{place}</span>
       </footer>
       {dialog === 'open' && <Dialog title="Open a table" onClose={close}><TableList tables={app.tables} onOpen={close} /></Dialog>}
@@ -160,11 +168,11 @@ export function Shell({ app, children }) {
       )}
       {dialog === 'menu' && (
         <Dialog title="About this menu" onClose={close}>
-          <p>This menu is the table <Link href={`/tables/${encodeURIComponent(app.menuTable)}`} onClick={close}>{app.menuTable}</Link>, the same one the desktop app reads. Change its rows and reload this page to change the menu.</p>
+          <p>This menu is the table <Link href={`${base}/tables/${encodeURIComponent(app.menuTable)}`} onClick={close}>{app.menuTable}</Link>, the same one the desktop app reads. Change its rows and reload this page to change the menu.</p>
           {app.problems.length > 0 && <><p>Rows to fix:</p><ul>{app.problems.map((p) => <li key={p}>{p}</li>)}</ul></>}
-          {app.theme.id && <p>The colors are the theme {app.theme.title}, a row of the table <Link href={`/tables/${encodeURIComponent(app.themeTable)}`} onClick={close}>{app.themeTable}</Link>.</p>}
+          {app.theme.id && <p>The colors are the theme {app.theme.title}, a row of the table <Link href={`${base}/tables/${encodeURIComponent(app.themeTable)}`} onClick={close}>{app.themeTable}</Link>.</p>}
           {app.theme.problems.length > 0 && <><p>Colors to fix:</p><ul>{app.theme.problems.map((p) => <li key={p}>{p}</li>)}</ul></>}
-          {app.screenTable && <p>The screens it goes to are the table <Link href={`/tables/${encodeURIComponent(app.screenTable)}`} onClick={close}>{app.screenTable}</Link>.</p>}
+          {app.screenTable && <p>The screens it goes to are the table <Link href={`${base}/tables/${encodeURIComponent(app.screenTable)}`} onClick={close}>{app.screenTable}</Link>.</p>}
           {app.screenProblems.length > 0 && <><p>Screens to fix:</p><ul>{app.screenProblems.map((p) => <li key={p}>{p}</li>)}</ul></>}
         </Dialog>
       )}

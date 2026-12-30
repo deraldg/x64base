@@ -54,11 +54,13 @@ install -d -m 700 -o x64sqld -g x64sqld /var/lib/x64base-sqld/tmp   # marks of q
 # tables are root's, and in a folder with the sticky bit (1770) only root replaces them.
 rm -rf /var/lib/x64base-sqld/tables
 install -d -m 1770 -o root -g x64sqld /var/lib/x64base-sqld/tables
-install -m 640 -o root -g x64sqld tables/* /var/lib/x64base-sqld/tables/
+( cd tables && find . -mindepth 1 -type d ) | while IFS= read -r d; do install -d -m 1770 -o root -g x64sqld "/var/lib/x64base-sqld/tables/$d"; done
+( cd tables && find . -type f ) | while IFS= read -r f; do install -m 640 -o root -g x64sqld "tables/$f" "/var/lib/x64base-sqld/tables/$f"; done
 chown root:x64page /etc/x64base-page/token
 chmod 640 /etc/x64base-page/token
 
 install -m 640 -g x64sqld sqld.json /etc/x64base/sqld.json
+install -m 640 -g x64page apps.json /etc/x64base-page/apps.json
 printf 'UIDEF_WEB_PUBLIC=https://%s\n' "$name" > /etc/x64base-page/env
 sed "s/try\.example\.org/$name/" Caddyfile > /etc/caddy/Caddyfile
 install -m 644 x64base-sqld.service x64base-page.service /etc/systemd/system/

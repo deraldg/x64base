@@ -601,7 +601,7 @@ if(UIDEF_BUILD_WORKBENCH)
   add_test(NAME uidef_app_test COMMAND uidef_app_test)
   add_test(NAME uidef_document_test COMMAND uidef_document_test)
   add_test(NAME uidef_work_test COMMAND uidef_work_test)
-  foreach(_app cascade sap students foxpro boats creamery)
+  foreach(_app cascade sap students foxpro boats creamery chinook)
     add_test(NAME house_app_check_${_app} COMMAND house_app_check
       "${DOTTALK_ROOT}/dottalkpp/data/apps/HOUSE_Apps.dbf" ${_app} --data "${DOTTALK_ROOT}/dottalkpp/data")
   endforeach()

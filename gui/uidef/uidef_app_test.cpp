@@ -51,12 +51,17 @@ int main() {
     check(boats && boats->program == "house_app" && uidef::app::has_screens(*boats) && boats->work == "ORF_App_Work" && students->work.empty(),
           "the boat company is a row, with designed screens and work forms");
 
+    const App* chinook = uidef::app::find(apps, "chinook");
+    check(chinook && chinook->program == "house_app" && uidef::app::has_screens(*chinook) && chinook->about.find("Luis Rocha") != std::string::npos,
+          "the Chinook store is a row, with designed screens and its credit");
+
     const uidef::menu::Known known{{"open.table", [](const std::string& t) {
         return t == "STUDENTS" ? std::string() : "there is no table \"" + t + "\".";
     }}, {"open.screen", {}}};
     check(uidef::app::problems(*students, known).empty() && uidef::app::problems(*cascade, known).empty() &&
           sap && uidef::app::problems(*sap, known).empty() && foxpro && uidef::app::problems(*foxpro, known).empty() &&
-          boats && uidef::app::problems(*boats, known).empty(), "nothing is wrong with any of them");
+          boats && uidef::app::problems(*boats, known).empty() &&
+          chinook && uidef::app::problems(*chinook, known).empty(), "nothing is wrong with any of them");
     const auto said = [&](auto change) {
         App a = *students;
         change(a);
