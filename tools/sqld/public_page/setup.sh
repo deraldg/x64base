@@ -66,7 +66,10 @@ install -m 640 -g x64sqld sqld.json /etc/x64base/sqld.json
 install -m 640 -g x64page apps.json /etc/x64base-page/apps.json
 { echo "UIDEF_WEB_PUBLIC=https://$name"; [[ -z "$home" ]] || echo "UIDEF_WEB_HOME=https://$home"; } > /etc/x64base-page/env
 sed "s/try\.example\.org/$name/" Caddyfile > /etc/caddy/Caddyfile
-[[ -z "$home" ]] || sed "s/example\.org/$home/" Caddyfile.home >> /etc/caddy/Caddyfile
+if [[ -n "$home" ]]; then
+  sed -i "s#redir /home /\$#redir /home https://$home/#" /etc/caddy/Caddyfile
+  sed "s/example\.org/$home/" Caddyfile.home >> /etc/caddy/Caddyfile
+fi
 install -m 644 x64base-sqld.service x64base-page.service x64base-warm.service /etc/systemd/system/
 install -m 644 logrotate /etc/logrotate.d/x64base-sqld
 systemctl daemon-reload

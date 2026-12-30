@@ -124,8 +124,8 @@ export function Shell({ app, children }) {
   return (
     <Context value={shell}>
       <header>
+        {app.home && <a className="to-home" href={app.home} title="The home page: what this site is, and what else is on it">Home</a>}
         {app.bar.length > 0 && <MenuBar bar={app.bar} run={run} setHint={setHint} />}
-        {app.home && <a href={app.home} title="What this site is, and what else is on it">About this site</a>}
         <Link href={base || '/'}>{app.title}</Link>
         {app.apps.length > 0 && (
           <select aria-label="Other databases" title="Another database, with its own app" value="" onChange={(e) => location.assign(e.target.value)}>
