@@ -310,6 +310,9 @@ acc.20261224.odbc-driver-exact-money-and-refusals,tag,ccode,odbc-v0.3.12-nolmdb,
 acc.20261224.odbc-driver-exact-money-and-refusals,tag,ccode,odbc-v0.3.12-lmdb,T,
 acc.20261224.odbc-driver-exact-money-and-refusals,tag,ccode,odbc-v0.3.13-nolmdb,T,
 acc.20261224.odbc-driver-exact-money-and-refusals,tag,ccode,odbc-v0.3.13-lmdb,T,
+acc.20261224.odbc-driver-exact-money-and-refusals,commit,ccode,130830d86,F,merge of PR #818 (driver 0.3.10)
+acc.20261224.odbc-driver-exact-money-and-refusals,commit,ccode,e78551dce,F,merge of PR #855 (related work)
+acc.20261224.odbc-driver-exact-money-and-refusals,commit,ccode,0d4893f93,F,merge of PR #856 (driver 0.3.11)
 acc.20261225.a-jdbc-driver-for-java,spec,ccode,JDBC_COMPARE,T,passed on Linux and on Windows 2026-12-25 PT
 acc.20261225.a-jdbc-driver-for-java,commit,ccode,6996727eb,T,merge of PR #905 (connect and sign in)
 acc.20261225.a-jdbc-driver-for-java,commit,ccode,947c9c6b4,T,merge of PR #911 (read-only queries)
@@ -335,6 +338,4 @@ acc.20261228.a-web-page-for-typing-read-only-sql,commit,ccode,287dbdf67,T,merge 
 acc.20261228.a-web-page-for-typing-read-only-sql,commit,ccode,653978f6d,F,merge of PR #1111 (related work)
 acc.20261229.dottalkpp-builds-and-runs-on-a-mac,commit,ccode,086bd6880,T,merge of PR #1159 (first macOS build)
 acc.20261229.microsoft-365-sign-in-through-the-browse,commit,ccode,cabcbb937,T,merge of PR #1145
-acc.20261224.odbc-driver-exact-money-and-refusals,commit,ccode,130830d86,F,merge of PR #818 (driver 0.3.10)
-acc.20261224.odbc-driver-exact-money-and-refusals,commit,ccode,e78551dce,F,merge of PR #855 (related work)
-acc.20261224.odbc-driver-exact-money-and-refusals,commit,ccode,0d4893f93,F,merge of PR #856 (driver 0.3.11)
+acc.20261229.savepoint-and-rollback-to,commit,ccode,aa3ce4cad,T,merge of PR #1165
