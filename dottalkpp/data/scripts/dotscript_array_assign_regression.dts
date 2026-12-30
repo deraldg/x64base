@@ -123,4 +123,48 @@ FORMULA "DSA-E12-END"
 VAR dsa_e[2] = 3
 ? "A_T6_works_after:" + ($dsa_w[1][2] = 3)
 
+* ---- A_T7 bare form $name[i] = expr, indexed targets only (owner ruling 2026-12-29) ----
+VAR dsa_n = {1, 2}
+$dsa_n[1] = 10
+? "A_T7_bare_form:" + (($dsa_n[1] = 10) AND ($dsa_n[2] = 2))
+VAR dsa_m = {{1, 2}, {3, 4}}
+$dsa_m[2][1] = 30
+? "A_T7_bare_chained:" + (($dsa_m[2][1] = 30) AND ($dsa_m[1][1] = 1))
+$dsa_m[1, 2] = 20
+? "A_T7_bare_comma_form:" + (($dsa_m[1][2] = 20) AND ($dsa_m[2][2] = 4))
+$DSA_N[2]=$dsa_n[2] + 18 && note
+? "A_T7_bare_spacing_and_comment:" + ($dsa_n[2] = 20)
+VAR dsa_o = $dsa_n
+$dsa_o[1] = 11
+? "A_T7_bare_shared:" + ($dsa_n[1] = 11)
+LOOP 2
+    $dsa_n[1] = $dsa_n[1] + 1
+ENDLOOP
+IF .F.
+    $dsa_n[2] = 99
+ENDIF
+IF .T.
+    $dsa_n[2] = 21
+ENDIF
+? "A_T7_bare_in_loop_and_if:" + (($dsa_n[1] = 13) AND ($dsa_n[2] = 21))
+FORMULA "DSA-E13-BEGIN"
+$dsa_s[1] = 9
+FORMULA "DSA-E13-END"
+FORMULA "DSA-E14-BEGIN"
+$dsa_n[3] = 9
+FORMULA "DSA-E14-END"
+FORMULA "DSA-E15-BEGIN"
+$dsa_n[1.5] = 9
+FORMULA "DSA-E15-END"
+FORMULA "DSA-E16-BEGIN"
+$dsa_n[1][1] = 9
+FORMULA "DSA-E16-END"
+FORMULA "DSA-E17-BEGIN"
+$dsa_n[1] = $dsa_n
+FORMULA "DSA-E17-END"
+? "A_T7_bare_refusals_change_nothing:" + (($dsa_n = "{array:2}") AND ($dsa_n[1] = 13) AND ($dsa_n[2] = 21) AND ($dsa_s = 5))
+* No subscript, so this is still an unknown command (functions spec F5).
+$dsa_s = 6
+? "A_T7_no_bare_plain_assignment:" + ($dsa_s = 5)
+
 FORMULA "DSA-REGRESSION-DONE"

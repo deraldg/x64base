@@ -27,7 +27,7 @@ import tempfile
 from pathlib import Path
 
 PROOF = Path(__file__).resolve().parents[2] / "dottalkpp" / "data" / "scripts" / "dotscript_array_assign_regression.dts"
-PROOF_MARKERS = 24
+PROOF_MARKERS = 32
 PROOF_MESSAGES = [
     "$dsa_s is not an array.",
     "Array index 3 is outside the valid range 1..2.",
@@ -41,6 +41,11 @@ PROOF_MESSAGES = [
     "Cannot store this array in $dsa_e: the array would contain itself.",
     "Cannot store this array in $dsa_w: the array would contain itself.",
     "VAR error: division by zero",
+    "$dsa_s is not an array.",
+    "Array index 3 is outside the valid range 1..2.",
+    "Array index 1.5 is not an exact integer.",
+    "Element 1 of $dsa_n is not an array and cannot be indexed.",
+    "Cannot store this array in $dsa_n: the array would contain itself.",
 ]
 
 A = "VAR arr = {1, 2, 3}"
@@ -73,6 +78,27 @@ CASES = [
     ("stop on error", [A, "STOP_ON_ERROR ERROR", "VAR arr[4] = 9", NEVER],
      ["Array index 4 is outside the valid range 1..3.", "stopped (STOP_ON_ERROR ERROR)"], ["NEVER-RUN"]),
     ("off continues", [A, "STOP_ON_ERROR OFF", "VAR arr[4] = 9", AFTER], ["AFTER-OK"], []),
+    ("bare form", [A, "$arr[ 1 ]=7", "$arr[2] = 8 && note", "  $ARR[$arr[3]] = 'a]b,c'",
+                   '? "R=" + $arr[1] + "/" + $arr[2] + "/" + $arr[3]'],
+     ["VAR stored: arr[1]", "VAR stored: ARR[3]", "R=7/8/a]b,c"], ["Unknown command"]),
+    ("bare nested", ["VAR grid = {{1, 2}, {3, 4}}", "$grid[1][2] = 5", "$grid[2, 1] = 6",
+                     '? "R=" + $grid[1][2] + $grid[2][1]'], ["R=56"], ["Unknown command"]),
+    ("bare macro", [A, "SET VAR idx = 2", "$arr[&idx] = 9", '? "R=" + $arr[2]'], ["VAR stored: arr[2]", "R=9"], []),
+    ("bare same errors", [A, "$nobody[1] = 5", "$arr[9] = 1 / 0", "$arr['2'] = 9", "$list[1] = 9", KEPT],
+     ["$nobody is not an array.", "Array index 9 is outside the valid range 1..3.",
+      'Array index "2" is not an exact integer.', "reserved command word", "KEPT:.T."], ["division by zero"]),
+    ("no bare plain assignment", ["VAR plain = 4", "$plain = 5", "$plain=6", "$plain = {1}[1]",
+                                  '? "R=" + $plain'], ["Unknown command: $PLAIN", "R=4"], []),
+    ("other dollar lines unchanged", [A, "$arr[1]", "$arr[1] == 9", "$arr[1] + 1 = 9", "$arr[] = 9", "$arr[1 = 9",
+                                      "$arr[1] =", "$$arr[1] = 9", "$ arr[1] = 9", KEPT],
+     ["Unknown command: $ARR[1]", "Unknown command: $$ARR[1]", "KEPT:.T."], ["VAR stored: arr[", USAGE]),
+    ("output unchanged", [A, "? $arr[1] = 1", '? "$arr[1] = 9"', KEPT], ["$arr[1] = 9", "KEPT:.T."],
+     ["VAR stored: arr["]),
+    ("bare stop on error", [A, "STOP_ON_ERROR ERROR", "$arr[4] = 9", NEVER],
+     ["Array index 4 is outside the valid range 1..3.", "stopped (STOP_ON_ERROR ERROR)"], ["NEVER-RUN"]),
+    ("bare off continues", [A, "STOP_ON_ERROR OFF", "$arr[4] = 9", AFTER], ["AFTER-OK"], []),
+    ("bare not in SQL mode", [A, "SET MODE SQL", "$arr[1] = 9", "SET MODE NATIVE", KEPT],
+     ["SQL MODE: expected a SQL command", "KEPT:.T."], ["VAR stored: arr["]),
 ]
 
 

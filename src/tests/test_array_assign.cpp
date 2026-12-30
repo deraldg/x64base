@@ -39,6 +39,7 @@ bool put(const Value& root, std::vector<Value> idx, Value v, ArrayError& e) {
     LValue& slot = el;
     return slot.write(std::move(v), e);
 }
+bool bare(const std::string& line) { std::string rest; return bare_indexed_assignment(line, rest); }
 }
 
 int main() {
@@ -90,6 +91,18 @@ int main() {
 
     Value seen;
     expect(resolve_element(root, {n(2)}, el, why) && el.read(seen, e) && is(seen, 20), "lvalue read");
+    std::string rest, name, expr;
+    std::vector<std::string> idx;
+    expect(bare_indexed_assignment("  $a[1] = 5 ", rest) && rest == "a[1] = 5", "bare form");
+    expect(bare_indexed_assignment("$_m[1][2, F(3, 4)]=x", rest) && split_indexed_assignment(rest, name, idx, expr) &&
+           name == "_m" && idx == std::vector<std::string>{"1", "2", "F(3, 4)"} && expr == "x", "bare nested split");
+    expect(bare("$a [']'] = 5"), "space before bracket, bracket in quotes");
+    expect(!bare("$a = 5") && !bare("$a=5") && !bare("$a = {1}[1]"), "no bare plain assignment");
+    expect(!bare("$a[1]") && !bare("$a[1] == 5") && !bare("$a[1] + 1 = 5") && !bare("$a[1] < 5"), "not an assignment");
+    expect(!bare("$a[] = 5") && !bare("$a[1 = 5") && !bare("$a[1,] = 5") && !bare("$a[1] ="), "malformed");
+    expect(!bare("a[1] = 5") && !bare("$$a[1] = 5") && !bare("$ a[1] = 5") && !bare("$1[1] = 5") && !bare("$") &&
+           !bare("? $a[1] = 5") && !bare("VAR a[1] = 5"), "other lines");
+
     std::printf("%d of %d checks held\n", checks - failures, checks);
     return failures ? 1 : 0;
 }

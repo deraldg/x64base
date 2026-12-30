@@ -2897,7 +2897,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "DOTSCRIPT_ARRAY_ASSIGN",
         "dotscript_array_assign_regression.dts",
-        "DOTSCRIPT INDEXED ASSIGNMENT (AIF-038, 2026-12-29 PT; arrays spec sec. 8, 9, 11, 13, 29). VAR name[i] = expr replaces one element of an existing array. DotscriptArrayAssignV1 grades 24 markers and 12 message blocks. A_T1 one element replaced, neighbours kept, any type; A_T2 computed, whole-decimal and function indexes; A_T3 nested [i][j] and [i,j]; A_T4 a write is seen through every holder of the shared array, rebinding is separate; A_T5 inside LOOP and IF; A_T6 ARRAY_EXPECTED, ARRAY_INDEX_RANGE (no growth), ARRAY_INDEX_TYPE, ARRAY_INTERMEDIATE_TYPE and ARRAY_CYCLE (direct and indirect) refuse and change nothing. NOT CLAIMED: --script and STOP_ON_ERROR, which src/tests/test_array_assign_cli.py runs; array parameters of functions (F_T6 of AIF-218); array functions and the comma form on reads. Fixture-free; mints no catalog row. Explicit-run until soaked.",
+        "DOTSCRIPT INDEXED ASSIGNMENT (AIF-038, 2026-12-29 PT; arrays spec sec. 8, 9, 11, 13, 29). VAR name[i] = expr, or the bare $name[i] = expr, replaces one element of an existing array. DotscriptArrayAssignV1 grades 32 markers and 17 message blocks. A_T1 one element replaced, neighbours kept, any type; A_T2 computed, whole-decimal and function indexes; A_T3 nested [i][j] and [i,j]; A_T4 a write is seen through every holder of the shared array, rebinding is separate; A_T5 inside LOOP and IF; A_T6 ARRAY_EXPECTED, ARRAY_INDEX_RANGE (no growth), ARRAY_INDEX_TYPE, ARRAY_INTERMEDIATE_TYPE and ARRAY_CYCLE (direct and indirect) refuse and change nothing; A_T7 the bare form in the same shapes, with the same refusals, and $name = expr without a subscript still assigns nothing (its Unknown command line is expected). NOT CLAIMED: --script and STOP_ON_ERROR, which src/tests/test_array_assign_cli.py runs; array parameters of functions (F_T6 of AIF-218); array functions and the comma form on reads. Fixture-free; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::DotscriptArrayAssignV1,
@@ -19446,7 +19446,7 @@ bool validate_rel_save_load(const std::string& transcript)
 bool validate_dotscript_array_assign(const RegressionSpec& spec, const std::string& transcript)
 {
     const char* L = "DOTSCRIPT_ARRAY_ASSIGN";
-    static constexpr std::array<std::array<const char*, 2>, 12> kBlocks = {{
+    static constexpr std::array<std::array<const char*, 2>, 17> kBlocks = {{
         {{"DSA-E1", "$dsa_s is not an array."}},
         {{"DSA-E2", "Array index 3 is outside the valid range 1..2."}},
         {{"DSA-E3", "Array index 0 is outside the valid range 1..2."}},
@@ -19458,7 +19458,12 @@ bool validate_dotscript_array_assign(const RegressionSpec& spec, const std::stri
         {{"DSA-E9", "Cannot store this array in $dsa_e: the array would contain itself."}},
         {{"DSA-E10", "Cannot store this array in $dsa_e: the array would contain itself."}},
         {{"DSA-E11", "Cannot store this array in $dsa_w: the array would contain itself."}},
-        {{"DSA-E12", "VAR error: division by zero"}}
+        {{"DSA-E12", "VAR error: division by zero"}},
+        {{"DSA-E13", "$dsa_s is not an array."}},
+        {{"DSA-E14", "Array index 3 is outside the valid range 1..2."}},
+        {{"DSA-E15", "Array index 1.5 is not an exact integer."}},
+        {{"DSA-E16", "Element 1 of $dsa_n is not an array and cannot be indexed."}},
+        {{"DSA-E17", "Cannot store this array in $dsa_n: the array would contain itself."}}
     }};
     for (const auto& want : kBlocks) {
         const std::string id = want[0];
@@ -19481,7 +19486,7 @@ bool validate_dotscript_array_assign(const RegressionSpec& spec, const std::stri
         std::cout << L << ": FAIL -- the script did not reach its end.\n";
         return false;
     }
-    static constexpr std::array<const char*, 24> kMarkers = {{
+    static constexpr std::array<const char*, 32> kMarkers = {{
         "A_T1_element_replaced",
         "A_T1_neighbours_kept",
         "A_T1_reads_own_old_value",
@@ -19505,10 +19510,18 @@ bool validate_dotscript_array_assign(const RegressionSpec& spec, const std::stri
         "A_T6_no_growth",
         "A_T6_elements_unchanged",
         "A_T6_scalar_unchanged",
-        "A_T6_works_after"
+        "A_T6_works_after",
+        "A_T7_bare_form",
+        "A_T7_bare_chained",
+        "A_T7_bare_comma_form",
+        "A_T7_bare_spacing_and_comment",
+        "A_T7_bare_shared",
+        "A_T7_bare_in_loop_and_if",
+        "A_T7_bare_refusals_change_nothing",
+        "A_T7_no_bare_plain_assignment"
     }};
     if (!validate_true_marker_contract(transcript, spec.name, "A_T", kMarkers)) return false;
-    std::cout << L << ": PASS -- 24 markers and 12 message blocks.\n";
+    std::cout << L << ": PASS -- 32 markers and 17 message blocks.\n";
     return true;
 }
 
