@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: gui
 // layer: gui
-// owns: what every page shares: the menu's commands, the dialogs, the text size, the grid lines, light or dark and the status bar
+// owns: what every page shares: the menu's commands, the practice copy's buttons, the dialogs, the text size, the grid lines, light or dark and the status bar
 // project: project.x64base.gui
 // lane: AIF-201
 // owner: member.derald
@@ -10,7 +10,9 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Dialog } from './Dialog.jsx';
 import { MenuBar } from './MenuBar.jsx';
+import { RowForm } from './RowForm.jsx';
 import { TableList } from './TableList.jsx';
 import { THEME_COOKIE } from '../lib/theme.js';
 
@@ -23,27 +25,16 @@ const GRID_KEY = 'x64base-web.grid-lines';
 const BROWSER_KEYS = new Set(['view.text_larger', 'view.text_smaller', 'view.text_normal']);
 
 const Context = createContext(null);
-/** { base, setRow(cells | null), setPlace(text) }: where the app's addresses start
- *  (lib/apps.js), and how a page tells the frame what is selected. */
+/** { base, setRow(cells | null), setPlace(text), setTarget, openForm, version, last }: where the
+ *  app's addresses start (lib/apps.js), and how a page tells the frame what is selected.
+ *  setTarget({ table, id, preset } | null) says which row the buttons mean, and
+ *  openForm('save' | 'add' | 'delete') is those buttons. After a change `version` is another
+ *  number, so lists are read again, and `last` is { table, id }, the row it was. */
 export const useShell = () => useContext(Context);
 
 const items = (list) => list.flatMap((i) => (i.under ? items(i.under) : i));
 // 'Ctrl+Shift+O', from the menu table or from a key press.
 const keyOf = (e) => (e.ctrlKey || e.metaKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + e.key.toUpperCase();
-
-function Dialog({ title, onClose, children }) {
-  const box = useRef(null);
-  useEffect(() => { box.current.showModal(); }, []);
-  return (
-    <dialog ref={box} onClose={onClose} aria-labelledby="dialog-title" onClick={(e) => { if (e.target === box.current) box.current.close(); }}>
-      <div>
-        <h2 id="dialog-title">{title}</h2>
-        {children}
-        <button type="button" onClick={() => box.current.close()}>Close</button>
-      </div>
-    </dialog>
-  );
-}
 
 export function Shell({ app, children }) {
   const { base } = app, router = useRouter(), path = usePathname();
@@ -57,7 +48,37 @@ export function Shell({ app, children }) {
   const [selector, setSelector] = useState('');
   const row = useRef(null);
   const setRow = useCallback((cells) => { row.current = cells; }, []);
-  const shell = useMemo(() => ({ base, setRow, setPlace }), [base, setRow]);
+  // The practice copy.
+  const practicing = app.practice === 'on';
+  const target = useRef(null);
+  const setTarget = useCallback((to) => { target.current = to; }, []);
+  const [form, setForm] = useState(null);      // { todo, table, id, preset }
+  const [last, setLast] = useState(null);
+  const [version, setVersion] = useState(0);
+  const [busy, setBusy] = useState('');
+  const openForm = useCallback((todo) => {
+    const to = target.current;
+    if (!to?.table) return setHint(to ? 'This list only shows what the tables hold, so its rows are changed where they come from.' : 'Open a screen or a table first.');
+    if (todo !== 'add' && !to.id) return setHint('Click a row first.');
+    setForm({ todo, ...to, id: todo === 'add' ? '' : to.id });
+  }, []);
+  const changed = useCallback(({ done, id }, table) => {
+    if (done) { setHint(done); setLast({ table, id }); }
+    setVersion((n) => n + 1);
+  }, []);
+  const closeForm = useCallback(() => setForm(null), []);
+  const practice = async (todo) => {
+    setBusy(todo);
+    setHint('');
+    let answer;
+    try {
+      answer = await (await fetch(`${base}/practice`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ todo }) })).json();
+    } catch { answer = { error: 'The page got no answer. Check your connection, then try again.' }; }
+    if (!answer.error) return location.reload();   // every list, and the menu, from the other data
+    setBusy('');
+    setHint(answer.error);
+  };
+  const shell = useMemo(() => ({ base, setRow, setPlace, setTarget, openForm, version, last }), [base, setRow, setTarget, openForm, version, last]);
   const close = useCallback(() => setDialog(''), []);
 
   useEffect(() => {
@@ -100,6 +121,9 @@ export function Shell({ app, children }) {
       case 'view.text_larger': return resize(SIZES[Math.min(step + 1, SIZES.length - 1)]);
       case 'view.text_smaller': return resize(SIZES[Math.max(step - 1, 0)]);
       case 'view.text_normal': return resize(100);
+      case 'row.edit': return openForm('save');
+      case 'row.add': return openForm('add');
+      case 'row.delete': return openForm('delete');
       case 'help.about': return setDialog('about');
       case 'help.menu': return setDialog('menu');
     }
@@ -159,19 +183,35 @@ export function Shell({ app, children }) {
         <button type="button" aria-pressed={grid} title="Lines around every row and column, on or off" onClick={flipGrid}>Grid lines</button>
         <span className="do">
           {app.show && <a href={app.show} title="Its moving screens: one dial takes the whole company through its year">Watch it work</a>}
+          {app.practice && !practicing && <button type="button" disabled={!!busy} title="You get a copy of this data that is only yours, to change as you like" onClick={() => practice('begin')}>{busy === 'begin' ? 'Making your copy...' : 'Try editing'}</button>}
           {app.sql && <Link className="go" href={onSql ? base || '/' : `${base}/sql`} prefetch={false}>{onSql ? 'Back to the app' : 'Write a SQL query'}</Link>}
         </span>
       </header>
+      {practicing && (
+        <div className="practice" role="region" aria-label="Your practice copy">
+          <p><strong>This copy is only yours.</strong> Nobody else sees your changes.</p>
+          {!onSql && <><button type="button" onClick={() => openForm('save')}>Change row</button><button type="button" onClick={() => openForm('add')}>Add row</button><button type="button" onClick={() => openForm('delete')}>Delete row</button></>}
+          <button type="button" className="go" disabled={!!busy} title="Your changes go, and the first data come back" onClick={() => practice('refresh')}>{busy === 'refresh' ? 'Putting it back...' : 'Refresh data'}</button>
+          <button type="button" disabled={!!busy} title="Back to the page as everybody sees it" onClick={() => practice('end')}>Stop editing</button>
+        </div>
+      )}
+      {app.practice === 'lost' && (
+        <div className="practice" role="status">
+          <p>Your practice copy was put away, because it was not used for a while. This is the data as everybody sees it.</p>
+          <button type="button" disabled={!!busy} onClick={() => practice('end')}>OK</button>
+        </div>
+      )}
       <main>{children}</main>
       <footer>
         <span role="status">{hint || app.about}</span>
         <span>{place}</span>
       </footer>
+      {form && <RowForm key={`${form.todo} ${form.table} ${form.id}`} {...form} onChanged={changed} onClose={closeForm} />}
       {dialog === 'open' && <Dialog title="Open a table" onClose={close}><TableList tables={app.tables} onOpen={close} /></Dialog>}
       {dialog === 'about' && (
         <Dialog title={`About ${app.title}`} onClose={close}>
           {app.about && <p>{app.about}</p>}
-          <p>This web page only reads. The desktop app can change the data.</p>
+          <p>{app.practice ? 'Everybody sees the same data here, and nobody can change it. Try editing gives you a copy that is only yours. It is put away after 30 quiet minutes.' : 'This web page only reads. The desktop app can change the data.'}</p>
           <p>Database server: {app.server}</p>
         </Dialog>
       )}

@@ -1,7 +1,8 @@
 # A house app in the browser
 
 A Next.js page that draws an app's menu from its menu table and its designed screens from
-their table, opens any table of its database, and runs a query you type, all read-only (AIF-201, DQ-0318; owner
+their table, opens any table of its database, and runs a query you type, all read-only except a
+visitor's own practice copy (AIF-201, DQ-0318; owner
 2026-12-25 PT; the SQL page AIF-215, owner 2026-12-28 PT). It is a second renderer of
 the rows the desktop apps read, beside the wx one in `gui/uidef`. It is not part of
 x64base.com.
@@ -45,7 +46,7 @@ browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
   catalog, as in the desktop app. `lib/picture.js` is a port of `include/cli/picture.hpp`,
   held to that header's own answers (`test/picture_cases.txt`).
 - `lib/menu.js` follows the rules of `gui/uidef/uidef_menu_rules.cpp`. Items that edit
-  are gray, and the status bar says why.
+  are gray without a practice copy, and the status bar says why.
 - `lib/screens.js` reads a table of designed screens (`dottalkpp/data/apps/README.md`,
   "Designed screens") by the rules of `gui/uidef/uidef_document.cpp`: tabs, lists,
   labels, and which list follows which row. A list that follows is read again when
@@ -68,6 +69,33 @@ browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
 - The colors are a theme: the row of `HOUSE_Themes` that the app's row names in `Theme`
   (`dottalkpp/data/apps/README.md`, "Themes"). Help, About this menu names it, and any color
   to fix. With no such table the page has the colors in `app/page.css`.
+
+## Practice copies
+
+An app whose row names a folder in `Practice` (`UIDEF_WEB_PRACTICE` for a single app) lets a
+visitor edit (owner's go 2026-12-30 PT). **Try editing** gives them a copy of the tables that nobody else sees, named by a
+random word in a cookie. In it they change, add and delete rows: with the buttons, a double
+click, F2 or Enter, and Delete on the selected row. Every list, report and query of theirs reads the copy. **Refresh data** puts
+the first data back, for them only. The next visitor may have the copy after 30 quiet minutes.
+Nothing is kept: it is for practice.
+
+- `lib/practice.js`: the folder holds `original/` and `1/live`, `2/live` and so on. The SQL server
+  serves `1/live/dbf` as `<database>_try1`, `read_write`. This process must be able to write
+  in those folders, and be alone on them.
+- It needs a login of its own, with `data.sql.read` and `data.sql.write`:
+  `UIDEF_WEB_EDIT_MEMBER` and `UIDEF_WEB_EDIT_TOKEN_FILE`. Without them there is no such
+  button. The page writes only to a database named `_try<n>`, and what a visitor types on the
+  SQL page still only reads.
+- A change is a form with values; `lib/rules.js` and `lib/edit.js` make the statement, for one row by its
+  primary key, and save it at once. An UPDATE names what the form showed, so a row changed in
+  another tab is not overwritten.
+- The rules are the desktop app's (`gui/uidef/uidef_rules.hpp`): required boxes, defaults,
+  unique codes locked after they are added. One is stricter: a number that points to another table
+  must be there, also where `meta/` calls the link SOFT, which the desktop app does not check.
+- On a public page two statements run at once on all copies together: the edit login can have
+  no memory limit (contract S, 9l), and eight visitors' reports at once need too much.
+
+The launchers on Grimwood don't set this up; `tools/sqld/public_page` does.
 
 ## The SQL page
 
@@ -183,6 +211,6 @@ its own, and more than 5,000 rows. On the SQL page: saved queries, charts, expor
 and a comment before `SELECT` (the server refuses the last two).
 
 Tests: `node --test` (`api.test.js` is SQL for programs); what they share is in `testing/`. With `SQLD_TEST_HOST` and `X64BASE_SQLD` naming those two built
-programs, it also starts a server and the built page reads every Cascade screen
+programs, and `DOTTALKPP` the CLI for the rules of the practice copies, it also starts a server and the built page reads every Cascade screen
 and table, and runs, refuses, stops and limits queries on the SQL page.
 On Windows: `tools/checks/pr/Check-WEBPAGE-Windows.ps1`.

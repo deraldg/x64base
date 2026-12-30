@@ -18,6 +18,7 @@ set -euo pipefail
 # Rows of HOUSE_Apps; the first is the page's front door. sqld.json here names the same ones.
 # Only data that may be public: made up, or free to pass on with its credit.
 APPS=(cascade chinook students sap creamery boats)
+PRACTICE=(cascade)         # and those a visitor may change, on a copy that is only theirs
 SHOWS=(creamery boats)   # those of them whose company has moving screens (screens/index.html)
 [[ $# -eq 2 ]] || { echo "usage: bundle.sh <folder with the built programs> <new .tar.gz>" >&2; exit 2; }
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -35,7 +36,7 @@ done
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 to="$work/x64base-public-page"
-mkdir -p "$to"/{bin,tables,show,home} "$work/node"
+mkdir -p "$to"/{bin,tables,practice,show,home} "$work/node"
 
 # Node.js as nodejs.org makes it, today's newest of this line, and not the one on this
 # computer: that can be anybody's build, and the bundle may be given to others.
@@ -79,6 +80,20 @@ for app in "${APPS[@]}"; do
   if [[ " ${SHOWS[*]} " == *" $app "* ]]; then
     "$node" "$here/shows.mjs" "$(dirname "$(dirname "$data")")" "$to/show/$app" "/$app"
     row+=$'\n'"Show=/show/$app/screens/"
+  fi
+  # What practice copies are made from: the tables again, with the rules a changed row must
+  # pass (the bundle's own <folder>_rules.dts) and its links between tables (meta).
+  if [[ " ${PRACTICE[*]} " == *" $app "* ]]; then
+    company="$(sed -n 's/^Folder=systems\/\([^/]*\).*/\1/p' <<< "$row")"
+    from="$clean/dottalkpp/data/systems/$company"
+    sed "s|^SET PATH DBF .*|SET PATH DBF $from/dbf|" "$from/scripts/${company}_rules.dts" > "$work/rules.dts"
+    ( cd "$work" && "$programs/src/dottalkpp" --script "$work/rules.dts" ) > "$work/rules.log" 2>&1 || true
+    [[ -s "$from/schemas/SYSRULEBIND.dbf" ]] || { echo "The rules of $app were not made:" >&2; tail -5 "$work/rules.log" >&2; exit 1; }
+    mkdir -p "$to/practice/$app"
+    cp -r "$to/tables/$app/dbf" "$to/tables/$app/schemas" "$from/meta" "$to/practice/$app/"
+    cp "$from/schemas"/SYSRULE* "$to/practice/$app/schemas/"
+    grep -q "/$app/1/live/dbf\"" "$here/sqld.json" || { echo "sqld.json has no practice copies for $app" >&2; exit 1; }
+    row+=$'\n'"Practice=/var/lib/x64base-practice/$app"
   fi
   rows+=("$row")
 done

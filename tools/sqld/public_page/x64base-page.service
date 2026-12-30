@@ -13,7 +13,9 @@ Wants=x64base-sqld.service
 
 [Service]
 User=x64page
-Group=x64page
+# What it makes must be the group's, which the SQL server is in too.
+Group=x64practice
+SupplementaryGroups=x64page
 ExecStart=/opt/x64base/bin/node --max-old-space-size=160 server.js
 WorkingDirectory=/opt/x64base/page/gui/web
 EnvironmentFile=/etc/x64base-page/env
@@ -21,11 +23,14 @@ Environment=NODE_ENV=production HOSTNAME=127.0.0.1 PORT=3020 NEXT_TELEMETRY_DISA
 Environment=UIDEF_SERVER=127.0.0.1:8766/cascade
 Environment=UIDEF_SERVER_MEMBER=member.ai.webpage UIDEF_SERVER_TOKEN_FILE=/etc/x64base-page/token
 Environment=UIDEF_WEB_SQL_MEMBER=member.ai.webpage UIDEF_WEB_SQL_TOKEN_FILE=/etc/x64base-page/token
+Environment=UIDEF_WEB_EDIT_MEMBER=member.ai.webeditor UIDEF_WEB_EDIT_TOKEN_FILE=/etc/x64base-page/token.edit
 Environment=UIDEF_WEB_APPS=/etc/x64base-page/apps.json
-# Nobody writes to these tables while the page runs, so a slow report is asked once.
+# Nobody writes to the tables everybody sees, so a slow report is asked once. A practice
+# copy's reports are asked every time.
 Environment=UIDEF_WEB_KEEP=1
 Restart=always
 RestartSec=2
+ReadWritePaths=/var/lib/x64base-practice
 MemoryMax=300M
 TasksMax=64
 NoNewPrivileges=yes

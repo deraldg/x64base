@@ -11,9 +11,10 @@ import { cookies, headers } from 'next/headers';
 import { cache } from 'react';
 import { JdbcType, MetaKind } from '../../../bindings/js/src/index.js';
 import { APPS, APP_HEADER } from './apps.js';
-import { CannotRead, hasSqlLogin, read as readFrom } from './connection.js';
+import { CannotRead, databaseOf, hasEditLogin, hasSqlLogin, read as readFrom, whileClosed } from './connection.js';
 import { KEPT } from './kept.js';
 import { menuRows, planMenu } from './menu.js';
+import { Copies, PRACTICE_COOKIE } from './practice.js';
 import { HOME, LIMITS, PUBLIC } from './public.js';
 import { listOf, readScreens, screenRows, sheetOf } from './screens.js';
 import { nativeText, shownText } from './shown.js';
@@ -23,18 +24,27 @@ import { THEME_COOKIE, plainTheme, readTheme } from './theme.js';
 /** How many rows a page asks for: at first, then with each "Show more". */
 export const ROW_STEPS = LIMITS.rowSteps;
 
-/** The app this request is for (lib/apps.js); proxy.js says which. */
+// An app's practice copies, by its database. On globalThis, because Next.js loads this module more than once.
+const copies = (globalThis.x64baseCopies ??= new Map(hasEditLogin()
+  ? APPS.filter((a) => a.practice).map((a) => [a.id, new Copies({ folder: a.practice, database: databaseOf(a.database), whileClosed })]) : []));
+
+/** The app this request is for (lib/apps.js); proxy.js says which. `copies` is there when
+ *  it has practice copies. A visitor who has one gets it as `slot`, and its database. */
 export const thisApp = cache(async () => {
-  if (APPS.length === 1) return APPS[0];
-  const id = (await headers()).get(APP_HEADER);
-  return APPS.find((a) => a.id === id) ?? APPS[0];
+  const id = APPS.length === 1 ? '' : (await headers()).get(APP_HEADER);
+  const app = APPS.find((a) => a.id === id) ?? APPS[0], mine = copies.get(app.id);
+  if (!mine) return app;
+  const word = (await cookies()).get(PRACTICE_COOKIE)?.value ?? '', slot = mine.of(word);
+  if (!slot) return { ...app, copies: mine, lost: !!word };
+  await slot.turn;   // a refresh first
+  return { ...app, copies: mine, slot, word, database: slot.database };
 });
 /** Runs `ask(client)` on that app's database. */
 export const read = async (ask) => readFrom((await thisApp()).database, ask);
 /** One of the app's own SELECTs, kept when the tables do not change (lib/kept.js). */
 const select = async (sql, maxRows = 0) => {
-  const { database } = await thisApp(), run = () => readFrom(database, (db) => db.query(sql, { maxRows }));
-  return KEPT ? KEPT.ask(JSON.stringify([database, maxRows, sql]), run) : run();
+  const { database, slot } = await thisApp(), run = () => readFrom(database, (db) => db.query(sql, { maxRows }));
+  return KEPT && !slot ? KEPT.ask(JSON.stringify([database, maxRows, sql]), run) : run();
 };
 
 const at = (columns, name) => columns.findIndex((c) => c.name.toUpperCase() === name);
@@ -90,6 +100,7 @@ export const loadApp = cache(async () => {
     title: mine.title, about: mine.about, base: mine.base, show: mine.show, firstTable: '',
     apps: APPS.length > 1 ? APPS.map((a) => ({ title: a.title, base: a.base, show: a.show })) : [],
     menuTable, bar: [], problems: [], screenTable, screenProblems: [], first: '', tables: [], server: '', sql: hasSqlLogin(), public: !!PUBLIC, home: HOME,
+    practice: mine.slot ? 'on' : mine.lost ? 'lost' : mine.copies ? 'off' : '',
     themeTable: mine.themes, theme: plainTheme(),
   };
   const found = await answer(async () => {
@@ -104,7 +115,7 @@ export const loadApp = cache(async () => {
     const real = await realTable(menuTable);
     if (!real) return { ...known, problems: [menuTable ? `The database has no menu table ${menuTable}.` : 'This app names no menu table.'] };
     try {
-      return { ...known, ...planMenu(menuRows(await select(`SELECT * FROM ${real}`)), tables, doc.screens) };
+      return { ...known, ...planMenu(menuRows(await select(`SELECT * FROM ${real}`)), tables, doc.screens, app.practice) };
     } catch (e) {
       return { ...known, problems: [e.message] };   // the tables still open without a menu
     }
@@ -112,12 +123,23 @@ export const loadApp = cache(async () => {
   return { ...app, ...found };
 });
 
-/** A table's display hints, by field name in capitals: { X64_TYPE, CAPTION, FORMAT, ALIGN, HIDDEN, HELP }. */
-const hintsOf = cache(async (table) => {
+/** A table's display hints and rules, by field name in capitals: { X64_TYPE, CAPTION, FORMAT, ALIGN, HIDDEN, HELP, ... }. */
+export const hintsOf = cache(async (table) => {
   const { columns, rows } = await read((db) => db.meta(MetaKind.Display, table));
-  const col = ['X64_TYPE', 'CAPTION', 'FORMAT', 'ALIGN', 'HIDDEN', 'HELP'].map((n) => [n, at(columns, n)]);
+  const col = ['X64_TYPE', 'CAPTION', 'FORMAT', 'ALIGN', 'HIDDEN', 'HELP', 'FIELD_LENGTH', 'FIELD_DECIMALS', 'REQUIRED', 'DEFAULT_VALUE'].map((n) => [n, at(columns, n)]);
   const name = at(columns, 'COLUMN_NAME'), of = at(columns, 'TABLE_NAME');
-  return new Map(rows.filter((r) => r[of] === table).map((r) => [r[name].toUpperCase(), Object.fromEntries(col.map(([n, i]) => [n, (r[i] ?? '').trim()]))]));
+  return new Map(rows.filter((r) => r[of] === table).map((r) => [r[name].toUpperCase(), Object.fromEntries([['NAME', r[name]], ...col.map(([n, i]) => [n, String(r[i] ?? '').trim()])])]));
+});
+/** The one field a table's rows are named by, or '' when it declares none. */
+export const keyOf = cache(async (table) => {
+  const { columns, rows } = await read((db) => db.meta(MetaKind.PrimaryKeys, table));
+  const of = at(columns, 'TABLE_NAME'), mine = rows.filter((r) => r[of] === table);
+  return mine.length === 1 ? mine[0][at(columns, 'COLUMN_NAME')] : '';
+});
+/** Can a visitor change this table's rows? Only on a practice copy, and not what draws the page itself. */
+export const editable = cache(async (table) => {
+  const app = await thisApp();
+  return !!app.slot && ![app.menu, app.screens, app.themes].some((t) => t.toLowerCase() === table.toLowerCase()) && !!(await keyOf(table));
 });
 
 /**
@@ -126,10 +148,10 @@ const hintsOf = cache(async (table) => {
  * total is null when only "more than these" is known. `fields` limits the columns; a
  * `where` is SQL; a `view` is a view's SELECT, run instead of the table, which then only
  * describes the columns; `where` then picks among its rows. keys has, for each name in `keep`, that field of every row as
- * x64base holds it.
+ * x64base holds it. edit is there when the rows can be changed: { table, ids }, each row's key.
  */
 async function readRows({ table, limit, fields = [], where = '', view = '', keep = [] }) {
-  const hints = await hintsOf(table);
+  const hints = await hintsOf(table), key = !view && await editable(table) ? await keyOf(table) : '';
   const data = await select(rowsOf(table, view, where), limit);
   const total = data.rows.length < limit ? data.rows.length
     : view ? (data.more ? null : data.rows.length)
@@ -142,8 +164,10 @@ async function readRows({ table, limit, fields = [], where = '', view = '', keep
               head: { name: c.name, caption: hint?.CAPTION || c.name, right: hint?.ALIGN.toLowerCase() === 'right', help: hint?.HELP ?? '' } }];
   });
   const kept = keep.map((name) => [name, at(data.columns, name.toUpperCase())]).filter(([, i]) => i >= 0);
+  const named = key ? at(data.columns, key.toUpperCase()) : -1;
   return {
     limit, total,
+    edit: named < 0 ? null : { table, ids: data.rows.map((row) => nativeText(row[named]).trim()) },
     columns: shown.map((c) => c.head),
     rows: data.rows.map((row) => shown.map((c) => shownText(row[c.i], c.type, c.format, c.date))),
     keys: Object.fromEntries(kept.map(([name, i]) => [name, data.rows.map((row) => nativeText(row[i]).trim())])),

@@ -19,6 +19,7 @@
 //
 //   token          member.ai.sqldtest: data.sql.read, and data.sql.write with --write
 //   token.reader   member.ai.sqldreader, with --write only: data.sql.read, so a write is 42501
+//   token.writer   member.ai.sqldwriter, with a :write database only: data.sql.read and data.sql.write
 //   token.limited  member.ai.sqldlimited: data.sql.read, held by member_limits to 2 seconds and 128 MB
 //
 // Without --write the folders are served as they are, read-only. With --write the
@@ -26,6 +27,9 @@
 // is served read_write. A folder named "dbf" brings its "meta" sibling along, where a
 // bundle such as cascade_erp keeps its foreign keys. Index files outside the
 // folder are not copied: a write would need their LMDB environments too.
+//
+// <name>:write=<folder>, without --write, serves that folder itself read_write: the caller
+// made it for the test, and may put another one in its place while no connection is open.
 //
 // With --write, a line "reset" on standard input puts every copy back as it was and
 // answers "reset ok" or "reset failed: <why>" on standard output. Close every
@@ -39,8 +43,10 @@
 #include <iterator>
 #include <map>
 #include <random>
+#include <set>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -57,6 +63,7 @@ namespace fs = std::filesystem;
 namespace {
 constexpr const char* kMember = "member.ai.sqldtest";
 constexpr const char* kReader = "member.ai.sqldreader";
+constexpr const char* kWriter = "member.ai.sqldwriter";
 constexpr const char* kLimited = "member.ai.sqldlimited";
 
 std::string js(const fs::path& p) { return "\"" + fs::absolute(p).generic_string() + "\""; }
@@ -81,7 +88,12 @@ public:
         for (const auto& a : databases) {
             const auto eq = a.find('=');
             if (eq == std::string::npos || eq == 0) throw std::runtime_error("not <name>=<folder>: " + a);
-            const std::string name = a.substr(0, eq);
+            std::string name = a.substr(0, eq);
+            constexpr std::string_view kInPlace = ":write";
+            if (!write && name.size() > kInPlace.size() && name.ends_with(kInPlace)) {
+                name.resize(name.size() - kInPlace.size());
+                in_place_.insert(name);
+            }
             for (const unsigned char c : name) if (!std::isalnum(c) && c != '_') throw std::runtime_error("database name: " + name);
             const fs::path folder = fs::absolute(a.substr(eq + 1));
             if (!fs::is_directory(folder)) throw std::runtime_error("no such folder: " + folder.string());
@@ -100,11 +112,12 @@ public:
         {
             std::ofstream out(config);
             out << "{\n  \"listen\": { \"host\": \"127.0.0.1\", \"port\": " << port << " },\n"
-                << "  \"limits\": { \"max_connections\": 8, \"idle_timeout_s\": 600, \"statement_timeout_s\": 120 },\n"
+                << "  \"limits\": { \"max_connections\": 16, \"idle_timeout_s\": 600, \"statement_timeout_s\": 120 },\n"
                 << "  \"member_limits\": { \"" << kLimited << "\": { \"statement_timeout_s\": 2, \"memory_mb\": 128 } },\n  \"databases\": {";
             const char* comma = " ";
             for (const auto& [name, folder] : served) {
                 out << comma << "\"" << name << "\": { \"path\": " << js(folder);
+                if (in_place_.count(name)) out << ", \"access\": \"read_write\"";
                 if (write) out << ", \"access\": \"read_write\", \"lmdb\": " << js(root_ / "db" / name / "lmdb");
                 out << " }";
                 comma = ", ";
@@ -145,6 +158,7 @@ private:
     fs::path root_;
     sqldtest::Server server_;
     bool up_ = false;
+    std::set<std::string> in_place_;   // <name>:write
 
     static void copy_database(const fs::path& folder, const fs::path& to) {
         fs::create_directories(to);
@@ -171,6 +185,7 @@ private:
         };
         member(kMember, "token", write);
         if (write) member(kReader, "token.reader", false);
+        if (!in_place_.empty()) member(kWriter, "token.writer", true);
         member(kLimited, "token.limited", false);
         logout();
     }
@@ -277,7 +292,7 @@ int run(std::vector<std::string> args) {
     if (args.size() == 2 && args[0] == "--self-test") return self_test(args[1]);
     const bool write = !args.empty() && args[0] == "--write";
     if (write) args.erase(args.begin());
-    if (args.size() < 3) throw std::runtime_error("usage: sqld_test_host [--write] <x64base_sqld> <scratch folder> <name>=<table folder> [...]");
+    if (args.size() < 3) throw std::runtime_error("usage: sqld_test_host [--write] <x64base_sqld> <scratch folder> <name>[:write]=<table folder> [...]");
     Host host;
     host.start(args[0], args[1], {args.begin() + 2, args.end()}, write);
     std::cout << "ready 127.0.0.1:" << host.port << " " << kMember << (write ? " read_write" : "") << std::endl;
