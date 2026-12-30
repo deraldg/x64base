@@ -39,6 +39,12 @@
 //   DOTSCRIPT TRACE OFF @<file>
 //   DOTSCRIPT WHICH <file>
 //
+// examples:
+//   DOTSCRIPT myscript
+//   DOTSCRIPT TRACE myscript
+//   DOTSCRIPT myscript OUT run.txt
+//   DOTSCRIPT WHICH myscript
+//
 // notes:
 //   DOTSCRIPT with no arguments shows usage.
 //   DOTSCRIPT reads an external script file and executes each nonblank,
@@ -64,7 +70,13 @@
 //   TRACE <file> runs a single script with trace enabled without changing global trace state.
 //   Scripts may nest up to kDotScriptMaxScriptDepth active DOTSCRIPT runs
 //   (include/cli/dotscript_frames.hpp). Function calls use none of that depth.
+//   That cap is the build vector DOTTALK_DOTSCRIPT_MAX_SCRIPT_DEPTH (default 16);
+//   BUILDVECTORS reports it as DotScript script depth.
 //   A script that is already running cannot be called again from inside itself.
+//   AIF-219 E15: when a script ends with an IF, LOOP, SCAN, WHILE or UNTIL block
+//   it opened still open, DOTSCRIPT reports each one with its line. With
+//   STOP_ON_ERROR OFF (the default) this is a warning and the block stays open.
+//   With STOP_ON_ERROR WARNING or ERROR it is an error, and the script stops.
 //   DOTSCRIPT itself delegates side effects to the commands inside the script; it is not read-only.
 //
 // risk:
@@ -76,6 +88,7 @@
 //   trace_state_mutation: DOTSCRIPT TRACE ON/OFF
 //   read_only: DOTSCRIPT WHICH
 //   nesting_limit: kDotScriptMaxScriptDepth active scripts; function calls not counted
+//   unclosed_block_report: warning; error when STOP_ON_ERROR is not OFF
 //   no_transaction_or_rollback: yes
 //
 // related:
