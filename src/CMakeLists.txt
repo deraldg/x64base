@@ -846,6 +846,13 @@ if (BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/xexpr/array_value.cpp)
   target_include_directories(dottalkpp_frames_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
   add_test(NAME dottalkpp_frames_test COMMAND dottalkpp_frames_test)
+  # AIF-219 M5 (E4a): read-only error probe functions ERROR_STATE() and ERROR_GEN().
+  add_executable(dottalkpp_error_probe_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_error_probe.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/fn_error.cpp)
+  target_include_directories(dottalkpp_error_probe_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_error_probe_test PRIVATE cxx_std_17)
+  add_test(NAME dottalkpp_error_probe_test COMMAND dottalkpp_error_probe_test)
   # AIF-201 D4 (DQ-0012): every expression function declares its argument and
   # result types, and each builtin's answers fit what it declares.
   add_executable(dottalkpp_function_signature_test
@@ -857,6 +864,7 @@ if (BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/fn_string.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/fn_date.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/fn_numeric.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/fn_error.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/date/date_arith.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/date/date_utils.cpp)
   target_compile_definitions(dottalkpp_function_signature_test PRIVATE SQLSEL_CORE_ONLY)
@@ -888,6 +896,7 @@ if (BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/fn_string.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/fn_date.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/fn_numeric.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/fn_error.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/date/date_arith.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/expr/date/date_utils.cpp)
   target_compile_definitions(dottalkpp_expression_type_test PRIVATE SQLSEL_CORE_ONLY)

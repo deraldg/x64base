@@ -12,6 +12,7 @@
 
 #include "cli/expr/fn_date.hpp"
 #include "cli/expr/fn_numeric.hpp"
+#include "cli/expr/fn_error.hpp"
 #include "cli/expr/fn_string.hpp"
 #include "cli/expr/function_catalog.hpp"
 
@@ -79,6 +80,9 @@ const std::vector<FunctionSignature>& table()
         // ---- agent objects (AIF-204 A4; host functions, cli/agents.cpp) ----
         {"AGENT",      {{"agent", 'C'}, {"arguments", 'C', kOptional}}, 'C', R::Unknown, 0, 0, 0, false},
         {"AGENTMSG",   {}, 'C', R::Unknown, 0, 0, 0, false},
+        // ---- error probe (AIF-219 M5, E4a; fn_error.cpp) ----
+        {"ERROR_STATE", {{"part", 'C', kOptional}}, 'C', R::Unknown, 0, 0, 0, false},
+        {"ERROR_GEN",   {}, 'N', R::Fixed, 20, 0, 0, false},
         {"BLOBTOFILE", {{"value", 'X'}, {"path", 'C'}, {"overwrite", 'L', kOptional}}, 'N', R::Fixed, 20, 0, 0, false},
         // ---- the clock ----
         {"DATE",      {{"zone", 'C', kOptional}}, 'D', R::Fixed, 8, 0, 0, false},
@@ -149,7 +153,8 @@ const BuiltinFnSpec* find_spec(const std::string& up)
     };
     if (const auto* s = scan(string_fn_specs(), string_fn_specs_count())) return s;
     if (const auto* s = scan(date_fn_specs(), date_fn_specs_count())) return s;
-    return scan(numeric_fn_specs(), numeric_fn_specs_count());
+    if (const auto* s = scan(numeric_fn_specs(), numeric_fn_specs_count())) return s;
+    return scan(error_fn_specs(), error_fn_specs_count());
 }
 
 const char* arg_name(const FunctionSignature& s, int n)
@@ -312,6 +317,7 @@ std::vector<std::string> signature_problems()
     add_specs(string_fn_specs(), string_fn_specs_count());
     add_specs(date_fn_specs(), date_fn_specs_count());
     add_specs(numeric_fn_specs(), numeric_fn_specs_count());
+    add_specs(error_fn_specs(), error_fn_specs_count());
     for (const auto* doc : all_function_docs()) {
         add(doc->name);
         for (const auto& a : doc->aliases) add(a);

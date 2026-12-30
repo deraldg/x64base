@@ -19,6 +19,7 @@
 // Also auto-registers FoxPro-style date/time builtins (DATE/TIME/NOW/CTOD/etc.)
 // so they can be called directly from the shell the same way as string functions.
 #include "cli/expr/fn_numeric.hpp"
+#include "cli/expr/fn_error.hpp"
 #include "cli/expr/fn_string.hpp"
 #include "cli/expr/fn_date.hpp"
 #include "cli/fn_autoreg.hpp"
@@ -188,6 +189,13 @@ static void register_all_builtins() {
         {
             const auto* specs = dottalk::expr::numeric_fn_specs();
             const auto  count = dottalk::expr::numeric_fn_specs_count();
+            for (std::size_t i=0;i<count;++i)
+                register_builtin_fn(specs[i]);
+        }
+        // Error probe builtins (AIF-219 M5)
+        {
+            const auto* specs = dottalk::expr::error_fn_specs();
+            const auto  count = dottalk::expr::error_fn_specs_count();
             for (std::size_t i=0;i<count;++i)
                 register_builtin_fn(specs[i]);
         }

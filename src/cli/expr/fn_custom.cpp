@@ -19,6 +19,7 @@
 #include "cli/expr/fn_string.hpp"
 #include "cli/expr/fn_date.hpp"
 #include "cli/expr/fn_numeric.hpp"
+#include "cli/expr/fn_error.hpp"
 
 #include <cctype>
 #include <map>
@@ -143,6 +144,10 @@ bool is_builtin_fn(const std::string& nameUpper)
     const auto* n = numeric_fn_specs();
     for (std::size_t i = 0; i < numeric_fn_specs_count(); ++i) {
         if (key == n[i].name) return true;
+    }
+    const auto* e = error_fn_specs();
+    for (std::size_t i = 0; i < error_fn_specs_count(); ++i) {
+        if (key == e[i].name) return true;
     }
     return false;
 }

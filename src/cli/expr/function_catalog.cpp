@@ -497,6 +497,40 @@ FunctionDoc{
 },
 
 FunctionDoc{
+    "ERROR_STATE",
+    {},
+    FunctionCategory::Misc,
+    0, 1,
+    "Read the current thread-local error state without mutating it.",
+    { "ERROR_STATE()", "ERROR_STATE(<part>)" },
+    { "? ERROR_STATE()", "IF ERROR_STATE() <> \"OK\"", "? ERROR_STATE(\"CODE\")", "? ERROR_STATE(\"MESSAGE\")" },
+    {
+        "AIF-219 M5 (D5, E4a): read-only probe over the existing canonical error state in xbase_error_context.hpp.",
+        "With no argument (or \"SEVERITY\"), returns \"OK\", \"WARNING\", or \"ERROR\".",
+        "Optional part (case-insensitive): \"OK\" (\".T.\" or \".F.\"), \"CODE\" / \"HRESULT\" (\"0x00000000\" or \"0xXXXXXXXX\"), \"FACILITY\" (empty when OK), \"NUMBER\" (decimal, \"0\" when OK), or \"MESSAGE\".",
+        "An unrecognized part returns an empty string without changing the last error or generation counter.",
+        "Only failures recorded through the canonical error path appear here; E4a does not widen which failures are recorded."
+    },
+    {}
+},
+
+FunctionDoc{
+    "ERROR_GEN",
+    {},
+    FunctionCategory::Misc,
+    0, 0,
+    "Read the monotonic thread-local error generation counter.",
+    { "ERROR_GEN()" },
+    { "VAR g = ERROR_GEN()", "IF ERROR_GEN() > $g" },
+    {
+        "AIF-219 M5 (D5, E4a): read-only probe over xbase::error::error_generation().",
+        "Increments by 1 each time a canonical error is recorded; ERROR_CLEAR resets ERROR_STATE() to OK without resetting ERROR_GEN().",
+        "Capture ERROR_GEN() before an operation and compare after to detect whether a new recorded error occurred even if a prior error was sticky."
+    },
+    {}
+},
+
+FunctionDoc{
     "AGENTMSG",
     {},
     FunctionCategory::Misc,

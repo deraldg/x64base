@@ -22,6 +22,7 @@
 #include "cli/expr/fn_string.hpp"
 #include "cli/expr/fn_date.hpp"
 #include "cli/expr/fn_numeric.hpp"
+#include "cli/expr/fn_error.hpp"
 
 namespace refsys {
 namespace {
@@ -253,6 +254,11 @@ std::vector<FunctionInfo> collect_functions()
               dottalk::expr::numeric_fn_specs_count(),
               "numeric",
               "fn_numeric.cpp");
+
+    add_specs(dottalk::expr::error_fn_specs(),
+              dottalk::expr::error_fn_specs_count(),
+              "misc",
+              "fn_error.cpp");
 
     std::vector<FunctionInfo> out;
     out.reserve(by_name.size());
