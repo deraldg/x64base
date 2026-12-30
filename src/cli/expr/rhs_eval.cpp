@@ -853,8 +853,19 @@ private:
     // and `{…}[n]`. Out-of-range / non-integer / non-array subscripts fail the parse
     // (surfaced as an evaluation error); AIF-036 message-catalog routing is M1b-3.
     bool parse_postfix(ScalarValue& out) {
+        const std::size_t at = pos_;
+        const bool started_ident = peek().kind == Tok::Ident;
+        if (operands_) {
+            if (auto it = operands_->done.find(at); it != operands_->done.end()) {
+                pos_ = it->second.first;
+                out = it->second.second;
+                return true;
+            }
+        }
         if (!parse_primary(out)) return false;
+        bool had_subscript = false;
         while (accept(Tok::LBrack)) {
+            had_subscript = true;
             ScalarValue idx;
             if (!parse_expr(idx)) return false;
             if (!expect(Tok::RBrack)) return false;
@@ -866,20 +877,14 @@ private:
             if (!dottalk::array::get(out.arr, static_cast<std::int64_t>(d), elem, e)) return false;
             out = avalue_to_sv(elem);
         }
+        if (operands_ && (started_ident || had_subscript)) {
+            operands_->done[at] = {pos_, out};
+        }
         return true;
     }
 
     bool parse_primary(ScalarValue& out) {
-        if (!operands_ || peek().kind != Tok::Ident) return parse_primary_once(out);
-        const std::size_t at = pos_;
-        if (auto it = operands_->done.find(at); it != operands_->done.end()) {
-            pos_ = it->second.first;
-            out = it->second.second;
-            return true;
-        }
-        if (!parse_primary_once(out)) return false;
-        operands_->done[at] = {pos_, out};
-        return true;
+        return parse_primary_once(out);
     }
 
     bool parse_primary_once(ScalarValue& out) {
