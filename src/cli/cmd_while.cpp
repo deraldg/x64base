@@ -50,6 +50,7 @@
 //   ENDWHILE executes buffered body lines through the canonical loop executor.
 //   Execution starts at the current record and advances one record per iteration.
 //   Buffered body command effects are owned by those commands.
+//   WHILE may nest inside, and may hold, other loop blocks. Each running loop keeps its own body and condition.
 //
 // risk:
 //   buffers_commands: yes
@@ -65,6 +66,8 @@
 
 #include <iostream>
 #include "cli/dotscript_functions.hpp"   // AIF-218
+#include "block_run.hpp"                  // AIF-218 M4
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -92,6 +95,7 @@ static State& st() { static State S; return S; }
 
 // Expose capture flag so shell can route lines into WHILE_BUFFER
 extern "C" bool while_is_active() { return whilestate::st().active; }
+void while_drop_capture() { whilestate::st().active = false; }
 
 // ------------------------------ helpers -------------------------------------
 static std::string slurp_rest(std::istringstream& S) {
@@ -218,6 +222,45 @@ void cmd_WHILE_BUFFER(xbase::DbArea&, std::istringstream& S)
     if (!raw.empty()) st.body.push_back(std::move(raw));
 }
 
+// AIF-218 M4: one running WHILE, with its own copy of body and condition.
+namespace {
+class WhileRun final : public dottalk::blocks::Run {
+public:
+    explicit WhileRun(xbase::DbArea& a)
+        : Run(dottalk::blocks::Kind::While, a, loop_get_executor() ? whilestate::st().body : std::vector<std::string>{}),
+          keep_(whilestate::st()), st_(whilestate::st()) {}
+protected:
+    bool enter() override {
+        if (done_) return false;
+        if (dottalk::dotscript::refuse_condition(st_.cond, "a WHILE condition")) return false;   // AIF-218 FQ3
+        if (!(g_eval(area_, st_.cond))) return false;
+        ++iters_;
+        return true;
+    }
+    void leave(bool completed) override {
+        if (completed && !advance_one_record(area_)) done_ = true;   // C4
+    }
+    void report() override {
+        if (stopped_) {
+            std::cout << "ENDWHILE: STOPPED after " << iters_
+                      << " iteration(s) (STOP_ON_ERROR "
+                      << xbase::error::errorstop_level_name(xbase::error::get_errorstop())
+                      << ").\n";
+            return;
+        }
+        if (!st_.quiet) {
+            std::cout << "ENDWHILE: executed " << iters_
+                      << " iteration(s) over " << st_.body.size() << " line(s).\n";
+        }
+    }
+private:
+    dottalk::blocks::KeepSlot<whilestate::State> keep_;
+    whilestate::State st_;
+    std::size_t iters_ = 0;
+    bool done_ = false;
+};
+}
+
 // -------------------------------- ENDWHILE ----------------------------------
 void cmd_ENDWHILE(xbase::DbArea& A, std::istringstream& S)
 {
@@ -238,54 +281,7 @@ void cmd_ENDWHILE(xbase::DbArea& A, std::istringstream& S)
     }
 
     // Start from CURRENT record. Do not force TOP.
-
-    // copy snapshot to avoid surprise mutations during execution
-    const auto body = st.body;
-    std::size_t iters = 0;
-
-    // Captured ONCE for the whole loop; once the generation moves past it the
-    // trip stays tripped, which is what is wanted -- the first failure ends the
-    // run and no later check can un-see it.
-    const std::uint64_t gen0 = xbase::error::error_generation();
-    bool stopped_on_error = false;
-
-    while (!dottalk::dotscript::refuse_condition(st.cond, "a WHILE condition") &&   // AIF-218 FQ3
-           g_eval(A, st.cond)) {
-        ++iters;
-
-        if (!body.empty()) {
-            auto* exec = loop_get_executor();
-            if (exec) {
-                dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::Block);
-                for (const auto& line : body) {
-                    (*exec)(A, line);
-
-            // STOP_ON_ERROR MEANS BAIL OUT -- steward ruling 2026-09-01, the
-            // same rule SCAN and LOOP follow. At the LINE: a body that fails on
-            // its first command should not run the rest of itself, and should
-            // certainly not advance to the next record and do it again.
-                    if (xbase::error::errorstop_tripped(gen0)) {
-                        stopped_on_error = true;
-                        break;
-                    }
-                }
-            }
-        }
-
-        if (stopped_on_error) break;
-        if (!advance_one_record(A)) break;
-    }
-
-    if (stopped_on_error) {
-        std::cout << "ENDWHILE: STOPPED after " << iters
-                  << " iteration(s) (STOP_ON_ERROR "
-                  << xbase::error::errorstop_level_name(xbase::error::get_errorstop())
-                  << ").\n";
-        return;
-    }
-
-    if (!st.quiet) {
-        std::cout << "ENDWHILE: executed " << iters
-                  << " iteration(s) over " << body.size() << " line(s).\n";
-    }
+    // STOP_ON_ERROR means bail out at the line (steward ruling 2026-09-01);
+    // the runner in block_run.cpp checks it.
+    dottalk::blocks::start(std::make_unique<WhileRun>(A));
 }

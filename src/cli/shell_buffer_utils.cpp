@@ -23,11 +23,26 @@ namespace dottalk {
 bool handle_buffers_if_active(xbase::XBaseEngine& eng,
                               const std::string& U,
                               const std::string& line_for_scan,
-                              const std::string& line_for_loop)
+                              const std::string& line_for_loop,
+                              blocks::NestCounter* nest)
 {
     using namespace dli;
 
     xbase::DbArea& curCap = eng.area(eng.currentArea());
+
+    // AIF-218 M4: the closer of a nested block stays in the body.
+    if (nest) {
+        using blocks::Kind;
+        const Kind outer = scanblock::state().active ? Kind::Scan
+                         : while_is_active() ? Kind::While
+                         : until_is_active() ? Kind::Until
+                         : loopblock::state().active ? Kind::Loop : Kind::None;
+        if (outer == Kind::None) { *nest = blocks::NestCounter{}; return false; }
+        if (nest->inner(outer, line_for_loop)) {
+            blocks::capture_line(outer, curCap, line_for_loop);
+            return true;
+        }
+    }
 
     // SCAN has its own buffer command.
     if (scanblock::state().active && !is_match(U, "ENDSCAN", "END SCAN")) {

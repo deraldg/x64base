@@ -602,6 +602,7 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
     size_t lineno = 0;      // physical lines consumed so far
     int consumed = 0;
     dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::Capture, resolved->string());
+    dottalk::blocks::NestCounter nest;   // AIF-218 M4
 
     // Read logical commands: read_script_command joins ';'-continued lines the
     // same way the interactive shell does, so multi-line CREATE (and any other
@@ -657,7 +658,7 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
         if (functions.take(trimmed)) continue;   // AIF-218: body of a FUNCTION
 
         if (xbase::XBaseEngine* eng = shell_engine()) {
-            if (dottalk::handle_buffers_if_active(*eng, U, trimmed, trimmed)) {
+            if (dottalk::handle_buffers_if_active(*eng, U, trimmed, trimmed, &nest)) {
                 // Buffered, not executed. STOP_ON_ERROR is deliberately NOT
                 // consulted here: nothing ran, so there is nothing to have
                 // failed. The body's errors surface when the closing verb

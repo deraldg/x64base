@@ -148,6 +148,7 @@ struct LoopCaptureState
     bool active = false;
     std::string end_token;
     std::vector<std::string> lines;
+    dottalk::blocks::NestCounter nest;   // AIF-218 M4
 };
 
 static LoopCaptureState& loop_capture_state()
@@ -666,7 +667,9 @@ int run_shell()
                 continue;
             }
 
-            if (tok == loop_capture_state().end_token) {
+            const bool inner_end = loop_capture_state().nest.inner(
+                dottalk::blocks::closer_of(loop_capture_state().end_token), trimmed);
+            if (tok == loop_capture_state().end_token && !inner_end) {
                 DbArea& cur = eng.area(eng.currentArea());
 
                 for (const auto& L : loop_capture_state().lines) {

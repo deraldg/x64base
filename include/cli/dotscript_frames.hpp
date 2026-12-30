@@ -61,6 +61,7 @@ struct FunctionDef {
     std::string name;                  // upper case
     std::vector<std::string> params;   // upper case, without the sigil
     std::vector<BodyLine> body;
+    std::vector<std::size_t> block_end;   // M4: closer of the loop opened at [i], else npos
     SourceSite defined_at;
     FunctionOrigin origin = FunctionOrigin::Function;
 };

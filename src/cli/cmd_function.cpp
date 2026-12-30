@@ -53,7 +53,7 @@ std::string rest_of(std::istringstream& in) {
 //   A built-in function cannot be redefined. Calls need exactly the declared arguments.
 //   Calls work in ?, CALC, VAR, IF, RETURN and as a statement NAME(args).
 //   AND and OR evaluate both sides: guard a recursive call with an IF statement.
-//   At most 1000 calls may be active. Loops inside a body are not allowed yet.
+//   At most 1000 calls may be active. SCAN, LOOP, WHILE and UNTIL may be used inside a body.
 //
 // risk:
 //   mutates_table_data: no
