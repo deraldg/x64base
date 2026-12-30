@@ -339,3 +339,5 @@ acc.20261228.a-web-page-for-typing-read-only-sql,commit,ccode,653978f6d,F,merge 
 acc.20261229.dottalkpp-builds-and-runs-on-a-mac,commit,ccode,086bd6880,T,merge of PR #1159 (first macOS build)
 acc.20261229.microsoft-365-sign-in-through-the-browse,commit,ccode,cabcbb937,T,merge of PR #1145
 acc.20261229.savepoint-and-rollback-to,commit,ccode,aa3ce4cad,T,merge of PR #1165
+acc.20261229.the-backup-system-is-written-down,commit,ccode,c94db4bfa,T,merge of PR #1133
+acc.20261229.the-backup-system-is-written-down,commit,ccode,65006b55c,F,merge of PR #1170 (related work)

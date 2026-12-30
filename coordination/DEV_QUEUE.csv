@@ -344,3 +344,4 @@ DQ-0370,"AIF-218: AIF-109 build plan M0 re-measure and M1 functions spec, docs o
 DQ-0371,"AIF-219: AIF-109 build plan M5 error probe design notes, docs only until the owner says build",doc,AIF-219,P3,S,,open,,,,2026-12-29,PR 1179,,
 DQ-0372,"Correct stale AIF-109 status text, OI-030, readiness seed and DotScript lane headers",chore,AIF-109,P3,S,,open,,,,2026-12-29,PR 1179,,
 DQ-0373,"DotScript: audit callers that rely on exit 0 (GUI bridges incl. OPEN then stop), then nonzero exit when --script stops (E5)",feature,AIF-109,P3,M,,open,,,yes,2026-12-29,PR 1179,,
+DQ-0374,News titration: the DotScript 1.0 release program charter is routine,chore,AIF-217,P3,S,,done,claude,,,2026-12-29,"owner 2026-12-29 PT: 'agreed'","PR 1179, merged 2026-12-29. Planning only; news comes when DotScript functions ship. This row gives the milestones check an item to read.",routine
