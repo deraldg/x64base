@@ -43,7 +43,7 @@
 ;     AI_G14 a SORT copy goes on numbering from the same counter
 ;     AI_G15 SET AUTOINC ... OFF: the next row stays blank
 ;     AI_G16..G23 (A3): the same on a FoxPro 2.6 table, whose counter is a
-;            row of SYSKEYSEQ in the database's key catalog. G22: a byte
+;            kept in spare bytes of its field descriptor. G22: a byte
 ;            copy (COPY TO) goes on from the same number. G23: a new table
 ;            does not inherit the counter of an erased one of its name
 ;   Part B acceptance arms
@@ -54,7 +54,7 @@
 ;     AI_T5  FoxPro 2.6: the same                                       (A-d, A4)
 ;     AI_T8  VFP: SET AUTOINC FIELD on an I field numbers rows, and the
 ;            next number survives CLOSE and USE (kept in the file)      (A-b, A2)
-;     AI_T9  FoxPro 2.6: the same, kept in the key catalog              (A-b, A3)
+;     AI_T9  FoxPro 2.6: the same, kept in the file                     (A-b, A3)
 ;   An x64 AUTOINC field is not tested: in x64 the one-field PRIMARY key
 ;   numbers rows, and a separate AUTOINC field waits until a table needs
 ;   one (owner, 2026-12-25 PT).
@@ -73,7 +73,6 @@ SET PATH INDEXES systems/autoinc_fixture/cdb/schemas
 SET PATH LMDB systems/autoinc_fixture/cdb/schemas
 ERASE SYSKEY CONFIRM
 ERASE SYSKEYFLD CONFIRM
-ERASE SYSKEYSEQ CONFIRM
 SET PATH DBF systems/autoinc_fixture/cdb/dbf
 SET PATH INDEXES systems/autoinc_fixture/cdb/dbf
 SET PATH LMDB systems/autoinc_fixture/cdb/dbf
@@ -272,7 +271,6 @@ SET PATH INDEXES systems/autoinc_fixture/cdb/schemas
 SET PATH LMDB systems/autoinc_fixture/cdb/schemas
 ERASE SYSKEY CONFIRM
 ERASE SYSKEYFLD CONFIRM
-ERASE SYSKEYSEQ CONFIRM
 SET PATH DBF systems/autoinc_fixture/dbf
 SET PATH INDEXES systems/autoinc_fixture/dbf
 SET PATH LMDB systems/autoinc_fixture/dbf

@@ -346,9 +346,7 @@ Result append_rewrite_table(xbase::DbArea& db,
         for (int i = 1; i <= db.fieldCount(); ++i) {
             long long next = 0;
             int step = 1;
-            // A classic table's counter is in the catalog, under the table's
-            // name and the field's: the rewrite leaves both as they were.
-            if (flavor == xbase::dbf_create::Flavor::VFP && db.isAutoIncField(i) &&
+            if (db.isAutoIncField(i) &&
                 (!db.readAutoInc(i, next, step) || !out.setAutoIncDurable(i, next, step)))
                 return fail("FIELDMGR APPEND: failed carrying the AUTOINC field");
         }

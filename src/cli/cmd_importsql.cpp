@@ -2383,6 +2383,11 @@ namespace
             std::cout << "IMPORTSQL: table locked (" << importsql_fence.error << ")\n";
             return;
         }
+        if (std::string why; !dottalk::rowkeys::counter_ready(area, why))
+        {
+            std::cout << "IMPORTSQL: refused -- " << why << ".\n";
+            return;
+        }
 
         // OI-077: one field-rule snapshot for the whole import (rule_catalog.hpp).
         // Every row is gated against the rule set as it stood when the fence was

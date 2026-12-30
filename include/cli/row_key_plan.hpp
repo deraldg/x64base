@@ -43,6 +43,11 @@ void identity_written(xbase::DbArea& A, int field1, long long value);
 // or an AUTOINC field.
 bool has_counter(xbase::DbArea& A);
 
+// False, with the reason, when a counter of the table cannot be read and written.
+// Call it with the table lock held and BEFORE the row is added: a row whose
+// number could not be stored would leave a number to be handed out twice.
+bool counter_ready(xbase::DbArea& A, std::string& why);
+
 // False, with the reason, when the numbers for `rows` new rows no longer fit
 // in `field1`. Until 2026-12-30 such a number was cut to the field's width, so
 // an N(1) key held 1 again after 9. Always true for a field with no counter.

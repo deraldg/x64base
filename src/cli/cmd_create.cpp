@@ -39,7 +39,7 @@
 // notes:
 //   CREATE with no usable table/field specification shows usage and does not create a file.
 //   AUTOINC as a type makes an integer field that a table numbers on every new row: I in a
-//   VFP table, N(10,0) in a dBASE or FoxPro 2.6 table, which must be in a database
+//   VFP table, N(10,0) in a dBASE or FoxPro 2.6 table
 //   (one per table; SET AUTOINC sets its next number and step). An x64 table numbers its
 //   primary key instead: SET UNIQUE FIELD <name> PRIMARY.
 //   Relative table names resolve through the configured DBF path slot.
@@ -722,14 +722,6 @@ void cmd_CREATE(xbase::DbArea& area, std::istringstream& args)
     const std::filesystem::path outp =
         resolve_dbf_slot_path(std::filesystem::path(xbase::dbNameWithExt(table)));
     const std::string path = s8(outp);
-
-    // A dBASE or FoxPro 2.6 table keeps its counter in its database's catalog.
-    if (flavor != Flavor::VFP && std::any_of(fields.begin(), fields.end(), [](const FieldSpec& f) { return f.autoinc; }) &&
-        dottalk::constraints::rules::schemas_chain_for_dir(outp.parent_path().string()).empty()) {
-        cli::cmdout::print_line("CREATE: an AUTOINC field in this table format needs a database (a schemas folder above " +
-                                s8(outp.parent_path()) + ") to keep its counter. Nothing was created.");
-        return;
-    }
 
     if (area.isOpen())
     {

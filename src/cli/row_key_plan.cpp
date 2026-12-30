@@ -29,7 +29,6 @@
 
 #include "xbase.hpp"
 #include "xbase_64.hpp"
-#include "xbase/autoinc_hooks.hpp"
 #include "cli/unique_registry.hpp"
 
 namespace
@@ -220,11 +219,17 @@ namespace
     // always the last row, so one extra record read keeps the counter ahead of
     // them; identity_written() below moves it for those paths as well.
     //
+    // THAT IS ENOUGH FOR X64 ONLY, whose counter no other program can pass by.
+    // Another program can add rows to a VFP or classic table, in any order: 5
+    // and then 2 made this one hand out 5 again (measured 2026-12-30). There
+    // every row is read once per open, and later only the rows added since
+    // (DbArea::highestAutoInc).
+    //
     // VFP STEP (2026-12-30). A VFP field declared AUTOINC keeps the same
     // counter in its own field descriptor, with a step (DbArea::readAutoInc).
     // It is in use from the moment it is declared. CLASSIC STEP, the same day:
-    // a dBASE or FoxPro 2.6 table's counter is a row of SYSKEYSEQ, behind the
-    // same DbArea calls (cli/autoinc_catalog.hpp).
+    // a dBASE or FoxPro 2.6 table keeps one in spare bytes of the same
+    // descriptor, behind the same DbArea calls.
     static bool is_x64_key(const xbase::DbArea& A, int field1)
     {
         return A.versionByte() == xbase::DBF_VERSION_64 && field1 > 0 &&
@@ -240,7 +245,7 @@ namespace
     static std::vector<int> identity_fields(const xbase::DbArea& A)
     {
         std::vector<int> out;
-        A.refreshAutoInc();   // classic: declared in the catalog, maybe since this open
+        A.refreshAutoInc();   // classic: maybe declared by another program since this open
         for (int f = 1; f <= static_cast<int>(A.fields().size()); ++f)
             if (is_identity_field(A, f)) out.push_back(f);
         return out;
@@ -275,6 +280,10 @@ namespace
 
     static long long last_other_row_value(xbase::DbArea& A, int field1)
     {
+        if (A.isAutoIncField(field1)) {
+            const std::uint64_t n = A.recCount64();
+            return A.highestAutoInc(field1, n > 0 && n == A.recno64() ? n - 1 : n);
+        }
         const std::uint64_t save = A.recno64();
         std::uint64_t r = A.recCount64();
         if (r > 0 && r == save) --r;
@@ -300,7 +309,7 @@ namespace
             const long long last = last_other_row_value(A, field1);
             if (last != std::numeric_limits<long long>::min() && last >= next) {
                 next = last + c.step;
-                from = "header counter, raised to the last row";
+                from = "header counter, raised above the rows";
             }
         } else {
             next = compute_next_numeric(A, field1);
@@ -358,7 +367,7 @@ namespace
     }
 
     // A field declared AUTOINC, blank on the new row. Its counter is in the
-    // file (VFP) or the database's key catalog (classic, xbase/autoinc_hooks.hpp).
+    // field's descriptor (VFP and classic).
     static void plan_autoinc_fields(xbase::DbArea& A, std::vector<PlannedKey>& plan, bool trace)
     {
         for (const int f : identity_fields(A)) {
@@ -401,10 +410,7 @@ namespace
                        : vfp ? (integer ? " To keep it: SET AUTOINC FIELD SID."
                                         : " To keep it: make SID an integer (I) field, then"
                                           " SET AUTOINC FIELD SID.")
-                       : xbase::autoinc_hooks::available(A)
-                             ? " To keep it: SET AUTOINC FIELD SID."
-                             : " To keep it: put the table in a database (a folder with a schemas"
-                               " folder), then SET AUTOINC FIELD SID.") +
+                       : " To keep it: SET AUTOINC FIELD SID.") +
              " (Shown once per table.)");
     }
 
@@ -459,9 +465,13 @@ long long identity_peek(xbase::DbArea& A, int field1)
     Counter c;
     if (!is_identity_field(A, field1) || !read_counter(A, field1, c) || !c.live)
         return compute_next_numeric(A, field1);
-    // The same floor identity_next takes from the last row; there is no new
-    // blank row yet, so the last row is a real one.
+    // The same floor identity_next takes; there is no new blank row yet, so the
+    // last row is a real one.
     long long next = c.next;
+    if (A.isAutoIncField(field1)) {
+        const long long highest = A.highestAutoInc(field1, A.recCount64());
+        return highest >= next ? highest + c.step : next;
+    }
     const std::uint64_t save = A.recno64();
     const std::uint64_t n = A.recCount64();
     if (n >= 1 && A.gotoRec64(n) && A.readCurrent()) {
@@ -504,6 +514,21 @@ bool has_counter(xbase::DbArea& A)
     } catch (...) { return false; }
 }
 
+bool counter_ready(xbase::DbArea& A, std::string& why)
+{
+    if (!has_counter(A)) return true;
+    try {
+        for (const int f : identity_fields(A)) {
+            Counter c;
+            if (read_counter(A, f, c) && (!c.live || store_counter(A, f, c.next))) continue;
+            why = "the counter of field " + up_copy(A.fields()[static_cast<std::size_t>(f - 1)].name) +
+                  " could not be written, so no row was added";
+            return false;
+        }
+        return true;
+    } catch (...) { why = "the counter could not be read, so no row was added"; return false; }
+}
+
 bool numbers_fit(xbase::DbArea& A, int field1, std::uint64_t rows, std::string& why)
 {
     if (rows == 0 || !is_identity_field(A, field1)) return true;
@@ -513,6 +538,7 @@ bool numbers_fit(xbase::DbArea& A, int field1, std::uint64_t rows, std::string& 
     else if ((f.type == 'N' || f.type == 'n') && f.length <= 18) {
         const int digits = f.decimals > 0 ? f.length - f.decimals - 1 : f.length;
         for (int i = 0; i < digits; ++i) top = top * 10 + 9;
+        if (A.isAutoIncField(field1)) top = std::min(top, 4294967294LL);   // the counter has four bytes
     } else return true;
     const long long next = identity_peek(A, field1);
     const long long step = rows > 1 ? identity_step(A, field1) : 1;

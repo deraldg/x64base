@@ -21,9 +21,7 @@
 //   SYSKEYFLD  one row per part version: TABLE_NAME, KEY_NAME, KEY_SEQ (1..15),
 //              FIELD_NAME.
 //
-//   SYSKEYSEQ  the AUTOINC counters of classic tables (cli/autoinc_catalog.hpp).
-//
-// The first two carry ACTIVE/VER_AT/BY_MEMBER and are written supersede-or-append
+// Both carry ACTIVE/VER_AT/BY_MEMBER and are written supersede-or-append
 // under one FLOCK, as the rule and display catalogs are (AIF-184 R-l): an old
 // version is set ACTIVE = F and kept as history, never edited in place.
 //

@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: xbase
 // layer: core
-// owns: the VFP autoincrement mark and counter in the field descriptor (read, declare, clear, advance, carry)
+// owns: the VFP and classic autoincrement mark and counter in the field descriptor (read, declare, clear, advance, carry)
 // project: project.x64base.runtime
 // lane:
 // owner: member.derald
@@ -18,6 +18,8 @@
 //   - only an I field may carry the mark, and never one that allows NULL;
 //   - a table may carry it on more than one field;
 //   - "Field ID is read-only": VFP refuses a value written to the field.
+// Step A3: a dBASE or FoxPro 2.6 table has no such thing of its own, so ours is
+// in spare bytes of the same descriptor (kClassicAt below).
 // All of it is patched in place at its own offset, never through a rewrite of
 // the header, so nothing else in the header moves.
 
@@ -25,15 +27,16 @@
 #include "xbase_vfp.hpp"
 #include "xbase_64.hpp"
 #include "foxpro_header.hpp"
-#include "xbase/autoinc_hooks.hpp"
 #include "xbase/byte_order.hpp"
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <vector>
 
 namespace xbase {
 namespace {
@@ -79,14 +82,41 @@ bool get_bytes(std::iostream& io, std::streamoff at, unsigned char* b, std::size
 
 void say(std::string* err, const char* text) { if (err) *err = text; }
 
-bool is_classic_version(std::uint8_t v) { return v != DBF_VERSION_64 && !is_vfp_version(v); }
+// dBASE III to IV and FoxPro 2.x: 32-byte field descriptors. Not dBASE II (0x02) or 7 (0x04).
+bool is_classic_version(std::uint8_t v) { return v != DBF_VERSION_64 && v != 0x02 && v != 0x04 && !is_vfp_version(v); }
 
-bool same_name(const std::string& a, const std::string& b)
+// Where a classic table keeps its counter: bytes 24..30 of the field's
+// descriptor, which dBASE and FoxPro 2.x leave alone (VFP's own place, 18..23,
+// holds dBASE III's multi-user bytes, so it is not used here).
+//   24  the mark 0x0C, as in VFP   25  step   26..29  next (little endian)
+//   30  a check over 24..29, so stray bytes of an old program are no counter
+// Another program's structure change may write zeros there; the table then has
+// no AUTOINC field until it is declared again.
+constexpr std::streamoff kClassicAt = 24;
+constexpr std::size_t kClassicSize = 7;
+constexpr long long kClassicMaxNext = 0xFFFFFFFFLL;
+
+unsigned char classic_check(const unsigned char* b)
 {
-    if (a.size() != b.size()) return false;
-    for (std::size_t i = 0; i < a.size(); ++i)
-        if (std::toupper(static_cast<unsigned char>(a[i])) != std::toupper(static_cast<unsigned char>(b[i]))) return false;
-    return true;
+    unsigned char x = 0xA5;
+    for (std::size_t i = 0; i + 1 < kClassicSize; ++i) x = static_cast<unsigned char>((x << 1 | x >> 7) ^ b[i]);
+    return x;
+}
+
+void classic_pack(unsigned char* b, long long next, int step)
+{
+    b[0] = 0x0C;
+    b[1] = static_cast<unsigned char>(step);
+    le::store_u32(b + 2, static_cast<std::uint32_t>(next));
+    b[6] = classic_check(b);
+}
+
+bool classic_unpack(const unsigned char* b, long long& next, int& step)
+{
+    if (b[0] != 0x0C || b[1] == 0 || b[6] != classic_check(b)) return false;
+    next = static_cast<long long>(le::load_u32(b + 2));
+    step = b[1];
+    return next >= 1;
 }
 
 bool classic_can_number(const FieldDef& f)
@@ -98,40 +128,47 @@ long long classic_highest(const FieldDef& f)
 {
     long long v = 0;
     for (int i = 0; i < std::min<int>(f.length, 18); ++i) v = v * 10 + 9;
-    return v;
+    return std::min(v, kClassicMaxNext);
 }
 
 } // namespace
 
 bool DbArea::isAutoIncField(int field1) const noexcept
 {
-    if (is_classic_version(_dbf_version_byte)) return field1 >= 1 && field1 == catalog_autoinc_();
+    if (is_classic_version(_dbf_version_byte)) return field1 >= 1 && field1 == classic_autoinc_();
     return is_vfp_version(_dbf_version_byte) && field1 >= 1 &&
            static_cast<std::size_t>(field1) <= _fields.size() &&
            static_cast<std::size_t>(field1) <= _extras.size() &&
            _extras[static_cast<std::size_t>(field1 - 1)].autoincrement;
 }
 
-// The classic half: one look into the key catalog per open (or refresh).
-int DbArea::catalog_autoinc_() const noexcept
+// The classic half: one look at the descriptors per open (or refresh).
+int DbArea::classic_autoinc_() const noexcept
 {
-    if (_catalog_autoinc >= 0) return _catalog_autoinc;
+    if (_classic_autoinc >= 0) return _classic_autoinc;
     if (!isOpen()) return 0;
-    _catalog_autoinc = 0;
+    _classic_autoinc = 0;
     try {
-        autoinc_hooks::Counter c;
-        if (autoinc_hooks::find(*this, c)) {
-            for (std::size_t i = 0; i < _fields.size(); ++i)
-                if (same_name(_fields[i].name, c.field) && classic_can_number(_fields[i]))
-                    _catalog_autoinc = static_cast<int>(i) + 1;
+        auto& file = const_cast<DbArea*>(this)->io();
+        for (std::size_t i = 0; i < _fields.size() && _classic_autoinc == 0; ++i) {
+            if (!classic_can_number(_fields[i])) continue;
+            const int f1 = static_cast<int>(i) + 1;
+            unsigned char c[kClassicSize] = {};
+            long long next = 0;
+            int step = 0;
+            if (!get_bytes(file, descriptor_at(f1) + kClassicAt, c, sizeof(c))) {
+                _classic_autoinc = -1;   // ask again next time
+                return _classic_autoinc_known;
+            }
+            if (classic_unpack(c, next, step)) _classic_autoinc = f1;
         }
-    } catch (...) {}
-    return _catalog_autoinc;
+    } catch (...) { _classic_autoinc = -1; return _classic_autoinc_known; }
+    return _classic_autoinc_known = _classic_autoinc;
 }
 
 bool DbArea::hasAutoIncField() const noexcept
 {
-    if (is_classic_version(_dbf_version_byte)) return catalog_autoinc_() > 0;
+    if (is_classic_version(_dbf_version_byte)) return classic_autoinc_() > 0;
     for (std::size_t i = 0; i < _extras.size(); ++i)
         if (isAutoIncField(static_cast<int>(i) + 1)) return true;
     return false;
@@ -143,12 +180,8 @@ bool DbArea::readAutoInc(int field1, long long& next, int& step)
     step = 0;
     if (!isAutoIncField(field1)) return false;
     if (is_classic_version(_dbf_version_byte)) {
-        autoinc_hooks::Counter c;
-        if (!autoinc_hooks::find(*this, c) ||
-            !same_name(_fields[static_cast<std::size_t>(field1 - 1)].name, c.field)) return false;
-        next = c.next;
-        step = c.step;
-        return true;
+        unsigned char c[kClassicSize] = {};
+        return get_bytes(io(), descriptor_at(field1) + kClassicAt, c, sizeof(c)) && classic_unpack(c, next, step);
     }
     unsigned char b[5] = {};
     if (!get_bytes(io(), descriptor_at(field1) +
@@ -162,8 +195,14 @@ bool DbArea::readAutoInc(int field1, long long& next, int& step)
 
 bool DbArea::storeAutoIncNext(int field1, long long next)
 {
-    if (is_classic_version(_dbf_version_byte))
-        return !_read_only && isAutoIncField(field1) && autoinc_hooks::store(*this, next);
+    if (is_classic_version(_dbf_version_byte)) {
+        long long had = 0;
+        int step = 1;
+        if (_read_only || next < 1 || next > kClassicMaxNext || !readAutoInc(field1, had, step)) return false;
+        unsigned char c[kClassicSize];
+        classic_pack(c, next, step);
+        return put_bytes(io(), descriptor_at(field1) + kClassicAt, c, sizeof(c));
+    }
     if (_read_only || !isAutoIncField(field1) || next > kMaxNext ||
         next < std::numeric_limits<std::int32_t>::min())
         return false;
@@ -174,6 +213,44 @@ bool DbArea::storeAutoIncNext(int field1, long long next)
         return false;
     _extras[static_cast<std::size_t>(field1 - 1)].next_autoinc = le::load_u32(b);
     return true;
+}
+
+long long DbArea::highestAutoInc(int field1, std::uint64_t upto)
+{
+    constexpr long long kNone = std::numeric_limits<long long>::min();
+    if (!isAutoIncField(field1)) return kNone;
+    upto = std::min(upto, recCount64());
+    // Fewer rows than were read: PACK or ZAP, here or in another program.
+    if (_autoinc_seen.field1 != field1 || _autoinc_seen.rows > upto) _autoinc_seen = AutoIncSeen{field1, 0, kNone};
+
+    std::size_t at = 1;   // the deletion mark
+    for (int i = 0; i + 1 < field1; ++i) at += _fields[static_cast<std::size_t>(i)].length;
+    const FieldDef& f = _fields[static_cast<std::size_t>(field1 - 1)];
+    const bool binary = std::toupper(static_cast<unsigned char>(f.type)) == 'I';
+
+    std::vector<char> block;
+    while (_autoinc_seen.rows < upto) {
+        const std::uint64_t left = upto - _autoinc_seen.rows;
+        const std::size_t ask = static_cast<std::size_t>(std::min<std::uint64_t>(left, 4096));
+        const std::size_t got = readRecordBlock(_autoinc_seen.rows + 1, ask, block);
+        if (got == 0) break;   // the count promises more than the file holds
+        const std::size_t len = block.size() / got;
+        if (at + f.length > len) break;
+        for (std::size_t r = 0; r < got; ++r) {
+            const char* p = block.data() + r * len + at;
+            long long n = 0;
+            if (binary) {
+                n = static_cast<std::int32_t>(le::load_u32(reinterpret_cast<const unsigned char*>(p)));
+            } else {
+                const char* end = p + f.length;
+                while (p < end && *p == ' ') ++p;
+                if (std::from_chars(p, end, n).ec != std::errc{}) continue;   // blank, or no number
+            }
+            _autoinc_seen.highest = std::max(_autoinc_seen.highest, n);
+        }
+        _autoinc_seen.rows += got;
+    }
+    return _autoinc_seen.highest;
 }
 
 bool DbArea::setAutoIncDurable(int field1, long long next, int step, std::string* err)
@@ -196,12 +273,18 @@ bool DbArea::setAutoIncDurable(int field1, long long next, int step, std::string
             return false;
         }
         if (step < 1 || step > 255) { say(err, "the step must be 1 to 255"); return false; }
-        autoinc_hooks::Counter c;
-        for (const char ch : f.name) c.field.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(ch))));
-        c.next = next;
-        c.step = step;
-        if (!autoinc_hooks::declare(*this, c, err)) return false;
-        _catalog_autoinc = field1;
+        const int had = classic_autoinc_();
+        if (had > 0 && had != field1) {
+            say(err, "the table already has an autoincrement field");
+            return false;
+        }
+        unsigned char c[kClassicSize];
+        classic_pack(c, next, step);
+        if (!put_bytes(io(), descriptor_at(field1) + kClassicAt, c, sizeof(c))) {
+            say(err, "the autoincrement mark did not reach the file");
+            return false;
+        }
+        _classic_autoinc = field1;
         return true;
     }
     if (!is_vfp_version(_dbf_version_byte)) {
@@ -261,8 +344,12 @@ bool DbArea::clearAutoIncDurable(int field1, std::string* err)
     if (!isAutoIncField(field1)) { say(err, "that field is not an autoincrement field"); return false; }
     if (_read_only) { say(err, "table is read-only"); return false; }
     if (is_classic_version(_dbf_version_byte)) {
-        if (!autoinc_hooks::retire(filename(), err)) return false;
-        _catalog_autoinc = 0;
+        const unsigned char zero[kClassicSize] = {};
+        if (!put_bytes(io(), descriptor_at(field1) + kClassicAt, zero, sizeof(zero))) {
+            say(err, "the change did not reach the file");
+            return false;
+        }
+        _classic_autoinc = 0;
         return true;
     }
     const std::streamoff at = descriptor_at(field1);

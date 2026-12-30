@@ -10,7 +10,6 @@
 // key_index.cpp -- see include/cli/key_index.hpp for the contract.
 
 #include "cli/key_index.hpp"
-#include "cli/autoinc_catalog.hpp"
 #include "cli/foreign_keys.hpp"
 #include "cli/field_store_validation.hpp"
 #include "cli/rule_catalog.hpp"
@@ -46,11 +45,6 @@ namespace rules = dottalk::constraints::rules;
 namespace dottalk::keys {
 
 namespace {
-
-// Every program that checks keys on a write also numbers a classic table's
-// rows; this file is the one they all link.
-const bool g_autoinc_reader = install_autoinc_counter();
-
 
 std::string up(std::string s)
 {

@@ -1,0 +1,2080 @@
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 4 | GO 4 | DELETE | PACK | USE T | APPEND | CLOSE
+. Created %TEMP%\counter_vedwmplu\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_vedwmplu\dbf\T.dbf with 0 records.
+. Appended 4 blank record(s)
+. Recno: 4
+. 1 deleted
+. PACK complete. Kept 3 record(s), removed 1 deleted record(s).
+T.dbf ready for use.
+Sidecar(s): none.
+Table is closed. Reopen with: USE T
+Rebuild/rebind indexes as needed.
+. Opened T (v32) : Record count 3
+Valid Index/Indices   : CNX, INX
+. Appended blank record 4
+. Closed.
+
+--- keep_a3: USE T | ZAP CONFIRM | USE T | APPEND | CLOSE
+. Opened T (v32) : Record count 4
+Valid Index/Indices   : CNX, INX
+. Zapping: %TEMP%\counter_vedwmplu\dbf\T.dbf
+ZAP complete. All records removed.
+T.dbf ready for use.
+Sidecar(s): none.
+Table is closed. Reopen with: USE T
+Rebuild/rebind indexes as needed.
+. Opened T (v32) : Record count 0
+Valid Index/Indices   : CNX, INX
+. Appended blank record 1
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 3 | GO 3 | DELETE | PACK | USE T | FIELDMGR APPEND EXTRA C(4) | CLOSE | USE T | APPEND | CLOSE
+. Created %TEMP%\counter_2gk2rvoo\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_2gk2rvoo\dbf\T.dbf with 0 records.
+. Appended 3 blank record(s)
+. Recno: 3
+. 1 deleted
+. PACK complete. Kept 2 record(s), removed 1 deleted record(s).
+T.dbf ready for use.
+Sidecar(s): none.
+Table is closed. Reopen with: USE T
+Rebuild/rebind indexes as needed.
+. Opened T (v32) : Record count 2
+Valid Index/Indices   : CNX, INX
+. FIELDMGR APPEND: field appended successfully
+. Closed.
+. Opened T (v32) : Record count 2
+Valid Index/Indices   : CNX, INX
+. Appended blank record 3
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 3 | CLOSE
+. Created %TEMP%\counter_pknbi9bp\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_pknbi9bp\dbf\T.dbf with 0 records.
+. Appended 3 blank record(s)
+. Closed.
+
+--- keep_a3: USE %TEMP%/counter_alone__f95of39/dbf/T.dbf | SET AUTOINC | APPEND | CLOSE
+. Opened T (v32) : Record count 3
+Valid Index/Indices   : CNX, INX
+. AUTOINC: (none)
+. Appended blank record 4
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 3 | CLOSE
+. Created %TEMP%\counter_2stf82q8\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_2stf82q8\dbf\T.dbf with 0 records.
+. Appended 3 blank record(s)
+. Closed.
+
+--- keep_a3: USE R | APPEND | CLOSE
+. Opened R (v32) : Record count 3
+Valid Index/Indices   : CNX, INX
+. Appended blank record 4
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 3 | CLOSE
+. Created %TEMP%\counter_vsy45vi7\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_vsy45vi7\dbf\T.dbf with 0 records.
+. Appended 3 blank record(s)
+. Closed.
+
+--- keep_a3: USE T | APPEND 3 | CLOSE
+. Opened T (v32) : Record count 3
+Valid Index/Indices   : CNX, INX
+. Appended 3 blank record(s)
+. Closed.
+
+--- keep_a3: USE T | APPEND | CLOSE
+. Opened T (v32) : Record count 3
+Valid Index/Indices   : CNX, INX
+. Appended blank record 4
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_vbqhvbvt\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_vbqhvbvt\dbf\T.dbf with 0 records.
+. Closed.
+
+--- writer
+. Appended blank record 1
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 3
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 10
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 13
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 15
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 24
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 26
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 35
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 37
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 41
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 51
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 58
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 62
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 74
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 76
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 85
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 92
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 102
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 114
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 121
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 131
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 135
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 140
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 144
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 150
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 152
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 156
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 159
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 161
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 170
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 177
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 181
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 185
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 189
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 193
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 198
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 208
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 212
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 216
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 220
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 227
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 231
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 238
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 242
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 249
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 253
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 262
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 264
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 268
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 272
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 277
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 281
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 67072))
+. APPEND: table locked (lock exists (held by process 67072))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 285
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 288
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 293
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+--- writer
+. APPEND: table locked (lock exists (held by process 64592))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 6
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 8
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 12
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 17
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 21
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 28
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 32
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 44
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 48
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 55
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 65
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 67
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 71
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 78
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 82
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 95
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 105
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 107
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 117
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 124
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 128
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 133
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 136
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 138
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 147
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 149
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 154
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 158
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 163
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 173
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 175
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 179
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 183
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 187
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 196
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 205
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 210
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 214
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 223
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 225
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 234
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 236
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 245
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 247
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 251
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 255
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 259
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 266
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 275
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 279
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 64592))
+. APPEND: table locked (lock exists (held by process 64592))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 283
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 3 | CLOSE
+. Created %TEMP%\counter_tla8bid6\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_tla8bid6\dbf\T.dbf with 0 records.
+. Appended 3 blank record(s)
+. Closed.
+
+--- FoxPro driver: ("INSERT INTO T (ID,NAME) VALUES (9,'fox')", "UPDATE T SET NAME='upd' WHERE ID=2")
+ok
+ok
+
+--- keep_a3: USE T | APPEND | CLOSE
+. Opened T (v32) : Record count 4
+Valid Index/Indices   : CNX, INX
+. Appended blank record 5
+. Closed.
+
+--- FoxPro driver: ('ALTER TABLE T ADD COLUMN MORE C(3)',)
+ok
+
+--- keep_a3: USE T | SET AUTOINC | APPEND | CLOSE
+. Opened T (vfp) : Record count 5
+Valid Index/Indices   : CNX, INX
+. AUTOINC: (none)
+. Appended blank record 6
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 3 | CLOSE
+. Created %TEMP%\counter_cjei8tav\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_cjei8tav\dbf\T.dbf with 0 records.
+. Appended 3 blank record(s)
+. Closed.
+
+--- FoxPro driver: ("INSERT INTO T (ID,NAME) VALUES (5,'fox')", "INSERT INTO T (ID,NAME) VALUES (2,'fox')")
+ok
+ok
+
+--- keep_a3: USE T | APPEND 3 | CLOSE
+. Opened T (v32) : Record count 5
+Valid Index/Indices   : CNX, INX
+. Appended 3 blank record(s)
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 3 | CLOSE
+. Created %TEMP%\counter_4uvet9hf\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_4uvet9hf\dbf\T.dbf with 0 records.
+. Appended 3 blank record(s)
+. Closed.
+
+--- base: USE T | APPEND | GO 1 | DELETE | PACK | CLOSE
+. Opened T (v32) : Record count 3
+Valid Index/Indices   : CNX, INX
+. Appended blank record 4
+. Recno: 1
+. 1 deleted
+. PACK complete. Kept 3 record(s), removed 1 deleted record(s).
+T.dbf ready for use.
+Sidecar(s): none.
+Table is closed. Reopen with: USE T
+Rebuild/rebind indexes as needed.
+. Closed.
+
+--- keep_a3: USE T | APPEND | CLOSE
+. Opened T (v32) : Record count 3
+Valid Index/Indices   : CNX, INX
+. Appended blank record 4
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 3 | CLOSE
+. Created %TEMP%\counter_iuek1bcv\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_iuek1bcv\dbf\T.dbf with 0 records.
+. Appended 3 blank record(s)
+. Closed.
+
+--- keep_a3: USE T | APPEND | CLOSE
+. Opened T (v32) : Record count 3
+Valid Index/Indices   : CNX, INX
+. Appended blank record 4
+. Closed.
+
+--- keep_a3: USE T | SET AUTOINC FIELD ID | APPEND | CLOSE
+. Opened T (v32) : Record count 4
+Valid Index/Indices   : CNX, INX
+. AUTOINC ID: next 4, step 1
+  1 existing row(s) have no number, and stay that way.
+. Appended blank record 5
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 9 | GO 9 | DELETE | GO 8 | DELETE | PACK | CLOSE
+. Created %TEMP%\counter_xr2b975a\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_xr2b975a\dbf\T.dbf with 0 records.
+. Appended 9 blank record(s)
+. Recno: 9
+. 1 deleted
+. Recno: 8
+. 1 deleted
+. PACK complete. Kept 7 record(s), removed 2 deleted record(s).
+T.dbf ready for use.
+Sidecar(s): none.
+Table is closed. Reopen with: USE T
+Rebuild/rebind indexes as needed.
+. Closed.
+
+--- keep_a3: USE T | APPEND | CLOSE
+. Opened T (v32) : Record count 7
+Valid Index/Indices   : CNX, INX
+. Appended blank record 8
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_c3o9ldun\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_c3o9ldun\dbf\T.dbf with 0 records.
+. Closed.
+
+--- keep_a3: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 7
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_zj1bpdml\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_zj1bpdml\dbf\T.dbf with 0 records.
+. Closed.
+
+--- keep_a3: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 12
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_0afu056q\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_0afu056q\dbf\T.dbf with 0 records.
+. Closed.
+
+--- keep_a3: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 13
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_5jea7hmr\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_5jea7hmr\dbf\T.dbf with 0 records.
+. Closed.
+
+--- keep_a3: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 15
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_ti83oqk9\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_ti83oqk9\dbf\T.dbf with 0 records.
+. Closed.
+
+--- keep_a3: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 29
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_tjbpx81e\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_tjbpx81e\dbf\T.dbf with 0 records.
+. Closed.
+
+--- keep_a3: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 29
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_nql0kc4b\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_nql0kc4b\dbf\T.dbf with 0 records.
+. Closed.
+
+--- keep_a3: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 36
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_um6tq0kd\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_um6tq0kd\dbf\T.dbf with 0 records.
+. Closed.
+
+--- keep_a3: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 32
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_kbugp7zy\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_kbugp7zy\dbf\T.dbf with 0 records.
+. Closed.
+
+--- keep_a3: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 42
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_jr_gew4y\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_jr_gew4y\dbf\T.dbf with 0 records.
+. Closed.
+
+--- keep_a3: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 46
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter__3evelgm\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter__3evelgm\dbf\T.dbf with 0 records.
+. Closed.
+
+--- keep_a3: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 49
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- keep_a3: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_2krrawe8\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_2krrawe8\dbf\T.dbf with 0 records.
+. Closed.
+
+--- keep_a3: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 54
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 4 | GO 4 | DELETE | PACK | USE T | APPEND | CLOSE
+. Created %TEMP%\counter_7yqm5o1q\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_7yqm5o1q\dbf\T.dbf with 0 records.
+. Appended 4 blank record(s)
+. Recno: 4
+. 1 deleted
+. PACK complete. Kept 3 record(s), removed 1 deleted record(s).
+T.dbf ready for use.
+Sidecar(s): none.
+Table is closed. Reopen with: USE T
+Rebuild/rebind indexes as needed.
+. Opened T (v32) : Record count 3
+Valid Index/Indices   : CNX, INX
+. Appended blank record 4
+. Closed.
+
+--- Release: USE T | ZAP CONFIRM | USE T | APPEND | CLOSE
+. Opened T (v32) : Record count 4
+Valid Index/Indices   : CNX, INX
+. Zapping: %TEMP%\counter_7yqm5o1q\dbf\T.dbf
+ZAP complete. All records removed.
+T.dbf ready for use.
+Sidecar(s): none.
+Table is closed. Reopen with: USE T
+Rebuild/rebind indexes as needed.
+. Opened T (v32) : Record count 0
+Valid Index/Indices   : CNX, INX
+. Appended blank record 1
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 3 | GO 3 | DELETE | PACK | USE T | FIELDMGR APPEND EXTRA C(4) | CLOSE | USE T | APPEND | CLOSE
+. Created %TEMP%\counter_gxqerhk6\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_gxqerhk6\dbf\T.dbf with 0 records.
+. Appended 3 blank record(s)
+. Recno: 3
+. 1 deleted
+. PACK complete. Kept 2 record(s), removed 1 deleted record(s).
+T.dbf ready for use.
+Sidecar(s): none.
+Table is closed. Reopen with: USE T
+Rebuild/rebind indexes as needed.
+. Opened T (v32) : Record count 2
+Valid Index/Indices   : CNX, INX
+. FIELDMGR APPEND: field appended successfully
+. Closed.
+. Opened T (v32) : Record count 2
+Valid Index/Indices   : CNX, INX
+. Appended blank record 3
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 3 | CLOSE
+. Created %TEMP%\counter_v0gvsevk\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_v0gvsevk\dbf\T.dbf with 0 records.
+. Appended 3 blank record(s)
+. Closed.
+
+--- Release: USE %TEMP%/counter_alone_ulzo7854/dbf/T.dbf | SET AUTOINC | APPEND | CLOSE
+. Opened T (v32) : Record count 3
+Valid Index/Indices   : CNX, INX
+. AUTOINC ID: next 4, step 1
+. Appended blank record 4
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 3 | CLOSE
+. Created %TEMP%\counter_vtqvi717\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_vtqvi717\dbf\T.dbf with 0 records.
+. Appended 3 blank record(s)
+. Closed.
+
+--- Release: USE R | APPEND | CLOSE
+. Opened R (v32) : Record count 3
+Valid Index/Indices   : CNX, INX
+. Appended blank record 4
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 3 | CLOSE
+. Created %TEMP%\counter_y478_agn\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_y478_agn\dbf\T.dbf with 0 records.
+. Appended 3 blank record(s)
+. Closed.
+
+--- Release: USE T | APPEND 3 | CLOSE
+. Opened T (v32) : Record count 3
+Valid Index/Indices   : CNX, INX
+. Appended 3 blank record(s)
+. Closed.
+
+--- Release: USE T | APPEND | CLOSE
+. Opened T (v32) : Record count 3
+Valid Index/Indices   : CNX, INX
+. Appended blank record 4
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_mhi82clq\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_mhi82clq\dbf\T.dbf with 0 records.
+. Closed.
+
+--- writer
+. APPEND: table locked (lock exists (held by process 40300))
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 2
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 16
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 19
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 25
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 26
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 28
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 38
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 42
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 44
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 54
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 61
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 66
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 73
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 80
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 87
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 91
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 104
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 111
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 118
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 125
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 136
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 141
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 148
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 160
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 162
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 164
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 168
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 176
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 183
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 190
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 191
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 193
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 199
+. Command error: exists: Access is denied.: "%TEMP%\counter_mhi82clq\dbf\T.dbf.lock"
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 201
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 203
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 205
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 215
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 216
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 218
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 222
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 224
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 228
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 230
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 239
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 244
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 251
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 253
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 258
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 266
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 270
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 285
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 293
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 308
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 312
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 317
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 324
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 326
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 328
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 331
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 333
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 337
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 344
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 350
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 355
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 357
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 364
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 369
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 373
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 382
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 387
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 388
+. APPEND: table locked (lock exists (held by process 40300))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 390
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 40300))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 401
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+--- writer
+. Appended blank record 1
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 6
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 7
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 9
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 13
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 20
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 22
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 29
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 31
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 43
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 45
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 50
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 57
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 58
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 60
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 70
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 77
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 84
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 94
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 95
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 97
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 101
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 114
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 115
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 117
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 124
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 129
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 130
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 137
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 145
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 155
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 159
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 161
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 167
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 173
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 180
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 187
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 194
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 196
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 200
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 208
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 212
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 219
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 221
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 227
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 233
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 240
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 250
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 252
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 261
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 263
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 273
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 280
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 284
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 289
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 296
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 303
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 313
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 323
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 325
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 330
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 340
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 347
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 349
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 358
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 365
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 376
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: table locked (lock exists (held by process 78088))
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 383
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 391
+. APPEND: table locked (lock exists)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 393
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 396
+. APPEND: table locked (lock exists (held by process 78088))
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 398
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+. Appended blank record 404
+. Appended 3 blank record(s)
+. TABLE BUFFER: 1 area(s) updated.
+. APPEND: 2 new row(s) waiting for COMMIT (buffered); at row 409
+. COMMIT: no active order; index rebuild skipped.
+COMMIT: complete. (2 recs)
+. TABLE BUFFER: 1 area(s) updated.
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 3 | CLOSE
+. Created %TEMP%\counter_2_z4ixwj\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_2_z4ixwj\dbf\T.dbf with 0 records.
+. Appended 3 blank record(s)
+. Closed.
+
+--- FoxPro driver: ("INSERT INTO T (ID,NAME) VALUES (9,'fox')", "UPDATE T SET NAME='upd' WHERE ID=2")
+ok
+ok
+
+--- Release: USE T | APPEND | CLOSE
+. Opened T (v32) : Record count 4
+Valid Index/Indices   : CNX, INX
+. Appended blank record 5
+. Closed.
+
+--- FoxPro driver: ('ALTER TABLE T ADD COLUMN MORE C(3)',)
+ok
+
+--- Release: USE T | SET AUTOINC | APPEND | CLOSE
+. Opened T (vfp) : Record count 5
+Valid Index/Indices   : CNX, INX
+. AUTOINC: (none)
+. Appended blank record 6
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 3 | CLOSE
+. Created %TEMP%\counter_04ees51j\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_04ees51j\dbf\T.dbf with 0 records.
+. Appended 3 blank record(s)
+. Closed.
+
+--- FoxPro driver: ("INSERT INTO T (ID,NAME) VALUES (5,'fox')", "INSERT INTO T (ID,NAME) VALUES (2,'fox')")
+ok
+ok
+
+--- Release: USE T | APPEND 3 | CLOSE
+. Opened T (v32) : Record count 5
+Valid Index/Indices   : CNX, INX
+. Appended 3 blank record(s)
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 3 | CLOSE
+. Created %TEMP%\counter_i_tjaoos\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_i_tjaoos\dbf\T.dbf with 0 records.
+. Appended 3 blank record(s)
+. Closed.
+
+--- base: USE T | APPEND | GO 1 | DELETE | PACK | CLOSE
+. Opened T (v32) : Record count 3
+Valid Index/Indices   : CNX, INX
+. Appended blank record 4
+. Recno: 1
+. 1 deleted
+. PACK complete. Kept 3 record(s), removed 1 deleted record(s).
+T.dbf ready for use.
+Sidecar(s): none.
+Table is closed. Reopen with: USE T
+Rebuild/rebind indexes as needed.
+. Closed.
+
+--- Release: USE T | APPEND | CLOSE
+. Opened T (v32) : Record count 3
+Valid Index/Indices   : CNX, INX
+. Appended blank record 4
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 3 | CLOSE
+. Created %TEMP%\counter_vvnz3tvc\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_vvnz3tvc\dbf\T.dbf with 0 records.
+. Appended 3 blank record(s)
+. Closed.
+
+--- Release: USE T | APPEND | CLOSE
+. Opened T (v32) : Record count 3
+Valid Index/Indices   : CNX, INX
+. Appended blank record 4
+. Closed.
+
+--- Release: USE T | SET AUTOINC FIELD ID | APPEND | CLOSE
+. Opened T (v32) : Record count 4
+Valid Index/Indices   : CNX, INX
+. AUTOINC ID: next 4, step 1
+  1 existing row(s) have no number, and stay that way.
+. Appended blank record 5
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | APPEND 9 | GO 9 | DELETE | GO 8 | DELETE | PACK | CLOSE
+. Created %TEMP%\counter_eh2370pg\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_eh2370pg\dbf\T.dbf with 0 records.
+. Appended 9 blank record(s)
+. Recno: 9
+. 1 deleted
+. Recno: 8
+. 1 deleted
+. PACK complete. Kept 7 record(s), removed 2 deleted record(s).
+T.dbf ready for use.
+Sidecar(s): none.
+Table is closed. Reopen with: USE T
+Rebuild/rebind indexes as needed.
+. Closed.
+
+--- Release: USE T | APPEND | CLOSE
+. Opened T (v32) : Record count 7
+Valid Index/Indices   : CNX, INX
+. Appended blank record 8
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_8n64dw3w\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_8n64dw3w\dbf\T.dbf with 0 records.
+. Closed.
+
+--- Release: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 19
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_brps1ozk\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_brps1ozk\dbf\T.dbf with 0 records.
+. Closed.
+
+--- Release: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 25
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_jayy0um4\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_jayy0um4\dbf\T.dbf with 0 records.
+. Closed.
+
+--- Release: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 37
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_fxfdg_o0\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_fxfdg_o0\dbf\T.dbf with 0 records.
+. Closed.
+
+--- Release: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 43
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_nt5o2pg4\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_nt5o2pg4\dbf\T.dbf with 0 records.
+. Closed.
+
+--- Release: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 60
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_bshkijpy\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_bshkijpy\dbf\T.dbf with 0 records.
+. Closed.
+
+--- Release: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 72
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_ut_q5o_x\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_ut_q5o_x\dbf\T.dbf with 0 records.
+. Closed.
+
+--- Release: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 108
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_mjbjzn0k\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_mjbjzn0k\dbf\T.dbf with 0 records.
+. Closed.
+
+--- Release: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 132
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_yvd5lf6d\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_yvd5lf6d\dbf\T.dbf with 0 records.
+. Closed.
+
+--- Release: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 129
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_ryx3_m4t\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_ryx3_m4t\dbf\T.dbf with 0 records.
+. Closed.
+
+--- Release: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 149
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_65zsj5sy\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_65zsj5sy\dbf\T.dbf with 0 records.
+. Closed.
+
+--- Release: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 151
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+
+--- Release: CREATE FOX26 T (ID AUTOINC, NAME C(10)) | CLOSE
+. Created %TEMP%\counter_a5sn_kl6\dbf\T.dbf [FOXPRO 2.6]
+Opened %TEMP%\counter_a5sn_kl6\dbf\T.dbf with 0 records.
+. Closed.
+
+--- Release: USE T | APPEND 2 | CLOSE
+. Opened T (v32) : Record count 168
+Valid Index/Indices   : CNX, INX
+. Appended 2 blank record(s)
+. Closed.
+

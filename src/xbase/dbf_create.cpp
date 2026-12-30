@@ -13,7 +13,6 @@
 #include "xbase.hpp"
 #include "xbase_vfp.hpp"
 #include "xbase_64.hpp"
-#include "xbase/autoinc_hooks.hpp"
 #include "xbase/ramfs.hpp"
 #include "xbase/table_name_budget.hpp"
 #include "foxpro_header.hpp"
@@ -866,12 +865,7 @@ bool create_dbf(const std::string& path,
     if (!xbase::name_budget::table_path_fits(path, err)) {
         return false;
     }
-    if (!create_dbf_checked(path, fields, flavor, err)) return false;
-    // AUTOINC plan A3: a counter an older table of this name left in the key
-    // catalog is not this table's. (The overload below writes a temp file that
-    // replaces a table, so the counter stays.)
-    if (flavor != Flavor::X64 && flavor != Flavor::VFP) return autoinc_hooks::retire(path, &err);
-    return true;
+    return create_dbf_checked(path, fields, flavor, err);
 }
 
 // Identity-explicit overload (AIF-110): see header. Delegates everything to

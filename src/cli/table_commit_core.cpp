@@ -394,9 +394,9 @@ struct CommitKeyCounter {
     std::map<int, long long> written;              // field1 -> highest this commit wrote
 
     // Move the stored counters past them. Once per lock held, not once per row:
-    // a classic table's counter is another file, 6 ms a row (2026-12-30). A
+    // each store is a flushed write to the header. A
     // crash before this repeats no number, because the next draw also looks at
-    // the last row (identity_next).
+    // the rows added since (identity_next).
     void store(xbase::DbArea& A) {
         for (const auto& [f1, n] : written) dottalk::rowkeys::identity_written(A, f1, n);
         written.clear();
@@ -969,6 +969,12 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
         if (!ctx.insert_lock->error.empty())
             commit_out() << " (" << ctx.insert_lock->error << ")";
         commit_out() << "; nothing was written and the buffer is kept.\n";
+        return {CommitStatus::PartialRecordFailure, 0, 1};
+    }
+
+    if (std::string why; has_insert && !dottalk::rowkeys::counter_ready(A, why)) {
+        dottalk::table::set_dirty(area0, true);
+        commit_out() << "COMMIT: refused -- " << why << "; the buffer is kept.\n";
         return {CommitStatus::PartialRecordFailure, 0, 1};
     }
 

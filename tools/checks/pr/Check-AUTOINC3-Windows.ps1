@@ -1,5 +1,5 @@
 # Windows check for AUTOINC plan step A3 (2026-12-30 PT): a dBASE or FoxPro 2.6
-# table numbers a field declared AUTOINC from its row in the key catalog, and a
+# table numbers a field declared AUTOINC from spare bytes of its field descriptor, and a
 # number too long for its field is refused. Builds dottalkpp in the
 # existing D:\code\ccode build (Release), runs the end-to-end test of the file's
 # bytes on its own temporary folder, then AUTOINC (now 4 of 7 arms green),
@@ -25,9 +25,8 @@ try {
     git log --oneline -1
 
     # The PR's own files must be on development before the check means anything.
-    $hdr = Join-Path (Get-Location) 'src\cli\autoinc_catalog.cpp'
-    if (-not (Test-Path -LiteralPath $hdr)) {
-        throw 'The AUTOINC A3 PR is not merged into development yet (src\cli\autoinc_catalog.cpp is missing). Merge it on GitHub, then run this script again.'
+    if (-not (Select-String -Path 'src\xbase\vfp_autoinc.cpp' -SimpleMatch 'kClassicAt' -Quiet)) {
+        throw 'The AUTOINC A3 PR is not merged into development yet (kClassicAt is not in src\xbase\vfp_autoinc.cpp). Merge it on GitHub, then run this script again.'
     }
     $verdicts['AUTOINC A3 PR present'] = 'PASS'
 

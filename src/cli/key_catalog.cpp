@@ -17,11 +17,9 @@
 
 #include "cli/key_catalog.hpp"
 #include "cli/append_fence.hpp"
-#include "cli/autoinc_catalog.hpp"
 #include "cli/display_catalog_read.hpp"
 #include "cli/rule_catalog.hpp"
 #include "identity/identity_admin.hpp"
-#include "xbase/autoinc_hooks.hpp"
 #include "xbase/dbf_create.hpp"
 #include "xbase/field_name_policy.hpp"
 
@@ -230,87 +228,6 @@ bool write_key(const std::string& dir, const KeyDef& k, bool& changed, std::stri
     changed = true;
     return true;
 }
-
-// ---- SYSKEYSEQ: the AUTOINC counters of classic tables (autoinc_catalog.hpp)
-
-fs::path seq_path(const std::string& dir) { return fs::path(dir) / (std::string(kKeySeqTable) + ".dbf"); }
-
-// Retire the live rows of one table and, with `add`, append a new one, under
-// one lock on SYSKEYSEQ.
-bool write_seq(const std::string& schemas_dir, const std::string& table, const std::string& table_dir,
-               const xbase::autoinc_hooks::Counter* add, std::string& err)
-{
-    const std::string where = seq_table_dir(schemas_dir, table_dir);
-    if (where.size() > 128) { err = "the table's folder is too far from its database to be stored"; return false; }
-    if (!file_exists(seq_path(schemas_dir).string())) {
-        if (!add) return true;
-        std::error_code ec;
-        if (!fs::is_directory(schemas_dir, ec)) { err = "KEYS: no schemas folder at " + schemas_dir; return false; }
-        std::vector<FieldSpec> f;
-        add_n(f, "SEQ_ID", 10);
-        add_c(f, "TABLE_NAME", 64);
-        add_c(f, "TABLE_DIR", 128);
-        add_c(f, "FIELD_NAME", 32);
-        add_n(f, "NEXT_NO", 20);
-        add_n(f, "STEP", 3);
-        add_history(f);
-        if (!create_x64(seq_path(schemas_dir), kKeySeqTable, f, err)) return false;
-    }
-    xbase::DbArea a;
-    if (!open_rw(a, seq_path(schemas_dir), err)) return false;
-    bool ok = true;
-    {
-        cli::fence::TableFence fence(a);
-        if (!fence.ready) { err = "KEYS: SYSKEYSEQ is busy: " + fence.error; a.close(); return false; }
-        long long max_id = 0;
-        const std::uint64_t n = a.recCount64();
-        for (std::uint64_t r = 1; ok && r <= n; ++r) {
-            if (!a.gotoRec64(r) || !a.readCurrent() || a.isDeleted()) continue;
-            try { max_id = std::max(max_id, std::stoll("0" + get(a, "SEQ_ID"))); } catch (...) {}
-            if (up_copy(get(a, "ACTIVE")) == "T" && up_copy(get(a, "TABLE_NAME")) == table &&
-                get(a, "TABLE_DIR") == where)
-                ok = put(a, "ACTIVE", "F", err) && a.writeCurrent();
-        }
-        if (ok && add)
-            ok = stamp_new_row(a, "SEQ_ID", max_id + 1, err) &&
-                 put(a, "TABLE_NAME", table, err) && put(a, "TABLE_DIR", where, err) &&
-                 put(a, "FIELD_NAME", add->field, err) && put(a, "NEXT_NO", std::to_string(add->next), err) &&
-                 put(a, "STEP", std::to_string(add->step), err) && a.writeCurrent();
-    }
-    a.close();
-    if (!ok && err.empty()) err = "KEYS: SYSKEYSEQ could not be written";
-    return ok;
-}
-
-bool declare_counter(xbase::DbArea& A, const xbase::autoinc_hooks::Counter& c, std::string* err)
-{
-    std::string why;
-    const std::string dir = dottalk::display::own_schemas_dir(A);
-    bool ok = false;
-    if (dir.empty())
-        why = "this table format keeps the counter in the table's database, and it has none (no schemas"
-              " folder above " + rules::table_dir_for_area(A) + ")";
-    else
-        ok = write_seq(dir, rules::table_name_for_area(A), rules::table_dir_for_area(A), &c, why);
-    if (err) *err = why;
-    return ok;
-}
-
-bool retire_counter(const std::string& dbf_path, std::string* err)
-{
-    const fs::path p(dbf_path);
-    const auto chain = rules::schemas_chain_for_dir(p.parent_path().string());
-    std::string why;
-    const bool ok = chain.empty() ||
-                    write_seq(chain.front(), up_copy(p.stem().string()), p.parent_path().string(), nullptr, why);
-    if (err && !ok) *err = why;
-    return ok;
-}
-
-const bool g_autoinc_writer = [] {
-    xbase::autoinc_hooks::install(xbase::autoinc_hooks::Writer{&declare_counter, &retire_counter});
-    return true;
-}();
 
 } // namespace
 

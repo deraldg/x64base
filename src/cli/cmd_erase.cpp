@@ -98,7 +98,6 @@
 #include "cli/path_resolver.hpp"
 #include "cli/foreign_keys.hpp"
 #include "cli/rule_catalog.hpp"
-#include "xbase/autoinc_hooks.hpp"
 #include "cli/table_companions.hpp"
 #include "common/path_state.hpp"
 #include "textio.hpp"
@@ -396,11 +395,6 @@ void cmd_ERASE(xbase::DbArea& /*area*/, std::istringstream& iss) {
             }
         }
     }
-
-    // AUTOINC plan A3: a classic table's counter goes with the table.
-    if (std::string why; deleted > 0 && !fs::exists(dbf_path, ec) &&
-                         !xbase::autoinc_hooks::retire(s8(dbf_path), &why))
-        cli::cmdout::print_line("ERASE: the table's AUTOINC counter stays in the catalog -- " + why);
 
     cli::cmdout::print_message(
         dottalk::helpdata::MessageId::EraseCompleteText,
