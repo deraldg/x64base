@@ -247,6 +247,26 @@ moving either stamp.
 | Site build | -- | `MEASURED` -- 179 static pages generated, 172 indexed by Pagefind (the authority carries 178 / 171 from 2026-09-25). | Re-derived into the authority at the next push, not hand-carried. |
 | Image license items under Design authority | -- | `STILL OPEN, RE-VERIFIED` -- `arctic-fox.png` (2026-08-06) and `x64base-glass-engine.png` (2026-07-29) are unchanged on disk. | None; an owner action. |
 
+## 2026-12-30 Site-Wide Freshness Sweep
+
+This sweep is the reconciliation for full-stack documentation run 6, made into
+the site's sandbox at development commit `28d3450f6e`. Nothing was published.
+Run 6 has no run record yet, so the authority still names run 5. Page counts
+come from this sweep's own build: 283 static pages, 281 indexed.
+
+| Route or surface | Class | Freshness disposition | Enforced relationship |
+| --- | --- | --- | --- |
+| `documentation-progress-v1.json` | `maintained_current` | `REGENERATED` -- command keys and parsed contracts 256 to 262, core functions 85 to 87, HELP 480 to 486 commands, 689 to 696 topics and 20,649 to 21,680 lines, canonical harvest 49,585 to 52,567 rows. The harvest was promoted three times: at the start of the run, after SAVEPOINT merged, and after two script-block messages merged. | Eleven contracts interpolate it. |
+| Command and function catalogs | `generated` | `RE-EMITTED` -- six command keys were added: CODEPAGE, DUCKDB, FKEY, HOLIDAYS, SAVEPOINT and VIEW. | `command_catalog_sync.py check` / `fn-check`. |
+| `/docs/dottalk/command-reference` | `maintained_current` | `UPDATED` -- the snapshot advanced to 2026-12-30, with what moved. | `command-reference-current-snapshot`. |
+| `/docs/getting-started/faq` | `maintained` | `UPDATED` -- re-read on 2026-12-29 against development `aa3ce4cad`. One answer was wrong (it said the JDBC driver cannot write), and the browser view and the default form for any table were missing. Nothing in the merges after that commit changes an answer. | `faq-reconciliation-check`. |
+| `/docs/labtalk/agent-sync` | `maintained_current` | `POINTER ADVANCED` -- the snapshot label stays 2026-12-13a; the items were not re-checked. | `agent-sync-snapshot-disclosure`. |
+| `/docs/engine/pinocchio-benchmarks` | `maintained` | `UPDATED` -- no new comparison run was found since the last push, so the measured rows stand as dated. The ODBC section was behind and now names driver 0.3.15. The JDBC driver's write support has no row yet. | `pinocchio-scorecard-review`. |
+| `/news` | `maintained` / generated feed | `REFRESHED` -- 21 ledger entries added in this run, one of them dated 2026-12-30 with the current catalog sentence. | `news-current-status`, `news-current-status-first`. |
+| `/downloads`, `/docs/dev/developer-manual`, `/docs/dev/manual-assembly` | `maintained` envelope / reported artifacts | `RESTAGED` -- run 6 rebuilt the manual: 1,167 PDF pages, with new chapters on communications and on backup and restore. | Two manual-staging gates. |
+| `/AI/` staged reports | `generated` | `BEHIND` -- six intake items, AIF-214 to AIF-219, are not in the staged snapshot. It is restaged from the main clone, which this run did not change. | `stage_public.py --check` (advisory). |
+| Four hand-kept pages named by the news check | `maintained` | `UPDATED` -- the application screen lane, third-party credits, FAQ and both parallel GUI/TUI pages were checked and stamped at `aa3ce4cad`. | Section matrix stamps. |
+
 ## 2026-12-19 Site-Wide Freshness Sweep
 
 `DOCFLUSH-20261013-001` is still the authority's run: no newer flush run has a

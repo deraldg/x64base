@@ -8,21 +8,31 @@ It leads with the newest local snapshot, then preserves earlier candidates and
 the sealed public checkpoint without duplicating generated command pages into
 the website repository.
 
-## Current full-stack snapshot (2026-12-19)
+## Current full-stack snapshot (2026-12-30)
 
 | Measure | Current value |
 | --- | ---: |
-| Website command keys / parsed contracts | 256 / 256 |
+| Website command keys / parsed contracts | 262 / 262 |
 | Fallback command rows | 0 |
-| HELP commands / reachable topics | 480 / 689 |
-| HELP lines | 20,649 |
-| Canonical harvest rows | 49,585 |
+| HELP commands / reachable topics | 486 / 696 |
+| HELP lines | 21,680 |
+| Canonical harvest rows | 52,567 |
 | Manual candidate | `MANRUN-20261015T022545Z-48908677` |
 
 Publication state: `v9-published-github-pages`.
 First open publication gate: `E8`.
 
-**What moved since the 2026-12-13 snapshot, all measured rather than carried:**
+**What moved since the 2026-12-19 snapshot, measured by full-stack run 6:**
+the website catalog rose 256 to 262 with zero fallback rows. The six new keys
+are CODEPAGE, DUCKDB, FKEY, HOLIDAYS, SAVEPOINT and VIEW. The function catalog
+rose 85 to 87 core rows. The HELP store holds 486 commands, 696 reachable
+topics and 21,680 lines, up from 480, 689 and 20,649, and the canonical harvest
+is 52,567 rows. The store was rebuilt twice more during the run, once for
+SAVEPOINT and once for two new script-block messages, each followed by a
+promotion the owner approved. Run 6 was made into the site's sandbox and is
+not published.
+
+**What moved before that, between the 2026-12-13 and 2026-12-19 snapshots:**
 the website catalog rose 249 to 255 with zero fallback rows. The six new keys
 are AGENT, BUILDCOL, DESCRIBE, DROPCOL, ODBC and WORKBENCH; APPGUI, GUI and
 UNLOCK changed in place. The function catalog rose 80 to 85 core rows (LENGTH,
