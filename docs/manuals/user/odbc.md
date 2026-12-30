@@ -250,11 +250,9 @@ earlier answers `HY000` "Native table open failed", and an older CLI says "x64
 table_flags contain unknown bits". An INSERT starts the counter; reading, UPDATE
 and DELETE do not. Update every program that opens the table before you add rows.
 
-**A field declared AUTOINC in a FoxPro or dBASE table numbers itself (0.3.16 and
-later).** Leave it out of the INSERT; naming it is refused `23000`. Driver 0.3.15 and
-earlier leaves it blank. A field is no longer numbered because it is named `SID`:
-declare it (`SET UNIQUE FIELD SID PRIMARY` for x64, `SET AUTOINC FIELD SID`
-otherwise).
+**A field is no longer numbered because it is named `SID` (0.3.16 and later).** An
+INSERT that leaves out an undeclared `SID` stores a blank. To keep the numbers,
+declare it in the CLI: `SET UNIQUE FIELD SID PRIMARY`.
 
 **A foreign key declared HARD is checked (0.3.16 and later).** An INSERT or UPDATE
 that names no parent row is refused `23000`, and so is a DELETE of a parent row that

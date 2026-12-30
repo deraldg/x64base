@@ -2,7 +2,7 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
-## 0.3.16 -- foreign keys are checked, and AUTOINC fields number themselves
+## 0.3.16 -- foreign keys are checked
 
 One version number and the same source for Windows and Linux. The Linux
 requirements are those of 0.3.8 (below). No index needs a rebuild when you come
@@ -13,19 +13,16 @@ from 0.3.9 or later; from 0.3.8 or earlier, read the 0.3.9 notes first.
   `DELETE` of a parent row that still has children. Only the foreign keys kept in
   the table's own database are checked (`FKEY LIST` in DotTalk++ shows them).
   `CASCADE` and `SET NULL` are not carried out yet: they refuse the delete.
-- **New: a field declared AUTOINC in a FoxPro or dBASE table numbers itself.** An
-  `INSERT` leaves the field out; naming it is refused `23000`. The number comes
-  from a counter in the table's file header.
 - **Changed: a field is no longer numbered because it is named `SID`.** An
-  `INSERT` that leaves an undeclared `SID` out now stores a blank. Declare the
-  field in DotTalk++: `SET UNIQUE FIELD SID PRIMARY` for an x64 table,
-  `SET AUTOINC FIELD SID` for a FoxPro or dBASE table.
+  `INSERT` that leaves an undeclared `SID` out now stores a blank. To keep
+  the numbers, declare it in DotTalk++: `SET UNIQUE FIELD SID PRIMARY`.
 - **Changed: a new row whose number does not fit its key field is refused,
-  `22003`.** The number was cut to fit, so a one-digit key held 1 again after 9.
-- **Fixed: a repeated key could be stored after the key index lost its data
-  file.** The driver now notices that the index is incomplete and builds it again.
+  `23000`.** The number was cut to fit, so a one-digit key held 1 again after 9.
+- **Fixed in the lmdb flavor: a repeated key could be stored after the key index
+  lost its data file.** The driver now notices that the index is incomplete and
+  builds it again.
 - **Update every program that writes to a shared table.** Driver 0.3.15 and
-  earlier checks no foreign key and leaves an AUTOINC field blank.
+  earlier checks no foreign key.
 
 ## 0.3.15 -- two programs that write at once keep both changes
 
