@@ -62,7 +62,7 @@ function List({ list, value, first, current, more, onPick }) {
   const step = data.total === data.rows.length ? undefined : more.find((n) => n > data.limit);
   const none = shown.value === null ? 'Reading...' : list.follows ? `There are no ${inSentence(list.caption)} for the selected row.` : 'This list has no rows.';
   return (
-    <Rows id={list.id} label={list.caption} data={data} selected={data.rows.length ? selected : -1} onSelect={setSelected} current={current} busy={stale} empty={none}>
+    <Rows id={list.id} label={list.caption} data={data} selected={data.rows.length ? selected : -1} onSelect={setSelected} current={current} busy={stale} empty={none} selector={list.selector}>
       {step && <p><button type="button" className="link" onClick={() => setSteps({ value, rows: step })}>Show more rows</button></p>}
     </Rows>
   );

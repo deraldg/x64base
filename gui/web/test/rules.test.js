@@ -85,7 +85,14 @@ test("Cascade's own screens are all drawn", () => {
   const lists = [...doc.parts.values()].filter((p) => p.kind === 'grid').map((p) => listOf(doc, p.id));
   assert.equal(lists.filter((l) => l.follows).length, 36);
   for (const l of lists) assert.equal(l.follows?.list, l.id.endsWith('G0') ? undefined : l.id.replace(/G\d+$/, 'G0'), l.id);
-  assert.deepEqual(listOf(doc, 'M1T1G1'), { id: 'M1T1G1', caption: 'Sales orders', table: 'CASCADE_Sales_Orders', fields: [], select: '', rows: 50, follows: { list: 'M1T1G0', field: 'Customer_ID' } });
+  assert.deepEqual(listOf(doc, 'M1T1G1'), { id: 'M1T1G1', caption: 'Sales orders', table: 'CASCADE_Sales_Orders', fields: [], select: '', rows: 50, follows: { list: 'M1T1G0', field: 'Customer_ID' }, selector: '' });
+  // A grid says where its row selector is; a wrong word leaves it out, with the reason.
+const said = (where) => {
+    const { columns, rows } = csv('screens/CASCADE_App_Screens.csv'), at = columns.findIndex((c) => c.name.toUpperCase() === 'PROPS');
+    return readScreens(screenRows({ columns, rows: rows.map((r) => (r.includes('M1T1G1') ? r.with(at, `${r[at]}\nRowSelector = ${where}`) : r)) }));
+  };
+  assert.equal(listOf(said('Right'), 'M1T1G1').selector, 'right');
+  assert.match(said('middle').problems.join(), /M1T1G1 is left out: RowSelector middle is not left, right, both or none/);
 });
 
 test('a screen opens on the tab that was asked for', () => {
@@ -186,4 +193,13 @@ test('a theme that is wrong is said, and only colors reach the page', () => {
   assert.equal(stripe, 3);
   assert.match(problems.join(' '), /Paper_Light must be a color.*Stripe_Rows must be 0, 1, 2 or 3, not "7"/);
   assert.match(readTheme({ columns, rows }, 'PLAID').problems[0], /There is no theme PLAID\. The themes are: GREENBAR, FOXPRO, DBASE, CLIPPER\./);
+});
+
+test('a reader picks a theme, and the app\'s own is used when there is no such one', () => {
+  const columns = [{ name: 'Theme_ID' }, { name: 'Title' }], rows = [['GREENBAR', 'Green-bar paper'], ['FOXPRO', 'FoxPro']];
+  assert.equal(readTheme({ columns, rows }, 'GREENBAR', 'foxpro').id, 'FOXPRO');
+  assert.equal(readTheme({ columns, rows }, 'GREENBAR', 'PLAID').id, 'GREENBAR');
+  const { own, all } = readTheme({ columns, rows }, 'greenbar', 'FOXPRO');
+  assert.deepEqual([own, all], ['GREENBAR', [{ id: 'GREENBAR', title: 'Green-bar paper' }, { id: 'FOXPRO', title: 'FoxPro' }]]);
+  assert.equal(readTheme({ columns, rows }, 'PLAID', '').all.length, 2, 'a wrong name still leaves the choice');
 });

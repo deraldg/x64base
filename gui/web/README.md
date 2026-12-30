@@ -47,7 +47,14 @@ browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
 - A page reads 200 rows, then 1,000, then 5,000, the most the desktop grid reads too.
 - **Grid lines**, at the top, draws lines around every row and column of every list. Off at
   first; the browser remembers it, as it does the text size.
+- The stripes go on below the last row, to the bottom of the list, as on report paper.
+- The row selector is the strip of holes at the edge of a list, one for each row; a click on
+  a hole selects its row. The grid's `RowSelector` in the table of screens says left, right,
+  both or none; left when it says nothing. **Row selector**, at the top, puts it on one side
+  for every list, in this browser.
 - **System default**, **Light** or **Dark**, beside it. System default follows the computer.
+- The list of themes, beside that: any theme of the table, for this browser. It is a cookie,
+  `x64base-web.theme`, because the server draws the page with the colors.
 - The colors are a theme: the row of `HOUSE_Themes` that the app's row names in `Theme`
   (`dottalkpp/data/apps/README.md`, "Themes"). Help, About this menu names it, and any color
   to fix. With no such table the page has the colors in `app/page.css`.

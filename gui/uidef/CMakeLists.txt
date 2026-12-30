@@ -210,7 +210,7 @@ add_custom_command(
 if(UIDEF_STANDALONE)
 # uidef_data_local.cpp: the in-process data provider behind the generated
 # file's data seam (uidef_data.hpp, owner 2026-12-17 "go client mode").
-add_executable(uidef_wx_demo WIN32 "${_gen}" wx_host.cpp uidef_data_local.cpp uidef_grid.cpp ${UIDEF_CLI_SOURCES})
+add_executable(uidef_wx_demo WIN32 "${_gen}" wx_host.cpp uidef_data_local.cpp uidef_grid.cpp uidef_paper.cpp ${UIDEF_CLI_SOURCES})
 
 target_include_directories(uidef_wx_demo PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -324,13 +324,13 @@ if(UIDEF_BUILD_WORKBENCH)
     COMMENT "UIDEF: generating the Cascade sample app (editing)")
   # Client mode (AIF-196 J1 step 4): uidef_data_server.cpp answers the same
   # seam over XWP when the launcher sets UIDEF_SERVER (cascade_app.run.ps1 -Server).
-  add_executable(cascade_app WIN32 "${_casc_cpp}" wx_host.cpp uidef_grid.cpp uidef_data_local.cpp uidef_data_server.cpp
+  add_executable(cascade_app WIN32 "${_casc_cpp}" wx_host.cpp uidef_grid.cpp uidef_paper.cpp uidef_data_local.cpp uidef_data_server.cpp
     ui_text_settings.cpp   # one text size for the house apps (owner 2026-12-19)
     uidef_form.cpp         # AIF-201 D5: the default form and its Tables menu
     uidef_record.cpp       # step 4: typing in a form's boxes
     uidef_menu.cpp uidef_menu_rules.cpp    # GUI app harness step 1: the menu bar read from a table
     uidef_app.cpp uidef_rows.cpp          # step 3: the whole app as one row
-    uidef_theme.cpp uidef_paint.cpp)       # its colors: a row of HOUSE_Themes
+    uidef_theme.cpp uidef_paint.cpp uidef_look.cpp)       # its colors: a row of HOUSE_Themes
   target_compile_definitions(cascade_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1 UIDEF_DEFAULT_FORM=1 UIDEF_MENU_TABLE=1)
   # The app's own version (owner 2026-12-17: "we version it starting alpha", and
   # "yes" to the app having its own). Set here and nowhere else; rendered by
@@ -358,17 +358,17 @@ if(UIDEF_BUILD_WORKBENCH)
   # The shared grid runtime (DQ-0128) over a fake provider: bind, rebind,
   # DESCRIBE per area, status bar follows. Needs a display; exits 77 (skipped)
   # without one.
-  add_executable(uidef_grid_test uidef_grid_test.cpp uidef_grid.cpp uidef_theme.cpp uidef_paint.cpp uidef_rows.cpp)
+  add_executable(uidef_grid_test uidef_grid_test.cpp uidef_grid.cpp uidef_paper.cpp uidef_theme.cpp uidef_paint.cpp uidef_rows.cpp)
   target_include_directories(uidef_grid_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(uidef_grid_test PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
 
   # Step 4: a designed form's record. Fake provider, so no engine and no data.
-  add_executable(uidef_record_test uidef_record_test.cpp uidef_record.cpp uidef_grid.cpp)
+  add_executable(uidef_record_test uidef_record_test.cpp uidef_record.cpp uidef_grid.cpp uidef_paper.cpp)
   target_include_directories(uidef_record_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(uidef_record_test PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
 
   # The default form (AIF-201 D5) over a fake provider: no document, no engine.
-  add_executable(uidef_form_test uidef_form_test.cpp uidef_form.cpp uidef_record.cpp uidef_grid.cpp)
+  add_executable(uidef_form_test uidef_form_test.cpp uidef_form.cpp uidef_record.cpp uidef_grid.cpp uidef_paper.cpp)
   target_include_directories(uidef_form_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(uidef_form_test PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
 
@@ -404,8 +404,8 @@ if(UIDEF_BUILD_WORKBENCH)
             "${_sap_doc}" "${_sap_screens}" uidef_sap_screens
     DEPENDS "${_sap_doc}" uidef_screens.py manifest.py
     COMMENT "UIDEF: listing the pseudo-SAP sample app's screens")
-  add_executable(sap_app WIN32 "${_sap_cpp}" wx_host.cpp uidef_grid.cpp uidef_data_local.cpp uidef_data_server.cpp
-    ui_text_settings.cpp uidef_form.cpp uidef_record.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_app.cpp uidef_rows.cpp uidef_theme.cpp uidef_paint.cpp)
+  add_executable(sap_app WIN32 "${_sap_cpp}" wx_host.cpp uidef_grid.cpp uidef_paper.cpp uidef_data_local.cpp uidef_data_server.cpp
+    ui_text_settings.cpp uidef_form.cpp uidef_record.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_app.cpp uidef_rows.cpp uidef_theme.cpp uidef_paint.cpp uidef_look.cpp)
   target_compile_definitions(sap_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1 UIDEF_DEFAULT_FORM=1 UIDEF_MENU_TABLE=1)
   target_include_directories(sap_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${DOTTALK_ROOT}/src/gui/wx/res")
   target_link_libraries(sap_app PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
@@ -423,8 +423,8 @@ if(UIDEF_BUILD_WORKBENCH)
   # Every app that is only rows (GUI app harness step 3): one program, and the
   # app is a row of dottalkpp/data/apps/HOUSE_Apps. Its designed screens, if it
   # has any, are read from their table when it starts (step 5).
-  add_executable(house_app WIN32 house_app.cpp uidef_work.cpp uidef_work_rules.cpp uidef_screen.cpp uidef_document.cpp wx_host.cpp uidef_grid.cpp uidef_data_local.cpp uidef_data_server.cpp
-    ui_text_settings.cpp uidef_form.cpp uidef_record.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_app.cpp uidef_rows.cpp uidef_theme.cpp uidef_paint.cpp)
+  add_executable(house_app WIN32 house_app.cpp uidef_work.cpp uidef_work_rules.cpp uidef_screen.cpp uidef_document.cpp wx_host.cpp uidef_grid.cpp uidef_paper.cpp uidef_data_local.cpp uidef_data_server.cpp
+    ui_text_settings.cpp uidef_form.cpp uidef_record.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_app.cpp uidef_rows.cpp uidef_theme.cpp uidef_paint.cpp uidef_look.cpp)
   target_compile_definitions(house_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1 UIDEF_DEFAULT_FORM=1 UIDEF_MENU_TABLE=1 UIDEF_WORK_WINDOW=1)
   target_include_directories(house_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${DOTTALK_ROOT}/src/gui/wx/res")
   target_link_libraries(house_app PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
@@ -461,7 +461,7 @@ if(UIDEF_BUILD_WORKBENCH)
   add_dependencies(sap_app uidef_sap_ui)
   function(uidef_screen_test name cpp document)
     set(_t uidef_screen_test_${name})
-    add_executable(${_t} uidef_screen_test.cpp uidef_screen.cpp uidef_document.cpp uidef_rows.cpp uidef_menu_rules.cpp uidef_record.cpp uidef_grid.cpp)
+    add_executable(${_t} uidef_screen_test.cpp uidef_screen.cpp uidef_document.cpp uidef_rows.cpp uidef_menu_rules.cpp uidef_record.cpp uidef_grid.cpp uidef_paper.cpp)
     add_dependencies(${_t} uidef_${name}_ui)
     target_compile_definitions(${_t} PRIVATE UIDEF_GENERATED="${cpp}" UIDEF_DOCUMENT="${document}")
     target_include_directories(${_t} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -493,10 +493,11 @@ if(UIDEF_BUILD_WORKBENCH)
 
   # The menu bar from a table (GUI app harness steps 1 and 2): the shipped Cascade menu
   # table read and built, then a changed row, wrong rows and a missing table.
-  add_executable(uidef_menu_test uidef_menu_test.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_rows.cpp "${_casc_screens}" uidef_form.cpp uidef_record.cpp uidef_grid.cpp ui_text_settings.cpp)
+  add_executable(uidef_menu_test uidef_menu_test.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_rows.cpp "${_casc_screens}" uidef_form.cpp uidef_record.cpp uidef_grid.cpp uidef_paper.cpp ui_text_settings.cpp uidef_theme.cpp uidef_paint.cpp uidef_look.cpp)
   target_include_directories(uidef_menu_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(uidef_menu_test PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
   target_compile_definitions(uidef_menu_test PRIVATE
+    HOUSE_THEMES_DBF="${DOTTALK_ROOT}/dottalkpp/data/apps/HOUSE_Themes.dbf"
     CASCADE_MENU_DBF="${DOTTALK_ROOT}/dottalkpp/data/systems/cascade_erp/app/menu/CASCADE_App_Menu.dbf")
 
   # The in-process grid cursor reads past a short page: FOR matches beyond the
@@ -518,7 +519,7 @@ if(UIDEF_BUILD_WORKBENCH)
 
   add_executable(arctictalk_workbench WIN32 "${_wb_cpp}" wx_workbench.cpp
     ui_text_settings.cpp   # one text size for the house apps (owner 2026-12-19)
-    uidef_grid.cpp         # shared grids phase 2 (DQ-0132): the Cascade app's grid
+    uidef_grid.cpp uidef_paper.cpp         # shared grids phase 2 (DQ-0132): the Cascade app's grid
     wx_command_panel.cpp   # DQ-0069: the TupTalk page
     wx_agent_chart.cpp     # agent objects A2 (AIF-204): Agents menu, chart dialog, output window
     workbench_metadata_server.cpp   # metadata viewer M5b (DQ-0095): the Metadata page over x64base_sqld

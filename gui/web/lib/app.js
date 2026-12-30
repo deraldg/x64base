@@ -7,6 +7,7 @@
 // owner: member.derald
 // status: experimental
 import 'server-only';
+import { cookies } from 'next/headers';
 import { cache } from 'react';
 import { JdbcType, MetaKind } from '../../../bindings/js/src/index.js';
 import { CannotRead, hasSqlLogin, read } from './connection.js';
@@ -15,7 +16,7 @@ import { LIMITS, PUBLIC } from './public.js';
 import { listOf, readScreens, screenRows, sheetOf } from './screens.js';
 import { nativeText, shownText } from './shown.js';
 import { literal } from './sql.js';
-import { plainTheme, readTheme } from './theme.js';
+import { THEME_COOKIE, plainTheme, readTheme } from './theme.js';
 
 /** How many rows a page asks for: at first, then with each "Show more". */
 export const ROW_STEPS = LIMITS.rowSteps;
@@ -57,13 +58,13 @@ const loadScreens = cache(async () => {
   }
 });
 
-/** The theme the app's row names (lib/theme.js), or the page's own colors when it names none. */
+/** The theme the reader picked, or else the one the app's row names (lib/theme.js), or the page's own colors. */
 const loadTheme = async () => {
   const asked = process.env.UIDEF_WEB_THEME ?? '', table = process.env.UIDEF_WEB_THEMES ?? '';
   if (!asked || !table) return plainTheme();
   const real = await realTable(table);
   if (!real) return plainTheme(`The database has no table ${table}, so the page uses its own colors.`);
-  return readTheme(await read((db) => db.query(`SELECT * FROM ${real}`)), asked);
+  return readTheme(await read((db) => db.query(`SELECT * FROM ${real}`)), asked, (await cookies()).get(THEME_COOKIE)?.value);
 };
 
 /** The app: its name, its menu, its screens, its theme and its tables. Read once for each page. */

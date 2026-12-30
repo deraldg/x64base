@@ -16,6 +16,7 @@
 
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace uidef::theme {
@@ -32,5 +33,8 @@ struct Theme {
 // words on a dark ground. The web page has a full set of its own to fill in
 // with; a desktop app has the system's, which is not made for the theme's.
 Theme read(const std::string& path, const std::string& id);
+
+// Every theme there: its Theme_ID and its Title, in the table's order.
+std::vector<std::pair<std::string, std::string>> all(const std::string& path);
 
 } // namespace uidef::theme

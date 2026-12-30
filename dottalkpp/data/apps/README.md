@@ -146,7 +146,14 @@ bar, the menu bar, the headings of a list, the tabs and the selected row (which 
 uses a theme only when every color in it is right; else it keeps the system's colors and its log
 says why. It uses none when Windows is set to high contrast. The Workbench has no theme.
 
-To give an app another theme, change `Theme` in `HOUSE_Apps.csv`, build that table again
+A person can pick another look. In a desktop app **View, Colors** has the themes, "No theme",
+System default, Light, Dark, Grid lines, and Row selector (the holes beside a list, one for each row: left,
+right, both or none; without a choice, as the grid's `RowSelector` says, else left); the choice holds for every house app that person
+starts, and is kept with their text size (`docs/contracts/X64BASE_UI_TEXT_SETTINGS_V1.md`). The
+program adds that menu itself, so it is in no menu table. On the web page the same choices are at
+the top, and the browser keeps them.
+
+To give an app another theme for everybody, change `Theme` in `HOUSE_Apps.csv`, build that table again
 (`DOTSCRIPT apps/house_apps.dts` from the data root) and start the app or the page again. To add or change
 a theme, do the same with `HOUSE_Themes.csv` and `apps/house_themes.dts`. An app's data copy
 keeps the themes it has, like its menu: to try a color, change the copy with `REPLACE` and

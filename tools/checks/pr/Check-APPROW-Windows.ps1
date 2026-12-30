@@ -5,9 +5,11 @@
 # and lists the apps through the launcher. It starts neither app. An open app is
 # left alone: it is then not rebuilt, and the summary says so. Your data is not
 # touched. The menu test opens small windows for a few seconds.
+# Runs again after the lists got stripes to the bottom and a row selector (AIF-215, 2026-12-29).
 # Runs again after house_app compiled on Windows again (batch of 2026-12-26).
 # And after the column Theme (AIF-215, 2026-12-29): the launchers need the new house_app_check.
 # The desktop apps read their colors from HOUSE_Themes too (2026-12-29): sap_app and uidef_grid_test are built as well.
+# And after View, Colors (2026-12-29): uidef_menu_test covers it, with a settings file of its own.
 # Fallback: revert the PR. It changes no engine code and no file format.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
 # the merge and posts the verdict on board.worklog. By hand:

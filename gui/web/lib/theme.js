@@ -16,22 +16,27 @@ const PARTS = {
   Paper: 'paper', Header: 'head', Stripe: 'bar', Tab: 'band', Selected: 'pick', Selected_Text: 'on-pick', Background: 'desk',
   Text: 'ink', Soft_Text: 'faint', Border: 'line', Grid_Line: 'rule', Button: 'mark', Button_Text: 'on-mark',
 };
-const PLAIN = { id: '', title: '', stripe: 3, colors: {}, problems: [] };
+/** The reader's choice of theme: a cookie, because the server draws the page with its colors. */
+export const THEME_COOKIE = 'x64base-web.theme';
+const PLAIN = { id: '', title: '', stripe: 3, colors: {}, problems: [], own: '', all: [] };
 
 /** What the page looks like with no table of themes, or none that can be used: `why`, when it is worth saying. */
 export const plainTheme = (why = '') => ({ ...PLAIN, problems: why ? [why] : [] });
 
 /**
  * The theme named `asked`, from `SELECT * FROM <table of themes>`:
- * { id, title, stripe, colors, problems }. colors is { '--paper-light': '#ffffff', ... };
- * stripe is how many rows wide a stripe is, 0 for none.
+ * { id, title, stripe, colors, problems, own, all }. colors is { '--paper-light': '#ffffff', ... };
+ * stripe is how many rows wide a stripe is, 0 for none. `picked` is the reader's own choice,
+ * used when there is such a theme; own is the app's, and all is [{ id, title }] to pick from.
  */
-export function readTheme({ columns, rows }, asked) {
+export function readTheme({ columns, rows }, asked, picked = '') {
   const at = new Map(columns.map((c, i) => [c.name.toLowerCase(), i]));
   const text = (row, name) => String(row[at.get(name.toLowerCase())] ?? '').trim();
   if (!at.has('theme_id')) return plainTheme('The table of themes has no column Theme_ID.');
-  const row = rows.find((r) => text(r, 'Theme_ID').toLowerCase() === asked.toLowerCase());
-  if (!row) return plainTheme(`There is no theme ${asked}. The themes are: ${rows.map((r) => text(r, 'Theme_ID')).join(', ')}.`);
+  const named = (id) => id && rows.find((r) => text(r, 'Theme_ID').toLowerCase() === id.toLowerCase());
+  const own = named(asked), row = named(picked) || own;
+  const all = rows.map((r) => ({ id: text(r, 'Theme_ID'), title: text(r, 'Title') || text(r, 'Theme_ID') })).filter((t) => t.id);
+  if (!row) return { ...plainTheme(`There is no theme ${asked}. The themes are: ${rows.map((r) => text(r, 'Theme_ID')).join(', ')}.`), all };
 
   const id = text(row, 'Theme_ID'), colors = {}, problems = [];
   for (const [part, name] of Object.entries(PARTS)) for (const end of ['Light', 'Dark']) {
@@ -45,5 +50,5 @@ export function readTheme({ columns, rows }, asked) {
     problems.push(`Theme ${id}: Stripe_Rows must be 0, 1, 2 or 3, not "${text(row, 'Stripe_Rows')}".`);
     stripe = PLAIN.stripe;
   }
-  return { id, title: text(row, 'Title') || id, stripe, colors, problems };
+  return { id, title: text(row, 'Title') || id, stripe, colors, problems, own: own ? text(own, 'Theme_ID') : '', all };
 }

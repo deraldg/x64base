@@ -730,6 +730,9 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                     filt = str(pr.get('filter', '')).strip()
                     if filt:
                         body.append('%s%s.set_filter(%s);' % (ind, sv, cstr(filt)))
+                    sel = str(pr.get('rowselector', '')).strip().lower()
+                    if sel:
+                        body.append('%suidef::paper::row_selector(%s, %s);' % (ind, v, cstr(sel)))
                     if live:
                         body.append('%suidef::grid::reread_on_show(%s);' % (ind, v))
                     nrows = max(1, min(int(float(pr.get('rowlimit', 20) or 20)), 200))
@@ -1151,6 +1154,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                  # DQ-0128: fill, drill, status bar and edit are one shared
                  # file (it asks DESCRIBE how each table shows itself, D5a).
                  '#include "uidef_grid.hpp"',
+                 *(['#include "uidef_paper.hpp"'] if any('uidef::paper::' in x for x in body) else []),
                  '#include <wx/bookctrl.h>'] + (
                 ['#include "uidef_record.hpp"'] if record_boxes else []) + [
                  '#include <algorithm>', '#include <cctype>', '#include <functional>',
