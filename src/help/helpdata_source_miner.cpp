@@ -86,7 +86,8 @@ static bool is_compact_set_family_command(const std::string& command)
         {"SETORDER", "SET ORDER"},
         {"SETPATH", "SET PATH"},
         {"SETUNIQUE", "SET UNIQUE"},
-        {"SET_UNIQUE", "SET UNIQUE"}
+        {"SET_UNIQUE", "SET UNIQUE"},
+        {"SETAUTOINC", "SET AUTOINC"}
     };
     return compact_to_canonical.count(u) > 0;
 }
@@ -105,7 +106,8 @@ static std::string canonicalize_set_family_command(const std::string& command)
         {"SETORDER", "SET ORDER"},
         {"SETPATH", "SET PATH"},
         {"SETUNIQUE", "SET UNIQUE"},
-        {"SET_UNIQUE", "SET UNIQUE"}
+        {"SET_UNIQUE", "SET UNIQUE"},
+        {"SETAUTOINC", "SET AUTOINC"}
     };
     auto it = compact_to_canonical.find(u);
     return it == compact_to_canonical.end() ? u : it->second;

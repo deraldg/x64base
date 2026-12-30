@@ -2873,7 +2873,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "AUTOINC",
         "autoinc_policy_regression.dts",
-        "ROWS NUMBERED BY A DECLARED FIELD TYPE, NOT BY A NAME (2026-12-25 PT, AUTOINC plan step A0; owner card 'Approve all as recommended' on the plan 'Number rows by field type, not by the name SID', rulings A-a..A-e; finding docs/maintenance/AIF156_FINDING_NUMBERING_BY_THE_NAME_SID_V1.md). Written FIRST, in the KEYS shape. APPEND numbers a blank field only because it is named SID; SID was the owner's autoincrement test field, never the design, and the rule also numbers SID where it is a reference to a student. Part A, guards AI_G1..G4, must read green on every build (an x64 one-field PRIMARY key numbers rows 1..3; APPEND adds a row on VFP and FoxPro 2.6; PACK removes a deleted row). Part B, seven arms, state the TARGET: on x64, PACK and ZAP never hand out the number of a row they removed (T1, T2: step A1, the header counter autoq_next behind the one-field PRIMARY key; owner 2026-12-25 PT, no separate x64 AUTOINC field until a table needs one); an unmarked SID stays blank on APPEND in x64, VFP and FoxPro 2.6 (T3..T5, A4); VFP keeps the next number in its own field descriptor (T8, A2) and FoxPro 2.6 in the key catalog (T9, A3), both across CLOSE and USE. AutoincPolicyV1 is a ratchet in both directions on kAutoincAcceptanceExpected (0 at A0, 2 at A1): each step that turns arms green bumps it in its own PR. AI_P1 prints what APPEND put in the unmarked SID and is not graded. NOT CLAIMED: the ODBC driver and server, IMPORT/COPY/SORT carrying the counter, two sessions drawing at once (the append lock and commit fence serialize them). Fixture systems/autoinc_fixture; its tables are erased at both ends. Mints no workspace catalog row. Explicit-run while Part B is red.",
+        "ROWS NUMBERED BY A DECLARED FIELD TYPE, NOT BY A NAME (2026-12-25 PT, AUTOINC plan step A0; owner card 'Approve all as recommended' on the plan 'Number rows by field type, not by the name SID', rulings A-a..A-e; finding docs/maintenance/AIF156_FINDING_NUMBERING_BY_THE_NAME_SID_V1.md). Written FIRST, in the KEYS shape. APPEND numbers a blank field only because it is named SID; SID was the owner's autoincrement test field, never the design, and the rule also numbers SID where it is a reference to a student. Part A, guards AI_G1..G15, must read green on every build (an x64 one-field PRIMARY key numbers rows 1..3; APPEND adds a row on VFP and FoxPro 2.6; PACK removes a deleted row; G5..G15, step A2, on a VFP AUTOINC field: the type word, read-only, PACK, ZAP, NEXT and STEP, COMMIT, SQLSEL INSERT, SORT and OFF). Part B, seven arms, state the TARGET: on x64, PACK and ZAP never hand out the number of a row they removed (T1, T2: step A1, the header counter autoq_next behind the one-field PRIMARY key; owner 2026-12-25 PT, no separate x64 AUTOINC field until a table needs one); an unmarked SID stays blank on APPEND in x64, VFP and FoxPro 2.6 (T3..T5, A4); VFP keeps the next number in its own field descriptor (T8, A2) and FoxPro 2.6 in the key catalog (T9, A3), both across CLOSE and USE. AutoincPolicyV1 is a ratchet in both directions on kAutoincAcceptanceExpected (0 at A0, 2 at A1, 3 at A2): each step that turns arms green bumps it in its own PR. AI_P1 prints what APPEND put in the unmarked SID and is not graded. NOT CLAIMED: the ODBC driver and server, IMPORT, COPY TO AS and FIELDMGR APPEND carrying the counter, a round trip through Visual FoxPro, two sessions drawing at once (the append lock and commit fence serialize them). Fixture systems/autoinc_fixture; its tables are erased at both ends. Mints no workspace catalog row. Explicit-run while Part B is red.",
         false,
         false,
         RegressionValidator::AutoincPolicyV1,
@@ -14359,16 +14359,28 @@ bool validate_foreign_keys(const std::string& transcript)
 // bumps this in its own PR: A1 (T1, T2: the x64 header counter behind the
 // one-field PRIMARY key), A2 (T8), A3 (T9), A4 (T3, T4, T5).
 // A1 (2026-12-25 PT): 0 -> 2.
-constexpr std::size_t kAutoincAcceptanceExpected = 2;
+// A2 (2026-12-30 PT): 2 -> 3 (T8), and guards G5 to G15.
+constexpr std::size_t kAutoincAcceptanceExpected = 3;
 
 bool validate_autoinc_policy(const std::string& transcript)
 {
     const char* L = "AUTOINC";
-    static constexpr std::array<const char*, 4> guards{{
+    static constexpr std::array<const char*, 15> guards{{
         "AI_G1_x64_primary_key_numbers_rows:",
         "AI_G2_vfp_append_adds_row:",
         "AI_G3_classic_append_adds_row:",
-        "AI_G4_pack_removes_deleted_row:"}};
+        "AI_G4_pack_removes_deleted_row:",
+        "AI_G5_vfp_type_word_numbers_rows:",
+        "AI_G6_vfp_numbered_field_is_read_only:",
+        "AI_G7_vfp_pack_does_not_reuse_a_number:",
+        "AI_G8_vfp_zap_does_not_reuse_a_number:",
+        "AI_G9_vfp_next_and_step:",
+        "AI_G10_vfp_counter_never_goes_back:",
+        "AI_G11_vfp_commit_numbers_rows:",
+        "AI_G12_vfp_insert_is_numbered:",
+        "AI_G13_vfp_insert_with_a_number_refused:",
+        "AI_G14_vfp_sort_copy_goes_on:",
+        "AI_G15_vfp_off_leaves_it_blank:"}};
     static constexpr std::array<const char*, 7> marked{{
         "AI_T1_x64_pack_does_not_reuse_a_number:",
         "AI_T2_x64_zap_does_not_reuse_a_number:",
@@ -14383,8 +14395,9 @@ bool validate_autoinc_policy(const std::string& transcript)
     std::cout << L << ": PASS -- " << guards.size() << " guards green; "
               << kAutoincAcceptanceExpected << " of " << marked.size()
               << " arms green, as recorded (A1: the x64 one-field primary key draws from the header "
-                 "counter, so PACK and ZAP never reuse a number; VFP and classic AUTOINC and the end of "
-                 "SID-by-name are still to come).\n";
+                 "counter, so PACK and ZAP never reuse a number; A2: a VFP AUTOINC field draws from the "
+                 "counter in its own field descriptor; classic AUTOINC and the end of SID-by-name are "
+                 "still to come).\n";
     return true;
 }
 

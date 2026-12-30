@@ -83,7 +83,7 @@ bool SchemaRules::plan(const fs::path& out_dbf, const fs::path& schema, const st
         if (!f.is_object() || !f.contains("name") || !f["name"].is_string()) continue;
         const std::string name = up(f["name"].get<std::string>());
         const std::string ty = f.contains("type") && f["type"].is_string() ? up(f["type"].get<std::string>()) : "";
-        check_field_rules(f, ty == "BLOB" ? 'W' : ty.size() == 1 ? ty[0] : '\0',
+        check_field_rules(f, ty == "BLOB" ? 'W' : ty == "AUTOINC" ? 'I' : ty.size() == 1 ? ty[0] : '\0',
                           [&](const std::string& key, const std::string& why) {
                               if (err.empty()) err = "field " + name + ", \"" + key + "\": " + why;
                           });
