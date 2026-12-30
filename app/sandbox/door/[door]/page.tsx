@@ -30,7 +30,7 @@ export default async function DoorPage({ params }: { params: Promise<{ door: str
       <div className="min-w-0 flex-1">
         <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: d.label, href: d.href }]} />
         {/* Owner, 2026-12-29: a picture filling the column was "way too in your
-            face". An illustration now sits modestly beside the title and opens
+            face". Every door picture now sits modestly beside the title and opens
             large on a click ("modest but readable if possible, and expandable"). */}
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
           <div className="min-w-0 flex-1">
@@ -42,7 +42,9 @@ export default async function DoorPage({ params }: { params: Promise<{ door: str
               </p>
             ) : null}
           </div>
-          {d.picture && d.picture.kind === "illustration" ? (
+          {d.picture && d.picture.kind === "diagram" ? (
+            <Diagram src={d.picture.src} alt={d.picture.alt} modest />
+          ) : d.picture ? (
             <Enlarge
               src={d.picture.src}
               alt={d.picture.alt}
@@ -50,22 +52,6 @@ export default async function DoorPage({ params }: { params: Promise<{ door: str
             />
           ) : null}
         </div>
-        {d.picture && d.picture.kind !== "illustration" ? (
-          <div className="mt-5">
-            {d.picture.kind === "diagram" ? (
-              <Diagram src={d.picture.src} alt={d.picture.alt} fit />
-            ) : (
-              // A screenshot is shown whole, uncropped, at a modest height, and
-              // opens large on a click. No white frame: that is for diagrams.
-              <Enlarge
-                src={d.picture.src}
-                alt={d.picture.alt}
-                className="mx-auto block w-fit overflow-hidden rounded-2xl border border-border bg-card"
-                imgClassName="block max-h-72 w-auto max-w-full"
-              />
-            )}
-          </div>
-        ) : null}
         <p className="mt-3 text-xs text-muted">
           {d.shelves.length} {d.shelves.length === 1 ? "shelf" : "shelves"}, {pages} links. Built from the page list.
         </p>
