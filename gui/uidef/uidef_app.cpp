@@ -33,6 +33,7 @@ const Column kColumns[] = {
     {"Keys", &App::keys}, {"Indexes", &App::indexes}, {"Captions", &App::captions}, {"Menu", &App::menu}, {"Screens", &App::screens},
     {"Work", &App::work},
     {"First_Action", &App::first_action}, {"First_Target", &App::first_target},
+    {"Theme", &App::theme},
 };
 
 // A folder in the row is inside the data root: no drive, no way out of it.
@@ -75,6 +76,18 @@ static bool compiled(const App& app) { return app.program == "cascade_app" || ap
 bool has_screens(const App& app) { return compiled(app) || !app.screens.empty(); }
 std::string screens_path(const App& app, const std::string& data_root) {
     return app.screens.empty() ? std::string() : data_root + "/" + app.folder + "/screens/" + app.screens + ".dbf";
+}
+
+std::string theme_problem(const App& app, const std::string& path) {
+    if (app.theme.empty()) return {};
+    const auto themes = uidef::rows::read(path, "table of themes", {"theme_id"});
+    if (!themes.error.empty()) return "Theme: " + themes.error;
+    std::string all;
+    for (const auto& r : themes.rows) {
+        if (lower(r.at("theme_id")) == lower(app.theme)) return {};
+        all += (all.empty() ? "" : ", ") + r.at("theme_id");
+    }
+    return "Theme: there is no theme \"" + app.theme + "\". The themes are: " + all + ".";
 }
 
 std::string work_path(const App& app, const std::string& data_root) {

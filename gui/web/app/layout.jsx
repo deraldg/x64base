@@ -17,10 +17,15 @@ export async function generateMetadata() {
   return { title: { default: title, template: `%s - ${title}` } };
 }
 
+// Before anything is drawn, so that a dark page never starts with a white flash. The keys are Shell.jsx's.
+const KEPT = `{ const kept = localStorage.getItem('x64base-web.light'); if (kept === 'light' || kept === 'dark') document.documentElement.dataset.light = kept;
+  const where = localStorage.getItem('x64base-web.row-selector'); if (where) document.documentElement.dataset.selector = where; }`;
+
 export default async function Layout({ children }) {
+  const app = await loadApp();
   return (
-    <html lang="en">
-      <body><Shell app={await loadApp()}>{children}</Shell></body>
+    <html lang="en" style={app.theme.colors} data-stripe={app.theme.stripe} suppressHydrationWarning>
+      <body><script dangerouslySetInnerHTML={{ __html: KEPT }} /><Shell app={app}>{children}</Shell></body>
     </html>
   );
 }

@@ -1,0 +1,35 @@
+* make_shed.dts -- the lesson Score the Database Against Codd.
+* Makes the two tables of a small tool shed, new each time.
+* First, in a terminal, once: python shed.py new
+* Then in DotTalk++: DOTSCRIPT <the full path of this file>
+* It writes only in dottalkpp/data/tmp/codd/shed, a folder that shed.py makes
+* and git ignores.
+* All members and loans are made up.
+
+SETPATH DBF &_DATA/tmp/codd/shed
+SETPATH INDEXES &_DATA/tmp/codd/shed
+SETPATH LMDB &_DATA/tmp/codd/shed
+
+* LOANS names members, so it must go before MEMBERS can be made new.
+CLOSE ALL
+ERASE LOANS CONFIRM
+
+DDL CREATE DBF X64 &_DATA/tmp/codd/shed/MEMBERS.dbf FROM &_DATA/../../labtalk/labs/score_against_codd/MEMBERS.schema.json OVERWRITE WITH RULES
+DDL CREATE DBF X64 &_DATA/tmp/codd/shed/LOANS.dbf FROM &_DATA/../../labtalk/labs/score_against_codd/LOANS.schema.json OVERWRITE WITH RULES
+
+SELECT 1
+USE MEMBERS
+SELECT 2
+USE LOANS
+
+SQLSEL INSERT INTO MEMBERS (MEMBER, NAME, TOWN, PHONE) VALUES ('M01', 'ASH NORA', 'RIVERTON', '555-0101')
+SQLSEL INSERT INTO MEMBERS (MEMBER, NAME, TOWN, PHONE) VALUES ('M02', 'BEECH OMAR', 'HILLSIDE', NULL)
+SQLSEL INSERT INTO MEMBERS (MEMBER, NAME, TOWN, PHONE) VALUES ('M03', 'CHERRY LENA', 'RIVERTON', '555-0103')
+SQLSEL INSERT INTO MEMBERS (MEMBER, NAME, TOWN, PHONE) VALUES ('M04', 'ELM PETER', 'HILLSIDE', '555-0104')
+SQLSEL INSERT INTO LOANS (LOAN, MEMBER, TOOL, DAYS) VALUES ('L01', 'M03', 'LADDER', 7)
+SQLSEL INSERT INTO LOANS (LOAN, MEMBER, TOOL, DAYS) VALUES ('L02', 'M01', 'DRILL', 3)
+SQLSEL INSERT INTO LOANS (LOAN, MEMBER, TOOL, DAYS) VALUES ('L03', 'M03', 'SAW', 10)
+SQLSEL INSERT INTO LOANS (LOAN, MEMBER, TOOL, DAYS) VALUES ('L04', 'M02', 'SANDER', 5)
+
+ECHO WHO HAS WHAT?
+SQLSEL SELECT m.NAME, l.TOOL, l.DAYS FROM MEMBERS m JOIN LOANS l ON l.MEMBER = m.MEMBER ORDER BY l.LOAN

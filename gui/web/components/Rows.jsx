@@ -7,7 +7,7 @@
 // owner: member.derald
 // status: experimental
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useShell } from './Shell.jsx';
 
 const STEPS = { ArrowDown: 1, ArrowUp: -1, PageDown: 20, PageUp: -20, Home: -Infinity, End: Infinity };
@@ -17,11 +17,28 @@ const count = (n) => n.toLocaleString('en-US');
  * `data` is what lib/app.js reads. `total` null means there are more rows than these.
  * With several lists on a page, only the `current` one speaks in the status bar and to
  * the menu's Copy row. A null in a row shows as NULL. Children go under the last row.
+ * The stripes go on to the bottom of the list, as on report paper. `selector`: where the
+ * strip of holes is that selects a row, "left", "right", "both" or "none"; page.css draws it.
  */
-export function Rows({ id = 'rows', label, data, selected, onSelect, current = true, busy = false, empty, children }) {
+export function Rows({ id = 'rows', label, data, selected, onSelect, current = true, busy = false, empty, selector, children }) {
   const { columns, rows, total, limit } = data;
   const { setRow, setPlace } = useShell();
   const body = useRef(null);
+  const rest = useRef(null);
+  const [fit, setFit] = useState({});   // the height of a row, and of what is left under the last one
+
+  useLayoutEffect(() => {
+    const paper = rest.current.closest('.paper');
+    const measure = () => {
+      const high = rows.length ? body.current.getBoundingClientRect().height / rows.length : undefined;
+      const used = rest.current.getBoundingClientRect().top - rest.current.closest('table').getBoundingClientRect().top;
+      const left = Math.max(0, Math.floor(paper.clientHeight - used));
+      setFit((was) => (was.high === high && was.left === left ? was : { high, left }));
+    };
+    const watch = new ResizeObserver(measure);
+    for (const part of [paper, body.current, rest.current.parentNode]) watch.observe(part);
+    return () => watch.disconnect();
+  }, [rows, columns]);
 
   useEffect(() => {
     if (!current) return undefined;
@@ -42,7 +59,7 @@ export function Rows({ id = 'rows', label, data, selected, onSelect, current = t
   };
 
   return (
-    <div className="paper" tabIndex={0} role="grid" aria-label={label} aria-rowcount={total ?? -1} aria-busy={busy}
+    <div className="paper" data-selector={selector || 'left'} style={{ '--high': fit.high && `${fit.high}px`, '--rows': rows.length }} tabIndex={0} role="grid" aria-label={label} aria-rowcount={total ?? -1} aria-busy={busy}
          aria-activedescendant={selected < 0 || !rows.length ? undefined : `${id}-${selected}`} onKeyDown={onKeyDown}>
       <table role="presentation">
         <thead role="rowgroup">
@@ -55,10 +72,19 @@ export function Rows({ id = 'rows', label, data, selected, onSelect, current = t
             </tr>
           ))}
         </tbody>
+        <tbody role="presentation">
+          {(!rows.length || children || total !== rows.length) && (
+            <tr role="presentation" className="say">
+              <td role="presentation" colSpan={columns.length || 1}>
+                {!rows.length && <p>{empty}</p>}
+                {children}
+                {!children && total !== rows.length && <p>The first {count(limit)} rows are shown. This page reads no further.</p>}
+              </td>
+            </tr>
+          )}
+          <tr role="presentation" className="rest" ref={rest} style={{ height: fit.left ?? 0 }}>{(columns.length ? columns : [0]).map((c, i) => <td key={i} role="presentation" />)}</tr>
+        </tbody>
       </table>
-      {!rows.length && <p>{empty}</p>}
-      {children}
-      {!children && total !== rows.length && <p>The first {count(limit)} rows are shown. This page reads no further.</p>}
     </div>
   );
 }

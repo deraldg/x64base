@@ -13,16 +13,17 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Rows } from './Rows.jsx';
+import { useShell } from './Shell.jsx';
 
 const PAUSE_MS = 120;   // a held arrow key passes many rows; the lists follow the one it stops on
 
 /** 'Sales orders' in the middle of a sentence; 'AR invoices' stays as it is. */
 const inSentence = (caption) => (/^.[a-z]/.test(caption) ? caption[0].toLowerCase() + caption.slice(1) : caption);
 
-async function fetchList(id, value, rows, signal) {
+async function fetchList(base, id, value, rows, signal) {
   const asked = new URLSearchParams({ value, ...(rows ? { rows } : {}) });
   try {
-    const res = await fetch(`/lists/${encodeURIComponent(id)}?${asked}`, { signal });
+    const res = await fetch(`${base}/lists/${encodeURIComponent(id)}?${asked}`, { signal });
     if (!res.ok) throw new Error(`answer ${res.status}`);
     return await res.json();
   } catch (e) {
@@ -33,6 +34,7 @@ async function fetchList(id, value, rows, signal) {
 
 /** `first` is { value, data } read with the page; `value` is what it must show now. */
 function List({ list, value, first, current, more, onPick }) {
+  const { base } = useShell();
   const [shown, setShown] = useState(first ?? { value: null, data: { columns: [], rows: [], total: 0, limit: 0 } });
   const [steps, setSteps] = useState({ value, rows: 0 });
   const start = list.leads ? 0 : -1;           // a list that others follow always has a row selected
@@ -44,13 +46,13 @@ function List({ list, value, first, current, more, onPick }) {
     if (!stale) return undefined;
     const stop = new AbortController();
     const timer = setTimeout(async () => {
-      const data = await fetchList(list.id, value, rows, stop.signal);
+      const data = await fetchList(base, list.id, value, rows, stop.signal);
       if (!data) return;
       if (shown.value !== value) setSelected(start);
       setShown({ value, rows, data });
     }, shown.value === null ? 0 : PAUSE_MS);
     return () => { clearTimeout(timer); stop.abort(); };
-  }, [list.id, value, rows, stale, shown.value, start]);
+  }, [base, list.id, value, rows, stale, shown.value, start]);
 
   const { data } = shown;
   // What the lists below follow: the selected row's fields, by name.
@@ -62,18 +64,19 @@ function List({ list, value, first, current, more, onPick }) {
   const step = data.total === data.rows.length ? undefined : more.find((n) => n > data.limit);
   const none = shown.value === null ? 'Reading...' : list.follows ? `There are no ${inSentence(list.caption)} for the selected row.` : 'This list has no rows.';
   return (
-    <Rows id={list.id} label={list.caption} data={data} selected={data.rows.length ? selected : -1} onSelect={setSelected} current={current} busy={stale} empty={none}>
+    <Rows id={list.id} label={list.caption} data={data} selected={data.rows.length ? selected : -1} onSelect={setSelected} current={current} busy={stale} empty={none} selector={list.selector}>
       {step && <p><button type="button" className="link" onClick={() => setSteps({ value, rows: step })}>Show more rows</button></p>}
     </Rows>
   );
 }
 
 function Nav({ row, label }) {
+  const { base } = useShell();
   const here = useRef(null);
   useEffect(() => { here.current.scrollIntoView({ block: 'nearest', inline: 'center' }); }, []);   // on a phone the tabs scroll
   return (
     <nav className="tabs" aria-label={label}>
-      {row.map((t) => <Link key={t.id} ref={t.current ? here : undefined} href={`/screens/${encodeURIComponent(t.id)}`} prefetch={false} aria-current={t.current ? 'page' : undefined}>{t.caption}</Link>)}
+      {row.map((t) => <Link key={t.id} ref={t.current ? here : undefined} href={`${base}/screens/${encodeURIComponent(t.id)}`} prefetch={false} aria-current={t.current ? 'page' : undefined}>{t.caption}</Link>)}
     </nav>
   );
 }

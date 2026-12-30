@@ -10,6 +10,7 @@
 // gui/uidef/uidef_record.cpp -- see uidef_record.hpp.
 #include "uidef_record.hpp"
 #include "uidef_date_text.hpp"
+#include "uidef_grid.hpp"
 
 #include <wx/wx.h>
 #include <wx/display.h>
@@ -192,7 +193,7 @@ bool Boxes::may_close() {
 void Boxes::allow(Box& b, bool can) {
     if (b.check) { b.check->Enable(can); return; }
     if (b.text->IsEditable() != can) b.text->SetEditable(can);
-    b.text->SetBackgroundColour(can ? wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW) : uidef::grid::locked_colour());
+    b.text->SetBackgroundColour(can ? uidef::grid::paper_colour() : uidef::grid::locked_colour());
     b.text->Refresh();
 }
 

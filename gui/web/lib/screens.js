@@ -67,6 +67,8 @@ function readSource(doc, source) {
   for (const key of views.keys()) doc.views.set(key, wholeSelect(views, key));
 }
 
+const SELECTORS = new Set(['', 'left', 'right', 'both', 'none']);   // '' = the row does not say
+
 /** Why a part is left out, or ''. */
 function whyNot(doc, part) {
   const { kind, binding, props } = part, holder = doc.parts.get(part.parent).kind;
@@ -79,6 +81,7 @@ function whyNot(doc, part) {
   const fields = binding.split(',').map((f) => /^\s*(\w+)\.(\*|\w+)\s*$/.exec(f));
   if (fields.some((f) => !f || f[1].toLowerCase() !== fields[0][1].toLowerCase())) return `its BINDING "${binding}" must name one table, such as students.*`;
   if (!doc.tables.has(fields[0][1].toLowerCase())) return `SOURCE opens no table ${fields[0][1]}.`;
+  if (!SELECTORS.has((props.rowselector ?? '').toLowerCase())) return `RowSelector ${props.rowselector} is not left, right, both or none.`;
   if (props.view && !doc.views.has(props.view.toLowerCase())) return `SOURCE has no View ${props.view}.`;
   if (props.filter) return 'a list with a Filter of its own is only in the desktop app so far.';
   return '';
@@ -147,7 +150,7 @@ const aliasOf = (part) => part.binding.split('.')[0].trim().toLowerCase();
 const within = (doc, id) => [id, ...doc.parts.get(id).under.flatMap((c) => within(doc, c))];
 
 /**
- * What one list asks for: { id, caption, table, fields, select, rows, follows }.
+ * What one list asks for: { id, caption, table, fields, select, rows, follows, selector }.
  * `follows` is { list, field }: the nearest list above it, on its page or a page around
  * that, whose table SOURCE makes a parent of its own; it shows the rows whose field has
  * the value that field has in the row selected there.
@@ -170,6 +173,7 @@ export function listOf(doc, id) {
     id, caption: part.props.caption || doc.tables.get(alias), table: doc.tables.get(alias),
     fields: fields.includes('*') ? [] : fields, select: part.props.view ? doc.views.get(part.props.view.toLowerCase()) : '',
     rows: Math.min(Math.max(limit, 1), MOST_ROWS), follows,
+    selector: (part.props.rowselector ?? '').toLowerCase(),
   };
 }
 

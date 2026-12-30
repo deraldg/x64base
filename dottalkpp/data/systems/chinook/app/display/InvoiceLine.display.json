@@ -1,0 +1,17 @@
+{
+  "version": "1.0",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "name": "InvoiceLine",
+  "table": "InvoiceLine",
+  "description": "Captions for the Chinook app.",
+  "fields": [
+    {"name": "InvoiceLineId", "type": "I", "display": {"caption": "Invoice line ID"}},
+    {"name": "InvoiceId", "type": "I", "display": {"caption": "Invoice ID"}},
+    {"name": "TrackId", "type": "I", "display": {"caption": "Track ID"}},
+    {"name": "UnitPrice", "type": "N", "length": 12, "decimals": 2, "display": {"caption": "Unit price"}},
+    {"name": "Quantity", "type": "I", "display": {"caption": "Quantity"}}
+  ]
+}

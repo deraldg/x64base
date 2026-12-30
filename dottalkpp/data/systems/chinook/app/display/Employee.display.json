@@ -1,0 +1,27 @@
+{
+  "version": "1.0",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "name": "Employee",
+  "table": "Employee",
+  "description": "Captions for the Chinook app.",
+  "fields": [
+    {"name": "EmployeeId", "type": "I", "display": {"caption": "Employee ID"}},
+    {"name": "LastName", "type": "C", "length": 20, "display": {"caption": "Last name"}},
+    {"name": "FirstName", "type": "C", "length": 20, "display": {"caption": "First name"}},
+    {"name": "Title", "type": "C", "length": 30, "display": {"caption": "Title"}},
+    {"name": "ReportsTo", "type": "I", "display": {"caption": "Reports to"}},
+    {"name": "BirthDate", "type": "T", "display": {"caption": "Birth date", "format": "@R 9999-99-99"}},
+    {"name": "HireDate", "type": "T", "display": {"caption": "Hire date", "format": "@R 9999-99-99"}},
+    {"name": "Address", "type": "C", "length": 70, "display": {"caption": "Address"}},
+    {"name": "City", "type": "C", "length": 40, "display": {"caption": "City"}},
+    {"name": "State", "type": "C", "length": 40, "display": {"caption": "State"}},
+    {"name": "Country", "type": "C", "length": 40, "display": {"caption": "Country"}},
+    {"name": "PostalCode", "type": "C", "length": 10, "display": {"caption": "Postal code"}},
+    {"name": "Phone", "type": "C", "length": 24, "display": {"caption": "Phone"}},
+    {"name": "Fax", "type": "C", "length": 24, "display": {"caption": "Fax"}},
+    {"name": "Email", "type": "C", "length": 60, "display": {"caption": "Email"}}
+  ]
+}

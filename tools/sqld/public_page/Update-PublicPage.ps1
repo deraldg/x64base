@@ -1,0 +1,73 @@
+# @dottalk.file v1
+# subsystem: sqld
+# layer: launcher
+# owns: puts a new bundle on the public SQL page's server, from the owner's computer, and looks at the page afterwards
+# project: project.x64base.gui
+# lane: AIF-215
+# owner: member.derald
+# status: experimental
+# entry: pwsh -NoProfile -File Update-PublicPage.ps1 [-Bundle <x64base-public-page-*.tar.gz>] [-Name try.x64base.ai] [-Key <ssh key>] [-Check]
+# invoked_by: manual, by whoever holds the server's key
+#
+# It copies the bundle bundle.sh made to the server and runs the setup.sh inside it. The
+# page is away for some seconds. The login stays, and the last programs are kept on the
+# server in /opt/x64base.old. -Check only looks at the page and changes nothing.
+[CmdletBinding()]
+param(
+    [string]$Bundle = '',
+    [string]$Name = 'try.x64base.ai',
+    [string]$Key = (Join-Path $HOME '.ssh' 'x64base_server'),
+    [switch]$Check
+)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false   # exit codes are looked at below
+if ($Name -notmatch '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$') { throw "-Name must be the page's name, such as try.x64base.ai" }
+
+# What a visitor gets. $true when the page, a query through it and the companies' screens work.
+function Test-Page {
+    $origin = "https://$Name"
+    try {
+        $page = Invoke-WebRequest "$origin/" -TimeoutSec 20
+        $look = $page.Content -match 'data-stripe=' -and $page.Content -match 'Write a SQL query'
+        $body = @{ sql = 'SELECT COUNT(*) FROM CASCADE_Items'; rows = 200 } | ConvertTo-Json -Compress
+        $count = Invoke-WebRequest "$origin/sql/run" -Method Post -Body $body -ContentType 'application/json' -Headers @{ Origin = $origin } -TimeoutSec 20
+        $asked = $count.Content | ConvertFrom-Json
+        Write-Host ("Page: {0}, today's look: {1}. A query: {2}" -f $page.StatusCode, $(if ($look) { 'yes' } else { 'no' }), $(if ($asked.rows) { "$($asked.rows[0][0]) items" } else { $asked.error }))
+        $shows = $true
+        foreach ($company in 'creamery', 'boats') {   # the moving screens, which Caddy sends itself
+            $show = Invoke-WebRequest "$origin/show/$company/screens/" -TimeoutSec 20 -SkipHttpErrorCheck
+            $there = $show.StatusCode -eq 200 -and $show.Content -match "href=`"/$company`""
+            Write-Host ("The screens of {0}: {1}" -f $company, $(if ($there) { 'yes' } else { "no ($($show.StatusCode))" }))
+            $shows = $shows -and $there
+        }
+        return $look -and $shows -and [bool]$asked.rows
+    } catch { Write-Host "The page does not answer yet: $($_.Exception.Message)"; return $false }
+}
+if ($Check) { if (Test-Page) { exit 0 } else { exit 1 } }
+
+if (-not $Bundle) {
+    $found = Get-ChildItem -Path (Join-Path $HOME 'Downloads' 'x64base-public-page-*.tar.gz') -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $found) { throw 'There is no x64base-public-page-*.tar.gz in Downloads. Download it first, or name it with -Bundle.' }
+    $Bundle = $found.FullName
+}
+if (-not (Test-Path -LiteralPath $Bundle -PathType Leaf)) { throw "There is no bundle at $Bundle" }
+if (-not (Test-Path -LiteralPath $Key -PathType Leaf)) { throw "The server's key is not at $Key. Name it with -Key." }
+
+$sum = (Get-FileHash -LiteralPath $Bundle -Algorithm SHA256).Hash.ToLower()
+$dir = '/root/page-update'
+Write-Host "Bundle: $Bundle"
+Write-Host "Server: $Name"
+& ssh -i $Key "root@$Name" "rm -rf $dir && mkdir -m 700 $dir"
+if ($LASTEXITCODE -ne 0) { throw 'The server did not let this computer in. Nothing was changed.' }
+& scp -i $Key $Bundle "root@${Name}:$dir/page.tar.gz"
+if ($LASTEXITCODE -ne 0) { throw 'The bundle was not copied. The page was not changed.' }
+& ssh -i $Key "root@$Name" "cd $dir && echo '$sum  page.tar.gz' | sha256sum -c && tar xzf page.tar.gz && cd x64base-public-page && ./setup.sh $Name"
+if ($LASTEXITCODE -ne 0) { throw 'setup.sh stopped; the reason is above. The programs from before are on the server in /opt/x64base.old.' }
+& ssh -i $Key "root@$Name" "rm -rf $dir"
+
+for ($try = 1; $try -le 10; ++$try) {
+    if (Test-Page) { Write-Host "DONE. Open https://$Name"; exit 0 }
+    Start-Sleep -Seconds 3
+}
+Write-Host 'The new version is installed, but the page did not pass the look above. Send this text to Claude.'
+exit 1

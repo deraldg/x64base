@@ -125,6 +125,7 @@ int main(int argc, char** argv) {
     for (const auto& [name, folder] : {std::pair("Indexes", app->indexes), std::pair("Captions", app->captions)})
         if (std::error_code ec; !folder.empty() && !fs::is_directory(data / folder, ec))
             fix.push_back(std::string(name) + ": there is no folder " + folder + ".");
+    if (const auto why = uidef::app::theme_problem(*app, (fs::path(path).parent_path() / "HOUSE_Themes.dbf").string()); !why.empty()) fix.push_back(why);
     tables.insert(lower(app->menu));
 
     uidef::work::Forms forms;
