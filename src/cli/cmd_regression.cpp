@@ -2967,7 +2967,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "DEFPROMO",
         "def_promo_regression.dts",
-        "DOTSCRIPT M6 DEFFN/DEFCMD PROMOTION (AIF-218, E8, build plan M6, 2026-12-29 PT). Opt-in DEFFN <NAME>([$p1[, ...]]) = <expression> evaluates in a frame like FUNCTION (F46); opt-in DEFCMD <NAME>([$p1[, ...]]) = <command line> runs in a frame with comma-separated argument expressions (F47); legacy forms without '(' directly after <NAME> keep their exact behavior (F44-F45). DefPromoV1 grades 25 markers and 14 message/list blocks: P_T1 usage examples for both DEFFN and DEFCMD; P_T2 0-arg, multi-arg, composition; P_T3 array pass-by-reference (C1); P_T4 arity, builtin guard, FUNCTION/DEFFN conflicts (F50); P_T5 DEFFN LIST, FUNCTION LIST, FUNCTION INFO (F49, F57, F58); P_T6 UNDEFFN keeps FUNCTION (F48) and redefine within DEFFN; P_T7 DEFCMD 0-arg/multi-arg expressions; P_T8 DEFCMD array by reference, local rebind, shadowing; P_T9 DEFCMD sees caller LOCAL (D2); P_T10 DEFCMD arity, protected guard, DEFCMD LIST; P_T11 space-before-'(' stays legacy and legacy DEFCMD without '='. After merging development (2026-12-30 PT): P_T12 opt-in DEFFN refuses reserved SQL aggregate names like FUNCTION; P_T13 a macro in an opt-in DEFCMD body expands once across a nested call, and a macro argument; P_T14 a function that returns inside an IF, called from an opt-in DEFCMD or DEFFN, leaves no false E15 unclosed report and no stop. Fixture-free; cleans up session DEFFN/DEFCMD; mints no catalog row. Explicit-run until soaked.",
+        "DOTSCRIPT M6 DEFFN/DEFCMD PROMOTION (AIF-218, E8, build plan M6, 2026-12-29 PT). Opt-in DEFFN <NAME>([$p1[, ...]]) = <expression> evaluates in a frame like FUNCTION (F46); opt-in DEFCMD <NAME>([$p1[, ...]]) = <command line> runs in a frame with comma-separated argument expressions (F47); legacy forms without '(' directly after <NAME> keep their exact behavior (F44-F45). DefPromoV1 grades 29 markers and 18 message/list blocks: P_T1 usage examples for both DEFFN and DEFCMD; P_T2 0-arg, multi-arg, composition; P_T3 array pass-by-reference (C1); P_T4 arity, builtin guard, FUNCTION/DEFFN conflicts (F50); P_T5 DEFFN LIST, FUNCTION LIST, FUNCTION INFO (F49, F57, F58); P_T6 UNDEFFN keeps FUNCTION (F48) and redefine within DEFFN; P_T7 DEFCMD 0-arg/multi-arg expressions; P_T8 DEFCMD array by reference, local rebind, shadowing; P_T9 DEFCMD sees caller LOCAL (D2); P_T10 DEFCMD arity, protected guard, DEFCMD LIST; P_T11 space-before-'(' stays legacy and legacy DEFCMD without '='. After merging development (2026-12-30 PT): P_T12 opt-in DEFFN refuses reserved SQL aggregate names like FUNCTION; P_T13 a macro in an opt-in DEFCMD body expands once across a nested call, and a macro argument; P_T14 a function that returns inside an IF, called from an opt-in DEFCMD or DEFFN, leaves no false E15 unclosed report and no stop. Review #2218 (2026-12-30 PT): P_T15 nested opt-in DEFCMD recursion, direct and through a FUNCTION, refuses at DOTTALK_DOTSCRIPT_MAX_DEFCMD_DEPTH (default 64) and the script continues; P_T16 opt-in DEFCMD refuses LOOP, SCAN, WHILE and UNTIL openers and the LP shortcut in its body, and the refused name opens no loop. Fixture-free; cleans up session DEFFN/DEFCMD; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::DefPromoV1,
@@ -19923,13 +19923,21 @@ bool validate_def_promo(const RegressionSpec& spec, const std::string& transcrip
     if (!block_check("DP-E9", {"SUM is a reserved SQL aggregate name", "COUNT is a reserved SQL aggregate name",
                                "AVG is a reserved SQL aggregate name"})) return false;
     if (!block_check("DP-E10", {}, {"is not closed", "stopped (STOP_ON_ERROR"})) return false;
+    // Review #2218 (2): nested opt-in DEFCMD refuses at the DEFCMD depth build vector.
+    if (!block_check("DP-E11", {"Call to DP_REC exceeds the maximum call depth of 64."})) return false;
+    if (!block_check("DP-E12", {"Call to DP_REC2 exceeds the maximum call depth of 64."})) return false;
+    // Review #2218 (3): loop openers are refused in an opt-in DEFCMD body.
+    if (!block_check("DP-E13", {"LOOP without ENDLOOP in the body.", "SCAN without ENDSCAN in the body.",
+                               "WHILE without ENDWHILE in the body.", "UNTIL without ENDUNTIL in the body.",
+                               "write LOOP in full inside a body."}, {"DEFCMD: defined DP_"})) return false;
+    if (!block_check("DP-E14", {"DP-E14-NOT-SWALLOWED", "Unknown command: DP_LP"}, {"buffering"})) return false;
 
     if (transcript.find("DP-REGRESSION-DONE") == std::string::npos) {
         std::cout << L << ": FAIL -- the script did not reach its end.\n";
         return false;
     }
 
-    static constexpr std::array<const char*, 25> kMarkers = {{
+    static constexpr std::array<const char*, 29> kMarkers = {{
         "P_T1_deffn_usage",
         "P_T1_deffn_legacy_usage",
         "P_T2_deffn_zeroarg",
@@ -19954,10 +19962,14 @@ bool validate_def_promo(const RegressionSpec& spec, const std::string& transcrip
         "P_T13_defcmd_macro_argument",
         "P_T14_defcmd_calls_return_in_if",
         "P_T14_deffn_calls_return_in_if",
-        "P_T14_after_ok"
+        "P_T14_after_ok",
+        "P_T15_after_direct_recursion",
+        "P_T15_after_recursion_via_function",
+        "P_T15_short_chain_ok",
+        "P_T16_refused_opener_not_defined"
     }};
     if (!validate_true_marker_contract(transcript, spec.name, "P_T", kMarkers)) return false;
-    std::cout << L << ": PASS -- 25 markers and 14 message/list blocks.\n";
+    std::cout << L << ": PASS -- 29 markers and 18 message/list blocks.\n";
     return true;
 }
 

@@ -57,7 +57,7 @@ NEST_MESSAGES = ["self-call/recursive script call is not allowed",
                  "LOOP without ENDLOOP in the body."]
 CALLS = HAND.parents[1] / "dotscript_array_calls_regression.dts"
 DEFPROMO = HAND.parents[1] / "def_promo_regression.dts"
-DEFPROMO_MARKERS = 25
+DEFPROMO_MARKERS = 29
 DEFPROMO_MESSAGES = [
     "ADD takes 2 argument(s) but got 1.",
     "UPPER is a built-in function and cannot be redefined.",
@@ -68,7 +68,14 @@ DEFPROMO_MESSAGES = [
     "SUM is a reserved SQL aggregate name",
     "COUNT is a reserved SQL aggregate name",
     "AVG is a reserved SQL aggregate name",
+    "Call to DP_REC exceeds the maximum call depth of 64.",
+    "Call to DP_REC2 exceeds the maximum call depth of 64.",
+    "LOOP without ENDLOOP in the body.",
 ]
+# Review #2218 (1): DEFFN and DEFCMD are registered only when DOTTALK_COMPONENT_EXTERNAL
+# is on (DEVELOPMENT product). The LEAN CI build has neither, so the M6 cases run only
+# when the build has the commands, and say so when they are skipped.
+M6_CASES = {"defcmd standalone without functions", "deffn depth cap", "M6 DEFPROMO proof script"}
 CALLS_MARKERS = 18
 SCRIPT_DEPTH = 16  # kDotScriptMaxScriptDepth
 
@@ -208,9 +215,16 @@ def depth_case(folder):
             [f"DOTSCRIPT: nesting limit reached (max {SCRIPT_DEPTH} active scripts).", "R=.T."], [])
 
 
+def has_def_commands(engine, folder):
+    """True when this build registers DEFFN and DEFCMD."""
+    _, said = run(engine, folder, ["DEFFN USAGE", "DEFCMD USAGE"], False)
+    return "Unknown command: DEFFN" not in said and "Unknown command: DEFCMD" not in said
+
+
 def main():
     engine = str(Path(sys.argv[1]).resolve())
     failed = 0
+    skipped = 0
     with tempfile.TemporaryDirectory() as folder:
         for helper in (NEST.parent / "dotscript_nesting").glob("*.dts"):
             (Path(folder) / helper.name).write_text(helper.read_text(encoding="utf-8"), encoding="utf-8")
@@ -218,8 +232,16 @@ def main():
                  proof_case(folder, NEST, "M4 proof script", NEST_MESSAGES, "DSN-REGRESSION-DONE"),
                  proof_case(folder, CALLS, "array calls proof script", ["VAR error: division by zero"], "DSC-REGRESSION-DONE"),
                  proof_case(folder, DEFPROMO, "M6 DEFPROMO proof script", DEFPROMO_MESSAGES, "DP-REGRESSION-DONE")]
+        m6 = has_def_commands(engine, folder)
+        if not m6:
+            print("skipped: DEFFN/DEFCMD not in this build -- the M6 cases ("
+                  + ", ".join(sorted(M6_CASES)) + ") run only in a build that registers DEFFN and DEFCMD")
         for nested in (False, True):
             for name, lines, want, forbid in cases:
+                if not m6 and name in M6_CASES:
+                    skipped += 1
+                    print(f"skip {'DOTSCRIPT' if nested else '--script '} {name}: skipped: DEFFN/DEFCMD not in this build")
+                    continue
                 code, said = run(engine, folder, lines, nested)
                 problems = [f"missing '{w}'" for w in want if w not in said]
                 problems += [f"printed '{f}'" for f in forbid if f in said]
@@ -251,7 +273,10 @@ def main():
                 if problems and "-v" in sys.argv:
                     print(said)
     total = 2 * (len(CASES) + 5)
-    print(f"{total - failed} of {total} cases held")
+    if skipped:
+        print(f"{total - failed - skipped} of {total - skipped} cases held; {skipped} skipped: DEFFN/DEFCMD not in this build")
+    else:
+        print(f"{total - failed} of {total} cases held")
     return 1 if failed else 0
 
 

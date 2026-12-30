@@ -193,6 +193,46 @@ VAR DP_R1 = $DP_OUT
 ? "P_T14_after_ok:" + (1 = 1)
 STOP_ON_ERROR OFF
 
+* ---- P_T15: nested opt-in DEFCMD is capped by DOTTALK_DOTSCRIPT_MAX_DEFCMD_DEPTH (review #2218) ----
+* Default 64. Each nested run re-enters the dispatcher on the C++ stack, so the
+* cap refuses cleanly well before a 1 MB stack (the Windows default) runs out.
+DEFCMD DP_REC($N) = DP_REC $N + 1
+? "DP-E11-BEGIN"
+DP_REC 1
+? "DP-E11-END"
+? "P_T15_after_direct_recursion:" + (1 = 1)
+DEFCMD DP_REC2($N) = DP_STOPAT($N)
+FUNCTION DP_STOPAT($N)
+    DP_REC2 $N + 1
+ENDFUNC
+? "DP-E12-BEGIN"
+DP_REC2 1
+? "DP-E12-END"
+? "P_T15_after_recursion_via_function:" + (1 = 1)
+* A chain of distinct DEFCMD runs within the cap still works.
+DEFCMD DP_C1() = VAR DP_CH = 1
+DEFCMD DP_C2() = DP_C1
+DEFCMD DP_C3() = DP_C2
+VAR DP_CH = 0
+DP_C3
+? "P_T15_short_chain_ok:" + ($DP_CH = 1)
+
+* ---- P_T16: opt-in DEFCMD refuses SCAN, LOOP, WHILE and UNTIL openers, like a FUNCTION body ----
+? "DP-E13-BEGIN"
+DEFCMD DP_LP() = LOOP 2
+DEFCMD DP_SC() = SCAN
+DEFCMD DP_WH() = WHILE .T.
+DEFCMD DP_UN() = UNTIL .F.
+DEFCMD DP_LPS() = LP 2
+? "DP-E13-END"
+? "DP-E14-BEGIN"
+DP_LP
+? "DP-E14-NOT-SWALLOWED"
+? "DP-E14-END"
+? "P_T16_refused_opener_not_defined:" + (1 = 1)
+DEFCMD DP_LOOPOK($N) = ? "DP_LOOP_TEXT"
+DP_LOOPOK 1
+
 * ---- Cleanup session DEFFN and DEFCMD definitions ----
 UNDEFFN DOUBLE
 UNDEFFN GREET
@@ -217,5 +257,11 @@ UNDEFCMD DP_LEG
 UNDEFCMD DP_MAC
 UNDEFCMD DP_MACARG
 UNDEFCMD DP_CALLSIGN
+UNDEFCMD DP_REC
+UNDEFCMD DP_REC2
+UNDEFCMD DP_C1
+UNDEFCMD DP_C2
+UNDEFCMD DP_C3
+UNDEFCMD DP_LOOPOK
 
 ? "DP-REGRESSION-DONE"
