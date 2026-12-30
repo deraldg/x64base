@@ -4,7 +4,7 @@ subtitle: "Complete Language, Runtime, Compatibility, and Implementation Specifi
 author: "DotTalk++ / x64base Project"
 date: "2026-07-20"
 version: "1.0-draft"
-status: "Design specification; implementation not yet runtime-proven"
+status: "Design specification; PARTIAL: core, literals and reads built 2026-07-20, indexed assignment built in source 2026-12-29; the rest not implemented"
 language: "en-US"
 document_id: "DOTSCRIPT-ARRAYS-SPEC-V1"
 ---
@@ -19,6 +19,14 @@ document_id: "DOTSCRIPT-ARRAYS-SPEC-V1"
 > sec. 30, with a second `EvalValue` on the eval path), and the missing `ASSERT` /
 > `VALTYPE` / `NIL` facilities the acceptance scripts use. Source review:
 > `outputs/DOTSCRIPT_ARRAYS_SPEC_REVIEW_2026-07-20.md`.
+>
+> **Status 2026-12-29.** The note above dates from 2026-07-20. The lane has since
+> built the array core, `$name`, literals and subscript reads (M1a to M1b-2c).
+> Indexed assignment (sec. 9) is now built in source on branch
+> `grok/aif-038-indexed-assignment` and waits for the maintainer's run. The owner
+> moved it into DotScript 1.0 on 2026-12-29: "a: build indexed assignment in 1.0 under AIF-038 as its own PR".
+> Everything else in M1b-3 and later stays unbuilt. See the implementation note
+> in sec. 9.
 
 # Document Status and Authority
 This document consolidates the current design decisions for arrays in DotTalk++ and DotScript. It replaces earlier partial notes and incorporates the later amendments concerning xBase/Fox compatibility, DotTalk++ identity, command provenance, and implementation boundaries.
@@ -87,6 +95,15 @@ Four forms: empty literal `{}`; populated/nested literal with accepted trailing 
 One-based; index zero invalid. Subscripts MUST evaluate to an exact integer (`2`, `2.0`, `$I+1` valid; `0`, `-1`, `2.5`, `"2"`, `.T.`, `NIL` invalid -- no silent coercion). Multidimensional arrays are nested; `$GRID[2,3]` == `$GRID[2][3]`; a non-array intermediate MUST fail clearly. Postfix indexing SHOULD work on any array-producing expression (`GETNAMES()[1]`), i.e. indexing is an ordinary high-precedence postfix expression.
 # 9. Indexed Assignment
 Indexed expressions are valid assignment targets. The evaluator MUST resolve the target array, evaluate every index exactly once, validate all intermediate levels, evaluate the RHS, reject prohibited cycles, reject frozen mutation (if added later), mutate, and update diagnostic state. Indexed assignment MUST NOT enlarge implicitly (`$A[3]=3` on a length-2 array errors; use `AADD()`/`ASIZE()`).
+
+Implementation note (2026-12-29, source-evidenced; the rule above is unchanged):
+- Form: `VAR name[index] = expression`, `VAR name[i][j] = expression` and `VAR name[i,j] = expression` (`src/cli/cmd_var.cpp`). This spec's `$A = {}` is written `VAR a = {}` in the engine, and the element form follows it.
+- Bare form: `$name[index] = expression`, `$name[i][j] = expression` and `$name[i,j] = expression` do the same thing. The owner added it on 2026-12-29: "also allow bare $a[i] = expr". The dispatcher (`shell_execute_line` in `src/cli/shell_api.cpp`) hands such a line to `VAR`, so the order, the errors, the output and the single write path are the same. It applies to indexed targets only: `$name = expression` without a subscript is still not an assignment (functions spec F5). A line that is not a well-formed indexed assignment, such as `$a[1]`, `$a[1] == 2` or `$a[] = 2`, keeps its earlier behavior (an unknown command). So does every such line in SQL mode, and a line whose first word is already a registered command.
+- The target is a named variable. The order is the one above: target, each index once from left to right, every level, the right-hand side, the cycle check, then one write through the central API (`resolve_element` and `ElementLValue` in `include/xexpr/array_value.hpp`).
+- An index must be a number and an exact integer (sec. 8). A numeric field, and the result of a built-in declared numeric such as `LEN` or `VAL`, count as numbers although the evaluator carries them as text. A number kept in a variable from a bare field is stored as text, as before, so `VAR i = FLD` then `VAR a[$i] = 1` is refused; `VAL($i)` or `$i + 0` converts it.
+- Errors, recorded through `emit_error`: `ARRAY_EXPECTED`, `ARRAY_INDEX_TYPE`, `ARRAY_INDEX_RANGE`, `ARRAY_INTERMEDIATE_TYPE`, `ARRAY_CYCLE`. A malformed `VAR` line or an expression that fails to evaluate is reported as plain `VAR` reports it.
+- Not built here: the comma form, the strict index rule and catalogued errors on reads; depth limits (sec. 27); frozen arrays; every array function.
+- Proof: spec `DOTSCRIPT_ARRAY_ASSIGN` (`dottalkpp/data/scripts/dotscript_array_assign_regression.dts`), `src/tests/test_array_assign.cpp`, `src/tests/test_array_assign_cli.py`.
 # 10. NIL, Empty Arrays, and Uninitialized Elements
 Dimensioned elements are `NIL`. Empty array != NIL: `{} == NIL` is `.F.`, `EMPTY({})` is `.T.`, `ISNIL({})` is `.F.`, `ISNIL(NIL)` is `.T.`. `EMPTY({NIL})` is false (one element). Structural equality MUST NOT collapse empty-like values (`""`, `0`, `.F.`, `NIL`, `{}`) merely because `EMPTY()` treats several as empty.
 # 11. Reference Semantics

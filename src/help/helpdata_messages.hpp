@@ -1419,7 +1419,13 @@ enum class MessageId {
     FuncListEmpty,
     FuncListRow,
     FuncInfoSignature,
-    FuncUsage
+    FuncUsage,
+    // 2026-12-29, AIF-038: indexed assignment (arrays spec sec. 9, 29). APPENDED.
+    ArrayExpected,
+    ArrayIndexType,
+    ArrayIndexRange,
+    ArrayIntermediateType,
+    ArrayCycle
 };
 
 struct MessageDef {
