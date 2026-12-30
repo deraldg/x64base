@@ -366,7 +366,7 @@ void file_definition(FunctionReader::State& r) {
             def->block_end[loops.back().at] = i;
             loops.pop_back();
         } else if (dottalk::blocks::opener_of(w) != BlockKind::None || dottalk::blocks::closer_of(w) != BlockKind::None) {
-            return syntax("write " + w + " in full inside a body", at);   // a shortcut such as LP
+            return syntax("write " + w + " in full inside a body", at);   // a shortcut for a block command, such as EL
         } else if (w == "IF") ++depth;
         else if ((w == "ELSE" || w == "ENDIF") && depth == floor) return syntax(w + " without IF in the body", at);
         else if (w == "ENDIF") --depth;
@@ -1046,7 +1046,7 @@ std::shared_ptr<const FunctionDef> parse_optin_defcmd(const std::string& rest,
             return nullptr;
         }
         if (dottalk::blocks::opener_of(w) != BlockKind::None) {
-            syntax("write " + w + " in full inside a body", at);   // a shortcut such as LP
+            syntax("write " + w + " in full inside a body", at);   // a shortcut for a block command, such as EL
             return nullptr;
         }
     }
