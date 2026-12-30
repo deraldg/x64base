@@ -23,6 +23,9 @@ public:
     // of the line exactly (spacing, casing, etc.) after the first token.
     [[nodiscard]] static std::string resolve(const std::string& input_line);
 
+    // True when name is a key of the shortcut table, including entries that map to themselves.
+    [[nodiscard]] static bool is_shortcut(const std::string& name);
+
 private:
     static const std::unordered_map<std::string, std::string>& get_map();
 };
@@ -74,7 +77,6 @@ inline const std::unordered_map<std::string, std::string>& ShortcutResolver::get
 
         // ---- Smartlist / loops --------------------------------------------
         { "SL",           "SMARTLIST" },
-        { "LP",           "LOOP" },
         { "EL",           "ENDLOOP" },
         { "LL",           "LIST_LMDB" },
 
@@ -110,6 +112,11 @@ inline const std::unordered_map<std::string, std::string>& ShortcutResolver::get
     };
 
     return map;
+}
+
+inline bool ShortcutResolver::is_shortcut(const std::string& name)
+{
+    return get_map().find(textio::up(name)) != get_map().end();
 }
 
 inline std::string ShortcutResolver::resolve(const std::string& input_line)

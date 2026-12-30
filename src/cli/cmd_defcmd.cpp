@@ -61,6 +61,7 @@
 #include "cli/command_registry.hpp"
 #include "cli/dotscript_functions.hpp"
 #include "cli/ai_devtools_policy.hpp"   // dormant AI dev-tools permission gate
+#include "shortcut_resolver.hpp"
 
 #include <iostream>
 #include <map>
@@ -164,6 +165,14 @@ void cmd_DEFCMD(xbase::DbArea&, std::istringstream& iss)
         if (!ours && dli::registry().registration_info(key).has_value()) {
             std::cout << "DEFCMD: '" << key
                       << "' already exists as a non-scratch command; refusing to overwrite.\n";
+            return;
+        }
+
+        // Guard 3 (opt-in only): the dispatcher expands shortcuts before it looks
+        // up a command, so an opt-in command named after a shortcut would never run.
+        if (cli::ShortcutResolver::is_shortcut(key)) {
+            std::cout << "DEFCMD: " << key
+                      << " is a built-in shortcut and cannot be redefined.\n";
             return;
         }
 

@@ -118,7 +118,8 @@ def main():
              ["STOP_ON_ERROR ERROR", "LOOP 2", "LOOP 2", BODY, "ENDLOOP", AFTER],
              [(2, "error", "LOOP")], forbid=["BODY-RAN", "AFTER-RAN"], stop="ERROR")
         both("continued lines are counted", ["VAR a = ;", "1", "IF 1 = ;", "1"], [(3, "warning", "IF")])
-        both("shortcut opener", ["LP 2"], [(1, "warning", "LOOP")])
+        both("removed LP shortcut opens nothing", ["LP 2", AFTER], want=["Unknown command: LP", "AFTER-RAN"],
+             forbid=["buffering", "is not closed"])
         both("USAGE opens nothing", ["STOP_ON_ERROR ERROR", "IF USAGE", "SCAN USAGE", "LOOP USAGE", "WHILE USAGE",
                                      "UNTIL USAGE", AFTER], want=["AFTER-RAN"])
         both("refused SCAN opens nothing", ["CLOSE ALL", "SCAN", AFTER], want=["AFTER-RAN"])

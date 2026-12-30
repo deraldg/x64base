@@ -75,7 +75,7 @@ DEFPROMO_MESSAGES = [
 # Review #2218 (1): DEFFN and DEFCMD are registered only when DOTTALK_COMPONENT_EXTERNAL
 # is on (DEVELOPMENT product). The LEAN CI build has neither, so the M6 cases run only
 # when the build has the commands, and say so when they are skipped.
-M6_CASES = {"defcmd standalone without functions", "deffn depth cap", "M6 DEFPROMO proof script"}
+M6_CASES = {"defcmd refuses shortcut names", "defcmd standalone without functions", "deffn depth cap", "M6 DEFPROMO proof script"}
 CALLS_MARKERS = 18
 SCRIPT_DEPTH = 16  # kDotScriptMaxScriptDepth
 
@@ -134,6 +134,21 @@ CASES = [
      ["FUNCTION STOP3()", "LOCAL $X", "LOOP 3", "LOOP 3", "LOCAL $X", NEVER, "ENDLOOP", NEVER, "ENDLOOP", NEVER, "ENDFUNC",
       "STOP_ON_ERROR ERROR", "STOP3()", NEVER],
      ["ENDLOOP: STOPPED after 1 iteration(s)", "stopped (STOP_ON_ERROR ERROR)"], ["NEVER-RUN"]),
+    ("defcmd refuses shortcut names",
+     ["DEFCMD EL() = ? \"SHORTCUT-RAN\"", "DEFCMD el() = ? \"SHORTCUT-RAN\"",
+      "DEFCMD SWITCH() = ? \"SHORTCUT-RAN\"", "DEFCMD USE() = ? \"SHORTCUT-RAN\"",
+      "DEFCMD LIST", "UNDEFCMD EL",
+      "VAR cnt = 0", "LP 2", '? "LP-NEXT-" + "RAN"',
+      "DEFCMD LP($N) = VAR cnt = $N + 10", "DEFCMD LIST", "LP 5", '? "R=" + $cnt', "UNDEFCMD LP"],
+     ["DEFCMD: EL is a built-in shortcut and cannot be redefined.",
+      "DEFCMD: SWITCH is a built-in shortcut and cannot be redefined.",
+      "DEFCMD: 'USE' is a protected built-in; cannot redefine.",
+      "UNDEFCMD: no scratch command named 'EL'.",
+      "Unknown command: LP", "LP-NEXT-RAN",
+      "DEFCMD: defined LP", "LP($N) = VAR cnt = $N + 10", "R=15",
+      "UNDEFCMD: removed LP"],
+     ["DEFCMD: defined EL", "DEFCMD: defined SWITCH", "DEFCMD: defined USE",
+      "EL() =", "SHORTCUT-RAN", "buffering", "is not closed"]),
     ("defcmd standalone without functions",
      ["VAR out = 0", "DEFCMD BUMP($N) = VAR out = $N * 3", "BUMP 14", '? "R=" + $out', "UNDEFCMD BUMP"],
      ["R=42"], ["Unknown command"]),
