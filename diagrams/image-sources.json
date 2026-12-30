@@ -22,7 +22,7 @@
       "path": "public/images/dottalk/command_reference_harvest_v1.svg",
       "class": "ccode-copy",
       "upstream": "ccode:docs/manuals/assets/diagrams/command_reference_harvest_v1.svg",
-      "sha256": "9fb9deba492d5fc0dc1a5950eba3b0ff6ae4d43e4cb5f40e3bf774c0580a8a04"
+      "sha256": "892a6f6acfc7a94a108d458e38e2ee54c1222e1099efb1a8455391977262235b"
     },
     {
       "path": "public/images/engine/dottalkpp_architecture_layers_v1.svg",

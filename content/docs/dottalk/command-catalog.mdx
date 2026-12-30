@@ -16,7 +16,7 @@ Diagram attachment: `DIAG-CMDAUTH-004`
 Canonical source:
 `docs/manuals/assets/diagrams/command_reference_harvest_v1.svg`
 
-Source extraction snapshot: `261` registered command keys and `261` parsed usage contract blocks.
+Source extraction snapshot: `262` registered command keys and `262` parsed usage contract blocks.
 
 ## Source-Derived Commands
 
@@ -72,7 +72,7 @@ Source extraction snapshot: `261` registered command keys and `261` parsed usage
 | `CODEPAGE` | diagnostics | experimental | Show which code page the current table's text is read in, or set or remove an override for a table whose header names the wrong one. | `src\cli\cmd_codepage.cpp` |
 | `COLOR` | ui | supported | Report or set the console color theme and tree-color behavior. | `src\cli\cmd_color.cpp` |
 | `COMMANDSHELP` | help | supported | Build or report the current HELP DATA catalogs and their legacy compatibility views. | `src\cli\cmdhelp.cpp` |
-| `COMMIT` | data | supported | Apply buffered TABLE changes to the current area or all open buffered areas, locking records at commit time and reporting persistence-stage failures. | `src\cli\cmd_commit.cpp` |
+| `COMMIT` | data | supported | Apply buffered TABLE changes to the current area or all open buffered areas, releasing the record locks they held and reporting persistence-stage failures. | `src\cli\cmd_commit.cpp` |
 | `CONCAT` | string | supported | Concatenate one or more expressions into a single string and print the result. | `src\cli\cmd_concat.cpp` |
 | `CONCH` | integration | experimental | Talk to the conch, the lease lock the BBS daemon (dottalk_bbsd) keeps for each shared git repository. Taking the conch is like checking out a library book: one holder at a time, a due time (TTL), renew before it runs out, give it back when done, and a queue of people waiting. CONCH with no arguments shows every key. | `src\cli\cmd_conch.cpp` |
 | `CONTINUE` | navigation | supported | Continue a previous LOCATE search, or continue with an explicit FOR predicate, following active order when present. | `src\cli\cmd_continue.cpp` |
@@ -201,8 +201,9 @@ Source extraction snapshot: `261` registered command keys and `261` parsed usage
 | `REL_REFRESH` | relation | supported | Refresh active relations for the current parent area. | `src\cli\cmd_relations.cpp` |
 | `REPLACE` | data | supported | Replace one field in the current record by field name or field index, preserving RHS expression evaluation, type validation, memo conversion, and table-buffer semantics. | `src\cli\cmd_replace.cpp` |
 | `RETRO` | display | supported | Display retro computer/system splash screens with system-specific terminal profiles. | `src\cli\cmd_retro.cpp` |
-| `ROLLBACK` | table-buffer | supported | Discard buffered/uncommitted table changes for the current area or all areas. | `src\cli\cmd_rollback.cpp` |
+| `ROLLBACK` | table-buffer | supported | Discard buffered/uncommitted table changes for the current area or all areas, or only those made after a savepoint. | `src\cli\cmd_rollback.cpp` |
 | `RULE` | validation | supported | Inspect, author and move per-database field rules: named rules (SYSRULE) and table.field bindings with value overrides (SYSRULEBIND). | `src\cli\cmd_rule.cpp` |
+| `SAVEPOINT` | table-buffer | supported | Name a point in the current area's waiting changes, to go back to with ROLLBACK TO before COMMIT. | `src\cli\cmd_savepoint.cpp` |
 | `SCAN` | script | supported | Buffer and execute a SCAN...ENDSCAN record loop over the current logical rowset. | `src\cli\cmd_scan.cpp` |
 | `SCAN_BUFFER` | control-buffer-internal | developer | Internal shell target that captures one SCAN body line. | `src\cli\cmd_scan.cpp` |
 | `SCHEMAS` | compatibility | deprecated-compat | Deprecated compatibility shim that routes old SCHEMAS commands to WORKSPACE. | `src\cli\cmd_schemas.cpp` |

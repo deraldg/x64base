@@ -7,15 +7,15 @@
 | | |
 | --- | --- |
 | Manual id | `developer_manual_publication_v1` |
-| Repository HEAD (context only) | `4e6cd5fe35` |
+| Repository HEAD (context only) | `28d3450f6e` |
 | Accepted reader baseline | `EA2E12A9D3E1` (accepted 2026-09-25T02:00:29Z) |
 | Command-reference pages (this build) | 191 |
 | Command-reference pages (accepted baseline) | 183 |
-| Build date (UTC) | 2026-12-29T14:53:15Z |
+| Build date (UTC) | 2026-12-30T05:50:11Z |
 | Machine (maintainer-attested) | unattested machine |
 <!-- MAN:END id=fm-title -->
 
-<!-- MAN:APPEND id=fm-provenance at=2026-12-29T14:53:15Z -->
+<!-- MAN:APPEND id=fm-provenance at=2026-12-30T05:50:11Z -->
 ## Provenance & attestation
 
 This manual is assembled from source, HELP/metadata, SelfDoc reports, and
@@ -645,6 +645,17 @@ _To be authored._
   - [6. Reach and safety](#6-reach-and-safety)
   - [7. Limits today](#7-limits-today)
   - [8. History and credits](#8-history-and-credits)
+- [DEV-54 Backup and Restore](#dev-54-backup-and-restore)
+  - [1. The map](#1-the-map)
+  - [2. The nightly backup](#2-the-nightly-backup)
+  - [3. Restoring](#3-restoring)
+  - [4. The versioned copies](#4-the-versioned-copies)
+  - [5. The watcher](#5-the-watcher)
+  - [6. Exit codes](#6-exit-codes)
+  - [7. Tests, and changing something](#7-tests-and-changing-something)
+  - [8. What the code learned the hard way](#8-what-the-code-learned-the-hard-way)
+  - [9. Limits today](#9-limits-today)
+  - [10. Credits](#10-credits)
 - [Command Reference](#command-reference)
   - [ALLTRIM](#alltrim)
   - [APPEND](#append)
@@ -1024,12 +1035,11 @@ Python line.
   macOS lane is proven.
 - Other presets (`windows-lean-*`, educational, development) are not
   certified from a cold clone (RELEASE_NOTES.md).
-- The tracked files `dottalkpp\bin\dottalkpp.ps1`, `.bat` and `.sh` are
-  empty. Use `datarun.ps1` (source) or `start.ps1` (release).
+- Start the program with `datarun.ps1` (source) or `start.ps1` (release).
 
 ### Next
 
-[Getting started](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/docs/manuals/user/getting-started.md).
+[Getting started](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/docs/manuals/user/getting-started.md).
 <!-- MAN:END id=user-install -->
 
 <!-- MAN:BEGIN id=user-getting-started gen=authored src=docs/manuals/user/getting-started.md -->
@@ -1045,7 +1055,7 @@ The website's Quickstart is built from this page. Do not edit it separately.
 ### 1. Build, sample data and the shell
 
 Build the engine, build the sample databases, then start the shell with
-`datarun.ps1`. [Installing DotTalk++](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/docs/manuals/user/install.md) covers both routes: the
+`datarun.ps1`. [Installing DotTalk++](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/docs/manuals/user/install.md) covers both routes: the
 release zip, and building from source with the sample databases.
 
 ```powershell
@@ -1283,16 +1293,16 @@ USR_GS_V1.
 
 ### Next
 
-- [Core commands](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/docs/manuals/user/core-commands.md): change, delete, recall and pack.
-- [Indexes and orders](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/docs/manuals/user/indexes-and-orders.md): put your own table in order.
-- [Troubleshooting and known issues](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/docs/manuals/user/troubleshooting.md).
+- [Core commands](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/docs/manuals/user/core-commands.md): change, delete, recall and pack.
+- [Indexes and orders](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/docs/manuals/user/indexes-and-orders.md): put your own table in order.
+- [Troubleshooting and known issues](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/docs/manuals/user/troubleshooting.md).
 - `HELP <command>` gives the current syntax of any command.
 <!-- MAN:END id=user-getting-started -->
 
 <!-- MAN:BEGIN id=user-core-commands gen=authored src=docs/manuals/user/core-commands.md -->
 ## Core commands: change, delete, recall, pack
 
-This page uses the USR_GS_V1 table from [Getting started](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/docs/manuals/user/getting-started.md).
+This page uses the USR_GS_V1 table from [Getting started](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/docs/manuals/user/getting-started.md).
 For the syntax of any command, `HELP <command>` is the authority. This page
 shows the steps in order and what you should see.
 
@@ -1354,7 +1364,7 @@ Record 1
 
 The milliseconds show only when they are not zero. A date alone means
 midnight. REPLACE refuses the dashed form (`2024-01-15 12:00:00`); SQLSEL and
-IMPORTSQL take it (see [SQLsel](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/docs/manuals/user/sqlsel.md)).
+IMPORTSQL take it (see [SQLsel](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/docs/manuals/user/sqlsel.md)).
 
 #### Exact numbers
 
@@ -1609,7 +1619,7 @@ The records come back in record-number order: MARTIN, ADAMS, CLARK, BROWN.
 ### A CNX order in a MiniDB, step by step
 
 This example builds a small table in RAM, gives it a CNX order, saves it as a
-MiniDB and loads it back. [Workspaces and MiniDBs](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/docs/manuals/user/workspaces-and-minidbs.md)
+MiniDB and loads it back. [Workspaces and MiniDBs](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/docs/manuals/user/workspaces-and-minidbs.md)
 explains the workspace commands.
 
 **1. Create the table and its CNX order.**
@@ -1851,7 +1861,7 @@ rerun. The two rows still open are tracked as open items OI-053 and OI-054.
 - **KI-3:** LOCATE and CONTINUE both follow the active order.
 - **KI-4:** `INDEX ON <f> TAG <f>` on an x64 table adds the tag to the
   table's CDX, builds it and sets the order; a mismatched tag name is refused
-  with a hint ([Indexes and orders](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/docs/manuals/user/indexes-and-orders.md)).
+  with a hint ([Indexes and orders](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/docs/manuals/user/indexes-and-orders.md)).
 - **KI-5:** `DOTSCRIPT ... OUT <file>` captures the full output.
 - **KI-7:** HELP CONTINUE, HELP INDEX ON, HELP SET ORDER (`TO TAG`) and
   HELP DOTSCRIPT (`OUT`) are corrected, and INDEX STATUS reports the order.
@@ -2116,7 +2126,7 @@ little low: it rounded to 1.00, and `DISCOUNT * 3 = 0.3` missed every 0.10.
 - **The limit is 38 digits.** An exact result that needs more stops the
   statement with a message. Round one of the values to fewer decimals first.
 - `?`, `CALC`, `REPLACE` and the `SUM` and `AVG` commands work the same way: see
-  "Exact numbers" in [Core commands](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/docs/manuals/user/core-commands.md).
+  "Exact numbers" in [Core commands](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/docs/manuals/user/core-commands.md).
 
 Since 2026-12-11 (TPC-DS-derived round 2):
 
@@ -2744,6 +2754,38 @@ two programs cannot work out a value from the same old one:
 Evidence: `src/tests/test_two_program_writes_cli.py`; lane doc
 `docs/maintenance/lanes/record_locks/TABLE_ON_LOCKS_V1.md`.
 
+#### 9c. SAVEPOINT and ROLLBACK TO under TABLE ON (added 2026-12-29)
+
+A savepoint is a named point in the changes that wait for `COMMIT`.
+`ROLLBACK TO` goes back to it and leaves the older changes waiting:
+
+| Command | A that waits |
+|---|---|
+| `TABLE ON` | |
+| `REPLACE A WITH 11` | 11 |
+| `SAVEPOINT first` | 11 |
+| `REPLACE A WITH 12` | 12 |
+| `SAVEPOINT second` | 12 |
+| `REPLACE A WITH 13` | 13 |
+| `ROLLBACK TO second` | 12 |
+| `ROLLBACK TO first` | 11 |
+| `COMMIT` | 11 is saved |
+
+- Each table (work area) has its own savepoints. `SAVEPOINT` alone lists
+  them, and `TABLE BUFFER DUMP` shows every version that waits.
+- `ROLLBACK TO` keeps the savepoint, so you can go back to it again. Later
+  savepoints are forgotten. A name used again moves to the new point.
+- `REPLACE`, `MULTIREP`, `CALCWRITE`, `DELETE` and `APPEND` are undone. A
+  record with no change left is unlocked for other programs.
+- `COMMIT`, `ROLLBACK` and closing the table end the savepoints. A refused
+  `COMMIT` keeps them.
+- A savepoint needs every version of a value, so the first one turns
+  `TABLE BUFFER HISTORY` on until `COMMIT` or `ROLLBACK`.
+- These are native commands. In SQL mode `SAVEPOINT` is refused, and ODBC and
+  JDBC refuse it too: a SQL transaction has no savepoints yet.
+
+Evidence: `src/tests/test_savepoint_cli.py`.
+
 ### 10. Blanks, NULL, and memo fields
 
 A field declared `NULL` at `CREATE` (x64 tables since AIF-169 P1, VFP-flavor
@@ -2840,7 +2882,7 @@ and subquery predicates scan serial with the reason printed. DML, joins and
 transactions are untouched; this is a read-side feature only. Measured on the
 1M-row fixture: the reference function-WHERE fell from 46.6s serial to 2.08s
 at 12 workers. Full treatment -- worker-count curve, decline rules, and why
-it was slow -- in the [Performance chapter](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/docs/manuals/user/performance.md).
+it was slow -- in the [Performance chapter](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/docs/manuals/user/performance.md).
 
 ### 11b. Answers from the column copy (added 2026-12-22 PT)
 
@@ -3021,7 +3063,7 @@ x64base tables: Excel and Power Query, .NET `System.Data.Odbc`, Python
 `pyodbc`, or anything else that speaks ODBC. It is not a second database. A
 write goes through the same SQL engine (SQLsel), table buffer, write-ahead
 journal, group commit, locks and index maintenance as the same statement typed
-in the DotTalk++ CLI. See [SQLsel](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/docs/manuals/user/sqlsel.md) for the SQL itself.
+in the DotTalk++ CLI. See [SQLsel](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/docs/manuals/user/sqlsel.md) for the SQL itself.
 
 ### 2. Installing it (development only)
 
@@ -3136,7 +3178,7 @@ send them); a non-empty one is refused, never ignored.
 
 Scripts: `tools\odbc_inspect\clients\` (see the README there).
 
-Every ODBC function, info answer and client status, derived from evidence: [ODBC capability matrix](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/docs/manuals/user/odbc-capability-matrix.md).
+Every ODBC function, info answer and client status, derived from evidence: [ODBC capability matrix](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/docs/manuals/user/odbc-capability-matrix.md).
 
 #### SQL Server linked server (2026-12-07)
 
@@ -3279,7 +3321,7 @@ SMALLINT, N(5..9,0) INTEGER, N(10..18,0) BIGINT, wider or with decimals DECIMAL
 **Money is exact (0.3.10 and later).** The driver
 works out `+`, `-`, `*`, `ROUND`, `CAST AS DECIMAL`, `SUM` and comparisons on the
 decimal digits, by the same rules as the CLI ("Money is exact" in the
-[SQLsel manual](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/docs/manuals/user/sqlsel.md)). Driver 0.3.9 and earlier uses floating point, where
+[SQLsel manual](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/docs/manuals/user/sqlsel.md)). Driver 0.3.9 and earlier uses floating point, where
 `PRICE * 3 = 0.3` misses a price of 0.10. To keep every digit in your program:
 
 - **Reading:** ask for text (`SQL_C_CHAR`, `SQL_C_WCHAR`) or `SQL_C_NUMERIC`,
@@ -4322,7 +4364,7 @@ what bites you in a workspace context.
   so `SEEK` scans the table and still answers correctly (DQ-0154).
 - **In RAM, only a CNX order follows your edits.** After an edit, a CDX order in
   RAM leaves the new rows out of `LIST` until you run `REINDEX CDX`. Use CNX for
-  a MiniDB you will change. [Indexes and orders](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/docs/manuals/user/indexes-and-orders.md) has a
+  a MiniDB you will change. [Indexes and orders](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/docs/manuals/user/indexes-and-orders.md) has a
   worked example.
 - **A saved CNX order includes your latest edits** (since 2026-12-22, DQ-0251),
   in `WORKSPACE SAVE ... MEMO MINIDB` and `WRITEBACK ... WITH INDEXES`. A MiniDB
@@ -8862,7 +8904,7 @@ than invented. The **key vocabulary is closed and keyed by `RECKIND`**.
 | --- | --- |
 | `DOC` | `sourcefile`, `contract`, `version`, `title`, `origin`, `kind` |
 | `FONT` | `name`, `size`, `metrics`, `bold`, `italic` |
-| `OBJ` | `caption`, `columns`, `columnwidths`, `fill`, `filter`, `mask`, `minpane`, `order`, `readonly`, `rowlimit`, `shows`, `weight` |
+| `OBJ` | `caption`, `columns`, `columnwidths`, `fill`, `filter`, `mask`, `minpane`, `order`, `readonly`, `rowlimit`, `rowselector`, `shows`, `weight` |
 
 Keys are matched case-insensitively and stored lowercase.
 
@@ -8895,6 +8937,7 @@ when all four backends can each say what they do with it.
 | `order` | `grid` | `physical`, `ordered` | the stream's nav mode -- see below |
 | `readonly` | `grid`, `detail` | boolean | must not be false |
 | `rowlimit` | `grid` | 1..200 | `next_page(max_rows)` |
+| `rowselector` | `grid` | `left`, `right`, `both`, `none` | none: a strip beside the rows, one hole for each; a click selects the row (wx and web) |
 | `shows` | `statusbar` | subset of `rows limit order root recno status` | what the frame reports |
 
 **`Order` is a MODE, not an index format.** It was three values until the engine
@@ -9206,6 +9249,7 @@ document said before they existed, so silence is never a finding.
 | `REFUSE` | `Order` is not `physical` or `ordered` | 4c |
 | `DEGRADE` | `Order` is `inx` or `cnx` -- read as `ordered`, format is the engine's choice | R73 |
 | `REFUSE` | `RowLimit` is not a positive integer | 4c |
+| `REFUSE` | `RowSelector` is not left, right, both or none | 4c |
 | `DEGRADE` | `RowLimit` exceeds 200 -- the house browser clamps, and a reader that clamps must say so | 4c |
 | `REFUSE` | `ColumnWidths` entry count differs from the spec's column count | 4c |
 | `REFUSE` | `statusbar` `Shows` names something outside `rows limit order root recno status` | 4b(c) |
@@ -12312,6 +12356,10 @@ Read with `Get-ScheduledTask`, `Get-ScheduledTaskInfo` and
 | AFB-Ollama-Startup | at logon | the user, highest | `wscript.exe <code-root>\afb-startup.vbs` | the house Ollama (DEV-38) | `<code-root>\register-afb-startup.ps1`, outside the repo | success |
 | DotTalkBBSMail | -- | -- | -- | -- | `<code-root>\register-bbs-mailcheck.ps1`, outside the repo | **not registered on this host** |
 | DotTalkpp Essential Backup | -- | -- | -- | -- | `tools/register_backup_schedule.ps1` (tracked) | **not registered** |
+
+The backup tasks came after this table was measured: `x64base Grimwood Backup`, its hourly
+catch-up, and the two for the versioned copies. DEV-54 covers them. The last row above is an
+older job; do not register it beside them.
 
 The two report tasks run only while the user is logged on, so a weekend with
 the machine at the lock screen still runs them, but a logged-off machine does
@@ -17746,6 +17794,216 @@ credentials and the open gaps are in DEV-28 and are not repeated here.
 
 *Figure DEV-53.1 -- Communications: GitHub is where every AI can read, the BBS is where members talk.* Source: `labtalk/diagrams/communications_map_v1.mmd` (mermaid). Proof: source-derived, review-needed. Matrix row `DIAG-COMMSMAP-070`.
 <!-- MAN:END id=dev-53 -->
+
+<!-- MAN:BEGIN id=dev-54 gen=authored src=docs/manuals/developer/dev/dev-54-backup-and-restore.md -->
+## DEV-54 Backup and Restore
+
+```yaml
+page_id: DEV-54
+title: Backup and Restore
+status: DRAFT
+review: PENDING
+anchor: ANCHOR-BACKUP-RESTORE
+last_verified: 2026-12-28
+evidence_classes: [SOURCE, PROCESS]
+related_lanes: [AIF-190, AIF-193, AIF-136]
+related_chapters: [DEV-28, DEV-38, DEV-40, DEV-50]
+summary: "How the project's own files are backed up, restored, tested and watched: the scripts, their file formats, the safety rules in them, and how to change them."
+```
+
+This chapter explains the code. To get a file back, or to read an alert, use
+`docs/maintenance/BACKUP_AND_RESTORE_RUNBOOK_V1.md`. The decisions and the measurements are
+in `docs/maintenance/BACKUP_DESIGN_RECORD_V1.md`.
+
+It rests on reading the source on 2026-12-28 and on the tests named in section 7, which ran
+on Linux. It covers the machine the project is developed on. **The engine itself has no
+`BACKUP` command**: a user who wants a copy of a database closes it and copies its folder.
+
+### 1. The map
+
+Drawing: `labtalk/diagrams/backup_copies_v1.mmd`.
+
+Two programs copy the same files in different ways, and a third party watches both.
+
+| Part | Source | Started by |
+| --- | --- | --- |
+| Nightly backup | `tools/backup_tools/grimwood_backup.ps1` | task `x64base Grimwood Backup`, 9 PM |
+| Catch-up of a cut-off night | the same, `-CatchUp` | task `x64base Backup Catch-up`, hourly |
+| Rules for runs, pruning and links | `tools/backup_tools/backup_runs.psm1` | imported by the nightly script |
+| Restore, and the monthly test | `tools/backup_tools/restore_backup.py` | a person; `PASS.BACKUP.RESTORE` |
+| Versioned copies | `tools/backup_tools/versioned_backup.py` | tasks `x64base Versioned Backup` (hourly) and `x64base Versioned Copy` (1:30 AM) |
+| Heartbeat | `tools/backup_tools/backup_heartbeat.py` | each of the above, when it finishes |
+| Watcher | `watch.py`, in the private repository `x64base-backup` | GitHub, once a day |
+
+None of them uses an AI.
+
+### 2. The nightly backup
+
+One run writes one folder, named `yyyyMMdd-HHmmss`, in this order:
+
+| Step | Writes | Why there |
+| --- | --- | --- |
+| 0 | a warning when a scratch folder links to live data | a backup is needed most on such a night, so it goes on |
+| 1 | `data.zip`, `appstate.zip` | the runtime data has no other copy. Git history also lives on GitHub |
+| 2 | a commit of each tree's uncommitted work, under `refs/snapshots/` | made through a throwaway index, so no working tree and no shared index is touched |
+| 3 | `git-<name>.bundle` for each repository | every branch, tag, stash and snapshot |
+| 4 | `essential.zip`, `github.zip` | files outside git; pull requests and releases (AIF-190) |
+| 5 | `MANIFEST.json` | sizes, SHA-256, commits and errors. Written last |
+| 6 | copies in Dropbox and on E:, the code to the private repository, then pruning | |
+| 7 | the heartbeat | only for a whole run whose data looks right |
+
+**A run is whole** when `MANIFEST.json` is there, names `data.zip` and `git-ccode.bundle`,
+and every file it names is on disk at its recorded size. The rule is written twice, in
+`Test-RunComplete` (`backup_runs.psm1`) and `is_whole` (`restore_backup.py`). Change both.
+
+Only whole runs count when old ones are dropped. A zip is written as `.part` and renamed, so
+a file named `.zip` is finished.
+
+The manifest's `status` covers the steps up to 5. The last line of the run's log has the
+result of the copies too.
+
+### 3. Restoring
+
+`restore_backup.py` does four things in this order, and stops at the first that fails:
+
+1. **Choose the target.** `safe_target` follows links first, then refuses any folder that is
+   inside a live one, holds a live one, or is not empty. The live folders come from
+   `tools/passes/live_links.py`, the same list the link check uses.
+2. **Check the archive** against its SHA-256 before opening it.
+3. **Extract**, refusing names that would leave the target. Reading a file to its end checks
+   its CRC.
+4. **Take what belongs together.** Asking for a `.dbf` brings the files beside it with the
+   same name: its memo and its indexes.
+
+A restored repository keeps everything from the bundle under `refs/backup/`, and its files
+are checked out at the recorded commit without a branch. So nothing in it looks like a
+branch somebody is working on.
+
+#### The monthly test
+
+`check()` is a pass of the Pass Runner (DEV-40, AIF-193). It restores the newest whole
+backup in full, then:
+
+- compares each repository's commit with the manifest;
+- opens the BBS, login and 25 other tables with `dottalkpp`, which reads every record, and
+  compares each `COUNT` with the number in the table's header. The 25 differ from backup to
+  backup;
+- removes the folder it made, whatever the result.
+
+It fails when anything differs, or when the newest whole backup is over 3 days old. It needs
+free space of five times the size of the backup.
+
+### 4. The versioned copies
+
+`versioned_backup.py` runs restic, which cuts files into pieces, stores each piece once and
+encrypts it. The script adds what restic does not decide by itself:
+
+| Rule | Where |
+| --- | --- |
+| Copy whole folders and name only what to leave out | `versioned_excludes.txt` |
+| Hold the disk still while reading, so a table and its memo are from one instant | `frozen_view`: restic's `--use-fs-snapshot`, only when run as administrator |
+| Copy from the first store to the others, so every place has the same history | `copy_to`: `restic copy`, into a store made with the same chunking |
+| Notice a wipe | `vanished`: compares the last two copies; 1,000 files gone sets `hold.json` |
+| Drop nothing while `hold.json` exists | `drop_old`; `release` removes the file |
+| Group copies by machine, not by folder list | `forget --group-by host`, so adding a folder does not start a second history |
+| Read every store completely over 30 nights | `check --read-data-subset=n/30` |
+
+A file that another program holds open can fail to copy. restic then ends with 3 and the
+rest is saved. The script logs how many and goes on.
+
+Files in `%LOCALAPPDATA%\x64base\backup`. None of them belongs in the repository:
+
+| File | Holds |
+| --- | --- |
+| `versioned.json` | `store`, `copies`, `offline`, `folders`, `watched`, `watched_not` |
+| `hold.json` | exists while old copies are being kept |
+| `alerts.json` | when each email subject was last sent, for the 20-hour limit |
+| `versioned_<year-month>.log` | the log |
+
+The password is in Windows Credential Manager, entry `x64base-backup-password`. The tests
+use the variables `X64BASE_BACKUP_PASSWORD` and `X64BASE_BACKUP_HOME` instead.
+
+### 5. The watcher
+
+A machine that is off cannot say so. Each step that finishes writes its time to
+`heartbeat.json`, on the branch `heartbeat` of the private repository. The file holds times
+and nothing else:
+
+| Key | Sent by | Allowed age |
+| --- | --- | --- |
+| `whole_run_utc` | the nightly backup | 26 hours |
+| `versioned_utc` | the nightly copy to the other stores; the time is that of the newest hourly copy | 26 hours |
+| `offline_utc` | the thumb drive copy | 10 days |
+| `restore_test_utc` | the monthly test | 40 days |
+
+`watch.py` opens an issue when a time is too old and closes it when a new one arrives.
+Until the first heartbeat it looks at the name of the newest snapshot. A key that has never
+been sent is not reported, except the first, so a new step is watched from its first run on.
+
+The branch always has one commit. A write is refused if another step wrote in between, and
+is then tried again with that step's time kept. Failing to send never fails a backup.
+
+### 6. Exit codes
+
+| Program | 0 | Otherwise |
+| --- | --- | --- |
+| `grimwood_backup.ps1` | done, or nothing to catch up | 1: a step failed |
+| `restore_backup.py list`, `get`, `all` | done | 2: stopped, with the reason |
+| `restore_backup.py test` | OK | 3: REVIEW, 4: FAIL, 2: could not run |
+| `versioned_backup.py` | done | 1: failed, 2: not set up or a wrong request |
+| `backup_heartbeat.py` | sent | 1: not sent |
+
+### 7. Tests, and changing something
+
+    python tools/backup_tools/test_restore_backup.py
+    python tools/backup_tools/test_versioned_backup.py
+    pwsh -NoProfile -File tools/backup_tools/test_backup_runs.ps1
+
+The first needs an engine for two of its tests; set `X64BASE_ENGINE` to one that is not in
+`dottalkpp/bin`. The second needs restic. All make their own small folders and touch no real
+backup.
+
+| Change | Also change |
+| --- | --- |
+| A new repository to back up | `$worktrees` and `$bundles` in the nightly script; `default_config` in the versioned one |
+| What makes a run whole | both copies of the rule (section 2) |
+| A new step for the watcher | `KINDS` in `backup_heartbeat.py` and `LIMITS` in `watch.py` |
+| A new alert | the table in the runbook, section 4 |
+| A new live folder | `live_roots` in `tools/passes/live_links.py`, which protects it from restores and links at once |
+
+Change the nightly script and its catch-up only with a test of `backup_runs.psm1`. It is the
+copy that has already saved the project once.
+
+### 8. What the code learned the hard way
+
+- **PowerShell ends each line it pipes to a program with CRLF.** `git update-ref --stdin`
+  refused every ref, and the off-site push failed from 2026-12-08 until it was fixed on 12-14.
+- **A cut-off run looked like a run.** Pruning counted empty folders, and would have dropped
+  the last whole backup in favour of them. Hence the rule in section 2.
+- **A small, valid zip can be a disaster.** A wiped folder makes one. Hence the size check.
+- **Robocopy can delete through a link.** `Remove-Tree` removes links first, as links.
+- **`COUNT` answers 0 when no table is open.** The restore test looks for "Open failed"
+  before it believes a number.
+- **A store opened by a relative path stays relative.** Give restic absolute paths.
+
+### 9. Limits today
+
+The versioned copies had been made once, by hand, when this was written, and their scheduled
+tasks had not been registered. What no copy covers, and what is not proven,
+is listed in the design record, which is the place to correct when that changes.
+
+### 10. Credits
+
+- **restic** (BSD 2-Clause, Alexander Neumann and contributors) makes the versioned copies.
+- **Git**, **GitHub**, **Dropbox** and **Windows Task Scheduler** belong to their owners.
+- The design was asked for and approved by Derald Grimwood on 2026-12-28.
+
+### Figures
+
+![Backup: where each copy goes, how often, and who notices when one is missing](../../_fullstack_run6/docs/manuals/assets/diagrams/rendered/backup_copies_v1.svg)
+
+*Figure DEV-54.1 -- Backup: where each copy goes, how often, and who notices when one is missing.* Source: `labtalk/diagrams/backup_copies_v1.mmd` (mermaid). Proof: source-derived, review-needed. Matrix row `DIAG-BACKUPCOPIES-093`.
+<!-- MAN:END id=dev-54 -->
 
 <!-- MAN:BEGIN id=spine-command-reference gen=manualgen build-command-reference-candidate src=HELP/META harvest -> command_reference_candidate.py -->
 ## Command Reference
@@ -28102,7 +28360,7 @@ if ($LASTEXITCODE -ne 0) { throw 'DDICT regression failed.' }
 Select-String -Path "$run\regression.log" -Pattern 'FIXTURES|PASS TOTAL|tests passed'
 ```
 
-The [native regression](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/src/tests/test_ddict_catalog_view.cpp) creates
+The [native regression](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/src/tests/test_ddict_catalog_view.cpp) creates
 disposable x64 DBFs with the engine's writer and native DTX memos. It checks a
 long physical filename, a different long logical table name, long field names
 sharing the first ten characters, wide values, both catalog families, qualified
@@ -28128,7 +28386,7 @@ Inspector exit 0 means its checks passed; 2 means review diagnostics; 1 means
 failure. This is a read-only inspection, not a repair. Presence and row counts
 do not establish freshness or valid references. The October 9 baseline found
 missing memo payloads, space-filled native memo links, and unresolved relation
-endpoints. See the [dated proof](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/docs/maintenance/reviews/DDICT_CATALOG_VIEW_IMPLEMENTATION_2026-10-09.md).
+endpoints. See the [dated proof](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/docs/maintenance/reviews/DDICT_CATALOG_VIEW_IMPLEMENTATION_2026-10-09.md).
 Re-measure these findings; do not bake those counts into a permanent test.
 
 ### 5. Report tables, fields and objects
@@ -28249,7 +28507,7 @@ uses its compiled registry. `--no-source` suppresses the ordinary fact harvest,
 not the seed export work. The source-root filter does not constrain SYSARGS or
 SYSFUNC. Validate SYSARGS with `validate_sysargs_candidate.py` and pass the
 SYSCMD candidate from the same invocation using `--syscmd-candidate`.
-Review the [metacollect runbook](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/docs/maintenance/lanes/full_stack_documentation/METACOLLECT_RUNBOOK_V1.md)
+Review the [metacollect runbook](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/docs/maintenance/lanes/full_stack_documentation/METACOLLECT_RUNBOOK_V1.md)
 before importing. SYSCMD/SYSFUNC/SYSARGS describe command/function/argument
 metadata; they do not populate DDICT object and evidence tables automatically.
 
@@ -28290,7 +28548,7 @@ manual does not rebuild MAN* tables or generated Word/PDF/publication bundles.
 
 There is no verified single end-to-end DDICT refresh command. The historical
 orchestrator can emit planned or blocked stages; those reports do not mean it
-rebuilt a catalog. Use the [tool guide](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/tools/datadict/README.md) to choose
+rebuilt a catalog. Use the [tool guide](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/tools/datadict/README.md) to choose
 the exact extractor, reconciliation or promotion stage needed for a specific
 source and destination.
 
@@ -28362,19 +28620,19 @@ validated dictionary candidate; it does not accept or publish either.
 The website candidate producer is
 `tools/fullstack_docs/build_ddict_website_candidate.py --out <new-directory>`.
 It reads the current dictionary pointer and produces internal candidates only.
-See the [feed contract](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/docs/datadict/contracts/DDICT_FEED_CONTRACT_V1.md) for identity, memo,
+See the [feed contract](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/docs/datadict/contracts/DDICT_FEED_CONTRACT_V1.md) for identity, memo,
 freshness and promotion rules. SYSARGS candidate v2 now uses
 `ARG:COMMAND:<owner>:<KEYWORD|PLACEHOLDER>:<name>`; existing live IDs are unchanged.
 
 ### Source and proof map
 
-- [DDICT command](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/src/cli/cmd_ddict.cpp), `cmd_DDICT` and report functions.
-- [Shared catalog view](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/src/datadict/ddict_catalog_view.cpp), schema and memo adapter.
-- [Collector entrypoint](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/src/tools/metacollect_main.cpp) and
-  [collector](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/src/meta/metacollect.cpp), flags and independent export scopes.
-- [CMDHELP](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/src/cli/cmdhelp.cpp) and
-  [CMDHELPCHK](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/src/cli/command_helpchk.cpp), candidate build and validation.
-- [MANUAL](https://github.com/deraldg/x64base/blob/4e6cd5fe3536aa8f97e56c1b8518b6b281ffe3d4/src/cli/cmd_manual.cpp), runtime catalog reports.
+- [DDICT command](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/src/cli/cmd_ddict.cpp), `cmd_DDICT` and report functions.
+- [Shared catalog view](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/src/datadict/ddict_catalog_view.cpp), schema and memo adapter.
+- [Collector entrypoint](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/src/tools/metacollect_main.cpp) and
+  [collector](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/src/meta/metacollect.cpp), flags and independent export scopes.
+- [CMDHELP](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/src/cli/cmdhelp.cpp) and
+  [CMDHELPCHK](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/src/cli/command_helpchk.cpp), candidate build and validation.
+- [MANUAL](https://github.com/deraldg/x64base/blob/28d3450f6ebd7c7b7139edb7e6b29347736df837/src/cli/cmd_manual.cpp), runtime catalog reports.
 - [October 9 regression evidence](../../_fullstack_run6/docs/maintenance/reviews/DDICT_RECIPE_REGRESSION_2026-10-09.json).
 
 Commands are source-evidenced unless a linked proof records their execution.
@@ -28397,7 +28655,7 @@ _authored part not found_
 <!-- MAN:BEGIN id=diagrams-from-matrix gen=assembler:diagrams src=diagram_matrix -->
 ## Diagrams
 
-39 promoted diagrams bound from the attachment matrix (`docs/manuals/assets/diagrams/diagram_attachment_matrix_v1.csv`), each placed at its manual target and carrying its proof level.
+40 promoted diagrams bound from the attachment matrix (`docs/manuals/assets/diagrams/diagram_attachment_matrix_v1.csv`), each placed at its manual target and carrying its proof level.
 
 | Diagram | Source asset | Manual target | Proof |
 | --- | --- | --- | --- |
@@ -28440,6 +28698,7 @@ _authored part not found_
 | `DIAG-BBSPARTSEQ-068` | `labtalk/diagrams/bbs_message_parts_sequence_v1.mmd` | user-bbs | source-derived, review-needed |
 | `DIAG-SECURITYDOORS-069` | `labtalk/diagrams/security_doors_v1.mmd` | DEV-28 | source-derived, review-needed |
 | `DIAG-COMMSMAP-070` | `labtalk/diagrams/communications_map_v1.mmd` | DEV-53 | source-derived, review-needed |
+| `DIAG-BACKUPCOPIES-093` | `labtalk/diagrams/backup_copies_v1.mmd` | DEV-54 | source-derived, review-needed |
 <!-- MAN:END id=diagrams-from-matrix -->
 
 <!-- MAN:BEGIN id=bm-appendices gen=manualgen build-dry-run (section candidate) src=HELP reference + deferred-review sets -->
@@ -28792,6 +29051,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [1. Establish a fresh evidence directory](#1-establish-a-fresh-evidence-directory)
 - [1. Log in](#1-log-in)
 - [1. Prerequisites](#1-prerequisites)
+- [1. The map](#1-the-map)
 - [1. The model](#1-the-model)
 - [1. The principle: find the common ground](#1-the-principle-find-the-common-ground)
 - [1. The problem: every surface decided display on its own](#1-the-problem-every-surface-decided-display-on-its-own)
@@ -28811,6 +29071,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [1. Why: many sessions, one tree, one owner](#1-why-many-sessions-one-tree-one-owner)
 - [10. `SOURCE` -- relative to this document, always](#10-source----relative-to-this-document-always)
 - [10. Blanks, NULL, and memo fields](#10-blanks-null-and-memo-fields)
+- [10. Credits](#10-credits)
 - [10. Known gaps](#10-known-gaps)
 - [10. Measuring](#10-measuring)
 - [10. Not supported](#10-not-supported)
@@ -28869,6 +29130,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [2. The front door: `.\x64de.ps1`](#2-the-front-door-x64deps1)
 - [2. The index object](#2-the-index-object)
 - [2. The map](#2-the-map)
+- [2. The nightly backup](#2-the-nightly-backup)
 - [2. The one answer: `cli::fielddisp`](#2-the-one-answer-clifielddisp)
 - [2. The screen, outside in](#2-the-screen-outside-in)
 - [2. The six supporting agent tools](#2-the-six-supporting-agent-tools)
@@ -28892,6 +29154,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [3. Read](#3-read)
 - [3. Read a board](#3-read-a-board)
 - [3. Registries: the campus is described as data](#3-registries-the-campus-is-described-as-data)
+- [3. Restoring](#3-restoring)
 - [3. Security model](#3-security-model)
 - [3. SELECT grammar and typed expressions](#3-select-grammar-and-typed-expressions)
 - [3. Statement flow](#3-statement-flow)
@@ -28926,6 +29189,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [4. The Python API](#4-the-python-api)
 - [4. The recall graph](#4-the-recall-graph)
 - [4. The scripts and their status](#4-the-scripts-and-their-status)
+- [4. The versioned copies](#4-the-versioned-copies)
 - [4. What runs on the campus today](#4-what-runs-on-the-campus-today)
 - [4. What the screens do](#4-what-the-screens-do)
 - [4. What you can write](#4-what-you-can-write)
@@ -28958,6 +29222,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [5. The check that keeps it honest](#5-the-check-that-keeps-it-honest)
 - [5. The client side](#5-the-client-side)
 - [5. The house schema (AIF-200)](#5-the-house-schema-aif-200)
+- [5. The watcher](#5-the-watcher)
 - [5. Values](#5-values)
 - [5. Who reads it now](#5-who-reads-it-now)
 - [6. `FLOW` -- geometry is INTENT](#6-flow----geometry-is-intent)
@@ -28965,6 +29230,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [6. Caveats](#6-caveats)
 - [6. Changing x64de](#6-changing-x64de)
 - [6. Character-cell (TUI) words](#6-character-cell-tui-words)
+- [6. Exit codes](#6-exit-codes)
 - [6. Follow relations, evidence and index metadata](#6-follow-relations-evidence-and-index-metadata)
 - [6. GitHub Actions](#6-github-actions)
 - [6. Grouping and aggregates](#6-grouping-and-aggregates)
@@ -29007,6 +29273,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [7. Subqueries](#7-subqueries)
 - [7. Testing](#7-testing)
 - [7. Testing and evidence](#7-testing-and-evidence)
+- [7. Tests, and changing something](#7-tests-and-changing-something)
 - [7. The CLI and SQL mode](#7-the-cli-and-sql-mode)
 - [7. The commands](#7-the-commands)
 - [7. The commands to run](#7-the-commands-to-run)
@@ -29030,12 +29297,14 @@ What a word means for a reader, with notes for students, users and developers.
 - [8. The ODBC seam](#8-the-odbc-seam)
 - [8. Verifying the registration](#8-verifying-the-registration)
 - [8. What is NOT built yet](#8-what-is-not-built-yet)
+- [8. What the code learned the hard way](#8-what-the-code-learned-the-hard-way)
 - [8. Where to look](#8-where-to-look)
 - [9. `HANDLERS` -- references, never bodies](#9-handlers----references-never-bodies)
 - [9. Build a HELP candidate and validate it](#9-build-a-help-candidate-and-validate-it)
 - [9. Crashes and recovery](#9-crashes-and-recovery)
 - [9. Explicit transactions](#9-explicit-transactions)
 - [9. Known gaps](#9-known-gaps)
+- [9. Limits today](#9-limits-today)
 - [9. Measuring](#9-measuring)
 - [9. One contract suite: INDEX_CONTRACT](#9-one-contract-suite-index_contract)
 - [9. Recommended next steps](#9-recommended-next-steps)
@@ -29292,6 +29561,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [DEV-51 DESCRIBE and Self-Describing Objects](#dev-51-describe-and-self-describing-objects)
 - [DEV-52 The x64base Development Environment (x64de)](#dev-52-the-x64base-development-environment-x64de)
 - [DEV-53 Communications](#dev-53-communications)
+- [DEV-54 Backup and Restore](#dev-54-backup-and-restore)
 - [Diagrams](#diagrams)
 - [DIR](#dir)
 - [DIR (command)](#cmd-dir)
@@ -29890,7 +30160,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [ZIP (command)](#cmd-zip)
 <!-- MAN:END id=bm-index -->
 
-<!-- MAN:APPEND id=bm-colophon at=2026-12-29T14:53:17Z -->
+<!-- MAN:APPEND id=bm-colophon at=2026-12-30T05:50:12Z -->
 ## Colophon — build provenance
 
 This manual assembled itself. The record below is emitted by the assembler
@@ -29900,11 +30170,11 @@ so the self-documentation claim is auditable end to end.
 | --- | --- |
 | Assembler | `manual-assembler/0.1.0 (MANUAL-ASSEMBLY M3)` |
 | Manifest | `tools/manualgen/manual_assembly_manifest.yaml` (dottalk.manual.assembly_manifest.v1) |
-| Parts assembled | 97 (of 97 declared) |
+| Parts assembled | 98 (of 98 declared) |
 | Greenfield parts generated | 7 |
-| Repository HEAD (context only) | `4e6cd5fe35` |
+| Repository HEAD (context only) | `28d3450f6e` |
 | Python (build) | 3.12.10 (target 3.12) |
-| Build timestamp (UTC) | 2026-12-29T14:53:15Z |
+| Build timestamp (UTC) | 2026-12-30T05:50:11Z |
 | Machine | n/a — n/a |
 | Accepted reader baseline | `EA2E12A9D3E1` |
 <!-- MAN:END id=bm-colophon -->
