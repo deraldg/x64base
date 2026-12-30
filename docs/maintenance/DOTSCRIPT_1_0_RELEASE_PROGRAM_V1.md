@@ -652,3 +652,29 @@ and 9 were appended so that 1-7 keep the numbers used in review.
 | 2026-12-29 | v1.14 | Owner ruling 2026-12-29, about 4:35 PM PT: "1.0" for E15 (report an unclosed block, from the LabTalk review #1886). The owner then required backward compatibility and answered "good" to a warning that names the open line and keeps today's behavior, with a hard error only under STOP_ON_ERROR. E15 covers IF, SCAN, LOOP, WHILE and UNTIL. Built in source on `grok/aif-219-e15-unclosed-block` under AIF-219 with spec DOTSCRIPT_UNCLOSED_BLOCKS and `docs/maintenance/DOTSCRIPT_ERROR_HANDLING_SPEC_V1.md`, waiting for the maintainer's run. E4b stays planned v2. |
 | 2026-12-29 | v1.15 | AIF-218 M4 lift the nesting ceilings (E7), built in source on `grok/aif-218-m4-lift-nesting` (stacked on M3): script depth under `kDotScriptMaxScriptDepth`, nested SCAN, LOOP, WHILE and UNTIL, loops inside function bodies, spec DOTSCRIPT_NEST. Decisions and the open question on the cap value are in sec. 9 and sec. 19 of the functions spec (v0.6). Waits for the maintainer's run. |
 | 2026-12-29 | v1.16 | Owner ruling 2026-12-29, about 4:35 PM PT: user-function calls inside indexed assignment are allowed in 1.0. Built in source on `grok/aif-218-m4-lift-nesting` with spec DOTSCRIPT_ARRAY_CALLS (functions spec sec. 20, arrays spec sec. 9). |
+| 2026-12-30 | v1.17 | AIF-219 M5 error probe (E4a, D5) built in source on `grok/aif-219-m5-error-probe` (branched from M3 `665a85309f`): `ERROR_STATE([part])` and `ERROR_GEN()` over existing `xbase_error_context.hpp`, SYSFUNC reconciled (89 -> 91), unit test `dottalkpp_error_probe_test`, and spec `DOTSCRIPT_ERRPROBE` (28 markers, 2 builtin-protection blocks, STOP_ON_ERROR WARNING abort). TRY/CATCH remains deferred (D5 demonstrated-negation exhibit below). Manual/guide/HELP/site doc updates deferred to M7 per owner instruction. |
+
+## M5 demonstrated-negation exhibit (TRY/CATCH deferred, D5)
+
+Per build plan M5 item 4 and ruling D5, `TRY`/`CATCH` stays deferred unless the
+probe pattern proves insufficient. The M5 probe (`ERROR_STATE([part])` and
+`ERROR_GEN()`, proved by `DOTSCRIPT_ERRPROBE` and `dottalkpp_error_probe_test`)
+covers the enumerated per-operation cases without new control-flow syntax:
+
+1. **Detect any new recorded error without pre-clearing:** capture
+   `VAR g = ERROR_GEN()` before an operation, then branch on
+   `IF ERROR_GEN() > $g`. Works even when a prior error was sticky.
+2. **Clear-attempt-inspect recovery:** `ERROR_CLEAR`, attempt under
+   `STOP_ON_ERROR OFF`, branch on `IF ERROR_STATE() <> "OK"` or
+   `ERROR_GEN() > $g`, inspect `ERROR_STATE("CODE")`,
+   `ERROR_STATE("FACILITY")`, `ERROR_STATE("NUMBER")`,
+   `ERROR_STATE("MESSAGE")`, and complete cleanly.
+3. **Reusable helper inside a FUNCTION:** `EP_TRY_CMD` in
+   `dottalkpp/data/scripts/dotscript_errprobe_regression.dts` wraps the pattern
+   with a `LOCAL $g` and returns a clean or caught verdict.
+4. **Threshold interplay:** `STOP_ON_ERROR WARNING` / `ERROR` still aborts on
+   unhandled recorded errors at or above threshold, while `STOP_ON_ERROR OFF`
+   hands control to the probe.
+5. **E4b boundary preserved:** E4a only exposes existing recorded error state;
+   unrecorded failures (review #1886) stay out of scope for 1.0 (planned v2,
+   E4b) and require no change to `ERROR_STATE` or `ERROR_GEN` when widened later.

@@ -17,6 +17,7 @@
 
 #include "cli/expr/fn_date.hpp"
 #include "cli/expr/fn_numeric.hpp"
+#include "cli/expr/fn_error.hpp"
 #include "cli/expr/fn_string.hpp"
 #include "cli/expr/function_catalog.hpp"
 #include "cli/expr/function_signature.hpp"
@@ -316,6 +317,10 @@ std::vector<SysFuncSeedRow> build_sysfunc_seed_rows() {
                   dottalk::expr::numeric_fn_specs_count(),
                   "Numeric",
                   "src/cli/expr/fn_numeric.cpp");
+    overlay_specs(dottalk::expr::error_fn_specs(),
+                  dottalk::expr::error_fn_specs_count(),
+                  "Misc",
+                  "src/cli/expr/fn_error.cpp");
 
     std::vector<SysFuncSeedRow> rows;
     rows.reserve(by_name.size());

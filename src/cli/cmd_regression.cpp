@@ -403,7 +403,8 @@ enum class RegressionValidator {
     CascadeViewsV1,       // 2026-12-22 Cascade ERP views live against stored rows (DQ-0263 step 3)
     DotscriptFuncV1,       // 2026-12-29 DotScript functions, frames, LOCAL, RETURN (AIF-218 M3)
     DotscriptNestV1, // 2026-12-29 DotScript nested subscripts and blocks (AIF-218 M4)
-    DotscriptArrayCallsV1 // 2026-12-29 user functions in indexed assignment (AIF-218, AIF-038)
+    DotscriptArrayCallsV1, // 2026-12-29 user functions in indexed assignment (AIF-218, AIF-038)
+    DotscriptErrProbeV1   // 2026-12-29 DotScript error probe ERROR_STATE/ERROR_GEN (AIF-219 M5)
 };
 
 struct RegressionSpec {
@@ -2962,6 +2963,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false,
         RegressionValidator::DotscriptArrayCallsV1,
         true    // FUNC_* messages print through cli::cmdout
+    },
+    {
+        "DOTSCRIPT_ERRPROBE",
+        "dotscript_errprobe_regression.dts",
+        "DOTSCRIPT ERROR PROBE ERROR_STATE() AND ERROR_GEN() (AIF-219, pointing at AIF-109; build plan M5, E4a, 2026-12-29 PT). Read-only probe over existing xbase_error_context state (D5): ERROR_STATE([part]) and ERROR_GEN(). DotscriptErrProbeV1 grades 28 markers, 2 builtin-protection blocks, and Phase-2 abort under STOP_ON_ERROR WARNING. Phase 2 intentionally aborts leaving STOP_ON_ERROR on, so explicit-run.",
+        false,
+        false,
+        RegressionValidator::DotscriptErrProbeV1,
+        true    // FUNC_* and STOP_ON_ERROR messages print through cli::cmdout
     }
 };
 
@@ -19952,6 +19962,78 @@ bool validate_dotscript_func(const RegressionSpec& spec, const std::string& tran
     return true;
 }
 
+// DOTSCRIPT_ERRPROBE (2026-12-29 PT, AIF-219, build plan M5, E4a).
+bool validate_dotscript_errprobe(const RegressionSpec& spec, const std::string& transcript)
+{
+    const char* L = "DOTSCRIPT_ERRPROBE";
+    const auto block_has = [&](const std::string& id, std::initializer_list<const char*> wanted) {
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, id + "-BEGIN", id + "-END", lines, error)) {
+            std::cout << L << ": FAIL -- " << id << ": " << error << "\n";
+            return false;
+        }
+        for (const char* text : wanted) {
+            bool seen = false;
+            for (const std::string& line : lines) {
+                if (line.find(text) != std::string::npos) { seen = true; break; }
+            }
+            if (!seen) {
+                std::cout << L << ": FAIL -- " << id << " did not print: " << text << "\n";
+                return false;
+            }
+        }
+        return true;
+    };
+    if (!block_has("EP-T8A", {"ERROR_STATE is a built-in function and cannot be redefined."})) return false;
+    if (!block_has("EP-T8B", {"ERROR_GEN is a built-in function and cannot be redefined."})) return false;
+    if (transcript.find("ERRPROBE-PHASE1-DONE") == std::string::npos) {
+        std::cout << L << ": FAIL -- Phase 1 did not reach ERRPROBE-PHASE1-DONE.\n";
+        return false;
+    }
+    if (transcript.find("stopped (STOP_ON_ERROR WARNING)") == std::string::npos) {
+        std::cout << L << ": FAIL -- Phase 2 did not abort with stopped (STOP_ON_ERROR WARNING).\n";
+        return false;
+    }
+    if (transcript.find("FAIL-AFTER-WARNING-ABORT") != std::string::npos) {
+        std::cout << L << ": FAIL -- Phase 2 continued past STOP_ON_ERROR WARNING abort.\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 28> kMarkers = {{
+        "E_T1_clean_default",
+        "E_T1_clean_severity",
+        "E_T1_clean_ok",
+        "E_T1_clean_code",
+        "E_T1_clean_hresult",
+        "E_T1_clean_facility",
+        "E_T1_clean_number",
+        "E_T1_clean_message",
+        "E_T2_gen_incremented",
+        "E_T2_state_error",
+        "E_T2_state_not_ok",
+        "E_T2_state_code",
+        "E_T2_state_facility",
+        "E_T2_state_number",
+        "E_T2_state_message",
+        "E_T2_unknown_part_readonly",
+        "E_T3_branched_on_probe",
+        "E_T4_cleared_ok",
+        "E_T4_cleared_ok_flag",
+        "E_T4_gen_monotonic",
+        "E_T5_unknown_cmd_gen",
+        "E_T5_unknown_cmd_state",
+        "E_T5_unknown_cmd_facility",
+        "E_T5_unknown_cmd_number",
+        "E_T6_fn_clean",
+        "E_T6_fn_caught",
+        "E_T7_func_err_gen",
+        "E_T7_func_err_state"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "E_T", kMarkers)) return false;
+    std::cout << L << ": PASS -- 28 markers, 2 builtin-protection blocks, and STOP_ON_ERROR WARNING abort.\n";
+    return true;
+}
+
 bool validate_regression_transcript(const RegressionSpec& spec,
                                     const std::string& transcript)
 {
@@ -20197,6 +20279,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_dotscript_array_calls(spec, transcript);
         case RegressionValidator::DotscriptFuncV1:
             return validate_dotscript_func(spec, transcript);
+        case RegressionValidator::DotscriptErrProbeV1:
+            return validate_dotscript_errprobe(spec, transcript);
         case RegressionValidator::CascadeViewsV1:
             return validate_cascade_views(transcript);
         case RegressionValidator::WorkspaceViewsSaveV1:
