@@ -4,6 +4,7 @@ import Link from "@/components/StaticLink";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { SiteSidebar } from "@/components/SiteSidebar";
 import { Diagram } from "@/components/Diagram";
+import { Enlarge } from "@/components/Enlarge";
 import { door, doors } from "@/lib/site-map";
 
 // SANDBOX. One page per door, built from config/site-map.json: its shelves and
@@ -28,25 +29,40 @@ export default async function DoorPage({ params }: { params: Promise<{ door: str
       <SiteSidebar doors={doors()} />
       <div className="min-w-0 flex-1">
         <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: d.label, href: d.href }]} />
-        <h1 className="text-3xl font-semibold tracking-tight">{d.label}</h1>
-        <p className="mt-2 text-muted">{d.blurb}</p>
-        {d.mission ? (
-          <p className="mt-3 border-l-2 border-brand pl-3 text-sm italic text-fg">
-            In the site&apos;s own words: {d.mission}
-          </p>
-        ) : null}
-        {d.picture ? (
+        {/* Owner, 2026-12-29: a picture filling the column was "way too in your
+            face". An illustration now sits modestly beside the title and opens
+            large on a click ("modest but readable if possible, and expandable"). */}
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-3xl font-semibold tracking-tight">{d.label}</h1>
+            <p className="mt-2 text-muted">{d.blurb}</p>
+            {d.mission ? (
+              <p className="mt-3 border-l-2 border-brand pl-3 text-sm italic text-fg">
+                In the site&apos;s own words: {d.mission}
+              </p>
+            ) : null}
+          </div>
+          {d.picture && d.picture.kind === "illustration" ? (
+            <Enlarge
+              src={d.picture.src}
+              alt={d.picture.alt}
+              className="w-full shrink-0 overflow-hidden rounded-xl border border-border bg-card sm:w-64"
+            />
+          ) : null}
+        </div>
+        {d.picture && d.picture.kind !== "illustration" ? (
           <div className="mt-5">
             {d.picture.kind === "diagram" ? (
               <Diagram src={d.picture.src} alt={d.picture.alt} fit />
             ) : (
-              // An illustration fills the column edge to edge; a screenshot is shown
-              // whole, uncropped. No white frame: that is for diagrams, whose lines
-              // need a white ground in the dark theme.
-              <a href={d.picture.src} className="block overflow-hidden rounded-2xl border border-border bg-card">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={d.picture.src} alt={d.picture.alt} loading="lazy" className={d.picture.kind === "illustration" ? "block h-auto w-full" : "mx-auto block max-h-96 w-auto max-w-full"} />
-              </a>
+              // A screenshot is shown whole, uncropped, at a modest height, and
+              // opens large on a click. No white frame: that is for diagrams.
+              <Enlarge
+                src={d.picture.src}
+                alt={d.picture.alt}
+                className="mx-auto block w-fit overflow-hidden rounded-2xl border border-border bg-card"
+                imgClassName="block max-h-72 w-auto max-w-full"
+              />
             )}
           </div>
         ) : null}
