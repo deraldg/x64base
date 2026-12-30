@@ -30,6 +30,7 @@
 // notes:
 //   SQLERASE USAGE prints usage before open-table checks.
 //   WHERE is required to reduce accidental destructive operations.
+//   A field in WHERE that the table does not have is refused before any row changes.
 //   SQLERASE mutates table data by marking matching records deleted.
 //
 // risk:
@@ -174,6 +175,14 @@ static bool where_match(xbase::DbArea& A, const std::string& whereRaw){
     if(!parse_simple(tks, cs, ops)) return false;
     return eval_chain(cs, ops, A);
 }
+// The first field named in WHERE that the table does not have, or "". cmp_clause
+// reads a missing field as empty text, so WHERE GPX < 1 used to match every row.
+static std::string unknown_field(const xbase::DbArea& A, const std::string& whereRaw){
+    std::vector<Clause> cs; std::vector<TokK> ops;
+    if(whereRaw.empty() || !parse_simple(lex(sqlnorm::sql_to_dottalk_where(whereRaw)), cs, ops)) return {};
+    for(const auto& c: cs) if(xfg::resolve_field_index_std(A, c.field) < 0) return c.field;
+    return {};
+}
 } // namespace sqlmini
 
 static inline std::string dt_trim(std::string s){
@@ -243,6 +252,10 @@ void cmd_SQL_ERASE(xbase::DbArea& A, std::istringstream& iss){
     }
 
     if(wherePart.empty()){ std::cout<<"ERASE requires WHERE\n"; return; }
+
+    if(const std::string bad = sqlmini::unknown_field(A, wherePart); !bad.empty()){
+        std::cout<<"ERASE: refused -- unknown field "<<bad<<" in WHERE; nothing was deleted.\n"; return;
+    }
 
     // The rows are found first and deleted after (AIF-184 FK2): the foreign
     // keys are asked about all of them at once, so a refusal deletes none.

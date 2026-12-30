@@ -21,6 +21,10 @@
 *
 * WFR-W8/W9 (2026-12-27): REPLACE and MULTIREP take a field by its number, and
 * refuse a number the table does not have the same way.
+*
+* WFR-W11/W12 (2026-12-29): UPDATE and SQLERASE refuse a WHERE that names a
+* field the table does not have. It was read as empty text, so WHERE GPX < 1
+* matched every row. WFR-W13 is the counterweight.
 * ============================================================================
 
 SET ECHO OFF
@@ -137,6 +141,39 @@ FORMULA "WFR-W10-END"
 CLOSE ALL
 ERASE TABLE WFRNUM CONFIRM
 
+* W11 to W13: the SQL-style UPDATE and SQLERASE.
 CLOSE ALL
+ERASE TABLE WFRSQL CONFIRM
+CREATE X64 WFRSQL (ID N(4,0), TXT C(10))
+INSERT (ID,TXT) VALUES (1,"ONE")
+INSERT (ID,TXT) VALUES (2,"TWO")
+INSERT (ID,TXT) VALUES (3,"THREE")
+
+* W11: an unknown field, alone or in a later clause, updates nothing.
+FORMULA "WFR-W11-BEGIN"
+UPDATE SET TXT="X" WHERE GPX < 1
+UPDATE SET TXT="X" WHERE ID = 1 OR GPX < 1
+UPDATE SET TXT="X" WHERE GPX <> "A" AND ID = 2
+COUNT FOR TXT = "X"
+FORMULA "WFR-W11-END"
+
+* W12: the same WHERE deletes nothing.
+FORMULA "WFR-W12-BEGIN"
+SQLERASE FROM WFRSQL WHERE GPX < 1
+SQLERASE FROM WFRSQL WHERE ID = 1 OR GPX < 1
+SQLERASE FROM WFRSQL WHERE GPX <> "A" AND ID = 2
+COUNT DELETED
+FORMULA "WFR-W12-END"
+
+* W13: fields the table has, in any letter case, still work.
+FORMULA "WFR-W13-BEGIN"
+UPDATE SET TXT="X" WHERE id = 2
+COUNT FOR TXT = "X"
+SQLERASE FROM WFRSQL WHERE Id > 1 AND txt = 'THREE'
+COUNT DELETED
+FORMULA "WFR-W13-END"
+
+CLOSE ALL
+ERASE TABLE WFRSQL CONFIRM
 ERASE TABLE WFRFIX CONFIRM
 FORMULA "WFR-END"

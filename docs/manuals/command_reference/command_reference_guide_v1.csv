@@ -2813,6 +2813,7 @@ SQLERASE,src/cli/cmd_sql_erase.cpp,DOT|SQLERASE,sql,supported,delete-records,tab
   SQLERASE FROM <table> WHERE <expr>","SQLERASE FROM STUDENTS WHERE SID = 1001
   SQLERASE FROM STUDENTS WHERE GPA < 1.0","SQLERASE USAGE prints usage before open-table checks.
   WHERE is required to reduce accidental destructive operations.
+  A field in WHERE that the table does not have is refused before any row changes.
   SQLERASE mutates table data by marking matching records deleted.",,"ERASE
   RECALL
   ZAP",
@@ -3186,7 +3187,8 @@ UPDATE,src/cli/cmd_sql_update.cpp,DOT|UPDATE,sql,supported,update-records,table-
   UPDATE SET <field>=<value>[, ...] [WHERE <expr>]","UPDATE SET GPA=3.5 WHERE SID = 1001
   UPDATE SET MAJOR=""CSCI"" WHERE MAJOR = ""CS""","UPDATE USAGE prints usage before open-table checks.
   UPDATE without WHERE may update all visible records depending on implementation.
-  Use WHERE intentionally.",,"SQL
+  Use WHERE intentionally.
+  A field in WHERE that the table does not have is refused before any row changes.",,"SQL
   INSERT
   SQLERASE",
 USE,src/cli/cmd_use.cpp,DOT|USE,workspace,supported,session,session area order memo index,USE USAGE,"Open a DBF table into the current work area, with duplicate-open guard,

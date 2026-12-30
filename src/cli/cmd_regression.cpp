@@ -11892,6 +11892,19 @@ bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& tr
     static constexpr std::array<const char*, 1> w9{{
         "there is no field number 99999999999999999999; this table has 2 field(s). Nothing was written."}};
     static constexpr std::array<const char*, 1> w10{{"1 = again"}};
+    // UPDATE and SQLERASE refuse an unknown field in WHERE (owner, 2026-12-29).
+    static constexpr std::array<const char*, 4> w11{{
+        "UPDATE: refused -- unknown field GPX in WHERE; nothing was written.",
+        "UPDATE: refused -- unknown field GPX in WHERE; nothing was written.",
+        "UPDATE: refused -- unknown field GPX in WHERE; nothing was written.",
+        "0"}};
+    static constexpr std::array<const char*, 4> w12{{
+        "ERASE: refused -- unknown field GPX in WHERE; nothing was deleted.",
+        "ERASE: refused -- unknown field GPX in WHERE; nothing was deleted.",
+        "ERASE: refused -- unknown field GPX in WHERE; nothing was deleted.",
+        "0"}};
+    static constexpr std::array<const char*, 4> w13{{
+        "1 row(s) updated (scanned 3)", "1", "1 row(s) erased (scanned 3)", "1"}};
     if (!require_exact_transcript_block(transcript, L, "WFR-W1", w1) ||
         !require_exact_transcript_block(transcript, L, "WFR-W2", w2) ||
         !require_exact_transcript_block(transcript, L, "WFR-W3", w3) ||
@@ -11900,7 +11913,10 @@ bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& tr
         !require_exact_transcript_block(transcript, L, "WFR-W7", w7) ||
         !require_lines_in_transcript_block(transcript, L, "WFR-W8", w8) ||
         !require_lines_in_transcript_block(transcript, L, "WFR-W9", w9) ||
-        !require_lines_in_transcript_block(transcript, L, "WFR-W10", w10)) {
+        !require_lines_in_transcript_block(transcript, L, "WFR-W10", w10) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W11", w11) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W12", w12) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W13", w13)) {
         return false;
     }
     static constexpr std::array<const char*, 10> kMarkers = {{
@@ -11921,7 +11937,8 @@ bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& tr
     std::cout << "WRITE_FOR_REFUSE: PASS -- DELETE FOR and RECALL FOR refuse an unevaluable\n"
                  "  predicate and change nothing, working FORs still write, REPLACE refuses an\n"
                  "  unevaluable FOR and WHILE without writing, a quoted FOR is still a value, and\n"
-                 "  REPLACE and MULTIREP take a field by its number and refuse a missing one.\n";
+                 "  REPLACE and MULTIREP take a field by its number and refuse a missing one.\n"
+                 "  UPDATE and SQLERASE refuse an unknown field in WHERE and change nothing.\n";
     return true;
 }
 
