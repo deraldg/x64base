@@ -194,11 +194,14 @@ Current conditional order:
 
 ```text
 if include/dotref.hpp changed:
-    CMDHELP BUILD LEGACY
-    CMDHELP BUILD . D:\code\ccode\src
+    CMDHELP BUILD LEGACY . src include bindings
+    CMDHELP BUILD . src include bindings
 else if current HELP inputs changed:
-    CMDHELP BUILD . D:\code\ccode\src
+    CMDHELP BUILD . src include bindings
 ```
+
+The folder list and the reasons are in `FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md`,
+Gate 4.
 
 Do not infer that every `*ref.hpp` change requires the legacy build. The
 documented trigger is currently `dotref.hpp`; changes to `foxref.hpp` or
@@ -472,8 +475,9 @@ Retired footguns / streamlining for the next run:
   Proven way to replay an existing `.dts`: source its lines into `-CommandLines`,
   which datarun stages into its own temp `.dts`:
   `./datarun.ps1 -CommandLines (Get-Content "<ABSOLUTE>.dts")`. Use ABSOLUTE paths
-  everywhere -- datarun pushes cwd to the data root. Same absolute-path rule applies
-  to `CMDHELP BUILD . <src>` (use `D:\code\ccode\src`, not a relative `./src`).
+  everywhere -- datarun pushes cwd to the data root. `CMDHELP BUILD` is the
+  exception since 2026-12-19: give it the short names `src include bindings`, never
+  a full path, which would be written into the store.
 
 ## Definition of Done
 

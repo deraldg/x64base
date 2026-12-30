@@ -38,15 +38,15 @@ surfaces.
 
 ## Current documentation canary stack
 
-For command/reference/help drift, the current verified canary stack is:
+For command/reference/help drift, the current canary stack is:
 
 ```text
-CMDHELP BUILD LEGACY
-CMDHELP BUILD . d:\code\ccode\src
+CMDHELP BUILD LEGACY . src include bindings
+CMDHELP BUILD . src include bindings
 CMDHELPCHK
 ```
 
-Verified 2026-07-07 outcome:
+Outcome on 2026-07-07, when the harvest read `src` alone:
 
 - legacy compatibility rows refreshed
 - current HELP DATA harvested `REGISTRY`, `DOTREF`, `FOXREF`, `EDREF`,

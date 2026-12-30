@@ -138,11 +138,14 @@ command/function reference sections. It re-mines `registry U foxref U dotref U
 edref U usage-contracts`.
 
 ```
-.\datarun            # interactive, then:
-. cmdhelp build . d:\code\ccode\src
+.\datarun            # interactive, then one at a time at the prompt:
+cmdhelp build legacy . src include bindings     (when dotref.hpp changed)
+cmdhelp build . src include bindings
 ```
 
-    (or a scripted `.\datarun.ps1 -CommandLines 'CMDHELP BUILD . d:\code\ccode\src'`).
+    (or scripted, each command in its own `.\datarun.ps1 -CommandLines '...'` call).
+    The folder list and the reasons are in `FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md`,
+    Gate 4.
     Writes HELP DATA tables under `dottalkpp\data\help`.
 
 **Gate:** `CMDHELP` report reflects the new work (function count, corrected names);
@@ -240,7 +243,7 @@ is NOT live-site proof -- gate 9 reads the deployed routes.
 | SYSFUNC | `metacollect.exe . --sysfunc-import-out ...` + `DOTSCRIPT SYSFUNC_SEED_v1.dts` |
 | SYSCMD | `generate_syscmd.py --root . --write` + `DOTSCRIPT SYSCMD_SEED_v1.dts` |
 | guards | `refcheck_v1.py --root .` ; `normcheck_v1.py .` |
-| HELP | `CMDHELP BUILD . d:\code\ccode\src` |
+| HELP | `CMDHELP BUILD . src include bindings` |
 | harvest | `pwsh -File dottalkpp\data\scripts\metadata\HELP_META_HARVEST_EXPORT_v1.ps1` |
 | manual | `manualgen.py ... inventory` -> `validate` -> `build-dry-run` -> `build-reference-candidate` -> `parity-review` -> acceptance |
 | web feed | `build_website_feed_packet.py` + `validate_website_feed_packet.py` |

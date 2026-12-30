@@ -203,10 +203,12 @@ Current source contract states:
 
 Current documented operator rule:
 
-1. If `dotref.hpp` changed, run `CMDHELP BUILD LEGACY` first.
-2. Then run `CMDHELP BUILD`.
-3. If source/help contracts changed but `dotref.hpp` did not, run `CMDHELP BUILD`
-   without the legacy scan first.
+1. If `dotref.hpp` changed, run `CMDHELP BUILD LEGACY . src include bindings` first.
+2. Then run `CMDHELP BUILD . src include bindings`.
+3. If source/help contracts changed but `dotref.hpp` did not, run only the second
+   command.
+
+Always name the three house folders: with none named, the build reads `src` alone.
 
 This rule is documented in prior manualgen evidence and is treated here as the
 current build-order policy.
@@ -224,8 +226,8 @@ Interactive sequence:
 
 ```text
 DO cmdhelp
-CMDHELP BUILD LEGACY   <only when dotref.hpp changed>
-CMDHELP BUILD
+CMDHELP BUILD LEGACY . src include bindings   <only when dotref.hpp changed>
+CMDHELP BUILD . src include bindings
 ```
 
 Post-check:

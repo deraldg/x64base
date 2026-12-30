@@ -482,17 +482,17 @@ source usage contract / runtime registration
 
 Current documented operator order:
 
-1. If `dotref.hpp` changed, run `CMDHELP BUILD LEGACY` first.
-2. Run `CMDHELP BUILD . d:\code\ccode\src`.
+1. If `dotref.hpp` changed, run `CMDHELP BUILD LEGACY . src include bindings` first.
+2. Run `CMDHELP BUILD . src include bindings`.
 3. Run `CMDHELPCHK`.
-4. Use plain `CMDHELP BUILD` only as the lighter refresh when the source root is
-   already implied and no explicit source-root proof is needed.
+4. Do not use plain `CMDHELP BUILD` for the committed store: with no folder named
+   it reads `src` alone. DEV-14, "Practical rebuild rule", says what each folder holds.
 
 Reason:
 
 - `CMDHELP BUILD LEGACY` refreshes the classic `commands.dbf` / `cmd_args.dbf`
   path that still depends on the reference-header catalog
-- `CMDHELP BUILD . d:\code\ccode\src` is now the richer current HELP DATA pass;
+- `CMDHELP BUILD . src include bindings` is now the richer current HELP DATA pass;
   it harvested `USAGE_CONTRACT` and `SOURCE_MINER` rows in addition to
   `REGISTRY`, `DOTREF`, `FOXREF`, `EDREF`, and `SHARED_MSG`
 - `CMDHELPCHK` is the structural validation gate after rebuild
@@ -1203,9 +1203,36 @@ OK no structural issues found
 
 Current practical order is:
 
-1. `CMDHELP BUILD LEGACY` when `dotref.hpp` changed
-2. `CMDHELP BUILD . d:\code\ccode\src` for the richer current HELP DATA pass
+1. `CMDHELP BUILD LEGACY . src include bindings` when `dotref.hpp` changed
+2. `CMDHELP BUILD . src include bindings` for the richer current HELP DATA pass
 3. `CMDHELPCHK` to validate reflected structure
+
+Run them one at a time.
+
+The house source folders are `src`, `include` and `bindings`, always all three:
+
+| Folder | What the harvest reads there |
+|---|---|
+| `src` | command, function and education source, with its `@dottalk.usage` contracts (298 files qualify at `841a2b022`) |
+| `include` | the reference headers (`dotref.hpp`, `foxref.hpp`) and the command, function and education headers (46 files qualify) |
+| `bindings` | the pydottalk, JDBC and ODBC source; no file there qualifies at `841a2b022`, and it stays on the list so a new command file is picked up |
+
+The harvest goes through every sub-folder, but reads only C and C++ files whose
+names mark a help surface (`cmd*`, `edu*`, `app*`, `fn*`, `function*` and the
+reference catalogs), and skips folders such as `tests` and `docs`
+(`src/help/helpdata_source_miner.cpp`). The same three names are `HELP_ROOTS` in
+`tools/fullstack_docs/run_fullstack_docs.py` and `MINED_ROOTS` in
+`tools/coordination/help_producer_fingerprint.py`; change all of them together.
+
+- Give the folders as short names. The engine finds them from the source tree
+  root. A full path such as `D:\code\ccode\src` is written into the store's
+  source locations, and the fingerprint `stamp` then refuses the store.
+- With no folder named, the build reads `src` alone, LEGACY included.
+- A folder that does not exist stops the build and nothing is written.
+- The second command must report `Source folders harvested: 3`. LEGACY does not
+  print that line.
+- Build from a clean tree: the harvest reads the files on disk, so another
+  lane's uncommitted source goes into the store.
 
 The explicit source-root build is important because it harvested:
 
@@ -1362,8 +1389,8 @@ last_verified: 2026-07-08
 
 ```text
 source usage contracts / command registration / shared messages
-  -> CMDHELP BUILD LEGACY (when dotref changes)
-  -> CMDHELP BUILD . d:\code\ccode\src
+  -> CMDHELP BUILD LEGACY . src include bindings (when dotref changes)
+  -> CMDHELP BUILD . src include bindings
   -> HELP DATA + legacy command catalogs
   -> META semantic catalogs where seeded
   -> CMDHELPCHK validation
@@ -1620,15 +1647,15 @@ surfaces.
 
 ## Current documentation canary stack
 
-For command/reference/help drift, the current verified canary stack is:
+For command/reference/help drift, the current canary stack is:
 
 ```text
-CMDHELP BUILD LEGACY
-CMDHELP BUILD . d:\code\ccode\src
+CMDHELP BUILD LEGACY . src include bindings
+CMDHELP BUILD . src include bindings
 CMDHELPCHK
 ```
 
-Verified 2026-07-07 outcome:
+Outcome on 2026-07-07, when the harvest read `src` alone:
 
 - legacy compatibility rows refreshed
 - current HELP DATA harvested `REGISTRY`, `DOTREF`, `FOXREF`, `EDREF`,
@@ -1680,8 +1707,8 @@ If a command surface, usage contract, or reference-header catalog changed, the
 current default operator sequence is:
 
 ```text
-CMDHELP BUILD LEGACY
-CMDHELP BUILD . d:\code\ccode\src
+CMDHELP BUILD LEGACY . src include bindings
+CMDHELP BUILD . src include bindings
 CMDHELPCHK
 ```
 
@@ -1776,11 +1803,11 @@ Assemble manuals and website from the same evidence spine.
 
 ## Verified rebuild path
 
-Current verified rebuild path:
+Current rebuild path:
 
 ```text
-CMDHELP BUILD LEGACY
-CMDHELP BUILD . d:\code\ccode\src
+CMDHELP BUILD LEGACY . src include bindings
+CMDHELP BUILD . src include bindings
 CMDHELPCHK
 ```
 
@@ -1788,7 +1815,7 @@ Interpretation:
 
 - `CMDHELP BUILD LEGACY` refreshes the classic `commands.dbf` / `cmd_args.dbf`
   lane when `dotref.hpp` changed
-- `CMDHELP BUILD . d:\code\ccode\src` is the richer current HELP DATA pass
+- `CMDHELP BUILD . src include bindings` is the richer current HELP DATA pass
 - `CMDHELPCHK` validates reflected structure after rebuild
 
 The explicit source-root build harvested:

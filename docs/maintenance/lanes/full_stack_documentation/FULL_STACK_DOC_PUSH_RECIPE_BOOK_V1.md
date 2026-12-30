@@ -347,7 +347,7 @@ Publishing is never a stage.
 ### Lessons from this run
 
 - **The HELP store's two CMDHELP runs must be separate datarun calls.**
-  `CMDHELP BUILD LEGACY` first, then `CMDHELP BUILD . <src>` as its own
+  `CMDHELP BUILD LEGACY` first, then `CMDHELP BUILD . <folders>` as its own
   `./datarun.ps1` call -- never both in one `-CommandLines` array (the stdin trap
   the driver's helpstore stage comments on).
 - **The contract audit tool has no `--since`.** `build_contract_change_audit.py`
@@ -1506,18 +1506,44 @@ authorized what.
 
 **THE TWO REBUILD COMMANDS. Type them at the engine prompt, ONE AT A TIME.**
 
-    cmdhelp build legacy
-    cmdhelp build . d:\code\ccode\src
+    cmdhelp build legacy . src include bindings
+    cmdhelp build . src include bindings
+
+The house source folders are `src`, `include` and `bindings`, always all three:
+
+| Folder | What the harvest reads there |
+|---|---|
+| `src` | command, function and education source, with its `@dottalk.usage` contracts (298 files qualify at `841a2b022`) |
+| `include` | the reference headers (`dotref.hpp`, `foxref.hpp`) and the command, function and education headers (46 files qualify) |
+| `bindings` | the pydottalk, JDBC and ODBC source; no file there qualifies at `841a2b022`, and it stays on the list so a new command file is picked up |
+
+The harvest goes through every sub-folder, but reads only C and C++ files whose
+names mark a help surface (`cmd*`, `edu*`, `app*`, `fn*`, `function*` and the
+reference catalogs), and skips folders such as `tests` and `docs`
+(`src/help/helpdata_source_miner.cpp`). The same three names are `HELP_ROOTS` in
+`tools/fullstack_docs/run_fullstack_docs.py` and `MINED_ROOTS` in
+`tools/coordination/help_producer_fingerprint.py`; change all of them together.
+
+- Give the folders as short names. The engine finds them from the source tree
+  root. A full path such as `D:\code\ccode\src` is written into the store's
+  source locations, and the fingerprint `stamp` then refuses the store.
+- With no folder named, the build reads `src` alone, LEGACY included.
+- A folder that does not exist stops the build and nothing is written.
+- The second command must report `Source folders harvested: 3`. LEGACY does not
+  print that line.
+- Build from a clean tree: the harvest reads the files on disk, so another
+  lane's uncommitted source goes into the store.
 
 **`.` IS THE PROMPT, NOT SOMETHING YOU TYPE** -- it is DotTalk++'s prompt
 character, the way `PS>` is PowerShell's, and a transcript shows it because the
 engine printed it. Earlier drafts of this book wrote `. cmdhelp build legacy`
 as if the dot were a prefix; it is not. Owner's correction, 2026-09-24.
 
-**The `.` in the SECOND command IS real** and is the command's own argument:
-`CMDHELP BUILD LEGACY` builds the legacy tables and `CMDHELP BUILD . <src>`
-builds the current ones, where `.` names the current target. So one of the two
-dots on that line is prompt and the other is argument, which is exactly why the
+**The `.` before `src` IS real** and is the command's own argument:
+`CMDHELP BUILD LEGACY . <folders>` builds the legacy tables and
+`CMDHELP BUILD . <folders>` builds the current ones, where `.` names the current
+target. In a transcript, one of the two dots on that line is prompt and the
+other is argument, which is exactly why the
 distinction is worth stating rather than assuming.
 
 **NEVER pass both to `datarun.ps1 -CommandLines` as an array.** `--script` is

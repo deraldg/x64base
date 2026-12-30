@@ -74,17 +74,17 @@ source usage contract / runtime registration
 
 Current documented operator order:
 
-1. If `dotref.hpp` changed, run `CMDHELP BUILD LEGACY` first.
-2. Run `CMDHELP BUILD . d:\code\ccode\src`.
+1. If `dotref.hpp` changed, run `CMDHELP BUILD LEGACY . src include bindings` first.
+2. Run `CMDHELP BUILD . src include bindings`.
 3. Run `CMDHELPCHK`.
-4. Use plain `CMDHELP BUILD` only as the lighter refresh when the source root is
-   already implied and no explicit source-root proof is needed.
+4. Do not use plain `CMDHELP BUILD` for the committed store: with no folder named
+   it reads `src` alone. DEV-14, "Practical rebuild rule", says what each folder holds.
 
 Reason:
 
 - `CMDHELP BUILD LEGACY` refreshes the classic `commands.dbf` / `cmd_args.dbf`
   path that still depends on the reference-header catalog
-- `CMDHELP BUILD . d:\code\ccode\src` is now the richer current HELP DATA pass;
+- `CMDHELP BUILD . src include bindings` is now the richer current HELP DATA pass;
   it harvested `USAGE_CONTRACT` and `SOURCE_MINER` rows in addition to
   `REGISTRY`, `DOTREF`, `FOXREF`, `EDREF`, and `SHARED_MSG`
 - `CMDHELPCHK` is the structural validation gate after rebuild
