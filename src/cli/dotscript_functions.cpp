@@ -1028,6 +1028,29 @@ std::shared_ptr<const FunctionDef> parse_optin_defcmd(const std::string& rest,
     std::vector<std::string> params;
     if (!parse_optin_def_header(rest, "command", name, params, body_line)) return nullptr;
 
+    // Review #2218 (3): a DEFCMD body is one command line, so a SCAN, LOOP,
+    // WHILE or UNTIL opener in it can never be closed inside the body. Run, it
+    // would open a loop that swallows the script lines after the call. Refuse it
+    // at definition, with the same checks and messages as a FUNCTION body.
+    {
+        using dottalk::blocks::BlockKind;
+        const std::string w = command_of(body_line);
+        const std::string at = current_site().file.empty() ? std::string() : site_text(current_site());
+        if (is_buffer_command(w)) {
+            syntax(w + " is an internal command", at);
+            return nullptr;
+        }
+        if (const BlockKind k = dottalk::blocks::opener_of(body_line); k != BlockKind::None) {
+            syntax(std::string(dottalk::blocks::opener_name(k)) + " without " +
+                   dottalk::blocks::closer_name(k) + " in the body", at);
+            return nullptr;
+        }
+        if (dottalk::blocks::opener_of(w) != BlockKind::None) {
+            syntax("write " + w + " in full inside a body", at);   // a shortcut such as LP
+            return nullptr;
+        }
+    }
+
     auto def = std::make_shared<FunctionDef>();
     def->name = name;
     def->origin = FunctionOrigin::DefCmd;
@@ -1048,11 +1071,29 @@ std::shared_ptr<const FunctionDef> parse_optin_defcmd(const std::string& rest,
     return def;
 }
 
+// Review #2218 (2): opt-in DEFCMD runs active on the C++ stack right now.
+std::size_t g_defcmd_depth = 0;
+struct DefCmdDepthScope {
+    DefCmdDepthScope() { ++g_defcmd_depth; }
+    ~DefCmdDepthScope() { --g_defcmd_depth; }
+};
+
 void run_optin_defcmd(xbase::DbArea& area,
                       const std::shared_ptr<const FunctionDef>& def,
                       const std::string& raw_args) {
     if (!def) return;
     const std::string site = site_or_empty(current_site());
+
+    // Review #2218 (2): a nested opt-in DEFCMD (direct, or through a FUNCTION
+    // body) recurses on the C++ stack. Refuse past the build-vector cap, before
+    // evaluating arguments, so a runaway recursion stops cleanly.
+    if (g_defcmd_depth >= kDotScriptMaxDefCmdDepth) {
+        fail(MessageId::FuncDepth,
+             {{"name", def->name}, {"limit", std::to_string(kDotScriptMaxDefCmdDepth)}},
+             site);
+        return;
+    }
+    DefCmdDepthScope defcmd_depth;
 
     std::vector<std::string> arg_exprs;
     std::string why;
