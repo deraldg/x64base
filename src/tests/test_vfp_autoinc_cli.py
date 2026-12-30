@@ -2,7 +2,7 @@
 # @dottalk.file v1
 # subsystem: tests
 # layer: test
-# owns: the CLI end-to-end of a VFP AUTOINC field: header bytes, two programs, copies, refusals, a table Visual FoxPro made
+# owns: the CLI end-to-end of an AUTOINC field: VFP header bytes, the classic catalog row, two programs, copies, refusals, a table Visual FoxPro made
 # project: project.x64base.runtime
 # lane:
 # owner: member.derald
@@ -172,6 +172,64 @@ def ddl_numbers_above_its_seed(p, folder):
     _, f, ids = table(folder)
     return (expect("ids", ids, [4, 9, 10]) + expect("ID", f["ID"], (0x0C, 11, 1))
             + ([] if "primary_key" in said and not (Path(here) / "N.dbf").exists() else ["X64 was not refused"]))
+
+
+def rows(p, name):
+    said = p.say(f"USE {name}", "SCAN", '? "NO" + STR(ID,6) + "-" + TRIM(NAME) + "."', "ENDSCAN", "CLOSE")
+    return re.findall(r"NO +(\d+-\w*)\.", said)
+
+
+@case
+def a_classic_table_keeps_it_in_its_database(p, folder):
+    """Two tables of one name in two folders have two counters, and the file itself holds no mark."""
+    (Path(folder) / "schemas").mkdir()
+    (Path(folder) / "dbf" / "two").mkdir()
+    p.say("CREATE FOX26 T (ID AUTOINC, NAME C(10))", "APPEND 3", "CLOSE", "CREATE FOX26 two/T (ID AUTOINC, NAME C(10))", "SET AUTOINC FIELD ID NEXT 50", "APPEND",
+          "CLOSE", "USE T", "APPEND", "CLOSE")
+    d = (next(q for q in (Path(folder) / "dbf").iterdir() if q.name.upper() == "T.DBF")).read_bytes()
+    return (expect("T", rows(p, "T"), ["1-", "2-", "3-", "4-"]) + expect("two/T", rows(p, Path(folder).as_posix() + "/dbf/two/T.dbf"), ["50-"])
+            + expect("field", (chr(d[32 + 11]), d[32 + 16], d[32 + 18:32 + 24]), ("N", 10, bytes(6))))
+
+
+@case
+def two_programs_share_a_classic_counter(p, folder):
+    (Path(folder) / "schemas").mkdir()
+    p.say("CREATE FOX26 T (ID N(8,0), NAME C(10))")
+    q = Program(ENGINE, folder, table=None)
+    q.say("USE T")
+    said = p.say("SET AUTOINC FIELD ID")   # q opened the table before it was declared
+    for _ in range(3):
+        p.say("APPEND")
+        q.say("APPEND 2")
+        p.say("TABLE ON", "APPEND", 'REPLACE NAME WITH "x"', "APPEND", 'REPLACE NAME WITH "y"', "COMMIT", "TABLE OFF")
+    q.quit()
+    p.say("CLOSE")
+    ids = [int(r.split("-")[0]) for r in rows(p, "T")]
+    return expect("rows", len(ids), 15) + expect("ids", ids, sorted(set(ids))) + ([] if "next 1" in said else [said])
+
+
+@case
+def classic_field_edits_and_copies_keep_it(p, folder):
+    (Path(folder) / "schemas").mkdir()
+    said = p.say("CREATE MSDOS T (ID AUTOINC, NAME C(10))", "SET AUTOINC FIELD ID STEP 3", "APPEND 2", "FIELDMGR APPEND EXTRA C(4)", "CLOSE", "USE T", "APPEND",
+                 "COPY TO B", "COPY TO F AS FOX26", "COPY TO V AS VFP", "SORT TO S ON ID", "CLOSE", "USE B", "APPEND", "CLOSE", "USE F", "APPEND", "CLOSE",
+                 "USE S", "APPEND", "CLOSE", "ERASE B CONFIRM", "CREATE MSDOS B (ID N(6), NAME C(10))", "APPEND", "SET AUTOINC", "CLOSE")
+    want = ["1-", "4-", "7-", "10-"]
+    return (expect("B again", re.findall(r"AUTOINC: \(none\)", said), ["AUTOINC: (none)"]) + expect("F", rows(p, "F"), want) + expect("S", rows(p, "S"), want)
+            + ([] if "AUTOINC ID not carried" in said else ["the VFP copy did not say it lost the counter"]))
+
+
+@case
+def a_number_that_does_not_fit_is_refused(p, folder):
+    """Until 2026-12-30 the number 10 went into an N(1) field as 1, a second time, also in an x64 primary key."""
+    (Path(folder) / "schemas").mkdir()
+    wrong = []
+    for make in (["CREATE X64 {0} (ID N(1,0), NAME C(10))", "SET UNIQUE FIELD ID PRIMARY"], ["CREATE FOX26 {0} (ID N(1,0), NAME C(10))", "SET AUTOINC FIELD ID"]):
+        name = make[0][7:10] + "T"
+        said = p.say(*(m.format(name) for m in make), "APPEND 8", "APPEND 2", "APPEND", "APPEND", 'INSERT (NAME) VALUES ("i")', "TABLE ON", "APPEND", "COMMIT",
+                     "ROLLBACK", "TABLE OFF", "CLOSE")
+        wrong += expect(name, rows(p, name), [f"{n}-" for n in range(1, 10)]) + expect(name + " refusals", said.count("22003:"), 4)
+    return wrong
 
 
 @case

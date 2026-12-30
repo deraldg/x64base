@@ -180,6 +180,7 @@
 #include "xbase/table_name_budget.hpp"
 #include "xbase/null_carry.hpp"
 #include "xbase/rewrite_specs.hpp"
+#include "xbase/autoinc_hooks.hpp"
 #include "xbase_cli.hpp"
 #include "xbase/field_name_policy.hpp"
 #include "cli/command_output.hpp"
@@ -1671,6 +1672,25 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
                 "COPY TO", dottalk::constraints::rules::table_name_for_area(a),
                 dottalk::constraints::rules::table_dir_for_area(a), st, dstp.parent_path().string(),
         without_rules);
+        }
+
+        // AUTOINC plan A3: a classic table's counter is not in the bytes just
+        // copied, and a counter an older table of this name left is not ours.
+        {
+            std::string why;
+            if (!xbase::autoinc_hooks::retire(dstp.string(), &why))
+                ::cli::cmdout::print_line("COPY TO: " + why);
+            a.refreshAutoInc();
+            if (a.hasAutoIncField() && a.versionByte() != 0x30 && a.versionByte() != 0x31 && a.versionByte() != 0x32) {
+                xbase::DbArea copy;
+                std::string said;
+                try {
+                    copy.open(dstp.string());
+                    said = xbase::cli::carryPrimaryKey(a, copy, xbase::cli::KeyTravel::RefuseIfBlocked).detail;
+                    copy.close();
+                } catch (const std::exception& e) { said = std::string("AUTOINC not carried: ") + e.what(); }
+                if (!said.empty()) ::cli::cmdout::print_line("COPY TO: " + said);
+            }
         }
 
         return;

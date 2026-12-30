@@ -29,6 +29,7 @@
 
 #include "xbase.hpp"
 #include "xbase_64.hpp"
+#include "xbase/autoinc_hooks.hpp"
 #include "cli/unique_registry.hpp"
 
 namespace
@@ -221,7 +222,9 @@ namespace
     //
     // VFP STEP (2026-12-30). A VFP field declared AUTOINC keeps the same
     // counter in its own field descriptor, with a step (DbArea::readAutoInc).
-    // It is in use from the moment it is declared.
+    // It is in use from the moment it is declared. CLASSIC STEP, the same day:
+    // a dBASE or FoxPro 2.6 table's counter is a row of SYSKEYSEQ, behind the
+    // same DbArea calls (cli/autoinc_catalog.hpp).
     static bool is_x64_key(const xbase::DbArea& A, int field1)
     {
         return A.versionByte() == xbase::DBF_VERSION_64 && field1 > 0 &&
@@ -237,6 +240,7 @@ namespace
     static std::vector<int> identity_fields(const xbase::DbArea& A)
     {
         std::vector<int> out;
+        A.refreshAutoInc();   // classic: declared in the catalog, maybe since this open
         for (int f = 1; f <= static_cast<int>(A.fields().size()); ++f)
             if (is_identity_field(A, f)) out.push_back(f);
         return out;
@@ -354,10 +358,9 @@ namespace
     }
 
     // A field declared AUTOINC, blank on the new row. Its counter is in the
-    // file, so no registry is asked.
+    // file (VFP) or the database's key catalog (classic, xbase/autoinc_hooks.hpp).
     static void plan_autoinc_fields(xbase::DbArea& A, std::vector<PlannedKey>& plan, bool trace)
     {
-        if (!A.hasAutoIncField()) return;
         for (const int f : identity_fields(A)) {
             if (!A.isAutoIncField(f)) continue;
             if (std::any_of(plan.begin(), plan.end(), [f](const PlannedKey& p) { return p.field1 == f; })) continue;
@@ -398,8 +401,10 @@ namespace
                        : vfp ? (integer ? " To keep it: SET AUTOINC FIELD SID."
                                         : " To keep it: make SID an integer (I) field, then"
                                           " SET AUTOINC FIELD SID.")
-                             : " A declared AUTOINC field will replace it; this table"
-                               " format cannot hold SET UNIQUE FIELD SID PRIMARY.") +
+                       : xbase::autoinc_hooks::available(A)
+                             ? " To keep it: SET AUTOINC FIELD SID."
+                             : " To keep it: put the table in a database (a folder with a schemas"
+                               " folder), then SET AUTOINC FIELD SID.") +
              " (Shown once per table.)");
     }
 
@@ -489,6 +494,33 @@ void identity_written(xbase::DbArea& A, int field1, long long value)
         if (value >= std::numeric_limits<long long>::max() - c.step) return;
         if (value + c.step > c.next) (void)store_counter(A, field1, value + c.step);
     } catch (...) {}
+}
+
+bool has_counter(xbase::DbArea& A)
+{
+    try {
+        const std::uint8_t v = A.versionByte();
+        return v == xbase::DBF_VERSION_64 ? is_x64_key(A, A.primaryFieldIndex()) : A.hasAutoIncField();
+    } catch (...) { return false; }
+}
+
+bool numbers_fit(xbase::DbArea& A, int field1, std::uint64_t rows, std::string& why)
+{
+    if (rows == 0 || !is_identity_field(A, field1)) return true;
+    const auto& f = A.fields()[static_cast<std::size_t>(field1 - 1)];
+    long long top = 0;
+    if (f.type == 'I' || f.type == 'i') top = std::numeric_limits<std::int32_t>::max();
+    else if ((f.type == 'N' || f.type == 'n') && f.length <= 18) {
+        const int digits = f.decimals > 0 ? f.length - f.decimals - 1 : f.length;
+        for (int i = 0; i < digits; ++i) top = top * 10 + 9;
+    } else return true;
+    const long long next = identity_peek(A, field1);
+    const long long step = rows > 1 ? identity_step(A, field1) : 1;
+    if (next <= top && rows - 1 <= static_cast<std::uint64_t>((top - next) / step)) return true;
+    why = "22003: " + up_copy(f.name) + " has too few numbers left for " + std::to_string(rows) +
+          " new row(s): the next is " + std::to_string(next) + " and the field holds up to " +
+          std::to_string(top);
+    return false;
 }
 
 void number_current_row(xbase::DbArea& A)

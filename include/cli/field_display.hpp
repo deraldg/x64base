@@ -102,7 +102,7 @@ struct FieldDescription {
     unsigned    decimals{0};
     bool        nullable{false};
     bool        primary{false};   // the one-field key (enforced, mints on APPEND)
-    bool        autoinc{false};   // a VFP field declared AUTOINC (numbered by the file, read-only)
+    bool        autoinc{false};   // a VFP or classic field declared AUTOINC (numbered by the table, read-only)
     // DQ-0149 K1: position 1..N in the table's primary key, one-field or
     // composite; 0 when the field is not part of it. A composite key is
     // declared, not enforced, until K3.

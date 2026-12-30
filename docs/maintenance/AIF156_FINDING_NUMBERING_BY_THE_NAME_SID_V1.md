@@ -42,7 +42,16 @@ of an integer column (SQL IDENTITY, VFP AUTOINC, dBASE 7 "+"), never a name.
   byte as Visual FoxPro 9 writes it. Visual FoxPro added rows to our table and
   we went on after it. IMPORT and legacy INSERT now number the field too, also
   the x64 primary key, which both left blank.
-- Still to come: A3 (classic, in the key catalog) and A4 (the name rule ends).
+- A3 (2026-12-30 PT): a dBASE or FoxPro 2.6 table does the same, with the
+  counter in its database's key catalog. It is a table of its own, SYSKEYSEQ
+  (`include/cli/autoinc_catalog.hpp`), beside SYSKEY and not in it: SYSKEY
+  rows are versions that are never edited, a counter is edited on every new
+  row, and an older program would read an AUTOINC row in SYSKEY as a UNIQUE
+  key. A table outside a database is refused.
+- Found with A3: a number too long for its field was cut to fit, so an N(1) key
+  held 1 again after 9, on x64 primary keys as well. New rows are now refused
+  (22003) when the numbers no longer fit.
+- Still to come: A4 (the name rule ends).
 
 ## Lesson
 

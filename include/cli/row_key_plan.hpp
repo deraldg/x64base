@@ -39,6 +39,15 @@ std::vector<std::string> minted_field_names(xbase::DbArea& A);
 // whose counter is not in use yet.
 void identity_written(xbase::DbArea& A, int field1, long long value);
 
+// True when the table has a field with a counter: an x64 one-field PRIMARY key
+// or an AUTOINC field.
+bool has_counter(xbase::DbArea& A);
+
+// False, with the reason, when the numbers for `rows` new rows no longer fit
+// in `field1`. Until 2026-12-30 such a number was cut to the field's width, so
+// an N(1) key held 1 again after 9. Always true for a field with no counter.
+bool numbers_fit(xbase::DbArea& A, int field1, std::uint64_t rows, std::string& why);
+
 // For a path that appends one row itself (legacy INSERT): give the current new
 // row its numbers -- the x64 one-field key and a VFP AUTOINC field, where
 // blank. Nothing by the name SID. The caller holds the table lock, calls

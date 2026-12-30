@@ -291,7 +291,7 @@ inline const std::vector<Item>& catalog() {
         {"RULE", "RULE [USAGE|<args...>]", "Inspect or manage validation-rule metadata and rule-oriented helper workflows.", true},
         {"SECHO", "SECHO [USAGE|<text...>]", "Scripted/student echo helper for emitting text from teaching, demo, or test scripts.", true},
         {"SET UNIQUE", "SET UNIQUE [ON|OFF] | SET UNIQUE FIELD <field> ON|OFF", "View or control uniqueness policy for the current SET command context or a specific field.", true},
-        {"SET AUTOINC", "SET AUTOINC | SET AUTOINC FIELD <field> [NEXT <n>] [STEP <s>] | SET AUTOINC FIELD <field> OFF", "Declare the integer field a VFP table numbers on every new row; the table file keeps the next number.", true},
+        {"SET AUTOINC", "SET AUTOINC | SET AUTOINC FIELD <field> [NEXT <n>] [STEP <s>] | SET AUTOINC FIELD <field> OFF", "Declare the integer field a VFP, FoxPro 2.6 or dBASE table numbers on every new row; the next number is kept in the VFP table file, or in the database's key catalog.", true},
         {"SETNEAR", "SETNEAR [ON|OFF|STATUS]", "Compatibility/internal surface for seek-near behavior policy behind SET-family navigation semantics.", true},
         {"PROJECTS", "PROJECTS [USAGE|LIST|OPEN <name>|STATUS]", "Inspect or manage DotTalk++ project/workflow entries and project-oriented local state.", true},
         {"PSHELL", "PSHELL [USAGE|<command...>]", "Invoke or document the PowerShell/platform-shell helper surface where enabled by the runtime policy.", true},

@@ -67,6 +67,8 @@ set(X64BASE_SQLSEL_CORE_SOURCES
   # the read side of the key catalog (the writer needs the identity layer).
   src/cli/key_index.cpp
   src/cli/key_catalog_read.cpp
+  # AUTOINC plan A3: the counter of a classic table, in the same catalog.
+  src/cli/autoinc_catalog.cpp
   # AIF-184 FK2 (2026-12-27): the foreign key check, run at the same points.
   # The catalog writer (fkey_catalog.cpp) stays with the CLI.
   src/cli/foreign_keys.cpp

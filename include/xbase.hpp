@@ -345,9 +345,15 @@ public:
     // AUTOINC plan, VFP step (2026-12-30): a VFP integer field that carries
     // the native autoincrement mark (flags 0x0C). The descriptor holds the
     // NEXT number and the STEP; vfp_autoinc.cpp has the measured rules. Always
-    // false for x64 (its one-field PRIMARY key numbers rows) and classic.
+    // false for x64 (its one-field PRIMARY key numbers rows). A classic table
+    // has no room for either, so its answer comes from its database's key
+    // catalog (xbase/autoinc_hooks.hpp), looked up once per open.
     bool isAutoIncField(int field1) const noexcept;
     bool hasAutoIncField() const noexcept;
+    int  catalog_autoinc_() const noexcept;
+    // Look a classic table's field up again: another program may have declared
+    // it since this open. The paths that number a row call this first.
+    void refreshAutoInc() const noexcept { _catalog_autoinc = -1; }
     // Read from disk now, so a number another process drew is seen.
     bool readAutoInc(int field1, long long& next, int& step);
     // Call it under the append lock or commit fence the minting path holds.
@@ -778,6 +784,7 @@ public:
         _fields.clear();
         _rawFields.clear();
         _extras.clear();
+        _catalog_autoinc = -1;
         _null_flags = NullFlagsColumn{};
         // LOCKSTEP WITH _fields, and the reason this line exists. _null_layout
         // is assigned in ONE place (partitionTrailingSystemField(), below) and
@@ -995,6 +1002,9 @@ private:
     // AIF-091 M1. Parallel to _fields by index; see fieldExtras().
     std::vector<VfpFieldExtras> _extras;
     NullFlagsColumn             _null_flags;
+    // A classic table's AUTOINC field, from its database's key catalog
+    // (xbase/autoinc_hooks.hpp): -1 not looked up yet, 0 none, else 1-based.
+    mutable int                 _catalog_autoinc {-1};
     // Built by partitionTrailingSystemField(); parallel to _fields, 0-based.
     vfp::NullBitLayout          _null_layout;
     bool                        _system_field_not_last {false};
