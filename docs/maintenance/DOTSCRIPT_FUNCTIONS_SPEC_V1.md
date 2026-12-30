@@ -13,7 +13,7 @@
     owner       : member.derald
     author      : member.ai.grok.xai
     date        : 2026-12-29 PT
-    version     : v0.6 (owner-approved pending peer review; M2 to M4 progress added)
+    version     : v0.7 (owner-approved pending peer review; M2 to M4 progress added)
     measured at : development b5e3914b87a1b6ae0a0a3964ededb3b9d311f6ee
 
 ## 0. Authority and how to read this
@@ -412,6 +412,7 @@ On the s17 pattern. Read-only.
 | Interactive prompt | STOP_ON_ERROR does not stop the prompt (`src/cli/cmd_stop_on_error.cpp:40`). A `FUNC_*` error ends only that call | new |
 | QUIT, EXIT in a body | Keep their meaning | inherited: C3 |
 | `?`, CALC, VAR, IF, RETURN, call statements | Calls allowed | new |
+| Indexed assignment, `VAR a[i] = expr` and `$a[i] = expr` | Calls allowed in each index and in the value (sec. 20) | ruled: owner 2026-12-29 |
 | FOR, WHILE and UNTIL conditions, SET FILTER, REPLACE | Refused in v1 (`FUNC_CALL_CONTEXT`) | ruled: FQ3 |
 | SQLSEL, index keys, stored rules and triggers | Refused in v1 (`FUNC_CALL_CONTEXT`) | ruled: FQ3 |
 | SQL mode | Call statements follow the existing SQL-mode refusal (`src/cli/shell_api.cpp:400`) | new |
@@ -803,7 +804,7 @@ is changed and M3 adds no engine behavior.
   not rebind the caller (C1, F11). The CLI test adds one case of the bare
   `$a[i] = expr` form inside a frame. A user function called inside the
   index or value of an indexed assignment is still refused
-  (`FUNC_CALL_CONTEXT`) in both forms.
+  (`FUNC_CALL_CONTEXT`) in both forms at M3. Allowed since v0.7 (sec. 20).
 - **F_T12.** No command releases a variable, so only the first run in a
   session proves that the global was created.
 - **Not in M3.** E7 (M4), E8 (M6), E4a (M5) and every v2 item. ERRORSTOP and
@@ -860,6 +861,22 @@ are in sec. 9.
   are not edited.
 - **Not in M4.** E8 (M6), E4a (M5), E15 and every v2 item.
 
+## 20. User calls in indexed assignment
+
+Added in v0.7. Asked whether user-function calls inside indexed assignment
+should be allowed, the owner answered "allow" on 2026-12-29, about 4:35 PM
+PT. This adds one statement context to those FQ3 allowed. The other FQ3
+refusals stand.
+
+- Calls work in the value and in each index, in `VAR a[i] = expr` and in
+  `$a[i] = expr`. The s9 implementation note gives the order and its effects.
+- F35 and F40 hold. Inside a frame the statement is resumed like the others,
+  and the resume journal also keeps the target, the finished indexes and the
+  resolved element, so nothing before the pending call is evaluated again.
+- Proof: `dottalkpp/data/scripts/dotscript_array_calls_regression.dts`,
+  promoted as `DOTSCRIPT_ARRAY_CALLS` (explicit run, 16 markers, 4 message
+  blocks). The functions CLI test runs it under both entry points.
+
 ## Change log
 
 | Date | Version | Change |
@@ -870,3 +887,4 @@ are in sec. 9.
 | 2026-12-29 | v0.4 | M3 proof script promoted as DOTSCRIPT_FUNC, waiting for the maintainer's run; F_T6 blocked on AIF-038. Added sec. 18. No rule changed. |
 | 2026-12-29 | v0.5 | F_T6 added to DOTSCRIPT_FUNC (40 markers) after AIF-038 indexed assignment was merged into the M3 branch; sec. 18 updated. The F5 note on the bare indexed form comes from AIF-038 (owner ruling 2026-12-29). No function rule changed. |
 | 2026-12-29 | v0.6 | M4 built in source, waiting for the maintainer's run. Sec. 9 records each guard lifted or kept; loops in bodies enabled (FQ7); added sec. 19. |
+| 2026-12-29 | v0.7 | Owner ruling 2026-12-29: user calls allowed in indexed assignment. Added a sec. 9 row and sec. 20. |

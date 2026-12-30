@@ -399,7 +399,8 @@ enum class RegressionValidator {
     WorkspaceViewsSaveV1, // 2026-12-22 views in the workspace file, memo and minidb (DQ-0263 step 2)
     CascadeViewsV1,       // 2026-12-22 Cascade ERP views live against stored rows (DQ-0263 step 3)
     DotscriptFuncV1,       // 2026-12-29 DotScript functions, frames, LOCAL, RETURN (AIF-218 M3)
-    DotscriptNestV1 // 2026-12-29 DotScript nested subscripts and blocks (AIF-218 M4)
+    DotscriptNestV1, // 2026-12-29 DotScript nested subscripts and blocks (AIF-218 M4)
+    DotscriptArrayCallsV1 // 2026-12-29 user functions in indexed assignment (AIF-218, AIF-038)
 };
 
 struct RegressionSpec {
@@ -2939,6 +2940,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false,
         false,
         RegressionValidator::DotscriptNestV1,
+        true    // FUNC_* messages print through cli::cmdout
+    },
+    {
+        "DOTSCRIPT_ARRAY_CALLS",
+        "dotscript_array_calls_regression.dts",
+        "DOTSCRIPT USER FUNCTIONS IN INDEXED ASSIGNMENT (AIF-218 with AIF-038, 2026-12-29 PT; owner ruling that day). Before this a user call in the index or value of VAR a[i] = expr or $a[i] = expr was refused with FUNC_CALL_CONTEXT. DotscriptArrayCallsV1 grades 16 markers and 4 message blocks. C_T1 a call in the value, both forms; C_T2 a call in the index, also nested indexes; C_T3 inside a frame each call runs once through the resume journal, and recursion reaches 999 frames; C_T4 the target and element are fixed before the value runs (arrays spec sec. 9); C_T5 failures write nothing and a call still runs once. NOT CLAIMED: --script, which src/tests/test_dotscript_functions_cli.py runs. Fixture-free; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DotscriptArrayCallsV1,
         true    // FUNC_* messages print through cli::cmdout
     }
 };
@@ -19646,6 +19656,61 @@ bool validate_dotscript_nest(const RegressionSpec& spec, const std::string& tran
     return true;
 }
 
+// DOTSCRIPT_ARRAY_CALLS (2026-12-29 user functions in indexed assignment (AIF-218, AIF-038)). Every marker once, in order and true; each
+// expected message inside its own block.
+bool validate_dotscript_array_calls(const RegressionSpec& spec, const std::string& transcript)
+{
+    const char* L = "DOTSCRIPT_ARRAY_CALLS";
+    static constexpr std::array<std::array<const char*, 2>, 4> kBlocks = {{
+        {{"DSC-E1", "Array index 9 is outside the valid range 1..2."}},
+        {{"DSC-E2", "VAR error: division by zero"}},
+        {{"DSC-E3", "Array index \"1\" is not an exact integer."}},
+        {{"DSC-E4", "DSC_TICK takes 1 argument(s) but got 0."}}
+    }};
+    for (const auto& want : kBlocks) {
+        const std::string id = want[0];
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, id + "-BEGIN", id + "-END", lines, error)) {
+            std::cout << L << ": FAIL -- " << id << ": " << error << "\n";
+            return false;
+        }
+        bool seen = false;
+        for (const std::string& line : lines) {
+            if (line.find(want[1]) != std::string::npos) { seen = true; break; }
+        }
+        if (!seen) {
+            std::cout << L << ": FAIL -- " << id << " did not print: " << want[1] << "\n";
+            return false;
+        }
+    }
+    if (transcript.find("DSC-REGRESSION-DONE") == std::string::npos) {
+        std::cout << L << ": FAIL -- the script did not reach its end.\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 16> kMarkers = {{
+        "C_T1_var_form",
+        "C_T1_bare_form",
+        "C_T2_var_form",
+        "C_T2_bare_form_both_sides",
+        "C_T2_nested_indexes",
+        "C_T3_result",
+        "C_T3_shared_array_written",
+        "C_T3_each_call_once",
+        "C_T3_global_untouched",
+        "C_T3_recursion_to_999",
+        "C_T4_target_fixed_before_value",
+        "C_T4_same_inside_frame",
+        "C_T4_element_fixed_before_value",
+        "C_T5_bad_index_skips_value",
+        "C_T5_failed_value_once",
+        "C_T5_nothing_written"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "C_T", kMarkers)) return false;
+    std::cout << L << ": PASS -- 16 markers and 4 message blocks.\n";
+    return true;
+}
+
 bool validate_dotscript_func(const RegressionSpec& spec, const std::string& transcript)
 {
     const char* L = "DOTSCRIPT_FUNC";
@@ -19970,6 +20035,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sort_row_rules(transcript);
         case RegressionValidator::DotscriptNestV1:
             return validate_dotscript_nest(spec, transcript);
+        case RegressionValidator::DotscriptArrayCallsV1:
+            return validate_dotscript_array_calls(spec, transcript);
         case RegressionValidator::DotscriptFuncV1:
             return validate_dotscript_func(spec, transcript);
         case RegressionValidator::CascadeViewsV1:

@@ -53,6 +53,8 @@ NEST_MARKERS = 24
 NEST_MESSAGES = ["self-call/recursive script call is not allowed",
                  "Call to DSN_EDGE exceeds the maximum call depth of 1000.",
                  "LOOP without ENDLOOP in the body."]
+CALLS = HAND.parents[1] / "dotscript_array_calls_regression.dts"
+CALLS_MARKERS = 16
 SCRIPT_DEPTH = 16  # kDotScriptMaxScriptDepth
 
 ONE = ["FUNCTION ONE1($A)", "RETURN $A", "ENDFUNC"]
@@ -154,7 +156,8 @@ def main():
         for helper in (NEST.parent / "dotscript_nesting").glob("*.dts"):
             (Path(folder) / helper.name).write_text(helper.read_text(encoding="utf-8"), encoding="utf-8")
         cases = [*CASES, proof_case(folder), depth_case(folder),
-                 proof_case(folder, NEST, "M4 proof script", NEST_MESSAGES, "DSN-REGRESSION-DONE")]
+                 proof_case(folder, NEST, "M4 proof script", NEST_MESSAGES, "DSN-REGRESSION-DONE"),
+                 proof_case(folder, CALLS, "array calls proof script", ["VAR error: division by zero"], "DSC-REGRESSION-DONE")]
         for nested in (False, True):
             for name, lines, want, forbid in cases:
                 code, said = run(engine, folder, lines, nested)
@@ -170,6 +173,10 @@ def main():
                     got = re.findall(r"N_T\w+:(\.[TF]\.)", said)
                     if got != [".T."] * NEST_MARKERS:
                         problems.append(f"{got.count('.T.')} of {NEST_MARKERS} markers true")
+                if name == "array calls proof script":
+                    got = re.findall(r"C_T\w+:(\.[TF]\.)", said)
+                    if got != [".T."] * CALLS_MARKERS:
+                        problems.append(f"{got.count('.T.')} of {CALLS_MARKERS} markers true")
                 if name == "script depth cap" and said.count("DOTSCRIPT: running") != SCRIPT_DEPTH:
                     problems.append("wrong number of scripts ran")
                 if code != 0:
@@ -179,7 +186,7 @@ def main():
                       + (": " + "; ".join(problems) if problems else ""))
                 if problems and "-v" in sys.argv:
                     print(said)
-    total = 2 * (len(CASES) + 3)
+    total = 2 * (len(CASES) + 4)
     print(f"{total - failed} of {total} cases held")
     return 1 if failed else 0
 

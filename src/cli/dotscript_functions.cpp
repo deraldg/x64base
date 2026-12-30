@@ -520,6 +520,10 @@ bool resumable(const std::string& line) {
     if (dottalk::expr::user_call_in(line).empty()) return false;
     const std::string w = command_of(line);
     if (w == "FORMULA" || w == "CALC" || w == "VAR" || w == "IF" || w == "RETURN") return true;
+    if (!w.empty() && w[0] == '$') {   // bare $a[i] = expr runs as VAR
+        std::string rest;
+        return dottalk::array::bare_indexed_assignment(line, rest);
+    }
     return is_call_statement(line);
 }
 

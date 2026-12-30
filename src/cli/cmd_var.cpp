@@ -48,6 +48,7 @@
 //   the change. An assignment that would put an array inside itself is refused.
 //   $<name>[<index>] = <expression> on a line of its own does the same thing.
 //   That bare form needs an index; $<name> = <expression> is not an assignment.
+//   A user function may be called in an index or in the value; each call runs once.
 //
 // risk:
 //   mutates_table_data: no
@@ -71,6 +72,7 @@
 #include "cli/expr/function_signature.hpp"
 #include "command_output.hpp"
 #include <cmath>
+#include <memory>
 #include <iomanip>
 #include <locale>
 #include <unordered_map>
@@ -146,8 +148,22 @@ static void var_eval_error(const std::string& err) {
     std::cout << "VAR error: " << (err.empty() ? "evaluation failed" : err) << "\n";
 }
 
+// What one indexed assignment has finished. Inside a function body a user
+// call suspends the statement and it is run again; this is kept in the resume
+// journal so the target is read once and each index is evaluated once.
+struct PendingAssign {
+    arr::Value root;
+    std::vector<arr::Value> indexes;
+    std::size_t done = 0;
+    bool resolved = false;
+    arr::ElementLValue element;
+    arr::ResolveFailure why;
+};
+
 // Order of sec. 9: the target, each index once, every level, the right-hand
 // side, the cycle check, then the one mutation.
+// User functions may be called in an index and in the value (owner ruling
+// 2026-12-29).
 static void assign_element(xbase::DbArea& current, const std::string& text) {
     std::string name, expr;
     std::vector<std::string> parts;
@@ -156,24 +172,36 @@ static void assign_element(xbase::DbArea& current, const std::string& text) {
     if (!check.ok) { std::cout << check.message << "\n"; return; }
 
     const std::string target = "$" + name;
-    arr::Value root;
-    if (!dottalk::dotscript::session_vars().get(name, root) || !arr::is_array(root)) {
-        array_error(MessageId::ArrayExpected, {{"target", target}});
-        return;
+    dottalk::expr::UserCallJournal* journal = dottalk::expr::armed_user_call_journal();
+    std::shared_ptr<PendingAssign> held;
+    if (journal && journal->statement) {
+        held = std::static_pointer_cast<PendingAssign>(journal->statement);
+    } else {
+        held = std::make_shared<PendingAssign>();
+        if (!dottalk::dotscript::session_vars().get(name, held->root) || !arr::is_array(held->root)) {
+            array_error(MessageId::ArrayExpected, {{"target", target}});
+            return;
+        }
+        held->indexes.resize(parts.size());
+        if (journal) journal->statement = held;
     }
+    dottalk::expr::UserCallScope user_calls(true);
 
     std::string err;
-    std::vector<arr::Value> indexes(parts.size());
-    for (std::size_t k = 0; k < parts.size(); ++k) {
+    std::vector<arr::Value>& indexes = held->indexes;
+    for (; held->done < parts.size(); ++held->done) {
+        const std::size_t k = held->done;
         if (!dottalk::expr::eval_rhs_index(&current, parts[k], indexes[k], &err, declared_numeric)) {
+            if (dottalk::expr::user_call_suspended()) return;   // the executor resumes this line
             var_eval_error(err);
             return;
         }
+        if (journal) journal->operands.reset();   // the next expression starts clean
     }
 
-    arr::ElementLValue element;
-    arr::ResolveFailure why;
-    if (!arr::resolve_element(root, indexes, element, why)) {
+    arr::ElementLValue& element = held->element;
+    arr::ResolveFailure& why = held->why;
+    if (!held->resolved && !arr::resolve_element(held->root, indexes, element, why)) {
         const std::string at = index_text(indexes[why.level]);
         switch (why.err) {
             case arr::ArrayError::IndexRange:
@@ -191,8 +219,14 @@ static void assign_element(xbase::DbArea& current, const std::string& text) {
         return;
     }
 
+    held->resolved = true;
+
     arr::Value value;
-    if (!dottalk::expr::eval_rhs_avalue(&current, expr, value, &err)) { var_eval_error(err); return; }
+    if (!dottalk::expr::eval_rhs_avalue(&current, expr, value, &err)) {
+        if (dottalk::expr::user_call_suspended()) return;
+        var_eval_error(err);
+        return;
+    }
 
     arr::LValue& slot = element;
     arr::ArrayError e = arr::ArrayError::None;

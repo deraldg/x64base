@@ -127,6 +127,7 @@ std::string refuse_user_call(const std::string& name, const std::string& context
 // executor has put the result here. Recorded operands are not evaluated twice.
 struct UserCallJournal {
     std::shared_ptr<void> operands;               // evaluator-private
+    std::shared_ptr<void> statement;              // command-private: what a statement of several expressions has finished
     bool suspended = false;
     std::size_t at = 0;                           // evaluator position of the pending call
     std::shared_ptr<const UserFnEntry> pending;
