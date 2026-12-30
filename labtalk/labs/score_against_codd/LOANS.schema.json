@@ -1,0 +1,22 @@
+{
+  "version": "1.0",
+  "name": "LOANS",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "description": "One tool lent to one member. All loans are made up.",
+  "fields": [
+    {"name": "LOAN", "type": "C", "length": 3, "required": true},
+    {"name": "MEMBER", "type": "C", "length": 3, "required": true},
+    {"name": "TOOL", "type": "C", "length": 12, "required": true},
+    {"name": "DAYS", "type": "N", "length": 3, "decimals": 0, "required": true}
+  ],
+  "keys": [
+    {"name": "UK_LOANS", "fields": ["LOAN"]}
+  ],
+  "relations": [
+    {"name": "LOANS_MEMBERS", "parent_table": "MEMBERS", "child_table": "LOANS", "cardinality": "1:N", "enforce": "HARD",
+     "on": [{"parent": "MEMBER", "child": "MEMBER"}]}
+  ]
+}
