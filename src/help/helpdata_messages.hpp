@@ -1400,7 +1400,10 @@ enum class MessageId {
     // them now"): USE NOINDEX keeps the table's index current; a table whose
     // index could not be opened says writes will not update it. APPENDED.
     IndexUpkeepOpenText,
-    IndexUpkeepFailedText
+    IndexUpkeepFailedText,
+    // 2026-12-29, AIF-219 E15: a block left open at the end of a script. APPENDED.
+    ScriptUnclosedBlockWarning,
+    ScriptUnclosedBlockError
 };
 
 struct MessageDef {

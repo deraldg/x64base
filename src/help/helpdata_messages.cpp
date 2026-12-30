@@ -3611,6 +3611,8 @@ const std::vector<MessageDef>& all_messages()
             "ERROR",
             "{file}:{line}: {detail}"
         },
+        { MessageId::ScriptUnclosedBlockWarning, "SCRIPT_UNCLOSED_BLOCK_WARNING", "RUNTIME:SCRIPT", "WARNING", "WARNING", "SCRIPT: {file}:{line}: warning: {opener} block is not closed; {closer} is missing before the end of the script." },
+        { MessageId::ScriptUnclosedBlockError, "SCRIPT_UNCLOSED_BLOCK_ERROR", "RUNTIME:SCRIPT", "ERROR", "ERROR", "SCRIPT: {file}:{line}: error: {opener} block is not closed; {closer} is missing before the end of the script." },
         {
             MessageId::ImportUsageText,
             "IMPORT_USAGE_TEXT",
@@ -10591,6 +10593,8 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::ScriptLineErrorText, "fr", "{file}:{line}: {detail}" },
         { MessageId::ScriptLineErrorText, "de", "{file}:{line}: {detail}" },
         { MessageId::ScriptLineErrorText, "it", "{file}:{line}: {detail}" },
+        { MessageId::ScriptUnclosedBlockWarning, "en-US", "SCRIPT: {file}:{line}: warning: {opener} block is not closed; {closer} is missing before the end of the script." },
+        { MessageId::ScriptUnclosedBlockError, "en-US", "SCRIPT: {file}:{line}: error: {opener} block is not closed; {closer} is missing before the end of the script." },
         { MessageId::ImportUsageText, "en-US", "Usage:\n  IMPORT USAGE\n  IMPORT <csvfile>\nNotes:\n  - IMPORT requires an open table except for IMPORT USAGE.\n  - CSV headers are matched to field names case-insensitively.\n  - IMPORT appends records to the current table." },
         { MessageId::ImportUsageText, "es", "Uso:\n  IMPORT USAGE\n  IMPORT <csvfile>\nNotas:\n  - IMPORT requiere una tabla abierta, excepto IMPORT USAGE.\n  - Los encabezados CSV se asignan a los nombres de campo sin distinguir mayúsculas.\n  - IMPORT añade registros a la tabla actual." },
         { MessageId::ImportUsageText, "fr", "Utilisation :\n  IMPORT USAGE\n  IMPORT <csvfile>\nRemarques :\n  - IMPORT requiert une table ouverte, sauf IMPORT USAGE.\n  - Les en-têtes CSV sont associés aux noms de champs sans tenir compte de la casse.\n  - IMPORT ajoute des enregistrements à la table courante." },
