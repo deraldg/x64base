@@ -25,7 +25,7 @@ Part of the [SET Family](/docs/dottalk/set-family). Checked against engine commi
 | `SET COMMIT CHUNK` / `SET COMMIT CHUNK <rows>\|OFF` / `SET COMMIT CHUNK DEFAULT [<rows>]` / `SET COMMIT CHUNK MB <n>` / `SET COMMIT CHUNK STATUS` | **Experimental.** Write a large buffered `COMMIT` in chunks, by rows (default 10000) and, if set, also by megabytes. `OFF` applies it as one piece. A chunked commit writes a journal first, so it can resume after a crash. Today this covers updates and deletes in one table; inserts and commits across tables still go as one chunk. |
 | `SET BLOBMAX` / `SET BLOBMAX TO <bytes>\|DEFAULT` / `SET BLOBMAX STATUS` | **Experimental.** The largest BLOB value an x64 table accepts, in bytes. Default 1 GiB. `APPEND MEMO` refuses a value that would pass it. |
 
-## Not implemented: twelve VFP settings
+## Not implemented: eleven VFP settings
 
 This list began with twelve settings. One has since been built: `SET REPROCESS`,
 in the table above, though it counts milliseconds where Visual FoxPro counts
