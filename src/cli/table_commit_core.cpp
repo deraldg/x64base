@@ -515,7 +515,7 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
     bool index_failed = false;
 
     // WM-11 (AIF-177): a new row gets the keys the file mints -- its declared
-    // PRIMARY field, a registered unique field, SID -- exactly as APPEND
+    // PRIMARY field, a registered unique field, an AUTOINC field -- exactly as APPEND
     // gives them, where the staged row left that field out or blank. Minted
     // here, under the append fence, because only here does the row exist: a
     // value planned at staging would repeat across the rows of one

@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: helper
-// owns: the keys a new row is given (declared PRIMARY / registered unique, SID)
+// owns: the keys a new row is given (declared PRIMARY / registered unique / AUTOINC)
 // project: project.x64base.runtime
 // lane: AIF-177
 // owner: member.derald
@@ -33,11 +33,6 @@
 
 namespace
 {
-    // DQ-0261: where the name-only SID notice goes, and the tables already told.
-    dottalk::rowkeys::NoticeSink g_notice_sink = nullptr;
-    std::mutex g_notice_mu;
-    std::set<std::string> g_notice_told;
-
     static std::string up_copy(std::string s)
     {
         for (char& ch : s)
@@ -204,7 +199,7 @@ namespace
     // field marked only SET UNIQUE FIELD <f> ON stays blank on APPEND, as a
     // C field such as a customer code must (before, APPEND wrote "1" into
     // it). DOTTALK_UNIQUE_MINT=1 brings the old numbering back for a table
-    // that relied on it. SID numbered by name is plan_sid_if_needed below.
+    // that relied on it. Until AUTOINC step A4 (2026-12-30) a field named SID was numbered by its name too.
     // AUTOINC plan, x64 step (owner 2026-12-25 PT: the counter goes behind the
     // existing one-field primary key; card "Old programs refuse it"). The
     // x64 header's autoq_next holds the next number once DBF64_FLAG_AUTOQ_LIVE
@@ -377,69 +372,6 @@ namespace
             plan.push_back(PlannedKey{f, std::to_string(identity_next(A, f, trace))});
         }
     }
-
-    // DQ-0261: one line per table per process, only when a sink is installed.
-    // Keyed by the table's file, so two aliases of one table share the notice.
-    static void note_name_only_sid(xbase::DbArea& A, long long next)
-    {
-        dottalk::rowkeys::NoticeSink sink = nullptr;
-        {
-            std::lock_guard<std::mutex> lk(g_notice_mu);
-            sink = g_notice_sink;
-            if (!sink) return;
-            std::string key = up_copy(A.filename());
-            if (key.empty()) key = up_copy(A.name());
-            if (!g_notice_told.insert(key).second) return;
-        }
-        std::string table = A.name();
-        if (table.empty()) table = "this table";
-        // AUTOINC ruling A-e (2026-12-25 PT): the advice must be one this
-        // table accepts. SET UNIQUE FIELD ... PRIMARY is stored in the x64
-        // header only; a VFP or classic table refuses it, so those are told
-        // what replaces the name rule instead of a command they cannot run.
-        // Same test as DbArea::setPrimaryKeyDurable (x64_field_meta.cpp).
-        const bool x64 = (A.versionByte() == xbase::DBF_VERSION_64);
-        const auto v = A.versionByte();
-        const bool vfp = (v == 0x30 || v == 0x31 || v == 0x32);
-        const int sid = field_index_by_name_ci(A, "SID");
-        const bool integer = sid > 0 && A.fields()[static_cast<std::size_t>(sid - 1)].type == 'I';
-        sink("NOTE: " + table + ".SID was numbered " + std::to_string(next) +
-             " only because the field is named SID; nothing declares it. Numbering by"
-             " name will end." +
-             std::string(x64 ? " To keep it: SET UNIQUE FIELD SID PRIMARY."
-                       : vfp ? (integer ? " To keep it: SET AUTOINC FIELD SID."
-                                        : " To keep it: make SID an integer (I) field, then"
-                                          " SET AUTOINC FIELD SID.")
-                       : " To keep it: SET AUTOINC FIELD SID.") +
-             " (Shown once per table.)");
-    }
-
-    static void plan_sid_if_needed(xbase::DbArea& A, std::vector<PlannedKey>& plan, bool trace)
-    {
-        const int sid = field_index_by_name_ci(A, "SID");
-        if (sid <= 0) return;
-
-        // ALREADY PLANNED BY THE REGISTRY, AND THE BLANK CHECK BELOW CANNOT SEE
-        // THAT. A field can be declared PRIMARY and also be named SID -- the
-        // PKPOLICY fixture is exactly that table -- and the plan has not been
-        // applied to the buffer yet, so A.get() still reads blank. Without this
-        // the same field is planned twice; the two values agree today because
-        // both come from the same scan of the same column, and relying on that
-        // agreement is how a duplicate-key generator gets written by accident.
-        for (const PlannedKey& p : plan) {
-            if (p.field1 == sid) return;
-        }
-
-        const std::string v = A.get(sid);
-        if (!trim_copy(v).empty()) return;
-
-        const long long next = compute_next_numeric(A, sid);
-        if (trace) {
-            std::cout << "[APPEND TRACE] SID field #" << sid << " next=" << next << "\n";
-        }
-        plan.push_back(PlannedKey{sid, std::to_string(next)});
-        note_name_only_sid(A, next);
-    }
 } // namespace
 
 namespace dottalk::rowkeys {
@@ -456,7 +388,6 @@ std::vector<std::string> minted_field_names(xbase::DbArea& A)
     } catch (...) {}
     for (int f = 1; f <= static_cast<int>(A.fields().size()); ++f)
         if (A.isAutoIncField(f)) out.push_back(up_copy(A.fields()[static_cast<std::size_t>(f - 1)].name));
-    out.push_back("SID");
     return out;
 }
 
@@ -583,7 +514,6 @@ std::vector<std::pair<int, std::string>> plan_new_row_keys(xbase::DbArea& A, boo
         std::vector<PlannedKey> plan;
         plan_registered_uniques(A, plan, trace);
         plan_autoinc_fields(A, plan, trace);
-        plan_sid_if_needed(A, plan, trace);
         // Re-read rather than trust the buffer the last scan left behind.
         if (!A.readCurrent())
             return {};
@@ -608,12 +538,6 @@ std::vector<MintedRow> minted_rows_take() {
     out.swap(g_minted);
     return out;
 }
-void set_notice_sink(NoticeSink sink) noexcept
-{
-    std::lock_guard<std::mutex> lk(g_notice_mu);
-    g_notice_sink = sink;
-}
-
 void minted_rows_note(MintedRow row) { if (g_minted_armed) g_minted.push_back(std::move(row)); }
 bool minted_rows_armed() noexcept { return g_minted_armed; }
 

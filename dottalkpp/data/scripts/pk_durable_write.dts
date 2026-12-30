@@ -27,8 +27,9 @@
 * minted the key. THE FIXTURE ANSWERED ITS OWN QUESTION.
 *
 * So SID stays in the table ON PURPOSE, as a LIVE CONTROL rather than as the
-* subject. EMPNO is declared and stamped; SID is declared nowhere and is minted
-* by name. One APPEND in run 2 writes both, in the same row, in the same call,
+* subject. EMPNO is declared and stamped; SID is declared nowhere and, since the
+* name rule ended (AUTOINC step A4, 2026-12-30), stays blank. One APPEND in run 2
+* leaves both, in the same row, in the same call,
 * and the difference between them isolates the one thing under test: whether
 * key GENERATION reads the same authority key ENFORCEMENT reads. A control that
 * rides in the same row as the arm cannot diverge from it for any other reason.
@@ -73,11 +74,10 @@ APPEND
 REPLACE LNAME WITH "ALPHA"
 ? "PKD_W1_first_key_is_1:" + (EMPNO = 1)
 
-* PKD_W5 -- THE CONTROL IS ALIVE IN THE DECLARING PROCESS. The magic-name
-* generator fires here too, so run 2's reading of SID is comparable to this one
-* rather than to nothing. If this reads .F. the control is dead and run 2's
-* discrimination is worthless -- which is a fixture failure, not a finding.
-? "PKD_W5_undeclared_SID_minted_by_name:" + (SID = 1)
+* PKD_W5 -- THE CONTROL. Until AUTOINC step A4 (2026-12-30) this SID was minted
+* for its name. Now nothing declares it, so it stays blank beside the numbered
+* EMPNO, and EMPNO's number can only come from the declaration.
+? "PKD_W5_undeclared_SID_stays_blank:" + EMPTY(SID)
 
 APPEND
 REPLACE LNAME WITH "BETA"

@@ -115,7 +115,7 @@ Rules Rules::load(xbase::DbArea& area)
     Rules out;
     if (!area.isOpen()) return out;
     const dottalk::constraints::rules::SnapshotScope one_rule_set;
-    std::set<std::string> numbered{"SID"};
+    std::set<std::string> numbered;
     bool numbered_known = false;
 
     const int n = static_cast<int>(area.fields().size());

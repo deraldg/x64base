@@ -40,6 +40,9 @@
 * only marker in the tree that says so in one line. No suite runs this -- it is
 * an explicit-run instrument, and it is NOT registered in kRegressionSpecs.
 *
+* SINCE AUTOINC STEP A4 (2026-12-30) nothing numbers SID by its name, so PKGEN2
+* has one generated field and PROBE_B2 reads that SID stays blank.
+*
 * HOW TO RUN IT: DOTSCRIPT with an ABSOLUTE path, in a session whose data lane
 * is acknowledged. IT ENDS IN QUIT, deliberately, so it can be launched as a
 * child process the way pk_durability_child.ps1 launches the other two -- run it
@@ -97,7 +100,7 @@ SET UNIQUE FIELD EMPNO PRIMARY
 
 APPEND
 ? "PROBE_B1_declared_field_minted_beside_SID:" + (EMPNO = 1)
-? "PROBE_B2_magic_name_SID_minted:" + (SID = 1)
+? "PROBE_B2_undeclared_SID_stays_blank:" + EMPTY(SID)
 
 REPLACE LNAME WITH "ROW1"
 ? "PROBE_B_GUARD_row_exists_and_accepts_writes:" + (ALLTRIM(LNAME) = "ROW1")

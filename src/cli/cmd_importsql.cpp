@@ -2669,7 +2669,7 @@ namespace
         {
             std::vector<std::string> minters;
             bool minters_known = true;
-            // The fields the append numbers (K-h: the primary key and SID).
+            // The fields the append numbers (K-h: the primary key or an AUTOINC field).
             try { minters = dottalk::rowkeys::minted_field_names(area); }
             catch (...) { minters_known = false; }
             std::string uncovered;

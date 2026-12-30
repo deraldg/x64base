@@ -245,9 +245,6 @@ int main(int argc, char** argv) {
         warn_if_not_utf8_console("main() after init_utf8");
         warn_if_vt_input_enabled("main() after init_utf8");
 
-        // DQ-0261: the CLI is the one front end that reports SID numbering by name.
-        dottalk::rowkeys::set_notice_sink([](const std::string& line) { std::cout << line << "\n"; });
-
         emit_startup_trace("main: before run_with_optional_script");
         return run_with_optional_script(argc, argv);
 

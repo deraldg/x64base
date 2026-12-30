@@ -60,7 +60,7 @@ Write-Host "PKDUR: run 2 of 2 -- reopen WITHOUT redeclaring (process 2)"
 
 $expected = @(
     @{ File = $run1Alt; Name = "PKD_W1_first_key_is_1";                           Expect = $true  },
-    @{ File = $run1Alt; Name = "PKD_W5_undeclared_SID_minted_by_name";            Expect = $true  },
+    @{ File = $run1Alt; Name = "PKD_W5_undeclared_SID_stays_blank";               Expect = $true  },
     @{ File = $run1Alt; Name = "PKD_W2_second_key_is_2";                          Expect = $true  },
     @{ File = $run1Alt; Name = "PKD_W3_refused_in_declaring_process";             Expect = $true  },
     @{ File = $run1Alt; Name = "PKD_W4_row1_is_ALPHA";                            Expect = $true  },
@@ -69,7 +69,7 @@ $expected = @(
     @{ File = $run2Alt; Name = "PKD_T1_primary_survived_restart";                 Expect = $true  },
     @{ File = $run2Alt; Name = "PKD_T2_still_1_after_reopen";                     Expect = $true  },
     @{ File = $run2Alt; Name = "PKD_G3_undeclared_append_parked_on_a_blank_row";  Expect = $true  },
-    @{ File = $run2Alt; Name = "PKD_G5_undeclared_SID_minted_by_name";            Expect = $true  },
+    @{ File = $run2Alt; Name = "PKD_G5_undeclared_SID_stays_blank";               Expect = $true  },
     @{ File = $run2Alt; Name = "PKD_T3_stamped_key_minted_without_a_declaration"; Expect = $true  },
     @{ File = $run2Alt; Name = "PKD_T3B_stamped_key_left_at_zero";                Expect = $false },
     @{ File = $run2Alt; Name = "PKD_T4_the_key_could_be_filled_by_hand";          Expect = $false },
@@ -119,7 +119,7 @@ $guardsBad = @($contradicted | Where-Object { $_ -like "PKD_G*" -or $_ -like "PK
 if ($guardsBad.Count -gt 0) {
     Write-Host "PK DURABILITY: UNPROVEN -- a guard contradicted, so the arms say nothing about durability."
     Write-Host "  PKD_W3 means enforcement is broken on this build ENTIRELY, which is a different finding from a lost declaration."
-    Write-Host "  PKD_G5 means the undeclared SID generator did not fire, so PKD_T3 is measuring the wrong thing."
+    Write-Host "  PKD_G5 means a field that nothing declares was numbered, so PKD_T3 does not prove the declaration."
     exit 1
 }
 

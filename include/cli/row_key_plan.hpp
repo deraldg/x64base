@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: header
-// owns: the keys a new row is given (declared PRIMARY / registered unique, SID), reported back as generated keys (XWP 1.3)
+// owns: the keys a new row is given (declared PRIMARY / registered unique / AUTOINC), reported back as generated keys (XWP 1.3)
 // project: project.x64base.runtime
 // lane: AIF-177
 // owner: member.derald
@@ -19,16 +19,16 @@ namespace xbase { class DbArea; }
 namespace dottalk::rowkeys {
 
 // The keys the file mints for the new, blank row `A` is on, as (field,
-// value) pairs: each declared PRIMARY or registered unique field that is
-// blank, and a blank SID, each the column's highest value plus one. Planned
+// value) pairs: each declared PRIMARY, registered unique or AUTOINC field that
+// is blank. Planned
 // and not set; the buffer is re-read before return. `trace` prints the
 // [APPEND TRACE] lines APPEND has always printed.
 std::vector<std::pair<int, std::string>> plan_new_row_keys(xbase::DbArea& A, bool trace);
 
 // The names of the fields an append numbers when it finds them blank: the
 // one-field PRIMARY key (ruling K-h: only the identity key mints; every
-// registered unique field with DOTTALK_UNIQUE_MINT=1), a VFP field declared
-// AUTOINC, and SID (by name, DQ-0261). Upper case.
+// registered unique field with DOTTALK_UNIQUE_MINT=1) and a field declared
+// AUTOINC. Never by a name (DQ-0261, closed by AUTOINC step A4). Upper case.
 std::vector<std::string> minted_field_names(xbase::DbArea& A);
 
 // AUTOINC plan, x64 step (2026-12-25 PT): a path that writes a one-field
@@ -97,14 +97,5 @@ std::vector<MintedRow> minted_rows_take();
 // Called by COMMIT for each appended row; does nothing unless armed.
 void minted_rows_note(MintedRow row);
 bool minted_rows_armed() noexcept;
-
-// DQ-0261 (owner card "Warn now, stop later", 2026-12-22 PT): a blank field
-// that is numbered only because it is NAMED SID -- no PRIMARY or UNIQUE
-// declaration asked for it -- is reported once per table per process, through
-// this sink. With no sink installed (the ODBC driver, the GUI, the tests) the
-// numbering is silent, as before. The CLI installs one in main(). Numbering by
-// name ends once the IDENTITY mark exists (composite keys plan, K1/K3).
-using NoticeSink = void (*)(const std::string& line);
-void set_notice_sink(NoticeSink sink) noexcept;
 
 } // namespace dottalk::rowkeys

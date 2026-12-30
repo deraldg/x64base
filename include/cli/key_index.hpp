@@ -127,7 +127,7 @@ struct RowValues {
 // normalizer refuses is kept as given (the write refuses it itself).
 RowValues user_row(const xbase::DbArea& A, const std::vector<std::pair<int, std::string>>& writes);
 // Marks as unknown each field a new row's append mints when the write leaves
-// it out (SET UNIQUE FIELD fields, and SID), so those keys are not checked
+// it out (the primary key, an AUTOINC field), so those keys are not checked
 // against a blank the row will never hold.
 void mark_minted(xbase::DbArea& A, RowValues& row);
 

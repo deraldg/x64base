@@ -47,7 +47,7 @@ public:
     // REQUIRED field has a value (not blank and not NULL, RD-b). `filled` gets
     // the fields this call filled. On false `error` names the field, and `row`
     // must not be stored. A field the file numbers itself (PRIMARY, a UNIQUE
-    // field, SID) gets its number later, under the append fence, so REQUIRED
+    // field) gets its number later, under the append fence, so REQUIRED
     // does not ask for it here.
     bool complete(Row& row, std::vector<int>& filled, std::string& error) const;
 

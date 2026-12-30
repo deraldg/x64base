@@ -349,8 +349,8 @@ GO 6
 ; beyond the imported columns, and the key must come out MINTED, not blank --
 ; a stamped blank can never be filled by engine or operator, so a blank here
 ; is a row the table can never repair (the FINDING_A_FRESH_PROCESS state).
-; The key is deliberately NOT named SID: a field named SID is minted by
-; spelling alone (plan_sid_if_needed, proven by PKP_P1 below), and an arm
+; The key is deliberately NOT named SID: until AUTOINC step A4 (2026-12-30) a
+; field named SID was minted by spelling alone, and an arm
 ; whose key the magic name would mint anyway measures the name, not the
 ; import path. PKEY is minted only if the import path runs the registered
 ; generator. WITNESSED GREEN on the red run of 2026-09-23: PKEY read 2.
@@ -398,8 +398,8 @@ ERASE TABLE PKIMP CONFIRM
 ;
 ; P1 is the guard and uses SID, the channel that stayed green throughout the
 ; failing run, so it proves the row exists without depending on what is under
-; test. It doubles as the magic-name control: PKPPROBE declares nothing, so a
-; green P1 is plan_sid_if_needed minting by spelling alone.
+; test. Since AUTOINC step A4 (2026-12-30) it reads the opposite of what it did:
+; PKPPROBE declares nothing, so its SID stays blank.
 ;
 ; ----------------------------------------------------------------------------
 ; CORRECTED 2026-09-08. THE READING RULE ABOVE IS WRONG AND IS LEFT STANDING.
@@ -440,7 +440,7 @@ SELECT 3
 USE PKPPROBE
 APPEND
 REPLACE LNAME WITH "PROBE"
-? "PKP_P1_undeclared_key_minted_by_name:" + (SID = 1)
+? "PKP_P1_undeclared_sid_stays_blank:" + EMPTY(SID)
 ? "PKP_P2_undeclared_nonkey_write_landed:" + (ALLTRIM(LNAME) = "PROBE")
 CLOSE
 ERASE TABLE PKPPROBE CONFIRM

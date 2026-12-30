@@ -5,10 +5,10 @@
 ;  https://claude.ai/artifact/DmaybkMeAQzg1u6gc5NW4M, rulings A-a..A-e;
 ;  finding docs/maintenance/AIF156_FINDING_NUMBERING_BY_THE_NAME_SID_V1.md)
 ;
-; WHY THIS EXISTS. APPEND numbers a blank field only because it is named
-; SID (row_key_plan.cpp plan_sid_if_needed). SID was the owner's test field
+; WHY THIS EXISTS. APPEND numbered a blank field only because it was named
+; SID (until step A4, 2026-12-30). SID was the owner's test field
 ; for autoincrement, never the design: "that should be a type not a name".
-; The name rule also numbers SID where it is a REFERENCE to a student
+; The name rule also numbered SID where it is a REFERENCE to a student
 ; (ENROLL.SID, STUD_MAJ.SID), so it can invent one. This spec is written
 ; FIRST, test-only; steps A1 (x64 key counter), A2 (VFP), A3 (classic) and
 ; A4 (the name rule ends) turn arms green one by one.
@@ -19,6 +19,8 @@
 ; keeps the mark (0x0C), the next number and the step in the field
 ; descriptor, byte for byte as Visual FoxPro 9 writes them.
 ; A3 (2026-12-30 PT): T9 green (4 of 7), and guards G16 to G23.
+; A4 (2026-12-30 PT): T3, T4 and T5 green (7 of 7). The name rule is gone.
+; They read EMPTY(SID): a blank numeric field is not equal to 0.
 ;
 ; SHAPE (the KEYS idiom). Part A guards must read .T. on every build.
 ; Part B arms state the target; AutoincPolicyV1 counts the arms that read
@@ -129,14 +131,14 @@ CLOSE
 CREATE X64 AIC (SID N(8,0), NAME C(10))
 APPEND
 ? "AI_P1_unmarked_sid_after_append:" + STR(SID)
-? "AI_T3_x64_unmarked_sid_stays_blank:" + (SID = 0)
+? "AI_T3_x64_unmarked_sid_stays_blank:" + EMPTY(SID)
 CLOSE
 
 ; ---- VFP -------------------------------------------------------------
 CREATE VFP AIVC (SID N(8,0), NAME C(10))
 APPEND
 ? "AI_G2_vfp_append_adds_row:" + (RECCOUNT() = 1)
-? "AI_T4_vfp_unmarked_sid_stays_blank:" + (SID = 0)
+? "AI_T4_vfp_unmarked_sid_stays_blank:" + EMPTY(SID)
 CLOSE
 
 CREATE VFP AIVA (ID I, NAME C(10))
@@ -202,7 +204,7 @@ SET PATH LMDB systems/autoinc_fixture/cdb/dbf
 CREATE FOX26 AIFC (SID N(8,0), NAME C(10))
 APPEND
 ? "AI_G3_classic_append_adds_row:" + (RECCOUNT() = 1)
-? "AI_T5_classic_unmarked_sid_stays_blank:" + (SID = 0)
+? "AI_T5_classic_unmarked_sid_stays_blank:" + EMPTY(SID)
 CLOSE
 
 CREATE FOX26 AIFA (ID N(8,0), NAME C(10))
