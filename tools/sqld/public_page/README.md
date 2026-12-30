@@ -7,7 +7,8 @@ month; the owner's go the same day). This folder is what is on it.
     browser --HTTPS--> Caddy --> the page (gui/web) --> bindings/js --> x64base_sqld --> the tables
                        :443      127.0.0.1:3020                         127.0.0.1:8766
 
-Only Caddy can be reached from outside. The databases, each an app of `HOUSE_Apps`:
+Only Caddy can be reached from outside. The companies' moving screens under `/show/` are files
+that Caddy sends itself; they ask nothing of the page or the SQL server. The databases, each an app of `HOUSE_Apps`:
 
 | Address | App | The data |
 | --- | --- | --- |
@@ -20,6 +21,17 @@ Only Caddy can be reached from outside. The databases, each an app of `HOUSE_App
 
 `APPS` in `bundle.sh` and `databases` in `sqld.json` name them. Add only data that may be
 public. The one login may read them all.
+
+## The companies at work
+
+`/show/creamery/screens/` and `/show/boats/screens/` are the companies' own screens
+(`dottalkpp/data/systems/<company>/screens`), where one dial takes the whole company through
+its year. `SHOWS` in `bundle.sh` names the companies; `shows.mjs` copies their screens and
+adds the link **Its database**. On the page, **Watch it work** goes the other way, and
+**Other databases** lists them too.
+
+They show a saved copy of the year, made from the same tables, and don't change when somebody
+runs a query. The tables here are read-only, so the two stay the same.
 
 ## Try the public rules first, on Grimwood
 
@@ -106,6 +118,7 @@ installs its security updates by itself, but a new kernel still waits for a rest
 | `setup.sh` | sets up or updates the server |
 | `Update-PublicPage.ps1` | the update, from Windows |
 | `Release-PublicPage.ps1` | the bundle as a draft release on GitHub, from Windows |
+| `shows.mjs` | a company's moving screens, for the bundle |
 | `licenses.mjs` | the outside programs' licenses, for the bundle |
 | `x64base-sqld.service`, `x64base-page.service` | the two programs as services, locked down |
 | `x64base-warm.service`, `warm.mjs` | opens every screen once after a start |
@@ -159,6 +172,14 @@ kept answers. With the SQL server slowed down to the same pace in the container,
 readers waited 5 seconds at most before the answers were kept, and 0.1 s after. The same check found
 one list of the boat company over its memory and, in both companies, lists that did not
 follow the row selected above them; both are fixed.
+
+With the companies' screens, 2026-12-29 PT, from the bundle in a cloud container (stand-ins for
+apt, systemd and the firewall, Caddy as its own user): both sets of screens opened in
+Chromium and played their year with no error under the content rules of the `Caddyfile`, the
+links between screens and database worked both ways, and an address that tried to leave
+`/show/` got no file. The 153 other pages still opened. The numbers of orders, runs and people
+on the screens were the ones the live databases gave. The boats are 1.4 MB to load, the
+creamery 0.2 MB. The look `Update-PublicPage.ps1` takes at them has not run on Windows.
 
 Not tested: a flood of traffic, more than a few visitors at once. Nobody from outside has
 tried to break in. On that server `apt-get update` and the firewall were typed by hand;

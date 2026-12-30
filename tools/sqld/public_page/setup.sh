@@ -34,9 +34,9 @@ for u in x64sqld x64page; do id "$u" >/dev/null 2>&1 || useradd --system --no-cr
 systemctl stop x64base-warm x64base-page x64base-sqld 2>/dev/null || true
 rm -rf /opt/x64base.new
 mkdir -p /opt/x64base.new
-cp -r bin page COMMIT /opt/x64base.new/
+cp -r bin page show COMMIT /opt/x64base.new/
 chown -R root:root /opt/x64base.new
-chmod -R u=rwX,go=rX /opt/x64base.new
+chmod -R u=rwX,go=rX /opt/x64base.new   # Caddy reads show/ itself
 rm -rf /opt/x64base.old
 [[ ! -d /opt/x64base ]] || mv /opt/x64base /opt/x64base.old
 mv /opt/x64base.new /opt/x64base

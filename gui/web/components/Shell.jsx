@@ -127,9 +127,14 @@ export function Shell({ app, children }) {
         {app.bar.length > 0 && <MenuBar bar={app.bar} run={run} setHint={setHint} />}
         <Link href={base || '/'}>{app.title}</Link>
         {app.apps.length > 0 && (
-          <select aria-label="Other databases" title="Another database, with its own app" value="" onChange={(e) => location.assign(app.apps[e.target.value].base || '/')}>
+          <select aria-label="Other databases" title="Another database, with its own app" value="" onChange={(e) => location.assign(e.target.value)}>
             <option value="" hidden>Other databases</option>
-            {app.apps.map((a, i) => a.base !== base && <option key={a.base} value={i}>{a.title}</option>)}
+            {app.apps.map((a) => a.base !== base && <option key={a.base} value={a.base || '/'}>{a.title}</option>)}
+            {app.apps.some((a) => a.show) && (
+              <optgroup label="Watch a company work">
+                {app.apps.map((a) => a.show && <option key={a.show} value={a.show}>{a.title}</option>)}
+              </optgroup>
+            )}
           </select>
         )}
         {app.theme.all.length > 1 && (
@@ -151,7 +156,10 @@ export function Shell({ app, children }) {
           <option value="none">Holes: none</option>
         </select>
         <button type="button" aria-pressed={grid} title="Lines around every row and column, on or off" onClick={flipGrid}>Grid lines</button>
-        {app.sql && <Link className="go" href={onSql ? base || '/' : `${base}/sql`} prefetch={false}>{onSql ? 'Back to the app' : 'Write a SQL query'}</Link>}
+        <span className="do">
+          {app.show && <a href={app.show} title="Its moving screens: one dial takes the whole company through its year">Watch it work</a>}
+          {app.sql && <Link className="go" href={onSql ? base || '/' : `${base}/sql`} prefetch={false}>{onSql ? 'Back to the app' : 'Write a SQL query'}</Link>}
+        </span>
       </header>
       <main>{children}</main>
       <footer>

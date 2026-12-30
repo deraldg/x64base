@@ -184,6 +184,10 @@ By `member.ai.claude.chan_01E54hBVYg3FnjySv4ty66vo`.
 
 - **Online** since 2026-12-29 PT: <https://try.x64base.ai/sql> (the owner: "go for the
   6.00"). What was tested there is in `tools/sqld/public_page/README.md`.
+- **The companies at work** (the owner, 2026-12-29 PT: "is it possible to move our
+  animations for creamery and oregon rain forests to the ai site to complement the db"):
+  their moving screens go into the bundle as files, under `/show/`, each linked with its
+  database both ways. By `member.ai.claude.chan_01E54hBVYg3FnjySv4ty66vo`.
 
 Still open: a second pair of eyes on the review;
 AIF-183's hosted lab, which covers some of the same hosting. Direct remote access to

@@ -43,7 +43,8 @@ parts.push(...carried(path.join(modules, 'next/dist/compiled')).map(([name, text
 const seen = new Map();   // the same text once, under all its names
 for (const [name, text] of parts) seen.set(text, [...(seen.get(text) ?? []), name]);
 console.log(`The outside programs in this package, with their licenses. x64base's own is in LICENSE, and the
-Chinook data's in tables/chinook/LICENSE.md. Caddy, LMDB and libsodium are not in the
+Chinook data's in tables/chinook/LICENSE.md. The fonts of the companies' screens have
+theirs beside them in show/. Caddy, LMDB and libsodium are not in the
 package: setup.sh installs them from Ubuntu.\n`);
 for (const [text, names] of seen) console.log(`${'='.repeat(78)}\n${names.join('\n')}\n${'='.repeat(78)}\n\n${text}\n`);
 console.error(`${parts.length} programs, ${seen.size} license texts`);

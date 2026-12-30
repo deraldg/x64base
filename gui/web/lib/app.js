@@ -87,8 +87,8 @@ const loadTheme = async () => {
 export const loadApp = cache(async () => {
   const mine = await thisApp(), { menu: menuTable, screens: screenTable } = mine;
   const app = {
-    title: mine.title, about: mine.about, base: mine.base, firstTable: '',
-    apps: APPS.length > 1 ? APPS.map((a) => ({ title: a.title, base: a.base })) : [],
+    title: mine.title, about: mine.about, base: mine.base, show: mine.show, firstTable: '',
+    apps: APPS.length > 1 ? APPS.map((a) => ({ title: a.title, base: a.base, show: a.show })) : [],
     menuTable, bar: [], problems: [], screenTable, screenProblems: [], first: '', tables: [], server: '', sql: hasSqlLogin(), public: !!PUBLIC,
     themeTable: mine.themes, theme: plainTheme(),
   };

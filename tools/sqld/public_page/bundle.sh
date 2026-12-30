@@ -12,12 +12,13 @@
 #
 # Run it on Ubuntu 24.04 (WSL is fine), the system of the small server, which has too
 # little memory to build. README.md beside this file says what to do with the result.
-# In the file: x64base_sqld, sqld_new_login, Node.js, the built page and the tables of the
-# apps named in APPS below. No login, no token, and nothing else of dottalkpp/data.
+# In the file: x64base_sqld, sqld_new_login, Node.js, the built page, and the tables and
+# moving screens of the apps named in APPS below. No login, no token, and nothing else of dottalkpp/data.
 set -euo pipefail
 # Rows of HOUSE_Apps; the first is the page's front door. sqld.json here names the same ones.
 # Only data that may be public: made up, or free to pass on with its credit.
 APPS=(cascade chinook students sap creamery boats)
+SHOWS=(creamery boats)   # those of them whose company has moving screens (screens/index.html)
 [[ $# -eq 2 ]] || { echo "usage: bundle.sh <folder with the built programs> <new .tar.gz>" >&2; exit 2; }
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
@@ -34,7 +35,7 @@ done
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 to="$work/x64base-public-page"
-mkdir -p "$to"/{bin,tables} "$work/node"
+mkdir -p "$to"/{bin,tables,show} "$work/node"
 
 # Node.js as nodejs.org makes it, today's newest of this line, and not the one on this
 # computer: that can be anybody's build, and the bundle may be given to others.
@@ -74,6 +75,11 @@ for app in "${APPS[@]}"; do
   mkdir -p "$to/tables/$app"/{dbf,schemas}
   find "$data/dbf" -maxdepth 1 -type f \( -iname '*.dbf' -o -iname '*.dtx' \) -exec cp {} "$to/tables/$app/dbf/" \;
   cp "$data/schemas"/SYSDISP* "$to/tables/$app/schemas/"   # captions
+  # The page links to a company's moving screens, and they link back. Its folder holds the app's.
+  if [[ " ${SHOWS[*]} " == *" $app "* ]]; then
+    "$node" "$here/shows.mjs" "$(dirname "$(dirname "$data")")" "$to/show/$app" "/$app"
+    row+=$'\n'"Show=/show/$app/screens/"
+  fi
   rows+=("$row")
 done
 # The same rows for the page (gui/web/lib/apps.js).
