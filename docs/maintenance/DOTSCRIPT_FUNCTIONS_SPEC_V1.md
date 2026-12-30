@@ -6,13 +6,14 @@
                   M2 (core frames) is built in source and waits for the
                   maintainer's run (sec. 17). M3 (prove and promote) is in
                   source with F_T6 included and waits for that run too
-                  (sec. 18). M4 and later are PLANNED.
+                  (sec. 18). M4 (nesting) is built in source and waits for that
+                  run (sec. 19). M5 and later are PLANNED.
     lane        : AIF-218 (dotscript-functions-procedures), pointing at AIF-109
     project     : project.x64base.dotscript, DotScript 1.0 release program
     owner       : member.derald
     author      : member.ai.grok.xai
     date        : 2026-12-29 PT
-    version     : v0.5 (owner-approved pending peer review; M2 and M3 progress added)
+    version     : v0.6 (owner-approved pending peer review; M2 to M4 progress added)
     measured at : development b5e3914b87a1b6ae0a0a3964ededb3b9d311f6ee
 
 ## 0. Authority and how to read this
@@ -362,7 +363,7 @@ DEFCMD <NAME>([$p1[, ...]]) = <command line>
 | `FUNC_NAME_CONFLICT` | new | `{name} is already defined by {origin}.` |
 | `FUNC_DEFINE_CONTEXT` | new | `A function cannot be defined {context}.` |
 | `FUNC_CALL_CONTEXT` | new | `User function {name} cannot be called in {context}.` |
-| `FUNC_BLOCK_IN_BODY` | new | `{command} is not yet allowed inside a function body.` |
+| `FUNC_BLOCK_IN_BODY` | new | `{command} is not yet allowed inside a function body.` Not raised since M4; the id stays in the catalog |
 | `LOCAL_REDECLARED` | new | `Variable {name} is already declared in this function.` |
 | `RETURN_OUTSIDE_FRAME` | new | `RETURN is allowed only inside a function.` |
 
@@ -400,9 +401,10 @@ On the s17 pattern. Read-only.
 | Defining inside SCAN, LOOP, WHILE, UNTIL | Refused in v1 (`FUNC_DEFINE_CONTEXT`) | inherited: M1 item 7 |
 | Defining inside IF or inside another function | Refused in v1. Definitions are top-level only | new |
 | IF inside a body | Allowed, with its own IF levels (F26, F43) | new |
-| SCAN, LOOP, WHILE, UNTIL inside a body | Refused until M4 (`FUNC_BLOCK_IN_BODY`) | ruled: FQ7 |
-| WHILE, UNTIL record advance | Unchanged. Frames sit below that policy | inherited: C4 |
-| `DO <script>` | A function call does not use subscript depth. A `DO` inside a body is an ordinary subscript and the existing limit stands until M4 | inherited: M1 item 7 |
+| SCAN, LOOP, WHILE, UNTIL inside a body | Allowed since M4, nested to any depth the body writes. Each loop must be closed in the body, and an IF opened in a loop must close in it; otherwise `FUNC_SYNTAX` at definition. The keywords are written in full | ruled: FQ7; M4 |
+| RETURN inside a loop in a body | Ends the frame and every loop it opened. SCAN restores its cursor. No summary is printed for the loops left early | M4 (F24, F43) |
+| WHILE, UNTIL record advance | Kept. Frames sit below that policy, also when nested | inherited: C4; kept in M4 |
+| `DO <script>` | A function call does not use subscript depth. A `DO` inside a body is an ordinary subscript. Since M4 the one-subscript limit is lifted: at most `kDotScriptMaxScriptDepth` DOTSCRIPT runs are active at once (sec. 19) | inherited: M1 item 7; lifted in M4 |
 | A subscript run from a body | Sees the caller's locals, per D2, and its assignments follow F21 | new |
 | STOP_ON_ERROR | A recorded error inside a frame obeys the same threshold, checked after each body line. On a trip every frame unwinds and the entry point's own stop handling runs | inherited: M1 item 7, D5 |
 | `--script` stop | Abandons the open transaction (`src/cli/shell.cpp:742`) | inherited: program doc |
@@ -414,7 +416,22 @@ On the s17 pattern. Read-only.
 | SQLSEL, index keys, stored rules and triggers | Refused in v1 (`FUNC_CALL_CONTEXT`) | ruled: FQ3 |
 | SQL mode | Call statements follow the existing SQL-mode refusal (`src/cli/shell_api.cpp:400`) | new |
 
-M4 records in this table which guards it lifts and which it keeps.
+M4 decisions on the nesting guards (build plan M4 item 2), added in v0.6:
+
+| Guard before M4 | Decision | Why |
+| --- | --- | --- |
+| `g_dotscript_depth >= 2` in DOTSCRIPT | Lifted. Replaced by `kDotScriptMaxScriptDepth`, checked before the script is opened | It existed only for want of depth accounting |
+| "nested subscripts are not allowed" in the script stack | Lifted | The same limit a second time |
+| "self-call/recursive script call is not allowed" | Kept | A script has no parameters or locals of its own. Recursion belongs to functions, and refusing cycles keeps a mistaken include from running to the cap |
+| "SCAN: nested SCAN not allowed during ENDSCAN." | Lifted | Each running SCAN already owned its body, filter and saved cursor, and the order iterator collects its records first. The inner SCAN restores the outer record |
+| "SCAN: already buffering lines." | Kept | Only one body is being captured at a time. A nested SCAN is captured inside the outer body |
+| "ENDSCAN: already executing." and "SCAN: cannot buffer lines during ENDSCAN." | Kept for a stray ENDSCAN or capture line while a SCAN runs and no inner SCAN is open | They guard against re-entering a run, not against nesting |
+| Unmatched SCAN or ENDSCAN in a SCAN body, unmatched ENDLOOP in a LOOP body | Kept: ignored as before | Only a complete nested block is new behavior |
+| One shared buffer for LOOP; the replay executor had no capture | Lifted. Each running loop owns its body and state, and a complete block in a body runs as a block | The missing capture and the shared buffer caused the silent wrong result of review #1886 |
+| Separate private buffers of WHILE and UNTIL | Kept. Each running loop takes its own copy of body and condition, and stepping is shared at the executor seam (`src/cli/block_run.cpp`) | I2 sec. 5c records the isolation as intent and asks that frame work unify at the executor seam |
+| WHILE, UNTIL advance one record per pass | Kept | C4 |
+| A buffer persists after ENDLOOP, ENDWHILE, ENDUNTIL | Kept. When a loop ends, its command's buffer is as it was when that loop began | Documented behavior of the three commands |
+| Loops inside a function body refused | Lifted | FQ7 |
 
 ## 10. Non-goals (M1 item 8)
 
@@ -448,7 +465,7 @@ changes a ruling.
 | Later item | What the 1.0 functions design keeps open |
 | --- | --- |
 | `PROCEDURE`/`ENDPROC` twin | v1 has `FUNCTION` only (F4, accepted). `PROCEDURE` and `ENDPROC` stay unused and unregistered, and a call statement `NAME(args)` (F9) does not take a form a twin would need, so a twin can be added without changing `FUNCTION` |
-| Loops in bodies (M4, inside 1.0) | Loops in bodies are refused only until M4 (FQ7, ruled). The refusal is a temporary guard, `FUNC_BLOCK_IN_BODY`, not a grammar rule, and the frame keeps the IF depth at entry (F32), so M4 can enable them without changing the grammar |
+| Loops in bodies (M4, inside 1.0) | Enabled in M4 (FQ7, ruled) with no change to the grammar. Before M4 the refusal was the temporary guard `FUNC_BLOCK_IN_BODY` |
 | Later control flow: general loop, multi-way branch, early exit, FOR EACH (E9) | No break, continue, case or FOR EACH keyword is introduced, and EXIT, LOOP, DO, CASE and CONTINUE keep their meanings (F3). RETURN stays the way to leave a body early, so later loop forms can be added inside bodies |
 | User calls in FOR/SQLSEL and other evaluators | Refused in v1 (FQ3, ruled) with `FUNC_CALL_CONTEXT`, a context check and not a grammar limit. The call syntax `name(args)` is the same everywhere, and the typed call path evaluates a call once (F40), so allowing these contexts later needs no new syntax |
 | Wider error recording (E4b) | The new `FUNC_*` conditions are recorded through the existing error path (F54) and do not widen recording for existing failures. The ids live in the existing message catalog, and the error state a script reads is AIF-219's E4a probe, so recording more failures later changes no id or probe |
@@ -519,7 +536,7 @@ choices OK)". Each question is kept below with the ruling.
 - **FQ7. Loops inside bodies before M4.** Ruled as recommended: refused in M2 and M3, enabled in M4. The loop executor has no capture
   gate and LOOP iterates its shared buffer in place (sec. 13.2).
   Recommended: refuse them in M2 and M3 and enable them in M4. The
-  alternative moves that work into M2.
+  alternative moves that work into M2. Enabled in source at M4 (sec. 19).
 
 ## 13. M0 findings (re-measure and charter)
 
@@ -792,6 +809,57 @@ is changed and M3 adds no engine behavior.
 - **Not in M3.** E7 (M4), E8 (M6), E4a (M5) and every v2 item. ERRORSTOP and
   SCAN_PARITY keep their interim checks (E1), and DEF_FAMILY is unchanged.
 
+## 19. M4 progress
+
+Added in v0.6. The source for build plan M4 (E7) is written on branch
+`grok/aif-218-m4-lift-nesting`, stacked on the M3 branch at `665a85309f`.
+The exit gate waits for the maintainer's Windows run (G1, G4). The decisions
+are in sec. 9.
+
+- **Script depth.** `kDotScriptMaxScriptDepth` is declared once, beside
+  `kDotScriptMaxCallDepth` in `include/cli/dotscript_frames.hpp`. It counts
+  active DOTSCRIPT runs, the outermost included, as the old counter did. A
+  file given to `--script` is not counted. Function frames are counted
+  apart, so calls use no script depth. The refusal keeps the words
+  "DOTSCRIPT: nesting limit reached", which LabTalk matches. The
+  `nesting_limit:` contract line changed in the same commit.
+- **Open for the owner (G6): the value 16.** The build plan asks for the same
+  named-constant discipline and gives no number. Subscripts still nest on the
+  C++ stack, and so does a call made from a subscript that a body runs. On a
+  Linux build without optimization, 16 levels that each passed through a loop
+  and two calls fit in a 512 KB stack and overflowed a 384 KB one. Windows
+  was not measured.
+- **F35 and loops.** A loop in a function body is stepped by the executor on
+  its explicit stack, so recursion through a loop reaches frame 1000. The
+  same stepping code (`src/cli/block_run.cpp`) runs loops outside functions.
+  Each command keeps its own policy.
+- **What counts as a nested block.** An opener and its closer of the same
+  kind in one body. Both readers now count openers of the same kind while
+  capturing. A nested block in a false IF branch is skipped. If the opener of
+  a complete nested block refuses, as SCAN does with no table, its body is
+  not run.
+- **Details chosen in M4, shown for review.** In a body, loops must balance
+  and use the full keywords, and an IF may not cross a loop boundary. An
+  error inside a loop in a body names the loop's closing line. On
+  STOP_ON_ERROR each open loop reports where it stopped.
+- **Compatibility.** None of the tracked `.dts` files holds a nested loop
+  block. A scan of the `DO` lines found five tracked scripts that lead to a chain
+  three scripts deep (`docs/system_messages.dts`, two message-catalog scripts
+  and two files in `dottalkpp/data/tests`). None is a registered spec. Run
+  with `--script` the top file was never counted; run through DOTSCRIPT the
+  third level was refused and now runs.
+- **Doctrine.** No registered spec stated the old limits. The DOTSCRIPT_FUNC
+  text now points to DOTSCRIPT_NEST for loops in bodies.
+- **Proof.** `dottalkpp/data/scripts/dotscript_nesting_regression.dts` with
+  helpers in `scripts/dotscript_nesting/`, promoted as `DOTSCRIPT_NEST`
+  (explicit run, 24 markers, 3 message blocks). N_T2 is the 2 x 3 nested LOOP
+  of review #1886. `src/tests/test_dotscript_functions_cli.py` runs it both
+  ways and adds the depth cap and STOP_ON_ERROR.
+- **Left for M7.** Generated manuals, HELP tables and the feature crosswalk
+  still describe one-level nesting. Dated reports and other lanes' records
+  are not edited.
+- **Not in M4.** E8 (M6), E4a (M5), E15 and every v2 item.
+
 ## Change log
 
 | Date | Version | Change |
@@ -801,3 +869,4 @@ is changed and M3 adds no engine behavior.
 | 2026-12-29 | v0.3 | M2 core frames built in source, waiting for the maintainer's run. Added sec. 17. No rule changed. |
 | 2026-12-29 | v0.4 | M3 proof script promoted as DOTSCRIPT_FUNC, waiting for the maintainer's run; F_T6 blocked on AIF-038. Added sec. 18. No rule changed. |
 | 2026-12-29 | v0.5 | F_T6 added to DOTSCRIPT_FUNC (40 markers) after AIF-038 indexed assignment was merged into the M3 branch; sec. 18 updated. The F5 note on the bare indexed form comes from AIF-038 (owner ruling 2026-12-29). No function rule changed. |
+| 2026-12-29 | v0.6 | M4 built in source, waiting for the maintainer's run. Sec. 9 records each guard lifted or kept; loops in bodies enabled (FQ7); added sec. 19. |
