@@ -29,12 +29,13 @@
 //
 // Re-entrancy / nesting policy:
 //   - Only one SCAN block may be buffered at a time.
-//   - Nested SCAN during ENDSCAN execution is not allowed.
-//   - Recursive ENDSCAN is not allowed.
-//   - Buffering lines during ENDSCAN execution is not allowed.
+//   - A SCAN may run inside a running SCAN (AIF-218 M4, 2026-12-29). Each
+//     running SCAN owns its body, filter and saved cursor.
+//   - An ENDSCAN with no inner block open during execution is refused.
+//   - Buffering lines during execution is refused unless an inner block is open.
 //
 // Execution policy:
-//   - SCAN control verbs inside the SCAN body are ignored.
+//   - Unmatched SCAN control verbs inside the SCAN body are ignored.
 //   - ENDSCAN preserves the user's current cursor position on exit.
 //   - Buffered body lines replay through the canonical loop executor so
 //     shell shortcuts (e.g. TUP -> TUPLE) work the same as at the prompt.
@@ -65,6 +66,7 @@
 //   Deleted records and active SET FILTER visibility are honored by the scan gate.
 //   Active order traversal uses shared order_iterator when available, with physical fallback.
 //   ENDSCAN restores the user's cursor best-effort after execution.
+//   SCAN blocks may nest. The inner SCAN restores the outer SCAN's record when it ends.
 //
 // risk:
 //   buffers_commands: yes
@@ -82,7 +84,7 @@
 //
 
 #include "cmd_scan.hpp"
-#include "cli/dotscript_functions.hpp"   // AIF-218
+#include "block_run.hpp"   // AIF-218 M4
 
 #include "cli/scan_selector.hpp"   // DQ-0208: the shared row test
 #include <algorithm>
@@ -304,16 +306,8 @@ struct CursorRestore {
 // File-local filter state for the active SCAN.
 static ScanFilter g_scan_filter;
 
-// Explicit execution guard for nested/re-entrant SCAN behavior.
-static bool g_scan_executing = false;
-
-struct ScanExecGuard {
-    ScanExecGuard()  { g_scan_executing = true;  }
-    ~ScanExecGuard() { g_scan_executing = false; }
-
-    ScanExecGuard(const ScanExecGuard&) = delete;
-    ScanExecGuard& operator=(const ScanExecGuard&) = delete;
-};
+// How many SCANs are running (AIF-218 M4; a single flag before).
+static int g_scan_executing = 0;
 
 static ScanFilter compile_filter(DbArea& A, std::istringstream& iss, bool& hadFor) {
     ScanFilter f{};
@@ -369,7 +363,12 @@ static std::vector<std::string> sanitize_body_lines(const std::vector<std::strin
     skipped_controls = 0;
 
     out.reserve(lines.size());
-    for (const auto& raw : lines) {
+    const auto match = dottalk::blocks::match_blocks(lines);
+    std::vector<bool> paired(lines.size(), false);
+    for (std::size_t i = 0; i < lines.size(); ++i)
+        if (match[i] != dottalk::blocks::kNone) paired[i] = paired[match[i]] = true;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const auto& raw = lines[i];
         const std::string trimmed = textio::trim(raw);
         if (trimmed.empty()) continue;
 
@@ -379,7 +378,7 @@ static std::vector<std::string> sanitize_body_lines(const std::vector<std::strin
         if (cmd.empty()) continue;
 
         const std::string U = up(cmd);
-        if (is_scan_control_verb(U)) {
+        if (is_scan_control_verb(U) && !paired[i]) {
             ++skipped_controls;
             continue;
         }
@@ -390,140 +389,144 @@ static std::vector<std::string> sanitize_body_lines(const std::vector<std::strin
     return out;
 }
 
-// STOP_ON_ERROR MEANS BAIL OUT -- steward ruling 2026-09-01.
-//
-// Returns FALSE when the run must stop. The check is at the LINE, not merely at
-// the record, because a body of three REPLACEs that fails on the first has no
-// business running the other two against the same row.
-//
-// gen_before is captured ONCE for the whole scan rather than per line. Once the
-// generation moves past it the trip stays tripped, which is what is wanted --
-// the first failure ends the run and no later check can un-see it.
-static bool exec_lines(DbArea& A,
-                       const std::vector<std::string>& lines,
-                       std::uint64_t gen_before) {
-    auto* exec = loop_get_executor();
-    dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::Block);
+// One running SCAN (AIF-218 M4). STOP_ON_ERROR means bail out at the line
+// (steward ruling 2026-09-01); the runner in block_run.cpp checks it.
+class ScanRun final : public dottalk::blocks::Run {
+public:
+    ScanRun(DbArea& A, std::vector<std::string> lines, ScanFilter filter, std::unique_ptr<CursorRestore> restore)
+        : Run(dottalk::blocks::BlockKind::Scan, A, std::move(lines)),
+          restore_(std::move(restore)), filter_(std::move(filter)), buffered_(static_cast<int>(body_.size())) {
+        ++g_scan_executing;
+        int nrecs = 0;
+        try { nrecs = area_.recCount(); } catch (...) { nrecs = 0; }
+        // The iterator materializes its records before visiting any, so
+        // collecting them here visits the same records in the same order.
+        bool ordered = false;
+        if (orderstate::hasOrder(area_)) {
+            cli::OrderIterSpec spec{};
+            std::string err;
+            ordered = cli::order_iterate_recnos(area_, [&](uint64_t rn) -> bool { recnos_.push_back(rn); return true; }, &spec, &err);
+        }
+        if (!ordered) {
+            recnos_.clear();
+            for (int32_t rn = 1; rn <= nrecs; ++rn) recnos_.push_back(static_cast<uint64_t>(rn));
+        }
+    }
+    ~ScanRun() override { --g_scan_executing; }
 
-    for (const auto& raw : lines) {
-        const std::string trimmed = textio::trim(raw);
-        if (trimmed.empty()) continue;
-
-        std::istringstream li(trimmed);
+    void execute(const std::string& line) override {
+        if (loop_get_executor()) { Run::execute(line); return; }
+        std::istringstream li(line);
         std::string cmd;
         li >> cmd;
-        if (cmd.empty()) continue;
-
-        const std::string U = up(cmd);
-        if (is_scan_control_verb(U)) {
-            continue;
-        }
-
-        if (exec) {
-            (*exec)(A, trimmed);
-        } else if (!dli::registry().run(A, U, li)) {
-            std::cout << "Unknown command in SCAN: " << cmd << "\n";
-        }
-
-        if (xbase::error::errorstop_tripped(gen_before)) {
-            return false;
-        }
+        if (!dli::registry().run(area_, up(cmd), li)) std::cout << "Unknown command in SCAN: " << cmd << "\n";
     }
 
-    return true;
-}
-
-// Where a bailed-out scan stopped. Carried out by reference rather than
-// returned, because both runners need to report it and the iterator's callback
-// contract already owns the bool.
-struct ScanStop {
-    bool     stopped{false};
-    uint64_t recno{0};
-};
-
-// Returns FALSE when the scan must stop. A record that is SKIPPED (unreadable,
-// filtered out, not visible) returns TRUE -- skipping is not stopping.
-static bool run_scan_on_recno(DbArea& A,
-                              uint64_t rn,
-                              const std::vector<std::string>& lines,
-                              const ScanFilter& filter,
-                              int& matched,
-                              int& iterations,
-                              std::uint64_t gen_before,
-                              ScanStop& stop) {
-    try {
-        if (!A.gotoRec(static_cast<int32_t>(rn)) || !A.readCurrent()) return true;
-    } catch (...) {
-        return true;
-    }
-
-    relations_api::refresh_if_enabled();
-
-    bool ok = false;
-    try { ok = filter.matches(A) && filter::visible(&A, nullptr); } catch (...) { ok = false; }
-    if (!ok) return true;
-
-    ++matched;
-
-    if (!exec_lines(A, lines, gen_before)) {
-        // ITERATIONS IS NOT INCREMENTED, and that is the point: it counts
-        // records that COMPLETED. This one did not, so the summary can say
-        // truthfully that N completed and record rn was left part-done.
-        stop.stopped = true;
-        stop.recno   = rn;
-        std::cout.flush();
+protected:
+    // A record that is skipped (unreadable, filtered out, not visible) does not stop the scan.
+    bool enter() override {
+        while (at_ < recnos_.size()) {
+            const uint64_t rn = recnos_[at_++];
+            try {
+                if (!area_.gotoRec(static_cast<int32_t>(rn)) || !area_.readCurrent()) continue;
+            } catch (...) {
+                continue;
+            }
+            relations_api::refresh_if_enabled();
+            bool ok = false;
+            try { ok = filter_.matches(area_) && filter::visible(&area_, nullptr); } catch (...) { ok = false; }
+            if (!ok) continue;
+            ++matched_;
+            recno_ = rn;
+            return true;
+        }
         return false;
     }
+    // iterations_ counts records that COMPLETED.
+    void leave(bool completed) override {
+        if (completed) ++iterations_;
+        std::cout.flush();
+    }
+    void report() override {
+        if (stopped_) {
+            // A BAILED SCAN LEAVES WORK HALF DONE, so the message has to say where
+            // it stopped AND WHAT CAN BE DONE ABOUT IT. Without the first the
+            // ruling buys "stop means stop" at the price of a silent partial
+            // state; without the second it talks the operator out of the recovery
+            // they actually have.
+            //
+            // THE RECOVERY DEPENDS ON TABLE BUFFERING AND THIS MESSAGE ASKS RATHER
+            // THAN ASSUMES. An earlier draft of this block said flatly "nothing is
+            // rolled back -- SCAN is not a transaction". That is true with
+            // buffering OFF and FALSE with it ON: REPLACE is buffered per area and
+            // cmd_ROLLBACK drops the change map, so a bailed scan's writes are
+            // discardable. Printing the pessimistic line unconditionally would
+            // have steered someone away from the one command that fixes their
+            // table.
+            //
+            // NOT COVERED BY ROLLBACK EVEN WHEN BUFFERING IS ON: DELETE is
+            // write-through (TABLE_BUFFER_WAL_DESIGN_2026-07-19, "Only REPLACE is
+            // buffered"), so a body that deletes has already deleted. The message
+            // does not claim otherwise -- it speaks of buffered CHANGES, which is
+            // what the buffer holds.
+            // NAMED table_buffering_on, NOT `buffered`. `buffered` is already taken
+            // in this function for lines.size() -- how many BODY LINES were
+            // buffered -- and the two mean entirely different things. The compiler
+            // caught the collision (C4456); the rename is the fix rather than a
+            // scope trick, because a reader should not have to work out which
+            // `buffered` a line is talking about.
+            const int  area0 = cli::slot_of_area(&area_);
+            const bool table_buffering_on =
+                (area0 >= 0) && dottalk::table::is_enabled(area0);
 
-    ++iterations;
-    std::cout.flush();
-    return true;
-}
+            std::cout << "ENDSCAN: STOPPED at record " << recno_
+                      << " (STOP_ON_ERROR "
+                      << xbase::error::errorstop_level_name(xbase::error::get_errorstop())
+                      << ").\n";
+            std::cout << "  " << iterations_ << " record(s) completed; record "
+                      << recno_ << " was partially processed.\n";
 
-static void run_scan_physical(DbArea& A,
-                              const std::vector<std::string>& lines,
-                              const ScanFilter& filter,
-                              int nrecs,
-                              int& matched,
-                              int& iterations,
-                              std::uint64_t gen_before,
-                              ScanStop& stop) {
-    if (nrecs <= 0) return;
+            if (table_buffering_on) {
+                std::cout << "  TABLE buffering is ON: the changes are held, not"
+                             " written. ROLLBACK discards them; COMMIT applies"
+                             " them. DELETEs are write-through and are NOT held.\n";
+            } else {
+                std::cout << "  TABLE buffering is OFF, so those writes went"
+                             " straight to the table and there is nothing to roll"
+                             " back.\n";
+            }
+            return;
+        }
 
-    for (int32_t rn = 1; rn <= nrecs; ++rn) {
-        if (!run_scan_on_recno(A, static_cast<uint64_t>(rn), lines, filter,
-                               matched, iterations, gen_before, stop)) {
-            break;
+        std::cout << "ENDSCAN: " << matched_
+                  << " match(es), " << iterations_
+                  << " iteration(s) over " << buffered_
+                  << " line(s).\n";
+        // A row whose FOR could not be evaluated was not taken. SCAN cannot
+        // refuse afterwards (the body already ran on the rows that matched), so
+        // it says so instead of passing those rows over in silence.
+        if (filter_.E.matcher && filter_.E.matcher->eval_error_rows() > 0) {
+            std::cout << "SCAN FOR error: " << filter_.E.matcher->eval_error() << " ("
+                      << filter_.E.matcher->eval_error_rows()
+                      << " row(s) could not be evaluated and were not scanned).\n";
+        }
+        // SET OPTIMIZE REPORT (DQ-0212): how the FOR was checked.
+        if (filter_.E.matcher && filter_.E.matcher->active()) {
+            cli::scan::report_plan_line("SCAN FOR", "row-at-a-time (SCAN tests FOR as it reaches each row)",
+                                        filter_.E.matcher->plan_text());
         }
     }
-}
 
-static bool run_scan_via_iterator(DbArea& A,
-                                  const std::vector<std::string>& lines,
-                                  const ScanFilter& filter,
-                                  int& matched,
-                                  int& iterations,
-                                  std::uint64_t gen_before,
-                                  ScanStop& stop) {
-    cli::OrderIterSpec spec{};
-    std::string err;
-
-    // The callback's bool ALREADY meant continue-or-stop; it was simply always
-    // true. The bail-out needed no new plumbing here, only an honest answer.
-    const bool ok = cli::order_iterate_recnos(
-        A,
-        [&](uint64_t rn) -> bool {
-            return run_scan_on_recno(A, rn, lines, filter, matched, iterations,
-                                     gen_before, stop);
-        },
-        &spec,
-        &err
-    );
-
-    (void)spec;
-    (void)err;
-    return ok;
-}
+private:
+    std::unique_ptr<CursorRestore> restore_;
+    ScanFilter filter_;
+    int buffered_;
+    std::vector<uint64_t> recnos_;
+    std::size_t at_ = 0;
+    int matched_ = 0;
+    int iterations_ = 0;
+    uint64_t recno_ = 0;
+};
 
 } // namespace
 
@@ -535,11 +538,6 @@ void cmd_SCAN(DbArea& A, std::istringstream& S)
     }
 
     auto& st = scanblock::state();
-
-    if (g_scan_executing) {
-        std::cout << "SCAN: nested SCAN not allowed during ENDSCAN.\n";
-        return;
-    }
 
     if (st.active) {
         std::cout << "SCAN: already buffering lines. Type ENDSCAN to execute.\n";
@@ -586,7 +584,7 @@ void cmd_SCAN_BUFFER(DbArea& /*A*/, std::istringstream& S)
 {
     auto& st = scanblock::state();
 
-    if (g_scan_executing) {
+    if (g_scan_executing && !st.active) {
         std::cout << "SCAN: cannot buffer lines during ENDSCAN.\n";
         return;
     }
@@ -610,7 +608,7 @@ void cmd_ENDSCAN(DbArea& A, std::istringstream& S)
 
     auto& st = scanblock::state();
 
-    if (g_scan_executing) {
+    if (g_scan_executing && !st.active) {
         std::cout << "ENDSCAN: already executing.\n";
         return;
     }
@@ -620,7 +618,7 @@ void cmd_ENDSCAN(DbArea& A, std::istringstream& S)
         return;
     }
 
-    CursorRestore restore(A);
+    auto restore = std::make_unique<CursorRestore>(A);
 
     std::vector<std::string> raw_lines = st.lines;
     ScanFilter filter = std::move(g_scan_filter);
@@ -631,7 +629,6 @@ void cmd_ENDSCAN(DbArea& A, std::istringstream& S)
 
     int skipped_controls = 0;
     std::vector<std::string> lines = sanitize_body_lines(raw_lines, skipped_controls);
-    const int buffered = static_cast<int>(lines.size());
 
     if (skipped_controls > 0) {
         std::cout << "SCAN: ignored " << skipped_controls
@@ -646,106 +643,5 @@ void cmd_ENDSCAN(DbArea& A, std::istringstream& S)
         return;
     }
 
-    int nrecs = 0;
-    try { nrecs = A.recCount(); } catch (...) { nrecs = 0; }
-
-    int matched = 0;
-    int iterations = 0;
-
-    // STOP_ON_ERROR is captured ONCE, here, for the whole scan.
-    const std::uint64_t gen0 = xbase::error::error_generation();
-    ScanStop stop;
-
-    {
-        ScanExecGuard exec_guard;
-
-        if (orderstate::hasOrder(A)) {
-            if (!run_scan_via_iterator(A, lines, filter, matched, iterations,
-                                       gen0, stop)) {
-                // THE FALLBACK MUST NOT RE-RUN A SCAN THAT ALREADY STOPPED.
-                // run_scan_via_iterator returns false BOTH when the iterator
-                // could not be used at all AND when our callback stopped it,
-                // and those are opposite situations: the first wants the
-                // physical pass, the second has already done the work and
-                // deliberately quit part-way. Without this guard a bailed-out
-                // scan would silently restart from record 1 and run the body
-                // again over rows it had just failed on.
-                if (!stop.stopped) {
-                    run_scan_physical(A, lines, filter, nrecs, matched,
-                                      iterations, gen0, stop);
-                }
-            }
-        } else {
-            run_scan_physical(A, lines, filter, nrecs, matched, iterations,
-                              gen0, stop);
-        }
-    }
-
-    if (stop.stopped) {
-        // A BAILED SCAN LEAVES WORK HALF DONE, so the message has to say where
-        // it stopped AND WHAT CAN BE DONE ABOUT IT. Without the first the
-        // ruling buys "stop means stop" at the price of a silent partial
-        // state; without the second it talks the operator out of the recovery
-        // they actually have.
-        //
-        // THE RECOVERY DEPENDS ON TABLE BUFFERING AND THIS MESSAGE ASKS RATHER
-        // THAN ASSUMES. An earlier draft of this block said flatly "nothing is
-        // rolled back -- SCAN is not a transaction". That is true with
-        // buffering OFF and FALSE with it ON: REPLACE is buffered per area and
-        // cmd_ROLLBACK drops the change map, so a bailed scan's writes are
-        // discardable. Printing the pessimistic line unconditionally would
-        // have steered someone away from the one command that fixes their
-        // table.
-        //
-        // NOT COVERED BY ROLLBACK EVEN WHEN BUFFERING IS ON: DELETE is
-        // write-through (TABLE_BUFFER_WAL_DESIGN_2026-07-19, "Only REPLACE is
-        // buffered"), so a body that deletes has already deleted. The message
-        // does not claim otherwise -- it speaks of buffered CHANGES, which is
-        // what the buffer holds.
-        // NAMED table_buffering_on, NOT `buffered`. `buffered` is already taken
-        // in this function for lines.size() -- how many BODY LINES were
-        // buffered -- and the two mean entirely different things. The compiler
-        // caught the collision (C4456); the rename is the fix rather than a
-        // scope trick, because a reader should not have to work out which
-        // `buffered` a line is talking about.
-        const int  area0 = cli::slot_of_area(&A);
-        const bool table_buffering_on =
-            (area0 >= 0) && dottalk::table::is_enabled(area0);
-
-        std::cout << "ENDSCAN: STOPPED at record " << stop.recno
-                  << " (STOP_ON_ERROR "
-                  << xbase::error::errorstop_level_name(xbase::error::get_errorstop())
-                  << ").\n";
-        std::cout << "  " << iterations << " record(s) completed; record "
-                  << stop.recno << " was partially processed.\n";
-
-        if (table_buffering_on) {
-            std::cout << "  TABLE buffering is ON: the changes are held, not"
-                         " written. ROLLBACK discards them; COMMIT applies"
-                         " them. DELETEs are write-through and are NOT held.\n";
-        } else {
-            std::cout << "  TABLE buffering is OFF, so those writes went"
-                         " straight to the table and there is nothing to roll"
-                         " back.\n";
-        }
-        return;
-    }
-
-    std::cout << "ENDSCAN: " << matched
-              << " match(es), " << iterations
-              << " iteration(s) over " << buffered
-              << " line(s).\n";
-    // A row whose FOR could not be evaluated was not taken. SCAN cannot
-    // refuse afterwards (the body already ran on the rows that matched), so
-    // it says so instead of passing those rows over in silence.
-    if (filter.E.matcher && filter.E.matcher->eval_error_rows() > 0) {
-        std::cout << "SCAN FOR error: " << filter.E.matcher->eval_error() << " ("
-                  << filter.E.matcher->eval_error_rows()
-                  << " row(s) could not be evaluated and were not scanned).\n";
-    }
-    // SET OPTIMIZE REPORT (DQ-0212): how the FOR was checked.
-    if (filter.E.matcher && filter.E.matcher->active()) {
-        cli::scan::report_plan_line("SCAN FOR", "row-at-a-time (SCAN tests FOR as it reaches each row)",
-                                    filter.E.matcher->plan_text());
-    }
+    dottalk::blocks::start(std::make_unique<ScanRun>(A, std::move(lines), std::move(filter), std::move(restore)));
 }

@@ -684,6 +684,12 @@ private:
             if (!hooks.call) return false;
             std::string saved = std::move(g_fn_refusal);
             g_fn_refusal.clear();
+            // The callee's body is not part of the index being evaluated.
+            struct IndexPause {
+                IndexEval* held = g_index_eval;
+                IndexPause() { g_index_eval = nullptr; }
+                ~IndexPause() { g_index_eval = held; }
+            } pause;
             ok = hooks.call(*entry, std::move(args), area_, result, error);
             g_fn_refusal = std::move(saved);
         }

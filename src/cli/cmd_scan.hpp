@@ -24,7 +24,8 @@
 //   - If an active order exists and ordered traversal is available, ENDSCAN
 //     should traverse in current order.
 //   - Otherwise traversal falls back to physical DBF order.
-//   - Nested SCAN during ENDSCAN execution is not allowed.
+//   - SCAN may nest during ENDSCAN execution (AIF-218 M4); each running SCAN
+//     owns its state and restores the cursor it found.
 
 #include <sstream>
 

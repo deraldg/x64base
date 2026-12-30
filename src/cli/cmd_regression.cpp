@@ -401,7 +401,9 @@ enum class RegressionValidator {
     WorkspaceViewsV1,     // 2026-12-22 VIEW: saved SELECTs of a workspace, read by SQLSEL (DQ-0263)
     WorkspaceViewsSaveV1, // 2026-12-22 views in the workspace file, memo and minidb (DQ-0263 step 2)
     CascadeViewsV1,       // 2026-12-22 Cascade ERP views live against stored rows (DQ-0263 step 3)
-    DotscriptFuncV1       // 2026-12-29 DotScript functions, frames, LOCAL, RETURN (AIF-218 M3)
+    DotscriptFuncV1,       // 2026-12-29 DotScript functions, frames, LOCAL, RETURN (AIF-218 M3)
+    DotscriptNestV1, // 2026-12-29 DotScript nested subscripts and blocks (AIF-218 M4)
+    DotscriptArrayCallsV1 // 2026-12-29 user functions in indexed assignment (AIF-218, AIF-038)
 };
 
 struct RegressionSpec {
@@ -2937,10 +2939,28 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "DOTSCRIPT_FUNC",
         "dotscript_functions_regression.dts",
-        "DOTSCRIPT FUNCTIONS, FRAMES, LOCAL AND RETURN (AIF-218, pointing at AIF-109; build plan M3, 2026-12-29 PT). A FUNCTION is defined inline with its parameters on the signature line (D1, D3); a LOCAL is declared and is visible to callees, and an inner declaration shadows it (D2); the call depth stops at 1000 (D4). DotscriptFuncV1 grades 44 markers and 11 message blocks. F_T1 a result used in an expression; F_T2 positional binding; F_T3 FUNC_PARAM_COUNT, body not run, no value stored; F_T4 LOCAL shadows a global; F_T5 callees read the caller's local and an inner shadow wins; F_T6 an array parameter is shared with the caller and rebinding it stays local (C1, F11; uses AIF-038 indexed assignment); F_T7 factorial recursion; F_T8 frame 1000 runs, frame 1001 is FUNC_DEPTH, the session is healthy after; F_T9 FUNC_REDEFINE_BUILTIN; F_T10 calls inside SCAN and LOOP bodies; F_T11-F_T15 and F_T17 from functions spec sec. 14. NOT CLAIMED: --script (F_T16), which src/tests/test_dotscript_functions_cli.py runs beside DOTSCRIPT; loops inside bodies (M4); that a refusal is recorded for STOP_ON_ERROR. Disposable SANDBOX DSFREGR erased at the end; mints no catalog row. Explicit-run until soaked.",
+        "DOTSCRIPT FUNCTIONS, FRAMES, LOCAL AND RETURN (AIF-218, pointing at AIF-109; build plan M3, 2026-12-29 PT). A FUNCTION is defined inline with its parameters on the signature line (D1, D3); a LOCAL is declared and is visible to callees, and an inner declaration shadows it (D2); the call depth stops at 1000 (D4). DotscriptFuncV1 grades 44 markers and 11 message blocks. F_T1 a result used in an expression; F_T2 positional binding; F_T3 FUNC_PARAM_COUNT, body not run, no value stored; F_T4 LOCAL shadows a global; F_T5 callees read the caller's local and an inner shadow wins; F_T6 an array parameter is shared with the caller and rebinding it stays local (C1, F11; uses AIF-038 indexed assignment); F_T7 factorial recursion; F_T8 frame 1000 runs, frame 1001 is FUNC_DEPTH, the session is healthy after; F_T9 FUNC_REDEFINE_BUILTIN; F_T10 calls inside SCAN and LOOP bodies; F_T11-F_T15 and F_T17 from functions spec sec. 14. NOT CLAIMED: --script (F_T16), which src/tests/test_dotscript_functions_cli.py runs beside DOTSCRIPT; loops inside bodies (M4; DOTSCRIPT_NEST proves them since 2026-12-29); that a refusal is recorded for STOP_ON_ERROR. Disposable SANDBOX DSFREGR erased at the end; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::DotscriptFuncV1,
+        true    // FUNC_* messages print through cli::cmdout
+    },
+    {
+        "DOTSCRIPT_NEST",
+        "dotscript_nesting_regression.dts",
+        "DOTSCRIPT NESTED SUBSCRIPTS AND NESTED BLOCKS (AIF-218, pointing at AIF-109; build plan M4, 2026-12-29 PT). THE SUBJECT MOVED: until M4 a script could run one subscript and no deeper, a nested SCAN was refused, and a loop inside a loop ran wrongly with no error. Script depth is now capped by kDotScriptMaxScriptDepth and each running loop owns its state. DotscriptNestV1 grades 24 markers and 3 message blocks. N_T1 subscripts three deep, a self-call still refused; N_T2 LOOP 3 inside LOOP 2 gives 6 cells (LabTalk review #1886 measured 2); N_T3 SCAN and LOOP inside each other; N_T4 SCAN inside SCAN keeps the outer record; N_T5 WHILE and UNTIL nest and still advance one record (C4); N_T6 a nested block in a false branch is skipped; N_T7 loops inside function bodies (FQ7), RETURN out of them, recursion through a loop to depth 1000; N_T8 an unbalanced loop in a body is refused. NOT CLAIMED: the script depth cap itself, --script and STOP_ON_ERROR, which src/tests/test_dotscript_functions_cli.py runs. Disposable SANDBOX DSNREGR erased at the end; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DotscriptNestV1,
+        true    // FUNC_* messages print through cli::cmdout
+    },
+    {
+        "DOTSCRIPT_ARRAY_CALLS",
+        "dotscript_array_calls_regression.dts",
+        "DOTSCRIPT USER FUNCTIONS IN INDEXED ASSIGNMENT (AIF-218 with AIF-038, 2026-12-29 PT; owner ruling that day). Before this a user call in the index or value of VAR a[i] = expr or $a[i] = expr was refused with FUNC_CALL_CONTEXT. DotscriptArrayCallsV1 grades 18 markers and 4 message blocks. C_T1 a call in the value, both forms; C_T2 a call in the index, also nested indexes; C_T3 inside a frame each call runs once through the resume journal, and recursion reaches 999 frames; C_T4 the target and element are fixed before the value runs (arrays spec sec. 9); C_T5 failures write nothing and a call still runs once; C_T6 macro expansion stays once across resume (review #2014/#2020, GROW/DOIT and BUMP + &macro). NOT CLAIMED: --script, which src/tests/test_dotscript_functions_cli.py runs. Fixture-free; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DotscriptArrayCallsV1,
         true    // FUNC_* messages print through cli::cmdout
     }
 };
@@ -19725,6 +19745,125 @@ bool validate_dotscript_out(const std::string& transcript)
 
 // DOTSCRIPT_FUNC (2026-12-29 PT, AIF-218, build plan M3). Every marker once, in
 // order and true; each refusal inside its own block.
+// DOTSCRIPT_NEST (2026-12-29 DotScript nested subscripts and blocks (AIF-218 M4)). Every marker once, in order and true; each
+// expected message inside its own block.
+bool validate_dotscript_nest(const RegressionSpec& spec, const std::string& transcript)
+{
+    const char* L = "DOTSCRIPT_NEST";
+    static constexpr std::array<std::array<const char*, 2>, 3> kBlocks = {{
+        {{"DSN-T1", "self-call/recursive script call is not allowed"}},
+        {{"DSN-T7", "Call to DSN_EDGE exceeds the maximum call depth of 1000."}},
+        {{"DSN-T8", "LOOP without ENDLOOP in the body."}}
+    }};
+    for (const auto& want : kBlocks) {
+        const std::string id = want[0];
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, id + "-BEGIN", id + "-END", lines, error)) {
+            std::cout << L << ": FAIL -- " << id << ": " << error << "\n";
+            return false;
+        }
+        bool seen = false;
+        for (const std::string& line : lines) {
+            if (line.find(want[1]) != std::string::npos) { seen = true; break; }
+        }
+        if (!seen) {
+            std::cout << L << ": FAIL -- " << id << " did not print: " << want[1] << "\n";
+            return false;
+        }
+    }
+    if (transcript.find("DSN-REGRESSION-DONE") == std::string::npos) {
+        std::cout << L << ": FAIL -- the script did not reach its end.\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 24> kMarkers = {{
+        "N_T1_three_levels_in_order",
+        "N_T1_nested_block_in_deepest",
+        "N_T1_self_call_refused",
+        "N_T2_six_cells",
+        "N_T2_products_sum",
+        "N_T2_three_deep",
+        "N_T3_scan_in_loop",
+        "N_T3_loop_in_scan",
+        "N_T4_scan_in_scan",
+        "N_T4_outer_record_kept",
+        "N_T4_cursor_restored",
+        "N_T5_while_in_loop",
+        "N_T5_until_in_loop",
+        "N_T5_while_keeps_own_condition",
+        "N_T5_loop_in_until",
+        "N_T6_false_branch_skipped",
+        "N_T7_nested_loops_in_body",
+        "N_T7_while_until_in_body",
+        "N_T7_return_from_loops",
+        "N_T7_return_restores_cursor",
+        "N_T7_recursion_through_loop",
+        "N_T7_depth_1000_through_loop",
+        "N_T7_subscript_sees_local",
+        "N_T8_session_healthy"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "N_T", kMarkers)) return false;
+    std::cout << L << ": PASS -- 24 markers and 3 message blocks.\n";
+    return true;
+}
+
+// DOTSCRIPT_ARRAY_CALLS (2026-12-29 user functions in indexed assignment (AIF-218, AIF-038)). Every marker once, in order and true; each
+// expected message inside its own block.
+bool validate_dotscript_array_calls(const RegressionSpec& spec, const std::string& transcript)
+{
+    const char* L = "DOTSCRIPT_ARRAY_CALLS";
+    static constexpr std::array<std::array<const char*, 2>, 4> kBlocks = {{
+        {{"DSC-E1", "Array index 9 is outside the valid range 1..2."}},
+        {{"DSC-E2", "VAR error: division by zero"}},
+        {{"DSC-E3", "Array index \"1\" is not an exact integer."}},
+        {{"DSC-E4", "DSC_TICK takes 1 argument(s) but got 0."}}
+    }};
+    for (const auto& want : kBlocks) {
+        const std::string id = want[0];
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, id + "-BEGIN", id + "-END", lines, error)) {
+            std::cout << L << ": FAIL -- " << id << ": " << error << "\n";
+            return false;
+        }
+        bool seen = false;
+        for (const std::string& line : lines) {
+            if (line.find(want[1]) != std::string::npos) { seen = true; break; }
+        }
+        if (!seen) {
+            std::cout << L << ": FAIL -- " << id << " did not print: " << want[1] << "\n";
+            return false;
+        }
+    }
+    if (transcript.find("DSC-REGRESSION-DONE") == std::string::npos) {
+        std::cout << L << ": FAIL -- the script did not reach its end.\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 18> kMarkers = {{
+        "C_T1_var_form",
+        "C_T1_bare_form",
+        "C_T2_var_form",
+        "C_T2_bare_form_both_sides",
+        "C_T2_nested_indexes",
+        "C_T3_result",
+        "C_T3_shared_array_written",
+        "C_T3_each_call_once",
+        "C_T3_global_untouched",
+        "C_T3_recursion_to_999",
+        "C_T4_target_fixed_before_value",
+        "C_T4_same_inside_frame",
+        "C_T4_element_fixed_before_value",
+        "C_T5_bad_index_skips_value",
+        "C_T5_failed_value_once",
+        "C_T5_nothing_written",
+        "C_T6_macro_grow_no_oob",
+        "C_T6_macro_value_once"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "C_T", kMarkers)) return false;
+    std::cout << L << ": PASS -- 18 markers and 4 message blocks.\n";
+    return true;
+}
+
 bool validate_dotscript_func(const RegressionSpec& spec, const std::string& transcript)
 {
     const char* L = "DOTSCRIPT_FUNC";
@@ -20052,6 +20191,10 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_optimize_report(transcript);
         case RegressionValidator::SortRowRulesV1:
             return validate_sort_row_rules(transcript);
+        case RegressionValidator::DotscriptNestV1:
+            return validate_dotscript_nest(spec, transcript);
+        case RegressionValidator::DotscriptArrayCallsV1:
+            return validate_dotscript_array_calls(spec, transcript);
         case RegressionValidator::DotscriptFuncV1:
             return validate_dotscript_func(spec, transcript);
         case RegressionValidator::CascadeViewsV1:

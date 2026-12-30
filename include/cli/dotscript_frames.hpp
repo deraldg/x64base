@@ -31,6 +31,12 @@ namespace dottalk::dotscript {
 // D4, F33: the most frames that may be active at once. Driven by the build-vector authority.
 inline constexpr std::size_t kDotScriptMaxCallDepth = dottalk::build::dotscript_max_call_depth;
 
+// M4: the most DOTSCRIPT runs that may be active at once, the outermost
+// included. Same discipline as the call cap, and a separate count: a function
+// call uses no script depth. Subscripts still nest on the C++ stack, so this
+// cap is far below the call cap. The value is provisional, for the owner.
+inline constexpr std::size_t kDotScriptMaxScriptDepth = dottalk::build::dotscript_max_script_depth;
+
 // Where a line came from. An empty file means the prompt.
 struct SourceSite {
     std::string file;
@@ -56,6 +62,7 @@ struct FunctionDef {
     std::string name;                  // upper case
     std::vector<std::string> params;   // upper case, without the sigil
     std::vector<BodyLine> body;
+    std::vector<std::size_t> block_end;   // M4: closer of the loop opened at [i], else npos
     SourceSite defined_at;
     FunctionOrigin origin = FunctionOrigin::Function;
 };

@@ -40,6 +40,7 @@ struct BuildVectors {
     std::uint32_t max_relation_depth;
     std::uint32_t max_workspace_depth;
     std::uint32_t dotscript_max_call_depth;
+    std::uint32_t dotscript_max_script_depth;
     char          prompt_char;
 };
 
@@ -59,6 +60,7 @@ inline const BuildVectors& build_vectors() noexcept {
         static_cast<std::uint32_t>(max_relation_depth),
         static_cast<std::uint32_t>(max_workspace_depth),
         static_cast<std::uint32_t>(dotscript_max_call_depth),
+        static_cast<std::uint32_t>(dotscript_max_script_depth),
         ui::prompt_char_default
     };
     return v;
@@ -93,7 +95,8 @@ inline std::string build_vector_fingerprint() {
     // BEFORE prompt_char, so the existing mixes keep their relative order.
     // ADDED 2026-12-29 (AIF-218 M2): dotscript_max_call_depth (default 1000),
     // observed BUILDVECTORS fingerprint: 9e8c58e6 -> 7071ab46.
-    mix(v.max_relation_depth); mix(v.max_workspace_depth); mix(v.dotscript_max_call_depth);
+    // ADDED 2026-12-30 (AIF-218 M4): dotscript_max_script_depth (default 16).
+    mix(v.max_relation_depth); mix(v.max_workspace_depth); mix(v.dotscript_max_call_depth); mix(v.dotscript_max_script_depth);
     mix(static_cast<std::uint64_t>(static_cast<unsigned char>(v.prompt_char)));
     char buf[9];
     std::snprintf(buf, sizeof(buf), "%08llx",
@@ -118,6 +121,7 @@ inline void print_build_vectors(std::ostream& os) {
        << "  Relation depth cap      " << v.max_relation_depth << "\n"
        << "  Workspace depth cap     " << v.max_workspace_depth << "\n"
        << "  DotScript call depth    " << v.dotscript_max_call_depth << "\n"
+       << "  DotScript script depth  " << v.dotscript_max_script_depth << "\n"
        << "  Prompt character        " << v.prompt_char << "\n"
        << "  Fingerprint             " << build_vector_fingerprint() << "\n";
 }

@@ -1,0 +1,3 @@
+* Helper of dotscript_nesting_regression.dts (AIF-218 M4): level 2 of 3.
+VAR dsn_trail = $dsn_trail * 10 + 2
+DOTSCRIPT dsn_level3
