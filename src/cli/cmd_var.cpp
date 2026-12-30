@@ -153,6 +153,8 @@ static void var_eval_error(const std::string& err) {
 // journal so the target is read once and each index is evaluated once.
 struct PendingAssign {
     arr::Value root;
+    std::vector<std::string> parts;
+    std::string expr;
     std::vector<arr::Value> indexes;
     std::size_t done = 0;
     bool resolved = false;
@@ -182,16 +184,23 @@ static void assign_element(xbase::DbArea& current, const std::string& text) {
             array_error(MessageId::ArrayExpected, {{"target", target}});
             return;
         }
-        held->indexes.resize(parts.size());
+        held->parts = std::move(parts);
+        held->expr = std::move(expr);
+        held->indexes.resize(held->parts.size());
         if (journal) journal->statement = held;
     }
     dottalk::expr::UserCallScope user_calls(true);
 
     std::string err;
+    const std::vector<std::string>& held_parts = held->parts;
     std::vector<arr::Value>& indexes = held->indexes;
-    for (; held->done < parts.size(); ++held->done) {
+    for (; held->done < held_parts.size(); ++held->done) {
         const std::size_t k = held->done;
-        if (!dottalk::expr::eval_rhs_index(&current, parts[k], indexes[k], &err, declared_numeric)) {
+        if (k >= indexes.size()) {
+            var_eval_error("indexed assignment index count mismatch");
+            return;
+        }
+        if (!dottalk::expr::eval_rhs_index(&current, held_parts[k], indexes[k], &err, declared_numeric)) {
             if (dottalk::expr::user_call_suspended()) return;   // the executor resumes this line
             var_eval_error(err);
             return;
@@ -222,7 +231,7 @@ static void assign_element(xbase::DbArea& current, const std::string& text) {
     held->resolved = true;
 
     arr::Value value;
-    if (!dottalk::expr::eval_rhs_avalue(&current, expr, value, &err)) {
+    if (!dottalk::expr::eval_rhs_avalue(&current, held->expr, value, &err)) {
         if (dottalk::expr::user_call_suspended()) return;
         var_eval_error(err);
         return;

@@ -2957,7 +2957,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "DOTSCRIPT_ARRAY_CALLS",
         "dotscript_array_calls_regression.dts",
-        "DOTSCRIPT USER FUNCTIONS IN INDEXED ASSIGNMENT (AIF-218 with AIF-038, 2026-12-29 PT; owner ruling that day). Before this a user call in the index or value of VAR a[i] = expr or $a[i] = expr was refused with FUNC_CALL_CONTEXT. DotscriptArrayCallsV1 grades 16 markers and 4 message blocks. C_T1 a call in the value, both forms; C_T2 a call in the index, also nested indexes; C_T3 inside a frame each call runs once through the resume journal, and recursion reaches 999 frames; C_T4 the target and element are fixed before the value runs (arrays spec sec. 9); C_T5 failures write nothing and a call still runs once. NOT CLAIMED: --script, which src/tests/test_dotscript_functions_cli.py runs. Fixture-free; mints no catalog row. Explicit-run until soaked.",
+        "DOTSCRIPT USER FUNCTIONS IN INDEXED ASSIGNMENT (AIF-218 with AIF-038, 2026-12-29 PT; owner ruling that day). Before this a user call in the index or value of VAR a[i] = expr or $a[i] = expr was refused with FUNC_CALL_CONTEXT. DotscriptArrayCallsV1 grades 18 markers and 4 message blocks. C_T1 a call in the value, both forms; C_T2 a call in the index, also nested indexes; C_T3 inside a frame each call runs once through the resume journal, and recursion reaches 999 frames; C_T4 the target and element are fixed before the value runs (arrays spec sec. 9); C_T5 failures write nothing and a call still runs once; C_T6 macro expansion stays once across resume (review #2014/#2020, GROW/DOIT and BUMP + &macro). NOT CLAIMED: --script, which src/tests/test_dotscript_functions_cli.py runs. Fixture-free; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::DotscriptArrayCallsV1,
@@ -19839,7 +19839,7 @@ bool validate_dotscript_array_calls(const RegressionSpec& spec, const std::strin
         std::cout << L << ": FAIL -- the script did not reach its end.\n";
         return false;
     }
-    static constexpr std::array<const char*, 16> kMarkers = {{
+    static constexpr std::array<const char*, 18> kMarkers = {{
         "C_T1_var_form",
         "C_T1_bare_form",
         "C_T2_var_form",
@@ -19855,10 +19855,12 @@ bool validate_dotscript_array_calls(const RegressionSpec& spec, const std::strin
         "C_T4_element_fixed_before_value",
         "C_T5_bad_index_skips_value",
         "C_T5_failed_value_once",
-        "C_T5_nothing_written"
+        "C_T5_nothing_written",
+        "C_T6_macro_grow_no_oob",
+        "C_T6_macro_value_once"
     }};
     if (!validate_true_marker_contract(transcript, spec.name, "C_T", kMarkers)) return false;
-    std::cout << L << ": PASS -- 16 markers and 4 message blocks.\n";
+    std::cout << L << ": PASS -- 18 markers and 4 message blocks.\n";
     return true;
 }
 
