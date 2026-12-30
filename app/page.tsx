@@ -107,13 +107,13 @@ export default function CoverPage() {
             </span>
           </p>
         </div>
-        <a href="/images/story/x64base-glass-engine.png">
+        <a href="/x64base-hero-engine.png">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/images/story/x64base-glass-engine.png"
-            alt="The x64base Glass Engine: a transparent cutaway showing DBF work areas, record pointers, index lanes, commit, rollback, a transaction log, and CLI, TUI, GUI, and API ports"
-            width={1672}
-            height={941}
+            src="/x64base-hero-engine.png"
+            alt="Abstract x64base database engine made from record grids, index nodes, and memo blocks"
+            width={1717}
+            height={916}
             className="w-full rounded-2xl border border-border shadow-soft"
           />
         </a>
