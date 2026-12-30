@@ -30,6 +30,10 @@
 //   Read-only. Values come from the generated build-vector authority
 //   (config/build_vectors.cmake -> dottalk::build::*). The fingerprint distinguishes
 //   two binaries built with different capacities.
+//   The report includes the DotScript limits: call depth
+//   (DOTTALK_DOTSCRIPT_MAX_CALL_DEPTH, default 1000), script depth
+//   (DOTTALK_DOTSCRIPT_MAX_SCRIPT_DEPTH, default 16) and DEFCMD depth
+//   (DOTTALK_DOTSCRIPT_MAX_DEFCMD_DEPTH, default 64).
 //
 // risk:
 //   mutates_table_data: no

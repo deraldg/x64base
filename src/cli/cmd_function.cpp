@@ -54,7 +54,9 @@ std::string rest_of(std::istringstream& in) {
 //   Calls work in ?, CALC, VAR, IF, RETURN and as a statement NAME(args).
 //   Calls also work in the index and the value of VAR a[i] = expr and $a[i] = expr.
 //   AND and OR evaluate both sides: guard a recursive call with an IF statement.
-//   At most 1000 calls may be active. SCAN, LOOP, WHILE and UNTIL may be used inside a body.
+//   Active calls are capped by the build vector DOTTALK_DOTSCRIPT_MAX_CALL_DEPTH
+//   (default 1000); BUILDVECTORS reports it as DotScript call depth.
+//   SCAN, LOOP, WHILE and UNTIL may be used inside a body.
 //
 // risk:
 //   mutates_table_data: no
@@ -83,6 +85,11 @@ void cmd_FUNCTION(xbase::DbArea&, std::istringstream& in) {
 //   Close a FUNCTION definition and file its body.
 //
 // usage:
+//   ENDFUNC
+//
+// examples:
+//   FUNCTION DOUBLE($N)
+//       RETURN $N * 2
 //   ENDFUNC
 //
 // notes:
@@ -115,7 +122,13 @@ void cmd_ENDFUNC(xbase::DbArea&, std::istringstream& in) {
 //   LOCAL $name[, $name ...]
 //
 // examples:
-//   LOCAL $TAX, $TOTAL
+//   FUNCTION ADDTAX($PRICE)
+//       LOCAL $TAX, $TOTAL
+//       VAR TAX = $PRICE * 0.1
+//       VAR TOTAL = $PRICE + $TAX
+//       RETURN $TOTAL
+//   ENDFUNC
+//   ? ADDTAX(100)
 //
 // notes:
 //   Origin: xBase. Allowed only inside a function. A new local is NIL.
@@ -150,7 +163,10 @@ void cmd_LOCAL(xbase::DbArea&, std::istringstream& in) {
 //   RETURN [<expression>]
 //
 // examples:
-//   RETURN $N * 2
+//   FUNCTION DOUBLE($N)
+//       RETURN $N * 2
+//   ENDFUNC
+//   ? DOUBLE(21)
 //
 // notes:
 //   Origin: xBase. Allowed only inside a function; it never ends the script.

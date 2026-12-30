@@ -48,6 +48,15 @@
 //   LOOP FOR <label>
 //   LOOP OVERRIDE <label>
 //
+// examples:
+//   VAR n = 0
+//   LOOP 2
+//       LOOP 3
+//           VAR n = $n + 1
+//       ENDLOOP
+//   ENDLOOP
+//   ? $n                  && -> 6
+//
 // notes:
 //   LOOP with no arguments starts command buffering and replays once at ENDLOOP.
 //   LOOP <n>, LOOP <n> TIMES, and LOOP FOR <n> replay buffered commands n times.
