@@ -106,9 +106,36 @@ OK no structural issues found
 
 Current practical order is:
 
-1. `CMDHELP BUILD LEGACY` when `dotref.hpp` changed
-2. `CMDHELP BUILD . d:\code\ccode\src` for the richer current HELP DATA pass
+1. `CMDHELP BUILD LEGACY . src include bindings` when `dotref.hpp` changed
+2. `CMDHELP BUILD . src include bindings` for the richer current HELP DATA pass
 3. `CMDHELPCHK` to validate reflected structure
+
+Run them one at a time.
+
+The house source folders are `src`, `include` and `bindings`, always all three:
+
+| Folder | What the harvest reads there |
+|---|---|
+| `src` | command, function and education source, with its `@dottalk.usage` contracts (298 files qualify at `841a2b022`) |
+| `include` | the reference headers (`dotref.hpp`, `foxref.hpp`) and the command, function and education headers (46 files qualify) |
+| `bindings` | the pydottalk, JDBC and ODBC source; no file there qualifies at `841a2b022`, and it stays on the list so a new command file is picked up |
+
+The harvest goes through every sub-folder, but reads only C and C++ files whose
+names mark a help surface (`cmd*`, `edu*`, `app*`, `fn*`, `function*` and the
+reference catalogs), and skips folders such as `tests` and `docs`
+(`src/help/helpdata_source_miner.cpp`). The same three names are `HELP_ROOTS` in
+`tools/fullstack_docs/run_fullstack_docs.py` and `MINED_ROOTS` in
+`tools/coordination/help_producer_fingerprint.py`; change all of them together.
+
+- Give the folders as short names. The engine finds them from the source tree
+  root. A full path such as `D:\code\ccode\src` is written into the store's
+  source locations, and the fingerprint `stamp` then refuses the store.
+- With no folder named, the build reads `src` alone, LEGACY included.
+- A folder that does not exist stops the build and nothing is written.
+- The second command must report `Source folders harvested: 3`. LEGACY does not
+  print that line.
+- Build from a clean tree: the harvest reads the files on disk, so another
+  lane's uncommitted source goes into the store.
 
 The explicit source-root build is important because it harvested:
 

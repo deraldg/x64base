@@ -11,8 +11,8 @@ last_verified: 2026-07-08
 
 ```text
 source usage contracts / command registration / shared messages
-  -> CMDHELP BUILD LEGACY (when dotref changes)
-  -> CMDHELP BUILD . d:\code\ccode\src
+  -> CMDHELP BUILD LEGACY . src include bindings (when dotref changes)
+  -> CMDHELP BUILD . src include bindings
   -> HELP DATA + legacy command catalogs
   -> META semantic catalogs where seeded
   -> CMDHELPCHK validation

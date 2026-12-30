@@ -26,8 +26,8 @@ If a command surface, usage contract, or reference-header catalog changed, the
 current default operator sequence is:
 
 ```text
-CMDHELP BUILD LEGACY
-CMDHELP BUILD . d:\code\ccode\src
+CMDHELP BUILD LEGACY . src include bindings
+CMDHELP BUILD . src include bindings
 CMDHELPCHK
 ```
 

@@ -21,11 +21,11 @@ Assemble manuals and website from the same evidence spine.
 
 ## Verified rebuild path
 
-Current verified rebuild path:
+Current rebuild path:
 
 ```text
-CMDHELP BUILD LEGACY
-CMDHELP BUILD . d:\code\ccode\src
+CMDHELP BUILD LEGACY . src include bindings
+CMDHELP BUILD . src include bindings
 CMDHELPCHK
 ```
 
@@ -33,7 +33,7 @@ Interpretation:
 
 - `CMDHELP BUILD LEGACY` refreshes the classic `commands.dbf` / `cmd_args.dbf`
   lane when `dotref.hpp` changed
-- `CMDHELP BUILD . d:\code\ccode\src` is the richer current HELP DATA pass
+- `CMDHELP BUILD . src include bindings` is the richer current HELP DATA pass
 - `CMDHELPCHK` validates reflected structure after rebuild
 
 The explicit source-root build harvested:
