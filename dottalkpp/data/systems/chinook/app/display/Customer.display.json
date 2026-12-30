@@ -1,0 +1,25 @@
+{
+  "version": "1.0",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "name": "Customer",
+  "table": "Customer",
+  "description": "Captions for the Chinook app.",
+  "fields": [
+    {"name": "CustomerId", "type": "I", "display": {"caption": "Customer ID"}},
+    {"name": "FirstName", "type": "C", "length": 40, "display": {"caption": "First name"}},
+    {"name": "LastName", "type": "C", "length": 20, "display": {"caption": "Last name"}},
+    {"name": "Company", "type": "C", "length": 80, "display": {"caption": "Company"}},
+    {"name": "Address", "type": "C", "length": 70, "display": {"caption": "Address"}},
+    {"name": "City", "type": "C", "length": 40, "display": {"caption": "City"}},
+    {"name": "State", "type": "C", "length": 40, "display": {"caption": "State"}},
+    {"name": "Country", "type": "C", "length": 40, "display": {"caption": "Country"}},
+    {"name": "PostalCode", "type": "C", "length": 10, "display": {"caption": "Postal code"}},
+    {"name": "Phone", "type": "C", "length": 24, "display": {"caption": "Phone"}},
+    {"name": "Fax", "type": "C", "length": 24, "display": {"caption": "Fax"}},
+    {"name": "Email", "type": "C", "length": 60, "display": {"caption": "Email"}},
+    {"name": "SupportRepId", "type": "I", "display": {"caption": "Support rep"}}
+  ]
+}

@@ -10,7 +10,7 @@ its menu. The launcher reads the row, so starting an app is:
     .\house_app.run.ps1 students -Server 127.0.0.1:8766/students    through the SQL server
     .\house_app.run.ps1 students -Web   its menu, designed screens and tables in the browser, read-only (`gui/web/README.md`)
     .\house_app.run.ps1 students -AsPublic   the same with the rules for strangers, still on this computer only
-    dottalkpp/data/apps/start_house_app.sh students     the same on Linux (--check, --server)
+    dottalkpp/data/apps/start_house_app.sh students     the same on Linux (--check, --copy, --server)
 
 Both ways follow the same rules (`gui/uidef/uidef_rules.hpp`). What the server needs
 for the student app: `systems/student_app/README.md`.
@@ -18,7 +18,9 @@ for the student app: `systems/student_app/README.md`.
 One row has the boat company in it (`boats`): input forms that take an order, build a
 boat, send its invoice and take the payment, and reports. See "Input forms that do a
 step" below and `systems/oregon_rain_forest/app/README.md`. Another has the yogurt creamery
-(`creamery`), made with the same shared parts: `systems/long_tom_creamery/app/README.md`.
+(`creamery`), made with the same shared parts: `systems/long_tom_creamery/app/README.md`. `chinook` is the
+Chinook sample store by Luis Rocha (MIT): designed screens over the tables of
+`systems/chinook`, with nothing else of its own.
 
 | Column | Cascade | Student app | Students (FoxPro form) |
 | --- | --- | --- | --- |
@@ -110,6 +112,8 @@ the owner wants it. Cascade's rows ship too, in
 `systems/cascade_erp/app/screens/CASCADE_App_Screens`, for the web page. Both are made
 from `gui/uidef/author_cascade.py`, so change that and make the table again
 (`cascade_app_screens.dts` there says how); `-Check` says when the two differ.
+Pseudo-SAP's are `systems/s4style_erp/app/screens/SAP_App_Screens`, from
+`gui/uidef/author_sap.py`, in the same way.
 
 ## Themes
 

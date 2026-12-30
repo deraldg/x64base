@@ -251,6 +251,8 @@ function Start-Web {
         # A checker built before the column Theme does not say it: then the house's usual one.
         $env:UIDEF_WEB_THEME = if ($row.ContainsKey('Theme')) { $row.Theme } else { 'GREENBAR' }
         $env:UIDEF_WEB_FIRST = if ($row.First_Action -eq 'open.screen') { $row.First_Target } else { '' }
+        $env:UIDEF_WEB_FIRST_TABLE = if ($row.First_Action -eq 'open.table') { $row.First_Target } else { '' }
+        $env:UIDEF_WEB_APPS = ''   # one app; the page can hold several (gui\web\README.md)
         # The SQL page has its own login on the same database (AIF-215). No token file, no SQL page.
         $sqlToken = Join-Path $env:LOCALAPPDATA 'x64base\bbs\tokens\member.ai.sqlpage.token'
         $hasSql = Test-Path -LiteralPath $sqlToken

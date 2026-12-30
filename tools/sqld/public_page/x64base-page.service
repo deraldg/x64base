@@ -21,8 +21,9 @@ Environment=NODE_ENV=production HOSTNAME=127.0.0.1 PORT=3020 NEXT_TELEMETRY_DISA
 Environment=UIDEF_SERVER=127.0.0.1:8766/cascade
 Environment=UIDEF_SERVER_MEMBER=member.ai.webpage UIDEF_SERVER_TOKEN_FILE=/etc/x64base-page/token
 Environment=UIDEF_WEB_SQL_MEMBER=member.ai.webpage UIDEF_WEB_SQL_TOKEN_FILE=/etc/x64base-page/token
-Environment="UIDEF_WEB_TITLE=Cascade Precision Mfg" UIDEF_WEB_MENU=CASCADE_App_Menu
-Environment=UIDEF_WEB_SCREENS=CASCADE_App_Screens UIDEF_WEB_FIRST=SALES
+Environment=UIDEF_WEB_APPS=/etc/x64base-page/apps.json
+# Nobody writes to these tables while the page runs, so a slow report is asked once.
+Environment=UIDEF_WEB_KEEP=1
 Restart=always
 RestartSec=2
 MemoryMax=300M

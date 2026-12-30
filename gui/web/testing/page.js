@@ -39,11 +39,11 @@ export const get = (port, at, headers = {}) => new Promise((done, fail) => {
   }).on('error', fail);
 });
 /** A query as the SQL page sends it: { status, ...answer }; `signal` is its Stop. */
-export const ask = (port, sql, { rows = 200, headers = {}, signal } = {}) => new Promise((done, fail) => {
+export const ask = (port, sql, { rows = 200, headers = {}, signal, at = '/sql/run' } = {}) => new Promise((done, fail) => {
   const body = JSON.stringify({ sql, rows }), home = `127.0.0.1:${port}`;
   const sent = { host: home, origin: `http://${home}`, 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), ...headers };
   for (const [name, value] of Object.entries(sent)) if (value === null) delete sent[name];   // null: do not send it
-  http.request({ host: '127.0.0.1', port, path: '/sql/run', method: 'POST', signal, headers: sent }, (res) => {
+  http.request({ host: '127.0.0.1', port, path: at, method: 'POST', signal, headers: sent }, (res) => {
     let text = '';
     res.setEncoding('utf8').on('data', (d) => { text += d; }).on('end', () => done({ status: res.statusCode, ...(res.headers['content-type']?.includes('json') && JSON.parse(text)) })).on('error', fail);
   }).on('error', fail).end(body);
@@ -79,7 +79,8 @@ function cleanUp(t) {
 }
 
 /**
- * Starts both for test `t`. `more(port)` is what else the page's environment holds.
+ * Starts both for test `t`. `more(port, scratch)` is what else the page's environment holds.
+ * The server has the databases cascade and chinook, and the page is Cascade's.
  * { port, scratch, stopServer }
  */
 export async function startPage(t, more = () => ({})) {
@@ -93,7 +94,10 @@ export async function startPage(t, more = () => ({})) {
 
   await cp(path.join(cascade, '../../apps/HOUSE_Themes.dbf'), path.join(tables, 'HOUSE_Themes.dbf'));
 
-  const server = spawn(host, [sqld, path.join(scratch, 'server'), `cascade=${tables}`], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const chinook = path.join(scratch, 'chinook');
+  await cp(path.join(cascade, '../chinook/dbf'), chinook, { recursive: true });
+
+  const server = spawn(host, [sqld, path.join(scratch, 'server'), `cascade=${tables}`, `chinook=${chinook}`], { stdio: ['pipe', 'inherit', 'inherit'] });
   const stopServer = async () => { server.stdin.end(); await ended(server); };
   later(stopServer);   // it stops its server when its input ends
   const at = await until('The SQL server', () => readFile(path.join(scratch, 'server/port'), 'utf8'));
@@ -105,7 +109,7 @@ export async function startPage(t, more = () => ({})) {
            UIDEF_SERVER_TOKEN_FILE: path.join(scratch, 'server/token'), UIDEF_WEB_TITLE: 'Cascade', UIDEF_WEB_MENU: 'CASCADE_App_Menu',
            UIDEF_WEB_SCREENS: 'CASCADE_App_Screens', UIDEF_WEB_FIRST: 'SALES',
            UIDEF_WEB_THEMES: 'HOUSE_Themes', UIDEF_WEB_THEME: 'GREENBAR',
-           UIDEF_WEB_SQL_MEMBER: 'member.ai.sqldlimited', UIDEF_WEB_SQL_TOKEN_FILE: path.join(scratch, 'server/token.limited'), ...more(port) },
+           UIDEF_WEB_SQL_MEMBER: 'member.ai.sqldlimited', UIDEF_WEB_SQL_TOKEN_FILE: path.join(scratch, 'server/token.limited'), ...await more(port, scratch) },
   });
   later(async () => { page.kill(); await ended(page); });
   return { port, scratch, stopServer };

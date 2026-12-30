@@ -35,7 +35,7 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
-  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
   background: var(--desk); color: var(--ink);
   font: 0.9375rem/1.45 "Segoe UI", system-ui, "Noto Sans", sans-serif;
 }
@@ -46,23 +46,24 @@ p { max-width: 65ch; margin: 0.75rem 0; }
 a { color: var(--mark); }
 :focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
 
-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.75rem; padding: 0.25rem 1rem 0.25rem 0.5rem; background: var(--head); border-bottom: 1px solid var(--line); }
-header > a { margin-left: auto; font-weight: 600; text-decoration: none; }
-header > .go { margin-left: 0; }
-header > :is(a, button, select) { margin: 0.15rem 0; padding: 0.25rem 0.9rem; border: 1px solid var(--mark); border-radius: 4px; }
-header > .go { background: var(--mark); color: var(--on-mark); }
-header > :is(a:not(.go), button, select) { background: var(--paper); color: var(--mark); font: inherit; font-weight: 600; cursor: pointer; }
-header > select { padding-inline: 0.5rem; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 0.4rem; padding: 0.25rem 1rem 0.25rem 0.5rem; background: var(--head); border-bottom: 1px solid var(--line); }
+header > .menubar { margin-right: auto; }
+header > a { font-weight: 600; text-decoration: none; }
+header > :is(a, button, select) { margin: 0.15rem 0; padding: 0.25rem 0.6rem; border: 1px solid var(--mark); border-radius: 4px; }
+header > .go { background: var(--mark); color: var(--on-mark); font-weight: 600; }
+header > :is(a:not(.go), button, select) { background: var(--paper); color: var(--mark); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+header > select { padding-inline: 0.25rem; field-sizing: content; }   /* as wide as what is chosen, where the browser knows how */
 header > button[aria-pressed="true"] { background: var(--band); box-shadow: inset 0 0 0 1px var(--mark); }
 main { min-height: 0; overflow: auto; }
 footer { display: flex; justify-content: space-between; gap: 1rem; min-height: 1.9rem; padding: 0.25rem 1rem; background: var(--paper); border-top: 1px solid var(--line); color: var(--faint); font-size: 0.875rem; }
+footer > :first-child { min-width: 0; overflow-wrap: anywhere; }
 footer > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* menu */
 .menubar, .menubar ul { margin: 0; padding: 0; list-style: none; }
 .menubar { display: flex; }
 .menubar li { position: relative; }
-.menubar button { display: flex; justify-content: space-between; gap: 2.5rem; width: 100%; padding: 0.3rem 0.75rem; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; cursor: default; }
+.menubar button { display: flex; justify-content: space-between; gap: 2.5rem; width: 100%; padding: 0.3rem 0.6rem; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; cursor: default; }
 .menubar button:focus, .menubar button:hover, .menubar button[aria-expanded="true"] { background: var(--band); }
 .menubar button:focus-visible { outline-offset: -2px; }
 .menubar button[aria-disabled] { color: var(--faint); opacity: 0.75; }

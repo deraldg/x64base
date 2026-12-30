@@ -7,6 +7,7 @@
 // owner: member.derald
 // status: experimental
 import path from 'node:path';
+import { WITHOUT_APP } from './lib/apps.js';
 
 const repo = path.resolve(import.meta.dirname, '../..');   // the XWP client is in bindings/js
 
@@ -16,6 +17,7 @@ export default {
   output: process.env.UIDEF_WEB_STANDALONE ? 'standalone' : undefined,   // tools/sqld/public_page/bundle.sh: a copy that needs no npm
   poweredByHeader: false,
   devIndicators: false,
+  rewrites: async () => ({ beforeFiles: WITHOUT_APP }),
   headers: async () => [{
     source: '/((?!_next/static).*)',
     headers: [

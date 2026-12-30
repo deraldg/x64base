@@ -22,6 +22,15 @@ On Linux, or by hand:
     UIDEF_WEB_THEMES=HOUSE_Themes UIDEF_WEB_THEME=GREENBAR \
     UIDEF_WEB_SCREENS=CASCADE_App_Screens UIDEF_WEB_FIRST=SALES npm start
 
+## Several apps on one page
+
+`UIDEF_WEB_APPS=<file>` instead of `UIDEF_WEB_TITLE` and the names after it: a JSON list of
+rows of `HOUSE_Apps`, by column name, and for each its `Database` on the SQL server when that is
+not its `App_ID` (`lib/apps.js`). The first app is at `/`, the others at `/<App_ID>`, such as
+`/chinook/sql`. **Other databases**, at the top, goes from one to another. The logins are the
+same for all: `data.sql.read` covers every database the server has.
+`tools/sqld/public_page/bundle.sh` writes such a file with `house_app_check --row`.
+
 ## How it works
 
 browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
@@ -30,7 +39,7 @@ browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
 - It listens on 127.0.0.1 and refuses a request that names another host, unless it has a
   public address ("For strangers" below). There is no login for the reader: whoever can
   use this computer can read what the member can read.
-- One connection serves all readers, and a second one the SQL page. Both are asked for as read-only, closed after five quiet
+- For each database one connection serves all readers, and a second one the SQL page. Both are asked for as read-only, closed after five quiet
   minutes and made again when needed.
 - Captions, formats, alignment and hidden fields come from the database's display
   catalog, as in the desktop app. `lib/picture.js` is a port of `include/cli/picture.hpp`,
@@ -40,7 +49,8 @@ browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
 - `lib/screens.js` reads a table of designed screens (`dottalkpp/data/apps/README.md`,
   "Designed screens") by the rules of `gui/uidef/uidef_document.cpp`: tabs, lists,
   labels, and which list follows which row. A list that follows is read again when
-  another row is selected. A report with a View runs its SELECT each time. A part this
+  another row is selected. A report with a View runs its SELECT each time, unless
+  `UIDEF_WEB_KEEP=1` says that nobody writes to the tables (`lib/kept.js`). A part this
   page cannot draw is left out and named in Help, About this menu.
 - `/screens/<id>` opens a screen by its fixed id, such as `/screens/CU_SO`. `/` opens
   the app's first screen, and `/tables` lists the tables.
@@ -155,7 +165,7 @@ on memory.
 - only that name is answered, and a query is taken only from that address;
 - each visitor has a pace and at most two queries at once (`lib/public.js` has the numbers);
 - a query is at most 4,000 bytes and shows at most 1,000 rows;
-- three connections share the visitors' queries;
+- three queries run at once, whatever their databases, and the next ones wait;
 - when something is wrong with the server, a visitor reads "The database is not answering
   right now", and the reason is in the page's log.
 

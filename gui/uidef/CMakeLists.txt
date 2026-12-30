@@ -471,7 +471,7 @@ if(UIDEF_BUILD_WORKBENCH)
     set_tests_properties(${_t} PROPERTIES SKIP_RETURN_CODE 77)
   endfunction()
   uidef_screen_test(cascade "${_casc_cpp}" "${DOTTALK_ROOT}/dottalkpp/data/systems/cascade_erp/app/screens/CASCADE_App_Screens.dbf")   # what ships
-  uidef_screen_test(sap "${_sap_cpp}" "${_sap_doc}")
+  uidef_screen_test(sap "${_sap_cpp}" "${DOTTALK_ROOT}/dottalkpp/data/systems/s4style_erp/app/screens/SAP_App_Screens.dbf")   # what ships
   uidef_screen_test(foxpro "${_scx_stem}_ui.cpp" "${DOTTALK_ROOT}/dottalkpp/data/systems/student_app/screens/STUDENTS_Form.dbf")
 
   # What a wrong row of a screen's table does: said, and the rest is kept.
@@ -601,7 +601,7 @@ if(UIDEF_BUILD_WORKBENCH)
   add_test(NAME uidef_app_test COMMAND uidef_app_test)
   add_test(NAME uidef_document_test COMMAND uidef_document_test)
   add_test(NAME uidef_work_test COMMAND uidef_work_test)
-  foreach(_app cascade sap students foxpro boats creamery)
+  foreach(_app cascade sap students foxpro boats creamery chinook)
     add_test(NAME house_app_check_${_app} COMMAND house_app_check
       "${DOTTALK_ROOT}/dottalkpp/data/apps/HOUSE_Apps.dbf" ${_app} --data "${DOTTALK_ROOT}/dottalkpp/data")
   endforeach()
