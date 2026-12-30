@@ -1,0 +1,5 @@
+* Helper of dotscript_nesting_regression.dts (AIF-218 M4): a self-call is refused.
+VAR dsn_self = $dsn_self + 1
+IF $dsn_self < 3
+    DOTSCRIPT dsn_self
+ENDIF

@@ -54,7 +54,8 @@
 //   LOOP QUIET suppresses buffering and ENDLOOP status messages.
 //   LOOP FOR <label> stores a nonnumeric label and currently replays once.
 //   ENDLOOP executes buffered commands through the pluggable shell executor.
-//   The loop implementation skips buffered ENDLOOP lines during replay.
+//   A complete LOOP, WHILE, UNTIL or SCAN block inside the body runs as a nested block.
+//   The loop implementation skips unmatched buffered ENDLOOP lines during replay.
 //   Iteration count is clamped to the hard maximum when necessary.
 //   LOOP mutates script execution state and may indirectly mutate anything its buffered commands mutate.
 //
@@ -113,6 +114,9 @@
 //
 
 #include "loop_state.hpp"
+#include "block_run.hpp"   // AIF-218 M4
+#include <memory>
+#include <utility>
 #include "cmd_loop.hpp"
 
 #include <algorithm>
@@ -306,6 +310,47 @@ static bool is_endloop_usage_request(const std::string& raw)
     return t == "USAGE" || t == "HELP" || t == "?";
 }
 
+// One running LOOP. It owns its body, so an inner LOOP cannot clear it.
+class LoopRun final : public dottalk::blocks::Run {
+public:
+    LoopRun(xbase::DbArea& a, size_t iters)
+        : Run(dottalk::blocks::BlockKind::Loop, a, loopblock::state().lines),
+          keep_(loopblock::state()), st_(loopblock::state()), iters_(iters) {}
+protected:
+    bool enter() override { return done_ < iters_; }
+    void leave(bool) override { ++done_; }
+    bool skipped(const std::string& t) const override {
+        if (t.empty()) return true;
+        std::string up = t;
+        upcase_ascii(up);
+        return starts_with_ascii(up, "ENDLOOP");
+    }
+    void report() override {
+        if (stopped_) {
+            std::cout << "ENDLOOP: STOPPED after " << done_
+                      << " iteration(s) (STOP_ON_ERROR "
+                      << xbase::error::errorstop_level_name(xbase::error::get_errorstop())
+                      << ").\n";
+            return;
+        }
+        if (!st_.quiet) {
+            std::cout << "ENDLOOP: " << st_.lines.size() << " buffered line(s)";
+            if (st_.for_expr && !st_.for_expr->empty()) {
+                std::cout << ", FOR " << *st_.for_expr;
+            }
+            if (iters_ != 1) {
+                std::cout << " -> " << done_ << " iteration(s)";
+            }
+            std::cout << "\n";
+        }
+    }
+private:
+    dottalk::blocks::KeepSlot<loopblock::State> keep_;
+    loopblock::State st_;
+    size_t iters_;
+    size_t done_ = 0;
+};
+
 } // namespace
 
 // ---- public API -------------------------------------------------------------
@@ -416,53 +461,19 @@ void cmd_ENDLOOP(xbase::DbArea& A, std::istringstream& S)
         iters_requested = kDefaultMaxLoopIterations;
     }
 
-    size_t iters_executed = 0;
-
     // STOP_ON_ERROR MEANS BAIL OUT -- steward ruling 2026-09-01, the same rule
-    // SCAN follows. Captured ONCE for the whole loop; once the generation moves
-    // past it the trip stays tripped, which is what is wanted.
-    const std::uint64_t gen0 = xbase::error::error_generation();
-    bool stopped_on_error = false;
-
+    // SCAN follows. The runner (block_run.cpp) captures the generation ONCE for
+    // the whole loop and checks it at each line.
     if (g_loop_exec) {
-        for (; iters_executed < iters_requested && !stopped_on_error; ++iters_executed) {
-            for (const std::string& raw : st.lines) {
-                std::string t = trim_ascii(raw);
-                if (t.empty()) continue;
-
-                std::string up = t;
-                upcase_ascii(up);
-                if (starts_with_ascii(up, "ENDLOOP")) continue;
-
-                g_loop_exec(A, t);
-
-                // At the LINE, not merely at the iteration: a body that fails
-                // on its first command should not run the rest of itself.
-                if (xbase::error::errorstop_tripped(gen0)) {
-                    stopped_on_error = true;
-                    break;
-                }
-            }
-        }
+        dottalk::blocks::start(std::make_unique<LoopRun>(A, iters_requested));
     } else if (!st.quiet) {
         std::cout << "LOOP: no executor; buffered lines not executed\n";
-    }
-
-    if (stopped_on_error) {
-        std::cout << "ENDLOOP: STOPPED after " << iters_executed
-                  << " iteration(s) (STOP_ON_ERROR "
-                  << xbase::error::errorstop_level_name(xbase::error::get_errorstop())
-                  << ").\n";
-        return;
-    }
-
-    if (!st.quiet) {
         std::cout << "ENDLOOP: " << buffered << " buffered line(s)";
         if (st.for_expr && !st.for_expr->empty()) {
             std::cout << ", FOR " << *st.for_expr;
         }
         if (iters_requested != 1) {
-            std::cout << " -> " << iters_executed << " iteration(s)";
+            std::cout << " -> " << 0 << " iteration(s)";
         }
         std::cout << "\n";
     }

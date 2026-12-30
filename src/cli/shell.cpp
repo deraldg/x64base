@@ -95,7 +95,8 @@
 #include "shell_eval_utils.hpp"
 #include "shell_api_extras.hpp"
 #include "shell_api.hpp"
-#include "cli/script_reader.hpp"
+#include "cli/dotscript_functions.hpp"   // AIF-218
+#include "script_reader.hpp"
 
 // NEW: date utilities
 #include "expr/date/date_utils.hpp"
@@ -148,6 +149,7 @@ struct LoopCaptureState
     bool active = false;
     std::string end_token;
     std::vector<std::string> lines;
+    dottalk::blocks::NestCounter nest;   // AIF-218 M4
 };
 
 static LoopCaptureState& loop_capture_state()
@@ -449,6 +451,7 @@ static void execute_shell_only_block_lines(xbase::DbArea& area,
                                            std::size_t start,
                                            std::size_t end_exclusive)
 {
+    dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::NoCapture);
     for (std::size_t i = start; i < end_exclusive; ++i) {
         const std::string tok = first_token(lines[i]);
 
@@ -595,21 +598,23 @@ int run_shell()
 
     // AIF-219 E15: inert unless --script feeds this loop.
     dottalk::blocks::Scope open_blocks(dottalk::blocks::shell_script());
-    std::size_t e15_lines = 0;
-    int e15_consumed = 0;
     bool reached_end = false;
 
     std::string line;
+    dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::Capture, dottalk::dotscript::shell_script_file());
+    std::size_t script_lines = 0;
+    int consumed = 0;
     while (true) {
-        if (block_state().active || loop_capture_state().active) std::cout << ".. ";
+        if (block_state().active || loop_capture_state().active || functions.capturing()) std::cout << ".. ";
         else if (sqlsel::session_mode() == sqlsel::SessionMode::Sql) std::cout << "sql> ";
         else if (sqlsel::session_mode() == sqlsel::SessionMode::Other) std::cout << "other> ";
         else std::cout << prompt_char << " ";
         dt_cli_outbuf::flush_prompt();
 
-        if (!read_script_command(std::cin, line, e15_consumed)) { reached_end = true; break; }
-        open_blocks.at_line(e15_lines + 1);
-        e15_lines += static_cast<std::size_t>(e15_consumed > 0 ? e15_consumed : 1);
+        if (!read_script_command(std::cin, line, consumed)) { reached_end = true; break; }
+        functions.at_line(script_lines + 1);
+        open_blocks.at_line(script_lines + 1);   // AIF-219 E15: first physical line of the command
+        script_lines += static_cast<std::size_t>(consumed > 0 ? consumed : 1);
         if (begins_with_comment(line)) continue;
 
         std::string trimmed = textio::trim(line);
@@ -618,6 +623,8 @@ int run_shell()
         // ------------------------------------------------------------
         // BLOCK CAPTURE MODE (DO/ENDDO only)
         // ------------------------------------------------------------
+        if (functions.take(trimmed)) continue;   // AIF-218: body of a FUNCTION
+
         if (block_state().active) {
             const std::string tok = first_token(trimmed);
 
@@ -666,7 +673,9 @@ int run_shell()
                 continue;
             }
 
-            if (tok == loop_capture_state().end_token) {
+            const bool inner_end = loop_capture_state().nest.inner(
+                dottalk::blocks::closer_of(loop_capture_state().end_token), trimmed);
+            if (tok == loop_capture_state().end_token && !inner_end) {
                 DbArea& cur = eng.area(eng.currentArea());
 
                 for (const auto& L : loop_capture_state().lines) {
@@ -780,6 +789,7 @@ int run_shell()
         }
     }
 
+    functions.finish();
     // AIF-219 E15. Only at the end of the file: QUIT, EXIT and an earlier
     // stop end the run on purpose. This reader captures WHILE and UNTIL only
     // through loop_capture_state(), so a CANCEL there has let them go.

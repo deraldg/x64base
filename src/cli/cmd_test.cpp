@@ -61,6 +61,7 @@
 //
 
 #include "xbase.hpp"
+#include "cli/dotscript_functions.hpp"   // AIF-218
 #include "textio.hpp"
 #include <fstream>
 #include <sstream>
@@ -300,8 +301,10 @@ void cmd_TEST(DbArea& A, std::istringstream& in)
     std::string buffer;        // accumulates continued lines
     size_t nlines = 0, nrun = 0, nerr = 0;
 
+    dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::NoCapture, scriptResolved.string());
     while (std::getline(fin, line)) {
         ++nlines;
+        functions.at_line(nlines);
 
         // Strip inline comments (unquoted), then trim
         std::string work = trim(strip_unquoted_comment(line));

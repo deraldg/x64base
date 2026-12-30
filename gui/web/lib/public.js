@@ -32,8 +32,8 @@ export const HOME = readPublic(process.env.UIDEF_WEB_HOME ?? '', 'UIDEF_WEB_HOME
  * queries at once, and a pace no single reader reaches.
  */
 export const LIMITS = PUBLIC
-  ? { queryBytes: 4000, rowSteps: [200, 1000], sqlConnections: 3, sqlRunning: 3, queriesAtOnce: 8, queriesEach: 2, queriesPerMinute: 60, requestsPerMinute: 600 }
-  : { queryBytes: 100_000, rowSteps: [200, 1000, 5000], sqlConnections: 1, sqlRunning: Infinity, queriesAtOnce: Infinity, queriesEach: Infinity, queriesPerMinute: Infinity, requestsPerMinute: Infinity };
+  ? { queryBytes: 4000, rowSteps: [200, 1000], sqlConnections: 3, sqlRunning: 3, queriesAtOnce: 8, queriesEach: 2, queriesPerMinute: 60, requestsPerMinute: 600, changeBytes: 12_000, changesPerMinute: 60, copiesPerMinute: 10, copiesRunning: 2 }
+  : { queryBytes: 100_000, rowSteps: [200, 1000, 5000], sqlConnections: 1, sqlRunning: Infinity, queriesAtOnce: Infinity, queriesEach: Infinity, queriesPerMinute: Infinity, requestsPerMinute: Infinity, changeBytes: 100_000, changesPerMinute: Infinity, copiesPerMinute: Infinity, copiesRunning: Infinity };
 
 /**
  * Who is asking, from the X-Forwarded-For header: the last address, because the web

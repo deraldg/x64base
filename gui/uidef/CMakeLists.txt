@@ -159,7 +159,8 @@ set(UIDEF_CLI_SOURCES
   src/cli/workarea_util.cpp        src/cli/workareas_engine_bridge.cpp
   src/cli/expr/api.cpp             src/cli/expr/eval.cpp
   src/cli/expr/fn_custom.cpp       src/cli/expr/fn_date.cpp
-  src/cli/expr/fn_numeric.cpp      src/cli/expr/fn_string.cpp
+  src/cli/expr/fn_error.cpp        src/cli/expr/fn_numeric.cpp
+  src/cli/expr/fn_string.cpp
   src/cli/expr/glue_xbase.cpp      src/cli/expr/lexer.cpp
   src/cli/expr/parser.cpp          src/cli/expr/rhs_eval.cpp
   src/cli/expr/text_compare.cpp    src/cli/expr/value_eval.cpp

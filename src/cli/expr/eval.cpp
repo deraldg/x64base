@@ -16,6 +16,7 @@
 #include "cli/expr/fn_string.hpp"
 #include "cli/expr/fn_date.hpp"
 #include "cli/expr/fn_numeric.hpp"
+#include "cli/expr/fn_error.hpp"
 #include "cli/expr/fn_custom.hpp"
 #include "date/date_arith.hpp"
 #include "date/date_utils.hpp"
@@ -89,7 +90,8 @@ const BuiltinFnSpec* find_builtin(const std::string& name) {
   };
   if (const auto* p = find(string_fn_specs(), string_fn_specs_count())) return p;
   if (const auto* p = find(date_fn_specs(), date_fn_specs_count())) return p;
-  return find(numeric_fn_specs(), numeric_fn_specs_count());
+  if (const auto* p = find(numeric_fn_specs(), numeric_fn_specs_count())) return p;
+  return find(error_fn_specs(), error_fn_specs_count());
 }
 
 bool logical_text(const std::string& raw, bool& out) {
@@ -314,6 +316,8 @@ std::string FunctionCall::evalString(const RecordView& rv) const {
     }
     return custom->eval(argv);
   }
+  if (any_user_fn() && find_user_fn(fn))   // AIF-218 FQ3
+    throw std::runtime_error(refuse_user_call(fn, "this expression"));
 #endif
   throw std::runtime_error("unknown function '" + name + "'");
 }
@@ -1333,9 +1337,9 @@ bool walk_names(const Expr* e, const RecordView& rv, std::optional<std::string>&
     if (!row_knows_name(rv, f->name)) out = f->name;
   } else if (const auto* c = dynamic_cast<const FunctionCall*>(e)) {
     for (const auto& a : c->args) walk_names(a.get(), rv, out);
-  } else if (const auto* c = dynamic_cast<const Cmp*>(e)) {
-    walk_names(c->lhs.get(), rv, out);
-    walk_names(c->rhs.get(), rv, out);
+  } else if (const auto* cmp = dynamic_cast<const Cmp*>(e)) {
+    walk_names(cmp->lhs.get(), rv, out);
+    walk_names(cmp->rhs.get(), rv, out);
   } else if (const auto* b = dynamic_cast<const BoolBin*>(e)) {
     walk_names(b->lhs.get(), rv, out);
     walk_names(b->rhs.get(), rv, out);
@@ -1347,10 +1351,10 @@ bool walk_names(const Expr* e, const RecordView& rv, std::optional<std::string>&
   } else if (const auto* in = dynamic_cast<const InList*>(e)) {
     walk_names(in->operand.get(), rv, out);
     for (const auto& item : in->items) walk_names(item.get(), rv, out);
-  } else if (const auto* b = dynamic_cast<const Between*>(e)) {
-    walk_names(b->operand.get(), rv, out);
-    walk_names(b->low.get(), rv, out);
-    walk_names(b->high.get(), rv, out);
+  } else if (const auto* btw = dynamic_cast<const Between*>(e)) {
+    walk_names(btw->operand.get(), rv, out);
+    walk_names(btw->low.get(), rv, out);
+    walk_names(btw->high.get(), rv, out);
   } else if (const auto* l = dynamic_cast<const Like*>(e)) {
     walk_names(l->operand.get(), rv, out);
     walk_names(l->pattern.get(), rv, out);
@@ -1381,9 +1385,9 @@ void for_each_field_name(Expr* e, const std::function<void(std::string&)>& fn) {
     fn(f->name);
   } else if (auto* c = dynamic_cast<FunctionCall*>(e)) {
     for (auto& a : c->args) for_each_field_name(a.get(), fn);
-  } else if (auto* c = dynamic_cast<Cmp*>(e)) {
-    for_each_field_name(c->lhs.get(), fn);
-    for_each_field_name(c->rhs.get(), fn);
+  } else if (auto* cmp = dynamic_cast<Cmp*>(e)) {
+    for_each_field_name(cmp->lhs.get(), fn);
+    for_each_field_name(cmp->rhs.get(), fn);
   } else if (auto* b = dynamic_cast<BoolBin*>(e)) {
     for_each_field_name(b->lhs.get(), fn);
     for_each_field_name(b->rhs.get(), fn);
@@ -1395,10 +1399,10 @@ void for_each_field_name(Expr* e, const std::function<void(std::string&)>& fn) {
   } else if (auto* in = dynamic_cast<InList*>(e)) {
     for_each_field_name(in->operand.get(), fn);
     for (auto& item : in->items) for_each_field_name(item.get(), fn);
-  } else if (auto* b = dynamic_cast<Between*>(e)) {
-    for_each_field_name(b->operand.get(), fn);
-    for_each_field_name(b->low.get(), fn);
-    for_each_field_name(b->high.get(), fn);
+  } else if (auto* btw = dynamic_cast<Between*>(e)) {
+    for_each_field_name(btw->operand.get(), fn);
+    for_each_field_name(btw->low.get(), fn);
+    for_each_field_name(btw->high.get(), fn);
   } else if (auto* l = dynamic_cast<Like*>(e)) {
     for_each_field_name(l->operand.get(), fn);
     for_each_field_name(l->pattern.get(), fn);

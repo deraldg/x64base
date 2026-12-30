@@ -1,0 +1,125 @@
+* functions_m2_hand_check.dts -- AIF-218, build plan M2 (core frames).
+* The hand script the M2 exit gate asks for: define, call, return, local.
+* Not a registered regression spec; DOTSCRIPT_FUNC is promoted at M3.
+* Pass: the 10 M2_...:PASS markers and M2-HAND-END, and no :FAIL marker.
+* src/tests/test_dotscript_functions_cli.py grades it.
+
+STOP_ON_ERROR OFF
+? "M2-HAND-BEGIN"
+VAR tax = 999
+VAR calls = 0
+
+FUNCTION ADDTAX($AMT, $RATE)
+    LOCAL $TAX
+    VAR TAX = $AMT * $RATE
+    RETURN $AMT + $TAX
+ENDFUNC
+
+FUNCTION FACT($N)
+    IF $N <= 1
+        RETURN 1
+    ENDIF
+    RETURN $N * FACT($N - 1)
+ENDFUNC
+
+FUNCTION DEPTHOF($N)
+    IF $N <= 1
+        RETURN 1
+    ENDIF
+    RETURN 1 + DEPTHOF($N - 1)
+ENDFUNC
+
+FUNCTION TICK()
+    VAR calls = $calls + 1
+    RETURN .T.
+ENDFUNC
+
+FUNCTION INNER1()
+    RETURN $seen
+ENDFUNC
+
+FUNCTION OUTER1()
+    LOCAL $seen
+    VAR seen = 7
+    RETURN INNER1()
+ENDFUNC
+
+FUNCTION TRIPLE()
+    RETURN {10, 20, 30}
+ENDFUNC
+
+IF ADDTAX(100, 0.05) = 105
+  ? "M2_return_value:PASS"
+ELSE
+  ? "M2_return_value:FAIL"
+ENDIF
+
+IF $tax = 999
+  ? "M2_local_shadow:PASS"
+ELSE
+  ? "M2_local_shadow:FAIL"
+ENDIF
+
+IF FACT(5) = 120
+  ? "M2_recursion:PASS"
+ELSE
+  ? "M2_recursion:FAIL"
+ENDIF
+
+IF DEPTHOF(1000) = 1000
+  ? "M2_depth_1000:PASS"
+ELSE
+  ? "M2_depth_1000:FAIL"
+ENDIF
+
+TICK()
+VAR r = TICK()
+IF $calls = 2
+  ? "M2_runs_once:PASS"
+ELSE
+  ? "M2_runs_once:FAIL"
+ENDIF
+
+IF OUTER1() = 7
+  ? "M2_caller_local:PASS"
+ELSE
+  ? "M2_caller_local:FAIL"
+ENDIF
+
+IF TRIPLE()[2] = 20
+  ? "M2_array_result:PASS"
+ELSE
+  ? "M2_array_result:FAIL"
+ENDIF
+
+FUNCTION MAKEGLOBAL()
+    VAR fresh = 3
+ENDFUNC
+MAKEGLOBAL()
+IF $fresh = 3
+  ? "M2_new_global:PASS"
+ELSE
+  ? "M2_new_global:FAIL"
+ENDIF
+
+VAR calls = 0
+LOOP 3
+    TICK()
+ENDLOOP
+IF $calls = 3
+  ? "M2_in_loop:PASS"
+ELSE
+  ? "M2_in_loop:FAIL"
+ENDIF
+
+FUNCTION TRIPLE()
+    RETURN 4
+ENDFUNC
+IF TRIPLE() = 4
+  ? "M2_redefine:PASS"
+ELSE
+  ? "M2_redefine:FAIL"
+ENDIF
+
+FUNCTION LIST
+? "M2-HAND-END"

@@ -37,6 +37,8 @@ extern "C" void until_set_condition_eval(bool(*)(xbase::DbArea&, const std::stri
 
 extern "C" bool while_is_active();
 void cmd_WHILE_BUFFER(xbase::DbArea& A, std::istringstream& S);
+void while_drop_capture();   // AIF-218 M4
+void until_drop_capture();
 
 // WHILE/UNTIL commands
 void cmd_WHILE    (xbase::DbArea& A, std::istringstream& S);

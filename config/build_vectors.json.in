@@ -13,5 +13,7 @@
   "x64_field_name_default": @DOTTALK_X64_FIELD_NAME_DEFAULT@,
   "x64_field_name_max": @DOTTALK_X64_FIELD_NAME_MAX@,
   "table_buffer_max_changes": @DOTTALK_TABLE_BUFFER_MAX_CHANGES@,
+  "dotscript_max_call_depth": @DOTTALK_DOTSCRIPT_MAX_CALL_DEPTH@,
+  "dotscript_max_script_depth": @DOTTALK_DOTSCRIPT_MAX_SCRIPT_DEPTH@,
   "prompt_char": "@DOTTALK_PROMPT_CHAR@"
 }

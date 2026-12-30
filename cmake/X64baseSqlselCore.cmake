@@ -34,6 +34,7 @@ set(X64BASE_SQLSEL_CORE_SOURCES
   src/cli/expr/text_compare.cpp
   src/cli/expr/fn_string.cpp
   src/cli/expr/fn_numeric.cpp
+  src/cli/expr/fn_error.cpp
   src/cli/expr/fn_date.cpp
   src/cli/expr/date/date_arith.cpp
   src/cli/expr/date/date_utils.cpp

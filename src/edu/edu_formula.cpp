@@ -59,6 +59,7 @@
 #include "xbase.hpp"
 #include "cli/cli_comment.hpp"
 #include "xexpr.hpp"
+#include "cli/expr/fn_custom.hpp"   // AIF-218
 #include "cli/memo_display.hpp"      // DQ-0084 B2b: ? <blob field> shows the marker
 #include "xbase/x64_memo_slot.hpp"
 
@@ -280,6 +281,8 @@ void edu_FORMULA(DbArea& area, std::istringstream& in) {
     xexpr::EvalContext ctx;
     ctx.area = area.isOpen() ? &area : nullptr;
 
+    dottalk::expr::UserCallScope user_calls(true);   // AIF-218 sec. 9
     const xexpr::Value value = xexpr::evaluate_expression(expr, ctx);
+    if (dottalk::expr::user_call_suspended()) return;   // the executor resumes this line
     print_value(value, expr);
 }

@@ -110,6 +110,13 @@ def main():
              want=["BODY-RAN"], forbid=["AFTER-RAN"])
         both("nested, outermost first", ["IF 1 = 1", "IF 1 = 1", "ENDIF", "if 1 = 1", "LOOP 1"],
              [(1, "warning", "IF"), (4, "warning", "IF"), (5, "warning", "LOOP")])
+        # Review #2020 item 2: a loop body with an unmatched opener leaves the outer loop open;
+        # E15 reports the outer opener (warning by default, error + stop under STOP_ON_ERROR).
+        both("unmatched nested LOOP warns", ["LOOP 2", "LOOP 2", BODY, "ENDLOOP", AFTER],
+             [(1, "warning", "LOOP")], forbid=["BODY-RAN", "AFTER-RAN"])
+        both("unmatched nested LOOP stops under ERROR",
+             ["STOP_ON_ERROR ERROR", "LOOP 2", "LOOP 2", BODY, "ENDLOOP", AFTER],
+             [(2, "error", "LOOP")], forbid=["BODY-RAN", "AFTER-RAN"], stop="ERROR")
         both("continued lines are counted", ["VAR a = ;", "1", "IF 1 = ;", "1"], [(3, "warning", "IF")])
         both("shortcut opener", ["LP 2"], [(1, "warning", "LOOP")])
         both("USAGE opens nothing", ["STOP_ON_ERROR ERROR", "IF USAGE", "SCAN USAGE", "LOOP USAGE", "WHILE USAGE",

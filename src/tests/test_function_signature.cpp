@@ -17,6 +17,7 @@
 //                type columns are what the signatures say.
 #include "cli/expr/fn_date.hpp"
 #include "cli/expr/fn_numeric.hpp"
+#include "cli/expr/fn_error.hpp"
 #include "cli/expr/fn_string.hpp"
 #include "cli/expr/function_catalog.hpp"
 #include "cli/expr/function_signature.hpp"
@@ -152,6 +153,7 @@ int main(int argc, char** argv)
     call_all(string_fn_specs(), string_fn_specs_count());
     call_all(date_fn_specs(), date_fn_specs_count());
     call_all(numeric_fn_specs(), numeric_fn_specs_count());
+    call_all(error_fn_specs(), error_fn_specs_count());
 
     // The widest numbers a computed result prints.
     for (std::size_t i = 0; i < numeric_fn_specs_count(); ++i) {

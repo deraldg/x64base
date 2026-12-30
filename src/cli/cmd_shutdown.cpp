@@ -47,6 +47,7 @@
 //
 
 #include <cctype>
+#include "cli/dotscript_functions.hpp"   // AIF-218
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -163,7 +164,9 @@ static void run_shutdown_script(xbase::DbArea& current, const fs::path& ini_path
     std::string line;
     std::size_t line_no = 0;
 
+    dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::NoCapture, ini_path.string());
     while (std::getline(in, line)) {
+        functions.at_line(line_no + 1);
         ++line_no;
         trim_trailing_cr(line);
         if (line_no == 1) {

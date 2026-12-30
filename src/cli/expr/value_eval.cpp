@@ -30,6 +30,7 @@
 #include "cli/expr/fn_date.hpp"
 #include "cli/expr/fn_string.hpp"
 #include "cli/expr/fn_numeric.hpp"
+#include "cli/expr/fn_error.hpp"
 #include "cli/expr/fn_custom.hpp"                     // RUNTIME_DEF_FAMILY runtime custom fns
 #include "cli/expr/glue_xbase.hpp"
 #include "cli/expr/dotscript_predicate_bridge.hpp"   // AIF-041 scan/filter $name convergence
@@ -282,6 +283,22 @@ private:
                     }
                 }
 
+                // error probe fns (AIF-219 M5)
+                {
+                    const auto* specs = dottalk::expr::error_fn_specs();
+                    const std::size_t n = dottalk::expr::error_fn_specs_count();
+
+                    for (std::size_t i = 0; i < n; ++i) {
+                        const auto& s = specs[i];
+                        if (fn == s.name) {
+                            const int argc = static_cast<int>(args.size());
+                            if (argc < s.minArgs || argc > s.maxArgs) return false;
+                            out = s.fn(args);
+                            return true;
+                        }
+                    }
+                }
+
                 // custom fns (runtime-registered -- RUNTIME_DEF_FAMILY lane)
                 if (const auto* c = dottalk::expr::find_custom_fn(fn)) {
                     const int argc = static_cast<int>(args.size());
@@ -335,6 +352,11 @@ static bool is_known_value_fn_upper(const std::string& nameUpper) {
     const auto* n = dottalk::expr::numeric_fn_specs();
     for (int i = 0; i < static_cast<int>(dottalk::expr::numeric_fn_specs_count()); ++i) {
         if (nameUpper == n[i].name) return true;
+    }
+
+    const auto* e = dottalk::expr::error_fn_specs();
+    for (int i = 0; i < static_cast<int>(dottalk::expr::error_fn_specs_count()); ++i) {
+        if (nameUpper == e[i].name) return true;
     }
 
     if (dottalk::expr::find_custom_fn(nameUpper)) return true;
@@ -1193,6 +1215,13 @@ static bool condition_verdict(const Expr* prog, const RecordView& rv, bool& out,
 }
 
 bool eval_bool(xbase::DbArea& A, const std::string& exprText, bool& out, std::string* errOut, bool* refused) {
+    if (const std::string call = user_call_in(exprText); !call.empty()) {   // AIF-218 FQ3
+        const std::string why = refuse_user_call(call, "a condition here");
+        out = false;
+        if (errOut) *errOut = why;
+        if (refused) *refused = true;
+        return false;
+    }
     // R5 (2026-12-19 PT): the text preprocessing below expands calls such as
     // EMPTY(S) with the row's values, where a stored NULL reads as its blank.
     // A row that holds a NULL is decided from the text as written when the

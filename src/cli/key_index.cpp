@@ -612,6 +612,7 @@ bool holders_of(xbase::DbArea& A, const KeyDef& k, Holders& h, const std::vector
     }
 #endif
 #if KEYIDX_LMDB
+    (void)h;   // the scan cache is only for builds without LMDB
     try {
         xindex::LmdbBackend be;
         const fs::path dir = index_dir(A, k);

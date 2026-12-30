@@ -46,6 +46,7 @@
 #include "sqlsel/mode.hpp"
 #include "sqlsel_statement.hpp"
 #include "xbase_error_context.hpp"
+#include "cli/dotscript_functions.hpp"   // AIF-218
 
 #include "common/path_resolver.hpp"
 #include "common/path_state.hpp"
@@ -332,10 +333,9 @@ bool shell_script_push(const std::filesystem::path& scriptFile, bool as_subscrip
     auto& st = script_stack();
     const auto full = normalize_script_path(scriptFile);
 
-    if (as_subscript && !st.empty() && st.back().subscript) {
-        if (err) *err = "nested subscripts are not allowed";
-        return false;
-    }
+    // AIF-218 M4: subscripts nest. Depth is capped by the caller
+    // (kDotScriptMaxScriptDepth in cmd_dotscript.cpp). Re-entering a script
+    // that is running stays refused: recursion belongs to functions.
     for (const auto& f : st) {
         if (normalize_script_path(f.file) == full) {
             if (err) *err = "self-call/recursive script call is not allowed";
@@ -379,13 +379,53 @@ bool shell_dispatch(xbase::DbArea& area, const std::string& rawLine)
     return true;
 }
 
-// Canonical shell execution path. All front-ends should call this.
-bool shell_execute_line(xbase::DbArea& area, const std::string& rawLine)
+bool shell_preexpand_line(const std::string& rawLine, std::string& out)
+{
+    if (begins_with_comment(rawLine)) { out = rawLine; return false; }
+
+    std::string trimmed = trim(rawLine);
+    if (trimmed.empty()) { out = rawLine; return false; }
+
+    std::string prepared = cli::preprocess_for_dispatch(expand_shortcut_lead(trimmed));
+    std::istringstream tok0(prepared);
+    std::string cmdToken0;
+    tok0 >> cmdToken0;
+    if (cmdToken0.empty()) { out = rawLine; return false; }
+
+    const std::string U0 = textio::up(cmdToken0);
+    if (dottalk::shell_if_is_suppressed() && !dottalk::is_if_control_command(U0)) {
+        out = rawLine;
+        return false;
+    }
+    if (U0 == "SET" || U0 == "SHOW" || U0 == "CLEAR") {
+        std::string sub;
+        tok0 >> sub;
+        const std::string subU = textio::up(sub);
+        if (subU == "VAR" || subU == "VAR!") {
+            out = rawLine;
+            return false;
+        }
+    }
+
+    std::string macroLine;
+    std::string errName;
+    if (!dottalk::expand_macros_outside_quotes(prepared, macroLine, errName)) {
+        out = rawLine;
+        return false;
+    }
+    out = std::move(macroLine);
+    return true;
+}
+
+static bool shell_execute_line_impl(xbase::DbArea& area, const std::string& rawLine, bool expandMacros)
 {
     if (begins_with_comment(rawLine)) return true;
 
     std::string trimmed = trim(rawLine);
     if (trimmed.empty()) return true;
+
+    dottalk::dotscript::DispatchScope function_scope(trimmed);
+    if (function_scope.skip()) return true;
 
     std::string prepared = cli::preprocess_for_dispatch(expand_shortcut_lead(trimmed));
 
@@ -413,12 +453,16 @@ bool shell_execute_line(xbase::DbArea& area, const std::string& rawLine)
     }
 
     std::string macroLine;
-    std::string errName;
-    if (!dottalk::expand_macros_outside_quotes(prepared, macroLine, errName)) {
-        cli::cmdout::print_message(
-            dottalk::helpdata::MessageId::MacroUndefinedVariable,
-            {{"name", errName}});
-        return false;
+    if (expandMacros) {
+        std::string errName;
+        if (!dottalk::expand_macros_outside_quotes(prepared, macroLine, errName)) {
+            cli::cmdout::print_message(
+                dottalk::helpdata::MessageId::MacroUndefinedVariable,
+                {{"name", errName}});
+            return false;
+        }
+    } else {
+        macroLine = prepared;
     }
 
     std::istringstream tok(macroLine);
@@ -501,7 +545,8 @@ bool shell_execute_line(xbase::DbArea& area, const std::string& rawLine)
         // Any other line that records an error inside an open SQL transaction
         // marks it. SQLSEL marks its own, because a refused SELECT or COMMIT must not.
         const auto err_gen0 = xbase::error::error_generation();
-        const bool ran = registry().run(area, routed_command, tok);
+        const bool ran = dottalk::dotscript::handle_routed_line(area, routed_command, macroLine) ||   // AIF-218
+                         registry().run(area, routed_command, tok);
         if (routed_command != "SQLSEL" && xbase::error::error_generation() != err_gen0 &&
             xbase::error::get_last_error().get_severity() == xbase::error::severity::error)
             sqlsel::note_failed_line(macroLine);
@@ -569,6 +614,17 @@ bool shell_execute_line(xbase::DbArea& area, const std::string& rawLine)
 }
 
 // Public API wrapper expected by dispatch_shim and tests.
+// Canonical shell execution path. All front-ends should call this.
+bool shell_execute_line(xbase::DbArea& area, const std::string& rawLine)
+{
+    return shell_execute_line_impl(area, rawLine, true);
+}
+
+bool shell_execute_expanded_line(xbase::DbArea& area, const std::string& expandedLine)
+{
+    return shell_execute_line_impl(area, expandedLine, false);
+}
+
 bool shell_dispatch_line(xbase::DbArea& area, const std::string& line)
 {
     return shell_dispatch(area, line);

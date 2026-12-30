@@ -75,6 +75,7 @@ CMD_DUMP,DUMP,command,public,cmd_DUMP,T
 CMD_ECHO,ECHO,command,public,cmd_ECHO,T
 CMD_EDIT,EDIT,command,public,cmd_EDIT,T
 CMD_ELSE,ELSE,syntax-command,public,cmd_ELSE,T
+CMD_ENDFUNC,ENDFUNC,command,public,cmd_ENDFUNC,T
 CMD_ENDIF,ENDIF,syntax-command,public,cmd_ENDIF,T
 CMD_ENDLOOP,ENDLOOP,syntax-command,public,cmd_ENDLOOP,T
 CMD_ENDSCAN,ENDSCAN,syntax-command,public,cmd_ENDSCAN,T
@@ -106,6 +107,7 @@ CMD_FOXPRO,FOXPRO,command,public,cmd_FOXPRO,T
 CMD_FOXSTANDARD,FOXSTANDARD,command,public,cmd_FOXSTANDARD,T
 CMD_FOXTALK,FOXTALK,alias,public,cmd_FOXTALK,T
 CMD_FOXTUI,FOXTUI,command,public,cmd_FOXTUI,T
+CMD_FUNCTION,FUNCTION,command,public,cmd_FUNCTION,T
 CMD_GENERIC,GENERIC,command,public,cmd_GENERIC,T
 CMD_GO,GO,command,public,cmd_GO,T
 CMD_GOTO,GOTO,command,public,cmd_GOTO,T
@@ -132,6 +134,7 @@ CMD_LIST_LMDB,LIST_LMDB,command,public,cmd_LIST_LMDB,T
 CMD_LMDB,LMDB,command,public,cmd_LMDB,T
 CMD_LMDBDUMP,LMDBDUMP,command,public,cmd_LMDB_DUMP,T
 CMD_LMDB_UTIL,LMDB_UTIL,command,public,cmd_LMDB_UTIL,T
+CMD_LOCAL,LOCAL,command,public,cmd_LOCAL,T
 CMD_LOCATE,LOCATE,command,public,cmd_LOCATE,T
 CMD_LOCK,LOCK,command,public,cmd_LOCK,T
 CMD_LOOP,LOOP,syntax-command,public,cmd_LOOP,T
@@ -176,6 +179,7 @@ CMD_REL_LIST,REL_LIST,alias,public,cmd_RELATIONS_LIST,T
 CMD_REL_REFRESH,REL_REFRESH,command,public,cmd_RELATIONS_REFRESH,T
 CMD_REPLACE,REPLACE,command,public,cmd_REPLACE,T
 CMD_RETRO,RETRO,command,public,cmd_RETRO,T
+CMD_RETURN,RETURN,command,public,cmd_RETURN,T
 CMD_ROLLBACK,ROLLBACK,command,public,cmd_ROLLBACK,T
 CMD_RULE,RULE,command,public,cmd_RULE,T
 CMD_SAVEPOINT,SAVEPOINT,command,public,cmd_SAVEPOINT,T
