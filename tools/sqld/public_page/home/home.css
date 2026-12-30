@@ -65,6 +65,12 @@ article > div > p { margin: 0; }
 .links { display: flex; gap: 1.25rem; font-weight: 600; white-space: nowrap; }
 .paper .links { margin: 0; font-size: 1.05rem; }
 
+details { max-width: 46rem; border-bottom: 1px solid var(--border); }
+#faq h2 { margin-bottom: 1rem; }
+summary { padding: 0.7rem 0; font-weight: 600; cursor: pointer; }
+summary:hover { text-decoration: underline; }
+details p { margin: 0 0 1rem 1.2rem; }
+
 footer { margin-top: 5rem; padding: 2rem var(--edge) 3rem; background: var(--background); font-size: 1rem; }
 footer p { max-width: 75ch; }
 footer p:first-child { margin-top: 0; }

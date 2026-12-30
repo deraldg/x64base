@@ -35,6 +35,7 @@ itself, so it opens when the SQL server is busy or away.
   before the visitor presses Run.
 - **The pictures** are of the companies' screens on one date, which the foot of the page says;
   `home/pictures.provenance.json` has how they were made. Take new ones when the screens change.
+- The FAQ repeats limits from "What a visitor can and can't do" below: change both together.
 - **Home**, first at the top of every database page and of the moving screens, leads back to it.
   The screens' link is `/home`, which Caddy sends to the home page, or to `/` when there is none.
 
