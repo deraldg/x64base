@@ -63,7 +63,7 @@ GATE_ROW_RE = re.compile(r"^\|[^|\n]*\|\s*(PASS|FAIL|ADVISORY|SKIP|WARN|RED|GREE
 
 
 WAITS = (5, 20, 60)             # seconds before the second, third and fourth try
-JSON_LIMIT, FILE_LIMIT = 120, 1800
+JSON_LIMIT, FILE_LIMIT = 300, 1800
 PATIENCE = 900                 # seconds lost to failed calls in one run; then GitHub is taken to be down
 _lost = 0.0
 # An answer that will be the same next time: no such thing, not allowed, not signed in.
