@@ -66,6 +66,16 @@ test("Cascade's own menu draws whole, with nothing to fix", () => {
     ['file.open_table', 'edit.copy', ...Array(8).fill('open.screen'), 'view.text_larger', 'view.text_smaller', 'view.text_normal', 'help.menu', 'help.about']);
 });
 
+test('the items that change a row are on only with a practice copy', () => {
+  const edit = (practice) => {
+    const all = (list) => list.flatMap((i) => (i.under ? all(i.under) : [i]));
+    return all(planMenu(menuRows(csv('menu/CASCADE_App_Menu.csv')), ['CASCADE_Items'], cascade().screens, practice).bar).filter((i) => /^row\.(edit|add|delete)$/.test(i.action));
+  };
+  assert.deepEqual(edit('on').map((i) => [i.action, !!i.why]).sort(), [['row.add', false], ['row.delete', false], ['row.edit', false]]);
+  for (const other of ['', 'off', 'lost']) assert.ok(edit(other).every((i) => i.why));
+  assert.match(edit('off')[0].why, /Try editing/);
+});
+
 test('a menu leaves the browser its own keys, and says when there are no screens', () => {
   const { bar } = planMenu(menuRows(csv('menu/CASCADE_App_Menu.csv')), []);
   const go = bar[2].under[0].under[0];

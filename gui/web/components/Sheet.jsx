@@ -11,7 +11,7 @@
 // while a row is picked or a tab is changed: only the lists that follow are read again.
 'use client';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Rows } from './Rows.jsx';
 import { useShell } from './Shell.jsx';
 
@@ -34,13 +34,13 @@ async function fetchList(base, id, value, rows, signal) {
 
 /** `first` is { value, data } read with the page; `value` is what it must show now. */
 function List({ list, value, first, current, more, onPick }) {
-  const { base } = useShell();
-  const [shown, setShown] = useState(first ?? { value: null, data: { columns: [], rows: [], total: 0, limit: 0 } });
+  const { base, version } = useShell();
+  const [shown, setShown] = useState(first ? { ...first, version } : { value: null, data: { columns: [], rows: [], total: 0, limit: 0 } });
   const [steps, setSteps] = useState({ value, rows: 0 });
   const start = list.leads ? 0 : -1;           // a list that others follow always has a row selected
   const [selected, setSelected] = useState(start);
   const rows = steps.value === value ? steps.rows : 0;   // another row above: back to the first rows
-  const stale = shown.value !== value || (shown.rows ?? 0) !== rows;
+  const stale = shown.value !== value || (shown.rows ?? 0) !== rows || shown.version !== version;   // version: a row was changed
 
   useEffect(() => {
     if (!stale) return undefined;
@@ -49,10 +49,11 @@ function List({ list, value, first, current, more, onPick }) {
       const data = await fetchList(base, list.id, value, rows, stop.signal);
       if (!data) return;
       if (shown.value !== value) setSelected(start);
-      setShown({ value, rows, data });
+      else if (data.rows) setSelected((was) => Math.min(was, data.rows.length - 1 < 0 ? start : data.rows.length - 1));
+      setShown({ value, rows, version, data });
     }, shown.value === null ? 0 : PAUSE_MS);
     return () => { clearTimeout(timer); stop.abort(); };
-  }, [base, list.id, value, rows, stale, shown.value, start]);
+  }, [base, list.id, value, rows, version, stale, shown.value, start]);
 
   const { data } = shown;
   // What the lists below follow: the selected row's fields, by name.
@@ -60,11 +61,14 @@ function List({ list, value, first, current, more, onPick }) {
     onPick(list.id, Object.fromEntries(Object.entries(data.keys ?? {}).map(([name, all]) => [name, all[selected] ?? ''])));
   }, [list.id, data, selected, onPick]);
 
+  const field = list.follows?.field;
+  const preset = useMemo(() => (field && value ? { [field]: value } : {}), [field, value]);   // a new line belongs to the row above
+
   if (data.error) return <p className="note" role="alert">{data.error}</p>;
   const step = data.total === data.rows.length ? undefined : more.find((n) => n > data.limit);
   const none = shown.value === null ? 'Reading...' : list.follows ? `There are no ${inSentence(list.caption)} for the selected row.` : 'This list has no rows.';
   return (
-    <Rows id={list.id} label={list.caption} data={data} selected={data.rows.length ? selected : -1} onSelect={setSelected} current={current} busy={stale} empty={none} selector={list.selector}>
+    <Rows id={list.id} label={list.caption} data={data} selected={data.rows.length ? selected : -1} onSelect={setSelected} current={current} busy={stale} empty={none} selector={list.selector} preset={preset}>
       {step && <p><button type="button" className="link" onClick={() => setSteps({ value, rows: step })}>Show more rows</button></p>}
     </Rows>
   );

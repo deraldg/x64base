@@ -28,6 +28,7 @@
   --line: light-dark(var(--line-light, oklch(from var(--color) 0.789 calc(c * 0.49) h)), var(--line-dark, oklch(from var(--color) 0.438 calc(c * 0.56) h)));
   --rule: light-dark(var(--rule-light, oklch(from var(--color) 0.662 calc(c * 0.58) h)), var(--rule-dark, oklch(from var(--color) 0.568 calc(c * 0.6) h)));   /* grid lines */
   --mark: light-dark(var(--mark-light, oklch(from var(--color) 0.425 c h)), var(--mark-dark, oklch(from var(--color) 0.809 calc(c * 1.1) h)));   /* buttons, links, focus */
+  --red: light-dark(#a33a1f, #f0a08a);
   --on-mark: light-dark(var(--on-mark-light, #ffffff), var(--on-mark-dark, oklch(from var(--color) 0.188 calc(c * 0.14) h)));
 }
 :root[data-light="light"] { color-scheme: light; }   /* rules, not a style on the page: the build */
@@ -35,7 +36,7 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
-  display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
   background: var(--desk); color: var(--ink);
   font: 0.9375rem/1.45 "Segoe UI", system-ui, "Noto Sans", sans-serif;
 }
@@ -50,15 +51,39 @@ header { display: flex; flex-wrap: wrap; align-items: center; justify-content: f
 header > .menubar, header > .to-home:not(:has(+ .menubar)) { margin-right: auto; }
 header > a, .do > a { font-weight: 600; text-decoration: none; }
 .do { display: flex; gap: 0.4rem; }   /* these two stay together when the strip needs a second line */
-header > :is(a, button, select), .do > a { margin: 0.15rem 0; padding: 0.25rem 0.6rem; border: 1px solid var(--mark); border-radius: 4px; }
+header > :is(a, button, select), .do > :is(a, button) { margin: 0.15rem 0; padding: 0.25rem 0.6rem; border: 1px solid var(--mark); border-radius: 4px; }
 .do > .go { background: var(--mark); color: var(--on-mark); font-weight: 600; }
-header > :is(a, button, select), .do > a:not(.go) { background: var(--paper); color: var(--mark); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+header > :is(a, button, select), .do > :is(a, button):not(.go) { background: var(--paper); color: var(--mark); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
 header > select { padding-inline: 0.25rem; field-sizing: content; }   /* as wide as what is chosen, where the browser knows how */
 header > button[aria-pressed="true"] { background: var(--band); box-shadow: inset 0 0 0 1px var(--mark); }
-main { min-height: 0; overflow: auto; }
-footer { display: flex; justify-content: space-between; gap: 1rem; min-height: 1.9rem; padding: 0.25rem 1rem; background: var(--paper); border-top: 1px solid var(--line); color: var(--faint); font-size: 0.875rem; }
+main { grid-row: 3; min-height: 0; overflow: auto; }
+footer { grid-row: 4; display: flex; justify-content: space-between; gap: 1rem; min-height: 1.9rem; padding: 0.25rem 1rem; background: var(--paper); border-top: 1px solid var(--line); color: var(--faint); font-size: 0.875rem; }
 footer > :first-child { min-width: 0; overflow-wrap: anywhere; }
 footer > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* a visitor's own copy of the data: its buttons, and the form for one row */
+.practice { grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.4rem; padding: 0.35rem 1rem; background: var(--pick); color: var(--on-pick); border-bottom: 1px solid var(--line); }
+.practice p { margin: 0 auto 0 0; }
+.practice button, .does button { padding: 0.25rem 0.8rem; border: 1px solid var(--mark); border-radius: 4px; background: var(--paper); color: var(--mark); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+.practice .go, .does .go { background: var(--mark); color: var(--on-mark); }
+.practice .go { margin-left: 0.8rem; }
+@media (max-width: 45rem) { .practice .go { margin-left: 0; } }
+:is(.practice, .do, .does) button:disabled { opacity: 0.6; cursor: default; }
+.boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.8rem 1.2rem; margin: 1rem 0; }
+.box { display: grid; align-content: start; gap: 0.15rem; }
+.box label { font-weight: 600; }
+.box :is(input, textarea) { width: 100%; padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); color: inherit; font: inherit; }
+.box :is(input, textarea):read-only { background: var(--desk); }
+.box [aria-invalid="true"] { border-color: var(--red); }
+.box small { min-height: 1.2em; color: var(--faint); }
+.box .wrong { color: var(--red); }
+.row dl { margin: 0.5rem 0 1rem; }
+.row dl > div { display: flex; gap: 0.6rem; }
+.row dt { min-width: 9rem; color: var(--faint); }
+.row dd { margin: 0; overflow-wrap: anywhere; }
+.does { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 -1.25rem; padding: 0.7rem 0 1.25rem; background: var(--paper); }
+
+.does .refusal { flex-basis: 100%; max-width: none; margin: 0; }
 
 /* menu */
 .menubar, .menubar ul { margin: 0; padding: 0; list-style: none; }
@@ -149,7 +174,7 @@ footer > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; 
 .sql form button[type="submit"]:enabled { background: var(--mark); border-color: var(--mark); color: var(--on-mark); }
 .sql form button:disabled { opacity: 0.5; cursor: default; }
 .sql form span { color: var(--faint); font-variant-numeric: tabular-nums; }
-.sql .refusal { padding: 0.5rem 0.7rem; border-left: 3px solid light-dark(#a33a1f, #f0a08a); background: var(--paper); white-space: pre-wrap; overflow-wrap: anywhere; }
+.refusal { padding: 0.5rem 0.7rem; border-left: 3px solid var(--red); background: var(--paper); white-space: pre-wrap; overflow-wrap: anywhere; }
 .null { color: var(--faint); font-style: italic; }
 [aria-selected="true"] .null { color: inherit; }
 
@@ -187,4 +212,4 @@ dialog { width: min(46rem, calc(100vw - 2rem)); max-height: calc(100vh - 4rem); 
 dialog::backdrop { background: rgb(10 25 16 / 0.35); }
 dialog > div { padding: 1.25rem 1.5rem; }
 dialog .tables ul { height: 50vh; overflow: auto; columns: auto; }
-dialog button, .trouble button { margin-top: 1rem; padding: 0.35rem 1rem; border: 1px solid var(--line); border-radius: 4px; background: var(--band); color: inherit; font: inherit; cursor: pointer; }
+dialog > div > button, .trouble button { margin-top: 1rem; padding: 0.35rem 1rem; border: 1px solid var(--line); border-radius: 4px; background: var(--band); color: inherit; font: inherit; cursor: pointer; }

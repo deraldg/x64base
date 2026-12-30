@@ -198,6 +198,11 @@ By `member.ai.claude.chan_01E54hBVYg3FnjySv4ty66vo`.
   way back home". The link was there, named "About this site" among the buttons; now it is
   **Home**, first on every page, the moving screens too.
   Then: "faq": six short answers for visitors of this site, and a link to the program's own FAQ.
+- **Practice copies of Cascade** (the owner, 2026-12-30 PT: "if the db is small can we allow
+  editing and a refresh data button", then "go" to the plan). Built, not online: it goes there
+  after the owner has seen pictures and said yes. Each visitor changes a copy of their own,
+  because one shared copy would show everybody's typing and one refresh would undo
+  everybody's work. `gui/web/README.md` and `tools/sqld/public_page/README.md`, "Practice copies".
 
 Still open: a second pair of eyes on the review;
 AIF-183's hosted lab, which covers some of the same hosting. Direct remote access to
@@ -205,7 +210,7 @@ AIF-183's hosted lab, which covers some of the same hosting. Direct remote acces
 
 ## Not in step 1
 
-Changing data, saving queries, charts, export files, `WITH` and comments before `SELECT`
+Changing data (since 2026-12-30 only in practice copies, by form), saving queries, charts, export files, `WITH` and comments before `SELECT`
 (the server refuses both today; each would be its own small change).
 
 ## Risks

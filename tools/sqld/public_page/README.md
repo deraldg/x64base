@@ -22,6 +22,8 @@ that Caddy sends itself; they ask nothing of the page or the SQL server. The dat
 `APPS` in `bundle.sh` and `databases` in `sqld.json` name them. Add only data that may be
 public. The one login may read them all.
 
+A visitor of Cascade can also change it, on a practice copy: see below.
+
 ## The home page
 
 <https://x64base.ai> says what the site is before a visitor meets a table: two companies to
@@ -54,6 +56,30 @@ adds the link **Its database**. On the page, **Watch it work** goes the other wa
 They show a saved copy of the year, made from the same tables, and don't change when somebody
 runs a query. The tables here are read-only, so the two stay the same.
 
+## Practice copies
+
+**Try editing** gives a visitor a copy of Cascade's tables that nobody else sees. They change,
+add and delete rows in it, and every screen, report and query of theirs shows the result.
+**Refresh data** puts the first data back in that one copy. After 30 quiet minutes the next
+visitor may have it, with the first data put back before they get it.
+
+- `sqld.json` names eight copies, `cascade_try1` to `cascade_try8`, each a folder below
+  `/var/lib/x64base-practice/cascade`; `original/` beside them is what they are made from. To
+  have more or fewer, change the list there; `setup.sh` makes the folders. When all are taken,
+  a ninth visitor is told so and can still look around.
+- `PRACTICE` in `bundle.sh` names the apps that have them. The rules a row must pass come from
+  the bundle's `scripts/<bundle>_rules.dts` and `meta/`, as in the desktop app, except that
+  the page also checks the links that `meta/` calls SOFT.
+- They are for practice only. An update or a restart of the page puts every copy away.
+
+The two statements at once are what keep the memory in bounds, measured 2026-12-30 PT in a Linux cloud
+container, with this bundle set up by `setup.sh` (stand-ins for apt and the firewall) and both
+services under a real systemd with all their restrictions. Eight visitors editing, refreshing and opening every
+report, twelve reading the six databases, and too large queries beside them: the SQL server
+used 345 MB at the most and the page 203 MB, no answer was wrong, and the slowest took 2.7 s.
+Without that limit the server used 516 MB. Neither program could write to `original/`
+or to the tables everybody sees.
+
 ## Try the public rules first, on Grimwood
 
     .\cascade_app.run.ps1 -AsPublic
@@ -68,17 +94,19 @@ backstop of contract S, 9m is not in it.
 | | |
 | --- | --- |
 | Read these apps' tables | yes, 200 or 1,000 rows at a time |
-| Change anything | no: the connection, the login and the tables' files are all read-only |
+| Change what others see | no: the connection, the login and the tables' files are all read-only |
+| Change a practice copy of Cascade | yes, one row at a time in the page's own form; SQL typed there only reads, as everywhere |
 | Reach another file | no: a table is a name in one folder, and no function here opens a file |
 | Run a long query | it is stopped after 5 seconds, or ended with its connection after 8 |
 | Use much memory | 128 MB for a query |
 | Run many | 2 at once and 60 a minute for one address; 8 at once for everybody, 3 of them running |
-| Send much | 4,000 bytes for a query; 600 requests a minute |
+| Change much | 60 changes a minute, and in one copy 500 changes and 200 new rows until it is refreshed; 4 copies for one address |
+| Send much | 4,000 bytes for a query, 12,000 for a changed row; 600 requests a minute |
 | Get in anywhere else | each program has a user of its own, and systemd is told to keep both off the internet (that one rule is not tested) |
 
 A report that takes a second or more there is asked once: `UIDEF_WEB_KEEP=1` lets the page
 keep the answer of a slow query while it runs, which is right only because nobody writes to
-these tables. `x64base-warm` opens every screen once after a start or an update, one at a
+these tables. Answers from a practice copy are never kept. `x64base-warm` opens every screen once after a start or an update, one at a
 time, so the first visitor does not wait either. In the minutes before it is done, the
 screens' queries run one at a time, so a slow report waits its turn and still fits in the
 5 seconds. What it found is in

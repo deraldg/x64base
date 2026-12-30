@@ -33,6 +33,10 @@ apt=(env DEBIAN_FRONTEND=noninteractive apt-get -q -o DPkg::Lock::Timeout=300)
 # neither can change a program, a table or its own settings.
 for u in x64sqld x64page; do id "$u" >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin "$u"; done
 
+# The one place both may write: the visitors' practice copies.
+getent group x64practice >/dev/null || groupadd --system x64practice
+for u in x64sqld x64page; do usermod -aG x64practice "$u"; done
+
 systemctl stop x64base-warm x64base-page x64base-sqld 2>/dev/null || true
 rm -rf /opt/x64base.new
 mkdir -p /opt/x64base.new
@@ -50,6 +54,10 @@ if [[ ! -d /var/lib/x64base-sqld/metadata/identity ]]; then
   rm -f /etc/x64base-page/token
   ( umask 077; /opt/x64base/bin/sqld_new_login /var/lib/x64base-sqld member.ai.webpage /etc/x64base-page/token )
 fi
+if [[ ! -s /etc/x64base-page/token.edit ]]; then
+  rm -f /etc/x64base-page/token.edit
+  ( umask 077; /opt/x64base/bin/sqld_new_login --add-writer /var/lib/x64base-sqld member.ai.webeditor /etc/x64base-page/token.edit )
+fi
 chown -R root:x64sqld /var/lib/x64base-sqld
 chmod -R u=rwX,g=rX,o= /var/lib/x64base-sqld
 install -d -m 700 -o x64sqld -g x64sqld /var/lib/x64base-sqld/tmp   # marks of queries being stopped
@@ -59,8 +67,26 @@ rm -rf /var/lib/x64base-sqld/tables
 install -d -m 1770 -o root -g x64sqld /var/lib/x64base-sqld/tables
 ( cd tables && find . -mindepth 1 -type d ) | while IFS= read -r d; do install -d -m 1770 -o root -g x64sqld "/var/lib/x64base-sqld/tables/$d"; done
 ( cd tables && find . -type f ) | while IFS= read -r f; do install -m 640 -o root -g x64sqld "tables/$f" "/var/lib/x64base-sqld/tables/$f"; done
-chown root:x64page /etc/x64base-page/token
-chmod 640 /etc/x64base-page/token
+chown root:x64page /etc/x64base-page/token /etc/x64base-page/token.edit
+chmod 640 /etc/x64base-page/token /etc/x64base-page/token.edit
+
+# For each app that has them, original/ and the copies sqld.json names (gui/web/lib/practice.js).
+# The page copies original/ with its modes: a file there is root's, so nobody changes it, and
+# the page's own copy of it can be written by the group, which the SQL server is in.
+rm -rf /var/lib/x64base-practice
+install -d -m 750 -o root -g x64practice /var/lib/x64base-practice
+for from in practice/*/; do
+  app="$(basename "$from")"; to="/var/lib/x64base-practice/$app"
+  install -d -m 755 -o root -g root "$to"
+  cp -r "$from" "$to/original"
+  chown -R root:root "$to/original"
+  chmod -R u=rwX,g=rwX,o=rX "$to/original"
+  for n in $(sed -n "s|.*\"$to/\([0-9]*\)/live/dbf\".*|\1|p" sqld.json); do
+    install -d -m 770 -o x64page -g x64practice "$to/$n"
+    cp -a "$to/original" "$to/$n/live"
+    chown -R x64page:x64practice "$to/$n/live"
+  done
+done
 
 install -m 640 -g x64sqld sqld.json /etc/x64base/sqld.json
 install -m 640 -g x64page apps.json /etc/x64base-page/apps.json
