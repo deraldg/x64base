@@ -131,6 +131,10 @@ whitespace. Other whitespace between tokens is optional.
   rules, including the reserved words (`src/cli/dotscript_var_name.cpp:105`).
   Assignment stays `VAR name = expr`, which takes the bare name today
   (`src/cli/cmd_var.cpp:110`). This spec adds no bare `$name = expr` form.
+  Note, 2026-12-29: by owner ruling that day ("also allow bare $a[i] = expr"),
+  AIF-038 also accepts the bare form `$a[i] = expr` (s9 implementation note).
+  It is limited to indexed targets and runs as `VAR a[i] = expr`. It does not
+  open bare `$name = expr`: assigning a whole variable still needs `VAR`.
 - **F6 [new]** A function name MUST NOT be a reserved control or expression
   word (`src/cli/dotscript_var_name.cpp:22-39`), LIST, INFO, USAGE or HELP,
   or one of this spec's keywords. Duplicate parameter names are refused.
