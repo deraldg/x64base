@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1674 (269 pages, 1405 sections).
+Rows: 1676 (269 pages, 1407 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 702 | 495 | 375 |
+| dynamic | 704 | 495 | 375 |
 
 ## Pages
 
@@ -60,7 +60,7 @@ Rows: 1674 (269 pages, 1405 sections).
 | [docs/dev/site-improvement-plan](https://x64base.com/docs/dev/site-improvement-plan/) | maintained | dynamic | manual | 9 | docs/maintenance/lanes/full_stack_documentation/WEBSITE_SECTION_MATRIX_V1.md |
 | [docs/dev/the-bridge](https://x64base.com/docs/dev/the-bridge/) | maintained | dynamic | manual | 5 | labtalk/philosophy/THESES_REGISTRY_V1.md; labtalk/philosophy/CO_PLANNING_THESIS_LEDGER_V1.md |
 | [docs/dev/third-party-acknowledgements](https://x64base.com/docs/dev/third-party-acknowledgements/) | maintained | dynamic | manual | 12 | vcpkg.json; docs/ai-friendly/GNUCOBOL_ACKNOWLEDGEMENT_AND_TOOLCHAIN_V1.md |
-| [docs/dev/website-documentation-matrix](https://x64base.com/docs/dev/website-documentation-matrix/) | maintained_current | dynamic | manual | 22 | site:public/artifacts/documentation-progress-v1.json; site:public/artifacts/website-section-matrix-v1.json |
+| [docs/dev/website-documentation-matrix](https://x64base.com/docs/dev/website-documentation-matrix/) | maintained_current | dynamic | manual | 23 | site:public/artifacts/documentation-progress-v1.json; site:public/artifacts/website-section-matrix-v1.json |
 | [docs/dev/x64de](https://x64base.com/docs/dev/x64de/) | maintained | dynamic | manual | 9 | docs/manuals/developer/dev/dev-52-x64base-development-environment.md; coordination/X64DE_PROCESSES.csv; x64de.ps1; tools/x64de/check_x64de.py |
 | [docs/dottalk/bbs-message-parts](https://x64base.com/docs/dottalk/bbs-message-parts/) | derived | dynamic | ai | 6 | contract: docs/manuals/user/bbs.md, tools/bbs/bbs_parts.py |
 | [docs/dottalk/command-catalog](https://x64base.com/docs/dottalk/command-catalog/) | generated | dynamic | automatic | 2 | generator: tools/fullstack_docs/command_catalog_sync.py; shell_commands.cpp + @dottalk.usage |
@@ -88,7 +88,7 @@ Rows: 1674 (269 pages, 1405 sections).
 | [docs/engine/api-reference](https://x64base.com/docs/engine/api-reference/) | derived | dynamic | ai | 9 | runtime/GUI/codec API surface |
 | [docs/engine/architecture](https://x64base.com/docs/engine/architecture/) | derived | dynamic | ai | 12 | engine layer source |
 | [docs/engine/cdx-lmdb-indexing](https://x64base.com/docs/engine/cdx-lmdb-indexing/) | derived | dynamic | ai | 11 | index backend source |
-| [docs/engine/client-and-server](https://x64base.com/docs/engine/client-and-server/) | maintained | dynamic | manual | 7 | docs/maintenance/lanes/sql_web_server; bindings/odbc; bindings/jdbc; bindings/js; bindings/pydottalk |
+| [docs/engine/client-and-server](https://x64base.com/docs/engine/client-and-server/) | maintained | dynamic | manual | 8 | docs/maintenance/lanes/sql_web_server; bindings/odbc; bindings/jdbc; bindings/js; bindings/pydottalk |
 | [docs/engine/dbf-64-specification](https://x64base.com/docs/engine/dbf-64-specification/) | derived | dynamic | ai | 7 | `xbase_64.hpp` / DBF_64 header layout + field-codec |
 | [docs/engine/dbf-flavors-and-indexes](https://x64base.com/docs/engine/dbf-flavors-and-indexes/) | maintained | dynamic | manual | 5 | docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md; include/xbase.hpp; include/xbase_64.hpp; include/xbase_vfp.hpp; src/cli/memo_display.cpp; src/xbase/fpt_reader.cpp |
 | [docs/engine/ecosystem-feature-comparison](https://x64base.com/docs/engine/ecosystem-feature-comparison/) | derived | dynamic | ai | 17 | crosswalk + ecosystem research |
@@ -559,6 +559,7 @@ inherited value is not repeated here.
 | &nbsp;&nbsp;[docs/dev/website-documentation-matrix -- Design authority](https://x64base.com/docs/dev/website-documentation-matrix/#design-authority) |  |  |  |  |
 | &nbsp;&nbsp;[docs/dev/website-documentation-matrix -- Retention authority](https://x64base.com/docs/dev/website-documentation-matrix/#retention-authority) |  |  |  |  |
 | [docs/dev/website-documentation-matrix -- 2026-12-06 Matrix Currency Pass](https://x64base.com/docs/dev/website-documentation-matrix/#2026-12-06-matrix-currency-pass) |  |  |  |  |
+| [docs/dev/website-documentation-matrix -- 2026-12-30 Site-Wide Freshness Sweep](https://x64base.com/docs/dev/website-documentation-matrix/#2026-12-30-site-wide-freshness-sweep) |  |  | freshness-sweep-matrix-record |  |
 | [docs/dev/website-documentation-matrix -- 2026-12-19 Site-Wide Freshness Sweep](https://x64base.com/docs/dev/website-documentation-matrix/#2026-12-19-site-wide-freshness-sweep) |  |  | freshness-sweep-matrix-record |  |
 | [docs/dev/website-documentation-matrix -- 2026-12-13 Site-Wide Freshness Sweep](https://x64base.com/docs/dev/website-documentation-matrix/#2026-12-13-site-wide-freshness-sweep) |  |  | freshness-sweep-matrix-record |  |
 | [docs/dev/website-documentation-matrix -- 2026-12-07 Site-Wide Freshness Sweep](https://x64base.com/docs/dev/website-documentation-matrix/#2026-12-07-site-wide-freshness-sweep) |  |  | freshness-sweep-matrix-record |  |
@@ -599,7 +600,7 @@ inherited value is not repeated here.
 | [docs/dottalk/command-families -- External App and Network Boundaries](https://x64base.com/docs/dottalk/command-families/#external-app-and-network-boundaries) |  |  |  |  |
 | [docs/dottalk/command-families -- SelfDoc, Help, Maintenance, and Manuals](https://x64base.com/docs/dottalk/command-families/#selfdoc-help-maintenance-and-manuals) |  |  |  |  |
 | [docs/dottalk/command-families -- Education and Laboratory Campus](https://x64base.com/docs/dottalk/command-families/#education-and-laboratory-campus) |  |  |  |  |
-| [docs/dottalk/command-reference -- Current full-stack snapshot (2026-12-19)](https://x64base.com/docs/dottalk/command-reference/#current-full-stack-snapshot-2026-12-19) |  |  | command-reference-current-snapshot |  |
+| [docs/dottalk/command-reference -- Current full-stack snapshot (2026-12-30)](https://x64base.com/docs/dottalk/command-reference/#current-full-stack-snapshot-2026-12-30) |  |  | command-reference-current-snapshot |  |
 | [docs/dottalk/command-reference -- Previous full-stack snapshot (2026-12-13)](https://x64base.com/docs/dottalk/command-reference/#previous-full-stack-snapshot-2026-12-13) |  |  | command-reference-current-snapshot |  |
 | [docs/dottalk/command-reference -- Previous full-stack snapshot (2026-12-07)](https://x64base.com/docs/dottalk/command-reference/#previous-full-stack-snapshot-2026-12-07) |  |  | command-reference-current-snapshot |  |
 | &nbsp;&nbsp;[docs/dottalk/command-reference -- Prior snapshot -- 2026-09-25 (retained)](https://x64base.com/docs/dottalk/command-reference/#prior-snapshot----2026-09-25-retained) |  |  | command-reference-current-snapshot |  |
@@ -737,6 +738,7 @@ inherited value is not repeated here.
 | [docs/engine/client-and-server -- Three ways in](https://x64base.com/docs/engine/client-and-server/#three-ways-in) |  |  |  |  |
 | [docs/engine/client-and-server -- The SQL server](https://x64base.com/docs/engine/client-and-server/#the-sql-server) |  |  |  |  |
 | &nbsp;&nbsp;[docs/engine/client-and-server -- How ready it is](https://x64base.com/docs/engine/client-and-server/#how-ready-it-is) |  |  |  |  |
+| [docs/engine/client-and-server -- Try it live](https://x64base.com/docs/engine/client-and-server/#try-it-live) |  |  |  |  |
 | [docs/engine/client-and-server -- The clients](https://x64base.com/docs/engine/client-and-server/#the-clients) |  |  |  |  |
 | [docs/engine/client-and-server -- The other server](https://x64base.com/docs/engine/client-and-server/#the-other-server) |  |  |  |  |
 | [docs/engine/client-and-server -- What has not been done yet](https://x64base.com/docs/engine/client-and-server/#what-has-not-been-done-yet) |  |  |  |  |
